@@ -145,7 +145,7 @@ export function castDraftHistory(host: CastDraftHistoryHost) {
     note: (text: string | null) => list.setNote(text),
     dispose() {
       token++;
-      root.remove();
+      root.remove?.();
     },
     /** Test seam. */
     peek: () => data,

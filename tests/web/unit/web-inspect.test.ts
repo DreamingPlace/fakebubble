@@ -203,7 +203,8 @@ test('inspect reports the deployed ledger next to the expected steps and matches
     // Named exception (Part 24a, migration 129): 129 is a real step now, so the extra step is 130. No assertion was weakened.
     // Named exception (Part 22d, migration 130): 130 is a real step now, so the extra step is 131. No assertion was weakened.
     // Named exception (Part 24c, migration 131): 131 is a real step now, so the extra step is 132. No assertion was weakened.
-    hit((db) => db.exec("INSERT INTO cf_web_migrations VALUES (132,'" + 'a'.repeat(64) + "')")),
+    // Named exception (Part 24b-8, migration 132): 132 is a real step now, so the extra step is 133. No assertion was weakened.
+    hit((db) => db.exec("INSERT INTO cf_web_migrations VALUES (133,'" + 'a'.repeat(64) + "')")),
     false,
   );
   assert.equal(

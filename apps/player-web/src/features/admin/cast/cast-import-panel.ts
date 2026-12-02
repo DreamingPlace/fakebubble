@@ -681,7 +681,7 @@ export function castImportPanel(parent: HTMLElement, host: CastImportHost) {
       isOpen = false;
       document.removeEventListener('keydown', onKey);
       if (timer) clearTimeout(timer);
-      panel.remove();
+      panel.remove?.();
     },
     /** Test seam: the state the panel is drawn from. */
     peek: () => ({ preview, resolutions, requestId, asking }),
