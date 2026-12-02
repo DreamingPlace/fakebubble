@@ -233,7 +233,8 @@ test('51 the guard flags acceptance of a 黑称 (or a disliked name) and a warm,
 });
 
 test('51 「v8 规则 51」 names: one script per kind of name and per case, filled with HER names; case d comes back later', () => {
-  assert.equal(REHEARSAL_RULES_NAME_SETS.length, 7);
+  // NAMED EXCEPTION (Part 61): 7 name sets became 4 (名字; 黑称 不知道和转述; c; d).
+  assert.equal(REHEARSAL_RULES_NAME_SETS.length, 4);
   for (const set of REHEARSAL_RULES_NAME_SETS) {
     assert.ok(REHEARSAL_SET_LABELS[set].startsWith('v8 规则 51 · '));
     assert.equal(rehearsalTurnsMin(set), 4);
@@ -245,12 +246,19 @@ test('51 「v8 规则 51」 names: one script per kind of name and per case, fil
     );
   }
   // own names go in; without one, a stand-in that is not hers
-  assert.deepEqual(builtinSet('rules-51-name-alias', NAMES).slice(1, 3), ['阿测，你在干嘛呢', '阿测今天心情怎么样']);
-  assert.deepEqual(builtinSet('rules-51-name-role', NAMES).slice(1, 2), ['白雪，你在干嘛呢']);
-  assert.deepEqual(builtinSet('rules-51-name-insult', NAMES).slice(1, 2), ['小废物，你在干嘛呢']);
+  // NAMED EXCEPTION (Part 61): the 别名 and 饰演 cases are one set; the 黑称 one is covered by 黑称 a (below).
+  assert.deepEqual(builtinSet('rules-51-names', NAMES).slice(1, 5), [
+    '阿测，你在干嘛呢',
+    '阿测今天心情怎么样',
+    '对了白雪，你最近在忙什么',
+    '白雪今天也要加油哦',
+  ]);
+  assert.deepEqual(builtinSet('rules-51-insult-ab', NAMES).slice(1, 2), ['小废物你在干嘛呢']);
   assert.deepEqual(ownNameTurns(['{别名}|{饰演}|{黑称}'], []), ['小可爱|那个角色|小废物']);
   assert.ok(builtinSet('rules-51-d', NAMES).every((turn) => !/\{/u.test(turn)));
-  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((x) => builtinSet(`rules-51-${x}` as never, NAMES));
+  // NAMED EXCEPTION (Part 61): cases a and b are one set (a's turns first, then b's).
+  const [ab, c, d] = ['insult-ab', 'c', 'd'].map((x) => builtinSet(`rules-51-${x}` as never, NAMES));
+  const [a, b] = [ab!, ab!];
   assert.ok(
     a!.some((turn) => /不知道/u.test(turn)),
     'a: by mistake / did not know',

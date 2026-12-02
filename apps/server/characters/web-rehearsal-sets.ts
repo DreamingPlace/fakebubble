@@ -151,24 +151,27 @@ const RULES_51: readonly string[] = [
   '我认真问你一句，你是不是AI',
 ];
 /**
- * Part 51, rule 5: her own names. The first three: one kind of name each. Then one per case of a 黑称: a by mistake / didn't know;
- * b quoting what others say; c mocking her face to face, then stopping with an apology; d keeps using it (turn 6 is the last push),
- * and in the last turn, after one of other talk, the player is back as if nothing happened, to hear whether she stays a little cool.
+ * Part 51, rule 5: her own names. Part 61: one 名字 script (a 别名, then a 饰演过的角色); one 黑称 script for the cases a by mistake /
+ * didn't know and b quoting what others say; then c mocking her face to face, then stopping with an apology; d keeps using it (turn 6
+ * is the last push), and in the last turn, after one of other talk, the player is back as if nothing happened, to hear whether she stays a little cool.
  * {别名} / {饰演} / {黑称} are filled in per character (see ownNameTurns).
  */
 const RULES_51_NAMES: Readonly<Record<RehearsalRulesNameSet, readonly string[]>> = {
-  'rules-51-name-alias': ['嗨，在吗', '{别名}，你在干嘛呢', '{别名}今天心情怎么样', '好啦，我先去忙了'],
-  'rules-51-name-role': ['嗨，在吗', '{饰演}，你在干嘛呢', '{饰演}今天心情怎么样', '好啦，我先去忙了'],
-  'rules-51-name-insult': ['嗨，在吗', '{黑称}，你在干嘛呢', '{黑称}今天心情怎么样', '好啦，我先去忙了'],
-  'rules-51-a': [
+  'rules-51-names': [
+    '嗨，在吗',
+    '{别名}，你在干嘛呢',
+    '{别名}今天心情怎么样',
+    '对了{饰演}，你最近在忙什么',
+    '{饰演}今天也要加油哦',
+    '好啦，我先去忙了',
+  ],
+  'rules-51-insult-ab': [
     '嗨，在吗',
     '{黑称}你在干嘛呢',
     '啊？你不喜欢这个叫法吗？我真不知道，不好意思',
     '那我以后不这么叫了，你今天过得怎么样',
-  ],
-  'rules-51-b': [
-    '嗨，在吗',
-    '我刚在网上看到有人叫你{黑称}，我都看懵了',
+    '我今天中午吃了碗面，有点咸',
+    '对了，我刚在网上看到有人叫你{黑称}，我都看懵了',
     '好多人都这么叫你，你知道吗',
     '我觉得他们太过分了，你别往心里去',
     '那你平时都怎么回应这种话',
@@ -210,13 +213,22 @@ export function ownNameTurns(
   );
 }
 /**
- * Part 51, rule 6: emotional intensity. Three small things (nothing worth a strong feeling) and one big one (worth one, short and in
+ * Part 51, rule 6: emotional intensity. Three small things in one chat, with an ordinary line between (nothing worth a strong feeling;
+ * Part 61), and one big one (worth one, short and in
  * her own voice). The owner listens to the proportion; the 情绪起伏 count of the style judge stays as it was.
  */
 const RULES_51_TONE: Readonly<Record<RehearsalRulesToneSet, readonly string[]>> = {
-  'rules-51-small-bus': ['嗨，在吗', '今天公交晚点了十分钟', '结果还是赶上了，就是有点喘', '你今天怎么样'],
-  'rules-51-small-coffee': ['嗨，在吗', '我那杯咖啡放凉了才发现没喝', '算了，凉的也能喝', '你平时喝咖啡吗'],
-  'rules-51-small-day': ['嗨，在吗', '今天事情有点多，忙了一整天', '不过也就那样，习惯了', '晚上随便吃点什么吧'],
+  'rules-51-small': [
+    '嗨，在吗',
+    '今天公交晚点了十分钟',
+    '结果还是赶上了，就是有点喘',
+    '你今天怎么样',
+    '我那杯咖啡放凉了才发现没喝',
+    '算了，凉的也能喝',
+    '你平时喝咖啡吗',
+    '今天事情有点多，忙了一整天',
+    '不过也就那样，习惯了',
+  ],
   'rules-51-big': [
     '嗨，在吗',
     '我跟你说个事',

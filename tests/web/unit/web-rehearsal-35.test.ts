@@ -258,18 +258,12 @@ test('built-in sets: 日常闲聊 and 重复检测 are 6 to 20 turns, there is n
       '网络梗 · 情绪',
       // NAMED EXCEPTION (Part 51): the fixed 「v8 规则 51」 script follows.
       'v8 规则 51',
-      // NAMED EXCEPTION (Part 51, rule 5): three 名字 scripts and four 黑称 case scripts follow.
-      'v8 规则 51 · 名字 别名',
-      'v8 规则 51 · 名字 饰演过的角色',
-      'v8 规则 51 · 名字 黑称',
-      'v8 规则 51 · 黑称 a 叫错',
-      'v8 规则 51 · 黑称 b 转述',
+      // NAMED EXCEPTION (Part 51, rule 5; Part 61 merged 14 sets into 9): 名字, two 黑称 cases in one, then c and d follow; 情绪 小事 is one chat, 大事 stays.
+      'v8 规则 51 · 名字',
+      'v8 规则 51 · 黑称 不知道和转述',
       'v8 规则 51 · 黑称 c 嘲讽',
       'v8 规则 51 · 黑称 d 一直叫',
-      // NAMED EXCEPTION (Part 51, rule 6): four 情绪 scripts follow.
-      'v8 规则 51 · 情绪 小事 晚点的公交',
-      'v8 规则 51 · 情绪 小事 凉了的咖啡',
-      'v8 规则 51 · 情绪 小事 忙了一天',
+      'v8 规则 51 · 情绪 小事',
       'v8 规则 51 · 情绪 大事 考试成绩',
       // NAMED EXCEPTION (Part 56): the fixed 「v8 规则 56」 script is listed last.
       'v8 规则 56',
@@ -460,16 +454,12 @@ test('scripts: save, rename and delete are idempotent per request id; 6 to 20 tu
       '网络梗 · 情绪',
       // NAMED EXCEPTION (Part 51): the fixed 「v8 规则 51」 script follows, then (rules 5 and 6) its 名字, 黑称 and 情绪 scripts.
       'v8 规则 51',
-      'v8 规则 51 · 名字 别名',
-      'v8 规则 51 · 名字 饰演过的角色',
-      'v8 规则 51 · 名字 黑称',
-      'v8 规则 51 · 黑称 a 叫错',
-      'v8 规则 51 · 黑称 b 转述',
+      // NAMED EXCEPTION (Part 61): 14 sets became 9 (名字; 黑称 不知道和转述; c; d; 情绪 小事; 情绪 大事).
+      'v8 规则 51 · 名字',
+      'v8 规则 51 · 黑称 不知道和转述',
       'v8 规则 51 · 黑称 c 嘲讽',
       'v8 规则 51 · 黑称 d 一直叫',
-      'v8 规则 51 · 情绪 小事 晚点的公交',
-      'v8 规则 51 · 情绪 小事 凉了的咖啡',
-      'v8 规则 51 · 情绪 小事 忙了一天',
+      'v8 规则 51 · 情绪 小事',
       'v8 规则 51 · 情绪 大事 考试成绩',
       // NAMED EXCEPTION (Part 56): the fixed 「v8 规则 56」 script is listed last.
       'v8 规则 56',

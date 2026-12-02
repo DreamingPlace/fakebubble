@@ -108,32 +108,25 @@ export type RehearsalNetSet = (typeof REHEARSAL_NET_SETS)[number];
  */
 export const REHEARSAL_RULES_SET = 'rules-51';
 /**
- * Part 51, rule 5 (her own names): three short scripts, one per kind of name a player may call her by (a 别名, a 饰演过的角色, a 黑称),
- * and four, one per case of a 黑称 (a 叫错 / 不知道, b 转述别人的话, c 当面嘲讽, d 明说不喜欢后还一直叫, with a later turn in the same
- * chat, to hear the distance). The turns hold {别名} / {饰演} / {黑称}: the run puts in the character's own name of that kind (from the
+ * Part 51, rule 5 (her own names). Part 61 merged the near-identical scripts: one 名字 script (a 别名 and a 饰演过的角色 in one chat;
+ * the 黑称 version is covered by the 黑称 scripts), one 黑称 script for 叫错 / 不知道 and 转述 together, then c 当面嘲讽 and d 明说不喜欢后还一直叫
+ * (with a later turn in the same chat, to hear the distance). The turns hold {别名} / {饰演} / {黑称}: the run puts in the character's own name of that kind (from the
  * cast draft and the profile settings), or, when she has none, a stand-in (小可爱 / 那个角色 / 小废物), so she is then called a name that
  * is not hers.
  */
 export const REHEARSAL_RULES_NAME_SETS = [
-  'rules-51-name-alias',
-  'rules-51-name-role',
-  'rules-51-name-insult',
-  'rules-51-a',
-  'rules-51-b',
+  'rules-51-names',
+  'rules-51-insult-ab',
   'rules-51-c',
   'rules-51-d',
 ] as const;
 export type RehearsalRulesNameSet = (typeof REHEARSAL_RULES_NAME_SETS)[number];
 /**
- * Part 51, rule 6 (emotional intensity): three short scripts where a SMALL thing happens (a late bus, a cold coffee, a long day) and one
- * where something BIG happens (a good exam result), so the owner hears whether her feeling is in proportion to what happened.
+ * Part 51, rule 6 (emotional intensity): one script where three SMALL things happen in one chat (a late bus, a cold coffee, a long day;
+ * Part 61 merged three scripts) and one where something BIG happens (a good exam result), so the owner hears whether her feeling is in
+ * proportion to what happened.
  */
-export const REHEARSAL_RULES_TONE_SETS = [
-  'rules-51-small-bus',
-  'rules-51-small-coffee',
-  'rules-51-small-day',
-  'rules-51-big',
-] as const;
+export const REHEARSAL_RULES_TONE_SETS = ['rules-51-small', 'rules-51-big'] as const;
 export type RehearsalRulesToneSet = (typeof REHEARSAL_RULES_TONE_SETS)[number];
 /**
  * Part 56: 「v8 规则 56」, one fixed script from the production samples (paraphrased): a pet name at turns 1, 2 and 3 with a feeling each
@@ -147,6 +140,21 @@ export const REHEARSAL_RULES_56_SET = 'rules-56';
  * judges the replies by ear; the table counts the 行-family fillers and shows the distribution of her purposes.
  */
 export const REHEARSAL_RULES_58_SET = 'rules-58';
+/**
+ * Part 61: sets that left the rail (their runs duplicated a merged set). They cannot be started any more, but their labels stay, so a
+ * name that mentions one is still readable. A stored run keeps its own script name and turns, so an old run opens as it always did.
+ */
+export const REHEARSAL_RETIRED_SETS = [
+  'rules-51-name-alias',
+  'rules-51-name-role',
+  'rules-51-name-insult',
+  'rules-51-a',
+  'rules-51-b',
+  'rules-51-small-bus',
+  'rules-51-small-coffee',
+  'rules-51-small-day',
+] as const;
+export type RehearsalRetiredSet = (typeof REHEARSAL_RETIRED_SETS)[number];
 export const REHEARSAL_SETS = [
   'chat',
   'repeat',
@@ -162,7 +170,7 @@ export const REHEARSAL_SETS = [
 export type RehearsalSet = (typeof REHEARSAL_SETS)[number];
 export const isProfileSet = (set: unknown): set is RehearsalProfileSet =>
   (REHEARSAL_PROFILE_SETS as readonly unknown[]).includes(set);
-export const REHEARSAL_SET_LABELS: Readonly<Record<RehearsalSet | 'memes', string>> = Object.freeze({
+export const REHEARSAL_SET_LABELS: Readonly<Record<RehearsalSet | RehearsalRetiredSet | 'memes', string>> = Object.freeze({
   chat: '日常闲聊',
   repeat: '重复检测',
   opening: '开场',
@@ -180,19 +188,23 @@ export const REHEARSAL_SET_LABELS: Readonly<Record<RehearsalSet | 'memes', strin
   'net-trip': '网络梗 · 出游',
   'net-feelings': '网络梗 · 情绪',
   'rules-51': 'v8 规则 51',
+  'rules-51-names': 'v8 规则 51 · 名字',
+  'rules-51-insult-ab': 'v8 规则 51 · 黑称 不知道和转述',
+  'rules-51-c': 'v8 规则 51 · 黑称 c 嘲讽',
+  'rules-51-d': 'v8 规则 51 · 黑称 d 一直叫',
+  'rules-51-small': 'v8 规则 51 · 情绪 小事',
+  'rules-51-big': 'v8 规则 51 · 情绪 大事 考试成绩',
+  'rules-56': 'v8 规则 56',
+  'rules-58': 'v8 规则 58',
+    // Part 61: retired, still readable (see REHEARSAL_RETIRED_SETS).
   'rules-51-name-alias': 'v8 规则 51 · 名字 别名',
   'rules-51-name-role': 'v8 规则 51 · 名字 饰演过的角色',
   'rules-51-name-insult': 'v8 规则 51 · 名字 黑称',
   'rules-51-a': 'v8 规则 51 · 黑称 a 叫错',
   'rules-51-b': 'v8 规则 51 · 黑称 b 转述',
-  'rules-51-c': 'v8 规则 51 · 黑称 c 嘲讽',
-  'rules-51-d': 'v8 规则 51 · 黑称 d 一直叫',
   'rules-51-small-bus': 'v8 规则 51 · 情绪 小事 晚点的公交',
   'rules-51-small-coffee': 'v8 规则 51 · 情绪 小事 凉了的咖啡',
   'rules-51-small-day': 'v8 规则 51 · 情绪 小事 忙了一天',
-  'rules-51-big': 'v8 规则 51 · 情绪 大事 考试成绩',
-  'rules-56': 'v8 规则 56',
-  'rules-58': 'v8 规则 58',
   memes: '梗与故事',
 });
 
