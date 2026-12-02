@@ -19048,6 +19048,233 @@ button:not(
   font-size: var(--ad-fs-body);
 }
 
+/* ---- Part 24b-8: 导入文件 as a three-way merge (the inline panel of 24b-7 / 24j) and 草稿记录 on 关系与故事 (admin shell only) ---- */
+/* the panel's row takes no room (and no grid gap) while the panel is closed */
+.account-admin-page.admin-shell .ci-panel {
+  box-sizing: border-box;
+  margin: 0;
+  border: 1px solid var(--ad-line);
+  border-radius: 14px;
+  background: var(--ad-surface, #fff);
+  animation: adIn var(--ad-t-slide) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell .ci-panel[hidden] {
+  display: none;
+}
+/* a finished step says so by more than its colour */
+.account-admin-page.admin-shell .ci-panel .pi-steps li[data-state="done"]::before {
+  content: "✓ ";
+}
+.account-admin-page.admin-shell .cs-importer:not(:has(.ci-panel:not([hidden]))) {
+  display: none;
+}
+.account-admin-page.admin-shell .ci-panel .pi-body {
+  /* the panel grows with the page (one scroll); an open conflict and the solid button are never cut off */
+  max-height: none;
+  overflow: visible;
+}
+.account-admin-page.admin-shell .ci-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.account-admin-page.admin-shell .ci-reason {
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ci-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .ci-section[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell .ci-section h4,
+.account-admin-page.admin-shell .ci-conflict-head h4 {
+  margin: 0;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .ci-table {
+  min-width: 0;
+}
+.account-admin-page.admin-shell .ci-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0 8px;
+}
+.account-admin-page.admin-shell .ci-names {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell .ci-names b {
+  margin-right: 8px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .ci-names[data-op="removed"] b {
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell .ci-names[data-op="added"] b {
+  color: var(--ad-ok);
+}
+.account-admin-page.admin-shell .ci-conflict-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.account-admin-page.admin-shell .ci-conflict-head .admin-secondary:first-of-type {
+  margin-left: auto;
+}
+.account-admin-page.admin-shell .ci-count {
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ci-count[data-open="true"] {
+  color: var(--ad-warn);
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .ci-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.account-admin-page.admin-shell .ci-side {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--ad-line);
+  border-radius: 10px;
+}
+.account-admin-page.admin-shell .ci-side h5 {
+  margin: 0 0 4px;
+  color: var(--ad-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .ci-value {
+  margin: 0;
+  max-height: 168px;
+  overflow: auto;
+  font-size: var(--ad-fs-body, 13px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell .ci-value.is-none {
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .ci-choose {
+  display: flex;
+  justify-content: flex-end;
+}
+.account-admin-page.admin-shell .ci-lose {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.account-admin-page.admin-shell .ci-lose-col h5 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ci-lose-col[data-kind="removed"] h5 {
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell .ci-lose-col p {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell .ci-note {
+  margin: 0;
+  max-width: 72ch;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ci-foot {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.account-admin-page.admin-shell .ci-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.account-admin-page.admin-shell .ci-ask[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell .ci-ask-text {
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ci-ask-buttons {
+  display: inline-flex;
+  gap: 8px;
+}
+.account-admin-page.admin-shell .ci-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.account-admin-page.admin-shell .ci-done[hidden],
+.account-admin-page.admin-shell .ci-problems:empty {
+  display: none;
+}
+.account-admin-page.admin-shell .ci-problems {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* 草稿记录: a fold at the foot of 关系与故事; a row opens its changes below it */
+.account-admin-page.admin-shell .cs-history-card > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--ad-h-compact, 32px);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 900;
+}
+.account-admin-page.admin-shell .cs-history-card[open] > summary {
+  margin-bottom: 12px;
+}
+.account-admin-page.admin-shell .ch-change {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.account-admin-page.admin-shell .ch-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ch-field h6 {
+  margin: 0 0 4px;
+  color: var(--ad-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .ci-section:not(:has(.ci-conflicts)) .ci-table {
+  max-width: 640px;
+}
+.account-admin-page.admin-shell .cs-history-card > summary:focus-visible {
+  outline: 2px solid var(--ad-primary);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+.account-admin-page.admin-shell .cs-history .vh-confirm-text {
+  text-wrap: balance;
+  word-break: keep-all;
+}
+
 /* Part 15: player only. Desktop chrome/orbit and every admin selector stay unchanged. */
 .page-shell .mobile-account {
   display: none;
@@ -19872,233 +20099,6 @@ body.legal-page {
   from {
     opacity: 0;
   }
-}
-
-/* ---- Part 24b-8: 导入文件 as a three-way merge (the inline panel of 24b-7 / 24j) and 草稿记录 on 关系与故事 (admin shell only) ---- */
-/* the panel's row takes no room (and no grid gap) while the panel is closed */
-.account-admin-page.admin-shell .ci-panel {
-  box-sizing: border-box;
-  margin: 0;
-  border: 1px solid var(--ad-line);
-  border-radius: 14px;
-  background: var(--ad-surface, #fff);
-  animation: adIn var(--ad-t-slide) var(--ad-ease) both;
-}
-.account-admin-page.admin-shell .ci-panel[hidden] {
-  display: none;
-}
-/* a finished step says so by more than its colour */
-.account-admin-page.admin-shell .ci-panel .pi-steps li[data-state="done"]::before {
-  content: "✓ ";
-}
-.account-admin-page.admin-shell .cs-importer:not(:has(.ci-panel:not([hidden]))) {
-  display: none;
-}
-.account-admin-page.admin-shell .ci-panel .pi-body {
-  /* the panel grows with the page (one scroll); an open conflict and the solid button are never cut off */
-  max-height: none;
-  overflow: visible;
-}
-.account-admin-page.admin-shell .ci-mode {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-.account-admin-page.admin-shell .ci-reason {
-  font-size: 13px;
-}
-.account-admin-page.admin-shell .ci-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-.account-admin-page.admin-shell .ci-section[hidden] {
-  display: none;
-}
-.account-admin-page.admin-shell .ci-section h4,
-.account-admin-page.admin-shell .ci-conflict-head h4 {
-  margin: 0;
-  font-size: 14px;
-}
-.account-admin-page.admin-shell .ci-table {
-  min-width: 0;
-}
-.account-admin-page.admin-shell .ci-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 4px 0 8px;
-}
-.account-admin-page.admin-shell .ci-names {
-  margin: 0;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.account-admin-page.admin-shell .ci-names b {
-  margin-right: 8px;
-  font-weight: 700;
-}
-.account-admin-page.admin-shell .ci-names[data-op="removed"] b {
-  color: var(--ad-danger);
-}
-.account-admin-page.admin-shell .ci-names[data-op="added"] b {
-  color: var(--ad-ok);
-}
-.account-admin-page.admin-shell .ci-conflict-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-.account-admin-page.admin-shell .ci-conflict-head .admin-secondary:first-of-type {
-  margin-left: auto;
-}
-.account-admin-page.admin-shell .ci-count {
-  color: var(--ad-muted);
-  font-size: 13px;
-}
-.account-admin-page.admin-shell .ci-count[data-open="true"] {
-  color: var(--ad-warn);
-  font-weight: 700;
-}
-.account-admin-page.admin-shell .ci-sides {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.account-admin-page.admin-shell .ci-side {
-  position: relative;
-  box-sizing: border-box;
-  min-width: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--ad-line);
-  border-radius: 10px;
-}
-.account-admin-page.admin-shell .ci-side h5 {
-  margin: 0 0 4px;
-  color: var(--ad-muted);
-  font-size: 12px;
-  font-weight: 700;
-}
-.account-admin-page.admin-shell .ci-value {
-  margin: 0;
-  max-height: 168px;
-  overflow: auto;
-  font-size: var(--ad-fs-body, 13px);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.account-admin-page.admin-shell .ci-value.is-none {
-  color: var(--ad-muted);
-}
-.account-admin-page.admin-shell .ci-choose {
-  display: flex;
-  justify-content: flex-end;
-}
-.account-admin-page.admin-shell .ci-lose {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 8px;
-}
-.account-admin-page.admin-shell .ci-lose-col h5 {
-  margin: 0 0 4px;
-  font-size: 13px;
-}
-.account-admin-page.admin-shell .ci-lose-col[data-kind="removed"] h5 {
-  color: var(--ad-danger);
-}
-.account-admin-page.admin-shell .ci-lose-col p {
-  margin: 0;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.account-admin-page.admin-shell .ci-note {
-  margin: 0;
-  max-width: 72ch;
-  font-size: 13px;
-}
-.account-admin-page.admin-shell .ci-foot {
-  align-items: center;
-  flex-wrap: wrap;
-}
-.account-admin-page.admin-shell .ci-ask {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-.account-admin-page.admin-shell .ci-ask[hidden] {
-  display: none;
-}
-.account-admin-page.admin-shell .ci-ask-text {
-  font-size: 13px;
-}
-.account-admin-page.admin-shell .ci-ask-buttons {
-  display: inline-flex;
-  gap: 8px;
-}
-.account-admin-page.admin-shell .ci-done {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-top: 12px;
-}
-.account-admin-page.admin-shell .ci-done[hidden],
-.account-admin-page.admin-shell .ci-problems:empty {
-  display: none;
-}
-.account-admin-page.admin-shell .ci-problems {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-/* 草稿记录: a fold at the foot of 关系与故事; a row opens its changes below it */
-.account-admin-page.admin-shell .cs-history-card > summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--ad-h-compact, 32px);
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 900;
-}
-.account-admin-page.admin-shell .cs-history-card[open] > summary {
-  margin-bottom: 12px;
-}
-.account-admin-page.admin-shell .ch-change {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0 0 16px;
-}
-.account-admin-page.admin-shell .ch-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 13px;
-}
-.account-admin-page.admin-shell .ch-field h6 {
-  margin: 0 0 4px;
-  color: var(--ad-muted);
-  font-size: 12px;
-  font-weight: 700;
-}
-.account-admin-page.admin-shell .ci-section:not(:has(.ci-conflicts)) .ci-table {
-  max-width: 640px;
-}
-.account-admin-page.admin-shell .cs-history-card > summary:focus-visible {
-  outline: 2px solid var(--ad-primary);
-  outline-offset: 4px;
-  border-radius: 6px;
-}
-.account-admin-page.admin-shell .cs-history .vh-confirm-text {
-  text-wrap: balance;
-  word-break: keep-all;
 }
 
 /* Part 25a: the Burbur skin of the player site (design/burbur-v2). Player selectors only. Everything here repaints what exists:
