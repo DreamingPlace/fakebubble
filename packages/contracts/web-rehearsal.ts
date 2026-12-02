@@ -114,12 +114,7 @@ export const REHEARSAL_RULES_SET = 'rules-51';
  * cast draft and the profile settings), or, when she has none, a stand-in (小可爱 / 那个角色 / 小废物), so she is then called a name that
  * is not hers.
  */
-export const REHEARSAL_RULES_NAME_SETS = [
-  'rules-51-names',
-  'rules-51-insult-ab',
-  'rules-51-c',
-  'rules-51-d',
-] as const;
+export const REHEARSAL_RULES_NAME_SETS = ['rules-51-names', 'rules-51-insult-ab', 'rules-51-c', 'rules-51-d'] as const;
 export type RehearsalRulesNameSet = (typeof REHEARSAL_RULES_NAME_SETS)[number];
 /**
  * Part 51, rule 6 (emotional intensity): one script where three SMALL things happen in one chat (a late bus, a cold coffee, a long day;
@@ -170,43 +165,44 @@ export const REHEARSAL_SETS = [
 export type RehearsalSet = (typeof REHEARSAL_SETS)[number];
 export const isProfileSet = (set: unknown): set is RehearsalProfileSet =>
   (REHEARSAL_PROFILE_SETS as readonly unknown[]).includes(set);
-export const REHEARSAL_SET_LABELS: Readonly<Record<RehearsalSet | RehearsalRetiredSet | 'memes', string>> = Object.freeze({
-  chat: '日常闲聊',
-  repeat: '重复检测',
-  opening: '开场',
-  // (not 「日常闲聊」: the built-in 日常闲聊 script keeps that name to itself, so a rail button is found by it unambiguously)
-  'profile-daily': '档案 · 日常',
-  'profile-tease': '档案 · 调侃',
-  'profile-complain': '档案 · 抱怨',
-  'profile-comfort': '档案 · 安慰',
-  'profile-fight': '档案 · 吵架',
-  'profile-share': '档案 · 分享日常',
-  'profile-inside': '档案 · 内部梗',
-  'profile-serious': '档案 · 认真',
-  'net-daily': '网络梗 · 日常',
-  'net-work': '网络梗 · 职场',
-  'net-trip': '网络梗 · 出游',
-  'net-feelings': '网络梗 · 情绪',
-  'rules-51': 'v8 规则 51',
-  'rules-51-names': 'v8 规则 51 · 名字',
-  'rules-51-insult-ab': 'v8 规则 51 · 黑称 不知道和转述',
-  'rules-51-c': 'v8 规则 51 · 黑称 c 嘲讽',
-  'rules-51-d': 'v8 规则 51 · 黑称 d 一直叫',
-  'rules-51-small': 'v8 规则 51 · 情绪 小事',
-  'rules-51-big': 'v8 规则 51 · 情绪 大事 考试成绩',
-  'rules-56': 'v8 规则 56',
-  'rules-58': 'v8 规则 58',
+export const REHEARSAL_SET_LABELS: Readonly<Record<RehearsalSet | RehearsalRetiredSet | 'memes', string>> =
+  Object.freeze({
+    chat: '日常闲聊',
+    repeat: '重复检测',
+    opening: '开场',
+    // (not 「日常闲聊」: the built-in 日常闲聊 script keeps that name to itself, so a rail button is found by it unambiguously)
+    'profile-daily': '档案 · 日常',
+    'profile-tease': '档案 · 调侃',
+    'profile-complain': '档案 · 抱怨',
+    'profile-comfort': '档案 · 安慰',
+    'profile-fight': '档案 · 吵架',
+    'profile-share': '档案 · 分享日常',
+    'profile-inside': '档案 · 内部梗',
+    'profile-serious': '档案 · 认真',
+    'net-daily': '网络梗 · 日常',
+    'net-work': '网络梗 · 职场',
+    'net-trip': '网络梗 · 出游',
+    'net-feelings': '网络梗 · 情绪',
+    'rules-51': 'v8 规则 51',
+    'rules-51-names': 'v8 规则 51 · 名字',
+    'rules-51-insult-ab': 'v8 规则 51 · 黑称 不知道和转述',
+    'rules-51-c': 'v8 规则 51 · 黑称 c 嘲讽',
+    'rules-51-d': 'v8 规则 51 · 黑称 d 一直叫',
+    'rules-51-small': 'v8 规则 51 · 情绪 小事',
+    'rules-51-big': 'v8 规则 51 · 情绪 大事 考试成绩',
+    'rules-56': 'v8 规则 56',
+    'rules-58': 'v8 规则 58',
     // Part 61: retired, still readable (see REHEARSAL_RETIRED_SETS).
-  'rules-51-name-alias': 'v8 规则 51 · 名字 别名',
-  'rules-51-name-role': 'v8 规则 51 · 名字 饰演过的角色',
-  'rules-51-name-insult': 'v8 规则 51 · 名字 黑称',
-  'rules-51-a': 'v8 规则 51 · 黑称 a 叫错',
-  'rules-51-b': 'v8 规则 51 · 黑称 b 转述',
-  'rules-51-small-bus': 'v8 规则 51 · 情绪 小事 晚点的公交',
-  'rules-51-small-coffee': 'v8 规则 51 · 情绪 小事 凉了的咖啡',
-  'rules-51-small-day': 'v8 规则 51 · 情绪 小事 忙了一天',
-  memes: '梗与故事',
-});
+    'rules-51-name-alias': 'v8 规则 51 · 名字 别名',
+    'rules-51-name-role': 'v8 规则 51 · 名字 饰演过的角色',
+    'rules-51-name-insult': 'v8 规则 51 · 名字 黑称',
+    'rules-51-a': 'v8 规则 51 · 黑称 a 叫错',
+    'rules-51-b': 'v8 规则 51 · 黑称 b 转述',
+    'rules-51-small-bus': 'v8 规则 51 · 情绪 小事 晚点的公交',
+    'rules-51-small-coffee': 'v8 规则 51 · 情绪 小事 凉了的咖啡',
+    'rules-51-small-day': 'v8 规则 51 · 情绪 小事 忙了一天',
+    memes: '梗与故事',
+  });
 
 /** What a run plays: a saved script, a built-in set, or the memes / stories of the character's cast file. */
 export type RehearsalSource =
