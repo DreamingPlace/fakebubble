@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { TestContext } from 'node:test';
 import test from 'node:test';
 import { WebAccountAdmin } from '../../../apps/server/admin/web-account-admin.ts';
@@ -22,12 +23,15 @@ import {
 import { WEB_PROVIDER_CATALOG } from '../../../config/web-v1.ts';
 import { CAST_FILE_FORMAT, CAST_FILE_SCHEMA, type CastDoc } from '../../../packages/contracts/web-cast.ts';
 import { defaultSchedule } from '../../../packages/domain/defaults.ts';
+import { registerSqlTextLoader } from '../../../scripts/web-sql-text.ts';
 import { FREEZE_NOW, schema128 } from '../fixtures/cast-freeze.ts';
 
 /**
  * Part 24b-8: the cast file import as a three-way merge, the history of the draft (migration 132) and 恢复到这一稿, through the
  * business objects and the admin routes. The merge rules themselves are in tests/web/unit/web-cast-merge-24b8.test.ts.
  */
+registerSqlTextLoader();
+const { expectedWebMigrations } = await import('../../../workers/web-cloudflare/migrations.ts');
 const origin = 'https://fixture.invalid';
 const sha = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const refused = (work: () => unknown, code: string | RegExp) =>
@@ -177,6 +181,25 @@ const exported = (f: Fixture): File => clone(f.cast.exportFile(f.ownerAuth, {}).
 const nameOf = (doc: CastDoc, id: string) => doc.characters.find((c) => c.characterId === id)!;
 
 // ---- migration 132 and the history ---------------------------------------------------------------------------------------------
+test('132 is the 57th and last step: the same SQL on both authorities, and the 56 steps of main did not move a byte', () => {
+  const { inline, r2 } = expectedWebMigrations();
+  assert.equal(inline.length, 57);
+  assert.equal(r2.length, 57);
+  assert.equal(inline.at(-1)!.version, 132);
+  const file = readFileSync(
+    new URL('../../../apps/server/web-migrations/132_cast_history.sql', import.meta.url),
+    'utf8',
+  );
+  assert.equal(inline.at(-1)!.sha256, createHash('sha256').update(file).digest('hex'));
+  assert.deepEqual(r2.at(-1), inline.at(-1), '132 is the same SQL on both authorities');
+  // Part 24b-8 (named, pinned): changing the file is a new migration. Recorded when 132 was written.
+  assert.equal(inline.at(-1)!.sha256, '57a611097e6e32d15f8a8a3c15c5c56bc52f14ec079616f30d58c27445badf8a');
+  // main's 56 steps (0678079), both lists, as one digest each: nothing in 1-131 moved. 131 is still a6f581dd…0a.
+  assert.equal(sha(inline.slice(0, 56)), '47eb5155f369714bf50033b159a63f282cc7102910c914711148fe22eb5cf03f');
+  assert.equal(sha(r2.slice(0, 56)), 'ea8d449ab9974a3e2f5ad085ad1425c06ee40b31ef963e0fa0ed5b38d8d21f2a');
+  assert.equal(inline.at(-2)!.sha256, 'a6f581dd6b9bf482d72c035dd6d693b5a4330aae195123aef16106e0e370990a');
+});
+
 test('migration 132: the history table is immutable, only the oldest rows may go, and the ledger step is pinned', (t) => {
   const f = seeded(t);
   assert.equal(f.store.get<{ user_version: number }>('PRAGMA user_version')!.user_version, 132);

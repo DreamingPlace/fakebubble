@@ -310,6 +310,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     run: (work) => host.run(work),
     toast: (text, tone) => host.toast(text, tone),
     disposed: gone,
+    opened: () => paintBar(),
     onImported: async (result) => {
       await load();
       if (!gone() && result)
@@ -446,7 +447,8 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     }
     if (canPublish()) {
       const publish = h('button', {
-        class: 'admin-primary cs-primary cs-publish',
+        // One solid primary per screen: while the import panel is open its 合并到草稿 is the solid one and 发布 steps back.
+        class: importer.isOpen ? 'admin-secondary cs-publish' : 'admin-primary cs-primary cs-publish',
         text: `发布 v${next}`,
         attrs: { type: 'button' },
       });

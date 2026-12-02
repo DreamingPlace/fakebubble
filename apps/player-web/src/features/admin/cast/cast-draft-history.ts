@@ -36,7 +36,7 @@ export function castDraftHistory(host: CastDraftHistoryHost) {
   let token = 0;
   const gone = () => host.disposed();
   const list = historyList({
-    rootClass: 'dh-list cs-history-list',
+    rootClass: 'cs-history-list',
     label: '草稿记录',
     words: {
       numberText: (n) => `#${n}`,
@@ -52,7 +52,7 @@ export function castDraftHistory(host: CastDraftHistoryHost) {
     canRestore: () => host.canRestore(),
     restore: (entry) => restore(entry),
   });
-  const root = h('div', { class: 'dh cs-history' }, list.root);
+  const root = h('div', { class: 'cs-history' }, list.root);
 
   async function restore(entry: HistoryEntry) {
     try {
@@ -117,7 +117,8 @@ export function castDraftHistory(host: CastDraftHistoryHost) {
       data.revisions.map((row) => ({
         version: row.revision,
         live: row.current,
-        when: dateTimeText(row.createdAt),
+        // The baseline of a draft nobody has saved yet has no time (0): the words for "no record", not 1970.
+        when: row.createdAt > 0 ? dateTimeText(row.createdAt) : '没有记录',
         by: null,
         ...(row.by ? { mark: byMark(row.by) } : {}),
         origin: row.summary,

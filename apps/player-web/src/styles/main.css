@@ -13552,7 +13552,8 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 
 /* 版本历史 (Part 24f, Part 24b-6b): ONE list for the workbench and for 关系与故事 (history/history-list.ts), on the open-below table. */
 .account-admin-page.admin-shell .vh,
-.account-admin-page.admin-shell .dh-list {
+.account-admin-page.admin-shell .dh-list,
+.account-admin-page.admin-shell .cs-history-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -13562,7 +13563,8 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   min-width: 0;
 }
 .account-admin-page.admin-shell .vh .vh-note,
-.account-admin-page.admin-shell .dh-list .vh-note {
+.account-admin-page.admin-shell .dh-list .vh-note,
+.account-admin-page.admin-shell .cs-history-list .vh-note {
   margin: 0;
   color: var(--ad-muted);
   font-size: 13px;
@@ -24259,11 +24261,23 @@ body,
 
 /* ---- Part 24b-8: 导入文件 as a three-way merge (the inline panel of 24b-7 / 24j) and 草稿记录 on 关系与故事 (admin shell only) ---- */
 /* the panel's row takes no room (and no grid gap) while the panel is closed */
-.account-admin-page.admin-shell .cs-importer:not(:has(.pi-panel:not([hidden]))) {
+.account-admin-page.admin-shell .ci-panel {
+  box-sizing: border-box;
+  margin: 0;
+  border: 1px solid var(--ad-line);
+  border-radius: 14px;
+  background: var(--ad-surface, #fff);
+  animation: adIn var(--ad-t-slide) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell .ci-panel[hidden] {
   display: none;
 }
-.account-admin-page.admin-shell .ci-panel {
-  margin: 0;
+/* a finished step says so by more than its colour */
+.account-admin-page.admin-shell .ci-panel .pi-steps li[data-state="done"]::before {
+  content: "✓ ";
+}
+.account-admin-page.admin-shell .cs-importer:not(:has(.ci-panel:not([hidden]))) {
+  display: none;
 }
 .account-admin-page.admin-shell .ci-panel .pi-body {
   /* the panel grows with the page (one scroll); an open conflict and the solid button are never cut off */
@@ -24343,7 +24357,7 @@ body,
   position: relative;
   box-sizing: border-box;
   min-width: 0;
-  padding: 8px 12px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--ad-line);
   border-radius: 10px;
 }
@@ -24458,4 +24472,16 @@ body,
   color: var(--ad-muted);
   font-size: 12px;
   font-weight: 700;
+}
+.account-admin-page.admin-shell .ci-section:not(:has(.ci-conflicts)) .ci-table {
+  max-width: 640px;
+}
+.account-admin-page.admin-shell .cs-history-card > summary:focus-visible {
+  outline: 2px solid var(--ad-primary);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+.account-admin-page.admin-shell .cs-history .vh-confirm-text {
+  text-wrap: balance;
+  word-break: keep-all;
 }

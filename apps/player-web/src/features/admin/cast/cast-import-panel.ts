@@ -33,6 +33,8 @@ export type CastImportHost = {
   run: (work: () => Promise<void>) => Promise<void>;
   toast: (text: string, tone?: 'ok' | 'info' | 'warn' | 'danger') => void;
   disposed: () => boolean;
+  /** The panel opened or closed (the page keeps one solid button on the screen). */
+  opened?: (open: boolean) => void;
   /** An import changed the draft (or found it moved): the page reads the draft and the history again. */
   onImported: (result: CastImportResult | null) => Promise<void>;
 };
@@ -87,7 +89,7 @@ export function castImportPanel(parent: HTMLElement, host: CastImportHost) {
   // The panel keeps the `cs-import` class so the page (and its checks) find it where the old import card was.
   const panel = h(
     'section',
-    { class: 'pi-panel cs-import ci-panel', hidden: true, attrs: { 'aria-label': '导入文件' } },
+    { class: 'cs-import ci-panel', hidden: true, attrs: { 'aria-label': '导入文件' } },
     h('header', { class: 'pi-head' }, h('h3', { text: '导入文件' }), steps, closeButton),
     body,
   );
@@ -110,8 +112,8 @@ export function castImportPanel(parent: HTMLElement, host: CastImportHost) {
   const stepsFor = (mode: 'merge' | 'replace' | null) =>
     mode === 'replace' ? ['选择文件', '预览', '整份替换'] : ['选择文件', '预览', '处理冲突', '合并到草稿'];
   /** Which step the panel is on: 0 选择文件, 1 预览, then 处理冲突 while one is open, then the last. */
-  function paintSteps(now: number) {
-    const labels = stepsFor(preview?.mode ?? null);
+  function paintSteps(now: number, mode: 'merge' | 'replace' | null = preview?.mode ?? null) {
+    const labels = stepsFor(mode);
     steps.replaceChildren(
       ...labels.map((text, i) => {
         const li = h('li', { text });
@@ -188,7 +190,7 @@ export function castImportPanel(parent: HTMLElement, host: CastImportHost) {
       h('p', {
         class: 'ci-note',
         attrs: { 'data-irreversible': 'true' },
-        text: `${reasonText ? reasonText(p.baseRevision) : ''}草稿里有、文件里没有的会被移除（角色只是移出阵容，角色本身不会被删除），两边都有但不一样的会被文件覆盖。只改草稿：不会发布，也不会动玩家的任何数据。`,
+        text: `${reasonText ? reasonText(p.baseRevision) : ''}草稿里有、文件里没有的会被移除（角色只是移出阵容，不会被删除），两边都有但不一样的以文件为准。只改草稿，不会发布。`,
       }),
       h(
         'div',
@@ -500,7 +502,7 @@ export function castImportPanel(parent: HTMLElement, host: CastImportHost) {
     const mine = ++token;
     const load = async () => {
       const next = await api.mergePreview(file, resolutions);
-      if (gone() || mine !== token) return;
+      if (gone() || mine !== token || file === null) return;
       preview = next;
       // A choice for a conflict that is no longer there is dropped.
       const keys = new Set(next.conflicts.map((c) => c.key));
@@ -551,6 +553,10 @@ export function castImportPanel(parent: HTMLElement, host: CastImportHost) {
 
   async function submit() {
     const p = preview;
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
     const client = host.api();
     if (!p || !client || !host.canEdit() || !p.importable || unresolved().length) return;
     await host.run(async () => {
@@ -589,6 +595,10 @@ export function castImportPanel(parent: HTMLElement, host: CastImportHost) {
     });
   }
   function showDone(p: CastMergePreview, done: CastImportResult) {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
     preview = null;
     asking = false;
     token++;
@@ -608,7 +618,7 @@ export function castImportPanel(parent: HTMLElement, host: CastImportHost) {
         done.created ? statusBadge(`新建角色草稿 ${done.created}`, 'neutral') : null,
       ].filter((node): node is HTMLElement => node !== null),
     );
-    paintSteps(p.mode === 'merge' ? 3 : 2);
+    paintSteps(p.mode === 'merge' ? 3 : 2, p.mode);
     steps.querySelectorAll('li').forEach((li) => li.setAttribute('data-state', 'done'));
     chosenLine.textContent = '';
     choose.textContent = '再导入一份';
@@ -639,6 +649,7 @@ export function castImportPanel(parent: HTMLElement, host: CastImportHost) {
       reset();
       panel.hidden = false;
       document.addEventListener('keydown', onKey);
+      host.opened?.(true);
       panel.scrollIntoView?.({ block: 'nearest' });
       choose.focus?.();
     },
@@ -648,6 +659,7 @@ export function castImportPanel(parent: HTMLElement, host: CastImportHost) {
       panel.hidden = true;
       document.removeEventListener('keydown', onKey);
       reset();
+      host.opened?.(false);
     },
     /** The page's own 导入文件 button: opens the panel at its first step (an open one starts over). */
     start() {
