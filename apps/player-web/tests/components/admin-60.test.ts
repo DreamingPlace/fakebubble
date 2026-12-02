@@ -4,6 +4,7 @@ import { startAccountAdminPage } from '../../src/features/admin/account-admin-pa
 import { AccountAdminApi } from '../../src/services/account-admin-api.ts';
 import { adminConnection, isInterrupted } from '../../src/services/admin-connection.ts';
 import {
+  isReadPath,
   ADMIN_DEADLINE_MS,
   ADMIN_EXPORT_DEADLINE_MS,
   ADMIN_GENERATE_DEADLINE_MS,
@@ -373,4 +374,18 @@ test('60: a timed-out WRITE is unknown, not failed: it is sent again only with t
   assert.equal(bodies.length, 2, 'sent again once, by itself');
   assert.equal(JSON.parse(bodies[0]!).requestId, JSON.parse(bodies[1]!).requestId, 'with the same requestId');
   assert.equal(JSON.parse(bodies[1]!).requestId, 'req-fixed');
+});
+
+test('60: reads and writes are told apart by the path: /characters/order and /feedback/heard are WRITES, never cancelled by a page-open', () => {
+  for (const write of ['/characters/order', '/feedback/heard', '/cocreation/mark-item', '/members/issue', '/cast/save'])
+    assert.equal(isReadPath(write), false, `${write} is a write`);
+  for (const read of [
+    '/characters/list',
+    '/characters/home-order',
+    '/cocreation/relation/order',
+    '/cocreation/list',
+    '/feedback/counts',
+    '/system/status',
+  ])
+    assert.equal(isReadPath(read), true, `${read} is a read`);
 });
