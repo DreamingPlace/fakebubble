@@ -163,6 +163,10 @@ export async function routeWebAccountAdmin(
     if (action === 'export') return { status: 200, body: cast.exportFile(actor, req.body) };
     if (action === 'import-preview') return { status: 200, body: cast.importPreview(actor, req.body) };
     if (action === 'import-file') return { status: 200, body: cast.importFile(actor, req.body) };
+    // Part 24b-8: the import is a three-way merge (preview, then import with one resolution per conflict), and the draft has a history.
+    if (action === 'merge-preview') return { status: 200, body: cast.mergePreview(actor, req.body) };
+    if (action === 'history') return { status: 200, body: cast.history(actor, req.body) };
+    if (action === 'restore') return { status: 200, body: cast.restore(actor, req.body) };
     // Part 37c-1: 网络梗 (the shipped dictionary's per-entry switch; cast.read / cast.edit).
     if (action === 'memes-list') return { status: 200, body: cast.memesList(actor, req.body) };
     if (action === 'memes-set') return { status: 200, body: cast.memesSet(actor, req.body) };

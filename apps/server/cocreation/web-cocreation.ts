@@ -913,7 +913,7 @@ export class WebCocreation {
           },
         ],
       };
-      const saved = saveDraft(this.store, this.clock.now(), draft.revision, next);
+      const saved = saveDraft(this.store, this.clock.now(), draft.revision, next, { memberId: actor.memberId });
       const adopted = this.adopt(actor.memberId, row.id, answer.ordinal);
       this.audit(actor.memberId, 'cocreation-cast-story', `${row.id}:${answer.ordinal};revision=${saved.revision}`);
       return { ...adopted, castRevision: saved.revision };

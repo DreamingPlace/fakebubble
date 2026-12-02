@@ -1,9 +1,16 @@
 import type {
+  CastChange,
+  CastChangeRow,
+  CastChoice,
+  CastConflict,
   CastDoc,
+  CastDraftRevisionRow,
   CastFileProblem,
   CastFileSummary,
   CastFileViewReport,
   CastIssue,
+  CastImportMode,
+  CastImportReason,
   CastKnowledge,
   CastRequestContext,
   CastValidation,
@@ -66,7 +73,41 @@ export type CastImportPreview = {
   summary: CastFileSummary | null;
   views: CastFileViewReport[];
 };
-export type CastImportResult = { revision: number; counts: CastCounts; created: number; unchanged: boolean };
+export type CastImportResult = {
+  revision: number;
+  counts: CastCounts;
+  created: number;
+  unchanged: boolean;
+  /** Part 24b-8: how the file went in (a merge or a whole replacement). */
+  mode: CastImportMode | null;
+};
+/**
+ * Part 24b-8: what importing a file would do (a dry run; nothing is saved). `mode` is 合并 (the file names a draft revision the
+ * history still has) or 整份替换, and `reason` says why. Names in the rows and the conflicts, never ids; `conflicts[].key` is the stable
+ * name of a conflict that the import's `resolutions` use.
+ */
+export type CastMergePreview = {
+  revision: number;
+  digest: string;
+  mode: CastImportMode;
+  reason: CastImportReason;
+  baseRevision: number | null;
+  importable: boolean;
+  unchanged: boolean;
+  created: { name: string; matched: boolean }[];
+  problems: CastFileProblem[];
+  publishBlockers: CastFileProblem[];
+  warnings: CastFileProblem[];
+  rows: CastChangeRow[];
+  changes: CastChange[];
+  replace: { removed: CastChange[]; overwritten: CastChange[] } | null;
+  conflicts: CastConflict[];
+  unresolved: string[];
+  views: CastFileViewReport[];
+};
+export type CastDraftHistory = { currentRevision: number; revisions: CastDraftRevisionRow[]; more: boolean };
+export type CastRevisionChanges = { revision: number; previous: number | null; changes: CastChange[] };
+export type CastRestoreResult = { revision: number; from: number; unchanged: boolean };
 export type CastRequest = (path: string, body: Record<string, unknown>) => Promise<unknown>;
 
 const invalid = () => new Error('ADMIN_CAST_PROTOCOL_INVALID');
@@ -265,15 +306,84 @@ export class CastAdminClient {
       views: r.views as CastFileViewReport[],
     };
   }
+  /** Part 24b-8: the merge preview, read-only. `resolutions` (conflict key → side) shows the result of the choices made so far. */
+  async mergePreview(file: unknown, resolutions: Record<string, CastChoice> = {}): Promise<CastMergePreview> {
+    const r = object(
+      await this.send('merge-preview', Object.keys(resolutions).length ? { file, resolutions } : { file }),
+    );
+    for (const key of ['created', 'rows', 'changes', 'conflicts', 'unresolved', 'views'])
+      if (!Array.isArray(r[key])) throw invalid();
+    if (r.mode !== 'merge' && r.mode !== 'replace') throw invalid();
+    return {
+      revision: int(r.revision),
+      digest: String(r.digest),
+      mode: r.mode,
+      reason: String(r.reason) as CastImportReason,
+      baseRevision: r.baseRevision === null ? null : int(r.baseRevision),
+      importable: r.importable === true,
+      unchanged: r.unchanged === true,
+      created: (r.created as unknown[]).map((raw) => {
+        const c = object(raw);
+        return { name: String(c.name), matched: c.matched === true };
+      }),
+      problems: problems(r.problems),
+      publishBlockers: problems(r.publishBlockers),
+      warnings: problems(r.warnings),
+      rows: r.rows as CastChangeRow[],
+      changes: r.changes as CastChange[],
+      replace: r.replace === null ? null : (object(r.replace) as unknown as CastMergePreview['replace']),
+      conflicts: r.conflicts as CastConflict[],
+      unresolved: r.unresolved as string[],
+      views: r.views as CastFileViewReport[],
+    };
+  }
   /** `requestId` is fixed by the caller so a lost answer can be retried as the same request. */
-  async importFile(expectedRevision: number, file: unknown, requestId = this.newId()): Promise<CastImportResult> {
-    const r = object(await this.send('import-file', { requestId, expectedRevision, file }));
+  async importFile(
+    expectedRevision: number,
+    file: unknown,
+    requestId = this.newId(),
+    resolutions: Record<string, CastChoice> = {},
+  ): Promise<CastImportResult> {
+    const r = object(
+      await this.send('import-file', {
+        requestId,
+        expectedRevision,
+        file,
+        ...(Object.keys(resolutions).length ? { resolutions } : {}),
+      }),
+    );
     return {
       revision: int(r.revision),
       counts: counts(r.counts),
       created: int(r.created),
       unchanged: r.unchanged === true,
+      mode: r.mode === 'merge' || r.mode === 'replace' ? r.mode : null,
     };
+  }
+  /** Part 24b-8: 草稿记录, the newest revisions of the draft (cast.read). */
+  async history(): Promise<CastDraftHistory> {
+    const r = object(await this.send('history', {}));
+    if (!Array.isArray(r.revisions)) throw invalid();
+    return {
+      currentRevision: int(r.currentRevision),
+      revisions: r.revisions as CastDraftRevisionRow[],
+      more: r.more === true,
+    };
+  }
+  /** The readable difference of one revision from the one before it. */
+  async revisionChanges(revision: number): Promise<CastRevisionChanges> {
+    const r = object(await this.send('history', { revision }));
+    if (!Array.isArray(r.changes)) throw invalid();
+    return {
+      revision: int(r.revision),
+      previous: r.previous === null ? null : int(r.previous),
+      changes: r.changes as CastChange[],
+    };
+  }
+  /** 恢复到这一稿: copies a revision into the draft as a new revision; never publishes. */
+  async restore(expectedRevision: number, revision: number, requestId = this.newId()): Promise<CastRestoreResult> {
+    const r = object(await this.send('restore', { requestId, expectedRevision, revision }));
+    return { revision: int(r.revision), from: int(r.from), unchanged: r.unchanged === true };
   }
   async importLegacy(expectedRevision: number, requestId = this.newId()): Promise<CastSaveResult> {
     const r = object(await this.send('import-legacy', { requestId, expectedRevision, overwrite: false }));
