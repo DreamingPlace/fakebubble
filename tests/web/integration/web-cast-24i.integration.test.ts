@@ -137,7 +137,8 @@ test('save → export → import: three addresses and four alias kinds survive t
   const draft = f.cast.draft(f.auth, {});
   const saved = f.cast.save(f.auth, { requestId: f.request(), expectedRevision: draft.revision, doc: raw });
   const exported = f.cast.exportFile(f.auth, {}).file as any;
-  assert.equal(exported.schema, 2);
+  // Named exception (Part 24b-8): the FILE schema is 3 now (it names the draft it came from); the document inside is still schema 2.
+  assert.equal(exported.schema, 3);
   assert.deepEqual(
     exported.directions[0].addresses.map((a: any) => a.text),
     ['小羊', 'XX老师', 'XXX'],
@@ -172,7 +173,8 @@ test('save → export → import: three addresses and four alias kinds survive t
       f.cast.save(f.auth, {
         requestId: f.request(),
         expectedRevision: after.revision,
-        doc: (({ format, version, ...doc }) => doc)(bad),
+        // Named exception (Part 24b-8): a file is schema 3 with a `base`; the document inside is the schema-2 one a save takes.
+        doc: (({ format, version, base, ...doc }) => ({ ...doc, schema: 2 }))(bad),
       }),
     (error: any) =>
       error.code === 'CAST_INVALID' &&

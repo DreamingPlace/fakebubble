@@ -42,7 +42,42 @@ function page(t: test.TestContext, options: { permissions?: string[]; stale?: bo
     },
     file,
   });
+  // Named exception (Part 24b-8): the page's 导入文件 is a merge now and asks `merge-preview`; this answers it (a merge of one file against
+  // draft #3, no conflict unless `conflicts` is set) with the same problems the old preview carried.
+  const mergePreview = (file: Record<string, any>, problems: unknown[] = []) => ({
+    revision: server.revision,
+    digest: 'd',
+    mode: 'merge',
+    reason: 'base-found',
+    baseRevision: 3,
+    importable: problems.length === 0,
+    unchanged: false,
+    created: [{ name: '林小满', matched: false }],
+    problems,
+    publishBlockers: [],
+    warnings: [],
+    rows: [
+      { kind: 'characters', label: '角色', added: ['林小满'], changed: ['甲'], removed: [] },
+      { kind: 'stories', label: '故事', added: [], changed: [], removed: ['旅行'] },
+    ],
+    changes: [],
+    replace: null,
+    conflicts: conflicts.slice(),
+    unresolved: conflicts.map((c) => c.key).filter((key) => !(resolved as Record<string, string>)[key]),
+    views: [],
+    file,
+  });
   let planned: unknown[] = [];
+  const conflicts: {
+    key: string;
+    kind: string;
+    who: string;
+    place: string;
+    base: string | null;
+    draft: string | null;
+    file: string | null;
+  }[] = [];
+  let resolved: Record<string, string> = {};
   const send = async (path: string, body: Record<string, unknown>): Promise<unknown> => {
     calls.push({ path, body });
     if (path === 'draft')
@@ -67,6 +102,10 @@ function page(t: test.TestContext, options: { permissions?: string[]; stale?: bo
     if (path === 'export')
       return { revision: server.revision, digest: 'd', file: { format: 'burbur-cast', version: 1, schema: 1 } };
     if (path === 'import-preview') return summary(body.file as Record<string, any>, planned);
+    if (path === 'merge-preview') {
+      resolved = (body.resolutions ?? {}) as Record<string, string>;
+      return mergePreview(body.file as Record<string, any>, planned);
+    }
     if (path === 'import-file') {
       if (options.stale) throw new InviteLocalApiError(409, 'CAST_REVISION_CONFLICT');
       server.revision++;
@@ -108,6 +147,7 @@ function page(t: test.TestContext, options: { permissions?: string[]; stale?: bo
     buttons,
     choose,
     plan: (problems: unknown[]) => (planned = problems),
+    conflicts,
     server,
   };
 }
@@ -141,26 +181,26 @@ test('export: the file the server builds is downloaded as it is, pretty-printed,
   assert.ok(f.calls.some((c) => c.path === 'export'));
 });
 
-test('import: choosing a file shows the summary and saves nothing; 确认导入 sends ONE import-file with the previewed revision', async (t) => {
+test('import: choosing a file shows the summary and saves nothing; 合并到草稿 sends ONE import-file with the previewed revision', async (t) => {
+  // Named exception (Part 24b-8): the panel is the inline merge panel (preview, 合并到草稿); the summary is counts per kind.
   const f = page(t);
   await f.view.load();
-  const file = { format: 'burbur-cast', version: 1, schema: 1, note: 'x' };
+  const file = { format: 'burbur-cast', version: 1, schema: 3, base: { revision: 3, digest: 'a'.repeat(64) } };
   await f.choose(JSON.stringify(file));
   const panel = f.root.querySelector('.cs-import')!;
   assert.equal(panel.hidden, false);
   const text = panel.textContent;
-  assert.match(text, /新增角色 1：林小满/);
-  assert.match(text, /改动的角色 1：甲/);
-  assert.match(text, /人物 2 · 星级 7 条 · 称呼与相处 2 条 · 组合 1 · 故事 2 · 梗 0/);
-  assert.match(text, /会同时建立 1 个角色草稿/);
-  assert.match(text, /不会发布/);
+  assert.match(text, /合并的结果/);
+  assert.match(text, /来自草稿 #3/);
+  assert.match(text, /新建角色草稿 1/);
+  assert.ok(panel.querySelectorAll('.ot-row').some((r) => r.textContent.includes('角色')));
   assert.deepEqual(
     f.calls.filter((c) => c.path === 'import-file'),
     [],
     'nothing was imported by choosing',
   );
-  assert.deepEqual(f.calls.find((c) => c.path === 'import-preview')!.body, { file });
-  f.buttons('确认导入')[0]!.click();
+  assert.deepEqual(f.calls.find((c) => c.path === 'merge-preview')!.body, { file });
+  f.buttons('合并到草稿')[0]!.click();
   await flush();
   const sent = f.calls.filter((c) => c.path === 'import-file');
   assert.equal(sent.length, 1);
@@ -170,13 +210,14 @@ test('import: choosing a file shows the summary and saves nothing; 确认导入 
     /^[0-9a-f-]{36}$/,
     'a request id chosen when the file was picked, so a retry is the same request',
   );
-  assert.deepEqual(rest, { expectedRevision: 7, file });
-  assert.equal(f.root.querySelector('.cs-import')!.hidden, true, 'the panel closes');
+  assert.deepEqual(rest, { expectedRevision: 7, file }, 'no resolutions when there is no conflict');
   assert.ok(f.calls.filter((c) => c.path === 'draft').length >= 2, 'the draft is read again after the import');
-  assert.ok(f.toasts.some((x) => x.includes('已导入到草稿') && x.includes('还没有发布')));
+  assert.ok(f.toasts.some((x) => x.includes('已合并到草稿') && x.includes('还没有发布')));
+  assert.match(f.root.querySelector('.ci-done')!.textContent, /已合并/);
 });
 
-test('import: problems are listed under the character’s name and block 确认导入', async (t) => {
+test('import: problems are listed under the character’s name and block 合并到草稿', async (t) => {
+  // Named exception (Part 24b-8): the solid button is 合并到草稿; the problems are those of the merged result, in the same grouping.
   const f = page(t);
   await f.view.load();
   f.plan([
@@ -190,15 +231,15 @@ test('import: problems are listed under the character’s name and block 确认�
   ]);
   await f.choose('{"format":"x"}');
   const panel = f.root.querySelector('.cs-import')!;
-  assert.match(panel.textContent, /2 个问题，必须先改文件/);
+  assert.match(panel.textContent, /2 个问题/);
   assert.ok(panel.querySelectorAll('h4').some((h) => h.textContent === '甲'));
   assert.ok(panel.querySelectorAll('li').some((li) => li.textContent.includes('评分必须在')));
-  const confirm = f.buttons('确认导入')[0]!;
+  const confirm = f.buttons('合并到草稿')[0]!;
   assert.equal(confirm.disabled, true);
   confirm.click();
   await flush();
   assert.equal(f.calls.filter((c) => c.path === 'import-file').length, 0);
-  f.buttons('取消')[0]!.click();
+  f.buttons('关闭')[0]!.click();
   assert.equal(f.root.querySelector('.cs-import')!.hidden, true);
 });
 
@@ -213,17 +254,20 @@ test('import: not a JSON file, too large, or unsaved edits - refused on the page
   f.view.state.dirty = true;
   await f.choose('{}');
   assert.ok(f.toasts.some((x) => x.includes('先保存草稿')));
-  assert.equal(f.calls.filter((c) => c.path === 'import-preview').length, 0);
+  assert.equal(f.calls.filter((c) => c.path === 'merge-preview').length, 0);
 });
 
-test('import: a stale revision is refused with a plain sentence and the page reloads the newer draft', async (t) => {
+test('import: a stale revision is refused with a plain sentence, the page reloads the newer draft and previews the file again', async (t) => {
+  // Named exception (Part 24b-8): the panel stays open and shows what the file does to the draft as it is now (preview again).
   const f = page(t, { stale: true });
   await f.view.load();
   await f.choose('{"format":"burbur-cast"}');
-  f.buttons('确认导入')[0]!.click();
+  f.buttons('合并到草稿')[0]!.click();
   await flush();
   assert.ok(f.toasts.some((x) => x.includes('被改过了') && x.includes('没有导入')));
-  assert.equal(f.root.querySelector('.cs-import')!.hidden, true);
+  assert.equal(f.root.querySelector('.cs-import')!.hidden, false, 'the panel stays, on a fresh preview');
+  assert.equal(f.calls.filter((c) => c.path === 'merge-preview').length, 2, 'the file was previewed again');
+  assert.ok(f.calls.filter((c) => c.path === 'draft').length >= 2, 'and the draft was read again');
 });
 
 test('the shared preview speaks the same words as the page: a file problem names the character', () => {

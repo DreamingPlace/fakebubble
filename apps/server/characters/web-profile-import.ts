@@ -422,6 +422,7 @@ export class WebProfileImport {
             now,
             plan.basis.cast,
             (doc) => mergeCast(doc, subjects, codeMap).doc,
+            { memberId: ctx.actor.memberId },
           );
           castRevision = saved?.revision ?? null;
         }

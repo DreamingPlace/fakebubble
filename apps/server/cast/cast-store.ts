@@ -1,11 +1,36 @@
 import { isLegacyCastDoc, upgradeCastDoc } from './cast-upgrade.ts';
 import { createHash, randomUUID } from 'node:crypto';
-import type { CastDoc, CastRequestContext, CastValidation, CastView } from '../../../packages/contracts/web-cast.ts';
+import {
+  CAST_FILE_SCHEMA,
+  type CastChange,
+  type CastChangeRow,
+  type CastChoice,
+  type CastConflict,
+  type CastDoc,
+  type CastDraftRevisionKind,
+  type CastFileBase,
+  type CastFileProblem,
+  type CastFileViewReport,
+  type CastImportMode,
+  type CastImportReason,
+  type CastIssue,
+  type CastRequestContext,
+  type CastValidation,
+  type CastView,
+} from '../../../packages/contracts/web-cast.ts';
+import { issueSentence } from '../../../packages/contracts/web-cast-text.ts';
 import { DetailedError, ensure } from '../../../packages/domain/errors.ts';
 import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
 import { castPromptHash } from '../generation/cast-prompt.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import { prepareCastFile, type NewCharacter, type PreparedCastFile } from './cast-file.ts';
+import {
+  castFileBase,
+  castViewReports,
+  prepareCastFile,
+  type NewCharacter,
+  type PreparedCastFile,
+} from './cast-file.ts';
+import { diffCast, mergeCast, summarizeChanges } from './cast-import-merge.ts';
 import { packCastDoc, pruneCastDocs, unpackCastDoc } from './cast-doc-store.ts';
 import { castViewOf, emptyPicked, pickCastItems, unionPicked } from './cast-select.ts';
 import {
@@ -168,7 +193,7 @@ export function validateDraft(store: ReadStore, mode: 'draft' | 'publish'): Cast
 }
 
 /** Compare-and-swap on the revision: a stale revision is refused with the current one. */
-export function saveDraft(store: Store, now: number, expectedRevision: unknown, input: unknown) {
+export function saveDraft(store: Store, now: number, expectedRevision: unknown, input: unknown, by?: DraftWriter) {
   ensure(Number.isSafeInteger(expectedRevision) && Number(expectedRevision) > 0, 'INVALID_REQUEST');
   return store.transaction(() => {
     const current = readDraft(store);
@@ -177,20 +202,156 @@ export function saveDraft(store: Store, now: number, expectedRevision: unknown, 
     const doc = normalizeCastDoc(input, { known: castEntryIds(current.doc), fresh: freshCastId });
     const validation = validateCastDoc(doc, 'draft', characterLookup(store));
     if (validation.errors.length) throw new DetailedError('CAST_INVALID', { issues: validation.errors });
-    return writeDraft(store, now, current.revision, doc, validation);
+    return writeDraft(store, now, current.revision, doc, validation, { kind: 'save', by });
   });
 }
-function writeDraft(store: Store, now: number, revision: number, doc: CastDoc, validation: CastValidation) {
+/** Who wrote a draft revision (the console shows a mark and a label, never these). Either may be absent for a write with no session. */
+export interface DraftWriter {
+  memberId?: string | null;
+  sessionId?: string | null;
+}
+interface WriteMeta {
+  kind: Exclude<CastDraftRevisionKind, 'baseline'>;
+  by?: DraftWriter | undefined;
+  fromRevision?: number | undefined;
+}
+/** At least 200 revisions are always kept (migration 132 enforces the floor); the business object prunes what is older than KEEP. */
+export const CAST_HISTORY_KEEP = 300;
+const historyTable = (store: Pick<BusinessStore, 'get'>) =>
+  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cast_draft_revisions'");
+
+function writeDraft(
+  store: Store,
+  now: number,
+  revision: number,
+  doc: CastDoc,
+  validation: CastValidation,
+  meta: WriteMeta = { kind: 'save' },
+) {
   const json = canonicalCastJson(doc);
+  const history = historyTable(store);
+  // Part 24b-8: the revision being replaced is kept first - written once, here, when the draft predates the history.
+  if (history && !store.get('SELECT 1 FROM web_cast_draft_revisions WHERE revision=?', revision)) {
+    const was = store.get<{ doc_json: string; updated_at: number }>(
+      'SELECT doc_json,updated_at FROM web_cast_draft WHERE singleton=1',
+    );
+    ensure(was, 'CAST_UNAVAILABLE');
+    store.run(
+      `INSERT INTO web_cast_draft_revisions(revision,doc_json,digest,kind,from_revision,member_id,session_id,created_at)
+       VALUES (?,?,?,'baseline',NULL,NULL,NULL,?)`,
+      revision,
+      was.doc_json,
+      castDigest(unpackCastDoc(store, was.doc_json)),
+      was.updated_at,
+    );
+  }
+  const packed = packCastDoc(store, now, json);
   const changed = store.run(
     'UPDATE web_cast_draft SET revision=revision+1,doc_json=?,updated_at=? WHERE singleton=1 AND revision=?',
-    packCastDoc(store, now, json),
+    packed,
     now,
     revision,
   );
   ensure(changed.changes === 1, 'CAST_REVISION_CONFLICT');
+  if (history) {
+    store.run(
+      `INSERT INTO web_cast_draft_revisions(revision,doc_json,digest,kind,from_revision,member_id,session_id,created_at)
+       VALUES (?,?,?,?,?,?,?,?)`,
+      revision + 1,
+      packed,
+      castDigest(json),
+      meta.kind,
+      meta.fromRevision ?? null,
+      meta.by?.memberId ?? null,
+      meta.by?.sessionId ?? null,
+      now,
+    );
+    store.run('DELETE FROM web_cast_draft_revisions WHERE revision<=?', revision + 1 - CAST_HISTORY_KEEP);
+  }
   pruneCastDocs(store);
   return { revision: revision + 1, digest: castDigest(json), counts: castCounts(doc), validation };
+}
+
+export interface DraftRevision {
+  revision: number;
+  kind: CastDraftRevisionKind;
+  fromRevision: number | null;
+  memberId: string | null;
+  sessionId: string | null;
+  createdAt: number;
+  digest: string;
+  doc: CastDoc;
+}
+type RevisionRow = {
+  revision: number;
+  doc_json: string;
+  digest: string;
+  kind: CastDraftRevisionKind;
+  from_revision: number | null;
+  member_id: string | null;
+  session_id: string | null;
+  created_at: number;
+};
+/**
+ * One revision of the draft: from the history, or - the draft as it stands, when the history has no row for it yet (a draft that
+ * has not been written since migration 132) - the draft itself, as a baseline. Null when it is not there (pruned, never existed).
+ */
+export function readDraftRevision(store: ReadStore, revision: number): DraftRevision | null {
+  const row = historyTable(store)
+    ? store.get<RevisionRow>('SELECT * FROM web_cast_draft_revisions WHERE revision=?', revision)
+    : undefined;
+  if (row) {
+    const json = unpackCastDoc(store, row.doc_json);
+    ensure(castDigest(json) === row.digest, 'CAST_STORED_DOC_INVALID');
+    return {
+      revision: row.revision,
+      kind: row.kind,
+      fromRevision: row.from_revision,
+      memberId: row.member_id,
+      sessionId: row.session_id,
+      createdAt: row.created_at,
+      digest: row.digest,
+      doc: parse(json),
+    };
+  }
+  const draft = readDraft(store);
+  if (draft.revision !== revision) return null;
+  return {
+    revision,
+    kind: 'baseline',
+    fromRevision: null,
+    memberId: null,
+    sessionId: null,
+    createdAt: draft.updatedAt,
+    digest: draft.digest,
+    doc: draft.doc,
+  };
+}
+/** The newest revisions' metadata (no documents), newest first; the draft itself leads when the history has no row for it yet. */
+export function listDraftRevisions(store: ReadStore, limit: number) {
+  const rows = historyTable(store)
+    ? store.all<Omit<RevisionRow, 'doc_json'>>(
+        `SELECT revision,digest,kind,from_revision,member_id,session_id,created_at FROM web_cast_draft_revisions
+          ORDER BY revision DESC LIMIT ?`,
+        limit,
+      )
+    : [];
+  const draft = readDraft(store);
+  const lead =
+    rows[0]?.revision === draft.revision
+      ? []
+      : [
+          {
+            revision: draft.revision,
+            digest: draft.digest,
+            kind: 'baseline' as const,
+            from_revision: null,
+            member_id: null,
+            session_id: null,
+            created_at: draft.updatedAt,
+          },
+        ];
+  return { currentRevision: draft.revision, rows: [...lead, ...rows].slice(0, limit) };
 }
 
 export interface PublishOutcome {
@@ -268,6 +429,7 @@ export function replaceDraftWithImport(
   now: number,
   input: { expectedRevision: unknown; overwrite: boolean },
   build: () => CastDoc,
+  by?: DraftWriter,
 ) {
   ensure(Number.isSafeInteger(input.expectedRevision) && Number(input.expectedRevision) > 0, 'INVALID_REQUEST');
   return store.transaction(() => {
@@ -278,7 +440,7 @@ export function replaceDraftWithImport(
     const doc = build();
     const validation = validateCastDoc(doc, 'draft', characterLookup(store));
     if (validation.errors.length) throw new DetailedError('CAST_INVALID', { issues: validation.errors });
-    return writeDraft(store, now, current.revision, doc, validation);
+    return writeDraft(store, now, current.revision, doc, validation, { kind: 'import', by });
   });
 }
 
@@ -292,6 +454,7 @@ export function mergeCastDraft(
   now: number,
   expectedRevision: unknown,
   merge: (current: CastDoc) => CastDoc,
+  by?: DraftWriter,
 ) {
   ensure(Number.isSafeInteger(expectedRevision) && Number(expectedRevision) > 0, 'INVALID_REQUEST');
   return store.transaction(() => {
@@ -305,7 +468,7 @@ export function mergeCastDraft(
     if (canonicalCastJson(doc) === canonicalCastJson(current.doc)) return null;
     const validation = validateCastDoc(doc, 'draft', characterLookup(store));
     if (validation.errors.length) throw new DetailedError('CAST_INVALID', { issues: validation.errors });
-    return writeDraft(store, now, current.revision, doc, validation);
+    return writeDraft(store, now, current.revision, doc, validation, { kind: 'import', by });
   });
 }
 
@@ -471,40 +634,286 @@ export function previewCastFile(store: ReadStore, file: unknown) {
   return { revision: draft.revision, digest: draft.digest, ...prepared };
 }
 
+/** Characters the file may name that the real table does not have: they stop the import, they are not a "publish blocker". */
+const MISSING = new Set(['CAST_CHARACTER_MISSING', 'CAST_CHARACTER_DELETED']);
+
+export interface CastImportPlan {
+  /** 合并 against the revision the file was exported from, or 整份替换 of the draft. */
+  mode: CastImportMode;
+  reason: CastImportReason;
+  /** The revision the file names (schema 3), merged against or not. */
+  baseRevision: number | null;
+  /** What the draft becomes; null when the file could not be read. */
+  doc: CastDoc | null;
+  created: NewCharacter[];
+  problems: CastFileProblem[];
+  publishBlockers: CastFileProblem[];
+  warnings: CastFileProblem[];
+  /** The summary draft → doc: per kind the names (never ids) that are added, changed and removed. */
+  rows: CastChangeRow[];
+  changes: CastChange[];
+  /** 整份替换 only: what the replacement removes and what it overwrites. */
+  replace: { removed: CastChange[]; overwritten: CastChange[] } | null;
+  conflicts: CastConflict[];
+  /** The conflict keys with no resolution yet. */
+  unresolved: string[];
+  views: CastFileViewReport[];
+  /** The result is the draft as it is. */
+  unchanged: boolean;
+  /** Nothing in the file or the merged result stops the import (conflicts are resolved separately). */
+  importable: boolean;
+}
+
 /**
- * The cast file import (Part 24b-5), all in the caller's one transaction: the revision is compared first, the file is read against
- * the draft, the draft characters of every `new:` key are created (by `create`, the 新建角色 route), and the draft is replaced.
- * Any refusal after the first character was created rolls all of it back. A file that says what the draft already says writes
- * nothing. It never publishes anything and never reads or writes a player table.
+ * What importing this file would do to this draft, written nowhere. A schema-3 file names the draft it was exported from; when the
+ * history still has that revision with that digest, the file is merged against it (cast-import-merge.ts). Otherwise - schema 1 or 2,
+ * written by hand, pruned, a digest that does not match - it replaces the whole draft, as every import did before Part 24b-8.
+ */
+export function planCastImport(
+  store: ReadStore,
+  draft: CastDraft,
+  file: unknown,
+  resolutions: Readonly<Record<string, CastChoice | undefined>> = {},
+): CastImportPlan {
+  const declared = castFileBase(file);
+  let base: DraftRevision | null = null;
+  let reason: CastImportReason = 'no-base';
+  if (declared) {
+    const found = readDraftRevision(store, declared.revision);
+    if (!found) reason = 'pruned';
+    else if (found.digest !== declared.digest) reason = 'digest';
+    else {
+      base = found;
+      reason = 'base-found';
+    }
+  } else if (typeof file === 'object' && file !== null && (file as { schema?: unknown }).schema !== CAST_FILE_SCHEMA)
+    reason = 'schema';
+  const taken = new Set<string>();
+  const prepared = prepareCastFile(file, {
+    current: draft.doc,
+    known: base ? new Set([...castEntryIds(draft.doc), ...castEntryIds(base.doc)]) : castEntryIds(draft.doc),
+    lookup: characterLookup(store),
+    newId: () => newCharacterId(store, taken),
+  });
+  const common = {
+    reason,
+    baseRevision: declared?.revision ?? null,
+    created: prepared.created,
+    views: [] as CastFileViewReport[],
+    conflicts: [] as CastConflict[],
+    unresolved: [] as string[],
+    rows: [] as CastChangeRow[],
+    changes: [] as CastChange[],
+    replace: null,
+    unchanged: false,
+  };
+  if (!base) {
+    const mode: CastImportMode = 'replace';
+    if (!prepared.doc || !prepared.summary)
+      return {
+        ...common,
+        mode,
+        doc: null,
+        problems: prepared.problems,
+        publishBlockers: prepared.publishBlockers,
+        warnings: prepared.warnings,
+        importable: false,
+      };
+    const changes = diffCast(draft.doc, prepared.doc);
+    return {
+      ...common,
+      mode,
+      doc: prepared.doc,
+      problems: prepared.problems,
+      publishBlockers: prepared.publishBlockers,
+      warnings: prepared.warnings,
+      rows: summarizeChanges(changes),
+      changes,
+      replace: {
+        removed: changes.filter((c) => c.op === 'removed'),
+        overwritten: changes.filter((c) => c.op === 'changed'),
+      },
+      views: prepared.views,
+      unchanged: prepared.summary.unchanged,
+      importable: prepared.importable,
+    };
+  }
+
+  // 合并. A file that cannot be read as a document stops here with its own problems.
+  const problems: CastFileProblem[] = [],
+    warnings: CastFileProblem[] = [],
+    publishBlockers: CastFileProblem[] = [];
+  const note = (list: CastFileProblem[], about: CastDoc | null, code: string, path: string) => {
+    const { who, text } = issueSentence(about, code, path);
+    list.push({ code, path, who, text });
+  };
+  if (!prepared.doc)
+    return {
+      ...common,
+      mode: 'merge',
+      doc: null,
+      problems: prepared.problems,
+      publishBlockers,
+      warnings,
+      importable: false,
+    };
+  const merged = mergeCast(base.doc, draft.doc, prepared.doc, resolutions);
+  let doc: CastDoc;
+  try {
+    doc = normalizeCastDoc(merged.doc, { known: castEntryIds(merged.doc), fresh: freshCastId });
+  } catch (error) {
+    if (!(error instanceof DetailedError) || error.code !== 'CAST_INVALID') throw error;
+    for (const issue of (error.detail.issues ?? []) as CastIssue[]) note(problems, merged.doc, issue.code, issue.path);
+    return {
+      ...common,
+      mode: 'merge',
+      doc: null,
+      problems,
+      publishBlockers,
+      warnings,
+      conflicts: merged.conflicts,
+      unresolved: merged.unresolved,
+      importable: false,
+    };
+  }
+  for (const entry of prepared.warnings)
+    if (entry.code === 'CAST_FILE_OLD_FORMAT' || entry.code === 'CAST_FILE_WORKBENCH_IGNORED') warnings.push(entry);
+  // The characters of `new:` keys do not exist yet; the real table is asked again after they are created.
+  const made = new Set(prepared.created.filter((c) => !c.matched).map((c) => c.id));
+  const real = characterLookup(store);
+  const lookup: CastCharacterLookup = {
+    exists: (id) => made.has(id) || real.exists(id),
+    deleted: (id) => real.deleted(id),
+  };
+  const asDraft = validateCastDoc(doc, 'draft', lookup);
+  for (const issue of asDraft.errors) note(problems, doc, issue.code, issue.path);
+  for (const issue of asDraft.warnings) if (!MISSING.has(issue.code)) note(warnings, doc, issue.code, issue.path);
+  const have = new Set(problems.map((p) => `${p.code}\n${p.path}`));
+  for (const issue of validateCastDoc(doc, 'publish', lookup).errors)
+    if (!have.has(`${issue.code}\n${issue.path}`))
+      note(MISSING.has(issue.code) ? problems : publishBlockers, doc, issue.code, issue.path);
+  if (!doc.characters.length) note(publishBlockers, doc, 'CAST_EMPTY', 'doc.characters');
+  const changes = diffCast(draft.doc, doc);
+  return {
+    ...common,
+    mode: 'merge',
+    doc,
+    problems,
+    publishBlockers,
+    warnings,
+    rows: summarizeChanges(changes),
+    changes,
+    conflicts: merged.conflicts,
+    unresolved: merged.unresolved,
+    views: problems.length ? [] : castViewReports(doc),
+    unchanged: canonicalCastJson(doc) === canonicalCastJson(draft.doc),
+    importable: problems.length === 0,
+  };
+}
+
+/** The merge preview of the console: the plan, read-only. The same function the import runs, so the two can never disagree. */
+export function previewCastImport(store: ReadStore, file: unknown, resolutions: Record<string, CastChoice> = {}) {
+  const draft = readDraft(store);
+  const { doc: _doc, created, ...rest } = planCastImport(store, draft, file, resolutions);
+  return {
+    revision: draft.revision,
+    digest: draft.digest,
+    ...rest,
+    created: created.map((c) => ({ name: c.name, matched: c.matched })),
+  };
+}
+
+/**
+ * The cast file import (Part 24b-5, a three-way merge since Part 24b-8), all in the caller's one transaction: the revision is
+ * compared first, the file is read against the draft (merged with the revision it was exported from, or replacing the draft when
+ * that revision is not in the history), every conflict must have a resolution, the draft characters of every `new:` key are created
+ * (by `create`, the 新建角色 route), and the draft is saved. Any refusal after the first character was created rolls all of it
+ * back. A file that says what the draft already says writes nothing. It never publishes anything and never reads or writes a player table.
  */
 export function importCastFile(
   store: Store,
   now: number,
-  input: { expectedRevision: unknown; file: unknown; create: (character: NewCharacter) => void },
+  input: {
+    expectedRevision: unknown;
+    file: unknown;
+    resolutions?: Record<string, CastChoice>;
+    create: (character: NewCharacter) => void;
+    by?: DraftWriter | undefined;
+  },
 ) {
   ensure(Number.isSafeInteger(input.expectedRevision) && Number(input.expectedRevision) > 0, 'INVALID_REQUEST');
   return store.transaction(() => {
     const current = readDraft(store);
     if (current.revision !== input.expectedRevision)
       throw new DetailedError('CAST_REVISION_CONFLICT', { currentRevision: current.revision });
-    const prepared = prepareFor(store, current, input.file);
-    if (!prepared.importable || !prepared.doc || !prepared.summary)
-      throw new DetailedError('CAST_FILE_INVALID', { issues: prepared.problems });
-    const created = prepared.created.filter((c) => !c.matched);
+    const resolutions = input.resolutions ?? {};
+    const plan = planCastImport(store, current, input.file, resolutions);
+    if (!plan.importable || !plan.doc) throw new DetailedError('CAST_FILE_INVALID', { issues: plan.problems });
+    const known = new Set(plan.conflicts.map((c) => c.key));
+    ensure(
+      Object.keys(resolutions).every((key) => known.has(key)),
+      'CAST_RESOLUTION_UNKNOWN',
+    );
+    if (plan.unresolved.length) throw new DetailedError('CAST_CONFLICTS_UNRESOLVED', { count: plan.unresolved.length });
+    const created = plan.created.filter((c) => !c.matched);
     for (const character of created) input.create(character);
-    const counts = castCounts(prepared.doc);
-    if (prepared.summary.unchanged)
-      return { revision: current.revision, digest: current.digest, counts, created: 0, unchanged: true };
+    const counts = castCounts(plan.doc);
+    const extra = { mode: plan.mode, reason: plan.reason, conflicts: plan.conflicts.length };
+    if (plan.unchanged)
+      return { revision: current.revision, digest: current.digest, counts, created: 0, unchanged: true, ...extra };
     // The characters now exist, so the real table is asked again - the same check a normal save makes.
-    const validation = validateCastDoc(prepared.doc, 'draft', characterLookup(store));
+    const validation = validateCastDoc(plan.doc, 'draft', characterLookup(store));
     if (validation.errors.length) throw new DetailedError('CAST_INVALID', { issues: validation.errors });
-    const saved = writeDraft(store, now, current.revision, prepared.doc, validation);
+    const saved = writeDraft(store, now, current.revision, plan.doc, validation, { kind: 'import', by: input.by });
     return {
       revision: saved.revision,
       digest: saved.digest,
       counts: saved.counts,
       created: created.length,
       unchanged: false,
+      ...extra,
+    };
+  });
+}
+
+/**
+ * 恢复到这一稿 (Part 24b-8): an older revision of the draft is copied into the draft as a NEW revision (compare-and-swap on the
+ * current one; the history itself is never rewritten). It is checked like any save and it never publishes.
+ */
+export function restoreDraftRevision(
+  store: Store,
+  now: number,
+  input: { expectedRevision: unknown; revision: unknown; by?: DraftWriter | undefined },
+) {
+  ensure(Number.isSafeInteger(input.expectedRevision) && Number(input.expectedRevision) > 0, 'INVALID_REQUEST');
+  ensure(Number.isSafeInteger(input.revision) && Number(input.revision) > 0, 'INVALID_REQUEST');
+  return store.transaction(() => {
+    const current = readDraft(store);
+    if (current.revision !== input.expectedRevision)
+      throw new DetailedError('CAST_REVISION_CONFLICT', { currentRevision: current.revision });
+    const old = readDraftRevision(store, input.revision as number);
+    ensure(old, 'CAST_REVISION_NOT_FOUND');
+    if (old.digest === current.digest)
+      return {
+        revision: current.revision,
+        digest: current.digest,
+        counts: castCounts(current.doc),
+        unchanged: true,
+        from: old.revision,
+      };
+    const validation = validateCastDoc(old.doc, 'draft', characterLookup(store));
+    if (validation.errors.length) throw new DetailedError('CAST_INVALID', { issues: validation.errors });
+    const saved = writeDraft(store, now, current.revision, old.doc, validation, {
+      kind: 'restore',
+      by: input.by,
+      fromRevision: old.revision,
+    });
+    return {
+      revision: saved.revision,
+      digest: saved.digest,
+      counts: saved.counts,
+      unchanged: false,
+      from: old.revision,
     };
   });
 }
