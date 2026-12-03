@@ -148,7 +148,11 @@ try {
 
     // B: the character chips follow the console's order
     const chips: string[] = await page.locator('.cc-chip-row').first().locator('.cc-filter-chip').allInnerTexts();
-    const names = chips.slice(1).map((t) => t.replace(/\s+\d+$/, '').trim());
+    // Part 65 named exception: the 世界背景 chip (after 全部角色) is not a character; the order of the characters is still asserted.
+    const names = chips
+      .slice(1)
+      .map((t) => t.replace(/\s+\d+$/, '').trim())
+      .filter((name) => name !== '世界背景');
     check(
       expectedOrder.length > 3 && names.slice(0, expectedOrder.length).join('|') === expectedOrder.join('|'),
       `${at}: the filter chips follow 首页顺序 (${names.join('|')} vs ${expectedOrder.join('|')})`,
