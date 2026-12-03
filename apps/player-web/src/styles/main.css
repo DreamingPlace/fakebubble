@@ -24256,3 +24256,189 @@ body,
     animation: none;
   }
 }
+
+/* Part 63: 我的 Key (the key screen and the model picker's key groups). Same frame as the picker (.mp-*); tokens only. */
+.byok-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.byok-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.byok-group {
+  margin: 4px 2px 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--bb-sub);
+}
+.byok-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.byok-chip {
+  min-height: 44px;
+  padding: 0 14px 0 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #eee8e1;
+  font-size: 14px;
+  font-weight: 700;
+}
+.byok-chip.is-picked {
+  box-shadow: inset 0 0 0 2px var(--bb-ink);
+}
+.byok-chip .mp-chip {
+  width: 32px;
+  height: 32px;
+  font-size: 11px;
+}
+.byok-input,
+.byok-search {
+  min-height: 44px;
+  font-size: 16px;
+}
+.byok-error {
+  margin: 0;
+  min-height: 0;
+  font-size: 13px;
+  color: #a33a2a;
+}
+.byok-error:empty {
+  display: none;
+}
+.byok-terms {
+  margin: 6px 2px 0;
+  font-size: 12px;
+  color: var(--bb-sub);
+}
+.byok-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #eee8e1;
+}
+.byok-card.is-bad {
+  background: #f3efe9;
+}
+.byok-key {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.byok-key .mp-name {
+  flex: 1;
+  min-width: 0;
+}
+.byok-last4 {
+  font-family: var(--bb-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--bb-sub);
+}
+.byok-state {
+  height: 20px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}
+.byok-state.is-ok {
+  background: #e4f1e9;
+  color: #294b40;
+}
+.byok-state.is-bad {
+  background: #f6dcd6;
+  color: #a33a2a;
+}
+.byok-reason {
+  margin: 0;
+  font-size: 13px;
+  color: #a33a2a;
+}
+.byok-models,
+.byok-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.byok-model {
+  min-height: 44px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: 14px;
+  background: #f6f4ef;
+  font-family: var(--bb-mono);
+  font-size: 13px;
+  text-align: left;
+}
+.byok-model.is-current {
+  box-shadow: inset 0 0 0 2px var(--bb-ink);
+}
+.byok-bar {
+  display: flex;
+  gap: 8px;
+}
+.byok-bar .byok-search {
+  flex: 1;
+  min-width: 0;
+}
+.byok-count {
+  margin: 0 2px;
+  font-size: 12px;
+  color: var(--bb-sub);
+}
+.byok-ask {
+  font-size: 14px;
+}
+.byok-danger {
+  background: #a33a2a;
+}
+.byok-remove {
+  color: #a33a2a;
+}
+.byok-add {
+  font-size: 13px;
+}
+.byok-provider {
+  width: 100%;
+  text-align: left;
+}
+.byok-entry {
+  align-self: flex-start;
+  min-height: 44px;
+}
+.byok-body .acct-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.acct-sheet[aria-busy="true"] .byok-form {
+  opacity: 0.6;
+}
+
+/* the key screen opens over 我的信息 (z 320) and over the model picker */
+.byok-sheet {
+  z-index: 330;
+}
+.byok-sheet .mp-panel {
+  background-color: var(--bb-paper);
+}
+.byok-body .acct-links {
+  justify-content: flex-start;
+}

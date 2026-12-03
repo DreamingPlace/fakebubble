@@ -6,6 +6,7 @@ import { offeredModels } from '../admission/web-points.ts';
 import { ceilingModels, type ModelFlags } from '../admission/web-model-settings.ts';
 import { frozenReviewModel } from '../admission/web-review-model.ts';
 import { DEFAULT_REVIEW_MODEL } from '../../../packages/contracts/review-model.ts';
+import { webByokInstalled } from '../byok/web-byok-schema.ts';
 
 /**
  * Who drafts and who reviews one reply (Part 21b). DRAFT: the player's frozen choice, then DeepSeek, then Gemini. REVIEW
@@ -79,6 +80,19 @@ export function textRouteFor(
   now: number,
   abandoned: (phase: 'draft' | 'review') => readonly string[],
 ): TextRoute | undefined {
+  // Part 63: a reply on the player's own key: ONE provider, the player's model drafts and the provider's check model reviews. The
+  // chain has one entry per stage on purpose: a failure ends the reply, it never moves to the owner's models.
+  if (webByokInstalled(store)) {
+    const byok = store.get<{ provider: string; model: string; check_model: string }>(
+      'SELECT provider,model,check_model FROM web_byok_operations WHERE operation_id=?',
+      operationId,
+    );
+    if (byok)
+      return {
+        draft: [{ provider: byok.provider as ModelRef['provider'], model: byok.model }],
+        review: [{ provider: byok.provider as ModelRef['provider'], model: byok.check_model }],
+      };
+  }
   // Part 26b: the review model this operation was admitted with. Everything else about the route is unchanged.
   const reviewModel = frozenReviewModel(store, operationId);
   const house: ModelRef = { provider: 'deepseek', model: reviewModel };

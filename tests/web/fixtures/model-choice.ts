@@ -32,6 +32,9 @@ import { userStore } from '../../../apps/server/platform/store-boundary.ts';
 import type { PlayerModelId } from '../../../packages/contracts/player-models.ts';
 import type { BusinessStore } from '../../../apps/server/platform/store-contract.ts';
 import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
+import { WebCloudTextGenerator } from '../../../apps/server/cloudflare/web-generators.ts';
+import { runWebTextJob } from '../../../apps/server/generation/web-text-job.ts';
+import type { WebTextJob } from '../../../packages/contracts/web-generation-rpc.ts';
 import { acceptedAuditEnvelope, draftEnvelope, textRequest, toolEnvelope } from '../../text-fixtures.ts';
 
 export const hash = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -148,6 +151,8 @@ export type FetchCall = {
   provider: 'deepseek' | 'xai' | 'gemini';
   tool: string;
   body: Record<string, unknown>;
+  /** The Authorization header the call carried (Part 63 asserts WHICH key a call used). */
+  authorization?: string;
 };
 const providerOf = (url: string) => (url.includes('x.ai') ? 'xai' : url.includes('googleapis') ? 'gemini' : 'deepseek');
 
@@ -167,6 +172,8 @@ export function modelFixture(
     padMessages?: number;
     /** Replaces the speech provider (default: a synthetic tone), e.g. to make voice fail so the text fallback runs. */
     fish?: FakeFish;
+    /** Part 63: run the reply through the single-call path (the generation Worker's job runner), the only path a BYOK reply takes. */
+    singleCall?: boolean;
     /** FISH_VOICE_MODEL: the site voice model (default s2.1-pro). */
     siteVoiceModel?: FishModel;
     fetch: (call: FetchCall, n: number, request: ReturnType<typeof textRequest>) => Response | Promise<Response>;
@@ -261,22 +268,24 @@ export function modelFixture(
   let clockNow = NOW;
   const clock = { now: () => clockNow };
   const calls: FetchCall[] = [];
-  const generator = new DeepSeekTextGenerator({
+  const recordingFetch: typeof fetch = async (url, init) => {
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    const call: FetchCall = {
+      url: String(url),
+      provider: providerOf(String(url)),
+      tool: (body.tools as { function: { name: string } }[])[0]!.function.name,
+      body,
+      authorization: new Headers(init?.headers as HeadersInit).get('authorization') ?? '',
+    };
+    calls.push(call);
+    assert.equal(init?.redirect, 'manual', 'every provider fetch uses redirect:manual (workerd rejects "error")');
+    return options.fetch(call, calls.length, request);
+  };
+  const owner = {
     apiKey: 'offline-only',
     ...(options.keys ? { keys: options.keys } : { keys: { xai: 'offline-xai', gemini: 'offline-gemini' } }),
-    fetch: async (url, init) => {
-      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      const call: FetchCall = {
-        url: String(url),
-        provider: providerOf(String(url)),
-        tool: (body.tools as { function: { name: string } }[])[0]!.function.name,
-        body,
-      };
-      calls.push(call);
-      assert.equal(init?.redirect, 'manual', 'every provider fetch uses redirect:manual (workerd rejects "error")');
-      return options.fetch(call, calls.length, request);
-    },
-  });
+  };
+  const generator = new DeepSeekTextGenerator({ ...owner, fetch: recordingFetch });
   const budget = new GenerationBudget();
   const fish: FakeFish =
     options.fish ??
@@ -285,10 +294,16 @@ export function modelFixture(
       receipt: { id: 'fake-fish' },
       usageUnits: request.billedTextBytes,
     }));
+  const text = options.singleCall
+    ? new WebCloudTextGenerator({
+        runText: (job: WebTextJob) =>
+          runWebTextJob({ ...owner, fetcher: recordingFetch, signal: new AbortController().signal }, job),
+      } as never)
+    : generator;
   const runner = new WebProviderRunner(
     store,
     clock,
-    generator,
+    text as never,
     fish,
     budget,
     undefined,

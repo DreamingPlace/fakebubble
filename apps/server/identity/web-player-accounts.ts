@@ -14,6 +14,7 @@ import { ensureRegisteredBonus, signupBonusEmailKey, type BonusEmailKey } from '
 import { modelChoiceState, setPlayerModel } from '../admission/web-points.ts';
 import { maskEmail, normalizeEmail } from './email-address.ts';
 import type { WebIdentity } from './web-identity.ts';
+import type { WebByok } from '../byok/web-byok.ts';
 
 export type EmailPurpose = 'signup' | 'reset';
 /** What a mailer is asked to send. `code` mails carry the six digits; `registered` mails carry no code at all. */
@@ -57,6 +58,8 @@ export interface WebPlayerAccountsOptions {
     /** CHAT_REVIEW_ENABLED (and the 122 tables exist): the one-time banner about anonymous transcript review. */
     chatReview?: boolean;
   };
+  /** Part 63: the player's own API keys. Null/absent = BYOK is off. */
+  byok?: WebByok | null | undefined;
   /** ACCOUNT_DELETE_ENABLED: the purge path behind 删除我的账号 / 清除本设备的体验数据 (absent = those routes do not exist). */
   purger?: AccountPurger | undefined;
   /** GUEST_GRACE_ENABLED: grace period in ms after a trial ended during which signup is still possible (0 = off). */
@@ -345,6 +348,7 @@ export class WebPlayerAccounts {
       nickname,
       ...(f?.chatReview ? { reviewNoticeClosed: this.reviewNoticeClosed(session.principalId) } : {}),
       ...this.modelChoiceInfo(session.principalId),
+      ...this.byokInfo(session.principalId, session.worldId),
       ...this.tierInfo(session.principalId),
       ...this.playerNumberInfo(session.principalId, !!login),
       ...this.graceInfo(session.principalId),
@@ -395,7 +399,62 @@ export class WebPlayerAccounts {
     return this.store.transaction(() => {
       const scope = this.identity.authorizeSessionWrite(input.session.token, input.session.csrf, input.session.origin);
       setPlayerModel(this.store, this.now(), scope.principalId, input.model);
-      return { modelChoice: modelChoiceState(this.store, this.now(), scope.principalId) };
+      // Part 63: choosing one of the normal models means replies are written by it again, not on a player's key.
+      this.options.byok?.clearSelection(scope.principalId);
+      return {
+        modelChoice: modelChoiceState(this.store, this.now(), scope.principalId),
+        ...this.byokInfo(scope.principalId, scope.worldId),
+      };
+    });
+  }
+  /** { byok } for a signed-up player while BYOK is on: the providers, their keys (last four characters only) and the current choice. */
+  private byokInfo(principalId: string, worldId: string) {
+    const state = this.options.byok?.state({ principalId, worldId });
+    return state ? { byok: state } : {};
+  }
+  /**
+   * Part 63. Save a key: the business object tests it first (the smallest request) and saves it only if the test passes. A session
+   * write like any other (CSRF and Origin). The answer never contains the key.
+   */
+  async byokSave(input: { requestId: unknown; provider: unknown; key: unknown; session: PlayerSessionInput }) {
+    const byok = this.options.byok;
+    ensure(byok, 'NOT_FOUND');
+    const scope = this.identity.authorizeSessionWrite(input.session.token, input.session.csrf, input.session.origin);
+    const result = await byok.save(
+      { principalId: scope.principalId, worldId: scope.worldId },
+      { requestId: input.requestId, provider: input.provider, key: input.key },
+    );
+    return { result, ...this.byokInfo(scope.principalId, scope.worldId) };
+  }
+  /** 刷新 / 重新检测 of a saved key (its models and its state). */
+  async byokRecheck(input: { keyId: unknown; session: PlayerSessionInput }) {
+    const byok = this.options.byok;
+    ensure(byok, 'NOT_FOUND');
+    const scope = this.identity.authorizeSessionWrite(input.session.token, input.session.csrf, input.session.origin);
+    const result = await byok.recheck({ principalId: scope.principalId, worldId: scope.worldId }, input.keyId);
+    return { result, ...this.byokInfo(scope.principalId, scope.worldId) };
+  }
+  /** Delete a key now (the sealed value is removed, not hidden). */
+  byokRemove(input: { keyId: unknown; session: PlayerSessionInput }) {
+    const byok = this.options.byok;
+    ensure(byok, 'NOT_FOUND');
+    return this.store.transaction(() => {
+      const scope = this.identity.authorizeSessionWrite(input.session.token, input.session.csrf, input.session.origin);
+      byok.remove({ principalId: scope.principalId, worldId: scope.worldId }, input.keyId);
+      return this.byokInfo(scope.principalId, scope.worldId);
+    });
+  }
+  /** Choose a key's model as the one replies are written with (affects the NEXT message only). */
+  byokSelect(input: { keyId: unknown; model: unknown; session: PlayerSessionInput }) {
+    const byok = this.options.byok;
+    ensure(byok, 'NOT_FOUND');
+    return this.store.transaction(() => {
+      const scope = this.identity.authorizeSessionWrite(input.session.token, input.session.csrf, input.session.origin);
+      byok.select({ principalId: scope.principalId, worldId: scope.worldId }, input);
+      return {
+        modelChoice: modelChoiceState(this.store, this.now(), scope.principalId),
+        ...this.byokInfo(scope.principalId, scope.worldId),
+      };
     });
   }
   private reviewNoticeClosed(principalId: string) {

@@ -1,4 +1,5 @@
 import { parsePlayerTextModels } from '../../packages/contracts/player-models.ts';
+import { parseCheckModels } from '../../packages/contracts/provider-registry.ts';
 import { probeModelKeys } from '../../apps/server/admission/web-model-settings.ts';
 import { WebCharacterDeletion } from '../../apps/server/characters/web-character-deletion.ts';
 import { WebCharacterPreviews } from '../../apps/server/characters/web-character-preview.ts';
@@ -115,6 +116,10 @@ export interface WebBusinessEnvironment {
   PLAYER_EMAIL?: AdminEmailBinding;
   /** Emails per UTC day, all players together (1–100000, default 200). */
   PLAYER_EMAIL_DAILY_CAP?: string;
+  /** Part 63: BYOK_ENABLED ('true' turns the feature on), BYOK_VOICE_DAILY_CAP (default 30), BYOK_CHECK_MODELS ('provider=model,...'). */
+  BYOK_ENABLED?: string;
+  BYOK_VOICE_DAILY_CAP?: string;
+  BYOK_CHECK_MODELS?: string;
   /** Part 17 switches (each off unless the string 'true'); see docs/DEPLOYMENT.md. */
   GUEST_GRACE_ENABLED?: string;
   ACCOUNT_DELETE_ENABLED?: string;
@@ -349,6 +354,18 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           accountDelete: this.publicConfig.accountDelete,
           legalPages: this.publicConfig.legalPages,
           turnstileSiteKey: this.publicConfig.turnstile?.siteKey ?? null,
+          byok: {
+            enabled: players && this.env.BYOK_ENABLED === 'true',
+            ...(this.env.BYOK_VOICE_DAILY_CAP === undefined
+              ? {}
+              : { voiceDailyCap: Number(this.env.BYOK_VOICE_DAILY_CAP) }),
+            checkModels: parseCheckModels(this.env.BYOK_CHECK_MODELS),
+            // The key is sent to the generation Worker for this one call and is not kept there.
+            probe: async (job) => {
+              const probe = this.env.GENERATION.probeByok;
+              return probe ? probe.call(this.env.GENERATION, job) : { ok: false, code: 'BYOK_UNAVAILABLE' };
+            },
+          },
         },
         this.systemOps(),
       );
@@ -461,7 +478,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           this.embedConfig
             ? { provider: webCloudEmbeddings(this.env.GENERATION), config: this.embedConfig }
             : undefined,
-          { voiceModel: siteVoiceModelFromEnv(this.env.FISH_VOICE_MODEL) },
+          { voiceModel: siteVoiceModelFromEnv(this.env.FISH_VOICE_MODEL), ...(app.byok ? { byok: app.byok } : {}) },
         );
         await runner.whenReady();
         app.characterAdmin.enablePreviews(new WebCharacterPreviews(this.store, this.clock));
