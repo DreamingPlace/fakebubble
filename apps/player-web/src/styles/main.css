@@ -24201,39 +24201,6 @@ body,
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .card-slot.is-active:not(.is-chat) .face-sheen,
-  .page-shell .card-slot.is-active:not(.is-chat),
-  .card-slot.is-active .face-name,
-  .card-slot[data-skin].is-active:not(.is-chat) .face-name,
-  .page-shell .avatar-choice-mark,
-  .page-shell .message-row,
-  .card-slot.is-chat :is(.chat-head, .chat-body, .composer),
-  .acct-sheet,
-  .acct-sheet:not(.mp-sheet),
-  .mi-sheet,
-  .mi-section,
-  .mi-fill,
-  .invite-dialog[open],
-  .invite-dialog::backdrop,
-  .mp-sheet,
-  .mp-panel,
-  .mp-brain,
-  .mp-brain:hover,
-  .mp-confirm-box:not(:empty),
-  .bl-tables,
-  .bl-row,
-  .cc-sheet,
-  .cc-sheet .cc-editor,
-  .share-sticker,
-  .share-cta,
-  .share-sheet,
-  .share-pop,
-  .share-scrim {
-    animation: none;
-  }
-}
-
 /* ---- Part 65: 世界背景. The top bar's pill, and the screen (the model sheet's frame: a dim and a panel that slides up). ---- */
 .head-account.head-world {
   position: relative;
@@ -24441,4 +24408,37 @@ body,
 :root[data-theme="dark"] .wb-left,
 :root[data-theme="dark"] .wb-thanks-sub {
   color: #b7b1c0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-slot.is-active:not(.is-chat) .face-sheen,
+  .page-shell .card-slot.is-active:not(.is-chat),
+  .card-slot.is-active .face-name,
+  .card-slot[data-skin].is-active:not(.is-chat) .face-name,
+  .page-shell .avatar-choice-mark,
+  .page-shell .message-row,
+  .card-slot.is-chat :is(.chat-head, .chat-body, .composer),
+  .acct-sheet,
+  .acct-sheet:not(.mp-sheet),
+  .mi-sheet,
+  .mi-section,
+  .mi-fill,
+  .invite-dialog[open],
+  .invite-dialog::backdrop,
+  .mp-sheet,
+  .mp-panel,
+  .mp-brain,
+  .mp-brain:hover,
+  .mp-confirm-box:not(:empty),
+  .bl-tables,
+  .bl-row,
+  .cc-sheet,
+  .cc-sheet .cc-editor,
+  .share-sticker,
+  .share-cta,
+  .share-sheet,
+  .share-pop,
+  .share-scrim {
+    animation: none;
+  }
 }
