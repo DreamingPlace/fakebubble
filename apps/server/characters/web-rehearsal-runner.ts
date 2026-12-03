@@ -6,6 +6,7 @@ import type {
   ProviderObservation,
 } from '../../../packages/contracts/provider-calls.ts';
 import type { TextRoute } from '../../../packages/contracts/text-route.ts';
+import type { RehearsalModelId } from '../../../packages/contracts/web-rehearsal.ts';
 import { isPlayerModelId, type PlayerModelId } from '../../../packages/contracts/player-models.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { webConcurrency } from '../../../config/web-concurrency.ts';
@@ -14,7 +15,8 @@ import type { DeepSeekTextGenerator } from '../generation/deepseek.ts';
 import { DROP_INVALID_METADATA } from '../generation/accepted-text-protocol.ts';
 import { applyReview, parseDraft } from '../generation/writer-v8.ts';
 import { parseRehearsalColumn } from '../../../packages/contracts/web-rehearsal.ts';
-import { draftModelRef } from '../generation/web-text-routing.ts';
+import { rehearsalDraftRef } from '../generation/web-text-routing.ts';
+import { isByokProvider } from '../../../packages/contracts/text-route.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
 import { previewDigest, requirePreviewActor } from './web-character-preview.ts';
 import { webCharacterDeleted } from './web-character-deleted.ts';
@@ -59,7 +61,7 @@ interface Call {
   run_id: string;
   seq: number;
   phase: Phase;
-  provider: 'deepseek' | 'xai' | 'gemini';
+  provider: 'deepseek' | 'xai' | 'gemini' | 'anthropic' | 'openai';
   budget_id: string;
   fingerprint: string;
   wire_hash: string;
@@ -402,7 +404,9 @@ export class WebRehearsalRunner {
       row.state === 'known' && row.charged_micros !== null && row.receipt_json !== null,
       'REHEARSAL_BILL_UNCONFIRMED',
     );
-    await this.budget.settle(row.budget_id, row.fingerprint, row.charged_micros, JSON.parse(row.receipt_json));
+    // Part 64: a Claude / GPT call was never in the shared ledger; it is settled by definition.
+    if (!isByokProvider(row.provider))
+      await this.budget.settle(row.budget_id, row.fingerprint, row.charged_micros, JSON.parse(row.receipt_json));
     this.store.run(
       "UPDATE web_rehearsal_calls SET shared_settled=1 WHERE run_id=? AND seq=? AND phase=? AND state='known'",
       row.run_id,
@@ -447,21 +451,34 @@ export class WebRehearsalRunner {
           ),
           'REHEARSAL_OUTPUT_UNCONFIRMED',
         );
-      const price = this.store.get<{ id: string; upper_micros_per_unit: number }>(
-        `SELECT * FROM web_provider_prices
+      // Part 64: a Claude / GPT call runs on the owner's own test key: no price row, no capacity ticket, no money hold. The call row
+      // (the unit's state machine needs one) borrows the house reviewer's price row for its foreign key and holds ONE micro-unit, which
+      // is released uncharged; nothing is taken from, or settled against, any provider budget.
+      const byok = isByokProvider(ref.provider);
+      const price = byok
+        ? this.store.get<{ id: string; upper_micros_per_unit: number }>(
+            `SELECT * FROM web_provider_prices
+        WHERE provider='deepseek' AND phase='review' AND currency='USD' AND unit='token' AND valid_from<=? AND valid_until>?
+        ORDER BY version DESC LIMIT 1`,
+            now,
+            now,
+          )
+        : this.store.get<{ id: string; upper_micros_per_unit: number }>(
+            `SELECT * FROM web_provider_prices
         WHERE provider=? AND phase=? AND model=? AND currency='USD' AND unit='token' AND valid_from<=? AND valid_until>?
         ORDER BY version DESC LIMIT 1`,
-        ref.provider,
-        priceStage,
-        ref.model,
-        now,
-        now,
-      );
+            ref.provider,
+            priceStage,
+            ref.model,
+            now,
+            now,
+          );
       ensure(price, 'WEB_PROVIDER_PRICE_REQUIRED');
       const max = Math.min(inputBound, bytes) + outputTokens,
-        held = max * price.upper_micros_per_unit;
+        held = byok ? 1 : max * price.upper_micros_per_unit;
       ensure(natural(max) && max > 0 && natural(held) && held > 0, 'REHEARSAL_STAGE_INVALID');
       if (
+        !byok &&
         this.store.run(
           `UPDATE web_external_budgets SET reserved=reserved+1
           WHERE provider=? AND stage='text' AND phase=? AND reserved<capacity`,
@@ -480,15 +497,16 @@ export class WebRehearsalRunner {
             : 'WEB_PROVIDER_CAPACITY_MISSING',
         );
       ensure(
-        this.store.run(
-          `UPDATE web_provider_spending SET held_micros=held_micros+?
+        byok ||
+          this.store.run(
+            `UPDATE web_provider_spending SET held_micros=held_micros+?
           WHERE provider=? AND (limit_micros IS NULL OR held_micros+spent_micros+?<=limit_micros)
           AND held_micros<=9007199254740991-spent_micros-?`,
-          held,
-          ref.provider,
-          held,
-          held,
-        ).changes === 1,
+            held,
+            ref.provider,
+            held,
+            held,
+          ).changes === 1,
         'WEB_PROVIDER_BUDGET_EXHAUSTED',
       );
       const instance = this.store.get<{ instance_id: string }>(
@@ -531,7 +549,9 @@ export class WebRehearsalRunner {
   }
   /** Crossing the possible-send boundary: shared reservation first, then `sent`. A failure on either side leaves the call unknown. */
   private async dispatch(claim: RehearsalClaim, call: Call, signal: AbortSignal) {
-    await this.budget.reserve(call.budget_id, 'deepseek', call.fingerprint, call.held_micros);
+    // Part 64: a Claude / GPT call (the owner's test key) has nothing in the shared budget ledger to reserve.
+    if (!isByokProvider(call.provider))
+      await this.budget.reserve(call.budget_id, 'deepseek', call.fingerprint, call.held_micros);
     this.store.transaction(() => {
       ensure(!signal.aborted, 'REHEARSAL_INTERRUPTED');
       this.live(claim);
@@ -548,6 +568,8 @@ export class WebRehearsalRunner {
     });
   }
   private release(call: Call, charged: number) {
+    // Part 64: no hold and no ticket were taken for a Claude / GPT call, so none is released (charged is always 0 here).
+    if (isByokProvider(call.provider)) return;
     ensure(
       this.store.run(
         `UPDATE web_provider_spending SET held_micros=held_micros-?,spent_micros=spent_micros+? WHERE provider=? AND held_micros>=?`,
@@ -568,6 +590,8 @@ export class WebRehearsalRunner {
     );
   }
   private price(call: Call) {
+    // Part 64: the owner's own key pays: nothing is charged against any budget.
+    if (isByokProvider(call.provider)) return 0;
     return this.store.get<{ upper_micros_per_unit: number }>(
       'SELECT upper_micros_per_unit FROM web_provider_prices WHERE id=?',
       call.price_id,
@@ -728,12 +752,12 @@ export class WebRehearsalRunner {
     claim: RehearsalClaim,
     row: UnitContext,
     request: TextGenerationRequest,
-    model: PlayerModelId,
+    model: RehearsalModelId,
     signal: AbortSignal,
     withKnownDraft: boolean,
   ) {
     const observations = new Map<Phase, ProviderObservation>();
-    const draftRef = draftModelRef(model);
+    const draftRef = rehearsalDraftRef(this.store, model);
     const reviewRef = { provider: 'deepseek' as const, model: row.reviewer };
     const route: TextRoute = { draft: [draftRef], review: [reviewRef] };
     const expected: Array<'draft' | 'review'> = withKnownDraft ? ['review'] : ['draft', 'review'];

@@ -1,5 +1,5 @@
 import { parsePlayerTextModels } from '../../packages/contracts/player-models.ts';
-import { probeModelKeys } from '../../apps/server/admission/web-model-settings.ts';
+import { probeModelAvailability } from '../../apps/server/admission/web-model-settings.ts';
 import { WebCharacterDeletion } from '../../apps/server/characters/web-character-deletion.ts';
 import { WebCharacterPreviews } from '../../apps/server/characters/web-character-preview.ts';
 import { WebCharacterPreviewRunner } from '../../apps/server/characters/web-character-preview-runner.ts';
@@ -558,8 +558,9 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
     if (this.env.PLAYER_MODEL_CHOICE_ENABLED !== 'true') return;
     const now = this.clock.now();
     if (this.store.playerModelKeys && now - this.modelKeysAt < 60_000) return;
-    const probed = await probeModelKeys(this.env.GENERATION);
+    const probed = await probeModelAvailability(this.env.GENERATION);
     this.store.playerModelKeys = probed.keys;
+    this.store.rehearsalTestModels = probed.rehearsalTest;
     this.modelKeysAt = probed.ok ? now : now - 55_000;
   }
   /**

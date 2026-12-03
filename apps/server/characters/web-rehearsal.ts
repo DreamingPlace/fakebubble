@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
-import { PLAYER_MODEL_IDS, type PlayerModelId } from '../../../packages/contracts/player-models.ts';
-import { writerDraftMessages, writerGuardMessages, type WriterDraftProvider } from '../generation/writer-v8.ts';
+import { isByokProvider } from '../../../packages/contracts/text-route.ts';
+import { writerDraftMessages, writerGuardMessages, type WriterDraftProviderId } from '../generation/writer-v8.ts';
 import type { WriterDraft } from '../generation/writer-v8.ts';
 import {
   REHEARSAL_COLUMN_KEYS,
   REHEARSAL_ITEMS_MAX,
+  REHEARSAL_MODEL_IDS,
   REHEARSAL_MODEL_LABELS,
   REHEARSAL_NAME_CHARS,
   REHEARSAL_PHRASE_CHARS,
@@ -49,7 +50,7 @@ import { listPriceMicros } from '../generation/model-list-prices.ts';
 import { openingFrom } from '../generation/opening-line.ts';
 import { mergeOwnNames, ownNamesFromAliases, ownNamesFromProfile } from '../generation/writer-own-names.ts';
 import { writerRoster } from '../generation/writer-roster.ts';
-import { modelUsableHere, draftModelRef } from '../generation/web-text-routing.ts';
+import { modelUsableHere, rehearsalDraftRef } from '../generation/web-text-routing.ts';
 import { contentHash } from './admin-content-hash.ts';
 import { identifier, keys, record } from './template-validation.ts';
 import { REHEARSAL_STYLE_ITEM } from './web-rehearsal-prompts.ts';
@@ -138,11 +139,14 @@ export class WebRehearsal {
   }
   private models(): RehearsalLibrary['models'] {
     const now = this.now();
-    return PLAYER_MODEL_IDS.map((id) => ({
-      id,
-      label: REHEARSAL_MODEL_LABELS[id],
-      available: modelUsableHere(this.store, id, now),
-    }));
+    // Part 64: Claude / GPT are listed ONLY while the owner's test key is set; without it there is no such column at all.
+    return REHEARSAL_MODEL_IDS.filter((id) => !isByokProvider(id) || modelUsableHere(this.store, id, now)).map(
+      (id) => ({
+        id,
+        label: REHEARSAL_MODEL_LABELS[id],
+        available: modelUsableHere(this.store, id, now),
+      }),
+    );
   }
   private scriptView(row: { id: string; name: string; turns_json: string; updated_at: number }): RehearsalScriptView {
     return { id: row.id, name: row.name, turns: JSON.parse(row.turns_json) as string[], updatedAt: row.updated_at };
@@ -516,7 +520,7 @@ export class WebRehearsal {
       ? rehearsalRequest(fixed, 'estimate', 'deepseek-v8m', 1, players, [])
       : v8ProfileFirst;
     // Part 37a-3: the draft prompt carries the addendum of the model that writes it, so its size is per provider.
-    const v8Draft = (provider: WriterDraftProvider, profile = false, memes = false) =>
+    const v8Draft = (provider: WriterDraftProviderId, profile = false, memes = false) =>
       Buffer.byteLength(
         JSON.stringify(writerDraftMessages(memes ? v8MemesFirst : profile ? v8ProfileFirst : v8First, provider)),
         'utf8',
@@ -536,7 +540,7 @@ export class WebRehearsal {
     let total = 0;
     for (const key of models) {
       const column = parseRehearsalColumn(key)!;
-      const ref = draftModelRef(column.model);
+      const ref = rehearsalDraftRef(this.store, column.model);
       // xAI and Gemini think before they answer: billed as output.
       const thinking = column.model === 'deepseek' ? 0 : 1200;
       for (let t = 1; t <= turns.length; t++) {

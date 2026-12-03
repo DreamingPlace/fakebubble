@@ -1,5 +1,7 @@
-import { PLAYER_MODEL_IDS, PLAYER_MODELS, isPlayerModelId, type PlayerModelId } from './player-models.ts';
+import { PLAYER_MODEL_IDS, PLAYER_MODELS, type PlayerModelId } from './player-models.ts';
 import type { WriterLine } from './web-writer.ts';
+import { BYOK_PROVIDER_IDS } from './text-route.ts';
+import type { ByokProviderId } from './text-route.ts';
 
 /**
  * Part 35: 多轮预演. A run is a SCRIPT, an ordered list of player turns (6-20) against ONE character, run on one or more draft
@@ -36,11 +38,21 @@ export const REHEARSAL_PHRASES_MAX = 30;
 export const REHEARSAL_PHRASE_CHARS = 20;
 /** A 梗与故事 run takes at most this many memes / stories: each makes three turns (two hints, one look-alike). */
 export const REHEARSAL_ITEMS_MAX = 6;
-export const REHEARSAL_MODEL_IDS: readonly PlayerModelId[] = PLAYER_MODEL_IDS;
-export const REHEARSAL_MODEL_LABELS: Readonly<Record<PlayerModelId, string>> = Object.freeze({
+/**
+ * Part 64: Claude and GPT are rehearsal models too, but they are NOT player models (PLAYER_MODEL_IDS stays the owner-paid list). Their
+ * columns exist only while the owner has set his own test key on the generation Worker (ANTHROPIC_TEST_KEY / OPENAI_TEST_KEY): the
+ * library lists a model only when its key is there, and a start naming one without it is refused.
+ */
+export type RehearsalModelId = PlayerModelId | ByokProviderId;
+export const REHEARSAL_MODEL_IDS: readonly RehearsalModelId[] = [...PLAYER_MODEL_IDS, ...BYOK_PROVIDER_IDS];
+export const isRehearsalModelId = (value: unknown): value is RehearsalModelId =>
+  typeof value === 'string' && (REHEARSAL_MODEL_IDS as readonly string[]).includes(value);
+export const REHEARSAL_MODEL_LABELS: Readonly<Record<RehearsalModelId, string>> = Object.freeze({
   deepseek: PLAYER_MODELS.deepseek.label,
   gemini: PLAYER_MODELS.gemini.label,
   xai: PLAYER_MODELS.xai.label,
+  anthropic: 'Claude',
+  openai: 'GPT',
 });
 
 /**
@@ -53,21 +65,21 @@ export const REHEARSAL_WRITER_LABELS: Readonly<Record<WriterLine, string>> = Obj
 export const REHEARSAL_PROFILE_LABEL = '新+档案';
 /** Part 37c-1: the fourth column, 新+档案+梗 (新+档案 plus the matched internet-meme meanings and the selected cast context). */
 export const REHEARSAL_MEMES_LABEL = '新+档案+梗';
-export const rehearsalColumnKey = (model: PlayerModelId, writer: WriterLine, profile = false, memes = false) =>
+export const rehearsalColumnKey = (model: RehearsalModelId, writer: WriterLine, profile = false, memes = false) =>
   writer === 'v8' ? `${model}-${memes ? 'v8m' : profile ? 'v8p' : 'v8'}` : model;
 export function parseRehearsalColumn(
   key: unknown,
-): { model: PlayerModelId; writer: WriterLine; profile: boolean; memes: boolean } | null {
+): { model: RehearsalModelId; writer: WriterLine; profile: boolean; memes: boolean } | null {
   if (typeof key !== 'string') return null;
   const memes = key.endsWith('-v8m');
   // 新+档案+梗 is 新+档案 plus the memes: it carries the profile flag too.
   const profile = memes || key.endsWith('-v8p');
   const v8 = profile || key.endsWith('-v8');
   const model = profile ? key.slice(0, -4) : v8 ? key.slice(0, -3) : key;
-  return isPlayerModelId(model) ? { model, writer: v8 ? 'v8' : 'v7', profile, memes } : null;
+  return isRehearsalModelId(model) ? { model, writer: v8 ? 'v8' : 'v7', profile, memes } : null;
 }
 /** Every column the console can offer, in display order: each model's 旧, 新, 新+档案, then 新+档案+梗. */
-export const REHEARSAL_COLUMN_KEYS: readonly string[] = PLAYER_MODEL_IDS.flatMap((model) => [
+export const REHEARSAL_COLUMN_KEYS: readonly string[] = REHEARSAL_MODEL_IDS.flatMap((model) => [
   rehearsalColumnKey(model, 'v7'),
   rehearsalColumnKey(model, 'v8'),
   rehearsalColumnKey(model, 'v8', true),
@@ -235,7 +247,7 @@ export interface RehearsalLibrary {
   models: RehearsalModelView[];
 }
 export interface RehearsalModelView {
-  id: PlayerModelId;
+  id: RehearsalModelId;
   label: string;
   /** False: no key, no price or no capacity in this environment. */
   available: boolean;
@@ -381,7 +393,7 @@ export interface RehearsalRunDetail {
   columns: Array<{
     /** The column key: what `memes[].models` is keyed by. */
     key: string;
-    model: PlayerModelId;
+    model: RehearsalModelId;
     writer: WriterLine;
     label: string;
     cells: RehearsalCell[];
