@@ -373,12 +373,39 @@ export class ProviderApi implements WebProviderActions {
     }
     return { themes: out };
   }
-  /** Part 39: the world background of the latest saved cast draft (plain text), or null. */
+  /** Part 39: the world background of the latest saved cast draft (plain text), or null. Feeds the relation story's side pane only. */
   async worldBackground(): Promise<{ background: string | null }> {
     const value = record(await this.request('/cocreation/world', { method: 'POST', body: JSON.stringify({}) }));
     if (value.background !== null && typeof value.background !== 'string')
       throw new ProviderApiError(0, 'PROTOCOL_INVALID');
     return { background: value.background };
+  }
+  /** Part 65: the PUBLISHED world background (read only) and how many suggestions are left today. */
+  async worldbgState(): Promise<{ background: string | null; remaining: number; limit: number }> {
+    const value = record(await this.request('/cocreation/worldbg-state', { method: 'POST', body: JSON.stringify({}) }));
+    if (
+      (value.background !== null && typeof value.background !== 'string') ||
+      !Number.isSafeInteger(value.remaining) ||
+      !Number.isSafeInteger(value.limit)
+    )
+      throw new ProviderApiError(0, 'PROTOCOL_INVALID');
+    return {
+      background: value.background as string | null,
+      remaining: value.remaining as number,
+      limit: value.limit as number,
+    };
+  }
+  /** Part 65: one suggestion for the world background. Idempotent on requestId; pays nothing (points come with an adoption). */
+  async submitWorldbg(input: { requestId: string; text: string }): Promise<{ duplicate: boolean; remaining: number }> {
+    const value = record(
+      await this.request('/cocreation/worldbg', {
+        method: 'POST',
+        body: JSON.stringify({ requestId: input.requestId, text: input.text }),
+      }),
+    );
+    if (typeof value.duplicate !== 'boolean' || !Number.isSafeInteger(value.remaining))
+      throw new ProviderApiError(0, 'PROTOCOL_INVALID');
+    return { duplicate: value.duplicate, remaining: value.remaining as number };
   }
   private noteResult(raw: unknown) {
     const value = record(raw);
