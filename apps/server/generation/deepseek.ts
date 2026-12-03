@@ -49,7 +49,14 @@ import {
 import type { ModelRef, TextProviderId, TextRoute } from './text-wire.ts';
 import { PLAYER_MODELS } from '../../../packages/contracts/player-models.ts';
 import { SUPPORTED_TEXT_MODELS } from '../platform/config.ts';
+import { isByokProvider } from '../../../packages/contracts/text-route.ts';
+import type { ByokProviderId } from '../../../packages/contracts/text-route.ts';
+import { buildByokRequest, byokModelIds, normalizeByokResponse, usableByokKey } from './byok-text.ts';
+import type { ByokModels } from './byok-text.ts';
 import { isReviewModelId } from '../../../packages/contracts/review-model.ts';
+
+/** Part 64: false for a BYOK call on a caller-supplied key (nothing to reserve); true for every other call, the owner's test key included. */
+const ledgered = (ref: ModelRef) => !isByokProvider(ref.provider) || ref.keySource === 'test';
 
 function object(value: unknown): asserts value is Record<string, unknown> {
   ensure(value !== null && typeof value === 'object' && !Array.isArray(value), 'INVALID_TEXT_RESPONSE');
@@ -199,7 +206,10 @@ const KNOWN_DRAFT_MODELS: ReadonlySet<string> = new Set([
 export class DeepSeekTextGenerator implements TextGenerator {
   readonly providerCalls = 'external' as const;
   #apiKey: string;
-  #keys: Readonly<Partial<Record<Exclude<TextProviderId, 'deepseek'>, string>>>;
+  #keys: Readonly<Partial<Record<'xai' | 'gemini', string>>>;
+  /** Part 64: the owner's test keys (generation Worker secrets). Used only by a route entry that says keySource 'test'. */
+  #testKeys: Readonly<Partial<Record<ByokProviderId, string>>>;
+  #byokModels: Readonly<Partial<Record<ByokProviderId, ByokModels>>>;
   #fetch: typeof fetch;
   #policy: TextGenerationPolicy;
   #callTimeoutMs: number | undefined;
@@ -253,6 +263,10 @@ export class DeepSeekTextGenerator implements TextGenerator {
       fetch?: typeof fetch;
       /** xAI / Gemini keys. A missing key makes that model unavailable (answered as definitely-not-billed), never a crash. */
       keys?: { xai?: string | undefined; gemini?: string | undefined };
+      /** Part 64: the Claude / GPT model ids (Worker vars). A BYOK route entry must name one of these, or it is refused. */
+      byokModels?: Readonly<Partial<Record<ByokProviderId, ByokModels>>>;
+      /** Part 64: the owner's test keys, for 多轮预演 only. A player's key is never here: it comes per call. */
+      testKeys?: { anthropic?: string | undefined; openai?: string | undefined };
       /**
        * Part 54: a limit for EACH provider call, well below the RPC limit and the stage lease. It is NOT part of the policy
        * (the policy, and so every policy hash, still carries timeoutMs 90 000 for the whole reply): a call that exceeds it is
@@ -297,6 +311,13 @@ export class DeepSeekTextGenerator implements TextGenerator {
     if (xai) keys.xai = xai;
     if (gemini) keys.gemini = gemini;
     this.#keys = Object.freeze(keys);
+    const testKeys: Partial<Record<ByokProviderId, string>> = {};
+    const anthropicTest = usableByokKey(options.testKeys?.anthropic),
+      openaiTest = usableByokKey(options.testKeys?.openai);
+    if (anthropicTest) testKeys.anthropic = anthropicTest;
+    if (openaiTest) testKeys.openai = openaiTest;
+    this.#testKeys = Object.freeze(testKeys);
+    this.#byokModels = options.byokModels ?? {};
     this.#fetch = options.fetch ?? globalThis.fetch;
     this.#policy = createTextGenerationPolicy(options);
   }
@@ -380,9 +401,11 @@ export class DeepSeekTextGenerator implements TextGenerator {
     accept: (stage: AcceptedV7StageOutput) => Promise<void>,
     meter?: ProviderMeter,
     route?: TextRoute,
+    /** Part 64: the caller's own key per provider (a player's, from Part 63's store). Held for this call only. */
+    byokKeys?: Readonly<Partial<Record<ByokProviderId, string>>>,
   ): Promise<TextGenerationResult> {
     ensure(typeof accept === 'function', 'TEXT_STAGE_PROTOCOL_REQUIRED');
-    return this.run(request, signal, meter, accept, undefined, route);
+    return this.run(request, signal, meter, accept, undefined, route, byokKeys);
   }
 
   /** A trusted business ledger must supply an already-confirmed draft with its frozen bindings. */
@@ -393,9 +416,10 @@ export class DeepSeekTextGenerator implements TextGenerator {
     accept: (stage: AcceptedV7StageOutput) => Promise<void>,
     meter?: ProviderMeter,
     route?: TextRoute,
+    byokKeys?: Readonly<Partial<Record<ByokProviderId, string>>>,
   ): Promise<TextGenerationResult> {
     ensure(typeof accept === 'function', 'TEXT_STAGE_PROTOCOL_REQUIRED');
-    return this.run(request, signal, meter, accept, known, route);
+    return this.run(request, signal, meter, accept, known, route, byokKeys);
   }
 
   /** A route is data from the business object; refuse anything that is not exactly a supported provider/model pair. */
@@ -406,13 +430,18 @@ export class DeepSeekTextGenerator implements TextGenerator {
       ensure(new Set(chain.map((ref) => ref.provider)).size === chain.length, 'TEXT_ROUTE_INVALID');
       for (const ref of chain)
         ensure(
-          ref.provider === 'deepseek'
-            ? stage === 'review'
-              ? isReviewModelId(ref.model) || ref.model === this.#policy.stages.review.model
-              : ref.model === this.#policy.stages[stage].model
-            : ref.provider === 'xai'
-              ? ref.model === PLAYER_MODELS.xai.model
-              : ref.provider === 'gemini' && ref.model === PLAYER_MODELS.gemini.model,
+          isByokProvider(ref.provider)
+            ? // Part 64: only a model id the Worker was configured with (a var), never an arbitrary string.
+              ((m) => m !== undefined && byokModelIds(m).has(ref.model))(
+                this.#byokModels[ref.provider as ByokProviderId],
+              )
+            : ref.provider === 'deepseek'
+              ? stage === 'review'
+                ? isReviewModelId(ref.model) || ref.model === this.#policy.stages.review.model
+                : ref.model === this.#policy.stages[stage].model
+              : ref.provider === 'xai'
+                ? ref.model === PLAYER_MODELS.xai.model
+                : ref.provider === 'gemini' && ref.model === PLAYER_MODELS.gemini.model,
           'TEXT_ROUTE_INVALID',
         );
     }
@@ -425,6 +454,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
     accept?: (stage: AcceptedV7StageOutput) => Promise<void>,
     knownDraft?: { payload: unknown; metadata: TextGenerationStage; requestDigest: string; policyHash: string },
     route?: TextRoute,
+    byokKeys?: Readonly<Partial<Record<ByokProviderId, string>>>,
   ): Promise<TextGenerationResult> {
     ensure(!signal.aborted, 'TEXT_REQUEST_ABORTED');
     // No route = exactly the historical behaviour: DeepSeek writes and reviews, nothing is retried elsewhere.
@@ -447,7 +477,9 @@ export class DeepSeekTextGenerator implements TextGenerator {
           knownDraft.metadata.stage === 'draft' &&
           knownDraft.metadata.status === 'succeeded' &&
           (route
-            ? knownDraft.metadata.model !== undefined && KNOWN_DRAFT_MODELS.has(knownDraft.metadata.model)
+            ? knownDraft.metadata.model !== undefined &&
+              (KNOWN_DRAFT_MODELS.has(knownDraft.metadata.model) ||
+                Object.values(this.#byokModels).some((m) => byokModelIds(m).has(knownDraft.metadata.model!)))
             : knownDraft.metadata.model === this.model),
         'TEXT_STAGE_RESUME_INVALID',
       );
@@ -537,53 +569,77 @@ export class DeepSeekTextGenerator implements TextGenerator {
         const user = createHash('sha256')
           .update(JSON.stringify([frozen.scope.worldId, frozen.scope.conversationId, frozen.scope.characterId]))
           .digest('hex');
-        const body = !outputTool
-          ? // Part 37a: the v8 plain-text draft. No tool, thinking stays disabled, the pinned higher temperature.
-            ref.provider === 'deepseek'
-            ? (() => {
-                const { tool_choice: _choice, ...parameters } = this.#policy.stages.draft;
-                return JSON.stringify({
-                  ...parameters,
+        // Part 64: Claude / GPT. The key is checked before anything else (no key = unavailable, nothing reserved or sent) and
+        // goes into the request headers only; never into the body, the wire hash, an error or a stage row.
+        const byokKey = isByokProvider(ref.provider)
+          ? usableByokKey(ref.keySource === 'test' ? this.#testKeys[ref.provider] : byokKeys?.[ref.provider])
+          : undefined;
+        const byokWire = isByokProvider(ref.provider)
+          ? buildByokRequest(ref.provider, byokKey, {
+              model,
+              messages: messages as unknown as { role: string; content: string }[],
+              tool: outputTool,
+              maxTokens: !outputTool ? WRITER_V8_MAX_TOKENS : stage === 'draft' ? this.maxTokens : this.reviewMaxTokens,
+              user: scopeUser([frozen.scope.worldId, frozen.scope.conversationId, frozen.scope.characterId]),
+            })
+          : null;
+        // The non-BYOK providers only (byokWire is null for them); narrowed here once for the three legacy branches below.
+        const legacy = ref.provider as 'deepseek' | 'xai' | 'gemini';
+        const body = byokWire
+          ? byokWire.body
+          : !outputTool
+            ? // Part 37a: the v8 plain-text draft. No tool, thinking stays disabled, the pinned higher temperature.
+              ref.provider === 'deepseek'
+              ? (() => {
+                  const { tool_choice: _choice, ...parameters } = this.#policy.stages.draft;
+                  return JSON.stringify({
+                    ...parameters,
+                    model,
+                    max_tokens: WRITER_V8_MAX_TOKENS,
+                    temperature: WRITER_V8_TEMPERATURE.deepseek,
+                    messages,
+                    user_id: user,
+                  });
+                })()
+              : (() => {
+                  if (!this.#keys[legacy as 'xai']) throw new DomainError('MODEL_UNAVAILABLE');
+                  return chatPlainBody(legacy as 'xai', {
+                    model,
+                    messages,
+                    maxTokens: WRITER_V8_MAX_TOKENS,
+                    temperature: WRITER_V8_TEMPERATURE[legacy],
+                    user: scopeUser([frozen.scope.worldId, frozen.scope.conversationId, frozen.scope.characterId]),
+                  });
+                })()
+            : ref.provider === 'deepseek'
+              ? JSON.stringify({
+                  ...textRequestParameters(this.#policy, stage, outputTool.function.name),
+                  // Part 26b: the model of THIS call (the route's review model); the policy's own model for every other call.
                   model,
-                  max_tokens: WRITER_V8_MAX_TOKENS,
-                  temperature: WRITER_V8_TEMPERATURE.deepseek,
                   messages,
-                  user_id: user,
-                });
-              })()
-            : (() => {
-                if (!this.#keys[ref.provider]) throw new DomainError('MODEL_UNAVAILABLE');
-                return chatPlainBody(ref.provider, {
-                  model,
-                  messages,
-                  maxTokens: WRITER_V8_MAX_TOKENS,
-                  temperature: WRITER_V8_TEMPERATURE[ref.provider],
-                  user: scopeUser([frozen.scope.worldId, frozen.scope.conversationId, frozen.scope.characterId]),
-                });
-              })()
+                  tools: [outputTool],
+                  user_id: createHash('sha256')
+                    .update(
+                      JSON.stringify([frozen.scope.worldId, frozen.scope.conversationId, frozen.scope.characterId]),
+                    )
+                    .digest('hex'),
+                })
+              : (() => {
+                  // No key = this model is unavailable. Checked before anything is reserved or sent.
+                  if (!this.#keys[legacy as 'xai']) throw new DomainError('MODEL_UNAVAILABLE');
+                  return chatBody(legacy as 'xai', {
+                    model,
+                    messages,
+                    tool: outputTool,
+                    maxTokens: stage === 'draft' ? this.maxTokens : this.reviewMaxTokens,
+                    user: scopeUser([frozen.scope.worldId, frozen.scope.conversationId, frozen.scope.characterId]),
+                  });
+                })();
+        const endpoint = byokWire
+          ? byokWire.endpoint
           : ref.provider === 'deepseek'
-            ? JSON.stringify({
-                ...textRequestParameters(this.#policy, stage, outputTool.function.name),
-                // Part 26b: the model of THIS call (the route's review model); the policy's own model for every other call.
-                model,
-                messages,
-                tools: [outputTool],
-                user_id: createHash('sha256')
-                  .update(JSON.stringify([frozen.scope.worldId, frozen.scope.conversationId, frozen.scope.characterId]))
-                  .digest('hex'),
-              })
-            : (() => {
-                // No key = this model is unavailable. Checked before anything is reserved or sent.
-                if (!this.#keys[ref.provider]) throw new DomainError('MODEL_UNAVAILABLE');
-                return chatBody(ref.provider, {
-                  model,
-                  messages,
-                  tool: outputTool,
-                  maxTokens: stage === 'draft' ? this.maxTokens : this.reviewMaxTokens,
-                  user: scopeUser([frozen.scope.worldId, frozen.scope.conversationId, frozen.scope.characterId]),
-                });
-              })();
-        const endpoint = ref.provider === 'deepseek' ? this.#policy.endpoint : TEXT_ENDPOINTS[ref.provider];
+            ? this.#policy.endpoint
+            : TEXT_ENDPOINTS[ref.provider];
         const bytes = Buffer.byteLength(body, 'utf8');
         const cap = MAX_REQUEST_BYTES[ref.provider];
         if (cap !== undefined && bytes > cap) throw new DomainError('MODEL_REQUEST_TOO_LARGE');
@@ -592,14 +648,16 @@ export class DeepSeekTextGenerator implements TextGenerator {
         ensure(!combined.aborted, errorCode(null));
         callTimeout = this.#callTimeoutMs === undefined ? undefined : AbortSignal.timeout(this.#callTimeoutMs);
         const sendSignal = callTimeout ? AbortSignal.any([combined, callTimeout]) : combined;
-        const key = ref.provider === 'deepseek' ? this.#apiKey : this.#keys[ref.provider]!;
+        const key = ref.provider === 'deepseek' ? this.#apiKey : byokWire ? '' : this.#keys[legacy as 'xai']!;
         let response: Response;
         try {
           response = await this.#fetch(endpoint, {
             method: 'POST',
             redirect: 'manual',
             signal: sendSignal,
-            headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+            headers: byokWire
+              ? byokWire.headers
+              : { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
             body,
           });
         } catch (error) {
@@ -617,6 +675,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
           throw new DomainError(statusFailure(ref.provider, response.status, text));
         }
         value = await readBody(response);
+        if (isByokProvider(ref.provider)) value = normalizeByokResponse(ref.provider, value);
         ensure(!sendSignal.aborted, callFailed(null));
         const payload = outputTool
           ? parseDeepSeekToolResponse(value, outputTool.function.name, ref.provider)
@@ -718,8 +777,12 @@ export class DeepSeekTextGenerator implements TextGenerator {
           error instanceof DomainError &&
           !combined.aborted &&
           isNotBilled(error.code);
-        let current = index === 0 ? reservation : undefined;
-        if (index > 0 && meter) {
+        // Part 64: a BYOK text call is the documented exception to "reserve before every provider call": the player's own key
+        // pays, so nothing is held from the owner's budget (and an UNKNOWN one has nothing to keep or release). The owner's TEST
+        // key (多轮预演, keySource 'test') still goes through the caller's meter: the rehearsal ledger records every call.
+        const byok = !ledgered(ref);
+        let current = index === 0 && !byok ? reservation : undefined;
+        if (index > 0 && meter && !byok) {
           current = await meter.reserve([specFor(stage, ref)]);
           reservations.push(current);
         }
@@ -733,10 +796,11 @@ export class DeepSeekTextGenerator implements TextGenerator {
     };
     try {
       try {
-        reservation = await meter?.reserve([
-          ...(!knownDraft ? [specFor('draft', chains.draft[0]!)] : []),
-          specFor('review', chains.review[0]!),
-        ]);
+        const owed = [
+          ...(!knownDraft && ledgered(chains.draft[0]!) ? [specFor('draft', chains.draft[0]!)] : []),
+          ...(ledgered(chains.review[0]!) ? [specFor('review', chains.review[0]!)] : []),
+        ];
+        reservation = owed.length ? await meter?.reserve(owed) : undefined;
         if (reservation) reservations.push(reservation);
         if (knownDraft) stages.push(structuredClone(knownDraft.metadata));
         const draft =
