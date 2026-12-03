@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { routeWebAccountAdmin } from '../../../apps/server/admin/web-account-admin-routes.ts';
-import { castDigest, latestPublication, publishDraft, readDraft, saveDraft } from '../../../apps/server/cast/cast-store.ts';
+import {
+  castDigest,
+  latestPublication,
+  publishDraft,
+  readDraft,
+  saveDraft,
+} from '../../../apps/server/cast/cast-store.ts';
 import { cocreationSheets } from '../../../apps/server/cocreation/web-cocreation-export.ts';
 import { purgeCocreation } from '../../../apps/server/cocreation/web-cocreation-purge.ts';
 import { routeWebCocreation } from '../../../apps/server/cocreation/web-cocreation-routes.ts';
@@ -184,7 +190,11 @@ test('65 limit: 3 per account per UTC+8 day, the 4th is refused with the time to
     assert.equal(error.code, 'WORLDBG_DAILY_LIMIT');
     assert.equal(error.retryAfterMs, 60_000, 'the wait is the time to the next UTC+8 midnight');
   }
-  assert.equal(s.f.store.get<{ n: number }>('SELECT count(*) n FROM web_cocreation_worldbg_items')!.n, 3, 'nothing written');
+  assert.equal(
+    s.f.store.get<{ n: number }>('SELECT count(*) n FROM web_cocreation_worldbg_items')!.n,
+    3,
+    'nothing written',
+  );
   assert.equal(s.send(bob, 'x').remaining, 2, 'the limit is per account');
   assert.equal(s.send(ann, 'c').duplicate, true, 'an exact replay of an accepted one is not a new suggestion');
   s.f.setNow(start + DAY);
@@ -342,7 +352,10 @@ test('65 加入草稿: writes the cast DRAFT only, at the current revision; the 
   );
   // adopting is separate: 加入草稿 alone paid nothing and marked nothing
   assert.equal(s.list().items[0]!.adopted, false);
-  assert.equal(s.f.store.get<{ n: number }>("SELECT count(*) n FROM web_points_events WHERE source='cocreation_adopted'")!.n, 0);
+  assert.equal(
+    s.f.store.get<{ n: number }>("SELECT count(*) n FROM web_points_events WHERE source='cocreation_adopted'")!.n,
+    0,
+  );
   // a repeat of the same save changes nothing
   assert.equal(
     s.co.worldbgAddToDraft(s.manager, { id: item!.id, base: detail.draft!.hash, text: next }).duplicate,
@@ -360,7 +373,11 @@ test('65 加入草稿: writes the cast DRAFT only, at the current revision; the 
   );
   assert.equal(
     code(() =>
-      s.co.worldbgAddToDraft(s.manager, { id: item!.id, base: castDigest(next), text: 'x'.repeat(CAST_LIMITS.worldBackground + 1) }),
+      s.co.worldbgAddToDraft(s.manager, {
+        id: item!.id,
+        base: castDigest(next),
+        text: 'x'.repeat(CAST_LIMITS.worldBackground + 1),
+      }),
     ),
     'WORLDBG_DRAFT_TOO_LONG',
   );
@@ -406,12 +423,18 @@ test('65 purge: a suggestion goes with its player and with nobody else', (t) => 
   s.send(ann, 'a');
   s.send(bob, 'b');
   purgeCocreation(s.f.store as never, { principalId: ann.principalId, characterId: ids[0]! });
-  assert.equal(s.f.store.get<{ n: number }>('SELECT count(*) n FROM web_cocreation_worldbg_items')!.n, 2, 'a per-character scope never reaches it');
+  assert.equal(
+    s.f.store.get<{ n: number }>('SELECT count(*) n FROM web_cocreation_worldbg_items')!.n,
+    2,
+    'a per-character scope never reaches it',
+  );
   purgeCocreation(s.f.store as never, { characterId: ids[0]! });
   assert.equal(s.f.store.get<{ n: number }>('SELECT count(*) n FROM web_cocreation_worldbg_items')!.n, 2);
   purgeCocreation(s.f.store as never, { principalId: ann.principalId });
   assert.deepEqual(
-    s.f.store.all<{ principal_id: string }>('SELECT principal_id FROM web_cocreation_worldbg_items').map((r) => r.principal_id),
+    s.f.store
+      .all<{ principal_id: string }>('SELECT principal_id FROM web_cocreation_worldbg_items')
+      .map((r) => r.principal_id),
     [bob.principalId],
   );
 });
@@ -426,17 +449,42 @@ test('65 routes: player and admin paths take exactly their keys and the session 
   const sent = call('worldbg', { requestId: 'r1', text: OWN_TEXT }) as { status: number; body: { duplicate: boolean } };
   assert.equal(sent.status, 201);
   assert.equal((call('worldbg', { requestId: 'r1', text: OWN_TEXT }) as { status: number }).status, 200);
-  assert.equal(code(() => call('worldbg', { requestId: 'r2', text: 'x', extra: 1 })), 'INVALID_REQUEST');
-  assert.equal(code(() => call('worldbg-state', { x: 1 })), 'INVALID_REQUEST');
-  assert.equal(code(() => call('worldbg', { requestId: 'r2', text: 'x' }, { playerToken: undefined })), 'AUTH_REQUIRED');
-  assert.equal(code(() => call('worldbg', { requestId: 'r2', text: 'x' }, { csrf: undefined })), 'CSRF_INVALID');
-  assert.equal(code(() => call('worldbg', { requestId: 'r2', text: 'x' }, { trustedIpHash: undefined })), 'WEB_TRUSTED_IP_REQUIRED');
-  assert.equal(code(() => call('worldbg', { requestId: 'r2', text: 'x' }, { method: 'GET' })), 'NOT_FOUND');
+  assert.equal(
+    code(() => call('worldbg', { requestId: 'r2', text: 'x', extra: 1 })),
+    'INVALID_REQUEST',
+  );
+  assert.equal(
+    code(() => call('worldbg-state', { x: 1 })),
+    'INVALID_REQUEST',
+  );
+  assert.equal(
+    code(() => call('worldbg', { requestId: 'r2', text: 'x' }, { playerToken: undefined })),
+    'AUTH_REQUIRED',
+  );
+  assert.equal(
+    code(() => call('worldbg', { requestId: 'r2', text: 'x' }, { csrf: undefined })),
+    'CSRF_INVALID',
+  );
+  assert.equal(
+    code(() => call('worldbg', { requestId: 'r2', text: 'x' }, { trustedIpHash: undefined })),
+    'WEB_TRUSTED_IP_REQUIRED',
+  );
+  assert.equal(
+    code(() => call('worldbg', { requestId: 'r2', text: 'x' }, { method: 'GET' })),
+    'NOT_FOUND',
+  );
   // admin
   const admin = async (action: string, body: unknown, auth = s.manager) =>
     routeWebAccountAdmin(
       s.f.accounts,
-      { method: 'POST', path: `/api/web/local/admin/cocreation/worldbg/${action}`, body, adminCookie: auth.cookie, csrf: auth.csrf, origin: auth.origin } as never,
+      {
+        method: 'POST',
+        path: `/api/web/local/admin/cocreation/worldbg/${action}`,
+        body,
+        adminCookie: auth.cookie,
+        csrf: auth.csrf,
+        origin: auth.origin,
+      } as never,
       undefined,
       s.co,
     );

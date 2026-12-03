@@ -176,10 +176,7 @@ export class WebCocreationWorldbg extends WebCocreationRelations {
     };
   }
 
-  worldbgList(
-    auth: Auth,
-    input: { status: unknown; starred: unknown; query: unknown; before: unknown },
-  ) {
+  worldbgList(auth: Auth, input: { status: unknown; starred: unknown; query: unknown; before: unknown }) {
     this.actor(auth, 'cocreation.read');
     if (!this.worldbgOn()) return { items: [], next: null, newCount: 0 };
     ensure(
@@ -371,11 +368,7 @@ export class WebCocreationWorldbg extends WebCocreationRelations {
           `wb:${row.id}`,
           actor.memberId,
         );
-        this.store.run(
-          'UPDATE web_cocreation_worldbg_items SET adopt_paid=1,paid_points=? WHERE id=?',
-          paid,
-          row.id,
-        );
+        this.store.run('UPDATE web_cocreation_worldbg_items SET adopt_paid=1,paid_points=? WHERE id=?', paid, row.id);
       }
       this.wbSettle(actor.memberId, row.id);
       const fresh = this.wbItem(row.id);

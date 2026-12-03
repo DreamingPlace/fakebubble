@@ -23,7 +23,10 @@ import { disclosureChevron } from './ui/disclosure.ts';
 import { hoverValue } from './ui/hover-value.ts';
 
 type Deps = {
-  api: Pick<CocreationWorldbgClient, 'list' | 'detail' | 'setStatus' | 'star' | 'mark' | 'adopt' | 'unadopt' | 'addDraft'>;
+  api: Pick<
+    CocreationWorldbgClient,
+    'list' | 'detail' | 'setStatus' | 'star' | 'mark' | 'adopt' | 'unadopt' | 'addDraft'
+  >;
   /** cocreation.manage (or the owner): marks, adoption and saving. Reading needs only cocreation.read. */
   canManage: () => boolean;
   /** cast.edit (or the owner): without it 加入草稿 and 保存草稿 are off. Default: allowed. */
@@ -89,7 +92,11 @@ export function worldView(root: HTMLElement, deps: Deps) {
   );
 
   const chip = (label: string, on: boolean, pick: () => void) => {
-    const node = h('button', { class: 'cc-filter-chip', text: label, attrs: { type: 'button', 'aria-pressed': String(on) } });
+    const node = h('button', {
+      class: 'cc-filter-chip',
+      text: label,
+      attrs: { type: 'button', 'aria-pressed': String(on) },
+    });
     node.addEventListener('click', pick);
     return node;
   };
@@ -121,8 +128,7 @@ export function worldView(root: HTMLElement, deps: Deps) {
 
   const renderList = () => {
     empty.hidden = items.length > 0;
-    empty.textContent =
-      filter.query || filter.status || filter.starred ? '没有符合条件的建议。' : '还没有玩家的建议。';
+    empty.textContent = filter.query || filter.status || filter.starred ? '没有符合条件的建议。' : '还没有玩家的建议。';
     more.hidden = next === null;
     const nodes: HTMLElement[] = [];
     items.forEach((item, index) => {
@@ -132,7 +138,11 @@ export function worldView(root: HTMLElement, deps: Deps) {
         'button',
         {
           class: 'cc-row-open',
-          attrs: { type: 'button', 'aria-current': String(index === active), 'aria-expanded': String(index === active) },
+          attrs: {
+            type: 'button',
+            'aria-current': String(index === active),
+            'aria-expanded': String(index === active),
+          },
         },
         h(
           'span',
@@ -437,7 +447,13 @@ export function worldView(root: HTMLElement, deps: Deps) {
         area.style.height = 'auto';
         area.style.height = `${area.scrollHeight}px`;
       };
-      const state = { id: current.id, area, base: current.draft.background, baseHash: current.draft.hash, focused: false };
+      const state = {
+        id: current.id,
+        area,
+        base: current.draft.background,
+        baseHash: current.draft.hash,
+        focused: false,
+      };
       box = state;
       area.addEventListener('focus', () => void (state.focused = true));
       const saveButton = h('button', { text: '保存草稿', attrs: { type: 'button' }, class: 'cc-save-box' });
