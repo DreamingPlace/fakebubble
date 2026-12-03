@@ -468,6 +468,65 @@ try {
       fit.inside && !fit.clipped,
       `${name}: the long name stays inside the shared card, nothing clipped (${JSON.stringify(fit)})`,
     );
+    // Part 62: the fit holds with ANY font. Apple devices render this name in PingFang SC / SF, which are wider than the faces of this
+    // container, so each long-name case runs again with a deliberately WIDE face forced on the card (DejaVu Sans Bold for Latin, WenQuanYi
+    // Zen Hei for 中文, plus letter-spacing so it is wider than PingFang). The longest nickname (20) and the longest character name (12).
+    // (set through the CSSOM on the elements: the page's CSP forbids an inline <style> and a constructed sheet, not this)
+    const setWide = (on: boolean) =>
+      vpage.evaluate((enable: boolean) => {
+        for (const el of document.querySelectorAll<HTMLElement>('.share-page .face-name, .share-page .face-name-text'))
+          for (const [k, v] of [
+            ['font-family', '"DejaVu Sans", "WenQuanYi Zen Hei", sans-serif'],
+            ['font-weight', '800'],
+            ['letter-spacing', '0.04em'],
+          ] as const)
+            if (enable) el.style.setProperty(k, v, 'important');
+            else el.style.removeProperty(k);
+      }, on);
+    await setWide(true);
+    const WIDE_CASES: [string, string][] = [
+      ['nickname 20 中文', '瓜'.repeat(20)],
+      ['name 12 中文', '瓜'.repeat(12)],
+      ['nickname 20 Latin', 'WWWWWWWWWWWWWWWWWWWW'],
+      ['name 12 Latin', 'MMMMMMMMMMMM'],
+      ['nickname 20 mixed', '三点水的vuan Maximilian Bar'],
+    ];
+    for (const [label, text] of WIDE_CASES) {
+      await vpage.locator('.face-name-text').evaluate((el: HTMLElement, t: string) => {
+        el.textContent = t;
+      }, text);
+      await vpage.evaluate(() => document.fonts.ready);
+      await wait(500);
+      const wide = await vpage.evaluate(() => {
+        const card = document.querySelector<HTMLElement>('.share-page .card-face')!.getBoundingClientRect();
+        const box = document.querySelector<HTMLElement>('.share-page .face-name')!;
+        const textEl = document.querySelector<HTMLElement>('.share-page .face-name-text')!;
+        const range = document.createRange();
+        range.selectNodeContents(textEl);
+        const rects = [...range.getClientRects()];
+        const voice = document.querySelector<HTMLElement>('.share-page .face-voice')!.getBoundingClientRect();
+        const boxRect = box.getBoundingClientRect();
+        const fontPx = Number.parseFloat(getComputedStyle(box).fontSize);
+        return {
+          size: Number(
+            document.querySelector<HTMLElement>('.share-page .card-slot')!.style.getPropertyValue('--name-size'),
+          ),
+          font: getComputedStyle(box).fontFamily.split(',')[0],
+          inside: rects.every((r) => r.left >= card.left - 0.5 && r.right <= card.right + 0.5),
+          // (the text's own padding overhangs the box by 0.12em on the right, by design (Part 44): that is not a clip)
+          clipped: box.scrollWidth - 0.12 * fontPx > box.clientWidth + 1,
+          lines: Math.round(boxRect.height / (fontPx * 0.95)),
+          wrapped: box.dataset.wrap === '2',
+          clear: voice.top >= boxRect.bottom - 1,
+        };
+      });
+      check(
+        wide.inside && !wide.clipped && wide.clear && wide.lines <= 2 && wide.size >= 0.06,
+        `${name}: wide font, ${label}: whole inside the card, no ellipsis, never clipped, at most two lines, the voice bar clear of it (${JSON.stringify(wide)})`,
+      );
+      if (shots) await vpage.screenshot({ path: `${shots}/${name}-5-link-wide-${label.replace(/\W+/g, '-')}.png` });
+    }
+    await setWide(false);
     // the voice plays
     await vpage.locator('.face-voice').click({ force: true });
     await vpage.waitForFunction(

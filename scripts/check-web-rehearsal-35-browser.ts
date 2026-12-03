@@ -206,7 +206,11 @@ try {
     await page.waitForFunction(
       (n: number) =>
         document.querySelectorAll('.rh-run').length > n &&
-        /完成/.test(document.querySelector('.rh-runhead .admin-badge')?.textContent ?? ''),
+        /完成/.test(document.querySelector('.rh-runhead .admin-badge')?.textContent ?? '') &&
+        // Part 62 (named, narrow; this only ADDS a condition): the 完成 badge on screen can still be the PREVIOUS run's while the new run's
+        // detail is on its way (Part 60 paints the panel before its data arrives). 梗与故事 is a tab only of a run that has the table, so its
+        // button is the signal that the new run's detail is the one shown.
+        [...document.querySelectorAll('.seg-button')].some((b) => /梗与故事/.test(b.textContent ?? '')),
       memeBefore,
       { timeout: 120_000 },
     );
