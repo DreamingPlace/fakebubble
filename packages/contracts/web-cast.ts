@@ -60,7 +60,7 @@ export const CAST_LIMITS = Object.freeze({
   stories: 600,
   memes: 300,
   groupStories: 8,
-  worldBackground: 1_000,
+  worldBackground: 3_000,
   idLength: 128,
   // identity
   oneLiner: 40,

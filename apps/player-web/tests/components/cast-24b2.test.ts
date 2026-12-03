@@ -11,6 +11,7 @@ import {
 } from '../../src/services/cast-admin-api.ts';
 import { InviteLocalApiError } from '../../src/services/invite-local-api.ts';
 import { castView, type CastViewHost } from '../../src/features/admin/cast/cast-view.ts';
+import { seesPanel } from '../../src/features/admin/cast/cast-character.ts';
 import {
   clearKnowledge,
   defaultKnowledge,
@@ -760,4 +761,48 @@ test('24b-6 the personal sections are not drawn, yet a save sends them exactly a
   );
   assert.deepEqual({ ...sent, ratings: null }, { ...before, ratings: null }, 'only the rating changed');
   assert.notDeepEqual(sent.ratings, before.ratings);
+});
+
+// Part 65: a 3000-character world background is never dropped, so it can squeeze other parts out; the 他看到的 panel names what the cap left out.
+test('Part 65: 他看到的 says what the cap left out, only when something was', (t) => {
+  const document = installFakeDom(t);
+  const doc = sampleCast();
+  const id = sampleId(2);
+  const result = (dropped?: {
+    memes: number;
+    heardStories: number;
+    groupStories: number;
+    livedStories: number;
+    relationTexts: number;
+  }) => ({
+    source: { kind: 'draft' as const, revision: 1 },
+    size: 23_990,
+    view: compileCastViewDetailed(doc, id).view,
+    knowledge: castKnowledge(doc, id),
+    dropOrder: [],
+    ...(dropped ? { dropped } : {}),
+  });
+  const state = {
+    loading: false,
+    failed: false,
+    unsaved: false,
+    stale: false,
+    names: () => '甲',
+    storyTitle: () => '故事',
+    selected: id,
+    limit: 24_000,
+  };
+  const paint = (r: ReturnType<typeof result>) => {
+    const host = document.createElement('div');
+    seesPanel(host as never, r as never, state);
+    return host.textContent;
+  };
+  assert.ok(!paint(result()).includes('已舍去'), 'a view that fits says nothing');
+  assert.ok(
+    !paint(result({ memes: 0, heardStories: 0, groupStories: 0, livedStories: 0, relationTexts: 0 })).includes(
+      '已舍去',
+    ),
+  );
+  const text = paint(result({ memes: 2, heardStories: 1, groupStories: 0, livedStories: 0, relationTexts: 3 }));
+  assert.ok(text.includes('放不下，已舍去：梗 2 · 听说的故事 1 · 称呼与相处 3'), text);
 });

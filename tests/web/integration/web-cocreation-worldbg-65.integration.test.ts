@@ -381,6 +381,12 @@ test('65 加入草稿: writes the cast DRAFT only, at the current revision; the 
     ),
     'WORLDBG_DRAFT_TOO_LONG',
   );
+  // Part 65 (owner: the field limit is 3000, was 1000): exactly 3000 characters is accepted, one more is not
+  assert.equal(CAST_LIMITS.worldBackground, 3_000);
+  assert.equal(
+    code(() => s.co.worldbgAddToDraft(s.manager, { id: item!.id, base: castDigest(next), text: '长'.repeat(3_001) })),
+    'WORLDBG_DRAFT_TOO_LONG',
+  );
   // publishing is the owner's existing 版本 control: only then does it go live
   publishDraft(s.f.store as never, s.f.clock(), readDraft(s.f.store as never).revision);
   assert.equal(s.state(ann).background, next);

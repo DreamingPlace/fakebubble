@@ -24,5 +24,8 @@ Branch `part-65` (pushed as `claude/part-65-world-background-ymln5p`). The desig
 - `scripts/check-web-part-65-browser.ts` (`pnpm check:web:part-65`).
 - **Named exception**: `scripts/check-web-cocreation-39-browser.ts` asserted the read-only world block on the co-creation sheet (three assertions). The owner removed that block, so they are replaced by one assertion that it is gone, commented in place. No ledger assertion touched.
 
-## Caveats
-- The suggestion limit (1500) is larger than the cast draft's world background field (1000): 加入草稿 is refused with `WORLDBG_DRAFT_TOO_LONG` when the result would not fit; the owner trims the text first.
+## Update: the world background field limit is 3000 (owner decision; was 1000)
+- Changed in one place, `packages/contracts/web-cast.ts` (`CAST_LIMITS.worldBackground` 1_000 → 3_000); everything follows the constant: cast validation (`cast-validation.ts`), the 关系与故事 field's `maxlength`, the cast file import/export (`docs/CAST_FILE.md` says 3000; the three-way merge logic is untouched), 加入草稿 (`WORLDBG_DRAFT_TOO_LONG` only past 3000). Suggestions stay at most 1500. The editor field has no counter, only the `maxlength`.
+- viewMax (24,000) and the drop order are unchanged; the world background is never dropped, so a long one squeezes memes, heard stories, group stories, lived stories and relation texts out first, in that order. The 他看到的 panel (关系与故事) now says what the cap left out (「放不下，已舍去：…」), from the counts `compile-preview` already returned (they were not shown before); the line is absent while the view fits.
+- Pins: no pinned prompt or policy hash and no protocol digest includes the cast limits (`castPromptHash` hashes the prompt texts only), so nothing moves and no deploy order applies.
+- Tests: `web-cast-24a.test.ts` gets the largest allowed cast with a 3000-character background (fits viewMax, background intact, drop order); the 加入草稿 test checks 3001 is refused; a component test for the new line. No test asserted the old 1000 as a literal (they use the constant), so no exception was needed.
