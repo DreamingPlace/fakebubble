@@ -2,6 +2,7 @@ import { ensure } from '../../../packages/domain/errors.ts';
 import type { WebInviteRequest, WebInviteResult } from '../invites/web-invite-routes.ts';
 import type { WebCocreation } from './web-cocreation.ts';
 import { WebCocreationRelations } from './web-cocreation-relations.ts';
+import { WebCocreationWorldbg } from './web-cocreation-worldbg.ts';
 
 /** The player's one write: POST /api/web/local/cocreation/submit (transport cookie, CSRF header and Origin as for any player write). */
 export const COCREATION_SUBMIT_PATH = '/api/web/local/cocreation/submit';
@@ -22,7 +23,35 @@ export const COCREATION_RELATION_PATH = '/api/web/local/cocreation/relation';
 /** Part 39b: POST /cocreation/wordings { characterId } (the enabled wordings of the character's themes, text only). */
 export const COCREATION_WORDINGS_PATH = '/api/web/local/cocreation/wordings';
 
+/** Part 65: POST /cocreation/worldbg-state {} (the published world background and today's remaining), /cocreation/worldbg { requestId, text }. */
+export const COCREATION_WORLDBG_STATE_PATH = '/api/web/local/cocreation/worldbg-state';
+export const COCREATION_WORLDBG_PATH = '/api/web/local/cocreation/worldbg';
+
 export function routeWebCocreation(cocreation: WebCocreation, req: WebInviteRequest): WebInviteResult | null {
+  if (req.path === COCREATION_WORLDBG_STATE_PATH || req.path === COCREATION_WORLDBG_PATH) {
+    ensure(req.method === 'POST' && cocreation instanceof WebCocreationWorldbg, 'NOT_FOUND');
+    const state = req.path === COCREATION_WORLDBG_STATE_PATH,
+      value = req.body as Record<string, unknown> | null;
+    ensure(
+      value !== null &&
+        typeof value === 'object' &&
+        !Array.isArray(value) &&
+        Object.keys(value).sort().join(',') === (state ? '' : 'requestId,text'),
+      'INVALID_REQUEST',
+    );
+    ensure(typeof req.playerToken === 'string' && req.playerToken !== '', 'AUTH_REQUIRED');
+    ensure(typeof req.csrf === 'string' && typeof req.origin === 'string', 'CSRF_INVALID');
+    if (state) return { status: 200, body: cocreation.worldbgState(req.playerToken, req.csrf, req.origin) };
+    ensure(typeof req.trustedIpHash === 'string', 'WEB_TRUSTED_IP_REQUIRED');
+    const result = cocreation.submitWorldbg(
+      req.playerToken,
+      req.csrf,
+      req.origin,
+      { requestId: value.requestId, text: value.text },
+      req.trustedIpHash,
+    );
+    return { status: result.duplicate ? 200 : 201, body: result };
+  }
   if (req.path === COCREATION_WORLD_PATH) {
     ensure(req.method === 'POST' && cocreation instanceof WebCocreationRelations, 'NOT_FOUND');
     const asked = req.body as Record<string, unknown> | null;

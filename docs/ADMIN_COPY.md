@@ -114,6 +114,8 @@ Everything here goes into the 草稿; **正式版本** changes only with 发布.
 | 共创收件箱 → 加入草稿 on a part | target 「{名字} · 一天的安排 · 早上」; one box with that part of the 草稿 (the note goes on its own line); 保存草稿; nothing reaches players until 发布 |
 | 角色工作台 → 说话档案 | new block 一天的安排: 早上 · 中午 · 下午 · 晚上 · 深夜 · 一整天的故事, counters x / 300 (x / 800), button 保存一天的安排 |
 | errors | 「这一栏太长了，请先精简（早上到深夜每栏最多 300 字，一整天的故事最多 800 字）。」 (`PROFILE_DAILY_TOO_LONG`) · 「一天的安排现有的结构无法自动改写。…」 (`PROFILE_DAILY_SHAPE_UNSUPPORTED`) · 「一天的安排只能写早上、中午、下午、晚上、深夜和一整天的故事，每一栏不能超过字数上限。」 (`INVALID_DAILY_LIFE`) |
+| 共创收件箱 → 世界背景 | chips 全部角色 · 世界背景 n; filters 全部 · 新 · 已处理 · 已归档 · 只看星标; search 「搜索玩家写的内容或备注」; a card: 世界背景 · 玩家#xxxx · time · state. Buttons: 复制 · 采纳 · 采用 +N · + 加入草稿 · 不采纳 · 标为已处理 · 撤销标记 · 取消采用; the draft box 「世界背景 · 草稿」 with 撤回 · 保存草稿 (nothing reaches players until 发布). No explanation lines. |
+| 关系与故事 → 他看到的 | when the view is over the cap: 「放不下，已舍去：梗 n · 听说的故事 n · 组合故事 n · 亲历的故事 n · 称呼与相处 n」 (only the parts that were left out; nothing when the view fits) |
 
 ## Part 37c-1 — 网络梗
 | Where | Words |

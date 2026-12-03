@@ -502,3 +502,102 @@ export class CocreationWordingsClient {
     return { added: count(object(await this.request('wordings/generate', input)).added) };
   }
 }
+
+// ---- Part 65: players' suggestions for the world background (a kind of its own in 共创收件箱) -----------------------------------------
+export type WorldbgItem = {
+  id: string;
+  createdAt: number;
+  pseudonym: string;
+  length: number;
+  firstLine: string;
+  status: InboxStatus;
+  starred: boolean;
+  hasNote: boolean;
+  adopted: boolean;
+  how: ItemHow | null;
+};
+export type WorldbgDetail = WorldbgItem & {
+  text: string;
+  adminNote: string | null;
+  adoptedAt: number | null;
+  processedAt: number | null;
+  paidPoints: number;
+  /** The cast DRAFT's 世界背景 (text and the digest the save must name), or null when this administrator may not read the cast. */
+  draft: { background: string; hash: string } | null;
+};
+export type WorldbgFilter = { status: InboxStatus | null; starred: boolean; query: string };
+const worldbgItem = (v: unknown): WorldbgItem => {
+  const r = object(v);
+  return {
+    id: string(r.id),
+    createdAt: count(r.createdAt),
+    pseudonym: string(r.pseudonym),
+    length: count(r.length),
+    firstLine: string(r.firstLine),
+    status: status(r.status),
+    starred: flag(r.starred),
+    hasNote: flag(r.hasNote),
+    adopted: flag(r.adopted),
+    how: howOf(r.how),
+  };
+};
+export class CocreationWorldbgClient {
+  private readonly request: (path: string, body: Record<string, unknown>) => Promise<unknown>;
+  constructor(request: (path: string, body: Record<string, unknown>) => Promise<unknown>) {
+    this.request = request;
+  }
+  async list(filter: WorldbgFilter, before: InboxCursor | null) {
+    const r = object(
+      await this.request('worldbg/list', {
+        status: filter.status,
+        starred: filter.starred ? true : null,
+        query: filter.query.trim() === '' ? null : filter.query.trim(),
+        before,
+      }),
+    );
+    const next = r.next === null ? null : object(r.next);
+    return {
+      items: rows(r.items).map(worldbgItem),
+      next: next ? ({ createdAt: count(next.createdAt), id: string(next.id) } satisfies InboxCursor) : null,
+      newCount: count(r.newCount),
+    };
+  }
+  async detail(id: string): Promise<WorldbgDetail> {
+    const r = object(await this.request('worldbg/detail', { id }));
+    const draft = r.draft === null ? null : object(r.draft);
+    return {
+      ...worldbgItem(r),
+      text: string(r.text),
+      adminNote: r.adminNote === null ? null : string(r.adminNote),
+      adoptedAt: r.adoptedAt === null ? null : count(r.adoptedAt),
+      processedAt: r.processedAt === null ? null : count(r.processedAt),
+      paidPoints: count(r.paidPoints),
+      draft: draft ? { background: string(draft.background), hash: string(draft.hash) } : null,
+    };
+  }
+  async setStatus(ids: string[], next: InboxStatus) {
+    const r = object(await this.request('worldbg/set-status', { ids, status: next }));
+    return { updated: count(r.updated), status: status(r.status) };
+  }
+  async star(id: string, starred: boolean) {
+    flag(object(await this.request('worldbg/star', { id, starred })).starred);
+  }
+  /** 不采纳 / 复制 / 标为已处理; `how: null` takes the mark off. */
+  async mark(id: string, how: ItemHow | null) {
+    const r = object(await this.request('worldbg/mark', { id, how }));
+    return { status: status(r.status) };
+  }
+  /** 采纳: stamps the adoption and pays the author once (the answer says what the item has earned). */
+  async adopt(id: string) {
+    const r = object(await this.request('worldbg/adopt', { id }));
+    return { paid: count(r.paid), status: status(r.status) };
+  }
+  async unadopt(id: string) {
+    object(await this.request('worldbg/unadopt', { id }));
+  }
+  /** 保存草稿: the whole new 世界背景 of the cast draft, naming the digest of the text the box started from. Never publishes. */
+  async addDraft(input: { id: string; base: string; text: string }) {
+    const r = object(await this.request('worldbg/add-draft', input));
+    return { duplicate: flag(r.duplicate), castRevision: count(r.castRevision) };
+  }
+}

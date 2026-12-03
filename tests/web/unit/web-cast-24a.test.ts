@@ -479,3 +479,43 @@ test('prompt files: the cast prompts are pinned, separate from PROMPTS_V7, and g
   assert.match(TEXT_REVIEW_PROMPT, /知道但不会说出口的事/);
   assert.match(TEXT_REVIEW_PROMPT, /accept加replacementBubbles/);
 });
+
+// Part 65: the world background may be 3000 characters (was 1000). It is never dropped from a view and viewMax is unchanged, so a long
+// background squeezes the droppable parts out first, in the documented order (memes, heard stories, group stories, lived stories, relation texts).
+test('Part 65: the largest allowed cast with a 3000-character background still compiles within viewMax; the background stays and the drop order holds', () => {
+  assert.equal(CAST_LIMITS.worldBackground, 3_000);
+  assert.equal(CAST_LIMITS.viewMax, 24_000, 'the cap is unchanged');
+  const raw = maxCastRaw();
+  (raw.world as { background: string }).background = '世'.repeat(3_000);
+  const doc = normalize(raw);
+  assert.deepEqual(
+    codes(doc, 'publish').errors,
+    [],
+    'the largest cast with a 3000-character background can be published',
+  );
+  const short = (() => {
+    const lean = maxCastRaw();
+    (lean.world as { background: string }).background = '世';
+    return normalize(lean);
+  })();
+  for (const character of doc.characters) {
+    const { view, dropped } = compileCastViewDetailed(doc, character.characterId);
+    assert.ok(JSON.stringify(view).length <= CAST_LIMITS.viewMax, `${character.characterId} fits`);
+    assert.equal(view.world.background, '世'.repeat(3_000), 'the background is never dropped, nor cut');
+    assert.ok(minimalViewSize(doc, character.characterId) <= CAST_LIMITS.viewMax);
+    // the drop order: a later step starts only when every earlier one is exhausted
+    const left = {
+      memes: view.memes.length,
+      heard: view.stories.filter((s) => s.level === '听说').length,
+      group: view.groups.reduce((n, g) => n + g.stories.length, 0),
+      lived: view.stories.filter((s) => s.level === '亲历').length,
+    };
+    if (dropped.heardStories) assert.equal(left.memes, 0, 'memes go before heard stories');
+    if (dropped.groupStories) assert.equal(left.heard, 0, 'heard stories go before group stories');
+    if (dropped.livedStories) assert.equal(left.group, 0, 'group stories go before lived stories');
+    if (dropped.relationTexts) assert.equal(left.lived, 0, 'lived stories go before relation texts');
+    const total = (d: typeof dropped) => d.memes + d.heardStories + d.groupStories + d.livedStories + d.relationTexts;
+    const lean = compileCastViewDetailed(short, character.characterId).dropped;
+    assert.ok(total(dropped) >= total(lean), 'a longer background never drops less');
+  }
+});

@@ -58,7 +58,7 @@ node scripts/cast-file.ts validate <你的文件>
 ### world
 | 字段 | 上限 |
 |---|---|
-| `background` 世界背景 | 1000 |
+| `background` 世界背景 | 3000 |
 
 ### characters[]（聊天角色）
 

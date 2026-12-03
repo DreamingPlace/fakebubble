@@ -22,6 +22,10 @@ function purgeRelations(store: Pick<BusinessStore, 'run' | 'get'>, condition: st
 const wordingsExist = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_wording_schema'");
 
+/** Part 65's table of world background suggestions exists (a runtime step, not a migration). */
+const worldbgExists = (store: Pick<BusinessStore, 'get'>) =>
+  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_worldbg_schema'");
+
 /** Migration 131's pair column exists. */
 const pairsExist = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM pragma_table_info('web_cocreation_submissions') WHERE name='partner_id'");
@@ -57,6 +61,9 @@ export function purgeCocreation(
     args.push(scope.principalId);
   }
   if (where.length === 0) throw new Error('COCREATION_PURGE_SCOPE_REQUIRED');
+  // Part 65: a world background suggestion is about no character; it goes with its player (never with a deleted character).
+  if (scope.principalId !== undefined && scope.characterId === undefined && worldbgExists(store))
+    store.run('DELETE FROM web_cocreation_worldbg_items WHERE principal_id=?', scope.principalId);
   const condition = where.join(' AND ');
   purgeRelations(store, condition, args);
   // Part 59: the per-item marks go with their submission.
@@ -102,6 +109,14 @@ export function cocreationRemains(
     );
   const ids = scope.principalIds ?? [];
   if (ids.length === 0) return false;
+  if (
+    worldbgExists(store) &&
+    store.get(
+      `SELECT 1 FROM web_cocreation_worldbg_items WHERE principal_id IN (${ids.map(() => '?').join(',')}) LIMIT 1`,
+      ...ids,
+    )
+  )
+    return true;
   return !!store.get(
     `SELECT 1 FROM web_cocreation_submissions WHERE principal_id IN (${ids.map(() => '?').join(',')}) LIMIT 1`,
     ...ids,

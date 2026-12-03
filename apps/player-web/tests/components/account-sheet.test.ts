@@ -817,7 +817,11 @@ test('chat: the login switch warns about a guest with chats; no chats, no warnin
 // ---- Part 13b: account entries in the top bar ---------------------------------------------------------------------
 const topBar = (f: ReturnType<typeof chat>) => [
   // Part 15 named exception: these legacy assertions cover desktop; mobile has its own test below.
-  ...f.header.querySelectorAll('.head-actions button').filter((node) => !node.classList.contains('mobile-account')),
+  // Part 65 named exception: the 世界背景 button (.head-world) joined the top bar; these assertions are about the account buttons, so the
+  // helper leaves it out (its own test is below). No assertion was weakened or removed.
+  ...f.header
+    .querySelectorAll('.head-actions button')
+    .filter((node) => !node.classList.contains('mobile-account') && !node.classList.contains('head-world')),
   ...f.header.querySelectorAll('.invite-entry'),
 ];
 const labelsOf = (nodes: FakeElement[]) => nodes.map((node) => node.textContent);
@@ -1139,4 +1143,20 @@ test('Part 21i: the top-bar account dropdown has item labels only, no secondary 
   );
   assert.equal(guest.header.querySelectorAll('.chat-menu-sub').length, 0);
   assert.equal(guest.menu()[0]!.querySelectorAll('.chat-menu-sub').length, 1);
+});
+
+// Part 65: the 世界背景 button sits in the top bar before the account button, for a guest and for a signed-in player.
+test('top bar: a 世界背景 button is there for a guest and for a signed-in player, before the account button', async (t) => {
+  for (const options of [
+    { kind: 'guest' as const, account: { signupEnabled: true, signedIn: false } },
+    { kind: 'guest' as const, account: { signedIn: true, nickname: '阿泡' } },
+  ]) {
+    const f = chat(t, options as never);
+    await f.attach();
+    const all = f.header.querySelectorAll('.head-actions button').map((node) => node.textContent);
+    const at = all.indexOf('世界背景');
+    assert.ok(at >= 0, `a 世界背景 button (${all.join(' / ')})`);
+    assert.ok(all.indexOf('我的信息') < 0 || at < all.indexOf('我的信息'), 'before 我的信息');
+    assert.ok(all.indexOf('阿泡') < 0 || at < all.indexOf('阿泡'), 'before the nickname');
+  }
 });

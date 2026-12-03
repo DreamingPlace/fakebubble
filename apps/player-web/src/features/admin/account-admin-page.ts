@@ -48,6 +48,7 @@ import type { ConversationsAdminClient } from '../../services/conversations-admi
 import type {
   CocreationAdminClient,
   CocreationRelationsClient,
+  CocreationWorldbgClient,
   CocreationWordingsClient,
 } from '../../services/cocreation-admin-api.ts';
 import { browserDownload, inviteTiersView } from './invite-tiers-view.ts';
@@ -150,6 +151,11 @@ type Port = Pick<
   /** Part 39: relation notes and 玩家眼中的关系 (optional; without it the inbox has neither). */
   cocreationRelations?: Pick<CocreationRelationsClient, 'detail' | 'stats' | 'adopt' | 'reject' | 'exclude' | 'tidy'> &
     Partial<Pick<CocreationRelationsClient, 'adoptReason'>>;
+  /** Part 65: players' suggestions for the world background (a kind of the inbox; without it the inbox has no such kind). */
+  cocreationWorldbg?: Pick<
+    CocreationWorldbgClient,
+    'list' | 'detail' | 'setStatus' | 'star' | 'mark' | 'adopt' | 'unadopt' | 'addDraft'
+  >;
   /** Part 39b: 题目, the wording pool of the co-creation themes. */
   cocreationWordings?: Pick<
     CocreationWordingsClient,
@@ -1107,6 +1113,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
         adoptProfile: (input) => void profileBox.open(input),
         others: profileOthers,
         ...(port.cocreationWordings ? { wordings: port.cocreationWordings } : {}),
+        ...(port.cocreationWorldbg ? { worldbg: port.cocreationWorldbg } : {}),
         ...(port.cocreationRelations
           ? {
               relations: port.cocreationRelations,
