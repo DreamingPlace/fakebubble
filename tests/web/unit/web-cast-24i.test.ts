@@ -265,7 +265,8 @@ test('A→B saves ["小羊","XX老师","XXX"]; export then re-import keeps the t
     ['小羊', 'XX老师', 'XXX'],
   );
   const exported = exportCastFile(doc);
-  assert.equal(exported.schema, CAST_SCHEMA);
+  // Named exception (Part 24b-8): the FILE schema is 3 now (it can name the draft it came from); the document inside is still CAST_SCHEMA.
+  assert.equal(exported.schema, 3);
   const first = prepare(exported, doc);
   assert.equal(first.importable, true, JSON.stringify(first.problems));
   assert.equal(first.summary!.unchanged, true, 'the same file again changes nothing');
@@ -454,9 +455,10 @@ test('an old schema-1 file imports with the warning, converted by value; the sam
   assert.equal(second.importable, true, JSON.stringify(second.problems));
   assert.equal(second.summary!.unchanged, true);
   assert.equal(canonicalCastJson(second.doc!), canonicalCastJson(doc));
-  // export is schema 2 item by item
+  // export is schema 3 (Part 24b-8; was 2) item by item
   const out = exportCastFile(doc);
-  assert.equal(out.schema, 2);
+  // Named exception (Part 24b-8): the file schema moved from 2 to 3; every address is still an `addresses` list, none an `address`.
+  assert.equal(out.schema, 3);
   assert.ok(out.directions.every((d) => Array.isArray(d.addresses) && !('address' in d)));
   // and the local check script agrees, with the same warning and exit-0 content
   const { ok, output } = checkCastFile(JSON.stringify(old));
