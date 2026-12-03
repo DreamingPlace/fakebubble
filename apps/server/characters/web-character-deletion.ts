@@ -1,5 +1,6 @@
 import { purgeBroadcastCharacter, purgeBroadcastConversation } from '../broadcast/web-broadcast-schema.ts';
 import { purgeShareCharacter, purgeShareConversation } from '../share/web-share-schema.ts';
+import { purgeByokOperations } from '../byok/web-byok.ts';
 import { purgeTurnsCharacter, purgeTurnsConversation } from '../turns/web-turn-schema.ts';
 import { purgeFeedbackCharacter, purgeFeedbackConversation } from '../turns/web-feedback-schema.ts';
 import { clearProfileMeta } from './web-profile-schema.ts';
@@ -395,6 +396,7 @@ export class WebCharacterDeletion {
       purgeBroadcastCharacter(this.store, s.character_id);
       // Part 45: the share links of this conversation and of the character.
       purgeShareConversation(this.store, s.world_id, s.conversation_id);
+      purgeByokOperations(this.store, s.world_id, s.conversation_id);
       purgeShareCharacter(this.store, s.character_id);
       // Part 36: the bubbles' turn rows and the ratings of this conversation and of the character.
       purgeTurnsConversation(this.store, s.world_id, s.conversation_id);

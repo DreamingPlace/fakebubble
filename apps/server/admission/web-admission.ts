@@ -31,6 +31,7 @@ import { effectiveTier } from './web-model-settings.ts';
 import { freezeReviewModel } from './web-review-model.ts';
 import { ensureRegisteredBonus, type BonusEmailKey } from './web-registered.ts';
 import type { WebStats } from '../stats/web-stats.ts';
+import type { WebByok } from '../byok/web-byok.ts';
 import { lockedCharacterIds } from './web-guest-lock.ts';
 import { requirePublishedWebCharacter, webCharacterOnline } from '../characters/web-character-catalog.ts';
 
@@ -80,6 +81,11 @@ export class WebAdmission {
   private readonly bonusKey: BonusEmailKey | undefined;
   /** Part 22c: marks the principal active ('chat') on the day it sends a message. Absent in a harness without statistics. */
   private readonly stats: WebStats | undefined;
+  /** Part 63: set once by the application. Absent (a harness, BYOK off) = every reply is admitted exactly as before. */
+  private byok: WebByok | undefined;
+  useByok(byok: WebByok) {
+    this.byok = byok;
+  }
   constructor(store: WebStore, clock: Clock, nextId: () => string, bonusKey?: BonusEmailKey, stats?: WebStats) {
     this.store = store;
     this.clock = clock;
@@ -198,7 +204,10 @@ export class WebAdmission {
         throw new DomainError('GUEST_CHARACTER_LOCKED');
       // An unmetered tier (an unlimited entitlement, or a holder while points are off) is never
       // charged, so the per-day reply cap stays as its invisible abuse guard. Decided from the EFFECTIVE tier, not the kind.
-      if (holderFree || eff?.kind === 'unlimited') this.dailyLimit(principal.id);
+      // Part 63: a reply on the player's own key (a signed-up player who chose one of their keys' models). It pays no points, takes no
+      // trial reply and has no daily cap: the player's own provider account pays for it. The choice is frozen below.
+      const byok = this.byok?.peek(principal.id, principal.world_id) ?? null;
+      if (!byok && (holderFree || eff?.kind === 'unlimited')) this.dailyLimit(principal.id);
       const tier = freeTier(this.store);
       const trialWindowMs = tier.trialWindowMs;
       // Part 17b: the signup bonus is one more entitlement, decided HERE, before any reservation or provider call.
@@ -206,9 +215,10 @@ export class WebAdmission {
       // bonus accounting is not consulted for it. Part 21f: it ALWAYS pays points, whatever the model: the guest trial path is
       // never used (its unused trial replies were converted into the opening balance). Everyone else, and every deployment
       // with the flag off, takes the path above unchanged.
-      const pointsMode = holderPoints || (trial && tier.on && hasPoints(this.store, principal.id, this.clock.now()));
+      const pointsMode =
+        !byok && (holderPoints || (trial && tier.on && hasPoints(this.store, principal.id, this.clock.now())));
       let free: 'trial' | 'extra' | 'bonus' | 'points' =
-        trial && tier.on && !pointsMode && !holderFree
+        trial && tier.on && !pointsMode && !holderFree && !byok
           ? this.pickFreeEntitlement(principal, input, retention)
           : 'trial';
       // Part 17h: a registered player whose trial window is over has nothing left on the trial path; it is never told the trial
@@ -218,6 +228,7 @@ export class WebAdmission {
         tier.on &&
         !pointsMode &&
         !holderFree &&
+        !byok &&
         free === 'trial' &&
         isRegistered(this.store, principal.id) &&
         retention !== null &&
@@ -237,13 +248,13 @@ export class WebAdmission {
       // Part 21g: a trial guest may be allowed another model than DeepSeek (or several). The model is frozen into the operation like
       // any other; the reply still costs exactly one trial reply, whatever the model. A DeepSeek-only guest keeps no row at all.
       let guestModel: PlayerModelId | null = null;
-      if (trial && !pointsMode && !bonus && !holderFree) {
+      if (trial && !pointsMode && !bonus && !holderFree && !byok) {
         const effective = effectiveModel(this.store, this.clock.now(), principal.id);
         if (effective !== DEFAULT_PLAYER_MODEL || canChooseModel(this.store, principal.id)) guestModel = effective;
       }
       // Both outside-the-counters entitlements are 'entitled' operations with a web_free_operations row: no IP window, no trial counter.
       // A points reply is entitled too, with a points event (and web_operation_models row) instead.
-      const counted = trial && !bonus && !extra && !points && !holderFree;
+      const counted = trial && !bonus && !extra && !points && !holderFree && !byok;
       if (counted) {
         ensure(
           principal.trial_character_id === null || principal.trial_character_id === input.characterId,
@@ -447,7 +458,10 @@ export class WebAdmission {
           ...operationValues,
         );
       }
-      if (bonus) {
+      if (byok) {
+        // Part 63: the key and model are frozen into the reply; nothing is charged and no points event or model row is written.
+        this.byok!.freezeForOperation(operationId, principal.id, principal.world_id, conversation.id);
+      } else if (bonus) {
         // The allowance is re-checked in the same transaction as the reservation it guards.
         ensure(bonusSpent(this.store, principal.id) < tier.bonusReplies, 'TRIAL_EXHAUSTED');
         this.store.run(

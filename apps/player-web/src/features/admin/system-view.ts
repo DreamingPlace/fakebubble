@@ -409,6 +409,14 @@ export function systemView(
               ['语音小卡链接 · 有效中', exactCount(v.shares.active)],
             ] as Array<[string, string]>)
           : []),
+        // Part 63: BYOK, counts only (players per provider, replies sent text-only on the day's voice cap).
+        ...(v.byok
+          ? ([
+              ...v.byok.playersByProvider.map((p) => [`自带 Key · ${p.label}`, `${exactCount(p.players)} 位`]),
+              ['自带 Key · 语音上限（次/天）', exactCount(v.byok.voiceDailyCap)],
+              ...v.byok.capHits.map((c) => [`语音上限 · ${c.day}`, exactCount(c.n)]),
+            ] as Array<[string, string]>)
+          : []),
       ]),
     );
     const cleanup = v.retention

@@ -36,6 +36,9 @@ import type { EmbeddingProvider } from './embedding-provider.ts';
 import { WebEmbedRunner } from './web-embed-runner.ts';
 import { textRouteFor } from './web-text-routing.ts';
 import { isNotBilled } from './text-wire.ts';
+import { isByokOperation } from '../byok/web-byok-schema.ts';
+import { requestFallback } from '../admission/web-stage-metrics.ts';
+import type { WebByok } from '../byok/web-byok.ts';
 import { headRoute, textStageLimits } from './text-stage-limits.ts';
 import { webConcurrency } from '../../../config/web-concurrency.ts';
 import type { WebStageRun, WebTextJob, WebTextRun } from '../../../packages/contracts/web-generation-rpc.ts';
@@ -121,10 +124,16 @@ export class WebProviderRunner {
   private readonly budget: WebAttemptBudget | undefined;
   /** `FISH_VOICE_MODEL`: the model of every voice binding that is not pinned. */
   private readonly siteVoiceModel: FishModel;
+  /** Part 63: opens a player's key for one call and keeps its voice cap. Absent in a harness without BYOK: a BYOK reply then fails closed. */
+  private byok: WebByok | undefined;
   private readonly recovery: Promise<void>;
   private recovered: boolean;
   /** Memory embeddings (indexing and reply-time query embedding); absent unless the deployment enables them. */
   readonly embedding: WebEmbedRunner | undefined;
+  /** The local server creates its application (and so the key store) after the runner: it hands the store over here. */
+  useByok(byok: WebByok | null) {
+    this.byok = byok ?? undefined;
+  }
   constructor(
     store: Store,
     clock: Clock,
@@ -132,9 +141,10 @@ export class WebProviderRunner {
     fish: FakeFish,
     budget?: WebAttemptBudget,
     embed?: { provider: EmbeddingProvider; config?: WebEmbedConfig },
-    options: { voiceModel?: FishModel } = {},
+    options: { voiceModel?: FishModel; byok?: WebByok } = {},
   ) {
     this.siteVoiceModel = options.voiceModel ?? DEFAULT_SITE_VOICE_MODEL;
+    this.byok = options.byok;
     this.store = store;
     this.clock = clock;
     this.text = text;
@@ -174,6 +184,8 @@ export class WebProviderRunner {
   }
   private async runTextCallbacks(claim: WebStageClaim, signal: AbortSignal): Promise<DialogueCandidate | null> {
     await this.whenReady();
+    // Part 63: a BYOK reply runs only through the single-call path (runTextOnce), where the key is passed for that one call.
+    ensure(!isByokOperation(this.store, claim.operationId), 'WEB_GENERATION_ROUTE_MISSING');
     ensure(claim.stage === 'text' && this.text.textProtocol === 'accepted-v7', 'WEB_PROVIDER_STAGE_INVALID');
     const { request, row, scope } = this.frozen(claim.operationId);
     const policyHash =
@@ -409,7 +421,7 @@ export class WebProviderRunner {
       if (reviewState === 'known') {
         this.ledger.readKnownTextStage(draftKey, scope);
         this.ledger.readKnownTextStage(reviewKey, scope);
-        return this.ledger.commitReviewed(claim, scope);
+        return this.commitReviewedForVoiceCap(claim, scope);
       }
       const knownDraft = draftState === 'known' ? this.ledger.readKnownTextStage(draftKey, scope) : null;
       const route = textRouteFor(this.store, claim.operationId, this.clock.now(), (phase) =>
@@ -418,11 +430,31 @@ export class WebProviderRunner {
       const outcome = await this.textRound({ claim, signal, request, row, scope, policyHash, knownDraft, route });
       if (outcome === 'again') continue;
       if (outcome === 'retry') return null;
-      return this.ledger.commitReviewed(claim, scope);
+      return this.commitReviewedForVoiceCap(claim, scope);
     }
     throw new DomainError('WEB_PROVIDER_STAGE_INVALID');
   }
 
+  /**
+   * Part 63: the reviewed text is committed and, in the SAME transaction, a BYOK reply is decided as voice or text only: past the
+   * player's daily voice cap the reply is published as text (the existing voice-to-text path, no audio call, no voice reservation).
+   * Every other reply is committed exactly as before.
+   */
+  private commitReviewedForVoiceCap(claim: WebStageClaim, scope: Scope) {
+    if (!this.byok || !isByokOperation(this.store, claim.operationId)) return this.ledger.commitReviewed(claim, scope);
+    return this.store.transaction(() => {
+      const candidate = this.ledger.commitReviewed(claim, scope);
+      if (!this.byok!.decideVoice(claim.operationId, scope.principalId)) {
+        // The same durable decision as a given-up voice stage (reason audio_wait, no audio started, nothing reserved): no wait clock runs.
+        requestFallback(this.store, claim.operationId, 'audio_wait', this.clock.now(), 0);
+        this.store.run(
+          "UPDATE web_operations SET audio_wait_started_at=NULL,stage_version=stage_version+1 WHERE id=? AND status='text_ready'",
+          claim.operationId,
+        );
+      }
+      return candidate;
+    });
+  }
   private async textRound(input: {
     claim: WebStageClaim;
     signal: AbortSignal;
@@ -434,6 +466,16 @@ export class WebProviderRunner {
     route: TextRoute | undefined;
   }): Promise<'done' | 'again' | 'retry'> {
     const { claim, signal, request, row, scope, policyHash, knownDraft, route } = input;
+    // Part 63: a reply on the player's own key. The key is opened HERE, before anything is reserved, for this one call; a key that
+    // was deleted since admission fails the reply now (nothing reserved, nothing sent, no fallback to the owner's models).
+    const byokOp = isByokOperation(this.store, claim.operationId);
+    ensure(!byokOp || this.byok, 'WEB_BYOK_UNAVAILABLE');
+    let opened: { provider: string; key: string } | null = byokOp
+      ? this.byok!.openForOperation(claim.operationId)
+      : null;
+    // The shared budget is the OWNER's money: a BYOK attempt is never reserved in it or settled against it (the deliberate exception).
+    const settleShared = (key: { operationId: string; phase: Phase; ordinal: number }) =>
+      byokOp ? undefined : this.budget?.settleAttempt(this.store, key);
     const phases: Phase[] = knownDraft ? ['review'] : ['draft', 'review'];
     const keyOf = (phase: Phase) => ({ operationId: claim.operationId, phase, ordinal: -1 });
     const limits = textStageLimits(request, headRoute(route), knownDraft === null);
@@ -465,8 +507,9 @@ export class WebProviderRunner {
             policyHash,
             wireRequestHash: pending(phase),
             voiceVersion: row.voice_version,
-            provider: limit.provider,
-            model: limit.model,
+            // Part 63: a BYOK attempt is recorded under the bookkeeping provider 'byok' (never a real provider's budget).
+            provider: byokOp ? 'byok' : limit.provider,
+            model: byokOp ? 'byok' : limit.model,
             maxUnits: limit.inputTokens + limit.outputTokens,
           },
           true,
@@ -476,7 +519,8 @@ export class WebProviderRunner {
     // 2. The shared budget, before anything can be sent; then the possible-send boundary for every stage in one transaction.
     for (const phase of phases) {
       const key = keyOf(phase);
-      await this.budget?.beginAttempt(this.store, key, this.ledger.isRewound(key), this.ledger.isRequeued(key));
+      if (!byokOp)
+        await this.budget?.beginAttempt(this.store, key, this.ledger.isRewound(key), this.ledger.isRequeued(key));
     }
     ensure(!signal.aborted, 'WEB_PROVIDER_ABORTED');
     this.store.transaction(() => {
@@ -493,6 +537,7 @@ export class WebProviderRunner {
           policyHash,
           known: knownDraft,
           ...(route ? { route: headRoute(route)! } : {}),
+          ...(opened ? { byok: opened } : {}),
           stages: { draft: limits.draft, review: limits.review },
           callTimeoutMs: concurrency.textCallTimeoutMs,
         },
@@ -501,6 +546,8 @@ export class WebProviderRunner {
     } catch (error) {
       failure = error;
     }
+    // The key was for that one call: nothing here holds it any longer.
+    opened = null;
     // 4. Settle from the result.
     let again = false;
     let retry = false;
@@ -509,15 +556,16 @@ export class WebProviderRunner {
     const settleKnownZero = async (phase: Phase, receipt: unknown) => {
       const key = keyOf(phase);
       this.ledger.confirm(key, scope, { outcome: 'failed', receipt, usageUnits: 0 });
-      await this.budget?.settleAttempt(this.store, key);
+      await settleShared(key);
     };
     /** Reserved and marked sent but never started: settled at zero and removed, so a later round or retry starts clean. */
     const releaseNotRun = async (phase: Phase, code: string) => {
       const key = keyOf(phase);
       if (this.ledger.attemptState(key, scope) !== 'sent') return;
-      if (this.ledger.canArchive()) {
+      // A BYOK attempt is never archived as a backup (the backup table is for the owner's models): it is settled at zero in place.
+      if (this.ledger.canArchive() && !byokOp) {
         this.ledger.settleNotBilled(claim, key, scope, code);
-        await this.budget?.settleAttempt(this.store, key);
+        await settleShared(key);
         this.ledger.archiveNotBilled(key, scope, code);
       } else await settleKnownZero(phase, { notRun: true, code });
     };
@@ -584,7 +632,7 @@ export class WebProviderRunner {
           output: accepted.payload,
           metadata: accepted.metadata,
         });
-        await this.budget?.settleAttempt(this.store, key);
+        await settleShared(key);
         continue;
       }
       const receipt = { ...observation, wireRequestHash: stage.wireRequestHash };
@@ -595,13 +643,13 @@ export class WebProviderRunner {
           receipt,
           usageUnits: usage.inputTokens + usage.outputTokens,
         });
-        await this.budget?.settleAttempt(this.store, key);
+        await settleShared(key);
         failedCode = observation.errorCode ?? 'TEXT_NETWORK_ERROR';
       } else if (route && isNotBilled(observation.errorCode) && route[phase].length > 1 && this.ledger.canArchive()) {
         // The provider proved it did not run the request: settle at zero, then retry on the next model of the chain.
         const code = observation.errorCode!;
         this.ledger.settleNotBilled(claim, key, scope, code);
-        await this.budget?.settleAttempt(this.store, key);
+        await settleShared(key);
         this.ledger.archiveNotBilled(key, scope, code);
         again = true;
         failedCode = code;
@@ -631,6 +679,13 @@ export class WebProviderRunner {
         // The stage lease still ends it: recover() treats every sent attempt as UNKNOWN.
       }
       throw failure instanceof Error ? failure : new DomainError(failedCode ?? 'WEB_GENERATION_CALL_UNCONFIRMED');
+    }
+    if (byokOp) {
+      // What a call says about the KEY: a refused key / no balance / rate limit marks it 不可用 with its reason; a clean reply
+      // marks it 可用 again. A timeout or a 5xx says nothing about the key.
+      const code = failedCode ?? (run && !run.result.ok ? run.result.code : null);
+      if (code) this.byok!.noteOutcome(claim.operationId, { code });
+      else if (!retry && !again) this.byok!.noteOutcome(claim.operationId, { ok: true });
     }
     if (retry) return 'retry';
     if (again) return 'again';

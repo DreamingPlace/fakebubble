@@ -12,6 +12,7 @@ import type {
   SystemRetentionFailure,
   SystemSecurity,
   SystemShares,
+  SystemByok,
   SystemUnknownKind,
   SystemWarnings,
 } from '../../../packages/contracts/web-system.ts';
@@ -185,7 +186,12 @@ export async function readSystemStatus(
   store: BusinessStore,
   now: number,
   sources: WebSystemSources | undefined,
-  extras: { metrics: StageLatencyDay[]; security: Omit<SystemSecurity, 'turnstile'>; shares?: SystemShares },
+  extras: {
+    metrics: StageLatencyDay[];
+    security: Omit<SystemSecurity, 'turnstile'>;
+    shares?: SystemShares;
+    byok?: SystemByok;
+  },
 ) {
   const flags = sources?.flags() ?? null;
   const ledger = has(store, 'cf_web_migrations')
@@ -219,6 +225,7 @@ export async function readSystemStatus(
     metrics: extras.metrics,
     security: { turnstile: flags?.turnstile ?? false, ...extras.security },
     ...(extras.shares ? { shares: extras.shares } : {}),
+    ...(extras.byok ? { byok: extras.byok } : {}),
     warnings: await systemWarnings(store, now, sources),
   };
 }

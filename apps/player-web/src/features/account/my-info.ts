@@ -10,6 +10,7 @@ import type { ModelChoiceInfo, PlayerPlan } from '../../../../../packages/contra
 import type { AccountTier } from '../../services/provider-api.ts';
 import { h } from '../cocreation/h.ts';
 import { playerPrefs, type PlayerPrefs, type ThemePref } from '../prefs/player-prefs.ts';
+import { byokCopy } from './byok-sentences.ts';
 import { accountCopy, accountError, nicknameOk } from './account-sheet.ts';
 
 export const infoCopy = {
@@ -203,6 +204,8 @@ export interface MyInfoOptions {
     deleteAccount(): void;
     clearDevice(): void;
     billing?: () => void;
+    /** Part 63: 我的 Key (a signed-up player, while BYOK is on). */
+    byok?: () => void;
     /** Part 24c: 获得点数 beside the points (a player on points only). */
     earn?: () => void;
     enterCode?: () => void;
@@ -472,6 +475,7 @@ export function openMyInfo(options: MyInfoOptions) {
       ),
       section(
         infoCopy.security,
+        a.byok ? link(byokCopy.menu, a.byok) : null,
         link(infoCopy.password, a.password),
         link(infoCopy.logoutOthers, () => void logoutOthers()),
       ),

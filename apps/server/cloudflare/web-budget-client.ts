@@ -51,7 +51,7 @@ export class WebCloudBudgetClient implements WebAttemptBudget {
   }
   async recoverKnown(store: BusinessStore) {
     for (const key of store.all<BudgetAttemptKey>(`SELECT operation_id operationId,phase,ordinal
-      FROM web_provider_attempts WHERE state='known' AND outcome IN ('succeeded','failed')`)) {
+      FROM web_provider_attempts WHERE state='known' AND outcome IN ('succeeded','failed') AND provider<>'byok'`)) {
       const { id, fingerprint } = budgetAttempt(store, key);
       ensure(await this.rpc.read(id, fingerprint), 'WEB_SHARED_RECEIPT_MISSING');
       await this.settleAttempt(store, key);

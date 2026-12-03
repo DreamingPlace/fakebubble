@@ -95,6 +95,11 @@ export interface WebTextJob {
   stages: { draft: WebStageLimit | null; review: WebStageLimit };
   /** A limit for each provider call, below the stage lease and the RPC limit. Generation clamps it to 1..60 000. */
   callTimeoutMs: number;
+  /**
+   * Part 63: a BYOK reply. The player's own key for THIS call (opened by the business object for it, never stored by
+   * generation, never logged). With it, every stage runs on that provider and key and `route` names only that provider.
+   */
+  byok?: { provider: string; key: string };
 }
 /**
  * What happened to one stage. not_sent: nothing was sent for it (proved by generation: it was never started). started: the request
@@ -130,6 +135,8 @@ export interface WebGenerationBinding {
   runText?(job: WebTextJob): Promise<WebTextRun>;
   runSpeech?(job: WebSpeechJob): Promise<SpeechRPCResult>;
   runEmbed?(job: WebEmbedJob): Promise<WebEmbedRPCResult>;
+  /** Part 63: test a player's key (the provider's model list, then one request with max_tokens 1). Absent: keys cannot be saved. */
+  probeByok?(job: { provider: string; key: string; checkModel: string }): Promise<WebByokProbeResult>;
   open(): Promise<WebGenerationSession>;
   /**
    * Part 21g: which optional text-provider keys the generation Worker holds (booleans only, never a key). The business object
@@ -137,3 +144,6 @@ export interface WebGenerationBinding {
    */
   modelKeys?(): Promise<{ xai: boolean; gemini: boolean }>;
 }
+
+/** What the generation side says about a player's key: the chat models it may use, or a failure code (never a message). */
+export type WebByokProbeResult = { ok: true; models: string[] } | { ok: false; code: string };
