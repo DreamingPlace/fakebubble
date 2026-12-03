@@ -30,6 +30,17 @@ import { FREEZE_NOW, schema128 } from '../fixtures/cast-freeze.ts';
  * Part 24b-8: the cast file import as a three-way merge, the history of the draft (migration 132) and 恢复到这一稿, through the
  * business objects and the admin routes. The merge rules themselves are in tests/web/unit/web-cast-merge-24b8.test.ts.
  */
+
+/**
+ * Whole-token search. The stored JSON also holds random hex digests and request ids, which can contain a short id such as
+ * "c01" by chance; a plain substring check was a flaky false positive. A token only counts when it is not glued to other
+ * letters or digits (a quoted "c01" or a bare c01 in a sentence), so a digest can never match.
+ */
+function hasToken(text: string, token: string): boolean {
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![A-Za-z0-9])${escaped}(?![A-Za-z0-9])`).test(text);
+}
+
 registerSqlTextLoader();
 const { expectedWebMigrations } = await import('../../../workers/web-cloudflare/migrations.ts');
 const origin = 'https://fixture.invalid';
@@ -359,7 +370,7 @@ test('the preview of a merge writes NOTHING and reports exactly the conflicts, t
   const one = preview.conflicts.find((c) => c.place === '一句话')!;
   assert.deepEqual([one.base, one.draft, one.file], ['甲的一句话', '草稿改的一句话', '文件改的一句话']);
   assert.ok(
-    !JSON.stringify(preview.conflicts.map(({ key: _key, ...c }) => c)).includes('c01'),
+    !hasToken(JSON.stringify(preview.conflicts.map(({ key: _key, ...c }) => c)), 'c01'),
     'conflicts name things, never ids',
   );
   assert.equal(preview.unresolved.length, 3);
@@ -545,7 +556,8 @@ test('audit rows and stored results carry counts, the mode and a digest only - n
   );
   const stored = f.store.all<{ result_json: string }>('SELECT result_json FROM web_admin_actions');
   const everything = JSON.stringify([audit, stored]);
-  for (const secret of ['私密', '甲', '乙', '丙', 'c01', 'role-']) assert.ok(!everything.includes(secret), secret);
+  for (const secret of ['私密', '甲', '乙', '丙']) assert.ok(!everything.includes(secret), secret);
+  for (const id of ['c01', 'c02', 'c03', 'role-a', 'role-b']) assert.ok(!hasToken(everything, id), id);
 });
 
 // ---- the modes that cannot merge ------------------------------------------------------------------------------------------------
@@ -604,7 +616,7 @@ test('a file whose base cannot be found imports in 整份替换 mode, with the l
       preview.replace!.overwritten.some((c) => c.kind === 'world'),
       'the draft-only world change would be overwritten',
     );
-    assert.ok(!JSON.stringify(preview.replace).includes('c03'), 'names, never ids');
+    assert.ok(!hasToken(JSON.stringify(preview.replace), 'c03'), 'names, never ids');
   }
   // and it replaces, exactly as before: the draft-only change is undone, the missing character leaves the cast
   const file = cases[0]![2];

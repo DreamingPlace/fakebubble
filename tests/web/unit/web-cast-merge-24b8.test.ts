@@ -528,7 +528,7 @@ test('the merge summary and the readable difference name things, never ids', () 
   const merged = merge(base, draft, file).doc;
   const changes = diffCast(draft, merged);
   const text = JSON.stringify(changes);
-  assert.ok(!text.includes('role-') && !text.includes('s-rain') && !text.includes('g-club'));
+  assert.ok(!/(?<![A-Za-z0-9])(role-|s-rain|g-club)/.test(text), 'diff lines name things, never ids');
   const rows = summarizeChanges(changes);
   assert.deepEqual(
     rows.map((row) => [row.kind, row.added, row.changed, row.removed]),
