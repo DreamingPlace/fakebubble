@@ -10,7 +10,6 @@ import {
   castIssues,
   type CastAdminClient,
   type CastCompilePreviewResult,
-  type CastImportPreview,
   type CastVersion,
 } from '../../../services/cast-admin-api.ts';
 import { InviteLocalApiError } from '../../../services/invite-local-api.ts';
@@ -22,6 +21,10 @@ import { h } from '../../cocreation/h.ts';
 import type { ConfirmInPlace } from '../ui/inline-confirm.ts';
 import { dateTimeText } from '../system-format.ts';
 import { historyList, type HistoryEntry } from '../history/history-list.ts';
+import { ERROR_SENTENCES } from '../error-sentences.ts';
+import { castImportPanel } from './cast-import-panel.ts';
+import { castDraftHistory } from './cast-draft-history.ts';
+import { disclosureDetails } from '../ui/disclosure.ts';
 import { statusBadge } from '../ui/status-badge.ts';
 import { consoleOrder } from '../ui/console-order.ts';
 import { castDiff, worldChanged } from './cast-version-diff.ts';
@@ -148,8 +151,6 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     /** Part 59: the characters that are not live (not launched yet, or delisted), and whether they are shown. */
     offline: new Set<string>(),
     showOffline: false,
-    /** A chosen cast file and what importing it would do; the server saved nothing yet. */
-    importing: null as { file: unknown; preview: CastImportPreview; requestId: string } | null,
   };
   let disposed = false;
   const gone = () => disposed || host.disposed();
@@ -170,7 +171,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     confirm: h('div', { class: 'cs-confirm' }),
     notice: h('div', { class: 'cs-notices' }),
     start: h('section', { class: 'cs-card cs-start' }),
-    importer: h('section', { class: 'cs-card cs-adder cs-import', attrs: { 'aria-label': '导入文件' } }),
+    importer: h('div', { class: 'cs-importer' }),
     grid: h('section', { class: 'cs-card cs-grid-card' }),
     pair: h('section', { class: 'cs-card cs-side-card cs-pair', hidden: true }),
     sees: h('section', { class: 'cs-card cs-side-card cs-sees', hidden: true }),
@@ -178,6 +179,8 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     stories: h('section', { class: 'cs-card cs-story-card cs-open', hidden: true }),
     groups: h('section', { class: 'cs-card cs-groups-card' }),
     world: h('section', { class: 'cs-card cs-world-card' }),
+    // Part 24b-8: 草稿记录, a fold at the foot of the page (read when it is opened, and again after every change while open).
+    history: h('details', { class: 'cs-card cs-history-card', attrs: { 'aria-label': '草稿记录' } }),
   };
   const side = h('div', { class: 'cs-side' }, frame.pair, frame.sees);
   // Part 59: ONE compact 「版本」 control in the title row. It opens a popover (over the page, never in its flow) holding the draft
@@ -237,12 +240,10 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     frame.stories,
     frame.groups,
     frame.world,
+    frame.history,
   );
-  const picker = h('input', {
-    attrs: { type: 'file', accept: '.json,application/json', hidden: '', 'data-cast-file': '', tabindex: '-1' },
-  });
   const body = [frame.grid, side, frame.groups, frame.world];
-  root.append(page, picker);
+  root.append(page);
 
   const reveal = (node: HTMLElement) => {
     const quiet = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -301,6 +302,40 @@ export function castView(root: HTMLElement, host: CastViewHost) {
   const stories = storyPanel(frame.stories, ctx, view);
   const groups = groupsPanel(frame.groups, ctx, view);
   const world = worldPanel(frame.world, ctx, view);
+  // Part 24b-8: 导入文件 (a three-way merge) is an inline panel under the title row, and 草稿记录 a fold at the foot of the page.
+  const importer = castImportPanel(frame.importer, {
+    api: () => host.api,
+    canEdit,
+    dirty: () => state.dirty,
+    run: (work) => host.run(work),
+    toast: (text, tone) => host.toast(text, tone),
+    disposed: gone,
+    opened: () => paintBar(),
+    onImported: async (result) => {
+      await load();
+      if (!gone() && result)
+        host.toast(
+          result.unchanged
+            ? '文件和草稿一样，没有改动。'
+            : `${result.mode === 'replace' ? '已整份替换' : '已合并'}到草稿 ${result.revision}${result.created ? `，并建立了 ${result.created} 个角色草稿` : ''}。还没有发布。`,
+          'ok',
+        );
+    },
+  });
+  const record = castDraftHistory({
+    api: () => host.api,
+    canRestore: canEdit,
+    disposed: gone,
+    errorText: (error) => (error instanceof InviteLocalApiError ? (ERROR_SENTENCES[error.code] ?? null) : null),
+    restore: restoreRevision,
+  });
+  const foldHistory = disclosureDetails(frame.history, '草稿记录');
+  frame.history.append(record.root);
+  frame.history.addEventListener('toggle', () => {
+    foldHistory.sync();
+    if (frame.history.open) void readHistory();
+  });
+  const readHistory = () => record.load().catch(() => record.note('草稿记录没有读取成功。'));
 
   const seesNow = () => {
     const show = !state.pair && !!state.sel;
@@ -340,7 +375,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     if (!state.doc) return;
     const none = ids().length === 0;
     frame.start.hidden = !none;
-    paintImporter();
+    importer.refreshLock();
     for (const node of body) node.hidden = none;
     for (const region of Object.keys(paint) as Region[])
       if (!none || region === 'start' || region === 'bar' || region === 'versions' || region === 'notice')
@@ -412,7 +447,8 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     }
     if (canPublish()) {
       const publish = h('button', {
-        class: 'admin-primary cs-primary cs-publish',
+        // One solid primary per screen: while the import panel is open its 合并到草稿 is the solid one and 发布 steps back.
+        class: importer.isOpen ? 'admin-secondary cs-publish' : 'admin-primary cs-primary cs-publish',
         text: `发布 v${next}`,
         attrs: { type: 'button' },
       });
@@ -688,6 +724,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     paintAll();
     if (fresh) offerRestore();
     void refreshSees();
+    if (frame.history.open) void readHistory();
   }
   /** Part 59: 「恢复未保存的修改」 - a working copy kept in this browser (a reload, a logout, a failed save) is offered once. */
   function offerRestore() {
@@ -736,6 +773,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     adopt(draft.doc, draft.revision);
     paintAll();
     void refreshSees();
+    if (frame.history.open) void readHistory();
   }
   async function refreshSees() {
     const api = host.api;
@@ -873,14 +911,16 @@ export function castView(root: HTMLElement, host: CastViewHost) {
   // ---- cast file: export, and import with a summary first ----------------------------------------------------------------
   function fileButton() {
     const button = h('button', { class: 'cs-quiet', text: '导入文件', attrs: { type: 'button' } });
-    button.addEventListener('click', () => picker.click());
+    button.addEventListener('click', () => {
+      if (state.dirty) {
+        host.toast('先保存草稿，或放弃没保存的修改，再导入文件。', 'warn');
+        return;
+      }
+      setVersionsOpen(false);
+      importer.start();
+    });
     return button;
   }
-  picker.addEventListener('change', () => {
-    const chosen = (picker as HTMLInputElement).files?.[0];
-    (picker as HTMLInputElement).value = '';
-    if (chosen) void chooseFile(chosen);
-  });
   async function exportNow() {
     if (!host.api || !host.can('cast.read')) return;
     await host.run(async () => {
@@ -894,119 +934,34 @@ export function castView(root: HTMLElement, host: CastViewHost) {
       host.toast('已导出草稿 ' + revision + '。', 'ok');
     });
   }
-  async function chooseFile(file: File) {
-    if (!host.api || !canEdit()) return;
+  /**
+   * 恢复到这一稿 (Part 24b-8): the revision becomes the NEXT draft revision (compare-and-swap against the one this page read);
+   * it never publishes. Unsaved edits on the page wait: the draft the restore replaces is the saved one.
+   */
+  async function restoreRevision(revision: number) {
+    const api = host.api;
+    if (!api || !canEdit() || !state.doc) return;
     if (state.dirty) {
-      host.toast('先保存草稿，或放弃没保存的修改，再导入文件。', 'warn');
+      record.note('先保存草稿，或放弃没保存的修改，再恢复。');
       return;
     }
-    if (file.size > CAST_BODY_LIMIT - 4096) {
-      host.toast('文件太大了：一份阵容文件不能超过 1,000,000 字节。', 'warn');
-      return;
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(await file.text());
-    } catch {
-      host.toast('这不是合法的 JSON 文件。', 'warn');
-      return;
-    }
-    await host.run(async () => {
-      const preview = await host.api!.importPreview(parsed);
-      if (gone()) return;
-      state.importing = { file: parsed, preview, requestId: globalThis.crypto.randomUUID() };
-      paintImporter();
-      ctx.reveal(frame.importer);
-    });
-  }
-  function paintImporter() {
-    frame.importer.replaceChildren();
-    frame.importer.hidden = !state.importing;
-    const pending = state.importing;
-    if (!pending) return;
-    const { preview } = pending;
-    const summary = preview.summary;
-    const names = (label: string, list: readonly string[]) =>
-      list.length ? h('li', { text: `${label} ${list.length}：${list.join('、')}` }) : null;
-    const lines = h('ul', { class: 'cs-import-summary' });
-    if (summary) {
-      if (summary.unchanged) lines.append(h('li', { text: '文件和现在的草稿完全一样，导入后不会有任何改动。' }));
-      for (const row of [
-        names('新增角色', summary.charactersAdded),
-        names('改动的角色', summary.charactersChanged),
-        names('从草稿里移除的角色', summary.charactersRemoved),
-      ])
-        if (row) lines.append(row);
-      lines.append(
-        h('li', {
-          text: `人物 ${summary.people} · 星级 ${summary.ratings} 条 · 称呼与相处 ${summary.directions} 条 · 组合 ${summary.groups} · 故事 ${summary.stories} · 梗 ${summary.memes}`,
-        }),
-      );
-      const fresh = preview.created.filter((c) => !c.matched).length;
-      if (fresh) lines.append(h('li', { text: `会同时建立 ${fresh} 个角色草稿（还没有上线，暂时不能聊天）。` }));
-    }
-    const confirm = h('button', { class: 'cs-primary', text: '确认导入', attrs: { type: 'button' } });
-    lock(confirm, !preview.importable || !canEdit(), !preview.importable ? '先解决上面的问题' : undefined);
-    confirm.addEventListener('click', () => void confirmImport());
-    const cancel = h('button', { class: 'cs-quiet', text: '取消', attrs: { type: 'button' } });
-    cancel.addEventListener('click', () => {
-      state.importing = null;
-      paintImporter();
-    });
-    frame.importer.setAttribute('data-irreversible', 'true'); // the whole panel is the confirm step of 确认导入 (it replaces the draft)
-    frame.importer.append(
-      h('h2', { text: '导入文件' }),
-      h('p', {
-        class: 'cs-hint',
-        // beside the irreversible 确认导入 (it replaces the whole draft): kept (docs/ADMIN_COPY.md)
-        attrs: { 'data-irreversible': 'true' },
-        text: '确认后，这份文件会替换整份阵容草稿（现在草稿里有、文件里没有的角色会被移出阵容，角色本身不会被删除）。只改草稿：不会发布，也不会动玩家的任何数据。',
-      }),
-      lines,
-    );
-    if (preview.problems.length)
-      frame.importer.append(
-        h('b', { text: `${preview.problems.length} 个问题，必须先改文件：` }),
-        problemBox(preview.problems),
-      );
-    if (preview.publishBlockers.length)
-      frame.importer.append(
-        h('b', { text: `${preview.publishBlockers.length} 个问题不影响导入，但发布前要处理：` }),
-        problemBox(preview.publishBlockers),
-      );
-    if (preview.warnings.length)
-      frame.importer.append(h('b', { text: `${preview.warnings.length} 条提醒：` }), problemBox(preview.warnings));
-    frame.importer.append(h('div', { class: 'cs-adder-row' }, confirm, cancel));
-  }
-  async function confirmImport() {
-    const pending = state.importing;
-    if (!pending || !host.api || !canEdit() || !pending.preview.importable) return;
+    record.note(null);
     await host.run(async () => {
       try {
-        const result = await host.api!.importFile(pending.preview.revision, pending.file, pending.requestId);
+        const done = await api.restore(state.revision, revision);
         if (gone()) return;
-        state.importing = null;
-        paintImporter();
         await load();
-        if (!gone())
-          host.toast(
-            result.unchanged
-              ? '文件和草稿一样，没有改动。'
-              : `已导入到草稿 ${result.revision}${result.created ? `，并建立了 ${result.created} 个角色草稿` : ''}。还没有发布。`,
-            'ok',
-          );
+        if (gone()) return;
+        host.toast(
+          done.unchanged
+            ? '这一稿和现在的草稿一样，没有改动。'
+            : `草稿已恢复到草稿 ${done.from} 的内容，保存为草稿 ${done.revision}；没有发布。`,
+          'ok',
+        );
       } catch (error) {
         if (error instanceof InviteLocalApiError && error.code === 'CAST_REVISION_CONFLICT') {
-          state.importing = null;
-          paintImporter();
           await load();
-          host.toast('草稿在你选文件之后被改过了，这次没有导入。请重新选择文件。', 'warn');
-          return;
-        }
-        if (error instanceof InviteLocalApiError && error.code === 'CAST_FILE_INVALID') {
-          state.importing = { ...pending, preview: await host.api!.importPreview(pending.file) };
-          paintImporter();
-          host.toast('文件有问题，没有导入。', 'warn');
+          record.note('草稿在你操作之前被改过了，这次没有恢复。请看一下现在的草稿，再恢复一次。');
           return;
         }
         throw error;
@@ -1038,13 +993,15 @@ export function castView(root: HTMLElement, host: CastViewHost) {
       state.dirty = false;
       state.conflict = null;
       state.sees = null;
-      state.importing = null;
+      importer.close();
       for (const node of Object.values(frame)) node.replaceChildren();
       head.replaceChildren();
     },
     /** Unsaved edits block leaving the page the same way an unsaved character does. */
     canLeave: () => !state.dirty,
     dispose() {
+      importer.dispose();
+      record.dispose();
       document.removeEventListener('pointerdown', closeVersionsOutside, true);
       document.removeEventListener('keydown', closeVersionsKey);
       writer.flush();

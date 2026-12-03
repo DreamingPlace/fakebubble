@@ -6,12 +6,16 @@ import {
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { buildLegacyCast } from '../cast/cast-import.ts';
+import { castHistory, castRevisionChanges } from '../cast/cast-history.ts';
+import { CAST_CHOICES, type CastChoice } from '../../../packages/contracts/web-cast.ts';
 import { exportCastFile, type NewCharacter } from '../cast/cast-file.ts';
 import {
   castCounts,
   compilePreview,
   importCastFile,
   previewCastFile,
+  previewCastImport,
+  restoreDraftRevision,
   listVersions,
   publishDraft,
   readDraft,
@@ -186,7 +190,10 @@ export class WebCastAdmin {
         adminId: actor.memberId,
       },
       () => {
-        const saved = saveDraft(this.store, now, body.expectedRevision, body.doc);
+        const saved = saveDraft(this.store, now, body.expectedRevision, body.doc, {
+          memberId: actor.memberId,
+          sessionId: actor.sessionId,
+        });
         this.audit(
           actor.memberId,
           'cast-draft-saved',
@@ -286,6 +293,7 @@ export class WebCastAdmin {
             report = built.report;
             return built.doc;
           },
+          { memberId: actor.memberId, sessionId: actor.sessionId },
         );
         this.audit(
           actor.memberId,
@@ -539,7 +547,11 @@ export class WebCastAdmin {
     this.actor(auth, 'cast.read');
     exactly(input, []);
     const draft = readDraft(this.store);
-    return { revision: draft.revision, digest: draft.digest, file: exportCastFile(draft.doc) };
+    return {
+      revision: draft.revision,
+      digest: draft.digest,
+      file: exportCastFile(draft.doc, { revision: draft.revision, digest: draft.digest }),
+    };
   }
 
   /** What importing a file would do, without saving anything (cast.edit, like the import itself). */
@@ -560,14 +572,60 @@ export class WebCastAdmin {
     };
   }
 
+  /** The resolutions of a merge: a conflict key and the side it takes. Bounded; an unknown key is refused by the import. */
+  private resolutions(value: unknown): Record<string, CastChoice> {
+    if (value === undefined) return {};
+    const body = object(value);
+    const keys = Object.keys(body);
+    ensure(keys.length <= 4_000, 'INVALID_REQUEST');
+    for (const key of keys)
+      ensure(
+        key.length >= 1 && key.length <= 400 && (CAST_CHOICES as readonly unknown[]).includes(body[key]),
+        'INVALID_REQUEST',
+      );
+    return body as Record<string, CastChoice>;
+  }
+
   /**
-   * Import a cast file into the DRAFT (cast.edit; characters.create too when the file has new characters). One transaction: the
-   * draft characters of the `new:` keys, the key rewrite and the compare-and-swap save of the draft commit or vanish together.
-   * Idempotent per request id. Never publishes. The audit row says what happened in counts and a digest, nothing of the content.
+   * Part 24b-8, the merge PREVIEW (cast.edit, like the import): the same plan the import runs, read-only. It says 合并 or 整份替换
+   * and why, the summary with names, the conflicts (place, base, draft and file values, a stable key) and the validation of the
+   * merged result. `resolutions` is optional so the console can show the result of the choices made so far; nothing is written.
+   */
+  mergePreview(auth: Auth, input: unknown) {
+    this.actor(auth, 'cast.edit');
+    const body = object(input);
+    ensure(
+      Object.keys(body).every((key) => key === 'file' || key === 'resolutions') && 'file' in body,
+      'INVALID_REQUEST',
+    );
+    const preview = previewCastImport(this.store, body.file, this.resolutions(body.resolutions));
+    const problems = [...preview.problems];
+    if (!this.mayCreate(auth) && preview.created.some((c) => !c.matched))
+      problems.push({
+        code: 'CAST_FILE_NO_CREATE',
+        path: 'doc.characters',
+        who: null,
+        text: '没有新建角色的权限，文件里却有新角色',
+      });
+    return { ...preview, problems, importable: preview.importable && problems.length === preview.problems.length };
+  }
+
+  /**
+   * Import a cast file into the DRAFT (cast.edit; characters.create too when the file has new characters). A file that names a
+   * draft revision the history still has is MERGED against it, one resolution per conflict; any other file replaces the draft (the
+   * console asks the administrator to confirm that first). One transaction: the draft characters of the `new:` keys, the key rewrite
+   * and the compare-and-swap save of the draft commit or vanish together. Idempotent per request id. Never publishes. The audit row
+   * says what happened in counts and a digest, nothing of the content.
    */
   importFile(auth: Auth, input: unknown) {
     const actor = this.actor(auth, 'cast.edit');
-    const body = exactly(input, ['requestId', 'expectedRevision', 'file']);
+    const body = object(input);
+    ensure(
+      ['requestId', 'expectedRevision', 'file'].every((key) => key in body) &&
+        Object.keys(body).every((key) => ['requestId', 'expectedRevision', 'file', 'resolutions'].includes(key)),
+      'INVALID_REQUEST',
+    );
+    const resolutions = this.resolutions(body.resolutions);
     const now = this.clock.now();
     return once(
       this.store,
@@ -575,13 +633,21 @@ export class WebCastAdmin {
       {
         requestId: body.requestId,
         action: 'cast-import-file',
-        hash: requestHash({ action: 'cast-import-file', expectedRevision: body.expectedRevision, file: body.file }),
+        // The hash names the resolutions only when there are some, so a request without any keeps the hash it always had.
+        hash: requestHash({
+          action: 'cast-import-file',
+          expectedRevision: body.expectedRevision,
+          file: body.file,
+          ...(Object.keys(resolutions).length ? { resolutions } : {}),
+        }),
         adminId: actor.memberId,
       },
       () => {
         const saved = importCastFile(this.store, now, {
           expectedRevision: body.expectedRevision,
           file: body.file,
+          resolutions,
+          by: { memberId: actor.memberId, sessionId: actor.sessionId },
           create: (character) => {
             ensure(this.characters, 'CAST_FILE_NO_CREATE');
             ensure(this.mayCreate(auth), 'ADMIN_PERMISSION_REQUIRED');
@@ -599,6 +665,68 @@ export class WebCastAdmin {
             revision: saved.revision,
             ...saved.counts,
             created: saved.created,
+            // A merge says so (and how many conflicts it settled); a replacement keeps the line it always had.
+            ...(saved.mode === 'merge' ? { mode: 'merge', conflicts: saved.conflicts } : {}),
+            digest: short(saved.digest),
+          }),
+        );
+        return saved;
+      },
+    );
+  }
+
+  /**
+   * 草稿记录 (cast.read): the newest revisions of the draft, with who wrote each, when, and one line; or, with `revision`, that
+   * revision's readable difference from the one before it. Read-only; no document is returned, only changes in words.
+   */
+  history(auth: Auth, input: { revision?: undefined }): ReturnType<typeof castHistory>;
+  history(auth: Auth, input: { revision: number }): NonNullable<ReturnType<typeof castRevisionChanges>>;
+  history(
+    auth: Auth,
+    input: unknown,
+  ): ReturnType<typeof castHistory> | NonNullable<ReturnType<typeof castRevisionChanges>>;
+  history(auth: Auth, input: unknown) {
+    this.actor(auth, 'cast.read');
+    const body = object(input);
+    const keys = Object.keys(body);
+    if (keys.length === 0) return castHistory(this.store);
+    ensure(keys.length === 1 && keys[0] === 'revision', 'INVALID_REQUEST');
+    ensure(Number.isSafeInteger(body.revision) && (body.revision as number) > 0, 'INVALID_REQUEST');
+    const found = castRevisionChanges(this.store, body.revision as number);
+    ensure(found, 'NOT_FOUND');
+    return found;
+  }
+
+  /**
+   * 恢复到这一稿 (cast.edit): an older revision is copied into the draft as a new revision. Compare-and-swap on the current
+   * revision; idempotent per request id; never publishes. The audit row has the two revision numbers, counts and a digest.
+   */
+  restore(auth: Auth, input: unknown) {
+    const actor = this.actor(auth, 'cast.edit');
+    const body = exactly(input, ['requestId', 'expectedRevision', 'revision']);
+    const now = this.clock.now();
+    return once(
+      this.store,
+      now,
+      {
+        requestId: body.requestId,
+        action: 'cast-restore',
+        hash: requestHash({ action: 'cast-restore', expectedRevision: body.expectedRevision, revision: body.revision }),
+        adminId: actor.memberId,
+      },
+      () => {
+        const saved = restoreDraftRevision(this.store, now, {
+          expectedRevision: body.expectedRevision,
+          revision: body.revision,
+          by: { memberId: actor.memberId, sessionId: actor.sessionId },
+        });
+        this.audit(
+          actor.memberId,
+          saved.unchanged ? 'cast-draft-restore-unchanged' : 'cast-draft-restored',
+          this.detail({
+            revision: saved.revision,
+            from: saved.from,
+            ...saved.counts,
             digest: short(saved.digest),
           }),
         );

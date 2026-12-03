@@ -593,7 +593,7 @@ export class WebCocreationRelations extends WebCocreation {
       }
       const next: CastDoc = { ...draft.doc, groups };
       ensure(!castDocTooLarge(canonicalCastJson(next)), 'COCREATION_CAST_DOC_FULL');
-      const saved = saveDraft(this.store, this.clock.now(), draft.revision, next);
+      const saved = saveDraft(this.store, this.clock.now(), draft.revision, next, { memberId: actorId });
       const after = readDraft(this.store).doc.groups.find((g) => sameSet(g.members, members));
       ensure(after, 'COCREATION_UNAVAILABLE');
       const now = this.clock.now();
@@ -673,7 +673,7 @@ export class WebCocreationRelations extends WebCocreation {
       } else notes.push({ id: '', a: members[0]!, b: members[1]!, text });
       const next: CastDoc = { ...draft.doc, pairNotes: notes };
       ensure(!castDocTooLarge(canonicalCastJson(next)), 'COCREATION_CAST_DOC_FULL');
-      const saved = saveDraft(this.store, this.clock.now(), draft.revision, next);
+      const saved = saveDraft(this.store, this.clock.now(), draft.revision, next, { memberId: actor.memberId });
       this.store.run(
         `INSERT INTO web_cocreation_item_marks(submission_id,item,how,actor_id,created_at) VALUES (?,'reason','adopted',?,?)
         ON CONFLICT(submission_id,item) DO UPDATE SET how='adopted',actor_id=excluded.actor_id,created_at=excluded.created_at`,

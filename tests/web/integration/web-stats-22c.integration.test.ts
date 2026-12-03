@@ -123,11 +123,12 @@ test('128 is its own step: same SQL on both authorities, 53 steps, 1-127 unchang
   // Named exception (Part 24a, migration 129): the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
   // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
   // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  assert.equal(inline.length, 56);
-  assert.equal(r2.length, 56);
-  assert.equal(inline.at(-4)!.version, 128);
-  assert.equal(inline.at(-4)!.sha256, createHash('sha256').update(sql128()).digest('hex'));
-  assert.deepEqual(r2.at(-4), inline.at(-4));
+  // Named exception (Part 24b-8, migration 132): the ledger has 57 steps and 132 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
+  assert.equal(inline.length, 57);
+  assert.equal(r2.length, 57);
+  assert.equal(inline.at(-5)!.version, 128);
+  assert.equal(inline.at(-5)!.sha256, createHash('sha256').update(sql128()).digest('hex'));
+  assert.deepEqual(r2.at(-5), inline.at(-5));
   // 1-127 are byte for byte what Part 22a2 deployed.
   assert.equal(
     inline.find((m) => m.version === 127)!.sha256,

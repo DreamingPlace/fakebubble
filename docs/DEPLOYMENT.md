@@ -479,6 +479,12 @@ node scripts/web-cloudflare-operator.ts expected-migrations
 
 **三个数字。** 每条 `5`（0–100）、每天最多 `15`（0–100）、被采用 `20`（0–1000），在 玩家 → 积分发放 页（无样式的最小表单）由主管理员或 `points.grant` 修改；修订号比较并交换，审计记录只写这三个数字。玩家的“获得点数”小页读 `POST cocreation/rewards`，所以永远显示当前数字。
 
+### 阵容文件合并与草稿记录（Part 24b-8，迁移 132）
+
+**迁移 132（`132_cast_history.sql`，sha256 `57a611097e6e32d15f8a8a3c15c5c56bc52f14ec079616f30d58c27445badf8a`）：** 共 **57 步**（`expected-migrations`，inline 与 R2 各 57，最后一步 `version 132`，两边同一份 SQL；1–131 一个字节没动，131 仍是 `a6f581dd…990a`，前 56 步合起来的 sha256：inline `47eb5155…f03f`，R2 `ea8d449a…21f2a`）。本地：`scripts/web-provider.ts migrate-cast-history <root>`（`migrate` 已含）。新增一张表 `web_cast_draft_revisions`（编号 = 写完后草稿的编号、整份文档或指针、digest、类型 `baseline|save|import|restore`、`restore` 的来源编号、写的成员与会话（不是外键）、时间），不可改（UPDATE 触发器），**最近 200 条不可删**（DELETE 触发器），业务对象写草稿时清掉最近 300 条以外的。第一次写之前的草稿没有记录行，那次写先把它记为 `baseline`。超过 300,000 字符的文档和现行草稿一样放进 `web_cast_docs`（`pruneCastDocs` 现在也认记录里的指针）。
+
+**文件格式。** 导出文件是 `schema: 3`，带 `base: {revision, digest}`；`schema` 1、2 仍可导入。导入时 `base` 在记录里找得到且 digest 一致就**合并**（`cast-import-merge.ts` 的纯函数），否则整份替换（和以前一样，管理员要先看清会被移除和覆盖的内容）。新路由：`cast/merge-preview`、`cast/history`（只读）、`cast/restore`；`cast/import-file` 多了可选的 `resolutions`。三个路由都在 `cast.edit` / `cast.read`、CSRF 与 Origin 之后才读请求体，写的按请求编号幂等，审计只记数字与 digest 前缀，**没有任何阵容文字**。合并和导入从不发布，也不碰玩家数据。回滚：不需要（只多了一张表和几个路由；老代码读不到它也不受影响）；这一步升级之后不能把数据库退回迁移 131 的代码，因为账本里多了第 132 步（账本领先于代码会 `WEB_CLOUD_MIGRATION_MISMATCH`）。
+
 **新接口。** 玩家：`POST /api/web/provider/cocreation/memo { requestId, text }`、`/cocreation/pair { requestId, characterId, partnerId, text }`（文字最多 200 字，等于关系与故事摘要的上限）、`/cocreation/rewards {}`；会话 + CSRF + Origin，按 IP 每天 30 次（与卡片分开计）。`submit` 的回复在有奖励时多一个 `earned`。管理员：`admin/cocreation/cast-story { id, ordinal, expectedRevision }`（`cocreation.manage` + `cast.edit`；在世界设定**草稿**里加一个故事，参与者是这一对角色，摘要是笔记；修订号过期则整个拒绝，什么都不写；不发布）、`admin/cocreation/unadopt`、`admin/points/cocreation`、`admin/points/cocreation-save`。
 
 ### 登录会话 Cookie
