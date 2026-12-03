@@ -89,13 +89,9 @@ test('51 the guard flags a reply out of proportion to a small thing, and lets a 
   assert.deepEqual(passed.guardReasons, []);
 });
 
-test('51 「v8 规则 51」 情绪: three small things and one big one, short, each in its own set', () => {
-  assert.deepEqual(REHEARSAL_RULES_TONE_SETS, [
-    'rules-51-small-bus',
-    'rules-51-small-coffee',
-    'rules-51-small-day',
-    'rules-51-big',
-  ]);
+test('51 「v8 规则 51」 情绪: three small things in one chat and one big one, short, each in its own set', () => {
+  // NAMED EXCEPTION (Part 61): the three small-thing sets are one set, 'rules-51-small'; the 大事 set is unchanged.
+  assert.deepEqual(REHEARSAL_RULES_TONE_SETS, ['rules-51-small', 'rules-51-big']);
   for (const set of REHEARSAL_RULES_TONE_SETS) {
     const turns = builtinSet(set);
     assert.ok(REHEARSAL_SET_LABELS[set].startsWith('v8 规则 51 · 情绪 '));
@@ -103,8 +99,9 @@ test('51 「v8 规则 51」 情绪: three small things and one big one, short, e
     assert.ok(turns.length >= 4 && turns.length <= 20, set);
     assert.ok(turns.every((turn) => turn.length > 0 && turn.length <= 200));
   }
-  assert.ok(builtinSet('rules-51-small-bus').some((t) => t.includes('公交晚点')));
-  assert.ok(builtinSet('rules-51-small-coffee').some((t) => t.includes('咖啡')));
-  assert.ok(builtinSet('rules-51-small-day').some((t) => t.includes('忙了一整天')));
+  const small = builtinSet('rules-51-small');
+  assert.ok(small.some((t) => t.includes('公交晚点')));
+  assert.ok(small.some((t) => t.includes('咖啡')));
+  assert.ok(small.some((t) => t.includes('忙了一整天')));
   assert.ok(builtinSet('rules-51-big').some((t) => t.includes('考研成绩') && t.includes('第一')));
 });
