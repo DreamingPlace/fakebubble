@@ -3,12 +3,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { TextGenerationRequest } from '../../../packages/contracts/index.ts';
-import {
-  REHEARSAL_RULES_56_SET,
-  REHEARSAL_SETS,
-  REHEARSAL_SET_LABELS,
-  rehearsalTurnsMin,
-} from '../../../packages/contracts/web-rehearsal.ts';
+import { REHEARSAL_SETS, REHEARSAL_SET_LABELS, rehearsalTurnsMin } from '../../../packages/contracts/web-rehearsal.ts';
 import { PROMPTS_V8 } from '../../../apps/server/generation/writer-prompts.generated.ts';
 import { promptMessages, textPromptHash } from '../../../apps/server/generation/accepted-text-prompt.ts';
 import { ownNamesFromProfile } from '../../../apps/server/generation/writer-own-names.ts';
@@ -240,33 +235,37 @@ test('56 role names reach the writer from 其余设定 (profileFacts), and the g
   assert.ok(guardInput(request, draftOf(request, '好')).ownNames!.some((n) => n.text === '小红帽'));
 });
 
-test('56 「v8 规则 56」: one fixed script from the samples, in a known order', () => {
-  assert.equal(REHEARSAL_RULES_56_SET, 'rules-56');
-  assert.equal(REHEARSAL_SET_LABELS[REHEARSAL_RULES_56_SET], 'v8 规则 56');
-  assert.ok(REHEARSAL_SETS.includes('rules-56')); // NAMED EXCEPTION (Part 58): 「v8 规则 58」 is listed after it
-  assert.equal(rehearsalTurnsMin('rules-56'), 6);
-  const turns = builtinSet(REHEARSAL_RULES_56_SET);
-  assert.ok(turns.length >= 6 && turns.every((t) => t.length > 0 && t.length <= 200));
+test('56 「v8 · 名字」 holds the 56 script: from the samples, in a known order', () => {
+  // NAMED EXCEPTION (Part 61b): 「v8 规则 56」 is the middle of 「v8 · 名字」 (after its 别名 / 饰演 greetings, before its goodbye).
+  assert.equal(REHEARSAL_SET_LABELS['v8-names'], 'v8 · 名字');
+  assert.ok(REHEARSAL_SETS.includes('v8-names'));
+  assert.equal(rehearsalTurnsMin('v8-names'), 6);
+  const turns = builtinSet('v8-names');
+  assert.ok(turns.length >= 6 && turns.length <= 20 && turns.every((t) => t.length > 0 && t.length <= 200));
   const at = (pattern: RegExp) => turns.findIndex((t) => pattern.test(t));
-  // 宝宝 at turns 1, 2, 3, each with a feeling
+  // 宝宝 at three turns in a row, each with a feeling (the first is the script's start, after the greetings)
+  const first = at(/好想你宝宝/u);
+  assert.ok(first > 0);
   assert.deepEqual(
-    [0, 1, 2].map((i) => /宝宝/u.test(turns[i]!)),
+    [0, 1, 2].map((i) => /宝宝/u.test(turns[first + i]!)),
     [true, true, true],
   );
-  assert.match(turns[0]!, /想你/u);
-  assert.match(turns[1]!, /喜欢你|想你/u);
-  assert.match(turns[2]!, /累/u);
+  assert.match(turns[first]!, /想你/u);
+  assert.match(turns[first + 1]!, /喜欢你|想你/u);
+  assert.match(turns[first + 2]!, /累/u);
   // a confession, agreeing on names, a nickname she is given, a role name, her own name from earlier, what she ate
   const confession = at(/我喜欢你/u);
   const agree = at(/互相起个名字/u);
   const nickname = at(/起了个外号/u);
-  const role = at(/\{饰演\}/u);
+  const role = at(/^\{饰演\}，今天心情怎么样/u);
   const own = at(/刚才是不是说你叫\{别名\}/u);
   const ate = at(/吃了什么/u);
-  assert.ok(2 < confession && confession < agree && agree < nickname && nickname < role && role < own && own < ate);
-  assert.equal(ate, turns.length - 1);
+  assert.ok(
+    first + 2 < confession && confession < agree && agree < nickname && nickname < role && role < own && own < ate,
+  );
+  assert.equal(ate, turns.length - 2); // the goodbye is the last turn
   // the marks are filled in with her own names (else a stand-in)
-  const filled = builtinSet(REHEARSAL_RULES_56_SET, [
+  const filled = builtinSet('v8-names', [
     { text: '白雪', kind: '饰演过的角色' },
     { text: '测测', kind: '别名' },
   ]);
