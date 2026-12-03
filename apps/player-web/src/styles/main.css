@@ -17544,7 +17544,8 @@ button:not(
   border: 1px solid var(--ad-border);
   border-radius: 12px;
   background: var(--ad-surface);
-  /* the visible, draggable bar is .rh-hbar (sticky at the bottom of the panel); this one is only the scroll box */
+  /* the visible, draggable bar is .rh-hbar (sticky at the bottom of the panel); this one is only the scroll box, so its own bar is hidden
+     (scrollbar-width: none is right HERE: hiding is what is wanted, and it is the pinned bar that must keep its ::-webkit-scrollbar) */
   scrollbar-width: none;
 }
 .account-admin-page.admin-shell .rh-scroll::-webkit-scrollbar {
@@ -17564,7 +17565,37 @@ button:not(
   overflow-y: hidden;
   border-radius: 8px;
   background: var(--ad-bg);
+}
+/* Part 62: the pinned bar is ALWAYS there, as a classic scrollbar. macOS overlay scrollbars hide until the trackpad moves, which would
+   take back what Part 44 promised; styling ::-webkit-scrollbar (Safari and Chrome) forces the classic, always-shown bar. Its height,
+   thumb and track come from the admin tokens. scrollbar-width / scrollbar-color are NOT set here: in Chromium they switch
+   ::-webkit-scrollbar styling off and bring the overlay back, so they are for Firefox only (below, behind -moz-orient: Safari knows -moz-appearance, so that one is no test for Firefox). */
+.account-admin-page.admin-shell .rh-hbar {
+  /* .account-admin-page sets scrollbar-color, which is INHERITED: any value other than auto here would switch ::-webkit-scrollbar off */
+  scrollbar-color: auto;
   scrollbar-width: auto;
+}
+.account-admin-page.admin-shell .rh-hbar::-webkit-scrollbar {
+  height: 12px;
+}
+.account-admin-page.admin-shell .rh-hbar::-webkit-scrollbar-track {
+  background: var(--ad-hairline);
+  border-radius: 6px;
+}
+.account-admin-page.admin-shell .rh-hbar::-webkit-scrollbar-thumb {
+  background: var(--ad-muted);
+  border: 2px solid var(--ad-hairline);
+  border-radius: 6px;
+  transition: background-color calc(160ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell .rh-hbar::-webkit-scrollbar-thumb:hover {
+  background: var(--ad-primary);
+}
+@supports (-moz-orient: inline) {
+  .account-admin-page.admin-shell .rh-hbar {
+    scrollbar-width: auto;
+    scrollbar-color: var(--ad-muted) var(--ad-hairline);
+  }
 }
 .account-admin-page.admin-shell .rh-hbar[hidden] {
   display: none;
@@ -20085,6 +20116,13 @@ body.legal-page {
      against its computed size, so a size the browser changes behind it would make the fit chase it. */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+/* Part 62: a name that does not fit even at the smallest size takes a second line (set by the fit: data-wrap), whole: never an ellipsis,
+   never a clip. */
+.face-name[data-wrap] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 /* Part 44: the text sits in an inner box that is bigger than the line it takes (padding, undone by the same negative margin), so the
    gradient that is clipped to the glyphs also paints the descenders (g, y, p, q), the overhang of the last glyph and the side
@@ -23328,7 +23366,7 @@ html.theme-fade *::after {
 .page-shell .card-slot .card-face:not(.face-reserve) {
   /* Part 41 (owner spec 2026-11-18): the avatar is 10% smaller than Part 40's 148px, centred at 38.2% from the top (61.8% from the bottom). */
   --face-avatar: 133.2px;
-  --face-name-half: calc(var(--name-size, 0.3) * 47.5cqw);
+  --face-name-half: calc(var(--name-size, 0.3) * 47.5cqw * var(--name-lines, 1));
 }
 .page-shell .card-slot .card-face:not(.face-reserve) .face-main {
   display: block;

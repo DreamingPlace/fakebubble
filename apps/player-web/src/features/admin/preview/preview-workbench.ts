@@ -301,10 +301,8 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   let splitObserver: ResizeObserver | null = null;
   const fitSplit = () => {
     if (!splitBox || !splitBox.isConnected) return;
-    splitBox.style.setProperty(
-      '--pw-split-top',
-      `${Math.max(0, Math.round(splitBox.getBoundingClientRect().top + (globalThis.scrollY ?? 0)))}px`,
-    );
+    const top = `${Math.max(0, Math.round(splitBox.getBoundingClientRect().top + (globalThis.scrollY ?? 0)))}px`;
+    if (splitBox.style.getPropertyValue('--pw-split-top') !== top) splitBox.style.setProperty('--pw-split-top', top);
   };
   if (splitBox) {
     globalThis.addEventListener?.('resize', fitSplit);
@@ -314,7 +312,19 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     });
     // what is above the split can change height after it is drawn (the tab bar, a banner): measure again whenever the page does
     if (typeof ResizeObserver === 'function') {
-      splitObserver = new ResizeObserver(fitSplit);
+      // Part 62: measured on the next frame, not inside the observer's own delivery (the number it writes changes the body's height, and WebKit
+      // reports "ResizeObserver loop completed with undelivered notifications" for that)
+      let pending = false;
+      splitObserver = new ResizeObserver(() => {
+        if (pending) return;
+        pending = true;
+        const run = () => {
+          pending = false;
+          fitSplit();
+        };
+        if (globalThis.requestAnimationFrame) globalThis.requestAnimationFrame(run);
+        else run();
+      });
       splitObserver.observe(document.body);
     }
   }

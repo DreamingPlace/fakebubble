@@ -260,6 +260,70 @@ try {
     }
     console.log(`rehearsal columns: ${widthOfColumn}px each`);
     await rb.close();
+
+    // Part 62: the bar must be a REAL scrollbar where the platform's default is an overlay one (macOS hides those until the trackpad moves,
+    // and the check above read 0 px there). The engines below do not hide it by default: Chromium with its overlay scrollbars on
+    // (--enable-features=OverlayScrollbar, as on a Mac) and WebKit. The thickness is the bar's real one (offsetHeight - clientHeight).
+    const engines: [string, () => Promise<{ newContext: (o: object) => Promise<any>; close: () => Promise<void> }>][] =
+      [
+        [
+          'chromium, overlay scrollbars',
+          () =>
+            loadPlaywright().chromium.launch({
+              ignoreDefaultArgs: ['--hide-scrollbars'],
+              args: ['--enable-features=OverlayScrollbar'],
+            }),
+        ],
+        ['webkit', () => loadPlaywright().webkit.launch()],
+      ];
+    for (const [engine, launch] of engines) {
+      const eb = await launch();
+      const ectx = await eb.newContext({
+        ignoreHTTPSErrors: true,
+        viewport: { width: 1440, height: 900 },
+        storageState: await f.context.storageState(),
+      });
+      const epage: Page = await ectx.newPage();
+      watch(epage, engine);
+      await epage.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
+      await epage.reload();
+      await epage.getByText('预演', { exact: true }).first().click();
+      await epage.locator('.rh-rail .rh-pick').first().waitFor({ timeout: 20_000 });
+      await quietWait(epage, 1200);
+      await epage.locator('.rh-rail .rh-pick', { hasText: '日常闲聊' }).click();
+      await epage.locator('.rh-run').first().waitFor({ timeout: 20_000 });
+      await epage.locator('.rh-run').first().click();
+      for (const [view, ready] of [
+        ['对话', '.rh-grid'],
+        ['统计', '.rh-counts'],
+      ] as const) {
+        await epage.locator('.seg-button', { hasText: view }).click();
+        await epage.locator(ready).waitFor({ timeout: 20_000 });
+        await quietWait(epage, 500);
+        await epage
+          .locator('.rh-scroll')
+          .first()
+          .evaluate((el: HTMLElement) => el.scrollIntoView({ block: 'start' }));
+        await quietWait(epage, 200);
+        const bar = await epage
+          .locator('.rh-hbar')
+          .first()
+          .evaluate((el: HTMLElement) => ({
+            thickness: el.offsetHeight - el.clientHeight,
+            shown: getComputedStyle(el).display !== 'none',
+            scrollbarWidth: getComputedStyle(el).scrollbarWidth ?? '',
+          }));
+        check(
+          bar.shown && bar.thickness >= 6 && bar.thickness <= 20,
+          `${engine} ${view}: the pinned scrollbar has a real, always-shown thickness (${JSON.stringify(bar)})`,
+        );
+        if (shots)
+          await epage.screenshot({
+            path: join(shots, `rehearsal-${engine.split(',')[0]}-${view === '对话' ? 'chat' : 'counts'}.png`),
+          });
+      }
+      await eb.close();
+    }
   }
 
   // ======================= FIX 2: 题目 =======================

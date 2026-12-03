@@ -663,21 +663,39 @@ export function rehearsalView(host: RehearsalHost) {
     );
     const fill = h('i');
     const bar = h('div', { class: 'rh-hbar', attrs: { 'aria-hidden': 'true' } }, fill);
-    let from: 'box' | 'bar' | null = null;
-    const sync = (source: 'box' | 'bar', a: HTMLElement, b: HTMLElement) => () => {
-      if (from && from !== source) return;
-      from = source;
+    // Part 62: each side's scroll event is told apart from the user's by VALUE, not by a flag that a frame later forgets. The old flag
+    // let a late echo of the box's own write come back after the bar had moved on, and pulled a dragged bar back (a drag stopped
+    // half-way). `echo` holds, for each side, the position this code last wrote to it; an event that reports that position is the
+    // echo and is dropped.
+    const echo = new Map<HTMLElement, number>();
+    const sync = (a: HTMLElement, b: HTMLElement) => () => {
+      if (echo.get(a) === a.scrollLeft) {
+        echo.delete(a);
+        return;
+      }
+      echo.delete(a);
+      if (Math.abs(b.scrollLeft - a.scrollLeft) < 0.5) return;
+      const before = b.scrollLeft;
       b.scrollLeft = a.scrollLeft;
-      requestAnimationFrame(() => {
-        from = null;
-      });
+      if (b.scrollLeft !== before) echo.set(b, b.scrollLeft);
     };
-    box.addEventListener('scroll', sync('box', box, bar));
-    bar.addEventListener('scroll', sync('bar', bar, box));
-    const size = () => {
+    box.addEventListener('scroll', sync(box, bar));
+    bar.addEventListener('scroll', sync(bar, box));
+    const measure = () => {
       // the same distance to scroll on both: the bar is a little wider than the box (the box has a border)
       fill.style.setProperty('--rh-fill', `${bar.clientWidth + box.scrollWidth - box.clientWidth}px`);
       bar.hidden = box.scrollWidth <= box.clientWidth + 1;
+    };
+    // Part 62: written on the next frame, not inside the observer's own delivery: with a real (classic) scrollbar WebKit reports
+    // "ResizeObserver loop completed with undelivered notifications" when this layout change lands in the same frame.
+    let measuring = false;
+    const size = () => {
+      if (measuring) return;
+      measuring = true;
+      requestAnimationFrame(() => {
+        measuring = false;
+        measure();
+      });
     };
     if (typeof ResizeObserver !== 'undefined') {
       const watch = new ResizeObserver(size);
