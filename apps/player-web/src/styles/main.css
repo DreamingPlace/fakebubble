@@ -24224,39 +24224,6 @@ body,
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .card-slot.is-active:not(.is-chat) .face-sheen,
-  .page-shell .card-slot.is-active:not(.is-chat),
-  .card-slot.is-active .face-name,
-  .card-slot[data-skin].is-active:not(.is-chat) .face-name,
-  .page-shell .avatar-choice-mark,
-  .page-shell .message-row,
-  .card-slot.is-chat :is(.chat-head, .chat-body, .composer),
-  .acct-sheet,
-  .acct-sheet:not(.mp-sheet),
-  .mi-sheet,
-  .mi-section,
-  .mi-fill,
-  .invite-dialog[open],
-  .invite-dialog::backdrop,
-  .mp-sheet,
-  .mp-panel,
-  .mp-brain,
-  .mp-brain:hover,
-  .mp-confirm-box:not(:empty),
-  .bl-tables,
-  .bl-row,
-  .cc-sheet,
-  .cc-sheet .cc-editor,
-  .share-sticker,
-  .share-cta,
-  .share-sheet,
-  .share-pop,
-  .share-scrim {
-    animation: none;
-  }
-}
-
 /* Part 63: 我的 Key (the key screen and the model picker's key groups). Same frame as the picker (.mp-*); tokens only. */
 .byok-body {
   display: flex;
@@ -24441,4 +24408,37 @@ body,
 }
 .byok-body .acct-links {
   justify-content: flex-start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-slot.is-active:not(.is-chat) .face-sheen,
+  .page-shell .card-slot.is-active:not(.is-chat),
+  .card-slot.is-active .face-name,
+  .card-slot[data-skin].is-active:not(.is-chat) .face-name,
+  .page-shell .avatar-choice-mark,
+  .page-shell .message-row,
+  .card-slot.is-chat :is(.chat-head, .chat-body, .composer),
+  .acct-sheet,
+  .acct-sheet:not(.mp-sheet),
+  .mi-sheet,
+  .mi-section,
+  .mi-fill,
+  .invite-dialog[open],
+  .invite-dialog::backdrop,
+  .mp-sheet,
+  .mp-panel,
+  .mp-brain,
+  .mp-brain:hover,
+  .mp-confirm-box:not(:empty),
+  .bl-tables,
+  .bl-row,
+  .cc-sheet,
+  .cc-sheet .cc-editor,
+  .share-sticker,
+  .share-cta,
+  .share-sheet,
+  .share-pop,
+  .share-scrim {
+    animation: none;
+  }
 }
