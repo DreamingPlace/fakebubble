@@ -41,9 +41,9 @@ export interface ByokOptions {
 type Reader = Pick<BusinessStore, 'get' | 'all'>;
 const hex = (bytes: Buffer) => bytes.toString('hex');
 /** The player's day for the voice cap: the UTC+8 calendar date. */
-export const byokDay = (now: number) => new Date(now + 8 * 3_600_000).toISOString().slice(0, 10);
+export const byokDay = (now: number) => new Date(now + BYOK_DAY_OFFSET_MS).toISOString().slice(0, 10);
 /** The administrator's counts use the same day. */
-export const BYOK_DAY_OFFSET_MS = 8 * 3_600_000;
+const BYOK_DAY_OFFSET_MS = 8 * 3_600_000;
 
 interface KeyRow {
   id: string;
