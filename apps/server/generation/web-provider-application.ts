@@ -58,7 +58,7 @@ import { WebInviteTiers } from '../invites/web-invite-tiers.ts';
 import { WebInviteActions } from '../invites/web-invite-actions.ts';
 import { cocreationSheets } from '../cocreation/web-cocreation-export.ts';
 import { WebExportAdmin } from '../export/web-export-admin.ts';
-import { WebCocreationRelations } from '../cocreation/web-cocreation-relations.ts';
+import { WebCocreationWorldbg } from '../cocreation/web-cocreation-worldbg.ts';
 import { WebBilling } from '../admission/web-billing.ts';
 import { chatReviewTablesExist } from '../review/web-chat-review.ts';
 import { WebChatReviewAdmin } from '../review/web-chat-review-admin.ts';
@@ -206,7 +206,7 @@ export class WebProviderApplication {
   readonly characterDeletion: WebCharacterDeletion;
   readonly characterAdmin: WebCharacterAdmin;
   readonly inviteActions: WebInviteActions;
-  readonly cocreation: WebCocreationRelations;
+  readonly cocreation: WebCocreationWorldbg;
   /** Part 21f: the player's own 消费记录. */
   readonly billing: WebBilling;
   /** CHAT_REVIEW_ENABLED (Part 19): 测试对话. Null with the flag off (and on a database older than schema 122). */
@@ -376,7 +376,7 @@ export class WebProviderApplication {
         })
       : null;
     this.inviteActions = new WebInviteActions(store, clock, config.origin, inviteTiers);
-    this.cocreation = new WebCocreationRelations(
+    this.cocreation = new WebCocreationWorldbg(
       store,
       clock,
       this.identity,

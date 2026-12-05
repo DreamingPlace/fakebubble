@@ -148,7 +148,11 @@ try {
 
     // B: the character chips follow the console's order
     const chips: string[] = await page.locator('.cc-chip-row').first().locator('.cc-filter-chip').allInnerTexts();
-    const names = chips.slice(1).map((t) => t.replace(/\s+\d+$/, '').trim());
+    // Part 65 named exception: the 世界背景 chip (after 全部角色) is not a character; the order of the characters is still asserted.
+    const names = chips
+      .slice(1)
+      .map((t) => t.replace(/\s+\d+$/, '').trim())
+      .filter((name) => name !== '世界背景');
     check(
       expectedOrder.length > 3 && names.slice(0, expectedOrder.length).join('|') === expectedOrder.join('|'),
       `${at}: the filter chips follow 首页顺序 (${names.join('|')} vs ${expectedOrder.join('|')})`,
@@ -298,17 +302,12 @@ try {
   await view.locator('.cc-face').first().waitFor();
   await view.waitForTimeout(700);
 
-  // A: the world background, plain text, read only
-  check(/./.test(await view.locator('.cc-world').innerText()), 'player: the world background is shown');
+  // A: NAMED EXCEPTION (Part 65, owner's decision): the world background block left this sheet (the 世界背景 screen on the home page
+  // shows it now). The three Part 39 assertions that required the read-only block are replaced by one that it is gone; the
+  // side pane of the relation flow still shows the draft background (unchanged).
   check(
-    (await view.locator('.cc-world textarea, .cc-world input').count()) === 0,
-    'player: the world background has no editor',
-  );
-  check(
-    JSON.stringify(await json('cast/draft', {})).includes(
-      ((await view.locator('.cc-world').innerText()) || '~').slice(0, 8),
-    ),
-    'player: the text is the saved draft background',
+    (await view.locator('.cc-world').count()) === 0,
+    'player: the sheet no longer carries the world background (Part 65)',
   );
   await pshot('sheet-390');
 

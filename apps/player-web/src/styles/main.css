@@ -1917,24 +1917,6 @@ html.cc-open body {
   background: rgba(255, 255, 255, 0.6);
   outline: none;
 }
-.cc-world {
-  flex: none;
-  max-height: 132px;
-  margin: 4px max(18px, calc(50vw - 170px)) 0;
-  padding: 14px 16px;
-  overflow: auto;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.55);
-  color: #33413d;
-  font-size: 14px;
-  line-height: 1.7;
-  white-space: pre-wrap;
-  scrollbar-width: none;
-  animation: cc-card-in 320ms cubic-bezier(0.2, 0.82, 0.24, 1) both;
-}
-.cc-world[hidden] {
-  display: none;
-}
 /* ---- Part 39b: the relationship screen. One self-contained block: every control states its own reset (no `all: unset`), the text
    direction is fixed, every flex child may shrink (min-width: 0), and the card, the stars and the buttons are sized from the card, not
    from the viewport, so the screen looks the same at 390, 768, 1280 and 1440. ---- */
@@ -2004,7 +1986,6 @@ html.cc-open body {
 .cc-sheet.is-rel .cc-deck,
 .cc-sheet.is-rel .cc-dots,
 .cc-sheet.is-rel .cc-foot,
-.cc-sheet.is-rel .cc-world,
 .cc-sheet.is-rel .cc-used,
 .cc-sheet.is-rel .cc-shuffle {
   display: none;
@@ -2452,10 +2433,6 @@ html.cc-open body {
   }
   .cc-rel-area {
     min-height: 190px;
-  }
-  .cc-world {
-    margin-inline: auto;
-    width: 600px;
   }
 }
 /* The questions of the deck: hidden until the pool has answered, then they appear; ↻ crossfades them. */
@@ -24489,6 +24466,215 @@ body,
   100% {
     transform: scale(1);
   }
+}
+
+/* ---- Part 65: 世界背景. The top bar's pill, and the screen (the model sheet's frame: a dim and a panel that slides up). ---- */
+.head-account.head-world {
+  position: relative;
+  border-color: transparent;
+  font-weight: 600;
+}
+/* The pill is drawn inside the button: on a phone the button keeps its 44 px tap area, the outline is a slim pill within it. */
+.head-account.head-world::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  .page-shell .head-account.head-world {
+    max-width: none;
+    padding: 4px 12px;
+  }
+  .page-shell .head-account.head-world::after {
+    inset: 8px 2px;
+  }
+}
+.wb-panel {
+  height: min(92dvh, 760px);
+  max-height: 100%;
+  gap: 12px;
+}
+.wb-head {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.wb-head .wb-back {
+  order: -1;
+  margin-right: 4px;
+  font-size: 24px;
+  line-height: 1;
+}
+.wb-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.wb-current {
+  flex: none;
+  max-height: 34dvh;
+  padding: 14px 15px;
+  overflow-y: auto;
+  border-radius: 16px;
+  background: var(--s-solid, #fff);
+  border: 1px solid var(--bb-line);
+  color: var(--bb-ink);
+  font-size: 14px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wb-prompt[hidden],
+.wb-current[hidden],
+.wb-limit[hidden],
+.wb-form[hidden],
+.wb-thanks[hidden],
+.wb-left[hidden],
+.wb-notice[hidden] {
+  display: none;
+}
+.wb-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wb-prompt {
+  margin: 0 2px -4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--bb-ink);
+}
+.wb-box {
+  position: relative;
+}
+.wb-area {
+  display: block;
+  width: 100%;
+  min-height: 118px;
+  max-height: 44dvh;
+  resize: none;
+  padding: 12px 13px 28px;
+  border: 1.5px solid var(--bb-line);
+  border-radius: 14px;
+  background: var(--s-solid, #fff);
+  color: var(--bb-ink);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-y: auto;
+}
+.wb-area::placeholder {
+  color: #6b6672;
+}
+.wb-area:focus-visible {
+  outline: 3px solid #24584e;
+  outline-offset: 2px;
+}
+.wb-area:disabled {
+  opacity: 0.6;
+}
+.wb-count {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  font-size: 11px;
+  color: #6b6672;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.wb-count[data-over="true"] {
+  color: #b23a26;
+  font-weight: 700;
+}
+.wb-notice {
+  margin: 0;
+  font-size: 13px;
+  color: #b23a26;
+}
+.wb-send {
+  width: 100%;
+  min-height: 46px;
+}
+.wb-send:disabled {
+  cursor: not-allowed;
+}
+.wb-left {
+  margin: -4px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: #6b6672;
+}
+.wb-limit {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: #fdf3dc;
+  color: #7a4f00;
+  font-size: 13px;
+  text-align: center;
+}
+.wb-thanks {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--bb-ink);
+}
+.wb-tick {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e3ece7;
+  color: #24584e;
+  font-size: 28px;
+}
+.wb-thanks strong {
+  font-size: 17px;
+}
+.wb-thanks-sub {
+  font-size: 13px;
+  color: #6b6672;
+}
+.wb-again {
+  margin-top: 18px;
+  min-height: 46px;
+  padding: 0 28px;
+  border-radius: 999px;
+  border: 1.5px solid #24584e;
+  background: transparent;
+  color: #24584e;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+:root[data-theme="dark"] .wb-again,
+:root[data-theme="dark"] .wb-tick {
+  color: #9fd8c6;
+  border-color: #9fd8c6;
+}
+:root[data-theme="dark"] .wb-tick {
+  background: rgba(159, 216, 198, 0.14);
+}
+:root[data-theme="dark"] .wb-limit {
+  background: rgba(253, 243, 220, 0.14);
+  color: #f2d9a0;
+}
+:root[data-theme="dark"] .wb-area::placeholder,
+:root[data-theme="dark"] .wb-count,
+:root[data-theme="dark"] .wb-left,
+:root[data-theme="dark"] .wb-thanks-sub {
+  color: #b7b1c0;
 }
 
 @media (prefers-reduced-motion: reduce) {
