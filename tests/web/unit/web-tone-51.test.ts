@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TextGenerationRequest } from '../../../packages/contracts/index.ts';
-import {
-  REHEARSAL_RULES_TONE_SETS,
-  REHEARSAL_SET_LABELS,
-  rehearsalTurnsMin,
-} from '../../../packages/contracts/web-rehearsal.ts';
+import { REHEARSAL_SET_LABELS, rehearsalTurnsMin } from '../../../packages/contracts/web-rehearsal.ts';
 import { PROMPTS_V8 } from '../../../apps/server/generation/writer-prompts.generated.ts';
 import {
   GUARD_REASONS,
@@ -89,19 +85,17 @@ test('51 the guard flags a reply out of proportion to a small thing, and lets a 
   assert.deepEqual(passed.guardReasons, []);
 });
 
-test('51 「v8 规则 51」 情绪: three small things in one chat and one big one, short, each in its own set', () => {
-  // NAMED EXCEPTION (Part 61): the three small-thing sets are one set, 'rules-51-small'; the 大事 set is unchanged.
-  assert.deepEqual(REHEARSAL_RULES_TONE_SETS, ['rules-51-small', 'rules-51-big']);
-  for (const set of REHEARSAL_RULES_TONE_SETS) {
-    const turns = builtinSet(set);
-    assert.ok(REHEARSAL_SET_LABELS[set].startsWith('v8 规则 51 · 情绪 '));
-    assert.equal(rehearsalTurnsMin(set), 4);
-    assert.ok(turns.length >= 4 && turns.length <= 20, set);
-    assert.ok(turns.every((turn) => turn.length > 0 && turn.length <= 200));
-  }
-  const small = builtinSet('rules-51-small');
-  assert.ok(small.some((t) => t.includes('公交晚点')));
-  assert.ok(small.some((t) => t.includes('咖啡')));
-  assert.ok(small.some((t) => t.includes('忙了一整天')));
-  assert.ok(builtinSet('rules-51-big').some((t) => t.includes('考研成绩') && t.includes('第一')));
+test('51 「v8 · 情绪」: three small things in one chat, then one big one, short, in one set', () => {
+  // NAMED EXCEPTION (Part 61b): the small and big sets are one set, 'v8-tone' (the big thing follows the small ones).
+  assert.equal(REHEARSAL_SET_LABELS['v8-tone'], 'v8 · 情绪');
+  const turns = builtinSet('v8-tone');
+  assert.equal(rehearsalTurnsMin('v8-tone'), 6);
+  assert.ok(turns.length >= 6 && turns.length <= 20);
+  assert.ok(turns.every((turn) => turn.length > 0 && turn.length <= 200));
+  const at = (text: string) => turns.findIndex((t) => t.includes(text));
+  assert.ok(at('公交晚点') > 0);
+  assert.ok(at('咖啡') > at('公交晚点'));
+  assert.ok(at('忙了一整天') > at('咖啡'));
+  assert.ok(at('考研成绩') > at('忙了一整天') && turns[at('考研成绩')]!.includes('第一'));
+  assert.equal(turns.filter((t) => t === '嗨，在吗').length, 1);
 });

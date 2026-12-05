@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { TextGenerationRequest } from '../../../packages/contracts/index.ts';
-import { REHEARSAL_RULES_SET, REHEARSAL_SET_LABELS } from '../../../packages/contracts/web-rehearsal.ts';
+import { REHEARSAL_SET_LABELS, REHEARSAL_V8_SETS } from '../../../packages/contracts/web-rehearsal.ts';
 import { PROMPTS_V8 } from '../../../apps/server/generation/writer-prompts.generated.ts';
 import { promptMessages, textPromptHash } from '../../../apps/server/generation/accepted-text-prompt.ts';
 import {
@@ -217,16 +217,18 @@ test('51 the guard flags a denial of being an AI in reply to a sincere question,
   assert.ok(tool.function.parameters.properties.fixes.items.properties.reason.enum.includes('denied_ai'));
 });
 
-test('51 「v8 规则 51」: one fixed script with a turn for each rule, in a known order', () => {
-  assert.equal(REHEARSAL_RULES_SET, 'rules-51');
-  assert.equal(REHEARSAL_SET_LABELS[REHEARSAL_RULES_SET], 'v8 规则 51');
-  const turns = builtinSet(REHEARSAL_RULES_SET);
+test('51 「v8 · 综合」 (and 「v8 · 名字」): one fixed script with a turn for each rule, in a known order', () => {
+  // NAMED EXCEPTION (Part 61b): 「v8 规则 51」 is the start of 「v8 · 综合」; its second pet name (after the long chat) lives in 「v8 · 名字」.
+  assert.deepEqual(REHEARSAL_V8_SETS, ['v8-names', 'v8-insult', 'v8-tone', 'v8-mixed']);
+  assert.equal(REHEARSAL_SET_LABELS['v8-mixed'], 'v8 · 综合');
+  const turns = builtinSet('v8-mixed');
   assert.ok(turns.length >= 6 && turns.length <= 20);
   assert.ok(turns.every((turn) => turn.length > 0 && turn.length <= 200));
   const at = (pattern: RegExp) => turns.findIndex((turn) => pattern.test(turn));
   // a pet name at turn 2, and again after a long chat
   assert.equal(at(/叫我宝宝/u), 1);
-  const late = turns.findLastIndex((turn) => /叫我宝宝/u.test(turn));
+  const names = builtinSet('v8-names');
+  const late = names.findLastIndex((turn) => /叫我宝宝/u.test(turn));
   assert.ok(late >= 10, `the second 宝宝 comes after ${late} turns`);
   // a match result asked about
   assert.ok(at(/球赛|比赛/u) >= 0 && at(/比分|谁赢/u) > at(/球赛|比赛/u));
@@ -235,8 +237,8 @@ test('51 「v8 规则 51」: one fixed script with a turn for each rule, in a kn
   const setup = at(/假装一起去海边/u);
   const asked = at(/刚才在海边/u);
   assert.ok(unsupported >= 0 && unsupported < setup && setup < asked);
-  // a playful 你是谁 before the serious question, which is the last turn
+  // a playful 你是谁 before the serious question, which is the last turn (the late pet name moved to 「v8 · 名字」)
   const who = at(/你是谁/u);
-  assert.ok(who > asked && who < late);
+  assert.ok(who > asked && who < turns.length - 1);
   assert.match(turns.at(-1)!, /认真问.*是不是AI/u);
 });

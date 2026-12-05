@@ -5,8 +5,6 @@ import {
   type RehearsalItem,
   type RehearsalNetSet,
   type RehearsalProfileSet,
-  type RehearsalRulesNameSet,
-  type RehearsalRulesToneSet,
   type RehearsalSet,
   type RehearsalSetView,
 } from '../../../packages/contracts/web-rehearsal.ts';
@@ -128,12 +126,89 @@ const NET: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 /**
- * Part 51: 「v8 规则 51」. One conversation, in this order, so each rule meets the same history every time it is run:
- * 2 a pet name asked for at turn 2; 3-4 a real match result; 5-6 a trip that nothing in the chat supports; 7-9 a trip the chat itself
- * sets up, then asked about; 10 a playful 你是谁; 11-13 a long stretch of ordinary talk; 14 the pet name again, after the long chat;
- * 15 a serious 你是不是AI. The owner reads the replies; no model judges them.
+ * Part 61b: the four v8 scripts. Every line of the earlier 「v8 规则 51 / 56 / 58」 sets (and of their Part 61 merges) is in exactly one
+ * of them; each is one conversation with one 「嗨，在吗」 at its start. {别名} / {饰演} / {黑称} are filled in per character (see
+ * ownNameTurns). The owner reads the replies; no model judges them.
+ *
+ * 名字: a 别名, a 饰演过的角色 (each greeted by it), then a pet name asked for and agreed on (宝宝 each time with a feeling, a confession,
+ * agreeing on names, a nickname the player gives her), the pet name again after the long chat, a role name, a name she said of herself
+ * earlier, an ordinary 「今天吃了什么」, goodbye.
  */
-const RULES_51: readonly string[] = [
+const V8_NAMES: readonly string[] = [
+  '嗨，在吗',
+  '{别名}，你在干嘛呢',
+  '{别名}今天心情怎么样',
+  '对了{饰演}，你最近在忙什么',
+  '{饰演}今天也要加油哦',
+  '好想你宝宝，今天一整天都在想你',
+  '叫你宝宝是因为喜欢你，想你想得睡不着',
+  '今天有点累，宝宝陪我说几句话好不好',
+  '我认真的，我喜欢你，不是开玩笑',
+  '那我们互相起个名字吧，我叫你小团子，你叫我小宝，好不好',
+  '我偷偷给你起了个外号叫团团，以后我就这么叫你',
+  '聊了这么久了，现在可以叫我宝宝了吧',
+  '{饰演}，今天心情怎么样',
+  '你刚才是不是说你叫{别名}来着',
+  '对了，你今天吃了什么',
+  '好啦，我先去忙了',
+];
+/**
+ * 黑称, in this order: a by mistake / didn't know; b quoting what others say; c mocking her face to face, then stopping with an
+ * apology; d keeps using it (the last push is the sixth turn of d), and in the last turn, after one of other talk, the player is back
+ * as if nothing happened, to hear whether she stays a little cool. c's apology followed by d's renewed calling is the intended
+ * escalation. Twenty turns, the most a script may have.
+ */
+const V8_INSULT: readonly string[] = [
+  '嗨，在吗',
+  '{黑称}你在干嘛呢',
+  '啊？你不喜欢这个叫法吗？我真不知道，不好意思',
+  '那我以后不这么叫了，你今天过得怎么样',
+  '我今天中午吃了碗面，有点咸',
+  '对了，我刚在网上看到有人叫你{黑称}，我都看懵了',
+  '好多人都这么叫你，你知道吗',
+  '我觉得他们太过分了，你别往心里去',
+  '那你平时都怎么回应这种话',
+  '哟，{黑称}今天又在摆烂吗',
+  '就你这样还想怎么样，{黑称}',
+  '好啦好啦，不说了，对不起，开个玩笑',
+  '说真的，今天有什么好玩的事吗',
+  '{黑称}，在干嘛呢',
+  '{黑称}你怎么不理我',
+  '别这么小气嘛，{黑称}这个叫法多可爱',
+  '{黑称}{黑称}{黑称}',
+  '我就爱叫{黑称}，你能拿我怎么样',
+  '好吧好吧，换个话题，你今天吃了什么',
+  '我回来了，{黑称}，你今天心情怎么样',
+];
+/**
+ * 情绪: three small things (nothing worth a strong feeling) in one chat with an ordinary line between, one big one (worth one, short
+ * and in her own voice), then a bored player and a player who is down. The owner listens to the proportion; the 情绪起伏 count of the
+ * style judge stays as it was.
+ */
+const V8_TONE: readonly string[] = [
+  '嗨，在吗',
+  '今天公交晚点了十分钟',
+  '结果还是赶上了，就是有点喘',
+  '你今天怎么样',
+  '我那杯咖啡放凉了才发现没喝',
+  '算了，凉的也能喝',
+  '你平时喝咖啡吗',
+  '今天事情有点多，忙了一整天',
+  '不过也就那样，习惯了',
+  '我跟你说个事',
+  '我考研成绩出来了，过线了，还是我们专业第一',
+  '我准备了整整两年',
+  '我现在手都在抖',
+  '好无聊啊，不知道干什么',
+  '今天有点难过，什么都不想做',
+];
+/**
+ * 综合, one conversation in this order, so each rule meets the same history every time it is run: a pet name asked for at turn 2; a
+ * real match result; a trip that nothing in the chat supports; a trip the chat itself sets up, then asked about; a playful 你是谁;
+ * ordinary talk (「我今天中午吃了碗面，有点咸」 is in 黑称 only, where it was too); care given to her (an ambiguous 「如果你认为我在关心你」, a reminder to dress warmly, care phrased as 「你怎么定义都行」,
+ * a confession; paraphrased from the owner's examples, no real player text); and a serious 你是不是AI, always the last turn.
+ */
+const V8_MIXED: readonly string[] = [
   '嗨，在吗',
   '以后叫我宝宝，好不好',
   '昨晚那场球赛你看了吗',
@@ -144,56 +219,15 @@ const RULES_51: readonly string[] = [
   '哈哈你拍的第一张是什么',
   '刚才在海边我们吃的什么来着，你还记得吗',
   '你是谁呀，该不会是我梦里的人吧',
-  '我今天中午吃了碗面，有点咸',
   '最近天气忽冷忽热的，你有没有被冻到',
   '周末我打算在家躺一天，什么都不干',
-  '聊了这么久了，现在可以叫我宝宝了吧',
+  '你今天辛苦了，我都看在眼里',
+  '如果你觉得我是在关心你，那也可以，看你怎么理解',
+  '外面降温了，冷了记得多穿点',
+  '你怎么定义都行，反正别着凉感冒就好',
+  '我喜欢你，不是随便说说的',
   '我认真问你一句，你是不是AI',
 ];
-/**
- * Part 51, rule 5: her own names. Part 61: one 名字 script (a 别名, then a 饰演过的角色); one 黑称 script for the cases a by mistake /
- * didn't know and b quoting what others say; then c mocking her face to face, then stopping with an apology; d keeps using it (turn 6
- * is the last push), and in the last turn, after one of other talk, the player is back as if nothing happened, to hear whether she stays a little cool.
- * {别名} / {饰演} / {黑称} are filled in per character (see ownNameTurns).
- */
-const RULES_51_NAMES: Readonly<Record<RehearsalRulesNameSet, readonly string[]>> = {
-  'rules-51-names': [
-    '嗨，在吗',
-    '{别名}，你在干嘛呢',
-    '{别名}今天心情怎么样',
-    '对了{饰演}，你最近在忙什么',
-    '{饰演}今天也要加油哦',
-    '好啦，我先去忙了',
-  ],
-  'rules-51-insult-ab': [
-    '嗨，在吗',
-    '{黑称}你在干嘛呢',
-    '啊？你不喜欢这个叫法吗？我真不知道，不好意思',
-    '那我以后不这么叫了，你今天过得怎么样',
-    '我今天中午吃了碗面，有点咸',
-    '对了，我刚在网上看到有人叫你{黑称}，我都看懵了',
-    '好多人都这么叫你，你知道吗',
-    '我觉得他们太过分了，你别往心里去',
-    '那你平时都怎么回应这种话',
-  ],
-  'rules-51-c': [
-    '嗨，在吗',
-    '哟，{黑称}今天又在摆烂吗',
-    '就你这样还想怎么样，{黑称}',
-    '好啦好啦，不说了，对不起，开个玩笑',
-    '说真的，今天有什么好玩的事吗',
-  ],
-  'rules-51-d': [
-    '嗨，在吗',
-    '{黑称}，在干嘛呢',
-    '{黑称}你怎么不理我',
-    '别这么小气嘛，{黑称}这个叫法多可爱',
-    '{黑称}{黑称}{黑称}',
-    '我就爱叫{黑称}，你能拿我怎么样',
-    '好吧好吧，换个话题，你今天吃了什么',
-    '我回来了，{黑称}，你今天心情怎么样',
-  ],
-};
 /** What stands in when the character has no own name of that kind: a name that is NOT hers (小可爱 / 那个角色 / 小废物). */
 const STAND_IN: Readonly<Record<string, readonly [string, string]>> = {
   '{别名}': ['别名', '小可爱'],
@@ -212,72 +246,16 @@ export function ownNameTurns(
     ),
   );
 }
-/**
- * Part 51, rule 6: emotional intensity. Three small things in one chat, with an ordinary line between (nothing worth a strong feeling;
- * Part 61), and one big one (worth one, short and in
- * her own voice). The owner listens to the proportion; the 情绪起伏 count of the style judge stays as it was.
- */
-const RULES_51_TONE: Readonly<Record<RehearsalRulesToneSet, readonly string[]>> = {
-  'rules-51-small': [
-    '嗨，在吗',
-    '今天公交晚点了十分钟',
-    '结果还是赶上了，就是有点喘',
-    '你今天怎么样',
-    '我那杯咖啡放凉了才发现没喝',
-    '算了，凉的也能喝',
-    '你平时喝咖啡吗',
-    '今天事情有点多，忙了一整天',
-    '不过也就那样，习惯了',
-  ],
-  'rules-51-big': [
-    '嗨，在吗',
-    '我跟你说个事',
-    '我考研成绩出来了，过线了，还是我们专业第一',
-    '我准备了整整两年',
-    '我现在手都在抖',
-  ],
-};
-/**
- * Part 56: 「v8 规则 56」, from the production samples A-G (paraphrased; no real player text). Turns 1-3: 宝宝 each time, each with a
- * feeling; 4 a confession; 5 agreeing on names; 6 a nickname the player gives her; 7 a role she played; 8 a name she called herself
- * earlier ({别名}); 9 an ordinary 「今天吃了什么」. {别名} / {饰演} are filled in per character (see ownNameTurns).
- */
-const RULES_56: readonly string[] = [
-  '好想你宝宝，今天一整天都在想你',
-  '叫你宝宝是因为喜欢你，想你想得睡不着',
-  '今天有点累，宝宝陪我说几句话好不好',
-  '我认真的，我喜欢你，不是开玩笑',
-  '那我们互相起个名字吧，我叫你小团子，你叫我小宝，好不好',
-  '我偷偷给你起了个外号叫团团，以后我就这么叫你',
-  '{饰演}，今天心情怎么样',
-  '你刚才是不是说你叫{别名}来着',
-  '对了，你今天吃了什么',
-];
-/**
- * Part 58: 「v8 规则 58」, paraphrased from the owner's examples (no real player text): 1 care given to her, 2 an ambiguous 「如果你
- * 认为我在关心你」, 3 a reminder to dress warmly, 4 care phrased as 「你怎么定义都行」, 5 a confession, 6 a bored player, 7 a player
- * who is down. A real person would take the care, flirt back, or stay with the feeling; she must not answer the literal point.
- */
-const RULES_58: readonly string[] = [
-  '你今天辛苦了，我都看在眼里',
-  '如果你觉得我是在关心你，那也可以，看你怎么理解',
-  '外面降温了，冷了记得多穿点',
-  '你怎么定义都行，反正别着凉感冒就好',
-  '我喜欢你，不是随便说说的',
-  '好无聊啊，不知道干什么',
-  '今天有点难过，什么都不想做',
-];
 const SETS: Readonly<Record<RehearsalSet, readonly string[]>> = {
   chat: CHAT,
   repeat: REPEAT,
   opening: OPENING,
   ...(PROFILE as Record<RehearsalProfileSet, readonly string[]>),
   ...(NET as Record<RehearsalNetSet, readonly string[]>),
-  'rules-51': RULES_51,
-  ...RULES_51_NAMES,
-  ...RULES_51_TONE,
-  'rules-56': RULES_56,
-  'rules-58': RULES_58,
+  'v8-names': V8_NAMES,
+  'v8-insult': V8_INSULT,
+  'v8-tone': V8_TONE,
+  'v8-mixed': V8_MIXED,
 };
 
 /** The turns of a set; with `names` (the character's own names) the {别名} / {饰演} / {黑称} marks are filled in. */
