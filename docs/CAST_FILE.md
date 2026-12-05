@@ -199,9 +199,10 @@ node scripts/cast-file.ts validate <你的文件>
 
 ### 草稿记录（合并要用）
 
-- `web_cast_draft`（现行草稿，一行，它的 `revision` 是编辑器的比较并交换计数）不变；每一次写草稿——**保存、导入文件、恢复到这一稿**（以及 共创采用、导入角色资料、从旧资料导入，它们都是保存）——另外写一行**不可改的记录** `web_cast_draft_revisions`（迁移 132）：编号（就是那次写完后草稿的编号）、整份文档、digest、类型（`baseline` / `save` / `import` / `restore`）、`restore` 的来源编号、写的管理员（成员和会话，界面只显示标记和名字，不显示 id）、时间。
+- `web_cast_draft`（现行草稿，一行，它的 `revision` 是编辑器的比较并交换计数）不变；每一次写草稿——**保存、导入文件、恢复到这一稿**（以及 共创采用、导入角色资料、从旧资料导入，它们都是保存）——另外写一行**不可改的记录** `web_cast_draft_revisions`（**不是迁移**：一个带摘要校验的运行时步骤，标记表 `web_cast_history_schema`，STOP 码 `WEB_CAST_HISTORY_SCHEMA_MISMATCH`，见下）：编号（就是那次写完后草稿的编号）、整份文档、digest、类型（`baseline` / `save` / `import` / `restore`）、`restore` 的来源编号、写的管理员（成员和会话，界面只显示标记和名字，不显示 id）、时间。
 - 第一次写之前的草稿没有记录行，那次写会先把它记为 `baseline`；在那之前，现行草稿本身就可以当作它自己的记录。
 - 保留：**至少最近 200 条**（触发器不让删更新的），业务对象写草稿时清掉最近 300 条以外的。超过单行 300,000 字符的文档和现行草稿一样放进 `web_cast_docs`（内容寻址，记录只存指针）。
+- **运行时步骤，没有迁移。** 表 `web_cast_draft_revisions` 和它的两个触发器（`…_no_update`、`…_keep_recent`）由 `apps/server/cast/cast-history-schema.ts` 建立：业务对象启动时安装，老数据库上第一次写草稿（保存、导入、恢复）也会先安装再写。标记表 `web_cast_history_schema`（一行：版本 1 + 建表语句的 sha256 `d444e582e2c0fc40d83de6e83c8fd87c5a311ee036ea97893a13717174261508`）；现有的表、触发器的 DDL 必须和那几条语句一字不差，否则以 `WEB_CAST_HISTORY_SCHEMA_MISMATCH` 停下，什么也不写。名字保护只认这一步自己的四个名字（精确匹配，不用 `web_cast_*` 这种宽模式）。读取从不安装：步骤还没跑过时，记录是空的，现行草稿本身就是起点（和“已安装但还没写过”时的回答完全一样），不会因为缺表报错。`expected-migrations` 与 24b-8 之前完全一样（56 + 56，最后一步 131）。
 - 发布不写草稿记录（发布不改草稿）。
 
 ### 一份文件怎么合并还是替换

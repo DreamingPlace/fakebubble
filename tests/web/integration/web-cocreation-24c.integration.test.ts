@@ -591,18 +591,17 @@ test('24c migration 131 on a database that has data: existing events, ids and th
 
 test('131 is the 56th and last step: the same SQL on both authorities, and the 55 steps of main did not move a byte', () => {
   const { inline, r2 } = expectedWebMigrations();
-  // Named exception (Part 24b-8, migration 132): the ledger has 57 steps and 132 is the newest, so step counts and positions counted from the end of the ledger moved by one again. No assertion was weakened.
-  assert.equal(inline.length, 57);
-  assert.equal(r2.length, 57);
-  assert.equal(inline.at(-2)!.version, 131);
+  assert.equal(inline.length, 56);
+  assert.equal(r2.length, 56);
+  assert.equal(inline.at(-1)!.version, 131);
   const file = readFileSync(
     new URL('../../../apps/server/web-migrations/131_cocreation_points.sql', import.meta.url),
     'utf8',
   );
-  assert.equal(inline.at(-2)!.sha256, sha(file), 'the ledger hash is the sha256 of the SQL file as written');
-  assert.deepEqual(r2.at(-2), inline.at(-2), '131 is the same SQL on both authorities');
+  assert.equal(inline.at(-1)!.sha256, sha(file), 'the ledger hash is the sha256 of the SQL file as written');
+  assert.deepEqual(r2.at(-1), inline.at(-1), '131 is the same SQL on both authorities');
   // Part 24c (named, pinned): changing the file is a new migration. Recorded when 131 was written.
-  assert.equal(inline.at(-2)!.sha256, 'a6f581dd6b9bf482d72c035dd6d693b5a4330aae195123aef16106e0e370990a');
+  assert.equal(inline.at(-1)!.sha256, 'a6f581dd6b9bf482d72c035dd6d693b5a4330aae195123aef16106e0e370990a');
   // main's 55 steps (80cebc4), both lists, as one digest each: nothing in 1-130 moved. 130 is still 8ec416d7…5621.
   assert.equal(
     sha(JSON.stringify(inline.slice(0, 55))),

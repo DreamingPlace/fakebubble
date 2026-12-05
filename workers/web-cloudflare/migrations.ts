@@ -31,7 +31,6 @@ import m128 from '../../apps/server/web-migrations/128_stats.sql';
 import m129 from '../../apps/server/web-migrations/129_cast.sql';
 import m130 from '../../apps/server/web-migrations/130_stats_extras.sql';
 import m131 from '../../apps/server/web-migrations/131_cocreation_points.sql';
-import m132 from '../../apps/server/web-migrations/132_cast_history.sql';
 import retention from './retention.sql';
 import { createHash } from 'node:crypto';
 import { ensure } from '../../packages/domain/errors.ts';
@@ -87,7 +86,6 @@ export const webMigrations = [
     m129,
     m130,
     m131,
-    m132,
   ].map((sql, i) => ({
     version: 100 + i,
     sql:

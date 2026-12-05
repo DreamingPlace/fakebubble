@@ -10,7 +10,7 @@ import { changeLine, diffCast } from './cast-import-merge.ts';
 import { listDraftRevisions, readDraftRevision } from './cast-store.ts';
 
 /**
- * 草稿记录 of 关系与故事 (Part 24b-8), read from web_cast_draft_revisions (migration 132). Every draft write - a save, a file import,
+ * 草稿记录 of 关系与故事 (Part 24b-8), read from web_cast_draft_revisions (a runtime step, no migration). Every draft write - a save, a file import,
  * a restore - left one immutable row; this lists the newest ones and says who wrote each as a MARK: the member's place in the
  * 管理员与权限 order (the same colour and initial) and the label the owner gave them. Never an id, an email or a session id. Pure
  * reads; nothing here writes.
