@@ -117,7 +117,12 @@ const run = async (
     },
     options.meter,
     h.route(MODELS[provider].fast),
-    options.keys ?? { [provider]: KEYS[provider] },
+    // Part 63 merge: the ONE key mechanism is a ByokCall (provider + key) for this call; `keys: {}` still means "no key".
+    options.keys
+      ? options.keys[provider]
+        ? { provider, key: options.keys[provider]! }
+        : undefined
+      : { provider, key: KEYS[provider] },
   );
   return { result, stages };
 };
@@ -201,17 +206,21 @@ for (const provider of ['anthropic', 'openai'] as const) {
     assert.equal(writerDraftMessages(v8(), provider)[0]!.content, plain);
   });
 
-  test(`64 ${provider}: reserves nothing from the owner's budget on a player's own key; no key = unavailable, nothing sent`, async () => {
+  test(`64 ${provider}: a player's own key hands the stages to the caller's own meter only; no key = unavailable, nothing sent`, async () => {
+    // Part 63 merge (named exception): the one key mechanism (ByokCall) goes through the caller's meter, which is the business
+    // object's own bookkeeping ('byok' pseudo-provider, nothing held from the owner's budget; asserted in web-byok-63). So the
+    // generator now calls that meter once for both stages instead of skipping it; it never reaches a provider budget itself.
     let reserved = 0;
     const meter: ProviderMeter = {
-      reserve: async () => {
+      reserve: async (calls) => {
         reserved++;
-        throw new Error('must not reserve');
+        assert.equal(calls.length, 2);
+        return { start: async () => ({ finish() {}, rejected() {} }), close() {} } as never;
       },
     };
     const h = harness(provider);
     await run(h, provider, { meter });
-    assert.equal(reserved, 0);
+    assert.equal(reserved, 1);
     // No key at all.
     const none = harness(provider);
     await assert.rejects(
@@ -229,7 +238,7 @@ for (const provider of ['anthropic', 'openai'] as const) {
           async () => {},
           undefined,
           { draft: [{ provider, model: 'not-configured' }], review: [{ provider, model: MODELS[provider].review }] },
-          { [provider]: KEYS[provider] },
+          { provider, key: KEYS[provider] },
         ),
       (error: unknown) => error instanceof DomainError && error.code === 'TEXT_ROUTE_INVALID',
     );
@@ -296,7 +305,7 @@ for (const provider of ['anthropic', 'openai'] as const) {
             async () => {},
             undefined,
             h.route(MODELS[provider].fast),
-            { [provider]: KEYS[provider] },
+            { provider, key: KEYS[provider] },
           ),
         (error: unknown) => error instanceof TextGenerationFailure && error.code === 'TEXT_REQUEST_TIMEOUT',
       )

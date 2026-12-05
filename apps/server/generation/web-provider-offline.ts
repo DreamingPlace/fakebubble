@@ -396,6 +396,10 @@ export class WebProviderOffline {
         );
         return { duplicate: true as const, heldMicros: prior.held_micros };
       }
+      // Part 63, the ONE deliberate exception to "budget is reserved before every provider call": a BYOK text call is paid for by
+      // the player's own provider account. It is recorded here (state, dispatch ticket, UNKNOWN rule) under the bookkeeping
+      // provider 'byok', held at ONE micro, and never reserved in the owner's budget (see docs/status/part-63.md).
+      const byok = input.provider === 'byok';
       const price = this.store.get<Price>(
         `SELECT id,upper_micros_per_unit,unit FROM web_provider_prices
         WHERE provider=? AND model=? AND phase=? AND currency='USD' AND valid_from<=? AND valid_until>?
@@ -407,7 +411,7 @@ export class WebProviderOffline {
         now,
       );
       ensure(price, 'WEB_PROVIDER_PRICE_REQUIRED');
-      const held = price.upper_micros_per_unit * input.maxUnits;
+      const held = byok ? 1 : price.upper_micros_per_unit * input.maxUnits;
       ensure(
         positive(held) &&
           this.store.run(
@@ -1150,7 +1154,8 @@ export class WebProviderOffline {
         ensure(
           result.metadata?.stage === key.phase &&
             result.metadata.status === 'succeeded' &&
-            result.metadata.model === row.model,
+            // Part 63: a BYOK attempt is recorded under the bookkeeping model 'byok'; the real model is in the metadata.
+            (row.provider === 'byok' || result.metadata.model === row.model),
           'WEB_PROVIDER_RECEIPT_INVALID',
         );
       const body =
@@ -1226,7 +1231,8 @@ export class WebProviderOffline {
         row.price_id,
       );
       ensure(price, 'WEB_PROVIDER_PRICE_REQUIRED');
-      const charge = result.usageUnits * price.upper_micros_per_unit;
+      // Part 63: a BYOK call charges the owner nothing; the one bookkeeping micro it held is released below.
+      const charge = row.provider === 'byok' ? 0 : result.usageUnits * price.upper_micros_per_unit;
       ensure(
         Number.isSafeInteger(charge) && charge >= 0 && result.usageUnits <= row.max_units && charge <= row.held_micros,
         'WEB_PROVIDER_CHARGE_EXCEEDS_HOLD',
@@ -1298,7 +1304,8 @@ export class WebProviderOffline {
    * not the upper bound this ledger holds. Never changes a reservation or a settlement.
    */
   private recordUsage(row: Attempt, result: { receipt: unknown; usageUnits: number }, chargedMicros: number) {
-    if (!this.modelChoiceSchema()) return;
+    // Part 63: the owner's usage report is the owner's spend; a player's own key is not in it.
+    if (row.provider === 'byok' || !this.modelChoiceSchema()) return;
     let input = 0,
       cached = 0,
       output = 0,
@@ -1363,7 +1370,8 @@ export class WebProviderOffline {
     );
     const draft = rows.find((r) => r.phase === 'draft'),
       review = rows.find((r) => r.phase === 'review');
-    if (!draft || !review) return;
+    // Part 63: a reply on a player's own key is nobody's usage but the player's.
+    if (!draft || !review || draft.provider === 'byok') return;
     const day = new Date(this.now()).toISOString().slice(0, 10);
     for (const r of [draft, review])
       this.store.run(

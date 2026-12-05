@@ -31,6 +31,8 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
   playerModelKeys?: Readonly<Partial<Record<'gemini' | 'xai', boolean>>>;
   /** Part 64: the BYOK providers the owner can rehearse (his test key is on the generation Worker); value = the column's model id. */
   rehearsalTestModels?: Readonly<Partial<Record<'anthropic' | 'openai', string>>>;
+  /** Part 63: the configured model ids of the adapter providers (Claude, GPT), from the generation Worker. */
+  byokAdapterModels?: Readonly<Record<string, { fast: string; strong: string; review: string }>>;
   private readonly storage: DurableSQLStorage;
   private closed = false;
   private readonly keys: { ipKey: Buffer; requestKey: Buffer } | null;

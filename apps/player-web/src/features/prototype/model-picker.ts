@@ -9,6 +9,9 @@ import {
   type ModelChoiceInfo,
   type PlayerModelId,
 } from '../../../../../packages/contracts/player-models.ts';
+import type { ByokState } from '../../../../../packages/contracts/byok.ts';
+import { byokCopy } from '../account/byok-sentences.ts';
+import { byokChip, openByokSheet, type ByokApi } from '../account/byok-sheet.ts';
 import { h } from '../cocreation/h.ts';
 
 export const modelCopy = {
@@ -46,7 +49,11 @@ export const modelCopy = {
 };
 
 /** A round chip behind each model's row: its initials on a soft gradient (the design's Models board). */
-const MODEL_MARKS: Record<PlayerModelId, string> = { deepseek: 'DS', gemini: 'GE', xai: 'GK' };
+const MODEL_MARKS: Record<PlayerModelId, string> = {
+  deepseek: 'DS',
+  gemini: 'GE',
+  xai: 'GK',
+};
 
 const pointsOf = (info: ModelChoiceInfo, id: PlayerModelId) =>
   info.models.find((entry) => entry.id === id)?.points ?? 0;
@@ -56,12 +63,20 @@ export const modelFooterNote = (info: ModelChoiceInfo) => modelCopy.balance(info
 
 /** The entry of the chat's ⋯ menu. */
 export function modelMenuItem(info: ModelChoiceInfo, open: () => void) {
-  return { label: modelCopy.menuLabel, sub: modelCopy.menuSub(info), onSelect: open };
+  return {
+    label: modelCopy.menuLabel,
+    sub: modelCopy.menuSub(info),
+    onSelect: open,
+  };
 }
 
 /** The small note under a reply that a backup model wrote. Plain text; no error, no retry. Ordinary replies get none. */
 export function backupNote(
-  backup: { chosen: PlayerModelId; actual: PlayerModelId; billed?: PlayerModelId },
+  backup: {
+    chosen: PlayerModelId;
+    actual: PlayerModelId;
+    billed?: PlayerModelId;
+  },
   metered: boolean,
 ) {
   return h('span', {
@@ -76,9 +91,13 @@ export interface ModelPickerOptions {
   characterName: string;
   /** The character's accent colour: the picked row is outlined in it. */
   accent?: string;
-  api: { setModel(model: PlayerModelId): Promise<ModelChoiceInfo> };
+  api: {
+    setModel(model: PlayerModelId): Promise<ModelChoiceInfo>;
+  } & Partial<ByokApi>;
+  /** Part 63: the player's own keys, when BYOK is on. Their models are listed under the normal ones. */
+  byok?: ByokState;
   /** Called with the new state after a successful switch. */
-  onChanged(info: ModelChoiceInfo): void;
+  onChanged(info: ModelChoiceInfo, byok?: ByokState): void;
   say?: (message: string) => void;
   mount?: HTMLElement;
 }
@@ -86,6 +105,7 @@ export interface ModelPickerOptions {
 export function openModelPicker(options: ModelPickerOptions) {
   const { api } = options;
   let info = options.info;
+  let byok = options.byok;
   const mountPoint = options.mount ?? document.body;
   const opener = document.activeElement as HTMLElement | null;
   const title = h(
@@ -93,22 +113,38 @@ export function openModelPicker(options: ModelPickerOptions) {
     { class: 'acct-title mp-title', attrs: { id: 'mp-title' } },
     h('span', { text: modelCopy.title }),
     // The pink brain is drawn by the stylesheet (a data-URI background): no markup to parse, and it works under the strict CSP.
-    h('span', { class: 'mp-brain', attrs: { role: 'img', 'aria-label': modelCopy.brain } }),
+    h('span', {
+      class: 'mp-brain',
+      attrs: { role: 'img', 'aria-label': modelCopy.brain },
+    }),
   );
   const closeButton = h('button', {
     class: 'acct-close icon-button',
     attrs: { type: 'button', 'aria-label': modelCopy.close },
     text: '×',
   });
-  const balance = h('p', { class: 'mp-balance', attrs: { role: 'status', 'aria-live': 'polite' } });
+  const balance = h('p', {
+    class: 'mp-balance',
+    attrs: { role: 'status', 'aria-live': 'polite' },
+  });
   const body = h('div', { class: 'acct-body mp-body' });
-  const status = h('p', { class: 'acct-status', attrs: { role: 'status', 'aria-live': 'polite' } });
+  const status = h('p', {
+    class: 'acct-status',
+    attrs: { role: 'status', 'aria-live': 'polite' },
+  });
   /** The confirm box under the rows (the rows stay, the picked one lifts). Empty while nothing is picked. */
   const confirmBox = h('div', { class: 'mp-confirm-box' });
   // The sheet is a panel that slides up over a dim that fades in; tapping the dim closes it (Part 25a).
   const sheet = h(
     'div',
-    { class: 'acct-sheet mp-sheet', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'mp-title' } },
+    {
+      class: 'acct-sheet mp-sheet',
+      attrs: {
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-labelledby': 'mp-title',
+      },
+    },
     h(
       'div',
       { class: 'mp-panel' },
@@ -149,15 +185,23 @@ export function openModelPicker(options: ModelPickerOptions) {
     body.replaceChildren(
       ...info.models.map((entry) => {
         const model = PLAYER_MODELS[entry.id];
-        const selected = entry.id === info.selected;
+        const selected = entry.id === info.selected && !byok?.current;
         const lifted = entry.id === picked;
         const card = h(
           'button',
           {
             class: `mp-card${selected ? ' is-current' : ''}${lifted ? ' is-picked' : ''}`,
-            attrs: { type: 'button', 'aria-pressed': String(selected || lifted), 'data-model': entry.id },
+            attrs: {
+              type: 'button',
+              'aria-pressed': String(selected || lifted),
+              'data-model': entry.id,
+            },
           },
-          h('span', { class: 'mp-chip', text: MODEL_MARKS[entry.id], attrs: { 'aria-hidden': 'true' } }),
+          h('span', {
+            class: 'mp-chip',
+            text: MODEL_MARKS[entry.id],
+            attrs: { 'aria-hidden': 'true' },
+          }),
           h(
             'span',
             { class: 'mp-text' },
@@ -183,7 +227,127 @@ export function openModelPicker(options: ModelPickerOptions) {
         });
         return card;
       }),
+      ...byokGroups(),
     );
+  };
+
+  /** 我的 Key: one group per saved key, its chosen model and a few more, then 全部模型; a key that is 不可用 is grey and cannot be picked. */
+  const byokGroups = () => {
+    if (!byok || !api.byokSelect) return [];
+    const state = byok;
+    const reopen = (keyId?: string) =>
+      openByokSheet({
+        byok: state,
+        api: api as ByokApi,
+        ...(keyId ? { keyId } : {}),
+        ...(options.accent ? { accent: options.accent } : {}),
+        ...(options.say ? { say: options.say } : {}),
+        onChanged: (next, choice) => {
+          byok = next;
+          if (choice) info = choice;
+          options.onChanged(info, next);
+          list();
+        },
+      });
+    const groups = state.keys.map((key) => {
+      const bad = key.status === 'bad';
+      const current = state.current?.keyId === key.id ? state.current.model : null;
+      const shown = [current ?? key.selected, ...key.models]
+        .filter((m, i, all): m is string => !!m && all.indexOf(m) === i)
+        .slice(0, 3);
+      return h(
+        'div',
+        {
+          class: `byok-card${bad ? ' is-bad' : ''}`,
+          attrs: { 'data-key': key.id },
+        },
+        h(
+          'div',
+          { class: 'byok-key' },
+          byokChip(key.mark),
+          h('span', { class: 'mp-name', text: byokCopy.mine(key.label) }),
+          bad ? h('i', { class: 'byok-state is-bad', text: byokCopy.bad }) : null,
+          h('span', { class: 'byok-last4', text: `•••• ${key.last4}` }),
+        ),
+        ...(bad
+          ? []
+          : [
+              h(
+                'div',
+                { class: 'byok-models' },
+                ...shown.map((model) => {
+                  const chip = h('button', {
+                    class: `byok-model${model === current ? ' is-current' : ''}`,
+                    attrs: { type: 'button', 'data-model': model },
+                    text: model,
+                  });
+                  chip.addEventListener('click', () => {
+                    if (model !== current && !busy) confirmByok(key.id, model);
+                  });
+                  return chip;
+                }),
+              ),
+              (() => {
+                const all = h('button', {
+                  class: 'acct-link',
+                  attrs: { type: 'button' },
+                  text: byokCopy.allModels(key.models.length),
+                });
+                all.addEventListener('click', () => reopen(key.id));
+                return all;
+              })(),
+            ]),
+      );
+    });
+    const entry = h('button', {
+      class: 'acct-link byok-entry',
+      attrs: { type: 'button' },
+      text: state.keys.length ? byokCopy.menu : `${byokCopy.entry} ›`,
+    });
+    entry.addEventListener('click', () => reopen());
+    return [...groups, entry];
+  };
+
+  const confirmByok = (keyId: string, model: string) => {
+    const voice = info.models.find((m) => m.id === info.selected)?.voicePoints ?? null;
+    const sure = h('button', {
+      class: 'acct-primary mp-sure',
+      attrs: { type: 'button' },
+      text: modelCopy.confirmButton,
+    });
+    const back = h('button', {
+      class: 'acct-link mp-back',
+      attrs: { type: 'button' },
+      text: modelCopy.cancelButton,
+    });
+    back.addEventListener('click', () => confirmBox.replaceChildren());
+    sure.addEventListener('click', async () => {
+      if (busy || !api.byokSelect) return;
+      busy = true;
+      sure.disabled = true;
+      try {
+        const answer = await api.byokSelect(keyId, model);
+        byok = answer.byok;
+        if (answer.modelChoice) info = answer.modelChoice;
+        options.onChanged(info, byok);
+        options.say?.(byokCopy.switched(model));
+        close();
+      } catch {
+        status.textContent = modelCopy.failed;
+        sure.disabled = false;
+      } finally {
+        busy = false;
+      }
+    });
+    confirmBox.replaceChildren(
+      h('p', {
+        class: 'acct-intro mp-confirm',
+        text: byokCopy.confirm(model, info.metered, info.metered ? voice : null),
+        attrs: { role: 'status' },
+      }),
+      h('div', { class: 'acct-links' }, back, sure),
+    );
+    sure.focus?.();
   };
 
   const confirm = (id: PlayerModelId) => {
@@ -194,7 +358,11 @@ export function openModelPicker(options: ModelPickerOptions) {
       attrs: { type: 'button' },
       text: modelCopy.confirmButton,
     });
-    const back = h('button', { class: 'acct-link mp-back', attrs: { type: 'button' }, text: modelCopy.cancelButton });
+    const back = h('button', {
+      class: 'acct-link mp-back',
+      attrs: { type: 'button' },
+      text: modelCopy.cancelButton,
+    });
     back.addEventListener('click', () => list());
     sure.addEventListener('click', async () => {
       if (busy) return;

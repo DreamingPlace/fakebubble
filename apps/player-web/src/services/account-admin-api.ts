@@ -44,6 +44,7 @@ import type {
   SystemRetention,
   SystemSecurity,
   SystemShares,
+  SystemByok,
   SystemUnknownKind,
   SystemWarnings,
   UnknownCallsView,
@@ -127,6 +128,8 @@ export type SystemStatusView = {
   security: SystemSecurity;
   /** Part 45: shareable voice-card links, counts only; absent where the share tables are not wired. */
   shares?: SystemShares;
+  /** Part 63: BYOK counts only; absent while BYOK is off. */
+  byok?: SystemByok;
   warnings: SystemWarnings;
 };
 /** 邀请与额度 (Part 22a): one batch as the list shows it - counts only, no player. */
