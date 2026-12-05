@@ -29,6 +29,8 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
   readonly playerModelChoice?: readonly PlayerModelId[];
   /** Which optional provider keys exist (Part 21g), set by the business object from the generation Worker; absent = not checked. */
   playerModelKeys?: Readonly<Partial<Record<'gemini' | 'xai', boolean>>>;
+  /** Part 64: the BYOK providers the owner can rehearse (his test key is on the generation Worker); value = the column's model id. */
+  rehearsalTestModels?: Readonly<Partial<Record<'anthropic' | 'openai', string>>>;
   private readonly storage: DurableSQLStorage;
   private closed = false;
   private readonly keys: { ipKey: Buffer; requestKey: Buffer } | null;

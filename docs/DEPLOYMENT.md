@@ -155,6 +155,7 @@ DeepSeek 自动缓存相同的请求前缀。用户消息 JSON 现在把同一�
 
 本部分的**每一项新行为都有开关，默认全部关闭**；什么都不配置时，部署和以前逐字节一致（`GET /account`、CSP、静态文件、报错都不变）。唯一的迁移是 Part 17b 的第 121 版（见下，新表只在 `SIGNUP_BONUS_ENABLED` 打开后才被读写）；不改提示词或工具 schema。
 
+**Part 64（Claude / GPT，仅玩家自带密钥）：** generation Worker 的变量 `ANTHROPIC_MODEL_FAST` / `ANTHROPIC_MODEL_STRONG` / `ANTHROPIC_MODEL_REVIEW`、`OPENAI_MODEL_FAST` / `OPENAI_MODEL_STRONG` / `OPENAI_MODEL_REVIEW`（模型 id，三个都配才算配好；换新版本只改变量，不改代码）；密钥 `ANTHROPIC_TEST_KEY`、`OPENAI_TEST_KEY` 由 owner 自己 `wrangler secret put`，只用于多轮预演（没配就没有对应的列）。玩家用自己的密钥，不占 owner 预算。详见 `docs/status/part-64.md`。
 **新增变量（业务 Worker，`business.json.example` 已列出）：**
 
 | 名称 | 默认 | 说明 |

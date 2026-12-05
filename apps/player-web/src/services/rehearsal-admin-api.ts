@@ -11,6 +11,7 @@ import {
   type RehearsalMemeCounts,
   type RehearsalMemeCell,
   type RehearsalMemeRow,
+  type RehearsalModelId,
   type RehearsalPhrases,
   type RehearsalRunDetail,
   type RehearsalRunInfo,
@@ -20,7 +21,6 @@ import {
   type RehearsalStartInput,
   type RehearsalTurn,
 } from '../../../../packages/contracts/web-rehearsal.ts';
-import type { PlayerModelId } from '../../../../packages/contracts/player-models.ts';
 
 type Request = (path: string, body: Record<string, unknown>) => Promise<unknown>;
 /** A sentence or null (the phrasing was not written). */
@@ -52,9 +52,9 @@ const rows = (v: unknown): unknown[] => {
   return v;
 };
 const strings = (v: unknown) => rows(v).map(string);
-const model = (v: unknown): PlayerModelId => {
+const model = (v: unknown): RehearsalModelId => {
   if (typeof v !== 'string' || !(REHEARSAL_MODEL_IDS as readonly string[]).includes(v)) throw invalid();
-  return v as PlayerModelId;
+  return v as RehearsalModelId;
 };
 /** Part 37a: a column key (`deepseek`, `deepseek-v8`). */
 const column = (v: unknown): string => {

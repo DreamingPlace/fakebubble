@@ -24,7 +24,20 @@ export const TOKEN_LIST_PRICES: Readonly<Record<string, TokenListPrice>> = Objec
   'deepseek:deepseek-v4-pro': { input: 1.32, cachedInput: 0.044, output: 3.96 },
   'gemini:gemini-3.8-flash': { input: 1.5, cachedInput: 0.15, output: 7.5 },
   'xai:grok-4.7': { input: 2, cachedInput: 0.5, output: 6 },
+  /**
+   * Part 64 (BYOK, informational): the model ids of Claude and GPT are Worker vars, so a new version needs no code change and the
+   * price is per PROVIDER (`anthropic:*`, `openai:*`), set at the dearer end of the provider's current text lineup so a usage report
+   * never understates. A model listed exactly (`anthropic:<id>`) wins over it. These are NOT budget bounds: a BYOK call reserves
+   * nothing from the owner's budget (the player's own key pays). Rates to be checked against the providers' price pages at deploy
+   * (docs/status/part-64.md).
+   */
+  'anthropic:*': { input: 5, cachedInput: 0.5, output: 25 },
+  'openai:*': { input: 2.5, cachedInput: 0.25, output: 15 },
 });
+/** Exact entry first, then the provider-wide one (BYOK providers only). */
+const priceFor = (provider: string, model: string): TokenListPrice | undefined =>
+  TOKEN_LIST_PRICES[`${provider}:${model}`] ??
+  (provider === 'anthropic' || provider === 'openai' ? TOKEN_LIST_PRICES[`${provider}:*`] : undefined);
 /** Fish speech s2.1-pro: USD 15 per million UTF-8 bytes. */
 export const SPEECH_LIST_MICROS_PER_BYTE = 15;
 /**
@@ -57,7 +70,7 @@ export function listPriceMicros(
   model: string,
   usage: { inputTokens: number; cachedInputTokens?: number | null; outputTokens: number },
 ): number {
-  const price = TOKEN_LIST_PRICES[`${provider}:${model}`];
+  const price = priceFor(provider, model);
   if (!price) return 0;
   const cached = Math.min(usage.inputTokens, Math.max(0, usage.cachedInputTokens ?? 0));
   return Math.ceil(

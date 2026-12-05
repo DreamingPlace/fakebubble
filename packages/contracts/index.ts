@@ -257,7 +257,7 @@ export interface TextGenerationRequest {
 }
 export interface TextGenerationResult {
   reply: DialogueCandidate;
-  provider: 'deepseek' | 'xai' | 'gemini';
+  provider: 'deepseek' | 'xai' | 'gemini' | 'anthropic' | 'openai';
   model: string;
   // Provider-reported alias, not a verified immutable model version.
   reportedModel?: string;
