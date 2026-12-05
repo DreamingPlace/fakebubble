@@ -1,3 +1,4 @@
+import { installCastHistory } from './cast-history-schema.ts';
 import { isLegacyCastDoc, upgradeCastDoc } from './cast-upgrade.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -215,8 +216,9 @@ interface WriteMeta {
   by?: DraftWriter | undefined;
   fromRevision?: number | undefined;
 }
-/** At least 200 revisions are always kept (migration 132 enforces the floor); the business object prunes what is older than KEEP. */
+/** At least 200 revisions are always kept (the trigger of the history step enforces the floor); the business object prunes what is older than KEEP. */
 export const CAST_HISTORY_KEEP = 300;
+/** Reads answer from here: a database where the history step has not run yet has no history (never an error). */
 const historyTable = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cast_draft_revisions'");
 
@@ -229,6 +231,9 @@ function writeDraft(
   meta: WriteMeta = { kind: 'save' },
 ) {
   const json = canonicalCastJson(doc);
+  // Part 24b-8: the history is a digest-checked runtime step, not a migration; the first draft write on a database where it has not run
+  // installs it (STOP WEB_CAST_HISTORY_SCHEMA_MISMATCH) before anything is written. A save, an import and a restore all end here.
+  installCastHistory(store);
   const history = historyTable(store);
   // Part 24b-8: the revision being replaced is kept first - written once, here, when the draft predates the history.
   if (history && !store.get('SELECT 1 FROM web_cast_draft_revisions WHERE revision=?', revision)) {
@@ -294,7 +299,7 @@ type RevisionRow = {
 };
 /**
  * One revision of the draft: from the history, or - the draft as it stands, when the history has no row for it yet (a draft that
- * has not been written since migration 132) - the draft itself, as a baseline. Null when it is not there (pruned, never existed).
+ * has not been written since the history step) - the draft itself, as a baseline. Null when it is not there (pruned, never existed).
  */
 export function readDraftRevision(store: ReadStore, revision: number): DraftRevision | null {
   const row = historyTable(store)

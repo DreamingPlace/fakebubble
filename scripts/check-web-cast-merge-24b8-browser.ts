@@ -20,7 +20,7 @@ import { syntheticSelection } from '../tests/web/fixtures/provider-selection.ts'
 
 /**
  * Part 24b-8: 导入文件 as a three-way merge and 草稿记录 on 关系与故事, in a REAL browser (Chromium) on a real migrated provider-local
- * instance (schema 132). The walk the owner asked for:
+ * instance (schema 131; the history is a runtime step). The walk the owner asked for:
  *   export -> change the draft in the console -> change the file -> the preview shows exactly the expected conflicts -> resolve ->
  *   合并到草稿 -> the merged draft is right and 草稿记录 lists the import as its own revision -> open its difference -> 恢复到这一稿;
  *   and the replace path: an old (schema 2) file -> 整份替换 with the list of what goes -> confirm in the panel.

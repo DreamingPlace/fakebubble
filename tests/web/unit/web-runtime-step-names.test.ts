@@ -102,3 +102,20 @@ test("Part 65's step guards only its own names: web_cocreation_worldbg_ (with it
   for (const pattern of patterns.filter((p) => !p.file.endsWith('web-cocreation-worldbg-schema.ts')))
     assert.ok(!'web_cocreation_worldbg_items'.startsWith(pattern.prefix), `${pattern.file} :: ${pattern.prefix}`);
 });
+
+test("Part 24b-8a's history step guards its own names exactly (no GLOB at all: not web_cast_*), and no other step's pattern reaches them", () => {
+  const own = [...source].find(([file]) => file.endsWith('cast/cast-history-schema.ts'))!;
+  assert.ok(own, 'the scan sees the step');
+  assert.ok(
+    !/GLOB/.test(own[1].replace(/\/\*[\s\S]*?\*\//g, '')),
+    'the guard is a list of exact names, never a pattern',
+  );
+  assert.ok(!/web_cast_\*|web_cast\*/.test(own[1].replace(/\/\*[\s\S]*?\*\//g, '')), 'and never web_cast_*');
+  for (const name of [
+    'web_cast_draft_revisions',
+    'web_cast_draft_revisions_no_update',
+    'web_cast_draft_revisions_keep_recent',
+    'web_cast_history_schema',
+  ])
+    for (const pattern of patterns) assert.ok(!name.startsWith(pattern.prefix), `${pattern.file} :: ${pattern.prefix}`);
+});
