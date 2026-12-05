@@ -34,6 +34,8 @@ import { memesBlock, writerMemesHash } from './writer-memes.ts';
 import { ownNamesValid } from './writer-own-names.ts';
 import { AIMS, MAX_RECENT_AIMS, splitWriterOutput } from './writer-plan.ts';
 import type { WriterPlan } from './writer-plan.ts';
+import { isByokProvider } from '../../../packages/contracts/text-route.ts';
+import type { ByokProviderId } from '../../../packages/contracts/text-route.ts';
 
 /**
  * Part 37a: the v8 writer ("回复写法：新"). One plain-text draft (no tool call, no coverage, no schema around the words), then one
@@ -92,6 +94,12 @@ export const WRITER_ADDENDA = {
   xai: PROMPTS_V8.writerAddendumGrok,
 } as const;
 export type WriterDraftProvider = keyof typeof WRITER_ADDENDA;
+/**
+ * Part 64: Claude and GPT write the same v8 draft (the same pinned prompt, the same 【读到】【目的】【回复】 plain-text answer) and need NO
+ * addendum line: they get none, so the pinned prompt files, and so the v8 pin, are unchanged. If listening shows one is needed, it
+ * is a new prompts/v8 file and a documented pin move.
+ */
+export type WriterDraftProviderId = WriterDraftProvider | ByokProviderId;
 
 /**
  * Part 36 (连发 and 引用): the words the writer gets ONLY when the turn has several bubbles or a quote, appended last to the system
@@ -290,9 +298,12 @@ function profileExamplesFor(request: TextGenerationRequest) {
 }
 
 /** The writer's call: persona first (system), then the pinned rules, then the context. No tool, no schema. */
-export function writerDraftMessages(request: TextGenerationRequest, provider?: WriterDraftProvider) {
+export function writerDraftMessages(request: TextGenerationRequest, provider?: WriterDraftProviderId) {
   ensure(request.writer === 'v8', 'WRITER_V8_REQUIRED');
-  ensure(provider === undefined || Object.hasOwn(WRITER_ADDENDA, provider), 'WRITER_V8_REQUIRED');
+  ensure(
+    provider === undefined || isByokProvider(provider) || Object.hasOwn(WRITER_ADDENDA, provider),
+    'WRITER_V8_REQUIRED',
+  );
   ensure(
     request.character.id === request.scope.characterId && request.character.fictional === true,
     'INVALID_TEXT_SCOPE',
@@ -352,7 +363,7 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
   const system =
     `你是${character.name}。\n${character.persona}${card ? `\n\n${card}` : ''}${canon}\n\n` +
     WRITER +
-    (provider ? `\n${WRITER_ADDENDA[provider]}` : '') +
+    (provider && !isByokProvider(provider) ? `\n${WRITER_ADDENDA[provider]}` : '') +
     (request.deliveryMode === 'voice' && request.voiceDirections ? DIRECTIONS : '') +
     (request.cast ? `\n${CAST}` : '') +
     (character.seed === true ? `\n${SEED_CHARACTER_PROMPT}` : '') +

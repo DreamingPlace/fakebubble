@@ -40,6 +40,7 @@
     "check:web:writer-37a": "node scripts/check-web-writer-37a-browser.ts",
     "check:web:cocreation-39": "node scripts/check-web-cocreation-39-browser.ts",
     "check:web:cocreation-39b": "node scripts/check-web-cocreation-39b-browser.ts",
+    "check:web:part-65": "node scripts/check-web-part-65-browser.ts",
     "check:web:welcome-context-37a2": "node scripts/check-web-welcome-context-37a2-browser.ts",
     "check:web:style-37a3": "node scripts/check-web-style-37a3-browser.ts",
     "check:web:part-40": "node scripts/check-web-part-40-browser.ts",
@@ -54,7 +55,6 @@
     "check:web:first-screen-48": "node scripts/check-web-first-screen-48-browser.ts",
     "check:web:memes-37c1": "node scripts/check-web-memes-37c1-browser.ts",
     "check:web:wave-49": "node scripts/check-web-wave-49-browser.ts",
-    "check:web:part-63": "node scripts/check-web-part-63-browser.ts",
     "check:web:all": "node scripts/check-web-all.ts"
   },
   "devDependencies": {

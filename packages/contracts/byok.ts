@@ -10,7 +10,7 @@ export const BYOK_MODELS_MAX = 200;
 /** A model id as a provider writes it. The player can only pick one the provider listed for THEIR key. */
 export const BYOK_MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
 /** A key as it is typed: one printable-ASCII token, no spaces. */
-export const BYOK_KEY_SHAPE = /^[\x21-\x7e]{8,256}$/;
+export const BYOK_KEY_SHAPE = /^[\x21-\x7e]{8,512}$/;
 
 /** Why a key is 不可用. `invalid` / `balance` / `rate` / `region` come from the provider; `unreachable` is a failed re-check. */
 export const BYOK_REASONS = ['invalid', 'balance', 'rate', 'region', 'unreachable'] as const;

@@ -262,6 +262,16 @@ export function seesPanel(
   );
   if (state.stale) meta.append(h('span', { class: 'cs-tag is-warn', text: '有没保存的修改，这里是已保存的草稿' }));
   host.append(meta);
+  // Part 65: a long world background (never dropped) can squeeze other parts out; the line names what the cap left out, in the drop order.
+  const cut = result.dropped ?? { memes: 0, heardStories: 0, groupStories: 0, livedStories: 0, relationTexts: 0 };
+  const left = [
+    cut.memes ? `梗 ${cut.memes}` : '',
+    cut.heardStories ? `听说的故事 ${cut.heardStories}` : '',
+    cut.groupStories ? `组合故事 ${cut.groupStories}` : '',
+    cut.livedStories ? `亲历的故事 ${cut.livedStories}` : '',
+    cut.relationTexts ? `称呼与相处 ${cut.relationTexts}` : '',
+  ].filter(Boolean);
+  if (left.length) host.append(h('p', { class: 'cs-hint cs-sees-cut', text: `放不下，已舍去：${left.join(' · ')}` }));
   const block = (title: string, ...lines: (string | null | undefined)[]) => {
     const shown = lines.filter((line): line is string => !!line);
     if (!shown.length) return;

@@ -2,6 +2,8 @@ import { BYOK_KEY_SHAPE, isChatModelId } from '../../../packages/contracts/byok.
 import { byokProvider } from '../../../packages/contracts/provider-registry.ts';
 import type { TextProviderId } from '../../../packages/contracts/text-route.ts';
 import { statusFailure } from './text-wire.ts';
+import { buildByokRequest, byokModelIds } from './byok-text.ts';
+import type { ByokModels } from './byok-text.ts';
 
 /**
  * Part 63: the test call on save. Runs where the provider network is (the generation Worker, or the local fake network).
@@ -16,6 +18,8 @@ export async function probeByokKey(
   fetcher: typeof fetch,
   job: { provider: string; key: string; checkModel: string },
   signal?: AbortSignal,
+  /** Part 64: this Worker's configured Claude / GPT model ids. An adapter provider is tested on them or not at all. */
+  adapters: Readonly<Record<string, ByokModels | undefined>> = {},
 ): Promise<ByokProbeWire> {
   const entry = byokProvider(job.provider);
   if (!entry || typeof job.key !== 'string' || !BYOK_KEY_SHAPE.test(job.key))
@@ -33,6 +37,33 @@ export async function probeByokKey(
     }
     return { ok: false as const, code: statusFailure(provider, response.status, text) };
   };
+  if (entry.wire === 'adapter') {
+    // Part 64's providers: ONE smallest request through the adapter, on a configured id. Their models are the configured ids, so
+    // there is no list to read from the key.
+    const configured = adapters[entry.id];
+    if (!configured || !byokModelIds(configured).has(job.checkModel)) return { ok: false, code: 'BYOK_PROBE_INVALID' };
+    try {
+      const wire = buildByokRequest(entry.id as 'anthropic' | 'openai', job.key, {
+        model: job.checkModel,
+        messages: [{ role: 'user', content: 'hi' }],
+        tool: null,
+        maxTokens: 1,
+        user: 'byok-test',
+      });
+      const chat = await fetcher(wire.endpoint, {
+        method: 'POST',
+        redirect: 'manual',
+        signal: sig,
+        headers: wire.headers,
+        body: wire.body,
+      });
+      if (!chat.ok) return await failed(chat);
+      await chat.body?.cancel();
+      return { ok: true, models: [] };
+    } catch {
+      return { ok: false, code: 'BYOK_PROBE_UNREACHABLE' };
+    }
+  }
   try {
     const list = await fetcher(entry.modelsUrl, { method: 'GET', redirect: 'manual', signal: sig, headers });
     if (!list.ok) return await failed(list);

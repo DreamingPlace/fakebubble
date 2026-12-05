@@ -256,19 +256,11 @@ test('built-in sets: 日常闲聊 and 重复检测 are 6 to 20 turns, there is n
       '网络梗 · 职场',
       '网络梗 · 出游',
       '网络梗 · 情绪',
-      // NAMED EXCEPTION (Part 51): the fixed 「v8 规则 51」 script follows.
-      'v8 规则 51',
-      // NAMED EXCEPTION (Part 51, rule 5; Part 61 merged 14 sets into 9): 名字, two 黑称 cases in one, then c and d follow; 情绪 小事 is one chat, 大事 stays.
-      'v8 规则 51 · 名字',
-      'v8 规则 51 · 黑称 不知道和转述',
-      'v8 规则 51 · 黑称 c 嘲讽',
-      'v8 规则 51 · 黑称 d 一直叫',
-      'v8 规则 51 · 情绪 小事',
-      'v8 规则 51 · 情绪 大事 考试成绩',
-      // NAMED EXCEPTION (Part 56): the fixed 「v8 规则 56」 script is listed last.
-      'v8 规则 56',
-      // NAMED EXCEPTION (Part 58): the fixed 「v8 规则 58」 script follows.
-      'v8 规则 58',
+      // NAMED EXCEPTION (Part 61b): the nine v8 sets became four, with short labels (and no 56 / 58 sets after them).
+      'v8 · 名字',
+      'v8 · 黑称',
+      'v8 · 情绪',
+      'v8 · 综合',
     ],
   );
   // NAMED EXCEPTION (Part 37a-2): 开场 is 5 player follow-ups (the welcome line is the first, character, message); every other set still needs 6.
@@ -452,19 +444,11 @@ test('scripts: save, rename and delete are idempotent per request id; 6 to 20 tu
       '网络梗 · 职场',
       '网络梗 · 出游',
       '网络梗 · 情绪',
-      // NAMED EXCEPTION (Part 51): the fixed 「v8 规则 51」 script follows, then (rules 5 and 6) its 名字, 黑称 and 情绪 scripts.
-      'v8 规则 51',
-      // NAMED EXCEPTION (Part 61): 14 sets became 9 (名字; 黑称 不知道和转述; c; d; 情绪 小事; 情绪 大事).
-      'v8 规则 51 · 名字',
-      'v8 规则 51 · 黑称 不知道和转述',
-      'v8 规则 51 · 黑称 c 嘲讽',
-      'v8 规则 51 · 黑称 d 一直叫',
-      'v8 规则 51 · 情绪 小事',
-      'v8 规则 51 · 情绪 大事 考试成绩',
-      // NAMED EXCEPTION (Part 56): the fixed 「v8 规则 56」 script is listed last.
-      'v8 规则 56',
-      // NAMED EXCEPTION (Part 58): the fixed 「v8 规则 58」 script follows.
-      'v8 规则 58',
+      // NAMED EXCEPTION (Part 61b): the nine v8 sets became four, with short labels (and no 56 / 58 sets after them).
+      'v8 · 名字',
+      'v8 · 黑称',
+      'v8 · 情绪',
+      'v8 · 综合',
     ],
   );
   assert.deepEqual(

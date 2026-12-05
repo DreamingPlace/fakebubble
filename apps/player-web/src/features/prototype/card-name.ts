@@ -32,11 +32,21 @@ interface FitState {
 }
 const states = new WeakMap<HTMLElement, FitState>();
 
+/** Part 62: the most passes of "measure the real layout, scale, measure again" one fit makes (a font's widths are not exactly proportional to its size). */
+const FIT_PASSES = 4;
+/** Part 62: the share of the room a pass aims at once it has seen the name still overflow. */
+const FIT_AIM = 0.96;
+
 /**
- * Fit the card's name to its width. It MEASURES WITHOUT WRITING: the text's width at the size it has now, scaled to NAME_SIZE_MAX
- * (width is proportional to size), against a room worked out from the card face's width alone, never from the name box or the text.
- * It writes `--name-size` once, and only when the result differs from the current size by more than NAME_SIZE_EPSILON. It does not
- * re-enter itself. Skipped while the card has no width yet.
+ * Fit the card's name to its width, with whatever font the device really renders it in (Part 62: Apple's PingFang SC / SF are wider than
+ * the faces a Linux container has, and SF's widths are not proportional to its size, so a size worked out by a ratio can still overflow).
+ *   1. measure the text's layout width with the computed font (offsetWidth: a scale animation does not change it), on ONE line;
+ *   2. the size is the ratio fit (fitNameSize), written to `--name-size`;
+ *   3. VERIFY on the real layout and, while the name still overflows, scale down again (at most FIT_PASSES), never below NAME_SIZE_MIN;
+ *   4. if it still does not fit at that size, WRAP: `data-wrap` on the name box lets it take a second line (never an ellipsis, never a
+ *      clip), and `--name-lines` moves what is placed below it (the voice bar).
+ * It writes `--name-size` and `--name-lines` only when they change by more than NAME_SIZE_EPSILON; it does not re-enter itself. Skipped
+ * while the card has no width yet.
  */
 export function fitCardName(card: HTMLElement) {
   const state = states.get(card) ?? { fitting: false, width: 0, writes: 0 };
@@ -48,25 +58,45 @@ export function fitCardName(card: HTMLElement) {
   if (!face || !box || !text) return;
   state.fitting = true;
   try {
-    // the room is the face's own content width (its width less its padding): it does not depend on the name, whatever the name's box does
+    // the room is the face's own content width (its width less its padding), and never more than the name box really has: neither
+    // depends on the name
     const faceStyle = getComputedStyle(face);
-    const room =
-      face.clientWidth - Number.parseFloat(faceStyle.paddingLeft) - Number.parseFloat(faceStyle.paddingRight);
+    let room = face.clientWidth - Number.parseFloat(faceStyle.paddingLeft) - Number.parseFloat(faceStyle.paddingRight);
+    if (box.clientWidth > 0) room = Math.min(room, box.clientWidth);
     if (!(room > 0)) return;
     if (Math.abs(room - state.width) > 0.5) {
       state.width = room;
       state.writes = 0; // the card changed width: the fit may write again
     }
+    // the natural (one-line) width is measured with the wrap OFF; the verdict below puts it back
+    box.removeAttribute('data-wrap');
+    const readPx = () => Number.parseFloat(getComputedStyle(box).fontSize);
     // layout widths, not bounding rects: the name pops in with a scale animation, which a rect would include
-    const fontPx = Number.parseFloat(getComputedStyle(box).fontSize);
+    const footprint = () => text.offsetWidth - 0.24 * readPx();
+    const fontPx = readPx();
     if (!(fontPx > 0)) return;
-    const natural = ((text.offsetWidth - 0.24 * fontPx) * (NAME_SIZE_MAX * room)) / fontPx; // the text's width at NAME_SIZE_MAX
-    const next = fitNameSize(natural, room);
+    const natural = (footprint() * (NAME_SIZE_MAX * room)) / fontPx; // the text's width at NAME_SIZE_MAX
+    let size = fitNameSize(natural, room);
     const current = fontPx / room;
-    if (Math.abs(next - current) <= NAME_SIZE_EPSILON * current) return;
-    if (state.writes >= NAME_FIT_WRITES) return;
-    state.writes += 1;
-    card.style.setProperty('--name-size', String(Math.round(next * 10000) / 10000));
+    if (Math.abs(size - current) > NAME_SIZE_EPSILON * current && state.writes < NAME_FIT_WRITES) {
+      state.writes += 1;
+      card.style.setProperty('--name-size', String(Math.round(size * 10000) / 10000));
+    } else size = current;
+    // verify on the real layout, with the font that is really rendered
+    for (let pass = 0; pass < FIT_PASSES; pass += 1) {
+      const width = footprint();
+      if (width <= room + 0.5 || size <= NAME_SIZE_MIN + 1e-6) break;
+      size = Math.max(NAME_SIZE_MIN, (size * room * FIT_AIM) / width);
+      card.style.setProperty('--name-size', String(Math.round(size * 10000) / 10000));
+    }
+    // still too wide at the smallest size: a second line, whole
+    let lines = 1;
+    if (footprint() > room + 0.5) {
+      box.setAttribute('data-wrap', '2');
+      lines = Math.max(1, Math.round(box.offsetHeight / (readPx() * 0.95)));
+    }
+    if (card.style.getPropertyValue('--name-lines') !== String(lines))
+      card.style.setProperty('--name-lines', String(lines));
   } finally {
     state.fitting = false;
   }

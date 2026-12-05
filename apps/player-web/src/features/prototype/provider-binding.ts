@@ -12,6 +12,7 @@ import { mountChatMenu } from '../cocreation/chat-menu.ts';
 import { guideCopy, mountChatGuide } from '../cocreation/chat-guide.ts';
 import { openEarnSheet } from '../cocreation/earn-sheet.ts';
 import { openByokSheet } from '../account/byok-sheet.ts';
+import { openWorldSheet, worldCopy } from '../cocreation/world-sheet.ts';
 import { openBillingSheet } from '../account/billing-sheet.ts';
 import { cocreationCopy, openCocreationSheet } from '../cocreation/cocreation-sheet.ts';
 import { accountCopy, openAccountSheet, type AccountSheetMode } from '../account/account-sheet.ts';
@@ -329,6 +330,13 @@ export class LiveBinding {
       guest: this.cocreationGuest,
     });
   }
+  /** Part 65: 世界背景, the published text and a box for a suggestion. */
+  private worldOpen = false;
+  private openWorld() {
+    if (this.worldOpen) return;
+    this.worldOpen = true;
+    openWorldSheet({ api: this.api, onClose: () => void (this.worldOpen = false) });
+  }
   /** Part 25c: no signed-up account and not an unlimited player - the co-creation thank-you hints that signing up earns points. */
   private get cocreationGuest() {
     if (this.hasLogin) return false;
@@ -563,7 +571,10 @@ export class LiveBinding {
       actions.append(button);
       return button;
     };
+    // Part 65: 世界背景, beside the account entries; everyone (guests too) may open it.
+    const world = () => action(worldCopy.button, 'head-account head-world', () => this.openWorld());
     if (this.hasLogin) {
+      world();
       action(
         this.account.signedIn && this.account.nickname ? this.account.nickname : infoCopy.title,
         'head-account',
@@ -573,6 +584,7 @@ export class LiveBinding {
       action('登录', 'head-account desktop-account', () => void this.openAccount('login'));
       action('注册', 'head-account desktop-account', () => void this.openAccount('signup'));
       action('登录/注册', 'head-account mobile-account', () => void this.openAccount('login'));
+      world();
       action(infoCopy.title, 'head-account head-more', () => this.openInfo());
     }
     note.textContent = this.headNote();

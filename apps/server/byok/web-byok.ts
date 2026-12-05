@@ -12,7 +12,12 @@ import {
   type ByokSaveResult,
   type ByokState,
 } from '../../../packages/contracts/byok.ts';
-import { byokProvider, byokProviders, checkModelFor } from '../../../packages/contracts/provider-registry.ts';
+import {
+  byokProvider,
+  byokProviders,
+  checkModelFor,
+  type AdapterModels,
+} from '../../../packages/contracts/provider-registry.ts';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
@@ -36,6 +41,11 @@ export interface ByokOptions {
   checkModels?: Readonly<Record<string, string>>;
   /** The generation call that tests a key and lists its models. Absent: a key cannot be saved. */
   probe?: ByokProbe;
+  /**
+   * Part 64: the model ids the generation Worker is configured with for the adapter providers (Claude, GPT). Read at the time of
+   * use, so a new value shows without a restart. An adapter provider with no entry is not offered.
+   */
+  adapterModels?: () => AdapterModels;
 }
 
 type Reader = Pick<BusinessStore, 'get' | 'all'>;
@@ -177,11 +187,13 @@ export class WebByok {
     );
     const keys = this.rows(p).map((row) => this.view(row, sel && sel.key_id === row.id ? sel.model : null));
     return {
-      providers: byokProviders().map((e) => ({
-        id: e.id,
-        label: e.label,
-        mark: e.mark,
-      })),
+      providers: byokProviders()
+        .filter((e) => e.wire === 'chat' || this.adapters()[e.id] !== undefined)
+        .map((e) => ({
+          id: e.id,
+          label: e.label,
+          mark: e.mark,
+        })),
       keys,
       current: sel && keys.some((k) => k.id === sel.key_id) ? { keyId: sel.key_id, model: sel.model } : null,
     };
@@ -203,13 +215,27 @@ export class WebByok {
     }
     return out;
   }
+  private adapters(): AdapterModels {
+    try {
+      return this.options.adapterModels?.() ?? {};
+    } catch {
+      return {};
+    }
+  }
   private async test(provider: string, key: string): Promise<ByokProbeResult> {
     const probe = this.options.probe;
-    const checkModel = checkModelFor(provider, this.options.checkModels);
+    const checkModel = checkModelFor(provider, this.options.checkModels, this.adapters());
     if (!probe || !checkModel) return { ok: false, code: 'BYOK_PROBE_UNAVAILABLE' };
     try {
       const result = await probe({ provider, key, checkModel });
-      if (result.ok) return { ok: true, models: this.chatModels(result.models) };
+      if (result.ok) {
+        // An adapter provider's models are the configured ids, never a list read from the key.
+        const configured = byokProvider(provider)?.wire === 'adapter' ? this.adapters()[provider] : undefined;
+        return {
+          ok: true,
+          models: this.chatModels(configured ? [configured.fast, configured.strong, configured.review] : result.models),
+        };
+      }
       return {
         ok: false,
         code: typeof result.code === 'string' ? result.code.slice(0, 64) : 'BYOK_PROBE_FAILED',
@@ -397,7 +423,7 @@ export class WebByok {
       principalId,
       worldId,
     );
-    const check = row ? checkModelFor(row.provider, this.options.checkModels) : undefined;
+    const check = row ? checkModelFor(row.provider, this.options.checkModels, this.adapters()) : undefined;
     if (!row || !check || !this.modelsOf(row).includes(sel.model)) return null;
     return {
       keyId: row.id,

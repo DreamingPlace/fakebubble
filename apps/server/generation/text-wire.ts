@@ -12,12 +12,16 @@ import type { ProviderObservation, ProviderUsage } from '../../../packages/contr
  */
 export type { ModelRef, TextProviderId, TextRoute } from '../../../packages/contracts/text-route.ts';
 import type { TextProviderId } from '../../../packages/contracts/text-route.ts';
+import { BYOK_ENDPOINTS, BYOK_REASONING_HEADROOM } from './byok-text.ts';
 
 export const TEXT_ENDPOINTS: Readonly<Record<TextProviderId, string>> = Object.freeze({
   // DeepSeek keeps the endpoint of its pinned policy (text-generation-policy.ts); listed here for hashing only.
   deepseek: 'https://api.deepseek.com/beta/chat/completions',
   xai: 'https://api.x.ai/v1/chat/completions',
   gemini: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+  // Part 64 (BYOK-only): their own wire formats, built by byok-text.ts; listed here so every provider has an endpoint.
+  anthropic: BYOK_ENDPOINTS.anthropic,
+  openai: BYOK_ENDPOINTS.openai,
 });
 
 /**
@@ -29,6 +33,8 @@ export const REASONING_HEADROOM: Readonly<Record<TextProviderId, number>> = Obje
   deepseek: 0,
   xai: 12_288,
   gemini: 12_288,
+  anthropic: BYOK_REASONING_HEADROOM.anthropic,
+  openai: BYOK_REASONING_HEADROOM.openai,
 });
 /**
  * xAI bills a request with 200k or more prompt tokens at double the rate. A byte-level tokenizer never yields more tokens
@@ -90,7 +96,7 @@ export interface WireInput {
   user: string;
 }
 /** The exact JSON body for xAI or Gemini. DeepSeek's body is built by deepseek.ts from its pinned policy, unchanged. */
-export function chatBody(provider: Exclude<TextProviderId, 'deepseek'>, input: WireInput): string {
+export function chatBody(provider: 'xai' | 'gemini', input: WireInput): string {
   const limit = outputBound(provider, input.maxTokens);
   const name = input.tool.function.name;
   const toolChoice = { type: 'function', function: { name } };
@@ -125,7 +131,7 @@ export function chatBody(provider: Exclude<TextProviderId, 'deepseek'>, input: W
  * one the v8 protocol pins (the same for every provider). Reasoning stays at the low setting of the tool calls.
  */
 export function chatPlainBody(
-  provider: Exclude<TextProviderId, 'deepseek'>,
+  provider: 'xai' | 'gemini',
   input: Omit<WireInput, 'tool'> & { temperature: number },
 ): string {
   const limit = outputBound(provider, input.maxTokens);
@@ -209,7 +215,15 @@ export function chatObservation(
   };
 }
 
-const PREFIX: Record<TextProviderId, string> = { deepseek: 'DEEPSEEK', xai: 'XAI', gemini: 'GEMINI' };
+const PREFIX: Record<TextProviderId, string> = {
+  deepseek: 'DEEPSEEK',
+  xai: 'XAI',
+  gemini: 'GEMINI',
+  anthropic: 'ANTHROPIC',
+  openai: 'OPENAI',
+};
+/** Part 64: the documented "out of credit" answers of the BYOK providers (OpenAI: 429 insufficient_quota; Anthropic: 400 credit balance too low). */
+const NO_CREDIT = /insufficient[_ ]quota|credit balance|billing[_ ]|payment required/i;
 const NOT_ALLOWED = String.raw`(?:not\s+(?:supported|available|allowed)|unsupported|restricted|blocked)`;
 const PLACE = String.raw`(?:location|region|country|territor\w*)`;
 const REGION = new RegExp(`${PLACE}[^.]{0,80}${NOT_ALLOWED}|${NOT_ALLOWED}[^.]{0,80}${PLACE}`, 'i');
@@ -222,11 +236,13 @@ export function statusFailure(provider: TextProviderId, status: number, text = '
   const p = PREFIX[provider];
   if (REGION.test(text) && (status === 400 || status === 403 || status === 451)) return `${p}_REGION_UNSUPPORTED`;
   if (status === 401) return `${p}_AUTH_FAILED`;
+  if ((provider === 'anthropic' || provider === 'openai') && [400, 402, 429].includes(status) && NO_CREDIT.test(text))
+    return `${p}_BALANCE_REQUIRED`;
   if (status === 402) return `${p}_BALANCE_REQUIRED`;
   if (status === 429) return `${p}_RATE_LIMITED`;
   // 503 is the documented "overloaded / temporarily unavailable" answer (DeepSeek, Gemini). xAI documents none we could
   // verify, so its 503 stays an ordinary server error (UNKNOWN).
-  if (status === 503 && provider !== 'xai') return `${p}_OVERLOADED`;
+  if (status === 503 && (provider === 'deepseek' || provider === 'gemini')) return `${p}_OVERLOADED`;
   return status >= 500 ? `${p}_UNAVAILABLE` : `${p}_REQUEST_REJECTED`;
 }
 
@@ -238,7 +254,7 @@ export const NOT_BILLED_CODES: ReadonlySet<string> = new Set([
   'MODEL_UNAVAILABLE',
   'MODEL_REQUEST_TOO_LARGE',
   'PROVIDER_CONNECT_FAILED',
-  ...(['DEEPSEEK', 'XAI', 'GEMINI'] as const).flatMap((p) => [
+  ...(['DEEPSEEK', 'XAI', 'GEMINI', 'ANTHROPIC', 'OPENAI'] as const).flatMap((p) => [
     `${p}_RATE_LIMITED`,
     `${p}_REGION_UNSUPPORTED`,
     `${p}_AUTH_FAILED`,

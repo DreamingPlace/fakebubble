@@ -12,6 +12,7 @@ import { SpeechFailure } from '../audio/validation-error.ts';
 import type { AcceptedV7StageOutput, TextGenerationRequest } from '../../packages/contracts/index.ts';
 import type { ProviderMeter } from '../../packages/contracts/provider-calls.ts';
 import type { TextRoute } from '../../packages/contracts/text-route.ts';
+import { parseByokModels, rehearsalTestColumns, usableByokKey } from '../../apps/server/generation/byok-text.ts';
 import type {
   WebEmbedRPCResult,
   WebCompleteRPCResult,
@@ -63,10 +64,31 @@ export interface WebGenerationEnvironment {
   /** Part 21b: optional writing models. A missing key makes that model unavailable (the reply goes to the backup), never a crash. */
   XAI_API_KEY?: string;
   GEMINI_API_KEY?: string;
+  /**
+   * Part 64: Claude and GPT are BYOK-only. The model ids are plain Worker vars (a new version = a new value, no code change); the
+   * test keys are SECRETS the owner sets himself, used only by 多轮预演. No test key = no rehearsal column. A player's own key
+   * never lives here: it arrives with the call.
+   */
+  ANTHROPIC_MODEL_FAST?: string;
+  ANTHROPIC_MODEL_STRONG?: string;
+  ANTHROPIC_MODEL_REVIEW?: string;
+  OPENAI_MODEL_FAST?: string;
+  OPENAI_MODEL_STRONG?: string;
+  OPENAI_MODEL_REVIEW?: string;
+  ANTHROPIC_TEST_KEY?: string;
+  OPENAI_TEST_KEY?: string;
   /** Workers AI binding for memory embeddings; used only when EMBEDDINGS_ENABLED is 'true'. */
   AI?: WorkersAiBinding;
   EMBEDDINGS_ENABLED?: string;
 }
+/** Part 64: the Claude / GPT options of a generator: configured model ids and the owner's test keys, both from this Worker's env only. */
+const byokOptions = (env: WebGenerationEnvironment) => ({
+  byokModels: parseByokModels(env as unknown as Record<string, unknown>),
+  testKeys: {
+    anthropic: usableByokKey(env.ANTHROPIC_TEST_KEY),
+    openai: usableByokKey(env.OPENAI_TEST_KEY),
+  },
+});
 // Workers rejects redirect:'error' before dispatch. Manual mode preserves the
 // adapters' fail-closed non-2xx checks without forwarding credentials elsewhere.
 const providerFetch: typeof fetch = (input, init) => fetch(input, { ...init, redirect: 'manual' });
@@ -119,6 +141,7 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
         apiKey: this.env.DEEPSEEK_API_KEY,
         fetch: this.fetcher,
         keys: { xai: this.env.XAI_API_KEY, gemini: this.env.GEMINI_API_KEY },
+        ...byokOptions(this.env),
       });
       // Part 37a: a v8 request rides this same route. The Worker builds the v8 prompts from its own bundle and runs them only if
       // the bytes hash to the pin (WEB_WRITER_PIN_MISMATCH); an older Worker ignores `writer`, computes the v7 policy hash and
@@ -189,6 +212,7 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
       {
         apiKey: this.env.DEEPSEEK_API_KEY,
         keys: { xai: this.env.XAI_API_KEY, gemini: this.env.GEMINI_API_KEY },
+        providers: byokOptions(this.env),
         fetcher: this.fetcher,
         signal: this.controller.signal,
         begin: () => this.begin(),
@@ -203,7 +227,7 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
     } catch (error) {
       return { ok: false, code: safeCode(error) };
     }
-    return probeByokKey(this.fetcher, job, this.controller.signal);
+    return probeByokKey(this.fetcher, job, this.controller.signal, byokOptions(this.env).byokModels);
   }
   async speech(wire: WebSpeechWire, authorize: () => Promise<void>, timeoutMs?: number): Promise<SpeechRPCResult> {
     try {
@@ -395,7 +419,16 @@ export class WebGenerationService extends WorkerEntrypoint<WebGenerationEnvironm
   }
   /** Presence of the optional text-provider keys, as booleans: the keys themselves never leave this Worker. */
   modelKeys() {
-    return { xai: !!this.env.XAI_API_KEY?.trim(), gemini: !!this.env.GEMINI_API_KEY?.trim() };
+    // A column needs BOTH the owner's test key and a configured model; the model id (not a secret) says what it writes with.
+    const rehearsalTest = rehearsalTestColumns(this.env as unknown as Record<string, unknown>);
+    // Part 63: the configured Claude / GPT ids (not secrets) say which adapter providers a player may bring a key for.
+    const byokModels = parseByokModels(this.env as unknown as Record<string, unknown>);
+    return {
+      xai: !!this.env.XAI_API_KEY?.trim(),
+      gemini: !!this.env.GEMINI_API_KEY?.trim(),
+      rehearsalTest,
+      byokModels,
+    };
   }
   fetch() {
     return new Response(null, { status: 404 });

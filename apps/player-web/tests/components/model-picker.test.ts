@@ -558,7 +558,11 @@ test('消费记录: top account menu entry opens the page with balance, this mon
   const f = chat(t, { ...login, modelChoice: info });
   f.setBilling(billingData());
   await f.attach();
-  const nick = f.header.querySelectorAll('.head-actions button')[0]!;
+  const nick = f.header
+    .querySelectorAll('.head-actions button')
+    .filter(
+      (b) => !b.classList.contains('head-world'),
+    )[0]! /* Part 65 named exception: the 世界背景 button is not the account button */;
   nick.click();
   // Part 22a (named exception): the top account menu is 我的信息 now; 消费记录 is its link in the 额度 section.
   const entries = f.doc.body
@@ -622,7 +626,12 @@ test('消费记录 rows: free replies say 不计点, no-voice says 无语音, pa
     billingData({ metered: false, balance: null, page: 1, hasMore: true, month: { byModel: [], byCharacter: [] } }),
   );
   await f.attach();
-  f.header.querySelectorAll('.head-actions button')[0]!.click(); // 我的信息 (a player on an unlimited entitlement)
+  f.header
+    .querySelectorAll('.head-actions button')
+    .filter(
+      (b) => !b.classList.contains('head-world'),
+    )[0]! /* Part 65 named exception: the 世界背景 button is not the account button */
+    .click(); // 我的信息 (a player on an unlimited entitlement)
   // Part 22a (named exception): the dropdown is 我的信息 now; an entitled player's page has 消费记录.
   const entries = f.doc.body
     .querySelector('.mi-sheet')!
@@ -652,7 +661,12 @@ test('消费记录 rows: free replies say 不计点, no-voice says 无语音, pa
   // A failure says so and offers a retry.
   const broken = chat(t, { ...login, modelChoice: info });
   await broken.attach();
-  broken.header.querySelectorAll('.head-actions button')[0]!.click();
+  broken.header
+    .querySelectorAll('.head-actions button')
+    .filter(
+      (b) => !b.classList.contains('head-world'),
+    )[0]! /* Part 65 named exception: the 世界背景 button is not the account button */
+    .click();
   broken.doc.body
     .querySelector('.mi-sheet')!
     .querySelectorAll('button')
@@ -676,7 +690,12 @@ test('消费记录 is not offered to a guest or to a login without a points acco
   );
   const noPoints = chat(t, login);
   await noPoints.attach();
-  noPoints.header.querySelectorAll('.head-actions button')[0]!.click();
+  noPoints.header
+    .querySelectorAll('.head-actions button')
+    .filter(
+      (b) => !b.classList.contains('head-world'),
+    )[0]! /* Part 65 named exception: the 世界背景 button is not the account button */
+    .click();
   assert.ok(!titlesOf(noPoints.header.querySelectorAll('.chat-menu-item')).includes('消费记录'));
 });
 

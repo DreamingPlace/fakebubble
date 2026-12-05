@@ -3,11 +3,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { TextGenerationRequest } from '../../../packages/contracts/index.ts';
-import {
-  REHEARSAL_RULES_58_SET,
-  REHEARSAL_SETS,
-  REHEARSAL_SET_LABELS,
-} from '../../../packages/contracts/web-rehearsal.ts';
+import { REHEARSAL_SETS, REHEARSAL_SET_LABELS } from '../../../packages/contracts/web-rehearsal.ts';
 import { PROMPTS_V8 } from '../../../apps/server/generation/writer-prompts.generated.ts';
 import { promptMessages, textPromptHash } from '../../../apps/server/generation/accepted-text-prompt.ts';
 import {
@@ -320,11 +316,22 @@ test('58 the 行-family count is deterministic: openers only, never a word like 
   );
 });
 
-test('58 「v8 规则 58」: one fixed script, listed last; no real player text', () => {
-  assert.ok(REHEARSAL_SETS.includes(REHEARSAL_RULES_58_SET));
-  assert.equal(REHEARSAL_SETS.at(-1), 'rules-58');
-  assert.equal(REHEARSAL_SET_LABELS['rules-58'], 'v8 规则 58');
-  const turns = builtinSet('rules-58');
+test('58 the care lines live in 「v8 · 综合」 and 「v8 · 情绪」; no real player text', () => {
+  // NAMED EXCEPTION (Part 61b): 「v8 规则 58」 is split: care, a confession (before the serious 你是不是AI) in 综合; a bored and a down player in 情绪.
+  assert.ok(REHEARSAL_SETS.includes('v8-mixed') && REHEARSAL_SETS.includes('v8-tone'));
+  assert.equal(REHEARSAL_SETS.at(-1), 'v8-mixed');
+  assert.equal(REHEARSAL_SET_LABELS['v8-mixed'], 'v8 · 综合');
+  const mixed = builtinSet('v8-mixed');
+  const tone = builtinSet('v8-tone');
+  const careAt = mixed.findIndex((t) => t.includes('辛苦'));
+  const care = mixed.slice(careAt, careAt + 5);
+  assert.equal(care.length, 5);
+  assert.match(mixed.at(-1)!, /是不是AI/u);
+  assert.deepEqual(
+    tone.slice(-2).map((t) => /无聊|难过/u.test(t)),
+    [true, true],
+  );
+  const turns = [...care, ...tone.slice(-2)];
   assert.equal(turns.length, 7);
   const joined = turns.join('\n');
   for (const part of ['辛苦', '如果你觉得我是在关心你', '多穿', '别着凉', '我喜欢你', '无聊', '难过'])

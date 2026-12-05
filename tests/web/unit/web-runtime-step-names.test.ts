@@ -90,3 +90,15 @@ test('the pattern that broke production stays fixed: web_turn_ (with its undersc
   for (const pattern of turn) assert.equal(pattern.prefix, 'web_turn_');
   assert.ok(!'web_turnstile_counts'.startsWith('web_turn_'));
 });
+
+test("Part 65's step guards only its own names: web_cocreation_worldbg_ (with its underscore), in its own file, and no other file creates such a name", () => {
+  const own = patterns.filter((p) => p.file.endsWith('cocreation/web-cocreation-worldbg-schema.ts'));
+  assert.ok(own.length >= 1, 'the scan sees the guard');
+  for (const pattern of own) assert.equal(pattern.prefix, 'web_cocreation_worldbg_');
+  const made = created.filter((c) => c.name.startsWith('web_cocreation_worldbg'));
+  assert.ok(made.length >= 3, 'the step creates its table, its indexes and its trigger');
+  for (const object of made) assert.ok(object.file.endsWith('web-cocreation-worldbg-schema.ts'), object.name);
+  // and no OTHER step's pattern reaches this step's names (a 39 / 39b / 59 guard would stop a database that already has them)
+  for (const pattern of patterns.filter((p) => !p.file.endsWith('web-cocreation-worldbg-schema.ts')))
+    assert.ok(!'web_cocreation_worldbg_items'.startsWith(pattern.prefix), `${pattern.file} :: ${pattern.prefix}`);
+});

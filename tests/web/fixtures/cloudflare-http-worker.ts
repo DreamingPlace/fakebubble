@@ -79,7 +79,10 @@ import { syntheticCharacterReview } from './character-review.ts';
 /** Part 29: a fixture worker module switches the admin speech path on (as business.ts builds it) before its objects are made. */
 export const fixtureSpeech = { on: false, direction: false };
 /** Part 40: a fixture module switches on what business.ts builds for 多轮预演: the judge, and the Grok / Gemini prices, bounds and ceiling. */
-export const fixtureRehearsal = { on: false };
+export const fixtureRehearsal = {
+  on: false,
+  /** Part 64: the owner's Claude test key is set (a column appears). */ byok: false,
+};
 /** Real HTTP, SQL, R2 and Alarm with synthetic transports; these operator routes never ship. */
 export class WebHTTPFixture extends WebBusinessFixture {
   private app: WebProviderApplication;
@@ -173,6 +176,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
     if (fixtureRehearsal.on && previews && env.GENERATION) {
       previews.useRehearsalJudge(webCloudJudge(env.GENERATION));
       Object.assign(this.store, { playerModelChoice: ['deepseek', 'gemini', 'xai'] });
+      if (fixtureRehearsal.byok) Object.assign(this.store, { rehearsalTestModels: { anthropic: 'claude-fast-x' } });
       renewProviderPrices(this.store, this.clock.now());
     }
     if (fixtureSpeech.on && env.PREVIEW_BUDGET && env.GENERATION) {

@@ -1,6 +1,6 @@
 import { parsePlayerTextModels } from '../../packages/contracts/player-models.ts';
 import { parseCheckModels } from '../../packages/contracts/provider-registry.ts';
-import { probeModelKeys } from '../../apps/server/admission/web-model-settings.ts';
+import { probeAdapterModels, probeModelAvailability } from '../../apps/server/admission/web-model-settings.ts';
 import { WebCharacterDeletion } from '../../apps/server/characters/web-character-deletion.ts';
 import { WebCharacterPreviews } from '../../apps/server/characters/web-character-preview.ts';
 import { WebCharacterPreviewRunner } from '../../apps/server/characters/web-character-preview-runner.ts';
@@ -360,6 +360,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
               ? {}
               : { voiceDailyCap: Number(this.env.BYOK_VOICE_DAILY_CAP) }),
             checkModels: parseCheckModels(this.env.BYOK_CHECK_MODELS),
+            adapterModels: () => this.store.byokAdapterModels ?? {},
             // The key is sent to the generation Worker for this one call and is not kept there.
             probe: async (job) => {
               const probe = this.env.GENERATION.probeByok;
@@ -572,11 +573,13 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
    * Refreshed at most once a minute (5 s after a failure, which fails closed: no key known = xAI/Gemini not offered).
    */
   private async refreshModelKeys() {
-    if (this.env.PLAYER_MODEL_CHOICE_ENABLED !== 'true') return;
+    if (this.env.PLAYER_MODEL_CHOICE_ENABLED !== 'true' && this.env.BYOK_ENABLED !== 'true') return;
     const now = this.clock.now();
     if (this.store.playerModelKeys && now - this.modelKeysAt < 60_000) return;
-    const probed = await probeModelKeys(this.env.GENERATION);
+    const probed = await probeModelAvailability(this.env.GENERATION);
     this.store.playerModelKeys = probed.keys;
+    this.store.rehearsalTestModels = probed.rehearsalTest;
+    this.store.byokAdapterModels = (await probeAdapterModels(this.env.GENERATION)).byokModels;
     this.modelKeysAt = probed.ok ? now : now - 55_000;
   }
   /**

@@ -55,12 +55,25 @@ export type CastPublishResult = {
   warnings: number;
 };
 export type CastKnowledgeRow = { storyId: string; level: CastKnowledge; fromOverride: boolean };
+const droppedCounts = (value: unknown): NonNullable<CastCompilePreviewResult['dropped']> => {
+  const row = (value ?? {}) as Record<string, unknown>;
+  const n = (key: string) => (typeof row[key] === 'number' && Number.isInteger(row[key]) ? (row[key] as number) : 0);
+  return {
+    memes: n('memes'),
+    heardStories: n('heardStories'),
+    groupStories: n('groupStories'),
+    livedStories: n('livedStories'),
+    relationTexts: n('relationTexts'),
+  };
+};
 export type CastCompilePreviewResult = {
   source: { kind: 'draft'; revision: number } | { kind: 'published'; version: number };
   size: number;
   view: CastRequestContext['view'];
   knowledge: CastKnowledgeRow[];
   dropOrder: readonly string[];
+  /** Part 65: what the cap left out of this view (counts); all zero while the view fits. */
+  dropped?: { memes: number; heardStories: number; groupStories: number; livedStories: number; relationTexts: number };
 };
 /** What importing a cast file would do (nothing is saved); `created` lists the characters that would be made. */
 export type CastImportPreview = {
@@ -266,6 +279,7 @@ export class CastAdminClient {
       view: object(r.view) as unknown as CastCompilePreviewResult['view'],
       knowledge: r.knowledge as CastKnowledgeRow[],
       dropOrder: Array.isArray(r.dropOrder) ? (r.dropOrder as string[]) : [],
+      dropped: droppedCounts(r.dropped),
     };
   }
   /** `requestId` is fixed by the caller so a lost answer can be retried as the same request. */
