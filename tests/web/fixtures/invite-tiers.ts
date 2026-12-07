@@ -10,7 +10,6 @@ import {
   migrateWebProviderStats,
   migrateWebProviderCast,
   migrateWebProviderStatsExtras,
-  migrateWebProviderCastHistory,
   migrateWebProviderCocreationPoints,
 } from '../../../apps/server/generation/web-provider-migration.ts';
 import type { WebStore } from '../../../apps/server/platform/store.ts';
@@ -53,7 +52,7 @@ export function schema127() {
  */
 export function tiersFixture(
   t: TestContext,
-  options: { sealKey?: Buffer; stats?: boolean; extras?: boolean; cocreation?: boolean; castHistory?: boolean } = {},
+  options: { sealKey?: Buffer; stats?: boolean; extras?: boolean; cocreation?: boolean } = {},
 ) {
   const store = schema127();
   // Part 22c: with `stats` the store is taken on to 128 before anything exists, so every event is counted from the start.
@@ -63,9 +62,7 @@ export function tiersFixture(
     migrateWebProviderCast(store);
     migrateWebProviderStatsExtras(store, T0);
     // Part 24c: `cocreation` takes it on to 131 (memo and pair notes, points for notes).
-    if (options.cocreation || options.castHistory) migrateWebProviderCocreationPoints(store);
-    // Part 24b-8: `castHistory` takes it on to 132 (the history of the cast draft).
-    if (options.castHistory) migrateWebProviderCastHistory(store);
+    if (options.cocreation) migrateWebProviderCocreationPoints(store);
   }
   t.after(() => store.close());
   Object.assign(store, { webIpKeyFingerprint: () => 'f'.repeat(64) });

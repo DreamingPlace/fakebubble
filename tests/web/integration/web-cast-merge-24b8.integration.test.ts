@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import type { TestContext } from 'node:test';
 import test from 'node:test';
 import { WebAccountAdmin } from '../../../apps/server/admin/web-account-admin.ts';
@@ -8,6 +8,7 @@ import { routeWebAccountAdmin } from '../../../apps/server/admin/web-account-adm
 import { installWebAdminActions } from '../../../apps/server/admin/web-admin-actions.ts';
 import { WebCastAdmin } from '../../../apps/server/admin/web-cast-admin.ts';
 import { installCastDocs } from '../../../apps/server/cast/cast-doc-store.ts';
+import { installCastHistory } from '../../../apps/server/cast/cast-history-schema.ts';
 import { castHistory } from '../../../apps/server/cast/cast-history.ts';
 import { readDraft, readDraftRevision } from '../../../apps/server/cast/cast-store.ts';
 import { WebCharacterAdmin } from '../../../apps/server/characters/web-character-admin.ts';
@@ -16,7 +17,6 @@ import { installWebCharacterDeletion } from '../../../apps/server/characters/web
 import { installWebCharacterMaterials } from '../../../apps/server/characters/web-character-material-schema.ts';
 import {
   migrateWebProviderCast,
-  migrateWebProviderCastHistory,
   migrateWebProviderCocreationPoints,
   migrateWebProviderStatsExtras,
 } from '../../../apps/server/generation/web-provider-migration.ts';
@@ -27,7 +27,7 @@ import { registerSqlTextLoader } from '../../../scripts/web-sql-text.ts';
 import { FREEZE_NOW, schema128 } from '../fixtures/cast-freeze.ts';
 
 /**
- * Part 24b-8: the cast file import as a three-way merge, the history of the draft (migration 132) and 恢复到这一稿, through the
+ * Part 24b-8: the cast file import as a three-way merge, the history of the draft (a digest-checked runtime step, no migration) and 恢复到这一稿, through the
  * business objects and the admin routes. The merge rules themselves are in tests/web/unit/web-cast-merge-24b8.test.ts.
  */
 
@@ -51,13 +51,14 @@ const refused = (work: () => unknown, code: string | RegExp) =>
   );
 const clone = <T>(value: T): T => structuredClone(value);
 
-/** The real schema through 132: the cast, its history, an owner, staff with chosen permissions, and both admin objects. */
+/** The real schema through 131 plus the history step: the cast, its history, an owner, staff with chosen permissions, and both admin objects. */
 function fixture(t: TestContext) {
   const store = schema128();
   migrateWebProviderCast(store);
   migrateWebProviderStatsExtras(store, FREEZE_NOW);
   migrateWebProviderCocreationPoints(store);
-  migrateWebProviderCastHistory(store);
+  // The runtime step of the history (the business object installs it at start; the first draft write would too).
+  installCastHistory(store as never);
   t.after(() => store.close());
   for (const item of WEB_PROVIDER_CATALOG) {
     const template = {
@@ -191,29 +192,25 @@ type File = Record<string, any>;
 const exported = (f: Fixture): File => clone(f.cast.exportFile(f.ownerAuth, {}).file as unknown as File);
 const nameOf = (doc: CastDoc, id: string) => doc.characters.find((c) => c.characterId === id)!;
 
-// ---- migration 132 and the history ---------------------------------------------------------------------------------------------
-test('132 is the 57th and last step: the same SQL on both authorities, and the 56 steps of main did not move a byte', () => {
+// ---- no migration 132: the history is a runtime step ---------------------------------------------------------------------------
+test("there is NO migration 132: the ledger is exactly main's 56 + 56 steps, last 131, and no 132 file exists", () => {
   const { inline, r2 } = expectedWebMigrations();
-  assert.equal(inline.length, 57);
-  assert.equal(r2.length, 57);
-  assert.equal(inline.at(-1)!.version, 132);
-  const file = readFileSync(
-    new URL('../../../apps/server/web-migrations/132_cast_history.sql', import.meta.url),
-    'utf8',
-  );
-  assert.equal(inline.at(-1)!.sha256, createHash('sha256').update(file).digest('hex'));
-  assert.deepEqual(r2.at(-1), inline.at(-1), '132 is the same SQL on both authorities');
-  // Part 24b-8 (named, pinned): changing the file is a new migration. Recorded when 132 was written.
-  assert.equal(inline.at(-1)!.sha256, '57a611097e6e32d15f8a8a3c15c5c56bc52f14ec079616f30d58c27445badf8a');
-  // main's 56 steps (0678079), both lists, as one digest each: nothing in 1-131 moved. 131 is still a6f581dd…0a.
-  assert.equal(sha(inline.slice(0, 56)), '47eb5155f369714bf50033b159a63f282cc7102910c914711148fe22eb5cf03f');
-  assert.equal(sha(r2.slice(0, 56)), 'ea8d449ab9974a3e2f5ad085ad1425c06ee40b31ef963e0fa0ed5b38d8d21f2a');
-  assert.equal(inline.at(-2)!.sha256, 'a6f581dd6b9bf482d72c035dd6d693b5a4330aae195123aef16106e0e370990a');
+  assert.equal(inline.length, 56);
+  assert.equal(r2.length, 56);
+  assert.equal(inline.at(-1)!.version, 131);
+  assert.equal(r2.at(-1)!.version, 131);
+  assert.equal(inline.at(-1)!.sha256, 'a6f581dd6b9bf482d72c035dd6d693b5a4330aae195123aef16106e0e370990a');
+  assert.deepEqual(r2.at(-1), inline.at(-1), '131 is the same SQL on both authorities');
+  // main's 56 steps (0678079), both lists, as one digest each: nothing in 1-131 moved.
+  assert.equal(sha(inline), '47eb5155f369714bf50033b159a63f282cc7102910c914711148fe22eb5cf03f');
+  assert.equal(sha(r2), 'ea8d449ab9974a3e2f5ad085ad1425c06ee40b31ef963e0fa0ed5b38d8d21f2a');
+  assert.ok(!existsSync(new URL('../../../apps/server/web-migrations/132_cast_history.sql', import.meta.url)));
 });
 
-test('migration 132: the history table is immutable, only the oldest rows may go, and the ledger step is pinned', (t) => {
+test('the history table (runtime step) is immutable and only the oldest rows may go', (t) => {
   const f = seeded(t);
-  assert.equal(f.store.get<{ user_version: number }>('PRAGMA user_version')!.user_version, 132);
+  // Named exception (runtime step instead of migration 132): the schema version stays 131.
+  assert.equal(f.store.get<{ user_version: number }>('PRAGMA user_version')!.user_version, 131);
   f.edit((doc) => void (doc.world.background = '改过'));
   assert.throws(
     () => f.store.run("UPDATE web_cast_draft_revisions SET kind='save' WHERE revision=1"),
@@ -642,9 +639,10 @@ test('a base that was pruned from the history: the file replaces, never merges',
   assert.deepEqual([preview.mode, preview.reason], ['replace', 'pruned']);
 });
 
-test('the current draft is a valid base even before the history has a row for it (a draft not written since migration 132)', (t) => {
+test('the current draft is a valid base even before the history has a row for it (a draft not written since the history step)', (t) => {
   const f = fixture(t);
-  f.store.run('DROP TRIGGER web_cast_draft_revisions_keep_recent');
+  // Named exception (runtime step): the DROP TRIGGER that stood here is gone; a tampered history step now stops the write with
+  // WEB_CAST_HISTORY_SCHEMA_MISMATCH (tested in web-cast-history-step.integration.test.ts), and the history is empty here anyway.
   assert.equal(f.history().length, 0);
   const out = f.cast.exportFile(f.ownerAuth, {});
   const file = out.file as unknown as File;

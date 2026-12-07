@@ -25,7 +25,6 @@ import {
   migrateWebProviderStats,
   migrateWebProviderCast,
   migrateWebProviderStatsExtras,
-  migrateWebProviderCastHistory,
   migrateWebProviderCocreationPoints,
   migrateWebProviderOffline,
 } from '../apps/server/generation/web-provider-migration.ts';
@@ -93,7 +92,7 @@ export function openProviderStore(root: string) {
   };
 }
 
-/** 100→132 on a new provider-* root, importing only digest-verified user selections. */
+/** 100→131 on a new provider-* root, importing only digest-verified user selections. */
 export function migrateProvider(root: string, selected: ReturnType<typeof verifySelectedVoiceSetup>, now = Date.now()) {
   const { config, store } = openProviderStore(root);
   try {
@@ -140,9 +139,8 @@ export function migrateProvider(root: string, selected: ReturnType<typeof verify
     migrateWebProviderCast(store);
     migrateWebProviderStatsExtras(store, now);
     migrateWebProviderCocreationPoints(store);
-    migrateWebProviderCastHistory(store);
     return {
-      schema: 132,
+      schema: 131,
       characters: selected.map((item) => ({
         characterId: item.characterId,
         personaVersion: item.personaVersion,
@@ -295,7 +293,6 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
       'migrate-cast',
       'migrate-stats-extras',
       'migrate-cocreation-points',
-      'migrate-cast-history',
       'render-assets',
       'admin-grant',
       'serve',
@@ -509,15 +506,6 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
     try {
       migrateWebProviderCocreationPoints(store);
       process.stdout.write(JSON.stringify({ action, root, schema: 131, cocreationPoints: true }) + '\n');
-    } finally {
-      store.close();
-    }
-  } else if (action === 'migrate-cast-history') {
-    // An existing provider-* instance at schema 131 gains the history of the cast draft.
-    const { store } = openProviderStore(root);
-    try {
-      migrateWebProviderCastHistory(store);
-      process.stdout.write(JSON.stringify({ action, root, schema: 132, castHistory: true }) + '\n');
     } finally {
       store.close();
     }

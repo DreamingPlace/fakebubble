@@ -123,13 +123,12 @@ test('Cloudflare runner: 122 is the same SQL on both authorities, second to last
   // Named exception (Part 24a, migration 129): the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
   // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
   // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 24b-8, migration 132): the ledger has 57 steps and 132 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  assert.equal(inline.length, 57);
-  assert.equal(r2.length, 57);
-  assert.equal(inline.at(-11)!.version, 122);
-  assert.equal(r2.at(-11)!.version, 122);
-  assert.equal(inline.at(-11)!.sha256, sha(sql122()), 'the ledger hash is the sha256 of the SQL file as written');
-  assert.equal(inline.at(-11)!.sha256, r2.at(-11)!.sha256);
+  assert.equal(inline.length, 56);
+  assert.equal(r2.length, 56);
+  assert.equal(inline.at(-10)!.version, 122);
+  assert.equal(r2.at(-10)!.version, 122);
+  assert.equal(inline.at(-10)!.sha256, sha(sql122()), 'the ledger hash is the sha256 of the SQL file as written');
+  assert.equal(inline.at(-10)!.sha256, r2.at(-10)!.sha256);
   assert.equal(
     // Named exception (Part 22a, migration 125): the ledger now has 50 steps and 125 is the newest, so step counts, positions
     // counted from the end of the ledger and expected user_versions in this test moved by one again. No assertion was weakened.
@@ -138,7 +137,7 @@ test('Cloudflare runner: 122 is the same SQL on both authorities, second to last
     // Named exception (Part 24a, migration 129): the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
     // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
     // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-    inline.at(-11)!.sha256,
+    inline.at(-10)!.sha256,
     '5a81455c85a05c9095d66eb50803acefc1d2c2f6b0a478891e733d1471eec950',
     'pinned: a change to the file is a new migration',
   );
@@ -172,19 +171,17 @@ test('Cloudflare runner: an existing authority at 121 gains 122 untouched (inlin
     // Named exception (Part 24a, migration 129): the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
     // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
     // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-    // Named exception (Part 24b-8, migration 132): the ledger has 57 steps and 132 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-    assert.equal(result.after.length, 57, mode);
-    assert.equal(result.after.at(-11), `122:${sha(sql122())}`, mode);
-    assert.equal(result.after.at(-10)?.startsWith('123:'), true, mode);
-    assert.equal(result.after.at(-9)?.startsWith('124:'), true, mode); // Extended for migration 124: the newest step is last.
-    assert.equal(result.after.at(-8)?.startsWith('125:'), true, mode); // Extended for migration 125: the newest step is last.
-    assert.equal(result.after.at(-7)?.startsWith('126:'), true, mode); // Extended for migration 126: the newest step is last.
-    assert.equal(result.after.at(-6)?.startsWith('127:'), true, mode); // Extended for migration 127: the newest step is last.
-    assert.equal(result.after.at(-5)?.startsWith('128:'), true, mode); // Extended for migration 128: the newest step is last.
-    assert.equal(result.after.at(-4)?.startsWith('129:'), true, mode); // Extended for migration 129: the newest step is last.
-    assert.equal(result.after.at(-3)?.startsWith('130:'), true, mode); // Extended for migration 130: the newest step is last.
-    assert.equal(result.after.at(-2)?.startsWith('131:'), true, mode); // Extended for migration 131: the newest step is last.
-    assert.equal(result.after.at(-1)?.startsWith('132:'), true, mode); // Extended for migration 132: the newest step is last.
-    assert.deepEqual(result.version, { user_version: 132 }, mode);
+    assert.equal(result.after.length, 56, mode);
+    assert.equal(result.after.at(-10), `122:${sha(sql122())}`, mode);
+    assert.equal(result.after.at(-9)?.startsWith('123:'), true, mode);
+    assert.equal(result.after.at(-8)?.startsWith('124:'), true, mode); // Extended for migration 124: the newest step is last.
+    assert.equal(result.after.at(-7)?.startsWith('125:'), true, mode); // Extended for migration 125: the newest step is last.
+    assert.equal(result.after.at(-6)?.startsWith('126:'), true, mode); // Extended for migration 126: the newest step is last.
+    assert.equal(result.after.at(-5)?.startsWith('127:'), true, mode); // Extended for migration 127: the newest step is last.
+    assert.equal(result.after.at(-4)?.startsWith('128:'), true, mode); // Extended for migration 128: the newest step is last.
+    assert.equal(result.after.at(-3)?.startsWith('129:'), true, mode); // Extended for migration 129: the newest step is last.
+    assert.equal(result.after.at(-2)?.startsWith('130:'), true, mode); // Extended for migration 130: the newest step is last.
+    assert.equal(result.after.at(-1)?.startsWith('131:'), true, mode); // Extended for migration 131: the newest step is last.
+    assert.deepEqual(result.version, { user_version: 131 }, mode);
   }
 });

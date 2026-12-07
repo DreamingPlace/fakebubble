@@ -17,7 +17,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  * A read resolves the pointer and checks the digest (CAST_STORED_DOC_INVALID when it does not hold, as for any stored document).
  * NO numbered migration (expected-migrations is untouched): the table is a digest-checked runtime step installed at business-object
  * start. Any other state (a foreign `web_cast_doc*` table, a changed digest) stops the start with WEB_CAST_DOC_SCHEMA_MISMATCH.
- * Rows are immutable; one that neither the draft, a publication nor a draft revision (Part 24b-8) points at is deleted when the draft is written.
+ * Rows are immutable; one that neither the draft, a publication nor a draft revision (Part 24b-8, cast-history-schema.ts) points at is deleted when the draft is written.
  */
 const statements = [
   `CREATE TABLE web_cast_docs(digest TEXT PRIMARY KEY CHECK(length(digest)=64),
@@ -91,7 +91,7 @@ export function pruneCastDocs(store: Pick<BusinessStore, 'get' | 'all' | 'run'>)
   const rows = [
     ...store.all<{ doc_json: string }>('SELECT doc_json FROM web_cast_draft'),
     ...store.all<{ doc_json: string }>(`SELECT doc_json FROM web_cast_publications WHERE doc_json LIKE '${POINTER}%'`),
-    // Part 24b-8: the history of the draft (migration 132) points at documents too.
+    // Part 24b-8: the history of the draft (a runtime step) points at documents too.
     ...(store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cast_draft_revisions'")
       ? store.all<{ doc_json: string }>(
           `SELECT doc_json FROM web_cast_draft_revisions WHERE doc_json LIKE '${POINTER}%'`,
