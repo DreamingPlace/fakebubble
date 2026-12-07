@@ -23,6 +23,7 @@ import { ensure } from '../../../packages/domain/errors.ts';
 import { BYOK_PROVIDER_IDS } from '../../../packages/contracts/text-route.ts';
 import type { ByokProviderId } from '../../../packages/contracts/text-route.ts';
 import { validModelId } from '../generation/byok-text.ts';
+import type { AdapterModels, ConfiguredModels } from '../../../packages/contracts/provider-registry.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { activeEntitlement, type Entitlement } from './web-entitlements.ts';
 import { isRegistered } from './web-free-tier.ts';
@@ -55,6 +56,8 @@ export type ModelFlags = {
    * a model configured; the value is the model id its column writes with. No key = no entry = no column. Never offered to players.
    */
   rehearsalTestModels?: Readonly<Partial<Record<ByokProviderId, string>>>;
+  /** Part 63: the configured model ids of the adapter providers (the generation Worker's answer); none = they are not offered for BYOK. */
+  byokAdapterModels?: AdapterModels;
   publicFreeTier?: boolean;
 };
 
@@ -137,6 +140,29 @@ export async function probeModelAvailability(binding: {
     return { keys: { gemini: answer?.gemini === true, xai: answer?.xai === true }, rehearsalTest: test, ok: true };
   } catch {
     return none;
+  }
+}
+
+/**
+ * Part 63: the model ids the generation Worker is configured with for the adapter providers (Claude, GPT), ids only. Fails closed:
+ * no answer = none configured = they are not offered for BYOK.
+ */
+export async function probeAdapterModels(binding: {
+  modelKeys?: () => Promise<{ byokModels?: unknown }>;
+}): Promise<{ byokModels: AdapterModels; ok: boolean }> {
+  try {
+    if (typeof binding.modelKeys !== 'function') return { byokModels: {}, ok: false };
+    const answer = await binding.modelKeys();
+    const models: Record<string, ConfiguredModels> = {};
+    const configured = (answer?.byokModels ?? {}) as Record<string, Partial<ConfiguredModels> | undefined>;
+    for (const provider of BYOK_PROVIDER_IDS) {
+      const m = configured[provider];
+      if (m && validModelId(m.fast) && validModelId(m.strong) && validModelId(m.review))
+        models[provider] = { fast: m.fast, strong: m.strong, review: m.review };
+    }
+    return { byokModels: models, ok: true };
+  } catch {
+    return { byokModels: {}, ok: false };
   }
 }
 

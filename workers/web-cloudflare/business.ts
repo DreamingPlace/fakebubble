@@ -1,5 +1,6 @@
 import { parsePlayerTextModels } from '../../packages/contracts/player-models.ts';
-import { probeModelAvailability } from '../../apps/server/admission/web-model-settings.ts';
+import { parseCheckModels } from '../../packages/contracts/provider-registry.ts';
+import { probeAdapterModels, probeModelAvailability } from '../../apps/server/admission/web-model-settings.ts';
 import { WebCharacterDeletion } from '../../apps/server/characters/web-character-deletion.ts';
 import { WebCharacterPreviews } from '../../apps/server/characters/web-character-preview.ts';
 import { WebCharacterPreviewRunner } from '../../apps/server/characters/web-character-preview-runner.ts';
@@ -115,6 +116,10 @@ export interface WebBusinessEnvironment {
   PLAYER_EMAIL?: AdminEmailBinding;
   /** Emails per UTC day, all players together (1–100000, default 200). */
   PLAYER_EMAIL_DAILY_CAP?: string;
+  /** Part 63: BYOK_ENABLED ('true' turns the feature on), BYOK_VOICE_DAILY_CAP (default 30), BYOK_CHECK_MODELS ('provider=model,...'). */
+  BYOK_ENABLED?: string;
+  BYOK_VOICE_DAILY_CAP?: string;
+  BYOK_CHECK_MODELS?: string;
   /** Part 17 switches (each off unless the string 'true'); see docs/DEPLOYMENT.md. */
   GUEST_GRACE_ENABLED?: string;
   ACCOUNT_DELETE_ENABLED?: string;
@@ -349,6 +354,19 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           accountDelete: this.publicConfig.accountDelete,
           legalPages: this.publicConfig.legalPages,
           turnstileSiteKey: this.publicConfig.turnstile?.siteKey ?? null,
+          byok: {
+            enabled: players && this.env.BYOK_ENABLED === 'true',
+            ...(this.env.BYOK_VOICE_DAILY_CAP === undefined
+              ? {}
+              : { voiceDailyCap: Number(this.env.BYOK_VOICE_DAILY_CAP) }),
+            checkModels: parseCheckModels(this.env.BYOK_CHECK_MODELS),
+            adapterModels: () => this.store.byokAdapterModels ?? {},
+            // The key is sent to the generation Worker for this one call and is not kept there.
+            probe: async (job) => {
+              const probe = this.env.GENERATION.probeByok;
+              return probe ? probe.call(this.env.GENERATION, job) : { ok: false, code: 'BYOK_UNAVAILABLE' };
+            },
+          },
         },
         this.systemOps(),
       );
@@ -461,7 +479,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           this.embedConfig
             ? { provider: webCloudEmbeddings(this.env.GENERATION), config: this.embedConfig }
             : undefined,
-          { voiceModel: siteVoiceModelFromEnv(this.env.FISH_VOICE_MODEL) },
+          { voiceModel: siteVoiceModelFromEnv(this.env.FISH_VOICE_MODEL), ...(app.byok ? { byok: app.byok } : {}) },
         );
         await runner.whenReady();
         app.characterAdmin.enablePreviews(new WebCharacterPreviews(this.store, this.clock));
@@ -555,12 +573,13 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
    * Refreshed at most once a minute (5 s after a failure, which fails closed: no key known = xAI/Gemini not offered).
    */
   private async refreshModelKeys() {
-    if (this.env.PLAYER_MODEL_CHOICE_ENABLED !== 'true') return;
+    if (this.env.PLAYER_MODEL_CHOICE_ENABLED !== 'true' && this.env.BYOK_ENABLED !== 'true') return;
     const now = this.clock.now();
     if (this.store.playerModelKeys && now - this.modelKeysAt < 60_000) return;
     const probed = await probeModelAvailability(this.env.GENERATION);
     this.store.playerModelKeys = probed.keys;
     this.store.rehearsalTestModels = probed.rehearsalTest;
+    this.store.byokAdapterModels = (await probeAdapterModels(this.env.GENERATION)).byokModels;
     this.modelKeysAt = probed.ok ? now : now - 55_000;
   }
   /**

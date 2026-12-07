@@ -215,6 +215,14 @@ DeepSeek 自动缓存相同的请求前缀。用户消息 JSON 现在把同一�
 
 **账号删除怎么保证安全（`ACCOUNT_DELETE_ENABLED`）：** `POST /account/delete`，体 `{ "password", "confirm" }`；有登录的玩家必须提供密码并输入“删除”，没有登录的访客 `password` 为空串、`confirm` 为“清除”；没有登录的受邀玩家不能用这个入口（先绑定邮箱）。CSRF / 来源检查、一次一用的会话校验与登录一致；错误密码计入与改密码相同的限流（每个玩家 15 分钟 5 次）并按 IP 限流（30 次）。在**一个事务**里：撤销受邀玩家的授权、凭据和回执，结束该玩家的全部会话，写一条审计（`web_admin_audit`：动作名 + 玩家的 HMAC 假名前 16 位 + 时间，不含内容、邮箱、昵称或 id），并开始清理的 T1（隔离内容、释放预占，运行中的操作按原规则收尾，UNKNOWN 的外部调用保持 UNKNOWN，不重试、不释放）。事务提交后同一请求继续 T2（清库）与 F（删 R2 语音）；这两步任何失败都不会让删除变成报错——保留状态是 `purging`，闹钟会接着完成。清理后的审计（`auditWebLifecycleWorld`）对受邀玩家额外要求：世界里不能留下未撤销的授权；已撤销的授权行只留 id 与时间，作为 `shells`。
 
+### 自带 Key（Part 63，`BYOK_ENABLED`）
+
+- **变量**（业务对象，`workers/web-cloudflare/deploy/business.json.example`）：`BYOK_ENABLED`（`true` 才开启，默认关；需要 `PLAYER_SIGNUP_ENABLED=true`）、`BYOK_VOICE_DAILY_CAP`（每位自带 Key 的玩家每个 UTC+8 日最多带语音的回复数，默认 30，每天 00:00 UTC+8 重置；超过后只发文字）、`BYOK_CHECK_MODELS`（`服务商=模型,…`：每个服务商用来做核对（review）的模型，默认见 example）。没有这些变量时一切与之前完全一致。
+- **Key 的去向：** 只存在业务对象，以 `SEAL_KEY` 派生的密钥（HKDF，标签 `byok-key-v1`）加密；一次生成调用前在内存里解开，调用后丢弃，只显示末 4 位，不进日志、导出、管理员视图、遥测或回执。保存前先做一次最小请求测试，失败不保存；玩家删除立即硬删，删除账号一并删除。
+- **预算（唯一的例外）：** “每次供应商调用前先在预算里预留”这条规则对**自带 Key 的文字调用**不适用：这些调用花的是玩家自己的钱，在账本里记在伪供应商 `byok` 名下（占 1 微单位的记账额，记 0 费用，从不进共享预算 Worker）。它仍占一个文字槽位（`MAX_TEXT_RUNNING`）、走同一调度、遵守 UNKNOWN 规则（从不重试）。**语音照旧**在站长的 Fish 预算里预留。
+- **STOP 码：** `WEB_BYOK_SCHEMA_MISMATCH`（`web_byok_*` 表是带摘要校验的运行时步骤，没有编号迁移）。
+- **管理员只看到计数：** 系统状态里每个服务商的自带 Key 玩家数、语音上限次数（按日）。
+
 ### Drama 3 回复语音（Part 21c）
 
 - **开关：** 业务对象变量 `FISH_VOICE_MODEL`（`workers/web-cloudflare/deploy/business.json.example`），默认 `s2.1-pro`，即行为与之前完全一致；staging 设为 `drama-3`。只接受这两个值，其他值（包括 `drama`、`drama-3-preview`）在业务对象启动时直接拒绝（`INVALID_FISH_VOICE_MODEL`），因为 Fish 对无法识别的 `model` 头不报错而是悄悄改用 s2.1-pro。核实结果与链接见 `docs/PROVIDERS.md`：当前文档里的值是 `drama-3`，不是 `drama-3-preview`。

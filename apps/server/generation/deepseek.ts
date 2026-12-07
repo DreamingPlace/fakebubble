@@ -1,3 +1,5 @@
+import { BYOK_MODEL_ID, BYOK_KEY_SHAPE } from '../../../packages/contracts/byok.ts';
+import { byokProvider } from '../../../packages/contracts/provider-registry.ts';
 import { providerRequestHash } from '../../../packages/domain/provider-request.ts';
 import { finishProviderCall, closeProviderReservation } from '../../../packages/domain/provider-metering.ts';
 import { createHash } from 'node:crypto';
@@ -55,8 +57,13 @@ import { buildByokRequest, byokModelIds, normalizeByokResponse, usableByokKey } 
 import type { ByokModels } from './byok-text.ts';
 import { isReviewModelId } from '../../../packages/contracts/review-model.ts';
 
-/** Part 64: false for a BYOK call on a caller-supplied key (nothing to reserve); true for every other call, the owner's test key included. */
-const ledgered = (ref: ModelRef) => !isByokProvider(ref.provider) || ref.keySource === 'test';
+/**
+ * Part 64: false only for a Claude / GPT call with no ByokCall and no test key (nothing to reserve, and no key to send either).
+ * A call on a player's key (Part 63's ByokCall) goes through the caller's meter like any other: that meter is the caller's own
+ * bookkeeping (the business object records it under the 'byok' pseudo-provider and holds nothing of the owner's budget).
+ */
+const ledgered = (ref: ModelRef, byok?: ByokCall) =>
+  byok !== undefined || !isByokProvider(ref.provider) || ref.keySource === 'test';
 
 function object(value: unknown): asserts value is Record<string, unknown> {
   ensure(value !== null && typeof value === 'object' && !Array.isArray(value), 'INVALID_TEXT_RESPONSE');
@@ -202,6 +209,18 @@ const KNOWN_DRAFT_MODELS: ReadonlySet<string> = new Set([
   ...SUPPORTED_TEXT_MODELS,
   ...Object.values(PLAYER_MODELS).map((item) => item.model),
 ]);
+
+/**
+ * Part 63: a player's own key for ONE generation call: the ONE key mechanism (Part 64's adapters read it too). It exists only in the
+ * arguments of that call: the generator never stores it, never logs it and puts it nowhere but the request header to the player's
+ * own provider. The providers a player may bring a key for are the registry's; nothing here names one.
+ */
+export interface ByokCall {
+  readonly provider: TextProviderId;
+  readonly key: string;
+}
+const byokOk = (byok: ByokCall) =>
+  typeof byok.key === 'string' && BYOK_KEY_SHAPE.test(byok.key) && byokProvider(byok.provider) !== undefined;
 
 export class DeepSeekTextGenerator implements TextGenerator {
   readonly providerCalls = 'external' as const;
@@ -401,11 +420,11 @@ export class DeepSeekTextGenerator implements TextGenerator {
     accept: (stage: AcceptedV7StageOutput) => Promise<void>,
     meter?: ProviderMeter,
     route?: TextRoute,
-    /** Part 64: the caller's own key per provider (a player's, from Part 63's store). Held for this call only. */
-    byokKeys?: Readonly<Partial<Record<ByokProviderId, string>>>,
+    /** Part 63: a player's own key for THIS call only (see ByokCall). Absent = the owner's keys, exactly as before. */
+    byok?: ByokCall,
   ): Promise<TextGenerationResult> {
     ensure(typeof accept === 'function', 'TEXT_STAGE_PROTOCOL_REQUIRED');
-    return this.run(request, signal, meter, accept, undefined, route, byokKeys);
+    return this.run(request, signal, meter, accept, undefined, route, byok);
   }
 
   /** A trusted business ledger must supply an already-confirmed draft with its frozen bindings. */
@@ -416,14 +435,36 @@ export class DeepSeekTextGenerator implements TextGenerator {
     accept: (stage: AcceptedV7StageOutput) => Promise<void>,
     meter?: ProviderMeter,
     route?: TextRoute,
-    byokKeys?: Readonly<Partial<Record<ByokProviderId, string>>>,
+    byok?: ByokCall,
   ): Promise<TextGenerationResult> {
     ensure(typeof accept === 'function', 'TEXT_STAGE_PROTOCOL_REQUIRED');
-    return this.run(request, signal, meter, accept, known, route, byokKeys);
+    return this.run(request, signal, meter, accept, known, route, byok);
   }
 
   /** A route is data from the business object; refuse anything that is not exactly a supported provider/model pair. */
-  private checkRoute(route: TextRoute) {
+  private checkRoute(route: TextRoute, byok?: ByokCall) {
+    if (byok) {
+      // Part 63: a BYOK reply is ONE provider, ONE model per stage (the player's model, then the provider's check model): no other
+      // provider, no chain, no fallback. A model id the provider listed for the key is allowed; for a provider whose models are
+      // configured (Part 64: Claude, GPT) only a configured id is.
+      for (const stage of ['draft', 'review'] as const) {
+        const chain = route[stage];
+        const configured = isByokProvider(byok.provider)
+          ? this.#byokModels[byok.provider as ByokProviderId]
+          : undefined;
+        ensure(
+          Array.isArray(chain) &&
+            chain.length === 1 &&
+            chain[0]!.provider === byok.provider &&
+            chain[0]!.keySource === undefined &&
+            BYOK_MODEL_ID.test(chain[0]!.model) &&
+            (!isByokProvider(byok.provider) ||
+              (configured !== undefined && byokModelIds(configured).has(chain[0]!.model))),
+          'TEXT_ROUTE_INVALID',
+        );
+      }
+      return;
+    }
     for (const stage of ['draft', 'review'] as const) {
       const chain = route[stage];
       ensure(Array.isArray(chain) && chain.length > 0 && chain.length <= 3, 'TEXT_ROUTE_INVALID');
@@ -454,7 +495,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
     accept?: (stage: AcceptedV7StageOutput) => Promise<void>,
     knownDraft?: { payload: unknown; metadata: TextGenerationStage; requestDigest: string; policyHash: string },
     route?: TextRoute,
-    byokKeys?: Readonly<Partial<Record<ByokProviderId, string>>>,
+    byok?: ByokCall,
   ): Promise<TextGenerationResult> {
     ensure(!signal.aborted, 'TEXT_REQUEST_ABORTED');
     // No route = exactly the historical behaviour: DeepSeek writes and reviews, nothing is retried elsewhere.
@@ -462,7 +503,8 @@ export class DeepSeekTextGenerator implements TextGenerator {
       draft: [{ provider: 'deepseek', model: this.model }],
       review: [{ provider: 'deepseek', model: this.reviewModel }],
     };
-    this.checkRoute(chains);
+    ensure(!byok || (route !== undefined && byokOk(byok)), 'TEXT_ROUTE_INVALID');
+    this.checkRoute(chains, byok);
     const used: Partial<Record<'draft' | 'review', ModelRef>> = {};
     // A caller changing its request while draft generation awaits cannot broaden the review's scope.
     const frozen = structuredClone(request);
@@ -478,8 +520,10 @@ export class DeepSeekTextGenerator implements TextGenerator {
           knownDraft.metadata.status === 'succeeded' &&
           (route
             ? knownDraft.metadata.model !== undefined &&
-              (KNOWN_DRAFT_MODELS.has(knownDraft.metadata.model) ||
-                Object.values(this.#byokModels).some((m) => byokModelIds(m).has(knownDraft.metadata.model!)))
+              (byok
+                ? BYOK_MODEL_ID.test(knownDraft.metadata.model)
+                : KNOWN_DRAFT_MODELS.has(knownDraft.metadata.model) ||
+                  Object.values(this.#byokModels).some((m) => byokModelIds(m).has(knownDraft.metadata.model!)))
             : knownDraft.metadata.model === this.model),
         'TEXT_STAGE_RESUME_INVALID',
       );
@@ -572,7 +616,13 @@ export class DeepSeekTextGenerator implements TextGenerator {
         // Part 64: Claude / GPT. The key is checked before anything else (no key = unavailable, nothing reserved or sent) and
         // goes into the request headers only; never into the body, the wire hash, an error or a stage row.
         const byokKey = isByokProvider(ref.provider)
-          ? usableByokKey(ref.keySource === 'test' ? this.#testKeys[ref.provider] : byokKeys?.[ref.provider])
+          ? usableByokKey(
+              ref.keySource === 'test'
+                ? this.#testKeys[ref.provider]
+                : byok?.provider === ref.provider
+                  ? byok.key
+                  : undefined,
+            )
           : undefined;
         const byokWire = isByokProvider(ref.provider)
           ? buildByokRequest(ref.provider, byokKey, {
@@ -602,7 +652,8 @@ export class DeepSeekTextGenerator implements TextGenerator {
                   });
                 })()
               : (() => {
-                  if (!this.#keys[legacy as 'xai']) throw new DomainError('MODEL_UNAVAILABLE');
+                  if (!this.#keys[legacy as 'xai'] && byok?.provider !== ref.provider)
+                    throw new DomainError('MODEL_UNAVAILABLE');
                   return chatPlainBody(legacy as 'xai', {
                     model,
                     messages,
@@ -626,7 +677,8 @@ export class DeepSeekTextGenerator implements TextGenerator {
                 })
               : (() => {
                   // No key = this model is unavailable. Checked before anything is reserved or sent.
-                  if (!this.#keys[legacy as 'xai']) throw new DomainError('MODEL_UNAVAILABLE');
+                  if (!this.#keys[legacy as 'xai'] && byok?.provider !== ref.provider)
+                    throw new DomainError('MODEL_UNAVAILABLE');
                   return chatBody(legacy as 'xai', {
                     model,
                     messages,
@@ -648,7 +700,14 @@ export class DeepSeekTextGenerator implements TextGenerator {
         ensure(!combined.aborted, errorCode(null));
         callTimeout = this.#callTimeoutMs === undefined ? undefined : AbortSignal.timeout(this.#callTimeoutMs);
         const sendSignal = callTimeout ? AbortSignal.any([combined, callTimeout]) : combined;
-        const key = ref.provider === 'deepseek' ? this.#apiKey : byokWire ? '' : this.#keys[legacy as 'xai']!;
+        // Part 63: on a BYOK call the key is the player's, for THEIR provider only; the owner's keys are never used for it.
+        const key = byokWire
+          ? ''
+          : byok
+            ? byok.key
+            : ref.provider === 'deepseek'
+              ? this.#apiKey
+              : this.#keys[legacy as 'xai']!;
         let response: Response;
         try {
           response = await this.#fetch(endpoint, {
@@ -780,9 +839,9 @@ export class DeepSeekTextGenerator implements TextGenerator {
         // Part 64: a BYOK text call is the documented exception to "reserve before every provider call": the player's own key
         // pays, so nothing is held from the owner's budget (and an UNKNOWN one has nothing to keep or release). The owner's TEST
         // key (多轮预演, keySource 'test') still goes through the caller's meter: the rehearsal ledger records every call.
-        const byok = !ledgered(ref);
-        let current = index === 0 && !byok ? reservation : undefined;
-        if (index > 0 && meter && !byok) {
+        const unmetered = !ledgered(ref, byok);
+        let current = index === 0 && !unmetered ? reservation : undefined;
+        if (index > 0 && meter && !unmetered) {
           current = await meter.reserve([specFor(stage, ref)]);
           reservations.push(current);
         }
@@ -797,8 +856,8 @@ export class DeepSeekTextGenerator implements TextGenerator {
     try {
       try {
         const owed = [
-          ...(!knownDraft && ledgered(chains.draft[0]!) ? [specFor('draft', chains.draft[0]!)] : []),
-          ...(ledgered(chains.review[0]!) ? [specFor('review', chains.review[0]!)] : []),
+          ...(!knownDraft && ledgered(chains.draft[0]!, byok) ? [specFor('draft', chains.draft[0]!)] : []),
+          ...(ledgered(chains.review[0]!, byok) ? [specFor('review', chains.review[0]!)] : []),
         ];
         reservation = owed.length ? await meter?.reserve(owed) : undefined;
         if (reservation) reservations.push(reservation);

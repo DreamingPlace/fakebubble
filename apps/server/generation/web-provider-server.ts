@@ -137,6 +137,8 @@ export class WebProviderServer {
       if (previews.wordingGen) this.application.cocreation.enableWordingGen(previews.wordingGen);
       this.previews = new WebCharacterPreviewExecutor(previews);
     }
+    // Part 63: the runner opens a player's key through the application's key store (the only holder of sealed keys).
+    runner.useByok(this.application.byok);
     this.identity = this.application.identity;
     this.admission = this.application.admission;
     this.publisher = this.application.publisher;

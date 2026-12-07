@@ -14,6 +14,10 @@ import { WebAdminSpeech } from '../apps/server/characters/web-admin-speech.ts';
 import { WebCharacterPreviewRunner } from '../apps/server/characters/web-character-preview-runner.ts';
 import { WebProviderRunner } from '../apps/server/generation/web-provider-runner.ts';
 import { WebProviderServer } from '../apps/server/generation/web-provider-server.ts';
+import { WebCloudTextGenerator } from '../apps/server/cloudflare/web-generators.ts';
+import { runWebTextJob } from '../apps/server/generation/web-text-job.ts';
+import type { WebTextJob } from '../packages/contracts/web-generation-rpc.ts';
+import type { ByokProbe } from '../apps/server/byok/web-byok.ts';
 import { DeepSeekTextGenerator } from '../apps/server/generation/deepseek.ts';
 import { listPriceMicros, speechListMicrosPerByte } from '../apps/server/generation/model-list-prices.ts';
 import { syntheticTone } from '../apps/server/platform/web-local-fake.ts';
@@ -124,6 +128,12 @@ export type FixtureOptions = {
   chatReview?: boolean;
   /** Part 31b: the sign-up sheet is open (PLAYER_SIGNUP), with the legal consent line and the 18+ tick, for the before/after screenshots. */
   signup?: boolean;
+  /** Part 63: BYOK on (the part-63 script). `probe` stands in for the generation Worker's key test; `onCall` sees each reply call's URL and Authorization and may answer it. */
+  byok?: {
+    probe: ByokProbe;
+    voiceDailyCap?: number;
+    onCall?: (url: string, authorization: string) => Response | undefined;
+  };
 };
 
 export async function startConsoleFixture(options: FixtureOptions = {}) {
@@ -195,100 +205,123 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
     const bubbles = list[(turn - 1) % list.length]!.map((text) => ({ text, expression: 'neutral' as const }));
     return { mode: 'casual' as const, bubbles, endsSession: false };
   };
+  const fixtureFetch: typeof fetch = async (_url, init) => {
+    const provider = options.provider;
+    if (!provider) return new Response('{}', { status: 500 });
+    const body = JSON.parse(String(init!.body));
+    // Part 37a: a v8 draft is a plain completion (no tools); its second pass is the guard tool.
+    const tool = body.tools ? (body.tools[0].function.name as string) : 'plain';
+    const compare = store.get<{ request_json: string }>(
+      "SELECT request_json FROM web_review_compare_cases WHERE status='generating'",
+    );
+    // Part 40: columns run side by side, so several units generate at once; the call says which one it is for (DeepSeek: the scope
+    // hash it carries; the other two: their own endpoint).
+    const units = store.all<{ request_json: string; model_key: string }>(
+      "SELECT request_json,model_key FROM web_rehearsal_units WHERE status='generating' AND request_json IS NOT NULL",
+    );
+    const url0 = String(_url);
+    const named = url0.includes('x.ai') ? 'xai' : url0.includes('googleapis') ? 'gemini' : null;
+    const scopeHash = (json: string) => {
+      const scope = JSON.parse(json).scope;
+      return createHash('sha256')
+        .update(JSON.stringify([scope.worldId, scope.conversationId, scope.characterId]))
+        .digest('hex');
+    };
+    const rehearsal =
+      (typeof body.user_id === 'string' ? units.find((u) => scopeHash(u.request_json) === body.user_id) : undefined) ??
+      (named ? units.find((u) => u.model_key.startsWith(named)) : undefined) ??
+      units[0];
+    const generating =
+      compare ??
+      rehearsal ??
+      store.get<{ request_json: string }>("SELECT request_json FROM admin_previews WHERE status='generating'");
+    if (!generating) return new Response('{}', { status: 500 });
+    const request = JSON.parse(generating.request_json);
+    if (rehearsal) {
+      const draft = rehearsalDraft(request);
+      const draftPhase = tool === 'submit_dialogue_draft' || tool === 'plain';
+      await sleep(draftPhase ? provider.draftMs : provider.reviewMs);
+      if (tool === 'plain') {
+        const usage = { prompt_tokens: 900, completion_tokens: 60, total_tokens: 960 };
+        const message = { role: 'assistant', content: draft.bubbles.map((b) => b.text).join('\n') };
+        return Response.json({
+          id: 'plain',
+          model: body.model,
+          choices: [{ finish_reason: 'stop', message }],
+          usage,
+        });
+      }
+      if (tool === 'submit_reply_check') {
+        const properties = body.tools[0].function.parameters.properties;
+        const answer = {
+          fixes: [],
+          mode: 'casual',
+          endsSession: false,
+          topics: [],
+          factOps: [],
+          ...(properties.sceneUpdate ? { sceneUpdate: null } : {}),
+          ...(properties.relationshipEvents ? { relationshipEvents: [] } : {}),
+        };
+        return Response.json(toolEnvelope('submit_reply_check', answer));
+      }
+      if (!draftPhase)
+        return Response.json(
+          toolEnvelope('submit_dialogue_audit', (({ bubbleChecks: _c, ...a }) => a)(auditReply(request, draft))),
+        );
+      const args = draftWire(request, draft);
+      const url = String(_url);
+      const base = toolEnvelope('submit_dialogue_draft', args);
+      const usage = { prompt_tokens: 1500, completion_tokens: 400, total_tokens: 1900 };
+      if (url.includes('x.ai')) return Response.json({ ...base, model: 'grok-4.7', usage });
+      if (url.includes('googleapis')) return Response.json({ ...base, model: 'gemini-3.8-flash', usage });
+      return Response.json(base);
+    }
+    const text = String(request.messages?.[0]?.text ?? '');
+    const draftPhase = tool === 'submit_dialogue_draft';
+    await sleep(draftPhase ? provider.draftMs : provider.reviewMs);
+    if (!compare && text.includes('失败')) return new Response('{}', { status: 500 });
+    if (draftPhase) return Response.json(draftEnvelope(request));
+    const envelope = acceptedAuditEnvelope(request);
+    if (compare) {
+      const args = JSON.parse(envelope.choices[0]!.message.tool_calls![0]!.function.arguments);
+      for (const id of request.requiredMessageIds as string[])
+        args.coverage[id] = { status: 'answered', supportQuote: '嗯', missingInformation: '' };
+      envelope.choices[0]!.message.tool_calls![0]!.function.arguments = JSON.stringify(args);
+    }
+    return Response.json(envelope);
+  };
   const offlineText = new DeepSeekTextGenerator({
     apiKey: 'offline-only',
     // Part 35: keys for the two other writing models (offline: nothing is sent anywhere).
     keys: { xai: 'offline-x', gemini: 'offline-g' },
-    fetch: async (_url, init) => {
-      const provider = options.provider;
-      if (!provider) return new Response('{}', { status: 500 });
-      const body = JSON.parse(String(init!.body));
-      // Part 37a: a v8 draft is a plain completion (no tools); its second pass is the guard tool.
-      const tool = body.tools ? (body.tools[0].function.name as string) : 'plain';
-      const compare = store.get<{ request_json: string }>(
-        "SELECT request_json FROM web_review_compare_cases WHERE status='generating'",
-      );
-      // Part 40: columns run side by side, so several units generate at once; the call says which one it is for (DeepSeek: the scope
-      // hash it carries; the other two: their own endpoint).
-      const units = store.all<{ request_json: string; model_key: string }>(
-        "SELECT request_json,model_key FROM web_rehearsal_units WHERE status='generating' AND request_json IS NOT NULL",
-      );
-      const url0 = String(_url);
-      const named = url0.includes('x.ai') ? 'xai' : url0.includes('googleapis') ? 'gemini' : null;
-      const scopeHash = (json: string) => {
-        const scope = JSON.parse(json).scope;
-        return createHash('sha256')
-          .update(JSON.stringify([scope.worldId, scope.conversationId, scope.characterId]))
-          .digest('hex');
-      };
-      const rehearsal =
-        (typeof body.user_id === 'string'
-          ? units.find((u) => scopeHash(u.request_json) === body.user_id)
-          : undefined) ??
-        (named ? units.find((u) => u.model_key.startsWith(named)) : undefined) ??
-        units[0];
-      const generating =
-        compare ??
-        rehearsal ??
-        store.get<{ request_json: string }>("SELECT request_json FROM admin_previews WHERE status='generating'");
-      if (!generating) return new Response('{}', { status: 500 });
-      const request = JSON.parse(generating.request_json);
-      if (rehearsal) {
-        const draft = rehearsalDraft(request);
-        const draftPhase = tool === 'submit_dialogue_draft' || tool === 'plain';
-        await sleep(draftPhase ? provider.draftMs : provider.reviewMs);
-        if (tool === 'plain') {
-          const usage = { prompt_tokens: 900, completion_tokens: 60, total_tokens: 960 };
-          const message = { role: 'assistant', content: draft.bubbles.map((b) => b.text).join('\n') };
-          return Response.json({
-            id: 'plain',
-            model: body.model,
-            choices: [{ finish_reason: 'stop', message }],
-            usage,
-          });
-        }
-        if (tool === 'submit_reply_check') {
-          const properties = body.tools[0].function.parameters.properties;
-          const answer = {
-            fixes: [],
-            mode: 'casual',
-            endsSession: false,
-            topics: [],
-            factOps: [],
-            ...(properties.sceneUpdate ? { sceneUpdate: null } : {}),
-            ...(properties.relationshipEvents ? { relationshipEvents: [] } : {}),
-          };
-          return Response.json(toolEnvelope('submit_reply_check', answer));
-        }
-        if (!draftPhase)
-          return Response.json(
-            toolEnvelope('submit_dialogue_audit', (({ bubbleChecks: _c, ...a }) => a)(auditReply(request, draft))),
-          );
-        const args = draftWire(request, draft);
-        const url = String(_url);
-        const base = toolEnvelope('submit_dialogue_draft', args);
-        const usage = { prompt_tokens: 1500, completion_tokens: 400, total_tokens: 1900 };
-        if (url.includes('x.ai')) return Response.json({ ...base, model: 'grok-4.7', usage });
-        if (url.includes('googleapis')) return Response.json({ ...base, model: 'gemini-3.8-flash', usage });
-        return Response.json(base);
-      }
-      const text = String(request.messages?.[0]?.text ?? '');
-      const draftPhase = tool === 'submit_dialogue_draft';
-      await sleep(draftPhase ? provider.draftMs : provider.reviewMs);
-      if (!compare && text.includes('失败')) return new Response('{}', { status: 500 });
-      if (draftPhase) return Response.json(draftEnvelope(request));
-      const envelope = acceptedAuditEnvelope(request);
-      if (compare) {
-        const args = JSON.parse(envelope.choices[0]!.message.tool_calls![0]!.function.arguments);
-        for (const id of request.requiredMessageIds as string[])
-          args.coverage[id] = { status: 'answered', supportQuote: '嗯', missingInformation: '' };
-        envelope.choices[0]!.message.tool_calls![0]!.function.arguments = JSON.stringify(args);
-      }
-      return Response.json(envelope);
-    },
+    fetch: fixtureFetch,
   });
-
-  const runner = new WebProviderRunner(store, clock, offlineText, async (request) => ({
+  // Part 63: with `byok` the replies run through the single-call path (the generation Worker's job runner), the only path a reply
+  // written on a player's own key takes. This fixture's fetch serves only the console previews, so the reply's own calls are
+  // answered from the frozen request itself, as the text fixtures do; `onCall` may refuse a call with its own answer.
+  const replyText = options.byok
+    ? new WebCloudTextGenerator({
+        runText: (job: WebTextJob) =>
+          runWebTextJob(
+            {
+              apiKey: 'offline-only',
+              keys: { xai: 'offline-x', gemini: 'offline-g' },
+              fetcher: async (url, init) => {
+                const authorization = new Headers(init?.headers as HeadersInit).get('authorization') ?? '';
+                const refused = options.byok!.onCall?.(String(url), authorization);
+                if (refused) return refused;
+                const tool = (JSON.parse(String(init?.body)).tools?.[0]?.function?.name ?? '') as string;
+                return Response.json(
+                  tool === 'submit_dialogue_draft' ? draftEnvelope(job.request) : acceptedAuditEnvelope(job.request),
+                );
+              },
+              signal: new AbortController().signal,
+            },
+            job,
+          ),
+      } as never)
+    : offlineText;
+  const runner = new WebProviderRunner(store, clock, replyText as never, async (request) => ({
     audio: syntheticTone(),
     receipt: { id: 'fake' },
     usageUnits: request.billedTextBytes,
@@ -403,6 +436,16 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
   );
   const app = new WebProviderServer(store, config, clock, runner, undefined, previews, {
     signupEnabled: options.signup === true,
+    ...(options.byok
+      ? {
+          byok: {
+            enabled: true,
+            voiceDailyCap: options.byok.voiceDailyCap ?? 30,
+            checkModels: { deepseek: 'deepseek-flash', gemini: 'gemini-3.8-flash', xai: 'grok-4.7' },
+            probe: options.byok.probe,
+          },
+        }
+      : {}),
     ...(options.signup === true
       ? {
           mailer: { send: async () => undefined, waitUntil: (task: Promise<void>) => void task },

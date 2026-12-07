@@ -1,5 +1,6 @@
 import { broadcastResidue, webBroadcastInstalled } from '../broadcast/web-broadcast-schema.ts';
 import { shareResidue } from '../share/web-share-schema.ts';
+import { byokResidue } from '../byok/web-byok.ts';
 import { turnsResidue } from '../turns/web-turn-schema.ts';
 import { feedbackResidue } from '../turns/web-feedback-schema.ts';
 import { DetailedError, ensure } from '../../../packages/domain/errors.ts';
@@ -277,6 +278,8 @@ export function auditWebLifecycleWorld(
   if (phase !== 'source') ensureClean(broadcastResidue(store, worldId) === 0, 'web_broadcast_messages');
   // Part 45: after the purge no share link and no share request of the world remains.
   if (phase !== 'source') ensureClean(shareResidue(store, worldId) === 0, 'web_shares');
+  // Part 63: after the purge no API key, selection, voice count or frozen BYOK reply of the world remains.
+  if (phase !== 'source') ensureClean(byokResidue(store, worldId) === 0, 'web_byok_keys');
   // Part 36: after the purge no turn row, rating or rating request of the world remains.
   if (phase !== 'source') ensureClean(turnsResidue(store, worldId) === 0, 'web_turn_bubbles');
   if (phase !== 'source') ensureClean(feedbackResidue(store, worldId) === 0, 'web_feedback');

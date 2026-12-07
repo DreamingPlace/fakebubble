@@ -11,6 +11,7 @@ import { ProviderInviteController } from '../../session/provider-invite-controll
 import { mountChatMenu } from '../cocreation/chat-menu.ts';
 import { guideCopy, mountChatGuide } from '../cocreation/chat-guide.ts';
 import { openEarnSheet } from '../cocreation/earn-sheet.ts';
+import { openByokSheet } from '../account/byok-sheet.ts';
 import { openWorldSheet, worldCopy } from '../cocreation/world-sheet.ts';
 import { openBillingSheet } from '../account/billing-sheet.ts';
 import { cocreationCopy, openCocreationSheet } from '../cocreation/cocreation-sheet.ts';
@@ -412,12 +413,13 @@ export class LiveBinding {
       modelMenuItem(info, () =>
         openModelPicker({
           info,
+          ...(this.account.signedIn && this.account.byok ? { byok: this.account.byok } : {}),
           characterName,
           accent,
           api: this.api,
           say: (message) => this.shell?.say(message),
-          onChanged: (next) => {
-            if (this.account.signedIn) this.account = { ...this.account, modelChoice: next };
+          onChanged: (next, byok) => {
+            if (this.account.signedIn) this.account = { ...this.account, modelChoice: next, ...(byok ? { byok } : {}) };
             this.renderAccess();
           },
         }),
@@ -458,6 +460,22 @@ export class LiveBinding {
           ? modelFooterNote(info)
           : `免费消息剩余 ${access.remainingReplies} 条`;
     return `体验剩余 ${access.remainingReplies} 次`;
+  }
+
+  /** Part 63: the key screen. The account read is refreshed behind it so the picker and the footer follow. */
+  private openByok() {
+    const byok = this.account.signedIn ? this.account.byok : undefined;
+    if (!byok) return;
+    openByokSheet({
+      byok,
+      api: this.api,
+      say: (message) => this.shell?.say(message),
+      onChanged: (next, choice) => {
+        if (this.account.signedIn)
+          this.account = { ...this.account, byok: next, ...(choice ? { modelChoice: choice } : {}) };
+        this.renderAccess();
+      },
+    });
   }
 
   /** 我的信息: one page for everything the account dropdown and the 邀请码 button used to hold. */
@@ -506,6 +524,8 @@ export class LiveBinding {
         signup: () => void this.openAccount('signup'),
         login: () => void this.openAccount('login'),
         ...(billing ? { billing } : {}),
+        // Part 63: the key screen, for a signed-up player while BYOK is on.
+        ...(account?.byok && mode === 'player' ? { byok: () => this.openByok() } : {}),
         // Part 24c: only a player on points earns them (not a guest, not an unlimited player).
         ...(account && this.modelChoice?.metered === true && !this.tier?.unlimited
           ? { earn: () => this.openEarn() }
