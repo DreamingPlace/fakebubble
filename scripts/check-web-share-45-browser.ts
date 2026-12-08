@@ -31,6 +31,58 @@ const check = (condition: unknown, message: string) => {
 };
 const errors: string[] = [];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/**
+ * Part 62: everything needed to see WHY a long name did not fit, for one case: the computed face and size, the room the fit works from,
+ * the text's and the box's widths and paddings, every pass the fit made (`__fitTrace` on the card), and the fonts' status. Printed, and the card
+ * is saved as work/check-web-all/share-45-<profile>.png (the first failing case of a profile; later ones get a -<n> suffix).
+ */
+const diagDir = resolve(import.meta.dirname, '..', 'work', 'check-web-all');
+const diagCount = new Map<string, number>();
+async function diagnose(vpage: Page, profile: string, label: string, verdict: unknown) {
+  const facts = await vpage.evaluate(() => {
+    const slot = document.querySelector<HTMLElement>('.share-page .card-slot')!;
+    const face = document.querySelector<HTMLElement>('.share-page .card-face')!;
+    const box = document.querySelector<HTMLElement>('.share-page .face-name')!;
+    const text = document.querySelector<HTMLElement>('.share-page .face-name-text')!;
+    const bs = getComputedStyle(box);
+    const fs = getComputedStyle(face);
+    const ts = getComputedStyle(text);
+    const px = (v: string) => Number.parseFloat(v) || 0;
+    return {
+      fontFamily: bs.fontFamily,
+      fontSize: bs.fontSize,
+      fontWeight: bs.fontWeight,
+      letterSpacing: bs.letterSpacing,
+      textTransform: ts.transform,
+      boxTransform: bs.transform,
+      slotTransform: getComputedStyle(slot).transform,
+      fontsStatus: document.fonts.status,
+      nameSizeVar: slot.style.getPropertyValue('--name-size'),
+      nameLines: slot.style.getPropertyValue('--name-lines'),
+      wrap: box.dataset.wrap ?? null,
+      room: face.clientWidth - px(fs.paddingLeft) - px(fs.paddingRight),
+      faceClientWidth: face.clientWidth,
+      facePadding: [fs.paddingLeft, fs.paddingRight],
+      textOffsetWidth: text.offsetWidth,
+      textPadding: [ts.paddingLeft, ts.paddingRight],
+      textMargin: [ts.marginLeft, ts.marginRight],
+      boxScrollWidth: box.scrollWidth,
+      boxClientWidth: box.clientWidth,
+      boxOffsetWidth: box.offsetWidth,
+      boxPadding: [bs.paddingLeft, bs.paddingRight],
+      boxBorder: [bs.borderLeftWidth, bs.borderRightWidth],
+      fitTrace: (slot as unknown as { __fitTrace?: unknown }).__fitTrace ?? null,
+    };
+  });
+  const n = (diagCount.get(profile) ?? 0) + 1;
+  diagCount.set(profile, n);
+  mkdirSync(diagDir, { recursive: true });
+  const file = resolve(diagDir, `share-45-${profile}${n > 1 ? `-${n}` : ''}.png`);
+  await vpage.screenshot({ path: file }).catch(() => undefined);
+  console.log(
+    `DIAG ${profile} ${label} verdict=${JSON.stringify(verdict)} picture=${file}\n${JSON.stringify(facts, null, 1)}`,
+  );
+}
 const DAY = 86_400_000;
 const NICKNAME = '小林飞飞';
 const f = await startConsoleFixture({ provider: { draftMs: 300, reviewMs: 300 }, speech: true });
@@ -468,22 +520,27 @@ try {
       fit.inside && !fit.clipped,
       `${name}: the long name stays inside the shared card, nothing clipped (${JSON.stringify(fit)})`,
     );
+    if (!(fit.inside && !fit.clipped)) await diagnose(vpage, name, 'Maximilian Bartholomew', fit);
     // Part 62: the fit holds with ANY font. Apple devices render this name in PingFang SC / SF, which are wider than the faces of this
     // container, so each long-name case runs again with a deliberately WIDE face forced on the card (DejaVu Sans Bold for Latin, WenQuanYi
     // Zen Hei for 中文, plus letter-spacing so it is wider than PingFang). The longest nickname (20) and the longest character name (12).
     // (set through the CSSOM on the elements: the page's CSP forbids an inline <style> and a constructed sheet, not this)
-    const setWide = (on: boolean) =>
-      vpage.evaluate((enable: boolean) => {
-        for (const el of document.querySelectorAll<HTMLElement>('.share-page .face-name, .share-page .face-name-text'))
-          for (const [k, v] of [
-            ['font-family', '"DejaVu Sans", "WenQuanYi Zen Hei", sans-serif'],
-            ['font-weight', '800'],
-            ['letter-spacing', '0.04em'],
-          ] as const)
-            if (enable) el.style.setProperty(k, v, 'important');
-            else el.style.removeProperty(k);
-      }, on);
-    await setWide(true);
+    const setWide = (on: boolean, spacing = '0.04em') =>
+      vpage.evaluate(
+        ([enable, gap]: [boolean, string]) => {
+          for (const el of document.querySelectorAll<HTMLElement>(
+            '.share-page .face-name, .share-page .face-name-text',
+          ))
+            for (const [k, v] of [
+              ['font-family', '"DejaVu Sans", "WenQuanYi Zen Hei", sans-serif'],
+              ['font-weight', '800'],
+              ['letter-spacing', gap],
+            ] as const)
+              if (enable) el.style.setProperty(k, v, 'important');
+              else el.style.removeProperty(k);
+        },
+        [on, spacing] as [boolean, string],
+      );
     const WIDE_CASES: [string, string][] = [
       ['nickname 20 中文', '瓜'.repeat(20)],
       ['name 12 中文', '瓜'.repeat(12)],
@@ -491,40 +548,78 @@ try {
       ['name 12 Latin', 'MMMMMMMMMMMM'],
       ['nickname 20 mixed', '三点水的vuan Maximilian Bar'],
     ];
-    for (const [label, text] of WIDE_CASES) {
-      await vpage.locator('.face-name-text').evaluate((el: HTMLElement, t: string) => {
-        el.textContent = t;
-      }, text);
+    // 0.04em widens in step with the size; 3px does NOT (a face whose widths are not proportional to its size, like SF's optical sizes: a
+    // size worked out by a ratio then overshoots, which is how the fit once settled just past the box on a Mac)
+    for (const [spacingName, spacing] of [
+      ['em', '0.04em'],
+      ['fixed 3px', '3px'],
+    ] as const)
+      for (const [caseLabel, text] of WIDE_CASES) {
+        const label = `${caseLabel} (${spacingName})`;
+        await setWide(true, spacing);
+        await vpage.locator('.face-name-text').evaluate((el: HTMLElement, t: string) => {
+          el.textContent = t;
+        }, text);
+        await vpage.evaluate(() => document.fonts.ready);
+        await wait(500);
+        const wide = await vpage.evaluate(() => {
+          const card = document.querySelector<HTMLElement>('.share-page .card-face')!.getBoundingClientRect();
+          const box = document.querySelector<HTMLElement>('.share-page .face-name')!;
+          const textEl = document.querySelector<HTMLElement>('.share-page .face-name-text')!;
+          const range = document.createRange();
+          range.selectNodeContents(textEl);
+          const rects = [...range.getClientRects()];
+          const voice = document.querySelector<HTMLElement>('.share-page .face-voice')!.getBoundingClientRect();
+          const boxRect = box.getBoundingClientRect();
+          const fontPx = Number.parseFloat(getComputedStyle(box).fontSize);
+          return {
+            size: Number(
+              document.querySelector<HTMLElement>('.share-page .card-slot')!.style.getPropertyValue('--name-size'),
+            ),
+            font: getComputedStyle(box).fontFamily.split(',')[0],
+            inside: rects.every((r) => r.left >= card.left - 0.5 && r.right <= card.right + 0.5),
+            // the SAME measure as the first long-name case above (and as the fit itself): the box's content against what it holds
+            clipped: box.scrollWidth > box.clientWidth + 1,
+            lines: Math.round(boxRect.height / (fontPx * 0.95)),
+            wrapped: box.dataset.wrap === '2',
+            clear: voice.top >= boxRect.bottom - 1,
+          };
+        });
+        if (!(wide.inside && !wide.clipped && wide.clear && wide.lines <= 2 && wide.size >= 0.06))
+          await diagnose(vpage, name, `wide ${label}`, wide);
+        check(
+          wide.inside && !wide.clipped && wide.clear && wide.lines <= 2 && wide.size >= 0.06,
+          `${name}: wide font, ${label}: whole inside the card, no ellipsis, never clipped, at most two lines, the voice bar clear of it (${JSON.stringify(wide)})`,
+        );
+        if (shots) await vpage.screenshot({ path: `${shots}/${name}-5-link-wide-${label.replace(/\W+/g, '-')}.png` });
+      }
+    // a sweep: the same long Latin name with the face's letter-spacing from 0 to 6 px in half-pixel steps (not proportional to the size), so
+    // some step lands the settled size just at the edge of the box: the fit must still leave the name inside it, whatever the face
+    for (let px = 0; px <= 6; px += 0.5) {
+      await setWide(true, `${px}px`);
+      await vpage.locator('.face-name-text').evaluate((el: HTMLElement) => {
+        el.textContent = 'Maximilian Bartholomew';
+      });
       await vpage.evaluate(() => document.fonts.ready);
-      await wait(500);
-      const wide = await vpage.evaluate(() => {
+      await wait(350);
+      const edge = await vpage.evaluate(() => {
         const card = document.querySelector<HTMLElement>('.share-page .card-face')!.getBoundingClientRect();
         const box = document.querySelector<HTMLElement>('.share-page .face-name')!;
-        const textEl = document.querySelector<HTMLElement>('.share-page .face-name-text')!;
         const range = document.createRange();
-        range.selectNodeContents(textEl);
-        const rects = [...range.getClientRects()];
-        const voice = document.querySelector<HTMLElement>('.share-page .face-voice')!.getBoundingClientRect();
-        const boxRect = box.getBoundingClientRect();
-        const fontPx = Number.parseFloat(getComputedStyle(box).fontSize);
+        range.selectNodeContents(document.querySelector<HTMLElement>('.share-page .face-name-text')!);
         return {
           size: Number(
             document.querySelector<HTMLElement>('.share-page .card-slot')!.style.getPropertyValue('--name-size'),
           ),
-          font: getComputedStyle(box).fontFamily.split(',')[0],
-          inside: rects.every((r) => r.left >= card.left - 0.5 && r.right <= card.right + 0.5),
-          // (the text's own padding overhangs the box by 0.12em on the right, by design (Part 44): that is not a clip)
-          clipped: box.scrollWidth - 0.12 * fontPx > box.clientWidth + 1,
-          lines: Math.round(boxRect.height / (fontPx * 0.95)),
-          wrapped: box.dataset.wrap === '2',
-          clear: voice.top >= boxRect.bottom - 1,
+          inside: [...range.getClientRects()].every((r) => r.left >= card.left - 0.5 && r.right <= card.right + 0.5),
+          clipped: box.scrollWidth > box.clientWidth + 1,
         };
       });
+      if (!(edge.inside && !edge.clipped)) await diagnose(vpage, name, `sweep ${px}px`, edge);
       check(
-        wide.inside && !wide.clipped && wide.clear && wide.lines <= 2 && wide.size >= 0.06,
-        `${name}: wide font, ${label}: whole inside the card, no ellipsis, never clipped, at most two lines, the voice bar clear of it (${JSON.stringify(wide)})`,
+        edge.inside && !edge.clipped,
+        `${name}: letter-spacing ${px}px: the name stays whole in the box (${JSON.stringify(edge)})`,
       );
-      if (shots) await vpage.screenshot({ path: `${shots}/${name}-5-link-wide-${label.replace(/\W+/g, '-')}.png` });
     }
     await setWide(false);
     // the voice plays
