@@ -9,7 +9,10 @@ the Part 24b-7c block in `apps/player-web/src/styles/main.css`; the check is `pn
   `--ad-h-standard` (40, the height of a field) for everything else.
 - Buttons of one group share one height and either their natural width or one common width. Never one button several times wider
   or taller than its neighbour.
-- One solid primary per screen. Icon-only buttons are squares of their height (32).
+- One solid primary per screen. Icon-only buttons are squares of their height (32). "Screen" is what is in view at rest; an inline panel
+  that opens in the flow (§15) or an open fold may hold its own one primary for what it does. A page that saves many sections at once
+  has ONE save (a sticky 保存草稿), never a save per section (admin audit: `check:web:admin-audit`, rule `primary`, counts the solid
+  buttons by their colour, so a page that paints its own solid button is counted too).
 - Named exceptions (own geometry): the rail (`.admin-pick*`, `.ad-icon-tool`), the navigation, whole-card hit areas (`.cc-row-open`, `.cn-add-card`)
   and the 关系 matrix cells and headings (`.cs-cell`, `.cs-head`).
 
@@ -83,3 +86,42 @@ header's TEXT (`--ad-fold-indent`, 30 px), 8 px below it, behind a hairline that
 unit; a section inside a section steps in once more per level. Opening and closing animate height and opacity with `--ad-t-open` (nothing under
 reduced motion) and the body stops clipping once open. Table rows that open below (`.ot-detail`) start under the row's text; danger zones and
 the 预演 settings line step in one level.
+- **Nesting (admin audit).** Boxes are never stacked three deep: inside the page card a bordered box holds at most one more level of bordered
+  boxes. A fold's body is set off by its hairline and indent, not by another frame. Check: `check:web:admin-audit`, rule `nesting` (Part 44's
+  sticky `.rh-player` cells are not boxes).
+
+## 13. Text boxes grow (admin audit, rule T)
+A box that holds a sentence or a paragraph is a growing `<textarea>` (`ui/grow-box.ts`): it starts at its kind's rows (`one` 1, `para` 4), grows
+downward as the text gets longer, **stops at 10 visible lines** and then scrolls inside itself with a visible scrollbar; the page does not jump.
+A row of controls may be one row high, but its text box still grows. A permanently one-line field is only for a name, a code, an id, a number,
+a date, a search or a hex value (a `maxlength` ≤ 40, or `data-one-line="name|code|id|hex"`, or a danger zone's 「输入 … 确认」 box). Check:
+`check:web:admin-audit`, rule `boxes` (every visible text field) and section T (a box typed into: 6 lines show 6, 30 lines show 10 and scroll).
+
+## 13b. A switch comes first (admin audit)
+A switch or a mode that changes what a section's fields mean, or what its table shows, is on the section's first row, above the fields it
+affects (成长中 beside the name; 带关系与故事 · 评估说话方式 on 预演's settings row, above 运行; 显示未上线 on the 关系 card's header). A toggle
+is a checkbox switch or a segmented control, never a plain-looking button. Check: rule `switches` (no switch has two or more text boxes above it
+in its section; row-selection checkboxes and filter chips are not switches).
+
+## 14. No sideways page scroll (admin audit)
+At 1280 and 1440 no page scrolls sideways and nothing is cut off at the window's edge: a filter bar wraps, and a table that does not fit scrolls
+inside its own card (§10). Check: rule `hscroll` on every page, tab and open state.
+
+## 15. No drawers, no pop-up dialogs (admin audit)
+What used to open in a drawer or a centred dialog opens IN the page, under the control that opened it (`ui/inline-panel.ts`): its height and
+opacity animate with `--ad-t-open` (nothing under reduced motion), Escape and 取消 close it, and focus returns to the opener. 导出 is an inline row
+under its page's header (格式 · 表格 · range, 导出, 取消); 网络梗's 添加词条 is an add row above the table and 编辑 edits in the row; 上传导入 is an
+inline section; 加入说话档案 opens under the answer. A confirmation is inline (`ui/inline-confirm.ts`).
+Named exceptions: 24m's **leave-with-unsaved** dialog (`ui/leave-dialog.ts`: leaving the page has no place in the page to ask), and 关系与故事's
+**版本** menu (`.cs-versions-pop`, Part 59: a small popover anchored to its button; it never covers the pair panel). Check: rule `dialogs` (none
+open on any page or open state) and section S (no admin source imports a drawer or a confirm dialog, or draws `role: 'dialog'`).
+
+## 16. Lists load, fail and are empty in one way (admin audit)
+Every list that reads from the server shows, in this order: a skeleton while it reads; after 8 s 「还在读取…」 with 重试; on failure the error's
+sentence with 重试; the empty state ONLY after a successful read that returned nothing (`ui/list-state.ts`). A list never says 「暂无」 while it
+is still reading or after a failed read.
+
+## 17. Motion
+Everything that appears, disappears or moves animates (a fold, an inline panel, a handled item leaving its card, a row added or removed, a tab's
+content): 120–200 ms, opacity and height or a short slide, with the console's tokens (`--ad-t-open`, `--ad-t-slide`). Under
+`prefers-reduced-motion: reduce` nothing moves: the change is immediate.

@@ -28,6 +28,10 @@ date control only: nothing sent to the server and nothing stored changes.
    `data-empty` / `data-reason` or `role="status"` / `role="alert"`); data an administrator or a player wrote; and the irreversible-action
    contexts (`.dz-*` danger zones, inline confirms and dialogs, 发布's row, and `data-irreversible` for a line or a panel beside one).
    A new sentence on a page fails the audit until it is a tip, is removed, or sits in one of those contexts.
+6. **A placeholder is an example or nothing (admin audit).** It never repeats the field's label (a field with no visible label gets one: a
+   placeholder that is the label disappears as soon as the admin types), it is never a sentence (no 。，；！？, at most 16 characters) and it
+   never carries an instruction (that is the field's hover tip, rule 5). Good: 「如 身高」, 「#RRGGBB」, 「搜索」. Check: `check:web:admin-audit`,
+   rule `placeholder`.
 
 ## The words
 | One thing | Use | Not |
