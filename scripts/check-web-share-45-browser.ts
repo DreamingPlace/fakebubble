@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { startConsoleFixture, loadPlaywright } from './console-fixture-24b6.ts';
+import { cspWatch } from './csp-watch.ts';
 import { syntheticTone } from '../apps/server/platform/web-local-fake.ts';
 
 /**
@@ -30,6 +31,7 @@ const check = (condition: unknown, message: string) => {
   if (!condition) problems.push(message);
 };
 const errors: string[] = [];
+const csp = cspWatch(errors);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /**
  * Part 62: everything needed to see WHY a long name did not fit, for one case: the computed face and size, the room the fit works from,
@@ -78,7 +80,7 @@ async function diagnose(vpage: Page, profile: string, label: string, verdict: un
   diagCount.set(profile, n);
   mkdirSync(diagDir, { recursive: true });
   const file = resolve(diagDir, `share-45-${profile}${n > 1 ? `-${n}` : ''}.png`);
-  await vpage.screenshot({ path: file }).catch(() => undefined);
+  await csp.shootWatched(vpage, { path: file }).catch(() => undefined);
   console.log(
     `DIAG ${profile} ${label} verdict=${JSON.stringify(verdict)} picture=${file}\n${JSON.stringify(facts, null, 1)}`,
   );
@@ -93,13 +95,7 @@ f.clock.now = () => realNow() + offset;
 const pw = loadPlaywright();
 const webkit = await pw.webkit.launch();
 try {
-  const watch = (page: Page, label: string) => {
-    page.on('pageerror', (e: unknown) => errors.push(`${label}: ${String(e)}`));
-    page.on('console', (m: { type: () => string; text: () => string }) => {
-      if (m.type() === 'error' && !/Failed to load resource|status of 4\d\d/.test(m.text()))
-        errors.push(`${label} console: ${m.text()}`);
-    });
-  };
+  const watch = csp.watchPage;
   const ANDROID_UA =
     'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
   const ANDROID = {
@@ -280,7 +276,7 @@ try {
     check(rows.shareIcons === 0, `${name}: no 分享 icon beside any voice message (${rows.shareIcons})`);
     check(rows.welcomeShare === 0, `${name}: the welcome clip has none`);
     check(rows.ownShare === 0, `${name}: the player's own messages have none`);
-    if (shots) await page.screenshot({ path: `${shots}/${name}-1-chat.png` });
+    if (shots) await csp.shootWatched(page, { path: `${shots}/${name}-1-chat.png` });
     // Part 36 NAMED EXCEPTION: the sheet is opened from the long-press menu of the voice message (a held pointer, then 分享为卡片).
     const voiceBubble = page
       .locator('.card-slot.is-active .message-row.incoming:not(.welcome-row) .voice-bubble')
@@ -343,7 +339,7 @@ try {
     await sheet.waitFor({ timeout: 5_000 });
     check(Date.now() - tapped < 1000, `${name}: the sheet opened within 1 s of the tap (${Date.now() - tapped} ms)`);
     check((await sheet.getAttribute('role')) === 'dialog', `${name}: the share UI is a dialog`);
-    if (shots) await page.screenshot({ path: `${shots}/${name}-2-sheet-making.png` });
+    if (shots) await csp.shootWatched(page, { path: `${shots}/${name}-2-sheet-making.png` });
     await page.locator('.share-link[data-state="ready"]').waitFor({ timeout: 10_000 });
     await wait(500); // the sheet has slid in
     check(
@@ -360,7 +356,7 @@ try {
       (await sheet.locator('.share-name').textContent()) === '瓜瓜' && (await sheet.locator('.share-av').count()) === 1,
       `${name}: the small card shows the character's avatar and name`,
     );
-    if (shots) await page.screenshot({ path: `${shots}/${name}-3-sheet-ready.png` });
+    if (shots) await csp.shootWatched(page, { path: `${shots}/${name}-3-sheet-ready.png` });
     await tap(sheet.locator('.share-act').first());
     await page.waitForFunction(
       () => document.querySelector('.share-act[data-state="done"]')?.textContent?.includes('已复制'),
@@ -376,7 +372,7 @@ try {
       new RegExp(`^${f.origin}/s/[A-Za-z0-9_-]{32}$`).test(copied),
       `${name}: the copied link is the origin and a token only: ${copied}`,
     );
-    if (shots) await page.screenshot({ path: `${shots}/${name}-4-sheet-copied.png` });
+    if (shots) await csp.shootWatched(page, { path: `${shots}/${name}-4-sheet-copied.png` });
     if (mobileView) {
       // the system share: called directly inside its own tap (the activation alive), with the link; a failure shows, a dismissal does not
       const main = sheet.locator('.share-act-main');
@@ -489,7 +485,7 @@ try {
       (await vpage.locator('.face-portrait').count()) === 1 && (await vpage.locator('.face-name').count()) === 1,
       `${name}: the avatar circle and the name are on the card`,
     );
-    if (shots) await vpage.screenshot({ path: `${shots}/${name}-5-link.png` });
+    if (shots) await csp.shootWatched(vpage, { path: `${shots}/${name}-5-link.png` });
     // Part 44's fit-to-width reaches the shared card: a name that is too long for the card shrinks and stays whole inside it
     const normalSize = Number(
       await vpage
@@ -591,7 +587,8 @@ try {
           wide.inside && !wide.clipped && wide.clear && wide.lines <= 2 && wide.size >= 0.06,
           `${name}: wide font, ${label}: whole inside the card, no ellipsis, never clipped, at most two lines, the voice bar clear of it (${JSON.stringify(wide)})`,
         );
-        if (shots) await vpage.screenshot({ path: `${shots}/${name}-5-link-wide-${label.replace(/\W+/g, '-')}.png` });
+        if (shots)
+          await csp.shootWatched(vpage, { path: `${shots}/${name}-5-link-wide-${label.replace(/\W+/g, '-')}.png` });
       }
     // a sweep: the same long Latin name with the face's letter-spacing from 0 to 6 px in half-pixel steps (not proportional to the size), so
     // some step lands the settled size just at the edge of the box: the fit must still leave the name inside it, whatever the face
@@ -636,7 +633,7 @@ try {
         .evaluate((el: HTMLElement) => el.style.getPropertyValue('--pk-progress') || '0'),
     );
     check(progress > 0, `${name}: the voice plays and its bar moves (${progress})`);
-    if (shots) await vpage.screenshot({ path: `${shots}/${name}-6-link-playing.png` });
+    if (shots) await csp.shootWatched(vpage, { path: `${shots}/${name}-6-link-playing.png` });
     // nothing of the sender anywhere a visitor can see
     const html: string = await vpage.content();
     const sender = f.store.get<{ pid: string; wid: string }>(
@@ -667,7 +664,7 @@ try {
       `${name}: the expired page has exactly 链接已过期 and 也来聊聊: ${expiredLines.join(' | ')}`,
     );
     check(!expiredLines.some((l: string) => names.some((n) => l.includes(n))), `${name}: and names nobody`);
-    if (shots) await late.screenshot({ path: `${shots}/${name}-7-expired.png` });
+    if (shots) await csp.shootWatched(late, { path: `${shots}/${name}-7-expired.png` });
     // an unknown token looks exactly the same
     const unknown = await visitor.newPage();
     await unknown.goto(`${f.origin}/s/${'A'.repeat(32)}`);
@@ -722,6 +719,7 @@ try {
   await webkit.close().catch(() => undefined);
   await f.close();
 }
+await csp.settled();
 check(errors.length === 0, `page errors: ${errors.join(' ; ')}`);
 if (problems.length) {
   console.error(problems.join('\n'));

@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loadPlaywright, startConsoleFixture } from './console-fixture-24b6.ts';
 import { quietWait } from './console-quiet.ts';
+import { cspWatch } from './csp-watch.ts';
 import { TEST_NAMES, openNamedHome, nameEnvironments, type NameFact } from './part-44-names.ts';
 
 /**
@@ -27,70 +28,9 @@ const check = (condition: unknown, message: string) => {
   if (!condition) problems.push(message);
 };
 const errors: string[] = [];
-/**
- * Part 62 (named exception): Playwright's WebKit injects an inline stylesheet of its own into the page for EVERY page.screenshot (it is how it
- * hides the caret and stops animations), and the page's CSP (style-src 'self', never to be loosened) refuses it: one "Refused to apply a
- * stylesheet" console error per picture, from the check's own tool (Chromium does not log it). Found by the securitypolicyviolation event:
- * blocked "inline", style-src-elem, no source file, line 5, nothing of the app. So a refusal that arrives within 1.5 s of one of the
- * check's own screenshots is printed as that and not counted; any other refusal still fails the check, with its source printed.
- */
-const shoot = async (page: Page, options: Record<string, unknown>) => {
-  (page as { __shotUntil?: number }).__shotUntil = Date.now() + 1500;
-  await page.screenshot(options);
-  (page as { __shotUntil?: number }).__shotUntil = Date.now() + 1500;
-};
-const watch = (page: Page, label: string) => {
-  // Part 62: a CSP refusal is reported WITH its source: the browser's own securitypolicyviolation event (what was blocked, the file and line
-  // that asked for it, the directive, the first characters of the sheet) and the console message's own location. Printed as they happen.
-  void page.addInitScript(() => {
-    const w = window as unknown as { __csp: unknown[] };
-    w.__csp = [];
-    document.addEventListener('securitypolicyviolation', (e) => {
-      w.__csp.push({
-        directive: e.violatedDirective,
-        blocked: e.blockedURI,
-        file: e.sourceFile,
-        line: e.lineNumber,
-        col: e.columnNumber,
-        sample: e.sample,
-        disposition: e.disposition,
-        // the element that asked, where the page can tell
-        target:
-          e.target instanceof Element
-            ? `${e.target.tagName.toLowerCase()}${e.target.id ? `#${e.target.id}` : ''}`
-            : String(e.target),
-      });
-    });
-  });
-  page.on('pageerror', (e: unknown) => errors.push(`${label}: pageerror ${String(e)}`));
-  page.on(
-    'console',
-    (m: {
-      type: () => string;
-      text: () => string;
-      location: () => { url: string; lineNumber: number; columnNumber: number };
-    }) => {
-      if (m.type() === 'error' && !/status of 4\d\d|Failed to load resource/.test(m.text())) {
-        const at = m.location();
-        const ownScreenshot =
-          /Refused to apply a stylesheet/.test(m.text()) &&
-          Date.now() < ((page as { __shotUntil?: number }).__shotUntil ?? 0);
-        if (!ownScreenshot)
-          errors.push(`${label}: console ${m.text()} [at ${at.url}:${at.lineNumber}:${at.columnNumber}]`);
-        if (/Refused to apply/.test(m.text()))
-          void page
-            .evaluate(() => (window as unknown as { __csp: unknown[] }).__csp.splice(0))
-            .then((list: unknown[]) => {
-              for (const v of list)
-                console.log(
-                  `CSP refusal (${label}, ${ownScreenshot ? "Playwright's own screenshot style, not counted" : 'NOT from a screenshot'}): ${JSON.stringify(v)}`,
-                );
-            })
-            .catch(() => undefined);
-      }
-    },
-  );
-};
+const csp = cspWatch(errors);
+const shoot = csp.shootWatched;
+const watch = csp.watchPage;
 const f = await startConsoleFixture({ provider: { draftMs: 40, reviewMs: 40 }, speech: false });
 try {
   // ======================= FIX 1: 多轮预演 columns =======================
@@ -638,6 +578,7 @@ try {
     }
   }
 
+  await csp.settled();
   for (const e of errors.slice(0, 8)) problems.push(e);
 } catch (error) {
   problems.push(`script error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
