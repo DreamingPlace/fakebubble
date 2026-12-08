@@ -57,7 +57,15 @@ export function worldView(root: HTMLElement, deps: Deps) {
   let adoptPoints: number | null | undefined;
   let gone = false;
   /** The box of the cast draft's 世界背景 for the open suggestion: what it started from and whether the caret was ever put in it. */
-  let box: { id: string; area: HTMLTextAreaElement; base: string; baseHash: string; focused: boolean } | null = null;
+  let box: {
+    id: string;
+    area: HTMLTextAreaElement;
+    base: string;
+    baseHash: string;
+    focused: boolean;
+    /** The current render's button state (the box itself outlives a render). */
+    sync?: () => void;
+  } | null = null;
   const ROW = 3;
 
   const statusChips = h('div', { class: 'cc-chip-row', attrs: { role: 'group', 'aria-label': '状态' } });
@@ -218,6 +226,13 @@ export function worldView(root: HTMLElement, deps: Deps) {
   const select = (index: number) => {
     if (index < 0 || index >= items.length) return;
     active = index;
+    // Part 65c: the pane of the suggestion that was open goes at once; until the new one has arrived there is no box to put a caret in
+    // (a caret placed in the old box was lost when the new pane replaced it, which showed at 1280 on a slow machine).
+    if (detail && detail.id !== items[index]!.id) {
+      detail = null;
+      box = null;
+      renderDetail();
+    }
     renderList();
     void deps.run(() => openDetail(items[index]!.id));
   };
@@ -234,7 +249,8 @@ export function worldView(root: HTMLElement, deps: Deps) {
     });
     if (detail?.id === id) {
       detail = fresh;
-      box = null;
+      // the box (what the owner typed, the caret) survives a re-read of the suggestion while the draft it started from is unchanged
+      if (box && (box.id !== id || box.baseHash !== fresh.draft?.hash)) box = null;
     }
     announce();
     renderList();
@@ -304,18 +320,26 @@ export function worldView(root: HTMLElement, deps: Deps) {
       await resync(current.id);
     });
 
-  /** 加入草稿: the suggestion goes INTO the box at the caret (or at the end on its own line); nothing is saved yet. */
+  /**
+   * 加入草稿: the suggestion goes INTO the box at the caret (or at the end on its own line); nothing is saved yet. Whether there is a caret
+   * is read from the box at the moment of the click, never from an event that may not have come: the box has the focus, or the owner
+   * has put the caret (or a selection) anywhere but the very end. Clicking the button may take the focus away from the box, which does
+   * not move the caret.
+   */
   const insert = (text: string) => {
     if (!box) return;
     const { area } = box;
     const value = area.value;
-    let at = box.focused ? (area.selectionEnd ?? value.length) : value.length;
-    let piece = text;
-    if (!box.focused && value !== '') piece = `\n${text}`;
-    const start = box.focused ? (area.selectionStart ?? at) : at;
+    const start0 = area.selectionStart ?? value.length;
+    const end0 = area.selectionEnd ?? start0;
+    const placed =
+      box.focused || area.ownerDocument?.activeElement === area || start0 !== value.length || end0 !== value.length;
+    const start = placed ? start0 : value.length;
+    const at = placed ? end0 : value.length;
+    const piece = !placed && value !== '' ? `\n${text}` : text;
     area.value = `${value.slice(0, start)}${piece}${value.slice(at)}`;
-    at = start + piece.length;
-    area.setSelectionRange?.(at, at);
+    const caret = start + piece.length;
+    area.setSelectionRange?.(caret, caret);
     area.dispatchEvent(new Event('input'));
     area.focus?.();
   };
@@ -323,6 +347,7 @@ export function worldView(root: HTMLElement, deps: Deps) {
     act(async () => {
       if (!box || box.id !== current.id) return;
       const saved = await deps.api.addDraft({ id: current.id, base: box.baseHash, text: box.area.value });
+      box = null;
       deps.status(
         saved.duplicate
           ? '草稿里已经是这段文字。'
@@ -440,22 +465,27 @@ export function worldView(root: HTMLElement, deps: Deps) {
     // right: the cast draft's 世界背景, ONE editable box (what 加入草稿 inserts into)
     const target = h('div', { class: 'cc-target' });
     if (current.draft) {
-      const area = h('textarea', { class: 'cc-area', attrs: { 'aria-label': '世界背景（草稿）' } });
-      area.value = current.draft.background;
+      // Part 65c: the same box (its text, its caret) is kept while this suggestion is re-rendered over the same draft
+      const kept = box && box.id === current.id && box.baseHash === current.draft.hash ? box : null;
+      const area = kept?.area ?? h('textarea', { class: 'cc-area', attrs: { 'aria-label': '世界背景（草稿）' } });
+      if (!kept) area.value = current.draft.background;
       if (!mayEditCast) area.setAttribute('readonly', '');
+      else area.removeAttribute('readonly');
       const grow = () => {
         area.style.height = 'auto';
         area.style.height = `${area.scrollHeight}px`;
       };
-      const state = {
-        id: current.id,
-        area,
-        base: current.draft.background,
-        baseHash: current.draft.hash,
-        focused: false,
-      };
+      const state =
+        kept ??
+        ({
+          id: current.id,
+          area,
+          base: current.draft.background,
+          baseHash: current.draft.hash,
+          focused: false,
+        } as NonNullable<typeof box>);
       box = state;
-      area.addEventListener('focus', () => void (state.focused = true));
+      if (!kept) area.addEventListener('focus', () => void (state.focused = true));
       const saveButton = h('button', { text: '保存草稿', attrs: { type: 'button' }, class: 'cc-save-box' });
       const revert = h('button', { text: '撤回', attrs: { type: 'button' }, class: 'cc-revert-box' });
       const sync = () => {
@@ -467,7 +497,8 @@ export function worldView(root: HTMLElement, deps: Deps) {
         revert.dataset.locked = String(revert.disabled);
         grow();
       };
-      area.addEventListener('input', sync);
+      state.sync = sync;
+      if (!kept) area.addEventListener('input', () => state.sync?.());
       revert.addEventListener('click', () => {
         area.value = state.base;
         state.focused = false;

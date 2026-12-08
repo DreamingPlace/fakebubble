@@ -2,7 +2,7 @@ import './player-build-guard.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { startConsoleFixture } from './console-fixture-24b6.ts';
+import { loadPlaywright, startConsoleFixture } from './console-fixture-24b6.ts';
 import { quietWait, watchRequests } from './console-quiet.ts';
 import { sampleCastRaw } from '../tests/web/fixtures/cast-sample.ts';
 
@@ -30,6 +30,10 @@ const errors: string[] = [];
 const WORLD = '这是一个靠近海的老城，雨季很长，街角的茶馆总有人下棋。所有角色都住在同一条旧街上，彼此认识多年。';
 const MINE = '老街尽头其实有一座废弃的灯塔，大家都不太提起它。';
 const f = await startConsoleFixture({ provider: { draftMs: 40, reviewMs: 40 } });
+// PART65_BROWSER=webkit runs the whole script in WebKit (the Mac gate's engine); the default is the fixture's Chromium.
+const webkit = process.env.PART65_BROWSER === 'webkit' ? await loadPlaywright().webkit.launch() : null;
+const engine = webkit ?? f.browser;
+console.log(`part-65 engine: ${webkit ? 'webkit' : 'chromium'}`);
 try {
   const json = async (path: string, body: unknown) => (await f.post(path, body)).json();
   // ---- the cast: a draft with a world background, published (what players read) ----
@@ -58,7 +62,7 @@ try {
   ] as const;
   let sentOnce = false;
   for (const [label, width, height, scale] of sizes) {
-    const ctx = await f.browser.newContext({
+    const ctx = await engine.newContext({
       viewport: { width, height },
       deviceScaleFactor: scale,
       ignoreHTTPSErrors: true,
@@ -67,7 +71,11 @@ try {
     const page: Page = await ctx.newPage();
     page.on('pageerror', (e: unknown) => errors.push(`${label}: pageerror ${String(e)}`));
     page.on('console', (m: { type: () => string; text: () => string }) => {
-      if (m.type() === 'error' && !/status of 4\d\d|Failed to load resource/.test(m.text()))
+      if (
+        m.type() === 'error' &&
+        !/status of 4\d\d|Failed to load resource/.test(m.text()) &&
+        !(webkit && shots && /Refused to apply a stylesheet/.test(m.text()))
+      )
         errors.push(`${label}: console ${m.text()}`);
     });
     watchRequests(page);
@@ -194,7 +202,11 @@ try {
   const admin: Page = await f.context.newPage();
   admin.on('pageerror', (e: unknown) => errors.push(`admin: pageerror ${String(e)}`));
   admin.on('console', (m: { type: () => string; text: () => string }) => {
-    if (m.type() === 'error' && !/status of 4\d\d|Failed to load resource/.test(m.text()))
+    if (
+      m.type() === 'error' &&
+      !/status of 4\d\d|Failed to load resource/.test(m.text()) &&
+      !(webkit && shots && /Refused to apply a stylesheet/.test(m.text()))
+    )
       errors.push(`admin: console ${m.text()}`);
   });
   watchRequests(admin);
@@ -249,8 +261,25 @@ try {
     });
     // open one, 加入草稿 inserts at the caret and changes nothing until 保存草稿
     // (the first suggestion opens by itself, like the first card of the inbox; the second width takes one the first width left alone)
-    if (at === '1280') await admin.locator('.cw-world .cc-row-open').nth(2).click();
+    let opened = '';
+    if (at === '1280') {
+      // Part 65c: the next suggestion's detail answers slowly (a slow connection, a busy Mac). The old suggestion's box must not stay
+      // there to be typed into while it loads: it was replaced under the caret, and 加入草稿 then missed the caret.
+      await admin.route('**/worldbg/detail', async (route: { continue: () => Promise<void> }) => {
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        await route.continue();
+      });
+      await admin.locator('.cw-world .cc-row-open').nth(2).click();
+      opened = (
+        (await admin.locator('.cw-world .cc-row-open').nth(2).locator('.cc-first').innerText()) as string
+      ).replace(/…$/, '');
+    }
     await admin.locator('.cw-world .cc-detail .cc-answer-text').waitFor({ timeout: 15_000 });
+    if (at === '1280')
+      check(
+        ((await admin.locator('.cw-world .cc-detail .cc-answer-text').innerText()) as string) === opened,
+        `${at}: the pane that is there is the opened suggestion's, not the previous one's (${opened})`,
+      );
     const area = admin.locator('.cw-world .cc-detail textarea.cc-area');
     await area.waitFor();
     check(
@@ -261,15 +290,23 @@ try {
     const mine = (await admin.locator('.cw-world .cc-detail .cc-answer-text').innerText()) as string;
     await shot('detail');
     check(await admin.locator('.cw-world .cc-save-box').isDisabled(), `${at}: 保存草稿 is off until the box changes`);
-    // put the caret after the first sentence, then 加入草稿
-    await area.evaluate((el: HTMLTextAreaElement) => {
-      el.focus();
-      const at = el.value.indexOf('。') + 1;
-      el.setSelectionRange(at, at);
-    });
+    // put the caret after the first sentence, then 加入草稿. The caret is placed the way a person does it: a click into the box, then the
+    // keys (no focus() call, no setSelectionRange), so the page has to see the caret wherever the engine puts it. The numbers are printed.
+    const caret = before.indexOf('。') + 1;
+    await area.click();
+    await area.press(process.platform === 'darwin' ? 'Meta+ArrowUp' : 'Control+Home');
+    for (let i = 0; i < caret; i++) await area.press('ArrowRight');
+    const placed = await area.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd]);
     await admin.locator('.cw-world .cc-adopt-open').click();
     const after = (await area.inputValue()) as string;
-    const caret = before.indexOf('。') + 1;
+    const insertedAt = after.indexOf(mine);
+    console.log(
+      `part-65 ${at} (${webkit ? 'webkit' : 'chromium'}): the box holds ${before.length} characters; caret before the click ${placed[0]}-${placed[1]} (wanted ${caret}); inserted at ${insertedAt}; value after ${after.length}`,
+    );
+    check(
+      placed[0] === caret && placed[1] === caret,
+      `${at}: the caret was placed at ${caret} (it is ${placed[0]}-${placed[1]})`,
+    );
     check(
       after === `${before.slice(0, caret)}${mine}${before.slice(caret)}`,
       `${at}: 加入草稿 inserted at the caret (${after.slice(0, 60)})`,
@@ -287,7 +324,7 @@ try {
     const draftSaved = await json('cast/draft', {});
     check(draftSaved.doc.world.background === after, `${at}: 保存草稿 wrote the DRAFT`);
     // the published text is unchanged: a player still reads the old one
-    const ctx = await f.browser.newContext({ viewport: { width: 412, height: 915 }, ignoreHTTPSErrors: true });
+    const ctx = await engine.newContext({ viewport: { width: 412, height: 915 }, ignoreHTTPSErrors: true });
     const p2: Page = await ctx.newPage();
     await p2.goto(`${f.origin}/`);
     await p2.locator('.head-world').click();
@@ -334,6 +371,7 @@ try {
     });
   }
 } finally {
+  await webkit?.close().catch(() => undefined);
   await f.close();
 }
 if (errors.length) problems.push(...errors);

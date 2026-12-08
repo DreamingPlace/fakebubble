@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loadPlaywright, startConsoleFixture } from './console-fixture-24b6.ts';
 import { quietWait } from './console-quiet.ts';
+import { cspWatch } from './csp-watch.ts';
 import { TEST_NAMES, openNamedHome, nameEnvironments, type NameFact } from './part-44-names.ts';
 
 /**
@@ -27,13 +28,9 @@ const check = (condition: unknown, message: string) => {
   if (!condition) problems.push(message);
 };
 const errors: string[] = [];
-const watch = (page: Page, label: string) => {
-  page.on('pageerror', (e: unknown) => errors.push(`${label}: pageerror ${String(e)}`));
-  page.on('console', (m: { type: () => string; text: () => string }) => {
-    if (m.type() === 'error' && !/status of 4\d\d|Failed to load resource/.test(m.text()))
-      errors.push(`${label}: console ${m.text()}`);
-  });
-};
+const csp = cspWatch(errors);
+const shoot = csp.shootWatched;
+const watch = csp.watchPage;
 const f = await startConsoleFixture({ provider: { draftMs: 40, reviewMs: 40 }, speech: false });
 try {
   // ======================= FIX 1: 多轮预演 columns =======================
@@ -250,12 +247,12 @@ try {
         await page.locator('.rh-grid').waitFor();
         await wait(400);
         await reach(`${at} 对话`, '.rh-grid .rh-head[data-model]', '.rh-grid .rh-corner', columns);
-        if (shots) await page.screenshot({ path: join(shots, `rehearsal-chat-${at}.png`) });
+        if (shots) await shoot(page, { path: join(shots, `rehearsal-chat-${at}.png`) });
         await page.locator('.seg-button', { hasText: '统计' }).click();
         await page.locator('.rh-counts').waitFor();
         await wait(400);
         await reach(`${at} 统计`, '.rh-counts thead th:not(:first-child)', '.rh-counts thead th:first-child', columns);
-        if (shots) await page.screenshot({ path: join(shots, `rehearsal-counts-${at}.png`) });
+        if (shots) await shoot(page, { path: join(shots, `rehearsal-counts-${at}.png`) });
       }
     }
     console.log(`rehearsal columns: ${widthOfColumn}px each`);
@@ -318,7 +315,7 @@ try {
           `${engine} ${view}: the pinned scrollbar has a real, always-shown thickness (${JSON.stringify(bar)})`,
         );
         if (shots)
-          await epage.screenshot({
+          await shoot(epage, {
             path: join(shots, `rehearsal-${engine.split(',')[0]}-${view === '对话' ? 'chat' : 'counts'}.png`),
           });
       }
@@ -385,7 +382,7 @@ try {
     // hover tips only: no explanation line beside the bulk buttons
     check((await bulk.locator('.ad-tip').count()) >= 2, 'admin: the bulk controls explain themselves on hover');
     check((await bulk.locator('p').count()) === 0, 'admin: no explanation text beside 上线 / 下线');
-    if (shots) await admin.screenshot({ path: join(shots, 'wordings-bulk-off.png') });
+    if (shots) await shoot(admin, { path: join(shots, 'wordings-bulk-off.png') });
     // untick all, tick two, 上线
     await admin.locator('.cw-all input').uncheck();
     check((await admin.locator('.cw-row .cw-tick:checked').count()) === 0, 'admin: unticking 全选 clears the rows');
@@ -470,7 +467,7 @@ try {
         `player open ${i}: a pool of one shows it`,
       );
       picks.push(k);
-      if (i === 0 && shots) await page.screenshot({ path: join(shots, 'player-deck-one-per-theme.png') });
+      if (i === 0 && shots) await shoot(page, { path: join(shots, 'player-deck-one-per-theme.png') });
       await page.locator('.cc-close').first().click();
       await page.locator('.cc-sheet').waitFor({ state: 'detached' });
       await quietWait(page, 150);
@@ -581,6 +578,7 @@ try {
     }
   }
 
+  await csp.settled();
   for (const e of errors.slice(0, 8)) problems.push(e);
 } catch (error) {
   problems.push(`script error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);

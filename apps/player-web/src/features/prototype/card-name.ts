@@ -33,18 +33,35 @@ interface FitState {
 const states = new WeakMap<HTMLElement, FitState>();
 
 /** Part 62: the most passes of "measure the real layout, scale, measure again" one fit makes (a font's widths are not exactly proportional to its size). */
-const FIT_PASSES = 4;
+const FIT_PASSES = 6;
 /** Part 62: the share of the room a pass aims at once it has seen the name still overflow. */
 const FIT_AIM = 0.96;
+/** The text box overhangs the name box on the right by this much of the font size (its padding, undone by a negative margin: see main.css). */
+const TEXT_OVERHANG_EM = 0.12;
+
+/** Part 62: what one fit did, kept on the card element (`__fitTrace`, the last few runs) so a browser check can print it. Nothing reads it in the app. */
+export interface FitStep {
+  step: string;
+  size: number;
+  fontPx: number;
+  room: number;
+  textOffsetWidth: number;
+  boxScrollWidth: number;
+  boxClientWidth: number;
+  overflow: number;
+}
+const TRACE_RUNS = 6;
 
 /**
  * Fit the card's name to its width, with whatever font the device really renders it in (Part 62: Apple's PingFang SC / SF are wider than
  * the faces a Linux container has, and SF's widths are not proportional to its size, so a size worked out by a ratio can still overflow).
  *   1. measure the text's layout width with the computed font (offsetWidth: a scale animation does not change it), on ONE line;
  *   2. the size is the ratio fit (fitNameSize), written to `--name-size`;
- *   3. VERIFY on the real layout and, while the name still overflows, scale down again (at most FIT_PASSES), never below NAME_SIZE_MIN;
- *   4. if it still does not fit at that size, WRAP: `data-wrap` on the name box lets it take a second line (never an ellipsis, never a
- *      clip), and `--name-lines` moves what is placed below it (the voice bar).
+ *   3. VERIFY on the real layout and, while the name still overflows, scale down again (at most FIT_PASSES), never below NAME_SIZE_MIN.
+ *      "Overflows" is exactly what a browser check sees: `box.scrollWidth > box.clientWidth` (the box's content area; the text's 0.12em
+ *      overhang on the right counts), and the text's own width against the room;
+ *   4. if it still overflows, WRAP: `data-wrap` on the name box lets it take a second line (never an ellipsis, never a clip), and
+ *      `--name-lines` moves what is placed below it (the voice bar).
  * It writes `--name-size` and `--name-lines` only when they change by more than NAME_SIZE_EPSILON; it does not re-enter itself. Skipped
  * while the card has no width yet.
  */
@@ -57,12 +74,21 @@ export function fitCardName(card: HTMLElement) {
   const text = box?.querySelector<HTMLElement>('.face-name-text');
   if (!face || !box || !text) return;
   state.fitting = true;
+  const trace: FitStep[] = [];
   try {
-    // the room is the face's own content width (its width less its padding), and never more than the name box really has: neither
-    // depends on the name
+    // the room is the face's own content width (its width less its padding), and never more than the name box's CONTENT width (its
+    // clientWidth less its own padding): neither depends on the name
     const faceStyle = getComputedStyle(face);
     let room = face.clientWidth - Number.parseFloat(faceStyle.paddingLeft) - Number.parseFloat(faceStyle.paddingRight);
-    if (box.clientWidth > 0) room = Math.min(room, box.clientWidth);
+    if (box.clientWidth > 0) {
+      const boxStyle = getComputedStyle(box);
+      room = Math.min(
+        room,
+        box.clientWidth -
+          Number.parseFloat(boxStyle.paddingLeft || '0') -
+          Number.parseFloat(boxStyle.paddingRight || '0'),
+      );
+    }
     if (!(room > 0)) return;
     if (Math.abs(room - state.width) > 0.5) {
       state.width = room;
@@ -72,9 +98,29 @@ export function fitCardName(card: HTMLElement) {
     box.removeAttribute('data-wrap');
     const readPx = () => Number.parseFloat(getComputedStyle(box).fontSize);
     // layout widths, not bounding rects: the name pops in with a scale animation, which a rect would include
-    const footprint = () => text.offsetWidth - 0.24 * readPx();
+    const footprint = () => text.offsetWidth - 2 * 0.12 * readPx();
+    /** How far the name is past what a browser check accepts, in px (<= 0: it fits), by both measures. */
+    const overflow = () => {
+      const own = footprint() + TEXT_OVERHANG_EM * readPx() - room;
+      // the box's own scroll width says the same, but only where the box is as wide as the room (a card whose name box shrinks to its text
+      // always shows the text's 0.12em overhang there, and that is not a name too wide for the card)
+      const seen = box.clientWidth >= room - 1 ? box.scrollWidth - box.clientWidth : Number.NEGATIVE_INFINITY;
+      return Math.max(own, seen);
+    };
+    const note = (step: string, size: number) =>
+      trace.push({
+        step,
+        size,
+        fontPx: readPx(),
+        room,
+        textOffsetWidth: text.offsetWidth,
+        boxScrollWidth: box.scrollWidth,
+        boxClientWidth: box.clientWidth,
+        overflow: overflow(),
+      });
     const fontPx = readPx();
     if (!(fontPx > 0)) return;
+    note('start', fontPx / room);
     const natural = (footprint() * (NAME_SIZE_MAX * room)) / fontPx; // the text's width at NAME_SIZE_MAX
     let size = fitNameSize(natural, room);
     const current = fontPx / room;
@@ -82,23 +128,28 @@ export function fitCardName(card: HTMLElement) {
       state.writes += 1;
       card.style.setProperty('--name-size', String(Math.round(size * 10000) / 10000));
     } else size = current;
+    note('ratio', size);
     // verify on the real layout, with the font that is really rendered
-    for (let pass = 0; pass < FIT_PASSES; pass += 1) {
-      const width = footprint();
-      if (width <= room + 0.5 || size <= NAME_SIZE_MIN + 1e-6) break;
-      size = Math.max(NAME_SIZE_MIN, (size * room * FIT_AIM) / width);
+    for (let pass = 1; pass <= FIT_PASSES; pass += 1) {
+      if (overflow() <= 0 || size <= NAME_SIZE_MIN + 1e-6) break;
+      const width = footprint() + TEXT_OVERHANG_EM * readPx();
+      size = Math.max(NAME_SIZE_MIN, Math.min(size, (size * room * FIT_AIM) / width));
       card.style.setProperty('--name-size', String(Math.round(size * 10000) / 10000));
+      note(`verify ${pass}`, size);
     }
-    // still too wide at the smallest size: a second line, whole
+    // still too wide: a second line, whole
     let lines = 1;
-    if (footprint() > room + 0.5) {
+    if (overflow() > 0) {
       box.setAttribute('data-wrap', '2');
       lines = Math.max(1, Math.round(box.offsetHeight / (readPx() * 0.95)));
+      note('wrap', size);
     }
     if (card.style.getPropertyValue('--name-lines') !== String(lines))
       card.style.setProperty('--name-lines', String(lines));
   } finally {
     state.fitting = false;
+    const holder = card as unknown as { __fitTrace?: FitStep[][] };
+    holder.__fitTrace = [...(holder.__fitTrace ?? []), trace].slice(-TRACE_RUNS);
   }
 }
 
