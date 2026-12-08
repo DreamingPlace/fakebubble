@@ -322,6 +322,36 @@ test('65 marks: per-item 不采纳 / 复制 / 标为已处理, status, star, not
   );
 });
 
+test('admin audit (D2): an adopted or marked world-background suggestion is in 已处理 (single items) by its handled time', (t) => {
+  const s = setup(t),
+    ann = s.player('ann'),
+    bob = s.player('bob');
+  s.send(ann, 'a', '灯塔的故事');
+  s.f.setNow(s.f.clock() + 1000);
+  s.send(bob, 'b', '雨季很长');
+  const [bobItem, annItem] = s.list().items;
+  assert.deepEqual(s.co.handled(s.manager, { before: null }).items, []);
+  s.f.setNow(s.f.clock() + 1000);
+  s.co.worldbgAdopt(s.manager, annItem!.id);
+  s.f.setNow(s.f.clock() + 1000);
+  s.co.worldbgMark(s.manager, bobItem!.id, 'copied');
+  const items = s.co.handled(s.reader, { before: null }).items;
+  assert.deepEqual(
+    items.map((i) => [i.source, i.id, i.item, i.how, i.characterId, i.firstLine]),
+    [
+      ['worldbg', bobItem!.id, null, 'copied', null, '雨季很长'],
+      ['worldbg', annItem!.id, null, 'adopted', null, '灯塔的故事'],
+    ],
+  );
+  assert.ok(items.every((i) => /^玩家#[0-9a-f]{4}$/.test(i.pseudonym)));
+  assert.ok(items[0]!.handledAt > items[1]!.handledAt, 'newest handled first');
+  s.co.worldbgMark(s.manager, bobItem!.id, null);
+  assert.deepEqual(
+    s.co.handled(s.manager, { before: null }).items.map((i) => i.id),
+    [annItem!.id],
+  );
+});
+
 test('65 加入草稿: writes the cast DRAFT only, at the current revision; the published world stays until 发布', (t) => {
   const s = setup(t),
     ann = s.player('ann');

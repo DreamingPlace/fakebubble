@@ -36,6 +36,18 @@ const SIZES = [
 ] as const;
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
 type Page = any;
+// Admin audit (owner R16, named exception): 加入草稿 / 加入说话档案 / 复制 sit behind each answer's ⋯; this opens every ⋯ row of the
+// open note (the inbox keeps them open while the note is open).
+const openMores = (page: Page) =>
+  page.evaluate(() => {
+    for (const b of document.querySelectorAll<HTMLElement>('.cc-detail .cc-answer .cc-more[aria-expanded="false"]'))
+      b.click();
+  });
+// Admin audit (owner D2, named exception): a handled answer waits in the closed 「已处理 n 条」 fold of its group; this opens the folds.
+const openHandledFolds = (page: Page) =>
+  page.evaluate(() => {
+    for (const d of document.querySelectorAll<HTMLDetailsElement>('.cc-detail .cc-handled-fold')) d.open = true;
+  });
 const PAGES: { route: string; panel: string; name: string; primary: 0 | 1 }[] = [
   { route: 'overview', panel: 'overview', name: '总览', primary: 0 },
   { route: 'characters/jojo', panel: 'characters', name: '角色工作台', primary: 1 },
@@ -420,6 +432,7 @@ try {
       await shot('cocreation-detail');
       // Named exception (Part 24b-6b): 加入草稿 no longer opens an amber editor of its own. It puts the note INTO the draft's text (the one
       // box on the right), highlighted for a moment and editable; the precise checks (caret, no new box, saved once) are in 24b-6b's checks.
+      await openMores(page);
       const adopt = page.locator('.cc-adopt-open:not([disabled])').first();
       if ((await adopt.count()) > 0) {
         const boxCount = await page.locator('.cc-detail-grid textarea').count();
@@ -1032,6 +1045,7 @@ try {
     () => (document.querySelector('.cc-detail')?.textContent ?? '').match(/\b[a-z]+-\d+\b/g) ?? [],
   );
   check(ids.length === 0, `共创收件箱: an internal field id is shown: ${ids}`);
+  await openMores(page);
   await page.locator('.cc-adopt-open').first().click();
   await wait(800);
   const adopt = await page.evaluate(() => {
@@ -1534,11 +1548,15 @@ try {
     await page.locator('.cc-row.is-active').waitFor({ timeout: 10_000 });
     await wait(700);
     // (an adopted note cannot be adopted again: the second size starts by taking the mark off, as an administrator would)
-    if (await page.locator('.cc-adopt-open').first().isDisabled()) {
+    // (admin audit, named exception: an adopted answer has no 加入草稿 of its own now; its 取消采用 is in the 已处理 fold)
+    await openMores(page);
+    if ((await page.locator('.cc-adopt-open:not([disabled])').count()) === 0) {
+      await openHandledFolds(page);
       await page.locator('.cc-unadopt').first().click();
       await wait(900);
+      await openMores(page);
     }
-    await page.locator('.cc-adopt-open').first().click();
+    await page.locator('.cc-adopt-open:not([disabled])').first().click();
     await wait(800);
     const textarea = page.locator('.cc-draft-box textarea').first();
     if (await textarea.count()) {
@@ -1753,23 +1771,30 @@ try {
       .click();
     await page.locator('.cc-row.is-active').waitFor({ timeout: 10_000 });
     await wait(700);
-    const openButton = page.locator('.cc-adopt-open').first();
-    if (await openButton.isDisabled())
+    // Admin audit (D2/R16, named exception): an adopted answer leaves for the 已处理 fold without its 加入草稿; the rest sit behind ⋯.
+    await openMores(page);
+    if ((await page.locator('.cc-adopt-open:not([disabled])').count()) === 0) {
+      await openHandledFolds(page);
       await page
         .locator('.cc-unadopt')
         .first()
         .click()
         .catch(() => {});
+      await wait(700);
+      await openMores(page);
+    }
     await wait(700);
-    await openButton.click();
+    await page.locator('.cc-adopt-open:not([disabled])').first().click();
     await wait(600);
     await page.locator('.cc-target button', { hasText: '保存草稿' }).first().click();
     await wait(1400);
-    const adoptedState = await page.evaluate(() => ({
-      open: [...document.querySelectorAll('.cc-adopt-open')].map((b) => (b as HTMLButtonElement).disabled),
-      story: [...document.querySelectorAll('.cc-adopt-story')].map((b) => (b as HTMLButtonElement).disabled),
-      chip: document.querySelectorAll('.cc-chip-adopted').length,
-    }));
+    // Admin audit (owner D2, named exception): the adopted answer (the one marked 已采用, now in the 已处理 fold) shows no enabled
+    // 加入草稿 or 加入关系与故事 (it shows none at all); the answers still waiting keep theirs.
+    const adoptedState = await page.evaluate(() => {
+      const adopted = [...document.querySelectorAll('.cc-answer')].filter((a) => a.querySelector('.cc-chip-adopted'));
+      const enabled = (selector: string) => adopted.map((a) => !a.querySelector(`${selector}:not([disabled])`));
+      return { open: enabled('.cc-adopt-open'), story: enabled('.cc-adopt-story'), chip: adopted.length };
+    });
     check(adoptedState.chip >= 1, `共创收件箱 ${width}: the note is not marked 已采用 after saving`);
     check(
       adoptedState.open.length > 0 && adoptedState.open.every(Boolean),
@@ -1777,6 +1802,7 @@ try {
     );
     check(adoptedState.story.every(Boolean), `共创收件箱 ${width}: 加入关系与故事 stays enabled on an adopted note`);
     await shot(`inbox-adopted-disabled-${width}`);
+    await openHandledFolds(page);
     await page.locator('.cc-unadopt').first().click();
     await wait(1200);
     const undone = await page.evaluate(() =>

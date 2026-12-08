@@ -69,7 +69,13 @@ export type RehearsalHost = {
   isOwner?: () => boolean;
   poll?: { setTimer?: (fn: () => void, ms: number) => unknown; clearTimer?: (handle: unknown) => void };
   /** Part 37b: ⭐ on a character line opens the adopt box (destination + situation) for this character's draft. Absent = no ⭐. */
-  adopt?: (input: { characterId: string; player: string; reply: string }) => void;
+  adopt?: (input: {
+    characterId: string;
+    player: string;
+    reply: string;
+    anchor?: HTMLElement | null;
+    opener?: HTMLElement | null;
+  }) => void;
   /** Part 57: this character's runs (lines and scores) as a file. Absent = no 导出 button. */
   makeExport?: MakeExport;
 };
@@ -769,7 +775,15 @@ export function rehearsalView(host: RehearsalHost) {
           hoverValue(star, '加入说话档案');
           star.addEventListener('click', () => {
             const id = host.characterId();
-            if (id) host.adopt!({ characterId: id, player, reply: b });
+            // Admin audit (§15): the box opens under the result table, outside Part 44's scroll area.
+            if (id)
+              host.adopt!({
+                characterId: id,
+                player,
+                reply: b,
+                anchor: star.closest<HTMLElement>('.rh-scrollwrap'),
+                opener: star,
+              });
           });
         }
         box.append(h('p', { class: 'rh-bubble' }, h('span', { class: 'rh-bubble-text', text: b }), star));

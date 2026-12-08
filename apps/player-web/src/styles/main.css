@@ -20059,6 +20059,150 @@ button:not(
   }
 }
 
+/* ---- admin audit phase 7: 共创收件箱 (Rule I: cards for waiting items, a table for 已处理, the bulk bar) ---- */
+/* filters: status · ★ · search on one row; 全部角色, each character and 显示未上线 (last) flow on the next */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-filter-row,
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-who-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-filter-row > .cc-chip-row,
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-who-row > .cc-chip-row {
+  display: contents;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-filter-row > input[type="search"] {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+/* 采纳 on one answer is an outlined accent button: the one solid primary of the card is 采纳全部 */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-answer button.cc-adopt-now:not(:disabled) {
+  border-color: var(--ad-primary);
+  background: #fff;
+  color: var(--ad-primary);
+  font-weight: 600;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-answer button.cc-adopt-now:hover:not(:disabled) {
+  border-color: var(--ad-primary-hover);
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+}
+/* ⋯ opens the rarer actions in a row under the answer's buttons; every button in it is the same small secondary */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-more-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  animation: adIn calc(200ms * var(--ad-motion)) var(--ad-ease) both;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-more-row[hidden] {
+  display: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-more-row > button {
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--ad-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ad-text);
+  font-size: 13px;
+  font-weight: 400;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-more-row > button:hover:not(:disabled) {
+  border-color: var(--ad-primary);
+  color: var(--ad-tint-ink);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation button.cc-more {
+  min-width: 32px;
+  padding: 0 8px;
+}
+/* an answer that was just handled folds away (height, opacity), then shows up under 「已处理 n 条」 */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-answer {
+  transition:
+    opacity calc(220ms * var(--ad-motion)) var(--ad-ease),
+    transform calc(220ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-answer.is-leaving {
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled-fold {
+  border-top: 1px solid var(--ad-hairline);
+  padding-top: 10px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled-fold > summary {
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled-fold[open] > :not(summary) {
+  margin-top: 10px;
+  animation: adIn calc(200ms * var(--ad-motion)) var(--ad-ease) both;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled-fold .cc-answer {
+  background: transparent;
+  border: 1px solid var(--ad-hairline);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-chip-kind {
+  background: var(--ad-bg);
+  color: var(--ad-muted);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-chip-progress {
+  background: var(--ad-bg);
+  color: var(--ad-text);
+  font-variant-numeric: tabular-nums;
+}
+/* 已处理: one table of single items, newest first; a row opens in place */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  animation: adPageIn var(--ad-t-slide) var(--ad-ease) both;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled[hidden] {
+  display: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled > .cc-handled-more {
+  align-self: center;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 20px 16px 52px;
+  border-top: 1px solid var(--ad-hairline);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-area {
+  resize: none;
+}
+/* 加入说话档案 opens in the page, under the answer, line or table it came from (it was a drawer) */
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-adopt-panel {
+  margin: 8px 0;
+  padding: 16px 20px;
+  border: 1px solid var(--ad-primary);
+  border-radius: var(--ad-radius);
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(30, 24, 60, 0.08);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-adopt-head h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-adopt .sp-text {
+  min-height: 112px;
+  resize: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-adopt .sp-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 /* ---- end of the admin audit block (admin CSS goes above this line: the player blocks below name no admin selector) ---- */
 
 /* Part 15: player only. Desktop chrome/orbit and every admin selector stay unchanged. */

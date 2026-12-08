@@ -14,7 +14,8 @@ import {
 } from '../../../../../../packages/contracts/speech-profile.ts';
 import type { CharacterAdminClient } from '../../../services/character-admin-api.ts';
 import { h } from '../../cocreation/h.ts';
-import { drawer } from '../ui/drawer.ts';
+import { inlinePanel } from '../ui/inline-panel.ts';
+import { growBox } from '../ui/grow-box.ts';
 import { adminConnection, INTERRUPTED_LINE, isInterrupted } from '../../../services/admin-connection.ts';
 import { hoverValue } from '../ui/hover-value.ts';
 import { segmented } from '../ui/segmented.ts';
@@ -44,6 +45,12 @@ export type AdoptSource = {
   reply: string;
   /** Called after the draft was saved (the inbox marks the note adopted). A throw is shown, the draft stays saved. */
   onSaved?: (revision: number) => void | Promise<void>;
+  /**
+   * Admin audit (no drawers, docs/ADMIN_LAYOUT.md §15): the box opens IN the page, right after this node (the answer, the line or the
+   * table it came from); without it, at the end of the page's main column. `opener` gets focus back when it closes.
+   */
+  anchor?: HTMLElement | null;
+  opener?: HTMLElement | null;
 };
 export type AdoptBoxDeps = {
   characters: Pick<CharacterAdminClient, 'list' | 'detail' | 'save'>;
@@ -64,8 +71,29 @@ const lines = (text: string) =>
     .filter(Boolean);
 const count = (text: string) => [...text].length;
 
+type View = { body: HTMLElement; open: () => void; dispose: () => void };
+/** The box's frame: an inline panel with its title, placed after the anchor (or at the end of the parent). */
+function inlineView(parent: HTMLElement, source: AdoptSource, title: string, onClose: () => void): View {
+  const panel = inlinePanel({ label: title, opener: source.opener ?? null, class: 'sp-adopt-panel', onClose });
+  const body = h('div', { class: 'sp-adopt-body' });
+  panel.body.append(h('header', { class: 'sp-adopt-head' }, h('h3', { text: title })), body);
+  if (source.anchor?.parentNode) source.anchor.after(panel.node);
+  else parent.append(panel.node);
+  return {
+    body,
+    open: () => {
+      panel.show();
+      panel.node.scrollIntoView?.({ block: 'nearest' });
+    },
+    dispose: () => {
+      panel.hide();
+      panel.node.remove();
+    },
+  };
+}
+
 export function adoptBox(deps: AdoptBoxDeps) {
-  let panel: ReturnType<typeof drawer> | null = null;
+  let panel: View | null = null;
   const close = () => {
     panel?.dispose();
     panel = null;
@@ -84,7 +112,9 @@ export function adoptBox(deps: AdoptBoxDeps) {
     if (deps.disposed()) return;
     const nameOf = (characterId: string) => roster.get(characterId) ?? deps.nameOf(characterId);
     const name = nameOf(source.characterId);
-    const view = drawer(deps.parent(), { title: `加入说话档案 · ${name}`, onClose: () => close() });
+    const view = inlineView(deps.parent(), source, `加入说话档案 · ${name}`, () => {
+      if (panel === view) panel = null;
+    });
     panel = view;
     view.body.classList.add('sp-adopt');
     const mayEdit = deps.canEdit(source.characterId);
@@ -108,7 +138,8 @@ export function adoptBox(deps: AdoptBoxDeps) {
     const cardField = h('select', { attrs: { 'aria-label': '核心卡的哪一栏' } });
     for (const field of CORE_FIELDS)
       cardField.append(h('option', { text: CORE_FIELD_LABELS[field], attrs: { value: field } }));
-    const cardBox = h('textarea', { class: 'sp-text', attrs: { 'aria-label': '加入核心卡的内容', rows: '4' } });
+    // Admin audit (rule T): both boxes grow to 10 lines, then scroll inside.
+    const cardBox = growBox(h('textarea', { class: 'sp-text', attrs: { 'aria-label': '加入核心卡的内容' } }), 'para');
     cardBox.value = source.reply;
     const cardNow = h('p', { class: 'sp-now' });
     const cardCount = h('span', { class: 'sp-count' });
@@ -125,7 +156,10 @@ export function adoptBox(deps: AdoptBoxDeps) {
       attrs: { type: 'text', 'aria-label': '玩家说', maxlength: '120', placeholder: '玩家说了什么' },
     });
     player.value = source.player ?? '';
-    const reply = h('textarea', { class: 'sp-text', attrs: { 'aria-label': `${name}的回复，一句一行`, rows: '3' } });
+    const reply = growBox(
+      h('textarea', { class: 'sp-text', attrs: { 'aria-label': `${name}的回复，一句一行` } }),
+      'para',
+    );
     reply.value = source.reply;
     const samplePane = h(
       'div',

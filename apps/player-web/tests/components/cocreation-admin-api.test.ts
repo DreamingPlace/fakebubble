@@ -102,6 +102,47 @@ test('the detail is parsed strictly: unknown fields, statuses and kinds are prot
     await assert.rejects(client(() => bad).api.detail('s1'), /ADMIN_COCREATION_PROTOCOL_INVALID/);
 });
 
+// ---- admin audit (D2): 已处理 as single items, newest first -----------------------------------------------------------------
+test('handled() sends its cursor and parses each item strictly', async () => {
+  const note = {
+    source: 'note',
+    id: 's1',
+    item: 0,
+    how: 'adopted',
+    handledAt: 9,
+    createdAt: 1,
+    characterId: 'jojo',
+    kind: 'character',
+    partnerId: null,
+    pseudonym: '玩家#0a1b',
+    firstLine: 'x',
+  };
+  const world = { ...note, source: 'worldbg', id: 'w1', item: null, how: 'handled', characterId: null };
+  delete (world as Record<string, unknown>).kind;
+  delete (world as Record<string, unknown>).partnerId;
+  let reply: unknown = { items: [note, world], next: { at: 9, id: 's1', item: '0' } };
+  const c = client(() => reply);
+  const page = await c.api.handled(null);
+  assert.deepEqual(c.sent[0], { path: 'handled', body: { before: null } });
+  assert.deepEqual(page.next, { at: 9, id: 's1', item: '0' });
+  assert.equal(page.items[0]!.how, 'adopted');
+  assert.equal(page.items[0]!.item, 0);
+  assert.equal(page.items[1]!.source, 'worldbg');
+  assert.equal(page.items[1]!.item, null);
+  await c.api.handled({ at: 9, id: 's1', item: '0' });
+  assert.deepEqual(c.sent[1]!.body, { before: { at: 9, id: 's1', item: '0' } });
+  for (const bad of [
+    { ...note, how: 'deleted' },
+    { ...note, source: 'other' },
+    { ...note, item: null },
+    { ...world, item: 0 },
+    { ...note, kind: 'card' },
+  ]) {
+    reply = { items: [bad], next: null };
+    await assert.rejects(() => c.api.handled(null), 'a wrong field is a protocol error');
+  }
+});
+
 test('the account client exposes the inbox under /admin/cocreation with the shared CSRF', async () => {
   const requests: { url: string; init: RequestInit }[] = [];
   const api = new AccountAdminApi(async (url, init) => {

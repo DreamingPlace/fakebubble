@@ -6,6 +6,7 @@ import {
 import { COCREATION_LIMITS } from '../../../../../packages/contracts/cocreation-cards.ts';
 import { DAILY_LIFE_KEY, DAY_PART_MAX, type DayPart } from '../../../../../packages/contracts/cocreation-day.ts';
 import { h } from '../cocreation/h.ts';
+import { fitBox, growBox } from './ui/grow-box.ts';
 
 /**
  * Part 24b-6b: the right side of 共创收件箱. It shows the CURRENT draft text of the target field as ONE editable box, and 加入草稿
@@ -108,15 +109,13 @@ const MOTION_MS = 200;
 /** A multi-line box that shows where the inserted passage is (a mirror under the text) and grows with its content. */
 function textBox(value: string, label: string, readOnly: boolean, onEdit: () => void) {
   const mirror = h('div', { class: 'cc-mirror', attrs: { 'aria-hidden': 'true' } });
-  const area = h('textarea', { class: 'cc-area', attrs: { 'aria-label': label, 'data-was': value } });
+  // Admin audit (rule T): the shared growing box (10 lines, then it scrolls inside); the mirror under it follows its height.
+  const area = growBox(h('textarea', { class: 'cc-area', attrs: { 'aria-label': label, 'data-was': value } }), 'para');
   area.value = value;
   if (readOnly) area.setAttribute('readonly', '');
   const wrap = h('div', { class: 'cc-area-wrap' }, mirror, area);
   let timer: ReturnType<typeof setTimeout> | null = null;
-  const grow = () => {
-    area.style.height = 'auto';
-    area.style.height = `${area.scrollHeight}px`;
-  };
+  const grow = () => fitBox(area);
   const clearMark = () => {
     if (timer) clearTimeout(timer);
     timer = null;

@@ -355,6 +355,8 @@ try {
     'admin: a 一天 part has no 加入说话档案 (it goes to 一天的安排 of the 草稿)',
   );
   if (shots) await admin.screenshot({ path: join(shots, 'cocreation-47-admin-inbox-1440.png'), fullPage: true });
+  // Admin audit (owner R16, named exception): 加入草稿 sits behind the answer's ⋯ now; open it first.
+  await admin.locator('.cc-answer[data-ordinal="0"] .cc-more').click();
   await admin.locator('.cc-answer[data-ordinal="0"] .cc-adopt-open').click();
   await admin.locator('.cc-draft-box textarea').first().waitFor({ timeout: 8000 });
   await quietWait(admin, 500);
@@ -380,6 +382,9 @@ try {
     'admin: the 正式版本 has no 一天的安排',
   );
   // the second part, then 说话档案
+  // (the same ⋯ named exception as above, for the second part; the inbox keeps an opened ⋯ row open)
+  if (!(await admin.locator('.cc-answer[data-ordinal="1"] .cc-adopt-open').isVisible()))
+    await admin.locator('.cc-answer[data-ordinal="1"] .cc-more').click();
   await admin.locator('.cc-answer[data-ordinal="1"] .cc-adopt-open').click();
   await admin.locator('.cc-draft-box textarea').first().waitFor({ timeout: 8000 });
   await quietWait(admin, 500);

@@ -19,6 +19,14 @@ const shots = process.argv[2] ? resolve(process.argv[2]) : null;
 if (shots) mkdirSync(shots, { recursive: true });
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
 type Page = any;
+// Admin audit (Rule I, named exception): 全选 lives in the bulk bar, which shows once a card is ticked; tick the first card first.
+const tickThenSelectAll = async (page: Page) => {
+  await page.locator('.cc-row .cc-check').first().click();
+  await page.locator('.cc-select-all').waitFor({ timeout: 10_000 });
+  await page.locator('.cc-select-all').click();
+};
+// Admin audit (owner D2, named exception): 已处理 is a table of single items now (one row per handled answer, not one per card).
+const handledRows = (page: Page) => page.locator('.cc-handled-table .ot-item').count();
 const problems: string[] = [];
 const check = (condition: unknown, message: string) => {
   if (!condition) problems.push(message);
@@ -233,7 +241,7 @@ try {
       await page.reload();
       await page.locator('.cc-row-open').first().waitFor({ timeout: 20_000 });
       await wait(800);
-      await page.locator('.cc-select-all').click();
+      await tickThenSelectAll(page);
       check((await page.locator('.cc-adopt-selected').count()) === 1, `${at}: 采纳所选 appears with the ticks`);
       await shot('ticked');
       await page.locator('.cc-adopt-selected').click();
@@ -285,12 +293,9 @@ try {
 
       // 6. they stay findable under their filters
       await page.locator('.cc-filter-chip', { hasText: '已处理' }).click();
-      await page.locator('.cc-row-open').first().waitFor({ timeout: 15_000 });
+      await page.locator('.cc-handled-table .ot-row').first().waitFor({ timeout: 15_000 });
       await wait(700);
-      check(
-        (await page.locator('.cc-row').count()) >= total - 1,
-        `${at}: 已处理 lists them (${await page.locator('.cc-row').count()})`,
-      );
+      check((await handledRows(page)) >= total - 1, `${at}: 已处理 lists them (${await handledRows(page)})`);
       await shot('processed');
 
       // 7. a full 说话风格 card names its refusal (the second of two long ones)
@@ -304,7 +309,7 @@ try {
       await page.locator('.cc-filter-chip', { hasText: '新' }).first().click();
       await page.locator('.cc-row-open').first().waitFor({ timeout: 15_000 });
       await wait(600);
-      await page.locator('.cc-select-all').click();
+      await tickThenSelectAll(page);
       await page.locator('.cc-adopt-selected').click();
       await page.locator('.cc-adopt-report:not([hidden])').waitFor({ timeout: 15_000 });
       const refusal: string = await page.locator('.cc-adopt-report').innerText();
@@ -317,7 +322,7 @@ try {
     } else {
       // the second width: the same page, no sideways scroll, nothing cut off
       await page.locator('.cc-filter-chip', { hasText: '已处理' }).click();
-      await page.locator('.cc-row-open').first().waitFor({ timeout: 15_000 });
+      await page.locator('.cc-handled-table .ot-row').first().waitFor({ timeout: 15_000 });
       await wait(600);
       await shot('processed');
     }

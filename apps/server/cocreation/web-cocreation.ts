@@ -29,6 +29,7 @@ import { cocreationTablesExist } from './web-cocreation-purge.ts';
 import { relationTablesExist } from './web-cocreation-relations-schema.ts';
 import { COCREATION_ITEM_HOW, installCocreationMarks, marksTableExists } from './web-cocreation-marks-schema.ts';
 import { wordingTablesExist } from './web-cocreation-wordings-schema.ts';
+import { worldbgTableExists } from './web-cocreation-worldbg-schema.ts';
 import { awardCocreationPoints, cocreationReceiver } from '../admin/web-points-admin.ts';
 import { readDraft, saveDraft } from '../cast/cast-store.ts';
 import {
@@ -716,6 +717,122 @@ export class WebCocreation {
         row,
         this.store.get<{ n: number }>('SELECT count(*) n FROM web_cocreation_answers WHERE submission_id=?', row.id)!.n,
       ),
+    };
+  }
+
+  /**
+   * Admin audit (owner decision D2): 已处理 as a list of single ITEMS, newest handled first. READ-ONLY: it reads what is already stored
+   * (no migration, no write, no audit line): the per-item marks (Part 59) with their time, the adopted answers without a mark (their
+   * `adopted_at`), the open answers of a card processed as a whole (its `processed_at`, how 'processed') and, where Part 65 is installed, the world-background suggestions that were adopted or marked (their processed time).
+   * The same permission as the list (`cocreation.read`); the player is named by the anonymous code only. Paged by (time, id, item).
+   */
+  handled(auth: Auth, input: { before: unknown }) {
+    this.actor(auth, 'cocreation.read');
+    const before = input.before as { at?: unknown; id?: unknown; item?: unknown } | null;
+    ensure(
+      before === null ||
+        (typeof before === 'object' &&
+          Number.isSafeInteger(before.at) &&
+          identifier(before.id) &&
+          typeof before.item === 'string' &&
+          /^(a(\d|1[01])|reason|w)$/.test(before.item)),
+      'INVALID_CURSOR',
+    );
+    const parts: string[] = [];
+    if (marksTableExists(this.store)) {
+      parts.push(
+        "SELECT 'note' source,m.submission_id sid,m.item item,m.how how,m.created_at at FROM web_cocreation_item_marks m",
+      );
+      parts.push(`SELECT 'note',a.submission_id,'a'||a.ordinal,'adopted',a.adopted_at FROM web_cocreation_answers a
+        WHERE a.adopted_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM web_cocreation_item_marks m
+          WHERE m.submission_id=a.submission_id AND m.item='a'||a.ordinal)`);
+    } else {
+      parts.push(`SELECT 'note' source,a.submission_id sid,'a'||a.ordinal item,'adopted' how,a.adopted_at at
+        FROM web_cocreation_answers a WHERE a.adopted_at IS NOT NULL`);
+    }
+    // A card set to 已处理 as a whole (整条标为已处理) marks none of its items: each answer still open in it is listed by the card's
+    // processed time, as handled 'processed'.
+    parts.push(`SELECT 'note',a.submission_id,'a'||a.ordinal,'processed',s.processed_at FROM web_cocreation_answers a
+      JOIN web_cocreation_submissions s ON s.id=a.submission_id
+      WHERE s.status='processed' AND s.processed_at IS NOT NULL AND a.adopted_at IS NULL${
+        marksTableExists(this.store)
+          ? ` AND NOT EXISTS (SELECT 1 FROM web_cocreation_item_marks m WHERE m.submission_id=a.submission_id AND m.item='a'||a.ordinal)`
+          : ''
+      }`);
+    if (worldbgTableExists(this.store))
+      parts.push(`SELECT 'worldbg',w.id,'w',CASE WHEN w.adopted_at IS NOT NULL THEN 'adopted' ELSE w.how END,
+        coalesce(w.processed_at,w.adopted_at,w.created_at) FROM web_cocreation_worldbg_items w
+        WHERE w.adopted_at IS NOT NULL OR w.how IS NOT NULL`);
+    const args: (string | number)[] = [];
+    let where = '';
+    if (before !== null) {
+      where = 'WHERE (at<? OR (at=? AND (sid<? OR (sid=? AND item<?))))';
+      args.push(
+        before.at as number,
+        before.at as number,
+        before.id as string,
+        before.id as string,
+        before.item as string,
+      );
+    }
+    const rows = this.store.all<{ source: 'note' | 'worldbg'; sid: string; item: string; how: string; at: number }>(
+      `SELECT * FROM (${parts.join(' UNION ALL ')}) ${where} ORDER BY at DESC,sid DESC,item DESC LIMIT ${PAGE + 1}`,
+      ...args,
+    );
+    const page = rows.slice(0, PAGE);
+    const items = page.map((row) => {
+      if (row.source === 'worldbg') {
+        const w = this.store.get<{ principal_id: string; body: string; created_at: number }>(
+          'SELECT principal_id,body,created_at FROM web_cocreation_worldbg_items WHERE id=?',
+          row.sid,
+        )!;
+        return {
+          source: 'worldbg' as const,
+          id: row.sid,
+          item: null,
+          how: row.how,
+          handledAt: row.at,
+          createdAt: w.created_at,
+          characterId: null,
+          pseudonym: this.pseudonym(w.principal_id),
+          firstLine: [...w.body].slice(0, 60).join(''),
+        };
+      }
+      const sub = this.row(row.sid);
+      let line = '';
+      if (row.item === 'reason') {
+        const reason = relationTablesExist(this.store)
+          ? this.store.get<{ reason: string | null }>(
+              'SELECT reason FROM web_cocreation_relations WHERE submission_id=?',
+              row.sid,
+            )?.reason
+          : null;
+        line = [...(reason ?? '')].slice(0, 60).join('');
+      } else {
+        const answer = this.store.get<AnswerRow>(
+          'SELECT * FROM web_cocreation_answers WHERE submission_id=? AND ordinal=?',
+          row.sid,
+          Number(row.item.slice(1)),
+        );
+        line = answer ? firstLine(answer) : '';
+      }
+      return {
+        source: 'note' as const,
+        id: row.sid,
+        item: row.item === 'reason' ? ('reason' as const) : Number(row.item.slice(1)),
+        how: row.how,
+        handledAt: row.at,
+        createdAt: sub.created_at,
+        characterId: sub.character_id,
+        ...this.kindOf(sub),
+        pseudonym: this.pseudonym(sub.principal_id),
+        firstLine: line,
+      };
+    });
+    const last = page.at(-1);
+    return {
+      items,
+      next: rows.length > PAGE && last ? { at: last.at, id: last.sid, item: last.item } : null,
     };
   }
 

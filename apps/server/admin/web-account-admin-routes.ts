@@ -199,6 +199,8 @@ export async function routeWebAccountAdmin(
         body: cocreation.list(actor, body(['characterId', 'status', 'starred', 'query', 'before']) as never),
       };
     if (action === 'detail') return { status: 200, body: cocreation.detail(actor, body(['id']).id) };
+    // Admin audit (D2): 已处理 as single items, newest handled first. Read-only.
+    if (action === 'handled') return { status: 200, body: cocreation.handled(actor, body(['before']) as never) };
     if (action === 'set-status') {
       const value = body(['ids', 'status']);
       return { status: 200, body: cocreation.setStatus(actor, value.ids, value.status) };

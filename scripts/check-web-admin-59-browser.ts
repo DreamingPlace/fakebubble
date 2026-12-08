@@ -502,9 +502,17 @@ try {
     await page.reload();
     await page.locator('.cc-filter-chip', { hasText: '已处理' }).first().click();
     await page.waitForTimeout(1500);
-    const order = await page
-      .locator('li.cc-row[data-id]')
-      .evaluateAll((els: Element[]) => els.map((el) => el.getAttribute('data-id')));
+    // Admin audit (owner D2, named exception): 已处理 is a table of single items (newest handled first); its rows are keyed
+    // `<note>:<item>`, so the notes are read in the order their first item appears.
+    await page.locator('.cc-handled-table .ot-item').first().waitFor({ timeout: 10_000 });
+    const order = await page.locator('.cc-handled-table .ot-item[data-key]').evaluateAll((els: Element[]) => [
+      ...new Set(
+        els.map((el) => {
+          const key = el.getAttribute('data-key') ?? '';
+          return key.slice(0, key.lastIndexOf(':'));
+        }),
+      ),
+    ]);
     report.processedOrder = order;
     check(
       JSON.stringify(order) ===

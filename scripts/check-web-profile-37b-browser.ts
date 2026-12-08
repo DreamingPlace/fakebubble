@@ -91,6 +91,16 @@ try {
   await page.reload();
   await page.locator('#admin-cocreation .cc-row-open').first().waitFor({ timeout: 20_000 });
   await wait(900);
+  // Admin audit (owner R16, named exception): 加入说话档案 and 加入草稿 sit behind each answer's ⋯; this opens every ⋯ row of the
+  // open note first (the inbox remembers them while it is open).
+  const openMores = async () => {
+    await page.locator('.cc-detail .cc-answer .cc-more').first().waitFor({ timeout: 10_000 });
+    await page.evaluate(() => {
+      for (const b of document.querySelectorAll<HTMLElement>('.cc-detail .cc-answer .cc-more[aria-expanded="false"]'))
+        b.click();
+    });
+    await page.locator('.cc-answer .cc-adopt-profile').first().waitFor({ timeout: 10_000 });
+  };
   const openNote = async (text: string, notText = '！！') => {
     // Named exception (Part 55, owner-approved): the inbox opens on 新, an adopted card leaves it and the NEXT card opens by itself, so the
     // note asked for may already be open (a click would close it).
@@ -101,7 +111,7 @@ try {
         .innerText()
         .catch(() => '')) ?? '';
     if (openNow.includes(text) && !openNow.includes(notText)) {
-      await page.locator('.cc-answer .cc-adopt-profile').first().waitFor({ timeout: 10_000 });
+      await openMores();
       await wait(300);
       return;
     }
@@ -110,7 +120,7 @@ try {
       .filter({ hasNotText: notText })
       .first()
       .click();
-    await page.locator('.cc-answer .cc-adopt-profile').first().waitFor({ timeout: 10_000 });
+    await openMores();
     await wait(500);
   };
   await openNote(HUMOR);
@@ -121,7 +131,8 @@ try {
   await wait(700);
   await shot('adopt-box-sample');
   check(
-    (await page.locator('.admin-drawer-head h3').innerText()).includes('加入说话档案'),
+    // Admin audit (§15, named exception): the box is an inline panel now, titled in .sp-adopt-head (it was a drawer).
+    (await page.locator('.sp-adopt-head h3').innerText()).includes('加入说话档案'),
     'the adopt box has its title',
   );
   const options = await page.locator('.sp-adopt select[aria-label="样本的情境"] option').allTextContents();
@@ -193,6 +204,7 @@ try {
       ).includes('！！')
     )
       await page.locator('#admin-cocreation .cc-row-open', { hasText: '！！' }).first().click();
+    await openMores();
     await page.locator('.cc-detail .cc-adopt-profile:not([disabled])').first().waitFor({ timeout: 10_000 });
     await wait(500);
     await page.locator('.cc-detail .cc-adopt-profile:not([disabled])').first().click();
@@ -220,6 +232,7 @@ try {
     const speechBefore = JSON.stringify(settingsOf(await draftOf('jojo')).speechStyle ?? null);
     await page.locator('.cc-target select').selectOption('speechStyle');
     await wait(500);
+    await openMores();
     await page.locator('.cc-detail .cc-adopt-open:not([disabled])').first().click();
     await wait(500);
     await page.locator('.cc-adopt-save:not([disabled])').click();
@@ -397,7 +410,8 @@ try {
   await star.click();
   await page.locator('.sp-adopt').waitFor({ timeout: 10_000 });
   await wait(600);
-  const title = await page.locator('.admin-drawer-head h3').innerText();
+  // Admin audit (§15, named exception): the box is an inline panel now, titled in .sp-adopt-head (it was a drawer).
+  const title = await page.locator('.sp-adopt-head h3').innerText();
   check(title.includes('加入说话档案'), `⭐ opens the adopt box (${title})`);
   const from = await page.locator('.sp-adopt .sp-from').innerText();
   check(from.length > 3, `the box shows the line (${from})`);

@@ -169,3 +169,37 @@ No server change except read-only routes (`stats/chart-recent`, `cocreation/hand
 - Tests and checks changed, each with a named comment: `tests/components/cast-24b2.test.ts` clicks 清除 (was 未设置);
   `check-web-console-24b6` (Part 24b-6 pinned a 400 px panel and 34 px cells, with the panel under the grid below that) allows a
   340 px panel and 28 px cells at 1280, where the owner's R14 keeps the panel beside the grid; 400 / 34 still hold at the wider sizes.
+
+## Phase 7 — 共创收件箱 (Rule I) and the 已处理 route (owner decision D2)
+
+- Filters: status · ★ 只看星标 · search on one row; 全部角色, each character and 显示未上线 (last) flow on the next. 全选 moved into the
+  bulk bar, which shows once a card is ticked.
+- Waiting items stay cards. A closed card says what it is (角色设定 / 留言条 / 关系) and 「已处理 x/y」 when part of it is handled; the
+  open card's header repeats 「已处理 x / y」.
+- Each answer shows 采纳 · 不采纳 · 标为已处理 and 「⋯」 (R16). 复制, 改写后加入草稿 (was 加入草稿) and 加入说话档案 are in the row 「⋯」
+  opens. 采纳 on one answer is an outlined accent button: the card's one solid primary is 采纳全部. What 采纳 gives is its tip:
+  「采纳后玩家得到积分 +N · 存进角色草稿，在角色工作台里发布」; the chip on the draft reads 「积分 +N」 (was 采用 +N).
+- A handled answer folds away (opacity and a short lift, none under reduced motion) into 「已处理 n 条」 at the foot of its group, where
+  it shows what was done and its undo (取消采用 / 撤销标记) and nothing else.
+- 已处理 (D2) is a table of single items, newest handled first: 处理时间 · 怎么处理 · 角色 · 玩家代码 · 第一行. A row opens in place with
+  the whole answer and its undo (取消采用 / 撤销标记 / 恢复为新, and 不采纳 ⇄ 标为已处理). World-background suggestions that were
+  adopted or marked are rows too (角色 reads 世界背景). The character, 未上线 and search filters apply to it; 更多 loads the next page.
+- Server: one read-only route, `POST /admin/cocreation/handled` (`cocreation.read`), approved by the owner. It returns single items:
+  marks, adopted answers without a mark, the open answers of a card marked 整条已处理, and adopted or marked world-background items, each
+  with a pseudonymous player code and the first line (the inbox's own data, as before). Cursor `{at, id, item}`, strictly parsed.
+  No write, no migration, no new STOP code.
+- 加入说话档案 opens in the page (§15), not in a drawer: under the answer (inbox), under the result table outside Part 44's scroll area
+  (预演 ⭐), or under the line (测试对话 ⭐). Its two text boxes grow to 10 lines (rule T).
+- The draft box on the right is the shared growing box now (10 lines, then it scrolls inside; it was capped at 360 px by a size of its
+  own); its highlight mirror follows its height. No resize handle.
+- 「⋯」 follows the console's one disclosure pattern (Part 24b-7b): the chevron, then ⋯, and aria-expanded.
+- Not done from the plan: the handled time on each answer in the detail. The 已处理 table shows it; the card shows what was done.
+- Tests and checks changed, each with a named comment:
+  - `cocreation-inbox.test.ts`: an adopted answer has no 加入草稿 / 加入关系与故事 at all (it was disabled); the tests accept absent or
+    disabled. `speech-profile-37b.test.ts`: ⭐ also passes where the box opens (anchor, opener); compared apart.
+  - New: `cocreation-admin-api.test.ts` (handled() parsing), `web-cocreation.test.ts` and `web-cocreation-worldbg-65` (the route:
+    order, cursor, read-only, permissions, the pseudonym, world background).
+  - `check-web-cocreation-47`, `check-web-profile-37b`, `check-web-console-24b6`, `console-24b6b-checks`: open 「⋯」 before 加入草稿 /
+    加入说话档案, and the 已处理 fold before 取消采用. `check-web-profile-37b`: the box's title is in `.sp-adopt-head` (was the drawer head).
+  - `check-web-adopt-55`: ticks a card before 全选; counts 已处理 as table rows. `check-web-admin-59`: reads the 已处理 order from the
+    table rows (one per item, keyed `<note>:<item>`), notes in the order their first item appears.

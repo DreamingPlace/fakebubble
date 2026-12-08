@@ -77,7 +77,13 @@ export type PreviewWorkbenchHost = {
   owner?: Pick<OwnerAdminClient, 'deletePreviews' | 'deleteRehearsals'>;
   confirm?: ConfirmInPlace;
   /** Part 37b: ⭐ on a 多轮预演 line (the 说话档案 adopt box). */
-  adopt?: (input: { characterId: string; player: string; reply: string }) => void;
+  adopt?: (input: {
+    characterId: string;
+    player: string;
+    reply: string;
+    anchor?: HTMLElement | null;
+    opener?: HTMLElement | null;
+  }) => void;
   /** Part 57: 多轮预演's 导出 button. */
   makeExport?: MakeExport;
 };

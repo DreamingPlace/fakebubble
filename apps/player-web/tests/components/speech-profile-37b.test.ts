@@ -91,11 +91,17 @@ test('⭐ is on a character line that was written, opens the adopt box with the 
   );
   lines[1]!.querySelector('.review-star')!.click();
   lines[3]!.querySelector('.review-star')!.click();
-  assert.deepEqual(got, [
-    { characterId: 'jojo', player: '今天被老板骂了', reply: '抱抱，晚上吃点好的' },
-    // the line before it is a character line (the failed one is skipped as context), so there is no player line
-    { characterId: 'jojo', player: '', reply: '我在呢' },
-  ]);
+  // Admin audit (§15, named exception): the input also carries where the box opens (anchor, opener); those are compared apart.
+  assert.equal((got[0] as { opener?: unknown }).opener, lines[1]!.querySelector('.review-star'));
+  assert.equal((got[0] as { anchor?: unknown }).anchor, lines[1]);
+  assert.deepEqual(
+    got.map(({ characterId, player, reply }) => ({ characterId, player, reply })),
+    [
+      { characterId: 'jojo', player: '今天被老板骂了', reply: '抱抱，晚上吃点好的' },
+      // the line before it is a character line (the failed one is skipped as context), so there is no player line
+      { characterId: 'jojo', player: '', reply: '我在呢' },
+    ],
+  );
 });
 
 test('without the adopt box (an administrator who may not edit) there is no ⭐', async (t) => {

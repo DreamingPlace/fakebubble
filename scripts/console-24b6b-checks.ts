@@ -15,6 +15,13 @@ import { characterProfileHash } from '../apps/server/characters/web-character-ca
  */
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
 type Page = any;
+// Admin audit (owner R16, named exception): 加入草稿 / 加入说话档案 / 复制 sit behind each answer's ⋯; this opens every ⋯ row of the
+// open note (the inbox keeps them open while the note is open).
+const openMores = (page: Page) =>
+  page.evaluate(() => {
+    for (const b of document.querySelectorAll<HTMLElement>('.cc-detail .cc-answer .cc-more[aria-expanded="false"]'))
+      b.click();
+  });
 type Fixture = Awaited<ReturnType<typeof startConsoleFixture>>;
 export type Ctx = {
   f: Fixture;
@@ -539,6 +546,7 @@ export async function run24b6bChecks(ctx: Ctx) {
     if (width === sizes[0]![0]) {
       const text = await noteArea.inputValue();
       const textareasBefore = await page.locator('.cc-detail-grid textarea').count();
+      await openMores(page);
       // click in the middle of the box
       const box = await noteArea.boundingBox();
       await noteArea.click({ position: { x: Math.min(box.width - 10, 90), y: 14 } });
