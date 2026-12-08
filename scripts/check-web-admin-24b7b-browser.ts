@@ -60,7 +60,9 @@ try {
       const cut = [];
       for (const n of body.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), textarea, .cs-chip, .cn-chip')) {
         if (!vis(n)) continue;
-        if (n.scrollWidth - n.clientWidth > 1 || (n.tagName === 'TEXTAREA' && n.scrollHeight - n.clientHeight > 1))
+        // admin audit (rule T, ADMIN_LAYOUT §13): a growing box stops at 10 lines and scrolls inside itself — not cut.
+        const scrollsInside = n.classList.contains('gb') && getComputedStyle(n).overflowY === 'auto';
+        if (n.scrollWidth - n.clientWidth > 1 || (n.tagName === 'TEXTAREA' && !scrollsInside && n.scrollHeight - n.clientHeight > 1))
           cut.push(name(n) + ' ' + n.scrollWidth + '/' + n.clientWidth + ' x ' + n.scrollHeight + '/' + n.clientHeight);
       }
       const tall = [];
@@ -209,19 +211,22 @@ try {
         check(Math.min(...heights) <= 44, `${w}: a short welcome line is one line high (${Math.min(...heights)}px)`);
         check(Math.max(...heights) > 44, `${w}: a 150+ character line grows (${Math.max(...heights)}px)`);
         await shot('lqy-welcome-8');
-        // 说话方式: rows, and the empty 对话风格 shows one empty row
-        await tab('说话方式').click();
+        // admin audit (owner decision D1): a saved character has no 说话方式 tab — it is merged into 说话档案, which edits the same
+        // settings. The long 说话风格 items are the lines of the 说话习惯 box there (one line each, the box grows and then scrolls), and
+        // an empty 对话样例 offers 「＋ 样本」 in each situation instead of one empty example.
+        await tab('说话档案').click();
         await wait();
-        const sl = await page.$$eval('.cn-pane .sl-row textarea', (n: HTMLTextAreaElement[]) => n.map((x) => x.value));
+        const habit = await page
+          .locator('textarea[data-field="speechHabit"]')
+          .evaluate((n: HTMLTextAreaElement) => ({ lines: n.value.split('\n'), grows: n.classList.contains('gb') }));
         check(
-          sl.filter((x: string) => x.length >= 40).length >= 8,
-          `${w}: the 说话风格 items (40+ characters) are one row each`,
+          habit.lines.filter((x: string) => x.length >= 40).length >= 8 && habit.grows,
+          `${w}: the 说话风格 items (40+ characters) are one line each in 说话习惯`,
         );
         check(
-          sl.some((x: string) => x === ''),
-          `${w}: an empty 对话风格 shows one empty row to type into`,
+          (await page.locator('.sp-group[data-situation="日常闲聊"] [data-sp="add"]').count()) === 1,
+          `${w}: an empty 对话样例 offers 「＋ 样本」 to type into`,
         );
-        check((await page.locator('.cn-pair').count()) === 1, `${w}: an empty 对话样例 shows one example to type into`);
         // keyboard-add a row
         await shot('lqy-speech-rows');
         // 经历: paragraphs
@@ -502,8 +507,8 @@ try {
       await open(`characters/${people.lqy}`);
       const rowKinds: [string, string, string][] = [
         ['欢迎内容', '.wl-row', '欢迎内容'],
-        ['说话方式', '.sl-row', '说话方式'],
-        ['说话方式', '.cn-pair', '说话方式'],
+        // admin audit (owner decision D1): the 说话方式 rows (.sl-row, .cn-pair) are not shown for a saved character any more (see
+        // 说话档案); the same row control is still checked on the four lists below.
         ['经历', '.cn-card', '经历'],
         ['其余设定', '.cn-fact', '其余设定'],
         ['身份与展示', '.pl-row:not(.pl-main)', '身份与展示'],
@@ -529,20 +534,8 @@ try {
           `${w}: ${selector} rows have one handle and one × (${JSON.stringify(info.slice(0, 2))})`,
         );
       }
-      await tab('说话方式').click();
-      await wait(350);
-      const firstBefore = await page.locator('.sl-row textarea').first().inputValue();
-      await page.locator('.sl-row .ad-handle').first().focus();
-      await page.keyboard.press('Alt+ArrowDown');
-      await wait(400);
-      check(
-        (await page.locator('.sl-row textarea').nth(1).inputValue()) === firstBefore,
-        `${w}: Alt+↓ on the handle moves the row`,
-      );
-      const said = (await page.locator('.sl [role=status]').first().textContent()) ?? '';
-      check(/移到第 2 位/.test(said), `${w}: the move is announced (${said})`);
-      await page.keyboard.press('Alt+ArrowUp');
-      await wait(300);
+      // admin audit (owner decision D1): Alt+↓ and its announcement were checked on 说话方式's rows, which a saved character no longer
+      // shows; the same handle (orderable rows) is checked on 其余设定 right below: a move, the announcement, the focus kept.
       // a repainted list keeps the keyboard: after Alt+↓ the handle still has the focus, so the row can be moved again; × lands on the next row
       await tab('其余设定').click();
       await wait(350);

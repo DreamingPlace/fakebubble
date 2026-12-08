@@ -19475,6 +19475,114 @@ button:not(
   background: var(--ad-hairline);
 }
 
+/* admin audit, phase 3 (D1): 说话档案 is the one place for how a character speaks; folds per situation, samples edited in place */
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  cursor: pointer;
+  list-style: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-fold-body {
+  display: grid;
+  gap: 10px;
+  padding-top: 8px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-fold[open] > .sp-fold-body {
+  animation: adIn calc(var(--ad-t-open, 200ms) * var(--ad-motion)) var(--ad-ease) both;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-fold-count {
+  color: var(--ad-muted);
+  font-variant-numeric: tabular-nums;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-groups {
+  gap: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-group {
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 1px solid var(--ad-hairline, var(--ad-line));
+  border-radius: 0;
+  background: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-group[open] {
+  padding-bottom: 12px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-group-head .sp-count {
+  color: var(--ad-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-full {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ad-wash);
+  color: var(--ad-muted);
+  font-size: 12px;
+  line-height: 20px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-sample {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 10px;
+  transition:
+    background calc(160ms * var(--ad-motion)) var(--ad-ease),
+    opacity calc(var(--ad-t-remove, 180ms) * var(--ad-motion)) var(--ad-ease),
+    transform calc(var(--ad-t-remove, 180ms) * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-sample[data-state="leaving"] {
+  opacity: 0;
+  transform: translateX(12px);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-sample-lines {
+  display: grid;
+  gap: 6px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .sp-sample label.sp-line {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-line-label {
+  padding-top: 7px;
+  color: var(--ad-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-more {
+  min-width: 32px;
+  padding-inline: 8px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-sample-menu {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  animation: adIn calc(var(--ad-t-open, 200ms) * var(--ad-motion)) var(--ad-ease) both;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-sample-menu[hidden],
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-add[hidden] {
+  display: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-add {
+  justify-self: start;
+  margin-top: 8px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .mm-use-row .sp-title {
+  margin: 0;
+}
 /* ---- end of the admin audit block (admin CSS goes above this line: the player blocks below name no admin selector) ---- */
 
 /* Part 15: player only. Desktop chrome/orbit and every admin selector stay unchanged. */

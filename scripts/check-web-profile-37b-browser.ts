@@ -276,7 +276,17 @@ try {
     (await page.locator('.sp-group[data-situation="未分类"] [data-count]').innerText()).includes('1'),
     '未分类 counts the old example',
   );
+  // admin audit (owner decision D1): 说话档案 has no section saves — 移到, 删除 and the card are edits of the page (撤销 in the
+  // message), saved together with the page's one 保存草稿; the situations are folds and 移到 / 删除 sit behind a sample's 「⋯」. What is
+  // checked in the 草稿 afterwards is unchanged: the moved sample, the deleted one, the card's text, and a too-long card refused.
+  const openFold = (tag: string) =>
+    page.evaluate((t: string) => {
+      const d = document.querySelector(`.sp-group[data-situation="${t}"]`) as HTMLDetailsElement | null;
+      if (d && !d.open) (d.querySelector('summary') as HTMLElement).click();
+    }, tag);
   // move the old one to 调侃
+  await openFold('未分类');
+  await page.locator('.sp-group[data-situation="未分类"] [data-sp="more"]').first().click();
   await page.locator('.sp-group[data-situation="未分类"] select[data-sp="move"]').selectOption('调侃');
   await page.locator('.sp-group[data-situation="调侃"] .sp-sample').waitFor({ timeout: 15_000 });
   await wait(500);
@@ -288,37 +298,48 @@ try {
     (await page.locator('.sp-group[data-situation="未分类"]').count()) === 0,
     '未分类 is gone once everything is tagged',
   );
+  check(
+    (await page.locator('.admin-toast-action', { hasText: '撤销' }).count()) >= 1,
+    '移到 says it takes effect with 保存草稿, with 撤销',
+  );
   // delete the 安慰 sample
+  await openFold('安慰');
+  await page.locator('.sp-group[data-situation="安慰"] [data-sp="more"]').first().click();
   await page.locator('.sp-group[data-situation="安慰"] button[data-sp="delete"]').click();
   await page.waitForFunction(
     () => document.querySelector('.sp-group[data-situation="安慰"] [data-count]')?.textContent === '0/6',
     undefined,
     { timeout: 15_000 },
   );
-  draft = await draftOf('wei-guagua');
-  check(
-    !((settingsOf(draft).dialogueExamples ?? []) as { situation?: string }[]).some((e) => e.situation === '安慰'),
-    '删除 removed it from the 草稿',
-  );
-  // edit the card: too long is refused (button off), a short text is saved
+  // edit the card: too long is refused (保存草稿 says why), a short text is saved
+  const saveDraft = page.getByRole('button', { name: '保存草稿', exact: true });
   const box = page.locator('.sp-card textarea[data-field="neverSay"]');
   await box.fill('好'.repeat(301));
   await wait(200);
+  const revisionBefore = (await draftOf('wei-guagua')).revision;
+  await saveDraft.click();
+  await wait(800);
   check(
-    await page
-      .locator('.sp-card ~ .sp-actions button[data-sp="save"], .sp-actions button[data-sp="save"]')
-      .first()
-      .isDisabled(),
-    'over 300 characters: save is off',
+    /最多 300 字/.test((await page.locator('.sp-error').textContent()) ?? '') &&
+      (await draftOf('wei-guagua')).revision === revisionBefore,
+    'over 300 characters: 保存草稿 does not save',
   );
   await box.fill('不说“亲亲”，不说客服腔');
   await wait(200);
-  await page.locator('.sp-actions button[data-sp="save"]').first().click();
+  await saveDraft.click();
   await page.waitForFunction(() => !!document.querySelector('.sp-card textarea[data-field="neverSay"]'), undefined, {
     timeout: 15_000,
   });
   await wait(900);
   draft = await draftOf('wei-guagua');
+  check(
+    !((settingsOf(draft).dialogueExamples ?? []) as { situation?: string }[]).some((e) => e.situation === '安慰'),
+    '删除 removed it from the 草稿',
+  );
+  check(
+    ((settingsOf(draft).dialogueExamples ?? []) as { situation?: string }[]).some((e) => e.situation === '调侃'),
+    '移到 moved it in the 草稿',
+  );
   check(settingsOf(draft).neverSay === '不说“亲亲”，不说客服腔', '核心卡 绝不会说的话 saved to the 草稿');
 
   // ======================= 3. 多轮预演 =======================

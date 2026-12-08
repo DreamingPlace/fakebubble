@@ -2,6 +2,7 @@ import type { ExportAdminClient, ExportFile, ExportFormat, ExportKind } from '..
 import { h } from '../../cocreation/h.ts';
 import { dateField } from '../ui/date-field.ts';
 import { hoverValue } from '../ui/hover-value.ts';
+import { disclosureButton } from '../ui/disclosure.ts';
 import { inlinePanel } from '../ui/inline-panel.ts';
 import { segmented } from '../ui/segmented.ts';
 
@@ -118,6 +119,8 @@ export function exportButton(deps: {
     attrs: { type: 'button', 'aria-label': '导出' },
   });
   // (viewport: the button sits at the right edge of the title row, so the bubble must open inside the window)
+  // it shows and hides a row: the disclosure chevron goes first (ADMIN_LAYOUT §9), aria-expanded follows the row
+  disclosureButton(button, '导出', false);
   hoverValue(button, '把这一页的数据导出为 CSV 或 Excel 文件。', true);
   if (!deps.api) button.hidden = true;
   let busy = false;

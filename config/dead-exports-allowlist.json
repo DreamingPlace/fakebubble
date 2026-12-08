@@ -109,6 +109,11 @@
       "file": "apps/server/admission/web-model-settings.ts",
       "names": ["probeModelKeys"],
       "reason": "Part 64: the business object now calls probeModelAvailability (the same probe plus the BYOK rehearsal answer); probeModelKeys is its unchanged projection, kept with its pinned test (web-model-settings.integration)."
+    },
+    {
+      "file": "packages/contracts/speech-profile.ts",
+      "names": ["deleteSample", "moveSample"],
+      "reason": "Admin audit (D1): 说话档案 now edits samples on the page and writes the list once at 保存草稿; these one-step contract helpers stay, with their tests, as the reference for what a removal and a move do to dialogueExamples."
     }
   ]
 }

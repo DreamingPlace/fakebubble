@@ -113,7 +113,7 @@ test('24b-3 角色工作台: a saved role gets a bar of sections, 发布 among t
     '欢迎内容',
     '性格',
     '经历',
-    '说话方式',
+    // Named exception (admin-audit, owner decision D1): 说话方式 is merged into 说话档案 for a saved role.
     '说话档案',
     '声音',
     '其余设定',
@@ -143,7 +143,7 @@ test('24b-3 角色工作台: switching sections keeps what was typed, a dot mark
     '欢迎内容',
     '性格',
     '经历',
-    '说话方式',
+    // Named exception (admin-audit, owner decision D1): 说话方式 is merged into 说话档案 for a saved role.
     '说话档案',
     '声音',
     '其余设定',

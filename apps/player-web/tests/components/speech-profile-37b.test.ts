@@ -135,16 +135,21 @@ const snapshotOf = (settings: Record<string, unknown>): CharacterDetail => ({
   previewAvailable: false,
 });
 
+// admin audit (owner decision D1): 说话档案 no longer saves by itself — every change is an unsaved edit of the workbench page, and the
+// workbench's one 保存草稿 calls `apply(template)`, which returns the template with this panel's settings (or null when it may not be
+// saved yet). The tests below that clicked a section save or watched an immediate save now read `apply`'s result instead; what they
+// assert about the settings written (only the panel's keys, the sample taken out, the situation moved, the 300-character limit, the
+// independence check: blocked / asked twice / saved) is unchanged. The read-only test follows `canEdit` (the form beside no longer locks
+// it: both are saved together).
 function panelOf(
   t: test.TestContext,
   settings: Record<string, unknown>,
-  over: { unsaved?: boolean; others?: Record<string, Record<string, unknown>> } = {},
+  over: { canEdit?: boolean; others?: Record<string, Record<string, unknown>> } = {},
 ) {
   const doc = installFakeDom(t);
   const host = doc.createElement('div') as unknown as HTMLElement;
-  const saves: { revision: number | null; template: { authorCanon?: { settings: Record<string, unknown> } } }[] = [];
-  const toasts: string[] = [];
-  let reloads = 0;
+  const toasts: { text: string; action?: { label: string; run: () => void } }[] = [];
+  let changes = 0;
   const others = over.others ?? { jojo2: { speechStyle: '完全不同的说法在这里' } };
   const api = {
     list: async () => ({
@@ -155,28 +160,31 @@ function panelOf(
       deletions: [],
     }),
     detail: async (id: string) => (id === 'jojo' ? snapshotOf(settings) : snapshotOf(others[id] ?? {})),
-    save: async (_id: string, revision: number | null, profile: CharacterProfile) => {
-      saves.push({ revision, template: profile.template as never });
-      return { characterId: 'jojo', revision: 6, baseVersion: 3, profile, contentHash: 'h2', savedAt: 1 };
+    save: async () => {
+      throw new Error('the panel never saves by itself');
     },
   } as never;
-  const unsaved = { value: over.unsaved === true };
+  const edit = { value: over.canEdit !== false };
   const made = speechPanel(host, {
     snapshot: snapshotOf(settings),
     characters: api,
     others: othersReader(api),
     nameOf: (id) => (id === 'jojo' ? 'JOJO' : `角色${id}`),
-    canEdit: () => true,
-    unsaved: () => unsaved.value,
+    canEdit: () => edit.value,
+    changed: () => {
+      changes++;
+    },
     run: (work) => work(),
-    toast: (text) => toasts.push(text),
+    toast: (text, _tone, action) => toasts.push({ text, ...(action ? { action } : {}) }),
     errorText: () => null,
     disposed: () => false,
-    reload: async () => {
-      reloads++;
-    },
+    reload: async () => {},
   });
-  return { el: host as unknown as FakeElement, made, saves, toasts, reloads: () => reloads, unsaved };
+  const template = profileOf(settings).template as { authorCanon?: { settings: Record<string, unknown> } };
+  /** What the workbench's 保存草稿 would save: the form's template with this panel's settings (null: not yet). */
+  const apply = async () =>
+    (await made.apply(structuredClone(template))) as { authorCanon?: { settings: Record<string, unknown> } } | null;
+  return { el: host as unknown as FakeElement, made, apply, toasts, changes: () => changes, edit };
 }
 const EXAMPLES = [
   { situation: '调侃', player: '你好笨', reply: ['你才笨呢'] },
@@ -197,18 +205,21 @@ test('说话档案: four card fields (the current settings are the card), counts
   assert.equal(f.el.querySelector('[data-count="未分类"]')!.textContent, '1 条');
 });
 
-test('说话档案: 删除 takes one sample out of the draft (compare-and-swap on its revision) and nothing else', async (t) => {
+test('说话档案: 删除 takes one sample out of the draft and nothing else (saved with 保存草稿; 撤销 puts it back)', async (t) => {
   const f = panelOf(t, { dialogueExamples: EXAMPLES, interests: ['做饭'] });
+  assert.equal(f.made.changed(), false);
   f.el.querySelector('[data-situation="调侃"] [data-sp="delete"]')!.click();
   await flush();
-  assert.equal(f.saves.length, 1);
-  assert.equal(f.saves[0]!.revision, 5);
-  assert.deepEqual(f.saves[0]!.template.authorCanon!.settings, {
+  assert.equal(f.made.changed(), true);
+  assert.ok(f.changes() > 0, 'the page has unsaved edits');
+  assert.deepEqual((await f.apply())!.authorCanon!.settings, {
     dialogueExamples: [EXAMPLES[1]],
     interests: ['做饭'],
   });
-  assert.equal(f.reloads(), 1);
-  assert.match(f.toasts[0]!, /草稿 6/);
+  assert.match(f.toasts[0]!.text, /保存草稿后生效/);
+  assert.equal(f.toasts[0]!.action?.label, '撤销');
+  f.toasts[0]!.action!.run();
+  assert.equal(f.made.changed(), false, '撤销: as it was');
 });
 
 test('说话档案: 移到 gives an old sample a situation; a full situation refuses', async (t) => {
@@ -217,65 +228,74 @@ test('说话档案: 移到 gives an old sample a situation; a full situation ref
   move.value = '安慰';
   move.dispatch('change');
   await flush();
-  await flush();
-  assert.deepEqual(f.saves[0]!.template.authorCanon!.settings.dialogueExamples, [
+  assert.deepEqual((await f.apply())!.authorCanon!.settings.dialogueExamples, [
     EXAMPLES[0],
     { ...EXAMPLES[1], situation: '安慰' },
   ]);
+  const full = panelOf(t, {
+    dialogueExamples: [
+      ...Array.from({ length: 6 }, (_, i) => ({ situation: '安慰', player: `第${i}句`, reply: ['好'] })),
+      EXAMPLES[1],
+    ],
+  });
+  const refused = full.el.querySelector('[data-situation="未分类"] [data-sp="move"]')!;
+  refused.value = '安慰';
+  refused.dispatch('change');
+  assert.equal(full.made.changed(), false);
+  assert.match(full.el.querySelector('.sp-error')!.textContent, /已有 6 条/);
 });
 
 test('说话档案: a card field over 300 characters cannot be saved; a short one is saved as text under its key', async (t) => {
   const f = panelOf(t, {});
   const humor = f.el.querySelector('textarea[data-field="humor"]')!;
-  const save = f.el.querySelector('[data-sp="save"]')!;
-  assert.equal(save.disabled, true, 'nothing changed');
+  assert.equal(f.made.changed(), false, 'nothing changed');
   humor.value = '好'.repeat(301);
   humor.dispatch('input');
-  assert.equal(save.disabled, true);
   assert.equal(f.el.querySelectorAll('.sp-count.is-over').length, 1);
+  assert.equal(await f.apply(), null);
+  assert.match(f.el.querySelector('.sp-error')!.textContent, /最多 300 字/);
   humor.value = '先怼再递台阶';
   humor.dispatch('input');
-  assert.equal(save.disabled, false);
-  save.click();
-  await flush();
-  await flush();
-  assert.equal(f.saves[0]!.template.authorCanon!.settings.humorStyle, '先怼再递台阶');
+  assert.equal((await f.apply())!.authorCanon!.settings.humorStyle, '先怼再递台阶');
 });
 
 test('说话档案: the same line as another character is blocked, a close one asks twice, an own one saves', async (t) => {
   const f = panelOf(t, {}, { others: { jojo2: { humorStyle: '先怼两句再递台阶，嘴硬心软' } } });
   const humor = f.el.querySelector('textarea[data-field="humor"]')!;
-  const save = f.el.querySelector('[data-sp="save"]')!;
   humor.value = '先怼两句，再递台阶，嘴硬心软！';
   humor.dispatch('input');
-  save.click();
-  await flush();
-  await flush();
-  assert.equal(f.saves.length, 0, 'blocked: nothing saved');
+  assert.equal(await f.apply(), null, 'blocked: nothing saved');
   assert.match(f.el.querySelector('.sp-error')!.textContent, /太像/);
   assert.match(f.el.querySelector('.sp-error')!.textContent, /角色jojo2/);
-  // a close (not identical) line: the first click warns, the second saves
+  // a close (not identical) line: the first 保存草稿 warns, the second saves
   humor.value = '先怼两句再递台阶，嘴硬心软，哼，我才不是关心你';
   humor.dispatch('input');
-  save.click();
-  await flush();
-  await flush();
-  assert.equal(f.saves.length, 0);
+  assert.equal(await f.apply(), null);
   assert.equal(f.el.querySelector('.sp-warn')!.hidden, false);
-  save.click();
-  await flush();
-  await flush();
-  assert.equal(f.saves.length, 1);
+  assert.notEqual(await f.apply(), null);
 });
 
-test('说话档案: while the form beside has unsaved changes the section is read-only', (t) => {
-  const f = panelOf(t, { dialogueExamples: EXAMPLES }, { unsaved: true });
+test('说话档案: without the right to edit the section is read-only', (t) => {
+  const f = panelOf(t, { dialogueExamples: EXAMPLES }, { canEdit: false });
   for (const box of f.el.querySelectorAll('.sp-card textarea')) assert.equal(box.disabled, true);
   assert.equal(f.el.querySelector('[data-sp="delete"]')!.disabled, true);
-  assert.match(f.el.querySelector('.sp-lock')!.textContent, /未保存/);
-  f.unsaved.value = false;
+  f.edit.value = true;
   f.made.refresh();
   assert.equal(f.el.querySelector('[data-sp="delete"]')!.disabled, false);
+});
+
+test('说话档案: samples are edited in place; 「JOJO回」 names the character; a half-written new sample is refused', async (t) => {
+  const f = panelOf(t, { dialogueExamples: EXAMPLES });
+  assert.ok(f.el.querySelectorAll('.sp-line-label').some((label) => label.textContent === 'JOJO回'));
+  f.el.querySelector('[data-situation="安慰"] [data-sp="add"]')!.click();
+  const boxes = f.el.querySelectorAll('[data-situation="安慰"] .sp-sample textarea');
+  boxes[0]!.value = '我今天好累';
+  boxes[0]!.dispatch('input');
+  assert.equal(await f.apply(), null, 'no reply yet');
+  boxes[1]!.value = '抱抱\n先去躺一会儿';
+  boxes[1]!.dispatch('input');
+  const saved = (await f.apply())!.authorCanon!.settings.dialogueExamples as unknown[];
+  assert.deepEqual(saved.at(-1), { situation: '安慰', player: '我今天好累', reply: ['抱抱', '先去躺一会儿'] });
 });
 
 test('the independence sentence names the other character and the percentage, never an id', () => {

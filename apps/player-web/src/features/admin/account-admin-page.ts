@@ -870,6 +870,10 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     status: (text: string) => {
       if (!disposed) status.textContent = text;
     },
+    // admin audit (D1): 说话档案's 删除 / 移到 say so with 撤销 (the console's toasts, made further down)
+    toast: (text: string, tone?: 'ok' | 'info' | 'warn' | 'danger', action?: { label: string; run: () => void }) => {
+      if (!disposed) toasts.show(text, tone ?? 'info', action);
+    },
     disposed: () => disposed,
   };
   // 角色工作台: a row of role pills, then the editor (one section at a time) and the paid 预演 beside it (under it on a narrow window);

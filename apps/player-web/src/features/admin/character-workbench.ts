@@ -54,6 +54,8 @@ type Host = {
   member: () => AdminMember | null;
   run: (work: () => Promise<void>) => Promise<void>;
   status: (text: string) => void;
+  /** A message with one action (撤销) — the console's toasts; without it the status line says the text. */
+  toast?: (text: string, tone?: 'ok' | 'info' | 'warn' | 'danger', action?: { label: string; run: () => void }) => void;
   disposed: () => boolean;
   /** Status-poll interval for submitted previews; tests shorten it. */
   /** Unread (new) co-creation submissions per character, shown as a badge on the character's row. */
@@ -209,6 +211,8 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     if (snap && keptBase) keeper.put({ edited: snap, base: keptBase }, Math.max(editor.changed().length, 1));
   };
   let saveCurrent: (() => Promise<boolean>) | null = null;
+  /** Shows one section of the open role (the console's section bar); null before it is drawn. */
+  let showSection: ((sectionId: string) => void) | null = null;
   let zones: Array<{ paint: () => void }> = [];
   /** The 发布 tab's summary of each slot's 选用 take follows the 声音 tab whenever it reads the slots. */
   let onTakes: ((value: Awaited<ReturnType<CharacterAdminClient['takes']>>) => void) | null = null;
@@ -283,7 +287,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
   const setDirty = () => {
     // Only a real difference counts: an event that leaves every field as it was loaded (an opened draft, a value typed back) is not
     // an unsaved change, so a clean page never asks anything when it is left.
-    if (!editor || editor.changed().length === 0) {
+    if (!editor || (editor.changed().length === 0 && !panelChanged())) {
       if (dirty) {
         dirty = false;
         keeper?.clear();
@@ -336,7 +340,15 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
   }
   const historyViews: { dispose: () => void }[] = [];
   // Part 37b: the open 说话档案 section (its read-only state follows the form's unsaved changes) and the cache of the other roles.
-  const speechPanels: { refresh: () => void; dispose?: () => void }[] = [];
+  // admin audit (D1): its edits are edits of the page — they make it dirty and are saved by the one 保存草稿 (`apply`).
+  const speechPanels: {
+    refresh: () => void;
+    dispose?: () => void;
+    changed: () => boolean;
+    apply: <T>(template: T) => Promise<T | null>;
+    saved?: () => void;
+  }[] = [];
+  const panelChanged = () => speechPanels.some((panel) => panel.changed());
   const otherRoles = othersReader(host.api);
   const clearView = () => {
     view++;
@@ -568,6 +580,16 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         host.status(characterAdminError(error) ?? '请核对资料字段。');
         return false;
       }
+      // admin audit (D1): 说话档案's edits join the form's in the same draft revision (its own checks first: lengths, independence).
+      for (const panel of speechPanels) {
+        const merged: typeof next.template | null = await panel.apply(next.template);
+        if (!merged) {
+          showSection?.('profile');
+          host.status('说话档案还不能保存，请看那一栏的提示。');
+          return false;
+        }
+        next = { ...next, template: merged };
+      }
       const role = next.template.id;
       let saved_ = false;
       await host.run(async () => {
@@ -598,6 +620,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         if (gone()) return;
         dirty = false;
         keeper?.clear();
+        for (const panel of speechPanels) panel.saved?.();
         adminConnection.forget(`workbench-save:${role}`);
         await open(saved.characterId);
         host.status(`草稿 ${saved.revision} 已保存；尚未发布。`);
@@ -831,6 +854,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     }
     if (snapshot) for (const job of snapshot.previews) mergeLive(job);
     const showing: { show: (section: string) => void } = { show: () => {} };
+    showSection = (sectionId) => showing.show(sectionId);
     editor = characterForm(
       body,
       profile,
@@ -921,9 +945,9 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
             others: otherRoles,
             nameOf: (characterId) => names.get(characterId) ?? '另一个角色',
             canEdit: () => can('edit', target),
-            unsaved: () => dirty,
+            changed: () => setDirty(),
             run: (work) => host.run(work),
-            toast: (text) => host.status(text),
+            toast: (text, tone, action) => (host.toast ? host.toast(text, tone, action) : host.status(text)),
             errorText: characterAdminError,
             disposed: gone,
             reload: () => open(target),
@@ -932,6 +956,13 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         );
         // (id 'profile', not 'speech': the form's own 说话方式 pane already is 'speech')
         sections.push({ id: 'profile', label: '说话档案', nodes: [speechNode] });
+        // admin audit (owner decision D1): 说话方式 edited the same settings; it is merged into 说话档案, so a saved character has no
+        // 说话方式 tab (its fields stay in the form, hidden and unchanged, so the form still reads the whole template).
+        const speechAt = sections.findIndex((section) => section.id === 'speech');
+        if (speechAt >= 0) {
+          for (const node of sections[speechAt]!.nodes) node.hidden = true;
+          sections.splice(speechAt, 1);
+        }
       }
       sections.push({ id: 'publish', label: '发布', nodes: publish });
       // Part 24f: 版本历史 is one more entry of the section bar, after 发布 (and before 预演).
@@ -1019,6 +1050,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     let current = '';
     const paint = () => {
       const changed = new Set(editor?.changed() ?? []);
+      if (panelChanged() || (changed.has('speech') && !dots.has('speech'))) changed.add('profile');
       for (const [section, dot] of dots) dot.hidden = !changed.has(section);
       const unsaved = Math.max(changed.size, dirty ? 1 : 0);
       state.textContent = dirty ? unsavedText(unsaved) : snapshot?.draft ? '草稿已保存' : '';
@@ -1046,7 +1078,9 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       host.onSeed?.(target, seed);
     };
     paintDirty = paint;
-    showing.show = (sectionId: string) => {
+    showing.show = (asked: string) => {
+      // admin audit (D1): a field of the former 说话方式 is shown where it now lives.
+      const sectionId = asked === 'speech' && !tabs.has('speech') && tabs.has('profile') ? 'profile' : asked;
       if (!sections.some((section) => section.id === sectionId)) return;
       const changedSection = current !== sectionId;
       current = sectionId;

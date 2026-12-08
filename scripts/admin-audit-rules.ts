@@ -177,7 +177,8 @@ export function ADMIN_AUDIT_RULES(scope: { rules?: string[] } = {}): AuditOut {
         out.boxes.push(
           `${name(f)} grows to ${Number.isFinite(cap) ? ((cap - pad) / line).toFixed(1) : 'no limit'} lines, not 10`,
         );
-      else if (!/auto|scroll/.test(cs.overflowY))
+      // (under its cap a box needs no scrollbar — fitBox hides it — so only a box whose text no longer fits must scroll)
+      else if (!/auto|scroll/.test(cs.overflowY) && f.scrollHeight > f.clientHeight + 1)
         out.boxes.push(`${name(f)} does not scroll inside itself past 10 lines`);
     }
 

@@ -55,3 +55,35 @@ No server change except read-only routes (`stats/chart-recent`, `cocreation/hand
   and 检查与上线 (预演 · 资料改动 · 发布 · 版本历史). Each character's last tab is remembered while the console is open (a reload starts at
   身份与展示, so a fresh page is always the same). `tests/components/console-24b3.test.ts`: the two tab-list assertions carry the new order
   (named exception, commented); no other assertion changed.
+
+## Phase 3 — 说话档案 is the one place for how a character speaks (owner decision D1)
+
+- 说话方式 and 说话档案 edited the same settings (`speechStyle`, `dialogueStyle`, `dialogueExamples`). A saved character now has no 说话方式 tab:
+  its fields stay in the form, hidden and unchanged, so the form still reads the whole template; a field error that points at 说话方式 opens
+  说话档案. A new character (nothing saved yet) keeps 说话方式, since 说话档案 needs a saved version.
+- 说话档案, top to bottom: 网络梗 and its 默认档位 on one row (单条设置 in a fold) → 核心卡 (four growing boxes with x / 300) → 说话样本, one
+  fold per situation with x/6 and a grey 「已满」 → 一天的安排 in a fold.
+- Each sample is edited in place: 玩家说 and 「{name}回」 (one or two lines). 移到 and 删除 sit behind the sample's 「⋯」; 「＋ 样本」 adds one
+  (hidden when the situation is full).
+- One save. There are no section saves (保存网络梗档位, 保存核心卡, 保存一天的安排 are gone). Every change is an unsaved edit of the page: the tab
+  gets its dot, the save bar says 「n 处未保存」, and the workbench's sticky 保存草稿 saves the form and 说话档案 in the same draft revision.
+  - Deviation, named: 删除 and 移到 used to save the draft at once. Now they are edits like any other, saved with 保存草稿, and the message
+    says so (「…保存草稿后生效」) with 撤销.
+  - The checks that ran on the section save still run before the save (`apply` in `speech-panel.ts`): lengths (300 per card field, 120 per
+    sample line, one or two reply lines), a full situation, and the independence check against every other character (same line: refused;
+    close line: the first 保存草稿 shows the warning, the second saves). Until they pass, 保存草稿 opens 说话档案 and saves nothing.
+  - Only this panel's settings keys are copied onto the form's template, and only when they changed; a sample left alone is written back
+    exactly as stored (an old situation such as 「随便聊聊」 stays).
+  - The panel is no longer read-only while the form has unsaved edits (they are saved together); it is read-only without the right to edit.
+- 导出 shows and hides a row, so it carries the disclosure chevron like every other disclosure (Part 24b-7b's collapsible check).
+- Tests and checks changed, each with a commented `admin-audit (owner decision D1)` note; what they assert about the saved draft is the same:
+  - `tests/components/speech-profile-37b.test.ts`: the panel tests read `apply`'s result instead of a save; one new test (edit in place,
+    「JOJO回」, a half-written sample refused); the full-situation refusal and 撤销 are asserted.
+  - `check-web-profile-37b`: 移到 / 删除 behind 「⋯」, one 保存草稿; the draft is checked for the move, the removal and the card text, and a
+    too-long card does not change the draft revision.
+  - `check-web-memes-37c1`, `check-web-cocreation-47`: open the fold, save with 保存草稿.
+  - `check-web-console-24b6`: the bar's order (phase 2's groups and this merge) and its per-tab check by name; section 8 checks the sample
+    labels in 说话档案.
+  - `check-web-admin-24b7b`: 青野's long 说话风格 items are lines of 说话习惯; the row-control checks keep their four other lists (the Alt+↓
+    one is the 其余设定 block right after); a box at its 10-line cap scrolling inside itself is not "cut" (rule T).
+  - `scripts/admin-audit-rules.ts`: a box under its cap needs no scrollbar; only one whose text no longer fits must scroll.

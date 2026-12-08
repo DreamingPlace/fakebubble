@@ -222,6 +222,8 @@ try {
   await page.locator('.mm-use .seg-button[data-seg="use"]').click();
   await wait(300);
   // a term the dictionary does not hold is refused
+  // admin audit (owner decision D1): 单条设置 is a fold under the 默认档位 row.
+  await page.locator('.mm-use .sp-fold > summary').click();
   await page.locator('.mm-use .mm-use-add input').fill('这个词不在词库里');
   await page.locator('[data-sp="meme-add"]').click();
   await page.locator('.sp-error:not([hidden])').waitFor({ timeout: 10_000 });
@@ -231,7 +233,8 @@ try {
   await page.locator('[data-sp="meme-add"]').click();
   await page.locator('.mm-use-item[data-term="摆烂"]').waitFor({ timeout: 10_000 });
   await shot('profile-memes-edited');
-  await page.locator('[data-sp="meme-save"]').click();
+  // admin audit (owner decision D1): saved with the page's one 保存草稿 (no section save).
+  await page.getByRole('button', { name: '保存草稿', exact: true }).click();
   await page.waitForFunction(() => !!document.querySelector('.mm-use'), null, { timeout: 15_000 });
   await wait(1100);
   const draft = (await json('characters/wei-guagua/detail')).draft;

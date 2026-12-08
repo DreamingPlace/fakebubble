@@ -506,21 +506,20 @@ try {
   const tabs: string[] = await page.locator('.wb-tab').allInnerTexts();
   check(
     JSON.stringify(tabs.map((t: string) => t.trim())) ===
+      // admin audit (R7 and owner decision D1): two groups — 编辑, then 检查与上线 — and 说话方式 is merged into 说话档案. Every
+      // section of the old bar is still here (Part 37b's 说话档案, Part 24f's 版本历史), in the new order.
       JSON.stringify([
         '身份与展示',
         '欢迎内容',
         '性格',
-        '说话方式',
         '经历',
-        '其余设定',
-        '声音',
-        '资料改动',
-        // Named exception (Part 37b): 说话档案 is one more section, before 发布.
         '说话档案',
-        '发布',
-        // Named exception (Part 24f): 版本历史 is one more entry of the bar, after 发布.
-        '版本历史',
+        '声音',
+        '其余设定',
         '预演',
+        '资料改动',
+        '发布',
+        '版本历史',
       ]),
     `角色工作台: the bar reads ${tabs.join(' / ')}`,
   );
@@ -539,9 +538,10 @@ try {
     await page.locator('.wb-tab').nth(i).click();
     await wait(450);
     const showing = await sectionsShowing();
-    const form = i < 7;
+    // admin audit (R7, D1): the bar's order changed, so a tab is known by its name, not its place.
+    const form = ['身份与展示', '欢迎内容', '性格', '经历', '声音', '其余设定'].includes(tabs[i]!.trim());
     // 声音 is its fieldset plus the voice material list (both are the one section).
-    const voice = i === 6;
+    const voice = tabs[i]!.trim() === '声音';
     check(
       form
         ? showing.fieldsets === 1 && showing.preview === 0 && (voice ? showing.flow <= 2 : showing.flow === 0)
@@ -1547,27 +1547,31 @@ try {
     );
   }
 
-  // 8. 说话方式: each example has a short 情境 label.
+  // 8. admin audit (owner decision D1): 说话方式 is merged into 说话档案 — each sample's two lines have a short label (玩家说 and
+  // 「{name}回」), the situation is the fold the sample is in, and 「＋ 样本」 adds one.
   await page.setViewportSize({ width: 1280, height: 800 });
   await open('characters/jojo');
-  await page.locator('.wb-tab', { hasText: '说话方式' }).click();
+  await page.locator('.wb-tab', { hasText: '说话档案' }).click();
   await wait(700);
+  await page.evaluate(() => {
+    for (const d of document.querySelectorAll('.sp-group:not([open])'))
+      (d.querySelector('summary') as HTMLElement).click();
+  });
+  await wait(400);
+  await page.locator('.sp-group[data-situation="日常闲聊"] [data-sp="add"]').click();
+  await wait(500);
   const speech = await page.evaluate(() => ({
-    // the visible label is the field's own caption, so it stays when the field is filled
-    situations: [...document.querySelectorAll('.cn-situation-lab > span')].map((el) => el.textContent ?? ''),
-    unlabelled: [...document.querySelectorAll('.cn-pair input, .cn-pair textarea')].filter(
-      (el) => !(el.closest('label')?.querySelector('span')?.textContent ?? '').trim(),
+    labels: [...document.querySelectorAll('.sp-sample .sp-line-label')].map((el) => el.textContent ?? ''),
+    unlabelled: [...document.querySelectorAll('.sp-sample textarea')].filter(
+      (el) => !(el.closest('label')?.querySelector('.sp-line-label')?.textContent ?? '').trim(),
     ).length,
   }));
   check(
-    speech.situations.length > 0 && speech.situations.every((label: string) => label === '情境'),
-    `说话方式: the situation fields are labelled ${JSON.stringify(speech.situations)} (情境)`,
+    speech.labels.length > 0 && speech.labels.every((label: string) => label === '玩家说' || /回$/.test(label)),
+    `说话档案: the sample lines are labelled ${JSON.stringify(speech.labels.slice(0, 4))} (玩家说 / …回)`,
   );
-  check(speech.unlabelled === 0, `说话方式: ${speech.unlabelled} example fields have no label`);
-  await page.locator('.cn-add', { hasText: '样例' }).first().click();
-  await wait(500);
+  check(speech.unlabelled === 0, `说话档案: ${speech.unlabelled} sample fields have no label`);
   await shot('speech-example-added-1280');
-  await page.locator('.cn-pair .cn-x').last().click();
   await page.goto('about:blank'); // the page's unsaved-changes guard would hold the next route otherwise
   await wait(300);
 
