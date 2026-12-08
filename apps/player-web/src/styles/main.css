@@ -19703,6 +19703,276 @@ button:not(
   align-items: center;
   gap: 10px;
 }
+/* ---- admin audit, phase 5: 预演. Both halves have a title; the tab's one 整理预演 sits on its own row above them; the halves stay side by
+   side at every width the console supports (there is no drawer under 1280 px any more). 多轮预演: 测试集 · 题目 · 看脚本 on one row, the
+   columns as one small grid, two checkboxes and the one paid button, then 运行记录 as a compact table (five rows, 更多). ---- */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pw-half-title {
+  margin: 0 0 var(--ad-sp-3, 12px);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ad-text);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pw-half-rehearsal > .pw-half-title {
+  margin: var(--ad-sp-3, 12px) var(--ad-sp-3, 12px) 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pw-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--ad-sp-3, 12px);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pw-tools .pw-manage {
+  margin: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ad-sp-4, 16px);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-pickrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--ad-sp-3, 12px);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-pickrow .rh-field select {
+  min-width: 132px;
+  max-width: 100%;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-script {
+  align-self: flex-end;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-script > summary {
+  min-height: 40px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-script[open] {
+  flex-basis: 100%;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-script .rh-editor {
+  margin-top: var(--ad-sp-2, 8px);
+}
+/* shut, the fold is only as wide as its summary: its script is not laid out at all (it fits itself when the fold opens) */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-script:not([open]) .rh-editor {
+  display: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-editor textarea {
+  resize: none;
+  min-height: 112px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-editor .rh-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 260px;
+  font-size: 13px;
+  color: var(--ad-muted);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-chiprow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ad-sp-2, 8px);
+}
+/* the columns: header cells tick a writer for every model, a model's name ticks its row; a cell is a small square */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-models {
+  display: block;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols tr.rh-model {
+  display: table-row;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols :is(th, td) {
+  padding: 2px 6px;
+  text-align: center;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols :is(.rh-corner, tbody th) {
+  text-align: left;
+  padding-left: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols .rh-corner {
+  color: var(--ad-muted);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols :is(.rh-colhead, button.rh-model-name) {
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ad-text);
+  font: inherit;
+  cursor: pointer;
+  transition: background calc(160ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols .rh-colhead {
+  color: var(--ad-muted);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols button.rh-model-name {
+  margin-left: -8px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout)
+  #admin-characters
+  .rh-cols
+  :is(.rh-colhead, button.rh-model-name):hover {
+  background: var(--ad-tint);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols tr[data-off="true"] {
+  opacity: 0.5;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols .rh-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols .rh-toggle:hover:not(:disabled) {
+  background: var(--ad-tint);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-box {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--ad-border-strong, #b9b2a6);
+  border-radius: 4px;
+  background: var(--ad-surface);
+  transition:
+    background calc(140ms * var(--ad-motion)) var(--ad-ease),
+    border-color calc(140ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-toggle[aria-pressed="true"] .rh-box {
+  border-color: var(--ad-primary);
+  background:
+    var(--ad-primary)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 14px no-repeat;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-settings {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ad-sp-3, 12px);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ad-sp-4, 16px);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters label.rh-opt {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ad-text);
+  cursor: pointer;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters label.rh-opt input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--ad-primary);
+}
+/* 运行记录: a header (title, 整理预演, 导出) and a compact table, one row a run */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-runbox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ad-sp-2, 8px);
+  padding-top: var(--ad-sp-4, 16px);
+  border-top: 1px solid var(--ad-line);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-runs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ad-sp-2, 8px);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-runs-title {
+  margin: 0 auto 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-runs-head :is(.rh-export, .pw-manage) {
+  margin: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-runs {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters :is(.rh-run-head, .rh-run) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 44px 56px 84px;
+  align-items: center;
+  gap: var(--ad-sp-2, 8px);
+  box-sizing: border-box;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run-head {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ad-muted);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters :is(.rh-run-wrap, .rh-run-headrow) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-top: 1px solid var(--ad-hairline);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run-headrow {
+  border-top: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  font-weight: 400;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run > :is(.rh-num, .rh-meta) {
+  white-space: nowrap;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run .rh-run-cols {
+  font-size: 12px;
+  color: var(--ad-muted);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run :is(.rh-num, .rh-meta) {
+  font-size: 12px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run .rh-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run[aria-pressed="true"] .rh-run-name {
+  font-weight: 600;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-more {
+  align-self: flex-start;
+}
 /* ---- end of the admin audit block (admin CSS goes above this line: the player blocks below name no admin selector) ---- */
 
 /* Part 15: player only. Desktop chrome/orbit and every admin selector stay unchanged. */

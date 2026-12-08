@@ -14,6 +14,7 @@ import {
 } from '../../../../../../packages/contracts/review-compare.ts';
 import type { ReviewCompareClient } from '../../../services/preview-admin-api.ts';
 import { h } from '../../cocreation/h.ts';
+import { disclosureDetails } from '../ui/disclosure.ts';
 import { openTable } from '../ui/open-table.ts';
 import { paidButton } from '../ui/paid-button.ts';
 import { statusBadge } from '../ui/status-badge.ts';
@@ -483,4 +484,24 @@ function defaultDownload(name: string, text: string, type: string) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+/**
+ * Admin audit (phase 5): 审核对比 compares the two review models, not a character, so it is a section of 模型与价格 (under 审核模型)
+ * instead of 预演. A fold that loads when it is first opened; reading needs only the 预演 grant, as before.
+ */
+export function reviewCompareSection(host: ReviewCompareHost) {
+  const node = h('details', { class: 'pw-review-section', attrs: { 'data-section': 'review-compare' } });
+  disclosureDetails(node as HTMLDetailsElement, '审核对比（V4 Pro / V4.1 Flash）');
+  const body = h('div', { class: 'pw-review-compare' });
+  node.append(body);
+  const view = reviewCompareView(body, host);
+  let opened = false;
+  node.addEventListener('toggle', () => {
+    if ((node as HTMLDetailsElement).open && !opened) {
+      opened = true;
+      void view.open();
+    }
+  });
+  return { node, dispose: () => view.dispose() };
 }

@@ -1,6 +1,7 @@
 import { h } from '../../cocreation/h.ts';
 import type { EvalItem, EvalSet, PreviewAdminClient } from '../../../services/preview-admin-api.ts';
 import { inlineConfirm } from '../ui/inline-confirm.ts';
+import { growBox } from '../ui/grow-box.ts';
 
 export const EVAL_LINE_MAX = 50;
 export const EVAL_TEXT_MAX = 4000;
@@ -64,16 +65,27 @@ export function evalSetEditor(parent: HTMLElement, host: Host) {
   let sets: EvalSet[] = [];
   let current: EvalSet | null = null;
   const list = h('div', { class: 'pw-eval-list' });
+  // Admin audit (rule T, placeholders): the name is a one-line name; the inputs grow with their lines up to ten, then scroll inside;
+  // the placeholders are examples (the format, 「输入 || 期望」, is the example itself).
   const name = h('input', {
-    attrs: { type: 'text', maxlength: '60', placeholder: '评测集名称（≤60 字）', 'aria-label': '评测集名称' },
-  });
-  const lines = h('textarea', {
     attrs: {
-      rows: '14',
-      'aria-label': '评测输入，每行一条',
-      placeholder: '每行一条输入。可在输入后用 Tab 或 “ || ” 追加期望/备注（≤300 字）。',
+      type: 'text',
+      maxlength: '60',
+      placeholder: '如 情绪测试',
+      'aria-label': '评测集名称',
+      'data-one-line': 'name',
     },
   });
+  const lines = growBox(
+    h('textarea', {
+      attrs: {
+        'aria-label': '评测输入，每行一条',
+        placeholder: '今天好累啊 || 先接住情绪',
+      },
+    }),
+    'para',
+    { multiline: true },
+  );
   const note = h('p', { class: 'admin-hint', attrs: { role: 'status' } });
   const save = h('button', { text: '保存（生成新版本）', attrs: { type: 'button' } });
   const remove = h('button', { class: 'admin-danger', text: '删除', attrs: { type: 'button' } });

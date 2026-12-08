@@ -352,6 +352,13 @@ try {
     await tab('预演').click();
     await wait(500);
     await keyboardToggles('.pw-summary', `${w} 预演 settings line`);
+    // Named exception (admin audit, phase 5): 审核对比 left 预演 for 模型与价格; the fold there, and 预演's own new fold (看脚本), are toggled
+    // by keyboard instead.
+    await keyboardToggles('details.rh-script > summary', `${w} 看脚本`);
+    await page.goto(`${f.origin}/?mode=provider-admin#/models`);
+    await page.reload();
+    await page.locator('details.pw-review-section > summary').first().waitFor({ timeout: 20_000 });
+    await wait(600);
     await keyboardToggles('details.pw-review-section > summary', `${w} 审核对比`);
     await page.goto(`${f.origin}/?mode=provider-admin#/members`);
     await page.reload();

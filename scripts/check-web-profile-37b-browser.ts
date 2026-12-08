@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { startConsoleFixture, NOW as FIXTURE_NOW } from './console-fixture-24b6.ts';
 import { quietWait } from './console-quiet.ts';
+import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } from './rehearsal-picker-ui.ts';
 
 /**
  * Part 37b in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the
@@ -346,23 +347,16 @@ try {
   await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
   await page.reload();
   await page.getByText('预演', { exact: true }).first().click();
-  await page.locator('.pw-split .pw-half-rehearsal .rh-rail .rh-pick').first().waitFor({ timeout: 20_000 });
+  // Named exception (admin audit, phase 5): 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+  await page.locator(`.pw-split .pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
   await wait(1200);
   const toggles = await page.locator('.rh-model').first().locator('.rh-toggle').allTextContents();
   // NAMED EXCEPTION (Part 37c-1): 新+档案+梗 is the fourth writer of each model (the first three are unchanged, in order).
   check(toggles.join(',') === '旧,新,新+档案,新+档案+梗', `three writers per model (${toggles})`);
-  const profileScripts = await page.evaluate(() => {
-    const kids = [...document.querySelectorAll('.rh-rail > *')];
-    const at = kids.findIndex((el) => el.tagName === 'H4' && /说话档案/.test(el.textContent ?? ''));
-    let n = 0;
-    for (const el of kids.slice(at + 1)) {
-      if (el.tagName === 'H4') break;
-      if (el.classList.contains('rh-pick')) n++;
-    }
-    return at < 0 ? -1 : n;
-  });
-  check(profileScripts === 8, `eight 档案 scripts in the rail (${profileScripts})`);
-  await page.locator('.rh-rail .rh-pick', { hasText: '调侃' }).click();
+  // Named exception (admin audit, phase 5): the 说话档案 scripts are the 题目 of the 测试集 「说话档案」, not a group of rail buttons.
+  const profileScripts = (await rehearsalTopics(page, '说话档案'))?.length ?? -1;
+  check(profileScripts === 8, `eight 档案 scripts in the 测试集 (${profileScripts})`);
+  await pickRehearsal(page, '调侃');
   await wait(500);
   // 新+档案 only
   const dsOld = page.locator('.rh-toggle[data-model="deepseek"]');

@@ -12,11 +12,10 @@ import {
   REHEARSAL_COLUMN_KEYS,
   REHEARSAL_WRITER_LABELS,
   REHEARSAL_MEMES_LABEL,
-  REHEARSAL_NET_SETS,
   REHEARSAL_PROFILE_LABEL,
-  isProfileSet,
   charLength,
   rehearsalColumnKey,
+  rehearsalColumnLabel,
   parseRehearsalColumn,
   type RehearsalCell,
   type RehearsalCounts,
@@ -33,8 +32,8 @@ import {
 import type { RehearsalAdminClient } from '../../../services/rehearsal-admin-api.ts';
 import { h } from '../../cocreation/h.ts';
 import { micros, when } from '../preview/copy.ts';
-import { disclosureDetails } from '../ui/disclosure.ts';
-import { drawer } from '../ui/drawer.ts';
+import { disclosureButton, disclosureDetails } from '../ui/disclosure.ts';
+import { fitBox, growBox } from '../ui/grow-box.ts';
 import { hoverValue } from '../ui/hover-value.ts';
 import { paidButton } from '../ui/paid-button.ts';
 import { rollNumber } from '../ui/number-roll.ts';
@@ -59,9 +58,10 @@ export type RehearsalHost = {
   run: (work: () => Promise<void>) => Promise<void>;
   toast: (text: string, tone?: 'ok' | 'info' | 'warn' | 'danger') => void;
   disposed: () => boolean;
-  modalParent: () => HTMLElement;
-  /** Part 31b: a place in the page for the view (the 预演 tab's second half, desktop). Absent = the wide drawer as before. */
-  inline?: HTMLElement;
+  /** Part 31b: the place in the page for the view (the 预演 tab's second half). Admin audit: there is no drawer any more. */
+  inline: HTMLElement;
+  /** Admin audit: the run list was repainted (the tab's one 整理预演 puts its checkboxes on the rows again). */
+  synced?: () => void;
   newId?: () => string;
   /** Part 31b (owner): 整理 of the run records. Absent = nothing of it is drawn. */
   owner?: Record<'deleteRehearsals', OwnerAdminClient['deleteRehearsals']>;
@@ -97,7 +97,7 @@ const CELL_TEXT: Record<RehearsalCell['state'], string> = {
 };
 const errorText = (code: string | null) => (code ? `代码 ${code}` : '');
 
-/** The drawer's small surface (a body, open, isOpen, dispose) on a node that lives in the page: no overlay, nothing to close. */
+/** The view's small surface (a body, open, isOpen, dispose) on a node that lives in the page: no overlay, nothing to close. */
 function inlinePanel(host: HTMLElement) {
   const body = h('div', { class: 'rh-inline' });
   host.append(body);
@@ -116,9 +116,61 @@ function inlinePanel(host: HTMLElement) {
 }
 
 /**
- * 多轮预演 (Part 35): a script of 6-20 player lines run on up to three draft models side by side. One wide panel: the scripts on
- * the left, the run settings and the paid button (one total, confirmed once) above, the conversations, counts and (for 梗与故事)
- * the hit / miss table below. Nothing here shows an id; the replies are admin test data.
+ * Admin audit (phase 5): the scripts are chosen with two menus, 测试集 then 题目. A set's group is the text of its label before
+ * 「 · 」 (「v8 · 名字」 is in v8, 「档案 · 调侃」 in 说话档案; a label without one is 基础), so a new group needs no code here. Version
+ * groups come first, newest first; then 基础, 说话档案, 网络梗, any other group, 梗与故事 and 我的脚本.
+ */
+const BASIC = '基础';
+const GROUP_NAME: Record<string, string> = { 档案: '说话档案' };
+const GROUP_ORDER = [BASIC, '档案', '网络梗'];
+const groupKeyOf = (label: string) => {
+  const at = label.indexOf(' · ');
+  return at < 0 ? BASIC : label.slice(0, at);
+};
+const topicOf = (label: string) => {
+  const at = label.indexOf(' · ');
+  return at < 0 ? label : label.slice(at + 3);
+};
+const versionOf = (group: string) => /^v(\d+)$/i.exec(group)?.[1];
+/** The last 测试集, 题目 and columns used (this browser only), so the next visit starts where the last one stopped. */
+const STORE = 'fb.admin.rehearsal';
+type Remembered = { group?: string; topic?: string; models?: string[] };
+const remembered = (): Remembered => {
+  try {
+    const raw = globalThis.localStorage?.getItem(STORE);
+    const value = raw ? (JSON.parse(raw) as unknown) : null;
+    return value && typeof value === 'object' ? (value as Remembered) : {};
+  } catch {
+    return {};
+  }
+};
+const remember = (patch: Remembered) => {
+  try {
+    globalThis.localStorage?.setItem(STORE, JSON.stringify({ ...remembered(), ...patch }));
+  } catch {
+    /* a browser that keeps nothing starts from the first set each time */
+  }
+};
+const WRITERS = [
+  ['v7', false, false],
+  ['v8', false, false],
+  ['v8', true, false],
+  ['v8', true, true],
+] as const;
+const columnKey = (
+  model: RehearsalLibrary['models'][number]['id'],
+  [writer, profile, memes]: (typeof WRITERS)[number],
+) => rehearsalColumnKey(model, writer, profile, memes);
+const writerLabel = ([writer, profile, memes]: (typeof WRITERS)[number]) =>
+  memes ? REHEARSAL_MEMES_LABEL : profile ? REHEARSAL_PROFILE_LABEL : REHEARSAL_WRITER_LABELS[writer];
+const NEW_SCRIPT = '＋ 新脚本';
+
+/**
+ * 多轮预演 (Part 35): a script of 6-20 player lines run on up to three draft models side by side. Admin audit (phase 5): the second
+ * half of the 预演 tab, top to bottom: 测试集 · 题目 · 看脚本 on one row, the columns as one small grid (a header ticks a writer for
+ * every model, a model's name ticks its row), 带关系与故事 and 评估说话方式, the one paid 运行 button with its cost; then 运行记录
+ * (整理预演 · 导出 on its header, the last five runs, 更多) and the run that is open. Nothing here shows an id; the replies are
+ * admin test data.
  */
 export function rehearsalView(host: RehearsalHost) {
   let disposed = false,
@@ -128,7 +180,7 @@ export function rehearsalView(host: RehearsalHost) {
     items: RehearsalItems = { available: false, items: [] },
     chosenItems = new Set<string>(),
     // Part 37a: the chosen COLUMNS, (model, writer) keys: `deepseek` is DeepSeek·旧, `deepseek-v8` DeepSeek·新.
-    models = new Set<string>(['deepseek']),
+    models = new Set<string>(remembered().models ?? ['deepseek']),
     withCast = false,
     judgeStyle = false,
     castTouched = false,
@@ -140,6 +192,7 @@ export function rehearsalView(host: RehearsalHost) {
     detail: RehearsalRunDetail | null = null,
     tab: 'chat' | 'counts' | 'memes' = 'chat',
     timer: unknown = null,
+    allRuns = false,
     // Part 40: what the result area shows right now, so a poll can change only what changed (see updateResult).
     painted: {
       runId: string;
@@ -148,7 +201,6 @@ export function rehearsalView(host: RehearsalHost) {
       cells: Map<string, { el: HTMLElement; sig: string }>;
       head: HTMLElement;
       pane: HTMLElement;
-      chips: HTMLElement | null;
       chipsSig: string;
       paneSig: string;
       table: HTMLElement | null;
@@ -162,18 +214,22 @@ export function rehearsalView(host: RehearsalHost) {
   const newId = host.newId ?? (() => crypto.randomUUID());
   const gone = () => disposed || host.disposed();
 
-  const panel = host.inline
-    ? inlinePanel(host.inline)
-    : drawer(host.modalParent(), { title: '多轮预演', wide: true, onClose: () => stopPoll() });
+  const panel = inlinePanel(host.inline);
   panel.body.classList.add('rh');
-  const rail = h('nav', { class: 'rh-rail', attrs: { 'aria-label': '脚本' } });
   const main = h('section', { class: 'rh-main' });
-  panel.body.append(rail, main);
+  panel.body.append(main);
   const setup = h('div', { class: 'rh-setup' });
+  // 运行记录: its header (整理预演 · 导出) stays put; the list under it is repainted when the runs change
+  const runCount = h('span', { class: 'rh-meta' });
+  const runTitle = h('h4', { class: 'rh-runs-title' }, '运行记录', runCount);
+  const runHead = h('div', { class: 'rh-runs-head', attrs: { 'data-export-anchor': '' } }, runTitle);
+  const runList = h('div', { class: 'rh-runlist' });
+  const runBox = h('section', { class: 'rh-runbox', attrs: { 'aria-label': '运行记录' } }, runHead, runList);
   const result = h('div', { class: 'rh-result' });
   const manageHost = host.owner && host.confirm ? h('div', { class: 'pw-manage rh-manage' }) : null;
-  main.append(setup);
-  // Part 57: 导出 (the lines and the scores of this character's runs). Outside `result`, which is repainted with every poll.
+  main.append(setup, runBox, result);
+  if (manageHost) runHead.append(manageHost);
+  // Part 57: 导出 (the lines and the scores of this character's runs), on the header of the list it exports; its row opens under it.
   const exportButton = host.makeExport?.(() => {
     const characterId = host.characterId();
     return characterId
@@ -190,9 +246,23 @@ export function rehearsalView(host: RehearsalHost) {
         ]
       : [];
   });
-  if (exportButton) main.append(h('div', { class: 'rh-export' }, exportButton));
-  if (manageHost) main.append(manageHost);
-  main.append(result);
+  if (exportButton) runHead.append(h('div', { class: 'rh-export' }, exportButton));
+  const targets = () =>
+    runs.flatMap((r) => {
+      const wrap = runList.querySelector<HTMLElement>(`[data-run="${r.runId}"]`);
+      return wrap && !wrap.hidden
+        ? [{ key: r.runId, el: wrap, slot: wrap, previews: 1, busy: r.status === 'running', isRun: true }]
+        : [];
+    });
+  const reloadRuns = async () => {
+    current = null;
+    detail = null;
+    const id = host.characterId();
+    if (id) runs = await host.api.list(id);
+    current = runs[0]?.runId ?? null;
+    paintResult();
+    await load();
+  };
   const manage =
     manageHost && host.owner && host.confirm
       ? previewManage(manageHost, {
@@ -202,65 +272,104 @@ export function rehearsalView(host: RehearsalHost) {
           toast: host.toast,
           disposed: gone,
           isOwner: () => host.isOwner?.() === true,
-          reload: async () => {
-            current = null;
-            detail = null;
-            await load();
-          },
-          targets: () =>
-            runs.flatMap((r) => {
-              const wrap = result.querySelector<HTMLElement>(`[data-run="${r.runId}"]`);
-              return wrap
-                ? [{ key: r.runId, el: wrap, slot: wrap, previews: 1, busy: r.status === 'running', isRun: true }]
-                : [];
-            }),
+          reload: reloadRuns,
+          targets,
         })
       : null;
-
-  // ---- the rail ---------------------------------------------------------------------------------------------------------
-  const railButton = (label: string, target: Pick, meta = '') => {
-    const b = h(
-      'button',
-      { class: 'rh-pick', attrs: { type: 'button', 'aria-pressed': String(same(pick, target)) } },
-      h('span', { text: label }),
-    );
-    if (meta) b.append(h('span', { class: 'rh-meta', text: meta }));
-    b.addEventListener('click', () => choose(target));
-    return b;
+  const syncManage = () => {
+    manage?.sync();
+    host.synced?.();
   };
-  const paintRail = () => {
-    rail.replaceChildren(h('h4', { text: '内置' }));
-    const isNet = (set: string) => (REHEARSAL_NET_SETS as readonly string[]).includes(set);
-    for (const set of (library?.sets ?? []).filter((s) => !isProfileSet(s.set) && !isNet(s.set)))
-      rail.append(railButton(set.label, { kind: 'set', set: set.set }, `${set.turns.length} 轮`));
-    if (items.available)
-      rail.append(railButton(REHEARSAL_SET_LABELS.memes, { kind: 'memes' }, `${items.items.length} 项`));
-    // Part 37b: one script per 说话档案 situation, together.
-    const profileSets = (library?.sets ?? []).filter((s) => isProfileSet(s.set));
-    if (profileSets.length) {
-      rail.append(h('h4', { text: '说话档案 · 八个情境' }));
-      for (const set of profileSets)
-        rail.append(
-          railButton(set.label.replace('档案 · ', ''), { kind: 'set', set: set.set }, `${set.turns.length} 轮`),
-        );
+
+  // ---- 测试集 · 题目 · 看脚本 -------------------------------------------------------------------------------------------------------
+  const groups = () => {
+    const keys = [...new Set((library?.sets ?? []).map((s) => groupKeyOf(s.label)))];
+    const versions = keys.filter((k) => versionOf(k)).sort((a, b) => Number(versionOf(b)) - Number(versionOf(a)));
+    const rank = (k: string) => {
+      const at = GROUP_ORDER.indexOf(k);
+      return at < 0 ? GROUP_ORDER.length : at;
+    };
+    const rest = keys.filter((k) => !versionOf(k)).sort((a, b) => rank(a) - rank(b));
+    const out = [...versions, ...rest].map((k) => ({ key: `set:${k}`, label: GROUP_NAME[k] ?? k }));
+    if (items.available) out.push({ key: 'memes', label: REHEARSAL_SET_LABELS.memes });
+    out.push({ key: 'scripts', label: `我的脚本（${library?.scripts.length ?? 0}）` });
+    return out;
+  };
+  const groupOfPick = (p: Pick): string => {
+    if (p.kind === 'memes') return 'memes';
+    if (p.kind === 'script' || p.kind === 'new') return 'scripts';
+    const label = library?.sets.find((s) => s.set === p.set)?.label ?? '';
+    return `set:${groupKeyOf(label)}`;
+  };
+  const topicValue = (p: Pick) =>
+    p.kind === 'set' ? `set:${p.set}` : p.kind === 'script' ? `script:${p.id}` : p.kind === 'new' ? 'new' : '';
+  const topics = (group: string): Array<{ value: string; text: string; pick: Pick }> => {
+    if (group === 'memes') return [];
+    if (group === 'scripts') {
+      const own = (library?.scripts ?? []).map((s) => ({
+        value: `script:${s.id}`,
+        text: `${s.name} · ${s.turns.length} 轮`,
+        pick: { kind: 'script', id: s.id } as Pick,
+      }));
+      return host.canEdit() ? [...own, { value: 'new', text: NEW_SCRIPT, pick: { kind: 'new' } }] : own;
     }
-    // Part 37c-1: four scripts of players using 2022+ internet memes, together.
-    const netSets = (library?.sets ?? []).filter((s) => isNet(s.set));
-    if (netSets.length) {
-      rail.append(h('h4', { text: '网络梗 · 四个场景' }));
-      for (const set of netSets)
-        rail.append(
-          railButton(set.label.replace('网络梗 · ', ''), { kind: 'set', set: set.set }, `${set.turns.length} 轮`),
-        );
-    }
-    rail.append(h('h4', { text: '我的脚本' }));
-    for (const s of library?.scripts ?? [])
-      rail.append(railButton(s.name, { kind: 'script', id: s.id }, `${s.turns.length} 轮`));
-    if (host.canEdit()) {
-      const add = h('button', { class: 'admin-secondary rh-add', text: '＋ 新脚本', attrs: { type: 'button' } });
-      add.addEventListener('click', () => choose({ kind: 'new' }));
-      rail.append(add);
-    }
+    return (library?.sets ?? [])
+      .filter((s) => `set:${groupKeyOf(s.label)}` === group)
+      .map((s) => ({
+        value: `set:${s.set}`,
+        text: `${topicOf(s.label)} · ${s.turns.length} 轮`,
+        pick: { kind: 'set', set: s.set } as Pick,
+      }));
+  };
+  const groupPick = h('select', { class: 'rh-group', attrs: { 'aria-label': '测试集' } });
+  const topicPick = h('select', { class: 'rh-topic', attrs: { 'aria-label': '题目' } });
+  const topicField = h('label', { class: 'admin-filter rh-field' }, h('span', { text: '题目' }), topicPick);
+  const scriptFold = h('details', { class: 'rh-script' }) as HTMLDetailsElement;
+  const scriptSummary = h('summary');
+  disclosureButton(scriptSummary, '看脚本', false);
+  const editor = h('div', { class: 'rh-editor' });
+  scriptFold.append(scriptSummary, editor);
+  scriptFold.addEventListener('toggle', () => {
+    scriptSummary.setAttribute?.('aria-expanded', String(scriptFold.open === true));
+    // a box made while its fold was shut had no width to fit to
+    if (scriptFold.open) for (const box of editor.querySelectorAll('textarea.gb')) fitBox(box as HTMLTextAreaElement);
+  });
+  const pickRow = h(
+    'div',
+    { class: 'rh-pickrow' },
+    h('label', { class: 'admin-filter rh-field' }, h('span', { text: '测试集' }), groupPick),
+    topicField,
+    scriptFold,
+  );
+  const chipsRow = h('div', { class: 'rh-chiprow' });
+  groupPick.addEventListener('change', () => {
+    const group = groupPick.value;
+    if (group === 'memes') return choose({ kind: 'memes' });
+    const first = topics(group)[0];
+    choose(first ? first.pick : { kind: 'new' });
+  });
+  topicPick.addEventListener('change', () => {
+    const hit = topics(groupPick.value).find((t) => t.value === topicPick.value);
+    if (hit) choose(hit.pick);
+  });
+  const paintPicker = () => {
+    const group = groupOfPick(pick);
+    groupPick.replaceChildren(...groups().map((g) => h('option', { text: g.label, attrs: { value: g.key } })));
+    groupPick.value = group;
+    const list = topics(group);
+    topicPick.replaceChildren(...list.map((t) => h('option', { text: t.text, attrs: { value: t.value } })));
+    if (!list.length) topicPick.append(h('option', { text: '还没有脚本', attrs: { value: '', disabled: '' } }));
+    topicPick.value = topicValue(pick);
+    topicField.hidden = group === 'memes';
+    scriptFold.hidden = pick.kind === 'memes';
+    chipsRow.hidden = pick.kind !== 'memes';
+    const writing = pick.kind === 'new' || (pick.kind === 'script' && host.canEdit());
+    disclosureButton(
+      scriptSummary,
+      writing ? (pick.kind === 'new' ? '写脚本' : '编辑脚本') : '看脚本',
+      scriptFold.open,
+    );
+    if (pick.kind === 'new') scriptFold.open = true;
   };
 
   // ---- the setup ----------------------------------------------------------------------------------------------------------
@@ -309,100 +418,133 @@ export function rehearsalView(host: RehearsalHost) {
     setTimer,
     clearTimer,
   });
-  const modelBox = h('div', { class: 'rh-models', attrs: { role: 'group', 'aria-label': '模型' } });
-  const castBox = h('button', {
-    class: 'rh-toggle',
-    text: '带关系与故事',
-    attrs: { type: 'button', 'aria-pressed': 'false' },
-  });
-  castBox.addEventListener('click', () => {
+  // 带关系与故事 and 评估说话方式 are two plain checkboxes on one row, before the one paid button.
+  const option = (text: string, key: string, tip?: string) => {
+    const input = h('input', { attrs: { type: 'checkbox', 'data-opt': key } }) as HTMLInputElement;
+    const name = h('span', { text });
+    if (tip) hoverValue(name, tip);
+    return { input, label: h('label', { class: 'rh-opt' }, input, name) };
+  };
+  const castBox = option('带关系与故事', 'cast');
+  castBox.input.addEventListener('change', () => {
     if (pick.kind === 'memes') return;
-    withCast = !withCast;
+    withCast = castBox.input.checked;
     castTouched = true;
     paintSetup();
     refreshEstimate();
   });
   // Part 37a-3: also have the judge read how each column talks (one more call per column, shown in the estimate).
-  const styleBox = h('button', {
-    class: 'rh-toggle',
-    text: '评估说话方式',
-    attrs: { type: 'button', 'aria-pressed': 'false' },
-  });
-  const styleTip = h('span', {
-    class: 'rh-sentence',
-    text: '让评审读每一列的回复：说了自己的事、主动起话题、情绪起伏。每列多一次评审调用，费用已计入。',
-  });
-  styleBox.append(styleTip);
-  styleBox.setAttribute('tabindex', '0');
-  bindTip(styleBox, styleTip, styleBox);
-  styleBox.addEventListener('click', () => {
-    judgeStyle = !judgeStyle;
-    styleBox.setAttribute('aria-pressed', String(judgeStyle));
+  const styleBox = option(
+    '评估说话方式',
+    'style',
+    '让评审读每一列的回复：说了自己的事、主动起话题、情绪起伏。每列多一次评审调用，费用已计入。',
+  );
+  styleBox.input.addEventListener('change', () => {
+    judgeStyle = styleBox.input.checked;
     refreshEstimate();
   });
-  const settings = h('div', { class: 'rh-settings' }, modelBox, castBox, styleBox, send.root);
-  const editor = h('div', { class: 'rh-editor' });
-  // The toggles are built once per library and only re-pressed afterwards, so a press animates instead of being redrawn.
+  const settings = h(
+    'div',
+    { class: 'rh-settings' },
+    h('div', { class: 'rh-opts' }, castBox.label, styleBox.label),
+    send.root,
+  );
+  // ---- the columns: one small grid -----------------------------------------------------------------------------------------
+  const modelBox = h('div', { class: 'rh-models' });
+  const usable = () => (library?.models ?? []).filter((m) => m.available);
+  const tick = (keys: string[]) => {
+    const all = keys.length > 0 && keys.every((k) => models.has(k));
+    for (const k of keys) {
+      if (all) models.delete(k);
+      else models.add(k);
+    }
+    columnsChanged();
+  };
+  const columnsChanged = () => {
+    remember({ models: [...models] });
+    paintSetup();
+    refreshEstimate();
+  };
+  // The grid is built once per library and only re-ticked afterwards, so a tick animates instead of being redrawn.
   let modelsBuiltFor: RehearsalLibrary | null = null;
   const paintModels = () => {
     if (modelsBuiltFor === library && modelBox.childElementCount > 0) {
-      for (const b of modelBox.querySelectorAll('button'))
+      for (const b of modelBox.querySelectorAll<HTMLElement>('button.rh-toggle'))
         b.setAttribute('aria-pressed', String(models.has(b.dataset.model ?? '')));
       return;
     }
     modelsBuiltFor = library;
-    modelBox.replaceChildren();
-    // One row per model with its two writers: 旧 (the writer every reply has today) and 新.
+    const head = h('tr', {}, h('th', { class: 'rh-corner', text: '模型', attrs: { scope: 'col' } }));
+    for (const w of WRITERS) {
+      const b = h('button', { class: 'rh-colhead', text: writerLabel(w), attrs: { type: 'button' } });
+      hoverValue(b, `每个模型都勾上或都去掉「${writerLabel(w)}」`);
+      b.addEventListener('click', () => tick(usable().map((m) => columnKey(m.id, w))));
+      head.append(h('th', { attrs: { scope: 'col' } }, b));
+    }
+    const body = h('tbody');
+    // One row per model: its four writers, 旧 (the writer every reply has today), 新, 新+档案 and 新+档案+梗.
     for (const m of library?.models ?? []) {
-      const group = h(
-        'div',
-        { class: 'rh-model', attrs: { role: 'group', 'aria-label': m.label } },
-        h('span', { class: 'rh-model-name', text: m.label }),
+      const keys = WRITERS.map((w) => columnKey(m.id, w));
+      const name = m.available
+        ? h('button', { class: 'rh-model-name', text: m.label, attrs: { type: 'button' } })
+        : h('span', { class: 'rh-model-name', text: m.label });
+      if (m.available) name.addEventListener('click', () => tick(keys));
+      else hoverValue(name, '此环境未配置');
+      const row = h(
+        'tr',
+        { class: 'rh-model', attrs: { 'aria-label': m.label, ...(m.available ? {} : { 'data-off': 'true' }) } },
+        h('th', { attrs: { scope: 'row' } }, name),
       );
-      for (const [writer, profile, memes] of [
-        ['v7', false, false],
-        ['v8', false, false],
-        ['v8', true, false],
-        ['v8', true, true],
-      ] as const) {
-        const key = rehearsalColumnKey(m.id, writer, profile, memes);
-        const b = h('button', {
-          class: 'rh-toggle',
-          text: memes ? REHEARSAL_MEMES_LABEL : profile ? REHEARSAL_PROFILE_LABEL : REHEARSAL_WRITER_LABELS[writer],
-          attrs: { type: 'button', 'aria-pressed': String(models.has(key)), 'data-model': key },
-        });
+      WRITERS.forEach((w, i) => {
+        const key = keys[i]!;
+        const b = h(
+          'button',
+          {
+            class: 'rh-toggle',
+            attrs: { type: 'button', 'aria-pressed': String(models.has(key)), 'data-model': key },
+          },
+          h('span', { class: 'rh-box', attrs: { 'aria-hidden': 'true' } }),
+          // the writer's name, read out with the button (the column header shows it once for the eye)
+          h('span', { class: 'rh-sr', text: writerLabel(w) }),
+        );
         b.disabled = !m.available;
-        if (!m.available) hoverValue(b, '此环境未配置');
         b.addEventListener('click', () => {
           if (models.has(key)) models.delete(key);
           else models.add(key);
-          paintSetup();
-          refreshEstimate();
+          columnsChanged();
         });
-        group.append(b);
-      }
-      modelBox.append(group);
+        row.append(h('td', {}, b));
+      });
+      body.append(row);
     }
+    modelBox.replaceChildren(h('table', { class: 'rh-cols' }, h('thead', {}, head), body));
+  };
+  const paintChips = () => {
+    const chips = h('div', { class: 'rh-chips', attrs: { role: 'group', 'aria-label': '梗与故事' } });
+    for (const it of items.items) {
+      const b = h('button', {
+        class: 'rh-chip',
+        text: it.label,
+        attrs: { type: 'button', 'aria-pressed': String(chosenItems.has(it.key)), 'data-kind': it.kind },
+      });
+      b.addEventListener('click', () => {
+        if (chosenItems.has(it.key)) chosenItems.delete(it.key);
+        else if (chosenItems.size < REHEARSAL_ITEMS_MAX) chosenItems.add(it.key);
+        paintChips();
+        paintSetup();
+        refreshEstimate();
+      });
+      chips.append(b);
+    }
+    chipsRow.replaceChildren(
+      chips,
+      h('p', { class: 'rh-note', text: `${chosenItems.size} 项 · ${chosenItems.size * 3} 轮` }),
+    );
   };
   const paintEditor = () => {
     editor.replaceChildren();
     if (pick.kind === 'memes') {
-      const chips = h('div', { class: 'rh-chips', attrs: { role: 'group', 'aria-label': '梗与故事' } });
-      for (const it of items.items) {
-        const b = h('button', {
-          class: 'rh-chip',
-          text: it.label,
-          attrs: { type: 'button', 'aria-pressed': String(chosenItems.has(it.key)), 'data-kind': it.kind },
-        });
-        b.addEventListener('click', () => {
-          if (chosenItems.has(it.key)) chosenItems.delete(it.key);
-          else if (chosenItems.size < REHEARSAL_ITEMS_MAX) chosenItems.add(it.key);
-          paintSetup();
-          refreshEstimate();
-        });
-        chips.append(b);
-      }
-      editor.append(chips, h('p', { class: 'rh-note', text: `${chosenItems.size} 项 · ${chosenItems.size * 3} 轮` }));
+      paintChips();
       return;
     }
     const saved =
@@ -410,10 +552,17 @@ export function rehearsalView(host: RehearsalHost) {
     const editable = (pick.kind === 'new' || pick.kind === 'script') && host.canEdit();
     const turns = turnsOfPick() ?? [];
     const name = h('input', {
-      attrs: { type: 'text', maxlength: '30', placeholder: '脚本名', 'aria-label': '脚本名' },
+      attrs: {
+        type: 'text',
+        maxlength: '30',
+        placeholder: '如 周末闲聊',
+        'aria-label': '脚本名',
+        'data-one-line': 'name',
+      },
     });
     name.value = saved?.name ?? '';
-    const area = h('textarea', { attrs: { rows: '8', 'aria-label': '每行一轮', placeholder: '每行一轮' } });
+    // one line a turn; it grows with the script up to ten lines, then scrolls inside itself
+    const area = growBox(h('textarea', { attrs: { 'aria-label': '脚本，一行一轮' } }), 'para', { multiline: true });
     area.value = turns.join('\n');
     area.readOnly = !editable;
     const count = h('span', { class: 'rh-count' });
@@ -437,6 +586,7 @@ export function rehearsalView(host: RehearsalHost) {
           const s = await host.api.saveScript(body);
           library = await host.api.library();
           pick = { kind: 'script', id: s.id };
+          remember({ group: 'scripts', topic: topicValue(pick) });
           host.toast('已保存', 'ok');
         } finally {
           busy = false;
@@ -460,23 +610,18 @@ export function rehearsalView(host: RehearsalHost) {
       void host.run(async () => {
         await host.api.deleteScript({ requestId: newId(), id: saved.id });
         library = await host.api.library();
-        pick = { kind: 'set', set: 'chat' };
-        render();
-        refreshEstimate();
+        const first = topics('scripts')[0];
+        choose(first ? first.pick : { kind: 'new' });
       });
     });
     copy.addEventListener('click', () => {
-      pick = { kind: 'new' };
-      render();
-      (editor.querySelector('textarea') as HTMLTextAreaElement).value = turns.join('\n');
-      check();
+      choose({ kind: 'new' });
+      const box = editor.querySelector('textarea') as HTMLTextAreaElement;
+      box.value = turns.join('\n');
+      box.dispatchEvent(new Event('input'));
     });
-    editor.append(
-      editable
-        ? name
-        : h('span', { class: 'rh-title', text: pick.kind === 'set' ? REHEARSAL_SET_LABELS[pick.set] : '' }),
-      area,
-    );
+    if (editable) editor.append(h('label', { class: 'rh-name' }, h('span', { text: '脚本名' }), name));
+    editor.append(area);
     const actions = h('div', { class: 'rh-actions' }, count);
     if (editable) actions.append(save, ...(saved ? [del] : []));
     else if (host.canEdit()) actions.append(copy);
@@ -484,14 +629,14 @@ export function rehearsalView(host: RehearsalHost) {
     check();
   };
   const paintSetup = () => {
-    if (pick.kind === 'memes' && !castTouched) withCast = true;
     if (pick.kind === 'memes') withCast = true;
-    castBox.setAttribute('aria-pressed', String(withCast));
-    castBox.disabled = pick.kind === 'memes';
+    castBox.input.checked = withCast;
+    castBox.input.disabled = pick.kind === 'memes';
+    styleBox.input.checked = judgeStyle;
     paintModels();
     send.refresh();
   };
-  setup.append(editor, settings);
+  setup.append(pickRow, chipsRow, modelBox, settings);
 
   // ---- the estimate ---------------------------------------------------------------------------------------------------------
   function refreshEstimate() {
@@ -1023,14 +1168,35 @@ export function rehearsalView(host: RehearsalHost) {
     );
     return { total, done };
   };
-  const chipsOf = () => {
-    const chips = h('div', { class: 'rh-runs', attrs: { role: 'group', 'aria-label': '运行记录' } });
-    for (const r of runs) {
+  /** The newest runs first; five show, 更多 shows the rest (they are all in the list, so 整理预演 and a count see every one). */
+  const RUNS_SHOWN = 5;
+  const statusOf = (r: RehearsalRunInfo) =>
+    statusBadge(
+      r.status === 'running' ? '进行中' : r.status === 'done' ? '完成' : '失败',
+      r.status === 'done' ? 'ok' : r.status === 'failed' ? 'danger' : 'info',
+    );
+  const paintRuns = () => {
+    runCount.textContent = runs.length ? ` ${runs.length}` : '';
+    if (!runs.length) {
+      runList.replaceChildren(h('p', { class: 'rh-empty', text: '还没有运行。' }));
+      return syncManage();
+    }
+    const list = h('div', { class: 'rh-runs', attrs: { role: 'group', 'aria-label': '运行记录' } });
+    runs.forEach((r, i) => {
+      const columns = r.models.map((k) => rehearsalColumnLabel(k)).join('、');
       const b = h(
         'button',
         { class: 'rh-run', attrs: { type: 'button', 'aria-pressed': String(r.runId === current) } },
-        h('span', { text: r.scriptName }),
-        h('span', { class: 'rh-meta', text: when(r.createdAt) }),
+        h('span', { class: 'rh-run-name', text: r.scriptName }),
+        h('span', { class: 'rh-run-cols', text: columns, attrs: { title: columns } }),
+        statusOf(r),
+        h('span', { class: 'rh-num', text: dollars(r.chargedMicros) }),
+        // this year's runs drop the year (the whole time is the hover)
+        h('span', {
+          class: 'rh-meta',
+          text: when(r.createdAt).replace(/^\d{4}-/, ''),
+          attrs: { title: when(r.createdAt) },
+        }),
       );
       b.addEventListener('click', () => {
         current = r.runId;
@@ -1041,11 +1207,42 @@ export function rehearsalView(host: RehearsalHost) {
         paintResult();
         void load();
       });
-      chips.append(h('div', { class: 'rh-run-wrap', attrs: { 'data-run': r.runId } }, b));
+      const wrap = h('div', { class: 'rh-run-wrap', attrs: { 'data-run': r.runId } }, b);
+      wrap.hidden = !allRuns && i >= RUNS_SHOWN && r.runId !== current;
+      list.append(wrap);
+    });
+    // the header row is built like a run row (the same box around the same grid), so its columns line up with the rows'
+    const head = h(
+      'div',
+      { class: 'rh-run-headrow', attrs: { 'aria-hidden': 'true' } },
+      h(
+        'div',
+        { class: 'rh-run-head' },
+        ...['测试集', '列', '状态', '花费', '时间'].map((t) => h('span', { text: t })),
+      ),
+    );
+    runList.replaceChildren(head, list);
+    const hiddenRuns = runs.length - RUNS_SHOWN;
+    if (hiddenRuns > 0) {
+      const more = h('button', {
+        class: 'admin-secondary rh-more',
+        text: allRuns ? '收起' : `更多（${hiddenRuns}）`,
+        attrs: { type: 'button' },
+      });
+      more.addEventListener('click', () => {
+        allRuns = !allRuns;
+        paintRuns();
+      });
+      runList.append(more);
     }
-    return chips;
+    syncManage();
   };
-  const chipsSigOf = () => JSON.stringify([current, runs.map((r) => [r.runId, r.scriptName, r.createdAt])]);
+  const chipsSigOf = () =>
+    JSON.stringify([
+      current,
+      allRuns,
+      runs.map((r) => [r.runId, r.scriptName, r.createdAt, r.status, r.chargedMicros]),
+    ]);
   /** Counts and the hit / miss table are replaced as one piece, and only when their numbers changed. */
   const paneTable = (d: RehearsalRunDetail) =>
     tab === 'counts' ? scrollBox(countsTable(d)) : tab === 'memes' ? scrollBox(memeTable(d)) : null;
@@ -1060,12 +1257,9 @@ export function rehearsalView(host: RehearsalHost) {
     const bar0 = scroller(),
       keep = bar0?.scrollTop ?? 0;
     result.replaceChildren();
-    const chips = chipsOf();
-    if (runs.length) result.append(chips);
-    manage?.sync();
+    paintRuns();
     if (!detail) {
       painted = null;
-      if (!runs.length) result.append(h('p', { class: 'rh-empty', text: '还没有运行。' }));
       return;
     }
     const d = detail;
@@ -1131,7 +1325,6 @@ export function rehearsalView(host: RehearsalHost) {
       cells,
       head,
       pane,
-      chips: runs.length ? chips : null,
       chipsSig: chipsSigOf(),
       paneSig: paneSigOf(d),
       table,
@@ -1148,12 +1341,8 @@ export function rehearsalView(host: RehearsalHost) {
     if (!d || !painted || painted.runId !== d.run.runId || painted.tab !== tab || painted.shape !== shapeOf(d))
       return paintResult();
     if (painted.chipsSig !== chipsSigOf()) {
-      const fresh = chipsOf();
-      if (painted.chips) painted.chips.replaceWith(fresh);
-      else result.prepend(fresh);
-      painted.chips = fresh;
+      paintRuns();
       painted.chipsSig = chipsSigOf();
-      manage?.sync();
     }
     const { total, done } = progress(d);
     const head = painted.head;
@@ -1194,12 +1383,13 @@ export function rehearsalView(host: RehearsalHost) {
 
   // ---- opening ------------------------------------------------------------------------------------------------------------------------
   function render() {
-    paintRail();
+    paintPicker();
     paintEditor();
     paintSetup();
   }
   function choose(next: Pick) {
     pick = next;
+    remember({ group: groupOfPick(next), topic: topicValue(next) });
     if (next.kind !== 'memes' && !castTouched) withCast = false;
     if (next.kind === 'memes' && chosenItems.size === 0)
       for (const it of items.items.slice(0, REHEARSAL_ITEMS_MAX)) chosenItems.add(it.key);
@@ -1220,6 +1410,18 @@ export function rehearsalView(host: RehearsalHost) {
     const usable = library.models.filter((m) => m.available).map((m) => m.id);
     models = new Set([...models].filter((m) => usable.includes(parseRehearsalColumn(m)!.model)));
     if (models.size === 0 && usable[0]) models.add(rehearsalColumnKey(usable[0], 'v7'));
+    // where the last visit stopped, else the first 题目 of the first 测试集 (the newest version group)
+    const last = remembered();
+    const all = groups().flatMap((g) =>
+      g.key === 'memes'
+        ? [{ group: g.key, value: '', pick: { kind: 'memes' } as Pick }]
+        : topics(g.key).map((t) => ({ group: g.key, ...t })),
+    );
+    const back = all.find((t) => t.group === last.group && (t.group === 'memes' || t.value === last.topic));
+    const first = back ?? all.find((t) => t.pick.kind !== 'new') ?? all[0];
+    if (first) pick = first.pick;
+    if (pick.kind === 'memes' && chosenItems.size === 0)
+      for (const it of items.items.slice(0, REHEARSAL_ITEMS_MAX)) chosenItems.add(it.key);
     current = runs[0]?.runId ?? null;
     detail = null;
     render();
@@ -1229,6 +1431,9 @@ export function rehearsalView(host: RehearsalHost) {
   }
   return {
     open: () => void open(),
+    /** Admin audit: the one 整理预演 of the 预演 tab works on these runs too. */
+    targets,
+    reload: reloadRuns,
     /** The draft or the form changed: the estimate is for something else now. */
     refresh: () => {
       if (panel.isOpen()) refreshEstimate();

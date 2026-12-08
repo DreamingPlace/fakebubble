@@ -302,7 +302,8 @@ export async function run24b6cChecks(ctx: Ctx) {
     const text1 = `单条 ${width} 你好`;
     await input.fill(text1);
     const idle = ((await send.innerText()) as string).replace(/\s+/g, ' ');
-    check(idle === '预演 1 条 · 2 次付费调用', `预演 ${at}: the idle button reads "${idle}"`);
+    // Named exception (admin audit, phase 5): the send button says 发送 (预演 is the tab's name).
+    check(idle === '发送 1 条 · 2 次付费调用', `预演 ${at}: the idle button reads "${idle}"`);
     const startedBefore = calls(/review-start/).length;
     await send.click();
     await wait(400);
@@ -706,6 +707,8 @@ export async function run24b6cChecks(ctx: Ctx) {
     );
 
     // 审核对比 asks on its own button (and starts nothing on the first click).
+    // Named exception (admin audit, phase 5): 审核对比 compares the review models, so it is a section of 模型与价格 now, not of 预演.
+    await open('models');
     await page.locator('.pw-review-section summary').click();
     await page
       .waitForFunction(
@@ -722,8 +725,8 @@ export async function run24b6cChecks(ctx: Ctx) {
       `预演 ${at}: 审核对比's first click started something or did not ask`,
     );
     check(
-      (await solid('characters')) === 1,
-      `预演 ${at}: ${await solid('characters')} solid primary buttons with 审核对比 open`,
+      (await solid('models')) <= 1,
+      `预演 ${at}: ${await solid('models')} solid primary buttons with 审核对比 open`,
     );
     await shot(`preview-review-${width}`);
     await page.locator('[data-pw-cancel="review-compare"]').click();

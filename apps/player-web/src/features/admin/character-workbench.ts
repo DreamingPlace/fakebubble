@@ -1515,9 +1515,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       head.append(
         el(
           'span',
-          waiting
-            ? `${clips.slots.length} 条声音里还有 ${waiting} 条没批准。`
-            : `${clips.slots.length} 条声音都已批准。`,
+          waiting ? `${clips.slots.length} 条声音里还有 ${waiting} 条没批准` : `${clips.slots.length} 条声音都已批准`,
         ),
       );
       if (waiting && embedded) {

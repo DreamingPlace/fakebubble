@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { quietWait, watchRequests } from './console-quiet.ts';
+import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } from './rehearsal-picker-ui.ts';
 
 /**
  * Part 35: 多轮预演 in a REAL browser, on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the
@@ -63,11 +64,11 @@ try {
     await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
     await page.reload();
     await page.getByText('预演', { exact: true }).first().click();
-    // Part 31b (named exception): from 1280 px 多轮预演 is the second half of the 预演 tab (no button, no drawer); below it is the drawer as before
-    const split = width >= 1280;
-    if (split)
-      await page.locator('.pw-split .pw-half-rehearsal .rh-rail .rh-pick').first().waitFor({ timeout: 20_000 });
-    else await page.locator('[data-pw-rehearsal]').waitFor({ timeout: 20_000 });
+    // Part 31b (named exception): from 1280 px 多轮预演 is the second half of the 预演 tab (no button, no drawer).
+    // Named exception (admin audit, phase 5): below 1280 px the two halves are in the page too (no drawer, rule: no drawers), so every
+    // width has both halves; and 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+    const split = true;
+    await page.locator(`.pw-split .pw-half-rehearsal ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
     await wait(1200);
     const at = `${width}`;
 
@@ -87,12 +88,14 @@ try {
       check(halves === 2, `${at}: the 预演 tab is two halves (${halves})`);
       check((await page.locator('[data-pw-rehearsal]').count()) === 0, `${at}: no 多轮预演 button beside the halves`);
       await shot(`preview-split-${at}`);
-    } else await page.locator('[data-pw-rehearsal]').click();
-    await page.locator('.rh-rail .rh-pick').first().waitFor({ timeout: 10_000 });
+    }
+    // Named exception (admin audit, phase 5): 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+    await page.locator(`${REHEARSAL_READY}`).first().waitFor({ timeout: 10_000 });
     await wait(900);
 
     // ---- the script editor ----
-    await page.locator('.rh-add').click();
+    // (「＋ 新脚本」 is the last 题目 of 我的脚本; the script fold opens with it)
+    await pickRehearsal(page, '＋ 新脚本');
     await page.locator('.rh-editor input[type="text"]').fill(`脚本${at}`);
     await page
       .locator('.rh-editor textarea')
@@ -102,13 +105,10 @@ try {
     await shot(`script-editor-${at}`);
     await page.locator('.rh-editor .rh-actions button', { hasText: '保存' }).click();
     await wait(900);
-    check(
-      await page.locator('.rh-rail .rh-pick', { hasText: `脚本${at}` }).count(),
-      `${at}: the saved script is in the rail`,
-    );
+    check(await hasRehearsalTopic(page, `脚本${at}`), `${at}: the saved script is a 题目 of 我的脚本`);
 
     // ---- a three-model run on 日常闲聊 ----
-    await page.locator('.rh-rail .rh-pick', { hasText: '日常闲聊' }).click();
+    await pickRehearsal(page, '日常闲聊');
     for (const id of ['gemini', 'xai']) {
       const t = page.locator(`.rh-toggle[data-model="${id}"]`);
       if ((await t.getAttribute('aria-pressed')) !== 'true') await t.click();
@@ -188,10 +188,11 @@ try {
     await shot(`counts-${at}`);
 
     // ---- 梗与故事 ----
-    await page.locator('.rh-rail .rh-pick', { hasText: '梗与故事' }).click();
+    await pickRehearsal(page, '梗与故事');
     await wait(700);
     check(
-      (await page.locator('.rh-toggle', { hasText: '带关系与故事' }).getAttribute('aria-pressed')) === 'true',
+      // Named exception (admin audit, phase 5): 带关系与故事 is a checkbox, not a toggle button.
+      await page.locator('.rh-opts input[data-opt="cast"]').isChecked(),
       `${at}: 带关系与故事 is on for 梗与故事`,
     );
     const memeSend = page.locator('[data-pw-send="rehearsal"]');
@@ -245,8 +246,9 @@ try {
   await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
   await page.reload();
   await page.getByText('预演', { exact: true }).first().click();
-  await page.locator('.pw-half-rehearsal .rh-rail .rh-pick').first().waitFor({ timeout: 20_000 });
-  await page.locator('.pw-half-rehearsal .rh-rail .rh-pick', { hasText: '日常闲聊' }).click();
+  // Named exception (admin audit, phase 5): 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+  await page.locator(`.pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
+  await pickRehearsal(page, '日常闲聊');
   const live = page.locator('.pw-half-rehearsal [data-pw-send="rehearsal"]');
   await live.waitFor();
   await page.waitForFunction(
@@ -275,8 +277,9 @@ try {
   await page.locator('.wb-card textarea:visible').first().fill('改了一点点（没保存）');
   await wait(600);
   await page.getByText('预演', { exact: true }).first().click();
-  await page.locator('.pw-half-rehearsal .rh-rail .rh-pick').first().waitFor({ timeout: 20_000 });
-  await page.locator('.pw-half-rehearsal .rh-rail .rh-pick', { hasText: '日常闲聊' }).click();
+  // Named exception (admin audit, phase 5): 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+  await page.locator(`.pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
+  await pickRehearsal(page, '日常闲聊');
   await wait(700);
   const blocked = page.locator('.pw-half-rehearsal [data-pw-send="rehearsal"]');
   check(await blocked.isDisabled(), 'an unsaved edit: the run button is off');

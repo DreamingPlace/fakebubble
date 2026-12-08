@@ -52,6 +52,7 @@ import type {
   CocreationWordingsClient,
 } from '../../services/cocreation-admin-api.ts';
 import { browserDownload, inviteTiersView } from './invite-tiers-view.ts';
+import { reviewCompareSection } from './preview/review-compare-view.ts';
 import { bindTip } from './ui/tooltip.ts';
 import { ICON_PATHS, iconTool } from './ui/icon-tool.ts';
 import { h } from '../cocreation/h.ts';
@@ -1253,7 +1254,22 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     newRequestId: () => globalThis.crypto.randomUUID(),
     disposed: () => disposed,
   });
+  // Admin audit (phase 5): 审核对比 is a section of 模型与价格 now (it was in 预演).
+  const compare = port.previews?.reviewCompare
+    ? reviewCompareSection({
+        api: port.previews.reviewCompare,
+        canStart: () =>
+          session?.member.role === 'owner' ||
+          (!!session && hasCharacterPermission(session.member.permissions, 'preview', '*')),
+        run,
+        toast: (text, tone) => toasts.show(text, tone ?? 'info'),
+        disposed: () => disposed,
+        modalParent: () => q('main'),
+        download: browserDownload,
+      })
+    : null;
   const models = modelsView(q('#admin-models'), {
+    ...(compare ? { compare: compare.node } : {}),
     load: () => (port.modelSettings ? port.modelSettings() : Promise.reject(new Error('ADMIN_MODELS_UNAVAILABLE'))),
     save: (input) =>
       port.saveModelSettings ? port.saveModelSettings(input) : Promise.reject(new Error('ADMIN_MODELS_UNAVAILABLE')),
@@ -1659,6 +1675,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     session = null;
     workbench?.dispose();
     previewBench?.dispose();
+    compare?.dispose();
     profileImporter?.dispose();
     castPage.dispose();
     toasts.dispose();

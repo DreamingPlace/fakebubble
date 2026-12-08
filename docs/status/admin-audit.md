@@ -101,7 +101,7 @@ No server change except read-only routes (`stats/chart-recent`, `cocreation/hand
 - 资料改动 (W5): the readable diff is grouped by tab (身份与展示 · 欢迎内容 · 性格 · 经历 · 说话档案 · 声音 · 其余设定). A 「有改动：」 row
   jumps to each changed group; changed groups are open, unchanged ones folded with 「没有改动」. Inner keys read as words (情境, 玩家, 回复,
   标题, 内容, 早上 …), never key names.
-- 发布 (W4): with no previews the empty picker is replaced by 「去预演」. 声音 is one sentence (「n 条声音里还有 m 条没批准。」) with
+- 发布 (W4): with no previews the empty picker is replaced by 「去预演」. 声音 is one sentence (「n 条声音里还有 m 条没批准」, a status without a full stop so ADMIN_COPY's sentence rule reads it as a value) with
   「去声音批准（m）」; the per-voice rows are under 「逐条查看」. The 「我已看过…」 tick sits beside the publish button it unlocks. 下线 / 上线 of
   a published character moved into the danger area, above 放弃草稿 and 删除角色.
 - 版本历史 (W10): inside the workbench it is a plain section, not a fold that has to be opened first.
@@ -111,3 +111,41 @@ No server change except read-only routes (`stats/chart-recent`, `cocreation/hand
   - `scripts/check-web-admin-audit-browser.ts`: opening every fold no longer clicks a fold's summary twice (its `aria-expanded` changes on
     toggle, after the second loop had already read it, so the fold shut again); `scripts/admin-audit-rules.ts` skips what sits in a shut
     `<details>` (it has a size but nobody sees it).
+
+## Phase 5 — 预演
+
+- Both halves have a title (单次预演 · 多轮预演). They are side by side at every width the console supports: under 1280 px 多轮预演 used
+  to be a wide drawer; there is no drawer any more (the console has no breakpoints besides the under-1024 notice, so they stay two
+  columns).
+- 多轮预演 setup, top to bottom:
+  - 测试集 and 题目, two menus instead of 21 rail buttons. A set's group is the text of its label before 「 · 」 (`v8 · 名字` → v8,
+    `档案 · 调侃` → 说话档案, no 「 · 」 → 基础), so a new group (a future v9) needs no code: version groups come first, newest first,
+    then 基础, 说话档案, 网络梗, any other group, 梗与故事 (its items as chips under the row) and 我的脚本（n） (with 「＋ 新脚本」).
+    The last 测试集, 题目 and columns are remembered in this browser (`fb.admin.rehearsal`); without them the first 题目 of the newest
+    version group is chosen.
+  - 看脚本 is a fold on the same row (编辑脚本 for an own script, 写脚本 for a new one, open at once). The script box grows (rule T).
+  - The columns are one grid: models are rows, the four writers (旧 · 新 · 新+档案 · 新+档案+梗) are columns. A header ticks that writer
+    for every usable model; a model's name ticks its row; a model without a key is a dimmed row with the reason on hover. Each cell is
+    still the same toggle (`.rh-toggle[data-model]`, `aria-pressed`), so what is sent is unchanged.
+  - 带关系与故事 and 评估说话方式 are two checkboxes on one row, then the one paid button (运行 · n 次调用 · $). It stays outlined: the
+    page header's 预演后发布 is the screen's one solid primary (§1), so 运行 is not made solid (a docs conflict, resolved for §1).
+- 运行记录 is a section with its header: the count and 导出 (its row opens under the header); 整理预演 is the tab's one bar (below).
+  The runs are a compact table (测试集 · 列 · 状态 · 花费 · 时间); five show, 「更多（n）」 shows the rest (all are in the page, so a
+  count or 整理预演 sees every one). No text is cut with an ellipsis: long cells wrap.
+- One 整理预演 for the tab, on its own row above the halves (`.pw-tools`). It puts its checkboxes on the single previews and on the
+  多轮预演 runs alike; a delete sends each to its own existing route (the 多轮预演 keys carry a prefix inside the page only).
+- 单次预演's send button says 发送 (发送 1 条 · 2 次付费调用); 预演 is the tab's name. 运行 n 条 and 运行评测集 are unchanged. 运行备注 and
+  评测集名称 are one-line names; the 评测集 inputs grow (rule T) and their placeholder is an example (「今天好累啊 || 先接住情绪」).
+- 审核对比 compares the review models, not the character, so it moved to 模型与价格, as a fold under 审核模型 (`reviewCompareSection`).
+  Who may read or start it is unchanged (reading needs the 预演 grant; starting needs 预演 on every character).
+- Part 44's result table (sticky 玩家 column, 208 px model columns, the pinned scrollbar) is not touched.
+- `isProfileSet` (contracts) is deleted: the rail was its only user.
+- Tests and checks changed, each with a named comment:
+  - `scripts/rehearsal-picker-ui.ts` (new): picks a script through the two menus by the name the rail button showed.
+  - `check-web-rehearsal-35`, `-part-40`, `-part-44`, `-memes-37c1`, `-profile-37b`, `-style-37a3`, `-writer-37a`: the helper instead of
+    `.rh-rail .rh-pick`; the 网络梗 / 说话档案 script counts are the 题目 of that 测试集; 带关系与故事 and 评估说话方式 are read as
+    checkboxes; writer-37a reads a pressed cell's box; rehearsal-35 at 1100 px finds both halves (no drawer).
+  - `check-web-owner-31`: the one 整理预演 bar is `.pw-tools > .pw-manage`.
+  - `check-web-review-26b`, `console-24b6c-checks`, `check-web-admin-24b7b`: 审核对比 is opened on 模型与价格; 24b7b also toggles 看脚本
+    by keyboard.
+  - `console-24b6c-checks`, `tests/components/preview-workbench.test.ts`: 「发送 1 条 · 2 次付费调用」.

@@ -629,7 +629,8 @@ test('the confirmation lapses: 取消, a changed box and Escape all go back to t
   await flush();
   const box = label(f.root, '预演输入');
   box.type_('你好');
-  assert.equal(text(sendButton(f.root)), '预演 1 条 · 2 次付费调用');
+  // admin audit (phase 5): the send button says 发送 (预演 is the tab's name)
+  assert.equal(text(sendButton(f.root)), '发送 1 条 · 2 次付费调用');
   sendButton(f.root).click();
   (f.root.querySelector('[data-pw-cancel="preview"]') as FakeElement).click();
   assert.equal(sendButton(f.root).getAttribute('data-state'), 'idle');
