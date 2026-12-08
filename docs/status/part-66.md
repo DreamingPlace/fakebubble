@@ -103,7 +103,7 @@ Rows per reply: v7 694,982 → 8,639; v8 1,089,896 → 9,696.
 | step | file | marker (version 1 + sha256) | STOP code | guard |
 |---|---|---|---|---|
 | budget totals (budget object) | `apps/server/cloudflare/web-budget-totals.ts` | `cf_web_budget_totals_schema` `a6a933a9…8981` | **`WEB_CLOUD_BUDGET_TOTALS_MISMATCH`** (own name without marker, other digest, changed DDL, totals ≠ SUM at install, a trigger's update not exactly one row) | exactly 5 names: `cf_web_budget_totals`, `_schema`, `_on_insert`, `_on_update`, `_on_delete` |
-| cost66 (business object) | `apps/server/budget/web-cost66-schema.ts` | `web_cost66_schema` `d6b0e101…a182` | **`WEB_COST66_SCHEMA_MISMATCH`** (own name without marker, other digest, changed DDL) | exactly 8 names: `web_cost66_settled`, `_attempts_state`, `_metrics_day_op`, `_guest_due`, `_cocreation_recent`, `_cocreation_status`, `_cocreation_processed`, `web_cost66_schema` |
+| cost66 (business object) | `apps/server/budget/web-cost66-schema.ts` | `web_cost66_schema` `1a396300…3875` | **`WEB_COST66_SCHEMA_MISMATCH`** (own name without marker, other digest, changed DDL) | exactly 8 names: `web_cost66_settled`, `_attempts_state`, `_metrics_day_op`, `_guest_due`, `_cocreation_recent`, `_cocreation_status`, `_cocreation_processed`, `web_cost66_schema` |
 
 Neither step uses a GLOB. `tests/web/unit/web-runtime-step-names.test.ts` gained one additive test (no existing test touched): exact names, and no other step's pattern reaches them. An older Worker ignores both steps' objects, so a rollback is safe: the totals triggers keep the table exact under any code, and the extra index and table change no answer.
 

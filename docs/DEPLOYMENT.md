@@ -501,7 +501,7 @@ node scripts/web-cloudflare-operator.ts expected-migrations
 **没有迁移。** `expected-migrations` 与 main 一字不差（最后一步 131 `a6f581dd…990a`），部署不是单向的。两个带摘要校验的运行时步骤（名字保护是各自的确切名字，不用 GLOB）：
 
 - **预算对象：`cf_web_budget_totals`**（`apps/server/cloudflare/web-budget-totals.ts`）。按供应商的已花/占用总额，由 `cf_web_budget_calls` 上的三个触发器维护（与每次写入同一事务，回滚也一致）。首次启动时用 SUM 回填一次并核对相等。标记表 `cf_web_budget_totals_schema`（版本 1 + `a6a933a959719c93d428b0d2745046467ed7a7082d5ca21d0f7940395a928981`）。**STOP 码 `WEB_CLOUD_BUDGET_TOTALS_MISMATCH`**：自己的名字存在却没有标记、摘要不同、DDL 不一致、安装时总额 ≠ SUM，或触发器更新的不是恰好一行。
-- **业务对象：`web_cost66_*`**（`apps/server/budget/web-cost66-schema.ts`）。表 `web_cost66_settled`（预算 Worker 已确认结算的共享预留，只存预留 id 的 sha256）与六个索引（`web_provider_attempts(state)`、`web_operation_metrics(day,operation_id)`、`web_guest_retention(state,expires_at)`、共创收件箱三个排序）。标记表 `web_cost66_schema`（版本 1 + `d6b0e101ef9d0b129569302774a2e67d119d3b10f18fce1e2a0b21464a5ca182`）。**STOP 码 `WEB_COST66_SCHEMA_MISMATCH`**：同上三种情况。
+- **业务对象：`web_cost66_*`**（`apps/server/budget/web-cost66-schema.ts`）。表 `web_cost66_settled`（预算 Worker 已确认结算的共享预留，只存预留 id 的 sha256）与六个索引（`web_provider_attempts(state)`、`web_operation_metrics(day,operation_id)`、`web_guest_retention(state,expires_at)`、共创收件箱三个排序）。标记表 `web_cost66_schema`（版本 1 + `1a39630073ff11e14a6f36fcf7688488f62e49d697b773b372cbc774812c3875`）。**STOP 码 `WEB_COST66_SCHEMA_MISMATCH`**：同上三种情况。
 
 **运维：** `budget-audit`（`scripts/web-cloudflare-operator.ts`）读取摘要并全量重算，逐供应商报告 `drift`（摘要 − 重算，应全为 0）；这是唯一做全量重算的路径。旧的预算 Worker 不支持时以 `WEB_OPERATOR_BUDGET_AUDIT_UNSUPPORTED` 失败。
 

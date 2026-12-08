@@ -18,7 +18,7 @@ import type { WebCloudBudget } from './web-budget.ts';
  * an UNKNOWN call is untouched (it is never retried and its reservation never released, exactly as before).
  *
  * Readers that do not need fresh numbers (owner alerts, 系统状态, inspect, the start's grant check) share `cachedSummary`, at most
- * SUMMARY_MAX_AGE_MS old. A top-up (the owner's action) drops it.
+ * SUMMARY_MAX_AGE_MS old. A top-up (the owner's action), and every reserve or settle this object makes, drops it.
  */
 export const BUDGET_BACKOFF_MIN_MS = 1_000;
 export const BUDGET_BACKOFF_MAX_MS = 300_000;
@@ -77,6 +77,12 @@ export class WebBudgetGuard implements WebBudgetStatusRPC, WebBudgetTopUpRPC {
       this.cooldownMs = BUDGET_BREAKER_COOLDOWN_MS;
       return value;
     } catch (error) {
+      // A summary the Worker answered with a refusal (e.g. NOT_INITIALIZED before the owner's setup) is not a failure of the
+      // Worker, costs it one row, and changes the moment an operator acts: it is not held back (the breaker still counts failures).
+      if (key === 'summary' && answered(error)) {
+        this.consecutive = 0;
+        throw error;
+      }
       const failures = (entry?.failures ?? 0) + 1;
       this.backoff.set(key, {
         failures,
@@ -112,11 +118,16 @@ export class WebBudgetGuard implements WebBudgetStatusRPC, WebBudgetTopUpRPC {
   read(id: string, fingerprint: string) {
     return this.call(`call:${id}`, () => this.inner.read(id, fingerprint));
   }
+  /** A reserve or settle of this object changes the totals: the cached summary is dropped (it only saves polling, never hides spend). */
   reserve(id: string, provider: Provider, fingerprint: string, micros: number) {
-    return this.call(`call:${id}`, () => this.inner.reserve(id, provider, fingerprint, micros));
+    return this.call(`call:${id}`, () => this.inner.reserve(id, provider, fingerprint, micros)).finally(() => {
+      this.cache = null;
+    });
   }
   settle(id: string, fingerprint: string, micros: number, receipt: unknown) {
-    return this.call(`call:${id}`, () => this.inner.settle(id, fingerprint, micros, receipt));
+    return this.call(`call:${id}`, () => this.inner.settle(id, fingerprint, micros, receipt)).finally(() => {
+      this.cache = null;
+    });
   }
   async topUp(requestId: string, provider: Provider, micros: number) {
     const topUp = this.inner.topUp;

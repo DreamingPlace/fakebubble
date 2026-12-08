@@ -27,7 +27,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 const SETTLED = 'web_cost66_settled';
 const MARKER = 'web_cost66_schema';
 const objects: [name: string, statement: string][] = [
-  [SETTLED, `CREATE TABLE ${SETTLED}(id_sha256 TEXT PRIMARY KEY CHECK(length(id_sha256)=64)) STRICT, WITHOUT ROWID`],
+  [SETTLED, `CREATE TABLE ${SETTLED}(id_sha256 TEXT PRIMARY KEY CHECK(length(id_sha256)=64)) STRICT`],
   ['web_cost66_attempts_state', 'CREATE INDEX web_cost66_attempts_state ON web_provider_attempts(state)'],
   ['web_cost66_metrics_day_op', 'CREATE INDEX web_cost66_metrics_day_op ON web_operation_metrics(day,operation_id)'],
   ['web_cost66_guest_due', 'CREATE INDEX web_cost66_guest_due ON web_guest_retention(state,expires_at)'],

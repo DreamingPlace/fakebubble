@@ -266,17 +266,26 @@ export class WebCloudRetention {
    *   purging (any login)            -> now + 30 s     one index probe, every time (a purge must never wait for the memo);
    *   active without a login         -> expires + grace   walk web_guest_retention(state,expires_at) to the first guest without login;
    *   active / unstarted with a login -> last_seen + 180 d walk web_player_logins(last_seen_at) to the first such guest.
-   * The last two only move days ahead (a trial, an inactivity window), so they are recomputed at most every GUEST_DUE_MEMO_MS and
-   * after every sweep that purged someone: a due time is a wake time, and a few minutes on a time days away changes nothing.
+   * The last two are recomputed after any write to the object's database and at least every GUEST_DUE_MEMO_MS (an idle alarm writes
+   * nothing, so it reads them at most every few minutes).
    */
-  private guestDueMemo: { at: number; due: number | null } | null = null;
+  private guestDueMemo: { at: number; due: number | null; writes: number | undefined } | null = null;
   private guestDue(now: number) {
     const logins = playerLoginsExist(this.store);
     const purging = this.store.get(
       `SELECT 1 FROM web_guest_retention r JOIN web_principals p ON p.id=r.principal_id AND p.world_id=r.world_id
       WHERE r.state='purging' AND p.kind='guest' LIMIT 1`,
     );
-    if (!this.guestDueMemo || now - this.guestDueMemo.at >= GUEST_DUE_MEMO_MS || now < this.guestDueMemo.at) {
+    // Valid only while nothing was written since (WebDurableStore.writes; a store without the count never memoizes): an idle alarm
+    // writes nothing and keeps it, any write (a new guest, a login, an expiry moved) recomputes it.
+    const writes = (this.store as { writes?: number }).writes;
+    if (
+      !this.guestDueMemo ||
+      writes === undefined ||
+      writes !== this.guestDueMemo.writes ||
+      now - this.guestDueMemo.at >= GUEST_DUE_MEMO_MS ||
+      now < this.guestDueMemo.at
+    ) {
       const expiring = this.store.get<{ expires_at: number }>(
         `SELECT r.expires_at FROM web_guest_retention r JOIN web_principals p ON p.id=r.principal_id AND p.world_id=r.world_id
         WHERE r.state='active' AND p.kind='guest'
@@ -294,7 +303,7 @@ export class WebCloudRetention {
         expiring ? expiring.expires_at + this.graceMs : Infinity,
         seen ? seen.last_seen_at + PLAYER_INACTIVE_MS : Infinity,
       );
-      this.guestDueMemo = { at: now, due: Number.isFinite(due) ? due : null };
+      this.guestDueMemo = { at: now, due: Number.isFinite(due) ? due : null, writes };
     }
     const memo = this.guestDueMemo.due;
     this.purging = !!purging;
