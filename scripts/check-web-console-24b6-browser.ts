@@ -873,7 +873,12 @@ try {
     });
     check(side !== null, `关系与故事 ${width}: nothing is selected on arrival (the right side is empty)`);
     if (side) {
-      check(side.width >= 400, `关系与故事 ${width}: the pair panel is ${side.width} px (≥ 400)`);
+      // Named exception (admin audit, phase 6, the owner's R14): the pair panel stays BESIDE the grid at 1280 too, so there it may be
+      // narrower (340 px or more); 400 px still holds where the content is wide enough.
+      check(
+        side.width >= (width <= 1280 ? 340 : 400),
+        `关系与故事 ${width}: the pair panel is ${side.width} px (≥ ${width <= 1280 ? 340 : 400})`,
+      );
       check(
         side.spread <= 8,
         `关系与故事 ${width}: stars, value, 0 and 未设置 are not on one line (${side.spread} px apart)`,
@@ -1470,9 +1475,13 @@ try {
     });
     check(cast.outside === 0, `关系与故事 ${width}: ${cast.outside} columns/cells are outside the grid card`);
     check(cast.overlap === 0, `关系与故事 ${width}: ${cast.overlap} headers overlap`);
-    check(cast.minCell >= 34, `关系与故事 ${width}: the smallest cell is ${cast.minCell} px (≥ 34)`);
+    // Named exception (admin audit, phase 6, the owner's R14): at 1280 the pair panel is beside the grid, so the cells share less
+    // room (28 px or more there, as the 1250 px rule already allowed); the panel is 340 px or more there, 400 elsewhere.
+    const cellMin = width <= 1280 ? 28 : 34;
+    const sideMin = width <= 1280 ? 340 : 400;
+    check(cast.minCell >= cellMin, `关系与故事 ${width}: the smallest cell is ${cast.minCell} px (≥ ${cellMin})`);
     check(
-      cast.sideWidth >= 400 && (cast.sideBelow || cast.sideBeside),
+      cast.sideWidth >= sideMin && (cast.sideBelow || cast.sideBeside),
       `关系与故事 ${width}: the pair panel is ${cast.sideWidth} px, below ${cast.sideBelow}, beside ${cast.sideBeside}`,
     );
     if (width === 1280) await shot('cast-1280-no-clipping');

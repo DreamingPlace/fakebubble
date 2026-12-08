@@ -19973,6 +19973,92 @@ button:not(
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-more {
   align-self: flex-start;
 }
+/* ---- admin audit, phase 6: 关系与故事 ---- */
+/* one save for the page, at its foot and always in view (as 角色工作台's save bar) */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ad-sp-3, 12px);
+  padding: 12px 24px;
+  border: 1px solid var(--ad-hairline);
+  border-radius: var(--ad-card-radius);
+  background: #fff;
+  box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.04);
+  animation: adPageIn var(--ad-t-open) var(--ad-ease) both;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-savebar[hidden] {
+  display: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-savestate {
+  color: var(--ad-muted);
+  font-size: 13px;
+  transition: color var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-savestate[data-state="dirty"] {
+  color: var(--ad-amber-ink);
+  font-weight: 700;
+}
+/* 显示未上线 sits in the head of the 关系 card, beside 怎么看 */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-grid-card > .cs-card-head .cs-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ad-sp-3, 12px);
+}
+/* the pair panel: 相处 has a visible label above its growing box */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-treatment {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-treatment > textarea,
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-pair-note {
+  width: 100%;
+  resize: none;
+}
+/* column names are never under 11 px (they were 10 px between 1040 and 1250 px of content) */
+/* the pair panel stays beside the grid down to about 860 px of content (1280 windows included); the grid's cells share what is left */
+@container adc (max-width: 1250px) {
+  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-head-col {
+    font-size: 11px;
+  }
+}
+@container adc (max-width: 1040px) {
+  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-main {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 380px);
+  }
+  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-main:has(> .cs-side[hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-grid-card {
+    --cell-min: 28px;
+    padding: 12px;
+  }
+  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-grid {
+    grid-template-columns: minmax(56px, max-content) repeat(var(--n, 15), minmax(28px, 1fr));
+    gap: 2px;
+  }
+  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-head-col {
+    padding: 0;
+    font-size: 11px;
+  }
+  /* with the panel beside the grid the columns are narrow: a name that does not fit wraps under itself (never cut) */
+  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-head-col .cs-head-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    line-height: 1.2;
+  }
+}
+@container adc (max-width: 860px) {
+  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---- end of the admin audit block (admin CSS goes above this line: the player blocks below name no admin selector) ---- */
 
 /* Part 15: player only. Desktop chrome/orbit and every admin selector stay unchanged. */

@@ -149,3 +149,23 @@ No server change except read-only routes (`stats/chart-recent`, `cocreation/hand
   - `check-web-review-26b`, `console-24b6c-checks`, `check-web-admin-24b7b`: 审核对比 is opened on 模型与价格; 24b7b also toggles 看脚本
     by keyboard.
   - `console-24b6c-checks`, `tests/components/preview-workbench.test.ts`: 「发送 1 条 · 2 次付费调用」.
+
+## Phase 6 — 关系与故事
+
+- Title row (C1): the status (线上 / 草稿 # / 可以发布 / n 处未保存), 版本 and the one solid 发布. 保存草稿 moved to a sticky bar at the
+  foot of the page (`.cs-savebar`), as on 角色工作台: it says 「n 处未保存」 or 「草稿已保存」. 显示未上线 moved into the head of the
+  关系 card, beside 怎么看: it filters that grid.
+- 版本 stays a popover (the owner's named exception). While the pair panel (or 他看到的) shows, the popover ends where that column starts,
+  so it covers the grid and never the panel being edited (`placeVersions`, measured when it opens).
+- Pair panel: the stars, 0 (a value: 反感) and 清除 (was 「未设置」, the state it leads to; the rating still reads 未设置). 相处 is a
+  growing box (rule T) under a visible 「相处」 label instead of a placeholder. 关系注解 grows too; its explanation is the tip of 「写什么」
+  beside the heading and its placeholder is an example (C2).
+- The pair panel stays beside the grid down to about 860 px of content, so at 1280 too (it was under the grid below 1040 px of content):
+  the panel is 340–380 px and the cells share the rest. Column names are 11 px or more and wrap under themselves instead of being cut.
+- 组合 (C3): a row is one line (组合 · 成员 · 故事). 背景, a paragraph, is in the row's detail where it is edited (round 1 proposed it
+  under the row; with 背景 up to a paragraph per group that made the table as tall as before).
+- 世界 already grows with the 10-line cap from phase 1 and scrolls inside past that.
+- Not touched: the cast import panel and 草稿记录 (cast-import-panel.ts, cast-draft-history.ts).
+- Tests and checks changed, each with a named comment: `tests/components/cast-24b2.test.ts` clicks 清除 (was 未设置);
+  `check-web-console-24b6` (Part 24b-6 pinned a 400 px panel and 34 px cells, with the panel under the grid below that) allows a
+  340 px panel and 28 px cells at 1280, where the owner's R14 keeps the panel beside the grid; 400 / 34 still hold at the wider sizes.

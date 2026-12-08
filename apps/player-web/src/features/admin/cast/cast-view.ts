@@ -199,6 +199,21 @@ export function castView(root: HTMLElement, host: CastViewHost) {
   const setVersionsOpen = (open: boolean) => {
     versionsPop.hidden = !open;
     versionsButton.setAttribute('aria-expanded', String(open));
+    if (open) placeVersions();
+  };
+  // admin audit (phase 6, the 版本 menu stays a popover by the owner's decision): it never covers the pair panel. While the side column
+  // shows, the menu ends where that column starts (it covers the grid, which is not being edited while the menu is open).
+  const placeVersions = () => {
+    versionsPop.style.right = '';
+    versionsPop.style.width = '';
+    if (side.hidden || typeof side.getBoundingClientRect !== 'function') return;
+    const wrap = versionsWrap.getBoundingClientRect();
+    const column = side.getBoundingClientRect();
+    const main = side.parentElement?.getBoundingClientRect();
+    if (!column.width || !main) return;
+    const gap = 16;
+    versionsPop.style.right = `${Math.max(0, wrap.right - column.left + gap)}px`;
+    versionsPop.style.width = `${Math.min(640, Math.max(320, column.left - gap - main.left))}px`;
   };
   versionsButton.className = `${versionsButton.className} dc`;
   versionsButton.append(disclosureChevron());
@@ -215,6 +230,10 @@ export function castView(root: HTMLElement, host: CastViewHost) {
   document.addEventListener('pointerdown', closeVersionsOutside, true);
   document.addEventListener('keydown', closeVersionsKey);
   const head = h('span', { class: 'cs-head-right' });
+  // admin audit (phase 6): ONE save, at the foot of the page and always in view (sticky), as on 角色工作台: the title row keeps the
+  // status, 版本 and the one solid 发布. The bar says how many changes wait, or that the draft is saved.
+  const saveState = h('span', { class: 'cs-savestate' });
+  const saveBar = h('footer', { class: 'cs-savebar', hidden: true }, saveState);
   const title = pageHead('关系与故事', head);
   const half = svgNode('svg', { class: 'cs-defs', width: '0', height: '0', 'aria-hidden': 'true' });
   half.append(
@@ -241,6 +260,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     frame.groups,
     frame.world,
     frame.history,
+    saveBar,
   );
   const body = [frame.grid, side, frame.groups, frame.world];
   root.append(page);
@@ -296,7 +316,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
 
   // ---- the regions that share the grid's state ---------------------------------------------------------------------
   const view = state as typeof state & GridState & StoryState;
-  const grid = castGrid(frame.grid, ctx, view);
+  const grid = castGrid(frame.grid, ctx, view, () => offlineToggle());
   const pair = pairPanel(frame.pair, ctx, view);
   const card = nameCard(frame.character, ctx, () => state.sel);
   const stories = storyPanel(frame.stories, ctx, view);
@@ -396,7 +416,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     );
   }
 
-  // ---- title row: the status line, 保存草稿 and the one solid 发布 -------------------------------------------------
+  // ---- title row: the status line, 版本 and the one solid 发布; 保存草稿 is in the sticky bar at the foot -------------------
   function paintBar() {
     head.replaceChildren();
     if (!state.doc || !state.base) return;
@@ -422,28 +442,16 @@ export function castView(root: HTMLElement, host: CastViewHost) {
       state.dirty ? h('span', { class: 'is-warn', text: changes > 0 ? unsavedText(changes) : '有没保存的修改' }) : null,
     );
     head.append(status);
-    if (state.offline.size) {
-      const toggle = h('button', {
-        class: 'cs-quiet cs-offline-toggle',
-        text: '显示未上线',
-        attrs: { type: 'button', 'aria-pressed': String(state.showOffline), 'data-offline-toggle': '' },
-      });
-      hoverValue(
-        toggle,
-        `未上线或已下线的角色（${state.offline.size} 个）：开着就在格子和选择里列出来；它们的内容不会被改动`,
-      );
-      toggle.addEventListener('click', () => {
-        state.showOffline = !state.showOffline;
-        paintAll();
-      });
-      head.append(toggle);
-    }
     head.append(versionsWrap);
+    saveBar.hidden = !canEdit();
+    saveBar.replaceChildren(saveState);
     if (canEdit()) {
+      saveState.textContent = state.dirty ? (changes > 0 ? unsavedText(changes) : '有没保存的修改') : '草稿已保存';
+      saveState.dataset.state = state.dirty ? 'dirty' : 'clean';
       const save = h('button', { class: 'cs-save', text: '保存草稿', attrs: { type: 'button' } });
       lock(save, !state.dirty);
       save.addEventListener('click', () => void saveDraft(false));
-      head.append(save);
+      saveBar.append(save);
     }
     if (canPublish()) {
       const publish = h('button', {
@@ -457,6 +465,24 @@ export function castView(root: HTMLElement, host: CastViewHost) {
       publish.addEventListener('click', () => void publishNow(next));
       head.append(publish);
     }
+  }
+  // ---- 显示未上线: in the head of the 关系 card, the grid it filters (admin audit, phase 6; it was in the title row) ----------
+  function offlineToggle() {
+    if (!state.offline.size) return null;
+    const toggle = h('button', {
+      class: 'cs-quiet cs-offline-toggle',
+      text: '显示未上线',
+      attrs: { type: 'button', 'aria-pressed': String(state.showOffline), 'data-offline-toggle': '' },
+    });
+    hoverValue(
+      toggle,
+      `未上线或已下线的角色（${state.offline.size} 个）：开着就在格子和选择里列出来；它们的内容不会被改动`,
+    );
+    toggle.addEventListener('click', () => {
+      state.showOffline = !state.showOffline;
+      paintAll();
+    });
+    return toggle;
   }
   // ---- 整页版本: the console's shared version list (history-list.ts), the same as 角色工作台 → 版本历史 --------------------
   // Latest 5, newest first, the live one marked; a row opens its detail below it; 恢复此版本 asks in the same row.
