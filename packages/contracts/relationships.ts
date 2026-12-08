@@ -1,5 +1,4 @@
 import type { RelationshipPreset } from './index.ts';
-import type { MemoryScope } from './memory.ts';
 
 /**
  * Part 35: there is no relationship setting any more (初识 / 朋友 / 亲近朋友 / 恋人 are gone from the console and from every 预演).
@@ -54,35 +53,4 @@ export interface RelationshipContext {
     corrected: boolean;
     repairable: boolean;
   }[];
-}
-export interface RelationshipJournalItem {
-  id: string;
-  kind: RelationshipEventKind;
-  summary: string;
-  basis: 'in_chat' | 'player_report';
-  at: number;
-  anchor: RelationshipProof;
-  evidence: RelationshipProof[];
-  response: RelationshipProof;
-  counted: boolean;
-  correction: { reason: string; at: number } | null;
-}
-export interface RelationshipJournalPage {
-  scope: MemoryScope;
-  items: RelationshipJournalItem[];
-  before: string | null;
-  hasMore: boolean;
-}
-export interface RelationshipCorrectionInput {
-  requestId: string;
-  expectedRevision: 0;
-  reason: string;
-}
-export interface RelationshipCorrectionReceipt {
-  scope: MemoryScope;
-  eventId: string;
-  revision: 1;
-  reason: string;
-  at: number;
-  duplicate: boolean;
 }

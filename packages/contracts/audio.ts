@@ -93,9 +93,3 @@ export interface FishAPICredit {
   credit: string;
   hasCredit: boolean;
 }
-export interface VoiceBenchmarkCase {
-  id: string;
-  text: string;
-  expression: Expression;
-  speed: number;
-}

@@ -1,15 +1,8 @@
-import type { SQLInputValue, SQLOutputValue } from 'node:sqlite';
+import type { SQLInputValue } from 'node:sqlite';
 import type { RecoveryPoint } from '../../../packages/contracts/player-api.ts';
 
 // Type-only SQL values; the business contract does not load Node's SQLite implementation.
-export type { SQLInputValue, SQLOutputValue };
-export type SQLRow = Record<string, SQLOutputValue>;
-export interface ReadDatabase {
-  prepare(sql: string): {
-    get(...params: SQLInputValue[]): SQLRow | undefined;
-    iterate(...params: SQLInputValue[]): Iterable<SQLRow>;
-  };
-}
+export type { SQLInputValue };
 export interface BusinessStore {
   readonly beta: boolean;
   readonly web?: boolean;
