@@ -43,3 +43,15 @@ No server change except read-only routes (`stats/chart-recent`, `cocreation/hand
 - Section headings in the workbench (`h4.wb-sec`, `h3.sp-title`) are 15 px / 600 dark; field labels stay 13 px grey (R5).
 - `ui/chart-math.ts` `integerAxis`: count charts (总览's replies and people) have whole-number gridlines, at least 0–4 (O1); money axes unchanged.
 - The admin audit CSS block sits just before the player-only blocks (`/* Part 15:` and the Part 25a skin), which must name no admin selector.
+
+## Phase 2 — shell and frame
+
+- G1: the navigation list is the flexible part of the nav column and ends above the 主管理员 footer; it never scrolls under it. Row height
+  follows the window's height (28 px at 800 high, 34 at 900, 38 from 1000 up; a `clamp`, because the console has no media query but the
+  narrow notice), so all 14 items fit at 1280×800 and 1440×900 without scrolling.
+- W11: the rail's 显示未上线 is an eye icon on the 64 px rail (the words did not fit); its name is the aria-label and the tip, and the
+  expanded rail still reads 「显示未上线」.
+- R7: the workbench tabs are two groups with a divider: 编辑 (身份与展示 · 欢迎内容 · 性格 · 经历 · 说话方式 · 说话档案 · 声音 · 其余设定)
+  and 检查与上线 (预演 · 资料改动 · 发布 · 版本历史). Each character's last tab is remembered while the console is open (a reload starts at
+  身份与展示, so a fresh page is always the same). `tests/components/console-24b3.test.ts`: the two tab-list assertions carry the new order
+  (named exception, commented); no other assertion changed.

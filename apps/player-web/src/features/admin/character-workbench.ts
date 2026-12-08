@@ -103,6 +103,27 @@ const previewLabel = (value: string) =>
   ] ?? value;
 // Part 24b-7: no id string in the comparison (welcome-line ids and the like are left out).
 const stringify = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(withoutIds(value), null, 2));
+/** admin audit (R7): the tab order, 编辑 first (身份与展示 … 其余设定), then 检查与上线 (预演 · 资料改动 · 发布 · 版本历史). */
+const TAB_ORDER = [
+  'identity',
+  'welcome',
+  'persona',
+  'past',
+  'speech',
+  'profile',
+  'voice',
+  'raw',
+  'preview',
+  'diff',
+  'publish',
+  'history',
+];
+const CHECK_TABS = new Set(['preview', 'diff', 'publish', 'history']);
+const tabRank = (id: string) => {
+  const at = TAB_ORDER.indexOf(id);
+  return at < 0 ? TAB_ORDER.length : at;
+};
+
 export function characterAdminError(error: unknown): string | null {
   if (error instanceof AdminFormError) return error.message;
   const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
@@ -171,6 +192,8 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
   let protectedRows: Array<{ characterId: string; node: HTMLElement }> = [];
   // The console shows one section of the editor at a time; the one showing is kept across a save of the same role.
   let lastSection: { id: string; section: string } = { id: '', section: '' };
+  // admin audit (R7): the last tab of EACH character, for as long as the console is open (a reload starts at the first tab).
+  const lastTabOf = new Map<string, string>();
   let paintDirty: (() => void) | null = null;
   // Part 59: the unsaved edits of the open role are also kept in this browser (see ui/edit-keeper.ts).
   let keeper: ReturnType<typeof editKeeper<{ edited: CharacterProfile; base: CharacterProfile }>> | null = null;
@@ -933,6 +956,21 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       if (section.nodes[0]) section.nodes[0].className = `${section.nodes[0].className} wb-first`.trim();
 
     // ---- the section bar ----
+    // admin audit (R7): two groups with a divider — 编辑 (what the draft holds), then 检查与上线 (what checks and ships it).
+    sections.sort((a, b) => tabRank(a.id) - tabRank(b.id));
+    const groupOf = (id: string) => (CHECK_TABS.has(id) ? 'check' : 'edit');
+    const groups = {
+      edit: el('div'),
+      check: el('div'),
+    };
+    for (const [key, group] of Object.entries(groups)) {
+      group.className = `wb-tab-group is-${key}`;
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', key === 'edit' ? '编辑' : '检查与上线');
+    }
+    const divider = el('i');
+    divider.className = 'wb-tab-divider';
+    divider.setAttribute('aria-hidden', 'true');
     const tabs = new Map<string, HTMLElement>(),
       dots = new Map<string, HTMLElement>();
     for (const section of sections) {
@@ -945,10 +983,13 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       dot.hidden = true;
       dot.setAttribute('aria-hidden', 'true');
       tab.addEventListener('click', () => showing.show(section.id));
-      bar.append(tab);
+      groups[groupOf(section.id)].append(tab);
       tabs.set(section.id, tab);
       dots.set(section.id, dot);
     }
+
+    bar.append(groups.edit);
+    if (groups.check.children.length) bar.append(divider, groups.check);
 
     // ---- the title row: the name alone, a status line, 预演后发布 ----
     const name = profile.presentation.displayName || target || '新角色';
@@ -1010,6 +1051,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       const changedSection = current !== sectionId;
       current = sectionId;
       lastSection = { id: target, section: sectionId };
+      if (target) lastTabOf.set(target, sectionId);
       for (const section of sections) {
         const on = section.id === sectionId;
         for (const node of section.nodes) {
@@ -1021,10 +1063,13 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       }
       paint();
     };
+    const remembered = lastTabOf.get(target);
     showing.show(
       lastSection.id === target && sections.some((section) => section.id === lastSection.section)
         ? lastSection.section
-        : sections[0]!.id,
+        : remembered && sections.some((section) => section.id === remembered)
+          ? remembered
+          : sections[0]!.id,
     );
     root.append(card);
     sync();

@@ -19427,6 +19427,54 @@ button:not(
   gap: var(--ad-sp-5, 24px);
 }
 
+/* ---- G1: the navigation list ends above the account footer (it never scrolls under it); the list scrolls inside itself if it must ---- */
+.account-admin-page:is(.admin-shell, #ad-layout) .admin-sidebar {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .admin-nav-groups {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+/* every item fits without scrolling: the row height follows the window's height (28 px at 800 high, 34 at 900, 38 from 1000 up;
+   no media query: the console has none but the narrow notice) */
+.account-admin-page:is(.admin-shell, #ad-layout) .admin-nav-item {
+  height: clamp(28px, calc(5.5dvh - 15.5px), 38px);
+  min-height: clamp(28px, calc(5.5dvh - 15.5px), 38px);
+}
+
+/* ---- W11: the rail's 显示未上线 is an icon on the 64 px rail (its words come with the expanded rail) ---- */
+.account-admin-page:is(.admin-shell, #ad-layout) .admin-pick-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  white-space: nowrap;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .admin-pick-toggle .short {
+  display: inline-flex;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .wb-roster:is(:hover, :focus-within) .admin-pick-toggle .short {
+  display: none;
+}
+
+/* ---- R7: the workbench tabs in two groups, 编辑 | 检查与上线, with a divider ---- */
+.account-admin-page:is(.admin-shell, #ad-layout) .wb-tab-group {
+  display: contents;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .wb-tab-divider {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 20px;
+  margin: 0 10px;
+  background: var(--ad-hairline);
+}
+
 /* ---- end of the admin audit block (admin CSS goes above this line: the player blocks below name no admin selector) ---- */
 
 /* Part 15: player only. Desktop chrome/orbit and every admin selector stay unchanged. */
