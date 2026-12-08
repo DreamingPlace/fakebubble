@@ -25,6 +25,7 @@ import {
   type WebBudgetStatusRPC,
   type WebBudgetTopUpRPC,
 } from '../../apps/server/cloudflare/web-budget-client.ts';
+import { WebBudgetGuard } from '../../apps/server/cloudflare/web-budget-guard.ts';
 import {
   WebCloudTextGenerator,
   webCloudEmbeddings,
@@ -172,6 +173,8 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
   private readonly publicConfig: WebPublicConfig;
   /** Owner alerts, null while ALERTS_ENABLED is off. */
   private alerts: WebAlerts | null = null;
+  /** Part 66: every budget RPC of this object goes through it (backoff per call, a breaker, a shared summary cache). */
+  private readonly budgetGuard: WebBudgetGuard;
   private human: TurnstileGate | null = null;
   private app?: WebProviderApplication;
   private services: Promise<{ execution: WebCloudExecutor; http: WebProviderHTTP }> | undefined;
@@ -207,6 +210,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       ),
       'WEB_IDENTITY_KEYS_REQUIRED',
     );
+    this.budgetGuard = new WebBudgetGuard(env.BUDGET, this.clock, (event) => console.error(JSON.stringify(event)));
     this.grantHashes = JSON.parse(env.BUDGET_GRANT_HASHES) as typeof this.grantHashes;
     ensure(
       this.grantHashes &&
@@ -285,7 +289,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
         mail: cloudAlertMailer(env.ADMIN_EMAIL, env.ADMIN_EMAIL_FROM, alertConfig.to),
         state: durableAlertState(ctx.storage as unknown as Parameters<typeof durableAlertState>[0]),
         budget: async () =>
-          (await this.env.BUDGET.summary()).map((row) => ({
+          (await this.budgetGuard.cachedSummary()).map((row) => ({
             provider: row.provider,
             allowanceMicros: row.allowanceMicros,
             spentMicros: row.spentMicros,
@@ -395,12 +399,12 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       }),
       alertDailySpendMicros: () => this.publicConfig.alerts?.dailySpendMicros ?? null,
       migrations: () => ({ active: 'r2', ...expectedWebMigrations() }),
-      budget: () => env.BUDGET.summary(),
+      budget: () => this.budgetGuard.cachedSummary(),
       retention: () => this.retention.health(),
       renewPrices: () => this.setup.renewPrices(),
-      topUp: (requestId, provider, micros) => env.BUDGET.topUp(requestId, provider, micros),
+      topUp: (requestId, provider, micros) => this.budgetGuard.topUp(requestId, provider, micros),
       // Part 54: the owner's 已按账单核对 settles the shared reservation at the amount he confirmed (the local row was just settled).
-      settleAttempt: (key) => new WebCloudBudgetClient(env.BUDGET).settleAttempt(this.store, key),
+      settleAttempt: (key) => new WebCloudBudgetClient(this.budgetGuard).settleAttempt(this.store, key),
     };
   }
   adminGrant(proof: string) {
@@ -420,7 +424,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
     return {
       instanceId: this.store.instanceId,
       setup: this.setup.status(),
-      budget: await this.budget(),
+      budget: await this.budget(true),
       // Part 17g: counts and a time only.
       retentionHealth: await this.retention.health(),
     };
@@ -430,7 +434,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
     this.operator(proof);
     let budget: WebInspectBudget;
     try {
-      budget = inspectBudget(await this.env.BUDGET.summary());
+      budget = inspectBudget(await this.budgetGuard.cachedSummary());
     } catch (error) {
       budget = { available: false, error: inspectErrorCode(error) };
     }
@@ -454,8 +458,9 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       { freeTier: this.store.publicFreeTier === true },
     );
   }
-  private async budget() {
-    const summary = await this.env.BUDGET.summary();
+  /** The grant check of start and of the operator's status (fresh=true: the operator asked now, so it reads now). */
+  private async budget(fresh = false) {
+    const summary = fresh ? await this.budgetGuard.summary() : await this.budgetGuard.cachedSummary();
     ensure(
       summary.length === 2 &&
         summary.every((row) => row.grantHash === this.grantHashes[row.provider] && row.policy === this.budgetPolicy) &&
@@ -475,7 +480,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           this.clock,
           new WebCloudTextGenerator(this.env.GENERATION),
           webCloudSpeech(this.env.GENERATION),
-          new WebCloudBudgetClient(this.env.BUDGET),
+          new WebCloudBudgetClient(this.budgetGuard),
           this.embedConfig
             ? { provider: webCloudEmbeddings(this.env.GENERATION), config: this.embedConfig }
             : undefined,
@@ -487,14 +492,14 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           this.store,
           this.clock,
           new WebCloudTextGenerator(this.env.GENERATION),
-          this.env.BUDGET,
+          this.budgetGuard,
         );
         // Part 24k-1: admin speech (生成 a 成品, 预演 试听) through the same Fish transport and budget as a live reply.
         const speech = new WebAdminSpeech(
           this.store,
           this.clock,
           webCloudSpeech(this.env.GENERATION),
-          this.env.BUDGET,
+          this.budgetGuard,
           siteVoiceModelFromEnv(this.env.FISH_VOICE_MODEL),
         );
         previews.useSpeech(speech);
@@ -508,12 +513,12 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           this.store,
           this.clock,
           webCloudDirection(this.env.GENERATION),
-          this.env.BUDGET,
+          this.budgetGuard,
         );
         previews.useDirection(direction);
         app.characterAdmin.enableDirection(direction);
         // Part 39: 整理 in the co-creation inbox: the same Worker route and shared budget, its own pinned prompt.
-        const tidy = new WebCocreationTidy(this.store, this.clock, webCloudTidy(this.env.GENERATION), this.env.BUDGET);
+        const tidy = new WebCocreationTidy(this.store, this.clock, webCloudTidy(this.env.GENERATION), this.budgetGuard);
         previews.useTidy(tidy);
         app.cocreation.enableTidy(tidy);
         // Part 39b: 生成 of the wording pool: the same Worker route and shared budget, its own pinned prompt.
@@ -521,7 +526,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           this.store,
           this.clock,
           webCloudWordings(this.env.GENERATION),
-          this.env.BUDGET,
+          this.budgetGuard,
         );
         previews.useWordingGen(wordingGen);
         app.cocreation.enableWordingGen(wordingGen);
@@ -562,10 +567,13 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
     return this.services;
   }
   /** Retention and (when enabled) the hourly alert check decide when the alarm must wake without traffic. */
-  private maintenanceDue() {
+  private maintenanceDue(): { at: number; source: string } | null {
     const retention = this.retention.nextDue();
     const alerts = this.alerts?.nextDue() ?? null;
-    return retention === null ? alerts : alerts === null ? retention : Math.min(retention, alerts);
+    if (retention === null) return alerts === null ? null : { at: alerts, source: 'alerts' };
+    return alerts !== null && alerts < retention
+      ? { at: alerts, source: 'alerts' }
+      : { at: retention, source: 'retention' };
   }
   private modelKeysAt = 0;
   /**
@@ -637,7 +645,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       console.error(JSON.stringify({ event: 'web_turn_pass_failed', ...safeError(error) }));
     }
     const next = Math.min(
-      this.maintenanceDue() ?? Infinity,
+      this.maintenanceDue()?.at ?? Infinity,
       deletion?.nextDue() ?? Infinity,
       broadcast.nextDue() ?? Infinity,
       turns.nextDue() ?? Infinity,

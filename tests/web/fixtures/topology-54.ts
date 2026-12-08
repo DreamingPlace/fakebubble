@@ -50,7 +50,7 @@ export interface Topology54 {
   install(): Promise<void>;
   configure(model: Partial<ProviderModel>): Promise<void>;
   stats(): Promise<GenerationStats>;
-  business(path: string): Promise<any>;
+  business(path: string, body?: unknown): Promise<any>;
   newPlayer(n: number): Promise<Player>;
   send(player: Player, text?: string, delivery?: 'voice' | 'text'): Promise<string>;
   poll(player: Player, operationId: string, timeoutMs: number): Promise<any>;
@@ -73,6 +73,8 @@ export async function topology54(
   t: TestContext,
   entry = 'tests/web/fixtures/cloudflare-generation-54-worker.ts',
   env: Record<string, string> = {},
+  /** Part 66: the measurement fixtures (counting budget / business entries); the default is the Part 54 graph. */
+  entries: { business?: string; budget?: string } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), 'web-54-'));
   const wav = syntheticTone(),
@@ -106,7 +108,7 @@ export async function topology54(
     },
   });
   const business = {
-    ...build('business', 'tests/web/fixtures/cloudflare-business-54-worker.ts'),
+    ...build('business', entries.business ?? 'tests/web/fixtures/cloudflare-business-54-worker.ts'),
     bindings: {
       INSTANCE_ID: '00000000-0000-4000-8000-000000000001',
       RECOVERY_EPOCH: '00000000-0000-4000-8000-000000000002',
@@ -133,7 +135,7 @@ export async function topology54(
     },
   };
   const budget = {
-    ...build('budget', 'workers/web-cloudflare/budget.ts'),
+    ...build('budget', entries.budget ?? 'workers/web-cloudflare/budget.ts'),
     bindings: {
       ACCOUNT_ID: 'a'.repeat(32),
       BUDGET_NAMESPACE_ID: 'b'.repeat(32),
@@ -241,8 +243,10 @@ export async function topology54(
       const rows = (await (await call({ action: 'generation-stats' })).json()) as string[];
       return JSON.parse(rows[0] ?? '{"calls":[],"maxInFlight":0,"opens":0,"roundTrips":0}') as GenerationStats;
     },
-    async business(path) {
-      return (await call({ action: 'business-http', path })).json();
+    async business(path, body) {
+      return (
+        await call({ action: 'business-http', path, ...(body === undefined ? {} : { method: 'POST', body }) })
+      ).json();
     },
     async newPlayer(n) {
       const ip = `198.51.${Math.floor(n / 250)}.${(n % 250) + 1}`;

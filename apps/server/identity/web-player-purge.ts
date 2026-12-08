@@ -57,8 +57,9 @@ export function guestPurgeDue(store: Pick<BusinessStore, 'get'>, now: number, gr
     ? ' AND NOT EXISTS (SELECT 1 FROM web_signup_bonus sb WHERE sb.principal_id=r.principal_id)'
     : '';
   if (!playerLoginsExist(store))
-    return { sql: `(r.state='purging' OR r.state='active' AND r.expires_at<=?${kept})`, args: [now - graceMs] };
+    return { sql: `(r.state='purging' OR r.state='active' AND r.expires_at<=?${kept})`, args: [now - graceMs], kept };
   return {
+    kept,
     sql: `(r.state='purging'
       OR r.state='active' AND r.expires_at<=?${kept}
         AND NOT EXISTS (SELECT 1 FROM web_player_logins l WHERE l.principal_id=r.principal_id)

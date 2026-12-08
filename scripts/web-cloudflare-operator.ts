@@ -20,6 +20,8 @@ const actions = [
   'inspect',
   'renew-prices',
   'budget-summary',
+  // Part 66: the summary plus the full recount of the call ledger and any drift (the only place the recount runs).
+  'budget-audit',
   'admin-grant',
   'admin-recovery-grant',
 ] as const;
@@ -47,6 +49,8 @@ interface Operator {
   /** Optional for the same reason as inspect. */
   renewPrices?(): Promise<unknown>;
   summary(): Promise<unknown>;
+  /** Optional: an older budget Worker has no recount; it fails closed with a clear code. */
+  audit?(): Promise<unknown>;
   adminGrant(): Promise<unknown>;
   adminRecoveryGrant(memberId: string): Promise<unknown>;
 }
@@ -258,6 +262,10 @@ export async function runWebOperator(prepared: Prepared, getProxy: GetProxy, con
         break;
       case 'budget-summary':
         result = await operator.summary();
+        break;
+      case 'budget-audit':
+        ensure(operator.audit, 'WEB_OPERATOR_BUDGET_AUDIT_UNSUPPORTED');
+        result = await operator.audit();
         break;
       case 'admin-grant':
         result = await operator.adminGrant();

@@ -8,6 +8,17 @@ import type { PrivateMediaObjects } from './media-objects.ts';
 import { parseWebConcurrency, parseWebDailyReplyLimit, type WebConcurrency } from '../../../config/web-concurrency.ts';
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+/**
+ * Part 66: "does this table / index / trigger exist?" - the form every runtime step and reader uses. sqlite_master has no index on
+ * name, so each such SELECT reads EVERY schema row (about 930 on a production business object): measured at ~900 000 rows read per
+ * reply, nearly all of the business object's rows read. The answer is now served from one in-memory copy of (type, name), read
+ * once and dropped whenever this store runs DDL or a transaction fails (it might have rolled DDL back). This object is the only
+ * writer of its schema (one store per object), so the copy can never miss a change made elsewhere.
+ */
+const EXISTS =
+  /^SELECT 1 FROM sqlite_master WHERE (?:type='(table|index|trigger|view)' AND )?name=(?:'([A-Za-z0-9_]+)'|\?)$/;
+const DDL = /\b(CREATE|DROP|ALTER)\s/i;
+const SCHEDULER_ROW = /^\s*UPDATE\s+web_scheduler_state\b/i;
 const versions = [...Array.from({ length: 24 }, (_, i) => i + 1), ...Array.from({ length: 32 }, (_, i) => 100 + i)];
 
 /** A separate schema113 authority. No beta namespace, filesystem, implicit seed or paid default. */
@@ -35,6 +46,10 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
   byokAdapterModels?: Readonly<Record<string, { fast: string; strong: string; review: string }>>;
   private readonly storage: DurableSQLStorage;
   private closed = false;
+  /** Part 66: name -> type of every schema object, or null until read (see EXISTS). */
+  private schemaNames: Map<string, string> | null = null;
+  /** Whether DDL ran in the current transaction (a rollback then drops the schema cache). */
+  private ddlRan = false;
   private readonly keys: { ipKey: Buffer; requestKey: Buffer } | null;
 
   constructor(
@@ -170,6 +185,24 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
     // from the hash-verified migration ledger; never pretend this is an in-memory Node DB.
     if (sql === 'PRAGMA user_version' && params.length === 0)
       return this.all<T>('SELECT max(version) AS user_version FROM cf_web_migrations');
+    const exists = EXISTS.exec(sql);
+    if (
+      exists &&
+      (exists[2] === undefined ? params.length === 1 && typeof params[0] === 'string' : params.length === 0)
+    ) {
+      this.schemaNames ??= new Map(
+        this.storage.sql
+          .exec('SELECT type,name FROM sqlite_master')
+          .toArray()
+          .map((row) => [String(row.name), String(row.type)]),
+      );
+      const type = this.schemaNames.get(exists[2] ?? (params[0] as string));
+      return (type !== undefined && (exists[1] === undefined || type === exists[1]) ? [{ 1: 1 }] : []) as T[];
+    }
+    if (DDL.test(sql)) {
+      this.schemaNames = null;
+      this.ddlRan = true;
+    }
     const bindings = params.map((value) => {
       if (typeof value === 'bigint') {
         ensure(
@@ -204,19 +237,41 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
   get<T>(sql: string, ...params: SQLInputValue[]): T | undefined {
     return this.all<T>(sql, ...params)[0];
   }
+  /**
+   * Part 66: how many statements changed rows (the scheduler's own lease row excluded). The alarm compares it before and after a
+   * pump: a pump that changed nothing made no progress (see CloudQueueAlarm). Only a count: no statement or value is kept.
+   */
+  writes = 0;
   run(sql: string, ...params: SQLInputValue[]) {
-    return this.transaction(() => {
+    const result = this.transaction(() => {
       this.all(sql, ...params);
       return this.get<{ changes: number; lastInsertRowid: number }>(
         'SELECT changes() AS changes,last_insert_rowid() AS lastInsertRowid',
       )!;
     });
+    if (result.changes > 0 && !SCHEDULER_ROW.test(sql)) this.writes++;
+    return result;
   }
   transaction<T>(work: () => T): T {
     ensure(!this.closed, 'STORE_CLOSED');
     ensure(Object.prototype.toString.call(work) !== '[object AsyncFunction]', 'ASYNC_TRANSACTION_FORBIDDEN');
     return this.storage.transactionSync(() => {
-      const result = work();
+      let result: T;
+      const writes = this.writes,
+        ddl = this.ddlRan;
+      this.ddlRan = false;
+      try {
+        result = work();
+      } catch (error) {
+        // Rolled back: nothing it wrote counts as progress.
+        this.writes = writes;
+        // A rolled-back transaction that ran DDL may have undone it: read the schema again next time (Part 66). Only then: a
+        // refused write (a constraint, a failed check) leaves the schema as it was, and re-reading it costs every schema row.
+        if (this.ddlRan) this.schemaNames = null;
+        this.ddlRan ||= ddl;
+        throw error;
+      }
+      this.ddlRan ||= ddl;
       ensure(
         !(result !== null && (typeof result === 'object' || typeof result === 'function') && 'then' in result),
         'ASYNC_TRANSACTION_FORBIDDEN',

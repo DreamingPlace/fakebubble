@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { runningStatusSql } from '../admission/web-operation-status.ts';
 import type { Clock, MessageQuote } from '../../../packages/contracts/index.ts';
 import { WEB_LIMITS } from '../../../config/web-v1.ts';
 import { DomainError, ensure, RetryAfterError } from '../../../packages/domain/errors.ts';
@@ -41,7 +42,8 @@ export interface TurnView {
   errorCode: string | null;
 }
 const REQUEST_ID = /^[A-Za-z0-9_.-]{1,128}$/;
-const BUSY = "status NOT IN ('published','cancelled','failed','unknown')";
+// Part 66: index-driven, the same rows as status NOT IN ('published','cancelled','failed','unknown').
+const BUSY = runningStatusSql();
 /** Transient refusals: the bubbles stay pending and the close is tried again. */
 const TRANSIENT = new Set(['QUEUE_FULL', 'WEB_USER_QUEUE_FULL', 'WEB_DAILY_LIMIT_REACHED']);
 export const TURN_RETRY_MS = 2_000;

@@ -42,6 +42,11 @@ export class WebBudgetObject extends DurableObject<BudgetEnvironment> {
   summary() {
     return this.ledger.summary();
   }
+  /** Part 66: the operator's recount (see WebCloudBudget.audit); reached only through WebBudgetOperatorService. */
+  audit() {
+    ensure(this.operator, 'WEB_CLOUD_BUDGET_OPERATOR_DISABLED');
+    return this.ledger.audit();
+  }
   read(id: string, fingerprint: string) {
     return this.ledger.read(id, fingerprint);
   }
@@ -91,7 +96,10 @@ interface BudgetOperatorEnvironment extends Omit<BudgetEnvironment, 'BUDGET'> {
   BUDGET: {
     idFromName(name: string): { toString(): string };
     idFromString(id: string): unknown;
-    get(id: unknown): WebBudgetStatusRPC & { initialize(grants: CloudBudgetAuthorization[]): Promise<unknown> };
+    get(id: unknown): WebBudgetStatusRPC & {
+      initialize(grants: CloudBudgetAuthorization[]): Promise<unknown>;
+      audit(): Promise<ReturnType<WebBudgetObject['audit']>>;
+    };
   };
 }
 export class WebBudgetOperatorService extends WorkerEntrypoint<BudgetOperatorEnvironment> {
@@ -110,6 +118,11 @@ export class WebBudgetOperatorService extends WorkerEntrypoint<BudgetOperatorEnv
   async summary() {
     this.enabled();
     return this.env.BUDGET.get(this.env.BUDGET.idFromString(this.env.BUDGET_OBJECT_ID)).summary();
+  }
+  /** Part 66: the operator status recount - the summary, the full SUM over every call, and any drift between them. */
+  async audit() {
+    this.enabled();
+    return this.env.BUDGET.get(this.env.BUDGET.idFromString(this.env.BUDGET_OBJECT_ID)).audit();
   }
   fetch() {
     return new Response(null, { status: 404 });

@@ -119,3 +119,24 @@ test("Part 24b-8a's history step guards its own names exactly (no GLOB at all: n
   ])
     for (const pattern of patterns) assert.ok(!name.startsWith(pattern.prefix), `${pattern.file} :: ${pattern.prefix}`);
 });
+
+test("Part 66's two steps guard their own names exactly (no GLOB), and no other step's pattern reaches them", async () => {
+  const { COST66_NAMES } = await import('../../../apps/server/budget/web-cost66-schema.ts');
+  const { BUDGET_TOTALS_NAMES } = await import('../../../apps/server/cloudflare/web-budget-totals.ts');
+  for (const [suffix, names] of [
+    ['budget/web-cost66-schema.ts', COST66_NAMES],
+    ['cloudflare/web-budget-totals.ts', BUDGET_TOTALS_NAMES],
+  ] as const) {
+    const own = [...source].find(([file]) => file.endsWith(suffix))!;
+    assert.ok(own, `the scan sees ${suffix}`);
+    assert.ok(!/GLOB|LIKE/.test(own[1].replace(/\/\*[\s\S]*?\*\//g, '')), `${suffix}: exact names, never a pattern`);
+    for (const name of names) {
+      for (const pattern of patterns)
+        assert.ok(!name.startsWith(pattern.prefix), `${pattern.file} :: ${pattern.prefix} reaches ${name}`);
+      // and nobody else creates a name of this step
+      for (const object of created.filter((c) => c.name === name))
+        assert.ok(object.file.endsWith(suffix), `${name} in ${object.file}`);
+    }
+  }
+  assert.equal(COST66_NAMES.length, 8);
+});
