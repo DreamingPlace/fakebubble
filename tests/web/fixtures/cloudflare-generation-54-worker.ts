@@ -45,6 +45,55 @@ const rand = () => {
 };
 const between = ([a, b]: [number, number]) => a + rand() * (b - a);
 
+const v8Usage = {
+  prompt_tokens: 10,
+  completion_tokens: 5,
+  total_tokens: 15,
+  prompt_cache_hit_tokens: 0,
+  prompt_cache_miss_tokens: 10,
+};
+/** Part 66: the v8 writer's two calls (as in web-writer-37a.integration.test.ts): a plain draft, then the guard's one tool call. */
+function v8Envelope(body: any, tool: string | undefined) {
+  if (tool === undefined)
+    return {
+      id: 'offline-v8-draft',
+      model: 'deepseek-v4-flash',
+      choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: '[笑着]哈哈，行啊\n今天还不错' } }],
+      usage: v8Usage,
+    };
+  const properties = body.tools[0].function.parameters.properties;
+  const answer = {
+    fixes: [],
+    mode: 'casual',
+    endsSession: false,
+    topics: [],
+    factOps: [],
+    ...(properties.sceneUpdate ? { sceneUpdate: null } : {}),
+    ...(properties.relationshipEvents ? { relationshipEvents: [] } : {}),
+  };
+  return {
+    id: 'offline-v8-guard',
+    model: 'deepseek-v4-flash',
+    choices: [
+      {
+        finish_reason: 'tool_calls',
+        message: {
+          role: 'assistant',
+          content: null,
+          tool_calls: [
+            {
+              id: 'call',
+              type: 'function',
+              function: { name: 'submit_reply_check', arguments: JSON.stringify(answer) },
+            },
+          ],
+        },
+      },
+    ],
+    usage: v8Usage,
+  };
+}
+
 class SyntheticWebSession extends WebIsolatedGenerationSession {
   private readonly input: { request?: TextGenerationRequest };
   constructor() {
@@ -54,7 +103,9 @@ class SyntheticWebSession extends WebIsolatedGenerationSession {
       async (url, init) => {
         const speech = String(url).includes('fish.audio');
         const body = JSON.parse(String(init!.body));
-        const stage = speech ? 'speech' : body.tools[0].function.name === 'submit_dialogue_draft' ? 'draft' : 'review';
+        // Part 66: a v8 (新) writer reply too: its draft is a plain call with no tool, its guard is submit_reply_check.
+        const tool: string | undefined = speech ? undefined : body.tools?.[0]?.function.name;
+        const stage = speech ? 'speech' : tool === undefined || tool === 'submit_dialogue_draft' ? 'draft' : 'review';
         const nth = (perStage[stage] = (perStage[stage] ?? 0) + 1);
         const entry = { stage, start: Date.now(), end: 0, outcome: 'open' };
         calls.push(entry);
@@ -96,6 +147,7 @@ class SyntheticWebSession extends WebIsolatedGenerationSession {
             return new Response(Uint8Array.from(syntheticTone(250)), {
               headers: { 'content-type': 'audio/wav', 'x-request-id': 'offline-speech' },
             });
+          if (tool === undefined || tool === 'submit_reply_check') return Response.json(v8Envelope(body, tool));
           return Response.json({
             ...(stage === 'draft' ? draftEnvelope(input.request!) : acceptedAuditEnvelope(input.request!)),
             id: 'offline-' + stage,

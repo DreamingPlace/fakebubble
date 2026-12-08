@@ -172,6 +172,28 @@ const HEALTH_LIST_LIMIT = 20;
 /** Candidates looked at per sweep when some of them are in backoff (so a stuck few cannot hide the rest). */
 const SCAN_PAGE = 64;
 const SCAN_PAGES = 8;
+/** Part 66: how long the guest due time read through the indexes is reused (see guestDue). */
+const GUEST_DUE_MEMO_MS = 5 * 60_000;
+/**
+ * Part 66: guestPurgeDue's candidates as a UNION of index-driven parts (disjoint: purging / active without a login / with a login),
+ * each carrying principal_id, world_id and expires_at for the caller's join and order. The bindings are guestPurgeDue's `args`.
+ */
+function guestCandidatesSql(store: Pick<WebRuntimeStore, 'get'>, kept: string) {
+  const parts = [
+    `SELECT principal_id,world_id,expires_at FROM web_guest_retention r WHERE r.state='purging'`,
+    `SELECT principal_id,world_id,expires_at FROM web_guest_retention r WHERE r.state='active' AND r.expires_at<=?${kept}${
+      playerLoginsExist(store)
+        ? ' AND NOT EXISTS (SELECT 1 FROM web_player_logins l WHERE l.principal_id=r.principal_id)'
+        : ''
+    }`,
+  ];
+  if (playerLoginsExist(store))
+    // CROSS JOIN keeps SQLite's order: the logins by last_seen_at (an index), never every guest by state (Part 66, measured).
+    parts.push(`SELECT r.principal_id,r.world_id,r.expires_at FROM web_player_logins l
+      CROSS JOIN web_guest_retention r
+      WHERE r.principal_id=l.principal_id AND l.last_seen_at<=? AND r.state IN ('unstarted','active')`);
+  return parts.join(' UNION ALL ');
+}
 
 type Retention = WebRetentionRow & { db_cleared_at: number | null };
 type ObjectIntent = {
@@ -238,19 +260,66 @@ export class WebCloudRetention {
     );
     return row;
   }
-  nextDue() {
-    // A guest with a login is due when it has been inactive for 180 days, not when its trial ends.
+  /**
+   * Part 66: when the next guest is due, read through indexes instead of a join over EVERY principal (measured: three rows read per
+   * guest ever created, on every alarm, i.e. every 30 s). The answer is the same minimum as before, split by the CASE it computed:
+   *   purging (any login)            -> now + 30 s     one index probe, every time (a purge must never wait for the memo);
+   *   active without a login         -> expires + grace   walk web_guest_retention(state,expires_at) to the first guest without login;
+   *   active / unstarted with a login -> last_seen + 180 d walk web_player_logins(last_seen_at) to the first such guest.
+   * The last two are recomputed after any write to the object's database and at least every GUEST_DUE_MEMO_MS (an idle alarm writes
+   * nothing, so it reads them at most every few minutes).
+   */
+  private guestDueMemo: { at: number; due: number | null; writes: number | undefined } | null = null;
+  private guestDue(now: number) {
     const logins = playerLoginsExist(this.store);
-    const row = this.store.get<{ due: number | null }>(
-      `SELECT min(CASE WHEN r.state='purging' THEN ?
-        ${logins ? 'WHEN l.principal_id IS NOT NULL THEN l.last_seen_at+?' : ''}
-        ELSE r.expires_at+${this.graceMs} END) due
-      FROM web_guest_retention r JOIN web_principals p ON p.id=r.principal_id AND p.world_id=r.world_id
-      ${logins ? 'LEFT JOIN web_player_logins l ON l.principal_id=r.principal_id' : ''}
-      WHERE p.kind='guest' AND (r.state IN ('active','purging')${logins ? " OR r.state='unstarted' AND l.principal_id IS NOT NULL" : ''})`,
-      this.clock.now() + 30_000,
-      ...(logins ? [PLAYER_INACTIVE_MS] : []),
+    const purging = this.store.get(
+      `SELECT 1 FROM web_guest_retention r JOIN web_principals p ON p.id=r.principal_id AND p.world_id=r.world_id
+      WHERE r.state='purging' AND p.kind='guest' LIMIT 1`,
     );
+    // Valid only while nothing was written since (WebDurableStore.writes; a store without the count never memoizes): an idle alarm
+    // writes nothing and keeps it, any write (a new guest, a login, an expiry moved) recomputes it.
+    const writes = (this.store as { writes?: number }).writes;
+    if (
+      !this.guestDueMemo ||
+      writes === undefined ||
+      writes !== this.guestDueMemo.writes ||
+      now - this.guestDueMemo.at >= GUEST_DUE_MEMO_MS ||
+      now < this.guestDueMemo.at
+    ) {
+      const expiring = this.store.get<{ expires_at: number }>(
+        `SELECT r.expires_at FROM web_guest_retention r JOIN web_principals p ON p.id=r.principal_id AND p.world_id=r.world_id
+        WHERE r.state='active' AND p.kind='guest'
+        ${logins ? 'AND NOT EXISTS (SELECT 1 FROM web_player_logins l WHERE l.principal_id=r.principal_id)' : ''}
+        ORDER BY r.expires_at LIMIT 1`,
+      );
+      const seen = logins
+        ? this.store.get<{ last_seen_at: number }>(
+            `SELECT l.last_seen_at FROM web_player_logins l CROSS JOIN web_guest_retention r CROSS JOIN web_principals p
+            WHERE r.principal_id=l.principal_id AND p.id=r.principal_id AND p.world_id=r.world_id
+              AND r.state IN ('active','unstarted') AND p.kind='guest' ORDER BY l.last_seen_at LIMIT 1`,
+          )
+        : undefined;
+      const due = Math.min(
+        expiring ? expiring.expires_at + this.graceMs : Infinity,
+        seen ? seen.last_seen_at + PLAYER_INACTIVE_MS : Infinity,
+      );
+      this.guestDueMemo = { at: now, due: Number.isFinite(due) ? due : null, writes };
+    }
+    const memo = this.guestDueMemo.due;
+    this.purging = !!purging;
+    const due = purging ? (memo === null ? now + 30_000 : Math.min(now + 30_000, memo)) : memo;
+    // Part 66, the stuck source: a guest whose purge keeps failing is left alone by the sweep until its backoff ends, but its due
+    // time stays in the past - and the alarm, which never waits less than 1 s, ran every second for ever (3 600 sweeps an hour,
+    // each reading the candidates and finding only backed-off guests). When the last sweep found nothing but backed-off guests, the
+    // guests are due at the earliest end of a backoff; anything new that the sweep could do clears it (see sweep).
+    return due !== null && this.retryAfter > now ? Math.max(due, this.retryAfter) : due;
+  }
+  /** Whether the last look saw a purge in progress (a sweep always resumes it; the 30 s is only the alarm's wake). */
+  private purging = false;
+  /** Part 66: the earliest backoff end when the last sweep could try nobody (0 = no such wait). */
+  private retryAfter = 0;
+  nextDue() {
+    const row = { due: this.guestDue(this.clock.now()) };
     // Part 19: the anonymous review archive's rows expire on their own clock.
     const archive = nextReviewArchiveExpiry(this.store);
     const due = row?.due == null ? archive : archive === null ? row.due : Math.min(row.due, archive);
@@ -350,7 +419,9 @@ export class WebCloudRetention {
     } catch (error) {
       this.lastError ??= safeCode(error);
     }
-    const names = this.schemaNames();
+    // Part 66: the schema's table names are only needed to describe a failure; read them then, not on every sweep (939 rows).
+    let schema: ReadonlySet<string> | null = null;
+    const names = () => (schema ??= this.schemaNames());
     // A broken ledger must never stop a purge: the worst case is that nothing is backed off.
     const ledger = await this.memory.load().catch(emptyLedger);
     let dirty = false;
@@ -360,7 +431,7 @@ export class WebCloudRetention {
     >();
     const stuck = new Set<string>();
     const note = (error: unknown, principalId: string | null) => {
-      const found = this.failure(error, principalId, names);
+      const found = this.failure(error, principalId, names());
       this.lastError ??= found.code;
       const key = JSON.stringify([
         found.code,
@@ -404,12 +475,16 @@ export class WebCloudRetention {
     const due = guestPurgeDue(this.store, now, this.graceMs);
     const rows: { principal_id: string }[] = [];
     let backedOff = 0;
-    for (let page = 0; page < SCAN_PAGES && rows.length < limit; page++) {
+    // Part 66: nobody is due and nobody is waiting on a retry: no candidate query at all (the idle alarm's case).
+    const guestDue = this.guestDue(now);
+    const idle = !this.purging && (guestDue === null || guestDue > now) && Object.keys(ledger.failures).length === 0;
+    for (let page = 0; !idle && page < SCAN_PAGES && rows.length < limit; page++) {
+      // Part 66: the same candidates as `due.sql`, but each part read through its own index (state, expires_at / last_seen_at)
+      // and only then joined to its principal, instead of joining every principal ever created first.
       const found = this.store.all<{ principal_id: string }>(
-        `SELECT r.principal_id FROM web_guest_retention r
-        JOIN web_principals p ON p.id=r.principal_id AND p.world_id=r.world_id
-        WHERE p.kind='guest'
-        AND ${due.sql} ORDER BY r.expires_at,r.principal_id LIMIT ? OFFSET ?`,
+        `SELECT x.principal_id FROM (${guestCandidatesSql(this.store, due.kept)}) x
+        JOIN web_principals p ON p.id=x.principal_id AND p.world_id=x.world_id
+        WHERE p.kind='guest' ORDER BY x.expires_at,x.principal_id LIMIT ? OFFSET ?`,
         ...due.args,
         SCAN_PAGE,
         page * SCAN_PAGE,
@@ -436,12 +511,21 @@ export class WebCloudRetention {
         failed++;
         stuck.add(principal_id);
         const previous = ledger.failures[principal_id];
-        ledger.failures[principal_id] = [(previous?.[0] ?? 0) + 1, this.clock.now(), this.detail(error, names)];
+        ledger.failures[principal_id] = [(previous?.[0] ?? 0) + 1, this.clock.now(), this.detail(error, names())];
         dirty = true;
         note(error, principal_id);
       }
     }
     if (dirty) await this.memory.save(ledger).catch(() => {});
+    if (rows.length) this.guestDueMemo = null;
+    // Part 66: nobody could be purged (each due guest is in backoff or failed again), and the scan saw every candidate: wait for
+    // the first backoff to end instead of a due time that is already past (see guestDue).
+    this.retryAfter = 0;
+    if (rows.length === failed && (failed > 0 || backedOff > 0) && rows.length < limit) {
+      let earliest = Infinity;
+      for (const [count, at] of Object.values(ledger.failures)) earliest = Math.min(earliest, at + backoffDelay(count));
+      if (Number.isFinite(earliest)) this.retryAfter = Math.max(earliest, this.clock.now() + 1_000);
+    }
     // Most 4 reports per sweep, the most frequent cause first: a tail full of one repeated line helps nobody.
     for (const group of [...groups.values()].sort((a, b) => b.count - a.count).slice(0, 4))
       this.report?.({ ...group.report, failed: group.count, stuck: stuck.size, backedOff } as RetentionReport);

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { openStatusSql } from './web-operation-status.ts';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { emptySession } from '../../../packages/domain/schedule.ts';
 import { DomainError, ensure, RetryAfterError } from '../../../packages/domain/errors.ts';
@@ -264,12 +265,12 @@ export class WebAdmission {
       }
       const pending = this.store.get<{ count: number }>(
         `SELECT count(*) count FROM web_operations
-        WHERE principal_id=? AND status NOT IN ('published','cancelled','failed')`,
+        WHERE principal_id=? AND ${openStatusSql()}`,
         principal.id,
       )!.count;
       ensure(pending < WEB_LIMITS.maxPrincipalPending, 'WEB_USER_QUEUE_FULL');
       const global = this.store.get<{ count: number }>(`SELECT count(*) count FROM web_operations
-        WHERE status NOT IN ('published','cancelled','failed')`)!.count;
+        WHERE ${openStatusSql()}`)!.count;
       ensure(global < webConcurrency(this.store).maxGlobalReservedOperations, 'QUEUE_FULL');
 
       // Part 36: a dry run stops here, after every read-only decision and before the first write.

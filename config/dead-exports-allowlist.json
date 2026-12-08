@@ -109,6 +109,16 @@
       "file": "apps/server/admission/web-model-settings.ts",
       "names": ["probeModelKeys"],
       "reason": "Part 64: the business object now calls probeModelAvailability (the same probe plus the BYOK rehearsal answer); probeModelKeys is its unchanged projection, kept with its pinned test (web-model-settings.integration)."
+    },
+    {
+      "file": "apps/server/cloudflare/web-executor.ts",
+      "names": ["webProviderNextDue"],
+      "reason": "Part 66: production reads the same due time with its source name (webProviderNextDueSource); this number-only form is the contract the rate-limit, alarm and requeue tests assert, and it is defined as the source form's time."
+    },
+    {
+      "file": "apps/server/admission/web-operation-status.ts",
+      "names": ["FINAL_OPERATION_STATUSES"],
+      "reason": "Part 66: the other half of the split of web_operations.status; tests/web/unit/web-operation-status-66.test.ts checks open + final against the stored CHECK, which is what makes `status IN (open)` the same rows as `NOT IN (final)`."
     }
   ]
 }
