@@ -157,7 +157,6 @@ export function speechPanel(parent: HTMLElement, deps: SpeechPanelDeps) {
       'data-one-line': 'name',
     },
   });
-  hoverValue(useTerm, '要和词库里的原词一样');
   const useLevelPick = h('select', { attrs: { 'aria-label': '档位' } });
   for (const id of MEME_LEVELS) useLevelPick.append(h('option', { text: MEME_LEVEL_LABELS[id], attrs: { value: id } }));
   const useAdd = h('button', {
@@ -326,7 +325,6 @@ export function speechPanel(parent: HTMLElement, deps: SpeechPanelDeps) {
       'one',
       { multiline: true },
     );
-    hoverValue(reply, '一到两句，每句一行');
     reply.value = sample.reply.join('\n');
     lockables.push(player, reply);
     player.addEventListener('input', () => {
@@ -633,7 +631,7 @@ export function speechPanel(parent: HTMLElement, deps: SpeechPanelDeps) {
     memeSection,
     hoverValue(h('h3', { class: 'sp-title', text: '核心卡' }), '没写的栏目，就用角色现有的设定。'),
     card,
-    h('h3', { class: 'sp-title', text: '说话样本' }),
+    hoverValue(h('h3', { class: 'sp-title', text: '说话样本' }), `每条：玩家说一句，${who}回一到两句（每句一行）`),
     groups,
     fold(h('span', { class: 'sp-title', text: DAILY_LIFE_LABEL }), [dayCard], { 'data-sp': 'daily-fold' }),
     warn,

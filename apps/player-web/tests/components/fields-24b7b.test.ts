@@ -155,8 +155,19 @@ test('24b-7b r2 其余设定: a shape the editors do not know stays in the JSON 
   assert.deepEqual(JSON.parse(editors.rest), odd, 'all three keys wait in the JSON box');
   assert.deepEqual(editors.assemble(editors.rest), odd);
   const empty = canonEditors({} as never, () => {});
-  assert.equal(all(empty.other, '.cn-fact').length, 1, 'one empty row to type into');
+  // admin audit (R10): an empty list or box is its 「＋ …」 row — no empty pair of boxes, and the four boundary boxes wait (hidden)
+  // behind 「＋ name」 until one is opened.
+  assert.equal(all(empty.other, '.cn-fact').length, 0, 'no empty row: 「＋ 添加一项」 is the row');
+  assert.ok(all(empty.other, '.cn-add').some((n) => (n as FakeElement).textContent === '＋ 添加一项'));
   assert.equal(all(empty.other, '.cn-boundary').length, 4, 'four empty boundary boxes');
+  assert.ok(
+    all(empty.other, '.cn-boundary').every((n) => (n as FakeElement).hidden),
+    '…each behind its 「＋」 row',
+  );
+  assert.deepEqual(
+    all(empty.other, '.cn-adds .cn-add').map((n) => (n as FakeElement).textContent),
+    ['＋ 知道但不会说出口的事', '＋ 不可改变的核心设定', '＋ 不应擅自补充的事实', '＋ 不符合角色的行为·表达'],
+  );
   assert.equal(empty.hasRest, false, 'no JSON box when no other key exists');
   assert.deepEqual(empty.assemble(empty.rest), {}, 'nothing typed, nothing saved');
 });

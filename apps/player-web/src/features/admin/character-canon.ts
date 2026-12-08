@@ -34,6 +34,7 @@ const KEY_LABEL: Record<string, string> = {
   dialogueExamples: '对话样例',
   background: '经历',
   [FACTS_KEY]: '个人资料',
+  interests: '兴趣',
   [BOUNDARIES_KEY]: '边界与隐藏设定',
 };
 
@@ -67,10 +68,20 @@ const isPast = (value: unknown) =>
   );
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** A one-line value (a title): a single-line input as wide as its limit says, wider when the text is. */
-const input = (value: string, label: string, onEdit: () => void, limit: number, extra = '') => {
+// admin audit (ADMIN_COPY rule 6, rule T): the placeholder is an example (or nothing), never the label again; a title or a name is a
+// one-line field with its limit.
+const input = (value: string, label: string, onEdit: () => void, limit: number, extra = '', example = '') => {
   const node = h('input', {
     class: extra,
-    attrs: { type: 'text', 'aria-label': label, placeholder: label, 'data-was': value, autocomplete: 'off' },
+    attrs: {
+      type: 'text',
+      'aria-label': label,
+      ...(example ? { placeholder: example } : {}),
+      'data-was': value,
+      autocomplete: 'off',
+      maxlength: String(limit),
+      'data-one-line': 'name',
+    },
   });
   node.value = value;
   shortInput(node, limit);
@@ -83,7 +94,7 @@ const input = (value: string, label: string, onEdit: () => void, limit: number, 
 /** A growing box: 'one' starts at a line, 'para' at four; both grow with the text. */
 const area = (value: string, label: string, onEdit: () => void, kind: GrowKind, multiline = false) => {
   const node = growBox(
-    h('textarea', { attrs: { 'aria-label': label, placeholder: label, 'data-was': value } }),
+    h('textarea', { attrs: { 'aria-label': label, 'data-was': value } }),
     kind,
     multiline ? { multiline } : {},
   );
@@ -340,6 +351,7 @@ function past(original: JsonValue | undefined, onEdit: () => void): Piece {
           },
           24,
           'cn-title',
+          '如 高中那三年',
         );
         parts.push(title);
       }
@@ -416,7 +428,7 @@ function facts(original: Record<string, string> | undefined, onEdit: () => void)
     blank.add(row);
     return row;
   };
-  if (!rows.length) rows = [newFact()];
+  // admin audit (R10): an empty 个人资料 is its 「＋ 添加一项」 row, not an empty pair of boxes.
   const kept = () => rows.filter((row) => !(blank.has(row) && row.label.trim() === '' && row.value.trim() === ''));
   const list = h('div', { class: 'cn-facts', attrs: { role: 'list' } });
   const live = liveRegion();
@@ -425,13 +437,14 @@ function facts(original: Record<string, string> | undefined, onEdit: () => void)
     rows.forEach((row, index) => {
       const name = input(
         row.label,
-        '名称（如 身高）',
+        '名称',
         () => {
           row.label = name.value;
           onEdit();
         },
         24,
         'cn-fact-label',
+        '如 身高',
       );
       const value = area(
         row.value,
@@ -447,7 +460,6 @@ function facts(original: Record<string, string> | undefined, onEdit: () => void)
       remove.addEventListener('click', () => {
         const gone = row.label.trim() || `第 ${index + 1} 项`;
         rows = rows.filter((_, at) => at !== index);
-        if (!rows.length) rows = [newFact()];
         paint();
         onEdit();
         afterRemove(list, index, live, `已删除${label}：${gone}`);
@@ -470,6 +482,7 @@ function facts(original: Record<string, string> | undefined, onEdit: () => void)
           rows = [...rows, newFact()];
           paint();
           onEdit();
+          (list.querySelectorAll('.cn-fact-label')[rows.length - 1] as HTMLElement | undefined)?.focus?.();
         },
         'cn-add cn-add-wide',
       ),
@@ -515,11 +528,24 @@ function boundaries(original: Record<string, string> | undefined, onEdit: () => 
   const label = KEY_LABEL[BOUNDARIES_KEY]!;
   const box = h('div', { class: 'cn-field cn-wide' }, h('span', { class: 'cn-label', text: label }));
   const texts = new Map<string, HTMLTextAreaElement>();
+  // admin audit (R10): an item with no text is a 「＋ name」 row; it opens into its box when clicked (and stays open).
+  const adds = h('div', { class: 'cn-adds' });
   for (const name of BOUNDARY_LABELS) {
     const text = area(original?.[name] ?? '', name, onEdit, 'para', true);
     texts.set(name, text);
-    box.append(h('label', { class: 'cn-lab cn-boundary' }, h('span', { text: name }), text));
+    const row = h('label', { class: 'cn-lab cn-boundary' }, h('span', { text: name }), text);
+    box.append(row);
+    if ((original?.[name] ?? '') !== '') continue;
+    row.hidden = true;
+    const open = adder(`＋ ${name}`, () => {
+      row.hidden = false;
+      open.remove();
+      if (!adds.children.length) adds.remove();
+      text.focus?.();
+    });
+    adds.append(open);
   }
+  if (adds.children.length) box.append(adds);
   const changed = () => BOUNDARY_LABELS.some((name) => (texts.get(name)!.value ?? '') !== (original?.[name] ?? ''));
   const emit = (): JsonValue => {
     const out: Record<string, string> = {};
@@ -539,7 +565,15 @@ export class CanonError extends Error {}
  * The three editor panes over one settings object. `claimed` are the keys a structured editor owns (a shape it recognises);
  * everything else is in the JSON text. `assemble()` puts the object back together in the original key order.
  */
-export function canonEditors(settings: Settings, onEdit: () => void) {
+export function canonEditors(
+  settings: Settings,
+  onEdit: () => void,
+  /**
+   * admin audit (W4): keys another section edits (说话档案's on a saved character). They are kept as they are when the form is read
+   * and are not shown in the JSON box; that section writes them.
+   */
+  elsewhere: readonly string[] = [],
+) {
   const pieces = new Map<string, Piece>();
   const speech = h('fieldset', { class: 'cn-pane' });
   const pastPane = h('fieldset', { class: 'cn-pane' });
@@ -568,6 +602,16 @@ export function canonEditors(settings: Settings, onEdit: () => void) {
     pieces.set(PAST_KEY, piece);
     pastPane.append(piece.node);
   }
+  // admin audit (W4): 兴趣 has its own list (one row per topic) instead of living in the JSON box.
+  if (settings.interests === undefined || typeof settings.interests === 'string' || isStrings(settings.interests)) {
+    const piece = textOrRows('interests', settings.interests, onEdit);
+    pieces.set('interests', piece);
+    lists.push(...piece.lists);
+    other.append(piece.node);
+  }
+  for (const key of elsewhere)
+    if (key in settings && !pieces.has(key))
+      pieces.set(key, { node: h('span'), changed: () => false, read: () => settings[key] });
   if (settings[FACTS_KEY] === undefined || isStringMap(settings[FACTS_KEY])) {
     const piece = facts(settings[FACTS_KEY] as Record<string, string> | undefined, onEdit);
     pieces.set(FACTS_KEY, piece);

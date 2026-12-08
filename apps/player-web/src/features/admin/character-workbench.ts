@@ -22,7 +22,7 @@ import { versionHistory } from './history/version-history.ts';
 import { speechPanel } from './speech-profile/speech-panel.ts';
 import { othersReader } from './speech-profile/profile-draft.ts';
 import { draftHistory } from './history/draft-history.ts';
-import { readableGroups, withoutIds } from './history/readable.ts';
+import { tabGroups, withoutIds } from './history/readable.ts';
 import { dangerZone } from './ui/danger-zone.ts';
 import { inlineConfirm } from './ui/inline-confirm.ts';
 import { statusBadge } from './ui/status-badge.ts';
@@ -922,9 +922,11 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         sections.push({ id: 'diff', label: '资料改动', nodes: changes });
       }
       // Part 24l: 下线 / 重新上线 sits first on the 发布 tab, next to the live version (the owner's buttons; others see the state).
-      const publish = [...made(() => availability(flow, snapshot)), ...made(() => publication(flow, snapshot))];
+      // admin audit (W10): the owner's 下线 of a live character is in the danger area at the foot, with 放弃草稿 and 删除角色;
+      // 重新上线 (offline) stays first on the tab, and another administrator sees the state there.
       const danger = el('div');
       danger.className = 'wb-danger';
+      const publish = [...made(() => availability(flow, snapshot, danger)), ...made(() => publication(flow, snapshot))];
       if (snapshot.draft) danger.append(discardZone(snapshot));
       // Part 24f: deleting is the owner's alone; for anyone else the danger zone has no 删除角色 at all.
       if (snapshot.published && can('delete'))
@@ -1226,11 +1228,36 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       if (gone() || token !== view) return;
       output.replaceChildren();
       // Part 24b-7b: the readable field form of 24f (label, old → new, list items as lines, no ids), never the profile as JSON.
-      const groups: [string, unknown, unknown][] = readableGroups(result.published ?? null, result.draft.profile);
+      // admin audit (W5): grouped like the tabs, every field in the words of its editor; a group with no change is folded and says
+      // so, and a 「有改动」 row on top jumps to each changed group.
+      const groups: [string, unknown, unknown][] = tabGroups(result.published ?? null, result.draft.profile);
+      const jump = el('p');
+      jump.className = 'pd-jump';
+      output.append(jump);
+      let changedCount = 0;
       for (const [name, before, after] of groups) {
-        if (JSON.stringify(before) === JSON.stringify(after)) continue;
-        const group = fold(output, name),
+        const same = JSON.stringify(before) === JSON.stringify(after);
+        const group = disclosure(output, name),
           grid = el('div');
+        group.className = `${group.className} pd-group`.trim();
+        group.dataset.group = name;
+        group.open = !same;
+        group.querySelector?.('summary')?.setAttribute('aria-expanded', String(!same));
+        if (same) {
+          const quiet = el('span', '没有改动');
+          quiet.className = 'pd-same';
+          group.querySelector?.('summary .dc-text')?.append(quiet);
+        } else {
+          changedCount++;
+          const go = el('button', name);
+          go.type = 'button';
+          go.className = 'pd-jump-link';
+          go.addEventListener('click', () => {
+            group.open = true;
+            group.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+          });
+          jump.append(go);
+        }
         grid.className = 'pd-grid';
         // A text is compared as it is; anything else line by line in its readable (indented) form.
         const text = (value: unknown) => (value === undefined ? '' : stringify(value));
@@ -1281,7 +1308,8 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
           }
         group.append(grid);
       }
-      if (!output.childElementCount) output.append(el('p', '没有资料差异。'));
+      if (changedCount === 0) jump.textContent = '没有资料差异。';
+      else jump.prepend(el('span', '有改动：'));
       if (!embedded) host.status('静态资料比较完成；这不是付费预演或发布审核证明。');
     };
     // In the console the comparison is simply there when the draft opens; elsewhere it is one explicit click.
@@ -1352,12 +1380,18 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
    * Part 24l: 正式版本 and whether it is on the home page. The owner alone has 下线 / 重新上线 (each asks first, in place); every other
    * administrator sees the state and no button. 下线 removes only the home page entry: chats, memory and every version stay.
    */
-  function availability(parent: HTMLElement, snapshot: CharacterDetail) {
+  function availability(parent: HTMLElement, snapshot: CharacterDetail, danger?: HTMLElement) {
     const live = snapshot.published;
     if (!live) return;
     const target = snapshot.characterId,
       online = snapshot.online !== false,
       name = live.profile.presentation.displayName || target;
+    if (danger && online && host.member()?.role === 'owner') {
+      const item = el('div');
+      item.className = 'wb-danger-item wb-avail-zone';
+      danger.append(item);
+      parent = item;
+    }
     const row = el('div');
     row.className = 'wb-avail';
     row.dataset.state = online ? 'online' : 'offline';
@@ -1426,6 +1460,12 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     label.append(el('span', '已查看且匹配当前草稿的预演'), preview);
     label.hidden = colourOnly;
     section.append(label);
+    // admin audit (W10): with no matching 预演 there is nothing to choose — the place is 「去预演」, not an empty dropdown.
+    const goPreview = el('button', '去预演');
+    goPreview.type = 'button';
+    goPreview.className = 'admin-secondary wb-go';
+    goPreview.addEventListener('click', () => showSection?.('preview'));
+    section.append(goPreview);
     // Round 2: the reason a disabled 确认发布此版本 gives sits beside the button (one row), not a sentence further up the page.
     const noProof = el('span', '尚无匹配当前草稿的成功预演，不能发布。');
     noProof.className = 'wb-reason';
@@ -1448,6 +1488,8 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         preview.append(none);
       }
       if (keep && previews().some((p) => p.previewId === keep)) preview.value = keep;
+      label.hidden = colourOnly || !previews().length;
+      goPreview.hidden = colourOnly || previews().length > 0 || !embedded;
       noProof.textContent = colourOnly
         ? '只改了主色，不需要预演，可以直接发布。'
         : !previews().length && !pending.has(key)
@@ -1465,6 +1507,29 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     const paintUsed = () => {
       used.replaceChildren();
       if (!clips) return;
+      // admin audit (R11): the state of the voices is one sentence (and the way to fix it); the line-by-line list is in a fold.
+      const waiting = clips.slots.filter((slot) => slotState(slot) !== 'approved').length;
+      const head = el('p');
+      head.className = 'vc-used-sum';
+      head.dataset.state = waiting ? 'waiting' : 'ok';
+      head.append(
+        el(
+          'span',
+          waiting
+            ? `${clips.slots.length} 条声音里还有 ${waiting} 条没批准。`
+            : `${clips.slots.length} 条声音都已批准。`,
+        ),
+      );
+      if (waiting && embedded) {
+        const go = el('button', `去声音批准（${waiting}）`);
+        go.type = 'button';
+        go.className = 'admin-secondary wb-go';
+        go.addEventListener('click', () => showSection?.('voice'));
+        head.append(go);
+      }
+      used.append(head);
+      const list = disclosure(used, '逐条查看');
+      list.className = `${list.className} vc-used-list`.trim();
       // plain text: 「label: take name」 (empty when the slot has no 选用 take)
       const row = (label: string, value: string, footer: boolean, state: SlotState) => {
         const line = el('div');
@@ -1476,7 +1541,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         v.className = 'vc-used-name';
         v.dataset.used = footer ? 'footer' : 'line';
         line.append(k, v);
-        used.append(line);
+        list.append(line);
       };
       clips.slots.forEach((slot, index) => {
         const take = slot.takes.find((item) => item.takeId === slot.selectedTakeId);
@@ -1511,6 +1576,8 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     const publishRow = el('div');
     publishRow.className = 'wb-publish-row';
     section.append(publishRow);
+    // admin audit (W10): the confirmation tick sits beside the button it unlocks.
+    if (ack.parentElement) publishRow.append(ack.parentElement);
     const confirmPublish = button(
       publishRow,
       () => (pending.has(key) ? '按原请求核对发布回执' : '确认发布此版本'),
@@ -1560,7 +1627,12 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
   /** 版本历史 lives in its own module (history/version-history.ts); this only hands it the client and what to do after a restore. */
   function historyPanel(parent: HTMLElement, snapshot: CharacterDetail) {
     if (!snapshot.published) return;
-    const section = fold(parent, '版本历史');
+    // admin audit: in the console the tab is already called 版本历史 — the table is the tab, not a fold inside it.
+    const section = embedded ? el('section') : fold(parent, '版本历史');
+    if (embedded) {
+      section.className = 'wb-history';
+      parent.append(section);
+    }
     const target = snapshot.characterId;
     const panel = versionHistory(section, {
       api: host.api,

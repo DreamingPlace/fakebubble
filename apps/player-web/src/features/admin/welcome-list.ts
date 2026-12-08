@@ -60,7 +60,17 @@ export function welcomeList(initial: readonly WelcomeLine[], onChange: () => voi
   message.setAttribute?.('role', 'status');
   foot.append(total, evenBtn, addBtn);
   const live = liveRegion();
-  root.append(list, message, foot, live.node);
+  // admin audit: one header over aligned rows (the words, then 出现概率), instead of a card per line.
+  const head = node('div', 'wl-head');
+  head.setAttribute?.('aria-hidden', 'true');
+  head.append(
+    node('span'),
+    node('span'),
+    node('span', undefined, '欢迎词'),
+    node('span', undefined, '出现概率'),
+    node('span'),
+  );
+  root.append(head, list, message, foot, live.node);
 
   let rows: Row[] = [];
   let locked = false;
@@ -107,7 +117,6 @@ export function welcomeList(initial: readonly WelcomeLine[], onChange: () => voi
     const text = growBox(node('textarea', 'wl-text'), 'one');
     text.maxLength = WELCOME_LIMITS.text;
     text.value = line.text;
-    text.placeholder = '欢迎词';
     text.setAttribute?.('aria-label', '欢迎词');
     // Part 37a-2: the 情境 note under the line. Never spoken and never shown to a player; its tip says so (no text on the page).
     const context = growBox(node('textarea', 'wl-text wl-context'), 'one');

@@ -19583,6 +19583,126 @@ button:not(
 .account-admin-page:is(.admin-shell, #ad-layout) .mm-use-row .sp-title {
   margin: 0;
 }
+/* admin audit, phase 4 (W1): 身份与展示 — 保存代码 sits beside its field; 色板 rows read on one line, left to right */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wb-code {
+  justify-content: flex-start;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wb-code label {
+  flex: 0 1 220px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pl-row {
+  grid-template-columns: 28px 64px 22px max-content 34px minmax(0, 240px) 28px;
+  justify-content: start;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pl-row.pl-main {
+  grid-template-columns: 28px 64px 22px max-content minmax(0, 240px);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pl-main .pl-hex {
+  min-width: 9ch;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pl-foot .pl-chip-host {
+  margin: 0;
+}
+/* admin audit, phase 4: 欢迎内容 — aligned rows under one header (欢迎词 · 出现概率), a hairline between rows, no card per line */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wl-head {
+  display: grid;
+  grid-template-columns: 28px 22px minmax(0, 1fr) 116px 28px;
+  gap: 8px;
+  padding: 0 10px 6px;
+  border-bottom: 1px solid var(--ad-hairline, var(--ad-line));
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wl-rows {
+  gap: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wl .wl-row {
+  align-items: start;
+  padding: 10px;
+  border: 0;
+  border-bottom: 1px solid var(--ad-hairline, var(--ad-line));
+  border-radius: 0;
+  background: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wl .wl-row > :is(.wl-no, button) {
+  align-self: start;
+  margin-top: 8px;
+}
+/* admin audit, phase 4: 经历's add row is as wide as the cards (R9); 其余设定's empty items are 「＋」 rows (R10) */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wb-card .cn-add.cn-add-card {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .cn-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* 资料改动 (W5): the 「有改动」 row, and a quiet 「没有改动」 on a folded group */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pd-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0 0 8px;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pd-jump-link {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--ad-tint-line, var(--ad-line));
+  border-radius: 999px;
+  background: var(--ad-wash);
+  color: var(--ad-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pd-same {
+  margin-left: 8px;
+  color: var(--ad-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+/* 发布 (W10, R11): the voices in one sentence with its way to fix them; the tick beside the confirm button */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .vc-used-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .vc-used-sum[data-state="waiting"] > span {
+  color: var(--ad-warn-text, #8a5a00);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wb-go[hidden] {
+  display: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wb-go {
+  justify-self: start;
+  align-self: flex-start;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wb-publish-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wb-publish-row > label.admin-check {
+  margin: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wb-avail-zone .wb-avail {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 /* ---- end of the admin audit block (admin CSS goes above this line: the player blocks below name no admin selector) ---- */
 
 /* Part 15: player only. Desktop chrome/orbit and every admin selector stay unchanged. */

@@ -424,14 +424,15 @@ try {
       );
       check(!/[{}]|"[A-Za-z]+"\s*:|profileFacts/.test(diffText), `${w}: 资料改动 shows no JSON or key names`);
       await shot('r2-diff-readable');
-      // 其余设定 (empty facts, another key): a key no editor owns (here interests, once) stays under 其他（JSON）
+      // 其余设定 (empty facts, another key): a key no editor owns stays under 其他（JSON）
+      // Named exception (admin audit R10): 兴趣 (interests) now has its own box, so the key no editor owns is 宠物 (pets), which has no box of its own.
       {
         const d = await (await f.post('characters/jojo/detail', {})).json();
         const profile = structuredClone((d.draft?.profile ?? d.published.profile) as any);
         if (!d.draft) profile.template.version = d.published.version + 1;
         const settings = (profile.template.authorCanon?.settings ?? {}) as Record<string, unknown>;
-        if (!('interests' in settings)) {
-          settings.interests = ['雨天', '旧书', '热茶'];
+        if (!('pets' in settings)) {
+          settings.pets = ['一只叫团子的橘猫'];
           profile.template.authorCanon = { kind: 'author_canon', settings };
           const saved = await f.post('characters/jojo/save', { expectedRevision: d.draft?.revision ?? null, profile });
           check(saved.status() === 200, `${w}: the fixture saved a draft with another key`);
@@ -440,7 +441,12 @@ try {
       await open('characters/jojo');
       await tab('其余设定').click();
       await wait();
-      check((await page.locator('.cn-fact').count()) === 1, `${w}: empty 个人资料 shows one empty row`);
+      // Named exception (admin audit R10): an empty 个人资料 shows no blank row, only its 「＋ 添加一项」 adder.
+      check(
+        (await page.locator('.cn-fact').count()) === 0 &&
+          (await page.locator('.cn-field button', { hasText: '添加一项' }).count()) >= 1,
+        `${w}: empty 个人资料 shows its adder and no blank row`,
+      );
       check((await page.locator('.cn-boundary textarea').count()) === 4, `${w}: empty 边界 shows four boxes`);
       const fold = page.locator('details > summary', { hasText: '其他（JSON）' });
       check((await fold.count()) === 1, `${w}: other keys wait under 其他（JSON）`);
@@ -449,7 +455,7 @@ try {
       await wait(400);
       const json = await page.locator('textarea.admin-json').inputValue();
       check(
-        /interests/.test(json) && !/profileFacts|boundaries/.test(json),
+        /pets/.test(json) && !/profileFacts|boundaries/.test(json),
         `${w}: the JSON box holds the other keys only (${json.slice(0, 160).replace(/\s+/g, ' ')})`,
       );
       await shot('r2-other-settings-empty-and-json');

@@ -87,3 +87,27 @@ No server change except read-only routes (`stats/chart-recent`, `cocreation/hand
   - `check-web-admin-24b7b`: 青野's long 说话风格 items are lines of 说话习惯; the row-control checks keep their four other lists (the Alt+↓
     one is the 其余设定 block right after); a box at its 10-line cap scrolling inside itself is not "cut" (rule T).
   - `scripts/admin-audit-rules.ts`: a box under its cap needs no scrollbar; only one whose text no longer fits must scroll.
+
+## Phase 4 — the other workbench tabs
+
+- 身份与展示: 成长中 is the first row (it decides what the rest of the page asks for). Short fields are one-line boxes as wide as their
+  limit (`data-one-line="name"`); 保存代码 sits beside the code field. 主色's placeholder is a real value (`#3D62F5`); the format is in its
+  label's hover. 色板's add button and its colour chips share one row.
+- 欢迎内容: one header row (欢迎词 · 出现概率) instead of a placeholder in every box; rows are hairline-separated, not cards.
+- 经历: no placeholder in the text boxes (a title box keeps a real example, 「如 高中那三年」). 「＋ 经历」 is a short row as wide as the cards.
+- 其余设定 (R10): 兴趣 has its own box; an empty 个人资料 shows only 「＋ 添加一项」 (no blank pair of boxes, and the new row takes focus);
+  an empty 边界与隐藏设定 item is a 「＋ name」 adder, shown as a box once used. Keys edited on another tab (说话档案's five, 网络梗 levels)
+  are passed through untouched, not offered again under 其他（JSON）.
+- 资料改动 (W5): the readable diff is grouped by tab (身份与展示 · 欢迎内容 · 性格 · 经历 · 说话档案 · 声音 · 其余设定). A 「有改动：」 row
+  jumps to each changed group; changed groups are open, unchanged ones folded with 「没有改动」. Inner keys read as words (情境, 玩家, 回复,
+  标题, 内容, 早上 …), never key names.
+- 发布 (W4): with no previews the empty picker is replaced by 「去预演」. 声音 is one sentence (「n 条声音里还有 m 条没批准。」) with
+  「去声音批准（m）」; the per-voice rows are under 「逐条查看」. The 「我已看过…」 tick sits beside the publish button it unlocks. 下线 / 上线 of
+  a published character moved into the danger area, above 放弃草稿 and 删除角色.
+- 版本历史 (W10): inside the workbench it is a plain section, not a fold that has to be opened first.
+- Tests and checks changed, each with a named comment:
+  - `tests/components/fields-24b7b.test.ts` (R10): empty 个人资料 has no rows and an adder; the four empty 边界 items are adders.
+  - `check-web-admin-24b7b` (R10): the key no editor owns is now `pets` (兴趣 has a box); empty 个人资料 shows its adder.
+  - `scripts/check-web-admin-audit-browser.ts`: opening every fold no longer clicks a fold's summary twice (its `aria-expanded` changes on
+    toggle, after the second loop had already read it, so the fold shut again); `scripts/admin-audit-rules.ts` skips what sits in a shut
+    `<details>` (it has a size but nobody sees it).

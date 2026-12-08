@@ -60,8 +60,10 @@ try {
     await page.evaluate(() => {
       for (const d of document.querySelectorAll('.admin-shell details:not([open])'))
         (d.querySelector(':scope > summary') as HTMLElement | null)?.click();
+      // (a fold's own summary was clicked above: its aria-expanded is updated on toggle, later, so a second click would shut it again)
       for (const b of document.querySelectorAll('.admin-shell [aria-expanded="false"]'))
-        if (!b.closest('.admin-nav, .wb-roster, [aria-haspopup]')) (b as HTMLElement).click?.();
+        if (!b.closest('.admin-nav, .wb-roster, [aria-haspopup]') && !b.matches('details > summary'))
+          (b as HTMLElement).click?.();
     });
     await page.waitForTimeout(700);
   };

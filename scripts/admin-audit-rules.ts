@@ -41,6 +41,8 @@ export function ADMIN_AUDIT_RULES(scope: { rules?: string[] } = {}): AuditOut {
   const visible = (e: Element) => {
     const el = e as HTMLElement;
     if (!el.isConnected || el.closest('[hidden], [inert]')) return false;
+    // inside a shut <details> a box still has a size (its content is only skipped), but nobody can see it
+    if (el.closest('details:not([open]) > :not(summary)')) return false;
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return false;
     const cs = getComputedStyle(el);

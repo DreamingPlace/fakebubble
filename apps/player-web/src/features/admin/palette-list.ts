@@ -95,9 +95,10 @@ export function paletteList(
   const add = node('button', 'pl-add', '＋ 添加点缀');
   add.type = 'button';
   const chipHost = node('div', 'pl-chip-host');
-  foot.append(add);
+  // admin audit (W1): 添加点缀 and the preview chips share one line under the list.
+  foot.append(add, chipHost);
   const live = liveRegion();
-  root.append(head, mainRow, list, foot, chipHost, live.node);
+  root.append(head, mainRow, list, foot, live.node);
 
   let rows: Row[] = [];
   let rowCounter = 0;
