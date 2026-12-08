@@ -5,7 +5,14 @@
  * (`style-src-elem`). Chromium logs less than WebKit, so the browser's own `securitypolicyviolation` event is recorded in the page (what was
  * blocked, the directive, the file / line / column that was running, the target element and its start), together with the last
  * `setAttribute` calls and whether the target now carries a `style` attribute: the first thing to read when a refusal appears.
- * One named, narrow exception: Playwright's WebKit injects an inline <style> of its own into the page for every page.screenshot; that
+ * NAMED EXCEPTION 2 (owner's reviewer decision, Part 62b): WebKit's own internal styling of a <select>. In WebKit (and not in Chromium) a plain
+ * <select> raises `style-src-attr` by itself: DSH's probe, a page with ONE plain <select> and no script at all, gets the refusal; WebKit
+ * blames the script that created the element. Nothing of ours is dropped. A refusal is ignored ONLY if ALL hold: the engine is WebKit;
+ * directive `style-src-attr`, blocked "inline", empty sample; the target is a <select> element or the document; and the target has no `style`
+ * attribute at that moment. The number ignored is printed per page; every other refusal fails the check, and so does a `style` attribute
+ * written by our code (the unit test and the static scan in tests/components/inline-style-62.test.ts stay).
+ *
+ * Named exception 1: Playwright's WebKit injects an inline <style> of its own into the page for every page.screenshot; that
  * refusal (`style-src-elem`, blocked inline, no source file) is not counted when it arrives within 1.5 s of one of the check's own
  * screenshots, taken through `shootWatched`. A `style-src-attr` refusal is never excused.
  */
@@ -24,11 +31,13 @@ export type CspWatch = {
 
 export function cspWatch(errors: string[]): CspWatch {
   const pending: Promise<void>[] = [];
+  const ignored = new Map<string, number>();
   const mark = (page: Page) => {
     (page as Grace).__shotUntil = Date.now() + 1500;
   };
   return {
     watchPage(page, label) {
+      const webkit = page.context?.().browser?.()?.browserType?.().name?.() === 'webkit';
       void page.addInitScript(() => {
         const w = window as unknown as { __csp: unknown[]; __attrs: unknown[] };
         w.__csp = [];
@@ -54,6 +63,12 @@ export function cspWatch(errors: string[]): CspWatch {
               target instanceof Element
                 ? `${target.tagName.toLowerCase()}${target.id ? `#${target.id}` : ''} ${target.outerHTML.slice(0, 120)}`
                 : String(target),
+            targetTag:
+              target instanceof Element
+                ? target.tagName.toLowerCase()
+                : target === document
+                  ? 'document'
+                  : String(target),
             targetHasStyleAttribute: target instanceof Element ? target.hasAttribute('style') : null,
             recentSetAttribute: w.__attrs.slice(),
           });
@@ -88,6 +103,17 @@ export function cspWatch(errors: string[]): CspWatch {
                     v.blocked === 'inline' &&
                     !v.file &&
                     arrivedAt < ((page as Grace).__shotUntil ?? 0);
+                  const selectOwn =
+                    webkit &&
+                    v.directive === 'style-src-attr' &&
+                    v.blocked === 'inline' &&
+                    !v.sample &&
+                    (v.targetTag === 'select' || v.targetTag === 'document') &&
+                    v.targetHasStyleAttribute !== true;
+                  if (selectOwn) {
+                    ignored.set(label, (ignored.get(label) ?? 0) + 1);
+                    continue;
+                  }
                   console.log(
                     `CSP refusal (${label}${own ? ", Playwright's own screenshot style, not counted" : ''}): ${JSON.stringify(v)}`,
                   );
@@ -112,6 +138,10 @@ export function cspWatch(errors: string[]): CspWatch {
     async settled() {
       await new Promise((r) => setTimeout(r, 400));
       await Promise.all(pending);
+      for (const [label, count] of ignored)
+        console.log(
+          `CSP: ${count} refusal(s) ignored on ${label} (WebKit's own <select> styling, style-src-attr, no style attribute)`,
+        );
     },
   };
 }
