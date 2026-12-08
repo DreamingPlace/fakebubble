@@ -1,3 +1,4 @@
+import { setAttr } from '../../safe-attrs.ts';
 import { h } from '../../cocreation/h.ts';
 import { growBox, shortInput } from '../ui/grow-box.ts';
 import type { CastDoc } from '../../../../../../packages/contracts/web-cast.ts';
@@ -156,6 +157,6 @@ export function svgNode(tag: string, attrs: Record<string, string> = {}): SVGEle
   const node = (typeof document.createElementNS === 'function'
     ? document.createElementNS(SVG_NS, tag)
     : document.createElement(tag)) as unknown as SVGElement;
-  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  for (const [key, value] of Object.entries(attrs)) setAttr(node, key, value);
   return node;
 }

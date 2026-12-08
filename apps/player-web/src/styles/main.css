@@ -20330,6 +20330,10 @@ body.legal-page {
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
+/* the wrapped text may not overhang the box on the right (its 0.12em padding would count as overflow): its border box ends where the box ends */
+.face-name[data-wrap] .face-name-text {
+  max-width: calc(100% + 0.12em);
+}
 /* Part 44: the text sits in an inner box that is bigger than the line it takes (padding, undone by the same negative margin), so the
    gradient that is clipped to the glyphs also paints the descenders (g, y, p, q), the overhang of the last glyph and the side
    bearings. Where the name sits and how tall its line is do not change. */
