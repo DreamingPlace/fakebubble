@@ -7,7 +7,12 @@ export interface AlarmStorage {
   deleteAlarm(): Promise<void>;
 }
 /** When the alarm must run next, and which source asked (a fixed name: never an id). */
-export type AlarmDue = { at: number; source: string };
+/**
+ * `poll`: work in flight on a reply that is not past its deadline (take the coordinator lease, claim a ready stage). It keeps the
+ * 1 s cadence (as before Part 66): it ends at the reply's deadline at the latest, after which the reply's own deadline source (and
+ * its retry round) take over. Only sources without `poll` can be held back as stuck.
+ */
+export type AlarmDue = { at: number; source: string; poll?: boolean };
 /**
  * Part 66: the no-progress backoff. A pump after which a source is ALREADY due again, as it was before the pump, with no state
  * written and no wake() in between, made no progress for that source: re-running it in one second can only repeat it. Before
@@ -98,7 +103,11 @@ export class CloudQueueAlarm {
         if (all.length) {
           const woken = revision !== this.#revision;
           const immediate = all.filter((due) => due.at <= now + 1000);
-          const stuck = !wrote && !woken && immediate.length > 0 && immediate.every((due) => dueBefore.has(due.source));
+          const stuck =
+            !wrote &&
+            !woken &&
+            immediate.length > 0 &&
+            immediate.every((due) => !due.poll && dueBefore.has(due.source));
           const earliest = all.reduce((a, b) => (b.at < a.at ? b : a));
           let at = Math.max(now + 1000, earliest.at),
             source = earliest.source;

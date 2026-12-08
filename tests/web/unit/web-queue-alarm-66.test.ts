@@ -149,3 +149,11 @@ test('every source is named by a fixed label, never an id (the event carries onl
   assert.deepEqual(Object.keys(h.events[0]!).sort(), ['event', 'source', 'waitMs']);
   assert.equal(h.events[0]!.source, 'deletion,retention');
 });
+
+test('a reply in flight (a poll source) keeps the 1 s cadence even when a pump writes nothing; its deadline bounds it', async () => {
+  const h = harness(() => [{ source: 'coordinator', at: 0, poll: true }]);
+  await h.start();
+  const runs = await h.run(h.now + 60_000);
+  assert.ok(runs >= 55, `${runs} runs in a minute`);
+  assert.deepEqual(h.events, []);
+});

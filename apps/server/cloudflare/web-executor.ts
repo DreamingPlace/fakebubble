@@ -53,8 +53,9 @@ export function webProviderNextDueSource(
     'SELECT coordinator_expires_at FROM web_scheduler_state WHERE singleton=1',
   )!.coordinator_expires_at;
   let best: AlarmDue = { at: Infinity, source: 'operation' };
-  const consider = (at: number, source: string) => {
-    if (at < best.at) best = { at, source };
+  // On a tie a poll wins: a reply in flight keeps its 1 s cadence next to a stuck item (see AlarmDue.poll).
+  const consider = (at: number, source: string, poll = false) => {
+    if (at < best.at || (at === best.at && poll && !best.poll)) best = { at, source, ...(poll ? { poll } : {}) };
   };
   for (const row of operations) {
     const queueDeadline =
@@ -99,9 +100,10 @@ export function webProviderNextDueSource(
       consider(
         ownsCoordinator && ready ? Math.max(now, readyAt) : Math.max(now, coordinatorUntil),
         ownsCoordinator && ready ? 'ready-stage' : 'coordinator',
+        row.deadline_at > now,
       );
   }
-  return { at: Math.max(now, best.at), source: best.source };
+  return { ...best, at: Math.max(now, best.at) };
 }
 
 /** Shared business scheduler with persistent at-least-once wakes; no timer is started at construction. */
@@ -182,7 +184,7 @@ export class WebCloudExecutor {
       () =>
         this.dueSources()
           .filter((due): due is AlarmDue => due.at !== null)
-          .map((due) => ({ source: due.source, at: due.at })),
+          .map((due) => ({ ...due, at: due.at })),
       () => (store as { writes?: number }).writes ?? Math.random(),
     );
     this.dueSources = () => {
