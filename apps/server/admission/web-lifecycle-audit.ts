@@ -95,6 +95,24 @@ const handled = new Set([
   'web_welcome_choices',
 ]);
 
+/**
+ * Part 66b: `name`'s rows of the world's replies, the same answer either way. With an index that starts with operation_id, walk the
+ * world's replies (web_cost66b_operations_world) and look each up: the rows of ONE guest. Without one, the planner scanned the whole
+ * table for every purge even with the world index (measured: web_local_events, 100k rows read per purge at 100k replies), so the
+ * lookup order is fixed with CROSS JOIN only where it is index-backed; a table without the index keeps the old form (one scan).
+ */
+function operationRowsSql(store: WebStore, name: string) {
+  const indexed = store
+    .all<{ name: string; partial: number }>(`PRAGMA index_list("${name}")`)
+    // a partial index (e.g. web_local_event_revision, kind='operation' only) cannot answer for every row
+    .some(
+      (index) =>
+        !index.partial && store.get<{ name: string }>(`PRAGMA index_info("${index.name}")`)?.name === 'operation_id',
+    );
+  return indexed
+    ? `SELECT 1 FROM web_operations o CROSS JOIN "${name}" t WHERE o.world_id=? AND t.operation_id=o.id LIMIT 1`
+    : `SELECT 1 FROM "${name}" WHERE operation_id IN (SELECT id FROM web_operations WHERE world_id=?) LIMIT 1`;
+}
 /** Check the actual schema, not merely the list of tables current code knows to delete. */
 export function auditWebLifecycleWorld(
   store: WebStore,
@@ -174,14 +192,7 @@ export function auditWebLifecycleWorld(
       !providerShells.has(name) &&
       !(phase === 'source' && operationContent.has(name))
     )
-      ensureClean(
-        !store.get(
-          `SELECT 1 FROM "${name}"
-        WHERE operation_id IN (SELECT id FROM web_operations WHERE world_id=?) LIMIT 1`,
-          worldId,
-        ),
-        name,
-      );
+      ensureClean(!store.get(operationRowsSql(store, name), worldId), name);
     if (!columns.some((column) => column.name === 'world_id')) continue;
     if (
       shells.has(name) ||

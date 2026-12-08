@@ -1365,7 +1365,7 @@ export class WebProviderOffline {
     if (!this.modelChoiceSchema()) return;
     const rows = this.store.all<{ phase: string; provider: string; model: string }>(
       `SELECT phase,provider,model FROM web_provider_attempts
-      WHERE operation_id=? AND phase IN ('draft','review') AND state='known' AND outcome='succeeded'`,
+      WHERE operation_id=? AND phase IN ('draft','review') AND +state='known' AND outcome='succeeded'`,
       operationId,
     );
     const draft = rows.find((r) => r.phase === 'draft'),
@@ -1583,7 +1583,7 @@ export class WebProviderOffline {
       const output = this.store.all<{ phase: string; output_digest: string }>(
         `SELECT phase,output_digest
         FROM web_provider_attempts WHERE operation_id=? AND phase IN ('draft','review')
-          AND state='known' AND outcome='succeeded'`,
+          AND +state='known' AND outcome='succeeded'`,
         claim.operationId,
       );
       ensure(output.length === 2, 'WEB_PROVIDER_OUTPUT_UNAVAILABLE');

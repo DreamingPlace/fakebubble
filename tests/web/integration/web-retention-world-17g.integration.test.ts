@@ -316,33 +316,32 @@ test('a failing purge reports where it broke and never what is in it; it backs o
   // The tail line the production object writes is exactly this JSON.
   assert.ok(Object.keys(report).every((key) => /^[a-zA-Z]+$/.test(key)));
 
-  // Backoff: nothing is retried inside the first minute, the alarm still runs, and the delay grows 1 min, 5 min, 30 min, 6 h.
+  // Part 66b (named exception; before: a backoff of 1 min, 5 min, 30 min, then every 6 h for ever). A failing DATABASE step fails
+  // again with the same data and the same code, so both guests are held as 无法清除 at once: never retried by the alarm (the
+  // network step, eraseAudio, keeps the 1 / 5 / 30 min ladder: the 66b test at the end of this file), counted on 系统状态 apart from
+  // `failing`, until the owner's 重试清除 or a new code version.
+  assert.equal(report.held, 2, 'the report says how many are held now');
   assert.deepEqual(await f.fixture<Sweep>('/fixture/world/sweep'), { processed: 0, failed: 0, error: null });
-  assert.equal((await f.fixture<unknown[]>('/fixture/world/reports')).length, 1, 'no new report while backed off');
+  assert.equal((await f.fixture<unknown[]>('/fixture/world/reports')).length, 1, 'no new report while held');
   await f.fixture('/fixture/run-alarm');
-  let attempts = 1;
   for (const wait of [60_000, 5 * 60_000, 30 * 60_000, 6 * 60 * 60_000, 6 * 60 * 60_000]) {
-    await f.fixture('/fixture/world/skew', { ms: wait - 1_000 });
-    assert.equal((await f.fixture<Sweep>('/fixture/world/sweep')).processed, 0, `still waiting ${wait} ms`);
-    await f.fixture('/fixture/world/skew', { ms: 1_000 });
-    const again = await f.fixture<Sweep>('/fixture/world/sweep');
-    assert.deepEqual([again.processed, again.failed], [2, 2], `retried after ${wait} ms`);
-    attempts++;
+    await f.fixture('/fixture/world/skew', { ms: wait });
+    assert.equal((await f.fixture<Sweep>('/fixture/world/sweep')).processed, 0, `not retried after ${wait} ms`);
   }
-  assert.equal(attempts, 6);
-  const health = await f.fixture<Health>('/fixture/world/health');
-  assert.equal(health.failing, 2);
-  assert.match(String(health.oldestAgeBucket), /^(<1d|1-7d|7-30d|>30d)$/);
+  const health = await f.fixture<Health & { held: number }>('/fixture/world/health');
+  assert.equal(health.failing, 0);
+  assert.equal(health.held, 2);
   assert.equal(health.lastSuccessAt, null);
 
-  // The fault goes away: both finish on the next due retry, and the ledger forgets them.
+  // The fault goes away and the owner asks for one more try: both finish, and the ledger forgets them.
   await f.fixture('/fixture/world/poison', { on: false });
-  await f.fixture('/fixture/world/skew', { ms: 6 * 60 * 60_000 });
+  assert.deepEqual(await f.fixture('/fixture/world/retry-held'), { released: 2 });
   assert.deepEqual(await f.fixture<Sweep>('/fixture/world/sweep'), { processed: 2, failed: 0, error: null });
   assert.equal((await stateOf(bad.principalId)).retention.state, 'purged');
   assert.equal((await stateOf(good.principalId)).retention.state, 'purged');
   const healed = await f.fixture<Health>('/fixture/world/health');
   assert.equal(healed.failing, 0);
+  assert.equal((healed as Health & { held: number }).held, 0);
   assert.ok(healed.lastSuccessAt !== null);
 });
 
@@ -412,4 +411,41 @@ test('17h: a signed-in account with no bonus row, past its trial window, chats a
   const account = await f.call(`${API}/account`, player.actor);
   assert.equal(account.hasLogin, true);
   assert.equal(account.modelChoice.metered, true);
+});
+
+// Part 66b: the purge's NETWORK step (erasing the media objects) can fail and then work, so it keeps the 1 min / 5 min / 30 min
+// backoff; after its 4th failure in a row the guest is held as 无法清除 (never retried by the alarm, counted on 系统状态) instead of
+// being retried every 6 h for ever. Its database is already cleared: only the erasure is left.
+test('66b: a failing media erasure backs off 1 min, 5 min, 30 min, then is held after the 4th failure; 重试清除 finishes it', async (t) => {
+  const { f, stateOf, make } = await world(t);
+  const guest = await make('10.8.6.1');
+  await f.reply(guest.actor, '一个访客');
+  await f.fixture('/fixture/world/age', { principalId: guest.principalId, ms: 30 * DAY });
+  await f.fixture('/fixture/world/erase-fail', { on: true });
+  const first = await f.fixture<Sweep>('/fixture/world/sweep');
+  assert.deepEqual([first.processed, first.failed], [1, 1]);
+  let health = await f.fixture<Health & { held: number }>('/fixture/world/health');
+  assert.deepEqual([health.failing, health.held], [1, 0], 'on the ladder, not held');
+  for (const [wait, failing, held] of [
+    [60_000, 1, 0],
+    [5 * 60_000, 1, 0],
+    [30 * 60_000, 0, 1],
+  ] as const) {
+    await f.fixture('/fixture/world/skew', { ms: wait });
+    const again = await f.fixture<Sweep>('/fixture/world/sweep');
+    assert.deepEqual([again.processed, again.failed], [1, 1], `retried after ${wait} ms`);
+    health = await f.fixture<Health & { held: number }>('/fixture/world/health');
+    assert.deepEqual([health.failing, health.held], [failing, held], `after ${wait} ms`);
+  }
+  // Held: not retried, however long.
+  for (let i = 0; i < 3; i++) {
+    await f.fixture('/fixture/world/skew', { ms: 6 * 60 * 60_000 });
+    assert.equal((await f.fixture<Sweep>('/fixture/world/sweep')).processed, 0);
+  }
+  await f.fixture('/fixture/world/erase-fail', { on: false });
+  assert.deepEqual(await f.fixture('/fixture/world/retry-held'), { released: 1 });
+  assert.deepEqual(await f.fixture<Sweep>('/fixture/world/sweep'), { processed: 1, failed: 0, error: null });
+  assert.equal((await stateOf(guest.principalId)).retention.state, 'purged');
+  health = await f.fixture<Health & { held: number }>('/fixture/world/health');
+  assert.deepEqual([health.failing, health.held], [0, 0]);
 });

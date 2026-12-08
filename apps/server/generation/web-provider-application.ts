@@ -15,7 +15,9 @@ import { installMemeStore } from '../memes/web-meme-store.ts';
 import { installMemeLibrary } from '../memes/web-meme-library.ts';
 import { installCastDocs } from '../cast/cast-doc-store.ts';
 import { installCastHistory } from '../cast/cast-history-schema.ts';
-import { installCost66 } from '../budget/web-cost66-schema.ts';
+import { installCost66, sharedSettled } from '../budget/web-cost66-schema.ts';
+import { installCost66b } from '../budget/web-cost66b-schema.ts';
+import { budgetAttempt } from '../budget/web-provider-budget-contract.ts';
 import { WebTurns } from '../turns/web-turns.ts';
 import { WebFeedback } from '../turns/web-feedback.ts';
 import { WebFeedbackAdmin } from '../turns/web-feedback-admin.ts';
@@ -329,6 +331,18 @@ export class WebProviderApplication {
     if (castTablesExist(store)) installCastHistory(store);
     // Part 66: the settled-reservation marks and the hot-path indexes (digest-checked runtime step; STOP WEB_COST66_SCHEMA_MISMATCH).
     installCost66(store);
+    // Part 66b: the queue of bills not yet confirmed in the budget Worker, and the per-deploy foreign-key check's record
+    // (digest-checked runtime step; STOP WEB_COST66B_SCHEMA_MISMATCH). The install queues the known calls Part 66 has not marked.
+    installCost66b(store, (row) => {
+      try {
+        return sharedSettled(
+          store,
+          budgetAttempt(store, { operationId: row.operation_id, phase: row.phase as never, ordinal: row.ordinal }).id,
+        );
+      } catch {
+        return false;
+      }
+    });
     this.cast = castTablesExist(store) ? new WebCastAdmin(store, clock, this.inviteAdmin) : null;
     installWebCharacterCatalog(store);
     installWebCharacterMaterials(store);

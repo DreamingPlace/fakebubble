@@ -40,6 +40,7 @@ import type {
   RenewPricesResult,
   SystemBudgetRow,
   SystemFlags,
+  SystemIntegrity,
   SystemPriceRow,
   SystemRetention,
   SystemSecurity,
@@ -124,6 +125,8 @@ export type SystemStatusView = {
   budget: { available: true; rows: SystemBudgetRow[] } | { available: false; error: string };
   unknown: SystemUnknownKind[];
   retention: SystemRetention;
+  /** Part 66b: the last full foreign-key check (deploy or 完整性检查); null before the first. Absent on an older Worker. */
+  integrity?: SystemIntegrity;
   metrics: StageLatencyDay[];
   security: SystemSecurity;
   /** Part 45: shareable voice-card links, counts only; absent where the share tables are not wired. */
@@ -466,6 +469,18 @@ export class AccountAdminApi extends InviteAdminApi {
     const row = object(await this.request('/system/budget-topup', input));
     if (!Number.isSafeInteger(row.allowanceMicros) || typeof row.duplicate !== 'boolean') throw invalid();
     return row as unknown as BudgetTopUpResult;
+  }
+  /** Part 66b, owner only: the full foreign-key check now (idempotent per request id). */
+  async integrityCheck(requestId: string): Promise<NonNullable<SystemIntegrity>> {
+    const row = object(await this.request('/system/integrity-check', { requestId }));
+    if (!Number.isSafeInteger(row.violations) || !Array.isArray(row.tables)) throw invalid();
+    return row as unknown as NonNullable<SystemIntegrity>;
+  }
+  /** Part 66b, owner only: 重试清除 - the guests held as 无法清除 are tried once more. */
+  async retryHeldPurges(): Promise<{ released: number }> {
+    const row = object(await this.request('/system/retention-retry', {}));
+    if (!Number.isSafeInteger(row.released)) throw invalid();
+    return { released: row.released as number };
   }
   /** Part 54: 未确认的调用 (owner or system.read). */
   async unknownCalls(): Promise<UnknownCallsView> {

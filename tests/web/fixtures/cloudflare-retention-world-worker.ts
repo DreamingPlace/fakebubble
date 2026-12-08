@@ -15,6 +15,8 @@ fixtureOptions.playerModelChoice = ['deepseek', 'gemini', 'xai'];
 
 /** Module-level on purpose: the base constructor builds the runner before any subclass field exists. */
 const speech = { fail: false };
+/** Part 66b: the media bucket refuses every ERASE (an empty put) while set: the purge's network step fails, its data step does not. */
+const media = { eraseFail: false };
 const DAY = 24 * 60 * 60_000;
 
 /** Test-only routes (/fixture/world/*) that seed, age and inspect a world. They never ship. */
@@ -25,6 +27,22 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
     return super.createRunner(audioMs, async (provider, signal) => {
       if (provider === 'speech' && speech.fail) throw new DomainError('FISH_RATE_LIMITED');
       await beforeResult?.(provider, signal);
+    });
+  }
+  constructor(
+    ctx: ConstructorParameters<typeof WebHTTPFixture>[0],
+    env: ConstructorParameters<typeof WebHTTPFixture>[1],
+  ) {
+    super(ctx, {
+      ...env,
+      MEDIA: {
+        ...(env.MEDIA.delete ? { delete: (key: string) => env.MEDIA.delete!(key) } : {}),
+        get: (key) => env.MEDIA.get(key),
+        put: async (key, bytes, options) => {
+          if (!bytes.length && media.eraseFail) throw new DomainError('OFFLINE_ERASE_FAILED');
+          return env.MEDIA.put(key, bytes, options);
+        },
+      },
     });
   }
   /** Moves the sweeper's clock forward (the backoff is measured on it); nothing else reads it. */
@@ -51,6 +69,10 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
     if (!path.startsWith('/fixture/world/')) return super.fetch(request);
     const input = request.method === 'POST' ? ((await request.json()) as Record<string, any>) : {};
     const now = this.clock.now();
+    if (path === '/fixture/world/erase-fail') {
+      media.eraseFail = input.on === true;
+      return Response.json({ eraseFail: media.eraseFail });
+    }
     if (path === '/fixture/world/speech-fail') {
       speech.fail = input.on === true;
       return Response.json({ speechFail: speech.fail });
@@ -91,6 +113,8 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
       this.skew += input.ms as number;
       return Response.json({ skew: this.skew });
     }
+    // Part 66b: the owner's 重试清除 (系统状态): every guest held as 无法清除 is tried once more by the next sweep.
+    if (path === '/fixture/world/retry-held') return Response.json({ released: await this.sweeper().retryHeld() });
     if (path === '/fixture/world/health') return Response.json(await this.sweeper().health());
     if (path === '/fixture/world/poison') {
       // A trigger that aborts the clear with a message that carries player data, the way a careless error text could.

@@ -254,7 +254,7 @@ export function failureSheets(
     if (name === undefined) names.set(op.characterId, (name = characterFacts(store, op.characterId).label));
     const stage = attempts
       ? store.get<{ phase: string }>(
-          `SELECT phase FROM web_provider_attempts WHERE operation_id=? AND (outcome='failed' OR state='unknown')
+          `SELECT phase FROM web_provider_attempts WHERE operation_id=? AND (outcome='failed' OR +state='unknown')
           ORDER BY created_at DESC,phase LIMIT 1`,
           operationId,
         )?.phase

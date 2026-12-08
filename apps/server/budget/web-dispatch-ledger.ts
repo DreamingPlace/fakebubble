@@ -9,7 +9,10 @@ import type { WebCoordinatorLease, WebStageClaim } from '../admission/web-stage-
 import { readInputSnapshot, requireCurrentInputSnapshot } from '../generation/web-input-snapshot.ts';
 import { checkWebV7SceneAtDispatch } from '../generation/web-v7-request.ts';
 import { markExternalAttemptsUnknown, TICKET_FREED } from './web-external-tickets.ts';
+import { noteUnknownCode } from '../admin/web-unknown-calls.ts';
+import { FINAL_OPERATION_STATUSES } from '../admission/web-operation-status.ts';
 import {
+  releaseTrialReservationTolerant,
   requireWebContent,
   settleWebLifetimeReservation,
   webReceiptDigest,
@@ -1518,7 +1521,85 @@ export class WebDispatchLedger {
     );
   }
 
-  private closeOpenAttempts(operationId: string, now: number) {
+  /**
+   * Part 66b: the end of a reply that ANY strict check refused. A reply past its deadline (or left 'unknown') whose terminate()
+   * refuses (a counter that drifted, a quota state that does not match its status, a ticket already given back, a row the fence
+   * no longer matches) was tried again every round for ever and its deadline stayed due. This ends it ONCE, as failed - the
+   * player sees the normal failure state - in the coordinator's transaction, re-reading the row:
+   *  - an UNKNOWN attempt is not touched: it stays UNKNOWN in 未确认的调用, never retried, its money held (its slot was freed
+   *    when it went UNKNOWN); a call still marked sent becomes UNKNOWN the same way (closeOpenAttempts);
+   *  - a never-sent attempt gives its ticket back where it is still counted;
+   *  - the trial reservation is given back where it is still counted (releaseTrialReservationTolerant).
+   * Returns the refusal and the fixed labels of whatever was already out of step (for ONE event with no id); `ended` false when
+   * the reply was already final. After this the reply is final and never due again.
+   */
+  forceEnd(coordinator: WebCoordinatorLease, operationId: string) {
+    return this.store.transaction(() => {
+      this.schema();
+      const now = this.now();
+      this.coordinator(coordinator, now);
+      const op = this.store.get<{
+        status: string;
+        stage_version: number;
+        quota_state: string;
+        ip_window_id: string | null;
+        principal_id: string;
+        metering_type?: 'trial' | 'entitled';
+      }>('SELECT * FROM web_operations WHERE id=?', operationId);
+      ensure(op, 'WEB_OPERATION_NOT_FOUND');
+      if ((FINAL_OPERATION_STATUSES as readonly string[]).includes(op.status))
+        return { ended: false as const, drift: [] as string[] };
+      const local = [109, 110, 112].includes(
+        this.store.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? -1,
+      );
+      ensure(
+        this.store.run(
+          `UPDATE web_operations SET status='failed',quota_state='released',stage_version=stage_version+1,
+          ${local ? "failure_code='OPERATION_EXPIRED'," : ''}
+          lease_epoch=NULL,lease_token=NULL,lease_owner=NULL,lease_expires_at=NULL
+          WHERE id=? AND status=? AND stage_version=?`,
+          operationId,
+          op.status,
+          op.stage_version,
+        ).changes === 1,
+        'WEB_OPERATION_STALE',
+      );
+      const drift: string[] = [];
+      this.closeOpenAttempts(operationId, now, drift);
+      if (op.quota_state !== 'reserved') drift.push('quota_state');
+      else if ((op.metering_type ?? 'trial') === 'trial')
+        drift.push(...releaseTrialReservationTolerant(this.store, op.ip_window_id, op.principal_id));
+      return { ended: true as const, drift };
+    });
+  }
+
+  /**
+   * Every attempt of an ending reply that is still open: sent -> UNKNOWN (its ticket freed, its money held), never sent -> known
+   * not_dispatched (its ticket given back). Part 66b: the provider ledger's row of a call still marked sent becomes UNKNOWN too
+   * (with its reason for 未确认的调用): before, a reply ended by a restart left it 'sent' for ever, its money held and invisible
+   * on the owner's page (the external row was UNKNOWN, the provider row was not). With `drift` (forceEnd only), a ticket that is
+   * already given back is noted instead of refused.
+   */
+  private closeOpenAttempts(operationId: string, now: number, drift?: string[]) {
+    if (this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_attempts'"))
+      for (const row of this.store.all<{ phase: string; ordinal: number }>(
+        "SELECT phase,ordinal FROM web_provider_attempts WHERE operation_id=? AND +state='sent'",
+        operationId,
+      ))
+        if (
+          this.store.run(
+            "UPDATE web_provider_attempts SET state='unknown' WHERE operation_id=? AND phase=? AND ordinal=? AND state='sent'",
+            operationId,
+            row.phase,
+            row.ordinal,
+          ).changes === 1
+        )
+          noteUnknownCode(
+            this.store,
+            { operationId, phase: row.phase, ordinal: row.ordinal },
+            'WEB_REPLY_ENDED_UNCONFIRMED',
+            now,
+          );
     const rows = this.store.all<{
       operation_id: string;
       stage: Stage;
@@ -1548,17 +1629,28 @@ export class WebDispatchLedger {
           row.phase,
           row.ordinal,
         );
-        this.releaseBudget({
-          operationId,
-          stage: row.stage,
-          phase: row.phase,
-          ordinal: row.ordinal,
-          provider: row.provider,
-          dispatch_state: row.dispatch_state,
-          outcome: null,
-          receipt_json: null,
-          usage_json: null,
-        });
+        if (drift) {
+          if (
+            this.store.run(
+              `UPDATE web_external_budgets SET reserved=reserved-1 WHERE provider=? AND stage=? AND phase=? AND reserved>0`,
+              row.provider,
+              row.stage,
+              row.phase,
+            ).changes !== 1
+          )
+            drift.push('external_ticket');
+        } else
+          this.releaseBudget({
+            operationId,
+            stage: row.stage,
+            phase: row.phase,
+            ordinal: row.ordinal,
+            provider: row.provider,
+            dispatch_state: row.dispatch_state,
+            outcome: null,
+            receipt_json: null,
+            usage_json: null,
+          });
       }
     }
   }

@@ -667,8 +667,10 @@ export async function run24b6bChecks(ctx: Ctx) {
       );
       check(landed.tableVisible, `总览 → 系统状态 ${at}: the failure table is not fully in view`);
       check(landed.rows === 2, `总览 → 系统状态 ${at}: the failure table has ${landed.rows} rows`);
+      // Part 66b (named exception): the sentence changed with the behaviour (no daily retry for ever; 无法清除 + 重试清除).
       check(
-        landed.note === '系统每天会自动重试。连续失败说明需要修代码：把这张表交给开发。',
+        landed.note ===
+          '网络类失败会自动重试几次；仍失败或数据本身无法清除的列为“无法清除”，不再自动重试。把这张表交给开发，修复后点“重试清除”。',
         `总览 → 系统状态 ${at}: the note under the table is "${landed.note}"`,
       );
       check(

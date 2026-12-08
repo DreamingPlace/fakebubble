@@ -10,7 +10,7 @@ import { WebCocreationWordingGen } from '../../apps/server/cocreation/web-cocrea
 import { WebCocreationTidy } from '../../apps/server/cocreation/web-cocreation-tidy.ts';
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import { createHash } from 'node:crypto';
-import { ensure } from '../../packages/domain/errors.ts';
+import { DomainError, ensure } from '../../packages/domain/errors.ts';
 import { operatorProof, requireOperatorProof } from '../../apps/server/cloudflare/operator-proof.ts';
 import { safeError } from '../../apps/server/cloudflare/safe-error.ts';
 import type { WebGenerationBinding } from '../../packages/contracts/web-generation-rpc.ts';
@@ -64,7 +64,9 @@ import {
   cloudAlertMailer,
   type AdminEmailBinding,
 } from '../../apps/server/cloudflare/web-admin-mail.ts';
-import { WebAlerts, durableAlertState } from '../../apps/server/cloudflare/web-alerts.ts';
+import { WebAlerts, durableAlertState, recordAlarmStuck } from '../../apps/server/cloudflare/web-alerts.ts';
+import { checkForeignKeys } from '../../apps/server/budget/web-cost66b-schema.ts';
+import { WEB_BUILD_COMMIT } from '../../config/web-build.ts';
 import { TurnstileGate, siteverifyVerifier } from '../../apps/server/identity/web-turnstile.ts';
 import { cloudPlayerMailer } from '../../apps/server/cloudflare/web-player-mail.ts';
 import { PLAYER_LIMITS } from '../../apps/server/identity/web-player-accounts.ts';
@@ -102,6 +104,13 @@ export interface WebBusinessEnvironment {
   /** 'off' runs every stage inside the alarm invocation again (only for diagnosis; the default dispatches each stage on its own). */
   STAGE_DISPATCH?: string;
   SPEECH_CALL_TIMEOUT_MS?: string;
+  /**
+   * Part 66b, optional: Cloudflare's version metadata binding (`"version_metadata": { "binding": "CF_VERSION" }`). The code version is
+   * the commit the package was built from (WEB_BUILD_COMMIT); this binding's id is used only for an unstamped build. The full
+   * foreign-key check and the budget grant check run once per version (the first start of a new deploy), and a guest held as
+   * 无法清除 is retried once by a new version. With neither, the version is 'unversioned' and the FK check ran once.
+   */
+  CF_VERSION?: { id?: string; tag?: string };
   /** Player-initiated replies per invited player per rolling 24 hours (1–10000, default 100). */
   DAILY_REPLY_LIMIT?: string;
   /** Memory embeddings: off unless 'true' (the generation Worker's AI binding repeats the gate). */
@@ -165,6 +174,9 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
   private readonly config: WebProviderApplicationConfig;
   private readonly setup: WebCloudSetup;
   private readonly retention: WebCloudRetention;
+  /** Part 66b: the deployed version (CF_VERSION) and the configuration digest: what the once-per-deploy checks are keyed on. */
+  private readonly codeVersion: string;
+  private readonly configHash: string;
   private readonly grantHashes: Record<'deepseek' | 'fish', string>;
   private readonly budgetPolicy: WebBudgetPolicy;
   /** Validated at construction (invalid refuses to start); null while embeddings are disabled. */
@@ -176,7 +188,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
   /** Part 66: every budget RPC of this object goes through it (backoff per call, a breaker, a shared summary cache). */
   private readonly budgetGuard: WebBudgetGuard;
   private human: TurnstileGate | null = null;
-  private app?: WebProviderApplication;
+  private app?: WebProviderApplication | undefined;
   private services: Promise<{ execution: WebCloudExecutor; http: WebProviderHTTP }> | undefined;
   constructor(ctx: BusinessContext, env: WebBusinessEnvironment) {
     super(ctx, env);
@@ -256,6 +268,11 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       )
       .digest('hex');
     this.setup = new WebCloudSetup(this.store, this.clock, configHash, env.MATERIAL_PACKAGE_SHA256, this.budgetPolicy);
+    this.configHash = configHash;
+    // The commit the package was built from (stamped by web-cloudflare-package.ts), else the deployed version's id, else none.
+    const version = WEB_BUILD_COMMIT !== 'unbuilt' ? WEB_BUILD_COMMIT : env.CF_VERSION?.id;
+    this.codeVersion =
+      typeof version === 'string' && /^[A-Za-z0-9._:-]{1,128}$/.test(version) ? version : 'unversioned';
     this.retention = new WebCloudRetention(
       this.store,
       this.clock,
@@ -278,6 +295,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       // Part 22c: the same alarm closes the D1 / D7 cohorts and prunes the active markers once per UTC day.
       new WebStats(this.store, Buffer.from(env.SEAL_KEY, 'base64url')),
     );
+    this.retention.useCodeVersion(this.codeVersion);
     const alertConfig = this.publicConfig.alerts;
     if (alertConfig) {
       ensure(env.ADMIN_EMAIL && env.ADMIN_EMAIL_FROM, 'WEB_ALERT_MAIL_CONFIG_INVALID');
@@ -302,6 +320,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
               : Number(cap)
             : null,
         report: (event) => console.error(JSON.stringify({ event })),
+        retentionHeld: async () => (await this.retention.health()).held,
       });
     }
     if (this.publicConfig.turnstile)
@@ -374,8 +393,30 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
         },
         this.systemOps(),
       );
+      // Part 66b: the FULL foreign-key check, once per deploy (recorded; see web-cost66b-schema.ts). A deploy whose check found a
+      // violation refuses every start of that version, as every start did before; the store asserts PRAGMA foreign_keys=1 on each.
+      const integrity = checkForeignKeys(this.store, this.codeVersion, this.clock.now(), 'deploy');
+      if (integrity.violations > 0) {
+        this.app = undefined;
+        throw new DomainError('WEB_CLOUD_FOREIGN_KEYS_INVALID');
+      }
     }
     return this.app;
+  }
+  /**
+   * Part 66b: the budget grant check (one summary RPC) once per deploy and configuration, recorded in this object's key-value
+   * storage. Before, every start of the object made it. A configuration change is a new version and a new digest: checked again.
+   */
+  private async grantCheck() {
+    const key = 'budget:grant-checked';
+    const mark = `${this.codeVersion}:${this.configHash}`;
+    const kv = this.context.storage as unknown as {
+      get(key: string): Promise<unknown>;
+      put(key: string, value: unknown): Promise<void>;
+    };
+    if (this.codeVersion !== 'unversioned' && (await kv.get(key)) === mark) return;
+    await this.budget();
+    if (this.codeVersion !== 'unversioned') await kv.put(key, mark);
   }
   /**
    * Part 22b: what the console's system pages may use. Reads from this object's own environment and bindings; the two actions
@@ -405,6 +446,17 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       topUp: (requestId, provider, micros) => this.budgetGuard.topUp(requestId, provider, micros),
       // Part 54: the owner's 已按账单核对 settles the shared reservation at the amount he confirmed (the local row was just settled).
       settleAttempt: (key) => new WebCloudBudgetClient(this.budgetGuard).settleAttempt(this.store, key),
+      // Part 66b: 系统状态's two owner actions: the full foreign-key check now, and 重试清除 of the guests held as 无法清除.
+      checkForeignKeys: () => checkForeignKeys(this.store, this.codeVersion, this.clock.now(), 'operator'),
+      retryHeldPurges: async () => {
+        const released = await this.retention.retryHeld();
+        if (released > 0) {
+          const at = this.clock.now() + 1000,
+            prior = await this.context.storage.getAlarm();
+          if (prior === null || prior > at) await this.context.storage.setAlarm(at);
+        }
+        return released;
+      },
     };
   }
   adminGrant(proof: string) {
@@ -474,7 +526,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
     const app = this.application();
     if (!this.services) {
       const pending = (async () => {
-        await this.budget();
+        await this.grantCheck();
         const runner = new WebProviderRunner(
           this.store,
           this.clock,
@@ -542,6 +594,18 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
             ? (launchId) => this.env.BUSINESS!.get(this.context.id).startStage(launchId)
             : undefined,
           app.turns,
+          (event) => {
+            console.error(JSON.stringify(event));
+            // Part 66b: the guard is a safety net; when it engages, the owner hears of it (once per source per day).
+            if (event.event === 'web_alarm_no_progress' && typeof event.source === 'string')
+              this.context.waitUntil(
+                recordAlarmStuck(
+                  durableAlertState(this.context.storage as unknown as Parameters<typeof durableAlertState>[0]),
+                  event.source,
+                  this.clock.now(),
+                ).catch(() => {}),
+              );
+          },
         );
         const http = new WebProviderHTTP(
           app,
