@@ -27,3 +27,19 @@ No server change except read-only routes (`stats/chart-recent`, `cocreation/hand
   (placeholders).
 - Running browser checks side by side: the console fixture listens on a fixed port (18491), so two browser checks cannot run at once on one
   machine; they run one after the other (`pnpm check:web:all`).
+
+## Phase 1 — shared parts
+
+- `ui/grow-box.ts`: every growing box stops at 10 lines (`GROW_MAX_LINES`) and then scrolls inside itself (rule T). One change fixes every box
+  that already used it; CSS carries the same cap for a box not fitted yet.
+- `ui/list-state.ts` (new, §16): skeleton → 「还在读取…」 + 重试 after 8 s → error sentence + 重试; the empty sentence only after a successful
+  read. Used by 共创收件箱 (G2: it said 「还没有玩家的想法。」 while reading) and 消耗表 (G3: a failed read said 「这段时间还没有供应商调用记录。」;
+  now 「没读到消耗数据。」 with 重试, the numbers already shown stay, greyed).
+- `ui/inline-panel.ts` (new, §15): an in-page panel under its opener (height/opacity motion, Escape, focus back, `aria-expanded`).
+- 导出 (`export/export-dialog.ts`) is an inline row under the page's title row on every page that has it (格式 · 表格 · 范围 · the page's
+  filters, then 导出 · 取消). `scripts/check-web-export-57-browser.ts`: three commented lines (`admin-audit:`) look for a region named 导出 instead
+  of a dialog, and wait for it to hide instead of being removed; every file assertion is unchanged.
+- `ui/tooltip.ts`: a tip never runs past the window's right edge (A2), whatever card it is in.
+- Section headings in the workbench (`h4.wb-sec`, `h3.sp-title`) are 15 px / 600 dark; field labels stay 13 px grey (R5).
+- `ui/chart-math.ts` `integerAxis`: count charts (总览's replies and people) have whole-number gridlines, at least 0–4 (O1); money axes unchanged.
+- The admin audit CSS block sits just before the player-only blocks (`/* Part 15:` and the Part 25a skin), which must name no admin selector.

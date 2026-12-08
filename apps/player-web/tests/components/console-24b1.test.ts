@@ -944,3 +944,17 @@ test('24b-1 fix: 积分发放 counts the players by itself while the inputs chan
   assert.equal(asked.length, 2);
   assert.equal(text(one(root, '.points-live')), '');
 });
+
+test('admin audit O1: a count axis has whole-number gridlines and is at least 4 high', async () => {
+  const { integerAxis } = await import('../../src/features/admin/ui/chart-math.ts');
+  assert.deepEqual(integerAxis(0), { top: 4, ticks: [0, 1, 2, 3, 4] });
+  assert.deepEqual(integerAxis(0.8), { top: 4, ticks: [0, 1, 2, 3, 4] });
+  assert.deepEqual(integerAxis(3), { top: 4, ticks: [0, 1, 2, 3, 4] });
+  assert.deepEqual(integerAxis(7), { top: 8, ticks: [0, 2, 4, 6, 8] });
+  assert.deepEqual(integerAxis(727), { top: 1000, ticks: [0, 250, 500, 750, 1000] });
+  for (const peak of [1, 5, 13, 99, 4321]) {
+    const { top, ticks } = integerAxis(peak);
+    assert.ok(top >= peak, `top ${top} holds ${peak}`);
+    assert.ok(ticks.every(Number.isInteger), `whole ticks for ${peak}`);
+  }
+});

@@ -1,4 +1,4 @@
-import { axisTicks, linePath, niceCeiling, peakOf } from './chart-math.ts';
+import { axisTicks, integerAxis, linePath, niceCeiling, peakOf } from './chart-math.ts';
 import { bindTip } from './tooltip.ts';
 
 /**
@@ -30,6 +30,8 @@ export type XyState = {
   alert?: number | null;
   markers?: readonly XyMarker[];
   ariaLabel: string;
+  /** Admin audit (O1): the values are counts, so the gridlines are whole numbers (`integerAxis`). */
+  integer?: boolean;
   /**
    * Part 24b-6: the lines of the hover bubble of one bucket (its label first, then every value at full precision). Default: the
    * bucket label and each visible series with `valueLabel`.
@@ -190,8 +192,9 @@ export function xyChart() {
       visible.map((series) => series.values),
       state.mode === 'bar',
     );
-    const top = niceCeiling(peak);
-    const ticks = axisTicks(top);
+    const whole = state.integer ? integerAxis(peak) : null;
+    const top = whole ? whole.top : niceCeiling(peak);
+    const ticks = whole ? whole.ticks : axisTicks(top);
     grid.forEach((slot, i) => {
       const tick = ticks[i];
       slot.line.classList.toggle('is-off', tick === undefined);

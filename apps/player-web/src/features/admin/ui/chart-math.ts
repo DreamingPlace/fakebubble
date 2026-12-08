@@ -30,6 +30,19 @@ export function axisTicks(top: number): number[] {
 }
 
 /**
+ * Admin audit (O1): the axis of a count (replies, people) has whole-number gridlines only: four spans of a whole, nice step (1, 2, 2.5, 5 × 10ⁿ),
+ * so a quiet day reads 0 1 2 3 4, never 0.25 0.5 0.75. The top is at least 4.
+ */
+export function integerAxis(peak: number): { top: number; ticks: number[] } {
+  const raw = Math.max(1, Math.ceil((peak * HEADROOM) / 4));
+  const exponent = 10 ** Math.floor(Math.log10(raw));
+  const lead = raw / exponent;
+  // 2.5 × 10ⁿ only from 25 up, where it is still a whole number
+  const step = (lead <= 1 ? 1 : lead <= 2 ? 2 : lead <= 2.5 && exponent >= 10 ? 2.5 : lead <= 5 ? 5 : 10) * exponent;
+  return { top: step * 4, ticks: [0, 1, 2, 3, 4].map((i) => i * step) };
+}
+
+/**
  * Dollar axis labels. With the gridline values at hand every label gets the same number of decimals (none when every gridline is a whole
  * dollar: $0 $5 $10; otherwise cents: $0.00 $0.50 $1.00); alone, a value gets cents under $1 and whole dollars above.
  */

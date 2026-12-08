@@ -858,6 +858,7 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
           .map((b, index) => ({ index, label: bucketLabel(b, true) }))
           .filter((t) => t.index % step === 0),
         axisLabel: countLabel,
+        integer: true,
         valueLabel: countLabel,
         ariaLabel: `${METRICS.find((m) => m.id === metric)!.label}${heading}${kind === 'bar' ? '柱状' : '折线'}`,
         tipLines: (i) => [
@@ -926,6 +927,7 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
           .map((b, index) => ({ index, label: bucketLabel(b, true) }))
           .filter((t) => t.index % step === 0),
         axisLabel: countLabel,
+        integer: true,
         valueLabel: countLabel,
         ariaLabel: `${METRICS.find((m) => m.id === metric)!.label}${kind === 'bar' ? '柱状' : '折线'}`,
         tipLines: (i) => [

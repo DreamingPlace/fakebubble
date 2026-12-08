@@ -188,3 +188,34 @@ test('24b-7b r2 every row list uses the shared controls: one drag handle and one
     assert.ok(all(root, '[role="status"]').length >= 1, `${row}: a live region`);
   }
 });
+
+test('admin audit rule T: a growing box stops at 10 lines and then scrolls inside itself', async (t) => {
+  installFakeDom(t);
+  const { fitBox, GROW_MAX_LINES } = await import('../../src/features/admin/ui/grow-box.ts');
+  assert.equal(GROW_MAX_LINES, 10);
+  const box = growBox(document.createElement('textarea'), 'para') as unknown as HTMLTextAreaElement &
+    Record<string, unknown>;
+  const style = {
+    lineHeight: '20px',
+    fontSize: '13px',
+    paddingTop: '8px',
+    paddingBottom: '8px',
+    borderTopWidth: '1px',
+    borderBottomWidth: '1px',
+  };
+  const realStyle = globalThis.getComputedStyle;
+  (globalThis as Record<string, unknown>).getComputedStyle = () => style;
+  t.after(() => {
+    (globalThis as Record<string, unknown>).getComputedStyle = realStyle;
+  });
+  Object.defineProperty(box, 'clientWidth', { value: 300, configurable: true });
+  Object.defineProperty(box, 'scrollHeight', { value: 6 * 20 + 16, configurable: true });
+  fitBox(box);
+  assert.equal(box.style.height, `${6 * 20 + 16 + 2}px`, 'six lines show six');
+  assert.equal(box.style.overflowY, 'hidden');
+  Object.defineProperty(box, 'scrollHeight', { value: 30 * 20 + 16, configurable: true });
+  fitBox(box);
+  assert.equal(box.style.height, `${10 * 20 + 16 + 2}px`, 'thirty lines show ten');
+  assert.equal(box.style.maxHeight, `${10 * 20 + 16 + 2}px`);
+  assert.equal(box.style.overflowY, 'auto', 'and scroll inside the box');
+});

@@ -14,6 +14,7 @@ import { dollarLabel } from './ui/chart-math.ts';
 import { exactCount, exactMoney, hoverValue } from './ui/hover-value.ts';
 import { openTable, type OpenColumn } from './ui/open-table.ts';
 import { segmented } from './ui/segmented.ts';
+import { listState } from './ui/list-state.ts';
 import { xyChart, type XyMarker, type XySeries } from './ui/xy-chart.ts';
 import type { MakeExport } from './export/export-dialog.ts';
 import { STATS_SHEETS } from './export/export-sheets.ts';
@@ -361,8 +362,11 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
     empty,
   );
   const since = statusLine('UTC');
-  root.replaceChildren(
-    pageHead('消耗表', since, rangeSwitch.root, exportButton),
+  // Admin audit (G3): a failed read says so with 重试, never 「还没有…记录」; numbers already shown stay, greyed (ui/list-state.ts).
+  const state = listState({ retry: () => void deps.run(() => load()), rows: 4 });
+  const content = h('div', { class: 'ad-list-content' });
+  root.replaceChildren(pageHead('消耗表', since, rangeSwitch.root, exportButton), state.node, content);
+  content.replaceChildren(
     tiles,
     chartCard,
     h(
@@ -477,11 +481,25 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
     return [...map.values()].sort((a, b) => b.listCostMicros - a.listCostMicros);
   }
   async function load() {
-    const [view, spent] = await Promise.all([
-      deps.load(range),
-      deps.spend ? deps.spend(range).catch(() => null) : Promise.resolve(null),
-    ]);
+    state.loading();
+    content.dataset.stale = 'true';
+    content.hidden = costs === null;
+    let view: CostsView;
+    let spent: Awaited<ReturnType<NonNullable<typeof deps.spend>>> | null;
+    try {
+      [view, spent] = await Promise.all([
+        deps.load(range),
+        deps.spend ? deps.spend(range).catch(() => null) : Promise.resolve(null),
+      ]);
+    } catch (caught) {
+      if (deps.disposed()) return;
+      state.failed(caught, '没读到消耗数据。');
+      return;
+    }
     if (deps.disposed()) return;
+    state.done(1, '');
+    content.hidden = false;
+    delete content.dataset.stale;
     costs = view;
     const m = view.month;
     fillStatus(since, h('span', { class: 'is-mono', text: `UTC ${m.month}` }));

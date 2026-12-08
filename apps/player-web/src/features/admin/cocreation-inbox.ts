@@ -60,6 +60,7 @@ import { relationPanel } from './cocreation-relation-panel.ts';
 import { relationsView } from './cocreation-relations-view.ts';
 import { wordingsView } from './cocreation-wordings-view.ts';
 import { worldView } from './cocreation-world-view.ts';
+import { listState } from './ui/list-state.ts';
 import type {
   CocreationRelationsClient,
   CocreationWordingsClient,
@@ -227,7 +228,11 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   const counts = h('span', { class: 'head-status cc-counts' });
   // Cards in a fixed grid, three to a row; the detail of the open card is a full-width row under ITS row.
   const list = h('ul', { class: 'cc-list', attrs: { 'aria-label': '共创列表' } });
-  const empty = h('p', { class: 'cc-empty', text: '还没有玩家的想法。' });
+  // Admin audit (G2): the empty sentence shows only after a read that returned nothing; while reading, a skeleton (then 「还在读取…」
+  // with 重试 after 8 s); after a failed read, its sentence with 重试 (ui/list-state.ts).
+  const empty = h('p', { class: 'cc-empty', text: '还没有玩家的想法。', hidden: true });
+  let loaded = false;
+  const state = listState({ retry: () => reload(), rows: 3 });
   const pane = h('section', { class: 'cc-detail', attrs: { 'aria-live': 'polite' } });
   const listColumn = h(
     'div',
@@ -247,6 +252,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
       ),
     ),
     report,
+    state.node,
     empty,
     list,
   );
@@ -413,7 +419,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   };
   const ROW = 3;
   const renderList = () => {
-    empty.hidden = items.length > 0;
+    empty.hidden = items.length > 0 || !loaded;
     empty.textContent =
       filter.query || filter.status || filter.starred || filter.characterId
         ? '没有符合条件的想法。'
@@ -532,6 +538,10 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   };
 
   const load = async (cursor: InboxCursor | null = null) => {
+    if (!cursor) {
+      state.loading();
+      empty.hidden = true;
+    }
     try {
       // Part 39: the console's order (首页顺序), not this administrator's sidebar order.
       const listed = (await deps.characters.list()).characters;
@@ -549,8 +559,17 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     } catch {
       /* A reader without character access sees ids instead of names. */
     }
-    const result = await deps.api.list(filter, cursor);
+    let result: Awaited<ReturnType<typeof deps.api.list>>;
+    try {
+      result = await deps.api.list(filter, cursor);
+    } catch (caught) {
+      if (gone || deps.disposed()) return;
+      if (!cursor) state.failed(caught);
+      return;
+    }
     if (gone || deps.disposed()) return;
+    loaded = true;
+    state.done(1, '');
     // Part 65: the number on the 世界背景 chip (best effort; a failure leaves it as it was).
     if (deps.worldbg && !cursor && showing !== 'world')
       void deps.worldbg.list({ status: 'new', starred: false, query: '' }, null).then(
