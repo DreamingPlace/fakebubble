@@ -89,7 +89,14 @@ test('37a-3 addendum: chosen by the model that writes the draft; none without on
       writerDraftMessages(request)[1]!.content,
     );
   }
-  assert.throws(() => writerDraftMessages(request, 'openai' as never), { code: 'WRITER_V8_REQUIRED' });
+  // NAMED EXCEPTION (Part 64): 'openai' is now a valid (BYOK) provider, so the unknown one here is 'mistral'. Claude and GPT take the
+  // same v8 prompt with NO addendum line (the v8 pin does not move).
+  assert.throws(() => writerDraftMessages(request, 'mistral' as never), { code: 'WRITER_V8_REQUIRED' });
+  for (const byok of ['openai', 'anthropic'] as const)
+    assert.ok(
+      !Object.values(WRITER_ADDENDA).some((text) => writerDraftMessages(request, byok)[0]!.content.includes(text)),
+      byok,
+    );
   const draft = parseDraft({ text: '嗯' }, request) as WriterDraft;
   for (const text of Object.values(WRITER_ADDENDA))
     assert.ok(!writerGuardMessages(request, draft)[0]!.content.includes(text));

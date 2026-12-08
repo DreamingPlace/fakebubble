@@ -2,6 +2,8 @@ import { WorkerEntrypoint, RpcTarget } from 'cloudflare:workers';
 import { DomainError, ensure } from '../../packages/domain/errors.ts';
 import { DeepSeekTextGenerator } from '../../apps/server/generation/deepseek.ts';
 import { TextGenerationFailure } from '../../apps/server/generation/text-generation-error.ts';
+import { runWebTextJob } from '../../apps/server/generation/web-text-job.ts';
+import { probeByokKey, type ByokProbeWire } from '../../apps/server/generation/web-byok-probe.ts';
 import { WRITER_V8_PROMPT_SHA256, writerPromptBytesHash } from '../../apps/server/generation/writer-v8.ts';
 import { WRITER_PROFILE_SHA256, writerProfileHash } from '../../apps/server/generation/writer-profile.ts';
 import { WRITER_MEMES_SHA256, writerMemesHash } from '../../apps/server/generation/writer-memes.ts';
@@ -10,6 +12,7 @@ import { SpeechFailure } from '../audio/validation-error.ts';
 import type { AcceptedV7StageOutput, TextGenerationRequest } from '../../packages/contracts/index.ts';
 import type { ProviderMeter } from '../../packages/contracts/provider-calls.ts';
 import type { TextRoute } from '../../packages/contracts/text-route.ts';
+import { parseByokModels, rehearsalTestColumns, usableByokKey } from '../../apps/server/generation/byok-text.ts';
 import type {
   WebEmbedRPCResult,
   WebCompleteRPCResult,
@@ -61,10 +64,31 @@ export interface WebGenerationEnvironment {
   /** Part 21b: optional writing models. A missing key makes that model unavailable (the reply goes to the backup), never a crash. */
   XAI_API_KEY?: string;
   GEMINI_API_KEY?: string;
+  /**
+   * Part 64: Claude and GPT are BYOK-only. The model ids are plain Worker vars (a new version = a new value, no code change); the
+   * test keys are SECRETS the owner sets himself, used only by 多轮预演. No test key = no rehearsal column. A player's own key
+   * never lives here: it arrives with the call.
+   */
+  ANTHROPIC_MODEL_FAST?: string;
+  ANTHROPIC_MODEL_STRONG?: string;
+  ANTHROPIC_MODEL_REVIEW?: string;
+  OPENAI_MODEL_FAST?: string;
+  OPENAI_MODEL_STRONG?: string;
+  OPENAI_MODEL_REVIEW?: string;
+  ANTHROPIC_TEST_KEY?: string;
+  OPENAI_TEST_KEY?: string;
   /** Workers AI binding for memory embeddings; used only when EMBEDDINGS_ENABLED is 'true'. */
   AI?: WorkersAiBinding;
   EMBEDDINGS_ENABLED?: string;
 }
+/** Part 64: the Claude / GPT options of a generator: configured model ids and the owner's test keys, both from this Worker's env only. */
+const byokOptions = (env: WebGenerationEnvironment) => ({
+  byokModels: parseByokModels(env as unknown as Record<string, unknown>),
+  testKeys: {
+    anthropic: usableByokKey(env.ANTHROPIC_TEST_KEY),
+    openai: usableByokKey(env.OPENAI_TEST_KEY),
+  },
+});
 // Workers rejects redirect:'error' before dispatch. Manual mode preserves the
 // adapters' fail-closed non-2xx checks without forwarding credentials elsewhere.
 const providerFetch: typeof fetch = (input, init) => fetch(input, { ...init, redirect: 'manual' });
@@ -117,6 +141,7 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
         apiKey: this.env.DEEPSEEK_API_KEY,
         fetch: this.fetcher,
         keys: { xai: this.env.XAI_API_KEY, gemini: this.env.GEMINI_API_KEY },
+        ...byokOptions(this.env),
       });
       // Part 37a: a v8 request rides this same route. The Worker builds the v8 prompts from its own bundle and runs them only if
       // the bytes hash to the pin (WEB_WRITER_PIN_MISMATCH); an older Worker ignores `writer`, computes the v7 policy hash and
@@ -182,134 +207,27 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
    * could not be observed is reported as started-without-observation (UNKNOWN to the caller), never as a hang.
    */
   async runText(job: WebTextJob): Promise<WebTextRun> {
-    const phases = ['draft', 'review'] as const;
-    const starts = new Map<string, { hash: string; bytes: number }>();
-    const observations = new Map<string, import('../../packages/contracts/provider-calls.ts').ProviderObservation>();
-    const accepted = new Map<string, AcceptedV7StageOutput>();
-    const rejected = new Map<string, { raw: string; errorCode: string }>();
-    const stages = (): WebTextRun['stages'] => {
-      const one = (phase: (typeof phases)[number]): WebStageRun => {
-        const started = starts.get(phase);
-        return started
-          ? {
-              state: 'started',
-              wireRequestHash: started.hash,
-              requestBytes: started.bytes,
-              observation: observations.get(phase) ?? null,
-              accepted: accepted.get(phase) ?? null,
-              rejected: rejected.get(phase) ?? null,
-            }
-          : { state: 'not_sent' };
-      };
-      return { draft: one('draft'), review: one('review') };
-    };
+    // Part 63: the body lives in apps/server/generation/web-text-job.ts so Node tests run the same code.
+    return runWebTextJob(
+      {
+        apiKey: this.env.DEEPSEEK_API_KEY,
+        keys: { xai: this.env.XAI_API_KEY, gemini: this.env.GEMINI_API_KEY },
+        providers: byokOptions(this.env),
+        fetcher: this.fetcher,
+        signal: this.controller.signal,
+        begin: () => this.begin(),
+      },
+      job,
+    );
+  }
+  /** Part 63: the test call on save (model list, then one request with max_tokens 1) with the player's key. */
+  async probeByok(job: { provider: string; key: string; checkModel: string }): Promise<ByokProbeWire> {
     try {
       this.begin();
-      job = structuredClone(job);
-      ensure(
-        job &&
-          typeof job.reservationId === 'string' &&
-          job.reservationId.length > 0 &&
-          job.reservationId.length <= 256 &&
-          Number.isSafeInteger(job.callTimeoutMs) &&
-          job.callTimeoutMs >= 1 &&
-          job.callTimeoutMs <= 60_000 &&
-          job.stages?.review &&
-          (job.known ? job.stages.draft === null : job.stages.draft !== null),
-        'WEB_PROVIDER_WIRE_MISMATCH',
-      );
-      const request = job.request;
-      const text = new DeepSeekTextGenerator({
-        apiKey: this.env.DEEPSEEK_API_KEY,
-        fetch: this.fetcher,
-        keys: { xai: this.env.XAI_API_KEY, gemini: this.env.GEMINI_API_KEY },
-        callTimeoutMs: job.callTimeoutMs,
-      });
-      if (request.writer === 'v8')
-        ensure(writerPromptBytesHash() === WRITER_V8_PROMPT_SHA256, 'WEB_WRITER_PIN_MISMATCH');
-      if (request.writerProfile === true)
-        ensure(writerProfileHash() === WRITER_PROFILE_SHA256, 'WEB_WRITER_PIN_MISMATCH');
-      if (request.writerMemes === true) ensure(writerMemesHash() === WRITER_MEMES_SHA256, 'WEB_WRITER_PIN_MISMATCH');
-      ensure(text.policyHashFor(request) === job.policyHash, 'WEB_PROVIDER_WIRE_MISMATCH');
-      // The route is data from the business object, one model per stage. A longer chain is refused: the second model would
-      // need a reservation this call does not have.
-      if (job.route)
-        ensure(
-          phases.every((phase) => job.route![phase].length === 1) &&
-            phases.every(
-              (phase) =>
-                job.stages[phase] === null ||
-                (job.route![phase][0]!.provider === job.stages[phase]!.provider &&
-                  job.route![phase][0]!.model === job.stages[phase]!.model),
-            ),
-          'WEB_PROVIDER_STAGE_INVALID',
-        );
-      const meter: ProviderMeter = {
-        reserve: (calls) => {
-          for (const call of calls) {
-            const limit = (call.stage === 'draft' || call.stage === 'review') && job.stages[call.stage];
-            ensure(
-              limit &&
-                call.provider === limit.provider &&
-                call.model === limit.model &&
-                call.bounds.unit === 'tokens' &&
-                call.bounds.outputTokens <= limit.outputTokens,
-              'WEB_PROVIDER_STAGE_INVALID',
-            );
-          }
-          return {
-            start: (stage, hash, bytes) => {
-              ensure(
-                (stage === 'draft' || stage === 'review') &&
-                  !starts.has(stage) &&
-                  // The hold was sized from the request: a body larger than it is refused BEFORE anything is sent.
-                  Number.isSafeInteger(bytes) &&
-                  bytes! <= job.stages[stage]!.inputTokens &&
-                  typeof hash === 'string' &&
-                  /^[a-f0-9]{64}$/.test(hash) &&
-                  Number.isSafeInteger(bytes) &&
-                  bytes! > 0,
-                'WEB_PROVIDER_STAGE_INVALID',
-              );
-              starts.set(stage, { hash, bytes: bytes! });
-              return {
-                finish: (value) => {
-                  observations.set(stage, value);
-                },
-                rejected: (output) => {
-                  if (typeof output?.raw === 'string' && typeof output.errorCode === 'string')
-                    rejected.set(stage, { raw: output.raw, errorCode: output.errorCode });
-                },
-              };
-            },
-            close() {},
-          };
-        },
-      };
-      const collect = async (stage: AcceptedV7StageOutput) => {
-        accepted.set(stage.stage, structuredClone(stage));
-      };
-      const value = job.known
-        ? await text.generateAcceptedReviewFromKnownDraft(
-            request,
-            this.controller.signal,
-            job.known,
-            collect,
-            meter,
-            job.route,
-          )
-        : await text.generateAcceptedStages(request, this.controller.signal, collect, meter, job.route);
-      return { stages: stages(), result: { ok: true, value } };
     } catch (error) {
-      return {
-        stages: stages(),
-        result: {
-          ok: false,
-          code: safeCode(error),
-          generation: error instanceof TextGenerationFailure ? error.generation : null,
-        },
-      };
+      return { ok: false, code: safeCode(error) };
     }
+    return probeByokKey(this.fetcher, job, this.controller.signal, byokOptions(this.env).byokModels);
   }
   async speech(wire: WebSpeechWire, authorize: () => Promise<void>, timeoutMs?: number): Promise<SpeechRPCResult> {
     try {
@@ -477,6 +395,10 @@ export class WebGenerationService extends WorkerEntrypoint<WebGenerationEnvironm
   runText(job: WebTextJob): Promise<WebTextRun> {
     return this.session().runText(job);
   }
+  /** Part 63: test a player's key (list its models, one tiny request). */
+  probeByok(job: { provider: string; key: string; checkModel: string }): Promise<ByokProbeWire> {
+    return this.session().probeByok(job);
+  }
   async runSpeech(job: WebSpeechJob): Promise<SpeechRPCResult> {
     ensure(
       Number.isSafeInteger(job?.callTimeoutMs) && job.callTimeoutMs >= 1 && job.callTimeoutMs <= 120_000,
@@ -497,7 +419,16 @@ export class WebGenerationService extends WorkerEntrypoint<WebGenerationEnvironm
   }
   /** Presence of the optional text-provider keys, as booleans: the keys themselves never leave this Worker. */
   modelKeys() {
-    return { xai: !!this.env.XAI_API_KEY?.trim(), gemini: !!this.env.GEMINI_API_KEY?.trim() };
+    // A column needs BOTH the owner's test key and a configured model; the model id (not a secret) says what it writes with.
+    const rehearsalTest = rehearsalTestColumns(this.env as unknown as Record<string, unknown>);
+    // Part 63: the configured Claude / GPT ids (not secrets) say which adapter providers a player may bring a key for.
+    const byokModels = parseByokModels(this.env as unknown as Record<string, unknown>);
+    return {
+      xai: !!this.env.XAI_API_KEY?.trim(),
+      gemini: !!this.env.GEMINI_API_KEY?.trim(),
+      rehearsalTest,
+      byokModels,
+    };
   }
   fetch() {
     return new Response(null, { status: 404 });

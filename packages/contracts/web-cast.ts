@@ -60,7 +60,7 @@ export const CAST_LIMITS = Object.freeze({
   stories: 600,
   memes: 300,
   groupStories: 8,
-  worldBackground: 1_000,
+  worldBackground: 3_000,
   idLength: 128,
   // identity
   oneLiner: 40,
@@ -347,6 +347,11 @@ export interface CastRequestContext {
  */
 export const CAST_FILE_FORMAT = 'burbur-cast';
 export const CAST_FILE_VERSION = 1;
+/**
+ * The file schema (Part 24b-8): 3 adds `base` - the draft revision and digest the file was exported from, which is what lets an import
+ * MERGE. Schema 1 and 2 files still import (as a whole-draft replacement). It is NOT the schema of the document inside (CAST_SCHEMA).
+ */
+export const CAST_FILE_SCHEMA = 3;
 export const CAST_FILE_NEW_PREFIX = 'new:';
 /** Caps of the `workbench` block (角色工作台 keeps its own, larger ones; a file seeds only a short summary). */
 export const CAST_FILE_LIMITS = Object.freeze({ newKey: 40, displayName: 12, persona: 300, welcome: 200 });
@@ -384,4 +389,107 @@ export interface CastFileViewReport {
   max: number;
   /** Titles / keys of what the cap would leave out of this character's view. */
   dropped: string[];
+}
+
+// ---- Part 24b-8: the cast file import as a three-way merge, and the history of the draft -----------------------------------------
+/** What an unresolved conflict is settled with: the draft's value or the file's. */
+export type CastChoice = 'draft' | 'file';
+export const CAST_CHOICES: readonly CastChoice[] = ['draft', 'file'];
+export type CastKindName =
+  | 'world'
+  | 'characters'
+  | 'people'
+  | 'ratings'
+  | 'directions'
+  | 'groups'
+  | 'stories'
+  | 'memes'
+  | 'pairNotes';
+export const CAST_KIND_ORDER: readonly CastKindName[] = [
+  'world',
+  'characters',
+  'people',
+  'ratings',
+  'directions',
+  'groups',
+  'stories',
+  'memes',
+  'pairNotes',
+];
+export const CAST_KIND_LABEL: Readonly<Record<CastKindName, string>> = Object.freeze({
+  world: '世界背景',
+  characters: '角色',
+  people: '人物',
+  ratings: '评分',
+  directions: '称呼与相处',
+  groups: '组合',
+  stories: '故事',
+  memes: '梗',
+  pairNotes: '关系注解',
+});
+
+export interface CastConflict {
+  /** Stable for the same three documents; the import names its resolutions by it. Never shown. */
+  key: string;
+  kind: CastKindName;
+  /** The character / story / group the value belongs to, as a name (never an id). */
+  who: string;
+  /** Where inside it. */
+  place: string;
+  /** Readable values; null = there is none (not there, or deleted). */
+  base: string | null;
+  draft: string | null;
+  file: string | null;
+}
+/** One readable change of one document to another (the merge summary, the replace warning, the draft history). */
+export interface CastChange {
+  kind: CastKindName;
+  op: 'added' | 'changed' | 'removed';
+  name: string;
+  /** What the item is, in a line (for an added or a removed one). */
+  summary: string;
+  /** What changed inside it (for a changed one). */
+  fields: { label: string; before: string | null; after: string | null }[];
+}
+
+/** The draft a file was exported from: the revision and the digest of that revision's document. */
+export interface CastFileBase {
+  revision: number;
+  digest: string;
+}
+/**
+ * Why an import merges or replaces. `base-found`: the file names a draft revision that the history still has, with the same digest,
+ * so it is MERGED. The others cannot merge and replace the whole draft: `schema` (a file of schema 1 or 2 has no base), `no-base`
+ * (written by hand), `pruned` (the revision is no longer in the history), `digest` (the revision is there, but it is not the one
+ * the file was made from).
+ */
+export type CastImportReason = 'base-found' | 'schema' | 'no-base' | 'pruned' | 'digest';
+export type CastImportMode = 'merge' | 'replace';
+/** The summary of a merge or a replacement: per kind, the names (never ids) of what is added, changed and removed. */
+export interface CastChangeRow {
+  kind: CastKindName;
+  label: string;
+  added: string[];
+  changed: string[];
+  removed: string[];
+}
+export type CastDraftRevisionKind = 'baseline' | 'save' | 'import' | 'restore';
+/** The mark of the administrator who wrote a revision (the member's place in the 管理员与权限 order, and the label they were given). */
+export interface CastDraftBy {
+  index: number | null;
+  initial: string;
+  label: string;
+}
+export interface CastDraftRevisionRow {
+  revision: number;
+  kind: CastDraftRevisionKind;
+  /** The revision a restore copied. */
+  fromRevision: number | null;
+  createdAt: number;
+  /** Null for the baseline (the draft as it was when the history began). */
+  by: CastDraftBy | null;
+  /** One line: how many places this revision changed against the one before it. */
+  summary: string;
+  /** Is this revision the draft now? */
+  current: boolean;
 }

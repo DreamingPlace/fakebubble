@@ -4,7 +4,7 @@ import {
   hasStatsPermission,
   hasSystemPermission,
 } from '../../../packages/contracts/web-admin-permissions.ts';
-import { BUDGET_TOPUP_LIMITS } from '../../../packages/contracts/web-system.ts';
+import { BUDGET_TOPUP_LIMITS, type SystemByok } from '../../../packages/contracts/web-system.ts';
 import type {
   BudgetTopUpResult,
   OverviewView,
@@ -111,6 +111,11 @@ export class WebSystemAdmin {
   private shareStats: (() => { created: number; opened: number; expired: number; active: number }) | null = null;
   enableShares(stats: () => { created: number; opened: number; expired: number; active: number }) {
     this.shareStats = stats;
+  }
+  /** Part 63: BYOK counts (players per provider, voice-cap hits per day), wired once BYOK is on. Never a key, an id or a message. */
+  private byokCounts: (() => SystemByok | null) | null = null;
+  enableByok(counts: () => SystemByok | null) {
+    this.byokCounts = counts;
   }
   constructor(
     store: BusinessStore,
@@ -293,10 +298,12 @@ export class WebSystemAdmin {
   status(auth: Auth) {
     this.actor(auth, 'system');
     const now = this.clock.now();
+    const byok = this.byokCounts?.() ?? null;
     return readSystemStatus(this.store, now, this.ops, {
       metrics: this.admin.stageLatencyRows(31).days,
       security: this.security.read(now),
       ...(this.shareStats ? { shares: this.shareStats() } : {}),
+      ...(byok ? { byok } : {}),
     });
   }
 

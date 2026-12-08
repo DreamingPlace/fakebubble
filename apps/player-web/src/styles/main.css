@@ -1917,24 +1917,6 @@ html.cc-open body {
   background: rgba(255, 255, 255, 0.6);
   outline: none;
 }
-.cc-world {
-  flex: none;
-  max-height: 132px;
-  margin: 4px max(18px, calc(50vw - 170px)) 0;
-  padding: 14px 16px;
-  overflow: auto;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.55);
-  color: #33413d;
-  font-size: 14px;
-  line-height: 1.7;
-  white-space: pre-wrap;
-  scrollbar-width: none;
-  animation: cc-card-in 320ms cubic-bezier(0.2, 0.82, 0.24, 1) both;
-}
-.cc-world[hidden] {
-  display: none;
-}
 /* ---- Part 39b: the relationship screen. One self-contained block: every control states its own reset (no `all: unset`), the text
    direction is fixed, every flex child may shrink (min-width: 0), and the card, the stars and the buttons are sized from the card, not
    from the viewport, so the screen looks the same at 390, 768, 1280 and 1440. ---- */
@@ -2004,7 +1986,6 @@ html.cc-open body {
 .cc-sheet.is-rel .cc-deck,
 .cc-sheet.is-rel .cc-dots,
 .cc-sheet.is-rel .cc-foot,
-.cc-sheet.is-rel .cc-world,
 .cc-sheet.is-rel .cc-used,
 .cc-sheet.is-rel .cc-shuffle {
   display: none;
@@ -2452,10 +2433,6 @@ html.cc-open body {
   }
   .cc-rel-area {
     min-height: 190px;
-  }
-  .cc-world {
-    margin-inline: auto;
-    width: 600px;
   }
 }
 /* The questions of the deck: hidden until the pool has answered, then they appear; ↻ crossfades them. */
@@ -13552,7 +13529,8 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 
 /* 版本历史 (Part 24f, Part 24b-6b): ONE list for the workbench and for 关系与故事 (history/history-list.ts), on the open-below table. */
 .account-admin-page.admin-shell .vh,
-.account-admin-page.admin-shell .dh-list {
+.account-admin-page.admin-shell .dh-list,
+.account-admin-page.admin-shell .cs-history-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -13562,7 +13540,8 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   min-width: 0;
 }
 .account-admin-page.admin-shell .vh .vh-note,
-.account-admin-page.admin-shell .dh-list .vh-note {
+.account-admin-page.admin-shell .dh-list .vh-note,
+.account-admin-page.admin-shell .cs-history-list .vh-note {
   margin: 0;
   color: var(--ad-muted);
   font-size: 13px;
@@ -19077,6 +19056,233 @@ button:not(
   font-size: var(--ad-fs-body);
 }
 
+/* ---- Part 24b-8: 导入文件 as a three-way merge (the inline panel of 24b-7 / 24j) and 草稿记录 on 关系与故事 (admin shell only) ---- */
+/* the panel's row takes no room (and no grid gap) while the panel is closed */
+.account-admin-page.admin-shell .ci-panel {
+  box-sizing: border-box;
+  margin: 0;
+  border: 1px solid var(--ad-line);
+  border-radius: 14px;
+  background: var(--ad-surface, #fff);
+  animation: adIn var(--ad-t-slide) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell .ci-panel[hidden] {
+  display: none;
+}
+/* a finished step says so by more than its colour */
+.account-admin-page.admin-shell .ci-panel .pi-steps li[data-state="done"]::before {
+  content: "✓ ";
+}
+.account-admin-page.admin-shell .cs-importer:not(:has(.ci-panel:not([hidden]))) {
+  display: none;
+}
+.account-admin-page.admin-shell .ci-panel .pi-body {
+  /* the panel grows with the page (one scroll); an open conflict and the solid button are never cut off */
+  max-height: none;
+  overflow: visible;
+}
+.account-admin-page.admin-shell .ci-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.account-admin-page.admin-shell .ci-reason {
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ci-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .ci-section[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell .ci-section h4,
+.account-admin-page.admin-shell .ci-conflict-head h4 {
+  margin: 0;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .ci-table {
+  min-width: 0;
+}
+.account-admin-page.admin-shell .ci-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0 8px;
+}
+.account-admin-page.admin-shell .ci-names {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell .ci-names b {
+  margin-right: 8px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .ci-names[data-op="removed"] b {
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell .ci-names[data-op="added"] b {
+  color: var(--ad-ok);
+}
+.account-admin-page.admin-shell .ci-conflict-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.account-admin-page.admin-shell .ci-conflict-head .admin-secondary:first-of-type {
+  margin-left: auto;
+}
+.account-admin-page.admin-shell .ci-count {
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ci-count[data-open="true"] {
+  color: var(--ad-warn);
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .ci-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.account-admin-page.admin-shell .ci-side {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--ad-line);
+  border-radius: 10px;
+}
+.account-admin-page.admin-shell .ci-side h5 {
+  margin: 0 0 4px;
+  color: var(--ad-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .ci-value {
+  margin: 0;
+  max-height: 168px;
+  overflow: auto;
+  font-size: var(--ad-fs-body, 13px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell .ci-value.is-none {
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .ci-choose {
+  display: flex;
+  justify-content: flex-end;
+}
+.account-admin-page.admin-shell .ci-lose {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.account-admin-page.admin-shell .ci-lose-col h5 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ci-lose-col[data-kind="removed"] h5 {
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell .ci-lose-col p {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell .ci-note {
+  margin: 0;
+  max-width: 72ch;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ci-foot {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.account-admin-page.admin-shell .ci-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.account-admin-page.admin-shell .ci-ask[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell .ci-ask-text {
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ci-ask-buttons {
+  display: inline-flex;
+  gap: 8px;
+}
+.account-admin-page.admin-shell .ci-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.account-admin-page.admin-shell .ci-done[hidden],
+.account-admin-page.admin-shell .ci-problems:empty {
+  display: none;
+}
+.account-admin-page.admin-shell .ci-problems {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* 草稿记录: a fold at the foot of 关系与故事; a row opens its changes below it */
+.account-admin-page.admin-shell .cs-history-card > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--ad-h-compact, 32px);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 900;
+}
+.account-admin-page.admin-shell .cs-history-card[open] > summary {
+  margin-bottom: 12px;
+}
+.account-admin-page.admin-shell .ch-change {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.account-admin-page.admin-shell .ch-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ch-field h6 {
+  margin: 0 0 4px;
+  color: var(--ad-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .ci-section:not(:has(.ci-conflicts)) .ci-table {
+  max-width: 640px;
+}
+.account-admin-page.admin-shell .cs-history-card > summary:focus-visible {
+  outline: 2px solid var(--ad-primary);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+.account-admin-page.admin-shell .cs-history .vh-confirm-text {
+  text-wrap: balance;
+  word-break: keep-all;
+}
+
 /* Part 15: player only. Desktop chrome/orbit and every admin selector stay unchanged. */
 .page-shell .mobile-account {
   display: none;
@@ -24264,6 +24470,401 @@ body,
   100% {
     transform: scale(1);
   }
+}
+
+/* Part 63: 我的 Key (the key screen and the model picker's key groups). Same frame as the picker (.mp-*); tokens only. */
+.byok-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.byok-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.byok-group {
+  margin: 4px 2px 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--bb-sub);
+}
+.byok-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.byok-chip {
+  min-height: 44px;
+  padding: 0 14px 0 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #eee8e1;
+  font-size: 14px;
+  font-weight: 700;
+}
+.byok-chip.is-picked {
+  box-shadow: inset 0 0 0 2px var(--bb-ink);
+}
+.byok-chip .mp-chip {
+  width: 32px;
+  height: 32px;
+  font-size: 11px;
+}
+.byok-input,
+.byok-search {
+  min-height: 44px;
+  font-size: 16px;
+}
+.byok-error {
+  margin: 0;
+  min-height: 0;
+  font-size: 13px;
+  color: #a33a2a;
+}
+.byok-error:empty {
+  display: none;
+}
+.byok-terms {
+  margin: 6px 2px 0;
+  font-size: 12px;
+  color: var(--bb-sub);
+}
+.byok-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #eee8e1;
+}
+.byok-card.is-bad {
+  background: #f3efe9;
+}
+.byok-key {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.byok-key .mp-name {
+  flex: 1;
+  min-width: 0;
+}
+.byok-last4 {
+  font-family: var(--bb-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--bb-sub);
+}
+.byok-state {
+  height: 20px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}
+.byok-state.is-ok {
+  background: #e4f1e9;
+  color: #294b40;
+}
+.byok-state.is-bad {
+  background: #f6dcd6;
+  color: #a33a2a;
+}
+.byok-reason {
+  margin: 0;
+  font-size: 13px;
+  color: #a33a2a;
+}
+.byok-models,
+.byok-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.byok-model {
+  min-height: 44px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: 14px;
+  background: #f6f4ef;
+  font-family: var(--bb-mono);
+  font-size: 13px;
+  text-align: left;
+}
+.byok-model.is-current {
+  box-shadow: inset 0 0 0 2px var(--bb-ink);
+}
+.byok-bar {
+  display: flex;
+  gap: 8px;
+}
+.byok-bar .byok-search {
+  flex: 1;
+  min-width: 0;
+}
+.byok-count {
+  margin: 0 2px;
+  font-size: 12px;
+  color: var(--bb-sub);
+}
+.byok-ask {
+  font-size: 14px;
+}
+.byok-danger {
+  background: #a33a2a;
+}
+.byok-remove {
+  color: #a33a2a;
+}
+.byok-add {
+  font-size: 13px;
+}
+.byok-provider {
+  width: 100%;
+  text-align: left;
+}
+.byok-entry {
+  align-self: flex-start;
+  min-height: 44px;
+}
+.byok-body .acct-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.acct-sheet[aria-busy="true"] .byok-form {
+  opacity: 0.6;
+}
+
+/* the key screen opens over 我的信息 (z 320) and over the model picker */
+.byok-sheet {
+  z-index: 330;
+}
+.byok-sheet .mp-panel {
+  background-color: var(--bb-paper);
+}
+.byok-body .acct-links {
+  justify-content: flex-start;
+}
+
+/* ---- Part 65: 世界背景. The top bar's pill, and the screen (the model sheet's frame: a dim and a panel that slides up). ---- */
+.head-account.head-world {
+  position: relative;
+  border-color: transparent;
+  font-weight: 600;
+}
+/* The pill is drawn inside the button: on a phone the button keeps its 44 px tap area, the outline is a slim pill within it. */
+.head-account.head-world::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  .page-shell .head-account.head-world {
+    max-width: none;
+    padding: 4px 12px;
+  }
+  .page-shell .head-account.head-world::after {
+    inset: 8px 2px;
+  }
+}
+.wb-panel {
+  height: min(92dvh, 760px);
+  max-height: 100%;
+  gap: 12px;
+}
+.wb-head {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.wb-head .wb-back {
+  order: -1;
+  margin-right: 4px;
+  font-size: 24px;
+  line-height: 1;
+}
+.wb-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.wb-current {
+  flex: none;
+  max-height: 34dvh;
+  padding: 14px 15px;
+  overflow-y: auto;
+  border-radius: 16px;
+  background: var(--s-solid, #fff);
+  border: 1px solid var(--bb-line);
+  color: var(--bb-ink);
+  font-size: 14px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wb-prompt[hidden],
+.wb-current[hidden],
+.wb-limit[hidden],
+.wb-form[hidden],
+.wb-thanks[hidden],
+.wb-left[hidden],
+.wb-notice[hidden] {
+  display: none;
+}
+.wb-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wb-prompt {
+  margin: 0 2px -4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--bb-ink);
+}
+.wb-box {
+  position: relative;
+}
+.wb-area {
+  display: block;
+  width: 100%;
+  min-height: 118px;
+  max-height: 44dvh;
+  resize: none;
+  padding: 12px 13px 28px;
+  border: 1.5px solid var(--bb-line);
+  border-radius: 14px;
+  background: var(--s-solid, #fff);
+  color: var(--bb-ink);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-y: auto;
+}
+.wb-area::placeholder {
+  color: #6b6672;
+}
+.wb-area:focus-visible {
+  outline: 3px solid #24584e;
+  outline-offset: 2px;
+}
+.wb-area:disabled {
+  opacity: 0.6;
+}
+.wb-count {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  font-size: 11px;
+  color: #6b6672;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.wb-count[data-over="true"] {
+  color: #b23a26;
+  font-weight: 700;
+}
+.wb-notice {
+  margin: 0;
+  font-size: 13px;
+  color: #b23a26;
+}
+.wb-send {
+  width: 100%;
+  min-height: 46px;
+}
+.wb-send:disabled {
+  cursor: not-allowed;
+}
+.wb-left {
+  margin: -4px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: #6b6672;
+}
+.wb-limit {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: #fdf3dc;
+  color: #7a4f00;
+  font-size: 13px;
+  text-align: center;
+}
+.wb-thanks {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--bb-ink);
+}
+.wb-tick {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e3ece7;
+  color: #24584e;
+  font-size: 28px;
+}
+.wb-thanks strong {
+  font-size: 17px;
+}
+.wb-thanks-sub {
+  font-size: 13px;
+  color: #6b6672;
+}
+.wb-again {
+  margin-top: 18px;
+  min-height: 46px;
+  padding: 0 28px;
+  border-radius: 999px;
+  border: 1.5px solid #24584e;
+  background: transparent;
+  color: #24584e;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+:root[data-theme="dark"] .wb-again,
+:root[data-theme="dark"] .wb-tick {
+  color: #9fd8c6;
+  border-color: #9fd8c6;
+}
+:root[data-theme="dark"] .wb-tick {
+  background: rgba(159, 216, 198, 0.14);
+}
+:root[data-theme="dark"] .wb-limit {
+  background: rgba(253, 243, 220, 0.14);
+  color: #f2d9a0;
+}
+:root[data-theme="dark"] .wb-area::placeholder,
+:root[data-theme="dark"] .wb-count,
+:root[data-theme="dark"] .wb-left,
+:root[data-theme="dark"] .wb-thanks-sub {
+  color: #b7b1c0;
 }
 
 @media (prefers-reduced-motion: reduce) {

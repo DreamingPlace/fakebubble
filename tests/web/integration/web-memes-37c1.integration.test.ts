@@ -399,10 +399,21 @@ test('a full-size cast (every 汉字 field at its maximum, 300 inside jokes, 600
   assert.ok(
     !f.store.get<{ doc_json: string }>('SELECT doc_json FROM web_cast_draft')!.doc_json.startsWith('{"largeDoc"'),
   );
+  // Named exception (Part 24b-8a): the first draft write installed the history step, and a revision of the history points at its
+  // document like a publication does (pruneCastDocs keeps it), so the two big documents of revisions 2 and 3 are kept - the published one
+  // and the one before the small save - instead of only the published one. Nothing the draft or a publication needs moved; the
+  // history-less form of this assertion (count 1) holds on a database where the history step has not run.
   assert.equal(
     f.store.get<{ n: number }>('SELECT count(*) n FROM web_cast_docs')!.n,
-    1,
-    'the draft is small again: only the published one is kept',
+    2,
+    'the draft is small again: the published one and the one the history still points at are kept',
+  );
+  assert.equal(
+    f.store.get<{ n: number }>(
+      'SELECT count(*) n FROM web_cast_docs WHERE digest IN (SELECT substr(doc_json,instr(doc_json,\'"digest":"\')+10,64) FROM web_cast_draft_revisions WHERE doc_json LIKE \'{"largeDoc":%\')',
+    )!.n,
+    2,
+    'and both are the ones a revision points at',
   );
   // a pointer whose row was changed or removed is refused on read (CAST_STORED_DOC_INVALID), never read as another document
   f.store.run('DELETE FROM web_cast_docs');

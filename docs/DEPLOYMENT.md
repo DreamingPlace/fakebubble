@@ -155,6 +155,7 @@ DeepSeek 自动缓存相同的请求前缀。用户消息 JSON 现在把同一�
 
 本部分的**每一项新行为都有开关，默认全部关闭**；什么都不配置时，部署和以前逐字节一致（`GET /account`、CSP、静态文件、报错都不变）。唯一的迁移是 Part 17b 的第 121 版（见下，新表只在 `SIGNUP_BONUS_ENABLED` 打开后才被读写）；不改提示词或工具 schema。
 
+**Part 64（Claude / GPT，仅玩家自带密钥）：** generation Worker 的变量 `ANTHROPIC_MODEL_FAST` / `ANTHROPIC_MODEL_STRONG` / `ANTHROPIC_MODEL_REVIEW`、`OPENAI_MODEL_FAST` / `OPENAI_MODEL_STRONG` / `OPENAI_MODEL_REVIEW`（模型 id，三个都配才算配好；换新版本只改变量，不改代码）；密钥 `ANTHROPIC_TEST_KEY`、`OPENAI_TEST_KEY` 由 owner 自己 `wrangler secret put`，只用于多轮预演（没配就没有对应的列）。玩家用自己的密钥，不占 owner 预算。详见 `docs/status/part-64.md`。
 **新增变量（业务 Worker，`business.json.example` 已列出）：**
 
 | 名称 | 默认 | 说明 |
@@ -213,6 +214,14 @@ DeepSeek 自动缓存相同的请求前缀。用户消息 JSON 现在把同一�
 **注册时的 18 周岁勾选（`LEGAL_PAGES_ENABLED`，Part 19）：** 注册弹窗在“发送验证码”上方多一个必选的“我已年满 18 周岁”；注册请求带 `adult:true`，开关打开时服务端没有它就拒绝（400 `AGE_CONFIRMATION_REQUIRED`）。不存储，也不改变别处（首页、开始页、准入都不检查年龄）。开关关闭：没有勾选，注册和以前一样。
 
 **账号删除怎么保证安全（`ACCOUNT_DELETE_ENABLED`）：** `POST /account/delete`，体 `{ "password", "confirm" }`；有登录的玩家必须提供密码并输入“删除”，没有登录的访客 `password` 为空串、`confirm` 为“清除”；没有登录的受邀玩家不能用这个入口（先绑定邮箱）。CSRF / 来源检查、一次一用的会话校验与登录一致；错误密码计入与改密码相同的限流（每个玩家 15 分钟 5 次）并按 IP 限流（30 次）。在**一个事务**里：撤销受邀玩家的授权、凭据和回执，结束该玩家的全部会话，写一条审计（`web_admin_audit`：动作名 + 玩家的 HMAC 假名前 16 位 + 时间，不含内容、邮箱、昵称或 id），并开始清理的 T1（隔离内容、释放预占，运行中的操作按原规则收尾，UNKNOWN 的外部调用保持 UNKNOWN，不重试、不释放）。事务提交后同一请求继续 T2（清库）与 F（删 R2 语音）；这两步任何失败都不会让删除变成报错——保留状态是 `purging`，闹钟会接着完成。清理后的审计（`auditWebLifecycleWorld`）对受邀玩家额外要求：世界里不能留下未撤销的授权；已撤销的授权行只留 id 与时间，作为 `shells`。
+
+### 自带 Key（Part 63，`BYOK_ENABLED`）
+
+- **变量**（业务对象，`workers/web-cloudflare/deploy/business.json.example`）：`BYOK_ENABLED`（`true` 才开启，默认关；需要 `PLAYER_SIGNUP_ENABLED=true`）、`BYOK_VOICE_DAILY_CAP`（每位自带 Key 的玩家每个 UTC+8 日最多带语音的回复数，默认 30，每天 00:00 UTC+8 重置；超过后只发文字）、`BYOK_CHECK_MODELS`（`服务商=模型,…`：每个服务商用来做核对（review）的模型，默认见 example）。没有这些变量时一切与之前完全一致。
+- **Key 的去向：** 只存在业务对象，以 `SEAL_KEY` 派生的密钥（HKDF，标签 `byok-key-v1`）加密；一次生成调用前在内存里解开，调用后丢弃，只显示末 4 位，不进日志、导出、管理员视图、遥测或回执。保存前先做一次最小请求测试，失败不保存；玩家删除立即硬删，删除账号一并删除。
+- **预算（唯一的例外）：** “每次供应商调用前先在预算里预留”这条规则对**自带 Key 的文字调用**不适用：这些调用花的是玩家自己的钱，在账本里记在伪供应商 `byok` 名下（占 1 微单位的记账额，记 0 费用，从不进共享预算 Worker）。它仍占一个文字槽位（`MAX_TEXT_RUNNING`）、走同一调度、遵守 UNKNOWN 规则（从不重试）。**语音照旧**在站长的 Fish 预算里预留。
+- **STOP 码：** `WEB_BYOK_SCHEMA_MISMATCH`（`web_byok_*` 表是带摘要校验的运行时步骤，没有编号迁移）。
+- **管理员只看到计数：** 系统状态里每个服务商的自带 Key 玩家数、语音上限次数（按日）。
 
 ### Drama 3 回复语音（Part 21c）
 
@@ -478,6 +487,12 @@ node scripts/web-cloudflare-operator.ts expected-migrations
 **共创奖励。** 一条“笔记”= 一个答案（卡片、关系与故事）。`+5`/条，每个玩家每个 UTC 日最多 15 条**有点数**（超过的照常收下，只是不加点），被采用时**第一次**`+20`，不限次数；给制作组的留言条永不加点。有点数的人群与 积分发放 完全相同：`classify` 的 registered / daily_refill 档（访客、不限量、账号一律跳过）+ `hasPoints`；每日补充的玩家同样按 22a 的上限截断（`grantRoom`），已到上限的笔记不加点。空白或与同一玩家此前对**同一角色（或同一角色对，顺序无关）**写过的文字重复的笔记不加点，且不出任何提示。奖励在提交或采用的同一个事务里由业务对象写入，`ref` 保证重放不重复；采用的事件带管理员 id。取消采用不收回已发的点数，再次采用也不再发。事件在 消费记录 里显示为“共创奖励”，并计入 22c 的 `points_cocreation_note` / `points_cocreation_adopted`。
 
 **三个数字。** 每条 `5`（0–100）、每天最多 `15`（0–100）、被采用 `20`（0–1000），在 玩家 → 积分发放 页（无样式的最小表单）由主管理员或 `points.grant` 修改；修订号比较并交换，审计记录只写这三个数字。玩家的“获得点数”小页读 `POST cocreation/rewards`，所以永远显示当前数字。
+
+### 阵容文件合并与草稿记录（Part 24b-8，运行时步骤，没有迁移）
+
+**没有迁移。** 迁移 132 已撤回（它从未部署到 staging 或生产）：`expected-migrations` 与 24b-8 之前一字不差（inline 56 + R2 56，最后一步 131 `a6f581dd6b9bf482d72c035dd6d693b5a4330aae195123aef16106e0e370990a`），数据库账本不会领先于代码，部署因此**不是单向的**（紧急回滚到旧代码不会 `WEB_CLOUD_MIGRATION_MISMATCH`）。新增的一张表 `web_cast_draft_revisions`（编号 = 写完后草稿的编号、整份文档或指针、digest、类型 `baseline|save|import|restore`、`restore` 的来源编号、写的成员与会话（不是外键）、时间）和它的两个触发器由一个带摘要校验的**运行时步骤**建立（`apps/server/cast/cast-history-schema.ts`，像 `installWebByok`、Part 65 的 worldbg 一样）：标记表 `web_cast_history_schema`（版本 1 + 语句摘要 `d444e582e2c0fc40d83de6e83c8fd87c5a311ee036ea97893a13717174261508`），STOP 码 **`WEB_CAST_HISTORY_SCHEMA_MISMATCH`**（这一步自己的名字存在却没有标记、标记的摘要不同，或表/触发器的 DDL 与语句不一致）。名字保护只认它自己的四个名字（表、两个触发器、标记表），不是 `web_cast_*`。业务对象启动时安装；老数据库上，第一次保存、导入或恢复草稿会先安装再写；读取从不安装，步骤还没跑过时记录是空的，不报错。表不可改（UPDATE 触发器），**最近 200 条不可删**（DELETE 触发器），业务对象写草稿时清掉最近 300 条以外的。第一次写之前的草稿没有记录行，那次写先把它记为 `baseline`。超过 300,000 字符的文档和现行草稿一样放进 `web_cast_docs`（`pruneCastDocs` 也认记录里的指针）。本地没有 `migrate-cast-history` 命令。
+
+**文件格式。** 导出文件是 `schema: 3`，带 `base: {revision, digest}`；`schema` 1、2 仍可导入。导入时 `base` 在记录里找得到且 digest 一致就**合并**（`cast-import-merge.ts` 的纯函数），否则整份替换（和以前一样，管理员要先看清会被移除和覆盖的内容）。新路由：`cast/merge-preview`、`cast/history`（只读）、`cast/restore`；`cast/import-file` 多了可选的 `resolutions`。三个路由都在 `cast.edit` / `cast.read`、CSRF 与 Origin 之后才读请求体，写的按请求编号幂等，审计只记数字与 digest 前缀，**没有任何阵容文字**。合并和导入从不发布，也不碰玩家数据。回滚：可以直接回到旧代码（只多了一张表和几个路由；老代码读不到它也不受影响，账本没有变）。
 
 **新接口。** 玩家：`POST /api/web/provider/cocreation/memo { requestId, text }`、`/cocreation/pair { requestId, characterId, partnerId, text }`（文字最多 200 字，等于关系与故事摘要的上限）、`/cocreation/rewards {}`；会话 + CSRF + Origin，按 IP 每天 30 次（与卡片分开计）。`submit` 的回复在有奖励时多一个 `earned`。管理员：`admin/cocreation/cast-story { id, ordinal, expectedRevision }`（`cocreation.manage` + `cast.edit`；在世界设定**草稿**里加一个故事，参与者是这一对角色，摘要是笔记；修订号过期则整个拒绝，什么都不写；不发布）、`admin/cocreation/unadopt`、`admin/points/cocreation`、`admin/points/cocreation-save`。
 

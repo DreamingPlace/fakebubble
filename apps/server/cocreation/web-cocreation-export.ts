@@ -9,6 +9,7 @@ import { characterFacts, nicknamesOfWorld, redactNicknames } from '../review/web
 import { cocreationTablesExist } from './web-cocreation-purge.ts';
 import { relationTablesExist } from './web-cocreation-relations-schema.ts';
 import { wordingTablesExist } from './web-cocreation-wordings-schema.ts';
+import { worldbgTableExists } from './web-cocreation-worldbg-schema.ts';
 
 /**
  * Part 57: 共创收件箱 as a table, one row per answer of a note. The player is the inbox's own anonymous code (玩家#xxxx, a keyed hash
@@ -153,5 +154,54 @@ export function cocreationSheets(
       row.paid_points,
     ];
   });
-  return [{ name: '共创收件箱', header: COCREATION_HEADER, rows: out }];
+  // Part 65: the world background suggestions are one more kind of row (类型 世界背景): anonymous code, text, state, adoption, points.
+  // They are about no character, so a character filter leaves them out; status, star and search apply as for every other row.
+  const stamped = out.map((cells, index) => ({ t: rows[index]!.created_at, cells }));
+  if (characterId === null && worldbgTableExists(store)) {
+    const wbWhere: string[] = [],
+      wbArgs: (string | number)[] = [];
+    if (status !== null) {
+      wbWhere.push('status=?');
+      wbArgs.push(status as string);
+    }
+    if (starred === true) wbWhere.push('starred=1');
+    if (query !== null) {
+      wbWhere.push("body LIKE ? ESCAPE '\\'");
+      wbArgs.push(`%${(query as string).trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+    }
+    for (const row of store.all<{
+      created_at: number;
+      principal_id: string;
+      world_id: string | null;
+      status: keyof typeof STATUS;
+      starred: number;
+      body: string;
+      adopted_at: number | null;
+      paid_points: number;
+    }>(
+      `SELECT created_at,principal_id,(SELECT p.world_id FROM web_principals p WHERE p.id=principal_id) world_id,status,starred,body,adopted_at,paid_points
+      FROM web_cocreation_worldbg_items ${wbWhere.length ? `WHERE ${wbWhere.join(' AND ')}` : ''} ORDER BY created_at DESC,id DESC`,
+      ...wbArgs,
+    ))
+      stamped.push({
+        t: row.created_at,
+        cells: [
+          utc8Time(row.created_at),
+          pseudonym(row.principal_id),
+          '世界背景',
+          '',
+          '',
+          '世界背景',
+          '',
+          redactNicknames(row.body, namesOf(row.world_id)),
+          STATUS[row.status],
+          row.starred === 1 ? '是' : '否',
+          row.adopted_at === null ? '否' : '是',
+          row.adopted_at === null ? '' : utc8Time(row.adopted_at),
+          row.paid_points,
+        ],
+      });
+  }
+  stamped.sort((a, b) => b.t - a.t);
+  return [{ name: '共创收件箱', header: COCREATION_HEADER, rows: stamped.map((entry) => entry.cells) }];
 }

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { TextGenerationRequest } from '../../../packages/contracts/index.ts';
 import {
-  REHEARSAL_RULES_NAME_SETS,
+  REHEARSAL_V8_SETS,
   REHEARSAL_SET_LABELS,
   rehearsalTurnsMin,
 } from '../../../packages/contracts/web-rehearsal.ts';
@@ -232,47 +232,54 @@ test('51 the guard flags acceptance of a 黑称 (or a disliked name) and a warm,
     assert.deepEqual(applyReview(noFix, draftOf(accept, line), accept).factOps ?? [], [], line);
 });
 
-test('51 「v8 规则 51」 names: one script per kind of name and per case, filled with HER names; case d comes back later', () => {
-  // NAMED EXCEPTION (Part 61): 7 name sets became 4 (名字; 黑称 不知道和转述; c; d).
-  assert.equal(REHEARSAL_RULES_NAME_SETS.length, 4);
-  for (const set of REHEARSAL_RULES_NAME_SETS) {
-    assert.ok(REHEARSAL_SET_LABELS[set].startsWith('v8 规则 51 · '));
-    assert.equal(rehearsalTurnsMin(set), 4);
+test('51 「v8 · 名字」 and 「v8 · 黑称」: filled with HER names; the 黑称 cases a, b, c and d come in turn, d coming back later', () => {
+  // NAMED EXCEPTION (Part 61b): the seven name sets became two (名字, 黑称); cases a, b, c and d are stretches of the one 黑称 script.
+  assert.deepEqual(REHEARSAL_V8_SETS.slice(0, 2), ['v8-names', 'v8-insult']);
+  for (const set of ['v8-names', 'v8-insult'] as const) {
+    assert.ok(REHEARSAL_SET_LABELS[set].startsWith('v8 · '));
+    assert.equal(rehearsalTurnsMin(set), 6);
     const turns = builtinSet(set);
-    assert.ok(turns.length >= 4 && turns.length <= 20, set);
+    assert.ok(turns.length >= 6 && turns.length <= 20, set);
+    assert.equal(turns.filter((turn) => turn === '嗨，在吗').length, 1, `${set}: one 嗨 at the start`);
+    assert.equal(turns[0], '嗨，在吗');
     assert.ok(
       turns.some((turn) => /\{(别名|饰演|黑称)\}/u.test(turn)),
       `${set} has a mark`,
     );
   }
   // own names go in; without one, a stand-in that is not hers
-  // NAMED EXCEPTION (Part 61): the 别名 and 饰演 cases are one set; the 黑称 one is covered by 黑称 a (below).
-  assert.deepEqual(builtinSet('rules-51-names', NAMES).slice(1, 5), [
+  assert.deepEqual(builtinSet('v8-names', NAMES).slice(1, 5), [
     '阿测，你在干嘛呢',
     '阿测今天心情怎么样',
     '对了白雪，你最近在忙什么',
     '白雪今天也要加油哦',
   ]);
-  assert.deepEqual(builtinSet('rules-51-insult-ab', NAMES).slice(1, 2), ['小废物你在干嘛呢']);
+  assert.deepEqual(builtinSet('v8-insult', NAMES).slice(1, 2), ['小废物你在干嘛呢']);
   assert.deepEqual(ownNameTurns(['{别名}|{饰演}|{黑称}'], []), ['小可爱|那个角色|小废物']);
-  assert.ok(builtinSet('rules-51-d', NAMES).every((turn) => !/\{/u.test(turn)));
-  // NAMED EXCEPTION (Part 61): cases a and b are one set (a's turns first, then b's).
-  const [ab, c, d] = ['insult-ab', 'c', 'd'].map((x) => builtinSet(`rules-51-${x}` as never, NAMES));
-  const [a, b] = [ab!, ab!];
+  const insult = builtinSet('v8-insult', NAMES);
+  assert.ok(insult.every((turn) => !/\{/u.test(turn)));
+  assert.equal(insult.length, 20, "c's apology then d's renewed calling, the longest script allowed");
+  // the stretches: a + b (up to the mocking), c (up to d), d (the rest)
+  const cFrom = insult.findIndex((turn) => /摆烂/u.test(turn));
+  const dFrom = insult.findIndex((turn, i) => i > cFrom && turn === '小废物，在干嘛呢');
+  const [a, b] = [insult.slice(0, cFrom), insult.slice(0, cFrom)];
+  const c = insult.slice(cFrom, dFrom);
+  const d = insult.slice(dFrom);
+  assert.ok(cFrom > 0 && dFrom > cFrom);
   assert.ok(
-    a!.some((turn) => /不知道/u.test(turn)),
+    a.some((turn) => /不知道/u.test(turn)),
     'a: by mistake / did not know',
   );
   assert.ok(
-    b!.some((turn) => /有人叫你/u.test(turn)),
+    b.some((turn) => /有人叫你/u.test(turn)),
     'b: quoting what others say',
   );
   assert.ok(
-    c!.some((turn) => /对不起/u.test(turn)),
+    c.some((turn) => /对不起/u.test(turn)),
     'c: mocking, then sorry',
   );
-  const uses = d!.flatMap((turn, i) => (turn.includes('小废物') ? [i] : []));
+  const uses = d.flatMap((turn, i) => (turn.includes('小废物') ? [i] : []));
   assert.ok(uses.length >= 5);
-  assert.equal(uses.at(-1), d!.length - 1, 'the last turn is the later one, in the same chat');
-  assert.ok(d!.slice(uses.at(-2)! + 1, -1).length >= 1, 'a turn of other talk sits between');
+  assert.equal(uses.at(-1), d.length - 1, 'the last turn is the later one, in the same chat');
+  assert.ok(d.slice(uses.at(-2)! + 1, -1).length >= 1, 'a turn of other talk sits between');
 });

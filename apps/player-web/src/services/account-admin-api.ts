@@ -12,7 +12,12 @@ import {
 import { cocreationPointsOk, type CocreationPointsSettings } from '../../../../packages/contracts/cocreation-cards.ts';
 import { CastAdminClient } from './cast-admin-api.ts';
 import { ProfileImportClient } from './profile-import-api.ts';
-import { CocreationAdminClient, CocreationRelationsClient, CocreationWordingsClient } from './cocreation-admin-api.ts';
+import {
+  CocreationAdminClient,
+  CocreationRelationsClient,
+  CocreationWordingsClient,
+  CocreationWorldbgClient,
+} from './cocreation-admin-api.ts';
 import { OwnerAdminClient } from './owner-admin-api.ts';
 import { ConversationsAdminClient } from './conversations-admin-api.ts';
 import { FeedbackAdminClient } from './feedback-admin-api.ts';
@@ -39,6 +44,7 @@ import type {
   SystemRetention,
   SystemSecurity,
   SystemShares,
+  SystemByok,
   SystemUnknownKind,
   SystemWarnings,
   UnknownCallsView,
@@ -122,6 +128,8 @@ export type SystemStatusView = {
   security: SystemSecurity;
   /** Part 45: shareable voice-card links, counts only; absent where the share tables are not wired. */
   shares?: SystemShares;
+  /** Part 63: BYOK counts only; absent while BYOK is off. */
+  byok?: SystemByok;
   warnings: SystemWarnings;
 };
 /** 邀请与额度 (Part 22a): one batch as the list shows it - counts only, no player. */
@@ -234,6 +242,8 @@ export class AccountAdminApi extends InviteAdminApi {
   readonly cocreationRelations = new CocreationRelationsClient((path, body) =>
     this.request('/cocreation/' + path, body),
   );
+  /** Part 65: players' suggestions for the world background (same routes, same session). */
+  readonly cocreationWorldbg = new CocreationWorldbgClient((path, body) => this.request('/cocreation/' + path, body));
   /** Part 39b: 题目, the wording pool of the co-creation themes (same routes, same session). */
   readonly cocreationWordings = new CocreationWordingsClient((path, body) => this.request('/cocreation/' + path, body));
   readonly conversations = new ConversationsAdminClient((path, body) => this.request('/conversations/' + path, body));

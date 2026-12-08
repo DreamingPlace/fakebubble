@@ -46,7 +46,7 @@ export interface CocreationApi {
   }): Promise<{ submissionId: string; duplicate: boolean; earned?: number }>;
   /** Part 39: two to eight characters, a pair's ratings and reason, the story. Without it the sheet has no relationship card. */
   submitRelation?(input: RelationSend): Promise<{ submissionId: string; duplicate: boolean; earned?: number }>;
-  /** Part 39: the world background of the latest saved cast draft (plain text), or null. Best effort. */
+  /** Part 39: the world background of the latest saved cast draft (plain text), or null. Best effort; feeds the relation story's pane. */
   worldBackground?(): Promise<{ background: string | null }>;
 }
 export type CocreationSheetOptions = {
@@ -233,8 +233,6 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     h('strong', { class: 'cc-thanks-title', text: cocreationCopy.thanks(name) }),
     thanksSub,
   );
-  // Part 39: the world background, plain text, read only (nothing else of the cast).
-  const worldBox = h('div', { class: 'cc-world', hidden: true, attrs: { 'aria-label': '世界背景' } });
   let lastArea: HTMLTextAreaElement | null = null;
   const track = (node: HTMLTextAreaElement) => {
     lastArea = node;
@@ -268,7 +266,6 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     { class: 'cc-sheet', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'cc-title' } },
     h('header', { class: 'cc-head' }, closeButton, h('div', { class: 'cc-heading' }, title, progress), shuffleButton),
     usedBanner,
-    worldBox,
     deck,
     dots,
     footer,
@@ -759,10 +756,9 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
   void api.worldBackground?.().then(
     (world) => {
       if (closed) return;
-      const text = world.background;
-      worldBox.textContent = text ?? '';
-      worldBox.hidden = !text;
-      flow?.setWorld(text);
+      // Part 65: the sheet itself no longer shows the world background (it has its own screen on the home page); only the relation
+      // story's side pane still reads it.
+      flow?.setWorld(world.background);
     },
     () => {},
   );

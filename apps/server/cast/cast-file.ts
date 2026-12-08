@@ -2,11 +2,13 @@ import {
   CAST_FILE_FORMAT,
   CAST_FILE_LIMITS,
   CAST_FILE_NEW_PREFIX,
+  CAST_FILE_SCHEMA,
   CAST_FILE_VERSION,
   CAST_LEGACY_SCHEMA,
   CAST_LIMITS,
   CAST_SCHEMA,
   type CastDoc,
+  type CastFileBase,
   type CastFileProblem,
   type CastFileSummary,
   type CastFileViewReport,
@@ -37,7 +39,8 @@ type Obj = Record<string, unknown>;
 const isObj = (value: unknown): value is Obj => value !== null && typeof value === 'object' && !Array.isArray(value);
 const CONTROL = /[\u0000-\u001f\u007f]/u;
 const PERSON_TOKEN = /^new-[A-Za-z0-9_-]{1,64}$/;
-const HEADER_KEYS = ['format', 'version'];
+const HEADER_KEYS = ['format', 'version', 'base'];
+const BASE_DIGEST = /^[0-9a-f]{64}$/;
 const DOC_KEYS = [
   'schema',
   'world',
@@ -85,6 +88,8 @@ export interface PreparedCastFile {
   views: CastFileViewReport[];
   /** Nothing stops the import. */
   importable: boolean;
+  /** Part 24b-8: the draft this file says it was exported from (schema 3), null when it says nothing. */
+  base: CastFileBase | null;
 }
 
 /** Entry ids a file carries, anywhere: what the local check (which has no draft to compare with) accepts as already known. */
@@ -189,6 +194,54 @@ function rewrite(doc: Obj, map: ReadonlyMap<string, string>, dangling: (path: st
   });
 }
 
+/** The draft a schema-3 file says it was exported from; null when it says nothing (prepareCastFile reports a malformed one). */
+export function castFileBase(file: unknown): CastFileBase | null {
+  if (!isObj(file) || file.schema !== CAST_FILE_SCHEMA || !isObj(file.base)) return null;
+  const { revision, digest } = file.base;
+  return Object.keys(file.base).length === 2 &&
+    Number.isSafeInteger(revision) &&
+    (revision as number) >= 1 &&
+    typeof digest === 'string' &&
+    BASE_DIGEST.test(digest)
+    ? { revision: revision as number, digest }
+    : null;
+}
+
+/** Each character's view against the cap, and what the cap would leave out of it (for the preview and the local check). */
+export function castViewReports(doc: CastDoc): CastFileViewReport[] {
+  const views: CastFileViewReport[] = [];
+  const nameOf = (id: string) => doc.characters.find((c) => c.characterId === id)?.identity.names[0]?.text ?? id;
+  for (const c of doc.characters) {
+    const full = compileCastViewDetailed(doc, c.characterId, Number.POSITIVE_INFINITY).view;
+    const capped = compileCastViewDetailed(doc, c.characterId).view;
+    const keep = new Set([
+      ...capped.stories.map((s) => `${s.level}|${s.title}`),
+      ...capped.groups.flatMap((g) => g.stories.map((s) => `组合|${g.name}|${s.title}`)),
+      ...capped.memes.map((m) => `梗|${m.key}`),
+    ]);
+    const dropped = [
+      ...full.memes.filter((m) => !keep.has(`梗|${m.key}`)).map((m) => `梗「${m.key}」`),
+      ...full.stories.filter((s) => !keep.has(`${s.level}|${s.title}`)).map((s) => `${s.level}故事「${s.title}」`),
+      ...full.groups.flatMap((g) =>
+        g.stories
+          .filter((s) => !keep.has(`组合|${g.name}|${s.title}`))
+          .map((s) => `组合「${g.name}」的故事「${s.title}」`),
+      ),
+    ];
+    const texts = (view: typeof full) =>
+      view.relations.filter((r) => r.addresses !== undefined || r.treatment !== undefined).length;
+    if (texts(full) > texts(capped)) dropped.push(`${texts(full) - texts(capped)} 条称呼与相处`);
+    views.push({
+      name: nameOf(c.characterId),
+      size: JSON.stringify(full).length,
+      finalSize: JSON.stringify(capped).length,
+      max: CAST_LIMITS.viewMax,
+      dropped,
+    });
+  }
+  return views;
+}
+
 const ratingPairs = (doc: CastDoc) => Object.values(doc.ratings).reduce((n, row) => n + Object.keys(row).length, 0);
 
 export function prepareCastFile(file: unknown, input: PrepareInput): PreparedCastFile {
@@ -204,6 +257,7 @@ export function prepareCastFile(file: unknown, input: PrepareInput): PreparedCas
     summary: null,
     views: [],
     importable: false,
+    base: null,
     ...extra,
   });
   /** Names a problem with the document it is about (any shape: the document may not have passed the shape check yet). */
@@ -220,16 +274,34 @@ export function prepareCastFile(file: unknown, input: PrepareInput): PreparedCas
     note(problems, null, 'CAST_FILE_HEADER', 'file');
   for (const key of Object.keys(file))
     if (![...HEADER_KEYS, ...DOC_KEYS].includes(key)) note(problems, null, 'CAST_SHAPE', `file.${key}`);
-  // Schema 1 (one `address` string, aliases without a kind) is read and converted item by item; schema 2 is what is written.
+  // Schema 1 (one `address` string, aliases without a kind) is read and converted item by item; schema 2 (no `base`) and schema 3
+  // (the draft it was exported from) are the same document inside. Only a schema-3 file may carry `base`.
   const oldFormat = file.schema === CAST_LEGACY_SCHEMA;
-  if (file.schema !== CAST_SCHEMA && !oldFormat) note(problems, null, 'CAST_SHAPE', 'doc.schema');
+  const current = file.schema === CAST_FILE_SCHEMA;
+  if (file.schema !== CAST_SCHEMA && !current && !oldFormat) note(problems, null, 'CAST_SHAPE', 'doc.schema');
+  let base: CastFileBase | null = null;
+  if (file.base !== undefined) {
+    const given = file.base;
+    if (
+      !current ||
+      !isObj(given) ||
+      Object.keys(given).sort().join() !== 'digest,revision' ||
+      !Number.isSafeInteger(given.revision) ||
+      (given.revision as number) < 1 ||
+      typeof given.digest !== 'string' ||
+      !BASE_DIGEST.test(given.digest)
+    )
+      note(problems, null, 'CAST_SHAPE', 'file.base');
+    else base = { revision: given.revision as number, digest: given.digest };
+  }
   if (problems.length) return result();
 
   // The document part. Collections a file may leave out are empty.
   // A copy: keys are rewritten in place below, and the caller's file (which the request hash was made from) must stay as it came.
   const raw = upgradeCastDoc(
     structuredClone({
-      schema: file.schema,
+      // The document inside a schema-3 file is the schema-2 document.
+      schema: current ? CAST_SCHEMA : file.schema,
       world: file.world ?? { background: '' },
       characters: file.characters ?? [],
       people: file.people ?? [],
@@ -299,7 +371,7 @@ export function prepareCastFile(file: unknown, input: PrepareInput): PreparedCas
       if (same) map.set(person.id, same.id);
     }
   rewrite(raw, map, (path) => note(problems, shell, 'CAST_FILE_NEW_UNDEFINED', path));
-  if (problems.length) return result({ created });
+  if (problems.length) return result({ created, base });
 
   let doc: CastDoc;
   try {
@@ -308,7 +380,7 @@ export function prepareCastFile(file: unknown, input: PrepareInput): PreparedCas
     if (!(error instanceof DetailedError) || error.code !== 'CAST_INVALID') throw error;
     for (const issue of (error.detail.issues ?? []) as CastIssue[])
       note(problems, shell, issue.path.endsWith('.id') ? 'CAST_FILE_UNKNOWN_ID' : issue.code, issue.path);
-    return result({ created });
+    return result({ created, base });
   }
   // An id-less file that says what the draft already says is the draft: keep its ids, so the import changes nothing.
   if (input.current && stripIds(doc) === stripIds(input.current)) doc = input.current;
@@ -330,37 +402,8 @@ export function prepareCastFile(file: unknown, input: PrepareInput): PreparedCas
   }
   if (!doc.characters.length) note(publishBlockers, doc, 'CAST_EMPTY', 'doc.characters');
 
-  const views: CastFileViewReport[] = [];
   const nameOf = (id: string) => doc.characters.find((c) => c.characterId === id)?.identity.names[0]?.text ?? id;
-  if (!problems.length)
-    for (const c of doc.characters) {
-      const full = compileCastViewDetailed(doc, c.characterId, Number.POSITIVE_INFINITY).view;
-      const capped = compileCastViewDetailed(doc, c.characterId).view;
-      const keep = new Set([
-        ...capped.stories.map((s) => `${s.level}|${s.title}`),
-        ...capped.groups.flatMap((g) => g.stories.map((s) => `组合|${g.name}|${s.title}`)),
-        ...capped.memes.map((m) => `梗|${m.key}`),
-      ]);
-      const dropped = [
-        ...full.memes.filter((m) => !keep.has(`梗|${m.key}`)).map((m) => `梗「${m.key}」`),
-        ...full.stories.filter((s) => !keep.has(`${s.level}|${s.title}`)).map((s) => `${s.level}故事「${s.title}」`),
-        ...full.groups.flatMap((g) =>
-          g.stories
-            .filter((s) => !keep.has(`组合|${g.name}|${s.title}`))
-            .map((s) => `组合「${g.name}」的故事「${s.title}」`),
-        ),
-      ];
-      const texts = (view: typeof full) =>
-        view.relations.filter((r) => r.addresses !== undefined || r.treatment !== undefined).length;
-      if (texts(full) > texts(capped)) dropped.push(`${texts(full) - texts(capped)} 条称呼与相处`);
-      views.push({
-        name: nameOf(c.characterId),
-        size: JSON.stringify(full).length,
-        finalSize: JSON.stringify(capped).length,
-        max: CAST_LIMITS.viewMax,
-        dropped,
-      });
-    }
+  const views = problems.length ? [] : castViewReports(doc);
 
   const before = new Map((input.current?.characters ?? []).map((c) => [c.characterId, c]));
   const after = new Set(doc.characters.map((c) => c.characterId));
@@ -380,10 +423,18 @@ export function prepareCastFile(file: unknown, input: PrepareInput): PreparedCas
     memes: doc.memes.length,
     unchanged: !!input.current && canonicalCastJson(input.current) === canonicalCastJson(doc),
   };
-  return result({ doc, created, summary, views, importable: problems.length === 0 });
+  return result({ doc, created, summary, views, importable: problems.length === 0, base });
 }
 
 /** Turns a stored draft into the file spelling: header first, every entry with its id. The workbench block is never exported. */
-export function exportCastFile(doc: CastDoc) {
-  return { format: CAST_FILE_FORMAT, version: CAST_FILE_VERSION, ...doc };
+export function exportCastFile(doc: CastDoc, base?: CastFileBase) {
+  const { schema: _document, ...rest } = doc;
+  // Part 24b-8: file schema 3 names the draft it was exported from, so an import can merge against that revision.
+  return {
+    format: CAST_FILE_FORMAT,
+    version: CAST_FILE_VERSION,
+    schema: CAST_FILE_SCHEMA,
+    ...(base ? { base: { revision: base.revision, digest: base.digest } } : {}),
+    ...rest,
+  };
 }

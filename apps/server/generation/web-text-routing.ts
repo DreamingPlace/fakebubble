@@ -6,6 +6,10 @@ import { offeredModels } from '../admission/web-points.ts';
 import { ceilingModels, type ModelFlags } from '../admission/web-model-settings.ts';
 import { frozenReviewModel } from '../admission/web-review-model.ts';
 import { DEFAULT_REVIEW_MODEL } from '../../../packages/contracts/review-model.ts';
+import { webByokInstalled } from '../byok/web-byok-schema.ts';
+import { isByokProvider } from '../../../packages/contracts/text-route.ts';
+import type { RehearsalModelId } from '../../../packages/contracts/web-rehearsal.ts';
+import { DomainError } from '../../../packages/domain/errors.ts';
 
 /**
  * Who drafts and who reviews one reply (Part 21b). DRAFT: the player's frozen choice, then DeepSeek, then Gemini. REVIEW
@@ -61,13 +65,26 @@ function usable(store: Reader, id: PlayerModelId, phase: 'draft' | 'review', now
 }
 
 /** Part 35: the model a 多轮预演 column drafts with: the same table a player's choice is routed by. */
-export const draftModelRef = (id: PlayerModelId): ModelRef => REF.draft[id];
+/**
+ * Part 64: the draft model of a 多轮预演 column. A player model is the table above; Claude and GPT write with the fast model the
+ * generation Worker was configured with (reported with the test-key probe) and ONLY with the owner's test key (`keySource: 'test'`).
+ * Throws when the column has no test key (the caller has checked `modelUsableHere`).
+ */
+export function rehearsalDraftRef(store: Reader, id: RehearsalModelId): ModelRef {
+  if (!isByokProvider(id)) return REF.draft[id];
+  const model = store.rehearsalTestModels?.[id];
+  if (!model) throw new DomainError('REHEARSAL_MODEL_UNAVAILABLE');
+  return { provider: id, model, keySource: 'test' };
+}
 /**
  * Part 35: can THIS environment serve `id` for a draft right now: the player-model ceiling (flag and key) and the price, spending
  * bound and capacity ticket a call needs. DeepSeek always. The owner's switch for players does not matter: an administrator may
  * rehearse a model players are not offered.
  */
-export const modelUsableHere = (store: Reader, id: PlayerModelId, now: number) => usable(store, id, 'draft', now, true);
+export const modelUsableHere = (store: Reader, id: RehearsalModelId, now: number) =>
+  // Part 64: Claude / GPT are usable exactly while the owner's test key is set (no price row, spending bound or ticket: nothing
+  // is held from the owner's budget). Never part of the player ceiling.
+  isByokProvider(id) ? !!store.rehearsalTestModels?.[id] : usable(store, id, 'draft', now, true);
 
 /**
  * The route of an operation, or undefined for "exactly today's behaviour" (feature off, no frozen choice: guests, invited
@@ -79,6 +96,19 @@ export function textRouteFor(
   now: number,
   abandoned: (phase: 'draft' | 'review') => readonly string[],
 ): TextRoute | undefined {
+  // Part 63: a reply on the player's own key: ONE provider, the player's model drafts and the provider's check model reviews. The
+  // chain has one entry per stage on purpose: a failure ends the reply, it never moves to the owner's models.
+  if (webByokInstalled(store)) {
+    const byok = store.get<{ provider: string; model: string; check_model: string }>(
+      'SELECT provider,model,check_model FROM web_byok_operations WHERE operation_id=?',
+      operationId,
+    );
+    if (byok)
+      return {
+        draft: [{ provider: byok.provider as ModelRef['provider'], model: byok.model }],
+        review: [{ provider: byok.provider as ModelRef['provider'], model: byok.check_model }],
+      };
+  }
   // Part 26b: the review model this operation was admitted with. Everything else about the route is unchanged.
   const reviewModel = frozenReviewModel(store, operationId);
   const house: ModelRef = { provider: 'deepseek', model: reviewModel };

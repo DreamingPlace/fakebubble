@@ -104,6 +104,11 @@
       "file": "apps/server/memes/web-meme-library.ts",
       "names": ["suggestMeme"],
       "reason": "Part 37c-1b: the ONE door the automatic sources of Part 37c-2 (梗雷达, 玩家聊天) use to fill the 待审 queue; only tests call it until 37c-2 lands."
+    },
+    {
+      "file": "apps/server/admission/web-model-settings.ts",
+      "names": ["probeModelKeys"],
+      "reason": "Part 64: the business object now calls probeModelAvailability (the same probe plus the BYOK rehearsal answer); probeModelKeys is its unchanged projection, kept with its pinned test (web-model-settings.integration)."
     }
   ]
 }

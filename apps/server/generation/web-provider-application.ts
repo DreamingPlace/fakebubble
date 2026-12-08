@@ -14,10 +14,15 @@ import { installWebBroadcast } from '../broadcast/web-broadcast-schema.ts';
 import { installMemeStore } from '../memes/web-meme-store.ts';
 import { installMemeLibrary } from '../memes/web-meme-library.ts';
 import { installCastDocs } from '../cast/cast-doc-store.ts';
+import { installCastHistory } from '../cast/cast-history-schema.ts';
 import { WebTurns } from '../turns/web-turns.ts';
 import { WebFeedback } from '../turns/web-feedback.ts';
 import { WebFeedbackAdmin } from '../turns/web-feedback-admin.ts';
 import { installWebShare } from '../share/web-share-schema.ts';
+import { webConcurrency } from '../../../config/web-concurrency.ts';
+import { installWebByok } from '../byok/web-byok-schema.ts';
+import { WebByok, type ByokOptions } from '../byok/web-byok.ts';
+import { metricsEnabled } from '../admission/web-stage-metrics.ts';
 import { WebShare } from '../share/web-share.ts';
 import { broadcastHistoryRows } from '../broadcast/web-broadcast-read.ts';
 import { WebAvatars, installWebAvatars } from '../characters/web-avatar.ts';
@@ -58,7 +63,7 @@ import { WebInviteTiers } from '../invites/web-invite-tiers.ts';
 import { WebInviteActions } from '../invites/web-invite-actions.ts';
 import { cocreationSheets } from '../cocreation/web-cocreation-export.ts';
 import { WebExportAdmin } from '../export/web-export-admin.ts';
-import { WebCocreationRelations } from '../cocreation/web-cocreation-relations.ts';
+import { WebCocreationWorldbg } from '../cocreation/web-cocreation-worldbg.ts';
 import { WebBilling } from '../admission/web-billing.ts';
 import { chatReviewTablesExist } from '../review/web-chat-review.ts';
 import { WebChatReviewAdmin } from '../review/web-chat-review-admin.ts';
@@ -104,6 +109,8 @@ export interface WebPlayerAccountsConfig {
   purger?: AccountPurger | undefined;
   /** Part 32: where password hashes are computed (the business Worker's KDF entrypoint). Absent = in this process. */
   passwords?: { admin: PasswordService; player: PasswordService } | undefined;
+  /** Part 63: BYOK (BYOK_ENABLED, BYOK_VOICE_DAILY_CAP, BYOK_CHECK_MODELS and the generation call that tests a key). Absent = the feature does not exist. */
+  byok?: ByokOptions | undefined;
 }
 
 export const WEB_PROVIDER_API = '/api/web/provider';
@@ -206,7 +213,7 @@ export class WebProviderApplication {
   readonly characterDeletion: WebCharacterDeletion;
   readonly characterAdmin: WebCharacterAdmin;
   readonly inviteActions: WebInviteActions;
-  readonly cocreation: WebCocreationRelations;
+  readonly cocreation: WebCocreationWorldbg;
   /** Part 21f: the player's own 消费记录. */
   readonly billing: WebBilling;
   /** CHAT_REVIEW_ENABLED (Part 19): 测试对话. Null with the flag off (and on a database older than schema 122). */
@@ -218,6 +225,8 @@ export class WebProviderApplication {
   readonly exporter: WebExportAdmin;
   /** Part 45: shareable voice-card links (the only writer of the share tables). */
   readonly shares: WebShare;
+  /** Part 63: players' own API keys (the only writer of the web_byok_* tables). Null where BYOK is off or the schema is older than 114. */
+  readonly byok: WebByok | null;
   /** Part 36: 连发 (the bubbles of a turn; the only writer of the turn rows) and 👍 / 👎 (the only writer of the feedback rows). */
   readonly turns: WebTurns;
   readonly feedback: WebFeedback;
@@ -277,6 +286,16 @@ export class WebProviderApplication {
     this.stats = new WebStats(store, Buffer.from(config.sealKey, 'base64url'));
     this.stats.start(clock.now());
     this.admission = new WebAdmission(store, clock, () => globalThis.crypto.randomUUID(), this.bonusKey, this.stats);
+    // Part 63: BYOK. The tables are a digest-checked runtime step (no numbered migration; STOP WEB_BYOK_SCHEMA_MISMATCH). They need the
+    // provider ledger and the stage metrics (schema 114+); with BYOK_ENABLED off nothing is installed and nothing changes.
+    this.byok =
+      players.byok?.enabled === true &&
+      metricsEnabled(store) &&
+      store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_spending'")
+        ? (installWebByok(store, clock.now(), webConcurrency(store).maxTextRunning),
+          new WebByok(store, clock, Buffer.from(config.sealKey, 'base64url'), players.byok))
+        : null;
+    if (this.byok) this.admission.useByok(this.byok);
     this.publisher = new WebVerticalPublisher(store, clock);
     // Part 36: the turn and feedback tables (digest-checked runtime steps; no numbered migration; STOP WEB_TURN_SCHEMA_MISMATCH /
     // WEB_FEEDBACK_SCHEMA_MISMATCH).
@@ -304,6 +323,9 @@ export class WebProviderApplication {
     installMemeLibrary(store);
     // Part 37c-1: where a cast document over its row's 300,000-character check lives (STOP WEB_CAST_DOC_SCHEMA_MISMATCH).
     if (castTablesExist(store)) installCastDocs(store);
+    // Part 24b-8: the cast draft's history (digest-checked runtime step; no numbered migration; STOP WEB_CAST_HISTORY_SCHEMA_MISMATCH).
+    // A database where it has not run yet also gets it from the first draft write.
+    if (castTablesExist(store)) installCastHistory(store);
     this.cast = castTablesExist(store) ? new WebCastAdmin(store, clock, this.inviteAdmin) : null;
     installWebCharacterCatalog(store);
     installWebCharacterMaterials(store);
@@ -337,6 +359,7 @@ export class WebProviderApplication {
       API,
     );
     this.system.enableShares(() => this.shares.stats());
+    if (this.byok) this.system.enableByok(() => this.byok!.adminCounts(clock.now()));
     this.characterAdmin.enableMaterials(new WebCharacterMaterials(store, clock));
     this.characterAdmin.enableDeletion(this.characterDeletion);
     this.characterAdmin.enableAvatars(this.avatars);
@@ -362,6 +385,7 @@ export class WebProviderApplication {
           clock,
           mailer: players.mailer ?? null,
           ...(players.passwords ? { passwords: players.passwords.player } : {}),
+          byok: this.byok,
           signupEnabled: players.signupEnabled === true && !!players.mailer,
           dailyCap: players.dailyCap ?? PLAYER_LIMITS.defaultDailyCap,
           ...(players.graceMs ? { graceMs: players.graceMs } : {}),
@@ -376,7 +400,7 @@ export class WebProviderApplication {
         })
       : null;
     this.inviteActions = new WebInviteActions(store, clock, config.origin, inviteTiers);
-    this.cocreation = new WebCocreationRelations(
+    this.cocreation = new WebCocreationWorldbg(
       store,
       clock,
       this.identity,

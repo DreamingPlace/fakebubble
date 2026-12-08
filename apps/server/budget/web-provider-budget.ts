@@ -286,7 +286,7 @@ export class WebProviderBudget implements WebAttemptBudget {
   recoverKnown(store: Store) {
     for (const key of store.all<{ operationId: string; phase: string; ordinal: number }>(
       `SELECT operation_id operationId,phase,ordinal FROM web_provider_attempts
-       WHERE state='known' AND outcome IN ('succeeded','failed')`,
+       WHERE state='known' AND outcome IN ('succeeded','failed') AND provider<>'byok'`,
     )) {
       const { id, fingerprint } = budgetAttempt(store, key);
       if (this.read(id, fingerprint)) this.settleAttempt(store, key);

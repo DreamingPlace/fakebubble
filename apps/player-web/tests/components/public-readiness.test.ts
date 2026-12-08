@@ -493,6 +493,8 @@ const login: AccountInfo = {
 const topMenu = (f: ReturnType<typeof chat>, label?: string) => {
   const button = f.header
     .querySelectorAll('.head-actions button')
+    // Part 65 named exception: the 世界背景 button is not an account button.
+    .filter((node) => !node.classList.contains('head-world'))
     .find((node) => (label ? node.textContent === label : true))!;
   button.click();
   return f.doc.body

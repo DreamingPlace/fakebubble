@@ -59,9 +59,11 @@ import { segmented } from './ui/segmented.ts';
 import { relationPanel } from './cocreation-relation-panel.ts';
 import { relationsView } from './cocreation-relations-view.ts';
 import { wordingsView } from './cocreation-wordings-view.ts';
+import { worldView } from './cocreation-world-view.ts';
 import type {
   CocreationRelationsClient,
   CocreationWordingsClient,
+  CocreationWorldbgClient,
   RelationDetail,
 } from '../../services/cocreation-admin-api.ts';
 
@@ -103,6 +105,11 @@ type Deps = {
   /** Part 39b: 题目, the wording pool of the themes (a third view of this page). Absent = no such view. */
   wordings?: Pick<CocreationWordingsClient, 'list' | 'add' | 'edit' | 'toggle' | 'remove' | 'estimate' | 'generate'> &
     Partial<Pick<CocreationWordingsClient, 'setEnabled'>>;
+  /** Part 65: players' suggestions for the world background, a kind of this inbox (a chip beside the characters). Absent = no such kind. */
+  worldbg?: Pick<
+    CocreationWorldbgClient,
+    'list' | 'detail' | 'setStatus' | 'star' | 'mark' | 'adopt' | 'unadopt' | 'addDraft'
+  >;
   /** Part 55: how long a processed card takes to leave the list, in ms (a short motion). 0 or absent = at once. */
   leaveMs?: number;
   /** A fresh request id (adoption, 整理, 生成); default: crypto.randomUUID. */
@@ -247,7 +254,49 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   // Part 39: 玩家眼中的关系 is a second view of this page (only when the page has the relation client).
   const viewHost = h('div', { class: 'cr-view', hidden: true });
   const wordingsHost = h('div', { class: 'cw-view', hidden: true });
-  let showing: 'inbox' | 'relations' | 'wordings' = 'inbox';
+  let showing: 'inbox' | 'relations' | 'wordings' | 'world' = 'inbox';
+  // Part 65: 世界背景, a kind of the inbox with its own table: the chip beside the characters opens its list in place of the cards.
+  const worldHost = h('div', { class: 'cw-world cc-world-view', hidden: true });
+  let worldNew = 0;
+  const worldChips = h('div', { class: 'cc-chip-row', attrs: { role: 'group', 'aria-label': '角色' } });
+  const worldList = h('div', { class: 'cc-world-list' });
+  const world = deps.worldbg
+    ? worldView(worldList, {
+        api: deps.worldbg,
+        lead: worldChips,
+        canManage: deps.canManage,
+        ...(deps.canEditCast ? { canEditCast: deps.canEditCast } : {}),
+        ...(deps.adoptPoints ? { adoptPoints: deps.adoptPoints } : {}),
+        ...(deps.copy ? { copy: deps.copy } : {}),
+        run: deps.run,
+        status: deps.status,
+        disposed: deps.disposed,
+        onCount: (n) => {
+          worldNew = n;
+          renderWorldChips();
+          renderFilters();
+        },
+      })
+    : null;
+  worldHost.append(worldList);
+  const showWorld = (on: boolean) => {
+    showing = on ? 'world' : 'inbox';
+    layout.hidden = on;
+    worldHost.hidden = !on;
+    counts.hidden = on || !bulk.hidden;
+    if (on) {
+      renderWorldChips();
+      void deps.run(async () => {
+        await world!.load();
+      });
+    }
+  };
+  const renderWorldChips = () => {
+    worldChips.replaceChildren(
+      chip('全部角色', false, () => showWorld(false)),
+      chip('世界背景', true, () => {}, worldNew),
+    );
+  };
   const viewStatus = h('span', { class: 'head-status', hidden: true });
   const relations = deps.relations
     ? relationsView(viewHost, { api: deps.relations, nameOf: (id) => nameOf(id), colour: (id) => colourOf()(id) })
@@ -274,6 +323,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
           'inbox',
           (id) => {
             showing = id;
+            worldHost.hidden = true;
             layout.hidden = id !== 'inbox';
             viewHost.hidden = id !== 'relations';
             wordingsHost.hidden = id !== 'wordings';
@@ -311,6 +361,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   root.replaceChildren(
     pageHead('共创收件箱', switcher?.root, viewStatus, counts, bulk, exportButton),
     layout,
+    ...(world ? [worldHost] : []),
     ...(relations ? [viewHost] : []),
     ...(wordings ? [wordingsHost] : []),
   );
@@ -337,6 +388,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     const fresh = newPer();
     characterChips.replaceChildren(
       chip('全部角色', filter.characterId === null, () => pickFilter({ characterId: null })),
+      ...(world ? [chip('世界背景', false, () => showWorld(true), worldNew)] : []),
       ...orderIds
         .filter((id) => showOffline || !offlineIds.has(id) || filter.characterId === id)
         .map((id) =>
@@ -499,6 +551,16 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     }
     const result = await deps.api.list(filter, cursor);
     if (gone || deps.disposed()) return;
+    // Part 65: the number on the 世界背景 chip (best effort; a failure leaves it as it was).
+    if (deps.worldbg && !cursor && showing !== 'world')
+      void deps.worldbg.list({ status: 'new', starred: false, query: '' }, null).then(
+        (found) => {
+          if (gone || deps.disposed()) return;
+          worldNew = found.newCount;
+          renderFilters();
+        },
+        () => {},
+      );
     const shown = result.items.filter(visible);
     items = cursor ? [...items, ...shown] : shown;
     next = result.next;

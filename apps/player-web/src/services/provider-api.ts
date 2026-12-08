@@ -10,6 +10,12 @@ import {
   type CocreationAnswer,
   type CocreationPointsSettings,
 } from '../../../../packages/contracts/cocreation-cards.ts';
+import {
+  parseByokState,
+  type ByokSaveResult,
+  type ByokState,
+  isByokReason,
+} from '../../../../packages/contracts/byok.ts';
 import { parseBillingPage, type BillingPage } from '../../../../packages/contracts/player-billing.ts';
 import { COCREATION_THEME_IDS } from '../../../../packages/contracts/cocreation-wordings.ts';
 import {
@@ -76,6 +82,8 @@ export type AccountInfo =
       grace?: { endsAt: number };
       /** PLAYER_MODEL_CHOICE_ENABLED and a points account: the model picker state. Absent for everyone else. */
       modelChoice?: ModelChoiceInfo;
+      /** Part 63: the player's own keys (last four characters only) and the current choice. Absent where BYOK is off. */
+      byok?: ByokState;
       /** Part 22a: the 玩家编号 of a registered player (8 characters, Crockford base32). */
       playerNumber?: string;
       /** Part 22a: the EFFECTIVE tier from the server (effectiveTier). The page never derives a tier from `kind`. */
@@ -373,12 +381,39 @@ export class ProviderApi implements WebProviderActions {
     }
     return { themes: out };
   }
-  /** Part 39: the world background of the latest saved cast draft (plain text), or null. */
+  /** Part 39: the world background of the latest saved cast draft (plain text), or null. Feeds the relation story's side pane only. */
   async worldBackground(): Promise<{ background: string | null }> {
     const value = record(await this.request('/cocreation/world', { method: 'POST', body: JSON.stringify({}) }));
     if (value.background !== null && typeof value.background !== 'string')
       throw new ProviderApiError(0, 'PROTOCOL_INVALID');
     return { background: value.background };
+  }
+  /** Part 65: the PUBLISHED world background (read only) and how many suggestions are left today. */
+  async worldbgState(): Promise<{ background: string | null; remaining: number; limit: number }> {
+    const value = record(await this.request('/cocreation/worldbg-state', { method: 'POST', body: JSON.stringify({}) }));
+    if (
+      (value.background !== null && typeof value.background !== 'string') ||
+      !Number.isSafeInteger(value.remaining) ||
+      !Number.isSafeInteger(value.limit)
+    )
+      throw new ProviderApiError(0, 'PROTOCOL_INVALID');
+    return {
+      background: value.background as string | null,
+      remaining: value.remaining as number,
+      limit: value.limit as number,
+    };
+  }
+  /** Part 65: one suggestion for the world background. Idempotent on requestId; pays nothing (points come with an adoption). */
+  async submitWorldbg(input: { requestId: string; text: string }): Promise<{ duplicate: boolean; remaining: number }> {
+    const value = record(
+      await this.request('/cocreation/worldbg', {
+        method: 'POST',
+        body: JSON.stringify({ requestId: input.requestId, text: input.text }),
+      }),
+    );
+    if (typeof value.duplicate !== 'boolean' || !Number.isSafeInteger(value.remaining))
+      throw new ProviderApiError(0, 'PROTOCOL_INVALID');
+    return { duplicate: value.duplicate, remaining: value.remaining as number };
   }
   private noteResult(raw: unknown) {
     const value = record(raw);
@@ -490,6 +525,39 @@ export class ProviderApi implements WebProviderActions {
     if (!choice) throw new ProviderApiError(0, 'PROTOCOL_INVALID');
     return choice;
   }
+  /** Part 63: test a key and save it when it works. The key goes in this one request body and is not kept by the page. */
+  async byokSave(provider: string, key: string): Promise<{ result: ByokSaved; byok: ByokState }> {
+    const requestId = globalThis.crypto.randomUUID();
+    const value = record(
+      await this.request('/account/byok-save', { method: 'POST', body: JSON.stringify({ requestId, provider, key }) }),
+    );
+    return this.byokAnswer(value, parseByokSaveResult(value.result));
+  }
+  /** 刷新: test the saved key again and re-read its models. */
+  async byokRecheck(keyId: string) {
+    const value = record(
+      await this.request('/account/byok-recheck', { method: 'POST', body: JSON.stringify({ keyId }) }),
+    );
+    return this.byokAnswer(value, parseByokSaveResult(value.result));
+  }
+  async byokRemove(keyId: string): Promise<ByokState> {
+    const value = record(
+      await this.request('/account/byok-remove', { method: 'POST', body: JSON.stringify({ keyId }) }),
+    );
+    return this.byokAnswer(value, null).byok;
+  }
+  async byokSelect(keyId: string, model: string) {
+    const value = record(
+      await this.request('/account/byok-select', { method: 'POST', body: JSON.stringify({ keyId, model }) }),
+    );
+    const choice = parseModelChoice(value.modelChoice);
+    return { ...this.byokAnswer(value, null), ...(choice ? { modelChoice: choice } : {}) };
+  }
+  private byokAnswer<R>(value: Record<string, unknown>, result: R) {
+    const byok = parseByokState(value.byok);
+    if (!byok) throw new ProviderApiError(0, 'PROTOCOL_INVALID');
+    return { result: result as R, byok };
+  }
   async logoutOthers() {
     await this.request('/account/logout-others', { method: 'POST', body: '{}' });
   }
@@ -519,6 +587,7 @@ export class ProviderApi implements WebProviderActions {
       ...(features ? { features } : {}),
       ...(typeof value.reviewNoticeClosed === 'boolean' ? { reviewNoticeClosed: value.reviewNoticeClosed } : {}),
       ...(parseModelChoice(value.modelChoice) ? { modelChoice: parseModelChoice(value.modelChoice)! } : {}),
+      ...(parseByokState(value.byok) ? { byok: parseByokState(value.byok)! } : {}),
       ...(parseTier(value.tier) ? { tier: parseTier(value.tier)! } : {}),
       ...(typeof value.playerNumber === 'string' && /^[0-9A-HJKMNP-TV-Z]{8}$/.test(value.playerNumber)
         ? { playerNumber: value.playerNumber }
@@ -653,4 +722,16 @@ export class ProviderApi implements WebProviderActions {
     if (!response.ok) throw new ProviderApiError(response.status, 'AUDIO_UNAVAILABLE');
     return new Uint8Array(await response.arrayBuffer());
   }
+}
+
+/** The page needs only WHICH key was saved (its id); the full view arrives with the state. */
+export type ByokSaved = { ok: true; keyId: string } | Extract<ByokSaveResult, { ok: false }>;
+function parseByokSaveResult(value: unknown): ByokSaved {
+  const raw = value as Record<string, unknown> | null;
+  const key = raw?.key as Record<string, unknown> | undefined;
+  if (raw && raw.ok === true && typeof key?.id === 'string') return { ok: true, keyId: key.id };
+  const reason = raw?.reason;
+  if (isByokReason(reason) || reason === 'unusable' || reason === 'no_models')
+    return { ok: false, reason: reason as never };
+  throw new ProviderApiError(0, 'PROTOCOL_INVALID');
 }

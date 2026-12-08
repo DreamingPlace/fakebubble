@@ -114,6 +114,8 @@ Everything here goes into the 草稿; **正式版本** changes only with 发布.
 | 共创收件箱 → 加入草稿 on a part | target 「{名字} · 一天的安排 · 早上」; one box with that part of the 草稿 (the note goes on its own line); 保存草稿; nothing reaches players until 发布 |
 | 角色工作台 → 说话档案 | new block 一天的安排: 早上 · 中午 · 下午 · 晚上 · 深夜 · 一整天的故事, counters x / 300 (x / 800), button 保存一天的安排 |
 | errors | 「这一栏太长了，请先精简（早上到深夜每栏最多 300 字，一整天的故事最多 800 字）。」 (`PROFILE_DAILY_TOO_LONG`) · 「一天的安排现有的结构无法自动改写。…」 (`PROFILE_DAILY_SHAPE_UNSUPPORTED`) · 「一天的安排只能写早上、中午、下午、晚上、深夜和一整天的故事，每一栏不能超过字数上限。」 (`INVALID_DAILY_LIFE`) |
+| 共创收件箱 → 世界背景 | chips 全部角色 · 世界背景 n; filters 全部 · 新 · 已处理 · 已归档 · 只看星标; search 「搜索玩家写的内容或备注」; a card: 世界背景 · 玩家#xxxx · time · state. Buttons: 复制 · 采纳 · 采用 +N · + 加入草稿 · 不采纳 · 标为已处理 · 撤销标记 · 取消采用; the draft box 「世界背景 · 草稿」 with 撤回 · 保存草稿 (nothing reaches players until 发布). No explanation lines. |
+| 关系与故事 → 他看到的 | when the view is over the cap: 「放不下，已舍去：梗 n · 听说的故事 n · 组合故事 n · 亲历的故事 n · 称呼与相处 n」 (only the parts that were left out; nothing when the view fits) |
 
 ## Part 37c-1 — 网络梗
 | Where | Words |
@@ -188,3 +190,18 @@ Left as they are (named): the sentences beside irreversible operations (the dang
 import's confirm step, 发布's reasons and consent line); empty states, errors, statuses and the reason a control is off; **labels that
 carry a short explanation of their own** (e.g. 关系与故事's 「名字 · 第一个是对外的」, 「谁知道 · 自动算，点一下改，橙框是手动」): they are
 labels, and this part does not reword labels.
+
+## Part 24b-8 — 导入文件 (合并) and 草稿记录
+| Where | Words |
+|---|---|
+| 关系与故事 → 导入文件 (inline panel) | steps 选择文件 · 预览 · 处理冲突 · 合并到草稿 (整份替换 has three: 选择文件 · 预览 · 整份替换) · 选择文件 / 重新选择 / 再导入一份 · 关闭 · badges 合并 / 整份替换 (+ 来自草稿 #N · 旧格式文件 · 没有来源草稿 · 草稿 #N 已不在记录里 · 草稿 #N 对不上) · 现在的草稿 #N · 新建角色草稿 N |
+| the summary | 合并的结果 / 替换的结果 · 种类 · 新增 · 改动 · 移除 (a row opens its names below: 新增 N …, 改动 N …, 移除 N …) |
+| conflicts | 冲突 · `N 处，还有 M 处没选` / `N 处，都选好了` · 全部用草稿 · 全部用文件 (only what is still open) · a row: `角色 · 瓜瓜 · 一句话`, its state 待选 / 草稿 / 文件 · opened: 草稿 and 文件 side by side, 用草稿 / 用文件; the value both sides started from is on hover (`导出时：…`). The words 三方合并 and base are never shown |
+| the one solid button | 合并到草稿 (整份替换: 整份替换草稿, then an inline 取消 / 确认替换). Off, with the reason as its hover tip: 还有 N 处冲突没有选 · 合并后的草稿还有问题，先解决上面的问题 · 先解决上面的问题 · 没有改动 · 先保存草稿，或放弃没保存的修改 |
+| 整份替换 (irreversible-ish: the explanation is allowed here, `data-irreversible`) | 会被移除 N · 会被覆盖 N (names, never ids) and one reason sentence per case (旧格式文件 / 没有来源草稿 / 草稿 #N 已不在记录里 / 草稿 #N 对不上), then 「将移除 N 项、覆盖 M 项。要回到现在这一稿，可以在草稿记录里恢复。」 |
+| problems | `N 个问题：合并后的草稿过不了，请改文件或换一边` · `N 个问题，必须先改文件` · `N 个问题不影响导入，但发布前要处理` · `N 条提醒`, grouped by the character they are about (the existing located-error style) |
+| after | 已合并 / 已替换 / 没有改动 · 草稿 #N |
+| 关系与故事 → 草稿记录 (a fold) | columns 草稿 · 时间（UTC）· 保存者 · 改动; the line of a row: `改了 N 处：角色 2 · 评分 1 …`, `导入文件 · …`, `恢复到 #N · …`, `起点（这之前的改动没有记录）`; 当前 · 恢复到这一稿 (asks in the row: 「把草稿 #N 的内容保存为草稿 #M（不发布）」, 取消 / 确认恢复); an opened row: 新增 / 改动 / 移除 + `角色 · 瓜瓜` and each changed field before → after |
+| errors | CAST_CONFLICTS_UNRESOLVED · CAST_RESOLUTION_UNKNOWN · CAST_REVISION_NOT_FOUND have sentences in `error-sentences.ts` |
+
+Times are UTC. Nothing here publishes; the 草稿 and its history are the review and the way back.

@@ -31,6 +31,13 @@ export function checkCastFile(text: string): { prepared: PreparedCastFile | null
     out.push(
       `角色 ${summary.charactersAdded.length}（新 ${prepared.created.length}）· 人物 ${summary.people} · 评分 ${summary.ratings} · 称呼与相处 ${summary.directions} · 组合 ${summary.groups} · 故事 ${summary.stories} · 梗 ${summary.memes}`,
     );
+  // Part 24b-8: a schema-3 file names the draft it was exported from. The local check has no history to look it up in, so it only
+  // says what the server will do with it: merge when that revision is still in the history, replace the whole draft otherwise.
+  const schema = (raw as { schema?: unknown } | null)?.schema;
+  if (prepared.base)
+    out.push(`  来源草稿：#${prepared.base.revision}（导入时服务器会核对；还在记录里就合并，找不到就整份替换草稿）`);
+  else if (schema !== undefined && prepared.problems.length === 0)
+    out.push('  没有来源草稿（旧格式或手写文件）：导入时会整份替换草稿');
   for (const p of prepared.problems) out.push(line('[错误]', p));
   for (const p of prepared.publishBlockers) out.push(line('[发布会被挡住]', p));
   for (const p of prepared.warnings) out.push(line('[提醒]', p));

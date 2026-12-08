@@ -134,6 +134,31 @@ export async function routeWebPlayerAccounts(
     const body = object(req.body, ['model']);
     return { status: 200, body: accounts.setModel({ model: body.model, session: session(req) }) };
   }
+  // Part 63: the player's own API keys. The body of byok-save carries the key: it is passed to the business object and nowhere else.
+  if (action === 'byok-save') {
+    const body = object(req.body, ['requestId', 'provider', 'key']);
+    return {
+      status: 200,
+      body: await accounts.byokSave({
+        requestId: body.requestId,
+        provider: body.provider,
+        key: body.key,
+        session: session(req),
+      }),
+    };
+  }
+  if (action === 'byok-recheck') {
+    const body = object(req.body, ['keyId']);
+    return { status: 200, body: await accounts.byokRecheck({ keyId: body.keyId, session: session(req) }) };
+  }
+  if (action === 'byok-remove') {
+    const body = object(req.body, ['keyId']);
+    return { status: 200, body: accounts.byokRemove({ keyId: body.keyId, session: session(req) }) };
+  }
+  if (action === 'byok-select') {
+    const body = object(req.body, ['keyId', 'model']);
+    return { status: 200, body: accounts.byokSelect({ keyId: body.keyId, model: body.model, session: session(req) }) };
+  }
   if (action === 'review-notice-close') {
     object(req.body, []);
     return { status: 200, body: accounts.closeReviewNotice(session(req)) };

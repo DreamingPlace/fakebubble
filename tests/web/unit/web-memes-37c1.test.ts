@@ -371,7 +371,13 @@ test('多轮预演 columns: 新+档案+梗 is the fourth of each model; the olde
   });
   assert.equal(rehearsalColumnLabel('deepseek-v8m').split('·')[1], '新+档案+梗');
   assert.ok(isRehearsalModels(['deepseek', 'deepseek-v8', 'deepseek-v8p', 'deepseek-v8m']));
-  assert.equal(REHEARSAL_COLUMN_KEYS.length, 12);
+  // NAMED EXCEPTION (Part 64): Claude and GPT add four columns each (BYOK, shown only with the owner's test key), so the list is 20.
+  // The intent is unchanged: the first 12 keys are exactly the old 12 (deepseek, gemini, xai), in the old order.
+  assert.equal(REHEARSAL_COLUMN_KEYS.length, 20);
+  assert.deepEqual(
+    REHEARSAL_COLUMN_KEYS.slice(0, 12),
+    ['deepseek', 'gemini', 'xai'].flatMap((m) => [m, `${m}-v8`, `${m}-v8p`, `${m}-v8m`]),
+  );
   assert.deepEqual(REHEARSAL_COLUMN_KEYS.slice(0, 4), ['deepseek', 'deepseek-v8', 'deepseek-v8p', 'deepseek-v8m']);
   assert.equal(parseRehearsalColumn('deepseek-v8m2'), null);
 });

@@ -55,6 +55,10 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   COCREATION_WORDINGS_UNKNOWN: 409,
   COCREATION_WORDINGS_ESTIMATE_STALE: 409,
   COCREATION_EMPTY: 400,
+  WORLDBG_TEXT_INVALID: 400,
+  WORLDBG_DRAFT_TOO_LONG: 400,
+  WORLDBG_DRAFT_CHANGED: 409,
+  WORLDBG_UNAVAILABLE: 409,
   COCREATION_TEXT_INVALID: 400,
   COCREATION_TOO_MANY_ANSWERS: 400,
   CONFLICTING_BIRTH_DATE: 400,
@@ -147,6 +151,13 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   // 404: the thing asked for is not there
   EVAL_SET_NOT_FOUND: 404,
   NOT_FOUND: 404,
+  // Part 63: BYOK. A key the player typed that is not acceptable, a provider or model that is not offered, a key already gone.
+  BYOK_KEY_INVALID: 400,
+  BYOK_PROVIDER_UNKNOWN: 400,
+  BYOK_MODEL_UNKNOWN: 400,
+  BYOK_KEY_LIMIT: 409,
+  BYOK_KEY_GONE: 409,
+  BYOK_KEY_UNREADABLE: 409,
   PLAYER_NOT_FOUND: 404,
   UNKNOWN_CALL_NOT_FOUND: 404,
   // 409: STATE MOVED: the request was fine when it was made, and something it depends on is no longer as it was (a newer revision, a busy slot, an item that exists/is gone, a limit that is full). Resending after reading the new state can succeed.
@@ -156,6 +167,9 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   CAST_NOT_PUBLISHED: 409,
   CAST_PUBLISH_BLOCKED: 409,
   CAST_REVISION_CONFLICT: 409,
+  CAST_CONFLICTS_UNRESOLVED: 409,
+  CAST_RESOLUTION_UNKNOWN: 400,
+  CAST_REVISION_NOT_FOUND: 404,
   COCREATION_ALREADY_DECIDED: 409,
   COCREATION_CAST_DOC_FULL: 409,
   COCREATION_GROUP_STORIES_FULL: 409,
@@ -296,6 +310,8 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   // 429: too many requests: wait and try again
   CHARACTER_DELETION_BUSY: 429,
   COCREATION_DAILY_LIMIT: 429,
+  // Part 65: world background suggestions
+  WORLDBG_DAILY_LIMIT: 429,
   COCREATION_IP_LIMIT: 429,
   PLAYER_EMAIL_DAILY_CAP: 429,
   PLAYER_RATE_LIMITED: 429,

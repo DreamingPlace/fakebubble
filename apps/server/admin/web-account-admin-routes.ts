@@ -4,6 +4,7 @@ import type { WebInviteRequest, WebInviteResult } from '../invites/web-invite-ro
 import type { WebCharacterAdmin } from '../characters/web-character-admin.ts';
 import type { WebCocreation } from '../cocreation/web-cocreation.ts';
 import { WebCocreationRelations } from '../cocreation/web-cocreation-relations.ts';
+import { WebCocreationWorldbg } from '../cocreation/web-cocreation-worldbg.ts';
 import type { WebChatReviewAdmin } from '../review/web-chat-review-admin.ts';
 import type { WebSystemAdmin } from './web-system-admin.ts';
 import type { WebCastAdmin } from './web-cast-admin.ts';
@@ -163,6 +164,10 @@ export async function routeWebAccountAdmin(
     if (action === 'export') return { status: 200, body: cast.exportFile(actor, req.body) };
     if (action === 'import-preview') return { status: 200, body: cast.importPreview(actor, req.body) };
     if (action === 'import-file') return { status: 200, body: cast.importFile(actor, req.body) };
+    // Part 24b-8: the import is a three-way merge (preview, then import with one resolution per conflict), and the draft has a history.
+    if (action === 'merge-preview') return { status: 200, body: cast.mergePreview(actor, req.body) };
+    if (action === 'history') return { status: 200, body: cast.history(actor, req.body) };
+    if (action === 'restore') return { status: 200, body: cast.restore(actor, req.body) };
     // Part 37c-1: 网络梗 (the shipped dictionary's per-entry switch; cast.read / cast.edit).
     if (action === 'memes-list') return { status: 200, body: cast.memesList(actor, req.body) };
     if (action === 'memes-set') return { status: 200, body: cast.memesSet(actor, req.body) };
@@ -223,6 +228,35 @@ export async function routeWebAccountAdmin(
     if (action === 'cast-story') {
       const value = body(['id', 'ordinal']);
       return { status: 200, body: cocreation.addToCastStory(actor, value.id, value.ordinal) };
+    }
+    // Part 65: players' suggestions for the world background (their own table): list, detail, marks, 采纳, 保存草稿.
+    if (action.startsWith('worldbg/')) {
+      ensure(cocreation instanceof WebCocreationWorldbg, 'NOT_FOUND');
+      const wb = cocreation as WebCocreationWorldbg;
+      if (action === 'worldbg/list')
+        return { status: 200, body: wb.worldbgList(actor, body(['status', 'starred', 'query', 'before']) as never) };
+      if (action === 'worldbg/detail') return { status: 200, body: wb.worldbgDetail(actor, body(['id']).id) };
+      if (action === 'worldbg/set-status') {
+        const value = body(['ids', 'status']);
+        return { status: 200, body: wb.worldbgSetStatus(actor, value.ids, value.status) };
+      }
+      if (action === 'worldbg/star') {
+        const value = body(['id', 'starred']);
+        return { status: 200, body: wb.worldbgStar(actor, value.id, value.starred) };
+      }
+      if (action === 'worldbg/note') {
+        const value = body(['id', 'note']);
+        return { status: 200, body: wb.worldbgNote(actor, value.id, value.note) };
+      }
+      if (action === 'worldbg/mark') {
+        const value = body(['id', 'how']);
+        return { status: 200, body: wb.worldbgMark(actor, value.id, value.how) };
+      }
+      if (action === 'worldbg/adopt') return { status: 200, body: wb.worldbgAdopt(actor, body(['id']).id) };
+      if (action === 'worldbg/unadopt') return { status: 200, body: wb.worldbgUnadopt(actor, body(['id']).id) };
+      if (action === 'worldbg/add-draft')
+        return { status: 200, body: wb.worldbgAddToDraft(actor, body(['id', 'base', 'text']) as never) };
+      ensure(false, 'NOT_FOUND');
     }
     // Part 39: relation notes (two to eight characters), 玩家眼中的关系, 不计入, 采纳 / 不采纳, 整理.
     if (action.startsWith('relation/') || action === 'adopt-answers')
