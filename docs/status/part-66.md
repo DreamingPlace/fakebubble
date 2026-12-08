@@ -69,7 +69,7 @@ Top statements of a run, before: `SELECT id FROM web_operations WHERE status NOT
 | before (two SUMs over the ledger) | 2,012 | 20,018 | 200,024 |
 | after | 9 | 9 | 9 |
 
-LOAD (`tests/web/load/web-do-cost-66.load.test.ts`): 8 concurrent voice + v8 replies with a 100k-row ledger. All published with no hangs. Budget RPCs 64 for 32 paid stages, before and after. Budget rows read went from 6,401,120 to 288, and business rows read from 3,275,858 to 38,976. Then, with the budget Worker throwing for 20 s, the RPCs stay bounded: no busy loop.
+LOAD (`tests/web/load/web-do-cost-66.load.test.ts`): 8 concurrent voice + v8 replies with a 100k-row ledger. All published with no hangs. Budget RPCs 64 for 32 paid stages, before and after. Budget rows read went from 6,401,120 to 288, and business rows read from 3,275,858 to 37,034. Then, with the budget Worker throwing for 20 s, the RPCs stay bounded: no busy loop.
 
 ## 4. exceededMemory (secondary)
 
@@ -90,13 +90,13 @@ The cost66 runtime step adds these indexes:
 - `web_guest_retention(state, expires_at)`.
 - Three on `web_cocreation_submissions`, for the 共创收件箱 orders: all, by status, and 已处理 by processed time.
 
-Rows per reply: v7 694,982 → 8,639; v8 1,089,896 → 9,696.
+Rows per reply: v7 694,982 → 7,730; v8 1,089,896 → 8,486.
 
 ## Expected daily rows read at production size
 
 - Business, no traffic, nothing stuck: the alarm is deleted when nothing is due, and the hourly owner-alert check wakes it, ~24 runs × ~1.4 k ≈ **35 k rows/day**. With one stuck item of each kind (the worst case found): ≤ 20 runs/hour × ~2 k ≈ **1 M rows/day**. Before, the stuck alarm alone was **3.2–3.7 B rows/day** (the 134–155 M rows/hour floor).
-- Per reply: ~8.6–9.7 k business rows and ~27–36 budget rows. Per business start: ~37 k rows (the foreign-key check, §4) and 1 summary RPC.
-- So: total ≈ 1 M + ~10 k × replies/day + ~37 k × starts/day. For example, 1,000 replies and 200 starts a day ≈ **18 M rows/day**, below the 39 M/day before the regression. Today it is 3–5.5 B/day. Budget: ~36 rows per reply plus the cached summaries, versus 8–24 M/day today.
+- Per reply: ~7.7–8.5 k business rows and ~27–36 budget rows. Per business start: ~37 k rows (the foreign-key check, §4) and 1 summary RPC.
+- So: total ≈ 1 M + ~9 k × replies/day + ~37 k × starts/day. For example, 1,000 replies and 200 starts a day ≈ **18 M rows/day**, below the 39 M/day before the regression. Today it is 3–5.5 B/day. Budget: ~36 rows per reply plus the cached summaries, versus 8–24 M/day today.
 
 ## Runtime steps and STOP codes (no migration)
 
