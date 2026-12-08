@@ -513,7 +513,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           this.store,
           this.clock,
           webCloudDirection(this.env.GENERATION),
-          this.budgetGuard,
+          this.guarded(this.env.BUDGET),
         );
         previews.useDirection(direction);
         app.characterAdmin.enableDirection(direction);
@@ -565,6 +565,11 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       });
     }
     return this.services;
+  }
+  /** Part 66: the shared budget binding, through the one guard every budget call of this object uses (backoff + breaker). */
+  private guarded(binding: unknown) {
+    ensure(binding === this.env.BUDGET, 'WEB_BUDGET_BINDING_MISMATCH');
+    return this.budgetGuard;
   }
   /** Retention and (when enabled) the hourly alert check decide when the alarm must wake without traffic. */
   private maintenanceDue(): { at: number; source: string } | null {

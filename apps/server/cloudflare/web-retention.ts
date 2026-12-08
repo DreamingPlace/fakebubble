@@ -297,6 +297,7 @@ export class WebCloudRetention {
       this.guestDueMemo = { at: now, due: Number.isFinite(due) ? due : null };
     }
     const memo = this.guestDueMemo.due;
+    this.purging = !!purging;
     const due = purging ? (memo === null ? now + 30_000 : Math.min(now + 30_000, memo)) : memo;
     // Part 66, the stuck source: a guest whose purge keeps failing is left alone by the sweep until its backoff ends, but its due
     // time stays in the past - and the alarm, which never waits less than 1 s, ran every second for ever (3 600 sweeps an hour,
@@ -304,6 +305,8 @@ export class WebCloudRetention {
     // guests are due at the earliest end of a backoff; anything new that the sweep could do clears it (see sweep).
     return due !== null && this.retryAfter > now ? Math.max(due, this.retryAfter) : due;
   }
+  /** Whether the last look saw a purge in progress (a sweep always resumes it; the 30 s is only the alarm's wake). */
+  private purging = false;
   /** Part 66: the earliest backoff end when the last sweep could try nobody (0 = no such wait). */
   private retryAfter = 0;
   nextDue() {
@@ -465,7 +468,7 @@ export class WebCloudRetention {
     let backedOff = 0;
     // Part 66: nobody is due and nobody is waiting on a retry: no candidate query at all (the idle alarm's case).
     const guestDue = this.guestDue(now);
-    const idle = (guestDue === null || guestDue > now) && Object.keys(ledger.failures).length === 0;
+    const idle = !this.purging && (guestDue === null || guestDue > now) && Object.keys(ledger.failures).length === 0;
     for (let page = 0; !idle && page < SCAN_PAGES && rows.length < limit; page++) {
       // Part 66: the same candidates as `due.sql`, but each part read through its own index (state, expires_at / last_seen_at)
       // and only then joined to its principal, instead of joining every principal ever created first.
