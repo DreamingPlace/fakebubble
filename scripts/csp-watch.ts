@@ -201,9 +201,9 @@ export function cspWatch(errors: string[]): CspWatch {
     async settled() {
       await new Promise((r) => setTimeout(r, 400));
       await Promise.all(pending);
-      for (const [label, count] of ignored)
+      for (const [label, counts] of ignored)
         console.log(
-          `CSP: ${count} refusal(s) ignored on ${label} (WebKit's own <select> styling, style-src-attr, no style attribute)`,
+          `CSP: ${counts.select + counts.internal} refusal(s) ignored on ${label} (${counts.select} WebKit <select> styling, ${counts.internal} WebKit-internal with no style found)`,
         );
     },
   };
