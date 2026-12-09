@@ -19858,6 +19858,9 @@ button:not(
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+  /* zero-size glyphs: still read out with the button, but no text box spills past the 32px toggle */
+  font-size: 0;
+  line-height: 0;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-settings {
   display: flex;
@@ -20201,6 +20204,97 @@ button:not(
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* ---- admin audit phase 8: 网络梗 (no sideways scroll at 1280, no drawers) ---- */
+/* the filters are one row that wraps: each control's first choice names it (全部分类 · 全部来源 …); the label stays for screen readers */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-bar > .admin-filter {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-bar > .admin-filter:first-child {
+  flex: 1 1 220px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-bar > .admin-filter > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-bar :is(input, select) {
+  width: 100%;
+  min-height: 36px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-bar select {
+  width: auto;
+  min-width: 0;
+  max-width: 200px;
+}
+/* the table fits the card: the meaning takes what is left and wraps; it would scroll inside its card, never the page */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .admin-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-meaning {
+  min-width: 180px;
+  max-width: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-tags {
+  max-width: 120px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-row-actions {
+  gap: 6px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-row-actions button {
+  min-height: 32px;
+  padding: 0 10px;
+}
+/* 添加词条 (above the list), 编辑 (under its row) and 上传导入 (under the title) open in the page */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-inline {
+  padding: 16px 20px;
+  border: 1px solid var(--ad-primary);
+  border-radius: var(--ad-radius);
+  background: #fff;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-inline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-inline-head .mm-inline-close {
+  height: 32px;
+  padding: 0 12px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-inline-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-form {
+  max-width: 640px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes tr.mm-inline-row > td {
+  padding: 4px 12px 12px;
+  background: var(--ad-bg);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-field textarea {
+  min-height: 112px;
+  resize: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-add-host:empty,
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-import-host:empty {
+  display: none;
 }
 
 /* ---- end of the admin audit block (admin CSS goes above this line: the player blocks below name no admin selector) ---- */

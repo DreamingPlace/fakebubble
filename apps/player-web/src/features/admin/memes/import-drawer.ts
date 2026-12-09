@@ -5,6 +5,7 @@ import {
 } from '../../../../../../packages/contracts/web-memes.ts';
 import type { MemeUploadPayload } from '../../../services/cast-admin-api.ts';
 import { h } from '../../cocreation/h.ts';
+import { growBox } from '../ui/grow-box.ts';
 import { errorLine } from '../ui/error-line.ts';
 import { hoverValue } from '../ui/hover-value.ts';
 import {
@@ -13,7 +14,7 @@ import {
   codeOf,
   count,
   fnv,
-  lazyDrawer,
+  lazyPanel,
   requestIds,
   type MemesDeps,
 } from './memes-shared.ts';
@@ -46,16 +47,22 @@ function toBase64(bytes: ArrayBuffer) {
  * term exists shows the current entry and the new version side by side; a row whose term the owner deleted says 曾删除.
  */
 export function importDrawer(parent: HTMLElement, deps: MemesDeps, hooks: Hooks) {
-  const panel = lazyDrawer(parent, { wide: true });
+  // Admin audit (§15): a section under the page title while importing (it was a wide drawer).
+  const panel = lazyPanel(parent, 'mm-import-panel', true);
   const ids = requestIds(deps.newRequestId);
   let upload: MemeUploadPayload | null = null;
   let preview: MemeImportPreview | null = null;
   let busy = false;
 
   const file = h('input', { attrs: { type: 'file', accept: '.csv,.xlsx,text/csv', 'aria-label': '选择文件' } });
-  const paste = h('textarea', {
-    attrs: { rows: '5', 'aria-label': '粘贴多行', placeholder: '词\t释义\t分类\n松弛感\t遇事不慌的状态\t心情' },
-  });
+  // Admin audit (rule T): the pasted rows grow to 10 lines, then scroll inside.
+  const paste = growBox(
+    h('textarea', {
+      attrs: { 'aria-label': '粘贴多行', placeholder: '词\t释义\t分类\n松弛感\t遇事不慌的状态\t心情' },
+    }),
+    'para',
+    { multiline: true },
+  );
   const fileName = h('span', { class: 'mm-file-name' });
   const previewButton = h('button', { class: 'admin-secondary', text: '预览', attrs: { type: 'button' } });
   const queueButton = h('button', { class: 'admin-primary', text: '放入待审', attrs: { type: 'button' } });
@@ -229,14 +236,14 @@ export function importDrawer(parent: HTMLElement, deps: MemesDeps, hooks: Hooks)
   setUpload(null);
 
   return {
-    open() {
+    open(opener?: HTMLElement) {
       if (!deps.canEdit()) return;
       file.value = '';
       paste.value = '';
       fileName.textContent = '';
       error.hidden = true;
       setUpload(null);
-      panel.open('上传导入', body);
+      panel.open('上传导入', body, { opener: opener ?? null });
     },
     close: () => panel.close(),
     dispose: () => panel.dispose(),

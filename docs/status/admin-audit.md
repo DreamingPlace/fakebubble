@@ -203,3 +203,20 @@ No server change except read-only routes (`stats/chart-recent`, `cocreation/hand
     加入说话档案, and the 已处理 fold before 取消采用. `check-web-profile-37b`: the box's title is in `.sp-adopt-head` (was the drawer head).
   - `check-web-adopt-55`: ticks a card before 全选; counts 已处理 as table rows. `check-web-admin-59`: reads the 已处理 order from the
     table rows (one per item, keyed `<note>:<item>`), notes in the order their first item appears.
+
+## Phase 8 — 网络梗
+
+- No sideways scroll at 1280 (R1, M1): the page was 1,357 px wide in a 1,280 window. The filters are one row that wraps (the search
+  takes what is left; each menu's first choice names it: 全部分类 · 全部来源 · 全部年份 · 全部标签 · 全部状态, and the labels stay for
+  screen readers). The meaning column takes the rest of the table's width and wraps; the table would scroll inside its own card, never
+  the page.
+- No drawers (§15): 添加词条 opens above the list, 编辑 opens under its row (a row of the table spanning every column), 上传导入 is a
+  section under the page title while importing. One open at a time; its nodes leave the page when it closes. 释义 and the pasted rows
+  grow to 10 lines (rule T).
+- `ui/drawer.ts` is deleted: nothing uses it any more. Its own test (admin-ui.test.ts) went with it, replaced by a test of the inline
+  panel that took its place (top of the host, under a table row with a full-width cell, one at a time, nothing left behind). The test
+  fake DOM gained `after` and `prepend`.
+- Checks changed, with a named comment: `check-web-memes-37c1b` looks for the inline panel (`.mm-inline`) where it looked for the drawer and for
+  the 导出 region where it waited for a dialog. The import section keeps the drawer's 关闭 in its head (添加 and 编辑 have 取消).
+- Also fixed here: on 预演 the writer checkboxes' hidden labels (「新+档案+梗」, for screen readers) spilled past the 32 px toggle and
+  failed the button-text audit (24b7f) since Phase 5; their glyphs are now zero-size, still read out.

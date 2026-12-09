@@ -7,7 +7,7 @@ import {
 } from '../../../../../../packages/contracts/web-memes.ts';
 import type { CastAdminClient } from '../../../services/cast-admin-api.ts';
 import { h } from '../../cocreation/h.ts';
-import { drawer } from '../ui/drawer.ts';
+import { inlinePanel, type InlinePanel } from '../ui/inline-panel.ts';
 
 /** What the 网络梗 page's parts need of the page (the api, who may edit, request ids, the toast and the in-place confirm). */
 export type MemesDeps = {
@@ -99,28 +99,54 @@ export function fnv(text: string): string {
 /** 「心情（98）」 in the category filter. */
 export const categoryOrderLabel = (category: string, n: number) => `${category}（${count(n)}）`;
 
+/** Where an inline panel opens: after a node (a table row gets a full-width row of its own), or at the top of the fallback host. */
+export type PanelPlace = { after?: HTMLElement | null; opener?: HTMLElement | null };
+
 /**
- * A drawer that exists only while it is open (its nodes leave the page on close), so a closed 网络梗 page leaves no hidden dialog
- * behind for the other pages to trip over.
+ * Admin audit (docs/ADMIN_LAYOUT.md §15, no drawers): 添加词条, 编辑 and 上传导入 open IN the page, in the flow: after `place.after`
+ * (编辑: under its row, as a row of the table that spans every column), else at the top of `host` (添加词条 above the list, 上传导入
+ * under the title). Only one is open at a time; its nodes leave the page on close, so a closed page leaves nothing hidden behind.
  */
-export function lazyDrawer(parent: HTMLElement, options: { wide?: boolean } = {}) {
-  let current: ReturnType<typeof drawer> | null = null;
+export function lazyPanel(host: HTMLElement, className: string, withClose = false) {
+  let current: { panel: InlinePanel; remove: () => void } | null = null;
   const api = {
-    open(title: string, content: Node) {
+    open(title: string, content: Node, place: PanelPlace = {}) {
       api.dispose();
-      const panel = drawer(parent, {
-        title,
-        ...(options.wide ? { wide: true } : {}),
+      const panel = inlinePanel({
+        label: title,
+        opener: place.opener ?? null,
+        class: `mm-inline ${className}`,
         onClose: () => queueMicrotask(api.dispose),
       });
-      panel.body.replaceChildren(content);
-      current = panel;
-      panel.open();
+      // A panel without its own 取消 gets 关闭 in the head, as on the drawer it replaces (Esc closes it too).
+      const head = h('header', { class: 'mm-inline-head' }, h('h3', { text: title }));
+      if (withClose) {
+        const close = h('button', {
+          class: 'admin-secondary mm-inline-close',
+          text: '关闭',
+          attrs: { type: 'button' },
+        });
+        close.addEventListener('click', () => panel.hide());
+        head.append(close);
+      }
+      panel.body.append(head, content);
+      const after = place.after ?? null;
+      let remove = () => panel.node.remove();
+      if (after && after.tagName === 'TR') {
+        const cell = h('td', { attrs: { colspan: String(after.children.length || 1) } }, panel.node);
+        const row = h('tr', { class: 'mm-inline-row' }, cell);
+        after.after(row);
+        remove = () => row.remove();
+      } else if (after) after.after(panel.node);
+      else host.prepend(panel.node);
+      current = { panel, remove };
+      panel.show();
+      panel.node.scrollIntoView?.({ block: 'nearest' });
     },
-    close: () => current?.close(),
-    isOpen: () => current?.isOpen() ?? false,
+    close: () => current?.panel.hide(),
+    isOpen: () => current?.panel.open ?? false,
     dispose() {
-      current?.dispose();
+      current?.remove();
       current = null;
     },
   };
