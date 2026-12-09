@@ -1,16 +1,12 @@
 import type { UnknownCallsView, UnknownResolveResult } from '../../../../../packages/contracts/web-system.ts';
 import { h } from '../cocreation/h.ts';
 import { ageText, providerName } from './system-format.ts';
-import { errorLine } from './ui/error-line.ts';
-import { exactMoney, hoverValue } from './ui/hover-value.ts';
+import { disclosureButton } from './ui/disclosure.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
 
 const stageLabel = { draft: '文字初稿', review: '文字审核', speech: '语音' } as const;
 /** Micro-dollars with six places: a held amount is a bound, and the owner may enter what the bill says. */
 const usd = (micros: number) => `$${(micros / 1_000_000).toFixed(6)}`;
-/** Admin audit (R4): the console's money on the table (four places, as 消耗表's per-reply cost); the exact amount on hover. */
-const money = (micros: number) =>
-  hoverValue(h('span', { text: `$${(micros / 1_000_000).toFixed(4)}` }), exactMoney(micros));
 /** What the owner typed, as micro-dollars (at most six decimals), or null when it is not an amount. */
 export function parseBillAmount(text: string): number | null {
   const match = /^\s*\$?(\d{1,4})(?:\.(\d{1,6}))?\s*$/.exec(text);
@@ -36,16 +32,8 @@ export function unknownCallsPanel(deps: {
   toast: (text: string) => void;
   newRequestId: () => string;
   disposed: () => boolean;
-  /**
-   * Admin audit (S1): inside 系统状态's one 结果未知的调用 section, which has the heading and the counts by kind: no heading of its
-   * own and no 记忆向量化 line here.
-   */
-  embedded?: boolean;
 }) {
-  const root = h(deps.embedded ? 'div' : 'section', {
-    class: `${deps.embedded ? '' : 'system-section '}sys-unknown-calls`,
-  });
-  const host = h('div', { class: 'sys-confirm' });
+  const root = h('section', { class: 'system-section sys-unknown-calls' });
   const result = h('div', { class: 'system-result', attrs: { role: 'status' } });
   // An action whose outcome was never seen is retried under the same request id, so it can never apply twice.
   const pending = new Map<string, string>();
@@ -72,7 +60,37 @@ export function unknownCallsPanel(deps: {
           'data-code': call.code,
         },
       });
-      const go = h('button', { text: '已按账单核对', attrs: { type: 'button', 'data-code': call.code } });
+      const go = h('button', {
+        class: 'admin-primary',
+        text: '已按账单核对',
+        attrs: { type: 'button', 'data-code': call.code },
+      });
+      // Round 3: the amount and the confirm open in a row below the call, so the table fits its card at 1280.
+      const confirmHost = h('div', { class: 'sys-confirm' });
+      const openRow = h(
+        'tr',
+        { class: 'sys-uc-open', attrs: { hidden: '' } },
+        h(
+          'td',
+          { attrs: { colspan: '8' } },
+          h(
+            'div',
+            { class: 'sys-uc-form' },
+            h('label', { class: 'sys-uc-amount' }, h('span', { text: '账单金额（美元，不超过预留）' }), amount),
+            go,
+          ),
+          confirmHost,
+        ),
+      );
+      const toggle = h('button', { class: 'admin-secondary sys-uc-toggle', attrs: { type: 'button' } });
+      const shown = disclosureButton(toggle, '核对', false);
+      toggle.addEventListener('click', () => {
+        const open = openRow.hasAttribute('hidden');
+        if (open) openRow.removeAttribute('hidden');
+        else openRow.setAttribute('hidden', '');
+        shown.set(open);
+        if (open) amount.focus();
+      });
       go.addEventListener(
         'click',
         () =>
@@ -88,7 +106,7 @@ export function unknownCallsPanel(deps: {
                 message: `把 ${call.code} 按 ${usd(micros)} 结算（预留 ${usd(call.heldMicros)}）。结算后不能撤销，也不会重发这次调用。`,
                 confirmLabel: '确认结算',
               },
-              host,
+              confirmHost,
             );
             if (!ok || deps.disposed()) return;
             const key = `${call.code}:${micros}`;
@@ -106,19 +124,19 @@ export function unknownCallsPanel(deps: {
             await load();
           }),
       );
-      return h(
+      const row = h(
         'tr',
         { attrs: { 'data-code': call.code } },
         h('td', { class: 'is-mono admin-dev', text: call.code }),
-        h('td', { class: 'is-mono admin-dev', text: providerName(call.provider) }),
+        h('td', { text: providerName(call.provider) }),
         h('td', { class: 'is-mono admin-dev', text: call.model }),
         h('td', { text: stageLabel[call.stage] }),
-        h('td', { class: 'is-end' }, money(call.heldMicros)),
+        h('td', { class: 'is-end', text: usd(call.heldMicros) }),
         h('td', { text: ageText(call.ageMs) }),
-        // Admin audit (R4): the sentence, the code on hover and behind 复制代码 (never the code as the visible text).
-        h('td', { class: 'sys-uc-code' }, errorLine(call.errorCode)),
-        h('td', { class: 'sys-uc-settle' }, ...(deps.isOwner() ? [amount, go] : [])),
+        h('td', { class: 'is-mono admin-dev sys-uc-code', text: call.errorCode }),
+        h('td', { class: 'sys-uc-settle' }, ...(deps.isOwner() ? [toggle] : [])),
       );
+      return deps.isOwner() ? [row, openRow] : [row];
     });
     const table = h(
       'table',
@@ -129,21 +147,21 @@ export function unknownCallsPanel(deps: {
         h(
           'tr',
           {},
-          ...['编号', '供应商', '模型', '阶段', '预留金额', '已过', '原因', deps.isOwner() ? '核对' : ''].map((text) =>
-            h('th', { text, class: text === '预留金额' ? 'is-end' : '' }),
+          ...['编号', '供应商', '模型', '阶段', '预留金额', '已过', '错误码', deps.isOwner() ? '核对' : ''].map(
+            (text) => h('th', { text, class: text === '预留金额' ? 'is-end' : '' }),
           ),
         ),
       ),
-      h('tbody', {}, ...rows),
+      h('tbody', {}, ...rows.flat()),
     );
     // Part 24b-7f round 3: the table scrolls inside its own card (never the page), like the other tables of 系统状态
     const region = h('div', { class: 'admin-table-region' }, h('div', { class: 'admin-table-wrap' }, table));
     root.replaceChildren(
-      ...(deps.embedded ? [] : [head]),
+      head,
       view.calls.length
         ? region
-        : h('p', { class: 'admin-hint', text: '没有要核对的调用。', attrs: { 'data-empty': 'true' } }),
-      ...(view.other.embed > 0 && !deps.embedded
+        : h('p', { class: 'admin-hint', text: '没有未确认的调用。', attrs: { 'data-empty': 'true' } }),
+      ...(view.other.embed > 0
         ? [
             h('p', {
               class: 'admin-hint',
@@ -153,7 +171,6 @@ export function unknownCallsPanel(deps: {
           ]
         : []),
       h('p', { class: 'admin-hint', text: `已核对 ${view.resolved} 条。`, attrs: { 'data-reason': 'true' } }),
-      host,
       result,
     );
   }

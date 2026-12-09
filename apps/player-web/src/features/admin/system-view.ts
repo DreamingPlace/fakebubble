@@ -8,9 +8,10 @@ import { BUDGET_TOPUP_LIMITS } from '../../../../../packages/contracts/web-syste
 import type { StageLatencyDay, SystemStatusView } from '../../services/account-admin-api.ts';
 import { h } from '../cocreation/h.ts';
 import { opsView } from './ops-view.ts';
+import { warningLine } from './overview-view.ts';
 import { PROVIDER_LABELS, ageText, dateText, dateTimeText, dollars, providerName } from './system-format.ts';
 import { exactCount, hoverValue } from './ui/hover-value.ts';
-import { errorLine, sentenceOf } from './ui/error-line.ts';
+import { copyCodeButton, sentenceOf } from './ui/error-line.ts';
 import { priceCell } from './ui/price-format.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
 import { keyValuePanel } from './ui/key-value-panel.ts';
@@ -28,21 +29,13 @@ const BUCKETS = { '<1d': '不到 1 天', '1-7d': '1–7 天', '7-30d': '7–30 �
 
 /** A value meant for a developer (a step, an error type): kept as it is, in the mono style. */
 const dev = (text: string) => h('span', { class: 'admin-dev is-mono', text });
-const STAGES = { draft: '草稿', review: '审核', speech: '语音' } as const;
-/**
- * Admin audit (R4): the provider as the console names it, the model as it is, the stage as a word (草稿 / 审核 / 语音, as on 消耗表);
- * the raw names are on hover.
- */
+const STAGES: Record<string, string> = { draft: '草稿', review: '审核', speech: '语音' };
+/** Round 3: the provider and the stage in plain words (DeepSeek / 模型 / 草稿); the raw `provider / model / phase` is on hover. */
 const priceLabel = (row: { provider: string; model: string; phase: string }) =>
   hoverValue(
-    h('span', {
-      class: 'admin-dev is-mono',
-      text: `${providerName(row.provider)} / ${row.model} / ${STAGES[row.phase as keyof typeof STAGES] ?? row.phase}`,
-    }),
+    h('span', { text: `${providerName(row.provider)} / ${row.model} / ${STAGES[row.phase] ?? row.phase}` }),
     `${row.provider} / ${row.model} / ${row.phase}`,
   );
-/** A short label (2–6 characters) with its full meaning as a hover tip (admin audit S2). */
-const tipLabel = (label: string, tip: string) => hoverValue(h('span', { class: 'sys-kv-label', text: label }), tip);
 /** The words of the 预算充值 confirmation: provider, amount and what will remain. */
 const topUpMessage = (row: SystemBudgetRow, amount: number) =>
   `向 ${PROVIDER_LABELS[row.provider]} 的预算增加 $${amount}。充值后剩余 ${dollars((row.remainingMicros ?? 0) + amount * 1_000_000)}。`;
@@ -94,7 +87,6 @@ export function systemView(
         toast: deps.toast,
         newRequestId: deps.newRequestId,
         disposed: deps.disposed,
-        embedded: true,
       })
     : null;
   const sections = h('div', { class: 'system-sections' });
@@ -136,8 +128,7 @@ export function systemView(
                 '结果未确认的调用也在最后一张表里。',
               ),
               textField('供应商', 'provider', {
-                placeholder: 'deepseek',
-                oneLine: 'name',
+                placeholder: '例如 deepseek',
                 tip: '只导出这个供应商的调用（不填就是全部）。',
               }),
             ],
@@ -254,15 +245,23 @@ export function systemView(
       ),
     );
 
+  const retryButton = () => {
+    const button = h('button', { class: 'sys-retry', text: '重试', attrs: { type: 'button' } });
+    button.addEventListener('click', () => void deps.run(async () => refresh()));
+    return button;
+  };
+  const budgetSentence = (code: string | null | undefined) => {
+    const words = h('span', { text: sentenceOf(code, '暂时读不到预算服务。') });
+    if (code) hoverValue(words, `代码：${code}`);
+    return words;
+  };
   const budgetSection = (v: SystemStatusView) => {
     if (!v.budget.available)
       return section(
         '预算',
-        h(
-          'p',
-          { class: 'admin-hint' },
-          errorLine(v.budget.error, { sentence: sentenceOf(v.budget.error, '暂时读不到预算服务。') }),
-        ),
+        h('p', { class: 'admin-hint' }, budgetSentence(v.budget.error)),
+        // Round 3: the sentence on its own line, then the actions in a fixed place: 重试 first, 复制代码 (when there is a code) after it
+        h('div', { class: 'sys-actions' }, retryButton(), ...(v.budget.error ? [copyCodeButton(v.budget.error)] : [])),
       );
     const rows = v.budget.rows;
     return section(
@@ -361,66 +360,16 @@ export function systemView(
     return h('span', { class: 'system-topup' }, amount, go);
   };
 
-  /** Scrolls to a section of this page (the header's items link to the card they come from). */
-  const goTo = (name: string) =>
-    (sections.querySelector?.(`[data-section="${name}"]`) as HTMLElement | null)?.scrollIntoView?.({
-      block: 'start',
-      behavior: 'smooth',
-    });
   function paint(v: SystemStatusView) {
     const flags = v.flags;
-    // Admin audit (R2, S4): the header is the worst state of the cards, an unreadable budget and expired prices included; each item
-    // links to its card. The build stays out of it (its card says match or mismatch itself).
-    const expired = v.prices.filter((row) => row.state === 'expired').length;
-    // the header agrees with the 清理 card below it: either count of failing players makes it an item
+    // Round 3: the header agrees with the cards below it (an unreadable budget and the 清理 card's failures count too)
     const failing = Math.max(v.warnings.retentionFailing, v.retention?.failing ?? 0);
-    const issues: Array<{ text: string; tone: 'warn' | 'danger'; section: string }> = [
-      ...(!v.budget.available ? [{ text: '暂时读不到预算服务', tone: 'danger' as const, section: 'budget' }] : []),
-      ...(failing > 0
-        ? [
-            {
-              text: `${exactCount(failing)} 位玩家的清理失败`,
-              tone: 'danger' as const,
-              section: 'cleanup',
-            },
-          ]
-        : []),
-      ...(expired > 0
-        ? [{ text: `${exactCount(expired)} 项价格已过期`, tone: 'danger' as const, section: 'prices' }]
-        : []),
-      ...(v.warnings.priceExpiring - expired > 0
-        ? [
-            {
-              text: `${exactCount(v.warnings.priceExpiring - expired)} 项价格即将到期`,
-              tone: 'warn' as const,
-              section: 'prices',
-            },
-          ]
-        : []),
-      ...(v.warnings.unknownNew > 0
-        ? [
-            {
-              text: `近 24 小时新增 ${exactCount(v.warnings.unknownNew)} 次结果未确认的调用`,
-              tone: 'warn' as const,
-              section: 'unknown',
-            },
-          ]
-        : []),
-    ];
-    const worst = issues.some((i) => i.tone === 'danger') ? 'danger' : issues.length ? 'warn' : 'ok';
-    overall.setAttribute('data-tone', worst);
-    overall.replaceChildren(
-      statusBadge(issues.length ? `${issues.length} 项需要处理` : '全部正常', worst),
-      ...issues.flatMap((issue, i) => {
-        const link = h('button', {
-          class: `sys-issue is-${issue.tone}`,
-          text: issue.text,
-          attrs: { type: 'button', 'data-target': issue.section },
-        });
-        link.addEventListener('click', () => goTo(issue.section));
-        return [i === 0 ? ' ' : ' · ', link];
-      }),
-    );
+    const note =
+      [!v.budget.available ? '暂时读不到预算服务' : null, warningLine({ ...v.warnings, retentionFailing: failing })]
+        .filter(Boolean)
+        .join(' · ') || null;
+    overall.setAttribute('data-tone', note ? 'warn' : 'ok');
+    overall.replaceChildren(statusBadge(note ? '需要留意' : '全部正常', note ? 'warn' : 'ok'), ' ', note ?? '');
     // The owner accepts every deploy on this card: the build, the migration steps and whether they match, the database version.
     const version = section(
       '运行版本',
@@ -442,27 +391,7 @@ export function systemView(
         ['数据库版本', v.version.schemaVersion === null ? null : String(v.version.schemaVersion)],
       ]),
     );
-    // Admin audit (S3): 运行版本 is a quiet footer (needed when reporting a problem; it should not shout).
-    version.classList.add('sys-version', 'sys-foot');
-    // Admin audit (S1, R3): 结果未知的调用 is ONE section: the counts by kind on its head (the oldest age on hover), the calls to check
-    // under them (the 未确认的调用 table, scrolling in its card).
-    const unknownCounts = h(
-      'div',
-      { class: 'sys-unknown-counts' },
-      ...v.unknown.map((kind) =>
-        hoverValue(
-          h(
-            'span',
-            { class: `sys-count${kind.count > 0 ? ' is-warn' : ''}`, attrs: { 'data-kind': kind.kind } },
-            `${KIND_LABELS[kind.kind]} `,
-            h('b', { text: exactCount(kind.count) }),
-          ),
-          kind.count > 0
-            ? `最早的已过 ${ageText(kind.oldestAgeMs)}${kind.kind === 'embed' ? ' · 记忆向量化不在这里核对' : ''}`
-            : '没有',
-        ),
-      ),
-    );
+    version.classList.add('sys-version');
     // The heading's own text stays the heading; what it means is its hover (a title).
     const unknownHead = h('h3', {
       text: '结果未知的调用',
@@ -470,35 +399,32 @@ export function systemView(
     });
     const unknown = h(
       'section',
-      { class: 'system-section sys-unknown', attrs: { 'data-section': 'unknown' } },
-      h('div', { class: 'sys-section-head' }, unknownHead, unknownCounts),
-      unknownPanel ? unknownPanel.element : null,
+      { class: 'system-section' },
+      unknownHead,
+      table(
+        ['类别', '数量', '最早的已过'],
+        v.unknown.map((kind) => [KIND_LABELS[kind.kind], exactCount(kind.count), ageText(kind.oldestAgeMs)]),
+        '结果未知的调用',
+      ),
     );
     const security = section(
       '安全',
       keyValuePanel([
-        [tipLabel('人机验证', 'Turnstile'), onOff(v.security.turnstile)],
-        [
-          tipLabel('未通过', '人机验证没有通过的次数：今天未通过（UTC）· 最近 7 天未通过'),
-          `今天 ${exactCount(v.security.failuresToday)} · 7 天 ${exactCount(v.security.failuresLast7Days)}`,
-        ],
-        [
-          tipLabel('无法验证', '今天无法验证（Turnstile 服务不可达）· 最近 7 天无法验证'),
-          `今天 ${exactCount(v.security.unavailableToday)} · 7 天 ${exactCount(v.security.unavailableLast7Days)}`,
-        ],
-        [
-          tipLabel('限流表已满', '今天限流表已满、逐 IP 检查被放行（全站限流仍有效）'),
-          exactCount(v.security.rateOverflowToday),
-        ],
-        [tipLabel('未登记拒绝', '未登记的拒绝码（按 400 回答，自启动起）'), exactCount(v.security.unknownRefusals)],
+        ['Turnstile', onOff(v.security.turnstile)],
+        ['今天未通过（UTC）', exactCount(v.security.failuresToday)],
+        ['最近 7 天未通过', exactCount(v.security.failuresLast7Days)],
+        ['今天无法验证（Turnstile 服务不可达）', exactCount(v.security.unavailableToday)],
+        ['最近 7 天无法验证', exactCount(v.security.unavailableLast7Days)],
+        ['今天限流表已满、逐 IP 检查被放行（全站限流仍有效）', exactCount(v.security.rateOverflowToday)],
+        ['未登记的拒绝码（按 400 回答，自启动起）', exactCount(v.security.unknownRefusals)],
         // Part 45: shareable voice-card links, counts only (no token, id, nickname or content).
         ...(v.shares
           ? ([
-              [
-                tipLabel('小卡链接', '语音小卡链接：已创建 · 已打开 · 已过期 · 有效中'),
-                `${exactCount(v.shares.created)} · ${exactCount(v.shares.opened)} · ${exactCount(v.shares.expired)} · ${exactCount(v.shares.active)}`,
-              ],
-            ] as Array<[Node, string]>)
+              ['语音小卡链接 · 已创建', exactCount(v.shares.created)],
+              ['语音小卡链接 · 已打开', exactCount(v.shares.opened)],
+              ['语音小卡链接 · 已过期', exactCount(v.shares.expired)],
+              ['语音小卡链接 · 有效中', exactCount(v.shares.active)],
+            ] as Array<[string, string]>)
           : []),
         // Part 63: BYOK, counts only (players per provider, replies sent text-only on the day's voice cap).
         ...(v.byok
@@ -599,17 +525,14 @@ export function systemView(
     }
     cleanupCard.classList.add('sys-switches');
     cleanupCard.dataset.section = 'cleanup';
-    const budget = budgetSection(v);
-    budget.dataset.section = 'budget';
-    const prices = priceSection(v);
-    prices.dataset.section = 'prices';
+    security.classList.add('sys-security');
     sections.replaceChildren(
-      row('wide', unknown),
-      row('pair', budget, security),
-      row('wide', prices),
+      row('top', version, unknown, security),
+      row('wide', priceSection(v)),
+      ...(unknownPanel ? [row('wide', unknownPanel.element)] : []),
+      row('wide', budgetSection(v)),
       row('wide', cleanupCard),
       row('wide', section('技术指标', metricsHost)),
-      row('wide', version),
     );
     metrics.show(v.metrics.slice(0, 14) as StageLatencyDay[]);
   }

@@ -384,7 +384,7 @@ export function pointsView(
       '条',
       () => `今天最多 ${num(ccFields[0]!.input) * num(ccFields[1]!.input) || 0} 点`,
     ),
-    ccInput('adoptPoints', '被采用', '点 · 不限次数', () => `被采用一次 ${num(ccFields[2]!.input)} 点`),
+    ccInput('adoptPoints', '被采用（不限次数）', '点', () => `被采用一次 ${num(ccFields[2]!.input)} 点`),
   ];
   const ccProblem = h('p', { class: 'admin-error', attrs: { role: 'alert' }, hidden: true });
   const ccSave = h('button', { text: '已保存', attrs: { type: 'button', id: 'points-cc-save' } });

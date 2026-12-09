@@ -9801,10 +9801,10 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   font-weight: 400;
 }
 .account-admin-page.admin-shell .pt-cc {
-  flex-direction: row !important;
+  flex-direction: row;
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: 20px !important;
+  gap: 20px;
 }
 .account-admin-page.admin-shell .pt-cc[hidden] {
   display: none !important;
@@ -16934,11 +16934,6 @@ button:not(
   input {
   width: 100%;
 }
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .points-cocreation.pt-cc {
-  /* named exception: an older rule states `gap: 20px !important` for this bar; the bar's action follows its last field at one field gap */
-  column-gap: var(--ad-sp-2) !important;
-  row-gap: var(--ad-sp-3) !important;
-}
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .points-cocreation.pt-cc > button {
   margin-left: 0;
 }
@@ -20297,113 +20292,93 @@ button:not(
   display: none;
 }
 
-/* ---- Phase 10: 系统状态 ---- */
-/* R2: the header pill is the worst card; its items are links to their cards (a pill that wraps rather than clips). */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-overall {
-  height: auto;
-  min-height: 28px;
-  flex-wrap: wrap;
-  row-gap: 2px;
-  padding: 4px 12px;
-  font-weight: 600;
+/* ---- round 3 · 系统状态: the earlier layout; numbers and badges in the 安全 list line up on the right; 重试 under a read that failed ---- */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-security .admin-kv dd {
+  justify-self: end;
+  text-align: right;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-overall[data-tone="danger"] {
-  background: var(--ad-danger-soft, #fbe9e6);
-  color: var(--ad-danger);
-}
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-overall .admin-badge {
-  font-weight: 700;
-}
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-issue {
-  height: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
-  cursor: pointer;
-}
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-issue:hover {
-  text-decoration-thickness: 2px;
-}
-/* S1: one 结果未知的调用 section: the heading and the counts by kind on one line, the calls under them. */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-section-head {
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 16px;
-  margin-bottom: 12px;
-}
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-section-head h3 {
-  margin: 0;
-}
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-count {
-  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 10px;
-  border-radius: 12px;
-  background: var(--ad-surface-2, #f4f1ec);
-  color: var(--ad-muted);
-  font-size: 12px;
+  gap: 12px;
+  margin-top: 12px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-count b {
-  color: var(--ad-text);
-  font-variant-numeric: tabular-nums;
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .system-section > .admin-hint:has(+ .sys-actions) {
+  margin-bottom: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-count.is-warn {
-  background: var(--ad-warn-soft);
-  color: var(--ad-warn);
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-actions > button {
+  height: 40px;
+  margin: 0;
+  padding: 0 20px;
+  font-size: 14px;
+  border-radius: 999px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-count.is-warn b {
-  color: inherit;
+/* 技术指标: the columns share the card's width (short cells; the counts are on hover), so nothing is cut off at the right */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .system-metrics .ops-grid {
+  overflow-x: visible;
 }
-/* S3: 运行版本 is a quiet footer card: white like its neighbours, body-size type, its facts on one line. */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-version {
-  background: var(--ad-surface) !important;
-  color: var(--ad-text);
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .system-metrics .ops-grid > :is(.ot-head, .ot-body) {
+  width: 100%;
+  min-width: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-version h3 {
-  font-size: 13px;
-  color: var(--ad-muted);
+
+/* 技术指标: the number columns keep a clear gap between them */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .system-metrics .ops-grid :is(.ot-head, .ot-row) {
+  column-gap: 12px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-version .admin-kv {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  align-items: baseline;
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .system-metrics .ops-grid .ot-head .ot-cell {
+  white-space: nowrap;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-version .admin-kv dt {
-  color: var(--ad-muted);
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .system-metrics .ops-legend {
+  margin: 10px 0 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-version .admin-kv dd {
-  margin: 0 16px 0 0;
-  font-size: 13px;
-  font-weight: 500;
+/* 未确认的调用: one 核对 button per call; the amount and the confirm open in a row below it, so the table fits its card */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls .sys-uc-settle {
+  text-align: right;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-version .admin-kv dd:first-of-type {
-  font-size: 13px;
-  letter-spacing: 0;
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls .sys-uc-toggle {
+  height: 32px;
+  padding: 0 14px;
 }
-/* S2: a short label carries its full meaning as a tip (dotted, like every tip anchor). */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-kv-label {
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-  cursor: help;
-}
-/* R4: the reason column of the unknown calls holds a sentence with 复制代码. */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-uc-code {
-  min-width: 180px;
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls tr.sys-uc-open > td {
+  padding: 12px 16px 16px;
+  background: var(--ad-wash, rgba(0, 0, 0, 0.025));
   white-space: normal;
+}
+.account-admin-page:is(.admin-shell, #ad-layout)
+  #admin-system
+  .sys-unknown-calls
+  tr.sys-uc-open:not([hidden])
+  > td
+  > * {
+  animation: ad-open-below var(--ad-t-open) var(--ad-ease);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls .sys-uc-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls .sys-uc-amount {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ad-muted, inherit);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls .sys-uc-amount input {
+  width: 176px;
+  max-width: none;
+  height: 40px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls .sys-uc-form > button {
+  align-self: flex-end;
+  margin: 0;
+  height: 40px;
+  padding: 0 20px;
 }
 
 /* phase 10 · 管理员与权限: the list first, the add form folded under 新管理员 below it (opens in place, with motion) */
@@ -20451,6 +20426,230 @@ button:not(
   border: 0;
   border-top: 1px solid var(--ad-hairline);
   border-radius: 0;
+}
+
+/* ---- round 3 · forms on one grid. Six equal columns per form card; a field spans whole columns; its label is one 20 px line above a
+   40 px control; rows line up on the top of their fields (a growing box or the date's quick picks only reach down); the action sits
+   on the control line of the last row. The two cards of 积分发放 share the columns, so their fields line up with each other. ---- */
+.account-admin-page:is(.admin-shell, #ad-layout) :is(#points-form .pt-bar, #points-cocreation, #admin-tiers-create) {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-flow: row;
+  align-items: start;
+  gap: 16px;
+  max-width: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) :is(#points-form .pt-bar, #points-cocreation, #admin-tiers-create) > *,
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-refill > * {
+  align-self: start;
+  min-width: 0;
+  margin: 0;
+}
+/* a field: the label line, then the control */
+.account-admin-page:is(.admin-shell, #ad-layout)
+:is(#points-form .pt-bar .pt-lb, #points-cocreation .pt-lb, #admin-tiers-create .tiers-field) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  justify-self: stretch;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  color: var(--ad-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-field > :is(label, .tiers-label) {
+  height: 20px;
+  margin: 0;
+  color: var(--ad-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+/* every control of these forms: full width of its cell, 40 px, one radius */
+.account-admin-page:is(.admin-shell, #ad-layout)
+  :is(#points-form .pt-bar, #points-cocreation, #admin-tiers-create)
+  :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea.gb) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #points-form .pt-bar textarea.gb {
+  height: auto;
+  line-height: 22px;
+}
+/* the action: on the control line (label line 20 + gap 6), as wide as its words */
+.account-admin-page:is(.admin-shell, #ad-layout)
+:is(#points-form .pt-bar > button, #points-cocreation > button, #admin-tiers-create .tiers-form-actions) {
+  justify-self: start;
+  margin: 26px 0 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout)
+  :is(#points-form .pt-bar > button, #points-cocreation > button, #admin-tiers-create .tiers-form-actions button) {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 20px;
+  border-radius: 999px;
+}
+/* segmented choices fill their cell, options share it equally */
+.account-admin-page:is(.admin-shell, #ad-layout) :is(#points-form .pt-seg, #admin-tiers-create .tiers-kind) {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  padding: 3px;
+  border-radius: 999px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout)
+  :is(#points-form .pt-seg .points-kind, #admin-tiers-create .tiers-kind label) {
+  justify-content: center;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+}
+
+/* 积分发放 · 发放: 发给谁 (3) 对象 (2) 点数 (1) / 备注 (5) 发放 (1) */
+.account-admin-page:is(.admin-shell, #ad-layout) #points-form .pt-bar > .pt-lb:nth-child(1) {
+  grid-column: span 3;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #points-form .pt-bar > .pt-field {
+  grid-column: span 2;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #points-form .pt-bar > .pt-lb:has(#points-note) {
+  grid-column: span 5;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #points-form .pt-bar .pt-field .pt-with {
+  display: block;
+  width: 100%;
+}
+/* 对象 when it is everyone: the same 40 px box, read-only */
+.account-admin-page:is(.admin-shell, #ad-layout) #points-form .pt-bar .pt-field .pt-with > span {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--ad-wash);
+  color: var(--ad-text);
+  font-size: 14px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #points-form .pt-bar .pt-field .pt-with > [hidden] {
+  display: none;
+}
+
+/* 积分发放 · 共创积分: the title over the row, then three numbers and 保存 in the same columns as 发放 */
+.account-admin-page:is(.admin-shell, #ad-layout) #points-cocreation[hidden] {
+  display: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #points-cocreation > :is(h3, .ad-tip-host, p) {
+  grid-column: 1 / -1;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #points-cocreation > :first-child {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+/* the unit (点 / 条) sits inside the box, at its right end */
+.account-admin-page:is(.admin-shell, #ad-layout) #points-cocreation .pt-with {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #points-cocreation .pt-with > input {
+  padding-right: 36px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #points-cocreation .pt-with > span {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+
+/* 邀请与额度 · 生成邀请码: 批次名称 (2) 测试 (1) 数量 (1) 额度类型 (2) / 每天 +点 · 上限 · 有效天数 · 兑换截止 (2) · 生成邀请码 */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-refill {
+  display: contents;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-refill[hidden] {
+  display: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-field:has(#tiers-name) {
+  grid-row: 1;
+  grid-column: 1 / span 2;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-test {
+  grid-row: 1;
+  grid-column: 3;
+  flex-direction: row;
+  align-items: center;
+  height: 40px;
+  margin-top: 26px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-field:has(#tiers-count) {
+  grid-row: 1;
+  grid-column: 4;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-kind-field {
+  grid-row: 1;
+  grid-column: 5 / span 2;
+}
+.account-admin-page:is(.admin-shell, #ad-layout)
+  #admin-tiers-create
+  :is(.tiers-refill > .tiers-field, .tiers-field:has(#tiers-duration)) {
+  grid-row: 2;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-field:has(.admin-date) {
+  grid-row: 2;
+  grid-column: span 2;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-form-actions {
+  grid-row: 2;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-problem {
+  grid-row: 3;
+  grid-column: 1 / -1;
+}
+/* the date field: the box fills the cell, its quick picks are a line of small buttons under it */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .admin-date {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create :is(.admin-date, .admin-date-box) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .admin-date-box {
+  position: relative;
+  display: block;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .admin-date-picks {
+  display: flex;
+  gap: 6px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .admin-date-pick {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
 }
 
 /* ---- end of the admin audit block (admin CSS goes above this line: the player blocks below name no admin selector) ---- */
