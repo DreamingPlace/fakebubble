@@ -673,10 +673,16 @@ export async function run24b6bChecks(ctx: Ctx) {
           '网络类失败会自动重试几次；仍失败或数据本身无法清除的列为“无法清除”，不再自动重试。把这张表交给开发，修复后点“重试清除”。',
         `总览 → 系统状态 ${at}: the note under the table is "${landed.note}"`,
       );
+      // Part 66b (named exception): the owner asked for two actions here, 完整性检查 (#system-integrity-check) and, only while
+      // guests are held as 无法清除, 重试清除 (#system-retry-purge). Any OTHER button (a per-row retry) is still a failure.
       check(
         !/重试\s*按钮/.test(landed.text) &&
-          (await page.locator('.system-section[data-section="cleanup"] button').count()) === 0,
-        `总览 → 系统状态 ${at}: the cleanup section has a button (no retry action exists)`,
+          (await page
+            .locator(
+              '.system-section[data-section="cleanup"] button:not(#system-integrity-check):not(#system-retry-purge)',
+            )
+            .count()) === 0,
+        `总览 → 系统状态 ${at}: the cleanup section has a button other than the owner's 完整性检查 / 重试清除`,
       );
       check(
         !/[0-9a-f]{8}-[0-9a-f]{4}|@|玩家#/.test(landed.text),

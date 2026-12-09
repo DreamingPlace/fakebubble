@@ -355,4 +355,6 @@ New log event: `web_reply_end_forced` (refusal code + drift labels).
 - **Named exceptions** (existing tests changed because the behaviour they pinned is what the owner asked to remove; each commented in
   place): the 17g backoff test (a failing database step is now held at once instead of 1 / 5 / 30 min then every 6 h for ever) and the
   22a2 health test (same: held, counted apart from `failing`, finished by 重试清除); `web-system-admin-22b` (the status view's key list
-  gains `integrity`). The retention ledger omits `held` while empty, so its stored shape is unchanged (no test edit needed).
+  gains `integrity`); the 24b-6b console checks (`scripts/console-24b6b-checks.ts`, and its unit `console-24b6b.test.ts`): the
+  hint sentence under the failure table, and the cleanup section may now hold the owner's 完整性检查 / 重试清除 buttons (any other
+  button still fails). The retention ledger omits `held` while empty, so its stored shape is unchanged (no test edit needed).
