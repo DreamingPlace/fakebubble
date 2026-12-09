@@ -128,7 +128,7 @@ export type FixtureOptions = {
   chatReview?: boolean;
   /** Part 31b: the sign-up sheet is open (PLAYER_SIGNUP), with the legal consent line and the 18+ tick, for the before/after screenshots. */
   signup?: boolean;
-  /** BYOK on (the part-63 script). `list` stands in for the generation Worker's model listing; `onCall` sees each reply call's URL, Authorization and model and may answer it. */
+  /** BYOK on. `list` stands in for the generation Worker's model listing; `onCall` sees each reply call's URL, Authorization and model and may answer it. */
   byok?: {
     list: ByokLister;
     onCall?: (url: string, authorization: string, model: string) => Response | undefined;
