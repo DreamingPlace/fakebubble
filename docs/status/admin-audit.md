@@ -6,7 +6,7 @@ fix plan, with before/after screenshots) is an artifact in the session; this not
 Not touched, by instruction: Part 60's busy/disabled logic in `account-admin-page.ts` and the admin transport (`invite-admin-api.ts`); the cast
 import and draft history (`cast-import-panel.ts`, `cast-draft-history.ts`; the redesign thread converts migration 132 into a runtime step); the
 BYOK admin block (Part 63); Part 44's 多轮预演 scroll (sticky 玩家 column, 208 px model columns, pinned scrollbar, Part 62's visible scrollbar).
-No server change except read-only routes (`stats/chart-recent`, `cocreation/handled`), no migration: `expected-migrations` is byte-identical.
+No server change except read-only routes (`stats/spend-recent`, `cocreation/handled`), no migration: `expected-migrations` is byte-identical.
 
 ## Phase 0 — rules and checks first
 
@@ -295,3 +295,17 @@ No server change except read-only routes (`stats/chart-recent`, `cocreation/hand
   - console-24b1.test (the version card is the last row, the issue list in the pill);
   - voice-29 (限流表已满 is the label, its sentence is on hover);
   - part-60, admin-59 and console-24b6c-checks (they open 新管理员 first; 24b6c also checks the form starts folded).
+
+## Phase 11 — shipping
+
+- origin/main merged (Parts 62b, 65c, 66). One conflict, in `config/dead-exports-allowlist.json`, where both sides added entries;
+  both were kept.
+- Deviations from the plan, all named in their phase above:
+  - R6 / D1: 删除 and 移到 of a 说话档案 sample are unsaved edits saved by 保存草稿, not instant saves with 撤销.
+  - 预演's 运行 stays outlined: 预演后发布 is the screen's one solid primary.
+  - 组合's 背景 is in the row's detail, not under the row.
+  - 共创收件箱 shows the handled time in the 已处理 table, not on each answer.
+  - The 1小时 and recent 消耗表 windows read live rows. A player deleted inside the window drops out (accepted by the owner).
+- `check:web:all` skips admin-24b7c, as it did before this branch: it pins a console layout that 24b-6 replaced.
+- The read-only POST allowlist (`cloudflare/web-admin-read.ts`) gained `stats/spend-recent` and `cocreation/handled`. The client's
+  transport (`invite-admin-api.ts`) was not touched.
