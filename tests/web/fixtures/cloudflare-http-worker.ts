@@ -176,7 +176,15 @@ export class WebHTTPFixture extends WebBusinessFixture {
     if (fixtureRehearsal.on && previews && env.GENERATION) {
       previews.useRehearsalJudge(webCloudJudge(env.GENERATION));
       Object.assign(this.store, { playerModelChoice: ['deepseek', 'gemini', 'xai'] });
-      if (fixtureRehearsal.byok) Object.assign(this.store, { rehearsalTestModels: { anthropic: 'claude-fast-x' } });
+      if (fixtureRehearsal.byok)
+        Object.assign(this.store, {
+          rehearsalTestModels: {
+            anthropic: [
+              { id: 'claude-fast-x', name: 'Claude Fast X' },
+              { id: 'claude-pick-y', name: 'Claude Pick Y' },
+            ],
+          },
+        });
       renewProviderPrices(this.store, this.clock.now());
     }
     if (fixtureSpeech.on && env.PREVIEW_BUDGET && env.GENERATION) {

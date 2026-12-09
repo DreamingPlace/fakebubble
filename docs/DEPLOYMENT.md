@@ -155,7 +155,7 @@ DeepSeek 自动缓存相同的请求前缀。用户消息 JSON 现在把同一�
 
 本部分的**每一项新行为都有开关，默认全部关闭**；什么都不配置时，部署和以前逐字节一致（`GET /account`、CSP、静态文件、报错都不变）。唯一的迁移是 Part 17b 的第 121 版（见下，新表只在 `SIGNUP_BONUS_ENABLED` 打开后才被读写）；不改提示词或工具 schema。
 
-**Part 64（Claude / GPT，仅玩家自带密钥）：** generation Worker 的变量 `ANTHROPIC_MODEL_FAST` / `ANTHROPIC_MODEL_STRONG` / `ANTHROPIC_MODEL_REVIEW`、`OPENAI_MODEL_FAST` / `OPENAI_MODEL_STRONG` / `OPENAI_MODEL_REVIEW`（模型 id，三个都配才算配好；换新版本只改变量，不改代码）；密钥 `ANTHROPIC_TEST_KEY`、`OPENAI_TEST_KEY` 由 owner 自己 `wrangler secret put`，只用于多轮预演（没配就没有对应的列）。玩家用自己的密钥，不占 owner 预算。详见 `docs/status/part-64.md`。
+**Part 64（Claude / GPT，仅玩家自带密钥）：** 没有按模型配置的变量：玩家保存密钥后，由该密钥自己的模型列表决定可选模型。密钥 `ANTHROPIC_TEST_KEY`、`OPENAI_TEST_KEY` 由 owner 自己 `wrangler secret put`，只用于多轮预演（没配就没有对应的列；多轮预演可选的模型就是这把测试密钥列出的模型）。玩家用自己的密钥，不占 owner 预算。详见 `docs/status/part-63b.md`。
 **新增变量（业务 Worker，`business.json.example` 已列出）：**
 
 | 名称 | 默认 | 说明 |
@@ -217,7 +217,7 @@ DeepSeek 自动缓存相同的请求前缀。用户消息 JSON 现在把同一�
 
 ### 自带 Key（Part 63，`BYOK_ENABLED`）
 
-- **变量**（业务对象，`workers/web-cloudflare/deploy/business.json.example`）：`BYOK_ENABLED`（`true` 才开启，默认关；需要 `PLAYER_SIGNUP_ENABLED=true`）、`BYOK_VOICE_DAILY_CAP`（每位自带 Key 的玩家每个 UTC+8 日最多带语音的回复数，默认 30，每天 00:00 UTC+8 重置；超过后只发文字）、`BYOK_CHECK_MODELS`（`服务商=模型,…`：每个服务商用来做核对（review）的模型，默认见 example）。没有这些变量时一切与之前完全一致。
+- **变量**（业务对象，`workers/web-cloudflare/deploy/business.json.example`）：`BYOK_ENABLED`（`true` 才开启，默认关；需要 `PLAYER_SIGNUP_ENABLED=true`）。这是唯一的开关：没有每日语音上限，也没有按服务商配置的模型。自带 Key 的回复文字不扣点，语音部分按正常语音点数；点数不够时只发文字，不报错、不扣点。没有这个变量时一切与之前完全一致。
 - **Key 的去向：** 只存在业务对象，以 `SEAL_KEY` 派生的密钥（HKDF，标签 `byok-key-v1`）加密；一次生成调用前在内存里解开，调用后丢弃，只显示末 4 位，不进日志、导出、管理员视图、遥测或回执。保存前先做一次最小请求测试，失败不保存；玩家删除立即硬删，删除账号一并删除。
 - **预算（唯一的例外）：** “每次供应商调用前先在预算里预留”这条规则对**自带 Key 的文字调用**不适用：这些调用花的是玩家自己的钱，在账本里记在伪供应商 `byok` 名下（占 1 微单位的记账额，记 0 费用，从不进共享预算 Worker）。它仍占一个文字槽位（`MAX_TEXT_RUNNING`）、走同一调度、遵守 UNKNOWN 规则（从不重试）。**语音照旧**在站长的 Fish 预算里预留。
 - **STOP 码：** `WEB_BYOK_SCHEMA_MISMATCH`（`web_byok_*` 表是带摘要校验的运行时步骤，没有编号迁移）。

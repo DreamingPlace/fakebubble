@@ -6,9 +6,14 @@ import type { WebKnownDraft } from '../../../packages/contracts/web-generation-r
 import type { ProviderMeter } from '../../../packages/contracts/provider-calls.ts';
 import { acceptedAuditEnvelope, draftEnvelope, draftWire, toolEnvelope } from '../../text-fixtures.ts';
 
-// Part 64: the REAL generation session with the owner's Claude TEST key and model vars (the key reaches the fake transport in a header only),
+// The REAL generation session with the owner's Claude TEST key (the key reaches the fake transport in a header only),
 // the route passed on, and a fake transport that answers like each provider. Every call is logged as provider:model:shape. Never deployed.
 let calls: string[] = [];
+/** The models the owner's Claude test key lists (the real service asks the provider; the fixture answers from here). */
+const TEST_KEY_MODELS = [
+  { id: 'claude-fast-x', name: 'Claude Fast X' },
+  { id: 'claude-pick-y', name: 'Claude Pick Y' },
+];
 const usage = { prompt_tokens: 1000, completion_tokens: 300, total_tokens: 1300 };
 class Session extends WebIsolatedGenerationSession {
   private readonly input: { request?: TextGenerationRequest };
@@ -21,9 +26,6 @@ class Session extends WebIsolatedGenerationSession {
         FISH_API_KEY: 'offline-only',
         XAI_API_KEY: 'offline-x',
         GEMINI_API_KEY: 'offline-g',
-        ANTHROPIC_MODEL_FAST: 'claude-fast-x',
-        ANTHROPIC_MODEL_STRONG: 'claude-strong-x',
-        ANTHROPIC_MODEL_REVIEW: 'claude-review-x',
         ANTHROPIC_TEST_KEY: 'sk-ant-OWNER-TEST-KEY-1',
       },
       async (url, init) => {
@@ -133,7 +135,7 @@ class Session extends WebIsolatedGenerationSession {
 export class SyntheticWebGenerationService extends WorkerEntrypoint {
   /** Part 64: what the real service reports for the owner's test key. */
   modelKeys() {
-    return { xai: true, gemini: true, rehearsalTest: { anthropic: 'claude-fast-x' } };
+    return { xai: true, gemini: true, rehearsalTest: { anthropic: TEST_KEY_MODELS } };
   }
   open() {
     return new Session();

@@ -1,5 +1,7 @@
 # Part 63 — BYOK: players bring their own API key
 
+> Superseded in part by part-63b.md (model choice, review model, voice cap, configuration).
+
 Branch `part-63`. Design board (artifact published in the session, not a branch): https://claude.ai/artifact/EqUxSoCCADnVDkmMb5hYP5. No migration: `expected-migrations` is byte-identical (nothing under `apps/server/web-migrations/` changed). No prompt, policy or pinned hash changed.
 
 ## What it is

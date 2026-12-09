@@ -56,7 +56,7 @@ const model = (v: unknown): RehearsalModelId => {
   if (typeof v !== 'string' || !(REHEARSAL_MODEL_IDS as readonly string[]).includes(v)) throw invalid();
   return v as RehearsalModelId;
 };
-/** Part 37a: a column key (`deepseek`, `deepseek-v8`). */
+/** A column key (`deepseek`, `deepseek-v8`, `anthropic@<model>-v8`). */
 const column = (v: unknown): string => {
   if (parseRehearsalColumn(v) === null) throw invalid();
   return v as string;
@@ -193,7 +193,14 @@ export class RehearsalAdminClient {
       defaultPhrases: phrases(o.defaultPhrases),
       models: rows(o.models).map((m) => {
         const x = object(m);
-        return { id: model(x.id), label: string(x.label), available: bool(x.available) };
+        return {
+          id: model(x.id),
+          label: string(x.label),
+          available: bool(x.available),
+          ...(Array.isArray(x.choices)
+            ? { choices: x.choices.map((c) => ({ id: string(object(c).id), name: string(object(c).name) })) }
+            : {}),
+        };
       }),
     };
   }

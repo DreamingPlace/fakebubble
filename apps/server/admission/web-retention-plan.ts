@@ -89,7 +89,6 @@ export const RETENTION_PLAN: Readonly<Record<string, { fate: RetentionFate; why:
   web_byok_keys: purged("the player's API keys (sealed), DELETE by world: purgeByokWorld"),
   web_byok_selection: purged('the selected key/model of the principal: purgeByokWorld'),
   web_byok_requests: purged('the key save/select requests of the principal: purgeByokWorld'),
-  web_byok_voice_days: purged('daily BYOK voice counts of the principal: purgeByokWorld'),
   web_byok_operations: purged('the key/model frozen for each BYOK reply, by world: purgeByokWorld'),
   // ---- co-creation (Part 39 / 59 / 65): the player's ideas ----
   web_cocreation_submissions: purged('the ideas of the principal: purgeCocreation'),

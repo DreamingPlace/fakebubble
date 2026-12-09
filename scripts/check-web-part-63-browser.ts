@@ -1,16 +1,20 @@
 import './player-build-guard.ts';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { chatModelsOf } from '../packages/contracts/provider-registry.ts';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
- * Part 63 in a REAL browser (the console fixture with BYOK on): a signed-up player on a phone
- *   - opens 我的信息 → 我的 Key, picks a provider, a key the provider refuses is NOT saved (one plain line, nothing stored),
- *   - saves a working key: shown as the last four characters only, with every model the key lists, one chosen;
- *   - chats: the reply call carries THAT key (and the player's chosen model), and the key is nowhere in the page's DOM or storage;
- *   - a key the provider later refuses shows 不可用 with a plain reason, and the key is deleted at once (the table row is gone);
+ * BYOK in a REAL browser (the console fixture with BYOK on): a signed-up player on a phone
+ *   - opens 我的信息 → 我的 Key, picks a provider; a key the provider refuses is NOT saved (one plain line, nothing stored),
+ *   - saves a working key (a fake provider lists its models): shown as the last four characters only, and the models the key
+ *     lists are shown straight away, chat models only; the player picks one;
+ *   - chats: the reply's draft AND check carry THAT key and THAT model, and the key is nowhere in the page's DOM or storage;
+ *   - changes the model (换模型), chats again: the next reply carries the new model;
+ *   - a model that rejects the request shows 模型不可用 (the key stays 可用), the reply fails once and nothing is charged;
+ *   - a key the provider refuses shows 不可用 with a plain reason, and the key is deleted at once (the table row is gone);
  *   - a plain guest has no BYOK entry at all.
- * The voice cap and the budget rules are asserted by the unit and integration tests (web-byok-63).
+ * The points, the voice and the budget rules are asserted by the unit and integration tests (web-byok-*).
  *
  * usage: node scripts/check-web-part-63-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
  */
@@ -26,21 +30,28 @@ const errors: string[] = [];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const GOOD = 'sk-browser-GOOD-0123456789abcdefQ7Z9';
 const BAD = 'sk-browser-BAD-0123456789abcdefK2M4';
-const calls: { url: string; authorization: string }[] = [];
-let refuse = false;
+const calls: { url: string; authorization: string; model: string }[] = [];
+let refuse: 'none' | 'key' | 'model' = 'none';
+/** What the fake provider lists for a key: chat models and others; the registry's filter keeps the chat ones. */
+const LISTED = {
+  data: [
+    { id: 'grok-9', display_name: 'Grok 9' },
+    { id: 'grok-8-fast', display_name: 'Grok 8 Fast' },
+    { id: 'grok-embed-1', display_name: 'Grok Embed' },
+    { id: 'grok-7', display_name: 'Grok 7' },
+  ],
+};
 const f = await startConsoleFixture({
   provider: { draftMs: 200, reviewMs: 200 },
   byok: {
-    probe: async (job) =>
-      job.key === BAD
-        ? { ok: false, code: 'XAI_AUTH_FAILED' }
-        : {
-            ok: true,
-            models: ['grok-9', 'grok-8-fast', 'grok-embed-1', 'grok-7'],
-          },
-    onCall: (url, authorization) => {
-      calls.push({ url, authorization });
-      return refuse ? new Response('{"error":"bad key"}', { status: 401 }) : undefined;
+    list: async (job) =>
+      job.key === BAD ? { ok: false, code: 'XAI_AUTH_FAILED' } : { ok: true, models: chatModelsOf('xai', LISTED) },
+    onCall: (url, authorization, model) => {
+      calls.push({ url, authorization, model });
+      if (refuse === 'key') return new Response('{"error":"bad key"}', { status: 401 });
+      if (refuse === 'model' || model === 'grok-7')
+        return new Response('{"error":"unsupported model"}', { status: 404 });
+      return undefined;
     },
   },
 });
@@ -102,20 +113,21 @@ try {
   check(f.store.get<{ n: number }>('SELECT count(*) n FROM web_byok_keys')!.n === 0, 'a failed test saved nothing');
   check((await page.locator('.byok-input').inputValue()) === '', 'the box is emptied after the attempt');
   await shot('key-failed');
-  // a working key: saved, last four only, its models listed
+  // a working key: saved, last four only, its chat models listed at once
   await page.locator('.byok-input').fill(GOOD);
   await page.getByRole('button', { name: '验证并保存' }).click();
   await page.locator('.byok-list').waitFor({ timeout: 10_000 });
-  const listed = await page.locator('.byok-list .byok-model').allTextContents();
-  check(listed.includes('grok-9') && listed.includes('grok-7'), `every model the key lists: ${listed.join(',')}`);
+  const listed = await page.locator('.byok-list .byok-row-id').allTextContents();
+  check(
+    listed.join(',') === 'grok-9,grok-8-fast,grok-7',
+    `the models the key lists, chat models only: ${listed.join(',')}`,
+  );
   check(!listed.includes('grok-embed-1'), 'a non-chat model is not offered');
+  check((await page.locator('.byok-saved').textContent())?.includes(GOOD.slice(-4)), 'saved, with the last four');
   await shot('key-models');
-  await page.locator('.byok-list .byok-model', { hasText: 'grok-9' }).click();
-  await page
-    .locator('.byok-sheet, .mp-sheet')
-    .first()
-    .waitFor({ state: 'detached', timeout: 5000 })
-    .catch(() => {});
+  await page.locator('.byok-row', { hasText: 'grok-9' }).click();
+  await page.locator('.byok-row.is-picked', { hasText: 'grok-9' }).waitFor({ timeout: 5000 });
+  await page.getByRole('button', { name: '完成' }).click();
   const stored = f.store.get<{ last4: string; sealed: Buffer }>('SELECT last4,sealed FROM web_byok_keys')!;
   check(stored.last4 === GOOD.slice(-4), 'only the last four are stored in the clear');
   check(!stored.sealed.includes(Buffer.from(GOOD.slice(0, 16))), 'the stored value is sealed');
@@ -123,6 +135,13 @@ try {
     f.store.get<{ model: string }>('SELECT model FROM web_byok_selection')?.model === 'grok-9',
     'the model was chosen',
   );
+  check(
+    !f.store
+      .all<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name LIKE 'web_byok_%'")
+      .some((r) => /models_json/.test(r.sql)),
+    'no list of models is stored',
+  );
+  await shot('key-saved');
   // ---- the key is nowhere in the page
   const everywhere = await page.evaluate(() => [
     document.documentElement.outerHTML,
@@ -158,23 +177,76 @@ try {
     `every text call of the reply used the player's key and provider: ${JSON.stringify(calls.map((c) => c.url))}`,
   );
   check(
+    calls.every((c) => c.model === 'grok-9'),
+    `the draft and the check both ran on the picked model: ${JSON.stringify(calls.map((c) => c.model))}`,
+  );
+  check(
     f.store.get<{ n: number }>("SELECT count(*) n FROM web_provider_attempts WHERE provider='byok'")!.n >= 2,
     'the calls are recorded under the bookkeeping provider',
   );
   await shot('chat-reply');
+  // ---- change the model at any time: the next reply carries it
+  const openKeys = async () => {
+    await page.getByRole('button', { name: '我的信息' }).first().click();
+    await page.locator('.mi-sheet').waitFor();
+    await page.getByRole('button', { name: '我的 Key' }).click();
+  };
+  await openKeys();
+  await page.locator('.byok-model-row').click();
+  await page.locator('.byok-row').first().waitFor({ timeout: 10_000 });
+  await page.locator('.byok-row', { hasText: 'grok-8-fast' }).click();
+  await page.locator('.byok-row.is-picked', { hasText: 'grok-8-fast' }).waitFor({ timeout: 5000 });
+  await shot('key-changed');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  check(
+    f.store.get<{ model: string }>('SELECT model FROM web_byok_selection')?.model === 'grok-8-fast',
+    'the model was changed',
+  );
+  const before = calls.length;
+  await send('换个模型再聊');
+  check((await settled(1)) === 'published', 'the reply on the new model was published');
+  check(
+    calls.length === before + 2 && calls.slice(before).every((c) => c.model === 'grok-8-fast'),
+    `the next reply ran on the new model: ${JSON.stringify(calls.slice(before).map((c) => c.model))}`,
+  );
+  // ---- a model that rejects the request: the reply fails once, charged nothing; the key stays 可用, the model is 不可用
+  refuse = 'model';
+  const rejectedAt = calls.length;
+  await send('这个模型不行');
+  check((await settled(2)) === 'failed', 'the rejected reply failed; it was not rescued by another model');
+  check(calls.length === rejectedAt + 1, 'one call, never retried');
+  check(
+    f.store.get<{ refused: number }>('SELECT refused FROM web_byok_selection')?.refused === 1,
+    'the model is marked 不可用',
+  );
+  await openKeys();
+  await page.locator('.byok-state.is-bad', { hasText: '模型不可用' }).waitFor({ timeout: 10_000 });
+  check(
+    (await page.locator('.byok-reason').textContent())?.includes('换一个'),
+    'one plain sentence: choose another model',
+  );
+  await shot('model-bad');
+  await page.locator('.byok-model-row').click();
+  await page.locator('.byok-row', { hasText: 'grok-9' }).click();
+  await page.locator('.byok-row.is-picked', { hasText: 'grok-9' }).waitFor({ timeout: 5000 });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  check(
+    f.store.get<{ refused: number }>('SELECT refused FROM web_byok_selection')?.refused === 0,
+    'choosing another model clears it',
+  );
+  check(
+    f.store.get<{ n: number }>('SELECT count(*) n FROM web_points_events WHERE operation_id IS NOT NULL')!.n === 0,
+    'no points were charged or refunded for any reply (this site has no points)',
+  );
   // ---- a key the provider refuses: 不可用 with a plain reason; no fallback to the owner models
-  refuse = true;
+  refuse = 'key';
   const callsBefore = calls.length;
   await send('再说一句');
-  check((await settled(1)) === 'failed', 'the refused reply failed; it was not rescued by another model');
+  check((await settled(3)) === 'failed', 'the refused reply failed; it was not rescued by another model');
   check(calls.length === callsBefore + 1, 'one call, no fallback to another model');
-  check(
-    f.store.get<{ n: number }>(
-      "SELECT count(*) n FROM web_points_events WHERE source IN ('spend','refund') AND operation_id IS NOT NULL",
-    )!.n === 0,
-    'no points were charged or refunded for either reply',
-  );
-  refuse = false;
+  refuse = 'none';
   await page.reload();
   await page.locator('.card-slot.is-active').waitFor({ timeout: 20_000 });
   await page.getByRole('button', { name: '我的信息' }).first().click();
@@ -196,4 +268,4 @@ if (problems.length) {
   console.error(problems.join('\n'));
   process.exit(1);
 }
-console.log('part 63 browser check passed');
+console.log('byok browser check passed');

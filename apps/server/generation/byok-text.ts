@@ -27,54 +27,9 @@ export const BYOK_REASONING_HEADROOM: Readonly<Record<ByokProviderId, number>> =
   openai: 12_288,
 });
 
-/** Worker vars (not secrets): the model ids. A new model version is a new value, never a code change. */
-export const BYOK_MODEL_VARS: Readonly<
-  Record<ByokProviderId, { readonly fast: string; readonly strong: string; readonly review: string }>
-> = Object.freeze({
-  anthropic: Object.freeze({
-    fast: 'ANTHROPIC_MODEL_FAST',
-    strong: 'ANTHROPIC_MODEL_STRONG',
-    review: 'ANTHROPIC_MODEL_REVIEW',
-  }),
-  openai: Object.freeze({ fast: 'OPENAI_MODEL_FAST', strong: 'OPENAI_MODEL_STRONG', review: 'OPENAI_MODEL_REVIEW' }),
-});
-/** Worker SECRETS, set by the owner himself on the generation Worker (like FISH_API_KEY). Only 多轮预演 reads them. */
-export const BYOK_TEST_KEY_VARS: Readonly<Record<ByokProviderId, string>> = Object.freeze({
-  anthropic: 'ANTHROPIC_TEST_KEY',
-  openai: 'OPENAI_TEST_KEY',
-});
-
-export interface ByokModels {
-  /** The everyday writing model. */
-  readonly fast: string;
-  /** The stronger writing model. */
-  readonly strong: string;
-  /** The model of the review check. */
-  readonly review: string;
-}
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
 export const validModelId = (value: unknown): value is string =>
   typeof value === 'string' && MODEL_ID.test(value.trim());
-
-/**
- * The configured models per provider. A provider is configured only when all three ids are present and well formed; anything
- * else (unset, empty, odd characters) leaves it out, so it is simply unavailable. Ids are data, never validated against a list.
- */
-export function parseByokModels(
-  env: Readonly<Record<string, unknown>>,
-): Readonly<Partial<Record<ByokProviderId, ByokModels>>> {
-  const out: Partial<Record<ByokProviderId, ByokModels>> = {};
-  for (const provider of BYOK_PROVIDER_IDS) {
-    const vars = BYOK_MODEL_VARS[provider];
-    const fast = env[vars.fast],
-      strong = env[vars.strong],
-      review = env[vars.review];
-    if (validModelId(fast) && validModelId(strong) && validModelId(review))
-      out[provider] = Object.freeze({ fast: fast.trim(), strong: strong.trim(), review: review.trim() });
-  }
-  return Object.freeze(out);
-}
-export const byokModelIds = (models: ByokModels) => new Set([models.fast, models.strong, models.review]);
 
 /** A key as the generator accepts it: printable ASCII, no whitespace, a sane length. Anything else is "no key" (never echoed). */
 export function usableByokKey(value: unknown): string | undefined {
@@ -293,16 +248,4 @@ export function normalizeByokResponse(provider: ByokProviderId, value: unknown):
       cached: n(obj(u.input_tokens_details).cached_tokens),
     },
   );
-}
-
-/**
- * What the generation Worker tells the business object about 多轮预演 (never a key): per provider, the model id a column writes with
- * (the fast model), present only when BOTH the owner's test key (a Worker secret) and the model vars are set. No secret, no column.
- */
-export function rehearsalTestColumns(env: Readonly<Record<string, unknown>>): Partial<Record<ByokProviderId, string>> {
-  const models = parseByokModels(env);
-  const out: Partial<Record<ByokProviderId, string>> = {};
-  for (const provider of BYOK_PROVIDER_IDS)
-    if (usableByokKey(env[BYOK_TEST_KEY_VARS[provider]]) && models[provider]) out[provider] = models[provider]!.fast;
-  return out;
 }

@@ -426,12 +426,12 @@ export class WebPlayerAccounts {
     );
     return { result, ...this.byokInfo(scope.principalId, scope.worldId) };
   }
-  /** 刷新 / 重新检测 of a saved key (its models and its state). */
-  async byokRecheck(input: { keyId: unknown; session: PlayerSessionInput }) {
+  /** 刷新 of a saved key: the models it lists now (fetched with the key, never stored with it). */
+  async byokModels(input: { keyId: unknown; session: PlayerSessionInput }) {
     const byok = this.options.byok;
     ensure(byok, 'NOT_FOUND');
     const scope = this.identity.authorizeSessionWrite(input.session.token, input.session.csrf, input.session.origin);
-    const result = await byok.recheck({ principalId: scope.principalId, worldId: scope.worldId }, input.keyId);
+    const result = await byok.models({ principalId: scope.principalId, worldId: scope.worldId }, input.keyId);
     return { result, ...this.byokInfo(scope.principalId, scope.worldId) };
   }
   /** Delete a key now (the sealed value is removed, not hidden). */
@@ -445,17 +445,17 @@ export class WebPlayerAccounts {
     });
   }
   /** Choose a key's model as the one replies are written with (affects the NEXT message only). */
-  byokSelect(input: { keyId: unknown; model: unknown; session: PlayerSessionInput }) {
+  async byokSelect(input: { keyId: unknown; model: unknown; session: PlayerSessionInput }) {
     const byok = this.options.byok;
     ensure(byok, 'NOT_FOUND');
-    return this.store.transaction(() => {
-      const scope = this.identity.authorizeSessionWrite(input.session.token, input.session.csrf, input.session.origin);
-      byok.select({ principalId: scope.principalId, worldId: scope.worldId }, input);
-      return {
-        modelChoice: modelChoiceState(this.store, this.now(), scope.principalId),
-        ...this.byokInfo(scope.principalId, scope.worldId),
-      };
-    });
+    const scope = this.identity.authorizeSessionWrite(input.session.token, input.session.csrf, input.session.origin);
+    // The provider is asked first (the model must be in the key's list right now); the choice itself is one local write.
+    const result = await byok.select({ principalId: scope.principalId, worldId: scope.worldId }, input);
+    return {
+      result,
+      modelChoice: modelChoiceState(this.store, this.now(), scope.principalId),
+      ...this.byokInfo(scope.principalId, scope.worldId),
+    };
   }
   private reviewNoticeClosed(principalId: string) {
     return !!this.store.get('SELECT 1 FROM web_review_notice WHERE principal_id=?', principalId);
