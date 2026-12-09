@@ -135,7 +135,9 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
     input.value = value;
     return input;
   };
-  const name = h('input', { attrs: { id: 'tiers-name', maxlength: '128', autocomplete: 'off' } });
+  const name = h('input', {
+    attrs: { id: 'tiers-name', maxlength: '128', autocomplete: 'off', 'data-one-line': 'name' },
+  });
   const count = num('tiers-count', 1, TIER_FORM.maxCodes, '10');
   const kindUnlimited = h('input', {
     attrs: { type: 'radio', name: 'tiers-kind', id: 'tiers-kind-unlimited', value: 'unlimited' },
@@ -183,6 +185,7 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
     'form',
     { class: 'tiers-form', attrs: { id: 'admin-tiers-create', novalidate: 'novalidate' } },
     field('tiers-name', '批次名称', name),
+    testField,
     field('tiers-count', '数量', count),
     h(
       'div',
@@ -198,7 +201,6 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
     refillFields,
     field('tiers-duration', '有效天数', duration),
     field('tiers-redeem-by', '兑换截止', redeemBy.root),
-    testField,
     problem,
     h('div', { class: 'tiers-form-actions' }, create),
   );

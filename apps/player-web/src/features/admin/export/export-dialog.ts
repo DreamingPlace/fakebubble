@@ -76,7 +76,8 @@ export const selectField = (
 export const textField = (
   label: string,
   key: string,
-  options: { placeholder?: string; tip?: string; list?: boolean } = {},
+  /** `oneLine` names what the field holds (a name or codes), so it stays one line (admin audit, rule T). */
+  options: { placeholder?: string; tip?: string; list?: boolean; oneLine?: 'name' | 'code' } = {},
 ): ExportField => ({
   label,
   ...(options.tip ? { tip: options.tip } : {}),
@@ -89,6 +90,7 @@ export const textField = (
         'aria-label': label,
         'data-ex': key,
         ...(options.placeholder ? { placeholder: options.placeholder } : {}),
+        ...(options.oneLine ? { 'data-one-line': options.oneLine } : {}),
       },
     });
     return {

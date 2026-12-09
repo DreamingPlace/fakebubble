@@ -184,10 +184,10 @@ export function permissionMatrixEditor(
   const group = h('fieldset', { class: 'permission-matrix' }, h('legend', { text: '功能权限' }));
   root.append(group);
 
-  const presets = h('div', { class: 'permission-presets' }, h('span', { text: '快速设置：' }));
+  const presets = h('div', { class: 'permission-presets' }, h('span', { text: '权限预设' }));
   for (const preset of ADMIN_PERMISSION_PRESETS) {
     const button = h('button', {
-      class: 'admin-secondary',
+      class: 'admin-secondary mb-preset',
       text: preset.label,
       attrs: { type: 'button', 'data-preset': preset.id },
     });

@@ -97,6 +97,19 @@ export async function run24b6cChecks(ctx: Ctx) {
     // ============================== A. 管理员与权限: the options when adding ==============================
     await open('members');
     await sideways(`管理员与权限 ${at}`);
+    // Named exception (admin audit, phase 10): the list comes first and the add form is folded under 新管理员 below it.
+    // Closed, the open person's 保存权限 is the one solid button; opening the form closes the person.
+    check(
+      (await page.locator('#admin-member-issue').isHidden()) &&
+        (await page.locator('#admin-member-new').getAttribute('aria-expanded')) === 'false',
+      `管理员与权限 ${at}: the add form is not folded at first`,
+    );
+    check(
+      (await solid('members')) <= 1,
+      `管理员与权限 ${at}: ${await solid('members')} solid primary buttons with the form folded`,
+    );
+    await page.locator('#admin-member-new').click();
+    await wait(400);
     const grid = await page.locator('#admin-new-grid input[data-permission]').count();
     check(grid >= 15, `管理员与权限 ${at}: the add bar's grid shows ${grid} items`);
     // The presets sit above the grid, and the grid is directly under the name field.

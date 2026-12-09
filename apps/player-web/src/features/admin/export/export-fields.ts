@@ -14,7 +14,8 @@ export const writerField: ExportField = selectField(
   '只导出用这种写法写的回复。',
 );
 export const modelField: ExportField = textField('模型', 'model', {
-  placeholder: '例如 deepseek-v4-pro',
+  placeholder: 'deepseek-v4-pro',
+  oneLine: 'name',
   tip: '写的人或审核的是这个模型（不填就是全部）。',
 });
 export const statusField: ExportField = selectField(
@@ -28,7 +29,8 @@ export const statusField: ExportField = selectField(
   'status',
 );
 export const playersField: ExportField = textField('玩家', 'players', {
-  placeholder: '对话编号最后 4 位，用空格隔开',
+  placeholder: 'a1b2 c3d4',
   list: true,
-  tip: '只导出这些对话编号的玩家（不填就是全部）。',
+  oneLine: 'code',
+  tip: '对话编号的最后 4 位，用空格隔开；只导出这些玩家（不填就是全部）。',
 });

@@ -15,6 +15,7 @@ import { POINTS_GRANT_LIMITS } from '../../../../../packages/contracts/web-syste
 import { h, length } from '../cocreation/h.ts';
 import { dollars } from './system-format.ts';
 import { dangerZone } from './ui/danger-zone.ts';
+import { growBox } from './ui/grow-box.ts';
 import { exactCount, hoverValue } from './ui/hover-value.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
 import { pageHead } from './ui/page-head.ts';
@@ -134,14 +135,18 @@ export function pointsView(
       'aria-label': '点数（1–10000）',
     },
   });
-  const note = h('input', {
-    attrs: {
-      id: 'points-note',
-      maxlength: String(POINTS_GRANT_LIMITS.noteMax),
-      autocomplete: 'off',
-      'aria-label': '备注',
-    },
-  });
+  // Admin audit, rule T: a note is a sentence, so it is a box that grows with its text (one line to start).
+  const note = growBox(
+    h('textarea', {
+      attrs: {
+        id: 'points-note',
+        maxlength: String(POINTS_GRANT_LIMITS.noteMax),
+        autocomplete: 'off',
+        'aria-label': '备注',
+      },
+    }),
+    'one',
+  );
   const send = h('button', { class: 'admin-primary', text: '发放', attrs: { type: 'button', id: 'points-send' } });
   const confirmHost = h('div', { class: 'points-confirm' });
   const problem = h('p', { class: 'admin-hint models-problem', attrs: { role: 'alert' }, hidden: true });

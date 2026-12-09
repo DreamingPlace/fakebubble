@@ -20406,6 +20406,53 @@ button:not(
   white-space: normal;
 }
 
+/* phase 10 · 管理员与权限: the list first, the add form folded under 新管理员 below it (opens in place, with motion) */
+.account-admin-page:is(.admin-shell, #ad-layout) section[data-panel="members"] .mb-new {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) section[data-panel="members"] .mb-new > .mb-add {
+  align-self: stretch;
+  animation: ad-open-below var(--ad-t-open) var(--ad-ease);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) section[data-panel="members"] .mb-new > .mb-add[hidden] {
+  display: none;
+}
+/* the open person: 保存权限 on its own row, the login-code actions on the next */
+.account-admin-page:is(.admin-shell, #ad-layout) .members-list .admin-member > :is(.mb-actions, .mb-credentials) {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+/* the open person's 权限预设 reads like the add form's: a label, then the preset buttons, no grey band */
+.account-admin-page:is(.admin-shell, #ad-layout) .members-list .permission-presets {
+  margin-bottom: 10px;
+  padding: 0;
+  background: transparent;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .members-list .permission-presets > span {
+  margin-right: 4px;
+}
+
+/* phase 10 · copy and boxes: the 备注 of 积分发放 grows (rule T) and stays the height of the fields beside it at one line */
+.account-admin-page:is(.admin-shell, #ad-layout) .points-form textarea#points-note {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 18px;
+}
+/* 邀请与额度: the open batch's codes sit in the batch box without a second frame (boxes are never three deep) */
+.account-admin-page:is(.admin-shell, #ad-layout) .tiers-detail .tiers-codes-card {
+  border: 0;
+  border-top: 1px solid var(--ad-hairline);
+  border-radius: 0;
+}
+
 /* ---- end of the admin audit block (admin CSS goes above this line: the player blocks below name no admin selector) ---- */
 
 /* Part 15: player only. Desktop chrome/orbit and every admin selector stay unchanged. */

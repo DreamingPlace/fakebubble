@@ -255,3 +255,32 @@ No server change except read-only routes (`stats/chart-recent`, `cocreation/hand
     - admin-24b7d / console-24b6 / stats-views-22c (24H → 24小时, no 饼图, provider names, 实际扣费);
     - checks 24b7d (the combinations loop: 1小时 and 24小时, no pie), 24b7f (section E: no pie for any metric) and 24b6 (the
       character colours are read from the 按角色 legend, which gained a `.ovx-chip-name` span, instead of the pie).
+
+## Phase 10 — 系统状态, 管理员与权限, copy
+
+- 系统状态:
+  - The top line counts what needs doing (「2 项需要处理」 or 「全部正常」). Each item is a link that scrolls to its section:
+    budget unreadable, cleanup failing, prices expired or about to expire, calls with an unknown result. A build mismatch is
+    not an item (the version footer shows it).
+  - 结果未知的调用 is the first section (it is the one that needs a person). Its head shows 「供应商调用 n」 with the oldest
+    age on hover. The table names providers the way the console does (DeepSeek, Fish). Money has 4 decimals, the exact
+    amount on hover. The error column is 「原因」: a sentence, with the code on hover and a 复制代码 button.
+  - Prices and renewals read 「DeepSeek / 模型 / 草稿」. The raw `provider / model / phase` is on hover.
+  - 安全 uses short labels (人机验证, 未通过 「今天 n · 7 天 n」, 限流表已满 …). The full sentence of each is on hover.
+    The BYOK rows were not touched (Part 63).
+  - The version card is a quiet footer at the end.
+  - Order: 结果未知的调用 · 预算 | 安全 · 价格 · 清理 · 技术指标 · 版本.
+- 管理员与权限:
+  - The list comes first. The add form is folded under 「新管理员」 below the list and opens in place, with the open-below motion.
+  - Opening the form closes the open person, and opening a person closes the form. So there is one solid button at a time:
+    签发凭据 or 保存权限. While the form is open, a reload after issuing does not reopen a person.
+  - Columns: 身份 (was 角色), 权限 「n 项」.
+  - The open person: 「保存权限」 (solid) on its own row; 签发新登录凭据 and the revoke buttons on the next row; the danger
+    zone last.
+  - One preset name: 「权限预设」 (the open person's 快速设置 row is renamed). It is drawn like the add form's: a label and
+    the preset buttons, no grey band.
+  - Part 60's busy and disabled logic in account-admin-page.ts is unchanged. The page only passes the two new hosts.
+- Tests and checks changed, each with a named comment:
+  - console-24b1.test (the version card is the last row, the issue list in the pill);
+  - voice-29 (限流表已满 is the label, its sentence is on hover);
+  - part-60, admin-59 and console-24b6c-checks (they open 新管理员 first; 24b6c also checks the form starts folded).

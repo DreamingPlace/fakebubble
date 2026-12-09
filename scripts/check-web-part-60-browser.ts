@@ -129,6 +129,9 @@ try {
     });
     await route.continue().catch(() => undefined);
   });
+  // Named exception (admin audit, phase 10): the new-admin form is folded under 新管理员 below the list; open it first.
+  if ((await page.locator('#admin-member-new').getAttribute('aria-expanded')) !== 'true')
+    await page.locator('#admin-member-new').click();
   await page.locator('#admin-member-label').fill('第六十部分 测试');
   await page.locator('.mb-preset').first().click();
   const issue = page.locator('#admin-member-issue button[type="submit"]');

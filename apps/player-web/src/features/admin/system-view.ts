@@ -136,7 +136,8 @@ export function systemView(
                 '结果未确认的调用也在最后一张表里。',
               ),
               textField('供应商', 'provider', {
-                placeholder: '例如 deepseek',
+                placeholder: 'deepseek',
+                oneLine: 'name',
                 tip: '只导出这个供应商的调用（不填就是全部）。',
               }),
             ],

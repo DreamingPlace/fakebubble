@@ -9,6 +9,7 @@ import { h } from '../cocreation/h.ts';
 import { grantedNames } from './permission-matrix.ts';
 import { dateTimeText } from './system-format.ts';
 import { dangerZone } from './ui/danger-zone.ts';
+import { disclosureButton } from './ui/disclosure.ts';
 import { openTable } from './ui/open-table.ts';
 import { fillStatus } from './ui/page-head.ts';
 import { unsavedText } from './ui/unsaved.ts';
@@ -41,6 +42,12 @@ export type MembersViewOptions = {
   /** The table / detail hosts of the page. */
   table: HTMLElement;
   list: HTMLElement;
+  /**
+   * Admin audit, phase 10: the add form is folded under 新管理员 below the list. Opening it closes the open person (and opening a
+   * person closes it), so the page has one solid primary at a time: 签发凭据 or 保存权限.
+   */
+  newButton?: HTMLElement;
+  form?: HTMLElement;
   /** Items the preset buttons may grant on this page (the same filter as the grid). */
   shown: (item: string) => boolean;
   permissionControls: (
@@ -139,6 +146,29 @@ export function membersView(options: MembersViewOptions) {
     );
   };
 
+  // ---- the fold: 新管理员 ----
+  let adding = false;
+  const fold = options.newButton ? disclosureButton(options.newButton, '新管理员', false) : null;
+  const setAdding = (next: boolean) => {
+    adding = next;
+    fold?.set(next);
+    if (options.form) options.form.hidden = !next;
+  };
+  options.newButton?.addEventListener('click', () => {
+    if (adding) {
+      setAdding(false);
+      return;
+    }
+    // the open person closes, so only one solid button is on the page
+    table.closeAll();
+    options.list.replaceChildren();
+    chosen = null;
+    dirty = 0;
+    paintHead();
+    setAdding(true);
+    options.nameInput.focus?.();
+  });
+
   // ---- table ----
   const table = openTable<Member>({
     label: '管理员',
@@ -167,12 +197,12 @@ export function membersView(options: MembersViewOptions) {
           return cell;
         },
       },
-      { key: 'role', label: '角色', cell: (member) => (member.role === 'owner' ? '主管理员' : '管理员') },
+      { key: 'role', label: '身份', cell: (member) => (member.role === 'owner' ? '主管理员' : '管理员') },
       {
         key: 'perm',
         label: '权限',
         mono: true,
-        cell: (member) => (member.role === 'owner' ? '全部' : exactCount(member.permissions.length)),
+        cell: (member) => (member.role === 'owner' ? '全部' : `${exactCount(member.permissions.length)} 项`),
         tip: (member) =>
           member.role === 'owner'
             ? `主管理员总是全部 ${options.totalPermissions} 项`
@@ -188,6 +218,7 @@ export function membersView(options: MembersViewOptions) {
       },
     ],
     detail: (member) => {
+      if (options.form) setAdding(false);
       chosen = member.id;
       dirty = 0;
       paintHead();
@@ -224,10 +255,10 @@ export function membersView(options: MembersViewOptions) {
       dirty = count;
       paintHead();
     });
-    // The add bar's button is the page's one solid primary; this one is a standard button.
+    // Admin audit, phase 10: 保存权限 is the open person's one solid primary (the add form is closed while a person is open).
     const save = h('button', {
-      class: 'mb-save',
-      text: `保存 ${member.label} 的权限`,
+      class: 'mb-save admin-primary',
+      text: '保存权限',
       attrs: { type: 'button' },
     });
     save.addEventListener('click', () => {
@@ -270,8 +301,9 @@ export function membersView(options: MembersViewOptions) {
         await load();
       });
     });
-    // The buttons are direct children of the person's block (a flex row after the grid), the danger zone last.
-    item.append(save, reissue);
+    // Save on its own row; the login-code actions on the next row; the danger zone last.
+    const credentials = h('div', { class: 'mb-credentials' }, reissue);
+    item.append(h('div', { class: 'mb-actions' }, save), credentials);
     for (const grant of result?.grants.filter(
       (g) => g.memberId === member.id && !g.consumed && g.revokedAt === null && g.expiresAt > Date.now(),
     ) ?? []) {
@@ -285,7 +317,7 @@ export function membersView(options: MembersViewOptions) {
           await load();
         });
       });
-      item.append(revoke);
+      credentials.append(revoke);
     }
     const zone = dangerZone({
       open: '收回全部功能权限',
@@ -336,7 +368,9 @@ export function membersView(options: MembersViewOptions) {
     chosen = keep ?? (next.members.find((m) => m.role !== 'owner') ?? next.members[0])?.id ?? null;
     // The people table is set first, then the person who was open (or the first administrator) opens below their row.
     table.setRows(next.members);
-    if (chosen) table.open(chosen);
+    // while the add form is open, nobody opens below their row (the form keeps the page's one solid button)
+    if (adding) chosen = null;
+    else if (chosen) table.open(chosen);
     paintHead();
   };
   return {

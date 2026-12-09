@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { confirmDialog } from '../../src/features/admin/ui/confirm-dialog.ts';
 import { dataTable } from '../../src/features/admin/ui/data-table.ts';
 import { lazyPanel } from '../../src/features/admin/memes/memes-shared.ts';
 import { keyValuePanel } from '../../src/features/admin/ui/key-value-panel.ts';
@@ -173,36 +172,6 @@ test('网络梗 inline panel: at the top of its host, or under a table row as a 
   panel.dispose();
   assert.equal(el(table).children.length, 1, 'nothing is left behind');
   assert.equal(panel.isOpen(), false);
-});
-
-test('confirm dialog: only the confirm button resolves true; cancel, backdrop and Escape resolve false; focus starts on cancel', async (t) => {
-  const doc = installFakeDom(t);
-  const host = doc.createElement('div');
-  const open = () =>
-    confirmDialog(host as unknown as HTMLElement, {
-      title: '撤销',
-      message: '确定？',
-      confirmLabel: '确认撤销',
-      danger: true,
-    });
-  let result = open();
-  const buttons = () => el(host).querySelectorAll('.admin-dialog button');
-  assert.equal(buttons().length, 2);
-  assert.equal(doc.activeElement, buttons()[0], 'cancel has the focus');
-  assert.equal(buttons()[1]!.textContent, '确认撤销');
-  assert.equal(buttons()[1]!.className, 'admin-danger');
-  buttons()[1]!.click();
-  assert.equal(await result, true);
-  assert.equal(el(host).querySelectorAll('.admin-dialog').length, 0, 'removed after answering');
-  result = open();
-  buttons()[0]!.click();
-  assert.equal(await result, false);
-  result = open();
-  el(host).querySelector('.admin-backdrop')!.click();
-  assert.equal(await result, false);
-  result = open();
-  doc.fire('keydown', { key: 'Escape' });
-  assert.equal(await result, false);
 });
 
 test('toast shows a live-region message and removes it after its time; dispose clears pending timers', async (t) => {

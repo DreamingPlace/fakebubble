@@ -15,7 +15,6 @@ import { systemView } from './system-view.ts';
 import { costsView } from './costs-view.ts';
 import { modelsView } from './models-view.ts';
 import { dateTimeText } from './system-format.ts';
-import { confirmDialog } from './ui/confirm-dialog.ts';
 import { inlineConfirm } from './ui/inline-confirm.ts';
 import { rolePicker } from './shell/role-picker.ts';
 import { wordmarkSvg } from '../brand/wordmark.ts';
@@ -291,11 +290,12 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     <section data-panel="memes" hidden><div id="admin-memes"></div></section>
     <section data-panel="cocreation" hidden><div id="admin-cocreation"></div></section>
     <section data-panel="members" hidden><div class="page-head"><h2>管理员与权限</h2><div class="page-head-actions" id="admin-members-head"></div></div>
-      <form id="admin-member-issue" class="mb-add"><label class="mb-field mb-name-field" for="admin-member-label"><span>新管理员备注</span><input id="admin-member-label" maxlength="80" placeholder="例：共创写手 · 小雨" required></label>
+      <div id="admin-members-table" class="members-table-card"></div><div id="admin-members-list" class="members-list"></div>
+      <div class="mb-new"><button id="admin-member-new" type="button" aria-controls="admin-member-issue">新管理员</button>
+      <form id="admin-member-issue" class="mb-add" hidden><label class="mb-field mb-name-field" for="admin-member-label"><span>新管理员备注</span><input id="admin-member-label" maxlength="80" placeholder="共创写手 · 小雨" data-one-line="name" required></label>
         <div class="mb-field mb-preset-field" role="group" aria-labelledby="admin-new-permissions-label"><span id="admin-new-permissions-label">权限预设</span><span id="admin-new-permissions" class="mb-presets"></span></div>
         <div id="admin-new-grid" class="mb-grid mb-new-grid"></div>
-        <div class="mb-issue"><button class="admin-primary" type="submit">签发凭据 · 0 项</button><span id="admin-issue-reason" class="mb-reason" aria-live="polite"></span></div></form>
-      <div id="admin-members-table" class="members-table-card"></div><div id="admin-members-list" class="members-list"></div>
+        <div class="mb-issue"><button class="admin-primary" type="submit">签发凭据 · 0 项</button><span id="admin-issue-reason" class="mb-reason" aria-live="polite"></span></div></form></div>
     </section>
     <section data-panel="overview" hidden><div id="admin-overview"></div></section>
     <section data-panel="points" hidden><div id="admin-points"></div></section>
@@ -1334,6 +1334,8 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     reasonHost: q('#admin-issue-reason'),
     table: q('#admin-members-table'),
     list: q('#admin-members-list'),
+    newButton: q('#admin-member-new'),
+    form: q('#admin-member-issue'),
     shown: (item) =>
       (!!port.cocreation || !item.startsWith('cocreation.')) &&
       (session?.features?.chatReview === true || !item.startsWith('conversations.')),

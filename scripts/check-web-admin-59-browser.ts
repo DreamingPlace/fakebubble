@@ -133,6 +133,8 @@ try {
     await poke('消耗表 · 90天', 300, click('.seg-button >> text=90天'));
     await poke('消耗表 · 柱状', 300, click('.seg-button >> text=折线'));
     await open('members');
+    // Named exception (admin audit, phase 10): the new-admin form is folded under 新管理员; opening it is a poke too.
+    await poke('管理员与权限 · 新管理员', 200, click('#admin-member-new', 0));
     await poke('管理员与权限 · 预设', 200, click('.mb-preset', 0));
 
     // 角色工作台: open a role, change a field, save the draft, switch a section

@@ -241,7 +241,8 @@ test('category editor preserves existing narrow grants and sends a compare-and-s
   f.root.querySelector('[data-page="members"]').fire();
   await flush();
   const item = f.root.querySelector('#admin-members-list').children[0]!;
-  const save = item.children.find((child) => child.textContent.startsWith('保存 '))!;
+  // Named exception (admin audit, phase 10): the button reads 保存权限 (the name is in the row above) and sits in its own row (.mb-actions).
+  const save = descendants(item).find((n) => n.textContent === '保存权限')!;
   save.fire();
   await flush();
   assert.deepEqual(saved, ['characters.edit:jojo', 'characters.read:jojo', 'invites.issue']);
@@ -461,8 +462,9 @@ test('permission conflict is actionable and never silently reloads and overwrite
   await flush();
   f.root.querySelector('[data-page="members"]').fire();
   await flush();
+  // Named exception (admin audit, phase 10): the button reads 保存权限.
   descendants(f.root.querySelector('#admin-members-list'))
-    .find((n) => n.textContent.startsWith('保存 '))!
+    .find((n) => n.textContent === '保存权限')!
     .fire();
   await flush();
   assert.match(f.root.querySelector('.invite-admin-status').textContent, /未覆盖新权限/);
