@@ -245,6 +245,56 @@ alive; the reply's deadline (`TEXT_CALL_TIMEOUT_MS` / `SPEECH_CALL_TIMEOUT_MS` p
   (by name, by a list of names, by prefix, a family's count); anything else still goes to SQLite. Proven equal to SQLite's answers on
   the real schema (`web-schema-memo-66b.integration.test.ts`). Start: 38k → 1.1k rows (one schema read).
 
+## 7. P1 from production: the stuck purge (clearDatabase / web_turn_bubbles, 29 times)
+
+**Cause.** The cleaner did delete `web_turn_bubbles` (`purgeTurnsWorld`), but the purge never reached it. Before deleting anything,
+`clearDatabase` runs the lifecycle audit's SOURCE phase. In provider mode that phase refuses any table with an `operation_id` column
+that holds a row of the world's replies, unless the table is on its list of reply content the same transaction deletes
+(`operationContent`). A bubble gets the reply's `operation_id` once it becomes a turn (Part 36), and `web_turn_bubbles` was only on
+the by-world list (`handled`), so every guest who had chatted in bubbles failed `audit_source` / `web_turn_bubbles` on every sweep,
+with their data kept. Reproduced exactly (`web-retention-bubbles-66b`, without a rating: that table and that sub).
+
+**The same audit found five more refusals of this kind**, each making every player who used the feature unpurgeable:
+
+| table / check | who was stuck | fix |
+|---|---|---|
+| `web_turn_bubbles` (operation_id) | anyone who chatted in bubbles | the source phase skips `handled` tables (deleted in the same transaction, checked gone in the cleared phase) |
+| `web_feedback` (operation_id) | anyone who rated a reply 👍 / 👎 | same |
+| `web_byok_operations` (operation_id), `web_byok_keys` (world_id) | anyone with a saved API key | both added to `handled` (purgeByokWorld HARD-deletes them; byokResidue checks) |
+| WEB_RETENTION_UNRECOGNIZED_CONTENT | anyone who sent two bubbles in a row (only the LAST bubble is the reply's input message) | the source check recognises a bubble's own message |
+| `web_conversation_deletions` (world_id) | any player one of whose conversations the owner deleted (删除对话) | a shell (ids and times; its audio erase reads it) |
+
+Also: the character / conversation deletion audit refused a conversation holding a BYOK reply (`web_byok_operations`); added to its
+list (purgeByokOperations deletes it). And a failure recorded by an older code version no longer waits out its backoff: the first sweep
+of a new version retries it (`RetentionLedger.version`), so the production guest (29 failures, 6 h backoff) is purged by the first
+sweep after the deploy (tested from that exact ledger state). If it still failed, a database step is now held at once (无法清除).
+
+**The table audit.** `apps/server/admission/web-retention-plan.ts` lists every table of the live business schema with a player,
+world, principal, account, owner, conversation, operation, submission or grant id, an email, a 玩家编号 or a keyed IP hash
+(158 tables: 82 purged, 26 shells, 10 anonymous, 37 legacy, 3 transient), each with its fate and reason:
+
+- **purged** (deleted with the player in the purge transaction): the chat (`messages`, `jobs`, memory, relationship, scene, outbox,
+  dialogue bubbles), every reply content table, Part 36 bubbles / ratings / rating requests, broadcasts received, share links and
+  their requests, **BYOK** (keys — sealed values, hard DELETE —, selection, requests, voice days, per-reply rows), **co-creation**
+  (ideas, answers, wordings, item marks, members, ratings, relations, **world background suggestions**), the login, email codes,
+  名片, welcome line, signup bonus, points, model choice, invite allowances, 玩家编号, review code and banner, legacy invite rows.
+- **shell** (ids, enums, times, counters, digests; no content): the world / characters / conversation / contact rows, the principal,
+  the reply and its call ledgers (money held and charged; an UNKNOWN call stays held), per-reply metrics and enums, the retention
+  row, erased-file records, R2 intents, the deletion records (character and conversation), revoked sessions and invite grants, the
+  co-creation 整理 call ledger (its text NULLed) and the owner's adoption receipt.
+- **anonymous, kept by design**: `web_bonus_emails` (an HMAC so a deleted address cannot take the bonus twice), `web_closed_accounts`
+  (玩家编号, review code, two times; the audit asserts no other column), the keyed IP hash limits (`web_ip_windows`,
+  `web_ip_lifetime_quota`, `web_signup_ip_daily`, `web_invite_attempt_windows`, `web_local_guest_budget`: a purge must not reset an IP),
+  `web_scheduler_state` (one fairness pointer, overwritten), the staff tables (`web_admin_members`, `web_admin_challenges`: staff email).
+  `web_memelib_queue` (memes 待审) holds a term, a meaning and a player COUNT, no identity column, so it is outside the plan by design.
+- **legacy** (37 pre-web prototype tables no current code writes): the audit refuses a purge while one holds a row of the world.
+- **transient**: the three purge fences.
+
+**The guard** (`web-retention-plan-66b`) reads the live workerd business schema (all migrations and every runtime step, BYOK's
+included) and fails if a player-linked table is not in the plan, if a plan entry names no table, or if the plan disagrees with the
+audit's lists (a purged table the source audit would refuse, a shell the cleared audit would refuse, a kept table on a list that lets
+rows pass). Checked by mutation: removing `web_byok_keys` from the audit's list fails it with that table named.
+
 ## Before / after (production size, same seed)
 
 | | before (main after #127) | after (66b) |
@@ -287,6 +337,13 @@ New log event: `web_reply_end_forced` (refusal code + drift labels).
 
 ## 66b tests
 
+- `tests/web/integration/web-retention-bubbles-66b.integration.test.ts` (P1): a guest who chats in two bubbles through the real
+  route, rates the reply, shares it, has a saved key with a BYOK reply and a conversation the owner deleted, is purged by the next
+  sweep (only shells left; the audit clean); and the production ledger state (29 failures, backoff running, no version) is purged
+  by the first sweep of the new version. Both fail on main.
+- `tests/web/integration/web-retention-plan-66b.integration.test.ts`: the retention-plan guard (§7).
+- Fixtures: the real-HTTP fixture's alarm now closes batches of bubbles as business.ts does (`turns` passed to WebCloudExecutor);
+  the retention-world fixture gains `/fixture/world/schema` (names and columns only), `seed-byok` and `seed-conversation-deletion`.
 - `tests/web/load/web-idle-66b.load.test.ts` (the table above; ceilings: idle hour ≤ 2 runs, ≤ 20k rows, 0 guard events, nothing due
   after, every reply failed/released, UNKNOWN calls unchanged, 2 purged + 1 held, second hour ≤ 1 run; start ≤ 2k rows and 0 RPCs;
   reply ≤ 8 alarm runs, ≤ 8 RPCs, ≤ 20k rows).

@@ -114,6 +114,11 @@
       "file": "apps/server/cloudflare/web-executor.ts",
       "names": ["webProviderNextDue"],
       "reason": "Part 66: production reads the same due time with its source name (webProviderNextDueSource); this number-only form is the contract the rate-limit, alarm and requeue tests assert, and it is defined as the source form's time."
+    },
+    {
+      "file": "apps/server/admission/web-lifecycle-audit.ts",
+      "names": ["LIFECYCLE_AUDIT_LISTS"],
+      "reason": "Part 66b: the purge audit's own lists, read only by the retention-plan guard test (web-retention-plan-66b) to check the plan against what the audit lets pass."
     }
   ]
 }

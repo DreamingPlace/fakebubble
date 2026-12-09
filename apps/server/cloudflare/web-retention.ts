@@ -89,6 +89,12 @@ export type RetentionLedger = {
    * what can change the outcome), and so does the owner's 重试清除 on 系统状态. Counted in 系统状态 and alerted once.
    */
   held?: Record<string, [number, string, RetentionFailureDetail?]>;
+  /**
+   * Part 66b: the code version of the last sweep. A failure recorded by an older version waits out no backoff under a new one: the
+   * new code may be the fix (production: a guest failing clearDatabase / web_turn_bubbles every 6 h is purged by the first sweep
+   * after the deploy, not up to 6 h later). Absent on a ledger written before Part 66b.
+   */
+  version?: string;
 };
 /**
  * Part 22a2. Where the LAST failure of one principal broke, as the same fixed labels a report carries (never an id): kept per
@@ -154,6 +160,7 @@ export function durableRetentionMemory(storage: {
         lastSuccessAt: Number.isSafeInteger(value?.lastSuccessAt) ? (value!.lastSuccessAt as number) : null,
         // omitted when empty: a ledger with nothing held keeps the Part 66 shape
         ...(Object.keys(held).length ? { held } : {}),
+        ...(typeof value?.version === 'string' && value.version.length <= 64 ? { version: value.version } : {}),
       };
     },
     save: (ledger) => storage.put(LEDGER_KEY, ledger),
@@ -532,6 +539,13 @@ export class WebCloudRetention {
         delete ledger.failures[id];
         dirty = true;
       }
+    }
+    if (ledger.version !== this.codeVersion) {
+      // Part 66b: the first sweep of a new code version retries every failing guest now (see RetentionLedger.version); the count
+      // is kept, so a database step that still fails is held at once, as before.
+      for (const entry of Object.values(ledger.failures)) entry[1] = 0;
+      ledger.version = this.codeVersion;
+      dirty = true;
     }
     this.remember(ledger);
     const due = guestPurgeDue(this.store, now, this.graceMs);
