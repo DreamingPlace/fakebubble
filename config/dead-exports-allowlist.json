@@ -121,12 +121,6 @@
       "reason": "Part 66: production reads the same due time with its source name (webProviderNextDueSource); this number-only form is the contract the rate-limit, alarm and requeue tests assert, and it is defined as the source form's time."
     },
     {
-      "file": "apps/server/admission/web-operation-status.ts",
-      "names": ["FINAL_OPERATION_STATUSES"],
-      "part": "66",
-      "reason": "Part 66: the other half of the split of web_operations.status; tests/web/unit/web-operation-status-66.test.ts checks open + final against the stored CHECK, which is what makes `status IN (open)` the same rows as `NOT IN (final)`."
-    },
-    {
       "file": "packages/contracts/player-models.ts",
       "names": ["repliesLeft"],
       "part": "67",
@@ -173,6 +167,18 @@
       "names": ["ISSUE_LABEL"],
       "part": "68",
       "reason": "Referenced, not removed (Part 67): this re-export of the live web-cast-text constant is imported by cast-view.ts without being used. Admin page code is under the admin audit; act on it in Part 68."
+    },
+    {
+      "file": "apps/server/admission/web-lifecycle-audit.ts",
+      "names": ["LIFECYCLE_AUDIT_LISTS"],
+      "part": "66b",
+      "reason": "Part 66b: the purge audit's own lists, read only by the retention-plan guard test (web-retention-plan-66b) to check the plan against what the audit lets pass."
+    },
+    {
+      "file": "apps/server/admission/web-retention-plan.ts",
+      "names": ["RETENTION_IDENTITY_COLUMN", "RETENTION_PLAN"],
+      "part": "66b",
+      "reason": "Part 66b: the retention plan is a reviewed declaration (the fate and reason of every player-linked table), enforced by the guard test web-retention-plan-66b against the live schema and the purge audit's lists."
     }
   ],
   "scripts": [

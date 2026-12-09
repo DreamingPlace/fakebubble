@@ -88,6 +88,23 @@ export type SystemRetention = {
   oldestPurgingMinutes: number | null;
   /** Per failing principal (no id), the most frequent first: where its last failure broke and how many times in a row. */
   failures: SystemRetentionFailure[];
+  /**
+   * Part 66b: guests whose purge can NOT complete (无法清除): a refusal that repeats with the same data and the same code, or a
+   * failure that outlasted the whole backoff. They are not retried by the alarm; a new deploy retries them once, and so does the
+   * owner's 重试清除. Absent on an older Worker.
+   */
+  held?: number;
+} | null;
+/**
+ * Part 66b: the last FULL foreign-key check of the business database: once per deploy (the first start of a new code version) and on
+ * demand (系统状态, owner). Counts and table names only. null before the first one.
+ */
+export type SystemIntegrity = {
+  kind: 'deploy' | 'operator';
+  version: string;
+  checkedAt: number;
+  violations: number;
+  tables: { table: string; rows: number }[];
 } | null;
 export type SystemRetentionFailure = {
   code: string;
@@ -98,6 +115,8 @@ export type SystemRetentionFailure = {
   /** Part 24h: the failing table name or check label of an unexpected-world-data refusal. */
   table?: string;
   count: number;
+  /** Part 66b: this guest is held as 无法清除 (not retried by the alarm). */
+  held?: true;
 };
 export type SystemWarnings = { priceExpiring: number; retentionFailing: number; unknownNew: number };
 export type SystemFlags = {

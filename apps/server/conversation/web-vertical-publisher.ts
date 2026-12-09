@@ -803,7 +803,7 @@ export class WebVerticalPublisher {
                 this.schema() >= 113 ? 'web_provider_attempts' : 'web_external_attempts'
               } WHERE operation_id=?
           AND ${this.schema() >= 113 ? '' : "stage='audio' AND"} phase='speech' AND
-          ${this.schema() >= 113 ? "state='known'" : "dispatch_state='known'"} AND outcome='succeeded'`,
+          ${this.schema() >= 113 ? "+state='known'" : "dispatch_state='known'"} AND outcome='succeeded'`,
               claim.operationId,
             )?.n === checked.assets.length),
         'WEB_PUBLICATION_RECEIPTS_INCOMPLETE',

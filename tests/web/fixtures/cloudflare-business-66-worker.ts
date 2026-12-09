@@ -43,7 +43,12 @@ export class WebBusinessObject extends Business54 {
   private readonly raw: DurableSQLStorage;
   constructor(ctx: { storage: DurableSQLStorage }, env: Record<string, unknown>) {
     counted(ctx.storage);
-    super(ctx as never, env);
+    // Part 66b: a deployed build is stamped with its commit (WEB_BUILD_COMMIT); this unstamped test build takes a version from
+    // TEST66_VERSION, as Cloudflare's version metadata binding would give it, so the once-per-deploy checks run as in production.
+    super(
+      ctx as never,
+      typeof env.TEST66_VERSION === 'string' ? { ...env, CF_VERSION: { id: env.TEST66_VERSION } } : env,
+    );
     this.raw = ctx.storage;
   }
   /** Every source of the next wake and the alarm's last decision (fixed names, no id). */
@@ -141,7 +146,25 @@ export class WebBusinessObject extends Business54 {
         ...(await this.due66()),
       });
     }
+    if (url.pathname === '/__test/66b-schema' && request.method === 'POST') {
+      // Part 66b: each schema question answered by the store (from its in-memory copy) and by SQLite itself, side by side.
+      const { queries } = (await request.json()) as { queries: { sql: string; params?: string[] }[] };
+      const store = (this as unknown as { store: { all(sql: string, ...params: string[]): unknown[] } }).store;
+      settle();
+      const before = counts.rowsRead;
+      const memo = queries.map((q) => store.all(q.sql, ...(q.params ?? [])));
+      settle();
+      const memoRows = counts.rowsRead - before;
+      const direct = queries.map((q) => this.raw.sql.exec(q.sql, ...(q.params ?? [])).toArray());
+      return Response.json({ memo, direct, memoRows });
+    }
     if (url.pathname === '/__test/66-due') return Response.json(await this.due66());
+    if (url.pathname === '/__test/66-retention')
+      return Response.json(
+        (await (this as unknown as { ctx: { storage: { get(key: string): Promise<unknown> } } }).ctx.storage.get(
+          'retention:ledger',
+        )) ?? null,
+      );
     if (url.pathname === '/__test/66-age') {
       // Fake time for the waits that live outside the alarm (test graph only): every per-item retry time moves `ms` earlier, as if
       // that much time had passed - the refused operation ends, the failing guest's retention backoff.
