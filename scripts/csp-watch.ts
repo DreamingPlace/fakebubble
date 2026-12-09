@@ -12,6 +12,14 @@
  * attribute at that moment. The number ignored is printed per page; every other refusal fails the check, and so does a `style` attribute
  * written by our code (the unit test and the static scan in tests/components/inline-style-62.test.ts stay).
  *
+ * NAMED EXCEPTION 3 (owner's decision, Part 62c): WebKit logs MORE "Refused to apply a stylesheet" console errors than it raises
+ * securitypolicyviolation events (34 against 26 on a Mac). Pairing them cannot work, so a WebKit stylesheet refusal (the console text, or an event that
+ * the <select> rule does not cover) is decided on EVIDENCE: at that moment the page is inspected for (a) any <style> element, in the document
+ * or in any shadow root, (b) any element carrying a style attribute that the browser REFUSED (an attribute with text whose element has no
+ * inline declarations: `el.style.length === 0`; a style set through the CSSOM, which our code does and the CSP allows, has declarations and is not
+ * counted), (c) any adopted stylesheet. If none exists the refusal cannot come from our code: it is ignored and counted as WebKit-internal. If any
+ * exists the check FAILS and prints what was found (tag, a short selector path, the first 80 characters). A Chromium refusal is never ignored.
+ *
  * Named exception 1: Playwright's WebKit injects an inline <style> of its own into the page for every page.screenshot; that
  * refusal (`style-src-elem`, blocked inline, no source file) is not counted when it arrives within 1.5 s of one of the check's own
  * screenshots, taken through `shootWatched`. A `style-src-attr` refusal is never excused.
@@ -29,9 +37,48 @@ export type CspWatch = {
   settled: () => Promise<void>;
 };
 
+type Evidence = {
+  styleElements: { path: string; text: string }[];
+  styleAttributes: { path: string; text: string }[];
+  adopted: number;
+};
+
+/** Runs IN the page: what could be a source of a refused stylesheet, with a short selector path and the first 80 characters of each. */
+function inspectPage(): Evidence {
+  const path = (el: Element) => {
+    const parts: string[] = [];
+    for (let n: Element | null = el; n && parts.length < 5; n = n.parentElement)
+      parts.unshift(
+        `${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}${n.classList.length ? `.${[...n.classList].slice(0, 2).join('.')}` : ''}`,
+      );
+    return parts.join(' > ');
+  };
+  const roots: (Document | ShadowRoot)[] = [document];
+  const found: Evidence = { styleElements: [], styleAttributes: [], adopted: 0 };
+  for (let i = 0; i < roots.length; i += 1) {
+    const root = roots[i]!;
+    found.adopted += root.adoptedStyleSheets?.length ?? 0;
+    for (const el of root.querySelectorAll('*')) {
+      if (el.shadowRoot) roots.push(el.shadowRoot);
+      if (el.tagName.toLowerCase() === 'style')
+        found.styleElements.push({ path: path(el), text: (el.textContent ?? '').slice(0, 80) });
+      const attr = el.getAttribute('style');
+      // a style attribute the browser REFUSED has text but no declarations; one set through the CSSOM (allowed) has declarations
+      if (attr && attr.trim() && (el as HTMLElement).style && (el as HTMLElement).style.length === 0)
+        found.styleAttributes.push({ path: path(el), text: attr.slice(0, 80) });
+    }
+  }
+  return found;
+}
+
 export function cspWatch(errors: string[]): CspWatch {
   const pending: Promise<void>[] = [];
-  const ignored = new Map<string, number>();
+  const ignored = new Map<string, { select: number; internal: number }>();
+  const count = (label: string, kind: 'select' | 'internal') => {
+    const now = ignored.get(label) ?? { select: 0, internal: 0 };
+    now[kind] += 1;
+    ignored.set(label, now);
+  };
   const mark = (page: Page) => {
     (page as Grace).__shotUntil = Date.now() + 1500;
   };
@@ -89,42 +136,58 @@ export function cspWatch(errors: string[]): CspWatch {
             return;
           }
           const arrivedAt = Date.now();
+          const isStylesheet = /Refused to apply a (stylesheet|inline style)/i.test(m.text());
           pending.push(
-            page
-              .evaluate(() => (window as unknown as { __csp: unknown[] }).__csp.splice(0))
-              .then((list: Record<string, unknown>[]) => {
-                if (!list.length)
-                  errors.push(
-                    `${label}: CSP refusal (no securitypolicyviolation event read) ${m.text()} [at ${at.url}]`,
-                  );
-                for (const v of list) {
-                  const own =
-                    v.directive === 'style-src-elem' &&
-                    v.blocked === 'inline' &&
-                    !v.file &&
-                    arrivedAt < ((page as Grace).__shotUntil ?? 0);
-                  const selectOwn =
-                    webkit &&
-                    v.directive === 'style-src-attr' &&
-                    v.blocked === 'inline' &&
-                    !v.sample &&
-                    (v.targetTag === 'select' || v.targetTag === 'document') &&
-                    v.targetHasStyleAttribute !== true;
-                  if (selectOwn) {
-                    ignored.set(label, (ignored.get(label) ?? 0) + 1);
-                    continue;
-                  }
-                  console.log(
-                    `CSP refusal (${label}${own ? ", Playwright's own screenshot style, not counted" : ''}): ${JSON.stringify(v)}`,
-                  );
-                  if (!own) errors.push(`${label}: CSP refusal ${JSON.stringify(v)}`);
+            (async () => {
+              // the page, inspected NOW (the evidence is what exists at the moment the refusal is seen)
+              const evidence: Evidence | null = await page.evaluate(inspectPage).catch(() => null);
+              const list: Record<string, unknown>[] = await page
+                .evaluate(() => (window as unknown as { __csp: unknown[] }).__csp.splice(0))
+                .catch(() => []);
+              const inShot = arrivedAt < ((page as Grace).__shotUntil ?? 0);
+              const none =
+                !!evidence && !evidence.styleElements.length && !evidence.styleAttributes.length && !evidence.adopted;
+              const found = evidence ? JSON.stringify(evidence) : '(the page could not be inspected)';
+              /** An evidence-based ignore: WebKit only, a stylesheet-kind refusal, and nothing of ours in the page. */
+              const internal = webkit && none;
+              if (!list.length) {
+                if (webkit && isStylesheet && inShot) return; // Playwright's own screenshot style
+                if (webkit && isStylesheet && internal) {
+                  count(label, 'internal');
+                  return;
                 }
-              })
-              .catch(() => {
                 errors.push(
-                  `${label}: CSP refusal ${m.text()} [at ${at.url}] (the page closed before its event could be read)`,
+                  `${label}: CSP refusal (no securitypolicyviolation event) ${m.text()} [at ${at.url}] found in the page: ${found}`,
                 );
-              }),
+                return;
+              }
+              for (const v of list) {
+                const own = v.directive === 'style-src-elem' && v.blocked === 'inline' && !v.file && inShot;
+                const selectOwn =
+                  webkit &&
+                  v.directive === 'style-src-attr' &&
+                  v.blocked === 'inline' &&
+                  !v.sample &&
+                  (v.targetTag === 'select' || v.targetTag === 'document') &&
+                  v.targetHasStyleAttribute !== true;
+                if (selectOwn) {
+                  count(label, 'select');
+                  continue;
+                }
+                if (webkit && isStylesheet && String(v.directive).startsWith('style-src') && !own && internal) {
+                  count(label, 'internal');
+                  continue;
+                }
+                console.log(
+                  `CSP refusal (${label}${own ? ", Playwright's own screenshot style, not counted" : ''}): ${JSON.stringify(v)} found in the page: ${found}`,
+                );
+                if (!own) errors.push(`${label}: CSP refusal ${JSON.stringify(v)} found in the page: ${found}`);
+              }
+            })().catch(() => {
+              errors.push(
+                `${label}: CSP refusal ${m.text()} [at ${at.url}] (the page closed before it could be inspected)`,
+              );
+            }),
           );
         },
       );
