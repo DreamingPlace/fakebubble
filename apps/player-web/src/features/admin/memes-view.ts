@@ -141,7 +141,8 @@ export function memesView(root: HTMLElement, deps: Deps) {
     {
       key: 'meaning',
       label: '释义',
-      render: (row: MemeEntryView) => h('span', { class: 'mm-meaning', text: row.meaning }),
+      // Round 3: two lines at most, so every row is one height; the whole meaning is on hover and in 编辑
+      render: (row: MemeEntryView) => hoverValue(h('span', { class: 'mm-meaning', text: row.meaning }), row.meaning),
     },
     {
       key: 'year',
@@ -153,8 +154,21 @@ export function memesView(root: HTMLElement, deps: Deps) {
     {
       key: 'tags',
       label: '标签',
-      render: (row: MemeEntryView) =>
-        h('span', { class: 'mm-tags' }, ...row.tags.map((t) => h('span', { class: 'mm-tag', text: t }))),
+      // Round 3: the first two tags on one line and 「+n」 for the rest (all of them on hover; screen readers read them all)
+      render: (row: MemeEntryView) => {
+        const shown = row.tags.slice(0, 2);
+        const rest = row.tags.slice(2);
+        const cell = h('span', { class: 'mm-tags' }, ...shown.map((t) => h('span', { class: 'mm-tag', text: t })));
+        if (rest.length)
+          cell.append(
+            hoverValue(
+              h('span', { class: 'mm-tag mm-tag-more', text: `+${rest.length}`, attrs: { 'aria-hidden': 'true' } }),
+              row.tags.join('、'),
+            ),
+            h('span', { class: 'sr-only', text: ` ${rest.join(' ')}` }),
+          );
+        return cell;
+      },
     },
     {
       key: 'category',

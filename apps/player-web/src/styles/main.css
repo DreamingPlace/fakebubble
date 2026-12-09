@@ -20243,8 +20243,51 @@ button:not(
   min-width: 180px;
   max-width: none;
 }
+/* round 3 · one row height: 释义 two lines at most (no ellipsis: the second line fades), the tags on one line (two and 「+n」), the badges under the
+   word; every body row is 76px, whatever its words */
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-tags {
-  max-width: 120px;
+  flex-wrap: nowrap;
+  max-width: none;
+  overflow: hidden;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-tag-more {
+  background: var(--ad-bg);
+  color: var(--ad-muted);
+}
+/* (the console has no ellipsis, 24b-3: a longer meaning is cut at its second line, whose end fades out) */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-meaning {
+  display: block;
+  overflow: hidden;
+  -webkit-mask:
+    linear-gradient(white, white) top / 100% 22px no-repeat,
+    linear-gradient(to right, white calc(100% - 56px), transparent) bottom / 100% 22px no-repeat;
+  mask:
+    linear-gradient(white, white) top / 100% 22px no-repeat,
+    linear-gradient(to right, white calc(100% - 56px), transparent) bottom / 100% 22px no-repeat;
+  min-width: 180px;
+  line-height: 22px;
+  max-height: 44px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-termcell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  max-height: 52px;
+  overflow: hidden;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-termcell .mm-term {
+  flex: 1 0 100%;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-default-off {
+  padding: 0 8px;
+  line-height: 20px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .admin-table tbody tr:not(.mm-inline-row) > td {
+  height: 76px;
+  padding-top: 0;
+  padding-bottom: 0;
+  box-sizing: border-box;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-row-actions {
   gap: 6px;
@@ -20280,7 +20323,7 @@ button:not(
   max-width: 640px;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-memes tr.mm-inline-row > td {
-  padding: 4px 12px 12px;
+  padding: 12px;
   background: var(--ad-bg);
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-field textarea {
@@ -20290,6 +20333,109 @@ button:not(
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-add-host:empty,
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-import-host:empty {
   display: none;
+}
+
+/* ---- round 3 · 网络梗: the bar and the table are exactly the page's width (the search box takes what the filters leave) ---- */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-panel > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-bar > label:first-child {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-bar > label:first-child input {
+  width: 100%;
+  max-width: none;
+}
+
+/* ---- round 3 · 网络梗 添加词条 / 编辑 on the forms' grid: 词 · 分类 · 年份 (or 来源) in one row of equal boxes, 释义 the full width
+   under them, the buttons at the right edge of the form ---- */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-form {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  max-width: 920px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-form > * {
+  margin: 0;
+  min-width: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: auto;
+  max-width: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-field :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-field:has([aria-label="词"]) {
+  grid-column: 1 / span 2;
+  grid-row: 1;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-field:has([aria-label="分类"]) {
+  grid-column: 3 / span 2;
+  grid-row: 1;
+}
+.account-admin-page:is(.admin-shell, #ad-layout)
+  #admin-memes
+  .mm-entry-panel
+  :is(.mm-field:has([aria-label="年份"]), .mm-field-meta) {
+  grid-column: 5 / span 2;
+  grid-row: 1;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-field-meta {
+  align-self: start;
+  margin-top: 26px;
+  line-height: 40px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-field:has(textarea) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel :is(.mm-error, .mm-form-actions) {
+  grid-column: 1 / -1;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-form-actions > button {
+  height: 40px;
+  padding: 0 20px;
+}
+
+/* ---- round 3 · a sortable header reads like the other headers (same size, colour and left edge), only with its arrow ---- */
+.account-admin-page:is(.admin-shell, #ad-layout) .admin-table th > .admin-sort {
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
 }
 
 /* ---- round 3 · 系统状态: the earlier layout; numbers and badges in the 安全 list line up on the right; 重试 under a read that failed ---- */
