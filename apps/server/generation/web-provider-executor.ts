@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { openStatusSql, runningStatusSql } from '../admission/web-operation-status.ts';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { WEB_LIMITS } from '../../../config/web-v1.ts';
 import { webConcurrency } from '../../../config/web-concurrency.ts';
@@ -54,6 +55,39 @@ export class WebProviderExecutor {
   private readonly dispatch: ((launchId: string) => Promise<unknown>) | undefined;
   private readonly launches = new Map<string, () => Promise<void>>();
   lastError: string | null = null;
+  /**
+   * Part 66: operations whose end (expiry, an UNKNOWN reply's end) was refused. Before, such an operation was tried again on every
+   * pass and its due time stayed in the past, so the alarm ran every second for ever; and 16 such operations at the head of the
+   * list hid every other expiry behind them. Now they share ONE retry round: 30 s after a pass in which an end was refused,
+   * doubling at each refused round, at most 10 min (however many there are, they cost one alarm run per round). Until then each
+   * has a real future due time (webProviderNextDue) and the pass skips it. An end that succeeds leaves the set; an empty set
+   * resets the round. In memory: a restart tries each once more, at most.
+   */
+  private readonly refused = new Set<string>();
+  private readonly refusedRound = { count: 0, until: 0 };
+  private refusedThisPass = false;
+  /** When this operation's end may be tried again (0 = now). */
+  retryAt(operationId: string) {
+    return this.refused.has(operationId) ? this.refusedRound.until : 0;
+  }
+  private skipRefused() {
+    const ids = this.refusedRound.until > this.clock.now() ? [...this.refused].slice(0, 200) : [];
+    return { sql: ids.length ? `AND id NOT IN (${ids.map(() => '?').join(',')})` : '', ids };
+  }
+  private endRefused(operationId: string, error: unknown) {
+    this.refused.add(operationId);
+    if (this.refused.size > 1_000) this.refused.delete(this.refused.values().next().value!);
+    if (!this.refusedThisPass) {
+      this.refusedThisPass = true;
+      this.refusedRound.count++;
+      this.refusedRound.until =
+        this.clock.now() + Math.min(600_000, 30_000 * 2 ** Math.min(this.refusedRound.count - 1, 10));
+    }
+    this.error(error);
+  }
+  private endDone(operationId: string) {
+    if (this.refused.delete(operationId) && this.refused.size === 0) this.refusedRound.count = 0;
+  }
 
   constructor(
     store: Store,
@@ -217,7 +251,7 @@ export class WebProviderExecutor {
   private reportFinished() {
     try {
       for (const row of this.store.all<{ id: string }>(
-        "SELECT id FROM web_operations WHERE status NOT IN ('published','cancelled','failed','unknown') LIMIT 500",
+        `SELECT id FROM web_operations WHERE ${runningStatusSql()} LIMIT 500`,
       ))
         if (!this.reported.has(row.id)) this.unreported.add(row.id);
     } catch {
@@ -423,20 +457,28 @@ export class WebProviderExecutor {
     ensure(this.coordinator, 'WEB_COORDINATOR_STALE');
     this.renew();
     const lease = this.coordinator;
+    this.refusedThisPass = false;
     // Everything in flight is known before this pass recovers, resumes or expires anything, so whatever it finishes is reported.
     this.reportFinished();
     // Part 54: self-healing. A legacy UNKNOWN call still holds a running-slot ticket (its money stays held), and a legacy
     // 'unknown' reply still holds its player's slot until its deadline: free the first and end the second now.
     try {
       healLegacyUnknownTickets(this.store);
-      for (const row of this.store.all<{ id: string }>(
-        "SELECT id FROM web_operations WHERE status='unknown' LIMIT 16",
-      )) {
-        const fence = this.ledger.fence(row.id);
-        this.ledger.terminate(lease, fence, fence.principalId, 'failed', 'unconfirmed');
-      }
     } catch (error) {
       this.error(error);
+    }
+    const skip = this.skipRefused();
+    for (const row of this.store.all<{ id: string }>(
+      `SELECT id FROM web_operations WHERE status='unknown' ${skip.sql} LIMIT 16`,
+      ...skip.ids,
+    )) {
+      try {
+        const fence = this.ledger.fence(row.id);
+        this.ledger.terminate(lease, fence, fence.principalId, 'failed', 'unconfirmed');
+        this.endDone(row.id);
+      } catch (error) {
+        this.endRefused(row.id, error);
+      }
     }
     for (const row of this.store.all<{ id: string; status: string }>(
       `SELECT id,status FROM web_operations
@@ -482,23 +524,26 @@ export class WebProviderExecutor {
     }
     for (const row of this.store.all<{ id: string; status: string }>(
       `SELECT id,status FROM web_operations WHERE
-      status NOT IN ('published','cancelled','failed') AND
+      ${openStatusSql()} AND
       (deadline_at<=? OR status='queued' AND text_queued_at+?<=? OR
         status IN ('text_ready','audio_pending') AND audio_wait_started_at IS NOT NULL AND
-        audio_wait_used_ms+?-audio_wait_started_at>=? AND NOT (${audioStartedExpr(this.store, 'web_operations')})) LIMIT 16`,
+        audio_wait_used_ms+?-audio_wait_started_at>=? AND NOT (${audioStartedExpr(this.store, 'web_operations')}))
+      ${this.skipRefused().sql} LIMIT 16`,
       this.clock.now(),
       WEB_LIMITS.queueWaitMs,
       this.clock.now(),
       this.clock.now(),
       WEB_LIMITS.queueWaitMs,
+      ...this.skipRefused().ids,
     )) {
       try {
         const fence = this.ledger.fence(row.id);
         this.ledger.terminate(lease, fence, fence.principalId, 'failed', 'expired');
+        this.endDone(row.id);
         // An UNKNOWN reply was reported when it became unknown; its expiry is the same reply, not a second one.
         if (row.status !== 'unknown') this.unreported.add(row.id);
       } catch (error) {
-        this.error(error);
+        this.endRefused(row.id, error);
       }
     }
     this.embedPass();

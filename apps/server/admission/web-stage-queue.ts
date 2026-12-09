@@ -1,4 +1,5 @@
 import { webCharacterPreviewsRunning } from '../characters/web-character-preview-schema.ts';
+import { openStatusSql } from './web-operation-status.ts';
 import { createHash } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
@@ -103,10 +104,14 @@ export class WebStageQueue {
    */
   private backingOff(stage: Stage) {
     if (!metricsEnabled(this.store)) return 0;
+    // Part 66: driven from the OPEN operations (index on status): a stage waiting out a 429 belongs to a reply that is still open.
+    // Before, it walked every not_sent attempt or every rejection ever recorded, on every pass (41k rows per alarm at 100k attempts).
     return this.store.get<{ n: number }>(
-      `SELECT count(*) n FROM web_attempt_rejections r JOIN web_provider_attempts a
-        ON a.operation_id=r.operation_id AND a.phase=r.phase AND a.ordinal=r.ordinal
-      WHERE a.state='not_sent' AND ${stage === 'text' ? "r.phase IN ('draft','review')" : "r.phase='speech'"}`,
+      // (CROSS JOIN fixes that order in SQLite: the planner must not drive from the state index of every attempt.)
+      `SELECT count(*) n FROM web_operations o
+        CROSS JOIN web_attempt_rejections r CROSS JOIN web_provider_attempts a
+      WHERE r.operation_id=o.id AND a.operation_id=r.operation_id AND a.phase=r.phase AND a.ordinal=r.ordinal
+        AND ${openStatusSql('o.')} AND a.state='not_sent' AND ${stage === 'text' ? "r.phase IN ('draft','review')" : "r.phase='speech'"}`,
     )!.n;
   }
 

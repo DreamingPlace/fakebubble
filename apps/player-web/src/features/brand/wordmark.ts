@@ -5,6 +5,8 @@
  * by `currentColor`, so a stylesheet decides the colour.
  */
 
+import { setAttr } from '../safe-attrs.ts';
+
 /** Glyph advance and an SVG path in a 18-unit-high box whose baseline is y = 0. */
 const GLYPHS: Readonly<Record<string, readonly [number, string]>> = {
   a: [13, 'M10.5,-5 a5,5 0 1,0 -10,0 a5,5 0 1,0 10,0 M10.5,-10 v8.2 q0,1.8 1.8,1.8'],
@@ -130,7 +132,7 @@ export function handElement(text: string, options: WordmarkOptions & { label?: s
     'stroke-linejoin': 'round',
     ...(label === null ? { 'aria-hidden': 'true' } : { role: 'img', 'aria-label': label }),
   };
-  for (const [name, value] of Object.entries(attrs)) svg.setAttribute(name, value);
+  for (const [name, value] of Object.entries(attrs)) setAttr(svg, name, value);
   path.setAttribute('d', d);
   svg.append(path);
   return svg;

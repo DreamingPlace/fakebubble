@@ -15,6 +15,7 @@ import { installMemeStore } from '../memes/web-meme-store.ts';
 import { installMemeLibrary } from '../memes/web-meme-library.ts';
 import { installCastDocs } from '../cast/cast-doc-store.ts';
 import { installCastHistory } from '../cast/cast-history-schema.ts';
+import { installCost66 } from '../budget/web-cost66-schema.ts';
 import { WebTurns } from '../turns/web-turns.ts';
 import { WebFeedback } from '../turns/web-feedback.ts';
 import { WebFeedbackAdmin } from '../turns/web-feedback-admin.ts';
@@ -326,6 +327,8 @@ export class WebProviderApplication {
     // Part 24b-8: the cast draft's history (digest-checked runtime step; no numbered migration; STOP WEB_CAST_HISTORY_SCHEMA_MISMATCH).
     // A database where it has not run yet also gets it from the first draft write.
     if (castTablesExist(store)) installCastHistory(store);
+    // Part 66: the settled-reservation marks and the hot-path indexes (digest-checked runtime step; STOP WEB_COST66_SCHEMA_MISMATCH).
+    installCost66(store);
     this.cast = castTablesExist(store) ? new WebCastAdmin(store, clock, this.inviteAdmin) : null;
     installWebCharacterCatalog(store);
     installWebCharacterMaterials(store);

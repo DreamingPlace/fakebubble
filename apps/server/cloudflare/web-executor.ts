@@ -1,4 +1,5 @@
 import { WebCharacterDeletion } from '../characters/web-character-deletion.ts';
+import { openStatusSql } from '../admission/web-operation-status.ts';
 import { WebCharacterPreviewExecutor } from '../characters/web-character-preview-executor.ts';
 import type { WebCharacterPreviewRunner } from '../characters/web-character-preview-runner.ts';
 import type { Clock } from '../../../packages/contracts/index.ts';
@@ -9,13 +10,23 @@ import { WEB_LIMITS } from '../../../config/web-v1.ts';
 import { webConcurrency } from '../../../config/web-concurrency.ts';
 import { audioStartedSql, metricsEnabled } from '../admission/web-stage-metrics.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
-import { CloudQueueAlarm, type AlarmStorage } from './queue-alarm.ts';
+import { CloudQueueAlarm, type AlarmDue, type AlarmStorage } from './queue-alarm.ts';
 import { webEmbedNextDue } from '../generation/web-embed-ledger.ts';
 import type { WebBroadcast } from '../broadcast/web-broadcast.ts';
 import type { WebTurns } from '../turns/web-turns.ts';
 
 /** A deadline for uncertain work is a classification wake, never a permission to resend it. */
 export function webProviderNextDue(store: WebRuntimeStore, now: number, ownsCoordinator = false): number | null {
+  return webProviderNextDueSource(store, now, ownsCoordinator)?.at ?? null;
+}
+/** The same, with the name of the clause that set it (Part 66: the alarm names its source when it backs off; never an id). */
+export function webProviderNextDueSource(
+  store: WebRuntimeStore,
+  now: number,
+  ownsCoordinator = false,
+  /** Part 66: when an operation whose end was refused may be tried again (WebProviderExecutor.retryAt). */
+  retryAt: (operationId: string) => number = () => 0,
+): AlarmDue | null {
   const operations = store.all<{
     id: string;
     status: string;
@@ -23,7 +34,7 @@ export function webProviderNextDue(store: WebRuntimeStore, now: number, ownsCoor
     text_queued_at: number;
     audio_wait_started_at: number | null;
     audio_wait_used_ms: number | null;
-  }>("SELECT * FROM web_operations WHERE status NOT IN ('published','cancelled','failed')");
+  }>(`SELECT * FROM web_operations WHERE ${openStatusSql()}`);
   if (!operations.length) return null;
   const fallbackWaitMs = metricsEnabled(store) ? webConcurrency(store).audioFallbackWaitMs : null;
   // Operations that already started audio are exempt from the wait fallback, so it never schedules a wake for them.
@@ -31,7 +42,9 @@ export function webProviderNextDue(store: WebRuntimeStore, now: number, ownsCoor
     fallbackWaitMs === null
       ? []
       : store
-          .all<{ id: string }>(
+          .all<{
+            id: string;
+          }>(
             `SELECT o.id FROM web_operations o WHERE o.status IN ('text_ready','audio_pending') AND ${audioStartedSql('o')}`,
           )
           .map((row) => row.id),
@@ -39,54 +52,58 @@ export function webProviderNextDue(store: WebRuntimeStore, now: number, ownsCoor
   const coordinatorUntil = store.get<{ coordinator_expires_at: number }>(
     'SELECT coordinator_expires_at FROM web_scheduler_state WHERE singleton=1',
   )!.coordinator_expires_at;
-  return Math.max(
-    now,
-    Math.min(
-      ...operations.map((row) => {
-        const queueDeadline =
-          row.status === 'queued'
-            ? row.text_queued_at + WEB_LIMITS.queueWaitMs
-            : ['text_ready', 'audio_pending'].includes(row.status) &&
-                row.audio_wait_started_at !== null &&
-                !audioStarted.has(row.id)
-              ? row.audio_wait_started_at + WEB_LIMITS.queueWaitMs - (row.audio_wait_used_ms ?? 0)
-              : Infinity;
-        const work = [
-          'queued',
-          'text_running',
-          'text_ready',
-          'audio_pending',
-          'audio_running',
-          'ready_to_publish',
-        ].includes(row.status);
-        const ready = ['queued', 'text_ready', 'audio_pending'].includes(row.status);
-        // A stage returned after an HTTP 429 becomes claimable only at its backoff end (text_queued_at or
-        // audio_wait_started_at in the future); waiting for an audio slot ends in a text fallback after the wait.
-        const readyAt =
-          row.status === 'queued'
-            ? row.text_queued_at
-            : ['text_ready', 'audio_pending'].includes(row.status)
-              ? (row.audio_wait_started_at ?? 0)
-              : 0;
-        const fallbackDue =
-          fallbackWaitMs !== null &&
-          !audioStarted.has(row.id) &&
-          ['text_ready', 'audio_pending'].includes(row.status) &&
-          row.audio_wait_started_at !== null
-            ? Math.max(
-                row.audio_wait_started_at,
-                row.audio_wait_started_at + fallbackWaitMs - (row.audio_wait_used_ms ?? 0),
-              )
-            : Infinity;
-        return Math.min(
-          row.deadline_at,
-          queueDeadline,
-          fallbackDue,
-          work ? (ownsCoordinator && ready ? Math.max(now, readyAt) : Math.max(now, coordinatorUntil)) : Infinity,
-        );
-      }),
-    ),
-  );
+  let best: AlarmDue = { at: Infinity, source: 'operation' };
+  // On a tie a poll wins: a reply in flight keeps its 1 s cadence next to a stuck item (see AlarmDue.poll).
+  const consider = (at: number, source: string, poll = false) => {
+    if (at < best.at || (at === best.at && poll && !best.poll)) best = { at, source, ...(poll ? { poll } : {}) };
+  };
+  for (const row of operations) {
+    const queueDeadline =
+      row.status === 'queued'
+        ? row.text_queued_at + WEB_LIMITS.queueWaitMs
+        : ['text_ready', 'audio_pending'].includes(row.status) &&
+            row.audio_wait_started_at !== null &&
+            !audioStarted.has(row.id)
+          ? row.audio_wait_started_at + WEB_LIMITS.queueWaitMs - (row.audio_wait_used_ms ?? 0)
+          : Infinity;
+    const work = [
+      'queued',
+      'text_running',
+      'text_ready',
+      'audio_pending',
+      'audio_running',
+      'ready_to_publish',
+    ].includes(row.status);
+    const ready = ['queued', 'text_ready', 'audio_pending'].includes(row.status);
+    // A stage returned after an HTTP 429 becomes claimable only at its backoff end (text_queued_at or
+    // audio_wait_started_at in the future); waiting for an audio slot ends in a text fallback after the wait.
+    const readyAt =
+      row.status === 'queued'
+        ? row.text_queued_at
+        : ['text_ready', 'audio_pending'].includes(row.status)
+          ? (row.audio_wait_started_at ?? 0)
+          : 0;
+    const fallbackDue =
+      fallbackWaitMs !== null &&
+      !audioStarted.has(row.id) &&
+      ['text_ready', 'audio_pending'].includes(row.status) &&
+      row.audio_wait_started_at !== null
+        ? Math.max(
+            row.audio_wait_started_at,
+            row.audio_wait_started_at + fallbackWaitMs - (row.audio_wait_used_ms ?? 0),
+          )
+        : Infinity;
+    consider(Math.max(row.deadline_at, retryAt(row.id)), `operation-deadline-${row.status}`);
+    consider(queueDeadline, 'queue-deadline');
+    consider(fallbackDue, 'audio-fallback');
+    if (work)
+      consider(
+        ownsCoordinator && ready ? Math.max(now, readyAt) : Math.max(now, coordinatorUntil),
+        ownsCoordinator && ready ? 'ready-stage' : 'coordinator',
+        row.deadline_at > now,
+      );
+  }
+  return { ...best, at: Math.max(now, best.at) };
 }
 
 /** Shared business scheduler with persistent at-least-once wakes; no timer is started at construction. */
@@ -94,12 +111,15 @@ export class WebCloudExecutor {
   readonly executor: WebProviderExecutor;
   private readonly previews: WebCharacterPreviewExecutor | undefined;
   private readonly alarmQueue: CloudQueueAlarm;
+  /** Part 66: every source of the next wake with its due time (fixed names, no id): operators and tests. */
+  readonly dueSources: () => { source: string; at: number | null }[];
   constructor(
     ctx: { storage: AlarmStorage; waitUntil(task: Promise<void>): void },
     store: WebRuntimeStore,
     clock: Clock,
     runner: WebProviderRunner,
-    maintenanceDue?: () => number | null,
+    /** Retention and owner alerts (a bare number is named `maintenance`). */
+    maintenanceDue?: () => number | AlarmDue | null,
     previews?: WebCharacterPreviewRunner,
     /** Part 42: 广播 is started and delivered by this alarm (its own batches), with no other request. */
     broadcast?: WebBroadcast,
@@ -136,7 +156,10 @@ export class WebCloudExecutor {
           await broadcast?.pass();
         } catch (error) {
           console.error(
-            JSON.stringify({ event: 'web_broadcast_pass_failed', code: (error as { code?: string }).code ?? 'ERROR' }),
+            JSON.stringify({
+              event: 'web_broadcast_pass_failed',
+              code: (error as { code?: string }).code ?? 'ERROR',
+            }),
           );
         }
         // Part 36: close the batches whose quiet period is over before the pass that starts queued replies.
@@ -144,7 +167,10 @@ export class WebCloudExecutor {
           turns?.pass();
         } catch (error) {
           console.error(
-            JSON.stringify({ event: 'web_turn_pass_failed', code: (error as { code?: string }).code ?? 'ERROR' }),
+            JSON.stringify({
+              event: 'web_turn_pass_failed',
+              code: (error as { code?: string }).code ?? 'ERROR',
+            }),
           );
         }
         this.previews?.kick();
@@ -155,22 +181,34 @@ export class WebCloudExecutor {
           if (!(error instanceof DomainError) || error.code !== 'WEB_COORDINATOR_BUSY') throw error;
         }
       },
-      () => {
-        const heartbeat = this.executor.managedHeartbeat;
-        const due = webProviderNextDue(store, clock.now(), heartbeat !== null);
-        const next = Math.min(
-          due ?? Infinity,
-          heartbeat ?? Infinity,
-          maintenanceDue?.() ?? Infinity,
-          webEmbedNextDue(store, clock.now()) ?? Infinity,
-          this.previews?.nextDue() ?? Infinity,
-          deletion?.nextDue() ?? Infinity,
-          broadcast?.nextDue(clock.now()) ?? Infinity,
-          turns?.nextDue(clock.now()) ?? Infinity,
-        );
-        return Number.isFinite(next) ? next : null;
-      },
+      () =>
+        this.dueSources()
+          .filter((due): due is AlarmDue => due.at !== null)
+          .map((due) => ({ ...due, at: due.at })),
+      () => (store as { writes?: number }).writes ?? Math.random(),
     );
+    this.dueSources = () => {
+      const now = clock.now();
+      const heartbeat = this.executor.managedHeartbeat;
+      const maintenance = maintenanceDue?.() ?? null;
+      const provider = webProviderNextDueSource(store, now, heartbeat !== null, (id) => this.executor.retryAt(id));
+      return [
+        provider ?? { source: 'operation', at: null },
+        { source: 'heartbeat', at: heartbeat },
+        typeof maintenance === 'number' || maintenance === null
+          ? { source: 'maintenance', at: maintenance }
+          : maintenance,
+        { source: 'embed', at: webEmbedNextDue(store, now) },
+        { source: 'previews', at: this.previews?.nextDue() ?? null },
+        { source: 'deletion', at: deletion?.nextDue() ?? null },
+        { source: 'broadcast', at: broadcast?.nextDue(now) ?? null },
+        { source: 'turns', at: turns?.nextDue(now) ?? null },
+      ];
+    };
+  }
+  /** Part 66: the alarm's last decision (when, which source, how many pumps in a row made no progress). */
+  get alarmState() {
+    return this.alarmQueue.last;
   }
   wake() {
     return this.alarmQueue.wake();

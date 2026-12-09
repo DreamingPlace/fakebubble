@@ -232,6 +232,11 @@ export class FakeElement extends FakeNode {
       (this.listeners.get(type) ?? []).filter((entry) => entry.fn !== fn),
     );
   }
+  /** Part 65c: `element.dispatchEvent(new Event('input'))`, as the admin world view does after 加入草稿 (additive: nothing else calls it). */
+  dispatchEvent(event: { type: string }) {
+    this.dispatch(event.type);
+    return true;
+  }
   dispatch(type: string, extra: Partial<FakeEvent> = {}) {
     // Part 24j (named exception to this helper): stopPropagation stops the bubbling after the current element's listeners, as in a
     // browser. It used to do nothing; no test relied on that (all component tests pass with it).

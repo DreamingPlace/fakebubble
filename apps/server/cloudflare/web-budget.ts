@@ -9,6 +9,7 @@ import {
   type CloudBudgetTarget,
   type Provider,
 } from '../budget/web-provider-budget-contract.ts';
+import { installBudgetTotals, readBudgetTotals, recountBudgetTotals } from './web-budget-totals.ts';
 
 const schema = `CREATE TABLE cf_web_budget_grants(provider TEXT PRIMARY KEY,manifest_json TEXT NOT NULL,
   micros INTEGER CHECK(micros IS NULL OR (micros>0 AND micros<=3000000))) STRICT;
@@ -65,6 +66,8 @@ export class WebCloudBudget {
         'WEB_CLOUD_BUDGET_IDENTITY_MISMATCH',
       );
       this.sql(topupSchema);
+      // Part 66: spent / held per provider, kept by triggers in the same transaction as every reservation and settlement.
+      installBudgetTotals(storage);
     });
   }
   private sql(query: string, ...bindings: (string | number)[]) {
@@ -123,12 +126,9 @@ export class WebCloudBudget {
       ensure(grant.micros === (authorization.version === 1 ? authorization.micros : null), 'WEB_CLOUD_BUDGET_CORRUPT');
       // The allowance is the initial grant plus every top-up; a production-unlimited authority has none (and takes none).
       const allowance = grant.micros === null ? null : grant.micros + this.toppedUp(provider);
-      const used = this.row<{ spent: number; held: number }>(
-        `SELECT COALESCE(SUM(charged_micros),0) spent,
-        COALESCE(SUM(CASE WHEN charged_micros IS NULL THEN held_micros ELSE 0 END),0) held
-        FROM cf_web_budget_calls WHERE provider=?`,
-        provider,
-      )!;
+      // Part 66: the totals row (one PK read), never a SUM over every call ever made.
+      const totals = readBudgetTotals(this.storage, provider);
+      const used = { spent: totals.spentMicros, held: totals.heldMicros };
       ensure(
         [used.spent, used.held].every((n) => Number.isSafeInteger(n) && n >= 0) &&
           Number.isSafeInteger(used.spent + used.held) &&
@@ -145,6 +145,23 @@ export class WebCloudBudget {
         grantHash: budgetHash(authorization),
       };
     });
+  }
+  /**
+   * Part 66, operator status only (WebBudgetOperatorService): the summary, plus the full recount it no longer does (SUM over every
+   * call) and the drift between the two per provider. Drift is 0 unless something wrote the ledger outside the triggers. Never on a
+   * hot path: it reads every row of the call ledger.
+   */
+  audit() {
+    const summary = this.summary();
+    const recount = recountBudgetTotals(this.storage);
+    return {
+      summary,
+      drift: summary.map((row) => ({
+        provider: row.provider,
+        spentMicros: row.spentMicros - recount[row.provider].spentMicros,
+        heldMicros: row.heldMicros - recount[row.provider].heldMicros,
+      })),
+    };
   }
   private toppedUp(provider: string) {
     return this.row<{ total: number }>(
