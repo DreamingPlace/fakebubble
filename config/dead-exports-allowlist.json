@@ -119,6 +119,11 @@
       "file": "apps/server/admission/web-lifecycle-audit.ts",
       "names": ["LIFECYCLE_AUDIT_LISTS"],
       "reason": "Part 66b: the purge audit's own lists, read only by the retention-plan guard test (web-retention-plan-66b) to check the plan against what the audit lets pass."
+    },
+    {
+      "file": "apps/server/admission/web-retention-plan.ts",
+      "names": ["RETENTION_IDENTITY_COLUMN", "RETENTION_PLAN"],
+      "reason": "Part 66b: the retention plan is a reviewed declaration (the fate and reason of every player-linked table), enforced by the guard test web-retention-plan-66b against the live schema and the purge audit's lists."
     }
   ]
 }
