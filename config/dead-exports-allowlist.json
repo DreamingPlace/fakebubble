@@ -119,6 +119,11 @@
       "file": "apps/server/admission/web-operation-status.ts",
       "names": ["FINAL_OPERATION_STATUSES"],
       "reason": "Part 66: the other half of the split of web_operations.status; tests/web/unit/web-operation-status-66.test.ts checks open + final against the stored CHECK, which is what makes `status IN (open)` the same rows as `NOT IN (final)`."
+    },
+    {
+      "file": "workers/cloudflare/migrations.ts",
+      "names": ["migrations"],
+      "reason": "The separate beta worker imports this list. The web worker applies 001-024 from those SQL files directly and must not import this module, or the unused beta SQL is bundled into the web Worker."
     }
   ]
 }
