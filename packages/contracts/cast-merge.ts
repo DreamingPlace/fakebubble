@@ -11,7 +11,6 @@ import type { CastDoc } from './web-cast.ts';
  */
 type Obj = Record<string, unknown>;
 const LISTS = ['characters', 'people', 'directions', 'stories', 'memes', 'pairNotes'] as const;
-const isObj = (value: unknown): value is Obj => !!value && typeof value === 'object' && !Array.isArray(value);
 const idOf = (list: (typeof LISTS)[number] | 'groups', entry: Obj) =>
   (list === 'characters' ? entry.characterId : entry.id) as string;
 const SEP = '\u0001';

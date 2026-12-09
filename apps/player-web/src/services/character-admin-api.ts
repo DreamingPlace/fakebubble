@@ -69,17 +69,6 @@ export const SIDEBAR_GROUP_LABEL: Record<SidebarGroup, string> = {
   draft: '未发布草稿',
   offline: '已下线',
 };
-export type CharacterSummary = {
-  characterId: string;
-  displayName: string;
-  publishedVersion: number | null;
-  draftRevision: number | null;
-  /** The main colour ('#RRGGBB'): the draft's, else the published one, else null (Part 24b-6, round 4). */
-  color: string | null;
-  group: SidebarGroup;
-  /** On the home page now (Part 24l). */
-  online: boolean;
-};
 export type DeletionStatus = {
   characterId: string;
   deletionId: string;

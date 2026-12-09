@@ -3,127 +3,204 @@
     {
       "file": "workers/web-cloudflare/edge.ts",
       "names": "*",
+      "part": "22x",
       "reason": "Worker entrypoint: the default export and flags are bound by name in the Cloudflare deployment (wrangler config), not imported."
     },
     {
       "file": "workers/web-cloudflare/business.ts",
       "names": "*",
+      "part": "22x",
       "reason": "Worker entrypoint: the Durable Object class, the operator RPC service and the default export are bound by name in the Cloudflare deployment."
     },
     {
       "file": "workers/web-cloudflare/budget.ts",
       "names": "*",
+      "part": "22x",
       "reason": "Worker entrypoint: the budget Durable Object and its RPC services are bound by name in the Cloudflare deployment."
     },
     {
       "file": "workers/web-cloudflare/generation.ts",
       "names": "*",
+      "part": "22x",
       "reason": "Worker entrypoint: the generation service and default export are bound by name (service binding) in the Cloudflare deployment."
     },
     {
       "file": "apps/server/memory/memory-review.ts",
       "names": ["correctMemory", "listCorrections", "listMemoryTopics", "readMemoryDetail"],
-      "reason": "Memory review: the player-facing memory controls are the next product step; the live memory system and its tests use these."
+      "part": "38",
+      "reason": "KEPT until Part 38 is specced (Part 67): the player-facing memory controls are the next product step; the live memory system and its tests use these."
     },
     {
       "file": "apps/player-web/src/features/cocreation/chat-guide.ts",
       "names": ["resetChatGuide"],
+      "part": "24b-6",
       "reason": "Test seam: resets module state between component tests (model-picker.test.ts)."
     },
     {
       "file": "apps/player-web/src/features/cocreation/cocreation-sheet.ts",
       "names": ["resetCocreationDrafts"],
+      "part": "24b-6",
       "reason": "Test seam: resets module state between component tests (cocreation-sheet.test.ts)."
     },
     {
       "file": "apps/server/admission/web-points.ts",
       "names": ["grantPoints"],
+      "part": "24b-6",
       "reason": "Test seam: gives a test player a balance (web-invite-tiers-22a)."
     },
     {
       "file": "apps/server/cloudflare/web-alerts.ts",
       "names": ["memoryAlertState"],
+      "part": "24b-6",
       "reason": "Test seam: the in-memory alert state used by web-alerts.test.ts."
     },
     {
       "file": "apps/server/generation/embedding-provider.ts",
       "names": ["OfflineEmbeddings", "fixtureVector"],
+      "part": "24b-6",
       "reason": "Test seam: the offline embedding provider every embedding test and the embed fixture worker run on."
     },
     {
       "file": "apps/server/generation/text-wire.ts",
       "names": ["isPreSend"],
+      "part": "24b-6",
       "reason": "Test seam: wire classification asserted by web-text-wire.test.ts."
     },
     {
       "file": "apps/server/generation/web-provider-materials.ts",
       "names": ["verifyVoiceMaterialEvidence"],
+      "part": "24b-6",
       "reason": "Test seam: evidence check asserted by web-provider-materials.test.ts."
     },
     {
       "file": "apps/server/platform/web-data-policy-preflight.ts",
       "names": ["preflightWebDataPolicy"],
+      "part": "24b-6",
       "reason": "Test seam: standalone entry of the 109→110 preflight whose in-transaction twin the store runs; both are asserted by the data-policy tests."
     },
     {
       "file": "packages/contracts/web-provider.ts",
       "names": ["syntheticProviderBootstrap"],
+      "part": "24b-6",
       "reason": "Test seam: the synthetic bootstrap every player-web component test builds on."
-    },
-    {
-      "file": "apps/player-web/src/features/admin/invite-tiers-view.ts",
-      "names": ["codesCsv"],
-      "reason": "Part 24b-1 fix: the page no longer builds a CSV of the codes shown at creation (the server's 导出表格 does); the pinned 'CSV holds codes only' test still covers the helper."
-    },
-    {
-      "file": "apps/player-web/src/features/admin/ui/split-pane.ts",
-      "names": ["splitPane"],
-      "reason": "Part 24b-3: the 角色工作台 no longer has a draggable list column (the roles are one row of pills), so no page uses the list | detail pane today; it stays, with its own tests, as the console's pane component."
     },
     {
       "file": "apps/player-web/src/features/admin/cast/cast-model.ts",
       "names": ["removeCharacter"],
-      "reason": "Part 24b-6 removed 从阵容移除 from 关系与故事 (a character is made and removed in 角色工作台); the model function stays, pinned by console-24b4's test that a removed character leaves a cast the server still accepts."
+      "part": "67",
+      "reason": "Retired in Part 24b-6 (从阵容移除 left 关系与故事). Part 67 could not delete it: two mixed tests call it (console-24b4 removal test also pins removePerson; web-admin-59 uses it to check that a pair note goes with its character), and a test may not be edited. Delete with those assertions when the tests are next reworked."
     },
     {
       "file": "apps/player-web/src/features/admin/ui/chart-math.ts",
       "names": ["conicGradient"],
-      "reason": "Part 24b-6: the pie draws SVG arcs now; the old conic-gradient helper stays because console-24b1's chart arithmetic test pins it."
-    },
-    {
-      "file": "packages/contracts/cocreation-adopt.ts",
-      "names": ["suggestAdoptDraft"],
-      "reason": "Part 24b-6b: 加入草稿 now inserts the note into the draft's own text in the inbox (cocreation-draft-box.ts). These pure append rules stay, with their unit tests, as the reference for what an adopted note becomes; no server code changed."
+      "part": "67",
+      "reason": "Retired in Part 24b-6 (the pie draws SVG arcs). Part 67 could not delete it: the console-24b1 chart arithmetic test also pins peakOf and linePath, and a test may not be edited. Delete with that assertion when the test is next reworked."
     },
     {
       "file": "workers/audio/leading-onset.ts",
       "names": ["SILENCE_MS", "onsetMsOf"],
+      "part": "30",
       "reason": "Part 30: the documented constant and the onset reader, used by the tests and the before/after onset report."
     },
     {
       "file": "apps/server/memes/web-meme-library.ts",
       "names": ["suggestMeme"],
-      "reason": "Part 37c-1b: the ONE door the automatic sources of Part 37c-2 (梗雷达, 玩家聊天) use to fill the 待审 queue; only tests call it until 37c-2 lands."
+      "part": "37c-2",
+      "reason": "KEPT for Part 37c-2 (Part 67): the ONE door the automatic sources of 37c-2 (梗雷达, 玩家聊天) use to fill the 待审 queue; only tests call it until 37c-2 lands."
     },
     {
       "file": "apps/server/admission/web-model-settings.ts",
       "names": ["probeModelKeys"],
-      "reason": "Part 64: the business object now calls probeModelAvailability (the same probe plus the BYOK rehearsal answer); probeModelKeys is its unchanged projection, kept with its pinned test (web-model-settings.integration)."
+      "part": "66b",
+      "reason": "Retired in Part 64 (the business object calls probeModelAvailability). Its own integration test could go, but web-byok-rehearsal-64 pins it together with probeModelAvailability, and admission code belongs to Part 66b (in flight); delete there."
     },
     {
       "file": "apps/server/cloudflare/web-executor.ts",
       "names": ["webProviderNextDue"],
+      "part": "66",
       "reason": "Part 66: production reads the same due time with its source name (webProviderNextDueSource); this number-only form is the contract the rate-limit, alarm and requeue tests assert, and it is defined as the source form's time."
+    },
+    {
+      "file": "packages/contracts/player-models.ts",
+      "names": ["repliesLeft"],
+      "part": "67",
+      "reason": "Found by Part 67 (the old check counted a property of the same name as a use). Only the shared price-table test calls it ('the displayed numbers come from one price table'); web-points.ts computes the shown figure from the live prices. Deleting it needs that test edited, which Part 67 does not do."
+    },
+    {
+      "file": "apps/server/admission/web-points.ts",
+      "names": ["PointsReader"],
+      "part": "66b",
+      "reason": "Found by Part 67 (type check): no importer. Admission code belongs to Part 66b (in flight); delete there."
+    },
+    {
+      "file": "apps/server/admission/web-stage-metrics.ts",
+      "names": ["fallbackRequested"],
+      "part": "66b",
+      "reason": "Found by Part 67: the only importer (web-provider-executor.ts) never calls it. Admission/provider code belongs to Part 66b (in flight); delete there with that import."
+    },
+    {
+      "file": "apps/player-web/src/features/admin/speech-profile/adopt-box.ts",
+      "names": ["AdoptBox"],
+      "part": "68",
+      "reason": "Found by Part 67 (type check): no importer. Admin page code is under the admin audit; act on it in Part 68 with the audit results."
+    },
+    {
+      "file": "apps/player-web/src/features/admin/ui/confirm-dialog.ts",
+      "names": ["confirmDialog"],
+      "part": "68",
+      "reason": "Found by Part 67: account-admin-page.ts imports it without calling it; only admin-ui.test.ts uses it. Admin page code is under the admin audit; act on it in Part 68 with the audit results."
+    },
+    {
+      "file": "packages/contracts/review-compare.ts",
+      "names": ["COMPARE_SIDES"],
+      "part": "68",
+      "reason": "Found by Part 67: the only importer (admin review-compare-view.ts) never reads it. Admin page code is under the admin audit; act on it in Part 68 with the audit results."
+    },
+    {
+      "file": "packages/contracts/index.ts",
+      "names": ["RandomSource"],
+      "part": "67",
+      "reason": "Referenced, not removed (Part 67): apps/server/memory/memory.ts imports it without using it. Removing it means editing that live file, which Part 67 does not do; remove both together when memory.ts is next changed."
+    },
+    {
+      "file": "apps/player-web/src/features/admin/cast/cast-model.ts",
+      "names": ["ISSUE_LABEL"],
+      "part": "68",
+      "reason": "Referenced, not removed (Part 67): this re-export of the live web-cast-text constant is imported by cast-view.ts without being used. Admin page code is under the admin audit; act on it in Part 68."
     },
     {
       "file": "apps/server/admission/web-lifecycle-audit.ts",
       "names": ["LIFECYCLE_AUDIT_LISTS"],
+      "part": "66b",
       "reason": "Part 66b: the purge audit's own lists, read only by the retention-plan guard test (web-retention-plan-66b) to check the plan against what the audit lets pass."
     },
     {
       "file": "apps/server/admission/web-retention-plan.ts",
       "names": ["RETENTION_IDENTITY_COLUMN", "RETENTION_PLAN"],
+      "part": "66b",
       "reason": "Part 66b: the retention plan is a reviewed declaration (the fate and reason of every player-linked table), enforced by the guard test web-retention-plan-66b against the live schema and the purge audit's lists."
+    }
+  ],
+  "scripts": [
+    {
+      "file": "scripts/measure-first-screen-48.ts",
+      "part": "48",
+      "reason": "Manual measurement tool: the first-screen timings of Parts 48 and 50 (docs/status/part-50.md) are taken with it; not a check."
+    },
+    {
+      "file": "scripts/shoot-part-36-board.ts",
+      "part": "36",
+      "reason": "Manual screenshot tool for the Part 36 board (before/after images in a PR); not a check."
+    },
+    {
+      "file": "scripts/shoot-part-44-names.ts",
+      "part": "44",
+      "reason": "Manual screenshot tool for the Part 44 name pages (before/after images in a PR); not a check."
+    },
+    {
+      "file": "scripts/shoot-player-pages-31b.ts",
+      "part": "31b",
+      "reason": "Manual screenshot tool for the player pages (before/after images in a PR, Part 31b and later); not a check."
     }
   ]
 }

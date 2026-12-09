@@ -1,5 +1,3 @@
-import type { MemoryScope } from './memory.ts';
-
 export const SCENE_KINDS = ['remote', 'proposed', 'planned', 'together'] as const;
 export interface SceneDescription {
   kind: (typeof SCENE_KINDS)[number];
@@ -25,29 +23,5 @@ export interface SceneUpdate {
   scene: SceneDescription;
   evidence: SceneProof[];
   responseQuote: string;
-}
-export interface SceneEvent {
-  id: string;
-  revision: number;
-  scene: SceneDescription;
-  at: number;
-  source: 'dialogue' | 'player_control';
-  evidence: SceneProof[];
-  response: SceneProof | null;
-}
-export interface ScenePage {
-  scope: MemoryScope;
-  state: SceneState;
-  recentEvents: SceneEvent[];
-}
-export interface EndSceneInput {
-  requestId: string;
-  expectedRevision: number;
-}
-export interface EndSceneReceipt {
-  scope: MemoryScope;
-  revision: number;
-  at: number;
-  duplicate: boolean;
 }
 export type SpeechDeliveryStyle = 'conversational' | 'quiet' | 'tender_whisper';

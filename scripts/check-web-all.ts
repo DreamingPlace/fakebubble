@@ -18,15 +18,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const scripts = join(root, 'scripts');
 const out = join(root, 'work', 'check-web-all');
 
-/** Known stale scripts: found by the file name like every other one, but skipped, each for its written reason. */
-const SKIP: Record<string, string> = {
-  // The admin-console layout audit of 24b-7c pins the pre-V3 layout of the console; it was superseded by the 24b-6 console checks.
-  'admin-24b7c': 'pins a console layout that 24b-6 replaced',
-  // The cast-file check pins the old (pre schema 2) cast page controls; the cast file itself is covered by unit and integration tests.
-  'cast-file': 'pins the pre-schema-2 cast page; the file format is covered by unit and integration tests',
-  // The 24b-2 console check pins the first console layout, later replaced by V3 (24b-3 and on); kept for history, not run.
-  'console-24b2': 'pins the first console layout, replaced by V3',
-};
+/**
+ * Known stale scripts: found by the file name like every other one, but skipped, each for its written reason. Empty since Part 67,
+ * which deleted the three stale scripts; a stale script is deleted, not skipped (scripts/check-dead-exports.ts reports a script
+ * that nothing runs).
+ */
+const SKIP: Record<string, string> = {};
 
 /** `check-web-<name>-browser.ts`, plus the two scripts whose package.json names are `check:web:browser` and `check:web:history`. */
 function discover(files: string[]) {
