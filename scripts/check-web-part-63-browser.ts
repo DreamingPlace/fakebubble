@@ -187,6 +187,7 @@ try {
   await shot('chat-reply');
   // ---- change the model at any time: the next reply carries it
   const openKeys = async () => {
+    await page.reload();
     await page.getByRole('button', { name: '我的信息' }).first().click();
     await page.locator('.mi-sheet').waitFor();
     await page.getByRole('button', { name: '我的 Key' }).click();
@@ -203,6 +204,8 @@ try {
     f.store.get<{ model: string }>('SELECT model FROM web_byok_selection')?.model === 'grok-8-fast',
     'the model was changed',
   );
+  await card.click({ force: true });
+  await page.locator('.page-shell[data-phase="chat"]').waitFor({ timeout: 10_000 });
   const before = calls.length;
   await send('换个模型再聊');
   check((await settled(1)) === 'published', 'the reply on the new model was published');
@@ -236,12 +239,21 @@ try {
     f.store.get<{ refused: number }>('SELECT refused FROM web_byok_selection')?.refused === 0,
     'choosing another model clears it',
   );
+  const charged = f.store
+    .all<{ status: string; net: number }>(
+      'SELECT o.status status, -COALESCE((SELECT SUM(delta) FROM web_points_events e WHERE e.operation_id = o.id), 0) net FROM web_operations o ORDER BY o.created_at',
+    )
+    .map((r) => `${r.status}:${r.net}`);
   check(
-    f.store.get<{ n: number }>('SELECT count(*) n FROM web_points_events WHERE operation_id IS NOT NULL')!.n === 0,
-    'no points were charged or refunded for any reply (this site has no points)',
+    JSON.stringify(charged) === JSON.stringify(['published:2', 'published:2', 'failed:0']),
+    `text is free on the player's key, voice costs its normal price, a failed reply nets nothing: ${JSON.stringify(charged)}`,
   );
   // ---- a key the provider refuses: 不可用 with a plain reason; no fallback to the owner models
   refuse = 'key';
+  await page.reload();
+  await page.locator('.card-slot.is-active').waitFor({ timeout: 20_000 });
+  await card.click({ force: true });
+  await page.locator('.page-shell[data-phase="chat"]').waitFor({ timeout: 10_000 });
   const callsBefore = calls.length;
   await send('再说一句');
   check((await settled(3)) === 'failed', 'the refused reply failed; it was not rescued by another model');
