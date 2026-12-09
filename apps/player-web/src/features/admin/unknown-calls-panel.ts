@@ -1,11 +1,16 @@
 import type { UnknownCallsView, UnknownResolveResult } from '../../../../../packages/contracts/web-system.ts';
 import { h } from '../cocreation/h.ts';
-import { ageText } from './system-format.ts';
+import { ageText, providerName } from './system-format.ts';
+import { errorLine } from './ui/error-line.ts';
+import { exactMoney, hoverValue } from './ui/hover-value.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
 
 const stageLabel = { draft: '文字初稿', review: '文字审核', speech: '语音' } as const;
 /** Micro-dollars with six places: a held amount is a bound, and the owner may enter what the bill says. */
 const usd = (micros: number) => `$${(micros / 1_000_000).toFixed(6)}`;
+/** Admin audit (R4): the console's money on the table (four places, as 消耗表's per-reply cost); the exact amount on hover. */
+const money = (micros: number) =>
+  hoverValue(h('span', { text: `$${(micros / 1_000_000).toFixed(4)}` }), exactMoney(micros));
 /** What the owner typed, as micro-dollars (at most six decimals), or null when it is not an amount. */
 export function parseBillAmount(text: string): number | null {
   const match = /^\s*\$?(\d{1,4})(?:\.(\d{1,6}))?\s*$/.exec(text);
@@ -31,8 +36,15 @@ export function unknownCallsPanel(deps: {
   toast: (text: string) => void;
   newRequestId: () => string;
   disposed: () => boolean;
+  /**
+   * Admin audit (S1): inside 系统状态's one 结果未知的调用 section, which has the heading and the counts by kind: no heading of its
+   * own and no 记忆向量化 line here.
+   */
+  embedded?: boolean;
 }) {
-  const root = h('section', { class: 'system-section sys-unknown-calls' });
+  const root = h(deps.embedded ? 'div' : 'section', {
+    class: `${deps.embedded ? '' : 'system-section '}sys-unknown-calls`,
+  });
   const host = h('div', { class: 'sys-confirm' });
   const result = h('div', { class: 'system-result', attrs: { role: 'status' } });
   // An action whose outcome was never seen is retried under the same request id, so it can never apply twice.
@@ -98,12 +110,13 @@ export function unknownCallsPanel(deps: {
         'tr',
         { attrs: { 'data-code': call.code } },
         h('td', { class: 'is-mono admin-dev', text: call.code }),
-        h('td', { class: 'is-mono admin-dev', text: call.provider }),
+        h('td', { class: 'is-mono admin-dev', text: providerName(call.provider) }),
         h('td', { class: 'is-mono admin-dev', text: call.model }),
         h('td', { text: stageLabel[call.stage] }),
-        h('td', { class: 'is-end', text: usd(call.heldMicros) }),
+        h('td', { class: 'is-end' }, money(call.heldMicros)),
         h('td', { text: ageText(call.ageMs) }),
-        h('td', { class: 'is-mono admin-dev sys-uc-code', text: call.errorCode }),
+        // Admin audit (R4): the sentence, the code on hover and behind 复制代码 (never the code as the visible text).
+        h('td', { class: 'sys-uc-code' }, errorLine(call.errorCode)),
         h('td', { class: 'sys-uc-settle' }, ...(deps.isOwner() ? [amount, go] : [])),
       );
     });
@@ -116,8 +129,8 @@ export function unknownCallsPanel(deps: {
         h(
           'tr',
           {},
-          ...['编号', '供应商', '模型', '阶段', '预留金额', '已过', '错误码', deps.isOwner() ? '核对' : ''].map(
-            (text) => h('th', { text, class: text === '预留金额' ? 'is-end' : '' }),
+          ...['编号', '供应商', '模型', '阶段', '预留金额', '已过', '原因', deps.isOwner() ? '核对' : ''].map((text) =>
+            h('th', { text, class: text === '预留金额' ? 'is-end' : '' }),
           ),
         ),
       ),
@@ -126,11 +139,11 @@ export function unknownCallsPanel(deps: {
     // Part 24b-7f round 3: the table scrolls inside its own card (never the page), like the other tables of 系统状态
     const region = h('div', { class: 'admin-table-region' }, h('div', { class: 'admin-table-wrap' }, table));
     root.replaceChildren(
-      head,
+      ...(deps.embedded ? [] : [head]),
       view.calls.length
         ? region
-        : h('p', { class: 'admin-hint', text: '没有未确认的调用。', attrs: { 'data-empty': 'true' } }),
-      ...(view.other.embed > 0
+        : h('p', { class: 'admin-hint', text: '没有要核对的调用。', attrs: { 'data-empty': 'true' } }),
+      ...(view.other.embed > 0 && !deps.embedded
         ? [
             h('p', {
               class: 'admin-hint',

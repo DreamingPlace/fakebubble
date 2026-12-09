@@ -798,8 +798,10 @@ test('24b-1 系统状态: the build, the migration steps with matches, and the d
   const f = mountSystem(t, status());
   await f.api.load();
   const card = one(f.root, '.sys-version');
-  const first = one(f.root, '.sys-row');
-  assert.ok(first.contains(card), 'the version card is in the first row');
+  // Admin audit (S3, named exception): 运行版本 is the page's quiet footer now (the owner reads it when reporting a problem), so it
+  // is in the LAST row; what it shows is unchanged.
+  const rows = all(f.root, '.sys-row');
+  assert.ok(rows[rows.length - 1]!.contains(card), 'the version card is the last row');
   for (const wanted of ['6155488', '55 步', 'matches: true', '130']) assert.ok(text(card).includes(wanted), wanted);
   assert.equal(text(one(f.root, '.sys-version h3')), '运行版本');
   // A mismatch is as loud as a match.
@@ -809,7 +811,13 @@ test('24b-1 系统状态: the build, the migration steps with matches, and the d
   );
   await bad.api.load();
   assert.ok(text(one(bad.root, '.sys-version')).includes('matches: false'));
-  assert.ok(text(bad.root).includes('需要') === false, 'the header pill is about warnings, not about the build');
+  // Admin audit (R2, named exception): the fixture's budget is unreadable, which the header now reports (it said 全部正常 before);
+  // what stays true is that the build adds nothing to it: the pill reads the same with a matching and a mismatching build.
+  assert.equal(
+    text(one(bad.root, '.sys-overall')),
+    text(one(f.root, '.sys-overall')),
+    'the header pill is about warnings, not about the build',
+  );
   // Every other card is still on the page (nothing was dropped by the new layout).
   // Named exception (Part 24b-6): 清理 and 开关 are one card, 清理与开关 (System3).
   // Named exception (Part 24b-7d): the section is 「结果未知的调用」, not the English 「UNKNOWN」.
@@ -821,8 +829,13 @@ test('24b-1 系统状态: the build, the migration steps with matches, and the d
   // The overall pill says what is wrong, in the words of 总览.
   const warn = mountSystem(t, status({ warnings: { priceExpiring: 2, retentionFailing: 0, unknownNew: 0 } }));
   await warn.api.load();
-  assert.match(text(one(warn.root, '.sys-overall')), /需要留意.*2 项价格即将到期/);
-  assert.match(text(one(f.root, '.sys-overall')), /全部正常/);
+  // Admin audit (R2, named exception): the pill counts what needs handling (「n 项需要处理」), each item linking to its card.
+  assert.match(text(one(warn.root, '.sys-overall')), /2 项需要处理.*暂时读不到预算服务.*2 项价格即将到期/);
+  // (with a readable budget and nothing else wrong, it is 全部正常)
+  assert.match(text(one(f.root, '.sys-overall')), /1 项需要处理.*暂时读不到预算服务/);
+  const calm = mountSystem(t, status({ budget: { available: true, rows: [] } } as never));
+  await calm.api.load();
+  assert.match(text(one(calm.root, '.sys-overall')), /全部正常/);
 });
 
 // ---- the console fix: nothing hidden behind a button, no 刷新, no status line ------------------------------------------------

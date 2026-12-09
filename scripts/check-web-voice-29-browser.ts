@@ -112,7 +112,13 @@ try {
   at = '1440';
   await open('system');
   const system = await text();
-  check(/今天限流表已满、逐 IP 检查被放行/.test(system), '系统状态 → 安全 does not show the overflow count');
+  // Admin audit (S2, named exception): 安全 shows short labels; the full sentence is the label's hover tip, so it is read from the
+  // page's text content (tips included) rather than the visible text.
+  const systemAll = (await page.locator('.admin-content').first().textContent()) ?? '';
+  check(
+    /限流表已满/.test(system) && /今天限流表已满、逐 IP 检查被放行/.test(systemAll),
+    '系统状态 → 安全 does not show the overflow count',
+  );
   await page
     .locator('text=安全')
     .first()

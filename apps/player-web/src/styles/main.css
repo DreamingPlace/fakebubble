@@ -20297,6 +20297,115 @@ button:not(
   display: none;
 }
 
+/* ---- Phase 10: 系统状态 ---- */
+/* R2: the header pill is the worst card; its items are links to their cards (a pill that wraps rather than clips). */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-overall {
+  height: auto;
+  min-height: 28px;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  padding: 4px 12px;
+  font-weight: 600;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-overall[data-tone="danger"] {
+  background: var(--ad-danger-soft, #fbe9e6);
+  color: var(--ad-danger);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-overall .admin-badge {
+  font-weight: 700;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-issue {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  cursor: pointer;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-issue:hover {
+  text-decoration-thickness: 2px;
+}
+/* S1: one 结果未知的调用 section: the heading and the counts by kind on one line, the calls under them. */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-section-head h3 {
+  margin: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--ad-surface-2, #f4f1ec);
+  color: var(--ad-muted);
+  font-size: 12px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-count b {
+  color: var(--ad-text);
+  font-variant-numeric: tabular-nums;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-count.is-warn {
+  background: var(--ad-warn-soft);
+  color: var(--ad-warn);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-count.is-warn b {
+  color: inherit;
+}
+/* S3: 运行版本 is a quiet footer card: white like its neighbours, body-size type, its facts on one line. */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-version {
+  background: var(--ad-surface) !important;
+  color: var(--ad-text);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-version h3 {
+  font-size: 13px;
+  color: var(--ad-muted);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-version .admin-kv {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-version .admin-kv dt {
+  color: var(--ad-muted);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-version .admin-kv dd {
+  margin: 0 16px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-version .admin-kv dd:first-of-type {
+  font-size: 13px;
+  letter-spacing: 0;
+}
+/* S2: a short label carries its full meaning as a tip (dotted, like every tip anchor). */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-kv-label {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+/* R4: the reason column of the unknown calls holds a sentence with 复制代码. */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-uc-code {
+  min-width: 180px;
+  white-space: normal;
+}
+
 /* ---- end of the admin audit block (admin CSS goes above this line: the player blocks below name no admin selector) ---- */
 
 /* Part 15: player only. Desktop chrome/orbit and every admin selector stay unchanged. */
