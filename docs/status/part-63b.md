@@ -33,7 +33,7 @@ Text 10/20/25 by model (deepseek/gemini/xai) on the owner's keys, 0 on an own ke
 Claude / GPT columns list the models the owner's test key offers and are picked in the rehearsal model picker. Column key: `<provider>@<model>-<v7|v8|v8p|v8m>`. Old `anthropic[-v8..]` keys still read but cannot start.
 
 ## Checks changed
-- tests/web/unit: web-byok-63, web-byok-text-64, web-byok-rehearsal-64, web-byok-models (renamed from web-byok-63-adapters), web-memes-37c1 (parse result now carries `byokModel: null`; the fixed 20-key assertion is replaced by the ordering rule).
+- tests/web/unit: web-speech-profile-37b (parsed column carries `byokModel: null`), web-byok-63, web-byok-text-64, web-byok-rehearsal-64, web-byok-models (renamed from web-byok-63-adapters), web-memes-37c1 (parse result now carries `byokModel: null`; the fixed 20-key assertion is replaced by the ordering rule).
 - tests/web/integration: web-byok-63, web-byok-rehearsal-64 and their worker fixtures; retention world fixture drops the voice-days table.
 - apps/player-web/tests/components/byok-63.
 - scripts/check-web-part-63-browser.ts (save with a fake provider, pick a model, chat, change model, delete key) and scripts/console-fixture-24b6.ts.
