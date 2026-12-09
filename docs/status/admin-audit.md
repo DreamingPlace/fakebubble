@@ -243,7 +243,8 @@ No server change except read-only routes (`stats/chart-recent`, `cocreation/hand
 - 消耗表:
   - 账本扣 / 账本扣的 → 「实际扣费」.
   - Providers are named as the rest of the console names them (DeepSeek, Fish).
-  - A day before the per-type counters ran is drawn as 未归类 from what the ledger charged that day, instead of a gap.
+  - A day before the per-type counters ran is drawn as 未归类 from what the ledger charged that day, instead of a gap. A day
+    before the ledger itself was recorded is drawn from its list price, and its hover says so (「这天没有扣费记录，按列表价」).
   - On the hours the chart is 「每小时花费」 / 「每 5 分钟花费」. 按模型 shows calls and 实际扣费 of the window, 按天明细 steps aside, and
     the alert line and the price markers (both daily) are not drawn. The month tiles stay.
 - Tests:

@@ -457,8 +457,8 @@ try {
     await press('分组', '全部');
     for (const metric of ['回复', '聊天人数', '活跃']) {
       await press('指标', metric);
-      const kinds = (await page.locator('#admin-overview [aria-label="图表类型"] button').allTextContents()).map((x) =>
-        x.trim(),
+      const kinds = (await page.locator('#admin-overview [aria-label="图表类型"] button').allTextContents()).map(
+        (x: string) => x.trim(),
       );
       check(!kinds.includes('饼图'), `${at} 总览 ${metric}: there is still a 饼图`);
       for (const kind of ['折线', '柱状'])

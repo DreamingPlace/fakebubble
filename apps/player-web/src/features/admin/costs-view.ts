@@ -458,12 +458,22 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
       : recentView.bucket === 'minutes'
         ? '每 5 分钟花费'
         : '每小时花费';
-    // 未归类 days: a day before the per-type counters ran is drawn from what the ledger charged that day (all of it 未归类).
+    // 未归类 days: a day before the per-type counters ran is drawn from what the ledger charged that day (all of it 未归类); a day
+    // before the ledger was recorded at all, from its list price (the hover says so).
     const ledgerByDay = new Map<string, number>();
     for (const row of recent ? [] : (costs?.rows ?? []))
       if (row.ledgerChargedMicros !== null)
         ledgerByDay.set(row.day, (ledgerByDay.get(row.day) ?? 0) + row.ledgerChargedMicros);
-    const built = spendSeries(spend, split, (day) => ledgerByDay.get(day) ?? null);
+    const listDays = new Set<string>();
+    const fallback = (day: string) => {
+      const ledger = ledgerByDay.get(day);
+      if (ledger !== undefined) return ledger;
+      const list = recent ? undefined : costs?.daily.find((d) => d.day === day)?.listCostMicros;
+      if (list === undefined || list === 0) return null;
+      listDays.add(day);
+      return list;
+    };
+    const built = spendSeries(spend, split, fallback);
     const known = built.series.some((s) => s.values.some((v) => v !== null));
     empty.hidden = known;
     chart.root.hidden = !known;
@@ -495,7 +505,7 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
           const total = visible.reduce((a, s) => a + (s.values[i] ?? 0), 0);
           const known = visible.some((s) => s.values[i] != null);
           return [
-            `${bucketText(built.buckets[i]!)} UTC${known ? ` · 合计 ${exactMoney(micros(total))}` : ''}`,
+            `${bucketText(built.buckets[i]!)} UTC${known ? ` · 合计 ${exactMoney(micros(total))}` : ''}${listDays.has(built.buckets[i]!) ? '（这天没有扣费记录，按列表价）' : ''}`,
             ...(known
               ? series.map(
                   (s) =>
