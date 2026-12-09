@@ -84,13 +84,6 @@ export type AccountAdminSession = {
   /** CHAT_REVIEW_ENABLED: only present while the 测试对话 page exists. */
   features?: { chatReview: true };
 };
-export type AdminGrant = {
-  id: string;
-  memberId: string;
-  expiresAt: number;
-  consumed: boolean;
-  revokedAt: number | null;
-};
 type Percentiles = { samples: number; p50Ms: number | null; p95Ms: number | null };
 type CacheUsage = { calls: number; hitTokens: number; missTokens: number; hitRatio: number | null };
 /** 运营数据: one UTC day of operation counters (owner only; no content, no player identity). */

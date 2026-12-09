@@ -229,7 +229,6 @@ export async function readSystemStatus(
     warnings: await systemWarnings(store, now, sources),
   };
 }
-export type SystemStatusView = Awaited<ReturnType<typeof readSystemStatus>>;
 
 /** 概览: today (UTC) from the operations table and the usage aggregates, plus the warnings. No new data model. */
 export async function readOverview(

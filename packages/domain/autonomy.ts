@@ -27,12 +27,3 @@ export function validateAutonomy(value: unknown): asserts value is AutonomyPolic
     'INVALID_AUTONOMY',
   );
 }
-
-export interface DailyOpportunity {
-  localDay: string;
-  roll: number | null;
-  timeRoll: number | null;
-  scheduledAt: number | null;
-  expiresAt: number | null;
-  reason: 'DISABLED' | 'NO_ACTIVITY_WINDOW' | 'NOT_SELECTED' | null;
-}

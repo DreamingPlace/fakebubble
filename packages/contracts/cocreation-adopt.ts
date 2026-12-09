@@ -46,22 +46,6 @@ type Template = { persona: string; authorCanon?: { kind: 'author_canon'; setting
   unknown
 >;
 
-/** A suggested starting point for the editor: the administrator may change both the text and the field. */
-export function suggestAdoptDraft(
-  field: AdoptField,
-  answer: { text: string } | { player: string; replies: string[] },
-  characterName: string,
-): AdoptDraft {
-  const plain =
-    'text' in answer
-      ? answer.text
-      : [`玩家：${answer.player}`, ...answer.replies.map((reply) => `${characterName}：${reply}`)].join('\n');
-  if (field !== 'dialogueExamples') return { field, text: plain };
-  return 'text' in answer
-    ? { field, situation: '日常聊天', player: '', reply: [answer.text] }
-    : { field, situation: '日常聊天', player: answer.player, reply: [...answer.replies] };
-}
-
 const nonBlank = (value: unknown, max: number) =>
   typeof value === 'string' && value.trim().length > 0 && [...value].length <= max;
 

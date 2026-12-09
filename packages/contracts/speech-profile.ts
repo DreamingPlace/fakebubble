@@ -328,9 +328,6 @@ export function checkIndependence(
   return { level, hits };
 }
 
-// ---- Part 47: 一天的安排 ----------------------------------------------------------------------------------------------------------
-
-export type DailyLife = Partial<Record<DayPart, string>>;
 /** The six parts as stored (an absent part is ''). False in `editable` when the stored value is not a record of texts. */
 export function readDailyLife(template: unknown): { parts: Record<DayPart, string>; editable: boolean } {
   const raw = settingsOf(template)[DAILY_LIFE_KEY];
