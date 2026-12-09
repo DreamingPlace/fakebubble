@@ -1,0 +1,121 @@
+{
+  "about": "Counts of specific bad patterns, checked by scripts/check-ratchet.ts (run by pnpm check). A count above its baseline fails unless a `raise` entry below names it with a reason, in the same PR. A count below its baseline fails too: lower the baseline in that PR. Total size is not capped; features may add code.",
+  "metrics": [
+    {
+      "id": "css-selectors-defined-twice",
+      "label": "A selector defined by more than one rule in the same at-rule context: change the existing rule instead.",
+      "kind": "css-duplicate-selectors",
+      "files": ["apps/player-web/src/styles/main.css", "workers/apex-site/public/style.css"],
+      "pattern": "distinct selector (one comma-separated part, whitespace normalised) that is the prelude of two or more rules inside the same file and the same at-rule context; @keyframes, @font-face, @property and @page blocks are not read",
+      "baseline": 516
+    },
+    {
+      "id": "css-id-selectors",
+      "label": "A CSS selector with an id: use a class.",
+      "kind": "css-selector-match",
+      "files": ["apps/player-web/src/styles/main.css", "workers/apex-site/public/style.css"],
+      "pattern": "#[A-Za-z_-][\\w-]*",
+      "baseline": 686
+    },
+    {
+      "id": "css-important",
+      "label": "!important in CSS: fix the cascade instead.",
+      "kind": "css-match",
+      "files": ["apps/player-web/src/styles/main.css", "workers/apex-site/public/style.css"],
+      "pattern": "!\\s*important",
+      "baseline": 46
+    },
+    {
+      "id": "runtime-step-engine-files",
+      "label": "A file that carries its own copy of the digest-checked runtime-step engine: use the shared one.",
+      "kind": "file-content-count",
+      "include": "^(apps|workers|packages)/.*\\.ts$",
+      "exclude": "(^|/)tests?/|\\.generated\\.ts$",
+      "pattern": "name\\s+GLOB\\s+'web_[a-z0-9_]*\\*'",
+      "baseline": 25
+    },
+    {
+      "id": "paid-reserve-sites",
+      "label": "A budget.reserve( call outside the files that own the provider budget: go through the one budget path.",
+      "kind": "line-count",
+      "include": "^(apps|workers|packages)/.*\\.ts$",
+      "exclude": "(^|/)tests?/|^apps/server/budget/|^apps/server/cloudflare/web-budget[a-z-]*\\.ts$|^apps/server/generation/web-provider-offline\\.ts$",
+      "pattern": "budget\\.reserve\\(",
+      "baseline": 9
+    },
+    {
+      "id": "paid-spending-writes",
+      "label": "An UPDATE of web_provider_spending outside the files that own the provider budget: go through the one budget path.",
+      "kind": "line-count",
+      "include": "^(apps|workers|packages)/.*\\.ts$",
+      "exclude": "(^|/)tests?/|^apps/server/budget/|^apps/server/cloudflare/web-budget[a-z-]*\\.ts$|^apps/server/generation/web-provider-offline\\.ts$|^apps/server/admin/web-system-admin\\.ts$",
+      "pattern": "UPDATE web_provider_spending",
+      "baseline": 20
+    },
+    {
+      "id": "worker-fixtures",
+      "label": "A tests/web/fixtures/cloudflare-*-worker.ts file: extend an existing fixture.",
+      "kind": "file-count",
+      "pattern": "^tests/web/fixtures/cloudflare-[^/]*-worker\\.ts$",
+      "baseline": 39
+    },
+    {
+      "id": "browser-scripts",
+      "label": "A scripts/check-web-*-browser.ts file: extend an existing browser check.",
+      "kind": "file-count",
+      "pattern": "^scripts/check-web-[^/]*browser\\.ts$",
+      "baseline": 52
+    },
+    {
+      "id": "part-tag-lines",
+      "label": "A line tagged with a Part number in a non-Markdown file: say what the code does, not which Part wrote it.",
+      "kind": "line-count",
+      "exclude": "\\.md$|^config/ratchet\\.json$",
+      "pattern": "Part [0-9]",
+      "baseline": 3912
+    },
+    {
+      "id": "named-exception-lines",
+      "label": "A line containing \"named exception\": a changed expectation is changed in the diff, never excused in a comment.",
+      "kind": "line-count",
+      "exclude": "^config/ratchet\\.json$",
+      "pattern": "named exception",
+      "flags": "i",
+      "baseline": 1121
+    },
+    {
+      "id": "skip-colon",
+      "label": "A skip: option on a test or check.",
+      "kind": "line-count",
+      "include": "^(tests|scripts|apps/[^/]+/tests)/.*\\.(ts|tsx|mjs)$",
+      "pattern": "skip:",
+      "baseline": 4
+    },
+    {
+      "id": "skip-call",
+      "label": "A .skip( call on a test or suite.",
+      "kind": "line-count",
+      "include": "^(tests|scripts|apps/[^/]+/tests)/.*\\.(ts|tsx|mjs)$",
+      "pattern": "\\.skip\\(",
+      "baseline": 0
+    },
+    {
+      "id": "todo-colon",
+      "label": "A todo: option on a test or check.",
+      "kind": "line-count",
+      "include": "^(tests|scripts|apps/[^/]+/tests)/.*\\.(ts|tsx|mjs)$",
+      "pattern": "todo:",
+      "baseline": 0
+    },
+    {
+      "id": "check-web-all-skip-entries",
+      "label": "An entry in the SKIP map of scripts/check-web-all.ts: a stale browser check is deleted, not skipped.",
+      "kind": "map-entries",
+      "file": "scripts/check-web-all.ts",
+      "name": "SKIP",
+      "pattern": "properties of the object literal declared as SKIP",
+      "baseline": 0
+    }
+  ],
+  "raise": []
+}

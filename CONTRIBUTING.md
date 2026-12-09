@@ -9,7 +9,7 @@ on which many tests fail). Switch to Node 24.19+ instead of working around it.
 ```sh
 pnpm install --frozen-lockfile
 pnpm format        # apply the Biome formatter
-pnpm check         # format:check, typecheck and all tests
+pnpm check         # format:check, lint, dead exports, ratchet, typecheck and all tests
 pnpm web:player:build
 pnpm check:web:local-http
 pnpm check:web:restart
@@ -18,8 +18,9 @@ pnpm check:web:restart
 Browser checks: `pnpm web:player:build` first, then `pnpm check:web:all` runs every `scripts/check-web-*-browser.ts` (found by file
 name, one at a time; a stale one is deleted, not skipped: `pnpm check:dead-exports` fails on a script nothing runs) and prints a table of name / exit code /
 seconds, also written to `work/check-web-all/results.json`; `pnpm check:web:all -- part-44 share-45` runs only the matching ones.
-A new Part adds its script file and no `package.json` line, and writes its status notes to its own `docs/status/part-XX.md`
-instead of appending to `docs/STATUS.md`, so parallel PRs no longer conflict on those two files.
+Extend an existing browser check before adding one (the ratchet counts them); a new one is a file in `scripts/` with no
+`package.json` line, and a raise in the ratchet. Status notes go in their own file under `docs/status/`, named for the topic, instead of
+being appended to `docs/STATUS.md`, so parallel PRs do not conflict on it.
 
 All of these must pass before a change is ready. Tests use offline fixtures only: no real provider calls, no emails, no
 deploys.
@@ -30,17 +31,65 @@ deploys.
 - Keep commits small with clear messages. Formatting-only changes go in their own commit and are added to
   `.git-blame-ignore-revs`.
 
-## Tests and invariants are never weakened
+## Working rules
 
-Do not edit, skip or delete a test to make it pass, and do not relax these invariants:
+1. **Change in place.** A fix or a feature edits the code that already does the job. No second copy beside it, no override on top of it
+   (a later CSS rule for the same selector, a new fixture next to the old one, a new wrapper around an old function).
+2. **One way to do each thing.** Before adding a helper, a table, a route, a fixture or a style, look for the one that exists and use or
+   extend it. If two ways exist, the PR that touches them removes one.
+3. **Say what the code does, not which Part wrote it.** No "Part N" tags in new code, tests, scripts or file names, and no comment that
+   excuses a line as an exception to a rule. Explain the behaviour. History is in git.
+4. **A changed expectation is changed in the diff.** When behaviour changes on purpose, edit the test's assertion in the same commit,
+   so the diff shows what moved. Never skip a test, delete one, loosen it or excuse it in a comment to make it pass.
+5. **No silent weakening of checks.** A weaker assertion, a skip, a wider allow-list, a higher ratchet baseline or a looser threshold
+   needs the owner's OK, written in the PR under "Checks changed".
+6. **Nothing dead on arrival.** No unused export, no script nothing runs, no CSS class nothing uses, no flag nothing reads
+   (`pnpm check:dead-exports` fails on the first two). A stale script or test is deleted, not skipped.
 
-- the business object is the only writer of state;
-- budget is reserved before every provider call;
-- a call whose result is unknown is never retried and its reservation is never released;
-- identity, world and conversation scoping on every private read;
-- CSRF and origin checks;
-- request immutability;
-- idempotent dispatch.
+## The ratchet
+
+`pnpm check` runs `scripts/check-ratchet.ts`, which counts specific bad patterns and holds each count at a baseline in
+`config/ratchet.json`. Every metric states its scope and its exact pattern there, so the file is the definition. It stops those
+patterns from growing; it does not cap the size of the code, and a feature may add as much code as it needs.
+
+The metrics: CSS selectors defined by more than one rule, selectors with an id, `!important`; files that carry their own copy of the
+runtime-step engine; paid-call sites outside the budget's own files (`budget.reserve(`, `UPDATE web_provider_spending`);
+`tests/web/fixtures/cloudflare-*-worker.ts` and `scripts/check-web-*browser.ts` files; lines tagged `Part <number>` in non-Markdown
+files; lines that excuse a line as an exception to a rule (metric `named-exception-lines`); test skips (`skip:`, `.skip(`, `todo:`, the SKIP map of
+`scripts/check-web-all.ts`).
+
+The check prints a table (metric, baseline, now) and fails in two cases:
+
+- **A count went up.** Remove the new ones. If the increase is really needed, add an entry to `raise` in `config/ratchet.json` in the
+  same PR: `{ "metric": "<id>", "to": <the new count>, "reason": "<why it cannot be avoided>" }`. The entry shows in the diff, and
+  raising a baseline is a weakened check, so it needs the owner's OK (rule 5).
+- **A count went down.** Good, and it must be kept: lower the baseline to the new count in the same PR (and delete the metric's
+  `raise` entry if it has one). Without that, a later PR could give the gain back unnoticed.
+
+## Non-negotiables
+
+Every one of these is enforced by a test. Do not edit, skip or delete the test to make a change pass, and do not relax the rule.
+
+| Rule | Enforced by |
+| --- | --- |
+| The business object is the only writer of state. | `tests/web/unit/store-boundary.test.ts` (modules outside the store never import the raw store) |
+| Budget is reserved before every provider call. A player's own key (BYOK text) is the documented exception: it runs on the caller's own meter and never on the shared budget. | `tests/web/unit/web-provider-budget.test.ts`, `tests/web/unit/web-budget-guard-66.test.ts`; BYOK: `tests/web/unit/web-byok-text-64.test.ts`; paid-call sites: the ratchet |
+| A call whose result is UNKNOWN is never retried and its reservation is never released. | `tests/web/unit/web-provider-budget.test.ts`, `tests/web/unit/web-byok-text-64.test.ts`, `tests/web/integration/web-cloudflare-retention.integration.test.ts` (retention does not release unknown spend) |
+| Every private read is scoped by identity, world and conversation. | `tests/web/unit/store-boundary.test.ts`, `tests/web/unit/web-input-snapshot.test.ts`, `tests/web/unit/web-private-audio.test.ts` |
+| No ids, emails, nicknames, IP hashes or message content in logs or admin views. | logs: `tests/web/unit/log-fields.test.ts`; admin views: `tests/web/integration/web-system-admin-22b.integration.test.ts` |
+| Deletion and retention are never bypassed. | `tests/web/integration/web-cloudflare-retention.integration.test.ts`, `tests/web/integration/web-retention-guest-24h.integration.test.ts`, `tests/web/integration/web-conversation-deletion-31.integration.test.ts` |
+| CSRF and Origin checks on every write. | `tests/web/unit/web-admin-csrf-rotation.test.ts`, `tests/web/integration/web-system-admin-22b-http.integration.test.ts` |
+| A request is immutable once sent, and dispatch is idempotent. | `tests/web/unit/web-provider-budget.test.ts` (repeated or mutated requests cannot send again), `tests/web/unit/web-dispatch-ledger.test.ts` |
+| The pinned prompt and policy hashes change only on purpose. | `tests/web/unit/web-text-policy.test.ts`, `tests/web/unit/web-prompt-snapshots.test.ts`, `tests/web/unit/web-prompts-generated.test.ts` |
+| No migration without the owner. | `tests/web/integration/web-cloudflare-production.integration.test.ts` (`expected-migrations` equals the steps the business object computes), `tests/web/unit/web-local-migration.test.ts` |
+
+A pinned hash that has to change (an intended prompt change) changes in the diff, with the owner's OK, and says so under "Checks changed".
+
+## Pull requests
+
+The PR template asks for the scope (what the PR touches and must not touch; `git diff --stat` shows only the former), the checks
+changed (none, or the list with the owner's OK), the proof of no behaviour change (the commands, before and after) and the docs
+updated. There is no net-lines budget. Before a deploy, follow the gate in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Security
 
