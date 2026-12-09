@@ -280,7 +280,18 @@ No server change except read-only routes (`stats/chart-recent`, `cocreation/hand
   - One preset name: 「权限预设」 (the open person's 快速设置 row is renamed). It is drawn like the add form's: a label and
     the preset buttons, no grey band.
   - Part 60's busy and disabled logic in account-admin-page.ts is unchanged. The page only passes the two new hosts.
+- Copy and boxes (the last admin-audit items):
+  - Export filters: placeholders are examples, not sentences (`deepseek-v4-pro`, `deepseek`, `a1b2 c3d4`). The sentence 「对话编号的
+    最后 4 位，用空格隔开」 moved to the field's hover. 模型 and 供应商 are named one-line kinds (`data-one-line="name"`), 玩家
+    is `code`.
+  - 新管理员备注 and 批次名称 are names (`data-one-line="name"`). The placeholder 「例：共创写手 · 小雨」 is now 「共创写手 · 小雨」.
+  - 积分发放's 备注 and 广播's bubbles are growing boxes (rule T). A bubble still takes a typed line break, as before.
+  - 邀请与额度: 测试 sits right after 批次名称 (it marks the batch). The open batch's codes table lost its second frame, so
+    boxes are no longer three deep.
+  - `ui/confirm-dialog.ts` is deleted. No admin page used it; account-admin-page.ts only had a stale import. Its component test
+    in admin-ui.test went with it: it tested only the deleted component.
 - Tests and checks changed, each with a named comment:
+  - account-admin-page.test (two tests find the save button by 「保存权限」);
   - console-24b1.test (the version card is the last row, the issue list in the pill);
   - voice-29 (限流表已满 is the label, its sentence is on hover);
   - part-60, admin-59 and console-24b6c-checks (they open 新管理员 first; 24b6c also checks the form starts folded).

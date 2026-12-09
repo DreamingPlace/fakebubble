@@ -372,12 +372,14 @@ export function systemView(
     // Admin audit (R2, S4): the header is the worst state of the cards, an unreadable budget and expired prices included; each item
     // links to its card. The build stays out of it (its card says match or mismatch itself).
     const expired = v.prices.filter((row) => row.state === 'expired').length;
+    // the header agrees with the 清理 card below it: either count of failing players makes it an item
+    const failing = Math.max(v.warnings.retentionFailing, v.retention?.failing ?? 0);
     const issues: Array<{ text: string; tone: 'warn' | 'danger'; section: string }> = [
       ...(!v.budget.available ? [{ text: '暂时读不到预算服务', tone: 'danger' as const, section: 'budget' }] : []),
-      ...(v.warnings.retentionFailing > 0
+      ...(failing > 0
         ? [
             {
-              text: `${exactCount(v.warnings.retentionFailing)} 位玩家的清理失败`,
+              text: `${exactCount(failing)} 位玩家的清理失败`,
               tone: 'danger' as const,
               section: 'cleanup',
             },
