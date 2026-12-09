@@ -81,7 +81,7 @@
       "exclude": "^config/ratchet\\.json$",
       "pattern": "named exception",
       "flags": "i",
-      "baseline": 1121
+      "baseline": 1123
     },
     {
       "id": "skip-colon",
