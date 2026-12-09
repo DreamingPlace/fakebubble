@@ -1,0 +1,28 @@
+---
+description: Working standard for DreamingPlace/fakebubble. Applies to every task in this project.
+alwaysApply: true
+---
+
+# Project standard
+
+The full standard is AGENTS.md in the repository root. Read it before starting any task and follow it. If a task prompt conflicts with it, stop and ask in your report.
+
+@AGENTS.md
+
+The rules that matter most, in case AGENTS.md was not loaded:
+
+- Work only on the task you were given. Never deploy, never run wrangler deploy or any config write, never touch Cloudflare settings or production data, never handle secrets or API keys.
+- Stay inside the task's "may change only / must not touch" lists. If you need to go outside them, stop and ask.
+- Change in place: edit the code that has the behaviour and delete what it replaces. No override beside old code (no later CSS rule, wrapper, second ledger, engine, fixture or browser script).
+- No "Part" + number tags and no "named exception" comments in code, CSS, comments or tests.
+- Never weaken a check: no skip, looser assertion, move to Mac-only, faked schema, or test deleted to save lines. A deliberately changed expectation is changed in the diff and listed under "Checks changed".
+- If the ratchet in pnpm check goes up, stop and ask; never raise it yourself.
+- Prove dead code with the TypeScript compiler and reachability from the production entry points, not with grep.
+- No migration without the owner: expected-migrations stays byte-identical (56 + 56 steps, last 131). Never edit migration SQL or runtime-step DDL, marker names or digest inputs unless the task says so. New tables only through runtime steps with a named STOP code and exact-name guards.
+- Non-negotiables: the business object is the only writer; budget reserved before every provider call (BYOK text the documented exception); an UNKNOWN call is never retried and its reservation never released; private reads scoped by identity, world and conversation; no ids, emails, nicknames, IP hashes, message content or key material in logs, errors, exports or admin views; deletion and retention never bypassed (new per-player tables go into the retention plan); CSRF/Origin checks; request immutability and idempotent dispatch; pinned prompt/policy hashes unchanged unless the task says so.
+- Never touch app/, bubble-beta-*, workers/cloudflare/ or the apex Worker.
+- Node 24 (24.19+), pnpm via corepack, pnpm install --frozen-lockfile. Browser checks are found by name: pnpm check:web:all -- name. Never add package.json script lines for them. Never run two suites at once.
+- Before reporting: pnpm check; pnpm web:player:build; pnpm check:web:all (or the named subset); node scripts/web-cloudflare-operator.ts expected-migrations (byte-identical to main). Re-run after your last commit. Merge origin/main right before reporting (docs-only conflicts: keep both, then format/lint/typecheck).
+- Open the PR against main, not a draft, and give its number. The PR description has: Scope, Checks changed, Proof, Docs updated.
+- Report: PR number and branch; what changed; scope check (git diff --stat); Checks changed; proof output; results per check, including which ran after the last commit and which didn't run and why; found but not changed; unverified.
+- Screenshots and design boards go in the thread or the PR description, never committed.
