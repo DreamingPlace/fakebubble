@@ -384,8 +384,9 @@ test('24b-7e combinations without data are disabled, with the reason on hover; a
   assert.equal(tab('分组', '按模型').disabled, true);
   assert.match(tab('分组', '按模型').getAttribute('title')!, /聊天人数是按角色统计的/);
   // 24H has no model either
+  // Admin audit (D3, named exception): the hours are 1 / 12 / 24 / 48 小时 now; 24H is 「24小时」.
   press(f.root, '指标', '回复');
-  press(f.root, '时间范围', '24H');
+  press(f.root, '时间范围', '24小时');
   await flush();
   assert.equal(tab('分组', '按模型').disabled, true);
   assert.match(tab('分组', '按模型').getAttribute('title')!, /按小时/);
@@ -413,20 +414,21 @@ test('24b-7e 聊天人数 × 按角色: the pie is off with its reason, lines an
   await f.api.load();
   const tab = (group: string, label: string) =>
     all(f.root, `[aria-label="${group}"] button`).find((b) => b.textContent === label)!;
-  const REASON = '一位玩家可能和几个角色都聊过，按角色的人数不能相加成占比';
-  // 回复 × 按角色: the pie is on, and the table has 占比
+  // Admin audit (named exception): 饼图 is gone from 总览 (owner decision), so "the pie is off" reads "there is no pie"; the 占比
+  // rules of the 统计表 are unchanged.
+  const noPie = () => assert.equal(tab('图表类型', '饼图'), undefined, 'no 饼图');
+  // 回复 × 按角色: the table has 占比
   press(f.root, '指标', '回复');
   press(f.root, '分组', '按角色');
   await flush();
-  assert.equal(tab('图表类型', '饼图').disabled, false);
+  noPie();
   const withShare = all(f.root, '.ov-by').find((n) => n.getAttribute('aria-label') === '玩家统计（按角色）')!;
   assert.equal(withShare.hidden, false);
   assert.ok(all(withShare, '.ot-head .ot-cell').some((c) => c.textContent.includes('占比')));
   // 聊天人数 × 按角色
   press(f.root, '指标', '聊天人数');
   await flush();
-  assert.equal(tab('图表类型', '饼图').disabled, true);
-  assert.equal(tab('图表类型', '饼图').getAttribute('title'), REASON);
+  noPie();
   assert.equal(tab('图表类型', '折线').disabled, false);
   assert.equal(tab('图表类型', '柱状').disabled, false);
   const chatTable = all(f.root, '.ov-by').find((n) => n.getAttribute('aria-label') === '玩家统计（按角色，聊天人数）')!;
@@ -436,23 +438,11 @@ test('24b-7e 聊天人数 × 按角色: the pie is off with its reason, lines an
   assert.ok(!heads.some((h) => h.includes('占比')), 'no share column');
   assert.ok(heads.some((h) => h.includes('成功')) && heads.some((h) => h.includes('回复')), 'the counts stay');
   assert.ok(all(chatTable, '.ot-row').length >= 3, 'its rows are there');
-  // a pie that was showing falls back to the line when it becomes unavailable.
-  // Named exception (Part 24b-7f): 聊天人数 × 全部 has no pie either (its pie is the by-character one, with the same over-count), so
-  // the pie that falls back is started from 回复, and 全部 is asserted off with the same reason (see the 24b-7f test below).
-  press(f.root, '指标', '回复');
-  press(f.root, '分组', '全部');
-  press(f.root, '图表类型', '饼图');
-  assert.equal(tab('图表类型', '饼图').getAttribute('aria-pressed'), 'true');
-  press(f.root, '指标', '聊天人数');
-  await flush();
-  assert.equal(tab('图表类型', '饼图').getAttribute('aria-pressed'), 'false');
-  assert.equal(tab('图表类型', '折线').getAttribute('aria-pressed'), 'true');
-  press(f.root, '分组', '按角色');
-  await flush();
-  // back to 回复: the pie and 占比 are back
+  // (the fall-back of a showing pie is moot: there is none)
   press(f.root, '指标', '回复');
   await flush();
-  assert.equal(tab('图表类型', '饼图').disabled, false);
+  // back to 回复: 占比 is back
+  noPie();
   assert.equal(withShare.hidden, false);
 });
 
@@ -483,23 +473,14 @@ test('24b-7f 聊天人数 × 全部: the pie is off with the same reason, lines 
   await f.api.load();
   const tab = (group: string, label: string) =>
     all(f.root, `[aria-label="${group}"] button`).find((b) => b.textContent === label)!;
-  const REASON = '一位玩家可能和几个角色都聊过，按角色的人数不能相加成占比';
-  press(f.root, '指标', '回复');
-  press(f.root, '分组', '全部');
-  press(f.root, '图表类型', '饼图');
-  await flush();
-  assert.equal(tab('图表类型', '饼图').disabled, false);
-  assert.equal(tab('图表类型', '饼图').getAttribute('aria-pressed'), 'true');
-  press(f.root, '指标', '聊天人数');
-  await flush();
-  assert.equal(tab('图表类型', '饼图').disabled, true);
-  assert.equal(tab('图表类型', '饼图').getAttribute('title'), REASON);
-  assert.equal(tab('图表类型', '饼图').getAttribute('aria-pressed'), 'false');
+  // Admin audit (named exception): 饼图 is gone from 总览 for every metric (owner decision), so the pie this test guarded cannot show
+  // an over-counted whole any more; what stays is that lines and bars are there for every metric, the line first.
+  for (const metric of ['回复', '聊天人数', '活跃']) {
+    press(f.root, '指标', metric);
+    await flush();
+    assert.equal(tab('图表类型', '饼图'), undefined, `${metric}: no 饼图`);
+    assert.equal(tab('图表类型', '折线').disabled, false, metric);
+    assert.equal(tab('图表类型', '柱状').disabled, false, metric);
+  }
   assert.equal(tab('图表类型', '折线').getAttribute('aria-pressed'), 'true');
-  assert.equal(tab('图表类型', '折线').disabled, false);
-  assert.equal(tab('图表类型', '柱状').disabled, false);
-  // 活跃 is untouched by this rule
-  press(f.root, '指标', '活跃');
-  await flush();
-  assert.equal(tab('图表类型', '饼图').disabled, false);
 });

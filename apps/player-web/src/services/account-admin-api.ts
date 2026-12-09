@@ -56,6 +56,8 @@ import type {
   ChartView,
   CostsView,
   PlayerStatsView,
+  SpendRecentRange,
+  SpendRecentView,
   SpendView,
   StatsRange,
 } from '../../../../packages/contracts/web-stats.ts';
@@ -546,6 +548,12 @@ export class AccountAdminApi extends InviteAdminApi {
     const row = object(await this.request('/stats/spend-by-type', { range }));
     if (!Array.isArray(row.days) || !Array.isArray(row.priceChanges) || typeof row.usdCny !== 'number') throw invalid();
     return row as unknown as SpendView;
+  }
+  /** 消耗表's 1 / 12 / 24 / 48 hours (admin audit, D3): the settled calls of the window by user type and per model. */
+  async spendRecent(range: SpendRecentRange): Promise<SpendRecentView> {
+    const row = object(await this.request('/stats/spend-recent', { range }));
+    if (!Array.isArray(row.days) || !Array.isArray(row.models) || typeof row.usdCny !== 'number') throw invalid();
+    return row as unknown as SpendRecentView;
   }
   async exportCosts(range: StatsRange): Promise<{ csv: string; rows: number }> {
     const row = object(await this.request('/stats/costs-export', { range }));

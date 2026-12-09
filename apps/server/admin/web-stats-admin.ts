@@ -3,6 +3,7 @@ import { USD_CNY } from '../../../config/web-stats.ts';
 import {
   CHART_METRICS,
   CHART_RANGES,
+  SPEND_RECENT_RANGES,
   STATS_RANGES,
   STATS_USER_TYPES,
   type ChartMetric,
@@ -21,6 +22,9 @@ import {
   type SpendByType,
   type SpendDay,
   type SpendPriceChange,
+  type SpendRecentModel,
+  type SpendRecentRange,
+  type SpendRecentView,
   type SpendView,
   type StatsCounts,
   type StatsRange,
@@ -33,7 +37,9 @@ import { statsExtrasExist, statsTablesExist, statsUtcDay, statsUtcHour } from '.
 /**
  * 玩家统计 and 消耗表 (Part 22c): reads of the counters the triggers and the write sites keep (web_stats_daily, web_daily_active
  * counted never listed) and of web_provider_usage. Nothing here reads web_operations, web_points_events or any other table the
- * purge deletes from, so a past day never changes when a player is purged. Counts only.
+ * purge deletes from, so a past day never changes when a player is purged. Counts only. Admin audit (owner decision D3), the two
+ * named exceptions: 总览's 1小时 (readLastHour, web_operations) and 消耗表's short ranges (readSpendRecent, web_provider_attempts)
+ * read the live rows of the last hours, where a purge can take a deleted player's calls out.
  */
 type Store = Pick<BusinessStore, 'get' | 'all'>;
 const DAY_MS = 86_400_000;
@@ -307,15 +313,21 @@ const requireExtras = (store: Store) => ensure(statsTablesExist(store) && statsE
  * hours); 7d / 14d = the last days (the daily counters, today read live). Nothing here reads a table the purge deletes from, and no
  * id, marker or content leaves: the characters are named by their display name.
  */
-const CHART_DAYS = { '7d': 7, '14d': 14, '30d': 30, '90d': 90 } as const;
+const CHART_DAYS: Partial<Record<ChartRange, number>> = { '7d': 7, '14d': 14, '30d': 30, '90d': 90 };
+const CHART_HOURS: Partial<Record<ChartRange, number>> = { '12h': 12, '24h': 24, '48h': 48 };
+const FIVE_MINUTES = 300_000;
+/** The 5-minute bucket of `at`, 'YYYY-MM-DDTHH:MM' (sorts like time). */
+const fiveMinutes = (at: number) => new Date(Math.floor(at / FIVE_MINUTES) * FIVE_MINUTES).toISOString().slice(0, 16);
 export function readChart(store: Store, now: number, metric: ChartMetric, range: ChartRange): ChartView {
   requireExtras(store);
-  const hourly = range === '24h',
+  if (range === '1h') return readLastHour(store, now, metric);
+  const hours = CHART_HOURS[range],
+    hourly = hours !== undefined,
     today = statsUtcDay(now),
     since = extrasSince(store);
   const buckets: string[] = [];
-  if (hourly) for (let i = 23; i >= 0; i--) buckets.push(statsUtcHour(now - i * 3_600_000));
-  else for (let i = CHART_DAYS[range as Exclude<ChartRange, '24h'>] - 1; i >= 0; i--) buckets.push(addDays(today, -i));
+  if (hourly) for (let i = hours - 1; i >= 0; i--) buckets.push(statsUtcHour(now - i * 3_600_000));
+  else for (let i = CHART_DAYS[range]! - 1; i >= 0; i--) buckets.push(addDays(today, -i));
   const first = buckets[0]!,
     last = buckets[buckets.length - 1]!;
   const perCharacter = new Map<string, Map<string, number>>(),
@@ -415,6 +427,77 @@ export function readChart(store: Store, now: number, metric: ChartMetric, range:
 }
 
 /**
+ * 总览's 1小时 (admin audit, owner decision D3): twelve 5-minute buckets, the current one last, read live from web_operations by the
+ * admission time (the same time the hourly counters use). Replies = published replies; chat users = distinct players per bucket, per
+ * character and in total. Read-only, counts and character names only. A player purged inside the hour is not counted here (the
+ * counters behind every other range are unaffected); the owner accepted that.
+ */
+function readLastHour(store: Store, now: number, metric: ChartMetric): ChartView {
+  const since = extrasSince(store);
+  const buckets: string[] = [];
+  for (let i = 11; i >= 0; i--) buckets.push(fiveMinutes(now - i * FIVE_MINUTES));
+  const from = Date.parse(`${buckets[0]!}:00Z`);
+  const perCharacter = new Map<string, Map<string, number>>(),
+    totals = new Map<string, number>();
+  const add = (map: Map<string, number>, bucket: string, value: number) =>
+    map.set(bucket, (map.get(bucket) ?? 0) + value);
+  if (metric === 'replies') {
+    for (const row of store.all<{ created_at: number; character_id: string }>(
+      "SELECT created_at,character_id FROM web_operations WHERE status='published' AND created_at>=? AND created_at<=?",
+      from,
+      now,
+    )) {
+      const bucket = fiveMinutes(row.created_at);
+      const values = perCharacter.get(row.character_id) ?? new Map<string, number>();
+      perCharacter.set(row.character_id, values);
+      add(values, bucket, 1);
+      add(totals, bucket, 1);
+    }
+  } else {
+    const seen = new Set<string>(),
+      seenTotal = new Set<string>();
+    for (const row of store.all<{ created_at: number; character_id: string; principal_id: string }>(
+      'SELECT created_at,character_id,principal_id FROM web_operations WHERE created_at>=? AND created_at<=?',
+      from,
+      now,
+    )) {
+      const bucket = fiveMinutes(row.created_at);
+      const own = `${bucket}\0${row.character_id}\0${row.principal_id}`;
+      if (!seen.has(own)) {
+        seen.add(own);
+        const values = perCharacter.get(row.character_id) ?? new Map<string, number>();
+        perCharacter.set(row.character_id, values);
+        add(values, bucket, 1);
+      }
+      const whole = `${bucket}\0${row.principal_id}`;
+      if (!seenTotal.has(whole)) {
+        seenTotal.add(whole);
+        add(totals, bucket, 1);
+      }
+    }
+  }
+  const known = (bucket: string) => since !== null && bucket.slice(0, 10) >= since;
+  const column = (values: Map<string, number>) =>
+    buckets.map((bucket) => (known(bucket) ? (values.get(bucket) ?? 0) : null));
+  const names = characterNames(store, [...perCharacter.keys()]);
+  const characters = [...perCharacter]
+    .map(([id, values]) => {
+      const series = column(values);
+      return { name: names.get(id)!, values: series, sum: series.reduce<number>((a, b) => a + (b ?? 0), 0) };
+    })
+    .sort((a, b) => b.sum - a.sum || a.name.localeCompare(b.name, 'zh-CN'));
+  return {
+    metric,
+    range: '1h',
+    bucket: 'minutes',
+    since,
+    buckets,
+    total: column(totals),
+    characters: characters.map(({ name, values }) => ({ name, values })),
+  };
+}
+
+/**
  * 消耗表 by user type (Part 22d): per UTC day, what the budget ledger charged for the provider calls of replies, split by the user
  * type frozen at admission and by text (draft, review) or voice (speech), in USD micros. A day before the per-type counters ran has
  * `types: null` (shown —). The sum of a day equals that day's ledger amount in web_provider_usage.
@@ -469,6 +552,85 @@ export function readSpend(store: Store, now: number, range: StatsRange, alertMic
   };
 }
 
+export function parseRecentRange(value: unknown): SpendRecentRange {
+  ensure(SPEND_RECENT_RANGES.includes(value as SpendRecentRange), 'INVALID_REQUEST');
+  return value as SpendRecentRange;
+}
+
+/**
+ * 消耗表's short ranges (admin audit, owner decision D3): the settled provider calls of the window, by the time they settled (the
+ * time web_stats_spend counts them by), split by the user type frozen at admission ('unknown' = 未归类) and by text / voice, and
+ * added up per provider / model / stage. Read-only; money and counts only. A purge can take a deleted player's calls out of this
+ * window (the daily counters keep them); the owner accepted that.
+ */
+export function readSpendRecent(store: Store, now: number, range: SpendRecentRange): SpendRecentView {
+  requireExtras(store);
+  const minutes = range === '1h';
+  const buckets: string[] = [];
+  if (minutes) for (let i = 11; i >= 0; i--) buckets.push(fiveMinutes(now - i * FIVE_MINUTES));
+  else for (let i = CHART_HOURS[range]! - 1; i >= 0; i--) buckets.push(statsUtcHour(now - i * 3_600_000));
+  const from = Date.parse(minutes ? `${buckets[0]!}:00Z` : `${buckets[0]!}:00:00Z`);
+  const cell = new Map<string, number>();
+  const models = new Map<string, SpendRecentModel>();
+  const rows = has(store, 'web_provider_attempts')
+    ? store.all<{
+        settled_at: number;
+        provider: string;
+        model: string;
+        phase: SpendRecentModel['phase'];
+        charged_micros: number;
+        user_type: string | null;
+      }>(
+        `SELECT a.settled_at,a.provider,a.model,a.phase,a.charged_micros,t.user_type FROM web_provider_attempts a
+        LEFT JOIN web_operation_user_types t ON t.operation_id=a.operation_id
+        WHERE a.settled_at>=? AND a.settled_at<=? AND a.charged_micros IS NOT NULL`,
+        from,
+        now,
+      )
+    : [];
+  for (const row of rows) {
+    const bucket = minutes ? fiveMinutes(row.settled_at) : statsUtcHour(row.settled_at);
+    const key = `${bucket}\0${row.user_type ?? 'unknown'}\0${row.phase === 'speech' ? 'voice' : 'text'}`;
+    cell.set(key, (cell.get(key) ?? 0) + row.charged_micros);
+    const modelKey = `${row.provider}\0${row.model}\0${row.phase}`;
+    const held = models.get(modelKey) ?? {
+      provider: row.provider,
+      model: row.model,
+      phase: row.phase,
+      calls: 0,
+      chargedMicros: 0,
+    };
+    held.calls += 1;
+    held.chargedMicros += row.charged_micros;
+    models.set(modelKey, held);
+  }
+  const of = (bucket: string, userType: string, kind: 'text' | 'voice') =>
+    cell.get(`${bucket}\0${userType}\0${kind}`) ?? 0;
+  const days: SpendDay[] = [...buckets].reverse().map((bucket) => {
+    const types = STATS_USER_TYPES.map((userType) => ({
+      userType,
+      textMicros: of(bucket, userType, 'text'),
+      voiceMicros: of(bucket, userType, 'voice'),
+    }));
+    const unclassified = of(bucket, 'unknown', 'text') + of(bucket, 'unknown', 'voice');
+    return {
+      day: bucket,
+      types,
+      unclassifiedMicros: unclassified,
+      totalMicros: types.reduce((sum, t) => sum + t.textMicros + t.voiceMicros, unclassified),
+    };
+  });
+  return {
+    range,
+    bucket: minutes ? 'minutes' : 'hour',
+    usdCny: USD_CNY,
+    days,
+    models: [...models.values()].sort(
+      (a, b) => b.chargedMicros - a.chargedMicros || `${a.provider}${a.model}`.localeCompare(`${b.provider}${b.model}`),
+    ),
+  };
+}
+
 /**
  * Part 24b-1: the price rows are immutable and versioned, so a change is the row whose number differs from its predecessor's.
  * Returns the UTC days (inside from..to) such a row takes effect; a database without prices has none.
@@ -517,6 +679,7 @@ export function readOverviewStats(store: Store, now: number): OverviewStats | nu
       replies: metric('reply_published', yesterday),
     },
     monthListCostRmbFen: Math.round((month * USD_CNY) / 10_000),
+    monthListCostMicros: month,
   };
 }
 

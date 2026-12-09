@@ -142,6 +142,8 @@ export async function routeWebAccountAdmin(
     // Part 22d: the data of 总览's chart and of the 消耗表 by user type (no page yet).
     if (action === 'stats/chart') return { status: 200, body: system.chart(actor, req.body) };
     if (action === 'stats/spend-by-type') return { status: 200, body: system.spendByType(actor, req.body) };
+    // Admin audit (D3): 消耗表's 1 / 12 / 24 / 48 hours. Read-only.
+    if (action === 'stats/spend-recent') return { status: 200, body: system.spendRecent(actor, req.body) };
     if (action === 'stats/costs-export') return { status: 200, body: system.exportCosts(actor, req.body) };
     ensure(false, 'NOT_FOUND');
   }

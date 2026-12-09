@@ -119,9 +119,10 @@ function mount(t: test.TestContext, o: { stats?: boolean; chart?: boolean; empty
 test('24b-6 总览: one range in the title row drives the page; the metric and the view only repaint', async (t) => {
   const f = mount(t);
   await f.api.load();
+  // Admin audit (D3, named exception): the ranges are 1 / 12 / 24 / 48 小时 and 7 / 30 / 90 天 (24H is 「24小时」), and 饼图 is gone.
   assert.deepEqual(
     all(f.root, '[aria-label="时间范围"] button').map((b) => b.textContent),
-    ['24H', '7天', '30天', '90天'],
+    ['1小时', '12小时', '24小时', '48小时', '7天', '30天', '90天'],
   );
   assert.deepEqual(
     all(f.root, '[aria-label="指标"] button').map((b) => b.textContent),
@@ -129,13 +130,13 @@ test('24b-6 总览: one range in the title row drives the page; the metric and t
   );
   assert.deepEqual(
     all(f.root, '[aria-label="图表类型"] button').map((b) => b.textContent),
-    ['折线', '柱状', '饼图'],
+    ['折线', '柱状'],
   );
   assert.deepEqual(f.loads, [7]);
   press(f.root, '时间范围', '30天');
   await flush();
   assert.deepEqual(f.loads, [7, 30]);
-  press(f.root, '时间范围', '24H');
+  press(f.root, '时间范围', '24小时');
   await flush();
   assert.ok(
     f.charts.some(([metric, range]) => metric === 'replies' && range === '24h'),
@@ -144,7 +145,7 @@ test('24b-6 总览: one range in the title row drives the page; the metric and t
   assert.equal(all(f.root, '.ovx-line .xy-hit').length, 24, 'one hover target per hour');
   const before = f.loads.length + f.charts.length;
   press(f.root, '图表类型', '柱状');
-  press(f.root, '图表类型', '饼图');
+  press(f.root, '图表类型', '折线');
   press(f.root, '指标', '聊天人数');
   assert.equal(f.loads.length + f.charts.length, before, 'a metric or view change asks for nothing');
 });

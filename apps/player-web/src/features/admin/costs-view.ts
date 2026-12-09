@@ -1,15 +1,19 @@
 import {
+  SPEND_RECENT_RANGES,
   STATS_RANGES,
   type CostDay,
   type CostRow,
   type CostsView,
   type SpendDay,
+  type SpendRecentModel,
+  type SpendRecentRange,
+  type SpendRecentView,
   type SpendView,
   type StatsRange,
   type StatsUserType,
 } from '../../../../../packages/contracts/web-stats.ts';
 import { h } from '../cocreation/h.ts';
-import { dollars } from './system-format.ts';
+import { dollars, providerName } from './system-format.ts';
 import { dollarLabel } from './ui/chart-math.ts';
 import { exactCount, exactMoney, hoverValue } from './ui/hover-value.ts';
 import { openTable, type OpenColumn } from './ui/open-table.ts';
@@ -26,7 +30,25 @@ export const rmb = (fen: number) => `¥${(fen / 100).toFixed(2)}`;
 const PHASES = { draft: '草稿', review: '审核', speech: '语音' } as const;
 /** Provider and model are developer values (mono style, `.admin-dev`); the stage is a word. */
 const modelPhase = (provider: string, model: string, phase: keyof typeof PHASES) =>
-  h('span', {}, h('span', { class: 'admin-dev is-mono', text: `${provider} / ${model}` }), ` / ${PHASES[phase]}`);
+  h(
+    'span',
+    {},
+    h('span', { class: 'admin-dev is-mono', text: `${providerName(provider)} / ${model}` }),
+    ` / ${PHASES[phase]}`,
+  );
+
+/** 消耗表's range (admin audit, owner decision D3): 1 / 12 / 24 / 48 hours read the settled calls; 7 / 30 / 90 days the counters. */
+export type CostRange = SpendRecentRange | StatsRange;
+export const COST_RANGES: ReadonlyArray<{ id: CostRange; label: string }> = [
+  ...SPEND_RECENT_RANGES.map((id) => ({ id, label: `${id.slice(0, -1)}小时` })),
+  ...STATS_RANGES.map((days) => ({ id: days, label: `${days}天` })),
+];
+const isRecent = (range: CostRange): range is SpendRecentRange => typeof range === 'string';
+/** A bucket on the axis: 'HH:MM' for 5 minutes, 'HH:00' for an hour, 'MM-DD' for a day. */
+const bucketTick = (bucket: string) =>
+  bucket.length > 13 ? bucket.slice(11, 16) : bucket.length > 10 ? `${bucket.slice(11, 13)}:00` : bucket.slice(5);
+const bucketText = (bucket: string) =>
+  bucket.length > 13 ? bucket.replace('T', ' ') : bucket.length > 10 ? `${bucket.replace('T', ' ')}:00` : bucket;
 
 /** 消耗表 splits a day's spend by who the reply was for, or by text and voice. There is no 管理员: nothing links one to a player. */
 export type SpendSplit = 'user' | 'kind';
@@ -49,10 +71,18 @@ const toUsd = (micros: number) => micros / 1_000_000;
  * The chart's series, oldest day first, in dollars. A day before the per-type counters ran has no figures (a gap on a line, an
  * empty bar). 未归类 is the spend of replies admitted before the counters, which has no frozen type.
  */
-export function spendSeries(view: SpendView, split: SpendSplit) {
+export function spendSeries(
+  view: Pick<SpendView, 'days'>,
+  split: SpendSplit,
+  /** Admin audit: what the ledger charged on a day before the per-type counters ran, drawn as 未归类 (else that day is a gap). */
+  ledgerOf: (day: string) => number | null = () => null,
+) {
   const days = [...view.days].reverse();
   const part = (day: SpendDay, id: string): number | null => {
-    if (day.types === null) return null;
+    if (day.types === null) {
+      const ledger = ledgerOf(day.day);
+      return id === 'unclassified' && ledger !== null ? toUsd(ledger) : null;
+    }
     if (id === 'unclassified') return toUsd(day.unclassifiedMicros ?? 0);
     if (split === 'user') {
       const row = day.types.find((t) => t.userType === id);
@@ -95,6 +125,8 @@ export type CostsDeps = {
   load: (range: StatsRange) => Promise<CostsView>;
   /** 22d spend by user type with the alert line and the price changes. Absent = no chart. */
   spend?: ((range: StatsRange) => Promise<SpendView>) | undefined;
+  /** The 1 / 12 / 24 / 48 hours (admin audit, D3). Absent = those ranges are not offered. */
+  spendRecent?: ((range: SpendRecentRange) => Promise<SpendRecentView>) | undefined;
   /** Part 57: the page's 导出 button (without it there is none). */
   makeExport?: MakeExport | undefined;
   run: (work: () => Promise<void>) => Promise<void>;
@@ -118,10 +150,10 @@ const micros = (dollarsValue: number) => Math.round(dollarsValue * 1_000_000);
  * is drawn only when it lies inside the scale; a price marker only where a real price record changed. Counts and money only.
  */
 export function costsView(root: HTMLElement, deps: CostsDeps) {
-  let range: StatsRange = 30,
+  let range: CostRange = 30,
     split: SpendSplit = 'user',
     mode: 'bar' | 'line' = 'bar',
-    spend: SpendView | null = null,
+    spend: SpendView | SpendRecentView | null = null,
     costs: CostsView | null = null;
   const off = new Set<string>();
 
@@ -195,7 +227,7 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
       mono: true,
       cell: (r) => dollars(r.listCostMicros),
       tip: (r) =>
-        `${exactMoney(r.listCostMicros)}${r.ledgerChargedMicros === null ? '' : ` · 账本扣 ${exactMoney(r.ledgerChargedMicros)}`}`,
+        `${exactMoney(r.listCostMicros)}${r.ledgerChargedMicros === null ? '' : ` · 实际扣费 ${exactMoney(r.ledgerChargedMicros)}`}`,
     },
   ];
   const totals = openTable<Total>({
@@ -205,6 +237,35 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
     columns: modelColumns,
     emptyText: '这段时间还没有供应商调用记录。',
   });
+
+  // The short ranges' 按模型: the settled calls of the window and what they were charged (no list price, no tokens there).
+  type RecentRow = SpendRecentModel & { key: string };
+  const recentTotals = openTable<RecentRow>({
+    label: '消耗表（按模型合计，最近几小时）',
+    className: 'cs-table',
+    rowKey: (r) => r.key,
+    columns: [
+      modelColumns[0] as unknown as OpenColumn<RecentRow>,
+      {
+        key: 'calls',
+        label: '调用次数',
+        align: 'end',
+        mono: true,
+        cell: (r) => exactCount(r.calls),
+        tip: (r) => `${exactCount(r.calls)} 次`,
+      },
+      {
+        key: 'charged',
+        label: '实际扣费',
+        align: 'end',
+        mono: true,
+        cell: (r) => dollars(r.chargedMicros),
+        tip: (r) => exactMoney(r.chargedMicros),
+      },
+    ],
+    emptyText: '这段时间还没有供应商调用记录。',
+  });
+  recentTotals.root.hidden = true;
 
   // ---- 按天明细: a day opens its calls below ----
   type DayRow = CostDay & { ledger: number | null; calls: CostRow[] };
@@ -228,7 +289,7 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
     },
     {
       key: 'ledger',
-      label: '账本扣',
+      label: '实际扣费',
       align: 'end',
       mono: true,
       cell: (r) => (r.ledger === null ? '—' : dollars(r.ledger)),
@@ -300,10 +361,10 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
   // ---- controls ---------------------------------------------------------------------------------------------------------
   const rangeSwitch = segmented(
     '时间范围',
-    STATS_RANGES.map((days) => ({ id: String(days), label: `${days}天` })),
+    COST_RANGES.filter((r) => !isRecent(r.id) || deps.spendRecent).map((r) => ({ id: String(r.id), label: r.label })),
     String(range),
     (id) => {
-      range = Number(id) as StatsRange;
+      range = /h$/.test(id) ? (id as SpendRecentRange) : (Number(id) as StatsRange);
       void deps.run(() => load());
     },
     'm',
@@ -348,15 +409,11 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
   const alertKey = h('span', { class: 'cost-alert-key', hidden: true }, h('i'), h('span'));
   const chart = xyChart();
   const empty = h('p', { class: 'ovx-empty', text: '还没有按玩家类型的花费记录。', hidden: true });
+  const chartTitle = h('h3', { text: '每天花费' });
   const chartCard = h(
     'section',
-    { class: 'ov-card cost-chart', attrs: { 'aria-label': '每天花费' }, hidden: true },
-    h(
-      'div',
-      { class: 'ovx-bar' },
-      h('h3', { text: '每天花费' }),
-      h('div', { class: 'ovx-tools' }, splitSwitch.root, modeSwitch.root),
-    ),
+    { class: 'ov-card cost-chart', attrs: { 'aria-label': '花费' }, hidden: true },
+    h('div', { class: 'ovx-bar' }, chartTitle, h('div', { class: 'ovx-tools' }, splitSwitch.root, modeSwitch.root)),
     h('div', { class: 'cost-chips-row' }, chips, alertKey),
     chart.root,
     empty,
@@ -366,6 +423,12 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
   const state = listState({ retry: () => void deps.run(() => load()), rows: 4 });
   const content = h('div', { class: 'ad-list-content' });
   root.replaceChildren(pageHead('消耗表', since, rangeSwitch.root, exportButton), state.node, content);
+  const dailyCard = h(
+    'section',
+    { class: 'ov-card ad-tip-bounds', attrs: { 'aria-label': '按天明细' } },
+    h('h3', { text: '按天明细' }),
+    daily.root,
+  );
   content.replaceChildren(
     tiles,
     chartCard,
@@ -374,13 +437,9 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
       { class: 'ov-card ad-tip-bounds', attrs: { 'aria-label': '按模型' } },
       h('h3', { text: '按模型' }),
       totals.root,
+      recentTotals.root,
     ),
-    h(
-      'section',
-      { class: 'ov-card ad-tip-bounds', attrs: { 'aria-label': '按天明细' } },
-      h('h3', { text: '按天明细' }),
-      daily.root,
-    ),
+    dailyCard,
   );
 
   // ---- the chart --------------------------------------------------------------------------------------------------------
@@ -390,7 +449,21 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
       return;
     }
     chartCard.hidden = false;
-    const built = spendSeries(spend, split);
+    const recentView = 'bucket' in spend ? spend : null,
+      dayView = 'bucket' in spend ? null : spend,
+      recent = recentView !== null;
+    const unit = !recentView ? '这一天' : recentView.bucket === 'minutes' ? '这 5 分钟' : '这一小时';
+    chartTitle.textContent = !recentView
+      ? '每天花费'
+      : recentView.bucket === 'minutes'
+        ? '每 5 分钟花费'
+        : '每小时花费';
+    // 未归类 days: a day before the per-type counters ran is drawn from what the ledger charged that day (all of it 未归类).
+    const ledgerByDay = new Map<string, number>();
+    for (const row of recent ? [] : (costs?.rows ?? []))
+      if (row.ledgerChargedMicros !== null)
+        ledgerByDay.set(row.day, (ledgerByDay.get(row.day) ?? 0) + row.ledgerChargedMicros);
+    const built = spendSeries(spend, split, (day) => ledgerByDay.get(day) ?? null);
     const known = built.series.some((s) => s.values.some((v) => v !== null));
     empty.hidden = known;
     chart.root.hidden = !known;
@@ -408,34 +481,35 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
         series,
         buckets: built.buckets,
         ticks: built.buckets
-          .map((bucket, index) => ({ index, label: bucket.slice(5) }))
+          .map((bucket, index) => ({ index, label: bucketTick(bucket) }))
           .filter((tick) => tick.index % step === 0 || tick.index === built.buckets.length - 1),
         axisLabel: dollarLabel,
         valueLabel: cents,
-        alert: spend.alertMicros === null ? null : toUsd(spend.alertMicros),
-        markers: priceMarkers(spend, built.buckets),
-        ariaLabel: '每天花费',
+        // The alert is a daily amount and the price changes are days: neither is drawn on the hours.
+        alert: dayView?.alertMicros == null ? null : toUsd(dayView.alertMicros),
+        markers: dayView ? priceMarkers(dayView, built.buckets) : [],
+        ariaLabel: chartTitle.textContent,
         // The hover is the day's breakdown at full precision: $0.071 204.
         tipLines: (i) => {
           const visible = series.filter((s) => s.on);
           const total = visible.reduce((a, s) => a + (s.values[i] ?? 0), 0);
           const known = visible.some((s) => s.values[i] != null);
           return [
-            `${built.buckets[i]} UTC${known ? ` · 合计 ${exactMoney(micros(total))}` : ''}`,
+            `${bucketText(built.buckets[i]!)} UTC${known ? ` · 合计 ${exactMoney(micros(total))}` : ''}`,
             ...(known
               ? series.map(
                   (s) =>
                     `${s.name}  ${s.values[i] == null ? '—' : exactMoney(micros(s.values[i]!))}${s.on ? '' : '（已隐藏）'}`,
                 )
-              : ['这一天没有按玩家类型的记录']),
+              : [`${unit}没有按玩家类型的记录`]),
           ];
         },
       },
       replay,
     );
     alertKey.hidden = !scale.alertShown;
-    if (scale.alertShown)
-      (alertKey.querySelector('span') as HTMLElement).textContent = dollarLabel(toUsd(spend.alertMicros!));
+    if (scale.alertShown && dayView)
+      (alertKey.querySelector('span') as HTMLElement).textContent = dollarLabel(toUsd(dayView.alertMicros!));
     chips.replaceChildren(
       ...built.series.map((s) => {
         const on = !off.has(s.id);
@@ -485,11 +559,17 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
     content.dataset.stale = 'true';
     content.hidden = costs === null;
     let view: CostsView;
-    let spent: Awaited<ReturnType<NonNullable<typeof deps.spend>>> | null;
+    let spent: SpendView | SpendRecentView | null;
+    const shown = range;
     try {
+      // The short ranges: the month tiles still come from the counters (read for 7 days); the chart and 按模型 from the calls.
       [view, spent] = await Promise.all([
-        deps.load(range),
-        deps.spend ? deps.spend(range).catch(() => null) : Promise.resolve(null),
+        deps.load(isRecent(shown) ? 7 : shown),
+        isRecent(shown)
+          ? deps.spendRecent!(shown)
+          : deps.spend
+            ? deps.spend(shown).catch(() => null)
+            : Promise.resolve(null),
       ]);
     } catch (caught) {
       if (deps.disposed()) return;
@@ -519,7 +599,7 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
           : `${exactMoney(m.costPerReplyMicros)} · ${exactCount(m.publishedReplies)} 条`,
       ),
       tile(
-        '账本扣的',
+        '实际扣费',
         m.ledgerChargedMicros === null ? '—' : dollars(m.ledgerChargedMicros),
         '',
         m.ledgerChargedMicros === null ? '这个月还没有账本记录' : exactMoney(m.ledgerChargedMicros),
@@ -540,6 +620,15 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
       }),
     );
     totals.setRows(aggregate(view.rows));
+    const recent = isRecent(shown);
+    totals.root.hidden = recent;
+    recentTotals.root.hidden = !recent;
+    dailyCard.hidden = recent;
+    recentTotals.setRows(
+      recent && spent && 'models' in spent
+        ? spent.models.map((m) => ({ ...m, key: `${m.provider}|${m.model}|${m.phase}` }))
+        : [],
+    );
     spend = spent;
     paintChart(true);
   }
@@ -553,6 +642,7 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
       tiles.replaceChildren();
       daily.setRows([]);
       totals.setRows([]);
+      recentTotals.setRows([]);
       spend = null;
       costs = null;
       chartCard.hidden = true;

@@ -15,7 +15,13 @@ import type {
   RenewPricesResult,
 } from '../../../packages/contracts/web-system.ts';
 import type { Clock } from '../../../packages/contracts/index.ts';
-import type { ChartView, CostsView, PlayerStatsView, SpendView } from '../../../packages/contracts/web-stats.ts';
+import type {
+  ChartView,
+  CostsView,
+  PlayerStatsView,
+  SpendRecentView,
+  SpendView,
+} from '../../../packages/contracts/web-stats.ts';
 import {
   cocreationPointsTablesExist,
   readCocreationPoints,
@@ -62,6 +68,8 @@ import {
   readOverviewStats,
   readPlayerStats,
   readSpend,
+  readSpendRecent,
+  parseRecentRange,
 } from './web-stats-admin.ts';
 
 type Auth = { cookie: unknown; csrf: unknown; origin: unknown };
@@ -207,6 +215,11 @@ export class WebSystemAdmin {
       parseRange(exactly(input, ['range']).range),
       this.ops?.alertDailySpendMicros?.() ?? null,
     );
+  }
+  /** 消耗表's short ranges (admin audit, D3): the last 1 / 12 / 24 / 48 hours of ledger charges. Read-only. */
+  spendRecent(auth: Auth, input: unknown): SpendRecentView {
+    this.actor(auth, 'stats');
+    return readSpendRecent(this.store, this.clock.now(), parseRecentRange(exactly(input, ['range']).range));
   }
   exportCosts(auth: Auth, input: unknown) {
     const actor = this.actor(auth, 'stats');

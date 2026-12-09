@@ -1650,8 +1650,13 @@ try {
     inbox: await dots('cocreation', '.cc-chip-row[aria-label="角色"] button', '', 'i', 15),
     // Named exception (Part 24b-7b): 按角色 is no longer a card of coloured rows but a position of the one table, which has no dots. The
     // colours of the characters on 总览 are read where they still are: the trend card's pie (图表类型 → 饼图), one row per character.
-    pie: await dots('overview', '.pie-row', 'span:not(.pie-figure)', 'i', 3, async () => {
-      await page.locator('[aria-label="图表类型"] button[data-seg="pie"]').click();
+    // Admin audit (named exception): 饼图 is gone; the same colours are read from the trend's 按角色 legend, one chip per character
+    // (the key `pie` is kept so the checks below read the same).
+    pie: await dots('overview', '.ovx-legend .ovx-chip.is-toggle', '.ovx-chip-name', 'i', 3, async () => {
+      await page
+        .locator('#admin-overview [aria-label="分组"] button', { hasText: /^按角色$/ })
+        .first()
+        .click();
       await wait(600);
     }),
   });

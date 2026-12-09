@@ -129,6 +129,7 @@ type Port = Pick<
   /** 总览's chart, 消耗表 by user type and 玩家统计's chat users (Part 22d / 24b-1): the owner or stats.read. Optional like the rest. */
   chart?: AccountAdminApi['chart'];
   spendByType?: AccountAdminApi['spendByType'];
+  spendRecent?: AccountAdminApi['spendRecent'];
   /** 邀请与额度 (the owner, or an administrator holding invites.manage). Optional: a page without them shows nothing on that page. */
   inviteBatches?: AccountAdminApi['inviteBatches'];
   inviteBatchDetail?: AccountAdminApi['inviteBatchDetail'];
@@ -1201,6 +1202,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
   const costs = costsView(q('#admin-costs'), {
     load: (range) => (port.costs ? port.costs(range) : unavailable()),
     spend: port.spendByType ? (range) => port.spendByType!(range) : undefined,
+    spendRecent: port.spendRecent ? (range) => port.spendRecent!(range) : undefined,
     makeExport,
     run,
     disposed: () => disposed,

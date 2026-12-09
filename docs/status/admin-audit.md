@@ -220,3 +220,37 @@ No server change except read-only routes (`stats/chart-recent`, `cocreation/hand
   the 导出 region where it waited for a dialog. The import section keeps the drawer's 关闭 in its head (添加 and 编辑 have 取消).
 - Also fixed here: on 预演 the writer checkboxes' hidden labels (「新+档案+梗」, for screen readers) spilled past the 32 px toggle and
   failed the button-text audit (24b7f) since Phase 5; their glyphs are now zero-size, still read out.
+
+## Phase 9 — 总览 and 消耗表: ranges and charts
+
+- Ranges (owner decision D3) on both pages: 1小时 · 12小时 · 24小时 · 48小时 · 7天 · 30天 · 90天.
+  - 12 / 24 / 48 小时 read the hourly counters (kept 48 hours).
+  - 1小时 is twelve 5-minute buckets, read live from the replies themselves (`readLastHour`, web_operations by admission time).
+  - 消耗表's hours read the settled provider calls (`readSpendRecent`, web_provider_attempts by settle time, the time the spend
+    counters use) through a new read-only route `stats/spend-recent` (stats.read).
+  - Caveat the owner accepted: these short windows read live rows, so a player deleted inside the window drops out of them. The
+    daily counters behind 7 / 30 / 90 天 never change. The module comment of web-stats-admin.ts names both reads as the exceptions.
+  - No migration, no write. `stats/spend-recent` and Phase 7's `cocreation/handled` are now in the read-only POST allowlist
+    (web-admin-read.ts), so they count against the read budget. The client transport (invite-admin-api.ts) was not touched.
+- 总览:
+  - 饼图 is gone (a share of a summed whole misled for people). `ui/pie-chart.ts` is deleted (nothing else used it).
+  - 回复 × 全部 draws 成功 only. 失败 is a rate: a 「失败率」 chip in the legend (counts on its hover) and a line on each bucket's hover.
+  - 「其他」 starts hidden in 按角色 / 按模型; its chip turns it on. Switching the metric or the split hides it again.
+  - 本月花费 is dollars with ¥ under it, as on 消耗表. `OverviewStats.monthListCostMicros` was added to the read-only overview read; it
+    is optional, so an older server still shows the ¥ tile.
+  - 活跃 and 按模型 are off on every hour range, with their reasons.
+  - The 统计表 lists today and yesterday on the hours (48 小时: the day before too).
+- 消耗表:
+  - 账本扣 / 账本扣的 → 「实际扣费」.
+  - Providers are named as the rest of the console names them (DeepSeek, Fish).
+  - A day before the per-type counters ran is drawn as 未归类 from what the ledger charged that day, instead of a gap.
+  - On the hours the chart is 「每小时花费」 / 「每 5 分钟花费」. 按模型 shows calls and 实际扣费 of the window, 按天明细 steps aside, and
+    the alert line and the price markers (both daily) are not drawn. The month tiles stay.
+- Tests:
+  - New: web-stats-audit-d3 (server: 1h buckets and distinct players, 12 / 48 hours, spend-recent adds up to the ledger,
+    gating, the read-only allowlist) and admin-audit-charts (client).
+  - Named exceptions:
+    - web-stats-24b7e (the pinned range list);
+    - admin-24b7d / console-24b6 / stats-views-22c (24H → 24小时, no 饼图, provider names, 实际扣费);
+    - checks 24b7d (the combinations loop: 1小时 and 24小时, no pie), 24b7f (section E: no pie for any metric) and 24b6 (the
+      character colours are read from the 按角色 legend, which gained a `.ovx-chip-name` span, instead of the pie).
