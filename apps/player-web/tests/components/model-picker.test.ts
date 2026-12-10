@@ -4,13 +4,14 @@
 // "切换回复模型 · 约 N 点/条" is unchanged.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { LiveBinding } from '../../src/features/prototype/provider-binding.ts';
 import { backupNote, modelCopy, modelFooterNote, openModelPicker } from '../../src/features/prototype/model-picker.ts';
 import { ProviderApi, type AccountInfo } from '../../src/services/provider-api.ts';
 import { PLAYER_MODELS, parseModelChoice, type ModelChoiceInfo } from '../../../../packages/contracts/player-models.ts';
 import type { BillingPage } from '../../../../packages/contracts/player-billing.ts';
 import { GUIDE_KEY, resetChatGuide } from '../../src/features/cocreation/chat-guide.ts';
-import { billingRow } from '../../src/features/account/billing-sheet.ts';
+import { billingRow, openBillingSheet } from '../../src/features/account/billing-sheet.ts';
 import { syntheticProviderBootstrap, parseWebProviderBootstrap } from '../../../../packages/contracts/web-provider.ts';
 import { FakeElement, flush, installFakeDom } from './fake-dom.ts';
 
@@ -591,6 +592,33 @@ test('消费记录: top account menu entry opens the page with balance, this mon
   assert.ok(!sheet.textContent.includes('只显示最近 90 天')); // Part 31b (named exception): the note is gone
   assert.equal(sheet.querySelector('.bl-pager')!.hidden, true, 'one page: no pager');
   assert.doesNotMatch(sheet.textContent, /\$|美元|元|principal|operation/);
+});
+
+test('消费记录 rows carry one literal class per kind, and the credit kinds are the ones the stylesheet colours green', async (t) => {
+  const doc = installFakeDom(t);
+  const at = Date.UTC(2026, 9, 14, 4, 5);
+  const credits = ['bonus', 'grant', 'daily_refill', 'reset', 'cocreation_note', 'cocreation_adopted'] as const;
+  const items: BillingPage['items'] = [
+    { kind: 'reply', at, characterId: 'wei-guagua', model: 'deepseek', voice: true, points: 12, free: false },
+    { kind: 'pending', at, characterId: 'wei-guagua', model: 'deepseek', points: 12, free: false },
+    { kind: 'failed', at, characterId: 'wei-guagua', refunded: 0, free: false },
+    { kind: 'trial', at, characterId: 'wei-guagua', model: 'deepseek' },
+    ...credits.map((kind) => ({ kind, at, points: 5 })),
+  ];
+  openBillingSheet({
+    api: { billing: async () => billingData({ items }) },
+    name: () => '瓜瓜',
+    mount: doc.body as unknown as HTMLElement,
+  });
+  await flush();
+  const rows = doc.body.querySelectorAll('.bl-row');
+  assert.equal(rows.length, items.length);
+  items.forEach((item, index) => {
+    assert.equal(rows[index]!.className, `bl-row is-${item.kind}`);
+  });
+  const source = readFileSync(new URL('../../src/styles/main.css', import.meta.url), 'utf8');
+  for (const kind of credits)
+    assert.ok(source.includes(`.bl-row.is-${kind}::before`), `${kind}: the stylesheet has a rule for this class`);
 });
 
 test('消费记录 rows: free replies say 不计点, no-voice says 无语音, paging goes through the API, failures offer a retry', async (t) => {
