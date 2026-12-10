@@ -1,4 +1,5 @@
 import type { BusinessStore } from '../platform/store-contract.ts';
+import { noteUnknownCode } from '../admin/web-unknown-calls.ts';
 
 /**
  * Part 54: an UNKNOWN provider call keeps its MONEY (held_micros stays held until the owner checks the bill) but it does not keep
@@ -75,4 +76,39 @@ export function healLegacyUnknownTickets(store: BusinessStore): number {
       );
   }
   return rows.length;
+}
+
+/**
+ * Part 66b: a PROVIDER call left `sent` by a reply that has already ended. Before 66b, a reply ended by a restart mid-call marked
+ * only its external row UNKNOWN; the provider ledger's row stayed `sent` for ever, its money held and missing from 未确认的调用.
+ * Each such row becomes UNKNOWN once (money still held, never retried), with its reason for the owner. Cheap: the `sent` rows are
+ * read through web_cost66_attempts_state (only calls in flight, a handful) and joined by primary key. Returns how many changed.
+ */
+export function healEndedSentCalls(store: BusinessStore, now: number): number {
+  if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_attempts'")) return 0;
+  const rows = store.all<{ operation_id: string; phase: string; ordinal: number }>(
+    `SELECT a.operation_id,a.phase,a.ordinal FROM web_provider_attempts a JOIN web_operations o ON o.id=a.operation_id
+    WHERE a.state='sent' AND o.status IN ('published','cancelled','failed') LIMIT 100`,
+  );
+  let changed = 0;
+  for (const row of rows)
+    store.transaction(() => {
+      if (
+        store.run(
+          "UPDATE web_provider_attempts SET state='unknown' WHERE operation_id=? AND phase=? AND ordinal=? AND state='sent'",
+          row.operation_id,
+          row.phase,
+          row.ordinal,
+        ).changes === 1
+      ) {
+        noteUnknownCode(
+          store,
+          { operationId: row.operation_id, phase: row.phase, ordinal: row.ordinal },
+          'WEB_REPLY_ENDED_UNCONFIRMED',
+          now,
+        );
+        changed++;
+      }
+    });
+  return changed;
 }

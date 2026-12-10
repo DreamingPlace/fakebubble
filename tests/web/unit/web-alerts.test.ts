@@ -6,6 +6,7 @@ import {
   HOUR_MS,
   WebAlerts,
   memoryAlertState,
+  recordAlarmStuck,
   type AlertBudgetRow,
 } from '../../../apps/server/cloudflare/web-alerts.ts';
 import { ALERT_DEFAULTS, webPublicFromEnv, type WebAlertConfig } from '../../../config/web-public.ts';
@@ -302,4 +303,102 @@ test('price-expiry alert: fires under 7 days (and when already expired), once pe
   const sent = (await g.alerts.check()).sent;
   assert.deepEqual(sent.sort(), ['digest', 'price-expiry'], 'an already expired price alerts too');
   assert.match(g.mails.find((m) => m.subject.includes('日报'))!.text, /最早的价格到期：UTC 2026-10-10/);
+});
+
+/** Part 66b: the same fixture with the retention ledger's held count wired in (production: business.ts). */
+function heldFixture() {
+  const f = fixture({ digestHourUtc: 23 });
+  const held = { value: 0 };
+  const store = {
+    get: (sql: string, ...args: never[]) => f.db.prepare(sql).get(...args),
+    all: (sql: string, ...args: never[]) => f.db.prepare(sql).all(...args),
+  };
+  const alerts = new WebAlerts({
+    store: store as never,
+    clock: { now: () => f.now() },
+    config: { ...config, digestHourUtc: 23 },
+    mail: { send: async (message) => void f.mails.push(message) },
+    state: f.state,
+    budget: async () => [],
+    emailDailyCap: 200,
+    retentionHeld: async () => held.value,
+  });
+  return { ...f, alerts, held };
+}
+
+test('66b purge-held: one mail per newly held guest (a high-water mark), none while the count stands or falls', async () => {
+  const f = heldFixture();
+  assert.deepEqual(
+    (await f.alerts.check()).sent.filter((type) => type !== 'digest'),
+    [],
+    'nothing held',
+  );
+  f.held.value = 1;
+  f.advance(HOUR_MS);
+  assert.deepEqual(
+    (await f.alerts.check()).sent.filter((type) => type !== 'digest'),
+    ['purge-held'],
+  );
+  const mail = f.mails.at(-1)!;
+  quiet(mail);
+  assert.match(mail.subject, /无法清除/);
+  assert.match(mail.text, /1 位/);
+  for (let hour = 0; hour < 30; hour++) {
+    f.advance(HOUR_MS);
+    assert.deepEqual(
+      (await f.alerts.check()).sent.filter((type) => type !== 'digest'),
+      [],
+      `the same guest held, hour ${hour}: no repeat`,
+    );
+  }
+  f.held.value = 0; // the owner's 重试清除 purged it
+  f.advance(HOUR_MS);
+  assert.deepEqual(
+    (await f.alerts.check()).sent.filter((type) => type !== 'digest'),
+    [],
+  );
+  f.held.value = 1; // a new one
+  f.advance(HOUR_MS);
+  assert.deepEqual(
+    (await f.alerts.check()).sent.filter((type) => type !== 'digest'),
+    ['purge-held'],
+  );
+});
+
+test('66b alarm-stuck: the no-progress guard mails once per source per UTC day, naming only the fixed source', async () => {
+  const f = heldFixture();
+  await recordAlarmStuck(f.state, 'retention', f.now());
+  await recordAlarmStuck(f.state, 'deletion,turns', f.now());
+  await recordAlarmStuck(f.state, 'not a source; DROP', f.now()); // never a free text: ignored
+  const first = await f.alerts.check();
+  assert.deepEqual(
+    first.sent.filter((type) => type !== 'digest'),
+    ['alarm-stuck', 'alarm-stuck'],
+  );
+  for (const mail of f.mails) quiet(mail); // (the daily digest, if any, is quiet too)
+  assert.ok(f.mails.some((mail) => mail.text.includes('来源：retention')));
+  assert.ok(f.mails.some((mail) => mail.text.includes('来源：deletion,turns')));
+  // The guard engages again the same day: no second mail.
+  for (let hour = 0; hour < 10; hour++) {
+    f.advance(HOUR_MS);
+    await recordAlarmStuck(f.state, 'retention', f.now());
+    assert.deepEqual(
+      (await f.alerts.check()).sent.filter((type) => type !== 'digest'),
+      [],
+      `hour ${hour}`,
+    );
+  }
+  // The next UTC day it is mailed again (once), and only if it engaged within the last day.
+  f.advance(14 * HOUR_MS);
+  await recordAlarmStuck(f.state, 'retention', f.now());
+  assert.deepEqual(
+    (await f.alerts.check()).sent.filter((type) => type !== 'digest'),
+    ['alarm-stuck'],
+  );
+  f.advance(2 * 24 * HOUR_MS);
+  assert.deepEqual(
+    (await f.alerts.check()).sent.filter((type) => type !== 'digest'),
+    [],
+    'not engaged for a day: nothing',
+  );
 });

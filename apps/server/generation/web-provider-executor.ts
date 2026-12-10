@@ -15,7 +15,7 @@ import { WebProviderOffline } from './web-provider-offline.ts';
 import { INDEX_IDLE_MS, type IndexBatch, type QueryClaim } from './web-embed-ledger.ts';
 import type { QueryVector } from './web-embed-runner.ts';
 import { logWebReply } from './web-reply-telemetry.ts';
-import { healLegacyUnknownTickets } from '../budget/web-external-tickets.ts';
+import { healEndedSentCalls, healLegacyUnknownTickets } from '../budget/web-external-tickets.ts';
 
 /** Separate schema113 scheduler. No synthetic output, default budget or footer is installed. */
 export class WebProviderExecutor {
@@ -56,16 +56,18 @@ export class WebProviderExecutor {
   private readonly launches = new Map<string, () => Promise<void>>();
   lastError: string | null = null;
   /**
-   * Part 66: operations whose end (expiry, an UNKNOWN reply's end) was refused. Before, such an operation was tried again on every
-   * pass and its due time stayed in the past, so the alarm ran every second for ever; and 16 such operations at the head of the
-   * list hid every other expiry behind them. Now they share ONE retry round: 30 s after a pass in which an end was refused,
-   * doubling at each refused round, at most 10 min (however many there are, they cost one alarm run per round). Until then each
-   * has a real future due time (webProviderNextDue) and the pass skips it. An end that succeeds leaves the set; an empty set
-   * resets the round. In memory: a restart tries each once more, at most.
+   * Part 66: operations whose end (expiry, an UNKNOWN reply's end) was refused. Part 66b: a refused end is no longer retried as is.
+   * The reply is ended once, as failed, by WebDispatchLedger.forceEnd (UNKNOWN attempts untouched and held, never retried; counters
+   * given back where they are still counted), and ONE event names the refusal and what was out of step (fixed labels, no id). Only
+   * when that forced end itself cannot run (the coordinator lease was lost in between, a storage error) does the operation wait,
+   * with a stated reason (`lastError`) and a real future due time: ONE shared retry round, 30 s after such a pass, doubling to at
+   * most 10 min (webProviderNextDue); the pass skips it until then. In memory: a restart tries each once more, at most.
    */
   private readonly refused = new Set<string>();
   private readonly refusedRound = { count: 0, until: 0 };
   private refusedThisPass = false;
+  /** Part 66b: replies ended by forceEnd since this object started, by refusal code (operators and tests; no id). */
+  readonly forcedEnds = new Map<string, number>();
   /** When this operation's end may be tried again (0 = now). */
   retryAt(operationId: string) {
     return this.refused.has(operationId) ? this.refusedRound.until : 0;
@@ -74,7 +76,20 @@ export class WebProviderExecutor {
     const ids = this.refusedRound.until > this.clock.now() ? [...this.refused].slice(0, 200) : [];
     return { sql: ids.length ? `AND id NOT IN (${ids.map(() => '?').join(',')})` : '', ids };
   }
-  private endRefused(operationId: string, error: unknown) {
+  private endRefused(lease: WebCoordinatorLease, operationId: string, error: unknown) {
+    const refusal = error instanceof DomainError ? error.code : 'INTERNAL_ERROR';
+    try {
+      const forced = this.ledger.forceEnd(lease, operationId);
+      this.endDone(operationId);
+      if (forced.ended) {
+        this.forcedEnds.set(refusal, (this.forcedEnds.get(refusal) ?? 0) + 1);
+        this.unreported.add(operationId);
+        console.error(JSON.stringify({ event: 'web_reply_end_forced', refusal, drift: forced.drift }));
+      }
+      return;
+    } catch (forceError) {
+      error = forceError;
+    }
     this.refused.add(operationId);
     if (this.refused.size > 1_000) this.refused.delete(this.refused.values().next().value!);
     if (!this.refusedThisPass) {
@@ -464,6 +479,8 @@ export class WebProviderExecutor {
     // 'unknown' reply still holds its player's slot until its deadline: free the first and end the second now.
     try {
       healLegacyUnknownTickets(this.store);
+      // Part 66b: a provider call a restart left `sent` after its reply ended becomes UNKNOWN, visible in 未确认的调用.
+      healEndedSentCalls(this.store, this.clock.now());
     } catch (error) {
       this.error(error);
     }
@@ -477,7 +494,7 @@ export class WebProviderExecutor {
         this.ledger.terminate(lease, fence, fence.principalId, 'failed', 'unconfirmed');
         this.endDone(row.id);
       } catch (error) {
-        this.endRefused(row.id, error);
+        this.endRefused(lease, row.id, error);
       }
     }
     for (const row of this.store.all<{ id: string; status: string }>(
@@ -543,7 +560,7 @@ export class WebProviderExecutor {
         // An UNKNOWN reply was reported when it became unknown; its expiry is the same reply, not a second one.
         if (row.status !== 'unknown') this.unreported.add(row.id);
       } catch (error) {
-        this.endRefused(row.id, error);
+        this.endRefused(lease, row.id, error);
       }
     }
     this.embedPass();

@@ -50,12 +50,3 @@ export interface ProviderMeter {
 export interface ProviderDeclaration {
   readonly providerCalls?: 'external' | 'fixture';
 }
-
-/** The existing local ledger remains synchronous; transports accept both variants and must await every hook. */
-export interface SynchronousProviderReservation extends ProviderReservation {
-  start(stage: ProviderStage, requestHash?: string, requestBytes?: number): ProviderCallObserver;
-  close(): void;
-}
-export interface SynchronousProviderMeter extends ProviderMeter {
-  reserve(calls: ProviderCallSpec[]): SynchronousProviderReservation;
-}

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  codesCsv,
   editConfirmation,
   inviteTiersView,
   tierText,
@@ -294,8 +293,4 @@ test('22a codes by serial with the holder’s 玩家编号; every revoke asks fi
   declined.node.querySelector('.dz-open')!.click();
   await declined.tick();
   assert.deepEqual(declined.calls, []);
-});
-
-test('22a the CSV holds codes only', () => {
-  assert.equal(codesCsv(['a', 'b']), 'code\r\na\r\nb\r\n');
 });

@@ -142,7 +142,13 @@ const status = (over: Partial<SystemStatusView> = {}): SystemStatusView => ({
   ...over,
 });
 
-function mountSystem(t: test.TestContext, shown: SystemStatusView, o: { owner?: boolean; confirm?: boolean } = {}) {
+function mountSystem(
+  t: test.TestContext,
+  shown: SystemStatusView,
+  o: { owner?: boolean; confirm?: boolean } = {},
+  /** Part 66b: the optional owner actions (absent in every earlier test, as on an older Worker). */
+  extra: Partial<Parameters<typeof systemView>[1]> = {},
+) {
   const doc = installFakeDom(t);
   const root = doc.createElement('div') as unknown as HTMLElement;
   const node = root as unknown as FakeElement;
@@ -202,6 +208,7 @@ function mountSystem(t: test.TestContext, shown: SystemStatusView, o: { owner?: 
     toast: () => {},
     newRequestId: () => `request-${++ids}`,
     disposed: () => false,
+    ...extra,
   });
   return { api, node, calls, confirms, loads: () => loads };
 }
@@ -630,4 +637,85 @@ test('系统状态 清理: each failing principal shows phase / sub / errorName 
   );
   await none.api.load();
   assert.ok(!none.node.textContent.includes('messageShape'), 'no failure table when nothing is failing');
+});
+
+test("66b 系统状态 清理: 无法清除 is counted and marked per row, the last 完整性检查 is shown; both actions are the owner's", async (t) => {
+  const shown = status({
+    retention: {
+      failing: 0,
+      held: 1,
+      oldestAgeBucket: '>30d',
+      lastSuccessAt: null,
+      purging: 1,
+      oldestPurgingMinutes: 9,
+      failures: [
+        {
+          code: 'WEB_RETENTION_FAILED',
+          phase: 'clearDatabase',
+          sub: 'messages',
+          errorName: 'Error',
+          messageShape: 'boom <tok>',
+          count: 1,
+          held: true,
+        },
+      ],
+    },
+    integrity: {
+      kind: 'deploy',
+      version: 'abc123',
+      checkedAt: NOW - 3_600_000,
+      violations: 2,
+      tables: [{ table: 'web_provider_attempts', rows: 2 }],
+    },
+  });
+  const calls: unknown[][] = [];
+  const f = mountSystem(
+    t,
+    shown,
+    {},
+    {
+      integrityCheck: async (requestId) => {
+        calls.push(['integrity', requestId]);
+        return { kind: 'operator', version: 'abc123', checkedAt: NOW, violations: 0, tables: [] };
+      },
+      retryHeldPurges: async () => {
+        calls.push(['retry']);
+        return { released: 1 };
+      },
+    },
+  );
+  await f.api.load();
+  const text = f.node.textContent;
+  assert.match(text, /无法清除1 位/);
+  assert.match(text, /部署时/);
+  assert.match(text, /2 行（web_provider_attempts）/);
+  const cells = f.node.querySelectorAll('td').map((td) => td.textContent);
+  assert.ok(cells.includes('无法清除'), 'the held row is marked instead of a retry count');
+  const check = f.node.querySelector('#system-integrity-check')!;
+  const retry = f.node.querySelector('#system-retry-purge')!;
+  assert.ok(check && retry);
+  check.dispatchEvent({ type: 'click' } as never);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  f.node.querySelector('#system-retry-purge')!.dispatchEvent({ type: 'click' } as never);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(calls, [['integrity', 'request-1'], ['retry']]);
+  assert.ok(f.confirms.some((c) => c.title === '确认完整性检查'));
+  assert.ok(f.confirms.some((c) => c.title === '确认重试清除'));
+  // never an id, an email or a version string other than the commit on this card
+  assert.ok(!/@|principal-/.test(text));
+
+  const reader = mountSystem(
+    t,
+    shown,
+    { owner: false },
+    { integrityCheck: async () => assert.fail(), retryHeldPurges: async () => assert.fail() },
+  );
+  await reader.api.load();
+  assert.equal(
+    reader.node.querySelector('#system-integrity-check'),
+    null,
+    'system.read sees the result, not the buttons',
+  );
+  assert.equal(reader.node.querySelector('#system-retry-purge'), null);
+  assert.match(reader.node.textContent, /无法清除1 位/);
 });

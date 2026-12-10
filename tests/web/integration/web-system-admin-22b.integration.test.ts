@@ -449,6 +449,8 @@ test('status: prices (in force, covered until, within 60 days), budget policy, U
   assert.deepEqual(Object.keys(status).sort(), [
     'budget',
     'flags',
+    // Part 66b (named exception: the view gained a section): the last full foreign-key check (counts and table names only).
+    'integrity',
     'metrics',
     'now',
     'prices',

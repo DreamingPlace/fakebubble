@@ -25,6 +25,8 @@ export const ALERT_TYPES = [
   'email-cap',
   'validation-rate',
   'price-expiry',
+  'purge-held',
+  'alarm-stuck',
 ] as const;
 export type AlertType = (typeof ALERT_TYPES)[number];
 
@@ -63,6 +65,16 @@ export interface WebAlertsDeps {
   emailDailyCap: number | null;
   /** Called with a coarse event name only (never content) when something could not be evaluated or sent. */
   report?: (event: string) => void;
+  /** Part 66b: how many guests are held as 无法清除 now (the retention ledger). Absent: no such alert. */
+  retentionHeld?: () => Promise<number>;
+}
+/**
+ * Part 66b: the business alarm's no-progress guard (queue-alarm.ts) engaged for a source: recorded here (the fixed source name and
+ * when), and mailed by the next hourly check, at most once per source per UTC day. The guard is only a safety net: every known
+ * source reaches "nothing due" on its own, so this mail means a new kind of stuck item that needs a fix.
+ */
+export async function recordAlarmStuck(state: AlertState, source: string, now: number) {
+  if (/^[a-z0-9_,-]{1,200}$/.test(source)) await state.put(`stuck:${source}`, now);
 }
 
 /** In-memory state: tests, and the local server which has no Durable Object. */
@@ -214,6 +226,8 @@ export class WebAlerts {
       'email-cap': '验证邮件已达当日上限',
       'validation-rate': '回复失败率偏高',
       'price-expiry': '供应商价格即将到期',
+      'purge-held': '有玩家数据无法清除',
+      'alarm-stuck': '后台任务没有进展',
     };
 
     await attempt('errors', async () => {
@@ -293,6 +307,38 @@ export class WebAlerts {
         : null;
     });
 
+    // Part 66b: a guest newly held as 无法清除 (a high-water mark like the unknown calls: one mail per new hold, not per hour).
+    await attempt('purge-held', async () => {
+      if (!this.d.retentionHeld) return null;
+      const held = await this.d.retentionHeld();
+      const seen = number(await this.d.state.get('held:count')) ?? 0;
+      if (held < seen) await this.d.state.put('held:count', held);
+      return held > seen
+        ? {
+            text: `有 ${held} 位过期访客的数据无法自动清除（这是隐私问题：本应删除的数据还在）。系统不会反复重试；请在 系统状态 · 清理 查看原因，修复后点“重试清除”，新版本部署后也会自动重试一次。`,
+            commit: () => this.d.state.put('held:count', held),
+          }
+        : null;
+    });
+    // Part 66b: the alarm's no-progress guard, once per source per UTC day (its own claim; the 6-hour type window is not used).
+    try {
+      for (const [key, value] of await this.d.state.list('stuck:')) {
+        const at = number(value);
+        if (at === null || now - at >= DAY_MS || at > now) continue;
+        const source = key.slice('stuck:'.length);
+        if (!(await this.claim(`sent:alarm-stuck:${source}:${day}`, now, DAY_MS))) continue;
+        if (
+          await this.deliver(
+            `Burbur 告警 · ${label['alarm-stuck']}`,
+            `后台定时任务里有一项反复到期却没有任何进展（来源：${source}）。系统已自动放慢它的重试，但这说明有一类卡住的数据还没有专门处理，请把这封邮件转给开发者。`,
+          )
+        )
+          sent.push('alarm-stuck');
+      }
+    } catch {
+      this.d.report?.('alert_evaluate_failed:alarm-stuck');
+    }
+
     // The daily digest: once per UTC day, at or after the configured hour.
     if (new Date(now).getUTCHours() >= c.digestHourUtc) {
       try {
@@ -347,6 +393,12 @@ export class WebAlerts {
     const digests = [...(await this.d.state.list('digest:'))]
       .map(([key]) => key)
       .filter((key) => Date.parse(`${key.slice(7)}T00:00:00.000Z`) < now - 3 * 24 * HOUR_MS);
-    await this.d.state.delete([...old, ...digests]);
+    const stuck = [...(await this.d.state.list('stuck:'))]
+      .filter(([, value]) => (number(value) ?? 0) < now - 2 * DAY_MS)
+      .map(([key]) => key);
+    const claims = [...(await this.d.state.list('sent:alarm-stuck:'))]
+      .filter(([, value]) => (number(value) ?? 0) < now - 2 * DAY_MS)
+      .map(([key]) => key);
+    await this.d.state.delete([...old, ...digests, ...stuck, ...claims]);
   }
 }

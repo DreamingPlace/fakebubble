@@ -1,5 +1,6 @@
 import { inspectErrorCode } from '../cloudflare/web-inspect.ts';
 import { WEB_BUILD_COMMIT } from '../../../config/web-build.ts';
+import { lastForeignKeyCheck } from '../budget/web-cost66b-schema.ts';
 import { PRICE_RENEWAL_DUE_MS } from '../generation/web-provider-configuration.ts';
 import { purgeDiagnostics } from '../identity/web-player-purge.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
@@ -46,6 +47,8 @@ export interface WebSystemSources {
   budget(): Promise<unknown>;
   retention(): Promise<{
     failing: number;
+    /** Part 66b: guests held as 无法清除. */
+    held?: number;
     oldestAgeBucket: '<1d' | '1-7d' | '7-30d' | '>30d' | null;
     lastSuccessAt: number | null;
     failures?: SystemRetentionFailure[];
@@ -144,7 +147,7 @@ async function retentionOf(
   const purge = purgeDiagnostics(store, now);
   return {
     ...health,
-    failures: (health.failures ?? []).map(({ code, phase, sub, errorName, messageShape, table, count }) => ({
+    failures: (health.failures ?? []).map(({ code, phase, sub, errorName, messageShape, table, count, held }) => ({
       code,
       phase,
       sub,
@@ -152,6 +155,7 @@ async function retentionOf(
       messageShape,
       ...(table ? { table } : {}),
       count,
+      ...(held ? { held } : {}),
     })),
     purging: purge.purging,
     oldestPurgingMinutes: purge.oldestPurgingMinutes,
@@ -165,7 +169,11 @@ export async function systemWarnings(
 ): Promise<SystemWarnings> {
   return {
     priceExpiring: priceRows(store, now).filter((row) => row.expiring).length,
-    retentionFailing: (sources ? await bounded(sources.retention()).catch(() => null) : null)?.failing ?? 0,
+    // Part 66b: a guest held as 无法清除 is a failed purge too (it is only no longer retried by the alarm).
+    retentionFailing: await (async () => {
+      const retention = sources ? await bounded(sources.retention()).catch(() => null) : null;
+      return (retention?.failing ?? 0) + (retention?.held ?? 0);
+    })(),
     unknownNew: unknownNew(store, now),
   };
 }
@@ -222,6 +230,8 @@ export async function readSystemStatus(
     budget,
     unknown: unknownKinds(store, now),
     retention: await retentionOf(store, sources, now),
+    // Part 66b: the last full foreign-key check (once per deploy, or the owner's), counts and table names only.
+    integrity: lastForeignKeyCheck(store),
     metrics: extras.metrics,
     security: { turnstile: flags?.turnstile ?? false, ...extras.security },
     ...(extras.shares ? { shares: extras.shares } : {}),
@@ -229,7 +239,6 @@ export async function readSystemStatus(
     warnings: await systemWarnings(store, now, sources),
   };
 }
-export type SystemStatusView = Awaited<ReturnType<typeof readSystemStatus>>;
 
 /** 概览: today (UTC) from the operations table and the usage aggregates, plus the warnings. No new data model. */
 export async function readOverview(
