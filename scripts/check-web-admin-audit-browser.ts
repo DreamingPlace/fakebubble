@@ -8,7 +8,7 @@ import { ADMIN_AUDIT_RULES, type AuditOut } from './admin-audit-rules.ts';
  * Admin audit (offline provider only; nothing reaches a provider). The rules the audit of the admin console added to
  * docs/ADMIN_LAYOUT.md (§1, §13, §13b, §14, §15) and docs/ADMIN_COPY.md (placeholders), measured in a real browser on every page, every
  * 角色工作台 tab (a character that was never published and one with versions), at rest and with every fold open, at 1280×800 and 1440×900:
- *   primary · placeholder · hscroll · switches · boxes · dialogs   — see scripts/admin-audit-rules.ts for what each one measures;
+ *   primary · placeholder · hscroll · switches · boxes · dialogs · nesting · rows · tablerows · fill— see scripts/admin-audit-rules.ts for what each one measures;
  *   T.  a growing box, typed into, grows with its text and stops at 10 lines, then scrolls inside itself (the page does not jump);
  *   S.  no admin source opens a drawer or a dialog except the named ones (24m's leave dialog; 关系与故事's 版本 menu is a popover).
  *

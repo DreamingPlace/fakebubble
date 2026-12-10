@@ -125,3 +125,17 @@ is still reading or after a failed read.
 Everything that appears, disappears or moves animates (a fold, an inline panel, a handled item leaving its card, a row added or removed, a tab's
 content): 120–200 ms, opacity and height or a short slide, with the console's tokens (`--ad-t-open`, `--ad-t-slide`). Under
 `prefers-reduced-motion: reduce` nothing moves: the change is immediate.
+
+## 18. Lines, rows and cards line up (admin audit, round 3)
+- **A form is one grid.** A form's fields sit on a six-column grid (`repeat(6, minmax(0, 1fr))`, 16 px gaps): the label on top, every box
+  40 px high and exactly as wide as the columns it spans (no `data-w` cap inside the grid), the button in the same row as the last field
+  (26 px down, on the boxes' line), helpers and counters under their box, units inside the box. 积分发放, 共创积分, 邀请与额度 and
+  网络梗's 添加词条 / 编辑 use it.
+- **Controls on one line share it.** Their middles are within 2 px; the fields and text buttons on it are one height (an icon, a star row
+  or a drag handle is only centred on the line). A toolbar's filter names sit beside their boxes, so the title, the filters and 导出 are one
+  40 px row.
+- **A table's rows are one height.** A cell that could grow (a meaning, tags) is cut to its line count instead: two lines with the end
+  of the second fading (no ellipsis, §24b-3), one line of tags with 「+n」; the whole text is on hover and in the editor.
+- **A table fills its card.** Its edges are the card's inner edges or its padding; a card that folds a whole table has no fold indent;
+  a panel that opens in a table stays inside it; the filter bar above a table ends on the table's right edge.
+- `check:web:admin-audit` measures these (`rows`, `tablerows`, `fill` in `scripts/admin-audit-rules.ts`) at 1280 and 1440, folded and open.

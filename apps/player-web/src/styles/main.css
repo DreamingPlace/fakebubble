@@ -19021,6 +19021,13 @@ button:not(
   padding: 0;
   border-left: 0;
 }
+/* round 3: a card that folds a whole table (审核对比) has no indent and no hairline either: the table takes the card's width */
+.account-admin-page.admin-shell:is(.admin-shell, #ad-layout)
+details.pw-review-section:has(> summary.dc)::details-content {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
 /* a table row that opens below: its detail starts under the row's text and joins the tinted row without a gap */
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .ot-detail {
   margin: 0 var(--ad-sp-5) var(--ad-sp-4) calc(20px + 20px + var(--ad-sp-3));
@@ -20420,6 +20427,105 @@ button:not(
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-form-actions > button {
   height: 40px;
   padding: 0 20px;
+}
+
+/* ---- round 3 · controls that share a row share its height and its line ---- */
+/* the danger zone: the hold button sits on the line of the name box beside it */
+.account-admin-page:is(.admin-shell, #ad-layout) .dz-body > button.dz-go {
+  align-self: end;
+}
+/* toolbars (测试对话, 语音反馈): each filter's name sits beside its box, so the title, the filters and 导出 are one 40px row */
+.account-admin-page:is(.admin-shell, #ad-layout) .admin-bar[role="toolbar"] {
+  align-items: center;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .admin-bar[role="toolbar"] > .admin-filter {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .admin-bar[role="toolbar"] > .admin-filter > span {
+  color: var(--ad-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .admin-bar[role="toolbar"] > .admin-filter > :is(select, input) {
+  height: 40px;
+  margin: 0;
+}
+/* 共创收件箱: the status chips and 只看星标 are as tall as the search box they share a row with */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-filter-row {
+  align-items: center;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-filter-row .cc-filter-chip {
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 14px;
+}
+/* 关系与故事: 版本 is as tall as 发布 beside it */
+.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) button.cs-versions-btn.cs-quiet {
+  height: 40px;
+  min-height: 40px;
+}
+
+/* ---- round 3 · 欢迎内容: a line's handle, number, words, share and × sit on the words' first line (the words grow downwards) ---- */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wl .wl-row {
+  align-items: start;
+}
+.account-admin-page:is(.admin-shell, #ad-layout)
+  #admin-characters
+  .wl
+  .wl-row
+  > :is(.ad-handle, .ad-remove, .wl-weight-wrap, .wl-no, .wl-grip) {
+  align-self: start;
+  box-sizing: border-box;
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wl .wl-row > .wl-weight-wrap .wl-weight {
+  height: 40px;
+  margin: 0;
+}
+
+/* ---- round 3 · 关系与故事 名片: a name chip is as tall as the 一句话 box on its line (its words inside, not spilling out) ---- */
+.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .cs-pills {
+  align-items: center;
+}
+.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .cs-pill {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 14px;
+}
+.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .cs-pill.is-add {
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+}
+.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .cs-pill input.cs-pill-input {
+  height: 38px;
+  min-height: 38px;
+}
+.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .cs-pill-x {
+  align-self: center;
+}
+
+/* ---- round 3 · more lines that share one height ---- */
+/* 管理员与权限 新管理员: the preset buttons are as tall as the note box beside them */
+.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) section[data-panel="members"] button.mb-preset {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 16px;
+}
+/* 名片: the add-a-name chip is as tall as the name chips */
+.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .cs-pills button.cs-pill.is-add {
+  height: 40px;
+  min-height: 40px;
+  width: 40px;
 }
 
 /* ---- round 3 · a sortable header reads like the other headers (same size, colour and left edge), only with its arrow ---- */
