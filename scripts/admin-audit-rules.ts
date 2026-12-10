@@ -1,5 +1,5 @@
 /**
- * Admin audit (docs/status/admin-audit.md) — the page-side half of `check:web:admin-audit`. One function, evaluated in the page with
+ * Admin audit (docs/status/admin-audit.md) — the page-side half of `scripts/check-web-admin-audit-browser.ts`. One function, evaluated in the page with
  * `page.evaluate(ADMIN_AUDIT_RULES, scope)`, that measures the rules the audit added to docs/ADMIN_LAYOUT.md and docs/ADMIN_COPY.md:
  *
  *   primary      §1   at most ONE solid primary button is visible per screen (the screen, and each open inline panel / fold on its own);

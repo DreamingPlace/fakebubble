@@ -30,7 +30,7 @@ date control only: nothing sent to the server and nothing stored changes.
    A new sentence on a page fails the audit until it is a tip, is removed, or sits in one of those contexts.
 6. **A placeholder is an example or nothing (admin audit).** It never repeats the field's label (a field with no visible label gets one: a
    placeholder that is the label disappears as soon as the admin types), it is never a sentence (no 。，；！？, at most 16 characters) and it
-   never carries an instruction (that is the field's hover tip, rule 5). Good: 「如 身高」, 「#RRGGBB」, 「搜索」. Check: `check:web:admin-audit`,
+   never carries an instruction (that is the field's hover tip, rule 5). Good: 「如 身高」, 「#RRGGBB」, 「搜索」. Check: `pnpm check:web:all -- admin-audit`,
    rule `placeholder`.
 
 ## The words

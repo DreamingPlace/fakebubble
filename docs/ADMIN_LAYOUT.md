@@ -11,7 +11,7 @@ the Part 24b-7c block in `apps/player-web/src/styles/main.css`; the check is `pn
   or taller than its neighbour.
 - One solid primary per screen. Icon-only buttons are squares of their height (32). "Screen" is what is in view at rest; an inline panel
   that opens in the flow (§15) or an open fold may hold its own one primary for what it does. A page that saves many sections at once
-  has ONE save (a sticky 保存草稿), never a save per section (admin audit: `check:web:admin-audit`, rule `primary`, counts the solid
+  has ONE save (a sticky 保存草稿), never a save per section (admin audit: `pnpm check:web:all -- admin-audit`, rule `primary`, counts the solid
   buttons by their colour, so a page that paints its own solid button is counted too).
 - Named exceptions (own geometry): the rail (`.admin-pick*`, `.ad-icon-tool`), the navigation, whole-card hit areas (`.cc-row-open`, `.cn-add-card`)
   and the 关系 matrix cells and headings (`.cs-cell`, `.cs-head`).
@@ -87,7 +87,7 @@ unit; a section inside a section steps in once more per level. Opening and closi
 reduced motion) and the body stops clipping once open. Table rows that open below (`.ot-detail`) start under the row's text; danger zones and
 the 预演 settings line step in one level.
 - **Nesting (admin audit).** Boxes are never stacked three deep: inside the page card a bordered box holds at most one more level of bordered
-  boxes. A fold's body is set off by its hairline and indent, not by another frame. Check: `check:web:admin-audit`, rule `nesting` (Part 44's
+  boxes. A fold's body is set off by its hairline and indent, not by another frame. Check: `pnpm check:web:all -- admin-audit`, rule `nesting` (Part 44's
   sticky `.rh-player` cells are not boxes).
 
 ## 13. Text boxes grow (admin audit, rule T)
@@ -95,7 +95,7 @@ A box that holds a sentence or a paragraph is a growing `<textarea>` (`ui/grow-b
 downward as the text gets longer, **stops at 10 visible lines** and then scrolls inside itself with a visible scrollbar; the page does not jump.
 A row of controls may be one row high, but its text box still grows. A permanently one-line field is only for a name, a code, an id, a number,
 a date, a search or a hex value (a `maxlength` ≤ 40, or `data-one-line="name|code|id|hex"`, or a danger zone's 「输入 … 确认」 box). Check:
-`check:web:admin-audit`, rule `boxes` (every visible text field) and section T (a box typed into: 6 lines show 6, 30 lines show 10 and scroll).
+`pnpm check:web:all -- admin-audit`, rule `boxes` (every visible text field) and section T (a box typed into: 6 lines show 6, 30 lines show 10 and scroll).
 
 ## 13b. A switch comes first (admin audit)
 A switch or a mode that changes what a section's fields mean, or what its table shows, is on the section's first row, above the fields it
@@ -138,4 +138,4 @@ content): 120–200 ms, opacity and height or a short slide, with the console's 
   of the second fading (no ellipsis, §24b-3), one line of tags with 「+n」; the whole text is on hover and in the editor.
 - **A table fills its card.** Its edges are the card's inner edges or its padding; a card that folds a whole table has no fold indent;
   a panel that opens in a table stays inside it; the filter bar above a table ends on the table's right edge.
-- `check:web:admin-audit` measures these (`rows`, `tablerows`, `fill` in `scripts/admin-audit-rules.ts`) at 1280 and 1440, folded and open.
+- `pnpm check:web:all -- admin-audit` measures these (`rows`, `tablerows`, `fill` in `scripts/admin-audit-rules.ts`) at 1280 and 1440, folded and open.

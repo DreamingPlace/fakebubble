@@ -10,7 +10,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
 
 ## Phase 0 — rules and checks first
 
-- New check `pnpm check:web:admin-audit` (`scripts/check-web-admin-audit-browser.ts`, rules in `scripts/admin-audit-rules.ts`): every page, every
+- New check `pnpm check:web:all -- admin-audit` (`scripts/check-web-admin-audit-browser.ts`, rules in `scripts/admin-audit-rules.ts`): every page, every
   workbench tab of a never-published character and of one with versions, at rest and with every fold open, at 1280×800 and 1440×900:
   - `primary` at most one solid primary per screen (and per open inline panel or fold) — ADMIN_LAYOUT §1;
   - `placeholder` an example or nothing: no sentence, not the label again — ADMIN_COPY rule 6;
@@ -315,7 +315,7 @@ ADMIN_LAYOUT.md).
   the table end on the page header's right edge (the search box takes what the filters leave). A sortable header reads like the others.
 - 模型与价格 审核对比: the paid start and 导出摘要 on one line, no box around the start, no gaps for empty parts; the fold has no indent.
 - 语音反馈: a breakdown with no rows is left out (it showed as a header with nothing under it).
-- The check: `check:web:admin-audit` gained `rows`, `tablerows` and `fill` (scripts/admin-audit-rules.ts). Named exemptions: Part 44's
+- The check: `pnpm check:web:all -- admin-audit` gained `rows`, `tablerows` and `fill` (scripts/admin-audit-rules.ts). Named exemptions: Part 44's
   多轮预演 table (it scrolls inside its card by design) and the draft history tables (草稿记录, owned by the redesign thread, left
   as they are). A sticky bar (保存草稿) is not on the line of what scrolls under it; a grown text box is on its first line; a card in
   two panes side by side is measured per pane.
