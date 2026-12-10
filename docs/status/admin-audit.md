@@ -258,18 +258,8 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
 
 ## Phase 10 — 系统状态, 管理员与权限, copy
 
-- 系统状态:
-  - The top line counts what needs doing (「2 项需要处理」 or 「全部正常」). Each item is a link that scrolls to its section:
-    budget unreadable, cleanup failing, prices expired or about to expire, calls with an unknown result. A build mismatch is
-    not an item (the version footer shows it).
-  - 结果未知的调用 is the first section (it is the one that needs a person). Its head shows 「供应商调用 n」 with the oldest
-    age on hover. The table names providers the way the console does (DeepSeek, Fish). Money has 4 decimals, the exact
-    amount on hover. The error column is 「原因」: a sentence, with the code on hover and a 复制代码 button.
-  - Prices and renewals read 「DeepSeek / 模型 / 草稿」. The raw `provider / model / phase` is on hover.
-  - 安全 uses short labels (人机验证, 未通过 「今天 n · 7 天 n」, 限流表已满 …). The full sentence of each is on hover.
-    The BYOK rows were not touched (Part 63).
-  - The version card is a quiet footer at the end.
-  - Order: 结果未知的调用 · 预算 | 安全 · 价格 · 清理 · 技术指标 · 版本.
+- 系统状态: this phase rearranged the page (issues counted in the header, 结果未知的调用 first, short 安全 labels, the version as a
+  footer). The owner judged it less clear than before, and round 3 below returns to the earlier layout; what is kept is listed there.
 - 管理员与权限:
   - The list comes first. The add form is folded under 「新管理员」 below the list and opens in place, with the open-below motion.
   - Opening the form closes the open person, and opening a person closes the form. So there is one solid button at a time:
@@ -292,9 +282,45 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
     in admin-ui.test went with it: it tested only the deleted component.
 - Tests and checks changed, each with a named comment:
   - account-admin-page.test (two tests find the save button by 「保存权限」);
-  - console-24b1.test (the version card is the last row, the issue list in the pill);
-  - voice-29 (限流表已满 is the label, its sentence is on hover);
+  - (console-24b1.test and voice-29 were changed here for the 系统状态 layout; round 3 returned both to their earlier form, see there);
   - part-60, admin-59 and console-24b6c-checks (they open 新管理员 first; 24b6c also checks the form starts folded).
+
+## Round 3 — the owner's review: lines, rows and cards line up
+
+The owner's review of the phase 10 shots found the forms still uneven (boxes of every width, 兑换截止 on its own line, 生成邀请码 on a
+row of its own), 系统状态 less clear than before, and 网络梗's rows of every height with a table that did not fill its card. Every
+page was then looked at, at rest and with everything opened, at 1280 and 1440, and a check now measures the same things (§18 of
+ADMIN_LAYOUT.md).
+
+- Forms are one grid (§18): six equal columns, the name on top of each box, every box 40 px and exactly as wide as its columns (the
+  `data-w` cap is off inside the grid), the button on the boxes' line, helpers and counters under their box, units inside it.
+  - 积分发放: 发给谁 (3 columns) · 对象 (2) · 点数 (1); 备注 (5) · 发放. 共创积分: 每条留言 · 每天最多算几条 · 被采用 · 保存, units in the boxes.
+  - 邀请与额度: 批次名称 (2) · 测试 · 数量 · 额度类型 (2); 每天 +点 · 上限 · 有效天数 · 兑换截止 (2, its quick picks under it) · 生成邀请码.
+  - 网络梗 添加词条 / 编辑: 词 · 分类 · 年份 (or 来源) in one row, 释义 the full width under them, the buttons at the form's right edge.
+  - 关系与故事 组合故事: 标题 (4) · 开始 · 结束 (结束 ran past the card before).
+  - 导出 (every page): three equal columns, each name on top of its box, the dates spanning two, the buttons on their own row at the right.
+- Lines (§18): a toolbar's filter names sit beside their boxes (测试对话, 语音反馈), so the bar is one 40 px row; 共创收件箱's status
+  chips are as tall as the search box; 版本 is as tall as 发布; 名片's name chips and 新管理员's presets are 40 px; the danger zone's
+  hold button sits on its name box's line; 欢迎内容's handle, number, share and × sit on the words' first line.
+- 系统状态 is back to its layout before phase 10 (运行版本 · 结果未知的调用 · 安全 first, then 价格, 未确认的调用, 预算, 清理与开关,
+  技术指标). Kept from phase 10: plain names for providers and stages (「DeepSeek / deepseek-flash / 草稿」, the raw key on hover);
+  the header also names an unreadable budget and counts cleanup failures as the card does. New:
+  - 未确认的调用: one 「核对」 button per call opens the amount and 已按账单核对 in a row under it (the confirm opens there too), so
+    the table fits its card at 1280. Only the owner sees it, as before; the settle call, its request id and its checks are unchanged.
+  - 预算 (when it cannot be read): the sentence on one line, then 重试 and 复制代码 in a fixed row under it.
+  - 技术指标: short column names (文字排队, 文字阶段, …), durations in seconds with one decimal (3.1/12.8), minimum column widths
+    and 12 px between columns; one line under the table says what the paired numbers are.
+- 网络梗: every row of the word list is 76 px. 释义 is cut at its second line, whose end fades (the console has no ellipsis, 24b-3);
+  the whole meaning is on hover and in 编辑. Tags: the first two and 「+n」 (all on hover; screen readers read all). The filter bar and
+  the table end on the page header's right edge (the search box takes what the filters leave). A sortable header reads like the others.
+- 模型与价格 审核对比: the paid start and 导出摘要 on one line, no box around the start, no gaps for empty parts; the fold has no indent.
+- 语音反馈: a breakdown with no rows is left out (it showed as a header with nothing under it).
+- The check: `check:web:admin-audit` gained `rows`, `tablerows` and `fill` (scripts/admin-audit-rules.ts). Named exemptions: Part 44's
+  多轮预演 table (it scrolls inside its card by design) and the draft history tables (草稿记录, owned by the redesign thread, left
+  as they are). A sticky bar (保存草稿) is not on the line of what scrolls under it; a grown text box is on its first line; a card in
+  two panes side by side is measured per pane.
+- Tests changed, each with a named comment: console-24b1.test (the header names an unreadable budget; one legend line under 技术指标).
+  The 24b-3 rule (no ellipsis, no line clamp) is kept: 网络梗's two-line cut uses a mask, not `line-clamp`.
 
 ## Phase 11 — shipping
 
