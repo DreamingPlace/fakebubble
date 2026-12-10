@@ -216,22 +216,16 @@ export function feedbackView(
         num(t.downContent),
         h('span', { text: '）' }),
       ),
-      h(
-        'div',
-        { class: 'fb-tables' },
-        countsTable(
-          feedbackCopy.byCharacter,
-          counts.byCharacter.map((r) => ({ name: r.label, up: r.up, down: r.down })),
-        ),
-        countsTable(
-          feedbackCopy.byWriter,
-          counts.byWriter.map((r) => ({ name: r.label, up: r.up, down: r.down })),
-        ),
-        countsTable(
-          feedbackCopy.byModel,
-          counts.byModel.map((r) => ({ name: r.model, up: r.up, down: r.down })),
-        ),
-      ),
+      // Admin audit (round 3): a breakdown with no rows is left out (it showed as a header with nothing under it)
+      ...(() => {
+        const parts: [string, { name: string; up: number; down: number }[]][] = [
+          [feedbackCopy.byCharacter, counts.byCharacter.map((r) => ({ name: r.label, up: r.up, down: r.down }))],
+          [feedbackCopy.byWriter, counts.byWriter.map((r) => ({ name: r.label, up: r.up, down: r.down }))],
+          [feedbackCopy.byModel, counts.byModel.map((r) => ({ name: r.model, up: r.up, down: r.down }))],
+        ];
+        const tables = parts.filter(([, rows]) => rows.length).map(([title, rows]) => countsTable(title, rows));
+        return tables.length ? [h('div', { class: 'fb-tables' }, ...tables)] : [];
+      })(),
     );
   };
 
