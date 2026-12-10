@@ -251,9 +251,11 @@ test('24b-6b 系统状态: the cleanup section is named, its table keeps no ids,
   await view.load();
   const section = one(root, '.system-section[data-section="cleanup"]');
   assert.ok(section, 'the cleanup section can be linked to');
+  // Part 66b (named exception): the hint's sentence changed with the behaviour - a failing purge is no longer retried every day for
+  // ever; a network failure is retried a few times, then (like a data failure at once) held as 无法清除 until 重试清除.
   assert.equal(
     one(section, '.sys-cleanup-note').textContent,
-    '系统每天会自动重试。连续失败说明需要修代码：把这张表交给开发。',
+    '网络类失败会自动重试几次；仍失败或数据本身无法清除的列为“无法清除”，不再自动重试。把这张表交给开发，修复后点“重试清除”。',
   );
   assert.equal(all(section, 'table tbody tr').length, 1, 'the failure table is there');
   assert.equal(all(section, 'button').length, 0, 'no retry button: the server has no retry action');

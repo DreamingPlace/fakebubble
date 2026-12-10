@@ -4,7 +4,7 @@ import type {
   SystemBudgetRow,
   SystemPriceRow,
 } from '../../../../../packages/contracts/web-system.ts';
-import { BUDGET_TOPUP_LIMITS } from '../../../../../packages/contracts/web-system.ts';
+import { BUDGET_TOPUP_LIMITS, type SystemIntegrity } from '../../../../../packages/contracts/web-system.ts';
 import type { StageLatencyDay, SystemStatusView } from '../../services/account-admin-api.ts';
 import { h } from '../cocreation/h.ts';
 import { opsView } from './ops-view.ts';
@@ -23,7 +23,6 @@ import { CALL_SHEETS } from './export/export-sheets.ts';
 import { unknownCallsPanel } from './unknown-calls-panel.ts';
 
 const onOff = (value: boolean) => statusBadge(value ? '开' : '关', value ? 'ok' : 'neutral');
-const yesNo = (value: boolean) => statusBadge(value ? '有' : '无', value ? 'ok' : 'neutral');
 const KIND_LABELS = { webProvider: '供应商调用', external: '外部调用', embed: '记忆向量化' } as const;
 const BUCKETS = { '<1d': '不到 1 天', '1-7d': '1–7 天', '7-30d': '7–30 天', '>30d': '超过 30 天' } as const;
 
@@ -47,6 +46,9 @@ export function systemView(
     load: () => Promise<SystemStatusView>;
     renewPrices: (requestId: string) => Promise<RenewPricesResult>;
     topUp: (input: { requestId: string; provider: 'deepseek' | 'fish'; dollars: number }) => Promise<BudgetTopUpResult>;
+    /** Part 66b (owner only): the full foreign-key check now, and 重试清除 of the guests held as 无法清除. */
+    integrityCheck?: (requestId: string) => Promise<NonNullable<SystemIntegrity>>;
+    retryHeldPurges?: () => Promise<{ released: number }>;
     /** Part 54: 未确认的调用 (absent where the server has no such page). */
     unknownCalls?:
       | {
@@ -174,6 +176,66 @@ export function systemView(
         ),
       ),
     );
+
+  /** Part 66b (owner only): 完整性检查 (always) and 重试清除 (while a guest is held). Each confirms in place. */
+  const cleanupActions = (v: SystemStatusView) => {
+    const host = h('div', { class: 'sys-confirm' });
+    const buttons: HTMLElement[] = [];
+    if (deps.integrityCheck) {
+      const check = h('button', {
+        class: 'sys-integrity',
+        text: '完整性检查',
+        attrs: { type: 'button', id: 'system-integrity-check' },
+      });
+      check.addEventListener(
+        'click',
+        () =>
+          void deps.run(async () => {
+            const ok = await deps.confirm(
+              {
+                title: '确认完整性检查',
+                message: '将完整检查一次数据库的外键（读取全部数据，耗时较长）。结果只有行数和表名，不含任何内容。',
+                confirmLabel: '开始检查',
+              },
+              host,
+            );
+            if (!ok || deps.disposed()) return;
+            const done = await deps.integrityCheck!(requestId('integrity'));
+            pending.delete('integrity');
+            deps.toast(done.violations > 0 ? `发现 ${exactCount(done.violations)} 行不一致` : '没有发现不一致');
+            await refresh();
+          }),
+      );
+      buttons.push(check);
+    }
+    if (deps.retryHeldPurges && (v.retention?.held ?? 0) > 0) {
+      const retry = h('button', {
+        class: 'sys-retry-purge',
+        text: '重试清除',
+        attrs: { type: 'button', id: 'system-retry-purge' },
+      });
+      retry.addEventListener(
+        'click',
+        () =>
+          void deps.run(async () => {
+            const ok = await deps.confirm(
+              {
+                title: '确认重试清除',
+                message: `${exactCount(v.retention?.held ?? 0)} 位访客的数据无法清除。修复原因后，下一轮清理会对他们各再试一次；仍失败的会再次列为无法清除。`,
+                confirmLabel: '重试',
+              },
+              host,
+            );
+            if (!ok || deps.disposed()) return;
+            const done = await deps.retryHeldPurges!();
+            deps.toast(`已安排重试 ${exactCount(done.released)} 位`);
+            await refresh();
+          }),
+      );
+      buttons.push(retry);
+    }
+    return buttons.length ? h('div', { class: 'sys-cleanup-actions' }, ...buttons, host) : null;
+  };
 
   const priceSection = (v: SystemStatusView) => {
     const renew = h('button', { class: 'sys-renew', text: '续期价格', attrs: { type: 'button', id: 'system-renew' } });
@@ -430,6 +492,13 @@ export function systemView(
           ],
           ['最早一条已过', v.retention.oldestAgeBucket ? BUCKETS[v.retention.oldestAgeBucket] : '—'],
           ['正在清理', exactCount(v.retention.purging)],
+          // Part 66b: never retried by the alarm; a deploy retries them once, and so does 重试清除.
+          [
+            '无法清除',
+            (v.retention.held ?? 0) > 0
+              ? statusBadge(`${exactCount(v.retention.held ?? 0)} 位`, 'danger')
+              : statusBadge('0', 'ok'),
+          ],
         ])
       : h('p', { class: 'admin-hint', text: '这个环境没有提供清理状态。', attrs: { 'data-empty': 'true' } });
     const failures =
@@ -456,7 +525,7 @@ export function systemView(
                   : h('span', { class: 'sys-table-none', text: '—' }),
                 dev(f.errorName),
                 dev(f.messageShape),
-                `${exactCount(f.count)} 次`,
+                f.held ? statusBadge('无法清除', 'danger') : `${exactCount(f.count)} 次`,
               ]),
               '清理失败明细（不含任何编号）',
             ),
@@ -497,11 +566,35 @@ export function systemView(
       : h('p', { class: 'admin-hint', text: '这个环境没有提供开关信息。', attrs: { 'data-empty': 'true' } });
     // What to do about a failing cleanup (the server retries every day by itself and has no retry button; the cause is the backend's)
     // is the heading's hover tip while it fails (Part 24b-7f: no explanatory line on the page).
-    const cleanupCard = section('清理与开关', cleanup, failures, switches);
+    // Part 66b: 数据完整性 (the full foreign-key check: once per deploy, and on demand) and the two owner actions.
+    const integrity = v.integrity
+      ? keyValuePanel([
+          [
+            '完整性检查',
+            `${dateTimeText(v.integrity.checkedAt)} · ${v.integrity.kind === 'deploy' ? '部署时' : '手动'}`,
+          ],
+          [
+            '外键不一致',
+            v.integrity.violations > 0
+              ? statusBadge(
+                  `${exactCount(v.integrity.violations)} 行（${v.integrity.tables.map((t) => t.table).join('、')}）`,
+                  'danger',
+                )
+              : statusBadge('0', 'ok'),
+          ],
+        ])
+      : v.integrity === null
+        ? h('p', { class: 'admin-hint', text: '还没有完整性检查的结果。', attrs: { 'data-empty': 'true' } })
+        : null;
+    const actions = deps.isOwner() ? cleanupActions(v) : null;
+    const cleanupCard = section('清理与开关', cleanup, failures, integrity, actions, switches);
     if (failures) {
       const heading = cleanupCard.querySelector('h3');
       if (heading) {
-        hoverValue(heading as HTMLElement, '系统每天会自动重试。连续失败说明需要修代码：把这张表交给开发。');
+        hoverValue(
+          heading as HTMLElement,
+          '网络类失败会自动重试几次；仍失败或数据本身无法清除的列为“无法清除”，不再自动重试。把这张表交给开发，修复后点“重试清除”。',
+        );
         // the tip keeps the class the 24b-6b checks find the sentence by
         heading.querySelector('.ad-tip')?.classList.add('sys-cleanup-note');
       }

@@ -1,7 +1,7 @@
 import { broadcastResidue, webBroadcastInstalled } from '../broadcast/web-broadcast-schema.ts';
 import { shareResidue } from '../share/web-share-schema.ts';
 import { byokResidue } from '../byok/web-byok.ts';
-import { turnsResidue } from '../turns/web-turn-schema.ts';
+import { turnsResidue, webTurnsInstalled } from '../turns/web-turn-schema.ts';
 import { feedbackResidue } from '../turns/web-feedback-schema.ts';
 import { DetailedError, ensure } from '../../../packages/domain/errors.ts';
 import { isWorkerdReservedTable } from '../platform/workerd-reserved-tables.ts';
@@ -38,6 +38,9 @@ const shells = new Set([
   // Part 17 (删除我的账号): an invited player's REVOKED grant stays as a shell - ids and times only, no content, the
   // record that a code was redeemed. A live grant never survives a cleared world (checked below).
   'web_invite_grants',
+  // Part 66b: the record that the owner deleted one of this world's conversations (ids and times; its audio erase reads it).
+  // It was in no list, so the purge of any player whose conversation the owner had deleted refused for ever.
+  'web_conversation_deletions',
 ]);
 /**
  * Part 31: principal-keyed tables (no world column) that legitimately keep rows after a purge, and why. A revoked session row holds
@@ -57,6 +60,10 @@ const handled = new Set([
   'web_turn_bubbles',
   'web_feedback',
   'web_feedback_requests',
+  // Part 63 (Part 66b: was missing, so the purge of any player with a saved key refused for ever): the API keys (sealed) and the
+  // key/model frozen per BYOK reply are deleted with the world by purgeByokWorld; byokResidue checks them gone.
+  'web_byok_keys',
+  'web_byok_operations',
   'web_local_events',
   'web_user_events',
   'web_input_snapshots',
@@ -95,6 +102,75 @@ const handled = new Set([
   'web_welcome_choices',
 ]);
 
+// web_operation_metrics and web_attempt_rejections hold only counters and timings keyed by operation (no content),
+// like the attempt shells that outlive a purge.
+const providerShells = new Set([
+  'web_provider_attempts',
+  'cf_web_audio_objects',
+  'web_character_deletion_scopes',
+  'web_operation_metrics',
+  'web_attempt_rejections',
+  // Part 17b: one row per operation admitted on a free allowance: ids, a tier and (trial_extra) the keyed IP hash, no content.
+  // The 'bonus' rows are deleted with the player and checked gone by playerLoginsRemain; 'trial_extra' rows stay like the IP quota.
+  'web_free_operations',
+  // Part 21b: per-operation model choice and the log of models a provider proved did not run: ids, enums and counts,
+  // no principal id and no content (the points events themselves are removed with the player, below).
+  'web_operation_models',
+  'web_provider_backups',
+  // Part 22d: the frozen user type of an operation (an enum next to the operation id, like the model row).
+  'web_operation_user_types',
+  // Part 26b: the review model frozen at admission (an operation id and an enum, no content)
+  'web_operation_review_models',
+]);
+const operationContent = new Set([
+  'web_provider_outputs',
+  'web_provider_candidates',
+  'web_provider_voice_segments',
+  'web_provider_media_assets',
+  'web_stage_attempts',
+  'web_synthetic_voice_segments',
+  'web_reviewed_candidates',
+  'web_input_snapshots',
+  'web_private_audio_assets',
+  'web_v7_requests',
+  'web_v7_candidates',
+  'web_publications',
+  'web_publication_items',
+  'web_local_text_outputs',
+  'web_local_audio_outputs',
+  'web_local_events',
+  'web_user_events',
+  // Part 21b: removed with the player by purgePlayerLogins; playerLoginsRemain checks they are gone.
+  'web_points_events',
+  // Part 24h: the reply-time embedding of an account / signup-bonus player's input (schema 116, kind 'query') names the
+  // operation as well as the world, so this operation_id check saw it before the cleaner (DELETE ... WHERE world_id=?)
+  // had run, and a guest with one could never be purged (table web_embed_attempts, audit_source, for ever). The row holds
+  // ids, an enum, counts and times (never the text or the vector); it is deleted with the player in the same transaction
+  // and is checked gone in the cleared phase, where this list no longer applies. An unsent hold is returned by
+  // releaseUnsentEmbedHolds first; a sent or UNKNOWN hold stays in web_provider_spending, as everywhere.
+  'web_embed_attempts',
+]);
+/** Part 66b: the audit's own lists, read by the retention-plan guard test (web-retention-plan-66b) to check the plan against them. */
+export const LIFECYCLE_AUDIT_LISTS = { shells, principalShells, handled, providerShells, operationContent } as const;
+
+/**
+ * Part 66b: `name`'s rows of the world's replies, the same answer either way. With an index that starts with operation_id, walk the
+ * world's replies (web_cost66b_operations_world) and look each up: the rows of ONE guest. Without one, the planner scanned the whole
+ * table for every purge even with the world index (measured: web_local_events, 100k rows read per purge at 100k replies), so the
+ * lookup order is fixed with CROSS JOIN only where it is index-backed; a table without the index keeps the old form (one scan).
+ */
+function operationRowsSql(store: WebStore, name: string) {
+  const indexed = store
+    .all<{ name: string; partial: number }>(`PRAGMA index_list("${name}")`)
+    // a partial index (e.g. web_local_event_revision, kind='operation' only) cannot answer for every row
+    .some(
+      (index) =>
+        !index.partial && store.get<{ name: string }>(`PRAGMA index_info("${index.name}")`)?.name === 'operation_id',
+    );
+  return indexed
+    ? `SELECT 1 FROM web_operations o CROSS JOIN "${name}" t WHERE o.world_id=? AND t.operation_id=o.id LIMIT 1`
+    : `SELECT 1 FROM "${name}" WHERE operation_id IN (SELECT id FROM web_operations WHERE world_id=?) LIMIT 1`;
+}
 /** Check the actual schema, not merely the list of tables current code knows to delete. */
 export function auditWebLifecycleWorld(
   store: WebStore,
@@ -110,54 +186,6 @@ export function auditWebLifecycleWorld(
         store.get("SELECT 1 FROM sqlite_master WHERE name='cf_web_audio_objects'"),
       'WEB_RETENTION_SCOPE_UNSAFE',
     );
-  // web_operation_metrics and web_attempt_rejections hold only counters and timings keyed by operation (no content),
-  // like the attempt shells that outlive a purge.
-  const providerShells = new Set([
-    'web_provider_attempts',
-    'cf_web_audio_objects',
-    'web_character_deletion_scopes',
-    'web_operation_metrics',
-    'web_attempt_rejections',
-    // Part 17b: one row per operation admitted on a free allowance: ids, a tier and (trial_extra) the keyed IP hash, no content.
-    // The 'bonus' rows are deleted with the player and checked gone by playerLoginsRemain; 'trial_extra' rows stay like the IP quota.
-    'web_free_operations',
-    // Part 21b: per-operation model choice and the log of models a provider proved did not run: ids, enums and counts,
-    // no principal id and no content (the points events themselves are removed with the player, below).
-    'web_operation_models',
-    'web_provider_backups',
-    // Part 22d: the frozen user type of an operation (an enum next to the operation id, like the model row).
-    'web_operation_user_types',
-    // Part 26b: the review model frozen at admission (an operation id and an enum, no content)
-    'web_operation_review_models',
-  ]);
-  const operationContent = new Set([
-    'web_provider_outputs',
-    'web_provider_candidates',
-    'web_provider_voice_segments',
-    'web_provider_media_assets',
-    'web_stage_attempts',
-    'web_synthetic_voice_segments',
-    'web_reviewed_candidates',
-    'web_input_snapshots',
-    'web_private_audio_assets',
-    'web_v7_requests',
-    'web_v7_candidates',
-    'web_publications',
-    'web_publication_items',
-    'web_local_text_outputs',
-    'web_local_audio_outputs',
-    'web_local_events',
-    'web_user_events',
-    // Part 21b: removed with the player by purgePlayerLogins; playerLoginsRemain checks they are gone.
-    'web_points_events',
-    // Part 24h: the reply-time embedding of an account / signup-bonus player's input (schema 116, kind 'query') names the
-    // operation as well as the world, so this operation_id check saw it before the cleaner (DELETE ... WHERE world_id=?)
-    // had run, and a guest with one could never be purged (table web_embed_attempts, audit_source, for ever). The row holds
-    // ids, an enum, counts and times (never the text or the vector); it is deleted with the player in the same transaction
-    // and is checked gone in the cleared phase, where this list no longer applies. An unsent hold is returned by
-    // releaseUnsentEmbedHolds first; a sent or UNKNOWN hold stays in web_provider_spending, as everywhere.
-    'web_embed_attempts',
-  ]);
   const tables = store.all<{ name: string }>(`SELECT name FROM sqlite_master
     WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`);
   for (const { name } of tables) {
@@ -172,16 +200,13 @@ export function auditWebLifecycleWorld(
       columns.some((column) => column.name === 'operation_id') &&
       !shells.has(name) &&
       !providerShells.has(name) &&
-      !(phase === 'source' && operationContent.has(name))
+      // Part 66b: a table the cleaners delete with the world (`handled`) is removed in this same transaction and checked gone in
+      // the cleared phase, like operationContent. Before, a handled table that ALSO has an operation_id (web_turn_bubbles once a
+      // bubble became a turn, web_feedback, web_byok_operations) was refused here, before the cleaner ran: production showed a
+      // player stuck on clearDatabase / web_turn_bubbles 29 times in a row, the data kept.
+      !(phase === 'source' && (operationContent.has(name) || handled.has(name)))
     )
-      ensureClean(
-        !store.get(
-          `SELECT 1 FROM "${name}"
-        WHERE operation_id IN (SELECT id FROM web_operations WHERE world_id=?) LIMIT 1`,
-          worldId,
-        ),
-        name,
-      );
+      ensureClean(!store.get(operationRowsSql(store, name), worldId), name);
     if (!columns.some((column) => column.name === 'world_id')) continue;
     if (
       shells.has(name) ||
@@ -294,6 +319,13 @@ export function auditWebLifecycleWorld(
       AND NOT EXISTS (SELECT 1 FROM web_publication_items i WHERE i.message_id=m.id)${
         webBroadcastInstalled(store)
           ? ' AND NOT EXISTS (SELECT 1 FROM web_broadcast_messages b WHERE b.message_id=m.id)'
+          : ''
+      }${
+        // Part 66b: a bubble (Part 36) is the player's own message, stored when sent; only the LAST bubble of a turn is the reply's
+        // input message, so every earlier bubble (and one still pending or refused) was "unrecognized" here and the purge of any
+        // player who sent two bubbles in a row refused for ever. Its row is deleted with the world (purgeTurnsWorld) right after.
+        webTurnsInstalled(store)
+          ? ' AND NOT EXISTS (SELECT 1 FROM web_turn_bubbles t WHERE t.message_id=m.id AND t.world_id=m.world_id)'
           : ''
       } LIMIT 1`,
         worldId,

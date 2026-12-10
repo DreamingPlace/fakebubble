@@ -52,6 +52,26 @@ export function webProviderNextDueSource(
   const coordinatorUntil = store.get<{ coordinator_expires_at: number }>(
     'SELECT coordinator_expires_at FROM web_scheduler_state WHERE singleton=1',
   )!.coordinator_expires_at;
+  /**
+   * Part 66b: nothing polls while a reply is in flight. Since Part 54 every stage runs as an awaited call, and when it settles the
+   * executor wakes the alarm (activity.settled): the next stage is claimed then. So a ready stage is due NOW only while its stage
+   * has a free slot (the pass will claim it); while every slot is taken it waits for a running stage to finish - that stage's
+   * settle wakes the alarm - with the coordinator heartbeat as the watchdog. Measured before: one voice reply = 4 alarm runs
+   * (accept, text done, publish, tail); a ready stage with no free slot ran the alarm every second until a slot freed.
+   */
+  const running = new Map(
+    store
+      .all<{ status: string; n: number }>(
+        "SELECT status,count(*) n FROM web_operations WHERE status IN ('text_running','audio_running') GROUP BY status",
+      )
+      .map((row) => [row.status, row.n]),
+  );
+  const limits = webConcurrency(store);
+  const slotFree = (status: string) =>
+    status === 'queued'
+      ? (running.get('text_running') ?? 0) < limits.maxTextRunning
+      : (running.get('audio_running') ?? 0) < limits.maxAudioRunning;
+  const heartbeatAt = Math.max(now, coordinatorUntil - WEB_LIMITS.coordinatorLeaseMs / 3);
   let best: AlarmDue = { at: Infinity, source: 'operation' };
   // On a tie a poll wins: a reply in flight keeps its 1 s cadence next to a stuck item (see AlarmDue.poll).
   const consider = (at: number, source: string, poll = false) => {
@@ -98,7 +118,11 @@ export function webProviderNextDueSource(
     consider(fallbackDue, 'audio-fallback');
     if (work)
       consider(
-        ownsCoordinator && ready ? Math.max(now, readyAt) : Math.max(now, coordinatorUntil),
+        ownsCoordinator && ready
+          ? slotFree(row.status)
+            ? Math.max(now, readyAt)
+            : Math.max(heartbeatAt, readyAt)
+          : Math.max(now, coordinatorUntil),
         ownsCoordinator && ready ? 'ready-stage' : 'coordinator',
         row.deadline_at > now,
       );
@@ -127,6 +151,8 @@ export class WebCloudExecutor {
     dispatch?: (launchId: string) => Promise<unknown>,
     /** Part 36: a batch of bubbles is closed (and its reply started) by this alarm once the player has been quiet for 4 s. */
     turns?: WebTurns,
+    /** Part 66b: the alarm's events (the no-progress guard's, which the business object turns into an owner alert). */
+    report?: (event: Record<string, unknown>) => void,
   ) {
     this.executor = new WebProviderExecutor(
       store,
@@ -186,6 +212,7 @@ export class WebCloudExecutor {
           .filter((due): due is AlarmDue => due.at !== null)
           .map((due) => ({ ...due, at: due.at })),
       () => (store as { writes?: number }).writes ?? Math.random(),
+      report,
     );
     this.dueSources = () => {
       const now = clock.now();

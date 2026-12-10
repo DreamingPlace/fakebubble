@@ -4,4 +4,4 @@ Burbur 处于网页公测阶段；2026-11-22 已有公开玩家入口。玩家�
 
 文字生成同时保留 accepted-v7 和 writer v8。迁移清单止于 131；后续运行时安装步骤可以建表，不一定增加迁移编号。
 
-[本地验证](../README.md#run-locally)与[部署门槛](DEPLOYMENT.md)是两件事：离线回归不能证明公网、真实供应商或真机验收通过。过去的验收结果见[历史记录](history/STATUS-history.md)和[分项记录](status/)。
+[本地验证](../README.md#run-locally)与[部署门槛](DEPLOYMENT.md)是两件事：离线回归不能证明公网、真实供应商或真机验收通过。过去的验收结果见[分项记录](status/)；早期验收与清理记录见[合并归档](archive/status-removals-dead-code-before-part-67.md)。

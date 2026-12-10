@@ -18,14 +18,6 @@ export interface UserStore {
   transaction<T>(context: UserContext, work: () => T): T;
 }
 
-/** Access to tables shared by all players (catalog, invites, admin, quotas, budget, scheduler, retention). */
-export interface GlobalStore {
-  run(sql: string, ...params: SQLInputValue[]): RunResult;
-  get<T>(sql: string, ...params: SQLInputValue[]): T | undefined;
-  all<T>(sql: string, ...params: SQLInputValue[]): T[];
-  transaction<T>(work: () => T): T;
-}
-
 /** Thin wrapper: same connection, same transactions; the context is carried for the call site, not yet enforced. */
 export function userStore(store: BusinessStore): UserStore {
   return {

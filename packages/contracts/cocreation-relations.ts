@@ -16,7 +16,6 @@ export const RELATION_STAR_LABELS: readonly string[] = Object.freeze([
   '形影不离',
   '暗生情愫',
 ]);
-export type RelationRating = { from: string; to: string; stars: number };
 
 /** What the cast limits can refuse when an adoption writes into the cast draft (each has its own code and sentence). */
 export const RELATION_ADOPT_ERROR_TEXT: Readonly<Record<string, string>> = Object.freeze({

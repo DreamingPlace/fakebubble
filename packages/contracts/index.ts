@@ -1,15 +1,10 @@
 import type { MemoryCorrection } from './memory.ts';
 import type { AutonomyPolicy } from './autonomy.ts';
 import type { VoiceBinding } from './media.ts';
-import type { Association, PlayerIntroductionContext } from './profile.ts';
+import type { PlayerIntroductionContext } from './profile.ts';
 import type { ProviderDeclaration, ProviderMeter } from './provider-calls.ts';
 export type { AutonomyPolicy } from './autonomy.ts';
 export type RelationshipPreset = 'new' | 'friend' | 'close_friend' | 'lover';
-export interface CharacterSelection {
-  characterId: string;
-  relationship: RelationshipPreset;
-  association?: Association;
-}
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export interface ScheduleSlot {
   startMinute: number;
@@ -69,12 +64,6 @@ export interface MessageDTO {
   proactive: boolean;
   mentionedCharacterIds?: string[];
   replyTo?: MessageQuote;
-}
-export interface MemoryCandidate {
-  kind: 'public_fact' | 'fictional_day' | 'shared_experience' | 'relationship' | 'emotion';
-  text: string;
-  evidenceMessageIds: string[];
-  occurredAt: number;
 }
 export interface ReplyCandidate {
   text: string;
@@ -320,16 +309,6 @@ export interface TextGenerator extends ProviderDeclaration {
   readonly textProtocol?: 'accepted-v7';
   generate(request: TextGenerationRequest, signal: AbortSignal, meter?: ProviderMeter): Promise<TextGenerationResult>;
 }
-export interface AudioRequest {
-  jobId: string;
-  text: string;
-  voiceProfileId: string;
-  voiceVersion: number;
-  expression: string;
-}
-export type AudioResult =
-  | { jobId: string; status: 'ready'; mediaId: string; mime: string; durationMs: number }
-  | { jobId: string; status: 'failed'; code: string };
 export interface Clock {
   now(): number;
 }

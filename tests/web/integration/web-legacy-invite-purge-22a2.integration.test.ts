@@ -207,8 +207,13 @@ test('the retention health names phase, sub, error class, message shape and fail
     failed: 1,
     error: 'WEB_RETENTION_FAILED',
   });
-  const first = await f.fixture<{ failing: number; failures: Record<string, unknown>[] }>('/fixture/world/health');
-  assert.equal(first.failing, 1);
+  // Part 66b (named exception): a failing DATABASE step fails again with the same data and code, so the guest is held as 无法清除
+  // at once (counted apart from `failing`, listed with `held: true`) instead of being retried every 6 h for ever.
+  const first = await f.fixture<{ failing: number; held: number; failures: Record<string, unknown>[] }>(
+    '/fixture/world/health',
+  );
+  assert.equal(first.failing, 0);
+  assert.equal(first.held, 1);
   assert.equal(first.failures.length, 1);
   assert.deepEqual(
     { ...first.failures[0], messageShape: undefined },
@@ -218,20 +223,26 @@ test('the retention health names phase, sub, error class, message shape and fail
       sub: 'messages',
       errorName: 'Error',
       count: 1,
+      held: true,
       messageShape: undefined,
     },
   );
   assert.match(String(first.failures[0]!.messageShape), /^boom <tok> <email> at row <n>/);
-  // A second failure in a row (after the backoff) raises the count.
+  // Held: not retried by the sweep, however much time passes.
   await f.fixture('/fixture/world/skew', { ms: 60_000 });
-  assert.equal((await f.fixture<Sweep>('/fixture/world/sweep')).failed, 1);
-  assert.equal((await f.fixture<{ failures: { count: number }[] }>('/fixture/world/health')).failures[0]!.count, 2);
+  assert.equal((await f.fixture<Sweep>('/fixture/world/sweep')).processed, 0);
+  assert.equal((await f.fixture<{ held: number }>('/fixture/world/health')).held, 1);
   const serialized = JSON.stringify(await f.fixture('/fixture/world/health'));
   for (const secret of [idA, email, 'secret.person', '私密', '4711'])
     assert.ok(!serialized.includes(secret), `the health does not contain ${secret}`);
   // The fault goes away: the purge finishes (the legacy rows no longer block it) and the list empties.
   await f.fixture('/fixture/world/poison', { on: false });
-  await f.fixture('/fixture/world/skew', { ms: 6 * 60 * 60_000 });
+  // (Part 66b) the owner's 重试清除 releases the held guest for one more try.
+  assert.deepEqual(await f.fixture('/fixture/world/retry-held'), { released: 1 });
   assert.deepEqual(await f.fixture<Sweep>('/fixture/world/sweep'), { processed: 1, failed: 0, error: null });
-  assert.deepEqual(await f.fixture('/fixture/world/health').then((h: any) => [h.failing, h.failures]), [0, []]);
+  assert.deepEqual(await f.fixture('/fixture/world/health').then((h: any) => [h.failing, h.held, h.failures]), [
+    0,
+    0,
+    [],
+  ]);
 });

@@ -226,3 +226,45 @@ export function settleWebLifetimeReservation(store: WebStore, ipWindowId: string
     'WEB_QUOTA_STATE_INVALID',
   );
 }
+
+/**
+ * Part 66b. Gives back ONE trial reservation of an operation that is ending (its IP window, its IP lifetime total, its principal),
+ * each only where it is still counted. A strict end refuses with WEB_QUOTA_STATE_INVALID when a counter is already at zero (a
+ * counter that drifted, a window or quota row that is gone); a reply or a purge that must end regardless calls this instead and
+ * gets back the fixed labels of the counters that were already at zero ([] when all three were given back), for one event.
+ * Never an id. Caller owns the operation-state CAS and the transaction.
+ */
+export function releaseTrialReservationTolerant(
+  store: WebStore,
+  ipWindowId: string | null,
+  principalId: string,
+): ('ip_window' | 'ip_lifetime' | 'principal')[] {
+  const drift: ('ip_window' | 'ip_lifetime' | 'principal')[] = [];
+  const window =
+    ipWindowId === null
+      ? undefined
+      : store.get<{ ip_hash: string }>('SELECT ip_hash FROM web_ip_windows WHERE id=?', ipWindowId);
+  if (
+    !window ||
+    store.run('UPDATE web_ip_windows SET reserved=reserved-1 WHERE id=? AND reserved>0', ipWindowId).changes !== 1
+  )
+    drift.push('ip_window');
+  if (
+    webDataLifecycleEnabled(store) &&
+    (!window ||
+      store.run(
+        `UPDATE web_ip_lifetime_quota SET reserved_total=reserved_total-1,revision=revision+1
+        WHERE ip_hash=? AND reserved_total>0`,
+        window.ip_hash,
+      ).changes !== 1)
+  )
+    drift.push('ip_lifetime');
+  if (
+    store.run(
+      'UPDATE web_principals SET trial_reserved=trial_reserved-1,revision=revision+1 WHERE id=? AND trial_reserved>0',
+      principalId,
+    ).changes !== 1
+  )
+    drift.push('principal');
+  return drift;
+}

@@ -24,29 +24,12 @@ export interface PlayerProfileState {
   profile: PlayerProfile;
   updatedAt: number;
 }
-export interface AssociationSelection {
-  characterId: string;
-  association: Association;
-}
 export interface CharacterAssociation {
   association: Association;
   revision: number;
   initialTrust: number;
   initialFamiliarity: number;
   policyVersion: 1;
-}
-export interface SavePlayerProfileInput {
-  requestId: string;
-  expectedRevision: number;
-  profile: PlayerProfile;
-  /** Only used to complete missing associations on legacy worlds; never overwrites an established one. */
-  associations?: AssociationSelection[];
-}
-export interface PlayerProfileReceipt {
-  worldId: string;
-  revision: number;
-  updatedAt: number;
-  duplicate: boolean;
 }
 export interface PlayerIntroductionContext {
   source: 'player_setup';

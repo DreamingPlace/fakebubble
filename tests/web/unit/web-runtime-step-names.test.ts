@@ -140,3 +140,27 @@ test("Part 66's two steps guard their own names exactly (no GLOB), and no other 
   }
   assert.equal(COST66_NAMES.length, 8);
 });
+
+test("Part 66b's step guards its own eight names exactly (no GLOB), and no other step's pattern reaches them", async () => {
+  const { COST66B_NAMES } = await import('../../../apps/server/budget/web-cost66b-schema.ts');
+  const suffix = 'budget/web-cost66b-schema.ts';
+  const own = [...source].find(([file]) => file.endsWith(suffix))!;
+  assert.ok(own, `the scan sees ${suffix}`);
+  assert.ok(!/GLOB|LIKE/.test(own[1].replace(/\/\*[\s\S]*?\*\//g, '')), `${suffix}: exact names, never a pattern`);
+  for (const name of COST66B_NAMES) {
+    for (const pattern of patterns)
+      assert.ok(!name.startsWith(pattern.prefix), `${pattern.file} :: ${pattern.prefix} reaches ${name}`);
+    for (const object of created.filter((c) => c.name === name))
+      assert.ok(object.file.endsWith(suffix), `${name} in ${object.file}`);
+  }
+  assert.deepEqual([...COST66B_NAMES].sort(), [
+    'web_cost66b_fk_checks',
+    'web_cost66b_known_insert',
+    'web_cost66b_known_update',
+    'web_cost66b_local_events_operation',
+    'web_cost66b_local_events_world',
+    'web_cost66b_operations_world',
+    'web_cost66b_pending',
+    'web_cost66b_schema',
+  ]);
+});
