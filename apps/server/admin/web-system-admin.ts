@@ -4,7 +4,7 @@ import {
   hasStatsPermission,
   hasSystemPermission,
 } from '../../../packages/contracts/web-admin-permissions.ts';
-import { BUDGET_TOPUP_LIMITS, type SystemByok } from '../../../packages/contracts/web-system.ts';
+import { BUDGET_TOPUP_LIMITS, type SystemByok, type SystemIntegrity } from '../../../packages/contracts/web-system.ts';
 import type {
   BudgetTopUpResult,
   OverviewView,
@@ -83,6 +83,10 @@ export interface WebSystemOps extends WebSystemSources {
    * Absent where there is no shared budget (a harness). A failure here is repaired at the next start (recoverKnown).
    */
   settleAttempt?(key: { operationId: string; phase: string; ordinal: number }): Promise<void>;
+  /** Part 66b: the full foreign-key check now (recorded as the operator's for this version). Absent in a harness. */
+  checkForeignKeys?(): NonNullable<SystemIntegrity>;
+  /** Part 66b: 重试清除 - the guests held as 无法清除 are tried once more by the next sweep. Returns how many. */
+  retryHeldPurges?(): Promise<number>;
 }
 const object = (value: unknown) => {
   ensure(value !== null && typeof value === 'object' && !Array.isArray(value), 'INVALID_REQUEST');
@@ -318,6 +322,42 @@ export class WebSystemAdmin {
       ...(this.shareStats ? { shares: this.shareStats() } : {}),
       ...(byok ? { byok } : {}),
     });
+  }
+
+  /**
+   * Part 66b (owner only): the full foreign-key check of the business database, now. Idempotent per request id, one audit row
+   * (the number of violating rows; never a row). The result is what 系统状态 shows next.
+   */
+  integrityCheck(auth: Auth, input: unknown): NonNullable<SystemIntegrity> & { duplicate?: boolean } {
+    const actor = this.actor(auth, 'owner');
+    const body = exactly(input, ['requestId']);
+    const run = this.ops?.checkForeignKeys;
+    ensure(run, 'SYSTEM_UNAVAILABLE');
+    return once(
+      this.store,
+      this.clock.now(),
+      {
+        requestId: body.requestId,
+        action: 'integrity-check',
+        hash: requestHash({ action: 'integrity-check' }),
+        adminId: actor.memberId,
+      },
+      () => {
+        const result = run();
+        this.audit(actor.memberId, 'integrity-checked', String(result.violations));
+        return result;
+      },
+    );
+  }
+  /** Part 66b (owner only): 重试清除. One audit row with the count. Not idempotent by nature (each press retries), so no request id. */
+  async retentionRetry(auth: Auth, input: unknown): Promise<{ released: number }> {
+    const actor = this.actor(auth, 'owner');
+    exactly(input ?? {}, []);
+    const retry = this.ops?.retryHeldPurges;
+    ensure(retry, 'SYSTEM_UNAVAILABLE');
+    const released = await retry();
+    this.audit(actor.memberId, 'purges-retried', String(released));
+    return { released };
   }
 
   /** 回复写法 (owner only): which writer NEW replies freeze. A reply in flight keeps the writer it started with. */

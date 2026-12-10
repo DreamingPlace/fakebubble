@@ -17,7 +17,7 @@ import {
   COCREATION_LIMITS,
   validateCocreationAnswers,
 } from '../../../packages/contracts/cocreation-cards.ts';
-import { adoptIntoTemplate, suggestAdoptDraft, type AdoptDraft } from '../../../packages/contracts/cocreation-adopt.ts';
+import { adoptIntoTemplate, type AdoptDraft } from '../../../packages/contracts/cocreation-adopt.ts';
 import type { CharacterTemplate } from '../../../packages/contracts/index.ts';
 
 const origin = 'https://fixture.invalid';
@@ -1048,27 +1048,6 @@ test('adopt → draft: each target field lands in the right place and passes the
   );
   // Nothing was published by any of this.
   assert.equal(f.characters.detail(f.ownerAuth, 'wei-guagua').published!.version, published.version);
-});
-
-test('adoption suggestions: a dialogue answer reads as a script in a text field; a text answer seeds one reply', () => {
-  const dialogue = { player: '夸你一句', replies: ['才没有', '哼'] };
-  assert.deepEqual(suggestAdoptDraft('speechStyle', dialogue, '瓜瓜'), {
-    field: 'speechStyle',
-    text: '玩家：夸你一句\n瓜瓜：才没有\n瓜瓜：哼',
-  });
-  assert.deepEqual(suggestAdoptDraft('dialogueExamples', dialogue, '瓜瓜'), {
-    field: 'dialogueExamples',
-    situation: '日常聊天',
-    player: '夸你一句',
-    reply: ['才没有', '哼'],
-  });
-  assert.deepEqual(suggestAdoptDraft('dialogueExamples', { text: '嘴硬' }, '瓜瓜'), {
-    field: 'dialogueExamples',
-    situation: '日常聊天',
-    player: '',
-    reply: ['嘴硬'],
-  });
-  assert.deepEqual(suggestAdoptDraft('interests', { text: '做饭' }, '瓜瓜'), { field: 'interests', text: '做饭' });
 });
 
 test('the co-creation service makes no provider call, reserves no budget and never touches the reply allowance', () => {

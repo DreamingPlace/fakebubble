@@ -122,7 +122,6 @@ export type RehearsalNetSet = (typeof REHEARSAL_NET_SETS)[number];
  *    and a serious 你是不是AI as the last turn.
  */
 export const REHEARSAL_V8_SETS = ['v8-names', 'v8-insult', 'v8-tone', 'v8-mixed'] as const;
-export type RehearsalV8Set = (typeof REHEARSAL_V8_SETS)[number];
 /**
  * Sets that left the rail (their runs duplicated another set; Part 61 and 61b). They cannot be started any more, but their labels
  * stay, so a name that mentions one is still readable. A stored run keeps its own script name and turns, so an old run opens as it

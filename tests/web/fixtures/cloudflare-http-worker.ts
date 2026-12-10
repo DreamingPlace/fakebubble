@@ -200,6 +200,9 @@ export class WebHTTPFixture extends WebBusinessFixture {
       undefined,
       previews,
       this.app.broadcast,
+      // Part 66b: as business.ts wires it, the alarm closes a batch of bubbles (Part 36), so a guest can chat in bubbles here.
+      undefined,
+      this.app.turns,
     );
     this.http = this.transport();
   }

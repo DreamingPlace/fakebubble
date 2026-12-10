@@ -46,9 +46,6 @@ const STATE_LABEL: Record<InviteBatchCode['state'], string> = {
 export const MASKED_CODE = '********';
 export const LEGACY_CODE_TEXT = '旧邀请码无法再次查看';
 
-/** The CSV a batch's codes are downloaded as: a `code` column and nothing else (no batch name, no player, no date). */
-export const codesCsv = (codes: readonly string[]) => `code\r\n${codes.join('\r\n')}\r\n`;
-
 /** The text of the owner's confirmation: it names the change and how many players hold the batch. */
 export function editConfirmation(batch: InviteBatch, dailyAmount: number, cap: number) {
   return [

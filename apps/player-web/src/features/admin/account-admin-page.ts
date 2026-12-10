@@ -109,6 +109,9 @@ type Port = Pick<
   systemStatus?: AccountAdminApi['systemStatus'];
   renewPrices?: AccountAdminApi['renewPrices'];
   budgetTopUp?: AccountAdminApi['budgetTopUp'];
+  /** Part 66b: 完整性检查 and 重试清除 on 系统状态 (owner only). */
+  integrityCheck?: AccountAdminApi['integrityCheck'];
+  retryHeldPurges?: AccountAdminApi['retryHeldPurges'];
   /** Part 54: 未确认的调用 on 系统状态. */
   unknownCalls?: AccountAdminApi['unknownCalls'];
   resolveUnknownCall?: AccountAdminApi['resolveUnknownCall'];
@@ -1187,6 +1190,8 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     load: () => (port.systemStatus ? port.systemStatus() : unavailable()),
     renewPrices: (requestId) => (port.renewPrices ? port.renewPrices(requestId) : unavailable()),
     topUp: (input) => (port.budgetTopUp ? port.budgetTopUp(input) : unavailable()),
+    ...(port.integrityCheck ? { integrityCheck: (requestId: string) => port.integrityCheck!(requestId) } : {}),
+    ...(port.retryHeldPurges ? { retryHeldPurges: () => port.retryHeldPurges!() } : {}),
     unknownCalls:
       port.unknownCalls && port.resolveUnknownCall
         ? { load: () => port.unknownCalls!(), resolve: (input) => port.resolveUnknownCall!(input) }

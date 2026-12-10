@@ -189,6 +189,9 @@ export function auditCharacterDeletionScope(
       // Part 36: the turn rows and the ratings of the conversation and the character are purged with it.
       'web_turn_bubbles',
       'web_feedback',
+      // Part 63 (Part 66b: was missing, so deleting a character or a conversation that held a BYOK reply refused): the key/model
+      // frozen per BYOK reply goes with the conversation (purgeByokOperations); the generic check proves it gone after.
+      'web_byok_operations',
     ])
       allowed.add(name);
   for (const { name } of store.all<{ name: string }>(

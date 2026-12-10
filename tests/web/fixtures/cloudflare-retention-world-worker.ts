@@ -1,6 +1,8 @@
 import { fixtureOptions } from './cloudflare-business-worker.ts';
 import { WebHTTPFixture } from './cloudflare-http-worker.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
+import { installWebByok } from '../../../apps/server/byok/web-byok-schema.ts';
+import { webConcurrency } from '../../../config/web-concurrency.ts';
 import {
   WebCloudRetention,
   durableRetentionMemory,
@@ -15,6 +17,8 @@ fixtureOptions.playerModelChoice = ['deepseek', 'gemini', 'xai'];
 
 /** Module-level on purpose: the base constructor builds the runner before any subclass field exists. */
 const speech = { fail: false };
+/** Part 66b: the media bucket refuses every ERASE (an empty put) while set: the purge's network step fails, its data step does not. */
+const media = { eraseFail: false };
 const DAY = 24 * 60 * 60_000;
 
 /** Test-only routes (/fixture/world/*) that seed, age and inspect a world. They never ship. */
@@ -25,6 +29,22 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
     return super.createRunner(audioMs, async (provider, signal) => {
       if (provider === 'speech' && speech.fail) throw new DomainError('FISH_RATE_LIMITED');
       await beforeResult?.(provider, signal);
+    });
+  }
+  constructor(
+    ctx: ConstructorParameters<typeof WebHTTPFixture>[0],
+    env: ConstructorParameters<typeof WebHTTPFixture>[1],
+  ) {
+    super(ctx, {
+      ...env,
+      MEDIA: {
+        ...(env.MEDIA.delete ? { delete: (key: string) => env.MEDIA.delete!(key) } : {}),
+        get: (key) => env.MEDIA.get(key),
+        put: async (key, bytes, options) => {
+          if (!bytes.length && media.eraseFail) throw new DomainError('OFFLINE_ERASE_FAILED');
+          return env.MEDIA.put(key, bytes, options);
+        },
+      },
     });
   }
   /** Moves the sweeper's clock forward (the backoff is measured on it); nothing else reads it. */
@@ -39,6 +59,10 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
       durableRetentionMemory(this.durableStorage as unknown as Parameters<typeof durableRetentionMemory>[0]),
     ));
   }
+  /** Part 66b: BYOK's runtime step, as a start with BYOK_ENABLED on runs it (idempotent; the step checks its own digest). */
+  private installByok(now: number) {
+    installWebByok(this.store, now, webConcurrency(this.store).maxTextRunning);
+  }
   private scopeOf(principalId: string) {
     return this.store.get<{ world_id: string; conversation_id: string; character_id: string; player_id: string }>(
       `SELECT o.world_id,o.conversation_id,o.character_id,p.player_id FROM web_operations o
@@ -51,6 +75,10 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
     if (!path.startsWith('/fixture/world/')) return super.fetch(request);
     const input = request.method === 'POST' ? ((await request.json()) as Record<string, any>) : {};
     const now = this.clock.now();
+    if (path === '/fixture/world/erase-fail') {
+      media.eraseFail = input.on === true;
+      return Response.json({ eraseFail: media.eraseFail });
+    }
     if (path === '/fixture/world/speech-fail') {
       speech.fail = input.on === true;
       return Response.json({ speechFail: speech.fail });
@@ -91,6 +119,8 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
       this.skew += input.ms as number;
       return Response.json({ skew: this.skew });
     }
+    // Part 66b: the owner's 重试清除 (系统状态): every guest held as 无法清除 is tried once more by the next sweep.
+    if (path === '/fixture/world/retry-held') return Response.json({ released: await this.sweeper().retryHeld() });
     if (path === '/fixture/world/health') return Response.json(await this.sweeper().health());
     if (path === '/fixture/world/poison') {
       // A trigger that aborts the clear with a message that carries player data, the way a careless error text could.
@@ -271,6 +301,82 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
         );
       });
       return Response.json({ seeded: operations.length });
+    }
+    if (path === '/fixture/world/schema') {
+      // Part 66b: every application table of the live business schema (migrations + every runtime step a start runs, BYOK's
+      // included: production has BYOK_ENABLED on) and its column names. Names only, never a row.
+      this.installByok(now);
+      return Response.json(
+        this.store
+          .all<{ name: string }>(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB '_cf*' ORDER BY name",
+          )
+          .map(({ name }) => ({
+            table: name,
+            columns: this.store.all<{ name: string }>(`PRAGMA table_info("${name}")`).map((c) => c.name),
+          })),
+      );
+    }
+    if (path === '/fixture/world/seed-byok') {
+      // Part 66b: a saved API key (sealed bytes), its selection, a request, a voice day and one reply written with it, in the
+      // shapes Part 63 writes. Seeded because the HTTP fixture has no provider to test a key against.
+      const { principalId } = input as { principalId: string };
+      const s = this.scopeOf(principalId);
+      const operation = this.store.get<{ id: string }>(
+        'SELECT id FROM web_operations WHERE principal_id=? ORDER BY created_at LIMIT 1',
+        principalId,
+      )!.id;
+      const key = 'k'.repeat(32);
+      this.installByok(now);
+      this.store.transaction(() => {
+        this.store.run(
+          `INSERT INTO web_byok_keys(id,principal_id,world_id,provider,sealed,last4,status,reason,models_json,models_at,created_at)
+          VALUES (?,?,?,'deepseek',?,'abcd','ok',NULL,'[]',?,?)`,
+          key,
+          principalId,
+          s.world_id,
+          new Uint8Array(32),
+          now,
+          now,
+        );
+        this.store.run('INSERT INTO web_byok_selection VALUES (?,?,?,?)', principalId, key, 'deepseek-chat', now);
+        this.store.run(
+          'INSERT INTO web_byok_requests VALUES (?,?,?,?,?)',
+          principalId,
+          'byok-66b',
+          'h'.repeat(64),
+          key,
+          now,
+        );
+        this.store.run("INSERT INTO web_byok_voice_days VALUES (?,'2026-12-01',1)", principalId);
+        this.store.run(
+          `INSERT INTO web_byok_operations(operation_id,world_id,conversation_id,key_id,provider,model,check_model,created_at)
+          VALUES (?,?,?,?,'deepseek','deepseek-chat','deepseek-chat',?)`,
+          operation,
+          s.world_id,
+          s.conversation_id,
+          key,
+          now,
+        );
+      });
+      return Response.json({ seeded: true });
+    }
+    if (path === '/fixture/world/seed-conversation-deletion') {
+      // Part 66b: the record the owner's 删除对话 (conversations-delete) leaves for one of the player's conversations (ids and times),
+      // in the shape deleteConversationData writes; the deletion itself has its own tests.
+      const { principalId } = input as { principalId: string };
+      const s = this.scopeOf(principalId);
+      this.store.run(
+        `INSERT INTO web_conversation_deletions(world_id,conversation_id,principal_id,character_id,deleted_at,audio_cleared_at)
+        VALUES (?,?,?,?,?,?)`,
+        s.world_id,
+        `${s.conversation_id}-deleted`,
+        principalId,
+        s.character_id,
+        now,
+        now,
+      );
+      return Response.json({ seeded: true });
     }
     if (path === '/fixture/world/table-map') {
       // Part 24h: every table of the live provider schema that has a world_id or operation_id column, how many rows of the

@@ -326,6 +326,12 @@ ADMIN_LAYOUT.md).
 
 - origin/main merged (Parts 62b, 65c, 66). One conflict, in `config/dead-exports-allowlist.json`, where both sides added entries;
   both were kept.
+- origin/main merged again before the PR (Parts 62c, 66b, 67, the agent standard). Two fixes came out of it:
+  - `admin-ui.test.ts` conflicted: main's Part 67 deleted `ui/split-pane.ts` with its test, and this branch had deleted the drawer
+    test. Both removals were kept, and the 网络梗 inline-panel test stays.
+  - Main's dead-code check now needs a `part` on each allow-list entry. The 说话档案 entry (D1) got part 68. Main's new entry for
+    `ui/confirm-dialog.ts` was stale, because this branch deleted that file, so it was removed. Part 67's other admin entries
+    (`AdoptBox`, `ISSUE_LABEL`, `removeCharacter`, `conicGradient`) still hold and are left for Part 68.
 - Deviations from the plan, all named in their phase above:
   - R6 / D1: 删除 and 移到 of a 说话档案 sample are unsaved edits saved by 保存草稿, not instant saves with 撤销.
   - 预演's 运行 stays outlined: 预演后发布 is the screen's one solid primary.

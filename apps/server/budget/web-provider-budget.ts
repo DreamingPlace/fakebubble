@@ -1,4 +1,5 @@
 import { closeSync, lstatSync, mkdirSync, openSync, realpathSync } from 'node:fs';
+import { clearPendingSettlement } from './web-cost66b-schema.ts';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Clock } from '../../../packages/contracts/index.ts';
@@ -281,6 +282,8 @@ export class WebProviderBudget implements WebAttemptBudget {
     const { row, id, fingerprint } = budgetAttempt(store, key);
     ensure(row.state === 'known' && row.outcome !== 'not_dispatched', 'WEB_SHARED_RECEIPT_INVALID');
     this.settle(id, fingerprint, row.charged_micros, JSON.parse(row.receipt_json));
+    // Part 66b: the cloud start's queue of unconfirmed bills (filled by a trigger) is kept empty here too.
+    clearPendingSettlement(store as never, key);
   }
   /** Repair only local-known → shared-held gaps; never infer a receipt from a timeout. */
   recoverKnown(store: Store) {

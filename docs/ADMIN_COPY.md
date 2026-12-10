@@ -186,7 +186,7 @@ Player pages: one line on the terms page (the license notice and its link); noth
 | 积分发放 · 重置全部额度 | 每天补充的人：加 7 天的量，不超过上限。不限量的人不变。 | tip of the heading 重置全部额度 (its danger zone keeps its note and confirm) |
 | 积分发放 · 共创积分 | 玩家写共创留言得到的点数（and the older tip 写给制作组的留言不算） | one tip on the heading 共创积分 |
 | 角色工作台 · 身份与展示 · 头像 | PNG、JPEG 或 WebP，不超过 2 MB。浏览器先居中裁成正方形，再缩到 512 px 上传。 / 资料里的头像文件：… | tip of the 上传头像 button |
-| 系统状态 · 清理与开关 | 系统每天会自动重试。连续失败说明需要修代码：把这张表交给开发。 | tip of the heading while a cleanup fails |
+| 系统状态 · 清理与开关 | 网络类失败会自动重试几次；仍失败或数据本身无法清除的列为“无法清除”，不再自动重试。把这张表交给开发，修复后点“重试清除”。（Part 66b） | tip of the heading while a cleanup fails |
 | 我的账号 | 你已可以管理。绑定邮箱仅用于以后方便登录，也可以稍后再做。 | 你已可以管理。 + tip of the email field (the reason the mail service is not ready stays) |
 | 关系与故事 | 别的角色只知道这些 · 自称、别人可以怎么叫他…… · 谁怎么叫谁，按顺序 | tips of the card title and of each list's label |
 

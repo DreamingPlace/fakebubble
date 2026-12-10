@@ -2,7 +2,6 @@ import {
   CAST_BODY_LIMIT,
   CAST_LIMITS,
   type CastDoc,
-  type CastFileProblem,
   type CastIssue,
 } from '../../../../../../packages/contracts/web-cast.ts';
 import type { CastAdminPermission } from '../../../../../../packages/contracts/web-admin-permissions.ts';
@@ -81,35 +80,6 @@ function issueBox(doc: CastDoc, issues: readonly CastIssue[]) {
     ),
   );
 }
-/** Problems the server already put in words (the cast file import), grouped by the character they are about. */
-function problemBox(problems: readonly CastFileProblem[]) {
-  const groups = new Map<string, string[]>();
-  for (const problem of problems) {
-    const who = problem.who ?? '其他';
-    groups.set(who, [...(groups.get(who) ?? []), problem.text]);
-  }
-  return h(
-    'div',
-    { class: 'cs-issues' },
-    ...[...groups].map(([who, lines]) =>
-      h(
-        'section',
-        { class: 'cs-issue-group' },
-        h('h4', { text: who }),
-        h('ul', {}, ...lines.map((text) => h('li', { text }))),
-      ),
-    ),
-  );
-}
-const isEmptyDraft = (doc: CastDoc) =>
-  !doc.characters.length &&
-  !doc.people.length &&
-  !doc.groups.length &&
-  !doc.stories.length &&
-  !doc.memes.length &&
-  !Object.keys(doc.ratings).length &&
-  !doc.directions.length;
-
 /**
  * 关系与故事 (Part 24b-2) on the 24a cast API. One working copy of the draft is edited in place; 保存草稿 sends all of it with the
  * revision it was read at (compare-and-swap). When someone else saved first, the newer draft is read aside and shown as a

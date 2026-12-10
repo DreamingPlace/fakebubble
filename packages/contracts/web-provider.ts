@@ -209,9 +209,6 @@ export interface WebProviderActions {
     mediaId: string;
   }): Promise<Uint8Array>;
 }
-export interface WebProviderError {
-  error: { code: WebErrorCode; requestId: string | null; retryAfterMs: number | null };
-}
 
 const record = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('WEB_PROVIDER_PROTOCOL_INVALID');

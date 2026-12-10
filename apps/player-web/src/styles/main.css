@@ -10027,6 +10027,21 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   border-color: var(--ad-tint-line);
   color: var(--ad-tint-ink);
 }
+/* Part 66b: 完整性检查 / 重试清除 (owner only), under the cleanup counts. */
+.account-admin-page.admin-shell .sys-cleanup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.account-admin-page.admin-shell .sys-cleanup-actions .sys-confirm {
+  flex-basis: 100%;
+}
+.account-admin-page.admin-shell .sys-integrity,
+.account-admin-page.admin-shell .sys-retry-purge {
+  border-color: var(--ad-tint-line);
+  color: var(--ad-tint-ink);
+}
 .account-admin-page.admin-shell .sys-budget {
   display: flex;
   flex-direction: column;

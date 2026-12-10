@@ -17,6 +17,22 @@ const digest = (value: string) => createHash('sha256').update(value).digest('hex
  */
 const EXISTS =
   /^SELECT 1 FROM sqlite_master WHERE (?:type='(table|index|trigger|view)' AND )?name=(?:'([A-Za-z0-9_]+)'|\?)$/;
+/**
+ * Part 66b: the runtime steps' own schema checks (one per step, ~40 at every start) read a statement by name, a list of names, or a
+ * family by prefix: each was a scan of every schema entry (~950 rows, ~38k rows per start). They are answered from the same copy,
+ * which now keeps each entry's statement too. Only these exact shapes; any other query of sqlite_master goes to SQLite.
+ */
+const SQL_OF =
+  /^SELECT sql FROM sqlite_master WHERE (?:type=(?:'(table|index|trigger|view)'|(\?)) AND )?name=(?:'([A-Za-z0-9_]+)'|\?)$/;
+const SQL_IN =
+  /^SELECT name,sql FROM sqlite_master WHERE name IN \(((?:'[A-Za-z0-9_]+'|\?)(?:,(?:'[A-Za-z0-9_]+'|\?))*)\)$/;
+const FAMILY =
+  /^SELECT name FROM sqlite_master WHERE name GLOB '([A-Za-z0-9_]+)\*'( AND name NOT GLOB 'sqlite_\*')? ORDER BY name$/;
+const COUNT_CLAUSE =
+  "type='(table|index|trigger|view)' AND name GLOB '([A-Za-z0-9_]+)\\*'(?: AND name<>'([A-Za-z0-9_]+)')?";
+const COUNT = new RegExp(
+  `^SELECT count\\(\\*\\) n FROM sqlite_master WHERE (${COUNT_CLAUSE}(?: OR ${COUNT_CLAUSE})*)$`,
+);
 const DDL = /\b(CREATE|DROP|ALTER)\s/i;
 const SCHEDULER_ROW = /^\s*UPDATE\s+web_scheduler_state\b/i;
 const versions = [...Array.from({ length: 24 }, (_, i) => i + 1), ...Array.from({ length: 32 }, (_, i) => 100 + i)];
@@ -47,7 +63,7 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
   private readonly storage: DurableSQLStorage;
   private closed = false;
   /** Part 66: name -> type of every schema object, or null until read (see EXISTS). */
-  private schemaNames: Map<string, string> | null = null;
+  private schemaNames: Map<string, { type: string; sql: string | null }> | null = null;
   /** Whether DDL ran in the current transaction (a rollback then drops the schema cache). */
   private ddlRan = false;
   private readonly keys: { ipKey: Buffer; requestKey: Buffer } | null;
@@ -149,9 +165,10 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
           ),
         'WEB_CLOUD_MEDIA_MODE_MISMATCH',
       );
+      // Part 66b: foreign keys are ENFORCED (checked here at every start, a pragma read); the FULL check of every row (~37 k rows
+      // read at production size, on every start) runs once per deploy and on demand instead (web-cost66b-schema.ts, business.ts).
       ensure(
-        this.get<{ foreign_keys: number }>('PRAGMA foreign_keys')?.foreign_keys === 1 &&
-          !this.get('PRAGMA foreign_key_check'),
+        this.get<{ foreign_keys: number }>('PRAGMA foreign_keys')?.foreign_keys === 1,
         'WEB_CLOUD_FOREIGN_KEYS_INVALID',
       );
     });
@@ -185,20 +202,8 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
     // from the hash-verified migration ledger; never pretend this is an in-memory Node DB.
     if (sql === 'PRAGMA user_version' && params.length === 0)
       return this.all<T>('SELECT max(version) AS user_version FROM cf_web_migrations');
-    const exists = EXISTS.exec(sql);
-    if (
-      exists &&
-      (exists[2] === undefined ? params.length === 1 && typeof params[0] === 'string' : params.length === 0)
-    ) {
-      this.schemaNames ??= new Map(
-        this.storage.sql
-          .exec('SELECT type,name FROM sqlite_master')
-          .toArray()
-          .map((row) => [String(row.name), String(row.type)]),
-      );
-      const type = this.schemaNames.get(exists[2] ?? (params[0] as string));
-      return (type !== undefined && (exists[1] === undefined || type === exists[1]) ? [{ 1: 1 }] : []) as T[];
-    }
+    const schema = this.fromSchema<T>(sql, params);
+    if (schema) return schema;
     if (DDL.test(sql)) {
       this.schemaNames = null;
       this.ddlRan = true;
@@ -233,6 +238,60 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
           }),
         ),
       ) as T[];
+  }
+  /** The schema questions answered from the in-memory copy (see EXISTS, SQL_OF, SQL_IN, FAMILY); undefined = ask SQLite. */
+  private fromSchema<T>(sql: string, params: SQLInputValue[]): T[] | undefined {
+    if (!sql.includes('sqlite_master')) return undefined;
+    const text = sql.replace(/\s+/g, ' ').trim();
+    const strings = params.every((value) => typeof value === 'string') ? (params as string[]) : null;
+    const schema = () =>
+      (this.schemaNames ??= new Map(
+        this.storage.sql
+          .exec('SELECT type,name,sql FROM sqlite_master')
+          .toArray()
+          .map((row) => [String(row.name), { type: String(row.type), sql: row.sql === null ? null : String(row.sql) }]),
+      ));
+    const exists = EXISTS.exec(sql);
+    if (exists && (exists[2] === undefined ? params.length === 1 && strings : params.length === 0)) {
+      const entry = schema().get(exists[2] ?? strings![0]!);
+      return (entry !== undefined && (exists[1] === undefined || entry.type === exists[1]) ? [{ 1: 1 }] : []) as T[];
+    }
+    const of = SQL_OF.exec(text);
+    if (of && strings && params.length === (of[2] ? 1 : 0) + (of[3] === undefined ? 1 : 0)) {
+      const type = of[1] ?? (of[2] ? strings[0] : undefined);
+      const entry = schema().get(of[3] ?? strings[strings.length - 1]!);
+      return (entry !== undefined && (type === undefined || entry.type === type) ? [{ sql: entry.sql }] : []) as T[];
+    }
+    const list = SQL_IN.exec(text);
+    if (list && strings) {
+      const items = list[1]!.split(',');
+      if (items.filter((item) => item === '?').length !== params.length) return undefined;
+      let next = 0;
+      const names = new Set(items.map((item) => (item === '?' ? strings[next++]! : item.slice(1, -1))));
+      return [...names].flatMap((name) => {
+        const entry = schema().get(name);
+        return entry ? [{ name, sql: entry.sql }] : [];
+      }) as T[];
+    }
+    const family = FAMILY.exec(text);
+    if (family && params.length === 0)
+      return [...schema().keys()]
+        .filter((name) => name.startsWith(family[1]!) && !(family[2] && name.startsWith('sqlite_')))
+        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+        .map((name) => ({ name })) as T[];
+    // A family's object count: `type='T' AND name GLOB 'p*' [AND name<>'x']`, one clause or several joined by OR.
+    if (COUNT.test(text) && params.length === 0) {
+      const clauses = [...text.matchAll(new RegExp(COUNT_CLAUSE, 'g'))].map((m) => ({
+        type: m[1]!,
+        prefix: m[2]!,
+        not: m[3],
+      }));
+      let n = 0;
+      for (const [name, entry] of schema())
+        if (clauses.some((c) => entry.type === c.type && name.startsWith(c.prefix) && name !== c.not)) n++;
+      return [{ n }] as T[];
+    }
+    return undefined;
   }
   get<T>(sql: string, ...params: SQLInputValue[]): T | undefined {
     return this.all<T>(sql, ...params)[0];
