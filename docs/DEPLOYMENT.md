@@ -179,7 +179,7 @@ DeepSeek 自动缓存相同的请求前缀。用户消息 JSON 现在把同一�
 | `TURNSTILE_SITE_KEY` | — | 控制台里小组件的站点密钥（公开）。开启时必填。 |
 | `TURNSTILE_SECRET` | — | **机密**，只配给业务 Worker：`wrangler secret put TURNSTILE_SECRET`。绝不放进 vars、仓库或日志。 |
 
-**邮件告警（`ALERTS_ENABLED`）：** 业务对象闹钟每小时检查一次（检查时刻先写入再工作，30 秒一次的闹钟不会重复检查）。每种告警 **6 小时内最多一封**，发送前先记账，发送失败**不会循环重试**（下一次最早在 6 小时后）。六种告警：①最近一小时业务 5xx/异常 ≥ `ALERT_ERRORS_PER_HOUR`；②当日供应商花费 ≥ `ALERT_DAILY_SPEND_MICROS`；③出现新的 UNKNOWN 供应商 / 外部 / 嵌入调用（累计数超过上次已告警的数）；④累计花费 ≥ 预算上限的 `ALERT_BUDGET_PERCENT`%；⑤玩家验证邮件当日已达 `PLAYER_EMAIL_DAILY_CAP`；⑥最近一小时失败回复率 ≥ `ALERT_VALIDATION_FAIL_PERCENT`%（失败回复 = 状态为 `failed` 的操作，包括校验失败与超时，样本不少于 `ALERT_VALIDATION_MIN_SAMPLES`）。另有每日一封日报（回复、新注册、花费、失败、UNKNOWN、错误）。邮件是纯中文文本，**只含数字，不含玩家内容、邮箱或任何 id**。告警状态存放在业务对象的键值存储里（不是 SQL，不需要迁移）。
+**邮件告警（`ALERTS_ENABLED`）：** 业务对象闹钟每小时检查一次（检查时刻先写入再工作，30 秒一次的闹钟不会重复检查）。每种告警 **6 小时内最多一封**，发送前先记账，发送失败**不会循环重试**（下一次最早在 6 小时后）。六种告警：①最近一小时业务 5xx/异常 ≥ `ALERT_ERRORS_PER_HOUR`；②当日供应商花费 ≥ `ALERT_DAILY_SPEND_MICROS`；③出现新的 UNKNOWN 供应商 / 外部 / 嵌入调用（累计数超过上次已告警的数）；④累计花费 ≥ 预算上限的 `ALERT_BUDGET_PERCENT`%；⑤玩家验证邮件当日已达 `PLAYER_EMAIL_DAILY_CAP`；⑥最近一小时失败回复率 ≥ `ALERT_VALIDATION_FAIL_PERCENT`%（失败回复 = 状态为 `failed` 的操作，包括校验失败与超时，样本不少于 `ALERT_VALIDATION_MIN_SAMPLES`；邮件末尾列出这一小时最常见的 5 个结束原因和 5 个阶段，没有结束记录的算“未记录”；玩家自己取消的回复不算失败，也不进这个比率）。另有每日一封日报（回复、新注册、花费、失败、UNKNOWN、错误）。邮件是纯中文文本，**只含数字，不含玩家内容、邮箱或任何 id**。告警状态存放在业务对象的键值存储里（不是 SQL，不需要迁移）。
 
 **Turnstile 小组件设置（Cloudflare 控制台）：** Turnstile → Add widget → Hostname 填你的站点域名（只填这一个）→ Widget Mode 选 **Managed**（页面使用 `interaction-only` 外观：绝大多数人看不到任何东西，需要点击时才弹出小框）→ 创建后复制 Site Key 填 `TURNSTILE_SITE_KEY`，复制 Secret Key 用 `wrangler secret put TURNSTILE_SECRET` 配给业务 Worker。业务对象调用 `siteverify`，令牌只能用一次（摘要先占位再验证），令牌的主机名与动作（`guest` / `code` / `login`）必须匹配，`siteverify` 不可达时请求被拒（503 `TURNSTILE_UNAVAILABLE`），**失败即关闭**。令牌通过请求头 `X-Turnstile-Token` 携带，所以接口体不变；页面在第一次被拒（`TURNSTILE_REQUIRED`）时自动取令牌并重试同一请求，正常情况下无需额外点击，失败时显示“人机验证没通过，请再试一次”。CSP 只在 `TURNSTILE_ENABLED=true` 时变化：`script-src`、`connect-src` 增加 `https://challenges.cloudflare.com`，新增 `frame-src https://challenges.cloudflare.com`，其余不变。Node 本地服务器不启用 Turnstile。
 
@@ -425,7 +425,7 @@ node scripts/web-cloudflare-operator.ts expected-migrations
 
 **积分发放 / 重置全部额度** 只在 `PLAYER_MODEL_CHOICE_ENABLED=true`（点数存在）时可用，否则返回 `POINTS_NOT_ENABLED`，什么都不写。受益人按**有效档位**（`effectiveTier`）：`registered`（关闭 `SIGNUP_BONUS_ENABLED` 时只登录过的玩家是访客，会被跳过）和 `daily_refill`；访客、`unlimited`、`account` 跳过并计数；正在清理（`purging`/`purged`）的玩家不动。`daily_refill` 玩家受 22a 上限约束，已到上限的只计数。`grant` / `reset` 事件带管理员 id，玩家在“消费记录”里看到“管理员发放”（`reset` 显示“余额调整”）。邮箱查找：要输入完整邮箱（规范化后精确匹配，没有搜索、前缀、列表），只返回玩家编号、档位和余额；每次查找（找到与否）在 `web_admin_audit` 写 `points-lookup`，目标是带密钥的摘要（`email:` + 32 位十六进制），不存邮箱；每个网络位置每分钟 6 次。
 
-**系统状态** 读：版本与迁移（`cf_web_migrations` 与代码期望比对）、开关（只有布尔值和模型名，永远没有密钥或邮件地址）、价格（每个供应商/模型/阶段当前生效的版本与“覆盖到”的日期，60 天内高亮）、预算（预算 Worker 的 `summary()`，一次 RPC）、UNKNOWN（按类的数量与最早一条的年龄）、清理（健康行 + `purging`）、安全（Turnstile 未通过 / 不可达的次数，业务对象里 `web_turnstile_counts`，只有日期、结果和计数）。概览的“新 UNKNOWN”指最近 24 小时内出现的 UNKNOWN。清理一节对每个正在失败的主体（最多 20 个，次数多的在前）显示 phase / sub / errorName / messageShape 与连续失败次数，不含任何 id，来源与 `inspect` 的 `retention.health.failures`（Part 22a2）相同。
+**系统状态** 读：版本与迁移（`cf_web_migrations` 与代码期望比对）、开关（只有布尔值和模型名，永远没有密钥或邮件地址）、价格（每个供应商/模型/阶段当前生效的版本与“覆盖到”的日期，60 天内高亮）、预算（预算 Worker 的 `summary()`，一次 RPC）、UNKNOWN（按类的数量与最早一条的年龄）、清理（健康行 + `purging`）、安全（Turnstile 未通过 / 不可达的次数，业务对象里 `web_turnstile_counts`，只有日期、结果和计数）。概览的“新 UNKNOWN”指最近 24 小时内出现的 UNKNOWN。清理一节对每个正在失败的主体（最多 20 个，次数多的在前）显示 phase / sub / errorName / messageShape 与连续失败次数，不含任何 id，来源与 `inspect` 的 `retention.health.failures`（Part 22a2）相同。**回复结束（最近 7 天）**：每个 UTC 日的失败、玩家取消、连发被拒、预算保护断开、定时任务无进展次数，最常见的结束原因（带阶段与平均运行时间）和服务事件，只有次数和时间。**失败回复诊断**：最近 30 天失败和结果未知的回复，按对话归类为 C1、C2…，每条显示收到/结束/期限时间、走到哪一步、额度状态、收到时同一玩家其它进行中的回复数、选的模型与回复写法、对话长度档和各次调用；直接读已存的行，所以部署前就失败的回复也能解释（结束时间等是推算的，页面上有说明），没有任何 id 和内容。两者与 系统状态 同权限（所有者或 `system.read`），路由 `system/failed-replies`。
 
 ### 邀请码可再次查看（Part 22a2，迁移 127）
 
@@ -532,6 +532,19 @@ node scripts/web-cloudflare-operator.ts expected-migrations
 **新的管理接口（仅所有者，CSRF 与 Origin 同其它管理接口）：** `system/integrity-check { requestId }`、`system/retention-retry {}`。
 
 数字与原因见 `docs/status/part-66.md` 的 Part 66b 一节。
+
+### 回复为什么结束（运行时步骤，没有迁移）
+
+**只加诊断，不改回复何时、是否失败。** 业务对象启动时多装一个带摘要校验的运行时步骤（标记表 `web_reply_ends_schema`；停止码 `WEB_REPLY_ENDS_SCHEMA_MISMATCH`，只认这一步自己的三个确切表名）：
+
+- `web_reply_ends`：每条以失败或取消结束的回复一行，只有固定代码、阶段、供应商名、时间和计数（`code`、`stage`、`detail`、`provider`、`queue_ms`、`run_ms`、`guard_refused`），以回复自己的编号为键（形态同 `web_operation_metrics`：清除后留壳，不含内容）。回复的 `failure_code` 列不写这些代码——玩家自己的回复视图和事件流读那一列。回复结束前，最近一次不让它开始的拒绝会记在同一行的 `note_*` 里。
+- `web_reply_hours`：按 UTC 小时累计的同类结束、连发被拒、`web_budget_breaker_open` 和 `web_alarm_no_progress` 次数与时长，没有任何 id，属匿名运营数据，已加入清除计划。
+
+记录失败不会让回复多失败或少失败：记录器吞掉自己的错误。回滚到旧版本安全：旧版本忽略这两张表。
+
+**结束代码**（阶段）：`PLAYER_CANCELLED`（取消，排队/生成/语音取决于取消时的状态）；`QUEUE_LANE_BUSY`（排队；detail `PLAYER` 或 `CONVERSATION`）、`QUEUE_RATE_LIMIT_BACKOFF`、`QUEUE_EMBED_WAIT`、`QUEUE_NO_SLOT`、`QUEUE_WAIT_EXPIRED`、`DEADLINE_EXPIRED`；`DISPATCH_REFUSED`（发起调用；detail 是请求构建的拒绝码，例如 `WEB_V7_MEMORY_SOURCE_UNTRUSTED`）；`RECOVERED_NOT_SENT`（调用没发出就租约过期；预算守卫一直拒绝时阶段为 预算，detail 为 `WEB_BUDGET_UNAVAILABLE` 或 `WEB_BUDGET_BACKOFF`，`guard_refused`=1）；`PROVIDER_CALL_FAILED`、`PROVIDER_CHAIN_EXHAUSTED`、`PROVIDER_UNCONFIRMED`（草稿/审核；结果不明的调用永远不重试）；`AUDIO_WAIT_EXPIRED`（语音）；`END_FORCED`、`ADMISSION_FINALIZED`、`TRIAL_EXPIRED`、`CHARACTER_DELETED`（收尾核对/受理）。完整路径清单见 `docs/status/part-70.md`。
+
+**Workers Logs：** `business`、`generation`、`budget` 的 `deploy/*.json.example` 加了 `observability`（`enabled`、`head_sampling_rate: 1`、`logs.persist: true`、`invocation_logs: false`）。`invocation_logs: false` 不记录每次请求的 URL 和请求体；日志里只有我们自己写的事件（固定码和计数）。边缘 Worker 不变。真实的 `wrangler.json` 由 DSH 部署时从示例生成，本包不部署、不改 Cloudflare 设置。
 
 ### 登录会话 Cookie
 

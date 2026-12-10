@@ -66,6 +66,7 @@ import {
 } from '../../apps/server/cloudflare/web-admin-mail.ts';
 import { WebAlerts, durableAlertState, recordAlarmStuck } from '../../apps/server/cloudflare/web-alerts.ts';
 import { checkForeignKeys } from '../../apps/server/budget/web-cost66b-schema.ts';
+import { recordWorkerEvent } from '../../apps/server/budget/web-reply-ends.ts';
 import { WEB_BUILD_COMMIT } from '../../config/web-build.ts';
 import { TurnstileGate, siteverifyVerifier } from '../../apps/server/identity/web-turnstile.ts';
 import { cloudPlayerMailer } from '../../apps/server/cloudflare/web-player-mail.ts';
@@ -222,7 +223,10 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       ),
       'WEB_IDENTITY_KEYS_REQUIRED',
     );
-    this.budgetGuard = new WebBudgetGuard(env.BUDGET, this.clock, (event) => console.error(JSON.stringify(event)));
+    this.budgetGuard = new WebBudgetGuard(env.BUDGET, this.clock, (event) => {
+      console.error(JSON.stringify(event));
+      recordWorkerEvent(this.store, this.clock.now(), event);
+    });
     this.grantHashes = JSON.parse(env.BUDGET_GRANT_HASHES) as typeof this.grantHashes;
     ensure(
       this.grantHashes &&
@@ -596,6 +600,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           app.turns,
           (event) => {
             console.error(JSON.stringify(event));
+            recordWorkerEvent(this.store, this.clock.now(), event);
             // Part 66b: the guard is a safety net; when it engages, the owner hears of it (once per source per day).
             if (event.event === 'web_alarm_no_progress' && typeof event.source === 'string')
               this.context.waitUntil(

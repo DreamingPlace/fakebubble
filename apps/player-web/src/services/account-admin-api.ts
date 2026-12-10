@@ -38,10 +38,12 @@ import type {
   PointsResetResult,
   PointsTarget,
   RenewPricesResult,
+  FailedRepliesView,
   SystemBudgetRow,
   SystemFlags,
   SystemIntegrity,
   SystemPriceRow,
+  SystemReplyEnds,
   SystemRetention,
   SystemSecurity,
   SystemShares,
@@ -121,6 +123,8 @@ export type SystemStatusView = {
   /** Part 66b: the last full foreign-key check (deploy or 完整性检查); null before the first. Absent on an older Worker. */
   integrity?: SystemIntegrity;
   metrics: StageLatencyDay[];
+  /** The last 7 UTC days of reply ends (codes, stages, counts); null or absent on an older Worker. */
+  replyEnds?: SystemReplyEnds | null;
   security: SystemSecurity;
   /** Part 45: shareable voice-card links, counts only; absent where the share tables are not wired. */
   shares?: SystemShares;
@@ -480,6 +484,13 @@ export class AccountAdminApi extends InviteAdminApi {
     const row = object(await this.request('/system/unknown-calls', {}));
     if (!Array.isArray(row.calls) || !Number.isSafeInteger(row.resolved)) throw invalid();
     return row as unknown as UnknownCallsView;
+  }
+  /** 失败回复诊断 (owner or system.read): past failed replies explained from stored rows; conversations are C1, C2, … */
+  async failedReplies(): Promise<FailedRepliesView> {
+    const row = object(await this.request('/system/failed-replies', {}));
+    if (!Array.isArray(row.rows) || !Array.isArray(row.conversations) || typeof row.truncated !== 'boolean')
+      throw invalid();
+    return row as unknown as FailedRepliesView;
   }
   /** Part 54, owner only: 已按账单核对 one call, at the held amount or a lower amount (USD micros) from the provider's bill. */
   async resolveUnknownCall(input: { requestId: string; code: string; settledMicros: number | 'held' }) {

@@ -13,6 +13,7 @@ type State = {
   outputs: number;
   attempts: { phase: string; state: string; outcome: string; charged_micros: number }[];
   operations: { status: string; quota_state: string }[];
+  ends: { outcome: string; code: string; stage: string }[];
   objects: { erased: boolean; size: number; type: string }[];
   due: number | null;
 };
@@ -172,6 +173,7 @@ for (const mode of ['put-before', 'put-after', 'text-late'])
     const after = await f.call<State>('/retention/state', guest);
     cleared(after);
     assert.deepEqual(after.operations, [{ status: 'failed', quota_state: 'released' }]);
+    assert.deepEqual(after.ends, [{ outcome: 'failed', code: 'TRIAL_EXPIRED', stage: 'end-reconcile' }]);
     assert.ok(after.attempts.every((row) => row.state === 'known' && row.charged_micros > 0));
     const counts = await f.call('/counts');
     await f.restart();

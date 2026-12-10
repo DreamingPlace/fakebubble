@@ -135,6 +135,7 @@ export const RETENTION_PLAN: Readonly<Record<string, { fate: RetentionFate; why:
   web_external_attempts: shell('provider call: ids, state, times; receipts replaced by digests'),
   web_provider_attempts: shell('provider call ledger: money held and charged (an UNKNOWN call stays held)'),
   web_operation_metrics: shell('timings and counters per reply'),
+  web_reply_ends: shell('why a reply ended: a fixed code, a stage, a provider name, times and counters; no content'),
   web_attempt_rejections: shell('rejection counters per call'),
   web_operation_models: shell('model chosen and points charged per reply (enums and numbers)'),
   web_provider_backups: shell('which backup model a reply used (enums)'),
@@ -170,6 +171,9 @@ export const RETENTION_PLAN: Readonly<Record<string, { fate: RetentionFate; why:
   web_signup_ip_daily: anonymous('keyed IP hash signup counts per day'),
   web_invite_attempt_windows: anonymous('keyed IP hash code-attempt throttle'),
   web_local_guest_budget: anonymous('keyed IP hash guest budget (local mode)'),
+  web_reply_hours: anonymous(
+    'counts of reply ends and Worker events per UTC hour: kind, code, stage, counts, durations; no id',
+  ),
   web_scheduler_state: anonymous('one fairness pointer (the last principal served), overwritten by the next reply'),
   web_admin_members: anonymous("the owner's staff accounts: staff email, not player data"),
   web_admin_challenges: anonymous("the owner's staff login codes: staff email, not player data"),

@@ -18,6 +18,7 @@ import { applyTextReview, DROP_INVALID_METADATA, parseTextDraft } from '../gener
 import type { SnapshotScope } from '../generation/web-input-snapshot.ts';
 import { audioStartedExpr, metricsEnabled, recordAudioClaim, recordTextClaim } from './web-stage-metrics.ts';
 import type { QueryVector } from '../generation/web-embed-runner.ts';
+import { noteReplyStep } from '../budget/web-reply-ends.ts';
 
 type Stage = 'text' | 'audio';
 export interface WebCoordinatorLease {
@@ -475,34 +476,39 @@ export class WebStageQueue {
 
   private claim(stage: Stage, coordinator: WebCoordinatorLease, owner: string): WebStageClaim | null {
     ensure(owner.length > 0, 'WEB_STAGE_OWNER_REQUIRED');
-    return this.store.transaction(() => {
-      const now = this.now(),
-        scheduler = this.validateCoordinator(coordinator, now);
-      const running = stage === 'text' ? 'text_running' : 'audio_running';
-      const limit =
-        stage === 'text' ? webConcurrency(this.store).maxTextRunning : webConcurrency(this.store).maxAudioRunning;
-      const count = this.store.get<{ n: number }>('SELECT count(*) n FROM web_operations WHERE status=?', running)!.n;
-      if (count + (stage === 'text' ? webCharacterPreviewsRunning(this.store) : 0) + this.backingOff(stage) >= limit)
-        return null;
-      const cursor = stage === 'text' ? scheduler.text_last_principal_id : scheduler.audio_last_principal_id;
-      const schema = this.store.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? -1;
-      const statuses = stage === 'text' ? "o.status='queued'" : "o.status IN ('text_ready','audio_pending')";
-      const queuedAt = stage === 'text' ? 'o.text_queued_at' : 'o.audio_queued_at';
-      // An operation whose query embedding is in flight is not claimed yet: the request is frozen with the final recall
-      // result. The embedding has its own short timeout, after which it is no longer in flight.
-      const embedGate =
-        schema >= 116
-          ? `AND NOT EXISTS (SELECT 1 FROM web_embed_attempts q WHERE q.operation_id=o.id AND q.kind='query'
+    // A claim that throws rolls back with its transaction; the reply it was for keeps the reason, outside it, for the end that follows.
+    let attempting: string | null = null;
+    try {
+      return this.store.transaction(() => {
+        const now = this.now(),
+          scheduler = this.validateCoordinator(coordinator, now);
+        const running = stage === 'text' ? 'text_running' : 'audio_running';
+        const limit =
+          stage === 'text' ? webConcurrency(this.store).maxTextRunning : webConcurrency(this.store).maxAudioRunning;
+        const count = this.store.get<{ n: number }>('SELECT count(*) n FROM web_operations WHERE status=?', running)!.n;
+        if (count + (stage === 'text' ? webCharacterPreviewsRunning(this.store) : 0) + this.backingOff(stage) >= limit)
+          return null;
+        const cursor = stage === 'text' ? scheduler.text_last_principal_id : scheduler.audio_last_principal_id;
+        const schema = this.store.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? -1;
+        const statuses = stage === 'text' ? "o.status='queued'" : "o.status IN ('text_ready','audio_pending')";
+        const queuedAt = stage === 'text' ? 'o.text_queued_at' : 'o.audio_queued_at';
+        // An operation whose query embedding is in flight is not claimed yet: the request is frozen with the final recall
+        // result. The embedding has its own short timeout, after which it is no longer in flight.
+        const embedGate =
+          schema >= 116
+            ? `AND NOT EXISTS (SELECT 1 FROM web_embed_attempts q WHERE q.operation_id=o.id AND q.kind='query'
         AND q.state IN ('not_sent','sent'))`
-          : '';
-      const candidate =
-        stage === 'text' ? embedGate : 'AND EXISTS (SELECT 1 FROM web_reviewed_candidates c WHERE c.operation_id=o.id)';
-      const retention = claimRetention(schema, now, this.store.publicFreeTier === true);
-      // A principal's earlier operation waiting out a provider 429 backoff keeps its place: later ones do not jump it.
-      const backoffGuard = `AND NOT EXISTS (SELECT 1 FROM web_operations earlier WHERE earlier.principal_id=o.principal_id
+            : '';
+        const candidate =
+          stage === 'text'
+            ? embedGate
+            : 'AND EXISTS (SELECT 1 FROM web_reviewed_candidates c WHERE c.operation_id=o.id)';
+        const retention = claimRetention(schema, now, this.store.publicFreeTier === true);
+        // A principal's earlier operation waiting out a provider 429 backoff keeps its place: later ones do not jump it.
+        const backoffGuard = `AND NOT EXISTS (SELECT 1 FROM web_operations earlier WHERE earlier.principal_id=o.principal_id
         AND earlier.admission_seq<o.admission_seq AND earlier.status='queued' AND earlier.text_queued_at>?)`;
-      const operation = this.store.get<OperationRow>(
-        `SELECT o.* FROM web_operations o WHERE ${statuses}
+        const operation = this.store.get<OperationRow>(
+          `SELECT o.* FROM web_operations o WHERE ${statuses}
         AND o.quota_state='reserved' AND ${queuedAt} IS NOT NULL
         AND ${queuedAt}<=? AND ?<min(${queuedAt}+?,o.deadline_at)
         ${candidate} ${retention.sql} ${stage === 'text' ? backoffGuard : ''}
@@ -513,74 +519,79 @@ export class WebStageQueue {
           AND other.id<>o.id AND other.status IN
           ('text_running','text_ready','audio_pending','audio_running','ready_to_publish','retryable_failed'))<?
         ORDER BY CASE WHEN o.principal_id>? THEN 0 ELSE 1 END,o.principal_id,o.admission_seq LIMIT 1`,
-        now,
-        now,
-        WEB_LIMITS.queueWaitMs,
-        ...retention.args,
-        ...(stage === 'text' ? [now] : []),
-        WEB_LIMITS.maxPrincipalActive,
-        WEB_LIMITS.maxConversationActive,
-        cursor ?? '',
-      );
-      if (!operation) return null;
-      requireWebContent(this.store, this.clock, operation.principal_id, operation.world_id);
-      // A stage returned after an HTTP 429 is claimed again against the same frozen input and request.
-      if (
-        stage === 'text' &&
-        schema >= 106 &&
-        !this.store.get('SELECT 1 FROM web_input_snapshots WHERE operation_id=?', operation.id)
-      )
-        freezeInputSnapshot(this.store, operation.id, now);
-      if (
-        stage === 'text' &&
-        schema >= 108 &&
-        !this.store.get('SELECT 1 FROM web_v7_requests WHERE operation_id=?', operation.id)
-      )
-        freezeWebV7Request(this.store, operation.id, now, this.queryVectors?.get(operation.id));
-      const token = this.nextId(),
-        leaseExpiresAt = Math.min(
-          now + (stage === 'text' ? WEB_LIMITS.textLeaseMs : WEB_LIMITS.audioLeaseMs),
-          operation.deadline_at,
+          now,
+          now,
+          WEB_LIMITS.queueWaitMs,
+          ...retention.args,
+          ...(stage === 'text' ? [now] : []),
+          WEB_LIMITS.maxPrincipalActive,
+          WEB_LIMITS.maxConversationActive,
+          cursor ?? '',
         );
-      ensure(
-        this.store.run(
-          `UPDATE web_operations SET status=?,stage_version=stage_version+1,
+        if (!operation) return null;
+        attempting = operation.id;
+        requireWebContent(this.store, this.clock, operation.principal_id, operation.world_id);
+        // A stage returned after an HTTP 429 is claimed again against the same frozen input and request.
+        if (
+          stage === 'text' &&
+          schema >= 106 &&
+          !this.store.get('SELECT 1 FROM web_input_snapshots WHERE operation_id=?', operation.id)
+        )
+          freezeInputSnapshot(this.store, operation.id, now);
+        if (
+          stage === 'text' &&
+          schema >= 108 &&
+          !this.store.get('SELECT 1 FROM web_v7_requests WHERE operation_id=?', operation.id)
+        )
+          freezeWebV7Request(this.store, operation.id, now, this.queryVectors?.get(operation.id));
+        const token = this.nextId(),
+          leaseExpiresAt = Math.min(
+            now + (stage === 'text' ? WEB_LIMITS.textLeaseMs : WEB_LIMITS.audioLeaseMs),
+            operation.deadline_at,
+          );
+        ensure(
+          this.store.run(
+            `UPDATE web_operations SET status=?,stage_version=stage_version+1,
         lease_epoch=?,lease_token=?,lease_owner=?,lease_expires_at=?
         WHERE id=? AND stage_version=? AND deadline_at>? AND status ${stage === 'text' ? "='queued'" : "IN ('text_ready','audio_pending')"}`,
-          running,
+            running,
+            coordinator.epoch,
+            token,
+            owner,
+            leaseExpiresAt,
+            operation.id,
+            operation.stage_version,
+            now,
+          ).changes === 1,
+          'WEB_STAGE_STALE',
+        );
+        const cursorColumn = stage === 'text' ? 'text_last_principal_id' : 'audio_last_principal_id';
+        this.store.run(
+          `UPDATE web_scheduler_state SET ${cursorColumn}=? WHERE singleton=1 AND epoch=?`,
+          operation.principal_id,
           coordinator.epoch,
+        );
+        if (stage === 'text') recordTextClaim(this.store, operation.id, operation.text_queued_at ?? now, now);
+        return {
+          operationId: operation.id,
+          stage,
+          stageVersion: operation.stage_version + 1,
+          epoch: coordinator.epoch,
           token,
           owner,
+          principalId: operation.principal_id,
+          worldId: operation.world_id,
+          conversationId: operation.conversation_id,
+          characterId: operation.character_id,
+          inputMessageId: operation.input_message_id,
+          deadlineAt: operation.deadline_at,
           leaseExpiresAt,
-          operation.id,
-          operation.stage_version,
-          now,
-        ).changes === 1,
-        'WEB_STAGE_STALE',
-      );
-      const cursorColumn = stage === 'text' ? 'text_last_principal_id' : 'audio_last_principal_id';
-      this.store.run(
-        `UPDATE web_scheduler_state SET ${cursorColumn}=? WHERE singleton=1 AND epoch=?`,
-        operation.principal_id,
-        coordinator.epoch,
-      );
-      if (stage === 'text') recordTextClaim(this.store, operation.id, operation.text_queued_at ?? now, now);
-      return {
-        operationId: operation.id,
-        stage,
-        stageVersion: operation.stage_version + 1,
-        epoch: coordinator.epoch,
-        token,
-        owner,
-        principalId: operation.principal_id,
-        worldId: operation.world_id,
-        conversationId: operation.conversation_id,
-        characterId: operation.character_id,
-        inputMessageId: operation.input_message_id,
-        deadlineAt: operation.deadline_at,
-        leaseExpiresAt,
-      };
-    });
+        };
+      });
+    } catch (error) {
+      if (attempting) noteReplyStep(this.store, attempting, this.clock.now(), 'dispatch', error);
+      throw error;
+    }
   }
 
   /** Scoped read of committed source material; does not grant a stage lease. */

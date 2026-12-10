@@ -353,5 +353,8 @@ Tier of a player (`playerTier`): guest, registered (a guest holding the signup b
 |---|---|---|
 | `web_cost66_settled` (business object) | operational | Yes: one column, the sha256 of a shared reservation id that the budget Worker accepted as settled, so a start of the business object does not settle it again. No principal, world, conversation, operation or message id and no player text; the attempts it stands for leave with the player as before, and a leftover hash points at nothing. |
 | `cf_web_budget_totals` (budget Worker) | operational | Yes: per provider (`deepseek`, `fish`) the spent and held micros, kept equal to the sum of `cf_web_budget_calls` by triggers. Numbers only. |
+| `web_reply_ends` (runtime step `web_reply_ends_schema`) | operational, a shell | Keyed by the reply's own id (like `web_operation_metrics`); no player, world or conversation id and no content. A fixed code, a stage, the provider name, times, queue and run milliseconds, whether the budget guard refused. It is on the retention plan as a shell (the row outlives a purge), and the character-deletion audit lists it as allowed. |
+| `web_reply_hours` (same step) | operational, anonymous | Counts and durations per UTC hour, kind (`failed`, `cancelled`, `batch_refused`, `breaker_open`, `alarm_no_progress`), code and stage. No id of any kind. |
+
 
 The new log events `web_alarm_no_progress` (fixed source names and a wait) and `web_budget_breaker_open` (a failure count and a duration) carry no id.

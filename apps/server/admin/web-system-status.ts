@@ -18,6 +18,7 @@ import type {
   SystemWarnings,
 } from '../../../packages/contracts/web-system.ts';
 import type { StageLatencyDay } from './web-account-admin.ts';
+import { readReplyEndsWeek } from './web-failed-replies.ts';
 
 const DAY_MS = 86_400_000;
 type Digest = { version: number; sha256: string };
@@ -233,6 +234,7 @@ export async function readSystemStatus(
     // Part 66b: the last full foreign-key check (once per deploy, or the owner's), counts and table names only.
     integrity: lastForeignKeyCheck(store),
     metrics: extras.metrics,
+    replyEnds: readReplyEndsWeek(store, now),
     security: { turnstile: flags?.turnstile ?? false, ...extras.security },
     ...(extras.shares ? { shares: extras.shares } : {}),
     ...(extras.byok ? { byok: extras.byok } : {}),
