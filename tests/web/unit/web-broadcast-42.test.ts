@@ -35,6 +35,8 @@ import { installWriterSetting, writeWriter } from '../../../apps/server/generati
 import { routeWebAccountAdmin } from '../../../apps/server/admin/web-account-admin-routes.ts';
 import { WebShare } from '../../../apps/server/share/web-share.ts';
 import { installWebShare, purgeShareConversation } from '../../../apps/server/share/web-share-schema.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
+import { installWebAdminSpeech } from '../../../apps/server/characters/web-admin-speech-schema.ts';
 
 const ORIGIN = 'https://fixture.invalid';
 type Mode = 'normal' | 'throw';
@@ -70,6 +72,7 @@ function fixture(t: test.TestContext, options: { batch?: number } = {}) {
       JSON.stringify(item.template),
     );
   configureWebProvider(store, selected, now);
+  installWebAdminSchema(raw);
   const accounts = new WebAccountAdmin(raw, clock, ORIGIN);
   installWebCharacterCatalog(raw);
   const chars = new WebCharacterAdmin(raw, clock, accounts);
@@ -120,6 +123,7 @@ function fixture(t: test.TestContext, options: { batch?: number } = {}) {
       usageUnits: request.billedTextBytes,
     };
   };
+  installWebAdminSpeech(raw);
   const speech = new WebAdminSpeech(raw, clock, fish, authority, 's2.1-pro');
   chars.enableSpeech(speech);
   installWebBroadcast(raw);

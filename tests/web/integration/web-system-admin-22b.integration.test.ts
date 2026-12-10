@@ -7,6 +7,8 @@ import { priceRows, SYSTEM_SOURCE_DEADLINE_MS } from '../../../apps/server/admin
 import { ensurePlayerNumber } from '../../../apps/server/admission/web-player-number.ts';
 import { PLAYER_MODELS } from '../../../packages/contracts/player-models.ts';
 import { DAY, T0, tiersFixture } from '../fixtures/invite-tiers.ts';
+import { installWebUnknownCalls } from '../../../apps/server/admin/web-unknown-calls.ts';
+import { installWriterSetting } from '../../../apps/server/generation/web-writer-setting.ts';
 
 /**
  * Part 22b at class level on the real schema (Node SQLite): the rules of 积分发放 and 重置全部额度 that the HTTP test shows end to
@@ -55,6 +57,8 @@ function system(t: test.TestContext, ops?: Partial<WebSystemOps>) {
     ...ops,
   };
   const security = new WebSecurityCounters(f.store, live);
+  installWriterSetting(f.store);
+  installWebUnknownCalls(f.store);
   const admin = new WebSystemAdmin(f.store, live, f.accounts, { ops: fake, security, emailKey: Buffer.alloc(32, 7) });
   const numberOf = (principalId: string) => ensurePlayerNumber(f.store, f.clock(), principalId)!;
   return { ...f, admin, security, numberOf, budget };

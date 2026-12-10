@@ -18,6 +18,9 @@ import { WORLDBG_LIMITS, worldbgDay } from '../../../packages/contracts/cocreati
 import { CAST_LIMITS } from '../../../packages/contracts/web-cast.ts';
 import { T0, DAY, origin, tiersFixture } from '../fixtures/invite-tiers.ts';
 import { sampleCastRaw, sampleId } from '../fixtures/cast-sample.ts';
+import { installCocreationMarks } from '../../../apps/server/cocreation/web-cocreation-marks-schema.ts';
+import { installCocreationRelations } from '../../../apps/server/cocreation/web-cocreation-relations-schema.ts';
+import { installCocreationWordings } from '../../../apps/server/cocreation/web-cocreation-wordings-schema.ts';
 
 const code = (work: () => unknown) => {
   try {
@@ -54,6 +57,10 @@ function setup(t: test.TestContext) {
     },
   };
   let n = 0;
+  installCocreationMarks(f.store);
+  installCocreationRelations(f.store);
+  installCocreationWordings(f.store);
+  installCocreationWorldbg(f.store);
   const co = new WebCocreationWorldbg(
     f.store,
     { now: () => f.clock() },
@@ -99,6 +106,10 @@ test('65 schema: a runtime step, digest-checked; a table of the family stops the
   );
   // narrow guard: tables of OTHER co-creation steps never trip it (a fresh install that already has 39 / 39b / 59 tables starts)
   const other = tiersFixture(t, { stats: true, extras: true, cocreation: true });
+  installCocreationMarks(other.store);
+  installCocreationRelations(other.store);
+  installCocreationWordings(other.store);
+  installCocreationWorldbg(other.store);
   new WebCocreationWorldbg(other.store, { now: () => T0 }, {} as never, other.accounts, Buffer.alloc(32, 1), () => 'x');
   assert.ok(other.store.get("SELECT 1 FROM sqlite_master WHERE name='web_cocreation_worldbg_schema'"));
   assert.ok(other.store.get("SELECT 1 FROM sqlite_master WHERE name='web_cocreation_relation_schema'"));

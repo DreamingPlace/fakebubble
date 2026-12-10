@@ -22,7 +22,7 @@ import { COCREATION_LIMITS } from '../../../packages/contracts/cocreation-cards.
 import { readCocreationPoints } from './web-cocreation-points.ts';
 import { WebCocreationRelations } from './web-cocreation-relations.ts';
 import { identifier, requestIdOk, type Auth } from './web-cocreation.ts';
-import { installCocreationWorldbg, worldbgTableExists } from './web-cocreation-worldbg-schema.ts';
+import { worldbgTableExists } from './web-cocreation-worldbg-schema.ts';
 
 const STATUSES: readonly string[] = ['new', 'processed', 'archived'];
 const PAGE = 30;
@@ -61,8 +61,6 @@ export class WebCocreationWorldbg extends WebCocreationRelations {
     nextId: () => string,
   ) {
     super(store, clock, identity, admin, pseudonymKey, nextId);
-    // Part 65's table (digest-checked; STOP WEB_COCREATION_WORLDBG_SCHEMA_MISMATCH). No numbered migration.
-    installCocreationWorldbg(store);
   }
 
   private worldbgOn() {

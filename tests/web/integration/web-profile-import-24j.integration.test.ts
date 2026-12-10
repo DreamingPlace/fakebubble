@@ -22,6 +22,7 @@ import { promptMessages } from '../../../apps/server/generation/accepted-text-pr
 import { textRequest } from '../../text-fixtures.ts';
 import { canonicalCastJson } from '../../../apps/server/cast/cast-validation.ts';
 import type { CastDoc } from '../../../packages/contracts/web-cast.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 const origin = 'https://fixture.invalid';
 
@@ -50,6 +51,7 @@ function fixture(t: TestContext) {
   installWebCharacterDeletion(store as never);
   let ids = 0;
   const clock = { now: () => FREEZE_NOW };
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin);
   installWebAdminActions(store);
   const owner = accounts.login(accounts.issueLoginGrant().token, origin);
@@ -67,6 +69,7 @@ function fixture(t: TestContext) {
   const cast = new WebCastAdmin(store, clock, accounts);
   const characters = new WebCharacterAdmin(store, clock, accounts);
   cast.enableCharacters(characters);
+  installProfileImport(store);
   characters.enableProfileImport();
   return {
     store,

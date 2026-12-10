@@ -10,6 +10,7 @@ import {
 } from '../../../apps/server/characters/web-character-catalog.ts';
 import { WEB_PROVIDER_CATALOG, WEB_PROVIDER_WELCOME } from '../../../config/web-v1.ts';
 import { defaultSchedule } from '../../../packages/domain/defaults.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 /** Same isolated schema as web-character-publication.test.ts, with the draft left to each test. */
 function fixture(t: test.TestContext) {
@@ -26,6 +27,7 @@ function fixture(t: test.TestContext) {
   const now = 1_800_000_000_000,
     clock = { now: () => now },
     origin = 'https://fixture.invalid';
+  installWebAdminSchema(store);
   const admin = new WebAccountAdmin(store, clock, origin);
   for (const item of WEB_PROVIDER_CATALOG) {
     const id = item.characterId,

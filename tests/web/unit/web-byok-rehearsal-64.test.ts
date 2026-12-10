@@ -11,6 +11,8 @@ import {
   rehearsalColumnLabel,
 } from '../../../packages/contracts/web-rehearsal.ts';
 import { rehearsalTestColumns } from '../../../apps/server/generation/byok-text.ts';
+import { installRehearsal } from '../../../apps/server/characters/web-rehearsal-schema.ts';
+import { installRehearsalErase } from '../../../apps/server/characters/web-rehearsal-erase.ts';
 
 /** Part 64: Claude / GPT are 多轮预演 columns ONLY while the owner's test key is set on the generation Worker. */
 const MODELS = {
@@ -79,6 +81,8 @@ test('64 the library lists a Claude / GPT column only with a test key; a start n
   const store = new Store(':memory:');
   try {
     const clock = { now: () => 1_800_000_000_000 };
+    installRehearsal(store as never);
+    installRehearsalErase(store as never);
     const rehearsal = new WebRehearsal(store as never, clock);
     const ids = () => rehearsal.library().models.map((m) => m.id);
     // No secret: no column at all.

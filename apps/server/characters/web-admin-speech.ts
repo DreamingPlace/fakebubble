@@ -11,7 +11,6 @@ import { webSpeechRequest } from '../generation/web-speech-request.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { contentHash } from './admin-content-hash.ts';
 import { webCharacterDeleted } from './web-character-deleted.ts';
-import { installWebAdminSpeech } from './web-admin-speech-schema.ts';
 import { readWebPreview } from './web-character-preview.ts';
 import { identifier } from './template-validation.ts';
 import { effectiveVoice } from './web-clip-manifest.ts';
@@ -59,7 +58,6 @@ export class WebAdminSpeech {
     model: FishModel,
     nextId: () => string = randomUUID,
   ) {
-    installWebAdminSpeech(store);
     this.store = store;
     this.clock = clock;
     this.fish = fish;

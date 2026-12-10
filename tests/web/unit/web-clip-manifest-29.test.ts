@@ -16,6 +16,10 @@ import { WebAdminSpeech } from '../../../apps/server/characters/web-admin-speech
 import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
 import { syntheticCharacterReview } from '../fixtures/character-review.ts';
 import type { FakeFish } from '../../../apps/server/generation/web-provider-runner.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
+import { installWebAdminSpeech } from '../../../apps/server/characters/web-admin-speech-schema.ts';
+import { installWebClipTakes } from '../../../apps/server/characters/web-clip-takes-schema.ts';
+import { installProfileImport } from '../../../apps/server/characters/web-profile-schema.ts';
 
 /**
  * Part 29 B, C and D (synthetic only: a fake Fish transport, never a real call).
@@ -53,12 +57,15 @@ function fixture(t: test.TestContext, freeTier = false) {
       JSON.stringify(item.template),
     );
   configureWebProvider(store, selected, now);
+  installWebAdminSchema(raw);
   const accounts = new WebAccountAdmin(raw, clock, ORIGIN);
   installWebCharacterCatalog(raw);
   installWebCharacterMaterials(raw);
   const chars = new WebCharacterAdmin(raw, clock, accounts),
     materials = new WebCharacterMaterials(store as never, clock);
+  installWebClipTakes(raw);
   chars.enableMaterials(materials);
+  installProfileImport(raw);
   chars.enableProfileImport();
   const sent: string[] = [];
   const fish: FakeFish = async (request) => {
@@ -70,6 +77,7 @@ function fixture(t: test.TestContext, freeTier = false) {
     };
   };
   // The shared budget is not what these tests are about: a pass-through authority (the ledger's own tests cover it).
+  installWebAdminSpeech(raw);
   chars.enableSpeech(new WebAdminSpeech(raw, clock, fish, { reserve: () => {}, settle: () => {} }, 's2.1-pro'));
   const login = accounts.login(accounts.issueLoginGrant().token, ORIGIN);
   const auth = { cookie: login.cookie, csrf: login.csrf, origin: ORIGIN };

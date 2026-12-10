@@ -48,6 +48,11 @@ import { syntheticSelection } from '../fixtures/provider-selection.ts';
 import { wire } from '../fixtures/model-choice.ts';
 import { acceptedAuditEnvelope, auditReply, draftWire, draftEnvelope } from '../../text-fixtures.ts';
 import { counterIds } from '../fixtures/cast-sample.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
+import { installWebCharacterPreviews } from '../../../apps/server/characters/web-character-preview-schema.ts';
+import { installRehearsal } from '../../../apps/server/characters/web-rehearsal-schema.ts';
+import { installReviewCompare } from '../../../apps/server/characters/web-review-compare-schema.ts';
+import { installWebOwnerOps } from '../../../apps/server/admin/web-owner-ops-schema.ts';
 
 const ORIGIN = 'https://fixture.invalid';
 const CHARACTER = 'wei-guagua';
@@ -87,9 +92,15 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
   Object.assign(store, { playerModelChoice: ['deepseek', 'gemini', 'xai'] });
   if (options.cast !== false)
     store.run('UPDATE web_cast_draft SET doc_json=? WHERE singleton=1', JSON.stringify(castWithCharacter()));
+  installWebAdminSchema(store);
   const admin = new WebAccountAdmin(store, clock, ORIGIN);
   installWebCharacterCatalog(store);
   const chars = new WebCharacterAdmin(store, clock, admin);
+  installWebCharacterPreviews(store);
+  installWebOwnerOps(store);
+  installRehearsal(store);
+  installRehearsalErase(store);
+  installReviewCompare(store);
   chars.enablePreviews(new WebCharacterPreviews(store, clock));
   const login = admin.login(admin.issueLoginGrant().token, ORIGIN);
   const auth = { cookie: login.cookie, csrf: login.csrf, origin: ORIGIN };

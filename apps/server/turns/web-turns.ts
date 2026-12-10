@@ -7,13 +7,7 @@ import type { WebAdmission } from '../admission/web-admission.ts';
 import { requireWebContent, webDataLifecycleEnabled } from '../admission/web-retention.ts';
 import { requirePublishedWebCharacter, webCharacterOnline } from '../characters/web-character-catalog.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
-import {
-  TURN_MAX_BUBBLES,
-  TURN_MAX_PENDING,
-  TURN_QUIET_MS,
-  installWebTurns,
-  webTurnsInstalled,
-} from './web-turn-schema.ts';
+import { TURN_MAX_BUBBLES, TURN_MAX_PENDING, TURN_QUIET_MS, webTurnsInstalled } from './web-turn-schema.ts';
 
 /**
  * Part 36: 连发. The only writer of the turn rows. A bubble is stored the moment it is sent (an ordinary `messages` row plus a
@@ -76,7 +70,6 @@ export class WebTurns {
     admission: WebAdmission,
     nextId: () => string = () => globalThis.crypto.randomUUID(),
   ) {
-    installWebTurns(store);
     this.store = store;
     this.clock = clock;
     this.admission = admission;

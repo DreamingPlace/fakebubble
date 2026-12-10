@@ -4,12 +4,16 @@ import { installWebAdminActions, WebSecurityCounters } from '../../../apps/serve
 import { WebSystemAdmin } from '../../../apps/server/admin/web-system-admin.ts';
 import { readWriter } from '../../../apps/server/generation/web-writer-setting.ts';
 import { tiersFixture } from '../fixtures/invite-tiers.ts';
+import { installWebUnknownCalls } from '../../../apps/server/admin/web-unknown-calls.ts';
+import { installWriterSetting } from '../../../apps/server/generation/web-writer-setting.ts';
 
 /** Part 37b: the owner's switch has three choices; only the owner flips it; every change is one audit row. */
 test('37b the owner switches 旧 → 新 → 新+档案 → 旧; staff cannot; one audit row each; a replay changes nothing', (t) => {
   const f = tiersFixture(t);
   installWebAdminActions(f.store);
   const live = { now: () => f.clock() };
+  installWriterSetting(f.store);
+  installWebUnknownCalls(f.store);
   const admin = new WebSystemAdmin(f.store, live, f.accounts, {
     security: new WebSecurityCounters(f.store, live),
     emailKey: Buffer.alloc(32, 7),

@@ -19,6 +19,8 @@ import {
 } from '../../../packages/contracts/cocreation-cards.ts';
 import { adoptIntoTemplate, type AdoptDraft } from '../../../packages/contracts/cocreation-adopt.ts';
 import type { CharacterTemplate } from '../../../packages/contracts/index.ts';
+import { installCocreationMarks } from '../../../apps/server/cocreation/web-cocreation-marks-schema.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 const origin = 'https://fixture.invalid';
 const T0 = 1_800_000_000_000;
@@ -66,6 +68,7 @@ function fixture(t: test.TestContext) {
   let now = T0,
     ids = 0;
   const clock = { now: () => now };
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin);
   installWebCharacterCatalog(store);
   const characters = new WebCharacterAdmin(store, clock, accounts);
@@ -113,6 +116,7 @@ function fixture(t: test.TestContext) {
     },
     isInvitedSession: (token: string) => principals.get(token)?.invited === true,
   };
+  installCocreationMarks(store);
   const cocreation = new WebCocreation(
     store,
     clock,
@@ -575,6 +579,7 @@ test('the inbox shows a stable pseudonym and the invite batch, and never an iden
   for (const key of ['principal', 'email', 'ip', 'player', 'world'])
     assert.ok(!Object.keys(detail).some((k) => k.toLowerCase().includes(key)), `no ${key} field`);
   // A different key gives different labels: the pseudonym is keyed, not a bare hash of the principal id.
+  installCocreationMarks(f.store);
   const other = new WebCocreation(f.store, { now: () => T0 }, {} as never, f.accounts, Buffer.alloc(32, 9), () => 'x');
   assert.notEqual(other.pseudonym('principal-ann'), f.cocreation.pseudonym('principal-ann'));
 });

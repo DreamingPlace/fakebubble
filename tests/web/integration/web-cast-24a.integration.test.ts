@@ -24,6 +24,7 @@ import { CAST_LIMITS } from '../../../packages/contracts/web-cast.ts';
 import { captureFreeze, FREEZE_NOW, schema128, seedFreezeScenario } from '../fixtures/cast-freeze.ts';
 import { sampleCastRaw } from '../fixtures/cast-sample.ts';
 import { sampleCast } from '../fixtures/cast-sample.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 registerSqlTextLoader();
 const { expectedWebMigrations } = await import('../../../workers/web-cloudflare/migrations.ts');
@@ -61,6 +62,7 @@ function fixture(t: TestContext, options: { characters?: boolean } = {}) {
         1,
         '{}',
       );
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin);
   installWebAdminActions(store);
   const owner = accounts.login(accounts.issueLoginGrant().token, origin);

@@ -13,6 +13,7 @@ import { MESSAGES_HEADER, CONVERSATIONS_HEADER } from '../../../apps/server/expo
 import { CALLS_HEADER, FAILURES_HEADER } from '../../../apps/server/export/web-export-calls.ts';
 import { ARCHIVE_TTL_MS, reviewCodeFor } from '../../../apps/server/review/web-chat-review.ts';
 import { defaultSchedule } from '../../../packages/domain/defaults.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 const origin = 'https://fixture.invalid';
 const T0 = Date.UTC(2026, 9, 12, 2, 30); // 10:30 UTC+8
@@ -78,6 +79,7 @@ function fixture(t: test.TestContext) {
   let now = T0,
     seq = 0;
   const clock = { now: () => now };
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin, { features: { chatReview: true } });
   const owner = accounts.login(accounts.issueLoginGrant().token, origin);
   const ownerAuth = { cookie: owner.cookie, csrf: owner.csrf, origin };

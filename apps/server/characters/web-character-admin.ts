@@ -1,5 +1,5 @@
 import { WebAvatars, isAvatarId } from './web-avatar.ts';
-import { installWebOwnerOps, notErasedSql } from '../admin/web-owner-ops-schema.ts';
+import { notErasedSql } from '../admin/web-owner-ops-schema.ts';
 import type { WebCharacterDeletion } from './web-character-deletion.ts';
 import { consoleCharacterOrder } from './web-character-order.ts';
 import { webCharacterDeleted } from './web-character-deleted.ts';
@@ -25,7 +25,6 @@ import {
   type WebCharacterProfile,
 } from './web-character-catalog.ts';
 import {
-  installWebAvailability,
   orderGroup,
   savedOrder,
   saveGroupOrder,
@@ -164,10 +163,6 @@ export class WebCharacterAdmin {
   enableDeletion(deletion: WebCharacterDeletion) {
     this.deletion = deletion;
   }
-  /** Part 24l: 下线 / 重新上线 and the per-admin sidebar order. Off (no tables) until enabled. */
-  enableAvailability() {
-    installWebAvailability(this.store);
-  }
   private materials: WebCharacterMaterials | null = null;
   /** Part 30: the slot/take layer on top of the materials (the 素材版本 is now only the bundle a publication stands on). */
   private takes: WebClipTakes | null = null;
@@ -280,10 +275,8 @@ export class WebCharacterAdmin {
   private compare: WebReviewCompare | null = null;
   private rehearsal: WebRehearsal | null = null;
   enablePreviews(previews: WebCharacterPreviews) {
-    // Part 31: the two preview guard triggers learn the owner's content erase once the preview ledger exists.
-    installWebOwnerOps(this.store);
     this.previews = previews;
-    // Part 35: 多轮预演 lives next to 预演 as well: same permission, same queue. Its tables are installed here (digest-checked).
+    // 多轮预演 lives next to 预演 as well: same permission, same queue.
     this.rehearsal = new WebRehearsal(this.store, this.clock);
     // Part 26b: the reviewer comparison lives next to 预演: same permission, same queue.
     this.compare = new WebReviewCompare(this.store, this.clock);

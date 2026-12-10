@@ -59,8 +59,7 @@ import { requirePreviewActor } from './web-character-preview.ts';
 import { webCharacterDeleted } from './web-character-deleted.ts';
 import { cleanPhrases, countReplies, DEFAULT_PHRASES, type AnalysedReply } from './web-rehearsal-analysis.ts';
 import { memeCountsOf, rehearsalRequest, type RehearsalFrozen } from './web-rehearsal-request.ts';
-import { installRehearsal } from './web-rehearsal-schema.ts';
-import { installRehearsalErase, rehearsalNotErased } from './web-rehearsal-erase.ts';
+import { rehearsalNotErased } from './web-rehearsal-erase.ts';
 import { builtinSet, builtinSets, itemSpec, memeItems, memeItemsAllowed, memeTurnPlan } from './web-rehearsal-sets.ts';
 
 export interface RehearsalActor {
@@ -116,8 +115,6 @@ export class WebRehearsal {
     this.store = store;
     this.clock = clock;
     this.id = nextId;
-    installRehearsal(store);
-    installRehearsalErase(store);
   }
   private now() {
     const now = this.clock.now();

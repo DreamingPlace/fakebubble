@@ -24,6 +24,13 @@ import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
 import { SYNTHETIC_TRIAL_FOOTER } from '../../../apps/server/conversation/web-vertical-publisher.ts';
 import type { FakeFish } from '../../../apps/server/generation/web-provider-runner.ts';
 import { fishSpeechRequest } from '../../../workers/audio/fish.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
+import { installWebCharacterPreviews } from '../../../apps/server/characters/web-character-preview-schema.ts';
+import { installRehearsal } from '../../../apps/server/characters/web-rehearsal-schema.ts';
+import { installRehearsalErase } from '../../../apps/server/characters/web-rehearsal-erase.ts';
+import { installReviewCompare } from '../../../apps/server/characters/web-review-compare-schema.ts';
+import { installWebOwnerOps } from '../../../apps/server/admin/web-owner-ops-schema.ts';
+import { installWebClipTakes } from '../../../apps/server/characters/web-clip-takes-schema.ts';
 
 const ORIGIN = 'https://fixture.invalid';
 type Mode = 'normal' | 'throw' | 'wrong-rate' | 'silent' | 'hang';
@@ -59,14 +66,21 @@ function fixture(t: test.TestContext) {
       JSON.stringify(item.template),
     );
   configureWebProvider(store, selected, now);
+  installWebAdminSchema(raw);
   const accounts = new WebAccountAdmin(raw, clock, ORIGIN);
   installWebCharacterCatalog(raw);
   installWebCharacterMaterials(raw);
   installWebCharacterDeletion(store);
+  installWebCharacterPreviews(raw);
   const chars = new WebCharacterAdmin(raw, clock, accounts),
     previews = new WebCharacterPreviews(raw, clock),
     materials = new WebCharacterMaterials(store as never, clock);
+  installWebOwnerOps(raw);
+  installRehearsal(raw);
+  installRehearsalErase(raw);
+  installReviewCompare(raw);
   chars.enablePreviews(previews);
+  installWebClipTakes(raw);
   chars.enableMaterials(materials);
   chars.enableDeletion(new WebCharacterDeletion(store, clock));
   const login = accounts.login(accounts.issueLoginGrant().token, ORIGIN);
@@ -130,6 +144,7 @@ function fixture(t: test.TestContext) {
       usageUnits: request.billedTextBytes,
     };
   };
+  installWebAdminSpeech(raw);
   const speech = (over: Partial<{ authority: WebAdminSpeechBudget; model: 's2.1-pro' | 'drama-3' | 's2-pro' }> = {}) =>
     new WebAdminSpeech(raw, clock, fish, over.authority ?? authority, over.model ?? 's2.1-pro');
   const service = speech();
@@ -230,7 +245,14 @@ test('the tables are installed by an idempotent, digest-checked step; no numbere
   installWebAdminSpeech(f.store);
   assert.equal(f.store.get<{ n: number }>('SELECT count(*) n FROM web_speech_admin_schema')!.n, 1);
   f.store.all('DROP TRIGGER web_speech_admin_audio_fixed');
-  assert.throws(() => f.speech(), /WEB_ADMIN_SPEECH_SCHEMA_MISMATCH/, 'a missing guard is not accepted');
+  assert.throws(
+    () => {
+      installWebAdminSpeech(f.store);
+      f.speech();
+    },
+    /WEB_ADMIN_SPEECH_SCHEMA_MISMATCH/,
+    'a missing guard is not accepted',
+  );
   assert.throws(() => installWebAdminSpeech(f.store), /WEB_ADMIN_SPEECH_SCHEMA_MISMATCH/);
   const folder = new URL('../../../apps/server/web-migrations/', import.meta.url);
   assert.ok(

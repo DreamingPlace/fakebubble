@@ -14,7 +14,6 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { identifier, keys, record } from './template-validation.ts';
 import { currentDraft, type WebCharacterMaterials } from './web-character-materials.ts';
 import { clipManifest, effectiveVoice, footerRequired, siteVoiceModel } from './web-clip-manifest.ts';
-import { installWebClipTakes } from './web-clip-takes-schema.ts';
 import { CLIP_FEEDBACK_MAX, type WebClipDirection } from './web-clip-direction.ts';
 import { webWelcomeLinesInstalled } from './web-welcome-schema.ts';
 import { adminSpeechGenerated, adminSpeechTakeIssues } from './web-admin-speech-schema.ts';
@@ -76,7 +75,6 @@ export class WebClipTakes {
   private readonly nextId: () => string;
   private direction: WebClipDirection | null = null;
   constructor(store: Store, clock: Clock, materials: WebCharacterMaterials, nextId: () => string = randomUUID) {
-    installWebClipTakes(store);
     this.store = store;
     this.clock = clock;
     this.materials = materials;

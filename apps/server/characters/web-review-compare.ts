@@ -27,7 +27,6 @@ import { DEEPSEEK_INPUT_RESERVATION } from '../generation/deepseek-usage.ts';
 import { listPriceMicros } from '../generation/model-list-prices.ts';
 import { outputBound } from '../generation/text-wire.ts';
 import { previewDigest } from './web-character-preview.ts';
-import { installReviewCompare } from './web-review-compare-schema.ts';
 import {
   COMPARE_CASES,
   checkExpectations,
@@ -228,7 +227,6 @@ export class WebReviewCompare {
     this.store = store;
     this.clock = clock;
     this.id = nextId;
-    installReviewCompare(store);
   }
   private now() {
     const now = this.clock.now();

@@ -21,6 +21,8 @@ import type { WebStore } from '../../../apps/server/platform/store.ts';
 import { registerSqlTextLoader } from '../../../scripts/web-sql-text.ts';
 import { DAY, T0, tiersFixture, STATS_SEAL_KEY } from '../fixtures/invite-tiers.ts';
 import { modelFixture, NOW, type FetchCall } from '../fixtures/model-choice.ts';
+import { installWebUnknownCalls } from '../../../apps/server/admin/web-unknown-calls.ts';
+import { installWriterSetting } from '../../../apps/server/generation/web-writer-setting.ts';
 
 registerSqlTextLoader();
 const { expectedWebMigrations } = await import('../../../workers/web-cloudflare/migrations.ts');
@@ -262,6 +264,8 @@ test('points: bonus, spend, refund (by model), grant, reset and daily refill eac
   const f = tiersFixture(t, { stats: true });
   installWebAdminActions(f.store);
   const live = { now: () => f.clock() };
+  installWriterSetting(f.store);
+  installWebUnknownCalls(f.store);
   const admin = new WebSystemAdmin(f.store, live, f.accounts, {
     ops: undefined,
     security: new WebSecurityCounters(f.store, live),

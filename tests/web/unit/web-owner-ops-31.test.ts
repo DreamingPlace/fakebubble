@@ -39,6 +39,12 @@ import { WebOwnerOps } from '../../../apps/server/admin/web-owner-ops.ts';
 import { WebAvatars, installWebAvatars } from '../../../apps/server/characters/web-avatar.ts';
 import { publishedWebCharacters } from '../../../apps/server/characters/web-character-catalog.ts';
 import { installWebOwnerOps } from '../../../apps/server/admin/web-owner-ops-schema.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
+import { installWebCharacterPreviews } from '../../../apps/server/characters/web-character-preview-schema.ts';
+import { installRehearsal } from '../../../apps/server/characters/web-rehearsal-schema.ts';
+import { installRehearsalErase } from '../../../apps/server/characters/web-rehearsal-erase.ts';
+import { installReviewCompare } from '../../../apps/server/characters/web-review-compare-schema.ts';
+import { installWebAvailability } from '../../../apps/server/characters/web-character-availability.ts';
 const ORIGIN = 'https://fixture.invalid';
 type Mode = 'normal' | 'unknown' | 'invalid-topics' | 'huge-topics';
 
@@ -72,11 +78,17 @@ function fixture(t: test.TestContext) {
       JSON.stringify(item.template),
     );
   configureWebProvider(store, selected, now);
+  installWebAdminSchema(raw);
   const accounts = new WebAccountAdmin(raw, clock, ORIGIN);
   installWebCharacterCatalog(raw);
   installWebCharacterDeletion(store);
+  installWebCharacterPreviews(raw);
   const chars = new WebCharacterAdmin(raw, clock, accounts),
     previews = new WebCharacterPreviews(raw, clock);
+  installWebOwnerOps(raw);
+  installRehearsal(raw);
+  installRehearsalErase(raw);
+  installReviewCompare(raw);
   chars.enablePreviews(previews);
   chars.enableDeletion(new WebCharacterDeletion(store, clock));
   const login = accounts.login(accounts.issueLoginGrant().token, ORIGIN);
@@ -155,7 +167,7 @@ function fixture(t: test.TestContext) {
   installWebAvatars(store);
   const avatars = new WebAvatars(store, clock);
   chars.enableAvatars(avatars);
-  chars.enableAvailability();
+  installWebAvailability(store);
   const ops = new WebOwnerOps(raw as never, clock, accounts);
   return {
     ops,

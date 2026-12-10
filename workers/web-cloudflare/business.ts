@@ -41,6 +41,7 @@ import {
   WebProviderApplication,
   type WebProviderApplicationConfig,
 } from '../../apps/server/generation/web-provider-application.ts';
+import { installWebRuntimeSteps } from '../../apps/server/generation/web-runtime-steps.ts';
 import { WebCloudExecutor } from '../../apps/server/cloudflare/web-executor.ts';
 import { WebCloudRetention, durableRetentionMemory } from '../../apps/server/cloudflare/web-retention.ts';
 import { WebStats } from '../../apps/server/stats/web-stats.ts';
@@ -189,6 +190,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
   private readonly budgetGuard: WebBudgetGuard;
   private human: TurnstileGate | null = null;
   private app?: WebProviderApplication | undefined;
+  private stepsInstalled = false;
   private services: Promise<{ execution: WebCloudExecutor; http: WebProviderHTTP }> | undefined;
   constructor(ctx: BusinessContext, env: WebBusinessEnvironment) {
     super(ctx, env);
@@ -344,8 +346,26 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
     this.operator(proof);
     return this.setup.importFixed(kind, characterId, bytes);
   }
-  private application() {
+  /** Players' own API keys: on when sign-up is and BYOK_ENABLED is. */
+  private byokEnabled() {
+    return this.env.PLAYER_SIGNUP_ENABLED === 'true' && this.env.BYOK_ENABLED === 'true';
+  }
+  /**
+   * Every runtime step of this object's start, once (the registry in generation/web-runtime-steps.ts). The alarm can be the first
+   * thing that runs after a deploy, before the application exists, so both ask for them here; a start that failed asks again.
+   */
+  private runtimeSteps() {
     this.setup.ready();
+    if (this.stepsInstalled) return;
+    installWebRuntimeSteps(this.store, {
+      now: this.clock.now(),
+      byok: this.byokEnabled(),
+      previews: this.env.EXTERNAL_CALLS === 'true',
+    });
+    this.stepsInstalled = true;
+  }
+  private application() {
+    this.runtimeSteps();
     if (!this.app) {
       const enabled = this.env.ADMIN_EMAIL_ENABLED === 'true';
       ensure(!enabled || (this.env.ADMIN_EMAIL && this.env.ADMIN_EMAIL_FROM), 'WEB_ADMIN_MAIL_CONFIG_INVALID');
@@ -378,7 +398,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           legalPages: this.publicConfig.legalPages,
           turnstileSiteKey: this.publicConfig.turnstile?.siteKey ?? null,
           byok: {
-            enabled: players && this.env.BYOK_ENABLED === 'true',
+            enabled: this.byokEnabled(),
             ...(this.env.BYOK_VOICE_DAILY_CAP === undefined
               ? {}
               : { voiceDailyCap: Number(this.env.BYOK_VOICE_DAILY_CAP) }),
@@ -392,6 +412,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           },
         },
         this.systemOps(),
+        true,
       );
       // Part 66b: the FULL foreign-key check, once per deploy (recorded; see web-cost66b-schema.ts). A deploy whose check found a
       // violation refuses every start of that version, as every start did before; the store asserts PRAGMA foreign_keys=1 on each.
@@ -675,6 +696,13 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
   async alarm() {
     // Privacy cleanup must survive restart, disabled providers and unavailable budget RPC.
     await this.context.storage.setAlarm(this.clock.now() + 30_000);
+    // The steps first, so that the sweep reads the schema this version expects; a failure here never blocks the cleanup (the start
+    // below asks again and stops with the step's own code, as it always has).
+    try {
+      this.runtimeSteps();
+    } catch (error) {
+      console.error(JSON.stringify({ event: 'web_business_alarm_steps_failed', ...safeError(error) }));
+    }
     await this.retention.sweep();
     // Owner alerts: gated to once an hour inside check(); a failure here never blocks cleanup or the queues.
     if (this.alerts) {

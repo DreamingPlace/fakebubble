@@ -32,6 +32,7 @@ import { FishAudio } from '../../../workers/audio/fish.ts';
 import { WebProviderExecutor } from '../../../apps/server/generation/web-provider-executor.ts';
 import { PROVIDER_PRICES, renewProviderPrices } from '../../../apps/server/generation/web-provider-configuration.ts';
 import { WebCloudBudgetClient } from '../../../apps/server/cloudflare/web-budget-client.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 const now = 1_700_000_000_000;
@@ -1322,6 +1323,7 @@ test('Node deletion migration backfills proof for preexisting known receipts wit
   const store = Object.assign(f.store, {
     webReceiptDigest: (kind: string, json: string) => hash(kind + ':offline-fixture:' + json),
   }) as unknown as WebRuntimeStore;
+  installWebAdminSchema(store);
   new WebAccountAdmin(store, { now: () => now }, 'https://fixture.invalid');
   installWebCharacterDeletion(store);
   installWebCharacterDeletion(store);

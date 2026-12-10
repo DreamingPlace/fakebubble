@@ -8,6 +8,7 @@ import { requireWebAdminMembership } from '../../../apps/server/admin/web-admin-
 import { adminPasswords, validateAdminPassword } from '../../../apps/server/admin/web-admin-password.ts';
 import { ADMIN_CHARACTER_ACTIONS, ADMIN_PERMISSION_LIMIT } from '../../../packages/contracts/web-admin-permissions.ts';
 import { cloudAdminMailer } from '../../../apps/server/cloudflare/web-admin-mail.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 const origin = 'https://admin.fixture.invalid',
   peer = 'a'.repeat(64),
@@ -21,6 +22,7 @@ function fixture(
   const mail: Parameters<AdminMailer['send']>[0][] = [],
     pending: Promise<void>[] = [];
   const clock = { now: () => now };
+  installWebAdminSchema(store);
   const admin = new WebAccountAdmin(store, clock, origin, {
     ...(options.mail === false
       ? {}
@@ -149,6 +151,7 @@ test('email binding verifies recipient, stores only KDF/code digest, rotates ses
   assert.ok(!db.includes(password));
   assert.ok(!db.includes(f.mail[0]!.code));
   assert.ok(!db.includes(bound.cookie));
+  installWebAdminSchema(f.store);
   const restarted = new WebAccountAdmin(f.store, f.clock, origin);
   assert.equal(restarted.session(bound.cookie).member.id, session.member.id);
   assert.equal((await restarted.emailLogin('admin@example.com', password, origin, peer)).member.id, session.member.id);
@@ -254,6 +257,7 @@ test('legacy sessions/grants never become owner; schema extension is additive an
   const grant = old.issueLoginGrant(),
     session = old.login(grant.token, origin),
     unused = old.issueLoginGrant();
+  installWebAdminSchema(store);
   const version = store.get('PRAGMA user_version'),
     admin = new WebAccountAdmin(store, clock, origin);
   assert.deepEqual(store.get('PRAGMA user_version'), version);
@@ -261,7 +265,10 @@ test('legacy sessions/grants never become owner; schema extension is additive an
   assert.throws(() => admin.login(unused.token, origin), /ADMIN_INVALID_GRANT/);
   assert.equal(store.get<{ n: number }>('SELECT count(*) n FROM admin_sessions')!.n, 1);
   store.run("UPDATE web_admin_schema SET sha256='bad'");
-  assert.throws(() => new WebAccountAdmin(store, clock, origin), /WEB_ADMIN_SCHEMA_MISMATCH/);
+  assert.throws(() => {
+    installWebAdminSchema(store);
+    new WebAccountAdmin(store, clock, origin);
+  }, /WEB_ADMIN_SCHEMA_MISMATCH/);
 });
 
 test('persistent rate gates survive reconstruction; missing delivery is explicitly unavailable', async (t) => {
@@ -269,6 +276,7 @@ test('persistent rate gates survive reconstruction; missing delivery is explicit
   await assert.rejects(f.admin.startBinding(...f.auth, 'owner@example.com'), /ADMIN_EMAIL_UNAVAILABLE/);
   assert.equal(f.admin.session(f.owner.cookie).emailDeliveryAvailable, false);
   for (let i = 0; i < 6; i++) f.admin.guard('login', peer);
+  installWebAdminSchema(f.store);
   const restarted = new WebAccountAdmin(f.store, f.clock, origin);
   assert.throws(() => restarted.guard('login', peer), /RATE_LIMITED/);
   f.advance(60_001);
@@ -349,6 +357,7 @@ test('permission CAS rejects stale owner changes, validates 15-role matrix, pres
   f.admin.setPermissions(...f.auth, session.member.id, all, old);
   assert.throws(() => f.admin.setPermissions(...f.auth, session.member.id, [], old), /ADMIN_PERMISSIONS_CONFLICT/);
   assert.deepEqual(f.admin.session(session.cookie).member.permissions, all.sort());
+  installWebAdminSchema(f.store);
   const restarted = new WebAccountAdmin(f.store, f.clock, origin);
   assert.deepEqual(restarted.session(session.cookie).member.permissions, all);
   const tooMany = Array.from({ length: ADMIN_PERMISSION_LIMIT + 1 }, (_, i) => `characters.read:role-${i}`);
@@ -420,6 +429,7 @@ test('new passwords allow 8–18 Unicode characters; login accepts the existing 
     oldHash,
     f.owner.member.id,
   );
+  installWebAdminSchema(f.store);
   const restarted = new WebAccountAdmin(f.store, f.clock, origin);
   assert.equal((await restarted.emailLogin('legacy@example.com', legacy, origin, peer)).member.id, f.owner.member.id);
   await assert.rejects(
@@ -460,6 +470,7 @@ test('six-digit failed-attempt limit survives reconstruction and issuance never 
     bad = code === '000000' ? '000001' : '000000';
   for (let n = 0; n < 4; n++)
     await assert.rejects(f.admin.finishBinding(...f.auth, challenge.challengeId, bad, password), /ADMIN_CODE_INVALID/);
+  installWebAdminSchema(f.store);
   const restarted = new WebAccountAdmin(f.store, f.clock, origin);
   await assert.rejects(restarted.finishBinding(...f.auth, challenge.challengeId, bad, password), /ADMIN_CODE_INVALID/);
   await assert.rejects(restarted.finishBinding(...f.auth, challenge.challengeId, code, password), /ADMIN_CODE_INVALID/);
@@ -477,6 +488,7 @@ test('an in-flight legacy code still works only for its original challenge; no n
     createHash('sha256').update(`${challenge.challengeId}\0${legacy}`).digest('hex'),
     challenge.challengeId,
   );
+  installWebAdminSchema(f.store);
   const restarted = new WebAccountAdmin(f.store, f.clock, origin);
   const bound = await restarted.finishBinding(...f.auth, challenge.challengeId, legacy.toLowerCase(), password);
   assert.equal(bound.member.email, 'owner@example.com');

@@ -1,4 +1,5 @@
 // Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+import { installWebRuntimeSteps } from '../../../apps/server/generation/web-runtime-steps.ts';
 import { WebCharacterPreviews } from '../../../apps/server/characters/web-character-preview.ts';
 import { legacySchema } from './legacy-schema.ts';
 import { WebCharacterPreviewRunner } from '../../../apps/server/characters/web-character-preview-runner.ts';
@@ -152,7 +153,21 @@ export class WebHTTPFixture extends WebBusinessFixture {
     this.store.all(
       'CREATE TABLE IF NOT EXISTS cf_fixture_player_mail(id TEXT PRIMARY KEY,payload TEXT NOT NULL) STRICT',
     );
-    this.app = new WebProviderApplication(this.store, this.clock, this.appConfig, this.adminMailer);
+    // The business start: the preview services exist when the preview budget and the generation Worker are bound.
+    installWebRuntimeSteps(this.store, {
+      now: this.clock.now(),
+      byok: false,
+      previews: !!(env.PREVIEW_BUDGET && env.GENERATION),
+    });
+    this.app = new WebProviderApplication(
+      this.store,
+      this.clock,
+      this.appConfig,
+      this.adminMailer,
+      undefined,
+      undefined,
+      true,
+    );
     let previews: WebCharacterPreviewRunner | undefined;
     if (env.PREVIEW_BUDGET && env.GENERATION) {
       this.previewBudget = env.PREVIEW_BUDGET.get(env.PREVIEW_BUDGET.idFromName('budget'));

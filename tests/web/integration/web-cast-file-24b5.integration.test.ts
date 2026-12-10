@@ -17,6 +17,7 @@ import { CAST_FILE_FORMAT, CAST_FILE_VERSION } from '../../../packages/contracts
 import { WEB_PROVIDER_CATALOG } from '../../../config/web-v1.ts';
 import { defaultSchedule } from '../../../packages/domain/defaults.ts';
 import { FREEZE_NOW, schema128 } from '../fixtures/cast-freeze.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 const origin = 'https://fixture.invalid';
 const sha = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -55,6 +56,7 @@ function fixture(t: TestContext) {
   const clock = { now: () => FREEZE_NOW };
   for (const id of ['c01', 'c02'])
     store.run('INSERT INTO character_templates(id,version,config_json) VALUES (?,?,?)', id, 1, '{}');
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin);
   installWebAdminActions(store);
   const owner = accounts.login(accounts.issueLoginGrant().token, origin);
