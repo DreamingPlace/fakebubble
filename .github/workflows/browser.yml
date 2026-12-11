@@ -5,14 +5,12 @@ name: browser
 # listed as skipped with their reason, never as ok, and first-screen-48 runs with only its timing assertions off.
 on:
   pull_request:
-  push:
-    branches: [cleanup-p3]
 
 permissions:
   contents: read
 
 concurrency:
-  group: browser-${{ github.event.pull_request.number || github.ref }}
+  group: browser-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
