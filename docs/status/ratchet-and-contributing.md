@@ -11,7 +11,7 @@ the tools that stop it from growing that way again. It changes no application be
 - `tests/web/unit/log-fields.test.ts`: structured log events carry codes and counts only; keys that name ids, emails, nicknames, IP
   hashes or message text fail, and a short reasoned allow-list covers keys that only look similar.
 
-## Baseline (measured on `main`, re-seeded at 01c7748)
+## Baseline (measured on `main`, re-seeded at 6d8034f)
 
 | metric | baseline | audit (`4abb26a`) | why it differs |
 | --- | ---: | ---: | --- |
@@ -22,9 +22,9 @@ the tools that stop it from growing that way again. It changes no application be
 | paid-reserve-sites | 9 | not in the audit | |
 | paid-spending-writes | 20 | not in the audit | |
 | worker-fixtures | 39 | 39 | |
-| browser-scripts | 52 | 54 | three stale browser checks deleted (Part 67), `check-web-csp-watch-62-browser.ts` added |
-| part-tag-lines | 3912 | 3799 | +113 lines from the Parts merged since (62c, 66b, 67) |
-| named-exception-lines | 1123 | 1120 | +1 from a Part 66b comment, +2 from the rule text in `AGENTS.md` and `.cursor/rules/project-standard.mdc` (merged after the first measurement, 1121); counted case-insensitively in every file, Markdown included |
+| browser-scripts | 52, raised to 53 | 54 | three stale browser checks deleted (Part 67), `check-web-csp-watch-62-browser.ts` added; the raise to 53 is `check-web-points-history-browser.ts` from #138 (no journey covers that page yet) |
+| part-tag-lines | 3849 | 3799 | +113 from Parts 62c, 66b and 67, then −63 from #140 and #141 (net +50) |
+| named-exception-lines | 1119 | 1120 | +1 from a Part 66b comment, +2 from the rule text in `AGENTS.md` and `.cursor/rules/project-standard.mdc` (1123 at 01c7748), then −4 from #140 and #141 (1119); counted case-insensitively in every file, Markdown included |
 | skip-colon / skip-call / todo-colon | 4 / 0 / 0 | not in the audit | |
 | check-web-all-skip-entries | 0 | not in the audit | Part 67 emptied the map (3 at `4abb26a`) |
 

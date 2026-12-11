@@ -72,7 +72,7 @@
       "kind": "line-count",
       "exclude": "\\.md$|^config/ratchet\\.json$",
       "pattern": "Part [0-9]",
-      "baseline": 3912
+      "baseline": 3849
     },
     {
       "id": "named-exception-lines",
@@ -81,7 +81,7 @@
       "exclude": "^config/ratchet\\.json$",
       "pattern": "named exception",
       "flags": "i",
-      "baseline": 1123
+      "baseline": 1119
     },
     {
       "id": "skip-colon",
@@ -117,5 +117,11 @@
       "baseline": 0
     }
   ],
-  "raise": []
+  "raise": [
+    {
+      "metric": "browser-scripts",
+      "to": 53,
+      "reason": "check-web-points-history-browser.ts (PR #138, restoring the credit-row styles in the points history): no existing journey script covers the points-history page yet, so it gets its own until one does."
+    }
+  ]
 }
