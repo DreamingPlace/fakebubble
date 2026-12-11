@@ -809,8 +809,8 @@ test('24b-1 系统状态: the build, the migration steps with matches, and the d
   );
   await bad.api.load();
   assert.ok(text(one(bad.root, '.sys-version')).includes('matches: false'));
-  // The fixture's budget is unreadable, which the header reports (not 全部正常
-  // before); what stays true is that the build adds nothing to it: the pill reads the same with a matching and a mismatching build.
+  // The fixture's budget is unreadable, which the header reports; the build adds nothing to it: the pill reads the same with a
+  // matching and a mismatching build.
   assert.equal(
     text(one(bad.root, '.sys-overall')),
     text(one(f.root, '.sys-overall')),

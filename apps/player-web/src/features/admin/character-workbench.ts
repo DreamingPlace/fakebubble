@@ -1081,7 +1081,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     };
     paintDirty = paint;
     showing.show = (asked: string) => {
-      // A field that 说话方式 used to hold is shown in 说话档案, which edits it.
+      // Asked for 说话方式 where there is no 说话方式 tab: 说话档案 shows and edits those fields.
       const sectionId = asked === 'speech' && !tabs.has('speech') && tabs.has('profile') ? 'profile' : asked;
       if (!sections.some((section) => section.id === sectionId)) return;
       const changedSection = current !== sectionId;
