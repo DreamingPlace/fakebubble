@@ -49,6 +49,9 @@ function setup(t: test.TestContext) {
   };
   let n = 0;
   const live = { now: () => f.clock() };
+  installCocreationMarks(f.store);
+  installCocreationRelations(f.store);
+  installCocreationWordings(f.store);
   const co = new WebCocreationRelations(
     f.store,
     live,
@@ -619,6 +622,8 @@ import {
 import { clipPromptHash, CLIP_DIRECTION_PROMPT_SHA256 } from '../../../apps/server/characters/clip-direction-prompt.ts';
 import { PROMPTS_V7 } from '../../../apps/server/generation/prompts.generated.ts';
 import { createHash } from 'node:crypto';
+import { installCocreationMarks } from '../../../apps/server/cocreation/web-cocreation-marks-schema.ts';
+import { installCocreationWordings } from '../../../apps/server/cocreation/web-cocreation-wordings-schema.ts';
 
 function tidySetup(t: test.TestContext) {
   const s = setup(t);

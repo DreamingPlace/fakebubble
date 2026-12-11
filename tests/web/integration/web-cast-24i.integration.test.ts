@@ -8,6 +8,7 @@ import { castDigest, latestPublication, readDraft } from '../../../apps/server/c
 import { migrateWebProviderCast } from '../../../apps/server/generation/web-provider-migration.ts';
 import { FREEZE_NOW, schema128 } from '../fixtures/cast-freeze.ts';
 import { sampleCast, sampleCastRaw } from '../fixtures/cast-sample.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 const origin = 'https://fixture.invalid';
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -25,6 +26,7 @@ function fixture(t: TestContext) {
       1,
       '{}',
     );
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin);
   installWebAdminActions(store);
   const owner = accounts.login(accounts.issueLoginGrant().token, origin);

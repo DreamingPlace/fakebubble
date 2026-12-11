@@ -32,6 +32,8 @@ import { auditWebLifecycleWorld } from '../../../apps/server/admission/web-lifec
 import { evenWeights, type WelcomeLine } from '../../../packages/contracts/web-welcomes.ts';
 import { prng } from '../../../apps/player-web/src/features/brand/palette-skin.ts';
 import { restoreWebCharacter, characterVersion } from '../../../apps/server/characters/web-character-history.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
+import { installWebClipTakes } from '../../../apps/server/characters/web-clip-takes-schema.ts';
 
 const ORIGIN = 'https://fixture.invalid';
 function fixture(t: test.TestContext) {
@@ -56,11 +58,13 @@ function fixture(t: test.TestContext) {
       JSON.stringify(item.template),
     );
   configureWebProvider(store as unknown as WebRuntimeStore, selected, now);
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, ORIGIN);
   installWebCharacterCatalog(store);
   installWebCharacterMaterials(store);
   const chars = new WebCharacterAdmin(store, clock, accounts),
     materials = new WebCharacterMaterials(store, clock);
+  installWebClipTakes(store);
   chars.enableMaterials(materials);
   const login = accounts.login(accounts.issueLoginGrant().token, ORIGIN);
   const auth = { cookie: login.cookie, csrf: login.csrf, origin: ORIGIN };

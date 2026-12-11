@@ -8,6 +8,7 @@ import { WebCastAdmin } from '../../../apps/server/admin/web-cast-admin.ts';
 import { migrateWebProviderCast } from '../../../apps/server/generation/web-provider-migration.ts';
 import { FREEZE_NOW, schema128 } from '../fixtures/cast-freeze.ts';
 import { sampleCastRaw } from '../fixtures/cast-sample.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 /** Part 24b-7: cast/version, one stored version's document (cast.read), read-only. */
 const origin = 'https://fixture.invalid';
@@ -24,6 +25,7 @@ function fixture(t: TestContext) {
       1,
       '{}',
     );
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin);
   installWebAdminActions(store);
   const owner = accounts.login(accounts.issueLoginGrant().token, origin);

@@ -32,6 +32,7 @@ import { csvOf, xlsxOf } from '../../../apps/server/export/web-export-file.ts';
 import type { WebStore } from '../../../apps/server/platform/store.ts';
 import { registerSqlTextLoader } from '../../../scripts/web-sql-text.ts';
 import { FREEZE_NOW, schema128, seedFreezeScenario } from '../fixtures/cast-freeze.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 /**
  * Part 37c-1b: the re-curated dictionary, the editable library and the 待审 queue. Server side, against a real (in-memory) business
@@ -49,6 +50,7 @@ function fixture(t: TestContext) {
   installCastDocs(store);
   let tick = T0;
   const clock = { now: () => ++tick };
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin);
   installWebAdminActions(store);
   installWriterSetting(store);

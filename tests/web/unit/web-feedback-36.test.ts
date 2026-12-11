@@ -58,6 +58,7 @@ function scenario() {
     ['fallback', 'text_fallback', null],
     ['footer', 'trial_footer', 'media-2'],
   ]);
+  installWebFeedback(store as unknown as WebRuntimeStore);
   const feedback = new WebFeedback(store as unknown as WebRuntimeStore, { now: () => FREEZE_NOW });
   const actor = { principalId: 'principal', world_id: 'world', player_id: 'player' };
   let n = 0;

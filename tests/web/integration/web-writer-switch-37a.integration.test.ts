@@ -4,12 +4,15 @@ import { installWebAdminActions, WebSecurityCounters } from '../../../apps/serve
 import { WebSystemAdmin } from '../../../apps/server/admin/web-system-admin.ts';
 import { readWriter, installWriterSetting } from '../../../apps/server/generation/web-writer-setting.ts';
 import { tiersFixture } from '../fixtures/invite-tiers.ts';
+import { installWebUnknownCalls } from '../../../apps/server/admin/web-unknown-calls.ts';
 
 function system(t: test.TestContext) {
   const f = tiersFixture(t);
   installWebAdminActions(f.store);
   const live = { now: () => f.clock() };
   const security = new WebSecurityCounters(f.store, live);
+  installWriterSetting(f.store);
+  installWebUnknownCalls(f.store);
   const admin = new WebSystemAdmin(f.store, live, f.accounts, {
     security,
     emailKey: Buffer.alloc(32, 7),

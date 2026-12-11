@@ -11,6 +11,7 @@ import { routeWebFeedbackAdmin } from '../../../apps/server/turns/web-feedback-r
 import { installWebFeedback } from '../../../apps/server/turns/web-feedback-schema.ts';
 import { installWebTurns } from '../../../apps/server/turns/web-turn-schema.ts';
 import { defaultSchedule } from '../../../packages/domain/defaults.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 /**
  * Part 36: the 语音反馈 page's server side. Counts per character / 回复写法 / model over a range; the 👎 list, newest first,
@@ -77,6 +78,7 @@ function fixture(t: test.TestContext) {
   installWebTurns(store as never);
   installWebFeedback(store as never);
   const clock = { now: () => T0 };
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin, { features: { chatReview: true } });
   const owner = accounts.login(accounts.issueLoginGrant().token, origin);
   const ownerAuth = { cookie: owner.cookie, csrf: owner.csrf, origin };

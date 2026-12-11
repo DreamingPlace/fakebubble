@@ -1,35 +1,18 @@
 import type { PasswordService } from '../admin/web-admin-password.ts';
 import { effectiveTier } from '../admission/web-model-settings.ts';
-import { installReviewModelSchema } from '../admission/web-review-model.ts';
-import { installMissingDeepSeekPrices } from './web-provider-configuration.ts';
 import { cheapestReplyPoints, hasPoints, modelChoiceState, modelChoiceTablesExist } from '../admission/web-points.ts';
 import { ensureRegisteredBonus, signupBonusEmailKey, type BonusEmailKey } from '../admission/web-registered.ts';
 import { DEFAULT_PLAYER_MODEL, isPlayerModelId } from '../../../packages/contracts/player-models.ts';
 import { billedModelAt } from '../admission/web-model-settings.ts';
-import { installWebCharacterDeletion } from '../characters/web-character-deletion-schema.ts';
-import { installWebConversationDeletion } from '../characters/web-conversation-deletion.ts';
-import { installWebOwnerOps } from '../admin/web-owner-ops-schema.ts';
 import { WebBroadcast } from '../broadcast/web-broadcast.ts';
-import { installWebBroadcast } from '../broadcast/web-broadcast-schema.ts';
-import { installMemeStore } from '../memes/web-meme-store.ts';
-import { installMemeLibrary } from '../memes/web-meme-library.ts';
-import { installCastDocs } from '../cast/cast-doc-store.ts';
-import { installCastHistory } from '../cast/cast-history-schema.ts';
-import { installCost66, sharedSettled } from '../budget/web-cost66-schema.ts';
-import { installCost66b } from '../budget/web-cost66b-schema.ts';
-import { installReplyEnds } from '../budget/web-reply-ends-schema.ts';
-import { budgetAttempt } from '../budget/web-provider-budget-contract.ts';
 import { WebTurns } from '../turns/web-turns.ts';
 import { WebFeedback } from '../turns/web-feedback.ts';
 import { WebFeedbackAdmin } from '../turns/web-feedback-admin.ts';
-import { installWebShare } from '../share/web-share-schema.ts';
-import { webConcurrency } from '../../../config/web-concurrency.ts';
-import { installWebByok } from '../byok/web-byok-schema.ts';
 import { WebByok, type ByokOptions } from '../byok/web-byok.ts';
 import { metricsEnabled } from '../admission/web-stage-metrics.ts';
 import { WebShare } from '../share/web-share.ts';
 import { broadcastHistoryRows } from '../broadcast/web-broadcast-read.ts';
-import { WebAvatars, installWebAvatars } from '../characters/web-avatar.ts';
+import { WebAvatars } from '../characters/web-avatar.ts';
 import { WebOwnerOps } from '../admin/web-owner-ops.ts';
 import { WebCharacterDeletion } from '../characters/web-character-deletion.ts';
 import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
@@ -46,12 +29,7 @@ import {
   type WebProviderMessage,
   type WebProviderOperation,
 } from '../../../packages/contracts/web-provider.ts';
-import {
-  installWebCharacterCatalog,
-  publishedWebCharacters,
-  webCharacterOnline,
-} from '../characters/web-character-catalog.ts';
-import { installWebCharacterMaterials } from '../characters/web-character-material-schema.ts';
+import { publishedWebCharacters, webCharacterOnline } from '../characters/web-character-catalog.ts';
 import { WebCharacterMaterials } from '../characters/web-character-materials.ts';
 import { WebCharacterAdmin } from '../characters/web-character-admin.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
@@ -61,8 +39,9 @@ import { WebVerticalPublisher } from '../conversation/web-vertical-publisher.ts'
 import { WebAccountAdmin, type AdminMailer } from '../admin/web-account-admin.ts';
 import { WebSystemAdmin, type WebSystemOps } from '../admin/web-system-admin.ts';
 import { WebCastAdmin } from '../admin/web-cast-admin.ts';
+import { installWebRuntimeSteps } from './web-runtime-steps.ts';
 import { castTablesExist } from '../cast/cast-store.ts';
-import { WebSecurityCounters, installWebAdminActions } from '../admin/web-admin-actions.ts';
+import { WebSecurityCounters } from '../admin/web-admin-actions.ts';
 import { WebInviteTiers } from '../invites/web-invite-tiers.ts';
 import { WebInviteActions } from '../invites/web-invite-actions.ts';
 import { cocreationSheets } from '../cocreation/web-cocreation-export.ts';
@@ -252,6 +231,8 @@ export class WebProviderApplication {
     players: WebPlayerAccountsConfig = {},
     /** What only the Worker knows (environment, budget Worker, retention ledger, price renewal). Absent in a harness. */
     ops?: WebSystemOps,
+    /** The caller has installed the runtime steps for this start already (see installWebRuntimeSteps); false: this constructor does. */
+    runtimeStepsInstalled = false,
   ) {
     store.requireProviderRuntime();
     ensure(
@@ -267,10 +248,10 @@ export class WebProviderApplication {
         ),
       'WEB_IDENTITY_KEYS_REQUIRED',
     );
-    // Part 26b: business-object start. The review-model tables (idempotent, no migration) and any missing DeepSeek price row, so
-    // that either review model can be chosen at any time and no review ever fails with WEB_PROVIDER_PRICE_REQUIRED.
-    installReviewModelSchema(store, clock.now());
-    installMissingDeepSeekPrices(store, clock.now());
+    // Every runtime step of the start, once and in the registry's order, before any service is built (the business object has done
+    // it already when it says so: its alarm can run before the application exists).
+    if (!runtimeStepsInstalled)
+      installWebRuntimeSteps(store, { now: clock.now(), byok: players.byok?.enabled === true, previews: false });
     this.store = store;
     this.clock = clock;
     this.graceMs = players.graceMs ?? 0;
@@ -290,19 +271,16 @@ export class WebProviderApplication {
     this.stats = new WebStats(store, Buffer.from(config.sealKey, 'base64url'));
     this.stats.start(clock.now());
     this.admission = new WebAdmission(store, clock, () => globalThis.crypto.randomUUID(), this.bonusKey, this.stats);
-    // Part 63: BYOK. The tables are a digest-checked runtime step (no numbered migration; STOP WEB_BYOK_SCHEMA_MISMATCH). They need the
-    // provider ledger and the stage metrics (schema 114+); with BYOK_ENABLED off nothing is installed and nothing changes.
+    // BYOK: the tables are a runtime step (the registry installs them under the same conditions); with BYOK_ENABLED off there is no
+    // key store.
     this.byok =
       players.byok?.enabled === true &&
       metricsEnabled(store) &&
       store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_spending'")
-        ? (installWebByok(store, clock.now(), webConcurrency(store).maxTextRunning),
-          new WebByok(store, clock, Buffer.from(config.sealKey, 'base64url'), players.byok))
+        ? new WebByok(store, clock, Buffer.from(config.sealKey, 'base64url'), players.byok)
         : null;
     if (this.byok) this.admission.useByok(this.byok);
     this.publisher = new WebVerticalPublisher(store, clock);
-    // Part 36: the turn and feedback tables (digest-checked runtime steps; no numbered migration; STOP WEB_TURN_SCHEMA_MISMATCH /
-    // WEB_FEEDBACK_SCHEMA_MISMATCH).
     this.turns = new WebTurns(store, clock, this.admission);
     this.feedback = new WebFeedback(store, clock);
     const chatReviewOn = store.chatReview === true && chatReviewTablesExist(store);
@@ -312,7 +290,6 @@ export class WebProviderApplication {
       ...(chatReviewOn ? { features: { chatReview: true } } : {}),
     });
     this.chatReview = chatReviewOn ? new WebChatReviewAdmin(store, clock, this.inviteAdmin) : null;
-    installWebAdminActions(store);
     this.security = new WebSecurityCounters(store, clock);
     this.system = new WebSystemAdmin(store, clock, this.inviteAdmin, {
       ops,
@@ -321,47 +298,12 @@ export class WebProviderApplication {
         .update('web-admin-points-lookup-v1')
         .digest(),
     });
-    // Part 37c-1: the dictionary's on/off table (digest-checked runtime step; no numbered migration; STOP WEB_MEME_SCHEMA_MISMATCH).
-    installMemeStore(store);
-    // Part 37c-1b: the owner's own entries, edits, deletions, the 待审 queue and the dismissed list (STOP WEB_MEMELIB_SCHEMA_MISMATCH).
-    installMemeLibrary(store);
-    // Part 37c-1: where a cast document over its row's 300,000-character check lives (STOP WEB_CAST_DOC_SCHEMA_MISMATCH).
-    if (castTablesExist(store)) installCastDocs(store);
-    // Part 24b-8: the cast draft's history (digest-checked runtime step; no numbered migration; STOP WEB_CAST_HISTORY_SCHEMA_MISMATCH).
-    // A database where it has not run yet also gets it from the first draft write.
-    if (castTablesExist(store)) installCastHistory(store);
-    // Part 66: the settled-reservation marks and the hot-path indexes (digest-checked runtime step; STOP WEB_COST66_SCHEMA_MISMATCH).
-    installCost66(store);
-    // Part 66b: the queue of bills not yet confirmed in the budget Worker, and the per-deploy foreign-key check's record
-    // (digest-checked runtime step; STOP WEB_COST66B_SCHEMA_MISMATCH). The install queues the known calls Part 66 has not marked.
-    installCost66b(store, (row) => {
-      try {
-        return sharedSettled(
-          store,
-          budgetAttempt(store, { operationId: row.operation_id, phase: row.phase as never, ordinal: row.ordinal }).id,
-        );
-      } catch {
-        return false;
-      }
-    });
-    // Why a reply ended, and the failure counts per hour (digest-checked runtime step; STOP WEB_REPLY_ENDS_SCHEMA_MISMATCH).
-    installReplyEnds(store);
     this.cast = castTablesExist(store) ? new WebCastAdmin(store, clock, this.inviteAdmin) : null;
-    installWebCharacterCatalog(store);
-    installWebCharacterMaterials(store);
-    installWebCharacterDeletion(store);
-    // Part 31: the owner's operations (digest-checked runtime steps; no numbered migration).
-    installWebOwnerOps(store);
-    installWebConversationDeletion(store);
     this.ownerOps = new WebOwnerOps(store, clock, this.inviteAdmin);
-    installWebAvatars(store);
     this.avatars = new WebAvatars(store, clock);
     this.characterDeletion = new WebCharacterDeletion(store, clock);
     this.characterAdmin = new WebCharacterAdmin(store, clock, this.inviteAdmin);
-    installWebBroadcast(store);
     this.broadcast = new WebBroadcast(store, clock, this.inviteAdmin, () => this.characterAdmin.speechPath);
-    // Part 45: the share tables (digest-checked runtime step; no numbered migration; STOP WEB_SHARE_SCHEMA_MISMATCH).
-    installWebShare(store);
     this.shares = new WebShare(
       store,
       clock,
@@ -383,10 +325,8 @@ export class WebProviderApplication {
     this.characterAdmin.enableMaterials(new WebCharacterMaterials(store, clock));
     this.characterAdmin.enableDeletion(this.characterDeletion);
     this.characterAdmin.enableAvatars(this.avatars);
-    // Part 24j: 角色代码 table (installed idempotently, digest-checked) and the profile import.
+    // The profile import.
     this.characterAdmin.enableProfileImport();
-    // Part 24l: 下线 / 重新上线 requests and the per-admin sidebar order (installed idempotently, digest-checked).
-    this.characterAdmin.enableAvailability();
     this.cast?.enableCharacters(this.characterAdmin);
     const inviteTiers = new WebInviteTiers(store, {
       clock,

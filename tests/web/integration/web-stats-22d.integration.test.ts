@@ -18,6 +18,8 @@ import { readChart, readCosts, readSpend } from '../../../apps/server/admin/web-
 import { registerSqlTextLoader } from '../../../scripts/web-sql-text.ts';
 import { DAY, T0, tiersFixture, STATS_SEAL_KEY } from '../fixtures/invite-tiers.ts';
 import { modelFixture, NOW, type FetchCall } from '../fixtures/model-choice.ts';
+import { installWebUnknownCalls } from '../../../apps/server/admin/web-unknown-calls.ts';
+import { installWriterSetting } from '../../../apps/server/generation/web-writer-setting.ts';
 
 registerSqlTextLoader();
 const { expectedWebMigrations } = await import('../../../workers/web-cloudflare/migrations.ts');
@@ -447,6 +449,8 @@ test('permission gating: chart and spend-by-type need stats.read (the owner alwa
   const f = tiersFixture(t, { stats: true, extras: true });
   installWebAdminActions(f.store);
   const live = { now: () => f.clock() };
+  installWriterSetting(f.store);
+  installWebUnknownCalls(f.store);
   const admin = new WebSystemAdmin(f.store, live, f.accounts, {
     ops: undefined,
     security: new WebSecurityCounters(f.store, live),

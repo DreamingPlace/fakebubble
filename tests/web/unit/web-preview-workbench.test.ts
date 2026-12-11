@@ -32,6 +32,12 @@ import { promptMessages } from '../../../apps/server/generation/accepted-text-pr
 import { instantAtLocalMinute, localTime } from '../../../packages/domain/schedule.ts';
 import type { TextGenerationRequest } from '../../../packages/contracts/index.ts';
 import { acceptedAuditEnvelope, draftEnvelope, toolEnvelope } from '../../text-fixtures.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
+import { installWebCharacterPreviews } from '../../../apps/server/characters/web-character-preview-schema.ts';
+import { installRehearsal } from '../../../apps/server/characters/web-rehearsal-schema.ts';
+import { installRehearsalErase } from '../../../apps/server/characters/web-rehearsal-erase.ts';
+import { installReviewCompare } from '../../../apps/server/characters/web-review-compare-schema.ts';
+import { installWebOwnerOps } from '../../../apps/server/admin/web-owner-ops-schema.ts';
 
 const ORIGIN = 'https://fixture.invalid';
 type Mode = 'normal' | 'unknown' | 'invalid-topics' | 'huge-topics';
@@ -66,11 +72,17 @@ function fixture(t: test.TestContext) {
       JSON.stringify(item.template),
     );
   configureWebProvider(store, selected, now);
+  installWebAdminSchema(raw);
   const accounts = new WebAccountAdmin(raw, clock, ORIGIN);
   installWebCharacterCatalog(raw);
   installWebCharacterDeletion(store);
+  installWebCharacterPreviews(raw);
   const chars = new WebCharacterAdmin(raw, clock, accounts),
     previews = new WebCharacterPreviews(raw, clock);
+  installWebOwnerOps(raw);
+  installRehearsal(raw);
+  installRehearsalErase(raw);
+  installReviewCompare(raw);
   chars.enablePreviews(previews);
   chars.enableDeletion(new WebCharacterDeletion(store, clock));
   const login = accounts.login(accounts.issueLoginGrant().token, ORIGIN);

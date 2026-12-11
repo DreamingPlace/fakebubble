@@ -6,6 +6,7 @@ import { WebSecurityCounters, installWebAdminActions } from '../../../apps/serve
 import { WebCocreation } from '../../../apps/server/cocreation/web-cocreation.ts';
 import { DomainError, RetryAfterError } from '../../../packages/domain/errors.ts';
 import { DAY, T0, origin, tiersFixture } from '../fixtures/invite-tiers.ts';
+import { installCocreationMarks } from '../../../apps/server/cocreation/web-cocreation-marks-schema.ts';
 
 const code = (work: () => unknown) => {
   try {
@@ -42,6 +43,7 @@ function setup(t: test.TestContext) {
   };
   let ids = 0;
   const live = { now: () => f.clock() };
+  installCocreationMarks(f.store);
   const co = new WebCocreation(f.store, live, identity as never, f.accounts, Buffer.alloc(32, 7), () => `sub-${++ids}`);
   installWebAdminActions(f.store);
   const player = (name: string, o: Parameters<typeof f.player>[1] = { signedUp: true }) => {

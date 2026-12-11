@@ -23,14 +23,7 @@ import {
 } from './profile-template.ts';
 import type { WebCharacterProfile } from './web-character-catalog.ts';
 import { webCharacterDeleted } from './web-character-deleted.ts';
-import {
-  allCodes,
-  checklistOf,
-  codeOf,
-  installProfileImport,
-  profileImportInstalled,
-  type CodeRow,
-} from './web-profile-schema.ts';
+import { allCodes, checklistOf, codeOf, profileImportInstalled, type CodeRow } from './web-profile-schema.ts';
 
 /**
  * Part 24j: 导入角色资料. Preview and import share ONE planner, so what the preview shows is what the import does. The preview writes
@@ -110,7 +103,6 @@ export class WebProfileImport {
     this.store = store;
     this.clock = clock;
     this.hooks = hooks;
-    installProfileImport(store);
   }
 
   /** ---- the planner (reads only) ---- */

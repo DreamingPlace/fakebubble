@@ -28,6 +28,7 @@ import { WebAccountAdmin } from '../../../apps/server/admin/web-account-admin.ts
 import { webProviderNextDue } from '../../../apps/server/cloudflare/web-executor.ts';
 import { WebProviderExecutor } from '../../../apps/server/generation/web-provider-executor.ts';
 import { WEB_LIMITS } from '../../../config/web-v1.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 const now = 1_700_000_000_000;
@@ -701,6 +702,7 @@ test('both text calls store DeepSeek cache hit/miss tokens and the owner view re
     cacheMissInputTokens: 2,
   });
   const origin = 'https://admin.fixture.invalid';
+  installWebAdminSchema(s.store);
   const admin = new WebAccountAdmin(s.store, s.clock, origin);
   const owner = admin.login(admin.issueLoginGrant().token, origin);
   const view = admin.stageLatency(owner.cookie, owner.csrf, origin, 7) as { days: { day: string; cache: unknown }[] };
@@ -730,6 +732,7 @@ test('a provider that reports no cache counters adds no cache sample (ratio null
   request = s.request;
   await s.readyForAudio();
   const origin = 'https://admin.fixture.invalid';
+  installWebAdminSchema(s.store);
   const admin = new WebAccountAdmin(s.store, s.clock, origin);
   const owner = admin.login(admin.issueLoginGrant().token, origin);
   const view = admin.stageLatency(owner.cookie, owner.csrf, origin, 7) as { days: { cache: unknown }[] };
@@ -825,6 +828,7 @@ test('review_changed is recorded at publication (1 when the review replaced the 
   changed.runner.publish(changed.lease, 'operation');
   assert.equal(changed.metrics().review_changed, 1);
   const origin = 'https://admin.fixture.invalid';
+  installWebAdminSchema(changed.store);
   const admin = new WebAccountAdmin(changed.store, changed.clock, origin);
   const owner = admin.login(admin.issueLoginGrant().token, origin);
   const view = admin.stageLatency(owner.cookie, owner.csrf, origin, 7) as {
@@ -901,6 +905,7 @@ test('invalid topics on an otherwise valid review: the reply is delivered, no me
   assert.equal(memoryRows(f), 0, 'no memory is stored for the turn');
   assert.deepEqual([f.metrics().topics_dropped, f.metrics().facts_dropped], [1, 1]);
   const origin = 'https://admin.fixture.invalid';
+  installWebAdminSchema(f.store);
   const admin = new WebAccountAdmin(f.store, f.clock, origin);
   const owner = admin.login(admin.issueLoginGrant().token, origin);
   const view = admin.stageLatency(owner.cookie, owner.csrf, origin, 7) as {

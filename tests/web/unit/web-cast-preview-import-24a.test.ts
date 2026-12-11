@@ -22,6 +22,12 @@ import type { CharacterTemplate, TextGenerationRequest } from '../../../packages
 import { CAST_LIMITS } from '../../../packages/contracts/web-cast.ts';
 import { syntheticSelection } from '../fixtures/provider-selection.ts';
 import { counterIds } from '../fixtures/cast-sample.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
+import { installWebCharacterPreviews } from '../../../apps/server/characters/web-character-preview-schema.ts';
+import { installRehearsal } from '../../../apps/server/characters/web-rehearsal-schema.ts';
+import { installRehearsalErase } from '../../../apps/server/characters/web-rehearsal-erase.ts';
+import { installReviewCompare } from '../../../apps/server/characters/web-review-compare-schema.ts';
+import { installWebOwnerOps } from '../../../apps/server/admin/web-owner-ops-schema.ts';
 
 const ORIGIN = 'https://fixture.invalid';
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -103,11 +109,17 @@ function fixture(t: test.TestContext) {
     );
   }
   configureWebProvider(store as unknown as WebRuntimeStore, selected, now);
+  installWebAdminSchema(store);
   const admin = new WebAccountAdmin(store, clock, ORIGIN);
   installWebAdminActions(store);
   installWebCharacterCatalog(store);
+  installWebCharacterPreviews(store);
   const chars = new WebCharacterAdmin(store, clock, admin),
     previews = new WebCharacterPreviews(store, clock);
+  installWebOwnerOps(store);
+  installRehearsal(store);
+  installRehearsalErase(store);
+  installReviewCompare(store);
   chars.enablePreviews(previews);
   const login = admin.login(admin.issueLoginGrant().token, ORIGIN);
   const auth = { cookie: login.cookie, csrf: login.csrf, origin: ORIGIN };

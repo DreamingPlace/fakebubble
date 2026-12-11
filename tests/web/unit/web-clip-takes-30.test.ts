@@ -21,6 +21,10 @@ import { syntheticCharacterReview } from '../fixtures/character-review.ts';
 import type { FakeFish } from '../../../apps/server/generation/web-provider-runner.ts';
 import { inspectPCM } from '../../../workers/audio/wav.ts';
 import { onsetMsOf } from '../../../workers/audio/leading-onset.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
+import { installWebAdminSpeech } from '../../../apps/server/characters/web-admin-speech-schema.ts';
+import { installWebClipTakes } from '../../../apps/server/characters/web-clip-takes-schema.ts';
+import { installProfileImport } from '../../../apps/server/characters/web-profile-schema.ts';
 
 /** Part 30 (synthetic only: a fake Fish transport and a fake text model, never a real call). */
 const ORIGIN = 'https://fixture.invalid';
@@ -77,12 +81,15 @@ function fixture(t: test.TestContext, freeTier = false) {
       JSON.stringify(item.template),
     );
   configureWebProvider(store, selected, now);
+  installWebAdminSchema(raw);
   const accounts = new WebAccountAdmin(raw, clock, ORIGIN);
   installWebCharacterCatalog(raw);
   installWebCharacterMaterials(raw);
   const chars = new WebCharacterAdmin(raw, clock, accounts),
     materials = new WebCharacterMaterials(store as never, clock);
+  installWebClipTakes(raw);
   chars.enableMaterials(materials);
+  installProfileImport(raw);
   chars.enableProfileImport();
   const sent: string[] = [],
     order: string[] = [];
@@ -103,6 +110,7 @@ function fixture(t: test.TestContext, freeTier = false) {
     reserve: (_id: string, provider: string) => void (reserves.push(provider), order.push(`reserve:${provider}`)),
     settle: () => {},
   };
+  installWebAdminSpeech(raw);
   chars.enableSpeech(new WebAdminSpeech(raw, clock, fish, budget as never, 's2.1-pro'));
   const asked: string[] = [];
   const model: ClipDirectionModel = {
@@ -534,6 +542,7 @@ test('migration: an existing 素材版本 becomes takes of its slots; approved s
   const before = published();
   f.draft('old-one', (p) => void (p.template.version = 2));
   // a new runtime step over the existing database (the first instance ran before the version existed)
+  installWebClipTakes(f.store as never);
   const fresh = new WebClipTakes(f.store as never, f.clock, f.materials);
   const v = fresh.view('old-one') as unknown as View;
   assert.deepEqual(
@@ -575,6 +584,7 @@ test('restart after bundle + publish: the bundle is not imported again; take cou
   await f.publish(id, first.saved, materialId);
   const before = takeState(f);
   assert.equal(before.takes, 3);
+  installWebClipTakes(f.store as never);
   new WebClipTakes(f.store as never, f.clock, f.materials);
   new WebClipTakes(f.store as never, f.clock, f.materials);
   assert.deepEqual(takeState(f), before);
@@ -614,6 +624,7 @@ test('migration: three old versions that carry the same clip give one take per s
   };
   for (const n of [1, 2, 3]) await version(n);
   assert.equal(f.raw.get<{ n: number }>('SELECT count(*) n FROM web_character_materials')!.n, 3);
+  installWebClipTakes(f.store as never);
   const fresh = new WebClipTakes(f.store as never, f.clock, f.materials);
   const v = fresh.view('old-three') as unknown as View;
   assert.deepEqual(

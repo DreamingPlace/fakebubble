@@ -14,6 +14,7 @@ import { WebLocalExecutor } from '../../../apps/server/platform/web-local-execut
 import { readWebV7Request } from '../../../apps/server/generation/web-v7-request.ts';
 import { syntheticText, syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
 import { defaultSchedule } from '../../../packages/domain/defaults.ts';
+import { installWebTurns } from '../../../apps/server/turns/web-turn-schema.ts';
 
 const origin = 'https://127.0.0.1:18461';
 
@@ -69,6 +70,7 @@ function fixture(t: test.TestContext) {
   store.run("INSERT INTO world_characters VALUES (?,?,'new')", principal.world_id, 'synthetic');
   // Part 36: the turn is made of THREE bubbles in a row (the player was quiet for 4 s), admitted once on the last.
   const admission = new WebAdmission(store, clock, randomUUID);
+  installWebTurns(store);
   const turns = new WebTurns(store, clock, admission, randomUUID);
   const actor = { principalId: guest.principalId, world_id: principal.world_id, player_id: principal.player_id };
   const bubbleIds = ['C synthetic input', 'second bubble', 'third bubble'].map(

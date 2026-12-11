@@ -15,7 +15,6 @@ import {
   type StoredWebCharacterProfile,
   type WebCharacterProfile,
 } from './web-character-catalog.ts';
-import { installWebCharacterPreviews } from './web-character-preview-schema.ts';
 import { NEW_PLAYER_RELATIONSHIP } from '../../../packages/contracts/relationships.ts';
 import { freezePreviewReviewModel } from '../admission/web-review-model.ts';
 import { castContextEnabled, castForPreview, castTablesExist, latestPublication } from '../cast/cast-store.ts';
@@ -193,7 +192,6 @@ export class WebCharacterPreviews {
     this.store = store;
     this.clock = clock;
     this.id = nextId;
-    installWebCharacterPreviews(store);
   }
   start(actor: PreviewActor, characterId: string, input: unknown) {
     identifier(characterId);

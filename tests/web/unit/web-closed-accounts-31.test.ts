@@ -21,6 +21,7 @@ import { WebOwnerOps } from '../../../apps/server/admin/web-owner-ops.ts';
 import { installWebOwnerOps } from '../../../apps/server/admin/web-owner-ops-schema.ts';
 import { ARCHIVE_TTL_MS, archivePlayerChats, sweepReviewArchive } from '../../../apps/server/review/web-chat-review.ts';
 import { auditWebLifecycleWorld } from '../../../apps/server/admission/web-lifecycle-audit.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 const origin = 'https://fixture.invalid';
 const T0 = Date.UTC(2026, 9, 12, 2, 30); // 10:30 in Asia/Shanghai
@@ -83,6 +84,7 @@ function fixture(t: test.TestContext) {
   let now = T0,
     seq = 0;
   const clock = { now: () => now };
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin, { features: { chatReview: true } });
   const review = new WebChatReviewAdmin(store, clock, accounts);
   installWebOwnerOps(store);

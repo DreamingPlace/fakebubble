@@ -16,6 +16,7 @@ import type { WebStore } from '../../../apps/server/platform/store.ts';
 import { WebStats } from '../../../apps/server/stats/web-stats.ts';
 import { enableModelChoice } from './model-choice.ts';
 import { schema124 } from './model-settings.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 export const origin = 'https://fixture.invalid';
 export const T0 = 1_800_000_000_000;
@@ -75,6 +76,7 @@ export function tiersFixture(
   const stats = options.stats ? new WebStats(store, STATS_SEAL_KEY) : undefined;
   const admission = new WebAdmission(store as WebStore, clock, () => `id-${++seq}`, undefined, stats);
   store.run('INSERT INTO character_templates(id,version,config_json) VALUES (?,?,?)', characterId, 1, '{}');
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin);
   const owner = accounts.login(accounts.issueLoginGrant().token, origin);
   const ownerAuth = { cookie: owner.cookie, csrf: owner.csrf, origin };

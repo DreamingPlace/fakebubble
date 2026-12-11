@@ -29,6 +29,8 @@ import {
 import { profileContentKey } from '../../../apps/server/characters/web-character-history.ts';
 import { PrivateMediaObjects, type PrivateBucket } from '../../../apps/server/cloudflare/media-objects.ts';
 import { SYNTHETIC_TRIAL_FOOTER } from '../../../apps/server/conversation/web-vertical-publisher.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
+import { installWebClipTakes } from '../../../apps/server/characters/web-clip-takes-schema.ts';
 
 function full(t: test.TestContext) {
   const store = Object.assign(new Store(':memory:'), { instanceId: 'material-unit' });
@@ -52,11 +54,13 @@ function full(t: test.TestContext) {
       JSON.stringify(item.template),
     );
   configureWebProvider(store as unknown as WebRuntimeStore, selected, now);
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, 'https://fixture.invalid');
   installWebCharacterCatalog(store);
   installWebCharacterMaterials(store);
   const chars = new WebCharacterAdmin(store, clock, accounts),
     materials = new WebCharacterMaterials(store, clock);
+  installWebClipTakes(store);
   chars.enableMaterials(materials);
   const login = accounts.login(accounts.issueLoginGrant().token, 'https://fixture.invalid');
   const auth = { cookie: login.cookie, csrf: login.csrf, origin: 'https://fixture.invalid' };
@@ -407,6 +411,7 @@ function light(t: test.TestContext) {
   store.all(`CREATE TABLE web_operations(character_id TEXT,status TEXT) STRICT`);
   const now = 1_800_000_000_000,
     clock = { now: () => now };
+  installWebAdminSchema(store);
   const admin = new WebAccountAdmin(store, clock, ORIGIN);
   for (const item of WEB_PROVIDER_CATALOG) {
     const id = item.characterId,

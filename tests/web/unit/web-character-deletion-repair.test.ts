@@ -12,6 +12,7 @@ import {
 } from '../../../apps/server/generation/web-provider-migration.ts';
 import { Store } from '../../../apps/server/platform/store.ts';
 import type { WebRuntimeStore } from '../../../apps/server/platform/web-store-contract.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 const guardedTriggers = [
   'web_input_snapshots_no_delete',
@@ -48,6 +49,7 @@ function installedAt113(t: TestContext) {
         .update(kind + ':repair-fixture:' + json)
         .digest('hex'),
   }) as unknown as WebRuntimeStore;
+  installWebAdminSchema(store);
   new WebAccountAdmin(store, { now: () => 1_700_000_000_000 }, 'https://fixture.invalid');
   installWebCharacterDeletion(store);
   return { raw, store };
