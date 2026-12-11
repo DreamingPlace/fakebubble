@@ -7,6 +7,11 @@
   "preview_urls": false,
   "routes": [],
   "vars": { "EXTERNAL_CALLS": "false", "EMBEDDINGS_ENABLED": "false" },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": false }
+  },
   "ai": { "binding": "AI" },
   "placement": { "region": "aws:us-east-1" }
 }

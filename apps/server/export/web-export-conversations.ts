@@ -54,6 +54,10 @@ export const MESSAGES_HEADER = [
   // earlier columns keep their place. Empty for a 旧 reply, an archived line and a reply with no plan.
   '读到',
   '目的',
+  // The recorded end of a reply that did not publish (code and stage); empty for a published reply and for a row that ended before the
+  // end record existed. Appended so the earlier columns keep their place.
+  '结束代码',
+  '结束阶段',
 ] as const;
 export const CONVERSATIONS_HEADER = [
   '对话编号',
@@ -176,8 +180,67 @@ export function parseConversationFilters(input: unknown): ConversationFilters {
   };
 }
 
+const word = (table: Record<string, string>, key: string | null) => (key === null ? '' : (table[key] ?? ''));
 const tableExists = (store: Reader, name: string) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
+
+const END_CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
+const END_LABEL = /^[A-Za-z0-9_.:,-]{1,128}$/;
+/** The stage words of a recorded end, as the export shows them. */
+export const END_STAGE_LABEL: Record<string, string> = {
+  admission: '受理',
+  queue: '排队',
+  budget: '预算',
+  batching: '连发合并',
+  dispatch: '发起调用',
+  draft: '草稿',
+  review: '审核',
+  voice: '语音',
+  'end-reconcile': '收尾核对',
+};
+export type ReplyEndRow = {
+  outcome: 'failed' | 'cancelled';
+  endedAt: number;
+  code: string;
+  stage: string;
+  detail: string;
+  provider: string;
+  queueMs: number | null;
+  runMs: number | null;
+  guardRefused: boolean;
+};
+/** The recorded end of one reply, or null (no table, no row, or a row whose values fail the fixed shapes). */
+export function readReplyEnd(store: Reader, operationId: string): ReplyEndRow | null {
+  if (!tableExists(store, 'web_reply_ends')) return null;
+  const row = store.get<{
+    outcome: string | null;
+    ended_at: number | null;
+    code: string | null;
+    stage: string | null;
+    detail: string | null;
+    provider: string | null;
+    queue_ms: number | null;
+    run_ms: number | null;
+    guard_refused: number;
+  }>(
+    'SELECT outcome,ended_at,code,stage,detail,provider,queue_ms,run_ms,guard_refused FROM web_reply_ends WHERE operation_id=? AND outcome IS NOT NULL',
+    operationId,
+  );
+  if (!row || row.ended_at === null || !row.code || !END_CODE.test(row.code) || !row.stage) return null;
+  if (row.outcome !== 'failed' && row.outcome !== 'cancelled') return null;
+  const label = (value: string | null) => (value && END_LABEL.test(value) ? value : '');
+  return {
+    outcome: row.outcome,
+    endedAt: row.ended_at,
+    code: row.code,
+    stage: label(row.stage),
+    detail: label(row.detail),
+    provider: label(row.provider),
+    queueMs: Number.isInteger(row.queue_ms) ? row.queue_ms : null,
+    runMs: Number.isInteger(row.run_ms) ? row.run_ms : null,
+    guardRefused: row.guard_refused === 1,
+  };
+}
 
 export type OpInfo = {
   status: string;
@@ -189,6 +252,8 @@ export type OpInfo = {
   reasons: string[];
   /** Part 58: the hidden plan of a 新 reply, as stored in the candidate (null / absent = none). */
   plan?: { read: string; aim: string } | null;
+  /** The recorded end (web_reply_ends), when one exists. */
+  end?: ReplyEndRow | null;
 };
 type Line = {
   at: number | null;
@@ -282,6 +347,7 @@ export function readOperations(store: Reader, where: string, args: (string | num
         typeof row.plan_read === 'string' && typeof row.plan_aim === 'string'
           ? { read: row.plan_read.slice(0, 200), aim: row.plan_aim.slice(0, 200) }
           : null,
+      end: row.status === 'published' ? null : readReplyEnd(store, row.id),
       characterId: row.character_id,
       createdAt: row.created_at,
     });
@@ -496,6 +562,8 @@ export function conversationSheets(conversations: readonly Conversation[]): Shee
         line.errorCode,
         line.speaker !== '玩家' && !line.placeholder ? (line.plan?.read ?? '') : '',
         line.speaker !== '玩家' && !line.placeholder ? (line.plan?.aim ?? '') : '',
+        line.speaker !== '玩家' ? (line.op?.end?.code ?? '') : '',
+        line.speaker !== '玩家' ? word(END_STAGE_LABEL, line.op?.end?.stage ?? null) : '',
       ]);
       if (line.placeholder) failed++;
       else count++;

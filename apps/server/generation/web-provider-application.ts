@@ -17,6 +17,7 @@ import { installCastDocs } from '../cast/cast-doc-store.ts';
 import { installCastHistory } from '../cast/cast-history-schema.ts';
 import { installCost66, sharedSettled } from '../budget/web-cost66-schema.ts';
 import { installCost66b } from '../budget/web-cost66b-schema.ts';
+import { installReplyEnds } from '../budget/web-reply-ends-schema.ts';
 import { budgetAttempt } from '../budget/web-provider-budget-contract.ts';
 import { WebTurns } from '../turns/web-turns.ts';
 import { WebFeedback } from '../turns/web-feedback.ts';
@@ -112,7 +113,7 @@ export interface WebPlayerAccountsConfig {
   purger?: AccountPurger | undefined;
   /** Part 32: where password hashes are computed (the business Worker's KDF entrypoint). Absent = in this process. */
   passwords?: { admin: PasswordService; player: PasswordService } | undefined;
-  /** Part 63: BYOK (BYOK_ENABLED, BYOK_VOICE_DAILY_CAP, BYOK_CHECK_MODELS and the generation call that tests a key). Absent = the feature does not exist. */
+  /** BYOK (BYOK_ENABLED and the generation call that lists a key's models). Absent = the feature does not exist. */
   byok?: ByokOptions | undefined;
 }
 
@@ -343,6 +344,8 @@ export class WebProviderApplication {
         return false;
       }
     });
+    // Why a reply ended, and the failure counts per hour (digest-checked runtime step; STOP WEB_REPLY_ENDS_SCHEMA_MISMATCH).
+    installReplyEnds(store);
     this.cast = castTablesExist(store) ? new WebCastAdmin(store, clock, this.inviteAdmin) : null;
     installWebCharacterCatalog(store);
     installWebCharacterMaterials(store);
@@ -376,7 +379,7 @@ export class WebProviderApplication {
       API,
     );
     this.system.enableShares(() => this.shares.stats());
-    if (this.byok) this.system.enableByok(() => this.byok!.adminCounts(clock.now()));
+    if (this.byok) this.system.enableByok(() => this.byok!.adminCounts());
     this.characterAdmin.enableMaterials(new WebCharacterMaterials(store, clock));
     this.characterAdmin.enableDeletion(this.characterDeletion);
     this.characterAdmin.enableAvatars(this.avatars);

@@ -53,8 +53,7 @@ import { PLAYER_MODELS } from '../../../packages/contracts/player-models.ts';
 import { SUPPORTED_TEXT_MODELS } from '../platform/config.ts';
 import { isByokProvider } from '../../../packages/contracts/text-route.ts';
 import type { ByokProviderId } from '../../../packages/contracts/text-route.ts';
-import { buildByokRequest, byokModelIds, normalizeByokResponse, usableByokKey } from './byok-text.ts';
-import type { ByokModels } from './byok-text.ts';
+import { buildByokRequest, normalizeByokResponse, usableByokKey } from './byok-text.ts';
 import { isReviewModelId } from '../../../packages/contracts/review-model.ts';
 
 /**
@@ -222,13 +221,15 @@ export interface ByokCall {
 const byokOk = (byok: ByokCall) =>
   typeof byok.key === 'string' && BYOK_KEY_SHAPE.test(byok.key) && byokProvider(byok.provider) !== undefined;
 
+/** The answers that mean "this request was refused before it ran". Anything else (408, 409, 5xx, a reset) may have run: UNKNOWN. */
+const MODEL_REFUSAL_STATUS: ReadonlySet<number> = new Set([400, 403, 404, 405, 413, 415, 422]);
+
 export class DeepSeekTextGenerator implements TextGenerator {
   readonly providerCalls = 'external' as const;
   #apiKey: string;
   #keys: Readonly<Partial<Record<'xai' | 'gemini', string>>>;
   /** Part 64: the owner's test keys (generation Worker secrets). Used only by a route entry that says keySource 'test'. */
   #testKeys: Readonly<Partial<Record<ByokProviderId, string>>>;
-  #byokModels: Readonly<Partial<Record<ByokProviderId, ByokModels>>>;
   #fetch: typeof fetch;
   #policy: TextGenerationPolicy;
   #callTimeoutMs: number | undefined;
@@ -282,8 +283,6 @@ export class DeepSeekTextGenerator implements TextGenerator {
       fetch?: typeof fetch;
       /** xAI / Gemini keys. A missing key makes that model unavailable (answered as definitely-not-billed), never a crash. */
       keys?: { xai?: string | undefined; gemini?: string | undefined };
-      /** Part 64: the Claude / GPT model ids (Worker vars). A BYOK route entry must name one of these, or it is refused. */
-      byokModels?: Readonly<Partial<Record<ByokProviderId, ByokModels>>>;
       /** Part 64: the owner's test keys, for 多轮预演 only. A player's key is never here: it comes per call. */
       testKeys?: { anthropic?: string | undefined; openai?: string | undefined };
       /**
@@ -336,7 +335,6 @@ export class DeepSeekTextGenerator implements TextGenerator {
     if (anthropicTest) testKeys.anthropic = anthropicTest;
     if (openaiTest) testKeys.openai = openaiTest;
     this.#testKeys = Object.freeze(testKeys);
-    this.#byokModels = options.byokModels ?? {};
     this.#fetch = options.fetch ?? globalThis.fetch;
     this.#policy = createTextGenerationPolicy(options);
   }
@@ -444,25 +442,23 @@ export class DeepSeekTextGenerator implements TextGenerator {
   /** A route is data from the business object; refuse anything that is not exactly a supported provider/model pair. */
   private checkRoute(route: TextRoute, byok?: ByokCall) {
     if (byok) {
-      // Part 63: a BYOK reply is ONE provider, ONE model per stage (the player's model, then the provider's check model): no other
-      // provider, no chain, no fallback. A model id the provider listed for the key is allowed; for a provider whose models are
-      // configured (Part 64: Claude, GPT) only a configured id is.
-      for (const stage of ['draft', 'review'] as const) {
-        const chain = route[stage];
-        const configured = isByokProvider(byok.provider)
-          ? this.#byokModels[byok.provider as ByokProviderId]
-          : undefined;
-        ensure(
-          Array.isArray(chain) &&
-            chain.length === 1 &&
-            chain[0]!.provider === byok.provider &&
-            chain[0]!.keySource === undefined &&
-            BYOK_MODEL_ID.test(chain[0]!.model) &&
-            (!isByokProvider(byok.provider) ||
-              (configured !== undefined && byokModelIds(configured).has(chain[0]!.model))),
-          'TEXT_ROUTE_INVALID',
-        );
-      }
+      // A BYOK reply is ONE provider and ONE model, the player's, for the draft and for the check: no other provider, no other
+      // model, no chain, no fallback. The model id is whatever the provider listed for the key; the provider decides if it runs.
+      const draft = route.draft,
+        review = route.review;
+      ensure(
+        Array.isArray(draft) &&
+          Array.isArray(review) &&
+          draft.length === 1 &&
+          review.length === 1 &&
+          draft[0]!.provider === byok.provider &&
+          review[0]!.provider === byok.provider &&
+          draft[0]!.keySource === undefined &&
+          review[0]!.keySource === undefined &&
+          BYOK_MODEL_ID.test(draft[0]!.model) &&
+          review[0]!.model === draft[0]!.model,
+        'TEXT_ROUTE_INVALID',
+      );
       return;
     }
     for (const stage of ['draft', 'review'] as const) {
@@ -472,10 +468,8 @@ export class DeepSeekTextGenerator implements TextGenerator {
       for (const ref of chain)
         ensure(
           isByokProvider(ref.provider)
-            ? // Part 64: only a model id the Worker was configured with (a var), never an arbitrary string.
-              ((m) => m !== undefined && byokModelIds(m).has(ref.model))(
-                this.#byokModels[ref.provider as ByokProviderId],
-              )
+            ? // Claude / GPT: only the owner's own test key (多轮预演), on a model id that key listed.
+              ref.keySource === 'test' && BYOK_MODEL_ID.test(ref.model)
             : ref.provider === 'deepseek'
               ? stage === 'review'
                 ? isReviewModelId(ref.model) || ref.model === this.#policy.stages.review.model
@@ -522,8 +516,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
             ? knownDraft.metadata.model !== undefined &&
               (byok
                 ? BYOK_MODEL_ID.test(knownDraft.metadata.model)
-                : KNOWN_DRAFT_MODELS.has(knownDraft.metadata.model) ||
-                  Object.values(this.#byokModels).some((m) => byokModelIds(m).has(knownDraft.metadata.model!)))
+                : KNOWN_DRAFT_MODELS.has(knownDraft.metadata.model) || BYOK_MODEL_ID.test(knownDraft.metadata.model))
             : knownDraft.metadata.model === this.model),
         'TEXT_STAGE_RESUME_INVALID',
       );
@@ -731,7 +724,15 @@ export class DeepSeekTextGenerator implements TextGenerator {
             } catch {
               /* classification hint only */
             }
-          throw new DomainError(statusFailure(ref.provider, response.status, text));
+          const failure = statusFailure(ref.provider, response.status, text);
+          // On a player's own key the model is theirs to choose: a 4xx that is not about the key, the balance, the rate or the
+          // region says the provider refused this model's request. That proves it did not run, so the reply fails once, charged
+          // nothing, and the model is marked 不可用 (BYOK_MODEL_REJECTED) instead of being tried again.
+          throw new DomainError(
+            byok && failure.endsWith('_REQUEST_REJECTED') && MODEL_REFUSAL_STATUS.has(response.status)
+              ? 'BYOK_MODEL_REJECTED'
+              : failure,
+          );
         }
         value = await readBody(response);
         if (isByokProvider(ref.provider)) value = normalizeByokResponse(ref.provider, value);

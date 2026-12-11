@@ -4,7 +4,12 @@ import {
   hasStatsPermission,
   hasSystemPermission,
 } from '../../../packages/contracts/web-admin-permissions.ts';
-import { BUDGET_TOPUP_LIMITS, type SystemByok, type SystemIntegrity } from '../../../packages/contracts/web-system.ts';
+import {
+  BUDGET_TOPUP_LIMITS,
+  type FailedRepliesView,
+  type SystemByok,
+  type SystemIntegrity,
+} from '../../../packages/contracts/web-system.ts';
 import type {
   BudgetTopUpResult,
   OverviewView,
@@ -48,6 +53,7 @@ import {
   resetAll,
   selectPlayers,
 } from './web-points-admin.ts';
+import { readFailedReplies } from './web-failed-replies.ts';
 import { readOverview, readSystemStatus, type WebSystemSources } from './web-system-status.ts';
 import { installWriterSetting, readWriter, writeWriter } from '../generation/web-writer-setting.ts';
 import { isWriterChoice } from '../../../packages/contracts/web-writer.ts';
@@ -228,6 +234,15 @@ export class WebSystemAdmin {
     this.actor(auth, 'system');
     exactly(input, []);
     return readUnknownCalls(this.store, this.clock.now());
+  }
+  /**
+   * 失败回复诊断: past failed replies explained from the rows already stored (read-only; the owner or system.read). Conversations
+   * are labelled C1, C2, … in the answer only: no id, no email, no nickname, no IP hash and no message content.
+   */
+  failedReplies(auth: Auth, input: unknown): FailedRepliesView {
+    this.actor(auth, 'system');
+    exactly(input, []);
+    return readFailedReplies(this.store, this.clock.now());
   }
   /**
    * 已按账单核对 (Part 54), OWNER ONLY, one call at a time, never automatic: the call is settled at the held amount, or at a

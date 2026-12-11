@@ -30,6 +30,10 @@ export interface WebReplyLine {
    */
   failureCode?: string | null;
   ageAtFailureMs?: AgeAtFailure | null;
+  /** Why it ended (web_reply_ends): a fixed code, the stage, and the fixed code of the refusal behind it. Null before the step ran. */
+  endCode?: string | null;
+  endStage?: string | null;
+  endDetail?: string | null;
 }
 export type AgeAtFailure = '<1s' | '1-10s' | '10-60s' | '1-5m' | '>5m';
 export const ageAtFailure = (ageMs: number): AgeAtFailure =>
@@ -99,6 +103,15 @@ export function webReplyLine(store: Reader, operationId: string, now?: number): 
     line.failureCode = op.failure_code && FIXED_CODE.test(op.failure_code) ? op.failure_code : null;
     line.ageAtFailureMs =
       now !== undefined && typeof op.created_at === 'number' ? ageAtFailure(Math.max(0, now - op.created_at)) : null;
+    const end = has(store, 'web_reply_ends')
+      ? store.get<{ code: string | null; stage: string | null; detail: string | null }>(
+          'SELECT code,stage,detail FROM web_reply_ends WHERE operation_id=? AND outcome IS NOT NULL',
+          operationId,
+        )
+      : undefined;
+    line.endCode = end?.code && FIXED_CODE.test(end.code) ? end.code : null;
+    line.endStage = end?.stage ?? null;
+    line.endDetail = end?.detail && FIXED_CODE.test(end.detail) ? end.detail : null;
   }
   return line;
 }

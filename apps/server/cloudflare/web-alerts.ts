@@ -3,6 +3,7 @@ import type { WebAlertConfig } from '../../../config/web-public.ts';
 import { PROVIDER_PRICES } from '../generation/web-provider-configuration.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { purgeDiagnostics } from '../identity/web-player-purge.ts';
+import { END_STAGE_LABEL } from '../export/web-export-conversations.ts';
 
 /**
  * Owner alerts (Part 17, flag ALERTS_ENABLED, default off). The business object's hourly alarm evaluates a handful of
@@ -145,6 +146,34 @@ export class WebAlerts {
   }
   private count(sql: string, ...args: (string | number)[]) {
     return this.d.store.get<{ n: number }>(sql, ...args)?.n ?? 0;
+  }
+  /**
+   * The ends behind the failed replies counted above (same window, same `status='failed'` rows): the most frequent end codes and the
+   * stages they happened at, from the end record. A failed reply with no record (it ended before the record existed) is counted as
+   * 未记录. Codes and stage words only: no id, no text.
+   */
+  private failureBreakdown(since: number) {
+    if (!this.has('web_reply_ends')) return '';
+    const rows = this.d.store.all<{ code: string | null; stage: string | null; n: number }>(
+      `SELECT e.code,e.stage,count(*) n FROM web_operations o LEFT JOIN web_reply_ends e ON e.operation_id=o.id AND e.outcome IS NOT NULL
+       WHERE o.status='failed' AND o.created_at>=? GROUP BY e.code,e.stage ORDER BY n DESC,e.code,e.stage`,
+      since,
+    );
+    const codes = new Map<string, number>(),
+      stages = new Map<string, number>();
+    for (const row of rows) {
+      const code = row.code && /^[A-Z][A-Z0-9_]{0,63}$/.test(row.code) ? row.code : '未记录';
+      const stage = row.stage && row.stage in END_STAGE_LABEL ? END_STAGE_LABEL[row.stage]! : '未记录';
+      codes.set(code, (codes.get(code) ?? 0) + row.n);
+      stages.set(stage, (stages.get(stage) ?? 0) + row.n);
+    }
+    const top = (map: Map<string, number>) =>
+      [...map]
+        .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+        .slice(0, 5)
+        .map(([name, n]) => `${name} ${n} 条`)
+        .join('、');
+    return codes.size ? `\n结束原因（前 5）：${top(codes)}。\n结束阶段（前 5）：${top(stages)}。` : '';
   }
   /** Settled provider spend (micros) since a moment: text/speech attempts plus embeddings. */
   private spendSince(since: number) {
@@ -290,7 +319,7 @@ export class WebAlerts {
       const percent = Math.floor((failed * 100) / total);
       return percent >= c.validationFailPercent
         ? {
-            text: `最近一小时有 ${failed}/${total} 条回复没能生成（失败率 ${percent}%，阈值 ${c.validationFailPercent}%）。常见原因是模型输出没通过校验或供应商异常。`,
+            text: `最近一小时有 ${failed}/${total} 条回复没能生成（失败率 ${percent}%，阈值 ${c.validationFailPercent}%）。常见原因是模型输出没通过校验或供应商异常。${this.failureBreakdown(since)}`,
           }
         : null;
     });

@@ -421,7 +421,7 @@ export class WebProviderRunner {
       if (reviewState === 'known') {
         this.ledger.readKnownTextStage(draftKey, scope);
         this.ledger.readKnownTextStage(reviewKey, scope);
-        return this.commitReviewedForVoiceCap(claim, scope);
+        return this.commitReviewedForVoice(claim, scope);
       }
       const knownDraft = draftState === 'known' ? this.ledger.readKnownTextStage(draftKey, scope) : null;
       const route = textRouteFor(this.store, claim.operationId, this.clock.now(), (phase) =>
@@ -430,21 +430,21 @@ export class WebProviderRunner {
       const outcome = await this.textRound({ claim, signal, request, row, scope, policyHash, knownDraft, route });
       if (outcome === 'again') continue;
       if (outcome === 'retry') return null;
-      return this.commitReviewedForVoiceCap(claim, scope);
+      return this.commitReviewedForVoice(claim, scope);
     }
     throw new DomainError('WEB_PROVIDER_STAGE_INVALID');
   }
 
   /**
-   * Part 63: the reviewed text is committed and, in the SAME transaction, a BYOK reply is decided as voice or text only: past the
-   * player's daily voice cap the reply is published as text (the existing voice-to-text path, no audio call, no voice reservation).
-   * Every other reply is committed exactly as before.
+   * The reviewed text is committed and, in the SAME transaction, a BYOK reply that was admitted without voice (the player was short
+   * on voice points) is published as text only: the existing voice-to-text path, no audio call, no voice reservation. Every other
+   * reply is committed exactly as before.
    */
-  private commitReviewedForVoiceCap(claim: WebStageClaim, scope: Scope) {
+  private commitReviewedForVoice(claim: WebStageClaim, scope: Scope) {
     if (!this.byok || !isByokOperation(this.store, claim.operationId)) return this.ledger.commitReviewed(claim, scope);
     return this.store.transaction(() => {
       const candidate = this.ledger.commitReviewed(claim, scope);
-      if (!this.byok!.decideVoice(claim.operationId, scope.principalId)) {
+      if (!this.byok!.voiceAllowed(claim.operationId)) {
         // The same durable decision as a given-up voice stage (reason audio_wait, no audio started, nothing reserved): no wait clock runs.
         requestFallback(this.store, claim.operationId, 'audio_wait', this.clock.now(), 0);
         this.store.run(
@@ -466,13 +466,15 @@ export class WebProviderRunner {
     route: TextRoute | undefined;
   }): Promise<'done' | 'again' | 'retry'> {
     const { claim, signal, request, row, scope, policyHash, knownDraft, route } = input;
-    // Part 63: a reply on the player's own key. The key is opened HERE, before anything is reserved, for this one call; a key that
+    // A reply on the player's own key. The key is opened HERE, before anything is reserved, for this one call; a key that
     // was deleted since admission fails the reply now (nothing reserved, nothing sent, no fallback to the owner's models).
     const byokOp = isByokOperation(this.store, claim.operationId);
     ensure(!byokOp || this.byok, 'WEB_BYOK_UNAVAILABLE');
-    let opened: { provider: string; key: string } | null = byokOp
-      ? this.byok!.openForOperation(claim.operationId)
-      : null;
+    let opened: { provider: string; key: string } | null = null;
+    if (byokOp) {
+      const { provider, key } = this.byok!.openForOperation(claim.operationId);
+      opened = { provider, key };
+    }
     // The shared budget is the OWNER's money: a BYOK attempt is never reserved in it or settled against it (the deliberate exception).
     const settleShared = (key: { operationId: string; phase: Phase; ordinal: number }) =>
       byokOp ? undefined : this.budget?.settleAttempt(this.store, key);

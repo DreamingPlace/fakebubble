@@ -9,7 +9,7 @@ import {
   REHEARSAL_TURN_CHARS,
   REHEARSAL_ITEMS_MAX,
   REHEARSAL_SET_LABELS,
-  REHEARSAL_COLUMN_KEYS,
+  orderRehearsalColumns,
   REHEARSAL_WRITER_LABELS,
   REHEARSAL_MEMES_LABEL,
   REHEARSAL_NET_SETS,
@@ -344,6 +344,7 @@ export function rehearsalView(host: RehearsalHost) {
   const editor = h('div', { class: 'rh-editor' });
   // The toggles are built once per library and only re-pressed afterwards, so a press animates instead of being redrawn.
   let modelsBuiltFor: RehearsalLibrary | null = null;
+  const byokChoice = new Map<string, string>();
   const paintModels = () => {
     if (modelsBuiltFor === library && modelBox.childElementCount > 0) {
       for (const b of modelBox.querySelectorAll('button'))
@@ -352,20 +353,49 @@ export function rehearsalView(host: RehearsalHost) {
     }
     modelsBuiltFor = library;
     modelBox.replaceChildren();
-    // One row per model with its two writers: 旧 (the writer every reply has today) and 新.
+    // One row per model with its writers: 旧 (the writer every reply has today), 新, 新+档案, 新+档案+梗. Claude / GPT first take
+    // a model from the list their test key gives (chosen here the way a player chooses); their columns are made for that model.
     for (const m of library?.models ?? []) {
+      const choices = m.choices ?? [];
+      const chosen = choices.length ? (byokChoice.get(m.id) ?? choices[0]!.id) : null;
       const group = h(
         'div',
         { class: 'rh-model', attrs: { role: 'group', 'aria-label': m.label } },
         h('span', { class: 'rh-model-name', text: m.label }),
       );
+      if (chosen !== null) {
+        const select = h(
+          'select',
+          { class: 'rh-model-pick', attrs: { 'aria-label': `${m.label} 模型` } },
+          ...choices.map((c) =>
+            h('option', { text: c.name === c.id ? c.id : `${c.name} · ${c.id}`, attrs: { value: c.id } }),
+          ),
+        );
+        select.value = chosen;
+        select.addEventListener('change', () => {
+          // The pressed columns of this provider move to the newly chosen model.
+          const next = select.value;
+          const moved = [...models].filter((k) => parseRehearsalColumn(k)?.model === m.id);
+          for (const k of moved) {
+            const c = parseRehearsalColumn(k)!;
+            models.delete(k);
+            models.add(rehearsalColumnKey(m.id, c.writer, c.profile, c.memes, next));
+          }
+          byokChoice.set(m.id, next);
+          modelsBuiltFor = null;
+          paintModels();
+          paintSetup();
+          refreshEstimate();
+        });
+        group.append(select);
+      }
       for (const [writer, profile, memes] of [
         ['v7', false, false],
         ['v8', false, false],
         ['v8', true, false],
         ['v8', true, true],
       ] as const) {
-        const key = rehearsalColumnKey(m.id, writer, profile, memes);
+        const key = rehearsalColumnKey(m.id, writer, profile, memes, chosen);
         const b = h('button', {
           class: 'rh-toggle',
           text: memes ? REHEARSAL_MEMES_LABEL : profile ? REHEARSAL_PROFILE_LABEL : REHEARSAL_WRITER_LABELS[writer],
@@ -513,7 +543,7 @@ export function rehearsalView(host: RehearsalHost) {
       .estimate(id, {
         ...d,
         source: src,
-        models: REHEARSAL_COLUMN_KEYS.filter((m) => models.has(m)),
+        models: orderRehearsalColumns([...models]),
         withCast,
         style: judgeStyle,
       })
@@ -539,7 +569,7 @@ export function rehearsalView(host: RehearsalHost) {
     const body = {
       ...d,
       source: src,
-      models: REHEARSAL_COLUMN_KEYS.filter((m) => models.has(m)),
+      models: orderRehearsalColumns([...models]),
       withCast,
       ...(judgeStyle ? { style: true } : {}),
       acknowledgeMicros: estimate.totalMicros,
@@ -1218,7 +1248,12 @@ export function rehearsalView(host: RehearsalHost) {
     }
     if (gone()) return;
     const usable = library.models.filter((m) => m.available).map((m) => m.id);
-    models = new Set([...models].filter((m) => usable.includes(parseRehearsalColumn(m)!.model)));
+    const offered = (key: string) => {
+      const c = parseRehearsalColumn(key)!;
+      const choices = library?.models.find((m) => m.id === c.model)?.choices;
+      return usable.includes(c.model) && (!c.byokModel || !!choices?.some((x) => x.id === c.byokModel));
+    };
+    models = new Set([...models].filter(offered));
     if (models.size === 0 && usable[0]) models.add(rehearsalColumnKey(usable[0], 'v7'));
     current = runs[0]?.runId ?? null;
     detail = null;

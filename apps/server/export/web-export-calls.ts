@@ -2,6 +2,7 @@ import { ensure } from '../../../packages/domain/errors.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { characterFacts } from '../review/web-chat-review.ts';
 import {
+  END_STAGE_LABEL,
   readOperations,
   statusLabel,
   utc8Time,
@@ -221,6 +222,16 @@ export const FAILURES_HEADER = [
   '失败阶段',
   '状态',
   '错误代码',
+  // The recorded end of the reply (see web_reply_ends): what ended it, where, which provider was last involved, when (UTC), how long it
+  // waited and ran, and whether the budget guard refused. Empty for a row that ended before the record existed.
+  '结束代码',
+  '结束阶段',
+  '细节代码',
+  '供应商',
+  '结束时间（UTC）',
+  '排队（毫秒）',
+  '运行（毫秒）',
+  '守卫拒绝',
 ] as const;
 
 /** 失败的回复: failed and 结果未知 replies still on the books, newest first, with the stage the last failed call belonged to. */
@@ -268,6 +279,14 @@ export function failureSheets(
       stage ? word(PHASE_LABEL, stage) : '未到模型调用',
       statusLabel(op.status),
       op.status === 'failed' ? (op.failureCode ?? 'UNKNOWN') : '',
+      op.end?.code ?? '',
+      word(END_STAGE_LABEL, op.end?.stage ?? null),
+      op.end?.detail ?? '',
+      op.end ? (op.end.provider === 'none' ? '无' : op.end.provider) : '',
+      op.end ? new Date(op.end.endedAt).toISOString().slice(0, 19).replace('T', ' ') : '',
+      op.end?.queueMs ?? '',
+      op.end?.runMs ?? '',
+      op.end ? (op.end.guardRefused ? '是' : '否') : '',
     ]);
   }
   return [{ name: '失败的回复', header: FAILURES_HEADER, rows }];

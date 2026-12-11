@@ -46,6 +46,39 @@ const statements = [
     name TEXT NOT NULL CHECK(name IN ('cap_hit','saved','removed','failed_test')),
     n INTEGER NOT NULL CHECK(n>=0),PRIMARY KEY(day,name)) STRICT`,
 ];
+/**
+ * The models a provider rejected on a player's key (one row per key and model; replies on it fail without a call until the player
+ * chooses a model again). This is a step of its own, added beside the step above: that step is untouched (same statements, same
+ * digest, same marker), so a build that only knows it still starts on a database that has this one. Its names do not start with
+ * `web_byok_` (the earlier step counts every table with that prefix); the guard is on the two exact names. STOP code on drift:
+ * WEB_MODEL_REFUSAL_SCHEMA_MISMATCH. Runs inside the caller's transaction.
+ */
+const refusalStatements = [
+  `CREATE TABLE web_model_refusals(key_id TEXT NOT NULL CHECK(length(key_id)=32),model TEXT NOT NULL CHECK(length(model) BETWEEN 1 AND 128),
+    created_at INTEGER NOT NULL,PRIMARY KEY(key_id,model)) STRICT`,
+];
+const REFUSAL_TABLES = ['web_model_refusal_schema', 'web_model_refusals'];
+function installWebModelRefusals(store: BusinessStore) {
+  const digest = createHash('sha256').update(refusalStatements.join(';\n')).digest('hex');
+  const present = () =>
+    store.all<{ name: string }>(
+      `SELECT name FROM sqlite_master WHERE type='table' AND name IN (${REFUSAL_TABLES.map(() => '?').join(',')}) ORDER BY name`,
+      ...REFUSAL_TABLES,
+    );
+  if (present().length === 0) {
+    for (const sql of refusalStatements) store.all(sql);
+    store.all(
+      'CREATE TABLE web_model_refusal_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+    );
+    store.run('INSERT INTO web_model_refusal_schema VALUES (1,?)', digest);
+  }
+  ensure(present().length === REFUSAL_TABLES.length, 'WEB_MODEL_REFUSAL_SCHEMA_MISMATCH');
+  const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_model_refusal_schema');
+  ensure(
+    rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === digest,
+    'WEB_MODEL_REFUSAL_SCHEMA_MISMATCH',
+  );
+}
 /** The four rows the budget ledger needs so a BYOK attempt can be recorded without touching a real provider's budget. */
 export const BYOK_LEDGER_PROVIDER = 'byok';
 const FAR = 8_640_000_000_000_000;
@@ -69,6 +102,7 @@ export function installWebByok(store: BusinessStore, now: number, textCapacity: 
       rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === digest && tables === 6,
       'WEB_BYOK_SCHEMA_MISMATCH',
     );
+    installWebModelRefusals(store);
     // The pseudo provider the ledger records BYOK text attempts under (see docs/status/part-63.md, "the budget exception").
     // It has a bound that can never bind (held is ONE bookkeeping micro per attempt) and a slot pool of its own. It is never a
     // real provider: no price, spend or hold here is money, and the shared budget authority is never asked about it.

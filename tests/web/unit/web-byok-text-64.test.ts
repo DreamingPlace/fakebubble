@@ -4,14 +4,7 @@ import type { AcceptedV7StageOutput, TextGenerationRequest } from '../../../pack
 import type { ProviderMeter } from '../../../packages/contracts/provider-calls.ts';
 import { PLAYER_MODEL_IDS } from '../../../packages/contracts/player-models.ts';
 import type { ByokProviderId, TextRoute } from '../../../packages/contracts/text-route.ts';
-import {
-  BYOK_ENDPOINTS,
-  BYOK_MODEL_VARS,
-  BYOK_TEST_KEY_VARS,
-  buildByokRequest,
-  parseByokModels,
-  usableByokKey,
-} from '../../../apps/server/generation/byok-text.ts';
+import { BYOK_ENDPOINTS, buildByokRequest, usableByokKey } from '../../../apps/server/generation/byok-text.ts';
 import { DeepSeekTextGenerator } from '../../../apps/server/generation/deepseek.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
 import { TextGenerationFailure } from '../../../apps/server/generation/text-generation-error.ts';
@@ -20,7 +13,7 @@ import { listPriceMicros } from '../../../apps/server/generation/model-list-pric
 import { writerDraftMessages } from '../../../apps/server/generation/writer-v8.ts';
 import { textRequest } from '../../text-fixtures.ts';
 
-/** Part 64: Claude and GPT as BYOK-only text providers. A fake fetch answers; no network, no real key. */
+/** Claude and GPT as BYOK-only text providers, on any model id the player's key lists. A fake fetch answers; no network, no real key. */
 const KEYS: Record<ByokProviderId, string> = { anthropic: 'sk-ant-SECRET-KEY-0001', openai: 'sk-proj-SECRET-KEY-0002' };
 const MODELS = {
   anthropic: { fast: 'claude-fast-x', strong: 'claude-strong-x', review: 'claude-review-x' },
@@ -81,7 +74,6 @@ function harness(provider: ByokProviderId, respond?: (n: number, seen: Seen) => 
   const seen: Seen[] = [];
   const generator = new DeepSeekTextGenerator({
     apiKey: 'deepseek-offline',
-    byokModels: MODELS,
     callTimeoutMs: 5_000,
     fetch: async (url, init) => {
       const raw = String(init?.body);
@@ -99,7 +91,8 @@ function harness(provider: ByokProviderId, respond?: (n: number, seen: Seen) => 
   });
   const route = (model: string): TextRoute => ({
     draft: [{ provider, model }],
-    review: [{ provider, model: MODELS[provider].review }],
+    // The check runs on the same model the player picked.
+    review: [{ provider, model }],
   });
   return { generator, seen, route };
 }
@@ -117,7 +110,7 @@ const run = async (
     },
     options.meter,
     h.route(MODELS[provider].fast),
-    // Part 63 merge: the ONE key mechanism is a ByokCall (provider + key) for this call; `keys: {}` still means "no key".
+    // The ONE key mechanism is a ByokCall (provider + key) for this call; `keys: {}` still means "no key".
     options.keys
       ? options.keys[provider]
         ? { provider, key: options.keys[provider]! }
@@ -151,7 +144,7 @@ for (const provider of ['anthropic', 'openai'] as const) {
       assert.equal(tool.name, 'submit_reply_check');
       assert.ok(tool.input_schema);
       assert.deepEqual(review.body.tool_choice, { type: 'tool', name: 'submit_reply_check' });
-      assert.equal(review.body.model, 'claude-review-x');
+      assert.equal(review.body.model, 'claude-fast-x', 'the check runs on the model the player picked');
     } else {
       assert.equal(draft.headers.Authorization, `Bearer ${KEYS.openai}`);
       assert.equal(draft.body.model, 'gpt-fast-x');
@@ -164,7 +157,7 @@ for (const provider of ['anthropic', 'openai'] as const) {
       assert.equal(tool.type, 'function');
       assert.equal(tool.name, 'submit_reply_check');
       assert.deepEqual(review.body.tool_choice, { type: 'function', name: 'submit_reply_check' });
-      assert.equal(review.body.model, 'gpt-review-x');
+      assert.equal(review.body.model, 'gpt-fast-x', 'the check runs on the model the player picked');
     }
     // The key is in a header and nowhere else: not in either body.
     for (const seen of h.seen) assert.ok(!seen.raw.includes(KEYS[provider]));
@@ -207,9 +200,8 @@ for (const provider of ['anthropic', 'openai'] as const) {
   });
 
   test(`64 ${provider}: a player's own key hands the stages to the caller's own meter only; no key = unavailable, nothing sent`, async () => {
-    // Part 63 merge (named exception): the one key mechanism (ByokCall) goes through the caller's meter, which is the business
-    // object's own bookkeeping ('byok' pseudo-provider, nothing held from the owner's budget; asserted in web-byok-63). So the
-    // generator now calls that meter once for both stages instead of skipping it; it never reaches a provider budget itself.
+    // A ByokCall goes through the caller's meter, which is the business object's own bookkeeping ('byok' pseudo-provider, nothing
+    // held from the owner's budget). The generator calls that meter once for both stages; it never reaches a provider budget itself.
     let reserved = 0;
     const meter: ProviderMeter = {
       reserve: async (calls) => {
@@ -225,24 +217,39 @@ for (const provider of ['anthropic', 'openai'] as const) {
     const none = harness(provider);
     await assert.rejects(
       () => run(none, provider, { keys: {} }),
-      (error: unknown) => error instanceof TextGenerationFailure && error.code === 'MODEL_UNAVAILABLE',
+      (error: unknown) =>
+        (error instanceof TextGenerationFailure && error.code === 'MODEL_UNAVAILABLE') ||
+        (error instanceof DomainError && error.code === 'TEXT_ROUTE_INVALID'),
     );
     assert.equal(none.seen.length, 0, 'nothing was sent without a key');
-    // A model id the Worker was not configured with is refused before anything is sent.
-    const stray = harness(provider);
-    await assert.rejects(
-      () =>
-        stray.generator.generateAcceptedStages(
-          v8(),
-          new AbortController().signal,
-          async () => {},
-          undefined,
-          { draft: [{ provider, model: 'not-configured' }], review: [{ provider, model: MODELS[provider].review }] },
-          { provider, key: KEYS[provider] },
-        ),
-      (error: unknown) => error instanceof DomainError && error.code === 'TEXT_ROUTE_INVALID',
-    );
-    assert.equal(stray.seen.length, 0);
+    // A model id is the player's to choose: any well-formed id is sent as it is; a malformed one, or a route that names another
+    // provider, a second model or a different model for the check, is refused before anything is sent.
+    const arbitrary = harness(provider);
+    await run(arbitrary, provider);
+    assert.equal(arbitrary.seen[0]!.body.model, MODELS[provider].fast);
+    const refused = async (route: TextRoute) => {
+      const stray = harness(provider);
+      await assert.rejects(
+        () =>
+          stray.generator.generateAcceptedStages(v8(), new AbortController().signal, async () => {}, undefined, route, {
+            provider,
+            key: KEYS[provider],
+          }),
+        (error: unknown) => error instanceof DomainError && error.code === 'TEXT_ROUTE_INVALID',
+      );
+      assert.equal(stray.seen.length, 0);
+    };
+    const ref = (model: string, p: ByokProviderId | 'deepseek' = provider) => ({ provider: p, model });
+    await refused({ draft: [ref('bad model!')], review: [ref('bad model!')] });
+    await refused({
+      draft: [ref(MODELS[provider].fast, 'deepseek')],
+      review: [ref(MODELS[provider].fast, 'deepseek')],
+    });
+    await refused({ draft: [ref(MODELS[provider].fast)], review: [ref(MODELS[provider].review)] });
+    await refused({
+      draft: [ref(MODELS[provider].fast), ref('deepseek-v4-pro', 'deepseek')],
+      review: [ref(MODELS[provider].fast)],
+    });
   });
 
   test(`64 ${provider}: errors map into the existing categories; only definitely-not-billed ones may move on; everything else is UNKNOWN and never retried`, async () => {
@@ -263,16 +270,23 @@ for (const provider of ['anthropic', 'openai'] as const) {
       [503, 'busy', `${P}_UNAVAILABLE`, false],
       [529, 'overloaded', `${P}_UNAVAILABLE`, false],
       [400, '{"error":{"message":"bad request"}}', `${P}_REQUEST_REJECTED`, false],
+      [404, '{"error":{"message":"model not found"}}', `${P}_REQUEST_REJECTED`, false],
+      [422, '{"error":{"message":"unsupported parameter"}}', `${P}_REQUEST_REJECTED`, false],
     ];
     for (const [status, text, code, notBilled] of cases) {
       assert.equal(statusFailure(provider, status, text), code);
       assert.equal(isNotBilled(code), notBilled, code);
+      // On a player's own key a refusal of the request itself means the model rejected it: that reply fails ONCE as known zero
+      // charge (BYOK_MODEL_REJECTED), the model is marked 不可用 by the business object, nothing is retried.
+      const modelRejected = code.endsWith('_REQUEST_REJECTED');
+      const seenCode = modelRejected ? 'BYOK_MODEL_REJECTED' : code;
+      if (modelRejected) assert.ok(isNotBilled(seenCode), 'known zero charge');
       const h = harness(provider, () => new Response(text, { status }));
       await assert.rejects(
         () => run(h, provider),
         (error: unknown) => {
           assert.ok(error instanceof TextGenerationFailure);
-          assert.equal(error.code, code);
+          assert.equal(error.code, seenCode);
           // Never a key, in the code or the message or the stage record.
           assert.ok(!JSON.stringify([error.code, error.message, error.generation]).includes(KEYS[provider]));
           return true;
@@ -288,7 +302,6 @@ for (const provider of ['anthropic', 'openai'] as const) {
     const h = harness(provider);
     const slow = new DeepSeekTextGenerator({
       apiKey: 'deepseek-offline',
-      byokModels: MODELS,
       callTimeoutMs: 40,
       fetch: (_url, init) =>
         new Promise<Response>((_resolve, reject) => {
@@ -377,7 +390,6 @@ test('64 BYOK-only: never in the owner-paid list, never routable for a player wi
   // does not say so, and a player's own key is not read from the constructor.
   const generator = new DeepSeekTextGenerator({
     apiKey: 'deepseek-offline',
-    byokModels: MODELS,
     testKeys: { anthropic: KEYS.anthropic, openai: KEYS.openai },
     fetch: async () => assert.fail('nothing may be sent'),
   });
@@ -385,36 +397,12 @@ test('64 BYOK-only: never in the owner-paid list, never routable for a player wi
     () =>
       generator.generateAcceptedStages(v8(), new AbortController().signal, async () => {}, undefined, {
         draft: [{ provider: 'anthropic', model: MODELS.anthropic.fast }],
-        review: [{ provider: 'anthropic', model: MODELS.anthropic.review }],
+        review: [{ provider: 'anthropic', model: MODELS.anthropic.fast }],
       }),
-    (error: unknown) => error instanceof TextGenerationFailure && error.code === 'MODEL_UNAVAILABLE',
+    (error: unknown) =>
+      (error instanceof TextGenerationFailure && error.code === 'MODEL_UNAVAILABLE') ||
+      (error instanceof DomainError && error.code === 'TEXT_ROUTE_INVALID'),
   );
-});
-
-test('64 model ids come from config vars: parsed, validated, a new version needs no code', () => {
-  const env = {
-    ANTHROPIC_MODEL_FAST: 'claude-new-9',
-    ANTHROPIC_MODEL_STRONG: ' claude-bigger-9 ',
-    ANTHROPIC_MODEL_REVIEW: 'claude-new-9',
-    OPENAI_MODEL_FAST: 'gpt-next',
-    OPENAI_MODEL_STRONG: '',
-    OPENAI_MODEL_REVIEW: 'gpt-next',
-  };
-  const models = parseByokModels(env);
-  assert.deepEqual(models.anthropic, { fast: 'claude-new-9', strong: 'claude-bigger-9', review: 'claude-new-9' });
-  assert.equal(models.openai, undefined, 'a provider with a missing id is simply not configured');
-  assert.deepEqual(parseByokModels({ ANTHROPIC_MODEL_FAST: 'a b' }), {});
-  assert.deepEqual(Object.values(BYOK_MODEL_VARS.anthropic), [
-    'ANTHROPIC_MODEL_FAST',
-    'ANTHROPIC_MODEL_STRONG',
-    'ANTHROPIC_MODEL_REVIEW',
-  ]);
-  assert.deepEqual(Object.values(BYOK_MODEL_VARS.openai), [
-    'OPENAI_MODEL_FAST',
-    'OPENAI_MODEL_STRONG',
-    'OPENAI_MODEL_REVIEW',
-  ]);
-  assert.deepEqual(BYOK_TEST_KEY_VARS, { anthropic: 'ANTHROPIC_TEST_KEY', openai: 'OPENAI_TEST_KEY' });
 });
 
 test('64 every refusal that proves nothing ran is in the not-billed set; nothing else is', () => {
@@ -424,9 +412,11 @@ test('64 every refusal that proves nothing ran is in the not-billed set; nothing
   for (const p of ['ANTHROPIC', 'OPENAI'])
     for (const kind of ['UNAVAILABLE', 'OVERLOADED', 'REQUEST_REJECTED'])
       assert.ok(!NOT_BILLED_CODES.has(`${p}_${kind}`));
+  // A model that rejected the request on a player's key is proven not run: known zero charge.
+  assert.ok(NOT_BILLED_CODES.has('BYOK_MODEL_REJECTED'));
 });
 
-test('64 prices: usage reports stay complete for any configured model id (provider-wide list price, informational)', () => {
+test('64 prices: usage reports stay complete for any model id (provider-wide list price, informational, blocks nothing)', () => {
   for (const provider of ['anthropic', 'openai']) {
     const priced = listPriceMicros(provider, 'a-model-that-did-not-exist-yesterday', {
       inputTokens: 1000,

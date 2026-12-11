@@ -5,9 +5,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { localRuntime } from '../../cloudflare/runtime.ts';
 
 /**
- * Part 64 on the Cloudflare path (workerd): with the owner's Claude test key set on the generation Worker, a Claude column (旧 and 新)
- * appears in the library and runs through the real business -> generation route on that key, with nothing held from or spent on any
- * provider budget; the key travels in a header only. GPT has no test key here, so it has no column and cannot be started.
+ * On the Cloudflare path (workerd): with the owner's Claude test key set on the generation Worker, a Claude column appears in the
+ * library with the models that key lists; the owner picks a model for each column and it runs through the real business ->
+ * generation route on that key and that model, with nothing held from or spent on any provider budget; the key travels in a header
+ * only. GPT has no test key here, so it has no column and cannot be started.
  */
 function setup(t: test.TestContext) {
   const f = localRuntime(
@@ -97,17 +98,25 @@ test('with the owner’s Claude test key: the column appears, runs on that key, 
   const ids = library.models.map((m: any) => m.id);
   assert.ok(ids.includes('anthropic'), JSON.stringify(ids));
   assert.ok(!ids.includes('openai'), 'no test key for GPT: no column');
-  assert.equal(library.models.find((m: any) => m.id === 'anthropic').label, 'Claude');
-  // GPT cannot be started without its key.
-  await assert.rejects(() => start(['openai']), /REHEARSAL_MODEL_UNAVAILABLE/);
+  const claude = library.models.find((m: any) => m.id === 'anthropic');
+  assert.equal(claude.label, 'Claude');
+  assert.deepEqual(
+    claude.choices.map((c: any) => c.id),
+    ['claude-fast-x', 'claude-pick-y'],
+    'the owner picks from the models the test key lists',
+  );
+  // GPT cannot be started without its key, nor a Claude model the key does not list.
+  await assert.rejects(() => start(['openai@gpt-x-v7']), /REHEARSAL_MODEL_UNAVAILABLE/);
+  await assert.rejects(() => start(['anthropic@claude-not-listed-v7']), /REHEARSAL_MODEL_UNAVAILABLE/);
+  await assert.rejects(() => start(['anthropic']), /REHEARSAL_MODEL_UNAVAILABLE/);
   const before = (await stats()).spending.map((r: any) => [r.provider, r.spent_micros]);
-  await start(['anthropic', 'anthropic-v8']);
+  await start(['anthropic@claude-fast-x-v7', 'anthropic@claude-pick-y-v8']);
   const finished = await until(
     (s) =>
       s.units.length > 0 && s.units.every((u: any) => ['done', 'failed', 'skipped', 'unconfirmed'].includes(u.status)),
     150,
   );
-  for (const column of ['anthropic', 'anthropic-v8']) {
+  for (const column of ['anthropic@claude-fast-x-v7', 'anthropic@claude-pick-y-v8']) {
     const cells = finished.units.filter((u: any) => u.kind === 'cell' && u.model_key === column);
     assert.ok(cells.length > 0, column);
     assert.ok(
@@ -125,8 +134,12 @@ test('with the owner’s Claude test key: the column appears, runs on that key, 
     'Claude 新 plain draft',
   );
   assert.ok(
-    sent.every((c) => c.includes(':claude-fast-x:') && c.endsWith(':key-ok:clean')),
+    sent.every((c) => (c.includes(':claude-fast-x:') || c.includes(':claude-pick-y:')) && c.endsWith(':key-ok:clean')),
     sent.join('\n'),
+  );
+  assert.ok(
+    sent.some((c) => c.includes(':claude-fast-x:')) && sent.some((c) => c.includes(':claude-pick-y:')),
+    'each column wrote with the model chosen for it',
   );
   assert.ok(
     finished.calls.some((c: string) => c.startsWith('deepseek:')),

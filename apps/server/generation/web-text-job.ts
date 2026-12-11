@@ -22,8 +22,8 @@ const safeCode = (error: unknown) => (error instanceof DomainError ? error.code 
 export interface WebTextJobContext {
   apiKey: string;
   keys: { xai?: string | undefined; gemini?: string | undefined };
-  /** Part 64: the Worker's configured Claude / GPT model ids and the owner's test keys (from its env only). */
-  providers?: Pick<NonNullable<ConstructorParameters<typeof DeepSeekTextGenerator>[0]>, 'byokModels' | 'testKeys'>;
+  /** The owner's test keys for the Claude / GPT rehearsal columns (from the Worker's env only). */
+  providers?: Pick<NonNullable<ConstructorParameters<typeof DeepSeekTextGenerator>[0]>, 'testKeys'>;
   fetcher: typeof fetch;
   signal: AbortSignal;
   begin?: () => void;
@@ -78,10 +78,8 @@ export async function runWebTextJob(context: WebTextJobContext, input: WebTextJo
       apiKey: context.apiKey,
       fetch: context.fetcher,
       keys: byok ? {} : context.keys,
-      // A player's key job never sees the owner's test keys; the configured model ids are what a Claude / GPT route may name.
-      ...(context.providers
-        ? { byokModels: context.providers.byokModels, ...(byok ? {} : { testKeys: context.providers.testKeys }) }
-        : {}),
+      // A player's key job never sees the owner's test keys.
+      ...(context.providers && !byok ? { testKeys: context.providers.testKeys } : {}),
       callTimeoutMs: job.callTimeoutMs,
     });
     if (request.writer === 'v8') ensure(writerPromptBytesHash() === WRITER_V8_PROMPT_SHA256, 'WEB_WRITER_PIN_MISMATCH');

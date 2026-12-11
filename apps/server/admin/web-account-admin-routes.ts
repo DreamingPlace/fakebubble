@@ -129,6 +129,7 @@ export async function routeWebAccountAdmin(
     if (action === 'system/retention-retry') return { status: 200, body: await system.retentionRetry(actor, req.body) };
     // Part 54: 未确认的调用 (read: owner or system.read) and 已按账单核对 (owner only, one call at a time).
     if (action === 'system/unknown-calls') return { status: 200, body: system.unknownCalls(actor, req.body ?? {}) };
+    if (action === 'system/failed-replies') return { status: 200, body: system.failedReplies(actor, req.body ?? {}) };
     if (action === 'system/unknown-resolve') return { status: 200, body: await system.unknownResolve(actor, req.body) };
     if (action === 'points/preview')
       return { status: 200, body: system.pointsPreview(actor, req.body, req.trustedIpHash) };

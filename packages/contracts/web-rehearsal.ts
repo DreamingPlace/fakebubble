@@ -1,5 +1,6 @@
 import { PLAYER_MODEL_IDS, PLAYER_MODELS, type PlayerModelId } from './player-models.ts';
 import type { WriterLine } from './web-writer.ts';
+import { BYOK_MODEL_ID } from './byok.ts';
 import { BYOK_PROVIDER_IDS } from './text-route.ts';
 import type { ByokProviderId } from './text-route.ts';
 
@@ -35,10 +36,12 @@ export const REHEARSAL_PHRASE_CHARS = 20;
 /** A 梗与故事 run takes at most this many memes / stories: each makes three turns (two hints, one look-alike). */
 export const REHEARSAL_ITEMS_MAX = 6;
 /**
- * Part 64: Claude and GPT are rehearsal models too, but they are NOT player models (PLAYER_MODEL_IDS stays the owner-paid list). Their
+ * Claude and GPT are rehearsal models too, but they are NOT player models (PLAYER_MODEL_IDS stays the owner-paid list). Their
  * columns exist only while the owner has set his own test key on the generation Worker (ANTHROPIC_TEST_KEY / OPENAI_TEST_KEY): the
- * library lists a model only when its key is there, and a start naming one without it is refused.
+ * library lists the models that key lists and the owner picks one, as a player does; a start naming one without its key, or one the
+ * key does not list, is refused.
  */
+const isByokProvider = (id: unknown): id is ByokProviderId => (BYOK_PROVIDER_IDS as readonly unknown[]).includes(id);
 export type RehearsalModelId = PlayerModelId | ByokProviderId;
 export const REHEARSAL_MODEL_IDS: readonly RehearsalModelId[] = [...PLAYER_MODEL_IDS, ...BYOK_PROVIDER_IDS];
 export const isRehearsalModelId = (value: unknown): value is RehearsalModelId =>
@@ -61,30 +64,76 @@ export const REHEARSAL_WRITER_LABELS: Readonly<Record<WriterLine, string>> = Obj
 export const REHEARSAL_PROFILE_LABEL = '新+档案';
 /** Part 37c-1: the fourth column, 新+档案+梗 (新+档案 plus the matched internet-meme meanings and the selected cast context). */
 export const REHEARSAL_MEMES_LABEL = '新+档案+梗';
-export const rehearsalColumnKey = (model: RehearsalModelId, writer: WriterLine, profile = false, memes = false) =>
-  writer === 'v8' ? `${model}-${memes ? 'v8m' : profile ? 'v8p' : 'v8'}` : model;
-export function parseRehearsalColumn(
-  key: unknown,
-): { model: RehearsalModelId; writer: WriterLine; profile: boolean; memes: boolean } | null {
+/** The most columns one rehearsal runs: the owner-paid models' columns plus the model choices of the test keys. */
+export const REHEARSAL_COLUMNS_MAX = 32;
+/**
+ * A Claude / GPT column carries the model the owner chose from his test key's list: `<provider>@<model id>` takes the place of the
+ * model in the key (`anthropic@claude-opus-5-5-v8`). The owner-paid models keep their plain keys.
+ */
+export const rehearsalColumnKey = (
+  model: RehearsalModelId,
+  writer: WriterLine,
+  profile = false,
+  memes = false,
+  byokModel: string | null = null,
+) => {
+  const suffix = writer === 'v8' ? (memes ? 'v8m' : profile ? 'v8p' : 'v8') : 'v7';
+  // A chosen model's id may itself end like a suffix, so its key always names the writer (the plain keys keep their old form).
+  if (isByokProvider(model) && byokModel) return `${model}@${byokModel}-${suffix}`;
+  return writer === 'v8' ? `${model}-${suffix}` : model;
+};
+export function parseRehearsalColumn(key: unknown): {
+  model: RehearsalModelId;
+  /** The chosen model of a Claude / GPT column; null for the owner-paid models. */
+  byokModel: string | null;
+  writer: WriterLine;
+  profile: boolean;
+  memes: boolean;
+} | null {
   if (typeof key !== 'string') return null;
+  if (key.includes('@')) {
+    const m = /^([a-z]+)@(.+)-(v7|v8|v8p|v8m)$/.exec(key);
+    if (!m || !isByokProvider(m[1]) || !BYOK_MODEL_ID.test(m[2]!)) return null;
+    const suffix = m[3]!;
+    return {
+      model: m[1] as ByokProviderId,
+      byokModel: m[2]!,
+      writer: suffix === 'v7' ? 'v7' : 'v8',
+      profile: suffix === 'v8p' || suffix === 'v8m',
+      memes: suffix === 'v8m',
+    };
+  }
   const memes = key.endsWith('-v8m');
   // 新+档案+梗 is 新+档案 plus the memes: it carries the profile flag too.
   const profile = memes || key.endsWith('-v8p');
   const v8 = profile || key.endsWith('-v8');
   const model = profile ? key.slice(0, -4) : v8 ? key.slice(0, -3) : key;
-  return isRehearsalModelId(model) ? { model, writer: v8 ? 'v8' : 'v7', profile, memes } : null;
+  const writer: WriterLine = v8 ? 'v8' : 'v7';
+  // A Claude / GPT key without a model is a run stored before the model was chosen: it can be read, never started (byokModel null).
+  return isRehearsalModelId(model) ? { model, byokModel: null, writer, profile, memes } : null;
 }
-/** Every column the console can offer, in display order: each model's 旧, 新, 新+档案, then 新+档案+梗. */
-export const REHEARSAL_COLUMN_KEYS: readonly string[] = REHEARSAL_MODEL_IDS.flatMap((model) => [
-  rehearsalColumnKey(model, 'v7'),
-  rehearsalColumnKey(model, 'v8'),
-  rehearsalColumnKey(model, 'v8', true),
-  rehearsalColumnKey(model, 'v8', true, true),
-]);
+const WRITER_RANK = (c: { writer: WriterLine; profile: boolean; memes: boolean }) =>
+  c.writer === 'v7' ? 0 : c.memes ? 3 : c.profile ? 2 : 1;
+/** Column keys in display order (owner-paid models first, then Claude / GPT by chosen model); anything unparseable is dropped. */
+export function orderRehearsalColumns(keys: readonly string[]): string[] {
+  const parsed = keys.flatMap((key) => {
+    const column = parseRehearsalColumn(key);
+    return column ? [{ key, column }] : [];
+  });
+  const rank = (c: NonNullable<ReturnType<typeof parseRehearsalColumn>>) => REHEARSAL_MODEL_IDS.indexOf(c.model);
+  return parsed
+    .sort(
+      (x, y) =>
+        rank(x.column) - rank(y.column) ||
+        (x.column.byokModel ?? '').localeCompare(y.column.byokModel ?? '') ||
+        WRITER_RANK(x.column) - WRITER_RANK(y.column),
+    )
+    .map((p) => p.key);
+}
 export const rehearsalColumnLabel = (key: string) => {
   const column = parseRehearsalColumn(key);
   return column
-    ? `${REHEARSAL_MODEL_LABELS[column.model]}·${column.memes ? REHEARSAL_MEMES_LABEL : column.profile ? REHEARSAL_PROFILE_LABEL : REHEARSAL_WRITER_LABELS[column.writer]}`
+    ? `${REHEARSAL_MODEL_LABELS[column.model]}${column.byokModel ? ` ${column.byokModel}` : ''}·${column.memes ? REHEARSAL_MEMES_LABEL : column.profile ? REHEARSAL_PROFILE_LABEL : REHEARSAL_WRITER_LABELS[column.writer]}`
     : key;
 };
 
@@ -237,6 +286,8 @@ export interface RehearsalModelView {
   label: string;
   /** False: no key, no price or no capacity in this environment. */
   available: boolean;
+  /** Claude / GPT: the chat models the owner's test key lists; a column is made for the one the owner picks. */
+  choices?: { id: string; name: string }[];
 }
 export interface RehearsalItem {
   key: string;
@@ -394,7 +445,7 @@ export interface RehearsalRunDetail {
 export const isRehearsalModels = (value: unknown): value is string[] =>
   Array.isArray(value) &&
   value.length >= 1 &&
-  value.length <= REHEARSAL_COLUMN_KEYS.length &&
+  value.length <= REHEARSAL_COLUMNS_MAX &&
   new Set(value).size === value.length &&
   value.every((key) => parseRehearsalColumn(key) !== null);
 

@@ -64,27 +64,38 @@ function usable(store: Reader, id: PlayerModelId, phase: 'draft' | 'review', now
   );
 }
 
-/** Part 35: the model a 多轮预演 column drafts with: the same table a player's choice is routed by. */
 /**
- * Part 64: the draft model of a 多轮预演 column. A player model is the table above; Claude and GPT write with the fast model the
- * generation Worker was configured with (reported with the test-key probe) and ONLY with the owner's test key (`keySource: 'test'`).
- * Throws when the column has no test key (the caller has checked `modelUsableHere`).
+ * The draft model of a 多轮预演 column. A player model is the table above; Claude and GPT write with the model the owner chose from
+ * his test key's list, and ONLY with the owner's test key (`keySource: 'test'`). Throws when the column has no test key or names a
+ * model the key does not list (the caller has checked `modelUsableHere`).
  */
-export function rehearsalDraftRef(store: Reader, id: RehearsalModelId): ModelRef {
+export function rehearsalDraftRef(
+  store: Reader,
+  column: { model: RehearsalModelId; byokModel?: string | null },
+): ModelRef {
+  const id = column.model;
   if (!isByokProvider(id)) return REF.draft[id];
-  const model = store.rehearsalTestModels?.[id];
-  if (!model) throw new DomainError('REHEARSAL_MODEL_UNAVAILABLE');
+  const model = column.byokModel;
+  if (!model || !store.rehearsalTestModels?.[id]?.some((m) => m.id === model))
+    throw new DomainError('REHEARSAL_MODEL_UNAVAILABLE');
   return { provider: id, model, keySource: 'test' };
 }
+/** The chat models the owner's test key lists for a Claude / GPT column (empty: no test key). */
+export const rehearsalChoices = (store: Reader, id: RehearsalModelId) =>
+  isByokProvider(id) ? (store.rehearsalTestModels?.[id] ?? []).map((m) => ({ id: m.id, name: m.name })) : [];
 /**
- * Part 35: can THIS environment serve `id` for a draft right now: the player-model ceiling (flag and key) and the price, spending
- * bound and capacity ticket a call needs. DeepSeek always. The owner's switch for players does not matter: an administrator may
- * rehearse a model players are not offered.
+ * Can THIS environment serve `id` for a draft right now: the player-model ceiling (flag and key) and the price, spending bound and
+ * capacity ticket a call needs. DeepSeek always. The owner's switch for players does not matter: an administrator may rehearse a
+ * model players are not offered. Claude / GPT: exactly while the owner's test key is set (and, for a column, lists its model; a column
+ * with no model is a stored one, never started); no
+ * price row, spending bound or ticket: nothing is held from the owner's budget. Never part of the player ceiling.
  */
-export const modelUsableHere = (store: Reader, id: RehearsalModelId, now: number) =>
-  // Part 64: Claude / GPT are usable exactly while the owner's test key is set (no price row, spending bound or ticket: nothing
-  // is held from the owner's budget). Never part of the player ceiling.
-  isByokProvider(id) ? !!store.rehearsalTestModels?.[id] : usable(store, id, 'draft', now, true);
+export const modelUsableHere = (store: Reader, id: RehearsalModelId, now: number, byokModel?: string | null) =>
+  isByokProvider(id)
+    ? byokModel === undefined
+      ? !!store.rehearsalTestModels?.[id]?.length
+      : byokModel !== null && !!store.rehearsalTestModels?.[id]?.some((m) => m.id === byokModel)
+    : usable(store, id, 'draft', now, true);
 
 /**
  * The route of an operation, or undefined for "exactly today's behaviour" (feature off, no frozen choice: guests, invited
@@ -96,18 +107,17 @@ export function textRouteFor(
   now: number,
   abandoned: (phase: 'draft' | 'review') => readonly string[],
 ): TextRoute | undefined {
-  // Part 63: a reply on the player's own key: ONE provider, the player's model drafts and the provider's check model reviews. The
+  // A reply on the player's own key: ONE provider and ONE model, the one the player picked, for the draft and for the review. The
   // chain has one entry per stage on purpose: a failure ends the reply, it never moves to the owner's models.
   if (webByokInstalled(store)) {
-    const byok = store.get<{ provider: string; model: string; check_model: string }>(
-      'SELECT provider,model,check_model FROM web_byok_operations WHERE operation_id=?',
+    const byok = store.get<{ provider: string; model: string }>(
+      'SELECT provider,model FROM web_byok_operations WHERE operation_id=?',
       operationId,
     );
-    if (byok)
-      return {
-        draft: [{ provider: byok.provider as ModelRef['provider'], model: byok.model }],
-        review: [{ provider: byok.provider as ModelRef['provider'], model: byok.check_model }],
-      };
+    if (byok) {
+      const ref = { provider: byok.provider as ModelRef['provider'], model: byok.model };
+      return { draft: [ref], review: [ref] };
+    }
   }
   // Part 26b: the review model this operation was admitted with. Everything else about the route is unchanged.
   const reviewModel = frozenReviewModel(store, operationId);
