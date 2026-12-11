@@ -14,6 +14,7 @@ import { initLocalInstance, localRuntime, readLocalConfig } from '../../../apps/
 import { Store } from '../../../apps/server/platform/store.ts';
 import { WebAccountAdmin } from '../../../apps/server/admin/web-account-admin.ts';
 import { providerHistoryMessage } from '../../../apps/server/generation/web-provider-application.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 test('deployment default is 20 text and 4 audio; the global ticket count covers running plus waiting operations', () => {
   const d = WEB_CONCURRENCY_DEPLOYMENT_DEFAULT;
@@ -137,6 +138,7 @@ test('admin stage-latency view is owner-only and reports per-day p50/p95, retrie
   const store = new Store(':memory:');
   t.after(() => store.close());
   const clock = { now: () => 1_800_000_000_000 };
+  installWebAdminSchema(store);
   const admin = new WebAccountAdmin(store, clock, origin);
   metricsTable(store);
   const owner = admin.login(admin.issueLoginGrant().token, origin);

@@ -18,6 +18,9 @@ import { DAY, T0, origin, tiersFixture } from '../fixtures/invite-tiers.ts';
 import { counterIds, sampleCastRaw } from '../fixtures/cast-sample.ts';
 import { registerSqlTextLoader } from '../../../scripts/web-sql-text.ts';
 import { normalizeCastDoc } from '../../../apps/server/cast/cast-validation.ts';
+import { installCocreationMarks } from '../../../apps/server/cocreation/web-cocreation-marks-schema.ts';
+import { installWebUnknownCalls } from '../../../apps/server/admin/web-unknown-calls.ts';
+import { installWriterSetting } from '../../../apps/server/generation/web-writer-setting.ts';
 
 registerSqlTextLoader();
 const { expectedWebMigrations } = await import('../../../workers/web-cloudflare/migrations.ts');
@@ -58,8 +61,11 @@ function setup(t: test.TestContext) {
   };
   let ids = 0;
   const live = { now: () => f.clock() };
+  installCocreationMarks(f.store);
   const co = new WebCocreation(f.store, live, identity as never, f.accounts, Buffer.alloc(32, 7), () => `sub-${++ids}`);
   installWebAdminActions(f.store);
+  installWriterSetting(f.store);
+  installWebUnknownCalls(f.store);
   const system = new WebSystemAdmin(f.store, live, f.accounts, {
     ops: undefined,
     security: new WebSecurityCounters(f.store, live),

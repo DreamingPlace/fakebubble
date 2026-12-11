@@ -43,6 +43,7 @@ import {
   WebProviderApplication,
   type WebPlayerAccountsConfig,
 } from './web-provider-application.ts';
+import { installWebRuntimeSteps } from './web-runtime-steps.ts';
 import { PROFILE_BODY_LIMIT } from '../characters/web-profile-limits.ts';
 import { webProviderHTTPError } from '../platform/web-provider-http-error.ts';
 import { logRefusal } from '../platform/web-refusal-status.ts';
@@ -121,12 +122,15 @@ export class WebProviderServer {
     this.store = store;
     this.config = config;
     this.clock = clock;
+    installWebRuntimeSteps(store, { now: clock.now(), byok: players?.byok?.enabled === true, previews: !!previews });
     this.application = new WebProviderApplication(
       store,
       clock,
       { ...config, mode: 'provider-local' },
       undefined,
       players,
+      undefined,
+      true,
     );
     if (previews) {
       this.application.characterAdmin.enablePreviews(new WebCharacterPreviews(store, clock));

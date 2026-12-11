@@ -20,6 +20,8 @@ import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
 import { syntheticCharacterReview } from '../fixtures/character-review.ts';
 import { PrivateMediaObjects, type PrivateBucket } from '../../../apps/server/cloudflare/media-objects.ts';
 import { SYNTHETIC_TRIAL_FOOTER } from '../../../apps/server/conversation/web-vertical-publisher.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
+import { installWebClipTakes } from '../../../apps/server/characters/web-clip-takes-schema.ts';
 
 function fixture(t: test.TestContext) {
   const store = Object.assign(new Store(':memory:'), { instanceId: 'material-unit' });
@@ -43,11 +45,13 @@ function fixture(t: test.TestContext) {
       JSON.stringify(item.template),
     );
   configureWebProvider(store as unknown as WebRuntimeStore, selected, now);
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, 'https://fixture.invalid');
   installWebCharacterCatalog(store);
   installWebCharacterMaterials(store);
   const chars = new WebCharacterAdmin(store, clock, accounts),
     materials = new WebCharacterMaterials(store, clock);
+  installWebClipTakes(store);
   chars.enableMaterials(materials);
   const login = accounts.login(accounts.issueLoginGrant().token, 'https://fixture.invalid');
   const auth = { cookie: login.cookie, csrf: login.csrf, origin: 'https://fixture.invalid' };

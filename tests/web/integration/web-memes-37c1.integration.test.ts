@@ -37,6 +37,8 @@ import { cjkRaw } from '../fixtures/cast-big.ts';
 import { counterIds, sampleCastRaw } from '../fixtures/cast-sample.ts';
 import { tiersFixture } from '../fixtures/invite-tiers.ts';
 import { migrateWebProviderCast } from '../../../apps/server/generation/web-provider-migration.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
+import { installWebUnknownCalls } from '../../../apps/server/admin/web-unknown-calls.ts';
 
 registerSqlTextLoader();
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -131,6 +133,8 @@ test('the owner flips all four; staff cannot; one audit row each; a replay chang
   const f = tiersFixture(t);
   installWebAdminActions(f.store);
   const live = { now: () => f.clock() };
+  installWriterSetting(f.store);
+  installWebUnknownCalls(f.store);
   const admin = new WebSystemAdmin(f.store, live, f.accounts, {
     security: new WebSecurityCounters(f.store, live),
     emailKey: Buffer.alloc(32, 7),
@@ -304,6 +308,7 @@ function castFixture(t: TestContext) {
       '{}',
     );
   installCastDocs(store);
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin);
   installWebAdminActions(store);
   const owner = accounts.login(accounts.issueLoginGrant().token, origin);

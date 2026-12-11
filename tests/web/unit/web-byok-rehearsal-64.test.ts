@@ -12,6 +12,8 @@ import {
   rehearsalColumnKey,
   rehearsalColumnLabel,
 } from '../../../packages/contracts/web-rehearsal.ts';
+import { installRehearsal } from '../../../apps/server/characters/web-rehearsal-schema.ts';
+import { installRehearsalErase } from '../../../apps/server/characters/web-rehearsal-erase.ts';
 
 /**
  * Claude / GPT are 多轮预演 columns ONLY while the owner's test key is set on the generation Worker, and the model of a column is
@@ -84,6 +86,8 @@ test('the library lists a Claude / GPT column with the test key’s models; a co
   const store = new Store(':memory:');
   try {
     const clock = { now: () => 1_800_000_000_000 };
+    installRehearsal(store as never);
+    installRehearsalErase(store as never);
     const rehearsal = new WebRehearsal(store as never, clock);
     const ids = () => rehearsal.library().models.map((m) => m.id);
     const ref = (byokModel: string | null) => ({ model: 'anthropic' as const, byokModel });

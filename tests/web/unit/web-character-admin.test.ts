@@ -12,6 +12,7 @@ import {
   type WebCharacterProfile,
 } from '../../../apps/server/characters/web-character-catalog.ts';
 import { WEB_PROVIDER_CATALOG } from '../../../config/web-v1.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 function fixture(t: test.TestContext) {
   const store = new Store(':memory:');
@@ -34,6 +35,7 @@ function fixture(t: test.TestContext) {
   }
   const clock = { now: () => 1_800_000_000_000 },
     origin = 'https://fixture.invalid';
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin);
   installWebCharacterCatalog(store);
   const service = new WebCharacterAdmin(store, clock, accounts);

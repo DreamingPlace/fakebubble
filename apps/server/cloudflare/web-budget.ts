@@ -10,6 +10,7 @@ import {
   type Provider,
 } from '../budget/web-provider-budget-contract.ts';
 import { installBudgetTotals, readBudgetTotals, recountBudgetTotals } from './web-budget-totals.ts';
+import { installRuntimeSteps, type RuntimeStep } from '../platform/runtime-steps.ts';
 
 const schema = `CREATE TABLE cf_web_budget_grants(provider TEXT PRIMARY KEY,manifest_json TEXT NOT NULL,
   micros INTEGER CHECK(micros IS NULL OR (micros>0 AND micros<=3000000))) STRICT;
@@ -25,6 +26,15 @@ CREATE TABLE cf_web_budget_calls(id TEXT PRIMARY KEY,provider TEXT NOT NULL REFE
  */
 const topupSchema = `CREATE TABLE IF NOT EXISTS cf_web_budget_topups(request_id TEXT PRIMARY KEY,provider TEXT NOT NULL,
   micros INTEGER NOT NULL CHECK(micros>0),created_at INTEGER NOT NULL) STRICT`;
+/**
+ * The budget object's runtime steps, in the order they run, installed by the same mechanism as the business object's registry
+ * (generation/web-runtime-steps.ts). They run inside the start transaction, after this object's own schema is verified. The ledger
+ * tables of the object stay here; spent / held per provider are kept by triggers in the same transaction as every reservation and
+ * settlement.
+ */
+export const BUDGET_RUNTIME_STEPS: readonly RuntimeStep<DurableSQLStorage, undefined>[] = [
+  { engine: installBudgetTotals, run: (storage) => installBudgetTotals(storage) },
+];
 const BUDGET_TOPUP_MIN_MICROS = 1_000_000;
 const BUDGET_TOPUP_MAX_MICROS = 50_000_000;
 export type CloudBudgetEntry = {
@@ -66,8 +76,7 @@ export class WebCloudBudget {
         'WEB_CLOUD_BUDGET_IDENTITY_MISMATCH',
       );
       this.sql(topupSchema);
-      // Part 66: spent / held per provider, kept by triggers in the same transaction as every reservation and settlement.
-      installBudgetTotals(storage);
+      installRuntimeSteps(BUDGET_RUNTIME_STEPS, storage, undefined);
     });
   }
   private sql(query: string, ...bindings: (string | number)[]) {

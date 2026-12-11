@@ -5,6 +5,7 @@ import { WEB_EMBED_DEFAULT, parseWebEmbedConfig } from '../../../config/web-embe
 import { OfflineEmbeddings } from '../../../apps/server/generation/embedding-provider.ts';
 import { WebEmbedRunner } from '../../../apps/server/generation/web-embed-runner.ts';
 import { T0, TestClock, addPlayer, addTopic, embedStore, metrics } from '../fixtures/embed-store.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 const origin = 'https://admin.fixture.invalid';
 
@@ -12,6 +13,7 @@ test("the owner-only stage-latency view reports the day's embedding counters, in
   const store = embedStore();
   t.after(() => store.close());
   const clock = new TestClock(T0);
+  installWebAdminSchema(store);
   const admin = new WebAccountAdmin(store, clock, origin);
   const owner = admin.login(admin.issueLoginGrant().token, origin);
   const auth = [owner.cookie, owner.csrf, origin] as const;

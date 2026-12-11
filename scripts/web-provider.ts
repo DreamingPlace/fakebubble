@@ -57,6 +57,7 @@ import {
 import { renderProviderAssets } from '../apps/server/generation/web-provider-assets.ts';
 import { WorkersAiRestEmbeddings } from '../apps/server/generation/embedding-provider.ts';
 import { parseWebEmbedConfig } from '../config/web-embeddings.ts';
+import { installWebAdminSchema } from '../apps/server/admin/web-admin-schema.ts';
 
 export function readSelectedVoiceFiles(setupRoot: string, pinned: SelectedVoicePins) {
   validateSelectedVoicePins(pinned);
@@ -519,6 +520,7 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
   } else if (action === 'admin-grant') {
     const { config, store } = openProviderStore(root);
     try {
+      installWebAdminSchema(store);
       const grant = new WebAccountAdmin(store, { now: () => Date.now() }, config.origin).issueLoginGrant();
       const file = join(root, `admin-login-grant-${randomUUID()}.json`);
       writeFileSync(file, JSON.stringify(grant), { flag: 'wx', mode: 0o600, flush: true });

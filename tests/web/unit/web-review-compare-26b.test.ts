@@ -34,6 +34,12 @@ import {
 } from '../../../apps/server/characters/web-review-compare-cases.ts';
 import { acceptedAuditEnvelope, draftEnvelope } from '../../text-fixtures.ts';
 import { installReviewModelSchema } from '../../../apps/server/admission/web-review-model.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
+import { installWebCharacterPreviews } from '../../../apps/server/characters/web-character-preview-schema.ts';
+import { installRehearsal } from '../../../apps/server/characters/web-rehearsal-schema.ts';
+import { installRehearsalErase } from '../../../apps/server/characters/web-rehearsal-erase.ts';
+import { installReviewCompare } from '../../../apps/server/characters/web-review-compare-schema.ts';
+import { installWebOwnerOps } from '../../../apps/server/admin/web-owner-ops-schema.ts';
 
 // ---- the built-in set and its checker (pure) -----------------------------------------------------------------------------------
 
@@ -263,9 +269,15 @@ function fixture(t: test.TestContext) {
       JSON.stringify(item.template),
     );
   configureWebProvider(store as unknown as WebRuntimeStore, selected, now);
+  installWebAdminSchema(store);
   const admin = new WebAccountAdmin(store, clock, 'https://fixture.invalid');
   installWebCharacterCatalog(store);
   const chars = new WebCharacterAdmin(store, clock, admin);
+  installWebCharacterPreviews(store);
+  installWebOwnerOps(store);
+  installRehearsal(store);
+  installRehearsalErase(store);
+  installReviewCompare(store);
   chars.enablePreviews(new WebCharacterPreviews(store, clock));
   const login = admin.login(admin.issueLoginGrant().token, 'https://fixture.invalid');
   const auth = { cookie: login.cookie, csrf: login.csrf, origin: 'https://fixture.invalid' };

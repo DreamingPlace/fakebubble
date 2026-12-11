@@ -37,6 +37,7 @@ function fixture(t: import('node:test').TestContext) {
   const nextId = () => `synthetic-${++sequence}`;
   const clock = { now: () => now };
   const admission = new WebAdmission(store, clock, nextId);
+  installWebTurns(store);
   const turns = new WebTurns(store, clock, admission, nextId);
   for (const id of [characterA, characterB])
     store.run('INSERT INTO character_templates(id,version,config_json) VALUES (?,?,?)', id, 1, '{}');

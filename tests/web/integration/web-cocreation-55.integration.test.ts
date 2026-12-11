@@ -17,6 +17,9 @@ import { sampleCastRaw } from '../fixtures/cast-sample.ts';
 import { compileCastViewDetailed } from '../../../apps/server/cast/cast-compile.ts';
 import { purgeCocreation } from '../../../apps/server/cocreation/web-cocreation-purge.ts';
 import { CAST_LIMITS } from '../../../packages/contracts/web-cast.ts';
+import { installCocreationMarks } from '../../../apps/server/cocreation/web-cocreation-marks-schema.ts';
+import { installCocreationRelations } from '../../../apps/server/cocreation/web-cocreation-relations-schema.ts';
+import { installCocreationWordings } from '../../../apps/server/cocreation/web-cocreation-wordings-schema.ts';
 
 const CAST_PAIR_NOTE_MAX = CAST_LIMITS.pairNote;
 
@@ -73,6 +76,9 @@ function setup(t: test.TestContext) {
     },
   };
   let n = 0;
+  installCocreationMarks(f.store);
+  installCocreationRelations(f.store);
+  installCocreationWordings(f.store);
   const co = new WebCocreationRelations(
     f.store,
     live,

@@ -11,6 +11,7 @@ import {
 import { WEB_PROVIDER_CATALOG, WEB_PROVIDER_WELCOME } from '../../../config/web-v1.ts';
 import { defaultSchedule } from '../../../packages/domain/defaults.ts';
 import { syntheticCharacterReview } from '../fixtures/character-review.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 function fixture(t: test.TestContext) {
   const store = new Store(':memory:');
@@ -26,6 +27,7 @@ function fixture(t: test.TestContext) {
   const now = 1_800_000_000_000,
     clock = { now: () => now },
     origin = 'https://fixture.invalid';
+  installWebAdminSchema(store);
   const admin = new WebAccountAdmin(store, clock, origin);
   for (const item of WEB_PROVIDER_CATALOG) {
     const id = item.characterId,

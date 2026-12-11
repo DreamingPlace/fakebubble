@@ -4,7 +4,7 @@ import { ensure } from '../../../packages/domain/errors.ts';
 import { requireWebContent, webDataLifecycleEnabled } from '../admission/web-retention.ts';
 import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
-import { installWebFeedback, webFeedbackInstalled } from './web-feedback-schema.ts';
+import { webFeedbackInstalled } from './web-feedback-schema.ts';
 
 /**
  * Part 36: 👍 / 👎 on a character's reply. The only writer of the feedback tables.
@@ -38,7 +38,6 @@ export class WebFeedback {
   private readonly store: WebRuntimeStore;
   private readonly clock: Clock;
   constructor(store: WebRuntimeStore, clock: Clock) {
-    installWebFeedback(store);
     this.store = store;
     this.clock = clock;
   }

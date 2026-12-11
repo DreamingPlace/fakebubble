@@ -34,7 +34,6 @@ import type { WebAccountAdmin } from './web-account-admin.ts';
 import { once, requestHash, type WebSecurityCounters } from './web-admin-actions.ts';
 import {
   findUnknownAttempt,
-  installWebUnknownCalls,
   parseUnknownCallCode,
   readUnknownCalls,
   unknownCallCode,
@@ -55,7 +54,7 @@ import {
 } from './web-points-admin.ts';
 import { readFailedReplies } from './web-failed-replies.ts';
 import { readOverview, readSystemStatus, type WebSystemSources } from './web-system-status.ts';
-import { installWriterSetting, readWriter, writeWriter } from '../generation/web-writer-setting.ts';
+import { readWriter, writeWriter } from '../generation/web-writer-setting.ts';
 import { isWriterChoice } from '../../../packages/contracts/web-writer.ts';
 import type { WriterSaveResult, WriterSettingView } from '../../../packages/contracts/web-writer.ts';
 import {
@@ -139,10 +138,6 @@ export class WebSystemAdmin {
     this.ops = options.ops;
     this.security = options.security;
     this.emailKey = options.emailKey;
-    // Part 37a: the writer switch's table (digest-checked; STOP WEB_WRITER_SCHEMA_MISMATCH).
-    installWriterSetting(store);
-    // Part 54: 未确认的调用 (digest-checked; STOP WEB_UNKNOWN_CALLS_SCHEMA_MISMATCH).
-    installWebUnknownCalls(store);
   }
   private actor(auth: Auth, need: 'any' | 'system' | 'points' | 'stats' | 'owner') {
     const actor = this.admin.authorize(auth.cookie, auth.csrf, auth.origin);

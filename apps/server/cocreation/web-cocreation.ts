@@ -27,7 +27,7 @@ import type { WebCharacterAdmin } from '../characters/web-character-admin.ts';
 import { takeIpDaily } from '../admission/web-ip-daily.ts';
 import { cocreationTablesExist } from './web-cocreation-purge.ts';
 import { relationTablesExist } from './web-cocreation-relations-schema.ts';
-import { COCREATION_ITEM_HOW, installCocreationMarks, marksTableExists } from './web-cocreation-marks-schema.ts';
+import { COCREATION_ITEM_HOW, marksTableExists } from './web-cocreation-marks-schema.ts';
 import { wordingTablesExist } from './web-cocreation-wordings-schema.ts';
 import { awardCocreationPoints, cocreationReceiver } from '../admin/web-points-admin.ts';
 import { readDraft, saveDraft } from '../cast/cast-store.ts';
@@ -113,8 +113,6 @@ export class WebCocreation {
     this.admin = admin;
     this.key = pseudonymKey;
     this.id = nextId;
-    // Part 59: the per-item marks (digest-checked; STOP WEB_COCREATION_MARKS_SCHEMA_MISMATCH). No numbered migration.
-    installCocreationMarks(store);
   }
 
   /** Stable per-player label for the inbox: a keyed hash of the principal id, never an identity. */

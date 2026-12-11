@@ -36,9 +36,9 @@ import type { WebIdentity } from '../identity/web-identity.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { cocreationTablesExist } from './web-cocreation-purge.ts';
 import { cocreationPointsTablesExist, pairScope } from './web-cocreation-points.ts';
-import { installCocreationRelations, relationTablesExist } from './web-cocreation-relations-schema.ts';
+import { relationTablesExist } from './web-cocreation-relations-schema.ts';
 import type { TidyResult, WebCocreationTidy } from './web-cocreation-tidy.ts';
-import { installCocreationWordings, wordingTablesExist } from './web-cocreation-wordings-schema.ts';
+import { wordingTablesExist } from './web-cocreation-wordings-schema.ts';
 import { WordingPool } from './web-cocreation-wordings.ts';
 import type { WebCocreationWordingGen } from './web-cocreation-wordings-gen.ts';
 import {
@@ -110,10 +110,6 @@ export class WebCocreationRelations extends WebCocreation {
     nextId: () => string,
   ) {
     super(store, clock, identity, admin, pseudonymKey, nextId);
-    // Part 39's tables (digest-checked; STOP WEB_COCREATION_RELATIONS_SCHEMA_MISMATCH).
-    installCocreationRelations(store);
-    // Part 39b's tables (digest-checked; STOP WEB_COCREATION_WORDINGS_SCHEMA_MISMATCH).
-    installCocreationWordings(store);
     this.pool = new WordingPool(
       store,
       () => this.clock.now(),

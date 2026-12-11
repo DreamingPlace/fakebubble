@@ -12,6 +12,7 @@ import {
   type WebCharacterProfile,
 } from '../../../apps/server/characters/web-character-catalog.ts';
 import { WEB_PROVIDER_CATALOG } from '../../../config/web-v1.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 /** Part 24l: the workbench sidebar groups (server truth), the per-admin order, and 下线 / 重新上线 as an owner action. */
 function fixture(t: test.TestContext) {
@@ -36,10 +37,11 @@ function fixture(t: test.TestContext) {
   }
   const clock = { now: () => 1_800_000_000_000 },
     origin = 'https://fixture.invalid';
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin);
   installWebCharacterCatalog(store);
   const service = new WebCharacterAdmin(store, clock, accounts);
-  service.enableAvailability();
+  installWebAvailability(store);
   const owner = accounts.login(accounts.issueLoginGrant().token, origin);
   const auth = { cookie: owner.cookie, csrf: owner.csrf, origin };
   let n = 0;

@@ -8,7 +8,6 @@ import { ensure } from '../../../packages/domain/errors.ts';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { ADMIN_IDLE_MS, WebInviteAdmin } from '../invites/web-invite-admin.ts';
-import { installWebAdminSchema } from './web-admin-schema.ts';
 import { normalizeEmail, maskEmail } from '../identity/email-address.ts';
 import { adminPasswords, validateAdminPassword, validateAdminLoginPassword } from './web-admin-password.ts';
 
@@ -160,7 +159,6 @@ export class WebAccountAdmin extends WebInviteAdmin {
     this.passwords = options.passwords ?? adminPasswords;
     this.mail = options.mailer;
     this.chatReview = options.features?.chatReview === true;
-    installWebAdminSchema(store);
   }
   private at() {
     const now = this.time.now();

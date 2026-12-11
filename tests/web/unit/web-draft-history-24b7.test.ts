@@ -7,6 +7,7 @@ import { WebCharacterAdmin } from '../../../apps/server/characters/web-character
 import { installWebCharacterCatalog } from '../../../apps/server/characters/web-character-catalog.ts';
 import { isReadOnlyAdminPost } from '../../../apps/server/cloudflare/web-admin-read.ts';
 import { WEB_PROVIDER_CATALOG } from '../../../config/web-v1.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 /** Part 24b-7: 草稿记录 (the revisions of the current draft line, each with the mark of the admin who saved it). */
 function fixture(t: test.TestContext) {
@@ -34,6 +35,7 @@ function fixture(t: test.TestContext) {
     issued = 0;
   const clock = { now: () => now },
     origin = 'https://fixture.invalid';
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin);
   installWebCharacterCatalog(store);
   const service = new WebCharacterAdmin(store, clock, accounts);

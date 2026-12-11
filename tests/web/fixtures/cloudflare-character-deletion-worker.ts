@@ -6,6 +6,7 @@ import { installWebCharacterCatalog } from '../../../apps/server/characters/web-
 import { installWebCharacterDeletion } from '../../../apps/server/characters/web-character-deletion-schema.ts';
 import { WebCharacterDeletion } from '../../../apps/server/characters/web-character-deletion.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 /** Offline operators for destructive/racing tests; never reachable through a deployable entry. */
 export class WebCharacterDeletionFixture extends WebRetentionFixture {
@@ -13,6 +14,7 @@ export class WebCharacterDeletionFixture extends WebRetentionFixture {
   private readonly actor: { memberId: string; sessionId: string };
   constructor(ctx: { storage: DurableSQLStorage }, env: { MEDIA: PrivateBucket }) {
     super(ctx, env);
+    installWebAdminSchema(this.store);
     const accounts = new WebAccountAdmin(this.store, this.clock, 'https://fixture.invalid');
     installWebCharacterCatalog(this.store);
     installWebCharacterDeletion(this.store);

@@ -22,6 +22,7 @@ import {
   setPairNote,
   changeCount,
 } from '../../../apps/player-web/src/features/admin/cast/cast-model.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 const origin = 'https://admin.fixture.invalid';
 
@@ -33,6 +34,7 @@ function admin(t: test.TestContext) {
   const store = new Store(':memory:');
   let now = 1_800_000_000_000;
   const clock = { now: () => now };
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin);
   t.after(() => store.close());
   const grant = accounts.issueLoginGrant();

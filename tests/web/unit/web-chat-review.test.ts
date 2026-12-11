@@ -35,6 +35,7 @@ import {
 import { isReadOnlyAdminPost } from '../../../apps/server/cloudflare/web-admin-read.ts';
 import { auditWebLifecycleWorld } from '../../../apps/server/admission/web-lifecycle-audit.ts';
 import { ADMIN_PERMISSION_PRESETS, itemPermission } from '../../../packages/contracts/web-admin-permissions.ts';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 const origin = 'https://fixture.invalid';
 const T0 = Date.UTC(2026, 9, 12, 2, 30); // 10:30 in Asia/Shanghai
@@ -89,6 +90,7 @@ function fixture(t: test.TestContext) {
   let now = T0,
     seq = 0;
   const clock = { now: () => now };
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin, { features: { chatReview: true } });
   const review = new WebChatReviewAdmin(store, clock, accounts);
   const owner = accounts.login(accounts.issueLoginGrant().token, origin);
@@ -547,6 +549,7 @@ test('permission 查看测试对话: the owner and an explicit grant may read; t
 
 test('flag off: the routes are not routes, the session says nothing about it and the codes tables are not even asked', async (t) => {
   const f = fixture(t);
+  installWebAdminSchema(f.store);
   const off = new WebAccountAdmin(f.store, { now: f.now }, origin);
   const grant = off.login(off.issueLoginGrant().token, origin);
   assert.equal('features' in off.session(grant.cookie), false);

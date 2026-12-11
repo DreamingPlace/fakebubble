@@ -11,6 +11,7 @@ import type { ModelSaveInput, ModelSetting } from '../../../packages/contracts/m
 import { DEFAULT_MODEL_SETTINGS } from '../../../packages/contracts/model-settings.ts';
 import { enableModelChoice, schema123 } from './model-choice.ts';
 import type { TestContext } from 'node:test';
+import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
 export const origin = 'https://fixture.invalid';
 export const T0 = 1_800_000_000_000;
@@ -74,6 +75,7 @@ export function modelSettingsFixture(
   const clock = { now: () => now };
   const admission = new WebAdmission(store as WebStore, clock, () => `id-${++seq}`);
   store.run('INSERT INTO character_templates(id,version,config_json) VALUES (?,?,?)', characterId, 1, '{}');
+  installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin);
   const owner = accounts.login(accounts.issueLoginGrant().token, origin);
   const ownerAuth = { cookie: owner.cookie, csrf: owner.csrf, origin };
