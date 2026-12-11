@@ -220,7 +220,7 @@ try {
   check((await settled(2)) === 'failed', 'the rejected reply failed; it was not rescued by another model');
   check(calls.length === rejectedAt + 1, 'one call, never retried');
   check(
-    f.store.get<{ refused: number }>('SELECT refused FROM web_byok_selection')?.refused === 1,
+    f.store.get<{ n: number }>('SELECT count(*) n FROM web_model_refusals')!.n === 1,
     'the model is marked 不可用',
   );
   await openKeys();
@@ -236,7 +236,7 @@ try {
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   check(
-    f.store.get<{ refused: number }>('SELECT refused FROM web_byok_selection')?.refused === 0,
+    f.store.get<{ n: number }>('SELECT count(*) n FROM web_model_refusals')!.n === 0,
     'choosing another model clears it',
   );
   const charged = f.store

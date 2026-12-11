@@ -52,18 +52,26 @@ const savedId = (r: Awaited<ReturnType<typeof save>>) => {
   return r.ok ? r.key.id : '';
 };
 
-test('schema: idempotent runtime step, five tables, no numbered migration; the GLOB guard matches only its own names', (t) => {
+test('schema: idempotent runtime steps, no numbered migration; the GLOB guard matches only its own names', (t) => {
   const { store } = fixture(t);
   assert.ok(webByokInstalled(store));
   installWebByok(store, NOW, 2);
   assert.equal(
     store.get<{ n: number }>("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name GLOB 'web_byok_*'")!.n,
-    6,
-    'five tables and the schema ledger row',
+    7,
+    'six tables and the schema ledger row; the refusal table is outside the prefix',
   );
   // a drifted digest is the named STOP
   store.run("UPDATE web_byok_schema SET sha256='x'");
   assert.throws(() => installWebByok(store, NOW, 2), /WEB_BYOK_SCHEMA_MISMATCH/);
+  store.run('UPDATE web_byok_schema SET sha256=?', LEGACY_DIGEST);
+  // the refusal step has its own STOP: a drifted digest, or one of its two tables alone
+  store.run("UPDATE web_model_refusal_schema SET sha256='x'");
+  assert.throws(() => installWebByok(store, NOW, 2), /WEB_MODEL_REFUSAL_SCHEMA_MISMATCH/);
+  const lone = new Store(':memory:');
+  t.after(() => lone.close());
+  lone.db.exec(`CREATE TABLE web_model_refusals(x); ${BASE}`);
+  assert.throws(() => installWebByok(lone, NOW, 2), /WEB_MODEL_REFUSAL_SCHEMA_MISMATCH/);
   // tables of the SAME prefix without the ledger row (a half install) are the same STOP
   const half = new Store(':memory:');
   t.after(() => half.close());
@@ -104,7 +112,20 @@ const LEGACY_STATEMENTS = [
     n INTEGER NOT NULL CHECK(n>=0),PRIMARY KEY(day,name)) STRICT`,
 ];
 
-test('a database with the earlier shape is upgraded in place: keys and choices kept, the stored list and the voice cap gone', async (t) => {
+/** The first build's runtime step, as it was: the same statements, the same digest, the same guard. */
+const LEGACY_DIGEST = createHash('sha256').update(LEGACY_STATEMENTS.join(';\n')).digest('hex');
+function earlierBuildStarts(store: Store) {
+  const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_byok_schema');
+  const tables = store.get<{ n: number }>(
+    "SELECT count(*) n FROM sqlite_master WHERE type='table' AND name GLOB 'web_byok_*' AND name<>'web_byok_schema'",
+  )!.n;
+  return rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === LEGACY_DIGEST && tables === 6;
+}
+
+test("the stored shape is the first build's, unchanged: a database of either build starts under the other", async (t) => {
+  // the digest is pinned: a change to the statements is a change of the shape
+  assert.equal(LEGACY_DIGEST, 'b5b81cc51f3a1c1494e6beece5f8b1806706632529a5ff006bd96ee346414a19');
+  // 1. a database the first build made (with data) starts under this build, keeps its rows, gains only the refusal table
   const store = new Store(':memory:');
   t.after(() => store.close());
   store.db.exec(BASE);
@@ -112,10 +133,7 @@ test('a database with the earlier shape is upgraded in place: keys and choices k
   store.run("INSERT INTO web_player_logins VALUES ('p1')");
   for (const sql of LEGACY_STATEMENTS) store.all(sql);
   store.all('CREATE TABLE web_byok_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT');
-  store.run(
-    'INSERT INTO web_byok_schema VALUES (1,?)',
-    createHash('sha256').update(LEGACY_STATEMENTS.join(';\n')).digest('hex'),
-  );
+  store.run('INSERT INTO web_byok_schema VALUES (1,?)', LEGACY_DIGEST);
   const id = '0123456789abcdef0123456789abcdef';
   store.run(
     "INSERT INTO web_byok_keys VALUES (?,'p1','w1','deepseek',?,'wxyz','ok',NULL,'[\"m\"]',1,1)",
@@ -126,22 +144,48 @@ test('a database with the earlier shape is upgraded in place: keys and choices k
   store.run("INSERT INTO web_byok_operations VALUES ('op','w1','c1',?,'deepseek','m','chk',1,1,1)", id);
   store.run("INSERT INTO web_byok_voice_days VALUES ('p1','2026-01-10',3)");
   store.run("INSERT INTO web_byok_counts VALUES ('2026-01-10','cap_hit',3),('2026-01-10','saved',1)");
+  const before = JSON.stringify(
+    ['web_byok_keys', 'web_byok_selection', 'web_byok_operations', 'web_byok_voice_days', 'web_byok_counts'].map(
+      (table) => store.all(`SELECT * FROM ${table}`),
+    ),
+  );
+  assert.ok(earlierBuildStarts(store));
   installWebByok(store, NOW, 2);
   installWebByok(store, NOW, 2); // and again: nothing changes
-  assert.equal(store.get('SELECT 1 FROM sqlite_master WHERE name=?', 'web_byok_voice_days'), undefined);
-  const columns = (table: string) => store.all<{ name: string }>(`PRAGMA table_info(${table})`).map((c) => c.name);
-  assert.ok(
-    !columns('web_byok_keys').includes('models_json') && !columns('web_byok_operations').includes('check_model'),
-  );
-  assert.ok(columns('web_byok_selection').includes('refused'));
-  assert.equal(store.get<{ n: number }>('SELECT count(*) n FROM web_byok_keys')!.n, 1);
-  assert.equal(store.get<{ model: string }>('SELECT model FROM web_byok_selection')!.model, 'm');
-  assert.equal(store.get<{ voice_allowed: number }>('SELECT voice_allowed FROM web_byok_operations')!.voice_allowed, 1);
   assert.equal(
-    JSON.stringify(store.all('SELECT day,name,n FROM web_byok_counts')),
-    JSON.stringify([{ day: '2026-01-10', name: 'saved', n: 1 }]),
-    'the cap-hit counts went with the cap',
+    JSON.stringify(
+      ['web_byok_keys', 'web_byok_selection', 'web_byok_operations', 'web_byok_voice_days', 'web_byok_counts'].map(
+        (table) => store.all(`SELECT * FROM ${table}`),
+      ),
+    ),
+    before,
+    'every stored row and column is as the first build left it',
   );
+  assert.equal(
+    store.get<{ n: number }>(
+      "SELECT count(*) n FROM sqlite_master WHERE name IN ('web_model_refusals','web_model_refusal_schema')",
+    )!.n,
+    2,
+  );
+  // 2. this build writes on that database, a model is refused, and the first build still starts on it
+  let now = NOW;
+  const byok = new WebByok(store, { now: () => now }, SEAL, {
+    enabled: true,
+    list: async () => ({ ok: true, models: MODELS }),
+  });
+  const p = { principalId: 'p1', worldId: 'w1' };
+  const saved = await byok.save(p, { requestId: 'req-00000009', provider: 'deepseek', key: KEY });
+  const keyId = savedId(saved);
+  assert.ok((await byok.select(p, { keyId, model: 'model-a' })).ok);
+  byok.freezeForOperation('op2', 'p1', 'w1', 'c1', true);
+  byok.noteOutcome('op2', { code: 'BYOK_MODEL_REJECTED' });
+  assert.equal(byok.state(p)!.keys.find((k) => k.id === keyId)!.selectedRefused, true);
+  assert.equal(store.get<{ n: number }>('SELECT count(*) n FROM web_model_refusals')!.n, 1);
+  now += 1000;
+  assert.ok(earlierBuildStarts(store), "the first build's guard still passes on the database this build wrote");
+  // 3. a database this build made from nothing is the first build\'s shape too
+  const fresh = fixture(t);
+  assert.ok(earlierBuildStarts(fresh.store));
 });
 
 test('sealing: the key is sealed at rest, opens only for its own row and provider, and shows only its last four', async (t) => {
@@ -152,9 +196,9 @@ test('sealing: the key is sealed at rest, opens only for its own row and provide
   assert.ok(!row.sealed.includes(Buffer.from(KEY)), 'no plain text in the stored value');
   assert.ok(!row.sealed.includes(Buffer.from(KEY.slice(0, 12))));
   // round trip through the reply path
-  f.store.run("INSERT INTO web_byok_selection VALUES ('p1',?,'model-a',1,0)", row.id);
+  f.store.run("INSERT INTO web_byok_selection VALUES ('p1',?,'model-a',1)", row.id);
   f.store.run(
-    "INSERT INTO web_byok_operations(operation_id,world_id,conversation_id,key_id,provider,model,voice_allowed,created_at) VALUES ('op','w1','c1',?,'deepseek','model-a',1,1)",
+    "INSERT INTO web_byok_operations(operation_id,world_id,conversation_id,key_id,provider,model,check_model,voice_allowed,created_at) VALUES ('op','w1','c1',?,'deepseek','model-a','model-a',1,1)",
     row.id,
   );
   assert.deepEqual(f.byok.openForOperation('op'), { provider: 'deepseek', model: 'model-a', key: KEY });

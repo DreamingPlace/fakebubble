@@ -127,7 +127,9 @@ export class WebByok {
   }
   private selectionOf(principalId: string) {
     return this.store.get<{ key_id: string; model: string; refused: number }>(
-      'SELECT key_id,model,refused FROM web_byok_selection WHERE principal_id=?',
+      `SELECT s.key_id key_id,s.model model,
+        EXISTS(SELECT 1 FROM web_model_refusals r WHERE r.key_id=s.key_id AND r.model=s.model) refused
+      FROM web_byok_selection s WHERE s.principal_id=?`,
       principalId,
     );
   }
@@ -250,8 +252,8 @@ export class WebByok {
       );
       const id = hex(randomBytes(16));
       this.store.run(
-        `INSERT INTO web_byok_keys(id,principal_id,world_id,provider,sealed,last4,status,reason,created_at)
-        VALUES (?,?,?,?,?,?,'ok',NULL,?)`,
+        `INSERT INTO web_byok_keys(id,principal_id,world_id,provider,sealed,last4,status,reason,models_json,models_at,created_at)
+        VALUES (?,?,?,?,?,?,'ok',NULL,'[]',0,?)`,
         id,
         p.principalId,
         p.worldId,
@@ -308,6 +310,7 @@ export class WebByok {
     return this.store.transaction(() => {
       const row = this.row(p, keyId);
       this.store.run('DELETE FROM web_byok_selection WHERE principal_id=? AND key_id=?', p.principalId, row.id);
+      this.store.run('DELETE FROM web_model_refusals WHERE key_id=?', row.id);
       this.store.run('DELETE FROM web_byok_requests WHERE principal_id=? AND key_id=?', p.principalId, row.id);
       this.store.run('DELETE FROM web_byok_keys WHERE id=?', row.id);
       this.count(byokDay(this.now()), 'removed');
@@ -333,13 +336,14 @@ export class WebByok {
     return this.store.transaction(() => {
       const current = this.row(p, row.id);
       this.store.run(
-        `INSERT INTO web_byok_selection(principal_id,key_id,model,updated_at,refused) VALUES (?,?,?,?,0)
-        ON CONFLICT(principal_id) DO UPDATE SET key_id=excluded.key_id,model=excluded.model,updated_at=excluded.updated_at,refused=0`,
+        `INSERT INTO web_byok_selection(principal_id,key_id,model,updated_at) VALUES (?,?,?,?)
+        ON CONFLICT(principal_id) DO UPDATE SET key_id=excluded.key_id,model=excluded.model,updated_at=excluded.updated_at`,
         p.principalId,
         current.id,
         model,
         this.now(),
       );
+      this.store.run('DELETE FROM web_model_refusals WHERE key_id=?', current.id);
       return { ok: true as const };
     });
   }
@@ -380,13 +384,14 @@ export class WebByok {
     const pick = this.peek(principalId, worldId);
     if (!pick) return null;
     this.store.run(
-      `INSERT INTO web_byok_operations(operation_id,world_id,conversation_id,key_id,provider,model,voice_allowed,created_at)
-      VALUES (?,?,?,?,?,?,?,?)`,
+      `INSERT INTO web_byok_operations(operation_id,world_id,conversation_id,key_id,provider,model,check_model,voice_decided,voice_allowed,created_at)
+      VALUES (?,?,?,?,?,?,?,1,?,?)`,
       operationId,
       worldId,
       conversationId,
       pick.keyId,
       pick.provider,
+      pick.model,
       pick.model,
       voiceAllowed ? 1 : 0,
       this.now(),
@@ -423,7 +428,7 @@ export class WebByok {
     const row = this.store.get<KeyRow>('SELECT * FROM web_byok_keys WHERE id=?', op.key_id);
     ensure(row && row.provider === op.provider, 'BYOK_KEY_GONE');
     ensure(
-      !this.store.get('SELECT 1 FROM web_byok_selection WHERE key_id=? AND model=? AND refused=1', op.key_id, op.model),
+      !this.store.get('SELECT 1 FROM web_model_refusals WHERE key_id=? AND model=?', op.key_id, op.model),
       'BYOK_MODEL_REJECTED',
     );
     return { provider: row.provider, model: op.model, key: this.unseal(row) };
@@ -440,12 +445,17 @@ export class WebByok {
     if (!op) return;
     if ('ok' in outcome) {
       this.store.run("UPDATE web_byok_keys SET status='ok',reason=NULL WHERE id=? AND status='bad'", op.key_id);
-      this.store.run('UPDATE web_byok_selection SET refused=0 WHERE key_id=? AND model=?', op.key_id, op.model);
+      this.store.run('DELETE FROM web_model_refusals WHERE key_id=? AND model=?', op.key_id, op.model);
       return;
     }
     const reason: ByokReason | null = reasonOfCode(outcome.code);
     if (reason === 'model')
-      this.store.run('UPDATE web_byok_selection SET refused=1 WHERE key_id=? AND model=?', op.key_id, op.model);
+      this.store.run(
+        'INSERT INTO web_model_refusals(key_id,model,created_at) VALUES (?,?,?) ON CONFLICT(key_id,model) DO NOTHING',
+        op.key_id,
+        op.model,
+        this.now(),
+      );
     else if (reason) this.store.run("UPDATE web_byok_keys SET status='bad',reason=? WHERE id=?", reason, op.key_id);
   }
 
@@ -467,6 +477,8 @@ export class WebByok {
 export function purgeByokWorld(store: Pick<BusinessStore, 'get' | 'run'>, worldId: string) {
   if (!webByokInstalled(store)) return;
   const principals = 'SELECT id FROM web_principals WHERE world_id=?';
+  store.run('DELETE FROM web_model_refusals WHERE key_id IN (SELECT id FROM web_byok_keys WHERE world_id=?)', worldId);
+  store.run(`DELETE FROM web_byok_voice_days WHERE principal_id IN (${principals})`, worldId);
   store.run(`DELETE FROM web_byok_selection WHERE principal_id IN (${principals})`, worldId);
   store.run(`DELETE FROM web_byok_requests WHERE principal_id IN (${principals})`, worldId);
   store.run('DELETE FROM web_byok_operations WHERE world_id=?', worldId);
@@ -486,9 +498,13 @@ export function byokResidue(store: Pick<BusinessStore, 'get'>, worldId: string) 
   const principals = 'SELECT id FROM web_principals WHERE world_id=?';
   return store.get<{ n: number }>(
     `SELECT (SELECT count(*) FROM web_byok_keys WHERE world_id=?)+
+    (SELECT count(*) FROM web_model_refusals WHERE key_id IN (SELECT id FROM web_byok_keys WHERE world_id=?))+
+    (SELECT count(*) FROM web_byok_voice_days WHERE principal_id IN (${principals}))+
     (SELECT count(*) FROM web_byok_selection WHERE principal_id IN (${principals}))+
     (SELECT count(*) FROM web_byok_requests WHERE principal_id IN (${principals}))+
     (SELECT count(*) FROM web_byok_operations WHERE world_id=?) n`,
+    worldId,
+    worldId,
     worldId,
     worldId,
     worldId,

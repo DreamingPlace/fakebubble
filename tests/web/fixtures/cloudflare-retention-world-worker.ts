@@ -330,15 +330,16 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
       this.installByok(now);
       this.store.transaction(() => {
         this.store.run(
-          `INSERT INTO web_byok_keys(id,principal_id,world_id,provider,sealed,last4,status,reason,created_at)
-          VALUES (?,?,?,'deepseek',?,'abcd','ok',NULL,?)`,
+          `INSERT INTO web_byok_keys(id,principal_id,world_id,provider,sealed,last4,status,reason,models_json,models_at,created_at)
+          VALUES (?,?,?,'deepseek',?,'abcd','ok',NULL,'[]',?,?)`,
           key,
           principalId,
           s.world_id,
           new Uint8Array(32),
           now,
+          now,
         );
-        this.store.run('INSERT INTO web_byok_selection VALUES (?,?,?,?,0)', principalId, key, 'deepseek-chat', now);
+        this.store.run('INSERT INTO web_byok_selection VALUES (?,?,?,?)', principalId, key, 'deepseek-chat', now);
         this.store.run(
           'INSERT INTO web_byok_requests VALUES (?,?,?,?,?)',
           principalId,
@@ -347,9 +348,10 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
           key,
           now,
         );
+        this.store.run("INSERT INTO web_byok_voice_days VALUES (?,'2026-12-01',1)", principalId);
         this.store.run(
-          `INSERT INTO web_byok_operations(operation_id,world_id,conversation_id,key_id,provider,model,created_at)
-          VALUES (?,?,?,?,'deepseek','deepseek-chat',?)`,
+          `INSERT INTO web_byok_operations(operation_id,world_id,conversation_id,key_id,provider,model,check_model,created_at)
+          VALUES (?,?,?,?,'deepseek','deepseek-chat','deepseek-chat',?)`,
           operation,
           s.world_id,
           s.conversation_id,
