@@ -115,7 +115,7 @@ try {
     await page.getByText('预演', { exact: true }).first().click();
     // Part 31b: from 1280 px 多轮预演 is the second half of the 预演 tab (no button, no drawer); below it is the drawer as before.
     if (width >= 1280) {
-      // Named exception (admin audit, phase 5): 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+      // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
       await page.locator(`.pw-split .pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
       await wait(1000);
     } else {
@@ -123,7 +123,7 @@ try {
       await wait(1000);
       await page.locator('[data-pw-rehearsal]').click();
     }
-    // Named exception (admin audit, phase 5): 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+    // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
     await page.locator(`${REHEARSAL_READY}`).first().waitFor({ timeout: 10_000 });
     await wait(700);
     await pickRehearsal(page, '日常闲聊');
@@ -137,7 +137,7 @@ try {
     if ((await v8.getAttribute('aria-pressed')) !== 'true') await v8.click();
     await wait(800);
     // A pressed toggle looks pressed even under the pointer (the hover must not repaint it as an unpressed one).
-    // Named exception (admin audit, phase 5): a column is a tick in a grid; what reads as pressed is its box (.rh-box).
+    // A column is a tick in a grid; what reads as pressed is its box (.rh-box).
     await page.locator('.rh-toggle[data-model="deepseek-v8"]').hover();
     const hovered = await page.evaluate(() => {
       const t = document.querySelector('.rh-toggle[data-model="deepseek-v8"]') as HTMLElement;

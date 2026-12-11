@@ -146,7 +146,7 @@ export async function routeWebAccountAdmin(
     // Part 22d: the data of 总览's chart and of the 消耗表 by user type (no page yet).
     if (action === 'stats/chart') return { status: 200, body: system.chart(actor, req.body) };
     if (action === 'stats/spend-by-type') return { status: 200, body: system.spendByType(actor, req.body) };
-    // Admin audit (D3): 消耗表's 1 / 12 / 24 / 48 hours. Read-only.
+    // 消耗表's 1 / 12 / 24 / 48 hours. Read-only.
     if (action === 'stats/spend-recent') return { status: 200, body: system.spendRecent(actor, req.body) };
     if (action === 'stats/costs-export') return { status: 200, body: system.exportCosts(actor, req.body) };
     ensure(false, 'NOT_FOUND');
@@ -205,7 +205,7 @@ export async function routeWebAccountAdmin(
         body: cocreation.list(actor, body(['characterId', 'status', 'starred', 'query', 'before']) as never),
       };
     if (action === 'detail') return { status: 200, body: cocreation.detail(actor, body(['id']).id) };
-    // Admin audit (D2): 已处理 as single items, newest handled first. Read-only.
+    // 已处理 as single items, newest handled first. Read-only.
     if (action === 'handled') return { status: 200, body: cocreation.handled(actor, body(['before']) as never) };
     if (action === 'set-status') {
       const value = body(['ids', 'status']);

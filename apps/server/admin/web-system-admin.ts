@@ -226,7 +226,7 @@ export class WebSystemAdmin {
       this.ops?.alertDailySpendMicros?.() ?? null,
     );
   }
-  /** 消耗表's short ranges (admin audit, D3): the last 1 / 12 / 24 / 48 hours of ledger charges. Read-only. */
+  /** 消耗表's short ranges: the last 1 / 12 / 24 / 48 hours of ledger charges. Read-only. */
   spendRecent(auth: Auth, input: unknown): SpendRecentView {
     this.actor(auth, 'stats');
     return readSpendRecent(this.store, this.clock.now(), parseRecentRange(exactly(input, ['range']).range));

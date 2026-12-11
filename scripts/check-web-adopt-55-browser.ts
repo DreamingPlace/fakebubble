@@ -19,13 +19,13 @@ const shots = process.argv[2] ? resolve(process.argv[2]) : null;
 if (shots) mkdirSync(shots, { recursive: true });
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
 type Page = any;
-// Admin audit (Rule I, named exception): 全选 lives in the bulk bar, which shows once a card is ticked; tick the first card first.
+// 全选 lives in the bulk bar, which shows once a card is ticked; tick the first card first.
 const tickThenSelectAll = async (page: Page) => {
   await page.locator('.cc-row .cc-check').first().click();
   await page.locator('.cc-select-all').waitFor({ timeout: 10_000 });
   await page.locator('.cc-select-all').click();
 };
-// Admin audit (owner D2, named exception): 已处理 is a table of single items now (one row per handled answer, not one per card).
+// 已处理 is a table of single items (one row per handled answer, not one per card).
 const handledRows = (page: Page) => page.locator('.cc-handled-table .ot-item').count();
 const problems: string[] = [];
 const check = (condition: unknown, message: string) => {

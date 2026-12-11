@@ -53,7 +53,7 @@ export function bindTip(
     // an undrawn bubble has no width yet: assume its widest (280, the CSS max) so it never runs out of its card
     const width = tip.offsetWidth || 280;
     if (box && limit) left = Math.min(left, limit.right - box.left - width - 8);
-    // Admin audit (A2): never past the window's right edge either, whatever card it is in (a permission tip at 1280 was cut off).
+    // Never past the window's right edge either, whatever card it is in (a permission tip at 1280 was cut off).
     const wide = typeof window !== 'undefined' ? window.innerWidth : 0;
     if (box && wide) left = Math.min(left, wide - box.left - width - 8);
     // Never right of the card's edge: a bubble wider than the room right of its anchor shifts left, back to the card's own left edge at most.

@@ -43,7 +43,7 @@ export type MembersViewOptions = {
   table: HTMLElement;
   list: HTMLElement;
   /**
-   * Admin audit, phase 10: the add form is folded under 新管理员 below the list. Opening it closes the open person (and opening a
+   * The add form is folded under 新管理员 below the list. Opening it closes the open person (and opening a
    * person closes it), so the page has one solid primary at a time: 签发凭据 or 保存权限.
    */
   newButton?: HTMLElement;
@@ -255,7 +255,7 @@ export function membersView(options: MembersViewOptions) {
       dirty = count;
       paintHead();
     });
-    // Admin audit, phase 10: 保存权限 is the open person's one solid primary (the add form is closed while a person is open).
+    // 保存权限 is the open person's one solid primary (the add form is closed while a person is open).
     const save = h('button', {
       class: 'mb-save admin-primary',
       text: '保存权限',

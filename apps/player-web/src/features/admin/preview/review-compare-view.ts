@@ -487,7 +487,7 @@ function defaultDownload(name: string, text: string, type: string) {
 }
 
 /**
- * Admin audit (phase 5): 审核对比 compares the two review models, not a character, so it is a section of 模型与价格 (under 审核模型)
+ * 审核对比 compares the two review models, not a character, so it is a section of 模型与价格 (under 审核模型)
  * instead of 预演. A fold that loads when it is first opened; reading needs only the 预演 grant, as before.
  */
 export function reviewCompareSection(host: ReviewCompareHost) {

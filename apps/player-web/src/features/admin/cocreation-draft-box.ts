@@ -109,7 +109,7 @@ const MOTION_MS = 200;
 /** A multi-line box that shows where the inserted passage is (a mirror under the text) and grows with its content. */
 function textBox(value: string, label: string, readOnly: boolean, onEdit: () => void) {
   const mirror = h('div', { class: 'cc-mirror', attrs: { 'aria-hidden': 'true' } });
-  // Admin audit (rule T): the shared growing box (10 lines, then it scrolls inside); the mirror under it follows its height.
+  // The shared growing box (10 lines, then it scrolls inside); the mirror under it follows its height.
   const area = growBox(h('textarea', { class: 'cc-area', attrs: { 'aria-label': label, 'data-was': value } }), 'para');
   area.value = value;
   if (readOnly) area.setAttribute('readonly', '');

@@ -108,7 +108,7 @@ export function modelsView(
       save: (input: { requestId: string; writer: WriterChoice }) => Promise<unknown>;
     };
     isOwner?: () => boolean;
-    /** Admin audit (phase 5): 审核对比 (moved here from 预演), a fold under 审核模型. Absent = no such section. */
+    /** 审核对比 (it compares review models, so it is here, not in 预演), a fold under 审核模型. Absent = no such section. */
     compare?: HTMLElement;
     run: (work: () => Promise<void>) => Promise<void>;
     /** 保存 opens the list of changes in place (no dialog); 确认保存 is its confirm button. */

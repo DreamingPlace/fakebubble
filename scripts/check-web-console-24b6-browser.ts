@@ -36,14 +36,14 @@ const SIZES = [
 ] as const;
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
 type Page = any;
-// Admin audit (owner R16, named exception): 加入草稿 / 加入说话档案 / 复制 sit behind each answer's ⋯; this opens every ⋯ row of the
+// 加入草稿 / 加入说话档案 / 复制 sit behind each answer's ⋯; this opens every ⋯ row of the
 // open note (the inbox keeps them open while the note is open).
 const openMores = (page: Page) =>
   page.evaluate(() => {
     for (const b of document.querySelectorAll<HTMLElement>('.cc-detail .cc-answer .cc-more[aria-expanded="false"]'))
       b.click();
   });
-// Admin audit (owner D2, named exception): a handled answer waits in the closed 「已处理 n 条」 fold of its group; this opens the folds.
+// A handled answer waits in the closed 「已处理 n 条」 fold of its group; this opens the folds.
 const openHandledFolds = (page: Page) =>
   page.evaluate(() => {
     for (const d of document.querySelectorAll<HTMLDetailsElement>('.cc-detail .cc-handled-fold')) d.open = true;
@@ -519,8 +519,8 @@ try {
   const tabs: string[] = await page.locator('.wb-tab').allInnerTexts();
   check(
     JSON.stringify(tabs.map((t: string) => t.trim())) ===
-      // admin audit (R7 and owner decision D1): two groups — 编辑, then 检查与上线 — and 说话方式 is merged into 说话档案. Every
-      // section of the old bar is still here (Part 37b's 说话档案, Part 24f's 版本历史), in the new order.
+      // Two groups — 编辑, then 检查与上线 — and 说话方式 is merged into 说话档案. Every
+      // section of the old bar is still here (说话档案, 版本历史), in the new order.
       JSON.stringify([
         '身份与展示',
         '欢迎内容',
@@ -551,7 +551,7 @@ try {
     await page.locator('.wb-tab').nth(i).click();
     await wait(450);
     const showing = await sectionsShowing();
-    // admin audit (R7, D1): the bar's order changed, so a tab is known by its name, not its place.
+    // The bar's order changed, so a tab is known by its name, not its place.
     const form = ['身份与展示', '欢迎内容', '性格', '经历', '声音', '其余设定'].includes(tabs[i]!.trim());
     // 声音 is its fieldset plus the voice material list (both are the one section).
     const voice = tabs[i]!.trim() === '声音';
@@ -886,7 +886,7 @@ try {
     });
     check(side !== null, `关系与故事 ${width}: nothing is selected on arrival (the right side is empty)`);
     if (side) {
-      // Named exception (admin audit, phase 6, the owner's R14): the pair panel stays BESIDE the grid at 1280 too, so there it may be
+      // The pair panel stays BESIDE the grid at 1280 too, so there it may be
       // narrower (340 px or more); 400 px still holds where the content is wide enough.
       check(
         side.width >= (width <= 1280 ? 340 : 400),
@@ -1489,7 +1489,7 @@ try {
     });
     check(cast.outside === 0, `关系与故事 ${width}: ${cast.outside} columns/cells are outside the grid card`);
     check(cast.overlap === 0, `关系与故事 ${width}: ${cast.overlap} headers overlap`);
-    // Named exception (admin audit, phase 6, the owner's R14): at 1280 the pair panel is beside the grid, so the cells share less
+    // At 1280 the pair panel is beside the grid, so the cells share less
     // room (28 px or more there, as the 1250 px rule already allowed); the panel is 340 px or more there, 400 elsewhere.
     const cellMin = width <= 1280 ? 28 : 34;
     const sideMin = width <= 1280 ? 340 : 400;
@@ -1548,7 +1548,7 @@ try {
     await page.locator('.cc-row.is-active').waitFor({ timeout: 10_000 });
     await wait(700);
     // (an adopted note cannot be adopted again: the second size starts by taking the mark off, as an administrator would)
-    // (admin audit, named exception: an adopted answer has no 加入草稿 of its own now; its 取消采用 is in the 已处理 fold)
+    // (an adopted answer has no 加入草稿 of its own; its 取消采用 is in the 已处理 fold)
     await openMores(page);
     if ((await page.locator('.cc-adopt-open:not([disabled])').count()) === 0) {
       await openHandledFolds(page);
@@ -1574,7 +1574,7 @@ try {
     );
   }
 
-  // 8. admin audit (owner decision D1): 说话方式 is merged into 说话档案 — each sample's two lines have a short label (玩家说 and
+  // 8. 说话方式 is merged into 说话档案 — each sample's two lines have a short label (玩家说 and
   // 「{name}回」), the situation is the fold the sample is in, and 「＋ 样本」 adds one.
   await page.setViewportSize({ width: 1280, height: 800 });
   await open('characters/jojo');
@@ -1650,7 +1650,7 @@ try {
     inbox: await dots('cocreation', '.cc-chip-row[aria-label="角色"] button', '', 'i', 15),
     // Named exception (Part 24b-7b): 按角色 is no longer a card of coloured rows but a position of the one table, which has no dots. The
     // colours of the characters on 总览 are read where they still are: the trend card's pie (图表类型 → 饼图), one row per character.
-    // Admin audit (named exception): 饼图 is gone; the same colours are read from the trend's 按角色 legend, one chip per character
+    // There is no 饼图; the same colours are read from the trend's 按角色 legend, one chip per character
     // (the key `pie` is kept so the checks below read the same).
     pie: await dots('overview', '.ovx-legend .ovx-chip.is-toggle', '.ovx-chip-name', 'i', 3, async () => {
       await page
@@ -1776,7 +1776,7 @@ try {
       .click();
     await page.locator('.cc-row.is-active').waitFor({ timeout: 10_000 });
     await wait(700);
-    // Admin audit (D2/R16, named exception): an adopted answer leaves for the 已处理 fold without its 加入草稿; the rest sit behind ⋯.
+    // An adopted answer leaves for the 已处理 fold without its 加入草稿; the rest sit behind ⋯.
     await openMores(page);
     if ((await page.locator('.cc-adopt-open:not([disabled])').count()) === 0) {
       await openHandledFolds(page);
@@ -1793,7 +1793,7 @@ try {
     await wait(600);
     await page.locator('.cc-target button', { hasText: '保存草稿' }).first().click();
     await wait(1400);
-    // Admin audit (owner D2, named exception): the adopted answer (the one marked 已采用, now in the 已处理 fold) shows no enabled
+    // The adopted answer (the one marked 已采用, in the 已处理 fold) shows no enabled
     // 加入草稿 or 加入关系与故事 (it shows none at all); the answers still waiting keep theirs.
     const adoptedState = await page.evaluate(() => {
       const adopted = [...document.querySelectorAll('.cc-answer')].filter((a) => a.querySelector('.cc-chip-adopted'));

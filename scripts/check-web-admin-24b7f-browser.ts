@@ -451,7 +451,7 @@ try {
         .click();
       await page.waitForTimeout(450);
     };
-    // Admin audit (named exception): 饼图 is gone from 总览 (owner decision), so no metric can show a pie of an over-counted whole;
+    // 总览 has no 饼图, so no metric can show a pie of an over-counted whole;
     // what is checked is that there is none and that 折线 / 柱状 stay on for every metric.
     await press('时间范围', '30天');
     await press('分组', '全部');

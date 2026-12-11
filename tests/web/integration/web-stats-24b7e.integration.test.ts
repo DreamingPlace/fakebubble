@@ -16,7 +16,7 @@ const X = 'fixture-character',
 const day = (at: number) => new Date(at).toISOString().slice(0, 10);
 
 test('the chart ranges are 24h / 7d / 14d / 30d / 90d; the route parses the new ones and nothing else', () => {
-  // Admin audit (owner decision D3, named exception): 1h, 12h and 48h were added (web-stats-audit-d3 covers them); the daily
+  // 1h, 12h and 48h are covered by web-stats-audit-d3; the daily
   // ranges and the refusal of an unlisted one are unchanged.
   assert.deepEqual([...CHART_RANGES], ['1h', '12h', '24h', '48h', '7d', '14d', '30d', '90d']);
   assert.deepEqual(parseChart({ metric: 'replies', range: '90d' }), { metric: 'replies', range: '90d' });

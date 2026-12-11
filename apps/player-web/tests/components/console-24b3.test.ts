@@ -106,14 +106,14 @@ const current = (rail: FakeElement) =>
 test('24b-3 角色工作台: a saved role gets a bar of sections, 发布 among them (删除角色 inside it), and shows only the first', async (t) => {
   const f = bench(t, true);
   await f.workbench.open('jojo');
-  // Named exception (admin-audit, owner decision R7): the same entries in two groups, 编辑 (身份与展示 … 其余设定) then 检查与上线
-  // (资料改动 · 发布 · 版本历史; 预演 leads it when the page has one). Part 37b's 说话档案 and Part 24f's 版本历史 are still entries.
+  // The same entries in two groups, 编辑 (身份与展示 … 其余设定) then 检查与上线
+  // (资料改动 · 发布 · 版本历史; 预演 leads it when the page has one). 说话档案 and 版本历史 are still entries.
   assert.deepEqual(labels(f.rail), [
     '身份与展示',
     '欢迎内容',
     '性格',
     '经历',
-    // Named exception (admin-audit, owner decision D1): 说话方式 is merged into 说话档案 for a saved role.
+    // 说话方式 is merged into 说话档案 for a saved role.
     '说话档案',
     '声音',
     '其余设定',
@@ -137,13 +137,13 @@ test('24b-3 角色工作台: switching sections keeps what was typed, a dot mark
   const f = bench(t, false);
   await f.workbench.open('jojo');
   // Named exception (Part 24f): 版本历史 is one more entry of the bar, after 发布.
-  // Named exception (admin-audit, owner decision R7): 编辑 then 检查与上线 (see above); Part 37b's 说话档案 is still an entry.
+  // 编辑 then 检查与上线 (see above); 说话档案 is still an entry.
   assert.deepEqual(labels(f.rail), [
     '身份与展示',
     '欢迎内容',
     '性格',
     '经历',
-    // Named exception (admin-audit, owner decision D1): 说话方式 is merged into 说话档案 for a saved role.
+    // 说话方式 is merged into 说话档案 for a saved role.
     '说话档案',
     '声音',
     '其余设定',

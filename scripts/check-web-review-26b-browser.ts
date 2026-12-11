@@ -389,7 +389,7 @@ try {
   assert.equal(live(), PRO);
 
   // =============== 3. 审核对比 in 预演 ===============
-  // Named exception (admin audit, phase 5): 审核对比 compares the review models, so it is a section of 模型与价格 (under 审核模型), not of a
+  // 审核对比 compares the review models, so it is a section of 模型与价格 (under 审核模型), not of a
   // character's 预演. Who may read or start it is unchanged.
   const openPreview = async (who: typeof owner) => {
     const p = await pageOf(who, 'models', '.pw-review-section summary');

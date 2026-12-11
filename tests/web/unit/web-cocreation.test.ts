@@ -752,7 +752,7 @@ test('note, star and adopt: the note is bounded and clearable, adopting marks pr
   assert.throws(() => f.cocreation.markAdopted(f.ownerAuth, id, '1'), /INVALID_REQUEST/);
 });
 
-test('admin audit (D2): 已处理 lists single items newest handled first, read-only, with the read permission and the anonymous code only', async (t) => {
+test('已处理 lists single items newest handled first, read-only, with the read permission and the anonymous code only', async (t) => {
   const f = fixture(t),
     ann = f.player('ann'),
     bob = f.player('bob');

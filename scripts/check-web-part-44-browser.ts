@@ -50,7 +50,7 @@ try {
     await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
     await page.reload();
     await page.getByText('预演', { exact: true }).first().click();
-    // Named exception (admin audit, phase 5): 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+    // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
     await page.locator(`.pw-split .pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
     await wait(1200);
     await pickRehearsal(page, '日常闲聊');
@@ -287,7 +287,7 @@ try {
       await epage.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
       await epage.reload();
       await epage.getByText('预演', { exact: true }).first().click();
-      // Named exception (admin audit, phase 5): 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+      // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
       await epage.locator(`${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
       await quietWait(epage, 1200);
       await pickRehearsal(epage, '日常闲聊');

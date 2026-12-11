@@ -234,7 +234,7 @@ export function rolePicker(
             title: `显示未上线：未上线或已下线的角色（${offlineCount} 个）。开着就列出来，准备上线要用`,
           },
         },
-        // admin audit (W11): the narrow rail shows an icon (the words did not fit 64 px); the name is the aria-label and the tip
+        // The narrow rail shows an icon (the words did not fit 64 px); the name is the aria-label and the tip
         h('span', { class: 'short' }, iconGlyph(showOffline ? RAIL_ICON_PATHS.shown : RAIL_ICON_PATHS.offline, 16)),
         h('span', { class: 'full', text: '显示未上线' }),
       );

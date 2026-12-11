@@ -60,7 +60,7 @@ try {
       const cut = [];
       for (const n of body.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), textarea, .cs-chip, .cn-chip')) {
         if (!vis(n)) continue;
-        // admin audit (rule T, ADMIN_LAYOUT §13): a growing box stops at 10 lines and scrolls inside itself — not cut.
+        // A growing box stops at 10 lines and scrolls inside itself — not cut.
         const scrollsInside = n.classList.contains('gb') && getComputedStyle(n).overflowY === 'auto';
         if (n.scrollWidth - n.clientWidth > 1 || (n.tagName === 'TEXTAREA' && !scrollsInside && n.scrollHeight - n.clientHeight > 1))
           cut.push(name(n) + ' ' + n.scrollWidth + '/' + n.clientWidth + ' x ' + n.scrollHeight + '/' + n.clientHeight);
@@ -211,7 +211,7 @@ try {
         check(Math.min(...heights) <= 44, `${w}: a short welcome line is one line high (${Math.min(...heights)}px)`);
         check(Math.max(...heights) > 44, `${w}: a 150+ character line grows (${Math.max(...heights)}px)`);
         await shot('lqy-welcome-8');
-        // admin audit (owner decision D1): a saved character has no 说话方式 tab — it is merged into 说话档案, which edits the same
+        // A saved character has no 说话方式 tab — it is merged into 说话档案, which edits the same
         // settings. The long 说话风格 items are the lines of the 说话习惯 box there (one line each, the box grows and then scrolls), and
         // an empty 对话样例 offers 「＋ 样本」 in each situation instead of one empty example.
         await tab('说话档案').click();
@@ -352,7 +352,7 @@ try {
     await tab('预演').click();
     await wait(500);
     await keyboardToggles('.pw-summary', `${w} 预演 settings line`);
-    // Named exception (admin audit, phase 5): 审核对比 left 预演 for 模型与价格; the fold there, and 预演's own new fold (看脚本), are toggled
+    // 审核对比 left 预演 for 模型与价格; the fold there, and 预演's own new fold (看脚本), are toggled
     // by keyboard instead.
     await keyboardToggles('details.rh-script > summary', `${w} 看脚本`);
     await page.goto(`${f.origin}/?mode=provider-admin#/models`);
@@ -432,7 +432,7 @@ try {
       check(!/[{}]|"[A-Za-z]+"\s*:|profileFacts/.test(diffText), `${w}: 资料改动 shows no JSON or key names`);
       await shot('r2-diff-readable');
       // 其余设定 (empty facts, another key): a key no editor owns stays under 其他（JSON）
-      // Named exception (admin audit R10): 兴趣 (interests) now has its own box, so the key no editor owns is 宠物 (pets), which has no box of its own.
+      // 兴趣 (interests) has its own box, so the key no editor owns is 宠物 (pets), which has no box of its own.
       {
         const d = await (await f.post('characters/jojo/detail', {})).json();
         const profile = structuredClone((d.draft?.profile ?? d.published.profile) as any);
@@ -448,7 +448,7 @@ try {
       await open('characters/jojo');
       await tab('其余设定').click();
       await wait();
-      // Named exception (admin audit R10): an empty 个人资料 shows no blank row, only its 「＋ 添加一项」 adder.
+      // An empty 个人资料 shows no blank row, only its 「＋ 添加一项」 adder.
       check(
         (await page.locator('.cn-fact').count()) === 0 &&
           (await page.locator('.cn-field button', { hasText: '添加一项' }).count()) >= 1,
@@ -520,7 +520,7 @@ try {
       await open(`characters/${people.lqy}`);
       const rowKinds: [string, string, string][] = [
         ['欢迎内容', '.wl-row', '欢迎内容'],
-        // admin audit (owner decision D1): the 说话方式 rows (.sl-row, .cn-pair) are not shown for a saved character any more (see
+        // The 说话方式 rows (.sl-row, .cn-pair) are not shown for a saved character (see
         // 说话档案); the same row control is still checked on the four lists below.
         ['经历', '.cn-card', '经历'],
         ['其余设定', '.cn-fact', '其余设定'],
@@ -547,8 +547,7 @@ try {
           `${w}: ${selector} rows have one handle and one × (${JSON.stringify(info.slice(0, 2))})`,
         );
       }
-      // admin audit (owner decision D1): Alt+↓ and its announcement were checked on 说话方式's rows, which a saved character no longer
-      // shows; the same handle (orderable rows) is checked on 其余设定 right below: a move, the announcement, the focus kept.
+      // A saved character shows no 说话方式 rows; the same handle (orderable rows) is checked on 其余设定 right below: a move, the announcement, the focus kept.
       // a repainted list keeps the keyboard: after Alt+↓ the handle still has the focus, so the row can be moved again; × lands on the next row
       await tab('其余设定').click();
       await wait(350);

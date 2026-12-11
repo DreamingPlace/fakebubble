@@ -11,7 +11,7 @@ export const ICON_PATHS = {
   sort: 'M8 5v14M5 8l3-3 3 3M16 19V5M13 16l3 3 3-3',
 } as const;
 
-/** admin audit (W11): 显示未上线 on the narrow rail, an eye with a stroke through it; 收起 is the open eye. */
+/** 显示未上线 on the narrow rail, an eye with a stroke through it; 收起 is the open eye. */
 export const RAIL_ICON_PATHS = {
   offline:
     'M3 3l18 18M10.6 6.1A9.7 9.7 0 0 1 12 6c5 0 9 6 9 6a16 16 0 0 1-2.6 3.2M6.6 6.6C4.4 8.1 3 12 3 12s4 6 9 6a8.6 8.6 0 0 0 4.4-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2',

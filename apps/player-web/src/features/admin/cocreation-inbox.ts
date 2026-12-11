@@ -156,7 +156,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   let loadingMore = false;
   /** Which answer's field the right-hand pane shows, and the adoption just saved (its link to 角色工作台). */
   let viewing: number | null = null;
-  /** Admin audit (I2, D2): the answers whose 「⋯」 row is open, the 已处理 folds that are open, and each answer's node (for its exit). */
+  /** The answers whose 「⋯」 row is open, the 已处理 folds that are open, and each answer's node (for its exit). */
   const moreOpen = new Set<string>();
   const openHandled = new Set<string>();
   const articles = new Map<number, HTMLElement>();
@@ -226,7 +226,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     hidden: true,
   });
   const clearSelected = h('button', { class: 'cc-clear-selected', text: '取消选择', attrs: { type: 'button' } });
-  // Admin audit (I1): 全选 is a bulk action, so it is in this bar, which shows once a card is ticked (not in the filter row).
+  // 全选 is a bulk action, so it is in this bar, which shows once a card is ticked (not in the filter row).
   const bulk = h(
     'div',
     { class: 'cc-bulk', attrs: { role: 'group', 'aria-label': '批量处理' }, hidden: true },
@@ -240,18 +240,18 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   const counts = h('span', { class: 'head-status cc-counts' });
   // Cards in a fixed grid, three to a row; the detail of the open card is a full-width row under ITS row.
   const list = h('ul', { class: 'cc-list', attrs: { 'aria-label': '共创列表' } });
-  // Admin audit (G2): the empty sentence shows only after a read that returned nothing; while reading, a skeleton (then 「还在读取…」
+  // The empty sentence shows only after a read that returned nothing; while reading, a skeleton (then 「还在读取…」
   // with 重试 after 8 s); after a failed read, its sentence with 重试 (ui/list-state.ts).
   const empty = h('p', { class: 'cc-empty', text: '还没有玩家的想法。', hidden: true });
   let loaded = false;
   const state = listState({ retry: () => reload(), rows: 3 });
   const pane = h('section', { class: 'cc-detail', attrs: { 'aria-live': 'polite' } });
-  // Admin audit (D2): 已处理 is a table of single items, newest handled first (a row opens in place); the cards are for what waits.
+  // 已处理 is a table of single items, newest handled first (a row opens in place); the cards are for what waits.
   const handledHost = h('div', { class: 'cc-handled', hidden: true });
   const listColumn = h(
     'div',
     { class: 'cc-list-column' },
-    // Admin audit (I1): two rows. The state of the notes (状态 · ★) with the search at the end, then who they are about (角色, 世界背景),
+    // Two rows. The state of the notes (状态 · ★) with the search at the end, then who they are about (角色, 世界背景),
     // with 显示未上线 as the last chip of that row: it widens the same choice.
     h(
       'div',
@@ -497,7 +497,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
         h(
           'span',
           { class: 'cc-chips' },
-          // Admin audit (I3): every closed card says its kind first (a character's cards, a 留言条, a relation note).
+          // Every closed card says its kind first (a character's cards, a 留言条, a relation note).
           item.kind === 'memo' || item.kind === 'pair'
             ? null
             : h('span', { class: 'cc-chip cc-chip-kind', text: '角色设定' }),
@@ -689,7 +689,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
       /* the next open of the note reads it again */
     }
   };
-  /** Admin audit (D2): a handled answer leaves the waiting ones with a short motion (none under reduced motion), then the card is read again. */
+  /** A handled answer leaves the waiting ones with a short motion (none under reduced motion), then the card is read again. */
   const leaveAnswer = async (ordinal: number) => {
     const ms = reducedMotion() ? 0 : (deps.leaveMs ?? 0);
     const node = articles.get(ordinal);
@@ -862,7 +862,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     if (deps.adoptPoints) {
       const show = (n: number | null) => {
         if (n === null) return;
-        // Admin audit (R16): 「积分 +N」, so it never reads like the button 采纳.
+        // 「积分 +N」, so it never reads like the button 采纳.
         points.textContent = `积分 +${n}`;
         points.hidden = false;
         hoverValue(points, '采用后玩家得到的积分，在积分发放里改');
@@ -1278,7 +1278,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
           const copy = h('button', { text: '复制', attrs: { type: 'button' }, class: 'cc-copy' });
           copy.addEventListener('click', () => {
             void copyText(plain(answer, character)).then(() => {
-              // Part 59: 复制 is a way of handling the item.
+              // 复制 is a way of handling the item.
               if (manage && answer.adoptedAt === null && !answer.handled && deps.api.markItem)
                 void deps.api.markItem(current.id, answer.ordinal, 'copied').then(
                   () => resync(current.id),
@@ -1297,14 +1297,14 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
           done.addEventListener('click', () => void markItem(current, answer.ordinal, 'handled'));
           unmark.disabled = !manage;
           unmark.addEventListener('click', () => void markItem(current, answer.ordinal, null));
-          // Admin audit (R16): this one puts the note into the draft box on the right to be rewritten first; 采纳 writes it as it is.
+          // This one puts the note into the draft box on the right to be rewritten first; 采纳 writes it as it is.
           const add = h('button', { text: '改写后加入草稿', attrs: { type: 'button' }, class: 'cc-adopt-open' });
-          // Part 24b-6, round 4: a note that is already adopted cannot be added again (the draft would carry it twice) until 取消采用.
+          // A note that is already adopted cannot be added again (the draft would carry it twice) until 取消采用.
           add.disabled = !manage || answer.adoptedAt !== null || inserted.has(`${current.id}:${answer.ordinal}`);
           // The page's busy pass re-enables every control it finds; an adopted note stays locked until 取消采用.
           add.dataset.locked = String(add.disabled);
           add.addEventListener('click', () => void insertNote(current, answer));
-          // Part 24c: a pair note goes to the cast draft as a story; a memo is for the team and has no adoption at all.
+          // A pair note goes to the cast draft as a story; a memo is for the team and has no adoption at all.
           const story = h('button', {
             text: '+ 加入关系与故事 →',
             attrs: { type: 'button' },
@@ -1313,7 +1313,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
           story.disabled = !manage || (deps.canEditCast ? !deps.canEditCast() : false) || answer.adoptedAt !== null;
           story.dataset.locked = String(story.disabled);
           story.addEventListener('click', () => void addStory(current, answer.ordinal));
-          // Part 37b: the same note into the 说话档案 (核心卡 + a field, or 说话样本 + a situation) through the shared adopt box.
+          // The same note into the 说话档案 (核心卡 + a field, or 说话样本 + a situation) through the shared adopt box.
           const profile = h('button', {
             text: '加入说话档案',
             attrs: { type: 'button' },
@@ -1326,7 +1326,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
               characterId: current.characterId,
               player: answer.kind === 'text' ? '' : answer.player,
               reply: answer.kind === 'text' ? answer.text : answer.replies.join('\n'),
-              // Admin audit (§15): the box opens right under this answer.
+              // The box opens right under this answer.
               anchor: profile.closest<HTMLElement>('.cc-answer'),
               opener: profile,
               onSaved: async () => {
@@ -1336,7 +1336,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
             });
           });
           const now = h('button', { text: '采纳', attrs: { type: 'button' }, class: 'admin-secondary cc-adopt-now' });
-          // Admin audit (R16): what 采纳 gives and where it is published is its tip (it was a grey 「采用 +20」 chip and a line).
+          // What 采纳 gives and where it is published is its tip, so the row stays one line.
           hoverValue(
             now,
             typeof adoptPoints === 'number'
@@ -1349,7 +1349,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
           const undo = h('button', { text: '取消采用', attrs: { type: 'button' }, class: 'cc-unadopt' });
           undo.disabled = !manage;
           undo.addEventListener('click', () => void unadopt(current, answer.ordinal));
-          // Admin audit (I2): per answer 采纳 · 不采纳 · 标为已处理 are in view; 复制, 改写后加入草稿 and 加入说话档案 open under 「⋯」 (in the
+          // Per answer 采纳 · 不采纳 · 标为已处理 are in view; 复制, 改写后加入草稿 and 加入说话档案 open under 「⋯」 (in the
           // card, not a menu over it). A relation note's main action is 加入关系与故事; a 留言条 has none.
           const editsHere = !(deps.canEditCharacter && !deps.canEditCharacter(current.characterId));
           const main =
@@ -1377,7 +1377,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
             class: 'admin-secondary cc-more',
             attrs: { type: 'button', 'aria-label': '更多：复制、改写后加入草稿、加入说话档案' },
           });
-          // the console's one disclosure pattern (Part 24b-7b): a chevron, then 「⋯」; aria-expanded follows the row under it
+          // the console's one disclosure pattern: a chevron, then 「⋯」; aria-expanded follows the row under it
           const moreState = disclosureButton(more, '⋯', moreOpen.has(moreKey));
           more.addEventListener('click', () => {
             moreRow.hidden = !moreRow.hidden;
@@ -1398,7 +1398,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
                         ? `${nameOf(current.characterId)}和${nameOf(current.partnerId ?? '')}之间的故事`
                         : dayPartOf(answer.cardId)
                           ? `${DAY_PROMPT.replaceAll('{name}', character)} · ${DAY_PART_LABELS[dayPartOf(answer.cardId)!]}`
-                          : // Part 39b: a theme answer shows its theme AND the exact question the player was shown.
+                          : // A theme answer shows its theme AND the exact question the player was shown.
                             cocreationTheme(answer.cardId)
                             ? `${cocreationTheme(answer.cardId)!.label} · ${answer.wording ?? cocreationPrompt(card!, character)}`
                             : card
@@ -1410,7 +1410,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
             h(
               'div',
               { class: 'cc-answer-actions' },
-              // Admin audit (D2): a handled answer shows what was done and its undo, not the actions it no longer takes.
+              // A handled answer shows what was done and its undo, not the actions it does not take.
               settled ? null : main,
               deps.api.markItem && current.kind !== 'pair' && answer.adoptedAt === null && !answer.handled
                 ? reject
@@ -1441,7 +1441,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
           { class: 'cc-group', attrs: { 'data-field': group.field } },
           h('h4', { text: group.label }),
           ...waiting.map(articleOf),
-          // Admin audit (D2): a handled answer leaves the waiting ones; it stays here in a closed fold (and in 已处理) to be undone.
+          // A handled answer leaves the waiting ones; it stays here in a closed fold (and in 已处理) to be undone.
           handledHere.length
             ? (() => {
                 const fold = h('details', { class: 'cc-handled-fold', attrs: { 'data-field': group.field } });
@@ -1462,7 +1462,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     );
 
     const relational = !!deps.relations && current.kind === 'pair';
-    // Admin audit (D2): how far the card is, in its header (the handled answers are in the fold at the foot of each group).
+    // How far the card is, in its header (the handled answers are in the fold at the foot of each group).
     const total = current.itemCount ?? current.answers.length;
     const handledNow = current.handledCount ?? current.answers.filter((a) => a.adoptedAt !== null).length;
     const progress =
@@ -1704,7 +1704,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
       if (entries.length === 0) return;
       try {
         const outcome = await adoptAnswers(entries);
-        // Admin audit (D2): one answer adopted leaves the waiting ones with the same short motion as 不采纳 / 标为已处理.
+        // One answer adopted leaves the waiting ones with the same short motion as 不采纳 / 标为已处理.
         if (entries.length === 1 && outcome.results.some((r) => r.ok)) await leaveAnswer(entries[0]!.ordinal);
         finishAdopt(outcome);
       } catch (caught) {
@@ -1745,7 +1745,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     renderList();
   });
 
-  // ---- admin audit (owner decision D2): 已处理 as single items, newest handled first; a row opens in place -------------------
+  // ---- 已处理 as single items, newest handled first; a row opens in place -------------------
   let handledRows: HandledEntry[] = [];
   let handledNext: HandledCursor | null = null;
   function handledMode() {

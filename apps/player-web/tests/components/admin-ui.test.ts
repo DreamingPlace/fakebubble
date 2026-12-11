@@ -129,9 +129,7 @@ test('toolbar reports every filter value after a change and runs its actions', (
   assert.deepEqual(bar.values(), { q: 'abc', state: 'on' });
 });
 
-// Merge note: main's Part 67 dead-code sweep deleted ui/split-pane.ts with its test; that removal is main's, kept as is.
-// Admin audit (docs/ADMIN_LAYOUT.md §15, named removal): ui/drawer.ts was deleted with its last user (网络梗's 添加词条 / 编辑 / 上传导入
-// open in the page now), so its own test went with it. The inline panel that replaces it there is tested here.
+// 网络梗's 添加词条 / 编辑 / 上传导入 open in the page, in an inline panel (no drawer).
 test('网络梗 inline panel: at the top of its host, or under a table row as a full-width row; one at a time; gone when closed', (t) => {
   const doc = installFakeDom(t);
   const host = doc.createElement('div');

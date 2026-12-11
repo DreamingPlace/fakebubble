@@ -30,7 +30,7 @@ export type XyState = {
   alert?: number | null;
   markers?: readonly XyMarker[];
   ariaLabel: string;
-  /** Admin audit (O1): the values are counts, so the gridlines are whole numbers (`integerAxis`). */
+  /** The values are counts, so the gridlines are whole numbers (`integerAxis`). */
   integer?: boolean;
   /**
    * Part 24b-6: the lines of the hover bubble of one bucket (its label first, then every value at full precision). Default: the

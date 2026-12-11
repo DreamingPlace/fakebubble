@@ -103,7 +103,7 @@ export const categoryOrderLabel = (category: string, n: number) => `${category}�
 export type PanelPlace = { after?: HTMLElement | null; opener?: HTMLElement | null };
 
 /**
- * Admin audit (docs/ADMIN_LAYOUT.md §15, no drawers): 添加词条, 编辑 and 上传导入 open IN the page, in the flow: after `place.after`
+ * 添加词条, 编辑 and 上传导入 open IN the page, in the flow: after `place.after`
  * (编辑: under its row, as a row of the table that spans every column), else at the top of `host` (添加词条 above the list, 上传导入
  * under the title). Only one is open at a time; its nodes leave the page on close, so a closed page leaves nothing hidden behind.
  */

@@ -65,7 +65,7 @@ export function evalSetEditor(parent: HTMLElement, host: Host) {
   let sets: EvalSet[] = [];
   let current: EvalSet | null = null;
   const list = h('div', { class: 'pw-eval-list' });
-  // Admin audit (rule T, placeholders): the name is a one-line name; the inputs grow with their lines up to ten, then scroll inside;
+  // The name is a one-line name; the inputs grow with their lines up to ten, then scroll inside;
   // the placeholders are examples (the format, 「输入 || 期望」, is the example itself).
   const name = h('input', {
     attrs: {

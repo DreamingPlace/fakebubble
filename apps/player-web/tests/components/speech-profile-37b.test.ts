@@ -91,7 +91,7 @@ test('⭐ is on a character line that was written, opens the adopt box with the 
   );
   lines[1]!.querySelector('.review-star')!.click();
   lines[3]!.querySelector('.review-star')!.click();
-  // Admin audit (§15, named exception): the input also carries where the box opens (anchor, opener); those are compared apart.
+  // The input also carries where the box opens (anchor, opener); those are compared apart.
   assert.equal((got[0] as { opener?: unknown }).opener, lines[1]!.querySelector('.review-star'));
   assert.equal((got[0] as { anchor?: unknown }).anchor, lines[1]);
   assert.deepEqual(
@@ -141,12 +141,11 @@ const snapshotOf = (settings: Record<string, unknown>): CharacterDetail => ({
   previewAvailable: false,
 });
 
-// admin audit (owner decision D1): 说话档案 no longer saves by itself — every change is an unsaved edit of the workbench page, and the
+// 说话档案 does not save by itself — every change is an unsaved edit of the workbench page, and the
 // workbench's one 保存草稿 calls `apply(template)`, which returns the template with this panel's settings (or null when it may not be
-// saved yet). The tests below that clicked a section save or watched an immediate save now read `apply`'s result instead; what they
-// assert about the settings written (only the panel's keys, the sample taken out, the situation moved, the 300-character limit, the
-// independence check: blocked / asked twice / saved) is unchanged. The read-only test follows `canEdit` (the form beside no longer locks
-// it: both are saved together).
+// saved yet). The tests below read `apply`'s result: the settings written (only the panel's keys, the sample taken out, the situation
+// moved, the 300-character limit, the independence check: blocked / asked twice / saved). The read-only test follows `canEdit` (the
+// form beside does not lock it: both are saved together).
 function panelOf(
   t: test.TestContext,
   settings: Record<string, unknown>,

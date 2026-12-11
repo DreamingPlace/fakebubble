@@ -37,8 +37,8 @@ import { statsExtrasExist, statsTablesExist, statsUtcDay, statsUtcHour } from '.
 /**
  * 玩家统计 and 消耗表 (Part 22c): reads of the counters the triggers and the write sites keep (web_stats_daily, web_daily_active
  * counted never listed) and of web_provider_usage. Nothing here reads web_operations, web_points_events or any other table the
- * purge deletes from, so a past day never changes when a player is purged. Counts only. Admin audit (owner decision D3), the two
- * named exceptions: 总览's 1小时 (readLastHour, web_operations) and 消耗表's short ranges (readSpendRecent, web_provider_attempts)
+ * purge deletes from, so a past day never changes when a player is purged. Counts only. Two reads are the exception:
+ * 总览's 1小时 (readLastHour, web_operations) and 消耗表's short ranges (readSpendRecent, web_provider_attempts)
  * read the live rows of the last hours, where a purge can take a deleted player's calls out.
  */
 type Store = Pick<BusinessStore, 'get' | 'all'>;
@@ -427,7 +427,7 @@ export function readChart(store: Store, now: number, metric: ChartMetric, range:
 }
 
 /**
- * 总览's 1小时 (admin audit, owner decision D3): twelve 5-minute buckets, the current one last, read live from web_operations by the
+ * 总览's 1小时: twelve 5-minute buckets, the current one last, read live from web_operations by the
  * admission time (the same time the hourly counters use). Replies = published replies; chat users = distinct players per bucket, per
  * character and in total. Read-only, counts and character names only. A player purged inside the hour is not counted here (the
  * counters behind every other range are unaffected); the owner accepted that.
@@ -558,7 +558,7 @@ export function parseRecentRange(value: unknown): SpendRecentRange {
 }
 
 /**
- * 消耗表's short ranges (admin audit, owner decision D3): the settled provider calls of the window, by the time they settled (the
+ * 消耗表's short ranges: the settled provider calls of the window, by the time they settled (the
  * time web_stats_spend counts them by), split by the user type frozen at admission ('unknown' = 未归类) and by text / voice, and
  * added up per provider / model / stage. Read-only; money and counts only. A purge can take a deleted player's calls out of this
  * window (the daily counters keep them); the owner accepted that.

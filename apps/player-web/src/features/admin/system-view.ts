@@ -30,7 +30,7 @@ const BUCKETS = { '<1d': '不到 1 天', '1-7d': '1–7 天', '7-30d': '7–30 �
 /** A value meant for a developer (a step, an error type): kept as it is, in the mono style. */
 const dev = (text: string) => h('span', { class: 'admin-dev is-mono', text });
 const STAGES: Record<string, string> = { draft: '草稿', review: '审核', speech: '语音' };
-/** Round 3: the provider and the stage in plain words (DeepSeek / 模型 / 草稿); the raw `provider / model / phase` is on hover. */
+/** The provider and the stage in plain words (DeepSeek / 模型 / 草稿); the raw `provider / model / phase` is on hover. */
 const priceLabel = (row: { provider: string; model: string; phase: string }) =>
   hoverValue(
     h('span', { text: `${providerName(row.provider)} / ${row.model} / ${STAGES[row.phase] ?? row.phase}` }),
@@ -330,7 +330,7 @@ export function systemView(
         '预算',
         // A state of the page (the budget service cannot be read now), so it is announced as a status, not a hint.
         h('p', { class: 'admin-hint', attrs: { role: 'status' } }, budgetSentence(v.budget.error)),
-        // Round 3: the sentence on its own line, then the actions in a fixed place: 重试 first, 复制代码 (when there is a code) after it
+        // The sentence on its own line, then the actions in a fixed place: 重试 first, 复制代码 (when there is a code) after it
         h('div', { class: 'sys-actions' }, retryButton(), ...(v.budget.error ? [copyCodeButton(v.budget.error)] : [])),
       );
     const rows = v.budget.rows;
@@ -432,7 +432,7 @@ export function systemView(
 
   function paint(v: SystemStatusView) {
     const flags = v.flags;
-    // Round 3: the header agrees with the cards below it (an unreadable budget and the 清理 card's failures count too)
+    // The header agrees with the cards below it (an unreadable budget and the 清理 card's failures count too)
     const failing = Math.max(v.warnings.retentionFailing, v.retention?.failing ?? 0);
     const note =
       [!v.budget.available ? '暂时读不到预算服务' : null, warningLine({ ...v.warnings, retentionFailing: failing })]

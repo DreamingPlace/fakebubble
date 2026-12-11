@@ -61,7 +61,7 @@ try {
     await page.reload();
     await page.getByText('预演', { exact: true }).first().click();
     if (width >= 1280) {
-      // Named exception (admin audit, phase 5): 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+      // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
       await page.locator(`.pw-split .pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
       await wait(1000);
     } else {
@@ -69,14 +69,14 @@ try {
       await wait(1000);
       await page.locator('[data-pw-rehearsal]').click();
     }
-    // Named exception (admin audit, phase 5): 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+    // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
     await page.locator(`${REHEARSAL_READY}`).first().waitFor({ timeout: 10_000 });
     await wait(700);
     await pickRehearsal(page, '日常闲聊');
     const v8 = page.locator('.rh-toggle[data-model="deepseek-v8"]');
     if ((await v8.getAttribute('aria-pressed')) !== 'true') await v8.click();
     await wait(800);
-    // Named exception (admin audit, phase 5): 评估说话方式 is a checkbox (its label carries the tip), not a toggle button.
+    // 评估说话方式 is a checkbox (its label carries the tip), not a toggle button.
     const styleToggle = page.locator('.rh-opts label.rh-opt', { hasText: '评估说话方式' });
     const styleBox = styleToggle.locator('input[data-opt="style"]');
     check(!(await styleBox.isChecked()), `${at}: 评估说话方式 is off at first`);

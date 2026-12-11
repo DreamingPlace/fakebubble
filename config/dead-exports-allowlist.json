@@ -118,7 +118,7 @@
       "file": "packages/contracts/speech-profile.ts",
       "names": ["deleteSample", "moveSample"],
       "part": "68",
-      "reason": "Admin audit (D1): 说话档案 now edits samples on the page and writes the list once at 保存草稿; these one-step contract helpers stay, with their tests, as the reference for what a removal and a move do to dialogueExamples."
+      "reason": "说话档案 edits samples on the page and writes the list once at 保存草稿; these one-step contract helpers stay, with their tests, as the reference for what a removal and a move do to dialogueExamples."
     },
     {
       "file": "apps/server/cloudflare/web-executor.ts",

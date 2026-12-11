@@ -68,7 +68,7 @@ const isPast = (value: unknown) =>
   );
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** A one-line value (a title): a single-line input as wide as its limit says, wider when the text is. */
-// admin audit (ADMIN_COPY rule 6, rule T): the placeholder is an example (or nothing), never the label again; a title or a name is a
+// The placeholder is an example (or nothing), never the label again; a title or a name is a
 // one-line field with its limit.
 const input = (value: string, label: string, onEdit: () => void, limit: number, extra = '', example = '') => {
   const node = h('input', {
@@ -428,7 +428,7 @@ function facts(original: Record<string, string> | undefined, onEdit: () => void)
     blank.add(row);
     return row;
   };
-  // admin audit (R10): an empty 个人资料 is its 「＋ 添加一项」 row, not an empty pair of boxes.
+  // An empty 个人资料 is its 「＋ 添加一项」 row, not an empty pair of boxes.
   const kept = () => rows.filter((row) => !(blank.has(row) && row.label.trim() === '' && row.value.trim() === ''));
   const list = h('div', { class: 'cn-facts', attrs: { role: 'list' } });
   const live = liveRegion();
@@ -528,7 +528,7 @@ function boundaries(original: Record<string, string> | undefined, onEdit: () => 
   const label = KEY_LABEL[BOUNDARIES_KEY]!;
   const box = h('div', { class: 'cn-field cn-wide' }, h('span', { class: 'cn-label', text: label }));
   const texts = new Map<string, HTMLTextAreaElement>();
-  // admin audit (R10): an item with no text is a 「＋ name」 row; it opens into its box when clicked (and stays open).
+  // An item with no text is a 「＋ name」 row; it opens into its box when clicked (and stays open).
   const adds = h('div', { class: 'cn-adds' });
   for (const name of BOUNDARY_LABELS) {
     const text = area(original?.[name] ?? '', name, onEdit, 'para', true);
@@ -569,7 +569,7 @@ export function canonEditors(
   settings: Settings,
   onEdit: () => void,
   /**
-   * admin audit (W4): keys another section edits (说话档案's on a saved character). They are kept as they are when the form is read
+   * Keys another section edits (说话档案's on a saved character). They are kept as they are when the form is read
    * and are not shown in the JSON box; that section writes them.
    */
   elsewhere: readonly string[] = [],
@@ -602,7 +602,7 @@ export function canonEditors(
     pieces.set(PAST_KEY, piece);
     pastPane.append(piece.node);
   }
-  // admin audit (W4): 兴趣 has its own list (one row per topic) instead of living in the JSON box.
+  // 兴趣 has its own list (one row per topic) instead of living in the JSON box.
   if (settings.interests === undefined || typeof settings.interests === 'string' || isStrings(settings.interests)) {
     const piece = textOrRows('interests', settings.interests, onEdit);
     pieces.set('interests', piece);

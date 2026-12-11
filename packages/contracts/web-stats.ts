@@ -91,7 +91,7 @@ export type CostsView = {
 export type OverviewStats = {
   yesterday: { day: string; signups: number; active: number; replies: number };
   monthListCostRmbFen: number;
-  /** Admin audit: the same month in USD micros, the headline (¥ under it); absent from an older server. */
+  /** The same month in USD micros, the headline (¥ under it); absent from an older server. */
   monthListCostMicros?: number;
 };
 
@@ -104,7 +104,7 @@ export type StatsUserType = (typeof STATS_USER_TYPES)[number];
 
 /**
  * 总览 chart: what is counted and over what window. 12h / 24h / 48h are hourly (the last UTC hours, from the hourly counters kept 48
- * hours); 7d to 90d are daily. Admin audit (owner decision D3): 1h is twelve 5-minute buckets read live from the replies themselves,
+ * hours); 7d to 90d are daily. 1h is twelve 5-minute buckets read live from the replies themselves,
  * so a player deleted within the hour is not in it (the counters never forget; this window can).
  */
 export const CHART_METRICS = ['replies', 'chat_users'] as const;
@@ -137,7 +137,7 @@ export type ChartView = {
 };
 
 /**
- * 消耗表's short ranges (admin audit, owner decision D3): what the ledger charged in the last hour (twelve 5-minute buckets) or the
+ * 消耗表's short ranges: what the ledger charged in the last hour (twelve 5-minute buckets) or the
  * last 12 / 24 / 48 UTC hours, read from the settled provider calls. `days` has the SpendDay shape with the bucket in `day`
  * ('YYYY-MM-DDTHH:MM' or 'YYYY-MM-DDTHH'), newest first. `models`: the same calls added up per provider / model / stage.
  */

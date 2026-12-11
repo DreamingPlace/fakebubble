@@ -876,7 +876,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     status: (text: string) => {
       if (!disposed) status.textContent = text;
     },
-    // admin audit (D1): 说话档案's 删除 / 移到 say so with 撤销 (the console's toasts, made further down)
+    // 说话档案's 删除 / 移到 say so with 撤销 (the console's toasts, made further down)
     toast: (text: string, tone?: 'ok' | 'info' | 'warn' | 'danger', action?: { label: string; run: () => void }) => {
       if (!disposed) toasts.show(text, tone ?? 'info', action);
     },
@@ -1263,7 +1263,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     newRequestId: () => globalThis.crypto.randomUUID(),
     disposed: () => disposed,
   });
-  // Admin audit (phase 5): 审核对比 is a section of 模型与价格 now (it was in 预演).
+  // 审核对比 compares review models, not a character, so it is a section of 模型与价格.
   const compare = port.previews?.reviewCompare
     ? reviewCompareSection({
         api: port.previews.reviewCompare,

@@ -201,8 +201,8 @@ try {
       (await page.locator('#admin-overview [aria-label="统计维度"]').count()) === 0,
       `${size}: the 统计表 still has its own switch`,
     );
-    // Admin audit (D3, named exception): the hours are 1 / 12 / 24 / 48 小时 (24H is 「24小时」); 1小时 and 24小时 stand for them here.
-    // 饼图 is gone (owner decision): the kinds are 折线 / 柱状, and the pie rule below keeps only its 占比 half.
+    // The hours are 1 / 12 / 24 / 48 小时 (24H is 「24小时」); 1小时 and 24小时 stand for them here.
+    // There is no 饼图: the kinds are 折线 / 柱状, and the pie rule below keeps only its 占比 half.
     const hours = (span: string) => span.endsWith('小时');
     for (const span of ['7天', '30天', '90天', '24小时', '1小时']) {
       await press('时间范围', span);
@@ -244,7 +244,7 @@ try {
           );
           for (const kind of ['折线', '柱状']) {
             if (kind === '折线' && metric === '聊天人数' && split === '按角色') {
-              // Round 2: the 聊天人数 table has no 占比 (a player is in every character they chatted with).
+              // The 聊天人数 table has no 占比 (a player is in every character they chatted with).
               const heads = await page.$$eval(
                 '#admin-overview [aria-label="玩家统计（按角色，聊天人数）"] .ot-head .ot-cell',
                 (n: Element[]) => n.map((c) => c.textContent ?? ''),

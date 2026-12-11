@@ -97,7 +97,7 @@ export async function run24b6cChecks(ctx: Ctx) {
     // ============================== A. 管理员与权限: the options when adding ==============================
     await open('members');
     await sideways(`管理员与权限 ${at}`);
-    // Named exception (admin audit, phase 10): the list comes first and the add form is folded under 新管理员 below it.
+    // The list comes first and the add form is folded under 新管理员 below it.
     // Closed, the open person's 保存权限 is the one solid button; opening the form closes the person.
     check(
       (await page.locator('#admin-member-issue').isHidden()) &&
@@ -315,7 +315,7 @@ export async function run24b6cChecks(ctx: Ctx) {
     const text1 = `单条 ${width} 你好`;
     await input.fill(text1);
     const idle = ((await send.innerText()) as string).replace(/\s+/g, ' ');
-    // Named exception (admin audit, phase 5): the send button says 发送 (预演 is the tab's name).
+    // The send button says 发送 (预演 is the tab's name).
     check(idle === '发送 1 条 · 2 次付费调用', `预演 ${at}: the idle button reads "${idle}"`);
     const startedBefore = calls(/review-start/).length;
     await send.click();
@@ -720,7 +720,7 @@ export async function run24b6cChecks(ctx: Ctx) {
     );
 
     // 审核对比 asks on its own button (and starts nothing on the first click).
-    // Named exception (admin audit, phase 5): 审核对比 compares the review models, so it is a section of 模型与价格 now, not of 预演.
+    // 审核对比 compares the review models, so it is a section of 模型与价格, not of 预演.
     await open('models');
     await page.locator('.pw-review-section summary').click();
     await page

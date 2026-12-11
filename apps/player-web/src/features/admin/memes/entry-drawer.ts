@@ -22,7 +22,7 @@ type Hooks = {
 };
 
 /**
- * 添加 / 编辑 an entry, in the page (admin audit §15): 添加 above the list, 编辑 under its row. Add: term (≤ 40), meaning (≤ 200), category (the five), year (optional); the entry starts ON.
+ * 添加 / 编辑 an entry, in the page (§15): 添加 above the list, 编辑 under its row. Add: term (≤ 40), meaning (≤ 200), category (the five), year (optional); the entry starts ON.
  * Edit: the meaning and the category of ANY entry; a shipped entry keeps its shipped text behind the edit (恢复原文 puts it back).
  * A duplicate term is refused with a link to the entry that is already there. No explanation lines: hover tips only.
  */
@@ -59,7 +59,7 @@ export function entryDrawer(parent: HTMLElement, deps: MemesDeps, hooks: Hooks) 
       term.value = entry.term;
       term.readOnly = true;
     }
-    // Admin audit (rule T): 释义 grows to 10 lines, then scrolls inside.
+    // 释义 grows to 10 lines, then scrolls inside.
     const meaning = growBox(h('textarea', { attrs: { 'aria-label': '释义' } }), 'para');
     meaning.value = entry?.meaning ?? '';
     const category = categorySelect(entry?.category ?? null, '分类');

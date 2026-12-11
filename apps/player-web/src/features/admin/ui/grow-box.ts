@@ -3,7 +3,7 @@
  *   'one'  — ONE sentence (欢迎词, 一句话描述, 情境, 玩家说 …): starts at one line, grows as the text wraps, never shows an empty
  *            second line, no resize handle. A line break cannot be typed or pasted (a sentence has none) unless `multiline`.
  *   'para' — a paragraph (人设, 经历 text, JSON): starts at four lines and grows with the text.
- * The height is the text's own (scrollHeight) up to 10 lines (admin audit, rule T), then the box scrolls inside itself, so nothing is cut
+ * The height is the text's own (scrollHeight) up to 10 lines (rule T), then the box scrolls inside itself, so nothing is cut
  * and nothing is left empty. It follows the box's
  * width too (a ResizeObserver): a box that was hidden (another tab) fits the moment it is shown. CSS: `.gb` in the admin shell.
  */
@@ -14,7 +14,7 @@ type Options = { multiline?: boolean };
 const frame = (work: () => void) =>
   typeof requestAnimationFrame === 'function' ? requestAnimationFrame(work) : setTimeout(work, 0);
 
-/** Admin audit, rule T (docs/ADMIN_LAYOUT.md §13): a box grows with its text up to this many visible lines, then scrolls inside itself. */
+/** A box grows with its text up to this many visible lines, then scrolls inside itself. */
 export const GROW_MAX_LINES = 10;
 
 /**

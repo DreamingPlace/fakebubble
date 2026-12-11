@@ -19,7 +19,7 @@ import { T0, tiersFixture } from '../fixtures/invite-tiers.ts';
 import { modelFixture, NOW, type FetchCall } from '../fixtures/model-choice.ts';
 
 /**
- * Admin audit, owner decision D3: 总览 and 消耗表 offer 1小时 · 12小时 · 24小时 · 48小时 · 7天 · 30天 · 90天. 12 / 24 / 48 hours read
+ * 总览 and 消耗表 offer 1小时 · 12小时 · 24小时 · 48小时 · 7天 · 30天 · 90天. 12 / 24 / 48 hours read
  * the hourly counters; 1小时 (twelve 5-minute buckets) and 消耗表's short ranges read the live rows of the window. Read-only, counts
  * and money only.
  */

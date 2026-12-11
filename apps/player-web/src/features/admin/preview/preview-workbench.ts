@@ -225,11 +225,11 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     attrs: { role: 'region', 'aria-label': '预演结果', 'aria-live': 'polite' },
   });
   const empty = h('p', { class: 'pw-empty', text: '还没有预演。' });
-  // Admin audit (phase 5): 审核对比 compares the review models, not this character, so it lives on 模型与价格 (reviewCompareSection).
+  // 审核对比 compares the review models, not this character, so it lives on 模型与价格 (reviewCompareSection).
   // Part 35: 多轮预演 opens its own wide panel (a script on up to three models, side by side).
   const rehearsalApi = host.api.rehearsal;
-  // Part 31b: the 预演 tab is two halves, 单次预演 and 多轮预演, side by side. Admin audit (phase 5): at every width the console supports
-  // (there is no drawer under 1280 px any more), and each half has its title.
+  // The 预演 tab is two halves, 单次预演 and 多轮预演, side by side. At every width the console supports
+  // (there is no drawer at any width), and each half has its title.
   const split = !!rehearsalApi;
   const rehearsalHalf = split
     ? h(
@@ -271,7 +271,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
           : {}),
       })
     : null;
-  // Part 31: the owner's 整理预演 bar (only when the host can delete; for anyone else the page is exactly as before). With both halves it
+  // The owner's 整理预演 bar (only when the host can delete; for anyone else the page is exactly as before). With both halves it
   // sits on the tab's own row above them, once.
   const manageHost = host.owner && host.confirm ? h('div', { class: 'pw-manage' }) : null;
   const page = h(

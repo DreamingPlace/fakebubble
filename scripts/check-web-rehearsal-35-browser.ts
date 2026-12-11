@@ -64,8 +64,8 @@ try {
     await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
     await page.reload();
     await page.getByText('预演', { exact: true }).first().click();
-    // Part 31b (named exception): from 1280 px 多轮预演 is the second half of the 预演 tab (no button, no drawer).
-    // Named exception (admin audit, phase 5): below 1280 px the two halves are in the page too (no drawer, rule: no drawers), so every
+    // From 1280 px 多轮预演 is the second half of the 预演 tab (no button, no drawer).
+    // Below 1280 px the two halves are in the page too (no drawer, rule: no drawers), so every
     // width has both halves; and 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
     const split = true;
     await page.locator(`.pw-split .pw-half-rehearsal ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
@@ -89,7 +89,7 @@ try {
       check((await page.locator('[data-pw-rehearsal]').count()) === 0, `${at}: no 多轮预演 button beside the halves`);
       await shot(`preview-split-${at}`);
     }
-    // Named exception (admin audit, phase 5): 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+    // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
     await page.locator(`${REHEARSAL_READY}`).first().waitFor({ timeout: 10_000 });
     await wait(900);
 
@@ -191,7 +191,7 @@ try {
     await pickRehearsal(page, '梗与故事');
     await wait(700);
     check(
-      // Named exception (admin audit, phase 5): 带关系与故事 is a checkbox, not a toggle button.
+      // 带关系与故事 is a checkbox, not a toggle button.
       await page.locator('.rh-opts input[data-opt="cast"]').isChecked(),
       `${at}: 带关系与故事 is on for 梗与故事`,
     );
@@ -246,7 +246,7 @@ try {
   await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
   await page.reload();
   await page.getByText('预演', { exact: true }).first().click();
-  // Named exception (admin audit, phase 5): 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+  // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
   await page.locator(`.pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
   await pickRehearsal(page, '日常闲聊');
   const live = page.locator('.pw-half-rehearsal [data-pw-send="rehearsal"]');
@@ -277,7 +277,7 @@ try {
   await page.locator('.wb-card textarea:visible').first().fill('改了一点点（没保存）');
   await wait(600);
   await page.getByText('预演', { exact: true }).first().click();
-  // Named exception (admin audit, phase 5): 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+  // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
   await page.locator(`.pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
   await pickRehearsal(page, '日常闲聊');
   await wait(700);

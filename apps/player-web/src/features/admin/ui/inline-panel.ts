@@ -1,7 +1,7 @@
 import { h } from '../../cocreation/h.ts';
 
 /**
- * Admin audit (docs/ADMIN_LAYOUT.md §15): what used to open in a drawer or a centred dialog opens IN the page, in the flow, under the
+ * A panel that opens IN the page (ADMIN_LAYOUT §15: no drawers, no centred dialogs), in the flow, under the
  * control that opened it. Its height and opacity animate (`--ad-t-open`; nothing under reduced motion), Escape closes it, and focus goes
  * back to the opener. The opener carries `aria-expanded` and `aria-controls`. A panel may hold one solid primary of its own (§1).
  */

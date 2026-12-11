@@ -65,7 +65,7 @@ export function unknownCallsPanel(deps: {
         text: '已按账单核对',
         attrs: { type: 'button', 'data-code': call.code },
       });
-      // Round 3: the amount and the confirm open in a row below the call, so the table fits its card at 1280.
+      // The amount and the confirm open in a row below the call, so the table fits its card at 1280.
       const confirmHost = h('div', { class: 'sys-confirm' });
       const openRow = h(
         'tr',

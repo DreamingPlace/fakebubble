@@ -60,7 +60,7 @@ export function welcomeList(initial: readonly WelcomeLine[], onChange: () => voi
   message.setAttribute?.('role', 'status');
   foot.append(total, evenBtn, addBtn);
   const live = liveRegion();
-  // admin audit: one header over aligned rows (the words, then 出现概率), instead of a card per line.
+  // One header over aligned rows (the words, then 出现概率), instead of a card per line.
   const head = node('div', 'wl-head');
   head.setAttribute?.('aria-hidden', 'true');
   head.append(

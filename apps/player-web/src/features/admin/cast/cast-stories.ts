@@ -138,7 +138,7 @@ export function groupsPanel(host: HTMLElement, ctx: CastCtx, state: StoryState) 
       onToggle: (key) => {
         state.group = key;
       },
-      // admin audit (phase 6): a row is one line: name, members, stories. 背景 (a paragraph) is in the row's detail, where it is edited.
+      // A row is one line: name, members, stories. 背景 (a paragraph) is in the row's detail, where it is edited.
       columns: [
         { key: 'name', label: '组合', width: '140px', cell: (g) => h('b', { text: g.name || '（未命名）' }) },
         {

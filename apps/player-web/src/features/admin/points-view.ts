@@ -135,7 +135,7 @@ export function pointsView(
       'aria-label': '点数（1–10000）',
     },
   });
-  // Admin audit, rule T: a note is a sentence, so it is a box that grows with its text (one line to start).
+  // A note is a sentence, so it is a box that grows with its text (one line to start).
   const note = growBox(
     h('textarea', {
       attrs: {

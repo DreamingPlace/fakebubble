@@ -74,7 +74,7 @@ export type InboxFilter = {
 export type InboxCursor = { createdAt: number; id: string };
 
 /**
- * Admin audit (owner decision D2): one handled ITEM of 已处理, newest handled first. `how` is the handling: 采纳, 不采纳, 复制,
+ * One handled ITEM of 已处理, newest handled first. `how` is the handling: 采纳, 不采纳, 复制,
  * 标为已处理, or 'processed' (the whole card was set to 已处理, which marks none of its items). A world-background suggestion
  * (`source` 'worldbg') is one item with no character.
  */
@@ -209,7 +209,7 @@ export class CocreationAdminClient {
       ...(r.handledCount === undefined ? {} : { handledCount: count(r.handledCount) }),
     };
   }
-  /** Admin audit (D2): 已处理 as single items, newest handled first, paged (read-only). */
+  /** 已处理 as single items, newest handled first, paged (read-only). */
   async handled(before: HandledCursor | null): Promise<{ items: HandledEntry[]; next: HandledCursor | null }> {
     const r = object(await this.request('handled', { before }));
     const next = r.next === null ? null : object(r.next);

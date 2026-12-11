@@ -155,7 +155,7 @@ test('24b-7b r2 其余设定: a shape the editors do not know stays in the JSON 
   assert.deepEqual(JSON.parse(editors.rest), odd, 'all three keys wait in the JSON box');
   assert.deepEqual(editors.assemble(editors.rest), odd);
   const empty = canonEditors({} as never, () => {});
-  // admin audit (R10): an empty list or box is its 「＋ …」 row — no empty pair of boxes, and the four boundary boxes wait (hidden)
+  // An empty list or box is its 「＋ …」 row — no empty pair of boxes, and the four boundary boxes wait (hidden)
   // behind 「＋ name」 until one is opened.
   assert.equal(all(empty.other, '.cn-fact').length, 0, 'no empty row: 「＋ 添加一项」 is the row');
   assert.ok(all(empty.other, '.cn-add').some((n) => (n as FakeElement).textContent === '＋ 添加一项'));
@@ -200,7 +200,7 @@ test('24b-7b r2 every row list uses the shared controls: one drag handle and one
   }
 });
 
-test('admin audit rule T: a growing box stops at 10 lines and then scrolls inside itself', async (t) => {
+test('rule T: a growing box stops at 10 lines and then scrolls inside itself', async (t) => {
   installFakeDom(t);
   const { fitBox, GROW_MAX_LINES } = await import('../../src/features/admin/ui/grow-box.ts');
   assert.equal(GROW_MAX_LINES, 10);

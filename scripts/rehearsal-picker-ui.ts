@@ -1,12 +1,12 @@
 /**
- * Admin audit (phase 5): 多轮预演 chooses its script with two menus, 测试集 (`select.rh-group`) then 题目 (`select.rh-topic`), instead
+ * 多轮预演 chooses its script with two menus, 测试集 (`select.rh-group`) then 题目 (`select.rh-topic`), instead
  * of a rail of buttons (`.rh-rail .rh-pick`). The browser checks that clicked a rail button pick the same script here, by the name the
  * button showed (a 题目 reads 「名字 · 16 轮」; its name is 「名字」; 「梗与故事」 is a 测试集 of its own; 「＋ 新脚本」 is under 我的脚本).
  */
 // biome-ignore lint/suspicious/noExplicitAny: a Playwright page or frame, as every check script uses it
 type PageLike = any;
 
-/** The selector a check waits for before it uses 多轮预演 (it was `.rh-rail .rh-pick`). */
+/** The selector a check waits for before it uses 多轮预演. */
 export const REHEARSAL_READY = 'select.rh-group';
 
 const nameOf = (text: string) => text.trim().replace(/ · \d+ 轮$/, '');

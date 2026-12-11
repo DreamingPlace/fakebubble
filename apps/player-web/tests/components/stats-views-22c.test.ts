@@ -109,7 +109,7 @@ test('消耗表: the month is in USD with the RMB figure (the rate is its toolti
       .querySelectorAll('.ot-row')
       .map((r) => r.querySelectorAll('.ot-cell').map((c) => c.textContent));
   const models = grid('消耗表（按模型合计）');
-  // Admin audit (named exception): providers are named as the rest of the console names them (Fish, DeepSeek), and 账本扣 reads
+  // Providers are named as the rest of the console names them (Fish, DeepSeek), and 账本扣 reads
   // 「实际扣费」. Same rows, same amounts.
   assert.deepEqual(
     models.map((r) => r[0]),

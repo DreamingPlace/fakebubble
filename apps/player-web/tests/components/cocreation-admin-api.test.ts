@@ -102,7 +102,7 @@ test('the detail is parsed strictly: unknown fields, statuses and kinds are prot
     await assert.rejects(client(() => bad).api.detail('s1'), /ADMIN_COCREATION_PROTOCOL_INVALID/);
 });
 
-// ---- admin audit (D2): 已处理 as single items, newest first -----------------------------------------------------------------
+// ---- 已处理 as single items, newest first -----------------------------------------------------------------
 test('handled() sends its cursor and parses each item strictly', async () => {
   const note = {
     source: 'note',

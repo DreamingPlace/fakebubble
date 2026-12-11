@@ -47,7 +47,7 @@ function toBase64(bytes: ArrayBuffer) {
  * term exists shows the current entry and the new version side by side; a row whose term the owner deleted says 曾删除.
  */
 export function importDrawer(parent: HTMLElement, deps: MemesDeps, hooks: Hooks) {
-  // Admin audit (§15): a section under the page title while importing (it was a wide drawer).
+  // A section under the page title while importing (no drawer, ADMIN_LAYOUT §15).
   const panel = lazyPanel(parent, 'mm-import-panel', true);
   const ids = requestIds(deps.newRequestId);
   let upload: MemeUploadPayload | null = null;
@@ -55,7 +55,7 @@ export function importDrawer(parent: HTMLElement, deps: MemesDeps, hooks: Hooks)
   let busy = false;
 
   const file = h('input', { attrs: { type: 'file', accept: '.csv,.xlsx,text/csv', 'aria-label': '选择文件' } });
-  // Admin audit (rule T): the pasted rows grow to 10 lines, then scroll inside.
+  // The pasted rows grow to 10 lines, then scroll inside.
   const paste = growBox(
     h('textarea', {
       attrs: { 'aria-label': '粘贴多行', placeholder: '词\t释义\t分类\n松弛感\t遇事不慌的状态\t心情' },

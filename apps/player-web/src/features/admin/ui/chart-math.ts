@@ -30,7 +30,7 @@ export function axisTicks(top: number): number[] {
 }
 
 /**
- * Admin audit (O1): the axis of a count (replies, people) has whole-number gridlines only: four spans of a whole, nice step (1, 2, 2.5, 5 × 10ⁿ),
+ * The axis of a count (replies, people) has whole-number gridlines only: four spans of a whole, nice step (1, 2, 2.5, 5 × 10ⁿ),
  * so a quiet day reads 0 1 2 3 4, never 0.25 0.5 0.75. The top is at least 4.
  */
 export function integerAxis(peak: number): { top: number; ticks: number[] } {

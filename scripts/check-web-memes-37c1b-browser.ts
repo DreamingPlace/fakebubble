@@ -46,7 +46,7 @@ try {
   const root = '#admin-memes';
   const rows = `${root} [data-mm-panel="library"] .admin-table-region:not([hidden]) tbody tr`;
   const head = async () => (await page.locator(`${root} .head-status`).innerText()).replace(/\s+/g, ' ');
-  // Admin audit (§15, named exception): 添加词条, 编辑 and 上传导入 open in the page as inline panels (they were drawers).
+  // 添加词条, 编辑 and 上传导入 open in the page as inline panels (they were drawers).
   const drawer = '.mm-inline:not([hidden])';
   const entryRow = (term: string) =>
     page
@@ -430,7 +430,7 @@ try {
   await search('');
   const exportAs = async (format: 'CSV' | 'Excel') => {
     await page.getByRole('button', { name: '导出', exact: true }).click();
-    // Admin audit (Phase 1, named exception): 导出 opens an inline row in the page (ADMIN_LAYOUT §15), a region named 导出, not a dialog.
+    // 导出 opens an inline row in the page (ADMIN_LAYOUT §15), a region named 导出, not a dialog.
     const dialog = page.getByRole('region', { name: '导出' });
     await dialog.waitFor();
     await dialog.locator('.seg-button', { hasText: format }).first().click();
@@ -438,7 +438,7 @@ try {
     const onDownload = (d: (typeof got)[number]) => got.push(d);
     page.on('download', onDownload);
     await dialog.getByRole('button', { name: '导出', exact: true }).click();
-    await dialog.waitFor({ state: 'hidden', timeout: 60_000 }); // (the inline row hides when done; it was a dialog that was removed)
+    await dialog.waitFor({ state: 'hidden', timeout: 60_000 }); // (the inline row hides when done; it is not removed)
     page.off('download', onDownload);
     check(got.length === 1, `one ${format} file`);
     const path = resolve(tmp, `export-${format}.${format === 'CSV' ? 'csv' : 'xlsx'}`);

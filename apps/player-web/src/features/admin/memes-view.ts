@@ -141,7 +141,7 @@ export function memesView(root: HTMLElement, deps: Deps) {
     {
       key: 'meaning',
       label: '释义',
-      // Round 3: two lines at most, so every row is one height; the whole meaning is on hover and in 编辑
+      // Two lines at most, so every row is one height; the whole meaning is on hover and in 编辑
       render: (row: MemeEntryView) => hoverValue(h('span', { class: 'mm-meaning', text: row.meaning }), row.meaning),
     },
     {
@@ -272,7 +272,7 @@ export function memesView(root: HTMLElement, deps: Deps) {
     },
   });
 
-  // ---- the inline panels (admin audit §15: no drawers) ---------------------------------------------------------------------------
+  // ---- the inline panels (§15: no drawers) ---------------------------------------------------------------------------
   // 添加词条 opens above the list, 编辑 under its row, 上传导入 under the page title.
   const addHost = h('div', { class: 'mm-add-host' });
   const importHost = h('div', { class: 'mm-import-host' });

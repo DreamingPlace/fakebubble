@@ -384,7 +384,7 @@ test('24b-7e combinations without data are disabled, with the reason on hover; a
   assert.equal(tab('分组', '按模型').disabled, true);
   assert.match(tab('分组', '按模型').getAttribute('title')!, /聊天人数是按角色统计的/);
   // 24H has no model either
-  // Admin audit (D3, named exception): the hours are 1 / 12 / 24 / 48 小时 now; 24H is 「24小时」.
+  // The hours are 1 / 12 / 24 / 48 小时; 24H is 「24小时」.
   press(f.root, '指标', '回复');
   press(f.root, '时间范围', '24小时');
   await flush();
@@ -414,7 +414,7 @@ test('24b-7e 聊天人数 × 按角色: the pie is off with its reason, lines an
   await f.api.load();
   const tab = (group: string, label: string) =>
     all(f.root, `[aria-label="${group}"] button`).find((b) => b.textContent === label)!;
-  // Admin audit (named exception): 饼图 is gone from 总览 (owner decision), so "the pie is off" reads "there is no pie"; the 占比
+  // 总览 has no 饼图, so "the pie is off" reads "there is no pie"; the 占比
   // rules of the 统计表 are unchanged.
   const noPie = () => assert.equal(tab('图表类型', '饼图'), undefined, 'no 饼图');
   // 回复 × 按角色: the table has 占比
@@ -473,8 +473,8 @@ test('24b-7f 聊天人数 × 全部: the pie is off with the same reason, lines 
   await f.api.load();
   const tab = (group: string, label: string) =>
     all(f.root, `[aria-label="${group}"] button`).find((b) => b.textContent === label)!;
-  // Admin audit (named exception): 饼图 is gone from 总览 for every metric (owner decision), so the pie this test guarded cannot show
-  // an over-counted whole any more; what stays is that lines and bars are there for every metric, the line first.
+  // 总览 has no 饼图 for any metric, so the pie this test guarded cannot show
+  // an over-counted whole; what stays is that lines and bars are there for every metric, the line first.
   for (const metric of ['回复', '聊天人数', '活跃']) {
     press(f.root, '指标', metric);
     await flush();

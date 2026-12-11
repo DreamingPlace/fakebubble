@@ -19043,14 +19043,13 @@ button:not(
   border-left: 0;
 }
 /* round 3: a card that folds a whole table (审核对比) has no indent and no hairline either: the table takes the card's width */
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout)
-details.pw-review-section:has(> summary.dc)::details-content {
+.account-admin-page.admin-shell details.pw-review-section:has(> summary.dc)::details-content {
   margin-left: 0;
   padding-left: 0;
   border-left: 0;
 }
 /* a table row that opens below: its detail starts under the row's text and joins the tinted row without a gap */
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .ot-detail {
+.account-admin-page.admin-shell .ot-detail {
   margin: 0 var(--ad-sp-5) var(--ad-sp-4) calc(20px + 20px + var(--ad-sp-3));
 }
 /* a danger zone's body steps in once under its opener */
@@ -19316,23 +19315,23 @@ details.pw-review-section:has(> summary.dc)::details-content {
 }
 
 /* ======================================================================================================================
-   Admin audit (docs/status/admin-audit.md). Written last, with the system's id weight (`:is(.admin-shell, #ad-layout)`), so it wins
+   Admin audit (docs/status/admin-audit.md). Written last, with the system's id weight (`.admin-shell`), so it wins
    over the page rules above without !important. Motion uses the console's tokens, which prefers-reduced-motion sets to 0.
    ====================================================================================================================== */
 
 /* ---- §16 list states: skeleton, slow, failed, empty ---- */
-.account-admin-page:is(.admin-shell, #ad-layout) .ad-list-state[hidden] {
+.account-admin-page.admin-shell .ad-list-state[hidden] {
   display: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ad-list-state {
+.account-admin-page.admin-shell .ad-list-state {
   padding: 8px 0;
   animation: ad-fade-in var(--ad-t-open) var(--ad-ease);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ad-skeleton {
+.account-admin-page.admin-shell .ad-skeleton {
   display: grid;
   gap: 10px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ad-skeleton-row {
+.account-admin-page.admin-shell .ad-skeleton-row {
   display: block;
   height: 14px;
   border-radius: 4px;
@@ -19347,7 +19346,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
 .account-admin-page:is(.admin-shell, #ad-layout) .ad-skeleton-row:nth-child(3) {
   width: 64%;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ad-list-line {
+.account-admin-page.admin-shell .ad-list-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -19356,7 +19355,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   color: var(--ad-muted);
   font-size: 13px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ad-list-line.is-error {
+.account-admin-page.admin-shell .ad-list-line.is-error {
   color: var(--ad-danger);
 }
 @keyframes ad-shimmer {
@@ -19387,10 +19386,10 @@ details.pw-review-section:has(> summary.dc)::details-content {
 }
 
 /* ---- §15 inline panels (they replace drawers and dialogs) ---- */
-.account-admin-page:is(.admin-shell, #ad-layout) .ad-inline-panel[hidden] {
+.account-admin-page.admin-shell .ad-inline-panel[hidden] {
   display: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ad-inline-panel {
+.account-admin-page.admin-shell .ad-inline-panel {
   box-sizing: border-box;
   max-width: 100%;
   margin: 8px 0 16px;
@@ -19401,19 +19400,19 @@ details.pw-review-section:has(> summary.dc)::details-content {
   animation: ad-open-below var(--ad-t-open) var(--ad-ease);
   transition: opacity var(--ad-t-remove) var(--ad-ease);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ad-inline-panel[data-state="closing"] {
+.account-admin-page.admin-shell .ad-inline-panel[data-state="closing"] {
   opacity: 0;
 }
 
 /* 导出: one wrapping row of label + control groups, then 导出 · 取消 */
-.account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-body {
+.account-admin-page.admin-shell .ex-panel .ex-body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 24px;
   margin: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-row {
+.account-admin-page.admin-shell .ex-panel .ex-row {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -19427,7 +19426,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   width: 152px;
   min-width: 152px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-actions {
+.account-admin-page.admin-shell .ex-panel .ex-actions {
   display: flex;
   gap: 8px;
   margin-left: auto;
@@ -19441,22 +19440,22 @@ details.pw-review-section:has(> summary.dc)::details-content {
   font-weight: 600;
   letter-spacing: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ad-list-content[data-stale="true"] {
+.account-admin-page.admin-shell .ad-list-content[data-stale="true"] {
   opacity: 0.45;
   transition: opacity var(--ad-t-slide) var(--ad-ease);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ad-list-content {
+.account-admin-page.admin-shell .ad-list-content {
   display: grid;
   gap: var(--ad-sp-5, 24px);
 }
 
 /* ---- G1: the navigation list ends above the account footer (it never scrolls under it); the list scrolls inside itself if it must ---- */
-.account-admin-page:is(.admin-shell, #ad-layout) .admin-sidebar {
+.account-admin-page.admin-shell .admin-sidebar {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .admin-nav-groups {
+.account-admin-page.admin-shell .admin-nav-groups {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -19465,7 +19464,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
 }
 /* every item fits without scrolling: the row height follows the window's height (28 px at 800 high, 34 at 900, 38 from 1000 up;
    no media query: the console has none but the narrow notice) */
-.account-admin-page:is(.admin-shell, #ad-layout) .admin-nav-item {
+.account-admin-page.admin-shell .admin-nav-item {
   height: clamp(28px, calc(5.5dvh - 15.5px), 38px);
   min-height: clamp(28px, calc(5.5dvh - 15.5px), 38px);
 }
@@ -19478,18 +19477,18 @@ details.pw-review-section:has(> summary.dc)::details-content {
   height: 32px;
   white-space: nowrap;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .admin-pick-toggle .short {
+.account-admin-page.admin-shell .admin-pick-toggle .short {
   display: inline-flex;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .wb-roster:is(:hover, :focus-within) .admin-pick-toggle .short {
+.account-admin-page.admin-shell .wb-roster:is(:hover, :focus-within) .admin-pick-toggle .short {
   display: none;
 }
 
 /* ---- R7: the workbench tabs in two groups, 编辑 | 检查与上线, with a divider ---- */
-.account-admin-page:is(.admin-shell, #ad-layout) .wb-tab-group {
+.account-admin-page.admin-shell .wb-tab-group {
   display: contents;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .wb-tab-divider {
+.account-admin-page.admin-shell .wb-tab-divider {
   flex: none;
   align-self: center;
   width: 1px;
@@ -19499,7 +19498,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
 }
 
 /* admin audit, phase 3 (D1): 说话档案 is the one place for how a character speaks; folds per situation, samples edited in place */
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-panel {
+.account-admin-page.admin-shell .sp-panel {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -19512,22 +19511,22 @@ details.pw-review-section:has(> summary.dc)::details-content {
   cursor: pointer;
   list-style: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-fold > summary::-webkit-details-marker {
+.account-admin-page.admin-shell .sp-fold > summary::-webkit-details-marker {
   display: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-fold-body {
+.account-admin-page.admin-shell .sp-fold-body {
   display: grid;
   gap: 10px;
   padding-top: 8px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-fold[open] > .sp-fold-body {
+.account-admin-page.admin-shell .sp-fold[open] > .sp-fold-body {
   animation: adIn calc(var(--ad-t-open, 200ms) * var(--ad-motion)) var(--ad-ease) both;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-fold-count {
+.account-admin-page.admin-shell .sp-fold-count {
   color: var(--ad-muted);
   font-variant-numeric: tabular-nums;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-groups {
+.account-admin-page.admin-shell .sp-groups {
   gap: 0;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) .sp-group {
@@ -19537,15 +19536,15 @@ details.pw-review-section:has(> summary.dc)::details-content {
   border-radius: 0;
   background: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-group[open] {
+.account-admin-page.admin-shell .sp-group[open] {
   padding-bottom: 12px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-group-head .sp-count {
+.account-admin-page.admin-shell .sp-group-head .sp-count {
   color: var(--ad-muted);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-full {
+.account-admin-page.admin-shell .sp-full {
   padding: 0 6px;
   border-radius: 999px;
   background: var(--ad-wash);
@@ -19553,7 +19552,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   font-size: 12px;
   line-height: 20px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-sample {
+.account-admin-page.admin-shell .sp-sample {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
@@ -19563,11 +19562,11 @@ details.pw-review-section:has(> summary.dc)::details-content {
     opacity calc(var(--ad-t-remove, 180ms) * var(--ad-motion)) var(--ad-ease),
     transform calc(var(--ad-t-remove, 180ms) * var(--ad-motion)) var(--ad-ease);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-sample[data-state="leaving"] {
+.account-admin-page.admin-shell .sp-sample[data-state="leaving"] {
   opacity: 0;
   transform: translateX(12px);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-sample-lines {
+.account-admin-page.admin-shell .sp-sample-lines {
   display: grid;
   gap: 6px;
 }
@@ -19577,7 +19576,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   align-items: start;
   gap: 8px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-line-label {
+.account-admin-page.admin-shell .sp-line-label {
   padding-top: 7px;
   color: var(--ad-muted);
   font-size: 13px;
@@ -19587,7 +19586,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   min-width: 32px;
   padding-inline: 8px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-sample-menu {
+.account-admin-page.admin-shell .sp-sample-menu {
   display: flex;
   grid-column: 1 / -1;
   flex-wrap: wrap;
@@ -19599,41 +19598,41 @@ details.pw-review-section:has(> summary.dc)::details-content {
 .account-admin-page:is(.admin-shell, #ad-layout) .sp-add[hidden] {
   display: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-add {
+.account-admin-page.admin-shell .sp-add {
   justify-self: start;
   margin-top: 8px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .mm-use-row .sp-title {
+.account-admin-page.admin-shell .mm-use-row .sp-title {
   margin: 0;
 }
 /* admin audit, phase 4 (W1): 身份与展示 — 保存代码 sits beside its field; 色板 rows read on one line, left to right */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wb-code {
+.account-admin-page.admin-shell [data-panel="characters"] .wb-code {
   justify-content: flex-start;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wb-code label {
+.account-admin-page.admin-shell [data-panel="characters"] .wb-code label {
   flex: 0 1 220px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pl-row {
+.account-admin-page.admin-shell [data-panel="characters"] .pl-row {
   grid-template-columns: 28px 64px 22px max-content 34px minmax(0, 240px) 28px;
   justify-content: start;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pl-row.pl-main {
+.account-admin-page.admin-shell [data-panel="characters"] .pl-row.pl-main {
   grid-template-columns: 28px 64px 22px max-content minmax(0, 240px);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pl-main .pl-hex {
+.account-admin-page.admin-shell [data-panel="characters"] .pl-main .pl-hex {
   min-width: 9ch;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pl-foot {
+.account-admin-page.admin-shell [data-panel="characters"] .pl-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pl-foot .pl-chip-host {
+.account-admin-page.admin-shell [data-panel="characters"] .pl-foot .pl-chip-host {
   margin: 0;
 }
 /* admin audit, phase 4: 欢迎内容 — aligned rows under one header (欢迎词 · 出现概率), a hairline between rows, no card per line */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wl-head {
+.account-admin-page.admin-shell [data-panel="characters"] .wl-head {
   display: grid;
   grid-template-columns: 28px 22px minmax(0, 1fr) 116px 28px;
   gap: 8px;
@@ -19642,7 +19641,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   color: var(--ad-muted);
   font-size: 13px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wl-rows {
+.account-admin-page.admin-shell [data-panel="characters"] .wl-rows {
   gap: 0;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wl .wl-row {
@@ -19663,13 +19662,13 @@ details.pw-review-section:has(> summary.dc)::details-content {
   min-height: 44px;
   justify-content: center;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .cn-adds {
+.account-admin-page.admin-shell [data-panel="characters"] .cn-adds {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 /* 资料改动 (W5): the 「有改动」 row, and a quiet 「没有改动」 on a folded group */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pd-jump {
+.account-admin-page.admin-shell [data-panel="characters"] .pd-jump {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -19688,27 +19687,27 @@ details.pw-review-section:has(> summary.dc)::details-content {
   font-size: 13px;
   cursor: pointer;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pd-same {
+.account-admin-page.admin-shell [data-panel="characters"] .pd-same {
   margin-left: 8px;
   color: var(--ad-muted);
   font-size: 13px;
   font-weight: 400;
 }
 /* 发布 (W10, R11): the voices in one sentence with its way to fix them; the tick beside the confirm button */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .vc-used-sum {
+.account-admin-page.admin-shell [data-panel="characters"] .vc-used-sum {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
   margin: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .vc-used-sum[data-state="waiting"] > span {
+.account-admin-page.admin-shell [data-panel="characters"] .vc-used-sum[data-state="waiting"] > span {
   color: var(--ad-warn-text, #8a5a00);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wb-go[hidden] {
+.account-admin-page.admin-shell [data-panel="characters"] .wb-go[hidden] {
   display: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wb-go {
+.account-admin-page.admin-shell [data-panel="characters"] .wb-go {
   justify-self: start;
   align-self: flex-start;
 }
@@ -19718,10 +19717,10 @@ details.pw-review-section:has(> summary.dc)::details-content {
   align-items: center;
   gap: 8px 16px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wb-publish-row > label.admin-check {
+.account-admin-page.admin-shell [data-panel="characters"] .wb-publish-row > label.admin-check {
   margin: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wb-avail-zone .wb-avail {
+.account-admin-page.admin-shell [data-panel="characters"] .wb-avail-zone .wb-avail {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -19729,29 +19728,29 @@ details.pw-review-section:has(> summary.dc)::details-content {
 /* ---- admin audit, phase 5: 预演. Both halves have a title; the tab's one 整理预演 sits on its own row above them; the halves stay side by
    side at every width the console supports (there is no drawer under 1280 px any more). 多轮预演: 测试集 · 题目 · 看脚本 on one row, the
    columns as one small grid, two checkboxes and the one paid button, then 运行记录 as a compact table (five rows, 更多). ---- */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pw-half-title {
+.account-admin-page.admin-shell [data-panel="characters"] .pw-half-title {
   margin: 0 0 var(--ad-sp-3, 12px);
   font-size: 15px;
   font-weight: 600;
   color: var(--ad-text);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pw-half-rehearsal > .pw-half-title {
+.account-admin-page.admin-shell [data-panel="characters"] .pw-half-rehearsal > .pw-half-title {
   margin: var(--ad-sp-3, 12px) var(--ad-sp-3, 12px) 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pw-tools {
+.account-admin-page.admin-shell [data-panel="characters"] .pw-tools {
   display: flex;
   justify-content: flex-end;
   margin-bottom: var(--ad-sp-3, 12px);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .pw-tools .pw-manage {
+.account-admin-page.admin-shell [data-panel="characters"] .pw-tools .pw-manage {
   margin: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-setup {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-setup {
   display: flex;
   flex-direction: column;
   gap: var(--ad-sp-4, 16px);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-pickrow {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-pickrow {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -19761,27 +19760,27 @@ details.pw-review-section:has(> summary.dc)::details-content {
   min-width: 132px;
   max-width: 100%;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-script {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-script {
   align-self: flex-end;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-script > summary {
   min-height: 40px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-script[open] {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-script[open] {
   flex-basis: 100%;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-script .rh-editor {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-script .rh-editor {
   margin-top: var(--ad-sp-2, 8px);
 }
 /* shut, the fold is only as wide as its summary: its script is not laid out at all (it fits itself when the fold opens) */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-script:not([open]) .rh-editor {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-script:not([open]) .rh-editor {
   display: none;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-editor textarea {
   resize: none;
   min-height: 112px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-editor .rh-name {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-editor .rh-name {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -19789,33 +19788,33 @@ details.pw-review-section:has(> summary.dc)::details-content {
   font-size: 13px;
   color: var(--ad-muted);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-chiprow {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-chiprow {
   display: flex;
   flex-direction: column;
   gap: var(--ad-sp-2, 8px);
 }
 /* the columns: header cells tick a writer for every model, a model's name ticks its row; a cell is a small square */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-models {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-models {
   display: block;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-cols {
   border-collapse: collapse;
   font-size: 13px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols tr.rh-model {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-cols tr.rh-model {
   display: table-row;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols :is(th, td) {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-cols :is(th, td) {
   padding: 2px 6px;
   text-align: center;
   font-weight: 400;
   white-space: nowrap;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols :is(.rh-corner, tbody th) {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-cols :is(.rh-corner, tbody th) {
   text-align: left;
   padding-left: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols .rh-corner {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-cols .rh-corner {
   color: var(--ad-muted);
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols :is(.rh-colhead, button.rh-model-name) {
@@ -19829,19 +19828,16 @@ details.pw-review-section:has(> summary.dc)::details-content {
   cursor: pointer;
   transition: background calc(160ms * var(--ad-motion)) var(--ad-ease);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols .rh-colhead {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-cols .rh-colhead {
   color: var(--ad-muted);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols button.rh-model-name {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-cols button.rh-model-name {
   margin-left: -8px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout)
-  #admin-characters
-  .rh-cols
-  :is(.rh-colhead, button.rh-model-name):hover {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-cols :is(.rh-colhead, button.rh-model-name):hover {
   background: var(--ad-tint);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols tr[data-off="true"] {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-cols tr[data-off="true"] {
   opacity: 0.5;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols .rh-toggle {
@@ -19854,10 +19850,10 @@ details.pw-review-section:has(> summary.dc)::details-content {
   border-radius: 6px;
   background: transparent;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols .rh-toggle:hover:not(:disabled) {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-cols .rh-toggle:hover:not(:disabled) {
   background: var(--ad-tint);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-box {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-box {
   width: 16px;
   height: 16px;
   border: 1.5px solid var(--ad-border-strong, #b9b2a6);
@@ -19867,14 +19863,14 @@ details.pw-review-section:has(> summary.dc)::details-content {
     background calc(140ms * var(--ad-motion)) var(--ad-ease),
     border-color calc(140ms * var(--ad-motion)) var(--ad-ease);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-toggle[aria-pressed="true"] .rh-box {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-toggle[aria-pressed="true"] .rh-box {
   border-color: var(--ad-primary);
   background:
     var(--ad-primary)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
     center / 14px no-repeat;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-sr {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-sr {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -19885,7 +19881,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   font-size: 0;
   line-height: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-settings {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-settings {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
@@ -19893,7 +19889,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   justify-content: space-between;
   gap: var(--ad-sp-3, 12px);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-opts {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-opts {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ad-sp-4, 16px);
@@ -19907,7 +19903,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   color: var(--ad-text);
   cursor: pointer;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters label.rh-opt input[type="checkbox"] {
+.account-admin-page.admin-shell [data-panel="characters"] label.rh-opt input[type="checkbox"] {
   flex: none;
   width: 16px;
   height: 16px;
@@ -19916,28 +19912,28 @@ details.pw-review-section:has(> summary.dc)::details-content {
   accent-color: var(--ad-primary);
 }
 /* 运行记录: a header (title, 整理预演, 导出) and a compact table, one row a run */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-runbox {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-runbox {
   display: flex;
   flex-direction: column;
   gap: var(--ad-sp-2, 8px);
   padding-top: var(--ad-sp-4, 16px);
   border-top: 1px solid var(--ad-line);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-runs-head {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-runs-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ad-sp-2, 8px);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-runs-title {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-runs-title {
   margin: 0 auto 0 0;
   font-size: 15px;
   font-weight: 600;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-runs-head :is(.rh-export, .pw-manage) {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-runs-head :is(.rh-export, .pw-manage) {
   margin: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-runs {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-runs {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -19952,19 +19948,19 @@ details.pw-review-section:has(> summary.dc)::details-content {
   padding: 4px 10px;
   font-size: 13px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run-head {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-run-head {
   flex: 1 1 auto;
   min-width: 0;
   font-size: 12px;
   color: var(--ad-muted);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters :is(.rh-run-wrap, .rh-run-headrow) {
+.account-admin-page.admin-shell [data-panel="characters"] :is(.rh-run-wrap, .rh-run-headrow) {
   display: flex;
   align-items: center;
   gap: 6px;
   border-top: 1px solid var(--ad-hairline);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run-headrow {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-run-headrow {
   border-top: 0;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run {
@@ -19975,33 +19971,33 @@ details.pw-review-section:has(> summary.dc)::details-content {
   border-radius: 6px;
   font-weight: 400;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run > span {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-run > span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run > :is(.rh-num, .rh-meta) {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-run > :is(.rh-num, .rh-meta) {
   white-space: nowrap;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run .rh-run-cols {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-run .rh-run-cols {
   font-size: 12px;
   color: var(--ad-muted);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run :is(.rh-num, .rh-meta) {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-run :is(.rh-num, .rh-meta) {
   font-size: 12px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run .rh-num {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-run .rh-num {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run[aria-pressed="true"] .rh-run-name {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-run[aria-pressed="true"] .rh-run-name {
   font-weight: 600;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-more {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-more {
   align-self: flex-start;
 }
 /* ---- admin audit, phase 6: 关系与故事 ---- */
 /* one save for the page, at its foot and always in view (as 角色工作台's save bar) */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-savebar {
+.account-admin-page.admin-shell [data-panel="cast"] .cs-savebar {
   position: sticky;
   bottom: 0;
   z-index: 9;
@@ -20016,20 +20012,20 @@ details.pw-review-section:has(> summary.dc)::details-content {
   box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.04);
   animation: adPageIn var(--ad-t-open) var(--ad-ease) both;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-savebar[hidden] {
+.account-admin-page.admin-shell [data-panel="cast"] .cs-savebar[hidden] {
   display: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-savestate {
+.account-admin-page.admin-shell [data-panel="cast"] .cs-savestate {
   color: var(--ad-muted);
   font-size: 13px;
   transition: color var(--ad-t-slide) var(--ad-ease);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-savestate[data-state="dirty"] {
+.account-admin-page.admin-shell [data-panel="cast"] .cs-savestate[data-state="dirty"] {
   color: var(--ad-amber-ink);
   font-weight: 700;
 }
 /* 显示未上线 sits in the head of the 关系 card, beside 怎么看 */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-grid-card > .cs-card-head .cs-actions {
+.account-admin-page.admin-shell [data-panel="cast"] .cs-grid-card > .cs-card-head .cs-actions {
   display: flex;
   align-items: center;
   gap: var(--ad-sp-3, 12px);
@@ -20040,39 +20036,39 @@ details.pw-review-section:has(> summary.dc)::details-content {
   flex-direction: column;
   gap: 4px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-treatment > textarea,
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-pair-note {
+.account-admin-page.admin-shell [data-panel="cast"] .cs-treatment > textarea,
+.account-admin-page.admin-shell [data-panel="cast"] .cs-pair-note {
   width: 100%;
   resize: none;
 }
 /* column names are never under 11 px (they were 10 px between 1040 and 1250 px of content) */
 /* the pair panel stays beside the grid down to about 860 px of content (1280 windows included); the grid's cells share what is left */
 @container adc (max-width: 1250px) {
-  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-head-col {
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-head-col {
     font-size: 11px;
   }
 }
 @container adc (max-width: 1040px) {
-  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-main {
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-main {
     grid-template-columns: minmax(0, 1fr) minmax(340px, 380px);
   }
-  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-main:has(> .cs-side[hidden]) {
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-main:has(> .cs-side[hidden]) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-grid-card {
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-grid-card {
     --cell-min: 28px;
     padding: 12px;
   }
-  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-grid {
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-grid {
     grid-template-columns: minmax(56px, max-content) repeat(var(--n, 15), minmax(28px, 1fr));
     gap: 2px;
   }
-  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-head-col {
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-head-col {
     padding: 0;
     font-size: 11px;
   }
   /* with the panel beside the grid the columns are narrow: a name that does not fit wraps under itself (never cut) */
-  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-head-col .cs-head-name {
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-head-col .cs-head-name {
     white-space: normal;
     overflow-wrap: anywhere;
     text-align: center;
@@ -20080,15 +20076,15 @@ details.pw-review-section:has(> summary.dc)::details-content {
   }
 }
 @container adc (max-width: 860px) {
-  .account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-main {
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-main {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 /* ---- admin audit phase 7: 共创收件箱 (Rule I: cards for waiting items, a table for 已处理, the bulk bar) ---- */
 /* filters: status · ★ · search on one row; 全部角色, each character and 显示未上线 (last) flow on the next */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-filter-row,
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-who-row {
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-filter-row,
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-who-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -20115,14 +20111,14 @@ details.pw-review-section:has(> summary.dc)::details-content {
   color: var(--ad-tint-ink);
 }
 /* ⋯ opens the rarer actions in a row under the answer's buttons; every button in it is the same small secondary */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-more-row {
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-more-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   animation: adIn calc(200ms * var(--ad-motion)) var(--ad-ease) both;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-more-row[hidden] {
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-more-row[hidden] {
   display: none;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-more-row > button {
@@ -20137,7 +20133,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   font-size: 13px;
   font-weight: 400;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-more-row > button:hover:not(:disabled) {
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-more-row > button:hover:not(:disabled) {
   border-color: var(--ad-primary);
   color: var(--ad-tint-ink);
 }
@@ -20146,25 +20142,25 @@ details.pw-review-section:has(> summary.dc)::details-content {
   padding: 0 8px;
 }
 /* an answer that was just handled folds away (height, opacity), then shows up under 「已处理 n 条」 */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-answer {
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-answer {
   transition:
     opacity calc(220ms * var(--ad-motion)) var(--ad-ease),
     transform calc(220ms * var(--ad-motion)) var(--ad-ease);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-answer.is-leaving {
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-answer.is-leaving {
   opacity: 0;
   transform: translateY(-6px);
   pointer-events: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled-fold {
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-handled-fold {
   border-top: 1px solid var(--ad-hairline);
   padding-top: 10px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled-fold > summary {
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-handled-fold > summary {
   color: var(--ad-muted);
   font-size: 13px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled-fold[open] > :not(summary) {
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-handled-fold[open] > :not(summary) {
   margin-top: 10px;
   animation: adIn calc(200ms * var(--ad-motion)) var(--ad-ease) both;
 }
@@ -20176,26 +20172,26 @@ details.pw-review-section:has(> summary.dc)::details-content {
   background: var(--ad-bg);
   color: var(--ad-muted);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-chip-progress {
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-chip-progress {
   background: var(--ad-bg);
   color: var(--ad-text);
   font-variant-numeric: tabular-nums;
 }
 /* 已处理: one table of single items, newest first; a row opens in place */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled {
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-handled {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
   animation: adPageIn var(--ad-t-slide) var(--ad-ease) both;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled[hidden] {
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-handled[hidden] {
   display: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled > .cc-handled-more {
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-handled > .cc-handled-more {
   align-self: center;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled-detail {
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-handled-detail {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -20206,7 +20202,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   resize: none;
 }
 /* 加入说话档案 opens in the page, under the answer, line or table it came from (it was a drawer) */
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-adopt-panel {
+.account-admin-page.admin-shell .sp-adopt-panel {
   margin: 8px 0;
   padding: 16px 20px;
   border: 1px solid var(--ad-primary);
@@ -20219,11 +20215,11 @@ details.pw-review-section:has(> summary.dc)::details-content {
   font-size: 15px;
   font-weight: 600;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-adopt .sp-text {
+.account-admin-page.admin-shell .sp-adopt .sp-text {
   min-height: 112px;
   resize: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .sp-adopt .sp-actions {
+.account-admin-page.admin-shell .sp-adopt .sp-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -20237,15 +20233,15 @@ details.pw-review-section:has(> summary.dc)::details-content {
   align-items: center;
   gap: 8px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-bar > .admin-filter {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-bar > .admin-filter {
   position: relative;
   flex: 0 1 auto;
   min-width: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-bar > .admin-filter:first-child {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-bar > .admin-filter:first-child {
   flex: 1 1 220px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-bar > .admin-filter > span {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-bar > .admin-filter > span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -20263,7 +20259,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   max-width: 200px;
 }
 /* the table fits the card: the meaning takes what is left and wraps; it would scroll inside its card, never the page */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .admin-table-wrap {
+.account-admin-page.admin-shell [data-panel="memes"] .admin-table-wrap {
   max-width: 100%;
   overflow-x: auto;
 }
@@ -20304,14 +20300,14 @@ details.pw-review-section:has(> summary.dc)::details-content {
   max-height: 52px;
   overflow: hidden;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-termcell .mm-term {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-termcell .mm-term {
   flex: 1 0 100%;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-default-off {
   padding: 0 8px;
   line-height: 20px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .admin-table tbody tr:not(.mm-inline-row) > td {
+.account-admin-page.admin-shell [data-panel="memes"] .admin-table tbody tr:not(.mm-inline-row) > td {
   height: 76px;
   padding-top: 0;
   padding-bottom: 0;
@@ -20325,20 +20321,20 @@ details.pw-review-section:has(> summary.dc)::details-content {
   padding: 0 10px;
 }
 /* 添加词条 (above the list), 编辑 (under its row) and 上传导入 (under the title) open in the page */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-inline {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-inline {
   padding: 16px 20px;
   border: 1px solid var(--ad-primary);
   border-radius: var(--ad-radius);
   background: #fff;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-inline-head {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-inline-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-inline-head .mm-inline-close {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-inline-head .mm-inline-close {
   height: 32px;
   padding: 0 12px;
 }
@@ -20347,10 +20343,10 @@ details.pw-review-section:has(> summary.dc)::details-content {
   font-size: 15px;
   font-weight: 600;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-form {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-entry-panel .mm-form {
   max-width: 640px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes tr.mm-inline-row > td {
+.account-admin-page.admin-shell [data-panel="memes"] tr.mm-inline-row > td {
   padding: 12px;
   background: var(--ad-bg);
 }
@@ -20358,17 +20354,17 @@ details.pw-review-section:has(> summary.dc)::details-content {
   min-height: 112px;
   resize: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-add-host:empty,
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-import-host:empty {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-add-host:empty,
+.account-admin-page.admin-shell [data-panel="memes"] .mm-import-host:empty {
   display: none;
 }
 
 /* ---- round 3 · 网络梗: the bar and the table are exactly the page's width (the search box takes what the filters leave) ---- */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-panel > * {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-panel > * {
   min-width: 0;
   max-width: 100%;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-bar > label:first-child {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-bar > label:first-child {
   flex: 1 1 0;
   min-width: 0;
   max-width: none;
@@ -20380,25 +20376,25 @@ details.pw-review-section:has(> summary.dc)::details-content {
 
 /* ---- round 3 · 网络梗 添加词条 / 编辑 on the forms' grid: 词 · 分类 · 年份 (or 来源) in one row of equal boxes, 释义 the full width
    under them, the buttons at the right edge of the form ---- */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-form {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-entry-panel .mm-form {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 16px;
   align-items: start;
   max-width: 920px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-form > * {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-entry-panel .mm-form > * {
   margin: 0;
   min-width: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-field {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-entry-panel .mm-field {
   display: flex;
   flex-direction: column;
   gap: 6px;
   width: auto;
   max-width: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-field :is(input, select) {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-entry-panel .mm-field :is(input, select) {
   box-sizing: border-box;
   width: 100%;
   max-width: none;
@@ -20408,39 +20404,39 @@ details.pw-review-section:has(> summary.dc)::details-content {
   padding: 8px 12px;
   border-radius: 10px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-field textarea {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-entry-panel .mm-field textarea {
   box-sizing: border-box;
   width: 100%;
   max-width: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-field:has([aria-label="词"]) {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-entry-panel .mm-field:has([aria-label="词"]) {
   grid-column: 1 / span 2;
   grid-row: 1;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-field:has([aria-label="分类"]) {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-entry-panel .mm-field:has([aria-label="分类"]) {
   grid-column: 3 / span 2;
   grid-row: 1;
 }
-.account-admin-page:is(.admin-shell, #ad-layout)
-  #admin-memes
+.account-admin-page.admin-shell
+  [data-panel="memes"]
   .mm-entry-panel
   :is(.mm-field:has([aria-label="年份"]), .mm-field-meta) {
   grid-column: 5 / span 2;
   grid-row: 1;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-field-meta {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-entry-panel .mm-field-meta {
   align-self: start;
   margin-top: 26px;
   line-height: 40px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-field:has(textarea) {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-entry-panel .mm-field:has(textarea) {
   grid-column: 1 / -1;
   grid-row: 2;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel :is(.mm-error, .mm-form-actions) {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-entry-panel :is(.mm-error, .mm-form-actions) {
   grid-column: 1 / -1;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-entry-panel .mm-form-actions {
+.account-admin-page.admin-shell [data-panel="memes"] .mm-entry-panel .mm-form-actions {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
@@ -20452,7 +20448,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
 
 /* ---- round 3 · controls that share a row share its height and its line ---- */
 /* the danger zone: the hold button sits on the line of the name box beside it */
-.account-admin-page:is(.admin-shell, #ad-layout) .dz-body > button.dz-go {
+.account-admin-page.admin-shell .dz-body > button.dz-go {
   align-self: end;
 }
 /* toolbars (测试对话, 语音反馈): each filter's name sits beside its box, so the title, the filters and 导出 are one 40px row */
@@ -20466,7 +20462,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   gap: 8px;
   margin: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .admin-bar[role="toolbar"] > .admin-filter > span {
+.account-admin-page.admin-shell .admin-bar[role="toolbar"] > .admin-filter > span {
   color: var(--ad-muted);
   font-size: 13px;
   white-space: nowrap;
@@ -20476,7 +20472,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   margin: 0;
 }
 /* 共创收件箱: the status chips and 只看星标 are as tall as the search box they share a row with */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-filter-row {
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-filter-row {
   align-items: center;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-filter-row .cc-filter-chip {
@@ -20492,7 +20488,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
 }
 
 /* ---- round 3 · 欢迎内容: a line's handle, number, words, share and × sit on the words' first line (the words grow downwards) ---- */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wl .wl-row {
+.account-admin-page.admin-shell [data-panel="characters"] .wl .wl-row {
   align-items: start;
 }
 .account-admin-page:is(.admin-shell, #ad-layout)
@@ -20514,15 +20510,15 @@ details.pw-review-section:has(> summary.dc)::details-content {
 }
 
 /* ---- round 3 · 关系与故事 名片: a name chip is as tall as the 一句话 box on its line (its words inside, not spilling out) ---- */
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .cs-pills {
+.account-admin-page.admin-shell .cs-pills {
   align-items: center;
 }
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .cs-pill {
+.account-admin-page.admin-shell .cs-pill {
   height: 40px;
   min-height: 40px;
   padding: 0 14px;
 }
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .cs-pill.is-add {
+.account-admin-page.admin-shell .cs-pill.is-add {
   justify-content: center;
   width: 40px;
   padding: 0;
@@ -20531,7 +20527,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   height: 38px;
   min-height: 38px;
 }
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .cs-pill-x {
+.account-admin-page.admin-shell .cs-pill-x {
   align-self: center;
 }
 
@@ -20550,17 +20546,17 @@ details.pw-review-section:has(> summary.dc)::details-content {
 }
 
 /* ---- round 3 · 组合故事: 标题 · 开始 · 结束 on the forms' grid (the dates are a column each, no box runs past the card) ---- */
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .cs-gstory {
+.account-admin-page.admin-shell .cs-gstory {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px 16px;
 }
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .cs-gstory > :nth-child(1) {
+.account-admin-page.admin-shell .cs-gstory > :nth-child(1) {
   grid-column: 1 / span 4;
 }
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .cs-gstory > :is(:nth-child(2), :nth-child(3)) {
+.account-admin-page.admin-shell .cs-gstory > :is(:nth-child(2), :nth-child(3)) {
   grid-column: span 1;
 }
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .cs-gstory > * {
+.account-admin-page.admin-shell .cs-gstory > * {
   min-width: 0;
 }
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout)
@@ -20574,35 +20570,35 @@ details.pw-review-section:has(> summary.dc)::details-content {
 }
 
 /* 邀请与额度: 测试 sits on the boxes' line (below the labels), not on the labels' line */
-.account-admin-page:is(.admin-shell, #ad-layout) form#admin-tiers-create.tiers-form > .tiers-field.tiers-test {
+.account-admin-page.admin-shell form.tiers-form.tiers-form > .tiers-field.tiers-test {
   margin-top: 26px;
 }
 
 /* ---- round 3 · 导出 on the forms' grid: three equal columns, each name on top of its box, the dates spanning two, the buttons at
    the right edge of their own row (it was one wrapping line of name + box pairs, whose boxes never shared a column) ---- */
-.account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-body {
+.account-admin-page.admin-shell .ex-panel .ex-body {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-auto-flow: row dense;
   align-items: start;
   gap: 16px 24px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-row {
+.account-admin-page.admin-shell .ex-panel .ex-row {
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
   min-width: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-row > .ex-label {
+.account-admin-page.admin-shell .ex-panel .ex-row > .ex-label {
   color: var(--ad-muted);
   font-size: 13px;
   line-height: 20px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-row > :not(.ex-label) {
+.account-admin-page.admin-shell .ex-panel .ex-row > :not(.ex-label) {
   justify-self: start;
   align-self: flex-start;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-row:has(.ex-range) {
+.account-admin-page.admin-shell .ex-panel .ex-row:has(.ex-range) {
   grid-column: span 2;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-row > :is(select, input).ex-input,
@@ -20614,13 +20610,13 @@ details.pw-review-section:has(> summary.dc)::details-content {
   max-width: none;
   height: 40px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-range {
+.account-admin-page.admin-shell .ex-panel .ex-range {
   display: flex;
   align-self: stretch;
   align-items: center;
   gap: 8px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-range > :not(.ex-to, .ex-zone) {
+.account-admin-page.admin-shell .ex-panel .ex-range > :not(.ex-to, .ex-zone) {
   flex: 1 1 0;
   min-width: 0;
 }
@@ -20628,14 +20624,14 @@ details.pw-review-section:has(> summary.dc)::details-content {
   width: 100%;
   min-width: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-actions {
+.account-admin-page.admin-shell .ex-panel .ex-actions {
   grid-column: 1 / -1;
   justify-content: flex-end;
   margin: 0;
 }
 
 /* ---- round 3 · 审核对比: the paid start and 导出摘要 on one line, no box around the start, no gaps for parts that are empty ---- */
-.account-admin-page:is(.admin-shell, #ad-layout) .pw-review-section .rc {
+.account-admin-page.admin-shell .pw-review-section .rc {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -20647,18 +20643,18 @@ details.pw-review-section:has(> summary.dc)::details-content {
   min-width: 0;
   margin: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .pw-review-section .rc > .rc-start {
+.account-admin-page.admin-shell .pw-review-section .rc > .rc-start {
   grid-column: 1;
   grid-row: 1;
   padding: 0;
   border: 0;
   background: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .pw-review-section .rc > .rc-actions {
+.account-admin-page.admin-shell .pw-review-section .rc > .rc-actions {
   grid-column: 2;
   grid-row: 1;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .pw-review-section .rc > :empty {
+.account-admin-page.admin-shell .pw-review-section .rc > :empty {
   display: none;
 }
 
@@ -20679,11 +20675,11 @@ details.pw-review-section:has(> summary.dc)::details-content {
 }
 
 /* ---- round 3 · 系统状态: the earlier layout; numbers and badges in the 安全 list line up on the right; 重试 under a read that failed ---- */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-security .admin-kv dd {
+.account-admin-page.admin-shell [data-panel="system"] .sys-security .admin-kv dd {
   justify-self: end;
   text-align: right;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-actions {
+.account-admin-page.admin-shell [data-panel="system"] .sys-actions {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -20700,43 +20696,38 @@ details.pw-review-section:has(> summary.dc)::details-content {
   border-radius: 999px;
 }
 /* 技术指标: the columns share the card's width (short cells; the counts are on hover), so nothing is cut off at the right */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .system-metrics .ops-grid {
+.account-admin-page.admin-shell [data-panel="system"] .system-metrics .ops-grid {
   overflow-x: visible;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .system-metrics .ops-grid > :is(.ot-head, .ot-body) {
+.account-admin-page.admin-shell [data-panel="system"] .system-metrics .ops-grid > :is(.ot-head, .ot-body) {
   width: 100%;
   min-width: 0;
 }
 
 /* 技术指标: the number columns keep a clear gap between them */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .system-metrics .ops-grid :is(.ot-head, .ot-row) {
+.account-admin-page.admin-shell [data-panel="system"] .system-metrics .ops-grid :is(.ot-head, .ot-row) {
   column-gap: 12px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .system-metrics .ops-grid .ot-head .ot-cell {
+.account-admin-page.admin-shell [data-panel="system"] .system-metrics .ops-grid .ot-head .ot-cell {
   white-space: nowrap;
 }
 /* 未确认的调用: one 核对 button per call; the amount and the confirm open in a row below it, so the table fits its card */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls .sys-uc-settle {
+.account-admin-page.admin-shell [data-panel="system"] .sys-unknown-calls .sys-uc-settle {
   text-align: right;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls .sys-uc-toggle {
   height: 32px;
   padding: 0 14px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls tr.sys-uc-open > td {
+.account-admin-page.admin-shell [data-panel="system"] .sys-unknown-calls tr.sys-uc-open > td {
   padding: 12px 16px 16px;
   background: var(--ad-wash, rgba(0, 0, 0, 0.025));
   white-space: normal;
 }
-.account-admin-page:is(.admin-shell, #ad-layout)
-  #admin-system
-  .sys-unknown-calls
-  tr.sys-uc-open:not([hidden])
-  > td
-  > * {
+.account-admin-page.admin-shell [data-panel="system"] .sys-unknown-calls tr.sys-uc-open:not([hidden]) > td > * {
   animation: ad-open-below var(--ad-t-open) var(--ad-ease);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls .sys-uc-form {
+.account-admin-page.admin-shell [data-panel="system"] .sys-unknown-calls .sys-uc-form {
   display: flex;
   align-items: flex-end;
   gap: 16px;
@@ -20765,22 +20756,22 @@ details.pw-review-section:has(> summary.dc)::details-content {
 }
 
 /* phase 10 · 管理员与权限: the list first, the add form folded under 新管理员 below it (opens in place, with motion) */
-.account-admin-page:is(.admin-shell, #ad-layout) section[data-panel="members"] .mb-new {
+.account-admin-page.admin-shell section[data-panel="members"] .mb-new {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
   margin-top: 16px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) section[data-panel="members"] .mb-new > .mb-add {
+.account-admin-page.admin-shell section[data-panel="members"] .mb-new > .mb-add {
   align-self: stretch;
   animation: ad-open-below var(--ad-t-open) var(--ad-ease);
 }
-.account-admin-page:is(.admin-shell, #ad-layout) section[data-panel="members"] .mb-new > .mb-add[hidden] {
+.account-admin-page.admin-shell section[data-panel="members"] .mb-new > .mb-add[hidden] {
   display: none;
 }
 /* the open person: 保存权限 on its own row, the login-code actions on the next */
-.account-admin-page:is(.admin-shell, #ad-layout) .members-list .admin-member > :is(.mb-actions, .mb-credentials) {
+.account-admin-page.admin-shell .members-list .admin-member > :is(.mb-actions, .mb-credentials) {
   display: flex;
   flex: 1 1 100%;
   flex-wrap: wrap;
@@ -20789,23 +20780,23 @@ details.pw-review-section:has(> summary.dc)::details-content {
   margin: 0;
 }
 /* the open person's 权限预设 reads like the add form's: a label, then the preset buttons, no grey band */
-.account-admin-page:is(.admin-shell, #ad-layout) .members-list .permission-presets {
+.account-admin-page.admin-shell .members-list .permission-presets {
   margin-bottom: 10px;
   padding: 0;
   background: transparent;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) .members-list .permission-presets > span {
+.account-admin-page.admin-shell .members-list .permission-presets > span {
   margin-right: 4px;
 }
 
 /* phase 10 · copy and boxes: the 备注 of 积分发放 grows (rule T) and stays the height of the fields beside it at one line */
-.account-admin-page:is(.admin-shell, #ad-layout) .points-form textarea#points-note {
+.account-admin-page.admin-shell .points-form textarea[id="points-note"] {
   min-height: 36px;
   padding: 6px 14px;
   border-radius: 18px;
 }
 /* 邀请与额度: the open batch's codes sit in the batch box without a second frame (boxes are never three deep) */
-.account-admin-page:is(.admin-shell, #ad-layout) .tiers-detail .tiers-codes-card {
+.account-admin-page.admin-shell .tiers-detail .tiers-codes-card {
   border: 0;
   border-top: 1px solid var(--ad-hairline);
   border-radius: 0;
@@ -20845,7 +20836,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   line-height: 20px;
   white-space: nowrap;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-field > :is(label, .tiers-label) {
+.account-admin-page.admin-shell .tiers-form .tiers-field > :is(label, .tiers-label) {
   height: 20px;
   margin: 0;
   color: var(--ad-muted);
@@ -20867,7 +20858,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   border-radius: 10px;
   font-size: 14px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #points-form .pt-bar textarea.gb {
+.account-admin-page.admin-shell .pt-give .pt-bar textarea.gb {
   height: auto;
   line-height: 22px;
 }
@@ -20896,8 +20887,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   padding: 3px;
   border-radius: 999px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout)
-  :is(#points-form .pt-seg .points-kind, #admin-tiers-create .tiers-kind label) {
+.account-admin-page.admin-shell :is(.pt-give .pt-seg .points-kind, .tiers-form .tiers-kind label) {
   justify-content: center;
   min-width: 0;
   height: 34px;
@@ -20905,21 +20895,21 @@ details.pw-review-section:has(> summary.dc)::details-content {
 }
 
 /* 积分发放 · 发放: 发给谁 (3) 对象 (2) 点数 (1) / 备注 (5) 发放 (1) */
-.account-admin-page:is(.admin-shell, #ad-layout) #points-form .pt-bar > .pt-lb:nth-child(1) {
+.account-admin-page.admin-shell .pt-give .pt-bar > .pt-lb:nth-child(1) {
   grid-column: span 3;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #points-form .pt-bar > .pt-field {
+.account-admin-page.admin-shell .pt-give .pt-bar > .pt-field {
   grid-column: span 2;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #points-form .pt-bar > .pt-lb:has(#points-note) {
+.account-admin-page.admin-shell .pt-give .pt-bar > .pt-lb:has([id="points-note"]) {
   grid-column: span 5;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #points-form .pt-bar .pt-field .pt-with {
+.account-admin-page.admin-shell .pt-give .pt-bar .pt-field .pt-with {
   display: block;
   width: 100%;
 }
 /* 对象 when it is everyone: the same 40 px box, read-only */
-.account-admin-page:is(.admin-shell, #ad-layout) #points-form .pt-bar .pt-field .pt-with > span {
+.account-admin-page.admin-shell .pt-give .pt-bar .pt-field .pt-with > span {
   display: flex;
   box-sizing: border-box;
   align-items: center;
@@ -20930,7 +20920,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
   color: var(--ad-text);
   font-size: 14px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #points-form .pt-bar .pt-field .pt-with > [hidden] {
+.account-admin-page.admin-shell .pt-give .pt-bar .pt-field .pt-with > [hidden] {
   display: none;
 }
 
@@ -20938,23 +20928,23 @@ details.pw-review-section:has(> summary.dc)::details-content {
 .account-admin-page:is(.admin-shell, #ad-layout) #points-cocreation[hidden] {
   display: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #points-cocreation > :is(h3, .ad-tip-host, p) {
+.account-admin-page.admin-shell .pt-cc > :is(h3, .ad-tip-host, p) {
   grid-column: 1 / -1;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #points-cocreation > :first-child {
+.account-admin-page.admin-shell .pt-cc > :first-child {
   grid-column: 1 / -1;
   justify-self: start;
 }
 /* the unit (点 / 条) sits inside the box, at its right end */
-.account-admin-page:is(.admin-shell, #ad-layout) #points-cocreation .pt-with {
+.account-admin-page.admin-shell .pt-cc .pt-with {
   position: relative;
   display: block;
   width: 100%;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #points-cocreation .pt-with > input {
+.account-admin-page.admin-shell .pt-cc .pt-with > input {
   padding-right: 36px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #points-cocreation .pt-with > span {
+.account-admin-page.admin-shell .pt-cc .pt-with > span {
   position: absolute;
   top: 50%;
   right: 12px;
@@ -20964,17 +20954,17 @@ details.pw-review-section:has(> summary.dc)::details-content {
 }
 
 /* 邀请与额度 · 生成邀请码: 批次名称 (2) 测试 (1) 数量 (1) 额度类型 (2) / 每天 +点 · 上限 · 有效天数 · 兑换截止 (2) · 生成邀请码 */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-refill {
+.account-admin-page.admin-shell .tiers-form .tiers-refill {
   display: contents;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-refill[hidden] {
+.account-admin-page.admin-shell .tiers-form .tiers-refill[hidden] {
   display: none;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-field:has(#tiers-name) {
+.account-admin-page.admin-shell .tiers-form .tiers-field:has([id="tiers-name"]) {
   grid-row: 1;
   grid-column: 1 / span 2;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-test {
+.account-admin-page.admin-shell .tiers-form .tiers-test {
   grid-row: 1;
   grid-column: 3;
   flex-direction: row;
@@ -20982,45 +20972,43 @@ details.pw-review-section:has(> summary.dc)::details-content {
   height: 40px;
   margin-top: 26px;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-field:has(#tiers-count) {
+.account-admin-page.admin-shell .tiers-form .tiers-field:has([id="tiers-count"]) {
   grid-row: 1;
   grid-column: 4;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-kind-field {
+.account-admin-page.admin-shell .tiers-form .tiers-kind-field {
   grid-row: 1;
   grid-column: 5 / span 2;
 }
-.account-admin-page:is(.admin-shell, #ad-layout)
-  #admin-tiers-create
-  :is(.tiers-refill > .tiers-field, .tiers-field:has(#tiers-duration)) {
+.account-admin-page.admin-shell .tiers-form :is(.tiers-refill > .tiers-field, .tiers-field:has([id="tiers-duration"])) {
   grid-row: 2;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-field:has(.admin-date) {
+.account-admin-page.admin-shell .tiers-form .tiers-field:has(.admin-date) {
   grid-row: 2;
   grid-column: span 2;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-form-actions {
+.account-admin-page.admin-shell .tiers-form .tiers-form-actions {
   grid-row: 2;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-problem {
+.account-admin-page.admin-shell .tiers-form .tiers-problem {
   grid-row: 3;
   grid-column: 1 / -1;
 }
 /* the date field: the box fills the cell, its quick picks are a line of small buttons under it */
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .admin-date {
+.account-admin-page.admin-shell .tiers-form .admin-date {
   display: flex;
   flex-direction: column;
   gap: 6px;
   width: 100%;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create :is(.admin-date, .admin-date-box) {
+.account-admin-page.admin-shell .tiers-form :is(.admin-date, .admin-date-box) {
   box-sizing: border-box;
   width: 100%;
   max-width: none;
   margin: 0;
   padding: 0;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .admin-date-box {
+.account-admin-page.admin-shell .tiers-form .admin-date-box {
   position: relative;
   display: block;
 }

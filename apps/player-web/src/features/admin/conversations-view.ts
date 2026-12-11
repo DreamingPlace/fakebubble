@@ -395,7 +395,7 @@ export function conversationsView(
           characterId: characterOf,
           player: before && before.speaker === 'player' && before.status !== 'failed' ? before.text : '',
           reply: line.text,
-          // Admin audit (§15): the box opens right under this line.
+          // The box opens right under this line.
           anchor: star.closest<HTMLElement>('li'),
           opener: star,
         }),

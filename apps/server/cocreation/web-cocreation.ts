@@ -721,9 +721,9 @@ export class WebCocreation {
   }
 
   /**
-   * Admin audit (owner decision D2): 已处理 as a list of single ITEMS, newest handled first. READ-ONLY: it reads what is already stored
-   * (no migration, no write, no audit line): the per-item marks (Part 59) with their time, the adopted answers without a mark (their
-   * `adopted_at`), the open answers of a card processed as a whole (its `processed_at`, how 'processed') and, where Part 65 is installed, the world-background suggestions that were adopted or marked (their processed time).
+   * 已处理 as a list of single ITEMS, newest handled first. READ-ONLY: it reads what is already stored
+   * (no migration, no write, no audit line): the per-item marks with their time, the adopted answers without a mark (their
+   * `adopted_at`), the open answers of a card processed as a whole (its `processed_at`, how 'processed') and, where the world-background table exists, the world-background suggestions that were adopted or marked (their processed time).
    * The same permission as the list (`cocreation.read`); the player is named by the anonymous code only. Paged by (time, id, item).
    */
   handled(auth: Auth, input: { before: unknown }) {

@@ -119,7 +119,7 @@ function mount(t: test.TestContext, o: { stats?: boolean; chart?: boolean; empty
 test('24b-6 总览: one range in the title row drives the page; the metric and the view only repaint', async (t) => {
   const f = mount(t);
   await f.api.load();
-  // Admin audit (D3, named exception): the ranges are 1 / 12 / 24 / 48 小时 and 7 / 30 / 90 天 (24H is 「24小时」), and 饼图 is gone.
+  // The ranges are 1 / 12 / 24 / 48 小时 and 7 / 30 / 90 天 (24H is 「24小时」), and there is no 饼图.
   assert.deepEqual(
     all(f.root, '[aria-label="时间范围"] button').map((b) => b.textContent),
     ['1小时', '12小时', '24小时', '48小时', '7天', '30天', '90天'],

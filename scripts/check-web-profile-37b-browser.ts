@@ -91,7 +91,7 @@ try {
   await page.reload();
   await page.locator('#admin-cocreation .cc-row-open').first().waitFor({ timeout: 20_000 });
   await wait(900);
-  // Admin audit (owner R16, named exception): 加入说话档案 and 加入草稿 sit behind each answer's ⋯; this opens every ⋯ row of the
+  // 加入说话档案 and 加入草稿 sit behind each answer's ⋯; this opens every ⋯ row of the
   // open note first (the inbox remembers them while it is open).
   const openMores = async () => {
     await page.locator('.cc-detail .cc-answer .cc-more').first().waitFor({ timeout: 10_000 });
@@ -131,7 +131,7 @@ try {
   await wait(700);
   await shot('adopt-box-sample');
   check(
-    // Admin audit (§15, named exception): the box is an inline panel now, titled in .sp-adopt-head (it was a drawer).
+    // The box is an inline panel, titled in .sp-adopt-head.
     (await page.locator('.sp-adopt-head h3').innerText()).includes('加入说话档案'),
     'the adopt box has its title',
   );
@@ -290,7 +290,7 @@ try {
     (await page.locator('.sp-group[data-situation="未分类"] [data-count]').innerText()).includes('1'),
     '未分类 counts the old example',
   );
-  // admin audit (owner decision D1): 说话档案 has no section saves — 移到, 删除 and the card are edits of the page (撤销 in the
+  // 说话档案 has no section saves — 移到, 删除 and the card are edits of the page (撤销 in the
   // message), saved together with the page's one 保存草稿; the situations are folds and 移到 / 删除 sit behind a sample's 「⋯」. What is
   // checked in the 草稿 afterwards is unchanged: the moved sample, the deleted one, the card's text, and a too-long card refused.
   const openFold = (tag: string) =>
@@ -360,13 +360,13 @@ try {
   await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
   await page.reload();
   await page.getByText('预演', { exact: true }).first().click();
-  // Named exception (admin audit, phase 5): 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+  // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
   await page.locator(`.pw-split .pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
   await wait(1200);
   const toggles = await page.locator('.rh-model').first().locator('.rh-toggle').allTextContents();
   // NAMED EXCEPTION (Part 37c-1): 新+档案+梗 is the fourth writer of each model (the first three are unchanged, in order).
   check(toggles.join(',') === '旧,新,新+档案,新+档案+梗', `three writers per model (${toggles})`);
-  // Named exception (admin audit, phase 5): the 说话档案 scripts are the 题目 of the 测试集 「说话档案」, not a group of rail buttons.
+  // The 说话档案 scripts are the 题目 of the 测试集 「说话档案」, not a group of rail buttons.
   const profileScripts = (await rehearsalTopics(page, '说话档案'))?.length ?? -1;
   check(profileScripts === 8, `eight 档案 scripts in the 测试集 (${profileScripts})`);
   await pickRehearsal(page, '调侃');
@@ -410,7 +410,7 @@ try {
   await star.click();
   await page.locator('.sp-adopt').waitFor({ timeout: 10_000 });
   await wait(600);
-  // Admin audit (§15, named exception): the box is an inline panel now, titled in .sp-adopt-head (it was a drawer).
+  // The box is an inline panel, titled in .sp-adopt-head.
   const title = await page.locator('.sp-adopt-head h3').innerText();
   check(title.includes('加入说话档案'), `⭐ opens the adopt box (${title})`);
   const from = await page.locator('.sp-adopt .sp-from').innerText();

@@ -37,7 +37,7 @@ const modelPhase = (provider: string, model: string, phase: keyof typeof PHASES)
     ` / ${PHASES[phase]}`,
   );
 
-/** 消耗表's range (admin audit, owner decision D3): 1 / 12 / 24 / 48 hours read the settled calls; 7 / 30 / 90 days the counters. */
+/** 消耗表's range: 1 / 12 / 24 / 48 hours read the settled calls; 7 / 30 / 90 days the counters. */
 export type CostRange = SpendRecentRange | StatsRange;
 export const COST_RANGES: ReadonlyArray<{ id: CostRange; label: string }> = [
   ...SPEND_RECENT_RANGES.map((id) => ({ id, label: `${id.slice(0, -1)}小时` })),
@@ -74,7 +74,7 @@ const toUsd = (micros: number) => micros / 1_000_000;
 export function spendSeries(
   view: Pick<SpendView, 'days'>,
   split: SpendSplit,
-  /** Admin audit: what the ledger charged on a day before the per-type counters ran, drawn as 未归类 (else that day is a gap). */
+  /** What the ledger charged on a day before the per-type counters ran, drawn as 未归类 (else that day is a gap). */
   ledgerOf: (day: string) => number | null = () => null,
 ) {
   const days = [...view.days].reverse();
@@ -125,7 +125,7 @@ export type CostsDeps = {
   load: (range: StatsRange) => Promise<CostsView>;
   /** 22d spend by user type with the alert line and the price changes. Absent = no chart. */
   spend?: ((range: StatsRange) => Promise<SpendView>) | undefined;
-  /** The 1 / 12 / 24 / 48 hours (admin audit, D3). Absent = those ranges are not offered. */
+  /** The 1 / 12 / 24 / 48 hours. Absent = those ranges are not offered. */
   spendRecent?: ((range: SpendRecentRange) => Promise<SpendRecentView>) | undefined;
   /** Part 57: the page's 导出 button (without it there is none). */
   makeExport?: MakeExport | undefined;
@@ -419,7 +419,7 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
     empty,
   );
   const since = statusLine('UTC');
-  // Admin audit (G3): a failed read says so with 重试, never 「还没有…记录」; numbers already shown stay, greyed (ui/list-state.ts).
+  // A failed read says so with 重试, never 「还没有…记录」; numbers already shown stay, greyed (ui/list-state.ts).
   const state = listState({ retry: () => void deps.run(() => load()), rows: 4 });
   const content = h('div', { class: 'ad-list-content' });
   root.replaceChildren(pageHead('消耗表', since, rangeSwitch.root, exportButton), state.node, content);

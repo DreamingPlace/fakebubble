@@ -568,7 +568,7 @@ export class AccountAdminApi extends InviteAdminApi {
     if (!Array.isArray(row.days) || !Array.isArray(row.priceChanges) || typeof row.usdCny !== 'number') throw invalid();
     return row as unknown as SpendView;
   }
-  /** 消耗表's 1 / 12 / 24 / 48 hours (admin audit, D3): the settled calls of the window by user type and per model. */
+  /** 消耗表's 1 / 12 / 24 / 48 hours: the settled calls of the window by user type and per model. */
   async spendRecent(range: SpendRecentRange): Promise<SpendRecentView> {
     const row = object(await this.request('/stats/spend-recent', { range }));
     if (!Array.isArray(row.days) || !Array.isArray(row.models) || typeof row.usdCny !== 'number') throw invalid();

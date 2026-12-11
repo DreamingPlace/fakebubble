@@ -216,7 +216,7 @@ export function feedbackView(
         num(t.downContent),
         h('span', { text: '）' }),
       ),
-      // Admin audit (round 3): a breakdown with no rows is left out (it showed as a header with nothing under it)
+      // A breakdown with no rows is left out (it showed as a header with nothing under it)
       ...(() => {
         const parts: [string, { name: string; up: number; down: number }[]][] = [
           [feedbackCopy.byCharacter, counts.byCharacter.map((r) => ({ name: r.label, up: r.up, down: r.down }))],

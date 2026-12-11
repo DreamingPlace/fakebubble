@@ -46,7 +46,7 @@ export type AdoptSource = {
   /** Called after the draft was saved (the inbox marks the note adopted). A throw is shown, the draft stays saved. */
   onSaved?: (revision: number) => void | Promise<void>;
   /**
-   * Admin audit (no drawers, docs/ADMIN_LAYOUT.md §15): the box opens IN the page, right after this node (the answer, the line or the
+   * The box opens IN the page, right after this node (the answer, the line or the
    * table it came from); without it, at the end of the page's main column. `opener` gets focus back when it closes.
    */
   anchor?: HTMLElement | null;
@@ -138,7 +138,7 @@ export function adoptBox(deps: AdoptBoxDeps) {
     const cardField = h('select', { attrs: { 'aria-label': '核心卡的哪一栏' } });
     for (const field of CORE_FIELDS)
       cardField.append(h('option', { text: CORE_FIELD_LABELS[field], attrs: { value: field } }));
-    // Admin audit (rule T): both boxes grow to 10 lines, then scroll inside.
+    // Both boxes grow to 10 lines, then scroll inside.
     const cardBox = growBox(h('textarea', { class: 'sp-text', attrs: { 'aria-label': '加入核心卡的内容' } }), 'para');
     cardBox.value = source.reply;
     const cardNow = h('p', { class: 'sp-now' });

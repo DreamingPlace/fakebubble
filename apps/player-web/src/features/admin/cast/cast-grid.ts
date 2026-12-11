@@ -40,7 +40,7 @@ export type GridState = {
  * name. A cell is its number on a heat colour; hovering says "A → B · 4 星 · 叫他“吉米”"; a small dot marks a pair with a shared story;
  * a changed cell is amber until it is saved. A click on a NAME opens that character, a click on a CELL opens the pair.
  */
-/** `tools`: controls of the page that act on the grid (显示未上线), drawn in the card head beside 怎么看 (admin audit, phase 6). */
+/** `tools`: controls of the page that act on the grid (显示未上线), drawn in the card head beside 怎么看. */
 export function castGrid(host: HTMLElement, ctx: CastCtx, state: GridState, tools: () => Node | null = () => null) {
   const cells = new Map<string, HTMLButtonElement>();
   const heads: { row: HTMLElement; col: HTMLElement; id: string }[] = [];
@@ -325,7 +325,7 @@ export function pairPanel(host: HTMLElement, ctx: CastCtx, state: GridState) {
           setRating(doc, from, to, 0);
           again();
         });
-        // admin audit (phase 6): the button that clears a rating says what it does (清除); 「未设置」 is the state it leads to.
+        // The button that clears a rating says what it does (清除); 「未设置」 is the state it leads to.
         const unset = h('button', {
           class: 'cs-mini',
           text: '清除',
@@ -345,7 +345,7 @@ export function pairPanel(host: HTMLElement, ctx: CastCtx, state: GridState) {
       // as soon as it holds an item or a 相处 text, so the list editor and the 相处 field always change the same object.
       const entry = directionOf(doc, from, to) ?? blankDirection(from, to);
       const baseDir = directionOf(ctx.base(), from, to);
-      // admin audit (phase 6): 相处 is a sentence, so it is a growing box (rule T) under a visible label, not a placeholder.
+      // 相处 is a sentence, so it is a growing box (rule T) under a visible label, not a placeholder.
       const treatment = growBox(
         h('textarea', {
           attrs: {
@@ -394,7 +394,7 @@ export function pairPanel(host: HTMLElement, ctx: CastCtx, state: GridState) {
     }
     // Part 59: 关系注解 - one note about the pair (how fans see the two). It goes to the cast view of BOTH characters.
     const baseNote = pairNoteOf(ctx.base(), a, b)?.text ?? '';
-    // admin audit (phase 6, C2): a growing box (rule T); what it is for is the heading's tip, and the placeholder is an example.
+    // A growing box (rule T); what it is for is the heading's tip, and the placeholder is an example.
     const note = growBox(
       h('textarea', {
         class: 'cs-pair-note',

@@ -105,7 +105,7 @@ const previewLabel = (value: string) =>
   ] ?? value;
 // Part 24b-7: no id string in the comparison (welcome-line ids and the like are left out).
 const stringify = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(withoutIds(value), null, 2));
-/** admin audit (R7): the tab order, 编辑 first (身份与展示 … 其余设定), then 检查与上线 (预演 · 资料改动 · 发布 · 版本历史). */
+/** The tab order, 编辑 first (身份与展示 … 其余设定), then 检查与上线 (预演 · 资料改动 · 发布 · 版本历史). */
 const TAB_ORDER = [
   'identity',
   'welcome',
@@ -194,7 +194,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
   let protectedRows: Array<{ characterId: string; node: HTMLElement }> = [];
   // The console shows one section of the editor at a time; the one showing is kept across a save of the same role.
   let lastSection: { id: string; section: string } = { id: '', section: '' };
-  // admin audit (R7): the last tab of EACH character, for as long as the console is open (a reload starts at the first tab).
+  // The last tab of EACH character, for as long as the console is open (a reload starts at the first tab).
   const lastTabOf = new Map<string, string>();
   let paintDirty: (() => void) | null = null;
   // Part 59: the unsaved edits of the open role are also kept in this browser (see ui/edit-keeper.ts).
@@ -340,7 +340,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
   }
   const historyViews: { dispose: () => void }[] = [];
   // Part 37b: the open 说话档案 section (its read-only state follows the form's unsaved changes) and the cache of the other roles.
-  // admin audit (D1): its edits are edits of the page — they make it dirty and are saved by the one 保存草稿 (`apply`).
+  // Its edits are edits of the page — they make it dirty and are saved by the one 保存草稿 (`apply`).
   const speechPanels: {
     refresh: () => void;
     dispose?: () => void;
@@ -580,7 +580,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         host.status(characterAdminError(error) ?? '请核对资料字段。');
         return false;
       }
-      // admin audit (D1): 说话档案's edits join the form's in the same draft revision (its own checks first: lengths, independence).
+      // 说话档案's edits join the form's in the same draft revision (its own checks first: lengths, independence).
       for (const panel of speechPanels) {
         const merged: typeof next.template | null = await panel.apply(next.template);
         if (!merged) {
@@ -922,7 +922,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         sections.push({ id: 'diff', label: '资料改动', nodes: changes });
       }
       // Part 24l: 下线 / 重新上线 sits first on the 发布 tab, next to the live version (the owner's buttons; others see the state).
-      // admin audit (W10): the owner's 下线 of a live character is in the danger area at the foot, with 放弃草稿 and 删除角色;
+      // The owner's 下线 of a live character is in the danger area at the foot, with 放弃草稿 and 删除角色;
       // 重新上线 (offline) stays first on the tab, and another administrator sees the state there.
       const danger = el('div');
       danger.className = 'wb-danger';
@@ -958,7 +958,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         );
         // (id 'profile', not 'speech': the form's own 说话方式 pane already is 'speech')
         sections.push({ id: 'profile', label: '说话档案', nodes: [speechNode] });
-        // admin audit (owner decision D1): 说话方式 edited the same settings; it is merged into 说话档案, so a saved character has no
+        // 说话方式 edited the same settings; it is merged into 说话档案, so a saved character has no
         // 说话方式 tab (its fields stay in the form, hidden and unchanged, so the form still reads the whole template).
         const speechAt = sections.findIndex((section) => section.id === 'speech');
         if (speechAt >= 0) {
@@ -989,7 +989,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       if (section.nodes[0]) section.nodes[0].className = `${section.nodes[0].className} wb-first`.trim();
 
     // ---- the section bar ----
-    // admin audit (R7): two groups with a divider — 编辑 (what the draft holds), then 检查与上线 (what checks and ships it).
+    // Two groups with a divider — 编辑 (what the draft holds), then 检查与上线 (what checks and ships it).
     sections.sort((a, b) => tabRank(a.id) - tabRank(b.id));
     const groupOf = (id: string) => (CHECK_TABS.has(id) ? 'check' : 'edit');
     const groups = {
@@ -1081,7 +1081,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     };
     paintDirty = paint;
     showing.show = (asked: string) => {
-      // admin audit (D1): a field of the former 说话方式 is shown where it now lives.
+      // A field that 说话方式 used to hold is shown in 说话档案, which edits it.
       const sectionId = asked === 'speech' && !tabs.has('speech') && tabs.has('profile') ? 'profile' : asked;
       if (!sections.some((section) => section.id === sectionId)) return;
       const changedSection = current !== sectionId;
@@ -1228,7 +1228,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       if (gone() || token !== view) return;
       output.replaceChildren();
       // Part 24b-7b: the readable field form of 24f (label, old → new, list items as lines, no ids), never the profile as JSON.
-      // admin audit (W5): grouped like the tabs, every field in the words of its editor; a group with no change is folded and says
+      // Grouped like the tabs, every field in the words of its editor; a group with no change is folded and says
       // so, and a 「有改动」 row on top jumps to each changed group.
       const groups: [string, unknown, unknown][] = tabGroups(result.published ?? null, result.draft.profile);
       const jump = el('p');
@@ -1460,7 +1460,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     label.append(el('span', '已查看且匹配当前草稿的预演'), preview);
     label.hidden = colourOnly;
     section.append(label);
-    // admin audit (W10): with no matching 预演 there is nothing to choose — the place is 「去预演」, not an empty dropdown.
+    // With no matching 预演 there is nothing to choose — the place is 「去预演」, not an empty dropdown.
     const goPreview = el('button', '去预演');
     goPreview.type = 'button';
     goPreview.className = 'admin-secondary wb-go';
@@ -1507,7 +1507,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     const paintUsed = () => {
       used.replaceChildren();
       if (!clips) return;
-      // admin audit (R11): the state of the voices is one sentence (and the way to fix it); the line-by-line list is in a fold.
+      // The state of the voices is one sentence (and the way to fix it); the line-by-line list is in a fold.
       const waiting = clips.slots.filter((slot) => slotState(slot) !== 'approved').length;
       const head = el('p');
       head.className = 'vc-used-sum';
@@ -1574,7 +1574,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     const publishRow = el('div');
     publishRow.className = 'wb-publish-row';
     section.append(publishRow);
-    // admin audit (W10): the confirmation tick sits beside the button it unlocks.
+    // The confirmation tick sits beside the button it unlocks.
     if (ack.parentElement) publishRow.append(ack.parentElement);
     const confirmPublish = button(
       publishRow,
@@ -1625,7 +1625,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
   /** 版本历史 lives in its own module (history/version-history.ts); this only hands it the client and what to do after a restore. */
   function historyPanel(parent: HTMLElement, snapshot: CharacterDetail) {
     if (!snapshot.published) return;
-    // admin audit: in the console the tab is already called 版本历史 — the table is the tab, not a fold inside it.
+    // In the console the tab is already called 版本历史 — the table is the tab, not a fold inside it.
     const section = embedded ? el('section') : fold(parent, '版本历史');
     if (embedded) {
       section.className = 'wb-history';

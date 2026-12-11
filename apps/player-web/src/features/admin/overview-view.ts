@@ -38,7 +38,7 @@ const OTHER_COLOUR = '#C9C2B8';
 const PRIMARY = '#5B4FC4';
 
 /**
- * 总览's range: the whole page follows it. Admin audit (owner decision D3): 1小时 (5-minute buckets) · 12 / 24 / 48 小时 (hourly)
+ * 总览's range: the whole page follows it. 1小时 (5-minute buckets) · 12 / 24 / 48 小时 (hourly)
  * come from the chart endpoint; 7 / 30 / 90 天 are the player statistics' days.
  */
 type Short = '1h' | '12h' | '24h' | '48h';
@@ -55,7 +55,7 @@ const METRICS: ReadonlyArray<{ id: Metric; label: string; unit: string }> = [
   { id: 'chat', label: '聊天人数', unit: '人' },
   { id: 'active', label: '活跃', unit: '人' },
 ];
-// Admin audit: no 饼图 (a share of a summed whole misleads for people, and 按角色 / 按模型 already show the split over time).
+// No 饼图 (a share of a summed whole misleads for people, and 按角色 / 按模型 already show the split over time).
 type Kind = 'line' | 'bar';
 const KINDS: ReadonlyArray<{ id: Kind; label: string }> = [
   { id: 'line', label: '折线' },
@@ -132,7 +132,7 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
   let people: ChartView | null = null;
   // Part 24b-7e: the one split of the whole page (全部 / 按角色 / 按模型): the trend chart AND the 统计表 follow it.
   let split: Split = 'all';
-  // Admin audit: 「其他」 starts hidden (its grey sum dwarfs the named characters); its chip turns it on.
+  // 「其他」 starts hidden (its grey sum dwarfs the named characters); its chip turns it on.
   const hiddenSeries = new Set<string>([OTHER_ID]);
   const resetHidden = () => {
     hiddenSeries.clear();
@@ -639,7 +639,7 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
       const y = view.stats.yesterday;
       const fen = view.stats.monthListCostRmbFen;
       list.push(
-        // Admin audit: dollars are the headline (what the providers bill), ¥ under it, as on 消耗表.
+        // Dollars are the headline (what the providers bill), ¥ under it, as on 消耗表.
         view.stats.monthListCostMicros === undefined
           ? tile('本月花费 · 约', rmb(fen), '', `¥${(fen / 100).toFixed(2)}（列表价按汇率折算）`)
           : tile(
@@ -876,7 +876,7 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
         `${name} ${figure === null ? '—' : exactCount(figure)} ${unit}${metric === 'replies' ? '（这段时间的合计）' : '（最新一格）'}`,
       );
     };
-    // Admin audit: 失败 is a rate beside 成功 (a second line on the same axis read as a second kind of reply).
+    // 失败 is a rate beside 成功 (a second line on the same axis read as a second kind of reply).
     const failed = data.failed;
     const rateOf = (ok: number, bad: number) => (ok + bad > 0 ? `${Math.round((bad / (ok + bad)) * 1000) / 10}%` : '—');
     const failedSum = failed ? sum(failed) : 0;

@@ -171,7 +171,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     versionsButton.setAttribute('aria-expanded', String(open));
     if (open) placeVersions();
   };
-  // admin audit (phase 6, the 版本 menu stays a popover by the owner's decision): it never covers the pair panel. While the side column
+  // It never covers the pair panel. While the side column
   // shows, the menu ends where that column starts (it covers the grid, which is not being edited while the menu is open).
   const placeVersions = () => {
     versionsPop.style.right = '';
@@ -200,7 +200,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
   document.addEventListener('pointerdown', closeVersionsOutside, true);
   document.addEventListener('keydown', closeVersionsKey);
   const head = h('span', { class: 'cs-head-right' });
-  // admin audit (phase 6): ONE save, at the foot of the page and always in view (sticky), as on 角色工作台: the title row keeps the
+  // ONE save, at the foot of the page and always in view (sticky), as on 角色工作台: the title row keeps the
   // status, 版本 and the one solid 发布. The bar says how many changes wait, or that the draft is saved.
   const saveState = h('span', { class: 'cs-savestate' });
   const saveBar = h('footer', { class: 'cs-savebar', hidden: true }, saveState);
@@ -436,7 +436,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
       head.append(publish);
     }
   }
-  // ---- 显示未上线: in the head of the 关系 card, the grid it filters (admin audit, phase 6; it was in the title row) ----------
+  // ---- 显示未上线: in the head of the 关系 card, the grid it filters ----------------------------
   function offlineToggle() {
     if (!state.offline.size) return null;
     const toggle = h('button', {

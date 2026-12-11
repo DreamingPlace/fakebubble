@@ -101,7 +101,7 @@ export function withoutIds(value: unknown): unknown {
   return value;
 }
 
-/** admin audit (W5): the words for the keys inside a value (a sample's 情境 / 玩家 / 回复, an 经历 card's 标题 / 内容, the parts of a day). */
+/** The words for the keys inside a value (a sample's 情境 / 玩家 / 回复, an 经历 card's 标题 / 内容, the parts of a day). */
 const INNER_WORDS: Readonly<Record<string, string>> = {
   situation: '情境',
   player: '玩家',
@@ -110,7 +110,7 @@ const INNER_WORDS: Readonly<Record<string, string>> = {
   text: '内容',
   ...DAY_PART_LABELS,
 };
-/** admin audit (W5): every settings key with the words of the tab that edits it. */
+/** Every settings key with the words of the tab that edits it. */
 const SPEECH_KEYS: readonly (readonly [string, string])[] = [
   ['speechStyle', '说话习惯'],
   ['humorStyle', '幽默方式'],
@@ -138,7 +138,7 @@ const settingText = (key: string, value: unknown) =>
       : plain(withoutIds(value), 0, INNER_WORDS);
 
 /**
- * admin audit (W5): 资料改动 grouped like the workbench's tabs (身份与展示 · 欢迎内容 · 性格 · 经历 · 说话档案 · 声音 · 其余设定), every
+ * 资料改动 grouped like the workbench's tabs (身份与展示 · 欢迎内容 · 性格 · 经历 · 说话档案 · 声音 · 其余设定), every
  * field under the words its editor uses. A key no editor knows keeps its own name, under 其余设定.
  */
 export const tabGroups = (

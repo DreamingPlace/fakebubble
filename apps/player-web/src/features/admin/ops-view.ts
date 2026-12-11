@@ -4,7 +4,7 @@ import { h } from '../cocreation/h.ts';
 import { openTable, type OpenColumn } from './ui/open-table.ts';
 import { segmented } from './ui/segmented.ts';
 
-// Round 3: durations in seconds with one decimal (3.1/12.8), short enough to sit in their column without running into the next
+// Durations in seconds with one decimal (3.1/12.8), short enough to sit in their column without running into the next
 const tenths = (value: number | null) => (value === null ? '—' : (value / 1000).toFixed(1));
 const ms = (p: { samples: number; p50Ms: number | null; p95Ms: number | null }) =>
   p.samples === 0 ? '—' : `${tenths(p.p50Ms)}/${tenths(p.p95Ms)}`;

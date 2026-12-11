@@ -309,7 +309,7 @@ try {
       );
     const before = ledger();
     // Part 31b (named exception): the 多轮预演 panel has its own 整理预演 bar, so these selectors name the single-preview bar (.pw > .pw-manage).
-    // Named exception (admin audit, phase 5): the 预演 tab has ONE 整理预演, on its own row above the two halves (.pw-tools); it puts its
+    // The 预演 tab has ONE 整理预演, on its own row above the two halves (.pw-tools); it puts its
     // checkboxes on the single previews and on the 多轮预演 runs alike.
     const bar = page.locator('.pw-tools > .pw-manage');
     await bar.locator('button:has-text("整理预演")').click();

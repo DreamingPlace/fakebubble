@@ -51,8 +51,8 @@ import {
 } from './profile-draft.ts';
 
 /**
- * Part 37b: 说话档案, a section of 角色工作台 — and, since the admin audit (decision D1), the ONE place for how a character speaks: the
- * former 说话方式 tab edited the same settings (speechStyle, dialogueStyle, dialogueExamples) and is gone from a saved character's bar.
+ * 说话档案, a section of 角色工作台 — and the ONE place for how a character speaks: the
+ * former 说话方式 tab edited the same settings (speechStyle, dialogueStyle, dialogueExamples) so a saved character's bar has no such tab.
  * Top to bottom: 网络梗's 默认档位 on one row (单条设置 in a fold) → 核心卡 → 说话样本, one fold per situation with x/6 (「已满」 in
  * grey), each sample edited in place, 移到 and 删除 in its 「⋯」 → 一天的安排 in a fold.
  * Nothing here saves by itself: every change is an unsaved edit of the page, saved with the workbench's one sticky 保存草稿 (which calls
@@ -127,7 +127,7 @@ export function speechPanel(parent: HTMLElement, deps: SpeechPanelDeps) {
   };
   let warnedKey = '';
 
-  // ---- 网络梗 (Part 37c-1): the character's own use of the dictionary; one row, the single settings in a fold ----
+  // ---- 网络梗: the character's own use of the dictionary; one row, the single settings in a fold ----
   const savedUse = readMemeUse(template);
   let useLevel: MemeLevel = savedUse.level;
   const useOverrides: Record<string, MemeLevel> = { ...savedUse.overrides };
@@ -458,7 +458,7 @@ export function speechPanel(parent: HTMLElement, deps: SpeechPanelDeps) {
   const matchMediaReduced = () =>
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // ---- 一天的安排 (Part 47): six parts, part of the settings, live only through 发布 ----
+  // ---- 一天的安排: six parts, part of the settings, live only through 发布 ----
   const daily = readDailyLife(template);
   const dayBoxes = new Map<DayPart, HTMLTextAreaElement>();
   const dayCounters = new Map<DayPart, HTMLElement>();

@@ -58,9 +58,9 @@ export type RehearsalHost = {
   run: (work: () => Promise<void>) => Promise<void>;
   toast: (text: string, tone?: 'ok' | 'info' | 'warn' | 'danger') => void;
   disposed: () => boolean;
-  /** Part 31b: the place in the page for the view (the 预演 tab's second half). Admin audit: there is no drawer any more. */
+  /** The place in the page for the view (the 预演 tab's second half). */
   inline: HTMLElement;
-  /** Admin audit: the run list was repainted (the tab's one 整理预演 puts its checkboxes on the rows again). */
+  /** The run list was repainted (the tab's one 整理预演 puts its checkboxes on the rows again). */
   synced?: () => void;
   newId?: () => string;
   /** Part 31b (owner): 整理 of the run records. Absent = nothing of it is drawn. */
@@ -122,7 +122,7 @@ function inlinePanel(host: HTMLElement) {
 }
 
 /**
- * Admin audit (phase 5): the scripts are chosen with two menus, 测试集 then 题目. A set's group is the text of its label before
+ * The scripts are chosen with two menus, 测试集 then 题目. A set's group is the text of its label before
  * 「 · 」 (「v8 · 名字」 is in v8, 「档案 · 调侃」 in 说话档案; a label without one is 基础), so a new group needs no code here. Version
  * groups come first, newest first; then 基础, 说话档案, 网络梗, any other group, 梗与故事 and 我的脚本.
  */
@@ -173,7 +173,7 @@ const writerLabel = ([writer, profile, memes]: (typeof WRITERS)[number]) =>
 const NEW_SCRIPT = '＋ 新脚本';
 
 /**
- * 多轮预演 (Part 35): a script of 6-20 player lines run on up to three draft models side by side. Admin audit (phase 5): the second
+ * 多轮预演: a script of 6-20 player lines run on up to three draft models side by side. The second
  * half of the 预演 tab, top to bottom: 测试集 · 题目 · 看脚本 on one row, the columns as one small grid (a header ticks a writer for
  * every model, a model's name ticks its row), 带关系与故事 and 评估说话方式, the one paid 运行 button with its cost; then 运行记录
  * (整理预演 · 导出 on its header, the last five runs, 更多) and the run that is open. Nothing here shows an id; the replies are
@@ -236,7 +236,7 @@ export function rehearsalView(host: RehearsalHost) {
   const manageHost = host.owner && host.confirm ? h('div', { class: 'pw-manage rh-manage' }) : null;
   main.append(setup, runBox, result);
   if (manageHost) runHead.append(manageHost);
-  // Part 57: 导出 (the lines and the scores of this character's runs), on the header of the list it exports; its row opens under it.
+  // 导出 (the lines and the scores of this character's runs), on the header of the list it exports; its row opens under it.
   const exportButton = host.makeExport?.(() => {
     const characterId = host.characterId();
     return characterId
@@ -811,7 +811,7 @@ export function rehearsalView(host: RehearsalHost) {
           hoverValue(star, '加入说话档案');
           star.addEventListener('click', () => {
             const id = host.characterId();
-            // Admin audit (§15): the box opens under the result table, outside Part 44's scroll area.
+            // The box opens under the result table, outside the 多轮预演 table's scroll area.
             if (id)
               host.adopt!({
                 characterId: id,
@@ -1486,7 +1486,7 @@ export function rehearsalView(host: RehearsalHost) {
   }
   return {
     open: () => void open(),
-    /** Admin audit: the one 整理预演 of the 预演 tab works on these runs too. */
+    /** The one 整理预演 of the 预演 tab works on these runs too. */
     targets,
     reload: reloadRuns,
     /** The draft or the form changed: the estimate is for something else now. */

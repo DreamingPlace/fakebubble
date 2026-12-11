@@ -15,7 +15,7 @@ import { characterProfileHash } from '../apps/server/characters/web-character-ca
  */
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
 type Page = any;
-// Admin audit (owner R16, named exception): 加入草稿 / 加入说话档案 / 复制 sit behind each answer's ⋯; this opens every ⋯ row of the
+// 加入草稿 / 加入说话档案 / 复制 sit behind each answer's ⋯; this opens every ⋯ row of the
 // open note (the inbox keeps them open while the note is open).
 const openMores = (page: Page) =>
   page.evaluate(() => {

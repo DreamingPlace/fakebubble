@@ -2,12 +2,12 @@ import { h } from '../../cocreation/h.ts';
 import { errorLine } from './error-line.ts';
 
 /**
- * Admin audit (docs/ADMIN_LAYOUT.md §16): one way for a list that reads from the server to say where it is.
+ * One way for a list that reads from the server to say where it is.
  *   loading — skeleton rows; after `slowMs` (8 s) 「还在读取…」 with 重试;
  *   failed  — the error's sentence (code on hover, 复制代码) with 重试;
  *   empty   — the empty sentence, ONLY after a successful read that returned nothing;
  *   rows    — nothing (the list itself shows).
- * A list never says it is empty while it is still reading or after a failed read (findings G2, G3).
+ * A list never says it is empty while it is still reading or after a failed read.
  */
 export type ListStateKind = 'loading' | 'failed' | 'empty' | 'rows';
 export type ListState = {

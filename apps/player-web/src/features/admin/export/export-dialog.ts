@@ -7,8 +7,8 @@ import { inlinePanel } from '../ui/inline-panel.ts';
 import { segmented } from '../ui/segmented.ts';
 
 /**
- * Part 57: the one 「导出」 button of a page (top right of its title row) and the row it opens IN the page under that title row
- * (admin audit, ADMIN_LAYOUT §15: it was a centred dialog): 格式 (CSV / Excel), 内容 when the
+ * The one 「导出」 button of a page (top right of its title row) and the row it opens IN the page under that title row
+ * (ADMIN_LAYOUT §15: no dialog): 格式 (CSV / Excel), 内容 when the
  * page has more than one table to export, 范围 (a UTC+8 date range or 7 / 30 / 90 天) and the page's own filters. Nothing is
  * explained in text: the words are on hover (docs/ADMIN_COPY.md). The server builds each file; a table over 50,000 rows comes as
  * several files, which this row asks for one after the other and hands to the browser. Nothing is kept anywhere.
@@ -76,7 +76,7 @@ export const selectField = (
 export const textField = (
   label: string,
   key: string,
-  /** `oneLine` names what the field holds (a name or codes), so it stays one line (admin audit, rule T). */
+  /** `oneLine` names what the field holds (a name or codes), so it stays one line (rule T). */
   options: { placeholder?: string; tip?: string; list?: boolean; oneLine?: 'name' | 'code' } = {},
 ): ExportField => ({
   label,
@@ -126,7 +126,7 @@ export function exportButton(deps: {
   hoverValue(button, '把这一页的数据导出为 CSV 或 Excel 文件。', true);
   if (!deps.api) button.hidden = true;
   let busy = false;
-  // Admin audit (ADMIN_LAYOUT §15): no dialog. The choices open as a row IN the page, under the header that holds the button.
+  // No dialog. The choices open as a row IN the page, under the header that holds the button.
   const panel = inlinePanel({ label: '导出', opener: button, class: 'ex-panel', canClose: () => !busy });
   button.addEventListener('click', () => (panel.open ? panel.hide() : open()));
 

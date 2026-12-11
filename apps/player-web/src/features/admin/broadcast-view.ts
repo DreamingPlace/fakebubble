@@ -153,7 +153,7 @@ export function broadcastView(
   };
   const paintBubbles = () => {
     const nodes = bubbles.map((text, index) => {
-      // Admin audit, rule T: a bubble grows with its text (a line break may still be typed, as before).
+      // A bubble grows with its text (a line break may still be typed, as before).
       const input = growBox(
         h('textarea', {
           class: 'bc-bubble',

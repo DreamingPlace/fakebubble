@@ -809,7 +809,7 @@ test('24b-1 系统状态: the build, the migration steps with matches, and the d
   );
   await bad.api.load();
   assert.ok(text(one(bad.root, '.sys-version')).includes('matches: false'));
-  // Admin audit (round 3, named exception): the fixture's budget is unreadable, which the header now reports (it said 全部正常
+  // The fixture's budget is unreadable, which the header reports (not 全部正常
   // before); what stays true is that the build adds nothing to it: the pill reads the same with a matching and a mismatching build.
   assert.equal(
     text(one(bad.root, '.sys-overall')),
@@ -827,7 +827,7 @@ test('24b-1 系统状态: the build, the migration steps with matches, and the d
   // The overall pill says what is wrong, in the words of 总览.
   const warn = mountSystem(t, status({ warnings: { priceExpiring: 2, retentionFailing: 0, unknownNew: 0 } }));
   await warn.api.load();
-  // Admin audit (round 3, named exception): an unreadable budget is one of the things the pill names.
+  // An unreadable budget is one of the things the pill names.
   assert.match(text(one(warn.root, '.sys-overall')), /需要留意.*暂时读不到预算服务.*2 项价格即将到期/);
   assert.match(text(one(f.root, '.sys-overall')), /需要留意.*暂时读不到预算服务/);
   // (with a readable budget and nothing else wrong, it is 全部正常)
@@ -956,7 +956,7 @@ test('24b-1 fix: 积分发放 counts the players by itself while the inputs chan
   assert.equal(text(one(root, '.points-live')), '');
 });
 
-test('admin audit O1: a count axis has whole-number gridlines and is at least 4 high', async () => {
+test('a count axis has whole-number gridlines and is at least 4 high', async () => {
   const { integerAxis } = await import('../../src/features/admin/ui/chart-math.ts');
   assert.deepEqual(integerAxis(0), { top: 4, ticks: [0, 1, 2, 3, 4] });
   assert.deepEqual(integerAxis(0.8), { top: 4, ticks: [0, 1, 2, 3, 4] });

@@ -15,7 +15,7 @@ import type {
 } from '../../../../packages/contracts/web-stats.ts';
 import { flush, installFakeDom, type FakeElement } from './fake-dom.ts';
 
-// Admin audit, owner decision D3: 总览 and 消耗表 offer 1小时 · 12小时 · 24小时 · 48小时 · 7天 · 30天 · 90天; 饼图 is gone; failures
+// 总览 and 消耗表 offer 1小时 · 12小时 · 24小时 · 48小时 · 7天 · 30天 · 90天; there is no 饼图; failures
 // are a rate; 「其他」 starts hidden; $ is the headline with ¥ under it; days before the per-type counters are drawn as 未归类.
 
 const text = (el: unknown) => (el as FakeElement).textContent;

@@ -1,5 +1,5 @@
 /**
- * Admin audit (docs/status/admin-audit.md) — the page-side half of `scripts/check-web-admin-audit-browser.ts`. One function, evaluated in the page with
+ * The page-side half of `scripts/check-web-admin-audit-browser.ts`. One function, evaluated in the page with
  * `page.evaluate(ADMIN_AUDIT_RULES, scope)`, that measures the rules the audit added to docs/ADMIN_LAYOUT.md and docs/ADMIN_COPY.md:
  *
  *   primary      §1   at most ONE solid primary button is visible per screen (the screen, and each open inline panel / fold on its own);
@@ -8,7 +8,7 @@
  *   switches     §13b a switch that changes a section comes first in it: none has two or more text boxes above it in its section;
  *   boxes        §13  a box that holds a sentence or a paragraph grows with its text up to 10 lines, then scrolls inside itself; a
  *                     sentence field is never a one-line <input> (names, codes, numbers, dates, search and hex values are one-line fields).
- *   dialogs      §15  no drawer and no dialog is open, except the named ones (Part 59's 版本 menu in 关系与故事, 24m's leave dialog);
+ *   dialogs      §15  no drawer and no dialog is open, except 关系与故事's 版本 menu and the leave-with-unsaved-changes dialog;
  *   nesting      §12  boxes are never stacked three deep: a bordered box sits in at most one other bordered box (the page card aside).
  *   rows         §18  controls on one line share it: their middles are within 2 px, and the fields and text buttons in it are one height
  *                     (an icon, a star row or a drag handle is only centred on the line);
@@ -16,8 +16,8 @@
  *   fill         §18  a table takes its card's width (its edges on the card's inner edges, on its padding, or set in evenly from both
  *                     edges by at most 32 px), and a panel that opens inside a table stays inside it.
  *
- * Named exemptions (each with its reason): the 声音 tab (`.vc-materials`, Part 30, never touched by layout rules); what is inside Part 44's
- * `.rh-scroll` and its `.rh-cols` table (the 多轮预演 table scrolls sideways inside itself by design); the BYOK block of 系统状态 (Part 63, in flight);
+ * The 声音 tab (`.vc-materials`, never touched by layout rules); what is inside the 多轮预演
+ * `.rh-scroll` and its `.rh-cols` table (the 多轮预演 table scrolls sideways inside itself by design); the BYOK block of 系统状态 (in flight);
  * the draft history tables (`.dh`, `.cs-history`: 草稿记录, owned by the redesign thread) for `tablerows` and `fill`.
  */
 export type AuditOut = {
@@ -231,7 +231,7 @@ export function ADMIN_AUDIT_RULES(scope: { rules?: string[] } = {}): AuditOut {
       }
     }
   }
-  // ---- rows / tablerows / fill (round 3 of the audit): what a person sees as "out of line".
+  // ---- rows / tablerows / fill (of the audit): what a person sees as "out of line".
   // An element clipped away by a scrolling or clipping ancestor is not seen, so it is not measured.
   const shown = (e: Element) => {
     if (!visible(e)) return false;
@@ -326,7 +326,7 @@ export function ADMIN_AUDIT_RULES(scope: { rules?: string[] } = {}): AuditOut {
   }
   if (want('tablerows') || want('fill')) {
     for (const t of root.querySelectorAll('table, .ot')) {
-      // (Part 44's 多轮预演 table scrolls sideways inside its own card by design)
+      // (the 多轮预演 table scrolls sideways inside its own card by design)
       // (and the draft history, 草稿记录, which the redesign thread owns and this audit leaves as it is)
       if (t.matches(EXEMPT) || t.matches('.rh-cols') || t.closest('.dh, .cs-history') || !shown(t)) continue;
       const rows =

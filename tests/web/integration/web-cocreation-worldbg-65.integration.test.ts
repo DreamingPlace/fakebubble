@@ -322,7 +322,7 @@ test('65 marks: per-item 不采纳 / 复制 / 标为已处理, status, star, not
   );
 });
 
-test('admin audit (D2): an adopted or marked world-background suggestion is in 已处理 (single items) by its handled time', (t) => {
+test('an adopted or marked world-background suggestion is in 已处理 (single items) by its handled time', (t) => {
   const s = setup(t),
     ann = s.player('ann'),
     bob = s.player('bob');
