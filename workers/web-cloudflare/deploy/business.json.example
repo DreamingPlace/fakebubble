@@ -53,6 +53,11 @@
     "TURNSTILE_ENABLED": "false",
     "TURNSTILE_SITE_KEY": "CONFIGURE_BEFORE_ENABLING_TURNSTILE"
   },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": false }
+  },
   "send_email": [{ "name": "PLAYER_EMAIL" }],
   "durable_objects": { "bindings": [{ "name": "BUSINESS", "class_name": "WebBusinessObject" }] },
   "migrations": [{ "tag": "web113-v1", "new_sqlite_classes": ["WebBusinessObject"] }],

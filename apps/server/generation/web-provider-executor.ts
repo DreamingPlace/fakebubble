@@ -16,6 +16,7 @@ import { INDEX_IDLE_MS, type IndexBatch, type QueryClaim } from './web-embed-led
 import type { QueryVector } from './web-embed-runner.ts';
 import { logWebReply } from './web-reply-telemetry.ts';
 import { healEndedSentCalls, healLegacyUnknownTickets } from '../budget/web-external-tickets.ts';
+import { noteReplyStep, stageOfStageError } from '../budget/web-reply-ends.ts';
 
 /** Separate schema113 scheduler. No synthetic output, default budget or footer is installed. */
 export class WebProviderExecutor {
@@ -79,7 +80,7 @@ export class WebProviderExecutor {
   private endRefused(lease: WebCoordinatorLease, operationId: string, error: unknown) {
     const refusal = error instanceof DomainError ? error.code : 'INTERNAL_ERROR';
     try {
-      const forced = this.ledger.forceEnd(lease, operationId);
+      const forced = this.ledger.forceEnd(lease, operationId, refusal);
       this.endDone(operationId);
       if (forced.ended) {
         this.forcedEnds.set(refusal, (this.forcedEnds.get(refusal) ?? 0) + 1);
@@ -302,7 +303,18 @@ export class WebProviderExecutor {
         ? this.runner.runText(claim, controller.signal)
         : this.runner.runSpeech(claim, controller.signal)
       ).then(() => {});
-    const task = this.dispatch ? this.launch(`${claim.operationId}:${claim.stageVersion}`, body) : body();
+    const running = this.dispatch ? this.launch(`${claim.operationId}:${claim.stageVersion}`, body) : body();
+    // A stage that threw (a refusal before the call, a failure after it) leaves its reason with the reply, for the end that follows.
+    const task = running.catch((error) => {
+      noteReplyStep(
+        this.store,
+        claim.operationId,
+        this.clock.now(),
+        stageOfStageError(this.store, claim.operationId, claim.stage, error),
+        error,
+      );
+      throw error;
+    });
     const timeout = this.managed
       ? setTimeout(() => controller.abort(), Math.max(1, claim.leaseExpiresAt - this.clock.now()))
       : undefined;

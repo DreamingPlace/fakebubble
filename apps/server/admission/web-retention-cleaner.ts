@@ -16,6 +16,7 @@ import { LATE_TABLES, embeddingTableExists, releaseUnsentEmbedHolds } from '../b
 import { purgeCocreation } from '../cocreation/web-cocreation-purge.ts';
 import { archivePlayerChats, chatReviewTablesExist, sweepReviewArchive } from '../review/web-chat-review.ts';
 import { markExternalAttemptsUnknown } from '../budget/web-external-tickets.ts';
+import { recordReplyEnd } from '../budget/web-reply-ends.ts';
 import {
   bonusKeepsGuest,
   guestPurgeDue,
@@ -170,6 +171,12 @@ export class WebRetentionCleaner {
               ).changes === 1,
             'WEB_RETENTION_STALE',
           );
+          recordReplyEnd(this.store, {
+            operationId: operation.id,
+            now: this.now(),
+            from: operation.status,
+            cause: { reason: 'fixed', code: 'TRIAL_EXPIRED', stage: 'end-reconcile' },
+          });
           if (operation.metering_type === 'trial') {
             ensure(
               operation.ip_window_id &&

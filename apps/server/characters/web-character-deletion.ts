@@ -33,6 +33,7 @@ import { WebProviderOffline } from '../generation/web-provider-offline.ts';
 import { settleWebLifetimeReservation, webReceiptDigest } from '../admission/web-retention.ts';
 import { checkAudioReference, speechObjectScope } from '../audio/web-provider-media.ts';
 import { markExternalAttemptsUnknown } from '../budget/web-external-tickets.ts';
+import { recordReplyEnd } from '../budget/web-reply-ends.ts';
 import type { MediaObjectReference } from '../cloudflare/media-objects.ts';
 
 type Actor = { memberId: string; sessionId: string };
@@ -269,7 +270,12 @@ export class WebCharacterDeletion {
         s.conversation_id,
       );
       const ledger = new WebProviderOffline(this.store, this.clock);
-      for (const o of this.store.all<{ id: string; metering_type: string; ip_window_id: string | null }>(
+      for (const o of this.store.all<{
+        id: string;
+        status: string;
+        metering_type: string;
+        ip_window_id: string | null;
+      }>(
         `SELECT * FROM web_operations
         WHERE principal_id=? AND world_id=? AND conversation_id=? AND character_id=? AND quota_state='reserved'`,
         ...scopeArgs(s),
@@ -295,6 +301,12 @@ export class WebCharacterDeletion {
           lease_epoch=NULL,lease_token=NULL,lease_owner=NULL,lease_expires_at=NULL WHERE id=?`,
           o.id,
         );
+        recordReplyEnd(this.store, {
+          operationId: o.id,
+          now: this.now(),
+          from: o.status,
+          cause: { reason: 'fixed', code: 'CHARACTER_DELETED', stage: 'end-reconcile' },
+        });
       }
       for (const a of this.store.all<{
         operation_id: string;

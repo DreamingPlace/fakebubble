@@ -21,6 +21,7 @@ import { selectField, textField, type MakeExport } from './export/export-dialog.
 import { modelField, writerField } from './export/export-fields.ts';
 import { CALL_SHEETS } from './export/export-sheets.ts';
 import { unknownCallsPanel } from './unknown-calls-panel.ts';
+import { failedRepliesPanel, replyEndsSection } from './reply-failures-panel.ts';
 
 const onOff = (value: boolean) => statusBadge(value ? '开' : '关', value ? 'ok' : 'neutral');
 const KIND_LABELS = { webProvider: '供应商调用', external: '外部调用', embed: '记忆向量化' } as const;
@@ -56,6 +57,8 @@ export function systemView(
           resolve: Parameters<typeof unknownCallsPanel>[0]['resolve'];
         }
       | undefined;
+    /** 失败回复诊断 (absent where the server has no such page). */
+    failedReplies?: Parameters<typeof failedRepliesPanel>[0]['load'] | undefined;
     isOwner: () => boolean;
     /** Part 57: the page's 导出 button (without it there is none). */
     makeExport?: MakeExport;
@@ -86,6 +89,9 @@ export function systemView(
         newRequestId: deps.newRequestId,
         disposed: deps.disposed,
       })
+    : null;
+  const failedPanel = deps.failedReplies
+    ? failedRepliesPanel({ load: deps.failedReplies, run: deps.run, disposed: deps.disposed })
     : null;
   const sections = h('div', { class: 'system-sections' });
   const result = h('div', { class: 'system-result', attrs: { role: 'status' } });
@@ -603,6 +609,8 @@ export function systemView(
       row('top', version, unknown, security),
       row('wide', priceSection(v)),
       ...(unknownPanel ? [row('wide', unknownPanel.element)] : []),
+      ...(replyEndsSection(v.replyEnds) ? [row('wide', replyEndsSection(v.replyEnds)!)] : []),
+      ...(failedPanel ? [row('wide', failedPanel.element)] : []),
       row('pair', budgetSection(v), cleanupCard),
       row('wide', section('技术指标', metricsHost)),
     );
@@ -615,6 +623,7 @@ export function systemView(
     view = next;
     paint(next);
     if (unknownPanel) await unknownPanel.load().catch(() => {});
+    if (failedPanel) await failedPanel.load().catch(() => {});
   }
   return {
     load: refresh,
@@ -630,6 +639,7 @@ export function systemView(
       result.replaceChildren();
       metrics.clear();
       unknownPanel?.clear();
+      failedPanel?.clear();
     },
   };
 }

@@ -560,6 +560,7 @@ test('22b every new route: no permission → 403, owner-only routes refuse every
   const routes = {
     overview: ['overview/read', {}],
     status: ['system/status', {}],
+    failedReplies: ['system/failed-replies', {}],
     renew: ['system/renew-prices', { requestId: id() }],
     topup: ['system/budget-topup', { requestId: id(), provider: 'deepseek', dollars: 1 }],
     preview: ['points/preview', { target, amount: 1 }],
@@ -592,6 +593,13 @@ test('22b every new route: no permission → 403, owner-only routes refuse every
   await f.call(`${ADMIN}/system/status`, systemOnly, {});
   await f.call(`${ADMIN}/system/status`, everything, {});
   await f.refuse(`${ADMIN}/system/status`, pointsOnly, {}, 403, 'ADMIN_PERMISSION_REQUIRED');
+  // 失败回复诊断 is read with the same permission as 系统状态, and names no one.
+  for (const actor of [systemOnly, everything, owner]) {
+    const view = await f.call(`${ADMIN}/system/failed-replies`, actor, {});
+    assert.deepEqual(Object.keys(view).sort(), ['conversations', 'days', 'rows', 'truncated']);
+    assert.doesNotMatch(view.__text, /@example\.com|principal-|"ip_?hash"/, 'no identity in the diagnostic');
+  }
+  await f.refuse(`${ADMIN}/system/failed-replies`, pointsOnly, {}, 403, 'ADMIN_PERMISSION_REQUIRED');
   for (const name of ['preview', 'grant'] as const) {
     await f.refuse(`${ADMIN}/${routes[name][0]}`, systemOnly, routes[name][1], 403, 'ADMIN_PERMISSION_REQUIRED');
     assert.equal(needsPermission[name], 'points.grant');

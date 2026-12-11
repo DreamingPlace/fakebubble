@@ -33,3 +33,7 @@
 数据库清理失败立即标记「无法清除」；媒体擦除失败按 1、5、30 分钟重试，第四次失败才标记。标记后闹钟不再反复尝试；新代码版本各重试一次。主管理员修复原因后可在系统状态点「重试清除」（`system/retention-retry`，空请求体）。总览将无法清除计入警告，系统状态给出数量与明细；启用所有者邮件告警时，数量不增加不会重复发信。
 
 **闹钟与告警。** 进行中的调用完成时唤醒调度器；名额全满时不为排队阶段每秒轮询，名额释放或协调租约需续期时再处理。若日志出现 `web_alarm_no_progress`，检查对应的任务来源。启用告警后，每小时检查会报告「后台任务没有进展」，同一来源每个 UTC 日最多一封。
+
+**回复为什么结束。** business 的运行时步骤 `web_reply_ends_schema`（没有迁移编号；停止码 `WEB_REPLY_ENDS_SCHEMA_MISMATCH`，只认 `web_reply_ends`、`web_reply_hours` 和标记表三个确切名字）为每条以失败或取消结束的回复记下固定代码、阶段、供应商名、排队与运行毫秒和预算守卫是否拒绝，不含任何玩家、世界、对话编号或内容；回复的 `failure_code` 列不写这些代码。`web_reply_hours` 按 UTC 小时计数，也记 `web_budget_breaker_open` 与 `web_alarm_no_progress`。每小时的“失败回复率”告警邮件末尾列出这一小时最常见的 5 个结束原因和 5 个阶段，没有记录的算“未记录”；比率本身不变，玩家自己取消的回复不计入。系统状态（所有者或 `system.read`）显示最近 7 天的结束次数与服务事件，并有只读的“失败回复诊断”（`system/failed-replies`）：直接读已存的行，把最近 30 天失败和结果未知的回复按对话归为 C1、C2…，所以步骤安装前就失败的回复也能解释，结束时间等推算值会标明，不含任何 id 和内容。代码与路径清单见 `docs/status/part-70.md`。
+
+**Workers Logs。** `business`、`generation`、`budget` 的 `deploy/*.json.example` 带 `observability`（`enabled`、`head_sampling_rate: 1`、`logs.persist: true`、`invocation_logs: false`）；`invocation_logs: false` 关闭每次调用的自动日志，目的是不让请求 URL 与请求体进入日志（Cloudflare 一侧的实际行为未在本仓库验证），日志里应只有代码自己写的事件（固定码与计数）。edge 不变。示例只是模板：真正的配置由部署者生成，本仓库不部署、不改 Cloudflare 设置。

@@ -36,6 +36,7 @@ import type { WebStats } from '../stats/web-stats.ts';
 import type { WebByok } from '../byok/web-byok.ts';
 import { lockedCharacterIds } from './web-guest-lock.ts';
 import { requirePublishedWebCharacter, webCharacterOnline } from '../characters/web-character-catalog.ts';
+import { recordReplyEnd } from '../budget/web-reply-ends.ts';
 
 interface PrincipalRow {
   id: string;
@@ -647,6 +648,12 @@ export class WebAdmission {
         ).changes === 1,
         'WEB_OPERATION_STATE_INVALID',
       );
+      recordReplyEnd(this.store, {
+        operationId,
+        now: this.clock.now(),
+        from: operation.status,
+        cause: terminal === 'cancelled' ? { reason: 'cancel' } : { reason: 'finalized' },
+      });
       return { status: terminal, duplicate: false as const };
     });
   }
