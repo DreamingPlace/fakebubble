@@ -132,11 +132,9 @@ export type SystemFlags = {
   alertRecipientSet: boolean;
 };
 /** Part 45: shareable voice-card links, counts only (never a token, an id or content). `expired` = links that passed their day. */
-/** Part 63: players per provider holding a key, and replies that went text-only on the daily voice cap, per day. Counts only. */
+/** Players per provider holding a key. Counts only. */
 export type SystemByok = {
   playersByProvider: { provider: string; label: string; players: number }[];
-  capHits: { day: string; n: number }[];
-  voiceDailyCap: number;
 };
 export type SystemShares = { created: number; opened: number; expired: number; active: number };
 export type SystemSecurity = {

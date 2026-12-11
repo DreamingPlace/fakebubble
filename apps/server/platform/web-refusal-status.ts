@@ -151,12 +151,13 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   // 404: the thing asked for is not there
   EVAL_SET_NOT_FOUND: 404,
   NOT_FOUND: 404,
-  // Part 63: BYOK. A key the player typed that is not acceptable, a provider or model that is not offered, a key already gone.
+  // BYOK. A key the player typed that is not acceptable, a provider or model that is not offered, a key already gone.
   BYOK_KEY_INVALID: 400,
   BYOK_PROVIDER_UNKNOWN: 400,
   BYOK_MODEL_UNKNOWN: 400,
   BYOK_KEY_LIMIT: 409,
   BYOK_KEY_GONE: 409,
+  BYOK_MODEL_REJECTED: 409,
   BYOK_KEY_UNREADABLE: 409,
   PLAYER_NOT_FOUND: 404,
   UNKNOWN_CALL_NOT_FOUND: 404,

@@ -254,6 +254,8 @@ export const NOT_BILLED_CODES: ReadonlySet<string> = new Set([
   'MODEL_UNAVAILABLE',
   'MODEL_REQUEST_TOO_LARGE',
   'PROVIDER_CONNECT_FAILED',
+  // A player's own model refused the request before it ran (see DeepSeekTextGenerator): proven not billed.
+  'BYOK_MODEL_REJECTED',
   ...(['DEEPSEEK', 'XAI', 'GEMINI', 'ANTHROPIC', 'OPENAI'] as const).flatMap((p) => [
     `${p}_RATE_LIMITED`,
     `${p}_REGION_UNSUPPORTED`,

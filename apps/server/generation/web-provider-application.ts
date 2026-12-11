@@ -112,7 +112,7 @@ export interface WebPlayerAccountsConfig {
   purger?: AccountPurger | undefined;
   /** Part 32: where password hashes are computed (the business Worker's KDF entrypoint). Absent = in this process. */
   passwords?: { admin: PasswordService; player: PasswordService } | undefined;
-  /** Part 63: BYOK (BYOK_ENABLED, BYOK_VOICE_DAILY_CAP, BYOK_CHECK_MODELS and the generation call that tests a key). Absent = the feature does not exist. */
+  /** BYOK (BYOK_ENABLED and the generation call that lists a key's models). Absent = the feature does not exist. */
   byok?: ByokOptions | undefined;
 }
 
@@ -376,7 +376,7 @@ export class WebProviderApplication {
       API,
     );
     this.system.enableShares(() => this.shares.stats());
-    if (this.byok) this.system.enableByok(() => this.byok!.adminCounts(clock.now()));
+    if (this.byok) this.system.enableByok(() => this.byok!.adminCounts());
     this.characterAdmin.enableMaterials(new WebCharacterMaterials(store, clock));
     this.characterAdmin.enableDeletion(this.characterDeletion);
     this.characterAdmin.enableAvatars(this.avatars);

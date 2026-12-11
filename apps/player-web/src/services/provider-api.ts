@@ -11,7 +11,10 @@ import {
   type CocreationPointsSettings,
 } from '../../../../packages/contracts/cocreation-cards.ts';
 import {
+  parseListedModels,
   parseByokState,
+  type ByokModelsResult,
+  type ByokReason,
   type ByokSaveResult,
   type ByokState,
   isByokReason,
@@ -525,7 +528,7 @@ export class ProviderApi implements WebProviderActions {
     if (!choice) throw new ProviderApiError(0, 'PROTOCOL_INVALID');
     return choice;
   }
-  /** Part 63: test a key and save it when it works. The key goes in this one request body and is not kept by the page. */
+  /** Test a key (the provider lists its models) and save it when it works. The key goes in this one request body and is not kept by the page. */
   async byokSave(provider: string, key: string): Promise<{ result: ByokSaved; byok: ByokState }> {
     const requestId = globalThis.crypto.randomUUID();
     const value = record(
@@ -533,12 +536,12 @@ export class ProviderApi implements WebProviderActions {
     );
     return this.byokAnswer(value, parseByokSaveResult(value.result));
   }
-  /** 刷新: test the saved key again and re-read its models. */
-  async byokRecheck(keyId: string) {
+  /** 刷新: the models the saved key lists now (read from the provider with the key; nothing of the list is stored). */
+  async byokModels(keyId: string): Promise<{ result: ByokModelsResult; byok: ByokState }> {
     const value = record(
-      await this.request('/account/byok-recheck', { method: 'POST', body: JSON.stringify({ keyId }) }),
+      await this.request('/account/byok-models', { method: 'POST', body: JSON.stringify({ keyId }) }),
     );
-    return this.byokAnswer(value, parseByokSaveResult(value.result));
+    return this.byokAnswer(value, parseListedModelsResult(value.result));
   }
   async byokRemove(keyId: string): Promise<ByokState> {
     const value = record(
@@ -546,12 +549,16 @@ export class ProviderApi implements WebProviderActions {
     );
     return this.byokAnswer(value, null).byok;
   }
+  /** Choose the model replies are written with. The provider is asked first: only a model the key lists now is accepted. */
   async byokSelect(keyId: string, model: string) {
     const value = record(
       await this.request('/account/byok-select', { method: 'POST', body: JSON.stringify({ keyId, model }) }),
     );
     const choice = parseModelChoice(value.modelChoice);
-    return { ...this.byokAnswer(value, null), ...(choice ? { modelChoice: choice } : {}) };
+    const raw = record(value.result);
+    const result: { ok: true } | { ok: false; reason: ByokReason | 'unusable' } =
+      raw.ok === true ? { ok: true } : { ok: false, reason: isByokReason(raw.reason) ? raw.reason : 'unusable' };
+    return { ...this.byokAnswer(value, result), ...(choice ? { modelChoice: choice } : {}) };
   }
   private byokAnswer<R>(value: Record<string, unknown>, result: R) {
     const byok = parseByokState(value.byok);
@@ -724,14 +731,29 @@ export class ProviderApi implements WebProviderActions {
   }
 }
 
-/** The page needs only WHICH key was saved (its id); the full view arrives with the state. */
-export type ByokSaved = { ok: true; keyId: string } | Extract<ByokSaveResult, { ok: false }>;
+/** The page needs the id of the key that was saved and the models its test listed; the full view arrives with the state. */
+export type ByokSaved =
+  | { ok: true; keyId: string; models: { id: string; name: string }[] }
+  | Extract<ByokSaveResult, { ok: false }>;
 function parseByokSaveResult(value: unknown): ByokSaved {
   const raw = value as Record<string, unknown> | null;
   const key = raw?.key as Record<string, unknown> | undefined;
-  if (raw && raw.ok === true && typeof key?.id === 'string') return { ok: true, keyId: key.id };
+  if (raw && raw.ok === true && typeof key?.id === 'string')
+    return { ok: true, keyId: key.id, models: parseListedModels(raw.models) };
   const reason = raw?.reason;
   if (isByokReason(reason) || reason === 'unusable' || reason === 'no_models')
     return { ok: false, reason: reason as never };
+  throw new ProviderApiError(0, 'PROTOCOL_INVALID');
+}
+function parseListedModelsResult(value: unknown): ByokModelsResult {
+  const raw = value as Record<string, unknown> | null;
+  if (raw && raw.ok === true)
+    return {
+      ok: true,
+      models: parseListedModels(raw.models),
+      selected: typeof raw.selected === 'string' ? raw.selected : null,
+    };
+  const reason = raw?.reason;
+  if (isByokReason(reason) || reason === 'unusable') return { ok: false, reason: reason as never };
   throw new ProviderApiError(0, 'PROTOCOL_INVALID');
 }

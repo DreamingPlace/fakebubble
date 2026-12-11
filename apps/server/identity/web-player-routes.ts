@@ -147,9 +147,9 @@ export async function routeWebPlayerAccounts(
       }),
     };
   }
-  if (action === 'byok-recheck') {
+  if (action === 'byok-models') {
     const body = object(req.body, ['keyId']);
-    return { status: 200, body: await accounts.byokRecheck({ keyId: body.keyId, session: session(req) }) };
+    return { status: 200, body: await accounts.byokModels({ keyId: body.keyId, session: session(req) }) };
   }
   if (action === 'byok-remove') {
     const body = object(req.body, ['keyId']);
@@ -157,7 +157,10 @@ export async function routeWebPlayerAccounts(
   }
   if (action === 'byok-select') {
     const body = object(req.body, ['keyId', 'model']);
-    return { status: 200, body: accounts.byokSelect({ keyId: body.keyId, model: body.model, session: session(req) }) };
+    return {
+      status: 200,
+      body: await accounts.byokSelect({ keyId: body.keyId, model: body.model, session: session(req) }),
+    };
   }
   if (action === 'review-notice-close') {
     object(req.body, []);
