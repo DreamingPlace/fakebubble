@@ -23,7 +23,7 @@
       "kind": "css-match",
       "files": ["apps/player-web/src/styles/main.css", "workers/apex-site/public/style.css"],
       "pattern": "!\\s*important",
-      "baseline": 46
+      "baseline": 42
     },
     {
       "id": "runtime-step-engine-files",
@@ -72,7 +72,7 @@
       "kind": "line-count",
       "exclude": "\\.md$|^config/ratchet\\.json$",
       "pattern": "Part [0-9]",
-      "baseline": 3825
+      "baseline": 3793
     },
     {
       "id": "named-exception-lines",
@@ -81,7 +81,7 @@
       "exclude": "^config/ratchet\\.json$",
       "pattern": "named exception",
       "flags": "i",
-      "baseline": 1119
+      "baseline": 1112
     },
     {
       "id": "skip-colon",
@@ -127,6 +127,16 @@
       "metric": "worker-fixtures",
       "to": 40,
       "reason": "runtime-step registry golden test; folded into the fixture factory in cleanup P18"
+    },
+    {
+      "metric": "css-selectors-defined-twice",
+      "to": 534,
+      "reason": "admin audit predates the change-in-place rule; folded in cleanup P14"
+    },
+    {
+      "metric": "css-id-selectors",
+      "to": 791,
+      "reason": "admin audit predates the change-in-place rule; folded in cleanup P14"
     }
   ]
 }
