@@ -54,8 +54,10 @@ const unknownCode = (error: unknown) =>
       : 'WEB_GENERATION_CALL_UNCONFIRMED';
 
 /** An archived attempt keeps only its code; the provider's own answer (status and error type) goes to the log, codes only. */
-const logNotBilled = (code: string, observation: { httpStatus?: unknown; errorType?: unknown }) =>
-  console.log(JSON.stringify({ event: 'web_provider_not_billed', code, ...answerOf(observation) }));
+const logNotBilled = (code: string, observation: { httpStatus?: unknown; errorType?: unknown }) => {
+  const { httpStatus, errorType } = answerOf(observation);
+  console.log(JSON.stringify({ event: 'web_provider_not_billed', code, httpStatus, errorType }));
+};
 /** The answer the provider gave to a refused call, as it goes on the attempt's receipt. */
 const answerOf = (observation: { httpStatus?: unknown; errorType?: unknown }): AnswerDetail => ({
   ...(Number.isSafeInteger(observation.httpStatus) &&
