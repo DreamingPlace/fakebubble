@@ -25,9 +25,6 @@ export const errorLabel = (error: unknown): string =>
 /** The refusals of the budget guard and the budget Worker (a reservation that was not made). */
 export const isBudgetRefusal = (code: string | null | undefined) =>
   !!code && /^WEB_(BUDGET|SHARED|CLOUD_BUDGET|EXTERNAL_CAPACITY)_/.test(code);
-/** The guard's own refusals (it answered without calling the budget Worker, or the Worker was unreachable). */
-export const isGuardRefusal = (code: string | null | undefined) =>
-  code === 'WEB_BUDGET_BACKOFF' || code === 'WEB_BUDGET_UNAVAILABLE';
 
 export const stageOfPhase = (phase: string | null | undefined): ReplyStage | null =>
   phase === 'draft' ? 'draft' : phase === 'review' ? 'review' : phase === 'speech' ? 'voice' : null;
