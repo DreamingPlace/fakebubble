@@ -75,10 +75,28 @@ const TIMING_BUDGET: Record<string, string> = {
 const HEADED_LANE = new Set(['first-screen-48', 'verify-50']);
 
 /**
- * Seconds of the longest checks in a serial run, for --jobs N's order when the last results.json does not have a check (no file yet,
+ * Seconds of the longest checks (60 s or more) in a serial run on a 4-core Linux machine, for --jobs N's order when the last results.json does not have a check (no file yet,
  * or a run of only some checks). A check in neither counts as 0 s: it starts after these.
  */
-const SERIAL_SECONDS: Record<string, number> = {};
+const SERIAL_SECONDS: Record<string, number> = {
+  'admin-24b7d': 730,
+  'console-24b6': 400,
+  'admin-24b7f': 290,
+  'admin-24b7b': 259,
+  'admin-59': 185,
+  'admin-audit': 140,
+  'console-24b6c': 132,
+  'part-44': 125,
+  'rehearsal-35': 109,
+  'batch-36': 103,
+  'player-38a': 89,
+  'share-45': 88,
+  'console-24b6b': 81,
+  browser: 80,
+  'clip-takes-30': 72,
+  'part-41': 70,
+  'part-40': 62,
+};
 
 /** `check-web-<name>-browser.ts`, plus the two scripts whose package.json names are `check:web:browser` and `check:web:history`. */
 function discover(files: string[]) {
