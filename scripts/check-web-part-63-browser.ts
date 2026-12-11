@@ -219,10 +219,7 @@ try {
   await send('这个模型不行');
   check((await settled(2)) === 'failed', 'the rejected reply failed; it was not rescued by another model');
   check(calls.length === rejectedAt + 1, 'one call, never retried');
-  check(
-    f.store.get<{ n: number }>('SELECT count(*) n FROM web_model_refusals')!.n === 1,
-    'the model is marked 不可用',
-  );
+  check(f.store.get<{ n: number }>('SELECT count(*) n FROM web_model_refusals')!.n === 1, 'the model is marked 不可用');
   await openKeys();
   await page.locator('.byok-state.is-bad', { hasText: '模型不可用' }).waitFor({ timeout: 10_000 });
   check(
