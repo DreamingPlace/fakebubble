@@ -14,6 +14,16 @@
 
 紧急情况下，只允许将 **business 回滚一次**到本次部署前记录的版本。回滚不是撤销迁移；若仍异常，停止操作并交由 owner 决定，不循环回滚或试跑迁移。
 
+## 浏览器检查：并行与单独重跑
+
+`pnpm check:web:all` 默认一次只跑一个检查，按名字顺序（`--jobs 1`）。`pnpm check:web:all --jobs N` 同时跑 N 个（最多 16）：每个位置用自己的本地端口（`WEB_CHECK_PORT`，18491–18506；不设时为 18491），上次 `work/check-web-all/results.json` 里最耗时的先开始，失败一出现就打印；`first-screen-48` 和 `verify-50` 可能打开有界面的浏览器窗口，两者不会同时运行。结果表与 `results.json` 的格式和串行时相同。
+
+**单独重跑规则（`--rerun-alone`）。** 全部检查跑完后，每个失败的检查在没有其他检查运行时单独再跑，最多两次。只有两次都通过，才算通过并在表里标为 load-sensitive（只在负载下失败）；任何一次失败，它仍是红的。表的备注列写明哪些检查被重跑、原因和每次单独运行的退出码；`results.json` 的对应行带 `alone`（每次单独运行的退出码与秒数）和 `loadSensitive`。被标为 load-sensitive 的检查要记下来查原因，不当作没发生。
+
+**发布门槛不变。** 第 3 步仍在有 WebKit 的 Mac 上运行全部检查，不加 `--no-webkit`、`--no-timing-budget`；可以加 `--jobs N` 和 `--rerun-alone`。
+
+**GitHub CI。** 每个 PR 运行 `.github/workflows/browser.yml`：无界面 Chromium，`--jobs 4 --rerun-alone --no-webkit --no-timing-budget`。需要 WebKit 的检查显示为 skipped（WebKit only on the Mac gate），只有一部分用 WebKit 的检查照常运行并在备注里说明 WebKit 部分只在 Mac 上跑；带时间预算的 `first-screen-48` 显示为 skipped（timing budget only on the Mac gate）。被跳过的检查不计入 ok。CI 通过不能代替第 3 步。
+
 ## 本地工具与生产的区别
 
 - `pnpm web:preview`：仅本机静态网页；`pnpm check:web:local-http` 和 `pnpm check:web:restart` 验证本地服务与恢复。

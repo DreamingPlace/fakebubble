@@ -1,0 +1,61 @@
+name: browser
+
+# The browser checks on every PR, four at a time, in headless Chromium. This is not the release gate: the Mac gate
+# (docs/DEPLOYMENT.md) still runs every check, with WebKit and the timing budget. Here the checks that need WebKit and the
+# one with a timing budget are listed as skipped with their reason, never as ok.
+on:
+  pull_request:
+  push:
+    branches: [cleanup-p3]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      PLAYWRIGHT_VERSION: 1.63.0
+    steps:
+      - uses: actions/checkout@v5
+
+      # corepack must run before setup-node so `cache: pnpm` can find the pnpm binary.
+      - name: Enable corepack (pnpm 11.19.0 from package.json)
+        run: |
+          corepack enable
+          corepack prepare pnpm@11.19.0 --activate
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.19.x
+          cache: pnpm
+
+      - name: Ensure openssl is available
+        run: command -v openssl >/dev/null || (sudo apt-get update && sudo apt-get install -y openssl)
+
+      - run: pnpm install --frozen-lockfile
+
+      # Playwright is not a dependency of the repository: the checks find it through PLAYWRIGHT_MODULE.
+      - name: Playwright and headless Chromium
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/playwright" "playwright@$PLAYWRIGHT_VERSION"
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/playwright/node_modules/playwright" >> "$GITHUB_ENV"
+
+      - run: pnpm web:player:build
+
+      - name: Browser checks (4 at a time; a failure is re-run alone twice)
+        run: pnpm check:web:all --jobs 4 --rerun-alone --no-webkit --no-timing-budget
+
+      - name: Keep the logs and the table
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-web-all
+          path: work/check-web-all/
+          retention-days: 14
