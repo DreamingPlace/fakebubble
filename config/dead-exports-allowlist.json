@@ -179,6 +179,12 @@
       "names": ["RETENTION_IDENTITY_COLUMN", "RETENTION_PLAN"],
       "part": "66b",
       "reason": "Part 66b: the retention plan is a reviewed declaration (the fate and reason of every player-linked table), enforced by the guard test web-retention-plan-66b against the live schema and the purge audit's lists."
+    },
+    {
+      "file": "workers/cloudflare/migrations.ts",
+      "names": ["migrations"],
+      "part": "22-cleanup",
+      "reason": "No importer in this repo since the web worker imports 001-024 directly; kept until the owner decides on the old beta leftovers."
     }
   ],
   "scripts": [
