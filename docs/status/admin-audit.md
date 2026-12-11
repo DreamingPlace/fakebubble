@@ -76,7 +76,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
     exactly as stored (an old situation such as 「随便聊聊」 stays).
   - The panel is no longer read-only while the form has unsaved edits (they are saved together); it is read-only without the right to edit.
 - 导出 shows and hides a row, so it carries the disclosure chevron like every other disclosure (Part 24b-7b's collapsible check).
-- Tests and checks changed, each with a commented `admin-audit (owner decision D1)` note; what they assert about the saved draft is the same:
+- Tests and checks changed, each with a comment saying why; what they assert about the saved draft is the same:
   - `tests/components/speech-profile-37b.test.ts`: the panel tests read `apply`'s result instead of a save; one new test (edit in place,
     「JOJO回」, a half-written sample refused); the full-situation refusal and 撤销 are asserted.
   - `check-web-profile-37b`: 移到 / 删除 behind 「⋯」, one 保存草稿; the draft is checked for the move, the removal and the card text, and a
@@ -313,11 +313,12 @@ ADMIN_LAYOUT.md).
     explanation fails the copy audit's `sentences` rule). The 「暂时读不到预算服务。」 line is a status (`role="status"`): it is a
     state of the page, like an error line.
 - 网络梗: every row of the word list is 76 px. 释义 is cut at its second line, whose end fades (the console has no ellipsis, 24b-3);
-  the whole meaning is on hover and in 编辑. Tags: the first two and 「+n」 (all on hover; the rest stay `.mm-tag` spans, clipped, so screen readers read all). The filter bar and
+  the whole meaning is on hover and in 编辑. Tags: the first two and 「+n」 (all on hover; the rest are in a screen-reader-only span, so
+  screen readers read all). The filter bar and
   the table end on the page header's right edge (the search box takes what the filters leave). A sortable header reads like the others.
 - 模型与价格 审核对比: the paid start and 导出摘要 on one line, no box around the start, no gaps for empty parts; the fold has no indent.
 - 语音反馈: a breakdown with no rows is left out (it showed as a header with nothing under it).
-- The check: `pnpm check:web:all -- admin-audit` gained `rows`, `tablerows` and `fill` (scripts/admin-audit-rules.ts). Named exemptions: Part 44's
+- The check: `pnpm check:web:all -- admin-audit` gained `rows`, `tablerows` and `fill` (scripts/admin-audit-rules.ts). Exempt: Part 44's
   多轮预演 table (it scrolls inside its card by design) and the draft history tables (草稿记录, owned by the redesign thread, left
   as they are). A sticky bar (保存草稿) is not on the line of what scrolls under it; a grown text box is on its first line; a card in
   two panes side by side is measured per pane.
