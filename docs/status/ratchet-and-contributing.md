@@ -22,7 +22,7 @@ the tools that stop it from growing that way again. It changes no application be
 | paid-reserve-sites | 9 | not in the audit | |
 | paid-spending-writes | 20 | not in the audit | |
 | worker-fixtures | 39, raised to 40 | 39 | `cloudflare-runtime-steps-worker.ts` from #142, for the runtime-step registry golden test; folded into the fixture factory in cleanup P18 |
-| browser-scripts | 52, raised to 53 | 54 | three stale browser checks deleted (Part 67), `check-web-csp-watch-62-browser.ts` added; the raise to 53 is `check-web-points-history-browser.ts` from #138 (no journey covers that page yet) |
+| browser-scripts | 52, raised to 54 | 54 | three stale browser checks deleted (Part 67), `check-web-csp-watch-62-browser.ts` added; the raise to 54 is `check-web-points-history-browser.ts` from #138 (no journey covers that page yet) and `check-web-admin-audit-browser.ts` from #143 (folded into the admin journey suite in cleanup P15) |
 | part-tag-lines | 3793 | 3799 | +113 from Parts 62c, 66b and 67, then −119 from #140, #141, #142 and #143 (net −6) |
 | named-exception-lines | 1112 | 1120 | +1 from a Part 66b comment, +2 from the rule text in `AGENTS.md` and `.cursor/rules/project-standard.mdc` (1123 at 01c7748), then −11 from #140, #141 and #143 (1112); counted case-insensitively in every file, Markdown included |
 | skip-colon / skip-call / todo-colon | 4 / 0 / 0 | not in the audit | |

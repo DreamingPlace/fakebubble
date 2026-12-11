@@ -120,8 +120,8 @@
   "raise": [
     {
       "metric": "browser-scripts",
-      "to": 53,
-      "reason": "check-web-points-history-browser.ts (PR #138, restoring the credit-row styles in the points history): no existing journey script covers the points-history page yet, so it gets its own until one does."
+      "to": 54,
+      "reason": "admin audit check (#143); folded into the admin journey suite in cleanup P15"
     },
     {
       "metric": "worker-fixtures",
