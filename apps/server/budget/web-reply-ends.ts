@@ -2,6 +2,7 @@ import { WEB_LIMITS } from '../../../config/web-v1.ts';
 import { webConcurrency } from '../../../config/web-concurrency.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
+import { failureLabel } from '../generation/text-wire.ts';
 import { replyEndsInstalled, type HourKind, type ReplyOutcome, type ReplyStage } from './web-reply-ends-schema.ts';
 
 /**
@@ -58,14 +59,21 @@ export function lastCall(store: Pick<Db, 'get'>, operationId: string) {
     dispatch_state: string;
     outcome: string | null;
     code: string | null;
+    status: unknown;
+    type: string | null;
   }>(
     `SELECT provider,phase,dispatch_state,outcome,
       CASE WHEN receipt_json IS NOT NULL AND json_valid(receipt_json)
-        THEN coalesce(json_extract(receipt_json,'$.errorCode'),json_extract(receipt_json,'$.code')) END code
+        THEN coalesce(json_extract(receipt_json,'$.errorCode'),json_extract(receipt_json,'$.code')) END code,
+      CASE WHEN receipt_json IS NOT NULL AND json_valid(receipt_json) THEN json_extract(receipt_json,'$.httpStatus') END status,
+      CASE WHEN receipt_json IS NOT NULL AND json_valid(receipt_json) THEN json_extract(receipt_json,'$.errorType') END type
     FROM web_external_attempts WHERE operation_id=? ORDER BY created_at DESC,phase DESC LIMIT 1`,
     operationId,
   );
-  return row ? { ...row, code: safeLabel(row.code) } : null;
+  if (!row) return null;
+  const code = safeLabel(row.code);
+  // What a refused call says about itself, as `CODE:status:type`; just the code when the provider gave no HTTP answer.
+  return { ...row, code, label: failureLabel(code, row.status, row.type) ?? code };
 }
 
 /** A call that may have reached the provider: marked sent, result unknown, or answered. A call that was only prepared or never dispatched is not. */
@@ -171,6 +179,7 @@ export type ReplyEndCause =
   | { reason: 'unconfirmed' }
   | { reason: 'recovered_unsent' }
   | { reason: 'system_invalid'; code: string }
+  | { reason: 'refused'; code: string; stage: 'dispatch' | 'voice' }
   | { reason: 'forced'; refusal: string }
   | { reason: 'provider_failed' }
   | { reason: 'chain_exhausted' }
@@ -188,6 +197,8 @@ function classify(store: Db, operationId: string, from: string, now: number, cau
       return { ...base, outcome: 'cancelled' as ReplyOutcome, code: 'PLAYER_CANCELLED', stage: stageOfStatus(from) };
     case 'finalized':
       return { ...base, code: 'ADMISSION_FINALIZED', stage: 'admission' as ReplyStage };
+    case 'refused':
+      return { ...base, code: 'DISPATCH_REFUSED', stage: cause.stage as ReplyStage, detail: safeLabel(cause.code) };
     case 'fixed':
       return { ...base, code: cause.code, stage: cause.stage };
     case 'system_invalid':
@@ -199,28 +210,28 @@ function classify(store: Db, operationId: string, from: string, now: number, cau
         ...base,
         code: 'PROVIDER_CALL_FAILED',
         stage: callStage ?? 'draft',
-        detail: call?.code ?? note?.note_code ?? null,
+        detail: call?.label ?? note?.note_code ?? null,
       };
     case 'chain_exhausted':
       return {
         ...base,
         code: 'PROVIDER_CHAIN_EXHAUSTED',
         stage: callStage ?? 'draft',
-        detail: call?.code ?? note?.note_code ?? null,
+        detail: call?.label ?? note?.note_code ?? null,
       };
     case 'call_unconfirmed':
       return {
         ...base,
         code: 'PROVIDER_UNCONFIRMED',
         stage: callStage ?? 'draft',
-        detail: call?.code ?? note?.note_code ?? null,
+        detail: call?.label ?? note?.note_code ?? null,
       };
     case 'unconfirmed':
       return {
         ...base,
         code: 'PROVIDER_UNCONFIRMED',
         stage: from === 'unknown' ? ('end-reconcile' as ReplyStage) : (callStage ?? stageOfStatus(from)),
-        detail: call?.code ?? note?.note_code ?? null,
+        detail: call?.label ?? note?.note_code ?? null,
       };
     case 'recovered_unsent':
       return {
@@ -248,7 +259,7 @@ function classify(store: Db, operationId: string, from: string, now: number, cau
         ...base,
         code: 'DEADLINE_EXPIRED',
         stage: from === 'text_running' ? (callStage ?? 'dispatch') : stageOfStatus(from),
-        detail: call?.code ?? null,
+        detail: call?.label ?? null,
       };
     }
   }

@@ -35,7 +35,8 @@ import type { WebEmbedConfig } from '../../../config/web-embeddings.ts';
 import type { EmbeddingProvider } from './embedding-provider.ts';
 import { WebEmbedRunner } from './web-embed-runner.ts';
 import { textRouteFor } from './web-text-routing.ts';
-import { isNotBilled } from './text-wire.ts';
+import { isNotBilled, isRefusedRequest } from './text-wire.ts';
+import type { AnswerDetail } from './web-provider-offline.ts';
 import { isByokOperation } from '../byok/web-byok-schema.ts';
 import { requestFallback } from '../admission/web-stage-metrics.ts';
 import type { WebByok } from '../byok/web-byok.ts';
@@ -52,6 +53,20 @@ const unknownCode = (error: unknown) =>
       ? error.message
       : 'WEB_GENERATION_CALL_UNCONFIRMED';
 
+/** An archived attempt keeps only its code; the provider's own answer (status and error type) goes to the log, codes only. */
+const logNotBilled = (code: string, observation: { httpStatus?: unknown; errorType?: unknown }) =>
+  console.log(JSON.stringify({ event: 'web_provider_not_billed', code, ...answerOf(observation) }));
+/** The answer the provider gave to a refused call, as it goes on the attempt's receipt. */
+const answerOf = (observation: { httpStatus?: unknown; errorType?: unknown }): AnswerDetail => ({
+  ...(Number.isSafeInteger(observation.httpStatus) &&
+  (observation.httpStatus as number) >= 100 &&
+  (observation.httpStatus as number) <= 599
+    ? { httpStatus: observation.httpStatus as number }
+    : {}),
+  ...(typeof observation.errorType === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(observation.errorType)
+    ? { errorType: observation.errorType }
+    : {}),
+});
 /** HTTP 429 of any text provider. */
 const isTextRateLimit = (code: string | null | undefined) =>
   code === 'DEEPSEEK_RATE_LIMITED' || code === 'XAI_RATE_LIMITED' || code === 'GEMINI_RATE_LIMITED';
@@ -291,9 +306,10 @@ export class WebProviderRunner {
                     // The provider proved it did not run the request: settle it at zero, then the generator retries ONCE
                     // on the next model of the chain as a fresh attempt (new hold, new shared reservation).
                     const code = observation.errorCode!;
-                    this.ledger.settleNotBilled(claim, key, scope, code);
+                    this.ledger.settleNotBilled(claim, key, scope, code, answerOf(observation));
                     await this.budget?.settleAttempt(this.store, key);
                     this.ledger.archiveNotBilled(key, scope, code);
+                    logNotBilled(code, observation);
                     started.delete(stage);
                     position[stage] += 1;
                   } else if (
@@ -310,11 +326,11 @@ export class WebProviderRunner {
                       this.ledger.confirm(key, scope, { outcome: 'failed', receipt: observation, usageUnits: 0 });
                       await this.budget?.settleAttempt(this.store, key);
                     }
-                  } else if (route && isNotBilled(observation.errorCode)) {
+                  } else if ((route || isRefusedRequest(observation.errorCode)) && isNotBilled(observation.errorCode)) {
                     // Last model of the chain and the provider proved it did not run: a known zero charge, not UNKNOWN.
                     this.ledger.confirm(key, scope, { outcome: 'failed', receipt: observation, usageUnits: 0 });
                     await this.budget?.settleAttempt(this.store, key);
-                  } else this.ledger.markUnknown(key, scope);
+                  } else this.ledger.markUnknown(key, scope, observation.errorCode ?? undefined, answerOf(observation));
                 }
               },
             };
@@ -650,9 +666,10 @@ export class WebProviderRunner {
       } else if (route && isNotBilled(observation.errorCode) && route[phase].length > 1 && this.ledger.canArchive()) {
         // The provider proved it did not run the request: settle at zero, then retry on the next model of the chain.
         const code = observation.errorCode!;
-        this.ledger.settleNotBilled(claim, key, scope, code);
+        this.ledger.settleNotBilled(claim, key, scope, code, answerOf(observation));
         await settleShared(key);
         this.ledger.archiveNotBilled(key, scope, code);
+        logNotBilled(code, observation);
         again = true;
         failedCode = code;
       } else if (
@@ -665,11 +682,16 @@ export class WebProviderRunner {
         if (verdict.action === 'retry') retry = true;
         else await settleKnownZero(phase, receipt);
         failedCode = observation.errorCode;
-      } else if (route && isNotBilled(observation.errorCode)) {
+      } else if ((route || isRefusedRequest(observation.errorCode)) && isNotBilled(observation.errorCode)) {
         await settleKnownZero(phase, receipt);
         failedCode = observation.errorCode;
       } else {
-        this.ledger.markUnknown(key, scope, observation.errorCode ?? 'WEB_GENERATION_CALL_UNCONFIRMED');
+        this.ledger.markUnknown(
+          key,
+          scope,
+          observation.errorCode ?? 'WEB_GENERATION_CALL_UNCONFIRMED',
+          answerOf(observation),
+        );
         unconfirmed = true;
       }
     }

@@ -270,6 +270,8 @@ export function recallMemories(
   query = '',
   limit = 12,
   semantic?: { model: string; vector: Float32Array },
+  /** Topics whose source cannot be trusted (see freezeWebV7Request): never recalled, and never counted against the limit. */
+  skipTopics: ReadonlySet<string> = new Set(),
 ): TopicMemory[] {
   ensure(Number.isInteger(limit) && limit >= 1 && limit <= 12, 'INVALID_MEMORY_LIMIT');
   const words = [
@@ -315,6 +317,7 @@ export function recallMemories(
     ...relatedKeys,
   );
   const ranked = topics
+    .filter((topic) => !skipTopics.has(topic.topic_key))
     .map((topic) => {
       const ageHours = Math.max(0, now - topic.last_seen) / 3_600_000;
       const lexical = Math.min(1, (topic.relevance ?? 0) / RECALL.relevanceSaturation);

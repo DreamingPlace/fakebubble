@@ -1003,13 +1003,33 @@ export class WebDispatchLedger {
     return this.terminateInternal(coordinator, fence, principalId, terminal, reason, errorCode);
   }
 
+  /**
+   * A reply whose stage claim was refused while its request was being built or checked (a claim that rolled back). It ends once, now,
+   * as DISPATCH_REFUSED with the refusal as the detail, instead of being claimed, refused and rolled back again until its deadline:
+   * the player's next message starts clean. Only for a reply that is still waiting for that very stage (queued for text, text_ready
+   * or audio_pending for voice); anything else, including a refusal of the coordinator itself, does nothing and says so.
+   */
+  failRefused(coordinator: WebCoordinatorLease, operationId: string, stage: 'text' | 'audio', code: string) {
+    const fence = this.fence(operationId);
+    ensure(
+      stage === 'text' ? fence.status === 'queued' : ['text_ready', 'audio_pending'].includes(fence.status),
+      'WEB_OPERATION_STALE',
+    );
+    return this.terminateInternal(coordinator, fence, fence.principalId, 'failed', 'refused', undefined, {
+      code,
+      stage: stage === 'text' ? 'dispatch' : 'voice',
+    });
+  }
+
   private terminateInternal(
     coordinator: WebCoordinatorLease,
     fence: WebOperationFence,
     principalId: string,
     terminal: 'cancelled' | 'failed',
-    reason: 'cancel' | 'expired' | 'recovered_unsent' | 'system_invalid' | 'unconfirmed',
+    reason: 'cancel' | 'expired' | 'recovered_unsent' | 'system_invalid' | 'unconfirmed' | 'refused',
     errorCode?: 'SCENE_INVALIDATED' | 'INPUT_INVALIDATED' | 'AUTH_REVOKED' | 'INTERNAL_FAILURE',
+    /** The refusal behind a `refused` end, and the stage it happened in. */
+    refusal?: { code: string; stage: 'dispatch' | 'voice' },
   ) {
     return this.store.transaction(() => {
       this.schema();
@@ -1085,9 +1105,11 @@ export class WebDispatchLedger {
           ? 'OPERATION_EXPIRED'
           : reason === 'recovered_unsent'
             ? 'RECOVERED_NOT_SENT'
-            : reason === 'system_invalid'
-              ? errorCode!
-              : null;
+            : reason === 'refused'
+              ? 'DISPATCH_REFUSED'
+              : reason === 'system_invalid'
+                ? errorCode!
+                : null;
       ensure(
         this.store.run(
           `UPDATE web_operations SET status=?,quota_state='released',stage_version=stage_version+1,
@@ -1121,7 +1143,9 @@ export class WebDispatchLedger {
               ? { reason, byQueueWait }
               : reason === 'system_invalid'
                 ? { reason, code: errorCode! }
-                : { reason },
+                : reason === 'refused'
+                  ? { reason, code: refusal!.code, stage: refusal!.stage }
+                  : { reason },
       });
       if (current.meteringType === 'trial') {
         ensure(

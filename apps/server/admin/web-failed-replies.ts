@@ -8,6 +8,7 @@ import type {
   SystemReplyEnds,
 } from '../../../packages/contracts/web-system.ts';
 import { readReplyEnd } from '../export/web-export-conversations.ts';
+import { answerStatus, answerType } from './web-unknown-calls.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
@@ -102,6 +103,12 @@ export function readReplyEndsWeek(store: Reader, now: number): SystemReplyEnds |
   };
 }
 
+/** A recorded end detail is `CODE`, or `CODE:status:type` when a provider answered (see failureLabel); split back into its three parts. */
+function splitEndDetail(detail: string | null | undefined): { code: string | null; status: number | null; type: string } {
+  const match = detail ? /^([A-Z][A-Z0-9_]*)?(?::(\d{3}))?(?::([A-Za-z0-9_.-]{1,64}))?$/.exec(detail) : null;
+  if (!match || !detail) return { code: detail || null, status: null, type: '' };
+  return { code: match[1] ?? null, status: answerStatus(match[2] ? Number(match[2]) : null), type: match[3] ?? '' };
+}
 const bucket = (count: number | null): FailedReplyRow['lengthBucket'] =>
   count === null ? null : count < 20 ? '<20' : count < 80 ? '20-79' : count < 200 ? '80-199' : '200+';
 const writerOf = (writer: unknown, profile: unknown, memes: unknown) =>
@@ -164,10 +171,13 @@ export function readFailedReplies(store: Reader, now: number): FailedRepliesView
         outcome: string | null;
         provider: string;
         code: string | null;
+        status: unknown;
+        type: unknown;
         at: number;
       }>(
         `SELECT phase,dispatch_state state,outcome,provider,
           coalesce(json_extract(receipt_json,'$.errorCode'),json_extract(receipt_json,'$.code')) code,
+          json_extract(receipt_json,'$.httpStatus') status,json_extract(receipt_json,'$.errorType') type,
           coalesce(settled_at,sent_at,created_at) at
         FROM web_external_attempts WHERE operation_id=? ORDER BY created_at,phase LIMIT 8`,
         operationId,
@@ -178,6 +188,8 @@ export function readFailedReplies(store: Reader, now: number): FailedRepliesView
         outcome: row.outcome as FailedReplyAttempt['outcome'],
         provider: NAME.test(row.provider) ? row.provider : '',
         code: row.code && FIXED_CODE.test(row.code) ? row.code : '',
+        httpStatus: answerStatus(row.status),
+        errorType: answerType(row.type),
         at: row.at,
       }));
   };
@@ -246,6 +258,7 @@ export function readFailedReplies(store: Reader, now: number): FailedRepliesView
           op.created_at,
         )?.n ?? null)
       : null;
+    const ended = splitEndDetail(recorded?.detail);
     const previous = previousAt.get(key);
     previousAt.set(key, op.created_at);
     const last = attempts[attempts.length - 1];
@@ -258,7 +271,9 @@ export function readFailedReplies(store: Reader, now: number): FailedRepliesView
       endedAtKind: endedAt === null ? null : recorded ? 'recorded' : 'estimated',
       endCode: recorded?.code ?? null,
       endStage: recorded && STAGES.has(recorded.stage) ? (recorded.stage as ReplyEndStage) : null,
-      endDetail: recorded?.detail || null,
+      endDetail: ended.code,
+      endHttpStatus: ended.status,
+      endErrorType: ended.type,
       lastStage: last ? last.stage : op.text_started_at !== null ? 'dispatch' : 'queue',
       quota: op.quota_state,
       queueMs: recorded ? recorded.queueMs : op.queue_wait_ms,

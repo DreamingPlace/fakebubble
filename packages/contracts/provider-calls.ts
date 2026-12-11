@@ -24,6 +24,9 @@ export interface ProviderObservation {
   reportedModel: string | null;
   usage: ProviderUsage;
   errorCode: string | null;
+  /** A failed HTTP answer: its status, and the provider's own error type or code ([A-Za-z0-9_.-], at most 64; never message text). */
+  httpStatus?: number;
+  errorType?: string;
 }
 export interface ProviderCallObserver {
   finish(value: ProviderObservation): void | Promise<void>;

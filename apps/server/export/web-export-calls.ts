@@ -68,6 +68,7 @@ export const CALLS_HEADER = [
   '结果',
   '错误代码',
   'HTTP 状态',
+  '供应商错误类型',
   '预留金额（美元）',
   '实际扣款（美元）',
   '已过时间（分钟）',
@@ -95,16 +96,20 @@ type CallRow = {
   outcome: string | null;
   code: string | null;
   http: number | null;
+  type: string | null;
   held: number | null;
   charged: number | null;
 };
 const safeCode = (value: string | null) => (value && FIXED_CODE.test(value) ? value : '');
+/** The provider's own error type: a bare token, never a sentence. */
+const safeType = (value: string | null) => (typeof value === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(value) ? value : '');
 const safeHttp = (value: number | null) => (Number.isInteger(value) && value! >= 100 && value! <= 599 ? value : null);
 
 /** Fixed extraction of a receipt: only the code and the status, nothing else leaves the column. */
 const receiptFields = (column: string) =>
   `coalesce(json_extract(${column},'$.errorCode'),json_extract(${column},'$.code')) code,
-   coalesce(json_extract(${column},'$.httpStatus'),json_extract(${column},'$.status')) http`;
+   coalesce(json_extract(${column},'$.httpStatus'),json_extract(${column},'$.status')) http,
+   json_extract(${column},'$.errorType') type`;
 
 function readCalls(store: Reader, filters: CallFilters) {
   const bound = (column: string) => {
@@ -148,6 +153,7 @@ function readCalls(store: Reader, filters: CallFilters) {
           outcome: string | null;
           code: string | null;
           http: number | null;
+          type: string | null;
           held: number | null;
           charged: number | null;
         }>(
@@ -191,6 +197,7 @@ const callCells = (kind: string, row: CallRow, now: number): Cell[] => [
   word(OUTCOME_LABEL, row.outcome),
   safeCode(row.code),
   safeHttp(row.http),
+  safeType(row.type),
   usd(row.held),
   usd(row.charged),
   Math.max(0, Math.floor((now - row.at) / 60_000)),
@@ -227,6 +234,8 @@ export const FAILURES_HEADER = [
   '结束代码',
   '结束阶段',
   '细节代码',
+  'HTTP 状态',
+  '供应商错误类型',
   '供应商',
   '结束时间（UTC）',
   '排队（毫秒）',
@@ -263,13 +272,17 @@ export function failureSheets(
     if (filters.model !== null && op.draftModel !== filters.model && op.reviewModel !== filters.model) continue;
     let name = names.get(op.characterId);
     if (name === undefined) names.set(op.characterId, (name = characterFacts(store, op.characterId).label));
-    const stage = attempts
-      ? store.get<{ phase: string }>(
-          `SELECT phase FROM web_provider_attempts WHERE operation_id=? AND (outcome='failed' OR +state='unknown')
+    const failedCall = attempts
+      ? store.get<{ phase: string; http: number | null; type: string | null }>(
+          `SELECT phase,
+            CASE WHEN receipt_json IS NOT NULL AND json_valid(receipt_json) THEN json_extract(receipt_json,'$.httpStatus') END http,
+            CASE WHEN receipt_json IS NOT NULL AND json_valid(receipt_json) THEN json_extract(receipt_json,'$.errorType') END type
+          FROM web_provider_attempts WHERE operation_id=? AND (outcome='failed' OR +state='unknown')
           ORDER BY created_at DESC,phase LIMIT 1`,
           operationId,
-        )?.phase
+        )
       : undefined;
+    const stage = failedCall?.phase;
     rows.push([
       utc8Time(op.createdAt),
       name,
@@ -282,6 +295,8 @@ export function failureSheets(
       op.end?.code ?? '',
       word(END_STAGE_LABEL, op.end?.stage ?? null),
       op.end?.detail ?? '',
+      safeHttp(failedCall?.http ?? null),
+      safeType(failedCall?.type ?? null),
       op.end ? (op.end.provider === 'none' ? '无' : op.end.provider) : '',
       op.end ? new Date(op.end.endedAt).toISOString().slice(0, 19).replace('T', ' ') : '',
       op.end?.queueMs ?? '',

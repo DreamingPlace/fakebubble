@@ -221,90 +221,85 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
       orderedIds.splice(at === -1 ? orderedIds.length : at, 0, item.id);
     }
   }
-  // Reject alien memory before v7 ranking/limit; post-filtering would change which topics were selected.
-  const episodes = store.all<{ job_id: string; evidence_ids_json: string }>(
-    `SELECT job_id,evidence_ids_json FROM memory_episodes WHERE world_id=? AND conversation_id=? AND character_id=?`,
+  // A source this reply may not read is left out of THIS request and counted under its refusal code; the reply itself still goes on. The
+  // checks run before v7 ranking and the limit, so a skipped topic never changes which of the others are selected.
+  const skipped = new Map<string, number>();
+  const skip = (code: string) => skipped.set(code, (skipped.get(code) ?? 0) + 1);
+  const brokenTopics = new Set<string>();
+  const trusted = (json: string) => {
+    let ids: unknown;
+    try {
+      ids = JSON.parse(json);
+    } catch {
+      return false;
+    }
+    return Array.isArray(ids) && ids.every((id) => typeof id === 'string' && allowed.has(id));
+  };
+  for (const episode of store.all<{ job_id: string; topic_key: string; evidence_ids_json: string }>(
+    `SELECT job_id,topic_key,evidence_ids_json FROM memory_episodes WHERE world_id=? AND conversation_id=? AND character_id=?`,
     scope.worldId,
     scope.conversationId,
     scope.characterId,
-  );
-  for (const episode of episodes) {
-    ensure(priorJobs.has(episode.job_id), 'WEB_V7_MEMORY_SOURCE_UNTRUSTED');
-    let ids: unknown;
-    try {
-      ids = JSON.parse(episode.evidence_ids_json);
-    } catch {
-      ids = null;
+  ))
+    if (!priorJobs.has(episode.job_id) || !trusted(episode.evidence_ids_json)) {
+      if (!brokenTopics.has(episode.topic_key)) skip('WEB_V7_MEMORY_SOURCE_UNTRUSTED');
+      brokenTopics.add(episode.topic_key);
     }
-    ensure(
-      Array.isArray(ids) && ids.every((id) => typeof id === 'string' && allowed.has(id)),
-      'WEB_V7_MEMORY_SOURCE_UNTRUSTED',
-    );
-  }
-  ensure(
-    !store.get(
-      `SELECT 1 FROM memory_topics t WHERE t.world_id=? AND t.conversation_id=?
+  for (const topic of store.all<{ topic_key: string }>(
+    `SELECT t.topic_key FROM memory_topics t WHERE t.world_id=? AND t.conversation_id=?
     AND t.character_id=? AND NOT EXISTS (SELECT 1 FROM memory_episodes e
       WHERE e.world_id=t.world_id AND e.conversation_id=t.conversation_id
-        AND e.character_id=t.character_id AND e.topic_key=t.topic_key) LIMIT 1`,
-      scope.worldId,
-      scope.conversationId,
-      scope.characterId,
-    ),
-    'WEB_V7_MEMORY_SOURCE_UNTRUSTED',
-  );
-  ensure(
-    !store.get(
-      `SELECT 1 FROM memory_episode_sources WHERE world_id=? AND conversation_id=?
-    AND character_id=? LIMIT 1`,
-      scope.worldId,
-      scope.conversationId,
-      scope.characterId,
-    ),
-    'WEB_V7_EXTERNAL_EVIDENCE_UNSUPPORTED',
-  );
-  for (const row of store.all<{ evidence_ids_json: string }>(
-    `SELECT evidence_ids_json FROM memory_corrections
-    WHERE world_id=? AND conversation_id=? AND character_id=?`,
+        AND e.character_id=t.character_id AND e.topic_key=t.topic_key)`,
     scope.worldId,
     scope.conversationId,
     scope.characterId,
   )) {
-    let ids: unknown;
-    try {
-      ids = JSON.parse(row.evidence_ids_json);
-    } catch {
-      ids = null;
-    }
-    ensure(
-      Array.isArray(ids) && ids.every((id) => typeof id === 'string' && allowed.has(id)),
-      'WEB_V7_CORRECTION_SOURCE_UNTRUSTED',
-    );
+    if (!brokenTopics.has(topic.topic_key)) skip('WEB_V7_MEMORY_SOURCE_UNTRUSTED');
+    brokenTopics.add(topic.topic_key);
   }
-  ensure(
-    store
-      .all<{ job_id: string }>(
-        `SELECT job_id FROM relationship_events WHERE world_id=?
+  for (const source of store.all<{ topic_key: string }>(
+    `SELECT DISTINCT topic_key FROM memory_episode_sources WHERE world_id=? AND conversation_id=? AND character_id=?`,
+    scope.worldId,
+    scope.conversationId,
+    scope.characterId,
+  )) {
+    if (!brokenTopics.has(source.topic_key)) skip('WEB_V7_EXTERNAL_EVIDENCE_UNSUPPORTED');
+    brokenTopics.add(source.topic_key);
+  }
+  const brokenCorrections = new Set<string>();
+  for (const row of store.all<{ topic_key: string; evidence_ids_json: string }>(
+    `SELECT topic_key,evidence_ids_json FROM memory_corrections
+    WHERE world_id=? AND conversation_id=? AND character_id=?`,
+    scope.worldId,
+    scope.conversationId,
+    scope.characterId,
+  ))
+    if (!trusted(row.evidence_ids_json)) {
+      if (!brokenCorrections.has(row.topic_key)) skip('WEB_V7_CORRECTION_SOURCE_UNTRUSTED');
+      brokenCorrections.add(row.topic_key);
+    }
+  // The relationship and scene states are running totals of their events: one event from a reply that was never published taints the
+  // total, so the whole context is left out of this request (the reply then carries no relationship or scene update).
+  const relationshipUntrusted = !store
+    .all<{ job_id: string }>(
+      `SELECT job_id FROM relationship_events WHERE world_id=?
     AND conversation_id=? AND character_id=?`,
-        scope.worldId,
-        scope.conversationId,
-        scope.characterId,
-      )
-      .every((row) => priorJobs.has(row.job_id)),
-    'WEB_V7_RELATIONSHIP_SOURCE_UNTRUSTED',
-  );
-  ensure(
-    store
-      .all<{ job_id: string }>(
-        `SELECT job_id FROM scene_events WHERE world_id=?
+      scope.worldId,
+      scope.conversationId,
+      scope.characterId,
+    )
+    .every((row) => priorJobs.has(row.job_id));
+  if (relationshipUntrusted) skip('WEB_V7_RELATIONSHIP_SOURCE_UNTRUSTED');
+  const sceneUntrusted = !store
+    .all<{ job_id: string }>(
+      `SELECT job_id FROM scene_events WHERE world_id=?
     AND conversation_id=? AND character_id=? AND source='dialogue'`,
-        scope.worldId,
-        scope.conversationId,
-        scope.characterId,
-      )
-      .every((row) => priorJobs.has(row.job_id)),
-    'WEB_V7_SCENE_SOURCE_UNTRUSTED',
-  );
+      scope.worldId,
+      scope.conversationId,
+      scope.characterId,
+    )
+    .every((row) => priorJobs.has(row.job_id));
+  if (sceneUntrusted) skip('WEB_V7_SCENE_SOURCE_UNTRUSTED');
   const ids = orderedIds.slice(-HISTORY_WINDOW),
     source = store.all<MessageRow>(
       `SELECT * FROM messages
@@ -355,17 +350,18 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     queryEmbedding && queryEmbedding.digest === embeddingHash(queryText(query))
       ? { model: queryEmbedding.model, vector: queryEmbedding.vector }
       : undefined;
-  const memories = recalls ? recallMemories(userStore(store), scope, now, query, 12, semantic) : [];
+  const memories = recalls ? recallMemories(userStore(store), scope, now, query, 12, semantic, brokenTopics) : [];
   const corrections = recalls
     ? recallCorrections(
         userStore(store),
         scope,
         query,
         memories.map((memory) => memory.key),
+        { skipTopics: brokenCorrections, onSkip: skip },
       )
     : [];
-  const relationshipState = relationshipContext(userStore(store), scope, relationship);
-  const scene = sceneState(userStore(store), scope, now);
+  const relationshipState = relationshipUntrusted ? null : relationshipContext(userStore(store), scope, relationship);
+  const scene = sceneUntrusted ? null : sceneState(userStore(store), scope, now);
   const shortTermTurns = priorJobs.size
     ? store
         .all<{ job_id: string; at: number }>(
@@ -449,8 +445,10 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     ...(v8 && voiceBinding && resolveVoiceModel(voiceBinding.model, siteVoiceModel(store)) === 'drama-3'
       ? { voiceDirections: true }
       : {}),
-    relationshipContext: v8 && relationshipState ? withoutTestOverride(relationshipState) : relationshipState,
-    sceneContext: scene,
+    ...(relationshipState
+      ? { relationshipContext: v8 ? withoutTestOverride(relationshipState) : relationshipState }
+      : {}),
+    ...(scene ? { sceneContext: scene } : {}),
     ...(introduction ? { playerIntroduction: introduction } : {}),
     ...(facts.length ? { playerFacts: facts } : {}),
     deliveryMode: 'voice',
@@ -497,6 +495,8 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
       ),
     })),
   };
+  // Codes and counts only: no id, no topic, no text.
+  if (skipped.size) console.log(JSON.stringify({ event: 'web_request_skipped', items: Object.fromEntries(skipped) }));
   const serialized = JSON.stringify(request),
     requestDigest = digest(serialized),
     pins = v8

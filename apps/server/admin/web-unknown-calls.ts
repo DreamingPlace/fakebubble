@@ -95,14 +95,24 @@ type Attempt = {
   model: string;
   held_micros: number;
   sent_at: number;
+  http_status: unknown;
+  error_type: unknown;
 };
+/** The two values of a stored receipt that name the provider's answer, checked again on the way out. */
+export const answerStatus = (value: unknown) =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 100 && value <= 599 ? value : null;
+export const answerType = (value: unknown) =>
+  typeof value === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(value) ? value : '';
 const has = (store: BusinessStore, name: string) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
 
 export function unknownAttempts(store: BusinessStore): Attempt[] {
   if (!has(store, 'web_provider_attempts')) return [];
   return store.all<Attempt>(
-    `SELECT operation_id,phase,ordinal,provider,model,held_micros,sent_at FROM web_provider_attempts
+    `SELECT operation_id,phase,ordinal,provider,model,held_micros,sent_at,
+      CASE WHEN receipt_json IS NOT NULL AND json_valid(receipt_json) THEN json_extract(receipt_json,'$.httpStatus') END http_status,
+      CASE WHEN receipt_json IS NOT NULL AND json_valid(receipt_json) THEN json_extract(receipt_json,'$.errorType') END error_type
+    FROM web_provider_attempts
     WHERE state='unknown' ORDER BY sent_at,operation_id,phase,ordinal`,
   );
 }
@@ -123,6 +133,8 @@ export function readUnknownCalls(store: BusinessStore, now: number): UnknownCall
       heldMicros: a.held_micros,
       ageMs: Math.max(0, now - a.sent_at),
       errorCode: codes.get(ref) ?? 'NOT_RECORDED',
+      httpStatus: answerStatus(a.http_status),
+      errorType: answerType(a.error_type),
     };
   });
   return {

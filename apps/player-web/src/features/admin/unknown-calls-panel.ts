@@ -72,7 +72,7 @@ export function unknownCallsPanel(deps: {
         { class: 'sys-uc-open', attrs: { hidden: '' } },
         h(
           'td',
-          { attrs: { colspan: '8' } },
+          { attrs: { colspan: '9' } },
           h(
             'div',
             { class: 'sys-uc-form' },
@@ -134,6 +134,10 @@ export function unknownCallsPanel(deps: {
         h('td', { class: 'is-end', text: usd(call.heldMicros) }),
         h('td', { text: ageText(call.ageMs) }),
         h('td', { class: 'is-mono admin-dev sys-uc-code', text: call.errorCode }),
+        h('td', {
+          class: 'is-mono admin-dev',
+          text: call.httpStatus === null ? '—' : `${call.httpStatus}${call.errorType ? ` · ${call.errorType}` : ''}`,
+        }),
         h('td', { class: 'sys-uc-settle' }, ...(deps.isOwner() ? [toggle] : [])),
       );
       return deps.isOwner() ? [row, openRow] : [row];
@@ -147,7 +151,7 @@ export function unknownCallsPanel(deps: {
         h(
           'tr',
           {},
-          ...['编号', '供应商', '模型', '阶段', '预留金额', '已过', '错误码', deps.isOwner() ? '核对' : ''].map(
+          ...['编号', '供应商', '模型', '阶段', '预留金额', '已过', '错误码', '供应商回复', deps.isOwner() ? '核对' : ''].map(
             (text) => h('th', { text, class: text === '预留金额' ? 'is-end' : '' }),
           ),
         ),
