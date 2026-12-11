@@ -737,7 +737,6 @@ export class WebRehearsalRunner {
     // Part 37a: the unit's key is a column (model + writer); `deepseek` is the 旧 column every earlier run stored.
     const column = parseRehearsalColumn(row.model_key);
     ensure(column, 'REHEARSAL_REQUEST_INVALID');
-    const model = column.model;
     const request = this.cellRequest(row);
     const have = (phase: Phase) => this.calls(claim.runId, claim.seq).some((c) => c.phase === phase);
     // Bills already known (a requeued unit) are settled before anything new is sent.
@@ -745,19 +744,19 @@ export class WebRehearsalRunner {
       ensure(call.state === 'known' && call.outcome === 'succeeded', 'REHEARSAL_ATTEMPT_UNRESOLVED');
       await this.settle(call);
     }
-    if (!(have('draft') && have('review'))) await this.pass(claim, row, request, model, signal, have('draft'));
+    if (!(have('draft') && have('review'))) await this.pass(claim, row, request, column, signal, have('draft'));
     this.commit(claim, request);
   }
   private async pass(
     claim: RehearsalClaim,
     row: UnitContext,
     request: TextGenerationRequest,
-    model: RehearsalModelId,
+    column: { model: RehearsalModelId; byokModel: string | null },
     signal: AbortSignal,
     withKnownDraft: boolean,
   ) {
     const observations = new Map<Phase, ProviderObservation>();
-    const draftRef = rehearsalDraftRef(this.store, model);
+    const draftRef = rehearsalDraftRef(this.store, column);
     const reviewRef = { provider: 'deepseek' as const, model: row.reviewer };
     const route: TextRoute = { draft: [draftRef], review: [reviewRef] };
     const expected: Array<'draft' | 'review'> = withKnownDraft ? ['review'] : ['draft', 'review'];

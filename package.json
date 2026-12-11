@@ -66,5 +66,5 @@
   "dependencies": {
     "jose": "6.2.12"
   },
-  "description": "Web-only source preview; real-device acceptance is incomplete."
+  "description": "Burbur web client and Cloudflare Workers for character conversations."
 }

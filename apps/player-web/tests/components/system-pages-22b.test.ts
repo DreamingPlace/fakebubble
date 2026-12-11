@@ -12,7 +12,7 @@ import {
   type NavAccess,
 } from '../../src/features/admin/shell/admin-nav.ts';
 import type { SystemStatusView } from '../../src/services/account-admin-api.ts';
-import type { PointsPreview, PointsResetResult } from '../../../../packages/contracts/web-system.ts';
+import type { FailedRepliesView, PointsPreview, PointsResetResult } from '../../../../packages/contracts/web-system.ts';
 import type { FakeElement } from './fake-dom.ts';
 import { installFakeDom } from './fake-dom.ts';
 
@@ -718,4 +718,89 @@ test("66b 系统状态 清理: 无法清除 is counted and marked per row, the l
   );
   assert.equal(reader.node.querySelector('#system-retry-purge'), null);
   assert.match(reader.node.textContent, /无法清除1 位/);
+});
+
+test('系统状态: the last 7 days of reply ends and the 失败回复诊断 show sentences, counts and C-labels, with the code only on hover, and no identity', async (t) => {
+  const row = (over: Partial<FailedRepliesView['rows'][number]>): FailedRepliesView['rows'][number] => ({
+    conversation: 'C1',
+    status: 'failed',
+    createdAt: NOW - 3 * 3_600_000,
+    deadlineAt: NOW - 3 * 3_600_000 + 300_000,
+    endedAt: NOW - 3 * 3_600_000 + 60_000,
+    endedAtKind: 'estimated',
+    endCode: null,
+    endStage: null,
+    endDetail: null,
+    lastStage: 'queue',
+    quota: 'released',
+    queueMs: 60_000,
+    runMs: 0,
+    guardRefused: null,
+    openAtAdmission: 1,
+    queuedAtAdmission: 0,
+    chosenModel: null,
+    writer: null,
+    lengthBucket: '80-199',
+    sincePreviousMs: null,
+    attempts: [],
+    ...over,
+  });
+  const failed: FailedRepliesView = {
+    days: 30,
+    truncated: false,
+    rows: [
+      row({}),
+      row({
+        endCode: 'DISPATCH_REFUSED',
+        endStage: 'dispatch',
+        endDetail: 'WEB_V7_MEMORY_SOURCE_UNTRUSTED',
+        endedAtKind: 'recorded',
+        sincePreviousMs: 180_000,
+      }),
+    ],
+    conversations: [
+      {
+        conversation: 'C1',
+        failed: 2,
+        published: 0,
+        firstAt: NOW - 3 * 3_600_000,
+        lastAt: NOW - 3 * 3_600_000 + 180_000,
+        lengthBucket: '80-199',
+        codes: [
+          { code: 'DISPATCH_REFUSED', n: 1 },
+          { code: null, n: 1 },
+        ],
+        lastStages: [{ stage: 'queue', n: 2 }],
+        maxOpenAtAdmission: 1,
+        longestRun: 2,
+      },
+    ],
+  };
+  const shown = status({
+    replyEnds: {
+      days: [{ day: '2026-10-22', failed: 12345, cancelled: 2, batchRefused: 1, breakerOpen: 0, alarmNoProgress: 3 }],
+      top: [{ kind: 'failed', code: 'QUEUE_LANE_BUSY', stage: 'queue', n: 7, avgRunMs: 0 }],
+      events: [{ kind: 'alarm_no_progress', code: 'retention', n: 3, maxMs: 600_000 }],
+    },
+  });
+  const f = mountSystem(t, shown, {}, { failedReplies: async () => failed });
+  await f.api.load();
+  const text = f.node.textContent;
+  for (const wanted of [
+    '回复结束（最近 7 天）',
+    '12,345',
+    '玩家还有别的回复占着位置',
+    '排队',
+    '失败回复诊断',
+    'C1',
+    '没有记录（早于记录功能）',
+  ])
+    assert.ok(text.includes(wanted), `missing: ${wanted}`);
+  assert.doesNotMatch(text, /@|principal|玩家编号/, 'no identity');
+  // A code is never the words of a line: its sentence comes first, the code is only the hover and 复制代码.
+  assert.ok(text.includes('玩家还有别的回复占着位置，这条一直排队，超时作废。代码：QUEUE_LANE_BUSY 复制代码'));
+  assert.ok(
+    text.includes('具体原因的代码在悬停里，可复制。代码：WEB_V7_MEMORY_SOURCE_UNTRUSTED 复制代码'),
+    'the refusal that kept a reply from starting is on its row, as hover and 复制代码',
+  );
 });

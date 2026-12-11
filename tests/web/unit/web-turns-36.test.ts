@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { WebAdmission } from '../../../apps/server/admission/web-admission.ts';
+import { installReplyEnds } from '../../../apps/server/budget/web-reply-ends-schema.ts';
 import { WebStore } from '../../../apps/server/platform/store.ts';
 import { WebTurns, turnMemberIds, turnQuotes } from '../../../apps/server/turns/web-turns.ts';
 import {
@@ -276,4 +277,50 @@ test('the purges leave nothing: world, conversation and character', (t) => {
     else purgeTurnsCharacter(f.store, characterA);
     assert.equal(turnsResidue(f.store, actor.world_id), 0, purge);
   }
+});
+
+test('a burst of bubbles never cancels or fails anything: one reply is admitted, the rest wait, and no end is recorded', (t) => {
+  const f = fixture(t);
+  installReplyEnds(f.store);
+  const actor = f.guest('a');
+  for (let i = 0; i < TURN_MAX_BUBBLES; i++) f.bubble(actor, `前${i}`);
+  const first = f.operations()[0]!;
+  // a second burst while the first reply runs: admitted nowhere, superseding nothing
+  for (let i = 0; i < 4; i++) f.bubble(actor, `后${i}`);
+  f.advance(60_000);
+  assert.equal(f.turns.pass(), 0);
+  assert.deepEqual(
+    f.operations().map((operation) => [operation.id, operation.status]),
+    [[first.id, 'queued']],
+    'the first reply is untouched',
+  );
+  assert.equal(f.store.get<{ n: number }>('SELECT count(*) n FROM web_reply_ends')!.n, 0, 'no reply ended');
+  assert.equal(f.store.get<{ n: number }>('SELECT count(*) n FROM web_reply_hours')!.n, 0, 'nothing counted');
+  // the first reply publishes; the waiting bubbles are one new reply, still nothing superseded
+  f.store.run("UPDATE web_operations SET status='published' WHERE id=?", first.id);
+  assert.equal(f.turns.pass(), 1);
+  assert.equal(f.operations().length, 2);
+  assert.equal(f.store.get<{ n: number }>('SELECT count(*) n FROM web_reply_ends')!.n, 0);
+  assert.equal(
+    f.store.get<{ n: number }>("SELECT count(*) n FROM web_operations WHERE status IN ('cancelled','failed')")!.n,
+    0,
+  );
+});
+
+test('a batch the admission refuses is counted once as batch_refused at batching, and no reply exists to fail', (t) => {
+  const f = fixture(t);
+  installReplyEnds(f.store);
+  const actor = f.guest('a');
+  f.bubble(actor, '一');
+  f.store.run('UPDATE web_principals SET trial_used=3 WHERE id=?', actor.principalId);
+  f.advance(TURN_QUIET_MS);
+  f.turns.pass();
+  f.turns.pass();
+  assert.deepEqual(
+    f.store
+      .all<{ kind: string; code: string; stage: string; n: number }>('SELECT kind,code,stage,n FROM web_reply_hours')
+      .map((row) => ({ ...row })),
+    [{ kind: 'batch_refused', code: 'TRIAL_EXHAUSTED', stage: 'batching', n: 1 }],
+  );
+  assert.equal(f.operations().length, 0, 'no operation, so no failed reply');
 });

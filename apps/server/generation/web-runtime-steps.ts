@@ -10,6 +10,7 @@ import { installWebUnknownCalls } from '../admin/web-unknown-calls.ts';
 import { installWebBroadcast } from '../broadcast/web-broadcast-schema.ts';
 import { installCost66, sharedSettled } from '../budget/web-cost66-schema.ts';
 import { installCost66b } from '../budget/web-cost66b-schema.ts';
+import { installReplyEnds } from '../budget/web-reply-ends-schema.ts';
 import { budgetAttempt } from '../budget/web-provider-budget-contract.ts';
 import { installWebByok } from '../byok/web-byok-schema.ts';
 import { installCastDocs } from '../cast/cast-doc-store.ts';
@@ -123,6 +124,7 @@ export const WEB_RUNTIME_STEPS: readonly WebStep[] = [
         }
       }),
   },
+  plain(installReplyEnds),
   plain(installWebCharacterCatalog),
   plain(installWebCharacterMaterials),
   plain(installWebCharacterDeletion),

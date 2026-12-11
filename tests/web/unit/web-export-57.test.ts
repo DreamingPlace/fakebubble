@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
 import test from 'node:test';
+import { installReplyEnds } from '../../../apps/server/budget/web-reply-ends-schema.ts';
+import { recordReplyEnd } from '../../../apps/server/budget/web-reply-ends.ts';
 import { Store } from '../../../apps/server/platform/store.ts';
 import * as migrations from '../../../apps/server/generation/web-provider-migration.ts';
 import { WebAccountAdmin } from '../../../apps/server/admin/web-account-admin.ts';
@@ -479,7 +481,8 @@ test('conversations: one row per message with the review columns; the second she
   assert.equal(first[col(h, '审核改动')], '是');
   assert.equal(first[col(h, '改动原因')], 'distress、denied_ai');
   // Part 58: the hidden plan (two new columns at the end), the nickname replaced; the candidate's bubbles are still never read
-  assert.deepEqual([...h].slice(-2), ['读到', '目的']);
+  assert.deepEqual([...h].slice(-4, -2), ['读到', '目的']);
+  assert.deepEqual([...h].slice(-2), ['结束代码', '结束阶段']);
   assert.equal(first[col(h, '读到')], '〔昵称〕在关心我，想被回应');
   assert.equal(first[col(h, '目的')], '心动（回撩）：把外套说成他的爱');
   const planless = body.find((r) => r[col(h, '说话人')] === '玩家')!;
@@ -674,6 +677,48 @@ test('failures: failed and unknown replies with character, 回复写法, models 
   assert.equal(parseCsv(call(e, f.ownerAuth, 'failures', { characterId: 'guagua' }).content).length, 2);
   assert.equal(parseCsv(call(e, f.ownerAuth, 'failures', { model: 'nope' }).content).length, 1);
   assert.throws(() => call(e, f.member(['stats.read'], 's'), 'failures'), /ADMIN_OWNER_REQUIRED/);
+});
+
+test('failures: the recorded end (code, stage, provider, UTC time, queue and run times, guard) is added; a row from before the record stays blank', (t) => {
+  const f = fixture(t);
+  seedChats(f);
+  installReplyEnds(f.store);
+  const failedId = f.store.get<{ id: string }>("SELECT id FROM web_operations WHERE status='failed'")!.id;
+  recordReplyEnd(f.store, {
+    operationId: failedId,
+    now: T0 + 5 * DAY,
+    from: 'queued',
+    cause: { reason: 'expired', byQueueWait: true },
+  });
+  const e = exporter(f);
+  const rows = parseCsv(call(e, f.ownerAuth, 'failures').content);
+  const h = FAILURES_HEADER;
+  assert.deepEqual([...h].slice(-8), [
+    '结束代码',
+    '结束阶段',
+    '细节代码',
+    '供应商',
+    '结束时间（UTC）',
+    '排队（毫秒）',
+    '运行（毫秒）',
+    '守卫拒绝',
+  ]);
+  const failed = rows.find((r) => r[col(h, '状态')] === '失败')!;
+  assert.equal(failed[col(h, '结束代码')], 'QUEUE_WAIT_EXPIRED');
+  assert.equal(failed[col(h, '结束阶段')], '排队');
+  assert.equal(failed[col(h, '供应商')], '无');
+  assert.match(failed[col(h, '结束时间（UTC）')]!, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  assert.equal(failed[col(h, '守卫拒绝')], '否');
+  const unknown = rows.find((r) => r[col(h, '状态')] === '结果未知')!;
+  assert.deepEqual(
+    h.slice(-8).map((name) => unknown[col(h, name)]),
+    ['', '', '', '', '', '', '', ''],
+    'a reply with no end record has blank end columns',
+  );
+  // the message sheet carries the code and the stage of the reply's end on the character line
+  const messages = parseCsv(call(e, f.ownerAuth, 'conversations', {}, { sheet: 0 }).content);
+  const mh = MESSAGES_HEADER;
+  assert.ok(messages.some((r) => r[col(mh, '结束代码')] === 'QUEUE_WAIT_EXPIRED' && r[col(mh, '结束阶段')] === '排队'));
 });
 
 // ---- statistics -------------------------------------------------------------------------------------------------------------

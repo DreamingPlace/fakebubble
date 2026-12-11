@@ -1,19 +1,18 @@
 import { BYOK_PROVIDER_IDS } from './text-route.ts';
 
 /**
- * The text-provider registry (Part 63). ONE table says which providers exist for BYOK ("bring your own key"), how to reach
- * them and what to call them. The key screen and the model picker list whatever is marked `byok: true` here; nothing else in
+ * The text-provider registry. ONE table says which providers a player may bring a key for, how that key's models are listed and
+ * which of them are chat models. The key screen and the model picker show whatever is marked `byok: true` here; nothing else in
  * the code names a provider for them.
  *
- * Two wires:
- * - `chat`: an OpenAI-compatible endpoint. The key's models come from its model list; the check model is named here (or by
- *   BYOK_CHECK_MODELS).
- * - `adapter`: Part 64's Claude and GPT adapters (BYOK_PROVIDER_IDS). Their models are the ids the generation Worker is
- *   configured with (three vars each), never a list read from the key; a provider with no configured ids is not offered.
+ * `wire` says how a reply is sent: `chat` is an OpenAI-compatible endpoint, `adapter` is a provider with its own request shape
+ * (BYOK_PROVIDER_IDS). Models are never configured: they are whatever the provider lists for the player's key, filtered by the
+ * rules below.
  *
  * Nothing here is a secret and nothing here reaches a prompt.
  */
-interface ProviderBase {
+export type ListAuth = 'bearer' | 'x-goog-api-key' | 'x-api-key';
+export interface ProviderRegistryEntry {
   readonly id: string;
   /** Shown name. */
   readonly label: string;
@@ -21,114 +20,129 @@ interface ProviderBase {
   readonly mark: string;
   /** True = a player may bring a key for it. */
   readonly byok: boolean;
+  readonly wire: 'chat' | 'adapter';
+  /** The provider's own model-list endpoint (GET) and how the key is sent to it. */
+  readonly list: { readonly url: string; readonly auth: ListAuth; readonly shape: 'data' | 'gemini' };
+  /** Which listed models are chat models: the id must match `include` (when set) and must not match `exclude`. */
+  readonly filter: { readonly include?: RegExp; readonly exclude?: RegExp };
 }
-export interface ChatProviderEntry extends ProviderBase {
-  readonly wire: 'chat';
-  /** OpenAI-compatible model list (GET, Bearer). The key's models are read from here when it is saved and on 刷新. */
-  readonly modelsUrl: string;
-  /** The chat endpoint the smallest test request goes to (OpenAI-compatible). */
-  readonly chatUrl: string;
-  /**
-   * The model that runs the test request and, for a BYOK reply, the review ("check") stage. Overridable per deployment with
-   * BYOK_CHECK_MODELS ("provider=model,provider=model"); the default is the cheapest chat model the provider documents.
-   */
-  readonly checkModel: string;
-}
-export interface AdapterProviderEntry extends ProviderBase {
-  readonly wire: 'adapter';
-}
-export type ProviderRegistryEntry = ChatProviderEntry | AdapterProviderEntry;
 
-/** The configured model ids of an adapter provider (Worker vars): everyday, stronger, and the review check. */
-export interface ConfiguredModels {
-  readonly fast: string;
-  readonly strong: string;
-  readonly review: string;
-}
-/** Configured ids of the adapter providers that have them (all three set). */
-export type AdapterModels = Readonly<Record<string, ConfiguredModels>>;
+/**
+ * Not chat: embeddings, image, video, speech (tts / transcription / audio), moderation, realtime / live, rerankers and guards.
+ * Applied to every provider on top of its own rules.
+ */
+export const NOT_CHAT_COMMON =
+  /embed|imagen|image|imagine|dall-?e|veo|video|sora|tts|speech|audio|whisper|transcri|diariz|moderat|rerank|guard|aqa|(^|[-_.:/])(live|realtime)($|[-_.:/])/i;
 
-const ADAPTER_NAMES: Readonly<Record<string, { label: string; mark: string }>> = Object.freeze({
-  anthropic: { label: 'Claude', mark: 'CL' },
-  openai: { label: 'GPT', mark: 'GP' },
-});
-const chat = (entry: Omit<ChatProviderEntry, 'wire' | 'byok'>): ChatProviderEntry =>
-  Object.freeze({ ...entry, wire: 'chat', byok: true });
+const entry = (e: Omit<ProviderRegistryEntry, 'byok' | 'wire'>): ProviderRegistryEntry =>
+  Object.freeze({
+    ...e,
+    byok: true,
+    wire: (BYOK_PROVIDER_IDS as readonly string[]).includes(e.id) ? 'adapter' : 'chat',
+  });
 
 export const PROVIDER_REGISTRY: Readonly<Record<string, ProviderRegistryEntry>> = Object.freeze({
-  deepseek: chat({
+  deepseek: entry({
     id: 'deepseek',
     label: 'DeepSeek',
     mark: 'DS',
-    modelsUrl: 'https://api.deepseek.com/models',
-    chatUrl: 'https://api.deepseek.com/chat/completions',
-    checkModel: 'deepseek-v4-pro',
+    list: { url: 'https://api.deepseek.com/models', auth: 'bearer', shape: 'data' },
+    filter: { include: /^deepseek-/i },
   }),
-  gemini: chat({
+  gemini: entry({
     id: 'gemini',
     label: 'Gemini',
     mark: 'GE',
-    modelsUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/models',
-    chatUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
-    checkModel: 'gemini-3.8-flash',
+    // The native list says what each model can do: only models that support generateContent are chat models.
+    list: {
+      url: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',
+      auth: 'x-goog-api-key',
+      shape: 'gemini',
+    },
+    filter: { include: /^gemini-/i },
   }),
-  xai: chat({
+  xai: entry({
     id: 'xai',
     label: 'Grok',
     mark: 'GK',
-    modelsUrl: 'https://api.x.ai/v1/models',
-    chatUrl: 'https://api.x.ai/v1/chat/completions',
-    checkModel: 'grok-4.7',
+    list: { url: 'https://api.x.ai/v1/models', auth: 'bearer', shape: 'data' },
+    filter: { include: /^grok-/i },
   }),
-  // Part 64's providers: the ids come from its own list, so a third adapter is one more entry there, not a change here.
-  ...Object.fromEntries(
-    BYOK_PROVIDER_IDS.map((id) => [
-      id,
-      Object.freeze({
-        id,
-        ...(ADAPTER_NAMES[id] ?? { label: id, mark: id.slice(0, 2).toUpperCase() }),
-        wire: 'adapter',
-        byok: true,
-      }),
-    ]),
-  ),
+  anthropic: entry({
+    id: 'anthropic',
+    label: 'Claude',
+    mark: 'CL',
+    list: { url: 'https://api.anthropic.com/v1/models?limit=1000', auth: 'x-api-key', shape: 'data' },
+    filter: { include: /^claude-/i },
+  }),
+  openai: entry({
+    id: 'openai',
+    label: 'GPT',
+    mark: 'GP',
+    list: { url: 'https://api.openai.com/v1/models', auth: 'bearer', shape: 'data' },
+    // Chat families only (gpt-*, chatgpt-*, the o-series); completion-era, code-agent, search and computer-use models are not.
+    filter: {
+      include: /^(gpt-|chatgpt-|o[0-9])/i,
+      exclude: /instruct|davinci|babbage|codex|computer-use|deep-research|search|oss/i,
+    },
+  }),
 });
 
 /** The providers a player may bring a key for, in registry order. */
 export const byokProviders = (): readonly ProviderRegistryEntry[] =>
-  Object.values(PROVIDER_REGISTRY).filter((entry) => entry.byok);
+  Object.values(PROVIDER_REGISTRY).filter((e) => e.byok);
 export const byokProvider = (id: unknown): ProviderRegistryEntry | undefined =>
   typeof id === 'string' && Object.hasOwn(PROVIDER_REGISTRY, id) && PROVIDER_REGISTRY[id]!.byok
     ? PROVIDER_REGISTRY[id]
     : undefined;
 
-/** BYOK_CHECK_MODELS: "provider=model,provider=model". Unknown and adapter providers and malformed entries are ignored. */
-export function parseCheckModels(value: unknown): Readonly<Record<string, string>> {
-  const out: Record<string, string> = {};
-  if (typeof value !== 'string') return out;
-  for (const item of value.split(',')) {
-    const [provider, model, ...rest] = item.split('=').map((part) => part.trim());
-    if (
-      rest.length === 0 &&
-      provider &&
-      model &&
-      byokProvider(provider)?.wire === 'chat' &&
-      /^[A-Za-z0-9._:/-]{1,128}$/.test(model)
-    )
-      out[provider] = model;
+/** One model of a key's list: the id the provider sends on the wire, and the name to show (the id when the provider names none). */
+export interface ByokModel {
+  readonly id: string;
+  readonly name: string;
+}
+const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
+export const BYOK_MODELS_MAX = 200;
+
+/** Is this listed model a chat model of this provider: the provider's own rules, then the common ones. */
+export function isChatModel(provider: string, id: string): boolean {
+  const rules = byokProvider(provider)?.filter;
+  return (
+    !!rules &&
+    MODEL_ID.test(id) &&
+    (!rules.include || rules.include.test(id)) &&
+    !(rules.exclude && rules.exclude.test(id)) &&
+    !NOT_CHAT_COMMON.test(id)
+  );
+}
+
+const text = (value: unknown, max: number) =>
+  typeof value === 'string' && value.length > 0 && value.length <= max && !/[\r\n<>]/.test(value) ? value : undefined;
+
+/** The chat models in a provider's list answer, de-duplicated, in the provider's order. Anything unreadable gives an empty list. */
+export function chatModelsOf(provider: string, body: unknown): ByokModel[] {
+  const entry = byokProvider(provider);
+  if (!entry || !body || typeof body !== 'object') return [];
+  const raw = body as Record<string, unknown>;
+  const items = Array.isArray(entry.list.shape === 'gemini' ? raw.models : raw.data)
+    ? ((entry.list.shape === 'gemini' ? raw.models : raw.data) as unknown[])
+    : [];
+  const out: ByokModel[] = [];
+  for (const item of items) {
+    if (!item || typeof item !== 'object') continue;
+    const m = item as Record<string, unknown>;
+    if (entry.list.shape === 'gemini') {
+      const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+      if (!methods.includes('generateContent')) continue;
+    }
+    const id =
+      typeof (entry.list.shape === 'gemini' ? m.name : m.id) === 'string'
+        ? String(entry.list.shape === 'gemini' ? m.name : m.id).replace(/^models\//, '')
+        : '';
+    if (!isChatModel(provider, id) || out.some((o) => o.id === id)) continue;
+    const name = text(entry.list.shape === 'gemini' ? m.displayName : m.display_name, 80) ?? id;
+    out.push({ id, name });
+    if (out.length >= BYOK_MODELS_MAX) break;
   }
   return out;
-}
-/**
- * The check model of a provider: an adapter provider's is its configured review id (none configured = none); a chat provider's
- * is the BYOK_CHECK_MODELS override, else the registry's.
- */
-export function checkModelFor(
-  provider: string,
-  overrides: Readonly<Record<string, string>> = {},
-  adapters: AdapterModels = {},
-): string | undefined {
-  const entry = byokProvider(provider);
-  if (!entry) return undefined;
-  return entry.wire === 'adapter' ? adapters[provider]?.review : (overrides[provider] ?? entry.checkModel);
 }

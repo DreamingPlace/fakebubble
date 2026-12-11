@@ -4,6 +4,7 @@ import type { Clock, MessageQuote } from '../../../packages/contracts/index.ts';
 import { WEB_LIMITS } from '../../../config/web-v1.ts';
 import { DomainError, ensure, RetryAfterError } from '../../../packages/domain/errors.ts';
 import type { WebAdmission } from '../admission/web-admission.ts';
+import { countReplyHour } from '../budget/web-reply-ends.ts';
 import { requireWebContent, webDataLifecycleEnabled } from '../admission/web-retention.ts';
 import { requirePublishedWebCharacter, webCharacterOnline } from '../characters/web-character-catalog.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
@@ -298,6 +299,7 @@ export class WebTurns {
       return null;
     const first = pending[0]!;
     const refuse = (code: string) => {
+      countReplyHour(this.store, now, 'batch_refused', code, 'batching');
       for (const bubble of pending)
         this.store.run(
           "UPDATE web_turn_bubbles SET state='refused',refused_code=? WHERE message_id=? AND state='pending'",

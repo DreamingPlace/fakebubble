@@ -4,7 +4,7 @@ import { isByokProvider } from '../../../packages/contracts/text-route.ts';
 import { writerDraftMessages, writerGuardMessages, type WriterDraftProviderId } from '../generation/writer-v8.ts';
 import type { WriterDraft } from '../generation/writer-v8.ts';
 import {
-  REHEARSAL_COLUMN_KEYS,
+  orderRehearsalColumns,
   REHEARSAL_ITEMS_MAX,
   REHEARSAL_MODEL_IDS,
   REHEARSAL_MODEL_LABELS,
@@ -50,7 +50,7 @@ import { listPriceMicros } from '../generation/model-list-prices.ts';
 import { openingFrom } from '../generation/opening-line.ts';
 import { mergeOwnNames, ownNamesFromAliases, ownNamesFromProfile } from '../generation/writer-own-names.ts';
 import { writerRoster } from '../generation/writer-roster.ts';
-import { modelUsableHere, rehearsalDraftRef } from '../generation/web-text-routing.ts';
+import { modelUsableHere, rehearsalChoices, rehearsalDraftRef } from '../generation/web-text-routing.ts';
 import { contentHash } from './admin-content-hash.ts';
 import { identifier, keys, record } from './template-validation.ts';
 import { REHEARSAL_STYLE_ITEM } from './web-rehearsal-prompts.ts';
@@ -136,12 +136,13 @@ export class WebRehearsal {
   }
   private models(): RehearsalLibrary['models'] {
     const now = this.now();
-    // Part 64: Claude / GPT are listed ONLY while the owner's test key is set; without it there is no such column at all.
+    // Claude / GPT are listed ONLY while the owner's test key is set, with the models that key lists to choose from.
     return REHEARSAL_MODEL_IDS.filter((id) => !isByokProvider(id) || modelUsableHere(this.store, id, now)).map(
       (id) => ({
         id,
         label: REHEARSAL_MODEL_LABELS[id],
         available: modelUsableHere(this.store, id, now),
+        ...(isByokProvider(id) ? { choices: rehearsalChoices(this.store, id) } : {}),
       }),
     );
   }
@@ -385,10 +386,13 @@ export class WebRehearsal {
     const style = input.style === true;
     const source = this.parseSource(input.source);
     // Column keys, in display order (each model's 旧 then 新). A rehearsal never reads the live 回复写法 switch.
-    const models = REHEARSAL_COLUMN_KEYS.filter((key) => (input.models as string[]).includes(key));
+    const models = orderRehearsalColumns(input.models as string[]);
     const now = this.now();
     for (const key of models)
-      ensure(modelUsableHere(this.store, parseRehearsalColumn(key)!.model, now), 'REHEARSAL_MODEL_UNAVAILABLE');
+      ensure(
+        modelUsableHere(this.store, parseRehearsalColumn(key)!.model, now, parseRehearsalColumn(key)!.byokModel),
+        'REHEARSAL_MODEL_UNAVAILABLE',
+      );
     ensure(!webCharacterDeleted(this.store, characterId), 'CHARACTER_DELETED');
     const based = onLive
       ? this.live(characterId, input.liveVersion as number)
@@ -537,7 +541,7 @@ export class WebRehearsal {
     let total = 0;
     for (const key of models) {
       const column = parseRehearsalColumn(key)!;
-      const ref = rehearsalDraftRef(this.store, column.model);
+      const ref = rehearsalDraftRef(this.store, column);
       // xAI and Gemini think before they answer: billed as output.
       const thinking = column.model === 'deepseek' ? 0 : 1200;
       for (let t = 1; t <= turns.length; t++) {

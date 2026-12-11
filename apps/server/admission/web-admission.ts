@@ -21,6 +21,7 @@ import { DEFAULT_PLAYER_MODEL, type PlayerModelId } from '../../../packages/cont
 import {
   canChooseModel,
   chargeAdmission,
+  chargeByokVoice,
   effectiveModel,
   hasPoints,
   offeredModels,
@@ -35,6 +36,7 @@ import type { WebStats } from '../stats/web-stats.ts';
 import type { WebByok } from '../byok/web-byok.ts';
 import { lockedCharacterIds } from './web-guest-lock.ts';
 import { requirePublishedWebCharacter, webCharacterOnline } from '../characters/web-character-catalog.ts';
+import { recordReplyEnd } from '../budget/web-reply-ends.ts';
 
 interface PrincipalRow {
   id: string;
@@ -205,8 +207,8 @@ export class WebAdmission {
         throw new DomainError('GUEST_CHARACTER_LOCKED');
       // An unmetered tier (an unlimited entitlement, or a holder while points are off) is never
       // charged, so the per-day reply cap stays as its invisible abuse guard. Decided from the EFFECTIVE tier, not the kind.
-      // Part 63: a reply on the player's own key (a signed-up player who chose one of their keys' models). It pays no points, takes no
-      // trial reply and has no daily cap: the player's own provider account pays for it. The choice is frozen below.
+      // A reply on the player's own key (a signed-up player who chose a model of one of their keys): no text points, no trial reply,
+      // no daily cap; the player's own provider account pays for the text. The choice is frozen below.
       const byok = this.byok?.peek(principal.id, principal.world_id) ?? null;
       if (!byok && (holderFree || eff?.kind === 'unlimited')) this.dailyLimit(principal.id);
       const tier = freeTier(this.store);
@@ -460,8 +462,10 @@ export class WebAdmission {
         );
       }
       if (byok) {
-        // Part 63: the key and model are frozen into the reply; nothing is charged and no points event or model row is written.
-        this.byok!.freezeForOperation(operationId, principal.id, principal.world_id, conversation.id);
+        // The key and model are frozen into the reply. The text costs no points; the voice costs the normal voice points, and a
+        // player who is short on points gets the reply as text only (no error, no charge). Decided here, frozen with the key.
+        const voiceAllowed = chargeByokVoice(this.store, now, principal.id, operationId);
+        this.byok!.freezeForOperation(operationId, principal.id, principal.world_id, conversation.id, voiceAllowed);
       } else if (bonus) {
         // The allowance is re-checked in the same transaction as the reservation it guards.
         ensure(bonusSpent(this.store, principal.id) < tier.bonusReplies, 'TRIAL_EXHAUSTED');
@@ -644,6 +648,12 @@ export class WebAdmission {
         ).changes === 1,
         'WEB_OPERATION_STATE_INVALID',
       );
+      recordReplyEnd(this.store, {
+        operationId,
+        now: this.clock.now(),
+        from: operation.status,
+        cause: terminal === 'cancelled' ? { reason: 'cancel' } : { reason: 'finalized' },
+      });
       return { status: terminal, duplicate: false as const };
     });
   }

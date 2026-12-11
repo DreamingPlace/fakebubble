@@ -4,16 +4,17 @@
  * A key is NEVER part of anything here that leaves the business object: a view carries the provider, the last four characters,
  * the state and the model names only.
  */
-export const BYOK_DEFAULT_VOICE_DAILY_CAP = 30;
 export const BYOK_MAX_KEYS_PER_PLAYER = 8;
-export const BYOK_MODELS_MAX = 200;
 /** A model id as a provider writes it. The player can only pick one the provider listed for THEIR key. */
 export const BYOK_MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
 /** A key as it is typed: one printable-ASCII token, no spaces. */
 export const BYOK_KEY_SHAPE = /^[\x21-\x7e]{8,512}$/;
 
-/** Why a key is 不可用. `invalid` / `balance` / `rate` / `region` come from the provider; `unreachable` is a failed re-check. */
-export const BYOK_REASONS = ['invalid', 'balance', 'rate', 'region', 'unreachable'] as const;
+/**
+ * Why a key (or its chosen model) is 不可用. `invalid` / `balance` / `rate` / `region` come from the provider; `unreachable` is a
+ * failed re-check; `model` is a model that rejected our request.
+ */
+export const BYOK_REASONS = ['invalid', 'balance', 'rate', 'region', 'unreachable', 'model'] as const;
 export type ByokReason = (typeof BYOK_REASONS)[number];
 export const isByokReason = (value: unknown): value is ByokReason =>
   typeof value === 'string' && (BYOK_REASONS as readonly string[]).includes(value);
@@ -28,6 +29,7 @@ export function reasonOfCode(code: string | null | undefined): ByokReason | null
   if (/_BALANCE_REQUIRED$/.test(code)) return 'balance';
   if (/_RATE_LIMITED$/.test(code)) return 'rate';
   if (/_REGION_UNSUPPORTED$/.test(code)) return 'region';
+  if (code === 'BYOK_MODEL_REJECTED') return 'model';
   return null;
 }
 
@@ -41,9 +43,10 @@ export interface ByokKeyView {
   last4: string;
   status: 'ok' | 'bad';
   reason: ByokReason | null;
-  models: string[];
-  /** The model this key's group has chosen (the current brain when `current` names this key). */
+  /** The model chosen for this key (the current brain when `current` names this key), or null. */
   selected: string | null;
+  /** The chosen model rejected our request: it cannot be used until another is chosen. */
+  selectedRefused: boolean;
 }
 export interface ByokState {
   /** The providers a key can be brought for (from the registry). */
@@ -53,10 +56,14 @@ export interface ByokState {
   current: { keyId: string; model: string } | null;
 }
 
-/** The answer of a save. `failed` carries the reason the test call gave; the key was NOT saved. */
+/** The answer of a save. `ok: false` carries why; the key was NOT saved. */
 export type ByokSaveResult =
-  | { ok: true; key: ByokKeyView }
+  | { ok: true; key: ByokKeyView; models?: { id: string; name: string }[] }
   | { ok: false; reason: ByokReason | 'unusable' | 'no_models' };
+/** The answer of a model list: the chat models of THIS key, read from the provider now (never stored). */
+export type ByokModelsResult =
+  | { ok: true; models: { id: string; name: string }[]; selected: string | null }
+  | { ok: false; reason: ByokReason | 'unusable' };
 
 export function parseByokState(value: unknown): ByokState | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
@@ -79,9 +86,7 @@ export function parseByokState(value: unknown): ByokState | undefined {
       typeof k.mark !== 'string' ||
       typeof k.last4 !== 'string' ||
       k.last4.length > 4 ||
-      (k.status !== 'ok' && k.status !== 'bad') ||
-      !Array.isArray(k.models) ||
-      !k.models.every((m) => typeof m === 'string')
+      (k.status !== 'ok' && k.status !== 'bad')
     )
       return undefined;
     keys.push({
@@ -92,8 +97,8 @@ export function parseByokState(value: unknown): ByokState | undefined {
       last4: k.last4,
       status: k.status,
       reason: isByokReason(k.reason) ? k.reason : null,
-      models: k.models as string[],
       selected: typeof k.selected === 'string' ? k.selected : null,
+      selectedRefused: k.selectedRefused === true,
     });
   }
   const cur = raw.current as Record<string, unknown> | null;
@@ -104,7 +109,10 @@ export function parseByokState(value: unknown): ByokState | undefined {
   return { providers, keys, current };
 }
 
-/** The provider lists every model it has; only text-chat ones can write or check a reply. Names that are plainly something else are dropped. */
-const NOT_CHAT =
-  /embed|imagen|image|veo|tts|speech|audio|whisper|transcri|realtime|moderat|rerank|dall-?e|sora|video|vision-only|aqa/i;
-export const isChatModelId = (id: string) => BYOK_MODEL_ID.test(id) && !NOT_CHAT.test(id);
+export function parseListedModels(value: unknown): { id: string; name: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((m) => m as Record<string, unknown> | null)
+    .filter((m): m is Record<string, unknown> => !!m && typeof m.id === 'string' && BYOK_MODEL_ID.test(m.id))
+    .map((m) => ({ id: m.id as string, name: typeof m.name === 'string' && m.name ? m.name : (m.id as string) }));
+}

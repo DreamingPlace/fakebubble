@@ -31,8 +31,8 @@ const key = (over: Partial<ByokState['keys'][number]> = {}) => ({
   last4: 'Q7Z9',
   status: 'ok' as const,
   reason: null,
-  models: ['grok-9', 'grok-8', 'grok-7', 'grok-6'],
   selected: null,
+  selectedRefused: false,
   ...over,
 });
 const state = (keys: ByokState['keys'] = [key()], current: ByokState['current'] = null): ByokState => ({
@@ -40,12 +40,18 @@ const state = (keys: ByokState['keys'] = [key()], current: ByokState['current'] 
   keys,
   current,
 });
+const listed = [
+  { id: 'grok-9', name: 'Grok 9' },
+  { id: 'grok-8', name: 'grok-8' },
+  { id: 'grok-7', name: 'Grok 7 Mini' },
+];
 const noApi = (): ByokApi => ({
   byokSave: async () => assert.fail('no save'),
-  byokRecheck: async () => assert.fail('no recheck'),
+  byokModels: async () => assert.fail('no models'),
   byokRemove: async () => assert.fail('no remove'),
   byokSelect: async () => assert.fail('no select'),
 });
+const tick = () => new Promise((r) => setTimeout(r, 0));
 
 test('the state is parsed strictly: junk is dropped, only the last four characters are ever accepted', () => {
   assert.equal(parseByokState({ providers, keys: [{ ...key(), last4: 'ABCDE' }] }), undefined);
@@ -68,7 +74,7 @@ test('with BYOK off the picker has no key entry at all', (t) => {
   assert.equal(doc.body.querySelector('.byok-entry'), null, 'BYOK off: nothing new at all');
 });
 
-test('a key group shows its last four and models; a 不可用 key cannot be picked; a pick asks first and switches once', async (t) => {
+test('a key group shows its model, no text points and the voice price; 不可用 cannot be picked; 换其他模型 opens the list', async (t) => {
   const doc = installFakeDom(t);
   const calls: string[] = [];
   const changed: ByokState[] = [];
@@ -81,39 +87,99 @@ test('a key group shows its last four and models; a 不可用 key cannot be pick
     status: 'bad',
     reason: 'balance',
   });
+  const mine = state([key({ selected: 'grok-9' }), bad], { keyId: 'k1', model: 'grok-9' });
   openModelPicker({
     characterName: '瓜瓜',
     info,
-    byok: state([key(), bad]),
+    byok: mine,
     api: {
       setModel: async () => info,
       ...noApi(),
+      byokModels: async () => ({ result: { ok: true, models: listed, selected: 'grok-9' }, byok: mine }),
       byokSelect: async (keyId, model) => {
         calls.push(`${keyId}:${model}`);
-        return { byok: state([key({ selected: model }), bad], { keyId, model }) };
+        return {
+          result: { ok: true },
+          byok: state([key({ selected: model }), bad], { keyId, model }),
+        };
       },
     },
     onChanged: (_next, b) => b && changed.push(b),
     mount: doc.body as never,
   });
-  const groups = doc.body.querySelectorAll('.byok-card');
+  const groups = doc.body.querySelectorAll('.byok-group-card');
   assert.equal(groups.length, 2);
   assert.match(groups[0]!.textContent, /我的 Key · Grok/);
   assert.match(groups[0]!.textContent, /Q7Z9/);
+  assert.match(groups[0]!.textContent, /grok-9/);
+  assert.match(groups[0]!.textContent, new RegExp(byokCopy.free), 'the text is not charged');
+  assert.match(groups[0]!.textContent, /语音 \+2/, 'the voice keeps its normal price');
   assert.ok(!groups[0]!.textContent.includes('••••••'), 'only the last four');
-  assert.ok(groups[1]!.querySelectorAll('.byok-model').length === 0, '不可用: no model can be picked');
+  assert.equal(groups[1]!.querySelectorAll('.byok-more').length, 0, '不可用: no model can be picked');
   assert.match(groups[1]!.textContent, new RegExp(byokCopy.bad));
-  assert.equal(groups[0]!.querySelectorAll('.byok-model').length, 3, 'a few models, the rest behind 全部模型');
-  groups[0]!.querySelectorAll('.byok-model')[0]!.click();
-  assert.match(doc.body.querySelector('.mp-confirm')!.textContent, /之后用 grok-9（我的 Key）/);
-  assert.deepEqual(calls, [], 'nothing is sent before the confirmation');
-  doc.body
-    .querySelectorAll('button')
-    .find((b) => b.textContent === '换')!
-    .click();
-  await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(calls, ['k1:grok-9']);
-  assert.equal(changed.length, 1);
+  groups[0]!.querySelector('.byok-more')!.click();
+  await tick();
+  const rows = doc.body.querySelectorAll('.byok-row');
+  assert.equal(rows.length, 3, 'every model the key lists');
+  assert.deepEqual(calls, [], 'nothing is sent before a model is tapped');
+  rows[1]!.click();
+  await tick();
+  assert.deepEqual(calls, ['k1:grok-8']);
+  assert.equal(changed.at(-1)!.current?.model, 'grok-8', 'the page follows the new choice');
+});
+
+test('the model list: search narrows it, a tap picks the model, the sheet answers one plain line when the provider refuses', async (t) => {
+  const doc = installFakeDom(t);
+  const calls: string[] = [];
+  const said: string[] = [];
+  const base = state([key({ selected: 'grok-9' })], { keyId: 'k1', model: 'grok-9' });
+  openByokSheet({
+    byok: base,
+    keyId: 'k1',
+    api: {
+      ...noApi(),
+      byokModels: async () => ({ result: { ok: true, models: listed, selected: 'grok-9' }, byok: base }),
+      byokSelect: async (keyId, model) => {
+        calls.push(model);
+        return model === 'grok-7'
+          ? { result: { ok: false, reason: 'unusable' }, byok: base }
+          : { result: { ok: true }, byok: state([key({ selected: model })], { keyId, model }) };
+      },
+    },
+    onChanged: () => {},
+    say: (m) => said.push(m),
+    mount: doc.body as never,
+  });
+  await tick();
+  assert.match(doc.body.querySelector('.byok-count')!.textContent, /可用 3 个聊天模型/);
+  const search = doc.body.querySelector('.byok-search') as unknown as { value: string; dispatch?: (e: string) => void };
+  search.value = 'mini';
+  (search as never as { dispatchEvent(e: unknown): void }).dispatchEvent({ type: 'input' });
+  assert.equal(doc.body.querySelectorAll('.byok-row').length, 1);
+  assert.match(doc.body.querySelector('.byok-row')!.textContent, /Grok 7 Mini/);
+  doc.body.querySelector('.byok-row')!.click();
+  await tick();
+  assert.deepEqual(calls, ['grok-7']);
+  assert.match(
+    doc.body.querySelector('.byok-count')!.textContent,
+    /没有保存|请稍后|没能/,
+    'one plain line, no provider text',
+  );
+});
+
+test('a key whose chosen model refused the request says 模型不可用 and offers 换模型; the key itself is still 可用 for other models', (t) => {
+  const doc = installFakeDom(t);
+  openByokSheet({
+    byok: state([key({ selected: 'grok-9', selectedRefused: true, reason: 'model' })]),
+    api: noApi(),
+    onChanged: () => {},
+    mount: doc.body as never,
+  });
+  const card = doc.body.querySelector('.byok-card')!;
+  assert.match(card.textContent, new RegExp(byokCopy.modelBad));
+  assert.match(card.textContent, new RegExp(BYOK_REASON_SENTENCES.model));
+  assert.match(card.textContent, new RegExp(byokCopy.changeModel));
+  assert.equal(card.querySelectorAll('.byok-model-row.is-bad').length, 1);
 });
 
 test('the key screen: a refused key shows one sentence and nothing else; the box is emptied; the key is not left in the page', async (t) => {
@@ -146,4 +212,28 @@ test('the key screen: a refused key shows one sentence and nothing else; the box
   assert.equal((doc.body.querySelector('.byok-input') as unknown as { value: string }).value, '');
   assert.ok(!doc.body.textContent.includes(secret), 'the key is nowhere in the page text');
   sheet.close();
+});
+
+test('a saved key goes straight to its models and the box is emptied first', async (t) => {
+  const doc = installFakeDom(t);
+  const secret = 'sk-secret-0123456789abcdef';
+  const after = state([key()]);
+  openByokSheet({
+    byok: { providers, keys: [], current: null },
+    api: {
+      ...noApi(),
+      byokSave: async () => ({ result: { ok: true, keyId: 'k1', models: listed }, byok: after }),
+    },
+    onChanged: () => {},
+    mount: doc.body as never,
+  });
+  (doc.body.querySelector('.byok-input') as unknown as { value: string }).value = secret;
+  doc.body
+    .querySelectorAll('button')
+    .find((b) => b.textContent === byokCopy.save)!
+    .click();
+  await tick();
+  assert.equal(doc.body.querySelectorAll('.byok-row').length, 3, 'its models are listed at once');
+  assert.match(doc.body.querySelector('.byok-saved')!.textContent, /Q7Z9/);
+  assert.ok(!doc.body.textContent.includes(secret));
 });

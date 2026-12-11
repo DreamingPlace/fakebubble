@@ -40,8 +40,6 @@
     "CAST_CONTEXT_ENABLED": "false",
     "GUEST_ONE_CHARACTER_ENABLED": "false",
     "BYOK_ENABLED": "false",
-    "BYOK_VOICE_DAILY_CAP": "30",
-    "BYOK_CHECK_MODELS": "deepseek=deepseek-v4-flash,gemini=gemini-3.8-flash,xai=grok-4.7",
     "PLAYER_MODEL_CHOICE_ENABLED": "false",
     "PLAYER_TEXT_MODELS": "deepseek,gemini,xai",
     "ALERTS_ENABLED": "false",
@@ -54,6 +52,11 @@
     "ALERT_DIGEST_HOUR_UTC": "1",
     "TURNSTILE_ENABLED": "false",
     "TURNSTILE_SITE_KEY": "CONFIGURE_BEFORE_ENABLING_TURNSTILE"
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": false }
   },
   "send_email": [{ "name": "PLAYER_EMAIL" }],
   "durable_objects": { "bindings": [{ "name": "BUSINESS", "class_name": "WebBusinessObject" }] },

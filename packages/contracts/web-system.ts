@@ -132,11 +132,9 @@ export type SystemFlags = {
   alertRecipientSet: boolean;
 };
 /** Part 45: shareable voice-card links, counts only (never a token, an id or content). `expired` = links that passed their day. */
-/** Part 63: players per provider holding a key, and replies that went text-only on the daily voice cap, per day. Counts only. */
+/** Players per provider holding a key. Counts only. */
 export type SystemByok = {
   playersByProvider: { provider: string; label: string; players: number }[];
-  capHits: { day: string; n: number }[];
-  voiceDailyCap: number;
 };
 export type SystemShares = { created: number; opened: number; expired: number; active: number };
 export type SystemSecurity = {
@@ -203,4 +201,103 @@ export interface UnknownResolveResult {
   code: string;
   heldMicros: number;
   settledMicros: number;
+}
+
+/** Stages a reply can end at (the words of the end record; the page shows each as a plain word). */
+export type ReplyEndStage =
+  | 'admission'
+  | 'queue'
+  | 'budget'
+  | 'batching'
+  | 'dispatch'
+  | 'draft'
+  | 'review'
+  | 'voice'
+  | 'end-reconcile';
+/**
+ * 系统状态, last 7 UTC days of reply ends: counts per day and the most frequent end codes with their stage. Codes, stages and counts
+ * only (never an id, an email, a nickname or content). `breakerOpen` / `alarmNoProgress` are Worker events counted in the same hour
+ * table; `batchRefused` counts bubbles a closed batch refused.
+ */
+export type SystemReplyEnds = {
+  days: {
+    day: string;
+    failed: number;
+    cancelled: number;
+    batchRefused: number;
+    breakerOpen: number;
+    alarmNoProgress: number;
+  }[];
+  top: {
+    kind: 'failed' | 'cancelled' | 'batch_refused';
+    code: string;
+    stage: ReplyEndStage;
+    n: number;
+    avgRunMs: number;
+  }[];
+  events: { kind: 'breaker_open' | 'alarm_no_progress'; code: string; n: number; maxMs: number }[];
+};
+
+/**
+ * 失败回复诊断: past failed (and 结果未知) replies, read from the rows already stored, so replies that failed before the end record
+ * existed are explained too. Times are UTC milliseconds. A conversation is a label C1, C2, … assigned in this answer only: no id of a
+ * player, world, conversation or operation, and no message content, appears here.
+ */
+export type FailedReplyAttempt = {
+  stage: 'draft' | 'review' | 'voice';
+  state: 'not_sent' | 'sent' | 'unknown' | 'known';
+  outcome: 'succeeded' | 'failed' | 'not_dispatched' | null;
+  provider: string;
+  code: string;
+};
+export type FailedReplyRow = {
+  conversation: string;
+  status: 'failed' | 'unknown';
+  createdAt: number;
+  deadlineAt: number;
+  /** When the reply ended: recorded (end record) or estimated from the stored rows of a reply that failed before the record existed. */
+  endedAt: number | null;
+  endedAtKind: 'recorded' | 'estimated' | null;
+  /** Recorded end code, stage and detail; null on a row from before the record. */
+  endCode: string | null;
+  endStage: ReplyEndStage | null;
+  endDetail: string | null;
+  /** The furthest point the reply reached, from the calls on record: waiting in the queue, started without a call, then the call stages. */
+  lastStage: 'queue' | 'dispatch' | 'draft' | 'review' | 'voice';
+  quota: 'reserved' | 'used' | 'released';
+  queueMs: number | null;
+  runMs: number | null;
+  guardRefused: boolean | null;
+  /** The same player's other replies still open when this one was admitted, and how many of them had not started yet. */
+  openAtAdmission: number;
+  queuedAtAdmission: number;
+  /** The player's chosen model and the reply writing setting frozen with the request (null: not frozen, the reply never reached a call). */
+  chosenModel: string | null;
+  writer: string | null;
+  /** Player messages in the conversation up to this reply. */
+  lengthBucket: '<20' | '20-79' | '80-199' | '200+' | null;
+  /** Milliseconds since the previous failed reply of the same conversation (null for the first). */
+  sincePreviousMs: number | null;
+  attempts: FailedReplyAttempt[];
+};
+export type FailedConversation = {
+  conversation: string;
+  failed: number;
+  published: number;
+  firstAt: number;
+  lastAt: number;
+  lengthBucket: FailedReplyRow['lengthBucket'];
+  /** `code` null = a reply that ended before the end record existed. */
+  codes: { code: string | null; n: number }[];
+  lastStages: { stage: FailedReplyRow['lastStage']; n: number }[];
+  maxOpenAtAdmission: number;
+  /** Failed replies in a row at the end of the span, with no published reply between them. */
+  longestRun: number;
+};
+export interface FailedRepliesView {
+  days: number;
+  rows: FailedReplyRow[];
+  conversations: FailedConversation[];
+  /** More failed replies than the page holds (the newest are shown). */
+  truncated: boolean;
 }

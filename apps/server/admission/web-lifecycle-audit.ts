@@ -109,6 +109,8 @@ const providerShells = new Set([
   'cf_web_audio_objects',
   'web_character_deletion_scopes',
   'web_operation_metrics',
+  // Why a reply ended (a fixed code, a stage, times; no content), keyed by operation like the metrics.
+  'web_reply_ends',
   'web_attempt_rejections',
   // Part 17b: one row per operation admitted on a free allowance: ids, a tier and (trial_extra) the keyed IP hash, no content.
   // The 'bonus' rows are deleted with the player and checked gone by playerLoginsRemain; 'trial_extra' rows stay like the IP quota.

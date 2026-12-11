@@ -1,97 +1,66 @@
-import { BYOK_KEY_SHAPE, isChatModelId } from '../../../packages/contracts/byok.ts';
-import { byokProvider } from '../../../packages/contracts/provider-registry.ts';
+import { BYOK_KEY_SHAPE } from '../../../packages/contracts/byok.ts';
+import { byokProvider, chatModelsOf, type ByokModel } from '../../../packages/contracts/provider-registry.ts';
 import type { TextProviderId } from '../../../packages/contracts/text-route.ts';
+import { ANTHROPIC_VERSION } from './byok-text.ts';
 import { statusFailure } from './text-wire.ts';
-import { buildByokRequest, byokModelIds } from './byok-text.ts';
-import type { ByokModels } from './byok-text.ts';
 
 /**
- * Part 63: the test call on save. Runs where the provider network is (the generation Worker, or the local fake network).
- * 1. GET the provider's model list with the player's key (free): a bad key stops here.
- * 2. ONE chat request on the provider's check model with max_tokens 1 (the smallest request): no balance stops here.
- * The key is used in the two Authorization headers and nowhere else; the result carries model names and a failure CODE only.
+ * Listing the models of a player's key. Runs where the provider network is (the generation Worker, or the local fake network).
+ * ONE GET to the provider's own model-list endpoint with the player's key: it costs nothing, a bad key stops here, and the answer
+ * is every model the key can use, from which the registry's per-provider rules keep the chat models. The key is used in that one
+ * request header and nowhere else; the result carries model ids and names, or a failure CODE, never a message from the provider.
  */
 const TIMEOUT_MS = 20_000;
-export type ByokProbeWire = { ok: true; models: string[] } | { ok: false; code: string };
+export type ByokListWire = { ok: true; models: ByokModel[] } | { ok: false; code: string };
 
-export async function probeByokKey(
+export async function listByokModels(
   fetcher: typeof fetch,
-  job: { provider: string; key: string; checkModel: string },
+  job: { provider: string; key: string },
   signal?: AbortSignal,
-  /** Part 64: this Worker's configured Claude / GPT model ids. An adapter provider is tested on them or not at all. */
-  adapters: Readonly<Record<string, ByokModels | undefined>> = {},
-): Promise<ByokProbeWire> {
+): Promise<ByokListWire> {
   const entry = byokProvider(job.provider);
   if (!entry || typeof job.key !== 'string' || !BYOK_KEY_SHAPE.test(job.key))
     return { ok: false, code: 'BYOK_PROBE_INVALID' };
-  const provider = entry.id as TextProviderId;
   const stop = AbortSignal.timeout(TIMEOUT_MS);
   const sig = signal ? AbortSignal.any([signal, stop]) : stop;
-  const headers = { Authorization: `Bearer ${job.key}`, 'Content-Type': 'application/json' };
-  const failed = async (response: Response) => {
-    let text = '';
-    try {
-      text = (await response.text()).slice(0, 2048);
-    } catch {
-      /* classification hint only */
-    }
-    return { ok: false as const, code: statusFailure(provider, response.status, text) };
-  };
-  if (entry.wire === 'adapter') {
-    // Part 64's providers: ONE smallest request through the adapter, on a configured id. Their models are the configured ids, so
-    // there is no list to read from the key.
-    const configured = adapters[entry.id];
-    if (!configured || !byokModelIds(configured).has(job.checkModel)) return { ok: false, code: 'BYOK_PROBE_INVALID' };
-    try {
-      const wire = buildByokRequest(entry.id as 'anthropic' | 'openai', job.key, {
-        model: job.checkModel,
-        messages: [{ role: 'user', content: 'hi' }],
-        tool: null,
-        maxTokens: 1,
-        user: 'byok-test',
-      });
-      const chat = await fetcher(wire.endpoint, {
-        method: 'POST',
-        redirect: 'manual',
-        signal: sig,
-        headers: wire.headers,
-        body: wire.body,
-      });
-      if (!chat.ok) return await failed(chat);
-      await chat.body?.cancel();
-      return { ok: true, models: [] };
-    } catch {
-      return { ok: false, code: 'BYOK_PROBE_UNREACHABLE' };
-    }
-  }
+  const headers: Record<string, string> =
+    entry.list.auth === 'bearer'
+      ? { Authorization: `Bearer ${job.key}` }
+      : entry.list.auth === 'x-goog-api-key'
+        ? { 'x-goog-api-key': job.key }
+        : { 'x-api-key': job.key, 'anthropic-version': ANTHROPIC_VERSION };
   try {
-    const list = await fetcher(entry.modelsUrl, { method: 'GET', redirect: 'manual', signal: sig, headers });
-    if (!list.ok) return await failed(list);
-    const body = (await list.json()) as { data?: unknown };
-    const models: string[] = [];
-    for (const item of Array.isArray(body?.data) ? body.data : []) {
-      const raw = (item as { id?: unknown } | null)?.id;
-      // Gemini's compatible endpoint names models "models/<id>"; the chat endpoint takes the bare id.
-      const id = typeof raw === 'string' ? raw.replace(/^models\//, '') : '';
-      if (isChatModelId(id) && !models.includes(id)) models.push(id);
+    const response = await fetcher(entry.list.url, { method: 'GET', redirect: 'manual', signal: sig, headers });
+    if (!response.ok) {
+      let text = '';
+      try {
+        text = (await response.text()).slice(0, 2048);
+      } catch {
+        /* classification hint only */
+      }
+      return { ok: false, code: statusFailure(entry.id as TextProviderId, response.status, text) };
     }
-    const chat = await fetcher(entry.chatUrl, {
-      method: 'POST',
-      redirect: 'manual',
-      signal: sig,
-      headers,
-      body: JSON.stringify({
-        model: job.checkModel,
-        messages: [{ role: 'user', content: 'hi' }],
-        max_tokens: 1,
-        stream: false,
-      }),
-    });
-    if (!chat.ok) return await failed(chat);
-    await chat.body?.cancel();
-    return { ok: true, models };
+    return { ok: true, models: chatModelsOf(entry.id, await response.json()) };
   } catch {
     // A timeout or a network failure says nothing about the key; the caller shows the plain "could not test" sentence.
     return { ok: false, code: 'BYOK_PROBE_UNREACHABLE' };
   }
+}
+
+/**
+ * The models each of the owner's test keys lists (the 多轮预演 columns for Claude / GPT are chosen from them). A provider with no
+ * test key, or whose key lists nothing, is simply absent: no column.
+ */
+export async function listTestKeyModels(
+  fetcher: typeof fetch,
+  keys: Readonly<Partial<Record<'anthropic' | 'openai', string | undefined>>>,
+): Promise<Partial<Record<'anthropic' | 'openai', ByokModel[]>>> {
+  const out: Partial<Record<'anthropic' | 'openai', ByokModel[]>> = {};
+  for (const provider of ['anthropic', 'openai'] as const) {
+    const key = keys[provider];
+    if (!key) continue;
+    const listed = await listByokModels(fetcher, { provider, key });
+    if (listed.ok && listed.models.length > 0) out[provider] = listed.models;
+  }
+  return out;
 }

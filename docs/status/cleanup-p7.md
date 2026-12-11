@@ -9,8 +9,8 @@ changed. The reply path and the budget logic were not touched.
 Before, 34 runtime-step engines were installed from about 20 service constructors, in whatever order the constructors ran, and again
 from `start()`. Now:
 
-- `apps/server/generation/web-runtime-steps.ts` lists every engine of the business object once, in order (`WEB_RUNTIME_STEPS`, 35
-  entries: 34 engines plus the DeepSeek price rows), and `installWebRuntimeSteps` runs them. `apps/server/platform/runtime-steps.ts`
+- `apps/server/generation/web-runtime-steps.ts` lists every engine of the business object once, in order (`WEB_RUNTIME_STEPS`, 36
+  entries: 35 engines plus the DeepSeek price rows), and `installWebRuntimeSteps` runs them. `apps/server/platform/runtime-steps.ts`
   is the small runner it uses; each entry may carry a `when` condition (the engine's own upgrade policy stays inside the engine,
   `installWriterSetting`'s versioned steps included).
 - The business object calls it once per object start, from `application()` and from `alarm()` (the alarm can be the first thing that
@@ -24,9 +24,9 @@ from `start()`. Now:
 
 ## The order, and why it is the order
 
-It is the order the steps ran in on main (traced by instrumenting every install function, 36 calls): review-model tables, the price
+It is the order the steps ran in on main (traced by instrumenting every install function; the reply-ends step, added to main since, sits where its constructor call ran): review-model tables, the price
 rows, BYOK (only when BYOK is on), turns, feedback, admin schema, admin actions, writer setting, unknown calls, meme store, meme
-library, cast docs and cast history (only when the cast tables exist), cost 66, cost 66b, character catalog (which runs the welcome
+library, cast docs and cast history (only when the cast tables exist), cost 66, cost 66b, reply ends, character catalog (which runs the welcome
 lines inside its own transaction), materials, character deletion, conversation deletion, avatars, broadcast, share, clip takes,
 profile import, availability, the four co-creation steps, character previews, owner ops, rehearsal, rehearsal erase, review compare,
 admin speech.
@@ -65,7 +65,7 @@ removes an entry there when it narrows the guard to exact names.
 - `tests/web/integration/web-runtime-steps-golden.integration.test.ts` starts a fresh database and an AE-shaped one (migration ledger
   131 plus the steps production had at ae9148a), each with BYOK off and on, in the Cloudflare runtime, and compares every object of
   `sqlite_master` (type, name, table, hash of the SQL) and every schema and marker row with a golden file generated on origin/main
-  (`01c7748`) with the same fixture. A second start must change nothing.
+  (`6d8034f`) with the same fixture. A second start must change nothing.
 - `tests/web/unit/web-runtime-steps.test.ts`: every `export function install*` of the server code is in a registry (a new engine
   without an entry fails), nothing else calls an engine, the order respects every guard and foreign key, each step runs once.
 - The esbuild metafile of the four Worker entry points, with every DDL string literal extracted by the TypeScript parser, gives the

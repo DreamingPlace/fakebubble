@@ -94,7 +94,7 @@ export interface ModelPickerOptions {
   api: {
     setModel(model: PlayerModelId): Promise<ModelChoiceInfo>;
   } & Partial<ByokApi>;
-  /** Part 63: the player's own keys, when BYOK is on. Their models are listed under the normal ones. */
+  /** The player's own keys, when BYOK is on. The key in use is listed under the normal models. */
   byok?: ByokState;
   /** Called with the new state after a successful switch. */
   onChanged(info: ModelChoiceInfo, byok?: ByokState): void;
@@ -231,10 +231,14 @@ export function openModelPicker(options: ModelPickerOptions) {
     );
   };
 
-  /** 我的 Key: one group per saved key, its chosen model and a few more, then 全部模型; a key that is 不可用 is grey and cannot be picked. */
+  /**
+   * 我的 Key: one group per saved key. The key in use shows its model, "文字 不扣点" (the text is paid by the player's own provider
+   * account) and the normal voice price; 换其他模型 opens the key's model list. A key that is 不可用 is grey and cannot be picked.
+   */
   const byokGroups = () => {
     if (!byok || !api.byokSelect) return [];
     const state = byok;
+    const voice = info.models[0]?.voicePoints ?? null;
     const reopen = (keyId?: string) =>
       openByokSheet({
         byok: state,
@@ -251,52 +255,42 @@ export function openModelPicker(options: ModelPickerOptions) {
       });
     const groups = state.keys.map((key) => {
       const bad = key.status === 'bad';
-      const current = state.current?.keyId === key.id ? state.current.model : null;
-      const shown = [current ?? key.selected, ...key.models]
-        .filter((m, i, all): m is string => !!m && all.indexOf(m) === i)
-        .slice(0, 3);
+      const inUse = state.current?.keyId === key.id ? state.current.model : null;
+      const more = h('button', {
+        class: 'mp-card byok-more',
+        attrs: { type: 'button', 'data-key': key.id },
+      });
+      more.append(
+        h('span', { class: 'mp-name', text: inUse || key.selected ? byokCopy.moreModels : byokCopy.noModel }),
+        h('b', { text: '›' }),
+      );
+      more.addEventListener('click', () => reopen(key.id));
       return h(
         'div',
-        {
-          class: `byok-card${bad ? ' is-bad' : ''}`,
-          attrs: { 'data-key': key.id },
-        },
+        { class: `byok-group-card${bad ? ' is-bad' : ''}`, attrs: { 'data-key': key.id } },
         h(
           'div',
-          { class: 'byok-key' },
-          byokChip(key.mark),
-          h('span', { class: 'mp-name', text: byokCopy.mine(key.label) }),
+          { class: 'byok-group-head' },
+          h('span', { text: byokCopy.mine(key.label) }),
           bad ? h('i', { class: 'byok-state is-bad', text: byokCopy.bad }) : null,
           h('span', { class: 'byok-last4', text: `•••• ${key.last4}` }),
         ),
-        ...(bad
-          ? []
-          : [
+        ...(inUse && !bad
+          ? [
               h(
                 'div',
-                { class: 'byok-models' },
-                ...shown.map((model) => {
-                  const chip = h('button', {
-                    class: `byok-model${model === current ? ' is-current' : ''}`,
-                    attrs: { type: 'button', 'data-model': model },
-                    text: model,
-                  });
-                  chip.addEventListener('click', () => {
-                    if (model !== current && !busy) confirmByok(key.id, model);
-                  });
-                  return chip;
-                }),
+                { class: 'mp-card is-current byok-current', attrs: { 'data-model': inUse } },
+                h('span', { class: 'mp-name' }, inUse, h('i', { class: 'mp-tag', text: modelCopy.current })),
+                h(
+                  'span',
+                  { class: 'mp-prices' },
+                  h('b', { class: 'is-free', text: byokCopy.free }),
+                  info.metered && voice !== null ? h('b', { text: byokCopy.voice(voice) }) : null,
+                ),
               ),
-              (() => {
-                const all = h('button', {
-                  class: 'acct-link',
-                  attrs: { type: 'button' },
-                  text: byokCopy.allModels(key.models.length),
-                });
-                all.addEventListener('click', () => reopen(key.id));
-                return all;
-              })(),
-            ]),
+            ]
+          : []),
+        ...(bad ? [] : [more]),
       );
     });
     const entry = h('button', {
@@ -306,48 +300,6 @@ export function openModelPicker(options: ModelPickerOptions) {
     });
     entry.addEventListener('click', () => reopen());
     return [...groups, entry];
-  };
-
-  const confirmByok = (keyId: string, model: string) => {
-    const voice = info.models.find((m) => m.id === info.selected)?.voicePoints ?? null;
-    const sure = h('button', {
-      class: 'acct-primary mp-sure',
-      attrs: { type: 'button' },
-      text: modelCopy.confirmButton,
-    });
-    const back = h('button', {
-      class: 'acct-link mp-back',
-      attrs: { type: 'button' },
-      text: modelCopy.cancelButton,
-    });
-    back.addEventListener('click', () => confirmBox.replaceChildren());
-    sure.addEventListener('click', async () => {
-      if (busy || !api.byokSelect) return;
-      busy = true;
-      sure.disabled = true;
-      try {
-        const answer = await api.byokSelect(keyId, model);
-        byok = answer.byok;
-        if (answer.modelChoice) info = answer.modelChoice;
-        options.onChanged(info, byok);
-        options.say?.(byokCopy.switched(model));
-        close();
-      } catch {
-        status.textContent = modelCopy.failed;
-        sure.disabled = false;
-      } finally {
-        busy = false;
-      }
-    });
-    confirmBox.replaceChildren(
-      h('p', {
-        class: 'acct-intro mp-confirm',
-        text: byokCopy.confirm(model, info.metered, info.metered ? voice : null),
-        attrs: { role: 'status' },
-      }),
-      h('div', { class: 'acct-links' }, back, sure),
-    );
-    sure.focus?.();
   };
 
   const confirm = (id: PlayerModelId) => {
@@ -370,7 +322,9 @@ export function openModelPicker(options: ModelPickerOptions) {
       sure.disabled = true;
       try {
         info = await api.setModel(id);
-        options.onChanged(info);
+        // Choosing a normal model ends the use of a player's own key (the server clears it the same way).
+        if (byok) byok = { ...byok, current: null };
+        options.onChanged(info, byok);
         options.say?.(modelCopy.switched(PLAYER_MODELS[id].label));
         close();
       } catch {

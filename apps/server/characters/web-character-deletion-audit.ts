@@ -164,6 +164,8 @@ export function auditCharacterDeletionScope(
     // counters and timings keyed by operation, no content
     'web_operation_metrics',
     'web_attempt_rejections',
+    // how a reply ended: an operation id, a fixed code, a stage word, a provider name and times; no content
+    'web_reply_ends',
     // Part 22d: the frozen user type of an operation: an operation id and an enum, no content
     'web_operation_user_types',
     // Part 26b: the review model frozen at admission (an operation id and an enum, no content)
