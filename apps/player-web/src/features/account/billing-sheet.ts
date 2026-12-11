@@ -57,6 +57,24 @@ export interface BillingSheetOptions {
   mount?: HTMLElement;
 }
 
+/**
+ * The class each row kind carries, written out whole. The player stylesheet keeps a rule only when its class names appear in the player
+ * source, and a name assembled from a short prefix and the kind at run time is not recognised, so the credit-row rules would be cut.
+ * The `satisfies` makes a new kind a compile error until it is listed here.
+ */
+const ROW_CLASS = {
+  reply: 'is-reply',
+  pending: 'is-pending',
+  failed: 'is-failed',
+  trial: 'is-trial',
+  bonus: 'is-bonus',
+  grant: 'is-grant',
+  daily_refill: 'is-daily_refill',
+  reset: 'is-reset',
+  cocreation_note: 'is-cocreation_note',
+  cocreation_adopted: 'is-cocreation_adopted',
+} as const satisfies Record<BillingItem['kind'], string>;
+
 /** One row of the list, as plain data so a test can read it without a layout engine. */
 export function billingRow(item: BillingItem, name: (characterId: string) => string) {
   const when = formatBillingTime(item.at);
@@ -214,7 +232,7 @@ export function openBillingSheet(options: BillingSheetOptions) {
             const row = billingRow(item, options.name);
             return h(
               'li',
-              { class: `bl-row is-${item.kind}` },
+              { class: `bl-row ${ROW_CLASS[item.kind]}` },
               h(
                 'span',
                 { class: 'bl-main' },
