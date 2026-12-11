@@ -39,8 +39,8 @@ generation healthy. Workers Logs were off, and `web_budget_breaker_open` / `web_
    conversation length bucket (`<20`, `20-79`, `80-199`, `200+` player messages), time since the previous failure, queue/run time, guard refusal. Per
    conversation: failures, replies published in between, longest run of failures, codes. No id, email, nickname or content anywhere.
 6. **Workers Logs**: `business`, `generation`, `budget` `deploy/*.json.example` carry `observability` (`enabled`, `head_sampling_rate: 1`,
-   `logs.persist: true`, `invocation_logs: false`). `invocation_logs: false` keeps request URLs and bodies out; the logs only hold the events we
-   write (codes and counts). The edge Worker is unchanged. DSH deploys; the real `wrangler.json` is generated from the examples at deploy.
+   `logs.persist: true`, `invocation_logs: false`). `invocation_logs: false` turns off the automatic per-invocation log so request URLs and bodies stay out (what Cloudflare
+   logs on its side is unverified here); the logs should only hold the events we write (codes and counts). The edge Worker is unchanged. DSH deploys; the real `wrangler.json` is generated from the examples at deploy.
    The breaker and alarm events are also counted per hour in `web_reply_hours`.
 
 ## Every path that ends a reply as failed or cancelled
