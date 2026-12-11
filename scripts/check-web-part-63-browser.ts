@@ -136,9 +136,7 @@ try {
     'the model was chosen',
   );
   check(
-    !f.store
-      .all<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name LIKE 'web_byok_%'")
-      .some((r) => /models_json/.test(r.sql)),
+    f.store.all<{ models_json: string }>('SELECT models_json FROM web_byok_keys').every((r) => r.models_json === '[]'),
     'no list of models is stored',
   );
   await shot('key-saved');
