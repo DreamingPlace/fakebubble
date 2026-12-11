@@ -15,7 +15,7 @@ import {
   writeMemeUse,
 } from '../../../packages/contracts/web-memes.ts';
 import {
-  REHEARSAL_COLUMN_KEYS,
+  orderRehearsalColumns,
   REHEARSAL_NET_SETS,
   isRehearsalModels,
   parseRehearsalColumn,
@@ -365,20 +365,20 @@ test('多轮预演 columns: 新+档案+梗 is the fourth of each model; the olde
   assert.equal(rehearsalColumnKey('deepseek', 'v8', true, true), 'deepseek-v8m');
   assert.deepEqual(parseRehearsalColumn('deepseek-v8m'), {
     model: 'deepseek',
+    byokModel: null,
     writer: 'v8',
     profile: true,
     memes: true,
   });
   assert.equal(rehearsalColumnLabel('deepseek-v8m').split('·')[1], '新+档案+梗');
   assert.ok(isRehearsalModels(['deepseek', 'deepseek-v8', 'deepseek-v8p', 'deepseek-v8m']));
-  // NAMED EXCEPTION (Part 64): Claude and GPT add four columns each (BYOK, shown only with the owner's test key), so the list is 20.
-  // The intent is unchanged: the first 12 keys are exactly the old 12 (deepseek, gemini, xai), in the old order.
-  assert.equal(REHEARSAL_COLUMN_KEYS.length, 20);
-  assert.deepEqual(
-    REHEARSAL_COLUMN_KEYS.slice(0, 12),
-    ['deepseek', 'gemini', 'xai'].flatMap((m) => [m, `${m}-v8`, `${m}-v8p`, `${m}-v8m`]),
-  );
-  assert.deepEqual(REHEARSAL_COLUMN_KEYS.slice(0, 4), ['deepseek', 'deepseek-v8', 'deepseek-v8p', 'deepseek-v8m']);
+  // The owner-paid columns keep their keys; a Claude / GPT column names its chosen model (see web-byok-rehearsal-64).
+  assert.deepEqual(orderRehearsalColumns(['xai-v8m', 'deepseek-v8m', 'gemini', 'deepseek']), [
+    'deepseek',
+    'deepseek-v8m',
+    'gemini',
+    'xai-v8m',
+  ]);
   assert.equal(parseRehearsalColumn('deepseek-v8m2'), null);
 });
 

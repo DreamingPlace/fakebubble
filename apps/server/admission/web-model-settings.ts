@@ -22,8 +22,8 @@ import {
 import { ensure } from '../../../packages/domain/errors.ts';
 import { BYOK_PROVIDER_IDS } from '../../../packages/contracts/text-route.ts';
 import type { ByokProviderId } from '../../../packages/contracts/text-route.ts';
+import { BYOK_MODELS_MAX, type ByokModel } from '../../../packages/contracts/provider-registry.ts';
 import { validModelId } from '../generation/byok-text.ts';
-import type { AdapterModels, ConfiguredModels } from '../../../packages/contracts/provider-registry.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { activeEntitlement, type Entitlement } from './web-entitlements.ts';
 import { isRegistered } from './web-free-tier.ts';
@@ -52,12 +52,10 @@ export type ModelFlags = {
    */
   playerModelKeys?: Readonly<Partial<Record<'gemini' | 'xai', boolean>>>;
   /**
-   * Part 64: the BYOK providers the owner can REHEARSE: present only while the generation Worker holds his test key for it and has
-   * a model configured; the value is the model id its column writes with. No key = no entry = no column. Never offered to players.
+   * The BYOK providers the owner can REHEARSE: present only while the generation Worker holds his test key for it; the value is
+   * the chat models that key lists, from which a rehearsal column is chosen. No key = no entry = no column. Never offered to players.
    */
-  rehearsalTestModels?: Readonly<Partial<Record<ByokProviderId, string>>>;
-  /** Part 63: the configured model ids of the adapter providers (the generation Worker's answer); none = they are not offered for BYOK. */
-  byokAdapterModels?: AdapterModels;
+  rehearsalTestModels?: Readonly<Partial<Record<ByokProviderId, readonly ByokModel[]>>>;
   publicFreeTier?: boolean;
 };
 
@@ -119,50 +117,40 @@ export async function probeModelKeys(binding: {
   return { keys, ok };
 }
 /**
- * Part 64: the same probe plus the BYOK rehearsal answer (the generation Worker's `rehearsalTest`: per provider, the model id a
- * column writes with, present only while the owner's test key is set). Fails closed the same way: no answer = no test key = no column.
+ * The same probe plus the BYOK rehearsal answer (the generation Worker's `rehearsalTest`: per provider, the chat models the owner's
+ * test key lists, present only while that key is set). Fails closed the same way: no answer = no test key = no column.
  */
 export async function probeModelAvailability(binding: {
   modelKeys?: () => Promise<{ xai?: unknown; gemini?: unknown; rehearsalTest?: unknown }>;
 }): Promise<{
   keys: { gemini: boolean; xai: boolean };
-  rehearsalTest: Partial<Record<ByokProviderId, string>>;
+  rehearsalTest: Partial<Record<ByokProviderId, ByokModel[]>>;
   ok: boolean;
 }> {
   const none = { keys: { gemini: false, xai: false }, rehearsalTest: {}, ok: false };
   try {
     if (typeof binding.modelKeys !== 'function') return none;
     const answer = await binding.modelKeys();
-    const test: Partial<Record<ByokProviderId, string>> = {};
+    const test: Partial<Record<ByokProviderId, ByokModel[]>> = {};
     const raw = (answer?.rehearsalTest ?? {}) as Record<string, unknown>;
-    for (const provider of BYOK_PROVIDER_IDS)
-      if (typeof raw[provider] === 'string' && validModelId(raw[provider])) test[provider] = raw[provider];
+    for (const provider of BYOK_PROVIDER_IDS) {
+      const list = raw[provider];
+      if (!Array.isArray(list)) continue;
+      const models = list
+        .filter(
+          (m): m is ByokModel =>
+            !!m &&
+            typeof m === 'object' &&
+            validModelId((m as ByokModel).id) &&
+            typeof (m as ByokModel).name === 'string',
+        )
+        .slice(0, BYOK_MODELS_MAX)
+        .map((m) => ({ id: m.id, name: m.name }));
+      if (models.length > 0) test[provider] = models;
+    }
     return { keys: { gemini: answer?.gemini === true, xai: answer?.xai === true }, rehearsalTest: test, ok: true };
   } catch {
     return none;
-  }
-}
-
-/**
- * Part 63: the model ids the generation Worker is configured with for the adapter providers (Claude, GPT), ids only. Fails closed:
- * no answer = none configured = they are not offered for BYOK.
- */
-export async function probeAdapterModels(binding: {
-  modelKeys?: () => Promise<{ byokModels?: unknown }>;
-}): Promise<{ byokModels: AdapterModels; ok: boolean }> {
-  try {
-    if (typeof binding.modelKeys !== 'function') return { byokModels: {}, ok: false };
-    const answer = await binding.modelKeys();
-    const models: Record<string, ConfiguredModels> = {};
-    const configured = (answer?.byokModels ?? {}) as Record<string, Partial<ConfiguredModels> | undefined>;
-    for (const provider of BYOK_PROVIDER_IDS) {
-      const m = configured[provider];
-      if (m && validModelId(m.fast) && validModelId(m.strong) && validModelId(m.review))
-        models[provider] = { fast: m.fast, strong: m.strong, review: m.review };
-    }
-    return { byokModels: models, ok: true };
-  } catch {
-    return { byokModels: {}, ok: false };
   }
 }
 

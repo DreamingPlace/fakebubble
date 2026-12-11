@@ -473,6 +473,55 @@ export function chargeAdmission(
   return price;
 }
 
+/**
+ * A reply on the player's own key: the text costs 0 points, the voice costs the normal voice points. Decided at admission, in the
+ * same transaction as the operation row. Returns whether the reply may carry voice: with enough points the voice price is charged
+ * now (and refunded by `reconcilePoints` if no reply or no voice results); short on points the reply is text-only and nothing is
+ * charged, nothing is refused. A principal without a points account (or never charged) keeps voice, as everywhere else.
+ */
+export function chargeByokVoice(
+  store: Writer & Flagged,
+  now: number,
+  principalId: string,
+  operationId: string,
+): boolean {
+  if (!hasPoints(store, principalId, now) || isUnmetered(store, principalId, now)) return true;
+  reconcilePoints(store, now, principalId);
+  applyDailyRefill(store, now, principalId);
+  const balance = ensureBalance(store, now, principalId);
+  const prices = currentPrices(store);
+  if (prices.voice <= 0) return true;
+  if (balance < prices.voice) return false;
+  store.run(
+    'UPDATE web_points_balance SET balance=balance-?,updated_at=? WHERE principal_id=? AND balance>=?',
+    prices.voice,
+    now,
+    principalId,
+    prices.voice,
+  );
+  // The model row goes in BEFORE the spend event (the statistics trigger reads it). It carries only the voice price; the text
+  // model of the reply is the player's own, so `chosen` is the house default and never prices anything.
+  store.run(
+    `INSERT INTO web_operation_models(operation_id,chosen,voice,points_charged,price_version,created_at)
+    VALUES (?,?,1,?,?,?)`,
+    operationId,
+    DEFAULT_PLAYER_MODEL,
+    prices.voice,
+    prices.version,
+    now,
+  );
+  store.run(
+    `INSERT INTO web_points_events(principal_id,operation_id,source,reason,delta,price_version,created_at)
+    VALUES (?,?,'spend','reply',?,?,?)`,
+    principalId,
+    operationId,
+    -prices.voice,
+    prices.version,
+    now,
+  );
+  return true;
+}
+
 /** An invited player's operation: the chosen model is frozen into it (routing and backup apply), nothing is charged. */
 export function recordUnmetered(store: Writer, now: number, operationId: string, model: PlayerModelId) {
   store.run(

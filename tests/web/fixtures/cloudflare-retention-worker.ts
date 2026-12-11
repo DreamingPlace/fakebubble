@@ -9,6 +9,7 @@ import { requireWebContent } from '../../../apps/server/admission/web-retention.
 import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
 import { reviewCodeFor } from '../../../apps/server/review/web-chat-review.ts';
 import { reviewState } from './review-state.ts';
+import { installReplyEnds } from '../../../apps/server/budget/web-reply-ends-schema.ts';
 
 /** Test-only fault injection around actual R2 operations. Never a production entrypoint. */
 // Part 17g: these tests retry a failing purge on purpose, back to back; the backoff has its own test (web-retention-world-17g).
@@ -49,6 +50,7 @@ export class WebRetentionFixture extends WebBusinessFixture {
     this.control = control;
     this.rawBucket = env.MEDIA;
     this.cleaner = new WebCloudRetention(this.store, this.clock, 0, undefined, NO_BACKOFF);
+    installReplyEnds(this.store);
   }
   protected createRunner(audioMs = 250) {
     return super.createRunner(audioMs, async (provider) => {
@@ -457,6 +459,14 @@ export class WebRetentionFixture extends WebBusinessFixture {
             'SELECT status,quota_state FROM web_operations WHERE principal_id=?',
             input.principalId,
           ),
+          // How each of the player's replies ended (code and stage only); empty before the end record is installed.
+          ends: this.store.get("SELECT 1 FROM sqlite_master WHERE name='web_reply_ends'")
+            ? this.store.all(
+                `SELECT outcome,code,stage FROM web_reply_ends WHERE outcome IS NOT NULL AND operation_id IN
+                (SELECT id FROM web_operations WHERE principal_id=?)`,
+                input.principalId,
+              )
+            : [],
           objects,
           due: this.cleaner.nextDue(),
         };

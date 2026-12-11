@@ -31,6 +31,7 @@ import { releaseTrialReservationTolerant, webReceiptDigest, type WebRetentionRow
 import { checkAudioReference, speechObjectScope } from '../audio/web-provider-media.ts';
 import type { MediaObjectReference } from './media-objects.ts';
 import { markExternalAttemptsUnknown } from '../budget/web-external-tickets.ts';
+import { recordReplyEnd } from '../budget/web-reply-ends.ts';
 import {
   ageBucket,
   backoffDelay,
@@ -776,7 +777,12 @@ export class WebCloudRetention {
       this.sub = 'player_logins';
       releasePlayerLogin(this.store, principalId);
       this.sub = 'operations';
-      for (const operation of this.store.all<{ id: string; ip_window_id: string | null; metering_type: string }>(
+      for (const operation of this.store.all<{
+        id: string;
+        status: string;
+        ip_window_id: string | null;
+        metering_type: string;
+      }>(
         "SELECT * FROM web_operations WHERE principal_id=? AND world_id=? AND quota_state='reserved'",
         principalId,
         row.world_id,
@@ -790,6 +796,12 @@ export class WebCloudRetention {
           ).changes === 1,
           'WEB_RETENTION_STALE',
         );
+        recordReplyEnd(this.store, {
+          operationId: operation.id,
+          now,
+          from: operation.status,
+          cause: { reason: 'fixed', code: 'TRIAL_EXPIRED', stage: 'end-reconcile' },
+        });
         // An entitled operation of a guest has no trial slot to give back, whatever entitled it: a deletion on request, a free
         // allowance outside the counters (the signup bonus, trial replies 4-5), points, a key holder's free reply or the player's
         // own key. Part 66b: before, only the first two were accepted here and an expired guest with any other entitled reply

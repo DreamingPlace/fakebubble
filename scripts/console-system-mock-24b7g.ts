@@ -1,6 +1,7 @@
 /**
  * Part 24b-7f round 3: the data the offline fixture cannot produce for 系统状态, so its tables can be measured with real rows: fourteen days
- * of 技术指标, a cleanup failure and three 未确认的调用 (one with a long error code). Applied by intercepting the two reads; nothing is
+ * of 技术指标, a cleanup failure, three 未确认的调用 (one with a long error code), seven days of 回复结束 and a 失败回复诊断 of two
+ * conversations. Applied by intercepting the reads; nothing is
  * stored and nothing reaches a provider. `page` is a Playwright page.
  */
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
@@ -54,7 +55,98 @@ export async function mockSystemRows(page: any) {
         },
       ],
     };
+    body.replyEnds = {
+      days: Array.from({ length: 7 }, (_, i) => ({
+        day: `2026-11-${String(14 + i).padStart(2, '0')}`,
+        failed: 3 + i * 4,
+        cancelled: i,
+        batchRefused: i % 3,
+        breakerOpen: i === 5 ? 2 : 0,
+        alarmNoProgress: i === 6 ? 1 : 0,
+      })),
+      top: [
+        { kind: 'failed', code: 'QUEUE_LANE_BUSY', stage: 'queue', n: 31, avgRunMs: 0 },
+        { kind: 'failed', code: 'DISPATCH_REFUSED', stage: 'dispatch', n: 12, avgRunMs: 61_000 },
+        { kind: 'failed', code: 'PROVIDER_UNCONFIRMED', stage: 'review', n: 4, avgRunMs: 18_400 },
+        { kind: 'cancelled', code: 'PLAYER_CANCELLED', stage: 'draft', n: 3, avgRunMs: 2_100 },
+        { kind: 'batch_refused', code: 'WEB_DAILY_LIMIT_REACHED', stage: 'batching', n: 2, avgRunMs: 0 },
+      ],
+      events: [
+        { kind: 'breaker_open', code: 'WEB_BUDGET_BREAKER_OPEN', n: 2, maxMs: 60_000 },
+        { kind: 'alarm_no_progress', code: 'turns,retention', n: 1, maxMs: 300_000 },
+      ],
+    };
     return route.fulfill({ response, json: body });
+  });
+  // biome-ignore lint/suspicious/noExplicitAny: Playwright route
+  await page.route('**/admin/system/failed-replies', async (route: any) => {
+    const at = Date.UTC(2026, 10, 20, 9, 0);
+    const base = {
+      status: 'failed',
+      deadlineAt: 0,
+      endedAtKind: 'estimated',
+      endCode: null,
+      endStage: null,
+      endDetail: null,
+      lastStage: 'queue',
+      quota: 'released',
+      queueMs: 60_000,
+      runMs: null,
+      guardRefused: null,
+      queuedAtAdmission: 0,
+      chosenModel: 'deepseek',
+      writer: null,
+      attempts: [],
+    };
+    const rows = Array.from({ length: 12 }, (_, i) => ({
+      ...base,
+      conversation: i % 3 === 2 ? 'C2' : 'C1',
+      createdAt: at + i * 240_000,
+      deadlineAt: at + i * 240_000 + 300_000,
+      endedAt: at + i * 240_000 + 60_000,
+      endedAtKind: i > 8 ? 'recorded' : 'estimated',
+      endCode: i > 8 ? 'QUEUE_LANE_BUSY' : null,
+      endStage: i > 8 ? 'queue' : null,
+      openAtAdmission: i % 2,
+      lengthBucket: i % 3 === 2 ? '20-79' : '200+',
+      sincePreviousMs: i ? 240_000 : null,
+    }));
+    return route.fulfill({
+      json: {
+        days: 30,
+        rows,
+        truncated: false,
+        conversations: [
+          {
+            conversation: 'C1',
+            failed: 8,
+            published: 0,
+            firstAt: at,
+            lastAt: at + 11 * 240_000,
+            lengthBucket: '200+',
+            codes: [
+              { code: null, n: 6 },
+              { code: 'QUEUE_LANE_BUSY', n: 2 },
+            ],
+            lastStages: [{ stage: 'queue', n: 8 }],
+            maxOpenAtAdmission: 1,
+            longestRun: 8,
+          },
+          {
+            conversation: 'C2',
+            failed: 4,
+            published: 1,
+            firstAt: at + 2 * 240_000,
+            lastAt: at + 11 * 240_000,
+            lengthBucket: '20-79',
+            codes: [{ code: null, n: 4 }],
+            lastStages: [{ stage: 'queue', n: 4 }],
+            maxOpenAtAdmission: 0,
+            longestRun: 3,
+          },
+        ],
+      },
+    });
   });
   // biome-ignore lint/suspicious/noExplicitAny: Playwright route
   await page.route('**/admin/system/unknown-calls', async (route: any) => {

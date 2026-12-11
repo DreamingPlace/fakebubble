@@ -607,15 +607,27 @@ test('新+档案 is a column like 新: its key, its label, its parse; 旧 and �
   assert.equal(rehearsalColumnKey('deepseek', 'v7'), 'deepseek');
   assert.equal(rehearsalColumnKey('deepseek', 'v8'), 'deepseek-v8');
   assert.equal(rehearsalColumnKey('deepseek', 'v8', true), 'deepseek-v8p');
-  // NAMED EXCEPTION (Part 37c-1): a parsed column also says whether it is 新+档案+梗 (`memes`); false for these three, as every field they had is unchanged.
   assert.deepEqual(parseRehearsalColumn('deepseek-v8p'), {
     model: 'deepseek',
     writer: 'v8',
     profile: true,
     memes: false,
+    byokModel: null,
   });
-  assert.deepEqual(parseRehearsalColumn('xai-v8'), { model: 'xai', writer: 'v8', profile: false, memes: false });
-  assert.deepEqual(parseRehearsalColumn('gemini'), { model: 'gemini', writer: 'v7', profile: false, memes: false });
+  assert.deepEqual(parseRehearsalColumn('xai-v8'), {
+    model: 'xai',
+    writer: 'v8',
+    profile: false,
+    memes: false,
+    byokModel: null,
+  });
+  assert.deepEqual(parseRehearsalColumn('gemini'), {
+    model: 'gemini',
+    writer: 'v7',
+    profile: false,
+    memes: false,
+    byokModel: null,
+  });
   assert.equal(parseRehearsalColumn('deepseek-v9'), null);
   assert.equal(
     rehearsalColumnLabel('deepseek-v8p'),

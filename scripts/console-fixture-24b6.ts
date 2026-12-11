@@ -17,7 +17,7 @@ import { WebProviderServer } from '../apps/server/generation/web-provider-server
 import { WebCloudTextGenerator } from '../apps/server/cloudflare/web-generators.ts';
 import { runWebTextJob } from '../apps/server/generation/web-text-job.ts';
 import type { WebTextJob } from '../packages/contracts/web-generation-rpc.ts';
-import type { ByokProbe } from '../apps/server/byok/web-byok.ts';
+import type { ByokLister } from '../apps/server/byok/web-byok.ts';
 import { DeepSeekTextGenerator } from '../apps/server/generation/deepseek.ts';
 import { listPriceMicros, speechListMicrosPerByte } from '../apps/server/generation/model-list-prices.ts';
 import { syntheticTone } from '../apps/server/platform/web-local-fake.ts';
@@ -128,11 +128,10 @@ export type FixtureOptions = {
   chatReview?: boolean;
   /** Part 31b: the sign-up sheet is open (PLAYER_SIGNUP), with the legal consent line and the 18+ tick, for the before/after screenshots. */
   signup?: boolean;
-  /** Part 63: BYOK on (the part-63 script). `probe` stands in for the generation Worker's key test; `onCall` sees each reply call's URL and Authorization and may answer it. */
+  /** BYOK on. `list` stands in for the generation Worker's model listing; `onCall` sees each reply call's URL, Authorization and model and may answer it. */
   byok?: {
-    probe: ByokProbe;
-    voiceDailyCap?: number;
-    onCall?: (url: string, authorization: string) => Response | undefined;
+    list: ByokLister;
+    onCall?: (url: string, authorization: string, model: string) => Response | undefined;
   };
 };
 
@@ -308,9 +307,10 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
               keys: { xai: 'offline-x', gemini: 'offline-g' },
               fetcher: async (url, init) => {
                 const authorization = new Headers(init?.headers as HeadersInit).get('authorization') ?? '';
-                const refused = options.byok!.onCall?.(String(url), authorization);
+                const sent = JSON.parse(String(init?.body));
+                const refused = options.byok!.onCall?.(String(url), authorization, String(sent.model ?? ''));
                 if (refused) return refused;
-                const tool = (JSON.parse(String(init?.body)).tools?.[0]?.function?.name ?? '') as string;
+                const tool = (sent.tools?.[0]?.function?.name ?? '') as string;
                 return Response.json(
                   tool === 'submit_dialogue_draft' ? draftEnvelope(job.request) : acceptedAuditEnvelope(job.request),
                 );
@@ -440,9 +440,7 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
       ? {
           byok: {
             enabled: true,
-            voiceDailyCap: options.byok.voiceDailyCap ?? 30,
-            checkModels: { deepseek: 'deepseek-flash', gemini: 'gemini-3.8-flash', xai: 'grok-4.7' },
-            probe: options.byok.probe,
+            list: options.byok.list,
           },
         }
       : {}),

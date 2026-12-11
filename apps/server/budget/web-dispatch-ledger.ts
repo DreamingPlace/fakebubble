@@ -10,6 +10,7 @@ import { readInputSnapshot, requireCurrentInputSnapshot } from '../generation/we
 import { checkWebV7SceneAtDispatch } from '../generation/web-v7-request.ts';
 import { markExternalAttemptsUnknown, TICKET_FREED } from './web-external-tickets.ts';
 import { noteUnknownCode } from '../admin/web-unknown-calls.ts';
+import { recordReplyEnd, type ReplyEndCause } from './web-reply-ends.ts';
 import { FINAL_OPERATION_STATUSES } from '../admission/web-operation-status.ts';
 import {
   releaseTrialReservationTolerant,
@@ -637,6 +638,8 @@ export class WebDispatchLedger {
         'text',
         { stage_version: claim.stageVersion, lease_epoch: claim.epoch, lease_token: claim.token },
         this.now(),
+        false,
+        { reason: 'chain_exhausted' },
       );
     });
   }
@@ -657,6 +660,7 @@ export class WebDispatchLedger {
         { stage_version: claim.stageVersion, lease_epoch: claim.epoch, lease_token: claim.token },
         this.now(),
         true,
+        { reason: 'call_unconfirmed' },
       );
     });
   }
@@ -677,6 +681,7 @@ export class WebDispatchLedger {
     now: number,
     /** Part 54: UNKNOWN attempts do not prevent the reply from ending (their money stays held). */
     allowUnconfirmed = false,
+    cause: ReplyEndCause = { reason: 'provider_failed' },
   ) {
     const operation = this.store.get<{
       principal_id: string;
@@ -773,6 +778,7 @@ export class WebDispatchLedger {
       ).changes === 1,
       'WEB_OPERATION_STALE',
     );
+    recordReplyEnd(this.store, { operationId, now, from: operation.status, cause });
     if ((operation.metering_type ?? 'trial') === 'trial') {
       ensure(
         operation.ip_window_id &&
@@ -1051,6 +1057,7 @@ export class WebDispatchLedger {
           ) && errorCode !== undefined,
           'WEB_TERMINAL_INVALID',
         );
+      let byQueueWait = false;
       if (reason === 'expired') {
         const queueExpired =
           (current.status === 'queued' && now >= current.textQueuedAt + WEB_LIMITS.queueWaitMs) ||
@@ -1067,6 +1074,7 @@ export class WebDispatchLedger {
                 )
               : current.audioQueuedAt !== null && now >= current.audioQueuedAt + WEB_LIMITS.queueWaitMs));
         ensure(now >= current.deadlineAt || queueExpired, 'WEB_OPERATION_NOT_EXPIRED');
+        byQueueWait = queueExpired;
       }
       ensure(!['published', 'cancelled', 'failed'].includes(current.status), 'WEB_OPERATION_TERMINAL_CONFLICT');
       const local = [109, 110, 112].includes(
@@ -1102,6 +1110,19 @@ export class WebDispatchLedger {
         'WEB_OPERATION_STALE',
       );
       this.closeOpenAttempts(current.operationId, now);
+      recordReplyEnd(this.store, {
+        operationId: current.operationId,
+        now,
+        from: current.status,
+        cause:
+          reason === 'cancel'
+            ? { reason }
+            : reason === 'expired'
+              ? { reason, byQueueWait }
+              : reason === 'system_invalid'
+                ? { reason, code: errorCode! }
+                : { reason },
+      });
       if (current.meteringType === 'trial') {
         ensure(
           current.ipWindowId &&
@@ -1533,7 +1554,7 @@ export class WebDispatchLedger {
    * Returns the refusal and the fixed labels of whatever was already out of step (for ONE event with no id); `ended` false when
    * the reply was already final. After this the reply is final and never due again.
    */
-  forceEnd(coordinator: WebCoordinatorLease, operationId: string) {
+  forceEnd(coordinator: WebCoordinatorLease, operationId: string, refusal = 'INTERNAL_ERROR') {
     return this.store.transaction(() => {
       this.schema();
       const now = this.now();
@@ -1566,6 +1587,7 @@ export class WebDispatchLedger {
       );
       const drift: string[] = [];
       this.closeOpenAttempts(operationId, now, drift);
+      recordReplyEnd(this.store, { operationId, now, from: op.status, cause: { reason: 'forced', refusal } });
       if (op.quota_state !== 'reserved') drift.push('quota_state');
       else if ((op.metering_type ?? 'trial') === 'trial')
         drift.push(...releaseTrialReservationTolerant(this.store, op.ip_window_id, op.principal_id));

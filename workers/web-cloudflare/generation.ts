@@ -3,7 +3,7 @@ import { DomainError, ensure } from '../../packages/domain/errors.ts';
 import { DeepSeekTextGenerator } from '../../apps/server/generation/deepseek.ts';
 import { TextGenerationFailure } from '../../apps/server/generation/text-generation-error.ts';
 import { runWebTextJob } from '../../apps/server/generation/web-text-job.ts';
-import { probeByokKey, type ByokProbeWire } from '../../apps/server/generation/web-byok-probe.ts';
+import { listByokModels, listTestKeyModels, type ByokListWire } from '../../apps/server/generation/web-byok-probe.ts';
 import { WRITER_V8_PROMPT_SHA256, writerPromptBytesHash } from '../../apps/server/generation/writer-v8.ts';
 import { WRITER_PROFILE_SHA256, writerProfileHash } from '../../apps/server/generation/writer-profile.ts';
 import { WRITER_MEMES_SHA256, writerMemesHash } from '../../apps/server/generation/writer-memes.ts';
@@ -12,7 +12,7 @@ import { SpeechFailure } from '../audio/validation-error.ts';
 import type { AcceptedV7StageOutput, TextGenerationRequest } from '../../packages/contracts/index.ts';
 import type { ProviderMeter } from '../../packages/contracts/provider-calls.ts';
 import type { TextRoute } from '../../packages/contracts/text-route.ts';
-import { parseByokModels, rehearsalTestColumns, usableByokKey } from '../../apps/server/generation/byok-text.ts';
+import { usableByokKey } from '../../apps/server/generation/byok-text.ts';
 import type {
   WebEmbedRPCResult,
   WebCompleteRPCResult,
@@ -65,25 +65,17 @@ export interface WebGenerationEnvironment {
   XAI_API_KEY?: string;
   GEMINI_API_KEY?: string;
   /**
-   * Part 64: Claude and GPT are BYOK-only. The model ids are plain Worker vars (a new version = a new value, no code change); the
-   * test keys are SECRETS the owner sets himself, used only by 多轮预演. No test key = no rehearsal column. A player's own key
-   * never lives here: it arrives with the call.
+   * Claude and GPT are BYOK-only. The test keys are SECRETS the owner sets himself, used only by 多轮预演; the models offered
+   * there are the ones the test key lists. A player's own key never lives here: it arrives with the call.
    */
-  ANTHROPIC_MODEL_FAST?: string;
-  ANTHROPIC_MODEL_STRONG?: string;
-  ANTHROPIC_MODEL_REVIEW?: string;
-  OPENAI_MODEL_FAST?: string;
-  OPENAI_MODEL_STRONG?: string;
-  OPENAI_MODEL_REVIEW?: string;
   ANTHROPIC_TEST_KEY?: string;
   OPENAI_TEST_KEY?: string;
   /** Workers AI binding for memory embeddings; used only when EMBEDDINGS_ENABLED is 'true'. */
   AI?: WorkersAiBinding;
   EMBEDDINGS_ENABLED?: string;
 }
-/** Part 64: the Claude / GPT options of a generator: configured model ids and the owner's test keys, both from this Worker's env only. */
+/** The owner's test keys for the Claude / GPT 多轮预演 columns, from this Worker's env only. */
 const byokOptions = (env: WebGenerationEnvironment) => ({
-  byokModels: parseByokModels(env as unknown as Record<string, unknown>),
   testKeys: {
     anthropic: usableByokKey(env.ANTHROPIC_TEST_KEY),
     openai: usableByokKey(env.OPENAI_TEST_KEY),
@@ -220,14 +212,14 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
       job,
     );
   }
-  /** Part 63: the test call on save (model list, then one request with max_tokens 1) with the player's key. */
-  async probeByok(job: { provider: string; key: string; checkModel: string }): Promise<ByokProbeWire> {
+  /** The player's key lists its models: one GET to the provider's model-list endpoint. */
+  async listByok(job: { provider: string; key: string }): Promise<ByokListWire> {
     try {
       this.begin();
     } catch (error) {
       return { ok: false, code: safeCode(error) };
     }
-    return probeByokKey(this.fetcher, job, this.controller.signal, byokOptions(this.env).byokModels);
+    return listByokModels(this.fetcher, job, this.controller.signal);
   }
   async speech(wire: WebSpeechWire, authorize: () => Promise<void>, timeoutMs?: number): Promise<SpeechRPCResult> {
     try {
@@ -395,9 +387,9 @@ export class WebGenerationService extends WorkerEntrypoint<WebGenerationEnvironm
   runText(job: WebTextJob): Promise<WebTextRun> {
     return this.session().runText(job);
   }
-  /** Part 63: test a player's key (list its models, one tiny request). */
-  probeByok(job: { provider: string; key: string; checkModel: string }): Promise<ByokProbeWire> {
-    return this.session().probeByok(job);
+  /** A player's key lists its models. */
+  listByok(job: { provider: string; key: string }): Promise<ByokListWire> {
+    return this.session().listByok(job);
   }
   async runSpeech(job: WebSpeechJob): Promise<SpeechRPCResult> {
     ensure(
@@ -417,17 +409,19 @@ export class WebGenerationService extends WorkerEntrypoint<WebGenerationEnvironm
     ensure(this.env.EXTERNAL_CALLS === 'true', 'WEB_PROVIDER_LIVE_OPT_IN_REQUIRED');
     return new WebIsolatedGenerationSession(this.env);
   }
-  /** Presence of the optional text-provider keys, as booleans: the keys themselves never leave this Worker. */
-  modelKeys() {
-    // A column needs BOTH the owner's test key and a configured model; the model id (not a secret) says what it writes with.
-    const rehearsalTest = rehearsalTestColumns(this.env as unknown as Record<string, unknown>);
-    // Part 63: the configured Claude / GPT ids (not secrets) say which adapter providers a player may bring a key for.
-    const byokModels = parseByokModels(this.env as unknown as Record<string, unknown>);
+  /**
+   * Presence of the optional text-provider keys, as booleans (the keys themselves never leave this Worker), and for each owner
+   * test key the models that key lists: the 多轮预演 columns for Claude / GPT are chosen from them.
+   */
+  async modelKeys() {
+    const rehearsalTest = await listTestKeyModels(providerFetch, {
+      anthropic: usableByokKey(this.env.ANTHROPIC_TEST_KEY),
+      openai: usableByokKey(this.env.OPENAI_TEST_KEY),
+    });
     return {
       xai: !!this.env.XAI_API_KEY?.trim(),
       gemini: !!this.env.GEMINI_API_KEY?.trim(),
       rehearsalTest,
-      byokModels,
     };
   }
   fetch() {

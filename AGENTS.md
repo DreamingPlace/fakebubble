@@ -42,7 +42,7 @@ Every task gives you "may change only" and "must not touch". Stay inside it. If 
 - CSRF and Origin checks stay on every route. Requests are immutable and dispatch is idempotent.
 - Pinned prompt and policy hashes change only when the task says so, and the change is documented.
 - **No migration without the owner.** expected-migrations stays byte-identical: 56 inline + 56 R2 steps, last 131, sha256 `a6f581dd6b9bf482d72c035dd6d693b5a4330aae195123aef16106e0e370990a`. Never edit or reorder migration SQL. New tables come from runtime steps with a named STOP code and guards on exact table names (never a prefix pattern that could match another step's tables). Never change existing runtime-step DDL, marker names or digest inputs unless the task says so.
-- Never touch `app/` (the native shell), anything named `bubble-beta-*`, `workers/cloudflare/` (shared with the beta worker), or the apex Worker.
+- Never touch `app/` (the native shell), anything named `bubble-beta-*`, `workers/cloudflare/` (legacy; leave it unless a task names it), or the apex Worker.
 
 ## 6. Product rules that affect code
 
@@ -69,7 +69,7 @@ Every task gives you "may change only" and "must not touch". Stay inside it. If 
 
 ## 9. Git and the PR
 
-- Work on the branch the task names. Never push to main, never force-push a branch you didn't create.
+- Work on the branch the task names. Never push to main, never force-push a branch you didn't create. Push only to DreamingPlace/fakebubble with the DreamingPlace account; never push from another account or a fork.
 - Open the PR against main, **not a draft**, and give its number. A pushed branch without a PR doesn't count as done.
 - The PR description has these sections: Scope (touches / must not touch); Checks changed (none, or the list); Proof (commands and before/after output); Docs updated.
 

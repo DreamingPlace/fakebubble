@@ -336,6 +336,12 @@ ADMIN_LAYOUT.md).
   - Main's dead-code check now needs a `part` on each allow-list entry. The 说话档案 entry (D1) got part 68. Main's new entry for
     `ui/confirm-dialog.ts` was stale, because this branch deleted that file, so it was removed. Part 67's other admin entries
     (`AdoptBox`, `ISSUE_LABEL`, `removeCharacter`, `conicGradient`) still hold and are left for Part 68.
+- origin/main merged once more (BYOK 63b, reply-end recording, cleanups). Two code conflicts, resolved by carrying main's behaviour into
+  this branch's layout:
+  - 预演: main's per-provider model choice for Claude / GPT (a `select` in each model's group) sits in the model's row header of the
+    phase 5 table. The column keys carry the chosen model, as on main, and the column-header ticks use each model's choice.
+  - 系统状态: main's 回复结束 section and 失败回复诊断 panel come after 未确认的调用, above the budget and cleanup cards of the
+    round 3 layout.
 - Deviations from the plan, all named in their phase above:
   - R6 / D1: 删除 and 移到 of a 说话档案 sample are unsaved edits saved by 保存草稿, not instant saves with 撤销.
   - 预演's 运行 stays outlined: 预演后发布 is the screen's one solid primary.

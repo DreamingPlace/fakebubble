@@ -9,7 +9,7 @@ import {
   REHEARSAL_TURN_CHARS,
   REHEARSAL_ITEMS_MAX,
   REHEARSAL_SET_LABELS,
-  REHEARSAL_COLUMN_KEYS,
+  orderRehearsalColumns,
   REHEARSAL_WRITER_LABELS,
   REHEARSAL_MEMES_LABEL,
   REHEARSAL_PROFILE_LABEL,
@@ -166,7 +166,8 @@ const WRITERS = [
 const columnKey = (
   model: RehearsalLibrary['models'][number]['id'],
   [writer, profile, memes]: (typeof WRITERS)[number],
-) => rehearsalColumnKey(model, writer, profile, memes);
+  byokModel: string | null = null,
+) => rehearsalColumnKey(model, writer, profile, memes, byokModel);
 const writerLabel = ([writer, profile, memes]: (typeof WRITERS)[number]) =>
   memes ? REHEARSAL_MEMES_LABEL : profile ? REHEARSAL_PROFILE_LABEL : REHEARSAL_WRITER_LABELS[writer];
 const NEW_SCRIPT = '＋ 新脚本';
@@ -473,6 +474,7 @@ export function rehearsalView(host: RehearsalHost) {
   };
   // The grid is built once per library and only re-ticked afterwards, so a tick animates instead of being redrawn.
   let modelsBuiltFor: RehearsalLibrary | null = null;
+  const byokChoice = new Map<string, string>();
   const paintModels = () => {
     if (modelsBuiltFor === library && modelBox.childElementCount > 0) {
       for (const b of modelBox.querySelectorAll<HTMLElement>('button.rh-toggle'))
@@ -480,26 +482,60 @@ export function rehearsalView(host: RehearsalHost) {
       return;
     }
     modelsBuiltFor = library;
+    // Claude / GPT first take a model from the list their test key gives (chosen here the way a player chooses); their columns are
+    // made for that model.
+    const chosenFor = (m: RehearsalLibrary['models'][number]) => {
+      const choices = m.choices ?? [];
+      return choices.length ? (byokChoice.get(m.id) ?? choices[0]!.id) : null;
+    };
     const head = h('tr', {}, h('th', { class: 'rh-corner', text: '模型', attrs: { scope: 'col' } }));
     for (const w of WRITERS) {
       const b = h('button', { class: 'rh-colhead', text: writerLabel(w), attrs: { type: 'button' } });
       hoverValue(b, `每个模型都勾上或都去掉「${writerLabel(w)}」`);
-      b.addEventListener('click', () => tick(usable().map((m) => columnKey(m.id, w))));
+      b.addEventListener('click', () => tick(usable().map((m) => columnKey(m.id, w, chosenFor(m)))));
       head.append(h('th', { attrs: { scope: 'col' } }, b));
     }
     const body = h('tbody');
     // One row per model: its four writers, 旧 (the writer every reply has today), 新, 新+档案 and 新+档案+梗.
     for (const m of library?.models ?? []) {
-      const keys = WRITERS.map((w) => columnKey(m.id, w));
+      const choices = m.choices ?? [];
+      const chosen = chosenFor(m);
+      const keys = WRITERS.map((w) => columnKey(m.id, w, chosen));
       const name = m.available
         ? h('button', { class: 'rh-model-name', text: m.label, attrs: { type: 'button' } })
         : h('span', { class: 'rh-model-name', text: m.label });
       if (m.available) name.addEventListener('click', () => tick(keys));
       else hoverValue(name, '此环境未配置');
+      const nameCell = h('th', { attrs: { scope: 'row' } }, name);
+      if (chosen !== null) {
+        const select = h(
+          'select',
+          { class: 'rh-model-pick', attrs: { 'aria-label': `${m.label} 模型` } },
+          ...choices.map((c) =>
+            h('option', { text: c.name === c.id ? c.id : `${c.name} · ${c.id}`, attrs: { value: c.id } }),
+          ),
+        );
+        select.value = chosen;
+        select.addEventListener('change', () => {
+          // The pressed columns of this provider move to the newly chosen model.
+          const next = select.value;
+          const moved = [...models].filter((k) => parseRehearsalColumn(k)?.model === m.id);
+          for (const k of moved) {
+            const c = parseRehearsalColumn(k)!;
+            models.delete(k);
+            models.add(rehearsalColumnKey(m.id, c.writer, c.profile, c.memes, next));
+          }
+          byokChoice.set(m.id, next);
+          modelsBuiltFor = null;
+          paintModels();
+          columnsChanged();
+        });
+        nameCell.append(select);
+      }
       const row = h(
         'tr',
         { class: 'rh-model', attrs: { 'aria-label': m.label, ...(m.available ? {} : { 'data-off': 'true' }) } },
-        h('th', { attrs: { scope: 'row' } }, name),
+        nameCell,
       );
       WRITERS.forEach((w, i) => {
         const key = keys[i]!;
@@ -664,7 +700,7 @@ export function rehearsalView(host: RehearsalHost) {
       .estimate(id, {
         ...d,
         source: src,
-        models: REHEARSAL_COLUMN_KEYS.filter((m) => models.has(m)),
+        models: orderRehearsalColumns([...models]),
         withCast,
         style: judgeStyle,
       })
@@ -690,7 +726,7 @@ export function rehearsalView(host: RehearsalHost) {
     const body = {
       ...d,
       source: src,
-      models: REHEARSAL_COLUMN_KEYS.filter((m) => models.has(m)),
+      models: orderRehearsalColumns([...models]),
       withCast,
       ...(judgeStyle ? { style: true } : {}),
       acknowledgeMicros: estimate.totalMicros,
@@ -1422,7 +1458,12 @@ export function rehearsalView(host: RehearsalHost) {
     }
     if (gone()) return;
     const usable = library.models.filter((m) => m.available).map((m) => m.id);
-    models = new Set([...models].filter((m) => usable.includes(parseRehearsalColumn(m)!.model)));
+    const offered = (key: string) => {
+      const c = parseRehearsalColumn(key)!;
+      const choices = library?.models.find((m) => m.id === c.model)?.choices;
+      return usable.includes(c.model) && (!c.byokModel || !!choices?.some((x) => x.id === c.byokModel));
+    };
+    models = new Set([...models].filter(offered));
     if (models.size === 0 && usable[0]) models.add(rehearsalColumnKey(usable[0], 'v7'));
     // where the last visit stopped, else the first 题目 of the first 测试集 (the newest version group)
     const last = remembered();

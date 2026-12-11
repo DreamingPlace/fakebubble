@@ -12,6 +12,11 @@
     "BUDGET_OBJECT_ID": "CONFIGURE_BEFORE_DEPLOY",
     "OPERATOR_ENABLED": "false"
   },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": false }
+  },
   "durable_objects": { "bindings": [{ "name": "BUDGET", "class_name": "WebBudgetObject" }] },
   "migrations": [{ "tag": "web-budget-v1", "new_sqlite_classes": ["WebBudgetObject"] }]
 }
