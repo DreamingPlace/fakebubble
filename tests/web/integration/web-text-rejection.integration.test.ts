@@ -8,7 +8,11 @@ import { draftArgs, modelFixture, reviewArgs, wire, type FetchCall } from '../fi
  * writes the reply. A timeout, a reset, a 5xx or an unreadable answer may have run, so those stay unknown and held.
  */
 const DRAFT = 'submit_dialogue_draft';
-type Handler = (call: FetchCall, n: number, request: Parameters<Parameters<typeof modelFixture>[1]['fetch']>[2]) => Response;
+type Handler = (
+  call: FetchCall,
+  n: number,
+  request: Parameters<Parameters<typeof modelFixture>[1]['fetch']>[2],
+) => Response;
 const providers = (calls: FetchCall[]) =>
   calls.map((call) => `${call.provider}:${call.tool === DRAFT ? 'draft' : 'review'}`);
 const rejected = (status: number, type = 'invalid_request_error', code = 'invalid_value') =>
@@ -17,7 +21,8 @@ const rejected = (status: number, type = 'invalid_request_error', code = 'invali
 const serve =
   (xai: () => Response): Handler =>
   (call, _n, request) => {
-    if (call.provider === 'xai') return call.tool === DRAFT ? xai() : Response.json(wire.xai(call.tool, reviewArgs(request)));
+    if (call.provider === 'xai')
+      return call.tool === DRAFT ? xai() : Response.json(wire.xai(call.tool, reviewArgs(request)));
     if (call.provider === 'gemini')
       return Response.json(wire.gemini(call.tool, call.tool === DRAFT ? draftArgs(request) : reviewArgs(request)));
     return Response.json(call.tool === DRAFT ? draftEnvelope(request) : acceptedAuditEnvelope(request));
@@ -109,7 +114,9 @@ test('the HTTP status and the provider error type are recorded on the attempt, n
 test('a message that is not a bare token is never stored as the error type', async (t) => {
   const f = modelFixture(t, {
     chosen: 'xai',
-    fetch: serve(() => new Response('{"code":"Some provider sentence here","error":"Bad request: contents"}', { status: 500 })),
+    fetch: serve(
+      () => new Response('{"code":"Some provider sentence here","error":"Bad request: contents"}', { status: 500 }),
+    ),
   });
   await assert.rejects(f.runText());
   const receipt = JSON.parse(attempt(f).receipt_json!);

@@ -151,9 +151,17 @@ export function unknownCallsPanel(deps: {
         h(
           'tr',
           {},
-          ...['编号', '供应商', '模型', '阶段', '预留金额', '已过', '错误码', '供应商回复', deps.isOwner() ? '核对' : ''].map(
-            (text) => h('th', { text, class: text === '预留金额' ? 'is-end' : '' }),
-          ),
+          ...[
+            '编号',
+            '供应商',
+            '模型',
+            '阶段',
+            '预留金额',
+            '已过',
+            '错误码',
+            '供应商回复',
+            deps.isOwner() ? '核对' : '',
+          ].map((text) => h('th', { text, class: text === '预留金额' ? 'is-end' : '' })),
         ),
       ),
       h('tbody', {}, ...rows.flat()),

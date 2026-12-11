@@ -202,7 +202,10 @@ export function failedRepliesPanel(deps: {
                   ? [h('br'), errorLine(r.endDetail, { sentence: sentenceOf(r.endDetail, DETAIL_FALLBACK) })]
                   : []),
                 ...(r.endHttpStatus !== null
-                  ? [h('br'), h('span', { class: 'is-mono admin-dev', text: answerText(r.endHttpStatus, r.endErrorType) })]
+                  ? [
+                      h('br'),
+                      h('span', { class: 'is-mono admin-dev', text: answerText(r.endHttpStatus, r.endErrorType) }),
+                    ]
                   : []),
               )
             : codeLine(r.endCode),

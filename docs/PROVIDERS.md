@@ -145,9 +145,25 @@ Staging measured Grok 4.7 at ~21 s per text reply against ~5 s for DeepSeek (alr
 DEFINITELY NOT BILLED → settled at zero, retried ONCE on the next model of chosen → DeepSeek → Gemini:
 HTTP 429 (all three); 503 (DeepSeek, Gemini: documented overload/unavailable; xAI documents none, so its 503 stays UNKNOWN); a response recognised as
 "location/region not supported" (Gemini documents `FAILED_PRECONDITION` for unsupported locations, 400; xAI assumed 403/451; matched on the message text); 401/402 (rejected credentials/balance, before processing);
+**400, 403, 404, 413 and 422 from DeepSeek, xAI and Gemini (`*_REQUEST_REJECTED`)**: the request was refused before a model ran (table below);
 a missing API key (`MODEL_UNAVAILABLE`, nothing reserved); a body over the xAI cap; a connection refused/not found (`ECONNREFUSED`/`ENOTFOUND`/`EAI_AGAIN`).
-Everything else after a possible send — timeout, reset, 5xx other than the above, an unparseable body — is **UNKNOWN**: never retried, reservation never released. A complete answer that fails our schema is a KNOWN billed failure on that model (no backup).
-Gemini error codes: [errors](https://ai.google.dev/gemini-api/docs/api-errors). Whether failed requests are billed is not stated there; we only treat as unbilled what the protocol itself proves.
+A reply with no chain of its own (the feature off, or no recorded model row) settles a refused 4xx at zero as well; the chain only decides whether another model follows.
+Everything else after a possible send — timeout, reset, 5xx other than the above, an unparseable body, **any other 4xx (`*_UNEXPECTED_STATUS`)** — is **UNKNOWN**: never retried, reservation never released. A complete answer that fails our schema is a KNOWN billed failure on that model (no backup).
+Player-owned keys (Claude, GPT) keep `BYOK_MODEL_REJECTED` for their 4xx and are never retried on another model; Claude/GPT `*_REQUEST_REJECTED` is not in the not-billed set.
+
+| Status | DeepSeek / xAI / Gemini code | Not billed? | Documentation read (2026-12) |
+|---|---|---|---|
+| 400, 422 | `*_REQUEST_REJECTED` | yes | Gemini billing FAQ: 4xx/5xx errors and blocked prompts "Not billed". xAI (debugging page, custom-moderation page): 400/422 are returned before the model runs. DeepSeek [error codes](https://api-docs.deepseek.com/quick_start/error_codes): 400 invalid format, 422 invalid parameters; billing is not mentioned. |
+| 403 | `*_REQUEST_REJECTED` | yes | xAI's debugging page lists 403 among its error statuses. **Unverified:** whether an xAI 403 produced by a content-policy decision made after the model ran is billed; no provider page says it is. |
+| 404 | `*_REQUEST_REJECTED` | yes | Listed by xAI as an error status; a request that names no existing model or path is refused before it runs (inference, not quoted from a page). No provider documents a charge. |
+| 413 | `*_REQUEST_REJECTED` | yes | Request too large (DeepSeek documents it for uploads; xAI does not list it). No provider documents a charge. |
+| 401 / 402 | `*_AUTH_FAILED` / `*_BALANCE_REQUIRED` | yes | unchanged |
+| 429 | `*_RATE_LIMITED` | yes | unchanged |
+| 408, 409, 415, 418, … | `*_UNEXPECTED_STATUS` | **no** (UNKNOWN) | not documented as refused-before-run |
+| 5xx, timeout, reset, unparseable | `*_UNAVAILABLE`, `TEXT_REQUEST_TIMEOUT`, `TEXT_NETWORK_ERROR`, … | **no** (UNKNOWN) | unchanged |
+
+**What is recorded for a failure.** The HTTP status and the provider's own error type or code (a bare token `[A-Za-z0-9_.-]`, at most 64 characters, read from `error.type`, `error.status`, `type`, `error.code` or `code`; a sentence is dropped, the message is never stored) go on the attempt's `receipt_json` as `httpStatus` and `errorType`, and `web_reply_ends.detail` becomes `CODE:status[:type]` (for example `XAI_REQUEST_REJECTED:400:invalid_request_error`). 失败回复诊断 shows them on the reply and on each attempt, 结果未知的调用 shows them in 供应商回复, and the failures export has `HTTP 状态` and `供应商错误类型`. A not-billed attempt that is retried on the next model is archived with its code only; its status and type go to the log event `web_provider_not_billed` (codes only). The error body of every provider is now read (DeepSeek's used to be cancelled unread).
+Gemini error codes: [errors](https://ai.google.dev/gemini-api/docs/api-errors). Whether failed requests are billed is stated for Gemini ("Not billed" for 4xx/5xx) and not stated for DeepSeek or xAI; for those two we treat as unbilled only what the protocol itself proves.
 
 ## Placement (outbound region)
 Cloudflare documents `"placement": {"region": "aws:us-east-1"}` ([placement](https://developers.cloudflare.com/workers/configuration/placement/)); it is set in `generation.json.example`. **The same page says placement affects only `fetch` handlers, not RPC methods or named entrypoints** — and our generation Worker is called by RPC. See DEPLOYMENT.md for what that means and the lever that does work.

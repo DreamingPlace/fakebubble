@@ -102,7 +102,8 @@ type CallRow = {
 };
 const safeCode = (value: string | null) => (value && FIXED_CODE.test(value) ? value : '');
 /** The provider's own error type: a bare token, never a sentence. */
-const safeType = (value: string | null) => (typeof value === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(value) ? value : '');
+const safeType = (value: string | null) =>
+  typeof value === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(value) ? value : '';
 const safeHttp = (value: number | null) => (Number.isInteger(value) && value! >= 100 && value! <= 599 ? value : null);
 
 /** Fixed extraction of a receipt: only the code and the status, nothing else leaves the column. */
@@ -229,13 +230,13 @@ export const FAILURES_HEADER = [
   '失败阶段',
   '状态',
   '错误代码',
+  'HTTP 状态',
+  '供应商错误类型',
   // The recorded end of the reply (see web_reply_ends): what ended it, where, which provider was last involved, when (UTC), how long it
   // waited and ran, and whether the budget guard refused. Empty for a row that ended before the record existed.
   '结束代码',
   '结束阶段',
   '细节代码',
-  'HTTP 状态',
-  '供应商错误类型',
   '供应商',
   '结束时间（UTC）',
   '排队（毫秒）',
@@ -292,11 +293,11 @@ export function failureSheets(
       stage ? word(PHASE_LABEL, stage) : '未到模型调用',
       statusLabel(op.status),
       op.status === 'failed' ? (op.failureCode ?? 'UNKNOWN') : '',
-      op.end?.code ?? '',
-      word(END_STAGE_LABEL, op.end?.stage ?? null),
-      op.end?.detail ?? '',
       safeHttp(failedCall?.http ?? null),
       safeType(failedCall?.type ?? null),
+      op.end?.code ?? '',
+      word(END_STAGE_LABEL, op.end?.stage ?? null),
+      op.end?.detail?.split(':')[0] ?? '',
       op.end ? (op.end.provider === 'none' ? '无' : op.end.provider) : '',
       op.end ? new Date(op.end.endedAt).toISOString().slice(0, 19).replace('T', ' ') : '',
       op.end?.queueMs ?? '',

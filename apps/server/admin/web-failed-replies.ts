@@ -104,7 +104,11 @@ export function readReplyEndsWeek(store: Reader, now: number): SystemReplyEnds |
 }
 
 /** A recorded end detail is `CODE`, or `CODE:status:type` when a provider answered (see failureLabel); split back into its three parts. */
-function splitEndDetail(detail: string | null | undefined): { code: string | null; status: number | null; type: string } {
+function splitEndDetail(detail: string | null | undefined): {
+  code: string | null;
+  status: number | null;
+  type: string;
+} {
   const match = detail ? /^([A-Z][A-Z0-9_]*)?(?::(\d{3}))?(?::([A-Za-z0-9_.-]{1,64}))?$/.exec(detail) : null;
   if (!match || !detail) return { code: detail || null, status: null, type: '' };
   return { code: match[1] ?? null, status: answerStatus(match[2] ? Number(match[2]) : null), type: match[3] ?? '' };

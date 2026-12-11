@@ -88,6 +88,8 @@ export async function mockSystemRows(page: any) {
       endCode: null,
       endStage: null,
       endDetail: null,
+      endHttpStatus: null,
+      endErrorType: '',
       lastStage: 'queue',
       quota: 'released',
       queueMs: 60_000,
@@ -172,6 +174,8 @@ export async function mockSystemRows(page: any) {
       heldMicros,
       ageMs,
       errorCode,
+      httpStatus: null,
+      errorType: '',
     }));
     return route.fulfill({ json: { calls, other: { embed: 2 }, resolved: 4 } });
   });
