@@ -20709,9 +20709,6 @@ details.pw-review-section:has(> summary.dc)::details-content {
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-system .system-metrics .ops-grid .ot-head .ot-cell {
   white-space: nowrap;
 }
-.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .system-metrics .ops-legend {
-  margin: 10px 0 0;
-}
 /* 未确认的调用: one 核对 button per call; the amount and the confirm open in a row below it, so the table fits its card */
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls .sys-uc-settle {
   text-align: right;

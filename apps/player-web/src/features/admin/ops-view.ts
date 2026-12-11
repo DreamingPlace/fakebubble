@@ -131,12 +131,8 @@ export function opsView(
       void deps.run(() => load());
     },
   );
-  // Round 3: short column names (no header breaks mid-word); what the paired numbers mean is said once, under the table
-  const legend = h('p', {
-    class: 'admin-hint ops-legend',
-    text: '时长是「中位/最慢」，单位秒；缓存命中是「草稿/审核」；向量化是「调用/失败/未知」。停在格子上看详情。',
-  });
-  root.replaceChildren(h('div', { class: 'ops-bar' }, range.root), table.root, legend);
+  // The column names are short so no header breaks mid-word; each cell's hover tip says what its paired numbers are.
+  root.replaceChildren(h('div', { class: 'ops-bar' }, range.root), table.root);
   async function load() {
     const rows = await deps.load(days);
     if (!deps.disposed()) table.setRows(rows);

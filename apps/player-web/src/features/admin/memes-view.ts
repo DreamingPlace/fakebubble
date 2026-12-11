@@ -154,7 +154,7 @@ export function memesView(root: HTMLElement, deps: Deps) {
     {
       key: 'tags',
       label: '标签',
-      // Round 3: the first two tags on one line and 「+n」 for the rest (all of them on hover; screen readers read them all)
+      // The first two tags on one line and 「+n」 for the rest (all of them on hover; screen readers read them all)
       render: (row: MemeEntryView) => {
         const shown = row.tags.slice(0, 2);
         const rest = row.tags.slice(2);
@@ -165,7 +165,8 @@ export function memesView(root: HTMLElement, deps: Deps) {
               h('span', { class: 'mm-tag mm-tag-more', text: `+${rest.length}`, attrs: { 'aria-hidden': 'true' } }),
               row.tags.join('、'),
             ),
-            h('span', { class: 'sr-only', text: ` ${rest.join(' ')}` }),
+            // The rest stay tags (dictionary data), only clipped out of sight for screen readers.
+            h('span', { class: 'sr-only' }, ...rest.map((t) => h('span', { class: 'mm-tag', text: ` ${t}` }))),
           );
         return cell;
       },

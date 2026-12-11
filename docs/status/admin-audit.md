@@ -309,9 +309,11 @@ ADMIN_LAYOUT.md).
     the table fits its card at 1280. Only the owner sees it, as before; the settle call, its request id and its checks are unchanged.
   - 预算 (when it cannot be read): the sentence on one line, then 重试 and 复制代码 in a fixed row under it.
   - 技术指标: short column names (文字排队, 文字阶段, …), durations in seconds with one decimal (3.1/12.8), minimum column widths
-    and 12 px between columns; one line under the table says what the paired numbers are.
+    and 12 px between columns. Each cell's hover tip says what its paired numbers are; there is no legend line (a line of
+    explanation fails the copy audit's `sentences` rule). The 「暂时读不到预算服务。」 line is a status (`role="status"`): it is a
+    state of the page, like an error line.
 - 网络梗: every row of the word list is 76 px. 释义 is cut at its second line, whose end fades (the console has no ellipsis, 24b-3);
-  the whole meaning is on hover and in 编辑. Tags: the first two and 「+n」 (all on hover; screen readers read all). The filter bar and
+  the whole meaning is on hover and in 编辑. Tags: the first two and 「+n」 (all on hover; the rest stay `.mm-tag` spans, clipped, so screen readers read all). The filter bar and
   the table end on the page header's right edge (the search box takes what the filters leave). A sortable header reads like the others.
 - 模型与价格 审核对比: the paid start and 导出摘要 on one line, no box around the start, no gaps for empty parts; the fold has no indent.
 - 语音反馈: a breakdown with no rows is left out (it showed as a header with nothing under it).
@@ -319,7 +321,9 @@ ADMIN_LAYOUT.md).
   多轮预演 table (it scrolls inside its card by design) and the draft history tables (草稿记录, owned by the redesign thread, left
   as they are). A sticky bar (保存草稿) is not on the line of what scrolls under it; a grown text box is on its first line; a card in
   two panes side by side is measured per pane.
-- Tests changed, each with a named comment: console-24b1.test (the header names an unreadable budget; one legend line under 技术指标).
+- Tests and checks changed: console-24b1.test (the header names an unreadable budget). `check-web-cocreation-39` reads the
+  character chips from the 「谁」 row (`.cc-who-row`): since phase 7 the 状态 row sits above it, so the first chip row is not the
+  characters.
   The 24b-3 rule (no ellipsis, no line clamp) is kept: 网络梗's two-line cut uses a mask, not `line-clamp`.
 
 ## Phase 11 — shipping

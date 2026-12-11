@@ -322,7 +322,8 @@ export function systemView(
     if (!v.budget.available)
       return section(
         '预算',
-        h('p', { class: 'admin-hint' }, budgetSentence(v.budget.error)),
+        // A state of the page (the budget service cannot be read now), so it is announced as a status, not a hint.
+        h('p', { class: 'admin-hint', attrs: { role: 'status' } }, budgetSentence(v.budget.error)),
         // Round 3: the sentence on its own line, then the actions in a fixed place: 重试 first, 复制代码 (when there is a code) after it
         h('div', { class: 'sys-actions' }, retryButton(), ...(v.budget.error ? [copyCodeButton(v.budget.error)] : [])),
       );

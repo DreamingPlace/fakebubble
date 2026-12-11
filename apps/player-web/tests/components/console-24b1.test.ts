@@ -853,12 +853,7 @@ test('24b-1 fix: the pages have no 刷新 button and no explanatory lines under 
     ['7天', '14天', '31天'],
   );
   assert.equal(all(system.root, '.system-metrics select').length, 0);
-  // Admin audit (round 3, named exception): one legend line under the table says what the paired numbers mean (the column
-  // names are short so no header breaks mid-word); there is still no paragraph above it.
-  assert.deepEqual(
-    all(system.root, '.system-metrics .admin-hint').map((p) => p.className),
-    ['admin-hint ops-legend'],
-  );
+  assert.equal(all(system.root, '.system-metrics .admin-hint').length, 0);
   // 总览: no row of links under the chart; 消耗表: 按天明细 is shown, not folded.
   assert.equal(all(over.root, '.overview-links').length, 0);
   assert.equal(all(costs.root, 'details').length, 0);
