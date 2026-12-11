@@ -15741,7 +15741,7 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   min-height: var(--ta-min);
 }
 
-/* admin audit, rule T (ADMIN_LAYOUT §13): a growing box stops at 10 lines and scrolls inside itself; `ui/grow-box.ts` sets the exact
+/* rule T (ADMIN_LAYOUT §13): a growing box stops at 10 lines and scrolls inside itself; `ui/grow-box.ts` sets the exact
    height and max-height, this is the same cap for a box it has not fitted yet (10 lines of 1.5 plus 8 + 8 padding and the border) */
 .account-admin-page.admin-shell textarea.gb,
 .account-admin-page.admin-shell #admin-characters .wb-card textarea.gb {
@@ -19042,7 +19042,7 @@ button:not(
   padding: 0;
   border-left: 0;
 }
-/* round 3: a card that folds a whole table (审核对比) has no indent and no hairline either: the table takes the card's width */
+/* a card that folds a whole table (审核对比) has no indent and no hairline either: the table takes the card's width */
 .account-admin-page.admin-shell details.pw-review-section:has(> summary.dc)::details-content {
   margin-left: 0;
   padding-left: 0;
@@ -19432,7 +19432,7 @@ button:not(
   margin-left: auto;
 }
 
-/* ---- R5 section headings read as headings: 15 / 600, dark; labels stay 13, grey ---- */
+/* ---- section headings read as headings: 15 / 600, dark; labels stay 13, grey ---- */
 .account-admin-page.admin-shell #admin-characters .wb-card :is(h4.wb-sec, h3.sp-title, .ad-section-title),
 .account-admin-page:is(.admin-shell, #ad-layout) .wb-card :is(h4.wb-sec, h3.sp-title, .ad-section-title) {
   color: var(--ad-text);
@@ -19449,7 +19449,7 @@ button:not(
   gap: var(--ad-sp-5, 24px);
 }
 
-/* ---- G1: the navigation list ends above the account footer (it never scrolls under it); the list scrolls inside itself if it must ---- */
+/* ---- the navigation list ends above the account footer (it never scrolls under it); the list scrolls inside itself if it must ---- */
 .account-admin-page.admin-shell .admin-sidebar {
   display: flex;
   flex-direction: column;
@@ -19469,7 +19469,7 @@ button:not(
   min-height: clamp(28px, calc(5.5dvh - 15.5px), 38px);
 }
 
-/* ---- W11: the rail's 显示未上线 is an icon on the 64 px rail (its words come with the expanded rail) ---- */
+/* ---- the rail's 显示未上线 is an icon on the 64 px rail (its words come with the expanded rail) ---- */
 .account-admin-page:is(.admin-shell, #ad-layout) .admin-pick-toggle {
   display: flex;
   align-items: center;
@@ -19484,7 +19484,7 @@ button:not(
   display: none;
 }
 
-/* ---- R7: the workbench tabs in two groups, 编辑 | 检查与上线, with a divider ---- */
+/* ---- the workbench tabs in two groups, 编辑 | 检查与上线, with a divider ---- */
 .account-admin-page.admin-shell .wb-tab-group {
   display: contents;
 }
@@ -19497,7 +19497,7 @@ button:not(
   background: var(--ad-hairline);
 }
 
-/* admin audit, phase 3 (D1): 说话档案 is the one place for how a character speaks; folds per situation, samples edited in place */
+/* 说话档案 is the one place for how a character speaks; folds per situation, samples edited in place */
 .account-admin-page.admin-shell .sp-panel {
   display: flex;
   flex-direction: column;
@@ -19536,7 +19536,7 @@ button:not(
   border-radius: 0;
   background: none;
 }
-.account-admin-page.admin-shell .sp-group[open] {
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-group[open] {
   padding-bottom: 12px;
 }
 .account-admin-page.admin-shell .sp-group-head .sp-count {
@@ -19605,7 +19605,7 @@ button:not(
 .account-admin-page.admin-shell .mm-use-row .sp-title {
   margin: 0;
 }
-/* admin audit, phase 4 (W1): 身份与展示 — 保存代码 sits beside its field; 色板 rows read on one line, left to right */
+/* 身份与展示 — 保存代码 sits beside its field; 色板 rows read on one line, left to right */
 .account-admin-page.admin-shell [data-panel="characters"] .wb-code {
   justify-content: flex-start;
 }
@@ -19631,7 +19631,7 @@ button:not(
 .account-admin-page.admin-shell [data-panel="characters"] .pl-foot .pl-chip-host {
   margin: 0;
 }
-/* admin audit, phase 4: 欢迎内容 — aligned rows under one header (欢迎词 · 出现概率), a hairline between rows, no card per line */
+/* 欢迎内容 — aligned rows under one header (欢迎词 · 出现概率), a hairline between rows, no card per line */
 .account-admin-page.admin-shell [data-panel="characters"] .wl-head {
   display: grid;
   grid-template-columns: 28px 22px minmax(0, 1fr) 116px 28px;
@@ -19656,7 +19656,7 @@ button:not(
   align-self: start;
   margin-top: 8px;
 }
-/* admin audit, phase 4: 经历's add row is as wide as the cards (R9); 其余设定's empty items are 「＋」 rows (R10) */
+/* 经历's add row is as wide as the cards; 其余设定's empty items are 「＋」 rows */
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .wb-card .cn-add.cn-add-card {
   width: 100%;
   min-height: 44px;
@@ -19667,7 +19667,7 @@ button:not(
   flex-wrap: wrap;
   gap: 8px;
 }
-/* 资料改动 (W5): the 「有改动」 row, and a quiet 「没有改动」 on a folded group */
+/* 资料改动: the 「有改动」 row, and a quiet 「没有改动」 on a folded group */
 .account-admin-page.admin-shell [data-panel="characters"] .pd-jump {
   display: flex;
   flex-wrap: wrap;
@@ -19693,7 +19693,7 @@ button:not(
   font-size: 13px;
   font-weight: 400;
 }
-/* 发布 (W10, R11): the voices in one sentence with its way to fix them; the tick beside the confirm button */
+/* 发布: the voices in one sentence with its way to fix them; the tick beside the confirm button */
 .account-admin-page.admin-shell [data-panel="characters"] .vc-used-sum {
   display: flex;
   flex-wrap: wrap;
@@ -19725,8 +19725,8 @@ button:not(
   align-items: center;
   gap: 10px;
 }
-/* ---- admin audit, phase 5: 预演. Both halves have a title; the tab's one 整理预演 sits on its own row above them; the halves stay side by
-   side at every width the console supports (there is no drawer under 1280 px any more). 多轮预演: 测试集 · 题目 · 看脚本 on one row, the
+/* ---- 预演. Both halves have a title; the tab's one 整理预演 sits on its own row above them; the halves stay side by
+   side at every width the console supports (there is no drawer at any width). 多轮预演: 测试集 · 题目 · 看脚本 on one row, the
    columns as one small grid, two checkboxes and the one paid button, then 运行记录 as a compact table (five rows, 更多). ---- */
 .account-admin-page.admin-shell [data-panel="characters"] .pw-half-title {
   margin: 0 0 var(--ad-sp-3, 12px);
@@ -19828,13 +19828,16 @@ button:not(
   cursor: pointer;
   transition: background calc(160ms * var(--ad-motion)) var(--ad-ease);
 }
-.account-admin-page.admin-shell [data-panel="characters"] .rh-cols .rh-colhead {
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols .rh-colhead {
   color: var(--ad-muted);
 }
 .account-admin-page.admin-shell [data-panel="characters"] .rh-cols button.rh-model-name {
   margin-left: -8px;
 }
-.account-admin-page.admin-shell [data-panel="characters"] .rh-cols :is(.rh-colhead, button.rh-model-name):hover {
+.account-admin-page:is(.admin-shell, #ad-layout)
+  #admin-characters
+  .rh-cols
+  :is(.rh-colhead, button.rh-model-name):hover {
   background: var(--ad-tint);
 }
 .account-admin-page.admin-shell [data-panel="characters"] .rh-cols tr[data-off="true"] {
@@ -19850,7 +19853,7 @@ button:not(
   border-radius: 6px;
   background: transparent;
 }
-.account-admin-page.admin-shell [data-panel="characters"] .rh-cols .rh-toggle:hover:not(:disabled) {
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-cols .rh-toggle:hover:not(:disabled) {
   background: var(--ad-tint);
 }
 .account-admin-page.admin-shell [data-panel="characters"] .rh-box {
@@ -19948,7 +19951,7 @@ button:not(
   padding: 4px 10px;
   font-size: 13px;
 }
-.account-admin-page.admin-shell [data-panel="characters"] .rh-run-head {
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-run-head {
   flex: 1 1 auto;
   min-width: 0;
   font-size: 12px;
@@ -19995,7 +19998,7 @@ button:not(
 .account-admin-page.admin-shell [data-panel="characters"] .rh-more {
   align-self: flex-start;
 }
-/* ---- admin audit, phase 6: 关系与故事 ---- */
+/* ---- 关系与故事 ---- */
 /* one save for the page, at its foot and always in view (as 角色工作台's save bar) */
 .account-admin-page.admin-shell [data-panel="cast"] .cs-savebar {
   position: sticky;
@@ -20081,7 +20084,7 @@ button:not(
   }
 }
 
-/* ---- admin audit phase 7: 共创收件箱 (Rule I: cards for waiting items, a table for 已处理, the bulk bar) ---- */
+/* ---- 共创收件箱 (rule I: cards for waiting items, a table for 已处理, the bulk bar) ---- */
 /* filters: status · ★ · search on one row; 全部角色, each character and 显示未上线 (last) flow on the next */
 .account-admin-page.admin-shell [data-panel="cocreation"] .cc-filter-row,
 .account-admin-page.admin-shell [data-panel="cocreation"] .cc-who-row {
@@ -20133,7 +20136,7 @@ button:not(
   font-size: 13px;
   font-weight: 400;
 }
-.account-admin-page.admin-shell [data-panel="cocreation"] .cc-more-row > button:hover:not(:disabled) {
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-more-row > button:hover:not(:disabled) {
   border-color: var(--ad-primary);
   color: var(--ad-tint-ink);
 }
@@ -20201,7 +20204,7 @@ button:not(
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-area {
   resize: none;
 }
-/* 加入说话档案 opens in the page, under the answer, line or table it came from (it was a drawer) */
+/* 加入说话档案 opens in the page, under the answer, line or table it came from (no drawer) */
 .account-admin-page.admin-shell .sp-adopt-panel {
   margin: 8px 0;
   padding: 16px 20px;
@@ -20225,7 +20228,7 @@ button:not(
   gap: 8px;
 }
 
-/* ---- admin audit phase 8: 网络梗 (no sideways scroll at 1280, no drawers) ---- */
+/* ---- 网络梗 (no sideways scroll at 1280, no drawers) ---- */
 /* the filters are one row that wraps: each control's first choice names it (全部分类 · 全部来源 …); the label stays for screen readers */
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-bar {
   display: flex;
@@ -20267,7 +20270,7 @@ button:not(
   min-width: 180px;
   max-width: none;
 }
-/* round 3 · one row height: 释义 two lines at most (no ellipsis: the second line fades), the tags on one line (two and 「+n」), the badges under the
+/* one row height: 释义 two lines at most (no ellipsis: the second line fades), the tags on one line (two and 「+n」), the badges under the
    word; every body row is 76px, whatever its words */
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-tags {
   flex-wrap: nowrap;
@@ -20359,12 +20362,12 @@ button:not(
   display: none;
 }
 
-/* ---- round 3 · 网络梗: the bar and the table are exactly the page's width (the search box takes what the filters leave) ---- */
+/* ---- 网络梗: the bar and the table are exactly the page's width (the search box takes what the filters leave) ---- */
 .account-admin-page.admin-shell [data-panel="memes"] .mm-panel > * {
   min-width: 0;
   max-width: 100%;
 }
-.account-admin-page.admin-shell [data-panel="memes"] .mm-bar > label:first-child {
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-bar > label:first-child {
   flex: 1 1 0;
   min-width: 0;
   max-width: none;
@@ -20374,7 +20377,7 @@ button:not(
   max-width: none;
 }
 
-/* ---- round 3 · 网络梗 添加词条 / 编辑 on the forms' grid: 词 · 分类 · 年份 (or 来源) in one row of equal boxes, 释义 the full width
+/* ---- 网络梗 添加词条 / 编辑 on the forms' grid: 词 · 分类 · 年份 (or 来源) in one row of equal boxes, 释义 the full width
    under them, the buttons at the right edge of the form ---- */
 .account-admin-page.admin-shell [data-panel="memes"] .mm-entry-panel .mm-form {
   display: grid;
@@ -20446,7 +20449,7 @@ button:not(
   padding: 0 20px;
 }
 
-/* ---- round 3 · controls that share a row share its height and its line ---- */
+/* ---- controls that share a row share its height and its line ---- */
 /* the danger zone: the hold button sits on the line of the name box beside it */
 .account-admin-page.admin-shell .dz-body > button.dz-go {
   align-self: end;
@@ -20487,7 +20490,7 @@ button:not(
   min-height: 40px;
 }
 
-/* ---- round 3 · 欢迎内容: a line's handle, number, words, share and × sit on the words' first line (the words grow downwards) ---- */
+/* ---- 欢迎内容: a line's handle, number, words, share and × sit on the words' first line (the words grow downwards) ---- */
 .account-admin-page.admin-shell [data-panel="characters"] .wl .wl-row {
   align-items: start;
 }
@@ -20509,7 +20512,7 @@ button:not(
   margin: 0;
 }
 
-/* ---- round 3 · 关系与故事 名片: a name chip is as tall as the 一句话 box on its line (its words inside, not spilling out) ---- */
+/* ---- 关系与故事 名片: a name chip is as tall as the 一句话 box on its line (its words inside, not spilling out) ---- */
 .account-admin-page.admin-shell .cs-pills {
   align-items: center;
 }
@@ -20531,7 +20534,7 @@ button:not(
   align-self: center;
 }
 
-/* ---- round 3 · more lines that share one height ---- */
+/* ---- more lines that share one height ---- */
 /* 管理员与权限 新管理员: the preset buttons are as tall as the note box beside them */
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) section[data-panel="members"] button.mb-preset {
   height: 40px;
@@ -20545,7 +20548,7 @@ button:not(
   width: 40px;
 }
 
-/* ---- round 3 · 组合故事: 标题 · 开始 · 结束 on the forms' grid (the dates are a column each, no box runs past the card) ---- */
+/* ---- 组合故事: 标题 · 开始 · 结束 on the forms' grid (the dates are a column each, no box runs past the card) ---- */
 .account-admin-page.admin-shell .cs-gstory {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px 16px;
@@ -20574,8 +20577,8 @@ button:not(
   margin-top: 26px;
 }
 
-/* ---- round 3 · 导出 on the forms' grid: three equal columns, each name on top of its box, the dates spanning two, the buttons at
-   the right edge of their own row (it was one wrapping line of name + box pairs, whose boxes never shared a column) ---- */
+/* ---- 导出 on the forms' grid: three equal columns, each name on top of its box, the dates spanning two, the buttons at
+   the right edge of their own row (boxes share columns) ---- */
 .account-admin-page.admin-shell .ex-panel .ex-body {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -20610,7 +20613,7 @@ button:not(
   max-width: none;
   height: 40px;
 }
-.account-admin-page.admin-shell .ex-panel .ex-range {
+.account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-range {
   display: flex;
   align-self: stretch;
   align-items: center;
@@ -20630,7 +20633,7 @@ button:not(
   margin: 0;
 }
 
-/* ---- round 3 · 审核对比: the paid start and 导出摘要 on one line, no box around the start, no gaps for parts that are empty ---- */
+/* ---- 审核对比: the paid start and 导出摘要 on one line, no box around the start, no gaps for parts that are empty ---- */
 .account-admin-page.admin-shell .pw-review-section .rc {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -20643,14 +20646,14 @@ button:not(
   min-width: 0;
   margin: 0;
 }
-.account-admin-page.admin-shell .pw-review-section .rc > .rc-start {
+.account-admin-page:is(.admin-shell, #ad-layout) .pw-review-section .rc > .rc-start {
   grid-column: 1;
   grid-row: 1;
   padding: 0;
   border: 0;
   background: none;
 }
-.account-admin-page.admin-shell .pw-review-section .rc > .rc-actions {
+.account-admin-page:is(.admin-shell, #ad-layout) .pw-review-section .rc > .rc-actions {
   grid-column: 2;
   grid-row: 1;
 }
@@ -20658,7 +20661,7 @@ button:not(
   display: none;
 }
 
-/* ---- round 3 · a sortable header reads like the other headers (same size, colour and left edge), only with its arrow ---- */
+/* ---- a sortable header reads like the other headers (same size, colour and left edge), only with its arrow ---- */
 .account-admin-page:is(.admin-shell, #ad-layout) .admin-table th > .admin-sort {
   height: auto;
   min-height: 0;
@@ -20674,7 +20677,7 @@ button:not(
   cursor: pointer;
 }
 
-/* ---- round 3 · 系统状态: the earlier layout; numbers and badges in the 安全 list line up on the right; 重试 under a read that failed ---- */
+/* ---- 系统状态: the earlier layout; numbers and badges in the 安全 list line up on the right; 重试 under a read that failed ---- */
 .account-admin-page.admin-shell [data-panel="system"] .sys-security .admin-kv dd {
   justify-self: end;
   text-align: right;
@@ -20755,7 +20758,7 @@ button:not(
   padding: 0 20px;
 }
 
-/* phase 10 · 管理员与权限: the list first, the add form folded under 新管理员 below it (opens in place, with motion) */
+/* 管理员与权限: the list first, the add form folded under 新管理员 below it (opens in place, with motion) */
 .account-admin-page.admin-shell section[data-panel="members"] .mb-new {
   display: flex;
   flex-direction: column;
@@ -20789,7 +20792,7 @@ button:not(
   margin-right: 4px;
 }
 
-/* phase 10 · copy and boxes: the 备注 of 积分发放 grows (rule T) and stays the height of the fields beside it at one line */
+/* copy and boxes: the 备注 of 积分发放 grows (rule T) and stays the height of the fields beside it at one line */
 .account-admin-page.admin-shell .points-form textarea[id="points-note"] {
   min-height: 36px;
   padding: 6px 14px;
@@ -20802,7 +20805,7 @@ button:not(
   border-radius: 0;
 }
 
-/* ---- round 3 · forms on one grid. Six equal columns per form card; a field spans whole columns; its label is one 20 px line above a
+/* ---- forms on one grid. Six equal columns per form card; a field spans whole columns; its label is one 20 px line above a
    40 px control; rows line up on the top of their fields (a growing box or the date's quick picks only reach down); the action sits
    on the control line of the last row. The two cards of 积分发放 share the columns, so their fields line up with each other. ---- */
 .account-admin-page:is(.admin-shell, #ad-layout) :is(#points-form .pt-bar, #points-cocreation, #admin-tiers-create) {
@@ -20858,7 +20861,7 @@ button:not(
   border-radius: 10px;
   font-size: 14px;
 }
-.account-admin-page.admin-shell .pt-give .pt-bar textarea.gb {
+.account-admin-page:is(.admin-shell, #ad-layout) #points-form .pt-bar textarea.gb {
   height: auto;
   line-height: 22px;
 }
@@ -20941,7 +20944,7 @@ button:not(
   display: block;
   width: 100%;
 }
-.account-admin-page.admin-shell .pt-cc .pt-with > input {
+.account-admin-page:is(.admin-shell, #ad-layout) #points-cocreation .pt-with > input {
   padding-right: 36px;
 }
 .account-admin-page.admin-shell .pt-cc .pt-with > span {
@@ -20964,7 +20967,7 @@ button:not(
   grid-row: 1;
   grid-column: 1 / span 2;
 }
-.account-admin-page.admin-shell .tiers-form .tiers-test {
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-tiers-create .tiers-test {
   grid-row: 1;
   grid-column: 3;
   flex-direction: row;
