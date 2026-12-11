@@ -67,9 +67,10 @@ const withPreviews = (engine: (store: WebRuntimeStore) => unknown): WebStep => (
  * of `cast-store.ts` call an engine directly, and `installWebCharacterCatalog` runs `installWebWelcomeLines` inside its own
  * transaction).
  *
- * WHY THE ORDER MATTERS. Several engines guard their fresh install with `name GLOB 'web_xxx_*'`, a pattern wider than the names the
- * engine creates itself. On a database that has not run the engine, the guard stops the start (the engine's STOP code) if ANY object of
- * the family exists. Whenever another engine creates names of that family, the guarded engine must run first:
+ * WHY THE ORDER MATTERS. Several engines guard their fresh install with a wildcard match on the family prefix (`web_xxx_` and anything
+ * after it), which is wider than the names the engine creates itself. On a database that has not run the engine, the guard stops the
+ * start (the engine's STOP code) if ANY object of the family exists. Whenever another engine creates names of that family, the guarded
+ * engine must run first:
  *
  *   installWebAdminSchema           `web_admin_*`              before installWebAdminActions, installWebAvailability
  *   installWebCharacterCatalog      `web_character_*`          before installWebCharacterMaterials, installWebCharacterDeletion,
