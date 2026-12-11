@@ -17,13 +17,13 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
   - `hscroll` no sideways page scroll, nothing cut off at the window's edge — ADMIN_LAYOUT §14;
   - `switches` a switch comes before the text boxes it affects — §13b;
   - `boxes` sentence boxes grow to 10 lines and then scroll; one-line fields only for names, codes, numbers, dates, search, hex — §13 (rule T);
-  - `dialogs` no drawer or dialog open except the named ones — §15; and section S: no admin source imports a drawer or confirm dialog;
+  - `dialogs` no drawer or dialog open except those two — §15; and section S: no admin source imports a drawer or confirm dialog;
   - `nesting` boxes never three deep — §12;
   - T: a growing box typed into shows 6 lines for 6 and 10 for 30, then scrolls inside itself; the page does not jump.
 - On main before the fixes it reported 310 problems (sideways scroll on 网络梗 at 1280; four solid saves on 说话档案; 40+ placeholders that
   repeat their label or are sentences; boxes without the 10-line cap; switches after their fields; four drawer / dialog sources).
 - Docs: ADMIN_LAYOUT §1 (one primary, one save), §12 (nesting), new §13 (text boxes grow), §13b (switch first), §14 (no sideways scroll), §15 (no
-  drawers or dialogs; named exceptions: 24m's leave dialog and 关系与故事's 版本 popover), §16 (list states), §17 (motion); ADMIN_COPY rule 6
+  drawers or dialogs; the only exceptions: 24m's leave dialog and 关系与故事's 版本 popover), §16 (list states), §17 (motion); ADMIN_COPY rule 6
   (placeholders).
 - Running browser checks side by side: the console fixture listens on a fixed port (18491), so two browser checks cannot run at once on one
   machine; they run one after the other (`pnpm check:web:all`).
@@ -37,8 +37,8 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
   now 「没读到消耗数据。」 with 重试, the numbers already shown stay, greyed).
 - `ui/inline-panel.ts` (new, §15): an in-page panel under its opener (height/opacity motion, Escape, focus back, `aria-expanded`).
 - 导出 (`export/export-dialog.ts`) is an inline row under the page's title row on every page that has it (格式 · 表格 · 范围 · the page's
-  filters, then 导出 · 取消). `scripts/check-web-export-57-browser.ts`: three commented lines (`admin-audit:`) look for a region named 导出 instead
-  of a dialog, and wait for it to hide instead of being removed; every file assertion is unchanged.
+  filters, then 导出 · 取消). `scripts/check-web-export-57-browser.ts`: three lines, each with a comment saying why, look for a region
+  named 导出 instead of a dialog, and wait for it to hide instead of being removed; every file assertion is unchanged.
 - `ui/tooltip.ts`: a tip never runs past the window's right edge (A2), whatever card it is in.
 - Section headings in the workbench (`h4.wb-sec`, `h3.sp-title`) are 15 px / 600 dark; field labels stay 13 px grey (R5).
 - `ui/chart-math.ts` `integerAxis`: count charts (总览's replies and people) have whole-number gridlines, at least 0–4 (O1); money axes unchanged.
@@ -54,7 +54,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
 - R7: the workbench tabs are two groups with a divider: 编辑 (身份与展示 · 欢迎内容 · 性格 · 经历 · 说话方式 · 说话档案 · 声音 · 其余设定)
   and 检查与上线 (预演 · 资料改动 · 发布 · 版本历史). Each character's last tab is remembered while the console is open (a reload starts at
   身份与展示, so a fresh page is always the same). `tests/components/console-24b3.test.ts`: the two tab-list assertions carry the new order
-  (named exception, commented); no other assertion changed.
+  (with a comment saying why); no other assertion changed.
 
 ## Phase 3 — 说话档案 is the one place for how a character speaks (owner decision D1)
 
@@ -67,7 +67,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
   (hidden when the situation is full).
 - One save. There are no section saves (保存网络梗档位, 保存核心卡, 保存一天的安排 are gone). Every change is an unsaved edit of the page: the tab
   gets its dot, the save bar says 「n 处未保存」, and the workbench's sticky 保存草稿 saves the form and 说话档案 in the same draft revision.
-  - Deviation, named: 删除 and 移到 used to save the draft at once. Now they are edits like any other, saved with 保存草稿, and the message
+  - Deviation: 删除 and 移到 used to save the draft at once. Now they are edits like any other, saved with 保存草稿, and the message
     says so (「…保存草稿后生效」) with 撤销.
   - The checks that ran on the section save still run before the save (`apply` in `speech-panel.ts`): lengths (300 per card field, 120 per
     sample line, one or two reply lines), a full situation, and the independence check against every other character (same line: refused;
@@ -105,7 +105,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
   「去声音批准（m）」; the per-voice rows are under 「逐条查看」. The 「我已看过…」 tick sits beside the publish button it unlocks. 下线 / 上线 of
   a published character moved into the danger area, above 放弃草稿 and 删除角色.
 - 版本历史 (W10): inside the workbench it is a plain section, not a fold that has to be opened first.
-- Tests and checks changed, each with a named comment:
+- Tests and checks changed, each with a comment saying why:
   - `tests/components/fields-24b7b.test.ts` (R10): empty 个人资料 has no rows and an adder; the four empty 边界 items are adders.
   - `check-web-admin-24b7b` (R10): the key no editor owns is now `pets` (兴趣 has a box); empty 个人资料 shows its adder.
   - `scripts/check-web-admin-audit-browser.ts`: opening every fold no longer clicks a fold's summary twice (its `aria-expanded` changes on
@@ -140,7 +140,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
   Who may read or start it is unchanged (reading needs the 预演 grant; starting needs 预演 on every character).
 - Part 44's result table (sticky 玩家 column, 208 px model columns, the pinned scrollbar) is not touched.
 - `isProfileSet` (contracts) is deleted: the rail was its only user.
-- Tests and checks changed, each with a named comment:
+- Tests and checks changed, each with a comment saying why:
   - `scripts/rehearsal-picker-ui.ts` (new): picks a script through the two menus by the name the rail button showed.
   - `check-web-rehearsal-35`, `-part-40`, `-part-44`, `-memes-37c1`, `-profile-37b`, `-style-37a3`, `-writer-37a`: the helper instead of
     `.rh-rail .rh-pick`; the 网络梗 / 说话档案 script counts are the 题目 of that 测试集; 带关系与故事 and 评估说话方式 are read as
@@ -155,7 +155,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
 - Title row (C1): the status (线上 / 草稿 # / 可以发布 / n 处未保存), 版本 and the one solid 发布. 保存草稿 moved to a sticky bar at the
   foot of the page (`.cs-savebar`), as on 角色工作台: it says 「n 处未保存」 or 「草稿已保存」. 显示未上线 moved into the head of the
   关系 card, beside 怎么看: it filters that grid.
-- 版本 stays a popover (the owner's named exception). While the pair panel (or 他看到的) shows, the popover ends where that column starts,
+- 版本 stays a popover (an exception the owner chose). While the pair panel (or 他看到的) shows, the popover ends where that column starts,
   so it covers the grid and never the panel being edited (`placeVersions`, measured when it opens).
 - Pair panel: the stars, 0 (a value: 反感) and 清除 (was 「未设置」, the state it leads to; the rating still reads 未设置). 相处 is a
   growing box (rule T) under a visible 「相处」 label instead of a placeholder. 关系注解 grows too; its explanation is the tip of 「写什么」
@@ -166,7 +166,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
   under the row; with 背景 up to a paragraph per group that made the table as tall as before).
 - 世界 already grows with the 10-line cap from phase 1 and scrolls inside past that.
 - Not touched: the cast import panel and 草稿记录 (cast-import-panel.ts, cast-draft-history.ts).
-- Tests and checks changed, each with a named comment: `tests/components/cast-24b2.test.ts` clicks 清除 (was 未设置);
+- Tests and checks changed, each with a comment saying why: `tests/components/cast-24b2.test.ts` clicks 清除 (was 未设置);
   `check-web-console-24b6` (Part 24b-6 pinned a 400 px panel and 34 px cells, with the panel under the grid below that) allows a
   340 px panel and 28 px cells at 1280, where the owner's R14 keeps the panel beside the grid; 400 / 34 still hold at the wider sizes.
 
@@ -194,7 +194,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
   own); its highlight mirror follows its height. No resize handle.
 - 「⋯」 follows the console's one disclosure pattern (Part 24b-7b): the chevron, then ⋯, and aria-expanded.
 - Not done from the plan: the handled time on each answer in the detail. The 已处理 table shows it; the card shows what was done.
-- Tests and checks changed, each with a named comment:
+- Tests and checks changed, each with a comment saying why:
   - `cocreation-inbox.test.ts`: an adopted answer has no 加入草稿 / 加入关系与故事 at all (it was disabled); the tests accept absent or
     disabled. `speech-profile-37b.test.ts`: ⭐ also passes where the box opens (anchor, opener); compared apart.
   - New: `cocreation-admin-api.test.ts` (handled() parsing), `web-cocreation.test.ts` and `web-cocreation-worldbg-65` (the route:
@@ -216,7 +216,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
 - `ui/drawer.ts` is deleted: nothing uses it any more. Its own test (admin-ui.test.ts) went with it, replaced by a test of the inline
   panel that took its place (top of the host, under a table row with a full-width cell, one at a time, nothing left behind). The test
   fake DOM gained `after` and `prepend`.
-- Checks changed, with a named comment: `check-web-memes-37c1b` looks for the inline panel (`.mm-inline`) where it looked for the drawer and for
+- Checks changed, with a comment saying why: `check-web-memes-37c1b` looks for the inline panel (`.mm-inline`) where it looked for the drawer and for
   the 导出 region where it waited for a dialog. The import section keeps the drawer's 关闭 in its head (添加 and 编辑 have 取消).
 - Also fixed here: on 预演 the writer checkboxes' hidden labels (「新+档案+梗」, for screen readers) spilled past the 32 px toggle and
   failed the button-text audit (24b7f) since Phase 5; their glyphs are now zero-size, still read out.
@@ -250,7 +250,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
 - Tests:
   - New: web-stats-audit-d3 (server: 1h buckets and distinct players, 12 / 48 hours, spend-recent adds up to the ledger,
     gating, the read-only allowlist) and admin-audit-charts (client).
-  - Named exceptions:
+  - Changed expectations:
     - web-stats-24b7e (the pinned range list);
     - admin-24b7d / console-24b6 / stats-views-22c (24H → 24小时, no 饼图, provider names, 实际扣费);
     - checks 24b7d (the combinations loop: 1小时 and 24小时, no pie), 24b7f (section E: no pie for any metric) and 24b6 (the
@@ -280,7 +280,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
     boxes are no longer three deep.
   - `ui/confirm-dialog.ts` is deleted. No admin page used it; account-admin-page.ts only had a stale import. Its component test
     in admin-ui.test went with it: it tested only the deleted component.
-- Tests and checks changed, each with a named comment:
+- Tests and checks changed, each with a comment saying why:
   - account-admin-page.test (two tests find the save button by 「保存权限」);
   - (console-24b1.test and voice-29 were changed here for the 系统状态 layout; round 3 returned both to their earlier form, see there);
   - part-60, admin-59 and console-24b6c-checks (they open 新管理员 first; 24b6c also checks the form starts folded).
@@ -342,7 +342,7 @@ ADMIN_LAYOUT.md).
     phase 5 table. The column keys carry the chosen model, as on main, and the column-header ticks use each model's choice.
   - 系统状态: main's 回复结束 section and 失败回复诊断 panel come after 未确认的调用, above the budget and cleanup cards of the
     round 3 layout.
-- Deviations from the plan, all named in their phase above:
+- Deviations from the plan, each described in its phase above:
   - R6 / D1: 删除 and 移到 of a 说话档案 sample are unsaved edits saved by 保存草稿, not instant saves with 撤销.
   - 预演's 运行 stays outlined: 预演后发布 is the screen's one solid primary.
   - 组合's 背景 is in the row's detail, not under the row.
@@ -351,3 +351,18 @@ ADMIN_LAYOUT.md).
 - `check:web:all` skips admin-24b7c, as it did before this branch: it pins a console layout that 24b-6 replaced.
 - The read-only POST allowlist (`cloudflare/web-admin-read.ts`) gained `stats/spend-recent` and `cocreation/handled`. The client's
   transport (`invite-admin-api.ts`) was not touched.
+- AGENTS.md arrived on main during this branch. Following the reviewer's answers:
+  - Comments: every Part tag, phase or round label, finding id and "named exception" wording in code, CSS, comments, test names
+    and test strings was rewritten as a plain comment saying why. Four test names changed with it (console-24b1, fields-24b7b,
+    web-cocreation-worldbg-65, web-cocreation); their assertions did not.
+  - The admin audit CSS block stays at the end of `main.css` for now; the CSS cleanup folds it into the earlier rules. It has no
+    `!important`. Its rules use the console's class weight (`.account-admin-page.admin-shell`, pages by `[data-panel]`). 99 of its
+    307 rules keep their id weight (`:is(.admin-shell, #ad-layout)` or a page or form id), because an earlier console rule outweighs
+    the class weight on the same property of the same element. Most of those earlier rules carry id weight; 11 win by more classes or
+    pseudo-classes, or are another of the 99. The PR lists each of the 99 with the rules it must beat, and every block selector that
+    also has an earlier rule.
+  - How this was checked: computed styles of every admin element on all 14 pages and all 11 workbench tabs, folded and open, at
+    1280, before and after the change. No style differs. Two "before" runs differ in nothing, and the only difference between
+    "before" and "after" is the scroll position of one state (发布, opened), which also varies between two "after" runs.
+  - Two rules above the block, main's `.ot-detail` and the 审核对比 `::details-content` rule next to main's `wb-sole` rule, keep
+    the form of the rules around them.
