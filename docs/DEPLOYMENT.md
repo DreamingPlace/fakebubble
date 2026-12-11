@@ -22,7 +22,7 @@
 
 **发布门槛不变。** 第 3 步仍在有 WebKit 的 Mac 上运行全部检查，不加 `--no-webkit`、`--no-timing-budget`；可以加 `--jobs N` 和 `--rerun-alone`。
 
-**GitHub CI。** 每个 PR 运行 `.github/workflows/browser.yml`：无界面 Chromium，`--jobs 4 --rerun-alone --no-webkit --no-timing-budget`。需要 WebKit 的检查显示为 skipped（WebKit only on the Mac gate），只有一部分用 WebKit 的检查照常运行并在备注里说明 WebKit 部分只在 Mac 上跑；带时间预算的 `first-screen-48` 显示为 skipped（timing budget only on the Mac gate）。被跳过的检查不计入 ok。CI 通过不能代替第 3 步。
+**GitHub CI。** 每个 PR 运行 `.github/workflows/browser.yml`：无界面 Chromium，`--jobs 4 --rerun-alone --no-webkit --no-timing-budget`。需要 WebKit 的检查显示为 skipped（WebKit only on the Mac gate），只有一部分用 WebKit 的检查照常运行并在备注里说明 WebKit 部分只在 Mac 上跑；`--no-timing-budget` 让检查带 `CHECK_TIMING_BUDGET=off` 运行：`first-screen-48` 只跳过两条时间预算（首次绘制 ≤ 1 秒、首张卡片 ≤ 1.5 秒），其余照常检查，日志和表的备注里写明预算已关。被跳过的检查不计入 ok。CI 通过不能代替第 3 步。
 
 ## 本地工具与生产的区别
 

@@ -18,7 +18,7 @@ import { WEB_CHECK_PORTS } from '../apps/server/platform/web-local-config.ts';
  * --jobs N (default 1). A check uses about a third of a core on average (1.5 at its peak) and about 1 GB. Its data root, scheduler
  * lock, log and player bundle are its own; the only thing two checks shared was the local server's port, so with N > 1 each of the N
  * slots gets its own port through WEB_CHECK_PORT (apps/server/platform/web-local-config.ts lists the 16 allowed, so N is at most 16).
- * With N > 1 the longest checks start first (by the seconds in the last results.json, else LONGEST_FIRST), each result is printed the
+ * With N > 1 the longest checks start first (by the seconds in the last results.json, else SERIAL_SECONDS), each result is printed the
  * moment it is known, and the checks in HEADED_LANE never run at the same time as each other. --jobs 1 is the plain serial run:
  * name order, no WEB_CHECK_PORT, the same output as always.
  *
@@ -63,11 +63,12 @@ const WEBKIT: Record<string, 'all' | 'part' | 'opt-in'> = {
 const WEBKIT_ON_MAC = 'WebKit only on the Mac gate';
 
 /**
- * Checks that assert a timing budget. A shared CI machine's timings say nothing about the player's phone, and the budget is inside the
- * check, so --no-timing-budget skips the whole check; it runs in full on the Mac gate.
+ * Checks that assert a timing budget. A shared CI machine's timings say nothing about the player's phone, so --no-timing-budget runs
+ * every check with CHECK_TIMING_BUDGET=off: these skip only their timing assertions (and print that they did), and their row says so.
+ * The Mac gate runs without the flag, budget on.
  */
 const TIMING_BUDGET: Record<string, string> = {
-  'first-screen-48': 'timing budget (first paint 1 s, first card 1.5 s) only on the Mac gate',
+  'first-screen-48': 'timing budget (first paint 1 s, first card 1.5 s) off: only on the Mac gate',
 };
 
 /** Checks that may open a headed window (when a display exists): never two of them at once. */
@@ -77,7 +78,7 @@ const HEADED_LANE = new Set(['first-screen-48', 'verify-50']);
  * Seconds of the longest checks in a serial run, for --jobs N's order when the last results.json does not have a check (no file yet,
  * or a run of only some checks). A check in neither counts as 0 s: it starts after these.
  */
-const LONGEST_FIRST: Record<string, number> = {};
+const SERIAL_SECONDS: Record<string, number> = {};
 
 /** `check-web-<name>-browser.ts`, plus the two scripts whose package.json names are `check:web:browser` and `check:web:history`. */
 function discover(files: string[]) {
@@ -142,9 +143,7 @@ interface Row {
 }
 
 const skipReason = (name: string) =>
-  SKIP[name] ??
-  (flags.noWebkit && WEBKIT[name] === 'all' ? WEBKIT_ON_MAC : undefined) ??
-  (flags.noTimingBudget ? TIMING_BUDGET[name] : undefined);
+  SKIP[name] ?? (flags.noWebkit && WEBKIT[name] === 'all' ? WEBKIT_ON_MAC : undefined);
 
 /** Runs one check to its end; `port` is the slot's WEB_CHECK_PORT (none in a serial run: the default port). */
 function run(name: string, log: string, port?: number) {
@@ -154,7 +153,11 @@ function run(name: string, log: string, port?: number) {
     const child = spawn(process.execPath, [join(scripts, fileOf(name))], {
       cwd: root,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: port === undefined ? process.env : { ...process.env, WEB_CHECK_PORT: String(port) },
+      env: {
+        ...process.env,
+        ...(port === undefined ? {} : { WEB_CHECK_PORT: String(port) }),
+        ...(flags.noTimingBudget ? { CHECK_TIMING_BUDGET: 'off' } : {}),
+      },
     });
     child.stdout.pipe(stream, { end: false });
     child.stderr.pipe(stream, { end: false });
@@ -170,7 +173,7 @@ function run(name: string, log: string, port?: number) {
 }
 const tail = (log: string) => readFileSync(log, 'utf8').split('\n').slice(-15).join('\n');
 
-/** Longest first: by the seconds in the last results.json, else LONGEST_FIRST, else 0; equal ones in name order. */
+/** Longest first: by the seconds in the last results.json, else SERIAL_SECONDS, else 0; equal ones in name order. */
 function longestFirst(names: string[]) {
   let last = new Map<string, number>();
   try {
@@ -179,9 +182,9 @@ function longestFirst(names: string[]) {
       (previous.rows ?? []).flatMap((row) => (typeof row.exit === 'number' ? [[row.name, row.seconds] as const] : [])),
     );
   } catch {
-    // no results.json yet, or an unreadable one: LONGEST_FIRST alone
+    // no results.json yet, or an unreadable one: SERIAL_SECONDS alone
   }
-  const seconds = (name: string) => last.get(name) ?? LONGEST_FIRST[name] ?? 0;
+  const seconds = (name: string) => last.get(name) ?? SERIAL_SECONDS[name] ?? 0;
   return [...names].sort((a, b) => seconds(b) - seconds(a) || a.localeCompare(b));
 }
 
@@ -197,7 +200,12 @@ for (const name of chosen) {
 const parallel = flags.jobs > 1;
 const order = parallel ? longestFirst(queue) : queue;
 const noteOf = (name: string) =>
-  flags.noWebkit && WEBKIT[name] === 'part' ? `ran without WebKit; its WebKit part: ${WEBKIT_ON_MAC}` : undefined;
+  [
+    flags.noWebkit && WEBKIT[name] === 'part' ? `ran without WebKit; its WebKit part: ${WEBKIT_ON_MAC}` : undefined,
+    flags.noTimingBudget ? TIMING_BUDGET[name] : undefined,
+  ]
+    .filter(Boolean)
+    .join('; ') || undefined;
 
 const free = Array.from({ length: flags.jobs }, (_, slot) => slot);
 let headedRunning = false;

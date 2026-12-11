@@ -1,8 +1,8 @@
 name: browser
 
 # The browser checks on every PR, four at a time, in headless Chromium. This is not the release gate: the Mac gate
-# (docs/DEPLOYMENT.md) still runs every check, with WebKit and the timing budget. Here the checks that need WebKit and the
-# one with a timing budget are listed as skipped with their reason, never as ok.
+# (docs/DEPLOYMENT.md) still runs every check, with WebKit and the timing budget. Here the checks that need WebKit are
+# listed as skipped with their reason, never as ok, and first-screen-48 runs with only its timing assertions off.
 on:
   pull_request:
   push:
