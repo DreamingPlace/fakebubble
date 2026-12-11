@@ -133,6 +133,8 @@ try {
     await poke('消耗表 · 90天', 300, click('.seg-button >> text=90天'));
     await poke('消耗表 · 柱状', 300, click('.seg-button >> text=折线'));
     await open('members');
+    // The new-admin form is folded under 新管理员; opening it is a poke too.
+    await poke('管理员与权限 · 新管理员', 200, click('#admin-member-new', 0));
     await poke('管理员与权限 · 预设', 200, click('.mb-preset', 0));
 
     // 角色工作台: open a role, change a field, save the draft, switch a section
@@ -502,9 +504,17 @@ try {
     await page.reload();
     await page.locator('.cc-filter-chip', { hasText: '已处理' }).first().click();
     await page.waitForTimeout(1500);
-    const order = await page
-      .locator('li.cc-row[data-id]')
-      .evaluateAll((els: Element[]) => els.map((el) => el.getAttribute('data-id')));
+    // 已处理 is a table of single items (newest handled first); its rows are keyed
+    // `<note>:<item>`, so the notes are read in the order their first item appears.
+    await page.locator('.cc-handled-table .ot-item').first().waitFor({ timeout: 10_000 });
+    const order = await page.locator('.cc-handled-table .ot-item[data-key]').evaluateAll((els: Element[]) => [
+      ...new Set(
+        els.map((el) => {
+          const key = el.getAttribute('data-key') ?? '';
+          return key.slice(0, key.lastIndexOf(':'));
+        }),
+      ),
+    ]);
     report.processedOrder = order;
     check(
       JSON.stringify(order) ===

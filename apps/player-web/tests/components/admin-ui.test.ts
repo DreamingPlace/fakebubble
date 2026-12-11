@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { confirmDialog } from '../../src/features/admin/ui/confirm-dialog.ts';
 import { dataTable } from '../../src/features/admin/ui/data-table.ts';
-import { drawer } from '../../src/features/admin/ui/drawer.ts';
+import { lazyPanel } from '../../src/features/admin/memes/memes-shared.ts';
 import { keyValuePanel } from '../../src/features/admin/ui/key-value-panel.ts';
 import { sectionIndex } from '../../src/features/admin/ui/section-index.ts';
 import { statusBadge } from '../../src/features/admin/ui/status-badge.ts';
@@ -130,56 +129,28 @@ test('toolbar reports every filter value after a change and runs its actions', (
   assert.deepEqual(bar.values(), { q: 'abc', state: 'on' });
 });
 
-test('drawer opens and closes by button, backdrop and Escape, and reports the close once', (t) => {
+// 网络梗's 添加词条 / 编辑 / 上传导入 open in the page, in an inline panel (no drawer).
+test('网络梗 inline panel: at the top of its host, or under a table row as a full-width row; one at a time; gone when closed', (t) => {
   const doc = installFakeDom(t);
   const host = doc.createElement('div');
-  let closed = 0;
-  const side = drawer(host as unknown as HTMLElement, { title: '记录', onClose: () => closed++ });
-  const panel = el(host).querySelector('.admin-drawer')!;
-  assert.equal(panel.hidden, true);
-  side.open();
-  assert.equal(panel.hidden, false);
-  assert.equal(side.isOpen(), true);
-  doc.fire('keydown', { key: 'Escape' });
-  assert.equal(panel.hidden, true);
-  assert.equal(closed, 1);
-  side.open();
-  el(host).querySelector('.admin-backdrop')!.click();
-  assert.equal(closed, 2);
-  side.close();
-  assert.equal(closed, 2, 'closing a closed drawer does nothing');
-  side.setTitle('新标题');
-  assert.equal(panel.getAttribute('aria-label'), '新标题');
-});
-
-test('confirm dialog: only the confirm button resolves true; cancel, backdrop and Escape resolve false; focus starts on cancel', async (t) => {
-  const doc = installFakeDom(t);
-  const host = doc.createElement('div');
-  const open = () =>
-    confirmDialog(host as unknown as HTMLElement, {
-      title: '撤销',
-      message: '确定？',
-      confirmLabel: '确认撤销',
-      danger: true,
-    });
-  let result = open();
-  const buttons = () => el(host).querySelectorAll('.admin-dialog button');
-  assert.equal(buttons().length, 2);
-  assert.equal(doc.activeElement, buttons()[0], 'cancel has the focus');
-  assert.equal(buttons()[1]!.textContent, '确认撤销');
-  assert.equal(buttons()[1]!.className, 'admin-danger');
-  buttons()[1]!.click();
-  assert.equal(await result, true);
-  assert.equal(el(host).querySelectorAll('.admin-dialog').length, 0, 'removed after answering');
-  result = open();
-  buttons()[0]!.click();
-  assert.equal(await result, false);
-  result = open();
-  el(host).querySelector('.admin-backdrop')!.click();
-  assert.equal(await result, false);
-  result = open();
-  doc.fire('keydown', { key: 'Escape' });
-  assert.equal(await result, false);
+  host.append(doc.createElement('p'));
+  const table = doc.createElement('tbody');
+  const row = doc.createElement('tr');
+  row.append(doc.createElement('td'), doc.createElement('td'), doc.createElement('td'));
+  table.append(row);
+  const panel = lazyPanel(host as unknown as HTMLElement, 'mm-entry-panel');
+  panel.open('添加词条', doc.createElement('form') as unknown as Node);
+  assert.equal(el(el(host).children[0]).className.includes('mm-inline'), true, 'at the top of the host');
+  assert.equal(panel.isOpen(), true);
+  assert.equal(el(host).querySelector('h3')!.textContent, '添加词条');
+  panel.open('编辑「松弛感」', doc.createElement('form') as unknown as Node, { after: row as unknown as HTMLElement });
+  assert.equal(el(host).querySelectorAll('.mm-inline').length, 0, 'the add panel left when the edit opened');
+  const added = el(el(table).children[1]);
+  assert.equal(added.className, 'mm-inline-row', 'a row of its own under the edited row');
+  assert.equal(el(added.children[0]).getAttribute('colspan'), '3', 'spanning every column');
+  panel.dispose();
+  assert.equal(el(table).children.length, 1, 'nothing is left behind');
+  assert.equal(panel.isOpen(), false);
 });
 
 test('toast shows a live-region message and removes it after its time; dispose clears pending timers', async (t) => {

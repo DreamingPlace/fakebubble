@@ -22,7 +22,7 @@ import { versionHistory } from './history/version-history.ts';
 import { speechPanel } from './speech-profile/speech-panel.ts';
 import { othersReader } from './speech-profile/profile-draft.ts';
 import { draftHistory } from './history/draft-history.ts';
-import { readableGroups, withoutIds } from './history/readable.ts';
+import { tabGroups, withoutIds } from './history/readable.ts';
 import { dangerZone } from './ui/danger-zone.ts';
 import { inlineConfirm } from './ui/inline-confirm.ts';
 import { statusBadge } from './ui/status-badge.ts';
@@ -54,6 +54,8 @@ type Host = {
   member: () => AdminMember | null;
   run: (work: () => Promise<void>) => Promise<void>;
   status: (text: string) => void;
+  /** A message with one action (撤销) — the console's toasts; without it the status line says the text. */
+  toast?: (text: string, tone?: 'ok' | 'info' | 'warn' | 'danger', action?: { label: string; run: () => void }) => void;
   disposed: () => boolean;
   /** Status-poll interval for submitted previews; tests shorten it. */
   /** Unread (new) co-creation submissions per character, shown as a badge on the character's row. */
@@ -103,6 +105,27 @@ const previewLabel = (value: string) =>
   ] ?? value;
 // Part 24b-7: no id string in the comparison (welcome-line ids and the like are left out).
 const stringify = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(withoutIds(value), null, 2));
+/** The tab order, 编辑 first (身份与展示 … 其余设定), then 检查与上线 (预演 · 资料改动 · 发布 · 版本历史). */
+const TAB_ORDER = [
+  'identity',
+  'welcome',
+  'persona',
+  'past',
+  'speech',
+  'profile',
+  'voice',
+  'raw',
+  'preview',
+  'diff',
+  'publish',
+  'history',
+];
+const CHECK_TABS = new Set(['preview', 'diff', 'publish', 'history']);
+const tabRank = (id: string) => {
+  const at = TAB_ORDER.indexOf(id);
+  return at < 0 ? TAB_ORDER.length : at;
+};
+
 export function characterAdminError(error: unknown): string | null {
   if (error instanceof AdminFormError) return error.message;
   const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
@@ -171,6 +194,8 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
   let protectedRows: Array<{ characterId: string; node: HTMLElement }> = [];
   // The console shows one section of the editor at a time; the one showing is kept across a save of the same role.
   let lastSection: { id: string; section: string } = { id: '', section: '' };
+  // The last tab of EACH character, for as long as the console is open (a reload starts at the first tab).
+  const lastTabOf = new Map<string, string>();
   let paintDirty: (() => void) | null = null;
   // Part 59: the unsaved edits of the open role are also kept in this browser (see ui/edit-keeper.ts).
   let keeper: ReturnType<typeof editKeeper<{ edited: CharacterProfile; base: CharacterProfile }>> | null = null;
@@ -186,6 +211,8 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     if (snap && keptBase) keeper.put({ edited: snap, base: keptBase }, Math.max(editor.changed().length, 1));
   };
   let saveCurrent: (() => Promise<boolean>) | null = null;
+  /** Shows one section of the open role (the console's section bar); null before it is drawn. */
+  let showSection: ((sectionId: string) => void) | null = null;
   let zones: Array<{ paint: () => void }> = [];
   /** The 发布 tab's summary of each slot's 选用 take follows the 声音 tab whenever it reads the slots. */
   let onTakes: ((value: Awaited<ReturnType<CharacterAdminClient['takes']>>) => void) | null = null;
@@ -260,7 +287,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
   const setDirty = () => {
     // Only a real difference counts: an event that leaves every field as it was loaded (an opened draft, a value typed back) is not
     // an unsaved change, so a clean page never asks anything when it is left.
-    if (!editor || editor.changed().length === 0) {
+    if (!editor || (editor.changed().length === 0 && !panelChanged())) {
       if (dirty) {
         dirty = false;
         keeper?.clear();
@@ -313,7 +340,15 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
   }
   const historyViews: { dispose: () => void }[] = [];
   // Part 37b: the open 说话档案 section (its read-only state follows the form's unsaved changes) and the cache of the other roles.
-  const speechPanels: { refresh: () => void; dispose?: () => void }[] = [];
+  // Its edits are edits of the page — they make it dirty and are saved by the one 保存草稿 (`apply`).
+  const speechPanels: {
+    refresh: () => void;
+    dispose?: () => void;
+    changed: () => boolean;
+    apply: <T>(template: T) => Promise<T | null>;
+    saved?: () => void;
+  }[] = [];
+  const panelChanged = () => speechPanels.some((panel) => panel.changed());
   const otherRoles = othersReader(host.api);
   const clearView = () => {
     view++;
@@ -545,6 +580,16 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         host.status(characterAdminError(error) ?? '请核对资料字段。');
         return false;
       }
+      // 说话档案's edits join the form's in the same draft revision (its own checks first: lengths, independence).
+      for (const panel of speechPanels) {
+        const merged: typeof next.template | null = await panel.apply(next.template);
+        if (!merged) {
+          showSection?.('profile');
+          host.status('说话档案还不能保存，请看那一栏的提示。');
+          return false;
+        }
+        next = { ...next, template: merged };
+      }
       const role = next.template.id;
       let saved_ = false;
       await host.run(async () => {
@@ -575,6 +620,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         if (gone()) return;
         dirty = false;
         keeper?.clear();
+        for (const panel of speechPanels) panel.saved?.();
         adminConnection.forget(`workbench-save:${role}`);
         await open(saved.characterId);
         host.status(`草稿 ${saved.revision} 已保存；尚未发布。`);
@@ -808,6 +854,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     }
     if (snapshot) for (const job of snapshot.previews) mergeLive(job);
     const showing: { show: (section: string) => void } = { show: () => {} };
+    showSection = (sectionId) => showing.show(sectionId);
     editor = characterForm(
       body,
       profile,
@@ -875,9 +922,11 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         sections.push({ id: 'diff', label: '资料改动', nodes: changes });
       }
       // Part 24l: 下线 / 重新上线 sits first on the 发布 tab, next to the live version (the owner's buttons; others see the state).
-      const publish = [...made(() => availability(flow, snapshot)), ...made(() => publication(flow, snapshot))];
+      // The owner's 下线 of a live character is in the danger area at the foot, with 放弃草稿 and 删除角色;
+      // 重新上线 (offline) stays first on the tab, and another administrator sees the state there.
       const danger = el('div');
       danger.className = 'wb-danger';
+      const publish = [...made(() => availability(flow, snapshot, danger)), ...made(() => publication(flow, snapshot))];
       if (snapshot.draft) danger.append(discardZone(snapshot));
       // Part 24f: deleting is the owner's alone; for anyone else the danger zone has no 删除角色 at all.
       if (snapshot.published && can('delete'))
@@ -898,9 +947,9 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
             others: otherRoles,
             nameOf: (characterId) => names.get(characterId) ?? '另一个角色',
             canEdit: () => can('edit', target),
-            unsaved: () => dirty,
+            changed: () => setDirty(),
             run: (work) => host.run(work),
-            toast: (text) => host.status(text),
+            toast: (text, tone, action) => (host.toast ? host.toast(text, tone, action) : host.status(text)),
             errorText: characterAdminError,
             disposed: gone,
             reload: () => open(target),
@@ -909,6 +958,13 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         );
         // (id 'profile', not 'speech': the form's own 说话方式 pane already is 'speech')
         sections.push({ id: 'profile', label: '说话档案', nodes: [speechNode] });
+        // 说话方式 edited the same settings; it is merged into 说话档案, so a saved character has no
+        // 说话方式 tab (its fields stay in the form, hidden and unchanged, so the form still reads the whole template).
+        const speechAt = sections.findIndex((section) => section.id === 'speech');
+        if (speechAt >= 0) {
+          for (const node of sections[speechAt]!.nodes) node.hidden = true;
+          sections.splice(speechAt, 1);
+        }
       }
       sections.push({ id: 'publish', label: '发布', nodes: publish });
       // Part 24f: 版本历史 is one more entry of the section bar, after 发布 (and before 预演).
@@ -933,6 +989,21 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       if (section.nodes[0]) section.nodes[0].className = `${section.nodes[0].className} wb-first`.trim();
 
     // ---- the section bar ----
+    // Two groups with a divider — 编辑 (what the draft holds), then 检查与上线 (what checks and ships it).
+    sections.sort((a, b) => tabRank(a.id) - tabRank(b.id));
+    const groupOf = (id: string) => (CHECK_TABS.has(id) ? 'check' : 'edit');
+    const groups = {
+      edit: el('div'),
+      check: el('div'),
+    };
+    for (const [key, group] of Object.entries(groups)) {
+      group.className = `wb-tab-group is-${key}`;
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', key === 'edit' ? '编辑' : '检查与上线');
+    }
+    const divider = el('i');
+    divider.className = 'wb-tab-divider';
+    divider.setAttribute('aria-hidden', 'true');
     const tabs = new Map<string, HTMLElement>(),
       dots = new Map<string, HTMLElement>();
     for (const section of sections) {
@@ -945,10 +1016,13 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       dot.hidden = true;
       dot.setAttribute('aria-hidden', 'true');
       tab.addEventListener('click', () => showing.show(section.id));
-      bar.append(tab);
+      groups[groupOf(section.id)].append(tab);
       tabs.set(section.id, tab);
       dots.set(section.id, dot);
     }
+
+    bar.append(groups.edit);
+    if (groups.check.children.length) bar.append(divider, groups.check);
 
     // ---- the title row: the name alone, a status line, 预演后发布 ----
     const name = profile.presentation.displayName || target || '新角色';
@@ -978,6 +1052,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     let current = '';
     const paint = () => {
       const changed = new Set(editor?.changed() ?? []);
+      if (panelChanged() || (changed.has('speech') && !dots.has('speech'))) changed.add('profile');
       for (const [section, dot] of dots) dot.hidden = !changed.has(section);
       const unsaved = Math.max(changed.size, dirty ? 1 : 0);
       state.textContent = dirty ? unsavedText(unsaved) : snapshot?.draft ? '草稿已保存' : '';
@@ -1005,11 +1080,14 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       host.onSeed?.(target, seed);
     };
     paintDirty = paint;
-    showing.show = (sectionId: string) => {
+    showing.show = (asked: string) => {
+      // Asked for 说话方式 where there is no 说话方式 tab: 说话档案 shows and edits those fields.
+      const sectionId = asked === 'speech' && !tabs.has('speech') && tabs.has('profile') ? 'profile' : asked;
       if (!sections.some((section) => section.id === sectionId)) return;
       const changedSection = current !== sectionId;
       current = sectionId;
       lastSection = { id: target, section: sectionId };
+      if (target) lastTabOf.set(target, sectionId);
       for (const section of sections) {
         const on = section.id === sectionId;
         for (const node of section.nodes) {
@@ -1021,10 +1099,13 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       }
       paint();
     };
+    const remembered = lastTabOf.get(target);
     showing.show(
       lastSection.id === target && sections.some((section) => section.id === lastSection.section)
         ? lastSection.section
-        : sections[0]!.id,
+        : remembered && sections.some((section) => section.id === remembered)
+          ? remembered
+          : sections[0]!.id,
     );
     root.append(card);
     sync();
@@ -1147,11 +1228,36 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       if (gone() || token !== view) return;
       output.replaceChildren();
       // Part 24b-7b: the readable field form of 24f (label, old → new, list items as lines, no ids), never the profile as JSON.
-      const groups: [string, unknown, unknown][] = readableGroups(result.published ?? null, result.draft.profile);
+      // Grouped like the tabs, every field in the words of its editor; a group with no change is folded and says
+      // so, and a 「有改动」 row on top jumps to each changed group.
+      const groups: [string, unknown, unknown][] = tabGroups(result.published ?? null, result.draft.profile);
+      const jump = el('p');
+      jump.className = 'pd-jump';
+      output.append(jump);
+      let changedCount = 0;
       for (const [name, before, after] of groups) {
-        if (JSON.stringify(before) === JSON.stringify(after)) continue;
-        const group = fold(output, name),
+        const same = JSON.stringify(before) === JSON.stringify(after);
+        const group = disclosure(output, name),
           grid = el('div');
+        group.className = `${group.className} pd-group`.trim();
+        group.dataset.group = name;
+        group.open = !same;
+        group.querySelector?.('summary')?.setAttribute('aria-expanded', String(!same));
+        if (same) {
+          const quiet = el('span', '没有改动');
+          quiet.className = 'pd-same';
+          group.querySelector?.('summary .dc-text')?.append(quiet);
+        } else {
+          changedCount++;
+          const go = el('button', name);
+          go.type = 'button';
+          go.className = 'pd-jump-link';
+          go.addEventListener('click', () => {
+            group.open = true;
+            group.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+          });
+          jump.append(go);
+        }
         grid.className = 'pd-grid';
         // A text is compared as it is; anything else line by line in its readable (indented) form.
         const text = (value: unknown) => (value === undefined ? '' : stringify(value));
@@ -1202,7 +1308,8 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
           }
         group.append(grid);
       }
-      if (!output.childElementCount) output.append(el('p', '没有资料差异。'));
+      if (changedCount === 0) jump.textContent = '没有资料差异。';
+      else jump.prepend(el('span', '有改动：'));
       if (!embedded) host.status('静态资料比较完成；这不是付费预演或发布审核证明。');
     };
     // In the console the comparison is simply there when the draft opens; elsewhere it is one explicit click.
@@ -1273,12 +1380,18 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
    * Part 24l: 正式版本 and whether it is on the home page. The owner alone has 下线 / 重新上线 (each asks first, in place); every other
    * administrator sees the state and no button. 下线 removes only the home page entry: chats, memory and every version stay.
    */
-  function availability(parent: HTMLElement, snapshot: CharacterDetail) {
+  function availability(parent: HTMLElement, snapshot: CharacterDetail, danger?: HTMLElement) {
     const live = snapshot.published;
     if (!live) return;
     const target = snapshot.characterId,
       online = snapshot.online !== false,
       name = live.profile.presentation.displayName || target;
+    if (danger && online && host.member()?.role === 'owner') {
+      const item = el('div');
+      item.className = 'wb-danger-item wb-avail-zone';
+      danger.append(item);
+      parent = item;
+    }
     const row = el('div');
     row.className = 'wb-avail';
     row.dataset.state = online ? 'online' : 'offline';
@@ -1347,6 +1460,12 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     label.append(el('span', '已查看且匹配当前草稿的预演'), preview);
     label.hidden = colourOnly;
     section.append(label);
+    // With no matching 预演 there is nothing to choose — the place is 「去预演」, not an empty dropdown.
+    const goPreview = el('button', '去预演');
+    goPreview.type = 'button';
+    goPreview.className = 'admin-secondary wb-go';
+    goPreview.addEventListener('click', () => showSection?.('preview'));
+    section.append(goPreview);
     // Round 2: the reason a disabled 确认发布此版本 gives sits beside the button (one row), not a sentence further up the page.
     const noProof = el('span', '尚无匹配当前草稿的成功预演，不能发布。');
     noProof.className = 'wb-reason';
@@ -1369,6 +1488,8 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         preview.append(none);
       }
       if (keep && previews().some((p) => p.previewId === keep)) preview.value = keep;
+      label.hidden = colourOnly || !previews().length;
+      goPreview.hidden = colourOnly || previews().length > 0 || !embedded;
       noProof.textContent = colourOnly
         ? '只改了主色，不需要预演，可以直接发布。'
         : !previews().length && !pending.has(key)
@@ -1386,6 +1507,27 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     const paintUsed = () => {
       used.replaceChildren();
       if (!clips) return;
+      // The state of the voices is one sentence (and the way to fix it); the line-by-line list is in a fold.
+      const waiting = clips.slots.filter((slot) => slotState(slot) !== 'approved').length;
+      const head = el('p');
+      head.className = 'vc-used-sum';
+      head.dataset.state = waiting ? 'waiting' : 'ok';
+      head.append(
+        el(
+          'span',
+          waiting ? `${clips.slots.length} 条声音里还有 ${waiting} 条没批准` : `${clips.slots.length} 条声音都已批准`,
+        ),
+      );
+      if (waiting && embedded) {
+        const go = el('button', `去声音批准（${waiting}）`);
+        go.type = 'button';
+        go.className = 'admin-secondary wb-go';
+        go.addEventListener('click', () => showSection?.('voice'));
+        head.append(go);
+      }
+      used.append(head);
+      const list = disclosure(used, '逐条查看');
+      list.className = `${list.className} vc-used-list`.trim();
       // plain text: 「label: take name」 (empty when the slot has no 选用 take)
       const row = (label: string, value: string, footer: boolean, state: SlotState) => {
         const line = el('div');
@@ -1397,7 +1539,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         v.className = 'vc-used-name';
         v.dataset.used = footer ? 'footer' : 'line';
         line.append(k, v);
-        used.append(line);
+        list.append(line);
       };
       clips.slots.forEach((slot, index) => {
         const take = slot.takes.find((item) => item.takeId === slot.selectedTakeId);
@@ -1432,6 +1574,8 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     const publishRow = el('div');
     publishRow.className = 'wb-publish-row';
     section.append(publishRow);
+    // The confirmation tick sits beside the button it unlocks.
+    if (ack.parentElement) publishRow.append(ack.parentElement);
     const confirmPublish = button(
       publishRow,
       () => (pending.has(key) ? '按原请求核对发布回执' : '确认发布此版本'),
@@ -1481,7 +1625,12 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
   /** 版本历史 lives in its own module (history/version-history.ts); this only hands it the client and what to do after a restore. */
   function historyPanel(parent: HTMLElement, snapshot: CharacterDetail) {
     if (!snapshot.published) return;
-    const section = fold(parent, '版本历史');
+    // In the console the tab is already called 版本历史 — the table is the tab, not a fold inside it.
+    const section = embedded ? el('section') : fold(parent, '版本历史');
+    if (embedded) {
+      section.className = 'wb-history';
+      parent.append(section);
+    }
     const target = snapshot.characterId;
     const panel = versionHistory(section, {
       api: host.api,

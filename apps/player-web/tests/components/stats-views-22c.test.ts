@@ -109,13 +109,15 @@ test('消耗表: the month is in USD with the RMB figure (the rate is its toolti
       .querySelectorAll('.ot-row')
       .map((r) => r.querySelectorAll('.ot-cell').map((c) => c.textContent));
   const models = grid('消耗表（按模型合计）');
+  // Providers are named as the rest of the console names them (Fish, DeepSeek), and 账本扣 reads
+  // 「实际扣费」. Same rows, same amounts.
   assert.deepEqual(
     models.map((r) => r[0]),
-    ['fish / drama-3 / 语音', 'deepseek / deepseek-v4-flash / 草稿'],
+    ['Fish / drama-3 / 语音', 'DeepSeek / deepseek-v4-flash / 草稿'],
   );
-  assert.ok(models[0]![6]!.startsWith('$0.05') && models[0]![6]!.includes('账本扣 $0.090 000'));
+  assert.ok(models[0]![6]!.startsWith('$0.05') && models[0]![6]!.includes('实际扣费 $0.090 000'));
   assert.ok(
-    models[1]![6]!.startsWith('$0.00') && !models[1]![6]!.includes('账本扣'),
+    models[1]![6]!.startsWith('$0.00') && !models[1]![6]!.includes('实际扣费'),
     'a day before 22c has no ledger amount',
   );
   const days = grid('消耗表（按天明细）');

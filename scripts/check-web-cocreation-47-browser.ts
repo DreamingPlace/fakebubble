@@ -355,6 +355,8 @@ try {
     'admin: a 一天 part has no 加入说话档案 (it goes to 一天的安排 of the 草稿)',
   );
   if (shots) await admin.screenshot({ path: join(shots, 'cocreation-47-admin-inbox-1440.png'), fullPage: true });
+  // 加入草稿 sits behind the answer's ⋯; open it first.
+  await admin.locator('.cc-answer[data-ordinal="0"] .cc-more').click();
   await admin.locator('.cc-answer[data-ordinal="0"] .cc-adopt-open').click();
   await admin.locator('.cc-draft-box textarea').first().waitFor({ timeout: 8000 });
   await quietWait(admin, 500);
@@ -380,6 +382,9 @@ try {
     'admin: the 正式版本 has no 一天的安排',
   );
   // the second part, then 说话档案
+  // (as above, for the second part: 加入草稿 is behind the ⋯ row, and the inbox keeps an opened ⋯ row open)
+  if (!(await admin.locator('.cc-answer[data-ordinal="1"] .cc-adopt-open').isVisible()))
+    await admin.locator('.cc-answer[data-ordinal="1"] .cc-more').click();
   await admin.locator('.cc-answer[data-ordinal="1"] .cc-adopt-open').click();
   await admin.locator('.cc-draft-box textarea').first().waitFor({ timeout: 8000 });
   await quietWait(admin, 500);
@@ -396,6 +401,8 @@ try {
   await admin.reload();
   await admin.locator('.wb-tab', { hasText: '说话档案' }).waitFor({ timeout: 20_000 });
   await admin.locator('.wb-tab', { hasText: '说话档案' }).click();
+  // 一天的安排 is a fold of 说话档案, saved with the page's one 保存草稿 (no section save).
+  await admin.locator('[data-sp="daily-fold"] > summary').click();
   await admin.locator('.sp-daily').waitFor({ timeout: 10_000 });
   await quietWait(admin, 600);
   check((await admin.locator('.sp-daily textarea').count()) === 6, 'admin: 说话档案 shows the six parts of 一天的安排');
@@ -407,10 +414,18 @@ try {
   const noon = admin.locator('.sp-daily textarea[data-part="noon"]');
   await noon.fill('好'.repeat(301));
   await quietWait(admin, 200);
-  check(await admin.locator('[data-sp="save-daily"]').isDisabled(), 'admin: over 300 characters: save is off');
+  // 保存草稿 refuses (and says why) instead of a disabled section save.
+  const saveDraft = admin.getByRole('button', { name: '保存草稿', exact: true });
+  await saveDraft.click();
+  await quietWait(admin, 600);
+  check(
+    /太长/.test((await admin.locator('.sp-error').textContent()) ?? '') &&
+      (await admin.locator('.sp-daily .sp-count.is-over').count()) === 1,
+    'admin: over 300 characters: 保存草稿 does not save it',
+  );
   await noon.fill('午饭一定要吃热的');
   await quietWait(admin, 200);
-  await admin.locator('[data-sp="save-daily"]').click();
+  await saveDraft.click();
   await admin.waitForFunction(() => !!document.querySelector('.sp-daily textarea[data-part="noon"]'), undefined, {
     timeout: 10_000,
   });

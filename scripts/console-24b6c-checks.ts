@@ -97,6 +97,19 @@ export async function run24b6cChecks(ctx: Ctx) {
     // ============================== A. 管理员与权限: the options when adding ==============================
     await open('members');
     await sideways(`管理员与权限 ${at}`);
+    // The list comes first and the add form is folded under 新管理员 below it.
+    // Closed, the open person's 保存权限 is the one solid button; opening the form closes the person.
+    check(
+      (await page.locator('#admin-member-issue').isHidden()) &&
+        (await page.locator('#admin-member-new').getAttribute('aria-expanded')) === 'false',
+      `管理员与权限 ${at}: the add form is not folded at first`,
+    );
+    check(
+      (await solid('members')) <= 1,
+      `管理员与权限 ${at}: ${await solid('members')} solid primary buttons with the form folded`,
+    );
+    await page.locator('#admin-member-new').click();
+    await wait(400);
     const grid = await page.locator('#admin-new-grid input[data-permission]').count();
     check(grid >= 15, `管理员与权限 ${at}: the add bar's grid shows ${grid} items`);
     // The presets sit above the grid, and the grid is directly under the name field.
@@ -302,7 +315,8 @@ export async function run24b6cChecks(ctx: Ctx) {
     const text1 = `单条 ${width} 你好`;
     await input.fill(text1);
     const idle = ((await send.innerText()) as string).replace(/\s+/g, ' ');
-    check(idle === '预演 1 条 · 2 次付费调用', `预演 ${at}: the idle button reads "${idle}"`);
+    // The send button says 发送 (预演 is the tab's name).
+    check(idle === '发送 1 条 · 2 次付费调用', `预演 ${at}: the idle button reads "${idle}"`);
     const startedBefore = calls(/review-start/).length;
     await send.click();
     await wait(400);
@@ -706,6 +720,8 @@ export async function run24b6cChecks(ctx: Ctx) {
     );
 
     // 审核对比 asks on its own button (and starts nothing on the first click).
+    // 审核对比 compares the review models, so it is a section of 模型与价格, not of 预演.
+    await open('models');
     await page.locator('.pw-review-section summary').click();
     await page
       .waitForFunction(
@@ -722,8 +738,8 @@ export async function run24b6cChecks(ctx: Ctx) {
       `预演 ${at}: 审核对比's first click started something or did not ask`,
     );
     check(
-      (await solid('characters')) === 1,
-      `预演 ${at}: ${await solid('characters')} solid primary buttons with 审核对比 open`,
+      (await solid('models')) <= 1,
+      `预演 ${at}: ${await solid('models')} solid primary buttons with 审核对比 open`,
     );
     await shot(`preview-review-${width}`);
     await page.locator('[data-pw-cancel="review-compare"]').click();

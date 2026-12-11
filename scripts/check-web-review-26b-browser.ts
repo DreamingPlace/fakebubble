@@ -389,10 +389,10 @@ try {
   assert.equal(live(), PRO);
 
   // =============== 3. 审核对比 in 预演 ===============
+  // 审核对比 compares the review models, so it is a section of 模型与价格 (under 审核模型), not of a
+  // character's 预演. Who may read or start it is unchanged.
   const openPreview = async (who: typeof owner) => {
-    const p = await pageOf(who, `characters/${ID}`, '.wb-card .wb-tab');
-    await p.locator('.wb-card .wb-tab', { hasText: '预演' }).click();
-    await p.locator('.pw-review-section summary').first().waitFor({ timeout: 20_000 });
+    const p = await pageOf(who, 'models', '.pw-review-section summary');
     return p;
   };
   const cmp = await openPreview(owner);
@@ -542,7 +542,7 @@ try {
     0,
     'nothing is left held',
   );
-  assert.equal(await noOverflow(cmp), true, 'no sideways scroll on 预演');
+  assert.equal(await noOverflow(cmp), true, 'no sideways scroll on 模型与价格 with 审核对比 open');
 
   // the same page for someone who may only preview one character: it reads, it does not start or mark
   const lim = await openPreview(scoped);

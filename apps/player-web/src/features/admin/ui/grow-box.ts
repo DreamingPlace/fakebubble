@@ -3,7 +3,8 @@
  *   'one'  — ONE sentence (欢迎词, 一句话描述, 情境, 玩家说 …): starts at one line, grows as the text wraps, never shows an empty
  *            second line, no resize handle. A line break cannot be typed or pasted (a sentence has none) unless `multiline`.
  *   'para' — a paragraph (人设, 经历 text, JSON): starts at four lines and grows with the text.
- * The height is always the text's own (scrollHeight), so nothing inside the box is cut and nothing is left empty. It follows the box's
+ * The height is the text's own (scrollHeight) up to 10 lines (rule T), then the box scrolls inside itself, so nothing is cut
+ * and nothing is left empty. It follows the box's
  * width too (a ResizeObserver): a box that was hidden (another tab) fits the moment it is shown. CSS: `.gb` in the admin shell.
  */
 export type GrowKind = 'one' | 'para';
@@ -13,13 +14,26 @@ type Options = { multiline?: boolean };
 const frame = (work: () => void) =>
   typeof requestAnimationFrame === 'function' ? requestAnimationFrame(work) : setTimeout(work, 0);
 
-/** Fits the box to its text now. Skipped while the box has no width (hidden): the observer fits it when it appears. */
+/** A box grows with its text up to this many visible lines, then scrolls inside itself. */
+export const GROW_MAX_LINES = 10;
+
+/**
+ * Fits the box to its text now, up to `GROW_MAX_LINES` lines: past that the box keeps its height and scrolls inside itself (a visible
+ * scrollbar; the page does not jump). Skipped while the box has no width (hidden): the observer fits it when it appears.
+ */
 export function fitBox(node: HTMLTextAreaElement) {
   if (!node.style || !node.clientWidth) return;
   node.style.height = 'auto';
   const cs = typeof getComputedStyle === 'function' ? getComputedStyle(node) : null;
-  const border = cs ? parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) : 0;
-  node.style.height = `${node.scrollHeight + (Number.isFinite(border) ? border : 0)}px`;
+  const num = (v: string | undefined) => (Number.isFinite(parseFloat(v ?? '')) ? parseFloat(v!) : 0);
+  const border = cs ? num(cs.borderTopWidth) + num(cs.borderBottomWidth) : 0;
+  const padding = cs ? num(cs.paddingTop) + num(cs.paddingBottom) : 0;
+  const line = cs ? num(cs.lineHeight) || num(cs.fontSize) * 1.5 : 0;
+  const cap = line ? Math.round(line * GROW_MAX_LINES + padding + border) : Number.POSITIVE_INFINITY;
+  const want = node.scrollHeight + border;
+  if (Number.isFinite(cap)) node.style.maxHeight = `${cap}px`;
+  node.style.height = `${Math.min(want, cap)}px`;
+  node.style.overflowY = want > cap + 1 ? 'auto' : 'hidden';
 }
 
 export function growBox<T extends HTMLTextAreaElement>(node: T, kind: GrowKind, options: Options = {}): T {

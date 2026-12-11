@@ -15,7 +15,6 @@ import { systemView } from './system-view.ts';
 import { costsView } from './costs-view.ts';
 import { modelsView } from './models-view.ts';
 import { dateTimeText } from './system-format.ts';
-import { confirmDialog } from './ui/confirm-dialog.ts';
 import { inlineConfirm } from './ui/inline-confirm.ts';
 import { rolePicker } from './shell/role-picker.ts';
 import { wordmarkSvg } from '../brand/wordmark.ts';
@@ -52,6 +51,7 @@ import type {
   CocreationWordingsClient,
 } from '../../services/cocreation-admin-api.ts';
 import { browserDownload, inviteTiersView } from './invite-tiers-view.ts';
+import { reviewCompareSection } from './preview/review-compare-view.ts';
 import { bindTip } from './ui/tooltip.ts';
 import { ICON_PATHS, iconTool } from './ui/icon-tool.ts';
 import { h } from '../cocreation/h.ts';
@@ -132,6 +132,7 @@ type Port = Pick<
   /** 总览's chart, 消耗表 by user type and 玩家统计's chat users (Part 22d / 24b-1): the owner or stats.read. Optional like the rest. */
   chart?: AccountAdminApi['chart'];
   spendByType?: AccountAdminApi['spendByType'];
+  spendRecent?: AccountAdminApi['spendRecent'];
   /** 邀请与额度 (the owner, or an administrator holding invites.manage). Optional: a page without them shows nothing on that page. */
   inviteBatches?: AccountAdminApi['inviteBatches'];
   inviteBatchDetail?: AccountAdminApi['inviteBatchDetail'];
@@ -293,11 +294,12 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     <section data-panel="memes" hidden><div id="admin-memes"></div></section>
     <section data-panel="cocreation" hidden><div id="admin-cocreation"></div></section>
     <section data-panel="members" hidden><div class="page-head"><h2>管理员与权限</h2><div class="page-head-actions" id="admin-members-head"></div></div>
-      <form id="admin-member-issue" class="mb-add"><label class="mb-field mb-name-field" for="admin-member-label"><span>新管理员备注</span><input id="admin-member-label" maxlength="80" placeholder="例：共创写手 · 小雨" required></label>
+      <div id="admin-members-table" class="members-table-card"></div><div id="admin-members-list" class="members-list"></div>
+      <div class="mb-new"><button id="admin-member-new" type="button" aria-controls="admin-member-issue">新管理员</button>
+      <form id="admin-member-issue" class="mb-add" hidden><label class="mb-field mb-name-field" for="admin-member-label"><span>新管理员备注</span><input id="admin-member-label" maxlength="80" placeholder="共创写手 · 小雨" data-one-line="name" required></label>
         <div class="mb-field mb-preset-field" role="group" aria-labelledby="admin-new-permissions-label"><span id="admin-new-permissions-label">权限预设</span><span id="admin-new-permissions" class="mb-presets"></span></div>
         <div id="admin-new-grid" class="mb-grid mb-new-grid"></div>
-        <div class="mb-issue"><button class="admin-primary" type="submit">签发凭据 · 0 项</button><span id="admin-issue-reason" class="mb-reason" aria-live="polite"></span></div></form>
-      <div id="admin-members-table" class="members-table-card"></div><div id="admin-members-list" class="members-list"></div>
+        <div class="mb-issue"><button class="admin-primary" type="submit">签发凭据 · 0 项</button><span id="admin-issue-reason" class="mb-reason" aria-live="polite"></span></div></form></div>
     </section>
     <section data-panel="overview" hidden><div id="admin-overview"></div></section>
     <section data-panel="points" hidden><div id="admin-points"></div></section>
@@ -874,6 +876,10 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     status: (text: string) => {
       if (!disposed) status.textContent = text;
     },
+    // 说话档案's 删除 / 移到 say so with 撤销 (the console's toasts, made further down)
+    toast: (text: string, tone?: 'ok' | 'info' | 'warn' | 'danger', action?: { label: string; run: () => void }) => {
+      if (!disposed) toasts.show(text, tone ?? 'info', action);
+    },
     disposed: () => disposed,
   };
   // 角色工作台: a row of role pills, then the editor (one section at a time) and the paid 预演 beside it (under it on a narrow window);
@@ -1203,6 +1209,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
   const costs = costsView(q('#admin-costs'), {
     load: (range) => (port.costs ? port.costs(range) : unavailable()),
     spend: port.spendByType ? (range) => port.spendByType!(range) : undefined,
+    spendRecent: port.spendRecent ? (range) => port.spendRecent!(range) : undefined,
     makeExport,
     run,
     disposed: () => disposed,
@@ -1256,7 +1263,22 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     newRequestId: () => globalThis.crypto.randomUUID(),
     disposed: () => disposed,
   });
+  // 审核对比 compares review models, not a character, so it is a section of 模型与价格.
+  const compare = port.previews?.reviewCompare
+    ? reviewCompareSection({
+        api: port.previews.reviewCompare,
+        canStart: () =>
+          session?.member.role === 'owner' ||
+          (!!session && hasCharacterPermission(session.member.permissions, 'preview', '*')),
+        run,
+        toast: (text, tone) => toasts.show(text, tone ?? 'info'),
+        disposed: () => disposed,
+        modalParent: () => q('main'),
+        download: browserDownload,
+      })
+    : null;
   const models = modelsView(q('#admin-models'), {
+    ...(compare ? { compare: compare.node } : {}),
     load: () => (port.modelSettings ? port.modelSettings() : Promise.reject(new Error('ADMIN_MODELS_UNAVAILABLE'))),
     save: (input) =>
       port.saveModelSettings ? port.saveModelSettings(input) : Promise.reject(new Error('ADMIN_MODELS_UNAVAILABLE')),
@@ -1319,6 +1341,8 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     reasonHost: q('#admin-issue-reason'),
     table: q('#admin-members-table'),
     list: q('#admin-members-list'),
+    newButton: q('#admin-member-new'),
+    form: q('#admin-member-issue'),
     shown: (item) =>
       (!!port.cocreation || !item.startsWith('cocreation.')) &&
       (session?.features?.chatReview === true || !item.startsWith('conversations.')),
@@ -1662,6 +1686,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     session = null;
     workbench?.dispose();
     previewBench?.dispose();
+    compare?.dispose();
     profileImporter?.dispose();
     castPage.dispose();
     toasts.dispose();

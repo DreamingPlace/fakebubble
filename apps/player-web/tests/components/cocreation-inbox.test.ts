@@ -871,9 +871,11 @@ test('an adopted note has 加入草稿 disabled and cannot be adopted twice; 取
   await saveDraft(f);
   assert.equal(callsOf(f, 'adopt').length, 1);
   const addButton = () => f.answer(1).querySelector('.cc-adopt-open')!;
-  assert.equal(addButton().disabled, true, '加入草稿 is disabled once the note is adopted');
+  // A handled answer shows only what was done and its undo, so 加入草稿 is absent (not just
+  // disabled) once the note is adopted; when it is there it must be disabled.
+  assert.ok(addButton() === null || addButton().disabled, '加入草稿 is unavailable once the note is adopted');
   const before = box(f).value;
-  addButton().click();
+  addButton()?.click();
   await flush();
   assert.equal(box(f).value, before, 'a click on the disabled button puts nothing in');
   assert.equal(callsOf(f, 'adopt').length, 1, 'never a second adoption');
@@ -903,8 +905,9 @@ test('a pair note that is added to 关系与故事 has that button disabled too,
   story().click();
   await flush();
   assert.equal(callsOf(f, 'addToCastStory').length, 1);
-  assert.equal(story().disabled, true, '加入关系与故事 is disabled once the story is in the cast draft');
-  story().click();
+  // The handled answer does not show the button; when it is there it must be disabled.
+  assert.ok(story() === null || story().disabled, '加入关系与故事 is unavailable once the story is in the cast draft');
+  story()?.click();
   await flush();
   assert.equal(callsOf(f, 'addToCastStory').length, 1, 'never added twice');
   f.answer(0).querySelector('.cc-unadopt')!.click();

@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { quietWait, watchRequests } from './console-quiet.ts';
+import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } from './rehearsal-picker-ui.ts';
 
 /**
  * Part 37a-3 in a REAL browser, on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider and judge. At 1440×900
@@ -60,34 +61,38 @@ try {
     await page.reload();
     await page.getByText('预演', { exact: true }).first().click();
     if (width >= 1280) {
-      await page.locator('.pw-split .pw-half-rehearsal .rh-rail .rh-pick').first().waitFor({ timeout: 20_000 });
+      // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+      await page.locator(`.pw-split .pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
       await wait(1000);
     } else {
       await page.locator('[data-pw-rehearsal]').waitFor({ timeout: 20_000 });
       await wait(1000);
       await page.locator('[data-pw-rehearsal]').click();
     }
-    await page.locator('.rh-rail .rh-pick').first().waitFor({ timeout: 10_000 });
+    // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+    await page.locator(`${REHEARSAL_READY}`).first().waitFor({ timeout: 10_000 });
     await wait(700);
-    await page.locator('.rh-rail .rh-pick', { hasText: '日常闲聊' }).click();
+    await pickRehearsal(page, '日常闲聊');
     const v8 = page.locator('.rh-toggle[data-model="deepseek-v8"]');
     if ((await v8.getAttribute('aria-pressed')) !== 'true') await v8.click();
     await wait(800);
-    const styleToggle = page.locator('.rh-toggle', { hasText: '评估说话方式' });
-    check((await styleToggle.getAttribute('aria-pressed')) === 'false', `${at}: 评估说话方式 is off at first`);
+    // 评估说话方式 is a checkbox (its label carries the tip), not a toggle button.
+    const styleToggle = page.locator('.rh-opts label.rh-opt', { hasText: '评估说话方式' });
+    const styleBox = styleToggle.locator('input[data-opt="style"]');
+    check(!(await styleBox.isChecked()), `${at}: 评估说话方式 is off at first`);
     const send = page.locator('[data-pw-send="rehearsal"]');
     await send.waitFor();
     check(/32 次调用/.test((await send.textContent()) as string), `${at}: off, the button names 32 calls`);
     await page.mouse.move(5, 5);
     await shot(`style-setup-off-${at}`);
-    await styleToggle.click();
+    await styleBox.click();
     await page.waitForFunction(
       () => /34 次调用/.test(document.querySelector('[data-pw-send="rehearsal"]')?.textContent ?? ''),
       null,
       { timeout: 15_000 },
     );
-    check((await styleToggle.getAttribute('aria-pressed')) === 'true', `${at}: the toggle reads as pressed`);
-    await styleToggle.hover();
+    check(await styleBox.isChecked(), `${at}: the checkbox reads as ticked`);
+    await styleToggle.locator('span').first().hover();
     await wait(500);
     await shot(`style-setup-on-${at}`);
     await page.mouse.move(5, 5);

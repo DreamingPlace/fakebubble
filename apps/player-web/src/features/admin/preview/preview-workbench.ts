@@ -43,7 +43,6 @@ import { downloadText, exportName, runToCsv, runToJson } from './export.ts';
 import { previewPoller, type PollerHost } from './poller.ts';
 import { disclosureButton, disclosureDetails } from '../ui/disclosure.ts';
 import { growBox } from '../ui/grow-box.ts';
-import { reviewCompareView } from './review-compare-view.ts';
 import { rehearsalView } from '../rehearsal/rehearsal-view.ts';
 import { STAGE_LABEL, isFinished, progressText, stageOf, type Stage } from './stage.ts';
 import type { MakeExport } from '../export/export-dialog.ts';
@@ -78,7 +77,13 @@ export type PreviewWorkbenchHost = {
   owner?: Pick<OwnerAdminClient, 'deletePreviews' | 'deleteRehearsals'>;
   confirm?: ConfirmInPlace;
   /** Part 37b: ⭐ on a 多轮预演 line (the 说话档案 adopt box). */
-  adopt?: (input: { characterId: string; player: string; reply: string }) => void;
+  adopt?: (input: {
+    characterId: string;
+    player: string;
+    reply: string;
+    anchor?: HTMLElement | null;
+    opener?: HTMLElement | null;
+  }) => void;
   /** Part 57: 多轮预演's 导出 button. */
   makeExport?: MakeExport;
 };
@@ -220,24 +225,22 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     attrs: { role: 'region', 'aria-label': '预演结果', 'aria-live': 'polite' },
   });
   const empty = h('p', { class: 'pw-empty', text: '还没有预演。' });
-  // Part 26b: 审核对比 (V4 Pro against V4.1 Flash) is a section of 预演; it loads when it is opened.
-  const reviewApi = host.api.reviewCompare;
-  const reviewHost = h('div', { class: 'pw-review-compare' });
-  const reviewSection = reviewApi
-    ? h('details', { class: 'pw-review-section', attrs: { 'data-section': 'review-compare' } })
-    : null;
-  if (reviewSection) {
-    disclosureDetails(reviewSection, '审核对比（V4 Pro / V4.1 Flash）');
-    reviewSection.append(reviewHost);
-  }
+  // 审核对比 compares the review models, not this character, so it lives on 模型与价格 (reviewCompareSection).
   // Part 35: 多轮预演 opens its own wide panel (a script on up to three models, side by side).
   const rehearsalApi = host.api.rehearsal;
-  // Part 31b: on a desktop (>= 1280) the 预演 tab is two halves, 单次预演 and 多轮预演 side by side; below that 多轮预演 is the wide panel
-  const splitQuery = typeof matchMedia === 'function' ? matchMedia('(min-width: 1280px)') : null;
-  const split = !!rehearsalApi && splitQuery?.matches === true;
+  // The 预演 tab is two halves, 单次预演 and 多轮预演, side by side. At every width the console supports
+  // (there is no drawer at any width), and each half has its title.
+  const split = !!rehearsalApi;
   const rehearsalHalf = split
-    ? h('section', { class: 'pw-half pw-half-rehearsal', attrs: { 'aria-label': '多轮预演' } })
+    ? h(
+        'section',
+        { class: 'pw-half pw-half-rehearsal', attrs: { 'aria-label': '多轮预演' } },
+        h('h3', { class: 'pw-half-title', text: '多轮预演' }),
+      )
     : null;
+  // The tab's one 整理预演 (owner): with both halves it works on the single previews and the 多轮预演 runs alike.
+  let tabManage: { sync(): void } | null = null;
+  const REHEARSAL_KEY = 'rh:';
   const rehearsal = rehearsalApi
     ? rehearsalView({
         api: rehearsalApi,
@@ -253,13 +256,10 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
         run: host.run,
         toast: host.toast,
         disposed: () => disposed || host.disposed(),
-        modalParent: host.modalParent,
         ...(host.adopt ? { adopt: host.adopt } : {}),
         ...(host.makeExport ? { makeExport: host.makeExport } : {}),
-        ...(rehearsalHalf ? { inline: rehearsalHalf } : {}),
-        ...(host.owner && host.confirm
-          ? { owner: host.owner, confirm: host.confirm, isOwner: () => host.member()?.role === 'owner' }
-          : {}),
+        inline: rehearsalHalf!,
+        synced: () => tabManage?.sync(),
         ...(host.newId ? { newId: host.newId } : {}),
         ...(host.poll?.setTimer || host.poll?.clearTimer
           ? {
@@ -271,30 +271,23 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
           : {}),
       })
     : null;
-  const rehearsalOpen =
-    rehearsalApi && !split
-      ? h('button', {
-          class: 'admin-secondary pw-rehearse',
-          text: '多轮预演',
-          attrs: { type: 'button', 'data-pw-rehearsal': '' },
-        })
-      : null;
-  rehearsalOpen?.addEventListener('click', () => rehearsal?.open());
-  // Part 31: the owner's 整理预演 bar (only when the host can delete; for anyone else the page is exactly as before).
+  // The owner's 整理预演 bar (only when the host can delete; for anyone else the page is exactly as before). With both halves it
+  // sits on the tab's own row above them, once.
   const manageHost = host.owner && host.confirm ? h('div', { class: 'pw-manage' }) : null;
   const page = h(
     'div',
     { class: rehearsalHalf ? 'pw pw-half' : 'pw' },
+    ...(rehearsalHalf ? [h('h3', { class: 'pw-half-title', text: '单次预演' })] : []),
     settingsHost,
     composeHost,
-    rehearsalOpen,
     compareHost,
-    manageHost,
+    ...(rehearsalHalf ? [] : [manageHost]),
     feed,
     empty,
-    reviewSection,
   );
+  const tools = rehearsalHalf && manageHost ? h('div', { class: 'pw-tools' }, manageHost) : null;
   const splitBox = rehearsalHalf ? h('div', { class: 'pw-split' }, page, rehearsalHalf) : null;
+  if (tools) root.append(tools);
   root.append(splitBox ?? page);
   // Part 40: the two halves fill the height from where the split starts to the bottom of the window and scroll on their own
   // (the CSS takes this one number); measured once drawn and again when the window changes.
@@ -328,30 +321,6 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
       splitObserver.observe(document.body);
     }
   }
-  const reviewCompare = reviewApi
-    ? reviewCompareView(reviewHost, {
-        api: reviewApi,
-        canStart: () => {
-          const m = host.member();
-          return !!m && (m.role === 'owner' || hasCharacterPermission(m.permissions, 'preview', '*'));
-        },
-        run: host.run,
-        toast: host.toast,
-        disposed: () => disposed || host.disposed(),
-        modalParent: host.modalParent,
-        ...(host.newId ? { newId: host.newId } : {}),
-        ...(host.download ? { download: host.download } : {}),
-        ...(host.poll ? { poll: host.poll } : {}),
-      })
-    : null;
-  let reviewOpened = false;
-  reviewSection?.addEventListener('toggle', () => {
-    if ((reviewSection as HTMLDetailsElement).open && !reviewOpened) {
-      reviewOpened = true;
-      void reviewCompare?.open();
-    }
-  });
-
   // ---- settings: one summary line, the controls under it ----------------------------------------------------------
   let pendingRun: { sig: string; body: Parameters<PreviewAdminClient['startRun']>[1] } | null = null;
   let pendingSingle: { sig: string; body: Parameters<PreviewAdminClient['startSingle']>[1] } | null = null;
@@ -457,7 +426,13 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     { multiline: true },
   );
   const label = h('input', {
-    attrs: { type: 'text', maxlength: '60', placeholder: '运行备注（可选）', 'aria-label': '运行备注' },
+    attrs: {
+      type: 'text',
+      maxlength: '60',
+      placeholder: '运行备注（可选）',
+      'aria-label': '运行备注',
+      'data-one-line': 'name',
+    },
   });
   const lines = () =>
     input.value
@@ -501,8 +476,8 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   };
   const idleLabel = () => {
     const p = plan();
-    if (!p) return '预演';
-    if (p.kind === 'single') return `预演 1 条 · ${p.calls} 次付费调用`;
+    if (!p) return '发送';
+    if (p.kind === 'single') return `发送 1 条 · ${p.calls} 次付费调用`;
     if (p.kind === 'run') return `运行 ${p.n} 条 · ${p.calls} 次付费调用`;
     return `运行评测集「${p.set!.name}」v${p.set!.version} · ${p.calls} 次付费调用`;
   };
@@ -1531,7 +1506,15 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   const manage =
     manageHost && host.owner && host.confirm
       ? previewManage(manageHost, {
-          remove: async (runIds, previewIds) => (await host.owner!.deletePreviews({ runIds, previewIds })).previews,
+          remove: async (runIds, previewIds) => {
+            const mine = runIds.filter((k) => !k.startsWith(REHEARSAL_KEY));
+            const theirs = runIds.filter((k) => k.startsWith(REHEARSAL_KEY)).map((k) => k.slice(REHEARSAL_KEY.length));
+            let n = 0;
+            if (mine.length || previewIds.length)
+              n += (await host.owner!.deletePreviews({ runIds: mine, previewIds })).previews;
+            if (theirs.length) n += (await host.owner!.deleteRehearsals(theirs)).runs;
+            return n;
+          },
           confirm: host.confirm,
           run: host.run,
           toast: host.toast,
@@ -1539,8 +1522,11 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
           isOwner: () => host.member()?.role === 'owner',
           reload: async () => {
             if (id) await openCharacter(id);
+            await rehearsal?.reload();
           },
           targets: () => [
+            // the 多轮预演 runs (their keys carry a prefix, so the delete goes to the right place)
+            ...(rehearsal?.targets() ?? []).map((t) => ({ ...t, key: `${REHEARSAL_KEY}${t.key}` })),
             ...runs.flatMap((r) => {
               const entry = runEntries.get(r.runId);
               return entry
@@ -1574,6 +1560,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
           ],
         })
       : null;
+  tabManage = manage;
 
   // ---- lifecycle --------------------------------------------------------------------------------------------------
   const reset = () => {
@@ -1691,7 +1678,6 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
       send.dispose();
       for (const bar of listeners.splice(0)) bar.dispose();
       editor.dispose();
-      reviewCompare?.dispose();
       rehearsal?.dispose();
     },
     /** Test seam: the poller's state. */

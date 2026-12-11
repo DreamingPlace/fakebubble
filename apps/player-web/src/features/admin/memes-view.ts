@@ -74,7 +74,8 @@ export function memesView(root: HTMLElement, deps: Deps) {
   const stateOption = (value: MemeState, text: string) => h('option', { text, attrs: { value } });
   const fillStates = () =>
     stateSelect.replaceChildren(
-      stateOption('all', '全部'),
+      // (the filters show no labels above them: each menu's first choice names it)
+      stateOption('all', '全部状态'),
       stateOption('on', '已开启'),
       stateOption('off', '已关闭'),
       stateOption('default-off', view ? `默认关闭（${count(view.defaultOff)}）` : '默认关闭'),
@@ -140,7 +141,8 @@ export function memesView(root: HTMLElement, deps: Deps) {
     {
       key: 'meaning',
       label: '释义',
-      render: (row: MemeEntryView) => h('span', { class: 'mm-meaning', text: row.meaning }),
+      // Two lines at most, so every row is one height; the whole meaning is on hover and in 编辑
+      render: (row: MemeEntryView) => hoverValue(h('span', { class: 'mm-meaning', text: row.meaning }), row.meaning),
     },
     {
       key: 'year',
@@ -152,8 +154,22 @@ export function memesView(root: HTMLElement, deps: Deps) {
     {
       key: 'tags',
       label: '标签',
-      render: (row: MemeEntryView) =>
-        h('span', { class: 'mm-tags' }, ...row.tags.map((t) => h('span', { class: 'mm-tag', text: t }))),
+      // The first two tags on one line and 「+n」 for the rest (all of them on hover; screen readers read them all)
+      render: (row: MemeEntryView) => {
+        const shown = row.tags.slice(0, 2);
+        const rest = row.tags.slice(2);
+        const cell = h('span', { class: 'mm-tags' }, ...shown.map((t) => h('span', { class: 'mm-tag', text: t })));
+        if (rest.length)
+          cell.append(
+            hoverValue(
+              h('span', { class: 'mm-tag mm-tag-more', text: `+${rest.length}`, attrs: { 'aria-hidden': 'true' } }),
+              row.tags.join('、'),
+            ),
+            // The rest stay tags (dictionary data), only clipped out of sight for screen readers.
+            h('span', { class: 'sr-only' }, ...rest.map((t) => h('span', { class: 'mm-tag', text: ` ${t}` }))),
+          );
+        return cell;
+      },
     },
     {
       key: 'category',
@@ -167,7 +183,7 @@ export function memesView(root: HTMLElement, deps: Deps) {
         h('span', { class: `mm-source mm-source-${row.source}`, text: sourceLabel(row.source) }),
     },
   ];
-  const actionButton = (text: string, tip: string, danger: boolean, run: () => void) => {
+  const actionButton = (text: string, tip: string, danger: boolean, run: (button: HTMLButtonElement) => void) => {
     const button = h('button', {
       class: danger ? 'admin-secondary mm-danger' : 'admin-secondary',
       text,
@@ -175,7 +191,7 @@ export function memesView(root: HTMLElement, deps: Deps) {
     });
     button.disabled = !deps.canEdit();
     hoverValue(button, tip);
-    button.addEventListener('click', run);
+    button.addEventListener('click', () => run(button));
     return button;
   };
   const libraryTable = dataTable<MemeEntryView>({
@@ -189,7 +205,9 @@ export function memesView(root: HTMLElement, deps: Deps) {
           h(
             'span',
             { class: 'mm-row-actions' },
-            actionButton('编辑', '改释义和分类', false, () => entries.openEdit(row)),
+            actionButton('编辑', '改释义和分类', false, (button) =>
+              entries.openEdit(row, button.closest<HTMLElement>('tr'), button),
+            ),
             actionButton(
               '删除',
               row.source === 'builtin' ? '移到已删除，可以恢复' : '永久删除你自己加的词',
@@ -254,10 +272,11 @@ export function memesView(root: HTMLElement, deps: Deps) {
     },
   });
 
-  // ---- the drawers --------------------------------------------------------------------------------------------------------------
-  // (the drawers live in their own host: the page's `replaceChildren` below would otherwise wipe them)
-  const drawerHost = h('div', { class: 'mm-drawers' });
-  const entries = entryDrawer(drawerHost, deps, {
+  // ---- the inline panels (§15: no drawers) ---------------------------------------------------------------------------
+  // 添加词条 opens above the list, 编辑 under its row, 上传导入 under the page title.
+  const addHost = h('div', { class: 'mm-add-host' });
+  const importHost = h('div', { class: 'mm-import-host' });
+  const entries = entryDrawer(addHost, deps, {
     onSaved: async (message, key) => {
       query = key;
       state = 'all';
@@ -276,15 +295,18 @@ export function memesView(root: HTMLElement, deps: Deps) {
       refilter();
     },
   });
-  const imports = importDrawer(drawerHost, deps, {
+  const imports = importDrawer(importHost, deps, {
     onQueued: async (queued) => {
       await fetchList();
       showTab('queue');
       deps.toast(queued > 0 ? `已放入待审 ${count(queued)} 条` : '没有新的行放入待审');
     },
   });
-  addButton.addEventListener('click', () => entries.openAdd());
-  importButton.addEventListener('click', () => imports.open());
+  addButton.addEventListener('click', () => {
+    showTab('library');
+    entries.openAdd(addButton);
+  });
+  importButton.addEventListener('click', () => imports.open(importButton));
 
   // ---- painting -----------------------------------------------------------------------------------------------------------------
   const syncControls = () => {
@@ -474,6 +496,7 @@ export function memesView(root: HTMLElement, deps: Deps) {
     bar,
     confirmHost,
     error,
+    addHost,
     libraryTable.root,
     deletedTable.root,
     pager,
@@ -511,10 +534,10 @@ export function memesView(root: HTMLElement, deps: Deps) {
   // 添加词条 is the page's one solid button; 上传导入 and 导出 sit beside it in the title row.
   root.replaceChildren(
     pageHead('网络梗', status, importButton, addButton, exportButton),
+    importHost,
     tabs.root,
     libraryPanel,
     queuePane,
-    drawerHost,
   );
   deletedTable.root.hidden = true;
   return {

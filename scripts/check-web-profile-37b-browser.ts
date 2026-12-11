@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { startConsoleFixture, NOW as FIXTURE_NOW } from './console-fixture-24b6.ts';
 import { quietWait } from './console-quiet.ts';
+import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } from './rehearsal-picker-ui.ts';
 
 /**
  * Part 37b in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the
@@ -90,6 +91,16 @@ try {
   await page.reload();
   await page.locator('#admin-cocreation .cc-row-open').first().waitFor({ timeout: 20_000 });
   await wait(900);
+  // 加入说话档案 and 加入草稿 sit behind each answer's ⋯; this opens every ⋯ row of the
+  // open note first (the inbox remembers them while it is open).
+  const openMores = async () => {
+    await page.locator('.cc-detail .cc-answer .cc-more').first().waitFor({ timeout: 10_000 });
+    await page.evaluate(() => {
+      for (const b of document.querySelectorAll<HTMLElement>('.cc-detail .cc-answer .cc-more[aria-expanded="false"]'))
+        b.click();
+    });
+    await page.locator('.cc-answer .cc-adopt-profile').first().waitFor({ timeout: 10_000 });
+  };
   const openNote = async (text: string, notText = '！！') => {
     // Named exception (Part 55, owner-approved): the inbox opens on 新, an adopted card leaves it and the NEXT card opens by itself, so the
     // note asked for may already be open (a click would close it).
@@ -100,7 +111,7 @@ try {
         .innerText()
         .catch(() => '')) ?? '';
     if (openNow.includes(text) && !openNow.includes(notText)) {
-      await page.locator('.cc-answer .cc-adopt-profile').first().waitFor({ timeout: 10_000 });
+      await openMores();
       await wait(300);
       return;
     }
@@ -109,7 +120,7 @@ try {
       .filter({ hasNotText: notText })
       .first()
       .click();
-    await page.locator('.cc-answer .cc-adopt-profile').first().waitFor({ timeout: 10_000 });
+    await openMores();
     await wait(500);
   };
   await openNote(HUMOR);
@@ -120,7 +131,8 @@ try {
   await wait(700);
   await shot('adopt-box-sample');
   check(
-    (await page.locator('.admin-drawer-head h3').innerText()).includes('加入说话档案'),
+    // The box is an inline panel, titled in .sp-adopt-head.
+    (await page.locator('.sp-adopt-head h3').innerText()).includes('加入说话档案'),
     'the adopt box has its title',
   );
   const options = await page.locator('.sp-adopt select[aria-label="样本的情境"] option').allTextContents();
@@ -192,6 +204,7 @@ try {
       ).includes('！！')
     )
       await page.locator('#admin-cocreation .cc-row-open', { hasText: '！！' }).first().click();
+    await openMores();
     await page.locator('.cc-detail .cc-adopt-profile:not([disabled])').first().waitFor({ timeout: 10_000 });
     await wait(500);
     await page.locator('.cc-detail .cc-adopt-profile:not([disabled])').first().click();
@@ -219,6 +232,7 @@ try {
     const speechBefore = JSON.stringify(settingsOf(await draftOf('jojo')).speechStyle ?? null);
     await page.locator('.cc-target select').selectOption('speechStyle');
     await wait(500);
+    await openMores();
     await page.locator('.cc-detail .cc-adopt-open:not([disabled])').first().click();
     await wait(500);
     await page.locator('.cc-adopt-save:not([disabled])').click();
@@ -276,7 +290,17 @@ try {
     (await page.locator('.sp-group[data-situation="未分类"] [data-count]').innerText()).includes('1'),
     '未分类 counts the old example',
   );
+  // 说话档案 has no section saves — 移到, 删除 and the card are edits of the page (撤销 in the
+  // message), saved together with the page's one 保存草稿; the situations are folds and 移到 / 删除 sit behind a sample's 「⋯」. What is
+  // checked in the 草稿 afterwards is unchanged: the moved sample, the deleted one, the card's text, and a too-long card refused.
+  const openFold = (tag: string) =>
+    page.evaluate((t: string) => {
+      const d = document.querySelector(`.sp-group[data-situation="${t}"]`) as HTMLDetailsElement | null;
+      if (d && !d.open) (d.querySelector('summary') as HTMLElement).click();
+    }, tag);
   // move the old one to 调侃
+  await openFold('未分类');
+  await page.locator('.sp-group[data-situation="未分类"] [data-sp="more"]').first().click();
   await page.locator('.sp-group[data-situation="未分类"] select[data-sp="move"]').selectOption('调侃');
   await page.locator('.sp-group[data-situation="调侃"] .sp-sample').waitFor({ timeout: 15_000 });
   await wait(500);
@@ -288,60 +312,64 @@ try {
     (await page.locator('.sp-group[data-situation="未分类"]').count()) === 0,
     '未分类 is gone once everything is tagged',
   );
+  check(
+    (await page.locator('.admin-toast-action', { hasText: '撤销' }).count()) >= 1,
+    '移到 says it takes effect with 保存草稿, with 撤销',
+  );
   // delete the 安慰 sample
+  await openFold('安慰');
+  await page.locator('.sp-group[data-situation="安慰"] [data-sp="more"]').first().click();
   await page.locator('.sp-group[data-situation="安慰"] button[data-sp="delete"]').click();
   await page.waitForFunction(
     () => document.querySelector('.sp-group[data-situation="安慰"] [data-count]')?.textContent === '0/6',
     undefined,
     { timeout: 15_000 },
   );
-  draft = await draftOf('wei-guagua');
-  check(
-    !((settingsOf(draft).dialogueExamples ?? []) as { situation?: string }[]).some((e) => e.situation === '安慰'),
-    '删除 removed it from the 草稿',
-  );
-  // edit the card: too long is refused (button off), a short text is saved
+  // edit the card: too long is refused (保存草稿 says why), a short text is saved
+  const saveDraft = page.getByRole('button', { name: '保存草稿', exact: true });
   const box = page.locator('.sp-card textarea[data-field="neverSay"]');
   await box.fill('好'.repeat(301));
   await wait(200);
+  const revisionBefore = (await draftOf('wei-guagua')).revision;
+  await saveDraft.click();
+  await wait(800);
   check(
-    await page
-      .locator('.sp-card ~ .sp-actions button[data-sp="save"], .sp-actions button[data-sp="save"]')
-      .first()
-      .isDisabled(),
-    'over 300 characters: save is off',
+    /最多 300 字/.test((await page.locator('.sp-error').textContent()) ?? '') &&
+      (await draftOf('wei-guagua')).revision === revisionBefore,
+    'over 300 characters: 保存草稿 does not save',
   );
   await box.fill('不说“亲亲”，不说客服腔');
   await wait(200);
-  await page.locator('.sp-actions button[data-sp="save"]').first().click();
+  await saveDraft.click();
   await page.waitForFunction(() => !!document.querySelector('.sp-card textarea[data-field="neverSay"]'), undefined, {
     timeout: 15_000,
   });
   await wait(900);
   draft = await draftOf('wei-guagua');
+  check(
+    !((settingsOf(draft).dialogueExamples ?? []) as { situation?: string }[]).some((e) => e.situation === '安慰'),
+    '删除 removed it from the 草稿',
+  );
+  check(
+    ((settingsOf(draft).dialogueExamples ?? []) as { situation?: string }[]).some((e) => e.situation === '调侃'),
+    '移到 moved it in the 草稿',
+  );
   check(settingsOf(draft).neverSay === '不说“亲亲”，不说客服腔', '核心卡 绝不会说的话 saved to the 草稿');
 
   // ======================= 3. 多轮预演 =======================
   await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
   await page.reload();
   await page.getByText('预演', { exact: true }).first().click();
-  await page.locator('.pw-split .pw-half-rehearsal .rh-rail .rh-pick').first().waitFor({ timeout: 20_000 });
+  // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+  await page.locator(`.pw-split .pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
   await wait(1200);
   const toggles = await page.locator('.rh-model').first().locator('.rh-toggle').allTextContents();
   // NAMED EXCEPTION (Part 37c-1): 新+档案+梗 is the fourth writer of each model (the first three are unchanged, in order).
   check(toggles.join(',') === '旧,新,新+档案,新+档案+梗', `three writers per model (${toggles})`);
-  const profileScripts = await page.evaluate(() => {
-    const kids = [...document.querySelectorAll('.rh-rail > *')];
-    const at = kids.findIndex((el) => el.tagName === 'H4' && /说话档案/.test(el.textContent ?? ''));
-    let n = 0;
-    for (const el of kids.slice(at + 1)) {
-      if (el.tagName === 'H4') break;
-      if (el.classList.contains('rh-pick')) n++;
-    }
-    return at < 0 ? -1 : n;
-  });
-  check(profileScripts === 8, `eight 档案 scripts in the rail (${profileScripts})`);
-  await page.locator('.rh-rail .rh-pick', { hasText: '调侃' }).click();
+  // The 说话档案 scripts are the 题目 of the 测试集 「说话档案」, not a group of rail buttons.
+  const profileScripts = (await rehearsalTopics(page, '说话档案'))?.length ?? -1;
+  check(profileScripts === 8, `eight 档案 scripts in the 测试集 (${profileScripts})`);
+  await pickRehearsal(page, '调侃');
   await wait(500);
   // 新+档案 only
   const dsOld = page.locator('.rh-toggle[data-model="deepseek"]');
@@ -382,7 +410,8 @@ try {
   await star.click();
   await page.locator('.sp-adopt').waitFor({ timeout: 10_000 });
   await wait(600);
-  const title = await page.locator('.admin-drawer-head h3').innerText();
+  // The box is an inline panel, titled in .sp-adopt-head.
+  const title = await page.locator('.sp-adopt-head h3').innerText();
   check(title.includes('加入说话档案'), `⭐ opens the adopt box (${title})`);
   const from = await page.locator('.sp-adopt .sp-from').innerText();
   check(from.length > 3, `the box shows the line (${from})`);

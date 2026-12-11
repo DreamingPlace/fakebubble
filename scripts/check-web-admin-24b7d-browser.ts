@@ -201,15 +201,18 @@ try {
       (await page.locator('#admin-overview [aria-label="统计维度"]').count()) === 0,
       `${size}: the 统计表 still has its own switch`,
     );
-    for (const span of ['7天', '30天', '90天', '24H']) {
+    // The hours are 1 / 12 / 24 / 48 小时 (24H is 「24小时」); 1小时 and 24小时 stand for them here.
+    // There is no 饼图: the kinds are 折线 / 柱状, and the pie rule below keeps only its 占比 half.
+    const hours = (span: string) => span.endsWith('小时');
+    for (const span of ['7天', '30天', '90天', '24小时', '1小时']) {
       await press('时间范围', span);
       for (const metric of ['回复', '聊天人数', '活跃']) {
-        if (span === '24H' && metric === '活跃') {
+        if (hours(span) && metric === '活跃') {
           // 按小时没有活跃数: the tab is off, with its reason
           const off = page.locator('#admin-overview [aria-label="指标"] button', { hasText: /^活跃$/ }).first();
           check(
             (await off.isDisabled()) && ((await off.getAttribute('title')) ?? '') !== '',
-            `${size} 24H 活跃: not disabled with a reason`,
+            `${size} ${span} 活跃: not disabled with a reason`,
           );
           continue;
         }
@@ -220,8 +223,7 @@ try {
             .first();
           const disabled = await tab.isDisabled();
           const expectOff =
-            split !== '全部' &&
-            (metric === '活跃' || (split === '按模型' && (metric === '聊天人数' || span === '24H')));
+            split !== '全部' && (metric === '活跃' || (split === '按模型' && (metric === '聊天人数' || hours(span))));
           check(
             disabled === expectOff,
             `${size} ${span} ${metric} ${split}: disabled=${disabled}, expected ${expectOff}`,
@@ -234,17 +236,15 @@ try {
             continue;
           }
           await press('分组', split);
-          for (const kind of ['折线', '柱状', '饼图']) {
-            if (kind === '饼图' && metric === '聊天人数' && split !== '按模型') {
-              // Round 2: the pie is off for 聊天人数 × 按角色 (a player is in every character they chatted with), with its reason;
-              // and the table has no 占比. Named exception (Part 24b-7f): 聊天人数 × 全部 is off too (its pie is the by-character
-              // one, with the same over-count), so the pie rule covers both; the 占比 rule is about the 按角色 table only.
-              const pie = page.locator('#admin-overview [aria-label="图表类型"] button', { hasText: /^饼图$/ }).first();
-              check(
-                (await pie.isDisabled()) && ((await pie.getAttribute('title')) ?? '').includes('不能相加成占比'),
-                `${size} ${span} ${metric} ${split}: the pie is not off with its reason`,
-              );
-              if (split === '全部') continue;
+          check(
+            !(await page.locator('#admin-overview [aria-label="图表类型"] button').allTextContents()).some(
+              (x: string) => x.trim() === '饼图',
+            ),
+            `${size} ${span} ${metric} ${split}: there is still a 饼图`,
+          );
+          for (const kind of ['折线', '柱状']) {
+            if (kind === '折线' && metric === '聊天人数' && split === '按角色') {
+              // The 聊天人数 table has no 占比 (a player is in every character they chatted with).
               const heads = await page.$$eval(
                 '#admin-overview [aria-label="玩家统计（按角色，聊天人数）"] .ot-head .ot-cell',
                 (n: Element[]) => n.map((c) => c.textContent ?? ''),
@@ -253,20 +253,16 @@ try {
                 heads.length > 0 && !heads.some((x: string) => x.includes('占比')),
                 `${size} ${span}: the chat table still has 占比 (${heads.join('|')})`,
               );
-              continue;
             }
             await press('图表类型', kind);
             const name = `总览 ${span} ${metric} ${split} ${kind}`;
             await sideways(name);
-            const drawn =
-              kind === '饼图'
-                ? await page.locator('#admin-overview .ovx-pie-pane').isVisible()
-                : await page.locator('#admin-overview .ovx-line .xy').isVisible();
+            const drawn = await page.locator('#admin-overview .ovx-line .xy').isVisible();
             check(
               drawn || (await page.locator('#admin-overview .ovx-empty:not([hidden])').count()) > 0,
               `${size} ${name}: nothing drawn`,
             );
-            if (split !== '全部' && kind !== '饼图' && span === '30天' && metric === '回复') {
+            if (split !== '全部' && span === '30天' && metric === '回复') {
               const chips = page.locator('#admin-overview .ovx-legend button');
               const n = await chips.count();
               check(n >= 2 && n <= 7, `${size} ${name}: legend has ${n} entries`);
@@ -302,7 +298,7 @@ try {
               await page.screenshot({ path: `${shots}/${size}-${name.replace(/[ /]/g, '_')}.png`, fullPage: false });
           }
           // the 统计表 follows the split; its rows add up to the chart's total of the same range
-          if (metric === '回复' && span !== '24H') {
+          if (metric === '回复' && !hours(span)) {
             const label =
               split === '全部' ? '玩家统计（按天）' : split === '按角色' ? '玩家统计（按角色）' : '玩家统计（按模型）';
             check(

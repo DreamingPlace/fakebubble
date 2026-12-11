@@ -147,7 +147,8 @@ try {
     await wait(900);
 
     // B: the character chips follow the console's order
-    const chips: string[] = await page.locator('.cc-chip-row').first().locator('.cc-filter-chip').allInnerTexts();
+    // The character chips are the 「谁」 row (.cc-who-row); the 状态 row sits above it, so the first chip row is not the characters.
+    const chips: string[] = await page.locator('.cc-who-row').first().locator('.cc-filter-chip').allInnerTexts();
     // Part 65 named exception: the 世界背景 chip (after 全部角色) is not a character; the order of the characters is still asserted.
     const names = chips
       .slice(1)

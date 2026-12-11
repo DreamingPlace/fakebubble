@@ -451,26 +451,25 @@ try {
         .click();
       await page.waitForTimeout(450);
     };
-    const pie = page.locator('#admin-overview [aria-label="图表类型"] button', { hasText: /^饼图$/ }).first();
+    // 总览 has no 饼图, so no metric can show a pie of an over-counted whole;
+    // what is checked is that there is none and that 折线 / 柱状 stay on for every metric.
     await press('时间范围', '30天');
-    await press('指标', '回复');
     await press('分组', '全部');
-    await press('图表类型', '饼图');
-    check(!(await pie.isDisabled()), `${at} 总览: the 回复 × 全部 pie is off`);
-    await press('指标', '聊天人数');
-    check(
-      (await pie.isDisabled()) && ((await pie.getAttribute('title')) ?? '').includes('不能相加成占比'),
-      `${at} 总览: 聊天人数 × 全部 × 饼图 is not off with its reason`,
-    );
-    check(
-      (await page
-        .locator('#admin-overview [aria-label="图表类型"] button', { hasText: /^折线$/ })
-        .first()
-        .getAttribute('aria-pressed')) === 'true',
-      `${at} 总览: the pie did not fall back to 折线`,
-    );
-    await press('指标', '活跃');
-    check(!(await pie.isDisabled()), `${at} 总览: 活跃 lost its pie`);
+    for (const metric of ['回复', '聊天人数', '活跃']) {
+      await press('指标', metric);
+      const kinds = (await page.locator('#admin-overview [aria-label="图表类型"] button').allTextContents()).map(
+        (x: string) => x.trim(),
+      );
+      check(!kinds.includes('饼图'), `${at} 总览 ${metric}: there is still a 饼图`);
+      for (const kind of ['折线', '柱状'])
+        check(
+          !(await page
+            .locator('#admin-overview [aria-label="图表类型"] button', { hasText: new RegExp(`^${kind}$`) })
+            .first()
+            .isDisabled()),
+          `${at} 总览 ${metric}: ${kind} is off`,
+        );
+    }
 
     // ---------------- F. 系统状态: every table fits its content; what does not fit scrolls inside its own card ----------------
     if (!(page as unknown as { __sysMock?: boolean }).__sysMock) {

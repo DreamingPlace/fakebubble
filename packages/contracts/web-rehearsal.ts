@@ -206,8 +206,6 @@ export const REHEARSAL_SETS = [
   ...REHEARSAL_V8_SETS,
 ] as const;
 export type RehearsalSet = (typeof REHEARSAL_SETS)[number];
-export const isProfileSet = (set: unknown): set is RehearsalProfileSet =>
-  (REHEARSAL_PROFILE_SETS as readonly unknown[]).includes(set);
 export const REHEARSAL_SET_LABELS: Readonly<Record<RehearsalSet | RehearsalRetiredSet | 'memes', string>> =
   Object.freeze({
     chat: '日常闲聊',

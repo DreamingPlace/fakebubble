@@ -22,6 +22,7 @@ import { itemList } from './cast-items.ts';
 import { dot, svgNode, type CastCtx } from './cast-ui.ts';
 import { CAST_LIMITS } from '../../../../../../packages/contracts/web-cast.ts';
 import { markDirty } from '../ui/unsaved.ts';
+import { growBox } from '../ui/grow-box.ts';
 
 export type GridState = {
   /** The one-way pair being edited: [row, column]. */
@@ -39,7 +40,8 @@ export type GridState = {
  * name. A cell is its number on a heat colour; hovering says "A → B · 4 星 · 叫他“吉米”"; a small dot marks a pair with a shared story;
  * a changed cell is amber until it is saved. A click on a NAME opens that character, a click on a CELL opens the pair.
  */
-export function castGrid(host: HTMLElement, ctx: CastCtx, state: GridState) {
+/** `tools`: controls of the page that act on the grid (显示未上线), drawn in the card head beside 怎么看. */
+export function castGrid(host: HTMLElement, ctx: CastCtx, state: GridState, tools: () => Node | null = () => null) {
   const cells = new Map<string, HTMLButtonElement>();
   const heads: { row: HTMLElement; col: HTMLElement; id: string }[] = [];
   const light = () => {
@@ -161,7 +163,12 @@ export function castGrid(host: HTMLElement, ctx: CastCtx, state: GridState) {
         'div',
         { class: 'cs-card-head' },
         h('h2', { text: '关系' }),
-        hoverValue(h('span', { class: 'cs-hint-line', text: '怎么看' }), '点名字看这个人 · 点格子看两个人 · 行 → 列'),
+        h(
+          'span',
+          { class: 'cs-actions' },
+          tools(),
+          hoverValue(h('span', { class: 'cs-hint-line', text: '怎么看' }), '点名字看这个人 · 点格子看两个人 · 行 → 列'),
+        ),
       ),
       grid,
       h(
@@ -238,7 +245,7 @@ function stars(
   return row;
 }
 
-/** The panel of the selected cell: the two directions between A and B (stars, 0, 未设置, 称呼, 相处) and the stories they share. */
+/** The panel of the selected cell: the two directions between A and B (stars, 0, 清除, 称呼, 相处) and the stories they share. */
 export function pairPanel(host: HTMLElement, ctx: CastCtx, state: GridState) {
   const paint = () => {
     const doc = ctx.doc();
@@ -318,9 +325,10 @@ export function pairPanel(host: HTMLElement, ctx: CastCtx, state: GridState) {
           setRating(doc, from, to, 0);
           again();
         });
+        // The button that clears a rating says what it does (清除); 「未设置」 is the state it leads to.
         const unset = h('button', {
           class: 'cs-mini',
-          text: '未设置',
+          text: '清除',
           attrs: {
             type: 'button',
             'aria-label': `${fromName} 对 ${toName}：清除评分`,
@@ -337,14 +345,16 @@ export function pairPanel(host: HTMLElement, ctx: CastCtx, state: GridState) {
       // as soon as it holds an item or a 相处 text, so the list editor and the 相处 field always change the same object.
       const entry = directionOf(doc, from, to) ?? blankDirection(from, to);
       const baseDir = directionOf(ctx.base(), from, to);
-      const treatment = h('input', {
-        attrs: {
-          type: 'text',
-          maxlength: String(CAST_LIMITS.treatment),
-          placeholder: '相处',
-          'aria-label': `${fromName} 怎么对 ${toName}（相处）`,
-        },
-      });
+      // 相处 is a sentence, so it is a growing box (rule T) under a visible label, not a placeholder.
+      const treatment = growBox(
+        h('textarea', {
+          attrs: {
+            maxlength: String(CAST_LIMITS.treatment),
+            'aria-label': `${fromName} 怎么对 ${toName}（相处）`,
+          },
+        }),
+        'one',
+      );
       treatment.value = entry.treatment;
       if (!ctx.canEdit()) treatment.setAttribute('readonly', '');
       treatment.addEventListener('input', () => {
@@ -371,21 +381,33 @@ export function pairPanel(host: HTMLElement, ctx: CastCtx, state: GridState) {
         },
         testId: 'addresses',
       });
-      line.append(head, h('div', { class: 'cs-dir-texts' }, addresses, treatment));
+      line.append(
+        head,
+        h(
+          'div',
+          { class: 'cs-dir-texts' },
+          addresses,
+          h('label', { class: 'cs-field cs-treatment' }, h('span', { class: 'cs-label', text: '相处' }), treatment),
+        ),
+      );
       host.append(line);
     }
     // Part 59: 关系注解 - one note about the pair (how fans see the two). It goes to the cast view of BOTH characters.
     const baseNote = pairNoteOf(ctx.base(), a, b)?.text ?? '';
-    const note = h('textarea', {
-      class: 'cs-pair-note',
-      attrs: {
-        maxlength: String(CAST_LIMITS.pairNote),
-        rows: '2',
-        placeholder: '玩家眼中他们是什么关系（会写进两位角色的名片）',
-        'aria-label': `${nameA} 与 ${nameB} 的关系注解`,
-        'data-pair-note': '',
-      },
-    });
+    // A growing box (rule T); what it is for is the heading's tip, and the placeholder is an example.
+    const note = growBox(
+      h('textarea', {
+        class: 'cs-pair-note',
+        attrs: {
+          maxlength: String(CAST_LIMITS.pairNote),
+          placeholder: '如 青梅竹马，互相嫌弃又离不开',
+          'aria-label': `${nameA} 与 ${nameB} 的关系注解`,
+          'data-pair-note': '',
+        },
+      }),
+      'one',
+      { multiline: true },
+    );
     note.value = pairNoteOf(doc, a, b)?.text ?? '';
     if (!ctx.canEdit()) note.setAttribute('readonly', '');
     markDirty(note, note.value !== baseNote);
@@ -395,7 +417,20 @@ export function pairPanel(host: HTMLElement, ctx: CastCtx, state: GridState) {
       ctx.edited(true);
     });
     host.append(
-      h('div', { class: 'cs-pair-notes' }, h('div', { class: 'cs-card-head' }, h('h3', { text: '关系注解' })), note),
+      h(
+        'div',
+        { class: 'cs-pair-notes' },
+        h(
+          'div',
+          { class: 'cs-card-head' },
+          h('h3', { text: '关系注解' }),
+          hoverValue(
+            h('span', { class: 'cs-hint-line', text: '写什么' }),
+            '玩家眼中他们是什么关系，会写进两位角色的名片',
+          ),
+        ),
+        note,
+      ),
     );
     const shared = storiesOfPair(doc, a, b);
     const write = ctx.canEdit()

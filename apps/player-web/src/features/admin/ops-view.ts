@@ -4,8 +4,10 @@ import { h } from '../cocreation/h.ts';
 import { openTable, type OpenColumn } from './ui/open-table.ts';
 import { segmented } from './ui/segmented.ts';
 
+// Durations in seconds with one decimal (3.1/12.8), short enough to sit in their column without running into the next
+const tenths = (value: number | null) => (value === null ? '—' : (value / 1000).toFixed(1));
 const ms = (p: { samples: number; p50Ms: number | null; p95Ms: number | null }) =>
-  p.samples === 0 ? '—' : `${p.p50Ms}/${p.p95Ms} ms（${p.samples}）`;
+  p.samples === 0 ? '—' : `${tenths(p.p50Ms)}/${tenths(p.p95Ms)}`;
 const seconds = (value: number | null) => (value === null ? '—' : `${(value / 1000).toFixed(1)} s`);
 const percent = (value: number | null) => (value === null ? '—' : `${Math.round(value * 100)}%`);
 
@@ -29,7 +31,7 @@ export function opsView(
   ): OpenColumn<StageLatencyDay> => ({
     key: label,
     label,
-    width: '176px',
+    width: 'minmax(64px, 1fr)',
     align: 'end',
     mono: true,
     cell: (d) => ms(pick(d)),
@@ -46,33 +48,33 @@ export function opsView(
     rowKey: (d) => d.day,
     emptyText: '还没有运营数据。玩家产生回复后，每日统计会显示在这里。',
     columns: [
-      { key: 'day', label: '日期（UTC）', width: '110px', mono: true, cell: (d) => d.day },
+      { key: 'day', label: '日期（UTC）', width: 'minmax(88px, 1.1fr)', mono: true, cell: (d) => d.day },
       {
         key: 'operations',
         label: '回复数',
-        width: '84px',
+        width: 'minmax(48px, 0.8fr)',
         align: 'end',
         mono: true,
         cell: (d) => exactCount(d.operations),
         tip: (d) => `${d.operations.toLocaleString('en-US')} 条`,
       },
-      stage('文字排队 p50/p95', (d) => d.textQueueWait),
-      stage('文字阶段 p50/p95', (d) => d.textStage),
-      stage('语音排队 p50/p95', (d) => d.audioQueueWait),
-      stage('语音阶段 p50/p95', (d) => d.audioStage),
+      stage('文字排队', (d) => d.textQueueWait),
+      stage('文字阶段', (d) => d.textStage),
+      stage('语音排队', (d) => d.audioQueueWait),
+      stage('语音阶段', (d) => d.audioStage),
       {
         key: 'review',
         label: '审核改写率',
-        width: '148px',
+        width: 'minmax(72px, 1fr)',
         align: 'end',
         mono: true,
-        cell: (d) => (d.review.samples ? `${percent(d.review.rate)}（${d.review.changed}/${d.review.samples}）` : '—'),
+        cell: (d) => (d.review.samples ? percent(d.review.rate) : '—'),
         tip: (d) => (d.review.samples ? `${d.review.changed} 条被改写，共 ${d.review.samples} 条审核` : null),
       },
       {
         key: 'memoryDropped',
         label: '话题/事实丢弃',
-        width: '112px',
+        width: 'minmax(88px, 1fr)',
         align: 'end',
         mono: true,
         cell: (d) => `${d.memoryDropped?.topics ?? 0}/${d.memoryDropped?.facts ?? 0}`,
@@ -81,26 +83,33 @@ export function opsView(
       {
         key: 'rateLimitRetries',
         label: '限流重试',
-        width: '84px',
+        width: 'minmax(60px, 0.8fr)',
         align: 'end',
         mono: true,
         cell: (d) => String(d.rateLimitRetries),
       },
-      { key: 'fallbacks', label: '回退', width: '64px', align: 'end', mono: true, cell: (d) => String(d.fallbacks) },
       {
-        key: 'cache',
-        label: '缓存命中 草稿/审核',
-        width: '148px',
+        key: 'fallbacks',
+        label: '回退',
+        width: 'minmax(32px, 0.5fr)',
         align: 'end',
         mono: true,
-        cell: (d) => `${percent(d.cache.draft.hitRatio)} / ${percent(d.cache.review.hitRatio)}`,
+        cell: (d) => String(d.fallbacks),
+      },
+      {
+        key: 'cache',
+        label: '缓存命中',
+        width: 'minmax(76px, 1fr)',
+        align: 'end',
+        mono: true,
+        cell: (d) => `${percent(d.cache.draft.hitRatio)}/${percent(d.cache.review.hitRatio)}`,
         tip: (d) =>
           `草稿命中 ${d.cache.draft.hitTokens.toLocaleString('en-US')} 令牌 · 审核命中 ${d.cache.review.hitTokens.toLocaleString('en-US')} 令牌`,
       },
       {
         key: 'embedding',
-        label: '向量化 调用/失败/未知',
-        width: '148px',
+        label: '向量化',
+        width: 'minmax(60px, 0.9fr)',
         align: 'end',
         mono: true,
         cell: (d) => `${d.embedding.calls}/${d.embedding.failures}/${d.embedding.unknowns}`,
@@ -122,6 +131,7 @@ export function opsView(
       void deps.run(() => load());
     },
   );
+  // The column names are short so no header breaks mid-word; each cell's hover tip says what its paired numbers are.
   root.replaceChildren(h('div', { class: 'ops-bar' }, range.root), table.root);
   async function load() {
     const rows = await deps.load(days);

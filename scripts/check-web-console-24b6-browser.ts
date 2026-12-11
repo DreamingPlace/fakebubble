@@ -36,6 +36,18 @@ const SIZES = [
 ] as const;
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
 type Page = any;
+// 加入草稿 / 加入说话档案 / 复制 sit behind each answer's ⋯; this opens every ⋯ row of the
+// open note (the inbox keeps them open while the note is open).
+const openMores = (page: Page) =>
+  page.evaluate(() => {
+    for (const b of document.querySelectorAll<HTMLElement>('.cc-detail .cc-answer .cc-more[aria-expanded="false"]'))
+      b.click();
+  });
+// A handled answer waits in the closed 「已处理 n 条」 fold of its group; this opens the folds.
+const openHandledFolds = (page: Page) =>
+  page.evaluate(() => {
+    for (const d of document.querySelectorAll<HTMLDetailsElement>('.cc-detail .cc-handled-fold')) d.open = true;
+  });
 const PAGES: { route: string; panel: string; name: string; primary: 0 | 1 }[] = [
   { route: 'overview', panel: 'overview', name: '总览', primary: 0 },
   { route: 'characters/jojo', panel: 'characters', name: '角色工作台', primary: 1 },
@@ -420,6 +432,7 @@ try {
       await shot('cocreation-detail');
       // Named exception (Part 24b-6b): 加入草稿 no longer opens an amber editor of its own. It puts the note INTO the draft's text (the one
       // box on the right), highlighted for a moment and editable; the precise checks (caret, no new box, saved once) are in 24b-6b's checks.
+      await openMores(page);
       const adopt = page.locator('.cc-adopt-open:not([disabled])').first();
       if ((await adopt.count()) > 0) {
         const boxCount = await page.locator('.cc-detail-grid textarea').count();
@@ -506,21 +519,20 @@ try {
   const tabs: string[] = await page.locator('.wb-tab').allInnerTexts();
   check(
     JSON.stringify(tabs.map((t: string) => t.trim())) ===
+      // Two groups — 编辑, then 检查与上线 — and 说话方式 is merged into 说话档案. Every
+      // section of the old bar is still here (说话档案, 版本历史), in the new order.
       JSON.stringify([
         '身份与展示',
         '欢迎内容',
         '性格',
-        '说话方式',
         '经历',
-        '其余设定',
-        '声音',
-        '资料改动',
-        // Named exception (Part 37b): 说话档案 is one more section, before 发布.
         '说话档案',
-        '发布',
-        // Named exception (Part 24f): 版本历史 is one more entry of the bar, after 发布.
-        '版本历史',
+        '声音',
+        '其余设定',
         '预演',
+        '资料改动',
+        '发布',
+        '版本历史',
       ]),
     `角色工作台: the bar reads ${tabs.join(' / ')}`,
   );
@@ -539,9 +551,10 @@ try {
     await page.locator('.wb-tab').nth(i).click();
     await wait(450);
     const showing = await sectionsShowing();
-    const form = i < 7;
+    // The bar's order changed, so a tab is known by its name, not its place.
+    const form = ['身份与展示', '欢迎内容', '性格', '经历', '声音', '其余设定'].includes(tabs[i]!.trim());
     // 声音 is its fieldset plus the voice material list (both are the one section).
-    const voice = i === 6;
+    const voice = tabs[i]!.trim() === '声音';
     check(
       form
         ? showing.fieldsets === 1 && showing.preview === 0 && (voice ? showing.flow <= 2 : showing.flow === 0)
@@ -873,7 +886,12 @@ try {
     });
     check(side !== null, `关系与故事 ${width}: nothing is selected on arrival (the right side is empty)`);
     if (side) {
-      check(side.width >= 400, `关系与故事 ${width}: the pair panel is ${side.width} px (≥ 400)`);
+      // The pair panel stays BESIDE the grid at 1280 too, so there it may be
+      // narrower (340 px or more); 400 px still holds where the content is wide enough.
+      check(
+        side.width >= (width <= 1280 ? 340 : 400),
+        `关系与故事 ${width}: the pair panel is ${side.width} px (≥ ${width <= 1280 ? 340 : 400})`,
+      );
       check(
         side.spread <= 8,
         `关系与故事 ${width}: stars, value, 0 and 未设置 are not on one line (${side.spread} px apart)`,
@@ -1027,6 +1045,7 @@ try {
     () => (document.querySelector('.cc-detail')?.textContent ?? '').match(/\b[a-z]+-\d+\b/g) ?? [],
   );
   check(ids.length === 0, `共创收件箱: an internal field id is shown: ${ids}`);
+  await openMores(page);
   await page.locator('.cc-adopt-open').first().click();
   await wait(800);
   const adopt = await page.evaluate(() => {
@@ -1470,9 +1489,13 @@ try {
     });
     check(cast.outside === 0, `关系与故事 ${width}: ${cast.outside} columns/cells are outside the grid card`);
     check(cast.overlap === 0, `关系与故事 ${width}: ${cast.overlap} headers overlap`);
-    check(cast.minCell >= 34, `关系与故事 ${width}: the smallest cell is ${cast.minCell} px (≥ 34)`);
+    // At 1280 the pair panel is beside the grid, so the cells share less
+    // room (28 px or more there, as the 1250 px rule already allowed); the panel is 340 px or more there, 400 elsewhere.
+    const cellMin = width <= 1280 ? 28 : 34;
+    const sideMin = width <= 1280 ? 340 : 400;
+    check(cast.minCell >= cellMin, `关系与故事 ${width}: the smallest cell is ${cast.minCell} px (≥ ${cellMin})`);
     check(
-      cast.sideWidth >= 400 && (cast.sideBelow || cast.sideBeside),
+      cast.sideWidth >= sideMin && (cast.sideBelow || cast.sideBeside),
       `关系与故事 ${width}: the pair panel is ${cast.sideWidth} px, below ${cast.sideBelow}, beside ${cast.sideBeside}`,
     );
     if (width === 1280) await shot('cast-1280-no-clipping');
@@ -1525,11 +1548,15 @@ try {
     await page.locator('.cc-row.is-active').waitFor({ timeout: 10_000 });
     await wait(700);
     // (an adopted note cannot be adopted again: the second size starts by taking the mark off, as an administrator would)
-    if (await page.locator('.cc-adopt-open').first().isDisabled()) {
+    // (an adopted answer has no 加入草稿 of its own; its 取消采用 is in the 已处理 fold)
+    await openMores(page);
+    if ((await page.locator('.cc-adopt-open:not([disabled])').count()) === 0) {
+      await openHandledFolds(page);
       await page.locator('.cc-unadopt').first().click();
       await wait(900);
+      await openMores(page);
     }
-    await page.locator('.cc-adopt-open').first().click();
+    await page.locator('.cc-adopt-open:not([disabled])').first().click();
     await wait(800);
     const textarea = page.locator('.cc-draft-box textarea').first();
     if (await textarea.count()) {
@@ -1547,27 +1574,31 @@ try {
     );
   }
 
-  // 8. 说话方式: each example has a short 情境 label.
+  // 8. 说话方式 is merged into 说话档案 — each sample's two lines have a short label (玩家说 and
+  // 「{name}回」), the situation is the fold the sample is in, and 「＋ 样本」 adds one.
   await page.setViewportSize({ width: 1280, height: 800 });
   await open('characters/jojo');
-  await page.locator('.wb-tab', { hasText: '说话方式' }).click();
+  await page.locator('.wb-tab', { hasText: '说话档案' }).click();
   await wait(700);
+  await page.evaluate(() => {
+    for (const d of document.querySelectorAll('.sp-group:not([open])'))
+      (d.querySelector('summary') as HTMLElement).click();
+  });
+  await wait(400);
+  await page.locator('.sp-group[data-situation="日常闲聊"] [data-sp="add"]').click();
+  await wait(500);
   const speech = await page.evaluate(() => ({
-    // the visible label is the field's own caption, so it stays when the field is filled
-    situations: [...document.querySelectorAll('.cn-situation-lab > span')].map((el) => el.textContent ?? ''),
-    unlabelled: [...document.querySelectorAll('.cn-pair input, .cn-pair textarea')].filter(
-      (el) => !(el.closest('label')?.querySelector('span')?.textContent ?? '').trim(),
+    labels: [...document.querySelectorAll('.sp-sample .sp-line-label')].map((el) => el.textContent ?? ''),
+    unlabelled: [...document.querySelectorAll('.sp-sample textarea')].filter(
+      (el) => !(el.closest('label')?.querySelector('.sp-line-label')?.textContent ?? '').trim(),
     ).length,
   }));
   check(
-    speech.situations.length > 0 && speech.situations.every((label: string) => label === '情境'),
-    `说话方式: the situation fields are labelled ${JSON.stringify(speech.situations)} (情境)`,
+    speech.labels.length > 0 && speech.labels.every((label: string) => label === '玩家说' || /回$/.test(label)),
+    `说话档案: the sample lines are labelled ${JSON.stringify(speech.labels.slice(0, 4))} (玩家说 / …回)`,
   );
-  check(speech.unlabelled === 0, `说话方式: ${speech.unlabelled} example fields have no label`);
-  await page.locator('.cn-add', { hasText: '样例' }).first().click();
-  await wait(500);
+  check(speech.unlabelled === 0, `说话档案: ${speech.unlabelled} sample fields have no label`);
   await shot('speech-example-added-1280');
-  await page.locator('.cn-pair .cn-x').last().click();
   await page.goto('about:blank'); // the page's unsaved-changes guard would hold the next route otherwise
   await wait(300);
 
@@ -1619,8 +1650,13 @@ try {
     inbox: await dots('cocreation', '.cc-chip-row[aria-label="角色"] button', '', 'i', 15),
     // Named exception (Part 24b-7b): 按角色 is no longer a card of coloured rows but a position of the one table, which has no dots. The
     // colours of the characters on 总览 are read where they still are: the trend card's pie (图表类型 → 饼图), one row per character.
-    pie: await dots('overview', '.pie-row', 'span:not(.pie-figure)', 'i', 3, async () => {
-      await page.locator('[aria-label="图表类型"] button[data-seg="pie"]').click();
+    // There is no 饼图; the same colours are read from the trend's 按角色 legend, one chip per character
+    // (the key `pie` is kept so the checks below read the same).
+    pie: await dots('overview', '.ovx-legend .ovx-chip.is-toggle', '.ovx-chip-name', 'i', 3, async () => {
+      await page
+        .locator('#admin-overview [aria-label="分组"] button', { hasText: /^按角色$/ })
+        .first()
+        .click();
       await wait(600);
     }),
   });
@@ -1740,23 +1776,30 @@ try {
       .click();
     await page.locator('.cc-row.is-active').waitFor({ timeout: 10_000 });
     await wait(700);
-    const openButton = page.locator('.cc-adopt-open').first();
-    if (await openButton.isDisabled())
+    // An adopted answer leaves for the 已处理 fold without its 加入草稿; the rest sit behind ⋯.
+    await openMores(page);
+    if ((await page.locator('.cc-adopt-open:not([disabled])').count()) === 0) {
+      await openHandledFolds(page);
       await page
         .locator('.cc-unadopt')
         .first()
         .click()
         .catch(() => {});
+      await wait(700);
+      await openMores(page);
+    }
     await wait(700);
-    await openButton.click();
+    await page.locator('.cc-adopt-open:not([disabled])').first().click();
     await wait(600);
     await page.locator('.cc-target button', { hasText: '保存草稿' }).first().click();
     await wait(1400);
-    const adoptedState = await page.evaluate(() => ({
-      open: [...document.querySelectorAll('.cc-adopt-open')].map((b) => (b as HTMLButtonElement).disabled),
-      story: [...document.querySelectorAll('.cc-adopt-story')].map((b) => (b as HTMLButtonElement).disabled),
-      chip: document.querySelectorAll('.cc-chip-adopted').length,
-    }));
+    // The adopted answer (the one marked 已采用, in the 已处理 fold) shows no enabled
+    // 加入草稿 or 加入关系与故事 (it shows none at all); the answers still waiting keep theirs.
+    const adoptedState = await page.evaluate(() => {
+      const adopted = [...document.querySelectorAll('.cc-answer')].filter((a) => a.querySelector('.cc-chip-adopted'));
+      const enabled = (selector: string) => adopted.map((a) => !a.querySelector(`${selector}:not([disabled])`));
+      return { open: enabled('.cc-adopt-open'), story: enabled('.cc-adopt-story'), chip: adopted.length };
+    });
     check(adoptedState.chip >= 1, `共创收件箱 ${width}: the note is not marked 已采用 after saving`);
     check(
       adoptedState.open.length > 0 && adoptedState.open.every(Boolean),
@@ -1764,6 +1807,7 @@ try {
     );
     check(adoptedState.story.every(Boolean), `共创收件箱 ${width}: 加入关系与故事 stays enabled on an adopted note`);
     await shot(`inbox-adopted-disabled-${width}`);
+    await openHandledFolds(page);
     await page.locator('.cc-unadopt').first().click();
     await wait(1200);
     const undone = await page.evaluate(() =>
