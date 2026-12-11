@@ -19043,13 +19043,14 @@ button:not(
   border-left: 0;
 }
 /* a card that folds a whole table (审核对比) has no indent and no hairline either: the table takes the card's width */
-.account-admin-page.admin-shell details.pw-review-section:has(> summary.dc)::details-content {
+.account-admin-page.admin-shell:is(.admin-shell, #ad-layout)
+details.pw-review-section:has(> summary.dc)::details-content {
   margin-left: 0;
   padding-left: 0;
   border-left: 0;
 }
 /* a table row that opens below: its detail starts under the row's text and joins the tinted row without a gap */
-.account-admin-page.admin-shell .ot-detail {
+.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .ot-detail {
   margin: 0 var(--ad-sp-5) var(--ad-sp-4) calc(20px + 20px + var(--ad-sp-3));
 }
 /* a danger zone's body steps in once under its opener */
@@ -19315,8 +19316,10 @@ button:not(
 }
 
 /* ======================================================================================================================
-   Admin audit (docs/status/admin-audit.md). Written last, with the system's id weight (`.admin-shell`), so it wins
-   over the page rules above without !important. Motion uses the console's tokens, which prefers-reduced-motion sets to 0.
+   Admin audit (docs/status/admin-audit.md). Written last, so a rule here wins over the page rules above at the same weight.
+   Rules use the console's class weight (`.account-admin-page.admin-shell`, pages by `[data-panel]`); a rule keeps the id
+   weight (`:is(.admin-shell, #ad-layout)` or a page or form id) only where an earlier console rule with id weight sets the
+   same property on the same element. Motion uses the console's tokens, which prefers-reduced-motion sets to 0.
    ====================================================================================================================== */
 
 /* ---- §16 list states: skeleton, slow, failed, empty ---- */
@@ -19769,7 +19772,7 @@ button:not(
 .account-admin-page.admin-shell [data-panel="characters"] .rh-script[open] {
   flex-basis: 100%;
 }
-.account-admin-page.admin-shell [data-panel="characters"] .rh-script .rh-editor {
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-characters .rh-script .rh-editor {
   margin-top: var(--ad-sp-2, 8px);
 }
 /* shut, the fold is only as wide as its summary: its script is not laid out at all (it fits itself when the fold opens) */
@@ -20241,7 +20244,7 @@ button:not(
   flex: 0 1 auto;
   min-width: 0;
 }
-.account-admin-page.admin-shell [data-panel="memes"] .mm-bar > .admin-filter:first-child {
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-bar > .admin-filter:first-child {
   flex: 1 1 220px;
 }
 .account-admin-page.admin-shell [data-panel="memes"] .mm-bar > .admin-filter > span {
@@ -20573,7 +20576,7 @@ button:not(
 }
 
 /* 邀请与额度: 测试 sits on the boxes' line (below the labels), not on the labels' line */
-.account-admin-page.admin-shell form.tiers-form.tiers-form > .tiers-field.tiers-test {
+.account-admin-page:is(.admin-shell, #ad-layout) form#admin-tiers-create.tiers-form > .tiers-field.tiers-test {
   margin-top: 26px;
 }
 
@@ -20597,7 +20600,7 @@ button:not(
   font-size: 13px;
   line-height: 20px;
 }
-.account-admin-page.admin-shell .ex-panel .ex-row > :not(.ex-label) {
+.account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-row > :not(.ex-label) {
   justify-self: start;
   align-self: flex-start;
 }
@@ -20890,7 +20893,8 @@ button:not(
   padding: 3px;
   border-radius: 999px;
 }
-.account-admin-page.admin-shell :is(.pt-give .pt-seg .points-kind, .tiers-form .tiers-kind label) {
+.account-admin-page:is(.admin-shell, #ad-layout)
+  :is(#points-form .pt-seg .points-kind, #admin-tiers-create .tiers-kind label) {
   justify-content: center;
   min-width: 0;
   height: 34px;
