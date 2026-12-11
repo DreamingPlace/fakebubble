@@ -5,6 +5,7 @@ import { loadPlaywright, startConsoleFixture } from './console-fixture-24b6.ts';
 import { quietWait } from './console-quiet.ts';
 import { cspWatch } from './csp-watch.ts';
 import { TEST_NAMES, openNamedHome, nameEnvironments, type NameFact } from './part-44-names.ts';
+import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } from './rehearsal-picker-ui.ts';
 
 /**
  * Part 44 in REAL browsers, on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the machine).
@@ -49,9 +50,10 @@ try {
     await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
     await page.reload();
     await page.getByText('预演', { exact: true }).first().click();
-    await page.locator('.pw-split .pw-half-rehearsal .rh-rail .rh-pick').first().waitFor({ timeout: 20_000 });
+    // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+    await page.locator(`.pw-split .pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
     await wait(1200);
-    await page.locator('.rh-rail .rh-pick', { hasText: '日常闲聊' }).click();
+    await pickRehearsal(page, '日常闲聊');
     const KEYS = ['deepseek', 'deepseek-v8', 'gemini', 'gemini-v8', 'xai', 'xai-v8'];
     let widthOfColumn = 0;
 
@@ -285,9 +287,10 @@ try {
       await epage.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
       await epage.reload();
       await epage.getByText('预演', { exact: true }).first().click();
-      await epage.locator('.rh-rail .rh-pick').first().waitFor({ timeout: 20_000 });
+      // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+      await epage.locator(`${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
       await quietWait(epage, 1200);
-      await epage.locator('.rh-rail .rh-pick', { hasText: '日常闲聊' }).click();
+      await pickRehearsal(epage, '日常闲聊');
       await epage.locator('.rh-run').first().waitFor({ timeout: 20_000 });
       await epage.locator('.rh-run').first().click();
       for (const [view, ready] of [

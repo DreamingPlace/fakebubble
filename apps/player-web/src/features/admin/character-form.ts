@@ -43,6 +43,8 @@ export function field(
   if (options.max) input.maxLength = options.max;
   if (kind !== 'short') growBox(input as HTMLTextAreaElement, kind === 'one' ? 'one' : 'para');
   else if (!options.type || options.type === 'text') shortInput(input as HTMLInputElement, options.max ?? 24);
+  // A 'short' field holds a name, a code, an id, a date or a number — never a sentence — so it stays one line.
+  if (kind === 'short') input.setAttribute?.('data-one-line', 'name');
   else input.className = `${input.className} si si-${options.type}`.trim();
   row.append(text, input);
   parent.append(row);
@@ -214,10 +216,14 @@ export function colourField(
     input = el('input'),
     picker = el('input'),
     chip = el('span');
-  label.append(el('span', '主色'), input);
+  const named = el('span', '主色');
+  // the two accepted forms (a plain title: this form also runs on the component tests' small DOM, which has no bubble)
+  named.title = '#RRGGBB，或 r, g, b';
+  label.append(named, input);
   input.type = 'text';
   input.maxLength = 40;
-  input.placeholder = '#RRGGBB 或 r, g, b';
+  // The placeholder is an example; the two accepted forms are the hover tip.
+  input.placeholder = '#3D62F5';
   input.value = initial ?? '';
   // #RRGGBB or r, g, b: sixteen visible characters; the field still takes forty and widens with its text.
   shortInput(input, 16);
@@ -385,6 +391,12 @@ export function characterForm(
   const identity = el('fieldset');
   identity.append(el('legend', '身份与网页展示'));
   form.append(identity);
+  // 成长中: a switch in 身份与展示; the title row and the rail show the same state. It
+  // comes first, before the fields — it says how the whole character is played (设定还少：不编细节，多问玩家).
+  sec(identity, '状态');
+  const seed = check(identity, '成长中');
+  seed.checked = base.template.seed === true;
+  seed.className = 'wb-switch';
   sec(identity, '基本信息');
   const id = field(identity, '固定角色编号', base.template.id, {
     required: true,
@@ -432,11 +444,6 @@ export function characterForm(
   colour.input.addEventListener('input', () => colours.refresh());
   colour.picker.addEventListener('input', () => colours.refresh());
   identity.addEventListener('click', () => colours.refresh());
-  // 成长中 (Part 24c): a switch in 身份与展示; the title row and the rail show the same state.
-  sec(identity, '状态');
-  const seed = check(identity, '成长中');
-  seed.checked = base.template.seed === true;
-  seed.className = 'wb-switch';
   const personaSet = el('fieldset');
   personaSet.append(el('legend', '性格'));
   form.append(personaSet);
@@ -449,8 +456,11 @@ export function characterForm(
   welcome.append(welcomes.node);
   welcomes.node.title =
     '每位玩家第一次见到这个角色时，按比例抽中一条并固定下来。改动欢迎词的文字后，需要为新草稿准备并批准每一条的成品，保存不会替换玩家当前听到的音频。';
-  const parts = canonEditors((base.template.authorCanon?.settings ?? {}) as Record<string, JsonValue>, () =>
-    onChange(),
+  // On a saved character 说话档案 edits these settings; they are not repeated in the JSON box.
+  const parts = canonEditors(
+    (base.template.authorCanon?.settings ?? {}) as Record<string, JsonValue>,
+    () => onChange(),
+    isNew ? [] : ['humorStyle', 'neverSay', 'dailyLife', 'memeLevel', 'memeOverrides'],
   );
   form.append(parts.speech, parts.past);
   const rawSet = el('fieldset');

@@ -757,6 +757,108 @@ test('note, star and adopt: the note is bounded and clearable, adopting marks pr
   assert.throws(() => f.cocreation.markAdopted(f.ownerAuth, id, '1'), /INVALID_REQUEST/);
 });
 
+test('已处理 lists single items newest handled first, read-only, with the read permission and the anonymous code only', async (t) => {
+  const f = fixture(t),
+    ann = f.player('ann'),
+    bob = f.player('bob');
+  const one = f.submit(ann, 'r1', [
+    { cardId: 'catchphrase', text: '哎呀' },
+    { cardId: 'quirk', text: '数台阶' },
+  ]).submissionId;
+  f.advance(1000);
+  const two = f.submit(bob, 'r2', [{ cardId: 'catchphrase', text: '好家伙' }]).submissionId;
+  assert.deepEqual(f.cocreation.handled(f.ownerAuth, { before: null }), { items: [], next: null });
+  f.advance(1000);
+  f.cocreation.markAdopted(f.ownerAuth, one, 1);
+  f.advance(1000);
+  f.cocreation.markItem(f.ownerAuth, two, 0, 'rejected');
+  f.advance(1000);
+  f.cocreation.markItem(f.ownerAuth, one, 0, 'handled');
+  const before = JSON.stringify(f.store.all("SELECT * FROM sqlite_master WHERE type='table'").length);
+  const page = f.cocreation.handled(f.ownerAuth, { before: null });
+  assert.deepEqual(
+    page.items.map((i) => [i.id, i.item, i.how, i.handledAt, i.firstLine]),
+    [
+      [one, 0, 'handled', T0 + 4000, '哎呀'],
+      [two, 0, 'rejected', T0 + 3000, '好家伙'],
+      [one, 1, 'adopted', T0 + 2000, '数台阶'],
+    ],
+  );
+  assert.equal(page.next, null);
+  for (const entry of page.items) {
+    assert.equal(entry.source, 'note');
+    assert.equal(entry.characterId, 'wei-guagua');
+    assert.match(entry.pseudonym, /^玩家#/);
+    assert.ok(!JSON.stringify(entry).includes('ann') && !JSON.stringify(entry).includes('bob'), 'no identity');
+  }
+  // a mark taken off leaves the list once its card is back in 新 (what the page's 撤销 does); nothing was written by reading
+  f.cocreation.markItem(f.ownerAuth, two, 0, null);
+  assert.deepEqual(
+    f.cocreation.handled(f.ownerAuth, { before: null }).items.map((i) => [i.id, i.how]),
+    [
+      [one, 'handled'],
+      [two, 'processed'],
+      [one, 'adopted'],
+    ],
+    'the card is still 已处理 as a whole',
+  );
+  f.cocreation.setStatus(f.ownerAuth, [two], 'new');
+  assert.deepEqual(
+    f.cocreation.handled(f.ownerAuth, { before: null }).items.map((i) => [i.id, i.item]),
+    [
+      [one, 0],
+      [one, 1],
+    ],
+  );
+  assert.equal(JSON.stringify(f.store.all("SELECT * FROM sqlite_master WHERE type='table'").length), before);
+  // paging: the cursor is (time, id, item) and a bad cursor is refused
+  const after = f.cocreation.handled(f.ownerAuth, { before: { at: T0 + 4000, id: one, item: 'a0' } });
+  assert.deepEqual(
+    after.items.map((i) => [i.id, i.item]),
+    [[one, 1]],
+  );
+  assert.throws(
+    () => f.cocreation.handled(f.ownerAuth, { before: { at: 'x', id: one, item: 'a0' } }),
+    /INVALID_CURSOR/,
+  );
+  assert.throws(() => f.cocreation.handled(f.ownerAuth, { before: { at: 1, id: one, item: 'a99' } }), /INVALID_CURSOR/);
+  // the permission of the list: read is enough, nothing else is
+  assert.equal(f.cocreation.handled(f.member(['cocreation.read'], 'Reader'), { before: null }).items.length, 2);
+  assert.throws(
+    () => f.cocreation.handled(f.member(['category.characters'], 'Chars'), { before: null }),
+    /ADMIN_PERMISSION_REQUIRED/,
+  );
+  // a card processed as a whole lists each of its open answers, by the card's processed time
+  f.advance(1000);
+  f.cocreation.setStatus(f.ownerAuth, [two], 'processed');
+  assert.deepEqual(
+    f.cocreation.handled(f.ownerAuth, { before: null }).items.map((i) => [i.id, i.item, i.how, i.handledAt]),
+    [
+      [two, 0, 'processed', T0 + 5000],
+      [one, 0, 'handled', T0 + 4000],
+      [one, 1, 'adopted', T0 + 2000],
+    ],
+  );
+  f.cocreation.setStatus(f.ownerAuth, [two], 'new');
+  // the route: exact body keys
+  const call = (body: unknown) =>
+    routeWebAccountAdmin(
+      f.accounts,
+      {
+        method: 'POST',
+        path: '/api/web/local/admin/cocreation/handled',
+        origin,
+        adminCookie: f.ownerAuth.cookie,
+        csrf: f.ownerAuth.csrf,
+        body,
+      } as never,
+      f.characters,
+      f.cocreation,
+    );
+  assert.equal(((await call({ before: null }))!.body as { items: unknown[] }).items.length, 2);
+  await assert.rejects(call({}), /INVALID_REQUEST/);
+});
+
 test('submissions are stored as untrusted data: markup comes back verbatim as a string and nothing interprets it', (t) => {
   const f = fixture(t),
     ann = f.player('ann');

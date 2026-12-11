@@ -91,6 +91,8 @@ export type CostsView = {
 export type OverviewStats = {
   yesterday: { day: string; signups: number; active: number; replies: number };
   monthListCostRmbFen: number;
+  /** The same month in USD micros, the headline (¥ under it); absent from an older server. */
+  monthListCostMicros?: number;
 };
 
 /**
@@ -100,10 +102,14 @@ export type OverviewStats = {
 export const STATS_USER_TYPES = ['test', 'unlimited', 'daily_refill', 'registered', 'guest'] as const;
 export type StatsUserType = (typeof STATS_USER_TYPES)[number];
 
-/** 总览 chart: what is counted and over what window. 24h is hourly (the last 24 UTC hours); 7d and 14d are daily. */
+/**
+ * 总览 chart: what is counted and over what window. 12h / 24h / 48h are hourly (the last UTC hours, from the hourly counters kept 48
+ * hours); 7d to 90d are daily. 1h is twelve 5-minute buckets read live from the replies themselves,
+ * so a player deleted within the hour is not in it (the counters never forget; this window can).
+ */
 export const CHART_METRICS = ['replies', 'chat_users'] as const;
 export type ChartMetric = (typeof CHART_METRICS)[number];
-export const CHART_RANGES = ['24h', '7d', '14d', '30d', '90d'] as const;
+export const CHART_RANGES = ['1h', '12h', '24h', '48h', '7d', '14d', '30d', '90d'] as const;
 export type ChartRange = (typeof CHART_RANGES)[number];
 /**
  * 总览 chart data, oldest first. `buckets` are UTC hours ('YYYY-MM-DDTHH') for 24h and UTC days ('YYYY-MM-DD') for 7d / 14d; every
@@ -115,7 +121,8 @@ export type ChartSeries = { name: string; values: (number | null)[] };
 export type ChartView = {
   metric: ChartMetric;
   range: ChartRange;
-  bucket: 'hour' | 'day';
+  /** 'minutes': 5-minute buckets, 'YYYY-MM-DDTHH:MM' (1h only). */
+  bucket: 'minutes' | 'hour' | 'day';
   /** The first UTC day the per-character counters ran; null while unknown. */
   since: string | null;
   buckets: string[];
@@ -127,6 +134,28 @@ export type ChartView = {
    * counted per character, not per model) and for 24h (the hourly counters carry no model). Model ids only, never player ids.
    */
   models?: ChartSeries[];
+};
+
+/**
+ * 消耗表's short ranges: what the ledger charged in the last hour (twelve 5-minute buckets) or the
+ * last 12 / 24 / 48 UTC hours, read from the settled provider calls. `days` has the SpendDay shape with the bucket in `day`
+ * ('YYYY-MM-DDTHH:MM' or 'YYYY-MM-DDTHH'), newest first. `models`: the same calls added up per provider / model / stage.
+ */
+export const SPEND_RECENT_RANGES = ['1h', '12h', '24h', '48h'] as const;
+export type SpendRecentRange = (typeof SPEND_RECENT_RANGES)[number];
+export type SpendRecentModel = {
+  provider: string;
+  model: string;
+  phase: 'draft' | 'review' | 'speech';
+  calls: number;
+  chargedMicros: number;
+};
+export type SpendRecentView = {
+  range: SpendRecentRange;
+  bucket: 'minutes' | 'hour';
+  usdCny: number;
+  days: SpendDay[];
+  models: SpendRecentModel[];
 };
 
 /** Provider spend of one user type on one day, in USD micros: what the budget ledger charged, text (draft, review) and voice. */

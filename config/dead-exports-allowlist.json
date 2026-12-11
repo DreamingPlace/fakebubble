@@ -115,6 +115,12 @@
       "reason": "Retired in Part 64 (the business object calls probeModelAvailability). Its own integration test could go, but web-byok-rehearsal-64 pins it together with probeModelAvailability, and admission code belongs to Part 66b (in flight); delete there."
     },
     {
+      "file": "packages/contracts/speech-profile.ts",
+      "names": ["deleteSample", "moveSample"],
+      "part": "68",
+      "reason": "说话档案 edits samples on the page and writes the list once at 保存草稿; these one-step contract helpers stay, with their tests, as the reference for what a removal and a move do to dialogueExamples."
+    },
+    {
       "file": "apps/server/cloudflare/web-executor.ts",
       "names": ["webProviderNextDue"],
       "part": "66",
@@ -143,12 +149,6 @@
       "names": ["AdoptBox"],
       "part": "68",
       "reason": "Found by Part 67 (type check): no importer. Admin page code is under the admin audit; act on it in Part 68 with the audit results."
-    },
-    {
-      "file": "apps/player-web/src/features/admin/ui/confirm-dialog.ts",
-      "names": ["confirmDialog"],
-      "part": "68",
-      "reason": "Found by Part 67: account-admin-page.ts imports it without calling it; only admin-ui.test.ts uses it. Admin page code is under the admin audit; act on it in Part 68 with the audit results."
     },
     {
       "file": "packages/contracts/review-compare.ts",

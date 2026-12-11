@@ -209,18 +209,20 @@ try {
   /** Opens the dialog, picks the options, saves every file the browser is handed; returns the files (path + suggested name). */
   const exportFiles = async (page: Page, choose: (dialog: Page) => Promise<void>, expected: number) => {
     await page.getByRole('button', { name: '导出', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: '导出' });
+    // 导出 opens an inline row in the page (ADMIN_LAYOUT §15), a region named 导出, not a dialog.
+    const dialog = page.getByRole('region', { name: '导出' });
     await dialog.waitFor();
     await choose(dialog);
     const downloads: { path: () => Promise<string>; suggestedFilename: () => string }[] = [];
     page.on('download', (d: (typeof downloads)[number]) => downloads.push(d));
     await dialog.getByRole('button', { name: '导出', exact: true }).click();
     await page.waitForFunction(
-      (n: number) => document.querySelectorAll('.ex-dialog').length === 0 || n === 0,
+      // The inline row hides when the export is done (it is hidden, not removed).
+      (n: number) => document.querySelectorAll('.ex-panel:not([hidden])').length === 0 || n === 0,
       expected,
       { timeout: 60_000 },
     );
-    await dialog.waitFor({ state: 'detached', timeout: 60_000 });
+    await dialog.waitFor({ state: 'hidden', timeout: 60_000 }); // hidden, not detached (an inline row)
     assert.equal(downloads.length, expected, `${expected} file(s)`);
     return Promise.all(downloads.map(async (d) => ({ name: d.suggestedFilename(), bytes: textOf(await d.path()) })));
   };

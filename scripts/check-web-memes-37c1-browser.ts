@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { quietWait } from './console-quiet.ts';
+import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } from './rehearsal-picker-ui.ts';
 
 /**
  * Part 37c-1 in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the
@@ -222,6 +223,8 @@ try {
   await page.locator('.mm-use .seg-button[data-seg="use"]').click();
   await wait(300);
   // a term the dictionary does not hold is refused
+  // 单条设置 is a fold under the 默认档位 row.
+  await page.locator('.mm-use .sp-fold > summary').click();
   await page.locator('.mm-use .mm-use-add input').fill('这个词不在词库里');
   await page.locator('[data-sp="meme-add"]').click();
   await page.locator('.sp-error:not([hidden])').waitFor({ timeout: 10_000 });
@@ -231,7 +234,8 @@ try {
   await page.locator('[data-sp="meme-add"]').click();
   await page.locator('.mm-use-item[data-term="摆烂"]').waitFor({ timeout: 10_000 });
   await shot('profile-memes-edited');
-  await page.locator('[data-sp="meme-save"]').click();
+  // Saved with the page's one 保存草稿 (no section save).
+  await page.getByRole('button', { name: '保存草稿', exact: true }).click();
   await page.waitForFunction(() => !!document.querySelector('.mm-use'), null, { timeout: 15_000 });
   await wait(1100);
   const draft = (await json('characters/wei-guagua/detail')).draft;
@@ -255,22 +259,15 @@ try {
   await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
   await page.reload();
   await page.getByText('预演', { exact: true }).first().click();
-  await page.locator('.pw-split .pw-half-rehearsal .rh-rail .rh-pick').first().waitFor({ timeout: 20_000 });
+  // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+  await page.locator(`.pw-split .pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
   await wait(1200);
   const toggles = await page.locator('.rh-model').first().locator('.rh-toggle').allTextContents();
   check(toggles.join(',') === '旧,新,新+档案,新+档案+梗', `four writers per model (${toggles})`);
-  const netScripts = await page.evaluate(() => {
-    const kids = [...document.querySelectorAll('.rh-rail > *')];
-    const at = kids.findIndex((el) => el.tagName === 'H4' && /网络梗/.test(el.textContent ?? ''));
-    let n = 0;
-    for (const el of kids.slice(at + 1)) {
-      if (el.tagName === 'H4') break;
-      if (el.classList.contains('rh-pick')) n++;
-    }
-    return at < 0 ? -1 : n;
-  });
-  check(netScripts === 4, `four 网络梗 scripts in the rail (${netScripts})`);
-  await page.locator('.rh-rail .rh-pick', { hasText: '日常' }).last().click();
+  // The 网络梗 scripts are the 题目 of the 测试集 「网络梗」, not a group of rail buttons.
+  const netScripts = (await rehearsalTopics(page, '网络梗'))?.length ?? -1;
+  check(netScripts === 4, `four 网络梗 scripts in the 测试集 (${netScripts})`);
+  await pickRehearsal(page, '日常', 'last');
   await wait(500);
   const dsOld = page.locator('.rh-toggle[data-model="deepseek"]');
   if ((await dsOld.getAttribute('aria-pressed')) === 'true') await dsOld.click();

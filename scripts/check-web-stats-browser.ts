@@ -55,7 +55,9 @@ async function exportCsv(page: {
   // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
   const p = page as any;
   await p.getByRole('button', { name: '导出', exact: true }).click();
-  const dialog = p.getByRole('dialog', { name: '导出' });
+  // 导出 opens an inline section in the page (ADMIN_LAYOUT §15), a region named 导出, not a
+  // dialog. The same format button and the same 导出.
+  const dialog = p.getByRole('region', { name: '导出' });
   await dialog.getByRole('button', { name: 'CSV', exact: true }).click();
   const [download] = await Promise.all([
     p.waitForEvent('download'),

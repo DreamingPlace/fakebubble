@@ -2,13 +2,16 @@ import type { ExportAdminClient, ExportFile, ExportFormat, ExportKind } from '..
 import { h } from '../../cocreation/h.ts';
 import { dateField } from '../ui/date-field.ts';
 import { hoverValue } from '../ui/hover-value.ts';
+import { disclosureButton } from '../ui/disclosure.ts';
+import { inlinePanel } from '../ui/inline-panel.ts';
 import { segmented } from '../ui/segmented.ts';
 
 /**
- * Part 57: the one 「导出」 button of a page (top right of its title row) and the dialog it opens: 格式 (CSV / Excel), 内容 when the
+ * The one 「导出」 button of a page (top right of its title row) and the row it opens IN the page under that title row
+ * (ADMIN_LAYOUT §15: no dialog): 格式 (CSV / Excel), 内容 when the
  * page has more than one table to export, 范围 (a UTC+8 date range or 7 / 30 / 90 天) and the page's own filters. Nothing is
  * explained in text: the words are on hover (docs/ADMIN_COPY.md). The server builds each file; a table over 50,000 rows comes as
- * several files, which this dialog asks for one after the other and hands to the browser. Nothing is kept anywhere.
+ * several files, which this row asks for one after the other and hands to the browser. Nothing is kept anywhere.
  */
 export type ExportField = {
   label: string;
@@ -73,7 +76,8 @@ export const selectField = (
 export const textField = (
   label: string,
   key: string,
-  options: { placeholder?: string; tip?: string; list?: boolean } = {},
+  /** `oneLine` names what the field holds (a name or codes), so it stays one line (rule T). */
+  options: { placeholder?: string; tip?: string; list?: boolean; oneLine?: 'name' | 'code' } = {},
 ): ExportField => ({
   label,
   ...(options.tip ? { tip: options.tip } : {}),
@@ -86,6 +90,7 @@ export const textField = (
         'aria-label': label,
         'data-ex': key,
         ...(options.placeholder ? { placeholder: options.placeholder } : {}),
+        ...(options.oneLine ? { 'data-one-line': options.oneLine } : {}),
       },
     });
     return {
@@ -102,7 +107,7 @@ export const textField = (
 export function exportButton(deps: {
   parent: HTMLElement;
   api: Pick<ExportAdminClient, 'file'> | undefined;
-  /** Read when the dialog opens, so it reflects the page as it is then (its filters, who is signed in). */
+  /** Read when the row opens, so it reflects the page as it is then (its filters, who is signed in). */
   choices: () => readonly ExportChoice[];
   run: (task: () => Promise<void>) => Promise<unknown>;
   status: (text: string) => void;
@@ -113,15 +118,19 @@ export function exportButton(deps: {
   const button = h('button', {
     class: 'page-export',
     text: '导出',
-    attrs: { type: 'button', 'aria-haspopup': 'dialog', 'aria-label': '导出' },
+    attrs: { type: 'button', 'aria-label': '导出' },
   });
   // (viewport: the button sits at the right edge of the title row, so the bubble must open inside the window)
+  // it shows and hides a row: the disclosure chevron goes first (ADMIN_LAYOUT §9), aria-expanded follows the row
+  disclosureButton(button, '导出', false);
   hoverValue(button, '把这一页的数据导出为 CSV 或 Excel 文件。', true);
   if (!deps.api) button.hidden = true;
-  button.addEventListener('click', () => open());
+  let busy = false;
+  // No dialog. The choices open as a row IN the page, under the header that holds the button.
+  const panel = inlinePanel({ label: '导出', opener: button, class: 'ex-panel', canClose: () => !busy });
+  button.addEventListener('click', () => (panel.open ? panel.hide() : open()));
 
   function open() {
-    const opener = document.activeElement as HTMLElement | null;
     const options = deps.choices();
     if (options.length === 0) return;
     let choice = options[0]!;
@@ -132,28 +141,9 @@ export function exportButton(deps: {
     const to = dateField({ label: '结束日期', now: deps.now ?? (() => Date.now()) });
     let built: Array<{ read: () => Record<string, unknown> }> = [];
 
-    const backdrop = h('div', { class: 'admin-backdrop' });
     const body = h('div', { class: 'ex-body' });
     const go = h('button', { class: 'admin-primary', text: '导出', attrs: { type: 'button' } });
     const cancel = h('button', { class: 'admin-secondary', text: '取消', attrs: { type: 'button' } });
-    const dialog = h(
-      'div',
-      { class: 'admin-dialog ex-dialog', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': '导出' } },
-      h('h3', { text: '导出' }),
-      body,
-      h('div', { class: 'admin-dialog-actions' }, cancel, go),
-    );
-    let busy = false;
-    const close = () => {
-      if (busy) return;
-      document.removeEventListener('keydown', onKey);
-      backdrop.remove();
-      dialog.remove();
-      opener?.focus?.();
-    };
-    const onKey = (event: Event) => {
-      if ((event as KeyboardEvent).key === 'Escape') close();
-    };
     const row = (label: string, control: Node, tip?: string) => {
       const name = h('span', { class: 'ex-label', text: label });
       if (tip) hoverValue(name, tip);
@@ -237,13 +227,11 @@ export function exportButton(deps: {
         built.push(made);
         rows.push(row(field.label, made.node, field.tip));
       }
-      body.replaceChildren(...rows);
+      body.replaceChildren(...rows, h('div', { class: 'ex-actions' }, go, cancel));
     }
     paint();
 
-    cancel.addEventListener('click', close);
-    backdrop.addEventListener('click', close);
-    document.addEventListener('keydown', onKey);
+    cancel.addEventListener('click', () => panel.hide());
     go.addEventListener('click', async () => {
       if (busy) return;
       if (choice.range === 'dates' && (from.invalid || to.invalid)) {
@@ -282,9 +270,16 @@ export function exportButton(deps: {
       go.disabled = false;
       cancel.disabled = false;
       go.textContent = '导出';
-      if (done) close();
+      if (done) panel.hide();
     });
-    deps.parent.append(backdrop, dialog);
+    panel.body.replaceChildren(body);
+    // Under the header row that holds the button (a page's title row, a filter bar, a list's header), else under the button.
+    const anchor =
+      (button.closest('[data-export-anchor], .page-head, .admin-bar') as HTMLElement | null) ??
+      button.parentElement ??
+      deps.parent;
+    if (panel.node.previousElementSibling !== anchor) anchor.after(panel.node);
+    panel.show();
     (body.querySelector('select, input, button') as HTMLElement | null)?.focus?.();
   }
   return button;

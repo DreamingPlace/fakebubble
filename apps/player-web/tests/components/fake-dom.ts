@@ -40,6 +40,17 @@ export class FakeNode {
       parent.children.splice(parent.children.indexOf(this as never), 0, node as never);
     }
   }
+  /** ChildNode.after: puts the nodes right after this one under the same parent, in order. */
+  after(...nodes: FakeNode[]) {
+    const parent = this.parent;
+    if (!parent) return;
+    let at = parent.children.indexOf(this as never) + 1;
+    for (const node of nodes) {
+      node.remove();
+      node.parent = parent;
+      parent.children.splice(at++, 0, node as never);
+    }
+  }
 }
 const parseSelector = (selector: string) =>
   selector.split(',').map((part) =>
@@ -190,6 +201,12 @@ export class FakeElement extends FakeNode {
       child.parent = this;
       this.children.push(child);
     }
+  }
+  /** ParentNode.prepend: puts the nodes in front of the first child, in order. */
+  prepend(...nodes: (FakeElement | FakeText)[]) {
+    const first = this.children[0];
+    if (first) first.before(...nodes);
+    else this.append(...nodes);
   }
   replaceChildren(...nodes: (FakeElement | FakeText)[]) {
     this.children.forEach((child) => (child.parent = null));

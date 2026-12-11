@@ -8,6 +8,7 @@ import type {
 } from '../../services/broadcast-admin-api.ts';
 import { h, length } from '../cocreation/h.ts';
 import { dateField } from './ui/date-field.ts';
+import { growBox } from './ui/grow-box.ts';
 import { exactCount, hoverValue } from './ui/hover-value.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
 import { pageHead } from './ui/page-head.ts';
@@ -152,14 +153,18 @@ export function broadcastView(
   };
   const paintBubbles = () => {
     const nodes = bubbles.map((text, index) => {
-      const input = h('textarea', {
-        class: 'bc-bubble',
-        attrs: {
-          rows: '2',
-          'aria-label': `第 ${index + 1} 条`,
-          maxlength: String(options?.limits.bubbleCharacters ?? 60),
-        },
-      });
+      // A bubble grows with its text (a line break may still be typed, as before).
+      const input = growBox(
+        h('textarea', {
+          class: 'bc-bubble',
+          attrs: {
+            'aria-label': `第 ${index + 1} 条`,
+            maxlength: String(options?.limits.bubbleCharacters ?? 60),
+          },
+        }),
+        'one',
+        { multiline: true },
+      );
       input.value = text;
       input.addEventListener('input', () => {
         bubbles[index] = input.value;

@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { quietWait, watchRequests } from './console-quiet.ts';
+import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } from './rehearsal-picker-ui.ts';
 
 /**
  * Part 37a in a REAL browser, on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the machine).
@@ -114,16 +115,18 @@ try {
     await page.getByText('预演', { exact: true }).first().click();
     // Part 31b: from 1280 px 多轮预演 is the second half of the 预演 tab (no button, no drawer); below it is the drawer as before.
     if (width >= 1280) {
-      await page.locator('.pw-split .pw-half-rehearsal .rh-rail .rh-pick').first().waitFor({ timeout: 20_000 });
+      // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+      await page.locator(`.pw-split .pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
       await wait(1000);
     } else {
       await page.locator('[data-pw-rehearsal]').waitFor({ timeout: 20_000 });
       await wait(1000);
       await page.locator('[data-pw-rehearsal]').click();
     }
-    await page.locator('.rh-rail .rh-pick').first().waitFor({ timeout: 10_000 });
+    // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+    await page.locator(`${REHEARSAL_READY}`).first().waitFor({ timeout: 10_000 });
     await wait(700);
-    await page.locator('.rh-rail .rh-pick', { hasText: '日常闲聊' }).click();
+    await pickRehearsal(page, '日常闲聊');
     const groups = await page.locator('.rh-model').count();
     check(groups === 3, `${at}: one group per model (${groups})`);
     check(
@@ -134,17 +137,21 @@ try {
     if ((await v8.getAttribute('aria-pressed')) !== 'true') await v8.click();
     await wait(800);
     // A pressed toggle looks pressed even under the pointer (the hover must not repaint it as an unpressed one).
+    // A column is a tick in a grid; what reads as pressed is its box (.rh-box).
+    await page.locator('.rh-toggle[data-model="deepseek-v8"]').hover();
     const hovered = await page.evaluate(() => {
-      const b = document.querySelector('.rh-toggle[data-model="deepseek-v8"]') as HTMLElement;
+      const t = document.querySelector('.rh-toggle[data-model="deepseek-v8"]') as HTMLElement;
+      const b = (t.querySelector('.rh-box') as HTMLElement | null) ?? t;
       return {
-        pressed: b.getAttribute('aria-pressed'),
+        pressed: t.getAttribute('aria-pressed'),
         bg: getComputedStyle(b).backgroundColor,
         border: getComputedStyle(b).borderColor,
       };
     });
     const idle = await page.evaluate(() => {
-      const b = document.querySelector('.rh-toggle[data-model="xai-v8"]') as HTMLElement;
-      return { pressed: b.getAttribute('aria-pressed'), bg: getComputedStyle(b).backgroundColor };
+      const t = document.querySelector('.rh-toggle[data-model="xai-v8"]') as HTMLElement;
+      const b = (t.querySelector('.rh-box') as HTMLElement | null) ?? t;
+      return { pressed: t.getAttribute('aria-pressed'), bg: getComputedStyle(b).backgroundColor };
     });
     check(
       hovered.pressed === 'true' && hovered.bg !== idle.bg,

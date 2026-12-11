@@ -809,7 +809,13 @@ test('24b-1 系统状态: the build, the migration steps with matches, and the d
   );
   await bad.api.load();
   assert.ok(text(one(bad.root, '.sys-version')).includes('matches: false'));
-  assert.ok(text(bad.root).includes('需要') === false, 'the header pill is about warnings, not about the build');
+  // The fixture's budget is unreadable, which the header reports; the build adds nothing to it: the pill reads the same with a
+  // matching and a mismatching build.
+  assert.equal(
+    text(one(bad.root, '.sys-overall')),
+    text(one(f.root, '.sys-overall')),
+    'the header pill is about warnings, not about the build',
+  );
   // Every other card is still on the page (nothing was dropped by the new layout).
   // Named exception (Part 24b-6): 清理 and 开关 are one card, 清理与开关 (System3).
   // Named exception (Part 24b-7d): the section is 「结果未知的调用」, not the English 「UNKNOWN」.
@@ -821,8 +827,13 @@ test('24b-1 系统状态: the build, the migration steps with matches, and the d
   // The overall pill says what is wrong, in the words of 总览.
   const warn = mountSystem(t, status({ warnings: { priceExpiring: 2, retentionFailing: 0, unknownNew: 0 } }));
   await warn.api.load();
-  assert.match(text(one(warn.root, '.sys-overall')), /需要留意.*2 项价格即将到期/);
-  assert.match(text(one(f.root, '.sys-overall')), /全部正常/);
+  // An unreadable budget is one of the things the pill names.
+  assert.match(text(one(warn.root, '.sys-overall')), /需要留意.*暂时读不到预算服务.*2 项价格即将到期/);
+  assert.match(text(one(f.root, '.sys-overall')), /需要留意.*暂时读不到预算服务/);
+  // (with a readable budget and nothing else wrong, it is 全部正常)
+  const calm = mountSystem(t, status({ budget: { available: true, rows: [] } } as never));
+  await calm.api.load();
+  assert.match(text(one(calm.root, '.sys-overall')), /全部正常/);
 });
 
 // ---- the console fix: nothing hidden behind a button, no 刷新, no status line ------------------------------------------------
@@ -943,4 +954,18 @@ test('24b-1 fix: 积分发放 counts the players by itself while the inputs chan
   await flush();
   assert.equal(asked.length, 2);
   assert.equal(text(one(root, '.points-live')), '');
+});
+
+test('a count axis has whole-number gridlines and is at least 4 high', async () => {
+  const { integerAxis } = await import('../../src/features/admin/ui/chart-math.ts');
+  assert.deepEqual(integerAxis(0), { top: 4, ticks: [0, 1, 2, 3, 4] });
+  assert.deepEqual(integerAxis(0.8), { top: 4, ticks: [0, 1, 2, 3, 4] });
+  assert.deepEqual(integerAxis(3), { top: 4, ticks: [0, 1, 2, 3, 4] });
+  assert.deepEqual(integerAxis(7), { top: 8, ticks: [0, 2, 4, 6, 8] });
+  assert.deepEqual(integerAxis(727), { top: 1000, ticks: [0, 250, 500, 750, 1000] });
+  for (const peak of [1, 5, 13, 99, 4321]) {
+    const { top, ticks } = integerAxis(peak);
+    assert.ok(top >= peak, `top ${top} holds ${peak}`);
+    assert.ok(ticks.every(Number.isInteger), `whole ticks for ${peak}`);
+  }
 });

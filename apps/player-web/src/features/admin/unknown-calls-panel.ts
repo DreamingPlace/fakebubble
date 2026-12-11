@@ -1,6 +1,7 @@
 import type { UnknownCallsView, UnknownResolveResult } from '../../../../../packages/contracts/web-system.ts';
 import { h } from '../cocreation/h.ts';
-import { ageText } from './system-format.ts';
+import { ageText, providerName } from './system-format.ts';
+import { disclosureButton } from './ui/disclosure.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
 
 const stageLabel = { draft: '文字初稿', review: '文字审核', speech: '语音' } as const;
@@ -33,7 +34,6 @@ export function unknownCallsPanel(deps: {
   disposed: () => boolean;
 }) {
   const root = h('section', { class: 'system-section sys-unknown-calls' });
-  const host = h('div', { class: 'sys-confirm' });
   const result = h('div', { class: 'system-result', attrs: { role: 'status' } });
   // An action whose outcome was never seen is retried under the same request id, so it can never apply twice.
   const pending = new Map<string, string>();
@@ -60,7 +60,37 @@ export function unknownCallsPanel(deps: {
           'data-code': call.code,
         },
       });
-      const go = h('button', { text: '已按账单核对', attrs: { type: 'button', 'data-code': call.code } });
+      const go = h('button', {
+        class: 'admin-primary',
+        text: '已按账单核对',
+        attrs: { type: 'button', 'data-code': call.code },
+      });
+      // The amount and the confirm open in a row below the call, so the table fits its card at 1280.
+      const confirmHost = h('div', { class: 'sys-confirm' });
+      const openRow = h(
+        'tr',
+        { class: 'sys-uc-open', attrs: { hidden: '' } },
+        h(
+          'td',
+          { attrs: { colspan: '8' } },
+          h(
+            'div',
+            { class: 'sys-uc-form' },
+            h('label', { class: 'sys-uc-amount' }, h('span', { text: '账单金额（美元，不超过预留）' }), amount),
+            go,
+          ),
+          confirmHost,
+        ),
+      );
+      const toggle = h('button', { class: 'admin-secondary sys-uc-toggle', attrs: { type: 'button' } });
+      const shown = disclosureButton(toggle, '核对', false);
+      toggle.addEventListener('click', () => {
+        const open = openRow.hasAttribute('hidden');
+        if (open) openRow.removeAttribute('hidden');
+        else openRow.setAttribute('hidden', '');
+        shown.set(open);
+        if (open) amount.focus();
+      });
       go.addEventListener(
         'click',
         () =>
@@ -76,7 +106,7 @@ export function unknownCallsPanel(deps: {
                 message: `把 ${call.code} 按 ${usd(micros)} 结算（预留 ${usd(call.heldMicros)}）。结算后不能撤销，也不会重发这次调用。`,
                 confirmLabel: '确认结算',
               },
-              host,
+              confirmHost,
             );
             if (!ok || deps.disposed()) return;
             const key = `${call.code}:${micros}`;
@@ -94,18 +124,19 @@ export function unknownCallsPanel(deps: {
             await load();
           }),
       );
-      return h(
+      const row = h(
         'tr',
         { attrs: { 'data-code': call.code } },
         h('td', { class: 'is-mono admin-dev', text: call.code }),
-        h('td', { class: 'is-mono admin-dev', text: call.provider }),
+        h('td', { text: providerName(call.provider) }),
         h('td', { class: 'is-mono admin-dev', text: call.model }),
         h('td', { text: stageLabel[call.stage] }),
         h('td', { class: 'is-end', text: usd(call.heldMicros) }),
         h('td', { text: ageText(call.ageMs) }),
         h('td', { class: 'is-mono admin-dev sys-uc-code', text: call.errorCode }),
-        h('td', { class: 'sys-uc-settle' }, ...(deps.isOwner() ? [amount, go] : [])),
+        h('td', { class: 'sys-uc-settle' }, ...(deps.isOwner() ? [toggle] : [])),
       );
+      return deps.isOwner() ? [row, openRow] : [row];
     });
     const table = h(
       'table',
@@ -121,7 +152,7 @@ export function unknownCallsPanel(deps: {
           ),
         ),
       ),
-      h('tbody', {}, ...rows),
+      h('tbody', {}, ...rows.flat()),
     );
     // Part 24b-7f round 3: the table scrolls inside its own card (never the page), like the other tables of 系统状态
     const region = h('div', { class: 'admin-table-region' }, h('div', { class: 'admin-table-wrap' }, table));
@@ -140,7 +171,6 @@ export function unknownCallsPanel(deps: {
           ]
         : []),
       h('p', { class: 'admin-hint', text: `已核对 ${view.resolved} 条。`, attrs: { 'data-reason': 'true' } }),
-      host,
       result,
     );
   }

@@ -9,9 +9,9 @@ import type { StageLatencyDay, SystemStatusView } from '../../services/account-a
 import { h } from '../cocreation/h.ts';
 import { opsView } from './ops-view.ts';
 import { warningLine } from './overview-view.ts';
-import { PROVIDER_LABELS, ageText, dateText, dateTimeText, dollars } from './system-format.ts';
+import { PROVIDER_LABELS, ageText, dateText, dateTimeText, dollars, providerName } from './system-format.ts';
 import { exactCount, hoverValue } from './ui/hover-value.ts';
-import { errorLine, sentenceOf } from './ui/error-line.ts';
+import { copyCodeButton, sentenceOf } from './ui/error-line.ts';
 import { priceCell } from './ui/price-format.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
 import { keyValuePanel } from './ui/key-value-panel.ts';
@@ -29,9 +29,13 @@ const BUCKETS = { '<1d': '不到 1 天', '1-7d': '1–7 天', '7-30d': '7–30 �
 
 /** A value meant for a developer (a step, an error type): kept as it is, in the mono style. */
 const dev = (text: string) => h('span', { class: 'admin-dev is-mono', text });
-/** Provider and model are names (shown as they are); the stage is a word, its raw name is on hover. */
-const priceLabel = (row: SystemPriceRow) =>
-  h('span', { class: 'admin-dev is-mono', text: `${row.provider} / ${row.model} / ${row.phase}` });
+const STAGES: Record<string, string> = { draft: '草稿', review: '审核', speech: '语音' };
+/** The provider and the stage in plain words (DeepSeek / 模型 / 草稿); the raw `provider / model / phase` is on hover. */
+const priceLabel = (row: { provider: string; model: string; phase: string }) =>
+  hoverValue(
+    h('span', { text: `${providerName(row.provider)} / ${row.model} / ${STAGES[row.phase] ?? row.phase}` }),
+    `${row.provider} / ${row.model} / ${row.phase}`,
+  );
 /** The words of the 预算充值 confirmation: provider, amount and what will remain. */
 const topUpMessage = (row: SystemBudgetRow, amount: number) =>
   `向 ${PROVIDER_LABELS[row.provider]} 的预算增加 $${amount}。充值后剩余 ${dollars((row.remainingMicros ?? 0) + amount * 1_000_000)}。`;
@@ -132,7 +136,8 @@ export function systemView(
                 '结果未确认的调用也在最后一张表里。',
               ),
               textField('供应商', 'provider', {
-                placeholder: '例如 deepseek',
+                placeholder: 'deepseek',
+                oneLine: 'name',
                 tip: '只导出这个供应商的调用（不填就是全部）。',
               }),
             ],
@@ -295,7 +300,7 @@ export function systemView(
       table(
         ['供应商 / 模型 / 阶段', '结果', '价格', '版本', '到期（UTC）'],
         renewal.rows.map((row) => [
-          dev(`${row.provider} / ${row.model} / ${row.phase}`),
+          priceLabel(row),
           row.result === 'renewed' ? '已续期' : row.result === 'not-due' ? '未到期' : '已存在',
           priceCell(
             row.upperMicrosPerUnit,
@@ -309,15 +314,24 @@ export function systemView(
       ),
     );
 
+  const retryButton = () => {
+    const button = h('button', { class: 'sys-retry', text: '重试', attrs: { type: 'button' } });
+    button.addEventListener('click', () => void deps.run(async () => refresh()));
+    return button;
+  };
+  const budgetSentence = (code: string | null | undefined) => {
+    const words = h('span', { text: sentenceOf(code, '暂时读不到预算服务。') });
+    if (code) hoverValue(words, `代码：${code}`);
+    return words;
+  };
   const budgetSection = (v: SystemStatusView) => {
     if (!v.budget.available)
       return section(
         '预算',
-        h(
-          'p',
-          { class: 'admin-hint' },
-          errorLine(v.budget.error, { sentence: sentenceOf(v.budget.error, '暂时读不到预算服务。') }),
-        ),
+        // A state of the page (the budget service cannot be read now), so it is announced as a status, not a hint.
+        h('p', { class: 'admin-hint', attrs: { role: 'status' } }, budgetSentence(v.budget.error)),
+        // The sentence on its own line, then the actions in a fixed place: 重试 first, 复制代码 (when there is a code) after it
+        h('div', { class: 'sys-actions' }, retryButton(), ...(v.budget.error ? [copyCodeButton(v.budget.error)] : [])),
       );
     const rows = v.budget.rows;
     return section(
@@ -418,7 +432,12 @@ export function systemView(
 
   function paint(v: SystemStatusView) {
     const flags = v.flags;
-    const note = warningLine(v.warnings);
+    // The header agrees with the cards below it (an unreadable budget and the 清理 card's failures count too)
+    const failing = Math.max(v.warnings.retentionFailing, v.retention?.failing ?? 0);
+    const note =
+      [!v.budget.available ? '暂时读不到预算服务' : null, warningLine({ ...v.warnings, retentionFailing: failing })]
+        .filter(Boolean)
+        .join(' · ') || null;
     overall.setAttribute('data-tone', note ? 'warn' : 'ok');
     overall.replaceChildren(statusBadge(note ? '需要留意' : '全部正常', note ? 'warn' : 'ok'), ' ', note ?? '');
     // The owner accepts every deploy on this card: the build, the migration steps and whether they match, the database version.
@@ -605,13 +624,15 @@ export function systemView(
     }
     cleanupCard.classList.add('sys-switches');
     cleanupCard.dataset.section = 'cleanup';
+    security.classList.add('sys-security');
     sections.replaceChildren(
       row('top', version, unknown, security),
       row('wide', priceSection(v)),
       ...(unknownPanel ? [row('wide', unknownPanel.element)] : []),
       ...(replyEndsSection(v.replyEnds) ? [row('wide', replyEndsSection(v.replyEnds)!)] : []),
       ...(failedPanel ? [row('wide', failedPanel.element)] : []),
-      row('pair', budgetSection(v), cleanupCard),
+      row('wide', budgetSection(v)),
+      row('wide', cleanupCard),
       row('wide', section('技术指标', metricsHost)),
     );
     metrics.show(v.metrics.slice(0, 14) as StageLatencyDay[]);

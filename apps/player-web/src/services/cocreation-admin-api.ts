@@ -73,6 +73,29 @@ export type InboxFilter = {
 };
 export type InboxCursor = { createdAt: number; id: string };
 
+/**
+ * One handled ITEM of 已处理, newest handled first. `how` is the handling: 采纳, 不采纳, 复制,
+ * 标为已处理, or 'processed' (the whole card was set to 已处理, which marks none of its items). A world-background suggestion
+ * (`source` 'worldbg') is one item with no character.
+ */
+export type HandledHow = 'adopted' | ItemHow | 'processed';
+export type HandledEntry = {
+  source: 'note' | 'worldbg';
+  id: string;
+  /** The answer's ordinal, 'reason' (the reason of a two-person relation note), or null (a world-background suggestion). */
+  item: number | 'reason' | null;
+  how: HandledHow;
+  handledAt: number;
+  createdAt: number;
+  characterId: string | null;
+  kind?: InboxKind;
+  partnerId?: string | null;
+  pseudonym: string;
+  firstLine: string;
+};
+export type HandledCursor = { at: number; id: string; item: string };
+const HANDLED_HOW: readonly HandledHow[] = ['adopted', 'rejected', 'copied', 'handled', 'processed'];
+
 const invalid = () => new Error('ADMIN_COCREATION_PROTOCOL_INVALID');
 const object = (v: unknown): Record<string, unknown> => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw invalid();
@@ -184,6 +207,38 @@ export class CocreationAdminClient {
       answers: rows(r.answers).map(answer),
       ...(r.itemCount === undefined ? {} : { itemCount: count(r.itemCount) }),
       ...(r.handledCount === undefined ? {} : { handledCount: count(r.handledCount) }),
+    };
+  }
+  /** 已处理 as single items, newest handled first, paged (read-only). */
+  async handled(before: HandledCursor | null): Promise<{ items: HandledEntry[]; next: HandledCursor | null }> {
+    const r = object(await this.request('handled', { before }));
+    const next = r.next === null ? null : object(r.next);
+    return {
+      items: rows(r.items)
+        .map(object)
+        .map((entry): HandledEntry => {
+          const source = entry.source;
+          if (source !== 'note' && source !== 'worldbg') throw invalid();
+          const how = entry.how as HandledHow;
+          if (!HANDLED_HOW.includes(how)) throw invalid();
+          const item = entry.item === null ? null : entry.item === 'reason' ? ('reason' as const) : count(entry.item);
+          if ((source === 'worldbg') !== (item === null)) throw invalid();
+          return {
+            source,
+            id: string(entry.id),
+            item,
+            how,
+            handledAt: count(entry.handledAt),
+            createdAt: count(entry.createdAt),
+            characterId: entry.characterId === null ? null : string(entry.characterId),
+            ...(source === 'note'
+              ? { kind: kindOf(entry.kind), partnerId: entry.partnerId == null ? null : string(entry.partnerId) }
+              : {}),
+            pseudonym: string(entry.pseudonym),
+            firstLine: string(entry.firstLine),
+          };
+        }),
+      next: next ? { at: count(next.at), id: string(next.id), item: string(next.item) } : null,
     };
   }
   /**

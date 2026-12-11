@@ -343,9 +343,10 @@ test('page: clicking the left half of a star saves .5, the right half a whole st
   assert.equal(f.view.state.doc!.ratings[from]![to], 0);
   assert.equal(dir(from, to).querySelectorAll('.cs-rating')[0]!.textContent, '0');
   assert.equal(dir(from, to).querySelectorAll('.cs-rating')[0]!.getAttribute('data-rating'), '0');
+  // The button that clears a rating reads 清除 (未设置 is the state it leads to).
   dir(from, to)
     .querySelectorAll('.cs-mini')
-    .find((b) => b.textContent === '未设置')!
+    .find((b) => b.textContent === '清除')!
     .click();
   assert.equal(f.view.state.doc!.ratings[from]?.[to], undefined);
   // the grid cell: never set is drawn apart from 0

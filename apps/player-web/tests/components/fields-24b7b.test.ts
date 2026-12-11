@@ -155,8 +155,19 @@ test('24b-7b r2 其余设定: a shape the editors do not know stays in the JSON 
   assert.deepEqual(JSON.parse(editors.rest), odd, 'all three keys wait in the JSON box');
   assert.deepEqual(editors.assemble(editors.rest), odd);
   const empty = canonEditors({} as never, () => {});
-  assert.equal(all(empty.other, '.cn-fact').length, 1, 'one empty row to type into');
+  // An empty list or box is its 「＋ …」 row — no empty pair of boxes, and the four boundary boxes wait (hidden)
+  // behind 「＋ name」 until one is opened.
+  assert.equal(all(empty.other, '.cn-fact').length, 0, 'no empty row: 「＋ 添加一项」 is the row');
+  assert.ok(all(empty.other, '.cn-add').some((n) => (n as FakeElement).textContent === '＋ 添加一项'));
   assert.equal(all(empty.other, '.cn-boundary').length, 4, 'four empty boundary boxes');
+  assert.ok(
+    all(empty.other, '.cn-boundary').every((n) => (n as FakeElement).hidden),
+    '…each behind its 「＋」 row',
+  );
+  assert.deepEqual(
+    all(empty.other, '.cn-adds .cn-add').map((n) => (n as FakeElement).textContent),
+    ['＋ 知道但不会说出口的事', '＋ 不可改变的核心设定', '＋ 不应擅自补充的事实', '＋ 不符合角色的行为·表达'],
+  );
   assert.equal(empty.hasRest, false, 'no JSON box when no other key exists');
   assert.deepEqual(empty.assemble(empty.rest), {}, 'nothing typed, nothing saved');
 });
@@ -187,4 +198,35 @@ test('24b-7b r2 every row list uses the shared controls: one drag handle and one
     }
     assert.ok(all(root, '[role="status"]').length >= 1, `${row}: a live region`);
   }
+});
+
+test('rule T: a growing box stops at 10 lines and then scrolls inside itself', async (t) => {
+  installFakeDom(t);
+  const { fitBox, GROW_MAX_LINES } = await import('../../src/features/admin/ui/grow-box.ts');
+  assert.equal(GROW_MAX_LINES, 10);
+  const box = growBox(document.createElement('textarea'), 'para') as unknown as HTMLTextAreaElement &
+    Record<string, unknown>;
+  const style = {
+    lineHeight: '20px',
+    fontSize: '13px',
+    paddingTop: '8px',
+    paddingBottom: '8px',
+    borderTopWidth: '1px',
+    borderBottomWidth: '1px',
+  };
+  const realStyle = globalThis.getComputedStyle;
+  (globalThis as Record<string, unknown>).getComputedStyle = () => style;
+  t.after(() => {
+    (globalThis as Record<string, unknown>).getComputedStyle = realStyle;
+  });
+  Object.defineProperty(box, 'clientWidth', { value: 300, configurable: true });
+  Object.defineProperty(box, 'scrollHeight', { value: 6 * 20 + 16, configurable: true });
+  fitBox(box);
+  assert.equal(box.style.height, `${6 * 20 + 16 + 2}px`, 'six lines show six');
+  assert.equal(box.style.overflowY, 'hidden');
+  Object.defineProperty(box, 'scrollHeight', { value: 30 * 20 + 16, configurable: true });
+  fitBox(box);
+  assert.equal(box.style.height, `${10 * 20 + 16 + 2}px`, 'thirty lines show ten');
+  assert.equal(box.style.maxHeight, `${10 * 20 + 16 + 2}px`);
+  assert.equal(box.style.overflowY, 'auto', 'and scroll inside the box');
 });

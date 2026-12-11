@@ -45,7 +45,7 @@ import type {
 } from '../../services/cocreation-admin-api.ts';
 import type { CharacterAdminClient, CharacterProfile } from '../../services/character-admin-api.ts';
 import { characterAdminError } from './character-workbench.ts';
-import { disclosureChevron } from './ui/disclosure.ts';
+import { disclosureButton, disclosureChevron, disclosureDetails } from './ui/disclosure.ts';
 import { h } from '../cocreation/h.ts';
 import { exactCount, hoverValue } from './ui/hover-value.ts';
 import type { MakeExport } from './export/export-dialog.ts';
@@ -60,16 +60,21 @@ import { relationPanel } from './cocreation-relation-panel.ts';
 import { relationsView } from './cocreation-relations-view.ts';
 import { wordingsView } from './cocreation-wordings-view.ts';
 import { worldView } from './cocreation-world-view.ts';
+import { listState } from './ui/list-state.ts';
 import type {
   CocreationRelationsClient,
   CocreationWordingsClient,
   CocreationWorldbgClient,
+  HandledCursor,
+  HandledEntry,
+  HandledHow,
   RelationDetail,
 } from '../../services/cocreation-admin-api.ts';
+import { openTable } from './ui/open-table.ts';
 
 type Deps = {
   api: Pick<CocreationAdminClient, 'list' | 'detail' | 'setStatus' | 'star' | 'note' | 'adopt'> &
-    Partial<Pick<CocreationAdminClient, 'unadopt' | 'addToCastStory' | 'adoptAnswers' | 'markItem'>>;
+    Partial<Pick<CocreationAdminClient, 'unadopt' | 'addToCastStory' | 'adoptAnswers' | 'markItem' | 'handled'>>;
   /** Part 24c: whether the cast draft can be read (cast.read); without it 加入关系与故事 is not shown. The revision itself is never sent (Part 55). */
   castRevision?: () => Promise<number>;
   /** cast.edit (or the owner): without it 加入关系与故事 is disabled. Default: allowed. */
@@ -86,6 +91,8 @@ type Deps = {
     player: string;
     reply: string;
     onSaved?: (revision: number) => void | Promise<void>;
+    anchor?: HTMLElement | null;
+    opener?: HTMLElement | null;
   }) => void;
   /** cocreation.manage (or the owner): status, star, note and adopting. Reading needs only cocreation.read. */
   canManage: () => boolean;
@@ -149,6 +156,10 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   let loadingMore = false;
   /** Which answer's field the right-hand pane shows, and the adoption just saved (its link to 角色工作台). */
   let viewing: number | null = null;
+  /** The answers whose 「⋯」 row is open, the 已处理 folds that are open, and each answer's node (for its exit). */
+  const moreOpen = new Set<string>();
+  const openHandled = new Set<string>();
+  const articles = new Map<number, HTMLElement>();
   let saved: { ordinal: number; revision: number } | null = null;
   const drafts = new Map<string, Promise<Target | null>>();
   let adoptPoints: number | null | undefined;
@@ -215,10 +226,12 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     hidden: true,
   });
   const clearSelected = h('button', { class: 'cc-clear-selected', text: '取消选择', attrs: { type: 'button' } });
+  // 全选 is a bulk action, so it is in this bar, which shows once a card is ticked (not in the filter row).
   const bulk = h(
     'div',
     { class: 'cc-bulk', attrs: { role: 'group', 'aria-label': '批量处理' }, hidden: true },
     bulkCount,
+    ...(deps.api.adoptAnswers ? [selectAll] : []),
     ...(deps.api.adoptAnswers ? [adoptSelected] : []),
     processSelected,
     archiveSelected,
@@ -227,28 +240,30 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   const counts = h('span', { class: 'head-status cc-counts' });
   // Cards in a fixed grid, three to a row; the detail of the open card is a full-width row under ITS row.
   const list = h('ul', { class: 'cc-list', attrs: { 'aria-label': '共创列表' } });
-  const empty = h('p', { class: 'cc-empty', text: '还没有玩家的想法。' });
+  // The empty sentence shows only after a read that returned nothing; while reading, a skeleton (then 「还在读取…」
+  // with 重试 after 8 s); after a failed read, its sentence with 重试 (ui/list-state.ts).
+  const empty = h('p', { class: 'cc-empty', text: '还没有玩家的想法。', hidden: true });
+  let loaded = false;
+  const state = listState({ retry: () => reload(), rows: 3 });
   const pane = h('section', { class: 'cc-detail', attrs: { 'aria-live': 'polite' } });
+  // 已处理 is a table of single items, newest handled first (a row opens in place); the cards are for what waits.
+  const handledHost = h('div', { class: 'cc-handled', hidden: true });
   const listColumn = h(
     'div',
     { class: 'cc-list-column' },
+    // Two rows. The state of the notes (状态 · ★) with the search at the end, then who they are about (角色, 世界背景),
+    // with 显示未上线 as the last chip of that row: it widens the same choice.
     h(
       'div',
       { class: 'cc-toolbar' },
-      characterChips,
-      h(
-        'div',
-        { class: 'cc-chip-row' },
-        statusChips,
-        starChip,
-        offlineChip,
-        ...(deps.api.adoptAnswers ? [selectAll] : []),
-        query,
-      ),
+      h('div', { class: 'cc-chip-row cc-filter-row' }, statusChips, starChip, query),
+      h('div', { class: 'cc-chip-row cc-who-row' }, characterChips, offlineChip),
     ),
     report,
+    state.node,
     empty,
     list,
+    handledHost,
   );
   const layout = h('div', { class: 'cc-layout' }, listColumn);
   // Part 39: 玩家眼中的关系 is a second view of this page (only when the page has the relation client).
@@ -413,7 +428,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   };
   const ROW = 3;
   const renderList = () => {
-    empty.hidden = items.length > 0;
+    empty.hidden = items.length > 0 || !loaded;
     empty.textContent =
       filter.query || filter.status || filter.starred || filter.characterId
         ? '没有符合条件的想法。'
@@ -421,11 +436,15 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     const manage = deps.canManage();
     archiveSelected.hidden = !manage || selected.size === 0;
     adoptSelected.hidden = archiveSelected.hidden || !deps.api.adoptAnswers;
-    selectAll.hidden = !manage || !deps.api.adoptAnswers || items.length === 0;
+    selectAll.hidden = !manage || !deps.api.adoptAnswers || items.length === 0 || selected.size === 0;
     selectAll.textContent = items.length > 0 && items.every((item) => selected.has(item.id)) ? '取消全选' : '全选';
     adoptSelected.textContent = `采纳所选（${selected.size}）`;
     bulk.hidden = archiveSelected.hidden || showing !== 'inbox';
-    counts.hidden = !bulk.hidden || showing !== 'inbox';
+    counts.hidden = !bulk.hidden || showing !== 'inbox' || handledMode();
+    list.hidden = handledMode();
+    handledHost.hidden = !handledMode();
+    starChip.hidden = handledMode();
+    if (handledMode()) empty.hidden = true;
     archiveSelected.textContent = `归档所选（${selected.size}）`;
     processSelected.textContent = `整条标为已处理（${selected.size}）`;
     bulkCount.textContent = `已选 ${selected.size} 条`;
@@ -478,6 +497,10 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
         h(
           'span',
           { class: 'cc-chips' },
+          // Every closed card says its kind first (a character's cards, a 留言条, a relation note).
+          item.kind === 'memo' || item.kind === 'pair'
+            ? null
+            : h('span', { class: 'cc-chip cc-chip-kind', text: '角色设定' }),
           item.kind === 'memo' ? h('span', { class: 'cc-chip cc-chip-memo', text: '留言条' }) : null,
           item.kind === 'pair' ? h('span', { class: 'cc-chip cc-chip-pair', text: '关系与故事' }) : null,
           item.kind === 'pair' && item.decision === 'adopted'
@@ -532,6 +555,10 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   };
 
   const load = async (cursor: InboxCursor | null = null) => {
+    if (!cursor) {
+      state.loading();
+      empty.hidden = true;
+    }
     try {
       // Part 39: the console's order (首页顺序), not this administrator's sidebar order.
       const listed = (await deps.characters.list()).characters;
@@ -549,8 +576,21 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     } catch {
       /* A reader without character access sees ids instead of names. */
     }
-    const result = await deps.api.list(filter, cursor);
+    if (handledMode()) {
+      await loadHandled(false);
+      return;
+    }
+    let result: Awaited<ReturnType<typeof deps.api.list>>;
+    try {
+      result = await deps.api.list(filter, cursor);
+    } catch (caught) {
+      if (gone || deps.disposed()) return;
+      if (!cursor) state.failed(caught);
+      return;
+    }
     if (gone || deps.disposed()) return;
+    loaded = true;
+    state.done(1, '');
     // Part 65: the number on the 世界背景 chip (best effort; a failure leaves it as it was).
     if (deps.worldbg && !cursor && showing !== 'world')
       void deps.worldbg.list({ status: 'new', starred: false, query: '' }, null).then(
@@ -649,10 +689,19 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
       /* the next open of the note reads it again */
     }
   };
+  /** A handled answer leaves the waiting ones with a short motion (none under reduced motion), then the card is read again. */
+  const leaveAnswer = async (ordinal: number) => {
+    const ms = reducedMotion() ? 0 : (deps.leaveMs ?? 0);
+    const node = articles.get(ordinal);
+    if (!node || ms <= 0) return;
+    node.classList?.add('is-leaving');
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  };
   const markItem = (current: InboxDetail, ordinal: number, how: 'rejected' | 'copied' | 'handled' | null) =>
     deps.run(async () => {
       if (!deps.api.markItem) return;
       await deps.api.markItem(current.id, ordinal, how);
+      if (how !== null) await leaveAnswer(ordinal);
       await resync(current.id);
     });
 
@@ -813,7 +862,8 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     if (deps.adoptPoints) {
       const show = (n: number | null) => {
         if (n === null) return;
-        points.textContent = `采用 +${n}`;
+        // 「积分 +N」, so it never reads like the button 采纳.
+        points.textContent = `积分 +${n}`;
         points.hidden = false;
         hoverValue(points, '采用后玩家得到的积分，在积分发放里改');
       };
@@ -1221,142 +1271,203 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     const left = h(
       'div',
       { class: 'cc-left' },
-      ...groups.map((group) =>
-        h(
+      ...groups.map((group) => {
+        const articleOf = (answer: InboxAnswer) => {
+          const settled = answer.adoptedAt !== null || !!answer.handled;
+          const card = cocreationCard(answer.cardId);
+          const copy = h('button', { text: '复制', attrs: { type: 'button' }, class: 'cc-copy' });
+          copy.addEventListener('click', () => {
+            void copyText(plain(answer, character)).then(() => {
+              // 复制 is a way of handling the item.
+              if (manage && answer.adoptedAt === null && !answer.handled && deps.api.markItem)
+                void deps.api.markItem(current.id, answer.ordinal, 'copied').then(
+                  () => resync(current.id),
+                  () => {},
+                );
+            });
+          });
+          const reject = h('button', { text: '不采纳', attrs: { type: 'button' }, class: 'cc-item-reject' });
+          const done = h('button', { text: '标为已处理', attrs: { type: 'button' }, class: 'cc-item-done' });
+          const unmark = h('button', { text: '撤销标记', attrs: { type: 'button' }, class: 'cc-unmark' });
+          for (const button of [reject, done]) {
+            button.disabled = !manage || answer.adoptedAt !== null || !!answer.handled;
+            button.dataset.locked = String(button.disabled);
+          }
+          reject.addEventListener('click', () => void markItem(current, answer.ordinal, 'rejected'));
+          done.addEventListener('click', () => void markItem(current, answer.ordinal, 'handled'));
+          unmark.disabled = !manage;
+          unmark.addEventListener('click', () => void markItem(current, answer.ordinal, null));
+          // This one puts the note into the draft box on the right to be rewritten first; 采纳 writes it as it is.
+          const add = h('button', { text: '改写后加入草稿', attrs: { type: 'button' }, class: 'cc-adopt-open' });
+          // A note that is already adopted cannot be added again (the draft would carry it twice) until 取消采用.
+          add.disabled = !manage || answer.adoptedAt !== null || inserted.has(`${current.id}:${answer.ordinal}`);
+          // The page's busy pass re-enables every control it finds; an adopted note stays locked until 取消采用.
+          add.dataset.locked = String(add.disabled);
+          add.addEventListener('click', () => void insertNote(current, answer));
+          // A pair note goes to the cast draft as a story; a memo is for the team and has no adoption at all.
+          const story = h('button', {
+            text: '+ 加入关系与故事 →',
+            attrs: { type: 'button' },
+            class: 'cc-adopt-story',
+          });
+          story.disabled = !manage || (deps.canEditCast ? !deps.canEditCast() : false) || answer.adoptedAt !== null;
+          story.dataset.locked = String(story.disabled);
+          story.addEventListener('click', () => void addStory(current, answer.ordinal));
+          // The same note into the 说话档案 (核心卡 + a field, or 说话样本 + a situation) through the shared adopt box.
+          const profile = h('button', {
+            text: '加入说话档案',
+            attrs: { type: 'button' },
+            class: 'cc-adopt-profile',
+          });
+          profile.disabled = !manage || answer.adoptedAt !== null || inserted.has(`${current.id}:${answer.ordinal}`);
+          profile.dataset.locked = String(profile.disabled);
+          profile.addEventListener('click', () => {
+            deps.adoptProfile?.({
+              characterId: current.characterId,
+              player: answer.kind === 'text' ? '' : answer.player,
+              reply: answer.kind === 'text' ? answer.text : answer.replies.join('\n'),
+              // The box opens right under this answer.
+              anchor: profile.closest<HTMLElement>('.cc-answer'),
+              opener: profile,
+              onSaved: async () => {
+                await deps.api.adopt(current.id, answer.ordinal);
+                stampAdopted(current, answer.ordinal, Date.now());
+              },
+            });
+          });
+          const now = h('button', { text: '采纳', attrs: { type: 'button' }, class: 'admin-secondary cc-adopt-now' });
+          // What 采纳 gives and where it is published is its tip, so the row stays one line.
+          hoverValue(
+            now,
+            typeof adoptPoints === 'number'
+              ? `采纳后玩家得到积分 +${adoptPoints} · 存进角色草稿，在角色工作台里发布`
+              : '存进角色草稿，在角色工作台里发布',
+          );
+          now.disabled = !manage || answer.adoptedAt !== null || inserted.has(`${current.id}:${answer.ordinal}`);
+          now.dataset.locked = String(now.disabled);
+          now.addEventListener('click', () => void adoptNow(current, [answer.ordinal]));
+          const undo = h('button', { text: '取消采用', attrs: { type: 'button' }, class: 'cc-unadopt' });
+          undo.disabled = !manage;
+          undo.addEventListener('click', () => void unadopt(current, answer.ordinal));
+          // Per answer 采纳 · 不采纳 · 标为已处理 are in view; 复制, 改写后加入草稿 and 加入说话档案 open under 「⋯」 (in the
+          // card, not a menu over it). A relation note's main action is 加入关系与故事; a 留言条 has none.
+          const editsHere = !(deps.canEditCharacter && !deps.canEditCharacter(current.characterId));
+          const main =
+            current.kind === 'pair'
+              ? deps.castRevision
+                ? story
+                : null
+              : deps.api.adoptAnswers && current.kind !== 'memo' && canEditHere(current)
+                ? now
+                : null;
+          const extras = [
+            copy,
+            current.kind === 'memo' || current.kind === 'pair' || !editsHere ? null : add,
+            current.kind === 'memo' ||
+            current.kind === 'pair' ||
+            !deps.adoptProfile ||
+            dayPartOf(answer.cardId) ||
+            !editsHere
+              ? null
+              : profile,
+          ].filter((node): node is HTMLButtonElement => node !== null);
+          const moreKey = `${current.id}:${answer.ordinal}`;
+          const moreRow = h('div', { class: 'cc-more-row', hidden: !moreOpen.has(moreKey) }, ...extras);
+          const more = h('button', {
+            class: 'admin-secondary cc-more',
+            attrs: { type: 'button', 'aria-label': '更多：复制、改写后加入草稿、加入说话档案' },
+          });
+          // the console's one disclosure pattern: a chevron, then 「⋯」; aria-expanded follows the row under it
+          const moreState = disclosureButton(more, '⋯', moreOpen.has(moreKey));
+          more.addEventListener('click', () => {
+            moreRow.hidden = !moreRow.hidden;
+            if (moreRow.hidden) moreOpen.delete(moreKey);
+            else moreOpen.add(moreKey);
+            moreState.set(!moreRow.hidden);
+          });
+          const article = h(
+            'article',
+            { class: 'cc-answer', attrs: { 'data-ordinal': String(answer.ordinal) } },
+            current.kind === 'memo' || current.kind === 'pair' || card
+              ? h('p', {
+                  class: 'cc-card-prompt',
+                  text:
+                    current.kind === 'memo'
+                      ? '给制作组的留言条'
+                      : current.kind === 'pair'
+                        ? `${nameOf(current.characterId)}和${nameOf(current.partnerId ?? '')}之间的故事`
+                        : dayPartOf(answer.cardId)
+                          ? `${DAY_PROMPT.replaceAll('{name}', character)} · ${DAY_PART_LABELS[dayPartOf(answer.cardId)!]}`
+                          : // A theme answer shows its theme AND the exact question the player was shown.
+                            cocreationTheme(answer.cardId)
+                            ? `${cocreationTheme(answer.cardId)!.label} · ${answer.wording ?? cocreationPrompt(card!, character)}`
+                            : card
+                              ? cocreationPrompt(card, character)
+                              : '',
+                })
+              : null,
+            bubbles(answer, character),
+            h(
+              'div',
+              { class: 'cc-answer-actions' },
+              // A handled answer shows what was done and its undo, not the actions it does not take.
+              settled ? null : main,
+              deps.api.markItem && current.kind !== 'pair' && answer.adoptedAt === null && !answer.handled
+                ? reject
+                : null,
+              deps.api.markItem && current.kind !== 'pair' && answer.adoptedAt === null && !answer.handled
+                ? done
+                : null,
+              extras.length && !settled ? more : null,
+              answer.adoptedAt !== null ? h('span', { class: 'cc-chip cc-chip-adopted', text: '已采用' }) : null,
+              answer.handled
+                ? h('span', {
+                    class: 'cc-chip',
+                    text: { rejected: '不采纳', copied: '已复制', handled: '已处理' }[answer.handled],
+                  })
+                : null,
+              answer.handled ? unmark : null,
+              answer.adoptedAt !== null && current.kind !== 'memo' ? undo : null,
+            ),
+            extras.length && !settled ? moreRow : null,
+          );
+          articles.set(answer.ordinal, article);
+          return article;
+        };
+        const waiting = group.answers.filter((answer) => answer.adoptedAt === null && !answer.handled);
+        const handledHere = group.answers.filter((answer) => answer.adoptedAt !== null || !!answer.handled);
+        return h(
           'section',
           { class: 'cc-group', attrs: { 'data-field': group.field } },
           h('h4', { text: group.label }),
-          ...group.answers.map((answer) => {
-            const card = cocreationCard(answer.cardId);
-            const copy = h('button', { text: '复制', attrs: { type: 'button' }, class: 'cc-copy' });
-            copy.addEventListener('click', () => {
-              void copyText(plain(answer, character)).then(() => {
-                // Part 59: 复制 is a way of handling the item.
-                if (manage && answer.adoptedAt === null && !answer.handled && deps.api.markItem)
-                  void deps.api.markItem(current.id, answer.ordinal, 'copied').then(
-                    () => resync(current.id),
-                    () => {},
-                  );
-              });
-            });
-            const reject = h('button', { text: '不采纳', attrs: { type: 'button' }, class: 'cc-item-reject' });
-            const done = h('button', { text: '标为已处理', attrs: { type: 'button' }, class: 'cc-item-done' });
-            const unmark = h('button', { text: '撤销标记', attrs: { type: 'button' }, class: 'cc-unmark' });
-            for (const button of [reject, done]) {
-              button.disabled = !manage || answer.adoptedAt !== null || !!answer.handled;
-              button.dataset.locked = String(button.disabled);
-            }
-            reject.addEventListener('click', () => void markItem(current, answer.ordinal, 'rejected'));
-            done.addEventListener('click', () => void markItem(current, answer.ordinal, 'handled'));
-            unmark.disabled = !manage;
-            unmark.addEventListener('click', () => void markItem(current, answer.ordinal, null));
-            const add = h('button', { text: '+ 加入草稿 →', attrs: { type: 'button' }, class: 'cc-adopt-open' });
-            // Part 24b-6, round 4: a note that is already adopted cannot be added again (the draft would carry it twice) until 取消采用.
-            add.disabled = !manage || answer.adoptedAt !== null || inserted.has(`${current.id}:${answer.ordinal}`);
-            // The page's busy pass re-enables every control it finds; an adopted note stays locked until 取消采用.
-            add.dataset.locked = String(add.disabled);
-            add.addEventListener('click', () => void insertNote(current, answer));
-            // Part 24c: a pair note goes to the cast draft as a story; a memo is for the team and has no adoption at all.
-            const story = h('button', {
-              text: '+ 加入关系与故事 →',
-              attrs: { type: 'button' },
-              class: 'cc-adopt-story',
-            });
-            story.disabled = !manage || (deps.canEditCast ? !deps.canEditCast() : false) || answer.adoptedAt !== null;
-            story.dataset.locked = String(story.disabled);
-            story.addEventListener('click', () => void addStory(current, answer.ordinal));
-            // Part 37b: the same note into the 说话档案 (核心卡 + a field, or 说话样本 + a situation) through the shared adopt box.
-            const profile = h('button', {
-              text: '+ 加入说话档案 →',
-              attrs: { type: 'button' },
-              class: 'cc-adopt-profile',
-            });
-            profile.disabled = !manage || answer.adoptedAt !== null || inserted.has(`${current.id}:${answer.ordinal}`);
-            profile.dataset.locked = String(profile.disabled);
-            profile.addEventListener('click', () => {
-              deps.adoptProfile?.({
-                characterId: current.characterId,
-                player: answer.kind === 'text' ? '' : answer.player,
-                reply: answer.kind === 'text' ? answer.text : answer.replies.join('\n'),
-                onSaved: async () => {
-                  await deps.api.adopt(current.id, answer.ordinal);
-                  stampAdopted(current, answer.ordinal, Date.now());
-                },
-              });
-            });
-            const now = h('button', { text: '采纳', attrs: { type: 'button' }, class: 'cc-adopt-now' });
-            now.disabled = !manage || answer.adoptedAt !== null || inserted.has(`${current.id}:${answer.ordinal}`);
-            now.dataset.locked = String(now.disabled);
-            now.addEventListener('click', () => void adoptNow(current, [answer.ordinal]));
-            const undo = h('button', { text: '取消采用', attrs: { type: 'button' }, class: 'cc-unadopt' });
-            undo.disabled = !manage;
-            undo.addEventListener('click', () => void unadopt(current, answer.ordinal));
-            return h(
-              'article',
-              { class: 'cc-answer', attrs: { 'data-ordinal': String(answer.ordinal) } },
-              current.kind === 'memo' || current.kind === 'pair' || card
-                ? h('p', {
-                    class: 'cc-card-prompt',
-                    text:
-                      current.kind === 'memo'
-                        ? '给制作组的留言条'
-                        : current.kind === 'pair'
-                          ? `${nameOf(current.characterId)}和${nameOf(current.partnerId ?? '')}之间的故事`
-                          : dayPartOf(answer.cardId)
-                            ? `${DAY_PROMPT.replaceAll('{name}', character)} · ${DAY_PART_LABELS[dayPartOf(answer.cardId)!]}`
-                            : // Part 39b: a theme answer shows its theme AND the exact question the player was shown.
-                              cocreationTheme(answer.cardId)
-                              ? `${cocreationTheme(answer.cardId)!.label} · ${answer.wording ?? cocreationPrompt(card!, character)}`
-                              : card
-                                ? cocreationPrompt(card, character)
-                                : '',
-                  })
-                : null,
-              bubbles(answer, character),
-              h(
-                'div',
-                { class: 'cc-answer-actions' },
-                copy,
-                deps.api.adoptAnswers && current.kind !== 'memo' && current.kind !== 'pair' && canEditHere(current)
-                  ? now
-                  : null,
-                current.kind === 'memo'
-                  ? null
-                  : current.kind === 'pair'
-                    ? deps.castRevision
-                      ? story
-                      : null
-                    : deps.canEditCharacter && !deps.canEditCharacter(current.characterId)
-                      ? null
-                      : add,
-                current.kind === 'memo' || current.kind === 'pair' || !deps.adoptProfile || dayPartOf(answer.cardId)
-                  ? null
-                  : deps.canEditCharacter && !deps.canEditCharacter(current.characterId)
-                    ? null
-                    : profile,
-                deps.api.markItem && current.kind !== 'pair' && answer.adoptedAt === null && !answer.handled
-                  ? reject
-                  : null,
-                deps.api.markItem && current.kind !== 'pair' && answer.adoptedAt === null && !answer.handled
-                  ? done
-                  : null,
-                answer.adoptedAt !== null ? h('span', { class: 'cc-chip cc-chip-adopted', text: '已采用' }) : null,
-                answer.handled
-                  ? h('span', {
-                      class: 'cc-chip',
-                      text: { rejected: '不采纳', copied: '已复制', handled: '已处理' }[answer.handled],
-                    })
-                  : null,
-                answer.handled ? unmark : null,
-                answer.adoptedAt !== null && current.kind !== 'memo' ? undo : null,
-              ),
-            );
-          }),
-        ),
-      ),
+          ...waiting.map(articleOf),
+          // A handled answer leaves the waiting ones; it stays here in a closed fold (and in 已处理) to be undone.
+          handledHere.length
+            ? (() => {
+                const fold = h('details', { class: 'cc-handled-fold', attrs: { 'data-field': group.field } });
+                // The fold's summary comes first (the shared disclosure chevron), the handled answers after it.
+                disclosureDetails(fold, `已处理 ${handledHere.length} 条`);
+                fold.append(...handledHere.map(articleOf));
+                if (openHandled.has(`${current.id}:${group.field}`)) fold.open = true;
+                fold.addEventListener('toggle', () => {
+                  const key = `${current.id}:${group.field}`;
+                  if (fold.open) openHandled.add(key);
+                  else openHandled.delete(key);
+                });
+                return fold;
+              })()
+            : null,
+        );
+      }),
     );
 
     const relational = !!deps.relations && current.kind === 'pair';
+    // How far the card is, in its header (the handled answers are in the fold at the foot of each group).
+    const total = current.itemCount ?? current.answers.length;
+    const handledNow = current.handledCount ?? current.answers.filter((a) => a.adoptedAt !== null).length;
+    const progress =
+      handledNow > 0 ? h('span', { class: 'cc-chip cc-chip-progress', text: `已处理 ${handledNow} / ${total}` }) : null;
+    articles.clear();
     pane.replaceChildren(
       h(
         'header',
@@ -1370,7 +1481,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
         h('p', {
           text: `${when(current.createdAt)}${current.batch ? ` · 邀请批次：${current.batch}` : ''} · ${STATUS_LABEL[current.status]}${current.processedAt ? `（${when(current.processedAt)}）` : ''}`,
         }),
-        h('div', { class: 'cc-detail-actions' }, adoptAll ?? null, star, ...statusButtons),
+        h('div', { class: 'cc-detail-actions' }, progress, adoptAll ?? null, star, ...statusButtons),
       ),
       relational
         ? h('div', { class: 'cc-detail-grid is-single' }, relationBody(current))
@@ -1592,7 +1703,10 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
       });
       if (entries.length === 0) return;
       try {
-        finishAdopt(await adoptAnswers(entries));
+        const outcome = await adoptAnswers(entries);
+        // One answer adopted leaves the waiting ones with the same short motion as 不采纳 / 标为已处理.
+        if (entries.length === 1 && outcome.results.some((r) => r.ok)) await leaveAnswer(entries[0]!.ordinal);
+        finishAdopt(outcome);
       } catch (caught) {
         showReport('没有采纳成功', [characterAdminError(caught) ?? '没有采纳成功，请稍后重试。']);
       }
@@ -1630,6 +1744,172 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     else for (const item of items) selected.add(item.id);
     renderList();
   });
+
+  // ---- 已处理 as single items, newest handled first; a row opens in place -------------------
+  let handledRows: HandledEntry[] = [];
+  let handledNext: HandledCursor | null = null;
+  function handledMode() {
+    return filter.status === 'processed' && !!deps.api.handled;
+  }
+  const HOW_LABEL: Record<HandledHow, string> = {
+    adopted: '采纳',
+    rejected: '不采纳',
+    copied: '复制',
+    handled: '标为已处理',
+    processed: '整条标为已处理',
+  };
+  /** The character, search and 未上线 filters apply to the items as they do to the cards (the server pages all of them). */
+  const handledShown = (row: HandledEntry) => {
+    const ids = row.characterId ? [row.characterId, row.partnerId ?? ''] : [];
+    if (filter.characterId !== null && !ids.includes(filter.characterId)) return false;
+    if (!showOffline && ids.some((id) => offlineIds.has(id))) return false;
+    const q = filter.query.trim();
+    return !q || row.firstLine.includes(q) || row.pseudonym.includes(q);
+  };
+  const handledMore = h('button', {
+    class: 'admin-secondary cc-handled-more',
+    text: '更多',
+    attrs: { type: 'button' },
+  });
+  handledMore.hidden = true;
+  const handledTable = openTable<HandledEntry>({
+    label: '已处理',
+    className: 'cc-handled-table',
+    rowKey: (row) => `${row.id}:${row.item ?? 'w'}`,
+    emptyText: '还没有处理过的想法。',
+    columns: [
+      {
+        key: 'at',
+        label: '处理时间',
+        width: '104px',
+        mono: true,
+        cell: (row) => when(row.handledAt).slice(5, 16),
+        tip: (row) => when(row.handledAt),
+      },
+      { key: 'how', label: '怎么处理', width: '112px', cell: (row) => HOW_LABEL[row.how] },
+      {
+        key: 'who',
+        label: '角色',
+        width: 'minmax(96px, 160px)',
+        cell: (row) =>
+          row.characterId === null
+            ? '世界背景'
+            : h(
+                'span',
+                { class: 'cc-name' },
+                dot(colourOf()(row.characterId), 8),
+                whoOf({ kind: row.kind, characterId: row.characterId, partnerId: row.partnerId ?? null }),
+              ),
+      },
+      { key: 'code', label: '玩家代码', width: '96px', mono: true, cell: (row) => row.pseudonym },
+      { key: 'line', label: '第一行', cell: (row) => row.firstLine || '—' },
+    ],
+    detail: (row) => handledDetail(row),
+  });
+  handledHost.append(handledTable.root, handledMore);
+  async function loadHandled(more: boolean) {
+    if (!deps.api.handled) return;
+    if (!more) state.loading();
+    let result: Awaited<ReturnType<NonNullable<typeof deps.api.handled>>>;
+    try {
+      result = await deps.api.handled(more ? handledNext : null);
+    } catch (caught) {
+      if (gone || deps.disposed()) return;
+      if (!more) state.failed(caught);
+      return;
+    }
+    if (gone || deps.disposed()) return;
+    loaded = true;
+    state.done(1, '');
+    handledRows = more ? [...handledRows, ...result.items] : result.items;
+    handledNext = result.next;
+    items = [];
+    next = null;
+    active = -1;
+    detail = null;
+    selected.clear();
+    renderFilters();
+    renderList();
+    renderDetail();
+    handledTable.setRows(handledRows.filter(handledShown));
+    handledMore.hidden = !handledNext;
+  }
+  handledMore.addEventListener('click', () => void deps.run(() => loadHandled(true)));
+  /** After a change from a row: the list is read again (the item may leave it, or move to the top). */
+  const afterHandled = async () => {
+    changed();
+    await loadHandled(false);
+  };
+  /** A row, opened: the whole answer, and the ways to change what was decided (the existing requests). */
+  async function handledDetail(row: HandledEntry): Promise<Node> {
+    const box = h('div', { class: 'cc-handled-detail' });
+    const manage = deps.canManage();
+    const act = (label: string, work: () => Promise<unknown>, cls = 'admin-secondary') => {
+      const button = h('button', { class: cls, text: label, attrs: { type: 'button' } });
+      button.disabled = !manage;
+      button.addEventListener(
+        'click',
+        () =>
+          void deps.run(async () => {
+            await work();
+            await afterHandled();
+            deps.status(`已${label}。`);
+          }),
+      );
+      return button;
+    };
+    if (row.source === 'worldbg') {
+      if (!deps.worldbg) return box;
+      const wb = deps.worldbg;
+      const found = await wb.detail(row.id);
+      box.append(
+        h('p', { class: 'cc-card-prompt', text: '世界背景' }),
+        h('p', { class: 'cc-answer-text', text: found.text }),
+        h(
+          'div',
+          { class: 'cc-answer-actions' },
+          row.how === 'adopted'
+            ? act('取消采用', () => wb.unadopt(row.id))
+            : act('撤销标记', () => wb.mark(row.id, null)),
+          row.how !== 'rejected' && row.how !== 'adopted' ? act('改成不采纳', () => wb.mark(row.id, 'rejected')) : null,
+        ),
+      );
+      return box;
+    }
+    const found = await deps.api.detail(row.id);
+    const character = nameOf(found.characterId);
+    const answer = typeof row.item === 'number' ? found.answers.find((a) => a.ordinal === row.item) : undefined;
+    const card = answer ? cocreationCard(answer.cardId) : undefined;
+    const ordinal = row.item;
+    // Taking a mark off makes the item wait again, so a card that was 已处理 goes back to 新 with it.
+    const undoMark = async () => {
+      if (ordinal === null || !deps.api.markItem) return;
+      await deps.api.markItem(row.id, ordinal, null);
+      if (found.status === 'processed') await deps.api.setStatus([row.id], 'new');
+    };
+    if (card && answer) box.append(h('p', { class: 'cc-card-prompt', text: cocreationPrompt(card, character) }));
+    box.append(
+      answer ? bubbles(answer, character) : h('p', { class: 'cc-answer-text', text: row.firstLine }),
+      h(
+        'div',
+        { class: 'cc-answer-actions' },
+        row.how === 'adopted'
+          ? deps.api.unadopt && typeof ordinal === 'number'
+            ? act('取消采用', () => deps.api.unadopt!(row.id, ordinal))
+            : null
+          : row.how === 'processed'
+            ? act('恢复为新', () => deps.api.setStatus([row.id], 'new'))
+            : act('撤销标记', undoMark),
+        (row.how === 'copied' || row.how === 'handled') && deps.api.markItem && ordinal !== null
+          ? act('改成不采纳', () => deps.api.markItem!(row.id, ordinal, 'rejected'))
+          : null,
+        row.how === 'rejected' && deps.api.markItem && ordinal !== null
+          ? act('改成标为已处理', () => deps.api.markItem!(row.id, ordinal, 'handled'))
+          : null,
+      ),
+    );
+    return box;
+  }
 
   // ---- events ---------------------------------------------------------------------------------------------------
   const reload = () => {

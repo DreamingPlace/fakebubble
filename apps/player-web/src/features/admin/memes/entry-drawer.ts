@@ -1,15 +1,17 @@
 import { MEME_MEANING_MAX, MEME_TERM_MAX, type MemeEntryView } from '../../../../../../packages/contracts/web-memes.ts';
 import { h, length } from '../../cocreation/h.ts';
 import { errorLine } from '../ui/error-line.ts';
+import { growBox } from '../ui/grow-box.ts';
 import { hoverValue } from '../ui/hover-value.ts';
 import {
   categorySelect,
   codeOf,
   detailOf,
-  lazyDrawer,
+  lazyPanel,
   requestIds,
   sourceLabel,
   type MemesDeps,
+  type PanelPlace,
 } from './memes-shared.ts';
 
 type Hooks = {
@@ -20,18 +22,18 @@ type Hooks = {
 };
 
 /**
- * 添加 / 编辑 an entry, in the page's drawer. Add: term (≤ 40), meaning (≤ 200), category (the five), year (optional); the entry starts ON.
+ * 添加 / 编辑 an entry, in the page (§15): 添加 above the list, 编辑 under its row. Add: term (≤ 40), meaning (≤ 200), category (the five), year (optional); the entry starts ON.
  * Edit: the meaning and the category of ANY entry; a shipped entry keeps its shipped text behind the edit (恢复原文 puts it back).
  * A duplicate term is refused with a link to the entry that is already there. No explanation lines: hover tips only.
  */
 export function entryDrawer(parent: HTMLElement, deps: MemesDeps, hooks: Hooks) {
-  const panel = lazyDrawer(parent);
+  const panel = lazyPanel(parent, 'mm-entry-panel');
   const ids = requestIds(deps.newRequestId);
   let busy = false;
 
-  function open(title: string, build: () => HTMLElement) {
+  function open(title: string, build: () => HTMLElement, place: PanelPlace = {}) {
     ids.clear();
-    panel.open(title, build());
+    panel.open(title, build(), place);
   }
   const counter = (input: HTMLInputElement | HTMLTextAreaElement, max: number) => {
     const note = h('span', { class: 'mm-count' });
@@ -57,7 +59,8 @@ export function entryDrawer(parent: HTMLElement, deps: MemesDeps, hooks: Hooks) 
       term.value = entry.term;
       term.readOnly = true;
     }
-    const meaning = h('textarea', { attrs: { rows: '4', 'aria-label': '释义' } });
+    // 释义 grows to 10 lines, then scrolls inside.
+    const meaning = growBox(h('textarea', { attrs: { 'aria-label': '释义' } }), 'para');
     meaning.value = entry?.meaning ?? '';
     const category = categorySelect(entry?.category ?? null, '分类');
     const year = h('input', { attrs: { type: 'text', inputmode: 'numeric', 'aria-label': '年份', maxlength: '4' } });
@@ -136,38 +139,45 @@ export function entryDrawer(parent: HTMLElement, deps: MemesDeps, hooks: Hooks) 
   }
 
   return {
-    openAdd() {
+    openAdd(opener?: HTMLElement) {
       if (!deps.canEdit()) return;
-      open('添加词条', () =>
-        form({
-          entry: null,
-          submit: async (values) => {
-            const signature = `add:${values.term}:${values.meaning}:${values.category}:${values.year}`;
-            await deps.api.memesAdd(ids.of(signature), values);
-            ids.done(signature);
-            panel.close();
-            await hooks.onSaved('已添加', values.term);
-          },
-        }),
+      open(
+        '添加词条',
+        () =>
+          form({
+            entry: null,
+            submit: async (values) => {
+              const signature = `add:${values.term}:${values.meaning}:${values.category}:${values.year}`;
+              await deps.api.memesAdd(ids.of(signature), values);
+              ids.done(signature);
+              panel.close();
+              await hooks.onSaved('已添加', values.term);
+            },
+          }),
+        { opener: opener ?? null },
       );
     },
-    openEdit(entry: MemeEntryView) {
+    /** `row`: the table row it opens under; `opener`: its 编辑 button (focus goes back there). */
+    openEdit(entry: MemeEntryView, row?: HTMLElement | null, opener?: HTMLElement | null) {
       if (!deps.canEdit()) return;
-      open(`编辑「${entry.term}」`, () =>
-        form({
-          entry,
-          submit: async (values) => {
-            const signature = `edit:${entry.key}:${values.meaning}:${values.category}`;
-            await deps.api.memesEdit(ids.of(signature), {
-              key: entry.key,
-              meaning: values.meaning,
-              category: values.category,
-            });
-            ids.done(signature);
-            panel.close();
-            await hooks.onSaved('已保存', entry.key);
-          },
-        }),
+      open(
+        `编辑「${entry.term}」`,
+        () =>
+          form({
+            entry,
+            submit: async (values) => {
+              const signature = `edit:${entry.key}:${values.meaning}:${values.category}`;
+              await deps.api.memesEdit(ids.of(signature), {
+                key: entry.key,
+                meaning: values.meaning,
+                category: values.category,
+              });
+              ids.done(signature);
+              panel.close();
+              await hooks.onSaved('已保存', entry.key);
+            },
+          }),
+        { after: row ?? null, opener: opener ?? null },
       );
     },
     close: () => panel.close(),

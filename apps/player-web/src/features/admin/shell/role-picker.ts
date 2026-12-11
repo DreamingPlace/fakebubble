@@ -4,6 +4,7 @@ import { legibleColour } from '../ui/character-colour.ts';
 import { statusBadge } from '../ui/status-badge.ts';
 import { dragOrder } from '../ui/drag-order.ts';
 import { disclosureButton } from '../ui/disclosure.ts';
+import { RAIL_ICON_PATHS, iconGlyph } from '../ui/icon-tool.ts';
 import { SIDEBAR_GROUPS, SIDEBAR_GROUP_LABEL, type SidebarGroup } from '../../../services/character-admin-api.ts';
 
 export type PickerRole = {
@@ -233,7 +234,8 @@ export function rolePicker(
             title: `显示未上线：未上线或已下线的角色（${offlineCount} 个）。开着就列出来，准备上线要用`,
           },
         },
-        h('span', { class: 'short', text: showOffline ? '收起' : '未上线' }),
+        // The narrow rail shows an icon (the words did not fit 64 px); the name is the aria-label and the tip
+        h('span', { class: 'short' }, iconGlyph(showOffline ? RAIL_ICON_PATHS.shown : RAIL_ICON_PATHS.offline, 16)),
         h('span', { class: 'full', text: '显示未上线' }),
       );
       toggle.addEventListener('click', () => {

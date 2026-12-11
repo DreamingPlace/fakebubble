@@ -86,7 +86,13 @@ export function conversationsView(
     confirm?: ConfirmInPlace;
     toast?: (text: string, tone?: 'ok' | 'info' | 'warn' | 'danger') => void;
     /** Part 37b: ⭐ on a character line opens the 说话档案 adopt box for that character's draft. Absent = no ⭐. */
-    adoptLine?: (input: { characterId: string; player: string; reply: string }) => void;
+    adoptLine?: (input: {
+      characterId: string;
+      player: string;
+      reply: string;
+      anchor?: HTMLElement | null;
+      opener?: HTMLElement | null;
+    }) => void;
     /** Part 57: the page's 导出 button, top right of its title row (without it there is none). */
     makeExport?: MakeExport;
   },
@@ -389,6 +395,9 @@ export function conversationsView(
           characterId: characterOf,
           player: before && before.speaker === 'player' && before.status !== 'failed' ? before.text : '',
           reply: line.text,
+          // The box opens right under this line.
+          anchor: star.closest<HTMLElement>('li'),
+          opener: star,
         }),
       );
     }

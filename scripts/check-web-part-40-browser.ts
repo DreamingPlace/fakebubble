@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { quietWait, watchRequests } from './console-quiet.ts';
+import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } from './rehearsal-picker-ui.ts';
 
 /**
  * Part 40 in a REAL browser (the console fixture, its OFFLINE provider):
@@ -217,7 +218,8 @@ try {
     await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
     await page.reload();
     await page.getByText('预演', { exact: true }).first().click();
-    await page.locator('.pw-split .pw-half-rehearsal .rh-rail .rh-pick').first().waitFor({ timeout: 20_000 });
+    // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
+    await page.locator(`.pw-split .pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
     await wait(1200);
 
     // ---- both halves: one top line, the same height, filling what the window leaves, each scrolling on its own ----
@@ -247,7 +249,7 @@ try {
     await shot(`halves-${at}`);
 
     // ---- start a run on DeepSeek and Gemini; nothing else is sent to wake it ----
-    await page.locator('.pw-half-rehearsal .rh-rail .rh-pick', { hasText: '日常闲聊' }).click();
+    await pickRehearsal(page, '日常闲聊');
     const gemini = page.locator('.pw-half-rehearsal .rh-toggle[data-model="gemini"]');
     if ((await gemini.getAttribute('aria-pressed')) !== 'true') await gemini.click();
     const send = page.locator('.pw-half-rehearsal [data-pw-send="rehearsal"]');
