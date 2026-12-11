@@ -19318,8 +19318,9 @@ details.pw-review-section:has(> summary.dc)::details-content {
 /* ======================================================================================================================
    Admin audit (docs/status/admin-audit.md). Written last, so a rule here wins over the page rules above at the same weight.
    Rules use the console's class weight (`.account-admin-page.admin-shell`, pages by `[data-panel]`); a rule keeps the id
-   weight (`:is(.admin-shell, #ad-layout)` or a page or form id) only where an earlier console rule with id weight sets the
-   same property on the same element. Motion uses the console's tokens, which prefers-reduced-motion sets to 0.
+   weight (`:is(.admin-shell, #ad-layout)` or a page or form id) only where an earlier console rule outweighs the class
+   weight on the same property of the same element (most of those carry id weight themselves). Motion uses the console's
+   tokens, which prefers-reduced-motion sets to 0.
    ====================================================================================================================== */
 
 /* ---- §16 list states: skeleton, slow, failed, empty ---- */
