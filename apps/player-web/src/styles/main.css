@@ -24632,16 +24632,19 @@ body,
   background: #f6dcd6;
   color: #a33a2a;
 }
-.byok-model-id,
+.byok-model-id {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--bb-mono);
+  font-size: 13px;
+  font-weight: 700;
+}
 .byok-row-id {
   min-width: 0;
   overflow-wrap: anywhere;
   font-family: var(--bb-mono);
   font-size: 12px;
-}
-.byok-model-id {
-  font-size: 13px;
-  font-weight: 700;
+  color: var(--bb-sub);
 }
 .byok-row {
   min-height: 52px;
@@ -24669,9 +24672,6 @@ body,
   font-size: 15px;
   font-weight: 700;
 }
-.byok-row-id {
-  color: var(--bb-sub);
-}
 .byok-radio {
   flex: none;
   width: 20px;
@@ -24689,13 +24689,15 @@ body,
   font-weight: 700;
   color: #294b40;
 }
-.byok-actions,
-.byok-foot {
+.byok-actions {
   display: flex;
   gap: 8px;
   align-items: center;
 }
 .byok-foot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
   margin-top: 4px;
 }
 .byok-foot .acct-primary {
