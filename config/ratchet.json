@@ -72,7 +72,7 @@
       "kind": "line-count",
       "exclude": "\\.md$|^config/ratchet\\.json$",
       "pattern": "Part [0-9]",
-      "baseline": 3849
+      "baseline": 3825
     },
     {
       "id": "named-exception-lines",
@@ -122,6 +122,11 @@
       "metric": "browser-scripts",
       "to": 53,
       "reason": "check-web-points-history-browser.ts (PR #138, restoring the credit-row styles in the points history): no existing journey script covers the points-history page yet, so it gets its own until one does."
+    },
+    {
+      "metric": "worker-fixtures",
+      "to": 40,
+      "reason": "runtime-step registry golden test; folded into the fixture factory in cleanup P18"
     }
   ]
 }
