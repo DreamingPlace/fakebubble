@@ -215,7 +215,10 @@ test('the player build: player pages load the player stylesheet only; the consol
     const player = readFileSync(join(output, sheets[0]!.slice(1)), 'utf8');
     const whole = readFileSync(join(output, adminHref!.slice(1)), 'utf8');
     const source = readFileSync('apps/player-web/src/styles/main.css', 'utf8');
-    assert.equal(whole, transformSync(source, { loader: 'css', minify: true, target: ['safari16', 'chrome110'] }).code);
+    assert.equal(
+      whole,
+      transformSync(source, { loader: 'css', minifyWhitespace: true, target: ['safari16', 'chrome110'] }).code,
+    );
     assert.ok(Buffer.byteLength(whole) < Buffer.byteLength(source), 'the whole console stylesheet is minified');
     for (const admin of [
       '.account-admin-page',

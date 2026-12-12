@@ -187,10 +187,11 @@ export function buildWebPlayer({ root, output }: PlayerBuildOptions) {
         throw new Error('PLAYER_ASSET_UNSAFE');
       const whole = readFileSync(stylesheet, 'utf8');
       const kept = playerCss(whole, playerSources(join(source, 'src')).join('\n'));
-      const minifyCss = (css: string) =>
-        transformSync(css, { loader: 'css', minify: true, target: ['safari16', 'chrome110'] }).code;
-      const admin = minifyCss(whole);
-      addBytes(Buffer.from(kept === whole ? admin : minifyCss(kept)), styleDest);
+      const target = ['safari16', 'chrome110'];
+      const player = transformSync(kept, { loader: 'css', minify: true, target }).code;
+      // Keep custom property values in their original notation for the console.
+      const admin = transformSync(whole, { loader: 'css', minifyWhitespace: true, target }).code;
+      addBytes(Buffer.from(player), styleDest);
       addBytes(Buffer.from(admin), adminDest);
     }
     // Explicit source allowlist remains the only way non-JS assets enter the build.
