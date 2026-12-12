@@ -182,7 +182,8 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
 - A handled answer folds away (opacity and a short lift, none under reduced motion) into 「已处理 n 条」 at the foot of its group, where
   it shows what was done and its undo (取消采用 / 撤销标记) and nothing else.
 - 已处理 (D2) is a table of single items, newest handled first: 处理时间 · 怎么处理 · 角色 · 玩家代码 · 第一行. A row opens in place with
-  the whole answer and its undo (取消采用 / 撤销标记 / 恢复为新, and 不采纳 ⇄ 标为已处理). World-background suggestions that were
+  the whole answer and its undo (取消采用 / 撤销标记 / 恢复为新, and 不采纳 ⇄ 标为已处理), and 加入说话档案 for an answer that is not
+  adopted (the same notes, rights and shared box as in the inbox). World-background suggestions that were
   adopted or marked are rows too (角色 reads 世界背景). The character, 未上线 and search filters apply to it; 更多 loads the next page.
 - Server: one read-only route, `POST /admin/cocreation/handled` (`cocreation.read`), approved by the owner. It returns single items:
   marks, adopted answers without a mark, the open answers of a card marked 整条已处理, and adopted or marked world-background items, each
@@ -367,3 +368,10 @@ ADMIN_LAYOUT.md).
     "before" and "after" is the scroll position of one state (发布, opened), which also varies between two "after" runs.
   - Two rules above the block, main's `.ot-detail` and the 审核对比 `::details-content` rule next to main's `wb-sole` rule, keep
     the form of the rules around them.
+- After the merge, a fix to 共创收件箱 (DSH found it with `check-web-profile-37b`):
+  - Picking another card moved the open pane under it at once, but the pane went on showing the previous card's note, with its
+    buttons, until the new note was read. A click there acted on the previous note. The check opened the previous note's 「⋯」 in
+    that moment, so where the read took longer, the new note's 加入说话档案 stayed folded. Now the pane shows the shared loading
+    state (§16) while the picked card is read, and the failed state with 重试 if the read fails.
+  - 已处理 rows had lost 加入说话档案 (before the 已处理 table, a processed card offered it). An opened row offers it again for an
+    answer that is not adopted.

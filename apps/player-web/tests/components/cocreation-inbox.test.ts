@@ -3,7 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cocreationInbox } from '../../src/features/admin/cocreation-inbox.ts';
 import { characterWorkbench } from '../../src/features/admin/character-workbench.ts';
-import type { InboxDetail, InboxFilter, InboxItem, InboxStatus } from '../../src/services/cocreation-admin-api.ts';
+import type {
+  HandledEntry,
+  InboxDetail,
+  InboxFilter,
+  InboxItem,
+  InboxStatus,
+} from '../../src/services/cocreation-admin-api.ts';
 import type { CharacterDetail, CharacterProfile } from '../../src/services/character-admin-api.ts';
 import { validatedTemplate } from '../../../../apps/server/characters/template-validation.ts';
 import { defaultSchedule } from '../../../../packages/domain/defaults.ts';
@@ -84,6 +90,12 @@ type Options = {
   leaveMs?: number;
   /** Part 55: the page's 采纳 (the server writes the draft). */
   adoptAnswers?: (items: { id: string; ordinal: number; destination?: unknown }[]) => unknown;
+  /** The read of this note's detail waits until `until` resolves. */
+  holdDetail?: { id: string; until: Promise<void> };
+  /** The 已处理 view's rows (the read-only handled route). */
+  handled?: HandledEntry[];
+  /** The page's shared 说话档案 adopt box. */
+  adoptProfile?: (input: { characterId: string; reply: string; onSaved?: (revision: number) => unknown }) => void;
 };
 function setup(t: test.TestContext, options: Options = {}) {
   const doc = installFakeDom(t);
@@ -105,7 +117,11 @@ function setup(t: test.TestContext, options: Options = {}) {
       }
       return { items, next: null };
     },
-    detail: async (id: string) => structuredClone(details[id]!),
+    detail: async (id: string) => {
+      if (options.holdDetail?.id === id) await options.holdDetail.until;
+      return structuredClone(details[id]!);
+    },
+    ...(options.handled ? { handled: async () => ({ items: structuredClone(options.handled!), next: null }) } : {}),
     setStatus: async (ids: string[], status: InboxStatus) => {
       log('setStatus', ids, status);
       return { updated: ids.length, status };
@@ -178,6 +194,7 @@ function setup(t: test.TestContext, options: Options = {}) {
     canManage: () => options.manage !== false,
     ...(options.cast ? { castRevision: async () => 5 } : {}),
     ...(options.leaveMs !== undefined ? { leaveMs: options.leaveMs } : {}),
+    ...(options.adoptProfile ? { adoptProfile: options.adoptProfile } : {}),
     run: async (work) => {
       try {
         await work();
@@ -1068,4 +1085,72 @@ test('55 without adoptAnswers (an older server) there is no 采纳 and nothing e
   assert.equal(f.q('.cc-adopt-now'), null);
   assert.equal(f.q('.cc-adopt-all'), null);
   assert.equal(f.q('.cc-select-all'), null);
+});
+
+test('while the picked card is read, its pane shows the loading state, never the previous card with its buttons', async (t) => {
+  let release!: () => void;
+  const until = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const f = setup(t, { holdDetail: { id: 's2', until } });
+  await f.inbox.load();
+  assert.equal(f.inbox.snapshot().detail!.id, 's1');
+  assert.ok(f.all('.cc-detail .cc-answer').length > 0);
+  f.key('j');
+  await flush();
+  assert.equal(f.inbox.snapshot().active, 1);
+  assert.equal(f.all('.cc-detail .cc-answer').length, 0, 'none of the first card under the second');
+  assert.equal(f.all('.cc-detail button').length, 0, 'no button acts on the first card from under the second');
+  assert.equal((f.q('.cc-detail .ad-list-state') as unknown as HTMLElement | null)?.dataset.state, 'loading');
+  release();
+  await flush();
+  assert.equal(f.inbox.snapshot().detail!.id, 's2');
+  assert.ok(f.all('.cc-detail .cc-answer').length > 0, 'the second card shows once it is read');
+  assert.equal(f.q('.cc-detail .ad-list-state'), null);
+});
+
+test('已处理: an opened row offers 加入说话档案 for an answer not adopted; saving adopts it; an adopted one has it off', async (t) => {
+  const opened: { characterId: string; reply: string; onSaved?: (revision: number) => unknown }[] = [];
+  const row = (ordinal: number, how: HandledEntry['how']): HandledEntry => ({
+    source: 'note',
+    id: 's1',
+    item: ordinal,
+    how,
+    handledAt: 2,
+    createdAt: 1,
+    characterId: 'wei-guagua',
+    pseudonym: '玩家#a',
+    firstLine: '其实很怕黑',
+  });
+  const base = detail('s1');
+  const f = setup(t, {
+    details: {
+      s1: { ...base, answers: base.answers.map((a) => (a.ordinal === 0 ? { ...a, adoptedAt: 5 } : a)) },
+    },
+    handled: [row(3, 'handled'), row(0, 'adopted')],
+    adoptProfile: (input) => void opened.push(input),
+  });
+  f.inbox.showStatus('processed');
+  await f.inbox.load();
+  const rows = f.all('.cc-handled-table .ot-row');
+  assert.equal(rows.length, 2);
+  rows[0]!.click();
+  await flush();
+  const add = f.q('.cc-handled-detail .cc-adopt-profile') as unknown as HTMLButtonElement;
+  assert.ok(add, '加入说话档案 is in the opened row');
+  assert.equal(add.disabled, false);
+  add.click();
+  assert.equal(opened.length, 1);
+  assert.equal(opened[0]!.characterId, 'wei-guagua');
+  assert.equal(opened[0]!.reply, '其实很怕黑');
+  await opened[0]!.onSaved?.(1);
+  await flush();
+  assert.deepEqual(
+    callsOf(f, 'adopt').map((c) => c.args),
+    [['s1', 3]],
+  );
+  f.all('.cc-handled-table .ot-row')[1]!.click();
+  await flush();
+  const adopted = f.all('.cc-handled-detail .cc-adopt-profile').at(-1) as unknown as HTMLButtonElement;
+  assert.equal(adopted.disabled, true, 'an adopted answer cannot go in twice');
 });

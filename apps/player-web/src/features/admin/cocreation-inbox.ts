@@ -246,6 +246,11 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   let loaded = false;
   const state = listState({ retry: () => reload(), rows: 3 });
   const pane = h('section', { class: 'cc-detail', attrs: { 'aria-live': 'polite' } });
+  // While the open card's note is being read, the pane shows the shared loading state, not the previous note: that note's buttons
+  // would act on it from under another card.
+  const paneState = listState({ retry: () => void pump(), rows: 2 });
+  /** The note whose last read failed (the pane says so, with 重试, while that card is the open one). */
+  let paneFailed: string | null = null;
   // 已处理 is a table of single items, newest handled first (a row opens in place); the cards are for what waits.
   const handledHost = h('div', { class: 'cc-handled', hidden: true });
   const listColumn = h(
@@ -610,17 +615,28 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     }
     renderFilters();
     renderList();
+    if (active < 0) detail = null;
+    renderDetail();
     if (active >= 0) await openDetail(items[active]!.id);
-    else {
-      detail = null;
-      renderDetail();
-    }
   };
 
   const openDetail = async (id: string) => {
     if (detail?.id === id) return;
     loadingDetail = id;
-    const result = await deps.api.detail(id);
+    if (paneFailed === id) {
+      paneFailed = null;
+      renderDetail();
+    }
+    let result: InboxDetail;
+    try {
+      result = await deps.api.detail(id);
+    } catch (caught) {
+      if (!gone && !deps.disposed() && loadingDetail === id) {
+        paneFailed = id;
+        paneState.failed(caught);
+      }
+      throw caught;
+    }
     if (gone || deps.disposed() || loadingDetail !== id) return;
     if (detail) discardBoxes(detail.id);
     detail = result;
@@ -655,6 +671,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     viewing = null;
     saved = null;
     renderList();
+    renderDetail();
     void pump();
   };
 
@@ -1197,12 +1214,21 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   const canEditHere = (current: InboxDetail) =>
     deps.canManage() && (!deps.canEditCharacter || deps.canEditCharacter(current.characterId));
   const renderDetail = () => {
-    if (!detail || active < 0) {
+    if (active < 0 || !items[active]) {
       pane.replaceChildren();
       pane.hidden = true;
       return;
     }
     pane.hidden = false;
+    if (!detail || detail.id !== items[active]?.id) {
+      if (paneFailed !== items[active]?.id) {
+        paneFailed = null;
+        paneState.loading();
+      }
+      pane.replaceChildren(paneState.node);
+      return;
+    }
+    paneState.done(1, '');
     const current = detail;
     const character = nameOf(current.characterId);
     const manage = deps.canManage();
@@ -1840,7 +1866,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     changed();
     await loadHandled(false);
   };
-  /** A row, opened: the whole answer, and the ways to change what was decided (the existing requests). */
+  /** A row, opened: the whole answer, the ways to change what was decided (the existing requests), and 加入说话档案. */
   async function handledDetail(row: HandledEntry): Promise<Node> {
     const box = h('div', { class: 'cc-handled-detail' });
     const manage = deps.canManage();
@@ -1888,6 +1914,34 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
       if (found.status === 'processed') await deps.api.setStatus([row.id], 'new');
     };
     if (card && answer) box.append(h('p', { class: 'cc-card-prompt', text: cocreationPrompt(card, character) }));
+    // A handled answer can still go into the 说话档案, as in the inbox: same notes, same rights, the same shared box.
+    const profile =
+      answer &&
+      typeof ordinal === 'number' &&
+      deps.adoptProfile &&
+      found.kind !== 'memo' &&
+      found.kind !== 'pair' &&
+      !dayPartOf(answer.cardId) &&
+      !(deps.canEditCharacter && !deps.canEditCharacter(found.characterId))
+        ? h('button', { class: 'admin-secondary cc-adopt-profile', text: '加入说话档案', attrs: { type: 'button' } })
+        : null;
+    if (profile && answer && typeof ordinal === 'number') {
+      profile.disabled = !manage || answer.adoptedAt !== null;
+      profile.addEventListener('click', () => {
+        deps.adoptProfile?.({
+          characterId: found.characterId,
+          player: answer.kind === 'text' ? '' : answer.player,
+          reply: answer.kind === 'text' ? answer.text : answer.replies.join('\n'),
+          // The box opens right under this row's answer.
+          anchor: box,
+          opener: profile,
+          onSaved: async () => {
+            await deps.api.adopt(row.id, ordinal);
+            await afterHandled();
+          },
+        });
+      });
+    }
     box.append(
       answer ? bubbles(answer, character) : h('p', { class: 'cc-answer-text', text: row.firstLine }),
       h(
@@ -1906,6 +1960,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
         row.how === 'rejected' && deps.api.markItem && ordinal !== null
           ? act('改成标为已处理', () => deps.api.markItem!(row.id, ordinal, 'handled'))
           : null,
+        profile,
       ),
     );
     return box;
