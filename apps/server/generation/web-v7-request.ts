@@ -15,7 +15,7 @@ import { NEW_PLAYER_RELATIONSHIP } from '../../../packages/contracts/relationshi
 import { siteVoiceModel } from '../characters/web-clip-manifest.ts';
 import { readWriter } from './web-writer-setting.ts';
 import { writerPins } from './writer-v8.ts';
-import { latestChatReset } from '../characters/web-chat-reset-schema.ts';
+import { latestChatReset } from '../conversation/web-chat-reset-schema.ts';
 import { WEB_RESET_BEATS } from '../../../packages/contracts/web-chat-reset.ts';
 import { textPromptHash } from './accepted-text-prompt.ts';
 import { recallMemories, recallPlayerFacts } from '../memory/memory.ts';

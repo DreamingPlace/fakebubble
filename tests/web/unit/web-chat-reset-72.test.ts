@@ -5,14 +5,14 @@ import { readChatResetsWeek } from '../../../apps/server/admin/web-system-status
 import { WebDispatchLedger } from '../../../apps/server/budget/web-dispatch-ledger.ts';
 import { WebAdmission } from '../../../apps/server/admission/web-admission.ts';
 import { installReplyEnds } from '../../../apps/server/budget/web-reply-ends-schema.ts';
-import { WebChatReset } from '../../../apps/server/characters/web-chat-reset.ts';
+import { WebChatReset } from '../../../apps/server/conversation/web-chat-reset.ts';
 import {
   chatResetsBetween,
   installChatReset,
   purgeChatResetsConversation,
   purgeChatResetsWorld,
   chatResetsResidue,
-} from '../../../apps/server/characters/web-chat-reset-schema.ts';
+} from '../../../apps/server/conversation/web-chat-reset-schema.ts';
 import {
   WEB_RESET_BEATS,
   WEB_RESET_COOLDOWN_MS,

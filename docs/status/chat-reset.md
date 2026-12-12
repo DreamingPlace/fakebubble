@@ -12,7 +12,7 @@ The budget and paid-call code is untouched. Nothing was deployed.
 - The entry is hidden while the player has no conversation with the character, and disabled while the cooldown lasts, showing the clock time
   it opens again (for example 「23:40」).
 - Cooldown: 2 hours per character per player (`WEB_RESET_COOLDOWN_MS`, `packages/contracts/web-chat-reset.ts`). A second reset inside it is
-  refused with `WEB_RESET_COOLDOWN` (429, retry-after). Other refusals: `WEB_RESET_NOT_STARTED` (no conversation yet), `WEB_RESET_UNAVAILABLE`
+  refused with `WEB_RESET_COOLDOWN` (429, retry-after). Other refusals: `WEB_RESET_NOT_STARTED` (409, no conversation yet), `WEB_RESET_UNAVAILABLE` (503)
   (the step is not installed).
 - After the confirm: the narration line appears below the earlier messages, then the character's first line (text and voice like any reply).
   The three story beats (经纪人 / 妈妈 / 爸爸, same sentence, the person swapped) live in one list, `WEB_RESET_BEATS`.

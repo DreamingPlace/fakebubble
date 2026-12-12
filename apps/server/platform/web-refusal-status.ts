@@ -297,6 +297,7 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   WEB_INVITE_TERMS_REQUIRED: 409,
   WEB_INVITE_UNAVAILABLE: 409,
   WEB_INVITE_UNUSABLE: 409,
+  WEB_RESET_NOT_STARTED: 409,
   VALID_PREVIEW_REQUIRED: 409,
   CHARACTER_MATERIALS_REQUIRED: 409,
   CLIP_SLOT_NOT_APPROVED: 409,
@@ -320,6 +321,7 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   QUEUE_FULL: 429,
   RATE_LIMITED: 429,
   WEB_DAILY_LIMIT_REACHED: 429,
+  WEB_RESET_COOLDOWN: 429,
   // 500: something inside the service failed (a stored record, a provider answer, a bill that is not confirmed); the player or admin cannot fix it by editing the request
   ASYNC_TRANSACTION_FORBIDDEN: 500,
   CAST_STORED_DOC_INVALID: 500,
@@ -444,6 +446,7 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   STORE_CLOSED: 503,
   SYSTEM_UNAVAILABLE: 503,
   TURNSTILE_UNAVAILABLE: 503,
+  WEB_RESET_UNAVAILABLE: 503,
   UNAPPROVED_DEEPSEEK_ENDPOINT: 503,
 });
 

@@ -2,7 +2,7 @@ import { broadcastResidue, webBroadcastInstalled } from '../broadcast/web-broadc
 import { shareResidue } from '../share/web-share-schema.ts';
 import { byokResidue } from '../byok/web-byok.ts';
 import { turnsResidue, webTurnsInstalled } from '../turns/web-turn-schema.ts';
-import { chatResetsResidue } from '../characters/web-chat-reset-schema.ts';
+import { chatResetsResidue } from '../conversation/web-chat-reset-schema.ts';
 import { feedbackResidue } from '../turns/web-feedback-schema.ts';
 import { DetailedError, ensure } from '../../../packages/domain/errors.ts';
 import { isWorkerdReservedTable } from '../platform/workerd-reserved-tables.ts';

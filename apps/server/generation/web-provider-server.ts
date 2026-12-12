@@ -712,7 +712,7 @@ export class WebProviderServer {
         this.json(res, result.duplicate ? 200 : 202, result);
         return;
       }
-      // 重新开始: the player starts one chat over (see characters/web-chat-reset.ts).
+      // 重新开始: the player starts one chat over (see conversation/web-chat-reset.ts).
       const restart = path.match(new RegExp(`^${API}/characters/([A-Za-z0-9_-]{1,128})/reset$`));
       if (req.method === 'POST' && restart) {
         ensure(characterId(restart[1]!), 'NOT_FOUND');

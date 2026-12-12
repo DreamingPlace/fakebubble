@@ -6,8 +6,8 @@ import { DEFAULT_PLAYER_MODEL, isPlayerModelId } from '../../../packages/contrac
 import { billedModelAt } from '../admission/web-model-settings.ts';
 import { WebBroadcast } from '../broadcast/web-broadcast.ts';
 import { WebTurns } from '../turns/web-turns.ts';
-import { WebChatReset } from '../characters/web-chat-reset.ts';
-import { chatResetInstalled, chatResetsBetween } from '../characters/web-chat-reset-schema.ts';
+import { WebChatReset } from '../conversation/web-chat-reset.ts';
+import { chatResetInstalled, chatResetsBetween } from '../conversation/web-chat-reset-schema.ts';
 import { WebFeedback } from '../turns/web-feedback.ts';
 import { WebFeedbackAdmin } from '../turns/web-feedback-admin.ts';
 import { WebByok, type ByokOptions } from '../byok/web-byok.ts';

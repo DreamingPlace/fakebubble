@@ -12,7 +12,11 @@ import type { WebAdmission } from '../admission/web-admission.ts';
 import { openStatusSql } from '../admission/web-operation-status.ts';
 import { requireWebContent } from '../admission/web-retention.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
-import { publishedWebCharacters, requirePublishedWebCharacter, webCharacterOnline } from './web-character-catalog.ts';
+import {
+  publishedWebCharacters,
+  requirePublishedWebCharacter,
+  webCharacterOnline,
+} from '../characters/web-character-catalog.ts';
 import { recordStat } from '../stats/web-stats.ts';
 import { chatResetInstalled } from './web-chat-reset-schema.ts';
 
