@@ -268,15 +268,47 @@ try {
     await page.locator('textarea[aria-label="预演输入"]').fill(`${text}\n第二行${w}`);
     await page.locator('[data-pw-send="preview"]').click();
     await wait(400);
+    // Hold the offline server's actual reply until the pending header has been operated by keyboard.
+    const start = '**/admin/characters/jojo/run-start';
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      start,
+      async (route: any) => {
+        const response = await route.fetch();
+        await held;
+        await route.fulfill({ response });
+      },
+      { times: 1 },
+    );
     await page.locator('[data-pw-send="preview"]').click();
-    const run = page.locator('.pw-run-head').first();
+    const pending = page.locator('.pw-batch', { hasText: text });
+    const pendingToggle = pending.locator('.pw-run-toggle');
+    await pending.locator('.pw-run-meta:text-is("提交中")').waitFor({ timeout: 15_000 });
+    check((await pendingToggle.getAttribute('aria-expanded')) === 'true', `${w}: pending run starts open`);
+    check(await pending.locator('input[type=checkbox]').isHidden(), `${w}: no pending comparison`);
+    await pendingToggle.focus();
+    await page.keyboard.press('Enter');
+    check((await pendingToggle.getAttribute('aria-expanded')) === 'false', `${w}: Enter closes the pending run`);
+    const reply = page.waitForResponse(start, { timeout: 15_000 });
+    release();
+    const { runId } = await (await reply).json();
+    const batch = page.locator(`.pw-batch[data-key="${runId}"]`);
+    const run = batch.locator('.pw-run-head');
     await run.waitFor({ timeout: 15_000 });
+    await run.locator('input[type=checkbox]:enabled').waitFor({ state: 'visible', timeout: 15_000 });
     check((await page.locator('.pw-run-head[role]').count()) === 0, `${w}: the run header is not a role=button`);
     check((await run.locator('input[type=checkbox]').count()) === 1, `${w}: the checkbox is in the header`);
     check((await run.locator('.pw-run-toggle').count()) === 1, `${w}: the open/close control is its own button`);
     const toggle = run.locator('.pw-run-toggle');
     const expanded = async () => await toggle.getAttribute('aria-expanded');
     const was = await expanded();
+    const focused = await toggle.evaluate((el: Element) => el === document.activeElement);
+    check(was === 'false', `${w}: formal run keeps the pending collapse`);
+    check(focused, `${w}: formal toggle keeps focus`);
+    console.log(`${w}: held run-start → formal expanded=${was} focused=${focused}`);
     // keyboard: Tab from the checkbox reaches the button; Space on the checkbox ticks it and does not open the run
     await run.locator('input[type=checkbox]').focus();
     await page.keyboard.press('Space');
@@ -295,7 +327,7 @@ try {
     check((await expanded()) === was, `${w}: Space on the button toggles it back`);
     await run.locator('input[type=checkbox]').uncheck();
     // wait for the lines to finish, open a result
-    const line = page.locator('.pw-line', { hasText: text }).first();
+    const line = batch.locator('.pw-line', { hasText: text }).first();
     if ((await expanded()) !== 'true') await toggle.click();
     await line.locator('.admin-badge:has-text("完成")').waitFor({ timeout: 30_000 });
     await line.locator('.pw-row').first().click();

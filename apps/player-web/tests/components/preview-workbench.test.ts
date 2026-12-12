@@ -137,7 +137,7 @@ function setup(
   const toasts: string[] = [];
   const toastActions: Array<{ text: string; label: string; run: () => void }> = [];
   const saves: string[] = [];
-  const held: { startSingle: null | Promise<unknown> } = { startSingle: null };
+  const held: { startSingle: null | Promise<unknown>; startRun?: Promise<void> } = { startSingle: null };
   let active = 0,
     statuses: StatusEntry[] = [];
   const state = { hidden: options.hidden ?? false, visible: [] as Array<() => void> };
@@ -192,6 +192,7 @@ function setup(
     startRun: async (_id: string, body: unknown) => {
       calls.push('startRun');
       (api as unknown as { lastRun: unknown }).lastRun = body;
+      if (held.startRun) await held.startRun;
       if ((api as unknown as { failNext?: boolean }).failNext) {
         (api as unknown as { failNext?: boolean }).failNext = false;
         throw new Error('network');
@@ -670,6 +671,97 @@ test('a single preview shows its row at once as 排队中, sends the simulated t
     (c as FakeElement).getAttribute('data-key'),
   );
   assert.ok(keys.indexOf('px0') >= 0 && keys.indexOf('px0') < keys.indexOf('solo1'), keys.join());
+});
+
+async function submitHeldRun(t: test.TestContext) {
+  const runs = [detailOf('r2', [row({ runId: 'r2', ordinal: 1, input: '早上好' }), failedKnown, failedUnknown])];
+  const f = setup(t, { runs });
+  await f.bench.open('jojo');
+  let release!: () => void;
+  f.held.startRun = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const box = label(f.root, '预演输入');
+  box.type_('甲\n乙');
+  confirmSend(f.root);
+  assert.equal(f.calls.at(-1), 'startRun');
+  const pending = f.root.querySelector('.pw-batch')!;
+  const toggle = pending.querySelector('.pw-run-toggle')!;
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(pending.querySelectorAll('.pw-state').map(text), ['排队中', '排队中']);
+  const finish = async () => {
+    runs.unshift(
+      detailOf('r1', [row({ runId: 'r1', ordinal: 1, input: '甲' }), row({ runId: 'r1', ordinal: 2, input: '乙' })], {
+        label: null,
+        itemCount: 2,
+        counts: { queued: 0, generating: 0, succeeded: 2, failed: 0 },
+        createdAt: runs[0]!.run.createdAt + 1,
+      }),
+    );
+    release();
+    await flush();
+    assert.equal(f.root.querySelectorAll('.pw-batch').length, 2);
+    return f.root.querySelector('[data-key="r1"] .pw-run-toggle')!;
+  };
+  return { ...f, box, pending, toggle, finish };
+}
+
+test('a pending collapse and keyboard focus follow the submitted run, not the old header', async (t) => {
+  const f = await submitHeldRun(t);
+  f.toggle.focus();
+  f.toggle.click();
+  assert.equal(f.toggle.getAttribute('aria-expanded'), 'false');
+  const formal = await f.finish();
+  assert.equal(formal.getAttribute('aria-expanded'), 'false');
+  assert.ok(el(document.activeElement) === formal);
+  assert.equal(f.root.querySelector('[data-run="r1"]')!.closest('.pw-panel')!.dataset.state, 'closed');
+});
+
+test('reopening a pending run keeps its queued lines local; only the formal run can compare or export', async (t) => {
+  const f = await submitHeldRun(t);
+  f.toggle.focus();
+  f.toggle.click();
+  f.toggle.click();
+  await flush();
+  assert.equal(f.toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(f.pending.querySelector('.pw-panel')!.dataset.state, 'open');
+  assert.deepEqual(f.pending.querySelectorAll('.pw-state').map(text), ['排队中', '排队中']);
+  assert.equal(f.pending.querySelector('.pw-tick input'), null);
+  assert.equal(f.pending.querySelector('[data-export]'), null);
+  assert.deepEqual(f.calls, ['list', 'run:r2', 'startRun']);
+  const formal = await f.finish();
+  assert.ok(el(document.activeElement) === formal);
+  assert.equal(formal.getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(
+    linesOf(f.root).map((line) => text(line.querySelector('.pw-state')!)),
+    ['完成', '完成'],
+  );
+  assert.ok(f.root.querySelector('[data-key="r1"] .pw-tick input'));
+  f.root.querySelector('[data-run="r1"] [data-export="json"]')!.click();
+  await flush();
+  assert.equal(f.calls.at(-1), 'run:r1');
+  assert.equal(JSON.parse(f.downloads[0]!.text).run.runId, 'r1');
+});
+
+test('the default stays expanded without taking focus back from the composer', async (t) => {
+  const f = await submitHeldRun(t);
+  f.toggle.focus();
+  f.box.focus();
+  const formal = await f.finish();
+  assert.equal(formal.getAttribute('aria-expanded'), 'true');
+  assert.ok(el(document.activeElement) === f.box);
+});
+
+test('opening another run during submission wins over the arriving run', async (t) => {
+  const f = await submitHeldRun(t);
+  const other = f.root.querySelector('[data-key="r2"] .pw-run-toggle')!;
+  other.focus();
+  other.click();
+  assert.equal(f.toggle.getAttribute('aria-expanded'), 'false');
+  const formal = await f.finish();
+  assert.equal(formal.getAttribute('aria-expanded'), 'false');
+  assert.equal(other.getAttribute('aria-expanded'), 'true');
+  assert.ok(el(document.activeElement) === other);
 });
 
 test('a run shows its lines at once, then a toast with 查看 when it is done', async (t) => {

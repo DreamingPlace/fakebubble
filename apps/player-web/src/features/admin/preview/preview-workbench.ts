@@ -129,8 +129,15 @@ const TITLE_MARK = /^\((进行中|完成)\) /;
 
 /** One line of the results: a real preview row, or a submitted line the server has not answered yet (shown at once as 排队中). */
 type Line = { key: string; previewId: string | null; ordinal: number | null; input: string; row: PreviewRow | null };
-/** A submission that has been sent and not answered yet: its lines are on screen already. */
-type Pending = { key: string; kind: 'single' | 'run'; label: string | null; at: number; inputs: string[] };
+/** A submission stays local until its single reply or the matching run in the feed arrives. */
+type Pending = {
+  key: string;
+  kind: 'single' | 'run';
+  runId?: string;
+  label: string | null;
+  at: number;
+  inputs: string[];
+};
 type LineEntry = {
   key: string;
   el: HTMLElement;
@@ -147,6 +154,7 @@ type LineEntry = {
 };
 type RunEntry = {
   key: string;
+  isPending: boolean;
   el: HTMLElement;
   head: HTMLElement;
   /** The open/close button of the run header (it holds aria-expanded; the checkbox is its sibling). */
@@ -610,11 +618,11 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
       if (gone() || characterId !== id) return;
       input.value = '';
       label.value = '';
-      wantOpen = result.runId;
+      mine.runId = result.runId;
       watching.set(result.runId, { kind: 'run', label: null });
       host.status('已提交一次运行；各条按顺序排队，不会自动重发。');
       afterSend();
-      await refresh([result.runId], mine);
+      await refresh([result.runId]);
       poller.kick();
     });
   };
@@ -988,8 +996,8 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
       }
     reconcile(host_, nodes);
   }
-  function makeRun(key: string): RunEntry {
-    const tick = h('input', { attrs: { type: 'checkbox', 'aria-label': '选择此运行用于对比' } });
+  function makeRun(key: string, isPending = false): RunEntry {
+    const tick = isPending ? null : h('input', { attrs: { type: 'checkbox', 'aria-label': '选择此运行用于对比' } });
     const title = h('span', { class: 'pw-run-title' });
     const meta = h('span', { class: 'pw-run-meta' });
     const count = h('span', { class: 'pw-count' });
@@ -1005,10 +1013,11 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
       meta,
       h('span', { class: 'pw-run-count' }, count, bar),
     );
-    const head = h('div', { class: 'pw-run-head' }, h('label', { class: 'pw-tick' }, tick), toggle);
+    const pick = tick ? h('label', { class: 'pw-tick' }, tick) : h('span');
+    const head = h('div', { class: 'pw-run-head' }, pick, toggle);
     const filter = h('select', { attrs: { 'aria-label': '状态' } });
     for (const [value, text] of FILTER_STATUSES) filter.append(h('option', { text, attrs: { value } }));
-    const exportButtons = (['json', 'csv'] as const).map((kind) => {
+    const exportButton = (kind: 'json' | 'csv') => {
       const button = h('button', {
         class: 'admin-secondary',
         text: kind === 'json' ? '导出 JSON' : '导出 CSV',
@@ -1025,12 +1034,12 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
           }),
       );
       return button;
-    });
+    };
     const linesHost = h('div', { class: 'pw-lines', attrs: { role: 'rowgroup' } });
     const body = h(
       'div',
       { class: 'pw-run-body', attrs: { 'data-run': key } },
-      h('div', { class: 'pw-run-tools' }, filter, ...exportButtons),
+      isPending ? null : h('div', { class: 'pw-run-tools' }, filter, exportButton('json'), exportButton('csv')),
       linesHost,
     );
     const { inner, panel } = detailPanel();
@@ -1038,6 +1047,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     const el = h('div', { class: 'pw-item pw-batch', attrs: { 'data-key': key } }, head, panel);
     const entry: RunEntry = {
       key,
+      isPending,
       el,
       head,
       toggle,
@@ -1060,8 +1070,8 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
       if (target?.closest?.('button, a, input, select, textarea, label, .ad-tip')) return;
       toggleRun(entry);
     });
-    tick.addEventListener('click', (event) => event.stopPropagation());
-    tick.addEventListener('change', () => {
+    tick?.addEventListener('click', (event) => event.stopPropagation());
+    tick?.addEventListener('change', () => {
       const at = chosen.indexOf(key);
       if (tick.checked) {
         if (chosen.length >= 2) {
@@ -1117,6 +1127,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     syncLines(entry.rows, entry.lines, all.map(rowLine));
   }
   function toggleRun(entry: RunEntry) {
+    wantOpen = null;
     const isOpen = openRunKey === entry.key;
     if (isOpen) {
       openRunKey = null;
@@ -1133,21 +1144,17 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   async function openRun(entry: RunEntry) {
     entry.toggle.setAttribute('aria-expanded', 'true');
     entry.el.dataset.open = 'true';
-    if (!loaded.has(entry.key)) await host.run(async () => void (await ensureRun(entry.key, false)));
-    if (gone() || openRunKey !== entry.key) return;
-    paintRunLines(entry);
+    if (!entry.isPending) {
+      if (!loaded.has(entry.key)) await host.run(async () => void (await ensureRun(entry.key, false)));
+      if (gone() || openRunKey !== entry.key) return;
+      paintRunLines(entry);
+    }
     setPanel(entry.panel, true);
   }
   function closeRun(entry: RunEntry) {
     entry.toggle.setAttribute('aria-expanded', 'false');
     entry.el.dataset.open = 'false';
     setPanel(entry.panel, false);
-  }
-  /** A submission whose answer has not come back: every line is on screen as 排队中. */
-  function makePendingRun(p: Pending): RunEntry {
-    const entry = makeRun(p.key);
-    entry.tick?.parentElement?.setAttribute('hidden', '');
-    return entry;
   }
 
   type Item =
@@ -1156,6 +1163,17 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     | { kind: 'single'; at: number; row: PreviewRow };
   function syncFeed() {
     if (gone()) return;
+    // The administrator can still toggle or move focus while the list and detail requests are in flight.
+    let focusRun: string | null = null;
+    for (const p of [...pending]) {
+      if (!p.runId || !runs.some((r) => r.runId === p.runId)) continue;
+      const local = runEntries.get(p.key);
+      if (openRunKey === p.key) wantOpen = p.runId;
+      if (local && doc?.activeElement === local.toggle) focusRun = p.runId;
+      // Remove the placeholder first so reconciliation need not move a focused sibling.
+      local?.el.remove();
+      removePending(p);
+    }
     const items: Item[] = [
       ...pending.map((p): Item => ({ kind: 'pending', at: p.at + 1e15, pending: p })),
       ...runs.map((run, index): Item => ({ kind: 'run', at: run.createdAt, run, index })),
@@ -1186,16 +1204,9 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
         } else {
           let entry = runEntries.get(p.key);
           if (!entry) {
-            entry = makePendingRun(p);
+            entry = makeRun(p.key, true);
             runEntries.set(p.key, entry);
-            if (openRunKey) {
-              const previous = runEntries.get(openRunKey);
-              if (previous) closeRun(previous);
-            }
-            openRunKey = p.key;
-            entry.toggle.setAttribute('aria-expanded', 'true');
-            entry.el.dataset.open = 'true';
-            setPanel(entry.panel, true);
+            toggleRun(entry);
           }
           liveRuns.add(p.key);
           entry.title.textContent = p.label ?? '运行中';
@@ -1244,15 +1255,9 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     if (wantOpen && runEntries.has(wantOpen) && !pending.length) {
       const entry = runEntries.get(wantOpen)!;
       wantOpen = null;
-      if (openRunKey !== entry.key) {
-        if (openRunKey) {
-          const previous = runEntries.get(openRunKey);
-          if (previous) closeRun(previous);
-        }
-        openRunKey = entry.key;
-        void openRun(entry);
-      }
+      if (openRunKey !== entry.key) toggleRun(entry);
     }
+    if (focusRun) runEntries.get(focusRun)?.toggle.focus({ preventScroll: true });
     paintCompare();
     announce();
   }
@@ -1443,7 +1448,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     }
     return full;
   }
-  async function refresh(runIds: string[], settled?: Pending) {
+  async function refresh(runIds: string[]) {
     const characterId = id;
     if (!characterId) return;
     const next = await host.api.list(characterId);
@@ -1459,7 +1464,6 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     ]);
     for (const runId of wanted) if (runs.some((r) => r.runId === runId)) await ensureRun(runId, true);
     if (gone() || characterId !== id) return;
-    if (settled) removePending(settled);
     syncFeed();
   }
   /** Rows still in the draft stage can change stage without the coarse status changing: they are read again on the poll. */
