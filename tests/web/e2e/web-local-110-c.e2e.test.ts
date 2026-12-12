@@ -14,7 +14,7 @@ const pause = (ms: number) => new Promise((resolvePause) => setTimeout(resolvePa
 
 test('C isolated schema 110 guest/account stays usable over real HTTPS', async (t) => {
   const { parent, port } = localRuntime();
-  assert.ok([18461, 18491].includes(port));
+  assert.ok(port === 18461 || (port >= 18491 && port <= 18506));
   mkdirSync(parent, { recursive: true, mode: 0o700 });
   const root = join(parent, `local-110-c-${randomUUID().slice(0, 12)}`);
   const script = resolve('scripts/web-v1.ts');

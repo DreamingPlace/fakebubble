@@ -247,6 +247,50 @@ try {
     await wait(400);
   }
 
+  // a note handled without adopting it (标为已处理) can still go into the 说话档案 from the 已处理 view
+  {
+    const HANDLED = '你说的我都记着呢，下次别一个人扛着';
+    note('n37b-handled', 'wei-guagua', HANDLED);
+    await page.reload();
+    await page.locator('#admin-cocreation .cc-row-open').first().waitFor({ timeout: 20_000 });
+    await wait(900);
+    await openNote(HANDLED);
+    await page.locator('.cc-detail .cc-item-done:not([disabled])').first().click();
+    await wait(900);
+    await page.locator('.cc-filter-chip', { hasText: '已处理' }).first().click();
+    await page.locator('.cc-handled-table .ot-row', { hasText: HANDLED }).first().click();
+    const addHere = page.locator('.cc-handled-table .cc-handled-detail .cc-adopt-profile');
+    await addHere.waitFor({ timeout: 10_000 });
+    check(await addHere.isEnabled(), '已处理: 加入说话档案 is there and enabled for a handled answer');
+    await addHere.click();
+    await page.locator('.sp-adopt').waitFor({ timeout: 10_000 });
+    await wait(500);
+    check(
+      (await page.locator('.sp-adopt-head h3').innerText()).includes('加入说话档案'),
+      '已处理: the adopt box opens with its title',
+    );
+    await page.locator('.sp-adopt select[aria-label="样本的情境"]').selectOption('认真');
+    await page.locator('.sp-adopt input[aria-label="玩家说"]').fill('今天又加班到好晚');
+    await page.locator('.sp-adopt .admin-primary').click();
+    await page.locator('.sp-adopt').waitFor({ state: 'detached', timeout: 15_000 });
+    await wait(700);
+    const saved = (settingsOf(await draftOf('wei-guagua')).dialogueExamples ?? []) as {
+      situation?: string;
+      player?: string;
+      reply?: string[];
+    }[];
+    check(
+      saved.some((e) => e.situation === '认真' && e.player === '今天又加班到好晚' && e.reply?.[0] === HANDLED),
+      `已处理: the sample is in the 草稿 (${JSON.stringify(saved)})`,
+    );
+    check(
+      f.store.get<{ n: number }>(
+        "SELECT count(*) n FROM web_cocreation_answers WHERE submission_id='n37b-handled' AND adopted_at IS NOT NULL",
+      )!.n === 1,
+      '已处理: the answer is marked 已采用',
+    );
+  }
+
   // ======================= 2. 角色工作台 → 说话档案 =======================
   // an old example with a free situation, as before this Part
   {

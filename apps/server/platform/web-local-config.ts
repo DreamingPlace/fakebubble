@@ -35,10 +35,19 @@ const certName = 'local-cert.pem';
 const keyName = 'local-key.pem';
 const projectRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 
+/**
+ * The ports a local instance may listen on: 18491 by default, or the one WEB_CHECK_PORT names. The browser-check runner gives each
+ * parallel slot its own port from this range (scripts/check-web-all.ts --jobs), so checks running side by side do not collide.
+ */
+export const WEB_CHECK_PORTS: readonly number[] = Array.from({ length: 16 }, (_, index) => 18491 + index);
+
 export function localRuntime() {
   // Repository-local offline instances; never discovers or opens another checkout's data.
   ensure(realpathSync(projectRoot) === projectRoot, 'WEB_LOCAL_ROOT_INVALID');
-  return { parent: join(projectRoot, 'runtime', 'web-v1', 'public', 'db'), port: 18491 };
+  const chosen = process.env.WEB_CHECK_PORT ?? '18491';
+  const port = Number(chosen);
+  ensure(/^\d+$/.test(chosen) && WEB_CHECK_PORTS.includes(port), 'WEB_CHECK_PORT_INVALID');
+  return { parent: join(projectRoot, 'runtime', 'web-v1', 'public', 'db'), port };
 }
 
 function privateFile(path: string, max: number) {

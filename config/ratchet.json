@@ -64,7 +64,7 @@
       "label": "A scripts/check-web-*-browser.ts file: extend an existing browser check.",
       "kind": "file-count",
       "pattern": "^scripts/check-web-[^/]*browser\\.ts$",
-      "baseline": 52
+      "baseline": 53
     },
     {
       "id": "part-tag-lines",
@@ -72,7 +72,7 @@
       "kind": "line-count",
       "exclude": "\\.md$|^config/ratchet\\.json$",
       "pattern": "Part [0-9]",
-      "baseline": 3792
+      "baseline": 3778
     },
     {
       "id": "named-exception-lines",
@@ -81,7 +81,7 @@
       "exclude": "^config/ratchet\\.json$",
       "pattern": "named exception",
       "flags": "i",
-      "baseline": 1112
+      "baseline": 1108
     },
     {
       "id": "skip-colon",
@@ -118,11 +118,6 @@
     }
   ],
   "raise": [
-    {
-      "metric": "browser-scripts",
-      "to": 54,
-      "reason": "admin audit check (#143); folded into the admin journey suite in cleanup P15"
-    },
     {
       "metric": "worker-fixtures",
       "to": 40,

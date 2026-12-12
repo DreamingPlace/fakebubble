@@ -21,7 +21,7 @@ import { parseWebConcurrency, parseWebDailyReplyLimit, type WebConcurrency } fro
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { preflightWebDataPolicyInTransaction } from './web-data-policy-preflight.ts';
 import { auditWebLifecycleWorld } from '../admission/web-lifecycle-audit.ts';
-import { assertLocalRoot, localRuntime, readLocalConfig } from './web-local-config.ts';
+import { assertLocalRoot, localRuntime, readLocalConfig, WEB_CHECK_PORTS } from './web-local-config.ts';
 import { loadRecoveryPoint } from './recovery.ts';
 import type { RecoveryPoint } from '../../../packages/contracts/player-api.ts';
 import { registerWebRuntime } from './web-store-contract.ts';
@@ -278,8 +278,11 @@ function preflightWeb(path: string, options: WebStoreOptions) {
   } else if (options.dataLifecycleTest) {
     const runtime = localRuntime();
     const role = basename(dirname(runtime.parent));
-    const rolePorts: Record<string, number> = { public: 18491 };
-    ensure(runtime.port === rolePorts[role] && dirname(options.root) === runtime.parent, 'WEB_DATA_TEST_ROOT_REQUIRED');
+    const rolePorts: Record<string, readonly number[]> = { public: WEB_CHECK_PORTS };
+    ensure(
+      rolePorts[role]?.includes(runtime.port) === true && dirname(options.root) === runtime.parent,
+      'WEB_DATA_TEST_ROOT_REQUIRED',
+    );
     assertLocalRoot(options.root);
     const config = readLocalConfig(options.root);
     ensure(

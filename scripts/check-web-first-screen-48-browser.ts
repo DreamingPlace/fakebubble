@@ -222,8 +222,13 @@ try {
       sessionReadyMs: Math.round(ready),
       runs: runs.map((r) => [Math.round(r.fcp), Math.round(r.card), Math.round(r.ready ?? 0)]),
     };
-    check(fcp <= 1000, `never blank for more than 1 s: the first paint came at ${Math.round(fcp)} ms (median of 3)`);
-    check(card <= 1500, `the first real card content within 1.5 s: ${Math.round(card)} ms (median of 3)`);
+    // CHECK_TIMING_BUDGET=off (GitHub CI: a shared machine's timings say nothing about a phone) skips only these two; the Mac gate keeps them.
+    if (process.env.CHECK_TIMING_BUDGET === 'off')
+      console.log('timing budget OFF (CHECK_TIMING_BUDGET=off): first paint ≤ 1 s and first card ≤ 1.5 s not checked');
+    else {
+      check(fcp <= 1000, `never blank for more than 1 s: the first paint came at ${Math.round(fcp)} ms (median of 3)`);
+      check(card <= 1500, `the first real card content within 1.5 s: ${Math.round(card)} ms (median of 3)`);
+    }
     check(
       runs.every((r) => (r.parsed?.app ?? 0) > 0),
       'the page was parsed with the skeleton already inside #app (never empty)',
