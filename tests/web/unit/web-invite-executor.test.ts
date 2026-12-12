@@ -12,7 +12,7 @@ import { defaultSchedule } from '../../../packages/domain/defaults.ts';
 
 function fixture(t: TestContext) {
   const { parent, port } = localRuntime();
-  assert.ok([18441, 18451, 18461, 18491].includes(port));
+  assert.ok([18441, 18451, 18461].includes(port) || (port >= 18491 && port <= 18506));
   mkdirSync(parent, { recursive: true });
   const root = join(parent, `local-invite-${randomUUID().slice(0, 12)}`);
   const initialized = initLocalInstance(root);

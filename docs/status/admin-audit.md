@@ -25,8 +25,8 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
 - Docs: ADMIN_LAYOUT §1 (one primary, one save), §12 (nesting), new §13 (text boxes grow), §13b (switch first), §14 (no sideways scroll), §15 (no
   drawers or dialogs; the only exceptions: 24m's leave dialog and 关系与故事's 版本 popover), §16 (list states), §17 (motion); ADMIN_COPY rule 6
   (placeholders).
-- Running browser checks side by side: the console fixture listens on a fixed port (18491), so two browser checks cannot run at once on one
-  machine; they run one after the other (`pnpm check:web:all`).
+- Running browser checks side by side: the console fixture listens on the port WEB_CHECK_PORT names (18491 by default), so two checks run
+  at once only on different ports; `pnpm check:web:all --jobs N` gives each slot its own (docs/DEPLOYMENT.md).
 
 ## Phase 1 — shared parts
 

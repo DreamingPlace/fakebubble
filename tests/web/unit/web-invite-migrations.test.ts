@@ -14,7 +14,10 @@ import { WEB_LIMITS } from '../../../config/web-v1.ts';
 
 test('only a new role-scoped synthetic invite root can explicitly advance 110→111→112', (t) => {
   const { parent, port } = localRuntime();
-  assert.ok([18441, 18451, 18461, 18491].includes(port), 'only registered A/B/C/S synthetic ports are approved');
+  assert.ok(
+    [18441, 18451, 18461].includes(port) || (port >= 18491 && port <= 18506),
+    'only registered A/B/C/S synthetic ports and the browser-check ports 18491–18506 are approved',
+  );
   mkdirSync(parent, { recursive: true });
   const root = join(parent, `local-invite-${randomUUID().slice(0, 12)}`);
   const initialized = initLocalInstance(root);
@@ -303,7 +306,7 @@ test('only a new role-scoped synthetic invite root can explicitly advance 110→
 
 test('invite test flag rejects non-invite synthetic root and missing data-lifecycle guard', (t) => {
   const { parent, port } = localRuntime();
-  assert.ok([18441, 18451, 18461, 18491].includes(port));
+  assert.ok([18441, 18451, 18461].includes(port) || (port >= 18491 && port <= 18506));
   mkdirSync(parent, { recursive: true });
   const root = join(parent, `local-plain-${randomUUID().slice(0, 12)}`);
   const initialized = initLocalInstance(root);
