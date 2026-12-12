@@ -29,14 +29,15 @@ export const statsTablesExist = (store: Pick<BusinessStore, 'get'>) =>
 export const statsExtrasExist = (store: Pick<BusinessStore, 'get'>) =>
   statsTablesExist(store) && tableExists(store, 'web_stats_hourly') && tableExists(store, 'web_stats_spend');
 
-/** One more event of a metric on the UTC day of `at` (the metrics with no character or model). */
-export function recordStat(store: Store, metric: string, at: number, count = 1) {
+/** One more event of a metric on the UTC day of `at` (the metrics with no model; a character only where the metric has one). */
+export function recordStat(store: Store, metric: string, at: number, count = 1, characterId = '') {
   if (!statsTablesExist(store)) return;
   store.run(
-    `INSERT INTO web_stats_daily(day,metric,character_id,model,value) VALUES (?,?,'','',?)
+    `INSERT INTO web_stats_daily(day,metric,character_id,model,value) VALUES (?,?,?,'',?)
     ON CONFLICT(day,metric,character_id,model) DO UPDATE SET value=value+excluded.value`,
     statsUtcDay(at),
     metric,
+    characterId,
     count,
   );
 }

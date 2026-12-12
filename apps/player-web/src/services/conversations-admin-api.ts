@@ -22,7 +22,7 @@ export type ReviewList = {
 export type ReviewLine = {
   n: number;
   time: string;
-  speaker: 'player' | 'character' | 'proactive';
+  speaker: 'player' | 'character' | 'proactive' | 'reset';
   text: string;
   status: 'ok' | 'failed';
   errorCode: string | null;
@@ -84,7 +84,8 @@ const line = (v: unknown): ReviewLine => {
   const r = object(v);
   const speaker = string(r.speaker),
     status = string(r.status);
-  if (!['player', 'character', 'proactive'].includes(speaker) || !['ok', 'failed'].includes(status)) throw invalid();
+  if (!['player', 'character', 'proactive', 'reset'].includes(speaker) || !['ok', 'failed'].includes(status))
+    throw invalid();
   return {
     n: count(r.n),
     time: string(r.time),

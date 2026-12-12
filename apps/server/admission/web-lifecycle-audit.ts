@@ -2,6 +2,7 @@ import { broadcastResidue, webBroadcastInstalled } from '../broadcast/web-broadc
 import { shareResidue } from '../share/web-share-schema.ts';
 import { byokResidue } from '../byok/web-byok.ts';
 import { turnsResidue, webTurnsInstalled } from '../turns/web-turn-schema.ts';
+import { chatResetsResidue } from '../characters/web-chat-reset-schema.ts';
 import { feedbackResidue } from '../turns/web-feedback-schema.ts';
 import { DetailedError, ensure } from '../../../packages/domain/errors.ts';
 import { isWorkerdReservedTable } from '../platform/workerd-reserved-tables.ts';
@@ -60,6 +61,8 @@ const handled = new Set([
   'web_turn_bubbles',
   'web_feedback',
   'web_feedback_requests',
+  // Which story beat was told when, per conversation: the cleaners delete it with the world (purgeChatResetsWorld).
+  'web_chat_resets',
   // Part 63 (Part 66b: was missing, so the purge of any player with a saved key refused for ever): the API keys (sealed) and the
   // key/model frozen per BYOK reply are deleted with the world by purgeByokWorld; byokResidue checks them gone.
   'web_byok_keys',
@@ -310,6 +313,8 @@ export function auditWebLifecycleWorld(
   // Part 36: after the purge no turn row, rating or rating request of the world remains.
   if (phase !== 'source') ensureClean(turnsResidue(store, worldId) === 0, 'web_turn_bubbles');
   if (phase !== 'source') ensureClean(feedbackResidue(store, worldId) === 0, 'web_feedback');
+  // After the purge no chat reset of the world remains.
+  if (phase !== 'source') ensureClean(chatResetsResidue(store, worldId) === 0, 'web_chat_resets');
   ensureClean(!archiveHasIdentityColumn(store), 'archive_identity');
   // Part 31: the 已关闭账号 table holds a 玩家编号, a code and two times: no other column, ever.
   ensureClean(!closedAccountsHaveIdentityColumn(store), 'closed_accounts_identity');

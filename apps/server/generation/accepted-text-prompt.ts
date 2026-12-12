@@ -14,6 +14,7 @@ import { PROMPTS_V7 } from './prompts.generated.ts';
 import { CAST_CONTEXT_PROMPT, CAST_REVIEW_PROMPT, castPromptHash } from './cast-prompt.ts';
 import { SEED_CHARACTER_PROMPT, SEED_REVIEW_PROMPT } from './seed-prompt.ts';
 import { CAST_LIMITS } from '../../../packages/contracts/web-cast.ts';
+import { isWebResetBy, webResetContextLine } from '../../../packages/contracts/web-chat-reset.ts';
 
 const TEXT_CONTENT_RULES = PROMPTS_V7.textContentRules.replace('{{EXPRESSIONS}}', EXPRESSIONS.join('/'));
 const { chatPresentationTask: CHAT_PRESENTATION_TASK, timeContextTask: TIME_CONTEXT_TASK } = PROMPTS_V7;
@@ -195,6 +196,11 @@ export function promptMessages(request: TextGenerationRequest) {
       'INVALID_TEXT_SCOPE',
     );
   }
+  ensure(
+    request.chatReset === undefined ||
+      (Number.isSafeInteger(request.chatReset.at) && isWebResetBy(request.chatReset.by)),
+    'INVALID_TEXT_REQUEST',
+  );
   const playerFacts = request.playerFacts ?? [];
   ensure(
     Array.isArray(playerFacts) &&
@@ -320,6 +326,16 @@ export function promptMessages(request: TextGenerationRequest) {
     // Right before `messages`; key absent (not null) when there is no opening, so those prompts are byte-identical to before Part 26a.
     ...(request.opening
       ? { opening: [{ authorKind: 'character', delivery: 'voice', text: request.opening.text }] }
+      : {}),
+    // After the opening and before `messages`; absent unless the player has reset this chat, so every other prompt is what it was.
+    ...(request.chatReset
+      ? {
+          chatReset: webResetContextLine(
+            request.chatReset.by,
+            describeTime(request.chatReset.at).localTime,
+            request.chatReset.opening === true,
+          ),
+        }
       : {}),
     messages: request.messages.map(({ id, authorKind, authorId, text, createdAt, mentionedCharacterIds, replyTo }) => ({
       id,

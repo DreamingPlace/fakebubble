@@ -653,6 +653,22 @@ export class ProviderApi implements WebProviderActions {
       turn: turnOf(receipt.turn),
     };
   }
+  async reset(input: { requestId: string; characterId: WebProviderCharacterId }) {
+    const receipt = record(
+      await this.request(`/characters/${encodeURIComponent(input.characterId)}/reset`, {
+        method: 'POST',
+        body: JSON.stringify({ requestId: input.requestId }),
+      }),
+    );
+    const reset = record(receipt.reset);
+    if (!Number.isSafeInteger(reset.at) || !Number.isSafeInteger(reset.availableAt) || typeof reset.text !== 'string')
+      throw new ProviderApiError(0, 'PROTOCOL_INVALID');
+    return {
+      operation: operation(receipt.operation),
+      reset: { at: reset.at as number, availableAt: reset.availableAt as number, text: reset.text },
+      duplicate: receipt.duplicate === true,
+    };
+  }
   async turn(characterId: WebProviderCharacterId) {
     return turnOf(await this.request(`/characters/${encodeURIComponent(characterId)}/turn`));
   }

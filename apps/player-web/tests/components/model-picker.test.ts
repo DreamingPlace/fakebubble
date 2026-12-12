@@ -226,7 +226,13 @@ function chat(t: test.TestContext, account: AccountInfo) {
   for (const character of boot.characters) character.availability = { state: 'available', personaVersion: 1 };
   Object.assign(boot.access, { canSend: true, remainingReplies: 5 });
   boot.conversations = [
-    { conversationId: 'conversation-1', characterId: 'wei-guagua', lastMessageId: 'm1', unreadCount: 0 },
+    {
+      conversationId: 'conversation-1',
+      characterId: 'wei-guagua',
+      lastMessageId: 'm1',
+      unreadCount: 0,
+      resetAvailableAt: null,
+    },
   ];
   const view = parseWebProviderBootstrap(boot);
   const history = (reply: Record<string, unknown> | null) => ({

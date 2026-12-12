@@ -3,6 +3,7 @@ import type {
   FailedRepliesView,
   FailedReplyRow,
   ReplyEndStage,
+  SystemChatResets,
   SystemReplyEnds,
 } from '../../../../../packages/contracts/web-system.ts';
 import { h } from '../cocreation/h.ts';
@@ -44,6 +45,7 @@ const EVENT_WORDS = { breaker_open: '预算保护断开', alarm_no_progress: '�
 const END_SENTENCE: Readonly<Record<string, string>> = {
   CHARACTER_DELETED: '角色已被删除，这条回复没有发出。',
   INTERNAL_ERROR: '内部错误，没有更多信息。',
+  RESET_BY_PLAYER: '玩家点了重新开始，这条回复被结束。',
 };
 
 /** A detail code that has no sentence of its own (a refusal of the request builder, a provider code): the code is on hover. */
@@ -132,6 +134,27 @@ export function replyEndsSection(ends: SystemReplyEnds | null | undefined): HTML
     ...(events ? [events] : []),
   );
   section.dataset.section = 'reply-ends';
+  return section;
+}
+
+/** 系统状态 · 重新开始: how often players started a chat over, per UTC day and character; counts only. */
+export function chatResetsSection(resets: SystemChatResets | null | undefined): HTMLElement | null {
+  if (!resets) return null;
+  const section = h(
+    'section',
+    { class: 'system-section sys-chat-resets' },
+    h('h3', {
+      text: '重新开始（最近 7 天）',
+      attrs: { title: '玩家每天对每个角色点了几次重新开始。只含次数，不含玩家信息和内容。' },
+    }),
+    table(
+      '最近 7 天每天每个角色的重新开始',
+      ['日期（UTC）', '角色', '次数'],
+      resets.rows.map((row) => [row.day, row.name, exactCount(row.n)]),
+      '最近 7 天没有记录。',
+    ),
+  );
+  section.dataset.section = 'chat-resets';
   return section;
 }
 

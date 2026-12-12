@@ -217,6 +217,8 @@ export interface TextGenerationRequest {
     text: string /** Part 37a-2 (v8 only): the 情境 note of that line, while the chat is young. Never spoken. */;
     context?: string;
   };
+  // 重新开始: present only when the player has reset this chat: when, who checked the phone in the story, and whether this reply is the opening line. Absent - never null - otherwise.
+  chatReset?: { at: number; by: import('./web-chat-reset.ts').WebResetBy; opening?: true };
   /**
    * Part 37a-2 (v8 only): the compact roster of the OTHER published characters, in the console's catalog order: a name, the aliases
    * others may use and the cast card's one-liner. No hidden setting, no relationship. Absent on a v7 request.

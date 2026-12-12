@@ -222,6 +222,9 @@ export type ReplyEndStage =
  * only (never an id, an email, a nickname or content). `breakerOpen` / `alarmNoProgress` are Worker events counted in the same hour
  * table; `batchRefused` counts bubbles a closed batch refused.
  */
+/** 系统状态 · 重新开始: how many times players started a chat over, per UTC day and character (counts only, newest day first). */
+export type SystemChatResets = { rows: { day: string; name: string; n: number }[] };
+
 export type SystemReplyEnds = {
   days: {
     day: string;

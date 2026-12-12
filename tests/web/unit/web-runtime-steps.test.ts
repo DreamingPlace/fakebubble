@@ -76,7 +76,7 @@ test('every engine file of the server is in a registry: a new install function w
   );
   assert.deepEqual(budget, ['installBudgetTotals']);
   assert.equal(new Set(registered).size, registered.length, 'no engine twice');
-  assert.equal(registered.length, 36, 'thirty-five engines and the DeepSeek price rows');
+  assert.equal(registered.length, 37, 'thirty-six engines and the DeepSeek price rows');
   // the nested one is called by its parent, inside the parent's transaction
   for (const [nested, parent] of NESTED)
     assert.match(strip(source.get(definedIn.get(parent)!)!), new RegExp(`\\b${nested}\\(`), `${parent} runs ${nested}`);

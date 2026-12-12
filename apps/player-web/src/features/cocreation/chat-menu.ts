@@ -4,6 +4,10 @@ export type ChatMenuItem = {
   label: string;
   /** Secondary line; the top-bar account menu has none (Part 21i). */
   sub?: string;
+  /** A short value at the right edge of the row (the clock time a waiting entry opens again). */
+  trail?: string;
+  /** The destructive entry: danger ink, set apart from the rest by a hairline above it. */
+  danger?: boolean;
   disabled?: boolean;
   onSelect(): void;
 };
@@ -39,9 +43,13 @@ export function mountChatMenu(button: HTMLElement, host: HTMLElement, items: () 
     for (const item of items()) {
       const entry = h(
         'button',
-        { class: 'chat-menu-item', attrs: { type: 'button', role: 'menuitem' } },
+        {
+          class: `chat-menu-item${item.danger ? ' is-danger' : ''}${item.trail ? ' has-trail' : ''}`,
+          attrs: { type: 'button', role: 'menuitem' },
+        },
         h('span', { class: 'chat-menu-title', text: item.label }),
         item.sub ? h('span', { class: 'chat-menu-sub', text: item.sub }) : null,
+        item.trail ? h('span', { class: 'chat-menu-trail', text: item.trail }) : null,
       );
       if (item.disabled) {
         entry.disabled = true;

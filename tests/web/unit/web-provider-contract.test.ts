@@ -35,6 +35,7 @@ test('version two admits a dynamic bounded roster, never dangling slots or conve
     characterId: 'not-in-roster',
     lastMessageId: null,
     unreadCount: 0,
+    resetAvailableAt: null,
   });
   assert.throws(() => parseWebProviderBootstrap(fixture), /PROTOCOL_INVALID/);
   const empty = syntheticProviderBootstrap();

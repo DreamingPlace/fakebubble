@@ -71,6 +71,11 @@ interface AdmitInput {
   ipHash: string;
   /** Part 36: admit the turn on an existing message (the last bubble of a batch) instead of storing a new one. */
   anchor?: { messageId: string; conversationId: string };
+  /**
+   * 重新开始: the opening line after a reset. The owner pays: the reply is admitted like an unmetered one (no trial reply, no points,
+   * no daily cap, no player key, the default model, not counted as the player chatting), and the budget is reserved as for any reply.
+   */
+  ownerPays?: true;
   dryRun?: boolean;
 }
 
@@ -209,8 +214,9 @@ export class WebAdmission {
       // charged, so the per-day reply cap stays as its invisible abuse guard. Decided from the EFFECTIVE tier, not the kind.
       // A reply on the player's own key (a signed-up player who chose a model of one of their keys): no text points, no trial reply,
       // no daily cap; the player's own provider account pays for the text. The choice is frozen below.
-      const byok = this.byok?.peek(principal.id, principal.world_id) ?? null;
-      if (!byok && (holderFree || eff?.kind === 'unlimited')) this.dailyLimit(principal.id);
+      const ownerPays = input.ownerPays === true;
+      const byok = ownerPays ? null : (this.byok?.peek(principal.id, principal.world_id) ?? null);
+      if (!ownerPays && !byok && (holderFree || eff?.kind === 'unlimited')) this.dailyLimit(principal.id);
       const tier = freeTier(this.store);
       const trialWindowMs = tier.trialWindowMs;
       // Part 17b: the signup bonus is one more entitlement, decided HERE, before any reservation or provider call.
@@ -219,9 +225,11 @@ export class WebAdmission {
       // never used (its unused trial replies were converted into the opening balance). Everyone else, and every deployment
       // with the flag off, takes the path above unchanged.
       const pointsMode =
-        !byok && (holderPoints || (trial && tier.on && hasPoints(this.store, principal.id, this.clock.now())));
+        !ownerPays &&
+        !byok &&
+        (holderPoints || (trial && tier.on && hasPoints(this.store, principal.id, this.clock.now())));
       let free: 'trial' | 'extra' | 'bonus' | 'points' =
-        trial && tier.on && !pointsMode && !holderFree && !byok
+        trial && tier.on && !pointsMode && !holderFree && !byok && !ownerPays
           ? this.pickFreeEntitlement(principal, input, retention)
           : 'trial';
       // Part 17h: a registered player whose trial window is over has nothing left on the trial path; it is never told the trial
@@ -232,6 +240,7 @@ export class WebAdmission {
         !pointsMode &&
         !holderFree &&
         !byok &&
+        !ownerPays &&
         free === 'trial' &&
         isRegistered(this.store, principal.id) &&
         retention !== null &&
@@ -251,13 +260,13 @@ export class WebAdmission {
       // Part 21g: a trial guest may be allowed another model than DeepSeek (or several). The model is frozen into the operation like
       // any other; the reply still costs exactly one trial reply, whatever the model. A DeepSeek-only guest keeps no row at all.
       let guestModel: PlayerModelId | null = null;
-      if (trial && !pointsMode && !bonus && !holderFree && !byok) {
+      if (trial && !pointsMode && !bonus && !holderFree && !byok && !ownerPays) {
         const effective = effectiveModel(this.store, this.clock.now(), principal.id);
         if (effective !== DEFAULT_PLAYER_MODEL || canChooseModel(this.store, principal.id)) guestModel = effective;
       }
       // Both outside-the-counters entitlements are 'entitled' operations with a web_free_operations row: no IP window, no trial counter.
       // A points reply is entitled too, with a points event (and web_operation_models row) instead.
-      const counted = trial && !bonus && !extra && !points && !holderFree && !byok;
+      const counted = trial && !bonus && !extra && !points && !holderFree && !byok && !ownerPays;
       if (counted) {
         ensure(
           principal.trial_character_id === null || principal.trial_character_id === input.characterId,
@@ -476,6 +485,8 @@ export class WebAdmission {
         );
       } else if (points) {
         chargeAdmission(this.store, now, principal.id, operationId, chosen);
+      } else if (ownerPays) {
+        // Nothing is charged and no model is recorded: the reply takes the default model and the owner pays for it.
       } else if (holderFree || isInvited(this.store, principal.id, now)) {
         // Invited players may pick a model; nothing is charged and the rolling daily limit above is unchanged.
         if (offeredModels(this.store) !== null)
@@ -495,9 +506,10 @@ export class WebAdmission {
       }
       if (guestModel) recordUnmetered(this.store, now, operationId, guestModel);
       // Part 22c: a message was sent (the reply may still fail): the principal counts as a chatter of this UTC day.
-      this.stats?.markActive(principal.id, 'chat', now);
+      // A reset's opening line is not a message the player sent: it counts as neither.
+      if (!ownerPays) this.stats?.markActive(principal.id, 'chat', now);
       // Part 22d: the same message counts for this character (per day and hour), and the user type of the reply is frozen here.
-      this.stats?.markChat(principal.id, input.characterId, now);
+      if (!ownerPays) this.stats?.markChat(principal.id, input.characterId, now);
       this.stats?.freezeUserType(this.store, operationId, principal.id, now);
       // Part 26b: the review model is frozen here too; a later switch only affects messages admitted after it.
       freezeReviewModel(this.store, operationId, now);

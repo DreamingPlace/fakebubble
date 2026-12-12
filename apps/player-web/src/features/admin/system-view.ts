@@ -21,7 +21,7 @@ import { selectField, textField, type MakeExport } from './export/export-dialog.
 import { modelField, writerField } from './export/export-fields.ts';
 import { CALL_SHEETS } from './export/export-sheets.ts';
 import { unknownCallsPanel } from './unknown-calls-panel.ts';
-import { failedRepliesPanel, replyEndsSection } from './reply-failures-panel.ts';
+import { chatResetsSection, failedRepliesPanel, replyEndsSection } from './reply-failures-panel.ts';
 
 const onOff = (value: boolean) => statusBadge(value ? '开' : '关', value ? 'ok' : 'neutral');
 const KIND_LABELS = { webProvider: '供应商调用', external: '外部调用', embed: '记忆向量化' } as const;
@@ -630,6 +630,7 @@ export function systemView(
       row('wide', priceSection(v)),
       ...(unknownPanel ? [row('wide', unknownPanel.element)] : []),
       ...(replyEndsSection(v.replyEnds) ? [row('wide', replyEndsSection(v.replyEnds)!)] : []),
+      ...(chatResetsSection(v.chatResets) ? [row('wide', chatResetsSection(v.chatResets)!)] : []),
       ...(failedPanel ? [row('wide', failedPanel.element)] : []),
       row('wide', budgetSection(v)),
       row('wide', cleanupCard),

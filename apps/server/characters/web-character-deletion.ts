@@ -2,6 +2,7 @@ import { purgeBroadcastCharacter, purgeBroadcastConversation } from '../broadcas
 import { purgeShareCharacter, purgeShareConversation } from '../share/web-share-schema.ts';
 import { purgeByokOperations } from '../byok/web-byok.ts';
 import { purgeTurnsCharacter, purgeTurnsConversation } from '../turns/web-turn-schema.ts';
+import { purgeChatResetsCharacter, purgeChatResetsConversation } from './web-chat-reset-schema.ts';
 import { purgeFeedbackCharacter, purgeFeedbackConversation } from '../turns/web-feedback-schema.ts';
 import { clearProfileMeta } from './web-profile-schema.ts';
 import { purgePreviewWorkbench } from './web-character-preview-purge.ts';
@@ -415,6 +416,8 @@ export class WebCharacterDeletion {
       purgeTurnsCharacter(this.store, s.character_id);
       purgeFeedbackConversation(this.store, s.world_id, s.conversation_id);
       purgeFeedbackCharacter(this.store, s.character_id);
+      purgeChatResetsConversation(this.store, s.world_id, s.conversation_id);
+      purgeChatResetsCharacter(this.store, s.character_id);
       this.store.run('DELETE FROM messages WHERE world_id=? AND conversation_id=?', s.world_id, s.conversation_id);
       this.store.run(
         'UPDATE contacts SET state_json=? WHERE world_id=? AND conversation_id=? AND character_id=?',

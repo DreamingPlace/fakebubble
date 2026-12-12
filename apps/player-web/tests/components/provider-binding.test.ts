@@ -692,7 +692,9 @@ test('new reply bubbles are paced in server order without extra submits; ordinar
   assert.equal(f.title.textContent, '合成人物');
   assert.equal(f.calls().submits, 1);
   const next = view();
-  next.conversations = [{ characterId: 'wei-guagua', conversationId: 'c', lastMessageId: 'm3', unreadCount: 0 }];
+  next.conversations = [
+    { characterId: 'wei-guagua', conversationId: 'c', lastMessageId: 'm3', unreadCount: 0, resetAvailableAt: null },
+  ];
   f.handlers.bootstrap = async () => next;
   const binding = f.binding as unknown as {
     updateView(v: ReturnType<typeof view>): boolean;
@@ -1119,6 +1121,7 @@ test('initial attachment loads only the selected conversation; selecting another
     conversationId: `lazy-${i}`,
     lastMessageId: null,
     unreadCount: 0,
+    resetAvailableAt: null,
   }));
   const head = new NodeStub();
   head.node('.head-note');
