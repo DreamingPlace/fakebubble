@@ -2,7 +2,7 @@ import { purgeBroadcastCharacter, purgeBroadcastConversation } from '../broadcas
 import { purgeShareCharacter, purgeShareConversation } from '../share/web-share-schema.ts';
 import { purgeByokOperations } from '../byok/web-byok.ts';
 import { purgeTurnsCharacter, purgeTurnsConversation } from '../turns/web-turn-schema.ts';
-import { purgeChatResetsCharacter, purgeChatResetsConversation } from '../conversation/web-chat-reset-schema.ts';
+import { purgeChatResetsCharacter, purgeChatResetsConversation } from '../admission/web-chat-reset-schema.ts';
 import { purgeFeedbackCharacter, purgeFeedbackConversation } from '../turns/web-feedback-schema.ts';
 import { clearProfileMeta } from './web-profile-schema.ts';
 import { purgePreviewWorkbench } from './web-character-preview-purge.ts';

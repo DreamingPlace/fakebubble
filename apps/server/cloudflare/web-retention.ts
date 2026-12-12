@@ -2,7 +2,7 @@ import { purgeBroadcastWorld } from '../broadcast/web-broadcast-schema.ts';
 import { purgeShareWorld } from '../share/web-share-schema.ts';
 import { purgeByokWorld } from '../byok/web-byok.ts';
 import { purgeTurnsWorld } from '../turns/web-turn-schema.ts';
-import { purgeChatResetsWorld } from '../conversation/web-chat-reset-schema.ts';
+import { purgeChatResetsWorld } from '../admission/web-chat-reset-schema.ts';
 import { purgeFeedbackWorld } from '../turns/web-feedback-schema.ts';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { DetailedError, DomainError, ensure } from '../../../packages/domain/errors.ts';

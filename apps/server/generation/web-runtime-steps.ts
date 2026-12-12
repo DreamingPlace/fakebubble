@@ -18,7 +18,7 @@ import { installCastHistory } from '../cast/cast-history-schema.ts';
 import { castTablesExist } from '../cast/cast-store.ts';
 import { installWebAvailability } from '../characters/web-character-availability.ts';
 import { installWebAvatars } from '../characters/web-avatar.ts';
-import { installChatReset } from '../conversation/web-chat-reset-schema.ts';
+import { installChatReset } from '../admission/web-chat-reset-schema.ts';
 import { installWebAdminSpeech } from '../characters/web-admin-speech-schema.ts';
 import { installWebCharacterCatalog } from '../characters/web-character-catalog.ts';
 import { installWebCharacterDeletion } from '../characters/web-character-deletion-schema.ts';

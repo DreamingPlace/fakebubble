@@ -2,7 +2,7 @@ import { purgeBroadcastConversation } from '../broadcast/web-broadcast-schema.ts
 import { purgeShareConversation } from '../share/web-share-schema.ts';
 import { purgeByokOperations } from '../byok/web-byok.ts';
 import { purgeTurnsConversation } from '../turns/web-turn-schema.ts';
-import { purgeChatResetsConversation } from '../conversation/web-chat-reset-schema.ts';
+import { purgeChatResetsConversation } from '../admission/web-chat-reset-schema.ts';
 import { purgeFeedbackConversation } from '../turns/web-feedback-schema.ts';
 import { createHash } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';

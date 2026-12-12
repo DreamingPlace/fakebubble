@@ -8,9 +8,9 @@ import {
 } from '../../../packages/contracts/web-chat-reset.ts';
 import { RetryAfterError, ensure } from '../../../packages/domain/errors.ts';
 import { recordReplyEnd } from '../budget/web-reply-ends.ts';
-import type { WebAdmission } from '../admission/web-admission.ts';
-import { openStatusSql } from '../admission/web-operation-status.ts';
-import { requireWebContent } from '../admission/web-retention.ts';
+import type { WebAdmission } from './web-admission.ts';
+import { openStatusSql } from './web-operation-status.ts';
+import { requireWebContent } from './web-retention.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import {
   publishedWebCharacters,
