@@ -1,3 +1,4 @@
+import { playerCsp } from '../cloudflare/web-assets.ts';
 import { playerAssetCacheControl } from './web-asset-cache.ts';
 import { createHash } from 'node:crypto';
 import { constants, existsSync, lstatSync, openSync, readFileSync, closeSync, fstatSync } from 'node:fs';
@@ -101,8 +102,8 @@ export function serveLocalStatic(req: IncomingMessage, res: ServerResponse, root
       'Content-Length': bytes.length,
       'Cache-Control': playerAssetCacheControl(name),
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy':
-        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      // No Turnstile switch on this server: the edge passes true to playerCsp only when TURNSTILE_ENABLED is 'true'.
+      'Content-Security-Policy': playerCsp(false),
     });
     res.end(req.method === 'HEAD' ? undefined : bytes);
   } catch {
