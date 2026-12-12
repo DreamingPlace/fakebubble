@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { transformSync } from 'esbuild';
 import edge, { type WebEdgeCache, type WebEdgeEnvironment } from '../../../workers/web-cloudflare/edge.ts';
 import { buildWebPlayer } from '../../../scripts/build-web-player.ts';
 import { playerCss, playerSelector, playerUsage } from '../../../scripts/player-css.ts';
@@ -214,7 +215,8 @@ test('the player build: player pages load the player stylesheet only; the consol
     const player = readFileSync(join(output, sheets[0]!.slice(1)), 'utf8');
     const whole = readFileSync(join(output, adminHref!.slice(1)), 'utf8');
     const source = readFileSync('apps/player-web/src/styles/main.css', 'utf8');
-    assert.equal(whole, source, 'the console gets the source exactly, in its original order');
+    assert.equal(whole, transformSync(source, { loader: 'css', minify: true, target: ['safari16', 'chrome110'] }).code);
+    assert.ok(Buffer.byteLength(whole) < Buffer.byteLength(source), 'the whole console stylesheet is minified');
     for (const admin of [
       '.account-admin-page',
       '.admin-shell',

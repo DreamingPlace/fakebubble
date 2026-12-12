@@ -187,13 +187,11 @@ export function buildWebPlayer({ root, output }: PlayerBuildOptions) {
         throw new Error('PLAYER_ASSET_UNSAFE');
       const whole = readFileSync(stylesheet, 'utf8');
       const kept = playerCss(whole, playerSources(join(source, 'src')).join('\n'));
-      // Nothing to take out (a tiny stylesheet): the one file serves both, unchanged. Otherwise the player's is minified.
-      const player =
-        kept === whole
-          ? whole
-          : transformSync(kept, { loader: 'css', minify: true, target: ['safari16', 'chrome110'] }).code;
-      addBytes(Buffer.from(player), styleDest);
-      addBytes(Buffer.from(whole), adminDest);
+      const minifyCss = (css: string) =>
+        transformSync(css, { loader: 'css', minify: true, target: ['safari16', 'chrome110'] }).code;
+      const admin = minifyCss(whole);
+      addBytes(Buffer.from(kept === whole ? admin : minifyCss(kept)), styleDest);
+      addBytes(Buffer.from(admin), adminDest);
     }
     // Explicit source allowlist remains the only way non-JS assets enter the build.
     const assetList = join(source, 'player-assets.json');
