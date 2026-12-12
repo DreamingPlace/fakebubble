@@ -15,6 +15,8 @@ import { NEW_PLAYER_RELATIONSHIP } from '../../../packages/contracts/relationshi
 import { siteVoiceModel } from '../characters/web-clip-manifest.ts';
 import { readWriter } from './web-writer-setting.ts';
 import { writerPins } from './writer-v8.ts';
+import { latestChatReset } from '../admission/web-chat-reset-schema.ts';
+import { WEB_RESET_BEATS } from '../../../packages/contracts/web-chat-reset.ts';
 import { textPromptHash } from './accepted-text-prompt.ts';
 import { recallMemories, recallPlayerFacts } from '../memory/memory.ts';
 import { embeddingHash } from '../memory/memory-embeddings.ts';
@@ -156,17 +158,21 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     conversationId: input.conversation_id,
     characterId: input.character_id,
   };
+  // 重新开始: the chat the writer reads starts at the latest reset (its opening line's input is the first message of the window).
+  // Nothing from before it is read: no earlier turn, no broadcast, no opening line, no short-term turn.
+  const reset = latestChatReset(store, input.world_id, input.conversation_id);
   const prior = store.all<{ operation_id: string; input_message_id: string; job_id: string }>(
     `SELECT p.operation_id,p.input_message_id,p.job_id
     FROM web_publications p JOIN messages m ON m.id=p.input_message_id
     WHERE p.principal_id=? AND p.player_id=? AND p.world_id=? AND p.conversation_id=?
-      AND p.character_id=? AND m.seq<? ORDER BY m.seq`,
+      AND p.character_id=? AND m.seq<? AND m.seq>=? ORDER BY m.seq`,
     operation.principal_id,
     input.player_id,
     input.world_id,
     input.conversation_id,
     input.character_id,
     input.input_seq,
+    reset?.seq ?? 0,
   );
   const allowed = new Set<string>([input.input_message_id]);
   const orderedIds: string[] = [];
@@ -202,7 +208,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
       characterId: scope.characterId,
     },
     input.input_seq,
-  );
+  ).filter((item) => item.seq >= (reset?.seq ?? 0));
   if (broadcast.length) {
     const seqs = new Map(
       store
@@ -386,7 +392,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   // Part 26a: the welcome line of the frozen revision is the character's first line when nothing was cut from the eligible history:
   // every published prior turn and the current input fit the window. Unpublished or failed inputs are not eligible history.
   const opening =
-    orderedIds.length <= HISTORY_WINDOW
+    !reset && orderedIds.length <= HISTORY_WINDOW
       ? frozenOpening(store, scope.characterId, input.template_version, scope.worldId)
       : undefined;
   const introduction = playerIntroduction(userStore(store), scope);
@@ -458,6 +464,15 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     // Part 24a: only a snapshot that froze a cast view carries `cast`. The key is absent (not null) otherwise, so the serialized
     // request and its digest are what they were before.
     ...(cast ? { cast } : {}),
+    ...(reset
+      ? {
+          chatReset: {
+            at: reset.at,
+            by: WEB_RESET_BEATS[reset.beat]!.by,
+            ...(input.input_seq === reset.seq ? { opening: true as const } : {}),
+          },
+        }
+      : {}),
     ...(opening
       ? { opening: openingForWriter(opening, v8, selected.filter((row) => row?.author_kind === 'player').length) }
       : {}),

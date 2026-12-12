@@ -43,6 +43,7 @@ import type {
   SystemFlags,
   SystemIntegrity,
   SystemPriceRow,
+  SystemChatResets,
   SystemReplyEnds,
   SystemRetention,
   SystemSecurity,
@@ -127,6 +128,8 @@ export type SystemStatusView = {
   metrics: StageLatencyDay[];
   /** The last 7 UTC days of reply ends (codes, stages, counts); null or absent on an older Worker. */
   replyEnds?: SystemReplyEnds | null;
+  /** The last 7 UTC days of 重新开始 per day and character (counts only); null or absent where the counters are not installed. */
+  chatResets?: SystemChatResets | null;
   security: SystemSecurity;
   /** Part 45: shareable voice-card links, counts only; absent where the share tables are not wired. */
   shares?: SystemShares;

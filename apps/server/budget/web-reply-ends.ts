@@ -3,6 +3,7 @@ import { webConcurrency } from '../../../config/web-concurrency.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { failureLabel } from '../generation/text-wire.ts';
+import { WEB_RESET_END_CODE } from '../../../packages/contracts/web-chat-reset.ts';
 import { replyEndsInstalled, type HourKind, type ReplyOutcome, type ReplyStage } from './web-reply-ends-schema.ts';
 
 /**
@@ -175,6 +176,7 @@ function queuedWhy(store: Db, operationId: string, now: number): { code: string;
 /** Why a reply ended: the cause the ending path knows, completed from the reply's own rows. */
 export type ReplyEndCause =
   | { reason: 'cancel' }
+  | { reason: 'reset' }
   | { reason: 'expired'; byQueueWait: boolean }
   | { reason: 'unconfirmed' }
   | { reason: 'recovered_unsent' }
@@ -195,6 +197,9 @@ function classify(store: Db, operationId: string, from: string, now: number, cau
   switch (cause.reason) {
     case 'cancel':
       return { ...base, outcome: 'cancelled' as ReplyOutcome, code: 'PLAYER_CANCELLED', stage: stageOfStatus(from) };
+    case 'reset':
+      // The player started the chat over: not a failure, and not the player cancelling one reply.
+      return { ...base, outcome: 'cancelled' as ReplyOutcome, code: WEB_RESET_END_CODE, stage: stageOfStatus(from) };
     case 'finalized':
       return { ...base, code: 'ADMISSION_FINALIZED', stage: 'admission' as ReplyStage };
     case 'refused':

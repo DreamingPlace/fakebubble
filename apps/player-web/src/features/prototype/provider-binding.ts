@@ -4,11 +4,13 @@ import type {
   WebProviderBootstrap,
   WebProviderCharacterId,
   WebProviderMessage,
+  WebProviderOperation,
 } from '../../../../../packages/contracts/web-provider.ts';
 import { ProviderApi, ProviderApiError, type AccountInfo } from '../../services/provider-api.ts';
 import { replyPauseMs } from './reply-presentation.ts';
 import { ProviderInviteController } from '../../session/provider-invite-controller.ts';
 import { mountChatMenu } from '../cocreation/chat-menu.ts';
+import { openResetConfirm, resetCopy, resetMenuItem } from './chat-reset.ts';
 import { guideCopy, mountChatGuide } from '../cocreation/chat-guide.ts';
 import { openEarnSheet } from '../cocreation/earn-sheet.ts';
 import { openByokSheet } from '../account/byok-sheet.ts';
@@ -59,6 +61,9 @@ export const errorText: Record<string, string> = {
   WEB_INVITE_UNUSABLE: '这个邀请码暂时不能使用',
   INVALID_TEXT: '这条消息发不出去，换个说法试试',
   REPLY_NOT_DELIVERED: '这条回复未完成，未自动重发。剩余次数以页面显示为准。',
+  WEB_RESET_COOLDOWN: resetCopy.failed,
+  WEB_RESET_NOT_STARTED: resetCopy.failed,
+  WEB_RESET_UNAVAILABLE: resetCopy.failed,
   REPLY_UNKNOWN: '这条回复的结果尚未确认，请勿重复发送；系统不会自动重发。',
   SEND_UNKNOWN: '发送结果尚未确认，请勿重复发送；系统不会自动重发。',
   IDENTITY_CHANGED: '登录身份已变化，请核对当前页面后再发送。',
@@ -126,6 +131,14 @@ export class LiveBinding {
   /** Characters whose turn this page is following. */
   private readonly watching = new Set<WebProviderCharacterId>();
   private readonly watches = new Set<Promise<void>>();
+  /** Per character: how many times this page reset the chat. A turn followed from before a reset stops quietly (its reply was ended by the reset). */
+  private readonly resetEpoch = new Map<WebProviderCharacterId, number>();
+  /** The last reset made on this page: when it opens again (the bootstrap only knows resets made before the page loaded). */
+  private readonly resetAvailableAt = new Map<WebProviderCharacterId, number>();
+  private resetOpensAt(characterId: WebProviderCharacterId) {
+    const known = this.view.conversations.find((item) => item.characterId === characterId)?.resetAvailableAt ?? null;
+    return Math.max(known ?? 0, this.resetAvailableAt.get(characterId) ?? 0) || null;
+  }
   /** The messages this page shows, by id (the long-press menu reads what a bubble is from here). */
   private readonly messageById = new Map<string, WebProviderMessage>();
   /** The player's own 👍 / 👎 on character replies. */
@@ -301,6 +314,16 @@ export class LiveBinding {
                 frameHost: document.body.querySelector<HTMLElement>('.page-shell') ?? document.body,
               }),
           },
+          // 重新开始 only exists once there is a chat to start over.
+          ...(this.conversation(character.characterId)
+            ? [
+                resetMenuItem(
+                  this.resetOpensAt(character.characterId),
+                  Date.now(),
+                  () => void this.reset(character.characterId, card),
+                ),
+              ]
+            : []),
         ];
       });
     }
@@ -1077,6 +1100,15 @@ export class LiveBinding {
     const quote = (bubble: HTMLElement) => {
       if (message.quote) bubble.prepend(quoteBlock({ ...message.quote }, shell.name(characterId)));
     };
+    if (message.author === 'narration') {
+      // Where the chat was started over: a line of the story, nobody's message (no bubble, no menu, no avatar).
+      row.className = 'narration-row';
+      const line = document.createElement('p');
+      line.className = 'narration';
+      line.textContent = message.text;
+      row.append(line);
+      return row;
+    }
     if (message.author === 'player') {
       row.className = 'message-row outgoing';
       const bubble = document.createElement('p');
@@ -1534,6 +1566,67 @@ export class LiveBinding {
     await turn;
   }
 
+  /**
+   * 重新开始: after the confirm step the server ends what was waiting, forgets what she knew and queues her opening line. The earlier
+   * messages stay where they are; the history now carries the story beat after them, and her opening line is followed like any reply.
+   */
+  private async reset(characterId: WebProviderCharacterId, card: HTMLElement) {
+    const shell = this.shell;
+    if (
+      !shell ||
+      !(await openResetConfirm({ name: shell.name(characterId), accent: card.style.getPropertyValue('--accent') }))
+    )
+      return;
+    const revision = this.viewRevision;
+    this.resetEpoch.set(characterId, (this.resetEpoch.get(characterId) ?? 0) + 1);
+    try {
+      const done = await this.api.reset({ requestId: crypto.randomUUID(), characterId });
+      this.resetAvailableAt.set(characterId, done.reset.availableAt);
+      if (revision !== this.viewRevision || this.catalogChanged) return;
+      const page = await this.api.history({
+        characterId,
+        conversationId: done.operation.conversationId,
+        before: null,
+      });
+      if (revision !== this.viewRevision || this.catalogChanged) return;
+      this.loaded.add(done.operation.conversationId);
+      this.append(characterId, card, page.messages);
+      const watch = this.watchReset(characterId, card, done.operation, revision);
+      this.watches.add(watch);
+      void watch.finally(() => this.watches.delete(watch));
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  /** Follows her opening line after a reset the way a turn is followed: shown when it lands, its clips queued. */
+  private async watchReset(
+    characterId: WebProviderCharacterId,
+    card: HTMLElement,
+    started: WebProviderOperation,
+    revision: number,
+  ) {
+    this.speaking(characterId, card, true);
+    try {
+      const operation = await this.api.waitForOperation(started);
+      await this.refreshAccess();
+      if (revision !== this.viewRevision || this.catalogChanged) return;
+      if (operation.status !== 'published') {
+        this.fail(new ProviderApiError(409, operation.status === 'unknown' ? 'REPLY_UNKNOWN' : 'REPLY_NOT_DELIVERED'));
+        return;
+      }
+      const page = await this.api.history({ characterId, conversationId: operation.conversationId, before: null });
+      if (revision !== this.viewRevision || this.catalogChanged) return;
+      await this.present(characterId, card, page.messages, operation.operationId, revision);
+      if (revision !== this.viewRevision || this.catalogChanged) return;
+      if (!document.hidden && card.classList.contains('is-chat')) this.queueReply(operation.operationId);
+    } catch (error) {
+      this.fail(error);
+    } finally {
+      this.speaking(characterId, card, false);
+    }
+  }
+
   /** Resolves when no turn is being followed any more (every reply shown or failed). */
   async settled() {
     while (this.watches.size) await Promise.all([...this.watches]);
@@ -1550,10 +1643,14 @@ export class LiveBinding {
     this.watching.add(characterId);
     this.renderAccess();
     const revision = this.viewRevision;
+    const epoch = this.resetEpoch.get(characterId) ?? 0;
+    // A reset ended what this turn was waiting for: nothing of it is shown, and no failure is told.
+    const reset = () => (this.resetEpoch.get(characterId) ?? 0) !== epoch;
     try {
       for (;;) {
-        if (revision !== this.viewRevision || this.catalogChanged) return;
+        if (revision !== this.viewRevision || this.catalogChanged || reset()) return;
         const turn = await this.api.turn(characterId);
+        if (reset()) return;
         if (turn.state === 'idle') return;
         if (turn.state === 'refused') {
           this.markUnanswered(card, null, 'not-sent', '未发送');
@@ -1568,6 +1665,7 @@ export class LiveBinding {
         this.speaking(characterId, card, true);
         let operation = await this.api.operation(turn.operationId);
         operation = await this.api.waitForOperation(operation);
+        if (reset()) return;
         await this.refreshAccess();
         const page = await this.api.history({ characterId, conversationId: operation.conversationId, before: null });
         if (revision !== this.viewRevision || this.catalogChanged) return;

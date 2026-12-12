@@ -106,7 +106,7 @@ function cohortOf(rows: Map<string, number>, prefix: 'd1' | 'd7'): CohortRetenti
   return cohort === undefined ? null : { cohort, retained: rows.get(`${prefix}_retained`) ?? 0 };
 }
 
-const characterNames = (store: Store, ids: string[]) => {
+export const characterNames = (store: Store, ids: string[]) => {
   const names = new Map<string, string>();
   for (const id of ids) {
     const row = has(store, 'web_character_versions')

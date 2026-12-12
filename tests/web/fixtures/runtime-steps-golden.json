@@ -202,6 +202,12 @@
       ],
       [
         "index",
+        "web_chat_resets_time",
+        "web_chat_resets",
+        "3076a6e4c84e6eea6d7765d47644e22c5597a4f55b38fa81ce714d0b7740373f"
+      ],
+      [
+        "index",
         "web_clip_takes_slot",
         "web_clip_takes",
         "550e8c1dfb0ce4603252fe28c6ac9b68887d2c8dfa13224965ca490f0875ba55"
@@ -1311,6 +1317,18 @@
         "web_chat_active_hourly",
         "web_chat_active_hourly",
         "92d6cc7d7b47edc1b621708128e3cc6d5f892854afd1bf5ef5ebcb7544c261ba"
+      ],
+      [
+        "table",
+        "web_chat_reset_schema",
+        "web_chat_reset_schema",
+        "5c0b23279df44abf45e19b49aecd3448ebcb69d08c930dcd7074e2edd4b4e5ae"
+      ],
+      [
+        "table",
+        "web_chat_resets",
+        "web_chat_resets",
+        "976501957aa1d84b55155e7c5e288b2af18af2d3fc0fd15e07785f99c3ebdfcf"
       ],
       [
         "table",
@@ -3223,6 +3241,9 @@
         { "version": 1, "sha256": "40c2d9150ec283ead3316dc29efc294d4761c36d0ba66a3a7046665d90e0f5dc" },
         { "version": 2, "sha256": "9100b5417c2cd3237335d3d533bbfd729de9aa6d40ac645da8f1c952fe10b688" },
         { "version": 3, "sha256": "f042e212552143280ee0da060266399b92e6f24e87f71452a748e273e84d4624" }
+      ],
+      "web_chat_reset_schema": [
+        { "version": 1, "sha256": "e20f7253334031de3695bb08a7c633627a0d88b3ea70800a73a0d9a78814a217" }
       ],
       "web_clip_takes_schema": [
         { "version": 1, "sha256": "da9734f02943d667ee3e29a1f009974124b92ac36b9cb861d87c6ea26c2434b1" }
@@ -3515,6 +3536,12 @@
       ],
       [
         "index",
+        "web_chat_resets_time",
+        "web_chat_resets",
+        "3076a6e4c84e6eea6d7765d47644e22c5597a4f55b38fa81ce714d0b7740373f"
+      ],
+      [
+        "index",
         "web_clip_takes_slot",
         "web_clip_takes",
         "550e8c1dfb0ce4603252fe28c6ac9b68887d2c8dfa13224965ca490f0875ba55"
@@ -4661,6 +4688,18 @@
         "web_chat_active_hourly",
         "web_chat_active_hourly",
         "92d6cc7d7b47edc1b621708128e3cc6d5f892854afd1bf5ef5ebcb7544c261ba"
+      ],
+      [
+        "table",
+        "web_chat_reset_schema",
+        "web_chat_reset_schema",
+        "5c0b23279df44abf45e19b49aecd3448ebcb69d08c930dcd7074e2edd4b4e5ae"
+      ],
+      [
+        "table",
+        "web_chat_resets",
+        "web_chat_resets",
+        "976501957aa1d84b55155e7c5e288b2af18af2d3fc0fd15e07785f99c3ebdfcf"
       ],
       [
         "table",
@@ -6589,6 +6628,9 @@
         { "version": 2, "sha256": "9100b5417c2cd3237335d3d533bbfd729de9aa6d40ac645da8f1c952fe10b688" },
         { "version": 3, "sha256": "f042e212552143280ee0da060266399b92e6f24e87f71452a748e273e84d4624" }
       ],
+      "web_chat_reset_schema": [
+        { "version": 1, "sha256": "e20f7253334031de3695bb08a7c633627a0d88b3ea70800a73a0d9a78814a217" }
+      ],
       "web_clip_takes_schema": [
         { "version": 1, "sha256": "da9734f02943d667ee3e29a1f009974124b92ac36b9cb861d87c6ea26c2434b1" }
       ],
@@ -6868,6 +6910,12 @@
         "web_character_avatars_id",
         "web_character_avatars",
         "49064483a28798fdf1840ef569d924aac54ff3c52cac18dc03d939d4c8a50e87"
+      ],
+      [
+        "index",
+        "web_chat_resets_time",
+        "web_chat_resets",
+        "3076a6e4c84e6eea6d7765d47644e22c5597a4f55b38fa81ce714d0b7740373f"
       ],
       [
         "index",
@@ -7980,6 +8028,18 @@
         "web_chat_active_hourly",
         "web_chat_active_hourly",
         "92d6cc7d7b47edc1b621708128e3cc6d5f892854afd1bf5ef5ebcb7544c261ba"
+      ],
+      [
+        "table",
+        "web_chat_reset_schema",
+        "web_chat_reset_schema",
+        "5c0b23279df44abf45e19b49aecd3448ebcb69d08c930dcd7074e2edd4b4e5ae"
+      ],
+      [
+        "table",
+        "web_chat_resets",
+        "web_chat_resets",
+        "976501957aa1d84b55155e7c5e288b2af18af2d3fc0fd15e07785f99c3ebdfcf"
       ],
       [
         "table",
@@ -9892,6 +9952,9 @@
         { "version": 1, "sha256": "40c2d9150ec283ead3316dc29efc294d4761c36d0ba66a3a7046665d90e0f5dc" },
         { "version": 2, "sha256": "9100b5417c2cd3237335d3d533bbfd729de9aa6d40ac645da8f1c952fe10b688" },
         { "version": 3, "sha256": "f042e212552143280ee0da060266399b92e6f24e87f71452a748e273e84d4624" }
+      ],
+      "web_chat_reset_schema": [
+        { "version": 1, "sha256": "e20f7253334031de3695bb08a7c633627a0d88b3ea70800a73a0d9a78814a217" }
       ],
       "web_clip_takes_schema": [
         { "version": 1, "sha256": "da9734f02943d667ee3e29a1f009974124b92ac36b9cb861d87c6ea26c2434b1" }
@@ -10184,6 +10247,12 @@
       ],
       [
         "index",
+        "web_chat_resets_time",
+        "web_chat_resets",
+        "3076a6e4c84e6eea6d7765d47644e22c5597a4f55b38fa81ce714d0b7740373f"
+      ],
+      [
+        "index",
         "web_clip_takes_slot",
         "web_clip_takes",
         "550e8c1dfb0ce4603252fe28c6ac9b68887d2c8dfa13224965ca490f0875ba55"
@@ -11330,6 +11399,18 @@
         "web_chat_active_hourly",
         "web_chat_active_hourly",
         "92d6cc7d7b47edc1b621708128e3cc6d5f892854afd1bf5ef5ebcb7544c261ba"
+      ],
+      [
+        "table",
+        "web_chat_reset_schema",
+        "web_chat_reset_schema",
+        "5c0b23279df44abf45e19b49aecd3448ebcb69d08c930dcd7074e2edd4b4e5ae"
+      ],
+      [
+        "table",
+        "web_chat_resets",
+        "web_chat_resets",
+        "976501957aa1d84b55155e7c5e288b2af18af2d3fc0fd15e07785f99c3ebdfcf"
       ],
       [
         "table",
@@ -13257,6 +13338,9 @@
         { "version": 1, "sha256": "40c2d9150ec283ead3316dc29efc294d4761c36d0ba66a3a7046665d90e0f5dc" },
         { "version": 2, "sha256": "9100b5417c2cd3237335d3d533bbfd729de9aa6d40ac645da8f1c952fe10b688" },
         { "version": 3, "sha256": "f042e212552143280ee0da060266399b92e6f24e87f71452a748e273e84d4624" }
+      ],
+      "web_chat_reset_schema": [
+        { "version": 1, "sha256": "e20f7253334031de3695bb08a7c633627a0d88b3ea70800a73a0d9a78814a217" }
       ],
       "web_clip_takes_schema": [
         { "version": 1, "sha256": "da9734f02943d667ee3e29a1f009974124b92ac36b9cb861d87c6ea26c2434b1" }

@@ -124,7 +124,7 @@ What changed against the old behaviour (everything the old ladder did not name a
 - `NOT_FOUND`
 - `PLAYER_NOT_FOUND`
 
-## 409 — STATE MOVED (the only use of 409) (64)
+## 409 — STATE MOVED (the only use of 409) (65)
 
 - `ADMIN_EMAIL_ALREADY_BOUND`
 - `ADMIN_MEMBER_LIMIT`
@@ -199,6 +199,7 @@ What changed against the old behaviour (everything the old ladder did not name a
 - `WEB_INVITE_TERMS_REQUIRED`
 - `WEB_INVITE_UNAVAILABLE`
 - `WEB_INVITE_UNUSABLE`
+- `WEB_RESET_NOT_STARTED`
 - `PLAYER_LOGIN_REQUIRED` (player flow, kept 409: the page keys on the code, and a 401 would read as an ended session)
 
 ## 410 — gone (1)
@@ -210,7 +211,7 @@ What changed against the old behaviour (everything the old ladder did not name a
 - `PAYLOAD_TOO_LARGE` (was 409)
 - `AVATAR_TOO_LARGE` (Part 31)
 
-## 429 — too many requests (9)
+## 429 — too many requests (10)
 
 - `CHARACTER_DELETION_BUSY`
 - `COCREATION_DAILY_LIMIT`
@@ -221,6 +222,7 @@ What changed against the old behaviour (everything the old ladder did not name a
 - `QUEUE_FULL`
 - `RATE_LIMITED`
 - `WEB_DAILY_LIMIT_REACHED`
+- `WEB_RESET_COOLDOWN`
 
 ## 500 — something inside failed (74)
 
@@ -302,7 +304,7 @@ What changed against the old behaviour (everything the old ladder did not name a
 - `UNSUPPORTED_SCHEMA` (was 409)
 - `UNSUPPORTED_TEXT_PROVIDER` (was 409)
 
-## 503 — a service or feature is not available (32)
+## 503 — a service or feature is not available (33)
 
 - `ADMIN_EMAIL_UNAVAILABLE`
 - `ADMIN_EMAIL_UNAVAILABLE_FOR_BINDING` (was 409)
@@ -336,4 +338,4 @@ What changed against the old behaviour (everything the old ladder did not name a
 - `SYSTEM_UNAVAILABLE` (was 409)
 - `TURNSTILE_UNAVAILABLE`
 - `UNAPPROVED_DEEPSEEK_ENDPOINT` (was 409)
-
+- `WEB_RESET_UNAVAILABLE`

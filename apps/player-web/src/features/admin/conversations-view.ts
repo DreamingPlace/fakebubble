@@ -32,7 +32,7 @@ export const conversationsCopy = {
   changed: '审核改动',
   plan: '她的想法（只有你看得到）',
   failedReply: '这条回复没有成功',
-  speaker: { player: '玩家', character: '角色', proactive: '角色（主动）' } as const,
+  speaker: { player: '玩家', character: '角色', proactive: '角色（主动）', reset: '重新开始' } as const,
   prev: '上一页',
   next: '下一页',
   page: (page: number, pages: number, total: number) => `第 ${page} / ${pages} 页 · 共 ${total} 条`,

@@ -2,6 +2,7 @@ import { purgeBroadcastConversation } from '../broadcast/web-broadcast-schema.ts
 import { purgeShareConversation } from '../share/web-share-schema.ts';
 import { purgeByokOperations } from '../byok/web-byok.ts';
 import { purgeTurnsConversation } from '../turns/web-turn-schema.ts';
+import { purgeChatResetsConversation } from '../admission/web-chat-reset-schema.ts';
 import { purgeFeedbackConversation } from '../turns/web-feedback-schema.ts';
 import { createHash } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
@@ -216,6 +217,7 @@ export function deleteLiveConversation(store: WebRuntimeStore, clock: Clock, c: 
     // Part 36: the turn rows and the ratings of this conversation.
     purgeTurnsConversation(store, c.worldId, c.conversationId);
     purgeFeedbackConversation(store, c.worldId, c.conversationId);
+    purgeChatResetsConversation(store, c.worldId, c.conversationId);
     store.run('DELETE FROM messages WHERE world_id=? AND conversation_id=?', c.worldId, c.conversationId);
     store.run(
       'UPDATE contacts SET state_json=? WHERE world_id=? AND conversation_id=? AND character_id=?',

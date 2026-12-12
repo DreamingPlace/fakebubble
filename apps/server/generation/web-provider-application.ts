@@ -6,6 +6,8 @@ import { DEFAULT_PLAYER_MODEL, isPlayerModelId } from '../../../packages/contrac
 import { billedModelAt } from '../admission/web-model-settings.ts';
 import { WebBroadcast } from '../broadcast/web-broadcast.ts';
 import { WebTurns } from '../turns/web-turns.ts';
+import { WebChatReset } from '../admission/web-chat-reset.ts';
+import { chatResetInstalled, chatResetsBetween } from '../admission/web-chat-reset-schema.ts';
 import { WebFeedback } from '../turns/web-feedback.ts';
 import { WebFeedbackAdmin } from '../turns/web-feedback-admin.ts';
 import { WebByok, type ByokOptions } from '../byok/web-byok.ts';
@@ -129,7 +131,7 @@ export interface ProviderHistoryRow {
   body: string;
   created_at: number;
   operation_id: string;
-  origin: 'input' | 'narrative' | 'trial_footer' | 'text_fallback';
+  origin: 'input' | 'narrative' | 'trial_footer' | 'text_fallback' | 'narration';
   ordinal: number | null;
   media_id: string | null;
   duration_ms: number | null;
@@ -153,7 +155,7 @@ export function providerHistoryMessage(
     characterId: character,
     operationId: row.operation_id,
     replyOrdinal: row.origin === 'narrative' || row.origin === 'text_fallback' ? row.ordinal : null,
-    author: row.origin === 'input' ? 'player' : 'character',
+    author: row.origin === 'input' ? 'player' : row.origin === 'narration' ? 'narration' : 'character',
     origin: row.origin === 'text_fallback' ? 'narrative' : row.origin,
     ...(row.origin === 'text_fallback' ? { deliveryFallback: 'text' as const } : {}),
     ...(row.via_backup === 1 &&
@@ -212,6 +214,7 @@ export class WebProviderApplication {
   readonly byok: WebByok | null;
   /** Part 36: 连发 (the bubbles of a turn; the only writer of the turn rows) and 👍 / 👎 (the only writer of the feedback rows). */
   readonly turns: WebTurns;
+  readonly chatReset: WebChatReset;
   readonly feedback: WebFeedback;
   /** Part 36: 语音反馈, the owner's page. */
   readonly feedbackAdmin: WebFeedbackAdmin;
@@ -282,6 +285,12 @@ export class WebProviderApplication {
     if (this.byok) this.admission.useByok(this.byok);
     this.publisher = new WebVerticalPublisher(store, clock);
     this.turns = new WebTurns(store, clock, this.admission);
+    this.chatReset = new WebChatReset({
+      store,
+      clock,
+      nextId: () => globalThis.crypto.randomUUID(),
+      admission: this.admission,
+    });
     this.feedback = new WebFeedback(store, clock);
     const chatReviewOn = store.chatReview === true && chatReviewTablesExist(store);
     this.inviteAdmin = new WebAccountAdmin(store, clock, config.origin, {
@@ -476,6 +485,7 @@ export class WebProviderApplication {
               characterId: row.character_id as WebProviderCharacterId,
               lastMessageId: row.last,
               unreadCount: 0,
+              resetAvailableAt: this.chatReset.availableAt(principal.world_id, row.character_id),
             }));
       return {
         contractVersion: WEB_PROVIDER_CONTRACT,
@@ -892,7 +902,12 @@ export class WebProviderApplication {
       SELECT m.seq,m.id,m.body,m.created_at,o.id operation_id,'input' origin,NULL ordinal,
           NULL media_id,NULL duration_ms,0 via_backup,NULL chosen_model,NULL actual_model,NULL price_version
         FROM web_operations o JOIN messages m ON m.id=o.input_message_id
-        WHERE o.principal_id=? AND o.world_id=? AND o.conversation_id=? AND m.seq<?
+        WHERE o.principal_id=? AND o.world_id=? AND o.conversation_id=? AND m.seq<?${
+          chatResetInstalled(this.store)
+            ? ` AND NOT EXISTS (SELECT 1 FROM web_chat_resets r
+              WHERE r.world_id=m.world_id AND r.conversation_id=m.conversation_id AND r.seq=m.seq)`
+            : ''
+        }
       UNION ALL
       SELECT m.seq,m.id,m.body,m.created_at,p.operation_id,i.origin,i.ordinal,i.media_id,
           coalesce(a.duration_ms,f.duration_ms) duration_ms,${
@@ -959,7 +974,31 @@ export class WebProviderApplication {
       price_version: null,
       broadcast: true,
     }));
-    const all = [...rows.map((row) => ({ ...row, broadcast: false })), ...broadcast].sort((a, b) => b.seq - a.seq);
+    // 重新开始: the narration line of a reset stands where the reset happened (right before its hidden opening input).
+    const beats = chatResetsBetween(
+      this.store,
+      principal.world_id,
+      conversationId,
+      before ?? Number.MAX_SAFE_INTEGER,
+    ).map((reset) => ({
+      seq: reset.seq,
+      id: `reset-${reset.seq}`,
+      body: this.chatReset.beatText(conversation.private_character_id, reset.beat),
+      created_at: reset.at,
+      operation_id: '',
+      origin: 'narration' as const,
+      ordinal: null,
+      media_id: null,
+      duration_ms: null,
+      via_backup: 0,
+      chosen_model: null,
+      actual_model: null,
+      price_version: null,
+      broadcast: true,
+    }));
+    const all = [...rows.map((row) => ({ ...row, broadcast: false })), ...broadcast, ...beats].sort(
+      (a, b) => b.seq - a.seq,
+    );
     const page = all.slice(0, 50).reverse();
     const character = conversation.private_character_id as WebProviderCharacterId;
     // Part 36: the quote a bubble carries (same conversation; text null = the original is gone) and the player's own rating.

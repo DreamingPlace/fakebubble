@@ -646,6 +646,7 @@ function chat(
       characterId: c.characterId,
       lastMessageId: 'm',
       unreadCount: 0,
+      resetAvailableAt: null,
     }));
   const view = parseWebProviderBootstrap(boot);
   const calls: string[] = [];

@@ -78,6 +78,7 @@ export const RETENTION_PLAN: Readonly<Record<string, { fate: RetentionFate; why:
   web_embed_attempts: purged('embedding ledger rows of the world (unsent holds released first)'),
   // ---- Part 36: bubbles, turns and ratings ----
   web_turn_bubbles: purged('one row per bubble (and its turn operation), by world: purgeTurnsWorld'),
+  web_chat_resets: purged('which story beat was told when, by world: purgeChatResetsWorld'),
   web_feedback: purged('👍 / 👎 on a reply, by world: purgeFeedbackWorld'),
   web_feedback_requests: purged("the rating requests of the world's principals: purgeFeedbackWorld"),
   // ---- Part 42 / 45: broadcasts received and share links ----

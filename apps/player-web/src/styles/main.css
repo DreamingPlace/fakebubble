@@ -1483,6 +1483,35 @@ svg:where(:not(.hand)) {
 .chat-menu-item:disabled {
   opacity: 0.58;
 }
+.chat-menu-item.has-trail {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.chat-menu-trail {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--bb-sub);
+}
+/* The destructive entry sits last, set apart by a hairline; while it waits it keeps the menu's own ink. */
+.chat-menu-item.is-danger {
+  position: relative;
+  margin-top: 11px;
+}
+.chat-menu-item.is-danger::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: -6px;
+  height: 1px;
+  background: var(--bb-line);
+}
+.chat-menu-item.is-danger:not(:disabled) {
+  color: #b23a26;
+}
 
 /* 共创 sheet: a full-height deck of inspiration cards in the character's own colour. */
 html.cc-open,
@@ -21476,6 +21505,9 @@ body.legal-page {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.review-line.is-reset .review-text {
+  color: var(--ad-muted);
+}
 .review-changed {
   font-size: 11px;
   padding: 1px 6px;
@@ -24014,6 +24046,9 @@ html.theme-fade *::after {
 }
 .chat-menu-sub {
   color: var(--bb-sub);
+}
+:root[data-theme="dark"] .chat-menu-item.is-danger:not(:disabled) {
+  color: #ff9d8d;
 }
 :root[data-theme="dark"] .chat-menu-item:hover:not(:disabled),
 :root[data-theme="dark"] .chat-menu-item:focus-visible {
@@ -26728,6 +26763,134 @@ body,
 :root[data-theme="dark"] .wb-left,
 :root[data-theme="dark"] .wb-thanks-sub {
   color: #b7b1c0;
+}
+
+/* ---- 重新开始: the confirm step, and the line the chat tells where it was started over ---- */
+.reset-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 340;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  background: rgba(12, 11, 16, 0.38);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: reset-dim-in 200ms var(--bb-ease) both;
+}
+:root[data-theme="dark"] .reset-dim {
+  background: rgba(0, 0, 0, 0.6);
+}
+.reset-dim.is-closing {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.reset-dialog {
+  width: 100%;
+  max-width: 310px;
+  box-sizing: border-box;
+  padding: 26px 20px 20px;
+  border-radius: 24px;
+  background: var(--s-solid);
+  color: var(--bb-ink);
+  text-align: center;
+  box-shadow:
+    0 14px 38px rgba(32, 48, 42, 0.2),
+    0 2px 6px rgba(32, 48, 42, 0.08);
+  animation: reset-dialog-in 240ms var(--bb-ease) both;
+}
+:root[data-theme="dark"] .reset-dialog {
+  box-shadow:
+    0 14px 38px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.reset-title {
+  display: block;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.reset-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+}
+.reset-button {
+  flex: 1;
+  min-height: 48px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(20, 20, 20, 0.07);
+  color: var(--bb-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+:root[data-theme="dark"] .reset-button {
+  background: rgba(255, 255, 255, 0.1);
+}
+.reset-button.is-danger {
+  background: #b23a26;
+  color: #fff;
+  font-weight: 700;
+}
+:root[data-theme="dark"] .reset-button.is-danger {
+  background: #ff9d8d;
+  color: #2a0f0a;
+}
+.reset-button:focus-visible {
+  outline: 2px solid var(--bb-ink);
+  outline-offset: 2px;
+}
+.page-shell .narration-row {
+  max-width: 300px;
+  margin: 30px auto 26px;
+  animation: reset-beat-in 240ms var(--bb-ease) both;
+}
+.narration {
+  margin: 0;
+  text-align: center;
+  color: var(--bb-sub);
+  font-size: 13px;
+  line-height: 1.7;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.narration::before {
+  content: "";
+  display: block;
+  width: 28px;
+  height: 1px;
+  margin: 0 auto 14px;
+  background: var(--bb-line);
+}
+@keyframes reset-dim-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes reset-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+@keyframes reset-beat-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reset-dim,
+  .reset-dialog,
+  .page-shell .narration-row {
+    animation: none;
+  }
+  .reset-dim.is-closing {
+    transition: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

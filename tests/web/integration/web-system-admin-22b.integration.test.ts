@@ -452,6 +452,8 @@ test('status: prices (in force, covered until, within 60 days), budget policy, U
   assert.equal(status.warnings.priceExpiring, 2, 'near and gone');
   assert.deepEqual(Object.keys(status).sort(), [
     'budget',
+    // the resets per day and character (counts only)
+    'chatResets',
     'flags',
     // Part 66b (named exception: the view gained a section): the last full foreign-key check (counts and table names only).
     'integrity',

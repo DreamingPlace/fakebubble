@@ -2,6 +2,7 @@ import { purgeBroadcastWorld } from '../broadcast/web-broadcast-schema.ts';
 import { purgeShareWorld } from '../share/web-share-schema.ts';
 import { purgeByokWorld } from '../byok/web-byok.ts';
 import { purgeTurnsWorld } from '../turns/web-turn-schema.ts';
+import { purgeChatResetsWorld } from './web-chat-reset-schema.ts';
 import { purgeFeedbackWorld } from '../turns/web-feedback-schema.ts';
 import { createHmac } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
@@ -409,6 +410,8 @@ export class WebRetentionCleaner {
       // Part 36: the world's turn rows, ratings and their request rows.
       purgeTurnsWorld(this.store, world);
       purgeFeedbackWorld(this.store, world);
+      // The world's chat resets (which beat, when).
+      purgeChatResetsWorld(this.store, world);
       this.store.run('DELETE FROM messages WHERE world_id=?', world);
       this.store.run('UPDATE contacts SET state_json=? WHERE world_id=?', JSON.stringify(emptySession()), world);
       this.store.run("UPDATE world_characters SET relationship='new' WHERE world_id=?", world);

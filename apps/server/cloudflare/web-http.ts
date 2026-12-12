@@ -423,6 +423,30 @@ export class WebProviderHTTP {
       await this.execution.wake();
       return Response.json(result, { status: result.duplicate ? 200 : 202 });
     }
+    // 重新开始: the player starts one chat over (see admission/web-chat-reset.ts).
+    const restart = path.match(new RegExp(`^${API}/characters/([A-Za-z0-9_-]{1,128})/reset$`));
+    if (method === 'POST' && restart) {
+      ensure(providerCharacterId(restart[1]!), 'NOT_FOUND');
+      this.write(request);
+      const body = await this.body(request);
+      ensure(typeof body.requestId === 'string' && Object.keys(body).join(',') === 'requestId', 'INVALID_REQUEST');
+      await this.execution.wake();
+      return app.store.transaction(() => {
+        const actor = this.write(request);
+        const result = app.chatReset.reset(
+          { principalId: actor.principalId, characterId: restart[1]!, requestId: body.requestId as string },
+          (operationId, principalId) => this.execution.cancel(operationId, principalId),
+        );
+        return Response.json(
+          {
+            operation: app.operation(actor, result.operationId),
+            reset: app.chatReset.view(restart[1]!, result),
+            duplicate: result.duplicate,
+          },
+          { status: result.duplicate ? 200 : 202 },
+        );
+      });
+    }
     const turn = path.match(new RegExp(`^${API}/characters/([A-Za-z0-9_-]{1,128})/turn$`));
     if (method === 'GET' && turn) {
       ensure(providerCharacterId(turn[1]!), 'NOT_FOUND');

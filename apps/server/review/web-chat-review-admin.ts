@@ -1,4 +1,5 @@
 import type { Clock } from '../../../packages/contracts/index.ts';
+import { webResetMarkerBy } from '../../../packages/contracts/web-chat-reset.ts';
 import { hasConversationsPermission } from '../../../packages/contracts/web-admin-permissions.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
@@ -254,7 +255,8 @@ export class WebChatReviewAdmin {
           (row): ReviewDetailLine => ({
             n: row.line_order + 1,
             time: row.at_local,
-            speaker: row.speaker,
+            // an archived marker is a player line with the marker's exact text (the archive has no speaker for it)
+            speaker: row.speaker === 'player' && webResetMarkerBy(row.text) ? 'reset' : row.speaker,
             text: row.text,
             status: row.status,
             errorCode: row.error_code,

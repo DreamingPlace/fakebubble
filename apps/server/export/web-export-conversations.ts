@@ -1,3 +1,4 @@
+import { WEB_RESET_BEATS, webResetMarkerBy, webResetMarkerText } from '../../../packages/contracts/web-chat-reset.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
@@ -270,6 +271,9 @@ type Line = {
   placeholder: boolean;
 };
 
+/** The speaker of the line that marks a restart (重新开始) of the chat. */
+const RESET_SPEAKER = '重新开始';
+
 const STATUS_LABEL: Record<string, string> = {
   published: '已发布',
   failed: '失败',
@@ -371,6 +375,7 @@ function readLines(store: Reader, worldId: string, characterId: string, names: r
         operation: row.operation_id,
         voiced: row.origin === 'narrative' && row.media_id !== null,
       });
+  const withResets = tableExists(store, 'web_chat_resets');
   const messages = store.all<{
     seq: number;
     id: string;
@@ -381,12 +386,49 @@ function readLines(store: Reader, worldId: string, characterId: string, names: r
   }>(
     `SELECT m.seq,m.id,m.body,m.created_at,m.author_kind,m.proactive FROM messages m
     JOIN conversations c ON c.world_id=m.world_id AND c.id=m.conversation_id
-    WHERE m.world_id=? AND c.kind='private' AND c.private_character_id=? ORDER BY m.seq`,
+    WHERE m.world_id=? AND c.kind='private' AND c.private_character_id=?
+      ${
+        withResets
+          ? `AND NOT EXISTS (SELECT 1 FROM web_chat_resets r
+            WHERE r.world_id=m.world_id AND r.conversation_id=m.conversation_id AND r.seq=m.seq)`
+          : ''
+      } ORDER BY m.seq`,
     worldId,
     characterId,
   );
+  // Where the chat was started over; the hidden input of her opening line is not a line, the marker stands in its place.
+  const resets = withResets
+    ? store.all<{ seq: number; at: number; beat: number }>(
+        `SELECT r.seq,r.at,r.beat FROM web_chat_resets r JOIN conversations c ON c.world_id=r.world_id AND c.id=r.conversation_id
+        WHERE r.world_id=? AND c.kind='private' AND c.private_character_id=?`,
+        worldId,
+        characterId,
+      )
+    : [];
+  const ordered: ({ seq: number } & (
+    | { reset: { at: number; beat: number } }
+    | { message: (typeof messages)[number] }
+  ))[] = [
+    ...messages.map((message) => ({ seq: message.seq, message })),
+    ...resets.map((reset) => ({ seq: reset.seq, reset })),
+  ].sort((a, b) => a.seq - b.seq);
   const lines: Line[] = [];
-  for (const m of messages) {
+  for (const entry of ordered) {
+    if ('reset' in entry) {
+      lines.push({
+        at: entry.reset.at,
+        time: utc8Time(entry.reset.at),
+        speaker: RESET_SPEAKER,
+        text: webResetMarkerText(WEB_RESET_BEATS[entry.reset.beat]!.by),
+        delivery: '',
+        op: null,
+        status: '',
+        errorCode: '',
+        placeholder: false,
+      });
+      continue;
+    }
+    const m = entry.message;
     const made = m.author_kind === 'player' ? undefined : publication.get(m.id);
     const operationId = m.author_kind === 'player' ? byInput.get(m.id) : made?.operation;
     const op = operationId ? (byOperation.get(operationId) ?? null) : null;
@@ -512,7 +554,14 @@ export function conversationsFor(store: BusinessStore, now: number, filters: Con
     const line: Line = {
       at: moment.at,
       time: moment.text,
-      speaker: row.speaker === 'player' ? '玩家' : row.speaker === 'proactive' ? '角色（主动）' : '角色',
+      speaker:
+        row.speaker === 'player'
+          ? webResetMarkerBy(row.text)
+            ? RESET_SPEAKER
+            : '玩家'
+          : row.speaker === 'proactive'
+            ? '角色（主动）'
+            : '角色',
       text: row.text,
       delivery: '',
       op,

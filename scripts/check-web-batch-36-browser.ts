@@ -2,7 +2,7 @@ import './player-build-guard.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { startConsoleFixture, loadPlaywright } from './console-fixture-24b6.ts';
+import { NOW, startConsoleFixture, loadPlaywright } from './console-fixture-24b6.ts';
 
 /**
  * Part 36 in REAL browsers (Android Chrome emulation and iOS WebKit with touch, and a desktop), on the console fixture:
@@ -14,7 +14,10 @@ import { startConsoleFixture, loadPlaywright } from './console-fixture-24b6.ts';
  *     the quote scrolls to the original;
  *   - 👎 asks 语音 or 内容, the rated mark sits outside the bubble at its bottom-right corner with its bottom on the bubble's bottom
  *     edge, a second 👎 removes it; 分享为卡片 opens the share sheet;
- *   - a voice message that is PLAYING keeps playing through the long press, the menu, the quote, the rating and the sending.
+ *   - a voice message that is PLAYING keeps playing through the long press, the menu, the quote, the rating and the sending;
+ *   - 重新开始 is the last entry of the ⋯ menu; 取消 changes nothing; after the confirm every earlier message is still on the page,
+ *     the story beat follows them, her opening line arrives, the entry is disabled with the clock time it opens again, and the
+ *     next bubble is stored and answered like any other.
  * What this script answers itself (the fixture's offline provider never publishes a reply, as in Part 38a): the operation's result, the
  * history page with her reply, the clip, the rating and the share link. The bubbles and the turn are the real server's.
  *
@@ -88,7 +91,15 @@ const results: string[] = [];
 
 try {
   for (const [name, device, isWebkit, touch] of configs) {
+    // The three devices are one player here: a reset made on the first has waited its two hours when the next device starts.
+    if (results.length) f.store.run('UPDATE web_chat_resets SET at=at-?', 2 * 3_600_000 + 60_000);
     const ctx = await (isWebkit ? webkit : f.browser).newContext({ ...device, ignoreHTTPSErrors: true });
+    if (isWebkit) {
+      // The fixture sets the page clock to the server's day for the browsers it launched; this WebKit is the script's own, and the
+      // clock time a waiting 重新开始 shows is compared with the server's.
+      await ctx.clock.install({ time: NOW });
+      await ctx.clock.resume();
+    }
     const page: Page = await ctx.newPage();
     page.on('pageerror', (e: unknown) => errors.push(`${name}: ${String(e)}`));
     page.on('console', (m: { type: () => string; text: () => string }) => {
@@ -109,13 +120,22 @@ try {
     let conversationId = '';
     let realOperation = '';
     let replyFromMs = 0;
+    let resetOperation = '';
+    const resetPosts: Record<string, unknown>[] = [];
     page.on('request', (r: any) => {
       const url = r.url();
       if (r.method() === 'POST' && /\/characters\/[^/]+\/bubbles$/.test(url))
         bubblePosts.push(JSON.parse(r.postData() ?? '{}'));
       if (r.method() === 'POST' && /\/ratings$/.test(url)) ratingPosts.push(JSON.parse(r.postData() ?? '{}'));
+      if (r.method() === 'POST' && /\/characters\/[^/]+\/reset$/.test(url))
+        resetPosts.push(JSON.parse(r.postData() ?? '{}'));
     });
     page.on('response', async (r: any) => {
+      if (r.request().method() === 'POST' && /\/reset$/.test(r.url()) && r.ok()) {
+        try {
+          resetOperation = (await r.json()).operation.operationId;
+        } catch {}
+      }
       if (r.request().method() === 'POST' && /\/bubbles$/.test(r.url()) && r.ok()) {
         try {
           conversationId = (await r.json()).conversationId;
@@ -133,7 +153,7 @@ try {
         operationReads.add(id);
         realOperation = id;
         if (!replyFromMs) replyFromMs = Date.now();
-        const done = Date.now() - replyFromMs > 1500;
+        const done = Date.now() - replyFromMs > 1500 || id === resetOperation;
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -188,6 +208,20 @@ try {
               ratingsState.has(m.messageId) ? { ...m, rating: ratingsState.get(m.messageId) } : m,
             ),
           );
+        // her opening line after a reset, as the offline provider never publishes one
+        if (resetOperation)
+          body.messages.push({
+            messageId: `reset-opening-${name}`,
+            conversationId,
+            characterId: 'wei-guagua',
+            operationId: resetOperation,
+            replyOrdinal: 0,
+            author: 'character',
+            origin: 'narrative',
+            text: '终于记起你的微信号了',
+            createdAt: Date.now(),
+            audio: { revision: 1, status: 'ready', mediaId: `media-open-${name}`, durationMs: 3000, errorCode: null },
+          });
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
       }),
     );
@@ -506,6 +540,94 @@ try {
     );
     check((await playing()) === 'true', `${name}: the voice was still playing at the end`);
     await snap('11-end');
+
+    // ================= 重新开始: the entry, the confirm step, the beat, her opening line, the next bubble =================
+    const before = {
+      mine: await card.locator('.message-row.outgoing').count(),
+      hers: await card.locator('.message-row.incoming:not(.welcome-row)').count(),
+      beats: await card.locator('.narration').count(),
+    };
+    await tap(card.locator('.chat-more'));
+    const entries = card.locator('.chat-menu .chat-menu-item');
+    check(
+      (await entries.last().locator('.chat-menu-title').textContent()) === '重新开始' &&
+        (await entries.last().isEnabled()),
+      `${name}: 重新开始 is the last entry of the ⋯ menu, enabled`,
+    );
+    await snap('12-reset-menu');
+    await tap(entries.last());
+    const dialog = page.locator('.reset-dialog');
+    await dialog.waitFor({ timeout: 3000 });
+    check(
+      (await dialog.locator('.reset-title').textContent()) === `和${nickname}重新开始？`,
+      `${name}: the confirm names the character`,
+    );
+    check(
+      (await page.evaluate(() => document.activeElement?.hasAttribute('data-reset-cancel'))) === true,
+      `${name}: 取消 has the focus`,
+    );
+    await snap('13-reset-confirm');
+    await tap(dialog.locator('[data-reset-cancel]'));
+    await dialog.waitFor({ state: 'detached', timeout: 3000 });
+    check(resetPosts.length === 0, `${name}: 取消 sends nothing`);
+    await tap(card.locator('.chat-more'));
+    await tap(card.locator('.chat-menu .chat-menu-item').last());
+    await dialog.waitFor({ timeout: 3000 });
+    await tap(dialog.locator('[data-reset-confirm]'));
+    await page.waitForFunction(
+      (n: number) => document.querySelectorAll('.card-slot.is-active .narration').length > n,
+      before.beats,
+      { timeout: 10_000 },
+    );
+    check(
+      resetPosts.length === 1 && JSON.stringify(Object.keys(resetPosts[0]!)) === '["requestId"]',
+      `${name}: the request is the reset with its request id only (${JSON.stringify(resetPosts)})`,
+    );
+    const beat = (await card.locator('.narration').last().textContent()) ?? '';
+    check(
+      beat.includes(nickname) && beat.includes('之前的聊天记录都没了') && /经纪人|妈妈|爸爸/.test(beat),
+      `${name}: the beat tells it in the story (${beat})`,
+    );
+    check(
+      (await card.locator('.narration-row .play-button, .narration-row .text-bubble').count()) === 0,
+      `${name}: the beat is a line, not a bubble`,
+    );
+    check(
+      (await card.locator('.message-row.outgoing').count()) === before.mine &&
+        (await card.locator(`[data-message-id="reply-voice-${name}"]`).count()) === 1,
+      `${name}: every earlier message is still on the page, unchanged`,
+    );
+    check(
+      (await card
+        .locator('.chat-body .message-row, .chat-body .narration-row')
+        .evaluateAll((els: HTMLElement[]) => els.findIndex((el) => el.classList.contains('narration-row')))) >=
+        before.mine,
+      `${name}: the beat comes after the earlier messages`,
+    );
+    await card.locator(`[data-message-id="reset-opening-${name}"] .voice-bubble`).waitFor({ timeout: 15_000 });
+    check(
+      (await card.locator('.message-row.incoming:not(.welcome-row)').count()) === before.hers + 1,
+      `${name}: her opening line arrived as one voice message`,
+    );
+    await snap('14-reset-beat');
+    await tap(card.locator('.chat-more'));
+    const waiting = card.locator('.chat-menu .chat-menu-item').last();
+    const opensAt =
+      (await waiting
+        .locator('.chat-menu-trail')
+        .textContent({ timeout: 1000 })
+        .catch(() => null)) ?? '';
+    check(
+      (await waiting.isDisabled()) && /^\d\d:\d\d$/.test(opensAt),
+      `${name}: 重新开始 waits, with the clock time it opens again (${opensAt || 'no time'})`,
+    );
+    await snap('15-reset-waiting');
+    await page.keyboard.press('Escape');
+    const stored = bubblePosts.length;
+    await send('我回来了');
+    for (let tries = 0; tries < 25 && bubblePosts.length === stored; tries++) await wait(200);
+    check(bubblePosts.length === stored + 1, `${name}: the next bubble is stored after the reset`);
+    await snap('16-reset-sent');
     results.push(name);
     await ctx.close();
   }

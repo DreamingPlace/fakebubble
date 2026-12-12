@@ -32,6 +32,7 @@ import {
 } from './writer-profile.ts';
 import { memesBlock, writerMemesHash } from './writer-memes.ts';
 import { ownNamesValid } from './writer-own-names.ts';
+import { isWebResetBy, webResetContextLine } from '../../../packages/contracts/web-chat-reset.ts';
 import { AIMS, MAX_RECENT_AIMS, splitWriterOutput } from './writer-plan.ts';
 import type { WriterPlan } from './writer-plan.ts';
 import { isByokProvider } from '../../../packages/contracts/text-route.ts';
@@ -252,6 +253,15 @@ function context(request: TextGenerationRequest, forGuard: boolean) {
           ],
         }
       : {}),
+    ...(request.chatReset
+      ? {
+          chatReset: webResetContextLine(
+            request.chatReset.by,
+            describe(request.chatReset.at).localTime,
+            request.chatReset.opening === true,
+          ),
+        }
+      : {}),
     messages: request.messages.map(({ id, authorKind, text, createdAt, replyTo }) => ({
       id,
       authorKind,
@@ -328,6 +338,11 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
     'INVALID_TEXT_REQUEST',
   );
   ensure(request.ownNames === undefined || ownNamesValid(request.ownNames), 'INVALID_TEXT_REQUEST');
+  ensure(
+    request.chatReset === undefined ||
+      (Number.isSafeInteger(request.chatReset.at) && isWebResetBy(request.chatReset.by)),
+    'INVALID_TEXT_REQUEST',
+  );
   ensure(
     request.recentAims === undefined ||
       (Array.isArray(request.recentAims) &&

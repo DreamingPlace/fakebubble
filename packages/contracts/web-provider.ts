@@ -63,6 +63,8 @@ export interface WebProviderConversation {
   characterId: WebProviderCharacterId;
   lastMessageId: string | null;
   unreadCount: number;
+  /** 重新开始: the time this player may reset this chat again; null when they may now. */
+  resetAvailableAt: number | null;
 }
 export interface WebProviderBootstrap {
   contractVersion: typeof WEB_PROVIDER_CONTRACT;
@@ -105,8 +107,9 @@ export interface WebProviderMessage {
   characterId: WebProviderCharacterId;
   operationId: string | null;
   replyOrdinal: number | null;
-  author: 'player' | 'character' | 'admin';
-  origin: 'input' | 'narrative' | 'trial_footer' | 'admin_character';
+  /** 'narration' is the line the chat tells where a reset happened; it is nobody's message. */
+  author: 'player' | 'character' | 'admin' | 'narration';
+  origin: 'input' | 'narrative' | 'trial_footer' | 'admin_character' | 'narration';
   text: string;
   createdAt: number;
   /** Present only when the voice reply was delivered as text because voice was unavailable or busy. */
@@ -153,6 +156,12 @@ export interface WebProviderBubbleSend {
   text: string;
   quoteMessageId?: string | null;
 }
+/** 重新开始 of one character's chat: the line the chat tells, and when the player may do it again. */
+export interface WebProviderReset {
+  at: number;
+  availableAt: number;
+  text: string;
+}
 export interface WebProviderTurn {
   state: 'idle' | 'collecting' | 'replying' | 'refused';
   /** When the quiet period ends (collecting); null otherwise. */
@@ -190,6 +199,12 @@ export interface WebProviderActions {
     conversationId: string;
     duplicate: boolean;
     turn: WebProviderTurn;
+  }>;
+  /** 重新开始: the earlier messages stay on the page; the character's own reply (the operation) opens the new start. */
+  reset(input: { requestId: string; characterId: WebProviderCharacterId }): Promise<{
+    operation: WebProviderOperation;
+    reset: WebProviderReset;
+    duplicate: boolean;
   }>;
   /** Part 36: where the turn of this character's conversation is (collecting, her reply running, a refused batch). */
   turn(characterId: WebProviderCharacterId): Promise<WebProviderTurn>;
@@ -468,14 +483,15 @@ export function parseWebProviderBootstrap(value: unknown): WebProviderBootstrap 
   const conversationIds = new Set<string>();
   for (const raw of conversations) {
     const conversation = record(raw);
-    exact(conversation, ['conversationId', 'characterId', 'lastMessageId', 'unreadCount']);
+    exact(conversation, ['conversationId', 'characterId', 'lastMessageId', 'unreadCount', 'resetAvailableAt']);
     if (
       !id(conversation.conversationId) ||
       !characterId(conversation.characterId) ||
       !seen.has(conversation.characterId) ||
       conversationIds.has(conversation.conversationId) ||
       !(conversation.lastMessageId === null || id(conversation.lastMessageId)) ||
-      !millis(conversation.unreadCount)
+      !millis(conversation.unreadCount) ||
+      !(conversation.resetAvailableAt === null || millis(conversation.resetAvailableAt))
     )
       invalid();
     conversationIds.add(conversation.conversationId as string);

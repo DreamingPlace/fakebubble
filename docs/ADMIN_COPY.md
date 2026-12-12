@@ -209,3 +209,11 @@ labels, and this part does not reword labels.
 | errors | CAST_CONFLICTS_UNRESOLVED · CAST_RESOLUTION_UNKNOWN · CAST_REVISION_NOT_FOUND have sentences in `error-sentences.ts` |
 
 Times are UTC. Nothing here publishes; the 草稿 and its history are the review and the way back.
+
+## 重新开始
+| Where | Words |
+|---|---|
+| 系统状态 → 回复结束 below it | a section **重新开始（最近 7 天）**, tip: 玩家每天对每个角色点了几次重新开始。只含次数，不含玩家信息和内容。 · table 日期（UTC） · 角色 · 次数 · empty: 最近 7 天没有记录。 |
+| 系统状态 → 回复结束 | a reply a reset ended shows the code `RESET_BY_PLAYER` with the sentence 玩家点了重新开始，这条回复被结束。 (kind 玩家取消) |
+| 对话回看 (and the 对话消息 export) | the reset is a marker line: speaker **重新开始**, text `（重新开始 · 经纪人）` (or 妈妈 / 爸爸), at the time of the reset. The hidden input of her opening line is not a line. An archived transcript keeps the marker as a player line with that exact text (the archive has three speakers only) and reads it back as the marker. |
+

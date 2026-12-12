@@ -1,3 +1,4 @@
+import { WEB_RESET_BEATS, webResetMarkerText } from '../../../packages/contracts/web-chat-reset.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { localTime } from '../../../packages/domain/schedule.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
@@ -134,7 +135,8 @@ export type TranscriptLine = {
   order: number;
   /** Character-local time: "YYYY-MM-DD HH:MM". */
   time: string;
-  speaker: 'player' | 'character' | 'proactive';
+  /** 'reset' is where the player started the chat over (重新开始): a marker, with the beat in its text. */
+  speaker: 'player' | 'character' | 'proactive' | 'reset';
   text: string;
   status: 'ok' | 'failed';
   errorCode: string | null;
@@ -218,6 +220,7 @@ export function readTranscript(
   const facts = characterFacts(store, characterId);
   const withMetrics = reviewChangedKnown(store);
   const withPlan = tableExists(store, 'web_provider_candidates') && tableExists(store, 'web_publication_items');
+  const withResets = tableExists(store, 'web_chat_resets');
   const messages = store.all<{
     seq: number;
     id: string;
@@ -249,7 +252,13 @@ export function readTranscript(
           : 'NULL'
       } plan_aim
     FROM messages m JOIN conversations c ON c.world_id=m.world_id AND c.id=m.conversation_id
-    WHERE m.world_id=? AND c.kind='private' AND c.private_character_id=? ORDER BY m.seq`,
+    WHERE m.world_id=? AND c.kind='private' AND c.private_character_id=?
+      ${
+        withResets
+          ? `AND NOT EXISTS (SELECT 1 FROM web_chat_resets r
+            WHERE r.world_id=m.world_id AND r.conversation_id=m.conversation_id AND r.seq=m.seq)`
+          : ''
+      } ORDER BY m.seq`,
     worldId,
     characterId,
   );
@@ -281,6 +290,26 @@ export function readTranscript(
             : null,
       },
     });
+  // Where the chat was started over. The hidden input of her opening line is not a line: the marker stands in its place.
+  if (withResets)
+    for (const r of store.all<{ seq: number; at: number; beat: number }>(
+      `SELECT r.seq,r.at,r.beat FROM web_chat_resets r JOIN conversations c ON c.world_id=r.world_id AND c.id=r.conversation_id
+      WHERE r.world_id=? AND c.kind='private' AND c.private_character_id=?`,
+      worldId,
+      characterId,
+    ))
+      items.push({
+        seq: r.seq,
+        part: 0,
+        line: {
+          time: characterLocalTime(r.at, facts.timeZone),
+          speaker: 'reset',
+          text: webResetMarkerText(WEB_RESET_BEATS[r.beat]!.by),
+          status: 'ok',
+          errorCode: null,
+          reviewChanged: false,
+        },
+      });
   // A failed reply belongs right after the player message it answered.
   for (const f of failed)
     items.push({
@@ -346,7 +375,7 @@ export function archivePlayerChats(store: Db, principalId: string, worldId: stri
         characterId,
         line.order,
         line.time,
-        line.speaker,
+        line.speaker === 'reset' ? 'player' : line.speaker,
         line.text,
         line.status,
         line.errorCode,

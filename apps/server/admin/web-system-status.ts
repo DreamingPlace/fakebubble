@@ -5,6 +5,7 @@ import { PRICE_RENEWAL_DUE_MS } from '../generation/web-provider-configuration.t
 import { purgeDiagnostics } from '../identity/web-player-purge.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import type {
+  SystemChatResets,
   OverviewView,
   SystemBudgetRow,
   SystemFlags,
@@ -19,6 +20,8 @@ import type {
 } from '../../../packages/contracts/web-system.ts';
 import type { StageLatencyDay } from './web-account-admin.ts';
 import { readReplyEndsWeek } from './web-failed-replies.ts';
+import { characterNames } from './web-stats-admin.ts';
+import { statsTablesExist, statsUtcDay } from '../stats/web-stats.ts';
 
 const DAY_MS = 86_400_000;
 type Digest = { version: number; sha256: string };
@@ -190,6 +193,21 @@ function budgetRows(summary: unknown): SystemBudgetRow[] {
   }));
 }
 
+/** The last 7 UTC days of 重新开始 per day and character, from the counter the reset writes (not from the player's rows). */
+export function readChatResetsWeek(store: BusinessStore, now: number): SystemChatResets | null {
+  if (!statsTablesExist(store)) return null;
+  const today = statsUtcDay(now);
+  const from = statsUtcDay(now - 6 * DAY_MS);
+  const rows = store.all<{ day: string; character_id: string; n: number }>(
+    `SELECT day,character_id,sum(value) n FROM web_stats_daily WHERE metric='chat_reset' AND day>=? AND day<=?
+    GROUP BY day,character_id ORDER BY day DESC,character_id`,
+    from,
+    today,
+  );
+  const names = characterNames(store, [...new Set(rows.map((row) => row.character_id))]);
+  return { rows: rows.map((row) => ({ day: row.day, name: names.get(row.character_id)!, n: row.n })) };
+}
+
 /** 系统状态: one read, counts and times only. `metrics` are the 技术指标 days (the old 运营数据 numbers). */
 export async function readSystemStatus(
   store: BusinessStore,
@@ -235,6 +253,7 @@ export async function readSystemStatus(
     integrity: lastForeignKeyCheck(store),
     metrics: extras.metrics,
     replyEnds: readReplyEndsWeek(store, now),
+    chatResets: readChatResetsWeek(store, now),
     security: { turnstile: flags?.turnstile ?? false, ...extras.security },
     ...(extras.shares ? { shares: extras.shares } : {}),
     ...(extras.byok ? { byok: extras.byok } : {}),
