@@ -345,6 +345,8 @@ export function recallCorrections(
   scope: CharacterScope,
   query: string,
   preferredKeys: string[] = [],
+  /** A correction whose source cannot be trusted, or whose topic is gone, is left out and reported by code; it never fails the recall. */
+  skipping?: { skipTopics: ReadonlySet<string>; onSkip: (code: string) => void },
 ): MemoryCorrection[] {
   const words = [
     ...new Set(
@@ -372,14 +374,19 @@ export function recallCorrections(
     0,
     12,
   );
-  return chosen.map((row) => {
+  return chosen.flatMap((row) => {
+    if (skipping?.skipTopics.has(row.topic_key)) return [];
     const memory = store.get<Catalog>(
       scope,
       `SELECT * FROM memory_catalog WHERE ${where} AND topic_key=?`,
       ...params(scope),
       row.topic_key,
     );
+    if (!memory && skipping) {
+      skipping.onSkip('MEMORY_INTEGRITY_ERROR');
+      return [];
+    }
     ensure(memory, 'MEMORY_INTEGRITY_ERROR');
-    return correctionDTO(row, memory);
+    return [correctionDTO(row, memory)];
   });
 }

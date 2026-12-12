@@ -228,22 +228,27 @@ test('the budget guard refuses before the call, again and again -> RECOVERED_NOT
   assertAnonymous(f);
 });
 
-test('a claim that throws while the request is frozen -> DISPATCH_REFUSED at dispatch with the refusal as the detail', async (t) => {
+test('a claim that refuses while the request is frozen -> DISPATCH_REFUSED at dispatch with the refusal as the detail, once', async (t) => {
   const f = fixture(t);
   f.store.run("UPDATE web_operations SET status='cancelled',stage_version=stage_version+1 WHERE id='operation'");
   f.addOperation('late', 'second', 'deepseek');
-  f.store.run(
-    "INSERT INTO memory_topics(world_id,conversation_id,character_id,topic_key,tier,player_mentions,last_seen,active_until) VALUES ('world','conversation','character','topic','short',0,?,?)",
-    NOW,
-    NOW + 1,
-  );
-  await passes(f, 4, 10_000);
-  assert.equal(statusOf(f, 'late'), 'failed', 'the claim kept refusing until the queue wait ran out');
+  // the character of the world is gone: the frozen request cannot be built
+  f.store.run('PRAGMA foreign_keys=OFF');
+  f.store.run("DELETE FROM world_characters WHERE world_id='world' AND character_id='character'");
+  f.store.run('PRAGMA foreign_keys=ON');
+  await passes(f, 2, 10_000);
+  assert.equal(statusOf(f, 'late'), 'failed', 'the reply ended at the refusal, not at its deadline');
   const end = endOf(f, 'late')!;
   assert.deepEqual(
     { code: end.code, stage: end.stage, detail: end.detail, guard: end.guard_refused },
-    { code: 'DISPATCH_REFUSED', stage: 'dispatch', detail: 'WEB_V7_MEMORY_SOURCE_UNTRUSTED', guard: 0 },
+    { code: 'DISPATCH_REFUSED', stage: 'dispatch', detail: 'WEB_CHARACTER_UNAVAILABLE', guard: 0 },
   );
+  assert.equal(
+    f.get<{ n: number }>("SELECT count(*) n FROM web_reply_ends WHERE operation_id='late'")!.n,
+    1,
+    'one end record, however many passes followed',
+  );
+  assert.equal(f.calls.length, 0, 'no model was called');
 });
 
 // ---- provider ends ---------------------------------------------------------------------------------------------------------
@@ -264,11 +269,11 @@ test('a draft call the provider turns away with a rate limit -> PROVIDER_CALL_FA
   const end = endOf(f)!;
   assert.deepEqual(
     [end.code, end.stage, end.detail, end.provider],
-    ['PROVIDER_CALL_FAILED', 'draft', 'DEEPSEEK_RATE_LIMITED', 'deepseek'],
+    ['PROVIDER_CALL_FAILED', 'draft', 'DEEPSEEK_RATE_LIMITED:429', 'deepseek'],
   );
 });
 
-test('a review call that ends without a usable answer -> PROVIDER_UNCONFIRMED at review (the draft was fine)', async (t) => {
+test('a review call the provider refuses with a 400 -> PROVIDER_CALL_FAILED at review (nothing ran), the status is the detail', async (t) => {
   const f = fixture(t, (call, _n, request) =>
     call.tool === 'submit_dialogue_draft' ? Response.json(draftEnvelope(request)) : new Response('x', { status: 400 }),
   );
@@ -276,7 +281,7 @@ test('a review call that ends without a usable answer -> PROVIDER_UNCONFIRMED at
   assert.equal(statusOf(f), 'failed');
   assert.deepEqual(
     [endOf(f)!.code, endOf(f)!.stage, endOf(f)!.detail],
-    ['PROVIDER_UNCONFIRMED', 'review', 'DEEPSEEK_REQUEST_REJECTED'],
+    ['PROVIDER_CALL_FAILED', 'review', 'DEEPSEEK_REQUEST_REJECTED:400'],
   );
 });
 
@@ -480,12 +485,11 @@ test('diagnostic: a reply with an end record shows it (code, stage, detail, guar
   const f = fixture(t);
   f.store.run("UPDATE web_operations SET status='cancelled',stage_version=stage_version+1 WHERE id='operation'");
   f.addOperation('late', 'second', 'deepseek');
-  f.store.run(
-    "INSERT INTO memory_topics(world_id,conversation_id,character_id,topic_key,tier,player_mentions,last_seen,active_until) VALUES ('world','conversation','character','topic','short',0,?,?)",
-    NOW,
-    NOW + 1,
-  );
-  await passes(f, 4, 10_000);
+  // the character of the world is gone: the frozen request cannot be built
+  f.store.run('PRAGMA foreign_keys=OFF');
+  f.store.run("DELETE FROM world_characters WHERE world_id='world' AND character_id='character'");
+  f.store.run('PRAGMA foreign_keys=ON');
+  await passes(f, 2, 10_000);
   const view = readFailedReplies(f.store, NOW + 3_600_000);
   const row = view.rows.find((r) => r.endCode !== null)!;
   assert.deepEqual(
@@ -495,15 +499,13 @@ test('diagnostic: a reply with an end record shows it (code, stage, detail, guar
       endDetail: row.endDetail,
       kind: row.endedAtKind,
       guard: row.guardRefused,
-      lastStage: row.lastStage,
     },
     {
       endCode: 'DISPATCH_REFUSED',
       endStage: 'dispatch',
-      endDetail: 'WEB_V7_MEMORY_SOURCE_UNTRUSTED',
+      endDetail: 'WEB_CHARACTER_UNAVAILABLE',
       kind: 'recorded',
       guard: false,
-      lastStage: 'queue',
     },
   );
 });

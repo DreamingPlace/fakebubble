@@ -48,6 +48,9 @@ const END_SENTENCE: Readonly<Record<string, string>> = {
 
 /** A detail code that has no sentence of its own (a refusal of the request builder, a provider code): the code is on hover. */
 const DETAIL_FALLBACK = '具体原因的代码在悬停里，可复制。';
+/** What the provider answered to a refused call: 「状态码 400 · invalid_request_error」; the type is the provider's own token. */
+const answerText = (status: number | null, type: string) =>
+  status === null ? '' : `状态码 ${status}${type ? ` · ${type}` : ''}`;
 const stageWord = (stage: ReplyEndStage | null) => (stage ? STAGE_WORDS[stage] : '—');
 const seconds = (ms: number | null) => (ms === null ? '—' : `${exactCount(Math.round(ms / 1000))} 秒`);
 const clock = (at: number | null) => dateTimeText(at);
@@ -190,13 +193,20 @@ export function failedRepliesPanel(deps: {
         key: 'endCode',
         label: '结束原因',
         render: (r) =>
-          r.endDetail
+          r.endDetail || r.endHttpStatus !== null
             ? h(
                 'span',
                 {},
                 codeLine(r.endCode),
-                h('br'),
-                errorLine(r.endDetail, { sentence: sentenceOf(r.endDetail, DETAIL_FALLBACK) }),
+                ...(r.endDetail
+                  ? [h('br'), errorLine(r.endDetail, { sentence: sentenceOf(r.endDetail, DETAIL_FALLBACK) })]
+                  : []),
+                ...(r.endHttpStatus !== null
+                  ? [
+                      h('br'),
+                      h('span', { class: 'is-mono admin-dev', text: answerText(r.endHttpStatus, r.endErrorType) }),
+                    ]
+                  : []),
               )
             : codeLine(r.endCode),
       },
@@ -217,7 +227,12 @@ export function failedRepliesPanel(deps: {
         render: (r) =>
           r.attempts.length
             ? r.attempts
-                .map((a) => `${STAGE_WORDS[a.stage]}：${STATE_WORDS[a.state]}${a.provider ? `（${a.provider}）` : ''}`)
+                .map(
+                  (a) =>
+                    `${STAGE_WORDS[a.stage]}：${STATE_WORDS[a.state]}${a.provider ? `（${a.provider}）` : ''}${
+                      a.httpStatus === null ? '' : `（${answerText(a.httpStatus, a.errorType)}）`
+                    }`,
+                )
                 .join('；')
             : '没有调用',
       },

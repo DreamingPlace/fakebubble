@@ -2,7 +2,8 @@ import { webCharacterPreviewsRunning } from '../characters/web-character-preview
 import { openStatusSql } from './web-operation-status.ts';
 import { createHash } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
-import { ensure } from '../../../packages/domain/errors.ts';
+import { DomainError, ensure } from '../../../packages/domain/errors.ts';
+import { WebDispatchLedger } from '../budget/web-dispatch-ledger.ts';
 import { WEB_LIMITS } from '../../../config/web-v1.ts';
 import { webConcurrency } from '../../../config/web-concurrency.ts';
 import type { WebRuntimeStore as WebStore } from '../platform/web-store-contract.ts';
@@ -83,6 +84,13 @@ export function claimRetention(schema: number, now: number, signupBonus = false)
 }
 
 /** Internal durable stage primitives. No provider dispatch or successful publication. */
+/** Refusals of the claim itself (who holds the scheduler, which version of the stage), as opposed to a refusal about the reply. */
+const CLAIM_RACE_CODES: ReadonlySet<string> = new Set([
+  'WEB_COORDINATOR_STALE',
+  'WEB_STAGE_STALE',
+  'WEB_STAGE_OWNER_REQUIRED',
+  'WEB_OPERATION_STALE',
+]);
 export class WebStageQueue {
   private readonly store: WebStore;
   private readonly clock: Clock;
@@ -589,8 +597,19 @@ export class WebStageQueue {
         };
       });
     } catch (error) {
-      if (attempting) noteReplyStep(this.store, attempting, this.clock.now(), 'dispatch', error);
-      throw error;
+      if (!attempting) throw error;
+      noteReplyStep(this.store, attempting, this.clock.now(), 'dispatch', error);
+      // A refusal about the reply itself (its request, its data, its player's content) would come back identically at every pass until
+      // the queue wait ran out, and every later message of the conversation with it. It ends the reply once, now. A refusal about the
+      // claim (a stale coordinator or stage, a lost race) says nothing about the reply: the reply stays queued, as before.
+      if (!(error instanceof DomainError) || CLAIM_RACE_CODES.has(error.code)) throw error;
+      try {
+        new WebDispatchLedger(this.store, this.clock).failRefused(coordinator, attempting, stage, error.code);
+      } catch {
+        // It could not be ended here (already ended, moved on, coordinator replaced): the original refusal is what is reported.
+        throw error;
+      }
+      return null;
     }
   }
 

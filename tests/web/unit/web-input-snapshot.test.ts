@@ -266,21 +266,23 @@ test('106 audio dispatch also refuses changed frozen source without erasing cand
   );
 });
 
-test('106 refuses a claim whose original player message no longer belongs to its scope', (t) => {
+test('106 refuses a claim whose original player message no longer belongs to its scope, and ends that reply once', (t) => {
   const f = fixture(t),
     principal = f.guest('a'),
     operation = f.admit(principal, 'first');
   f.store.migrateInputSnapshot();
   const coordinator = f.queue.acquireCoordinator('coordinator');
   f.store.run("UPDATE messages SET author_id='other-player' WHERE id=?", operation.inputMessageId);
-  assert.throws(() => f.queue.claimText(coordinator, 'worker'), /WEB_INPUT_SNAPSHOT_SOURCE_INVALID/);
-  assert.equal(
-    f.store.get<{ status: string }>('SELECT status FROM web_operations WHERE id=?', operation.operationId)?.status,
-    'queued',
+  assert.equal(f.queue.claimText(coordinator, 'worker'), null, 'the refused reply is not claimed');
+  assert.deepEqual(
+    {
+      ...f.store.get<{ status: string }>('SELECT status FROM web_operations WHERE id=?', operation.operationId),
+    },
+    { status: 'failed' },
+    'it ends instead of staying queued until its deadline',
   );
   assert.equal(f.store.get('SELECT 1 FROM web_input_snapshots WHERE operation_id=?', operation.operationId), undefined);
-  f.store.run("UPDATE messages SET author_id='player-a' WHERE id=?", operation.inputMessageId);
-  assert.equal(f.queue.claimText(coordinator, 'worker')?.operationId, operation.operationId);
+  assert.equal(f.queue.claimText(coordinator, 'worker'), null, 'an ended reply is never claimed again');
 });
 
 test('106 migration rejects unsafe active state and DDL failure rolls back without changing 105', (t) => {

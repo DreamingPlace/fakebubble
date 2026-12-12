@@ -40,6 +40,8 @@ export const ageAtFailure = (ageMs: number): AgeAtFailure =>
   ageMs < 1_000 ? '<1s' : ageMs < 10_000 ? '1-10s' : ageMs < 60_000 ? '10-60s' : ageMs < 300_000 ? '1-5m' : '>5m';
 /** A failure code is a fixed identifier; anything else is dropped rather than logged. */
 const FIXED_CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
+/** A reply-end detail: a code, optionally followed by the provider's HTTP status and error type. */
+const END_DETAIL = /^[A-Z][A-Z0-9_]{0,63}(:[0-9]{3}(:[A-Za-z0-9_.-]{1,64})?)?$/;
 
 const has = (store: Reader, table: string) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", table);
@@ -111,7 +113,7 @@ export function webReplyLine(store: Reader, operationId: string, now?: number): 
       : undefined;
     line.endCode = end?.code && FIXED_CODE.test(end.code) ? end.code : null;
     line.endStage = end?.stage ?? null;
-    line.endDetail = end?.detail && FIXED_CODE.test(end.detail) ? end.detail : null;
+    line.endDetail = end?.detail && END_DETAIL.test(end.detail) ? end.detail : null;
   }
   return line;
 }

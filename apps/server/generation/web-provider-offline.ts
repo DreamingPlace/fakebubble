@@ -56,6 +56,8 @@ type Scope = {
   inputMessageId: string;
 };
 type Key = { operationId: string; phase: Phase; ordinal: number };
+/** What the provider answered to a refused call: the HTTP status and its own error type (text-wire.ts failureDetail). */
+export type AnswerDetail = { httpStatus?: number; errorType?: string };
 type Reserve = Key &
   Scope & {
     requestDigest: string;
@@ -550,7 +552,7 @@ export class WebProviderOffline {
       if (claim.stage === 'audio') checkWebV7SceneAtDispatch(this.store as WebStore, key.operationId, this.now());
     });
   }
-  markUnknown(key: Key, scope: Scope, code?: string) {
+  markUnknown(key: Key, scope: Scope, code?: string, detail?: AnswerDetail) {
     this.check();
     return this.store.transaction(() => {
       const row = this.attempt(key);
@@ -563,8 +565,26 @@ export class WebProviderOffline {
           key.phase,
           key.ordinal,
         );
-      // Part 54: why it is unknown, for the owner's 未确认的调用 page (a fixed code; a note, never part of the money path).
+      // Why it is unknown, for the owner's 未确认的调用 page (a fixed code; a note, never part of the money path), and what the
+      // provider answered, if it answered: on the attempt's receipt, which nothing else writes while the call is UNKNOWN.
       if (code) noteUnknownCode(this.store, key, code, this.now());
+      if (detail?.httpStatus !== undefined) {
+        const receipt = JSON.stringify({ errorCode: code ?? null, ...detail });
+        this.store.run(
+          `UPDATE web_provider_attempts SET receipt_json=? WHERE operation_id=? AND phase=? AND ordinal=? AND state='unknown' AND receipt_json IS NULL`,
+          receipt,
+          key.operationId,
+          key.phase,
+          key.ordinal,
+        );
+        this.store.run(
+          `UPDATE web_external_attempts SET receipt_json=? WHERE operation_id=? AND stage='text' AND phase=? AND ordinal=? AND dispatch_state IN ('sent','unknown') AND receipt_json IS NULL`,
+          receipt,
+          key.operationId,
+          key.phase,
+          key.ordinal,
+        );
+      }
     });
   }
   /**
@@ -840,7 +860,7 @@ export class WebProviderOffline {
    * capacity ticket are released, exactly like a rejected request. The caller then settles the shared budget (a zero
    * charge) and calls `archiveNotBilled`. UNKNOWN attempts never come here: only a code in NOT_BILLED_CODES may.
    */
-  settleNotBilled(claim: WebStageClaim, key: Key, scope: Scope, code: string) {
+  settleNotBilled(claim: WebStageClaim, key: Key, scope: Scope, code: string, detail?: AnswerDetail) {
     this.check();
     ensure(
       this.modelChoiceSchema() && claim.stage === 'text' && key.phase !== 'speech',
@@ -857,7 +877,7 @@ export class WebProviderOffline {
           row.lease_token === claim.token,
         'WEB_PROVIDER_CLAIM_STALE',
       );
-      this.settleRejectedInTransaction(key, scope, { notBilled: true, code });
+      this.settleRejectedInTransaction(key, scope, { notBilled: true, code, ...detail });
     });
   }
   /**

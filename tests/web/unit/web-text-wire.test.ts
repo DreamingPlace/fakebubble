@@ -128,12 +128,24 @@ test('classification: only answers that prove nothing ran are definitely-not-bil
     'XAI_REGION_UNSUPPORTED',
   );
   assert.equal(statusFailure('gemini', 400, '{"error":{"message":"Invalid JSON payload"}}'), 'GEMINI_REQUEST_REJECTED');
+  for (const status of [400, 403, 404, 413, 422])
+    for (const provider of ['xai', 'gemini', 'deepseek'] as const)
+      assert.equal(
+        statusFailure(provider, status),
+        `${provider.toUpperCase()}_REQUEST_REJECTED`,
+        `${provider} ${status}`,
+      );
+  for (const status of [405, 408, 409, 415, 418, 424])
+    assert.equal(statusFailure('xai', status), 'XAI_UNEXPECTED_STATUS', `an unlisted ${status} may have run`);
   for (const code of [
     'XAI_RATE_LIMITED',
     'GEMINI_OVERLOADED',
     'GEMINI_REGION_UNSUPPORTED',
     'XAI_REGION_UNSUPPORTED',
     'DEEPSEEK_RATE_LIMITED',
+    'DEEPSEEK_REQUEST_REJECTED',
+    'XAI_REQUEST_REJECTED',
+    'GEMINI_REQUEST_REJECTED',
     'MODEL_UNAVAILABLE',
     'PROVIDER_CONNECT_FAILED',
   ])
@@ -142,7 +154,11 @@ test('classification: only answers that prove nothing ran are definitely-not-bil
     'XAI_UNAVAILABLE',
     'GEMINI_UNAVAILABLE',
     'DEEPSEEK_UNAVAILABLE',
-    'GEMINI_REQUEST_REJECTED',
+    'XAI_UNEXPECTED_STATUS',
+    'DEEPSEEK_UNEXPECTED_STATUS',
+    'GEMINI_UNEXPECTED_STATUS',
+    'ANTHROPIC_REQUEST_REJECTED',
+    'OPENAI_REQUEST_REJECTED',
     'TEXT_NETWORK_ERROR',
     'TEXT_REQUEST_TIMEOUT',
     'INVALID_TEXT_RESPONSE',

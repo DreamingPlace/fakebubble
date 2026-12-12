@@ -189,6 +189,9 @@ export interface UnknownCallRow {
   heldMicros: number;
   ageMs: number;
   errorCode: string;
+  /** What the provider answered, when it did: the HTTP status (null: no answer was seen) and its own error type ('' : none). */
+  httpStatus: number | null;
+  errorType: string;
 }
 export interface UnknownCallsView {
   calls: UnknownCallRow[];
@@ -249,6 +252,9 @@ export type FailedReplyAttempt = {
   outcome: 'succeeded' | 'failed' | 'not_dispatched' | null;
   provider: string;
   code: string;
+  /** What the provider answered to a refused call: the HTTP status and its own error type (null / empty: no HTTP answer on record). */
+  httpStatus: number | null;
+  errorType: string;
 };
 export type FailedReplyRow = {
   conversation: string;
@@ -262,6 +268,9 @@ export type FailedReplyRow = {
   endCode: string | null;
   endStage: ReplyEndStage | null;
   endDetail: string | null;
+  /** The provider's HTTP status and error type behind the end, when the end names a provider answer. */
+  endHttpStatus: number | null;
+  endErrorType: string;
   /** The furthest point the reply reached, from the calls on record: waiting in the queue, started without a call, then the call stages. */
   lastStage: 'queue' | 'dispatch' | 'draft' | 'review' | 'voice';
   quota: 'reserved' | 'used' | 'released';
