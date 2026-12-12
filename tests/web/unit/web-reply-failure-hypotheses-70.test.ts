@@ -179,25 +179,60 @@ test('(b) a conversation of 150 replies with a topic each keeps a bounded reques
   assert.ok(sizes[149]! <= sizes[59]! * 1.1, 'the request stopped growing long before the 150th reply');
 });
 
-test('(b) a claim that refuses while the request is frozen refuses every later message of that conversation, for hours, and says so', async (t) => {
+test('(b) memory kept for a topic without an episode is skipped with a logged code: every reply is still written', async (t) => {
+  const logged: string[] = [];
+  t.mock.method(console, 'log', (line: unknown) => void logged.push(String(line)));
   const c = conversation(t);
   c.f.store.run("UPDATE web_operations SET status='cancelled',stage_version=stage_version+1 WHERE id='operation'");
-  // memory kept for a topic without an episode: the trust check of the frozen request refuses it
   c.f.store.run(
     "INSERT INTO memory_topics(world_id,conversation_id,character_id,topic_key,tier,player_mentions,last_seen,active_until) VALUES ('world','conversation','character','topic','short',0,?,?)",
     NOW,
     NOW + 1,
   );
   c.f.advance(WEB_LIMITS.coordinatorLeaseMs + 1);
-  const rows = await play(c, 3);
-  assert.equal(rows.length, 90);
+  const rows = await play(c, 1);
+  assert.equal(rows.length, 30);
   assert.ok(
-    rows.every((row) => row.status === 'failed'),
-    'every message failed, for three hours',
+    rows.every((row) => row.status === 'published'),
+    'the broken item is left out, the reply is not refused',
   );
-  assert.ok(rows.every((row) => row.code === 'DISPATCH_REFUSED' && row.stage === 'dispatch'));
-  assert.ok(rows.every((row) => row.detail === 'WEB_V7_MEMORY_SOURCE_UNTRUSTED'));
+  assert.ok(
+    logged.some((line) => line.includes('web_request_skipped') && line.includes('WEB_V7_MEMORY_SOURCE_UNTRUSTED')),
+  );
+  assert.equal(
+    logged.some((line) => line.includes('topic')),
+    false,
+    'the log carries codes and counts only',
+  );
+});
+
+test('(b) a claim that refuses while the request is frozen ends that reply once; the next message starts clean', async (t) => {
+  const c = conversation(t);
+  c.f.store.run("UPDATE web_operations SET status='cancelled',stage_version=stage_version+1 WHERE id='operation'");
+  c.f.advance(WEB_LIMITS.coordinatorLeaseMs + 1);
+  c.send('m0');
+  const relationship = c.f.get<{ relationship: string }>(
+    "SELECT relationship FROM world_characters WHERE world_id='world' AND character_id='character'",
+  )!.relationship;
+  // the character of the world is gone: the frozen request cannot be built
+  c.f.store.run('PRAGMA foreign_keys=OFF');
+  c.f.store.run("DELETE FROM world_characters WHERE world_id='world' AND character_id='character'");
+  c.f.store.run('PRAGMA foreign_keys=ON');
+  for (let k = 0; k < 4; k++) await c.tick(10_000);
+  const first = c.rows().find((row) => row.id === 'm0')!;
+  assert.deepEqual(
+    [first.status, first.code, first.stage, first.detail],
+    ['failed', 'DISPATCH_REFUSED', 'dispatch', 'WEB_CHARACTER_UNAVAILABLE'],
+    'it failed at once, not at its deadline',
+  );
   assert.equal(c.f.calls.length, 0, 'no model was called');
+  c.f.store.run(
+    "INSERT INTO world_characters(world_id,character_id,relationship) VALUES ('world','character',?)",
+    relationship,
+  );
+  c.send('m1');
+  for (let k = 0; k < 12; k++) await c.tick(10_000);
+  assert.equal(c.rows().find((row) => row.id === 'm1')!.status, 'published', 'the next message is not blocked by it');
 });
 
 // ---- (c) the player's model choice -----------------------------------------------------------------------------------------------

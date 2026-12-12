@@ -39,7 +39,7 @@ Both formats: CSV is UTF-8 with a BOM, CRLF, and a leading TAB on any cell that 
 ### Tables and columns
 - **对话消息** (conversations; filters: UTC+8 date range, 角色, 范围 live / archived on the page, 回复写法, 模型, 状态, 玩家): 对话编号 · 时间（UTC+8） · 说话人 · 角色 · 内容 · 方式 (语音 / 文字) · 回复写法 · 草稿模型 · 审核模型 · 审核改动 · 改动原因 (the guard's reason codes) · 状态 (已发布 / 失败 / 结果未知) · 错误代码. **按对话汇总**: 对话编号 · 角色 · 消息数 · 第一条时间 · 最后一条时间 · 失败数.
 - **失败的回复**: 时间 · 角色 · 回复写法 · 草稿模型 · 审核模型 · 失败阶段 (草稿 / 审核 / 语音 / 未到模型调用) · 状态 · 错误代码.
-- **调用记录** (date range, 供应商, 状态): 时间 · 种类 · 供应商 · 模型 · 阶段 · 状态 · 结果 · 错误代码 · HTTP 状态 · 预留金额 · 实际扣款 · 已过时间（分钟）, four sheets: 模型调用, 外部调用 (target = the provider; no amounts), 向量调用, 结果未知的调用.
+- **调用记录** (date range, 供应商, 状态): 时间 · 种类 · 供应商 · 模型 · 阶段 · 状态 · 结果 · 错误代码 · HTTP 状态 · 供应商错误类型 · 预留金额 · 实际扣款 · 已过时间（分钟）, four sheets: 模型调用, 外部调用 (target = the provider; no amounts), 向量调用, 结果未知的调用.
 - **统计** (7 / 30 / 90 天): 每日统计 (the 总览 day table) · 按角色 · 按模型 · 每小时 (`web_stats_hourly`, kept 48 h) · 每日消耗 · 消耗明细 · 按玩家类型.
 - **共创收件箱** (filters of the page): 时间 · 玩家代号 (the inbox's own anonymous code) · 类型 · 角色 · 关系中的其他角色 · 卡片 · 题目 / 措辞 · 内容 · 状态 · 星标 · 是否采纳 · 采纳时间 · 积分（已发放）.
 - **网络梗**: 词 · 释义 · 年份 · 标签 · 状态 · 默认关闭. **邀请与额度**: 批次 / 邀请码（始终 ********）/ 额度. **广播记录**: 状态 · 时间 · 角色 · 收件人数 · 已送达 · 进度 (counts; no text, no player). **分享链接**: 已创建 · 已打开 · 已过期 · 仍有效. **多轮预演**: 预演轮次 · 对话 (the script's line, the replies) · 评分 (the counts and the style judge).

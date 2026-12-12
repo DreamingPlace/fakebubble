@@ -731,6 +731,8 @@ test('系统状态: the last 7 days of reply ends and the 失败回复诊断 sho
     endCode: null,
     endStage: null,
     endDetail: null,
+    endHttpStatus: null,
+    endErrorType: '',
     lastStage: 'queue',
     quota: 'released',
     queueMs: 60_000,

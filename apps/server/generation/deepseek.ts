@@ -43,10 +43,14 @@ import {
   chatPlainBody,
   chatUsage,
   connectFailure,
+  failureDetail,
+  failureDetailOf,
   isNotBilled,
   outputBound,
+  refusedAnswer,
   scopeUser,
   statusFailure,
+  wellFormedMessages,
 } from './text-wire.ts';
 import type { ModelRef, TextProviderId, TextRoute } from './text-wire.ts';
 import { PLAYER_MODELS } from '../../../packages/contracts/player-models.ts';
@@ -585,7 +589,9 @@ export class DeepSeekTextGenerator implements TextGenerator {
     ): Promise<T> => {
       ensure(!combined.aborted, errorCode(null));
       // Part 37a-3: the v8 draft carries the addendum of the model that writes THIS call (a fallback model gets its own).
-      const messages = v8 && !outputTool ? writerDraftMessages(frozen, ref.provider) : stageMessages;
+      const messages = wellFormedMessages(
+        v8 && !outputTool ? writerDraftMessages(frozen, ref.provider) : stageMessages,
+      );
       const stageStarted = performance.now();
       const model = ref.model;
       let value: unknown;
@@ -716,22 +722,22 @@ export class DeepSeekTextGenerator implements TextGenerator {
           throw connectFailure(error) ?? error;
         }
         if (!response.ok) {
+          // The refusal's own words are read for two things only: the documented region answer, and the provider's error type.
           let text = '';
-          if (ref.provider === 'deepseek') await response.body?.cancel();
-          else
-            try {
-              text = (await response.text()).slice(0, 4096);
-            } catch {
-              /* classification hint only */
-            }
+          try {
+            text = (await response.text()).slice(0, 4096);
+          } catch {
+            /* classification and diagnosis only */
+          }
           const failure = statusFailure(ref.provider, response.status, text);
           // On a player's own key the model is theirs to choose: a 4xx that is not about the key, the balance, the rate or the
           // region says the provider refused this model's request. That proves it did not run, so the reply fails once, charged
           // nothing, and the model is marked 不可用 (BYOK_MODEL_REJECTED) instead of being tried again.
-          throw new DomainError(
-            byok && failure.endsWith('_REQUEST_REJECTED') && MODEL_REFUSAL_STATUS.has(response.status)
+          throw refusedAnswer(
+            byok && MODEL_REFUSAL_STATUS.has(response.status) && /_(REQUEST_REJECTED|UNEXPECTED_STATUS)$/.test(failure)
               ? 'BYOK_MODEL_REJECTED'
               : failure,
+            failureDetail(response.status, text),
           );
         }
         value = await readBody(response);
@@ -807,7 +813,13 @@ export class DeepSeekTextGenerator implements TextGenerator {
           }
           await finishProviderCall(
             observer,
-            chatObservation(ref.provider, value, callAborted() ? 'interrupted' : 'failed', callFailed(error)),
+            chatObservation(
+              ref.provider,
+              value,
+              callAborted() ? 'interrupted' : 'failed',
+              callFailed(error),
+              failureDetailOf(error),
+            ),
           );
         }
         throw error;

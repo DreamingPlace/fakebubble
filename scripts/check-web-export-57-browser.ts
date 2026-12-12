@@ -384,7 +384,7 @@ try {
   const unknownLines = csvOf(calls[0]!.bytes);
   assert.equal(
     unknownLines[0],
-    '时间（UTC+8）,种类,供应商,模型,阶段,状态,结果,错误代码,HTTP 状态,预留金额（美元）,实际扣款（美元）,已过时间（分钟）',
+    '时间（UTC+8）,种类,供应商,模型,阶段,状态,结果,错误代码,HTTP 状态,供应商错误类型,预留金额（美元）,实际扣款（美元）,已过时间（分钟）',
   );
   scan(calls[0]!.name, calls[0]!.bytes.toString('utf8'));
   await snap(system, 'export-dialog-system');
