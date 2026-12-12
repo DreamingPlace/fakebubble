@@ -25,7 +25,7 @@ type Reply = { status: number; data: any; durationMs: number };
 
 test('C synthetic 10/30/50 sessions, SSE cap and 50-session 10-submit load', { timeout: 90_000 }, async (t) => {
   const { parent, port } = localRuntime();
-  assert.ok([18461, 18491].includes(port));
+  assert.ok(port === 18461 || (port >= 18491 && port <= 18506));
   mkdirSync(parent, { recursive: true, mode: 0o700 });
   const root = join(parent, `local-invite-c-load-${randomUUID().slice(0, 12)}`);
   const script = resolve('scripts/web-v1.ts');
