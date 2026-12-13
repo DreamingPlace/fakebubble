@@ -213,10 +213,10 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     const seqs = new Map(
       store
         .all<{ id: string; seq: number }>(
-          `SELECT id,seq FROM messages WHERE world_id=? AND conversation_id=? AND id IN (${orderedIds.map(() => '?').join(',')})`,
+          `SELECT id,seq FROM messages WHERE world_id=? AND conversation_id=? AND id IN (SELECT value FROM json_each(?))`,
           scope.worldId,
           scope.conversationId,
-          ...orderedIds,
+          JSON.stringify(orderedIds),
         )
         .map((row) => [row.id, row.seq] as const),
     );
@@ -376,7 +376,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
       AND i.origin IN ('narrative','text_fallback')
       JOIN messages m ON m.id=i.message_id WHERE p.principal_id=? AND p.player_id=? AND p.world_id=?
       AND p.conversation_id=? AND p.character_id=? AND m.created_at>?
-      AND p.job_id IN (${[...priorJobs].map(() => '?').join(',')})
+      AND p.job_id IN (SELECT value FROM json_each(?))
     GROUP BY p.job_id ORDER BY max(m.seq) DESC LIMIT 8`,
           operation.principal_id,
           scope.playerId,
@@ -384,7 +384,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
           scope.conversationId,
           scope.characterId,
           now - DIALOGUE.shortMemoryMs,
-          ...priorJobs,
+          JSON.stringify([...priorJobs]),
         )
         .reverse()
         .map((row) => ({ job_id: row.job_id, at: row.at }))

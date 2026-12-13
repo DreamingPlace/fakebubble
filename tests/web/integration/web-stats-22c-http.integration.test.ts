@@ -3,6 +3,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { localRuntime } from '../../cloudflare/runtime.ts';
+import { topology54 } from '../fixtures/topology-54.ts';
+import type { TextGenerationRequest } from '../../../packages/contracts/index.ts';
+import { WEB_LIMITS } from '../../../config/web-v1.ts';
+import { TURN_QUIET_MS } from '../../../apps/server/turns/web-turn-schema.ts';
+import type { WebProviderMessage, WebProviderOperation } from '../../../packages/contracts/web-provider.ts';
+import type { FailedRepliesView } from '../../../packages/contracts/web-system.ts';
 import type { CostsView, PlayerStatsView } from '../../../packages/contracts/web-stats.ts';
 
 const API = '/api/web/provider',
@@ -525,4 +531,267 @@ test('22c every new route: no stats.read → 403 (before the body is read), the 
   // The owner's 概览 carries yesterday and this month.
   const ov = await f.call(`${ADMIN}/overview/read`, owner, {});
   assert.deepEqual(Object.keys(ov.stats.yesterday).sort(), ['active', 'day', 'replies', 'signups']);
+});
+
+const chat = `${API}/characters/wei-guagua`;
+
+async function longChat(t: test.TestContext) {
+  const f = setup(t);
+  await f.fixture('/fixture/assets');
+  await f.fixture('/fixture/players', { signupEnabled: true });
+  const advance = (ms: number) => f.fixture('/fixture/stats/clock', { days: ms / DAY });
+  const alarm = () => f.fixture('/fixture/run-alarm', {});
+  // Keep automatic wakes in the future. Only the test drives the shared scheduler.
+  await advance(60_000);
+  const owner = await f.admin();
+  const player = client();
+  const { principalId } = (await f.call(`${API}/bootstrap`, player)).access;
+  await f.fixture('/fixture/entitle', { principalId });
+  const operation = (actor: Client, id: string): Promise<WebProviderOperation> =>
+    f.call(`${API}/operations/${id}`, actor);
+  const failures = async () => {
+    const view: FailedRepliesView = await f.call(`${ADMIN}/system/failed-replies`, owner, {});
+    return view.rows.map((row) => [row.endCode, row.endStage, row.endDetail, row.attempts.length]);
+  };
+  const publish = async (actor: Client, id: string, label: string) => {
+    for (let pass = 0; pass < 20; pass++) {
+      await alarm();
+      const op = await operation(actor, id);
+      if (op.status === 'published') {
+        assert.equal(op.publication?.narrativeMessageIds.length, 1);
+        return op.publication!.narrativeMessageIds[0]!;
+      }
+      // A refused claim rolls back to queued. Surface its end record without waiting a real minute.
+      if (op.status === 'queued' && pass === 1) await advance(WEB_LIMITS.queueWaitMs + 1);
+      if (!op.canCancel) assert.fail(`${label}: ${op.status} ${JSON.stringify(await failures())}`);
+    }
+    assert.fail(`${label}: did not finish`);
+  };
+  const single = async (actor: Client, prior: number) => {
+    // Stay below both the per-minute write cap and the rolling 24-hour admission cap.
+    if (prior && prior % 40 === 0) await advance(DAY);
+    return publish(actor, (await f.send(actor, 'wei-guagua')).operation.operationId, `${prior} prior jobs`);
+  };
+  const broadcast = async () => {
+    await f.call(`${ADMIN}/broadcast/send`, owner, {
+      requestId: randomUUID(),
+      bubbles: ['今天有个小消息'],
+      characterIds: ['wei-guagua'],
+      voices: {},
+      sendAt: null,
+      acknowledge: { characters: 1, recipients: 1 },
+    });
+    await alarm();
+    assert.equal((await f.fixture<{ messages: number }>('/fixture/broadcast/state')).messages, 1);
+  };
+  return { ...f, advance, alarm, player, principalId, operation, failures, publish, single, broadcast };
+}
+
+test('long chat publishes across 94, 95, 150 and 500 prior jobs and grows again after reset', async (t) => {
+  const f = await longChat(t);
+  for (let prior = 0; prior <= 501; prior++) {
+    if (prior === 500) {
+      const { rows } = await f.fixture<{ rows: Record<string, number> }>('/fixture/world/state', {
+        principalId: f.principalId,
+      });
+      assert.deepEqual([rows.web_publications, rows.jobs, rows.messages], [500, 500, 1000]);
+    }
+    await f.single(f.player, prior);
+    if ([94, 95, 150, 500, 501].includes(prior)) t.diagnostic(`published with ${prior} prior jobs`);
+  }
+  await f.broadcast();
+  await f.single(f.player, 502);
+  await f.advance(DAY);
+  const reset = await f.call(`${chat}/reset`, f.player, { requestId: randomUUID() }, 202);
+  await f.publish(f.player, reset.operation.operationId, 'reset');
+  for (let prior = 1; prior <= 96; prior++) await f.single(f.player, prior);
+  assert.deepEqual(await f.failures(), []);
+});
+
+for (const count of [2, 3]) {
+  test(`long chat orders a broadcast with ${96 + count} message IDs and keeps publishing`, async (t) => {
+    const f = await longChat(t);
+    const a = f.player;
+    const replies: string[] = [];
+    for (let prior = 0; prior < 48; prior++) replies.push(await f.single(a, prior));
+    await f.broadcast();
+    assert.deepEqual(await f.fixture('/fixture/broadcast/world', { principalId: f.principalId }), {
+      messages: 97,
+      links: 1,
+      recipients: 1,
+    });
+    const inputs: string[] = [];
+    for (let i = 0; i < count; i++) {
+      const bubble = await f.call(`${chat}/bubbles`, a, { requestId: randomUUID(), text: `收到了${i}` }, 202);
+      inputs.push(bubble.messageId);
+    }
+    await f.advance(TURN_QUIET_MS);
+    await f.alarm();
+    const turn = await f.call(`${chat}/turn`, a);
+    const batchReply = await f.publish(a, turn.operationId, `${96 + count} ordered IDs`);
+    t.diagnostic(`published with ${96 + count} ordered IDs`);
+    const next = await f.send(a, 'wei-guagua');
+    const nextReply = await f.publish(a, next.operation.operationId, 'after batch');
+    const history = `${API}/conversations/${next.operation.conversationId}/history`;
+    const messages: WebProviderMessage[] = [];
+    let cursor = '';
+    do {
+      const page = await f.call(history + cursor, a);
+      messages.unshift(...page.messages);
+      cursor = page.hasMore ? `?before=${encodeURIComponent(page.before)}` : '';
+    } while (cursor);
+    assert.deepEqual(
+      messages.map((m) =>
+        m.operationId === null || (m.author === 'player' && m.operationId !== turn.operationId) ? m.text : m.messageId,
+      ),
+      [...replies.flatMap((id) => ['你好', id]), '今天有个小消息', ...inputs, batchReply, '你好', nextReply],
+    );
+    assert.equal(new Set(messages.map((m) => m.messageId)).size, messages.length);
+  });
+}
+
+test('long chat at 95 prior jobs cannot expire another player on the same scheduler', async (t) => {
+  const f = await longChat(t);
+  const a = f.player,
+    b = client();
+  for (let prior = 0; prior < 95; prior++) await f.single(a, prior);
+  const { principalId } = (await f.call(`${API}/bootstrap`, b)).access;
+  await f.signUp(b, 'second@example.com');
+  await f.single(b, 0);
+  const spends = async () =>
+    (await f.fixture<{ source: string; delta: number }[]>('/fixture/system/events', { principalId }))
+      .filter((e) => e.source === 'spend')
+      .map((e) => e.delta);
+  const [charge] = await spends();
+  assert.ok(charge !== undefined && charge < 0);
+  // Let B wait for audio with a second reply queued behind it. A is next in round-robin.
+  // This overlaps real queue work without asking the fixture to answer two text calls at once.
+  const audio = (await f.send(b, 'wei-guagua')).operation;
+  await f.alarm();
+  assert.equal((await f.operation(b, audio.operationId)).status, 'text_ready');
+  const first = (await f.send(a, 'wei-guagua')).operation;
+  const second = (await f.send(b, 'wei-guagua')).operation;
+  const statuses = async () => [
+    (await f.operation(a, first.operationId)).status,
+    (await f.operation(b, second.operationId)).status,
+  ];
+  assert.deepEqual(await statuses(), ['queued', 'queued']);
+  await f.publish(a, first.operationId, 'long conversation');
+  await f.publish(b, audio.operationId, 'waiting for audio');
+  await f.publish(b, second.operationId, 'other player');
+  await f.advance(WEB_LIMITS.queueWaitMs + 1);
+  await f.alarm();
+  assert.deepEqual(await statuses(), ['published', 'published']);
+  assert.deepEqual(await f.failures(), []);
+  assert.deepEqual(await spends(), [charge, charge, charge]);
+  const total = 96 + 3; // 96 replies from A, three from B, each with one voice bubble.
+  const { calls, spending } = await f.fixture<{
+    calls: { provider: string; n: number }[];
+    spending: { spent_micros: number; held_micros: number }[];
+  }>('/fixture/stats');
+  assert.deepEqual(calls, [
+    { provider: 'speech', n: total },
+    { provider: 'text', n: 2 * total },
+  ]);
+  const { attempts } = await f.fixture<{ attempts: { phase: string; state: string; outcome: string }[] }>(
+    '/fixture/stats/ops',
+  );
+  assert.equal(attempts.length, 3 * total);
+  assert.ok(attempts.every((a) => a.state === 'known' && a.outcome === 'succeeded'));
+  for (const phase of ['draft', 'review', 'speech'])
+    assert.equal(attempts.filter((a) => a.phase === phase).length, total);
+  const { attemptsCharged } = await f.fixture<{ attemptsCharged: number }>('/fixture/stats/state');
+  assert.ok(attemptsCharged > 0 && spending.every((row) => row.held_micros === 0));
+  assert.equal(
+    spending.reduce((sum, row) => sum + row.spent_micros, 0),
+    attemptsCharged,
+  );
+});
+
+test('long chat keeps broadcast order between a two-bubble voice reply and the next input batch in workerd', async (t) => {
+  const f = await topology54(
+    t,
+    undefined,
+    { SIGNUP_BONUS_ENABLED: 'true' },
+    {
+      business: 'tests/web/fixtures/cloudflare-business-66-worker.ts',
+    },
+  );
+  await f.install();
+  await f.configure({ scale: 0, slowEvery: 0 });
+  const player = await f.newPlayer(1);
+  await f.business('/__test/66-writer?writer=v8');
+  const prior = await f.send(player);
+  const published = await f.poll(player, prior, 30_000);
+  assert.equal(published.status, 'published');
+  const replies: string[] = published.publication.narrativeMessageIds;
+  assert.equal(replies.length, 2);
+  // Make this guest a registered recipient in the offline business database.
+  await f.business('/__test/66-sql', {
+    sql: 'INSERT INTO web_signup_bonus SELECT principal_id,created_at FROM web_operations WHERE id=?',
+    params: [prior],
+  });
+  const headers = { origin, 'content-type': 'application/json' };
+  const { token } = (await (await f.call({ action: 'grant' })).json()) as { token: string };
+  const login = await f.call({ action: 'edge', path: ADMIN + '/login', method: 'POST', headers, body: { token } });
+  const { csrf } = (await login.json()) as { csrf: string };
+  const cookie = login.headers.get('set-cookie')!.split(';')[0]!;
+  const bubbles = ['今天有个小消息', '明天见'];
+  await f.call({
+    action: 'edge',
+    path: ADMIN + '/broadcast/send',
+    method: 'POST',
+    headers: { ...headers, cookie, 'x-csrf-token': csrf },
+    body: {
+      requestId: randomUUID(),
+      bubbles,
+      characterIds: ['wei-guagua'],
+      voices: {},
+      sendAt: null,
+      acknowledge: { characters: 1, recipients: 1 },
+    },
+  });
+  await f.business('/__test/66-alarm');
+  const inputs: string[] = [];
+  let next: string | null = null;
+  for (const text of ['一', '二', '三', '四', '五']) {
+    const response = await f.call(
+      {
+        action: 'edge',
+        path: chat + '/bubbles',
+        method: 'POST',
+        headers: { ...headers, cookie: player.cookie, 'x-csrf-token': player.csrf, 'cf-connecting-ip': player.ip },
+        body: { requestId: randomUUID(), text },
+      },
+      202,
+    );
+    const sent = (await response.json()) as { messageId: string; turn: { operationId: string | null } };
+    inputs.push(sent.messageId);
+    next = sent.turn.operationId;
+  }
+  assert.ok(next);
+  assert.equal((await f.poll(player, next, 30_000)).status, 'published');
+  const { rows } = await f.business('/__test/66-sql', {
+    sql: `SELECT p.input_message_id, r.request_json FROM web_v7_requests r JOIN web_v7_requests p
+      USING (principal_id,player_id,world_id,conversation_id,character_id) WHERE p.operation_id=? AND r.operation_id=?`,
+    params: [prior, next],
+  });
+  const request = JSON.parse(rows[0].request_json) as TextGenerationRequest;
+  assert.deepEqual(request.requiredMessageIds, inputs);
+  assert.deepEqual(
+    request.messages.slice(0, 3).map((m) => m.id),
+    [rows[0].input_message_id, ...replies],
+  );
+  assert.deepEqual(
+    request.messages.slice(3, 5).map((m) => m.text),
+    bubbles,
+  );
+  assert.deepEqual(
+    request.messages.slice(5).map((m) => m.id),
+    inputs,
+  );
+  assert.deepEqual(
+    request.shortTermTurns?.map((turn) => turn.messages.map((m) => m.id)),
+    [replies],
+  );
 });
