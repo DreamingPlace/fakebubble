@@ -38,7 +38,7 @@ calculations from each file's own location, and compared repository-relative str
 missing URL target on either side is the deliberately absent `132_cast_history.sql` in the cast merge guard.
 
 - The sorted multiset of 2,049 `test` and five `t.test` name expressions is identical. These are declaration sites,
-  not runtime test totals: loops can register multiple cases. Both sides have 14,751 `assert.*` calls.
+  not runtime test totals: loops can register multiple cases. Both sides have 14,752 `assert.*` calls.
 - 3,359 static module references, 32 dynamic imports, nine import types, 121 module-relative URLs, three directory
   calculations and 226 repository-relative strings match. The eight sibling worker targets and prompt snapshot
   directory resolve to the original locations. The BYOK scan's full test path matches only itself in both inventories.

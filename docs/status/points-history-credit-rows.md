@@ -45,7 +45,7 @@ byte as written in `main.css`, and nothing else:
 - `scripts/check-web-points-history-browser.ts` opens the points history on the built player with one row of every kind and checks the
   computed colour of each badge and of the points in Chromium (and WebKit where the machine has it), day and night, at phone width.
   It fails on the old build (credit badges have no "+", colours are the default) and passes on the fix. `pnpm check:web:all` runs it.
-- The row-class mapping has a component test in `apps/player-web/tests/components/model-picker.test.ts`.
+- The row-class mapping has a component test in `apps/player-web/tests/components/player-chat/model-picker.test.ts`.
 
 ## Not changed
 

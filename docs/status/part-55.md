@@ -69,5 +69,5 @@ Branch `part-55`; screenshots on `review/part-55`. No migration 132: expected-mi
 ## Tests
 `tests/web/integration/cocreation/web-cocreation-55.integration.test.ts` (20 in a row with publishes between, 20 in one bulk action across three
 characters and relations, points once each, duplicates, per-item failures, the 300 card, merge on save, rebase on live move, real
-conflict named, the route), `tests/web/unit/characters/web-draft-merge-55.test.ts`, `apps/player-web/tests/components/cocreation-inbox.test.ts`
+conflict named, the route), `tests/web/unit/characters/web-draft-merge-55.test.ts`, `apps/player-web/tests/components/cocreation/cocreation-inbox.test.ts`
 (55 cases), `cast-24b2.test.ts` (real conflict + merge), browser `scripts/check-web-adopt-55-browser.ts`.

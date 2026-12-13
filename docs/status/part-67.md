@@ -182,8 +182,8 @@ part fails`, `67 the CSS report lists …`.
 
 1. `tests/web/unit/web-contract.test.ts` (whole file) + `tests/web/fixtures/web-v1.ts`: tested only the synthetic fixture and the
    test-only `WebBootstrap` / `WebSyncPage` / `WebSaveTrialReceipt` types.
-2. `apps/player-web/tests/components/invite-tiers-view.test.ts` › `22a the CSV holds codes only`: only `codesCsv`.
-3. `apps/player-web/tests/components/admin-ui.test.ts` › `split pane: …`: only `splitPane`.
+2. `apps/player-web/tests/components/admin-operations/invite-tiers-view.test.ts` › `22a the CSV holds codes only`: only `codesCsv`.
+3. `apps/player-web/tests/components/admin-ui/admin-ui.test.ts` › `split pane: …`: only `splitPane`.
 4. `tests/web/unit/cocreation/web-cocreation.test.ts` › `adoption suggestions: …`: only `suggestAdoptDraft`.
 
 ## For Part 68: classes in main.css with no use in apps/player-web/src
