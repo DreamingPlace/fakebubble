@@ -38,7 +38,7 @@ byte as written in `main.css`, and nothing else:
     { color: #7fe3a3 }
 ```
 
-- `tests/web/unit/web-player-css-templates.test.ts` reads the player source the way the build does, finds every class assembled at run
+- `tests/web/unit/player/web-player-css-templates.test.ts` reads the player source the way the build does, finds every class assembled at run
   time (`xx-${…}`, `xx--${…}`, `xx_${…}`, `'xx-' + …` inside a class attribute, `class:` option, `className` or `classList`), and
   requires the carve to keep every rule that mentions a class with such a stem. It names the six classes on the old code and passes on
   the fix. A second test builds the player and finds the four rules, day and night, in the emitted stylesheet.

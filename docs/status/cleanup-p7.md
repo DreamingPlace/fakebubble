@@ -43,7 +43,7 @@ the engine makes, and stop if any object of the family exists:
 
 Two steps also need another step's objects: conversation deletion refuses to start unless character deletion has run, and owner ops
 widens the two preview guard triggers only if the preview tables exist. Every foreign key to another step's table points at an
-earlier step. `tests/web/unit/web-runtime-steps.test.ts` derives these guards from the source and checks them against the order; P8
+earlier step. `tests/web/unit/migrations/web-runtime-steps.test.ts` derives these guards from the source and checks them against the order; P8
 removes an entry there when it narrows the guard to exact names.
 
 ## Duplicate and moved calls
@@ -62,11 +62,11 @@ removes an entry there when it narrows the guard to exact names.
 
 ## Proof
 
-- `tests/web/integration/web-runtime-steps-golden.integration.test.ts` starts a fresh database and an AE-shaped one (migration ledger
+- `tests/web/integration/migrations/web-runtime-steps-golden.integration.test.ts` starts a fresh database and an AE-shaped one (migration ledger
   131 plus the steps production had at ae9148a), each with BYOK off and on, in the Cloudflare runtime, and compares every object of
   `sqlite_master` (type, name, table, hash of the SQL) and every schema and marker row with a golden file generated on origin/main
   (`6d8034f`) with the same fixture. A second start must change nothing.
-- `tests/web/unit/web-runtime-steps.test.ts`: every `export function install*` of the server code is in a registry (a new engine
+- `tests/web/unit/migrations/web-runtime-steps.test.ts`: every `export function install*` of the server code is in a registry (a new engine
   without an entry fails), nothing else calls an engine, the order respects every guard and foreign key, each step runs once.
 - The esbuild metafile of the four Worker entry points, with every DDL string literal extracted by the TypeScript parser, gives the
   same multiset of hashes on main and on this branch (business 317, budget 8, generation 7, edge 0).

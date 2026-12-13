@@ -18,7 +18,7 @@ timeout, a reset or a 5xx is treated exactly as before (UNKNOWN, never retried, 
    Table and documentation read: `docs/PROVIDERS.md`, "Failure classes".
 2. **Why xAI refused C144's drafts is not proven.** Offline, a production-shaped request (24 history messages, memory, writers v8 / v8p /
    v8m, xAI and Gemini) is valid JSON, carries the same wire fields for every writer setting, has no lone surrogate and is below the 150,000
-   byte cap (`tests/web/unit/web-text-request-shape.test.ts`). The only candidate found in the code is that nothing guaranteed a well-formed
+   byte cap (`tests/web/unit/generation/web-text-request-shape.test.ts`). The only candidate found in the code is that nothing guaranteed a well-formed
    string: a lone UTF-16 surrogate in a player's text would be written as a `\udXXX` escape, which a strict parser can refuse with a 4xx.
    Every message and memory cut in the code is code-point safe, so the source of such a character would be the player's own input, which
    is checked for length and control characters only. Every wire message is now made well-formed (`wellFormedMessages`). **This is a

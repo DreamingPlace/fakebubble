@@ -44,7 +44,7 @@ A new optional document key `pairNotes` (`{id, a, b, text ≤ 200}`, ≤ 400, on
 关系与故事: the version bars above the content are gone. One 「版本」 button in the title row opens a panel over the page (draft number, the list with 恢复此版本, 从旧资料导入, 导出文件).
 
 ## Tests
-- `tests/web/unit/web-admin-59.test.ts` (sliding session, absolute / idle limits, the cast note: validation, view, merge, removal), appended tests in `tests/web/integration/web-cocreation-55.integration.test.ts` (per item, order, cursor, reason, permission, purge), `apps/player-web/tests/components/admin-59.test.ts` (interruptions, retry once, kept edits, restore overlay, sign-out).
+- `tests/web/unit/admin/web-admin-59.test.ts` (sliding session, absolute / idle limits, the cast note: validation, view, merge, removal), appended tests in `tests/web/integration/cocreation/web-cocreation-55.integration.test.ts` (per item, order, cursor, reason, permission, purge), `apps/player-web/tests/components/admin-59.test.ts` (interruptions, retry once, kept edits, restore overlay, sign-out).
 - `scripts/check-web-admin-59-browser.ts` (real browser, offline provider): the three failure kinds; restore after a reload; automatic save after re-auth; 100 changes in one save; scroll on 7 pages (with a 600 ms API delay); hidden → visible; 1/10 → 10/10; 整条标为已处理; 已处理 order; reason → pair note → both cast views; offline toggles and round-trip; one 版本 control.
 - Named exceptions to existing tests (each commented in place): `web-cocreation-55` (relation notes with a reason stay in 新 until the reason is handled), `web-cocreation.test.ts` (adopting 1 of 2 answers leaves the note in 新), `web-cocreation-http` (the detail has `itemCount` and `handledCount`).
 

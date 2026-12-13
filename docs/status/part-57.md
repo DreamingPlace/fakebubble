@@ -56,4 +56,4 @@ Both formats: CSV is UTF-8 with a BOM, CRLF, and a leading TAB on any cell that 
 - A browser may ask permission to save several files at once when a table is split.
 
 ## Tests
-`tests/web/unit/web-export-57.test.ts` (columns, every filter, the 50,000-row split, BOM, xlsx validity, permissions, the audit row, and a scan of every file of every export for ids, emails, nicknames, IP hashes and tokens) and `scripts/check-web-export-57-browser.ts` (the button of every page at its title row, the dialog, a real 50,010-message chat saved as two files, a delegated reader refused, the same scan on every saved file).
+`tests/web/unit/admin/web-export-57.test.ts` (columns, every filter, the 50,000-row split, BOM, xlsx validity, permissions, the audit row, and a scan of every file of every export for ids, emails, nicknames, IP hashes and tokens) and `scripts/check-web-export-57-browser.ts` (the button of every page at its title row, the dialog, a real 50,010-message chat saved as two files, a delegated reader refused, the same scan on every saved file).
