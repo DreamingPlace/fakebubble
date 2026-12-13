@@ -37,7 +37,7 @@ Claude / GPT columns list the models the owner's test key offers and are picked 
 ## Checks changed
 - tests/web/unit: web-speech-profile-37b (parsed column carries `byokModel: null`), web-byok-63, web-byok-text-64, web-byok-rehearsal-64, web-byok-models (renamed from web-byok-63-adapters), web-memes-37c1 (parse result now carries `byokModel: null`; the fixed 20-key assertion is replaced by the ordering rule).
 - tests/web/integration: web-byok-63, web-byok-rehearsal-64 and their worker fixtures.
-- apps/player-web/tests/components/byok-63.
+- apps/player-web/tests/components/player-chat/byok-63.
 - scripts/check-web-part-63-browser.ts (save with a fake provider, pick a model, chat, change model, delete key) and scripts/console-fixture-24b6.ts.
 - Assertions on `BYOK_TEST_KEY_VARS` and `REHEARSAL_COLUMN_KEYS` removed with the dead exports.
 - New: web-byok-points.integration (text 0, voice price, short on points), web-byok-removed (scan for removed names).

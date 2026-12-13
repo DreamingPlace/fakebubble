@@ -53,7 +53,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
   expanded rail still reads 「显示未上线」.
 - R7: the workbench tabs are two groups with a divider: 编辑 (身份与展示 · 欢迎内容 · 性格 · 经历 · 说话方式 · 说话档案 · 声音 · 其余设定)
   and 检查与上线 (预演 · 资料改动 · 发布 · 版本历史). Each character's last tab is remembered while the console is open (a reload starts at
-  身份与展示, so a fresh page is always the same). `tests/components/console-24b3.test.ts`: the two tab-list assertions carry the new order
+  身份与展示, so a fresh page is always the same). `tests/components/character-workbench/console-24b3.test.ts`: the two tab-list assertions carry the new order
   (with a comment saying why); no other assertion changed.
 
 ## Phase 3 — 说话档案 is the one place for how a character speaks (owner decision D1)
@@ -77,7 +77,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
   - The panel is no longer read-only while the form has unsaved edits (they are saved together); it is read-only without the right to edit.
 - 导出 shows and hides a row, so it carries the disclosure chevron like every other disclosure (Part 24b-7b's collapsible check).
 - Tests and checks changed, each with a comment saying why; what they assert about the saved draft is the same:
-  - `tests/components/speech-profile-37b.test.ts`: the panel tests read `apply`'s result instead of a save; one new test (edit in place,
+  - `tests/components/character-workbench/speech-profile-37b.test.ts`: the panel tests read `apply`'s result instead of a save; one new test (edit in place,
     「JOJO回」, a half-written sample refused); the full-situation refusal and 撤销 are asserted.
   - `check-web-profile-37b`: 移到 / 删除 behind 「⋯」, one 保存草稿; the draft is checked for the move, the removal and the card text, and a
     too-long card does not change the draft revision.
@@ -106,7 +106,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
   a published character moved into the danger area, above 放弃草稿 and 删除角色.
 - 版本历史 (W10): inside the workbench it is a plain section, not a fold that has to be opened first.
 - Tests and checks changed, each with a comment saying why:
-  - `tests/components/fields-24b7b.test.ts` (R10): empty 个人资料 has no rows and an adder; the four empty 边界 items are adders.
+  - `tests/components/admin-ui/fields-24b7b.test.ts` (R10): empty 个人资料 has no rows and an adder; the four empty 边界 items are adders.
   - `check-web-admin-24b7b` (R10): the key no editor owns is now `pets` (兴趣 has a box); empty 个人资料 shows its adder.
   - `scripts/check-web-admin-audit-browser.ts`: opening every fold no longer clicks a fold's summary twice (its `aria-expanded` changes on
     toggle, after the second loop had already read it, so the fold shut again); `scripts/admin-audit-rules.ts` skips what sits in a shut
@@ -148,7 +148,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
   - `check-web-owner-31`: the one 整理预演 bar is `.pw-tools > .pw-manage`.
   - `check-web-review-26b`, `console-24b6c-checks`, `check-web-admin-24b7b`: 审核对比 is opened on 模型与价格; 24b7b also toggles 看脚本
     by keyboard.
-  - `console-24b6c-checks`, `tests/components/preview-workbench.test.ts`: 「发送 1 条 · 2 次付费调用」.
+  - `console-24b6c-checks`, `tests/components/admin-preview/preview-workbench.test.ts`: 「发送 1 条 · 2 次付费调用」.
 
 ## Phase 6 — 关系与故事
 
@@ -166,7 +166,7 @@ No server change except read-only routes (`stats/spend-recent`, `cocreation/hand
   under the row; with 背景 up to a paragraph per group that made the table as tall as before).
 - 世界 already grows with the 10-line cap from phase 1 and scrolls inside past that.
 - Not touched: the cast import panel and 草稿记录 (cast-import-panel.ts, cast-draft-history.ts).
-- Tests and checks changed, each with a comment saying why: `tests/components/cast-24b2.test.ts` clicks 清除 (was 未设置);
+- Tests and checks changed, each with a comment saying why: `tests/components/cast/cast-24b2.test.ts` clicks 清除 (was 未设置);
   `check-web-console-24b6` (Part 24b-6 pinned a 400 px panel and 34 px cells, with the panel under the grid below that) allows a
   340 px panel and 28 px cells at 1280, where the owner's R14 keeps the panel beside the grid; 400 / 34 still hold at the wider sizes.
 

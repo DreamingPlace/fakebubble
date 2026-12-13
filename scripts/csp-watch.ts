@@ -10,7 +10,7 @@
  * blames the script that created the element. Nothing of ours is dropped. A refusal is ignored ONLY if ALL hold: the engine is WebKit;
  * directive `style-src-attr`, blocked "inline", empty sample; the target is a <select> element or the document; and the target has no `style`
  * attribute at that moment. The number ignored is printed per page; every other refusal fails the check, and so does a `style` attribute
- * written by our code (the unit test and the static scan in tests/components/inline-style-62.test.ts stay).
+ * written by our code (the unit test and the static scan in tests/components/player-appearance/inline-style-62.test.ts stay).
  *
  * NAMED EXCEPTION 3 (owner's decision, Part 62c): WebKit logs MORE "Refused to apply a stylesheet" console errors than it raises
  * securitypolicyviolation events (34 against 26 on a Mac). Pairing them cannot work, so a WebKit stylesheet refusal (the console text, or an event that
