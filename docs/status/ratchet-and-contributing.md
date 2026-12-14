@@ -8,7 +8,7 @@ the tools that stop it from growing that way again. It changes no application be
   below it fails too, so the baseline is lowered in the PR that earns the gain. Total size is not capped.
 - `.github/pull_request_template.md`: scope, checks changed, proof of no behaviour change, docs updated.
 - `CONTRIBUTING.md`: the working rules, the ratchet, and each non-negotiable next to the test that enforces it.
-- `tests/web/unit/log-fields.test.ts`: structured log events carry codes and counts only; keys that name ids, emails, nicknames, IP
+- `tests/web/unit/security/log-fields.test.ts`: structured log events carry codes and counts only; keys that name ids, emails, nicknames, IP
   hashes or message text fail, and a short reasoned allow-list covers keys that only look similar.
 
 ## Baseline (measured on `main`, re-seeded at 890face)

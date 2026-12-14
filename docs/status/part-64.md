@@ -35,9 +35,9 @@ Ledger: the rehearsal call table needs a price row and `held_micros > 0` (schema
 Nothing moved: `WRITER_V8_PROMPT_SHA256`, the v7/v8 policy hashes, `writerProtocolFingerprint`, `prompts/`, migrations, `expected-migrations`. `TextProviderId`, `TextGenerationResult.provider` and the rehearsal `Call.provider` widened by the two ids; `ModelRef` gained optional `keySource`.
 
 ## Tests
-- `tests/web/unit/web-byok-text-64.test.ts`: request/response shape per provider (fake fetch), usage split, hidden plan stripped and stored for both, error mapping (401, 402, credit-out, 429, 5xx, 529, 400), timeout → UNKNOWN never retried (exactly one send), malformed answers, no reservation / no key / unconfigured model sends nothing, key never in errors / logs / stage record (a provider that echoes the key included), BYOK-only (not in the player list), config var parsing, prices.
-- `tests/web/unit/web-byok-rehearsal-64.test.ts`: column only with the secret (Worker answer, probe fails closed, library, refusal), keys and labels.
-- `tests/web/integration/web-byok-rehearsal-64.integration.test.ts` (workerd): with the Claude test key the column appears, 旧 and 新 run through business → generation on that key (header only), nothing held or spent on any provider budget; GPT has no key → no column, start refused.
+- `tests/web/unit/byok/web-byok-text-64.test.ts`: request/response shape per provider (fake fetch), usage split, hidden plan stripped and stored for both, error mapping (401, 402, credit-out, 429, 5xx, 529, 400), timeout → UNKNOWN never retried (exactly one send), malformed answers, no reservation / no key / unconfigured model sends nothing, key never in errors / logs / stage record (a provider that echoes the key included), BYOK-only (not in the player list), config var parsing, prices.
+- `tests/web/unit/byok/web-byok-rehearsal-64.test.ts`: column only with the secret (Worker answer, probe fails closed, library, refusal), keys and labels.
+- `tests/web/integration/byok/web-byok-rehearsal-64.integration.test.ts` (workerd): with the Claude test key the column appears, 旧 and 新 run through business → generation on that key (header only), nothing held or spent on any provider budget; GPT has no key → no column, start refused.
 - No existing test was edited. `tests/web/fixtures/cloudflare-http-worker.ts` gained one additive, default-off flag (`fixtureRehearsal.byok`); `config/dead-exports-allowlist.json` one entry (`probeModelKeys`, reason inside).
 
 ## For Part 63 (merge notes)

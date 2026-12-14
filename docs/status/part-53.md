@@ -38,5 +38,5 @@ so routing the review to Flash reserves at Flash's price. No change was needed; 
 row (2 µUSD/unit) and not the Pro row (4).
 
 ## Tests
-`tests/web/integration/web-review-model-routing-53.integration.test.ts`: every admission shape (no model row and with a model
+`tests/web/integration/review/web-review-model-routing-53.integration.test.ts`: every admission shape (no model row and with a model
 row) with the switch on Flash and on Pro, an operation admitted before a switch keeps its reviewer, and the reservation price.

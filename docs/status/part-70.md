@@ -73,12 +73,12 @@ creates no reply, and is counted per hour as `batch_refused` / stage `batching`.
 
 A burst is one reply: the bubbles wait while a reply of the same player is busy, and a batch becomes one operation. Turn batching never
 cancels or supersedes a reply, so **no path of a 3–4 bubble burst ends a reply as failed or cancelled**; there is no "superseded" end to
-separate from a real failure (`tests/web/unit/web-turns-36.test.ts`: zero end rows, zero hour rows after a burst). The only cancel is
+separate from a real failure (`tests/web/unit/turns/web-turns-36.test.ts`: zero end rows, zero hour rows after a burst). The only cancel is
 the player's own (row 1, `outcome` cancelled, not counted in the failure rate). The hourly rate therefore needed no exclusion: every counted
 failure is a reply the player saw fail. A burst can only be affected if its batch is refused (bubbles `refused`, counted `batch_refused`,
 shown by the turn's existing refusal handling).
 
-## The hypotheses (`tests/web/unit/web-reply-failure-hypotheses-70.test.ts`, fake clock, production-shaped data)
+## The hypotheses (`tests/web/unit/turns/web-reply-failure-hypotheses-70.test.ts`, fake clock, production-shaped data)
 
 | | Can it make "every message in one conversation fails for hours"? | Recorded as |
 |---|---|---|
@@ -107,8 +107,8 @@ as before, so it now includes `TRIAL_EXPIRED` and `CHARACTER_DELETED` ends, as i
 
 ## Checks changed
 
-- `tests/web/unit/web-export-57.test.ts`: the header assertion `slice(-2)` (读到 / 目的) became `slice(-4, -2)` because the export gained two columns; a new assertion checks the last two. No expectation was weakened.
-- `tests/web/integration/web-system-admin-22b.integration.test.ts`: the 系统状态 view's key list gains `replyEnds`.
+- `tests/web/unit/admin/web-export-57.test.ts`: the header assertion `slice(-2)` (读到 / 目的) became `slice(-4, -2)` because the export gained two columns; a new assertion checks the last two. No expectation was weakened.
+- `tests/web/integration/admin/web-system-admin-22b.integration.test.ts`: the 系统状态 view's key list gains `replyEnds`.
 - Extended (assertions added): `web-character-deletion.integration.test.ts`, `web-cloudflare-retention.integration.test.ts` (ends recorded), `web-turns-36.test.ts` (two tests added: a burst ends nothing; a refused batch is counted as `batch_refused`), `web-system-admin-22b-http.integration.test.ts` (new route in the permission matrix), `system-pages-22b.test.ts` (new panels).
 
 ## Before / after (fake data)

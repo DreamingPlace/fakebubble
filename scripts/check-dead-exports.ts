@@ -1,6 +1,6 @@
 /**
  * Repeatable dead-code check (Part 22x, extended in Part 67). Run by `pnpm check` (`pnpm check:dead-exports`) and by
- * tests/web/unit/dead-exports.test.ts. It has three parts:
+ * tests/web/unit/platform/dead-exports.test.ts. It has three parts:
  *
  * 1. Dead exports (fails). A non-test module export (function, class, const, enum, interface, type alias or re-export, value or
  *    type) that nothing outside tests uses: no other non-test module imports it (a type-only import and an `import('./x.ts').T`

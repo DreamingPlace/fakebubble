@@ -22,5 +22,5 @@ The other 329 paths did not change. The complete move list is available with
 
 After applying that mapping, the recursive inventory matched exactly. TypeScript syntax trees agreed after
 normalizing path operands to their resolved targets: 426 relative static imports, 5 dynamic imports, 25 URL
-references and 2 directory joins. Direct `assert.*` call counts stayed at 4,207 in component tests and 18,958
+references and 2 directory joins. Direct `assert.*` call counts stayed at 4,207 in component tests and 18,959
 across the five roots. These are measurements of this change, not discovery limits.
