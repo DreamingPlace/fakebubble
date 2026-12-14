@@ -1,9 +1,4 @@
-import {
-  CAST_BODY_LIMIT,
-  CAST_LIMITS,
-  type CastDoc,
-  type CastIssue,
-} from '../../../../../../packages/contracts/web-cast.ts';
+import { CAST_LIMITS, type CastDoc, type CastIssue } from '../../../../../../packages/contracts/web-cast.ts';
 import type { CastAdminPermission } from '../../../../../../packages/contracts/web-admin-permissions.ts';
 import {
   castIssues,
@@ -29,7 +24,7 @@ import { consoleOrder } from '../ui/console-order.ts';
 import { castDiff, worldChanged } from './cast-version-diff.ts';
 import { castGrid, pairPanel, type GridState } from './cast-grid.ts';
 import { nameCard, seesPanel } from './cast-character.ts';
-import { ISSUE_LABEL, blankCharacter, changeCount, humanIssue, issueSentence, nameOf } from './cast-model.ts';
+import { blankCharacter, changeCount, humanIssue, issueSentence, nameOf } from './cast-model.ts';
 import { groupsPanel, storyPanel, worldPanel, type StoryState } from './cast-stories.ts';
 import { lock, svgNode, type CastCtx, type Region } from './cast-ui.ts';
 import { disclosureChevron } from '../ui/disclosure.ts';
