@@ -15,9 +15,10 @@ pnpm check:web:local-http
 pnpm check:web:restart
 ```
 
-The test stage of `pnpm check` and `pnpm test` is serial by default (also `WEB_TEST_JOBS=1`). For local experiments
-on macOS or Linux, `WEB_TEST_JOBS=4 pnpm check` or `WEB_TEST_JOBS=6 pnpm test` opts into file concurrency. Only a single
-digit from 1 to 6 is accepted. Run one command at a time, with no other suite, build or local server running.
+The test stage of `pnpm check` and `pnpm test` is serial by default (also `WEB_TEST_JOBS=1`). On the measured Mac,
+use `WEB_TEST_JOBS=4 caffeinate -i pnpm check` for a faster local check (about 20 minutes instead of 31). The same
+setting works with `pnpm test`. File concurrency requires POSIX process groups; only a single digit from 1 to 6
+is accepted. Run one command at a time, with no other suite, build or local server running.
 This setting does not control browser checks or change the deployment gate.
 
 Put `*.test.ts` at any depth in `tests/web/{unit,integration,e2e,load}` or `apps/player-web/tests/components`.
