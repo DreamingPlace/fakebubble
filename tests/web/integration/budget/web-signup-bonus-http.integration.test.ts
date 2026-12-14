@@ -13,16 +13,9 @@ type Mail = { to: string; purpose: string; kind: 'code' | 'registered'; code: st
 const client = (peer?: string): Client => ({ cookie: '', csrf: '', ...(peer ? { peer } : {}) });
 const a = (path: string) => `${API}/account${path}`;
 
-/** Real HTTP into workerd SQLite with SIGNUP_BONUS_ENABLED on (tests/web/fixtures/cloudflare-http-bonus-worker.ts). */
+/** Real HTTP into workerd SQLite with SIGNUP_BONUS_ENABLED on. */
 function setup(t: test.TestContext) {
-  const runtime = localRuntime(
-    t,
-    'tests/web/fixtures/cloudflare-http-bonus-worker.ts',
-    { STATE: 'WebHTTPBonusFixture' },
-    ['MEDIA'],
-    [],
-    ['enable_request_signal'],
-  );
+  const runtime = localRuntime(t, { fixture: 'http', publicFreeTier: true });
   const request = (path: string, actor: Client, body?: unknown) =>
     runtime.request(origin + path, {
       headers: {

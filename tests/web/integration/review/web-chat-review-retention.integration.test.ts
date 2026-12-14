@@ -11,15 +11,7 @@ type ReviewState = {
 const origin = 'https://fixture.invalid';
 const DAY = 24 * 60 * 60_000;
 
-const setup = (t: test.TestContext, on: boolean) =>
-  localRuntime(
-    t,
-    on
-      ? 'tests/web/fixtures/cloudflare-retention-review-worker.ts'
-      : 'tests/web/fixtures/cloudflare-retention-worker.ts',
-    { STATE: on ? 'WebRetentionReviewFixture' : 'WebRetentionFixture' },
-    ['MEDIA'],
-  );
+const setup = (t: test.TestContext, on: boolean) => localRuntime(t, { fixture: 'retention', chatReview: on });
 type Runtime = ReturnType<typeof setup>;
 
 /** A guest with one finished round whose text names the nickname, plus the player's review code, banner mark and 名片. */

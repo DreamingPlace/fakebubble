@@ -17,14 +17,7 @@ const a = (path: string) => `${API}/account${path}`;
 
 /** Real HTTP into workerd SQLite (same harness as the account tests); Turnstile uses a fake verifier, never the network. */
 function setup(t: test.TestContext) {
-  const runtime = localRuntime(
-    t,
-    'tests/web/fixtures/cloudflare-http-worker.ts',
-    { STATE: 'WebHTTPFixture' },
-    ['MEDIA'],
-    [],
-    ['enable_request_signal'],
-  );
+  const runtime = localRuntime(t, { fixture: 'http' });
   const request = (path: string, actor: Client, body?: unknown, headers: Record<string, string> = {}) =>
     runtime.request(origin + path, {
       headers: {

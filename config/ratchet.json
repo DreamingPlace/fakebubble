@@ -57,7 +57,7 @@
       "label": "A tests/web/fixtures/cloudflare-*-worker.ts file: extend an existing fixture.",
       "kind": "file-count",
       "pattern": "^tests/web/fixtures/cloudflare-[^/]*-worker\\.ts$",
-      "baseline": 39
+      "baseline": 32
     },
     {
       "id": "browser-scripts",
@@ -72,7 +72,7 @@
       "kind": "line-count",
       "exclude": "\\.md$|^config/ratchet\\.json$",
       "pattern": "Part [0-9]",
-      "baseline": 3778
+      "baseline": 3762
     },
     {
       "id": "named-exception-lines",
@@ -118,11 +118,6 @@
     }
   ],
   "raise": [
-    {
-      "metric": "worker-fixtures",
-      "to": 40,
-      "reason": "runtime-step registry golden test; folded into the fixture factory in cleanup P18"
-    },
     {
       "metric": "css-selectors-defined-twice",
       "to": 534,

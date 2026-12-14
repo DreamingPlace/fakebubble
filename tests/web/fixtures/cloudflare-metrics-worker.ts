@@ -1,13 +1,10 @@
+import { stateWorker, fixtureIdentity as identity } from './worker-fixture.ts';
 import type { DurableSQLStorage } from '../../../apps/server/cloudflare/store.ts';
 import { webMigrations, webR2Migrations } from '../../../workers/web-cloudflare/migrations.ts';
 import { WebDurableStore } from '../../../apps/server/cloudflare/web-store.ts';
 import { PrivateMediaObjects } from '../../../apps/server/cloudflare/media-objects.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
 
-const identity = {
-  instanceId: '00000000-0000-4000-8000-000000000001',
-  recoveryEpoch: '00000000-0000-4000-8000-000000000002',
-};
 const unavailable = async (): Promise<never> => {
   throw new Error('UNEXPECTED_MEDIA_IO');
 };
@@ -154,18 +151,4 @@ export class WebMetricsFixture {
     });
   }
 }
-export default {
-  fetch(
-    request: Request,
-    env: {
-      STATE: {
-        idFromName(name: string): unknown;
-        get(id: unknown): { fetch(request: Request): Promise<Response> };
-      };
-    },
-  ) {
-    return env.STATE.get(env.STATE.idFromName(new URL(request.url).searchParams.get('object') ?? 'metrics')).fetch(
-      request,
-    );
-  },
-};
+export default stateWorker('metrics', { allowObjectQuery: true });

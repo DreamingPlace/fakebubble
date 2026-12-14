@@ -7,9 +7,7 @@ type Inbox = { submissions: string[]; answers: number };
 const origin = 'https://fixture.invalid';
 
 test('player-data retention removes a purged player’s co-creation ideas and leaves a registered entitled player’s untouched', async (t) => {
-  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-retention-worker.ts', { STATE: 'WebRetentionFixture' }, [
-    'MEDIA',
-  ]);
+  const f = localRuntime(t, { fixture: 'retention' });
   await f.call('/assets');
   const guest = await f.call<Guest>('/bootstrap', {}),
     invited = await f.call<Guest>('/bootstrap', {});

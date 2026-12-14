@@ -11,14 +11,7 @@ const client = (): Client => ({ cookie: '', csrf: '' });
 
 /** Real HTTP into workerd SQLite, the same harness as the other Cloudflare HTTP tests. */
 function setup(t: test.TestContext) {
-  const runtime = localRuntime(
-    t,
-    'tests/web/fixtures/cloudflare-http-worker.ts',
-    { STATE: 'WebHTTPFixture' },
-    ['MEDIA'],
-    [],
-    ['enable_request_signal'],
-  );
+  const runtime = localRuntime(t, { fixture: 'http' });
   const request = (path: string, actor: Client, body?: unknown, headers: Record<string, string> = {}) =>
     runtime.request(origin + path, {
       headers: {

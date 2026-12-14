@@ -17,8 +17,7 @@ type State = {
   objects: { erased: boolean; size: number; type: string }[];
   due: number | null;
 };
-const setup = (t: test.TestContext) =>
-  localRuntime(t, 'tests/web/fixtures/cloudflare-retention-worker.ts', { STATE: 'WebRetentionFixture' }, ['MEDIA']);
+const setup = (t: test.TestContext) => localRuntime(t, { fixture: 'retention' });
 const origin = 'https://fixture.invalid';
 async function admit(f: ReturnType<typeof setup>, guest: Guest) {
   return f.call<{ operationId: string }>('/admit', {

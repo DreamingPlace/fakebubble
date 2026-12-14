@@ -3,44 +3,117 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { Miniflare } from 'miniflare';
+import { Miniflare, type MiniflareOptions } from 'miniflare';
 import { testModules } from './modules.ts';
+import type { PreviewMode } from '../web/fixtures/worker-fixture.ts';
 
-export function localRuntime(
-  t: TestContext,
+type WorkerArgs = [
   entry: string,
   objects: Record<string, string>,
-  buckets: string[] = [],
-  services: { binding: string; entry: string; entrypoint: string }[] = [],
-  flags: string[] = [],
-) {
-  const dir = mkdtempSync(join(tmpdir(), 'cf2-local-'));
+  buckets?: string[],
+  services?: { binding: string; entry: string; entrypoint: string }[],
+  flags?: string[],
+];
+
+type Fixture =
+  | { fixture: 'retention'; chatReview?: boolean }
+  | { fixture: 'http'; publicFreeTier?: boolean; chatReview?: boolean; preview?: PreviewMode };
+
+function fixtureBinding(options: Fixture) {
+  const chatReview = options.chatReview === true;
+  if (options.fixture === 'retention') return { chatReview };
+  return {
+    chatReview,
+    publicFreeTier: options.publicFreeTier === true,
+    ...(options.preview ? { preview: options.preview } : {}),
+  };
+}
+
+function fixtureArgs(options: Fixture): WorkerArgs {
+  if (options.fixture === 'retention')
+    return [
+      'tests/web/fixtures/cloudflare-retention-worker.ts',
+      { STATE: options.chatReview ? 'WebRetentionReviewFixture' : 'WebRetentionFixture' },
+      ['MEDIA'],
+    ];
+
+  const { publicFreeTier, chatReview, preview } = options;
+  const state = publicFreeTier
+    ? chatReview
+      ? 'WebHTTPAllFixture'
+      : 'WebHTTPBonusFixture'
+    : chatReview
+      ? 'WebHTTPReviewFixture'
+      : 'WebHTTPFixture';
+  const generation =
+    preview === 'rehearsal-byok'
+      ? 'tests/web/fixtures/cloudflare-generation-64-worker.ts'
+      : preview === 'rehearsal'
+        ? 'tests/web/fixtures/cloudflare-generation-40-worker.ts'
+        : 'tests/web/fixtures/cloudflare-generation-worker.ts';
+  return [
+    'tests/web/fixtures/cloudflare-http-worker.ts',
+    { STATE: state, ...(preview ? { PREVIEW_BUDGET: 'PreviewBudgetFixture' } : {}) },
+    ['MEDIA'],
+    preview ? [{ binding: 'GENERATION', entry: generation, entrypoint: 'SyntheticWebGenerationService' }] : [],
+    ['enable_request_signal'],
+  ];
+}
+
+export function offlineWorker(entry: string, flags: string[], onOutbound: () => void, body: string | null = null) {
+  return {
+    modules: testModules(entry),
+    modulesRoot: resolve('.'),
+    compatibilityDate: '2026-07-30',
+    compatibilityFlags: ['nodejs_compat', ...flags],
+    outboundService: () => {
+      onOutbound();
+      return new Response(body, { status: 403 });
+    },
+  };
+}
+
+/** Only a restart of this runtime reuses its store. Options include the bindings set after namespace discovery. */
+export function persistentRuntime(prefix: string, options: MiniflareOptions) {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  const config = { ...options, durableObjectsPersist: dir, r2Persist: join(dir, 'r2') };
+  let mf = new Miniflare(config);
+  return {
+    get mf() {
+      return mf;
+    },
+    async restart() {
+      await mf.dispose();
+      mf = new Miniflare(config);
+    },
+    async dispose() {
+      await mf.dispose();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+export function localRuntime(t: TestContext, ...args: WorkerArgs | [options: Fixture]) {
+  const [entry, objects, buckets = [], services = [], flags = []] = args.length === 1 ? fixtureArgs(args[0]) : args;
   const migrations = readdirSync('apps/server/migrations')
     .filter((f) => /^\d+.*\.sql$/.test(f))
     .sort()
     .map((name, i) => ({ version: i + 1, sql: readFileSync(join('apps/server/migrations', name), 'utf8') }));
   let externalRequests = 0;
+  const worker = (path: string) => offlineWorker(path, flags, () => externalRequests++, 'Forbidden');
   const options = {
-    modules: testModules(entry),
-    modulesRoot: resolve('.'),
-    compatibilityDate: '2026-07-30',
-    compatibilityFlags: ['nodejs_compat', ...flags],
+    ...worker(entry),
     durableObjects: Object.fromEntries(
       Object.entries(objects).map(([name, className]) => [name, { className, useSQLite: true }]),
     ),
-    durableObjectsPersist: dir,
     r2Buckets: buckets,
-    r2Persist: join(dir, 'r2'),
-    bindings: { MIGRATIONS: JSON.stringify(migrations) },
-    outboundService: () => {
-      externalRequests++;
-      return new Response('Forbidden', { status: 403 });
+    bindings: {
+      MIGRATIONS: JSON.stringify(migrations),
+      ...(args.length === 1 ? { FIXTURE: fixtureBinding(args[0]) } : {}),
     },
   };
   const config = services.length
     ? {
-        durableObjectsPersist: dir,
-        r2Persist: join(dir, 'r2'),
         workers: [
           {
             ...options,
@@ -49,27 +122,19 @@ export function localRuntime(
               services.map((s) => [s.binding, { name: s.binding, entrypoint: s.entrypoint }]),
             ),
           },
-          ...services.map((s) => ({
-            name: s.binding,
-            modules: testModules(s.entry),
-            modulesRoot: resolve('.'),
-            compatibilityDate: options.compatibilityDate,
-            compatibilityFlags: options.compatibilityFlags,
-            outboundService: options.outboundService,
-          })),
+          ...services.map((s) => ({ name: s.binding, ...worker(s.entry) })),
         ],
       }
     : options;
-  let mf = new Miniflare(config);
+  const runtime = persistentRuntime('cf2-local-', config);
   t.after(async () => {
-    await mf.dispose();
-    rmSync(dir, { recursive: true, force: true });
+    await runtime.dispose();
     assert.equal(externalRequests, 0);
   });
   return {
-    request: (url: string, init?: Parameters<Miniflare['dispatchFetch']>[1]) => mf.dispatchFetch(url, init),
+    request: (url: string, init?: Parameters<Miniflare['dispatchFetch']>[1]) => runtime.mf.dispatchFetch(url, init),
     async call<T>(path: string, body?: unknown, status = 200, bearer?: string): Promise<T> {
-      const response = await mf.dispatchFetch('http://localhost' + path, {
+      const response = await runtime.mf.dispatchFetch('http://localhost' + path, {
         ...(bearer ? { headers: { authorization: bearer } } : {}),
         ...(body === undefined ? {} : { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) }),
       });
@@ -77,9 +142,6 @@ export function localRuntime(
       assert.equal(response.status, status, bodyText);
       return JSON.parse(bodyText) as T;
     },
-    async restart() {
-      await mf.dispose();
-      mf = new Miniflare(config);
-    },
+    restart: runtime.restart,
   };
 }

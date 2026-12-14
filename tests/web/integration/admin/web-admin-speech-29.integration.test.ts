@@ -10,20 +10,7 @@ import { localRuntime } from '../../../cloudflare/runtime.ts';
  * enforces the send gate and the wire/usage checks) are real, workerd runs them, and only the Fish HTTP answer is faked.
  */
 function runtime(t: test.TestContext) {
-  return localRuntime(
-    t,
-    'tests/web/fixtures/cloudflare-http-speech-29-worker.ts',
-    { STATE: 'WebHTTPFixture', PREVIEW_BUDGET: 'PreviewBudgetFixture' },
-    ['MEDIA'],
-    [
-      {
-        binding: 'GENERATION',
-        entry: 'tests/web/fixtures/cloudflare-generation-worker.ts',
-        entrypoint: 'SyntheticWebGenerationService',
-      },
-    ],
-    ['enable_request_signal'],
-  );
+  return localRuntime(t, { fixture: 'http', preview: 'speech' });
 }
 async function admin(f: ReturnType<typeof runtime>) {
   const origin = 'https://fixture.invalid',

@@ -1,4 +1,5 @@
 // Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+import { stateWorker, fixtureAppConfig, type PreviewMode, type StoreFeatures } from './worker-fixture.ts';
 import { installWebRuntimeSteps } from '../../../apps/server/generation/web-runtime-steps.ts';
 import { WebCharacterPreviews } from '../../../apps/server/characters/web-character-preview.ts';
 import { legacySchema } from './legacy-schema.ts';
@@ -77,13 +78,6 @@ import { WebProviderOffline } from '../../../apps/server/generation/web-provider
 import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
 import { syntheticCharacterReview } from './character-review.ts';
 
-/** Part 29: a fixture worker module switches the admin speech path on (as business.ts builds it) before its objects are made. */
-export const fixtureSpeech = { on: false, direction: false };
-/** Part 40: a fixture module switches on what business.ts builds for 多轮预演: the judge, and the Grok / Gemini prices, bounds and ceiling. */
-export const fixtureRehearsal = {
-  on: false,
-  /** Part 64: the owner's Claude test key is set (a column appears). */ byok: false,
-};
 /** Real HTTP, SQL, R2 and Alarm with synthetic transports; these operator routes never ship. */
 export class WebHTTPFixture extends WebBusinessFixture {
   private app: WebProviderApplication;
@@ -103,6 +97,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
     ctx: { storage: DurableSQLStorage & AlarmStorage; waitUntil(task: Promise<void>): void },
     env: {
       MEDIA: PrivateBucket;
+      FIXTURE?: StoreFeatures & { preview?: PreviewMode };
       PREVIEW_BUDGET?: PreviewBudgetNamespace;
       GENERATION?: WebGenerationBinding & { stats(): Promise<string[]> };
     },
@@ -111,6 +106,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
     super(
       ctx,
       {
+        ...(env.FIXTURE ? { FIXTURE: env.FIXTURE } : {}),
         MEDIA: {
           put: (key, bytes, options) => env.MEDIA.put(key, bytes, options),
           get: async (key) => {
@@ -133,17 +129,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
     );
     this.waitUntil = (task) => ctx.waitUntil(task);
     this.durableStorage = ctx.storage as unknown as Parameters<typeof durableAlertState>[0];
-    this.appConfig = {
-      mode: 'provider-cloud',
-      origin: 'https://fixture.invalid',
-      cookieName: '__Host-fixture',
-      instanceId: this.store.instanceId,
-      recoveryEpoch: '00000000-0000-4000-8000-000000000002',
-      ipKey: Buffer.alloc(32, 1).toString('base64url'),
-      requestKey: Buffer.alloc(32, 2).toString('base64url'),
-      sealKey: Buffer.alloc(32, 3).toString('base64url'),
-      cursorKey: Buffer.alloc(32, 4).toString('base64url'),
-    };
+    this.appConfig = fixtureAppConfig(this.store.instanceId);
     this.adminMailer = {
       send: async (message) => {
         this.store.run('INSERT INTO cf_fixture_admin_mail VALUES (?,?)', message.id, JSON.stringify(message));
@@ -188,10 +174,11 @@ export class WebHTTPFixture extends WebBusinessFixture {
         },
       });
     }
-    if (fixtureRehearsal.on && previews && env.GENERATION) {
+    const mode = env.FIXTURE?.preview;
+    if ((mode === 'rehearsal' || mode === 'rehearsal-byok') && previews && env.GENERATION) {
       previews.useRehearsalJudge(webCloudJudge(env.GENERATION));
       Object.assign(this.store, { playerModelChoice: ['deepseek', 'gemini', 'xai'] });
-      if (fixtureRehearsal.byok)
+      if (mode === 'rehearsal-byok')
         Object.assign(this.store, {
           rehearsalTestModels: {
             anthropic: [
@@ -202,14 +189,14 @@ export class WebHTTPFixture extends WebBusinessFixture {
         });
       renewProviderPrices(this.store, this.clock.now());
     }
-    if (fixtureSpeech.on && env.PREVIEW_BUDGET && env.GENERATION) {
+    if ((mode === 'speech' || mode === 'direction') && env.PREVIEW_BUDGET && env.GENERATION) {
       // The production wiring: business object -> WebAdminSpeech -> webCloudSpeech(env.GENERATION) -> generation worker -> Fish.
       const budget = env.PREVIEW_BUDGET.get(env.PREVIEW_BUDGET.idFromName('budget'));
       this.app.characterAdmin.enableSpeech(
         new WebAdminSpeech(this.store, this.clock, webCloudSpeech(env.GENERATION), budget, 's2.1-pro'),
       );
       // Part 30: 按反馈重录 the way business.ts builds it: WebClipDirection over the generation Worker and the shared budget.
-      if (fixtureSpeech.direction)
+      if (mode === 'direction')
         this.app.characterAdmin.enableDirection(
           new WebClipDirection(this.store, this.clock, webCloudDirection(env.GENERATION), budget),
         );
@@ -829,16 +816,9 @@ export class WebHTTPFixture extends WebBusinessFixture {
     return this.http.fetch(new Request(request, { headers }), peer);
   }
 }
-export default {
-  fetch(
-    request: Request,
-    env: {
-      STATE: {
-        idFromName(name: string): unknown;
-        get(id: unknown): { fetch(request: Request): Promise<Response> };
-      };
-    },
-  ) {
-    return env.STATE.get(env.STATE.idFromName('http')).fetch(request);
-  },
-};
+
+// Preserve the Durable Object namespace names; their switches now come only from the instance binding.
+export class WebHTTPAllFixture extends WebHTTPFixture {}
+export class WebHTTPBonusFixture extends WebHTTPFixture {}
+export class WebHTTPReviewFixture extends WebHTTPFixture {}
+export default stateWorker('http');

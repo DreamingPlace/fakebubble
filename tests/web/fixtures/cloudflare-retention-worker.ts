@@ -19,7 +19,7 @@ export class WebRetentionFixture extends WebBusinessFixture {
   private readonly rawBucket: PrivateBucket;
   private readonly control: { mode: string; waiting: boolean; release?: () => void };
   private replay: (() => unknown) | undefined;
-  constructor(ctx: { storage: DurableSQLStorage }, env: { MEDIA: PrivateBucket }) {
+  constructor(ctx: { storage: DurableSQLStorage }, env: { MEDIA: PrivateBucket; FIXTURE?: { chatReview?: boolean } }) {
     const control: WebRetentionFixture['control'] = { mode: '', waiting: false };
     const hold = async () => {
       control.waiting = true;
@@ -29,6 +29,7 @@ export class WebRetentionFixture extends WebBusinessFixture {
       control.waiting = false;
     };
     super(ctx, {
+      ...(env.FIXTURE ? { FIXTURE: env.FIXTURE } : {}),
       MEDIA: {
         get: (key) => env.MEDIA.get(key),
         put: async (key, bytes, options) => {
@@ -477,4 +478,5 @@ export class WebRetentionFixture extends WebBusinessFixture {
     }
   }
 }
+export class WebRetentionReviewFixture extends WebRetentionFixture {}
 export { default } from './cloudflare-business-worker.ts';

@@ -15,14 +15,7 @@ const a = (path: string) => `${API}/account${path}`;
 
 /** Real HTTP into workerd SQLite; `on` picks the worker with CHAT_REVIEW_ENABLED on (otherwise the plain fixture). */
 function setup(t: test.TestContext, on: boolean) {
-  const runtime = localRuntime(
-    t,
-    on ? 'tests/web/fixtures/cloudflare-http-review-worker.ts' : 'tests/web/fixtures/cloudflare-http-worker.ts',
-    { STATE: on ? 'WebHTTPReviewFixture' : 'WebHTTPFixture' },
-    ['MEDIA'],
-    [],
-    ['enable_request_signal'],
-  );
+  const runtime = localRuntime(t, { fixture: 'http', chatReview: on });
   const request = (path: string, actor: Client, body?: unknown) =>
     runtime.request(origin + path, {
       headers: {

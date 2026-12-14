@@ -6,14 +6,7 @@ const API = '/api/web/provider',
   origin = 'https://fixture.invalid';
 
 function setup(t: test.TestContext) {
-  const runtime = localRuntime(
-    t,
-    'tests/web/fixtures/cloudflare-http-worker.ts',
-    { STATE: 'WebHTTPFixture' },
-    ['MEDIA'],
-    [],
-    ['enable_request_signal'],
-  );
+  const runtime = localRuntime(t, { fixture: 'http' });
   // Unauthenticated on purpose: the transport rate limit runs before routing, so only 429 vs not-429 matters.
   const post = async (path: string) => {
     const response = await runtime.request(origin + API + path, {

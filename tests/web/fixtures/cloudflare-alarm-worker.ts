@@ -1,3 +1,4 @@
+import { stateWorker } from './worker-fixture.ts';
 import { WebBusinessFixture } from './cloudflare-business-worker.ts';
 import type { DurableSQLStorage } from '../../../apps/server/cloudflare/store.ts';
 import type { AlarmStorage } from '../../../apps/server/cloudflare/queue-alarm.ts';
@@ -105,16 +106,4 @@ export class WebAlarmFixture extends WebBusinessFixture {
     return super.fetch(request);
   }
 }
-export default {
-  fetch(
-    request: Request,
-    env: {
-      STATE: {
-        idFromName(name: string): unknown;
-        get(id: unknown): { fetch(request: Request): Promise<Response> };
-      };
-    },
-  ) {
-    return env.STATE.get(env.STATE.idFromName('alarm')).fetch(request);
-  },
-};
+export default stateWorker('alarm');

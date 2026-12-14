@@ -14,14 +14,7 @@ const API = '/api/web/provider',
   origin = 'https://fixture.invalid';
 
 function setup(t: test.TestContext) {
-  const runtime = localRuntime(
-    t,
-    'tests/web/fixtures/cloudflare-http-worker.ts',
-    { STATE: 'WebHTTPFixture' },
-    ['MEDIA'],
-    [],
-    ['enable_request_signal'],
-  );
+  const runtime = localRuntime(t, { fixture: 'http' });
   const get = (path: string, headers: Record<string, string> = {}) =>
     runtime.request(origin + path, { headers: { ...headers, 'x-fixture-host': 'fixture.invalid' } });
   return { ...runtime, get, fixture: runtime.call };

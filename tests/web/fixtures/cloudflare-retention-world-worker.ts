@@ -1,4 +1,3 @@
-import { fixtureOptions } from './cloudflare-business-worker.ts';
 import { WebHTTPFixture } from './cloudflare-http-worker.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
 import { installWebByok } from '../../../apps/server/byok/web-byok-schema.ts';
@@ -8,12 +7,6 @@ import {
   durableRetentionMemory,
   type RetentionReport,
 } from '../../../apps/server/cloudflare/web-retention.ts';
-
-// Part 17g: the production switches that touch the purge are ALL on - SIGNUP_BONUS_ENABLED, CHAT_REVIEW_ENABLED and
-// PLAYER_MODEL_CHOICE_ENABLED - on top of the real-HTTP fixture, so one world holds a row in every feature table.
-fixtureOptions.publicFreeTier = true;
-fixtureOptions.chatReview = true;
-fixtureOptions.playerModelChoice = ['deepseek', 'gemini', 'xai'];
 
 /** Module-level on purpose: the base constructor builds the runner before any subclass field exists. */
 const speech = { fail: false };
@@ -37,6 +30,7 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
   ) {
     super(ctx, {
       ...env,
+      FIXTURE: { publicFreeTier: true, chatReview: true, playerModelChoice: ['deepseek', 'gemini', 'xai'] },
       MEDIA: {
         ...(env.MEDIA.delete ? { delete: (key: string) => env.MEDIA.delete!(key) } : {}),
         get: (key) => env.MEDIA.get(key),
