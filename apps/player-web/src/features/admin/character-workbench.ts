@@ -7,7 +7,6 @@ import type {
   CharacterDetail,
   CharacterProfile,
   DeletionStatus,
-  Material,
   PreviewJob,
 } from '../../services/character-admin-api.ts';
 import {
@@ -35,7 +34,6 @@ import { unsavedText } from './ui/unsaved.ts';
 import { editKeeper, keepWhileEditing, overlayEdits, restoreBar } from './ui/edit-keeper.ts';
 import { adminConnection, isInterrupted } from '../../services/admin-connection.ts';
 import { leaveDialog } from './ui/leave-dialog.ts';
-import { sentenceOf } from './ui/error-line.ts';
 import { formatRoute } from './shell/admin-router.ts';
 import {
   AdminFormError,

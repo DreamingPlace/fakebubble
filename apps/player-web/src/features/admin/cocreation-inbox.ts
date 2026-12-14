@@ -6,11 +6,9 @@
 import { dateTimeText } from './system-format.ts';
 import {
   COCREATION_FIELD_LABELS,
-  COCREATION_LIMITS,
   COCREATION_TARGET_FIELDS,
   cocreationCard,
   cocreationPrompt,
-  type CocreationTargetField,
 } from '../../../../../packages/contracts/cocreation-cards.ts';
 import { cocreationTheme } from '../../../../../packages/contracts/cocreation-wordings.ts';
 import {
@@ -47,7 +45,7 @@ import type { CharacterAdminClient, CharacterProfile } from '../../services/char
 import { characterAdminError } from './character-workbench.ts';
 import { disclosureButton, disclosureChevron, disclosureDetails } from './ui/disclosure.ts';
 import { h } from '../cocreation/h.ts';
-import { exactCount, hoverValue } from './ui/hover-value.ts';
+import { hoverValue } from './ui/hover-value.ts';
 import type { MakeExport } from './export/export-dialog.ts';
 import { fillStatus, pageHead } from './ui/page-head.ts';
 import { dot } from './cast/cast-ui.ts';

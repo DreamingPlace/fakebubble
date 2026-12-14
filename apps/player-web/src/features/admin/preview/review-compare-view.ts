@@ -1,7 +1,6 @@
 import {
   COMPARE_MARKS,
   COMPARE_MARK_LABELS,
-  COMPARE_SIDES,
   COMPARE_SIDE_LABELS,
   type CompareCaseResult,
   type CompareEstimate,

@@ -88,10 +88,6 @@ const lines = (text: string) =>
     .map((l) => l.trim())
     .filter(Boolean);
 const dollars = (value: number) => micros(value);
-const same = (a: Pick, b: Pick) =>
-  a.kind === b.kind &&
-  (a.kind !== 'set' || a.set === (b as typeof a).set) &&
-  (a.kind !== 'script' || a.id === (b as typeof a).id);
 
 const CELL_TEXT: Record<RehearsalCell['state'], string> = {
   pending: '等待',
