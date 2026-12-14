@@ -19,7 +19,11 @@ The test stage of `pnpm check` and `pnpm test` is serial by default (also `WEB_T
 use `WEB_TEST_JOBS=4 caffeinate -i pnpm check` for a faster local check (about 20 minutes instead of 31). The same
 setting works with `pnpm test`. File concurrency requires POSIX process groups; only a single digit from 1 to 6
 is accepted. Run one command at a time, with no other suite, build or local server running.
-This setting does not control browser checks or change the deployment gate.
+
+For the [DSH release gate](docs/DEPLOYMENT.md#放行顺序), run the full check with four Node jobs, then build
+the player, then run all browser checks with `--jobs 6 --rerun-alone`, WebKit and timing budgets enabled.
+Wait for each command to pass before starting the next. A failed four-job check stops the release; a serial
+pass cannot replace it. Isolated reruns apply only to browser checks. GitHub CI is unchanged.
 
 Put `*.test.ts` at any depth in `tests/web/{unit,integration,e2e,load}` or `apps/player-web/tests/components`.
 `scripts/run-web-tests.ts` prints both assignments and the reasons for exclusive execution in parallel mode.
