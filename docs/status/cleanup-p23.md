@@ -1,0 +1,121 @@
+# Opt-in Node test scheduling
+
+For local verification on the measured Mac, use **`WEB_TEST_JOBS=4 caffeinate -i pnpm check`**.
+The two four-job runs averaged 20:13, saving 10:28 (34.1%) per full check over the original serial run.
+Six jobs ran fastest once but saved only another 55 seconds (4.5% vs the first four-job run) for two more slots.
+Keep the default, CI and deployment gate serial. This recommendation does not change browser concurrency.
+
+## Inventory
+
+The existing 412 files contain 18,959 direct `assert.*` call expressions and four skip options. With
+`unit/platform/test-scheduling.test.ts` there are 413 files and 19,003 such calls. These are AST counts.
+Runtime totals below come from the actual runs, not from declarations or the older profile.
+
+| Root | Base | Concurrent | Exclusive | Now |
+| --- | ---: | ---: | ---: | ---: |
+| tests/web/unit | 168 | 95 | 74 | 169 |
+| tests/web/integration | 151 | 105 | 46 | 151 |
+| tests/web/e2e | 5 | 0 | 5 | 5 |
+| tests/web/load | 5 | 0 | 5 | 5 |
+| apps/player-web/tests/components | 83 | 73 | 10 | 83 |
+| Total | 412 | 273 | 140 | 413 |
+
+SHA-256 of sorted repository-relative paths, one LF per path, including the last:
+
+- Base: `e4c878402e82da07b170ff3bd2ffa0b4cdf9dde2bbf98ab8da14748d244fadc2`
+- Current: `b56fac9db48641734320ca902b655ce8a2aaa08388147525e9ed2b9a64e9586a`
+- Concurrent: `d5f56228502324632ed7a648a6c7a8b1622eb73ab8de1bee7ce83831ce974015`
+- Exclusive: `a0089b0748207dee51147493ff979bbacbd6b4d31a96f4088ec1de0eca718287`
+
+To print both complete inventories without executing tests, use the scheduler's discovery and classification functions
+from the repository root. The numbers above are observations, not limits or inputs to the scheduler.
+
+```sh
+node --input-type=module <<'JS'
+import { discover, schedule } from './scripts/run-web-tests.ts';
+const cwd = process.cwd();
+const { phases, reasons } = await schedule(cwd, discover(cwd, []), 4);
+for (const phase of phases)
+  for (const file of phase.files) console.log(phase.name, file, reasons.get(file) ?? '');
+JS
+```
+
+## Assignment and ownership
+
+- One recursive walk supplies sorted paths, including untracked tests. At the package entry point the Git index
+  also guards against missing tracked tests. Empty roots, symlinks, duplicates, gaps and contradictory assignments
+  are errors. Serial mode keeps one sorted run with process isolation and Node's spec reporter.
+- Parallel mode scans TypeScript imports, re-exports, literal dynamic imports and fixture entry paths. It follows
+  helper dependencies, caching module facts rather than an incomplete traversal of a cycle. A new feature directory,
+  computed import or unreviewed external module runs exclusively. Moved files are classified again. Review new
+  construction patterns: static analysis cannot infer arbitrary runtime paths or all effects behind an existing API.
+- The five E2E files and all five load files run exclusively. Load includes `web-do-cost-66`, `web-reply-load-54`,
+  `web-alarm-stuck-66`, `web-idle-66b` and `web-local-c`. The last and the E2E files start the local server as a
+  child. E2E `web-player-static-c` also replaces and restores `apps/player-web/dist`.
+- The six in-process HTTPS cases are data-lifecycle-http, opening-26a-flow, welcome-choice-24k2, share-45,
+  player-accounts-local and provider-server. All twelve shared-port cases stay on the existing 18491–18506 policy.
+  Even the three port-zero listeners (favicon, local-static-csp and player-build) run alone. An Origin in test
+  data alone is not a listener. Child processes, worker threads, direct SQLite imports in tests, writable filesystem
+  access (including prompt snapshot updates) and private player builds are conservatively isolated.
+- Of 79 Miniflare consumers, 57 are in the pool and 22 run alone. The shared runtime creates a unique temporary
+  directory, keeps its DO and R2 data across restart, awaits disposal and checks outbound attempts in teardown.
+  The shared topology also uses this lifecycle. Direct Miniflare construction, alarm/lease and requeue recovery
+  probes, KDF responsiveness, embedding waits, turn quiet windows, provider deadlines and elapsed-time measurements
+  run alone. Ordinary polling for completion is not a speed measurement. Monitor polling deadlines, SSE and
+  workerd restarts (especially cloudflare-http) under contention.
+- The pool is a single Node test run. Each exclusive file gets its own runner after the preceding process group
+  drains, so a surviving workerd cannot overlap the next group. POSIX signals stop scheduling and terminate only
+  the active group, with escalation for stuck descendants. A forced cleanup fails the run. No worker-ID locks,
+  injected ports, automatic retries, adjusted clocks or changed thresholds.
+- Node's [test summary events](https://nodejs.org/download/release/v24.19.0/docs/api/test.html#event-testsummary)
+  travel separately from assertion output. Each file must produce one nonempty summary. Counts are reconciled
+  with one cumulative summary per runner. A nonzero exit, cancellation, missing result or interrupted run fails.
+
+## Measurements (2026-12-14)
+
+One arm64 Mac, 18 logical CPUs, 64 GiB RAM, one checkout path, same frozen dependencies, Node 24.22.3,
+Corepack 0.36.0, pnpm 11.19.0. The scheduler's eight focused tests passed separately on Node 24.19.0 and
+24.22.3. A separate interruption probe terminated a runner with a live child and grandchild: nonzero exit,
+both descendants gone, no exclusive file started.
+
+Run `caffeinate -i pnpm check` sequentially. Use original main `7b93b41e` for A and implementation `08472b5c`
+for B–E. Unset `WEB_TEST_JOBS` for A and B; set it as listed for C–E. Times are seconds. Tests start at
+the package test command; serial execution has no separate concurrent or exclusive phase.
+
+| Run | Jobs | Full check | Tests | Pool | Exclusive | CPU | Max RSS (GiB) | Files | Passed / total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A original | unset | 1841.60 | 1830.47 | — | — | 41.1% | 2.444 | 412 | 2958 / 2962 |
+| B scheduler | unset | 1839.02 | 1827.64 | — | — | 41.4% | 2.449 | 413 | 2966 / 2970 |
+| C | 4 | 1212.04 | 1200.70 | 231.08 | 968.94 | 63.8% | 2.365 | 413 | 2966 / 2970 |
+| D | 6 | 1157.21 | 1145.88 | 175.14 | 970.04 | 68.3% | 2.441 | 413 | 2966 / 2970 |
+| E repeat | 4 | 1214.69 | 1203.36 | 231.06 | 971.62 | 63.6% | 2.448 | 413 | 2966 / 2970 |
+
+- CPU is (user + system) / wall, where 100% equals one core. RSS is the maximum reported by macOS
+  `/usr/bin/time -lp`, **not** a simultaneous sum of the process tree.
+- A temporary Node preload recorded only repository test file start/exit events in all five measurements.
+  Each discovered file started and ended once. Observed peaks: 1, 1, 4, 6, 4. No exclusive overlap, missing
+  result, failure, cancellation, port conflict or timing failure. Four skips in each run. No retry was needed.
+- Removing just the eight scheduler results leaves the same multiset of 2,962 runtime names and outcomes in
+  every run, including all nine long-chat passes. SHA-256 of sorted original names (UTF-8, LF after each name):
+  `927a52c06d3c6c76c0206289dd38cb9e1cca7317c678f3199a4cea5e17e4930f`.
+- An initial ad hoc inventory probe matched both share-45 files by basename. Only the integration file binds
+  HTTPS. Checking the listener calls instead confirmed the assignments; no test or scheduling change was needed.
+
+## Why the full check still takes about 20 minutes
+
+The exclusive phase alone took more than the 12–15 minute target. It accounted for 80% of C. Below are
+non-overlapping groups in classification order for C, using process entry-to-exit seconds. The difference
+from phase wall time includes runner startup, shutdown and scheduling. File names omit test suffixes.
+
+| Resource | Seconds | Main contributors (seconds) |
+| --- | ---: | --- |
+| Load | 375.67 | do-cost-66 223.19, reply-load-54 90.59, idle-66b 29.71, alarm-stuck-66 26.10, local-c 6.08 |
+| E2E | 40.98 | local-c 32.44, local-c-readonly 5.57, load-c 1.15, player-static-c 1.06, local-110-c 0.76 |
+| Six in-process HTTPS listeners | 8.00 | Fixed port shared across files |
+| Alarm and restart recovery | 171.30 | cloudflare-alarm 101.55, cloudflare-requeue-43 69.76 |
+| Other timers, measured waits and deadlines | 311.27 | stats-22c-http 95.15, reply-pipeline-54 46.59, cloudflare-production 35.19, reply-failure-hypotheses-70 35.15, turns-36 27.72 |
+| Remaining filesystem, process and runtime isolation | 51.58 | Includes private builds, direct SQLite and custom runtimes not counted above |
+| Runner overhead and gaps | 10.14 | Phase wall time minus file times |
+
+Increasing file concurrency does not accelerate this phase. The measurement does not justify changing
+test thresholds, fixture semantics, port policy or the deployment gate.

@@ -8,11 +8,17 @@
 
 1. 刷新 `origin/main`。确认本次发布的所有 PR 已合并，且每个合并提交都是 `origin/main` 的祖先。以该 main 提交建立干净检出，用 Node 24.19+（24.x）和 Corepack 安装锁定依赖。
 2. 运行 `node scripts/web-cloudflare-operator.ts expected-migrations`。将 inline、R2 两个完整的有序清单与已批准的基线逐项精确比对，包括版本和 SHA-256；不能只比较步数或最后版本。两套清单各 56 步，最后都是 131。**未经 owner 同意不得迁移**；不匹配就停，不用启动 business 来试探能否升级。
-3. 先运行完整的 `pnpm check`。通过后才运行 `pnpm web:player:build`；然后在有 WebKit 的 Mac 上运行不带筛选条件的 `pnpm check:web:all`。
+3. 先运行完整的 `pnpm check`（不设置 `WEB_TEST_JOBS`，测试文件串行执行）。通过后才运行 `pnpm web:player:build`；然后在有 WebKit 的 Mac 上运行不带筛选条件的 `pnpm check:web:all`。
 4. 在 staging 部署全部四个 Worker。对玩家入口、管理入口和公开 API 做 smoke 检查，并观察两分钟的 Worker 日志；出现异常或检查未通过，不进生产。
 5. 记录部署前的生产 business 版本。按 **budget → generation → business → smoke → edge** 发布；business 的 smoke 失败时不得继续发布 edge。edge 完成后再次 smoke，并持续观察日志、错误和启动情况。
 
 紧急情况下，只允许将 **business 回滚一次**到本次部署前记录的版本。回滚不是撤销迁移；若仍异常，停止操作并交由 owner 决定，不循环回滚或试跑迁移。
+
+## 测试文件并行：仅供本地评估
+
+`WEB_TEST_JOBS` 只影响 `pnpm test`，即 `pnpm check` 的最后一步。未设置或设为 `1` 时串行；在 Mac 或 Linux 上设为 `2` 至 `6` 时，先并行运行符合条件的文件，再逐个运行独占文件。两阶段不重叠，不分配新端口，不自动重跑。测试失败、取消或结果不完整均为失败。不要同时启动另一套检查、构建或本地服务。
+
+本机两次 4 路完整检查均约 20 分钟，比原串行节省约 10 分半。6 路只再节省约 55 秒，本地评估建议用 4 路。这与浏览器检查的 `--jobs` 无关。并行模式尚未获准用于发布，不替代第 3 步；是否采用由 owner 和 lead 在重复全量验证后决定。见[分组与测量计划](status/cleanup-p23.md)。
 
 ## 浏览器检查：并行与单独重跑
 

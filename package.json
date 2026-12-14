@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit && tsc -p apps/player-web/tsconfig.build.json --noEmit && tsc -p apps/player-web/tsconfig.tests.json",
-    "test": "node --test --test-concurrency=1 \"tests/web/unit/**/*.test.ts\" \"tests/web/integration/**/*.test.ts\" \"tests/web/e2e/**/*.test.ts\" \"tests/web/load/**/*.test.ts\" \"apps/player-web/tests/components/**/*.test.ts\"",
+    "test": "node scripts/run-web-tests.ts",
     "prompts:build": "node scripts/build-prompts.ts",
     "prompts:check": "node scripts/build-prompts.ts --check",
     "memes:build": "node scripts/build-memes.ts",
