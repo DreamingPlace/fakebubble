@@ -21,7 +21,6 @@ import {
   clearKnowledge,
   knowledgeOf,
   nextKnowledge,
-  ratingOf,
   removePerson,
   setKnowledge,
 } from './cast-model.ts';

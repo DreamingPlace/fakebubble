@@ -41,7 +41,7 @@ import { evalSetEditor } from './eval-set-editor.ts';
 import { listenBar } from './listen.ts';
 import { downloadText, exportName, runToCsv, runToJson } from './export.ts';
 import { previewPoller, type PollerHost } from './poller.ts';
-import { disclosureButton, disclosureDetails } from '../ui/disclosure.ts';
+import { disclosureButton } from '../ui/disclosure.ts';
 import { growBox } from '../ui/grow-box.ts';
 import { rehearsalView } from '../rehearsal/rehearsal-view.ts';
 import { STAGE_LABEL, isFinished, progressText, stageOf, type Stage } from './stage.ts';
@@ -537,7 +537,6 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     );
     send.refresh();
   };
-  const lock = paintAll;
   function paintSetPicker() {
     const keep = setPicker.value;
     setPicker.replaceChildren(h('option', { text: sets.length ? '不用评测集' : '尚无评测集', attrs: { value: '' } }));
@@ -1115,9 +1114,6 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     entry.bar.setAttribute('aria-valuenow', String(finished));
     entry.bar.style?.setProperty('--pw-p', `${total ? Math.round((finished / total) * 100) : 0}%`);
     entry.el.dataset.done = String(total > 0 && finished === total);
-  }
-  function runLinesOf(run: RunSummary): Line[] {
-    return (loaded.get(run.runId)?.previews ?? []).map(rowLine);
   }
   function paintRunLines(entry: RunEntry) {
     const wanted = entry.filter.value;

@@ -2,7 +2,6 @@ import type {
   BudgetTopUpResult,
   RenewPricesResult,
   SystemBudgetRow,
-  SystemPriceRow,
 } from '../../../../../packages/contracts/web-system.ts';
 import { BUDGET_TOPUP_LIMITS, type SystemIntegrity } from '../../../../../packages/contracts/web-system.ts';
 import type { StageLatencyDay, SystemStatusView } from '../../services/account-admin-api.ts';

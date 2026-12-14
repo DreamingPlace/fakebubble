@@ -8,7 +8,6 @@ import {
   type CastAliasAttitude,
   type CastAliasKind,
   type CastCharacter,
-  type CastText,
 } from '../../../../../../packages/contracts/web-cast.ts';
 import type { CastCompilePreviewResult } from '../../../services/cast-admin-api.ts';
 import { shortInput } from '../ui/grow-box.ts';

@@ -14,7 +14,6 @@ import { memesView } from './memes-view.ts';
 import { systemView } from './system-view.ts';
 import { costsView } from './costs-view.ts';
 import { modelsView } from './models-view.ts';
-import { dateTimeText } from './system-format.ts';
 import { inlineConfirm } from './ui/inline-confirm.ts';
 import { rolePicker } from './shell/role-picker.ts';
 import { wordmarkSvg } from '../brand/wordmark.ts';
