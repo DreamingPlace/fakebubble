@@ -11,20 +11,7 @@ import { localRuntime } from '../../../cloudflare/runtime.ts';
  * only. GPT has no test key here, so it has no column and cannot be started.
  */
 function setup(t: test.TestContext) {
-  const f = localRuntime(
-    t,
-    'tests/web/fixtures/cloudflare-rehearsal-64-worker.ts',
-    { STATE: 'WebHTTPFixture', PREVIEW_BUDGET: 'PreviewBudgetFixture' },
-    ['MEDIA'],
-    [
-      {
-        binding: 'GENERATION',
-        entry: 'tests/web/fixtures/cloudflare-generation-64-worker.ts',
-        entrypoint: 'SyntheticWebGenerationService',
-      },
-    ],
-    ['enable_request_signal'],
-  );
+  const f = localRuntime(t, { fixture: 'http', preview: 'rehearsal-byok' });
   const origin = 'https://fixture.invalid',
     base = '/api/web/provider/admin';
   let cookie = '',

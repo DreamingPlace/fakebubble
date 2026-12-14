@@ -15,14 +15,7 @@ const a = (path: string) => `${API}/account${path}`;
 
 /** Same real-HTTP fixture as web-signup-bonus-http.integration.test.ts (SIGNUP_BONUS_ENABLED on). */
 function setup(t: test.TestContext) {
-  const runtime = localRuntime(
-    t,
-    'tests/web/fixtures/cloudflare-http-bonus-worker.ts',
-    { STATE: 'WebHTTPBonusFixture' },
-    ['MEDIA'],
-    [],
-    ['enable_request_signal'],
-  );
+  const runtime = localRuntime(t, { fixture: 'http', publicFreeTier: true });
   const request = (path: string, actor: Client, body?: unknown) =>
     runtime.request(origin + path, {
       headers: {

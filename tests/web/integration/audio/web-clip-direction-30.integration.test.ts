@@ -11,20 +11,7 @@ import { localRuntime } from '../../../cloudflare/runtime.ts';
  * shared budget object real. workerd runs it all.
  */
 function runtime(t: test.TestContext) {
-  return localRuntime(
-    t,
-    'tests/web/fixtures/cloudflare-http-direction-30-worker.ts',
-    { STATE: 'WebHTTPFixture', PREVIEW_BUDGET: 'PreviewBudgetFixture' },
-    ['MEDIA'],
-    [
-      {
-        binding: 'GENERATION',
-        entry: 'tests/web/fixtures/cloudflare-generation-worker.ts',
-        entrypoint: 'SyntheticWebGenerationService',
-      },
-    ],
-    ['enable_request_signal'],
-  );
+  return localRuntime(t, { fixture: 'http', preview: 'direction' });
 }
 async function admin(f: ReturnType<typeof runtime>) {
   const origin = 'https://fixture.invalid',

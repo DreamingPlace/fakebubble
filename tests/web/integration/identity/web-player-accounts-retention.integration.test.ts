@@ -7,9 +7,7 @@ type State = { logins: number; challenges: number; cards: number };
 const origin = 'https://fixture.invalid';
 
 test('player-data retention removes a purged player’s login, challenges and nickname 名片 and leaves an entitled player’s untouched', async (t) => {
-  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-retention-worker.ts', { STATE: 'WebRetentionFixture' }, [
-    'MEDIA',
-  ]);
+  const f = localRuntime(t, { fixture: 'retention' });
   await f.call('/assets');
   const guest = await f.call<Guest>('/bootstrap', {}),
     invited = await f.call<Guest>('/bootstrap', {});

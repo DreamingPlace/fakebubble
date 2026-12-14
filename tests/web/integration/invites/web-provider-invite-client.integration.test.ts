@@ -7,14 +7,7 @@ import { ProviderInviteController } from '../../../../apps/player-web/src/sessio
 
 for (const loss of ['cookie-and-body', 'body-only', 'no-request'] as const) {
   test(`provider client recovers ${loss} with persistent HTTP/SQLite/R2, one entitlement`, async (t) => {
-    const runtime = localRuntime(
-      t,
-      'tests/web/fixtures/cloudflare-http-worker.ts',
-      { STATE: 'WebHTTPFixture' },
-      ['MEDIA'],
-      [],
-      ['enable_request_signal'],
-    );
+    const runtime = localRuntime(t, { fixture: 'http' });
     const origin = 'https://fixture.invalid',
       base = '/api/web/provider';
     const grant = await runtime.call<{ token: string }>('/fixture/grant');

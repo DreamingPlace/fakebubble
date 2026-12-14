@@ -18,14 +18,7 @@ const a = (path: string) => `${API}/account${path}`;
  * trial_character_id); signing up still gives the bonus for any character; 重新上线 resumes the trial. Real HTTP, workerd SQLite.
  */
 function setup(t: test.TestContext) {
-  const runtime = localRuntime(
-    t,
-    'tests/web/fixtures/cloudflare-http-bonus-worker.ts',
-    { STATE: 'WebHTTPBonusFixture' },
-    ['MEDIA'],
-    [],
-    ['enable_request_signal'],
-  );
+  const runtime = localRuntime(t, { fixture: 'http', publicFreeTier: true });
   const request = (path: string, actor: Client, body?: unknown) =>
     runtime.request(origin + path, {
       headers: {

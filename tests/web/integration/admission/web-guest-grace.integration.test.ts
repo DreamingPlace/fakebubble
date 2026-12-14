@@ -14,9 +14,7 @@ const GRACE = 7 * DAY;
  * old timing, and admission never changes (no new reply once the trial ended, grace or not).
  */
 test('guest purge time is expires_at + 7 days with the grace flag, and expires_at without it', async (t) => {
-  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-retention-worker.ts', { STATE: 'WebRetentionFixture' }, [
-    'MEDIA',
-  ]);
+  const f = localRuntime(t, { fixture: 'retention' });
   await f.call('/assets');
   const ipHash = 'a'.repeat(64);
   const chat = async (requestId: string) => {

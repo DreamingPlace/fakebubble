@@ -19,14 +19,7 @@ const client = (peer?: string): Client => ({ cookie: '', csrf: '', ...(peer ? { 
 const a = (path: string) => `${API}/account${path}`;
 
 function setup(t: test.TestContext) {
-  const runtime = localRuntime(
-    t,
-    'tests/web/fixtures/cloudflare-http-all-worker.ts',
-    { STATE: 'WebHTTPAllFixture' },
-    ['MEDIA'],
-    [],
-    ['enable_request_signal'],
-  );
+  const runtime = localRuntime(t, { fixture: 'http', publicFreeTier: true, chatReview: true });
   let tokens = 0;
   const request = (path: string, actor: Client, body?: unknown, turnstile?: string) =>
     runtime.request(origin + path, {

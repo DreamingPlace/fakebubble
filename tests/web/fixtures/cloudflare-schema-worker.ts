@@ -1,13 +1,9 @@
+import { stateWorker, fixtureIdentity as identity } from './worker-fixture.ts';
 import type { DurableSQLStorage } from '../../../apps/server/cloudflare/store.ts';
 import { webMigrations, webR2Migrations } from '../../../workers/web-cloudflare/migrations.ts';
 import { WebDurableStore } from '../../../apps/server/cloudflare/web-store.ts';
 import { PrivateMediaObjects } from '../../../apps/server/cloudflare/media-objects.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
-
-const identity = {
-  instanceId: '00000000-0000-4000-8000-000000000001',
-  recoveryEpoch: '00000000-0000-4000-8000-000000000002',
-};
 
 export class WebSchemaFixture {
   private readonly storage: DurableSQLStorage;
@@ -137,18 +133,4 @@ export class WebSchemaFixture {
     }
   }
 }
-export default {
-  fetch(
-    request: Request,
-    env: {
-      STATE: {
-        idFromName(name: string): unknown;
-        get(id: unknown): { fetch(request: Request): Promise<Response> };
-      };
-    },
-  ) {
-    return env.STATE.get(env.STATE.idFromName(new URL(request.url).searchParams.get('object') ?? 'schema')).fetch(
-      request,
-    );
-  },
-};
+export default stateWorker('schema', { allowObjectQuery: true });

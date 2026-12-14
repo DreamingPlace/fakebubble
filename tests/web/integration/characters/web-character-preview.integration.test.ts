@@ -5,23 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { localRuntime } from '../../../cloudflare/runtime.ts';
 
 test('native HTTP + Alarm + isolated generation RPC + separate budget DO: durable preview, known draft recovery and publication', async (t) => {
-  const f = localRuntime(
-    t,
-    'tests/web/fixtures/cloudflare-http-worker.ts',
-    {
-      STATE: 'WebHTTPFixture',
-      PREVIEW_BUDGET: 'PreviewBudgetFixture',
-    },
-    ['MEDIA'],
-    [
-      {
-        binding: 'GENERATION',
-        entry: 'tests/web/fixtures/cloudflare-generation-worker.ts',
-        entrypoint: 'SyntheticWebGenerationService',
-      },
-    ],
-    ['enable_request_signal'],
-  );
+  const f = localRuntime(t, { fixture: 'http', preview: 'basic' });
   const origin = 'https://fixture.invalid',
     base = '/api/web/provider/admin/characters';
   let cookie = '',

@@ -9,14 +9,7 @@ type Client = { cookie: string; csrf: string };
 const client = (): Client => ({ cookie: '', csrf: '' });
 
 function setup(t: test.TestContext) {
-  const runtime = localRuntime(
-    t,
-    'tests/web/fixtures/cloudflare-http-worker.ts',
-    { STATE: 'WebHTTPFixture' },
-    ['MEDIA'],
-    [],
-    ['enable_request_signal'],
-  );
+  const runtime = localRuntime(t, { fixture: 'http' });
   const request = (path: string, actor: Client, body?: unknown) =>
     runtime.request(origin + path, {
       headers: {

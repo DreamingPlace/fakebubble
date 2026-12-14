@@ -1,20 +1,14 @@
+import { stateWorker, fixtureAppConfig } from './worker-fixture.ts';
 import type { DurableSQLStorage } from '../../../apps/server/cloudflare/store.ts';
-import { WebDurableStore } from '../../../apps/server/cloudflare/web-store.ts';
+import type { WebDurableStore } from '../../../apps/server/cloudflare/web-store.ts';
 import { PrivateMediaObjects, type PrivateBucket } from '../../../apps/server/cloudflare/media-objects.ts';
-import { webR2Migrations } from '../../../workers/web-cloudflare/migrations.ts';
-import { configureWebProvider } from '../../../apps/server/generation/web-provider-configuration.ts';
+import { fixtureStore, seedFixture } from './cloudflare-business-worker.ts';
 import { WebProviderApplication } from '../../../apps/server/generation/web-provider-application.ts';
 import { WebCharacterPreviews } from '../../../apps/server/characters/web-character-preview.ts';
 import { WebAdminSpeech } from '../../../apps/server/characters/web-admin-speech.ts';
 import { installWebRuntimeSteps } from '../../../apps/server/generation/web-runtime-steps.ts';
-import { syntheticSelection } from './provider-selection.ts';
 
 type Rows = Record<string, unknown>[];
-const identity = {
-  instanceId: '00000000-0000-4000-8000-000000000001',
-  recoveryEpoch: '00000000-0000-4000-8000-000000000002',
-};
-const key = (n: number) => Buffer.alloc(32, n).toString('base64url');
 
 /**
  * A business object's database in the Cloudflare runtime (workerd SQLite), started the way the business object starts: the
@@ -43,28 +37,6 @@ export class WebRuntimeStepsFixture {
       .filter((row) => row.type === 'table')
       .map((row) => String(row.name));
   }
-  private store() {
-    const media = new PrivateMediaObjects(this.bucket);
-    return new WebDurableStore(this.storage, webR2Migrations, {
-      ...identity,
-      keys: { ipKey: Buffer.alloc(32, 1), requestKey: Buffer.alloc(32, 2) },
-      providerAudio: media,
-    });
-  }
-  private seed(store: WebDurableStore, now: number) {
-    if (store.get('SELECT 1 FROM character_templates')) return;
-    store.transaction(() => {
-      const selected = syntheticSelection();
-      for (const item of selected)
-        store.run(
-          'INSERT INTO character_templates VALUES (?,?,?)',
-          item.characterId,
-          item.personaVersion,
-          JSON.stringify(item.template),
-        );
-      configureWebProvider(store, selected, now);
-    });
-  }
   /** The business start: the application, then the preview and admin-speech services the object builds next. */
   private start(store: WebDurableStore, now: number, byok: boolean) {
     const clock = { now: () => now };
@@ -72,17 +44,7 @@ export class WebRuntimeStepsFixture {
     const app = new WebProviderApplication(
       store,
       clock,
-      {
-        mode: 'provider-cloud',
-        origin: 'https://fixture.invalid',
-        cookieName: '__Host-fixture',
-        instanceId: identity.instanceId,
-        recoveryEpoch: identity.recoveryEpoch,
-        ipKey: key(1),
-        requestKey: key(2),
-        sealKey: key(3),
-        cursorKey: key(4),
-      },
+      fixtureAppConfig(store.instanceId),
       undefined,
       byok
         ? {
@@ -139,8 +101,8 @@ export class WebRuntimeStepsFixture {
       return Response.json({ restored: this.tables().length });
     }
     if (url.pathname === '/start') {
-      const store = this.store();
-      this.seed(store, now);
+      const store = fixtureStore(this.storage, new PrivateMediaObjects(this.bucket));
+      seedFixture(store, { now: () => now });
       this.start(store, now, url.searchParams.get('byok') === 'on');
       const first = { schema: this.schema(), markers: this.markers() };
       // A second start on the database the first one made: every digest check runs again and nothing may change.
@@ -150,18 +112,4 @@ export class WebRuntimeStepsFixture {
     return new Response(null, { status: 404 });
   }
 }
-export default {
-  fetch(
-    request: Request,
-    env: {
-      STATE: {
-        idFromName(name: string): unknown;
-        get(id: unknown): { fetch(request: Request): Promise<Response> };
-      };
-    },
-  ) {
-    return env.STATE.get(env.STATE.idFromName(new URL(request.url).searchParams.get('object') ?? 'steps')).fetch(
-      request,
-    );
-  },
-};
+export default stateWorker('steps', { allowObjectQuery: true });

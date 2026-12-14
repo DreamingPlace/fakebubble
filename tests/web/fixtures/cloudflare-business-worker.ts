@@ -1,3 +1,4 @@
+import { stateWorker, fixtureIdentity, type StoreFeatures } from './worker-fixture.ts';
 import type { WebAttemptBudget } from '../../../apps/server/budget/web-provider-budget-contract.ts';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { legacySchema, resumeLegacySchema } from './legacy-schema.ts';
@@ -32,23 +33,39 @@ import type { Clock } from '../../../packages/contracts/index.ts';
 const origin = 'https://fixture.invalid',
   fixedClock = { now: () => 1_800_000_000_000 };
 const requestKey = Buffer.alloc(32, 2);
-const identityConfig = {
-  instanceId: '00000000-0000-4000-8000-000000000001',
-  recoveryEpoch: '00000000-0000-4000-8000-000000000002',
-  keys: { ipKey: Buffer.alloc(32, 1), requestKey },
-};
+export function fixtureStore(storage: DurableSQLStorage, media?: PrivateMediaObjects, features: StoreFeatures = {}) {
+  return new WebDurableStore(storage, media ? webR2Migrations : webMigrations, {
+    ...fixtureIdentity,
+    keys: { ipKey: Buffer.alloc(32, 1), requestKey },
+    ...(media ? { providerAudio: media } : {}),
+    ...(features.publicFreeTier ? { publicFreeTier: true } : {}),
+    ...(features.chatReview ? { chatReview: true } : {}),
+    ...(features.playerModelChoice ? { playerModelChoice: features.playerModelChoice } : {}),
+  });
+}
 
-/** Offline workerd fixture only. The testing routes and fixed keys are never a deployment entry. */
-/** Part 17b: a fixture worker module may switch the free tier (5-reply trial + signup bonus) on before its objects are built. */
-export const fixtureOptions: {
-  publicFreeTier: boolean;
-  chatReview: boolean;
-  /** Part 17g: PLAYER_MODEL_CHOICE_ENABLED with these models; absent = off. */
-  playerModelChoice?: readonly ('deepseek' | 'gemini' | 'xai')[];
-} = { publicFreeTier: false, chatReview: false };
+/** A fresh database gets its templates and provider configuration in the same transaction as any local extras. */
+export function seedFixture(
+  store: WebDurableStore,
+  clock: Clock,
+  extra?: (selected: ReturnType<typeof syntheticSelection>) => void,
+) {
+  if (store.get('SELECT 1 FROM character_templates')) return;
+  store.transaction(() => {
+    const selected = syntheticSelection();
+    for (const item of selected)
+      store.run(
+        'INSERT INTO character_templates VALUES (?,?,?)',
+        item.characterId,
+        item.personaVersion,
+        JSON.stringify(item.template),
+      );
+    configureWebProvider(store, selected, clock.now());
+    extra?.(selected);
+  });
+}
 /** Part 22c: a real-HTTP test moves the UTC clock of the whole object forward by whole days (/fixture/stats/clock). */
 export const fixtureClock = { skewMs: 0 };
-// Part 19: likewise for CHAT_REVIEW_ENABLED (pseudonymous transcript review and the anonymous archive).
 
 export class WebBusinessFixture {
   protected readonly store: WebDurableStore;
@@ -59,7 +76,11 @@ export class WebBusinessFixture {
   private readonly admission: WebAdmission;
   private fault: { mode: string; principalId?: string } | null = null;
   private readonly bucket: PrivateBucket | undefined;
-  constructor(ctx: { storage: DurableSQLStorage }, env?: { MEDIA?: PrivateBucket }, clock: Clock = fixedClock) {
+  constructor(
+    ctx: { storage: DurableSQLStorage },
+    env?: { MEDIA?: PrivateBucket; FIXTURE?: StoreFeatures },
+    clock: Clock = fixedClock,
+  ) {
     this.clock = clock;
     this.bucket = env?.MEDIA;
     const media = this.bucket
@@ -101,38 +122,22 @@ export class WebBusinessFixture {
           },
         })
       : undefined;
-    this.store = new WebDurableStore(ctx.storage, media ? webR2Migrations : webMigrations, {
-      ...identityConfig,
-      ...(media ? { providerAudio: media } : {}),
-      ...(fixtureOptions.publicFreeTier ? { publicFreeTier: true } : {}),
-      ...(fixtureOptions.chatReview ? { chatReview: true } : {}),
-      ...(fixtureOptions.playerModelChoice ? { playerModelChoice: fixtureOptions.playerModelChoice } : {}),
-    });
+    this.store = fixtureStore(ctx.storage, media, env?.FIXTURE);
     // A restarted object of a database that legacySchema() made pre-125 reads as 124 again (a fresh database is untouched).
     resumeLegacySchema(this.store);
-    if (!this.store.get('SELECT 1 FROM character_templates'))
-      this.store.transaction(() => {
-        const selected = syntheticSelection();
+    seedFixture(this.store, clock, (selected) => {
+      const ledger = new WebProviderOffline(this.store, clock);
+      if (!media)
         for (const item of selected)
-          this.store.run(
-            'INSERT INTO character_templates VALUES (?,?,?)',
-            item.characterId,
-            item.personaVersion,
-            JSON.stringify(item.template),
-          );
-        configureWebProvider(this.store, selected, clock.now());
-        const ledger = new WebProviderOffline(this.store, clock);
-        if (!media)
-          for (const item of selected)
-            ledger.registerApprovedFooter({
-              characterId: item.characterId,
-              voiceVersion: item.voice.voiceVersion,
-              body: SYNTHETIC_TRIAL_FOOTER,
-              wav: syntheticTone(),
-              approved: true,
-            });
-        this.store.run('CREATE TABLE cf_fixture_calls(provider TEXT PRIMARY KEY,n INTEGER NOT NULL)');
-      });
+          ledger.registerApprovedFooter({
+            characterId: item.characterId,
+            voiceVersion: item.voice.voiceVersion,
+            body: SYNTHETIC_TRIAL_FOOTER,
+            wav: syntheticTone(),
+            approved: true,
+          });
+      this.store.run('CREATE TABLE cf_fixture_calls(provider TEXT PRIMARY KEY,n INTEGER NOT NULL)');
+    });
     this.identity = new WebIdentity(this.store, {
       origin,
       cookieName: '__Host-fixture',
@@ -378,16 +383,4 @@ export class WebBusinessFixture {
     }
   }
 }
-export default {
-  fetch(
-    request: Request,
-    env: {
-      STATE: {
-        idFromName(name: string): unknown;
-        get(id: unknown): { fetch(request: Request): Promise<Response> };
-      };
-    },
-  ) {
-    return env.STATE.get(env.STATE.idFromName('business')).fetch(request);
-  },
-};
+export default stateWorker('business');

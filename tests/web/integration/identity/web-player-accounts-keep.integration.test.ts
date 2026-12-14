@@ -14,9 +14,7 @@ const DAY = 24 * 60 * 60_000;
  * 180 idle days purge through the audited path, and an entitlement still applies after the trial.
  */
 test('a signed-up guest keeps its data after the trial, is purged after 180 idle days, and a guest without a login purges as before', async (t) => {
-  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-retention-worker.ts', { STATE: 'WebRetentionFixture' }, [
-    'MEDIA',
-  ]);
+  const f = localRuntime(t, { fixture: 'retention' });
   await f.call('/assets');
   const ipHash = 'a'.repeat(64);
   const chat = async () => {
@@ -84,9 +82,7 @@ test('a signed-up guest keeps its data after the trial, is purged after 180 idle
 });
 
 test('a guest who signed up but never chatted is purged after 180 idle days and not before', async (t) => {
-  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-retention-worker.ts', { STATE: 'WebRetentionFixture' }, [
-    'MEDIA',
-  ]);
+  const f = localRuntime(t, { fixture: 'retention' });
   const idle = await f.call<Guest>('/bootstrap', {});
   await f.call('/retention/seed-logins', { ...idle, lastSeenAgoMs: 100 * DAY });
   assert.deepEqual(await f.call('/retention/sweep'), { processed: 0, failed: 0, error: null });
@@ -97,9 +93,7 @@ test('a guest who signed up but never chatted is purged after 180 idle days and 
 });
 
 test('a signed-up guest holding an entitlement after the trial ended is live again, and is then kept like any registered player', async (t) => {
-  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-retention-worker.ts', { STATE: 'WebRetentionFixture' }, [
-    'MEDIA',
-  ]);
+  const f = localRuntime(t, { fixture: 'retention' });
   await f.call('/assets');
   const ipHash = 'a'.repeat(64);
   const guest = await f.call<Guest>('/bootstrap', {});

@@ -15,14 +15,7 @@ const a = (path: string) => `${API}/account${path}`;
 
 /** Real HTTP into workerd SQLite with the production switches on: bonus + review (worker) and the rest via /fixture/players. */
 function setup(t: test.TestContext) {
-  const runtime = localRuntime(
-    t,
-    'tests/web/fixtures/cloudflare-http-all-worker.ts',
-    { STATE: 'WebHTTPAllFixture' },
-    ['MEDIA'],
-    [],
-    ['enable_request_signal'],
-  );
+  const runtime = localRuntime(t, { fixture: 'http', publicFreeTier: true, chatReview: true });
   let tokens = 0;
   const request = (path: string, actor: Client, body?: unknown, turnstile?: string) =>
     runtime.request(origin + path, {

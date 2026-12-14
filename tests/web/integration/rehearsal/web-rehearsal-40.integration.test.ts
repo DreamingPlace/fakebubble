@@ -10,20 +10,7 @@ import { localRuntime } from '../../../cloudflare/runtime.ts';
  * waiting cannot lift fails that column at once with its code.
  */
 function setup(t: test.TestContext) {
-  const f = localRuntime(
-    t,
-    'tests/web/fixtures/cloudflare-rehearsal-40-worker.ts',
-    { STATE: 'WebHTTPFixture', PREVIEW_BUDGET: 'PreviewBudgetFixture' },
-    ['MEDIA'],
-    [
-      {
-        binding: 'GENERATION',
-        entry: 'tests/web/fixtures/cloudflare-generation-40-worker.ts',
-        entrypoint: 'SyntheticWebGenerationService',
-      },
-    ],
-    ['enable_request_signal'],
-  );
+  const f = localRuntime(t, { fixture: 'http', preview: 'rehearsal' });
   const origin = 'https://fixture.invalid',
     base = '/api/web/provider/admin';
   let cookie = '',

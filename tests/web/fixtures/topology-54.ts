@@ -1,12 +1,9 @@
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { Miniflare } from 'miniflare';
-import { testModules } from '../../cloudflare/modules.ts';
+import type { Miniflare } from 'miniflare';
+import { offlineWorker, persistentRuntime } from '../../cloudflare/runtime.ts';
 import { syntheticSelection } from './provider-selection.ts';
 import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
 import { WEB_PROVIDER_WELCOME } from '../../../config/web-v1.ts';
@@ -69,14 +66,26 @@ export interface GenerationStats {
   /** Calls the business object made to generation for replies (runText + runSpeech). */
   roundTrips: number;
 }
-export async function topology54(
-  t: TestContext,
-  entry = 'tests/web/fixtures/cloudflare-generation-54-worker.ts',
-  env: Record<string, string> = {},
-  /** Part 66: the measurement fixtures (counting budget / business entries); the default is the Part 54 graph. */
-  entries: { business?: string; budget?: string } = {},
-) {
-  const root = mkdtempSync(join(tmpdir(), 'web-54-'));
+type TopologyOptions = {
+  logs: string[] | undefined;
+  onOutbound: () => void;
+} & (
+  | { kind: 'production'; retentionInspector: boolean; unlimitedProduction: boolean }
+  | { kind: 'upgrade' }
+  | { kind: 'measurement'; generation: string; business?: string; budget?: string; env: Record<string, string> }
+);
+
+export function productionTopology(config: TopologyOptions) {
+  const { logs } = config;
+  const measurement = config.kind === 'measurement';
+  const unlimitedProduction = measurement || (config.kind === 'production' && config.unlimitedProduction);
+  const businessEntry = measurement
+    ? (config.business ?? 'tests/web/fixtures/cloudflare-business-54-worker.ts')
+    : config.kind === 'upgrade'
+      ? 'tests/web/fixtures/cloudflare-production-113-worker.ts'
+      : config.retentionInspector
+        ? 'tests/web/fixtures/cloudflare-production-retention-worker.ts'
+        : 'workers/web-cloudflare/business.ts';
   const wav = syntheticTone(),
     selected = syntheticSelection();
   const material: WebCloudMaterialPackage = {
@@ -92,23 +101,16 @@ export async function topology54(
       })),
     ),
   };
-  const shell = '<!doctype html><title>OFFLINE TOPOLOGY 54</title>';
+  const shell = measurement
+    ? '<!doctype html><title>OFFLINE TOPOLOGY 54</title>'
+    : '<!doctype html><title>OFFLINE PRODUCTION TOPOLOGY</title>';
   const manifest = JSON.stringify({ version: 1, files: { 'index.html': hash(shell) } });
-  const logs: string[] = [];
-  let outbound = 0;
-  const build = (name: string, entryPath: string) => ({
+  const build = (name: string, entry: string) => ({
     name,
-    modules: testModules(entryPath),
-    modulesRoot: resolve('.'),
-    compatibilityDate: '2026-07-30',
-    compatibilityFlags: ['nodejs_compat', 'enable_request_signal'],
-    outboundService: () => {
-      outbound++;
-      return new Response(null, { status: 403 });
-    },
+    ...offlineWorker(entry, ['enable_request_signal'], config.onOutbound),
   });
   const business = {
-    ...build('business', entries.business ?? 'tests/web/fixtures/cloudflare-business-54-worker.ts'),
+    ...build('business', businessEntry),
     bindings: {
       INSTANCE_ID: '00000000-0000-4000-8000-000000000001',
       RECOVERY_EPOCH: '00000000-0000-4000-8000-000000000002',
@@ -121,12 +123,13 @@ export async function topology54(
       CURSOR_KEY: Buffer.alloc(32, 4).toString('base64url'),
       MATERIAL_PACKAGE_SHA256: webMaterialHash(material),
       BUDGET_GRANT_HASHES: '{}',
-      BUDGET_POLICY: 'production-unlimited',
+      BUDGET_POLICY: unlimitedProduction ? 'production-unlimited' : 'test-cumulative',
       PUBLIC_ENABLED: 'true',
       EXTERNAL_CALLS: 'true',
       OPERATOR_ENABLED: 'true',
-      ...env,
-    } as Record<string, string>,
+      ...(measurement ? config.env : {}),
+      ...(config.kind === 'upgrade' ? { LEGACY_113: 'true' } : {}),
+    },
     durableObjects: { BUSINESS: { className: 'WebBusinessObject', useSQLite: true } },
     r2Buckets: { MEDIA: 'private-web-media' },
     serviceBindings: {
@@ -135,7 +138,7 @@ export async function topology54(
     },
   };
   const budget = {
-    ...build('budget', entries.budget ?? 'workers/web-cloudflare/budget.ts'),
+    ...build('budget', (measurement ? config.budget : undefined) ?? 'workers/web-cloudflare/budget.ts'),
     bindings: {
       ACCOUNT_ID: 'a'.repeat(32),
       BUDGET_NAMESPACE_ID: 'b'.repeat(32),
@@ -162,11 +165,13 @@ export async function topology54(
     },
   };
   const options = {
-    handleRuntimeStdio: (out: import('node:stream').Readable, err: import('node:stream').Readable) => {
-      for (const stream of [out, err]) stream.on('data', (chunk: Buffer) => logs.push(String(chunk)));
-    },
-    durableObjectsPersist: root,
-    r2Persist: join(root, 'r2'),
+    ...(logs
+      ? {
+          handleRuntimeStdio: (out: import('node:stream').Readable, err: import('node:stream').Readable) => {
+            for (const stream of [out, err]) stream.on('data', (chunk: Buffer) => logs.push(String(chunk)));
+          },
+        }
+      : {}),
     workers: [
       {
         ...build('driver', 'tests/web/fixtures/cloudflare-production-driver.ts'),
@@ -183,59 +188,92 @@ export async function topology54(
       edge,
       business,
       budget,
-      build('generation', entry),
+      build('generation', measurement ? config.generation : 'tests/web/fixtures/cloudflare-generation-worker.ts'),
     ],
   };
-  let mf = new Miniflare(options);
+  const runtime = persistentRuntime(measurement ? 'web-54-' : 'web-production-', options);
+  const bind = async (call: Topology54['call']) => {
+    const { mf } = runtime;
+    type Namespace = { idFromName(name: string): { toString(): string } };
+    const businessId = ((await mf.getDurableObjectNamespace('BUSINESS', 'business')) as unknown as Namespace)
+      .idFromName('business')
+      .toString();
+    const budgetId = ((await mf.getDurableObjectNamespace('BUDGET', 'budget')) as unknown as Namespace)
+      .idFromName('budget')
+      .toString();
+    const grants: CloudBudgetAuthorization[] = (['deepseek', 'fish'] as const).map((provider) => ({
+      id: `offline-${provider}`,
+      accountId: budget.bindings.ACCOUNT_ID,
+      namespaceId: budget.bindings.BUDGET_NAMESPACE_ID,
+      objectId: budgetId,
+      provider,
+      createdAt: 1,
+      ...(unlimitedProduction
+        ? { version: 2 as const, purpose: 'production' as const, limit: 'unlimited' as const }
+        : { version: 1 as const, micros: 2_999_700, priorSpentMicros: 100, priorHeldMicros: 200 }),
+    }));
+    business.bindings.BUSINESS_OBJECT_ID = edge.bindings.BUSINESS_OBJECT_ID = businessId;
+    budget.bindings.BUDGET_OBJECT_ID = budgetId;
+    business.bindings.BUDGET_GRANT_HASHES = JSON.stringify(
+      Object.fromEntries(grants.map((g) => [g.provider, budgetHash(g)])),
+    );
+    await runtime.restart();
+    return {
+      business,
+      budget,
+      edge,
+      material,
+      wav,
+      businessId,
+      grants,
+      call,
+      restart: runtime.restart,
+      async install() {
+        await call({ action: 'initialize', body: material });
+        for (const asset of material.assets) await call({ action: 'asset', body: { ...asset, bytes: [...wav] } });
+        await call({ action: 'budget-initialize', body: grants });
+      },
+    };
+  };
+  const request = (value: unknown) =>
+    runtime.mf.dispatchFetch('http://localhost', { method: 'POST', body: JSON.stringify(value) });
+  return { bind, request, dispose: runtime.dispose };
+}
+
+export async function topology54(
+  t: TestContext,
+  entry = 'tests/web/fixtures/cloudflare-generation-54-worker.ts',
+  env: Record<string, string> = {},
+  /** Optional counting workers replace only the measured business and budget entries. */
+  entries: { business?: string; budget?: string } = {},
+) {
+  const logs: string[] = [];
+  let outbound = 0;
+  const graph = productionTopology({
+    kind: 'measurement',
+    generation: entry,
+    ...entries,
+    env,
+    logs,
+    onOutbound: () => outbound++,
+  });
   t.after(async () => {
-    await mf.dispose();
-    rmSync(root, { recursive: true, force: true });
+    await graph.dispose();
     assert.equal(outbound, 0);
   });
-  type Namespace = { idFromName(name: string): { toString(): string } };
-  const businessId = ((await mf.getDurableObjectNamespace('BUSINESS', 'business')) as unknown as Namespace)
-    .idFromName('business')
-    .toString();
-  const budgetId = ((await mf.getDurableObjectNamespace('BUDGET', 'budget')) as unknown as Namespace)
-    .idFromName('budget')
-    .toString();
-  const grants: CloudBudgetAuthorization[] = (['deepseek', 'fish'] as const).map((provider) => ({
-    id: `offline-${provider}`,
-    accountId: budget.bindings.ACCOUNT_ID,
-    namespaceId: budget.bindings.BUDGET_NAMESPACE_ID,
-    objectId: budgetId,
-    provider,
-    createdAt: 1,
-    version: 2 as const,
-    purpose: 'production' as const,
-    limit: 'unlimited' as const,
-  }));
-  business.bindings.BUSINESS_OBJECT_ID = edge.bindings.BUSINESS_OBJECT_ID = businessId;
-  budget.bindings.BUDGET_OBJECT_ID = budgetId;
-  business.bindings.BUDGET_GRANT_HASHES = JSON.stringify(
-    Object.fromEntries(grants.map((g) => [g.provider, budgetHash(g)])),
-  );
-  const restart = async () => {
-    await mf.dispose();
-    mf = new Miniflare(options);
-  };
-  await restart();
   const call = async (value: unknown, status = 200) => {
-    const response = await mf.dispatchFetch('http://localhost', { method: 'POST', body: JSON.stringify(value) });
+    const response = await graph.request(value);
     assert.equal(response.status, status, await response.clone().text());
     return response;
   };
+  const { businessId, restart, install } = await graph.bind(call);
   const api = '/api/web/provider';
   const self: Topology54 = {
     call,
     restart,
     logs,
     businessId,
-    async install() {
-      await call({ action: 'initialize', body: material });
-      for (const asset of material.assets) await call({ action: 'asset', body: { ...asset, bytes: [...wav] } });
-      await call({ action: 'budget-initialize', body: grants });
-    },
+    install,
     async configure(model) {
       await call({ action: 'generation-mode', body: JSON.stringify(model) });
     },
@@ -280,13 +318,10 @@ export async function topology54(
       let last: any;
       for (const deadline = Date.now() + timeoutMs; Date.now() < deadline; ) {
         // A player's page polls about once a second; the edge's global request cap is respected, never worked around.
-        const response = await mf.dispatchFetch('http://localhost', {
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'edge',
-            path: api + '/operations/' + operationId,
-            headers: { cookie: player.cookie, 'cf-connecting-ip': player.ip },
-          }),
+        const response = await graph.request({
+          action: 'edge',
+          path: api + '/operations/' + operationId,
+          headers: { cookie: player.cookie, 'cf-connecting-ip': player.ip },
         });
         if (response.status === 200) {
           last = await response.json();
