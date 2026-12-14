@@ -337,7 +337,7 @@ New log event: `web_reply_end_forced` (refusal code + drift labels).
 
 ## 66b tests
 
-- `tests/web/integration/web-retention-bubbles-66b.integration.test.ts` (P1): a guest who chats in two bubbles through the real
+- `tests/web/integration/retention/web-retention-bubbles-66b.integration.test.ts` (P1): a guest who chats in two bubbles through the real
   route, rates the reply, shares it, has a saved key with a BYOK reply and a conversation the owner deleted, is purged by the next
   sweep (only shells left; the audit clean); and the production ledger state (29 failures, backoff running, no version) is purged
   by the first sweep of the new version. Both fail on main.
@@ -347,9 +347,9 @@ New log event: `web_reply_end_forced` (refusal code + drift labels).
 - `tests/web/load/web-idle-66b.load.test.ts` (the table above; ceilings: idle hour ≤ 2 runs, ≤ 20k rows, 0 guard events, nothing due
   after, every reply failed/released, UNKNOWN calls unchanged, 2 purged + 1 held, second hour ≤ 1 run; start ≤ 2k rows and 0 RPCs;
   reply ≤ 8 alarm runs, ≤ 8 RPCs, ≤ 20k rows).
-- `tests/web/integration/web-force-end-66b.integration.test.ts`: each refusal reason ends once; UNKNOWN stays UNKNOWN; stale coordinator
+- `tests/web/integration/admission/web-force-end-66b.integration.test.ts`: each refusal reason ends once; UNKNOWN stays UNKNOWN; stale coordinator
   refused.
-- `tests/web/integration/web-schema-memo-66b.integration.test.ts`; `tests/web/unit/web-cost66b-schema.test.ts`; the names test (one
+- `tests/web/integration/migrations/web-schema-memo-66b.integration.test.ts`; `tests/web/unit/budget/web-cost66b-schema.test.ts`; the names test (one
   additive test); `web-alerts` (two additive tests); the 17g world test (one additive test: the media ladder ending in 无法清除);
   `system-pages-22b` (one additive test).
 - **Named exceptions** (existing tests changed because the behaviour they pinned is what the owner asked to remove; each commented in

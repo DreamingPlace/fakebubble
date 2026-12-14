@@ -38,14 +38,14 @@ byte as written in `main.css`, and nothing else:
     { color: #7fe3a3 }
 ```
 
-- `tests/web/unit/web-player-css-templates.test.ts` reads the player source the way the build does, finds every class assembled at run
+- `tests/web/unit/player/web-player-css-templates.test.ts` reads the player source the way the build does, finds every class assembled at run
   time (`xx-${…}`, `xx--${…}`, `xx_${…}`, `'xx-' + …` inside a class attribute, `class:` option, `className` or `classList`), and
   requires the carve to keep every rule that mentions a class with such a stem. It names the six classes on the old code and passes on
   the fix. A second test builds the player and finds the four rules, day and night, in the emitted stylesheet.
 - `scripts/check-web-points-history-browser.ts` opens the points history on the built player with one row of every kind and checks the
   computed colour of each badge and of the points in Chromium (and WebKit where the machine has it), day and night, at phone width.
   It fails on the old build (credit badges have no "+", colours are the default) and passes on the fix. `pnpm check:web:all` runs it.
-- The row-class mapping has a component test in `apps/player-web/tests/components/model-picker.test.ts`.
+- The row-class mapping has a component test in `apps/player-web/tests/components/player-chat/model-picker.test.ts`.
 
 ## Not changed
 

@@ -143,7 +143,7 @@ skipped by `check:web:all`; the 24b-3/24b-6 console checks cover those pages.
 ## 7. Beta-only migrations 025–033: NOT deleted
 
 The web instance cannot reach them (`WEB_BETA_MODE_CONFLICT`; the Cloudflare web schema takes `base.slice(0, 24)`). But a live test
-needs them: `tests/web/unit/web-store.test.ts` › `web store rejects original, beta, wrong identity and symlink aliases before writing`
+needs them: `tests/web/unit/platform/web-store.test.ts` › `web store rejects original, beta, wrong identity and symlink aliases before writing`
 builds a real beta database (`new Store(path, { beta: true })`, which runs 025–033) and proves `WebStore` refuses it. So the
 migrations and the beta branches of `apps/server/platform/store.ts` stay. The entries 25–33 of `workers/cloudflare/migrations.ts`
 also stay: the array is live (reached) and only the run-time `slice(0, 24)`, not the compiler, shows they are unused.
@@ -155,7 +155,7 @@ also stay: the array is live (reached) and only the run-time `slice(0, 24)`, not
 limitations" block plus pointers): README links it, code comments cite it, and `web-writer-tuning-37a3.test.ts` reads it (the pins that
 test checks are in `docs/status/part-58.md`, which it also reads). `docs/status/part-*.md` are unchanged.
 
-## 9. The check (`scripts/check-dead-exports.ts`, run by `pnpm check` and `tests/web/unit/dead-exports.test.ts`)
+## 9. The check (`scripts/check-dead-exports.ts`, run by `pnpm check` and `tests/web/unit/platform/dead-exports.test.ts`)
 
 - **Types and interfaces** are checked like values (`export interface`, `export type`, `export type { … }`). A type-only import and
   `import('./x.ts').T` count as uses.
@@ -182,9 +182,9 @@ part fails`, `67 the CSS report lists …`.
 
 1. `tests/web/unit/web-contract.test.ts` (whole file) + `tests/web/fixtures/web-v1.ts`: tested only the synthetic fixture and the
    test-only `WebBootstrap` / `WebSyncPage` / `WebSaveTrialReceipt` types.
-2. `apps/player-web/tests/components/invite-tiers-view.test.ts` › `22a the CSV holds codes only`: only `codesCsv`.
-3. `apps/player-web/tests/components/admin-ui.test.ts` › `split pane: …`: only `splitPane`.
-4. `tests/web/unit/web-cocreation.test.ts` › `adoption suggestions: …`: only `suggestAdoptDraft`.
+2. `apps/player-web/tests/components/admin-operations/invite-tiers-view.test.ts` › `22a the CSV holds codes only`: only `codesCsv`.
+3. `apps/player-web/tests/components/admin-ui/admin-ui.test.ts` › `split pane: …`: only `splitPane`.
+4. `tests/web/unit/cocreation/web-cocreation.test.ts` › `adoption suggestions: …`: only `suggestAdoptDraft`.
 
 ## For Part 68: classes in main.css with no use in apps/player-web/src
 

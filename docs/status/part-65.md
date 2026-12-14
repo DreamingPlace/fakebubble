@@ -20,7 +20,7 @@ Branch `part-65` (pushed as `claude/part-65-world-background-ymln5p`). The desig
 - Purge: a purged player's suggestions go with them.
 
 ## Tests
-- `tests/web/integration/web-cocreation-worldbg-65.integration.test.ts` (12): submit, limits, checks, guest, adopt once (+20), add to draft only, export, runtime step and STOP code.
+- `tests/web/integration/cocreation/web-cocreation-worldbg-65.integration.test.ts` (12): submit, limits, checks, guest, adopt once (+20), add to draft only, export, runtime step and STOP code.
 - `scripts/check-web-part-65-browser.ts` (`pnpm check:web:part-65`).
 - **Named exception**: `scripts/check-web-cocreation-39-browser.ts` asserted the read-only world block on the co-creation sheet (three assertions). The owner removed that block, so they are replaced by one assertion that it is gone, commented in place. No ledger assertion touched.
 

@@ -72,16 +72,16 @@ Every one of these is enforced by a test. Do not edit, skip or delete the test t
 
 | Rule | Enforced by |
 | --- | --- |
-| The business object is the only writer of state. | `tests/web/unit/store-boundary.test.ts` (modules outside the store never import the raw store) |
-| Budget is reserved before every provider call. A player's own key (BYOK text) is the documented exception: it runs on the caller's own meter and never on the shared budget. | `tests/web/unit/web-provider-budget.test.ts`, `tests/web/unit/web-budget-guard-66.test.ts`; BYOK: `tests/web/unit/web-byok-text-64.test.ts`; paid-call sites: the ratchet |
-| A call whose result is UNKNOWN is never retried and its reservation is never released. | `tests/web/unit/web-provider-budget.test.ts`, `tests/web/unit/web-byok-text-64.test.ts`, `tests/web/integration/web-cloudflare-retention.integration.test.ts` (retention does not release unknown spend) |
-| Every private read is scoped by identity, world and conversation. | `tests/web/unit/store-boundary.test.ts`, `tests/web/unit/web-input-snapshot.test.ts`, `tests/web/unit/web-private-audio.test.ts` |
-| No ids, emails, nicknames, IP hashes or message content in logs or admin views. | logs: `tests/web/unit/log-fields.test.ts`; admin views: `tests/web/integration/web-system-admin-22b.integration.test.ts` |
-| Deletion and retention are never bypassed. | `tests/web/integration/web-cloudflare-retention.integration.test.ts`, `tests/web/integration/web-retention-guest-24h.integration.test.ts`, `tests/web/integration/web-conversation-deletion-31.integration.test.ts` |
-| CSRF and Origin checks on every write. | `tests/web/unit/web-admin-csrf-rotation.test.ts`, `tests/web/integration/web-system-admin-22b-http.integration.test.ts` |
-| A request is immutable once sent, and dispatch is idempotent. | `tests/web/unit/web-provider-budget.test.ts` (repeated or mutated requests cannot send again), `tests/web/unit/web-dispatch-ledger.test.ts` |
-| The pinned prompt and policy hashes change only on purpose. | `tests/web/unit/web-text-policy.test.ts`, `tests/web/unit/web-prompt-snapshots.test.ts`, `tests/web/unit/web-prompts-generated.test.ts` |
-| No migration without the owner. | `tests/web/integration/web-cloudflare-production.integration.test.ts` (`expected-migrations` equals the steps the business object computes), `tests/web/unit/web-local-migration.test.ts` |
+| The business object is the only writer of state. | `tests/web/unit/platform/store-boundary.test.ts` (modules outside the store never import the raw store) |
+| Budget is reserved before every provider call. A player's own key (BYOK text) is the documented exception: it runs on the caller's own meter and never on the shared budget. | `tests/web/unit/budget/web-provider-budget.test.ts`, `tests/web/unit/budget/web-budget-guard-66.test.ts`; BYOK: `tests/web/unit/byok/web-byok-text-64.test.ts`; paid-call sites: the ratchet |
+| A call whose result is UNKNOWN is never retried and its reservation is never released. | `tests/web/unit/budget/web-provider-budget.test.ts`, `tests/web/unit/byok/web-byok-text-64.test.ts`, `tests/web/integration/cloudflare/web-cloudflare-retention.integration.test.ts` (retention does not release unknown spend) |
+| Every private read is scoped by identity, world and conversation. | `tests/web/unit/platform/store-boundary.test.ts`, `tests/web/unit/generation/web-input-snapshot.test.ts`, `tests/web/unit/audio/web-private-audio.test.ts` |
+| No ids, emails, nicknames, IP hashes or message content in logs or admin views. | logs: `tests/web/unit/security/log-fields.test.ts`; admin views: `tests/web/integration/admin/web-system-admin-22b.integration.test.ts` |
+| Deletion and retention are never bypassed. | `tests/web/integration/cloudflare/web-cloudflare-retention.integration.test.ts`, `tests/web/integration/retention/web-retention-guest-24h.integration.test.ts`, `tests/web/integration/conversation/web-conversation-deletion-31.integration.test.ts` |
+| CSRF and Origin checks on every write. | `tests/web/unit/admin/web-admin-csrf-rotation.test.ts`, `tests/web/integration/admin/web-system-admin-22b-http.integration.test.ts` |
+| A request is immutable once sent, and dispatch is idempotent. | `tests/web/unit/budget/web-provider-budget.test.ts` (repeated or mutated requests cannot send again), `tests/web/unit/budget/web-dispatch-ledger.test.ts` |
+| The pinned prompt and policy hashes change only on purpose. | `tests/web/unit/generation/web-text-policy.test.ts`, `tests/web/unit/generation/web-prompt-snapshots.test.ts`, `tests/web/unit/generation/web-prompts-generated.test.ts` |
+| No migration without the owner. | `tests/web/integration/cloudflare/web-cloudflare-production.integration.test.ts` (`expected-migrations` equals the steps the business object computes), `tests/web/unit/migrations/web-local-migration.test.ts` |
 
 A pinned hash that has to change (an intended prompt change) changes in the diff, with the owner's OK, and says so under "Checks changed".
 
