@@ -9,11 +9,21 @@ on which many tests fail). Switch to Node 24.19+ instead of working around it.
 ```sh
 pnpm install --frozen-lockfile
 pnpm format        # apply the Biome formatter
-pnpm check         # format:check, lint, dead exports, ratchet, typecheck and all tests
+pnpm check         # format:check, lint, prompts, memes, dead exports, ratchet, typecheck and all tests
 pnpm web:player:build
 pnpm check:web:local-http
 pnpm check:web:restart
 ```
+
+The test stage of `pnpm check` and `pnpm test` is serial by default (also `WEB_TEST_JOBS=1`). For local experiments
+on macOS or Linux, `WEB_TEST_JOBS=4 pnpm check` or `WEB_TEST_JOBS=6 pnpm test` opts into file concurrency. Only a single
+digit from 1 to 6 is accepted. Run one command at a time, with no other suite, build or local server running.
+This setting does not control browser checks or change the deployment gate.
+
+Put `*.test.ts` at any depth in `tests/web/{unit,integration,e2e,load}` or `apps/player-web/tests/components`.
+`scripts/run-web-tests.ts` prints both assignments and the reasons for exclusive execution in parallel mode.
+Keep load and timing probes in the load root. When introducing a resource, including through a helper or Worker
+entry, review its classification and add a regression case. See the [scheduling inventory](docs/status/cleanup-p23.md).
 
 Browser checks: `pnpm web:player:build` first, then `pnpm check:web:all` runs every `scripts/check-web-*-browser.ts` (found by file
 name, one at a time; a stale one is deleted, not skipped: `pnpm check:dead-exports` fails on a script nothing runs) and prints a table of name / exit code /

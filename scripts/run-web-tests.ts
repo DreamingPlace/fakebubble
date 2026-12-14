@@ -1,0 +1,428 @@
+import { execFileSync, fork } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { run, type EventData } from 'node:test';
+import { spec } from 'node:test/reporters';
+import { setTimeout as sleep } from 'node:timers/promises';
+import type ts from 'typescript';
+
+const roots = [
+  'tests/web/unit',
+  'tests/web/integration',
+  'tests/web/e2e',
+  'tests/web/load',
+  'apps/player-web/tests/components',
+];
+
+export function jobsFrom(value: string | undefined) {
+  if (value === undefined) return 1;
+  if (!/^[1-6]$/.test(value)) throw new Error('WEB_TEST_JOBS must be an integer from 1 to 6');
+  return Number(value);
+}
+
+export function discover(cwd: string, tracked: string[]) {
+  const files: string[] = [];
+  for (const root of roots) {
+    const before = files.length;
+    for (const entry of readdirSync(resolve(cwd, root), { recursive: true, withFileTypes: true })) {
+      const file = relative(cwd, join(entry.parentPath, entry.name)).replaceAll('\\', '/');
+      if (entry.isSymbolicLink()) throw new Error(`Ambiguous test path: ${file}`);
+      if (entry.isFile() && entry.name.endsWith('.test.ts')) files.push(file);
+    }
+    if (files.length === before) throw new Error(`Empty test root: ${root}`);
+  }
+  // Include new local tests too. The index is only a guard against an incomplete checkout.
+  const found = new Set(files);
+  for (const file of tracked) {
+    if (file.endsWith('.test.ts') && !found.has(file)) throw new Error(`Missing tracked test: ${file}`);
+  }
+  return files.sort();
+}
+
+type Phase = { name: 'serial' | 'concurrent' | 'exclusive'; jobs: number; files: string[] };
+
+export function checkAssignments(files: string[], phases: Phase[], reasons = new Map<string, string>()) {
+  const pending = new Set(files);
+  if (!pending.size || pending.size !== files.length) throw new Error('Empty or duplicate discovery');
+  for (const phase of phases) {
+    if (phase.name !== 'concurrent' && phase.jobs !== 1) throw new Error(`Conflicting concurrency: ${phase.name}`);
+    for (const file of phase.files) {
+      if (phase.name === 'concurrent' && reasons.has(file)) throw new Error(`Conflicting resources: ${file}`);
+      if (!pending.delete(file)) throw new Error(`Duplicate, conflicting or unknown assignment: ${file}`);
+    }
+  }
+  if (pending.size) throw new Error(`Unclassified tests: ${[...pending].join(', ')}`);
+}
+
+// A new feature runs alone until its fixtures have been reviewed. Flat tests still get the same resource scan.
+const features = new Set([
+  'admin',
+  'admission',
+  'audio',
+  'budget',
+  'byok',
+  'cast',
+  'characters',
+  'cloudflare',
+  'cocreation',
+  'conversation',
+  'generation',
+  'identity',
+  'invites',
+  'memes',
+  'memory',
+  'migrations',
+  'platform',
+  'player',
+  'providers',
+  'rehearsal',
+  'retention',
+  'review',
+  'security',
+  'stats',
+  'turns',
+  'account',
+  'admin-access',
+  'admin-models',
+  'admin-operations',
+  'admin-preview',
+  'admin-ui',
+  'character-workbench',
+  'player-appearance',
+  'player-chat',
+]);
+
+// These modules operate on caller-owned storage. Inspect construction in the test graph, not just the presence
+// of a storage implementation in a transitive import. The shared runtime owns a fresh directory until dispose.
+const storage = new Set([
+  'apps/server/platform/store.ts',
+  'apps/server/platform/recovery.ts',
+  'apps/server/platform/web-local-static.ts',
+  'apps/server/platform/web-local-config.ts',
+  'apps/server/audio/web-private-audio-files.ts',
+  'apps/server/budget/web-provider-budget.ts',
+]);
+const runtime = 'tests/cloudflare/runtime.ts';
+const readOnly = new Set(['existsSync', 'readdirSync', 'readFileSync', 'statSync', 'lstatSync', 'realpathSync']);
+const ordinary = new Set([
+  'cloudflare:workers',
+  'node:async_hooks',
+  'node:assert/strict',
+  'node:buffer',
+  'node:crypto',
+  'node:events',
+  'node:module',
+  'node:os',
+  'node:path',
+  'node:stream',
+  'node:test',
+  'node:timers/promises',
+  'node:url',
+  'node:util',
+  'node:zlib',
+  'typescript',
+]);
+
+function inspect(cwd: string, file: string, parser: typeof ts) {
+  const source = parser.createSourceFile(file, readFileSync(resolve(cwd, file), 'utf8'), parser.ScriptTarget.Latest);
+  const imports = new Set<string>();
+  const risks = new Set<string>();
+  const fixture = !/^(apps\/(server|player-web\/src)|packages|workers|config)\//.test(file);
+  const dependency = (name: string, clause?: ts.ImportClause) => {
+    if (name.startsWith('.')) {
+      const target = relative(cwd, resolve(cwd, dirname(file), name)).replaceAll('\\', '/');
+      if (target.startsWith('../') || target.endsWith('.test.ts'))
+        throw new Error(`Unsafe test import: ${file} → ${target}`);
+      if (target === runtime && file !== 'tests/web/fixtures/topology-54.ts') {
+        const bindings = clause?.namedBindings;
+        if (
+          !bindings ||
+          !parser.isNamedImports(bindings) ||
+          bindings.elements.some((item) => (item.propertyName ?? item.name).text !== 'localRuntime')
+        )
+          risks.add('custom runtime');
+      }
+      if (target.endsWith('.ts')) imports.add(target);
+      else if (!/\.(json|sql)$/.test(target)) risks.add('unreviewed module');
+    } else if (name === 'node:fs') {
+      const bindings = clause?.namedBindings;
+      if (storage.has(file)) return;
+      if (!bindings || clause?.name || !parser.isNamedImports(bindings)) risks.add('filesystem');
+      else
+        for (const item of bindings.elements) {
+          const method = (item.propertyName ?? item.name).text;
+          if (file === runtime && ['mkdtempSync', 'rmSync'].includes(method)) continue;
+          if (!readOnly.has(method)) risks.add('filesystem');
+        }
+    } else if (name === 'miniflare') {
+      if (file !== runtime) risks.add('custom Miniflare');
+    } else if (
+      name === 'node:sqlite' &&
+      (storage.has(file) || file === 'apps/server/budget/web-provider-live-budget.ts')
+    )
+      return;
+    else if (name === 'node:child_process' && file === 'apps/server/platform/web-local-config.ts') return;
+    else if (!ordinary.has(name)) risks.add(name);
+  };
+  const visit = (node: ts.Node) => {
+    if (
+      parser.isImportDeclaration(node) &&
+      !node.importClause?.isTypeOnly &&
+      parser.isStringLiteral(node.moduleSpecifier)
+    )
+      dependency(node.moduleSpecifier.text, node.importClause);
+    if (
+      parser.isExportDeclaration(node) &&
+      !node.isTypeOnly &&
+      node.moduleSpecifier &&
+      parser.isStringLiteral(node.moduleSpecifier)
+    )
+      dependency(node.moduleSpecifier.text);
+    if (parser.isCallExpression(node)) {
+      const callee = node.expression;
+      if (callee.kind === parser.SyntaxKind.ImportKeyword) {
+        const arg = node.arguments[0];
+        if (arg && parser.isStringLiteralLike(arg)) dependency(arg.text);
+        else risks.add('dynamic import');
+      }
+      const name = parser.isPropertyAccessExpression(callee)
+        ? callee.name.text
+        : parser.isIdentifier(callee)
+          ? callee.text
+          : '';
+      if (
+        (fixture && name === 'listen') ||
+        ['createServer', 'initLocalInstance', 'initProviderInstance', 'buildWebPlayer'].includes(name)
+      )
+        risks.add('server or shared output');
+      if (['chdir', 'getBuiltinModule', 'eval'].includes(name) || (name === 'require' && parser.isIdentifier(callee)))
+        risks.add('process');
+      if (file === runtime && name === 'rmSync' && node.arguments[0]?.getText(source) !== 'dir')
+        risks.add('filesystem');
+      if (fixture && name === 'setTimeout' && node.arguments[1]?.getText(source) !== '0') risks.add('timer');
+      if (fixture && ['cpuUsage', 'timeEnd', 'measure', 'benchmark'].includes(name)) risks.add('measurement');
+      if (
+        fixture &&
+        ['performance.now', 'process.hrtime', 'process.hrtime.bigint', 'AbortSignal.timeout'].includes(
+          callee.getText(source),
+        )
+      )
+        risks.add('timing');
+    }
+    if (fixture) {
+      if (
+        parser.isBinaryExpression(node) &&
+        node.operatorToken.kind === parser.SyntaxKind.MinusToken &&
+        !parser.isNumericLiteral(node.right) &&
+        node.left.getText(source) === 'Date.now()'
+      )
+        risks.add('elapsed time');
+      if (
+        parser.isNewExpression(node) &&
+        ['WebStore', 'WebProviderBudget', 'WebPrivateAudioFiles'].includes(node.expression.getText(source))
+      )
+        risks.add('disk store');
+      if (parser.isPropertyAssignment(node) || parser.isShorthandPropertyAssignment(node)) {
+        const name = node.name;
+        if (!parser.isComputedPropertyName(name)) {
+          if (['TEXT_CALL_TIMEOUT_MS', 'CONNECTION_HUNG_MS', 'callTimeoutMs'].includes(name.text))
+            risks.add('provider deadline');
+          if (file !== runtime && ['durableObjectsPersist', 'r2Persist', 'inspectorPort'].includes(name.text))
+            risks.add('custom persistence or port');
+        }
+      }
+      if (parser.isStringLiteralLike(node)) {
+        // Worker entries are handed to testModules as paths, not imported by Node.
+        if (/^tests\/web\/fixtures\/(?:[\w-]+\/)*[\w-]+\.ts$/.test(node.text)) imports.add(node.text);
+        if (/apps\/player-web\/dist|scripts\/web-v1\.ts/.test(node.text)) risks.add('shared checkout');
+        if (/cloudflare-(alarm|requeue-43)-worker\.ts$/.test(node.text)) risks.add('alarm recovery');
+      }
+    }
+    parser.forEachChild(node, visit);
+  };
+  visit(source);
+  return { imports, risks };
+}
+
+export async function schedule(cwd: string, files: string[], jobs: number) {
+  const reasons = new Map<string, string>();
+  const phases: Phase[] = [];
+  if (jobs === 1) phases.push({ name: 'serial', files, jobs });
+  else {
+    const parser = (await import('typescript')).default;
+    const modules = new Map<string, ReturnType<typeof inspect>>();
+    for (const file of files) {
+      const root = roots.find((path) => file.startsWith(path + '/'));
+      if (!root) throw new Error(`Unclassified test: ${file}`);
+      const parts = file.slice(root.length + 1).split('/');
+      const risks = new Set<string>();
+      if (/([./-])(load|e2e|bench(mark)?|perf(ormance)?)[./-]/.test(file)) risks.add('reserved group');
+      if (parts.length > 1 && !features.has(parts[0]!)) risks.add('unreviewed feature');
+      const seen = new Set<string>();
+      const walk = (path: string) => {
+        if (seen.has(path)) return;
+        seen.add(path);
+        const info = modules.get(path) ?? inspect(cwd, path, parser);
+        modules.set(path, info);
+        for (const risk of info.risks) risks.add(risk);
+        for (const next of info.imports) walk(next);
+      };
+      walk(file);
+      if (risks.size) reasons.set(file, [...risks].join(', '));
+    }
+    phases.push({ name: 'concurrent', jobs, files: files.filter((file) => !reasons.has(file)) });
+    phases.push({ name: 'exclusive', jobs: 1, files: [...reasons.keys()] });
+  }
+  checkAssignments(files, phases, reasons);
+  return { phases, reasons };
+}
+
+type Summary = Pick<EventData.TestSummary, 'file' | 'success'> & { counts: ReturnType<typeof counts> };
+const metrics = ['tests', 'passed', 'failed', 'skipped', 'cancelled'] as const;
+const counts = () => ({ tests: 0, passed: 0, failed: 0, skipped: 0, cancelled: 0 });
+
+function signalGroup(pid: number, signal: NodeJS.Signals | 0) {
+  try {
+    process.kill(-pid, signal);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ESRCH') return false;
+    throw error;
+  }
+}
+
+// Only the group created for this batch is ours. A crashed test can leave workerd alive after Node closes.
+async function drain(pid: number) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (!signalGroup(pid, attempt === 5 ? 'SIGTERM' : attempt === 50 ? 'SIGKILL' : 0)) return attempt <= 5;
+    await sleep(50);
+  }
+  throw new Error(`Test process group did not exit: ${pid}`);
+}
+
+async function batch(files: string[], jobs: number, signal: AbortSignal, report: (summary: Summary) => void) {
+  const grouped = process.platform !== 'win32';
+  const child = fork(import.meta.filename, ['--phase', String(jobs), ...files], {
+    detached: grouped,
+    stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+  });
+  let force: NodeJS.Timeout | undefined;
+  const interrupt = () => {
+    if (!child.pid) return;
+    if (grouped) signalGroup(child.pid, 'SIGTERM');
+    else child.kill();
+    force = setTimeout(() => {
+      if (grouped) signalGroup(child.pid!, 'SIGKILL');
+      else child.kill('SIGKILL');
+    }, 2000);
+  };
+  signal.addEventListener('abort', interrupt, { once: true });
+  try {
+    child.on('message', report);
+    let errored = false;
+    const code = await new Promise<number>((done) => {
+      child.on('error', (error) => {
+        errored = true;
+        console.error(error);
+      });
+      child.once('close', (status, reason) => {
+        if (reason) console.error(`Test runner terminated by ${reason}`);
+        done(status ?? 1);
+      });
+    });
+    clearTimeout(force);
+    if (grouped && child.pid && !(await drain(child.pid))) throw new Error('Leaked test processes terminated');
+    return errored ? 1 : code;
+  } finally {
+    clearTimeout(force);
+    signal.removeEventListener('abort', interrupt);
+  }
+}
+
+const seconds = (start: number) => ((performance.now() - start) / 1000).toFixed(2) + 's';
+
+export async function execute(plan: Awaited<ReturnType<typeof schedule>>, signal: AbortSignal, launch = batch) {
+  const { phases, reasons } = plan;
+  const pending = new Set(phases.flatMap((phase) => phase.files));
+  const parallel = phases[0]!.jobs > 1;
+  const totals = counts();
+  const failed = new Set<string>();
+  let exit = 0;
+  let complete = false;
+  let inconsistent = false;
+  if (parallel) {
+    console.log(`WEB_TEST_JOBS=${phases[0]!.jobs} discovered=${pending.size}`);
+    for (const phase of phases) {
+      console.log(`${phase.name}: ${phase.files.length} files`);
+      for (const file of phase.files) console.log(`  ${file}  ${reasons.get(file) ?? ''}`);
+    }
+  }
+  try {
+    for (const phase of phases) {
+      const start = performance.now();
+      const groups = phase.name === 'exclusive' ? phase.files.map((file) => [file]) : [phase.files];
+      for (const files of groups) {
+        if (!files.length || signal.aborted) break;
+        const remaining = new Set(files);
+        const byFile = counts();
+        const byRunner = counts();
+        let summaries = 0;
+        const code = await launch(files, phase.jobs, signal, ({ file, counts: result, success }) => {
+          const bad = !success || result.failed || result.cancelled || !result.tests;
+          if (file === undefined) {
+            summaries++;
+            for (const metric of metrics) byRunner[metric] += result[metric];
+            if (bad) exit ||= 1;
+          } else {
+            const path = relative(process.cwd(), file).replaceAll('\\', '/');
+            if (!remaining.delete(path) || !pending.delete(path) || bad) failed.add(path);
+            for (const metric of metrics) byFile[metric] += result[metric];
+          }
+        });
+        for (const metric of metrics) totals[metric] += summaries === 1 ? byRunner[metric] : byFile[metric];
+        const mismatch = metrics.some((metric) => byFile[metric] !== byRunner[metric]);
+        const partial = summaries !== 1 || remaining.size > 0 || mismatch;
+        inconsistent ||= partial;
+        if (code !== 0 || partial) {
+          console.error(
+            `Runner exit=${code}, summaries=${summaries}, incomplete=${remaining.size}, count mismatch=${mismatch}`,
+          );
+          exit ||= code || 1;
+        }
+      }
+      if (parallel) console.log(`${phase.name}: ${seconds(start)}`);
+      if (signal.aborted) break;
+    }
+    complete = !signal.aborted && !pending.size && !inconsistent;
+  } finally {
+    if (failed.size) console.error(`Failed or duplicate files:\n${[...failed].join('\n')}`);
+    if (pending.size) console.error(`Incomplete files:\n${[...pending].join('\n')}`);
+    if (parallel) console.log(`${complete ? 'Total' : 'Partial'} ${seconds(0)}: ${JSON.stringify(totals)}`);
+  }
+  return exit || (!complete || failed.size ? 1 : 0);
+}
+
+async function main() {
+  const jobs = jobsFrom(process.env.WEB_TEST_JOBS);
+  if (process.argv.length > 2) throw new Error('Unexpected arguments to pnpm test');
+  if (jobs > 1 && process.platform === 'win32') throw new Error('Parallel tests require POSIX process groups');
+  const cwd = process.cwd();
+  const tracked = execFileSync('git', ['ls-files', '-z', '--', ...roots], { encoding: 'utf8' }).split('\0');
+  const plan = await schedule(cwd, discover(cwd, tracked), jobs);
+  const controller = new AbortController();
+  const interrupt = () => controller.abort();
+  for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(name, interrupt);
+  process.exitCode = await execute(plan, controller.signal);
+}
+
+if (import.meta.main) {
+  if (process.send && process.argv[2] === '--phase') {
+    // Use Node's process isolation and spec output, not a parser for human-readable stdout.
+    const tests = run({ files: process.argv.slice(4), concurrency: jobsFrom(process.argv[3]), isolation: 'process' });
+    tests.on('test:summary', (result) => {
+      if (!result.success) process.exitCode = 1;
+      process.send!(result);
+    });
+    tests.pipe(new spec()).pipe(process.stdout);
+  } else await main();
+}
