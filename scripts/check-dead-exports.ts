@@ -63,6 +63,7 @@ type Point = {
   forwarders: Set<string>;
   origins: Set<Origin>;
   binding?: Point;
+  namespace?: Module;
 };
 function point(): Point {
   return { edges: new Set(), uncertain: new Set(), readers: new Set(), forwarders: new Set(), origins: new Set() };
@@ -217,8 +218,10 @@ function references(
     names.add(id.text);
     const symbol = symbolOf(id);
     if (!symbol) return;
-    if (Array.isArray(targets)) bindings.set(symbol, targets);
-    else namespaces.set(symbol, targets);
+    if (Array.isArray(targets)) {
+      bindings.set(symbol, targets);
+      if (targets.length === 1 && targets[0]?.namespace) namespaces.set(symbol, targets[0].namespace);
+    } else namespaces.set(symbol, targets);
   };
   const read = (owner: Point, targets: Point[], uncertain = false, forwarding = false) => {
     for (const target of targets) {
@@ -229,22 +232,28 @@ function references(
   };
   const review = (node: ts.Node) =>
     unresolved.add(`${file}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`);
-  const uncertainUse = (owner: Point, target: Module, node: ts.Node) => {
+  const uncertainUse = (owner: Point, target: Module, node: ts.Node, seen = new Set<Module>()) => {
+    if (seen.has(target)) return;
+    seen.add(target);
     review(node);
-    read(owner, allPaths(target), true);
+    const members = allPaths(target);
+    read(owner, members, true);
+    for (const path of members) if (path.namespace) uncertainUse(owner, path.namespace, node, seen);
   };
   const member = (owner: Point, target: Module, name: string) => {
     const candidates = paths(target, name);
     read(owner, candidates, candidates.length > 1);
+    return candidates.length === 1 ? candidates[0]?.namespace : undefined;
   };
-  const destructure = (owner: Point, target: Module, name: ts.BindingName) => {
-    if (ts.isIdentifier(name)) return bindName(name, target);
-    if (ts.isObjectBindingPattern(name)) {
+  const destructure = (owner: Point, target: Module, name: ts.BindingName): void => {
+    if (ts.isIdentifier(name)) bindName(name, target);
+    else if (ts.isObjectBindingPattern(name)) {
       for (const el of name.elements) {
         const key = el.propertyName ?? el.name;
-        if (!el.dotDotDotToken && (ts.isIdentifier(key) || ts.isStringLiteralLike(key)))
-          member(owner, target, key.text);
-        else uncertainUse(owner, target, el);
+        if (!el.dotDotDotToken && (ts.isIdentifier(key) || ts.isStringLiteralLike(key))) {
+          const nested = member(owner, target, key.text);
+          if (nested) destructure(owner, nested, el.name);
+        } else uncertainUse(owner, target, el);
       }
     } else uncertainUse(owner, target, name);
   };
@@ -258,10 +267,12 @@ function references(
     )
       expr = expr.parent;
     const parent = expr.parent;
-    if (ts.isPropertyAccessExpression(parent) && parent.expression === expr) member(owner, target, parent.name.text);
-    else if (ts.isQualifiedName(parent) && parent.left === expr) member(owner, target, parent.right.text);
+    let nested: Module | undefined;
+    if (ts.isPropertyAccessExpression(parent) && parent.expression === expr)
+      nested = member(owner, target, parent.name.text);
+    else if (ts.isQualifiedName(parent) && parent.left === expr) nested = member(owner, target, parent.right.text);
     else if (ts.isElementAccessExpression(parent) && ts.isStringLiteralLike(parent.argumentExpression))
-      member(owner, target, parent.argumentExpression.text);
+      nested = member(owner, target, parent.argumentExpression.text);
     else if (
       ts.isVariableDeclaration(parent) &&
       parent.initializer === expr &&
@@ -269,7 +280,9 @@ function references(
         (ts.isVariableDeclarationList(parent.parent) && parent.parent.flags & ts.NodeFlags.Const))
     )
       destructure(owner, target, parent.name);
+    else if (ts.isExportAssignment(parent) && mod.exports.get('default')?.path.namespace === target) return;
     else if (!ts.isExpressionStatement(parent) && !ts.isVoidExpression(parent)) uncertainUse(owner, target, node);
+    if (nested) namespaceUse(owner, nested, parent);
   };
   const dynamic = (owner: Point, node: ts.CallExpression) => {
     const arg = node.arguments[0];
@@ -323,7 +336,6 @@ function references(
 
   // Bind before walking bodies: a function can refer to an import or local declared later.
   const imports = new Map<string, Point[]>();
-  const namespaceImports = new Map<string, Module>();
   for (const [node, owner] of owners) {
     if (ts.isVariableDeclaration(node)) {
       for (const id of bindingNames(node.name)) bindName(id, [locals.get(id.text)!]);
@@ -344,7 +356,6 @@ function references(
     if (clause.name) imported(clause.name, 'default');
     const named = clause.namedBindings;
     if (named && ts.isNamespaceImport(named)) {
-      namespaceImports.set(named.name.text, target);
       bindName(named.name, target);
     } else if (named) for (const el of named.elements) imported(el.name, (el.propertyName ?? el.name).text);
   }
@@ -358,19 +369,13 @@ function references(
           : undefined;
       if (target && !node.isTypeOnly) init.edges.add(target.init);
       const clause = node.exportClause;
-      if (!clause) return;
-      if (ts.isNamespaceExport(clause)) {
-        if (target) uncertainUse(mod.exports.get(clause.name.text)!.path, target, clause);
-        return;
-      }
+      if (!clause || ts.isNamespaceExport(clause)) return;
       for (const el of clause.elements) {
         const name = el.name.text;
         const original = (el.propertyName ?? el.name).text;
         const item = mod.exports.get(name)!;
         const local = !node.moduleSpecifier && locals.get(original);
-        const namespace = !node.moduleSpecifier && namespaceImports.get(original);
-        if (namespace) uncertainUse(item.path, namespace, el);
-        else if (local) {
+        if (local) {
           item.declaration = local;
           item.path.binding = local;
           item.path.edges.add(local);
@@ -514,7 +519,55 @@ function analyze(project: Project, manual: ScriptAllow[]) {
     const file = resolveSpecifier(from, specifier, known);
     return file ? modules.get(file)?.mod : undefined;
   };
+  // Keep the named path for the barrel itself, but resolve member reads against the
+  // underlying module. Forwarding a namespace does not by itself let it escape.
+  const namespaceOf = (symbol: ts.Symbol): Module | undefined => {
+    const seen = new Set<ts.Symbol>();
+    while (!seen.has(symbol)) {
+      seen.add(symbol);
+      if (symbol.flags & ts.SymbolFlags.Alias) {
+        symbol = checker.getAliasedSymbol(symbol);
+        continue;
+      }
+      const decl = symbol.valueDeclaration;
+      if (!decl) return;
+      if (ts.isSourceFile(decl)) return modules.get(decl.fileName)?.mod;
+      if (
+        !ts.isVariableDeclaration(decl) ||
+        !ts.isIdentifier(decl.name) ||
+        !decl.initializer ||
+        !ts.isVariableDeclarationList(decl.parent) ||
+        !(decl.parent.flags & ts.NodeFlags.Const)
+      )
+        return;
+      let value = decl.initializer;
+      while (ts.isParenthesizedExpression(value) || ts.isAsExpression(value) || ts.isNonNullExpression(value))
+        value = value.expression;
+      if (
+        ts.isAwaitExpression(value) &&
+        ts.isCallExpression(value.expression) &&
+        value.expression.expression.kind === ts.SyntaxKind.ImportKeyword
+      ) {
+        const arg = value.expression.arguments[0];
+        return arg && ts.isStringLiteralLike(arg) ? resolveModule(decl.getSourceFile().fileName, arg.text) : undefined;
+      }
+      if (!ts.isIdentifier(value) && !ts.isPropertyAccessExpression(value)) return;
+      const next = checker.getSymbolAtLocation(value);
+      if (!next) return;
+      symbol = next;
+    }
+  };
   for (const [file, sf] of sources) {
+    const { mod } = modules.get(file)!;
+    const symbol = checker.getSymbolAtLocation(sf);
+    if (symbol && mod.exports.size) {
+      for (const exp of checker.getExportsOfModule(symbol)) {
+        const path = mod.exports.get(exp.name)?.path;
+        if (!path) continue;
+        const namespace = namespaceOf(exp);
+        if (namespace) path.namespace = namespace;
+      }
+    }
     for (const stmt of sf.statements) {
       if (
         !ts.isExportDeclaration(stmt) ||
@@ -524,7 +577,7 @@ function analyze(project: Project, manual: ScriptAllow[]) {
       )
         continue;
       const target = resolveModule(file, stmt.moduleSpecifier.text);
-      if (target) modules.get(file)!.mod.stars.push(target);
+      if (target) mod.stars.push(target);
     }
   }
 

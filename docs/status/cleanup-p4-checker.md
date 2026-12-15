@@ -1,6 +1,6 @@
 # Symbol-aware dead exports
 
-Compared with `bf6f2ea6` on Node 24.22.3, Corepack 0.36.0 and pnpm 11.19.0.
+Compared with `5cc45086` on Node 24.22.3, Corepack 0.36.0 and pnpm 11.19.0.
 No production files, compiler flags, scheduler, test expectations, manual tools or migration inputs changed.
 
 ## Policy and output
@@ -35,8 +35,9 @@ Limits: class bodies and closures are conservative, not per-method control-flow 
 runtime keys and bounded relative template imports require review; an arbitrary import expression (e.g.
 the operator's externally supplied module path) has a review site but no invented target. An opaque site
 must be reconciled before deletion. Relative tracked .ts/.mjs modules are in scope, not external packages,
-generated runtime code or deployment configuration. Unsupported reflective access and namespace re-exports
-need manual review. No assumption that a worker class, tool or test seam is disposable.
+generated runtime code or deployment configuration. Forwarding a namespace through an export or a
+constant alias keeps the module identity. A static member read selects that member; passing the
+namespace whole, spreading it or indexing with a runtime key keeps every possible member for review.
 
 ## Measured graph and direct checks
 
@@ -66,6 +67,16 @@ The other nine form a dependency chain behind the held memory controls: `correct
 `MemoryEpisodeDTO`, `MemoryScope`, `MemoryTopicDTO`, `MemoryTopicPage` from `packages/contracts/memory.ts`.
 Their only external contract reader is memory-review. The related TopicCandidate declaration is
 also reached internally in contracts/index.ts. Retain the chain pending product review.
+
+### Language service cross-check
+
+TypeScript 5.9.3 `findReferences` covered the union of 45 raw findings and 716 report-only
+unconsumed paths (750 distinct export locations). The post-allowance failure list is empty on both
+main and this branch. Of the 45 raw findings, 11 have no reference outside the declaration, 31 have
+only test references, two have unused import bindings (`RandomSource`, `fallbackRequested`) and
+`ISSUE_LABEL` leads back to the original constant, not to a reader of the forwarded path.
+No missed non-test consumer was found. The 716 advisory paths do **not** assert absence of references:
+700 have local reads, five have direct readers without a reachable root, and 11 have neither.
 
 ## Candidate paths
 
@@ -187,14 +198,15 @@ flag only at zero in both root and components. Recheck all three without exclusi
 
 ## Verification scope and cost
 
-The focused file passed 7 original and 20 new tests. The latter cover binding identity, aliases, types,
+The focused file passed 7 original and 33 new tests. The latter cover binding identity, aliases, types,
 namespace access, lazy loads, cyclic dependencies, initialization, test-only script discovery, tool
 origins, browser discovery, Worker entrypoints and stale entries. Across the unchanged 413 test paths,
 the original 2,816 test/t.test name expressions, 19,003 direct assert.* calls and four skip options
-remain; additions are 20 names and 55 direct calls. The only ratchet adjustment is the measured drop
+remain; additions are 23 name expressions (33 runtime cases) and 65 direct calls. The only ratchet adjustment is the measured drop
 in historical tag lines, 3,762 to 3,757.
 
-Alternating implementations in fresh processes on identical source files, three trials each,
+Initial comparison before the namespace follow-up (`bf6f2ea6` vs `84a71d70`):
+alternating implementations in fresh processes on identical source files, three trials each,
 macOS `/usr/bin/time -lp` (median wall seconds, maximum reported RSS in MiB). A temporary loader
 selected the checker implementation and, for the unit comparison only, held the original seven
 tests constant. Normal verification runs use no loader.
@@ -204,7 +216,7 @@ tests constant. Normal verification runs use no loader.
 | CLI | 1.50 s / 669.8 MiB | 1.52 s / 799.4 MiB |
 | Seven original tests | 2.19 s / 671.3 MiB | 1.54 s / 802.0 MiB |
 
-The full focused file took 1.57 s / 816.5 MiB in a separate native run. Binding costs about 130 MiB
+The initial 27-test focused file took 1.57 s / 816.5 MiB in a separate native run. Binding costs about 130 MiB
 more at peak. The real graph is built once per process and reused for raw, filtered and stale queries;
 synthetic examples use isolated in-memory projects. CLI plus focused tests are about three seconds
 of standalone work, not a measured end-to-end speedup under concurrent scheduling.

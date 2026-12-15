@@ -392,3 +392,64 @@ test('an uncertain test lookup does not erase a known command consumer', () => {
   assert.equal(usage[0]?.usage, 'script');
   assert.deepEqual(usage[0]?.origins, ['script', 'unresolved']);
 });
+
+const namespaceLibrary = 'export function ping() {} export function pong() {}';
+const namespaceCaller = "import { tools } from './barrel'; tools.ping();";
+
+for (const [label, caller, barrel] of [
+  ['direct namespace', "import * as lib from './lib'; lib.ping();"],
+  ['renamed namespace export', namespaceCaller, "import * as lib from './lib'; export { lib as tools };"],
+  ['exported local alias', namespaceCaller, "import * as lib from './lib'; const tools = lib; export { tools };"],
+  ['namespace star export', namespaceCaller, "export * as tools from './lib';"],
+  ['nested barrel', "import * as api from './barrel'; api.tools.ping();", "export * as tools from './lib';"],
+  [
+    'destructured barrel',
+    "const { tools } = await import('./barrel'); tools.ping();",
+    "export * as tools from './lib';",
+  ],
+  ['exported awaited alias', namespaceCaller, "export const tools = await import('./lib');"],
+  ['awaited import', "const tools = await import('./lib'); tools.ping();"],
+  ['destructured import', "const { ping } = await import('./lib'); ping();"],
+] as const) {
+  test(`namespace member via ${label} keeps ping and flags only pong`, () => {
+    const { dead, item } = sample("import '../../../../caller';", {
+      'caller.ts': caller,
+      'lib.ts': namespaceLibrary,
+      ...(barrel && { 'barrel.ts': barrel }),
+    });
+    assert.deepEqual(dead, [{ file: 'lib.ts', name: 'pong', kind: 'value', testOnly: false }]);
+    assert.equal(item('lib.ts', 'ping').usage, 'production');
+    assert.equal(item('lib.ts', 'pong').usage, 'unconsumed');
+    if (barrel) assert.equal(item('barrel.ts', 'tools').usage, 'production');
+  });
+}
+
+for (const use of ['consume(tools)', 'consume({ ...tools })', 'tools[name]()']) {
+  test(`namespace escape via ${use} conservatively keeps both ping and pong`, () => {
+    const { dead, item } = sample("import '../../../../caller';", {
+      'caller.ts': `import { tools } from './barrel'; ${use};`,
+      'barrel.ts': "import * as lib from './lib'; const tools = lib; export { tools };",
+      'lib.ts': namespaceLibrary,
+    });
+    assert.deepEqual(dead, []);
+    assert.equal(item('lib.ts', 'ping').usage, 'unresolved');
+    assert.equal(item('lib.ts', 'pong').usage, 'unresolved');
+  });
+}
+
+test('a default namespace forwarded through a test-only import does not give its members production readers', () => {
+  const { dead, item } = sample('', {
+    'tests/use.test.ts': "import tools from '../barrel'; tools.ping();",
+    'barrel.ts': "import * as lib from './lib'; export default lib;",
+    'lib.ts': namespaceLibrary,
+  });
+  assert.equal(item('lib.ts', 'ping').usage, 'test-only');
+  assert.equal(item('lib.ts', 'pong').usage, 'unconsumed');
+  assert.deepEqual(
+    dead.filter((d) => d.file === 'lib.ts').map((d) => [d.name, d.testOnly]),
+    [
+      ['ping', true],
+      ['pong', false],
+    ],
+  );
+});
