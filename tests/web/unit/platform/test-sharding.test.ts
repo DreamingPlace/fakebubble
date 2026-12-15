@@ -254,6 +254,7 @@ test('the workflow runs every stage of pnpm check, the tests as shards, and reco
   for (const stage of stages.filter((name) => name !== 'test'))
     assert.ok(workflow.includes(`- run: pnpm ${stage}\n`), `check.yml does not run pnpm ${stage}`);
   assert.ok(workflow.includes('- run: pnpm web:player:build\n'));
+  assert.ok(workflow.includes('- run: mkdir -p runtime/web-v1/public/db\n'));
   assert.equal(scripts.test, 'node scripts/run-web-tests.ts');
   assert.ok(workflow.includes('node scripts/run-web-tests.ts --shard ${{ matrix.shard }}/${{ env.SHARDS }}'));
   assert.ok(workflow.includes('node scripts/run-web-tests.ts --reconcile work/web-tests --shards ${{ env.SHARDS }}'));

@@ -70,6 +70,10 @@ jobs:
         run: command -v openssl >/dev/null || (sudo apt-get update && sudo apt-get install -y openssl)
 
       - run: pnpm install --frozen-lockfile
+
+      # web-local-c and web-local-c-readonly need runtime/ in the checkout. One serial run gets it from the E2E file
+      # before them (web-load-c); a shard that starts at a later file would not.
+      - run: mkdir -p runtime/web-v1/public/db
       - run: node scripts/run-web-tests.ts --shard ${{ matrix.shard }}/${{ env.SHARDS }}
 
       - name: Keep the shard report

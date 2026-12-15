@@ -175,8 +175,14 @@ Original main `5cc4508` for the serial run; this branch for the others. 414 file
 The shards ran one after another. Their reconciliation passed: inventory and union both 414 files, sha256
 `77fe5992e028d9475d861b8acf99c149fea05d33907633ebf58509d267d23764`; totals 2984 tests, 2980 passed, 4 skipped, 0 failed,
 0 cancelled. Greedy balance on raw seconds gives equal sums (712 each) but not equal wall times, because the exclusive
-files run one at a time and the pool files run four at a time; the slowest shard sets the CI time.
+files run one at a time and the pool files run four at a time; the slowest shard sets the CI time. After merging main,
+whose `dead-exports.test.ts` grew from 7 to 40 tests, the expected totals are 3017 tests and 3013 passed.
 
+- Fresh-checkout dependency: `web-local-c` and `web-local-c-readonly` fail on a checkout without `runtime/`
+  (`lstat '.../runtime'`, `web-v1.ts init`). In one serial run `web-load-c`, the first E2E file, creates it. In the
+  first CI run the two shards that started those files without it failed (shards 1 and 3); the two whose pool had created
+  it passed. Both files pass in a fresh clone once `runtime/web-v1/public/db` exists, so the `test` job creates that
+  directory. The tests themselves are unchanged.
 - Test names: the 2,970 names of the serial run and the sharded run are the same multiset apart from the 14 names in
   `test-sharding.test.ts`. SHA-256 of the sorted original names (UTF-8, LF after each name):
   `d09c5224e776fc2b3a293c603fe0fedb2a329d83c402ed71fe95e324a9352697` in both. All 2,984 sharded names:
