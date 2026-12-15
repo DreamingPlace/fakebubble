@@ -480,7 +480,12 @@ export function restrictPlan(plan: Awaited<ReturnType<typeof schedule>>, files: 
 
 export const inventoryHash = (files: string[]) =>
   createHash('sha256')
-    .update([...files].sort().map((file) => file + '\n').join(''))
+    .update(
+      [...files]
+        .sort()
+        .map((file) => file + '\n')
+        .join(''),
+    )
     .digest('hex');
 
 export type ShardReport = {

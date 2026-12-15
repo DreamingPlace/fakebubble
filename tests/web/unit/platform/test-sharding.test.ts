@@ -66,14 +66,25 @@ test('shard and argument syntax are strict', () => {
   assert.deepEqual(parseArgs([]), {});
   assert.deepEqual(parseArgs(['--shard', '3/4']), { shard: { index: 3, total: 4 } });
   assert.deepEqual(parseArgs(['--reconcile', 'dir', '--shards', '4']), { reconcile: { dir: 'dir', total: 4 } });
-  for (const args of [['--shard'], ['3/4'], ['--reconcile', 'dir'], ['--reconcile', 'dir', '--shards', '0'], ['x', 'y']])
+  for (const args of [
+    ['--shard'],
+    ['3/4'],
+    ['--reconcile', 'dir'],
+    ['--reconcile', 'dir', '--shards', '0'],
+    ['x', 'y'],
+  ])
     assert.throws(() => parseArgs(args), /Unexpected|--shards/);
 });
 
 test('a shard keeps the full run classification and covers exactly its files', async (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'test sharding '));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  const files = ['tests/web/unit/a.test.ts', 'tests/web/unit/b.test.ts', 'tests/web/load/c.test.ts', 'tests/web/e2e/d.test.ts'];
+  const files = [
+    'tests/web/unit/a.test.ts',
+    'tests/web/unit/b.test.ts',
+    'tests/web/load/c.test.ts',
+    'tests/web/e2e/d.test.ts',
+  ];
   for (const file of files) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
     writeFileSync(join(cwd, file), '');
@@ -202,7 +213,7 @@ test('real shard runs write reports that reconcile, and the reconciliation catch
   }
   const first = JSON.parse(readFileSync(join(cwd, 'work/web-tests/shard-1-of-2.json'), 'utf8')) as ShardReport;
   const second = JSON.parse(readFileSync(join(cwd, 'work/web-tests/shard-2-of-2.json'), 'utf8')) as ShardReport;
-  assert.deepEqual([...first.assigned, ...second.assigned].sort(), files);
+  assert.deepEqual([...first.assigned, ...second.assigned].sort(), [...files].sort());
   for (const shard of [first, second])
     for (const file of shard.assigned)
       assert.deepEqual(
@@ -234,8 +245,9 @@ test('a failing test in a shard fails that shard and still leaves its report', (
 
 test('the workflow runs every stage of pnpm check, the tests as shards, and reconciles them', () => {
   const repo = new URL('../../../../', import.meta.url);
-  const scripts = (JSON.parse(readFileSync(new URL('package.json', repo), 'utf8')) as { scripts: Record<string, string> })
-    .scripts;
+  const scripts = (
+    JSON.parse(readFileSync(new URL('package.json', repo), 'utf8')) as { scripts: Record<string, string> }
+  ).scripts;
   const workflow = readFileSync(new URL('.github/workflows/check.yml', repo), 'utf8');
   const stages = scripts.check!.split(' && ').map((stage) => stage.replace(/^pnpm /, ''));
   assert.ok(stages.includes('test'));
@@ -246,5 +258,8 @@ test('the workflow runs every stage of pnpm check, the tests as shards, and reco
   assert.ok(workflow.includes('node scripts/run-web-tests.ts --shard ${{ matrix.shard }}/${{ env.SHARDS }}'));
   assert.ok(workflow.includes('node scripts/run-web-tests.ts --reconcile work/web-tests --shards ${{ env.SHARDS }}'));
   const matrix = /shard: \[([\d, ]+)\]/.exec(workflow)?.[1]?.split(',').map(Number);
-  assert.deepEqual(matrix, Array.from({ length: Number(/SHARDS: (\d+)/.exec(workflow)?.[1]) }, (_, i) => i + 1));
+  assert.deepEqual(
+    matrix,
+    Array.from({ length: Number(/SHARDS: (\d+)/.exec(workflow)?.[1]) }, (_, i) => i + 1),
+  );
 });
