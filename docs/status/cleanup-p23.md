@@ -1,9 +1,25 @@
 # Opt-in Node test scheduling
 
-For local verification on the measured Mac, use **`WEB_TEST_JOBS=4 caffeinate -i pnpm check`**.
+The owner and lead approved **`WEB_TEST_JOBS=4 caffeinate -i pnpm check`** for the DSH release gate.
 The two four-job runs averaged 20:13, saving 10:28 (34.1%) per full check over the original serial run.
 Six jobs ran fastest once but saved only another 55 seconds (4.5% vs the first four-job run) for two more slots.
-Keep the default, CI and deployment gate serial. This recommendation does not change browser concurrency.
+
+Follow the [DSH release sequence](../DEPLOYMENT.md#放行顺序) one command at a time. A failed four-job Node
+check stops deployment; a passing serial run cannot replace it. Only after the check passes may DSH build
+the player, then run the full browser suite with `--jobs 6 --rerun-alone`, WebKit and timing budgets enabled.
+Unset `WEB_TEST_JOBS` still means serial Node tests. GitHub CI is unchanged.
+
+## Fresh-checkout setup
+
+On `bf6f2ea6`, running `node --test tests/web/unit/platform/web-local-config.test.ts` without a `runtime`
+tree gave one pass and one failure: `assertLocalRoot` calls `realpathSync` on the missing parent. The serial
+benchmark ran first in the same checkout, so the parallel measurements did not establish fresh-checkout safety.
+
+The test now creates its own checkout's `runtime/web-v1/public/db` before validating the local root.
+Both cases passed in an isolated source tree without `runtime` and again with the directory present.
+No assertion changed.
+The existing filesystem rule moved only this file from concurrent to exclusive. The measurements below
+used 273 concurrent and 140 exclusive files; the inventory here reflects the fix.
 
 ## Inventory
 
@@ -13,19 +29,19 @@ Runtime totals below come from the actual runs, not from declarations or the old
 
 | Root | Base | Concurrent | Exclusive | Now |
 | --- | ---: | ---: | ---: | ---: |
-| tests/web/unit | 168 | 95 | 74 | 169 |
+| tests/web/unit | 168 | 94 | 75 | 169 |
 | tests/web/integration | 151 | 105 | 46 | 151 |
 | tests/web/e2e | 5 | 0 | 5 | 5 |
 | tests/web/load | 5 | 0 | 5 | 5 |
 | apps/player-web/tests/components | 83 | 73 | 10 | 83 |
-| Total | 412 | 273 | 140 | 413 |
+| Total | 412 | 272 | 141 | 413 |
 
 SHA-256 of sorted repository-relative paths, one LF per path, including the last:
 
 - Base: `e4c878402e82da07b170ff3bd2ffa0b4cdf9dde2bbf98ab8da14748d244fadc2`
 - Current: `b56fac9db48641734320ca902b655ce8a2aaa08388147525e9ed2b9a64e9586a`
-- Concurrent: `d5f56228502324632ed7a648a6c7a8b1622eb73ab8de1bee7ce83831ce974015`
-- Exclusive: `a0089b0748207dee51147493ff979bbacbd6b4d31a96f4088ec1de0eca718287`
+- Concurrent: `5a3972536c607a808a2322fbe8d22acc081e074b2a6bd6c6c54c18aabb1e8047`
+- Exclusive: `22c2b5162452eef211d7b73ebb0161dceb25e56af051a24e989f09f70ee9ecba`
 
 To print both complete inventories without executing tests, use the scheduler's discovery and classification functions
 from the repository root. The numbers above are observations, not limits or inputs to the scheduler.
@@ -117,5 +133,5 @@ from phase wall time includes runner startup, shutdown and scheduling. File name
 | Remaining filesystem, process and runtime isolation | 51.58 | Includes private builds, direct SQLite and custom runtimes not counted above |
 | Runner overhead and gaps | 10.14 | Phase wall time minus file times |
 
-Increasing file concurrency does not accelerate this phase. The measurement does not justify changing
-test thresholds, fixture semantics, port policy or the deployment gate.
+Increasing file concurrency does not accelerate this phase. The four-job gate preserves the resource
+classification rules, test thresholds, fixture semantics and port policy.

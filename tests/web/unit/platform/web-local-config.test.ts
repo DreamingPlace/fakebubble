@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { assertLocalRoot, localRuntime, WEB_CHECK_PORTS } from '../../../../apps/server/platform/web-local-config.ts';
@@ -13,6 +14,7 @@ test('local root and port belong only to this checkout', () => {
   assert.equal(port, process.env.WEB_CHECK_PORT === undefined ? 18491 : Number(process.env.WEB_CHECK_PORT));
   assert.ok(CHECK_PORTS.includes(port));
   assert.equal(parent, resolve('runtime/web-v1/public/db'));
+  mkdirSync(parent, { recursive: true, mode: 0o700 });
   assertLocalRoot(join(parent, 'local-b-unit'));
   assert.throws(() => assertLocalRoot(resolve(parent, '..', 'web.sqlite')), /WEB_LOCAL_ROOT_REQUIRED/);
   const otherRole = parent.includes('/control/') ? 'build' : 'control';

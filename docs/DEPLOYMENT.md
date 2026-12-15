@@ -8,17 +8,26 @@
 
 1. 刷新 `origin/main`。确认本次发布的所有 PR 已合并，且每个合并提交都是 `origin/main` 的祖先。以该 main 提交建立干净检出，用 Node 24.19+（24.x）和 Corepack 安装锁定依赖。
 2. 运行 `node scripts/web-cloudflare-operator.ts expected-migrations`。将 inline、R2 两个完整的有序清单与已批准的基线逐项精确比对，包括版本和 SHA-256；不能只比较步数或最后版本。两套清单各 56 步，最后都是 131。**未经 owner 同意不得迁移**；不匹配就停，不用启动 business 来试探能否升级。
-3. 先运行完整的 `pnpm check`（不设置 `WEB_TEST_JOBS`，测试文件串行执行）。通过后才运行 `pnpm web:player:build`；然后在有 WebKit 的 Mac 上运行不带筛选条件的 `pnpm check:web:all`。
+3. DSH 在有 WebKit 的 Mac 上依次运行完整检查、玩家构建和全部浏览器检查。三条命令不得并行，前一条通过才执行下一条：
+
+   ```sh
+   WEB_TEST_JOBS=4 caffeinate -i pnpm check &&
+   caffeinate -i pnpm web:player:build &&
+   caffeinate -i pnpm check:web:all -- --jobs 6 --rerun-alone
+   ```
+
+   **4 路 Node 测试失败即停止发布。** 不得用串行重跑通过的结果替代。下方的单独重跑规则仅适用于浏览器检查。
+
 4. 在 staging 部署全部四个 Worker。对玩家入口、管理入口和公开 API 做 smoke 检查，并观察两分钟的 Worker 日志；出现异常或检查未通过，不进生产。
 5. 记录部署前的生产 business 版本。按 **budget → generation → business → smoke → edge** 发布；business 的 smoke 失败时不得继续发布 edge。edge 完成后再次 smoke，并持续观察日志、错误和启动情况。
 
 紧急情况下，只允许将 **business 回滚一次**到本次部署前记录的版本。回滚不是撤销迁移；若仍异常，停止操作并交由 owner 决定，不循环回滚或试跑迁移。
 
-## 测试文件并行：仅供本地评估
+## Node 测试：DSH 使用 4 路并发
 
 `WEB_TEST_JOBS` 只影响 `pnpm test`，即 `pnpm check` 的最后一步。未设置或设为 `1` 时串行；在 Mac 或 Linux 上设为 `2` 至 `6` 时，先并行运行符合条件的文件，再逐个运行独占文件。两阶段不重叠，不分配新端口，不自动重跑。测试失败、取消或结果不完整均为失败。不要同时启动另一套检查、构建或本地服务。
 
-本机两次 4 路完整检查均约 20 分钟，比原串行节省约 10 分半。6 路只再节省约 55 秒，本地评估建议用 4 路。这与浏览器检查的 `--jobs` 无关。并行模式尚未获准用于发布，不替代第 3 步；是否采用由 owner 和 lead 在重复全量验证后决定。见[分组与测量计划](status/cleanup-p23.md)。
+owner 和 lead 已批准 DSH 在第 3 步显式设置 `WEB_TEST_JOBS=4`。测试范围和独占资源分类规则不变。实测两次 4 路完整检查均约 20 分钟，比原串行节省约 10 分半；Node 6 路只再节省约 55 秒。见[分组与实测结果](status/cleanup-p23.md)。
 
 ## 浏览器检查：并行与单独重跑
 
@@ -26,7 +35,7 @@
 
 **单独重跑规则（`--rerun-alone`）。** 全部检查跑完后，每个失败的检查在没有其他检查运行时单独再跑，最多两次。只有两次都通过，才算通过并在表里标为 load-sensitive（只在负载下失败）；任何一次失败，它仍是红的。表的备注列写明哪些检查被重跑、原因和每次单独运行的退出码；`results.json` 的对应行带 `alone`（每次单独运行的退出码与秒数）和 `loadSensitive`。被标为 load-sensitive 的检查要记下来查原因，不当作没发生。
 
-**发布门槛不变。** 第 3 步仍在有 WebKit 的 Mac 上运行全部检查，不加 `--no-webkit`、`--no-timing-budget`；可以加 `--jobs N` 和 `--rerun-alone`。
+**DSH 发布门槛。** 第 3 步的浏览器检查使用 `--jobs 6 --rerun-alone`，不筛选检查项。保留 WebKit 和时间预算，不加 `--no-webkit`、`--no-timing-budget`。浏览器并发数与 `WEB_TEST_JOBS` 无关。
 
 **GitHub CI。** 每个 PR 运行 `.github/workflows/browser.yml`：无界面 Chromium，`--jobs 4 --rerun-alone --no-webkit --no-timing-budget`。需要 WebKit 的检查显示为 skipped（WebKit only on the Mac gate），只有一部分用 WebKit 的检查照常运行并在备注里说明 WebKit 部分只在 Mac 上跑；`--no-timing-budget` 让检查带 `CHECK_TIMING_BUDGET=off` 运行：`first-screen-48` 只跳过两条时间预算（首次绘制 ≤ 1 秒、首张卡片 ≤ 1.5 秒），其余照常检查，日志和表的备注里写明预算已关。被跳过的检查不计入 ok。CI 通过不能代替第 3 步。
 
