@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { readTranscript } from '../../../../apps/server/review/web-chat-review.ts';
 import { readChatResetsWeek } from '../../../../apps/server/admin/web-system-status.ts';
@@ -343,15 +344,24 @@ test('the review transcript marks the reset with its beat and does not show the 
   assert.equal(webResetMarkerBy('（重新开始 · 别人）'), null);
 });
 
+/** Migration 128's two statistics tables, statement text taken from the file, so the CHECKs and primary key are the real ones. */
+function statsTablesSql() {
+  const sql = readFileSync(new URL('../../../../apps/server/web-migrations/128_stats.sql', import.meta.url), 'utf8');
+  return ['web_stats_daily', 'web_daily_active']
+    .map((name) => {
+      const start = sql.indexOf(`CREATE TABLE ${name} `);
+      const end = sql.indexOf(';', start);
+      if (start < 0 || end < 0) throw new Error(`128_stats.sql has no CREATE TABLE ${name}`);
+      return sql.slice(start, end + 1);
+    })
+    .join('\n');
+}
+
 test("系统状态 counts the resets per day and character, and the count outlives the player's data", async (t) => {
   const s = setup(t);
   const { f, reset } = s;
-  // the statistics tables of the business schema; the step writes its count there
-  (f.store as WebStore).db.exec(
-    `CREATE TABLE web_stats_daily (day TEXT NOT NULL, metric TEXT NOT NULL, character_id TEXT NOT NULL DEFAULT '',
-      model TEXT NOT NULL DEFAULT '', value INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(day,metric,character_id,model)) STRICT;
-    CREATE TABLE web_daily_active (day TEXT NOT NULL, scope TEXT NOT NULL, kind TEXT NOT NULL, marker TEXT NOT NULL) STRICT`,
-  );
+  // The reset writes its count into these tables. Triggers are not created: the count is a direct insert.
+  (f.store as WebStore).db.exec(statsTablesSql());
   await earlierChat(s);
   f.advance(60_000);
   reset('r-1');
