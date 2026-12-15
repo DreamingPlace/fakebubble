@@ -10,7 +10,7 @@ import { WebStageQueue, type WebCoordinatorLease, type WebStageClaim } from '../
 import { WebDispatchLedger } from '../budget/web-dispatch-ledger.ts';
 import { WebVerticalPublisher } from '../conversation/web-vertical-publisher.ts';
 import { WebProviderRunner } from './web-provider-runner.ts';
-import { audioStartedExpr, fallbackRequested, metricsEnabled } from '../admission/web-stage-metrics.ts';
+import { audioStartedExpr, metricsEnabled } from '../admission/web-stage-metrics.ts';
 import { WebProviderOffline } from './web-provider-offline.ts';
 import { INDEX_IDLE_MS, type IndexBatch, type QueryClaim } from './web-embed-ledger.ts';
 import type { QueryVector } from './web-embed-runner.ts';

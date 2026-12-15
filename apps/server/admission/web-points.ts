@@ -21,7 +21,6 @@ import {
   effectiveTier,
   firstTierModel,
   isRegisteredTier,
-  modelSettingsTablesExist,
   offeredGlobally,
   playerTier,
   pricesAt,
@@ -588,4 +587,3 @@ export function modelChoiceState(
     };
   });
 }
-export type { Reader as PointsReader };

@@ -1,5 +1,4 @@
 /** The visual shell: a carousel of the characters the server's catalog lists, every chat driven by the live binding. */
-import { mountShapes, setSkinProperties } from '../brand/palette-render.ts';
 import { orbitStyle, ringOffset } from './orbit.js';
 import { appendLegalLinks, footerNote } from './legal-links.ts';
 import { pushBackLayer } from '../nav/back-layer.ts';
@@ -7,7 +6,7 @@ import { followChatViewport, stackCardWidth, swipeStep, widthChanged } from './m
 import type { LiveBinding, Shell } from './provider-binding.js';
 import { providerPeople, escapeCardText, type Person } from './provider-catalog-view.js';
 import { wordmarkSvg } from '../brand/wordmark.js';
-import { characterFrame, playerFrame, setFrameProperties } from '../brand/avatar-frame.ts';
+import { playerFrame, setFrameProperties } from '../brand/avatar-frame.ts';
 import { playerPrefs } from '../prefs/player-prefs.ts';
 import { applyChatBackground } from './chat-look.ts';
 import { cardFace } from './card-face.ts';

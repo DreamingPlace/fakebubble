@@ -1,11 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type {
-  CharacterScope,
-  DialogueCandidate,
-  MessageDTO,
-  RandomSource,
-  TopicMemory,
-} from '../../../packages/contracts/index.ts';
+import type { CharacterScope, DialogueCandidate, MessageDTO, TopicMemory } from '../../../packages/contracts/index.ts';
 import { DIALOGUE, RECALL, topicKey } from '../../../packages/domain/dialogue.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import type { UserStore as Store } from '../platform/store-boundary.ts';

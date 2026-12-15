@@ -6,7 +6,7 @@
  * Nothing here is persisted and nothing is parsed as HTML (the `h` builder uses textContent). The caller supplies what each row
  * does; this file only lays it out, so it can be driven by a test without a page.
  */
-import type { ModelChoiceInfo, PlayerPlan } from '../../../../../packages/contracts/player-models.ts';
+import type { ModelChoiceInfo } from '../../../../../packages/contracts/player-models.ts';
 import type { AccountTier } from '../../services/provider-api.ts';
 import { h } from '../cocreation/h.ts';
 import { playerPrefs, type PlayerPrefs, type ThemePref } from '../prefs/player-prefs.ts';

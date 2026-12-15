@@ -157,10 +157,3 @@ export function recordFallbackPublished(store: Db, operationId: string) {
     operationId,
   );
 }
-export function fallbackRequested(store: Db, operationId: string): boolean {
-  if (!metricsEnabled(store)) return false;
-  return !!store.get(
-    'SELECT 1 FROM web_operation_metrics WHERE operation_id=? AND fallback_reason IS NOT NULL AND fallback_used=0',
-    operationId,
-  );
-}

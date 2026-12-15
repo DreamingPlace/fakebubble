@@ -9,7 +9,6 @@ import {
   type CastConflict,
   type CastDoc,
   type CastDraftRevisionKind,
-  type CastFileBase,
   type CastFileProblem,
   type CastFileViewReport,
   type CastImportMode,
@@ -46,7 +45,6 @@ import {
 import {
   canonicalCastJson,
   castEntryIds,
-  emptyCastDoc,
   freshCastId,
   isEmptyCastDoc,
   normalizeCastDoc,

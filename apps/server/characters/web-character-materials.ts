@@ -5,7 +5,6 @@ import {
   type VoiceModelBinding,
 } from '../../../packages/contracts/audio.ts';
 import type { VoiceBinding } from '../../../packages/contracts/media.ts';
-import { DomainError } from '../../../packages/domain/errors.ts';
 import {
   clipManifest,
   effectiveVoice,

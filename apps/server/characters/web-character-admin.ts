@@ -55,7 +55,6 @@ import type { WebClipDirection } from './web-clip-direction.ts';
 import type { WebAdminSpeech } from './web-admin-speech.ts';
 import { effectiveVoice, footerRequired, siteVoiceModel } from './web-clip-manifest.ts';
 import { WebProfileImport, type ImportContext } from './web-profile-import.ts';
-import { checklistOf, codeOf } from './web-profile-schema.ts';
 
 type Auth = { cookie: unknown; csrf: unknown; origin: unknown };
 type DraftRow = {

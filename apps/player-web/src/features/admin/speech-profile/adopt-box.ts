@@ -315,4 +315,3 @@ export function adoptBox(deps: AdoptBoxDeps) {
 
   return { open, close, isOpen: () => panel !== null };
 }
-export type AdoptBox = ReturnType<typeof adoptBox>;
