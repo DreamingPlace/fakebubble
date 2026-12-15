@@ -188,13 +188,13 @@ function tree(t: TestContext) {
   const files = roots.map((root) => `${root}/one.test.ts`);
   for (const file of files) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
-    writeFileSync(join(cwd, file), "import test from 'node:test'; test('one', () => {}); test.skip('two');\n");
+    writeFileSync(join(cwd, file), "import test from 'node:test'; test('one', () => {}); test('two', () => {});\n");
   }
   mkdirSync(join(cwd, 'config'));
   writeFileSync(join(cwd, 'config/test-durations.json'), JSON.stringify({ [files[0]!]: 3, [files[1]!]: 2 }));
   writeFileSync(
     join(cwd, 'config/test-counts.json'),
-    JSON.stringify({ tests: 10, passed: 5, failed: 0, skipped: 5, cancelled: 0 }),
+    JSON.stringify({ tests: 10, passed: 10, failed: 0, skipped: 0, cancelled: 0 }),
   );
   spawnSync('git', ['init', '-q'], { cwd });
   const env = { ...process.env };
@@ -218,7 +218,7 @@ test('real shard runs write reports that reconcile, and the reconciliation catch
     for (const file of shard.assigned)
       assert.deepEqual(
         { ...shard.results[file], seconds: 0 },
-        { tests: 2, passed: 1, failed: 0, skipped: 1, cancelled: 0, seconds: 0 },
+        { tests: 2, passed: 2, failed: 0, skipped: 0, cancelled: 0, seconds: 0 },
       );
   const whole = invoke('--reconcile', 'work/web-tests', '--shards', '2');
   assert.equal(whole.status, 0, whole.stdout + whole.stderr);

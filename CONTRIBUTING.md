@@ -27,7 +27,7 @@ pass cannot replace it. Isolated reruns apply only to browser checks.
 
 GitHub CI runs the Node tests as 4 shards (`node scripts/run-web-tests.ts --shard i/4`), each with `WEB_TEST_JOBS=4`;
 `test-total` fails unless the shards ran every file once with the counts of a full run (`config/test-counts.json`, which a PR
-that adds or removes tests updates). Claude Code cloud sessions run local checks with `WEB_TEST_JOBS=min(4, nproc)`.
+that adds or removes tests updates). Claude Code cloud sessions run local checks with `WEB_TEST_JOBS=min(4, nproc)` (process reaping caveat in the [scheduling notes](docs/status/cleanup-p23.md#github-ci-shards)).
 
 Put `*.test.ts` at any depth in `tests/web/{unit,integration,e2e,load}` or `apps/player-web/tests/components`.
 `scripts/run-web-tests.ts` prints both assignments and the reasons for exclusive execution in parallel mode.
