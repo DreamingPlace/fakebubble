@@ -23,7 +23,11 @@ is accepted. Run one command at a time, with no other suite, build or local serv
 For the [DSH release gate](docs/DEPLOYMENT.md#放行顺序), run the full check with four Node jobs, then build
 the player, then run all browser checks with `--jobs 6 --rerun-alone`, WebKit and timing budgets enabled.
 Wait for each command to pass before starting the next. A failed four-job check stops the release; a serial
-pass cannot replace it. Isolated reruns apply only to browser checks. GitHub CI is unchanged.
+pass cannot replace it. Isolated reruns apply only to browser checks.
+
+GitHub CI runs the Node tests as 4 shards (`node scripts/run-web-tests.ts --shard i/4`), each with `WEB_TEST_JOBS=4`;
+`test-total` fails unless the shards ran every file once with the counts of a full run (`config/test-counts.json`, which a PR
+that adds or removes tests updates). Claude Code cloud sessions run local checks with `WEB_TEST_JOBS=min(4, nproc)`.
 
 Put `*.test.ts` at any depth in `tests/web/{unit,integration,e2e,load}` or `apps/player-web/tests/components`.
 `scripts/run-web-tests.ts` prints both assignments and the reasons for exclusive execution in parallel mode.

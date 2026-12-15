@@ -1,5 +1,8 @@
 name: check
 
+# `pnpm check` (DSH and local runs) stays as it is. Here its stages run as three kinds of job: the static stages, the
+# Node tests split into SHARDS shards, and test-total, which fails unless every shard passed and together they ran
+# exactly the files and counts of one full run (config/test-counts.json).
 on:
   push:
   pull_request:
@@ -7,10 +10,48 @@ on:
 permissions:
   contents: read
 
+env:
+  # Keep equal to the number of entries in the test matrix.
+  SHARDS: 4
+
 jobs:
-  check:
+  static:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      # corepack must run before setup-node so `cache: pnpm` can find the pnpm binary.
+      - name: Enable corepack (pnpm 11.19.0 from package.json)
+        run: |
+          corepack enable
+          corepack prepare pnpm@11.19.0 --activate
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.19.x
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm prompts:check
+      - run: pnpm memes:check
+      - run: pnpm check:dead-exports
+      - run: pnpm check:ratchet
+      - run: pnpm typecheck
+      - run: pnpm web:player:build
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      # A failed shard is not retried and does not stop the others: test-total reports all of them.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      WEB_TEST_JOBS: 4
     steps:
       - uses: actions/checkout@v5
 
@@ -29,5 +70,41 @@ jobs:
         run: command -v openssl >/dev/null || (sudo apt-get update && sudo apt-get install -y openssl)
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - run: pnpm web:player:build
+      - run: node scripts/run-web-tests.ts --shard ${{ matrix.shard }}/${{ env.SHARDS }}
+
+      - name: Keep the shard report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-tests-shard-${{ matrix.shard }}
+          path: work/web-tests/
+          retention-days: 14
+
+  test-total:
+    needs: test
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.19.x
+
+      - uses: actions/download-artifact@v4
+        if: always()
+        with:
+          pattern: web-tests-shard-*
+          path: work/web-tests
+          merge-multiple: true
+
+      - name: Reconcile the shards with one full run
+        if: always()
+        run: node scripts/run-web-tests.ts --reconcile work/web-tests --shards ${{ env.SHARDS }}
+
+      - name: Every shard succeeded
+        if: always() && needs.test.result != 'success'
+        run: |
+          echo "The test shards finished as: ${{ needs.test.result }}"
+          exit 1

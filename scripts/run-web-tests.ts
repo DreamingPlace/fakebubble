@@ -1,5 +1,6 @@
 import { execFileSync, fork } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { run, type EventData } from 'node:test';
 import { spec } from 'node:test/reporters';
@@ -277,7 +278,9 @@ export async function schedule(cwd: string, files: string[], jobs: number) {
   return { phases, reasons };
 }
 
-type Summary = Pick<EventData.TestSummary, 'file' | 'success'> & { counts: ReturnType<typeof counts> };
+type Counts = ReturnType<typeof counts>;
+type Summary = Pick<EventData.TestSummary, 'file' | 'success'> & { counts: Counts; duration_ms?: number };
+type FileResult = Counts & { seconds: number };
 const metrics = ['tests', 'passed', 'failed', 'skipped', 'cancelled'] as const;
 const counts = () => ({ tests: 0, passed: 0, failed: 0, skipped: 0, cancelled: 0 });
 
@@ -341,7 +344,12 @@ async function batch(files: string[], jobs: number, signal: AbortSignal, report:
 
 const seconds = (start: number) => ((performance.now() - start) / 1000).toFixed(2) + 's';
 
-export async function execute(plan: Awaited<ReturnType<typeof schedule>>, signal: AbortSignal, launch = batch) {
+export async function execute(
+  plan: Awaited<ReturnType<typeof schedule>>,
+  signal: AbortSignal,
+  launch = batch,
+  results = new Map<string, FileResult>(),
+) {
   const { phases, reasons } = plan;
   const pending = new Set(phases.flatMap((phase) => phase.files));
   const parallel = phases[0]!.jobs > 1;
@@ -367,7 +375,7 @@ export async function execute(plan: Awaited<ReturnType<typeof schedule>>, signal
         const byFile = counts();
         const byRunner = counts();
         let summaries = 0;
-        const code = await launch(files, phase.jobs, signal, ({ file, counts: result, success }) => {
+        const code = await launch(files, phase.jobs, signal, ({ file, counts: result, success, duration_ms }) => {
           const bad = !success || result.failed || result.cancelled || !result.tests;
           if (file === undefined) {
             summaries++;
@@ -376,6 +384,11 @@ export async function execute(plan: Awaited<ReturnType<typeof schedule>>, signal
           } else {
             const path = relative(process.cwd(), file).replaceAll('\\', '/');
             if (!remaining.delete(path) || !pending.delete(path) || bad) failed.add(path);
+            if (!results.has(path)) {
+              const own = { ...counts(), seconds: (duration_ms ?? 0) / 1000 };
+              for (const metric of metrics) own[metric] = result[metric];
+              results.set(path, own);
+            }
             for (const metric of metrics) byFile[metric] += result[metric];
           }
         });
@@ -402,17 +415,235 @@ export async function execute(plan: Awaited<ReturnType<typeof schedule>>, signal
   return exit || (!complete || failed.size ? 1 : 0);
 }
 
+export type Shard = { index: number; total: number };
+
+export function parseShard(value: string): Shard {
+  const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(value);
+  const shard = match && { index: Number(match[1]), total: Number(match[2]) };
+  if (!shard || shard.index > shard.total) throw new Error('--shard must be i/N with 1 <= i <= N');
+  return shard;
+}
+
+const durationsPath = 'config/test-durations.json';
+const countsPath = 'config/test-counts.json';
+const reportDir = 'work/web-tests';
+const reportName = ({ index, total }: Shard) => `shard-${index}-of-${total}.json`;
+
+function readJson(cwd: string, path: string): unknown {
+  return JSON.parse(readFileSync(resolve(cwd, path), 'utf8'));
+}
+
+export function readDurations(cwd: string) {
+  const table = readJson(cwd, durationsPath) as Record<string, unknown>;
+  for (const [file, seconds] of Object.entries(table))
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0)
+      throw new Error(`${durationsPath}: invalid duration for ${file}`);
+  return table as Record<string, number>;
+}
+
+export function readExpectedCounts(cwd: string) {
+  const table = readJson(cwd, countsPath) as Record<string, unknown>;
+  const expected = counts();
+  for (const metric of metrics) {
+    const value = table[metric];
+    if (!Number.isInteger(value) || (value as number) < 0) throw new Error(`${countsPath}: invalid ${metric}`);
+    expected[metric] = value as number;
+  }
+  return expected;
+}
+
+// Longest known file first, each onto the lightest shard (the lowest index on a tie). A file without an entry comes
+// after them and weighs the median of the known ones. Durations only steer the balance: whatever they say, every file
+// lands in exactly one shard, and entries for files that no longer exist are ignored.
+export function assignShards(files: string[], durations: Record<string, number>, total: number) {
+  const known = files.filter((file) => Object.hasOwn(durations, file));
+  const unknown = files.filter((file) => !Object.hasOwn(durations, file));
+  known.sort((a, b) => durations[b]! - durations[a]! || (a < b ? -1 : a > b ? 1 : 0));
+  const middle = known.map((file) => durations[file]!).sort((a, b) => a - b)[Math.floor(known.length / 2)];
+  const shards = Array.from({ length: total }, () => ({ load: 0, files: [] as string[] }));
+  for (const file of [...known, ...unknown]) {
+    const lightest = shards.reduce((best, next) => (next.load < best.load ? next : best));
+    lightest.files.push(file);
+    lightest.load += durations[file] ?? middle ?? 1;
+  }
+  return shards.map((shard) => shard.files.sort());
+}
+
+// Classification is a property of each file alone, so a shard keeps the verdicts of the full run.
+export function restrictPlan(plan: Awaited<ReturnType<typeof schedule>>, files: string[]) {
+  const keep = new Set(files);
+  const phases = plan.phases.map((phase) => ({ ...phase, files: phase.files.filter((file) => keep.has(file)) }));
+  const reasons = new Map([...plan.reasons].filter(([file]) => keep.has(file)));
+  checkAssignments(files, phases, reasons);
+  return { phases, reasons };
+}
+
+export const inventoryHash = (files: string[]) =>
+  createHash('sha256')
+    .update([...files].sort().map((file) => file + '\n').join(''))
+    .digest('hex');
+
+export type ShardReport = {
+  version: 1;
+  shard: Shard;
+  jobs: number;
+  inventory: { files: number; sha256: string };
+  exit: number;
+  seconds: number;
+  assigned: string[];
+  results: Record<string, FileResult>;
+};
+
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+
+function validReport(value: unknown): value is ShardReport {
+  const report = value as ShardReport | null;
+  return (
+    !!report &&
+    report.version === 1 &&
+    Number.isInteger(report.shard?.index) &&
+    Number.isInteger(report.shard?.total) &&
+    isNumber(report.exit) &&
+    isNumber(report.seconds) &&
+    typeof report.inventory?.sha256 === 'string' &&
+    Array.isArray(report.assigned) &&
+    report.assigned.every((file) => typeof file === 'string') &&
+    !!report.results &&
+    Object.values(report.results).every((result) => metrics.every((metric) => isNumber(result?.[metric])))
+  );
+}
+
+// Everything that must hold for the shards together to be one full run. Returns the problems; none means the same
+// files ran exactly once, all passed, and the counts equal the checked-in totals of a full run.
+export function reconcile(inventory: string[], reports: unknown[], total: number, expected: Counts) {
+  const problems: string[] = [];
+  const totals = counts();
+  const wanted = inventoryHash(inventory);
+  const owners = new Map<string, number[]>();
+  const valid = reports.filter(validReport);
+  if (valid.length !== reports.length) problems.push(`Unreadable shard reports: ${reports.length - valid.length}`);
+  for (let index = 1; index <= total; index++) {
+    const matching = valid.filter((report) => report.shard.index === index && report.shard.total === total);
+    if (matching.length !== 1) problems.push(`Shard ${index}/${total}: ${matching.length} reports, expected 1`);
+  }
+  for (const report of valid) {
+    const name = `Shard ${report.shard.index}/${report.shard.total}`;
+    if (report.shard.total !== total || report.shard.index < 1 || report.shard.index > total)
+      problems.push(`${name}: not part of a ${total}-way run`);
+    if (report.exit !== 0) problems.push(`${name}: exit ${report.exit}`);
+    if (report.inventory.sha256 !== wanted) problems.push(`${name}: ran against a different inventory`);
+    const assigned = new Set(report.assigned);
+    for (const file of report.assigned) owners.set(file, [...(owners.get(file) ?? []), report.shard.index]);
+    if (assigned.size !== report.assigned.length) problems.push(`${name}: lists a file twice`);
+    for (const file of report.assigned)
+      if (!Object.hasOwn(report.results, file)) problems.push(`${name}: no result for ${file}`);
+    for (const [file, result] of Object.entries(report.results)) {
+      if (!assigned.has(file)) problems.push(`${name}: result for unassigned ${file}`);
+      for (const metric of metrics) totals[metric] += result[metric];
+    }
+  }
+  const wantedSet = new Set(inventory);
+  for (const file of inventory) if (!owners.has(file)) problems.push(`Missing from every shard: ${file}`);
+  for (const [file, shards] of owners) {
+    if (!wantedSet.has(file)) problems.push(`Not in the inventory: ${file}`);
+    if (shards.length > 1) problems.push(`Duplicated in shards ${shards.join(', ')}: ${file}`);
+  }
+  for (const metric of metrics)
+    if (totals[metric] !== expected[metric])
+      problems.push(`Total ${metric}: shards ran ${totals[metric]}, the full run has ${expected[metric]}`);
+  return { problems, totals, files: owners.size, union: inventoryHash([...owners.keys()]), inventory: wanted };
+}
+
+function readReports(cwd: string, dir: string) {
+  const names = readdirSync(resolve(cwd, dir)).filter((name) => /^shard-\d+-of-\d+\.json$/.test(name));
+  return names.sort().map((name) => {
+    try {
+      return readJson(cwd, join(dir, name));
+    } catch {
+      return null;
+    }
+  });
+}
+
+function reconcileMain(cwd: string, dir: string, total: number) {
+  const inventory = discover(cwd, []);
+  const reports = readReports(cwd, dir);
+  const expected = readExpectedCounts(cwd);
+  const result = reconcile(inventory, reports, total, expected);
+  console.log(`Inventory: ${inventory.length} files, sha256 ${result.inventory}`);
+  console.log(`Union:     ${result.files} files, sha256 ${result.union}`);
+  for (const report of reports.filter(validReport))
+    console.log(
+      `  shard ${report.shard.index}/${report.shard.total}: ${report.assigned.length} files, ` +
+        `${Object.values(report.results).reduce((sum, item) => sum + item.tests, 0)} tests, ` +
+        `exit ${report.exit}, WEB_TEST_JOBS=${report.jobs}, wall ${report.seconds.toFixed(2)}s`,
+    );
+  console.log(`Totals:    ${JSON.stringify(result.totals)}`);
+  console.log(`Expected:  ${JSON.stringify(expected)}`);
+  if (result.problems.length) {
+    console.error(`Reconciliation failed:\n${result.problems.join('\n')}`);
+    return 1;
+  }
+  console.log('Reconciliation passed');
+  return 0;
+}
+
+type Options = { shard?: Shard; reconcile?: { dir: string; total: number } };
+
+export function parseArgs(args: string[]): Options {
+  if (!args.length) return {};
+  if (args.length === 2 && args[0] === '--shard') return { shard: parseShard(args[1]!) };
+  if (args.length === 4 && args[0] === '--reconcile' && args[2] === '--shards') {
+    if (!/^[1-9]\d*$/.test(args[3]!)) throw new Error('--shards must be a positive integer');
+    return { reconcile: { dir: args[1]!, total: Number(args[3]) } };
+  }
+  throw new Error('Unexpected arguments to pnpm test');
+}
+
 async function main() {
   const jobs = jobsFrom(process.env.WEB_TEST_JOBS);
-  if (process.argv.length > 2) throw new Error('Unexpected arguments to pnpm test');
-  if (jobs > 1 && process.platform === 'win32') throw new Error('Parallel tests require POSIX process groups');
+  const options = parseArgs(process.argv.slice(2));
   const cwd = process.cwd();
+  if (options.reconcile) {
+    process.exitCode = reconcileMain(cwd, options.reconcile.dir, options.reconcile.total);
+    return;
+  }
+  if (jobs > 1 && process.platform === 'win32') throw new Error('Parallel tests require POSIX process groups');
   const tracked = execFileSync('git', ['ls-files', '-z', '--', ...roots], { encoding: 'utf8' }).split('\0');
-  const plan = await schedule(cwd, discover(cwd, tracked), jobs);
+  const files = discover(cwd, tracked);
+  let plan = await schedule(cwd, files, jobs);
+  const { shard } = options;
+  const assigned = shard ? assignShards(files, readDurations(cwd), shard.total)[shard.index - 1]! : files;
+  if (shard) {
+    plan = restrictPlan(plan, assigned);
+    console.log(`Shard ${shard.index}/${shard.total}: ${assigned.length} of ${files.length} files`);
+  }
   const controller = new AbortController();
   const interrupt = () => controller.abort();
   for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(name, interrupt);
-  process.exitCode = await execute(plan, controller.signal);
+  const results = new Map<string, FileResult>();
+  const start = performance.now();
+  let exit = 1;
+  try {
+    exit = await execute(plan, controller.signal, undefined, results);
+  } finally {
+    // Written even when the run failed, so the reconciliation can name what happened.
+    if (shard) {
+      const report: ShardReport = {
+        version: 1,
+        shard,
+        jobs,
+        inventory: { files: files.length, sha256: inventoryHash(files) },
+        exit,
+        seconds: Number(((performance.now() - start) / 1000).toFixed(2)),
+        assigned,
+        results: Object.fromEntries([...results].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+      };
+      mkdirSync(resolve(cwd, reportDir), { recursive: true });
+      writeFileSync(resolve(cwd, reportDir, reportName(shard)), JSON.stringify(report, null, 2) + '\n');
+    }
+  }
+  process.exitCode = exit;
 }
 
 if (import.meta.main) {
