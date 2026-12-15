@@ -1,28 +1,8 @@
 /**
- * Repeatable dead-code check (Part 22x, extended in Part 67). Run by `pnpm check` (`pnpm check:dead-exports`) and by
- * tests/web/unit/platform/dead-exports.test.ts. It has three parts:
- *
- * 1. Dead exports (fails). A non-test module export (function, class, const, enum, interface, type alias or re-export, value or
- *    type) that nothing outside tests uses: no other non-test module imports it (a type-only import and an `import('./x.ts').T`
- *    type count) and the declaring file does not use it outside its own declaration either. A test does not count: a symbol that
- *    only a test uses is dead code with a test attached, so either delete both or take it off the export list.
- *    An import through `export *`, a bare namespace import whose binding escapes (is used other than `ns.member`), or a dynamic
- *    `import()` counts as importing every export of that module, so the check errs on the side of not reporting.
- * 2. Unreachable scripts (fails). A `scripts/*.ts` that is not reached from a `package.json` script, from the browser checks that
- *    scripts/check-web-all.ts runs (its SKIP map excluded), from any file outside scripts/ (tests import some), or from a reached
- *    script (by import, or by naming its file in a string, as a spawn does).
- * 3. Unused CSS classes (REPORT ONLY, Part 67; Part 68 acts on it). A class selector in apps/player-web/src/styles/main.css whose
- *    name appears nowhere else in apps/player-web/src. A class whose name starts with a prefix that the source completes at run
- *    time (`tone-${x}`, `'tone-' + x`) is listed apart as "maybe dynamic".
- *
- * The allow-list (config/dead-exports-allowlist.json) names exports (`entries`) and scripts (`scripts`) used by something
- * outside the graph: Worker/Durable Object entrypoints bound by name in wrangler config, test seams, operator tools. Every entry
- * carries a `reason` and the `part` that owns it (the Part that added it, or the Part that will use it); an entry without either
- * fails the check, and so does a stale entry (it matches nothing dead).
- *
- *   node scripts/check-dead-exports.ts            # exit 1 and list offenders, then the CSS report
- *   node scripts/check-dead-exports.ts --json     # machine-readable
- *   node scripts/check-dead-exports.ts --css      # print every unused CSS class (the normal run prints a count)
+ * The build gate checks direct consumers, stale allowances and script discovery. The same edges
+ * also yield a report of which export paths and declarations are reachable from each kind of root.
+ * A local read can satisfy the existing gate without proving anyone needs the export.
+ * --json includes the reachability inventory; --css expands the report-only stylesheet counts.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -52,211 +32,622 @@ function resolveSpecifier(from: string, specifier: string, known: Set<string>) {
   return null;
 }
 
-const boundNames = (name: ts.BindingName): string[] =>
-  ts.isIdentifier(name)
-    ? [name.text]
-    : name.elements.flatMap((el) => (ts.isBindingElement(el) ? boundNames(el.name) : []));
-const exported = (node: ts.Node) =>
-  ts.canHaveModifiers(node) && !!ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
-
-let parsed: { files: string[]; sources: Map<string, ts.SourceFile> } | null = null;
-function parse() {
-  if (parsed) return parsed;
-  const files = listFiles();
+type Input = { sources: Record<string, string>; commands?: string[] };
+type Project = { files: string[]; sources: Map<string, ts.SourceFile>; commands: string[] };
+let parsed: Project | undefined;
+function parse(input?: Input): Project {
+  if (!input && parsed) return parsed;
+  const files = input ? Object.keys(input.sources) : listFiles();
   const sources = new Map<string, ts.SourceFile>();
-  for (const file of files)
-    sources.set(file, ts.createSourceFile(file, readFileSync(join(root, file), 'utf8'), ts.ScriptTarget.Latest, true));
-  parsed = { files, sources };
-  return parsed;
+  for (const file of files) {
+    const text = input ? input.sources[file]! : readFileSync(join(root, file), 'utf8');
+    sources.set(file, ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true));
+  }
+  const commands: string[] = input
+    ? (input.commands ?? [])
+    : Object.values(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts);
+  const project = { files, sources, commands };
+  if (!input) parsed = project;
+  return project;
 }
 
-/** The node that declares `name` at the top of the file (to tell a use from the declaration's own body). */
-function declarationsOf(sf: ts.SourceFile, name: string): ts.Node[] {
-  const found: ts.Node[] = [];
+const player = 'apps/player-web/src/app/main.ts';
+const workers = new Set(
+  ['edge', 'business', 'budget', 'generation'].map((name) => `workers/web-cloudflare/${name}.ts`),
+);
+type Origin = 'production' | 'node-local' | 'script' | 'test' | 'unresolved';
+type Point = {
+  edges: Set<Point>;
+  uncertain: Set<Point>;
+  readers: Set<string>;
+  forwarders: Set<string>;
+  origins: Set<Origin>;
+  binding?: Point;
+  namespace?: Module;
+};
+function point(): Point {
+  return { edges: new Set(), uncertain: new Set(), readers: new Set(), forwarders: new Set(), origins: new Set() };
+}
+
+type Surface = {
+  path: Point;
+  kind: DeadExport['kind'];
+  declaration?: Point;
+  sameBinding?: Point;
+};
+type Module = {
+  file: string;
+  init: Point;
+  exports: Map<string, Surface>;
+  stars: Module[];
+};
+
+function bindingNames(name: ts.BindingName): ts.Identifier[] {
+  return ts.isIdentifier(name)
+    ? [name]
+    : name.elements.flatMap((el) => (ts.isBindingElement(el) ? bindingNames(el.name) : []));
+}
+
+function modifiers(node: ts.Node) {
+  return ts.canHaveModifiers(node) ? ts.getModifiers(node) : undefined;
+}
+
+/** Bind lexical scopes once. Resolve module boundaries explicitly so barrels don't disappear into the final alias. */
+function bind({ files, sources }: Project, known: Set<string>) {
+  const options: ts.CompilerOptions = {
+    noEmit: true,
+    noLib: true,
+    module: ts.ModuleKind.ESNext,
+    types: [],
+    allowJs: true,
+    target: ts.ScriptTarget.Latest,
+    moduleDetection: ts.ModuleDetectionKind.Force,
+  };
+  const host = ts.createCompilerHost(options);
+  const key = (file: string) => relative(root, resolve(root, file)).replaceAll('\\', '/');
+  host.getCurrentDirectory = () => root;
+  host.getSourceFile = (file) => sources.get(key(file));
+  host.fileExists = (file) => sources.has(key(file));
+  host.readFile = (file) => sources.get(key(file))?.text;
+  host.resolveModuleNameLiterals = (literals, from) =>
+    literals.map(({ text }) => {
+      const resolvedFileName = resolveSpecifier(key(from), text, known);
+      if (!resolvedFileName) return { resolvedModule: undefined };
+      const extension = resolvedFileName.endsWith('.mjs') ? ts.Extension.Mjs : ts.Extension.Ts;
+      return { resolvedModule: { resolvedFileName, extension } };
+    });
+  return ts.createProgram(files, options, host).getTypeChecker();
+}
+
+function indexModule(file: string, sf: ts.SourceFile) {
+  const mod: Module = { file, init: point(), exports: new Map(), stars: [] };
+  const locals = new Map<string, Point>();
+  const owners = new Map<ts.Node, Point>();
+  const expose = (name: string, kind: Surface['kind'], declaration?: Point) => {
+    const path = point();
+    if (declaration) {
+      path.binding = declaration;
+      path.edges.add(declaration);
+    }
+    mod.exports.set(name, { path, kind, ...(declaration && { declaration }) });
+  };
   for (const node of sf.statements) {
+    const exported = modifiers(node)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+    const isDefault = modifiers(node)?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
     if (ts.isVariableStatement(node)) {
-      for (const d of node.declarationList.declarations) if (boundNames(d.name).includes(name)) found.push(d);
+      for (const d of node.declarationList.declarations) {
+        const owner = point();
+        owners.set(d, owner);
+        for (const id of bindingNames(d.name)) {
+          const binding = ts.isIdentifier(d.name) ? owner : point();
+          if (binding !== owner) binding.edges.add(owner);
+          locals.set(id.text, binding);
+          if (exported) expose(id.text, 'value', binding);
+        }
+      }
     } else if (
-      (ts.isFunctionDeclaration(node) ||
-        ts.isClassDeclaration(node) ||
-        ts.isEnumDeclaration(node) ||
-        ts.isInterfaceDeclaration(node) ||
-        ts.isTypeAliasDeclaration(node)) &&
-      node.name?.text === name
-    )
-      found.push(node);
+      ts.isFunctionDeclaration(node) ||
+      ts.isClassDeclaration(node) ||
+      ts.isEnumDeclaration(node) ||
+      ts.isInterfaceDeclaration(node) ||
+      ts.isTypeAliasDeclaration(node)
+    ) {
+      const name = node.name?.text ?? 'default';
+      const owner = locals.get(name) ?? point();
+      locals.set(name, owner);
+      owners.set(node, owner);
+      if (exported)
+        expose(
+          isDefault ? 'default' : name,
+          ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) ? 'type' : 'value',
+          owner,
+        );
+    } else if (ts.isExportAssignment(node)) {
+      const owner = point();
+      owners.set(node, owner);
+      expose('default', 'value', owner);
+    } else if (ts.isExportDeclaration(node) && node.exportClause) {
+      if (ts.isNamespaceExport(node.exportClause)) expose(node.exportClause.name.text, 'value');
+      else
+        for (const el of node.exportClause.elements)
+          expose(el.name.text, node.isTypeOnly || el.isTypeOnly ? 'type' : 'value');
+    }
   }
-  return found;
+  return { mod, locals, owners };
 }
 
-export function findDeadExports(allow: Allow[] = []): DeadExport[] {
-  const { files, sources } = parse();
-  const known = new Set(files);
-  const exportsOf = new Map<string, Map<string, 'value' | 'type'>>();
-  const used = new Map<string, { prod: Set<string>; test: Set<string> }>();
-  const mark = (file: string, name: string | '*', fromTest: boolean) => {
-    const entry = used.get(file) ?? { prod: new Set(), test: new Set() };
-    used.set(file, entry);
-    (fromTest ? entry.test : entry.prod).add(name);
-  };
-
-  for (const file of files) {
-    if (isTest(file)) continue;
-    const names = new Map<string, 'value' | 'type'>();
-    for (const node of sources.get(file)!.statements) {
-      if (ts.isVariableStatement(node)) {
-        if (exported(node))
-          for (const d of node.declarationList.declarations)
-            for (const bound of boundNames(d.name)) names.set(bound, 'value');
-      } else if (ts.isExportDeclaration(node)) {
-        const clause = node.exportClause;
-        if (clause && ts.isNamedExports(clause))
-          for (const el of clause.elements)
-            names.set(el.name.text, node.isTypeOnly || el.isTypeOnly ? 'type' : 'value');
-      } else if (ts.isExportAssignment(node)) names.set('default', 'value');
-      else if (
-        (ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node) || ts.isEnumDeclaration(node)) &&
-        exported(node) &&
-        node.name
-      )
-        names.set(node.name.text, 'value');
-      else if ((ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) && exported(node))
-        names.set(node.name.text, 'type');
-    }
-    exportsOf.set(file, names);
-  }
-
-  for (const file of files) {
-    const fromTest = isTest(file);
-    const sf = sources.get(file)!;
-    const namespaces = new Map<string, string>();
-    // An import whose binding the file never uses is not a use (so a chain of dead types is found in one run).
-    const referenced = identifiersOutsideImports(sf);
-    const markLocal = (target: string, name: string, local: string) => {
-      if (referenced.has(local)) mark(target, name, fromTest);
-    };
-    const visit = (node: ts.Node) => {
-      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-        const target = resolveSpecifier(file, node.moduleSpecifier.text, known);
-        const clause = node.importClause;
-        if (target && !clause) mark(target, '*', fromTest);
-        else if (target && clause) {
-          if (clause.name) markLocal(target, 'default', clause.name.text);
-          const bindings = clause.namedBindings;
-          if (bindings && ts.isNamespaceImport(bindings)) namespaces.set(bindings.name.text, target);
-          else if (bindings)
-            for (const el of bindings.elements) markLocal(target, (el.propertyName ?? el.name).text, el.name.text);
-        }
-      } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
-        const target = resolveSpecifier(file, node.moduleSpecifier.text, known);
-        const clause = node.exportClause;
-        if (target) {
-          if (!clause || ts.isNamespaceExport(clause)) mark(target, '*', fromTest);
-          else for (const el of clause.elements) mark(target, (el.propertyName ?? el.name).text, fromTest);
-        }
-      } else if (
-        ts.isCallExpression(node) &&
-        node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-        node.arguments[0] &&
-        ts.isStringLiteral(node.arguments[0])
-      ) {
-        const target = resolveSpecifier(file, node.arguments[0].text, known);
-        if (target) mark(target, '*', fromTest);
-      } else if (
-        ts.isImportTypeNode(node) &&
-        ts.isLiteralTypeNode(node.argument) &&
-        ts.isStringLiteral(node.argument.literal)
-      ) {
-        // `import('./x.ts').Name` (or `typeof import('./x.ts')`, which uses the whole module).
-        const target = resolveSpecifier(file, node.argument.literal.text, known);
-        if (target) {
-          const q = node.qualifier;
-          const first = q && (ts.isIdentifier(q) ? q : leftmost(q));
-          mark(target, first && !node.isTypeOf ? first.text : '*', fromTest);
-        }
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(sf);
-    if (namespaces.size) {
-      const walk = (node: ts.Node) => {
-        if (ts.isIdentifier(node) && namespaces.has(node.text)) {
-          const parent = node.parent;
-          const target = namespaces.get(node.text)!;
-          if (ts.isNamespaceImport(parent)) return;
-          if (ts.isPropertyAccessExpression(parent) && parent.expression === node)
-            mark(target, parent.name.text, fromTest);
-          else if (ts.isQualifiedName(parent) && parent.left === node) mark(target, parent.right.text, fromTest);
-          else mark(target, '*', fromTest);
-        }
-        ts.forEachChild(node, walk);
-      };
-      walk(sf);
-    }
-  }
-
-  /** A use of `name` in its own file, outside its own declaration (so a recursive function or type does not keep itself). */
-  const internalUse = (file: string, name: string) => {
-    const sf = sources.get(file)!;
-    const own = declarationsOf(sf, name);
-    let found = false;
-    const walk = (node: ts.Node) => {
-      if (found || own.includes(node)) return;
-      if (ts.isIdentifier(node) && node.text === name) {
-        const parent = node.parent;
-        const declaration =
-          ((ts.isFunctionDeclaration(parent) ||
-            ts.isClassDeclaration(parent) ||
-            ts.isEnumDeclaration(parent) ||
-            ts.isInterfaceDeclaration(parent) ||
-            ts.isTypeAliasDeclaration(parent) ||
-            ts.isVariableDeclaration(parent)) &&
-            parent.name === node) ||
-          ts.isExportSpecifier(parent) ||
-          ts.isImportSpecifier(parent) ||
-          (ts.isPropertyAccessExpression(parent) && parent.name === node) ||
-          (ts.isQualifiedName(parent) && parent.right === node) ||
-          (ts.isPropertyAssignment(parent) && parent.name === node) ||
-          (ts.isEnumMember(parent) && parent.name === node) ||
-          ((ts.isMethodDeclaration(parent) ||
-            ts.isPropertyDeclaration(parent) ||
-            ts.isPropertySignature(parent) ||
-            ts.isMethodSignature(parent)) &&
-            parent.name === node);
-        if (!declaration) found = true;
-      }
-      ts.forEachChild(node, walk);
-    };
-    walk(sf);
-    return found;
-  };
-  const allowed = (file: string, name: string) =>
-    allow.some((a) => a.file === file && (a.names === '*' || a.names.includes(name)));
-  const dead: DeadExport[] = [];
-  for (const [file, names] of exportsOf) {
-    const u = used.get(file);
-    for (const name of [...names.keys()].sort()) {
-      if (u?.prod.has('*') || u?.prod.has(name) || allowed(file, name) || internalUse(file, name)) continue;
-      dead.push({ file, name, testOnly: !!(u?.test.has('*') || u?.test.has(name)), kind: names.get(name)! });
-    }
-  }
-  return dead;
+/** Follow a requested name, not the entire star. Explicit exports take precedence and default never crosses a star. */
+function paths(mod: Module, name: string, seen = new Set<Module>()): Point[] {
+  const own = mod.exports.get(name);
+  if (own) return [own.path];
+  if (name === 'default' || seen.has(mod)) return [];
+  seen.add(mod);
+  return mod.stars.flatMap((target) => paths(target, name, seen));
 }
 
-/** The identifiers a file uses anywhere but in its import declarations. */
-function identifiersOutsideImports(sf: ts.SourceFile): Set<string> {
-  const names = new Set<string>();
-  const walk = (node: ts.Node) => {
-    if (ts.isImportDeclaration(node)) return;
-    if (ts.isIdentifier(node)) names.add(node.text);
-    ts.forEachChild(node, walk);
-  };
-  walk(sf);
-  return names;
+function allPaths(mod: Module, seen = new Set<Module>()): Point[] {
+  if (seen.has(mod)) return [];
+  const result = [...mod.exports].filter(([name]) => !seen.size || name !== 'default').map(([, item]) => item.path);
+  seen.add(mod);
+  return result.concat(mod.stars.flatMap((target) => allPaths(target, seen)));
 }
 
 function leftmost(name: ts.EntityName): ts.Identifier {
   return ts.isIdentifier(name) ? name : leftmost(name.left);
+}
+
+function references(
+  sf: ts.SourceFile,
+  { mod, locals, owners }: ReturnType<typeof indexModule>,
+  checker: ts.TypeChecker,
+  resolveModule: (file: string, specifier: string) => Module | undefined,
+  modules: Map<string, ReturnType<typeof indexModule>>,
+  unresolved: Set<string>,
+) {
+  const { file, init } = mod;
+  const bindings = new Map<ts.Symbol, Point[]>();
+  const namespaces = new Map<ts.Symbol, Module>();
+  const names = new Set<string>();
+  const symbolOf = (id: ts.Identifier) => {
+    const symbol = ts.isShorthandPropertyAssignment(id.parent)
+      ? checker.getShorthandAssignmentValueSymbol(id.parent)
+      : checker.getSymbolAtLocation(id);
+    return symbol && checker.getExportSymbolOfSymbol(symbol);
+  };
+  const bindName = (id: ts.Identifier, targets: Point[] | Module) => {
+    names.add(id.text);
+    const symbol = symbolOf(id);
+    if (!symbol) return;
+    if (Array.isArray(targets)) {
+      bindings.set(symbol, targets);
+      if (targets.length === 1 && targets[0]?.namespace) namespaces.set(symbol, targets[0].namespace);
+    } else namespaces.set(symbol, targets);
+  };
+  const read = (owner: Point, targets: Point[], uncertain = false, forwarding = false) => {
+    for (const target of targets) {
+      if (owner === target) continue;
+      (forwarding ? target.forwarders : target.readers).add(file);
+      (uncertain ? owner.uncertain : owner.edges).add(target);
+    }
+  };
+  const review = (node: ts.Node) =>
+    unresolved.add(`${file}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}`);
+  const uncertainUse = (owner: Point, target: Module, node: ts.Node, seen = new Set<Module>()) => {
+    if (seen.has(target)) return;
+    seen.add(target);
+    review(node);
+    const members = allPaths(target);
+    read(owner, members, true);
+    for (const path of members) if (path.namespace) uncertainUse(owner, path.namespace, node, seen);
+  };
+  const member = (owner: Point, target: Module, name: string) => {
+    const candidates = paths(target, name);
+    read(owner, candidates, candidates.length > 1);
+    return candidates.length === 1 ? candidates[0]?.namespace : undefined;
+  };
+  const destructure = (owner: Point, target: Module, name: ts.BindingName): void => {
+    if (ts.isIdentifier(name)) bindName(name, target);
+    else if (ts.isObjectBindingPattern(name)) {
+      for (const el of name.elements) {
+        const key = el.propertyName ?? el.name;
+        if (!el.dotDotDotToken && (ts.isIdentifier(key) || ts.isStringLiteralLike(key))) {
+          const nested = member(owner, target, key.text);
+          if (nested) destructure(owner, nested, el.name);
+        } else uncertainUse(owner, target, el);
+      }
+    } else uncertainUse(owner, target, name);
+  };
+  const namespaceUse = (owner: Point, target: Module, node: ts.Node) => {
+    let expr = node;
+    while (
+      ts.isParenthesizedExpression(expr.parent) ||
+      ts.isAwaitExpression(expr.parent) ||
+      ts.isNonNullExpression(expr.parent) ||
+      ts.isAsExpression(expr.parent)
+    )
+      expr = expr.parent;
+    const parent = expr.parent;
+    let nested: Module | undefined;
+    if (ts.isPropertyAccessExpression(parent) && parent.expression === expr)
+      nested = member(owner, target, parent.name.text);
+    else if (ts.isQualifiedName(parent) && parent.left === expr) nested = member(owner, target, parent.right.text);
+    else if (ts.isElementAccessExpression(parent) && ts.isStringLiteralLike(parent.argumentExpression))
+      nested = member(owner, target, parent.argumentExpression.text);
+    else if (
+      ts.isVariableDeclaration(parent) &&
+      parent.initializer === expr &&
+      (ts.isObjectBindingPattern(parent.name) ||
+        (ts.isVariableDeclarationList(parent.parent) && parent.parent.flags & ts.NodeFlags.Const))
+    )
+      destructure(owner, target, parent.name);
+    else if (ts.isExportAssignment(parent) && mod.exports.get('default')?.path.namespace === target) return;
+    else if (!ts.isExpressionStatement(parent) && !ts.isVoidExpression(parent)) uncertainUse(owner, target, node);
+    if (nested) namespaceUse(owner, nested, parent);
+  };
+  const dynamic = (owner: Point, node: ts.CallExpression) => {
+    const arg = node.arguments[0];
+    if (!arg || !ts.isStringLiteralLike(arg)) {
+      review(node);
+      if (arg && ts.isTemplateExpression(arg) && arg.head.text.startsWith('.')) {
+        const suffix = arg.templateSpans.at(-1)!.literal.text;
+        for (const [candidate, { mod: target }] of modules) {
+          const path = relative(dirname(file), candidate).replaceAll('\\', '/');
+          const specifier = path.startsWith('.') ? path : `./${path}`;
+          if (!specifier.startsWith(arg.head.text) || !specifier.endsWith(suffix.replace(/\.js$/, '.ts'))) continue;
+          owner.uncertain.add(target.init);
+          uncertainUse(owner, target, node);
+        }
+      }
+      return;
+    }
+    const target = resolveModule(file, arg.text);
+    if (!target) return;
+    owner.edges.add(target.init);
+    let promise: ts.Node = node;
+    let index: number | undefined;
+    const array = node.parent;
+    if (
+      ts.isArrayLiteralExpression(array) &&
+      ts.isCallExpression(array.parent) &&
+      ts.isPropertyAccessExpression(array.parent.expression) &&
+      array.parent.expression.name.text === 'all' &&
+      array.parent.expression.expression.getText(sf) === 'Promise'
+    ) {
+      index = array.elements.indexOf(node);
+      promise = array.parent;
+    }
+    const then = promise.parent;
+    if (ts.isPropertyAccessExpression(then) && then.name.text === 'then' && ts.isCallExpression(then.parent)) {
+      const callback = then.parent.arguments[0];
+      if (callback && (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))) {
+        const param = callback.parameters[0]?.name;
+        if (!param) return;
+        if (index === undefined) return destructure(owner, target, param);
+        if (ts.isArrayBindingPattern(param)) {
+          const item = param.elements[index];
+          if (item && ts.isBindingElement(item) && !item.dotDotDotToken) return destructure(owner, target, item.name);
+        }
+      }
+    }
+    if (ts.isAwaitExpression(node.parent) || ts.isExpressionStatement(node.parent) || ts.isVoidExpression(node.parent))
+      namespaceUse(owner, target, node);
+    else uncertainUse(owner, target, node);
+  };
+
+  // Bind before walking bodies: a function can refer to an import or local declared later.
+  const imports = new Map<string, Point[]>();
+  for (const [node, owner] of owners) {
+    if (ts.isVariableDeclaration(node)) {
+      for (const id of bindingNames(node.name)) bindName(id, [locals.get(id.text)!]);
+    } else if (ts.isDeclarationStatement(node) && node.name && ts.isIdentifier(node.name)) bindName(node.name, [owner]);
+  }
+  for (const stmt of sf.statements) {
+    if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
+    const target = resolveModule(file, stmt.moduleSpecifier.text);
+    if (!target) continue;
+    const clause = stmt.importClause;
+    if (!clause?.isTypeOnly) init.edges.add(target.init);
+    if (!clause) continue;
+    const imported = (id: ts.Identifier, name: string) => {
+      const targets = paths(target, name);
+      imports.set(id.text, targets);
+      bindName(id, targets);
+    };
+    if (clause.name) imported(clause.name, 'default');
+    const named = clause.namedBindings;
+    if (named && ts.isNamespaceImport(named)) {
+      bindName(named.name, target);
+    } else if (named) for (const el of named.elements) imported(el.name, (el.propertyName ?? el.name).text);
+  }
+  const lateNamespaces: [ts.Symbol, Point, ts.Identifier][] = [];
+  const visit = (node: ts.Node, owner: Point) => {
+    if (ts.isImportDeclaration(node)) return;
+    if (ts.isExportDeclaration(node) && node.parent === sf) {
+      const target =
+        node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)
+          ? resolveModule(file, node.moduleSpecifier.text)
+          : undefined;
+      if (target && !node.isTypeOnly) init.edges.add(target.init);
+      const clause = node.exportClause;
+      if (!clause || ts.isNamespaceExport(clause)) return;
+      for (const el of clause.elements) {
+        const name = el.name.text;
+        const original = (el.propertyName ?? el.name).text;
+        const item = mod.exports.get(name)!;
+        const local = !node.moduleSpecifier && locals.get(original);
+        if (local) {
+          item.declaration = local;
+          item.path.binding = local;
+          item.path.edges.add(local);
+        } else {
+          const targets = target ? paths(target, original) : (imports.get(original) ?? []);
+          if (targets.length === 1) {
+            item.path.binding = targets[0]!;
+            if (imports.get(name)?.includes(targets[0]!)) item.sameBinding = targets[0]!;
+          }
+          read(item.path, targets, targets.length > 1, true);
+        }
+      }
+      return;
+    }
+    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
+      const target = resolveModule(file, node.argument.literal.text);
+      if (target) {
+        let parent = node.parent;
+        while (ts.isParenthesizedTypeNode(parent)) parent = parent.parent;
+        if (node.qualifier) member(owner, target, leftmost(node.qualifier).text);
+        else if (
+          ts.isIndexedAccessTypeNode(parent) &&
+          ts.isLiteralTypeNode(parent.indexType) &&
+          ts.isStringLiteral(parent.indexType.literal)
+        )
+          member(owner, target, parent.indexType.literal.text);
+        else uncertainUse(owner, target, node);
+      }
+      for (const arg of node.typeArguments ?? []) visit(arg, owner);
+      return;
+    }
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) dynamic(owner, node);
+    if (ts.isIdentifier(node) && names.has(node.text)) {
+      const parent = node.parent;
+      if (
+        (ts.isPropertyAccessExpression(parent) && parent.name === node) ||
+        (ts.isQualifiedName(parent) && parent.right === node) ||
+        (ts.isBindingElement(parent) && (parent.name === node || parent.propertyName === node)) ||
+        (ts.isVariableDeclaration(parent) && parent.name === node) ||
+        (ts.isParameter(parent) && parent.name === node)
+      )
+        return;
+      const symbol = symbolOf(node);
+      if (!symbol) return;
+      const ns = namespaces.get(symbol);
+      const targets = bindings.get(symbol);
+      if (ns) namespaceUse(owner, ns, node);
+      if (targets) {
+        read(owner, targets, targets.length > 1);
+        if (
+          symbol.valueDeclaration &&
+          ts.isVariableDeclaration(symbol.valueDeclaration) &&
+          symbol.valueDeclaration.pos > node.pos
+        )
+          lateNamespaces.push([symbol, owner, node]);
+      }
+      return;
+    }
+    ts.forEachChild(node, (child) => visit(child, owner));
+  };
+  for (const stmt of sf.statements) {
+    if (ts.isVariableStatement(stmt)) {
+      for (const d of stmt.declarationList.declarations) {
+        const owner = owners.get(d)!;
+        if (!ts.isIdentifier(d.name) || (d.initializer && eager(d.initializer))) init.edges.add(owner);
+        visit(d, owner);
+      }
+    } else {
+      const owner = owners.get(stmt) ?? init;
+      if (ts.isClassDeclaration(stmt)) {
+        for (const clause of stmt.heritageClauses ?? [])
+          if (clause.token === ts.SyntaxKind.ExtendsKeyword) visit(clause, init);
+        for (const member of stmt.members) {
+          if (member.name && ts.isComputedPropertyName(member.name)) visit(member.name, init);
+          if (
+            ts.isClassStaticBlockDeclaration(member) ||
+            (ts.isPropertyDeclaration(member) && modifiers(member)?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword))
+          )
+            visit(member, init);
+        }
+      } else if (ts.isEnumDeclaration(stmt) || (ts.isExportAssignment(stmt) && eager(stmt.expression)))
+        init.edges.add(owner);
+      visit(stmt, owner);
+    }
+  }
+  for (const [symbol, owner, node] of lateNamespaces) {
+    const target = namespaces.get(symbol);
+    if (target) namespaceUse(owner, target, node);
+  }
+}
+
+/** Initializers can run even when nobody reads their result. Function bodies are deferred. */
+function eager(node: ts.Node): boolean {
+  if (ts.isFunctionLike(node)) return false;
+  if (
+    ts.isCallExpression(node) ||
+    ts.isNewExpression(node) ||
+    ts.isDeleteExpression(node) ||
+    ts.isPostfixUnaryExpression(node) ||
+    (ts.isPrefixUnaryExpression(node) &&
+      (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken)) ||
+    ts.isAwaitExpression(node) ||
+    ts.isTaggedTemplateExpression(node) ||
+    ts.isPropertyAccessExpression(node) ||
+    ts.isElementAccessExpression(node) ||
+    ts.isSpreadAssignment(node) ||
+    ts.isSpreadElement(node) ||
+    ts.isClassExpression(node) ||
+    (ts.isBinaryExpression(node) &&
+      node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+      node.operatorToken.kind <= ts.SyntaxKind.LastAssignment)
+  )
+    return true;
+  return !!ts.forEachChild(node, eager);
+}
+
+function declarationOf(path: Point) {
+  const seen = new Set<Point>();
+  while (path.binding) {
+    if (seen.has(path)) return undefined;
+    seen.add(path);
+    path = path.binding;
+  }
+  return seen.size ? classify(path.origins) : undefined;
+}
+
+function classify(origins: Set<Origin>) {
+  if (origins.has('production')) return 'production';
+  if (origins.has('node-local')) return 'node-local';
+  if (origins.has('script')) return 'script';
+  if (origins.has('unresolved')) return 'unresolved';
+  return origins.has('test') ? 'test-only' : 'unconsumed';
+}
+
+function analyze(project: Project, manual: ScriptAllow[]) {
+  const { sources, files } = project;
+  const known = new Set(files);
+  const checker = bind(project, known);
+  const modules = new Map([...sources].map(([file, sf]) => [file, indexModule(file, sf)]));
+  const resolveModule = (from: string, specifier: string) => {
+    const file = resolveSpecifier(from, specifier, known);
+    return file ? modules.get(file)?.mod : undefined;
+  };
+  // Keep the named path for the barrel itself, but resolve member reads against the
+  // underlying module. Forwarding a namespace does not by itself let it escape.
+  const namespaceOf = (symbol: ts.Symbol): Module | undefined => {
+    const seen = new Set<ts.Symbol>();
+    while (!seen.has(symbol)) {
+      seen.add(symbol);
+      if (symbol.flags & ts.SymbolFlags.Alias) {
+        symbol = checker.getAliasedSymbol(symbol);
+        continue;
+      }
+      const decl = symbol.valueDeclaration;
+      if (!decl) return;
+      if (ts.isSourceFile(decl)) return modules.get(decl.fileName)?.mod;
+      if (
+        !ts.isVariableDeclaration(decl) ||
+        !ts.isIdentifier(decl.name) ||
+        !decl.initializer ||
+        !ts.isVariableDeclarationList(decl.parent) ||
+        !(decl.parent.flags & ts.NodeFlags.Const)
+      )
+        return;
+      let value = decl.initializer;
+      while (ts.isParenthesizedExpression(value) || ts.isAsExpression(value) || ts.isNonNullExpression(value))
+        value = value.expression;
+      if (
+        ts.isAwaitExpression(value) &&
+        ts.isCallExpression(value.expression) &&
+        value.expression.expression.kind === ts.SyntaxKind.ImportKeyword
+      ) {
+        const arg = value.expression.arguments[0];
+        return arg && ts.isStringLiteralLike(arg) ? resolveModule(decl.getSourceFile().fileName, arg.text) : undefined;
+      }
+      if (!ts.isIdentifier(value) && !ts.isPropertyAccessExpression(value)) return;
+      const next = checker.getSymbolAtLocation(value);
+      if (!next) return;
+      symbol = next;
+    }
+  };
+  for (const [file, sf] of sources) {
+    const { mod } = modules.get(file)!;
+    const symbol = checker.getSymbolAtLocation(sf);
+    if (symbol && mod.exports.size) {
+      for (const exp of checker.getExportsOfModule(symbol)) {
+        const path = mod.exports.get(exp.name)?.path;
+        if (!path) continue;
+        const namespace = namespaceOf(exp);
+        if (namespace) path.namespace = namespace;
+      }
+    }
+    for (const stmt of sf.statements) {
+      if (
+        !ts.isExportDeclaration(stmt) ||
+        stmt.exportClause ||
+        !stmt.moduleSpecifier ||
+        !ts.isStringLiteral(stmt.moduleSpecifier)
+      )
+        continue;
+      const target = resolveModule(file, stmt.moduleSpecifier.text);
+      if (target) mod.stars.push(target);
+    }
+  }
+
+  const unresolved = new Set<string>();
+  const { reached, tooling } = scriptGraph(project, manual);
+  const queue: [Point, Origin][] = [];
+  const reach = (node: Point, origin: Origin) => {
+    if (node.origins.has(origin)) return;
+    node.origins.add(origin);
+    queue.push([node, origin]);
+  };
+  for (const [file, index] of modules) {
+    const { mod } = index;
+    references(sources.get(file)!, index, checker, resolveModule, modules, unresolved);
+    if (file === player || workers.has(file)) reach(mod.init, 'production');
+    if (workers.has(file)) {
+      for (const item of mod.exports.values()) if (item.kind === 'value') reach(item.path, 'production');
+    }
+    if (isTest(file)) {
+      reach(mod.init, 'test');
+      if (file.endsWith('-worker.ts') || file.endsWith('.mjs'))
+        for (const item of mod.exports.values()) reach(item.path, 'test');
+    }
+    if (tooling.has(file)) reach(mod.init, /^scripts\/web-(v1|provider)\.ts$/.test(file) ? 'node-local' : 'script');
+    else if (reached.has(file)) reach(mod.init, 'test');
+  }
+  for (const [owner, origin] of queue) {
+    for (const target of owner.edges) reach(target, origin);
+    for (const target of owner.uncertain) reach(target, 'unresolved');
+  }
+
+  const dead: DeadExport[] = [];
+  const usage = [];
+  for (const [file, { mod, locals }] of modules) {
+    if (isTest(file)) continue;
+    for (const name of [...mod.exports.keys()].sort()) {
+      const { path, kind, declaration, sameBinding } = mod.exports.get(name)!;
+      const consumers = [...path.readers].sort();
+      // Only the direct-use gate counts local reads and named forwarding. Neither is a root.
+      const local = declaration && locals.get(name) === declaration ? declaration : sameBinding;
+      const internal = local?.readers.has(file) ?? false;
+      const direct = [...consumers, ...path.forwarders];
+      if (!internal && !direct.some((f) => !isTest(f))) dead.push({ file, name, kind, testOnly: direct.some(isTest) });
+      usage.push({
+        file,
+        name,
+        kind,
+        consumers,
+        internal,
+        forwardedBy: [...path.forwarders].sort(),
+        usage: classify(path.origins),
+        origins: [...path.origins].sort(),
+        declaration: declarationOf(path),
+      });
+    }
+  }
+  return { dead, usage, unresolved: [...unresolved].sort() };
+}
+
+let inventory: ReturnType<typeof analyze> | undefined;
+export function analyzeExports(input?: Input) {
+  if (input) return analyze(parse(input), []);
+  inventory ??= analyze(parse(), loadScriptAllowList());
+  return inventory;
+}
+
+export function findDeadExports(allow: Allow[] = []): DeadExport[] {
+  return analyzeExports().dead.filter(
+    ({ file, name }) => !allow.some((a) => a.file === file && (a.names === '*' || a.names.includes(name))),
+  );
 }
 
 type AllowFile = { entries: Allow[]; scripts?: ScriptAllow[] };
@@ -291,8 +682,8 @@ export function loadScriptAllowList(): ScriptAllow[] {
  * Allow-list entries that no longer do anything: the file or the named export is gone, or it now has a caller. A stale entry would
  * hide a future dead export under the same name, so it is a failure of its own.
  */
-export function staleAllowEntries(allow: Allow[]): string[] {
-  const dead = findDeadExports([]);
+export function staleAllowEntries(allow: Allow[], input?: Input): string[] {
+  const dead = analyzeExports(input).dead;
   const stale: string[] = [];
   for (const entry of allow) {
     const inFile = dead.filter((d) => d.file === entry.file);
@@ -306,8 +697,7 @@ export function staleAllowEntries(allow: Allow[]): string[] {
 }
 
 /** The names in scripts/check-web-all.ts's SKIP map (read from its AST: importing it would run every browser check). */
-function skippedBrowserChecks(): string[] {
-  const sf = parse().sources.get('scripts/check-web-all.ts');
+function skippedBrowserChecks(sf: ts.SourceFile | undefined): string[] {
   if (!sf) return [];
   for (const node of sf.statements)
     if (ts.isVariableStatement(node))
@@ -324,9 +714,8 @@ function skippedBrowserChecks(): string[] {
   return [];
 }
 
-/** `scripts/*.ts` files that nothing runs: see part 2 of the header. `allow` names scripts run by hand (operator tools). */
-export function findUnreachableScripts(allow: ScriptAllow[] = []): string[] {
-  const { files, sources } = parse();
+const scriptReferences = new WeakMap<ts.SourceFile, string[]>();
+function scriptGraph({ files, sources, commands }: Project, allow: ScriptAllow[]) {
   const known = new Set(files);
   const scripts = files.filter((file) => /^scripts\/[^/]+\.ts$/.test(file));
   const byBase = new Map(scripts.map((file) => [basename(file), file]));
@@ -338,11 +727,9 @@ export function findUnreachableScripts(allow: ScriptAllow[] = []): string[] {
       queue.push(file);
     }
   };
-  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
-  for (const command of Object.values(pkg.scripts))
-    for (const m of command.matchAll(/scripts\/([\w.-]+\.ts)/g)) reach(byBase.get(m[1]!));
+  for (const command of commands) for (const m of command.matchAll(/scripts\/([\w.-]+\.ts)/g)) reach(byBase.get(m[1]!));
   // The browser checks check-web-all.ts finds by name (it also runs check-web-browser.ts and check-web-history-24f-browser.ts).
-  const skip = new Set(skippedBrowserChecks());
+  const skip = new Set(skippedBrowserChecks(sources.get('scripts/check-web-all.ts')));
   for (const file of scripts) {
     const m = /^scripts\/check-web-(.+)-browser\.ts$/.exec(file);
     if (m && !skip.has(m[1]!)) reach(file);
@@ -351,6 +738,9 @@ export function findUnreachableScripts(allow: ScriptAllow[] = []): string[] {
   for (const entry of allow) reach(entry.file);
   // References from a file: an import (static, dynamic or re-export) of a script, or a string that names a script file.
   const referencesOf = (file: string) => {
+    const sf = sources.get(file)!;
+    const cached = scriptReferences.get(sf);
+    if (cached) return cached;
     const out: string[] = [];
     const visit = (node: ts.Node) => {
       if (ts.isStringLiteralLike(node)) {
@@ -363,11 +753,36 @@ export function findUnreachableScripts(allow: ScriptAllow[] = []): string[] {
       }
       ts.forEachChild(node, visit);
     };
-    visit(sources.get(file)!);
+    visit(sf);
+    scriptReferences.set(sf, out);
     return out;
   };
-  for (const file of files) if (!file.startsWith('scripts/')) for (const target of referencesOf(file)) reach(target);
-  while (queue.length) for (const target of referencesOf(queue.shift()!)) reach(target);
+  // Discovery accepts test references. Only independent tool roots and their dependencies
+  // supply a tooling origin; a helper imported solely by a test stays in the test graph.
+  const drain = () => {
+    while (queue.length) for (const target of referencesOf(queue.shift()!)) reach(target);
+  };
+  for (const file of files)
+    if (!isTest(file) && !file.startsWith('scripts/')) for (const target of referencesOf(file)) reach(target);
+  drain();
+  const tooling = new Set(reached);
+  for (const file of files) if (isTest(file)) for (const target of referencesOf(file)) reach(target);
+  drain();
+  // Operational CLIs can also be invoked directly, outside package commands.
+  for (const file of reached) {
+    if (tooling.has(file)) continue;
+    for (const stmt of sources.get(file)!.statements) {
+      if (!ts.isIfStatement(stmt)) continue;
+      const guard = stmt.expression.getText();
+      if (guard === 'import.meta.main' || (guard.includes('import.meta.url') && guard.includes('process.argv[1]')))
+        tooling.add(file);
+    }
+  }
+  return { scripts, reached, tooling };
+}
+
+export function findUnreachableScripts(allow: ScriptAllow[] = [], input?: Input): string[] {
+  const { scripts, reached } = scriptGraph(parse(input), allow);
   return scripts.filter((file) => !reached.has(file)).sort();
 }
 
@@ -377,7 +792,7 @@ export function staleScriptAllowEntries(allow: ScriptAllow[]): string[] {
   return allow.filter((entry) => !unreachable.has(entry.file)).map((entry) => entry.file);
 }
 
-/** Part 3 of the header: REPORT ONLY. `unused` has no use at all; `maybeDynamic` starts with a prefix the source completes. */
+/** Report only. `maybeDynamic` starts with a prefix the source completes. */
 export function findUnusedCssClasses(): { unused: string[]; maybeDynamic: string[] } {
   const cssFile = 'apps/player-web/src/styles/main.css';
   const css = readFileSync(join(root, cssFile), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -413,6 +828,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const allow = loadAllowList();
   const scriptAllow = loadScriptAllowList();
   const dead = findDeadExports(allow);
+  const { usage, unresolved } = analyzeExports();
   const stale = [
     ...staleAllowEntries(allow),
     ...staleScriptAllowEntries(scriptAllow).map((file) => `${file} (script)`),
@@ -424,7 +840,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     for (const entry of stale) process.stderr.write(`  ${entry}\n`);
   }
   if (process.argv.includes('--json'))
-    process.stdout.write(`${JSON.stringify({ dead, scripts, stale, css }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ dead, scripts, stale, css, usage, unresolved }, null, 2)}\n`);
   else {
     if (dead.length) {
       process.stderr.write(`${dead.length} export(s) have no user outside tests:\n`);
@@ -443,6 +859,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       for (const file of scripts) process.stderr.write(`  ${file}\n`);
       process.stderr.write('Delete the script, or add it to "scripts" in config/dead-exports-allowlist.json.\n');
     }
+    const pending = usage.filter((item) => item.usage === 'unconsumed' || item.usage === 'test-only');
+    process.stdout.write(
+      `export paths (report only): ${pending.length} without a proven non-test root, ${unresolved.length} unresolved site(s) (--json lists them)\n`,
+    );
     if (!dead.length && !scripts.length && !stale.length) process.stdout.write('dead-export check: clean\n');
     process.stdout.write(
       `css report (not a failure): ${css.unused.length} class(es) in main.css with no use in apps/player-web/src, ` +

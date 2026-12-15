@@ -72,7 +72,7 @@
       "kind": "line-count",
       "exclude": "\\.md$|^config/ratchet\\.json$",
       "pattern": "Part [0-9]",
-      "baseline": 3762
+      "baseline": 3757
     },
     {
       "id": "named-exception-lines",
