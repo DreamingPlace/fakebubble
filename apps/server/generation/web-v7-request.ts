@@ -1,4 +1,4 @@
-import { turnMemberIds, turnQuotes } from '../turns/web-turns.ts';
+import { turnMemberIds, turnMembersOf, turnQuotes } from '../turns/web-turns.ts';
 import { broadcastContextMessages } from '../broadcast/web-broadcast-read.ts';
 import { createHash } from 'node:crypto';
 import type {
@@ -176,23 +176,25 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   const allowed = new Set<string>([input.input_message_id]);
   const orderedIds: string[] = [];
   const priorJobs = new Set(prior.map((row) => row.job_id));
+  // The bubbles and the published lines of every prior turn are read together, once each: the number of reads does not depend on the
+  // length of the chat. This turn's own bubbles ride along with the bubbles of the prior ones.
+  const bubbles = turnMembersOf(store, [
+    ...prior,
+    { operation_id: operationId, input_message_id: input.input_message_id },
+  ]);
+  const lines = publishedLines(
+    store,
+    prior.map((row) => row.operation_id),
+  );
   for (const row of prior) {
     // Part 36: a prior turn answered every bubble of its batch (a single message answered itself), in the order they were sent.
-    for (const id of turnMemberIds(store, row.operation_id, row.input_message_id)) {
+    for (const id of [...bubbles.get(row.operation_id)!, ...(lines.get(row.operation_id) ?? [])]) {
       allowed.add(id);
       orderedIds.push(id);
     }
-    for (const item of store.all<{ message_id: string }>(
-      `SELECT message_id FROM web_publication_items
-      WHERE operation_id=? AND origin IN ('narrative','text_fallback') ORDER BY ordinal`,
-      row.operation_id,
-    )) {
-      allowed.add(item.message_id);
-      orderedIds.push(item.message_id);
-    }
   }
   // Part 36: this turn's own bubbles, in order; the last one is the input message.
-  const members = turnMemberIds(store, operationId, input.input_message_id);
+  const members = bubbles.get(operationId)!;
   for (const id of members) {
     allowed.add(id);
     orderedIds.push(id);
@@ -388,6 +390,11 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
         .reverse()
         .map((row) => ({ job_id: row.job_id, at: row.at }))
     : [];
+  const shortTermBubbles = shortTermMessages(
+    store,
+    scope,
+    shortTermTurns.map((turn) => turn.job_id),
+  );
   // Part 26a: the welcome line of the frozen revision is the character's first line when nothing was cut from the eligible history:
   // every published prior turn and the current input fit the window. Unpublished or failed inputs are not eligible history.
   const opening =
@@ -499,14 +506,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     shortTermTurns: shortTermTurns.map((turn) => ({
       id: turn.job_id,
       at: turn.at,
-      messages: store.all<{ id: string; text: string; expression: 'neutral' }>(
-        `SELECT m.id,m.body text,b.expression
-        FROM dialogue_bubbles b JOIN messages m ON m.id=b.message_id
-        WHERE b.job_id=? AND b.world_id=? AND b.conversation_id=? ORDER BY b.ordinal`,
-        turn.job_id,
-        scope.worldId,
-        scope.conversationId,
-      ),
+      messages: shortTermBubbles.get(turn.job_id) ?? [],
     })),
   };
   // Codes and counts only: no id, no topic, no text.
@@ -544,15 +544,65 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   return requestDigest;
 }
 
+/**
+ * The message ids a published turn put in the chat (its narrative and text-fallback lines), in order, keyed by operation id. One read
+ * for any number of turns: the ids travel as ONE bound value through json_each, not as a parameter list.
+ */
+function publishedLines(store: WebStore, operationIds: readonly string[]) {
+  const lines = new Map<string, string[]>();
+  if (!operationIds.length) return lines;
+  for (const item of store.all<{ operation_id: string; message_id: string }>(
+    `SELECT operation_id,message_id FROM web_publication_items
+    WHERE operation_id IN (SELECT value FROM json_each(?)) AND origin IN ('narrative','text_fallback')
+    ORDER BY operation_id,ordinal`,
+    JSON.stringify(operationIds),
+  )) {
+    const ids = lines.get(item.operation_id);
+    if (ids) ids.push(item.message_id);
+    else lines.set(item.operation_id, [item.message_id]);
+  }
+  return lines;
+}
+
+/** The bubbles of the short-term turns (same conversation only), in order, keyed by job id: one read for all of them. */
+function shortTermMessages(store: WebStore, scope: CharacterScope, jobIds: readonly string[]) {
+  const messages = new Map<string, { id: string; text: string; expression: 'neutral' }[]>();
+  if (!jobIds.length) return messages;
+  for (const row of store.all<{ job_id: string; id: string; text: string; expression: 'neutral' }>(
+    `SELECT b.job_id,m.id,m.body text,b.expression
+    FROM dialogue_bubbles b JOIN messages m ON m.id=b.message_id
+    WHERE b.job_id IN (SELECT value FROM json_each(?)) AND b.world_id=? AND b.conversation_id=?
+    ORDER BY b.job_id,b.ordinal`,
+    JSON.stringify(jobIds),
+    scope.worldId,
+    scope.conversationId,
+  )) {
+    const bubble = { id: row.id, text: row.text, expression: row.expression };
+    const list = messages.get(row.job_id);
+    if (list) list.push(bubble);
+    else messages.set(row.job_id, [bubble]);
+  }
+  return messages;
+}
+
 /** The first purpose of each of her last published replies that carried a plan, oldest first (at most MAX_RECENT_AIMS). */
 function recentAimsKey(store: WebStore, operationIds: readonly string[]) {
   const aims: string[] = [];
   if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_candidates'")) return {};
-  for (const operationId of operationIds.slice(-12)) {
-    const row = store.get<{ candidate_json: string }>(
-      'SELECT candidate_json FROM web_provider_candidates WHERE operation_id=?',
-      operationId,
-    );
+  const last = operationIds.slice(-12);
+  const candidates = new Map(
+    last.length
+      ? store
+          .all<{ operation_id: string; candidate_json: string }>(
+            `SELECT operation_id,candidate_json FROM web_provider_candidates
+            WHERE operation_id IN (SELECT value FROM json_each(?))`,
+            JSON.stringify(last),
+          )
+          .map((row) => [row.operation_id, row] as const)
+      : [],
+  );
+  for (const operationId of last) {
+    const row = candidates.get(operationId);
     if (!row) continue;
     try {
       const aim = (JSON.parse(row.candidate_json) as { plan?: { aims?: unknown } }).plan?.aims;
