@@ -1,5 +1,5 @@
 /**
- * The cast (Part 24a): one versioned document for the shared world - characters, relationships, groups, stories and memes - and the
+ * The cast: one versioned document for the shared world - characters, relationships, groups, stories and memes - and the
  * per-character view the prompt receives. Types and limits only; apps/server/cast/ validates and compiles.
  *
  * Every editable entry carries a stable, server-generated `id` (kept across edits; later overrides and the console refer to it).
@@ -14,7 +14,7 @@ export const CAST_LEGACY_SCHEMA = 1;
  * = 1, one emoji outside the BMP = 2, a combining mark = 1. Spaces inside an item are part of it ("Mary Jane" is 9) and are never
  * split on or collapsed. Leading / trailing whitespace, line breaks and control characters in an alias or an address are REJECTED
  * with a located error, never trimmed. `castLength` and `castItemProblem` are the one implementation of this, used by the server
- * validator and the admin editor alike (docs/CAST_FILE.md says the same in words). Part 24l: an identity alias (any kind) holds up to
+ * validator and the admin editor alike (docs/CAST_FILE.md says the same in words). an identity alias (any kind) holds up to
  * CAST_LIMITS.alias = 25 units; an address (称呼) item stays at CAST_LIMITS.address = 16.
  */
 export const castLength = (value: string): number => value.length;
@@ -42,7 +42,7 @@ export const CAST_ITEM_CODE: Readonly<Record<CastItemProblem, string>> = Object.
 export const CAST_LIMITS = Object.freeze({
   /**
    * doc_json (and so a draft or a publication) never exceeds this many characters ...
-   * Part 37c-1: 300,000 -> 640,000 for the 10x library (stories 600, inside jokes 300, groups 600) ...
+   * 640,000 for the library (stories 600, inside jokes 300, groups 600) ...
    */
   docMax: 640_000,
   /**
@@ -92,7 +92,7 @@ export const CAST_LIMITS = Object.freeze({
   addresses: 6,
   address: 16,
   treatment: 100,
-  /** Part 59: 关系注解 of one pair (how fans see them); at most pairNotes entries, one per unordered pair. */
+  /** 关系注解 of one pair (how fans see them); at most pairNotes entries, one per unordered pair. */
   pairNote: 200,
   pairNotes: 400,
   /** Document totals. 180 is 15 characters x 12 aliases, so it only binds if the character cap is ever raised; 1,200 binds. */
@@ -122,7 +122,7 @@ export const CAST_LIMITS = Object.freeze({
  * may be written with indentation, which the limit allows for.
  */
 export const CAST_BODY_LIMIT = 4_000_000;
-/** Is this canonical document JSON over the cast's character or byte limit (Part 37c-1: both apply)? */
+/** Is this canonical document JSON over the cast's character or byte limit (both apply)? */
 export const castDocTooLarge = (json: string): boolean =>
   json.length > CAST_LIMITS.docMax || new TextEncoder().encode(json).length > CAST_LIMITS.docBytesMax;
 
@@ -213,7 +213,7 @@ export interface CastDirection {
   treatment: string;
 }
 /**
- * Part 59: 关系注解 - one note about an UNORDERED pair (a, b), e.g. the reason players give for two characters' relation. Optional in
+ * 关系注解 - one note about an UNORDERED pair (a, b), e.g. the reason players give for two characters' relation. Optional in
  * the document (no migration, no schema bump: a document without it is unchanged); it reaches the cast view of both characters.
  */
 export interface CastPairNote {
@@ -276,7 +276,7 @@ export interface CastDoc {
   groups: CastGroup[];
   stories: CastStory[];
   memes: CastMeme[];
-  /** Part 59 (optional): 关系注解 of pairs. */
+  /** (optional): 关系注解 of pairs. */
   pairNotes?: CastPairNote[];
 }
 
@@ -341,14 +341,14 @@ export interface CastRequestContext {
 }
 
 /**
- * The cast file (Part 24b-5): the cast document plus a header, for bulk filling offline and for backups. A character that does not
+ * The cast file: the cast document plus a header, for bulk filling offline and for backups. A character that does not
  * exist yet is keyed `new:<name>` (everywhere it is referred to); only such a character may carry a `workbench` block, which seeds
  * the draft character created for it. apps/server/cast/cast-file.ts reads and validates it; scripts/cast-file.ts is the local check.
  */
 export const CAST_FILE_FORMAT = 'burbur-cast';
 export const CAST_FILE_VERSION = 1;
 /**
- * The file schema (Part 24b-8): 3 adds `base` - the draft revision and digest the file was exported from, which is what lets an import
+ * The file schema: 3 adds `base` - the draft revision and digest the file was exported from, which is what lets an import
  * MERGE. Schema 1 and 2 files still import (as a whole-draft replacement). It is NOT the schema of the document inside (CAST_SCHEMA).
  */
 export const CAST_FILE_SCHEMA = 3;
@@ -391,7 +391,7 @@ export interface CastFileViewReport {
   dropped: string[];
 }
 
-// ---- Part 24b-8: the cast file import as a three-way merge, and the history of the draft -----------------------------------------
+// ---- the cast file import as a three-way merge, and the history of the draft -----------------------------------------
 /** What an unresolved conflict is settled with: the draft's value or the file's. */
 export type CastChoice = 'draft' | 'file';
 export const CAST_CHOICES: readonly CastChoice[] = ['draft', 'file'];

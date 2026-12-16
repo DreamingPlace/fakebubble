@@ -1,5 +1,5 @@
 /**
- * Part 24k-2: a character's 欢迎词 is an ordered list of weighted lines, `presentation.welcomes`.
+ * a character's 欢迎词 is an ordered list of weighted lines, `presentation.welcomes`.
  * Pure and dependency-free (the admin page and the server both use it).
  *
  * Old profiles carry `presentation.welcome = {text, version}`. They are upgraded IN MEMORY only, losslessly: one line, the same
@@ -8,7 +8,7 @@
 export const WELCOME_LIMITS = Object.freeze({ minLines: 1, maxLines: 8, text: 200, defaultLines: 3, context: 200 });
 
 /**
- * `context` (Part 37a-2, 情境): an optional admin-written note of what was happening when the character sent this line. It is part of
+ * `context` (情境): an optional admin-written note of what was happening when the character sent this line. It is part of
  * the draft and the publication like the line, but it is NEVER spoken (no clip, no manifest slot) and never shown to a player: only
  * the v8 writer reads it. The key is absent, not empty, when there is no note, so a profile without one hashes as it always did.
  */

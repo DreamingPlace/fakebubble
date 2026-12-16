@@ -20,7 +20,7 @@ import { syntheticSelection } from '../tests/web/fixtures/provider-selection.ts'
 import { acceptedAuditEnvelope, draftEnvelope } from '../tests/text-fixtures.ts';
 
 /**
- * Part 22x: the signed-out page, signup and login in a REAL browser (Chromium): JavaScript runs, cookies are set and sent by the
+ * the signed-out page, signup and login in a REAL browser (Chromium): JavaScript runs, cookies are set and sent by the
  * browser, and nothing is replayed. The server is the provider-local listener over HTTPS with offline providers and a captured
  * mailbox; the player is the build in apps/player-web/dist (run `pnpm web:player:build` first).
  *
@@ -53,7 +53,7 @@ function loadPlaywright(): any {
 }
 
 /**
- * Part 27: waits until the page is AT REST - the cards and the avatar row have not moved for `quiet` ms - instead of sleeping for a
+ * waits until the page is AT REST - the cards and the avatar row have not moved for `quiet` ms - instead of sleeping for a
  * time that a slow machine overruns. It looks at where things are (to 0.5 px), so a turn still in flight keeps it waiting, and it
  * fails with a clear message when nothing settles within `limit` ms.
  */
@@ -88,7 +88,7 @@ const settle = (page: any, quiet = 300, limit = 15_000): Promise<void> =>
     { quiet, limit },
   );
 
-/** Part 27: waits for every finite animation on the page (a sheet sliding in, a fade) to finish; endless ones (a breathing card) are not waited for. */
+/** waits for every finite animation on the page (a sheet sliding in, a fade) to finish; endless ones (a breathing card) are not waited for. */
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
 const finished = (page: any): Promise<void> =>
   page.evaluate(() =>
@@ -172,7 +172,7 @@ const { chromium } = loadPlaywright();
 const browser = await chromium.launch(
   process.env.PLAYWRIGHT_CHROMIUM ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM } : {},
 );
-// Part 31b (named exception): a first visit lands on a RANDOM character; this script's steps start from the first card, so every context
+// a first visit lands on a RANDOM character; this script's steps start from the first card, so every context
 // it opens fixes Math.random to 0 (the first character).
 const openContext = browser.newContext.bind(browser);
 browser.newContext = async (...args: Parameters<typeof openContext>) => {
@@ -196,14 +196,13 @@ try {
 
   // The bare URL opens the player (the demo prototype is gone).
   const first = await page.goto(`${origin}/`);
-  // Part 48 (named exception to "the bare URL redirects to ?mode=provider"): the bare URL serves the player directly (no 302, no extra
+  // the bare URL serves the player directly (no 302, no extra
   // round trip), so the address stays as it was typed; the page is the same player.
   assert.equal(new URL(page.url()).searchParams.get('mode'), null, 'the bare URL is served directly, with no redirect');
   assert.ok(first && first.status() === 200);
   await page.locator('button:visible').first().waitFor({ timeout: 15_000 });
   const cookieName = config.cookieName;
-  // Part 49 (named exception to "the cookie is there right after the first screen"): since Part 48 the first screen draws before the
-  // session exists and the session arrives in the background, so the cookie is set a moment later. Wait (up to 15 s) until the server has
+  // The first screen draws before the session exists and the session arrives in the background, so the cookie is set a moment later. Wait (up to 15 s) until the server has
   // set it, then assert it exactly as before.
   const hasGuestCookie = async () =>
     (await context.cookies()).some((cookie: Cookie) => cookie.name === cookieName && cookie.httpOnly && cookie.secure);
@@ -293,7 +292,7 @@ try {
   const logged = (await other.cookies()).find((cookie: Cookie) => cookie.name === cookieName);
   assert.ok(logged && logged.httpOnly && logged.secure, 'login set a session cookie');
 
-  // ---- Part 25b: the player's pages in a phone-sized browser ------------------------------------------------------------------
+  // ---- the player's pages in a phone-sized browser ------------------------------------------------------------------
   // A fresh guest on a 390x844 phone: the stack of cards, the swipe, the welcome pill, the chat's own colour (kept across a reload),
   // the guest's line in the middle, night mode (system and toggle) and the slide-up of the sheets.
   const phoneContext = async (colorScheme: 'light' | 'dark', lockGuest = false) => {
@@ -339,7 +338,7 @@ try {
     }
     // The welcome is a pill with a waveform and a length - and none of the welcome words is on the card.
     const face = view.locator('.card-slot.is-active .card-face');
-    // Part 49 (named exception): the pill's waveform is drawn twice, the grey bars and the played copy over them (.pk-played), so the
+    // the pill's waveform is drawn twice, the grey bars and the played copy over them (.pk-played), so the
     // single waveform is counted without the played copy; the played copy is asserted on its own.
     assert.equal(await face.locator('.face-voice .face-wave:not(.pk-played)').count(), 1);
     assert.equal(await face.locator('.face-voice .face-wave.pk-played').count(), 1);
@@ -480,7 +479,7 @@ try {
     await phone.close();
   }
 
-  // ---- Part 25c: the phone home is locked, the cards turn with real motion, the guest's co-creation hint ------------------------
+  // ---- the phone home is locked, the cards turn with real motion, the guest's co-creation hint ------------------------
   // A phone with a real touch (CDP touch events, not the mouse), so a drag goes through the browser's own gesture handling.
   const motionPhone = async (reduced = false, colorScheme: 'light' | 'dark' = 'light', width = 390, height = 844) => {
     const phone = await browser.newContext({
@@ -544,8 +543,8 @@ try {
         const prev = w.__frames.at(-1);
         if (!prev || Math.abs(prev.x - frame.x) > 0.05 || Math.abs(prev.opacity - frame.opacity) > 0.002) still = now;
         w.__frames.push(frame);
-        // Part 48 (named exception): the quiet window may not close before the turn has even begun. On this page the wheel reaches the
-        // page ~200 ms after the recording starts (it was ~100 ms before Part 48: measured with a capture listener), so the first move
+        // the quiet window may not close before the turn has even begun. On this page the wheel reaches the
+        // page ~200 ms after the recording starts (measured with a capture listener), so the first move
         // can come after 300 ms; 700 ms keeps the "must travel through frames, must not jump" assertions below exactly as they were.
         if ((now - t0 > 700 && now - still > 250) || now - t0 > 8000) w.__framesDone = true;
         else requestAnimationFrame(tick);
@@ -793,7 +792,7 @@ try {
     const submitCards = async (view: any) => {
       // The deck is shuffled: the first card can be the dialogue card (two fields, written only when both are) or the pair card. A
       // single-field card is the one this check writes into, so the send enables with one text.
-      // Part 39b (named exception): the deck is five fixed themes (a spent one is disabled), so take the first card that is still open.
+      // the deck is five fixed themes (a spent one is disabled), so take the first card that is still open.
       const card = view.locator('.cc-card[data-card^="theme-"]:not(.is-used)').first();
       await card.locator('.cc-face').click();
       await sendWhenReady(view, card.locator('.cc-editor textarea:visible').first(), '爱吃甜的，笑起来像猫');
@@ -814,11 +813,11 @@ try {
       // A pair-story note is a co-creation submission too.
       const { phone, view } = await phoneContext('light');
       await open(view);
-      // Named exception (Part 39, owner-approved board 2026-11-14): the old pair card (a select and a dice) is replaced by the dice card of
-      // the relation flow; the same pair story is now written through its four steps (choose, stars, reason, story).
+      // A pair story is written through the four steps of
+      // the relation flow (choose, stars, reason, story).
       await view.locator('.cc-rel-dice').scrollIntoViewIfNeeded();
       await view.locator('.cc-rel-dice').click();
-      // Named exception (Part 47, owner-approved board): the card is the choose step, a sentence with the fixed main character and one
+      // the card is the choose step, a sentence with the fixed main character and one
       // partner slot (no chip row); 下一步 sits on the card itself.
       assert.equal(await view.locator('.cc-rel-slot').count(), 1, 'the sentence has one partner slot');
       await view.locator('.cc-rel-card-next').click();

@@ -8,7 +8,7 @@ import { quietWait, watchRequests } from './console-quiet.ts';
 import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } from './rehearsal-picker-ui.ts';
 
 /**
- * Part 40 in a REAL browser (the console fixture, its OFFLINE provider):
+ * Checks in a REAL browser (the console fixture, its OFFLINE provider):
  *   - a 多轮预演 started with no other request progresses;
  *   - a column that cannot run fails at once and shows its code (on hover, and counted in 统计);
  *   - the replies appear turn by turn, each in its own cell;
@@ -157,8 +157,8 @@ try {
         check(Math.abs(c.avatar.cx - 0.5) < 0.01, `${at} ${who2}: the avatar is centred`);
         check(c.sizeOk, `${at} ${who2}: the nickname has its own full size (not the small side size)`);
         check(
-          // Part 41 (owner spec 2026-11-18), named exception: the gap under the nickname is half its font size (0.15 of a 0.30 name
-          // size is up to ~0.12 of the card's height at the largest name), so the old 0.05 ceiling becomes 0.14. The exact figures are
+          // the gap under the nickname is half its font size (0.15 of a 0.30 name
+          // size is up to ~0.12 of the card's height at the largest name), so allow up to 0.14. The exact figures are
           // asserted in check-web-part-41-browser.ts.
           c.voice.top >= c.name.bottom - 0.002 && c.voice.top - c.name.bottom < 0.14,
           `${at} ${who2}: the voice bar is directly below the nickname`,
@@ -401,7 +401,7 @@ try {
       const boxes: string[] = [];
       for (let el: HTMLElement | null = grid.parentElement; el && el !== half; el = el.parentElement) {
         const cs = getComputedStyle(el);
-        // Part 44 (named exception, owner decision): the result table scrolls SIDEWAYS inside its own box, `.rh-scroll`
+        // the result table scrolls SIDEWAYS inside its own box, `.rh-scroll`
         if (/(auto|scroll|hidden|clip)/.test(`${cs.overflowY} ${cs.overflowX}`) && !el.classList.contains('rh-scroll'))
           boxes.push(el.className);
       }

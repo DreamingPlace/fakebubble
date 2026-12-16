@@ -1,5 +1,5 @@
 /**
- * Part 47: the fixed card 「{name}的一天都会干什么？」. Six optional parts; at least one must be written to hand it in.
+ * the fixed card 「{name}的一天都会干什么？」. Six optional parts; at least one must be written to hand it in.
  * Storage needs no schema change: each answered part is ONE ordinary text answer of the submission (card id `day-<part>`, the
  * existing kind 'text', target_field 'free'), so which parts were answered is simply which rows exist. The administrators adopt a
  * part into `authorCanon.settings.dailyLife` (see speech-profile.ts); there is no time-of-day line in any prompt.

@@ -19,7 +19,7 @@ import { syntheticSelection } from '../tests/web/fixtures/provider-selection.ts'
 import { characterProfileHash } from '../apps/server/characters/web-character-catalog.ts';
 
 /**
- * Part 24f in a REAL browser (Chromium) on a real migrated provider-local instance with synthetic data: 版本历史 and 恢复此版本 in
+ * Checks in a REAL browser (Chromium) on a real migrated provider-local instance with synthetic data: 版本历史 and 恢复此版本 in
  * 角色工作台 as the owner and as a non-owner, 管理员与权限 without a delete item, and the delete control hidden or refused for
  * everyone but the owner. Versions are written the way a publication writes them (rows straight into the version tables, "[示例]"
  * data); the colour-only publication and the restore themselves go through the real routes.
@@ -220,7 +220,7 @@ try {
     if (shots) await page.screenshot({ path: join(shots, `${name}.png`) });
   };
   const rail = (page: any, label: string) => page.locator('.wb-card .wb-tab', { hasText: label });
-  // Named exception (Part 24b-6b): the list is the console's open-below table (.ot-row), one row per version; the snapshot opens BELOW its
+  // the list is the console's open-below table (.ot-row), one row per version; the snapshot opens BELOW its
   // row and 恢复此版本 asks IN its row (no side drawer, no dialog), and only the latest 5 versions are listed.
   const rows = (page: any) => page.locator('.vh .ot-row');
   const detailOf = (page: any, version: number) =>
@@ -233,7 +233,7 @@ try {
   await rows(page).first().waitFor();
   assert.equal(await rows(page).count(), 4, 'every published version is listed');
   const text = async (row: number) => ((await rows(page).nth(row).innerText()) as string).replace(/\s+/g, ' ');
-  assert.match(await text(0), new RegExp(`v${LIVE} 当前 2026-10-24 09:30 UTC 主管理员 仅改主色 只改了主色`)); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「现行」
+  assert.match(await text(0), new RegExp(`v${LIVE} 当前 2026-10-24 09:30 UTC 主管理员 仅改主色 只改了主色`));
   assert.match(await text(1), new RegExp(`v${SEED + 2} .* 主管理员 发布 改动：身份与展示、欢迎词、人设`));
   assert.match(await text(2), new RegExp(`v${SEED + 1} .* 主管理员 发布 改动：欢迎词、人设 .*不可恢复`));
   assert.match(await text(3), new RegExp(`v${SEED} .* 系统导入 发布 初始版本`));
@@ -293,7 +293,7 @@ try {
   const panelBox = await drawer.boundingBox();
   assert.ok(panelBox.y >= rowBox.y + rowBox.height - 2, 'the detail opens directly below its row');
   assert.match(drawerText, /完整快照（只读）/);
-  assert.match(drawerText, /与正式版本的差异/); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「与现行版本的差异」
+  assert.match(drawerText, /与正式版本的差异/);
   assert.equal(await drawer.locator('textarea, input').count(), 0, 'the snapshot is read only');
   assert.ok((await drawer.locator('.pd-grid').count()) >= 2, 'the diff uses the 资料改动 comparison');
   assert.match(drawerText, /主色/, 'the colour differs from live');
@@ -358,9 +358,9 @@ try {
   await page.locator('.vh').getByRole('button', { name: '确认恢复' }).click();
   await page.locator('.vh .ot-row').nth(4).waitFor();
   assert.equal(await rows(page).count(), 5);
-  assert.match(await text(0), new RegExp(`v${LIVE + 1} 当前 .* 主管理员 恢复自 v${SEED + 2}`)); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「现行」
+  assert.match(await text(0), new RegExp(`v${LIVE + 1} 当前 .* 主管理员 恢复自 v${SEED + 2}`));
   assert.equal(
-    await rows(page).nth(1).locator('.admin-badge', { hasText: '当前' }).count(), // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「现行」
+    await rows(page).nth(1).locator('.admin-badge', { hasText: '当前' }).count(),
     0,
     'only one live version',
   );
@@ -422,9 +422,9 @@ try {
   assert.equal(await view.getByRole('button', { name: /删除/ }).count(), 0, 'no delete button anywhere on the page');
   await rail(view, '版本历史').click();
   await rows(view).first().waitFor();
-  // Named exception (Part 24b-6b): six versions exist by now, and the list shows the latest 5 (the older one stays in the database).
+  // six versions exist by now, and the list shows the latest 5 (the older one stays in the database).
   assert.equal(await rows(view).count(), 5, 'the non-owner sees the latest five versions');
-  // Named exception (Part 24b-6c): the count is the visible text, the explanation is its hover tip.
+  // the count is the visible text, the explanation is its hover tip.
   assert.equal((await view.locator('.vh .vh-more').innerText()).replace(/\s+/g, ''), '共6个');
   assert.match((await view.locator('.vh .vh-more').textContent()) ?? '', /只列出最近 5 个版本，共 6 个/);
   assert.equal(await view.locator('[data-restore]').count(), 0, 'no restore button for a non-owner');
@@ -455,7 +455,7 @@ try {
   await members.waitForTimeout(1800); // let the page finish its own reads before a row is opened
   const oldRow = members.locator('.ot-row', { hasText: '旧授权' }).first();
   if ((await oldRow.getAttribute('aria-expanded')) !== 'true') await oldRow.click({ position: { x: 14, y: 8 } });
-  // Named exception (Part 24b-6c): the row's hover tip now lists what is held by name, so the same words also sit in that tip. The grid's own
+  // the row's hover tip lists what is held by name, so the same words also sit in that tip. The grid's own
   // entry (class permission-dead) is what these checks look at.
   const dead = members.locator('.permission-dead', { hasText: '删除角色（已失效）' });
   await dead.waitFor({ timeout: 10_000 });

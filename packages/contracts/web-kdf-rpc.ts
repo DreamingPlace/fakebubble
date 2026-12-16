@@ -1,5 +1,5 @@
 /**
- * Part 32 (audit F-08): the one internal RPC that carries a password. The business Worker script's stateless entrypoint
+ * (audit F-08): the one internal RPC that carries a password. The business Worker script's stateless entrypoint
  * (`WebKdfService`, bound to itself as KDF) computes; the business object stays the only writer and sends nothing else.
  * Errors cross as an Error whose message is one of the fixed codes below, never anything derived from the password.
  */

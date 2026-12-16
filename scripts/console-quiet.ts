@@ -1,6 +1,5 @@
 /**
- * Part 27: a wait for the page to be QUIET instead of a sleep. The 24b-6 checks used to sleep 0.4-1.6 s after every step "to let it
- * settle"; most of that time nothing was happening. `quietWait(page, ms)` returns as soon as the page has been still - no DOM change
+ * Avoid sleeping through idle time. `quietWait(page, ms)` returns as soon as the page has been still - no DOM change
  * for 200 ms, every finite animation finished, no request in flight - and never waits longer than `ms` (the old sleep), so a step
  * that really takes the full time is no worse off. Waits under 400 ms (a frame, a hover) and over 1600 ms (a timer that has to run
  * out) stay plain sleeps.

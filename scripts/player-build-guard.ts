@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Part 27: every browser script serves apps/player-web/dist. When that build is missing, or older than the player sources it was
+ * every browser script serves apps/player-web/dist. When that build is missing, or older than the player sources it was
  * built from, the script stops at once with the one instruction that fixes it, instead of waiting out a TimeoutError on a page that
  * is blank or shows yesterday's UI. Import this module FIRST (it runs when imported, before a fixture starts anything).
  */

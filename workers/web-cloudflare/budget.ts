@@ -42,7 +42,7 @@ export class WebBudgetObject extends DurableObject<BudgetEnvironment> {
   summary() {
     return this.ledger.summary();
   }
-  /** Part 66: the operator's recount (see WebCloudBudget.audit); reached only through WebBudgetOperatorService. */
+  /** the operator's recount (see WebCloudBudget.audit); reached only through WebBudgetOperatorService. */
   audit() {
     ensure(this.operator, 'WEB_CLOUD_BUDGET_OPERATOR_DISABLED');
     return this.ledger.audit();
@@ -81,7 +81,7 @@ export class WebBudgetService extends WorkerEntrypoint<BudgetEnvironment> implem
     await this.authority().settle(id, fingerprint, micros, receipt);
   }
   /**
-   * Part 22b: the owner console's 预算充值. This entrypoint is bound ONLY by the business Worker (the operator Worker binds
+   * the owner console's 预算充值. This entrypoint is bound ONLY by the business Worker (the operator Worker binds
    * WebBudgetOperatorService, the edge and generation Workers bind nothing here), and the business object only calls it from
    * the owner-checked console route. Deploy the budget Worker before the business Worker (docs/DEPLOYMENT.md).
    */
@@ -119,7 +119,7 @@ export class WebBudgetOperatorService extends WorkerEntrypoint<BudgetOperatorEnv
     this.enabled();
     return this.env.BUDGET.get(this.env.BUDGET.idFromString(this.env.BUDGET_OBJECT_ID)).summary();
   }
-  /** Part 66: the operator status recount - the summary, the full SUM over every call, and any drift between them. */
+  /** the operator status recount - the summary, the full SUM over every call, and any drift between them. */
   async audit() {
     this.enabled();
     return this.env.BUDGET.get(this.env.BUDGET.idFromString(this.env.BUDGET_OBJECT_ID)).audit();

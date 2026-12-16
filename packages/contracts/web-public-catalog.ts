@@ -1,7 +1,7 @@
 import { CATALOG_MAX, type WebProviderCharacterId, type WebProviderSlot } from './web-provider.ts';
 
 /**
- * Part 48: the PUBLIC catalog read (GET /api/web/provider/catalog). It lets the home page draw its real cards before any session
+ * the PUBLIC catalog read (GET /api/web/provider/catalog). It lets the home page draw its real cards before any session
  * exists, so the first frame never waits for Turnstile or a bootstrap. It carries the published characters' card fields and nothing
  * else: the same kind of fields a share page shows (name, colours, birthday, picture) plus the home order and two booleans.
  *
@@ -26,7 +26,7 @@ export interface WebPublicCatalog {
   characters: WebPublicCatalogCharacter[];
   /** Exactly CATALOG_MAX slots, characters first and then the "coming soon" places: the order the bootstrap also uses. */
   slots: WebProviderSlot[];
-  /** Part 50: the PUBLIC Turnstile site key, present only when the server asks for the bot check (so the page can start it at load). */
+  /** the PUBLIC Turnstile site key, present only when the server asks for the bot check (so the page can start it at load). */
   turnstileSiteKey?: string;
 }
 

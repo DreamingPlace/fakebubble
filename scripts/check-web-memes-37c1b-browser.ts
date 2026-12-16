@@ -6,7 +6,7 @@ import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { quietWait } from './console-quiet.ts';
 
 /**
- * Part 37c-1b in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts (its OFFLINE provider; nothing leaves the
+ * Checks in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts (its OFFLINE provider; nothing leaves the
  * machine): the re-curated library, the editable page and the 待审 queue.
  *
  *  1  the page: 共 1,806 条 · 已开启 546 条 · 待审 0 条; category and source on every row; filters for category, source, 默认关闭, 已删除

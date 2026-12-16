@@ -4,10 +4,10 @@ import { join, resolve } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
- * Part 29 in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts with its offline Fish stand-in, at 1440x900
+ * Checks in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts with its offline Fish stand-in, at 1440x900
  * and 1280x800. A fresh character the way a profile import leaves it: a recorded Fish id, NO voice binding in the draft.
  *   B  声音 shows ONE field (Fish 音色 ID) and 语速; no 绑定已有音色 / 音色档案 ID / 音色档案版本; nothing is 未保存;
- *   E, C, A  (the 素材版本 workflow) are superseded by Part 30: see check-web-clip-takes-30-browser.ts;
+ *   For clip generation and approval, see check-web-clip-takes-30-browser.ts;
  *   F  系统状态 → 安全 shows the rate-limiter overflow count.
  * usage: node scripts/check-web-voice-29-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
  */
@@ -87,7 +87,7 @@ try {
     await tab('声音');
     const body = await text();
     check(!/绑定已有音色|音色档案 ID|音色档案版本/.test(body), `${at}: a manual binding field is still shown`);
-    // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): the voice field is 「音色编号」, it was 「Fish 音色 ID」.
+    // the voice field is 「音色编号」.
     const fish = page.locator('label:has-text("音色编号") input').first();
     check((await fish.inputValue()) === `fish-imported-${width}`, `${at}: the imported Fish id is not in the field`);
     check((await page.locator('label:has-text("语速") input').count()) === 1, `${at}: 语速 is missing`);
@@ -98,9 +98,7 @@ try {
     check(/将用 .* 朗读/.test(body), `${at}: the model that will speak is not shown`);
     await shot('voice-fresh');
 
-    // ============== E, C, A: moved to Part 30 (named exception) ==============
-    // Part 30 removed 素材版本 / 准备新素材版本 from the screen (one slot per clip, several takes per slot), so the Part 29 steps that
-    // drove them (准备 → 生成 → 试听 → 批准, 需重新准备, the carried clip) no longer exist. Their intent lives on in
+    // Each clip has one slot with several takes. Coverage lives in
     // scripts/check-web-clip-takes-30-browser.ts: generation per slot, approval per slot, a changed line affecting only its slot,
     // and 「未确认 · CODE」 for a provider failure that is never resent. B (one voice field) and F (安全) stay below.
     check(!/素材版本|准备新素材版本/.test(await text()), `${at}: a 素材版本 is still on the screen`);

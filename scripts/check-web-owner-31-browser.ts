@@ -6,7 +6,7 @@ import { resolve, join } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
- * Part 31 in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts: 首页顺序 (drag by keyboard, saved for the home page),
+ * Checks in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts: 首页顺序 (drag by keyboard, saved for the home page),
  * the avatar upload (circle, 保存草稿, 发布 with no 预演, the public picture's headers), 整理预演 (select, one confirm naming the count,
  * the bills stay), 测试对话 deletion and 已关闭账号 (policy, list, delete one) - and what a non-owner does NOT see. At 1440×900 and 1280×800.
  *
@@ -117,7 +117,7 @@ try {
   // =============== 1. 首页顺序 ===============
   for (const [width, height] of SIZES) {
     const page = await open(f.context, 'characters/jojo', width, height);
-    // Named exception (Part 24b-7f round 3): the rail is 64 px at rest and 首页顺序 opens with it, so the pointer goes onto the rail first.
+    // the rail is 64 px at rest and 首页顺序 opens with it, so the pointer goes onto the rail first.
     await page.locator('.wb-roster').hover();
     await page.locator('#wb-arc').waitFor({ timeout: 15_000 });
     const before = catalog();
@@ -126,7 +126,7 @@ try {
     assert.equal(await page.locator('.arc-row').count(), before.length, 'one row per card on the arc');
     assert.equal((await page.locator('.arc-row .arc-pos').first().textContent())?.trim(), '1');
     await snap(page, `arc-open-${width}`);
-    // the 15 cards read as one sequence in rows of 3: Alt+→ moves one place (Part 31b: it was Alt+↓ while the list was a column)
+    // the 15 cards read as one sequence in rows of 3: Alt+→ moves one place
     await page.locator('.arc-row').first().focus();
     await page.keyboard.press('Alt+ArrowRight');
     await page.waitForTimeout(900);
@@ -179,14 +179,14 @@ try {
   {
     // another administrator with the 角色 category may order the arc; one without it never sees the button
     const page = await open(helper, 'characters/jojo');
-    await page.locator('.wb-roster').hover(); // (named exception, as above: the tool opens with the rail)
+    await page.locator('.wb-roster').hover(); // (the tool opens with the rail)
     await page.locator('#wb-arc').waitFor({ timeout: 15_000 });
     assert.equal(await page.locator('#wb-arc').isVisible(), true);
     await page.close();
   }
 
   // =============== 2. the avatar ===============
-  // Part 31b (named exception): the server takes only square PNGs now (the browser crops), so the upload uses sq-a.png, not the 97x73 a.png.
+  // the server takes only square PNGs (the browser crops), so the upload uses sq-a.png, not the 97x73 a.png.
   const png = join(FIXTURES.pathname, 'sq-a.png');
   for (const [width, height] of SIZES) {
     const page = await open(f.context, 'characters/jojo', width, height);
@@ -308,7 +308,7 @@ try {
         ),
       );
     const before = ledger();
-    // Part 31b (named exception): the 多轮预演 panel has its own 整理预演 bar, so these selectors name the single-preview bar (.pw > .pw-manage).
+    // the 多轮预演 panel has its own 整理预演 bar, so these selectors name the single-preview bar (.pw > .pw-manage).
     // The 预演 tab has ONE 整理预演, on its own row above the two halves (.pw-tools); it puts its
     // checkboxes on the single previews and on the 多轮预演 runs alike.
     const bar = page.locator('.pw-tools > .pw-manage');
@@ -343,7 +343,7 @@ try {
       await page.locator('.review-confirm .ic-go').click();
       await page.waitForTimeout(1200);
       assert.equal(await owner.locator('tbody tr').count(), 2);
-      // Part 31b: 删除此对话 works from INSIDE an open conversation too: the same question, then back to the list with the row gone
+      // 删除此对话 works from INSIDE an open conversation too: the same question, then back to the list with the row gone
       await owner.locator('tbody tr', { hasText: 'W3X4' }).click();
       await page.locator('.review-detail .review-lines').waitFor({ timeout: 10_000 });
       await page.locator('.review-detail button:has-text("删除此对话…")').click();

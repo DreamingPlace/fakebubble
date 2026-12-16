@@ -1,7 +1,7 @@
 import { cocreationTextOk } from './cocreation-cards.ts';
 
 /**
- * Part 65: a player's suggestion for the world background. One free text per suggestion, stored in its own table (the inbox's `kind`
+ * a player's suggestion for the world background. One free text per suggestion, stored in its own table (the inbox's `kind`
  * column only allows character / memo / pair). The limits are shared by the server and both screens.
  */
 export const WORLDBG_LIMITS = Object.freeze({

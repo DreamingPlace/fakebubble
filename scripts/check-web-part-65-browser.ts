@@ -7,7 +7,7 @@ import { quietWait, watchRequests } from './console-quiet.ts';
 import { sampleCastRaw } from '../tests/web/fixtures/cast-sample.ts';
 
 /**
- * Part 65 (players suggest the world background) in REAL browsers on the synthetic site of console-fixture-24b6.ts (nothing leaves the
+ * Players suggest the world background in REAL browsers on the synthetic site of console-fixture-24b6.ts (nothing leaves the
  * machine). Player side, a guest on a phone (412×915) and on a desktop (1440×900): the 世界背景 button in the top bar; the screen shows the
  * PUBLISHED world background read only (no field in it), ONE prompt line, a box that grows, a counter, 提交 off until there is text and off
  * over 1500; sending shows 收到了，谢谢你 with what is left today; 再写一条; the third suggestion ends the day: 今天的 3 条都提过了，明天再来 and a
@@ -263,7 +263,7 @@ try {
     // (the first suggestion opens by itself, like the first card of the inbox; the second width takes one the first width left alone)
     let opened = '';
     if (at === '1280') {
-      // Part 65c: the next suggestion's detail answers slowly (a slow connection, a busy Mac). The old suggestion's box must not stay
+      // the next suggestion's detail answers slowly (a slow connection, a busy Mac). The old suggestion's box must not stay
       // there to be typed into while it loads: it was replaced under the caret, and 加入草稿 then missed the caret.
       await admin.route('**/worldbg/detail', async (route: { continue: () => Promise<void> }) => {
         await new Promise((resolve) => setTimeout(resolve, 900));

@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { loadPlaywright } from './console-fixture-24b6.ts';
 
 /**
- * Part 44 (fix 3): the home cards' nicknames, measured in a real browser on the console fixture's player page. The fixture's bootstrap
+ * the home cards' nicknames, measured in a real browser on the console fixture's player page. The fixture's bootstrap
  * answer is rewritten on the way (only each character's displayName, and every slot made available), so the real card code and CSS draw
  * every test name. Nothing is stored; nothing else about the page changes.
  *
@@ -90,7 +90,7 @@ export const measureNames = (page: Page): Promise<NameFact[]> =>
     for (const slot of document.querySelectorAll<HTMLElement>('.card-slot.is-active')) {
       const el = slot.querySelector<HTMLElement>('.card-face:not(.face-reserve) .face-name');
       if (!el) continue;
-      // the text lives in the element itself, or in the one inner span of Part 44
+      // the text lives in the element itself, or in the one inner span
       const box = el.getBoundingClientRect();
       const cs = getComputedStyle(el);
       const textEl = (el.querySelector('.face-name-text') as HTMLElement | null) ?? el;

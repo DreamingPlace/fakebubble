@@ -1,5 +1,5 @@
 /**
- * Part 39: co-creation for the shared world. A player picks two to eight characters; a pair rates A 对 B and B 对 A in whole stars and
+ * co-creation for the shared world. A player picks two to eight characters; a pair rates A 对 B and B 对 A in whole stars and
  * says why; every submission carries a story. Everything here is shared canon: it never becomes a player-private story. The stars are
  * OPINIONS collected for the administrators: they are never written into the cast's ratings grid (only an administrator sets stars).
  */

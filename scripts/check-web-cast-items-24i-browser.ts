@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
- * Part 24i: the two ordered text lists of 关系与故事 in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts:
+ * the two ordered text lists of 关系与故事 in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts:
  * a character's 别名 (text, 类型, 态度) and a direction's 称呼. It drives the real page: add / delete / reorder / save / reload for a
  * 12-alias list (with a 16-unit English name with spaces) and a 6-address direction, flags a 17-unit item on its own row (the text is
  * never cut), and checks the page keeps the console rules at 1440×900 and 1280×800 (no sideways scroll, nothing outside its box).
@@ -130,7 +130,7 @@ try {
   }
   const counted = await list('aliases').locator('.cs-item-count').allTextContents();
   check(
-    // Part 24l addendum 3: alias cap 25 (the 16-unit items now count 16/25; 称呼 stays x/16)
+    // alias cap 25 (the 16-unit items count 16/25; 称呼 stays x/16)
     counted[1] === '16/25' && counted[10] === '16/25' && counted[11] === '16/25',
     `16-unit items count 16/25 (${counted})`,
   );
@@ -139,7 +139,7 @@ try {
     'no error row for 16-unit items',
   );
   await shot('aliases-12-1440');
-  // Part 24l addendum 3: alias cap 25 - a 26-unit item: kept as typed, flagged on its own row
+  // alias cap 25 - a 26-unit item: kept as typed, flagged on its own row
   await fill('aliases', 3, '字'.repeat(26));
   const flagged = list('aliases').locator('.cs-item').nth(3);
   check((await flagged.getAttribute('data-invalid')) === 'true', 'the 26-unit row is flagged');
@@ -160,7 +160,7 @@ try {
   await shot('aliases-12-1280');
   await page.setViewportSize({ width: 1440, height: 900 });
   await wait(400);
-  // Part 27 (named exception): 上移 / 下移 are gone. Reorder: row 3's handle is dragged up with the pointer (with motion), and the
+  // Pointer reorder: row 3's handle is dragged up with the pointer (with motion), and the
   // first row cannot move up with Alt+↑ either.
   const order = await texts('aliases');
   const handleOf = (kind: 'aliases' | 'addresses', n: number) =>
@@ -234,7 +234,7 @@ try {
   await list('addresses').scrollIntoViewIfNeeded();
   await shot('addresses-6-1280');
   await page.setViewportSize({ width: 1440, height: 900 });
-  // Part 27 (named exception): keyboard reorder, Alt+↑ on the focused handle of item 3, announced to screen readers.
+  // keyboard reorder, Alt+↑ on the focused handle of item 3, announced to screen readers.
   await handleOf('addresses', 3).focus();
   await page.keyboard.press('Alt+ArrowUp');
   await wait(200);

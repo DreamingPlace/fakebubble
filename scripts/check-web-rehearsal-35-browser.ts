@@ -7,7 +7,7 @@ import { quietWait, watchRequests } from './console-quiet.ts';
 import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } from './rehearsal-picker-ui.ts';
 
 /**
- * Part 35: 多轮预演 in a REAL browser, on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the
+ * 多轮预演 in a REAL browser, on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the
  * machine; every call is a scripted answer after a short wait). At 1280×800 and 1440×900:
  *   - a script editor (a saved script of 6 turns, the name, the count);
  *   - the paid button names the calls and the total, a first click only arms it, the second sends exactly the confirmed total;
@@ -25,7 +25,7 @@ type Page = any;
 const SIZES = [
   [1440, 900],
   [1280, 800],
-  [1100, 800], // Part 31b: under 1280 px 多轮预演 is still the wide drawer
+  [1100, 800], // Under 1280 px 多轮预演 is still the wide drawer
 ] as const;
 const problems: string[] = [];
 const check = (condition: unknown, message: string) => {
@@ -178,7 +178,7 @@ try {
     const counts = await page
       .locator('.rh-counts tbody tr')
       .evaluateAll((trs: HTMLElement[]) => trs.map((tr) => tr.innerText.replace(/\s+/g, ' ')));
-    // NAMED EXCEPTION (Part 58): two more rows (行类敷衍, 目的分布) sit before 客服腔: ten rows, 客服腔 is the eighth.
+    // two more rows (行类敷衍, 目的分布) sit before 客服腔: ten rows, 客服腔 is the eighth.
     check(counts.length === 10, `${at}: ten counts per model (${counts.length})`);
     check(/答全每条 8 \/ 8/.test(counts[0] ?? ''), `${at}: answers counted (${counts[0]})`);
     check(
@@ -208,8 +208,8 @@ try {
       (n: number) =>
         document.querySelectorAll('.rh-run').length > n &&
         /完成/.test(document.querySelector('.rh-runhead .admin-badge')?.textContent ?? '') &&
-        // Part 62 (named, narrow; this only ADDS a condition): the 完成 badge on screen can still be the PREVIOUS run's while the new run's
-        // detail is on its way (Part 60 paints the panel before its data arrives). 梗与故事 is a tab only of a run that has the table, so its
+        // the 完成 badge on screen can still be the PREVIOUS run's while the new run's
+        // detail is on its way (the console paints the panel before its data arrives). 梗与故事 is a tab only of a run that has the table, so its
         // button is the signal that the new run's detail is the one shown.
         [...document.querySelectorAll('.seg-button')].some((b) => /梗与故事/.test(b.textContent ?? '')),
       memeBefore,
@@ -240,7 +240,7 @@ try {
     await page.keyboard.press('Escape');
     await wait(400);
   }
-  // ---- Part 31b (D): with NO saved draft a run uses the live published version; only an unsaved edit blocks it, and says so ----
+  // ---- with NO saved draft a run uses the live published version; only an unsaved edit blocks it, and says so ----
   await page.setViewportSize({ width: 1440, height: 900 });
   f.store.run("DELETE FROM web_character_drafts WHERE character_id='wei-guagua'");
   await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);

@@ -7,7 +7,7 @@ import { BUTTON_TEXT_SOURCE } from './admin-button-audit-24b7g.ts';
 import { mockSystemRows } from './console-system-mock-24b7g.ts';
 
 /**
- * Part 24b-7f (offline provider only; nothing reaches a provider). Layout and wording of the admin console, measured in a real
+ * (offline provider only; nothing reaches a provider). Layout and wording of the admin console, measured in a real
  * browser at 1440×900 and 1280×800 on the long-content fixture of 24b-7b:
  *   A. the role rail: the collapse button, the group label and its count are ONE row in every group; 新建 / 导入 / 首页顺序 are three
  *      icon buttons in ONE row, one height (32), each with an aria-label and the console's hover / focus tip; every avatar is ≥ 32 px,

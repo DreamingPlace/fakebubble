@@ -4,15 +4,15 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 const PROMPT_DIR = new URL('../prompts/v7/', import.meta.url);
 export const GENERATED_PROMPTS = new URL('../apps/server/generation/prompts.generated.ts', import.meta.url);
-/** Part 24a: the cast prompt files (cast-*.md) live in their own module, so the chat prompt hash and PROMPTS_V7 are unchanged. */
+/** the cast prompt files (cast-*.md) live in their own module, so the chat prompt hash and PROMPTS_V7 are unchanged. */
 export const GENERATED_CAST_PROMPTS = new URL('../apps/server/generation/cast-prompts.generated.ts', import.meta.url);
-/** Part 24c: the seed-character prompt files (seed-*.md) likewise live in their own module. */
+/** the seed-character prompt files (seed-*.md) likewise live in their own module. */
 export const GENERATED_SEED_PROMPTS = new URL('../apps/server/generation/seed-prompts.generated.ts', import.meta.url);
-/** Part 30: the clip-direction prompt (clip-*.md) likewise lives in its own module. */
+/** the clip-direction prompt (clip-*.md) likewise lives in its own module. */
 export const GENERATED_CLIP_PROMPTS = new URL('../apps/server/generation/clip-prompts.generated.ts', import.meta.url);
-/** Part 39: the co-creation 整理 prompt (tidy-*.md) likewise lives in its own module, so every v7 hash is unchanged. */
+/** the co-creation 整理 prompt (tidy-*.md) likewise lives in its own module, so every v7 hash is unchanged. */
 export const GENERATED_TIDY_PROMPTS = new URL('../apps/server/generation/tidy-prompts.generated.ts', import.meta.url);
-/** Part 37a: the v8 writer prompt files (prompts/v8/*.md) live in their own module, so every v7 hash is unchanged. */
+/** the v8 writer prompt files (prompts/v8/*.md) live in their own module, so every v7 hash is unchanged. */
 const WRITER_DIR = new URL('../prompts/v8/', import.meta.url);
 export const GENERATED_WRITER_PROMPTS = new URL(
   '../apps/server/generation/writer-prompts.generated.ts',

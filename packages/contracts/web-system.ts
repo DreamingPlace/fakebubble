@@ -1,7 +1,7 @@
 import type { OverviewStats } from './web-stats.ts';
 
 /**
- * The administrator console's system pages (Part 22b): 概览, 系统状态, 积分发放. Counts, times and prices only: no player id,
+ * The administrator console's system pages: 概览, 系统状态, 积分发放. Counts, times and prices only: no player id,
  * email, nickname, IP hash or message content appears in any of these shapes.
  */
 export const POINTS_GRANT_LIMITS = { min: 1, max: 10_000, noteMax: 100 } as const;
@@ -89,14 +89,14 @@ export type SystemRetention = {
   /** Per failing principal (no id), the most frequent first: where its last failure broke and how many times in a row. */
   failures: SystemRetentionFailure[];
   /**
-   * Part 66b: guests whose purge can NOT complete (无法清除): a refusal that repeats with the same data and the same code, or a
+   * guests whose purge can NOT complete (无法清除): a refusal that repeats with the same data and the same code, or a
    * failure that outlasted the whole backoff. They are not retried by the alarm; a new deploy retries them once, and so does the
    * owner's 重试清除. Absent on an older Worker.
    */
   held?: number;
 } | null;
 /**
- * Part 66b: the last FULL foreign-key check of the business database: once per deploy (the first start of a new code version) and on
+ * the last FULL foreign-key check of the business database: once per deploy (the first start of a new code version) and on
  * demand (系统状态, owner). Counts and table names only. null before the first one.
  */
 export type SystemIntegrity = {
@@ -112,10 +112,10 @@ export type SystemRetentionFailure = {
   sub: string;
   errorName: string;
   messageShape: string;
-  /** Part 24h: the failing table name or check label of an unexpected-world-data refusal. */
+  /** the failing table name or check label of an unexpected-world-data refusal. */
   table?: string;
   count: number;
-  /** Part 66b: this guest is held as 无法清除 (not retried by the alarm). */
+  /** this guest is held as 无法清除 (not retried by the alarm). */
   held?: true;
 };
 export type SystemWarnings = { priceExpiring: number; retentionFailing: number; unknownNew: number };
@@ -131,7 +131,7 @@ export type SystemFlags = {
   alertMailBindingPresent: boolean;
   alertRecipientSet: boolean;
 };
-/** Part 45: shareable voice-card links, counts only (never a token, an id or content). `expired` = links that passed their day. */
+/** shareable voice-card links, counts only (never a token, an id or content). `expired` = links that passed their day. */
 /** Players per provider holding a key. Counts only. */
 export type SystemByok = {
   playersByProvider: { provider: string; label: string; players: number }[];
@@ -146,7 +146,7 @@ export type SystemSecurity = {
   unavailableLast7Days: number;
   /** Per-IP rate checks let through today because the limiter table was full (the global limit still held). */
   rateOverflowToday: number;
-  /** Refusal codes answered 400 because the status table does not list them (Part 29 G); counted since the object started. */
+  /** Refusal codes answered 400 because the status table does not list them; counted since the object started. */
   unknownRefusals: number;
 };
 export type BudgetTopUpResult = {
@@ -167,7 +167,7 @@ export type PriceRenewalRow = {
 };
 export type RenewPricesResult = { rows: PriceRenewalRow[]; duplicate: boolean };
 
-/** 概览: today (UTC), the status warnings in one line and - for the owner and stats.read - yesterday and this month's spend (Part 22c). */
+/** 概览: today (UTC), the status warnings in one line and - for the owner and stats.read - yesterday and this month's spend. */
 export type OverviewView = {
   day: string;
   today: { replies: number; voiceReplies: number; failedReplies: number; spendMicros: number | null };
@@ -177,7 +177,7 @@ export type OverviewView = {
 };
 
 /**
- * Part 54: 「未确认的调用」 on 系统状态. A call whose result is not known keeps its money held and is never retried; the owner
+ * 「未确认的调用」 on 系统状态. A call whose result is not known keeps its money held and is never retried; the owner
  * settles each one after checking the provider's bill. `code` is a short pseudonymous code (U-XXXXX-XXXXX), nothing else
  * identifies the call: no id, no email, no nickname, no IP hash, no message content.
  */

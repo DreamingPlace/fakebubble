@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { startConsoleFixture, loadPlaywright } from './console-fixture-24b6.ts';
 
 /**
- * Part 36 design board (review pictures only; nothing here ships). The frames come from the REAL player page (real CSS, real chat DOM,
+ * design board (review pictures only; nothing here ships). The frames come from the REAL player page (real CSS, real chat DOM,
  * the console fixture's offline provider); the long-press menu, the quote, the rated mark and the batch are PROPOSALS injected on top
  * with the class names the build will use (`b36-*`).
  *

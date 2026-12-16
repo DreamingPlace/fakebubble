@@ -6,7 +6,7 @@ import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { run24b6bChecks } from './console-24b6b-checks.ts';
 
 /**
- * Part 24b-6b on its own (the same checks the 24b-6 audit now runs at its end): usage
+ * Run the console checks independently:
  *   node scripts/check-web-console-24b6b-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
  */
 const shots = process.argv[2] ? resolve(process.argv[2]) : null;

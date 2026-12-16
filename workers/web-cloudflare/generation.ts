@@ -60,7 +60,7 @@ export interface WebGenerationEnvironment {
   EXTERNAL_CALLS?: string;
   DEEPSEEK_API_KEY: string;
   FISH_API_KEY: string;
-  /** Part 21b: optional writing models. A missing key makes that model unavailable (the reply goes to the backup), never a crash. */
+  /** optional writing models. A missing key makes that model unavailable (the reply goes to the backup), never a crash. */
   XAI_API_KEY?: string;
   GEMINI_API_KEY?: string;
   /**
@@ -134,15 +134,15 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
         keys: { xai: this.env.XAI_API_KEY, gemini: this.env.GEMINI_API_KEY },
         ...byokOptions(this.env),
       });
-      // Part 37a: a v8 request rides this same route. The Worker builds the v8 prompts from its own bundle and runs them only if
+      // a v8 request rides this same route. The Worker builds the v8 prompts from its own bundle and runs them only if
       // the bytes hash to the pin (WEB_WRITER_PIN_MISMATCH); an older Worker ignores `writer`, computes the v7 policy hash and
       // refuses the v8 one (WEB_PROVIDER_WIRE_MISMATCH), so nothing is sent.
       if (request.writer === 'v8')
         ensure(writerPromptBytesHash() === WRITER_V8_PROMPT_SHA256, 'WEB_WRITER_PIN_MISMATCH');
-      // Part 37b: a 新+档案 request also needs this file's words and rules to hash to their own pin.
+      // a 新+档案 request also needs this file's words and rules to hash to their own pin.
       if (request.writerProfile === true)
         ensure(writerProfileHash() === WRITER_PROFILE_SHA256, 'WEB_WRITER_PIN_MISMATCH');
-      // Part 37c-1: a 新+档案+梗 request also needs the meme words and the selection rules to hash to their own pin.
+      // a 新+档案+梗 request also needs the meme words and the selection rules to hash to their own pin.
       if (request.writerMemes === true) ensure(writerMemesHash() === WRITER_MEMES_SHA256, 'WEB_WRITER_PIN_MISMATCH');
       ensure(text.policyHashFor(request) === policyHash, 'WEB_PROVIDER_WIRE_MISMATCH');
       const remote: ProviderMeter = {
@@ -191,14 +191,14 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
     }
   }
   /**
-   * Part 54: the reply's text stages as ONE call with ONE result. No function or stub crosses the boundary: the business object
+   * the reply's text stages as ONE call with ONE result. No function or stub crosses the boundary: the business object
    * reserved the money for every stage before calling (`job.stages` are the limits it reserved against) and settles from the
    * returned per-stage record afterwards. This method never waits for the business object, and every provider call in it
    * carries its own timeout (`job.callTimeoutMs`, below the stage lease and the RPC limit), so it always RETURNS: a call that
    * could not be observed is reported as started-without-observation (UNKNOWN to the caller), never as a hang.
    */
   async runText(job: WebTextJob): Promise<WebTextRun> {
-    // Part 63: the body lives in apps/server/generation/web-text-job.ts so Node tests run the same code.
+    // the body lives in apps/server/generation/web-text-job.ts so Node tests run the same code.
     return runWebTextJob(
       {
         apiKey: this.env.DEEPSEEK_API_KEY,
@@ -267,7 +267,7 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
     }
   }
   /**
-   * Part 30 (and 39): one plain completion on the draft model, for the clip-direction rewrite and the co-creation 整理 ONLY. The system prompt must be the pinned
+   * one plain completion on the draft model, for the clip-direction rewrite and the co-creation 整理 ONLY. The system prompt must be the pinned
    * text (compared byte for byte AND by hash); any other prompt is refused before anything is sent, so this route cannot be used
    * to run arbitrary text through the DeepSeek key. The business object has reserved the budget and passes the send gate.
    */
@@ -275,7 +275,7 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
     try {
       this.begin();
       wire = structuredClone(wire);
-      // Part 39: two pinned prompts only - the clip direction and the co-creation 整理 (each by its exact text AND hash).
+      // two pinned prompts only - the clip direction and the co-creation 整理 (each by its exact text AND hash).
       const pinned =
         (wire.system === CLIP_DIRECTION_PROMPT &&
           wire.systemSha256 === CLIP_DIRECTION_PROMPT_SHA256 &&
@@ -283,7 +283,7 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
         (wire.system === COCREATION_TIDY_PROMPT &&
           wire.systemSha256 === COCREATION_TIDY_PROMPT_SHA256 &&
           cocreationTidyHash(wire.system) === COCREATION_TIDY_PROMPT_SHA256);
-      // Part 39b: the wording pool's 生成 is the third pinned prompt; its answer is longer, so it alone may ask for more output.
+      // the wording pool's 生成 is the third pinned prompt; its answer is longer, so it alone may ask for more output.
       const wordings =
         wire.system === COCREATION_WORDINGS_PROMPT &&
         wire.systemSha256 === COCREATION_WORDINGS_PROMPT_SHA256 &&
@@ -313,7 +313,7 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
     }
   }
   /**
-   * Part 35: one judge completion for 多轮预演. Only a pinned judge prompt (its exact text and hash) and only a house reviewer model
+   * one judge completion for 多轮预演. Only a pinned judge prompt (its exact text and hash) and only a house reviewer model
    * run; arbitrary text never reaches the DeepSeek key. The business object has reserved the budget and passes the send gate.
    */
   async judge(wire: WebJudgeWire, authorize: () => Promise<void>): Promise<WebJudgeRPCResult> {
@@ -382,7 +382,7 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
   }
 }
 export class WebGenerationService extends WorkerEntrypoint<WebGenerationEnvironment> {
-  /** Part 54: one call, one result (see WebIsolatedGenerationSession.runText). A fresh single-use session per call. */
+  /** one call, one result (see WebIsolatedGenerationSession.runText). A fresh single-use session per call. */
   runText(job: WebTextJob): Promise<WebTextRun> {
     return this.session().runText(job);
   }

@@ -1,4 +1,4 @@
-// Local check of a cast file (Part 24b-5): `node scripts/cast-file.ts validate <file>`.
+// Local check of a cast file: `node scripts/cast-file.ts validate <file>`.
 // Runs the same rules as the server's 导入文件 (apps/server/cast/cast-file.ts + cast-validation.ts) and prints every problem with its
 // path and the character's name, then each character's view size against the cap. Exit code 0 only if the file can be imported
 // AND published. It reads one file and writes nothing; it cannot know which existing characters the server has (see docs/CAST_FILE.md).
@@ -31,7 +31,7 @@ export function checkCastFile(text: string): { prepared: PreparedCastFile | null
     out.push(
       `角色 ${summary.charactersAdded.length}（新 ${prepared.created.length}）· 人物 ${summary.people} · 评分 ${summary.ratings} · 称呼与相处 ${summary.directions} · 组合 ${summary.groups} · 故事 ${summary.stories} · 梗 ${summary.memes}`,
     );
-  // Part 24b-8: a schema-3 file names the draft it was exported from. The local check has no history to look it up in, so it only
+  // a schema-3 file names the draft it was exported from. The local check has no history to look it up in, so it only
   // says what the server will do with it: merge when that revision is still in the history, replace the whole draft otherwise.
   const schema = (raw as { schema?: unknown } | null)?.schema;
   if (prepared.base)

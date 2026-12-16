@@ -1,5 +1,5 @@
 /**
- * The administrator console's 玩家统计 and 消耗表 (Part 22c). Counts, days, models, characters' display names and money only: no
+ * The administrator console's 玩家统计 and 消耗表. Counts, days, models, characters' display names and money only: no
  * principal id, marker, email, nickname, IP hash or message content appears in any of these shapes.
  */
 export const STATS_RANGES = [7, 30, 90] as const;
@@ -96,7 +96,7 @@ export type OverviewStats = {
 };
 
 /**
- * Part 22d. Who a reply was for, in priority order (first match wins at admission, then frozen): 测试组 test · 不限量 unlimited ·
+ * Who a reply was for, in priority order (first match wins at admission, then frozen): 测试组 test · 不限量 unlimited ·
  * 每天补充 daily_refill · 注册 registered · 访客 guest. There is no 管理员: nothing links an administrator to a player.
  */
 export const STATS_USER_TYPES = ['test', 'unlimited', 'daily_refill', 'registered', 'guest'] as const;
@@ -129,7 +129,7 @@ export type ChartView = {
   total: (number | null)[];
   characters: ChartSeries[];
   /**
-   * Part 24b-7e: replies only, daily ranges only: one series per chosen text model ('' = replies admitted while model choice was off).
+   * replies only, daily ranges only: one series per chosen text model ('' = replies admitted while model choice was off).
    * Same rows as `characters` (web_stats_daily reply_published), so the series add up to `total`. Absent for chat_users (a player is
    * counted per character, not per model) and for 24h (the hourly counters carry no model). Model ids only, never player ids.
    */
@@ -171,7 +171,7 @@ export type SpendDay = {
   totalMicros: number | null;
 };
 /**
- * A real price change (Part 24b-1): a new version of a provider / model / phase price row whose number differs from the version
+ * A real price change: a new version of a provider / model / phase price row whose number differs from the version
  * before it, on the UTC day it takes effect. A renewal at the same number is not a change. Names only, never an id.
  */
 export type SpendPriceChange = { day: string; provider: string; model: string; phase: 'draft' | 'review' | 'speech' };
@@ -182,8 +182,8 @@ export type SpendView = {
   days: SpendDay[];
   /** The range's sum over the days that are known, by type; null when no day is. */
   totals: SpendByType[] | null;
-  /** Part 24b-1: ALERT_DAILY_SPEND_MICROS while the owner alerts are on (the line 消耗表 draws); null = no alert is configured. */
+  /** ALERT_DAILY_SPEND_MICROS while the owner alerts are on (the line 消耗表 draws); null = no alert is configured. */
   alertMicros: number | null;
-  /** Part 24b-1: the real price changes inside the range, oldest first; empty = nothing to mark. */
+  /** the real price changes inside the range, oldest first; empty = nothing to mark. */
   priceChanges: SpendPriceChange[];
 };

@@ -26,14 +26,14 @@ export type CocreationCard = {
   prompt: string;
   targetField: CocreationTargetField;
   kind: CocreationKind;
-  /** Part 39b: one of the five themes. A theme answer also carries the exact wording that was shown (`wording`). */
+  /** one of the five themes. A theme answer also carries the exact wording that was shown (`wording`). */
   theme?: true;
-  /** Part 47: one part of the fixed 「一天」 card; answered like a text card, capped by its own part limit. */
+  /** one part of the fixed 「一天」 card; answered like a text card, capped by its own part limit. */
   day?: DayPart;
 };
 
 /**
- * Part 39b: the sheet offers only the five themes (see cocreation-wordings.ts) and the relationship card. The cards below are the
+ * the sheet offers only the five themes (see cocreation-wordings.ts) and the relationship card. The cards below are the
  * OLD list: no longer offered to players, but still accepted by the server (a sheet loaded before the change can still hand over) and
  * still the label of an existing note in the inbox.
  */
@@ -59,7 +59,7 @@ const THEME_CARDS: readonly CocreationCard[] = COCREATION_THEMES.map((theme) => 
   kind: 'text' as const,
   theme: true as const,
 }));
-/** Part 47: the six parts of the fixed 「一天」 card. Each is its own text answer (existing kind), routed to 「一天的安排」 by `day`. */
+/** the six parts of the fixed 「一天」 card. Each is its own text answer (existing kind), routed to 「一天的安排」 by `day`. */
 const DAY_CARDS: readonly CocreationCard[] = DAY_PARTS.map((part) => ({
   id: dayCardId(part),
   prompt: `${DAY_PROMPT}（${DAY_PART_LABELS[part]}）`,
@@ -78,11 +78,11 @@ export const COCREATION_LIMITS = Object.freeze({
   dialogueReply: 120,
   dialogueReplies: 2,
   answersPerSubmission: 12,
-  /** One answer per player per character per card per UTC day (Part 21i; Part 21f allowed one submission). */
+  /** One answer per player per character per card per UTC day. */
   perCardPerDay: 1,
   /** Anti-abuse: guests can start new sessions by clearing cookies, so each IP hash is capped per UTC day. */
   perIpPerDay: 10,
-  /** Part 24c: memos and pair stories have their own per-IP daily count. */
+  /** memos and pair stories have their own per-IP daily count. */
   notePerIpPerDay: 30,
   dayMs: 86_400_000,
   note: 1000,
@@ -158,14 +158,14 @@ export function validateCocreationAnswers(value: unknown): CocreationValidation 
   return { ok: true, answers };
 }
 
-// ---- Part 24c: notes to the production team, pair stories, and points for notes -------------------------------------------
+// ---- notes to the production team, pair stories, and points for notes -------------------------------------------
 /** The character id a 留言条 is stored under (a memo is about no character) and the card ids of the two extra kinds of note. */
 export const COCREATION_MEMO_CHARACTER = '_memo';
 export const COCREATION_MEMO_CARD = 'memo';
 export const COCREATION_PAIR_CARD = 'pair-story';
 /** A memo is one free text of up to this many code points (the same rule as the free card). */
 export const COCREATION_NOTE_MAX = COCREATION_LIMITS.free;
-/** A pair story becomes the summary of a cast story. Its own cap stays 200 code points (Part 24l: a cast summary now holds 600, so it always fits). */
+/** A pair story becomes the summary of a cast story. Its own cap stays 200 code points (a cast summary holds 600, so it always fits). */
 export const COCREATION_PAIR_NOTE_MAX = 200;
 
 /** The three editable numbers of points for notes: +note per note, at most dailyCap paid notes per UTC day, +adopt when adopted. */

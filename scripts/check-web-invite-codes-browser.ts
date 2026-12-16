@@ -20,7 +20,7 @@ import { WebAccountAdmin } from '../apps/server/admin/web-account-admin.ts';
 import { acceptedAuditEnvelope, draftEnvelope } from '../tests/text-fixtures.ts';
 
 /**
- * Part 22a2: the viewable invite codes and the redeem dialog in a REAL browser (Chromium). The owner and two administrators with
+ * The viewable invite codes and the redeem dialog in a REAL browser (Chromium). The owner and two administrators with
  * invites.manage each open a batch's detail (plain codes for the owner and the creator, ******** for the second administrator,
  * the server decides), 导出表格 downloads the CSV, and a signed-in player's 输入邀请码 dialog has no 注册 button while a guest's
  * does. The server is the provider-local listener over HTTPS with offline providers and a captured mailbox; the player is the build
@@ -257,7 +257,7 @@ try {
     await page.goto(`${origin}/?mode=provider-admin#/invites`);
     const row = page.locator('tr', { hasText: name }).first();
     await row.waitFor({ timeout: 20_000 });
-    // Named exception (Part 24b-6, Invites3): there is no 查看 button; a click on the batch's row opens its codes directly below it.
+    // there is no 查看 button; a click on the batch's row opens its codes directly below it.
     await row.click();
     await page.locator('.tiers-codes-table tbody tr').first().waitFor({ timeout: 15_000 });
     await page.locator('.tiers-detail').scrollIntoViewIfNeeded();
@@ -265,7 +265,7 @@ try {
   };
   const ownerPage = await open(owner, '管理员A批次');
   for (const code of aBatch.codes) await ownerPage.getByText(code).waitFor();
-  // Named exception (Part 24b-6): 复制全部未使用 also contains 复制, so the per-code buttons are counted by their class.
+  // 复制全部未使用 also contains 复制, so the per-code buttons are counted by their class.
   assert.equal(await ownerPage.locator('.tiers-copy').count(), 3, 'every plain code has its own 复制');
   await shot(ownerPage, 'batch-detail-owner');
   const [download] = await Promise.all([

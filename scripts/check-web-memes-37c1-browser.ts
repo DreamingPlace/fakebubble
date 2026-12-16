@@ -6,7 +6,7 @@ import { quietWait } from './console-quiet.ts';
 import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } from './rehearsal-picker-ui.ts';
 
 /**
- * Part 37c-1 in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the
+ * Checks in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the
  * machine): the internet-meme dictionary and the fourth 回复写法.
  *
  *  1  角色 → 网络梗: the page lists the shipped 1,806 entries (50 a page), search puts the exact term first, year / tag / state filter,
@@ -18,7 +18,7 @@ import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } fr
  *  4  系统 → 模型与价格 → 回复写法: four choices, 新+档案+梗 selectable (and put back to 旧).
  *  5  the credit line (the exact notice and the link) is on the terms page and nowhere else.
  *
- * Part 37c-1b NAMED EXCEPTION: the select-all checkbox is looked up in the VISIBLE table (the page now holds a 已删除 table and a 待审 table
+ * the select-all checkbox is looked up in the VISIBLE table (the page holds a 已删除 table and a 待审 table
  * as well, hidden); the counts below follow the re-curated default (1,806 entries, 546 ship ON, 1,260 ship OFF), the head line is
  * 共 N 条 · 已开启 N 条 · 待审 N 条 and the 默认关闭 count moved into the 状态 filter's label. Everything the script checks is the same.
  *

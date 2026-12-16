@@ -1,5 +1,5 @@
 /**
- * 角色版本历史 (Part 24f). Shapes shared by the server and the admin page. A version is an immutable snapshot of a published
+ * 角色版本历史. Shapes shared by the server and the admin page. A version is an immutable snapshot of a published
  * profile; nothing here carries an email, an id of a person or any player content.
  */
 import { upgradeWelcomes } from './web-welcomes.ts';
@@ -76,13 +76,13 @@ const GROUPS: readonly [string, (p: ProfileLike) => unknown][] = [
     ],
   ],
   ['主色', (p) => [p.presentation.color ?? null, p.presentation.palette ?? null]],
-  // Part 24k-2: an old single welcome and the one-line list that upgrades from it are the same.
+  // an old single welcome and the one-line list that upgrades from it are the same.
   ['欢迎词', (p) => upgradeWelcomes(p.presentation)],
   ['人设', (p) => [p.template.persona, p.template.seed === true]],
   ['设定', (p) => p.template.authorCanon ?? null],
   ['声音', (p) => p.template.voice ?? null],
 ];
-/** The names of the groups in which two profiles differ (the version number itself never counts). Part 24b-7 reads it for 草稿记录. */
+/** The names of the groups in which two profiles differ (the version number itself never counts). Used for 草稿记录. */
 export const changedGroups = (before: ProfileLike, after: ProfileLike): string[] =>
   GROUPS.filter(([, part]) => stable(part(before)) !== stable(part(after))).map(([name]) => name);
 /** One line for the history list. The version number itself never counts as a change. */

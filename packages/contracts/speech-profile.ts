@@ -1,5 +1,5 @@
 /**
- * Part 37b: 说话档案. Pure, shared by the console and the writer. NOTHING here is stored anywhere of its own: the 核心卡 and the 说话样本
+ * 说话档案. Pure, shared by the console and the writer. NOTHING here is stored anywhere of its own: the 核心卡 and the 说话样本
  * live in the character draft's `authorCanon.settings` (a free JSON record, no schema change), and a draft reaches players only
  * through 发布 (正式版本), exactly as before.
  *
@@ -60,7 +60,7 @@ const fail = (code: string): never => {
 
 import { DAILY_LIFE_KEY, DAY_PARTS, DAY_PART_MAX, type DayPart } from './cocreation-day.ts';
 
-/** Admin sentences (docs/ADMIN_COPY.md, Part 37b). */
+/** Admin sentences (docs/ADMIN_COPY.md). */
 export const SPEECH_PROFILE_ERROR_TEXT: Record<string, string> = {
   PROFILE_TEXT_REQUIRED: '请先写下要加入的内容。',
   PROFILE_CARD_TOO_LONG: `这一栏最多 ${CORE_FIELD_MAX} 字，请先精简现有内容。`,
@@ -70,7 +70,7 @@ export const SPEECH_PROFILE_ERROR_TEXT: Record<string, string> = {
   PROFILE_FIELD_SHAPE_UNSUPPORTED:
     '这个字段现有的结构既不是文字也不是列表，无法自动改写。请在角色工作台的其他分区手动编辑。',
   PROFILE_SAMPLE_MISSING: '这条样本已经不在草稿里了，请刷新后再试。',
-  // Part 47: 一天的安排.
+  // 一天的安排.
   PROFILE_DAILY_TOO_LONG: '这一栏太长了，请先精简（早上到深夜每栏最多 300 字，一整天的故事最多 800 字）。',
   PROFILE_DAILY_SHAPE_UNSUPPORTED: '一天的安排现有的结构无法自动改写。请在角色工作台的其他分区手动编辑。',
 };

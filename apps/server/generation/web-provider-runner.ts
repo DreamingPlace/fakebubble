@@ -890,6 +890,11 @@ export class WebProviderRunner {
     for (const key of settled) await this.budget?.settleAttempt(this.store, key);
     return settled.length;
   }
+  /** Settles in the shared budget, at the zero charge already recorded, voice attempts released by a decision to publish as text. */
+  async settleReleased(keys: { operationId: string; phase: string; ordinal: number }[]) {
+    await this.whenReady();
+    for (const key of keys) await this.budget?.settleAttempt(this.store, key);
+  }
   /** Publish the already-reviewed text candidate as text bubbles. No new text is generated and no provider is called. */
   async publishTextFallback(coordinator: WebCoordinatorLease, operationId: string) {
     await this.whenReady();

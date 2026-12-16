@@ -27,6 +27,7 @@ import { requireWebContent, webCloudContentExpired } from '../admission/web-rete
 import type { WebStageClaim } from '../admission/web-stage-queue.ts';
 import { noteUnknownCode } from '../admin/web-unknown-calls.ts';
 import { WebDispatchLedger } from '../budget/web-dispatch-ledger.ts';
+import { recordReplyEnd, type ReplyEndCause } from '../budget/web-reply-ends.ts';
 import { requireWebRuntime, type WebRuntimeStore as WebStore } from '../platform/web-store-contract.ts';
 import { requireCurrentInputSnapshot } from './web-input-snapshot.ts';
 import { checkWebV7SceneAtDispatch, framePinsMatch } from './web-v7-request.ts';
@@ -1064,6 +1065,47 @@ export class WebProviderOffline {
       .map((row) => row.id);
   }
   /**
+   * Zero-charge settlement of every voice attempt of this operation that a provider rejected before running it and that is still held
+   * (the reservation was kept for a retry that will not happen now). Returns the settled attempts so the caller can settle the shared
+   * budget for exactly those.
+   */
+  private releaseRejectedSpeech(
+    op: {
+      principal_id: string;
+      world_id: string;
+      conversation_id: string;
+      character_id: string;
+      input_message_id: string;
+    },
+    operationId: string,
+    released: string,
+  ) {
+    const scope: Scope = {
+      principalId: op.principal_id,
+      playerId: this.store.get<{ player_id: string }>(
+        'SELECT player_id FROM web_principals WHERE id=? AND world_id=?',
+        op.principal_id,
+        op.world_id,
+      )!.player_id,
+      worldId: op.world_id,
+      conversationId: op.conversation_id,
+      characterId: op.character_id,
+      inputMessageId: op.input_message_id,
+    };
+    const settled: Key[] = [];
+    for (const attempt of this.store.all<Attempt>(
+      `SELECT a.* FROM web_provider_attempts a JOIN web_attempt_rejections r
+        ON r.operation_id=a.operation_id AND r.phase=a.phase AND r.ordinal=a.ordinal
+      WHERE a.operation_id=? AND a.phase='speech' AND a.state='not_sent'`,
+      operationId,
+    )) {
+      const key = { operationId, phase: 'speech' as const, ordinal: attempt.ordinal };
+      this.settleRejectedInTransaction(key, scope, { rateLimited: true, released });
+      settled.push(key);
+    }
+    return settled;
+  }
+  /**
    * No audio slot freed up in time: decide the text fallback and release every attempt this operation still
    * holds for the unused audio stage (an attempt a provider rejected earlier) by zero-charge settlement.
    * Returns the settled attempts so the caller can settle the shared budget for exactly those.
@@ -1107,29 +1149,7 @@ export class WebProviderOffline {
         !this.store.get(`SELECT 1 FROM web_operations o WHERE o.id=? AND ${audioStartedSql('o')}`, operationId),
         'WEB_FALLBACK_NOT_DUE',
       );
-      const scope: Scope = {
-        principalId: op.principal_id,
-        playerId: this.store.get<{ player_id: string }>(
-          'SELECT player_id FROM web_principals WHERE id=? AND world_id=?',
-          op.principal_id,
-          op.world_id,
-        )!.player_id,
-        worldId: op.world_id,
-        conversationId: op.conversation_id,
-        characterId: op.character_id,
-        inputMessageId: op.input_message_id,
-      };
-      const settled: Key[] = [];
-      for (const attempt of this.store.all<Attempt>(
-        `SELECT a.* FROM web_provider_attempts a JOIN web_attempt_rejections r
-          ON r.operation_id=a.operation_id AND r.phase=a.phase AND r.ordinal=a.ordinal
-        WHERE a.operation_id=? AND a.phase='speech' AND a.state='not_sent'`,
-        operationId,
-      )) {
-        const key = { operationId, phase: 'speech' as const, ordinal: attempt.ordinal };
-        this.settleRejectedInTransaction(key, scope, { rateLimited: true, released: 'audio_wait_fallback' });
-        settled.push(key);
-      }
+      const settled = this.releaseRejectedSpeech(op, operationId, 'audio_wait_fallback');
       ensure(
         this.store.run(
           `UPDATE web_operations SET stage_version=stage_version+1,audio_wait_used_ms=?,audio_wait_started_at=NULL
@@ -1142,6 +1162,79 @@ export class WebProviderOffline {
       );
       requestFallback(this.store, operationId, 'audio_wait', now, waited);
       recordAudioProgress(this.store, operationId, now);
+      return settled;
+    });
+  }
+  /**
+   * The voice claim of this reply failed in a way that will not mend by itself (a refusal about the reply, or the same fault at several
+   * passes in a row): publish the reviewed text as text only. It is the decision `beginWaitFallback` and `exhaustAudioToFallback` make
+   * for a voice that waited too long or was rate-limited, without their reason: the text publication that follows (`claimTextFallback`,
+   * origin text_fallback) is the same. The reason column only holds the two existing values, so the decision is recorded as
+   * `audio_wait` (no voice slot was ever used for it); what really happened is in the reply's end record (web_reply_ends).
+   *
+   * A voice segment that was already paid for is discarded with the text publication, as for a rate-limited voice, and counted. Does
+   * nothing (throws) when the text cannot be published as text from here: no reviewed text, a call that is not known (UNKNOWN or
+   * still sent: its reservation stays held, never released here), a decision already taken, or a reply that is not waiting for voice.
+   * Returns the attempts it settled at zero so the caller can settle the shared budget for exactly those.
+   */
+  beginVoiceClaimFallback(operationId: string, end: ReplyEndCause) {
+    this.check();
+    ensure(this.supportsRateLimitRetry(), 'WEB_PROVIDER_MIGRATION_REQUIRED');
+    return this.store.transaction(() => {
+      const now = this.now();
+      const op = this.store.get<{
+        principal_id: string;
+        world_id: string;
+        conversation_id: string;
+        character_id: string;
+        input_message_id: string;
+        status: string;
+        stage_version: number;
+        audio_wait_used_ms: number | null;
+        audio_wait_started_at: number | null;
+      }>(
+        `SELECT * FROM web_operations WHERE id=? AND status IN ('text_ready','audio_pending')
+        AND quota_state='reserved' AND deadline_at>? AND audio_wait_started_at IS NOT NULL`,
+        operationId,
+        now,
+      );
+      ensure(op && op.audio_wait_used_ms !== null && op.audio_wait_started_at !== null, 'WEB_FALLBACK_NOT_DUE');
+      ensure(
+        !this.store.get(
+          'SELECT 1 FROM web_operation_metrics WHERE operation_id=? AND fallback_reason IS NOT NULL',
+          operationId,
+        ) && this.store.get('SELECT 1 FROM web_provider_candidates WHERE operation_id=?', operationId),
+        'WEB_FALLBACK_NOT_DUE',
+      );
+      const settled = this.releaseRejectedSpeech(op, operationId, 'voice_claim_fault');
+      // What is left must all be known, as the text publication requires: a call that is UNKNOWN or still sent keeps its reservation and
+      // stops this (the transaction, the release above included, is rolled back).
+      ensure(
+        !this.store.get(
+          "SELECT 1 FROM web_external_attempts WHERE operation_id=? AND dispatch_state!='known'",
+          operationId,
+        ),
+        'WEB_FALLBACK_NOT_DUE',
+      );
+      const waited = op.audio_wait_used_ms + now - op.audio_wait_started_at;
+      ensure(
+        this.store.run(
+          `UPDATE web_operations SET stage_version=stage_version+1,audio_wait_used_ms=?,audio_wait_started_at=NULL
+          WHERE id=? AND stage_version=? AND status IN ('text_ready','audio_pending') AND quota_state='reserved'`,
+          waited,
+          operationId,
+          op.stage_version,
+        ).changes === 1,
+        'WEB_STAGE_STALE',
+      );
+      // Segments finished before this one were paid for and are discarded by the text publication: count them.
+      const paid = this.store.get<{ n: number }>(
+        "SELECT count(*) n FROM web_provider_voice_segments WHERE operation_id=? AND state='complete'",
+        operationId,
+      )!.n;
+      requestFallback(this.store, operationId, 'audio_wait', now, waited, paid);
+      recordAudioProgress(this.store, operationId, now);
+      recordReplyEnd(this.store, { operationId, now, from: op.status, cause: end });
       return settled;
     });
   }

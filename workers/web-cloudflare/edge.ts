@@ -22,7 +22,7 @@ export interface WebEdgeEnvironment {
   BUSINESS_OBJECT_ID: string;
   ASSET_MANIFEST_SHA256: string;
   ASSETS: AssetBinding;
-  /** Part 17 switches, each off unless the string 'true'. TURNSTILE_ENABLED widens the CSP for Turnstile only. */
+  /** switches, each off unless the string 'true'. TURNSTILE_ENABLED widens the CSP for Turnstile only. */
   TURNSTILE_ENABLED?: string;
   LEGAL_PAGES_ENABLED?: string;
   BUSINESS: { idFromString(id: string): unknown; get(id: unknown): WebBusinessEndpoint };
@@ -35,7 +35,7 @@ const headers = {
   'referrer-policy': 'no-referrer',
   'strict-transport-security': 'max-age=31536000',
 };
-/** Part 48: hashed, immutable build files, exactly the paths the player build content-addresses (see playerAssetCacheControl). */
+/** hashed, immutable build files, exactly the paths the player build content-addresses (see playerAssetCacheControl). */
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const hashedAsset =
   /^\/assets\/(?:[A-Za-z0-9_-]+-[A-Z0-9]{8}\.js|static-[a-f0-9]{64}\.(?:css|svg|png|jpe?g|webp|woff2))$/;
@@ -92,7 +92,7 @@ export default {
         'NOT_FOUND',
       );
       if (url.pathname.startsWith(api)) {
-        // Part 31 (25e): a character's picture is public and content-addressed. It is fetched without the visitor's cookies and the edge
+        // a character's picture is public and content-addressed. It is fetched without the visitor's cookies and the edge
         // itself (never the business object's header) lets exactly this verified shape be cached.
         const picture =
           request.method === 'GET' && /^\/api\/web\/provider\/public-image\/[a-f0-9]{64}$/.test(url.pathname);
@@ -110,7 +110,7 @@ export default {
             key.startsWith('cf-')
           )
             clean.delete(key);
-        // Part 48: the public catalog (the home cards before any session) is read without the visitor's cookies, like a picture:
+        // the public catalog (the home cards before any session) is read without the visitor's cookies, like a picture:
         // nothing downstream can read a session from it, and the business object sets none.
         const catalog = request.method === 'GET' && url.pathname === `${api}catalog`;
         if (picture || catalog) clean.delete('cookie');
@@ -129,7 +129,7 @@ export default {
         ensure(!url.pathname.startsWith('/api'), 'NOT_FOUND');
         ensure(request.method === 'GET' || request.method === 'HEAD', 'NOT_FOUND');
         if (SHARE_PAGE.test(url.pathname)) {
-          // Part 45: a share link's page is the player's own index (the page reads the token from its address). Nothing is read or
+          // a share link's page is the player's own index (the page reads the token from its address). Nothing is read or
           // stored here; there is no mode redirect, so the link stays exactly as it was shared.
           ensure(!url.search, 'NOT_FOUND');
           response = await staticAsset(new Request(new URL('/', url.origin), request), env);
@@ -140,14 +140,13 @@ export default {
             modes.length <= 1 && (!modes.length || ['provider', 'provider-admin'].includes(modes[0]!)),
             'NOT_FOUND',
           );
-          // Part 48: the bare address serves the player at once (it used to answer a 302 to ?mode=provider, one more round trip on a
-          // phone before anything could paint). The page treats "no mode" as the player; ?mode=provider and ?mode=provider-admin
+          // Serve the player directly to avoid a redirect before first paint. The page treats "no mode" as the player; ?mode=provider and ?mode=provider-admin
           // are unchanged.
           response = await staticAsset(request, env);
           assetCache = response.headers.get('cache-control');
         } else {
           ensure(!url.search, 'NOT_FOUND');
-          // Part 48: a hashed, immutable build file is kept in the edge's Cache API. Why this is safe: the path names the content
+          // a hashed, immutable build file is kept in the edge's Cache API. Why this is safe: the path names the content
           // (a SHA-256 in the file name, or esbuild's content hash), the response comes from the manifest-verified reader (its bytes were
           // hashed against the signed manifest before they got here), the key also carries the manifest digest and the Turnstile switch
           // (the only things that change a build file's headers), and nothing here is per visitor: no cookie, no query, no API, no

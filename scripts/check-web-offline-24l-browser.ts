@@ -6,7 +6,7 @@ import { resolve, join } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
- * Part 24l in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts (15 characters): the workbench rail in three
+ * Checks in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts (15 characters): the workbench rail in three
  * groups with counts, a drag reorder that survives a reload and differs between two administrators, 下线 with its confirm and then
  * 重新上线, and the 发布 tab as a non-owner sees it (the state, no buttons). At 1440×900 and 1280×800.
  *
@@ -72,7 +72,7 @@ try {
         errors.push(`console: ${message.text()}`);
     });
     page.on('response', (response: { status: () => number; url: () => string }) => {
-      // Part 31b (named exception): the 预演 tab's second half estimates when a character opens; the synthetic c04..c15 are written straight
+      // the 预演 tab's second half estimates when a character opens; the synthetic c04..c15 are written straight
       // into the catalog with hashes the preview does not accept, so for them that one estimate is refused (409) - nothing else is let through.
       if (response.status() === 409 && response.url().endsWith('/admin/rehearsal/estimate')) return;
       if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
@@ -85,14 +85,14 @@ try {
     await page.goto(`${f.origin}/?mode=provider-admin#/${route}`);
     await page.locator('.wb-roster .admin-pick-row').first().waitFor({ timeout: 20_000 });
     await page.waitForTimeout(700);
-    // Part 59 (named exception): the rail lists live characters only until 「显示未上线」 is on; this script is about the other groups.
+    // the rail lists live characters only until 「显示未上线」 is on; this script is about the other groups.
     if (showAll && (await page.locator('.admin-pick-toggle[aria-pressed="false"]').count())) {
       await page.locator('.admin-pick-toggle').click();
       await page.waitForTimeout(300);
     }
     return page;
   };
-  /** Part 59 (named exception): 「显示未上线」 on, for the sections about the draft / offline groups. */
+  /** 「显示未上线」 on, for the sections about the draft / offline groups. */
   const showOffline = async (page: Page) => {
     if (await page.locator('.admin-pick-toggle[aria-pressed="false"]').count()) {
       await page.locator('.admin-pick-toggle').click();
@@ -162,7 +162,7 @@ try {
   }
 
   // =============== 2. drag reorder: motion, saved, survives a reload, differs between two admins ===============
-  // Part 59: the drag runs with 「显示未上线」 ON (`open` turns it on): the live order is dragged and saved, offline rows are listed but not draggable.
+  // the drag runs with 「显示未上线」 ON (`open` turns it on): the live order is dragged and saved, offline rows are listed but not draggable.
   const owner = await open(f.context, 'characters/jojo', 1440, 900, true);
   const before = await idsIn(owner, 'live');
   await expand(owner);
@@ -269,7 +269,7 @@ try {
     await tab(owner, '发布').click();
     await owner.waitForTimeout(500);
     const avail = owner.locator('.wb-avail');
-    assert.match(((await avail.innerText()) as string).replace(/\s+/g, ' '), /正式 v\d+ 在线 下线/); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「现行 v」
+    assert.match(((await avail.innerText()) as string).replace(/\s+/g, ' '), /正式 v\d+ 在线 下线/);
     await snap(owner, `05-publish-tab-owner-${width}`);
     await avail.getByRole('button', { name: '下线' }).click();
     const confirm = owner.locator('.wb-avail-confirm .ic');
@@ -280,7 +280,7 @@ try {
       false,
       'the original button steps aside: one 下线 only',
     );
-    // Named exception (Part 24b-7b): the rail's group headings are buttons now (a fold, with a chevron), so the one called 已下线 contains
+    // the rail's group headings are buttons (a fold, with a chevron), so the one called 已下线 contains
     // the text 下线; the match is exact, which is what the sentence always meant (the confirm's own button).
     assert.equal(
       await owner.getByRole('button', { name: '下线', exact: true }).count(),
@@ -344,7 +344,7 @@ try {
     await tab(page, '发布').click();
     await page.waitForTimeout(500);
     const text = ((await page.locator('.wb-avail').innerText()) as string).replace(/\s+/g, ' ').trim();
-    assert.match(text, /^正式 v\d+ 在线$/); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「现行 v」
+    assert.match(text, /^正式 v\d+ 在线$/);
     assert.equal(await page.getByRole('button', { name: /^(下线|重新上线)$/ }).count(), 0, 'no 下线 / 重新上线 button');
     await snap(page, `10-publish-tab-non-owner-${width}`);
     // the server refuses it too
@@ -362,7 +362,7 @@ try {
   await offlinePage.waitForTimeout(500);
   assert.match(
     ((await offlinePage.locator('.wb-avail').innerText()) as string).replace(/\s+/g, ' '),
-    /^正式 v\d+ 已下线$/, // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「现行 v」
+    /^正式 v\d+ 已下线$/,
   );
   await snap(offlinePage, '11-publish-tab-non-owner-offline');
 } catch (error) {

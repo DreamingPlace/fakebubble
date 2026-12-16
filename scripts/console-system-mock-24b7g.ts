@@ -1,5 +1,5 @@
 /**
- * Part 24b-7f round 3: the data the offline fixture cannot produce for 系统状态, so its tables can be measured with real rows: fourteen days
+ * the data the offline fixture cannot produce for 系统状态, so its tables can be measured with real rows: fourteen days
  * of 技术指标, a cleanup failure, three 未确认的调用 (one with a long error code), seven days of 回复结束 and a 失败回复诊断 of two
  * conversations. Applied by intercepting the reads; nothing is
  * stored and nothing reaches a provider. `page` is a Playwright page.

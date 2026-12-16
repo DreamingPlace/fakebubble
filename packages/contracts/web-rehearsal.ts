@@ -5,21 +5,21 @@ import { BYOK_PROVIDER_IDS } from './text-route.ts';
 import type { ByokProviderId } from './text-route.ts';
 
 /**
- * Part 35: 多轮预演. A run is a SCRIPT, an ordered list of player turns (6-20) against ONE character, run on one or more draft
+ * 多轮预演. A run is a SCRIPT, an ordered list of player turns (6-20) against ONE character, run on one or more draft
  * models side by side. Everything here is admin-only synthetic data: no player id, no content of a player.
  *
  * One player message per turn: the reply pipeline answers exactly one input message per operation
- * (`requiredMessageIds` is one id, checked at dispatch in web-v7-request.ts), and Part 36 owns changing that. So there is no
+ * (`requiredMessageIds` is one id, checked at dispatch in web-v7-request.ts). So there is no
  * 连发 set and a turn is one message.
  */
 export const REHEARSAL_TURNS_MIN = 6;
 export const REHEARSAL_TURNS_MAX = 20;
 /**
- * Part 37a-2: the built-in 开场 script starts from one of the character's welcome lines (with its 情境) and has 5 player follow-ups,
+ * the built-in 开场 script starts from one of the character's welcome lines (with its 情境) and has 5 player follow-ups,
  * so it is the one script allowed below REHEARSAL_TURNS_MIN. A script of your own still needs 6.
  */
 export const REHEARSAL_OPENING_TURNS = 5;
-/** Part 37b: a 档案 situation script is four turns (one situation, a few lines), the second script allowed below REHEARSAL_TURNS_MIN. */
+/** a 档案 situation script is four turns (one situation, a few lines), the second script allowed below REHEARSAL_TURNS_MIN. */
 export const REHEARSAL_PROFILE_TURNS = 4;
 export const rehearsalTurnsMin = (set?: string) =>
   set === 'opening'
@@ -55,14 +55,14 @@ export const REHEARSAL_MODEL_LABELS: Readonly<Record<RehearsalModelId, string>> 
 });
 
 /**
- * Part 37a: a COLUMN is (model, writer): `deepseek` is DeepSeek·旧 (the v7 writer, the key every earlier run stored) and `deepseek-v8` is
+ * a COLUMN is (model, writer): `deepseek` is DeepSeek·旧 (the v7 writer, the key every earlier run stored) and `deepseek-v8` is
  * DeepSeek·新 (the v8 writer). The `models` of an estimate, a start and a stored run are column keys. A rehearsal never reads the live
  * 回复写法 switch: it runs what its columns say.
  */
 export const REHEARSAL_WRITER_LABELS: Readonly<Record<WriterLine, string>> = Object.freeze({ v7: '旧', v8: '新' });
-/** Part 37b: the third column of a model, 新+档案 (the v8 writer plus the character's own 核心卡 and examples). Preview only for now. */
+/** the third column of a model, 新+档案 (the v8 writer plus the character's own 核心卡 and examples). Preview only for now. */
 export const REHEARSAL_PROFILE_LABEL = '新+档案';
-/** Part 37c-1: the fourth column, 新+档案+梗 (新+档案 plus the matched internet-meme meanings and the selected cast context). */
+/** the fourth column, 新+档案+梗 (新+档案 plus the matched internet-meme meanings and the selected cast context). */
 export const REHEARSAL_MEMES_LABEL = '新+档案+梗';
 /** The most columns one rehearsal runs: the owner-paid models' columns plus the model choices of the test keys. */
 export const REHEARSAL_COLUMNS_MAX = 32;
@@ -138,7 +138,7 @@ export const rehearsalColumnLabel = (key: string) => {
 };
 
 /**
- * Part 37b: eight more built-in sets, one per 说话档案 situation (`profile-<tag>`), each a few player turns in a young, casual,
+ * eight more built-in sets, one per 说话档案 situation (`profile-<tag>`), each a few player turns in a young, casual,
  * trend-aware voice. They run like any set, so the 37a-3 counts work on them.
  */
 export const REHEARSAL_PROFILE_SETS = [
@@ -153,14 +153,14 @@ export const REHEARSAL_PROFILE_SETS = [
 ] as const;
 export type RehearsalProfileSet = (typeof REHEARSAL_PROFILE_SETS)[number];
 /**
- * Part 37c-1: four more built-in sets of players using 2022+ internet memes in casual chat (six turns each, so they need no exception
+ * four more built-in sets of players using 2022+ internet memes in casual chat (six turns each, so they need no exception
  * to the six-turn minimum). Every turn holds at least one entry of the shipped dictionary; a test holds that, and the run page shows
  * how many memes each column was given the meaning of.
  */
 export const REHEARSAL_NET_SETS = ['net-daily', 'net-work', 'net-trip', 'net-feelings'] as const;
 export type RehearsalNetSet = (typeof REHEARSAL_NET_SETS)[number];
 /**
- * Part 61b: the four v8 scripts (the owner reads the replies by ear; no model judges them). Each is one conversation of at most
+ * the four v8 scripts (the owner reads the replies by ear; no model judges them). Each is one conversation of at most
  * REHEARSAL_TURNS_MAX turns with one 「嗨，在吗」 at its start. The turns hold {别名} / {饰演} / {黑称}: the run puts in the character's
  * own name of that kind (from the cast draft and the profile settings), or, when she has none, a stand-in (小可爱 / 那个角色 / 小废物),
  * so she is then called a name that is not hers.
@@ -172,7 +172,7 @@ export type RehearsalNetSet = (typeof REHEARSAL_NET_SETS)[number];
  */
 export const REHEARSAL_V8_SETS = ['v8-names', 'v8-insult', 'v8-tone', 'v8-mixed'] as const;
 /**
- * Sets that left the rail (their runs duplicated another set; Part 61 and 61b). They cannot be started any more, but their labels
+ * Sets that left the rail (their runs duplicated another set). They cannot be started any more, but their labels
  * stay, so a name that mentions one is still readable. A stored run keeps its own script name and turns, so an old run opens as it
  * always did.
  */
@@ -185,7 +185,6 @@ export const REHEARSAL_RETIRED_SETS = [
   'rules-51-small-bus',
   'rules-51-small-coffee',
   'rules-51-small-day',
-  // Part 61b: the nine v8 sets of Part 61 became four.
   'rules-51',
   'rules-51-names',
   'rules-51-insult-ab',
@@ -316,14 +315,14 @@ export interface RehearsalStartInput {
   /** The saved draft this run is frozen on; absent when there is none (then `liveVersion` says which published version runs). */
   draftRevision?: number;
   profileHash?: string;
-  /** Part 31b: with no draft, the live published version (the run records it). */
+  /** with no draft, the live published version (the run records it). */
   liveVersion?: number;
   source: RehearsalSource;
   /** Column keys (see rehearsalColumnKey). */
   models: string[];
   /** 带关系与故事. */
   withCast: boolean;
-  /** Part 37a-3: also judge how each column talks (自己的事, 起话题, 情绪), one more judge call per column. Absent = no. */
+  /** also judge how each column talks (自己的事, 起话题, 情绪), one more judge call per column. Absent = no. */
   style?: boolean;
   acknowledgeMicros: number;
 }
@@ -335,7 +334,7 @@ export interface RehearsalCell {
   bubbles: string[] | null;
   /** The reply covers the turn's message and defers nothing. null for a 新 column (it does not track that). */
   answered: boolean | null;
-  /** Part 58: the hidden plan of a 新 reply (what she read, her purpose), for the owner only. null = none. */
+  /** the hidden plan of a 新 reply (what she read, her purpose), for the owner only. null = none. */
   plan: { read: string; aim: string; aims: string[] } | null;
 }
 export interface RehearsalTurn {
@@ -354,17 +353,17 @@ export interface RehearsalCounts {
   avgBubbles: number | null;
   customerService: number;
   repeated: number;
-  /** Part 58: replies with a dismissive 行-family opener (行 / 行吧 / 行行行 / 行了行了 / 好吧好吧 / 随你 / 得了), counted by code. */
+  /** replies with a dismissive 行-family opener (行 / 行吧 / 行行行 / 行了行了 / 好吧好吧 / 随你 / 得了), counted by code. */
   fillers: number;
-  /** Part 58: how many replies of a 新 column aimed at each purpose (a reply that names two counts for both); {} for 旧. */
+  /** how many replies of a 新 column aimed at each purpose (a reply that names two counts for both); {} for 旧. */
   aims: Record<string, number>;
   unconfirmed: number;
   failed: number;
-  /** Part 40: the codes of the cells that did not produce a reply (failed, unconfirmed, not sent), each with how many cells carry it. */
+  /** the codes of the cells that did not produce a reply (failed, unconfirmed, not sent), each with how many cells carry it. */
   codes: Record<string, number>;
 }
 /**
- * Part 37a-3: what the judge read from the replies of one column, as counts of its replies. null = not judged. `state` says why:
+ * what the judge read from the replies of one column, as counts of its replies. null = not judged. `state` says why:
  * `none` (this run did not ask for it), or where the one judge call of the column stands.
  */
 export interface RehearsalStyle {
@@ -390,7 +389,7 @@ export interface RehearsalMemeRow {
   kind: 'meme' | 'story';
   /** false: the hint phrasings could not be written (the item was left out). */
   played: boolean;
-  /** Part 31b: the two hint phrasings the judge wrote and the look-alike sentence, so the owner can see which one missed. null = not written. */
+  /** the two hint phrasings the judge wrote and the look-alike sentence, so the owner can see which one missed. null = not written. */
   hints: [string | null, string | null];
   lookAlike: string | null;
   models: Record<string, RehearsalMemeCell>;
@@ -406,11 +405,11 @@ export interface RehearsalRunInfo {
   status: 'running' | 'done' | 'failed';
   estimatedMicros: number;
   chargedMicros: number;
-  /** Part 31b: the published version the run used when there was no draft; null for a run on a saved draft. */
+  /** the published version the run used when there was no draft; null for a run on a saved draft. */
   liveVersion: number | null;
 }
 /**
- * Part 37c-1 (a 新+档案+梗 column only): what the dictionary did in this run, by code from the script and the frozen settings, so it
+ * (a 新+档案+梗 column only): what the dictionary did in this run, by code from the script and the frozen settings, so it
  * is the same on every read: `matched` entries found in the player's messages (before the per-reply cap), `given` meanings that went
  * into a prompt (at most 3 a reply), and how many of those were 会用 / 只懂 / 不碰 for this character.
  */

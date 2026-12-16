@@ -3,7 +3,7 @@ import { loadPlaywright } from './console-fixture-24b6.ts';
 import { cspWatch } from './csp-watch.ts';
 
 /**
- * Part 62c: the CSP listener (scripts/csp-watch.ts) itself, in WebKit and Chromium, on small pages served with the site's CSP
+ * the CSP listener (scripts/csp-watch.ts) itself, in WebKit and Chromium, on small pages served with the site's CSP
  * (style-src 'self'; no inline style allowed):
  *   - a page with ONLY <select>s and no script: must PASS in WebKit (its refusals are WebKit's own), and in Chromium (it has none);
  *   - a page with a real <style> element: must FAIL (WebKit and Chromium) and name the element;

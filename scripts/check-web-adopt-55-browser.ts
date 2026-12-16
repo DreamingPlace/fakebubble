@@ -6,7 +6,7 @@ import { startConsoleFixture, NOW as FIXTURE_NOW } from './console-fixture-24b6.
 import { quietWait, watchRequests } from './console-quiet.ts';
 
 /**
- * Part 55 in a REAL browser, on the synthetic site of console-fixture-24b6.ts (nothing leaves the machine), at 1440×900 and 1280×800:
+ * Checks in a REAL browser, on the synthetic site of console-fixture-24b6.ts (nothing leaves the machine), at 1440×900 and 1280×800:
  * 共创收件箱 opens on 新; every answer has 采纳; adopting writes into the character's 草稿 on the SERVER at its current revision (no
  * revision is sent), the card leaves 新 with a short motion and the next one opens; adopting several in a row, then 采纳所选 for the
  * rest (three characters and relation notes, a publish in between) gives no conflict and every answer is in a 草稿; a full 说话风格

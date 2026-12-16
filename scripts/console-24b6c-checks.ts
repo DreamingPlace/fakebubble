@@ -8,7 +8,7 @@ import {
 } from '../packages/contracts/web-admin-permissions.ts';
 
 /**
- * Part 24b-6c: what the permission options of 管理员与权限 and the one-column 预演 guard, in a REAL browser, on the synthetic site of
+ * what the permission options of 管理员与权限 and the one-column 预演 guard, in a REAL browser, on the synthetic site of
  * console-fixture-24b6.ts started WITH its offline provider (nothing leaves the machine; a call is a scripted answer after a short wait), at the
  * three window sizes the owner looks at. `check()` collects a problem; nothing stops at the first.
  *   A. adding an administrator: the same grouped grid an open administrator has, under the name; the presets only TICK it (a click replaces the
@@ -298,7 +298,7 @@ export async function run24b6cChecks(ctx: Ctx) {
     await sideways(`预演 ${at} (empty)`);
     // The settings are one summary line.
     const summary = ((await page.locator('.pw-summary').innerText()) as string).replace(/\s+/g, ' ');
-    // Part 35 (named exception): the settings line no longer starts with the 关系 (relationship) part; it reads from the time on.
+    // The settings line starts with the time.
     check(/^真实时间/.test(summary), `预演 ${at}: the settings line says "${summary}"`);
     check(
       (await page.locator('.pw-summary').getAttribute('aria-expanded')) === 'false',

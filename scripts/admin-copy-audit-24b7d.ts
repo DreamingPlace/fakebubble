@@ -1,5 +1,5 @@
 /**
- * Part 24b-7d: the copy audit that runs INSIDE the page (a string for page.evaluate, so no build step). It walks what is visible in
+ * the copy audit that runs INSIDE the page (a string for page.evaluate, so no build step). It walks what is visible in
  * the admin console and reports, by rule:
  *   codes     visible text that is an error-code pattern (^[A-Z][A-Z0-9_]{3,}$), e.g. WEB_SYSTEM_SOURCES_UNAVAILABLE, UNKNOWN
  *   english   a visible English word outside the allowlist (ALLOWED)
@@ -8,7 +8,7 @@
  *   units     the unit 「µ$」 in visible text
  *   terms     (round 2) a word the glossary retired: 修订, 服务器草稿, 现行, 人物 (人物 stays on 关系与故事, the story's word) or 「ID」 as a label
  *   numbers   (round 2) a count of 1 000 or more shown without its thousands separator (ids, codes, dates and years are not counts)
- *   sentences (Part 24b-7f) the standing rule of docs/ADMIN_COPY.md: NO EXPLANATORY TEXT on an admin page except beside an irreversible
+ *   sentences the standing rule of docs/ADMIN_COPY.md: NO EXPLANATORY TEXT on an admin page except beside an irreversible
  *             operation. Any visible sentence (a clause mark 。；，！？ in 8+ characters) or hint / note element outside KEEP fails.
  *             KEEP is the allowlist, each entry named and justified below: labels, buttons, errors and statuses, empty states, table
  *             values, data an administrator or player wrote, and the irreversible-action contexts (delete, publish, permanent deletion,

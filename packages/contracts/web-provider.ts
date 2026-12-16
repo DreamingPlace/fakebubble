@@ -1,7 +1,7 @@
 import type { WebAudioStatus, WebErrorCode, WebOperationStatus, WebTheme } from './web-v1.ts';
 import type { PlayerModelId, PlayerPlan } from './player-models.ts';
 
-/** Part 29 H (audit F-02 step 1): the size of the card ring, named once. Raising it is a separate, ordered change (see the audit). */
+/** (audit F-02 step 1): the size of the card ring, named once. Raising it is a separate, ordered change (see the audit). */
 export const CATALOG_MAX = 15;
 
 /** Separate provider-web protocol. Synthetic local-1/2/3 wire objects are not assignable. */
@@ -29,9 +29,9 @@ export interface WebProviderCharacter {
   theme: WebTheme | null;
   /** The character's published main colour ('#RRGGBB'), or null: the player page then keeps its built-in palette. */
   mainColor: string | null;
-  /** Part 24k-2: the template's colours in order (one 'main', then accents), hex and role only; null/absent = only `mainColor`. */
+  /** the template's colours in order (one 'main', then accents), hex and role only; null/absent = only `mainColor`. */
   palette?: { hex: string; role: 'main' | 'accent' }[] | null;
-  /** Part 24k-2: 'YYYY-MM-DD' (the card's No. is its month + day); null/absent = the number shown before. */
+  /** 'YYYY-MM-DD' (the card's No. is its month + day); null/absent = the number shown before. */
   birthDate?: string | null;
   availability:
     | { state: 'available'; personaVersion: number }
@@ -51,7 +51,7 @@ export type WebProviderAccess = {
   worldId: string;
   revision: number;
   lockedCharacterId: WebProviderCharacterId | null;
-  /** Part 26a: present only for an unregistered guest while GUEST_ONE_CHARACTER_ENABLED is on: the characters it may chat with ([] = none chosen yet). */
+  /** present only for an unregistered guest while GUEST_ONE_CHARACTER_ENABLED is on: the characters it may chat with ([] = none chosen yet). */
   lockedCharacterIds?: WebProviderCharacterId[];
   remainingReplies: number;
   reservedReplies: number;
@@ -115,17 +115,17 @@ export interface WebProviderMessage {
   /** Present only when the voice reply was delivered as text because voice was unavailable or busy. */
   deliveryFallback?: 'text';
   /**
-   * Part 21b/21f: present only when a backup model wrote this reply instead of the chosen one; both are player-model ids
+   * present only when a backup model wrote this reply instead of the chosen one; both are player-model ids
    * (the page shows "{chosen} 繁忙，由 {actual} 回复"). Normal replies carry nothing.
    */
   viaBackup?: {
     chosen: PlayerModelId;
-    actual: PlayerModelId /** The cheaper of the two at the operation's own price version (Part 21g). */;
+    actual: PlayerModelId /** The cheaper of the two at the operation's own price version. */;
     billed?: PlayerModelId;
   };
-  /** Part 36: the message this player's bubble quotes (same conversation). `text: null` means the original is gone. */
+  /** the message this player's bubble quotes (same conversation). `text: null` means the original is gone. */
   quote?: { messageId: string; author: 'player' | 'character'; text: string | null };
-  /** Part 36: the player's own 👍 / 👎 on this reply (a 👎 also says what: the voice or the content). */
+  /** the player's own 👍 / 👎 on this reply (a 👎 also says what: the voice or the content). */
   rating?: { value: 'up' | 'down'; target: 'voice' | 'content' | null };
   audio: {
     revision: number;
@@ -193,7 +193,7 @@ export interface WebProviderActions {
   byRequest(requestId: string): Promise<WebProviderOperation>;
   operation(operationId: string): Promise<WebProviderOperation>;
   submit(input: WebProviderSend): Promise<{ operation: WebProviderOperation; duplicate: boolean }>;
-  /** Part 36: stores one bubble (a quote names a message of this conversation); the reply is a turn answering the whole batch. */
+  /** stores one bubble (a quote names a message of this conversation); the reply is a turn answering the whole batch. */
   sendBubble(input: WebProviderBubbleSend): Promise<{
     messageId: string;
     conversationId: string;
@@ -206,9 +206,9 @@ export interface WebProviderActions {
     reset: WebProviderReset;
     duplicate: boolean;
   }>;
-  /** Part 36: where the turn of this character's conversation is (collecting, her reply running, a refused batch). */
+  /** where the turn of this character's conversation is (collecting, her reply running, a refused batch). */
   turn(characterId: WebProviderCharacterId): Promise<WebProviderTurn>;
-  /** Part 36: 👍 / 👎 as a desired state (`none` removes it); a 👎 says what is rated down. */
+  /** 👍 / 👎 as a desired state (`none` removes it); a 👎 says what is rated down. */
   rate(input: WebProviderRate): Promise<{ rating: 'up' | 'down' | null; target: 'voice' | 'content' | null }>;
   history(input: {
     characterId: WebProviderCharacterId;
@@ -332,7 +332,7 @@ export function parseWebProviderBootstrap(value: unknown): WebProviderBootstrap 
     typeof access.canSend !== 'boolean'
   )
     invalid();
-  // Part 26a: present only for an unregistered guest under GUEST_ONE_CHARACTER_ENABLED; absent everywhere else.
+  // present only for an unregistered guest under GUEST_ONE_CHARACTER_ENABLED; absent everywhere else.
   const hasLocks = Object.hasOwn(access, 'lockedCharacterIds');
   exact(access, [
     ...(hasLocks ? ['lockedCharacterIds'] : []),

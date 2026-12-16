@@ -2,7 +2,7 @@ import { mergeFields } from './draft-merge.ts';
 import type { CastDoc } from './web-cast.ts';
 
 /**
- * Part 55: 关系与故事 saved against a draft that moved on (an adoption added a story, another administrator saved) is merged, not
+ * 关系与故事 saved against a draft that moved on (an adoption added a story, another administrator saved) is merged, not
  * refused: `base` is the draft as the page last read it, `mine` the page's edit, `theirs` the draft now. A FIELD is the world
  * background, one entry of a list (character, person, direction, group, story, inside joke), one story of a group, the group itself
  * without its stories, and one cell of the ratings grid. A field changed on one side only is taken from that side; the same field

@@ -1,5 +1,5 @@
 /**
- * Part 39b: the five themes of a character's co-creation sheet and the WORDING POOL behind them. A theme is the card (what the note is
+ * the five themes of a character's co-creation sheet and the WORDING POOL behind them. A theme is the card (what the note is
  * about); a wording is the question the player is shown for it. Each character has a pool of wordings per theme, edited in the console
  * (共创收件箱 → 「题目」); the sheet shows ONE enabled wording per theme, picked at random each time it opens and on ↻. An empty pool falls
  * back to the plain default of the theme. `{name}` in a wording is replaced with the character's display name.
