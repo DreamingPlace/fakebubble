@@ -195,5 +195,8 @@ files run one at a time and the pool files run four at a time; the slowest shard
   `drain` checked 250 ms later, which fails the run by design. PID 1 here reaps orphans slowly. The file passes alone and
   the failure is the same with or without sharding. The runs above executed inside a PID namespace whose init reaps
   children at once (`unshare --pid --fork --mount-proc` with a small reaping init); no repository code or threshold
-  changed. Cloud sessions therefore run `pnpm test` serially until that is fixed. GitHub's runners reap fast enough:
-  the sharded CI runs passed the same check.
+  changed. GitHub's runners reaped fast enough for the sharded CI runs to pass.
+
+Claude Code cloud sessions may now run `pnpm test` with `WEB_TEST_JOBS=min(4, nproc)`. The runner ignores
+groups containing only zombies (Linux `/proc/<pid>/stat` state Z, macOS `ps` status starting with Z).
+A live member still blocks the next batch, and forced cleanup after 250 ms still fails the run.

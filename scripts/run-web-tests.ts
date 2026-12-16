@@ -299,12 +299,52 @@ function signalGroup(pid: number, signal: NodeJS.Signals | 0) {
   }
 }
 
+function* linuxStats() {
+  for (const pid of readdirSync('/proc')) {
+    if (!/^\d+$/.test(pid)) continue;
+    try {
+      yield readFileSync(`/proc/${pid}/stat`, 'utf8');
+    } catch (error) {
+      // A process can disappear between listing /proc and reading its stat.
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+}
+
+export function onlyZombies(group: number, rows: Iterable<string>, platform: 'linux' | 'darwin') {
+  let found = false;
+  for (const row of rows) {
+    // Linux comm can contain spaces and parentheses. State, parent and group follow the final ')'.
+    let pgid, state;
+    if (platform === 'linux') {
+      [state, , pgid] = row.slice(row.lastIndexOf(')') + 2).split(' ', 3);
+    } else {
+      [pgid, state] = row.trim().split(/\s+/);
+    }
+    if (pgid !== String(group)) continue;
+    if (!state?.startsWith('Z')) return false;
+    found = true;
+  }
+  return found;
+}
+
+function zombieGroup(pid: number) {
+  if (process.platform === 'linux') return onlyZombies(pid, linuxStats(), 'linux');
+  if (process.platform !== 'darwin') return false;
+  const rows = execFileSync('ps', ['-axo', 'pgid=,stat='], { encoding: 'utf8' });
+  return onlyZombies(pid, rows.split('\n'), 'darwin');
+}
+
 // Only the group created for this batch is ours. A crashed test can leave workerd alive after Node closes.
 async function drain(pid: number) {
   for (let attempt = 0; attempt < 100; attempt++) {
-    if (!signalGroup(pid, attempt === 5 ? 'SIGTERM' : attempt === 50 ? 'SIGKILL' : 0)) return attempt <= 5;
+    // Inspect survivors only at escalation boundaries so polling keeps its normal cadence.
+    const signal = attempt === 5 ? 'SIGTERM' : attempt === 50 ? 'SIGKILL' : 0;
+    if (!signalGroup(pid, 0)) return attempt <= 5;
+    if (signal && (zombieGroup(pid) || !signalGroup(pid, signal))) return attempt <= 5;
     await sleep(50);
   }
+  if (zombieGroup(pid)) return false;
   throw new Error(`Test process group did not exit: ${pid}`);
 }
 
