@@ -19,7 +19,7 @@ import { openBillingSheet } from '../account/billing-sheet.ts';
 import { cocreationCopy, openCocreationSheet } from '../cocreation/cocreation-sheet.ts';
 import { accountCopy, openAccountSheet, type AccountSheetMode } from '../account/account-sheet.ts';
 import { inviteDialogHtml } from '../account/invite-dialog-html.ts';
-import { balanceLine, infoCopy, openMyInfo, quotaView, tierView, trialQuotaView } from '../account/my-info.ts';
+import { infoCopy, openMyInfo, quotaView, tierView, trialQuotaView } from '../account/my-info.ts';
 import { mountReviewBanners } from './review-banner.ts';
 import { backupNote, modelCopy, modelFooterNote, modelMenuItem, openModelPicker } from './model-picker.ts';
 import { renderSignedOut, type SignedOutApi } from '../account/signed-out-page.ts';

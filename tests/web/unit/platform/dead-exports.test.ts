@@ -39,12 +39,13 @@ test('the check does find an export with no caller: without the allow-list the W
 
 // Part 67: the check covers types, scripts and (report only) CSS classes, and every allow-list entry names its Part.
 test('67 exported types count: a type the check sees as unused is reported with kind "type"', () => {
-  const dead = findDeadExports([]);
-  assert.ok(
-    dead.some((d) => d.kind === 'type'),
-    'the allow-listed admission and admin types show up without the list',
+  const { dead } = sample("import { used } from '../../../../values.ts'; console.log(used);", {
+    'values.ts': 'export type Unused = string;\nexport const used = 1;',
+  });
+  assert.deepEqual(
+    dead.map((d) => [d.name, d.kind]),
+    [['Unused', 'type']],
   );
-  assert.ok(dead.every((d) => d.kind === 'type' || d.kind === 'value'));
 });
 
 test('67 every script is reached from package.json, check-web-all or the code, or is allow-listed with a reason and a part', () => {

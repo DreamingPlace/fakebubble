@@ -1,7 +1,6 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { DomainError, RetryAfterError, ensure } from '../../../packages/domain/errors.ts';
-import { WEB_IDENTITY_LIMITS } from '../../../config/web-v1.ts';
 import { playerPasswords, validatePlayerPassword, type PasswordService } from '../admin/web-admin-password.ts';
 import { KdfGate } from './kdf-gate.ts';
 import type { WebRuntimeStore as WebStore } from '../platform/web-store-contract.ts';

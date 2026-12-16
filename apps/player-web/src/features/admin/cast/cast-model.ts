@@ -9,9 +9,9 @@ import {
   type CastKnowledge,
   type CastStory,
 } from '../../../../../../packages/contracts/web-cast.ts';
-import { ISSUE_LABEL, humanIssue, issueSentence, nameOf } from '../../../../../../packages/contracts/web-cast-text.ts';
+import { humanIssue, issueSentence, nameOf } from '../../../../../../packages/contracts/web-cast-text.ts';
 
-export { ISSUE_LABEL, humanIssue, issueSentence, nameOf };
+export { humanIssue, issueSentence, nameOf };
 
 /**
  * The cast document as the 关系与故事 page edits it. Everything here works on a plain CastDoc and changes it in place

@@ -1158,7 +1158,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       busy: () => busy || dirty || !can('delete'),
       run: async () => {
         if (!impact && !pending.has(key)) return;
-        const result = await exact(
+        await exact(
           key,
           { requestId: crypto.randomUUID(), previewHash: impact?.previewHash ?? '', acknowledgeDeleteAllChats: true },
           (input) => host.api.deleteStart(target, input),
@@ -1690,7 +1690,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
           () => (pending.has(key) ? '按原请求核对删除回执' : '确认永久删除此角色及全部旧聊天'),
           () => dirty || !can('delete') || typed.value !== target || !ack.checked,
           async () => {
-            const result = await exact(
+            await exact(
               key,
               { requestId: crypto.randomUUID(), previewHash: impact.previewHash, acknowledgeDeleteAllChats: true },
               (input) => host.api.deleteStart(target, input),

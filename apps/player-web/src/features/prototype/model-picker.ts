@@ -11,7 +11,7 @@ import {
 } from '../../../../../packages/contracts/player-models.ts';
 import type { ByokState } from '../../../../../packages/contracts/byok.ts';
 import { byokCopy } from '../account/byok-sentences.ts';
-import { byokChip, openByokSheet, type ByokApi } from '../account/byok-sheet.ts';
+import { openByokSheet, type ByokApi } from '../account/byok-sheet.ts';
 import { h } from '../cocreation/h.ts';
 
 export const modelCopy = {

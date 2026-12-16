@@ -11,7 +11,6 @@ import type {
   ProviderObservation,
 } from '../../../packages/contracts/provider-calls.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
-import { WEB_LIMITS } from '../../../config/web-v1.ts';
 import { webConcurrency } from '../../../config/web-concurrency.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import type { DeepSeekTextGenerator } from '../generation/deepseek.ts';

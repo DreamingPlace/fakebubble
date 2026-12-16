@@ -25,7 +25,6 @@ import type {
   WebSpeechWire,
   WebEmbedJob,
   WebSpeechJob,
-  WebStageRun,
   WebTextJob,
   WebTextRun,
 } from '../../packages/contracts/web-generation-rpc.ts';

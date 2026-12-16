@@ -1,5 +1,4 @@
 import { DomainError } from '../../../packages/domain/errors.ts';
-import { BYOK_PROVIDER_IDS } from '../../../packages/contracts/text-route.ts';
 import type { ByokProviderId } from '../../../packages/contracts/text-route.ts';
 
 /**

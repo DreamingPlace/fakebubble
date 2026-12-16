@@ -8,13 +8,12 @@ import { ensure } from '../../../packages/domain/errors.ts';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { ADMIN_IDLE_MS, WebInviteAdmin } from '../invites/web-invite-admin.ts';
-import { normalizeEmail, maskEmail } from '../identity/email-address.ts';
+import { normalizeEmail } from '../identity/email-address.ts';
 import { adminPasswords, validateAdminPassword, validateAdminLoginPassword } from './web-admin-password.ts';
 
 import {
   ADMIN_INVITE_PERMISSIONS,
   ADMIN_PERMISSION_LIMIT,
-  hasInvitePermission,
   hasModelsPermission,
   isAdminPermission,
   normalizePermissions,

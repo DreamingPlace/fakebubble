@@ -9,12 +9,7 @@ import { fileURLToPath } from 'node:url';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { WEB_IDENTITY_LIMITS } from '../../../config/web-v1.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
-import {
-  isWebProviderCharacterId,
-  type WebProviderAccess,
-  type WebProviderCharacterId,
-  type WebProviderOperation,
-} from '../../../packages/contracts/web-provider.ts';
+import { isWebProviderCharacterId, type WebProviderOperation } from '../../../packages/contracts/web-provider.ts';
 import type { WebStore } from '../platform/store.ts';
 import { WebIdentity } from '../identity/web-identity.ts';
 import { WebAdmission } from '../admission/web-admission.ts';
@@ -308,16 +303,8 @@ export class WebProviderServer {
     return hash;
   }
 
-  private cursor(principalId: string, seq: number, conversationId?: string) {
-    return this.application.cursor(principalId, seq, conversationId);
-  }
-
   private parseCursor(raw: string | null, principalId: string, conversationId?: string) {
     return this.application.parseCursor(raw, principalId, conversationId);
-  }
-
-  private eventHighWater() {
-    return this.application.eventHighWater();
   }
 
   private json(res: ServerResponse, status: number, data: unknown) {
@@ -343,15 +330,6 @@ export class WebProviderServer {
     }
     ensure(data !== null && typeof data === 'object' && !Array.isArray(data), 'INVALID_REQUEST');
     return data as Record<string, unknown>;
-  }
-
-  /** Provider wire access. Registration is deferred in this version, so accounts never appear. */
-  private access(principal: Principal, ipHash: string): WebProviderAccess & { inaccessible: boolean } {
-    return this.application.access(principal, ipHash);
-  }
-
-  private characters() {
-    return this.application.characters();
   }
 
   private bootstrap(req: IncomingMessage, res: ServerResponse) {
