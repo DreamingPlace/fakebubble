@@ -7,7 +7,7 @@
       "kind": "css-duplicate-selectors",
       "files": ["apps/player-web/src/styles/main.css", "workers/apex-site/public/style.css"],
       "pattern": "distinct selector (one comma-separated part, whitespace normalised) that is the prelude of two or more rules inside the same file and the same at-rule context; @keyframes, @font-face, @property and @page blocks are not read",
-      "baseline": 516
+      "baseline": 515
     },
     {
       "id": "css-id-selectors",
@@ -15,7 +15,7 @@
       "kind": "css-selector-match",
       "files": ["apps/player-web/src/styles/main.css", "workers/apex-site/public/style.css"],
       "pattern": "#[A-Za-z_-][\\w-]*",
-      "baseline": 686
+      "baseline": 771
     },
     {
       "id": "css-important",
@@ -23,7 +23,7 @@
       "kind": "css-match",
       "files": ["apps/player-web/src/styles/main.css", "workers/apex-site/public/style.css"],
       "pattern": "!\\s*important",
-      "baseline": 42
+      "baseline": 33
     },
     {
       "id": "runtime-step-engine-files",
@@ -72,7 +72,7 @@
       "kind": "line-count",
       "exclude": "\\.md$|^config/ratchet\\.json$",
       "pattern": "Part [0-9]",
-      "baseline": 2286
+      "baseline": 2285
     },
     {
       "id": "named-exception-lines",
@@ -117,16 +117,5 @@
       "baseline": 0
     }
   ],
-  "raise": [
-    {
-      "metric": "css-selectors-defined-twice",
-      "to": 534,
-      "reason": "admin audit predates the change-in-place rule; folded in cleanup P14"
-    },
-    {
-      "metric": "css-id-selectors",
-      "to": 791,
-      "reason": "admin audit predates the change-in-place rule; folded in cleanup P14"
-    }
-  ]
+  "raise": []
 }
