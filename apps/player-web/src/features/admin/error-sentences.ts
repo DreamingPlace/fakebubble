@@ -302,6 +302,7 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   DEADLINE_EXPIRED: '超过这条回复的总期限，已作废。',
   AUDIO_WAIT_EXPIRED: '语音等待超时，已作废。',
   DISPATCH_REFUSED: '发起调用前被拒绝，反复重排后超时作废。',
+  CLAIM_FAULT_REPEATED: '开始生成时连续出错，没有发出调用，已作废。',
   END_FORCED: '收尾时被强制结束。',
   PROVIDER_CALL_FAILED: '供应商调用失败，没有生成回复。',
   PROVIDER_CHAIN_EXHAUSTED: '所有备选模型都失败，没有生成回复。',

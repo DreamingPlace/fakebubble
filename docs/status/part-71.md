@@ -39,6 +39,10 @@ timeout, a reset or a 5xx is treated exactly as before (UNKNOWN, never retried, 
 - **A refusal at claim time ends the reply once** (`admission/web-stage-queue.ts`, `budget/web-dispatch-ledger.ts`): any refusal about the reply
   ends it with `DISPATCH_REFUSED` and the refusal code as the detail, so the next message starts clean. Refusals about the claim itself
   (stale coordinator or stage, lost race) leave the reply queued as before.
+  A fault that is not a refusal (a storage error, a defect) also leaves the reply queued, but only for `CLAIM_FAULT_LIMIT` (5) passes in a
+  row with the same fault: the claim picks the same reply first at every pass and the pass stops at the throw, so one such reply held every
+  other player's text claim (and the voice claim and publication after it) until the 60 s queue wait ended them too. At the fifth it ends once as
+  `CLAIM_FAULT_REPEATED`. The count is in memory in the stage queue (no table); a new object counts again from one.
 - **The input build skips broken items** (`generation/web-v7-request.ts`, `memory/memory.ts`, `memory/memory-review.ts`): a memory topic
   with no episode, an episode or correction whose sources are untrusted, an untrusted relationship or scene total, and a correction without a
   catalogue entry are left out, with one log line `web_request_skipped` (codes and counts). Every other check still refuses, and now ends the reply once.
@@ -48,3 +52,6 @@ timeout, a reset or a 5xx is treated exactly as before (UNKNOWN, never retried, 
 - Whether an xAI 403 from a content-policy decision made after the model ran is billed: unverified.
 - Player input is not checked for well-formedness at admission (only the wire is).
 - `web_unknown_codes` stores the code only; status and type are read from the attempts' receipts.
+- The voice claim (`claimSyntheticAudio`, used by `claimAudio` on every schema from 105 to 131) has no catch that ends the reply: a refusal or a
+  fault there is rethrown at every pass, as the text claim's was. What should end such a reply (a paid, reviewed text could be published as text instead)
+  is a product decision; read from the code, not exercised by a test.

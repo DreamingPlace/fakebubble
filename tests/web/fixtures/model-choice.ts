@@ -360,22 +360,73 @@ export function modelFixture(
   const queue = new WebStageQueue(store as WebStore, clock, () => `stage-id-${++ids}`);
   const lease = queue.acquireCoordinator('coordinator');
   const signal = () => new AbortController().signal;
-  /** A later message of the same conversation, queued like production leaves it; its request is frozen by the claim itself. */
+  /** One more guest with its own world and private conversation; its replies are queued with `addOperation(..., player)`. */
+  type Guest = { principalId: string; playerId: string; worldId: string; conversationId: string };
+  const addPlayer = (principalId: string): Guest => {
+    const guest = {
+      principalId,
+      playerId: `player-${principalId}`,
+      worldId: `world-${principalId}`,
+      conversationId: `conversation-${principalId}`,
+    };
+    store.run('INSERT INTO api_players VALUES (?,?)', guest.playerId, NOW);
+    store.run('INSERT INTO worlds VALUES (?,?,?,?)', guest.worldId, guest.playerId, 'UTC', '{}');
+    store.run("INSERT INTO world_characters VALUES (?,'character','new')", guest.worldId);
+    store.run(
+      "INSERT INTO conversations(world_id,id,kind,private_character_id) VALUES (?,?,'private','character')",
+      guest.worldId,
+      guest.conversationId,
+    );
+    store.run("INSERT INTO participants VALUES (?,?,'character')", guest.worldId, guest.conversationId);
+    store.run("INSERT INTO contacts VALUES (?,?,'character','{}')", guest.worldId, guest.conversationId);
+    store.run(
+      "INSERT INTO web_principals(id,player_id,world_id,kind) VALUES (?,?,?,'guest')",
+      guest.principalId,
+      guest.playerId,
+      guest.worldId,
+    );
+    store.run(
+      `INSERT INTO web_guest_retention(principal_id,world_id,started_at,expires_at,state) VALUES (?,?,?,?,'active')`,
+      guest.principalId,
+      guest.worldId,
+      NOW - 1,
+      NOW + 999_999,
+    );
+    store.run('INSERT INTO web_signup_bonus(principal_id,granted_at) VALUES (?,?)', guest.principalId, NOW);
+    return guest;
+  };
+  /** A later message of the same conversation (or of `player`'s), queued like production leaves it; its request is frozen by the claim itself. */
   let admissionSeq = 1;
-  const addOperation = (id: string, text: string, chosen: PlayerModelId) => {
+  const addOperation = (
+    id: string,
+    text: string,
+    chosen: PlayerModelId,
+    player: Guest = {
+      principalId: 'principal',
+      playerId: 'player',
+      worldId: 'world',
+      conversationId: 'conversation',
+    },
+  ) => {
     const inputId = `input-${id}`;
     store.run(
-      "INSERT INTO messages(id,world_id,conversation_id,author_kind,author_id,body,created_at,delivery,proactive) VALUES (?,'world','conversation','player','player',?,?,'text',0)",
+      "INSERT INTO messages(id,world_id,conversation_id,author_kind,author_id,body,created_at,delivery,proactive) VALUES (?,?,?,'player',?,?,?,'text',0)",
       inputId,
+      player.worldId,
+      player.conversationId,
+      player.playerId,
       text,
       NOW + 1,
     );
     store.run(
       `INSERT INTO web_operations(id,principal_id,request_id,payload_hash,world_id,conversation_id,
       character_id,input_message_id,ip_window_id,status,quota_state,created_at,deadline_at,metering_type)
-      VALUES (?,'principal',?,'payload','world','conversation','character',?,NULL,'queued','reserved',?,?,'entitled')`,
+      VALUES (?,?,?,'payload',?,?,'character',?,NULL,'queued','reserved',?,?,'entitled')`,
       id,
+      player.principalId,
       `request-${id}`,
+      player.worldId,
+      player.conversationId,
       inputId,
       NOW + 1,
       NOW + 400_000,
@@ -411,6 +462,7 @@ export function modelFixture(
     lease,
     request,
     addOperation,
+    addPlayer,
     runText,
     finishReply,
     get,
