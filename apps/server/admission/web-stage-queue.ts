@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { WebDispatchLedger } from '../budget/web-dispatch-ledger.ts';
+import { WebProviderOffline } from '../generation/web-provider-offline.ts';
 import { WEB_LIMITS } from '../../../config/web-v1.ts';
 import { webConcurrency } from '../../../config/web-concurrency.ts';
 import type { WebRuntimeStore as WebStore } from '../platform/web-store-contract.ts';
@@ -90,6 +91,7 @@ const CLAIM_RACE_CODES: ReadonlySet<string> = new Set([
   'WEB_STAGE_STALE',
   'WEB_STAGE_OWNER_REQUIRED',
   'WEB_OPERATION_STALE',
+  'WEB_VOICE_SEGMENT_STALE',
 ]);
 /**
  * How many passes in a row may fail the claim of the same reply with the same fault that is not a refusal (a storage error, a
@@ -380,6 +382,23 @@ export class WebStageQueue {
 
   private claimSyntheticAudio(coordinator: WebCoordinatorLease, owner: string): WebStageClaim | null {
     ensure(owner.length > 0, 'WEB_STAGE_OWNER_REQUIRED');
+    // A claim that throws rolls back with its transaction; the reply it was for keeps the reason, outside it, for what follows.
+    let attempting: string | null = null;
+    try {
+      const claimed = this.claimSyntheticAudioIn(coordinator, owner, (operationId) => (attempting = operationId));
+      if (claimed) this.claimFaults.delete(claimed.operationId);
+      return claimed;
+    } catch (error) {
+      if (!attempting) throw error;
+      return this.claimFailed('audio', coordinator, attempting, error, true);
+    }
+  }
+
+  private claimSyntheticAudioIn(
+    coordinator: WebCoordinatorLease,
+    owner: string,
+    attempt: (operationId: string) => void,
+  ): WebStageClaim | null {
     return this.store.transaction(() => {
       const now = this.now(),
         scheduler = this.validateCoordinator(coordinator, now);
@@ -433,6 +452,7 @@ export class WebStageQueue {
         scheduler.audio_last_principal_id ?? '',
       );
       if (!operation) return null;
+      attempt(operation.id);
       requireWebContent(this.store, this.clock, operation.principal_id, operation.world_id);
       const token = this.nextId(),
         leaseExpiresAt = Math.min(now + WEB_LIMITS.audioLeaseMs, operation.deadline_at);
@@ -628,27 +648,89 @@ export class WebStageQueue {
       return claimed;
     } catch (error) {
       if (!attempting) throw error;
-      noteReplyStep(this.store, attempting, this.clock.now(), 'dispatch', error);
-      // A refusal about the reply itself (its request, its data, its player's content) would come back identically at every pass until
-      // the queue wait ran out, and every later message of the conversation with it. It ends the reply once, now. A refusal about the
-      // claim (a stale coordinator or stage, a lost race) says nothing about the reply: the reply stays queued, as before.
-      // Anything else (a storage error, a defect) may be a moment's fault, so the reply stays queued too; but the claim takes the same
-      // reply first at every pass and the pass stops at the throw, so a fault that repeats for it holds every other player back until the
-      // queue wait ends them. After CLAIM_FAULT_LIMIT passes in a row it ends the reply once, with its own code.
-      const refusal = error instanceof DomainError;
-      if (refusal ? CLAIM_RACE_CODES.has(error.code) : this.countClaimFault(attempting, error) < CLAIM_FAULT_LIMIT)
-        throw error;
-      try {
-        const ledger = new WebDispatchLedger(this.store, this.clock);
-        if (refusal) ledger.failRefused(coordinator, attempting, stage, error.code);
-        else ledger.failRepeatedClaim(coordinator, attempting, stage, errorLabel(error));
-      } catch {
-        // It could not be ended here (already ended, moved on, coordinator replaced): the original error is what is reported.
-        throw error;
-      }
-      this.claimFaults.delete(attempting);
-      return null;
+      return this.claimFailed(stage, coordinator, attempting, error, false);
     }
+  }
+
+  /**
+   * What a failed claim does to the reply it was for, for the text claim and the voice claim alike. Returns null when the reply was
+   * ended here, and throws the error when it stays queued.
+   *
+   * A refusal about the reply itself (its request, its data, its player's content) would come back identically at every pass until
+   * the queue wait ran out, and every later message of the conversation with it: it ends the reply once, now. A refusal about the
+   * claim (a stale coordinator or stage, a lost race) says nothing about the reply: it stays queued, as before. Anything else (a
+   * storage error, a defect) may be a moment's fault, so the reply stays queued too; but the claim takes the same reply first at every
+   * pass and the pass stops at the throw, so a fault that repeats for it holds every other player back until the queue wait ends them
+   * (for a reply that has already started its voice, until its deadline). After CLAIM_FAULT_LIMIT passes in a row it ends the reply once.
+   *
+   * What "ends" means depends on the claim. A text claim that never worked leaves nothing to show: the reply fails, with its own code.
+   * A voice claim that never worked leaves a reviewed text: it is published as text only, as for a voice that waited too long.
+   */
+  private claimFailed(
+    stage: Stage,
+    coordinator: WebCoordinatorLease,
+    operationId: string,
+    error: unknown,
+    /** The voice claim of a reply that has its reviewed text (`claimSyntheticAudio`): the one that ends as text only. */
+    voiceToText: boolean,
+  ): null {
+    noteReplyStep(this.store, operationId, this.clock.now(), voiceToText ? 'voice' : 'dispatch', error);
+    const refusal = error instanceof DomainError;
+    if (refusal ? CLAIM_RACE_CODES.has(error.code) : this.countClaimFault(operationId, error) < CLAIM_FAULT_LIMIT)
+      throw error;
+    try {
+      if (voiceToText) this.endVoiceClaim(coordinator, operationId, refusal ? error.code : errorLabel(error), refusal);
+      else {
+        const ledger = new WebDispatchLedger(this.store, this.clock);
+        if (refusal) ledger.failRefused(coordinator, operationId, stage, error.code);
+        else ledger.failRepeatedClaim(coordinator, operationId, stage, errorLabel(error));
+      }
+    } catch {
+      // It could not be ended here (already ended, moved on, coordinator replaced, or for a voice: the text cannot be published from
+      // here): the original error is what is reported.
+      throw error;
+    }
+    this.claimFaults.delete(operationId);
+    return null;
+  }
+
+  /**
+   * Voice attempts released at zero by `endVoiceClaim`, not yet settled in the shared budget (the executor takes them each pass; a
+   * restart settles them from the durable queue of known calls). Keys only: no id leaves the process.
+   */
+  private readonly voiceSettlements: { operationId: string; phase: string; ordinal: number }[] = [];
+  takeVoiceSettlements() {
+    return this.voiceSettlements.splice(0);
+  }
+
+  /**
+   * Ends the voice stage of a reply whose voice claim failed for good: its reviewed text is published as text only, through the
+   * publication that already exists for a voice that gave up (the decision is recorded here; the executor's pass publishes it as
+   * origin text_fallback). No provider call is made or retried, and an attempt that is not known (UNKNOWN, still sent) is never touched.
+   * The player's content being blocked would refuse that publication too, so then the reply fails like a refused text claim.
+   */
+  private endVoiceClaim(coordinator: WebCoordinatorLease, operationId: string, code: string, refusal: boolean) {
+    const offline = new WebProviderOffline(this.store, this.clock);
+    this.store.transaction(() => {
+      this.validateCoordinator(coordinator, this.now());
+      const op = this.store.get<{ principal_id: string; world_id: string }>(
+        'SELECT principal_id,world_id FROM web_operations WHERE id=?',
+        operationId,
+      );
+      ensure(op, 'WEB_OPERATION_STALE');
+      try {
+        requireWebContent(this.store, this.clock, op.principal_id, op.world_id);
+      } catch (blocked) {
+        if (!(blocked instanceof DomainError)) throw blocked;
+        new WebDispatchLedger(this.store, this.clock).failRefused(coordinator, operationId, 'audio', blocked.code);
+        return;
+      }
+      const settled = offline.beginVoiceClaimFallback(operationId, {
+        reason: refusal ? 'voice_claim_refused' : 'voice_claim_fault',
+        code,
+      });
+      this.voiceSettlements.push(...settled);
+    });
   }
 
   /** Scoped read of committed source material; does not grant a stage lease. */

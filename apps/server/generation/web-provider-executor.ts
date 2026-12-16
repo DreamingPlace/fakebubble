@@ -580,6 +580,9 @@ export class WebProviderExecutor {
     if (text) this.schedule(text);
     const audio = this.queue.claimAudio(lease, 'provider-audio');
     if (audio) this.schedule(audio);
+    // A voice claim that ended its reply (published as text) may have released voice attempts at zero: settle them in the shared budget.
+    const released = this.queue.takeVoiceSettlements();
+    if (released.length) this.track(this.runner.settleReleased(released), () => {});
     for (const row of this.store.all<{ id: string }>(
       `SELECT id FROM web_operations WHERE
       status='audio_pending' AND audio_wait_started_at IS NULL AND quota_state='reserved'

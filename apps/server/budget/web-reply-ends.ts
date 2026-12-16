@@ -183,6 +183,8 @@ export type ReplyEndCause =
   | { reason: 'system_invalid'; code: string }
   | { reason: 'refused'; code: string; stage: 'dispatch' | 'voice' }
   | { reason: 'claim_fault'; code: string; stage: 'dispatch' | 'voice' }
+  | { reason: 'voice_claim_refused'; code: string }
+  | { reason: 'voice_claim_fault'; code: string }
   | { reason: 'forced'; refusal: string }
   | { reason: 'provider_failed' }
   | { reason: 'chain_exhausted' }
@@ -208,6 +210,17 @@ function classify(store: Db, operationId: string, from: string, now: number, cau
     case 'claim_fault':
       // The claim of this reply failed the same way at every pass (a fault that is not a refusal); it is ended so it stops holding the queue.
       return { ...base, code: 'CLAIM_FAULT_REPEATED', stage: cause.stage as ReplyStage, detail: safeLabel(cause.code) };
+    case 'voice_claim_refused':
+      // The voice claim of this reply was refused for a reason about the reply itself; its reviewed text is published as text only.
+      return { ...base, code: 'AUDIO_CLAIM_REFUSED', stage: 'voice' as ReplyStage, detail: safeLabel(cause.code) };
+    case 'voice_claim_fault':
+      // The voice claim failed the same way at every pass (a fault that is not a refusal); the reply is published as text only.
+      return {
+        ...base,
+        code: 'AUDIO_CLAIM_FAULT_REPEATED',
+        stage: 'voice' as ReplyStage,
+        detail: safeLabel(cause.code),
+      };
     case 'fixed':
       return { ...base, code: cause.code, stage: cause.stage };
     case 'system_invalid':
