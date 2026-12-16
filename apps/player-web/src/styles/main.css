@@ -77,26 +77,6 @@ textarea:focus-visible,
   font-weight: 730;
   letter-spacing: -0.035em;
 }
-.brand-mark {
-  width: 26px;
-  height: 26px;
-  border-radius: 9px;
-  background: #29423b;
-  display: flex;
-  gap: 2px;
-  align-items: center;
-  justify-content: center;
-  transform: rotate(-9deg);
-}
-.brand-mark i {
-  width: 4px;
-  height: 4px;
-  background: white;
-  border-radius: 50%;
-}
-.brand-mark i:nth-child(2) {
-  transform: translateY(-3px);
-}
 .head-note {
   font-size: 13px;
   letter-spacing: 0.08em;
@@ -423,9 +403,6 @@ svg:where(:not(.hand)) {
   outline: 2px solid #294b40;
   outline-offset: 3px;
 }
-.avatar-name {
-  font-weight: 570;
-}
 .preview-note {
   min-height: 32px;
   text-align: center;
@@ -504,10 +481,6 @@ svg:where(:not(.hand)) {
   height: 36px;
   border-radius: 11px;
   font-size: 16px;
-}
-.page-shell[data-phase="chat"] .avatar-name,
-.page-shell[data-phase="expanding"] .avatar-name {
-  display: none;
 }
 .page-shell[data-phase="chat"] .preview-note,
 .page-shell[data-phase="expanding"] .preview-note {
@@ -733,9 +706,6 @@ svg:where(:not(.hand)) {
 .avatar-choice.selected .avatar-choice-mark {
   outline: 2px solid #294b40;
   outline-offset: 3px;
-}
-.avatar-name {
-  display: none;
 }
 .reserve-dot {
   width: 13px;
@@ -1247,11 +1217,6 @@ svg:where(:not(.hand)) {
 .account-admin-page .admin-member > summary {
   font-size: 16px;
 }
-.account-admin-page .permission-help {
-  margin: 0 0 12px 29px;
-  font-size: 13px;
-  max-width: 70ch;
-}
 .account-admin-page .admin-confirm {
   margin: 16px 0;
   color: #863d2e;
@@ -1260,10 +1225,6 @@ svg:where(:not(.hand)) {
 .account-admin-page .admin-confirm > button {
   background: #863d2e;
   color: #fff;
-}
-.account-admin-page .admin-new-member {
-  margin: 20px 0;
-  border-bottom: 1px solid #bacac1;
 }
 .account-admin-page h4 {
   font-size: 15px;
@@ -1359,16 +1320,6 @@ svg:where(:not(.hand)) {
 }
 .account-admin-page .character-flow button {
   margin: 8px 8px 8px 0;
-}
-.account-admin-page .profile-diff {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-.account-admin-page .profile-diff pre {
-  background: #e7ede8;
-  padding: 12px;
-  border-radius: 8px;
 }
 .account-admin-page audio {
   width: min(420px, 100%);
@@ -1741,15 +1692,6 @@ html.cc-open body {
   font-size: 12px;
   color: #6a7a73;
 }
-.cc-link {
-  border: 0;
-  background: transparent;
-  color: #24584e;
-  font-size: 12.5px;
-  font-weight: 650;
-  padding: 6px 4px;
-  min-height: 32px;
-}
 .cc-actions {
   display: flex;
   justify-content: space-between;
@@ -1774,30 +1716,13 @@ html.cc-open body {
   font-weight: 650;
 }
 /* The dialogue card reuses the real chat bubbles. */
-.cc-bubble-row {
-  margin-bottom: 4px;
-}
-.cc-bubble {
-  min-width: 0;
-  flex: 1;
-  max-width: 100%;
-}
 .cc-bubble-out .cc-area {
   background: #dce8df;
   border-color: transparent;
   border-radius: 16px 4px 16px 16px;
 }
-.cc-bubble-in .cc-area {
-  background: #f1f4f2;
-  border-radius: 4px 16px 16px 16px;
-}
 .cc-bubble-out {
   margin-left: 28px;
-}
-.cc-hint {
-  margin: 0;
-  font-size: 12.5px;
-  color: #8a5a3c;
 }
 .cc-dots {
   flex: none;
@@ -1855,44 +1780,6 @@ html.cc-open body {
   box-shadow: none;
 }
 /* Part 24c: the pair story card ("{name} 和 [select] [🎲] 之间的故事") and the 留言条 entry. */
-.cc-pair-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: 17px;
-  font-weight: 800;
-  line-height: 1.4;
-}
-.cc-pair-face {
-  min-height: 0;
-  padding-bottom: 6px;
-}
-.cc-pair-select {
-  min-height: 36px;
-  max-width: 100%;
-  border: 0;
-  border-radius: 999px;
-  padding: 0 14px;
-  background: #29423b;
-  color: #fff;
-  font: inherit;
-  font-size: 16px;
-  font-weight: 800;
-}
-.cc-pair-roll {
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 6px rgba(44, 51, 47, 0.18);
-  font-size: 18px;
-  line-height: 1;
-}
-.cc-pair-roll:active {
-  transform: rotate(120deg) scale(1.1);
-}
 .cc-memo-entry {
   display: grid;
   gap: 8px;
@@ -2084,29 +1971,6 @@ html.cc-open body {
     0 16px 40px rgba(40, 24, 60, 0.14),
     0 2px 8px rgba(40, 24, 60, 0.06);
 }
-.cc-rel-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.cc-rel-chip {
-  display: inline-flex;
-  align-items: center;
-  max-width: 100%;
-  height: 40px;
-  padding: 0 6px 0 8px;
-  border-radius: 999px;
-  background: #f3efe9;
-  font-size: 15px;
-  white-space: nowrap;
-  animation: cc-rel-pop 240ms var(--bb-ease) both;
-}
-.cc-rel-chip[data-anchor="true"] {
-  background: #e9e3f7;
-  padding-right: 10px;
-}
 .cc-rel-name {
   padding: 2px 6px;
   border-radius: 8px;
@@ -2151,10 +2015,6 @@ html.cc-open body {
 .cc-rel-again:hover {
   transform: rotate(-12deg) scale(1.06);
 }
-.cc-rel-plus-wrap {
-  position: relative;
-  display: inline-flex;
-}
 .cc-rel-plus {
   border: 1.5px dashed #b9afcb;
   color: #6c6480;
@@ -2167,23 +2027,6 @@ html.cc-open body {
   color: #1d2a27;
 }
 /* The menu opens to the RIGHT of the plus and never to the left. */
-.cc-rel-menu {
-  position: absolute;
-  z-index: 5;
-  left: calc(100% + 8px);
-  top: -4px;
-  min-width: 160px;
-  max-height: 240px;
-  margin: 0;
-  padding: 6px;
-  overflow: auto;
-  list-style: none;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 14px 34px rgba(40, 24, 60, 0.24);
-  transform-origin: left top;
-  animation: cc-rel-menu-in 200ms var(--bb-ease) both;
-}
 .cc-rel-option {
   display: flex;
   align-items: center;
@@ -2441,14 +2284,6 @@ html.cc-open body {
     display: none;
   }
   /* ＋ sits on its own row at the left, so its list (which opens to the RIGHT only) always has room on a phone. */
-  .cc-rel-plus-wrap {
-    flex: 0 0 100%;
-  }
-  .cc-rel-menu {
-    left: 48px;
-    min-width: 0;
-    width: min(220px, calc(100vw - 120px));
-  }
 }
 /* From 900 px: two columns centred as one block, the people on the left, the steps on the right. */
 @media (min-width: 900px) {
@@ -2697,18 +2532,6 @@ a.cocreation-badge:focus-visible {
   outline: 3px solid #24584e;
   outline-offset: 3px;
 }
-.cc-row-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: baseline;
-  font-size: 13px;
-  color: #405c61;
-}
-.cc-row-head strong {
-  color: #24302f;
-  font-size: 15px;
-}
 .cc-first {
   font-size: 14px;
   color: #24302f;
@@ -2789,31 +2612,6 @@ a.cocreation-badge:focus-visible {
 .cc-chat .message-row {
   margin-bottom: 8px;
 }
-.cc-adopt {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  border: 1px dashed #8bb5a3;
-  border-radius: 12px;
-  background: #fff;
-  margin: 0 !important;
-}
-.cc-adopt textarea,
-.cc-note {
-  width: 100%;
-  border: 1px solid #bacac1;
-  border-radius: 10px;
-  padding: 8px 10px;
-  font-size: 15px;
-}
-.cc-example {
-  display: grid;
-  gap: 8px;
-}
-.cc-example[hidden],
-.cc-adopt textarea[hidden] {
-  display: none;
-}
 .cc-adopt-error {
   margin: 0;
   color: #8f2d1c !important;
@@ -2821,14 +2619,6 @@ a.cocreation-badge:focus-visible {
 }
 .cc-adopt-error[hidden] {
   display: none;
-}
-.cc-adopt-help {
-  margin: 0 !important;
-  font-size: 13px !important;
-}
-.cc-note-box {
-  display: grid;
-  gap: 8px;
 }
 
 /* Account sheets (注册 / 登录 / 忘记密码 / 绑定邮箱 / 我的昵称 / 修改密码) and the signed-out first page. */
@@ -3211,23 +3001,6 @@ body:has(.admin-shell) {
   outline: 2px solid var(--ad-primary);
   outline-offset: 2px;
 }
-.admin-icon {
-  flex: none;
-  width: 18px;
-  height: 18px;
-}
-.account-admin-page.admin-shell .admin-nav-collapse {
-  min-height: 34px;
-  margin: 8px 0 0;
-  padding: 0 10px;
-  border: 0;
-  background: transparent;
-  color: var(--ad-muted);
-  align-self: stretch;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
 .admin-shell[data-nav="collapsed"] .admin-nav-title,
 .admin-shell[data-nav="collapsed"] .admin-nav-item span,
 .admin-shell[data-nav="collapsed"] .admin-nav-collapse-text {
@@ -3237,9 +3010,6 @@ body:has(.admin-shell) {
 .admin-shell[data-nav="collapsed"] .admin-nav-collapse {
   justify-content: center;
   padding: 0;
-}
-.admin-shell[data-nav="collapsed"] .admin-nav-collapse span[aria-hidden] {
-  transform: rotate(180deg);
 }
 .admin-content {
   display: flex;
@@ -3522,42 +3292,6 @@ body:has(.admin-shell) {
   margin: 0;
 }
 /* Split pane: list | detail, each its own scroll region. */
-.admin-fill {
-  height: 100%;
-  min-height: 0;
-}
-.admin-split {
-  display: grid;
-  grid-template-columns: var(--split-list-width, 320px) 8px minmax(0, 1fr);
-  height: 100%;
-  min-height: 0;
-}
-.admin-split-list,
-.admin-split-detail {
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-}
-.admin-split-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-right: 4px;
-}
-.admin-split-detail {
-  padding-left: 12px;
-}
-.admin-split-divider {
-  cursor: col-resize;
-  border-radius: 4px;
-  background: transparent;
-  touch-action: none;
-}
-.admin-split-divider:hover,
-.admin-split-divider:focus-visible {
-  background: var(--ad-border);
-  outline: none;
-}
 .account-admin-page.admin-shell .admin-pick {
   display: flex;
   flex-wrap: wrap;
@@ -3574,11 +3308,6 @@ body:has(.admin-shell) {
   border-color: var(--ad-primary);
   box-shadow: 0 0 0 1px var(--ad-primary);
 }
-.admin-pick-meta {
-  flex-basis: 100%;
-  font-size: 12px;
-  color: var(--ad-muted);
-}
 /* Drawer, dialog, toast. */
 .admin-backdrop {
   position: fixed;
@@ -3589,30 +3318,6 @@ body:has(.admin-shell) {
 .admin-backdrop[hidden],
 .admin-drawer[hidden] {
   display: none;
-}
-.admin-drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 51;
-  display: flex;
-  flex-direction: column;
-  width: min(520px, 90vw);
-  background: var(--ad-surface);
-  box-shadow: -8px 0 24px rgba(31, 42, 38, 0.18);
-}
-.admin-drawer-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--ad-border);
-}
-.admin-drawer-body {
-  min-height: 0;
-  overflow: auto;
-  padding: 16px;
 }
 .admin-dialog {
   position: fixed;
@@ -3638,11 +3343,6 @@ body:has(.admin-shell) {
 
 /* ---- Part 57: 导出 ---- */
 /* The dialog the page's 导出 button opens: one label column, one control column; it never holds an explanation line (hover only). */
-.account-admin-page.admin-shell .ex-dialog {
-  width: min(560px, 92vw);
-  max-height: 86vh;
-  overflow: auto;
-}
 .account-admin-page.admin-shell .ex-body {
   display: grid;
   gap: 12px;
@@ -3657,16 +3357,6 @@ body:has(.admin-shell) {
 .account-admin-page.admin-shell .ex-label {
   color: var(--ad-muted);
   font-size: 13px;
-}
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .ex-dialog .ex-input {
-  width: 100%;
-  max-width: none;
-  min-width: 0;
-  box-sizing: border-box;
-}
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .ex-dialog input.admin-date-input {
-  width: 152px;
-  min-width: 152px;
 }
 .account-admin-page.admin-shell .ex-range {
   display: flex;
@@ -3803,10 +3493,6 @@ body:has(.admin-shell) {
 }
 .account-admin-page.admin-shell .permission-matrix label.permission-item {
   min-height: 30px;
-}
-.account-admin-page.admin-shell .permission-matrix .permission-help {
-  margin: 0 0 6px 29px;
-  font-size: 12px;
 }
 .account-admin-page.admin-shell .permission-note {
   min-height: 20px;
@@ -3946,9 +3632,6 @@ body:has(.admin-shell) {
 .pw-settlement {
   margin: 6px 0;
 }
-.admin-drawer.admin-drawer-wide {
-  width: min(1180px, 94vw);
-}
 
 /* Top bar account entries (登录 / 注册 / nickname) next to 邀请码, and the one-line next step when the trial is used up. */
 .head-actions {
@@ -4028,45 +3711,7 @@ body:has(.admin-shell) {
 .models-voice input[type="number"] {
   width: 84px;
 }
-.models-actions {
-  display: flex;
-  gap: 8px;
-  margin: 12px 0 20px;
-}
 /* Part 22b: 概览, 系统状态, 积分发放. */
-.overview-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-  margin: 12px 0;
-}
-.overview-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
-  border: 1px solid var(--ad-border);
-  border-radius: var(--ad-radius);
-  background: var(--ad-surface);
-}
-.overview-card strong {
-  font-size: 24px;
-}
-.overview-label {
-  color: var(--ad-muted);
-  font-size: 13px;
-}
-.overview-warnings {
-  margin: 8px 0 16px;
-}
-.overview-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  margin: 0 0 16px;
-  padding: 0;
-  list-style: none;
-}
 .system-section {
   margin: 0 0 24px;
 }
@@ -4120,18 +3765,9 @@ body:has(.admin-shell) {
   flex: none;
   margin: 0;
 }
-.overview-links a {
-  color: var(--ad-primary);
-}
 .models-problem {
   margin: 8px 0 0;
   color: var(--ad-danger) !important;
-}
-.models-recent {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 13px;
-  line-height: 1.7;
 }
 .admin-dialog p {
   white-space: pre-line;
@@ -4213,10 +3849,6 @@ body:has(.admin-shell) {
     width: 22px;
     height: 22px;
   }
-  .account-admin-page.admin-shell[data-mobile-ok] .models-actions button {
-    min-height: 44px;
-    flex: 1;
-  }
 }
 
 /* 玩家 → 邀请与额度 (Part 22a). */
@@ -4245,11 +3877,6 @@ body:has(.admin-shell) {
 .tiers-refill[hidden] {
   display: none;
 }
-.tiers-codes {
-  width: 100%;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
-}
 .tiers-shown-actions,
 .tiers-actions,
 .tiers-list-head,
@@ -4258,9 +3885,6 @@ body:has(.admin-shell) {
   flex-wrap: wrap;
   align-items: end;
   gap: 8px;
-}
-.tiers-list-head {
-  justify-content: space-between;
 }
 .tiers-detail {
   margin-top: 20px;
@@ -4281,15 +3905,6 @@ body:has(.admin-shell) {
 }
 .tiers-code-hidden {
   letter-spacing: 1px;
-}
-.tiers-detail-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
-.tiers-danger {
-  color: #8a2f27;
 }
 .account-admin-page .tiers-kind label {
   display: inline-flex;
@@ -4523,9 +4138,6 @@ body:has(.admin-shell) {
   background: rgba(255, 255, 255, 0.75);
   font-weight: 700;
 }
-.account-admin-page.admin-shell .admin-nav-item .admin-icon {
-  display: none;
-}
 .account-admin-page.admin-shell .admin-nav-sub {
   height: 32px;
   min-height: 32px;
@@ -4547,13 +4159,6 @@ body:has(.admin-shell) {
 }
 .account-admin-page.admin-shell .admin-nav-sub {
   padding-left: 22px;
-}
-.account-admin-page.admin-shell .admin-nav-collapse {
-  margin-top: auto;
-  border-radius: 999px;
-}
-.account-admin-page.admin-shell[data-nav="collapsed"] .admin-nav-item .admin-icon {
-  display: block;
 }
 .account-admin-page.admin-shell[data-nav="collapsed"] .admin-nav-sub {
   margin-left: 0;
@@ -4604,23 +4209,10 @@ body:has(.admin-shell) {
   line-height: 1;
   letter-spacing: -0.04em;
 }
-.page-kicker {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--ad-muted);
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 12px;
-}
 .account-admin-page.admin-shell .admin-statusbar,
 .account-admin-page.admin-shell .invite-admin-status {
   background: transparent;
   border-top: 0;
-}
-.ov-chart-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
 }
 .account-admin-page.admin-shell .page-head button.admin-secondary,
 .account-admin-page.admin-shell .ov-chart-tools button.admin-secondary,
@@ -4699,69 +4291,6 @@ body:has(.admin-shell) {
 }
 
 /* ---- cards ---- */
-.account-admin-page.admin-shell .overview-cards {
-  display: grid;
-  gap: 14px;
-  margin: 0 0 14px;
-}
-.account-admin-page.admin-shell .ov-today {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.account-admin-page.admin-shell .ov-yesterday {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.account-admin-page.admin-shell .ov-yesterday:empty,
-.account-admin-page.admin-shell .overview-cards:empty {
-  display: none;
-}
-.account-admin-page.admin-shell .overview-card {
-  gap: 6px;
-  padding: 18px 20px;
-  border: 0;
-  border-radius: 24px;
-  background: #fff;
-  animation: adIn calc(360ms * var(--ad-motion)) var(--ad-ease) both;
-}
-.account-admin-page.admin-shell .overview-card:nth-child(2) {
-  animation-delay: calc(50ms * var(--ad-motion));
-}
-.account-admin-page.admin-shell .overview-card:nth-child(3) {
-  animation-delay: calc(100ms * var(--ad-motion));
-}
-.account-admin-page.admin-shell .overview-card:nth-child(4) {
-  animation-delay: calc(150ms * var(--ad-motion));
-}
-.account-admin-page.admin-shell .overview-card:nth-child(5) {
-  animation-delay: calc(200ms * var(--ad-motion));
-}
-.account-admin-page.admin-shell .overview-label {
-  color: var(--ad-text);
-  font-size: 13px;
-  font-weight: 700;
-}
-.account-admin-page.admin-shell .overview-card strong {
-  font-size: 34px;
-  font-weight: 900;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-}
-.overview-sub {
-  color: var(--ad-muted);
-  font-size: 13px;
-}
-.account-admin-page.admin-shell .overview-card.is-dark {
-  background: var(--ad-tint);
-  color: var(--ad-tint-ink);
-}
-.account-admin-page.admin-shell .overview-card.is-dark .overview-label,
-.account-admin-page.admin-shell .overview-card.is-dark .overview-sub {
-  color: var(--ad-tint-ink);
-}
-.overview-sub[title] {
-  cursor: help;
-  text-decoration: underline dotted rgba(255, 255, 255, 0.5);
-  text-underline-offset: 3px;
-}
 .account-admin-page.admin-shell .ov-status {
   display: flex;
   align-items: center;
@@ -4816,138 +4345,6 @@ body:has(.admin-shell) {
   border-radius: 24px;
   background: #fff;
   animation: adIn calc(400ms * var(--ad-motion)) var(--ad-ease) both;
-}
-.ov-chart-bar,
-.cost-chart-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.account-admin-page.admin-shell .cost-chart-bar h3,
-.account-admin-page.admin-shell .cost-models h3 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 900;
-}
-.ov-chart[aria-busy="true"] .ov-body {
-  opacity: 0.55;
-}
-.ov-body {
-  transition: opacity calc(240ms * var(--ad-motion));
-}
-.ov-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-.ov-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-}
-.ov-dot {
-  display: inline-block;
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--c, var(--ad-primary));
-}
-.ov-dot.is-registered {
-  --c: var(--ad-primary);
-}
-.ov-dot.is-guest {
-  --c: #bdb5ac;
-}
-.ov-pane:not([hidden]) {
-  animation: adIn calc(360ms * var(--ad-motion)) var(--ad-ease) both;
-}
-.ov-empty {
-  padding: 48px 12px;
-  color: var(--ad-muted);
-  text-align: center;
-}
-.ov-pie:not([hidden]) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 40px;
-  min-height: 262px;
-}
-.ov-pie-disc {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 200px;
-  height: 200px;
-  border-radius: 50%;
-  background: var(--pie, #efebe6);
-  animation: adSpin calc(620ms * var(--ad-motion)) var(--ad-ease) both;
-}
-.ov-pie-hole {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  background: #fff;
-}
-.ov-pie-total {
-  font-size: 28px;
-  font-weight: 900;
-}
-.ov-pie-unit {
-  font-size: 12px;
-}
-.ov-pie-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.ov-pie-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 15px;
-}
-.ov-pie-name {
-  min-width: 64px;
-}
-.ov-pie-row b {
-  font-size: 20px;
-}
-.ov-table {
-  max-height: 300px;
-  overflow: auto;
-}
-.account-admin-page.admin-shell .ov-data td.is-total {
-  font-weight: 700;
-}
-.account-admin-page.admin-shell .overview-links {
-  gap: 8px;
-  margin: 6px 0 0;
-}
-.account-admin-page.admin-shell .overview-links a {
-  display: inline-flex;
-  align-items: center;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.8);
-  color: var(--ad-text);
-  font-size: 13px;
-  font-weight: 700;
-  text-decoration: none;
-  transition: background calc(200ms * var(--ad-motion));
-}
-.account-admin-page.admin-shell .overview-links a:hover {
-  background: #fff;
 }
 
 /* ---- the chart ---- */
@@ -5118,12 +4515,6 @@ body:has(.admin-shell) {
 }
 
 /* ---- 消耗表 ---- */
-.account-admin-page.admin-shell .cost-cards {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0 0 20px;
-}
 .cost-chips-row {
   display: flex;
   flex-wrap: wrap;
@@ -5192,14 +4583,6 @@ body:has(.admin-shell) {
 .cost-alert-key i {
   width: 14px;
   border-top: 2px dashed #c2410c;
-}
-.cost-dated > summary {
-  cursor: pointer;
-  font-size: 17px;
-  font-weight: 900;
-}
-.cost-dated[open] > summary {
-  margin-bottom: 12px;
 }
 
 /* ---- tables inside the white sections ---- */
@@ -5293,67 +4676,6 @@ body:has(.admin-shell) {
 }
 
 /* ---- 玩家统计 ---- */
-.stat-kpis {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0 0 20px;
-}
-.stat-kpis:empty {
-  display: none;
-}
-.stat-characters {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
-}
-.stat-character {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px 18px;
-  border-radius: 20px;
-  background: #f7f4f0;
-  animation: adIn calc(360ms * var(--ad-motion)) var(--ad-ease) both;
-}
-.stat-character-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 900;
-}
-.stat-character-count b {
-  font-size: 30px;
-  font-weight: 900;
-  letter-spacing: -0.03em;
-}
-.stat-character-sub {
-  font-size: 13px;
-}
-.stat-share {
-  display: block;
-  height: 8px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #efebe6;
-}
-.stat-share-fill {
-  display: block;
-  width: var(--w, 0%);
-  height: 100%;
-  background: var(--c, var(--ad-primary));
-  animation: statFill calc(700ms * var(--ad-motion)) var(--ad-ease) both;
-}
-.stat-share-text {
-  color: var(--ad-muted);
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 11px;
-}
-.stat-detail > .admin-table-region:not([hidden]),
-.stat-detail > .stat-characters-box:not([hidden]) {
-  animation: adIn calc(320ms * var(--ad-motion)) var(--ad-ease) both;
-}
 
 /* ---- 系统状态 ---- */
 .sys-row {
@@ -5434,36 +4756,12 @@ body:has(.admin-shell) {
   .sys-pair {
     grid-template-columns: minmax(0, 1fr);
   }
-  .ov-yesterday,
-  .cost-cards,
-  .stat-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .sys-switches .admin-kv {
     grid-template-columns: max-content max-content;
   }
 }
 
 /* ---- 邀请与额度 ---- */
-.tiers-create-wrap {
-  display: grid;
-  grid-template-rows: 0fr;
-  margin: 0;
-  opacity: 0;
-  transition:
-    grid-template-rows calc(360ms * var(--ad-motion)) var(--ad-ease),
-    opacity calc(240ms * var(--ad-motion)),
-    margin calc(360ms * var(--ad-motion)) var(--ad-ease);
-}
-.tiers-create-wrap[data-open="true"] {
-  grid-template-rows: 1fr;
-  margin: 0 0 20px;
-  opacity: 1;
-}
-.tiers-create-inner {
-  min-height: 0;
-  overflow: hidden;
-}
 .account-admin-page.admin-shell .tiers-form {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -5551,48 +4849,8 @@ body:has(.admin-shell) {
   font-size: 14px;
   font-weight: 700;
 }
-.account-admin-page.admin-shell .tiers-new {
-  border: 0;
-  background: var(--ad-primary);
-  color: #fff;
-  cursor: pointer;
-}
-.account-admin-page.admin-shell .tiers-new[aria-expanded="true"] {
-  background: #fff;
-  color: var(--ad-text);
-}
-.account-admin-page.admin-shell .tiers-new {
-  transition:
-    background calc(200ms * var(--ad-motion)),
-    color calc(200ms * var(--ad-motion));
-}
 .tiers-list-head,
 .tiers-detail {
-  background: #fff;
-}
-.account-admin-page.admin-shell .tiers-list-head {
-  align-items: center;
-  margin: 0;
-  padding: 18px 24px 8px;
-  border-radius: 24px 24px 0 0;
-}
-.account-admin-page.admin-shell .tiers-list-head h3 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 900;
-}
-.tiers-summary {
-  margin-right: auto;
-  margin-left: 12px;
-  color: var(--ad-muted);
-  font-size: 13px;
-}
-.account-admin-page.admin-shell .tiers-list-head + p + .admin-table-region,
-.account-admin-page.admin-shell .tiers-list-head ~ .admin-table-region {
-  margin: 0;
-  padding: 0 14px 12px;
-  border: 0;
-  border-radius: 0 0 24px 24px;
   background: #fff;
 }
 .account-admin-page.admin-shell .tiers-table {
@@ -5651,60 +4909,11 @@ body:has(.admin-shell) {
   font-size: 13px;
   font-weight: 700;
 }
-.account-admin-page.admin-shell .tiers-actions .tiers-danger {
-  border-color: #f1c9bc;
-  color: var(--ad-danger);
-}
 .account-admin-page.admin-shell .tiers-detail {
   margin-top: 20px;
   padding: 20px 24px;
   border-radius: 24px;
   animation: adIn calc(360ms * var(--ad-motion)) var(--ad-ease) both;
-}
-.tiers-fresh {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 14px !important;
-  padding: 12px 16px;
-  border-radius: 999px;
-  background: var(--ad-ok-soft);
-  color: var(--ad-ok) !important;
-  font-size: 14px;
-  font-weight: 700;
-  animation: adIn calc(360ms * var(--ad-motion)) var(--ad-ease) both;
-}
-.tiers-detail-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  margin-bottom: 12px;
-}
-.account-admin-page.admin-shell .tiers-detail-head h3 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-}
-.tiers-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 12px;
-}
-.tiers-chips > span {
-  display: inline-flex;
-  align-items: center;
-  height: 24px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: #f3f0ec;
-}
-.tiers-chips .tiers-test-badge {
-  margin: 0;
-  background: var(--ad-warn-soft);
 }
 .account-admin-page.admin-shell .tiers-codes-table {
   table-layout: fixed;
@@ -5773,20 +4982,6 @@ body:has(.admin-shell) {
   background: #fff;
   font-size: 12px;
   font-weight: 700;
-}
-.account-admin-page.admin-shell .tiers-detail-actions button {
-  height: 36px;
-  padding: 0 16px;
-  border: 1px solid var(--ad-border);
-  border-radius: 999px;
-  background: #fff;
-  font-size: 13px;
-  font-weight: 700;
-}
-.account-admin-page.admin-shell .tiers-shown {
-  border-radius: 24px;
-  border: 0;
-  background: #fff;
 }
 
 /* ---- the entrances ---- */
@@ -5928,57 +5123,15 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
   background: #fff;
   padding: 0 14px;
 }
-.account-admin-page.admin-shell .cost-dated {
-  gap: 0;
-}
-.account-admin-page.admin-shell .ov-yesterday {
-  grid-template-columns: 1.35fr 1fr 1fr 1fr;
-}
-.account-admin-page.admin-shell .stat-detail thead th {
-  white-space: normal;
-  vertical-align: bottom;
-  line-height: 1.3;
-}
-.account-admin-page.admin-shell .stat-detail .admin-table th,
-.account-admin-page.admin-shell .stat-detail .admin-table td {
-  padding: 9px 8px;
-}
 .tiers-col-created {
   width: 11%;
 }
 .tiers-table td:nth-child(3) {
   white-space: nowrap;
 }
-.account-admin-page.admin-shell .tiers-shown button {
-  height: 36px;
-  padding: 0 16px;
-  font-size: 13px;
-}
-.account-admin-page.admin-shell .tiers-shown .admin-secondary {
-  border: 1px solid var(--ad-border);
-}
 .sys-flags {
   display: flex;
   flex-direction: column;
-}
-.sys-flag {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 7px 0;
-  border-top: 1px solid var(--ad-line);
-  font-size: 13px;
-}
-.sys-flag:first-child {
-  border-top: 0;
-}
-.sys-flag-name {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 12px;
-}
-.sys-flag-value {
-  text-align: right;
 }
 .account-admin-page.admin-shell .system-topup {
   gap: 6px;
@@ -6021,9 +5174,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
   border-radius: 20px;
   background: #fff;
 }
-.account-admin-page.admin-shell .models-actions {
-  margin: 8px 0 0;
-}
 
 /* ---- the console fix: two columns, nothing folded ---- */
 .account-admin-page.admin-shell .admin-account {
@@ -6043,23 +5193,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 .admin-content > section[data-panel="account"] {
   max-width: 960px;
 }
-.tiers-layout,
-.members-layout,
-.points-grid {
-  display: grid;
-  grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-.points-grid {
-  grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.9fr);
-}
-.tiers-side,
-.members-side,
-.points-main,
-.points-grid > .system-section {
-  min-width: 0;
-}
 .account-admin-page.admin-shell .tiers-form {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
@@ -6074,19 +5207,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 }
 .account-admin-page.admin-shell .tiers-form-actions button {
   width: 100%;
-}
-.tiers-main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 0;
-}
-.account-admin-page.admin-shell .tiers-main .admin-table-region {
-  margin: 0;
-  padding: 0 14px 12px;
-  border: 0;
-  border-radius: 0 0 24px 24px;
-  background: #fff;
 }
 .account-admin-page.admin-shell .tiers-table {
   min-width: 0;
@@ -6127,14 +5247,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 }
 .account-admin-page.admin-shell .tiers-detail {
   margin-top: 16px;
-}
-.account-admin-page.admin-shell .tiers-detail-head {
-  align-items: center;
-}
-.account-admin-page.admin-shell .tiers-detail-actions {
-  display: flex;
-  gap: 8px;
-  margin: 0;
 }
 .account-admin-page.admin-shell .tiers-codes-table {
   min-width: 0;
@@ -6186,15 +5298,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
   width: 88px;
 }
 /* 管理员与权限 */
-.account-admin-page.admin-shell .members-side form {
-  display: grid;
-  gap: 12px;
-  max-width: none;
-  margin: 0;
-  padding: 18px 20px;
-  border-radius: 24px;
-  background: #fff;
-}
 .members-list {
   display: flex;
   flex-direction: column;
@@ -6240,12 +5343,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
   border-radius: 24px;
   background: #fff;
 }
-.account-admin-page.admin-shell .points-grid > .system-section {
-  margin: 0;
-  padding: 18px 20px;
-  border-radius: 24px;
-  background: #fff;
-}
 .points-live {
   min-height: 1.4em;
   white-space: pre-line;
@@ -6257,28 +5354,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
   display: none;
 }
 /* 玩家统计: 按角色 and 按模型 side by side */
-.stat-pair {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-.stat-pair > .stat-detail {
-  margin: 0;
-}
-.stat-pair .stat-characters {
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-}
-.account-admin-page.admin-shell .stat-detail > h3 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 900;
-}
-.account-admin-page.admin-shell .cost-dated > h3 {
-  margin: 0 0 12px;
-  font-size: 17px;
-  font-weight: 900;
-}
 .ops-bar {
   margin: 0 0 10px;
 }
@@ -6294,13 +5369,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 /* ---- fit at 1280: the columns are sized in pixels where the content is short ---- */
 .account-admin-page.admin-shell .admin-content {
   padding: 28px 24px 40px;
-}
-.tiers-layout,
-.members-layout {
-  grid-template-columns: 290px minmax(0, 1fr);
-}
-.account-admin-page.admin-shell .tiers-main .admin-table-region {
-  padding: 0 12px 10px;
 }
 .tiers-col-name {
   width: 17%;
@@ -6366,9 +5434,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
   width: 80px;
 }
 
-.members-layout {
-  grid-template-columns: 440px minmax(0, 1fr);
-}
 .account-admin-page.admin-shell .points-form fieldset {
   display: flex;
   flex-wrap: wrap;
@@ -6386,11 +5451,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
   border-radius: 999px;
 }
 
-.account-admin-page.admin-shell .models-actions + h3,
-.account-admin-page.admin-shell .models-recent {
-  margin-top: 20px;
-}
-
 /* ======================================================================================================================
    Part 24b-2: 角色工作台 (list | editor | 预演), 关系与故事, 共创收件箱, and the permission tooltips.
    Same rules as 24b-1: motion is multiplied by --ad-motion (0 under prefers-reduced-motion), data colours travel as custom
@@ -6402,15 +5462,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 .account-admin-page.admin-shell .admin-content > section[data-panel="cocreation"] {
   max-width: none;
 } /* ---- 角色工作台 ---- */
-.account-admin-page.admin-shell .admin-split {
-  height: auto;
-  align-items: start;
-}
-.account-admin-page.admin-shell .admin-split-list,
-.account-admin-page.admin-shell .admin-split-detail {
-  overflow: visible;
-  padding: 0;
-}
 .account-admin-page.admin-shell .wb {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -6433,60 +5484,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
   border-radius: 24px;
   padding: 14px;
 }
-.account-admin-page.admin-shell .wb-list {
-  position: sticky;
-  top: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.8);
-  padding: 10px !important;
-  max-height: calc(100vh - 32px);
-  overflow-y: auto !important;
-}
-.account-admin-page.admin-shell .wb-list #wb-roles {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.account-admin-page.admin-shell .wb-list .admin-pick {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-  width: 100%;
-  min-height: 44px;
-  padding: 6px 12px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-  transition:
-    background calc(200ms * var(--ad-motion)) var(--ad-ease),
-    color calc(200ms * var(--ad-motion)) var(--ad-ease),
-    transform calc(160ms * var(--ad-motion)) var(--ad-ease);
-}
-.account-admin-page.admin-shell .wb-list .admin-pick strong {
-  flex: 1 1 auto;
-  font-size: 14px;
-  font-weight: 700;
-}
-.account-admin-page.admin-shell .wb-list .admin-pick:hover {
-  background: #f3f0ec;
-}
-.account-admin-page.admin-shell .wb-list .admin-pick:active {
-  transform: scale(0.98);
-}
-.account-admin-page.admin-shell .wb-list .admin-pick[aria-current="true"] {
-  background: var(--ad-tint);
-  color: var(--ad-tint-ink);
-}
-.account-admin-page.admin-shell .wb-list .admin-pick .admin-badge {
-  font-size: 11px;
-}
 .account-admin-page.admin-shell .admin-pick-cc {
   min-width: 20px;
   height: 20px;
@@ -6499,15 +5496,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
   font-size: 11px;
   line-height: 20px;
   text-align: center;
-}
-.account-admin-page.admin-shell .wb-list #wb-new {
-  height: 40px;
-  border: 1px dashed #bdb5ac;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  font-weight: 700;
-  cursor: pointer;
 }
 .account-admin-page.admin-shell .wb-editor > .admin-empty {
   margin: 24px 8px;
@@ -6605,11 +5593,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 }
 .account-admin-page.admin-shell .wb-editor details > summary::-webkit-details-marker {
   display: none;
-}
-.account-admin-page.admin-shell .wb-editor .profile-diff {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
 }
 .account-admin-page.admin-shell .wb-editor pre {
   white-space: pre-wrap;
@@ -6828,10 +5811,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 .account-admin-page.admin-shell .cc-row.is-active {
   background: var(--ad-tint);
   box-shadow: inset 3px 0 0 var(--ad-primary);
-}
-.account-admin-page.admin-shell .cc-row-head,
-.account-admin-page.admin-shell .cc-row-head strong {
-  color: var(--ad-text);
 }
 .account-admin-page.admin-shell .cc-chip {
   background: #f3f0ec;
@@ -7299,13 +6278,6 @@ body:has(.admin-shell) {
 .account-admin-page.admin-shell .admin-content .page-head > :last-child:empty {
   display: none;
 }
-.account-admin-page.admin-shell .page-kicker {
-  display: inline;
-  margin: 0;
-  color: var(--ad-muted);
-  font-family: inherit;
-  font-size: 13px;
-}
 /* the status / main action chip that sits on the right of a title */
 .account-admin-page.admin-shell .wb-chip,
 .account-admin-page.admin-shell .ov-status,
@@ -7323,13 +6295,6 @@ body:has(.admin-shell) {
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
-}
-.account-admin-page.admin-shell .wb-chip[data-tone="warn"] {
-  background: var(--ad-warn-soft);
-  color: var(--ad-warn);
-}
-.account-admin-page.admin-shell .wb-chip[hidden] {
-  display: none;
 }
 
 /* ---- cards: one padding, one radius, one hairline ---- */
@@ -7397,11 +6362,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 .account-admin-page.admin-shell button.tiers-new:hover:not(:disabled) {
   border-color: var(--ad-primary-hover);
   background: var(--ad-primary-hover);
-}
-.account-admin-page.admin-shell button.tiers-new[aria-expanded="true"] {
-  border-color: var(--ad-border);
-  background: #fff;
-  color: var(--ad-text);
 }
 .account-admin-page.admin-shell button:disabled {
   opacity: 0.5;
@@ -7651,51 +6611,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   padding: 0;
 }
 /* the sections: one segmented row at the top of the card */
-.account-admin-page.admin-shell .wb-rail {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 16px 20px 0;
-  padding: 4px;
-  border-radius: 22px;
-  background: #f3f1ee;
-}
-.account-admin-page.admin-shell .wb-rail-item {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  height: 30px;
-  min-height: 30px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ad-text);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background calc(180ms * var(--ad-motion)) var(--ad-ease),
-    color calc(180ms * var(--ad-motion)) var(--ad-ease);
-}
-.account-admin-page.admin-shell .wb-rail-item:hover {
-  background: rgba(255, 255, 255, 0.7);
-}
-.account-admin-page.admin-shell .wb-rail-item[aria-current="true"] {
-  background: var(--ad-tint);
-  color: var(--ad-tint-ink);
-  font-weight: 700;
-}
-.account-admin-page.admin-shell .wb-rail-item.is-danger {
-  color: var(--ad-danger);
-}
-.account-admin-page.admin-shell .wb-rail-item.is-danger[aria-current="true"] {
-  background: var(--ad-danger-soft);
-  color: var(--ad-danger);
-}
 .account-admin-page.admin-shell .wb-dot {
   flex: none;
   width: 7px;
@@ -7706,24 +6621,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell .wb-dot[hidden] {
   display: none;
-}
-.account-admin-page.admin-shell .wb-card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding: 18px 24px 0;
-}
-.account-admin-page.admin-shell .wb-editor .wb-card-head h2 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 900;
-}
-.account-admin-page.admin-shell .wb-card-meta {
-  margin: 0;
-  color: var(--ad-muted);
-  font-size: 13px;
 }
 .account-admin-page.admin-shell .wb-card-body {
   display: flex;
@@ -7983,26 +6880,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 
 /* ---- 管理员与权限: the grid scrolls inside its card when it is taller than the window ---- */
-.account-admin-page.admin-shell .members-layout {
-  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
-  gap: var(--ad-gap);
-}
-.account-admin-page.admin-shell .members-side {
-  position: sticky;
-  top: 24px;
-}
-.account-admin-page.admin-shell .members-side form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-height: calc(100dvh - 48px);
-  margin: 0;
-  overflow-y: auto;
-}
-.account-admin-page.admin-shell .members-side form > label {
-  font-size: 13px;
-  color: var(--ad-muted);
-}
 .account-admin-page.admin-shell .admin-member {
   padding: 6px;
 }
@@ -8090,11 +6967,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   flex-direction: column;
   gap: var(--ad-gap);
 }
-.account-admin-page.admin-shell .overview-cards,
-.account-admin-page.admin-shell .cost-models,
-.account-admin-page.admin-shell .tiers-layout {
-  margin: 0;
-}
 .account-admin-page.admin-shell .admin-table-wrap {
   max-height: min(56dvh, 460px);
   overflow: auto;
@@ -8109,18 +6981,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell .admin-table-region {
   border-color: var(--ad-hairline);
   border-radius: 14px;
-}
-.account-admin-page.admin-shell .tiers-main {
-  overflow: hidden;
-  border: 1px solid var(--ad-hairline);
-  border-radius: var(--ad-card-radius);
-  background: #fff;
-}
-.account-admin-page.admin-shell .tiers-main .tiers-list-head,
-.account-admin-page.admin-shell .tiers-main .admin-table-region {
-  border: 0;
-  border-radius: 0;
-  background: #fff;
 }
 .account-admin-page.admin-shell .tiers-detail,
 .account-admin-page.admin-shell .tiers-main + .tiers-detail {
@@ -8177,9 +7037,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell .points-form {
   margin: 0;
 }
-.account-admin-page.admin-shell .points-grid {
-  align-items: start;
-}
 .account-admin-page.admin-shell .admin-account-toggle,
 .account-admin-page.admin-shell[data-nav="collapsed"] .admin-account-toggle,
 .account-admin-page.admin-shell .tiers-code-text,
@@ -8211,14 +7068,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell .cc-first {
   white-space: normal;
-}
-.account-admin-page.admin-shell .tiers-main > p,
-.account-admin-page.admin-shell .tiers-main > .admin-hint {
-  margin: 0;
-  padding: 0 var(--ad-card-pad) var(--ad-card-pad);
-}
-.account-admin-page.admin-shell .tiers-main .tiers-list-head {
-  padding: var(--ad-card-pad) var(--ad-card-pad) 8px;
 }
 .account-admin-page.admin-shell .admin-member > .admin-member-head {
   margin: 0;
@@ -8324,9 +7173,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell .cc-adopt-open {
   --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E");
 }
-.account-admin-page.admin-shell .cc-save-note {
-  --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 4h11l3 3v13H5z'/%3E%3Cpath d='M8 4v6h7V4M8 20v-6h8v6'/%3E%3C/svg%3E");
-}
 
 /* standard 36 wherever an older rule gave a button its own height */
 .account-admin-page.admin-shell
@@ -8381,9 +7227,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 
 /* two-column pages: fixed proportions, both columns fill the row */
-.account-admin-page.admin-shell .tiers-layout {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-}
 .account-admin-page.admin-shell .page-head-actions > button {
   align-self: center;
   margin: 0;
@@ -8452,15 +7295,7 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell .wb-roles .admin-pick .admin-badge[data-tone="ok"] {
   display: none;
 }
-.account-admin-page.admin-shell .wb-rail {
-  /* One row while it fits; with a draft and 版本历史 the nine entries wrap to a second row inside the same pill (Part 24f). */
-  flex-wrap: wrap;
-  align-items: center;
-}
 
-.account-admin-page.admin-shell .wb-rail-item.is-danger {
-  margin-left: auto;
-}
 .account-admin-page.admin-shell .wb-card details::details-content,
 .account-admin-page.admin-shell .wb-card form.character-profile-form fieldset {
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -9060,62 +7895,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   align-items: center;
   padding: 10px 0;
 }
-.account-admin-page.admin-shell .pie-svg {
-  width: 260px;
-  height: 260px;
-}
-.account-admin-page.admin-shell .pie-arc {
-  stroke-width: 6;
-  outline: none;
-  transition:
-    stroke-dasharray var(--ad-t-number) var(--ad-ease),
-    stroke-dashoffset var(--ad-t-number) var(--ad-ease),
-    stroke-width var(--ad-t-slide) var(--ad-ease);
-}
-.account-admin-page.admin-shell .pie-arc:hover,
-.account-admin-page.admin-shell .pie-arc:focus-visible {
-  stroke-width: 7;
-}
-.account-admin-page.admin-shell .pie-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 14px;
-}
-.account-admin-page.admin-shell .pie-title {
-  color: var(--ad-muted);
-  font-size: 13px;
-}
-.account-admin-page.admin-shell .pie-row {
-  display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) 70px 90px;
-  gap: 10px;
-  align-items: center;
-  padding: 6px 8px;
-  border-radius: 8px;
-  transition: background var(--ad-t-slide) var(--ad-ease);
-}
-.account-admin-page.admin-shell .pie-row:hover,
-.account-admin-page.admin-shell .pie-row:focus-visible {
-  background: #f7f5f2;
-}
-.account-admin-page.admin-shell .pie-row > i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--c);
-}
-.account-admin-page.admin-shell .pie-row > b,
-.account-admin-page.admin-shell .pie-figure {
-  font-family: "DM Mono", ui-monospace, monospace;
-}
-.account-admin-page.admin-shell .pie-figure {
-  color: var(--ad-muted);
-  text-align: right;
-}
-.account-admin-page.admin-shell .pie[data-active="true"] > .pie-tip {
-  display: block;
-}
 
 /* ---- 总览 (Overview3) ---- */
 .account-admin-page.admin-shell .ov-tiles {
@@ -9246,12 +8025,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   font-size: 18px;
   font-weight: 900;
 }
-.account-admin-page.admin-shell .ov-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  align-items: stretch;
-}
 .account-admin-page.admin-shell .ov-days,
 .account-admin-page.admin-shell .ov-by {
   border-radius: 12px;
@@ -9277,54 +8050,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell .ov-by .ot-row.is-total {
   border-top: 1px solid var(--ad-hairline);
   font-weight: 700;
-}
-.account-admin-page.admin-shell .ov-split-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.account-admin-page.admin-shell .ov-split-row {
-  display: grid;
-  grid-template-columns: 130px minmax(0, 1fr) 70px;
-  gap: 12px;
-  align-items: center;
-  height: 36px;
-  padding: 0 8px;
-  border-radius: 8px;
-  font-size: 14px;
-  transition: background var(--ad-t-slide) var(--ad-ease);
-}
-.account-admin-page.admin-shell .ov-split-row:hover {
-  background: #f7f5f2;
-}
-.account-admin-page.admin-shell .ov-split-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.account-admin-page.admin-shell .ov-rdot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: var(--r, 50%);
-  background: var(--c);
-}
-.account-admin-page.admin-shell .ov-bar {
-  display: flex;
-  height: 8px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #f0ece7;
-}
-.account-admin-page.admin-shell .ov-bar > i {
-  width: var(--w, 0%);
-  border-radius: 999px;
-  background: var(--c);
-  transition: width var(--ad-t-number) var(--ad-ease);
-}
-.account-admin-page.admin-shell .ov-split-value {
-  font-family: "DM Mono", ui-monospace, monospace;
-  text-align: right;
 }
 
 /* ---- 消耗表 (Usage3) ---- */
@@ -10876,16 +9601,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   color: var(--ad-muted);
   font-size: 12px;
 }
-.account-admin-page.admin-shell #admin-cocreation .cc-target-value {
-  box-sizing: border-box;
-  min-height: 150px;
-  padding: 12px 14px;
-  border: 1px solid var(--ad-hairline);
-  border-radius: 12px;
-  background: #fbfaf8;
-  font-size: 14px;
-  line-height: 1.7;
-}
 .account-admin-page.admin-shell #admin-cocreation .cc-target-text,
 .account-admin-page.admin-shell #admin-cocreation .cc-target-empty {
   margin: 0;
@@ -10893,56 +9608,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell #admin-cocreation .cc-target-empty {
   color: var(--ad-muted);
-}
-.account-admin-page.admin-shell #admin-cocreation .cc-target-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.account-admin-page.admin-shell #admin-cocreation .cc-target-pair {
-  display: flex;
-  flex-direction: column;
-  padding: 4px 0;
-}
-.account-admin-page.admin-shell #admin-cocreation .cc-pair-situation {
-  color: var(--ad-muted);
-  font-size: 12px;
-}
-.account-admin-page.admin-shell #admin-cocreation .cc-adopt {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  animation: adPageIn var(--ad-t-open) var(--ad-ease) both;
-}
-.account-admin-page.admin-shell #admin-cocreation .cc-adopt textarea,
-.account-admin-page.admin-shell #admin-cocreation .cc-adopt .cc-example input {
-  box-sizing: border-box;
-  width: 100%;
-  border: 1.5px solid var(--ad-amber);
-  background: var(--ad-amber-soft);
-  font-size: 14px;
-  line-height: 1.7;
-}
-.account-admin-page.admin-shell #admin-cocreation .cc-adopt textarea {
-  min-height: 150px;
-  resize: vertical;
-}
-.account-admin-page.admin-shell #admin-cocreation .cc-example {
-  display: grid;
-  gap: 8px;
-}
-.account-admin-page.admin-shell #admin-cocreation .cc-example label,
-.account-admin-page.admin-shell #admin-cocreation .cc-adopt > label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--ad-muted);
-  font-size: 12px;
-}
-.account-admin-page.admin-shell #admin-cocreation .cc-adopt-help {
-  margin: 0;
-  color: var(--ad-amber-ink);
-  font-size: 12px;
 }
 .account-admin-page.admin-shell #admin-cocreation .cc-adopt-actions {
   display: flex;
@@ -12085,24 +10750,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   font-size: 14px;
   font-weight: 400;
 }
-.account-admin-page.admin-shell .cs-feel {
-  height: 20px;
-  min-height: 20px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 999px;
-  background: #f0ece7;
-  color: var(--ad-muted);
-  font-size: 11px;
-}
-.account-admin-page.admin-shell .cs-feel.is-likes {
-  background: var(--ad-ok-soft);
-  color: var(--ad-ok);
-}
-.account-admin-page.admin-shell .cs-feel.is-dislikes {
-  background: var(--ad-danger-soft);
-  color: var(--ad-danger);
-}
 /* ---- Part 24i: the ordered item lists (别名 of a character, 称呼 of a direction) ---- */
 .account-admin-page.admin-shell .cs-items {
   display: flex;
@@ -12198,15 +10845,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   font-size: 12px;
   text-align: right;
   white-space: nowrap;
-}
-.account-admin-page.admin-shell .cs-item-tools {
-  display: inline-flex;
-  flex: none;
-  gap: 4px;
-}
-.account-admin-page.admin-shell .cs-item-tools .cs-mini {
-  white-space: nowrap;
-  padding: 0 8px;
 }
 .account-admin-page.admin-shell .cs-item > p.cs-item-error {
   margin: 0 0 0 26px;
@@ -12392,10 +11030,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.account-admin-page.admin-shell .cs-start-actions {
-  display: flex;
-  gap: 8px;
 }
 @container adc (max-width: 1040px) {
   .account-admin-page.admin-shell .cs-main {
@@ -12703,11 +11337,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   transform: translateX(16px);
 }
 /* structured editors */
-.account-admin-page.admin-shell .cn-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 20px;
-}
 .account-admin-page.admin-shell .cn-field {
   display: flex;
   flex-direction: column;
@@ -12718,45 +11347,10 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   color: var(--ad-muted);
   font-size: 13px;
 }
-.account-admin-page.admin-shell .cn-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.account-admin-page.admin-shell .cn-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  box-sizing: border-box;
-  height: 30px;
-  min-height: 30px;
-  padding: 0 6px 0 12px;
-  border: 1px solid #e2ddd6;
-  border-radius: 999px;
-  background: #fff;
-  font-size: 13px;
-}
-.account-admin-page.admin-shell .cn-chip:has(input[data-dirty="true"]) {
-  border-color: var(--ad-amber);
-  background: var(--ad-amber-soft);
-}
-.account-admin-page.admin-shell #admin-characters .cn-chip input.cn-chip-input {
-  width: auto;
-  height: 26px;
-  min-height: 0;
-  padding: 0;
-  border: 0 !important;
-  background: transparent !important;
-  box-shadow: none;
-  font-size: 13px;
-}
 .account-admin-page.admin-shell button.cn-add {
   border-style: dashed;
   color: var(--ad-muted);
   font-weight: 400;
-}
-.account-admin-page.admin-shell button.cn-chip.cn-add {
-  padding: 0 12px;
 }
 .account-admin-page.admin-shell button.cn-x {
   width: 22px;
@@ -12780,9 +11374,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 32px;
   gap: 10px;
   align-items: start;
-}
-.account-admin-page.admin-shell .cn-pair .cn-situation {
-  grid-column: 1 / -1;
 }
 .account-admin-page.admin-shell .cn-pair .cn-reply {
   min-height: 40px;
@@ -13216,27 +11807,8 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   border-radius: 12px;
   background: #fbfaf8;
 }
-.account-admin-page.admin-shell #admin-cocreation .cc-draft-box .cc-target-value {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
 .account-admin-page.admin-shell #admin-cocreation .cc-draft-box textarea {
   min-height: 84px;
-}
-.account-admin-page.admin-shell #admin-cocreation form.cc-adopt {
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.account-admin-page.admin-shell #admin-cocreation form.cc-adopt > select {
-  align-self: flex-start;
-  height: 32px;
-  min-height: 32px;
-  width: auto;
-  max-width: 100%;
-  font-size: 13px;
 }
 
 .account-admin-page.admin-shell .cs-call > .is-name {
@@ -15015,45 +13587,7 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
     transform: scale(1.15);
   }
 }
-.account-admin-page.admin-shell .vc-origin {
-  display: inline-block;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--ad-primary-soft);
-  color: var(--ad-primary);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 18px;
-  animation: adPop calc(220ms * var(--ad-motion)) var(--ad-ease) both;
-}
 /* ---- Part 29 E: the 声音 tab in order: voice line, 准备, then per slot 生成 (primary) with the upload folded under it ---- */
-.account-admin-page.admin-shell .vc-voice {
-  margin: 0 0 8px;
-  color: var(--ad-muted);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.account-admin-page.admin-shell .vc-why {
-  margin: 6px 0 0;
-  color: var(--ad-muted);
-  font-size: 13px;
-}
-.account-admin-page.admin-shell .vc-why:not([hidden]) {
-  animation: adPop calc(220ms * var(--ad-motion)) var(--ad-ease) both;
-}
-.account-admin-page.admin-shell .vc-prepare {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin: 4px 0 0;
-}
-.account-admin-page.admin-shell .vc-prepare label {
-  margin: 0;
-}
-.account-admin-page.admin-shell .vc-prepare > button {
-  min-width: 160px;
-}
 .account-admin-page.admin-shell .vc-materials {
   display: grid;
   gap: 12px;
@@ -15091,50 +13625,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   justify-self: start;
   animation: adPop calc(220ms * var(--ad-motion)) var(--ad-ease) both;
 }
-.account-admin-page.admin-shell .vc-upload {
-  color: var(--ad-muted);
-  font-size: 13px;
-}
-.account-admin-page.admin-shell .vc-upload > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  width: fit-content;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--ad-hairline);
-  border-radius: 8px;
-  color: var(--ad-primary);
-  cursor: pointer;
-  list-style: none;
-  transition:
-    background-color calc(160ms * var(--ad-motion)) var(--ad-ease),
-    border-color calc(160ms * var(--ad-motion)) var(--ad-ease);
-}
-.account-admin-page.admin-shell .vc-upload > summary::-webkit-details-marker {
-  display: none;
-}
-.account-admin-page.admin-shell .vc-upload > summary::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: rotate(-45deg);
-  transition: transform calc(180ms * var(--ad-motion)) var(--ad-ease);
-}
-.account-admin-page.admin-shell .vc-upload[open] > summary::before {
-  transform: rotate(45deg);
-}
-.account-admin-page.admin-shell .vc-upload > summary:hover {
-  background: var(--ad-primary-soft);
-  border-color: var(--ad-primary);
-}
-.account-admin-page.admin-shell .vc-upload[open] {
-  display: grid;
-  gap: 8px;
-  animation: adPop calc(220ms * var(--ad-motion)) var(--ad-ease) both;
-}
 /* The doubled class names below out-rank the character editor's `#admin-characters .wb-card :is(input...)` full-width rule. */
 /* ---- Part 30: slots and takes (features/admin/clip-takes-panel.ts). One row per take, every action one of two button sizes. ---- */
 .account-admin-page.admin-shell .vc-panel {
@@ -15151,12 +13641,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell .vc-voice-line p {
   margin: 0;
   color: var(--ad-muted);
-}
-.account-admin-page.admin-shell .vc-kv {
-  display: inline-flex;
-  gap: 6px;
-  align-items: baseline;
-  overflow-wrap: anywhere;
 }
 .account-admin-page.admin-shell .vc-k {
   color: var(--ad-muted);
@@ -15438,13 +13922,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell .ad-file:has(.ad-file-input:disabled) {
   opacity: 0.5;
-}
-.account-admin-page.admin-shell .ad-file-name {
-  min-width: 0;
-  color: var(--ad-muted);
-  font-size: 13px;
-  /* the console has no ellipsis (24b-3): a long file name wraps */
-  overflow-wrap: anywhere;
 }
 
 /* ---- Part 27: the shared row controls of the ordered lists - a drag handle and one × (features/admin/ui/item-controls.ts) ---- */
@@ -17174,10 +15651,6 @@ button:not(
 .account-admin-page.admin-shell #wb-arc-host:not(:has(.arc-panel:not([hidden]))) {
   display: none;
 }
-.account-admin-page.admin-shell .arc-hint {
-  margin: 0;
-  flex: 1 1 280px;
-}
 .account-admin-page.admin-shell .arc-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -17365,31 +15838,6 @@ button:not(
   }
 }
 /* Part 35: 多轮预演, one wide panel. Compact controls are 32 px high, standard ones 40 px; every transition eases with --ad-motion. */
-.account-admin-page.admin-shell .pw-rehearse {
-  align-self: flex-start;
-  height: var(--ad-h-compact, 32px);
-}
-.account-admin-page.admin-shell .admin-drawer .rh {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  gap: 20px;
-  padding: 0;
-  height: 100%;
-}
-.account-admin-page.admin-shell .rh-rail {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 16px 0 16px 16px;
-  overflow: auto;
-  border-right: 1px solid var(--ad-line);
-}
-.account-admin-page.admin-shell .rh-rail h4 {
-  margin: 12px 8px 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ad-muted);
-}
 .account-admin-page.admin-shell .rh-pick,
 .account-admin-page.admin-shell .rh-run {
   display: flex;
@@ -17456,10 +15904,6 @@ button:not(
 .account-admin-page.admin-shell .rh-editor input[type="text"] {
   height: 40px;
   width: 100%;
-}
-.account-admin-page.admin-shell .rh-title {
-  font-weight: 600;
-  line-height: 40px;
 }
 .account-admin-page.admin-shell .rh-actions,
 .account-admin-page.admin-shell .rh-settings,
@@ -17905,15 +16349,6 @@ button:not(
   gap: 0;
   padding: 0;
 }
-.account-admin-page.admin-shell .rh-inline .rh-rail {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  padding: var(--ad-sp-3, 12px);
-  border-right: 0;
-  border-bottom: 1px solid var(--ad-line);
-  overflow: visible;
-}
 .account-admin-page.admin-shell .rh-inline .rh-main {
   padding: var(--ad-sp-3, 12px);
   overflow: visible;
@@ -18109,23 +16544,11 @@ button:not(
 .account-admin-page.admin-shell .sp-sample:hover {
   background: var(--ad-tint);
 }
-.account-admin-page.admin-shell .sp-sample-text p {
-  margin: 0;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.account-admin-page.admin-shell .sp-player {
-  color: var(--ad-muted);
-}
 .account-admin-page.admin-shell .sp-sample-actions {
   display: flex;
   flex: none;
   align-items: center;
   gap: 6px;
-}
-.account-admin-page.admin-shell .sp-none {
-  color: var(--ad-muted);
-  font-size: 13px;
 }
 .account-admin-page.admin-shell .rh-bubble {
   display: flex;
@@ -18310,10 +16733,6 @@ button:not(
   border-radius: var(--ad-radius);
   background: var(--ad-surface);
   animation: adPop calc(220ms * var(--ad-motion)) var(--ad-ease) both;
-}
-.account-admin-page.admin-shell .mm-use-hit {
-  color: var(--ad-muted);
-  font-size: 12px;
 }
 
 /* Part 37c-1b: the editable library (add / edit / delete / 已删除), the upload preview and the 待审 queue. Every transition runs under
@@ -21112,11 +19531,6 @@ details.pw-review-section:has(> summary.dc)::details-content {
     font-size: 15px;
     white-space: nowrap;
   }
-  .page-shell .brand-mark {
-    width: 24px;
-    height: 24px;
-    flex: none;
-  }
   .page-shell .head-actions {
     grid-column: 2;
     grid-row: 1;
@@ -21354,17 +19768,6 @@ details.pw-review-section:has(> summary.dc)::details-content {
   font-size: 13px;
   color: #5a6762;
 }
-.legal-doc .legal-todo {
-  background: #fff1c2;
-  border-radius: 4px;
-  padding: 0 3px;
-}
-.legal-doc .legal-draft {
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: #fff1c2;
-  font-size: 13px;
-}
 .legal-doc nav {
   margin-top: 32px;
   font-size: 13px;
@@ -21560,11 +19963,6 @@ body.legal-page {
   font-style: normal;
   font-weight: 400;
 }
-.mp-blurb {
-  font-size: 14px;
-  line-height: 1.5;
-  opacity: 0.8;
-}
 .mp-prices {
   display: flex;
   flex-wrap: wrap;
@@ -21742,10 +20140,6 @@ body.legal-page {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   letter-spacing: 0.12em;
 }
-.mi-quota {
-  font-weight: 650;
-  color: #294b40;
-}
 .mi-small {
   flex: none;
   min-height: 36px;
@@ -21786,19 +20180,6 @@ body.legal-page {
 .mi-chev {
   color: #8a958f;
   font-size: 20px;
-}
-.mi-buttons {
-  display: flex;
-  gap: 10px;
-}
-.mi-buttons .acct-primary {
-  flex: 1;
-}
-.mi-buttons .mi-login {
-  flex: 1;
-  border: 1px solid rgba(41, 75, 64, 0.35);
-  border-radius: 12px;
-  text-decoration: none;
 }
 .mi-signup-first {
   margin: 12px 0 0;
@@ -22152,15 +20533,6 @@ body.legal-page {
 .face-play svg {
   width: 16px;
   height: 16px;
-}
-.face-line {
-  flex: 1;
-  min-width: 0;
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .face-sheen {
   position: absolute;
@@ -23410,10 +21782,6 @@ html:has(.signed-out-page) {
   color: #fff;
   border-radius: 22px 6px 22px 22px;
 }
-.cc-sheet .cc-bubble-in .cc-area {
-  background: #fff;
-  border-radius: 6px 22px 22px 22px;
-}
 .cc-sheet .cc-send {
   background: var(--bb-ink);
   box-shadow: none;
@@ -24510,10 +22878,6 @@ html.theme-fade *::after {
   --bb-ink: #141414;
   --bb-sub: #4a4a4a;
   color: #141414;
-}
-:root[data-theme="dark"] .cc-sheet .cc-bubble-in .cc-area {
-  background: var(--s-card);
-  color: var(--bb-ink);
 }
 :root[data-theme="dark"] .cc-sheet .cc-bubble-out .cc-area,
 :root[data-theme="dark"] .cc-sheet .cc-send {
