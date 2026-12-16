@@ -32,7 +32,7 @@ import {
 } from './profile-draft.ts';
 
 /**
- * Part 37b: the ONE box every 采纳 into the 说话档案 goes through (共创收件箱, ⭐ in 多轮预演, ⭐ in 测试对话). The owner picks the
+ * the ONE box every 采纳 into the 说话档案 goes through (共创收件箱, ⭐ in 多轮预演, ⭐ in 测试对话). The owner picks the
  * destination: 核心卡 + a field, or 说话样本 + a situation. The result goes into that character's 草稿 through the existing draft
  * save (compare-and-swap); nothing is published (正式版本 stays the one way live). No queue and no storage of its own: the draft and
  * its version history are the review and the rollback.
@@ -301,7 +301,7 @@ export function adoptBox(deps: AdoptBoxDeps) {
             deps.toast(`已加入草稿 ${saved.revision}。发布前玩家看不到。`, 'ok');
             close();
           } catch (caught) {
-            // Part 59: not a failed save but an interruption: the box stays as typed and saves again after re-authentication.
+            // Not a failed save but an interruption: the box stays as typed and saves again after re-authentication.
             if (isInterrupted(caught)) {
               showError(INTERRUPTED_LINE);
               adminConnection.retryAfterReauth(`adopt-box:${source.characterId}`, () => save.click());

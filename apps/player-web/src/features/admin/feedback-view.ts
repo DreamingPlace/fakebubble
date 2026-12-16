@@ -13,7 +13,7 @@ import { segmented } from './ui/segmented.ts';
 import { errorLine } from './ui/error-line.ts';
 
 /**
- * 语音反馈 (Part 36, the owner's page): how many 👍 / 👎 each character, each 回复写法 and each model got over a range, and the 👎
+ * 语音反馈 (the owner's page): how many 👍 / 👎 each character, each 回复写法 and each model got over a range, and the 👎
  * replies, newest first, in the pseudonymous form of 测试对话 (the anonymous code, nicknames replaced). Her voice plays here; an
  * item can be marked 已听. No sentence explains the page: the words are on hover (docs/ADMIN_COPY.md).
  */

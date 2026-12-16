@@ -2,7 +2,7 @@ import type { CastDoc } from '../../../../../../packages/contracts/web-cast.ts';
 import { nameOf } from './cast-model.ts';
 
 /**
- * Part 24b-7: what one stored cast version holds, set against the live one, in words (never an id): the characters' name cards,
+ * what one stored cast version holds, set against the live one, in words (never an id): the characters' name cards,
  * the directions, the groups, the stories and the memes that were added, removed or changed. Pure; nothing is read or written.
  */
 export type CastPart = '角色' | '方向' | '组合' | '故事' | '梗';

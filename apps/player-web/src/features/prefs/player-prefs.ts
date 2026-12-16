@@ -1,5 +1,5 @@
 /**
- * Part 25b: what a player chooses about how the site looks - the theme, a frame for their own avatar and a background colour for
+ * what a player chooses about how the site looks - the theme, a frame for their own avatar and a background colour for
  * each chat. No per-player settings store exists on the server (and a migration was out of scope), so these live in this device's
  * localStorage for everyone, guests included. They carry no identity: a character id and a colour, never a nickname or a player id.
  * A storage that is off or full leaves the page working for the current visit.
@@ -13,7 +13,7 @@ export type PlayerPrefsData = {
   theme: ThemePref;
   frame: FrameId;
   chatBg: Record<string, ChatBackground>;
-  /** Part 31b: the character whose card this device last looked at (an id and nothing else). Absent = a first visit. */
+  /** The character whose card this device last looked at (an id and nothing else). Absent = a first visit. */
   lastViewed?: string;
 };
 

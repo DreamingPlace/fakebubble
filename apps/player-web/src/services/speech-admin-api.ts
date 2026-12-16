@@ -1,5 +1,5 @@
 /**
- * Part 24k-1: the admin speech path as the pages see it (生成 a 成品, 预演 试听). Strict about shape; the cost is
+ * the admin speech path as the pages see it (生成 a 成品, 预演 试听). Strict about shape; the cost is
  * micro-USD, the same unit as everywhere on the console.
  */
 export type SpeechEstimate =

@@ -1,13 +1,13 @@
 import { h } from './h.ts';
 
 /**
- * The first-time guide of the chat's ⋯ menu (Part 21f): one small bubble pointing at the button. Tapping the bubble or
+ * The first-time guide of the chat's ⋯ menu: one small bubble pointing at the button. Tapping the bubble or
  * opening the menu dismisses it for good. The dismissal is remembered in localStorage; if storage is unavailable the bubble
  * is shown at most once per page load.
  */
 export const GUIDE_KEY = 'fakebubble.chat-menu-guide.v1';
 export const guideCopy = {
-  /** Part 24c: one line for everyone, whether or not the player can choose a model. */
+  /** One line for everyone, whether or not the player can choose a model. */
   text: (name: string) => `给${name}换个大脑？或者来说说你心中的${name}～`,
 };
 
@@ -57,7 +57,7 @@ export function mountChatGuide(button: HTMLElement, host: HTMLElement, text: () 
       bubble.addEventListener('click', dismiss);
       button.addEventListener('click', dismiss);
       host.append(bubble);
-      // The chat's first line (X已添加了你) moves down while the bubble hangs under the header, so both can be read (Part 25b).
+      // The chat's first line (X已添加了你) moves down while the bubble hangs under the header, so both can be read.
       host.classList?.add?.('has-guide');
     },
     dismiss,

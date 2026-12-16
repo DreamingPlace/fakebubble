@@ -1,5 +1,5 @@
 /**
- * Part 62: the page's CSP is `style-src 'self'`, which refuses an inline `style` ATTRIBUTE (a `style` attribute set by script or written in markup:
+ * the page's CSP is `style-src 'self'`, which refuses an inline `style` ATTRIBUTE (a `style` attribute set by script or written in markup:
  * `style-src-attr`, and in Safari the styles then never apply). The CSSOM is allowed: `el.style.cssText = …` and `el.style.setProperty(…)`.
  * Every element builder sets attributes through here, so a `style` entry can never reach `setAttribute`. The CSP is never loosened.
  */

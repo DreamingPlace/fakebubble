@@ -50,7 +50,7 @@ export function bound(
   set: (value: string) => void,
   options: { area?: boolean; max?: number; rows?: number; placeholder?: string; after?: (() => void) | undefined } = {},
 ) {
-  // Part 24b-7b: the field is shaped by its limit: a short value (≤40) is a single-line input sized to it; one sentence (≤200, or a
+  // The field is shaped by its limit: a short value (≤40) is a single-line input sized to it; one sentence (≤200, or a
   // single line with a longer limit) a box that starts at one line and grows; a paragraph starts at four lines and grows.
   const kind = options.area
     ? options.max && options.max <= 200
@@ -100,7 +100,7 @@ export function toggleChip(label: string, on: boolean, enabled: boolean, onToggl
 }
 
 /**
- * The picker for story participants and group members (Part 24b-4): every character of the cast, and (with `people`) every person,
+ * The picker for story participants and group members: every character of the cast, and (with `people`) every person,
  * as chips with a colour dot and the name, any number of them selected. `max` is the server's cap; once reached only the chosen
  * ones stay clickable (to take them off).
  */

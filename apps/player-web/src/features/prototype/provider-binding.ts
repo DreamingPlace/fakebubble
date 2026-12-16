@@ -35,14 +35,14 @@ export type Shell = {
   head: HTMLElement;
   card(id: WebProviderCharacterId): HTMLElement;
   mark(id: WebProviderCharacterId): string;
-  /** Part 31b: the character's picture URL, or null. */
+  /** The character's picture URL, or null. */
   portrait?(id: WebProviderCharacterId): string | null;
   name(id: WebProviderCharacterId): string;
-  /** Part 45: the number printed on the character's card (for the share sheet's small card). */
+  /** The number printed on the character's card (for the share sheet's small card). */
   cardNo?(id: WebProviderCharacterId): string;
 };
 
-/** Part 26a: the two lines of the one-character rule (GUEST_ONE_CHARACTER_ENABLED); 注册 in the second one opens the signup sheet. */
+/** The two lines of the one-character rule (GUEST_ONE_CHARACTER_ENABLED); 注册 in the second one opens the signup sheet. */
 export const guestLockCopy = {
   first: '新客人，就决定是这位小四四了吗？',
   lockedLink: '注册',
@@ -81,7 +81,7 @@ const play =
 
 /** One playable voice bubble; bubbles of the same reply (operationId) form a WeChat-style queue. */
 /**
- * Part 38a: the header swaps between the nickname and 「正在讲话中」 with a short crossfade: the new text fades in while a
+ * the header swaps between the nickname and 「正在讲话中」 with a short crossfade: the new text fades in while a
  * copy of the old one fades out above it. Nothing animates under reduced motion, or where the page has no animations.
  */
 export function crossfadeTitle(title: HTMLElement, previous: string, ms = 180) {
@@ -115,7 +115,7 @@ export class LiveBinding {
   private readonly voices = new Map<string, VoiceEntry>();
   private readonly replies = new Map<string, VoiceEntry[]>();
   private nowPlaying: VoiceEntry | null = null;
-  /** Voice messages waiting for the current clip to end, in arrival order (Part 38a). Emptied when the player leaves the chat. */
+  /** Voice messages waiting for the current clip to end, in arrival order. Emptied when the player leaves the chat. */
   private queue: VoiceEntry[] = [];
   /** A clip is being fetched: the queue must not start another one. */
   private loading = false;
@@ -124,7 +124,7 @@ export class LiveBinding {
   private generation = 0;
   private readonly loaded = new Set<string>();
   private readonly shown = new Set<string>();
-  /** Part 36: a reply (a turn) is being waited for. The composer is never blocked by it: new bubbles wait for the next turn. */
+  /** a reply (a turn) is being waited for. The composer is never blocked by it: new bubbles wait for the next turn. */
   private get busy() {
     return this.watching.size > 0;
   }
@@ -226,7 +226,7 @@ export class LiveBinding {
   private get deleteEnabled() {
     return this.account.features?.accountDelete === true;
   }
-  /** Part 48: the real binding is the session itself, so it is always ready (the first paint's deferred binding is not). */
+  /** The real binding is the session itself, so it is always ready (the first paint's deferred binding is not). */
   readonly ready = true;
   request() {
     return Promise.resolve(this);
@@ -303,7 +303,7 @@ export class LiveBinding {
             disabled: this.invitation.locked,
             onSelect: () => this.openCocreation(character.characterId),
           },
-          // Part 25b: 外观 is for everyone, guests included; the choices stay on this device.
+          // 外观 is for everyone, guests included; the choices stay on this device.
           {
             label: lookCopy.title,
             onSelect: () =>
@@ -344,7 +344,7 @@ export class LiveBinding {
       aura: ['--aura-1', '--aura-2', '--aura-3', '--accent'].map((name) =>
         card.style.getPropertyValue(name),
       ) as unknown as [string, string, string, string],
-      // Part 39: every live character in the home page order (首页顺序): the dice and the ＋ pick from it.
+      // Every live character in the home page order (首页顺序): the dice and the ＋ pick from it.
       everyone: this.view.characters.map((entry) => ({
         characterId: entry.characterId,
         name: shell.name(entry.characterId),
@@ -353,14 +353,14 @@ export class LiveBinding {
       guest: this.cocreationGuest,
     });
   }
-  /** Part 65: 世界背景, the published text and a box for a suggestion. */
+  /** 世界背景, the published text and a box for a suggestion. */
   private worldOpen = false;
   private openWorld() {
     if (this.worldOpen) return;
     this.worldOpen = true;
     openWorldSheet({ api: this.api, onClose: () => void (this.worldOpen = false) });
   }
-  /** Part 25c: no signed-up account and not an unlimited player - the co-creation thank-you hints that signing up earns points. */
+  /** No signed-up account and not an unlimited player - the co-creation thank-you hints that signing up earns points. */
   private get cocreationGuest() {
     if (this.hasLogin) return false;
     const account = this.account;
@@ -428,7 +428,7 @@ export class LiveBinding {
     });
   }
 
-  /** Part 21b: the model picker entry of the chat's ⋯ menu, only for a player who can choose a model (PLAYER_MODEL_CHOICE_ENABLED). */
+  /** The model picker entry of the chat's ⋯ menu, only for a player who can choose a model (PLAYER_MODEL_CHOICE_ENABLED). */
   private modelMenu(characterName: string, accent: string) {
     const info = this.account.signedIn ? this.account.modelChoice : undefined;
     if (!info) return [];
@@ -451,7 +451,7 @@ export class LiveBinding {
   }
 
   /**
-   * 消费记录: a player with a points account or an invitation, and (Part 21i) a guest on the trial, whose page lists its own
+   * 消费记录: a player with a points account or an invitation, and a guest on the trial, whose page lists its own
    * trial replies and no balance. Undefined when this player has none.
    */
   private billingAction(): (() => void) | undefined {
@@ -485,7 +485,7 @@ export class LiveBinding {
     return `体验剩余 ${access.remainingReplies} 次`;
   }
 
-  /** Part 63: the key screen. The account read is refreshed behind it so the picker and the footer follow. */
+  /** The key screen. The account read is refreshed behind it so the picker and the footer follow. */
   private openByok() {
     const byok = this.account.signedIn ? this.account.byok : undefined;
     if (!byok) return;
@@ -547,9 +547,9 @@ export class LiveBinding {
         signup: () => void this.openAccount('signup'),
         login: () => void this.openAccount('login'),
         ...(billing ? { billing } : {}),
-        // Part 63: the key screen, for a signed-up player while BYOK is on.
+        // The key screen, for a signed-up player while BYOK is on.
         ...(account?.byok && mode === 'player' ? { byok: () => this.openByok() } : {}),
-        // Part 24c: only a player on points earns them (not a guest, not an unlimited player).
+        // Only a player on points earns them (not a guest, not an unlimited player).
         ...(account && this.modelChoice?.metered === true && !this.tier?.unlimited
           ? { earn: () => this.openEarn() }
           : {}),
@@ -594,7 +594,7 @@ export class LiveBinding {
       actions.append(button);
       return button;
     };
-    // Part 65: 世界背景, beside the account entries; everyone (guests too) may open it.
+    // 世界背景, beside the account entries; everyone (guests too) may open it.
     const world = () => action(worldCopy.button, 'head-account head-world', () => this.openWorld());
     if (this.hasLogin) {
       world();
@@ -640,7 +640,7 @@ export class LiveBinding {
   }
 
   /**
-   * Part 26a. The characters an unregistered guest may chat with, or undefined when the rule does not apply (the server only
+   * The characters an unregistered guest may chat with, or undefined when the rule does not apply (the server only
    * sends the list to such a guest while GUEST_ONE_CHARACTER_ENABLED is on). [] = none chosen yet.
    */
   private get guestMay() {
@@ -701,7 +701,7 @@ export class LiveBinding {
     if (!card) return;
     this.renderGuestNote(characterId, card);
     const access = this.view.access;
-    // Part 26a: while the one-character rule applies, its prompt answers a tap on send; the old trial lock must not disable the button first.
+    // While the one-character rule applies, its prompt answers a tap on send; the old trial lock must not disable the button first.
     const locked =
       !access.lockedCharacterIds &&
       access.kind === 'guest' &&
@@ -776,7 +776,7 @@ export class LiveBinding {
 
   private inviteDialog() {
     if (this.dialog) return;
-    // While accounts are open a redemption belongs to a login (Part 22a: an invite is an entitlement of a signed-up player). A
+    // While accounts are open a redemption belongs to a login (an invite is an entitlement of a signed-up player). A
     // guest may open this dialog, but a code it enters is not sent anywhere: it is told to sign up, and the code is not consumed.
     const guestMustSignUp = () => this.signupOpen && !this.hasLogin;
     // Once the guest has been told to sign up, 兑换 goes away: there is nothing it could do.
@@ -963,7 +963,7 @@ export class LiveBinding {
       this.stopAudio();
       this.pump();
     };
-    // Part 24k-2: the played part of the waveform (pill and chat bubbles alike) is painted in the character's main.
+    // The played part of the waveform (pill and chat bubbles alike) is painted in the character's main.
     audio.addEventListener('timeupdate', () => {
       if (this.audio !== audio) return;
       const button = this.progressTarget(entry);
@@ -1131,7 +1131,7 @@ export class LiveBinding {
       bubble.className = 'text-bubble incoming-text';
       bubble.textContent = message.text;
       if (message.viaBackup && message.replyOrdinal === 0) {
-        // Part 21b: the bubble and its one-line note stay together as a single flex item.
+        // The bubble and its one-line note stay together as a single flex item.
         const stack = document.createElement('div');
         stack.className = 'text-with-note';
         stack.append(bubble, backupNote(message.viaBackup, this.modelChoice?.metered !== false));
@@ -1167,7 +1167,7 @@ export class LiveBinding {
       toggle.textContent = visible ? '收起文字' : '转文字';
       toggle.setAttribute('aria-expanded', String(visible));
     });
-    // Part 21b: a reply the backup model wrote says so, once, under its first voice bubble.
+    // a reply the backup model wrote says so, once, under its first voice bubble.
     if (message.viaBackup && message.replyOrdinal === 0)
       row.querySelector('.voice-stack')?.append(backupNote(message.viaBackup, this.modelChoice?.metered !== false));
     this.showRating(row, message.messageId, false);
@@ -1176,8 +1176,8 @@ export class LiveBinding {
   }
 
   /**
-   * Part 36: the one long-press menu. 引用 for any bubble (the welcome clip is not a stored message, so it has none); a character's voice
-   * message that has audio also offers 分享为卡片 (the share sheet of Part 45; sharing lives only here); her replies offer 👍 / 👎.
+   * the one long-press menu. 引用 for any bubble (the welcome clip is not a stored message, so it has none); a character's voice
+   * message that has audio also offers 分享为卡片 (sharing lives only here); her replies offer 👍 / 👎.
    */
   private attachMenu(characterId: WebProviderCharacterId, row: HTMLElement, bubbleSelector: string) {
     attachLongPress(row, () => this.openMenu(characterId, row, bubbleSelector));
@@ -1430,12 +1430,12 @@ export class LiveBinding {
   }
 
   /**
-   * Part 36: sends ONE bubble. Bubbles in a row are stored one by one, in the order they were typed (the composer is never blocked
+   * sends ONE bubble. Bubbles in a row are stored one by one, in the order they were typed (the composer is never blocked
    * by a reply); the character answers the whole batch once, after 4 s of quiet or at five bubbles. This page follows that turn
    * (`watchTurn`): it shows her reply when it lands, and says "正在讲话中" only while she is replying.
    */
   async send(characterId: WebProviderCharacterId, text: string, card: HTMLElement, onAccepted?: () => void) {
-    // Part 26a: nothing is sent and the draft stays; the page says why, and 注册 opens the signup sheet.
+    // Nothing is sent and the draft stays; the page says why, and 注册 opens the signup sheet.
     if (this.guestLocked(characterId)) {
       this.lockPrompt(characterId, card);
       return;

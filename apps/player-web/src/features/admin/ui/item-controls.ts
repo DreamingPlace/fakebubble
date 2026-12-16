@@ -1,7 +1,7 @@
 import { h } from '../../cocreation/h.ts';
 
 /**
- * Part 27: the two controls every ordered item list of the console shares (aliases / 称呼, welcome lines, palette): a drag handle
+ * the two controls every ordered item list of the console shares (aliases / 称呼, welcome lines, palette): a drag handle
  * (pointer and touch, with motion: ui/drag-order.ts) and one × to remove the row. Keyboard reordering is Alt+↑ / Alt+↓ on a focused
  * row (the handle, or a field inside the row); every move is announced through a polite live region.
  */

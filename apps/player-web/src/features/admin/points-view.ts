@@ -60,7 +60,7 @@ export function pointsView(
     }) => Promise<PointsGrantResult>;
     resetPreview: () => Promise<PointsResetResult>;
     reset: (requestId: string) => Promise<PointsResetResult>;
-    /** Part 24c: the three numbers of points for co-creation notes. Without them the form is not on the page. */
+    /** The three numbers of points for co-creation notes. Without them the form is not on the page. */
     cocreation?: {
       read: () => Promise<CocreationPointsSettings & { revision: number }>;
       save: (
@@ -332,7 +332,7 @@ export function pointsView(
       h(
         'div',
         { class: 'pt-head' },
-        // Part 24b-7f: what the reset does is the heading's hover tip; the zone below keeps its own irreversible-action note and confirm
+        // What the reset does is the heading's hover tip; the zone below keeps its own irreversible-action note and confirm
         hoverValue(h('h3', { text: '重置全部额度' }), '每天补充的人：加 7 天的量，不超过上限。不限量的人不变。'),
       ),
       resetOutcome,
@@ -340,7 +340,7 @@ export function pointsView(
     );
   };
 
-  // Part 24c: 共创积分 (the three values). A changed value is amber until 保存; one 保存.
+  // 共创积分 (the three values). A changed value is amber until 保存; one 保存.
   const ccBox = h('section', { class: 'points-cocreation pt-cc', attrs: { id: 'points-cocreation' }, hidden: true });
   let ccRevision = 0;
   let ccBase: CocreationPointsSettings | null = null;
@@ -429,7 +429,7 @@ export function pointsView(
       }),
   );
   ccBox.replaceChildren(
-    // Part 24b-7f: the sub-line is the heading's hover tip (the heading sits in the row of its own fields, no wrapper)
+    // The sub-line is the heading's hover tip (the heading sits in the row of its own fields, no wrapper)
     hoverValue(h('h3', { text: '共创积分' }), '玩家写共创留言得到的点数。写给制作组的留言不算。'),
     ...ccFields.map((field) => field.node),
     ccProblem,

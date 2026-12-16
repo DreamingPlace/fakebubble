@@ -27,7 +27,7 @@ export type DangerZoneOptions = {
 };
 
 /**
- * Part 24b-6, shared piece 4: the danger zone replaces the modal confirms for destructive actions. A danger-outlined button at
+ * the danger zone confirms destructive actions in place. A danger-outlined button at
  * the bottom of its area opens the zone in place (240 ms), which shows the impact numbers. The biggest actions then ask for the
  * typed name and a 1.5 s hold (a fill runs across the button; letting go early starts over); smaller ones have one confirm button.
  * Server calls and their parameters are the caller's, unchanged.
@@ -38,7 +38,7 @@ export function dangerZone(options: DangerZoneOptions) {
     text: options.open,
     attrs: { type: 'button', 'aria-expanded': 'false', ...(options.openerId ? { id: options.openerId } : {}) },
   });
-  // Part 24b-7b: it opens something, so it shows the chevron like every other disclosure.
+  // It opens something, so it shows the chevron like every other disclosure.
   disclosureButton(opener, options.open, false);
   const impactHost = h('div', { class: 'dz-impact' });
   const note = options.note ? h('p', { class: 'dz-note', text: options.note }) : null;

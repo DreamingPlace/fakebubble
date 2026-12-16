@@ -2,7 +2,7 @@ import { h } from './h.ts';
 
 export type ChatMenuItem = {
   label: string;
-  /** Secondary line; the top-bar account menu has none (Part 21i). */
+  /** Secondary line; the top-bar account menu has none. */
   sub?: string;
   /** A short value at the right edge of the row (the clock time a waiting entry opens again). */
   trail?: string;

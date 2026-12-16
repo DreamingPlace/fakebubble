@@ -1,5 +1,5 @@
 /**
- * Part 49: ONE way to show a playing voice. The played part of the waveform's bars is painted in the character's main colour: a copy of
+ * ONE way to show a playing voice. The played part of the waveform's bars is painted in the character's main colour: a copy of
  * the bars (`.pk-played`) sits over the grey ones and is clipped to the playhead by `--pk-progress` (0..1) on the voice button.
  * Used by the chat's voice bubbles and welcome row (a `.sound-bars` drawing), the home card's pill and the shared page (`.face-bars`).
  * There is no separate progress line anywhere.

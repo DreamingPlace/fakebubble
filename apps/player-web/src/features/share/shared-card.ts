@@ -1,5 +1,5 @@
 /**
- * Part 25b / Part 45: the page a person lands on when someone shares a character's voice message with them. It is the character's
+ * the page a person lands on when someone shares a character's voice message with them. It is the character's
  * latest 小卡 (the home card: avatar, name, Latin name, the number, the colours and the play bar) under a taped sticker
  * 收到一张语音小卡, with one way in: 也和{角色}聊聊.
  *

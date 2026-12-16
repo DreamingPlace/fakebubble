@@ -10,7 +10,7 @@ const CLOSE_MS = 160;
  */
 export function leaveDialog(parent: HTMLElement): Promise<LeaveChoice> {
   return new Promise((resolve) => {
-    // Part 24b-7: focus returns to where it was, and Tab stays inside the dialog while it is open.
+    // Focus returns to where it was, and Tab stays inside the dialog while it is open.
     const opener = document.activeElement as HTMLElement | null;
     const button = (text: string, choice: LeaveChoice, className: string) => {
       const node = h('button', { class: className, text, attrs: { type: 'button', 'data-leave': choice } });

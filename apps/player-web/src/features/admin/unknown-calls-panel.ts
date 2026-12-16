@@ -15,7 +15,7 @@ export function parseBillAmount(text: string): number | null {
 }
 
 /**
- * 未确认的调用 (Part 54): each call whose result is not known keeps its money held and is never retried. The owner settles each
+ * 未确认的调用: each call whose result is not known keeps its money held and is never retried. The owner settles each
  * one after checking the provider's bill: at the held amount, or at a lower amount from the bill. Nothing happens by itself.
  * Shown: a short code, provider, model, stage, the held amount, its age and the error code. Nothing that identifies a person.
  */
@@ -166,7 +166,7 @@ export function unknownCallsPanel(deps: {
       ),
       h('tbody', {}, ...rows.flat()),
     );
-    // Part 24b-7f round 3: the table scrolls inside its own card (never the page), like the other tables of 系统状态
+    // The table scrolls inside its own card (never the page), like the other tables of 系统状态
     const region = h('div', { class: 'admin-table-region' }, h('div', { class: 'admin-table-wrap' }, table));
     root.replaceChildren(
       head,

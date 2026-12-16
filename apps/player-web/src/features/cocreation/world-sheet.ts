@@ -1,5 +1,5 @@
 /**
- * 世界背景 (Part 65): the screen behind the home page's 世界背景 button. The PUBLISHED world background, read only, and one box for a
+ * 世界背景: the screen behind the home page's 世界背景 button. The PUBLISHED world background, read only, and one box for a
  * suggestion to add or change (up to 1500 characters, three a day). One short prompt line and nothing else that explains: the
  * count and "今天还能提 N 条" are state. States: empty, typing, sent, daily limit reached. Everyone, guests included, may suggest.
  * Points come only when an administrator adopts a suggestion, so nothing here promises any. The text lives in memory only (never

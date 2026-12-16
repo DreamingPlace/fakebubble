@@ -50,10 +50,10 @@ export function systemView(
     load: () => Promise<SystemStatusView>;
     renewPrices: (requestId: string) => Promise<RenewPricesResult>;
     topUp: (input: { requestId: string; provider: 'deepseek' | 'fish'; dollars: number }) => Promise<BudgetTopUpResult>;
-    /** Part 66b (owner only): the full foreign-key check now, and 重试清除 of the guests held as 无法清除. */
+    /** Owner only: the full foreign-key check now, and 重试清除 of the guests held as 无法清除. */
     integrityCheck?: (requestId: string) => Promise<NonNullable<SystemIntegrity>>;
     retryHeldPurges?: () => Promise<{ released: number }>;
-    /** Part 54: 未确认的调用 (absent where the server has no such page). */
+    /** 未确认的调用 (absent where the server has no such page). */
     unknownCalls?:
       | {
           load: Parameters<typeof unknownCallsPanel>[0]['load'];
@@ -63,7 +63,7 @@ export function systemView(
     /** 失败回复诊断 (absent where the server has no such page). */
     failedReplies?: Parameters<typeof failedRepliesPanel>[0]['load'] | undefined;
     isOwner: () => boolean;
-    /** Part 57: the page's 导出 button (without it there is none). */
+    /** The page's 导出 button (without it there is none). */
     makeExport?: MakeExport;
     run: (work: () => Promise<void>) => Promise<void>;
     /** 续期 and 预算充值 confirm in place, inside the host they are given (no dialog). */
@@ -111,7 +111,7 @@ export function systemView(
   });
   // The overall verdict sits in the header: green, or the same one-line summary 总览 shows.
   const overall = h('p', { class: 'ov-status sys-overall', attrs: { role: 'status' } });
-  // Part 57: 导出. The call records and the failed replies are the owner's; the share-link counts are the page's own.
+  // 导出. The call records and the failed replies are the owner's; the share-link counts are the page's own.
   const exportButton = deps.makeExport?.(() => [
     ...(deps.isOwner()
       ? ([
@@ -187,7 +187,7 @@ export function systemView(
       ),
     );
 
-  /** Part 66b (owner only): 完整性检查 (always) and 重试清除 (while a guest is held). Each confirms in place. */
+  /** Owner only: 完整性检查 (always) and 重试清除 (while a guest is held). Each confirms in place. */
   const cleanupActions = (v: SystemStatusView) => {
     const host = h('div', { class: 'sys-confirm' });
     const buttons: HTMLElement[] = [];
@@ -486,7 +486,7 @@ export function systemView(
         ['最近 7 天无法验证', exactCount(v.security.unavailableLast7Days)],
         ['今天限流表已满、逐 IP 检查被放行（全站限流仍有效）', exactCount(v.security.rateOverflowToday)],
         ['未登记的拒绝码（按 400 回答，自启动起）', exactCount(v.security.unknownRefusals)],
-        // Part 45: shareable voice-card links, counts only (no token, id, nickname or content).
+        // Shareable voice-card links, counts only (no token, id, nickname or content).
         ...(v.shares
           ? ([
               ['语音小卡链接 · 已创建', exactCount(v.shares.created)],
@@ -514,7 +514,7 @@ export function systemView(
           ],
           ['最早一条已过', v.retention.oldestAgeBucket ? BUCKETS[v.retention.oldestAgeBucket] : '—'],
           ['正在清理', exactCount(v.retention.purging)],
-          // Part 66b: never retried by the alarm; a deploy retries them once, and so does 重试清除.
+          // Never retried by the alarm; a deploy retries them once, and so does 重试清除.
           [
             '无法清除',
             (v.retention.held ?? 0) > 0
@@ -533,7 +533,7 @@ export function systemView(
               v.retention.failures.map((f) => [
                 dev(f.phase),
                 dev(f.sub),
-                // Part 24h: the table (or check label) a WEB_RETENTION_UNEXPECTED_WORLD_DATA refusal names; absent for every other failure.
+                // The table (or check label) a WEB_RETENTION_UNEXPECTED_WORLD_DATA refusal names; absent for every other failure.
                 f.table
                   ? hoverValue(
                       h(
@@ -587,8 +587,8 @@ export function systemView(
         )
       : h('p', { class: 'admin-hint', text: '这个环境没有提供开关信息。', attrs: { 'data-empty': 'true' } });
     // What to do about a failing cleanup (the server retries every day by itself and has no retry button; the cause is the backend's)
-    // is the heading's hover tip while it fails (Part 24b-7f: no explanatory line on the page).
-    // Part 66b: 数据完整性 (the full foreign-key check: once per deploy, and on demand) and the two owner actions.
+    // Is the heading's hover tip while it fails (no explanatory line on the page).
+    // 数据完整性 (the full foreign-key check: once per deploy, and on demand) and the two owner actions.
     const integrity = v.integrity
       ? keyValuePanel([
           [

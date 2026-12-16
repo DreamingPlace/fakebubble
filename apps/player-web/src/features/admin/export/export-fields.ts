@@ -1,6 +1,6 @@
 import { selectField, textField, type ExportField } from './export-dialog.ts';
 
-/** Part 57: the filters the exports share, as fields of the dialog (the names the console already uses). */
+/** The filters the exports share, as fields of the dialog (the names the console already uses). */
 export const writerField: ExportField = selectField(
   '回复写法',
   [

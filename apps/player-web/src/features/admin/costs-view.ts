@@ -127,7 +127,7 @@ export type CostsDeps = {
   spend?: ((range: StatsRange) => Promise<SpendView>) | undefined;
   /** The 1 / 12 / 24 / 48 hours. Absent = those ranges are not offered. */
   spendRecent?: ((range: SpendRecentRange) => Promise<SpendRecentView>) | undefined;
-  /** Part 57: the page's 导出 button (without it there is none). */
+  /** The page's 导出 button (without it there is none). */
   makeExport?: MakeExport | undefined;
   run: (work: () => Promise<void>) => Promise<void>;
   disposed: () => boolean;

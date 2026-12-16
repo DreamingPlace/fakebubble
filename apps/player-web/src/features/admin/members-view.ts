@@ -17,7 +17,7 @@ import { unsavedText } from './ui/unsaved.ts';
 type MembersResult = Awaited<ReturnType<AccountAdminApi['members']>>;
 type Member = MembersResult['members'][number];
 
-/** Part 24b-6 (Members3): one fixed mark colour per administrator, by member order, from this palette. (A colour picker is a later Part.) */
+/** One fixed mark colour per administrator, by member order, from this palette. */
 export const MARK_COLOURS = [
   '#5B4FC4',
   '#0E7490',

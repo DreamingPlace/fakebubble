@@ -13,7 +13,7 @@ export const arcOrderCopy = {
 };
 
 /**
- * Part 31 (A): the order of the cards on the home arc. It is the catalog position the home page already reads (not the per-admin
+ * the order of the cards on the home arc. It is the catalog position the home page already reads (not the per-admin
  * 角色 rail order), so a drop saves for everyone. An inline panel under the roster row, like 导入角色资料: no dialog.
  */
 export function arcOrderView(

@@ -13,7 +13,7 @@ import {
   type CompareSummarySide,
 } from '../../../../packages/contracts/review-compare.ts';
 /**
- * Client for the 预演测试 workbench (Part 13b): runs, per-preview detail, the batched status call and eval sets.
+ * Client for the 预演测试 workbench: runs, per-preview detail, the batched status call and eval sets.
  * Strict about shape: anything the server did not promise is a protocol error, never rendered.
  */
 export type Settlement = 'settled_known' | 'held_unknown' | 'released_unsent';
@@ -50,7 +50,7 @@ export type PreviewRow = {
     mode: string | null;
     endsSession: boolean;
     reviewChanged: boolean;
-    /** Part 58: the writer's hidden plan (what she read, her purpose); owner-only, null when none. */
+    /** The writer's hidden plan (what she read, her purpose); owner-only, null when none. */
     plan: { read: string; aim: string; aims: string[] } | null;
     /** The reviewer said reject but gave publishable bubbles; they were published as an accept. */
     reviewDecisionNormalized?: boolean;
@@ -109,7 +109,7 @@ export type EvalSet = {
   updatedBy: string;
   updatedAt: number;
 };
-/** Which cast a 预演 reads (Part 24a): none, the published one, or the draft. Absent = the server's default. */
+/** Which cast a 预演 reads: none, the published one, or the draft. Absent = the server's default. */
 export type PreviewCastSource = 'none' | 'published' | 'draft';
 export type RunInput = {
   requestId: string;
@@ -329,7 +329,7 @@ export class PreviewAdminClient {
   private readonly compare: Request | undefined;
   private readonly rehearse: Request | undefined;
   /**
-   * Part 26b: `compare` is the 审核对比 endpoint; without it the page simply has no such section. Part 35: `rehearse` is the
+   * `compare` is the 审核对比 endpoint; without it the page simply has no such section. `rehearse` is the
    * 多轮预演 endpoint, with the same rule.
    */
   constructor(characters: Request, sets: Request, compare?: Request, rehearse?: Request) {
@@ -348,7 +348,7 @@ export class PreviewAdminClient {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw invalid();
     return this.characters(`${id}/${action}`, body);
   }
-  /** Part 24k-1: what 试听 of a succeeded 预演 would cost (one call per final bubble), or why it is not offered. */
+  /** What 试听 of a succeeded 预演 would cost (one call per final bubble), or why it is not offered. */
   async speechEstimate(id: string, previewId: string) {
     return speechEstimate(await this.call(id, 'speech-estimate', { kind: 'preview', previewId }));
   }
@@ -488,7 +488,7 @@ const compareInfo = (v: unknown): CompareRunInfo => {
     chargedMicros: int(o.chargedMicros),
   };
 };
-/** Part 26b: 审核对比. Strict parsing like the rest of this file: a shape that is not the documented one is rejected. */
+/** 审核对比. Strict parsing like the rest of this file: a shape that is not the documented one is rejected. */
 export class ReviewCompareClient {
   private readonly call: Request;
   constructor(call: Request) {

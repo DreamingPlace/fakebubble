@@ -4,7 +4,7 @@ import { openTable } from '../ui/open-table.ts';
 import { statusBadge } from '../ui/status-badge.ts';
 
 /**
- * Part 24b-6b: the ONE version list of the console, shared by 角色工作台 → 版本历史 and 关系与故事 → 整页版本.
+ * the ONE version list of the console, shared by 角色工作台 → 版本历史 and 关系与故事 → 整页版本.
  *   - only the latest 5 published versions, newest first, the live one marked (older ones stay in the database; the cut is made here);
  *   - a click on a row opens its detail directly BELOW the row (V3 "the detail opens below"), no side drawer;
  *   - 恢复此版本 asks in the SAME row ("以 v{live+1} 重新发布 v{N} 的内容", 确认恢复 / 取消): no pop-up dialog.
@@ -14,7 +14,7 @@ import { statusBadge } from '../ui/status-badge.ts';
 export const HISTORY_SHOWN = 5;
 
 export type HistoryEntry = {
-  /** Part 24b-7: who saved it, as the administrator's mark (the 管理员与权限 colour and initial); the label is the hover tip. */
+  /** Who saved it, as the administrator's mark (the 管理员与权限 colour and initial); the label is the hover tip. */
   mark?: { initial: string; colour: string | null; label: string };
   version: number;
   live: boolean;
@@ -29,7 +29,7 @@ export type HistoryEntry = {
   problem: string | null;
 };
 
-/** The words of the list; the defaults are 版本历史's. 草稿记录 (Part 24b-7) says 修订, 当前, 恢复到这一稿 and lists 20. */
+/** The words of the list; the defaults are 版本历史's. 草稿记录 says 修订, 当前, 恢复到这一稿 and lists 20. */
 export type HistoryWords = {
   numberText: (version: number) => string;
   current: string;
@@ -73,7 +73,7 @@ export function historyList(options: HistoryListOptions) {
   let busy = false;
   const cells = new Map<number, HTMLElement>();
   const note = h('p', { class: 'vh-note', hidden: true, attrs: { role: 'status' } });
-  // Part 24b-6c: the count is the visible text; what it leaves out is the hover tip (no explanatory sentence under the list).
+  // The count is the visible text; what it leaves out is the hover tip (no explanatory sentence under the list).
   const moreCount = h('span');
   const more = h('p', { class: 'vh-note vh-more', hidden: true }, moreCount);
   const table = openTable<HistoryEntry>({

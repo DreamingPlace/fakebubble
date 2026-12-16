@@ -1,5 +1,5 @@
 /**
- * Part 36: the quote of a bubble. Two pieces: the strip above the composer (with ✕) and the block inside a sent bubble. Both show who
+ * the quote of a bubble. Two pieces: the strip above the composer (with ✕) and the block inside a sent bubble. Both show who
  * wrote the quoted bubble (an accent bar for the character, a neutral bar for the player), a short name and one clipped line. A quoted
  * message that is gone shows the same block dimmed and empty: no sentence says why. Tapping the block in a bubble scrolls to the
  * original (when it is on the page) and flashes it once.

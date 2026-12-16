@@ -1,5 +1,5 @@
 /**
- * 共创 sheet: five theme cards for one official character, then the fixed card 「{name}的一天都会干什么？」 (Part 47: six optional parts), then
+ * 共创 sheet: five theme cards for one official character, then the fixed card 「{name}的一天都会干什么？」 (six optional parts), then
  * the relationship card (the first step of that flow, shown directly). Each theme shows ONE question picked at
  * random from the character's enabled wording pool (the plain default of the theme when the pool is empty), when the sheet opens and on ↻.
  * The player writes what they like, skips the rest, and hands everything written so far over in one go; the note records the theme and the
@@ -37,16 +37,16 @@ export interface CocreationApi {
   }): Promise<{ submissionId: string; answered: number; duplicate: boolean }>;
   /** Has today's entry for this character been used? Best effort: without it the sheet simply does not say. */
   cocreationToday?(characterId: string): Promise<{ cardIds: string[] }>;
-  /** Part 39b: the character's ENABLED wordings per theme (text only). Best effort: without it every theme shows its plain default. */
+  /** The character's ENABLED wordings per theme (text only). Best effort: without it every theme shows its plain default. */
   cocreationWordings?(characterId: string): Promise<{ themes: Record<string, string[]> }>;
-  /** Part 24c: a note to the production team (留言条). Without it the sheet has no such entry. */
+  /** a note to the production team (留言条). Without it the sheet has no such entry. */
   submitMemo?(input: {
     requestId: string;
     text: string;
   }): Promise<{ submissionId: string; duplicate: boolean; earned?: number }>;
-  /** Part 39: two to eight characters, a pair's ratings and reason, the story. Without it the sheet has no relationship card. */
+  /** Two to eight characters, a pair's ratings and reason, the story. Without it the sheet has no relationship card. */
   submitRelation?(input: RelationSend): Promise<{ submissionId: string; duplicate: boolean; earned?: number }>;
-  /** Part 39: the world background of the latest saved cast draft (plain text), or null. Best effort; feeds the relation story's pane. */
+  /** The world background of the latest saved cast draft (plain text), or null. Best effort; feeds the relation story's pane. */
   worldBackground?(): Promise<{ background: string | null }>;
 }
 export type CocreationSheetOptions = {
@@ -58,10 +58,10 @@ export type CocreationSheetOptions = {
   mark?: string;
   color?: string;
   ink?: string;
-  /** Part 25a: the character's aura (three cloud colours) and accent; the sheet is painted in them. */
+  /** The character's aura (three cloud colours) and accent; the sheet is painted in them. */
   aura?: readonly [string, string, string, string];
   say?: (message: string) => void;
-  /** Part 39: every live character (this one too) in the console order of the home page; the dice and the ＋ pick from it. */
+  /** Every live character (this one too) in the console order of the home page; the dice and the ＋ pick from it. */
   everyone?: readonly { characterId: string; name: string }[];
   /** Where the sheet is mounted; defaults to document.body. */
   mount?: HTMLElement;
@@ -69,31 +69,31 @@ export type CocreationSheetOptions = {
   newRequestId?: () => string;
   /** How long the thank-you stays before the sheet closes. */
   thanksMs?: number;
-  /** Part 25c: a guest (no signed-up account, not unlimited): the thank-you hints that signing up earns points. */
+  /** a guest (no signed-up account, not unlimited): the thank-you hints that signing up earns points. */
   guest?: boolean;
 };
 
 export const cocreationCopy = {
   /** The chat ⋯ menu's entry. */
   title: (_name: string) => '一起共创角色',
-  /** Part 25a: the sheet's own header. */
+  /** The sheet's own header. */
   heading: (name: string) => `让${name}更像${name}`,
   sub: (name: string) => `写下你心中的${name}`,
   /** One answer per player per character per card per UTC day: the card is spent until 00:00 UTC. */
   cardUsed: '今天已回答，明天再来',
   /** Every card of this character has been answered today. */
   allUsed: '今天的问题都回答过了，明天再来',
-  /** Part 25a: "written / cards on offer". */
+  /** "written / cards on offer". */
   progress: (n: number, total: number) => `${n} / ${total}`,
-  /** Part 39b: ↻ shows another question for every theme that has not been written yet. */
+  /** ↻ shows another question for every theme that has not been written yet. */
   refresh: '换一换',
   send: (name: string) => `交给${name}`,
   sending: '正在交出去…',
   thanks: (name: string) => `${name}收到了你的小纸条`,
   thanksSub: '谢谢你，这份心意已经交到了。',
-  /** Part 24c: shown under the thank-you when the notes earned points. */
+  /** Shown under the thank-you when the notes earned points. */
   earned: (points: number) => `共创奖励 +${points} 点`,
-  /** Part 25c: the guest's version of the line above, in the same place: a guest earns nothing, a signed-up player does. */
+  /** The guest's version of the line above, in the same place: a guest earns nothing, a signed-up player does. */
   guestHint: '注册后，共创还能得点数～',
   /** The 留言条 entry: a note to the production team, never rewarded. */
   memoOpen: '给制作组的留言条',
@@ -155,7 +155,7 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
 
   // Cards this player already answered today (UTC) for this character: shown disabled, never part of an answer.
   const used = new Set<string>();
-  // Part 47: the fixed card 「一天」 has the id 'day' on the deck; its six parts are kept as the ordinary drafts `day-<part>`.
+  // The fixed card 「一天」 has the id 'day' on the deck; its six parts are kept as the ordinary drafts `day-<part>`.
   const DAY = 'day';
   const partWritten = (part: DayPart) => (draft.text.get(dayCardId(part)) ?? '').trim() !== '';
   const isWritten = (id: string) =>
@@ -194,7 +194,7 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
   // ---- DOM ------------------------------------------------------------------------------------------------------
   const relationOn = !!api.submitRelation && (options.everyone?.length ?? 0) >= 2;
   const title = h('strong', { class: 'cc-title', attrs: { id: 'cc-title' } });
-  // Part 39: with the relation flow the title is the character's name, a button that inserts it at the cursor of the text box.
+  // With the relation flow the title is the character's name, a button that inserts it at the cursor of the text box.
   const nameButton = h('button', { class: 'cc-name-btn', text: name, attrs: { type: 'button' } });
   if (relationOn) title.append(nameButton);
   else title.textContent = cocreationCopy.heading(name);
@@ -241,7 +241,7 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     ? relationFlow({
         send: (input) => api.submitRelation!(input),
         everyone: options.everyone!,
-        // Part 39b: the relationship always includes THIS character.
+        // The relationship always includes THIS character.
         anchor: characterId,
         random,
         newRequestId,
@@ -400,7 +400,7 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     });
     return { theme, root, open: face, prompt, editor, area, skip, cta };
   };
-  /** Part 47: the fixed 「一天」 card. Six optional parts, each its own box; at least one must be written to hand the card in. */
+  /** The fixed 「一天」 card. Six optional parts, each its own box; at least one must be written to hand the card in. */
   const buildDayCard = (): CardRefs => {
     const badge = h('span', { class: 'cc-badge', text: cocreationCopy.written });
     const cta = h('span', { class: 'cc-cta', text: cocreationCopy.write });
@@ -505,7 +505,7 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     } else refs.get(id)?.open.focus?.();
   }
 
-  // ---- Part 24c: 给制作组的留言条 (a note to the production team; stored and typed as a memo, never rewarded) --------------------
+  // ---- 给制作组的留言条 (a note to the production team; stored and typed as a memo, never rewarded) --------------------
   const memoOpen = h('button', {
     class: 'cc-memo-open',
     text: cocreationCopy.memoOpen,
@@ -685,11 +685,11 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
   };
   closeButton.addEventListener('click', () => {
     if (busy) return;
-    // Part 39: in the relation screen this button is one step back (or out to the deck), not the end of the sheet.
+    // In the relation screen this button is one step back (or out to the deck), not the end of the sheet.
     if (flow?.isOpen()) flow.back();
     else close();
   });
-  // Part 39: the character's name inserts itself at the cursor of the text box below (the open card's, else the last one used).
+  // The character's name inserts itself at the cursor of the text box below (the open card's, else the last one used).
   nameButton.addEventListener('mousedown', (event) => event.preventDefault());
   nameButton.addEventListener('click', () => {
     if (flow?.isOpen()) {
@@ -725,7 +725,7 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
       (today) => {
         if (closed) return;
         for (const id of today.cardIds) used.add(id);
-        // Part 47: any part answered today closes the whole 「一天」 card for the day.
+        // Any part answered today closes the whole 「一天」 card for the day.
         if (today.cardIds.some((id) => dayPartOf(id) !== null)) used.add(DAY);
         renderDeck();
       },
@@ -733,7 +733,7 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     );
   }
 
-  // Part 39b: the character's enabled wordings. Until they are here (or refused) the cards show no question, so a default never flashes
+  // The character's enabled wordings. Until they are here (or refused) the cards show no question, so a default never flashes
   // before the real one; a failure falls back to the plain default of each theme.
   void api.cocreationWordings?.(characterId).then(
     (pool) => {
@@ -756,7 +756,7 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
   void api.worldBackground?.().then(
     (world) => {
       if (closed) return;
-      // Part 65: the sheet itself no longer shows the world background (it has its own screen on the home page); only the relation
+      // The sheet omits the world background (it has its own screen on the home page); only the relation
       // story's side pane still reads it.
       flow?.setWorld(world.background);
     },

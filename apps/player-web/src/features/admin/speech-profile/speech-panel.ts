@@ -72,7 +72,7 @@ export type SpeechPanelDeps = {
   disposed: () => boolean;
   /** The draft moved: the editor reads the role again. */
   reload: () => Promise<void>;
-  /** Part 37c-1: does the dictionary hold exactly this term? */
+  /** Does the dictionary hold exactly this term? */
   memeLookup?: (term: string) => Promise<boolean>;
 };
 
@@ -640,7 +640,7 @@ export function speechPanel(parent: HTMLElement, deps: SpeechPanelDeps) {
   syncCard();
   syncDaily();
   paintLock();
-  // Part 59: what is typed in this section is kept in this browser until it is saved (loses nothing on a reload or a failed save).
+  // What is typed in this section is kept in this browser until it is saved (loses nothing on a reload or a failed save).
   const kept = panelKeeper(
     root,
     {

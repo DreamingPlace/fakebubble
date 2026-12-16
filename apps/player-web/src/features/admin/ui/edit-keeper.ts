@@ -1,5 +1,5 @@
 /**
- * Part 59: the owner's own UNSAVED admin edits, kept in this browser (localStorage) so a reload, a logout, a Cloudflare challenge or
+ * the owner's own UNSAVED admin edits, kept in this browser (localStorage) so a reload, a logout, a Cloudflare challenge or
  * a failed save never loses them. One key per page + character + section + draft revision; written while the owner edits, removed
  * by a successful save, a deliberate 放弃, and sign-out. It holds only what the owner typed into an editor (the draft's own fields):
  * no player data, no token, no session. Every access is guarded: a private window or a full disk simply keeps nothing.

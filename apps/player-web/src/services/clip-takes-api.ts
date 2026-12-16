@@ -1,6 +1,6 @@
 import { speechEstimate, type SpeechEstimate } from './speech-admin-api.ts';
 
-/** Part 30: slots and takes as the 声音 tab sees them. Strict about shape; no ids are ever shown, only names. */
+/** Slots and takes as the 声音 tab sees them. Strict about shape; no ids are ever shown, only names. */
 export type TakeOrigin = 'generated' | 'feedback' | 'uploaded';
 export type Take = {
   takeId: string;

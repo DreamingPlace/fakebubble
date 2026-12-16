@@ -6,7 +6,7 @@ import type { ShellLive } from './preview.ts';
 import type { VerifySheet } from './verify-sheet.ts';
 
 /**
- * Part 48: the cards of the public catalog as the page's people. The Latin name, the No., the palette and the skin come from the very same
+ * the cards of the public catalog as the page's people. The Latin name, the No., the palette and the skin come from the very same
  * rules the session's own catalog goes through (`providerPeople`); what the public catalog does not have (the welcome line, the clip's
  * length) is filled in when the session arrives. A chat card stands for a character that is available; the placeholder line it carries
  * is never shown (the chat it belongs to opens only with a session).
