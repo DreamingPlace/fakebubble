@@ -2,7 +2,7 @@ name: check
 
 # `pnpm check` (DSH and local runs) stays as it is. Here its stages run as three kinds of job: the static stages, the
 # Node tests split into SHARDS shards, and test-total, which fails unless every shard passed and together they ran
-# exactly the files and counts of one full run (config/test-counts.json).
+# every test file exactly once, each with a nonempty summary and no failure or cancellation.
 on:
   push:
   pull_request:
@@ -71,9 +71,6 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # web-local-c and web-local-c-readonly need runtime/ in the checkout. One serial run gets it from the E2E file
-      # before them (web-load-c); a shard that starts at a later file would not.
-      - run: mkdir -p runtime/web-v1/public/db
       - run: node scripts/run-web-tests.ts --shard ${{ matrix.shard }}/${{ env.SHARDS }}
 
       - name: Keep the shard report

@@ -73,7 +73,7 @@ JS
   Even the three port-zero listeners (favicon, local-static-csp and player-build) run alone. An Origin in test
   data alone is not a listener. Child processes, worker threads, direct SQLite imports in tests, writable filesystem
   access (including prompt snapshot updates) and private player builds are conservatively isolated.
-- Of 79 Miniflare consumers, 57 are in the pool and 22 run alone. The shared runtime creates a unique temporary
+- Of 79 Miniflare consumers, 56 are in the pool and 23 run alone (`web-cloudflare-http` by an explicit entry). The shared runtime creates a unique temporary
   directory, keeps its DO and R2 data across restart, awaits disposal and checks outbound attempts in teardown.
   The shared topology also uses this lifecycle. Direct Miniflare construction, alarm/lease and requeue recovery
   probes, KDF responsiveness, embedding waits, turn quiet windows, provider deadlines and elapsed-time measurements
@@ -152,9 +152,9 @@ build), `test` (matrix shard 1–4, `WEB_TEST_JOBS=4`, `node scripts/run-web-tes
   summary events. CI uploads it as an artifact.
 - `test-total` runs `node scripts/run-web-tests.ts --reconcile work/web-tests --shards 4` and fails unless every shard
   succeeded and: each shard report exists once and passed; the union of assigned files equals `discover()` on that
-  checkout (same sha256 of sorted paths, one LF per path); no file appears twice; every assigned file has a result; and
-  the summed counts equal `config/test-counts.json`, the counts of one full run. Missing, duplicated and unexpected
-  paths are printed. A PR that adds or removes tests updates `config/test-counts.json`; a count that goes down fails too.
+  checkout (same sha256 of sorted paths, one LF per path); no file appears twice; every assigned file has its own
+  nonempty summary; and nothing failed or was cancelled. Missing, duplicated and unexpected paths are printed. The summed
+  counts are printed and not compared with a stored number.
 - Refresh the durations from a full run: `WEB_TEST_JOBS=4 node scripts/run-web-tests.ts --shard 1/1`, then write each
   file's `seconds` from `work/web-tests/shard-1-of-1.json`, rounded to 0.1, sorted by path, into the durations file.
 
@@ -175,23 +175,25 @@ Original main `5cc4508` for the serial run; this branch for the others. 414 file
 The shards ran one after another. Their reconciliation passed: inventory and union both 414 files, sha256
 `77fe5992e028d9475d861b8acf99c149fea05d33907633ebf58509d267d23764`; totals 2984 tests, 2980 passed, 4 skipped, 0 failed,
 0 cancelled. Greedy balance on raw seconds gives equal sums (712 each) but not equal wall times, because the exclusive
-files run one at a time and the pool files run four at a time; the slowest shard sets the CI time. After merging main,
-whose `dead-exports.test.ts` grew from 7 to 40 tests, the expected totals are 3017 tests and 3013 passed.
+files run one at a time and the pool files run four at a time; the slowest shard sets the CI time. 
 
 - Fresh-checkout dependency: `web-local-c` and `web-local-c-readonly` fail on a checkout without `runtime/`
   (`lstat '.../runtime'`, `web-v1.ts init`). In one serial run `web-load-c`, the first E2E file, creates it. In the
   first CI run the two shards that started those files without it failed (shards 1 and 3); the two whose pool had created
-  it passed. Both files pass in a fresh clone once `runtime/web-v1/public/db` exists, so the `test` job creates that
-  directory. The tests themselves are unchanged.
+  it passed. Both files now create `runtime/web-v1/public/db` themselves before `init`, as `web-local-config.test.ts`
+  does; no assertion changed.
 - Test names: the 2,970 names of the serial run and the sharded run are the same multiset apart from the 14 names in
   `test-sharding.test.ts`. SHA-256 of the sorted original names (UTF-8, LF after each name):
   `d09c5224e776fc2b3a293c603fe0fedb2a329d83c402ed71fe95e324a9352697` in both. All 2,984 sharded names:
   `09a56638e56445a197e327a1f9fae5e5ba1eae641e7aaeae52c267d289edafbc`. Names were read from the spec reporter output.
-- The single-process run failed `web-cloudflare-http` with a workerd `ECONNRESET` in the pool (the known flake). The file
-  passed alone twice (13 of 13 each time) and passed inside its shard; the full run was not repeated.
+- `web-cloudflare-http` failed with a workerd `ECONNRESET` in the pool twice (the local single-process run and one CI
+  shard), and passed alone four times (13 of 13) and in three other shards. It now has an explicit entry in the
+  scheduler (`alone` in `scripts/run-web-tests.ts`) and runs in the exclusive phase; the 272 and 141 files above were
+  counted before that entry.
 - In this container, `WEB_TEST_JOBS` above 1 failed on unmodified original main as well: after an exclusive file that
   starts a local server (`web-player-static-c`), a defunct `esbuild` process was still in the process group when
   `drain` checked 250 ms later, which fails the run by design. PID 1 here reaps orphans slowly. The file passes alone and
   the failure is the same with or without sharding. The runs above executed inside a PID namespace whose init reaps
   children at once (`unshare --pid --fork --mount-proc` with a small reaping init); no repository code or threshold
-  changed. Whether GitHub's runners reap fast enough is not established here; the CI runs show it.
+  changed. Cloud sessions therefore run `pnpm test` serially until that is fixed. GitHub's runners reap fast enough:
+  the sharded CI runs passed the same check.

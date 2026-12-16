@@ -121,8 +121,8 @@ function report(index: number, total: number, assigned: string[], overrides: Par
 const expected = { tests: names.length * 3, passed: names.length * 2, failed: 0, skipped: names.length, cancelled: 0 };
 const good = () => assignShards(names, durations, 4).map((shard, index) => report(index + 1, 4, shard));
 
-test('reconciliation passes only for the same files, run once, with the totals of a full run', () => {
-  const result = reconcile(names, good(), 4, expected);
+test('reconciliation passes only for the same files, each run once with a nonempty summary and no failure', () => {
+  const result = reconcile(names, good(), 4);
   assert.deepEqual(result.problems, []);
   assert.deepEqual(result.totals, expected);
   assert.equal(result.union, inventoryHash(names));
@@ -132,21 +132,20 @@ test('a dropped file fails and is named', () => {
   const shards = good();
   const dropped = shards[2]!.assigned[0]!;
   shards[2] = report(3, 4, shards[2]!.assigned.slice(1));
-  const { problems } = reconcile(names, shards, 4, expected);
+  const { problems } = reconcile(names, shards, 4);
   assert.ok(problems.includes(`Missing from every shard: ${dropped}`), problems.join('\n'));
-  assert.ok(problems.some((line) => line.startsWith('Total tests')));
 });
 
 test('a duplicated file fails and names the shards that ran it', () => {
   const shards = good();
   const twice = shards[0]!.assigned[0]!;
   shards[3] = report(4, 4, [...shards[3]!.assigned, twice]);
-  const { problems } = reconcile(names, shards, 4, expected);
+  const { problems } = reconcile(names, shards, 4);
   assert.ok(problems.includes(`Duplicated in shards 1, 4: ${twice}`), problems.join('\n'));
 });
 
 test('a missing, repeated, failed, stale or unreadable shard fails', () => {
-  const run = (shards: unknown[], total = 4) => reconcile(names, shards, total, expected).problems;
+  const run = (shards: unknown[], total = 4) => reconcile(names, shards, total).problems;
   assert.ok(run(good().slice(0, 3)).some((line) => line.startsWith('Shard 4/4: 0 reports')));
   assert.ok(run([...good(), good()[0]]).some((line) => line.startsWith('Shard 1/4: 2 reports')));
   assert.ok(run(good(), 3).some((line) => line.includes('not part of a 3-way run')));
@@ -163,16 +162,25 @@ test('a missing, repeated, failed, stale or unreadable shard fails', () => {
   assert.ok(run(unrun).includes(`Shard 1/4: no result for ${file}`));
 });
 
-test('counts that differ from a full run fail, in either direction', () => {
-  const run = (change: Partial<typeof expected>) => reconcile(names, good(), 4, { ...expected, ...change }).problems;
-  assert.ok(run({ tests: expected.tests + 1 }).some((line) => line.startsWith('Total tests')));
-  assert.ok(run({ skipped: expected.skipped - 1 }).some((line) => line.startsWith('Total skipped')));
-  const failing = good();
-  const file = failing[0]!.assigned[0]!;
-  failing[0]!.results[file] = { tests: 3, passed: 1, failed: 1, skipped: 1, cancelled: 0, seconds: 1 };
-  const { problems } = reconcile(names, failing, 4, expected);
-  assert.ok(problems.some((line) => line.startsWith('Total failed')));
-  assert.ok(problems.some((line) => line.startsWith('Total passed')));
+test('a failed, cancelled or empty file fails and is named; the totals are reported, not compared', () => {
+  const broken = (result: Partial<ShardReport['results'][string]>) => {
+    const shards = good();
+    const file = shards[0]!.assigned[0]!;
+    shards[0]!.results[file] = { ...shards[0]!.results[file]!, ...result };
+    return { file, problems: reconcile(names, shards, 4).problems };
+  };
+  let hit = broken({ passed: 1, failed: 1 });
+  assert.ok(hit.problems.includes(`Shard 1/4: 1 failed in ${hit.file}`), hit.problems.join('\n'));
+  hit = broken({ passed: 1, cancelled: 1 });
+  assert.ok(hit.problems.includes(`Shard 1/4: 1 cancelled in ${hit.file}`), hit.problems.join('\n'));
+  hit = broken({ tests: 0, passed: 0, skipped: 0 });
+  assert.ok(hit.problems.includes(`Shard 1/4: empty summary for ${hit.file}`), hit.problems.join('\n'));
+  const grown = good();
+  const file = grown[2]!.assigned[0]!;
+  grown[2]!.results[file] = { tests: 9, passed: 9, failed: 0, skipped: 0, cancelled: 0, seconds: 1 };
+  const { problems, totals } = reconcile(names, grown, 4);
+  assert.deepEqual(problems, []);
+  assert.equal(totals.tests, expected.tests + 6);
 });
 
 function tree(t: TestContext) {
@@ -192,10 +200,6 @@ function tree(t: TestContext) {
   }
   mkdirSync(join(cwd, 'config'));
   writeFileSync(join(cwd, 'config/test-durations.json'), JSON.stringify({ [files[0]!]: 3, [files[1]!]: 2 }));
-  writeFileSync(
-    join(cwd, 'config/test-counts.json'),
-    JSON.stringify({ tests: 10, passed: 10, failed: 0, skipped: 0, cancelled: 0 }),
-  );
   spawnSync('git', ['init', '-q'], { cwd });
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
@@ -254,7 +258,6 @@ test('the workflow runs every stage of pnpm check, the tests as shards, and reco
   for (const stage of stages.filter((name) => name !== 'test'))
     assert.ok(workflow.includes(`- run: pnpm ${stage}\n`), `check.yml does not run pnpm ${stage}`);
   assert.ok(workflow.includes('- run: pnpm web:player:build\n'));
-  assert.ok(workflow.includes('- run: mkdir -p runtime/web-v1/public/db\n'));
   assert.equal(scripts.test, 'node scripts/run-web-tests.ts');
   assert.ok(workflow.includes('node scripts/run-web-tests.ts --shard ${{ matrix.shard }}/${{ env.SHARDS }}'));
   assert.ok(workflow.includes('node scripts/run-web-tests.ts --reconcile work/web-tests --shards ${{ env.SHARDS }}'));

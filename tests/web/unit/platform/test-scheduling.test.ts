@@ -104,6 +104,25 @@ test('resources follow moved tests through helper imports, re-exports and dynami
   await assert.rejects(schedule(cwd, [add('tests/web/unit/broken.test.ts', "import './gone.ts';")], 4), /ENOENT/);
 });
 
+test('web-cloudflare-http runs alone, whatever else its imports say; its neighbours do not', async (t) => {
+  const { cwd, add } = tree(t);
+  const name = 'web-cloudflare-http.integration.test.ts';
+  const alone = add(`tests/web/integration/cloudflare/${name}`);
+  const neighbour = add('tests/web/integration/cloudflare/web-cloudflare-other.integration.test.ts');
+  const elsewhere = add(`tests/web/unit/cloudflare/${name}`);
+  const { phases, reasons } = await schedule(cwd, [alone, neighbour, elsewhere], 4);
+  assert.deepEqual(phases, [
+    { name: 'concurrent', jobs: 4, files: [neighbour, elsewhere] },
+    { name: 'exclusive', jobs: 1, files: [alone] },
+  ]);
+  assert.match(reasons.get(alone)!, /workerd ECONNRESET under pool contention/);
+  const real = discover('.', []);
+  const plan = await schedule('.', real, 4);
+  const file = real.find((path) => path.endsWith('/' + name))!;
+  assert.ok(plan.phases.find((phase) => phase.name === 'exclusive')!.files.includes(file));
+  assert.ok(!plan.phases.find((phase) => phase.name === 'concurrent')!.files.includes(file));
+});
+
 function summary(file?: string, tests = 1, cancelled = 0) {
   return {
     file,

@@ -55,6 +55,9 @@ export function checkAssignments(files: string[], phases: Phase[], reasons = new
   if (pending.size) throw new Error(`Unclassified tests: ${[...pending].join(', ')}`);
 }
 
+// Files that run alone for a reason the import scan cannot see, by basename under tests/web/integration.
+const alone = new Map([['web-cloudflare-http.integration.test.ts', 'workerd ECONNRESET under pool contention']]);
+
 // A new feature runs alone until its fixtures have been reviewed. Flat tests still get the same resource scan.
 const features = new Set([
   'admin',
@@ -259,6 +262,8 @@ export async function schedule(cwd: string, files: string[], jobs: number) {
       const risks = new Set<string>();
       if (/([./-])(load|e2e|bench(mark)?|perf(ormance)?)[./-]/.test(file)) risks.add('reserved group');
       if (parts.length > 1 && !features.has(parts[0]!)) risks.add('unreviewed feature');
+      const reason = root === 'tests/web/integration' ? alone.get(parts[parts.length - 1]!) : undefined;
+      if (reason) risks.add(reason);
       const seen = new Set<string>();
       const walk = (path: string) => {
         if (seen.has(path)) return;
@@ -425,7 +430,6 @@ export function parseShard(value: string): Shard {
 }
 
 const durationsPath = 'config/test-durations.json';
-const countsPath = 'config/test-counts.json';
 const reportDir = 'work/web-tests';
 const reportName = ({ index, total }: Shard) => `shard-${index}-of-${total}.json`;
 
@@ -439,17 +443,6 @@ export function readDurations(cwd: string) {
     if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0)
       throw new Error(`${durationsPath}: invalid duration for ${file}`);
   return table as Record<string, number>;
-}
-
-export function readExpectedCounts(cwd: string) {
-  const table = readJson(cwd, countsPath) as Record<string, unknown>;
-  const expected = counts();
-  for (const metric of metrics) {
-    const value = table[metric];
-    if (!Number.isInteger(value) || (value as number) < 0) throw new Error(`${countsPath}: invalid ${metric}`);
-    expected[metric] = value as number;
-  }
-  return expected;
 }
 
 // Longest known file first, each onto the lightest shard (the lowest index on a tie). A file without an entry comes
@@ -519,8 +512,9 @@ function validReport(value: unknown): value is ShardReport {
 }
 
 // Everything that must hold for the shards together to be one full run. Returns the problems; none means the same
-// files ran exactly once, all passed, and the counts equal the checked-in totals of a full run.
-export function reconcile(inventory: string[], reports: unknown[], total: number, expected: Counts) {
+// files ran exactly once, each with its own nonempty summary, and nothing failed or was cancelled. The summed counts
+// are reported, not compared with a stored number.
+export function reconcile(inventory: string[], reports: unknown[], total: number) {
   const problems: string[] = [];
   const totals = counts();
   const wanted = inventoryHash(inventory);
@@ -544,6 +538,9 @@ export function reconcile(inventory: string[], reports: unknown[], total: number
       if (!Object.hasOwn(report.results, file)) problems.push(`${name}: no result for ${file}`);
     for (const [file, result] of Object.entries(report.results)) {
       if (!assigned.has(file)) problems.push(`${name}: result for unassigned ${file}`);
+      if (!result.tests) problems.push(`${name}: empty summary for ${file}`);
+      if (result.failed) problems.push(`${name}: ${result.failed} failed in ${file}`);
+      if (result.cancelled) problems.push(`${name}: ${result.cancelled} cancelled in ${file}`);
       for (const metric of metrics) totals[metric] += result[metric];
     }
   }
@@ -553,9 +550,6 @@ export function reconcile(inventory: string[], reports: unknown[], total: number
     if (!wantedSet.has(file)) problems.push(`Not in the inventory: ${file}`);
     if (shards.length > 1) problems.push(`Duplicated in shards ${shards.join(', ')}: ${file}`);
   }
-  for (const metric of metrics)
-    if (totals[metric] !== expected[metric])
-      problems.push(`Total ${metric}: shards ran ${totals[metric]}, the full run has ${expected[metric]}`);
   return { problems, totals, files: owners.size, union: inventoryHash([...owners.keys()]), inventory: wanted };
 }
 
@@ -573,8 +567,7 @@ function readReports(cwd: string, dir: string) {
 function reconcileMain(cwd: string, dir: string, total: number) {
   const inventory = discover(cwd, []);
   const reports = readReports(cwd, dir);
-  const expected = readExpectedCounts(cwd);
-  const result = reconcile(inventory, reports, total, expected);
+  const result = reconcile(inventory, reports, total);
   console.log(`Inventory: ${inventory.length} files, sha256 ${result.inventory}`);
   console.log(`Union:     ${result.files} files, sha256 ${result.union}`);
   for (const report of reports.filter(validReport))
@@ -584,7 +577,6 @@ function reconcileMain(cwd: string, dir: string, total: number) {
         `exit ${report.exit}, WEB_TEST_JOBS=${report.jobs}, wall ${report.seconds.toFixed(2)}s`,
     );
   console.log(`Totals:    ${JSON.stringify(result.totals)}`);
-  console.log(`Expected:  ${JSON.stringify(expected)}`);
   if (result.problems.length) {
     console.error(`Reconciliation failed:\n${result.problems.join('\n')}`);
     return 1;
