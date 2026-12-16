@@ -43,19 +43,36 @@ const BUSY = runningStatusSql();
 const TRANSIENT = new Set(['QUEUE_FULL', 'WEB_USER_QUEUE_FULL', 'WEB_DAILY_LIMIT_REACHED']);
 export const TURN_RETRY_MS = 2_000;
 
-/** The bubbles a turn answers, in the order they were sent. An operation with no bubble rows (a single message) answers its own input. */
+/**
+ * The bubbles each of several turns answers, in the order they were sent, keyed by operation id. An operation with no bubble rows
+ * (a single message) answers its own input. One read however many turns: the operation ids travel as ONE bound value through
+ * json_each, so neither the chat's length nor SQLite's 100-parameter limit bounds it.
+ */
+export function turnMembersOf(
+  store: Pick<WebRuntimeStore, 'all' | 'get'>,
+  turns: readonly { operation_id: string; input_message_id: string }[],
+): Map<string, string[]> {
+  const bubbles = new Map<string, string[]>();
+  if (turns.length && webTurnsInstalled(store))
+    for (const row of store.all<{ operation_id: string; message_id: string }>(
+      `SELECT b.operation_id,b.message_id FROM web_turn_bubbles b JOIN messages m ON m.id=b.message_id
+      WHERE b.operation_id IN (SELECT value FROM json_each(?)) AND b.state='turn' ORDER BY b.operation_id,m.seq`,
+      JSON.stringify(turns.map((turn) => turn.operation_id)),
+    )) {
+      const ids = bubbles.get(row.operation_id);
+      if (ids) ids.push(row.message_id);
+      else bubbles.set(row.operation_id, [row.message_id]);
+    }
+  return new Map(turns.map((turn) => [turn.operation_id, bubbles.get(turn.operation_id) ?? [turn.input_message_id]]));
+}
+
+/** The bubbles one turn answers, in the order they were sent (see `turnMembersOf`). */
 export function turnMemberIds(
   store: Pick<WebRuntimeStore, 'all' | 'get'>,
   operationId: string,
   inputMessageId: string,
 ): string[] {
-  if (!webTurnsInstalled(store)) return [inputMessageId];
-  const rows = store.all<{ message_id: string }>(
-    `SELECT b.message_id FROM web_turn_bubbles b JOIN messages m ON m.id=b.message_id
-    WHERE b.operation_id=? AND b.state='turn' ORDER BY m.seq`,
-    operationId,
-  );
-  return rows.length ? rows.map((row) => row.message_id) : [inputMessageId];
+  return turnMembersOf(store, [{ operation_id: operationId, input_message_id: inputMessageId }]).get(operationId)!;
 }
 
 export class WebTurns {
