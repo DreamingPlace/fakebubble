@@ -51,6 +51,7 @@ generation healthy. Workers Logs were off, and `web_budget_breaker_open` / `web_
 | 2 | queue wait (60 s) ran out while queued (`terminateInternal` `expired`, by queue wait) | queued | `QUEUE_LANE_BUSY` (detail `PLAYER` / `CONVERSATION`), `QUEUE_RATE_LIMIT_BACKOFF`, `QUEUE_EMBED_WAIT`, `QUEUE_NO_SLOT`, else `QUEUE_WAIT_EXPIRED` | queue | lane | failed |
 | 3 | whole deadline (5 min) ran out | queued … text_running | `DEADLINE_EXPIRED` | queue / draft / review / dispatch | last call code | failed |
 | 4 | …the same, but a refusal had kept it from starting | queued, text_running | `DISPATCH_REFUSED` | the stage of the refusal | the refusal code | failed |
+| 4b | the claim of a queued reply failed with the same fault that is not a refusal (a storage error, a defect) at 5 passes in a row (`CLAIM_FAULT_LIMIT`) | queued | `CLAIM_FAULT_REPEATED` | dispatch | the fault's code, or `INTERNAL_ERROR` when its message is not a code | failed |
 | 5 | voice wait ran out / deadline in voice | text_ready, audio_pending | `AUDIO_WAIT_EXPIRED` / `DEADLINE_EXPIRED` | voice | — | failed |
 | 6 | a call ended without a usable answer (never retried) | text_running | `PROVIDER_UNCONFIRMED` | draft or review | provider code | failed |
 | 7 | the provider refused the call (rate limit, auth, …) | text_running | `PROVIDER_CALL_FAILED` | draft or review | provider code | failed |

@@ -1010,12 +1010,31 @@ export class WebDispatchLedger {
    * or audio_pending for voice); anything else, including a refusal of the coordinator itself, does nothing and says so.
    */
   failRefused(coordinator: WebCoordinatorLease, operationId: string, stage: 'text' | 'audio', code: string) {
+    return this.failClaim(coordinator, operationId, stage, code, 'refused');
+  }
+
+  /**
+   * The same end for a reply whose claim keeps failing with something that is not a refusal (a storage error, a defect), after the queue
+   * has seen it fail the same way at several passes in a row. It is its own end code, so a fault in the claim is told apart from a
+   * refusal about the reply; the reply's ticket, quota and slot are given back exactly as for a refusal.
+   */
+  failRepeatedClaim(coordinator: WebCoordinatorLease, operationId: string, stage: 'text' | 'audio', code: string) {
+    return this.failClaim(coordinator, operationId, stage, code, 'claim_fault');
+  }
+
+  private failClaim(
+    coordinator: WebCoordinatorLease,
+    operationId: string,
+    stage: 'text' | 'audio',
+    code: string,
+    reason: 'refused' | 'claim_fault',
+  ) {
     const fence = this.fence(operationId);
     ensure(
       stage === 'text' ? fence.status === 'queued' : ['text_ready', 'audio_pending'].includes(fence.status),
       'WEB_OPERATION_STALE',
     );
-    return this.terminateInternal(coordinator, fence, fence.principalId, 'failed', 'refused', undefined, {
+    return this.terminateInternal(coordinator, fence, fence.principalId, 'failed', reason, undefined, {
       code,
       stage: stage === 'text' ? 'dispatch' : 'voice',
     });
@@ -1026,9 +1045,9 @@ export class WebDispatchLedger {
     fence: WebOperationFence,
     principalId: string,
     terminal: 'cancelled' | 'failed',
-    reason: 'cancel' | 'expired' | 'recovered_unsent' | 'system_invalid' | 'unconfirmed' | 'refused',
+    reason: 'cancel' | 'expired' | 'recovered_unsent' | 'system_invalid' | 'unconfirmed' | 'refused' | 'claim_fault',
     errorCode?: 'SCENE_INVALIDATED' | 'INPUT_INVALIDATED' | 'AUTH_REVOKED' | 'INTERNAL_FAILURE',
-    /** The refusal behind a `refused` end, and the stage it happened in. */
+    /** The refusal (or fault) behind a `refused` or `claim_fault` end, and the stage it happened in. */
     refusal?: { code: string; stage: 'dispatch' | 'voice' },
   ) {
     return this.store.transaction(() => {
@@ -1105,7 +1124,7 @@ export class WebDispatchLedger {
           ? 'OPERATION_EXPIRED'
           : reason === 'recovered_unsent'
             ? 'RECOVERED_NOT_SENT'
-            : reason === 'refused'
+            : reason === 'refused' || reason === 'claim_fault'
               ? 'DISPATCH_REFUSED'
               : reason === 'system_invalid'
                 ? errorCode!
@@ -1143,7 +1162,7 @@ export class WebDispatchLedger {
               ? { reason, byQueueWait }
               : reason === 'system_invalid'
                 ? { reason, code: errorCode! }
-                : reason === 'refused'
+                : reason === 'refused' || reason === 'claim_fault'
                   ? { reason, code: refusal!.code, stage: refusal!.stage }
                   : { reason },
       });

@@ -182,6 +182,7 @@ export type ReplyEndCause =
   | { reason: 'recovered_unsent' }
   | { reason: 'system_invalid'; code: string }
   | { reason: 'refused'; code: string; stage: 'dispatch' | 'voice' }
+  | { reason: 'claim_fault'; code: string; stage: 'dispatch' | 'voice' }
   | { reason: 'forced'; refusal: string }
   | { reason: 'provider_failed' }
   | { reason: 'chain_exhausted' }
@@ -204,6 +205,9 @@ function classify(store: Db, operationId: string, from: string, now: number, cau
       return { ...base, code: 'ADMISSION_FINALIZED', stage: 'admission' as ReplyStage };
     case 'refused':
       return { ...base, code: 'DISPATCH_REFUSED', stage: cause.stage as ReplyStage, detail: safeLabel(cause.code) };
+    case 'claim_fault':
+      // The claim of this reply failed the same way at every pass (a fault that is not a refusal); it is ended so it stops holding the queue.
+      return { ...base, code: 'CLAIM_FAULT_REPEATED', stage: cause.stage as ReplyStage, detail: safeLabel(cause.code) };
     case 'fixed':
       return { ...base, code: cause.code, stage: cause.stage };
     case 'system_invalid':

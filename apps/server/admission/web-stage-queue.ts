@@ -19,7 +19,7 @@ import { applyTextReview, DROP_INVALID_METADATA, parseTextDraft } from '../gener
 import type { SnapshotScope } from '../generation/web-input-snapshot.ts';
 import { audioStartedExpr, metricsEnabled, recordAudioClaim, recordTextClaim } from './web-stage-metrics.ts';
 import type { QueryVector } from '../generation/web-embed-runner.ts';
-import { noteReplyStep } from '../budget/web-reply-ends.ts';
+import { errorLabel, noteReplyStep } from '../budget/web-reply-ends.ts';
 
 type Stage = 'text' | 'audio';
 export interface WebCoordinatorLease {
@@ -91,8 +91,25 @@ const CLAIM_RACE_CODES: ReadonlySet<string> = new Set([
   'WEB_STAGE_OWNER_REQUIRED',
   'WEB_OPERATION_STALE',
 ]);
+/**
+ * How many passes in a row may fail the claim of the same reply with the same fault that is not a refusal (a storage error, a
+ * defect) before the reply is ended. A pass runs every second while a reply is queued, so five is about five seconds: a storage
+ * hiccup is over by then and the reply is claimed normally, while a fault that repeats is a property of that reply and would
+ * otherwise hold every other player behind it until the 60 s queue wait ran out (the claim picks the same reply first at each pass,
+ * and the pass stops at the throw).
+ */
+export const CLAIM_FAULT_LIMIT = 5;
+/** Replies with a running count are few (only a reply whose claim just failed has one); the oldest goes when this many are counted. */
+const CLAIM_FAULTS_KEPT = 100;
 export class WebStageQueue {
   private readonly store: WebStore;
+  /**
+   * Consecutive claim failures per reply: the fault (its class and fixed code) and how many times in a row. In memory only, in this
+   * queue: a restarted object counts again from one, which only delays the end of such a reply, and nothing is stored (no table, no
+   * migration). A claim that commits, or a different fault, starts the count again; a refusal of the claim itself (CLAIM_RACE_CODES)
+   * is not counted.
+   */
+  private readonly claimFaults = new Map<string, { fault: string; count: number }>();
   private readonly clock: Clock;
   private readonly nextId: () => string;
   /**
@@ -482,12 +499,23 @@ export class WebStageQueue {
     });
   }
 
+  /** Counts one more failed claim of this reply and returns how many in a row have now failed with this same fault. */
+  private countClaimFault(operationId: string, error: unknown) {
+    const fault = `${error instanceof Error ? error.name : typeof error}:${errorLabel(error)}`;
+    const known = this.claimFaults.get(operationId);
+    const count = known?.fault === fault ? known.count + 1 : 1;
+    this.claimFaults.delete(operationId);
+    this.claimFaults.set(operationId, { fault, count });
+    if (this.claimFaults.size > CLAIM_FAULTS_KEPT) this.claimFaults.delete(this.claimFaults.keys().next().value!);
+    return count;
+  }
+
   private claim(stage: Stage, coordinator: WebCoordinatorLease, owner: string): WebStageClaim | null {
     ensure(owner.length > 0, 'WEB_STAGE_OWNER_REQUIRED');
     // A claim that throws rolls back with its transaction; the reply it was for keeps the reason, outside it, for the end that follows.
     let attempting: string | null = null;
     try {
-      return this.store.transaction(() => {
+      const claimed = this.store.transaction(() => {
         const now = this.now(),
           scheduler = this.validateCoordinator(coordinator, now);
         const running = stage === 'text' ? 'text_running' : 'audio_running';
@@ -596,19 +624,29 @@ export class WebStageQueue {
           leaseExpiresAt,
         };
       });
+      if (claimed) this.claimFaults.delete(claimed.operationId);
+      return claimed;
     } catch (error) {
       if (!attempting) throw error;
       noteReplyStep(this.store, attempting, this.clock.now(), 'dispatch', error);
       // A refusal about the reply itself (its request, its data, its player's content) would come back identically at every pass until
       // the queue wait ran out, and every later message of the conversation with it. It ends the reply once, now. A refusal about the
       // claim (a stale coordinator or stage, a lost race) says nothing about the reply: the reply stays queued, as before.
-      if (!(error instanceof DomainError) || CLAIM_RACE_CODES.has(error.code)) throw error;
+      // Anything else (a storage error, a defect) may be a moment's fault, so the reply stays queued too; but the claim takes the same
+      // reply first at every pass and the pass stops at the throw, so a fault that repeats for it holds every other player back until the
+      // queue wait ends them. After CLAIM_FAULT_LIMIT passes in a row it ends the reply once, with its own code.
+      const refusal = error instanceof DomainError;
+      if (refusal ? CLAIM_RACE_CODES.has(error.code) : this.countClaimFault(attempting, error) < CLAIM_FAULT_LIMIT)
+        throw error;
       try {
-        new WebDispatchLedger(this.store, this.clock).failRefused(coordinator, attempting, stage, error.code);
+        const ledger = new WebDispatchLedger(this.store, this.clock);
+        if (refusal) ledger.failRefused(coordinator, attempting, stage, error.code);
+        else ledger.failRepeatedClaim(coordinator, attempting, stage, errorLabel(error));
       } catch {
-        // It could not be ended here (already ended, moved on, coordinator replaced): the original refusal is what is reported.
+        // It could not be ended here (already ended, moved on, coordinator replaced): the original error is what is reported.
         throw error;
       }
+      this.claimFaults.delete(attempting);
       return null;
     }
   }
