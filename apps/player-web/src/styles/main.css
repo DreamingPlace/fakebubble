@@ -4988,8 +4988,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
    Same rules as 24b-1: motion is multiplied by --ad-motion (0 under prefers-reduced-motion), data colours travel as custom
    properties, nothing that can be shown waits behind a fold, a tab or a "more" button.
    ====================================================================================================================== */ /* ---- 角色工作台 ---- */
-@container adc (min-width: 1240px) {
-}
 .account-admin-page.admin-shell .wb-list,
 .account-admin-page.admin-shell .wb-editor,
 .account-admin-page.admin-shell .wb-preview {
@@ -23413,9 +23411,6 @@ body,
   .preview-note.is-filled {
     animation: none;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
 }
 
 /* ====================================================================================================================
