@@ -6,7 +6,7 @@ import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { run24b6cChecks } from './console-24b6c-checks.ts';
 
 /**
- * Part 24b-6c on its own (the same checks the 24b-6 audit now runs at its end): usage
+ * Run the console checks independently:
  *   node scripts/check-web-console-24b6c-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
  * The provider is the OFFLINE stand-in of the fixture: a scripted answer after a short wait. Nothing reaches a real provider.
  */

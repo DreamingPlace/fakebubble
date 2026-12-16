@@ -1,5 +1,5 @@
 /**
- * Part 26b: the 审核对比 (reviewer comparison). Read models shared by the server and the 预演 page. Nothing here holds an id of
+ * the 审核对比 (reviewer comparison). Read models shared by the server and the 预演 page. Nothing here holds an id of
  * a player, an email, a nickname or an IP hash: the cases are synthetic, and a run is shown by its creation time only.
  */
 export type CompareMark = 'better' | 'same' | 'worse';

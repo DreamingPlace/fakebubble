@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
- * Part 30 in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts (offline Fish and text-model stand-ins), at
+ * Checks in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts (offline Fish and text-model stand-ins), at
  * 1440x900 and 1280x800. A fresh character the way a profile import leaves it, the free tier OFF (so the footer is a slot):
  *   - no 素材版本 and no 准备新素材版本 on the screen; empty slots with 生成全部 (one paid confirm for all three);
  *   - every take has an inline player that is ready by itself (no 加载 button);
@@ -329,7 +329,7 @@ async function run(freeTier: boolean) {
       await open(`characters/${id}`);
       await tab('声音');
       await wait(1500);
-      // Named exception (Part 24b-7d): a code is never visible text. The slot says 「结果未确认」, its sentence is on hover, and the code is
+      // a code is never visible text. The slot says 「结果未确认」, its sentence is on hover, and the code is
       // behind 复制代码 (it was 「未确认 · WEB_PROVIDER_WIRE_MISMATCH」).
       const unknown = page.locator('.vc-issue', { hasText: '结果未确认' });
       check((await unknown.count()) >= 1, `${at}: the slot does not show 「结果未确认」`);
@@ -342,7 +342,7 @@ async function run(freeTier: boolean) {
         `${at}: the code is in the visible text`,
       );
       check(calls(/take-generate$/) === failedBefore + 1, `${at}: the failed call was sent more than once`);
-      // Part 30b: 发布 with a slot that is not usable. The summary says so, the dropdown shows times (no ids), and 确认发布此版本
+      // 发布 with a slot that is not usable. The summary says so, the dropdown shows times (no ids), and 确认发布此版本
       // sends nothing: it names the slot.
       const draftNow = await (await f.post(`characters/${id}/detail`, {})).json();
       // three finished 预演 of this draft, so the dropdown has a list to show

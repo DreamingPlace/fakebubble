@@ -7,7 +7,7 @@ import { isReadOnlyAdminPost } from '../apps/server/cloudflare/web-admin-read.ts
 import { loadPlaywright, startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
- * Part 41 in REAL browsers (the console fixture, its OFFLINE provider):
+ * Checks in REAL browsers (the console fixture, its OFFLINE provider):
  *  1. typing 300 characters quickly into the fields of the character workbench (every tab, the clip-takes feedback and marked-up
  *     sentence, the 情境 field, the 预演 script) never gets 「请求太频繁」: every admin request is counted against the real limits
  *     (read-only POSTs against adminReadsPerIpPerMinute, the rest against writesPerIpPerMinute) and a request over its limit is answered

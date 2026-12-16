@@ -1,5 +1,5 @@
 /**
- * Part 48 support for the first-screen browser check and the before/after measurement: the throttle profiles, and a Turnstile that
+ * support for the first-screen browser check and the before/after measurement: the throttle profiles, and a Turnstile that
  * behaves like production but needs no secret. The page talks to the REAL local server; a route in front of it answers what the Cloudflare
  * edge would:
  *   - GET /bootstrap with no token and no cookie -> 403 TURNSTILE_REQUIRED (the page then loads the real Turnstile script and solves it
@@ -94,7 +94,7 @@ export async function turnstileRoutes(
       sessions++;
       return route.continue();
     }
-    // Part 50: the real edge puts the PUBLIC site key into the catalog answer; the local server has no key, so the route adds it.
+    // the real edge puts the PUBLIC site key into the catalog answer; the local server has no key, so the route adds it.
     if (path === '/catalog' && options.catalogKey !== false) {
       const response = await route.fetch();
       const body = await response.json();

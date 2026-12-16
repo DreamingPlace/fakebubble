@@ -7,7 +7,7 @@ import { quietWait, watchRequests } from './console-quiet.ts';
 import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } from './rehearsal-picker-ui.ts';
 
 /**
- * Part 37a in a REAL browser, on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the machine).
+ * Checks in a REAL browser, on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the machine).
  * At 1440×900 and 1280×800:
  *   - 系统 → 模型与价格: the owner sees 回复写法 with 旧 pressed; 新 asks one in-place confirmation; the save carries a request id and
  *     the value and nothing else; the pill and the pressed option move; a reload still says 新; 旧 comes back the same way;
@@ -113,7 +113,7 @@ try {
     await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
     await page.reload();
     await page.getByText('预演', { exact: true }).first().click();
-    // Part 31b: from 1280 px 多轮预演 is the second half of the 预演 tab (no button, no drawer); below it is the drawer as before.
+    // from 1280 px 多轮预演 is the second half of the 预演 tab (no button, no drawer); below it is the drawer as before.
     if (width >= 1280) {
       // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
       await page.locator(`.pw-split .pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });

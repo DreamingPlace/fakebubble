@@ -42,7 +42,7 @@ export interface SpeechRequest {
   /** Rendered only for Drama 3; ignored for s2 models. */
   soundCue?: SoundCue;
   /**
-   * Part 30: `text` with Drama 3 direction markup placed inside the sentence ([direction] groups, <whisper> pairs). Only an
+   * `text` with Drama 3 direction markup placed inside the sentence ([direction] groups, <whisper> pairs). Only an
    * admin take made from feedback carries it; removing the markup must give back `text` exactly (checked by speechPayload).
    */
   markup?: string;

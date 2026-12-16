@@ -5,7 +5,7 @@ import { startConsoleFixture, loadPlaywright } from './console-fixture-24b6.ts';
 import { syntheticTone } from '../apps/server/platform/web-local-fake.ts';
 
 /**
- * Part 49 in REAL browsers (the console fixture, its OFFLINE provider): a playing voice pill shows playback by colouring the played
+ * Checks in REAL browsers (the console fixture, its OFFLINE provider): a playing voice pill shows playback by colouring the played
  * part of its waveform bars (the same implementation as the chat's voice bubbles) and has NO separate progress line:
  *   - the home card's pill, the chat's welcome row and the share page /s/<token> (a mocked public route; no provider call anywhere);
  *   - while it plays the played copy of the bars is clipped to the playhead, the clip opens progressively (two samples, growing), it is

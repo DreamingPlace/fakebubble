@@ -195,7 +195,7 @@ try {
       files: Record<string, string>;
     };
     assert.equal(manifest.version, 1);
-    // Part 15 named exception: verify EVERY manifest-listed hashed output, not three obsolete paths.
+    // verify EVERY manifest-listed hashed output, not three obsolete paths.
     assert.ok(Object.keys(manifest.files).some((name) => /^assets\/main-[A-Z0-9]{8}\.js$/.test(name)));
     assert.ok(Object.keys(manifest.files).some((name) => name.endsWith('.css')));
     for (const name of Object.keys(manifest.files)) {
@@ -206,8 +206,8 @@ try {
       assert.equal(response.headers['x-content-type-options'], 'nosniff');
       assert.equal(
         response.headers['cache-control'],
-        // Part 17 named exception: the two legal pages are unhashed static HTML, so like index.html they are no-store.
-        // Part 16b named exception: /favicon.ico is a fixed root path (not content-addressed), cached for one day.
+        // the two legal pages are unhashed static HTML, so like index.html they are no-store.
+        // /favicon.ico is a fixed root path (not content-addressed), cached for one day.
         ['index.html', 'privacy.html', 'terms.html'].includes(name)
           ? 'no-store'
           : name === 'favicon.ico'

@@ -164,7 +164,7 @@ export function buildWebPlayer({ root, output }: PlayerBuildOptions) {
         throw new Error('PLAYER_ASSET_UNSAFE');
       addBytes(readFileSync(path), dest);
     };
-    // Part 48: the one source stylesheet becomes two built files. The player pages (and the legal pages) link the PLAYER one under the
+    // the one source stylesheet becomes two built files. The player pages (and the legal pages) link the PLAYER one under the
     // source's own name; the administrator mode finds the whole one through <meta name="admin-css"> and loads it only in its mode.
     const stylesheet = join(source, 'src/styles/main.css');
     const styleDest = 'apps/player-web/src/styles/main.css';
@@ -220,7 +220,7 @@ export function buildWebPlayer({ root, output }: PlayerBuildOptions) {
     }
     writeFileSync(join(bundled, 'index.html'), page);
     files.push('index.html');
-    // Part 17: two static legal pages. Plain HTML with no script; only the stylesheet reference is rewritten to the hashed
+    // two static legal pages. Plain HTML with no script; only the stylesheet reference is rewritten to the hashed
     // asset. They are always built; the edge serves them only while LEGAL_PAGES_ENABLED is on.
     for (const name of ['privacy.html', 'terms.html']) {
       const path = join(source, 'src/legal', name);

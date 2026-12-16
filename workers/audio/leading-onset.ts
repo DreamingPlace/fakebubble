@@ -3,7 +3,7 @@ import { DomainError } from '../../packages/domain/errors.ts';
 import { inspectPCM } from './wav.ts';
 
 /**
- * Part 30 section 4: in every GENERATED welcome/footer take the character's voice starts at exactly VOICE_START_MS.
+ * in every GENERATED welcome/footer take the character's voice starts at exactly VOICE_START_MS.
  * Fish's own audio has leading silence of any length (0 ms ... a second), so adding a fixed amount in front is wrong:
  * the onset is FOUND and the start is rebuilt around it. Uploaded takes never pass through here.
  *

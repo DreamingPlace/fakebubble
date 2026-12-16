@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto';
 import { ImageError, decodePng, encodePng } from './png.ts';
 
 /**
- * Part 31 (25e) / 31b: the one image of a character. Limits are the contract; the server, the page and the tests all read these.
+ * the one image of a character. Limits are the contract; the server, the page and the tests all read these.
  *
- * Part 31b: decoding a big JPEG or WebP in JS took about a second inside the single business object, so it no longer happens there.
+ * decoding a big JPEG or WebP in JS took about a second inside the single business object, so it no longer happens there.
  * The admin's BROWSER decodes whatever the admin picked (PNG, JPEG or WebP), crops it to a square, shrinks it to at most 512 px and
  * encodes a PNG (a canvas); the server accepts that PNG only, checks it, decodes it and encodes it again, so what is stored holds
  * pixels and nothing else.

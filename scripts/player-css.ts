@@ -1,5 +1,5 @@
 /**
- * Part 48: the player pages load only the styles the player pages use.
+ * the player pages load only the styles the player pages use.
  *
  * `apps/player-web/src/styles/main.css` stays the one source of truth (many component tests read it as one file). The build derives two
  * stylesheets from it:

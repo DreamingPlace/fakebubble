@@ -1,4 +1,4 @@
-// Part 37c-1: the internet-meme dictionary ships as DATA with the build (no runtime fetch).
+// the internet-meme dictionary ships as DATA with the build (no runtime fetch).
 //   node scripts/build-memes.ts --import <memes.json> --commit <sha>   keep only 2022+ entries into the reviewed data file
 //   node scripts/build-memes.ts                                        write apps/server/memes/meme-dictionary.generated.ts
 //   node scripts/build-memes.ts --check                                fail when either file is stale (part of `pnpm check`)
@@ -8,7 +8,7 @@ import { MEME_CATEGORIES, isKeptCategory } from '../packages/contracts/web-memes
 
 export const MEME_NOTICE = 'chinese-meme-dict — 作者：sky（出力）、楠（出token）— CC BY 4.0';
 export const MEME_SOURCE_URL = 'https://github.com/re-skylar/chinese-meme-dict';
-/** Owner decision (Part 37c-1): only entries dated 2022 or later; an undated entry is dropped. */
+/** Owner decision: only entries dated 2022 or later; an undated entry is dropped. */
 export const MEME_MIN_YEAR = 2022;
 const DATA = new URL('../data/chinese-meme-dict/memes-2022plus.json', import.meta.url);
 const GENERATED = new URL('../apps/server/memes/meme-dictionary.generated.ts', import.meta.url);
@@ -19,9 +19,9 @@ interface Source {
   o: string;
   d: string;
   tag: string[];
-  /** Part 37c-1b: the category (one of MEME_CATEGORIES). */
+  /** the category (one of MEME_CATEGORIES). */
   c?: string;
-  /** Part 37c-1 follow-up: 1 = a common everyday word, shipped DEFAULT OFF (the owner's per-entry switch overrides it both ways). */
+  /** 1 = a common everyday word, shipped DEFAULT OFF (the owner's per-entry switch overrides it both ways). */
   x?: 1;
 }
 /**
@@ -124,7 +124,7 @@ function main() {
     if (!jiebaCommit || !/^[0-9a-f]{40}$/u.test(jiebaCommit) || !jieba)
       throw new Error('--jieba <dict.txt> --jieba-commit <sha of the jieba checkout> are required');
     const source = JSON.parse(readFileSync(at('--import')!, 'utf8')) as { entries: Source[] };
-    // Part 37c-1b: the hand-made categories are kept by term; a term that is new has none yet and fails --check until it is judged.
+    // the hand-made categories are kept by term; a term that is new has none yet and fails --check until it is judged.
     const known = new Map(readData().entries.map((entry) => [entry.t, entry.c] as const));
     const withCategory = filterEntries(source.entries).map((entry) => ({ ...entry, c: known.get(entry.t) ?? '' }));
     writeFileSync(DATA, renderData(markDefaultOff(withCategory, readJieba(jieba)), commit, jiebaCommit));

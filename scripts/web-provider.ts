@@ -561,16 +561,16 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
       network,
       (() => {
         const previews = new WebCharacterPreviewRunner(store, clock, live.text, budget);
-        // Part 24k-1: admin speech (生成 a 成品, 预演 试听) through the live Fish transport and the shared budget.
+        // admin speech (生成 a 成品, 预演 试听) through the live Fish transport and the shared budget.
         // The local runner replies on the site default model (its Fish transport is s2.1-pro), so admin speech does too.
         previews.useSpeech(
           new WebAdminSpeech(store, clock, fishTransport(live.fish), budget, DEFAULT_SITE_VOICE_MODEL),
         );
-        // Part 30: 按反馈重录 asks the draft text model for direction markup, through the same shared budget.
+        // 按反馈重录 asks the draft text model for direction markup, through the same shared budget.
         previews.useDirection(new WebClipDirection(store, clock, live.text, budget));
-        // Part 39: 整理 in the co-creation inbox, same text model and budget.
+        // 整理 in the co-creation inbox, same text model and budget.
         previews.useTidy(new WebCocreationTidy(store, clock, live.text, budget));
-        // Part 39b: 生成 of the co-creation wording pool, same text model and budget.
+        // 生成 of the co-creation wording pool, same text model and budget.
         previews.useWordingGen(new WebCocreationWordingGen(store, clock, live.text, budget));
         return previews;
       })(),

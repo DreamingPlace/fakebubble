@@ -5,7 +5,7 @@ import { importLongContent } from './console-long-content-24b7b.ts';
 import { COPY_AUDIT_SOURCE } from './admin-copy-audit-24b7d.ts';
 
 /**
- * Part 24b-7d (+ 24b-7e). Offline provider only; nothing reaches a provider. At 1280×800 and 1440×900 on the long-content fixture:
+ * Offline provider only; nothing reaches a provider. At 1280×800 and 1440×900 on the long-content fixture:
  *   A. the COPY audit (scripts/admin-copy-audit-24b7d.ts) on every admin page, every open state of its rows, every 角色工作台 tab
  *      (声音 too: wording only), 系统状态 with a cleanup failure and with the budget source unavailable, and a failed 预演 row:
  *      no visible error-code text, no English word outside the allowlist, no native date/datetime input, no µ$, and every price
@@ -124,7 +124,7 @@ try {
       'invites',
       'points',
       'conversations',
-      // Part 24b-7f round 3: the pages that came in from main are swept too (网络梗, 广播, 语音反馈)
+      // Include 网络梗, 广播 and 语音反馈 in the sweep.
       'memes',
       'broadcast',
       'feedback',

@@ -6,7 +6,7 @@ import { resolve, join } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
- * Part 31b in a REAL browser: the avatar on the card, the arc, the chat header and the welcome row; the four states (none, loading,
+ * Checks in a REAL browser: the avatar on the card, the arc, the chat header and the welcome row; the four states (none, loading,
  * loaded, failed); landing (a random character on a first visit, DIRECTLY on the last-viewed card with a 100 ms fade on a return, an unknown id
  * or storage off counts as a first visit); and the admin's browser-side crop + PNG encode of a JPEG / WebP before upload.
  * 390 wide and 1440 desktop. usage: node scripts/check-web-player-31b-browser.ts [screenshot-dir]
@@ -76,7 +76,7 @@ try {
     });
     const page: Page = await ctx.newPage();
     watch(page);
-    // Part 31b: a first visit lands on a random character; the tests choose which one (a fraction of the characters, 0 = the first)
+    // a first visit lands on a random character; the tests choose which one (a fraction of the characters, 0 = the first)
     await page.addInitScript((r: number) => {
       Math.random = () => r;
     }, pick);
@@ -110,7 +110,7 @@ try {
     );
     await page.locator('.card-slot.is-active .face-portrait[data-portrait="loaded"]').waitFor({ timeout: 15_000 });
     const box = await page.locator('.card-slot.is-active .face-portrait').boundingBox();
-    // Part 41 (owner spec 2026-11-18), named exception: the card's picture is 10% smaller than the 148 px of Part 31b, so 133.2 px.
+    // the card's picture is 10% smaller than the 148 px, so 133.2 px.
     assert.ok(Math.abs(box.width - 133.2) < 1 && Math.abs(box.height - 133.2) < 1, `133.2 px at ${tag}`);
     const src = await page.locator('.card-slot.is-active .face-portrait img.portrait').getAttribute('src');
     assert.equal(src, `/api/web/provider/public-image/${withPicture[first]}`);
@@ -152,8 +152,8 @@ try {
       assert.equal(paint.alpha, 0, `${item}: the initial is not visible (${JSON.stringify(paint)})`);
     }
     await snap(page, `card-avatar-${tag}`);
-    // open the chat of the active card. Named exception (Part 38a, owner decision 2026-11-14): the chat header has NO avatar and no
-    // halo (31b's 36 px header avatar with a 2.5 px ring is gone); only the welcome row's 30 px avatar is checked below.
+    // Open the chat of the active card. The chat header has NO avatar and no
+    // halo; only the welcome row's 30 px avatar is checked below.
     await page.locator('.card-slot.is-active').click({ force: true });
     await page.locator('.page-shell[data-phase="chat"]').waitFor({ timeout: 10_000 });
     assert.equal(
@@ -165,8 +165,8 @@ try {
       .locator('.card-slot.is-active .welcome-row .message-avatar')
       .evaluate((n: HTMLElement) => n.offsetWidth);
     assert.equal(small, 30, `30 px message avatar at ${tag}`);
-    // Named exception (Part 38a, owner decision 2026-11-15): 31b showed an avatar only beside the last bubble of a group (the first of two
-    // incoming rows was 'hidden'); now every character message shows its avatar, so both rows are 'visible' (and 30 px).
+    // Every character message shows its avatar, including consecutive messages.
+    // Both incoming rows should have visible 30 px avatars.
     const hidden = await page.evaluate(() => {
       const body = document.querySelector('.card-slot.is-active .sent-messages')!;
       const make = () => {
@@ -197,10 +197,10 @@ try {
       ),
     );
     assert.equal(await active(page), 'character-chen-jimi');
-    // Part 40 (named exception, the owner's card spec): every card has the avatar circle at the top; without a picture it holds the initials.
+    // every card has the avatar circle at the top; without a picture it holds the initials.
     assert.equal(await page.locator('.card-slot.is-active .face-portrait').count(), 1, 'the circle holds the initials');
     assert.equal(await page.locator('.card-slot.is-active .face-portrait img').count(), 0, 'no picture in it');
-    // Part 38a (owner decision 2026-11-14): the chat header has no avatar at all, so no .chat-mark exists (stricter than .has-portrait).
+    // the chat header has no avatar at all, so no .chat-mark exists (stricter than .has-portrait).
     assert.equal(await page.locator('.card-slot.is-active .chat-mark').count(), 0);
     await snap(page, 'card-no-avatar-m');
     await ctx.close();

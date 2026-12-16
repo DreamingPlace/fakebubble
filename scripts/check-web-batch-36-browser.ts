@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { NOW, startConsoleFixture, loadPlaywright } from './console-fixture-24b6.ts';
 
 /**
- * Part 36 in REAL browsers (Android Chrome emulation and iOS WebKit with touch, and a desktop), on the console fixture:
+ * Checks in REAL browsers (Android Chrome emulation and iOS WebKit with touch, and a desktop), on the console fixture:
  *   - three bubbles typed one after another are stored one by one and answered by ONE turn (one reply, one operation followed); the
  *     header stays the nickname while she collects and says 「正在讲话中」 only while she replies; her avatar and the player's sit on the top
  *     line of their bubble;
@@ -18,7 +18,7 @@ import { NOW, startConsoleFixture, loadPlaywright } from './console-fixture-24b6
  *   - 重新开始 is the last entry of the ⋯ menu; 取消 changes nothing; after the confirm every earlier message is still on the page,
  *     the story beat follows them, her opening line arrives, the entry is disabled with the clock time it opens again, and the
  *     next bubble is stored and answered like any other.
- * What this script answers itself (the fixture's offline provider never publishes a reply, as in Part 38a): the operation's result, the
+ * What this script answers itself (the fixture's offline provider never publishes a reply): the operation's result, the
  * history page with her reply, the clip, the rating and the share link. The bubbles and the turn are the real server's.
  *
  * usage: node scripts/check-web-batch-36-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)

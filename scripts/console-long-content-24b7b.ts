@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { templateFile } from '../tests/web/fixtures/profile-template.ts';
 
 /**
- * Part 24b-7b: REAL-SHAPED content for the console (synthetic people, nothing real). Three characters filled through the 24j profile
+ * REAL-SHAPED content for the console (synthetic people, nothing real). Three characters filled through the 24j profile
  * import: the repository's own example (examples/character-template.example.md) and two variants with long values — 说话风格 items of
  * 40–80 characters with 「」 quotes, eight 欢迎词 lines (some 150+ characters), long aliases, 经历 cards of several paragraphs, no
  * 对话风格 and no 对话样例 (the template has no such field, so the import leaves them empty). Tidy fixtures hid every width problem

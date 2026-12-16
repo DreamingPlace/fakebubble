@@ -8,7 +8,7 @@ import { TEST_NAMES, openNamedHome, nameEnvironments, type NameFact } from './pa
 import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } from './rehearsal-picker-ui.ts';
 
 /**
- * Part 44 in REAL browsers, on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the machine).
+ * Checks in REAL browsers, on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the machine).
  *
  *  FIX 1  多轮预演 result tables at 1280 and 1440 with 4, 5 and 6 columns: both tables (对话, 统计) scroll sideways INSIDE the result panel
  *         (mouse wheel and a dragged scrollbar); every column header can be reached, is whole (not clipped) and is not under the sticky
@@ -260,7 +260,7 @@ try {
     console.log(`rehearsal columns: ${widthOfColumn}px each`);
     await rb.close();
 
-    // Part 62: the bar must be a REAL scrollbar where the platform's default is an overlay one (macOS hides those until the trackpad moves,
+    // the bar must be a REAL scrollbar where the platform's default is an overlay one (macOS hides those until the trackpad moves,
     // and the check above read 0 px there). The engines below do not hide it by default: Chromium with its overlay scrollbars on
     // (--enable-features=OverlayScrollbar, as on a Mac) and WebKit. The thickness is the bar's real one (offsetHeight - clientHeight).
     const engines: [string, () => Promise<{ newContext: (o: object) => Promise<any>; close: () => Promise<void> }>][] =

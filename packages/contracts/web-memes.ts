@@ -1,5 +1,5 @@
 /**
- * Part 37c-1: 网络梗. The dictionary's MEANINGS are shared; how a character USES an entry is per character.
+ * 网络梗. The dictionary's MEANINGS are shared; how a character USES an entry is per character.
  *
  * Per-character use lives in the character draft's `authorCanon.settings` (no schema change; it goes live only with 发布, like the
  * 说话档案): `memeLevel` is the character's default level, `memeOverrides` maps an entry's term to a level for single entries.
@@ -89,7 +89,7 @@ export function writeMemeUse<T extends object>(template: T, use: MemeUse): T {
   return copy as unknown as T;
 }
 
-// ---- the library (Part 37c-1b) -----------------------------------------------------------------------------------------------------
+// ---- the library -----------------------------------------------------------------------------------------------------
 /**
  * The library = the shipped entries (re-curated, each with a category and a default on/off) + the owner's own entries. Nothing new
  * enters it without the owner's confirmation: uploads and automatic sources only ever fill the 待审 queue.
@@ -103,7 +103,7 @@ export const isKeptCategory = (category: string) => (MEME_KEPT_CATEGORIES as rea
 export const isMemeCategory = (category: unknown): category is string =>
   typeof category === 'string' && MEME_CATEGORIES.includes(category);
 
-/** 自带 = shipped; 手动 = typed in by the owner; 上传 = a file or pasted rows (through 待审); 梗雷达 / 玩家聊天 = Part 37c-2. */
+/** 自带 = shipped; 手动 = typed in by the owner; 上传 = a file or pasted rows (through 待审); 梗雷达 / 玩家聊天 = radar / chat. */
 export const MEME_SOURCES = ['builtin', 'manual', 'upload', 'radar', 'chat'] as const;
 export type MemeSource = (typeof MEME_SOURCES)[number];
 export const MEME_SOURCE_LABELS: Readonly<Record<MemeSource, string>> = Object.freeze({
@@ -154,7 +154,7 @@ export interface MemeListInput {
   /** 'default-off' lists the entries that ship switched off, whatever their state now; 'deleted' the 已删除 list. */
   state: MemeState;
   page: number;
-  /** Part 37c-1b filters; absent = no filter. */
+  /** filters; absent = no filter. */
   category?: string | null;
   source?: MemeSource | null;
 }
@@ -188,7 +188,7 @@ export interface MemeQueueItem {
   year: number | null;
   /** Dates only (UTC, ms). */
   createdAt: number;
-  /** Part 37c-2 supplies these: links the suggestion came from and how many players said it. Never a player or a message. */
+  /** Links the suggestion came from and how many players said it. Never a player or a message. */
   links: string[];
   playerCount: number | null;
   existing: { meaning: string; category: string; enabled: boolean; source: MemeSource } | null;

@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
- * Part 38a in a REAL browser: the chat header and the voice playback queue, at 390 and 1440.
+ * Checks in a REAL browser: the chat header and the voice playback queue, at 390 and 1440.
  *   header   no avatar and no halo, ever; the nickname normally, 「正在讲话中」 alone while the character replies (a crossfade
  *            between them, none under reduced motion); the name is back afterwards.
  *   queue    (a) a voice message arriving mid-playback waits (data-queued) and plays when the current clip ends, the rest of the
@@ -106,8 +106,8 @@ try {
     });
     let nextReplySize = 2;
     let lastBase: Msg = {};
-    // Part 36 NAMED EXCEPTION: a message is a BUBBLE now (POST .../bubbles) and its reply is the turn it makes (GET .../turn, then the
-    // operation). The script answers both the way it answered the old operations route: only the first send reaches the real server
+    // a message is a BUBBLE (POST .../bubbles) and its reply is the turn it makes (GET .../turn, then the
+    // operation). The script handles both requests: only the first send reaches the real server
     // (for the conversation id); every bubble is one turn with a reply of `nextReplySize` voice messages.
     let openTurn: string | null = null;
     await page.route('**/api/web/provider/characters/*/bubbles', async (route: any) => {
@@ -255,7 +255,7 @@ try {
     await send('第二条');
     await until(2, 0, 'data-queued', 'true');
     assert.equal(await state(1, 0, 'data-playing'), 'true', `${tag}: sending did not stop the clip`);
-    // every character message carries its 30 px avatar (Part 38a), also several in a row
+    // every character message carries its 30 px avatar, also several in a row
     assert.equal(
       await card
         .locator('.message-row.incoming .message-avatar')

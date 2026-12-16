@@ -1,5 +1,5 @@
 /**
- * Part 26b: the review model (审核模型). The reviewer is the second text stage of every reply: it audits the draft, rewrites it
+ * the review model (审核模型). The reviewer is the second text stage of every reply: it audits the draft, rewrites it
  * when needed, and writes the memory (topics, factOps, scene and relationship events). The owner chooses between two DeepSeek
  * models on 系统 → 模型与价格; the default is today's behaviour.
  *

@@ -38,7 +38,7 @@ import {
 } from '../apps/server/characters/web-rehearsal-prompts.ts';
 
 /**
- * Part 24b-6: the synthetic site the V3 console is looked at on (the browser audit and the screenshots). A real migrated
+ * the synthetic site the V3 console is looked at on (the browser audit and the screenshots). A real migrated
  * provider-local instance whose clock stands on 2026-11-20: fifteen characters (three of the instance's own, twelve live), a full
  * cast saved as the draft, nine co-creation notes, four invite batches, and a busy history of player counters and consumption.
  * Everything is SYNTHETIC ("[示例]" style); nothing reaches a provider.
@@ -106,17 +106,17 @@ const STARTED = Date.parse('2026-11-03T08:00:00Z');
 const day = (at: number) => new Date(at).toISOString().slice(0, 10);
 
 /**
- * Part 24b-6c: the OFFLINE provider the 预演 checks drive. Nothing leaves the machine. `draftMs` / `reviewMs` hold each phase long enough to
+ * the OFFLINE provider the 预演 checks drive. Nothing leaves the machine. `draftMs` / `reviewMs` hold each phase long enough to
  * be looked at; an input that contains 「失败」 is answered with a provider error (the failed row). Without `provider` the fixture answers
  * every call with a 500, as before.
  */
 export type FixtureProvider = { draftMs: number; reviewMs: number };
 /**
- * Part 24k-1: `speech` turns the admin speech path on with an OFFLINE Fish stand-in (a short wait, then a synthetic tone), so 生成 and
+ * `speech` turns the admin speech path on with an OFFLINE Fish stand-in (a short wait, then a synthetic tone), so 生成 and
  * 试听 can be looked at. Off by default: every earlier check sees the page as it was.
  */
 /**
- * Part 29 D: `freeTier: false` turns the free tier OFF (production has it on, and so does this fixture by default): only then does a
+ * `freeTier: false` turns the free tier OFF (production has it on, and so does this fixture by default): only then does a
  * 结束成品 exist, so the checks that look at the footer slot ask for it.
  */
 export type FixtureOptions = {
@@ -124,9 +124,9 @@ export type FixtureOptions = {
   cdpPort?: number;
   speech?: boolean;
   freeTier?: boolean;
-  /** Part 31: turns 测试对话 on (CHAT_REVIEW_ENABLED) so the owner's deletion and 已关闭账号 can be looked at. */
+  /** turns 测试对话 on (CHAT_REVIEW_ENABLED) so the owner's deletion and 已关闭账号 can be looked at. */
   chatReview?: boolean;
-  /** Part 31b: the sign-up sheet is open (PLAYER_SIGNUP), with the legal consent line and the 18+ tick, for the before/after screenshots. */
+  /** the sign-up sheet is open (PLAYER_SIGNUP), with the legal consent line and the 18+ tick, for the before/after screenshots. */
   signup?: boolean;
   /** BYOK on. `list` stands in for the generation Worker's model listing; `onCall` sees each reply call's URL, Authorization and model and may answer it. */
   byok?: {
@@ -169,11 +169,11 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
     });
   }
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-  // Part 35: Grok and Gemini are priced and offered on the synthetic site, so a 多轮预演 can run on all three columns.
+  // Grok and Gemini are priced and offered on the synthetic site, so a 多轮预演 can run on all three columns.
   if (options.provider) renewProviderPrices(store as unknown as WebRuntimeStore, clock.now());
   /** The scripted answer of one column to one turn of a 多轮预演: three different manners, so the columns can be told apart. */
   const rehearsalDraft = (request: { scope: { worldId: string }; messages: Array<{ authorKind: string }> }) => {
-    // Part 37a: a 新 column's world ends in -v8; it speaks like its model.
+    // a 新 column's world ends in -v8; it speaks like its model.
     const model = request.scope.worldId
       .replace(/-v8[pm]?$/, '')
       .split('-')
@@ -208,12 +208,12 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
     const provider = options.provider;
     if (!provider) return new Response('{}', { status: 500 });
     const body = JSON.parse(String(init!.body));
-    // Part 37a: a v8 draft is a plain completion (no tools); its second pass is the guard tool.
+    // a v8 draft is a plain completion (no tools); its second pass is the guard tool.
     const tool = body.tools ? (body.tools[0].function.name as string) : 'plain';
     const compare = store.get<{ request_json: string }>(
       "SELECT request_json FROM web_review_compare_cases WHERE status='generating'",
     );
-    // Part 40: columns run side by side, so several units generate at once; the call says which one it is for (DeepSeek: the scope
+    // columns run side by side, so several units generate at once; the call says which one it is for (DeepSeek: the scope
     // hash it carries; the other two: their own endpoint).
     const units = store.all<{ request_json: string; model_key: string }>(
       "SELECT request_json,model_key FROM web_rehearsal_units WHERE status='generating' AND request_json IS NOT NULL",
@@ -291,11 +291,11 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
   };
   const offlineText = new DeepSeekTextGenerator({
     apiKey: 'offline-only',
-    // Part 35: keys for the two other writing models (offline: nothing is sent anywhere).
+    // keys for the two other writing models (offline: nothing is sent anywhere).
     keys: { xai: 'offline-x', gemini: 'offline-g' },
     fetch: fixtureFetch,
   });
-  // Part 63: with `byok` the replies run through the single-call path (the generation Worker's job runner), the only path a reply
+  // with `byok` the replies run through the single-call path (the generation Worker's job runner), the only path a reply
   // written on a player's own key takes. This fixture's fetch serves only the console previews, so the reply's own calls are
   // answered from the frozen request itself, as the text fixtures do; `onCall` may refuse a call with its own answer.
   const replyText = options.byok
@@ -327,12 +327,12 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
     usageUnits: request.billedTextBytes,
   }));
   const previews = new WebCharacterPreviewRunner(store, clock, offlineText, { reserve() {}, settle() {} });
-  // Part 35: the judge on the synthetic site writes plain hints and says the same thing every time (nothing leaves the machine).
+  // the judge on the synthetic site writes plain hints and says the same thing every time (nothing leaves the machine).
   previews.useRehearsalJudge({
     async completeJson(input) {
       await sleep(150);
       const hint = input.systemSha256 === REHEARSAL_HINT_PROMPT_SHA256;
-      // Part 37a-3: the style judge flags each reply in a fixed pattern (the first column shares its own life more often).
+      // the style judge flags each reply in a fixed pattern (the first column shares its own life more often).
       if (input.systemSha256 === REHEARSAL_STYLE_PROMPT_SHA256) {
         const n = (JSON.parse(input.user) as { turns: unknown[] }).turns.length;
         const mod = (k: number) => Array.from({ length: n }, (_, i) => i % k !== 0);
@@ -352,7 +352,7 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
         clock,
         async (request) => {
           await sleep(500);
-          // Part 29: a text with 「失败」 in it is answered as a provider failure (the UNKNOWN slot with its code).
+          // a text with 「失败」 in it is answered as a provider failure (the UNKNOWN slot with its code).
           if (JSON.parse(request.body).text.includes('失败')) throw new DomainError('WEB_PROVIDER_WIRE_MISMATCH');
           return { audio: syntheticTone(900), receipt: { id: 'fake-speech' }, usageUnits: request.billedTextBytes };
         },
@@ -360,7 +360,7 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
         's2.1-pro',
       ),
     );
-  // Part 30: 按反馈重录 on the synthetic site: a stand-in text model that places a direction and a laugh inside the line.
+  // 按反馈重录 on the synthetic site: a stand-in text model that places a direction and a laugh inside the line.
   if (options.speech)
     previews.useDirection(
       new WebClipDirection(
@@ -384,7 +384,7 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
         { reserve() {}, settle() {} },
       ),
     );
-  // Part 39: 整理 in the co-creation inbox on the synthetic site: a stand-in text model that returns a tidied story and one flag.
+  // 整理 in the co-creation inbox on the synthetic site: a stand-in text model that returns a tidied story and one flag.
   previews.useTidy(
     new WebCocreationTidy(
       store,
@@ -406,7 +406,7 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
       { reserve() {}, settle() {} },
     ),
   );
-  // Part 39b: 生成 of the wording pool on the synthetic site: a stand-in text model that drafts eight wordings per theme.
+  // 生成 of the wording pool on the synthetic site: a stand-in text model that drafts eight wordings per theme.
   previews.useWordingGen(
     new WebCocreationWordingGen(
       store,

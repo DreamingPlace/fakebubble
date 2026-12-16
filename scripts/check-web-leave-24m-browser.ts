@@ -6,7 +6,7 @@ import { templateFile } from '../tests/web/fixtures/profile-template.ts';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
- * Part 24m addendum: leaving the character workbench with unsaved changes, in a REAL browser at 1440 and 1280. Each way of leaving
+ * leaving the character workbench with unsaved changes, in a REAL browser at 1440 and 1280. Each way of leaving
  * (the rail, another admin page, Back, the address, a reload) asks 保存 / 不保存 / 取消; 不保存 writes nothing; 保存 makes one
  * revision then leaves; a save that fails (DRAFT_CONFLICT) stays with its message; a clean page asks nothing; a reload with edits
  * shows the browser's own prompt. Synthetic site (console-fixture-24b6.ts).
@@ -220,7 +220,7 @@ try {
     );
     check((await current()).endsWith(B), `${w}: 保存 then leaves (${await current()})`);
 
-    // ---- a save that fails (a REAL conflict, Part 55: the same field changed here and elsewhere): stay, with the message --------------------------------------------------------
+    // ---- a save that fails (a REAL conflict, the same field changed here and elsewhere): stay, with the message --------------------------------------------------------
     await rail(A).click({ force: true });
     await wait(900);
     await edit(`改动冲突 ${w}`);

@@ -6,7 +6,7 @@ import { quietWait } from './console-quiet.ts';
 import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } from './rehearsal-picker-ui.ts';
 
 /**
- * Part 37b in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the
+ * Checks in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the
  * machine): 说话档案.
  *
  *  1  共创收件箱 → 加入说话档案: a note into 核心卡 (幽默方式) and a note into 说话样本 (安慰); both only into the 草稿 (the 正式版本 is untouched);
@@ -102,7 +102,7 @@ try {
     await page.locator('.cc-answer .cc-adopt-profile').first().waitFor({ timeout: 10_000 });
   };
   const openNote = async (text: string, notText = '！！') => {
-    // Named exception (Part 55, owner-approved): the inbox opens on 新, an adopted card leaves it and the NEXT card opens by itself, so the
+    // the inbox opens on 新, an adopted card leaves it and the NEXT card opens by itself, so the
     // note asked for may already be open (a click would close it).
     const openNow: string =
       (await page
@@ -160,7 +160,7 @@ try {
     (await json('characters/wei-guagua/detail')).published.version === publishedBefore,
     'the 正式版本 did not change',
   );
-  // Named exception (Part 55, owner-approved): an adopted card leaves 新 at once, so "marked 已采用" is read from the server (the answer
+  // an adopted card leaves 新 at once, so "marked 已采用" is read from the server (the answer
   // is stamped, the card is 已处理) and from the 已处理 list, where the card is found again.
   check(
     f.store.get<{ n: number }>(
@@ -193,7 +193,7 @@ try {
   // the same line for ANOTHER character: blocked
   let blocked = false;
   {
-    // Named exception (Part 55): the next card opens by itself after an adoption; a click on the open one would close it.
+    // the next card opens by itself after an adoption; a click on the open one would close it.
     if (
       !(
         await page
@@ -408,7 +408,7 @@ try {
   await page.locator(`.pw-split .pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
   await wait(1200);
   const toggles = await page.locator('.rh-model').first().locator('.rh-toggle').allTextContents();
-  // NAMED EXCEPTION (Part 37c-1): 新+档案+梗 is the fourth writer of each model (the first three are unchanged, in order).
+  // 新+档案+梗 is the fourth writer of each model (the first three are unchanged, in order).
   check(toggles.join(',') === '旧,新,新+档案,新+档案+梗', `three writers per model (${toggles})`);
   // The 说话档案 scripts are the 题目 of the 测试集 「说话档案」, not a group of rail buttons.
   const profileScripts = (await rehearsalTopics(page, '说话档案'))?.length ?? -1;
@@ -482,7 +482,7 @@ try {
   await wait(900);
   const card = page.locator('.models-writer');
   const choices = await card.locator('.seg-button').allTextContents();
-  // NAMED EXCEPTION (Part 37c-1): 新+档案+梗 is the fourth 回复写法 choice (the first three are unchanged, in order).
+  // 新+档案+梗 is the fourth 回复写法 choice (the first three are unchanged, in order).
   check(choices.join(',') === '旧写法,新写法,新+档案,新+档案+梗', `three choices (${choices})`);
   check((await card.locator('[data-seg="v7"]').getAttribute('aria-pressed')) === 'true', 'the default (旧) is pressed');
   await shot('writer-switch-three');

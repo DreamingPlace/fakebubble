@@ -20,7 +20,7 @@ const actions = [
   'inspect',
   'renew-prices',
   'budget-summary',
-  // Part 66: the summary plus the full recount of the call ledger and any drift (the only place the recount runs).
+  // the summary plus the full recount of the call ledger and any drift (the only place the recount runs).
   'budget-audit',
   'admin-grant',
   'admin-recovery-grant',

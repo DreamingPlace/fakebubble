@@ -1,7 +1,7 @@
 import { isPlayerModelId, type PlayerModelId } from './player-models.ts';
 
 /**
- * 消费记录 (Part 21f): what POST /billing/history answers. Points only; no ids of players or operations, no money.
+ * 消费记录: what POST /billing/history answers. Points only; no ids of players or operations, no money.
  * `points` of a reply is the NET spent (after a cheaper-backup or no-voice refund), positive; 0 and `free` for a reply
  * that is not charged (an invited player). The page shows it as a minus.
  */
@@ -32,7 +32,7 @@ export type BillingItem =
   | { kind: 'failed'; at: number; characterId: string; refunded: number; free: boolean }
   /** A free guest-trial reply (also shown to a signed-up player for the replies made before signing up): 0 points. */
   | { kind: 'trial'; at: number; characterId: string; model: PlayerModelId }
-  /** Part 24c: cocreation_note / cocreation_adopted are shown as 共创奖励. */
+  /** cocreation_note / cocreation_adopted are shown as 共创奖励. */
   | { kind: PointsEventKind; at: number; points: number };
 
 export interface BillingPage {

@@ -1,5 +1,5 @@
 /**
- * The models a player can pick to WRITE their replies (Part 21b), and what a reply costs in points.
+ * The models a player can pick to WRITE their replies, and what a reply costs in points.
  *
  * This file is the ONE place for the numbers and the Chinese labels; the server charges from it and the player page shows
  * from it. Points are player fairness only: they never touch the money ledger (budget reservation is separate). The prices
@@ -109,7 +109,7 @@ export interface ModelChoiceInfo {
   balance: number;
   repliesLeft: number;
   version: number;
-  /** Part 22a: the invite entitlement the player holds, if any (an unlimited one is never charged; a refill adds N a day up to the cap). */
+  /** the invite entitlement the player holds, if any (an unlimited one is never charged; a refill adds N a day up to the cap). */
   plan?: PlayerPlan;
   notice?: 'model_withdrawn';
 }

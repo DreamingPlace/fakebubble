@@ -1,18 +1,18 @@
 /**
- * Part 62: a browser check fails on ANY Content-Security-Policy refusal on any page it opens, and says where it came from.
+ * a browser check fails on ANY Content-Security-Policy refusal on any page it opens, and says where it came from.
  *
  * The page's CSP (style-src 'self', never to be loosened) refuses an inline style ATTRIBUTE (`style-src-attr`) and an inline <style>
  * (`style-src-elem`). Chromium logs less than WebKit, so the browser's own `securitypolicyviolation` event is recorded in the page (what was
  * blocked, the directive, the file / line / column that was running, the target element and its start), together with the last
  * `setAttribute` calls and whether the target now carries a `style` attribute: the first thing to read when a refusal appears.
- * NAMED EXCEPTION 2 (owner's reviewer decision, Part 62b): WebKit's own internal styling of a <select>. In WebKit (and not in Chromium) a plain
+ * WebKit's own internal styling of a <select>. In WebKit (and not in Chromium) a plain
  * <select> raises `style-src-attr` by itself: DSH's probe, a page with ONE plain <select> and no script at all, gets the refusal; WebKit
  * blames the script that created the element. Nothing of ours is dropped. A refusal is ignored ONLY if ALL hold: the engine is WebKit;
  * directive `style-src-attr`, blocked "inline", empty sample; the target is a <select> element or the document; and the target has no `style`
  * attribute at that moment. The number ignored is printed per page; every other refusal fails the check, and so does a `style` attribute
  * written by our code (the unit test and the static scan in tests/components/player-appearance/inline-style-62.test.ts stay).
  *
- * NAMED EXCEPTION 3 (owner's decision, Part 62c): WebKit logs MORE "Refused to apply a stylesheet" console errors than it raises
+ * WebKit logs MORE "Refused to apply a stylesheet" console errors than it raises
  * securitypolicyviolation events (34 against 26 on a Mac). Pairing them cannot work, so a WebKit stylesheet refusal (the console text, or an event that
  * the <select> rule does not cover) is decided on EVIDENCE: at that moment the page is inspected for (a) any <style> element, in the document
  * or in any shadow root, (b) any element carrying a style attribute that the browser REFUSED (an attribute with text whose element has no
@@ -20,7 +20,7 @@
  * counted), (c) any adopted stylesheet. If none exists the refusal cannot come from our code: it is ignored and counted as WebKit-internal. If any
  * exists the check FAILS and prints what was found (tag, a short selector path, the first 80 characters). A Chromium refusal is never ignored.
  *
- * Named exception 1: Playwright's WebKit injects an inline <style> of its own into the page for every page.screenshot; that
+ * Playwright's WebKit injects an inline <style> of its own into the page for every page.screenshot; that
  * refusal (`style-src-elem`, blocked inline, no source file) is not counted when it arrives within 1.5 s of one of the check's own
  * screenshots, taken through `shootWatched`. A `style-src-attr` refusal is never excused.
  */

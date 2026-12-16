@@ -1,5 +1,5 @@
 /**
- * Part 55: a three-way merge of two edits of one document, field by field. `base` is what both sides started from, `mine` is the edit
+ * a three-way merge of two edits of one document, field by field. `base` is what both sides started from, `mine` is the edit
  * being saved, `theirs` is what is stored now. A field changed on one side only is taken from that side; a field changed on both sides
  * to the same value is taken once; a field changed on both sides to different values is a CONFLICT and is named, never merged.
  *

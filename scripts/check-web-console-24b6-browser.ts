@@ -9,7 +9,7 @@ import { run24b6bChecks } from './console-24b6b-checks.ts';
 import { run24b6cChecks } from './console-24b6c-checks.ts';
 
 /**
- * Part 24b-6: the V3 admin console in a REAL browser (Chromium), on the synthetic site of console-fixture-24b6.ts (15 characters, a full
+ * the V3 admin console in a REAL browser (Chromium), on the synthetic site of console-fixture-24b6.ts (15 characters, a full
  * cast, 9 inbox notes - and then 1 -, 4 invite batches, a month of counters and spend). Every page is opened at 1280×800, 1440×900 and
  * 1920×1080 and holds to the rules the owner set for V3:
  *   - no sideways scroll, nothing outside its box (the 生成邀请码 button sits inside its card);
@@ -31,7 +31,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 const SIZES = [
   [1280, 800],
   [1440, 900],
-  // Named exception (Part 24b-6b): the third size is 1920×1080 (the owner's three sizes), where it was 1680×1050.
+  // the third size is 1920×1080.
   [1920, 1080],
 ] as const;
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
@@ -62,7 +62,7 @@ const PAGES: { route: string; panel: string; name: string; primary: 0 | 1 }[] = 
   { route: 'account', panel: 'account', name: '我的账号', primary: 0 },
 ];
 
-// Part 27: where the time goes. LAPS=1 prints how long each section took (nothing is checked or skipped by it).
+// where the time goes. LAPS=1 prints how long each section took (nothing is checked or skipped by it).
 const lapStart = Date.now();
 let lapLast = lapStart;
 let lapName = 'start (fixture)';
@@ -373,7 +373,7 @@ try {
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
     await open('cocreation');
-    // Named exception (Part 55, owner-approved): the inbox opens on 新; this check measures all nine notes, so it reads 全部.
+    // the inbox opens on 新; this check measures all nine notes, so it reads 全部.
     await page
       .locator('.cc-chip-row[aria-label="状态"] .cc-filter-chip')
       .filter({ hasText: /^全部$/ })
@@ -430,7 +430,7 @@ try {
       );
       check(under?.full === true, '共创收件箱: the detail is not as wide as the grid');
       await shot('cocreation-detail');
-      // Named exception (Part 24b-6b): 加入草稿 no longer opens an amber editor of its own. It puts the note INTO the draft's text (the one
+      // 加入草稿 puts the note INTO the draft's text (the one
       // box on the right), highlighted for a moment and editable; the precise checks (caret, no new box, saved once) are in 24b-6b's checks.
       await openMores(page);
       const adopt = page.locator('.cc-adopt-open:not([disabled])').first();
@@ -560,7 +560,7 @@ try {
         ? showing.fieldsets === 1 && showing.preview === 0 && (voice ? showing.flow <= 2 : showing.flow === 0)
         : showing.fieldsets === 0 &&
             (showing.flow + showing.preview >= 1 ||
-              // Named exception (Part 37b): 说话档案 is its own block (.wb-speech), outside the flow and the preview.
+              // 说话档案 is its own block (.wb-speech), outside the flow and the preview.
               (tabs[i]!.trim() === '说话档案' &&
                 (await page.evaluate(
                   () => (document.querySelector('.wb-speech') as HTMLElement | null)?.offsetParent !== null,
@@ -606,7 +606,7 @@ try {
   await page.locator('.wb-tab').nth(0).click();
   await page.getByRole('button', { name: '预演后发布' }).click();
   await wait(500);
-  // Named exception (Part 24b-6c): 预演后发布 goes straight to the 预演 column with its box focused (it opened 发布).
+  // 预演后发布 goes straight to the 预演 column with its box focused.
   check(
     (await page.locator('.wb-tab[aria-current="true"]').innerText()).trim() === '预演',
     '角色工作台: 预演后发布 did not open 预演',
@@ -616,8 +616,8 @@ try {
     '角色工作台: 预演后发布 did not focus the 预演 box',
   );
 
-  // 预演: the settings line across the whole width (Part 24b-6c: one column; the results table is the feed below the box)
-  // Named exception (Part 37b): one place later (说话档案 is a section before 发布).
+  // 预演: the settings line across the whole width (one column; the results table is the feed below the box)
+  // Account for the 说话档案 section before 发布.
   await page.locator('.wb-tab').nth(10).click();
   await wait(900);
   const preview = await page.evaluate(() => {
@@ -635,7 +635,7 @@ try {
   await shot('workbench-preview');
 
   // 发布: 放弃服务器草稿 and 删除角色 sit in danger zones at the bottom; 删除角色 needs the typed name and a hold
-  // Named exception (Part 37b): 发布 is one place later (说话档案 is a section before it).
+  // 说话档案 precedes 发布.
   await page.locator('.wb-tab').nth(9).click();
   await wait(500);
   check(
@@ -959,7 +959,7 @@ try {
   check(title.text === '角色工作台', `角色工作台: the title is "${title.text}"`);
   check(title.same, '角色工作台: the title is not in the same style as the other pages');
   check(
-    title.who === 'JOJO' && /正式 v2/.test(title.line) && /草稿 1/.test(title.line), // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「草稿修订 1」
+    title.who === 'JOJO' && /正式 v2/.test(title.line) && /草稿 1/.test(title.line),
     `角色工作台: the status line reads "${title.line}" (the role goes there)`,
   );
 
@@ -1078,7 +1078,7 @@ try {
     };
   });
   check(adopt.inside, '共创收件箱: the suggested text is not inside the draft box');
-  // Named exception (Part 24b-6b): the appended note is no longer an amber box of its own; it is part of the draft's one text box,
+  // The appended note is part of the draft's one text box,
   // highlighted for a moment (a <mark> in the mirror under the text) and ordinary text after that.
   check(adopt.lit, `共创收件箱: the note put into the draft box is not highlighted (box border ${adopt.border})`);
   check(
@@ -1198,16 +1198,16 @@ try {
   for (const [index, name] of [
     [1, '欢迎内容'],
     [6, '声音'],
-    // Named exception (Part 37b): one place later (说话档案 is a section before 发布).
+    // Account for the 说话档案 section before 发布.
     [9, '发布'],
-    // Named exception (Part 37b): one place later (说话档案 is a section before 发布).
+    // Account for the 说话档案 section before 发布.
     [10, '预演'],
   ] as const) {
     await page.locator('.wb-tab').nth(index).click();
     await wait(900);
     const sentences = await page.evaluate(() =>
       [...document.querySelectorAll('.wb-card-body p, .wb-card-body .admin-hint, .wb-card-body .pw-zone')]
-        // Part 27 (named exception, failing on main since Part 29): `.vc-voice` is the voice's status line (the model and the Fish ID),
+        // `.vc-voice` is the voice's status line (the model and the Fish ID),
         // data rather than an explanation; the ID alone makes it longer than 30 characters. Every other sentence is still counted.
         .filter(
           (el) => !el.closest('.ad-tip, [hidden], .vc-voice') && (el as HTMLElement).getBoundingClientRect().height > 0,
@@ -1539,7 +1539,7 @@ try {
   for (const [width, height] of [SIZES[0], SIZES[1]] as const) {
     await page.setViewportSize({ width, height });
     await open('cocreation');
-    // Named exception (Part 55, owner-approved): the inbox opens on 新 and an adopted note leaves it, so the second size reads 全部 to find
+    // the inbox opens on 新 and an adopted note leaves it, so the second size reads 全部 to find
     // the note the first size adopted again.
     await page
       .locator('.cc-chip-row[aria-label="状态"] .cc-filter-chip')
@@ -1648,7 +1648,7 @@ try {
     rail: await dots('characters/jojo', '.wb-roles .admin-pick', '.admin-pick-text strong', '.admin-pick-dot', 15),
     cast: await dots('cast', '.cs-head-row', '.cs-head-name', 'i', 15),
     inbox: await dots('cocreation', '.cc-chip-row[aria-label="角色"] button', '', 'i', 15),
-    // Named exception (Part 24b-7b): 按角色 is no longer a card of coloured rows but a position of the one table, which has no dots. The
+    // 按角色 is a view of the table, which has no dots. The
     // colours of the characters on 总览 are read where they still are: the trend card's pie (图表类型 → 饼图), one row per character.
     // There is no 饼图; the same colours are read from the trend's 按角色 legend, one chip per character
     // (the key `pie` is kept so the checks below read the same).
@@ -1769,7 +1769,7 @@ try {
   for (const [width, height] of [SIZES[0], SIZES[1]] as const) {
     await page.setViewportSize({ width, height });
     await open('cocreation');
-    // Named exception (Part 55, owner-approved): 新 is the default and an adopted note leaves it; this check follows the adopted note.
+    // 新 is the default and an adopted note leaves it; this check follows the adopted note.
     await page
       .locator('.cc-chip-row[aria-label="状态"] .cc-filter-chip')
       .filter({ hasText: /^全部$/ })
@@ -1997,7 +1997,7 @@ try {
 } finally {
   await f.close();
 }
-// Part 24b-6b: the checks of this part. They change data (versions, a saved draft, a restore), so they run on a site of their own: the
+// the checks of this part. They change data (versions, a saved draft, a restore), so they run on a site of their own: the
 // same synthetic site started afresh, once this one is closed (both listen on the same port).
 if (mainPassed) {
   lap('fixture g + the 24b-6b suite');
@@ -2034,7 +2034,7 @@ if (mainPassed) {
     failure = new Error('console 24b-6b checks failed');
   }
 }
-// Part 24b-6c: the permission options of 管理员与权限 and the one-column 预演. Another fresh site, now WITH the offline provider (a scripted answer
+// the permission options of 管理员与权限 and the one-column 预演. Another fresh site, now WITH the offline provider (a scripted answer
 // after a short wait; nothing reaches a real provider), once the previous one is closed (same port).
 if (mainPassed && !failure) {
   lap('fixture h + the 24b-6c suite');

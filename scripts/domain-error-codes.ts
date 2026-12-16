@@ -1,5 +1,5 @@
 /**
- * Every literal DomainError code thrown under apps/server (Part 29 G). Used by the refusal-status test: a code that is thrown
+ * Every literal DomainError code thrown under apps/server. Used by the refusal-status test: a code that is thrown
  * but is not in the status table would answer 400 and be counted instead of being decided on purpose.
  * Reads `ensure(cond, 'CODE')`, `new DomainError('CODE')`, `new DetailedError('CODE', …)` and `new RetryAfterError('CODE', …)`;
  * a conditional or concatenated second argument contributes every string literal in it.

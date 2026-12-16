@@ -11,15 +11,15 @@ import {
 } from './first-screen-48-support.ts';
 
 /**
- * Part 48: a cold, new-visitor mobile load, measured (and optionally filmed).
+ * a cold, new-visitor mobile load, measured (and optionally filmed).
  *
  *   node scripts/measure-first-screen-48.ts [--label after] [--profile fast4g|slow4g] [--turnstile on|off] [--catalog-key on|off] [--video dir] [--shot file]
  *
  * It starts the offline console fixture (the REAL local server and the built player in apps/player-web/dist), opens the page in a fresh
  * browser context (cold cache, no cookie, a phone viewport) under the network and CPU profile, and prints one JSON line:
- *   fcp           first paint of anything (the skeleton, after Part 48; the first card before it)
+ *   fcp           first paint of anything (the skeleton, with the skeleton; otherwise the first card)
  *   firstCard     the first real card content is on the screen
- *   ready         the session is in place (the cards are bound; Part 48 only: before it, the same moment as firstCard)
+ *   ready         the session is in place (the cards are bound; without the skeleton, the same moment as firstCard)
  *   sheetOpen     (only when asked) the verification sheet is showing
  *   turnstileMs   from the first bootstrap request to the end of the one that carried a token (Turnstile on)
  * The same script runs against the old build (check out the old commit, build it, run this) for the "before" column.
@@ -33,7 +33,7 @@ const arg = (name: string, fallback?: string) => {
 const label = arg('label', 'run')!;
 const profile = arg('profile', 'fast4g') as ProfileName;
 const turnstile = arg('turnstile', 'on') === 'on';
-const catalogKey = arg('catalog-key', 'on') === 'on'; // Part 50: 'off' = the old catalog answer (no site key), for the "before" run
+const catalogKey = arg('catalog-key', 'on') === 'on'; // 'off' = the old catalog answer (no site key), for the "before" run
 const video = arg('video');
 const shot = arg('shot');
 if (!(profile in PROFILES)) throw new Error('unknown profile');
@@ -52,7 +52,7 @@ try {
   const page = await context.newPage();
   await throttle(context, page, profile);
   const started = Date.now();
-  // Part 50: where the time goes, on the node clock from navigation start: when each request left and when it was answered.
+  // where the time goes, on the node clock from navigation start: when each request left and when it was answered.
   const marks: { what: string; at: number; end?: number }[] = [];
   const kind = (url: string) =>
     url.endsWith('/bootstrap')
@@ -87,7 +87,7 @@ try {
     },
   );
   const firstCardAt = Date.now() - started;
-  // The session: Part 48 marks bound cards; the old build has no such mark (its first card IS the session).
+  // The session: The skeleton build marks bound cards; the old build has no such mark (its first card IS the session).
   await page
     .waitForFunction(
       () =>

@@ -6,7 +6,7 @@ import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { syntheticTone } from '../apps/server/platform/web-local-fake.ts';
 
 /**
- * Part 42 in a REAL browser (the console fixture, its OFFLINE provider and offline Fish):
+ * Checks in a REAL browser (the console fixture, its OFFLINE provider and offline Fish):
  *   - 广播 compose: characters in console order, 1–3 bubbles with counters, a generated voice (cost on the button, confirmed by a second
  *     click, a take to listen to) and an uploaded WAV, 发送 asks in place with the numbers of characters and recipients;
  *   - the list moves (定时 / 发送中 / 已发送) and carries no player and no text; a scheduled one is edited and cancelled in the page;

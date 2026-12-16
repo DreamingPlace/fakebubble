@@ -4,9 +4,9 @@ import { join, resolve } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
- * Part 24k-1 in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts, started with its offline provider AND its offline
+ * Checks in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts, started with its offline provider AND its offline
  * Fish stand-in (a short wait, then a synthetic tone; nothing reaches a provider), at 1440x900 and 1280x800:
- *   - 声音 (Part 30: slots and takes, no 素材版本): each empty slot offers 生成 next to the upload. The first click only asks (amber, the cost on
+ *   - 声音 (slots and takes, no 素材版本): each empty slot offers 生成 next to the upload. The first click only asks (amber, the cost on
  *     the button, the API not called); the second sends; the take lands in the slot marked 生成 with its own player; 批准 stays off until the human ticks;
  *   - 预演: a succeeded row opens with 试听: first click asks, second speaks the final bubbles and plays them; afterwards a free 播放 replaces
  *     the paid button (no second charge); a character without a voice reference shows the button off with 「先填音色编号」;
@@ -21,7 +21,7 @@ const dir = args.find((a) => !a.startsWith('--'));
 const shots = dir ? resolve(dir) : null;
 if (shots) mkdirSync(shots, { recursive: true });
 
-// Part 29 D (named exception): the free tier is OFF here, as before, so the 结束成品 slot this check looks at exists.
+// the free tier is OFF here, so the 结束成品 slot this check looks at exists.
 const f = await startConsoleFixture({ provider: { draftMs: 300, reviewMs: 300 }, speech: !baseline, freeTier: false });
 const problems: string[] = [];
 const errors: string[] = [];
@@ -78,7 +78,7 @@ try {
   next.template.version = was.published.version + 1;
   await f.post('characters/c04/save', { expectedRevision: null, profile: next });
 
-  // Part 29 (named exception): a second character with a saved draft for the second viewport (see 声音: 生成 below).
+  // a second character with a saved draft for the second viewport (see 声音: 生成 below).
   {
     const second = await (await f.post('characters/chen-jimi/detail', {})).json();
     if (!second.draft) {
@@ -121,22 +121,21 @@ try {
       await page.setViewportSize({ width, height });
 
       // ============================== 声音: 生成 ==============================
-      // Part 29 C (named exception): a new 素材版本 now carries over the clips of an earlier one whose text and voice are unchanged,
+      // a new 素材版本 carries over the clips of an earlier one whose text and voice are unchanged,
       // so the second viewport uses another character (a fresh one has empty slots, as this check expects).
       const voiceOf = width === 1440 ? 'jojo' : 'chen-jimi';
       await open(`characters/${voiceOf}`);
       await tab('声音');
-      // Part 29 B (named exception): one Fish id field on the 声音 tab; the draft is saved with it, then the 素材版本 is prepared.
-      // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): the voice field is 「音色编号」, it was 「Fish 音色 ID」.
+      // one Fish id field on the 声音 tab; the draft is saved with it, then the 素材版本 is prepared.
+      // the voice field is 「音色编号」.
       const reference = page.locator('label:has-text("音色编号") input').first();
       if (!(await reference.inputValue())) {
         await reference.fill('fake-reference-24k1');
         await page.locator('button:has-text("保存草稿")').first().click();
         await wait(1500);
       }
-      // Part 30 (named exception): there is no 准备新素材版本 any more; the slots are on the tab at once (one per welcome line, the footer
-      // while it is required) and each empty one offers 生成 next to its upload. The steps below are the same ones the Part 24k-1 check
-      // made, in the take layout: the first click asks (amber, the cost on the button, the API not called); the second sends; the take
+      // there is no 准备新素材版本 any more; the slots are on the tab at once (one per welcome line, the footer
+      // while it is required) and each empty one offers 生成 next to its upload. The first click asks (amber, the cost on the button, the API not called); the second sends; the take
       // lands in the slot marked 生成 with its own player (no 加载 button); 批准 stays off until a slot is heard and ticked.
       const emptySlots = 'section.vc-slot[data-state="empty"]';
       const generateOne = `${emptySlots} [data-pw-send^="generate-"]:not([data-pw-send="generate-all"])`;
@@ -241,7 +240,7 @@ try {
       const off = quiet.locator('[data-pw-send^="listen-"]');
       check(await off.isDisabled(), `预演 ${at}: 试听 is on without a voice reference`);
       check(
-        ((await quiet.locator('.pw-listen .pw-reason').innerText()) as string).trim() === '先填音色编号', // Part 24b-7d (named exception): was 「先填音色 referenceId」
+        ((await quiet.locator('.pw-listen .pw-reason').innerText()) as string).trim() === '先填音色编号',
         `预演 ${at}: the reason is not 「先填音色编号」`,
       );
       await page.evaluate(() => document.querySelector('.pw-listen')?.scrollIntoView({ block: 'center' }));

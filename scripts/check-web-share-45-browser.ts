@@ -7,7 +7,7 @@ import { cspWatch } from './csp-watch.ts';
 import { syntheticTone } from '../apps/server/platform/web-local-fake.ts';
 
 /**
- * Part 45 in REAL browsers (the console fixture, its OFFLINE provider; no provider call is made by anything here):
+ * Checks in REAL browsers (the console fixture, its OFFLINE provider; no provider call is made by anything here):
  *   share from chat -> open the link in a fresh, signed-out context -> the card renders and the voice plays -> advance the server's clock
  *   past one day -> the expired page.
  *   - the 分享为卡片 entry of the long-press menu is on every character voice message that has audio (a broadcast's voice here) and on nothing else (not the welcome
@@ -34,7 +34,7 @@ const errors: string[] = [];
 const csp = cspWatch(errors);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /**
- * Part 62: everything needed to see WHY a long name did not fit, for one case: the computed face and size, the room the fit works from,
+ * everything needed to see WHY a long name did not fit, for one case: the computed face and size, the room the fit works from,
  * the text's and the box's widths and paddings, every pass the fit made (`__fitTrace` on the card), and the fonts' status. Printed, and the card
  * is saved as work/check-web-all/share-45-<profile>.png (the first failing case of a profile; later ones get a -<n> suffix).
  */
@@ -105,7 +105,7 @@ try {
     userAgent: ANDROID_UA,
   };
   const IOS = { ...pw.devices['iPhone 14'] };
-  // Part 46: the phones are always driven by real TOUCH (isMobile + hasTouch; a tap, never a mouse click), on Android Chrome emulation
+  // the phones are always driven by real TOUCH (isMobile + hasTouch; a tap, never a mouse click), on Android Chrome emulation
   // and on iOS WebKit. The review pictures (a screenshot directory) add the night mode and the desktop pair.
   const configs = (
     shots
@@ -271,13 +271,13 @@ try {
         .length,
     }));
     check(rows.voice >= 1, `${name}: the broadcast voice message is in the chat`);
-    // Part 36 NAMED EXCEPTION: the 分享 icon beside voice messages was removed by the owner's decision; sharing now lives only in the
-    // long-press menu (分享为卡片). This assertion was "an icon on every voice message"; it is now "no icon anywhere".
+    // Sharing a voice message is available only in the
+    // long-press menu (分享为卡片). No message should have a share icon.
     check(rows.shareIcons === 0, `${name}: no 分享 icon beside any voice message (${rows.shareIcons})`);
     check(rows.welcomeShare === 0, `${name}: the welcome clip has none`);
     check(rows.ownShare === 0, `${name}: the player's own messages have none`);
     if (shots) await csp.shootWatched(page, { path: `${shots}/${name}-1-chat.png` });
-    // Part 36 NAMED EXCEPTION: the sheet is opened from the long-press menu of the voice message (a held pointer, then 分享为卡片).
+    // the sheet is opened from the long-press menu of the voice message (a held pointer, then 分享为卡片).
     const voiceBubble = page
       .locator('.card-slot.is-active .message-row.incoming:not(.welcome-row) .voice-bubble')
       .first();
@@ -331,7 +331,7 @@ try {
       );
     });
     await page.locator('.msg-menu [data-key="share"]').waitFor({ timeout: 3_000 });
-    // Part 36 NAMED EXCEPTION: the 1 s budget runs from the tap on 分享为卡片 (it was from the tap on the icon); the 650 ms press is not part of it.
+    // the 1 s budget runs from the tap on 分享为卡片; the 650 ms press is not part of it.
     const tapped = Date.now();
     await tap(page.locator('.msg-menu [data-key="share"]'));
     const mobile = mobileView;
@@ -411,7 +411,7 @@ try {
       `${name}: opening the sheet pushes ONE history entry`,
     );
     if (mobileView) {
-      // Part 46: the system back closes the sheet; the chat under it stays, the site stays, the voice keeps playing
+      // the system back closes the sheet; the chat under it stays, the site stays, the voice keeps playing
       await page.evaluate(() => history.back());
       await sheet.waitFor({ state: 'detached', timeout: 2_000 });
       check(
@@ -467,7 +467,7 @@ try {
       seen.some((p) => p === `/api/web/provider/shares/${token}`),
       `${name}: it asked the public share route`,
     );
-    // Part 46 (named exception, iOS WebKit only): WebKit's innerText runs the avatar's initial into the name's line ('瓜' + '瓜瓜'), where
+    // WebKit's innerText runs the avatar's initial into the name's line ('瓜' + '瓜瓜'), where
     // Chromium has two lines; a line of nothing but 瓜 is the name.
     const lines: string[] = (await visibleLines(vpage)).map((l: string) => (/^瓜{2,3}$/.test(l) ? '瓜瓜' : l));
     check(
@@ -486,7 +486,7 @@ try {
       `${name}: the avatar circle and the name are on the card`,
     );
     if (shots) await csp.shootWatched(vpage, { path: `${shots}/${name}-5-link.png` });
-    // Part 44's fit-to-width reaches the shared card: a name that is too long for the card shrinks and stays whole inside it
+    // Fit the entire name inside the shared card by shrinking long names.
     const normalSize = Number(
       await vpage
         .locator('.share-page .card-slot')
@@ -517,7 +517,7 @@ try {
       `${name}: the long name stays inside the shared card, nothing clipped (${JSON.stringify(fit)})`,
     );
     if (!(fit.inside && !fit.clipped)) await diagnose(vpage, name, 'Maximilian Bartholomew', fit);
-    // Part 62: the fit holds with ANY font. Apple devices render this name in PingFang SC / SF, which are wider than the faces of this
+    // the fit holds with ANY font. Apple devices render this name in PingFang SC / SF, which are wider than the faces of this
     // container, so each long-name case runs again with a deliberately WIDE face forced on the card (DejaVu Sans Bold for Latin, WenQuanYi
     // Zen Hei for 中文, plus letter-spacing so it is wider than PingFang). The longest nickname (20) and the longest character name (12).
     // (set through the CSSOM on the elements: the page's CSP forbids an inline <style> and a constructed sheet, not this)
@@ -695,7 +695,7 @@ try {
     await open.locator('.face-voice').click({ force: true });
     await open.locator('.share-page.is-expired').waitFor({ timeout: 10_000 });
     await wait(900);
-    // (named exception, WebKit: its fade can still be running under load, so ask for the settled state rather than a fixed time)
+    // (WebKit: its fade can still be running under load, so ask for the settled state rather than a fixed time)
     await open
       .waitForFunction(() => Number(getComputedStyle(document.querySelector('.face-main')!).opacity) === 0, null, {
         timeout: 8_000,
