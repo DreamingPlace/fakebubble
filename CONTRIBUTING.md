@@ -23,7 +23,12 @@ is accepted. Run one command at a time, with no other suite, build or local serv
 For the [DSH release gate](docs/DEPLOYMENT.md#放行顺序), run the full check with four Node jobs, then build
 the player, then run all browser checks with `--jobs 6 --rerun-alone`, WebKit and timing budgets enabled.
 Wait for each command to pass before starting the next. A failed four-job check stops the release; a serial
-pass cannot replace it. Isolated reruns apply only to browser checks. GitHub CI is unchanged.
+pass cannot replace it. Isolated reruns apply only to browser checks.
+
+GitHub CI runs the Node tests as 4 shards (`node scripts/run-web-tests.ts --shard i/4`), each with `WEB_TEST_JOBS=4`;
+`test-total` fails unless the shards ran every test file exactly once, each with a nonempty summary and no failure.
+Claude Code cloud sessions run `pnpm test` serially (`WEB_TEST_JOBS` unset): their PID 1 reaps orphaned processes too
+slowly for the parallel runner's 250 ms process-group check, which fails the run (see the [scheduling notes](docs/status/cleanup-p23.md#github-ci-shards)).
 
 Put `*.test.ts` at any depth in `tests/web/{unit,integration,e2e,load}` or `apps/player-web/tests/components`.
 `scripts/run-web-tests.ts` prints both assignments and the reasons for exclusive execution in parallel mode.
