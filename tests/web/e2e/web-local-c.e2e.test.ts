@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { request as httpsRequest } from 'node:https';
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
 import { join, resolve } from 'node:path';
@@ -17,6 +17,8 @@ const wait = (ms: number) => new Promise((resolveWait) => setTimeout(resolveWait
 type Reply = { status: number; headers: IncomingHttpHeaders; json: any; bytes: Buffer };
 
 function newInstance() {
+  // A fresh checkout has no runtime tree; init needs its parent to exist.
+  mkdirSync(runtime.parent, { recursive: true, mode: 0o700 });
   const root = join(runtime.parent, `local-c-${randomUUID().slice(0, 8)}`);
   for (const action of ['init', 'migrate']) {
     const result = spawnSync(process.execPath, [script, action, root], { encoding: 'utf8', timeout: 30_000 });
