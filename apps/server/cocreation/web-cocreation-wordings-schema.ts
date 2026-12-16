@@ -85,7 +85,5 @@ export function installCocreationWordings(store: BusinessStore) {
     !store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_prices'")
   )
     return;
-  applyStep(store, COCREATION_WORDINGS_SCHEMA, {
-    foreign: "name GLOB 'web_cocreation_wording*' OR name GLOB 'web_cocreation_answer_wording*'",
-  });
+  applyStep(store, COCREATION_WORDINGS_SCHEMA);
 }

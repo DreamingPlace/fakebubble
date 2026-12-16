@@ -17,7 +17,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  *
  * A read resolves the pointer and checks the digest (CAST_STORED_DOC_INVALID when it does not hold, as for any stored document).
  * NO numbered migration (expected-migrations is untouched): the table is a digest-checked runtime step installed at business-object
- * start. Any other state (a foreign `web_cast_doc*` table, a changed digest) stops the start with WEB_CAST_DOC_SCHEMA_MISMATCH.
+ * start. Any other state (one of its own tables left without the marker, a changed digest) stops the start with WEB_CAST_DOC_SCHEMA_MISMATCH.
  * Rows are immutable; one that neither the draft, a publication nor a draft revision (Part 24b-8, cast-history-schema.ts) points at is deleted when the draft is written.
  */
 const statements = [
@@ -40,17 +40,7 @@ export const CAST_DOCS_SCHEMA = defineStep({
 });
 
 export function installCastDocs(store: BusinessStore) {
-  applyStep(store, CAST_DOCS_SCHEMA, {
-    foreign: "name GLOB 'web_cast_doc*'",
-    verified: (target) => {
-      const names = target
-        .all<{ name: string }>(
-          "SELECT name FROM sqlite_master WHERE name GLOB 'web_cast_doc*' AND name NOT GLOB 'sqlite_*' ORDER BY name",
-        )
-        .map((row) => row.name);
-      ensure(names.join(',') === 'web_cast_docs,web_cast_docs_no_update,web_cast_docs_schema', CAST_DOCS_SCHEMA.stop);
-    },
-  });
+  applyStep(store, CAST_DOCS_SCHEMA, { present: true });
 }
 
 const POINTER = '{"largeDoc":';

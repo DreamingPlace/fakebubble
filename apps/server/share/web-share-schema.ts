@@ -44,12 +44,8 @@ export const SHARE_SCHEMA = defineStep({
 
 export function installWebShare(store: BusinessStore) {
   applyStep(store, SHARE_SCHEMA, {
-    foreign: "name GLOB 'web_share*'",
+    present: true,
     verified: (target) => {
-      const guards = target.get<{ n: number }>(
-        "SELECT count(*) n FROM sqlite_master WHERE type='trigger' AND name GLOB 'web_share*'",
-      )!.n;
-      ensure(guards === 2, SHARE_SCHEMA.stop);
       const counts = target.get<{ n: number }>('SELECT count(*) n FROM web_share_counts')!.n;
       ensure(counts === 3, SHARE_SCHEMA.stop);
     },

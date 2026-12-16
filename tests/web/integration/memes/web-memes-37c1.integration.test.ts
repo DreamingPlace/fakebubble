@@ -110,7 +110,7 @@ test('an authority on step one takes steps two AND three; on step two takes step
   assert.throws(() => installWriterSetting(two), { code: 'WEB_WRITER_SCHEMA_MISMATCH' });
 
   const foreign = fresh(t);
-  foreign.run('CREATE TABLE web_writer_other(x INTEGER)');
+  foreign.run('CREATE TABLE web_writer_setting(x INTEGER)');
   assert.throws(() => installWriterSetting(foreign), { code: 'WEB_WRITER_SCHEMA_MISMATCH' });
   const wrong = fresh(t);
   wrong.run(STEP_TWO);
@@ -470,7 +470,7 @@ const SHIPS_OFF = 1260;
 
 // ---- the dictionary's switches ------------------------------------------------------------------------------------------------------
 
-test('the meme tables are a digest-checked runtime step: idempotent, a foreign table or a changed digest stops the start', (t) => {
+test('the meme tables are a digest-checked runtime step: idempotent, a leftover table of its own or a changed digest stops the start', (t) => {
   const store = fresh(t);
   installMemeStore(store);
   installMemeStore(store);
@@ -480,7 +480,7 @@ test('the meme tables are a digest-checked runtime step: idempotent, a foreign t
     'every entry is on until it is switched off, but the ones that ship off',
   );
   const other = fresh(t);
-  other.run('CREATE TABLE web_meme_other(x INTEGER)');
+  other.run('CREATE TABLE web_meme_switch(x INTEGER)');
   assert.throws(() => installMemeStore(other), { code: 'WEB_MEME_SCHEMA_MISMATCH' });
   store.run('UPDATE web_meme_schema SET sha256=?', 'f'.repeat(64));
   assert.throws(() => installMemeStore(store), { code: 'WEB_MEME_SCHEMA_MISMATCH' });

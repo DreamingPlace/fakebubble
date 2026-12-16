@@ -71,7 +71,8 @@ export const CHARACTER_MATERIAL_SCHEMA = defineStep({
 /** Additive history plus a guarded current projection; never overwrite or delete old approved clips. */
 export function installWebCharacterMaterials(store: BusinessStore) {
   applyStep(store, CHARACTER_MATERIAL_SCHEMA, {
-    foreign: "name GLOB 'web_character_material*' OR name='web_character_voice_history'",
+    // The provider's voice-binding guard is rebuilt in place: it exists before this step and is replaced by the one it creates.
+    replaces: ['web_provider_voice_bindings_no_update'],
     create: (target) => {
       const trigger = target.get<{ sql: string }>(
         "SELECT sql FROM sqlite_master WHERE name='web_provider_voice_bindings_no_update'",

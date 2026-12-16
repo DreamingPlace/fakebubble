@@ -5,7 +5,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  * Part 65: players' suggestions for the world background. The inbox's `kind` column only allows character / memo / pair (migration 131),
  * so a suggestion lives in its own table. NO numbered migration (expected-migrations is untouched): the table is installed idempotently
  * at business-object start and checked against the digest of its statements, like Parts 39 and 59. STOP code:
- * WEB_COCREATION_WORLDBG_SCHEMA_MISMATCH (a table of this family exists with other contents, or without the step's marker).
+ * WEB_COCREATION_WORLDBG_SCHEMA_MISMATCH (one of its own tables exists with other contents, or without the step's marker).
  *
  * One row per suggestion, holding the player's text and the administrator's working state: status, star, note, the per-item mark
  * (rejected / copied / handled), and the adoption (`adopted_at`, `adopt_paid`: the +points are paid once, with the first adoption).
@@ -53,7 +53,5 @@ export const worldbgTableExists = (store: Pick<BusinessStore, 'get'>) =>
 /** Needs the submissions table (schema 117): a runtime without it installs nothing. */
 export function installCocreationWorldbg(store: BusinessStore) {
   if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_submissions'")) return;
-  applyStep(store, COCREATION_WORLDBG_SCHEMA, {
-    foreign: "name GLOB 'web_cocreation_worldbg_*'",
-  });
+  applyStep(store, COCREATION_WORLDBG_SCHEMA);
 }

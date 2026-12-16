@@ -31,6 +31,8 @@ lines inside its own transaction), materials, character deletion, conversation d
 profile import, availability, the four co-creation steps, character previews, owner ops, rehearsal, rehearsal erase, review compare,
 admin speech.
 
+(P8b narrowed every guard below to the step's own names, so the table no longer holds: [cleanup P8](cleanup-p8.md).)
+
 The order matters only on a fresh database. Several engines guard a fresh install with `name GLOB 'web_xxx_*'`, wider than the names
 the engine makes, and stop if any object of the family exists:
 

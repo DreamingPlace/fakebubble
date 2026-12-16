@@ -46,15 +46,7 @@ export const TURN_SCHEMA = defineStep({
 });
 
 export function installWebTurns(store: BusinessStore) {
-  applyStep(store, TURN_SCHEMA, {
-    foreign: "name GLOB 'web_turn_*'",
-    verified: (target) => {
-      const guards = target.get<{ n: number }>(
-        "SELECT count(*) n FROM sqlite_master WHERE type='trigger' AND name GLOB 'web_turn_*'",
-      )!.n;
-      ensure(guards === 1, TURN_SCHEMA.stop);
-    },
-  });
+  applyStep(store, TURN_SCHEMA, { present: true });
 }
 
 export const webTurnsInstalled = (store: Pick<BusinessStore, 'get'>) =>

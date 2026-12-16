@@ -126,13 +126,46 @@ test("the guard is the step's own names, exactly: an object of another step with
   }
 });
 
-test('a guard of the step, or none, replaces the exact names', () => {
-  const stopped = database();
-  stopped.db.exec('CREATE TABLE web_demo_other(id TEXT) STRICT');
-  assert.throws(
-    () => applyStep(stopped.store, STEP, { foreign: "name GLOB 'web_demo_*'" }),
-    /WEB_DEMO_SCHEMA_MISMATCH/,
+test('a table of another step with the same prefix does not stop the install', () => {
+  const { db, store } = database();
+  db.exec('CREATE TABLE web_demo_other(id TEXT) STRICT; CREATE INDEX web_demo_other_ix ON web_demo_other(id)');
+  applyStep(store, STEP);
+  applyStep(store, STEP, { present: true });
+  assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name='web_demo_other'").get());
+});
+
+test('a step that rebuilds an object over an existing one names it; the rest of its names still stop it', () => {
+  const rebuilt = defineStep({
+    marker: 'web_demo_schema',
+    markerDdl: MARKER_DDL,
+    stop: 'WEB_DEMO_SCHEMA_MISMATCH',
+    statements: [
+      'CREATE TABLE web_demo_rows(id TEXT PRIMARY KEY,n INTEGER NOT NULL) STRICT',
+      'CREATE TRIGGER web_demo_old BEFORE DELETE ON web_demo_rows BEGIN SELECT 1; END',
+    ],
+  });
+  const first = database();
+  first.db.exec('CREATE TABLE web_demo_rows(id TEXT PRIMARY KEY,n INTEGER NOT NULL) STRICT');
+  assert.throws(() => applyStep(first.store, rebuilt, { replaces: ['web_demo_old'] }), /WEB_DEMO_SCHEMA_MISMATCH/);
+  const second = database();
+  second.db.exec(
+    'CREATE TABLE web_demo_t(a); CREATE TRIGGER web_demo_old BEFORE DELETE ON web_demo_t BEGIN SELECT 1; END',
   );
+  assert.throws(() => applyStep(second.store, rebuilt), /WEB_DEMO_SCHEMA_MISMATCH/);
+  second.db.exec('DROP TRIGGER web_demo_old');
+  second.db.exec('CREATE TRIGGER web_demo_old BEFORE DELETE ON web_demo_t BEGIN SELECT 1; END');
+  applyStep(second.store, rebuilt, {
+    replaces: ['web_demo_old'],
+    create: (target) => {
+      target.run('CREATE TABLE web_demo_rows(id TEXT PRIMARY KEY,n INTEGER NOT NULL) STRICT');
+      target.run('DROP TRIGGER web_demo_old');
+      target.run(rebuilt.statements[1]!);
+    },
+  });
+  assert.ok(second.db.prepare("SELECT 1 FROM sqlite_master WHERE name='web_demo_schema'").get());
+});
+
+test('an unguarded step installs over its own idempotent statements; present checks its own names only', () => {
   const open = database();
   open.db.exec('CREATE TABLE web_demo_rows(id TEXT PRIMARY KEY,n INTEGER NOT NULL) STRICT');
   assert.throws(() => applyStep(open.store, STEP), /WEB_DEMO_SCHEMA_MISMATCH/);
@@ -142,8 +175,13 @@ test('a guard of the step, or none, replaces the exact names', () => {
     stop: 'WEB_DEMO_SCHEMA_MISMATCH',
     statements: ['CREATE TABLE IF NOT EXISTS web_demo_rows(id TEXT PRIMARY KEY,n INTEGER NOT NULL) STRICT'],
   });
-  applyStep(open.store, idempotent, { foreign: null });
+  applyStep(open.store, idempotent, { unguarded: true });
   assert.ok(open.db.prepare("SELECT 1 FROM sqlite_master WHERE name='web_demo_schema'").get());
+  const damaged = database();
+  applyStep(damaged.store, STEP);
+  damaged.db.exec('DROP TABLE web_demo_rows');
+  applyStep(damaged.store, STEP);
+  assert.throws(() => applyStep(damaged.store, STEP, { present: true }), /WEB_DEMO_SCHEMA_MISMATCH/);
 });
 
 test('the marker must hold exactly one row, version 1, with the step digest', () => {

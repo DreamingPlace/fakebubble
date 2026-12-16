@@ -9,8 +9,8 @@ Optional. A signed-up player with a working key gets unlimited text replies and 
 
 ## New tables, runtime step, STOP code
 - Runtime step `installWebByok` (`apps/server/byok/web-byok-schema.ts`), digest-checked, idempotent. Tables: `web_byok_schema`, `web_byok_keys`, `web_byok_selection`, `web_byok_operations`, `web_byok_requests`, `web_byok_voice_days`, `web_byok_counts`.
-- STOP code **`WEB_BYOK_SCHEMA_MISMATCH`**: a drifted digest, a table count other than six, or any `web_byok_*` table without the ledger row.
-- The guard is `name GLOB 'web_byok_*'` and matches no other step's names (`web-byok-63.test.ts` pins it both ways: names such as `web_byokish`, `web_byok`, `web_share_byok_x` do not trip it).
+- STOP code **`WEB_BYOK_SCHEMA_MISMATCH`**: a drifted digest, a missing table of the six, or one of its own tables left without the ledger row (the count of six and the `web_byok_*` match are from before cleanup P8).
+- (As built then; since [cleanup P8](cleanup-p8.md) the guard is the step's own names, exactly.) The guard is `name GLOB 'web_byok_*'` and matches no other step's names (`web-byok-63.test.ts` pins it both ways: names such as `web_byokish`, `web_byok`, `web_share_byok_x` do not trip it).
 
 ## New variables (business object)
 `BYOK_ENABLED` (default off), `BYOK_VOICE_DAILY_CAP` (default 30, resets 00:00 UTC+8), `BYOK_CHECK_MODELS` (`provider=model,...`; the check model of the chat providers; Claude / GPT use their configured review id). See docs/DEPLOYMENT.md.

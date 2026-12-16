@@ -94,6 +94,27 @@ export function verifyVersions(
 export const verifyMarker = (store: Pick<StepStore, 'all'>, step: SchemaStep) =>
   verifyVersions(store, step.marker, step.stop, [step.digest]);
 
+/** The step's own objects as stored: name to SQL. One question, in the shape the Cloudflare store answers from memory (SQL_IN). */
+function storedObjects(store: Pick<StepStore, 'all'>, names: readonly string[]) {
+  return new Map(
+    store
+      .all<{ name: string; sql: string }>(
+        `SELECT name,sql FROM sqlite_master WHERE name IN (${names.map(() => '?').join(',')})`,
+        ...names,
+      )
+      .map((row) => [row.name, row.sql]),
+  );
+}
+
+/** The names among `names` that exist, as objects of any kind. A step that cannot use `applyStep` guards its fresh install with this. */
+export const existingNames = (store: Pick<StepStore, 'all'>, names: readonly string[]) => [
+  ...storedObjects(store, names).keys(),
+];
+
+/** Every table, index and trigger the step creates is there. An object of the same prefix that is not the step's is none of its business. */
+export const verifyObjectsPresent = (store: Pick<StepStore, 'all'>, step: SchemaStep) =>
+  ensure(storedObjects(store, step.names).size === step.names.length, step.stop);
+
 /** Every object the step creates is stored as the statement that was digested: a table or trigger changed behind the marker is a mismatch. */
 export function verifyStoredStatements(store: Pick<StepStore, 'all'>, step: SchemaStep) {
   const expected = new Map(
@@ -102,24 +123,21 @@ export function verifyStoredStatements(store: Pick<StepStore, 'all'>, step: Sche
       return name === null ? [] : [[name, ddl] as const];
     }),
   );
-  const stored = new Map(
-    store
-      .all<{ name: string; sql: string }>(
-        `SELECT name,sql FROM sqlite_master WHERE name IN (${step.names.map(() => '?').join(',')})`,
-        ...step.names,
-      )
-      .map((row) => [row.name, row.sql]),
-  );
+  const stored = storedObjects(store, step.names);
   ensure(stored.size === expected.size && [...expected].every(([name, ddl]) => stored.get(name) === ddl), step.stop);
 }
 
 export interface StepHooks {
   /**
-   * The fresh-install guard: an SQL condition on a `sqlite_master` row that is true for an object that must not be there before the
-   * step has run (it is stopped with the step's STOP code). Absent: the step's own names, exactly. `null`: no guard (the step's
-   * statements are `IF NOT EXISTS`).
+   * The fresh-install guard is the step's own names, exactly: a table, index or trigger the step is about to create that is already
+   * there stops the start with the step's STOP code, and nothing else does (an object of another step with the same prefix is not
+   * this step's). `unguarded`: no guard (the step's statements are `IF NOT EXISTS`).
    */
-  readonly foreign?: string | null;
+  readonly unguarded?: boolean;
+  /** Objects the step rebuilds in place over one that already exists (a trigger of an earlier step it replaces): the guard leaves them out. */
+  readonly replaces?: readonly string[];
+  /** Also verify, at every start, that every object the step creates is there. */
+  readonly present?: boolean;
   /** Replaces running the statements in order, for a step that copies rows or swaps a trigger while it creates. The marker follows. */
   readonly create?: (store: StepStore) => void;
   /** Every start, after the marker is verified: the step's own further checks and upgrades. */
@@ -132,15 +150,16 @@ export interface StepHooks {
 export function applyStep(store: StepStore, step: SchemaStep, hooks: StepHooks = {}) {
   store.transaction(() => {
     if (!stepInstalled(store, step)) {
-      if (hooks.foreign !== null) {
-        const guard = hooks.foreign ?? `name IN (${step.names.map((name) => `'${name}'`).join(',')})`;
-        ensure(!store.get(`SELECT 1 FROM sqlite_master WHERE ${guard}`), step.stop);
+      if (!hooks.unguarded) {
+        const own = step.names.filter((name) => !hooks.replaces?.includes(name));
+        ensure(storedObjects(store, own).size === 0, step.stop);
       }
       (hooks.create ?? ((target: StepStore) => runStatements(target, step)))(store);
       if (step.markerDdl !== null) store.run(step.markerDdl);
       store.run(`INSERT INTO ${step.marker} VALUES (1,?)`, step.digest);
     }
     verifyMarker(store, step);
+    if (hooks.present) verifyObjectsPresent(store, step);
     if (hooks.storedStatements) verifyStoredStatements(store, step);
     hooks.verified?.(store);
   });

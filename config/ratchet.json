@@ -32,7 +32,7 @@
       "include": "^(apps|workers|packages)/.*\\.ts$",
       "exclude": "(^|/)tests?/|\\.generated\\.ts$",
       "pattern": "name\\s+GLOB\\s+'web_[a-z0-9_]*\\*'",
-      "baseline": 25
+      "baseline": 0
     },
     {
       "id": "paid-reserve-sites",
@@ -72,7 +72,7 @@
       "kind": "line-count",
       "exclude": "\\.md$|^config/ratchet\\.json$",
       "pattern": "Part [0-9]",
-      "baseline": 1799
+      "baseline": 1797
     },
     {
       "id": "named-exception-lines",

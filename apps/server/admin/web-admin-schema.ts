@@ -31,7 +31,7 @@ export const ADMIN_SCHEMA = defineStep({
   statements,
 });
 export function installWebAdminSchema(store: BusinessStore) {
-  applyStep(store, ADMIN_SCHEMA, { foreign: "name GLOB 'web_admin_*'" });
+  applyStep(store, ADMIN_SCHEMA);
 }
 
 /** Legacy synthetic/original stores have no account extension. Provider sessions must be mapped. */

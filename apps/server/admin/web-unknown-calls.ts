@@ -35,7 +35,7 @@ export const UNKNOWN_CALLS_SCHEMA = defineStep({
   statements,
 });
 export function installWebUnknownCalls(store: BusinessStore) {
-  applyStep(store, UNKNOWN_CALLS_SCHEMA, { foreign: "name GLOB 'web_unknown_*'" });
+  applyStep(store, UNKNOWN_CALLS_SCHEMA);
 }
 export const webUnknownCallsInstalled = (store: BusinessStore) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_unknown_calls_schema'");
