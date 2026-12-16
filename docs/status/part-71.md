@@ -52,6 +52,21 @@ timeout, a reset or a 5xx is treated exactly as before (UNKNOWN, never retried, 
 - Whether an xAI 403 from a content-policy decision made after the model ran is billed: unverified.
 - Player input is not checked for well-formedness at admission (only the wire is).
 - `web_unknown_codes` stores the code only; status and type are read from the attempts' receipts.
-- The voice claim (`claimSyntheticAudio`, used by `claimAudio` on every schema from 105 to 131) has no catch that ends the reply: a refusal or a
-  fault there is rethrown at every pass, as the text claim's was. What should end such a reply (a paid, reviewed text could be published as text instead)
-  is a product decision; read from the code, not exercised by a test.
+- The voice claim (`claimSyntheticAudio`, used by `claimAudio` on every schema from 105 to 131) follows the same rules as the text claim
+  (`WebStageQueue.claimFailed`, one handler for both): a lost race (`CLAIM_RACE_CODES`, now including `WEB_VOICE_SEGMENT_STALE`) is not counted and the reply
+  waits; a refusal about the reply ends it at once; any other fault is counted with the same counter (same key, `CLAIM_FAULT_LIMIT`) and ends it at the fifth.
+  Measured before: a reply whose voice claim threw at every pass was picked first at every pass, and the pass stopped at the throw. If it had not voiced
+  anything yet, the other players' voices waited for the 8 s audio wait fallback to publish it; once it had a voiced (paid) bubble, nothing could end it
+  before its 5 min deadline, and every reply behind it, including ones with paid audio, failed with `DEADLINE_EXPIRED`.
+  "Ends" for the voice claim means the reviewed text is published as text only, through the publication that already exists for a voice that gave up
+  (`claimTextFallback` / `publishTextFallback`, origin `text_fallback`): the claim records the decision (`WebProviderOffline.beginVoiceClaimFallback`, schema 113 and up
+  with the stage metrics tables) and the executor's pass publishes it, as it does for the other two reasons. `web_operation_metrics.fallback_reason` only holds
+  `audio_wait` or `rate_limited`, so the decision is recorded as `audio_wait`; the cause is the reply's end record: `AUDIO_CLAIM_FAULT_REPEATED` or
+  `AUDIO_CLAIM_REFUSED` (stage voice, the fault's or the refusal's code as the detail). The end record's outcome is `failed` (the table has no other for an
+  end that is not a cancel), so the hourly counts show these replies as failed although they were published as text. A voiced (paid) bubble before the
+  fault is discarded with the publication and counted in `discarded_audio_segments`, as for a rate-limited voice.
+  Voice points are taken at admission together with the reply's (`chargeAdmission`), never at dispatch or publication, and are given back by the points
+  settlement (`reconcilePoints`, reason `no_voice`) when the reply is published without a voiced `narrative` bubble: the same path as for any other text fallback.
+  Not touched: a reply with any call that is not known (UNKNOWN or still sent) is not ended this way (the claim error is rethrown as before), no voice call is
+  made or retried, and a voice attempt a provider had rejected and still held is released at zero (settled in the shared budget by the executor).
+  When the player's content is blocked by the time the end is decided, the text could not be published either, so the reply fails as `DISPATCH_REFUSED` at voice, like a refused text claim.
