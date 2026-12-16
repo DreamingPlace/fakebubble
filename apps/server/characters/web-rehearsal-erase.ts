@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { rehearsalInstalled } from './web-rehearsal-schema.ts';
 
@@ -70,38 +70,34 @@ const triggers = [
   ],
 ] as const;
 const table = `CREATE TABLE web_rehearsal_erased(run_id TEXT PRIMARY KEY,erased_at INTEGER NOT NULL) STRICT`;
-const digest = createHash('sha256')
-  .update([table, ...triggers.map((t) => t[1])].join(';\n'))
-  .digest('hex');
 const normalize = (sql: string) => sql.replace(/\s+/g, '').replace(/;$/, '');
+
+export const REHEARSAL_ERASE_SCHEMA = defineStep({
+  marker: 'web_rehearsal_erase_schema',
+  markerDdl:
+    'CREATE TABLE web_rehearsal_erase_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_REHEARSAL_ERASE_SCHEMA_MISMATCH',
+  statements: [table],
+  digestOf: [table, ...triggers.map((t) => t[1])],
+});
 
 export function installRehearsalErase(store: BusinessStore) {
   if (!rehearsalInstalled(store)) return;
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_rehearsal_erase_schema'")) {
-      ensure(
-        !store.get("SELECT 1 FROM sqlite_master WHERE name='web_rehearsal_erased'"),
-        'WEB_REHEARSAL_ERASE_SCHEMA_MISMATCH',
-      );
-      store.run(table);
-      store.run(
-        'CREATE TABLE web_rehearsal_erase_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_rehearsal_erase_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ sha256: string }>('SELECT * FROM web_rehearsal_erase_schema');
-    ensure(rows.length === 1 && rows[0]!.sha256 === digest, 'WEB_REHEARSAL_ERASE_SCHEMA_MISMATCH');
-    for (const [name, widened, original] of triggers) {
-      const current = store.get<{ sql: string }>(
-        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
-        name,
-      )?.sql;
-      ensure(current, 'WEB_REHEARSAL_ERASE_SCHEMA_MISMATCH');
-      if (normalize(current) === normalize(widened)) continue;
-      ensure(normalize(current) === normalize(original), 'WEB_REHEARSAL_ERASE_SCHEMA_MISMATCH');
-      store.run(`DROP TRIGGER ${name}`);
-      store.run(widened);
-    }
+  applyStep(store, REHEARSAL_ERASE_SCHEMA, {
+    foreign: "name='web_rehearsal_erased'",
+    verified: (target) => {
+      for (const [name, widened, original] of triggers) {
+        const current = target.get<{ sql: string }>(
+          "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+          name,
+        )?.sql;
+        ensure(current, REHEARSAL_ERASE_SCHEMA.stop);
+        if (normalize(current) === normalize(widened)) continue;
+        ensure(normalize(current) === normalize(original), REHEARSAL_ERASE_SCHEMA.stop);
+        target.run(`DROP TRIGGER ${name}`);
+        target.run(widened);
+      }
+    },
   });
 }
 export const rehearsalEraseInstalled = (store: Pick<BusinessStore, 'get'>) =>

@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  CAST_HISTORY_DIGEST,
-  CAST_HISTORY_NAMES,
-  castHistoryInstalled,
-  installCastHistory,
-} from '../../../../apps/server/cast/cast-history-schema.ts';
+import { CAST_HISTORY_SCHEMA, installCastHistory } from '../../../../apps/server/cast/cast-history-schema.ts';
+import { stepInstalled } from '../../../../apps/server/platform/runtime-step-schema.ts';
 import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-schema.ts';
 import { castHistory } from '../../../../apps/server/cast/cast-history.ts';
 import {
@@ -32,6 +28,7 @@ import { FREEZE_NOW, schema128 } from '../../fixtures/cast-freeze.ts';
  */
 registerSqlTextLoader();
 const MISMATCH = /WEB_CAST_HISTORY_SCHEMA_MISMATCH/;
+const castHistoryInstalled = (store: Parameters<typeof stepInstalled>[0]) => stepInstalled(store, CAST_HISTORY_SCHEMA);
 
 function oldDatabase() {
   const store = schema128();
@@ -85,7 +82,7 @@ test('the first draft save installs the step, then writes: the replaced draft as
     store
       .all<{ version: number; sha256: string }>('SELECT * FROM web_cast_history_schema')
       .map((r) => [r.version, r.sha256]),
-    [[1, CAST_HISTORY_DIGEST]],
+    [[1, CAST_HISTORY_SCHEMA.digest]],
   );
   assert.deepEqual(
     store
@@ -242,13 +239,13 @@ test("the name guard matches only this step's own names: other web_cast_* tables
       'web_cast_notes_t',
     ],
   );
-  for (const name of CAST_HISTORY_NAMES)
+  for (const name of CAST_HISTORY_SCHEMA.names)
     assert.ok(store.get('SELECT 1 FROM sqlite_master WHERE name=?', name), `${name} exists`);
 });
 
 test('the DDL is pinned: changing a statement changes the digest, which is a deliberate new step', () => {
-  assert.equal(CAST_HISTORY_DIGEST, 'd444e582e2c0fc40d83de6e83c8fd87c5a311ee036ea97893a13717174261508');
-  assert.deepEqual([...CAST_HISTORY_NAMES].sort(), [
+  assert.equal(CAST_HISTORY_SCHEMA.digest, 'd444e582e2c0fc40d83de6e83c8fd87c5a311ee036ea97893a13717174261508');
+  assert.deepEqual([...CAST_HISTORY_SCHEMA.names].sort(), [
     'web_cast_draft_revisions',
     'web_cast_draft_revisions_keep_recent',
     'web_cast_draft_revisions_no_update',

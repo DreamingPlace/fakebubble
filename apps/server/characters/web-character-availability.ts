@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { contentHash } from './admin-content-hash.ts';
 import { publishedWebCharacters } from './web-character-catalog.ts';
@@ -24,25 +24,18 @@ const statements = [
   `CREATE TABLE web_admin_character_order(member_id TEXT NOT NULL REFERENCES web_admin_members(id),
     character_id TEXT NOT NULL,rank INTEGER NOT NULL CHECK(rank>=0),PRIMARY KEY(member_id,character_id)) STRICT`,
 ];
-const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
+
+export const AVAILABILITY_SCHEMA = defineStep({
+  marker: 'web_availability_schema',
+  markerDdl:
+    'CREATE TABLE web_availability_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_AVAILABILITY_SCHEMA_MISMATCH',
+  statements,
+});
 
 export function installWebAvailability(store: BusinessStore) {
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_availability_schema'")) {
-      ensure(
-        !store.get(
-          "SELECT 1 FROM sqlite_master WHERE name IN ('web_availability_requests','web_admin_character_order')",
-        ),
-        'WEB_AVAILABILITY_SCHEMA_MISMATCH',
-      );
-      for (const sql of statements) store.run(sql);
-      store.run(
-        'CREATE TABLE web_availability_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_availability_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_availability_schema');
-    ensure(rows.length === 1 && rows[0]!.sha256 === digest, 'WEB_AVAILABILITY_SCHEMA_MISMATCH');
+  applyStep(store, AVAILABILITY_SCHEMA, {
+    foreign: "name IN ('web_availability_requests','web_admin_character_order')",
   });
 }
 export const availabilityInstalled = (store: Pick<BusinessStore, 'get'>) =>

@@ -3,11 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import type { DurableSQLStorage } from '../../../../apps/server/cloudflare/store.ts';
 import { WebCloudBudget } from '../../../../apps/server/cloudflare/web-budget.ts';
-import {
-  BUDGET_TOTALS_DIGEST,
-  BUDGET_TOTALS_NAMES,
-  installBudgetTotals,
-} from '../../../../apps/server/cloudflare/web-budget-totals.ts';
+import { BUDGET_TOTALS_SCHEMA, installBudgetTotals } from '../../../../apps/server/cloudflare/web-budget-totals.ts';
 import {
   budgetHash,
   type CloudBudgetAuthorization,
@@ -87,7 +83,7 @@ function oldLedger() {
   budget.topUp('topup-request-1', 'fish', 2_000_000);
   const before = pick(budget.summary());
   // Remove the step, so the database is exactly an old one (the SUMs below are what the old summary() computed).
-  for (const name of BUDGET_TOTALS_NAMES.slice(2)) s.db.exec(`DROP TRIGGER ${name}`);
+  for (const name of BUDGET_TOTALS_SCHEMA.names.slice(1, 4)) s.db.exec(`DROP TRIGGER ${name}`);
   s.db.exec('DROP TABLE cf_web_budget_totals');
   s.db.exec('DROP TABLE cf_web_budget_totals_schema');
   return { s, before };
@@ -102,7 +98,7 @@ test('installs on an old ledger: backfilled from the SUM, the same allowance / s
       .prepare('SELECT version,sha256 FROM cf_web_budget_totals_schema')
       .all()
       .map((r) => ({ ...r })),
-    [{ version: 1, sha256: BUDGET_TOTALS_DIGEST }],
+    [{ version: 1, sha256: BUDGET_TOTALS_SCHEMA.digest }],
   );
   const audit = budget.audit();
   assert.deepEqual(
@@ -209,15 +205,15 @@ test('STOP WEB_CLOUD_BUDGET_TOTALS_MISMATCH: an own name without the marker, a c
 
 test("the step's name guard is exactly its own five names: never a pattern, and none of the budget's other tables", () => {
   assert.deepEqual(
-    [...BUDGET_TOTALS_NAMES],
+    [...BUDGET_TOTALS_SCHEMA.names],
     [
       'cf_web_budget_totals',
-      'cf_web_budget_totals_schema',
       'cf_web_budget_totals_on_insert',
       'cf_web_budget_totals_on_update',
       'cf_web_budget_totals_on_delete',
+      'cf_web_budget_totals_schema',
     ],
   );
   for (const other of ['cf_web_budget_meta', 'cf_web_budget_grants', 'cf_web_budget_calls', 'cf_web_budget_topups'])
-    assert.ok(!BUDGET_TOTALS_NAMES.includes(other as never), other);
+    assert.ok(!BUDGET_TOTALS_SCHEMA.names.includes(other), other);
 });

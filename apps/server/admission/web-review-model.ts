@@ -9,6 +9,7 @@ import {
   type ReviewModelView,
 } from '../../../packages/contracts/review-model.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep, runStatements } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
@@ -48,7 +49,13 @@ const statements = [
   `CREATE TRIGGER IF NOT EXISTS web_preview_review_models_no_update BEFORE UPDATE ON web_preview_review_models
     BEGIN SELECT RAISE(ABORT,'WEB_REVIEW_MODEL_FROZEN'); END`,
 ];
-const SCHEMA_DIGEST = createHash('sha256').update(statements.join(';\n')).digest('hex');
+export const REVIEW_MODEL_SCHEMA = defineStep({
+  marker: 'web_review_model_schema',
+  markerDdl:
+    'CREATE TABLE web_review_model_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_REVIEW_MODEL_SCHEMA_MISMATCH',
+  statements,
+});
 
 const tableExists = (store: Reader, name: string) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
@@ -64,21 +71,17 @@ export const reviewModelTablesExist = (store: Reader) =>
  */
 export function installReviewModelSchema(store: Writer, now: number) {
   if (!tableExists(store, 'web_operations') || !tableExists(store, 'web_instance')) return false;
-  store.transaction(() => {
-    if (!tableExists(store, 'web_review_model_schema')) {
-      for (const sql of statements) store.run(sql);
-      store.run(
-        'CREATE TABLE web_review_model_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_review_model_schema VALUES (1,?)', SCHEMA_DIGEST);
-      store.run(
+  // No fresh-install guard: the statements are IF NOT EXISTS.
+  applyStep(store, REVIEW_MODEL_SCHEMA, {
+    foreign: null,
+    create: (target) => {
+      runStatements(target, REVIEW_MODEL_SCHEMA);
+      target.run(
         'INSERT INTO web_review_model_setting(singleton,review_model,updated_at,updated_by_admin) VALUES (1,?,?,NULL)',
         DEFAULT_REVIEW_MODEL,
         now,
       );
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_review_model_schema');
-    ensure(rows.length === 1 && rows[0]!.sha256 === SCHEMA_DIGEST, 'WEB_REVIEW_MODEL_SCHEMA_MISMATCH');
+    },
   });
   return true;
 }

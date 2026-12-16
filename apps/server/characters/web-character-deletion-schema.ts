@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 
 const guarded = [
@@ -67,34 +67,31 @@ const preDeletionTrigger = (store: WebRuntimeStore, [table, name, error]: (typeo
 };
 export function installWebCharacterDeletion(store: WebRuntimeStore) {
   const triggers = guarded.map((entry) => guardedTriggerSql(store, entry, false));
-  const digest = createHash('sha256')
-    .update([...tables, ...triggers].join(';\n'))
-    .digest('hex');
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_deletion_schema'")) {
-      ensure(
-        !store.get(
-          "SELECT 1 FROM sqlite_master WHERE name GLOB 'web_character_deletion*' OR name='web_character_purge_gate'",
-        ),
-        'WEB_DELETION_SCHEMA_MISMATCH',
-      );
+  const step = defineStep({
+    marker: 'web_character_deletion_schema',
+    markerDdl:
+      'CREATE TABLE web_character_deletion_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+    stop: 'WEB_DELETION_SCHEMA_MISMATCH',
+    statements: tables,
+    digestOf: [...tables, ...triggers],
+  });
+  applyStep(store, step, {
+    foreign: "name GLOB 'web_character_deletion*' OR name='web_character_purge_gate'",
+    create: (target) => {
       for (const entry of guarded) {
-        const current = store.get<{ sql: string }>('SELECT sql FROM sqlite_master WHERE name=?', entry[1]);
-        ensure(
-          current && normalize(current.sql) === normalize(preDeletionTrigger(store, entry)),
-          'WEB_DELETION_SCHEMA_MISMATCH',
-        );
+        const current = target.get<{ sql: string }>('SELECT sql FROM sqlite_master WHERE name=?', entry[1]);
+        ensure(current && normalize(current.sql) === normalize(preDeletionTrigger(store, entry)), step.stop);
       }
-      for (const sql of tables) store.all(sql);
+      for (const sql of tables) target.run(sql);
       for (const [index, [, name]] of guarded.entries()) {
-        store.all(`DROP TRIGGER ${name}`);
-        store.all(triggers[index]!);
+        target.run(`DROP TRIGGER ${name}`);
+        target.run(triggers[index]!);
       }
       if (
-        !store.all<{ name: string }>('PRAGMA table_info(web_provider_attempts)').some((c) => c.name === 'output_proof')
+        !target.all<{ name: string }>('PRAGMA table_info(web_provider_attempts)').some((c) => c.name === 'output_proof')
       ) {
-        store.all('ALTER TABLE web_provider_attempts ADD COLUMN output_proof TEXT');
-        for (const row of store.all<{
+        target.run('ALTER TABLE web_provider_attempts ADD COLUMN output_proof TEXT');
+        for (const row of target.all<{
           operation_id: string;
           phase: string;
           ordinal: number;
@@ -104,7 +101,7 @@ export function installWebCharacterDeletion(store: WebRuntimeStore) {
           `SELECT a.operation_id,a.phase,a.ordinal,a.output_digest,o.spoken_text FROM web_provider_attempts a LEFT JOIN web_provider_outputs o
            ON o.operation_id=a.operation_id AND o.phase=a.phase AND o.ordinal=a.ordinal WHERE a.state='known'`,
         ))
-          store.run(
+          target.run(
             'UPDATE web_provider_attempts SET output_proof=? WHERE operation_id=? AND phase=? AND ordinal=?',
             store.webReceiptDigest('receipt', JSON.stringify([row.output_digest, row.spoken_text ?? null])),
             row.operation_id,
@@ -112,34 +109,24 @@ export function installWebCharacterDeletion(store: WebRuntimeStore) {
             row.ordinal,
           );
       }
-      store.all(
-        'CREATE TABLE web_character_deletion_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_character_deletion_schema VALUES (1,?)', digest);
-    }
-    const versions = store.all<{ version: number; sha256: string }>('SELECT * FROM web_character_deletion_schema');
-    ensure(
-      versions.length === 1 && versions[0]!.version === 1 && versions[0]!.sha256 === digest,
-      'WEB_DELETION_SCHEMA_MISMATCH',
-    );
-    for (const [i, entry] of guarded.entries()) {
-      const name = entry[1],
-        current = store.get<{ sql: string }>('SELECT sql FROM sqlite_master WHERE name=?', name)?.sql ?? '';
-      if (normalize(current) === normalize(triggers[i]!)) continue;
-      // Part 31: the owner's conversation deletion widens each guard by one more gate; its own step installs and checks that form.
-      if (
-        conversationDeletionInstalled(store) &&
-        normalize(current) === normalize(guardedTriggerSql(store, entry, true))
-      )
-        continue;
-      // Named repair: a later migration that rebuilds a guarded table (114 rebuilds web_publication_items) recreates
-      // its trigger in the pre-deletion form. Only that exact form is replaced; anything else is still a mismatch.
-      ensure(
-        current && normalize(current) === normalize(preDeletionTrigger(store, entry)),
-        'WEB_DELETION_SCHEMA_MISMATCH',
-      );
-      store.all(`DROP TRIGGER ${name}`);
-      store.all(triggers[i]!);
-    }
+    },
+    verified: (target) => {
+      for (const [i, entry] of guarded.entries()) {
+        const name = entry[1],
+          current = target.get<{ sql: string }>('SELECT sql FROM sqlite_master WHERE name=?', name)?.sql ?? '';
+        if (normalize(current) === normalize(triggers[i]!)) continue;
+        // Part 31: the owner's conversation deletion widens each guard by one more gate; its own step installs and checks that form.
+        if (
+          conversationDeletionInstalled(store) &&
+          normalize(current) === normalize(guardedTriggerSql(store, entry, true))
+        )
+          continue;
+        // Named repair: a later migration that rebuilds a guarded table (114 rebuilds web_publication_items) recreates
+        // its trigger in the pre-deletion form. Only that exact form is replaced; anything else is still a mismatch.
+        ensure(current && normalize(current) === normalize(preDeletionTrigger(store, entry)), step.stop);
+        target.run(`DROP TRIGGER ${name}`);
+        target.run(triggers[i]!);
+      }
+    },
   });
 }

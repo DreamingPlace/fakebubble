@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
@@ -47,19 +46,17 @@ const statements = [
     BEGIN SELECT RAISE(ABORT,'WEB_CLIP_LEDGER_IMMUTABLE'); END`,
 ];
 
+export const CLIP_TAKES_SCHEMA = defineStep({
+  marker: 'web_clip_takes_schema',
+  markerDdl:
+    'CREATE TABLE web_clip_takes_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_CLIP_SCHEMA_MISMATCH',
+  statements,
+});
+
 export function installWebClipTakes(store: BusinessStore) {
-  const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_clip_takes_schema'")) {
-      ensure(!store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_clip_*'"), 'WEB_CLIP_SCHEMA_MISMATCH');
-      for (const sql of statements) store.all(sql);
-      store.all(
-        'CREATE TABLE web_clip_takes_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_clip_takes_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_clip_takes_schema');
-    ensure(rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === digest, 'WEB_CLIP_SCHEMA_MISMATCH');
+  applyStep(store, CLIP_TAKES_SCHEMA, {
+    foreign: "name GLOB 'web_clip_*'",
   });
 }
 

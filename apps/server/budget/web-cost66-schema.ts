@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 66: rows-read hygiene of the business object, one digest-checked RUNTIME STEP (no numbered migration: expected-migrations stays
+ * Part 66: rows-read hygiene of the business object, one digest-checked RUNTIME COST66_SCHEMA (no numbered migration: expected-migrations stays
  * byte-identical, last step 131). Installed at business-object start; an older Worker ignores every object below (an extra index or
  * table changes no answer), so a rollback stays safe.
  *
@@ -26,32 +26,22 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  */
 const SETTLED = 'web_cost66_settled';
 const MARKER = 'web_cost66_schema';
-const objects: [name: string, statement: string][] = [
-  [SETTLED, `CREATE TABLE ${SETTLED}(id_sha256 TEXT PRIMARY KEY CHECK(length(id_sha256)=64)) STRICT`],
-  ['web_cost66_attempts_state', 'CREATE INDEX web_cost66_attempts_state ON web_provider_attempts(state)'],
-  ['web_cost66_metrics_day_op', 'CREATE INDEX web_cost66_metrics_day_op ON web_operation_metrics(day,operation_id)'],
-  ['web_cost66_guest_due', 'CREATE INDEX web_cost66_guest_due ON web_guest_retention(state,expires_at)'],
-  [
-    'web_cost66_cocreation_recent',
-    'CREATE INDEX web_cost66_cocreation_recent ON web_cocreation_submissions(created_at DESC,id DESC)',
-  ],
-  [
-    'web_cost66_cocreation_status',
-    'CREATE INDEX web_cost66_cocreation_status ON web_cocreation_submissions(status,created_at DESC,id DESC)',
-  ],
-  [
-    'web_cost66_cocreation_processed',
-    'CREATE INDEX web_cost66_cocreation_processed ON web_cocreation_submissions(status,coalesce(processed_at,created_at) DESC,id DESC)',
-  ],
+const statements = [
+  `CREATE TABLE ${SETTLED}(id_sha256 TEXT PRIMARY KEY CHECK(length(id_sha256)=64)) STRICT`,
+  'CREATE INDEX web_cost66_attempts_state ON web_provider_attempts(state)',
+  'CREATE INDEX web_cost66_metrics_day_op ON web_operation_metrics(day,operation_id)',
+  'CREATE INDEX web_cost66_guest_due ON web_guest_retention(state,expires_at)',
+  'CREATE INDEX web_cost66_cocreation_recent ON web_cocreation_submissions(created_at DESC,id DESC)',
+  'CREATE INDEX web_cost66_cocreation_status ON web_cocreation_submissions(status,created_at DESC,id DESC)',
+  'CREATE INDEX web_cost66_cocreation_processed ON web_cocreation_submissions(status,coalesce(processed_at,created_at) DESC,id DESC)',
 ];
 const MARKER_DDL = `CREATE TABLE ${MARKER}(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT`;
-export const COST66_DIGEST = createHash('sha256')
-  .update(objects.map(([, statement]) => statement).join(';\n'))
-  .digest('hex');
-/** Exactly this step's own names; the guard matches nothing else. */
-export const COST66_NAMES = [...objects.map(([name]) => name), MARKER] as const;
-const MISMATCH = 'WEB_COST66_SCHEMA_MISMATCH';
-const ownNames = `(${COST66_NAMES.map((name) => `'${name}'`).join(',')})`;
+export const COST66_SCHEMA = defineStep({
+  marker: MARKER,
+  markerDdl: MARKER_DDL,
+  stop: 'WEB_COST66_SCHEMA_MISMATCH',
+  statements,
+});
 const REQUIRED = [
   'web_provider_attempts',
   'web_operation_metrics',
@@ -67,23 +57,7 @@ export const cost66Installed = (store: Pick<BusinessStore, 'get'>) =>
 export function installCost66(store: Store) {
   for (const table of REQUIRED)
     if (!store.get(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='${table}'`)) return;
-  store.transaction(() => {
-    if (!cost66Installed(store)) {
-      ensure(!store.get(`SELECT 1 FROM sqlite_master WHERE name IN ${ownNames}`), MISMATCH);
-      for (const [, statement] of objects) store.run(statement);
-      store.run(MARKER_DDL);
-      store.run(`INSERT INTO ${MARKER} VALUES (1,?)`, COST66_DIGEST);
-    }
-    const rows = store.all<{ version: number; sha256: string }>(`SELECT * FROM ${MARKER}`);
-    ensure(rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === COST66_DIGEST, MISMATCH);
-    const stored = new Map(
-      store
-        .all<{ name: string; sql: string }>(`SELECT name,sql FROM sqlite_master WHERE name IN ${ownNames}`)
-        .map((row) => [row.name, row.sql]),
-    );
-    const expected: [string, string][] = [...objects, [MARKER, MARKER_DDL]];
-    ensure(stored.size === expected.length && expected.every(([name, sql]) => stored.get(name) === sql), MISMATCH);
-  });
+  applyStep(store, COST66_SCHEMA, { storedStatements: true });
 }
 
 const idHash = (id: string) => createHash('sha256').update(id).digest('hex');

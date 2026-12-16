@@ -73,5 +73,7 @@ removes an entry there when it narrows the guard to exact names.
 
 ## For the next runtime step
 
-A new engine gets one entry in `WEB_RUNTIME_STEPS` (or `BUDGET_RUNTIME_STEPS`) at the position its guard and foreign keys need. A
-branch that adds a step while this one is open registers it when it merges second.
+A new engine declares its DDL, marker and STOP code with `defineStep` and installs it with `applyStep`
+(`apps/server/platform/runtime-step-schema.ts`; see `cleanup-p8.md`), and gets one entry in `WEB_RUNTIME_STEPS` (or
+`BUDGET_RUNTIME_STEPS`), listing its step in `schema`, at the position its guard and foreign keys need. A branch that adds a step
+while this one is open registers it when it merges second.

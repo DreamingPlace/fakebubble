@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import { ensure } from '../../../packages/domain/errors.ts';
 
 /**
  * Part 26b: storage of the 审核对比 (no numbered migration: installed idempotently, digest-checked, like the preview queue).
@@ -46,23 +45,18 @@ const statements = [
     member_id TEXT NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(run_id,ordinal,side),
     FOREIGN KEY(run_id,ordinal) REFERENCES web_review_compare_cases(run_id,ordinal)) STRICT`,
 ];
-const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
+
+export const REVIEW_COMPARE_SCHEMA = defineStep({
+  marker: 'web_review_compare_schema',
+  markerDdl:
+    'CREATE TABLE web_review_compare_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_REVIEW_COMPARE_SCHEMA_MISMATCH',
+  statements,
+});
 
 export function installReviewCompare(store: BusinessStore) {
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_review_compare_schema'")) {
-      ensure(
-        !store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_review_compare_*'"),
-        'WEB_REVIEW_COMPARE_SCHEMA_MISMATCH',
-      );
-      for (const sql of statements) store.run(sql);
-      store.run(
-        'CREATE TABLE web_review_compare_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_review_compare_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_review_compare_schema');
-    ensure(rows.length === 1 && rows[0]!.sha256 === digest, 'WEB_REVIEW_COMPARE_SCHEMA_MISMATCH');
+  applyStep(store, REVIEW_COMPARE_SCHEMA, {
+    foreign: "name GLOB 'web_review_compare_*'",
   });
 }
 export const reviewCompareInstalled = (store: Pick<BusinessStore, 'get'>) =>
