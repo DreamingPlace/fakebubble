@@ -6,12 +6,12 @@ import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { characterProfileHash } from '../apps/server/characters/web-character-catalog.ts';
 
 /**
- * Part 24k-2 in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts (offline provider, offline Fish stand-in):
+ * Checks in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts (offline provider, offline Fish stand-in):
  *
  *  ADMIN (1440×900 and 1280×800)
  *   - 欢迎内容: an old one-line profile reads as one line at 100%; adding lines splits evenly (three are 34 / 33 / 33); a total that is not
  *     100% shows amber and the located message; 平均分配 puts it right; reordering keeps the text with its percent; 8 lines is the end;
- *   - 声音 (Part 30: slots and takes): there is one welcome slot per line (and the footer), each with 生成 (the paid button asks first);
+ *   - 声音 (slots and takes): there is one welcome slot per line (and the footer), each with 生成 (the paid button asks first);
  *   - 身份与展示: the 色板 list (主 mirrors 主色, up to 4 点缀) with the night / day chip.
  *  PLAYER (390×844, night and day)
  *   - the home card and the chat of four characters: (a) dark main + 1 accent, (b) light main + 2 accents, (c) a main above 80% saturation,
@@ -25,7 +25,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
 type Page = any;
 
-// Part 29 D (named exception): the free tier is OFF here, as before, so the 结束成品 slot this check looks at exists.
+// the free tier is OFF here, so the 结束成品 slot this check looks at exists.
 const f = await startConsoleFixture({ provider: { draftMs: 300, reviewMs: 300 }, speech: true, freeTier: false });
 const problems: string[] = [];
 const errors: string[] = [];
@@ -84,7 +84,7 @@ try {
         `欢迎内容 ${at}: 100% is not marked ok`,
       );
       // type the new lines, make the total wrong, see the located message, put it right
-      // Named exception (Part 37a-2): every line now has a second box, its 情境 note, so the words' box is the one that is not 情境.
+      // every line has a second box, its 情境 note, so the words' box is the one that is not 情境.
       const texts = page.locator('.wl-row textarea.wl-text:not(.wl-context)');
       await texts.nth(1).fill('第二句：你来啦');
       await texts.nth(2).fill('第三句：等你好久了');
@@ -121,7 +121,7 @@ try {
     }
 
   // Save a three-line welcome through the API, then look at the slots.
-  // Part 29 C (named exception): a new 素材版本 carries over the clips of an earlier one with the same text and voice, so each
+  // a new 素材版本 carries over the clips of an earlier one with the same text and voice, so each
   // viewport gets its own character (a fresh one has empty slots, as this check expects).
   if (only !== 'player')
     for (const who of ['jojo', 'chen-jimi']) {
@@ -144,15 +144,15 @@ try {
       await page.setViewportSize({ width, height });
       await open(`characters/${width === 1440 ? 'jojo' : 'chen-jimi'}`);
       await tab('声音');
-      // Part 29 B (named exception): one Fish id field on the 声音 tab; the draft is saved with it, then the 素材版本 is prepared.
-      // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): the voice field is 「音色编号」, it was 「Fish 音色 ID」.
+      // one Fish id field on the 声音 tab; the draft is saved with it, then the 素材版本 is prepared.
+      // the voice field is 「音色编号」.
       const fishId = page.locator('label:has-text("音色编号") input').first();
       if (!(await fishId.inputValue())) {
         await fishId.fill(`fake-reference-24k2-${width}`);
         await page.locator('button:has-text("保存草稿")').first().click();
         await wait(1500);
       }
-      // Part 30 (named exception): no 准备新素材版本; the slots are on the tab at once. One slot per welcome line (欢迎 1-3) and the
+      // no 准备新素材版本; the slots are on the tab at once. One slot per welcome line (欢迎 1-3) and the
       // footer (结束), each empty one with its 生成 (the paid button asks first); the generated take lands marked 生成.
       const slot = (name: string) =>
         page.locator(`section.vc-slot[data-state="empty"]:has(> .vc-slot-head > h4:text-is("${name}"))`).first();

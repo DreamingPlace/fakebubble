@@ -5,8 +5,8 @@ import { loadPlaywright, startConsoleFixture } from './console-fixture-24b6.ts';
 import { TEST_NAMES, openNamedHome } from './part-44-names.ts';
 
 /**
- * Part 46 (the Deploy W hotfix) in REAL browsers, Android Chrome emulation (412x915 @3.5, isMobile, hasTouch) and iOS WebKit:
- *  1. the home cards' names do not twitch: for EVERY card (Part 44's long and mixed test names included) --name-size, the name's box and
+ * Checks in REAL browsers, Android Chrome emulation (412x915 @3.5, isMobile, hasTouch) and iOS WebKit:
+ *  1. the home cards' names do not twitch: for EVERY card (the long and mixed test names included) --name-size, the name's box and
  *     the text's width are sampled every 100 ms for 5 s with no input at all, and they must not change; the fit writes --name-size a
  *     bounded number of times after load and fonts; no ResizeObserver-loop error is raised.
  *  (the share button by touch is checked in check-web-share-45-browser.ts)

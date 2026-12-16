@@ -5,7 +5,7 @@ import { loadPlaywright, startConsoleFixture } from './console-fixture-24b6.ts';
 import { quietWait, watchRequests } from './console-quiet.ts';
 
 /**
- * Part 47 in a REAL browser, on the synthetic site of console-fixture-24b6.ts (nothing leaves the machine).
+ * Checks in a REAL browser, on the synthetic site of console-fixture-24b6.ts (nothing leaves the machine).
  *
  *   PLAYER  Android (412×915 @3.5, real touch taps), iOS WebKit (when this machine has it) and desktop 1440 (mouse), each in day and night:
  *           the deck order (five themes, 「一天」, the relation card last); the 一天 card (six parts, needs one, hands over one text answer

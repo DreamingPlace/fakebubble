@@ -5,7 +5,7 @@ import { loadPlaywright, startConsoleFixture } from './console-fixture-24b6.ts';
 import { quietWait } from './console-quiet.ts';
 
 /**
- * Part 59 in a REAL browser, on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the machine).
+ * Checks in a REAL browser, on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider (nothing leaves the machine).
  *
  *  1  A save answered with an HTML challenge page, with 401 and with a network error: nothing typed is lost, the one connection line
  *     says so, the edits are restored after a reload (「恢复未保存的修改」), and the save is sent again by itself after re-authentication.
@@ -52,8 +52,8 @@ try {
     await page.goto(`${f.origin}/?mode=provider-admin#/${route}`);
     await page.reload();
     await quietWait(page, 1200);
-    // Part 60 exception (named, narrow): the console now shows the page's (still empty) panel as soon as the session answers, instead of
-    // keeping the tall login form on screen until the whole load finished. The scroll checks need the page's content, so wait for it.
+    // The console shows an empty panel as soon as the session answers.
+    // The scroll checks need the page's content, so wait for it.
     await page
       .waitForFunction(() => document.documentElement.scrollHeight > innerHeight + 350, null, { timeout: 15_000 })
       .catch(() => undefined);
@@ -116,7 +116,7 @@ try {
     });
 
     await open('memes');
-    // (Part 37c-1b: the library has more filters; wait until its rows are there, then use the 状态 filter by its label)
+    // (the library has more filters; wait until its rows are there, then use the 状态 filter by its label)
     await page.locator('.mm-switch').nth(2).waitFor({ timeout: 20_000 });
     await quietWait(page, 1500);
     await poke('网络梗 · 开关', 500, click('.mm-switch', 2));

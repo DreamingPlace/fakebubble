@@ -5,7 +5,7 @@ import { loadPlaywright, startConsoleFixture } from './console-fixture-24b6.ts';
 import { realClock, throttle, turnstileRoutes } from './first-screen-48-support.ts';
 
 /**
- * Part 50 in a REAL browser: verification starts at page load (the console fixture: the REAL local server and the built player, its
+ * Checks in a REAL browser: verification starts at page load (the console fixture: the REAL local server and the built player, its
  * OFFLINE provider so nothing reaches a provider; Cloudflare's Turnstile is the real widget with its published always-pass TEST key, and
  * a route in front of the server refuses a new guest's bootstrap without a token exactly as the edge does, and puts the public site key
  * into the catalog answer as the edge does). Run under xvfb-run -a for a headed browser when a display is wanted; headless otherwise.
@@ -121,7 +121,7 @@ try {
     await page.locator('.card-slot.is-chat .send-button').click();
     await page.locator('.card-slot.is-chat .text-bubble', { hasText: '一开页面就验证' }).waitFor({ timeout: 20_000 });
     check(
-      // Part 36 NAMED EXCEPTION: a message is sent as a BUBBLE now (POST .../bubbles); it was POST .../operations.
+      // a message is sent as a BUBBLE (POST .../bubbles).
       stats.writes.some((w) => /operations|bubbles/.test(w.call) && w.sessionsBefore >= 1),
       'the message was sent, after the session',
     );

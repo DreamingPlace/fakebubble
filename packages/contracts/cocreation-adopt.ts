@@ -23,7 +23,7 @@ export type AdoptDraft =
   | { field: Exclude<AdoptField, 'dialogueExamples'>; text: string }
   | { field: 'dialogueExamples'; situation: string; player: string; reply: string[] };
 
-/** Part 47: a part of 「一天」 is adopted into 一天的安排 (`authorCanon.settings.dailyLife`), not into one of the fields above. */
+/** a part of 「一天」 is adopted into 一天的安排 (`authorCanon.settings.dailyLife`), not into one of the fields above. */
 export type AdoptTarget = AdoptField | 'dailyLife';
 
 export class CocreationAdoptError extends Error {
@@ -100,7 +100,7 @@ export const ADOPT_ERROR_TEXT: Record<string, string> = {
     '这个字段现有的结构既不是文字也不是列表，无法自动追加。请改选其他字段，或在角色工作台手动编辑。',
 };
 
-// ---- Part 55: 采纳 - one answer into its destination, written by the server --------------------------------------------------------
+// ---- 采纳 - one answer into its destination, written by the server --------------------------------------------------------
 
 /** Where an answer goes. `situation` is for 说话样本 (one of the eight), `part` for 一天的安排. */
 export type AdoptDestination = { field: AdoptTarget; situation?: string; part?: DayPart };

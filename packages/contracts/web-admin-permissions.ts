@@ -5,7 +5,7 @@ export const ADMIN_INVITE_PERMISSIONS = [
   'invites.revoke-code',
   'invites.revoke-access',
   /**
-   * 邀请与额度 (Part 22a): create batches of codes, list them and revoke codes, batches and entitlements. Editing a batch's daily
+   * 邀请与额度: create batches of codes, list them and revoke codes, batches and entitlements. Editing a batch's daily
    * amount and cap is the owner's alone and is NOT a permission.
    */
   'invites.manage',
@@ -15,44 +15,44 @@ export type InviteAdminPermission = (typeof ADMIN_INVITE_PERMISSIONS)[number];
 export const ADMIN_COCREATION_PERMISSIONS = ['cocreation.read', 'cocreation.manage'] as const;
 export type CocreationAdminPermission = (typeof ADMIN_COCREATION_PERMISSIONS)[number];
 /**
- * 运营 · 测试对话 (Part 19, needs CHAT_REVIEW_ENABLED): read whole chat transcripts under an anonymous code. Held by the owner
+ * 运营 · 测试对话 (needs CHAT_REVIEW_ENABLED): read whole chat transcripts under an anonymous code. Held by the owner
  * only unless it is granted explicitly: it is in no preset except 全部, which lists every item.
  */
 export const ADMIN_CONVERSATION_PERMISSIONS = ['conversations.read'] as const;
 export type ConversationAdminPermission = (typeof ADMIN_CONVERSATION_PERMISSIONS)[number];
 /**
- * 系统 · 模型与价格 (Part 21g): change which reply models are offered, to whom and at what points price. Reading the page needs
+ * 系统 · 模型与价格: change which reply models are offered, to whom and at what points price. Reading the page needs
  * no permission (any administrator); saving needs this one or the owner role.
  */
 export const ADMIN_MODEL_PERMISSIONS = ['models.manage'] as const;
 export type ModelAdminPermission = (typeof ADMIN_MODEL_PERMISSIONS)[number];
 /**
- * 系统 · 系统状态 (Part 22b): read the read-only status page (versions, switches, prices, budget, UNKNOWN, retention, metrics,
+ * 系统 · 系统状态: read the read-only status page (versions, switches, prices, budget, UNKNOWN, retention, metrics,
  * security counters). The owner always can. The owner-only buttons on that page (续期价格, 预算充值) are NOT a permission.
  */
 export const ADMIN_SYSTEM_PERMISSIONS = ['system.read'] as const;
 export type SystemAdminPermission = (typeof ADMIN_SYSTEM_PERMISSIONS)[number];
 /**
- * 玩家 · 积分发放 (Part 22b): give points to all registered players, one tier, one 玩家编号 or one exact email. Only the owner
+ * 玩家 · 积分发放: give points to all registered players, one tier, one 玩家编号 or one exact email. Only the owner
  * can give this permission (it is in no preset except 全部). 重置全部额度 is the owner's alone and is NOT a permission.
  */
 export const ADMIN_POINTS_PERMISSIONS = ['points.grant'] as const;
 export type PointsAdminPermission = (typeof ADMIN_POINTS_PERMISSIONS)[number];
 /**
- * 玩家 · 玩家统计 and 运营 · 消耗表 (Part 22c): read the daily player counts and the consumption table, and export them. The owner
+ * 玩家 · 玩家统计 and 运营 · 消耗表: read the daily player counts and the consumption table, and export them. The owner
  * always can. Only the owner can give this permission (it is in no preset except 全部).
  */
 export const ADMIN_STATS_PERMISSIONS = ['stats.read'] as const;
 export type StatsAdminPermission = (typeof ADMIN_STATS_PERMISSIONS)[number];
 /**
- * 世界设定 · cast (Part 24a): read the draft and the published versions, edit the draft (and import the legacy canon into it), and
+ * 世界设定 · cast: read the draft and the published versions, edit the draft (and import the legacy canon into it), and
  * publish or roll back. The owner always can. Only the owner can give these (they are in no preset except 全部) and the permission
  * editor has no row for them: they are granted through the 全部 preset or the API.
  */
 export const ADMIN_CAST_PERMISSIONS = ['cast.read', 'cast.edit', 'cast.publish'] as const;
 export type CastAdminPermission = (typeof ADMIN_CAST_PERMISSIONS)[number];
 /**
- * 广播 (Part 42): a character sends a text and/or voice message to every registered player. Only the owner can give this permission
+ * 广播: a character sends a text and/or voice message to every registered player. Only the owner can give this permission
  * (it is in no preset except 全部) and the permission editor has no row for it: it is granted through the 全部 preset or the API.
  */
 export const ADMIN_BROADCAST_PERMISSIONS = ['broadcast.send'] as const;
@@ -60,7 +60,7 @@ export type BroadcastAdminPermission = (typeof ADMIN_BROADCAST_PERMISSIONS)[numb
 // Read legacy scoped grants without silently migrating them. New UI grants only four categories.
 export const ADMIN_PERMISSION_LIMIT = 128;
 /**
- * Part 24f: deleting a character is the OWNER's alone. `delete` stays in this list only so that grants already stored
+ * deleting a character is the OWNER's alone. `delete` stays in this list only so that grants already stored
  * (`characters.delete:*`, `characters.delete:<id>`) still parse and are kept untouched in the database; no grant, category or
  * preset opens it (see hasCharacterPermission) and the permission editor has no row for it.
  */
@@ -267,7 +267,7 @@ export function normalizePermissions(granted: readonly AdminPermission[]): Admin
   for (const permission of granted) {
     const scoped = /^characters\.([a-z-]+):(.+)$/.exec(permission);
     if (scoped && scoped[1] === 'delete')
-      // A grant stored before Part 24f: kept as it was (and still needing read in its scope), but it opens nothing.
+      // A legacy grant: kept as it was (and still needing read in its scope), but it opens nothing.
       result.add(`characters.read:${scoped[2]}` as AdminPermission);
     else if (scoped && (ADMIN_CHARACTER_ACTIONS as readonly string[]).includes(scoped[1]!))
       for (const need of requiredItems(`characters.${scoped[1]}` as AdminPermissionItem))

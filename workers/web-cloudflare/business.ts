@@ -100,13 +100,13 @@ export interface WebBusinessEnvironment {
   MAX_AUDIO_RUNNING?: string;
   MAX_WAITING_OPERATIONS?: string;
   AUDIO_FALLBACK_WAIT_MS?: string;
-  /** Part 54: the limit of each provider call, enforced by the generation Worker (text 1000-35000, voice 1000-100000 ms). */
+  /** the limit of each provider call, enforced by the generation Worker (text 1000-35000, voice 1000-100000 ms). */
   TEXT_CALL_TIMEOUT_MS?: string;
   /** 'off' runs every stage inside the alarm invocation again (only for diagnosis; the default dispatches each stage on its own). */
   STAGE_DISPATCH?: string;
   SPEECH_CALL_TIMEOUT_MS?: string;
   /**
-   * Part 66b, optional: Cloudflare's version metadata binding (`"version_metadata": { "binding": "CF_VERSION" }`). The code version is
+   * Optional: Cloudflare's version metadata binding (`"version_metadata": { "binding": "CF_VERSION" }`). The code version is
    * the commit the package was built from (WEB_BUILD_COMMIT); this binding's id is used only for an unstamped build. The full
    * foreign-key check and the budget grant check run once per version (the first start of a new deploy), and a guest held as
    * 无法清除 is retried once by a new version. With neither, the version is 'unversioned' and the FK check ran once.
@@ -129,17 +129,17 @@ export interface WebBusinessEnvironment {
   PLAYER_EMAIL_DAILY_CAP?: string;
   /** BYOK_ENABLED ('true' turns the feature on) is the only BYOK switch. */
   BYOK_ENABLED?: string;
-  /** Part 17 switches (each off unless the string 'true'); see docs/DEPLOYMENT.md. */
+  /** switches (each off unless the string 'true'); see docs/DEPLOYMENT.md. */
   GUEST_GRACE_ENABLED?: string;
   ACCOUNT_DELETE_ENABLED?: string;
   LEGAL_PAGES_ENABLED?: string;
-  /** Part 17b: 5-reply guest trial, 10-reply signup bonus, 3 signups per IP per UTC day. Off unless 'true'. */
+  /** 5-reply guest trial, 10-reply signup bonus, 3 signups per IP per UTC day. Off unless 'true'. */
   SIGNUP_BONUS_ENABLED?: string;
   CHAT_REVIEW_ENABLED?: string;
-  /** Part 24a: freeze each character's compiled cast view into new input snapshots and carry it in the request. Off unless 'true'. */
+  /** freeze each character's compiled cast view into new input snapshots and carry it in the request. Off unless 'true'. */
   CAST_CONTEXT_ENABLED?: string;
   GUEST_ONE_CHARACTER_ENABLED?: string;
-  /** Part 21b: players choose the model that writes their replies (and pay in points). Off unless 'true'; PLAYER_TEXT_MODELS lists the models offered. */
+  /** players choose the model that writes their replies (and pay in points). Off unless 'true'; PLAYER_TEXT_MODELS lists the models offered. */
   PLAYER_MODEL_CHOICE_ENABLED?: string;
   PLAYER_TEXT_MODELS?: string;
   /** Owner alerts: off unless 'true'; then ALERT_EMAIL_TO, ADMIN_EMAIL and ADMIN_EMAIL_FROM are required. Thresholds are optional decimal strings. */
@@ -160,7 +160,7 @@ export interface WebBusinessEnvironment {
   /** The object's own namespace (already bound for the operator): each stage is started through it, in its own request context. */
   BUSINESS?: { get(id: unknown): any };
   GENERATION: WebGenerationBinding;
-  /** Part 32: this script's own `WebKdfService`, bound to itself. Absent = every password operation answers WEB_KDF_UNAVAILABLE. */
+  /** this script's own `WebKdfService`, bound to itself. Absent = every password operation answers WEB_KDF_UNAVAILABLE. */
   KDF?: WebKdfBinding;
 }
 
@@ -173,18 +173,18 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
   private readonly config: WebProviderApplicationConfig;
   private readonly setup: WebCloudSetup;
   private readonly retention: WebCloudRetention;
-  /** Part 66b: the deployed version (CF_VERSION) and the configuration digest: what the once-per-deploy checks are keyed on. */
+  /** the deployed version (CF_VERSION) and the configuration digest: what the once-per-deploy checks are keyed on. */
   private readonly codeVersion: string;
   private readonly configHash: string;
   private readonly grantHashes: Record<'deepseek' | 'fish', string>;
   private readonly budgetPolicy: WebBudgetPolicy;
   /** Validated at construction (invalid refuses to start); null while embeddings are disabled. */
   private readonly embedConfig: WebEmbedConfig | null;
-  /** Part 17: validated at construction; every switch defaults off. */
+  /** validated at construction; every switch defaults off. */
   private readonly publicConfig: WebPublicConfig;
   /** Owner alerts, null while ALERTS_ENABLED is off. */
   private alerts: WebAlerts | null = null;
-  /** Part 66: every budget RPC of this object goes through it (backoff per call, a breaker, a shared summary cache). */
+  /** every budget RPC of this object goes through it (backoff per call, a breaker, a shared summary cache). */
   private readonly budgetGuard: WebBudgetGuard;
   private human: TurnstileGate | null = null;
   private app?: WebProviderApplication | undefined;
@@ -281,8 +281,8 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       this.clock,
       this.publicConfig.graceMs,
       (report) => {
-        // Part 17f: a failed purge step is visible in the tail (a fixed code, nothing else) and counts for the owner alerts.
-        // Part 17g: and says where it broke (phase, statement group, error class, message shape, file:line) - still no value.
+        // a failed purge step is visible in the tail (a fixed code, nothing else) and counts for the owner alerts.
+        // and says where it broke (phase, statement group, error class, message shape, file:line) - still no value.
         console.error(JSON.stringify(report));
         if (this.alerts) this.context.waitUntil(this.alerts.recordError().catch(() => {}));
         // The alarm resumes it; make sure one is armed soon even when the deployment is otherwise idle.
@@ -295,7 +295,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
         );
       },
       durableRetentionMemory(this.context.storage as unknown as Parameters<typeof durableRetentionMemory>[0]),
-      // Part 22c: the same alarm closes the D1 / D7 cohorts and prunes the active markers once per UTC day.
+      // the same alarm closes the D1 / D7 cohorts and prunes the active markers once per UTC day.
       new WebStats(this.store, Buffer.from(env.SEAL_KEY, 'base64url')),
     );
     this.retention.useCodeVersion(this.codeVersion);
@@ -410,7 +410,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
         this.systemOps(),
         true,
       );
-      // Part 66b: the FULL foreign-key check, once per deploy (recorded; see web-cost66b-schema.ts). A deploy whose check found a
+      // the FULL foreign-key check, once per deploy (recorded; see web-cost66b-schema.ts). A deploy whose check found a
       // violation refuses every start of that version, as every start did before; the store asserts PRAGMA foreign_keys=1 on each.
       const integrity = checkForeignKeys(this.store, this.codeVersion, this.clock.now(), 'deploy');
       if (integrity.violations > 0) {
@@ -421,7 +421,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
     return this.app;
   }
   /**
-   * Part 66b: the budget grant check (one summary RPC) once per deploy and configuration, recorded in this object's key-value
+   * the budget grant check (one summary RPC) once per deploy and configuration, recorded in this object's key-value
    * storage. Before, every start of the object made it. A configuration change is a new version and a new digest: checked again.
    */
   private async grantCheck() {
@@ -436,7 +436,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
     if (this.codeVersion !== 'unversioned') await kv.put(key, mark);
   }
   /**
-   * Part 22b: what the console's system pages may use. Reads from this object's own environment and bindings; the two actions
+   * what the console's system pages may use. Reads from this object's own environment and bindings; the two actions
    * are the SAME ones the operator runs (renew-prices) and the budget Worker's owner top-up. Booleans and names only: never a
    * key, an address or a secret.
    */
@@ -461,9 +461,9 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       retention: () => this.retention.health(),
       renewPrices: () => this.setup.renewPrices(),
       topUp: (requestId, provider, micros) => this.budgetGuard.topUp(requestId, provider, micros),
-      // Part 54: the owner's 已按账单核对 settles the shared reservation at the amount he confirmed (the local row was just settled).
+      // the owner's 已按账单核对 settles the shared reservation at the amount he confirmed (the local row was just settled).
       settleAttempt: (key) => new WebCloudBudgetClient(this.budgetGuard).settleAttempt(this.store, key),
-      // Part 66b: 系统状态's two owner actions: the full foreign-key check now, and 重试清除 of the guests held as 无法清除.
+      // 系统状态's two owner actions: the full foreign-key check now, and 重试清除 of the guests held as 无法清除.
       checkForeignKeys: () => checkForeignKeys(this.store, this.codeVersion, this.clock.now(), 'operator'),
       retryHeldPurges: async () => {
         const released = await this.retention.retryHeld();
@@ -494,7 +494,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       instanceId: this.store.instanceId,
       setup: this.setup.status(),
       budget: await this.budget(true),
-      // Part 17g: counts and a time only.
+      // counts and a time only.
       retentionHealth: await this.retention.health(),
     };
   }
@@ -563,7 +563,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           new WebCloudTextGenerator(this.env.GENERATION),
           this.budgetGuard,
         );
-        // Part 24k-1: admin speech (生成 a 成品, 预演 试听) through the same Fish transport and budget as a live reply.
+        // admin speech (生成 a 成品, 预演 试听) through the same Fish transport and budget as a live reply.
         const speech = new WebAdminSpeech(
           this.store,
           this.clock,
@@ -572,11 +572,11 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           siteVoiceModelFromEnv(this.env.FISH_VOICE_MODEL),
         );
         previews.useSpeech(speech);
-        // Part 35: the 多轮预演 judge goes through the generation Worker as well; its budget is reserved by the runner first.
+        // the 多轮预演 judge goes through the generation Worker as well; its budget is reserved by the runner first.
         previews.useRehearsalJudge(webCloudJudge(this.env.GENERATION));
         app.characterAdmin.enableSpeech(speech);
-        // Part 42: 广播's voice goes through this same admin speech path (its budget reserved first, UNKNOWN never resent).
-        // Part 30: 按反馈重录. The text call goes through the generation Worker (the only provider caller); the budget is
+        // 广播's voice goes through this same admin speech path (its budget reserved first, UNKNOWN never resent).
+        // 按反馈重录. The text call goes through the generation Worker (the only provider caller); the budget is
         // env.BUDGET, reserved before the call; the 预演 runner drives its recovery next to the speech bills.
         const direction = new WebClipDirection(
           this.store,
@@ -586,11 +586,11 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
         );
         previews.useDirection(direction);
         app.characterAdmin.enableDirection(direction);
-        // Part 39: 整理 in the co-creation inbox: the same Worker route and shared budget, its own pinned prompt.
+        // 整理 in the co-creation inbox: the same Worker route and shared budget, its own pinned prompt.
         const tidy = new WebCocreationTidy(this.store, this.clock, webCloudTidy(this.env.GENERATION), this.budgetGuard);
         previews.useTidy(tidy);
         app.cocreation.enableTidy(tidy);
-        // Part 39b: 生成 of the wording pool: the same Worker route and shared budget, its own pinned prompt.
+        // 生成 of the wording pool: the same Worker route and shared budget, its own pinned prompt.
         const wordingGen = new WebCocreationWordingGen(
           this.store,
           this.clock,
@@ -614,7 +614,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           (event) => {
             console.error(JSON.stringify(event));
             recordWorkerEvent(this.store, this.clock.now(), event);
-            // Part 66b: the guard is a safety net; when it engages, the owner hears of it (once per source per day).
+            // the guard is a safety net; when it engages, the owner hears of it (once per source per day).
             if (event.event === 'web_alarm_no_progress' && typeof event.source === 'string')
               this.context.waitUntil(
                 recordAlarmStuck(
@@ -648,7 +648,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
     }
     return this.services;
   }
-  /** Part 66: the shared budget binding, through the one guard every budget call of this object uses (backoff + breaker). */
+  /** the shared budget binding, through the one guard every budget call of this object uses (backoff + breaker). */
   private guarded(binding: unknown) {
     ensure(binding === this.env.BUDGET, 'WEB_BUDGET_BINDING_MISMATCH');
     return this.budgetGuard;
@@ -664,7 +664,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
   }
   private modelKeysAt = 0;
   /**
-   * Part 21g: the model ceiling includes "has its API key". The keys live only in the generation Worker, which answers booleans.
+   * the model ceiling includes "has its API key". The keys live only in the generation Worker, which answers booleans.
    * Refreshed at most once a minute (5 s after a failure, which fails closed: no key known = xAI/Gemini not offered).
    */
   private async refreshModelKeys() {
@@ -677,7 +677,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
     this.modelKeysAt = probed.ok ? now : now - 55_000;
   }
   /**
-   * Part 54: runs ONE parked stage in this invocation (see WebProviderExecutor.launch). The call returns at once, so the caller's
+   * runs ONE parked stage in this invocation (see WebProviderExecutor.launch). The call returns at once, so the caller's
    * connection is free again; the stage continues here, and this invocation (not the alarm's) owns its outbound connections.
    * Only a launch id the executor itself parked can start anything; any other value does nothing.
    */
@@ -723,14 +723,14 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       await this.refreshModelKeys();
       return services.execution.alarm();
     }
-    // Part 42: a scheduled broadcast fires from here too (it needs no provider), with no other request.
+    // a scheduled broadcast fires from here too (it needs no provider), with no other request.
     const broadcast = this.application().broadcast;
     try {
       await broadcast.pass();
     } catch (error) {
       console.error(JSON.stringify({ event: 'web_broadcast_pass_failed', ...safeError(error) }));
     }
-    // Part 36: a batch whose quiet period is over is closed here too (an operation is admitted; nothing else needs a provider).
+    // a batch whose quiet period is over is closed here too (an operation is admitted; nothing else needs a provider).
     const turns = this.application().turns;
     try {
       turns.pass();
@@ -790,7 +790,7 @@ interface OperatorEnvironment {
   };
 }
 /**
- * Part 32 (audit F-08): password hashing, outside the business object. Stateless on purpose: it has no storage, no secret and
+ * (audit F-08): password hashing, outside the business object. Stateless on purpose: it has no storage, no secret and
  * no binding of its own (it reads nothing from `env`), so a hash is all it can produce. The business object is bound to it as
  * KDF (a service binding to this same script) and stays the only writer. Called only through that binding: no HTTP route.
  */

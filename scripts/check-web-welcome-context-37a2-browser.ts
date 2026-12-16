@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
- * Part 37a-2 in a REAL browser, on the synthetic site of console-fixture-24b6.ts (offline provider). At 1440×900 and 1280×800:
+ * Checks in a REAL browser, on the synthetic site of console-fixture-24b6.ts (offline provider). At 1440×900 and 1280×800:
  *   - 欢迎内容: every welcome line has a 情境 box under its words, the same size and look as the words' box; its only explanation is the
  *     hover tip (no sentence on the page); 200 characters is its end;
  *   - typing a note and 保存草稿 keeps it: after a reload it is still in the line, and the saved draft holds it exactly as typed;

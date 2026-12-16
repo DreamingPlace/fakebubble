@@ -1,5 +1,5 @@
 /**
- * BYOK (Part 63): a signed-up player brings their own API key. What the server and the player page agree on.
+ * BYOK: a signed-up player brings their own API key. What the server and the player page agree on.
  *
  * A key is NEVER part of anything here that leaves the business object: a view carries the provider, the last four characters,
  * the state and the model names only.

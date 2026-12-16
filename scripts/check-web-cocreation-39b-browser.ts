@@ -5,7 +5,7 @@ import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { quietWait, watchRequests } from './console-quiet.ts';
 
 /**
- * Part 39b in a REAL browser, on the synthetic site of console-fixture-24b6.ts (nothing leaves the machine).
+ * Checks in a REAL browser, on the synthetic site of console-fixture-24b6.ts (nothing leaves the machine).
  *
  *   PLAYER  the sheet opened from 瓜瓜 at 390 (touch) and 1440 (mouse): five themes in order, each showing ONE enabled wording of the
  *           character's pool (a plain default where the pool is empty), ↻ picks again, a written theme records the question it
@@ -18,9 +18,9 @@ import { quietWait, watchRequests } from './console-quiet.ts';
  *           switched OFF), the inbox shows the theme AND the exact wording of the player's note.
  *   MOTION  under reduced motion no step animates.
  *
- * Part 47 (named exception, owner decision 2026-11-21): the first step of the relation flow is the LAST CARD of the deck, shown directly as the
- *   sentence 「瓜瓜和[X]之间有什么故事？」 (no dice card, no chip row); the deck is five themes, 一天 and the relation card (7 cards). The
- *   assertions of the removed UI are replaced by the same facts read from the sentence; every step after the card is unchanged.
+ * the first step of the relation flow is the LAST CARD of the deck, shown directly as the
+ *   sentence 「瓜瓜和[X]之间有什么故事？」 (no dice card, no chip row); the deck is five themes, 一天 and the relation card (7 cards). Read
+ *   the selected pair from the sentence.
  *
  * usage: node scripts/check-web-cocreation-39b-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
  */

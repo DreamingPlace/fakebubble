@@ -7,7 +7,7 @@ import { quietWait, watchRequests } from './console-quiet.ts';
 import { sampleCastRaw } from '../tests/web/fixtures/cast-sample.ts';
 
 /**
- * Part 39 (admin side) in a REAL browser, on the synthetic site of console-fixture-24b6.ts (nothing leaves the machine), at 1440×900 and
+ * (admin side) in a REAL browser, on the synthetic site of console-fixture-24b6.ts (nothing leaves the machine), at 1440×900 and
  * 1280×800: the co-creation inbox shows a relation note with its members in the console's order (首页顺序), a pair's two ratings and
  * reason, 「新建组合」 with a name field, then 「加入：<name>」 once the group exists; 整理 (one paid call) only fills the box; 采纳 writes the
  * STORY into the cast 草稿 (ratings grid untouched, nothing published); 不计入 drops ratings from 玩家眼中的关系; no id / email / nickname on
@@ -34,7 +34,7 @@ try {
   watchRequests(page);
   const wait = (ms = 600) => quietWait(page, ms);
   const json = async (path: string, body: unknown) => (await f.post(path, body)).json();
-  // Named exception (Part 55, owner-approved): the inbox opens on 新 and an adopted note leaves it; this check follows notes it adopted
+  // the inbox opens on 新 and an adopted note leaves it; this check follows notes it adopted
   // itself (the second width, the second note about the same two), so it reads 全部 after each load.
   const showAll = async () => {
     await page
@@ -149,7 +149,7 @@ try {
     // B: the character chips follow the console's order
     // The character chips are the 「谁」 row (.cc-who-row); the 状态 row sits above it, so the first chip row is not the characters.
     const chips: string[] = await page.locator('.cc-who-row').first().locator('.cc-filter-chip').allInnerTexts();
-    // Part 65 named exception: the 世界背景 chip (after 全部角色) is not a character; the order of the characters is still asserted.
+    // the 世界背景 chip (after 全部角色) is not a character; the order of the characters is still asserted.
     const names = chips
       .slice(1)
       .map((t) => t.replace(/\s+\d+$/, '').trim())
@@ -268,7 +268,7 @@ try {
     );
   }
 
-  // ================= the PLAYER sheet (Part 39: A, C, D, E) =================
+  // ================= the PLAYER sheet (A, C, D, E) =================
   const catalogNames: string[] = homeIds.filter((id) => nameOf.has(id)).map((id) => nameOf.get(id)!);
   const playerCtx = await f.browser.newContext({
     ignoreHTTPSErrors: true,
@@ -303,16 +303,15 @@ try {
   await view.locator('.cc-face').first().waitFor();
   await view.waitForTimeout(700);
 
-  // A: NAMED EXCEPTION (Part 65, owner's decision): the world background block left this sheet (the 世界背景 screen on the home page
-  // shows it now). The three Part 39 assertions that required the read-only block are replaced by one that it is gone; the
-  // side pane of the relation flow still shows the draft background (unchanged).
+  // A: the 世界背景 screen on the home page shows the background, not this sheet.
+  // The side pane of the relation flow shows the draft background.
   check(
     (await view.locator('.cc-world').count()) === 0,
     'player: the sheet no longer carries the world background (Part 65)',
   );
   await pshot('sheet-390');
 
-  // C (Part 47, named exception: the first step is the last card of the deck, shown directly; the dice card, the chip row and the menu
+  // C (the first step is the last card of the deck, shown directly; the dice card, the chip row and the menu
   // beside ＋ are gone): the sentence names the main character and one partner, the ＋ list holds the others in the console order.
   await view.locator('[data-card="relation"]').scrollIntoViewIfNeeded();
   await view.locator('.cc-rel-sentence').waitFor();

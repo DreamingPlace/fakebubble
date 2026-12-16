@@ -4,7 +4,7 @@ import { resolve, join } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
- * Part 31b: before/after screenshots of the player's sheets and pages (no explanatory text, removals only), at 390 and 1440.
+ * before/after screenshots of the player's sheets and pages (no explanatory text, removals only), at 390 and 1440.
  * usage: node scripts/shoot-player-pages-31b.ts <screenshot-dir> <prefix>      (prefix = before | after)
  */
 const dir = resolve(process.argv[2] ?? 'shots');

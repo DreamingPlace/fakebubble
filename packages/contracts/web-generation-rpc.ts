@@ -27,7 +27,7 @@ export type WebEmbedRPCResult =
   /** `known`: the provider rejected the call before running it (or the gate refused it): nothing was billed. */
   | { ok: false; code: string; known: boolean };
 /**
- * Part 30: ONE plain-text completion on the draft model for 按反馈重录. The Worker accepts only the pinned clip-direction system
+ * ONE plain-text completion on the draft model for 按反馈重录. The Worker accepts only the pinned clip-direction system
  * prompt (it checks the text and `systemSha256`); the business object has already reserved the budget.
  */
 export interface WebCompleteWire {
@@ -40,7 +40,7 @@ export type WebCompleteRPCResult =
   | { ok: true; value: { text: string; inputTokens: number; outputTokens: number; model: string; receipt: unknown } }
   | { ok: false; code: string };
 /**
- * Part 35: ONE plain completion on a house reviewer model for 多轮预演 (the hint writer and the verdict). The Worker runs only a system
+ * ONE plain completion on a house reviewer model for 多轮预演 (the hint writer and the verdict). The Worker runs only a system
  * prompt whose text and `systemSha256` are exactly one of the pinned judge prompts, and only a house reviewer model; the business
  * object has already reserved the budget.
  */
@@ -59,20 +59,20 @@ export interface WebGenerationSession {
     known: WebKnownDraft | null,
     meter: ProviderMeter,
     accept: (stage: AcceptedV7StageOutput) => Promise<void>,
-    /** Part 21b: absent = DeepSeek only, exactly as before. */
+    /** absent = DeepSeek only, exactly as before. */
     route?: TextRoute,
   ): Promise<TextRPCResult>;
   speech(wire: WebSpeechWire, authorize: () => Promise<void>): Promise<SpeechRPCResult>;
   embed(wire: WebEmbedWire, authorize: () => Promise<void>): Promise<WebEmbedRPCResult>;
-  /** Part 30: the clip-direction rewrite (absent on an older generation Worker: 按反馈重录 then stays off). */
+  /** the clip-direction rewrite (absent on an older generation Worker: 按反馈重录 then stays off). */
   complete?(wire: WebCompleteWire, authorize: () => Promise<void>): Promise<WebCompleteRPCResult>;
-  /** Part 35: the 多轮预演 judge (absent on an older generation Worker: a run that needs a judge then fails before anything is sent). */
+  /** the 多轮预演 judge (absent on an older generation Worker: a run that needs a judge then fails before anything is sent). */
   judge?(wire: WebJudgeWire, authorize: () => Promise<void>): Promise<WebJudgeRPCResult>;
   cancel(): Promise<void>;
   [Symbol.dispose](): void;
 }
 /**
- * Part 54: ONE call, ONE result. The business object reserves the money for every stage BEFORE the call and settles from the
+ * ONE call, ONE result. The business object reserves the money for every stage BEFORE the call and settles from the
  * result AFTER it; generation never calls back into the business object while a reply is being made.
  *
  * Job: plain data only (no functions, no stubs). `stages` are the limits the business object reserved against; generation
@@ -96,7 +96,7 @@ export interface WebTextJob {
   /** A limit for each provider call, below the stage lease and the RPC limit. Generation clamps it to 1..60 000. */
   callTimeoutMs: number;
   /**
-   * Part 63: a BYOK reply. The player's own key for THIS call (opened by the business object for it, never stored by
+   * a BYOK reply. The player's own key for THIS call (opened by the business object for it, never stored by
    * generation, never logged). With it, every stage runs on that provider and key and `route` names only that provider.
    */
   byok?: { provider: string; key: string };
@@ -131,7 +131,7 @@ export interface WebEmbedJob {
   wire: WebEmbedWire;
 }
 export interface WebGenerationBinding {
-  /** Part 54: the reply path. Absent on an older generation Worker: the reply then fails before anything is sent. */
+  /** the reply path. Absent on an older generation Worker: the reply then fails before anything is sent. */
   runText?(job: WebTextJob): Promise<WebTextRun>;
   runSpeech?(job: WebSpeechJob): Promise<SpeechRPCResult>;
   runEmbed?(job: WebEmbedJob): Promise<WebEmbedRPCResult>;
@@ -139,7 +139,7 @@ export interface WebGenerationBinding {
   listByok?(job: { provider: string; key: string }): Promise<WebByokListResult>;
   open(): Promise<WebGenerationSession>;
   /**
-   * Part 21g: which optional text-provider keys the generation Worker holds (booleans only, never a key). The business object
+   * which optional text-provider keys the generation Worker holds (booleans only, never a key). The business object
    * uses it as part of the model ceiling and for the 未配置 state on the admin page. Absent on an older generation Worker.
    */
   modelKeys?(): Promise<{

@@ -8,7 +8,7 @@ import { templateFile } from '../tests/web/fixtures/profile-template.ts';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
- * Part 24j: 导入角色资料 in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts. At 1440×900 and again at
+ * 导入角色资料 in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts. At 1440×900 and again at
  * 1280×800 it drives the real page: choose three files (one new character, one existing, one 将绑定代码) -> preview (writes nothing)
  * -> a file with blocking errors -> confirm -> reload; then the 角色代码 field and the checklist on 身份与展示, the Fish id prefilled on
  * 声音, a refused code, and a dismissal that survives a reload. It also checks that the same files again read 没有变化, and that
@@ -118,7 +118,7 @@ try {
           角色代码: 'BAD1',
           人设名称: '错误示例',
           生日: '2001-02-30',
-          // Part 24l (named exception): 26 units, one over the new alias cap of 25 (was a 17-unit item over 16).
+          // 26 units, one over the alias cap of 25.
           自称: `「${'字'.repeat(26)}」`,
           角色主色: '「#111111 一（主）」「#222222 二（主）」',
         }),
@@ -132,7 +132,7 @@ try {
     if (message.type() === 'error') errors.push(`console: ${message.text()}`);
   });
   const wait = (ms = 500) => page.waitForTimeout(ms);
-  // Named exception (Part 24b-7): 导入角色资料 is an inline panel under the title row, not a drawer; same steps, requests and results.
+  // 导入角色资料 is an inline panel under the title row, not a drawer; same steps, requests and results.
   // The result now stays in the panel, so a panel that is left open is closed with its own 关闭 (it used to close itself).
   const drawer = '.pi-panel';
   const open = async (hash = '#/characters') => {
@@ -193,7 +193,7 @@ try {
       `${w}: the three modes are named`,
     );
     check(
-      // Part 24k-2 (named exception): the second welcome line is a line now, not a checklist item.
+      // The second welcome line is plain text, not a checklist item.
       !text.includes('欢迎词 第 2 条 等 24k 多欢迎词') && text.includes('颜色 雾蓝 没有色值'),
       `${w}: the checklist is in the preview`,
     );
@@ -284,8 +284,7 @@ try {
     // ---- 声音: the Fish id is prefilled ------------------------------------------------------------------------------
     await page.locator('.wb-tab', { hasText: '声音' }).first().click();
     await wait(500);
-    // Part 29 B (named exception): the one voice field is 「Fish 音色 ID」 (it was 「已有 Fish 音色 referenceId」 on the materials fold).
-    // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): the voice field is 「音色编号」, it was 「Fish 音色 ID」.
+    // the voice field is 「音色编号」.
     const reference = page.locator('label', { hasText: '音色编号' }).locator('input').first();
     check(
       (await reference.inputValue()) === `fish_ref_new${pass}`,

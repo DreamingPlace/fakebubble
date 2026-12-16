@@ -3,7 +3,7 @@ import type { startConsoleFixture } from './console-fixture-24b6.ts';
 import { characterProfileHash } from '../apps/server/characters/web-character-catalog.ts';
 
 /**
- * Part 24b-6b: what the console fixes of this part guard, in a REAL browser, on the synthetic site of console-fixture-24b6.ts, at the
+ * what the console fixes of this part guard, in a REAL browser, on the synthetic site of console-fixture-24b6.ts, at the
  * three window sizes the owner looks at (1280×800, 1440×900, 1920×1080). `check()` collects a problem; nothing stops at the first.
  *   1. 共创收件箱 加入草稿 goes INTO the draft's text (mid-text caret, no new box, the note saved once);
  *   2. 角色工作台: every field of a kind measures the same on every tab; 经历 shows a text box for a character with none;
@@ -218,7 +218,7 @@ export async function run24b6bChecks(ctx: Ctx) {
             'input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=color]):not([type=file]):not([type=range]):not(.cn-chip-input):not(.si), select',
           ),
         ].filter(vis);
-        // Named exception (Part 24b-7b field rules; it replaces Part 27's "a welcome line is a 2-row box"): a one-sentence box
+        // a one-sentence box
         // (data-grow="one": 欢迎词, 一句话描述, a list item, 情境 / 玩家说 / 他回) starts at ONE line and grows as its text wraps, so it is not
         // held to the four-line minimum of the paragraph boxes (data-grow="para"), which are still checked; the one-line rule is asserted below.
         const areas = [...card.querySelectorAll('textarea:not([data-grow="one"])')].filter(vis);
@@ -306,7 +306,7 @@ export async function run24b6bChecks(ctx: Ctx) {
     const top = maxV();
     const total = versionsOf();
     check(rows === 5, `版本历史 ${at}: ${rows} rows for ${total} versions (5 wanted)`);
-    // Named exception (Part 24b-6c): the explanatory line under the list is gone. The count (共 N 个) is the visible text and the
+    // The count (共 N 个) is the visible text and the
     // "only the latest 5, the older ones are kept" sentence is its hover tip.
     check(
       (await page.locator('.vh .vh-more').innerText()).replace(/\s+/g, '') === `共${total}个`,
@@ -318,7 +318,7 @@ export async function run24b6bChecks(ctx: Ctx) {
     );
     const firstText = (await page.locator('.vh .ot-row').first().innerText()).replace(/\s+/g, ' ');
     check(
-      new RegExp(`^v${top} 当前`).test(firstText), // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「现行」
+      new RegExp(`^v${top} 当前`).test(firstText),
       `版本历史 ${at}: the first row is not the live v${top}: ${firstText}`,
     );
     await noSideways(`版本历史 ${at}`);
@@ -391,7 +391,7 @@ export async function run24b6bChecks(ctx: Ctx) {
     );
     const live = (await page.locator('.vh .ot-row').first().innerText()).replace(/\s+/g, ' ');
     check(
-      new RegExp(`^v${maxV()} 当前.*恢复自 v${top - 1}`).test(live), // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「现行」
+      new RegExp(`^v${maxV()} 当前.*恢复自 v${top - 1}`).test(live),
       `版本历史 ${at}: the live row after a restore reads "${live}"`,
     );
     check(
@@ -487,9 +487,9 @@ export async function run24b6bChecks(ctx: Ctx) {
     const castRows = await page.locator('.cs-versions .ot-row').count();
     check(castRows === 5, `整页版本 ${at}: ${castRows} rows (5 wanted of the published versions)`);
     const castFirst = (await page.locator('.cs-versions .ot-row').first().innerText()).replace(/\s+/g, ' ');
-    check(/当前/.test(castFirst), `整页版本 ${at}: the live version is not marked: ${castFirst}`); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「现行」
+    check(/当前/.test(castFirst), `整页版本 ${at}: the live version is not marked: ${castFirst}`);
     check(!/回滚/.test(await page.locator('body').innerText()), `关系与故事 ${at}: the word 回滚 is still on the page`);
-    // Part 59 (named exception): the version list sits in the 「版本」 panel, opened first.
+    // the version list sits in the 「版本」 panel, opened first.
     if (await page.locator('.cs-versions-pop[hidden]').count()) await page.locator('.cs-versions-btn').click();
     await page.locator('.cs-versions').scrollIntoViewIfNeeded();
     await page.locator('.cs-versions .ot-row').nth(2).click();
@@ -530,7 +530,7 @@ export async function run24b6bChecks(ctx: Ctx) {
     );
     const castLive = (await page.locator('.cs-versions .ot-row').first().innerText()).replace(/\s+/g, ' ');
     check(
-      new RegExp(`^v${castBefore + 1} 当前.*恢复自 v${target}`).test(castLive), // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「现行」
+      new RegExp(`^v${castBefore + 1} 当前.*恢复自 v${target}`).test(castLive),
       `整页版本 ${at}: the live row reads "${castLive}"`,
     );
     await shot(`24b6b-cast-restored-${width}`);
@@ -675,13 +675,13 @@ export async function run24b6bChecks(ctx: Ctx) {
       );
       check(landed.tableVisible, `总览 → 系统状态 ${at}: the failure table is not fully in view`);
       check(landed.rows === 2, `总览 → 系统状态 ${at}: the failure table has ${landed.rows} rows`);
-      // Part 66b (named exception): the sentence changed with the behaviour (no daily retry for ever; 无法清除 + 重试清除).
+      // A failed deletion offers a manual retry (无法清除 + 重试清除), not indefinite daily retries.
       check(
         landed.note ===
           '网络类失败会自动重试几次；仍失败或数据本身无法清除的列为“无法清除”，不再自动重试。把这张表交给开发，修复后点“重试清除”。',
         `总览 → 系统状态 ${at}: the note under the table is "${landed.note}"`,
       );
-      // Part 66b (named exception): the owner asked for two actions here, 完整性检查 (#system-integrity-check) and, only while
+      // the owner asked for two actions here, 完整性检查 (#system-integrity-check) and, only while
       // guests are held as 无法清除, 重试清除 (#system-retry-purge). Any OTHER button (a per-row retry) is still a failure.
       check(
         !/重试\s*按钮/.test(landed.text) &&

@@ -7,7 +7,7 @@ import { decodePng } from './png-pixels.ts';
 import { PROFILES, TIMING_SCRIPT, realClock, throttle, turnstileRoutes } from './first-screen-48-support.ts';
 
 /**
- * Part 48 in REAL browsers: the first screen without a session (the console fixture: the REAL local server and the built player; its
+ * Checks in REAL browsers: the first screen without a session (the console fixture: the REAL local server and the built player; its
  * OFFLINE provider, so no provider call is made by anything here). Turnstile is Cloudflare's own, with its published TEST site key
  * (always passes; no secret anywhere): a route in front of the server refuses a new guest's bootstrap without a token exactly as the edge
  * does, and the page solves the real widget.
@@ -375,7 +375,7 @@ try {
 
     // 重试 with Turnstile back: it passes, the sheet goes by itself, the chat opens by itself, a message sends
     await ctx.unroute('https://challenges.cloudflare.com/**');
-    // (Part 46) no history entry may be pushed while the chat is still waiting for the session: the sheet is not a layer, and the chat
+    // No history entry may be pushed while the chat is still waiting for the session: the sheet is not a layer, and the chat
     // is not open yet
     check(
       (await page.evaluate(() => history.length)) === historyBefore,
@@ -400,7 +400,7 @@ try {
       'every write came after the session',
     );
     check(
-      // Part 36 NAMED EXCEPTION: a message is sent as a BUBBLE now (POST .../bubbles); it was POST .../operations.
+      // a message is sent as a BUBBLE (POST .../bubbles).
       stats.writes.some((w) => /operations|bubbles/.test(w.call)),
       'the message was sent',
     );

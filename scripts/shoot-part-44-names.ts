@@ -2,7 +2,7 @@ import { loadPlaywright, startConsoleFixture } from './console-fixture-24b6.ts';
 import { CARD_IDS, TEST_NAMES, measureNames, nameEnvironments, openNamedHome, shootFront } from './part-44-names.ts';
 
 /**
- * Part 44: one screenshot of every test nickname on the front home card, per environment (Android emulation 412×915 @3.5, desktop, iOS
+ * one screenshot of every test nickname on the front home card, per environment (Android emulation 412×915 @3.5, desktop, iOS
  * WebKit where the browser exists), and what each name measures. Used for the before / after board of the owner's review.
  *
  * usage: node scripts/shoot-part-44-names.ts <screenshot-dir>   (run `pnpm web:player:build` first)

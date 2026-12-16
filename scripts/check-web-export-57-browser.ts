@@ -8,7 +8,7 @@ import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { reviewCodeFor } from '../apps/server/review/web-chat-review.ts';
 
 /**
- * Part 57 in a REAL browser (Chromium), on the synthetic site of console-fixture-24b6.ts: the one 导出 button of each page (top right of
+ * Checks in a REAL browser (Chromium), on the synthetic site of console-fixture-24b6.ts: the one 导出 button of each page (top right of
  * its title row), the dialog it opens (格式, 内容, 范围, the page's filters), the files the browser saves (a CSV with a BOM, a .xlsx that
  * is a real zip with its sheets) and what a delegated 测试对话 reader does NOT see. 测试对话 carries 50,010 messages so the split into
  * two files of at most 50,000 rows is seen end to end. Every saved file is scanned: no id, email, nickname, IP hash or token.

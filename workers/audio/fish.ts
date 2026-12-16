@@ -59,12 +59,12 @@ const dramaSoundTags = { small_laugh: '[small laugh]', shaky_breath: '[shaky bre
   string
 >;
 /**
- * Part 30: the direction markup a feedback take may carry inside its sentence: `[direction]` groups (as the live path writes
+ * the direction markup a feedback take may carry inside its sentence: `[direction]` groups (as the live path writes
  * before words) and one `<whisper>…</whisper>` pair. Returns the plain text, or null when anything else is present (a stray
  * bracket, another tag, an empty or over-long direction). A direction may be followed by one space, which goes with it.
  */
 /**
- * Part 37a-2: directions that ask for shouting distort Drama 3's audio, and excitement in a chat stays conversational. A [direction]
+ * directions that ask for shouting distort Drama 3's audio, and excitement in a chat stays conversational. A [direction]
  * group that contains any of these words (the English ones in any letter case, so shouting / Screaming are caught too) is dropped
  * before Fish; the words around it stay. The same list is used when a v8 reply is read and again right before the speech request.
  */

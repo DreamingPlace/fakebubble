@@ -1,14 +1,14 @@
 import { PLAYER_MODEL_IDS, isPlayerModelId, type PlayerModelId } from './player-models.ts';
 
 /**
- * Owner-controlled reply models and prices (Part 21g, migration 124). The numbers here are only the DEFAULTS the migration
+ * Owner-controlled reply models and prices (migration 124). The numbers here are only the DEFAULTS the migration
  * writes and the limits the server enforces; the live values are the rows of web_model_settings / web_model_voice, changed on
  * the admin page 系统 → 模型与价格 with no deploy.
  */
 
 /**
  * Who a player is for model purposes. ONE function resolves it (`playerTier` in apps/server/admission/web-model-settings.ts),
- * so Part 22 can split `invited` into unlimited / daily-refill in one place.
+ * so we can split `invited` into unlimited / daily-refill in one place.
  *  - guest:      a trial guest (no signup bonus)
  *  - registered: a signed-up player with points (a guest holding the signup bonus)
  *  - invited:    an active entitlement, or an account

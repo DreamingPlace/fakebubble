@@ -19,7 +19,7 @@ import { syntheticSelection } from '../tests/web/fixtures/provider-selection.ts'
 import { acceptedAuditEnvelope, draftEnvelope, toolEnvelope } from '../tests/text-fixtures.ts';
 
 /**
- * Part 26b in a REAL browser (Chromium) on a real migrated provider-local instance: the review-model switch on 模型与价格 (switch,
+ * Checks in a REAL browser (Chromium) on a real migrated provider-local instance: the review-model switch on 模型与价格 (switch,
  * the one confirmation, the change in 最近修改, a refusal for an administrator without models.manage) and the 审核对比 section of
  * 预演 (the paid-call confirmation with its cost, the queue, the summary table, a case side by side with its diff, marking, the
  * plain-text export). The provider is an OFFLINE stand-in with scripted, deliberately uneven answers: nothing here says anything
@@ -320,7 +320,7 @@ try {
   await seg(FLASH).click();
   await page.locator('.models-review .ic[data-state="open"]').waitFor();
   const barText = ((await page.locator('.models-review .ic').innerText()) as string).replace(/\s+/g, ' ');
-  // Part 27 (named exception): the confirmation is one short line; it still names both models and what the switch affects.
+  // the confirmation is one short line; it still names both models and what the switch affects.
   assert.match(barText, /V4 Pro 切换为 V4\.1 Flash.*只影响此后发送的消息/);
   assert.equal(live(), PRO, 'nothing changes before the confirmation');
   await snap(page, '02-switch-confirm', page.locator('main'));
@@ -400,7 +400,7 @@ try {
   await cmp.setViewportSize({ width: 1440, height: 1500 });
   const section = cmp.locator('.pw-review-section');
   await section.locator('summary').click();
-  // Named exception (Part 24b-6c): the paid-call confirmation is ON the button (no checkbox, no estimate paragraph): the label says what it
+  // the paid-call confirmation is ON the button (no checkbox, no estimate paragraph): the label says what it
   // does and costs, the first click asks again (amber), only the second starts. The cost breakdown is the button's hover text.
   const start = section.locator('[data-pw-send="review-compare"]');
   await start.waitFor();
@@ -445,9 +445,9 @@ try {
   await snap(cmp, '07-summary');
 
   // a case side by side
-  // Named exception (Part 24b-6c): a case opens BELOW its row (it was a drawer).
+  // a case opens BELOW its row.
   await section.locator('.rc-cases .ot-row', { hasText: '亲密关系里，称呼' }).click();
-  // Part 27: the OPEN case's detail only. A case that was just closed keeps its content for the length of its collapse, so a bare
+  // the OPEN case's detail only. A case that was just closed keeps its content for the length of its collapse, so a bare
   // `.rc-detail` can match two elements (the strict-mode violation).
   const drawer = cmp.locator('.rc-cases .ot-panel[data-state="open"] .rc-detail');
   assert.equal(await cmp.locator('.admin-drawer:not([hidden])').count(), 0, 'no drawer in 预演');

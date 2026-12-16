@@ -7,7 +7,7 @@ import { templateFile } from '../tests/web/fixtures/profile-template.ts';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
- * Part 24b-7 (offline provider only; nothing reaches a provider): the newer admin pieces in the V3 console, in a REAL browser at
+ * (offline provider only; nothing reaches a provider): the newer admin pieces in the V3 console, in a REAL browser at
  * 1280, 1440 and 1920. 导入角色资料 is an inline panel (no drawer) with three steps; 草稿记录 shows a mark per administrator and
  * 恢复到这一稿 saves a draft revision without publishing; an opened 整页版本 row shows its content and its difference from live;
  * 预演's opened result has no id, and its run header is two controls (checkbox, open/close button); nothing scrolls sideways and
@@ -245,7 +245,7 @@ try {
     // =================== 关系与故事: an opened version shows its content and its difference from live ===================
     await page.goto(`${f.origin}/?mode=provider-admin#/cast`);
     await page.reload();
-    // Part 59 (named exception): the version list sits in the 「版本」 panel, opened first.
+    // the version list sits in the 「版本」 panel, opened first.
     await page.locator('.cs-versions-btn').click();
     await page.locator('.cs-versions .ot-item').first().waitFor({ timeout: 20_000 });
     await wait(900);

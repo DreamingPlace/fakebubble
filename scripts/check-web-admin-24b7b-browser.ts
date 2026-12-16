@@ -5,7 +5,7 @@ import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { importLongContent } from './console-long-content-24b7b.ts';
 
 /**
- * Part 24b-7b (offline provider only; nothing reaches a provider): the console on REAL-shaped content, in a real browser at 1280, 1440 and
+ * (offline provider only; nothing reaches a provider): the console on REAL-shaped content, in a real browser at 1280, 1440 and
  * 1920. Three characters filled through the 24j import (the repository's example and two long variants: 说话风格 items of 40–80 characters
  * with 「」, eight 欢迎词 lines some past 150 characters, long aliases, multi-paragraph 经历, empty 对话风格 / 对话样例).
  *   A  every field fits what it holds: nothing cut (scrollWidth ≤ clientWidth, scrollHeight ≤ clientHeight), one-sentence boxes one line
@@ -291,7 +291,7 @@ try {
       Number(selected.weight) > Number(hovered.weight),
       `${w}: the selected tab is bolder (${selected.weight} vs ${hovered.weight})`,
     );
-    // Named exception (Part 24b-7f round 3): the rail is 64 px at rest and a group's label has no room there; it opens (with the three
+    // the rail is 64 px at rest and a group's label has no room there; it opens (with the three
     // tools) when the rail expands, so the headings are read with the pointer on the rail.
     await page.locator('.wb-roster').hover();
     await page.waitForTimeout(600);
@@ -469,7 +469,7 @@ try {
 
       // the rail: headings readable, never under the open character's row
       await open(`characters/${people.lqy}`);
-      // Named exception (Part 24b-7f round 3): a group's label opens with the 64 px rail, so the headings are read with the pointer on it.
+      // a group's label opens with the 64 px rail, so the headings are read with the pointer on it.
       await page.locator('.wb-roster').hover();
       await page.waitForTimeout(600);
       const rail = (await page.evaluate(`(() => {
@@ -585,20 +585,20 @@ try {
         await discard.click();
         await wait(500);
       }
-      // 声音: one Fish ID field and 语速 (Part 29)
+      // 声音: one Fish ID field and 语速
       await tab('声音').click();
       await wait(400);
       const voiceLabels = await page.$$eval('.wb-card-body label > span:first-child', (n: Element[]) =>
         n.filter((x) => x.getBoundingClientRect().width > 0).map((x) => x.textContent),
       );
       check(
-        // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): the voice field is 「音色编号」, it was 「Fish 音色 ID」.
+        // the voice field is 「音色编号」.
         voiceLabels.includes('音色编号') && voiceLabels.includes('语速') && !voiceLabels.includes('音色档案 ID'),
-        // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): the voice field is 「音色编号」, it was 「Fish 音色 ID」.
+        // the voice field is 「音色编号」.
         `${w}: 声音 has the one 音色编号 field and 语速 (${voiceLabels.join('|')})`,
       );
       const fishWidth = await page
-        // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): the voice field is 「音色编号」, it was 「Fish 音色 ID」.
+        // the voice field is 「音色编号」.
         .locator('label:has(> span:text-is("音色编号")) input')
         .evaluate((n: HTMLElement) => Math.round(n.getBoundingClientRect().width));
       check(fishWidth < 560, `${w}: the Fish ID is a short field (${fishWidth}px)`);
@@ -616,7 +616,7 @@ try {
         0,
       `${w}: no separate 按角色 / 按模型 cards`,
     );
-    // Named exception (Part 24b-7d): the 统计表 has no switch of its own; the page's 分组 switch (全部 / 按角色 / 按模型) drives it (按天 is 全部).
+    // the 统计表 has no switch of its own; the page's 分组 switch (全部 / 按角色 / 按模型) drives it (按天 is 全部).
     const seg = (label: string) =>
       page.locator(`#admin-overview [aria-label="分组"] button:text-is("${label === '按天' ? '全部' : label}")`);
     const rowsOf = async (selector: string) =>
@@ -635,11 +635,11 @@ try {
       `${w}: 按角色 has a row per character and 合计 (${chars.length} / ${wantChars.length})`,
     );
     check(
-      wantChars.every((c) => chars.some((r) => r[0] === c.name && Number(r[1]!.replace(/,/g, '')) === c.published)), // Named exception (Part 24b-7d round 2): counts carry thousands separators now, so the commas are removed before Number().
+      wantChars.every((c) => chars.some((r) => r[0] === c.name && Number(r[1]!.replace(/,/g, '')) === c.published)), // counts carry thousands separators, so the commas are removed before Number().
       `${w}: 按角色 shows each character's 成功 as the old card did`,
     );
     check(
-      Number(chars.at(-1)![1]!.replace(/,/g, '')) === wantChars.reduce((n, c) => n + c.published, 0), // Named exception (Part 24b-7d round 2): counts carry thousands separators now, so the commas are removed before Number().
+      Number(chars.at(-1)![1]!.replace(/,/g, '')) === wantChars.reduce((n, c) => n + c.published, 0), // counts carry thousands separators, so the commas are removed before Number().
       `${w}: 按角色 合计 is the sum of the old card's values`,
     );
     await shot('overview-by-character');
@@ -652,7 +652,7 @@ try {
       `${w}: 按模型 has a row per model and 合计 (${models.length} / ${wantModels.length})`,
     );
     check(
-      Number(models.at(-1)![1]!.replace(/,/g, '')) === wantModels.reduce((n, m) => n + m.published, 0), // Named exception (Part 24b-7d round 2): counts carry thousands separators now, so the commas are removed before Number().
+      Number(models.at(-1)![1]!.replace(/,/g, '')) === wantModels.reduce((n, m) => n + m.published, 0), // counts carry thousands separators, so the commas are removed before Number().
       `${w}: 按模型 合计 is the sum of the old card's values`,
     );
     await shot('overview-by-model');
@@ -661,7 +661,7 @@ try {
     await wait(200);
     const sorted = await rowsOf('.ov-by:not([hidden])');
     check(sorted.at(-1)![0] === '合计', `${w}: a sorted table keeps 合计 last`);
-    const values = sorted.slice(0, -1).map((r) => Number(r[1]!.replace(/,/g, ''))); // Named exception (Part 24b-7d round 2): counts carry thousands separators now, so the commas are removed before Number().
+    const values = sorted.slice(0, -1).map((r) => Number(r[1]!.replace(/,/g, ''))); // counts carry thousands separators, so the commas are removed before Number().
     check(
       values.every((v, i) => i === 0 || values[i - 1]! <= v),
       `${w}: the 成功 column sorts`,

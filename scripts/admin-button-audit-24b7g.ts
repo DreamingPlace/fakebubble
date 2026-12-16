@@ -1,10 +1,10 @@
 /**
- * Part 24b-7f round 3: the BUTTON TEXT audit, a string for page.evaluate (no build step). On every admin page, open state and workbench tab:
+ * the BUTTON TEXT audit, a string for page.evaluate (no build step). On every admin page, open state and workbench tab:
  *   clip   a button's text is cut off (scrollWidth > clientWidth), or its text lies outside the button's own box
  *   wrap   a button's label is on more than one line
  * Exempt (named, each with its reason): the whole-card hit areas whose text is a card, not a label (docs/ADMIN_LAYOUT.md §1: .cs-card-open,
  * .cc-row-open, .cc-card-open, .cn-add-card, .cs-cell, .cs-head, .cs-star-hit, .ot-row); the role rail (.wb-roster, its names are shown
- * when it expands, by design); the 声音 tab (Part 30, .vc-materials); and what sits inside Part 44's inner scroller (.rh-scroll). The
+ * when it expands, by design); the 声音 tab (.vc-materials); and what sits inside the inner scroller (.rh-scroll). The
  * script pickers of 多轮预演 (.rh-pick) are a name and a count on one line by design and are measured like any button.
  */
 export const BUTTON_TEXT_SOURCE = `(() => {

@@ -5,7 +5,7 @@ import { loadPlaywright, startConsoleFixture } from './console-fixture-24b6.ts';
 import { quietWait } from './console-quiet.ts';
 
 /**
- * Part 60 in a REAL browser (the synthetic site of console-fixture-24b6.ts, OFFLINE provider): the admin console never freezes.
+ * Checks in a REAL browser (the synthetic site of console-fixture-24b6.ts, OFFLINE provider): the admin console never freezes.
  *
  *  1  The 共创收件箱 load is stalled (the request never answers). The nav stays clickable and its cursor is not "not-allowed", no
  *     control of the page is disabled, another page opens at once, and when the stalled page is opened again and 20 s pass the

@@ -7,7 +7,7 @@ import { quietWait, watchRequests } from './console-quiet.ts';
 import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } from './rehearsal-picker-ui.ts';
 
 /**
- * Part 37a-3 in a REAL browser, on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider and judge. At 1440×900
+ * Checks in a REAL browser, on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider and judge. At 1440×900
  * and 1280×800, 多轮预演 with DeepSeek·旧 next to DeepSeek·新:
  *   - 评估说话方式 is off at first (the button names 32 calls); pressing it adds one judge call per column (34) and the start says so;
  *   - when the run is done the counts table has 说了自己的事 / 主动起话题 / 情绪起伏 as `n / 8`, and 以问句结尾 with its target;
@@ -140,7 +140,7 @@ try {
       tableOverflow: Math.max(
         0,
         ...Array.from(document.querySelectorAll('.rh-counts')).map(
-          // Part 44 (named exception, owner decision): inside `.rh-scroll` the table is meant to be wider than the panel and scrolls there
+          // inside `.rh-scroll` the table is meant to be wider than the panel and scrolls there
           (t) =>
             t.parentElement?.classList.contains('rh-scroll') ? 0 : t.scrollWidth - (t.parentElement?.clientWidth ?? 0),
         ),
