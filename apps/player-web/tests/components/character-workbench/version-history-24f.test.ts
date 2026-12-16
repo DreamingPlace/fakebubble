@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { originText, versionHistory, type HistoryHost } from '../../../src/features/admin/history/version-history.ts';
@@ -9,7 +9,7 @@ import type { CharacterProfile, VersionSnapshot } from '../../../src/services/ch
 import type { FakeElement } from '../fake-dom.ts';
 import { flush, installFakeDom } from '../fake-dom.ts';
 
-/** 版本历史 (Part 24f) on the fake DOM: what is listed, who sees 恢复此版本, the one confirm, the exact request. */
+/** 版本历史 on the fake DOM: what is listed, who sees 恢复此版本, the one confirm, the exact request. */
 const el = (node: unknown) => node as FakeElement;
 const AT = Date.parse('2026-10-24T09:30:00Z');
 const rows: VersionRow[] = [
@@ -89,7 +89,7 @@ function fixture(t: { after(fn: () => void): void }, owner: boolean, extra: Part
   const view = versionHistory(root as unknown as HTMLElement, host);
   return { doc, root, view, log };
 }
-// Named exception (Part 24b-6b): the list is the console's open-below table (.ot-row), not a <table>; a row opens its detail below it.
+// the list is the console's open-below table (.ot-row), not a <table>; a row opens its detail below it.
 const bodyRows = (root: unknown) => el(root).querySelectorAll('.vh .ot-row');
 const openRow = async (root: unknown, index: number) => {
   bodyRows(root)[index]!.click();
@@ -108,7 +108,7 @@ test('the list shows every version newest first: number, UTC time, role, origin,
   const lines = bodyRows(f.root).map((tr) => tr.textContent);
   assert.equal(lines.length, 3);
   assert.equal(el(f.root).querySelector('.vh-more')!.hidden, true, 'three versions: nothing was cut off');
-  assert.match(lines[0]!, /v3当前2026-10-24 09:30 UTC主管理员恢复自 v1改动：人设/); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「v3现行」
+  assert.match(lines[0]!, /v3当前2026-10-24 09:30 UTC主管理员恢复自 v1改动：人设/);
   assert.match(lines[1]!, /v22026-10-23 09:30 UTC管理员仅改主色只改了主色/);
   assert.match(lines[2]!, /v1无记录系统导入发布初始版本/);
   assert.equal(originText({ kind: 'publish' }), '发布');
@@ -145,7 +145,7 @@ test('a snapshot is read only, with the 人设 / 网页展示 / 完整模板 gro
   const f = fixture(t, true);
   await f.view.load('jojo');
   await openRow(f.root, 1);
-  // Named exception (Part 24b-6b): the snapshot opens BELOW its row (V3), not in a side drawer; the checks on its content are unchanged.
+  // the snapshot opens BELOW its row (V3), not in a side drawer; the checks on its content are unchanged.
   const drawer = detailOf(f.root, 2);
   assert.equal(drawer.getAttribute('data-state'), 'open');
   assert.equal(
@@ -162,7 +162,7 @@ test('a snapshot is read only, with the 人设 / 网页展示 / 完整模板 gro
   assert.ok(!/[{}]|"displayName"|"template"/.test(drawer.textContent), 'readable fields, never raw JSON');
   assert.match(drawer.textContent, /网页展示名：|网页展示名/);
   assert.match(drawer.textContent, /设定生日/);
-  assert.match(drawer.textContent, /与正式版本的差异/); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「与现行版本的差异」
+  assert.match(drawer.textContent, /与正式版本的差异/);
   const groups = readableGroups(profile('甲'), {
     ...profile('甲'),
     template: { ...profile('甲').template, version: 9 },
@@ -178,7 +178,7 @@ test('restore asks once IN THE ROW, in the words of the spec, then sends one req
   const f = fixture(t, true);
   await f.view.load('jojo');
   await ask(f.root, 2);
-  // Named exception (Part 24b-6b): the question is the row's own inline confirm (no dialog element); 确认恢复 is that row's solid button.
+  // the question is the row's own inline confirm (no dialog element); 确认恢复 is that row's solid button.
   const row = el(f.root).querySelector('[data-key="2"]')!;
   const confirm = row.querySelector('.vh-confirm')!;
   assert.equal(confirm.querySelector('.vh-confirm-text')!.textContent, '以 v4 重新发布 v2 的内容');
@@ -221,7 +221,7 @@ test('a character with 7 versions lists only the latest 5, newest first, and say
   await f.view.load('jojo');
   const lines = bodyRows(f.root).map((tr) => tr.textContent);
   assert.equal(lines.length, 5);
-  assert.match(lines[0]!, /^v7当前/); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「v7现行」
+  assert.match(lines[0]!, /^v7当前/);
   assert.match(lines[4]!, /^v3/);
   assert.ok(!lines.some((line) => /^v[12]/.test(line)), 'v1 and v2 are not listed');
   assert.match(el(f.root).querySelector('.vh-more')!.textContent, /只列出最近 5 个版本，共 7 个/);
@@ -256,7 +256,7 @@ test('an uncertain failure keeps the request id, so the same click asks the same
     },
   });
   await f.view.load('jojo');
-  // Named exception (Part 24b-6b): the answer is 确认恢复 in the row, not a dialog button.
+  // the answer is 确认恢复 in the row, not a dialog button.
   const again = async () => {
     el(f.root).querySelector('[data-restore]')!.click();
     await flush();

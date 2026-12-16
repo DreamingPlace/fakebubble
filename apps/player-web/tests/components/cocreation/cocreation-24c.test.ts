@@ -1,7 +1,7 @@
-// Part 39b (named exception): the old pair card of Part 24c ("{name} 和 [select] [🎲] 之间的故事", four tests) is gone: the relationship card
+// the old pair card ("{name} 和 [select] [🎲] 之间的故事", four tests) is gone: the relationship card
 // (🎲 on the deck, opened from THIS character) replaces it and is tested in relation-flow-39.test.ts. The memo, wording, model-sheet
 // and points tests below are unchanged.
-// Part 24c: the player side of notes - the pair story card, the 留言条 entry, the new wording, 获得点数 and 共创奖励 in 消费记录.
+// the player side of notes - the pair story card, the 留言条 entry, the new wording, 获得点数 and 共创奖励 in 消费记录.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { guideCopy } from '../../../src/features/cocreation/chat-guide.ts';

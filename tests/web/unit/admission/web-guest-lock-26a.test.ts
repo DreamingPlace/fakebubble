@@ -4,7 +4,7 @@ import { guestCharacterIds, lockedCharacterIds } from '../../../../apps/server/a
 import { characterId as first, tiersFixture } from '../../fixtures/invite-tiers.ts';
 
 /**
- * Part 26a: an unregistered guest chats with one character (GUEST_ONE_CHARACTER_ENABLED). The lock is derived from the guest's
+ * an unregistered guest chats with one character (GUEST_ONE_CHARACTER_ENABLED). The lock is derived from the guest's
  * own messages, decided in admission before any reservation, trial counter or provider call.
  */
 const second = 'second-character',
@@ -134,7 +134,7 @@ test('26a with the switch off nothing changes: no list, and the refusal is never
   const guest = player('off');
   send(guest.principalId, first, 'o-1');
   assert.equal(lockedCharacterIds(f.store, guest.principalId, f.clock()), null);
-  // Exactly what main does for a trial guest: the Part 11 trial lock, not the new code.
+  // Exactly what main does for a trial guest: the trial lock, not the new code.
   assert.throws(() => send(guest.principalId, second, 'o-2'), code('TRIAL_CHARACTER_LOCKED'));
 });
 

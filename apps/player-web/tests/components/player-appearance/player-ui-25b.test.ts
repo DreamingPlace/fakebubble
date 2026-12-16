@@ -1,5 +1,5 @@
 /**
- * Part 25b: player UI round 2. The phone's stack of cards, the voice-only welcome pill, the guest line's place, the chat's own
+ * player UI round 2. The phone's stack of cards, the voice-only welcome pill, the guest line's place, the chat's own
  * background and the avatar frames (and where they are kept), night mode, the shared voice card, the sheets' motion and 我的信息
  * in its soft colours. Component tests with the in-memory DOM; the same behaviours run in a real browser in
  * scripts/check-web-browser.ts.
@@ -150,7 +150,7 @@ test('the guest line is centred in the chat area, out of the flow, and only its 
   assert.match(note, /place-content: center/);
   assert.match(note, /pointer-events: none/);
   assert.match(rule('.page-shell .card-slot.is-chat .guest-note-link'), /pointer-events: auto/);
-  // Part 26a's words are unchanged.
+  // Pin the guest copy.
   const source = readFileSync(new URL('../../../src/features/prototype/provider-binding.ts', import.meta.url), 'utf8');
   assert.match(source, /first: '新客人，就决定是这位小四四了吗？'/);
   assert.match(source, /lockedAfter: '就能解锁全部小四四～'/);
@@ -322,7 +322,7 @@ test('a character’s frame comes from its colour (published main colour, else t
   assert.match(rule('.page-shell .message-avatar'), /var\(--frame-a\)/);
 });
 
-// Named exception (Part 38a, owner decision 2026-11-14): the header has no avatar any more; it is back | name | ⋯.
+// the header has no avatar any more; it is back | name | ⋯.
 test('the chat header is centred - back, name, ⋯ - and a phone’s top bar leaves with a fade and a lift, not at once', () => {
   assert.match(rule('.page-shell .card-slot .chat-head'), /grid-template-columns: 56px minmax\(0, 1fr\) 56px/);
   assert.match(rule('.chat-title'), /align-items: center/);
@@ -523,7 +523,7 @@ test('night mode covers home, chat, sheets and 我的信息 and touches nothing 
     '.cc-sheet',
     '.invite-dialog',
     '.bl-tables',
-    // Part 45 (named exception): the shared page is the home card now (it has its night rules through `.card-face`); its own
+    // the shared page is the home card now (it has its night rules through `.card-face`); its own
     // night surfaces are the sticker and the share sheet's small card.
     '.share-sticker',
     '.share-mini',
@@ -540,7 +540,7 @@ test('night mode covers home, chat, sheets and 我的信息 and touches nothing 
   const main = readFileSync(new URL('../../../src/app/main.ts', import.meta.url), 'utf8');
   const player = main.slice(main.indexOf("mode === 'provider') {"));
   assert.match(player, /startTheme\(playerPrefs\(\)\)/);
-  // Part 45 (named exception): the shared voice card page (/s/<token>) is a player page too, so it starts the theme as well; the
+  // the shared voice card page (/s/<token>) is a player page too, so it starts the theme as well; the
   // administrator console branch never does.
   assert.equal(main.match(/startTheme\(/g)?.length, 2, 'started by the two player pages');
   const admin = main.slice(main.indexOf("mode === 'provider-admin') {"), main.indexOf("mode === 'provider') {"));
@@ -571,7 +571,7 @@ test('night colours: a character without a built-in night palette gets one from 
 
 // ---- 5. the shared voice card ------------------------------------------------------------------------------------------------
 
-// Part 45 (named exception, replaces the Part 25b test of the old renderer): the shared page is now the home card (avatar, name, Latin name,
+// the shared page is now the home card (avatar, name, Latin name,
 // number, colours, play bar) and the card has no text line. It is drawn from HTML like the home card, which the fake DOM refuses by design, so
 // the page itself is checked in a real browser (scripts/check-web-share-45-browser.ts); here the data it is drawn from.
 const answer: PublicShareAnswer = {

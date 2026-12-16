@@ -1,6 +1,6 @@
 import type { WebDurableStore } from '../../../apps/server/cloudflare/web-store.ts';
 
-/** Test-only read of the Part 19 tables: live codes, banner marks and every archive row (the archive has no id to hide). */
+/** Test-only read of the tables: live codes, banner marks and every archive row (the archive has no id to hide). */
 export function reviewState(store: Pick<WebDurableStore, 'all' | 'get'>) {
   return {
     codes: store.all<{ principal_id: string; code: string }>(

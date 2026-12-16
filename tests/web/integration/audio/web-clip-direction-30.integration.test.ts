@@ -6,7 +6,7 @@ import { CLIP_DIRECTION_PROMPT, clipPromptHash } from '../../../../apps/server/c
 import { localRuntime } from '../../../cloudflare/runtime.ts';
 
 /**
- * Part 30 P1-b. 按反馈重录 on the production path: business object -> WebClipDirection -> webCloudDirection(env.GENERATION) ->
+ * 按反馈重录 on the production path: business object -> WebClipDirection -> webCloudDirection(env.GENERATION) ->
  * the REAL generation session (`complete`, which pins the system prompt) -> DeepSeek (only the HTTP answer is faked), with the
  * shared budget object real. workerd runs it all.
  */

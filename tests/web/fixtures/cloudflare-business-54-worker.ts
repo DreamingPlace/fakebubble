@@ -3,7 +3,7 @@ import { WebBusinessObject as Retention } from './cloudflare-production-retentio
 export { WebOperatorService, default } from './cloudflare-production-retention-worker.ts';
 
 /**
- * Part 54 TEST MODEL of Cloudflare's limit of 6 simultaneous outbound connections per invocation (workerd does not enforce it).
+ * TEST MODEL of Cloudflare's limit of 6 simultaneous outbound connections per invocation (workerd does not enforce it).
  *
  * What is modelled, from Cloudflare's documentation: an invocation may have 6 connections open; further attempts QUEUE until one
  * closes; a connection that can never make progress is eventually cancelled by the runtime ("the Worker's code had hung"), which

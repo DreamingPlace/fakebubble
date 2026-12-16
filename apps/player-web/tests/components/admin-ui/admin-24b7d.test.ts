@@ -24,7 +24,7 @@ import type {
 } from '../../../../../packages/contracts/web-stats.ts';
 import { flush, installFakeDom, type FakeElement } from '../fake-dom.ts';
 
-// Part 24b-7d / 24b-7e: plain Chinese, one date field, readable prices, and the one split of 总览.
+// plain Chinese, one date field, readable prices, and the one split of 总览.
 
 const all = (root: unknown, selector: string) => (root as FakeElement).querySelectorAll(selector);
 const one = (root: unknown, selector: string) => (root as FakeElement).querySelector(selector) as FakeElement;

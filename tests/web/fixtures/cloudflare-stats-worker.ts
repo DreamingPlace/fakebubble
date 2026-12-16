@@ -11,7 +11,7 @@ export { PreviewBudgetFixture } from './cloudflare-http-worker.ts';
 export { default } from './cloudflare-http-worker.ts';
 
 /**
- * Part 22c: the all-switches real-HTTP fixture with the REAL reply pipeline (queue, runner, ledger, publisher) over a provider
+ * the all-switches real-HTTP fixture with the REAL reply pipeline (queue, runner, ledger, publisher) over a provider
  * whose answers the test picks: 'ok' = a reply, 'hold' = no answer yet, 'fail' = HTTP 402 from every model (a definite "not billed": the reply fails at
  * once), 'backup' = HTTP 429 from xAI only (the next model, DeepSeek, writes the reply). Module-level on purpose: the base
  * constructor builds the runner before any subclass field exists. The /fixture/stats/* routes read the counters and move the clock;
@@ -105,7 +105,7 @@ export class WebStatsFixture extends WebSystemFixture {
         ),
         attempts: store.all('SELECT phase,provider,state,outcome FROM web_provider_attempts ORDER BY rowid'),
       });
-    // Part 22d: the extras tables as they are now, and what the retention alarm would wake for (null = idle).
+    // the extras tables as they are now, and what the retention alarm would wake for (null = idle).
     if (path === '/fixture/stats/extras')
       return Response.json({
         hourly: store.all(
@@ -124,14 +124,14 @@ export class WebStatsFixture extends WebSystemFixture {
           'SELECT day,user_type userType,kind,calls,charged_micros chargedMicros FROM web_stats_spend ORDER BY day,user_type,kind',
         ),
         due: this.retention?.nextDue() ?? null,
-        // Part 24b-1: where the wake comes from. The anonymous chat-review archive expires on its own clock (archived_at + 180 days).
+        // where the wake comes from. The anonymous chat-review archive expires on its own clock (archived_at + 180 days).
         now: this.clock.now(),
         archive: store.get<{ n: number }>('SELECT count(*) n FROM web_review_archive')?.n ?? 0,
         archiveDue: nextReviewArchiveExpiry(store),
         archiveArchivedAt:
           store.get<{ at: number | null }>('SELECT min(archived_at) at FROM web_review_archive')?.at ?? null,
       });
-    // Part 24b-1: a new version of one price row (a different number from today), or - with `same` - a renewal at the same number.
+    // a new version of one price row (a different number from today), or - with `same` - a renewal at the same number.
     if (path === '/fixture/stats/price-version') {
       const last = store.get<Record<string, any>>(
         'SELECT * FROM web_provider_prices WHERE provider=? AND model=? AND phase=? ORDER BY version DESC LIMIT 1',

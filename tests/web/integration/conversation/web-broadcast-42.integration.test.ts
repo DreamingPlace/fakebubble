@@ -6,7 +6,7 @@ import { localRuntime } from '../../../cloudflare/runtime.ts';
 import { syntheticTone } from '../../../../apps/server/platform/web-local-fake.ts';
 
 /**
- * Part 42 on the Cloudflare path (workerd, real HTTP, SQLite, alarm): a scheduled broadcast fires with no other request, goes only
+ * on the Cloudflare path (workerd, real HTTP, SQLite, alarm): a scheduled broadcast fires with no other request, goes only
  * to the registered players, shows in history like any character message (the voice clip read through the audio route by the player
  * it was delivered to), and an account's deletion removes it (the lifecycle audit stays clean).
  */

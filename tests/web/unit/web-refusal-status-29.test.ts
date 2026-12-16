@@ -5,7 +5,7 @@ import { DomainError } from '../../../packages/domain/errors.ts';
 import { REFUSAL_STATUS, routeClass } from '../../../apps/server/platform/web-refusal-status.ts';
 import { unknownRefusalCount, webProviderHTTPError } from '../../../apps/server/platform/web-provider-http-error.ts';
 
-/** Part 29 G (audit F-06). */
+/** (audit F-06). */
 test('every DomainError code thrown under apps/server is in the status table', () => {
   const missing = thrownDomainErrorCodes().filter((code) => {
     const publicCode = webProviderHTTPError(new DomainError(code)).body.error.code;

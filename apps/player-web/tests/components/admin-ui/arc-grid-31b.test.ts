@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { gridStep, moved, slotAtGrid } from '../../../src/features/admin/ui/drag-order.ts';
 
-// Part 31b: the 首页顺序 editor is one sequence shown in rows of three.
+// the 首页顺序 editor is one sequence shown in rows of three.
 test('←/→ move one place, ↑/↓ one row, and nothing moves out of the list', () => {
   assert.equal(gridStep('ArrowRight', 4, 15, 3), 5);
   assert.equal(gridStep('ArrowLeft', 4, 15, 3), 3);

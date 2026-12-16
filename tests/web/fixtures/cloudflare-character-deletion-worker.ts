@@ -71,7 +71,7 @@ export class WebCharacterDeletionFixture extends WebRetentionFixture {
       return Response.json(
         {
           error: error instanceof DomainError ? error.code : String(error),
-          // Part 24g: the structured parts of a refusal (the table of a schema change, the retry hint of a busy answer).
+          // the structured parts of a refusal (the table of a schema change, the retry hint of a busy answer).
           detail: (error as { detail?: unknown }).detail,
           retryAfterMs: (error as { retryAfterMs?: unknown }).retryAfterMs,
         },

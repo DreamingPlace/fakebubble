@@ -39,7 +39,7 @@ test('migration 124 writes exactly today’s behaviour: all three on, guests Dee
     [
       ['deepseek', true, true, true, true, 10],
       ['gemini', true, false, true, true, 20],
-      // Grok 25: Part 21f moves the POINTS constant to 25 as well; the migration default is the agreed number.
+      // Grok 25: the POINTS constant and migration default must agree.
       ['xai', true, false, true, true, 25],
     ],
   );
@@ -82,7 +82,7 @@ test('migration 124 writes exactly today’s behaviour: all three on, guests Dee
     ],
   );
   const invitedState = modelChoiceState(f.store, f.clock(), invited)!;
-  // Named exception (Part 22x): the invited tier is an unlimited entitlement on a signed-up player (the legacy invite kind is
+  // the invited tier is an unlimited entitlement on a signed-up player (the legacy invite kind is
   // gone). Such a player is never charged; the page still shows its (registered) balance, so "unmetered" replaces "metered:false".
   assert.equal(isUnmetered(f.store, invited, f.clock()), true);
   assert.deepEqual(
@@ -275,7 +275,7 @@ test('a price change applies to the next admission only: the frozen operation ke
       first.operationId,
     )!;
   assert.deepEqual({ ...frozen() }, { chosen: 'gemini', points_charged: 22, price_version: 2 });
-  // Part 21f's opening balance: 100 + 10 x 5 unused trial replies = 150, then this reply's 22.
+  // opening balance: 100 + 10 x 5 unused trial replies = 150, then this reply's 22.
   assert.equal(f.store.get<{ balance: number }>('SELECT balance FROM web_points_balance')!.balance, 128);
 
   // The owner makes Gemini dearer (and voice dearer): a new price version, nothing existing is re-priced.
@@ -596,7 +596,7 @@ test('the change log, the settings and the admin view hold no player data: no id
   ]);
 });
 
-test('a database without migration 124 keeps Part 21b: the PLAYER_TEXT_MODELS list, the constant prices, no guest picker', (t) => {
+test('a database without migration 124 keeps the PLAYER_TEXT_MODELS list, the constant prices, no guest picker', (t) => {
   // schema 123 only: the settings tables do not exist.
   const f = modelSettingsFixture(t);
   f.store.db.exec(
@@ -633,7 +633,7 @@ test('the key probe fails closed: no method, an error or anything but `true` mea
   });
 });
 
-// ---- Part 21f x 21g: every points computation reads the owner's table ---------------------------------------------------------
+// ---- every points computation reads the owner's table ---------------------------------------------------------
 
 const spends = (f: ReturnType<typeof modelSettingsFixture>) =>
   f.store

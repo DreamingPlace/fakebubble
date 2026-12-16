@@ -11,7 +11,7 @@ import { checkCastFile } from '../../../../scripts/cast-file.ts';
 import { CAST_FILE_SCHEMA } from '../../../../packages/contracts/web-cast.ts';
 import { normalize, sampleCastRaw } from '../../fixtures/cast-sample.ts';
 
-/** Part 24b-8: file schema 3 and its `base`, and schema 1 / 2 files that still import. The merge itself is tested elsewhere. */
+/** file schema 3 and its `base`, and schema 1 / 2 files that still import. The merge itself is tested elsewhere. */
 // biome-ignore lint/suspicious/noExplicitAny: a JSON file that tests then edit on purpose
 type File = Record<string, any>;
 const example = (): File => JSON.parse(readFileSync('examples/cast-file.example.json', 'utf8'));

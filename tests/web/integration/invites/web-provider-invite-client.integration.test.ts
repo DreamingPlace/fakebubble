@@ -90,14 +90,14 @@ for (const loss of ['cookie-and-body', 'body-only', 'no-request'] as const) {
     await runtime.restart();
     const recovery = controller.recover();
     assert.equal(await controller.recover(), false);
-    // Named exception (Part 22x): every loss is settled by the same request (the old no-request case had nothing to recover).
+    // every loss is settled by the same request (the old no-request case had nothing to recover).
     assert.equal(await recovery, true, JSON.stringify({ state: controller.state, calls }));
     assert.equal(await controller.redeem(code), false);
     assert.equal(installed, 1);
     assert.equal(view.access.principalId, original.access.principalId);
     assert.equal(view.access.worldId, original.access.worldId);
     {
-      // Named exception (Part 22x): redeeming adds an entitlement; the principal stays what it was (a guest) and its session is
+      // redeeming adds an entitlement; the principal stays what it was (a guest) and its session is
       // the same one, so there is no receipt and no recovery route: the lost answer is settled by asking again, same requestId.
       assert.equal(view.access.kind, 'guest');
       assert.equal(view.access.canSend, true);

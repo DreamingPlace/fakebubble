@@ -296,7 +296,7 @@ test('C-S3-002 sent cancellation keeps external ticket unknown; late receipt set
     f.store.get<{ dispatch_state: string }>('SELECT dispatch_state FROM web_external_attempts')?.dispatch_state,
     'unknown',
   );
-  // Part 54 NAMED EXCEPTION: an UNKNOWN call still keeps its money held and is never retried, but it no longer keeps its
+  // an UNKNOWN call still keeps its money held and is never retried, but it no longer keeps its
   // running-slot ticket (reserved 0) and its reply now ends as failed at once instead of waiting as 'unknown'. Nothing else changed.
   assert.equal(f.store.get<{ reserved: number }>('SELECT reserved FROM web_external_budgets')?.reserved, 0);
   const reopened = new WebStore(f.root, { create: false, instanceId: f.instanceId });
@@ -381,11 +381,11 @@ test('C-S3-002 new epoch fences old markSent; unsent recovery fails business, se
   f.advance(90_000);
   const recovered = f.queue.acquireCoordinator('recovered');
   assert.throws(() => f.ledger.markSent(claims[0]!, keyA), /WEB_COORDINATOR_STALE|WEB_STAGE_STALE/);
-  // Part 43 NAMED EXCEPTION (the only change to this test): a provably unsent text stage is re-queued, no longer failed
+  // a provably unsent text stage is re-queued, no longer failed
   // with RECOVERED_NOT_SENT. Everything else below is unchanged: its ticket is released once (reserved stays 1, B's),
   // its attempt reads not_dispatched, and the sent attempt B stays UNKNOWN with its ticket and quota kept.
   assert.equal(f.ledger.recover(recovered, fenceA).status, 'queued');
-  // Part 54 NAMED EXCEPTION: an UNKNOWN call still keeps its money held and is never retried, but it no longer keeps its
+  // an UNKNOWN call still keeps its money held and is never retried, but it no longer keeps its
   // running-slot ticket (reserved 0) and its reply now ends as failed at once instead of waiting as 'unknown'. Nothing else changed.
   assert.equal(f.ledger.recover(recovered, fenceB).status, 'failed');
   assert.equal(f.store.get<{ reserved: number }>('SELECT reserved FROM web_external_budgets')?.reserved, 0);
@@ -405,7 +405,7 @@ test('C-S3-002 new epoch fences old markSent; unsent recovery fails business, se
       ?.quota_state,
     'released',
   );
-  // Part 54 NAMED EXCEPTION: an UNKNOWN call keeps its money held and is never retried, but it no longer keeps its running-slot
+  // an UNKNOWN call keeps its money held and is never retried, but it no longer keeps its running-slot
   // ticket, and its reply ends as failed (quota released) at once instead of waiting as 'unknown' for its deadline.
   // The reply already ended, so the later expiry finds nothing to end.
   f.advance(210_000);

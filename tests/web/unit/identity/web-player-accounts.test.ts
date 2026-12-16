@@ -220,7 +220,7 @@ test('signup: email code → password + nickname binds a login to the CURRENT gu
     hasLogin: true,
     emailMasked: 'p***@example.com',
     nickname: '阿泡',
-    // Named exception (Part 22a follow-up): the answer carries the EFFECTIVE tier (the page never reads the principal kind).
+    // the answer carries the EFFECTIVE tier (the page never reads the principal kind).
     tier: { kind: 'guest', unlimited: false },
   });
   assert.deepEqual(f.accounts.info(undefined), { signupEnabled: true, signedIn: false });
@@ -696,7 +696,7 @@ test('login: multi-device — logging in on B leaves A working; other sessions a
   assert.equal(f.store.get<{ n: number }>('SELECT count(*) n FROM web_principals')?.n, 2);
 });
 
-// Part 21i (named exception): a login now answers PLAYER_EMAIL_NOT_REGISTERED for an unknown address and PLAYER_PASSWORD_WRONG
+// a login now answers PLAYER_EMAIL_NOT_REGISTERED for an unknown address and PLAYER_PASSWORD_WRONG
 // for a wrong password (the owner accepts that this reveals whether an email is registered); a malformed address stays
 // PLAYER_LOGIN_INVALID, and every throttle below is unchanged.
 test('login: specific failures for an unknown email and a wrong password, generic for a malformed address; per-email and per-IP throttles', async (t) => {
@@ -1369,7 +1369,7 @@ test('a signed-up guest after the trial: reads, logs in and edits the nickname; 
   );
 });
 
-// Part 25a: the product is called Burbur in the player's emails (subject and text); no old name is left in them.
+// the product is called Burbur in the player's emails (subject and text); no old name is left in them.
 test('player emails name the product Burbur in the subject and the text', async () => {
   const sent: { subject: string; text: string }[] = [];
   const mailer = cloudPlayerMailer(

@@ -38,13 +38,13 @@ test('permissions are grouped by area with every item present', (t) => {
   const f = mount(t);
   assert.deepEqual(
     f.host.querySelectorAll('.permission-group h4').map((h) => h.textContent),
-    // Named exception (Part 21g): the new 模型与价格 group (models.manage) is last; counts below are one higher. Nothing weakened.
-    // Named exception (Part 24b-2): the new 关系与故事 group (cast.read / cast.edit / cast.publish) follows 共创收件箱; counts are 3 higher.
-    // Named exception (Part 24b-6, round 3): the first area is named after the page, 角色工作台 (it was the old page name 角色资料).
+    // the new 模型与价格 group (models.manage) is last; counts below are one higher. Nothing weakened.
+    // the new 关系与故事 group (cast.read / cast.edit / cast.publish) follows 共创收件箱; counts are 3 higher.
+    // the first area is named after the page, 角色工作台.
     ['角色工作台', '预演与发布', '声音成品', '玩家邀请', '共创收件箱', '关系与故事', '模型与价格'],
   );
-  // Named exception (Part 22a): the new invites.manage item (邀请与额度) is in the 玩家邀请 group; counts are one higher.
-  // Named exception (Part 24f): characters.delete is not an item any more (deleting is the owner's alone): 20 -> 19, 18 -> 17 below.
+  // the new invites.manage item (邀请与额度) is in the 玩家邀请 group; counts are one higher.
+  // characters.delete is not an item any more (deleting is the owner's alone): 20 -> 19, 18 -> 17 below.
   assert.equal(f.host.querySelectorAll('[data-permission]').length, 19);
   const without = mount(t, [], false);
   assert.equal(
@@ -117,7 +117,7 @@ test('presets: 共创写手 has no publish; 运营 is invites plus inbox; 全部
   assert.ok(!f.ticked().includes('characters.publish'));
   assert.match(f.note(), /共创写手/);
   f.preset('operations');
-  // Named exception (Part 22a): 运营 also holds invites.manage (邀请与额度).
+  // 运营 also holds invites.manage (邀请与额度).
   assert.deepEqual(f.ticked(), [
     'cocreation.manage',
     'cocreation.read',
@@ -128,9 +128,9 @@ test('presets: 共创写手 has no publish; 运营 is invites plus inbox; 全部
     'invites.revoke-code',
   ]);
   f.preset('all');
-  // Named exception (Part 21g): 全部 now also ticks models.manage (16 items). Part 22a: and invites.manage (17).
-  // Named exception (Part 24b-2): and the three cast permissions (20).
-  // Named exception (Part 24f): without characters.delete (19).
+  // 全部 now also ticks models.manage (16 items). and invites.manage (17).
+  // and the three cast permissions (20).
+  // without characters.delete (19).
   assert.equal(f.ticked().length, 19);
   f.toggle('characters.read', false);
   assert.deepEqual(
@@ -149,7 +149,7 @@ test('an untouched set is returned exactly as loaded; legacy categories and role
   assert.deepEqual(f.ticked(), ['invites.issue', 'invites.read', 'invites.revoke-access', 'invites.revoke-code']);
   assert.deepEqual(f.editor.value(), [...original].sort());
   assert.match(f.host.textContent, /按具体角色授予的旧授权/);
-  // Named exception (Part 24b-6, round 2): a grant for one role shows its Chinese permission name, never the raw id.
+  // a grant for one role shows its Chinese permission name, never the raw id.
   assert.match(f.host.textContent, /修改并保存草稿 · 指定角色/);
   assert.doesNotMatch(f.host.textContent, /characters\.edit/);
   f.toggle('invites.revoke-code', false);
@@ -173,7 +173,7 @@ test('a set the editor re-ticks to its loaded state is still returned unchanged;
   assert.ok(f.host.querySelectorAll('[data-permission]').every((n) => n.disabled));
 });
 
-// ---- Part 21i: assertions moved here from the tests of the deleted permission-editor.ts (see the PR description) --------------
+// ---- Permission editor --------------
 test('inbox permissions: 处理 includes 查看, and a grant that only has 处理 is returned as it was loaded; the group describes itself without identifying anyone', (t) => {
   const f = mount(t);
   assert.match(f.host.textContent, /共创收件箱/);

@@ -5,7 +5,7 @@ import edge from '../../../../workers/web-cloudflare/edge.ts';
 import { playerCsp, TURNSTILE_ORIGIN } from '../../../../apps/server/cloudflare/web-assets.ts';
 
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
-/** The Content-Security-Policy the edge sent before Part 17, byte for byte: the default must not move. */
+/** The default edge Content-Security-Policy must not move, byte for byte. */
 const BEFORE_PART_17 =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 
@@ -37,7 +37,7 @@ function env(extra: Record<string, string> = {}) {
 }
 const get = (path: string, e: ReturnType<typeof env>) => edge.fetch(new Request('https://play.example.com' + path), e);
 
-test('the default CSP is byte-identical to before Part 17 and Turnstile adds exactly its own host', async () => {
+test('the default CSP is byte-identical to before and Turnstile adds exactly its own host', async () => {
   assert.equal(playerCsp(false), BEFORE_PART_17);
   const response = await get('/?mode=provider', env());
   // `/` first redirects to ?mode=provider; follow it the way a browser would.

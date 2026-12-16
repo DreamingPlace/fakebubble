@@ -65,7 +65,7 @@ test('production generation entry uses the real fetch path across RPC, with outb
   assert.deepEqual(speech.starts, ['speech']);
   assert.ok(speech.bytes > 44);
   assert.deepEqual(calls, ['speech']);
-  // Part 16: a complete response that fails validation must hand its raw words across the Worker RPC bridge to the
+  // a complete response that fails validation must hand its raw words across the Worker RPC bridge to the
   // business-side observer, before finish(), without touching the observation (still failed, same error code).
   invalid = true;
   calls.length = 0;

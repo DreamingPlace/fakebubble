@@ -192,7 +192,7 @@ test('provider-local 113 over HTTPS: catalog, guest lock, three turns + footer, 
   const anonymous: Client = { cookie: '', csrf: '' };
   for (const method of ['GET', 'HEAD']) {
     const entry = await call(method, '/', anonymous);
-    // Part 48 (named exception to the old "302 to ?mode=provider" assertion): the bare address now serves the player directly, so
+    // the bare address now serves the player directly, so
     // the first paint does not wait for a redirect round trip. It is still never cached and still sets no cookie.
     assert.notEqual(entry.status, 302);
     assert.equal(entry.headers.location, undefined);
@@ -200,7 +200,7 @@ test('provider-local 113 over HTTPS: catalog, guest lock, three turns + footer, 
     assert.equal(entry.headers['cache-control'], 'no-store');
     assert.equal(entry.headers['set-cookie'], undefined);
   }
-  // (Part 48) the same for /index.html with a query: no redirect either.
+  // the same for /index.html with a query: no redirect either.
   assert.equal((await call('GET', '/index.html?from=invite', anonymous)).headers.location, undefined);
   for (const mode of ['local-2', 'local-3', 'local-3-admin', 'preview', 'provider&mode=local-3'])
     assert.equal((await call('GET', `/?mode=${mode}`, anonymous)).status, 404);
@@ -297,12 +297,12 @@ test('provider-local 113 over HTTPS: catalog, guest lock, three turns + footer, 
   });
   assert.equal(unknownGuest.status, 401);
   assert.equal(unknownGuest.data.error.code, 'SESSION_EXPIRED');
-  // Part 11f: an unknown cookie is cleared (the page starts signed out) and never replaced by a fresh guest.
+  // an unknown cookie is cleared (the page starts signed out) and never replaced by a fresh guest.
   assert.deepEqual(unknownGuest.headers['set-cookie'], [
     `${config.cookieName}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`,
   ]);
 
-  // Named exception (Part 22x): the legacy invite (a kind-'invite' grant that upgraded the session) is gone. A code now adds an
+  // the legacy invite (a kind-'invite' grant that upgraded the session) is gone. A code now adds an
   // entitlement to a SIGNED-UP player and nothing else changes: same principal, same session, still a guest by kind.
   const legacyGrant = new WebInviteAdmin(store, clock, config.origin).issueLoginGrant();
   const admin: Client = { cookie: '', csrf: '' };

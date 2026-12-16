@@ -189,7 +189,7 @@ test('provider parser accepts a scoped approved ready catalog entry and rejects 
   );
 });
 
-test('Part 26a: access may carry lockedCharacterIds (a list of known, distinct characters) and is otherwise exact', () => {
+test('access may carry lockedCharacterIds (a list of known, distinct characters) and is otherwise exact', () => {
   const boot = () => {
     const value = syntheticProviderBootstrap();
     return value as typeof value & { access: { lockedCharacterIds?: unknown } };

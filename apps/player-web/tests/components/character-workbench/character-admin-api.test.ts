@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CharacterAdminClient } from '../../../src/services/character-admin-api.ts';

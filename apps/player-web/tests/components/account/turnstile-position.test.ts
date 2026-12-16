@@ -6,7 +6,7 @@ const css = readFileSync(new URL('../../../src/styles/main.css', import.meta.url
 const rule = (selector: string) =>
   css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.>*]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? '';
 
-// Part 17f: the Turnstile check was parked at the bottom of the window; it is centred on both axes now, on every screen.
+// the Turnstile check was parked at the bottom of the window; it is centred on both axes now, on every screen.
 test('the human check box is centred in the window, not at the bottom', () => {
   const box = rule('.human-check');
   assert.match(box, /position:\s*fixed/);

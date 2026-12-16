@@ -154,7 +154,7 @@ function fixture(t: test.TestContext) {
 }
 const code = (c: string) => (e: unknown) => new RegExp(c).test(String((e as Error).message ?? e));
 
-test('Part 24k-2: the tables come from one idempotent, digest-checked step; no numbered migration', (t) => {
+test('the tables come from one idempotent, digest-checked step; no numbered migration', (t) => {
   const f = fixture(t);
   const version = f.store.get<{ user_version: number }>('PRAGMA user_version')!.user_version;
   const before = f.store.all(
@@ -177,7 +177,7 @@ test('Part 24k-2: the tables come from one idempotent, digest-checked step; no n
   assert.throws(() => installWebWelcomeLines(f.store), code('WEB_WELCOME_SCHEMA_MISMATCH'));
 });
 
-test('Part 24k-2: a profile saves with 1–8 weighted lines; the sum and every line are checked with located errors', (t) => {
+test('a profile saves with 1–8 weighted lines; the sum and every line are checked with located errors', (t) => {
   const f = fixture(t);
   const profile = f.chars.detail(f.auth, 'wei-guagua').published!.profile;
   assert.equal(profile.presentation.welcomes.length, 1, 'the old single welcome reads as one line');
@@ -223,7 +223,7 @@ test('Part 24k-2: a profile saves with 1–8 weighted lines; the sum and every l
   );
 });
 
-test('Part 24k-2: publishing needs a matching approved clip for EVERY line and the footer', async (t) => {
+test('publishing needs a matching approved clip for EVERY line and the footer', async (t) => {
   const f = fixture(t);
   const d = f.draft();
   const input = await f.publication(d);
@@ -275,7 +275,7 @@ test('Part 24k-2: publishing needs a matching approved clip for EVERY line and t
   );
 });
 
-test('Part 24k-2: without a new bundle a changed or added line cannot publish (the reused clips must cover every line)', async (t) => {
+test('without a new bundle a changed or added line cannot publish (the reused clips must cover every line)', async (t) => {
   const f = fixture(t);
   const d = f.draft(f.lines3, 'material-reuse');
   // no materialId: the approved bundle only has the old single clip, which covers none of the three new lines
@@ -283,7 +283,7 @@ test('Part 24k-2: without a new bundle a changed or added line cannot publish (t
   assert.throws(() => f.chars.publish(f.auth, 'wei-guagua', input), code('CHARACTER_MATERIALS_REQUIRED'));
 });
 
-test('Part 24k-2: restore reuses the whole bundle of that version, line clips included', async (t) => {
+test('restore reuses the whole bundle of that version, line clips included', async (t) => {
   const f = fixture(t);
   const d = f.draft(f.lines3, 'material-restore');
   await f.fill(d);
@@ -352,7 +352,7 @@ test('Part 24k-2: restore reuses the whole bundle of that version, line clips in
   assert.equal(snapshot.profile.presentation.welcomes!.length, 3);
 });
 
-test('Part 24k-2: a player gets one line by weight, once; it is stored and stays across reloads', (t) => {
+test('a player gets one line by weight, once; it is stored and stays across reloads', (t) => {
   const f = fixture(t);
   const lines: WelcomeLine[] = [
     { id: 'a', text: '甲', weight: 50 },
@@ -383,7 +383,7 @@ test('Part 24k-2: a player gets one line by weight, once; it is stored and stays
   for (const l of lines) assert.ok(Math.abs((counts[l.id]! / 3000) * 100 - l.weight) < 4, `${l.id}: ${counts[l.id]}`);
 });
 
-test('Part 24k-2: a re-publish without the stored line redraws only for players with no chat', (t) => {
+test('a re-publish without the stored line redraws only for players with no chat', (t) => {
   const f = fixture(t);
   const v1: WelcomeLine[] = [
     { id: 'a', text: '甲', weight: 50 },
@@ -438,7 +438,7 @@ test('Part 24k-2: a re-publish without the stored line redraws only for players 
   );
 });
 
-test('Part 24k-2: the stored choice goes with the player and with the character; the lifecycle audit passes', (t) => {
+test('the stored choice goes with the player and with the character; the lifecycle audit passes', (t) => {
   const f = fixture(t);
   const lines: WelcomeLine[] = [{ id: 'a', text: '甲', weight: 100 }];
   for (const [world, character] of [
@@ -465,7 +465,7 @@ test('Part 24k-2: the stored choice goes with the player and with the character;
   assert.equal(f.store.get<{ n: number }>('SELECT count(*) n FROM web_welcome_choices')!.n, 0);
 });
 
-test('Part 24k-2: the public route serves a line clip only while the character is published and the text is a published line (or one a player keeps)', async (t) => {
+test('the public route serves a line clip only while the character is published and the text is a published line (or one a player keeps)', async (t) => {
   const f = fixture(t);
   const d = f.draft(f.lines3, 'material-serve');
   await f.fill(d);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { topology54 } from '../../fixtures/topology-54.ts';
 
 /**
- * Part 66b: the runtime steps' schema checks (~40 at every start, each a scan of the ~950 schema entries: ~38k rows per start) are
+ * the runtime steps' schema checks (~40 at every start, each a scan of the ~950 schema entries: ~38k rows per start) are
  * answered from the store's in-memory copy of sqlite_master. On the real production schema (every migration and runtime step
  * installed), each shape must give exactly SQLite's answer, and the copy is read once.
  */

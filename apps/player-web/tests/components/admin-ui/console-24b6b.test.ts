@@ -8,7 +8,6 @@ import { overviewView, warningLine } from '../../../src/features/admin/overview-
 import { systemView } from '../../../src/features/admin/system-view.ts';
 import { flush, installFakeDom, type FakeElement } from '../fake-dom.ts';
 
-// Part 24b-6b: the parts of this change that are not already guarded by the (renamed, narrowed) 24b-6 / 24f tests.
 const all = (root: unknown, selector: string) => (root as FakeElement).querySelectorAll(selector);
 const one = (root: unknown, selector: string) => (root as FakeElement).querySelector(selector) as FakeElement;
 
@@ -127,7 +126,7 @@ test('24b-6b the shared version list: the latest 5, newest first, the live one m
   list.setEntries(input, 7);
   const rows = all(list.root, '.ot-row').map((r) => r.textContent);
   assert.equal(rows.length, HISTORY_SHOWN);
-  assert.match(rows[0]!, /^v7当前/); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「现行」
+  assert.match(rows[0]!, /^v7当前/);
   assert.match(rows[4]!, /^v3/);
   assert.deepEqual(input, copy, 'the input list is not changed or cut');
   assert.match(one(list.root, '.vh-more').textContent, /共 7 个/);
@@ -251,7 +250,7 @@ test('24b-6b 系统状态: the cleanup section is named, its table keeps no ids,
   await view.load();
   const section = one(root, '.system-section[data-section="cleanup"]');
   assert.ok(section, 'the cleanup section can be linked to');
-  // Part 66b (named exception): the hint's sentence changed with the behaviour - a failing purge is no longer retried every day for
+  // the hint's sentence changed with the behaviour - a failing purge is no longer retried every day for
   // ever; a network failure is retried a few times, then (like a data failure at once) held as 无法清除 until 重试清除.
   assert.equal(
     one(section, '.sys-cleanup-note').textContent,

@@ -23,7 +23,7 @@ type World = {
 };
 
 /**
- * Part 24h. A production guest was stuck for ever on WEB_RETENTION_UNEXPECTED_WORLD_DATA (clearDatabase / audit_source). This is
+ * A production guest was stuck for ever on WEB_RETENTION_UNEXPECTED_WORLD_DATA (clearDatabase / audit_source). This is
  * the guest who uses every player feature that writes a per-world or per-operation row today, expires, and is purged by the
  * real sweep (clearDatabase, then the file erase) on workerd SQLite.
  */
@@ -197,12 +197,12 @@ test('every table with a world_id or operation_id that holds this guest’s rows
   await f.fixture('/fixture/world/seed-query-embeds', { principalId });
   const map = await f.fixture<TableRow[]>('/fixture/world/table-map', { principalId });
   const used = map.filter((row) => row.worldRows > 0 || row.operationRows > 0).map((row) => row.table);
-  // NAMED EXCEPTION: the unknown-table check itself is the audit's; here we only pin that no table outside the three
+  // the unknown-table check itself is the audit's; here we only pin that no table outside the three
   // audit lists (shells / handled / operationContent+providerShells) is written for a guest by the features above. A new
   // table must be added to a list on purpose, and a content table to a cleaner.
   const known = new Set([
     ...SHELLS,
-    // Part 26b: frozen review model, shell (no content)
+    // frozen review model, shell (no content)
     'web_operation_review_models',
     'web_local_events',
     'web_user_events',
@@ -249,7 +249,7 @@ test('every table with a world_id or operation_id that holds this guest’s rows
     'outbox',
     'player_profile_versions',
     'player_profile_requests',
-    // Part 24k-2 (named exception): the welcome line a player was given; removed with the player by purgePlayerLogins.
+    // the welcome line a player was given; removed with the player by purgePlayerLogins.
     'web_welcome_choices',
     'web_retention_file_cleanup',
   ]);

@@ -31,10 +31,9 @@ const { expectedWebMigrations } = await import('../../../../workers/web-cloudfla
 
 const origin = 'https://fixture.invalid';
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
-// Named exception (Part 24j): the frozen fixture's prompt bytes were regenerated ONCE for the intentional prompt change of Part 24j
-// (text-content-rules.md gained the profileFacts / boundaries rule, prompt hash 53df95a8…133b -> 6cfe2616…b8868): only the system
+// The fixture accounts for the profileFacts / boundaries rule in text-content-rules.md. Only the system
 // text of `prompts`, `promptSha256` and `request.prompt_digest` differ from the capture on main; every other byte is as captured.
-// Part 24l regenerated it a second time for the review-system-body.md 隐藏知识 rule (prompt hash 6cfe2616…b8868 -> c5f8018e…b7fa).
+// The review-system-body.md 隐藏知识 rule also affects the prompt hash.
 const OFF_MAIN = JSON.parse(
   readFileSync(new URL('../../fixtures/cast-off-main.json', import.meta.url), 'utf8'),
 ) as ReturnType<typeof captureFreeze> & { capturedFrom: string };
@@ -102,17 +101,17 @@ function fixture(t: TestContext, options: { characters?: boolean } = {}) {
 
 test('129 is the 54th and last step; steps 1–128 hash exactly as on main; the Node and Cloudflare ledgers agree', () => {
   const { inline, r2 } = expectedWebMigrations();
-  // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
+  // Migration 131: the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 130: the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
   assert.equal(inline.length, 56);
   assert.equal(r2.length, 56);
   assert.equal(inline.at(-3)!.version, 129);
   assert.equal(r2.at(-3)!.version, 129);
   assert.equal(inline.at(-3)!.sha256, sha(sql129()), 'the ledger hash is the sha256 of the SQL file as written');
   assert.equal(inline.at(-3)!.sha256, r2.at(-3)!.sha256, '129 is the same SQL on both authorities');
-  // Part 24a (named, pinned): changing the file is a new migration. Recorded when 129 was written.
-  // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
+  // changing the file is a new migration. Recorded when 129 was written.
+  // Migration 131: the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 130: the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
   assert.equal(inline.at(-3)!.sha256, '061602aea27da734c9c279dfea8de748520f3d45b0afcfeba1ea6333ce992148');
   // main's 53 steps (3f57e04), both lists, as one digest: nothing in 1-128 moved
   assert.equal(
@@ -334,7 +333,7 @@ test('save: compare-and-swap on the revision, idempotent per request id, validat
   assert.equal(loose.characters.length, 15);
 });
 
-// Part 24b-4: a character that only exists as a saved draft (角色工作台's 新建角色, no character_templates row yet) is in the cast.
+// a character that only exists as a saved draft (角色工作台's 新建角色, no character_templates row yet) is in the cast.
 test('publish: a character with a saved draft but no live template (not yet live in chat) can be in the published cast', (t) => {
   const f = fixture(t);
   f.store.run(
@@ -466,7 +465,7 @@ test('compile-preview: the view of one character from the draft or from a versio
   assert.equal(draft.size, JSON.stringify(draft.view).length);
   assert.deepEqual(draft.dropped, { memes: 0, heardStories: 0, groupStories: 0, livedStories: 0, relationTexts: 0 });
   const heard = draft.knowledge.filter((k) => k.level === 'heard');
-  // Part 24m (named): stars no longer make a story heard; c05 hears these two because the admin set it (overrides).
+  // stars no longer make a story heard; c05 hears these two because the admin set it (overrides).
   assert.equal(heard.length, 2, 'c05 hears two stories only because of the admin overrides, not her 3.5 stars');
   assert.ok(heard.every((k) => k.fromOverride));
   assert.equal(draft.knowledge.length, 6, 'every story, 不知道 included, for the console table');
@@ -676,7 +675,7 @@ test('switch ON with a publication: the compiled view is frozen with the snapsho
   assert.ok(draft[0]!.content.endsWith(CAST_CONTEXT_PROMPT));
   assert.ok(!draft[0]!.content.includes(CAST_REVIEW_PROMPT));
   assert.ok(review[0]!.content.endsWith(CAST_REVIEW_PROMPT));
-  // Part 24l (named exception, replaces `view.self.hiddenSettings.items.length === 1`): the review sees the same name-card-only self.
+  // the review sees the same name-card-only self.
   assert.deepEqual(Object.keys(JSON.parse(review[1]!.content).cast.view.self), [
     'name',
     'oneLiner',
@@ -780,7 +779,7 @@ test('a snapshot that froze a cast refuses a half-set row (all three columns are
 test('limits that the console will rely on are the ones in the contract', () => {
   assert.equal(CAST_LIMITS.chatCharacters, 15);
   assert.equal(CAST_LIMITS.people, 40);
-  // NAMED EXCEPTION (Part 37c-1): the 10x library raised the document cap 300,000 -> 640,000 characters (and added a 1,900,000-byte cap, asserted in web-memes-37c1).
+  // the 10x library raised the document cap 300,000 -> 640,000 characters (and added a 1,900,000-byte cap, asserted in web-memes-37c1).
   assert.equal(CAST_LIMITS.docMax, 640_000);
   assert.equal(CAST_LIMITS.viewMax, 24_000);
 });

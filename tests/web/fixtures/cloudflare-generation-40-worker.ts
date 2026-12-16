@@ -6,7 +6,7 @@ import type { WebKnownDraft } from '../../../packages/contracts/web-generation-r
 import type { ProviderMeter } from '../../../packages/contracts/provider-calls.ts';
 import { acceptedAuditEnvelope, draftEnvelope, draftWire, toolEnvelope } from '../../text-fixtures.ts';
 
-// Part 40: the REAL generation session (keys for Grok and Gemini, the route passed on) with a fake transport that answers like each
+// the REAL generation session (keys for Grok and Gemini, the route passed on) with a fake transport that answers like each
 // provider. Every call is logged as provider:model:shape. Never deployed.
 let calls: string[] = [];
 const usage = { prompt_tokens: 1000, completion_tokens: 300, total_tokens: 1300 };
@@ -78,7 +78,7 @@ class Session extends WebIsolatedGenerationSession {
     this.input.request = structuredClone(request);
     return super.text(request, policyHash, known, meter, accept, route);
   }
-  // Part 54: the reply path is one call with plain data; the same fake provider answers it.
+  // the reply path is one call with plain data; the same fake provider answers it.
   override runText(job: Parameters<WebIsolatedGenerationSession['runText']>[0]) {
     this.input.request = structuredClone(job.request);
     return super.runText(job);
@@ -88,7 +88,7 @@ export class SyntheticWebGenerationService extends WorkerEntrypoint {
   open() {
     return new Session();
   }
-  /** Part 54: the single-call entries the business object uses for a reply, backed by the same synthetic session. */
+  /** the single-call entries the business object uses for a reply, backed by the same synthetic session. */
   runText(job: Parameters<WebIsolatedGenerationSession['runText']>[0]) {
     return new Session().runText(job);
   }

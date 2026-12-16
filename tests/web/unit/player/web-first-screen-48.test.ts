@@ -1,4 +1,4 @@
-// Part 48 (weight and round trips): the bare address serves the player with no redirect, hashed build files are cached at the edge
+// (weight and round trips): the bare address serves the player with no redirect, hashed build files are cached at the edge
 // (and only those), and the player stylesheet is derived from the one source without the console's styles.
 import test from 'node:test';
 import assert from 'node:assert/strict';

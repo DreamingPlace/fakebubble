@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { emptyCharacter } from '../../../src/features/admin/character-form.ts';
@@ -6,7 +6,7 @@ import { characterWorkbench } from '../../../src/features/admin/character-workbe
 import type { CharacterDetail, CharacterProfile } from '../../../src/services/character-admin-api.ts';
 import { flush, installFakeDom, type FakeElement } from '../fake-dom.ts';
 
-/** Part 24j: 身份与展示 carries the 角色代码 (its own save), the checklist of an import, and the Fish id is prefilled on 声音. */
+/** 身份与展示 carries the 角色代码 (its own save), the checklist of an import, and the Fish id is prefilled on 声音. */
 const profile = (): CharacterProfile => {
   const p = emptyCharacter();
   Object.assign(p.template, { id: 'jojo', name: 'JOJO', persona: '离线合成人设', version: 3 });
@@ -198,8 +198,8 @@ test('the 声音 page offers the Fish id from the import prefilled; nothing is p
   const f = bench(t, true, structuredClone(meta));
   await f.workbench.open('jojo');
   await flush();
-  // Part 29 B (named exception): the one voice field is 「Fish 音色 ID」 (it was 「已有 Fish 音色 referenceId」 on the materials fold).
-  // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): the voice field is 「音色编号」, it was 「Fish 音色 ID」.
+  // the one voice field is 「Fish 音色 ID」.
+  // the voice field is 「音色编号」.
   const field = f.root.querySelectorAll('label').find((l) => l.textContent.includes('音色编号'))!;
   assert.equal(field.querySelector('input')!.value, 'fish_ref_001');
   assert.equal(f.calls.filter((c) => c.op === 'prepare').length, 0);

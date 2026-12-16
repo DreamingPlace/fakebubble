@@ -25,7 +25,7 @@ const client = (): Client => ({
 const a = (path: string) => `${API}/account${path}`;
 
 /**
- * Part 22b: ONE real-HTTP workerd database with the console's system pages wired to the real budget Worker object. Players of
+ * ONE real-HTTP workerd database with the console's system pages wired to the real budget Worker object. Players of
  * every shape exist together (a trial guest, a registered player, a daily_refill player near its cap, one AT its cap, an
  * unlimited holder) and grants, 重置全部额度, 续期价格 and 预算充值 run against them, with SIGNUP_BONUS_ENABLED and
  * PLAYER_MODEL_CHOICE_ENABLED on and off. Balances, events, 消费记录 rows and the 我的信息 display are asserted after each step.
@@ -240,12 +240,12 @@ for (const combo of COMBOS) {
 
     // ---- 概览 and 系统状态 first: the page is usable whatever the switches say ----
     const overview = await f.call(`${ADMIN}/overview/read`, owner, {});
-    // Named exception (Part 22c): the owner's 概览 also carries `stats` (yesterday and this month's spend; null for an administrator without stats.read). No assertion was weakened.
+    // the owner's 概览 also carries `stats` (yesterday and this month's spend; null for an administrator without stats.read).
     assert.deepEqual(Object.keys(overview).sort(), ['day', 'stats', 'today', 'warnings']);
     assert.deepEqual(Object.keys(overview.today).sort(), ['failedReplies', 'replies', 'spendMicros', 'voiceReplies']);
     const status = await f.call(`${ADMIN}/system/status`, owner, {});
     assert.equal(status.version.matches, true, 'the ledger is the expected one');
-    // Named exception (22b follow-up): the schema version is the code's latest migration, not a literal (22a2 added 127).
+    // the schema version is the code's latest migration, not a literal (22a2 added 127).
     assert.equal(status.version.schemaVersion, LATEST_MIGRATION);
     assert.equal(status.flags.signupBonus, combo.bonus);
     assert.equal(status.flags.playerModelChoice, combo.choice);
@@ -394,7 +394,7 @@ for (const combo of COMBOS) {
       const resetId = randomUUID();
       const reset = await f.call(`${ADMIN}/points/reset`, owner, { requestId: resetId });
       // registered → 100 (only when it holds points); refill → +min(7 × 50, cap 120 − balance); never lowers; unlimited and guests untouched.
-      // Named exception (22b follow-up, the owner changed the product rule): daily_refill adds on top of the balance, so the player
+      // daily_refill adds on top of the balance, so the player
       // already at its cap is counted 已达上限 (atCap), not 已不低于目标 (alreadyFull).
       if (eligible('registered')) {
         const added = 100 - model.registered!;
@@ -784,7 +784,7 @@ test('22b 概览 and 系统状态 numbers come from real data: today’s replies
   assert.doesNotMatch(after.__text, /daily@example|principal|operation-/i);
 });
 
-// Named exception family (22b follow-up): the owner changed the 重置全部额度 rule for daily_refill holders - +7 days of N ON TOP of the
+// the owner changed the 重置全部额度 rule for daily_refill holders - +7 days of N ON TOP of the
 // balance, never above the cap. This test states the four agreed examples explicitly (N = 50, cap 1000) over real HTTP.
 test('22b 重置全部额度 for daily_refill: +7 × N on top of the balance up to the cap (the four agreed examples), idempotent, then the next UTC day refills only up to the cap', async (t) => {
   const f = setup(t);
@@ -882,7 +882,7 @@ test('22b 重置全部额度 for daily_refill: +7 × N on top of the balance up 
   assert.deepEqual(await balances(), [870, 1000, 1000, 1000], 'only the player below the cap gets +50');
 });
 
-// Part 22b follow-up (22a2 is merged): 系统状态 → 清理 lists, per failing principal, where its purge broke and how many times - from the same
+// 系统状态 → 清理 lists, per failing principal, where its purge broke and how many times - from the same
 // source as operator inspect (WebCloudRetention.health) - and no id.
 test('22b 系统状态 清理: phase / sub / errorName / messageShape and the count per failing principal, no ids; a purged principal is not listed', async (t) => {
   const f = setup(t);
@@ -931,7 +931,7 @@ test('22b 系统状态 清理: phase / sub / errorName / messageShape and the co
   assert.equal((await f.call(`${ADMIN}/overview/read`, owner, {})).warnings.retentionFailing, 2);
 });
 
-// Part 54: 未确认的调用 - listed with a pseudonymous code, settled by the OWNER only, at the held amount or a lower one, once.
+// 未确认的调用 - listed with a pseudonymous code, settled by the OWNER only, at the held amount or a lower one, once.
 test('54 未确认的调用: a code, provider, model, stage, held amount, age and error code; the owner settles one call from the bill; nothing identifies a player', async (t) => {
   const f = setup(t);
   await f.fixture('/fixture/assets');

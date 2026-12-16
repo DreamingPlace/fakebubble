@@ -163,7 +163,7 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
         : String(url).includes('googleapis')
           ? 'gemini'
           : 'deepseek';
-      // Part 37a: a 新 column's draft is a plain completion (no tools) and its second pass is the guard tool.
+      // a 新 column's draft is a plain completion (no tools) and its second pass is the guard tool.
       const tool = !body.tools
         ? 'draft'
         : (body.tools[0].function.name as string) === 'submit_dialogue_draft'
@@ -306,7 +306,7 @@ async function drain(f: ReturnType<typeof fixture>, limit = 400) {
   return n;
 }
 
-// ---- Part 37a: columns are (model, writer) -------------------------------------------------------------------------------
+// ---- columns are (model, writer) -------------------------------------------------------------------------------
 
 test('37a columns: DeepSeek·旧 next to DeepSeek·新 on one run, the live switch is ignored, 新 sends the plain draft and the guard', async (t) => {
   const f = fixture(t);
@@ -400,7 +400,7 @@ test('37a columns: a run stored before this Part (a model key without a writer) 
   );
 });
 
-// ---- Part 37a-2: 开场 (a welcome line with its 情境, then 5 follow-ups) --------------------------------------------------------
+// ---- 开场 (a welcome line with its 情境, then 5 follow-ups) --------------------------------------------------------
 
 test('37a-2 开场: starts from the welcome line with its 情境; only the 新 column is told the note and the teammates', async (t) => {
   const f = fixture(t);
@@ -467,7 +467,7 @@ test('37a-2 roster: the other published characters in catalog order, cards only 
   assert.ok(!JSON.stringify(roster).includes('persona'), 'no setting travels');
 });
 
-// ---- Part 40: columns in parallel, a 预演 is never starved, refusals ---------------------------------------------------------
+// ---- columns in parallel, a 预演 is never starved, refusals ---------------------------------------------------------
 
 test('40 parallel: the columns of a run are claimed side by side (at most 3, one call per column), a column keeps its turns in order', async (t) => {
   const f = fixture(t);

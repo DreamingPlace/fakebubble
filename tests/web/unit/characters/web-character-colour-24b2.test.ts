@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Store } from '../../../../apps/server/platform/store.ts';
@@ -189,7 +189,7 @@ test('the admin routes let castSource through on both 预演 starts and let a co
   );
 });
 
-// Part 24b-6, round 4: the admin character list also returns each character's main colour, read-only, so every console page can
+// the admin character list also returns each character's main colour, read-only, so every console page can
 // colour a character without opening it.
 test('the admin list returns each 主色: the draft colour, else the published one, else null; always #RRGGBB or null', (t) => {
   const f = fixture(t);
@@ -218,7 +218,7 @@ test('the admin list returns each 主色: the draft colour, else the published o
     'color',
     'displayName',
     'draftRevision',
-    // Part 24l (named exception): the list also says where the sidebar puts the character.
+    // the list also says where the sidebar puts the character.
     'group',
     'online',
     'publishedVersion',

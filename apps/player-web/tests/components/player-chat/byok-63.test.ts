@@ -1,4 +1,4 @@
-// Part 63: the key screen and the model picker's key groups (a fake DOM; the real page is driven by scripts/check-web-part-63-browser.ts).
+// the key screen and the model picker's key groups (a fake DOM; the real page is driven by scripts/check-web-part-63-browser.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openModelPicker } from '../../../src/features/prototype/model-picker.ts';

@@ -1,4 +1,4 @@
-// Part 32 (audit F-08): password hashing outside the business object, in real workerd. The business Worker script's own
+// (audit F-08): password hashing outside the business object, in real workerd. The business Worker script's own
 // WebKdfService, bound to itself as KDF (the same shape as workers/web-cloudflare/deploy/business.json.example).
 import test from 'node:test';
 import assert from 'node:assert/strict';

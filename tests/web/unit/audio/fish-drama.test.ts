@@ -18,7 +18,7 @@ import { PROVIDER_PRICES } from '../../../../apps/server/generation/web-provider
 import { parseTextDraft } from '../../../../apps/server/generation/accepted-text-protocol.ts';
 import { textRequest } from '../../../text-fixtures.ts';
 
-// The s2.1-pro half of this fixture was generated from the code on main (Part 17f, cf4d2d6) before Drama 3 existed:
+// The s2.1-pro half of this fixture was generated from the code on main (cf4d2d6) before Drama 3 existed:
 // the s2.1 wire format must stay byte-for-byte what the approved voices use.
 const snapshots = JSON.parse(
   readFileSync(new URL('../../fixtures/fish-payload-snapshots.json', import.meta.url), 'utf8'),
@@ -167,7 +167,7 @@ test('per-voice resolution: only unpinned (s2.1-pro) bindings follow the site de
   assert.equal(isVoiceModelBinding('pin:drama-3'), false);
 });
 
-// Part 21i (named exception): the ledger now reserves 50 micros/byte for drama-3 (Fish bills it per character: USD 10/M until
+// the ledger now reserves 50 micros/byte for drama-3 (Fish bills it per character: USD 10/M until
 // 2026-11-12, USD 50/M after; a byte is never fewer than a character), no longer the s2.1 bound of 15. s2.1-pro is unchanged.
 test('ledger: drama-3 reserves 50 micros/byte, the post-discount list price per character; s2.1-pro stays 15', () => {
   const fish = PROVIDER_PRICES.filter((price) => price.provider === 'fish');

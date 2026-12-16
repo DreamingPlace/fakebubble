@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { cloudAdminMailer } from '../../../../apps/server/cloudflare/web-admin-mail.ts';
 
-// Part 24b-5: the product and the operator are called Burbur everywhere a person reads a name.
+// the product and the operator are called Burbur everywhere a person reads a name.
 const read = (path: string) => readFileSync(path, 'utf8');
 
 test('administrator emails carry Burbur in the subject', async () => {

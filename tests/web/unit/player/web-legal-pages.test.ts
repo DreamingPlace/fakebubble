@@ -17,7 +17,7 @@ test('both legal pages are static Chinese documents with no script, linked to ea
     assert.match(html, /^<!doctype html>/);
     assert.match(html, /<html lang="zh-CN">/);
     assert.doesNotMatch(html, /<script|javascript:|\son[a-z]+\s*=/i, 'static: nothing executes');
-    // NAMED EXCEPTION (Part 37c-1): the dictionary's CC BY 4.0 license requires its credit WITH the link, on this page only; that one
+    // the dictionary's CC BY 4.0 license requires its credit WITH the link, on this page only; that one
     // address is allowed, every other external resource or link is still refused (and the other page has none at all).
     assert.doesNotMatch(
       html.replaceAll('https://github.com/re-skylar/chinese-meme-dict', ''),
@@ -32,12 +32,12 @@ test('both legal pages are static Chinese documents with no script, linked to ea
   }
 });
 
-// Named exception (Part 19): the test that stood here ("every fact the owner must confirm is marked 【待确认：…】, and the
+// the test that stood here ("every fact the owner must confirm is marked 【待确认：…】, and the
 // unfinished-draft banner is there") described the DRAFT stage. The owner's facts are now in the pages, so it is replaced by
 // the checks below; every other legal-page test in this file is unchanged.
-// Named exception (Part 24b-5): the owner renamed the operator to Burbur everywhere, so the pinned operator name and the
+// the owner renamed the operator to Burbur everywhere, so the pinned operator name and the
 // "最近更新" date (the merge date of that rename) change below. Every other assertion in this test is unchanged.
-test('legal pages finalized in Part 19: no 待确认, no draft banner, and the owner facts are in', () => {
+test('legal pages finalized: no 待确认, no draft banner, and the owner facts are in', () => {
   const EMAIL = 'contact@4th-generation.fans';
   for (const name of ['privacy.html', 'terms.html']) {
     const html = read(name);

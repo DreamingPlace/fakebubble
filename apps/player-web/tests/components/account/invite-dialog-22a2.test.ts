@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { inviteDialogHtml } from '../../../src/features/account/invite-dialog-html.ts';
 
-// Part 22a2: the 注册 button and 注册后即可使用邀请码 are a GUEST's. A signed-in player's 输入邀请码 dialog is the code field and 兑换.
+// the 注册 button and 注册后即可使用邀请码 are a GUEST's. A signed-in player's 输入邀请码 dialog is the code field and 兑换.
 const SIGNUP_LINE = '注册后即可使用邀请码';
 
 test('a signed-in player’s invite dialog has the code field and 兑换 and nothing about signing up', () => {

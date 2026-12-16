@@ -25,7 +25,7 @@ const sha = (text: string | Buffer) => createHash('sha256').update(text).digest(
 const V8_DIR = new URL('../../../../prompts/v8/', import.meta.url);
 
 test('37a-3 pins: every v8 file and the whole set are pinned, and the new pin is written in docs/status/part-58.md', () => {
-  // Named, deliberate change (Part 37a-3): v8 is not live, so these hashes moved; v7 did not.
+  // Pin the v8 hashes separately from the live v7 hashes.
   const pinned: Record<string, string> = {
     'cast-context.md': '533488c6a6e27c0fba1ecc01317e24f05d7f9ff6f856cbc8d3d45b2fd0daa42f',
     'guard.md': 'cbfc5b4045709751d74759bc560200d720c4c708e1cee759a35022c67021c7cc',
@@ -40,7 +40,7 @@ test('37a-3 pins: every v8 file and the whole set are pinned, and the new pin is
   assert.equal(WRITER_V8_PROMPT_SHA256, '73d6855c6a5edcfa6b89684ec5f2824e888f39413cbb0d70741e93045fd1315d');
   assert.equal(writerPromptBytesHash(), WRITER_V8_PROMPT_SHA256);
   assert.equal(writerPromptHash(), '6cb2cf4724c335db073cf156eeacddfbfcce0fa5622e46e44a2cd6eb6cf1b20f');
-  // Part 50 and later keep their notes in docs/status/; the pin is documented in the notes of the Part that changed it (Part 58).
+  // Pin changes are documented in docs/status/.
   const status =
     readFileSync(new URL('../../../../docs/STATUS.md', import.meta.url), 'utf8') +
     readFileSync(new URL('../../../../docs/status/part-58.md', import.meta.url), 'utf8');
@@ -59,7 +59,7 @@ test('37a-3 writer.md says the new things in plain words, and its hard lines are
   const text = PROMPTS_V8.writer;
   for (const phrase of [
     '常带点你自己的东西来聊',
-    // NAMED EXCEPTION (Part 51, rule 6): 「情绪写在字里」 was replaced by the proportion rule.
+    // 「情绪写在字里」 was replaced by the proportion rule.
     '情绪的强弱要和真正发生的事相称',
     '起个话题',
     '问句偶尔才用，多数回复不以问句收尾',
@@ -89,7 +89,7 @@ test('37a-3 addendum: chosen by the model that writes the draft; none without on
       writerDraftMessages(request)[1]!.content,
     );
   }
-  // NAMED EXCEPTION (Part 64): 'openai' is now a valid (BYOK) provider, so the unknown one here is 'mistral'. Claude and GPT take the
+  // 'openai' is now a valid (BYOK) provider, so the unknown one here is 'mistral'. Claude and GPT take the
   // same v8 prompt with NO addendum line (the v8 pin does not move).
   assert.throws(() => writerDraftMessages(request, 'mistral' as never), { code: 'WRITER_V8_REQUIRED' });
   for (const byok of ['openai', 'anthropic'] as const)

@@ -119,7 +119,7 @@ test('22a a registered player’s page: 资料, 额度, 安全, 退出登录 and
   assert.ok(f.text().includes('ABCD2345'));
   assert.ok(f.text().includes('p***@example.com'));
   assert.ok(f.text().includes('注册玩家'));
-  // Part 25a (named exception): the 额度 block shows the number, not the "剩余 … · 约可聊 N 条" line (that stays in the top bar and the
+  // the 额度 block shows the number, not the "剩余 … · 约可聊 N 条" line (that stays in the top bar and the
   // model sheet), and never the cap.
   assert.equal(f.sheet.querySelector('.mi-big')!.textContent, '150');
   assert.doesNotMatch(f.text(), /约可聊|每天最多|上限/);
@@ -157,7 +157,7 @@ test('22a rows do what they say, and the page has no helper line', async (t) => 
   assert.equal(paragraphs.length, 0, '21i: no small print under the rows');
 });
 
-// Part 25a (named exception): the tier is a pill ("邀请"), the end date a chip, the refill "/ 每天 +N" after the number and the balance a
+// the tier is a pill ("邀请"), the end date a chip, the refill "/ 每天 +N" after the number and the balance a
 // bar; the old "邀请 · 每天 +N 点" line and "剩余 … · 约可聊 …" line are gone from this page.
 test('22a an unlimited player sees 不限量 and an invitation pill; a daily-refill player sees N and the date, never the cap', (t) => {
   const unlimited = open(t, {
@@ -240,7 +240,7 @@ test("22a the page decides a tier from the server's effective tier ONLY, never f
   assert.equal(tierView({ tier: undefined, modelChoice: choice() }).label, '注册玩家');
 });
 
-// ---- Part 25a: the 额度 block in every state ----------------------------------------------------------------------------
+// ---- the 额度 block in every state ----------------------------------------------------------------------------
 
 const refillPlan = (expiresAt: number | null) => ({
   kind: 'daily_refill' as const,

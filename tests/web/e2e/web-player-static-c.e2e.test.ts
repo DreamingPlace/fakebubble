@@ -118,7 +118,7 @@ test('C fixed A-S4-002: independent TLS static boundary with synthetic build onl
     rmSync(join(styles, 'main.css'));
     writeFileSync(join(styles, 'main.css'), 'body { color: #123456; }');
     const built = buildWebPlayer({ root: fixture, output: dist });
-    // Part 15 named exception: dependency graph becomes one hashed bundle + CSS + HTML.
+    // dependency graph becomes one hashed bundle + CSS + HTML.
     assert.equal(built.files, 3);
     const manifest = JSON.parse(readFileSync(join(dist, 'player-manifest.json'), 'utf8')) as {
       files: Record<string, string>;

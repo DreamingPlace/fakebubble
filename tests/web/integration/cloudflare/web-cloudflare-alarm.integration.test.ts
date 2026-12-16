@@ -90,7 +90,7 @@ test('uncertain Alarm output is never retried, survives restart, and original de
   const guest = await f.call<Guest>('/bootstrap', {});
   await f.call('/alarm-mode', { mode: 'unknown' });
   await f.call('/admit', admission(guest));
-  // Part 54 NAMED EXCEPTION: an UNKNOWN reply ends as failed at once (quota released) instead of waiting as 'unknown' for its
+  // an UNKNOWN reply ends as failed at once (quota released) instead of waiting as 'unknown' for its
   // deadline. Still asserted: the call is never retried (calls unchanged across a restart) and the provider hold is kept.
   const before = await until(f, (s) => s.operations[0]?.status === 'failed' && s.alarm === null);
   assert.equal(before.operations[0]!.quota_state, 'released');
@@ -145,7 +145,7 @@ test('workerd restart during sent speech waits out the old coordinator and never
   const reopened = await f.call<State>('/alarm-status');
   assert.equal(reopened.coordinator.epoch, epoch);
   assert.deepEqual(reopened.calls, sent.calls);
-  // Part 54 NAMED EXCEPTION: recovery ends the reply as failed (it was 'unknown' until its deadline); the held money and the
+  // recovery ends the reply as failed (it was 'unknown' until its deadline); the held money and the
   // never-replayed call are asserted as before.
   const recovered = await until(f, (s) => s.operations[0]?.status === 'failed', 45_000);
   assert.ok(recovered.coordinator.epoch > epoch);

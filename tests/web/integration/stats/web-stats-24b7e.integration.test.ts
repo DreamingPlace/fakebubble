@@ -8,7 +8,7 @@ import { DAY, T0, tiersFixture } from '../../fixtures/invite-tiers.ts';
 registerSqlTextLoader();
 
 /**
- * Part 24b-7e: the 总览 chart read answers 30d and 90d too, and, for replies on a daily range, one series per chosen text model next to the
+ * the 总览 chart read answers 30d and 90d too, and, for replies on a daily range, one series per chosen text model next to the
  * one per character. Read-only, the same permission (stats.read, through the same route), no table, no migration; names only.
  */
 const X = 'fixture-character',

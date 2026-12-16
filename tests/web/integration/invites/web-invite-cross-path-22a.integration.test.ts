@@ -22,7 +22,7 @@ const client = (): Client => ({ cookie: '', csrf: '', peer: `10.22.0.${++peers}`
 const a = (path: string) => `${API}/account${path}`;
 
 /**
- * Part 22a follow-up, item 5 (Part 22x: the old data is the shape migration 126 leaves). ONE real-HTTP workerd database holding
+ * The old data has the shape migration 126 leaves. ONE real-HTTP workerd database holding
  * OLD and NEW data together: an old invited player with a login (migration 125 backfilled an unlimited entitlement for it), an
  * old invited player without a login (126: an expired guest, no access), a new daily_refill holder, and a plain registered player. Revoke, expiry, the model-choice switch both ways,
  * redemption and a refill across a UTC midnight run against all of them, and tier, charge and display are asserted for each.
@@ -227,7 +227,7 @@ test('22a cross-path: old and new invite data side by side over real HTTP - tier
     [A, aId, 'old.login@example.com'],
     [A2, a2Id, 'old.login2@example.com'],
   ] as const) {
-    // Named exception (Part 22x): a revoked entitlement no longer ends the player's sessions (only the legacy grant did); the
+    // a revoked entitlement no longer ends the player's sessions (only the legacy grant did); the
     // player stays signed in and is registered at once. A fresh login on the same account changes nothing.
     assert.equal((await info(actor)).signedIn, true);
     actor.cookie = '';

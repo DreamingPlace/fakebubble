@@ -5,9 +5,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { topology54, type Player } from '../../fixtures/topology-54.ts';
 
 /**
- * Part 36 on the production topology (edge, business Durable Object with its ALARM, budget, generation; a fake provider network):
+ * on the production topology (edge, business Durable Object with its ALARM, budget, generation; a fake provider network):
  *   - three bubbles are stored one by one; the business object's own alarm closes the batch after 4 s of quiet and ONE reply answers
- *     them (one draft + one review call, one voice call per clip: Part 54's round-trip count is unchanged);
+ *     them (one draft + one review call, one voice call per clip: round-trip count is unchanged);
  *   - five bubbles close the batch at once, without waiting for the alarm;
  *   - a bubble sent while she replies waits for the next turn;
  *   - a reload (a second read of the history) mid-batch shows every bubble;
@@ -68,7 +68,7 @@ const untilTurn = async (
   throw new Error(`turn never reached the wanted state: ${JSON.stringify(last)}`);
 };
 
-test('three bubbles → ONE reply after 4 s of quiet (the alarm closes the batch); Part 54 round trips unchanged; one charge', async (t) => {
+test('three bubbles → ONE reply after 4 s of quiet (the alarm closes the batch); round trips unchanged; one charge', async (t) => {
   const f = await topology54(t);
   await f.install();
   await f.configure({ scale: 0.01, slowEvery: 0 });

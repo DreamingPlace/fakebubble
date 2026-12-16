@@ -3,7 +3,7 @@ import test from 'node:test';
 import { isReadOnlyAdminPost } from '../../../../apps/server/cloudflare/web-admin-read.ts';
 import { WEB_HTTP_LIMITS } from '../../../../config/web-v1.ts';
 
-// Named exception (Part 22x): /admin/invites/list was removed with the legacy invite system, so it leaves the allowlist.
+// /admin/invites/list was removed with the legacy invite system, so it leaves the allowlist.
 test('read-only admin POSTs are an explicit allowlist', () => {
   for (const path of [
     '/admin/characters/list',
@@ -60,7 +60,7 @@ test('the read budget is higher than the write budget', () => {
   assert.ok(WEB_HTTP_LIMITS.adminReadsPerIpPerMinute < WEB_HTTP_LIMITS.requestsPerIpPerMinute);
 });
 
-// Part 22b: the read-only allowlist for the new routes. points/preview is NOT read-only: with an email target it writes a points-lookup
+// the read-only allowlist for the new routes. points/preview is NOT read-only: with an email target it writes a points-lookup
 // audit row (the same reason 22a2 took invites/batch-detail off the list), so it keeps the write limit.
 test('22b: 概览, 系统状态 and the reset preview are read-only; points/preview, grant, reset, renew and top-up are writes; batch-detail stays a write', () => {
   for (const path of ['/admin/overview/read', '/admin/system/status', '/admin/points/reset-preview'])
@@ -78,7 +78,7 @@ test('22b: 概览, 系统状态 and the reset preview are read-only; points/prev
     assert.equal(isReadOnlyAdminPost(path), false, path);
 });
 
-// Part 41: the clip-takes price reads (one per pause in typing, one per slot on open) and the audio of a take are reads. A new test: the
+// the clip-takes price reads (one per pause in typing, one per slot on open) and the audio of a take are reads. A new test: the
 // older ones above are unchanged (material-audio stays a write there on purpose).
 test('41: take estimates, take list and take audio are read-only; take writes keep the write limit', () => {
   for (const action of ['take-list', 'take-estimate', 'take-estimate-direction', 'take-audio'])

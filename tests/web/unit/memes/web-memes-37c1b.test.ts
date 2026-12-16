@@ -23,7 +23,7 @@ import { SHIPPED_MEME_LIBRARY, buildMatchLibrary, matchMemes } from '../../../..
 import { parseDelimited } from '../../../../apps/server/memes/meme-import.ts';
 import { curationCounts, readData, shipsOff } from '../../../../scripts/build-memes.ts';
 
-/** Part 37c-1b: the data's categories, the matcher over a library, the upload's text parser, the page's words. */
+/** the data's categories, the matcher over a library, the upload's text parser, the page's words. */
 const NONE = new Set<string>();
 const KNOW = readMemeUse({});
 

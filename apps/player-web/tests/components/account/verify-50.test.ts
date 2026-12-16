@@ -1,4 +1,4 @@
-// Part 50: verification at page load. Pure logic only (the real page is driven by scripts/check-web-verify-50-browser.ts):
+// verification at page load. Pure logic only (the real page is driven by scripts/check-web-verify-50-browser.ts):
 // the public catalog may carry the PUBLIC site key (and nothing else new), (the session starting alongside the catalog read is driven in the browser check)
 // the early challenge token is used once for a new guest and never for anything else, a returning visitor starts none.
 import test from 'node:test';

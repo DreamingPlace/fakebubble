@@ -1,5 +1,5 @@
-// Part 31b named exception (owner rule: no explanatory text on player pages): the 记忆不变 sentence left the model confirm line; only those assertions changed.
-// Part 25a (named exceptions, all in the model sheet): a row says "{n} 点/条" (no 约), the confirm sentence is "之后用 {model} · {n} 点/条
+// Player pages carry no explanatory text, so the model confirmation omits the 记忆不变 sentence.
+// a row says "{n} 点/条" (no 约), the confirm sentence is "之后用 {model} · {n} 点/条
 // （语音 +N）。记忆不变。" (unmetered: "之后用 {model}。"), the buttons are 取消 / 换 and success says "已换成 {model}". The chat ⋯ menu's
 // "切换回复模型 · 约 N 点/条" is unchanged.
 import test from 'node:test';
@@ -184,7 +184,7 @@ test('a failed switch keeps the sheet open, says so, and can be retried', async 
   assert.equal(doc.body.querySelector('.mp-sheet'), null);
 });
 
-// Part 21f (named exception): the note names the models: "{chosen} 繁忙，由 {actual} 回复 · 按 {billed} 计费".
+// the note names the models: "{chosen} 繁忙，由 {actual} 回复 · 按 {billed} 计费".
 test('the backup note is plain text and names the models; an invited player is told no billing', (t) => {
   installFakeDom(t);
   assert.equal(
@@ -413,11 +413,11 @@ test('an invited player picks a model without prices or balance: nothing is char
   assert.equal(modelCopy.menuSub(free), 'DeepSeek');
 });
 
-// ---- Part 21f: the chat ⋯ menu, the first-time guide, a current balance, 消费记录 ------------------------------------------
+// ---- the chat ⋯ menu, the first-time guide, a current balance, 消费记录 ------------------------------------------
 
 const titlesOf = (items: FakeElement[]) => items.map((item) => item.querySelector('.chat-menu-title')!.textContent);
 const guestAccount: AccountInfo = { signupEnabled: true, signedIn: false };
-// An unlimited entitlement (Part 22a): the page reads the server's effective tier, never the principal kind.
+// An unlimited entitlement: the page reads the server's effective tier, never the principal kind.
 const invitedAccount: AccountInfo = {
   signupEnabled: true,
   signedIn: true,
@@ -433,24 +433,24 @@ test('chat ⋯ menu: 切换回复模型 and 共创 only, in that order; a guest 
   const signedUp = chat(t, { ...login, modelChoice: info });
   await signedUp.attach();
   const items = signedUp.menu();
-  // Part 25b (named exception): the chat's ⋯ menu gains 外观 (the chat's background colour and the player's avatar frame; the owner asked
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat's ⋯ menu gains 外观 (the chat's background colour and the player's avatar frame; the owner asked
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.deepEqual(titlesOf(items), ['切换回复模型', '一起共创角色', '外观', '重新开始']);
   assert.equal(items[0]!.querySelector('.chat-menu-sub')!.textContent, 'DeepSeek · 约 10 点/条');
   items[0]!.click();
   assert.ok(signedUp.doc.body.querySelector('.mp-sheet'), 'the picker opens');
   const guest = chat(t, guestAccount);
   await guest.attach();
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.deepEqual(titlesOf(guest.menu()), ['一起共创角色', '外观', '重新开始']);
   const invited = chat(t, invitedAccount);
   await invited.attach();
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.deepEqual(titlesOf(invited.menu()), ['切换回复模型', '一起共创角色', '外观', '重新开始']);
   // Flag off (a login without a picker): 共创 only, the account entries are in the top menu.
   const noPicker = chat(t, login);
   await noPicker.attach();
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.deepEqual(titlesOf(noPicker.menu()), ['一起共创角色', '外观', '重新开始']);
 });
 
@@ -472,7 +472,7 @@ test('first-time guide: a bubble at ⋯ when a chat is first opened; tap or open
   assert.equal(head().querySelectorAll('.chat-guide').length, 0, 'not before a chat is opened');
   await f.openChat(live);
   assert.equal(head().querySelectorAll('.chat-guide').length, 1);
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.equal(head().querySelector('.chat-guide')!.textContent, '给瓜瓜换个大脑？或者来说说你心中的瓜瓜～');
   // Tapping the bubble dismisses it and remembers.
   head().querySelector('.chat-guide')!.click();
@@ -490,7 +490,7 @@ test('first-time guide: a bubble at ⋯ when a chat is first opened; tap or open
   const guest = chat(t, guestAccount);
   await guest.openChat(await guest.attach());
   const bubble = guest.cards.get('wei-guagua')!.querySelector('.chat-guide')!;
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.equal(bubble.textContent, '给瓜瓜换个大脑？或者来说说你心中的瓜瓜～');
   guest.menu();
   assert.equal(guest.cards.get('wei-guagua')!.querySelectorAll('.chat-guide').length, 0);
@@ -579,11 +579,9 @@ test('消费记录: top account menu entry opens the page with balance, this mon
   await f.attach();
   const nick = f.header
     .querySelectorAll('.head-actions button')
-    .filter(
-      (b) => !b.classList.contains('head-world'),
-    )[0]! /* Part 65 named exception: the 世界背景 button is not the account button */;
+    .filter((b) => !b.classList.contains('head-world'))[0]! /* the 世界背景 button is not the account button */;
   nick.click();
-  // Part 22a (named exception): the top account menu is 我的信息 now; 消费记录 is its link in the 额度 section.
+  // the top account menu is 我的信息 now; 消费记录 is its link in the 额度 section.
   const entries = f.doc.body
     .querySelector('.mi-sheet')!
     .querySelectorAll('button')
@@ -592,7 +590,7 @@ test('消费记录: top account menu entry opens the page with balance, this mon
   entries.find((b) => b.textContent === '消费记录')!.click();
   await flush();
   const sheet = f.doc.body.querySelector('.bl-sheet')!;
-  // Part 21i (named exception): the balance line became the free-quota summary card.
+  // the balance line became the free-quota summary card.
   assert.equal(sheet.querySelector('.bl-balance')!.textContent, '免费额度 100 点 · 已用 24 · 剩余 76');
   const tables = sheet.querySelectorAll('.bl-table');
   assert.equal(tables.length, 2);
@@ -607,7 +605,7 @@ test('消费记录: top account menu entry opens the page with balance, this mon
   assert.match(rows[1]!.textContent, /回复失败，已退还 22 点/);
   assert.match(rows[2]!.textContent, /注册赠送/);
   assert.equal(rows[2]!.querySelector('.bl-points')!.textContent, '+100 点');
-  assert.ok(!sheet.textContent.includes('只显示最近 90 天')); // Part 31b (named exception): the note is gone
+  assert.ok(!sheet.textContent.includes('只显示最近 90 天')); // the note is gone
   assert.equal(sheet.querySelector('.bl-pager')!.hidden, true, 'one page: no pager');
   assert.doesNotMatch(sheet.textContent, /\$|美元|元|principal|operation/);
 });
@@ -674,11 +672,9 @@ test('消费记录 rows: free replies say 不计点, no-voice says 无语音, pa
   await f.attach();
   f.header
     .querySelectorAll('.head-actions button')
-    .filter(
-      (b) => !b.classList.contains('head-world'),
-    )[0]! /* Part 65 named exception: the 世界背景 button is not the account button */
+    .filter((b) => !b.classList.contains('head-world'))[0]! /* the 世界背景 button is not the account button */
     .click(); // 我的信息 (a player on an unlimited entitlement)
-  // Part 22a (named exception): the dropdown is 我的信息 now; an entitled player's page has 消费记录.
+  // the dropdown is 我的信息 now; an entitled player's page has 消费记录.
   const entries = f.doc.body
     .querySelector('.mi-sheet')!
     .querySelectorAll('button')
@@ -709,9 +705,7 @@ test('消费记录 rows: free replies say 不计点, no-voice says 无语音, pa
   await broken.attach();
   broken.header
     .querySelectorAll('.head-actions button')
-    .filter(
-      (b) => !b.classList.contains('head-world'),
-    )[0]! /* Part 65 named exception: the 世界背景 button is not the account button */
+    .filter((b) => !b.classList.contains('head-world'))[0]! /* the 世界背景 button is not the account button */
     .click();
   broken.doc.body
     .querySelector('.mi-sheet')!
@@ -738,9 +732,7 @@ test('消费记录 is not offered to a guest or to a login without a points acco
   await noPoints.attach();
   noPoints.header
     .querySelectorAll('.head-actions button')
-    .filter(
-      (b) => !b.classList.contains('head-world'),
-    )[0]! /* Part 65 named exception: the 世界背景 button is not the account button */
+    .filter((b) => !b.classList.contains('head-world'))[0]! /* the 世界背景 button is not the account button */
     .click();
   assert.ok(!titlesOf(noPoints.header.querySelectorAll('.chat-menu-item')).includes('消费记录'));
 });
@@ -760,7 +752,7 @@ test('ProviderApi.billing posts the page and the clock offset, and parses strict
   await assert.rejects(junk.billing(1), /PROTOCOL_INVALID/);
 });
 
-// ---- Part 21g: a trial guest whose tier allows more than one model gets the picker -------------------------------------------
+// ---- a trial guest whose tier allows more than one model gets the picker -------------------------------------------
 
 const trialGuest = (modelChoice?: ModelChoiceInfo): AccountInfo => ({
   signupEnabled: true,
@@ -796,11 +788,11 @@ test('guest ⋯ menu: 切换回复模型 appears (before 共创) only when the s
   await two.openChat(await two.attach());
   assert.equal(
     two.cards.get('wei-guagua')!.querySelector('.chat-guide')!.textContent,
-    // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+    // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
     '给瓜瓜换个大脑？或者来说说你心中的瓜瓜～',
   );
   const items = two.menu();
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.deepEqual(titlesOf(items), ['切换回复模型', '一起共创角色', '外观', '重新开始']);
   assert.ok(!/点/.test(items[0]!.querySelector('.chat-menu-sub')!.textContent), 'no points are named for a guest');
   items[0]!.click();
@@ -810,12 +802,12 @@ test('guest ⋯ menu: 切换回复模型 appears (before 共创) only when the s
   resetChatGuide();
   const one = chat(t, trialGuest());
   await one.openChat(await one.attach());
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.equal(
     one.cards.get('wei-guagua')!.querySelector('.chat-guide')!.textContent,
     '给瓜瓜换个大脑？或者来说说你心中的瓜瓜～',
   );
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.deepEqual(titlesOf(one.menu()), ['一起共创角色', '外观', '重新开始']);
   // A guest has no spending history: no 消费记录 anywhere.
   assert.ok(!titlesOf(two.header.querySelectorAll('.chat-menu-item')).includes('消费记录'));

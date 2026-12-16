@@ -11,21 +11,21 @@ import { schema127 } from './invite-tiers.ts';
 import { migrateWebProviderStats } from '../../../apps/server/generation/web-provider-migration.ts';
 
 /**
- * Part 24a: one reply frozen end to end - the input snapshot, the v7 request and every prompt byte - on a store whose schema is
+ * one reply frozen end to end - the input snapshot, the v7 request and every prompt byte - on a store whose schema is
  * decided by the caller. The same scenario was run on main (3f57e04, schema 128) to capture tests/web/fixtures/cast-off-main.json;
  * with CAST_CONTEXT_ENABLED off, or on with nothing published, schema 129 must reproduce it exactly.
  */
 export const FREEZE_NOW = 1_800_000_000_000;
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
 
-/** The real schema through 128 (the schema of main before Part 24a). */
+/** The real schema through 128. */
 export function schema128() {
   const store = schema127();
   migrateWebProviderStats(store, FREEZE_NOW);
   return store;
 }
 
-/** `voiceModel` (Part 37a, default as before): the voice binding's model, for the writer tests that need a Drama 3 voice. */
+/** `voiceModel`: the voice binding's model, for the writer tests that need a Drama 3 voice. */
 export function seedFreezeScenario(
   store: Store,
   characterId = 'character',

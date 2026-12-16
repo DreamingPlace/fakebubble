@@ -872,7 +872,7 @@ test("42 the real writer request (v7 and v8) carries the broadcast as the charac
   }
 });
 
-// Part 45 (an addition to this file because the broadcast fixture lives here): a character's broadcast VOICE message can be shared
+// a character's broadcast VOICE message can be shared
 // like a reply's voice, and a broadcast text message cannot. The link opens to the character and the clip, and nothing names the player.
 test('45 a broadcast voice message can be shared; its text bubble and another player cannot', async (t) => {
   const f = fixture(t);

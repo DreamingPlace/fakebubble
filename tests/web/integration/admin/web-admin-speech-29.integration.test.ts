@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { localRuntime } from '../../../cloudflare/runtime.ts';
 
 /**
- * Part 29 A. The 24k-1 tests put a fake Fish provider ABOVE the worker boundary, so the production path
+ * The 24k-1 tests put a fake Fish provider ABOVE the worker boundary, so the production path
  * (business object -> WebAdminSpeech -> webCloudSpeech(env.GENERATION) -> generation worker speech() -> FishAudio) was never
  * exercised end to end. Here the business object, the budget object and the generation SESSION (the real class, which
  * enforces the send gate and the wire/usage checks) are real, workerd runs them, and only the Fish HTTP answer is faked.
@@ -42,7 +42,7 @@ async function admin(f: ReturnType<typeof runtime>) {
     profile = detail.published.profile;
   profile.template.version++;
   profile.template.persona += '语音端到端';
-  // A binding that carries the Fish id (the single field of Part 29 B): what the form writes when the id is typed.
+  // A binding that carries the Fish id: what the form writes when the id is typed.
   profile.template.voice = { profileId: 'e2e-voice', version: 1, speed: 1, referenceId: 'e2e-fish-reference' };
   const saved = await call(base + '/wei-guagua/save', { expectedRevision: null, profile });
   const prepared = await call(base + '/wei-guagua/material-prepare', {

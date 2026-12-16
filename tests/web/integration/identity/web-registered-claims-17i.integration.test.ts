@@ -8,7 +8,7 @@ import { DomainError } from '../../../../packages/domain/errors.ts';
 import type { WebRuntimeStore as WebStore } from '../../../../apps/server/platform/web-store-contract.ts';
 
 /**
- * Part 17i. A registered player (17h: a login and/or a signup bonus row) whose invite grant lapsed or whose trial window
+ * A registered player (17h: a login and/or a signup bonus row) whose invite grant lapsed or whose trial window
  * is over was ADMITTED, but the stage queue never claimed the operation, so it died at its deadline with no draft. These
  * tests run the REAL stage queue claim and the REAL executor over a real schema-123 store: nothing is replayed.
  */
@@ -99,7 +99,7 @@ async function drive(f: ReturnType<typeof modelFixture>, options: { step?: numbe
 const replyLines = (lines: string[]) =>
   lines.filter((line) => line.includes('"web_reply"')).map((line) => JSON.parse(line));
 
-// Named exception (Part 22x): the 'lapsed-invite-login' and 'lapsed-invite-bonus' shapes (a kind-'invite' principal whose grant
+// the 'lapsed-invite-login' and 'lapsed-invite-bonus' shapes (a kind-'invite' principal whose grant
 // lapsed) are deleted with the legacy invite principals; migration 126 made them guests with a login / a bonus past their
 // window, which are exactly the two shapes below, so the same claims and replies stay asserted for them.
 const REGISTERED: Shape[] = ['login-only-old', 'guest-bonus-past-window'];

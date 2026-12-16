@@ -21,7 +21,7 @@ test('player-data retention removes a purged player’s co-creation ideas and le
         input: { requestId: 'retention-round', characterId: 'wei-guagua', text: '共创保留期清理' },
       })),
     });
-  // Named exception (Part 22x): the protected player is a signed-up one holding an entitlement (the legacy invite is gone).
+  // the protected player is a signed-up one holding an entitlement (the legacy invite is gone).
   const admin = await f.call<{ cookie: string; csrf: string }>('/admin');
   const batch = await f.call<{ codes: string[] }>('/batch', {
     ...admin,

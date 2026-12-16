@@ -1,4 +1,4 @@
-// Part 32 measurement (run by hand: node tests/web/fixtures/measure-kdf-32.ts). Not a test: it prints numbers.
+// measurement (run by hand: node tests/web/fixtures/measure-kdf-32.ts). Not a test: it prints numbers.
 // Time per hash, and the workerd process's resident memory idle / after one hash / after 20 concurrent signups.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';

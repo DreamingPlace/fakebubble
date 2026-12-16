@@ -76,7 +76,7 @@ test('every known provider call lands in the aggregate table at LIST price; the 
   );
   const text = formatUsageReport(rows);
   assert.match(text, /xai\s+1\s+\$/);
-  // Part 21f (named exception): the table is version 2 and xAI is 25 points.
+  // the table is version 2 and xAI is 25 points.
   assert.match(text, /Points table v2: deepseek 10, gemini 20, xai 25, voice \+2/);
   assert.doesNotMatch(text, /operation|principal|world/i, 'nothing but aggregates');
 
@@ -138,7 +138,7 @@ test('every known provider call lands in the aggregate table at LIST price; the 
   );
 });
 
-// Part 21i (named exception): the ledger holds and charges 50 for drama-3 (was 15); the report's list price is 10 up to and including
+// the ledger holds and charges 50 for drama-3; the report's list price is 10 up to and including
 // 2026-11-12 and 50 from 2026-11-13 (the fixture runs on a day before that).
 test('usage:report costs a drama-3 reply at its LIST price (10 micros/byte) while the budget ledger holds and charges the 50 upper bound', async (t) => {
   const f = modelFixture(t, {

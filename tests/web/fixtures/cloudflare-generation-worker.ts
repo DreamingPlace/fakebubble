@@ -21,7 +21,7 @@ class SyntheticWebSession extends WebIsolatedGenerationSession {
       async (url, init) => {
         const speech = String(url).includes('fish.audio');
         const body = JSON.parse(String(init!.body));
-        // Part 30: the plain completion of 按反馈重录 (no tools): the DeepSeek answer is faked, the real session code runs.
+        // the plain completion of 按反馈重录 (no tools): the DeepSeek answer is faked, the real session code runs.
         if (!speech && !body.tools) {
           calls.push('direction');
           if (mode === 'direction-down') return new Response('{}', { status: 500 });
@@ -66,7 +66,7 @@ class SyntheticWebSession extends WebIsolatedGenerationSession {
     this.input.request = structuredClone(request);
     return super.text(request, policyHash, known, meter, accept);
   }
-  // Part 54: the reply path is one call with plain data; the same fake provider answers it.
+  // the reply path is one call with plain data; the same fake provider answers it.
   override runText(job: Parameters<WebIsolatedGenerationSession['runText']>[0]) {
     this.input.request = structuredClone(job.request);
     return super.runText(job);
@@ -77,7 +77,7 @@ export class SyntheticWebGenerationService extends WorkerEntrypoint {
   open() {
     return new SyntheticWebSession();
   }
-  /** Part 54: the single-call entries the business object uses for a reply, backed by the same synthetic session. */
+  /** the single-call entries the business object uses for a reply, backed by the same synthetic session. */
   runText(job: Parameters<WebIsolatedGenerationSession['runText']>[0]) {
     return new SyntheticWebSession().runText(job);
   }

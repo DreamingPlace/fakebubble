@@ -27,7 +27,7 @@ import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-s
 const origin = 'https://admin.fixture.invalid';
 
 /**
- * Part 59 (server and shared pieces): the admin session slides (8 h after the last request, 24 h at most); the cast document
+ * (server and shared pieces): the admin session slides (8 h after the last request, 24 h at most); the cast document
  * carries an optional, validated 关系注解 of a pair that reaches both characters' view and merges like any other entry.
  */
 function admin(t: test.TestContext) {
@@ -153,7 +153,7 @@ test('59: the note reaches the cast view of both characters (and of nobody else)
   assert.equal(validateCastDoc(saved, 'draft', lookup).errors.length, 0, 'a good note is valid');
 });
 
-test('59: Part 55 merge carries notes like any other entry; deleting a character takes its notes along', () => {
+test('59: merge carries notes like any other entry; deleting a character takes its notes along', () => {
   const base = normalize(doc());
   const mine = normalize(Object.assign(doc(), {}));
   setPairNote(mine as CastDoc, 'a', 'b', '我写的注解');

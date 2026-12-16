@@ -9,7 +9,7 @@ import {
 } from '../../../../../packages/contracts/web-provider.ts';
 import { FakeElement, flush, installFakeDom } from '../fake-dom.ts';
 
-/** Part 26a: an unregistered guest chats with one 小四四 (GUEST_ONE_CHARACTER_ENABLED); the page says so lightly and never sends. */
+/** an unregistered guest chats with one 小四四 (GUEST_ONE_CHARACTER_ENABLED); the page says so lightly and never sends. */
 const guest: AccountInfo = {
   signupEnabled: true,
   signedIn: true,
@@ -49,7 +49,7 @@ function chat(t: test.TestContext, first: string[] | undefined, submit?: () => P
       submits++;
       return submit!();
     },
-    // Part 36 NAMED EXCEPTION (harness): the page sends bubbles now; a bubble reaches the server through the same counted handler.
+    // the page sends bubbles now; a bubble reaches the server through the same counted handler.
     sendBubble: async () => {
       submits++;
       return submit!();

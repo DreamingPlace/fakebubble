@@ -27,7 +27,7 @@ const set = (f: ReturnType<typeof tiersFixture>, s: Switches) =>
   Object.assign(f.store, { publicFreeTier: s.signup, playerModelChoice: s.choice ? MODELS : undefined });
 
 /**
- * Part 22a follow-up: on a schema-125 database a code is ALWAYS an entitlement - never a legacy invite principal (a grant, kind
+ * on a schema-125 database a code is ALWAYS an entitlement - never a legacy invite principal (a grant, kind
  * 'invite', retention 'protected') - whatever the two switches say. Only daily_refill needs points.
  */
 for (const batchKind of ['unlimited', 'daily_refill'] as const)

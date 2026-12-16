@@ -9,7 +9,7 @@ import { textRequest } from '../../../text-fixtures.ts';
 import { captureFreeze, FREEZE_NOW, schema128, seedFreezeScenario } from '../../fixtures/cast-freeze.ts';
 
 /**
- * Part 26a: the character's welcome line is the first line of the chat. It comes from the published revision the request's
+ * the character's welcome line is the first line of the chat. It comes from the published revision the request's
  * template was frozen from, only when nothing earlier in the conversation was cut off, and only in a normal chat.
  */
 const OFF_MAIN = JSON.parse(

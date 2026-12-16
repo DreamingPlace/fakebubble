@@ -64,7 +64,7 @@ export function seedFixture(
     extra?.(selected);
   });
 }
-/** Part 22c: a real-HTTP test moves the UTC clock of the whole object forward by whole days (/fixture/stats/clock). */
+/** a real-HTTP test moves the UTC clock of the whole object forward by whole days (/fixture/stats/clock). */
 export const fixtureClock = { skewMs: 0 };
 
 export class WebBusinessFixture {

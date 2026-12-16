@@ -5,7 +5,7 @@ import type { TextDraft } from '../../../../apps/server/generation/accepted-text
 import { PROMPTS_V7 } from '../../../../apps/server/generation/prompts.generated.ts';
 import { auditReply, draftPresentation, textRequest } from '../../../text-fixtures.ts';
 
-// Part 18c: the real production case. The reviewer wrote decision "reject" but returned a complete, correct rewrite
+// the real production case. The reviewer wrote decision "reject" but returned a complete, correct rewrite
 // (replacementBubbles with coverage and topics). That is an accept of the rewrite; every other check is unchanged.
 const FIRST = '啊？什么系统提示，我又不是电脑。';
 const SECOND = '我是JoJo呀，你想聊什么，我陪你聊。';

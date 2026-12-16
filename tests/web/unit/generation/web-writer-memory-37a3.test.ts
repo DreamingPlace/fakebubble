@@ -14,7 +14,7 @@ import { textRequest } from '../../../text-fixtures.ts';
 import { NOW, memoryStore, scope } from '../../fixtures/memory-store.ts';
 
 /**
- * Part 37a-3: a detail the character makes up about its own day is recorded (as fictional_daily), kept, and given back in a
+ * a detail the character makes up about its own day is recorded (as fictional_daily), kept, and given back in a
  * later turn, so the writer can mention it again consistently.
  */
 const v8 = (messageId: string, over: Partial<TextGenerationRequest> = {}): TextGenerationRequest => {

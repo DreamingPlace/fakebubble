@@ -126,21 +126,21 @@ class Session extends WebIsolatedGenerationSession {
     this.input.request = structuredClone(request);
     return super.text(request, policyHash, known, meter, accept, route);
   }
-  // Part 54: the reply path is one call with plain data; the same fake provider answers it.
+  // the reply path is one call with plain data; the same fake provider answers it.
   override runText(job: Parameters<WebIsolatedGenerationSession['runText']>[0]) {
     this.input.request = structuredClone(job.request);
     return super.runText(job);
   }
 }
 export class SyntheticWebGenerationService extends WorkerEntrypoint {
-  /** Part 64: what the real service reports for the owner's test key. */
+  /** what the real service reports for the owner's test key. */
   modelKeys() {
     return { xai: true, gemini: true, rehearsalTest: { anthropic: TEST_KEY_MODELS } };
   }
   open() {
     return new Session();
   }
-  /** Part 54: the single-call entries the business object uses for a reply, backed by the same synthetic session. */
+  /** the single-call entries the business object uses for a reply, backed by the same synthetic session. */
   runText(job: Parameters<WebIsolatedGenerationSession['runText']>[0]) {
     return new Session().runText(job);
   }

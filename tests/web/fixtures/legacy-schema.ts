@@ -5,7 +5,7 @@ type Store = {
 };
 
 /**
- * NAMED EXCEPTION (Part 22a follow-up). The old redemption path (a grant, kind 'invite', retention 'protected') exists only on a
+ *. The old redemption path (a grant, kind 'invite', retention 'protected') exists only on a
  * database below schema 125, and workerd cannot start below the full migration list (WebDurableStore insists on it). A workerd
  * test of that legacy behaviour therefore calls this first: it removes the step-125 entitlement tables from the running database
  * and makes the store read `PRAGMA user_version` as 124, so every 125-aware check (entitlementTablesExist, schema >= 125)
@@ -34,7 +34,7 @@ export function resumeLegacySchema(store: Store) {
 }
 
 /**
- * The same named exception for a Node (node:sqlite) database that `migrateProvider` took to 125: the step-125 tables go and
+ * For a Node (node:sqlite) database that `migrateProvider` took to 125: the step-125 tables go and
  * user_version reads 124, so the database is what a real 124 database is for every schema-aware check.
  */
 export function downgradeToLegacy(store: Store) {

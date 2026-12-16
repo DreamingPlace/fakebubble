@@ -23,7 +23,7 @@ import { isWriterChoice, WRITER_CHOICES } from '../../../../packages/contracts/w
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
 const STEP_ONE = `CREATE TABLE web_writer_setting(id INTEGER PRIMARY KEY CHECK(id=1),writer TEXT NOT NULL CHECK(writer IN ('v7','v8')),
     changed_by TEXT NOT NULL,changed_at INTEGER NOT NULL) STRICT`;
-/** What Part 37a installed and recorded (taken from main before this Part). */
+/** The original installation and its recorded digest. */
 const DIGEST_ONE = '04292d5abb2a3b907a9e48fff5e367af6e1d63c8592cbe0c1abffc41e2e255ff';
 
 const fresh = (t: TestContext) => {
@@ -33,13 +33,13 @@ const fresh = (t: TestContext) => {
   return store;
 };
 
-test('step one is exactly what Part 37a recorded (its digest is the first row, forever)', () => {
+test('step one is exactly what was recorded (its digest is the first row, forever)', () => {
   assert.equal(sha(STEP_ONE), DIGEST_ONE);
 });
 
 test('an authority that ran step one takes step two: the value stays, 新+档案 becomes writable, expected-migrations untouched', (t) => {
   const store = fresh(t);
-  // the state Part 37a left: the v1 table and the v1 marker
+  // The v1 table and the v1 marker.
   store.run(STEP_ONE);
   store.run('CREATE TABLE web_writer_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT');
   store.run('INSERT INTO web_writer_schema VALUES (1,?)', DIGEST_ONE);
@@ -50,7 +50,7 @@ test('an authority that ran step one takes step two: the value stays, 新+档案
   const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_writer_schema ORDER BY version');
   assert.deepEqual(
     rows.map((row) => row.version),
-    // NAMED EXCEPTION (Part 37c-1): the same start now also takes step three (新+档案+梗), so the rows are 1, 2, 3; rows 1 and 2 are unchanged.
+    // the same start now also takes step three (新+档案+梗), so the rows are 1, 2, 3; rows 1 and 2 are unchanged.
     [1, 2, 3],
   );
   assert.equal(rows[0]!.sha256, DIGEST_ONE);
@@ -88,7 +88,7 @@ test('three choices: each is stored, read back, and a fourth is not a choice', (
     writeWriter(store, FREEZE_NOW, 'owner', choice);
     assert.equal(readWriter(store), choice);
   }
-  // NAMED EXCEPTION (Part 37c-1): 新+档案+梗 ('v8m') is the fourth choice (the first three are unchanged, in the same order).
+  // 新+档案+梗 ('v8m') is the fourth choice (the first three are unchanged, in the same order).
   assert.deepEqual([...WRITER_CHOICES], ['v7', 'v8', 'v8p', 'v8m']);
   assert.equal(isWriterChoice('v9'), false);
   assert.throws(() => store.run("UPDATE web_writer_setting SET writer='v9'"), /CHECK|constraint/i);

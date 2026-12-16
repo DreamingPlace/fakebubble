@@ -6,7 +6,7 @@ import { acceptedAuditEnvelope, draftEnvelope } from '../../../text-fixtures.ts'
 import { modelFixture } from '../../fixtures/model-choice.ts';
 
 /**
- * Part 21d: long-term memory is recalled for a guest who signed up (holds the signup bonus) exactly like for an account or
+ * long-term memory is recalled for a guest who signed up (holds the signup bonus) exactly like for an account or
  * invite principal; a plain trial guest keeps short-term context only. Memory is WRITTEN for every principal.
  */
 type Request = NonNullable<Parameters<typeof draftEnvelope>[0]>;

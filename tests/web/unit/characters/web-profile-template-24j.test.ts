@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -91,7 +91,7 @@ test('colours: two （主） and no （主） with several colours are located e
   }
 });
 
-// Part 24k-2 (named exception): the second and later welcome lines are real lines now, not checklist items.
+// the second and later welcome lines are real lines now, not checklist items.
 test('welcome lines: every line is read and none is left on the checklist', () => {
   const p = only(base({ 欢迎词: '「甲」\n「乙」\n「丙」' }));
   assert.deepEqual(p.welcome, ['甲', '乙', '丙']);
@@ -157,7 +157,7 @@ test('birthday, code, seed and voice id errors carry their field', () => {
   assert.equal(only(base({ 是否为成长中角色: '否' })).seed, false);
 });
 
-// Part 24l (named exception): the alias cap is 25 (was 16) and 一句话描述 is checked against 500 (was 40); 名片一句话 holds the 40.
+// the alias cap is 25 and 一句话描述 is checked against 500; 名片一句话 holds the 40.
 test('over-limit items are refused with the item number, never cut: alias 26, 名片一句话 41, 称呼 17, a persona line 2001', () => {
   const alias = read(base({ 自称: `「一」「${'字'.repeat(26)}」` })).problems[0]!;
   assert.deepEqual([alias.code, alias.field, alias.item], ['CAST_ITEM_TOO_LONG', '自称', 2]);
@@ -186,7 +186,7 @@ test('relation blocks are identified by 对方角色代码: the number means not
   assert.equal(read(base(), [{ code: 'abc' }]).problems[0]!.code, 'PROFILE_RELATION_SELF');
 });
 
-test('the four alias lists may not repeat a name across lists, except a 黑称 that is also one other kind (Part 24l)', () => {
+test('the four alias lists may not repeat a name across lists, except a 黑称 that is also one other kind', () => {
   assert.equal(read(base({ 自称: '「甲」', 黑称: '「甲」' })).problems[0]!.code, 'PROFILE_ITEM_REPEATED');
   assert.equal(
     read(base({ '别名（含英文名）': '「甲」', 中性称呼: '「甲」' })).problems[0]!.code,
@@ -202,7 +202,7 @@ test('the four alias lists may not repeat a name across lists, except a 黑称 t
   assert.deepEqual([asNeutral.neutralNames, asNeutral.insultNames], [['小满'], ['小满']]);
 });
 
-test('名片一句话 (Part 24l): 一句话描述 goes to the public description only; the card takes 名片一句话, else a short 一句话描述, else nothing', () => {
+test('名片一句话: 一句话描述 goes to the public description only; the card takes 名片一句话, else a short 一句话描述, else nothing', () => {
   const long = '长'.repeat(133);
   const whole = read(base({ 一句话描述: long }));
   assert.deepEqual(whole.problems, [], 'a 133-character 一句话描述 is no longer an error');
@@ -235,7 +235,7 @@ test('名片一句话 (Part 24l): 一句话描述 goes to the public description
   assert.ok(!templateFile(base()).includes('名片一句话'));
 });
 
-test('共同经历 (Part 24l): each side holds up to 600; 273 passes whole, 601 fails located', () => {
+test('共同经历: each side holds up to 600; 273 passes whole, 601 fails located', () => {
   const side = '共'.repeat(273);
   const ok = only(base(), [{ code: 'XY', shared: side }]);
   assert.equal(ok.relations[0]!.shared, side);
@@ -247,7 +247,7 @@ test('共同经历 (Part 24l): each side holds up to 600; 273 passes whole, 601 
   );
 });
 
-test('an alias of 25 passes (English with spaces too) and 26 fails located to the field and item; a 称呼 of 17 still fails (Part 24l)', () => {
+test('an alias of 25 passes (English with spaces too) and 26 fails located to the field and item; a 称呼 of 17 still fails', () => {
   const english = 'Hazel Jane Watson Zhou x2'.slice(0, 25);
   assert.equal(english.length, 25);
   assert.deepEqual(only(base({ '别名（含英文名）': `「${english}」` })).aliases, [english]);

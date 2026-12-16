@@ -844,7 +844,7 @@ test('105 known-failed receipt retains old external-only behavior', (t) => {
   assert.equal(f.store.get<{ reserved: number }>('SELECT reserved FROM web_external_budgets')?.reserved, 0);
 });
 
-test('Part 24c: the seed flag freezes with the template - publishing the character as finished never changes a frozen reply', (t) => {
+test('the seed flag freezes with the template - publishing the character as finished never changes a frozen reply', (t) => {
   const f = fixture(t),
     principal = f.guest('a');
   f.store.run('UPDATE character_templates SET config_json=\'{"name":"synthetic","seed":true}\' WHERE id=\'character\'');

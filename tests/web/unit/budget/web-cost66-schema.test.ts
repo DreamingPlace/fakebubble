@@ -10,7 +10,7 @@ import {
   sharedSettled,
 } from '../../../../apps/server/budget/web-cost66-schema.ts';
 
-/** Part 66's business runtime step (no numbered migration): install, idempotence, its STOP code and the plans it exists for. */
+/** business runtime step (no numbered migration): install, idempotence, its STOP code and the plans it exists for. */
 function fixture(t: test.TestContext) {
   const store = new Store(':memory:');
   t.after(() => store.close());

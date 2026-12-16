@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { characterForm, editedCharacter, emptyCharacter } from '../../../src/features/admin/character-form.ts';
@@ -301,7 +301,7 @@ test('complete profile form round-trips approved canon, precise probabilities an
   );
 });
 
-// Part 24b-6 (required): 说话方式 / 经历 / 其余设定 are structured editors over the existing authorCanon.settings keys. Opening a role and
+// 说话方式 / 经历 / 其余设定 are structured editors over the existing authorCanon.settings keys. Opening a role and
 // saving without an edit must hand back a template deep-equal to the input: same keys in the same order, nothing dropped, no type changed.
 test('24b-6 structured editors: open → save without edits produces a template deep-equal to the input (order, keys and types kept)', (t) => {
   dom(t);
@@ -377,7 +377,7 @@ test('dirty draft blocks navigation; save validates before busy, carries exact C
   persona.value += ' 本页修改';
   persona.fire('input');
   assert.equal(f.wb.canLeave(), false);
-  assert.equal(f.button('返回角色目录').disabled, true); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「返回人物目录」
+  assert.equal(f.button('返回角色目录').disabled, true);
   await assert.rejects(f.wb.load(), /先保存/);
   assert.equal(f.button('比较已存草稿与正式资料').disabled, true);
   all(f.root)
@@ -416,7 +416,7 @@ test('editing a published role without a draft uses next version and null CAS; e
 test('scope revocation disables edits, permits abandoning local edits and clears removed read data without changing identity', async (t) => {
   const f = fixture(t);
   await f.open();
-  // Part 24m (named): only a field that really differs is an unsaved change, so the edit changes the value.
+  // only a field that really differs is an unsaved change, so the edit changes the value.
   const persona = f.input('基础人设');
   persona.value = `${persona.value}改`;
   persona.fire('input');
@@ -433,7 +433,7 @@ test('scope revocation disables edits, permits abandoning local edits and clears
   assert.match(f.status(), /账号和会话仍保留/);
 });
 
-// Part 35 (named exception): the single-preview panel was deleted. This test keeps its first half, the invariant that is not about the
+// the single-preview panel was deleted. This test keeps its first half, the invariant that is not about the
 // panel (the static comparison sends no generation request); the paid-preview freeze half went with the panel.
 test('static comparison performs no generation', async (t) => {
   const f = fixture(t);
@@ -458,13 +458,13 @@ test('publication requires a successful current proof plus explicit review, then
     },
   ];
   await f.click('重新读取资料');
-  // Part 35 (named exception): the reply text of the proof was shown by the deleted single-preview panel; 发布 lists the proof by time
+  // the reply text of the proof was shown by the deleted single-preview panel; 发布 lists the proof by time
   // and result, which is what the rest of this test uses.
   assert.equal(f.button('确认发布此版本').disabled, true);
   const ack = f.input('我已查看资料差异和该预演结果，确认将本版本发布给玩家');
   ack.checked = true;
   ack.fire('change');
-  // Part 30b (named exception): 发布 now reads the slots first and shows a failed read instead of swallowing it, so only the
+  // 发布 now reads the slots first and shows a failed read instead of swallowing it, so only the
   // publish answer is lost here; take-list answers a character with no slots. The invariant under test (the lost answer is
   // re-sent as the exact same request) is unchanged.
   f.respond(async (path) => {
@@ -478,7 +478,7 @@ test('publication requires a successful current proof plus explicit review, then
   assert.equal(calls[0]!.body.previewId, 'proof');
 });
 
-/** Part 30: the answer of take-list for a character with one empty welcome slot. */
+/** the answer of take-list for a character with one empty welcome slot. */
 const takeView = (over: Record<string, unknown> = {}) => ({
   voice: { referenceId: 'ref-1', model: 'drama-3', url: 'https://fish.audio/m/ref-1', speed: 1 },
   footerRequired: false,
@@ -501,7 +501,7 @@ const takeView = (over: Record<string, unknown> = {}) => ({
 });
 
 test('file selection never uploads automatically; explicit rights and button are required, late completion after disposal leaves no UI', async (t) => {
-  // Part 30 (named exception): the 素材版本 list is gone, so the slot comes from take-list and the upload goes to take-upload; the
+  // the 素材版本 list is gone, so the slot comes from take-list and the upload goes to take-upload; the
   // invariant under test is unchanged (choosing a file sends nothing; the rights tick and the 上传 button do).
   const f = fixture(t);
   await f.open();
@@ -539,19 +539,19 @@ test('irreversible deletion requires current impact, exact typed ID and checkbox
   }));
   await f.click('获取删除影响');
   assert.match(f.root.textContent, /7 个私人会话 · 9 条消息 · 1 个未终结任务/);
-  assert.equal(f.button('确认永久删除此角色及全部旧聊天').disabled, true); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「确认永久删除此人物及全部旧聊天」
-  const typed = f.input('输入角色编号 jojo 确认删除'), // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「输入人物 ID jojo 确认删除」
-    ack = f.input('我确认删除此角色和其全部旧聊天，不能恢复'); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「我确认删除此人物和其全部旧聊天，不能恢复」
+  assert.equal(f.button('确认永久删除此角色及全部旧聊天').disabled, true);
+  const typed = f.input('输入角色编号 jojo 确认删除'),
+    ack = f.input('我确认删除此角色和其全部旧聊天，不能恢复');
   typed.value = 'other';
   ack.checked = true;
   typed.fire('input');
-  assert.equal(f.button('确认永久删除此角色及全部旧聊天').disabled, true); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「确认永久删除此人物及全部旧聊天」
+  assert.equal(f.button('确认永久删除此角色及全部旧聊天').disabled, true);
   typed.value = 'jojo';
   typed.fire('input');
   f.respond(async () => {
     throw Error('lost deletion receipt');
   });
-  await f.click('确认永久删除此角色及全部旧聊天'); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「确认永久删除此人物及全部旧聊天」
+  await f.click('确认永久删除此角色及全部旧聊天');
   await f.click('按原请求核对删除回执');
   const calls = f.requests.filter((r) => r.path.endsWith('/delete-start'));
   assert.equal(calls.length, 2);
@@ -581,7 +581,7 @@ test('directory metadata disappears when read authority is removed, without dest
 });
 
 test('the 声音 tab has no 素材版本 and no pin: a new take follows the site voice model', async (t) => {
-  // Part 30 (named exception, replaces the Part 29 "new material / pin" test): a 素材版本 is no longer on the screen, every take is
+  // a 素材版本 is no longer on the screen, every take is
   // generated with the binding that follows the site voice model, so there is nothing to prepare and nothing to pin. The page says
   // which model will speak (from take-list) and offers 生成 per slot.
   const f = fixture(t);

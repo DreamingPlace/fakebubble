@@ -5,7 +5,7 @@ import { PREFS_KEY, PlayerPrefs, parsePrefs } from '../../../src/features/prefs/
 
 const sha = 'a'.repeat(64);
 
-test('Part 31b: only the server’s own content-addressed picture URL is ever put in an <img>', () => {
+test('only the server’s own content-addressed picture URL is ever put in an <img>', () => {
   assert.equal(isPortraitUrl(`/api/web/provider/public-image/${sha}`), true);
   for (const bad of [
     null,
@@ -22,7 +22,7 @@ test('Part 31b: only the server’s own content-addressed picture URL is ever pu
     assert.equal(isPortraitUrl(bad), false, String(bad));
 });
 
-test('Part 31b: the last-viewed card is one shape-checked id in the existing local prefs; anything else is dropped, nothing is repaired', () => {
+test('the last-viewed card is one shape-checked id in the existing local prefs; anything else is dropped, nothing is repaired', () => {
   assert.equal(parsePrefs(JSON.stringify({ lastViewed: 'wei-guagua' })).lastViewed, 'wei-guagua');
   for (const bad of [
     5,
@@ -42,7 +42,7 @@ test('Part 31b: the last-viewed card is one shape-checked id in the existing loc
   assert.deepEqual(parsePrefs('not json'), { theme: 'system', frame: 'soft', chatBg: {} });
 });
 
-test('Part 31b: storing it survives storage being off, a throwing storage and 清除本设备的体验数据', () => {
+test('storing it survives storage being off, a throwing storage and 清除本设备的体验数据', () => {
   const kept = new Map<string, string>();
   const store = new PlayerPrefs({
     getItem: (k) => kept.get(k) ?? null,

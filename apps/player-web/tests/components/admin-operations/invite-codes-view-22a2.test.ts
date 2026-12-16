@@ -4,7 +4,7 @@ import { inviteTiersView, type InviteTiersDeps } from '../../../src/features/adm
 import type { InviteBatch, InviteBatchCode } from '../../../src/services/account-admin-api.ts';
 import { installFakeDom, type FakeElement } from '../fake-dom.ts';
 
-// Part 22a2: the batch detail shows what the SERVER sent - plain (with its own 复制), ******** or 旧邀请码无法再次查看 - and
+// the batch detail shows what the SERVER sent - plain (with its own 复制), ******** or 旧邀请码无法再次查看 - and
 // 导出表格 downloads the server's CSV as it came (the BOM included). The page never decides who may see a code.
 const batch: InviteBatch = {
   id: 'b1',
@@ -70,7 +70,7 @@ function mount(t: test.TestContext, rows: InviteBatchCode[], o: { copyFails?: bo
   const tick = () => new Promise((r) => setTimeout(r, 0));
   const open = async () => {
     await view.load();
-    // Named exception (Part 24b-1 fix): 查看 is gone; a click on the batch's row selects it and shows its codes.
+    // 查看 is gone; a click on the batch's row selects it and shows its codes.
     node.querySelector('tr[data-batch]')!.click();
     await tick();
   };
@@ -101,7 +101,7 @@ test('a plain code is shown with its own 复制 button that copies exactly that 
   copyButtons[1]!.click();
   await f.tick();
   assert.deepEqual(f.copied, [other]);
-  // Named exception (Part 24b-1 fix): no toast where the button shows its own state (复制 -> 已复制).
+  // no toast where the button shows its own state (复制 -> 已复制).
   assert.deepEqual(f.toasts, []);
   assert.equal(copyButtons[1]!.textContent, '已复制');
 });
@@ -187,7 +187,7 @@ test('a refused clipboard is told, not silent', async (t) => {
   assert.match(f.toasts.at(-1)!, /复制没有成功/);
 });
 
-// Named exception (Part 24b-1 fix): the separate text box with 复制 / 下载 CSV / 已保存，清除显示 is gone. The new batch is selected
+// the separate text box with 复制 / 下载 CSV / 已保存，清除显示 is gone. The new batch is selected
 // at once and its codes table carries one 复制全部未使用 and one 导出表格, with a 复制 on every code.
 test('the create result selects the new batch: every code has its own 复制, one 复制全部未使用 copies them in order', async (t) => {
   const doc = installFakeDom(t);

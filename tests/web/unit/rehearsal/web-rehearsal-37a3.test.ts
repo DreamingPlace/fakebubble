@@ -172,7 +172,7 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
         : String(url).includes('googleapis')
           ? 'gemini'
           : 'deepseek';
-      // Part 37a: a 新 column's draft is a plain completion (no tools) and its second pass is the guard tool.
+      // a 新 column's draft is a plain completion (no tools) and its second pass is the guard tool.
       const tool = !body.tools
         ? 'draft'
         : (body.tools[0].function.name as string) === 'submit_dialogue_draft'
@@ -330,8 +330,6 @@ async function drain(f: ReturnType<typeof fixture>, limit = 400) {
   for (let claim = r.claim(); claim && n < limit; claim = r.claim(), n++) await r.run(claim, signal());
   return n;
 }
-
-// ---- Part 37a-3 --------------------------------------------------------------------------------------------------------------
 
 const ADDENDA = {
   deepseek: PROMPTS_V8.writerAddendumDeepseek,

@@ -12,7 +12,7 @@ import {
   pendingSettlements,
 } from '../../../../apps/server/budget/web-cost66b-schema.ts';
 
-/** Part 66b's business runtime step (no numbered migration): install, idempotence, STOP, the settle queue, the per-deploy FK check. */
+/** business runtime step (no numbered migration): install, idempotence, STOP, the settle queue, the per-deploy FK check. */
 function fixture(t: test.TestContext) {
   const store = new Store(':memory:');
   t.after(() => store.close());
@@ -88,7 +88,7 @@ test('the settle queue: the install queues known paid calls not yet settled; the
   attempt(store, 'op-1', 'review', -1, 'known', 'failed');
   attempt(store, 'op-1', 'speech', 0, 'known', 'succeeded', 'byok'); // BYOK: never in the shared budget
   attempt(store, 'op-2', 'draft', -1, 'unknown', null); // UNKNOWN: never settled, never queued
-  installCost66b(store, (row) => row.phase === 'review'); // the review call is already settled (Part 66's mark)
+  installCost66b(store, (row) => row.phase === 'review'); // the review call is already settled (mark)
   assert.deepEqual(pendingSettlements(store), [{ operationId: 'op-1', phase: 'draft', ordinal: -1 }]);
 
   // a call written known (insert) and a call that becomes known (update) are queued in the same statement

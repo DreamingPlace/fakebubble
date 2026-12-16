@@ -16,7 +16,7 @@ import type { PlayerModelId } from '../../../../packages/contracts/player-models
 import { DEFAULT_TEXT_MODELS } from '../../../../apps/server/platform/config.ts';
 
 /**
- * Part 53: the 审核模型 switch applies to EVERY reply. Before this, textRouteFor returned "today's behaviour" for an operation
+ * the 审核模型 switch applies to EVERY reply. Before this, textRouteFor returned "today's behaviour" for an operation
  * without a row in web_operation_models (a signup-bonus reply, a trial_extra reply, a guest admitted without a model), so those
  * replies were reviewed by DEFAULT_TEXT_MODELS.review and the owner's switch never reached them.
  *
@@ -33,7 +33,7 @@ const answer = (): Handler => (call, _n, request) =>
 
 /**
  * The V4.1 Flash review price row a switch to Flash needs. The shipped table already carries it, so this only covers a fixture
- * whose prices were seeded before Part 26b; it never creates an overlapping row.
+ * whose prices were seeded without that row; it never creates an overlapping row.
  */
 function priceFlashReview(f: ReturnType<typeof modelFixture>, now: number) {
   const existing = f.store.get(

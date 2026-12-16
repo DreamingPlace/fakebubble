@@ -95,7 +95,7 @@ test('fact ops are validated strictly: shape, op, bounds, evidence and duplicate
   ];
   for (const [name, value] of bad) assert.throws(() => apply(value), /INVALID_FACTS/, name);
   assert.equal(apply([op({ statement: '字'.repeat(240) })]).factOps?.length, 1);
-  // Part 16 (named exception): an unknown extra key is dropped by normalization instead of failing the review.
+  // an unknown extra key is dropped by normalization instead of failing the review.
   assert.deepEqual(Object.keys(apply([op({ extra: 1 })]).factOps![0]!).sort(), [
     'evidenceMessageIds',
     'factKey',

@@ -6,7 +6,7 @@ import {
   renderProviderStartError,
 } from '../../../src/features/prototype/provider-start-error.ts';
 
-// Part 11f replaced the dead-end "访问会话需要恢复" page: a dead session now leads to the signed-out first page.
+// A dead session leads to the signed-out first page.
 test('startup distinguishes expired guest, dead session and network failure without exposing raw errors', () => {
   const guest = providerStartFailure(new ProviderApiError(401, 'GUEST_SESSION_EXPIRED'));
   assert.equal(guest.action, '重新进入访客页面');

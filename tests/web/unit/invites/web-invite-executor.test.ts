@@ -66,7 +66,7 @@ function fixture(t: TestContext) {
   const boot = identity.bootstrap(),
     scope = identity.authenticate(boot.issuedToken!);
   store.run("INSERT INTO world_characters VALUES (?,'synthetic','new')", scope.world_id);
-  // Named exception (Part 22x): the vehicle was a legacy kind-'invite' principal with a grant. That kind decides nothing now, so the
+  // the vehicle was a legacy kind-'invite' principal with a grant. That kind decides nothing now, so the
   // entitled player is the remaining entitled kind, an active account on this schema-112 local instance; revoking it is the
   // same revocation the executor checks (web_accounts.active) before it attaches or publishes anything.
   store.run("UPDATE web_principals SET kind='account' WHERE id=?", boot.principalId);

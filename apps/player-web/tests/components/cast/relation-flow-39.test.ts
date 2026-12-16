@@ -1,7 +1,7 @@
-// Part 39 / 39b (named exception, owner decision 2026-11-18): the relation flow of the co-creation sheet is opened FROM one character (the
+// the relation flow of the co-creation sheet is opened FROM one character (the
 // anchor). The old tests, which rolled two characters of the whole catalog, are replaced by the tests below: the relation always includes
 // the anchor, 🎲 picks a random OTHER one, the ratings are anchor 对 X and X 对 anchor, the anchor cannot be removed, up to eight.
-// Part 47 (named exception, owner decision 2026-11-21): the first step of the flow is the LAST CARD of the deck, shown directly as the sentence
+// the first step of the flow is the LAST CARD of the deck, shown directly as the sentence
 // 「A和[X]之间有什么故事？」 (no separate dice card, no chip row, no explanation line). The tests of the removed behaviour (the dice card that
 // opened the screen, the chip row with 🎲 and ＋ beside it, 下一步 of the choose step inside the screen) are replaced by the tests below; the
 // pair and group flows after the card (ratings, reason, story, one send) keep their assertions.

@@ -4,7 +4,7 @@ import { accountLedgerColumns } from '../../../apps/server/characters/web-charac
 import { DomainError } from '../../../packages/domain/errors.ts';
 
 const ledgers = Object.keys(accountLedgerColumns);
-/** Part 24g test operators: seed the six account-level ledgers, read them back, hold a retention gate, change a schema. */
+/** test operators: seed the six account-level ledgers, read them back, hold a retention gate, change a schema. */
 export class WebCharacterDeletion24gFixture extends WebCharacterDeletionFixture {
   async fetch(request: Request) {
     const path = new URL(request.url).pathname;
@@ -41,7 +41,7 @@ export class WebCharacterDeletion24gFixture extends WebCharacterDeletionFixture 
             this.store.run(
               "INSERT INTO web_operation_models VALUES (?,'deepseek',?,3,1,1,'deepseek','m-draft','deepseek','m-review',1,?)",
               op.id,
-              body.voice === 1 ? 1 : 0, // Part 27: a real operation orders the voice (1); the older seeds keep 0
+              body.voice === 1 ? 1 : 0, // a real operation orders the voice (1); the older seeds keep 0
               now,
             ),
           web_provider_backups: () =>

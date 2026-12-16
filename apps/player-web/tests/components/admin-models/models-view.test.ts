@@ -119,7 +119,7 @@ test('the table: one row per model with 总开关 / 游客 / 注册玩家 / 受�
   await f.api.load();
   assert.deepEqual(
     f.node.querySelectorAll('thead th').map((th) => th.textContent),
-    // Named exception (Part 24b-6): Models3 adds the 最近修改 column (the last change of each row, in the table).
+    // Models3 adds the 最近修改 column (the last change of each row, in the table).
     ['模型', '总开关', '游客', '注册玩家', '受邀玩家', '每条点数', '状态', '最近修改'],
   );
   assert.deepEqual(
@@ -135,7 +135,7 @@ test('the table: one row per model with 总开关 / 游客 / 注册玩家 / 受�
   assert.equal((f.node.querySelector('input[data-model="xai"][data-field="points"]') as FakeElement).value, '25');
   assert.equal((f.node.querySelector('#models-voice') as FakeElement).value, '2');
   // The last change of a row: label, model, field, before → after; no ids.
-  // Named exception (Part 24b-6): the separate 最近修改 list became a column of the table; the whole line is its hover value.
+  // the separate 最近修改 list became a column of the table; the whole line is its hover value.
   assert.match(
     f.node.querySelectorAll('.models-at')[1]!.textContent,
     /主管理员 · Gemini 3.8 Flash 每条点数：15 点 → 20 点/,
@@ -232,7 +232,7 @@ test('read access: an administrator without the permission sees the table but ca
 test('while the feature flag is off the page says players are not affected yet', async (t) => {
   const f = mount(t, view({ featureOn: false }));
   await f.api.load();
-  // Named exception (Part 24b-7d round 2): the banner is plain Chinese; the variable name is on the 玩家选模型 pill's hover.
+  // the banner is plain Chinese; the variable name is on the 玩家选模型 pill's hover.
   assert.match(f.node.querySelector('.models-banner')!.textContent, /玩家选模型未开启/);
 });
 
@@ -260,7 +260,7 @@ test('navigation: 系统 → 模型与价格 is visible to every administrator w
     visibleNav(access({ owner: true }))
       .find((g) => g.id === 'system')!
       .items.map((i) => i.label),
-    // Named exception (Part 22b): 系统状态 joins the system group (shown only when the page has its client; this access has none).
+    // 系统状态 joins the system group (shown only when the page has its client; this access has none).
     ['模型与价格', '管理员与权限'],
   );
   assert.equal(firstAllowedPage(access()), 'models');

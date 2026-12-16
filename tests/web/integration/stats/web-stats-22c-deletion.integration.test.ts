@@ -6,7 +6,7 @@ import { localRuntime } from '../../../cloudflare/runtime.ts';
 type Guest = { principalId: string; csrf: string; issuedToken: string };
 type Counter = { day: string; metric: string; characterId: string; model: string; value: number };
 
-/** Part 22c: deleting a character fails the replies still in flight in its chats; each is counted once, by its admission day. */
+/** deleting a character fails the replies still in flight in its chats; each is counted once, by its admission day. */
 test('22c character deletion: a reply in flight in a deleted character fails once (CHARACTER_DELETED); a finished one is not touched', async (t) => {
   const f = localRuntime(
     t,

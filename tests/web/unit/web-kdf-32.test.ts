@@ -1,4 +1,4 @@
-// Part 32 (audit F-08): the KDF split, at class level (the workerd test is web-kdf-32.integration.test.ts).
+// (audit F-08): the KDF split, at class level (the workerd test is web-kdf-32.integration.test.ts).
 import assert from 'node:assert/strict';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';

@@ -7,7 +7,7 @@ import { acceptedAuditEnvelope, draftEnvelope } from '../../../text-fixtures.ts'
 import { modelFixture, type FetchCall } from '../../fixtures/model-choice.ts';
 
 /**
- * Part 21d: a reply published as a voice->text fallback (origin='text_fallback') is an ordinary part of the conversation.
+ * a reply published as a voice->text fallback (origin='text_fallback') is an ordinary part of the conversation.
  * The next request must carry its text (transcript, short-term turns) and the next reply must succeed: the memory episode
  * of the fallback reply cites the fallback bubbles as evidence, so they have to count as trusted sources.
  */

@@ -106,7 +106,7 @@ export class WebMetricsFixture {
           daily: names().includes('web_player_email_daily'),
           throttle: names().includes('web_player_throttle'),
         },
-        // Part 13b (schema 119): the preview workbench tables.
+        // (schema 119): the preview workbench tables.
         workbench: names().filter((n) => /^web_(preview_(runs|run_items|marks|rejected)|eval_sets?)/.test(n)),
         discardedColumn: storage.sql
           .exec('PRAGMA table_info(web_operation_metrics)')

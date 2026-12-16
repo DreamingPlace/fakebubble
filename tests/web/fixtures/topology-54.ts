@@ -12,7 +12,7 @@ import { webMaterialHash, type WebCloudMaterialPackage } from '../../../apps/ser
 import { budgetHash, type CloudBudgetAuthorization } from '../../../apps/server/budget/web-provider-budget-contract.ts';
 import { parseWebProviderBootstrap } from '../../../packages/contracts/web-provider.ts';
 
-/** Part 54: the production topology (edge, business Durable Object, budget, generation) with a fake PROVIDER NETWORK only. */
+/** the production topology (edge, business Durable Object, budget, generation) with a fake PROVIDER NETWORK only. */
 const hash = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
 export type Latency = [min: number, max: number];
 /** Everything the fake provider network does. `scale` multiplies every wait (1 = the real figures in the report). */

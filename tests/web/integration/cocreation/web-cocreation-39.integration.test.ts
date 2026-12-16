@@ -27,7 +27,7 @@ const code = (work: () => unknown) => {
 const midnight = Math.floor(T0 / DAY) * DAY;
 const ids = Array.from({ length: 15 }, (_, i) => sampleId(i));
 
-/** Part 39: schema 131 + the runtime step, fifteen live characters in a REVERSED console order (c15 first), the sample cast as draft. */
+/** schema 131 + the runtime step, fifteen live characters in a REVERSED console order (c15 first), the sample cast as draft. */
 function setup(t: test.TestContext) {
   const f = tiersFixture(t, { stats: true, extras: true, cocreation: true });
   f.setNow(midnight + 3_600_000);
@@ -305,7 +305,7 @@ test('39 F: matching, 采纳 into a group or a new group; the ratings grid and t
     code(() => s.adopt(s.send(bob, 'p8', ['c07', 'c08']).submissionId, 'a5', '好', 'x'.repeat(31))),
     'COCREATION_GROUP_NAME_INVALID',
   );
-  // Part 55: no revision is sent; the adoption is written at the draft's current revision, so a draft that moved on is no conflict.
+  // no revision is sent; the adoption is written at the draft's current revision, so a draft that moved on is no conflict.
   const stale = s.send(bob, 'p7', ['c09', 'c10']);
   assert.equal(s.adopt(stale.submissionId, 'a6', '好', '甲乙').duplicate, false);
   assert.equal(

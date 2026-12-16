@@ -10,9 +10,9 @@ import { WebStageQueue } from '../../../../apps/server/admission/web-stage-queue
 import { WebStore } from '../../../../apps/server/platform/store.ts';
 
 /**
- * Part 66b: a reply whose end the ledger REFUSES (its own state no longer matches what a normal end expects) is still ended, once, as
+ * a reply whose end the ledger REFUSES (its own state no longer matches what a normal end expects) is still ended, once, as
  * failed: WebDispatchLedger.forceEnd. Before, each refusal left the reply open with its deadline in the past, and the alarm retried
- * it for ever (Part 66 only slowed that down). Each case below is one refusal reason of terminate(); after forceEnd the reply is
+ * it for ever. Each case below is one refusal reason of terminate(); after forceEnd the reply is
  * final, nothing of it is due again, an UNKNOWN call stays UNKNOWN (its money held, never retried), and what did not match is
  * returned as fixed drift labels (never an id).
  */

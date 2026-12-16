@@ -1,4 +1,4 @@
-// Part 47: the fixed card 「{name}的一天都会干什么？」 (six optional parts, each its own text answer) and 「一天的安排」 in the 说话档案.
+// the fixed card 「{name}的一天都会干什么？」 (six optional parts, each its own text answer) and 「一天的安排」 in the 说话档案.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { validatedTemplate } from '../../../../apps/server/characters/template-validation.ts';

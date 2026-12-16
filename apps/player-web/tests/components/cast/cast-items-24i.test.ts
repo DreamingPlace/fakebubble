@@ -55,7 +55,7 @@ test('rows show the live per-item count and the list count', (t) => {
   );
 });
 
-// Part 24l (named exception): the alias cap is 25 (was 16), so the row counts /25 and the over-limit text is 26 units.
+// the alias cap is 25, so the row counts /25 and the over-limit text is 26 units.
 test('typing past 25 units is NOT cut: the row is flagged with the shared sentence, 26/25', (t) => {
   const e = editor(t, ['小满']);
   const input = e.root.querySelectorAll('.cs-item-text')[0]!;
@@ -102,7 +102,7 @@ test('add, move and delete change the list in place and keep order and ids; 加�
   assert.match(e.text('.cs-item-error')[3]!, /不能为空/, 'an empty row is flagged, not dropped');
   assert.equal(e.button('加一项')[0]!.disabled, true, 'full at 4/4');
   assert.deepEqual(e.text('.cs-items-count'), ['4/4']);
-  // Part 27 (named exception): 上移 / 下移 buttons became a drag handle; the keyboard move is Alt+↑ / Alt+↓ on the focused row.
+  // 上移 / 下移 buttons became a drag handle; the keyboard move is Alt+↑ / Alt+↓ on the focused row.
   const altArrow = (label: string, key: 'ArrowUp' | 'ArrowDown') =>
     e.button(label)[0]!.dispatch('keydown', { altKey: true, key } as never);
   // move 丙 up: 甲 丙 乙

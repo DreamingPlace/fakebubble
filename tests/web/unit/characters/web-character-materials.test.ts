@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -296,7 +296,7 @@ test('stale draft cannot upload, approve or consume an approved old bundle; no s
   f.accounts.setPermissions(f.auth.cookie, f.auth.csrf, f.auth.origin, grant.memberId, []);
   assert.throws(() => f.chars.materialList(auth, d.id), /PERMISSION_REQUIRED/);
   assert.equal(f.accounts.session(auth.cookie).member.id, grant.memberId);
-  // Part 29 C (named exception): a 素材版本 is bound to the clip manifest, not to the draft revision, so a persona change no
+  // a 素材版本 is bound to the clip manifest, not to the draft revision, so a persona change no
   // longer makes it stale. What makes it stale is the VOICE (the Fish id), so this test moves the voice instead.
   d.profile.template.voice = { ...d.profile.template.voice!, referenceId: 'another-fish-voice' };
   const next = f.chars.save(f.auth, d.id, { expectedRevision: d.saved.revision, profile: d.profile });
@@ -412,7 +412,7 @@ test('permission revoked during private R2 stage leaves only an unreferenced pri
   ]);
   onRead = () => {
     onRead = undefined;
-    // Part 29 C (named exception): the draft moves by its VOICE; a persona change alone keeps the 素材版本 valid.
+    // the draft moves by its VOICE; a persona change alone keeps the 素材版本 valid.
     d.profile.template.voice = { ...d.profile.template.voice!, referenceId: 'another-fish-voice' };
     f.chars.save(f.auth, d.id, { expectedRevision: d.saved.revision, profile: d.profile });
   };

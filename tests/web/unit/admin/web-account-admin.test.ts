@@ -373,7 +373,7 @@ test('split invitation revocations are independent and legacy combined grants ex
   const f = fixture(t),
     { session } = f.create(),
     id = f.admin.authorize(session.cookie, session.csrf, origin).sessionId;
-  // Part 13a exception (共生项): the fixture's default set also holds invites.issue, which now brings invites.read, so
+  // the fixture's default set also holds invites.issue, which now brings invites.read, so
   // the legacy-only check starts from the legacy combined grant alone. The legacy value itself still adds nothing.
   f.admin.setPermissions(...f.auth, session.member.id, ['invites.revoke']);
   for (const permission of ['invites.revoke-code', 'invites.revoke-access'] as const)
@@ -382,7 +382,7 @@ test('split invitation revocations are independent and legacy combined grants ex
   for (const permission of ['invites.revoke-code', 'invites.revoke-access'] as const) {
     f.admin.setPermissions(...f.auth, session.member.id, [permission]);
     requireWebAdminMembership(f.store, id, permission);
-    // Part 13a exception (共生项): a split revocation now carries invites.read, stored by the server's normalization.
+    // a split revocation now carries invites.read, stored by the server's normalization.
     requireWebAdminMembership(f.store, id, 'invites.read');
     for (const other of [
       'invites.issue',
@@ -497,7 +497,7 @@ test('an in-flight legacy code still works only for its original challenge; no n
   assert.equal(bound.member.email, 'owner@example.com');
 });
 
-// ---- Part 13a: 共生项 (permission dependencies) are normalized by the server ---------------------------------------
+// ---- 共生项 (permission dependencies) are normalized by the server ---------------------------------------
 test('a saved permission set is normalized: scoped character grants add what they need in the same scope; the stored and audited set is the normalized one', (t) => {
   const f = fixture(t),
     { session } = f.create();
@@ -560,7 +560,7 @@ test('normalization cannot push a saved set past the permission limit', (t) => {
   assert.throws(() => f.admin.setPermissions(...f.auth, session.member.id, edits), /INVALID_REQUEST/);
 });
 
-// Part 24b-4: the administrator table shows when each member last signed in (a read-only addition to members/list).
+// the administrator table shows when each member last signed in (a read-only addition to members/list).
 test('members/list carries lastSignInAt: null before a first sign-in, the newest session start after it', (t) => {
   const f = fixture(t);
   const issued = f.admin.issueMember(...f.auth, {

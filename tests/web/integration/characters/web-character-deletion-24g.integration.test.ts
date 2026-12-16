@@ -5,7 +5,7 @@ import { localRuntime } from '../../../cloudflare/runtime.ts';
 import { accountLedgerColumns } from '../../../../apps/server/characters/web-character-deletion-audit.ts';
 import { billingRow } from '../../../../apps/player-web/src/features/account/billing-sheet.ts';
 
-// Part 24g: the six account-level ledgers must not block a character deletion, and the deletion must not touch them.
+// the six account-level ledgers must not block a character deletion, and the deletion must not touch them.
 type Guest = { principalId: string; csrf: string; issuedToken: string };
 const ledgers = Object.keys(accountLedgerColumns);
 const setup = (t: test.TestContext) =>
@@ -120,7 +120,7 @@ test('24g: a player with a name card, points, a free operation, a model snapshot
     assert.deepEqual(await snapshot(f), before, 'the six ledgers are row for row unchanged');
     assert.deepEqual((await f.call<any>('/deletion/state', guest)).fk, [], 'PRAGMA foreign_key_check is clean');
     const billing = await f.call<any>('/ledger/billing', { principalId: guest.principalId });
-    // Named exception: `voice` is read from the publication items, which the deletion removes with the chat content.
+    // `voice` is read from the publication items, which the deletion removes with the chat content.
     // Everything else (time, character id, model, points, free) is the ledger and must be identical.
     const ledgerOnly = (items: any[]) => items.map(({ voice: _voice, ...rest }) => rest);
     assert.deepEqual(ledgerOnly(billing.items), ledgerOnly(billingBefore.items), '消费记录 still lists the rows');
@@ -144,7 +144,7 @@ test('24g: a player with a name card, points, a free operation, a model snapshot
   await check();
 });
 
-// Part 27: 消费记录 keeps the 语音 flag of a reply whose character was deleted later: it comes from the operation (the ledger).
+// 消费记录 keeps the 语音 flag of a reply whose character was deleted later: it comes from the operation (the ledger).
 test('27: the voice flag of a reply survives the deletion of its character', async (t) => {
   const f = setup(t);
   const guest = await player(f, undefined, 1);

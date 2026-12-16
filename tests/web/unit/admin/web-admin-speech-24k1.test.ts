@@ -427,7 +427,7 @@ test('a price row out of force refuses with a located error before anything is h
   );
   const late = f.speech({ model: 's2-pro' });
   f.chars.enableSpeech(late);
-  // Part 29 C (named exception): a site voice-model change makes an earlier 素材版本 stale (its resolved model is part of the
+  // a site voice-model change makes an earlier 素材版本 stale (its resolved model is part of the
   // clip manifest), so this test prepares a version AFTER the switch; what it checks (the price row) is unchanged.
   const id = f.draftMaterial('material-after-switch');
   assert.deepEqual(

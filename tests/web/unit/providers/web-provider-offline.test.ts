@@ -517,7 +517,7 @@ test('publication derives complete speech ordinals and exact spoken text from ac
   );
 });
 
-// Named exception (Part 22x): the legacy invite grant predicate is gone; the same assertion (the reservation re-reads the CURRENT
+// the legacy invite grant predicate is gone; the same assertion (the reservation re-reads the CURRENT
 // same-scope access rule, so access ending between two reservations refuses the second and releases nothing) now runs on the
 // remaining rule, the guest's retention expiry.
 test('113 memory-only reservation reuses current same-scope access predicate', (t) => {
@@ -971,7 +971,7 @@ test('113 fake protocol runner completes scoped text, Fish WAV, publication and 
       ),
     /WEB_PUBLISHED_AUDIO_NOT_FOUND/,
   );
-  // Named exception (Part 22x): the invite upgrade and grant revocation that closed this test are gone with the legacy invite
+  // the invite upgrade and grant revocation that closed this test are gone with the legacy invite
   // system. The current-access rule is exercised on the remaining one: a live guest reads its audio, an expired one does not.
   assert.equal(
     publisher.readPublishedAudio(
@@ -1335,10 +1335,10 @@ test('Node deletion migration backfills proof for preexisting known receipts wit
   assert.throws(() => installWebCharacterDeletion(store), /SCHEMA_MISMATCH/);
 });
 
-// Part 18b: provider price renewal. The first price rows (30 days) are written once at initialization; renew-prices
+// provider price renewal. The first price rows (30 days) are written once at initialization; renew-prices
 // appends contiguous 90-day rows after them and never touches an existing row.
 const DAY = 86_400_000;
-// Part 21b NAMED EXCEPTION (the only edit to these renewal tests): PROVIDER_PRICES gained xAI and Gemini rows. A deployment
+// PROVIDER_PRICES includes xAI and Gemini rows. A deployment
 // initialized before this Part has initial prices for the providers below only, so the initial seeding stays exactly that
 // and the assertions say what renew adds for the providers that had no rows yet (see the "no rows yet" test further down).
 const INITIAL_PROVIDERS = new Set(['deepseek', 'fish']);
@@ -1436,7 +1436,7 @@ test('an already expired price gets a row that starts now, and the expired row i
   );
 });
 
-test('Part 21b: renew creates the spending bound, the capacity ticket and the first price rows for a model with no rows yet', (t) => {
+test('renew creates the spending bound, the capacity ticket and the first price rows for a model with no rows yet', (t) => {
   const f = fixture(t);
   seedInitialPrices(f);
   const before = priceRows(f);
@@ -1511,9 +1511,9 @@ test('a reply admitted just before the old row ends and one just after both pric
   assert.throws(() => reserveAt(end, false), /WEB_PROVIDER_PRICE_REQUIRED/);
 });
 
-// ---- Part 21i: the Drama 3 ledger price (50 micros per byte from the day renew-prices installs it) ----------------------------
+// ---- the Drama 3 ledger price (50 micros per byte from the day renew-prices installs it) ----------------------------
 
-test('Part 21i: renew-prices installs drama-3 at 50 micros/byte as a NEW version from now; the 15 row is never edited; s2.1-pro stays 15', (t) => {
+test('renew-prices installs drama-3 at 50 micros/byte as a NEW version from now; the 15 row is never edited; s2.1-pro stays 15', (t) => {
   const f = fixture(t);
   for (const provider of INITIAL_PROVIDERS) f.ledger.configureBudget(provider, 3_000_000);
   // A deployment whose drama-3 row (15) still runs 80 days: renewal is not due, but the price changed.
@@ -1584,7 +1584,7 @@ test('Part 21i: renew-prices installs drama-3 at 50 micros/byte as a NEW version
   assert.equal(reserve(deploy, 's2.1-pro', 2).held_micros, bytes * 15, 's2.1-pro is unchanged');
 });
 
-test('Part 21i: a fresh deployment prices drama-3 at 50 from the first row; an overlapping row that is not a newer version is still refused', (t) => {
+test('a fresh deployment prices drama-3 at 50 from the first row; an overlapping row that is not a newer version is still refused', (t) => {
   const f = fixture(t);
   seedInitialPrices(f);
   const drama = priceRows(f).filter((r) => r.id.startsWith('fish-drama-3-speech'));
@@ -1611,7 +1611,7 @@ test('Part 21i: a fresh deployment prices drama-3 at 50 from the first row; an o
   again(2, now + DAY)();
 });
 
-test('Part 29 D: a guest reply whose trial footer is missing is published without it; it never fails with WEB_FOOTER_NOT_READY', async (t) => {
+test('D: a guest reply whose trial footer is missing is published without it; it never fails with WEB_FOOTER_NOT_READY', async (t) => {
   let clockNow = now;
   const f = fixture(t),
     clock = { now: () => clockNow };
@@ -1788,7 +1788,7 @@ test('Part 29 D: a guest reply whose trial footer is missing is published withou
   assert.equal(secondAudioClaim.ordinal, 1);
   await runner.runSpeech(secondAudioClaim, new AbortController().signal);
   assert.equal(fishCalls, 2);
-  // Part 29 D: NO footer is registered. The reply must still be published (the footer is skipped and logged).
+  // NO footer is registered. The reply must still be published (the footer is skipped and logged).
   f.store.run("UPDATE web_principals SET trial_used=2,revision=revision+1 WHERE id='principal'");
   f.store.run("UPDATE web_ip_windows SET used=2 WHERE id='window'");
   f.store.run("UPDATE web_ip_lifetime_quota SET used_total=2 WHERE ip_hash='ip'");

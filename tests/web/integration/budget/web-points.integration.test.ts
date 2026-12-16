@@ -30,7 +30,7 @@ import {
 import { enableModelChoice, schema123 } from '../../fixtures/model-choice.ts';
 import { grantUnlimited } from '../../fixtures/model-settings.ts';
 
-/** Named exception (Part 22x): the entitlement tables (125) and the retired legacy invites (126) on a schema-123 fixture store. */
+/** the entitlement tables (125) and the retired legacy invites (126) on a schema-123 fixture store. */
 function upTo126(store: ReturnType<typeof schema123>) {
   migrateWebProviderModelSettings(store);
   migrateWebProviderInviteTiers(store);
@@ -41,7 +41,7 @@ const ip = (digit: string) => digit.repeat(64);
 const characterId = 'fixture-character';
 const T0 = 1_700_000_000_000;
 
-/** A real schema-123 store with a guest that holds the signup bonus; the Part 21b flag is on unless `flag: false`. */
+/** A real schema-123 store with a guest that holds the signup bonus; the flag is on unless `flag: false`. */
 function fixture(
   t: TestContext,
   options: {
@@ -50,7 +50,7 @@ function fixture(
     bonusSpent?: number;
     bonus?: boolean;
     /**
-     * Trial replies (of the 5) the guest had used before signing up. Part 21f: unused ones are converted into points, so the
+     * Trial replies (of the 5) the guest had used before signing up. unused ones are converted into points, so the
      * default is the realistic "signed up after the whole trial" (5): 100 points, as before the change.
      */
     trialSpent?: number;
@@ -297,7 +297,7 @@ test('a reply by a chosen model is charged at admission, once, and the model is 
   assert.equal(f.balance(f.principalId), f.sum(f.principalId), 'balance == the sum of its events');
 });
 
-// Part 21f (named exception): this test used to assert the opposite for DeepSeek ("uses the guest trial replies first, no
+// this test used to assert the opposite for DeepSeek ("uses the guest trial replies first, no
 // points row"). A signed-up player now ALWAYS pays points, whatever the model; the unused trial replies are converted into
 // the opening balance instead (next test).
 test('every reply, any model, creates a spend event and a model row; the guest trial path is never used', (t) => {
@@ -428,7 +428,7 @@ test('answered by a backup model: the player pays the CHEAPER of the two models;
   );
   assert.equal(state.balance, 100 - 27 + 17, 'xAI price 25 -> DeepSeek 10, and no voice in the reply');
 
-  // Part 21f (named exception): this half asserted that a DeepSeek reply is a free trial reply with no model row. It now
+  // this half asserted that a DeepSeek reply is a free trial reply with no model row. It now
   // has one and is charged (12 points), like every reply of a signed-up player.
   const g = fixture(t);
   const op2 = g.admit(g.principalId, 'y');
@@ -527,7 +527,7 @@ test('owner kill switch: a model that is no longer offered is hidden and the pla
   assert.equal(after.notice, 'model_withdrawn');
   assert.equal(f.state(f.principalId)!.notice, undefined, 'shown once');
   assert.throws(() => setPlayerModel(f.store, f.clock(), f.principalId, 'gemini'), /MODEL_NOT_AVAILABLE/);
-  // The next admission uses DeepSeek, charged like every reply of a signed-up player (Part 21f: no trial path).
+  // The next admission uses DeepSeek, charged like every reply of a signed-up player (no trial path).
   const op = f.admit(f.principalId, 'a');
   assert.equal(
     f.store.get<{ chosen: string }>('SELECT chosen FROM web_operation_models WHERE operation_id=?', op.operationId)!
@@ -573,7 +573,7 @@ test('the allowance POLICY is stored apart from the BALANCE, and every event nam
       delta,
       admin,
     );
-  // Part 22 can add these without a schema change.
+  // These require no schema change.
   ins('grant', null, 50, null, 'admin-1');
   ins('daily_refill', null, 30, null, null);
   ins('reset', null, 5, null, 'admin-1');
@@ -614,7 +614,7 @@ test('an unlimited policy is never charged; the operation still freezes the chos
 
 test('invited players may choose a model, are never charged points, and keep their rolling daily limit', (t) => {
   const f = fixture(t, { bonus: false });
-  // Named exception (Part 22x): an invited player is a signed-up player with an unlimited entitlement (no invite principal kind).
+  // an invited player is a signed-up player with an unlimited entitlement (no invite principal kind).
   upTo126(f.store);
   grantUnlimited(f.store as never, f.principalId, 'entitlement', f.clock(), false);
   assert.equal(isUnmetered(f.store, f.principalId, f.clock()), true);
@@ -635,7 +635,7 @@ test('invited players may choose a model, are never charged points, and keep the
   assert.throws(() => f.admit(f.principalId, 'i2'), /WEB_DAILY_LIMIT_REACHED/);
 });
 
-// ---- 消费记录 (Part 21f) -------------------------------------------------------------------------------------------------
+// ---- 消费记录 -------------------------------------------------------------------------------------------------
 
 const DAY = 86_400_000;
 const publish = (
@@ -681,7 +681,7 @@ test('消费记录: newest first; a backup reply names the model that wrote it a
   assert.equal(page.metered, true);
   assert.equal(page.balance, 100 - 12 - 25 - 12, 'r1 12, r2 25, r3 refunded, r4 pending 12');
   assert.equal(page.balance, f.sum(f.principalId), 'the shown balance is the sum of the events');
-  // Part 21i (named exception): the two trial replies made before signing up are listed too (免费试用, 0 points); the
+  // the two trial replies made before signing up are listed too (免费试用, 0 points); the
   // assertions below are about the points rows and are unchanged.
   assert.deepEqual(
     page.items.filter((i) => i.kind === 'trial').map((i) => [(i as any).model, (i as any).characterId]),
@@ -736,7 +736,7 @@ test("消费记录 is scoped to the session's own principal: player A never sees
   publish(f, a1.operationId, 'deepseek');
   const a = billing(f);
   const b = billing(f, other);
-  // Part 21i (named exception): each player's own two trial rows are listed too; the points rows are unchanged.
+  // each player's own two trial rows are listed too; the points rows are unchanged.
   assert.deepEqual(
     a.items.filter((i) => i.kind !== 'trial').map((i) => i.kind),
     ['reply', 'bonus'],
@@ -783,7 +783,7 @@ function store_trial(f: ReturnType<typeof fixture>, principalId: string) {
   f.history(principalId, 'published', 'trial_extra', 202);
 }
 
-// Part 21i (named exception): a guest on the trial now gets its own trial rows instead of 404 (see the tests after this one);
+// a guest on the trial now gets its own trial rows instead of 404 (see the tests after this one);
 // a deployment without the feature still answers 404, and the invited player's page is unchanged.
 test('消费记录: a deployment without the feature gets 404; an invited player sees 不计点 rows', (t) => {
   const off = fixture(t, { flag: false });
@@ -798,7 +798,7 @@ test('消费记录: a deployment without the feature gets 404; an invited player
   const op = f.admit(f.principalId, 'i1');
   publish(f, op.operationId, 'deepseek', true, true);
   const page = billing(f);
-  // Named exception (Part 22x): an entitled player is a signed-up player (metered page with its balance, never charged),
+  // an entitled player is a signed-up player (metered page with its balance, never charged),
   // unlike the legacy invite principal whose page was unmetered; the rows are still free (不计点).
   assert.deepEqual([page.metered, page.balance], [true, 100]);
   assert.deepEqual(page.month, { byModel: [], byCharacter: [] });
@@ -810,7 +810,7 @@ test('消费记录: a deployment without the feature gets 404; an invited player
     [reply.kind, reply.free, reply.points, reply.model, reply.backupFor],
     ['reply', true, 0, 'deepseek', 'gemini'],
   );
-  // Named exception (Part 22x): an entitled player is registered and has an account; what must hold is that it was never charged.
+  // an entitled player is registered and has an account; what must hold is that it was never charged.
   assert.equal(f.balance(f.principalId), 100);
   assert.equal(f.events(f.principalId).filter((e) => e.source === 'spend').length, 0);
 });
@@ -859,7 +859,7 @@ test("消费记录: grants and refills are listed; the month boundary follows th
     f.clock(),
   );
   const page = billing(f);
-  // Part 21i (named exception): the fixture's two trial replies are listed too; the points rows are unchanged.
+  // the fixture's two trial replies are listed too; the points rows are unchanged.
   assert.deepEqual(
     page.items
       .filter((i) => i.kind !== 'trial')
@@ -894,7 +894,7 @@ test('消费记录 after account deletion: the points data is gone and the page 
   assert.equal(f.store.get('SELECT 1 FROM web_points_balance'), undefined);
   assert.equal(f.store.get('SELECT 1 FROM web_points_events'), undefined);
   assert.equal(f.store.get('SELECT 1 FROM web_player_model'), undefined);
-  // Part 21i (named exception): no signup entitlement and no points account any more, so the page is a guest's (no balance, no
+  // no signup entitlement and no points account any more, so the page is a guest's (no balance, no
   // points rows) instead of a 404; reading it never recreates a balance.
   const after = billing(f);
   assert.deepEqual([after.metered, after.balance, after.quota], [false, null, null]);
@@ -903,9 +903,9 @@ test('消费记录 after account deletion: the points data is gone and the page 
   assert.equal(playerLoginsRemain(f.store, [f.principalId]), false);
 });
 
-// ---- Part 21i: free quota summary and the guest trial ---------------------------------------------------------------------
+// ---- free quota summary and the guest trial ---------------------------------------------------------------------
 
-test('Part 21i 消费记录 (signed up): the summary is total granted, used and left; trial replies are listed as 免费试用 with 0 points', (t) => {
+test('消费记录 (signed up): the summary is total granted, used and left; trial replies are listed as 免费试用 with 0 points', (t) => {
   const f = fixture(t, { trialSpent: 3 }); // 3 trial replies before signing up: 2 unused are worth 20 points
   setPlayerModel(f.store, f.clock(), f.principalId, 'gemini');
   const r1 = f.admit(f.principalId, 'r1'); // 22
@@ -939,7 +939,7 @@ test('Part 21i 消费记录 (signed up): the summary is total granted, used and 
   assert.equal(parseBillingPage(JSON.parse(JSON.stringify(page)))?.quota?.total, start + 50);
 });
 
-test('Part 21i 消费记录 (guest): only its own trial rows, no balance, used n of the trial; another principal never shows', (t) => {
+test('消费记录 (guest): only its own trial rows, no balance, used n of the trial; another principal never shows', (t) => {
   const f = fixture(t, { bonus: false, trialSpent: 5 });
   const other = f.guest('b', false);
   f.history(other, 'published', 'trial_extra', 301);

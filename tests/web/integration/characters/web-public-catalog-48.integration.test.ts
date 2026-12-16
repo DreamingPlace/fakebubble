@@ -1,4 +1,4 @@
-// Part 48: the PUBLIC catalog read behind the home cards (GET /api/web/provider/catalog), over real HTTP into workerd.
+// the PUBLIC catalog read behind the home cards (GET /api/web/provider/catalog), over real HTTP into workerd.
 //   - it answers with public card fields only, in the bootstrap's own order, and parses with the page's strict reader;
 //   - it reads and sets no cookie, creates no principal and no session (a visitor with no cookie costs the database nothing);
 //   - it is rate-limited per IP and over all visitors, like the share routes;
@@ -151,7 +151,7 @@ test('Turnstile still gates a new guest: no bootstrap without a token, and nothi
   const f = setup(t);
   await f.fixture('/fixture/assets');
   await f.fixture('/fixture/players', { signupEnabled: true, turnstile: true });
-  // The home cards are readable with Turnstile on and no token (that is the point of Part 48)...
+  // The home cards are readable with Turnstile on and no token...
   const cards = await f.get(`${API}/catalog`);
   assert.equal(cards.status, 200);
   parseWebPublicCatalog(await cards.json());

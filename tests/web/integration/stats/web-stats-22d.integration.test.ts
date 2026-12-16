@@ -47,7 +47,7 @@ const X = 'fixture-character',
 
 test('130 is its own step: same SQL on both authorities, 1-129 unchanged, the Node step stamps the start day', (t) => {
   const { inline, r2 } = expectedWebMigrations();
-  // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts and positions counted from the end of the ledger moved by one again. No assertion was weakened.
+  // Migration 131: the ledger has 56 steps and 131 is the newest, so step counts and positions counted from the end of the ledger moved by one again.
   assert.equal(inline.length, 56);
   assert.equal(r2.length, 56);
   assert.equal(inline.at(-2)!.version, 130);
@@ -57,7 +57,7 @@ test('130 is its own step: same SQL on both authorities, 1-129 unchanged, the No
     inline.map((m) => m.version),
     [...Array.from({ length: 24 }, (_, i) => i + 1), ...Array.from({ length: 32 }, (_, i) => 100 + i)].slice(0, 56),
   );
-  // 1-129 are byte for byte what Part 24a deployed (the pins of 126-129 are the ones the earlier Parts recorded).
+  // Steps 1–129 must stay byte-identical, including the pins for 126–129.
   for (const [version, sha] of [
     [129, '061602aea27da734c9c279dfea8de748520f3d45b0afcfeba1ea6333ce992148'],
     [128, '44271b05dc49d7f26d59a1f5537249707d8d66863bd4080d7146ea3b8f25364f'],
@@ -478,7 +478,7 @@ test('permission gating: chart and spend-by-type need stats.read (the owner alwa
   }
   for (const bad of [
     { metric: 'points', range: '24h' },
-    // Named exception (Part 24b-7e): 30d is a range now (30d and 90d were added); 60d is still not.
+    // 30d is a range now (30d and 90d were added); 60d is still not.
     { metric: 'replies', range: '60d' },
     { metric: 'replies' },
     { metric: 'replies', range: '7d', extra: 1 },

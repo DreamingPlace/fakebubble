@@ -14,7 +14,7 @@ import {
 import { builtinSet } from '../../../../apps/server/characters/web-rehearsal-sets.ts';
 import { textRequest } from '../../../text-fixtures.ts';
 
-/** Part 51, rule 6: emotional intensity in proportion to what happened. */
+/** rule 6: emotional intensity in proportion to what happened. */
 const v8 = (over: Partial<TextGenerationRequest> = {}) => {
   const { relationship: _drop, ...base } = textRequest();
   return { ...base, writer: 'v8', ...over } as TextGenerationRequest;
@@ -42,7 +42,7 @@ test('51 rule 6 in writer.md: proportion, only big moments are strong (and short
 
 test('51 the guard has a ninth reason for it, and the 37a-2 direction filter for voice is unchanged', () => {
   const g = PROMPTS_V8.guard;
-  assert.equal(GUARD_REASONS.length, 18); // NAMED EXCEPTION (Part 56): five more reasons; (Part 58): four more
+  assert.equal(GUARD_REASONS.length, 18); // five more reasons;: four more
   assert.ok(GUARD_REASONS.includes('over_intense' as never));
   assert.ok(g.includes('只有下面十八种情况') && g.includes('没有这十八种问题'));
   for (const phrase of [
@@ -86,7 +86,7 @@ test('51 the guard flags a reply out of proportion to a small thing, and lets a 
 });
 
 test('51 「v8 · 情绪」: three small things in one chat, then one big one, short, in one set', () => {
-  // NAMED EXCEPTION (Part 61b): the small and big sets are one set, 'v8-tone' (the big thing follows the small ones).
+  // the small and big sets are one set, 'v8-tone' (the big thing follows the small ones).
   assert.equal(REHEARSAL_SET_LABELS['v8-tone'], 'v8 · 情绪');
   const turns = builtinSet('v8-tone');
   assert.equal(rehearsalTurnsMin('v8-tone'), 6);

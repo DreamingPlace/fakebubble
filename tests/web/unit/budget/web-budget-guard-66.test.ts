@@ -8,7 +8,7 @@ import {
   WebBudgetGuard,
 } from '../../../../apps/server/cloudflare/web-budget-guard.ts';
 
-/** Part 66: never a busy retry of a budget RPC (per-key backoff + a breaker), and one cached summary for the readers that allow it. */
+/** never a busy retry of a budget RPC (per-key backoff + a breaker), and one cached summary for the readers that allow it. */
 function fixture(fail: () => unknown = () => null) {
   let now = 1_000_000;
   const calls: string[] = [];

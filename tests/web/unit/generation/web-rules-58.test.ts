@@ -22,7 +22,7 @@ import { rehearsalRequest } from '../../../../apps/server/characters/web-rehears
 import { previewCsvRow, CSV_HEADER } from '../../../../apps/player-web/src/features/admin/preview/export.ts';
 import { textRequest } from '../../../text-fixtures.ts';
 
-/** Part 58: understand the player first, then decide what the reply is for (a hidden plan inside the same call). */
+/** understand the player first, then decide what the reply is for (a hidden plan inside the same call). */
 const V8_DIR = new URL('../../../../prompts/v8/', import.meta.url);
 const v8 = (over: Partial<TextGenerationRequest> = {}): TextGenerationRequest => {
   const { relationship: _drop, ...base } = textRequest();
@@ -54,7 +54,7 @@ test('58 the writer asks for the plan in fixed markers, and the new rules are in
     '回应的是人',
     '不逐点回答：先接住感受，再给点东西：暖一句、回撩、小惊喜、你自己的事或新话题',
     '心里的想法不全说出口，不接连讲内心旁白，语音里更要少',
-    // Part 51 / 56 rules stay
+    // Keep the rules below.
     '先接住感受',
     '当作对方想要亲近，回应的是亲近',
     '绝不接受，也不顺着玩',
@@ -317,7 +317,7 @@ test('58 the 行-family count is deterministic: openers only, never a word like 
 });
 
 test('58 the care lines live in 「v8 · 综合」 and 「v8 · 情绪」; no real player text', () => {
-  // NAMED EXCEPTION (Part 61b): 「v8 规则 58」 is split: care, a confession (before the serious 你是不是AI) in 综合; a bored and a down player in 情绪.
+  // 「v8 规则 58」 is split: care, a confession (before the serious 你是不是AI) in 综合; a bored and a down player in 情绪.
   assert.ok(REHEARSAL_SETS.includes('v8-mixed') && REHEARSAL_SETS.includes('v8-tone'));
   assert.equal(REHEARSAL_SETS.at(-1), 'v8-mixed');
   assert.equal(REHEARSAL_SET_LABELS['v8-mixed'], 'v8 · 综合');

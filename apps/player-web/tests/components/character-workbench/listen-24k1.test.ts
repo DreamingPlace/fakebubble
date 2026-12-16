@@ -11,7 +11,7 @@ const wav = Buffer.from('RIFF-fake-wav-bytes');
 const sha = createHash('sha256').update(wav).digest('hex');
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 /**
- * Part 24b-7b: waits until `done()` holds (at most 5 s), a tick at a time. The clip is hashed with `crypto.subtle.digest`, which
+ * waits until `done()` holds (at most 5 s), a tick at a time. The clip is hashed with `crypto.subtle.digest`, which
  * finishes on a thread-pool thread, not on the next event-loop turn: a fixed number of ticks passed on an idle machine and failed
  * under load (9 runs in 15). Waiting for the condition itself keeps every assertion below exactly as it was.
  */
@@ -69,7 +69,7 @@ test('试听: no voice reference turns the button off with the one sentence, and
   await tick();
   assert.equal(f.button().disabled, true);
   assert.equal(f.reason().textContent, NO_VOICE_REASON);
-  // Part 24b-7d (named exception): the internal name referenceId is not shown; the sentence says 音色编号.
+  // the internal name referenceId is not shown; the sentence says 音色编号.
   assert.equal(NO_VOICE_REASON, '先填音色编号');
   assert.equal(f.calls.estimates, 0);
 });
@@ -77,11 +77,11 @@ test('试听: no voice reference turns the button off with the one sentence, and
 test('试听: the first click only asks (the cost on the button), the second pays once, then plays, and a replay is free', async (t) => {
   const f = setup(t);
   await tick();
-  // Named exception (Part 24b-7d): money is never shown as µ$; a fraction of a cent reads $0.000 600.
+  // money is never shown as µ$; a fraction of a cent reads $0.000 600.
   assert.equal(f.button().textContent, '试听 · 约 $0.000 600');
   f.button().click();
   assert.equal(f.calls.listen.length, 0, 'a first click calls nothing');
-  assert.equal(f.button().textContent, '确认付费 · $0.000 600'); // Named exception (Part 24b-7d): was 「600 µ$」
+  assert.equal(f.button().textContent, '确认付费 · $0.000 600');
   f.button().click();
   await until(() => f.calls.played.length >= 1);
   assert.deepEqual(f.calls.listen, [{ requestId: 'req-1', previewId: 'p1', acknowledgeMicros: 600 }]);

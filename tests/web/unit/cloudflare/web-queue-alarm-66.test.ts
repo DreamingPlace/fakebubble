@@ -8,7 +8,7 @@ import {
 } from '../../../../apps/server/cloudflare/queue-alarm.ts';
 
 /**
- * Part 66: the business alarm with no traffic. Before, a source whose due time stayed in the past (an item that never completes)
+ * the business alarm with no traffic. Before, a source whose due time stayed in the past (an item that never completes)
  * re-armed the alarm at now + 1 s for ever: 3 600 runs an hour. These tests run the real CloudQueueAlarm on a fake clock and a fake
  * alarm slot, firing the alarm whenever it is due, and count the runs in one simulated hour.
  */

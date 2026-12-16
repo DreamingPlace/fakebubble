@@ -36,7 +36,7 @@ const midnightUtc8 = Math.floor((T0 + 8 * 3_600_000) / DAY) * DAY - 8 * 3_600_00
 const ids = Array.from({ length: 15 }, (_, i) => sampleId(i));
 const OWN_TEXT = '老街尽头其实有一座废弃的灯塔，大家都不太提起它。';
 
-/** Part 65: schema 131 + the runtime steps, the sample cast as draft, a real points machinery. */
+/** schema 131 + the runtime steps, the sample cast as draft, a real points machinery. */
 function setup(t: test.TestContext) {
   const f = tiersFixture(t, { stats: true, extras: true, cocreation: true });
   f.setNow(midnightUtc8 + 3_600_000);
@@ -422,7 +422,7 @@ test('65 加入草稿: writes the cast DRAFT only, at the current revision; the 
     ),
     'WORLDBG_DRAFT_TOO_LONG',
   );
-  // Part 65 (owner: the field limit is 3000, was 1000): exactly 3000 characters is accepted, one more is not
+  // Exactly 3000 characters is accepted, one more is not.
   assert.equal(CAST_LIMITS.worldBackground, 3_000);
   assert.equal(
     code(() => s.co.worldbgAddToDraft(s.manager, { id: item!.id, base: castDigest(next), text: '长'.repeat(3_001) })),

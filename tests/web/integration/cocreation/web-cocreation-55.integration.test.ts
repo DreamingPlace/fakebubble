@@ -36,7 +36,7 @@ const code = (work: () => unknown) => {
   return 'ok';
 };
 
-/** Part 55: three live characters with real profiles, the cast draft with the same three, the character admin wired into co-creation. */
+/** three live characters with real profiles, the cast draft with the same three, the character admin wired into co-creation. */
 function setup(t: test.TestContext) {
   const f = tiersFixture(t, { stats: true, extras: true, cocreation: true });
   f.setNow(midnight + 3_600_000);
@@ -268,7 +268,7 @@ test('55: adopt 20 answers one after another, with a publish in between: no conf
   );
   assert.ok(again.every((r) => r.ok && r.duplicate === true));
   list.forEach((entry, n) => assert.equal(s.f.balance(owner(n)), before.get(entry.item.id)! + 20));
-  // Part 59 (named exception): handling is per ITEM. Every character note left 新; the two relation notes adopted their story,
+  // handling is per ITEM. Every character note left 新; the two relation notes adopted their story,
   // but each also carries a player's reason, an item nobody handled yet, so they stay in 新 until it is.
   assert.deepEqual(
     s.f.store
@@ -471,7 +471,7 @@ test('55: the route takes exactly its keys, needs the session, CSRF and Origin, 
   assert.equal(done.adopted, 1);
 });
 
-// ---- Part 59: handling is per item; 已处理 by processed time; the reason as the pair's 关系注解 -------------------------------------------
+// ---- handling is per item; 已处理 by processed time; the reason as the pair's 关系注解 -------------------------------------------
 const listOf = (s: Setup, status: 'new' | 'processed' | null) =>
   s.co.list(s.adopter, { characterId: null, status, starred: null, query: null, before: null }).items as {
     id: string;

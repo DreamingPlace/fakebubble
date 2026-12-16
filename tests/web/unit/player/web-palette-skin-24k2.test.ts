@@ -23,7 +23,7 @@ for (let h = 0; h < 360; h += 24)
   for (const s of [0.1, 0.5, 0.8, 0.95, 1])
     for (const l of [0.05, 0.2, 0.4, 0.5, 0.6, 0.8, 0.95]) grid.push(hslToHex(h, s, l));
 
-test('Part 24k-2 soften: saturation above 80% becomes exactly 80%; hue and lightness stay; anything else is untouched', () => {
+test('soften: saturation above 80% becomes exactly 80%; hue and lightness stay; anything else is untouched', () => {
   for (const hex of grid) {
     const [h, s, l] = hexToHsl(hex);
     const out = soften(hex);
@@ -43,7 +43,7 @@ test('Part 24k-2 soften: saturation above 80% becomes exactly 80%; hue and light
   assert.ok(Math.abs(s - 0.8) < 0.01);
 });
 
-test('Part 24k-2 fit: the main reaches 3:1 on the paper, at night and by day', () => {
+test('fit: the main reaches 3:1 on the paper, at night and by day', () => {
   for (const mode of ['night', 'day'] as const)
     for (const hex of grid) {
       const fitted = fit(soften(hex), mode);
@@ -64,7 +64,7 @@ test('Part 24k-2 fit: the main reaches 3:1 on the paper, at night and by day', (
   );
 });
 
-test('Part 24k-2 glow: the softened main; a very dark main at night gets 30% white so it still glows', () => {
+test('glow: the softened main; a very dark main at night gets 30% white so it still glows', () => {
   const dark = '#0A0A30';
   assert.ok(relativeLuminance(dark) < 0.06);
   assert.equal(glow(dark, 'night'), mix(dark, '#FFFFFF', 0.3));
@@ -75,7 +75,7 @@ test('Part 24k-2 glow: the softened main; a very dark main at night gets 30% whi
   assert.equal(skin.glow, soften('#FF1100'));
 });
 
-test('Part 24k-2 accents: the first two of the palette; with none, +35° and −30° of the softened main with the stated caps', () => {
+test('accents: the first two of the palette; with none, +35° and −30° of the softened main with the stated caps', () => {
   const main = '#3355CC';
   const [a, b] = derivedAccents(soften(main));
   const [h, s, l] = hexToHsl(soften(main));
@@ -92,7 +92,7 @@ test('Part 24k-2 accents: the first two of the palette; with none, +35° and −
   assert.deepEqual(skinFor(main, ['#112233'], 'day').accents, ['#112233', derivedAccents(soften(main))[1]]);
 });
 
-test('Part 24k-2: the sources are the 主 and the first 2 点缀; without a palette the single colour; without either nothing', () => {
+test('the sources are the 主 and the first 2 点缀; without a palette the single colour; without either nothing', () => {
   const palette = [
     { hex: '#111111', role: 'accent' as const },
     { hex: '#222222', role: 'main' as const },
@@ -104,7 +104,7 @@ test('Part 24k-2: the sources are the 主 and the first 2 点缀; without a pale
   assert.deepEqual(skinSources(null, undefined), { main: null, accents: [] });
 });
 
-test('Part 24k-2: the name light is 12% toward white at night and the main by day; the glyph is dark on a light main', () => {
+test('the name light is 12% toward white at night and the main by day; the glyph is dark on a light main', () => {
   const night = skinFor('#3355CC', [], 'night'),
     day = skinFor('#3355CC', [], 'day');
   assert.equal(night.nameLight, mix(night.main, '#FFFFFF', 0.12));
@@ -113,7 +113,7 @@ test('Part 24k-2: the name light is 12% toward white at night and the main by da
   assert.equal(skinFor('#2A3F9C', [], 'day').glyph, '#FFFFFF');
 });
 
-test('Part 24k-2 shapes: the same character always gets the same shapes; different characters differ; at most 5; the stated ranges', () => {
+test('shapes: the same character always gets the same shapes; different characters differ; at most 5; the stated ranges', () => {
   assert.deepEqual(shapesFor('wei-guagua', 'card'), shapesFor('wei-guagua', 'card'));
   assert.notDeepEqual(shapesFor('wei-guagua', 'card'), shapesFor('wei-guagua', 'chat'));
   const ids = Array.from({ length: 60 }, (_, i) => `role-${i}`);
@@ -152,7 +152,7 @@ test('Part 24k-2 shapes: the same character always gets the same shapes; differe
   assert.ok(rate > 0.55 && rate < 0.85, `streak rate ${rate}`);
 });
 
-test('Part 24k-2: the No. is the birthday month + day; without a usable birthday the caller keeps its number', () => {
+test('the No. is the birthday month + day; without a usable birthday the caller keeps its number', () => {
   assert.equal(birthdayNo('2000-11-02'), '1102');
   assert.equal(birthdayNo('1999-01-31'), '0131');
   assert.equal(birthdayNo(null), null);

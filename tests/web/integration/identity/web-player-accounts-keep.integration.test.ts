@@ -110,7 +110,7 @@ test('a signed-up guest holding an entitlement after the trial ended is live aga
   await f.call('/retention/expire', guest);
   assert.deepEqual(await f.call('/content', { token: guest.issuedToken }, 409), { error: 'TRIAL_EXPIRED' });
 
-  // Named exception (Part 22x): the legacy invite redemption (kind 'invite', retention 'protected') is gone; a redeemed code now
+  // the legacy invite redemption (kind 'invite', retention 'protected') is gone; a redeemed code now
   // adds an unlimited entitlement to the signed-up guest, which keeps the same principal and its history.
   await f.call('/retention/entitle', { principalId: guest.principalId });
   const state = await f.call<Kept>('/retention/state', guest);
@@ -118,7 +118,7 @@ test('a signed-up guest holding an entitlement after the trial ended is live aga
   await f.call('/retention/read', guest);
   // Entitled now: the live gate opens again (same session), and it is then kept like any registered player.
   await f.call('/content', { token: guest.issuedToken });
-  // Named exception (Part 22x): the 'protected for ever' rule belonged to the legacy invite kind. An entitled player is a registered
+  // the 'protected for ever' rule belonged to the legacy invite kind. An entitled player is a registered
   // player: kept for 179 idle days, purged through the audited path after 181 like any other.
   await f.call('/retention/last-seen', { ...guest, lastSeenAgoMs: 179 * DAY });
   assert.deepEqual(await f.call('/retention/sweep'), { processed: 0, failed: 0, error: null });

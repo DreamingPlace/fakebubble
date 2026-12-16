@@ -16,7 +16,7 @@ import { defaultSchedule } from '../../../../packages/domain/defaults.ts';
 
 const origin = 'https://127.0.0.1:18461';
 
-/** Part 43: after a restart, a stage that provably never crossed the send gate is re-queued instead of failed. */
+/** after a restart, a stage that provably never crossed the send gate is re-queued instead of failed. */
 function fixture(t: test.TestContext) {
   const parent = mkdtempSync(join(realpathSync(tmpdir()), 'web-43-'));
   const root = join(parent, 'instance'),
@@ -163,7 +163,7 @@ function publish(f: F) {
   assert.equal(f.status().status, 'published');
 }
 
-test('Part 43: restart before the draft send gate → re-queued, budget reserved again, published exactly once', (t) => {
+test('restart before the draft send gate → re-queued, budget reserved again, published exactly once', (t) => {
   const f = fixture(t);
   loseDraft(f, false);
   assert.equal(f.reserved(), 1, 'the lost intent holds one ticket');
@@ -244,18 +244,18 @@ test('Part 43: restart before the draft send gate → re-queued, budget reserved
   );
 });
 
-test('Part 43: restart after the send gate stays UNKNOWN, is never resent and keeps its ticket and quota', (t) => {
+test('restart after the send gate stays UNKNOWN, is never resent and keeps its ticket and quota', (t) => {
   const f = fixture(t);
   loseDraft(f, true);
   f.restart();
   const { result } = recover(f);
-  assert.equal(result.status, 'failed'); // Part 54 NAMED EXCEPTION: the reply ends now (see below)
+  assert.equal(result.status, 'failed'); // the reply ends now (see below)
   const before = f.attempts().map((a) => ({ ...a }));
   assert.deepEqual(
     before.map((a) => [a.phase, a.dispatch_state]),
     [['draft', 'unknown']],
   );
-  // Part 54 NAMED EXCEPTION: the UNKNOWN call keeps its money held and is never resent, but frees its running-slot ticket, and
+  // the UNKNOWN call keeps its money held and is never resent, but frees its running-slot ticket, and
   // its reply ends as failed (quota released) so the player's next message is served. Everything else here is unchanged.
   assert.equal(f.reserved(), 0, 'the UNKNOWN call no longer keeps its running-slot ticket');
   assert.equal(f.status().quota_state, 'released');
@@ -273,7 +273,7 @@ test('Part 43: restart after the send gate stays UNKNOWN, is never resent and ke
   assert.equal(f.reserved(), 0);
 });
 
-test('Part 43: text already known and a clip unsent → only the clip is re-queued, text unchanged', (t) => {
+test('text already known and a clip unsent → only the clip is re-queued, text unchanged', (t) => {
   const f = fixture(t);
   const queue = new WebStageQueue(f.store, f.clock, randomUUID);
   const ledger = new WebDispatchLedger(f.store, f.clock);
@@ -349,7 +349,7 @@ test('Part 43: text already known and a clip unsent → only the clip is re-queu
   void syntheticTone;
 });
 
-test(`Part 43: the re-queue bound (${WEB_REQUEUE_LIMIT}) then fails with RECOVERED_NOT_SENT, ledger positions intact`, (t) => {
+test(`the re-queue bound (${WEB_REQUEUE_LIMIT}) then fails with RECOVERED_NOT_SENT, ledger positions intact`, (t) => {
   const f = fixture(t);
   for (let loss = 1; loss <= WEB_REQUEUE_LIMIT; loss++) {
     loseDraft(f, false);
@@ -377,7 +377,7 @@ test(`Part 43: the re-queue bound (${WEB_REQUEUE_LIMIT}) then fails with RECOVER
   );
 });
 
-test('Part 43: past the operation deadline an unsent stage still fails as before (never re-queued)', (t) => {
+test('past the operation deadline an unsent stage still fails as before (never re-queued)', (t) => {
   const f = fixture(t);
   loseDraft(f, false);
   f.restart();
@@ -391,7 +391,7 @@ test('Part 43: past the operation deadline an unsent stage still fails as before
   assert.equal(f.reserved(), 0);
 });
 
-test('Part 43: a stage with a known failed attempt is not re-queued (no hidden second paid call)', (t) => {
+test('a stage with a known failed attempt is not re-queued (no hidden second paid call)', (t) => {
   const f = fixture(t);
   const fence = loseDraft(f, true);
   void fence;

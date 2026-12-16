@@ -28,7 +28,7 @@ const admit = (f: ReturnType<typeof setup>, guest: Guest, text = '这条私人�
     input: { requestId: randomUUID(), characterId: 'wei-guagua', text },
   });
 
-test('Part 31: deleting one live conversation removes its content and R2 audio, keeps every bill and another player intact, and is refused while a reply is in flight', async (t) => {
+test('deleting one live conversation removes its content and R2 audio, keeps every bill and another player intact, and is refused while a reply is in flight', async (t) => {
   const f = setup(t);
   await f.call('/assets');
   const guests = [await f.call<Guest>('/bootstrap', {}), await f.call<Guest>('/bootstrap', {})];

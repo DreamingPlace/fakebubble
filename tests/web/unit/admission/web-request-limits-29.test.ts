@@ -4,7 +4,7 @@ import { WEB_HTTP_LIMITS } from '../../../../config/web-v1.ts';
 import { CloudRequestLimits, RATE_KEY_CAP } from '../../../../apps/server/cloudflare/request-limits.ts';
 import { DatabaseSync } from 'node:sqlite';
 
-/** Part 29 F (audit F-01): the global keys never compete with per-IP keys, and a full table sheds the per-IP check. */
+/** (audit F-01): the global keys never compete with per-IP keys, and a full table sheds the per-IP check. */
 function fixture(now = { value: 1_000_000 }) {
   const db = new DatabaseSync(':memory:');
   db.exec(

@@ -215,7 +215,7 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
     return chars.rehearsalStart(auth, CHARACTER, { ...body, requestId, acknowledgeMicros: estimate.totalMicros });
   };
   return {
-    admin, // Part 31b named exception: the fixture also returns its WebAccountAdmin (the owner-ops tests at the end of this file need it)
+    admin, // the fixture also returns its WebAccountAdmin (the owner-ops tests at the end of this file need it)
     clock,
     store,
     chars,
@@ -248,8 +248,8 @@ test('built-in sets: 日常闲聊 and 重复检测 are 6 to 20 turns, there is n
   const sets = builtinSets();
   assert.deepEqual(
     sets.map((s) => s.label),
-    // NAMED EXCEPTION (Part 37a-2): the owner asked for a built-in 「开场」 set, listed after the two that were here.
-    // NAMED EXCEPTION (Part 37b): the eight 说话档案 situation sets follow.
+    // the owner asked for a built-in 「开场」 set, listed after the two that were here.
+    // the eight 说话档案 situation sets follow.
     [
       '日常闲聊',
       '重复检测',
@@ -262,20 +262,20 @@ test('built-in sets: 日常闲聊 and 重复检测 are 6 to 20 turns, there is n
       '档案 · 分享日常',
       '档案 · 内部梗',
       '档案 · 认真',
-      // NAMED EXCEPTION (Part 37c-1): the four 网络梗 sets (players using 2022+ internet memes) follow.
+      // the four 网络梗 sets (players using 2022+ internet memes) follow.
       '网络梗 · 日常',
       '网络梗 · 职场',
       '网络梗 · 出游',
       '网络梗 · 情绪',
-      // NAMED EXCEPTION (Part 61b): the nine v8 sets became four, with short labels (and no 56 / 58 sets after them).
+      // the nine v8 sets became four, with short labels (and no 56 / 58 sets after them).
       'v8 · 名字',
       'v8 · 黑称',
       'v8 · 情绪',
       'v8 · 综合',
     ],
   );
-  // NAMED EXCEPTION (Part 37a-2): 开场 is 5 player follow-ups (the welcome line is the first, character, message); every other set still needs 6.
-  // NAMED EXCEPTION (Part 37b): a 说话档案 situation script is 4 turns.
+  // 开场 is 5 player follow-ups (the welcome line is the first, character, message); every other set still needs 6.
+  // a 说话档案 situation script is 4 turns.
   for (const set of sets)
     assert.ok(
       set.turns.length >=
@@ -436,8 +436,8 @@ test('scripts: save, rename and delete are idempotent per request id; 6 to 20 tu
   );
   assert.deepEqual(
     library.sets.map((s) => s.label),
-    // NAMED EXCEPTION (Part 37a-2): the library lists the built-in 开场 set too.
-    // NAMED EXCEPTION (Part 37b): and the eight 说话档案 situation sets.
+    // the library lists the built-in 开场 set too.
+    // and the eight 说话档案 situation sets.
     [
       '日常闲聊',
       '重复检测',
@@ -450,12 +450,12 @@ test('scripts: save, rename and delete are idempotent per request id; 6 to 20 tu
       '档案 · 分享日常',
       '档案 · 内部梗',
       '档案 · 认真',
-      // NAMED EXCEPTION (Part 37c-1): the four 网络梗 sets (players using 2022+ internet memes) follow.
+      // the four 网络梗 sets (players using 2022+ internet memes) follow.
       '网络梗 · 日常',
       '网络梗 · 职场',
       '网络梗 · 出游',
       '网络梗 · 情绪',
-      // NAMED EXCEPTION (Part 61b): the nine v8 sets became four, with short labels (and no 56 / 58 sets after them).
+      // the nine v8 sets became four, with short labels (and no 56 / 58 sets after them).
       'v8 · 名字',
       'v8 · 黑称',
       'v8 · 情绪',
@@ -561,7 +561,7 @@ test('start refuses what cannot be run: a stale draft, an unknown model, 梗与�
       }),
     /ADMIN_PERMISSION_REQUIRED/,
   );
-  // the Part 21b switch decides what the environment can serve
+  // the switch decides what the environment can serve
   Object.assign(f.store, { playerModelChoice: ['deepseek'] });
   assert.throws(() => f.chars.rehearsalEstimate(f.auth, CHARACTER, f.input()), /REHEARSAL_MODEL_UNAVAILABLE/);
   assert.deepEqual(
@@ -810,7 +810,7 @@ test('a 预演 body without a relationship starts (the console no longer sends o
   }
 });
 
-// ---- Part 31b: deleting 多轮预演 runs (the tests above are unchanged) ------------------------------------------------------------
+// ---- deleting 多轮预演 runs ------------------------------------------------------------
 
 const moneyRows = (f: ReturnType<typeof fixture>) =>
   f.store
@@ -819,14 +819,14 @@ const moneyRows = (f: ReturnType<typeof fixture>) =>
     )
     .map((r) => ({ ...r }));
 
-test('Part 31b: deleting a 多轮预演 run blanks every line, hint, reply and frozen request, keeps every money row, and only the owner may', async (t) => {
+test('deleting a 多轮预演 run blanks every line, hint, reply and frozen request, keeps every money row, and only the owner may', async (t) => {
   const f = fixture(t);
   const ops = new WebOwnerOps(f.store as never, f.clock, f.admin);
   const source = { kind: 'memes', items: ['meme:落汤鸡', 'story:天台的约定'] };
   const { runId } = f.start({ source, withCast: true, models: ['deepseek'] });
   await drain(f);
   const detail = f.chars.rehearsalDetail(f.auth, CHARACTER, runId);
-  // the table now carries the actual sentences (Part 31b): two hints and the look-alike per item
+  // the table now carries the actual sentences: two hints and the look-alike per item
   assert.ok(detail.memes!.every((m) => m.hints[0] && m.hints[1] && m.lookAlike));
   const before = moneyRows(f);
   assert.ok(before.length > 0 && before.every((r) => r.state === 'known'));
@@ -880,7 +880,7 @@ test('Part 31b: deleting a 多轮预演 run blanks every line, hint, reply and f
   );
 });
 
-test('Part 31b: a run that is queued cannot be deleted; an un-erased run stays frozen; the erase step is digest-checked', (t) => {
+test('a run that is queued cannot be deleted; an un-erased run stays frozen; the erase step is digest-checked', (t) => {
   const f = fixture(t);
   const ops = new WebOwnerOps(f.store as never, f.clock, f.admin);
   const { runId } = f.start({ source: { kind: 'set', set: 'chat' }, models: ['deepseek'] });
@@ -894,7 +894,7 @@ test('Part 31b: a run that is queued cannot be deleted; an un-erased run stays f
   assert.throws(() => installRehearsalErase(f.store as never), /WEB_REHEARSAL_ERASE_SCHEMA_MISMATCH/);
 });
 
-test('Part 31b: a character\u2019s deletion blanks its 多轮预演 runs too (running ones included) and keeps the bills', async (t) => {
+test('a character\u2019s deletion blanks its 多轮预演 runs too (running ones included) and keeps the bills', async (t) => {
   const f = fixture(t);
   const { runId } = f.start({ source: { kind: 'set', set: 'chat' }, models: ['deepseek'] });
   await drain(f, 3);
@@ -906,7 +906,7 @@ test('Part 31b: a character\u2019s deletion blanks its 多轮预演 runs too (ru
   assert.deepEqual(moneyRows(f), before);
 });
 
-test('Part 31b: with no saved draft a run uses the live published version and records which; a draft run records none', async (t) => {
+test('with no saved draft a run uses the live published version and records which; a draft run records none', async (t) => {
   const f = fixture(t);
   const liveVersion = f.chars.detail(f.auth, CHARACTER).published!.version;
   // a run on the saved draft first: it records no live version

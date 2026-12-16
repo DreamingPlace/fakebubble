@@ -14,7 +14,7 @@ import {
 import { navTree, groupPages } from '../../../src/features/admin/shell/admin-nav.ts';
 
 /**
- * Part 60: the admin console never freezes. A fake fetch that never answers (it does not even look at the abort signal) stands for a
+ * the admin console never freezes. A fake fetch that never answers (it does not even look at the abort signal) stands for a
  * stuck reply, a Cloudflare challenge or a connection that died while the tab slept.
  */
 class ElementStub extends EventTarget {

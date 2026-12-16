@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, realpathSync } from 'node:fs';
@@ -467,7 +467,7 @@ test('admin preview list and status return the stored input text and send time, 
   assert.equal(readWebPreview(f.store, started.previewId).request_json.includes('今天好吗'), true);
 });
 
-test('Part 26a: a preview is the start of a chat, so it says the DRAFT welcome line as its opening, through the same prompt code', (t) => {
+test('a preview is the start of a chat, so it says the DRAFT welcome line as its opening, through the same prompt code', (t) => {
   const f = fixture(t),
     job = f.start();
   const row = f.store.get<{ request_json: string }>(

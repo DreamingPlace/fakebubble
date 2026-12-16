@@ -4,7 +4,7 @@ import { mergeCastDocs } from '../../../../packages/contracts/cast-merge.ts';
 import { mergeFields } from '../../../../packages/contracts/draft-merge.ts';
 import type { CastDoc } from '../../../../packages/contracts/web-cast.ts';
 
-/** Part 55: the three-way merge that stops 「草稿已在别处更新」 from being an error when nothing was changed on both sides. */
+/** the three-way merge that stops 「草稿已在别处更新」 from being an error when nothing was changed on both sides. */
 const fields = (entries: Record<string, unknown>) => new Map(Object.entries(entries));
 
 test('55 mergeFields: one-sided changes are taken, equal changes are taken once, different changes are named', () => {

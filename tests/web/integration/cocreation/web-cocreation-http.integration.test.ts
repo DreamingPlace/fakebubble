@@ -42,7 +42,7 @@ function setup(t: test.TestContext) {
 }
 const answers = [{ cardId: 'catchphrase', text: '哎呀妈呀' }];
 
-// Part 21f (named exception): co-creation is open to every session (the invite gate is gone) and limited to one entry per
+// co-creation is open to every session (the invite gate is gone) and limited to one entry per
 // player and character per UTC day, so the guest refusal and the five-per-day section became their opposites.
 test('co-creation over real HTTP: open to every session, idempotent, limited per day, and an inbox that shows a pseudonym and nothing else', async (t) => {
   const f = setup(t),
@@ -59,7 +59,7 @@ test('co-creation over real HTTP: open to every session, idempotent, limited per
   await f.call(`${API}/admin/login`, nobody, { token: (await issue('nobody', ['category.characters'])).token });
 
   await f.call(`${API}/bootstrap`, guest);
-  // Named exception (Part 22x): the invited player is a signed-up one holding a redeemed code (legacy redemption is gone).
+  // the invited player is a signed-up one holding a redeemed code (legacy redemption is gone).
   await f.fixture('/fixture/entitle', {
     principalId: (await f.call(`${API}/bootstrap`, invited)).access.principalId,
     batch: '春季内测',
@@ -107,7 +107,7 @@ test('co-creation over real HTTP: open to every session, idempotent, limited per
   assert.ok(Buffer.byteLength(JSON.stringify(largest)) > 8192 * 1.2);
   assert.equal((await submit(invited, body('req-big', { answers: largest, characterId: 'jojo' }))).answered, 12);
   // But there is a ceiling.
-  // Part 29 G (named exception): a body over the route's size is its own refusal, 413 PAYLOAD_TOO_LARGE, not a generic 400.
+  // a body over the route's size is its own refusal, 413 PAYLOAD_TOO_LARGE, not a generic 400.
   await submit(invited, body('req-huge', { answers: [{ cardId: 'free', text: '字'.repeat(40_000) }] }), 413);
 
   // One entry per player and character per UTC day: the second one for the same character answers 429.
@@ -121,7 +121,7 @@ test('co-creation over real HTTP: open to every session, idempotent, limited per
   );
   // Today's entry, before typing: used for the two characters written to, free for the rest.
   const today = (actor: Client, characterId: string) => f.call(`${API}/cocreation/today`, actor, { characterId });
-  // Part 21i (named exception): the answer is the list of spent card ids, not a boolean.
+  // the answer is the list of spent card ids, not a boolean.
   assert.deepEqual(await today(invited, 'wei-guagua'), { cardIds: ['catchphrase'] });
   assert.deepEqual(await today(guest, 'wei-guagua'), { cardIds: [] });
   await f.call(`${API}/cocreation/today`, client(), { characterId: 'jojo' }, 401);
@@ -151,9 +151,9 @@ test('co-creation over real HTTP: open to every session, idempotent, limited per
   const guestDetail = await f.call(`${API}/admin/cocreation/detail`, reader, { id: listing.items[0].id });
   assert.equal(guestDetail.batch, null);
   assert.ok(!/@|principal|player-|world-/.test(JSON.stringify([listing, guestDetail])), 'no email or id for a guest');
-  // Part 24c (named exception): the detail now also says what kind of note it is ('character' | 'memo' | 'pair') and, for a pair, the
+  // the detail now also says what kind of note it is ('character' | 'memo' | 'pair') and, for a pair, the
   // other character; nothing else about the player is added.
-  // Part 59 (named exception): and two counts, `itemCount` and `handledCount` (items of the note and how many are handled).
+  // and two counts, `itemCount` and `handledCount` (items of the note and how many are handled).
   assert.deepEqual(Object.keys(detail).sort(), [
     'adminNote',
     'answers',

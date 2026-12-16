@@ -1,6 +1,6 @@
 import { WebCharacterDeletionFixture } from './cloudflare-character-deletion-worker.ts';
 
-/** Part 22c: the character-deletion fixture plus a read of the statistics counters (a test route; it never ships). */
+/** the character-deletion fixture plus a read of the statistics counters (a test route; it never ships). */
 export class WebStatsDeletionFixture extends WebCharacterDeletionFixture {
   async fetch(request: Request) {
     if (new URL(request.url).pathname !== '/stats/counters') return super.fetch(request);

@@ -120,7 +120,7 @@ function fixture(t: test.TestContext) {
       const request = JSON.parse(row.request_json);
       if (name === 'submit_dialogue_draft') return Response.json(draftEnvelope(request));
       const audit = JSON.parse(acceptedAuditEnvelope(request).choices[0]!.message.tool_calls[0]!.function.arguments);
-      // Part 16 (named exception): invalid topics alone no longer fail a review (they are dropped), so these modes also
+      // invalid topics alone no longer fail a review (they are dropped), so these modes also
       // break the coverage, which still fails the stage; the raw output still carries the bad topics.
       if (mode === 'invalid-topics')
         return Response.json(toolEnvelope('submit_dialogue_audit', { ...audit, coverage: {}, topics: [1, 2, 3, 4] }));
@@ -211,7 +211,7 @@ test('a batch submission is ONE run: all rows land together, the run is idempote
   assert.equal(detail.run.label, '改人设前');
   assert.equal(detail.run.draftRevision, f.saved.revision);
   assert.equal(detail.run.profileHash, f.saved.contentHash);
-  // Part 35 (named exception): a 预演 has no relationship setting any more. The run no longer reports one, and the request body
+  // a 预演 has no relationship setting any more. The run no longer reports one, and the request body
   // above (which still carries `relationship: 'friend'`, as an old tab would send it) is accepted and ignored.
   assert.equal('relationship' in detail.run, false);
   assert.equal(detail.run.itemCount, 3);

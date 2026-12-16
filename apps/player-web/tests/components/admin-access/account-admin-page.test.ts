@@ -71,7 +71,7 @@ class RootStub extends ElementStub {
   }
 }
 const descendants = (node: ElementStub): ElementStub[] => [node, ...node.children.flatMap(descendants)];
-/** Part 22a: a node the view built (the stub DOM has no real selectors) found by its id attribute. */
+/** a node the view built (the stub DOM has no real selectors) found by its id attribute. */
 const byId = (node: ElementStub, id: string) => descendants(node).find((n) => n.attributes.get('id') === id)!;
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const active = (
@@ -90,7 +90,7 @@ function setup(t: test.TestContext, state: AccountAdminSession | null = null) {
   Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() });
   Object.defineProperty(globalThis, 'document', {
     configurable: true,
-    // Part 24b-2: an EventTarget, because the confirm dialog of 收回全部功能权限 listens for Escape on the document.
+    // an EventTarget, because the confirm dialog of 收回全部功能权限 listens for Escape on the document.
     value: Object.assign(new EventTarget(), {
       createElement: () => new ElementStub(),
       createTextNode: (value: string) => {
@@ -122,7 +122,7 @@ function setup(t: test.TestContext, state: AccountAdminSession | null = null) {
     setPermissions: async (_id: string, permissions: AdminPermission[], _expected?: AdminPermission[]) =>
       active(permissions).member,
     revokeCredential: async () => {},
-    // Part 22a: the 邀请与额度 page's client.
+    // the 邀请与额度 page's client.
     inviteBatches: async (): ReturnType<AccountAdminApi['inviteBatches']> => [],
     inviteBatchDetail: async (): ReturnType<AccountAdminApi['inviteBatchDetail']> => [],
     createInviteBatch: async (input: { requestId: string; name: string }) => {
@@ -249,7 +249,7 @@ test('category editor preserves existing narrow grants and sends a compare-and-s
   assert.deepEqual(expected, member.permissions);
 });
 
-// Named exception (Part 22a): the old 手动生成玩家邀请码 form is replaced by the 邀请与额度 page. The same facts are asserted against
+// the old 手动生成玩家邀请码 form is replaced by the 邀请与额度 page. The same facts are asserted against
 // it: management opens at once after a one-time login, a double submit makes ONE batch, nothing logs out, and disposing the
 // page wipes the codes it was showing.
 test('one-time login immediately allows management; unavailable email delivery cannot force registration', async (t) => {
@@ -274,7 +274,7 @@ test('one-time login immediately allows management; unavailable email delivery c
   await flush();
   assert.equal(f.creates().length, 1);
   assert.equal(f.logouts(), 0);
-  // Named exception (Part 24b-1 fix): the separate once-only box of codes (#tiers-shown) is gone; the codes live in the batch's table.
+  // the separate once-only box of codes (#tiers-shown) is gone; the codes live in the batch's table.
   f.dispose();
   assert.equal(f.root.querySelector('#admin-secret-value').textContent, '');
   assert.equal(
@@ -289,7 +289,7 @@ test('all permissions removed keeps account/session UI and does not call logout'
   f.mount();
   await flush();
   assert.equal(f.root.querySelector('.admin-nav').hidden, false);
-  // Named exception (Part 22a): the old issue / revoke forms are gone; the 邀请与额度 panel is hidden instead.
+  // the old issue / revoke forms are gone; the 邀请与额度 panel is hidden instead.
   assert.equal(f.root.querySelector('#admin-invites').hidden, true);
   assert.equal(f.root.querySelector('#admin-no-permissions').hidden, false);
   f.root.querySelector('[data-page="account"]').fire();
@@ -297,7 +297,7 @@ test('all permissions removed keeps account/session UI and does not call logout'
   assert.equal(f.logouts(), 0);
 });
 
-// Named exception (Part 22a): re-expressed against the 邀请与额度 form. A rejection still refreshes the capabilities without logging
+// re-expressed against the 邀请与额度 form. A rejection still refreshes the capabilities without logging
 // out; and an ambiguous creation can never apply twice - a retry carries the SAME request id, so the server answers the first one.
 test('permission rejection refreshes capabilities without logging out; ambiguous issuance cannot silently repeat', async (t) => {
   const f = setup(t, active(['invites.issue', 'invites.manage'], 'admin@example.com'));
@@ -389,8 +389,8 @@ test('owner explicitly confirms all-permission removal without logout and does n
   f.root.querySelector('[data-page="members"]').fire();
   await flush();
   let nodes = descendants(f.root.querySelector('#admin-members-list'));
-  // Named exception (Part 24b-2): 收回全部功能权限 is a plain button now, not a fold; it asks in a confirm dialog (确认收回).
-  // Named exception (Part 24b-6): the confirm dialog is replaced by the danger zone (shared piece 4): the same button opens the
+  // 收回全部功能权限 is a plain button now, not a fold; it asks in a confirm dialog (确认收回).
+  // the confirm dialog is replaced by the danger zone (shared piece 4): the same button opens the
   // zone in place under the person's grid, and 确认收回 is its one confirm button there. Nothing else about the flow changed.
   nodes.find((n) => n.textContent === '收回全部功能权限')!.fire();
   await flush();
@@ -403,10 +403,10 @@ test('owner explicitly confirms all-permission removal without logout and does n
   assert.deepEqual(saved, []);
   assert.equal(f.logouts(), 0);
   nodes = descendants(f.root.querySelector('#admin-members-list'));
-  // Named exception (Part 24b-6): the v3 board's copy of this button is 签发新登录凭据.
+  // the v3 board's copy of this button is 签发新登录凭据.
   nodes.find((n) => n.textContent === '签发新登录凭据')!.fire();
   await flush();
-  // Named exception (Part 24b-1 fix): 刷新权限列表 is gone; the list reloads by itself after every action (the reissue above did).
+  // 刷新权限列表 is gone; the list reloads by itself after every action (the reissue above did).
   const frozen = descendants(f.root.querySelector('#admin-members-list')).find((n) =>
     n.textContent.startsWith('上次签发结果未确认'),
   )!;
@@ -416,7 +416,7 @@ test('owner explicitly confirms all-permission removal without logout and does n
   assert.equal(calls, 1);
 });
 
-// Named exception (Part 22a): the old per-record list is replaced by the batch list of 邀请与额度. Opening the page lists the
+// the old per-record list is replaced by the batch list of 邀请与额度. Opening the page lists the
 // batches (counts only) without logging out, and a reload keeps them. The explicit-confirmation rule for every revoke is asserted
 // in invite-tiers-view.test.ts against a real DOM.
 test('invitation records show independent actions; revocation requires explicit confirmation and leaves login untouched', async (t) => {
@@ -441,7 +441,7 @@ test('invitation records show independent actions; revocation requires explicit 
   await flush();
   const text = () => descendants(f.root.querySelector('#admin-invites')).map((n) => n.textContent);
   assert.ok(text().includes('测试批次'));
-  assert.ok(text().some((x) => x === '每天 +50 点 · 上限 1,000 点')); // Named exception (Part 24b-7d round 2): was 「上限 1000 点」
+  assert.ok(text().some((x) => x === '每天 +50 点 · 上限 1,000 点'));
   assert.ok(!text().some((x) => x.includes('@') || x.includes('admin@')), 'no player identity on the page');
   assert.equal(f.logouts(), 0);
   window.dispatchEvent(new Event('focus'));

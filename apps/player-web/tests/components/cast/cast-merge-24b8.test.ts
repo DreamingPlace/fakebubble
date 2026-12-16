@@ -9,7 +9,7 @@ import { castView, type CastViewHost } from '../../../src/features/admin/cast/ca
 import { flush, installFakeDom, type FakeElement } from '../fake-dom.ts';
 
 /**
- * 导入文件 as a three-way merge and 草稿记录 (Part 24b-8) on a scripted server: the conflict list, the choices, the one solid button
+ * 导入文件 as a three-way merge and 草稿记录 on a scripted server: the conflict list, the choices, the one solid button
  * and its reasons, 整份替换 with its warning and its second question, and the history rows with their inline restore.
  */
 type Conflict = {

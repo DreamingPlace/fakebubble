@@ -3,7 +3,7 @@ import test from 'node:test';
 import { publishBlocker, slotLabel, slotState } from '../../../../apps/player-web/src/features/admin/publish-slots.ts';
 import type { ClipTakes, Slot, Take } from '../../../../apps/player-web/src/services/clip-takes-api.ts';
 
-/** Part 30b: the owner's shape (four welcome lines, no footer slot); the client refuses before any request and names the slot. */
+/** the owner's shape (four welcome lines, no footer slot); the client refuses before any request and names the slot. */
 const take = (over: Partial<Take> = {}): Take => ({
   takeId: 't',
   name: '第 1 条',

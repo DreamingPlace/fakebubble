@@ -22,7 +22,7 @@ const client = (): Client => ({ cookie: '', csrf: '', peer: `10.22.0.${++peers}`
 const a = (path: string) => `${API}/account${path}`;
 
 /**
- * (setup shared with web-invite-cross-path-22a.) Part 22a follow-up, item 5 (Part 22x: the old data is the shape migration 126 leaves). ONE real-HTTP workerd database holding
+ * (setup shared with web-invite-cross-path-22a.) The old data has the shape migration 126 leaves. ONE real-HTTP workerd database holding
  * OLD and NEW data together: an old invited player with a login (migration 125 backfilled an unlimited entitlement for it), an
  * old invited player without a login (126: an expired guest, no access), a new daily_refill holder, and a plain registered player. Revoke, expiry, the model-choice switch both ways,
  * redemption and a refill across a UTC midnight run against all of them, and tier, charge and display are asserted for each.
@@ -88,7 +88,7 @@ function setup(t: test.TestContext) {
   return { ...runtime, call, request, signUp, reply, fixture: runtime.call };
 }
 
-/** Part 22x: removed routes. Every one answers 404 (a POST with a valid session, so nothing but the missing route can explain it). */
+/** removed routes. Every one answers 404 (a POST with a valid session, so nothing but the missing route can explain it). */
 const REMOVED_ROUTES = [
   '/invites/credential',
   '/invites/credential-regenerate',

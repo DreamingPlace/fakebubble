@@ -32,7 +32,7 @@ const text = (value: string) => ({ text: value });
 
 /**
  * A cast of 15 chat characters, 6 people, 3 groups and 6 stories. c05 (顾北... see SAMPLE_NAMES[4]) hears "雨夜的告白" only because
- * an override says so (Part 24m: stars no longer make a story known; she still rates c01 at 3.5, which now means liking only);
+ * an override says so (stars no longer make a story known; she still rates c01 at 3.5, which now means liking only);
  * c01 has an override on "校庆演出" (lived, though not a participant); c07 is told by an override that he does NOT know
  * "旧照片" although he is a participant.
  */
@@ -216,7 +216,7 @@ export function maxCastRaw(options: { directionTargets?: number; groupStories?: 
   const L = CAST_LIMITS;
   // Counts that, with every character at the maximum of every field, still leave the whole document under its own cap.
   const directionTargets = options.directionTargets ?? 12;
-  // Part 24l (named exception): the summary and details caps grew (200→600, 500→2,000), so fewer stories fit under the 300,000 cap
+  // the summary and details caps grew (200→600, 500→2,000), so fewer stories fit under the 300,000 cap
   // (it was 2 and 30). Nothing else about the fixture changed.
   const groupStories = options.groupStories ?? 1;
   const storyCount = options.stories ?? 12;
@@ -281,7 +281,7 @@ export function maxCastRaw(options: { directionTargets?: number; groupStories?: 
     })),
     ratings,
     directions,
-    // Part 24m (named): the cap is now 120 groups, which at the maximum of every field would not fit the document cap; the
+    // the cap is now 120 groups, which at the maximum of every field would not fit the document cap; the
     // "maximum" cast keeps the 6 groups it always had.
     groups: Array.from({ length: 6 }, (_, g) => ({
       name: fill(L.groupName, `组合${g}`),

@@ -5,7 +5,7 @@ import { join, relative } from 'node:path';
 import { h } from '../../../src/features/cocreation/h.ts';
 import { setAttr, setStyle } from '../../../src/features/safe-attrs.ts';
 
-// Part 62: the page's CSP is style-src 'self': an inline style ATTRIBUTE is refused (style-src-attr; in Safari the styles never apply).
+// the page's CSP is style-src 'self': an inline style ATTRIBUTE is refused (style-src-attr; in Safari the styles never apply).
 // The CSSOM (el.style.cssText / setProperty) is allowed. These guards keep the style attribute out of the code for good.
 
 /** A node that records what is done to it. */
@@ -85,7 +85,6 @@ function* sources(dir: string): Generator<string> {
     else if (/\.(ts|html)$/.test(name)) yield path;
   }
 }
-/** NAMED EXCEPTIONS (narrow, each with its reason). None is needed today. */
 const ALLOWED: { file: string; why: string }[] = [];
 
 test('no source of the player/admin app writes an inline style attribute (style="…", setAttribute("style"…))', () => {

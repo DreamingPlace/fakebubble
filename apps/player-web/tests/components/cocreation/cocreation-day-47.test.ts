@@ -1,4 +1,4 @@
-// Part 47: the fixed card 「{name}的一天都会干什么？」 in the sheet: always in the deck, right after the five themes and before the relation card;
+// the fixed card 「{name}的一天都会干什么？」 in the sheet: always in the deck, right after the five themes and before the relation card;
 // six optional parts; at least one written to hand it in; the answers are one text answer per written part; spent for the day once handed over.
 import assert from 'node:assert/strict';
 import test from 'node:test';

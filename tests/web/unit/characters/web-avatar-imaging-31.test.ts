@@ -5,15 +5,7 @@ import test from 'node:test';
 import { AVATAR_MAX_BYTES, normalizeAvatar } from '../../../../packages/imaging/avatar.ts';
 import { ImageError, decodePng } from '../../../../packages/imaging/png.ts';
 
-/**
- * Part 31 / 31b. The server decodes PNG only (the admin's browser crops, shrinks and encodes the picture before upload).
- * Named exceptions (Part 31b, with the files they covered): the JPEG decoder tests "JPEG decoder is within libjpeg rounding of the
- * reference: i.jpg / j-prog.jpg / k-gray.jpg / l-420.jpg / m-444.jpg" and the WebP decoder tests "decoder is bit-exact with the
- * reference pixels: n-lossy.webp / o-lossless.webp / p-alpha-lossy.webp / q-alpha-lossless.webp / r-lossy-q20.webp" went with
- * jpeg.ts, webp.ts, webp-lossy.ts, webp-lossless.ts and vp8-tables.ts; the PNG decoder tests (a, b-alpha, c-pal, d-gray, e-ga,
- * f-1bit, h-interlaced) are unchanged. "the stored picture is a PNG of pixels and nothing else" and "the output is a bounded
- * square" and "refusals" are rewritten for a PNG-only server (their JPEG/WebP inputs are now AVATAR_FORMAT refusals).
- */
+/** The server decodes PNG only (the admin's browser crops, shrinks and encodes the picture before upload). JPEG and WebP inputs must fail with AVATAR_FORMAT. */
 const dir = new URL('../../fixtures/avatars/', import.meta.url);
 const file = (name: string) => new Uint8Array(readFileSync(new URL(name, dir)));
 const reference = JSON.parse(readFileSync(new URL('reference.json', dir), 'utf8')) as Record<string, string>;

@@ -26,7 +26,7 @@ import { registerSqlTextLoader } from '../../../../scripts/web-sql-text.ts';
 import { FREEZE_NOW, schema128 } from '../../fixtures/cast-freeze.ts';
 
 /**
- * Part 24b-8a: the draft history is a digest-checked RUNTIME step (marker web_cast_history_schema, STOP code
+ * the draft history is a digest-checked RUNTIME step (marker web_cast_history_schema, STOP code
  * WEB_CAST_HISTORY_SCHEMA_MISMATCH), not migration 132. These tests run on an OLD database: the real schema through 131, on which the
  * step has not run yet (the business object installs it at start; here nothing has).
  */

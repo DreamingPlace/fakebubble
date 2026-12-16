@@ -10,7 +10,7 @@ import {
 } from '../../../apps/server/admission/web-operation-status.ts';
 
 /**
- * Part 66: the hot-path queries say `status IN (in flight)` instead of `status NOT IN (final)` (same rows, but index-driven).
+ * the hot-path queries say `status IN (in flight)` instead of `status NOT IN (final)` (same rows, but index-driven).
  * That is only the same answer while the two lists split the stored CHECK exactly: this test reads the CHECK from the migrations.
  */
 const folder = new URL('../../../apps/server/web-migrations/', import.meta.url);

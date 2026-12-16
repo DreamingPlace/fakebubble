@@ -8,7 +8,7 @@ import {
 export { WebBudgetOperatorService } from '../../../workers/web-cloudflare/budget.ts';
 
 /**
- * Part 66 MEASUREMENT fixture around the real budget Worker (never deployed). It counts what Cloudflare bills:
+ * MEASUREMENT fixture around the real budget Worker (never deployed). It counts what Cloudflare bills:
  *   - every cross-script RPC that reaches the budget entrypoint (WebBudgetService), per method;
  *   - every SQL row the budget object reads, from workerd's own `cursor.rowsRead` (the same figure as "Rows read").
  * `/__66/fail` makes every entrypoint method throw a non-domain error before it reaches the object (the model of an isolate that

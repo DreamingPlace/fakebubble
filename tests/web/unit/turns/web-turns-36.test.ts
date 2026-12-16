@@ -20,7 +20,7 @@ import {
 } from '../../../../apps/server/turns/web-turn-schema.ts';
 
 /**
- * Part 36: 连发. Several bubbles in a row are answered by ONE turn: stored the moment they are sent, closed by the business
+ * 连发. Several bubbles in a row are answered by ONE turn: stored the moment they are sent, closed by the business
  * object after 4 s of quiet (or at the fifth bubble), admitted (and charged) once, quotes scoped to the conversation.
  */
 const ip = (digit: string) => digit.repeat(64);

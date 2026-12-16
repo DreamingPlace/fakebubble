@@ -1,4 +1,4 @@
-// Part 48: the first paint without a session. Pure logic only (the real page is driven by scripts/check-web-first-screen-48-browser.ts):
+// the first paint without a session. Pure logic only (the real page is driven by scripts/check-web-first-screen-48-browser.ts):
 // the public catalog's cards equal the session's cards, the gate runs the session in the background, an action that needs a session
 // waits for it and then continues by itself, a closed sheet drops it, and nothing is sent before a session exists.
 import test from 'node:test';

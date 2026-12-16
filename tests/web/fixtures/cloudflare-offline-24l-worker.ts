@@ -9,7 +9,7 @@ import {
 import { characterProfileHash, publishedWebCharacters } from '../../../apps/server/characters/web-character-catalog.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
 
-/** Part 24l test operators: 下线 / 重新上线 as the owner, what survives, the guest lock, an in-flight operation. Never deployable. */
+/** test operators: 下线 / 重新上线 as the owner, what survives, the guest lock, an in-flight operation. Never deployable. */
 export class WebOffline24lFixture extends WebCharacterDeletion24gFixture {
   private readonly owner: { memberId: string };
   constructor(ctx: { storage: DurableSQLStorage }, env: { MEDIA: PrivateBucket }) {
@@ -54,7 +54,7 @@ export class WebOffline24lFixture extends WebCharacterDeletion24gFixture {
         value = lockedCharacterIds(this.store, body.principalId, this.clock.now());
       } else if (path === '/offline/untrial') {
         // Test operator: the legacy counted-trial lock (trial_character_id, TRIAL_CHARACTER_LOCKED) is a different rule from the
-        // Part 26a guest lock; this stands for a guest that is not on the counted trial, so only the 26a lock is under test.
+        // guest lock; this stands for a guest that is not on the counted trial, so only the 26a lock is under test.
         this.store.run('UPDATE web_principals SET trial_character_id=NULL WHERE id=?', body.principalId);
         value = { cleared: true };
       } else if (path === '/offline/inflight') {
