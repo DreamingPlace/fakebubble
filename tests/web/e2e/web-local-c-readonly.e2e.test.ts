@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { request as httpsRequest } from 'node:https';
 import test from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -13,6 +13,8 @@ const runtime = localRuntime(),
   script = resolve('scripts/web-v1.ts');
 const origin = `https://127.0.0.1:${runtime.port}`;
 function instance() {
+  // A fresh checkout has no runtime tree; init needs its parent to exist.
+  mkdirSync(runtime.parent, { recursive: true, mode: 0o700 });
   const root = join(runtime.parent, `local-c-readonly-${randomUUID().slice(0, 8)}`);
   for (const action of ['init', 'migrate']) {
     const done = spawnSync(process.execPath, [script, action, root], { encoding: 'utf8', timeout: 30_000 });
