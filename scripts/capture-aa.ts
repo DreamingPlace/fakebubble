@@ -8,12 +8,12 @@ import { NOW, startConsoleFixture } from './console-fixture-24b6.ts';
 /**
  * Original-against-original screenshot control.
  *
- * Captures three surfaces (player card, character workbench, co-creation inbox) in Chromium and WebKit,
+ * Captures player and admin states in Chromium and WebKit,
  * light and dark, at 390, 1280 and 1440. Animations are stopped in the capture context only: the context
  * asks for reduced motion, and a constructed stylesheet (not a <style> element, so the page CSP allows it)
  * sets animation and transition to none. The product stylesheet is not modified.
  *
- * usage: node scripts/capture-aa.ts [--runs 3] [--browsers chromium,webkit] [--out work/capture-aa]
+ * usage: node scripts/capture-aa.ts [--runs 3] [--browsers chromium,webkit] [--out work/capture-aa] [--against previous/run-1]
  * Run `pnpm web:player:build` first. Screenshots stay in the output directory and are not part of the app.
  */
 
@@ -23,7 +23,31 @@ const WIDTHS = [
   { width: 1440, height: 900 },
 ] as const;
 const THEMES = ['light', 'dark'] as const;
-const SURFACES = ['player', 'workbench', 'cocreation'] as const;
+const PLAYER = {
+  player: '.card-slot.is-active',
+  chat: '.is-chat .sent-messages',
+  mine: '.mi-sheet .mi-row',
+  history: '.bl-row.is-bonus',
+  picker: '.mp-sheet .mp-card',
+  menu: '.chat-menu-item',
+};
+const ADMIN = [
+  'overview',
+  'characters',
+  'workbench',
+  'cast',
+  'cocreation',
+  'memes',
+  'invites',
+  'points',
+  'costs',
+  'conversations',
+  'feedback',
+  'models',
+  'system',
+  'members',
+] as const;
+const SURFACES = [...(Object.keys(PLAYER) as (keyof typeof PLAYER)[]), ...ADMIN] as const;
 type Surface = (typeof SURFACES)[number];
 type Theme = (typeof THEMES)[number];
 type BrowserName = 'chromium' | 'webkit';
@@ -37,20 +61,124 @@ const readArg = (name: string, fallback: string) => {
 };
 const runs = Number(readArg('--runs', '3'));
 const browsers = readArg('--browsers', 'chromium,webkit').split(',') as BrowserName[];
+const against = readArg('--against', '');
 const outRoot = resolve(readArg('--out', 'work/capture-aa'));
 
-const routeOf = (surface: Surface) => {
-  if (surface === 'player') return '/?mode=provider';
-  if (surface === 'workbench') return '/?mode=provider-admin#/characters/jojo';
-  return '/?mode=provider-admin#/cocreation';
-};
+const isPlayer = (surface: Surface): surface is keyof typeof PLAYER => Object.hasOwn(PLAYER, surface);
+const hashOf = (surface: Surface) => '#/' + (surface === 'workbench' ? 'characters/jojo' : surface);
+const routeOf = (surface: Surface) =>
+  isPlayer(surface) ? '/?mode=provider' : '/?mode=provider-admin' + hashOf(surface);
 
 const selectorOf = (surface: Surface, width: number) => {
-  if (surface === 'player') return '.card-slot.is-active';
+  if (isPlayer(surface)) return PLAYER[surface];
   if (width <= 1023) return '.admin-narrow-notice';
   if (surface === 'workbench') return '.wb-tab';
-  return '.cc-row';
+  if (surface === 'cocreation') return '.cc-row';
+  if (surface === 'members') return '#admin-members-table > *';
+  return `[data-panel="${surface}"] #admin-${surface} > *`;
 };
+
+// Keep the home control on the untouched guest fixture. The other views need a returning points player.
+async function returningPlayer(page: any) {
+  await page.addInitScript(() => {
+    localStorage.setItem('fakebubble.chat-menu-guide.v1', '1');
+    localStorage.setItem('fakebubble.player-prefs.v1', JSON.stringify({ lastViewed: 'wei-guagua' }));
+  });
+  await page.route('**/bootstrap', async (route: any) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.conversations = data.characters.map(({ characterId }: { characterId: string }) => ({
+      characterId,
+      conversationId: 'capture-' + characterId,
+      lastMessageId: 'reply',
+      unreadCount: 0,
+      resetAvailableAt: null,
+    }));
+    await route.fulfill({ response, json: data });
+  });
+  await page.route('**/account', async (route: any) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        hasLogin: true,
+        reviewNoticeClosed: true,
+        modelChoice: {
+          selected: 'deepseek',
+          metered: true,
+          balance: 100,
+          repliesLeft: 10,
+          version: 1,
+          models: ['deepseek', 'gemini', 'xai'].map((id) => ({ id, points: 10, voicePoints: 2 })),
+        },
+      },
+    });
+  });
+  await page.route('**/conversations/*/history', (route: any) => {
+    const conversationId = new URL(route.request().url()).pathname.split('/').at(-2)!;
+    const characterId = conversationId.slice('capture-'.length);
+    const common = { characterId, conversationId, operationId: null, audio: null, replyOrdinal: null };
+    return route.fulfill({
+      json: {
+        characterId,
+        conversationId,
+        before: null,
+        messages: [
+          {
+            ...common,
+            messageId: 'question',
+            author: 'player',
+            origin: 'input',
+            text: '今天过得怎么样？',
+            createdAt: NOW - 120000,
+          },
+          {
+            ...common,
+            messageId: 'reply',
+            author: 'character',
+            deliveryFallback: 'text',
+            origin: 'narrative',
+            text: '刚刚练完舞。',
+            createdAt: NOW - 60000,
+          },
+        ],
+      },
+    });
+  });
+  await page.route('**/billing/history', (route: any) =>
+    route.fulfill({
+      json: {
+        metered: true,
+        balance: 100,
+        quota: { total: 100, used: 0 },
+        trial: null,
+        month: { byModel: [], byCharacter: [] },
+        items: [{ kind: 'bonus', at: NOW - 60000, points: 100 }],
+        page: 1,
+        hasMore: false,
+      },
+    }),
+  );
+}
+
+async function openPlayer(page: any, surface: keyof typeof PLAYER) {
+  await page.locator(PLAYER.player).waitFor();
+  if (surface === 'mine' || surface === 'history') {
+    await page.locator('.site-head .head-account:visible', { hasText: '我的信息' }).first().click();
+    if (surface === 'history') await page.locator('button', { hasText: '消费记录' }).first().click();
+    return;
+  }
+  await page
+    .locator('.avatar-choice[aria-label^="选择"]')
+    .first()
+    .evaluate((button: HTMLElement) => button.click());
+  await page.locator('.carousel').press('Enter');
+  await page.locator(PLAYER.chat).getByText('刚刚练完舞。').waitFor();
+  if (surface === 'chat') return;
+  await page.locator('.is-chat .chat-more').click();
+  if (surface === 'picker') await page.locator('.chat-menu-item', { hasText: '切换回复模型' }).click();
+}
 
 /** Stop motion, pin the scroll origin, and wait until fonts and images are actually decoded. */
 async function settle(page: any) {
@@ -69,6 +197,7 @@ async function settle(page: any) {
     await Promise.all(
       [...document.images].filter((img) => img.getAttribute('src')).map((img) => img.decode().catch(() => undefined)),
     );
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     const pending = [...document.images].filter(
       (img) => img.getAttribute('src') && (!img.complete || img.naturalWidth === 0),
     ).length;
@@ -88,6 +217,8 @@ async function settle(page: any) {
 
 /** The picture is refused when the page is not the state this checkpoint is about. */
 async function assertState(page: any, surface: Surface, theme: Theme, width: number) {
+  if (!isPlayer(surface) && width > 1023 && new URL(page.url()).hash !== hashOf(surface))
+    throw new Error('wrong admin hash');
   const failure = await page.evaluate(
     ({ surface, theme, width, narrow }: { surface: Surface; theme: Theme; width: number; narrow: string }) => {
       const themeNow = document.documentElement.getAttribute('data-theme');
@@ -100,6 +231,11 @@ async function assertState(page: any, surface: Surface, theme: Theme, width: num
         if (!card.getAttribute('data-person')) return 'active card has no character';
         return '';
       }
+      if (surface === 'chat' || surface === 'picker' || surface === 'menu') {
+        const history = document.querySelector('.is-chat .sent-messages')?.textContent;
+        return history?.includes('今天过得怎么样？') && history.includes('刚刚练完舞。') ? '' : 'missing history';
+      }
+      if (surface === 'mine' || surface === 'history') return '';
       const notice = document.querySelector('.admin-narrow-notice');
       const noticeShown = notice !== null && getComputedStyle(notice).display !== 'none';
       if (width <= 1023) {
@@ -119,6 +255,7 @@ async function assertState(page: any, surface: Surface, theme: Theme, width: num
         }
         return '';
       }
+      if (surface !== 'cocreation') return '';
       if (!location.hash.includes('/cocreation')) return `hash is ${location.hash}`;
       if (document.querySelectorAll('.cc-row').length < 1) return 'co-creation list is empty';
       return '';
@@ -239,7 +376,7 @@ async function main() {
   // Bind before the fixture wraps chromium.launch, so this browser keeps the font flags and one clock.
   const launchChromium = playwright.chromium.launch.bind(playwright.chromium);
   const launchWebkit = playwright.webkit.launch.bind(playwright.webkit);
-  const fixture = await startConsoleFixture();
+  const fixture = await startConsoleFixture({ chatReview: true });
   const launched = new Map<BrowserName, any>();
   if (browsers.includes('chromium')) {
     launched.set(
@@ -249,6 +386,7 @@ async function main() {
           '--font-render-hinting=none',
           '--disable-font-subpixel-positioning',
           '--disable-lcd-text',
+          '--disable-gpu-rasterization',
           '--force-color-profile=srgb',
           '--disable-skia-runtime-opts',
         ],
@@ -275,14 +413,14 @@ async function main() {
     for (const browserName of browsers) {
       const browser = launched.get(browserName);
       for (const theme of THEMES) {
-        for (const admin of [false, true]) {
+        for (const role of ['player', 'returning', 'admin']) {
           const context = await browser.newContext({
             viewport: { width: 1280, height: 800 },
             deviceScaleFactor: 1,
             reducedMotion: 'reduce',
             colorScheme: theme,
             ignoreHTTPSErrors: true,
-            storageState: admin ? storageState : undefined,
+            storageState: role === 'admin' ? storageState : undefined,
           });
           contexts.push(context);
           await context.addInitScript(seed);
@@ -292,7 +430,9 @@ async function main() {
             /* already installed */
           }
           await context.clock.setFixedTime(NOW);
-          pages.set(`${browserName}:${theme}:${admin ? 'admin' : 'player'}`, await context.newPage());
+          const page = await context.newPage();
+          if (role === 'returning') await returningPlayer(page);
+          pages.set(`${browserName}:${theme}:${role}`, page);
         }
       }
     }
@@ -301,32 +441,46 @@ async function main() {
         for (const theme of THEMES) {
           for (const viewport of WIDTHS) {
             for (const surface of SURFACES) {
+              if (viewport.width === 390 && !isPlayer(surface) && surface !== 'workbench' && surface !== 'cocreation')
+                continue;
+              if (viewport.width === 1440 && isPlayer(surface) && surface !== 'player') continue;
               const key = `${surface} ${browserName} ${theme} ${viewport.width}`;
               const dir = join(outRoot, `run-${run}`);
               mkdirSync(dir, { recursive: true });
-              const file = join(dir, `${surface}-${browserName}-${theme}-${viewport.width}.png`);
-              const page = pages.get(`${browserName}:${theme}:${surface === 'player' ? 'player' : 'admin'}`);
+              const name = `${surface}-${browserName}-${theme}-${viewport.width}.png`;
+              const file = join(dir, name);
+              const page = pages.get(
+                `${browserName}:${theme}:${surface === 'player' ? 'player' : isPlayer(surface) ? 'returning' : 'admin'}`,
+              );
               try {
                 const selector = selectorOf(surface, viewport.width);
                 await page.setViewportSize(viewport);
+                await page.goto('about:blank');
                 await page.goto(`${fixture.origin}${routeOf(surface)}`, { waitUntil: 'load' });
-                try {
-                  await page.locator(selector).first().waitFor({ state: 'visible', timeout: 8_000 });
-                } catch {
-                  await page.reload({ waitUntil: 'load' });
-                  await page.locator(selector).first().waitFor({ state: 'visible', timeout: 20_000 });
-                }
+                if (isPlayer(surface) && surface !== 'player') await openPlayer(page, surface);
+                else
+                  try {
+                    await page.locator(selector).first().waitFor({ state: 'visible', timeout: 8_000 });
+                  } catch {
+                    await page.reload({ waitUntil: 'load' });
+                    await page.locator(selector).first().waitFor({ state: 'visible', timeout: 20_000 });
+                  }
                 await page.evaluate((next: Theme) => {
                   document.documentElement.setAttribute('data-theme', next);
                   document.documentElement.classList.remove('theme-fade');
                 }, theme);
+                await page.locator(selector).first().waitFor({ state: 'visible', timeout: 5000 });
+                await page.mouse.move(0, 0);
+                // Allow the expanded card's compositing layers to settle before rasterizing avatar rings.
+                if (surface === 'chat' || surface === 'menu' || surface === 'picker') await page.waitForTimeout(600);
                 await settle(page);
                 // Hiding overflow changes the scrollbar and the workbench rebuilds its tab bar. Wait until that rebuild is done.
                 await page.locator(selector).first().waitFor({ state: 'visible', timeout: 10_000 });
                 await assertState(page, surface, theme, viewport.width);
                 const png = await shoot(page);
+                if (against && resolve(against) === dir) throw new Error('cannot overwrite reference');
                 writeFileSync(file, png);
-                const previous = saved.get(key);
+                const previous = against ? join(against, name) : saved.get(key);
                 if (previous) {
                   const diff = pixelsDifferent(readFileSync(previous), png);
                   const label = diff.pixels === 0 ? '0' : diff.pixels < 0 ? diff.detail : String(diff.pixels);
