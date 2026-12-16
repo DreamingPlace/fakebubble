@@ -1,4 +1,4 @@
-// Part 21i (named exception): login answers PLAYER_EMAIL_NOT_REGISTERED / PLAYER_PASSWORD_WRONG instead of the generic
+// login answers PLAYER_EMAIL_NOT_REGISTERED / PLAYER_PASSWORD_WRONG instead of the generic
 // PLAYER_LOGIN_INVALID (owner decision); every status code and limit is unchanged.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -158,9 +158,9 @@ test('accounts over real HTTP: signup, login on a second device, reset, dead coo
     hasLogin: true,
     emailMasked: 'p***@example.com',
     nickname: '阿泡',
-    // Named exception (Part 22a): a signed-up player now also gets its 玩家编号 (8 Crockford characters) in this answer.
+    // a signed-up player now also gets its 玩家编号 (8 Crockford characters) in this answer.
     playerNumber: info.playerNumber,
-    // Named exception (Part 22a follow-up): the answer carries the EFFECTIVE tier; the page decides nothing from the principal kind.
+    // the answer carries the EFFECTIVE tier; the page decides nothing from the principal kind.
     tier: { kind: 'guest', unlimited: false },
   });
   assert.match(info.playerNumber, /^[0-9A-HJKMNP-TV-Z]{8}$/);
@@ -217,7 +217,7 @@ test('accounts over real HTTP: signup, login on a second device, reset, dead coo
     hasLogin: false,
     emailMasked: null,
     nickname: null,
-    // Named exception (Part 22a follow-up): the answer carries the EFFECTIVE tier.
+    // the answer carries the EFFECTIVE tier.
     tier: { kind: 'guest', unlimited: false },
   });
   // An account route for a dead cookie answers like a signed-out visitor instead of failing.
@@ -273,7 +273,7 @@ test('accounts over real HTTP: signup, login on a second device, reset, dead coo
   assert.equal((await f.call(a(''), stranger)).signedIn, false);
 });
 
-// Named exception (Part 22x): this test covered the legacy invite (a kind-'invite' grant, recovery code, 玩家授权 records and a
+// this test covered the legacy invite (a kind-'invite' grant, recovery code, 玩家授权 records and a
 // revoked grant ending every session). That system is gone; what still applies - redeeming needs a login, the same principal
 // keeps its chats, a second device logs in to it, the login survives an ended entitlement, signup closed stops sending - is
 // asserted for the entitlement code flow.

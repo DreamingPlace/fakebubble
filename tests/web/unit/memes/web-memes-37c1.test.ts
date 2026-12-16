@@ -63,7 +63,7 @@ const sha = (value: unknown) => createHash('sha256').update(JSON.stringify(value
 const NONE = new Set<string>();
 const KNOW = readMemeUse({});
 /** What a character sees when nobody touched the switches: the common words of the data are off. */
-// Part 37c-1b NAMED EXCEPTION: `defaultOff` now also holds the entries dropped in the re-curation; this test of Part 37c-1 is about the
+// `defaultOff` now also holds the entries dropped in the re-curation; this test is about the
 // 72 common everyday words (the jieba list), which still ship off, so it follows the `everyday` flag. Nothing it asserts changed.
 const DEFAULT_OFF = new Set(MEME_ENTRIES.filter((entry) => entry.everyday).map((entry) => entry.key));
 
@@ -250,11 +250,11 @@ const profileRequest = (over: Partial<TextGenerationRequest> = {}) => v8Request(
 const memesRequest = (over: Partial<TextGenerationRequest> = {}) => profileRequest({ writerMemes: true, ...over });
 const latest = (text: string) => ({ messages: [{ ...textRequest().messages[0]!, text }] });
 
-// NAMED EXCEPTION (Part 58): the v8 hashes and digests below (新, 新+档案: prompt text, guard, policy, pins) moved on purpose; every 旧 (v7) hash is
+// the v8 hashes and digests below (新, 新+档案: prompt text, guard, policy, pins) moved on purpose; every 旧 (v7) hash is
 // unchanged.
 test('旧, 新 and 新+档案 are byte-identical to main before this Part (hashes taken on main, 2026-11-21)', () => {
   const v8 = v8Request();
-  // 旧 and 新: the same pins as Part 37b asserted (v7 prompt, 新 system+user, the three addenda, the guard, the pins).
+  // 旧 and 新: the same pins as the reference (v7 prompt, 新 system+user, the three addenda, the guard, the pins).
   assert.equal(sha(promptMessages(v7Request())), '275253132d301adbf8d888c972c6dc26953ce8bedb497d0bdb5deeda2003214f');
   assert.equal(sha(writerDraftMessages(v8)), 'a30891bf285bebe2527816467633506fe257f35795918c2b0d410b134cd484ee');
   assert.equal(

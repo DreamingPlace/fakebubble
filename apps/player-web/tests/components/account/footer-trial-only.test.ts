@@ -9,7 +9,7 @@ import {
 } from '../../../../../packages/contracts/web-provider.ts';
 import { installFakeDom } from '../fake-dom.ts';
 
-/** Part 21d: the chat footer says 免费体验 ("free trial") only to a trial guest, never to a player who signed up. */
+/** the chat footer says 免费体验 ("free trial") only to a trial guest, never to a player who signed up. */
 const guest: AccountInfo = {
   signupEnabled: true,
   signedIn: true,

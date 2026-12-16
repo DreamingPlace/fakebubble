@@ -3,13 +3,13 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 
 /**
- * Part 24b-7d round 2: the words of the admin console, checked in the source (every user-visible string literal that holds Chinese):
+ * the words of the admin console, checked in the source (every user-visible string literal that holds Chinese):
  *   env      no environment-variable name inside a sentence (it may be a hover: a line that calls hoverValue is exempt)
  *   migration no migration number inside a sentence
  *   terms    one word for one thing (docs/ADMIN_COPY.md): 草稿 (not 修订 / 服务器草稿), 正式版本 (not 现行), 角色 (not 人物; 人物 stays in the
  *            关系与故事 cast, where it is the story's word for a person in it)
  *   id       「ID」 is not a visible label (编号 / 代码 / 音色编号)
- * Named exceptions: a download file name keeps the old word (it is not shown in the console).
+ * a download file name keeps the old word (it is not shown in the console).
  */
 const root = new URL('../../../../apps/player-web/src/features/admin/', import.meta.url);
 const files = (dir: URL): URL[] =>
@@ -37,7 +37,7 @@ function scan(): Hit[] {
         const plain = text.replace(/\$\{[^}]*\}/g, ''); // an interpolated constant is not shown as its name
         if (/[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+/.test(plain) && !line.includes('hoverValue(')) add('env');
         if (/迁移 ?\d+/.test(text)) add('migration');
-        const fileName = /\.json|\.csv/.test(text); // named exception: a download file name
+        const fileName = /\.json|\.csv/.test(text); // a download file name
         if (!fileName && (/修订|服务器草稿|现行/.test(text) || (!rel.startsWith('cast/') && /人物/.test(text))))
           add('terms');
         if (/(^|[^A-Za-z])ID([^A-Za-z]|$)/.test(text)) add('id');

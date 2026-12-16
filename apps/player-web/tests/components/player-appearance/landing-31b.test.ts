@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { landingIndex } from '../../../src/features/prototype/landing.ts';
 
-// Part 31b (owner decision 2026-11-14): a first visit lands on a random character; the old "position 1" tests were replaced by these.
+// a first visit lands on a random character; the old "position 1" tests were replaced by these.
 const ring = [undefined, undefined, 'a', 'b', 'c', undefined, 'd'].map((characterId) =>
   characterId ? { characterId } : {},
 );

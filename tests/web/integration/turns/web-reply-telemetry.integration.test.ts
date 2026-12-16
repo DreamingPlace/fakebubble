@@ -123,7 +123,7 @@ test('the line carries no id, content, principal or IP of any kind', async (t) =
 });
 
 test('failed and UNKNOWN replies are reported; an unfinished or cancelled one is not', () => {
-  // A reader holding only the operation status: a database without the Part 21b tables still yields a line.
+  // A reader holding only the operation status: a database without the tables still yields a line.
   const reader = (status: string) =>
     ({
       get: (sql: string) => (sql.includes('FROM web_operations') ? { status } : undefined),
@@ -140,7 +140,7 @@ test('failed and UNKNOWN replies are reported; an unfinished or cancelled one is
     assert.equal(webReplyLine(reader(status), 'x'), null, status);
 });
 
-// ---- Part 21i: every path that finishes a reply reports it exactly once, from the object that runs the executor --------------------
+// ---- every path that finishes a reply reports it exactly once, from the object that runs the executor --------------------
 
 const replyLines = (lines: string[]) =>
   lines.filter((line) => line.includes('"web_reply"')).map((line) => JSON.parse(line));
@@ -183,7 +183,7 @@ async function drive(
   }
 }
 
-test('Part 21i voice reply: one line, with voice true', async (t) => {
+test('voice reply: one line, with voice true', async (t) => {
   const f = modelFixture(t, { chosen: null, fetch: answer() });
   await f.runText();
   const lines = replyLines(await captured(() => drive(f)));
@@ -191,7 +191,7 @@ test('Part 21i voice reply: one line, with voice true', async (t) => {
   assert.deepEqual([lines[0].outcome, lines[0].voice, lines[0].backup], ['published', true, false]);
 });
 
-test('Part 21i the object restarts between every pass: still exactly one line, and none while the reply is unfinished', async (t) => {
+test('the object restarts between every pass: still exactly one line, and none while the reply is unfinished', async (t) => {
   const f = modelFixture(t, { chosen: 'xai', fetch: answer() });
   const lines = replyLines(await captured(() => drive(f, { restart: true })));
   assert.equal(f.status(), 'published');
@@ -200,7 +200,7 @@ test('Part 21i the object restarts between every pass: still exactly one line, a
   assert.equal(lines[0].chosen, 'xai');
 });
 
-test('Part 21i recovery after a restart: a reply found ready to publish by a NEW executor is reported by it', async (t) => {
+test('recovery after a restart: a reply found ready to publish by a NEW executor is reported by it', async (t) => {
   const f = modelFixture(t, { chosen: null, fetch: answer() });
   await f.runText();
   // The previous object claimed the publication (ready_to_publish) and was evicted before it committed.
@@ -220,7 +220,7 @@ test('Part 21i recovery after a restart: a reply found ready to publish by a NEW
   assert.equal(lines[0].outcome, 'published');
 });
 
-test('Part 21i voice to text fallback (Fish rate limited): one line, voice false', async (t) => {
+test('voice to text fallback (Fish rate limited): one line, voice false', async (t) => {
   const f = modelFixture(t, {
     chosen: null,
     fetch: answer(),
@@ -247,14 +247,14 @@ test('Part 21i voice to text fallback (Fish rate limited): one line, voice false
   assert.deepEqual([again[0].outcome, again[0].voice], ['published', false]);
 });
 
-test('Part 21i backup model: one line naming the abandoned code, also across restarts', async (t) => {
+test('backup model: one line naming the abandoned code, also across restarts', async (t) => {
   const f = modelFixture(t, { chosen: 'xai', fetch: answer(true) });
   const lines = replyLines(await captured(() => drive(f, { restart: true })));
   assert.equal(lines.length, 1, JSON.stringify(lines));
   assert.deepEqual([lines[0].backup, lines[0].abandoned], [true, ['XAI_RATE_LIMITED']]);
 });
 
-test('Part 21i a reply that expires is reported once as failed; an UNKNOWN one once as unknown, and its later expiry adds nothing', async (t) => {
+test('a reply that expires is reported once as failed; an UNKNOWN one once as unknown, and its later expiry adds nothing', async (t) => {
   const f = modelFixture(t, { chosen: null, fetch: answer() });
   // The deadline passes before anything could finish it.
   f.advance(WEB_LIMITS.coordinatorLeaseMs + 1);

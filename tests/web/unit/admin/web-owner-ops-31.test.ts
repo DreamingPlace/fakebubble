@@ -1,4 +1,4 @@
-// Part 31b named exception: the avatar uploads here use square PNG fixtures (sq-*.png) now that the server accepts PNG only; the
+// the avatar uploads here use square PNG fixtures (sq-*.png) now that the server accepts PNG only; the
 // JPEG/WebP uploads (i.jpg, l-420.jpg, n-lossy.webp) and their refusal rows (truncated.jpg, tiny.png) are replaced one for one.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -126,7 +126,7 @@ function fixture(t: test.TestContext) {
       const request = JSON.parse(row.request_json);
       if (name === 'submit_dialogue_draft') return Response.json(draftEnvelope(request));
       const audit = JSON.parse(acceptedAuditEnvelope(request).choices[0]!.message.tool_calls[0]!.function.arguments);
-      // Part 16 (named exception): invalid topics alone no longer fail a review (they are dropped), so these modes also
+      // invalid topics alone no longer fail a review (they are dropped), so these modes also
       // break the coverage, which still fails the stage; the raw output still carries the bad topics.
       if (mode === 'invalid-topics')
         return Response.json(toolEnvelope('submit_dialogue_audit', { ...audit, coverage: {}, topics: [1, 2, 3, 4] }));

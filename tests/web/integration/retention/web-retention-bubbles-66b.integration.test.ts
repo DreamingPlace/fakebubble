@@ -13,15 +13,15 @@ type Health = { failing: number; failures: { code: string; phase: string; sub: s
 type World = { rows: Record<string, number>; retention: { state: string; db_cleared_at: number | null } };
 
 /**
- * Part 66b, P1 from production: 系统状态 showed one player cleanup failing 29 times in a row with clearDatabase /
- * web_turn_bubbles / WEB_RETENTION_UNEXPECTED_WORLD_DATA. A bubble that became a turn carries the reply's operation_id (Part 36),
+ * 系统状态 showed one player cleanup failing 29 times in a row with clearDatabase /
+ * web_turn_bubbles / WEB_RETENTION_UNEXPECTED_WORLD_DATA. A bubble that became a turn carries the reply's operation_id,
  * and the provider audit's source phase refuses any table with an operation_id that is not on its list of tables the cleaner
  * removes in the same transaction. web_turn_bubbles (and web_feedback, a rating; and web_byok_operations, a reply written with
  * the player's own key) were missing, so the purge stopped before the cleaner ran: the player's data stayed, for ever. The table
  * audit of 66b found two more of the same kind: web_byok_keys (any player with a saved API key) and web_conversation_deletions
  * (any player one of whose conversations the owner had deleted).
  *
- * Here: a guest who chats through the real bubble route (Part 36), rates the reply (👍), makes a share link, has a saved key
+ * Here: a guest who chats through the real bubble route, rates the reply (👍), makes a share link, has a saved key
  * with a BYOK reply and a conversation the owner deleted, expires and is purged by the real sweep on workerd SQLite. The sweep
  * must finish, and only shells remain.
  */
@@ -57,7 +57,7 @@ function setup(t: test.TestContext) {
   return { call, fixture: runtime.call };
 }
 
-/** What may remain of a purged player: shells of ids, times and counters, never content (as in the Part 24h test). */
+/** What may remain of a purged player: shells of ids, times and counters, never content. */
 const SHELLS = new Set([
   'world_characters',
   'conversations',
@@ -76,11 +76,11 @@ const SHELLS = new Set([
   'web_operation_models',
   'web_provider_backups',
   'web_operation_user_types',
-  // Part 66b: the record that the owner deleted one of the world's conversations (ids and times).
+  // the record that the owner deleted one of the world's conversations (ids and times).
   'web_conversation_deletions',
 ]);
 
-/** A guest who sends two bubbles in a row (one turn, Part 36) and waits for the published reply, through the real routes. */
+/** A guest who sends two bubbles in a row (one turn) and waits for the published reply, through the real routes. */
 async function chattyGuest(t: test.TestContext, peer: string) {
   const f = setup(t);
   await f.fixture('/fixture/assets');
@@ -169,7 +169,7 @@ test('P1: a guest who chatted in bubbles (a turn), rated the reply, shared it an
 test('P1, the production state: the guest the old code failed 29 times (backoff running) is purged by the first sweep of the new version', async (t) => {
   const { f, principalId } = await chattyGuest(t, '10.66.0.2');
   await f.fixture('/fixture/world/age', { principalId, ms: 181 * DAY });
-  // The failure ledger as the code before this fix left it (Part 66 shape: no version): 29 failures in a row, the last one just now,
+  // The failure ledger as the code before this fix left it (no version): 29 failures in a row, the last one just now,
   // so its 6 h backoff is running. Before this Part, the first sweep after the deploy skipped the guest until the backoff ended.
   await f.fixture('/fixture/world/kv', {
     key: 'retention:ledger',

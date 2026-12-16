@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { topology54 } from '../../fixtures/topology-54.ts';
 
 /**
- * Part 54: a reply costs at most two calls to the generation Worker (the text call, and the voice call as its own call), each a
+ * a reply costs at most two calls to the generation Worker (the text call, and the voice call as its own call), each a
  * single call with plain data and a single result. No generation session is opened, so nothing can call back into the business
  * object while a reply is made, and nothing the business object sends is a function.
  */

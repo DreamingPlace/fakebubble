@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-// Part 19 (item 4): the two privacy-policy statements about transcript review. The pages are static files that cannot vary with
+// The two privacy-policy statements about transcript review. The pages are static files that cannot vary with
 // CHAT_REVIEW_ENABLED, so both sentences are in the page unconditionally (true once the flag is on, and it is on at launch).
 const html = readFileSync('apps/player-web/src/legal/privacy.html', 'utf8');
 const text = html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');

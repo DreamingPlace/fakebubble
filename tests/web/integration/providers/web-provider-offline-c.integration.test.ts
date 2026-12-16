@@ -451,7 +451,7 @@ test('C S3-003: expired audio lease reclaims known bytes without resend; UNKNOWN
   assert.equal(calls, 2);
 });
 
-// Named exception (Part 22x): this was the revoked legacy invite grant (WEB_INVITE_ACCESS_REQUIRED). That grant no longer exists; the
+// this was the revoked legacy invite grant (WEB_INVITE_ACCESS_REQUIRED). That grant no longer exists; the
 // same fence now is the player's access ending (the trial window over, no login): private audio lookup and a fresh provider
 // reservation are refused with TRIAL_EXPIRED, and no provider attempt is written.
 test('C S3-003: a player whose access ended rejects private audio lookup and fresh provider reservation', (t) => {

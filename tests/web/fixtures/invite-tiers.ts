@@ -22,7 +22,7 @@ export const origin = 'https://fixture.invalid';
 export const T0 = 1_800_000_000_000;
 export const DAY = 86_400_000;
 export const characterId = 'fixture-character';
-/** Part 22c: the SEAL_KEY of a fixture with statistics (markers are HMACs under a key derived from it). */
+/** the SEAL_KEY of a fixture with statistics (markers are HMACs under a key derived from it). */
 export const STATS_SEAL_KEY = Buffer.alloc(32, 6);
 const ip = (digit: string) => digit.repeat(64);
 
@@ -47,7 +47,7 @@ export function schema127() {
 }
 
 /**
- * Part 22a fixture: a schema-125 store with the free tier and model choice on, an admission, an owner and administrators, the
+ * fixture: a schema-125 store with the free tier and model choice on, an admission, an owner and administrators, the
  * tiers object, and players who are signed up (a login, the signup bonus) or guests, each with a live session so a code can be
  * redeemed through the real WebInviteTiers.redeem.
  */
@@ -56,13 +56,13 @@ export function tiersFixture(
   options: { sealKey?: Buffer; stats?: boolean; extras?: boolean; cocreation?: boolean } = {},
 ) {
   const store = schema127();
-  // Part 22c: with `stats` the store is taken on to 128 before anything exists, so every event is counted from the start.
+  // with `stats` the store is taken on to 128 before anything exists, so every event is counted from the start.
   if (options.stats) migrateWebProviderStats(store, T0);
-  // Part 22d: `extras` takes it on to 130 (the cast step 129 first): chat users per character, hourly counts, user types, spend by type.
+  // `extras` takes it on to 130 (the cast step 129 first): chat users per character, hourly counts, user types, spend by type.
   if (options.stats && options.extras) {
     migrateWebProviderCast(store);
     migrateWebProviderStatsExtras(store, T0);
-    // Part 24c: `cocreation` takes it on to 131 (memo and pair notes, points for notes).
+    // `cocreation` takes it on to 131 (memo and pair notes, points for notes).
     if (options.cocreation) migrateWebProviderCocreationPoints(store);
   }
   t.after(() => store.close());
@@ -207,7 +207,7 @@ export function tiersFixture(
     });
   const admit = (principalId: string, requestId: string, hashDigit = 'a', character = characterId) =>
     admission.admit({ principalId, requestId, characterId: character, text: '你好', ipHash: ip(hashDigit) });
-  /** Part 22d: one more character every player's world has. */
+  /** one more character every player's world has. */
   const addCharacter = (id: string) => {
     extraCharacters.push(id);
     store.run('INSERT INTO character_templates(id,version,config_json) VALUES (?,?,?)', id, 1, '{}');

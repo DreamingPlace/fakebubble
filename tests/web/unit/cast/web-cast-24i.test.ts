@@ -64,7 +64,7 @@ test('length convention: UTF-16 code units, spaces are part of the item, nothing
   assert.equal(castLength('😀'), 2, 'an astral emoji is two units');
   assert.equal(castLength('é'), 1);
   assert.equal(castLength('é'), 2, 'a combining mark is one unit of its own');
-  // Part 24l (named exception, was 16): identity aliases of every kind hold 25; a 称呼 item stays 16.
+  // identity aliases of every kind hold 25; a 称呼 item stays 16.
   assert.equal(CAST_LIMITS.alias, 25);
   assert.equal(CAST_LIMITS.address, 16, 'the sentence for "too long" is shared by both lists');
 });
@@ -89,7 +89,7 @@ test('an item of exactly 16 units passes and 17 is refused, for 汉字, astral e
   fail('', 'empty');
 });
 
-// Part 24l (named exception): the alias half is now 25 passes / 26 refused (was 16 / 17); the address half is unchanged.
+// the alias half is now 25 passes / 26 refused; the address half is unchanged.
 test('the validator names the item: 25 passes, 26 is refused at the right path with the right sentence (aliases); addresses 16 / 17', () => {
   assert.equal(firstIssue(withAlias('字'.repeat(25))), null);
   assert.equal(
@@ -215,7 +215,7 @@ test('document totals: 180 aliases and 1,200 addresses are enforced; a repeat in
     ),
   );
   // duplicates within one list: the later item is the error; the same text in another list is fine.
-  // Part 24l (named exception): "the same" is now the same text AND the same kind, so the cross-kind pair that was an error here
+  // "the same" is now the same text AND the same kind, so the cross-kind pair that was an error here
   // (别名 + 黑称) is allowed (asserted below), and the repeat is a second 别名.
   const dup = clone(doc);
   const id = dup.characters[0]!.characterId;
@@ -265,7 +265,7 @@ test('A→B saves ["小羊","XX老师","XXX"]; export then re-import keeps the t
     ['小羊', 'XX老师', 'XXX'],
   );
   const exported = exportCastFile(doc);
-  // Named exception (Part 24b-8): the FILE schema is 3 now (it can name the draft it came from); the document inside is still CAST_SCHEMA.
+  // the FILE schema is 3 now (it can name the draft it came from); the document inside is still CAST_SCHEMA.
   assert.equal(exported.schema, 3);
   const first = prepare(exported, doc);
   assert.equal(first.importable, true, JSON.stringify(first.problems));
@@ -455,9 +455,9 @@ test('an old schema-1 file imports with the warning, converted by value; the sam
   assert.equal(second.importable, true, JSON.stringify(second.problems));
   assert.equal(second.summary!.unchanged, true);
   assert.equal(canonicalCastJson(second.doc!), canonicalCastJson(doc));
-  // export is schema 3 (Part 24b-8; was 2) item by item
+  // export is schema 3 item by item
   const out = exportCastFile(doc);
-  // Named exception (Part 24b-8): the file schema moved from 2 to 3; every address is still an `addresses` list, none an `address`.
+  // the file schema moved from 2 to 3; every address is still an `addresses` list, none an `address`.
   assert.equal(out.schema, 3);
   assert.ok(out.directions.every((d) => Array.isArray(d.addresses) && !('address' in d)));
   // and the local check script agrees, with the same warning and exit-0 content
@@ -490,7 +490,7 @@ test('the example file is schema 2 with a 3-address direction and a 4-kind alias
   assert.ok(!prepared!.warnings.some((w) => w.code === 'CAST_FILE_OLD_FORMAT'));
 });
 
-// ---- Part 24l: the cast view carries only the name card; the stored per-character fields stay lossless -----------------------
+// ---- the cast view carries only the name card; the stored per-character fields stay lossless -----------------------
 
 test('24l the per-character fields stay in the document and round-trip through export → import byte for byte, though they are not compiled', () => {
   const doc = sampleCast();
@@ -536,7 +536,7 @@ test('24l the per-character fields stay in the document and round-trip through e
     assert.ok(!text || !told.includes(text));
 });
 
-// ---- Part 24l addenda: room for shared stories; the same name as two kinds of alias ----------------------------------------------
+// ---- addenda: room for shared stories; the same name as two kinds of alias ----------------------------------------------
 
 test('24l story summary holds 600 and details 2,000, in stories[] and in groups[].stories[]; one over is a located error', () => {
   assert.equal(CAST_LIMITS.storySummary, 600);

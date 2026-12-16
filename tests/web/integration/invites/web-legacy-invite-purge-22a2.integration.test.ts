@@ -25,7 +25,7 @@ type LegacyRows = {
 };
 
 /**
- * Part 22a2, item 1. Production reported purging=2, failing=2 after the 22x deploy: migration 126 turned the old kind-'invite'
+ * Production reported purging=2, failing=2 after the 22x deploy: migration 126 turned the old kind-'invite'
  * principals into expired guests but left their rows in the old invite tables, with the grant UNREVOKED, and the 'cleared'
  * audit refuses a world that still holds an unrevoked grant (WEB_RETENTION_UNEXPECTED_WORLD_DATA, sub 'audit_cleared').
  * Real HTTP into workerd SQLite; the principal is built in exactly the shape 126 leaves and then purged by the alarm sweep
@@ -183,7 +183,7 @@ for (const on of [true, false]) {
   });
 }
 
-// Part 22a2: the next diagnosis must not need a live tail. The operator's health (the retention block of inspect) lists, for each
+// the next diagnosis must not need a live tail. The operator's health (the retention block of inspect) lists, for each
 // failing principal, where its last failure broke and how often in a row - labels and counts only.
 test('the retention health names phase, sub, error class, message shape and failure count of each failing principal, never an id', async (t) => {
   const f = setup(t);
@@ -207,7 +207,7 @@ test('the retention health names phase, sub, error class, message shape and fail
     failed: 1,
     error: 'WEB_RETENTION_FAILED',
   });
-  // Part 66b (named exception): a failing DATABASE step fails again with the same data and code, so the guest is held as 无法清除
+  // a failing DATABASE step fails again with the same data and code, so the guest is held as 无法清除
   // at once (counted apart from `failing`, listed with `held: true`) instead of being retried every 6 h for ever.
   const first = await f.fixture<{ failing: number; held: number; failures: Record<string, unknown>[] }>(
     '/fixture/world/health',
@@ -237,7 +237,7 @@ test('the retention health names phase, sub, error class, message shape and fail
     assert.ok(!serialized.includes(secret), `the health does not contain ${secret}`);
   // The fault goes away: the purge finishes (the legacy rows no longer block it) and the list empties.
   await f.fixture('/fixture/world/poison', { on: false });
-  // (Part 66b) the owner's 重试清除 releases the held guest for one more try.
+  // the owner's 重试清除 releases the held guest for one more try.
   assert.deepEqual(await f.fixture('/fixture/world/retry-held'), { released: 1 });
   assert.deepEqual(await f.fixture<Sweep>('/fixture/world/sweep'), { processed: 1, failed: 0, error: null });
   assert.deepEqual(await f.fixture('/fixture/world/health').then((h: any) => [h.failing, h.held, h.failures]), [

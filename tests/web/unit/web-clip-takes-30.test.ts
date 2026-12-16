@@ -26,7 +26,7 @@ import { installWebAdminSpeech } from '../../../apps/server/characters/web-admin
 import { installWebClipTakes } from '../../../apps/server/characters/web-clip-takes-schema.ts';
 import { installProfileImport } from '../../../apps/server/characters/web-profile-schema.ts';
 
-/** Part 30 (synthetic only: a fake Fish transport and a fake text model, never a real call). */
+/** (synthetic only: a fake Fish transport and a fake text model, never a real call). */
 const ORIGIN = 'https://fixture.invalid';
 type Take = {
   takeId: string;
@@ -312,7 +312,7 @@ test('changing line 2 leaves slot 1 and the footer approved; only slot 2 needs a
 
 test('publishing needs an approved 选用 take in every current slot; the bundle is made from them and published; restore reuses it', async (t) => {
   const { f, id, first } = await ready(t);
-  // Part 30b, named exception: bundle() no longer answers the generic CHARACTER_MATERIALS_REQUIRED; these two cases are the
+  // bundle() no longer answers the generic CHARACTER_MATERIALS_REQUIRED; these two cases are the
   // specific CLIP_SLOT_NOT_APPROVED (same refusal, same two situations, now naming the slot).
   await assert.rejects(f.call(id, 'bundle'), /CLIP_SLOT_NOT_APPROVED/);
   for (const key of ['line:line-a', 'line:line-b', 'footer']) await f.gen(id, key);
@@ -638,7 +638,7 @@ test('migration: three old versions that carry the same clip give one take per s
   assert.equal(f.raw.get<{ n: number }>('SELECT count(*) n FROM web_clip_takes')!.n, 3);
 });
 
-/** Part 30b: the exact owner shape. Never published, four welcome lines, free tier on (no footer slot). */
+/** the exact owner shape. Never published, four welcome lines, free tier on (no footer slot). */
 const FOUR = [
   { id: 'line-1', text: '你好呀', weight: 25 },
   { id: 'line-2', text: '今天也是你', weight: 25 },

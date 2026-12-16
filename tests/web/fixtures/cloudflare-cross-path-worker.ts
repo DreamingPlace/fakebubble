@@ -1,6 +1,6 @@
 import { WebRetentionWorldFixture } from './cloudflare-retention-world-worker.ts';
 
-// Part 22a: the all-switches real-HTTP fixture plus routes (/fixture/cross/*) that put OLD data next to NEW data: an old invited
+// the all-switches real-HTTP fixture plus routes (/fixture/cross/*) that put OLD data next to NEW data: an old invited
 // player (with and without a login) in exactly the shape migration 126 leaves, and the switches / refill day / expiry that a
 // real clock would move. They never ship.
 const MODELS = ['deepseek', 'gemini', 'xai'] as const;
@@ -21,7 +21,7 @@ export class WebCrossPathFixture extends WebRetentionWorldFixture {
       return Response.json({ on: input.on === true });
     }
     if (path === '/fixture/cross/legacy') {
-      // Named exception (Part 22x): the shape migration 126 leaves an old invited player in. Kind 'invite' no longer exists: with a
+      // the shape migration 126 leaves an old invited player in. Kind 'invite' no longer exists: with a
       // login the player is a guest holding the unlimited entitlement migration 125 backfilled for it (its old code row stays, as
       // the entitlement references it); without a login it is a guest whose window is over (no access).
       const { principalId, login } = input as { principalId: string; login: boolean };
@@ -57,7 +57,7 @@ export class WebCrossPathFixture extends WebRetentionWorldFixture {
       return Response.json({ inviteId: `invite-${principalId}` });
     }
     if (path === '/fixture/cross/legacy-126') {
-      // Part 22a2: a principal in EXACTLY the shape migration 126 leaves: a guest whose window is over, still holding the old
+      // a principal in EXACTLY the shape migration 126 leaves: a guest whose window is over, still holding the old
       // invite rows - an UNREVOKED grant, a credential, an identity receipt, a credential receipt, a redemption and the sessions
       // those receipts point at. (126 never touched these tables.)
       const { principalId } = input as { principalId: string };
@@ -179,7 +179,7 @@ export class WebCrossPathFixture extends WebRetentionWorldFixture {
       });
     }
     if (path === '/fixture/cross/old-batch') {
-      // Part 22a2: turn a batch into one made BEFORE migration 127: a digest and nothing sealed, and no creating member.
+      // turn a batch into one made BEFORE migration 127: a digest and nothing sealed, and no creating member.
       store.run('UPDATE web_invite_codes SET code_sealed=NULL WHERE batch_id=?', input.batchId);
       store.run('UPDATE web_invite_batches SET created_by_member=NULL WHERE id=?', input.batchId);
       return Response.json({ old: true });

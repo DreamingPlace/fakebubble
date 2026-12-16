@@ -88,7 +88,7 @@ test('the default knowledge table is exactly the server compile-preview table', 
     });
   }
   assert.ok(compared >= 15 * 6);
-  // The rule itself (Part 24m, named: stars no longer decide): a participant lived it, everyone else does not know it.
+  // The rule itself (stars no longer decide): a participant lived it, everyone else does not know it.
   const story = doc.stories.find((s) => s.overrides.length === 0 && s.participants.length > 1)!;
   const outsider = doc.characters.map((c) => c.characterId).find((id) => !story.participants.includes(id))!;
   const probe = structuredClone(doc);
@@ -138,7 +138,7 @@ test('group stories are lived by every member (server view) and 称呼/相处 ar
     );
   }
   const [a, b] = [sampleId(3), sampleId(4)];
-  // Part 24i: 称呼 is a list the editor changes in place (cast-items.ts); syncDirection keeps the entry in the document.
+  // 称呼 is a list the editor changes in place (cast-items.ts); syncDirection keeps the entry in the document.
   const toB = directionOf(doc, a, b) ?? blankDirection(a, b);
   toB.addresses = [{ id: '', text: '小顾' }];
   syncDirection(doc, toB);
@@ -172,9 +172,9 @@ function page(
     permissions?: string[];
     doc?: CastDoc;
     revision?: number;
-    /** Someone else saves first: `true` changes another part of the draft (Part 55: merged), 'same-field' the very field being edited. */
+    /** Someone else saves first: `true` changes another part of the draft (merged), 'same-field' the very field being edited. */
     conflictOnce?: boolean | 'same-field';
-    /** Part 24b-4: the character API behind + 角色 (and whether this administrator may create characters). */
+    /** the character API behind + 角色 (and whether this administrator may create characters). */
     characters?: { saves: { id: string; revision: number | null; name: string }[]; canCreate?: boolean };
   } = {},
 ) {
@@ -272,7 +272,7 @@ function page(
       : {}),
   };
   const view = castView(root as unknown as HTMLElement, host);
-  // Named exception (Part 24b-6): a button with a hover value (发布 v3, 0) carries the bubble's text after its label.
+  // a button with a hover value (发布 v3, 0) carries the bubble's text after its label.
   const buttons = (label: string) =>
     root
       .querySelectorAll('button')
@@ -304,7 +304,7 @@ test('page: the grid is 15×15, a click selects the pair and lights its row and 
   cell.click();
   assert.equal(cell.getAttribute('aria-pressed'), 'true');
   const title = f.root.querySelector('#x') ?? f.root.querySelectorAll('.cs-pair-title')[0]!;
-  // Named exception (Part 24b-6): the pair panel's title reads "A与B" (two dots, "与" between the names), not "A · B".
+  // the pair panel's title reads "A与B" (two dots, "与" between the names), not "A · B".
   assert.equal(title.textContent, `${nameOf(sampleCast(), sampleId(1))}与${nameOf(sampleCast(), sampleId(2))}`);
   // two directions, two star rows
   assert.equal(f.root.querySelectorAll('.cs-dir').length, 2);
@@ -337,7 +337,7 @@ test('page: clicking the left half of a star saves .5, the right half a whole st
   // 0 is a value: it reads "0" and is marked as set
   dir(from, to)
     .querySelectorAll('.cs-mini')
-    // Named exception (Part 24b-6): the 0 button carries its meaning in a hover bubble, so its text starts with 0.
+    // the 0 button carries its meaning in a hover bubble, so its text starts with 0.
     .find((b) => b.textContent.startsWith('0'))!
     .click();
   assert.equal(f.view.state.doc!.ratings[from]![to], 0);
@@ -364,7 +364,7 @@ test('page: a story override gets the orange outline; ✕ returns the cell to it
   await f.view.load();
   const doc = f.view.state.doc!;
   // open the first story and find a character without an override
-  // Named exception (Part 24b-6): a story is opened from the pair panel (click a cell of one of its pairs), then its row.
+  // a story is opened from the pair panel (click a cell of one of its pairs), then its row.
   const story = doc.stories[0]!;
   f.root
     .querySelectorAll('.cs-cell[data-from]')
@@ -396,12 +396,12 @@ test('page: a story override gets the orange outline; ✕ returns the cell to it
 test('page: save sends the whole working copy with the revision it was read at; publish needs a saved draft; rollback is a new publish', async (t) => {
   const f = page(t);
   await f.view.load();
-  // Named exception (Part 24b-6): 保存草稿 is always in the title row; it is disabled until there is something to save.
+  // 保存草稿 is always in the title row; it is disabled until there is something to save.
   assert.equal(f.buttons('保存草稿')[0]!.disabled, true, 'nothing to save yet');
   const publish = f.buttons('发布 v3')[0]!;
   assert.equal(publish.disabled, false);
   f.root.querySelectorAll('.cs-cell[data-from]')[0]!.click();
-  // Named exception (Part 24b-6): the version chips are .cs-version buttons of the 整页版本 strip (labelled "v1"), not a list.
+  // the version chips are.cs-version buttons of the 整页版本 strip (labelled "v1"), not a list.
   f.root
     .querySelectorAll('.cs-star-hit')
     .find((x) => x.getAttribute('aria-label') === '4.5 星')!
@@ -418,7 +418,7 @@ test('page: save sends the whole working copy with the revision it was read at; 
   f.buttons('发布 v3')[0]!.click();
   await flush();
   assert.deepEqual(f.calls.publishes, [8]);
-  // Named exception (Part 24b-6b): 整页版本 is the shared version list: 恢复此版本 (was 回滚) asks in its own row, 确认恢复 sends.
+  // 整页版本 is the shared version list: 恢复此版本 (was 回滚) asks in its own row, 确认恢复 sends.
   f.root.querySelector('[data-restore="1"]')!.click();
   assert.equal(f.calls.rollbacks.length, 0, 'asking sends nothing');
   assert.equal(f.root.querySelectorAll('.admin-dialog, dialog, [role="dialog"]').length, 0, 'no dialog');
@@ -429,13 +429,13 @@ test('page: save sends the whole working copy with the revision it was read at; 
   assert.ok(!f.root.textContent.includes('回滚'), 'no 回滚 anywhere on the page');
 });
 
-// Named exception (Part 55): a save against a draft that moved on is no longer refused when nothing was changed on both sides: it is
+// a save against a draft that moved on is no longer refused when nothing was changed on both sides: it is
 // merged and saved on top of the newer draft. These two tests now use a REAL conflict (the very field was changed on both sides).
 test('page: the same field changed on both sides shows the conflict, names it and keeps what was typed until the administrator chooses', async (t) => {
   const f = page(t, { conflictOnce: 'same-field' });
   await f.view.load();
   f.root.querySelectorAll('.cs-cell[data-from]')[0]!.click();
-  // Part 24i: the first input of the direction editor is the first 称呼 item (c01 → c02 has one).
+  // the first input of the direction editor is the first 称呼 item (c01 → c02 has one).
   const typed = f.root.querySelectorAll('.cs-dir-texts input')[0]!;
   typed.type_('小满满');
   assert.equal(f.view.state.dirty, true);
@@ -509,9 +509,9 @@ test('page: each button follows its permission (cast.read / cast.edit / cast.pub
   const read = page(t, { permissions: ['cast.read'] });
   await read.view.load();
   assert.equal(read.buttons('发布 v3').length, 0);
-  // Named exception (Part 24b-6b): the shared list; without cast.publish there is no 恢复此版本 on any row.
+  // the shared list; without cast.publish there is no 恢复此版本 on any row.
   assert.equal(read.root.querySelectorAll('[data-restore]').length, 0, 'no 恢复此版本');
-  // Named exception (Part 24b-6): + 写他们的故事 lives in the pair panel (open a cell first); + 组合 in the 组合 card.
+  // + 写他们的故事 lives in the pair panel (open a cell first); + 组合 in the 组合 card.
   read.root.querySelectorAll('.cs-cell[data-from]')[0]!.click();
   assert.equal(read.buttons('+ 写他们的故事').length + read.buttons('+ 组合').length, 0);
   assert.equal(
@@ -573,7 +573,7 @@ test('page: "what this character sees" is the compile-preview of the saved draft
   for (const row of castKnowledge(doc, id))
     assert.ok(text.includes(doc.stories.find((s) => s.id === row.storyId)!.title));
   const mine = compileCastViewDetailed(doc, id).view;
-  // Part 24l (named exception, replaces `text.includes(mine.self.profile)`): what he sees of himself is the name card only; the
+  // what he sees of himself is the name card only; the
   // persona now reaches the prompt from the workbench profile alone.
   assert.ok(text.includes(mine.self.oneLiner));
   assert.ok(!text.includes(doc.characters.find((c) => c.characterId === id)!.profile));
@@ -583,7 +583,7 @@ test('nav: 关系与故事 follows 角色工作台, needs the client and cast.re
   const roles = navTree().find((g) => g.id === 'roles')!;
   assert.deepEqual(
     roles.items.map((i) => i.page),
-    // NAMED EXCEPTION (Part 37c-1): 网络梗 follows 共创收件箱 through the optional-nav seam (it needs the cast client and cast.read, like 关系与故事).
+    // 网络梗 follows 共创收件箱 through the optional-nav seam (it needs the cast client and cast.read, like 关系与故事).
     ['characters', 'cast', 'cocreation', 'memes'],
   );
   const access = (permissions: string[], over: Partial<NavAccess> = {}): NavAccess => ({
@@ -624,7 +624,6 @@ test('the draft client reads the shapes the server sends and refuses others', as
   void (null as unknown as CastDraftResult | CastCompilePreviewResult);
 });
 
-// ---- Part 24b-4 -----------------------------------------------------------------------------------------------------------
 const emptyDoc = () =>
   ({
     ...sampleCast(),
@@ -637,7 +636,7 @@ const emptyDoc = () =>
     directions: [],
   }) as CastDoc;
 
-// Named exception (Part 24b-6): the empty draft's start card only says what to do; 从旧资料导入 and 导入文件 are always on the 整页版本
+// the empty draft's start card only says what to do; 从旧资料导入 and 导入文件 are always on the 整页版本
 // strip (once, not twice), and + 角色 is gone from this page (a character is made in 角色工作台). This replaces the three old tests of
 // the start card's + 角色 button: nothing of that button remains to pin, so they now pin that it is not drawn anywhere.
 test('24b-6 an empty draft opens on one clear start; 从旧资料导入 is on the strip once; no + 角色 anywhere', async (t) => {
@@ -670,7 +669,7 @@ test('24b-6 + 角色 and 从阵容移除 are not drawn, with or without the char
   assert.equal(full.buttons('从阵容移除').length, 0);
 });
 
-// Named exception (Part 24b-6): people live in the 世界 card (chips, "+ 人", one row to edit), and removing one is a small danger zone.
+// people live in the 世界 card (chips, "+ 人", one row to edit), and removing one is a small danger zone.
 test('24b-4 a person is added, edited and removed on the page; removing takes the person out of every story', async (t) => {
   const f = page(t, { characters: { saves: [] } });
   await f.view.load();
@@ -702,7 +701,7 @@ test('24b-4 the participant and member pickers show every character and person a
   const f = page(t);
   await f.view.load();
   const doc = f.view.state.doc!;
-  // Named exception (Part 24b-6): the story opens from its pair's panel, and its card is .cs-story-card (was .cs-stories).
+  // the story opens from its pair's panel, and its card is.cs-story-card (was.cs-stories).
   const story0 = doc.stories[0]!;
   f.root
     .querySelectorAll('.cs-cell[data-from]')
@@ -729,7 +728,6 @@ test('24b-4 the participant and member pickers show every character and person a
   assert.ok(names.every((n) => n.length > 0));
 });
 
-// ---- Part 24b-6 -----------------------------------------------------------------------------------------------------------
 // The per-character personal sections (profile, personality, speech, experiences, 演绎说明, hidden, unmapped) are not on this page any
 // more, but the working copy is the whole document: saving after an edit must send every one of them untouched.
 test('24b-6 the personal sections are not drawn, yet a save sends them exactly as they were', async (t) => {
@@ -764,8 +762,8 @@ test('24b-6 the personal sections are not drawn, yet a save sends them exactly a
   assert.notDeepEqual(sent.ratings, before.ratings);
 });
 
-// Part 65: a 3000-character world background is never dropped, so it can squeeze other parts out; the 他看到的 panel names what the cap left out.
-test('Part 65: 他看到的 says what the cap left out, only when something was', (t) => {
+// a 3000-character world background is never dropped, so it can squeeze other parts out; the 他看到的 panel names what the cap left out.
+test('他看到的 says what the cap left out, only when something was', (t) => {
   const document = installFakeDom(t);
   const doc = sampleCast();
   const id = sampleId(2);

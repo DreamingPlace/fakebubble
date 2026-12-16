@@ -52,7 +52,7 @@ const access = (permissions: string[], over: Partial<NavAccess> = {}): NavAccess
 });
 const labelsOf = (a: NavAccess) => visibleNav(a).flatMap((g) => groupPages(g).map((i) => i.label));
 
-// Part 24b-2 exception (named, narrow): 关系与故事 now exists after 角色工作台, and 预演测试 is no longer a page of its own (预演 lives
+// 关系与故事 now exists after 角色工作台, and 预演测试 is no longer a page of its own (预演 lives
 // inside 角色工作台; #/preview/<id> redirects there). The assertions about those two items are changed; nothing else here is.
 test('24b-1 nav: the groups and pages are exactly the board (as amended by 24b-2: 关系与故事 added, 预演测试 folded into 角色工作台)', () => {
   assert.deepEqual(
@@ -61,14 +61,14 @@ test('24b-1 nav: the groups and pages are exactly the board (as amended by 24b-2
       ['', ['overview:总览']],
       ['角色', ['characters:角色工作台', 'cast:关系与故事', 'cocreation:共创收件箱']],
       ['玩家', ['invites:邀请与额度', 'points:积分发放']],
-      // Named exception (Part 24b-6): 玩家统计 left the nav (总览 carries its numbers); 运营 starts with 消耗表.
+      // 玩家统计 left the nav (总览 carries its numbers); 运营 starts with 消耗表.
       ['运营', ['costs:消耗表']],
       ['系统', ['models:模型与价格', 'system:系统状态', 'members:管理员与权限']],
     ],
   );
   // 测试对话 joins 运营 behind its switch, after 消耗表.
   const everything = labelsOf(access([], { owner: true, cast: true }));
-  // Named exception (Part 24b-6): 玩家统计 is not in the nav; 消耗表 then 测试对话 are what remains of this check.
+  // 玩家统计 is not in the nav; 消耗表 then 测试对话 are what remains of this check.
   assert.deepEqual(everything.slice(everything.indexOf('消耗表'), everything.indexOf('消耗表') + 2), [
     '消耗表',
     '测试对话',
@@ -81,7 +81,7 @@ test('24b-1 nav: the groups and pages are exactly the board (as amended by 24b-2
 
 test('24b-1 nav: every page keeps its own permission rule, whatever group it moved to', () => {
   const owner = access([], { owner: true });
-  // Named exception (Part 24b-6): the 玩家统计 page is gone (总览), so only 消耗表 and 测试对话 are asked here.
+  // the 玩家统计 page is gone (总览), so only 消耗表 and 测试对话 are asked here.
   assert.equal(canSeePage('costs', owner) && canSeePage('conversations', owner), true);
   // 消耗表: the owner or stats.read.
   for (const page of ['costs'] as const) {
@@ -107,7 +107,7 @@ test('24b-1 nav: every page keeps its own permission rule, whatever group it mov
   assert.equal(canSeePage('overview', access([])), true);
   assert.equal(canSeePage('models', access([], { models: false })), false);
   // A stats.read administrator sees exactly 总览 and 消耗表 (and nothing under 角色, 玩家 or 系统 but 模型与价格).
-  // Named exception (Part 24b-6): 玩家统计 is no longer a page of its own.
+  // 玩家统计 is no longer a page of its own.
   assert.deepEqual(labelsOf(access(['stats.read'])), ['总览', '消耗表', '模型与价格']);
 });
 
@@ -122,14 +122,14 @@ test('24b-1 nav: the first page an administrator may use follows the nav order',
 
 test('24b-1 nav: old links still work and are followed to their place today', () => {
   // Every old name resolves to a page that exists, and the address is the new place.
-  // Named exception (Part 24b-2): #/preview/<id> (预演测试) follows into 角色工作台.
+  // #/preview/<id> (预演测试) follows into 角色工作台.
   assert.deepEqual(LEGACY_ROUTES, {
     grants: 'invites',
     ops: 'system',
     metrics: 'system',
     home: 'overview',
     preview: 'characters',
-    // Named exception (Part 24b-6): #/stats redirects to 总览 (the player statistics are part of it now).
+    // #/stats redirects to 总览 (the player statistics are part of it now).
     stats: 'overview',
   });
   assert.deepEqual(parseRoute('#/grants'), { page: 'invites', id: null });
@@ -274,7 +274,7 @@ const pressed = (root: unknown, group: string) =>
 const visiblePane = (root: unknown) =>
   ['.ov-line', '.ov-pie', '.ov-table'].filter((selector) => !one(root, selector).hidden);
 
-// Superseded in Part 24b-6 (reason): 总览 is Overview3 now - one range in the title row (24H/7天/30天/90天) drives the page, the trend card
+// 总览 is Overview3 now - one range in the title row (24H/7天/30天/90天) drives the page, the trend card
 // has 回复/聊天人数/活跃 x 折线/柱状/饼图 and the 按天 table is under it, so the old 14天 range and the 表格 view do not exist. The same
 // behaviours (one call per range/metric, pie shares, newest-first table, no chart without the client or stats.read) are asserted
 // against the new page in console-24b6.test.ts.
@@ -331,7 +331,7 @@ test('24b-1 总览: one chart card; metric, range and view switch with the real 
   assert.doesNotMatch(text(one(f.root, '.ov-chart')), /今天|今日/);
 });
 
-// Superseded in Part 24b-6 (reason): 总览 is Overview3 now - one range in the title row (24H/7天/30天/90天) drives the page, the trend card
+// 总览 is Overview3 now - one range in the title row (24H/7天/30天/90天) drives the page, the trend card
 // has 回复/聊天人数/活跃 x 折线/柱状/饼图 and the 按天 table is under it, so the old 14天 range and the 表格 view do not exist. The same
 // behaviours (one call per range/metric, pie shares, newest-first table, no chart without the client or stats.read) are asserted
 // against the new page in console-24b6.test.ts.
@@ -373,7 +373,7 @@ test('24b-1 总览: the pie shows shares with the total in the middle; the table
   assert.equal(text(one(f.root, '.ov-pie-unit')), '人');
 });
 
-// Superseded in Part 24b-6 (reason): 总览 is Overview3 now - one range in the title row (24H/7天/30天/90天) drives the page, the trend card
+// 总览 is Overview3 now - one range in the title row (24H/7天/30天/90天) drives the page, the trend card
 // has 回复/聊天人数/活跃 x 折线/柱状/饼图 and the 按天 table is under it, so the old 14天 range and the 表格 view do not exist. The same
 // behaviours (one call per range/metric, pie shares, newest-first table, no chart without the client or stats.read) are asserted
 // against the new page in console-24b6.test.ts.
@@ -501,7 +501,7 @@ test('24b-1 邀请与额度: right after creating, every code opens with its own
   await flush();
   assert.deepEqual(f.copied, ['B'.repeat(43), 'C'.repeat(43), 'A'.repeat(43)]);
   // 复制全部未使用 copies them all, in order.
-  // Named exception (Part 24b-6): the button carries the number it copies, "复制全部未使用（3）".
+  // the button carries the number it copies, "复制全部未使用（3）".
   all(f.root, 'button')
     .find((b) => b.textContent.startsWith('复制全部未使用'))!
     .click();
@@ -735,7 +735,7 @@ test('24b-1 消耗表: bar / line switch; the ¥ figure carries the rate as a to
   assert.equal(all(f.root, '.xy-bar').length, SPEND_DAYS);
   const header = text(one(f.root, '.page-head'));
   assert.doesNotMatch(header, /6\.7|汇率|估算/);
-  // Named exception (Part 24b-6): the rate is the hover value of the tile (the light bubble), not a title attribute.
+  // the rate is the hover value of the tile (the light bubble), not a title attribute.
   const yuan = all(f.root, '.ov-tile').find((s) => s.textContent.includes('¥'))!;
   assert.match(yuan.textContent, /汇率 6\.7/);
   // The chart is optional data: when it cannot load, the month and the tables still show.
@@ -817,8 +817,8 @@ test('24b-1 系统状态: the build, the migration steps with matches, and the d
     'the header pill is about warnings, not about the build',
   );
   // Every other card is still on the page (nothing was dropped by the new layout).
-  // Named exception (Part 24b-6): 清理 and 开关 are one card, 清理与开关 (System3).
-  // Named exception (Part 24b-7d): the section is 「结果未知的调用」, not the English 「UNKNOWN」.
+  // 清理 and 开关 are one card, 清理与开关 (System3).
+  // the section is 「结果未知的调用」, not the English 「UNKNOWN」.
   for (const title of ['结果未知的调用', '安全', '价格', '预算', '清理与开关', '技术指标'])
     assert.ok(
       all(f.root, 'h3').some((h3) => h3.textContent === title),
@@ -857,7 +857,7 @@ test('24b-1 fix: the pages have no 刷新 button and no explanatory lines under 
   // 总览: no row of links under the chart; 消耗表: 按天明细 is shown, not folded.
   assert.equal(all(over.root, '.overview-links').length, 0);
   assert.equal(all(costs.root, 'details').length, 0);
-  // Named exception (Part 24b-6): 按模型 and 按天明细 are open-below tables (.ot) in their own cards, shown, not folded.
+  // 按模型 and 按天明细 are open-below tables (.ot) in their own cards, shown, not folded.
   assert.equal(one(costs.root, '[aria-label="按天明细"]').hidden, false);
   assert.ok(all(costs.root, '.ot').length >= 2);
 });
@@ -873,7 +873,7 @@ test('24b-1 fix: the sources of the page are the pages themselves - no status ba
   );
 });
 
-// Named exception (Part 24b-6, Invites3): the create form is ONE bar across the top (not a column beside the list), and a click on a
+// the create form is ONE bar across the top (not a column beside the list), and a click on a
 // batch opens its codes directly under that row (the table's own row), full width. The old "side by side" and ".tiers-detail is
 // hidden until a row is picked" assertions are replaced by their V3 forms; the labels check is unchanged.
 test('24b-1 fix: 邀请与额度 shows the form above the list; a click on a row opens that batch under it', async (t) => {

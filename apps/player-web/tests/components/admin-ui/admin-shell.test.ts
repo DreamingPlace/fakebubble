@@ -20,31 +20,31 @@ const access = (permissions: string[], over: Partial<NavAccess> = {}): NavAccess
   owner: false,
   permissions,
   inbox: true,
-  // Named exception (Part 22b): `metrics` is gone (运营数据 left the nav). `system` stands for a page given the 概览 / 系统状态 / 积分发放 clients; the old assertions run without it.
+  // `metrics` is gone (运营数据 left the nav). `system` stands for a page given the 概览 / 系统状态 / 积分发放 clients; the old assertions run without it.
   system: false,
   ...over,
 });
-// Named exception (Part 24b-1): 预演测试 is listed UNDER 角色工作台, so the flat list of labels walks the nested pages too.
+// 预演测试 is listed UNDER 角色工作台, so the flat list of labels walks the nested pages too.
 const labels = (a: NavAccess) => visibleNav(a).flatMap((g) => groupPages(g).map((i) => i.label));
 
 test('the nav tree is exactly the agreed groups and pages; 退出登录 and 我的账号 are not in it', () => {
   assert.deepEqual(
     NAV_TREE.map((g) => [g.label, groupPages(g).map((i) => i.label)]),
     [
-      // Named exception (Part 24b-1): 总览 (was 概览) stands alone at the top (a group without a title).
+      // 总览 (was 概览) stands alone at the top (a group without a title).
       ['', ['总览']],
-      // Named exception (Part 24b-1): 角色资料 is now called 角色工作台 (same page).
-      // Named exception (Part 24b-2): 预演测试 is no longer a page (预演 is inside 角色工作台); 关系与故事 follows 角色工作台.
+      // 角色资料 is now called 角色工作台 (same page).
+      // 预演测试 is no longer a page (预演 is inside 角色工作台); 关系与故事 follows 角色工作台.
       ['角色', ['角色工作台', '关系与故事', '共创收件箱']],
-      // Named exception (Part 22a): the invite page is now 邀请与额度 (same place, same permissions to see it). Nothing else changed.
-      // Named exception (Part 22a): 玩家授权 left the nav; its functions live on 邀请与额度 now.
-      // Named exception (Part 24b-1): 玩家统计 moved from 玩家 to 运营.
+      // the invite page is now 邀请与额度 (same place, same permissions to see it). Nothing else changed.
+      // 玩家授权 left the nav; its functions live on 邀请与额度 now.
+      // 玩家统计 moved from 玩家 to 运营.
       ['玩家', ['邀请与额度', '积分发放']],
-      // Named exception (Part 24b-1): 运营 = 玩家统计, 消耗表 (and, behind its switch, 测试对话 - see OPTIONAL_NAV).
-      // Named exception (Part 24b-6): 玩家统计 left the nav; its numbers are on 总览 (#/stats redirects there).
+      // 运营 = 玩家统计, 消耗表 (and, behind its switch, 测试对话 - see OPTIONAL_NAV).
+      // 玩家统计 left the nav; its numbers are on 总览 (#/stats redirects there).
       ['运营', ['消耗表']],
-      // Named exception (Part 21g): 系统 → 模型与价格 is the new first page of the system group. No other assertion changed.
-      // Named exception (Part 22b): 系统状态 sits between 模型与价格 and 管理员与权限.
+      // 系统 → 模型与价格 is the new first page of the system group. No other assertion changed.
+      // 系统状态 sits between 模型与价格 and 管理员与权限.
       ['系统', ['模型与价格', '系统状态', '管理员与权限']],
     ],
   );
@@ -53,30 +53,30 @@ test('the nav tree is exactly the agreed groups and pages; 退出登录 and 我�
 
 test('the owner sees everything; everyone else sees only what a permission opens, and a page without a client is absent', () => {
   assert.deepEqual(labels(access([], { owner: true })), [
-    // Named exception (Part 24b-1): 角色资料 is now 角色工作台.
+    // 角色资料 is now 角色工作台.
     '角色工作台',
-    // Named exception (Part 24b-2): no 预演测试 page any more; this access has no cast client, so no 关系与故事 either.
+    // no 预演测试 page any more; this access has no cast client, so no 关系与故事 either.
     '共创收件箱',
-    // Named exception (Part 22a): 邀请码 is now called 邀请与额度.
+    // 邀请码 is now called 邀请与额度.
     '邀请与额度',
-    // Named exception (Part 22a): 玩家授权 left the nav; its functions live on 邀请与额度 now.
-    // Named exception (Part 22b): 运营数据 is gone from the nav (this access has no 概览 / 系统 clients, so none of the new pages show).
+    // 玩家授权 left the nav; its functions live on 邀请与额度 now.
+    // 运营数据 is gone from the nav (this access has no 概览 / 系统 clients, so none of the new pages show).
     '管理员与权限',
   ]);
   assert.deepEqual(labels(access([])), []);
-  // Named exception (Part 22a): the label is now 邀请与额度; who sees the page is unchanged.
+  // the label is now 邀请与额度; who sees the page is unchanged.
   assert.deepEqual(labels(access(['invites.issue'])), ['邀请与额度']);
-  // Named exception (Part 22a): 玩家授权 left the nav; its functions live on 邀请与额度 now.
+  // 玩家授权 left the nav; its functions live on 邀请与额度 now.
   assert.deepEqual(labels(access(['invites.read'])), ['邀请与额度']);
   assert.deepEqual(labels(access(['cocreation.read'])), ['共创收件箱']);
   assert.deepEqual(labels(access(['cocreation.read'], { inbox: false })), []);
   assert.deepEqual(labels(access(['characters.read:*', 'characters.edit:*'])), ['角色工作台']);
   assert.deepEqual(labels(access(['characters.edit:*'])), [], 'a role action without read lists nothing');
-  // Named exception (Part 24b-2): preview is a part of 角色工作台 now, not a nav item.
+  // preview is a part of 角色工作台 now, not a nav item.
   assert.deepEqual(labels(access(['characters.read:*', 'characters.preview:*'])), ['角色工作台']);
   assert.deepEqual(labels(access(['characters.preview:*'])), [] as string[], 'preview alone cannot list roles');
   assert.deepEqual(labels(access(['category.publication'])), ['角色工作台']);
-  // Named exception (Part 22b): the 运营数据 page no longer exists; its replacement (系统状态) needs the owner or system.read and a page with the client.
+  // the 运营数据 page no longer exists; its replacement (系统状态) needs the owner or system.read and a page with the client.
   assert.equal(
     labels(access([], { owner: true })).includes('系统状态'),
     false,
@@ -93,7 +93,7 @@ test('the owner sees everything; everyone else sees only what a permission opens
 
 test('the first allowed page follows the nav order, else the account page', () => {
   assert.equal(firstAllowedPage(access([], { owner: true })), 'characters');
-  // Named exception (Part 22b): with the 概览 client every administrator lands on 概览 first.
+  // with the 概览 client every administrator lands on 概览 first.
   assert.equal(firstAllowedPage(access([], { owner: true, system: true })), 'overview');
   assert.equal(firstAllowedPage(access(['invites.issue'], { system: true })), 'overview');
   assert.equal(firstAllowedPage(access(['cocreation.read', 'invites.read'])), 'cocreation');
@@ -107,10 +107,10 @@ test('hash routes round-trip; unknown pages and malformed ids are not routes', (
     '#/characters/jojo',
     '#/cocreation',
     '#/invites',
-    // Named exception (Part 22b): #/ops is no longer a page; the new pages round-trip instead.
+    // #/ops is no longer a page; the new pages round-trip instead.
     '#/overview',
     '#/points',
-    // Named exception (Part 24b-6): #/stats is no longer a page; it redirects to 总览 (asserted right below the loop).
+    // #/stats is no longer a page; it redirects to 总览 (asserted right below the loop).
     '#/costs',
     '#/system',
     '#/members',
@@ -119,7 +119,7 @@ test('hash routes round-trip; unknown pages and malformed ids are not routes', (
     assert.equal(formatRoute(parseRoute(hash)!), hash);
   assert.equal(formatRoute(parseRoute('#/stats')!), '#/overview');
   assert.deepEqual(parseRoute('#/characters/jojo'), { page: 'characters', id: 'jojo' });
-  // Named exception (Part 24b-2): the old 预演测试 address redirects into 角色工作台, with its role.
+  // the old 预演测试 address redirects into 角色工作台, with its role.
   assert.deepEqual(parseRoute('#/preview/wei-guagua'), { page: 'characters', id: 'wei-guagua' });
   assert.equal(formatRoute(parseRoute('#/preview/wei-guagua')!), '#/characters/wei-guagua');
   assert.deepEqual(parseRoute('#/invites/abc'), { page: 'invites', id: null }, 'only roles carry an id');
@@ -307,10 +307,10 @@ const surface = (f: ReturnType<typeof setup>) => f.root.querySelector('main').at
 test('page: nav items an administrator may not use are hidden, not disabled', async (t) => {
   const f = setup(t, session(['invites.read', 'invites.issue']));
   await flush();
-  // Named exception (Part 22a): 玩家授权 left the nav; its functions live on 邀请与额度 now.
+  // 玩家授权 left the nav; its functions live on 邀请与额度 now.
   const shown = ['invites'];
-  // Named exception (Part 22b): 'ops' (运营数据) is gone; the pages that replaced it are hidden for this administrator too.
-  // Named exception (Part 24b-2): 'preview' is no longer a nav item.
+  // 'ops' (运营数据) is gone; the pages that replaced it are hidden for this administrator too.
+  // 'preview' is no longer a nav item.
   for (const page of ['characters', 'cocreation', 'invites', 'points', 'system', 'members']) {
     assert.equal(hiddenOf(f, page), !shown.includes(page), page);
     assert.equal(f.root.querySelector(`[data-page="${page}"]`).disabled, false, `${page} is never merely disabled`);
@@ -322,7 +322,7 @@ test('page: nav items an administrator may not use are hidden, not disabled', as
 test('page: the owner sees every item', async (t) => {
   const f = setup(t, session([], 'owner'));
   await flush();
-  // Named exception (Part 22b): 'ops' is gone. This page has no 概览 / 系统 clients, so those pages are absent; the owner sees the rest.
+  // 'ops' is gone. This page has no 概览 / 系统 clients, so those pages are absent; the owner sees the rest.
   for (const page of ['characters', 'cocreation', 'invites', 'members']) assert.equal(hiddenOf(f, page), false, page);
 });
 
@@ -402,7 +402,7 @@ test('page: 退出登录 and 我的账号 live in the account menu, which opens 
   assert.equal(surface(f), 'account');
 });
 
-// Named exception (Part 24b-1 fix): 收起导航 is gone (the console is for a PC screen); the sidebar is always open.
+// 收起导航 is gone (the console is for a PC screen); the sidebar is always open.
 test('page: the sidebar has no collapse control', async (t) => {
   const f = setup(t, session(['invites.read']));
   await flush();
@@ -415,7 +415,7 @@ test('page: the sidebar has no collapse control', async (t) => {
   );
 });
 
-// Named exception (Part 24b-2): the 预演测试 page is gone; the same list-and-open behaviour is checked on 角色工作台, whose list shows the
+// the 预演测试 page is gone; the same list-and-open behaviour is checked on 角色工作台, whose list shows the
 // roles the administrator may read (the 预演 beside the editor is only shown for a role they may also preview).
 test('page: 角色工作台 lists the roles the administrator may read and opens one beside its editor', async (t) => {
   const f = setup(t, session(['characters.read:jojo', 'characters.preview:jojo', 'characters.read:other']));

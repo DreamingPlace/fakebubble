@@ -5,7 +5,7 @@ import { toolbar } from '../../../src/features/admin/ui/toolbar.ts';
 import { installFakeDom, type FakeElement } from '../fake-dom.ts';
 import { COPY_AUDIT_SOURCE } from '../../../../../scripts/admin-copy-audit-24b7d.ts';
 
-// Part 24b-7f: an icon tool is named by its aria-label and its hover tip; a toolbar title can carry what the page is as its tip;
+// an icon tool is named by its aria-label and its hover tip; a toolbar title can carry what the page is as its tip;
 // and the copy audit knows the standing no-explanation rule.
 
 test('24b-7f an icon tool keeps its id and hidden state, is named by aria-label and has the console tip with the same name', (t) => {

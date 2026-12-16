@@ -1,4 +1,4 @@
-// Part 39b: 题目, the wording pool view of the co-creation inbox, and the theme + wording lines of an inbox answer.
+// 题目, the wording pool view of the co-creation inbox, and the theme + wording lines of an inbox answer.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { wordingsView } from '../../../src/features/admin/cocreation-wordings-view.ts';

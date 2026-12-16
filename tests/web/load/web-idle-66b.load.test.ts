@@ -4,9 +4,9 @@ import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { topology54 } from '../fixtures/topology-54.ts';
 
 /**
- * Part 66b: with no traffic almost nothing runs, and cost scales only with replies. Run on the real business object in workerd at
+ * with no traffic almost nothing runs, and cost scales only with replies. Run on the real business object in workerd at
  * PRODUCTION SIZE (100k+ operations, provider attempts, guests and principals, cloned from real replies), with one item of EVERY kind
- * that Part 66 only throttled, each seeded with its REAL cause (no test trigger, except the one guest that truly cannot be purged):
+ * that is subject to throttling, each seeded with its REAL cause (no test trigger, except the one guest that truly cannot be purged):
  *
  *   - a reply left `retryable_failed` (legacy status) whose trial counters are already at 0 (the ledger refused WEB_QUOTA_STATE_INVALID);
  *   - a reply left `unknown` (legacy status) with an UNKNOWN provider call;
@@ -17,9 +17,9 @@ import { topology54 } from '../fixtures/topology-54.ts';
  *   - an expired guest whose trial counters drifted to 0 (purge refused WEB_QUOTA_STATE_INVALID);
  *   - an expired guest whose purge cannot complete (a test trigger refuses it): held as 无法清除, never retried by the alarm.
  *
- * Measured (fake time, as Part 66's stuck test: the waits the alarm schedules are added up): alarm runs and rows read in one idle hour,
+ * Measured (fake time, as stuck test: the waits the alarm schedules are added up): alarm runs and rows read in one idle hour,
  * the no-progress guard (it must never fire), a business START with nothing pending (rows read, budget RPCs) and ONE reply (rows, RPCs
- * and the alarm runs during it). PART66B_BEFORE=1 measures the code before Part 66b (figures only, no ceilings). Figures go to
+ * and the alarm runs during it). PART66B_BEFORE=1 measures the code (figures only, no ceilings). Figures go to
  * work/part-66/idle-66b.json (or idle-66b-before.json); docs/status/part-66.md, section 66b.
  */
 const ENTRIES = {
@@ -87,7 +87,7 @@ test('66b at production size: an idle hour with every former stuck kind, a start
   }
   await quiet();
 
-  // ---- Production size (as Part 66's stuck test): 100k+ operations, attempts, guests, principals ----
+  // ---- Production size: 100k+ operations, attempts, guests, principals ----
   const grow = async (query: string, copies: number) => {
     let base = 0;
     for (let start = 0; start < copies; start += 2_000) {
@@ -111,8 +111,8 @@ test('66b at production size: an idle hour with every former stuck kind, a start
   );
   const attempts = Number((await sql('SELECT count(*) n FROM web_provider_attempts'))[0]!.n);
   await grow(`table=web_provider_attempts&also=operation_id&keep=phase,ordinal&nofk=1`, Math.ceil(100_000 / attempts));
-  // The clones are copies, not calls: none of them was ever reserved in the budget Worker. In production every known call older
-  // than Part 66b was settled by Part 66's starts (its settled marks); the queue keeps only what is really pending.
+  // The clones are copies, not calls: none of them was ever reserved in the budget Worker. Settled calls do not belong
+  // in the queue; only pending calls do.
   if (!BEFORE) await sql('DELETE FROM web_cost66b_pending');
   // The grow turns foreign keys off for its clones and its PRAGMA ON can be a no-op inside the request's transaction: production
   // always runs with them on (the purge refuses otherwise), so turn them back on here.
@@ -397,7 +397,7 @@ test('66b at production size: an idle hour with every former stuck kind, a start
   console.log('PART66B ' + JSON.stringify(report));
   assert.equal(status, 'published');
   check(replied.business.alarms <= 8, `reply alarm runs ${replied.business.alarms}`);
-  // Before 66b: ~311k (three lookups of the reply's own calls walked Part 66's state index: every known call ever made).
+  // Before 66b: ~311k (three lookups of the reply's own calls walked state index: every known call ever made).
   check(replied.business.rowsRead <= 20_000, `reply rows read ${replied.business.rowsRead}`);
   check(replied.budget.total <= 8, `reply budget RPCs ${replied.budget.total}`);
 });

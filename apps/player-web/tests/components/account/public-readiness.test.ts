@@ -29,7 +29,7 @@ const noTimers = { now: () => 0, setInterval: () => 0, clearInterval: () => {} }
 
 // ---- ProviderApi: account info, deletion route, Turnstile -------------------------------------------------------------
 
-test('GET /account: the Part 17 features and the grace line are parsed, and absent when the server sends none', async () => {
+test('GET /account: the features and the grace line are parsed, and absent when the server sends none', async () => {
   const signedIn = {
     signupEnabled: true,
     signedIn: true,
@@ -174,7 +174,7 @@ test('Turnstile: no widget, no site key, a widget failure or a second refusal al
     await assert.rejects(api.bootstrap(), (error: ProviderApiError) => error.code === code, name);
     assert.ok(seen.filter((s) => s.url === '/bootstrap').length <= 2, `${name}: at most one retry`);
   }
-  // A request that never needed a token is untouched: same headers as before Part 17.
+  // A request that never needed a token is untouched: same headers.
   const { fetcher, seen } = turnstileFetcher({
     '/account': [Response.json({ signupEnabled: false, signedIn: false })],
   });
@@ -496,15 +496,15 @@ const login: AccountInfo = {
   nickname: '阿泡',
 };
 
-// Part 21f (named exception): the account entries left the chat's ⋯ menu (it is 共创 and the model picker only). 删除我的账号
+// the account entries left the chat's ⋯ menu (it is 共创 and the model picker only). 删除我的账号
 // is now an entry of the top account menu (the nickname button) and 清除本设备的体验数据 of the guest's 更多 button; the
 // assertions about WHEN they exist are unchanged.
-// Part 22a (named exception): the top account menu and 更多 are replaced by 我的信息 (opened by the nickname / 我的信息 button).
+// the top account menu and 更多 are replaced by 我的信息 (opened by the nickname / 我的信息 button).
 // The same assertions about WHEN 删除我的账号 / 清除本设备的体验数据 exist are made against that page's buttons.
 const topMenu = (f: ReturnType<typeof chat>, label?: string) => {
   const button = f.header
     .querySelectorAll('.head-actions button')
-    // Part 65 named exception: the 世界背景 button is not an account button.
+    // the 世界背景 button is not an account button.
     .filter((node) => !node.classList.contains('head-world'))
     .find((node) => (label ? node.textContent === label : true))!;
   button.click();
@@ -514,17 +514,17 @@ const topMenu = (f: ReturnType<typeof chat>, label?: string) => {
     .filter((b) => b.textContent !== '×');
 };
 const labelsOfButtons = (items: FakeElement[]) => items.map((item) => item.textContent);
-// Part 25b (named exception): the chat's ⋯ menu gains 外观 (the chat's background colour and the player's avatar frame; the owner asked
+// the chat's ⋯ menu gains 外观 (the chat's background colour and the player's avatar frame; the owner asked
 // for them in this menu), always last. The lists below that named 共创 (and 切换回复模型) now end with 外观; nothing else in the menu changed.
 test('menu: 删除我的账号 / 清除本设备的体验数据 exist only when the server says account deletion is on', async (t) => {
   const off = chat(t, login);
   await off.attach();
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.deepEqual(titles(off.menu()), ['一起共创角色', '外观']);
   assert.deepEqual(labelsOfButtons(topMenu(off)), ['修改', '输入邀请码', '修改密码', '退出其他设备', '退出登录']);
   const on = chat(t, { ...login, features: { accountDelete: true } });
   await on.attach();
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.deepEqual(titles(on.menu()), ['一起共创角色', '外观']);
   const items = topMenu(on);
   assert.deepEqual(labelsOfButtons(items), [
@@ -540,14 +540,14 @@ test('menu: 删除我的账号 / 清除本设备的体验数据 exist only when 
 
   const guestOff = chat(t, { signupEnabled: true, signedIn: false });
   await guestOff.attach();
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.deepEqual(titles(guestOff.menu()), ['一起共创角色', '外观']);
-  // Part 21i (named exception): 更多 now always exists for a guest and holds 消费记录; deletion only adds 清除.
+  // 更多 now always exists for a guest and holds 消费记录; deletion only adds 清除.
   assert.equal(guestOff.header.querySelectorAll('.head-more').length, 1);
   assert.deepEqual(labelsOfButtons(topMenu(guestOff, '我的信息')), ['消费记录', '输入邀请码', '注册', '登录']);
   const guest = chat(t, { signupEnabled: true, signedIn: false, features: { accountDelete: true } });
   await guest.attach();
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.deepEqual(titles(guest.menu()), ['一起共创角色', '外观']);
   const guestItems = topMenu(guest, '我的信息');
   assert.deepEqual(labelsOfButtons(guestItems), ['消费记录', '输入邀请码', '注册', '登录', '清除本设备的体验数据']);
@@ -590,7 +590,7 @@ test('grace: a guest past its trial sees the agreed line and keeps 注册; a sig
   };
   const f = chat(t, grace, { expired: true });
   await f.attach();
-  // Part 31b (named exception): the grace sentence is gone (no explanatory text); the top bar keeps 注册
+  // the grace sentence is gone (no explanatory text); the top bar keeps 注册
   assert.equal(f.header.querySelector('.grace-hint'), null);
   assert.ok(
     f.header.querySelectorAll('button').some((b) => b.textContent === '注册'),
@@ -644,7 +644,7 @@ test('footer: 免费体验 with the free tier on (legal links after it), the old
   }
 });
 
-// ---- Part 17b: the signup bonus ---------------------------------------------------------------------------------------
+// ---- the signup bonus ---------------------------------------------------------------------------------------
 
 test('GET /account: the signup bonus feature is a small positive integer, nothing else is trusted', async () => {
   const reply = (features: unknown) =>
@@ -660,7 +660,7 @@ test('GET /account: the signup bonus feature is a small positive integer, nothin
 
 test('signup sheet: says what the signup gives, and the done line names the bonus that was granted', async (t) => {
   const on = sheet(t, 'signup', { bonus: 10 });
-  // Part 31b (named exception): the offer is a short badge beside the title, not a sentence in the form
+  // the offer is a short badge beside the title, not a sentence in the form
   assert.equal(on.root.querySelector('.acct-bonus')!.textContent, '送 10 条');
   assert.equal(on.root.querySelector('.acct-intro'), null);
   assert.equal(sheet(t, 'signup').root.querySelector('.acct-bonus'), null);

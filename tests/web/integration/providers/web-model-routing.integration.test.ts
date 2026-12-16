@@ -6,7 +6,7 @@ import { TOKEN_LIST_PRICES } from '../../../../apps/server/generation/model-list
 import { draftArgs, modelFixture, reviewArgs, wire, type FetchCall } from '../../fixtures/model-choice.ts';
 
 /**
- * Part 21b: the model that WRITES the reply (draft) is the player's frozen choice; the house reviewer (DeepSeek v4 pro, then
+ * the model that WRITES the reply (draft) is the player's frozen choice; the house reviewer (DeepSeek v4 pro, then
  * Gemini) always reviews. Provider answers below are recorded-shape fixtures derived from each provider's documentation
  * (docs/PROVIDERS.md), served through the real generator, runner, ledger and a mirror of the shared budget.
  */
@@ -281,7 +281,7 @@ test('the owner kill switch: a model that is not offered is never used, even for
   assert.equal(f.models()!.chosen, 'xai');
 });
 
-test('flag off = today: no route, DeepSeek writes and reviews, nothing is retried elsewhere, no Part 21b row is written', async (t) => {
+test('flag off = today: no route, DeepSeek writes and reviews, nothing is retried elsewhere, no row is written', async (t) => {
   const f = modelFixture(t, {
     chosen: 'xai',
     flag: false,

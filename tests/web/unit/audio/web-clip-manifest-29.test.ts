@@ -22,7 +22,7 @@ import { installWebClipTakes } from '../../../../apps/server/characters/web-clip
 import { installProfileImport } from '../../../../apps/server/characters/web-profile-schema.ts';
 
 /**
- * Part 29 B, C and D (synthetic only: a fake Fish transport, never a real call).
+ * (synthetic only: a fake Fish transport, never a real call).
  *  B: one Fish id, a derived binding, no manual binding.
  *  C: a 素材版本 is bound to the clip manifest (line texts, footer text, voice), not to the draft revision.
  *  D: the footer is a clip only while the free tier is off.
@@ -364,7 +364,7 @@ test('D: the footer is required while the free tier is off', async (t) => {
   await off.approve('free-off', id);
 });
 
-/** Part 29 G (audit F-07): the save body limit is derived from the validators, in one constant both transports use. */
+/** (audit F-07): the save body limit is derived from the validators, in one constant both transports use. */
 test('G: the largest profile the validators accept saves, and its body is below the shared limit; a body over it is 413', async (t) => {
   const { PROFILE_BODY_LIMIT } = await import('../../../../apps/server/characters/web-profile-limits.ts');
   const { cloudJSON } = await import('../../../../apps/server/cloudflare/json.ts');

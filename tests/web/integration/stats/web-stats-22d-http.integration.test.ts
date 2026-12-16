@@ -33,7 +33,7 @@ const client = (): Client => ({
 const a = (path: string) => `${API}/account${path}`;
 const last = <T>(values: T[]) => values[values.length - 1]!;
 
-/** Part 22d: one real-HTTP workerd database with the real reply pipeline (the harness of 22c's HTTP test). */
+/** one real-HTTP workerd database with the real reply pipeline (the harness of 22c's HTTP test). */
 function setup(t: test.TestContext) {
   const runtime = localRuntime(
     t,
@@ -223,7 +223,7 @@ test('22d the real pipeline: chat users per character, user types frozen at admi
   );
   assert.equal(by('registered').voiceMicros, by('registered').voiceMicros);
 
-  // Part 24b-1 read-only additions: the alert threshold the owner alerts use, and real price changes only.
+  // read-only additions: the alert threshold the owner alerts use, and real price changes only.
   assert.equal(spend.alertMicros, 5_000_000, 'the production ALERT_DAILY_SPEND_MICROS while alerts are on');
   assert.deepEqual(spend.priceChanges, [], 'no price changed yet: nothing to mark');
   await f.fixture('/fixture/stats/price-version', {
@@ -284,7 +284,7 @@ test('22d the real pipeline: chat users per character, user types frozen at admi
   }
   for (const bad of [
     { metric: 'points', range: '24h' },
-    // Named exception (Part 24b-7e): 30d is a chart range now; 60d is still refused.
+    // 30d is a chart range now; 60d is still refused.
     { metric: 'replies', range: '60d' },
     { metric: 'replies' },
     {},
@@ -355,7 +355,7 @@ test('22d the alarm still goes idle: hourly rows, chat markers and their counts 
     await f.fixture('/fixture/run-alarm', {});
   }
   extras = await f.fixture<Extras>('/fixture/stats/extras', {});
-  // Part 24b-1 (named precision, not a weakening): the one wake that is left is traced to its source. It is the anonymous
+  // the one wake that is left is traced to its source. It is the anonymous
   // chat-review archive (web_review_archive), which expires on its own clock: archived_at + ARCHIVE_TTL_MS (180 days). It is not
   // the statistics (their wake would be the next UTC midnight) and not a guest purge (the guest was purged above).
   assert.ok(

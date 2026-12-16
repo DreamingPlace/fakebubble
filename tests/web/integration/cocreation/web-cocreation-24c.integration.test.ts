@@ -38,7 +38,7 @@ const code = (work: () => unknown) => {
 };
 const midnight = Math.floor(T0 / DAY) * DAY;
 
-/** Part 24c fixture: schema 131 with the real points machinery, three live characters and a WebCocreation over it. */
+/** fixture: schema 131 with the real points machinery, three live characters and a WebCocreation over it. */
 function setup(t: test.TestContext) {
   const f = tiersFixture(t, { stats: true, extras: true, cocreation: true });
   f.setNow(midnight + 3_600_000);
@@ -439,7 +439,7 @@ test('24c adoption to the cast: a pair note becomes a story of the DRAFT with bo
   assert.equal(readDraft(s.f.store as never).doc.stories.length, 0);
   assert.equal(s.co.detail(s.adopter, sent.submissionId).answers[0]!.adoptedAt, null);
   assert.equal(s.points(ann), 105);
-  // Part 55: no revision is sent; the story goes in at the draft's current revision.
+  // no revision is sent; the story goes in at the draft's current revision.
   const done = s.co.addToCastStory(s.adopter, sent.submissionId, 0);
   assert.equal(done.castRevision, before.revision + 1);
   const draft = readDraft(s.f.store as never);
@@ -606,7 +606,7 @@ test('131 is the 56th and last step: the same SQL on both authorities, and the 5
   );
   assert.equal(inline.at(-1)!.sha256, sha(file), 'the ledger hash is the sha256 of the SQL file as written');
   assert.deepEqual(r2.at(-1), inline.at(-1), '131 is the same SQL on both authorities');
-  // Part 24c (named, pinned): changing the file is a new migration. Recorded when 131 was written.
+  // changing the file is a new migration. Recorded when 131 was written.
   assert.equal(inline.at(-1)!.sha256, 'a6f581dd6b9bf482d72c035dd6d693b5a4330aae195123aef16106e0e370990a');
   // main's 55 steps (80cebc4), both lists, as one digest each: nothing in 1-130 moved. 130 is still 8ec416d7…5621.
   assert.equal(

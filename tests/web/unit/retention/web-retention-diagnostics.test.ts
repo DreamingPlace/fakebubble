@@ -10,7 +10,7 @@ import {
 } from '../../../../apps/server/cloudflare/web-retention-diagnostics.ts';
 import { durableRetentionMemory, inMemoryRetention } from '../../../../apps/server/cloudflare/web-retention.ts';
 
-// Part 17g: what a failed purge may say about itself.
+// what a failed purge may say about itself.
 test('messageShape keeps SQLite wording and drops every value', () => {
   assert.equal(messageShape('FOREIGN KEY constraint failed'), 'FOREIGN KEY constraint failed');
   assert.equal(messageShape('no such table: web_points_events'), 'no such table: web_points_events');

@@ -28,7 +28,7 @@ import { FREEZE_NOW, schema128 } from '../../fixtures/cast-freeze.ts';
 import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-schema.ts';
 
 /**
- * Part 24b-8: the cast file import as a three-way merge, the history of the draft (a digest-checked runtime step, no migration) and 恢复到这一稿, through the
+ * the cast file import as a three-way merge, the history of the draft (a digest-checked runtime step, no migration) and 恢复到这一稿, through the
  * business objects and the admin routes. The merge rules themselves are in tests/web/unit/cast/web-cast-merge-24b8.test.ts.
  */
 
@@ -211,7 +211,7 @@ test("there is NO migration 132: the ledger is exactly main's 56 + 56 steps, las
 
 test('the history table (runtime step) is immutable and only the oldest rows may go', (t) => {
   const f = seeded(t);
-  // Named exception (runtime step instead of migration 132): the schema version stays 131.
+  // A runtime step rather than a numbered migration keeps the schema version at 131.
   assert.equal(f.store.get<{ user_version: number }>('PRAGMA user_version')!.user_version, 131);
   f.edit((doc) => void (doc.world.background = '改过'));
   assert.throws(
@@ -643,7 +643,7 @@ test('a base that was pruned from the history: the file replaces, never merges',
 
 test('the current draft is a valid base even before the history has a row for it (a draft not written since the history step)', (t) => {
   const f = fixture(t);
-  // Named exception (runtime step): the DROP TRIGGER that stood here is gone; a tampered history step now stops the write with
+  // a tampered history step now stops the write with
   // WEB_CAST_HISTORY_SCHEMA_MISMATCH (tested in web-cast-history-step.integration.test.ts), and the history is empty here anyway.
   assert.equal(f.history().length, 0);
   const out = f.cast.exportFile(f.ownerAuth, {});

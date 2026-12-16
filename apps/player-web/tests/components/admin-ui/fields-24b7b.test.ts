@@ -9,7 +9,7 @@ import { sentenceList } from '../../../src/features/admin/ui/sentence-list.ts';
 import { emptyCharacter } from '../../../src/features/admin/character-form.ts';
 import { installFakeDom, type FakeElement } from '../fake-dom.ts';
 
-// Part 24b-7b: fields take the shape of what they hold; one disclosure pattern; one overview table's sorting.
+// fields take the shape of what they hold; one disclosure pattern; one overview table's sorting.
 const all = (root: unknown, selector: string) => (root as FakeElement).querySelectorAll(selector);
 
 test('24b-7b a one-sentence box starts at one line, a paragraph at four, and a sentence takes no line break', (t) => {

@@ -5,12 +5,12 @@ import { RETENTION_IDENTITY_COLUMN, RETENTION_PLAN } from '../../../apps/server/
 import { LIFECYCLE_AUDIT_LISTS } from '../../../apps/server/admission/web-lifecycle-audit.ts';
 
 /**
- * Part 66b guard. Production held a player's data for ever because the purge did not know a table added later (Part 36's
- * web_turn_bubbles): the audit refused, 29 times in a row. This lists EVERY table of the live business schema, as the business
+ * Production held a player's data for ever because the purge did not know a table added later
+ * (web_turn_bubbles): the audit refused, 29 times in a row. This lists EVERY table of the live business schema, as the business
  * object builds it on workerd (all migrations and every runtime step, BYOK's included), and fails when:
  *
  *  1. a table with a player / world / principal / account / owner / conversation / operation / submission / grant id, an email,
- *     a 玩家编号 or a keyed IP hash is in neither the retention plan (apps/server/admission/web-retention-plan.ts) nor ... there
+ *     a 玩家编号 or a keyed IP hash is in neither the retention plan (apps/server/admission/web-retention-plan.ts) nor... there
  *     is no other list: every such table needs a plan entry with its fate and reason ('purged', 'shell', 'legacy', 'transient' or
  *     'anonymous', kept by design);
  *  2. a plan entry names a table that does not exist (a stale plan hides nothing, but is wrong);

@@ -28,7 +28,7 @@ const MASK = '********';
 const LEGACY = '旧邀请码无法再次查看';
 
 /**
- * Part 22a2, the old-and-new test. ONE real-HTTP workerd database holding a batch made BEFORE migration 127 (a digest, nothing
+ * ONE real-HTTP workerd database holding a batch made BEFORE migration 127 (a digest, nothing
  * sealed), a batch made after it by the owner and a batch made after it by an administrator with invites.manage. Each is viewed as
  * the owner, as that administrator and as a second administrator, in the detail view AND in the CSV; a code of each still redeems
  * and revoking still ends access.
@@ -173,7 +173,7 @@ test('22a2 old and new together over real HTTP: owner / creating administrator /
         assert.deepEqual([row.codeView, row.code], [want.view, want.code], `${viewer} sees the ${key} batch #${i + 1}`);
         // The CSV: the same cell, the same rule.
         assert.equal(table[i]![0], String(i + 1));
-        // Named fix of a flaky test (Part 26a fix): codes are random base64url, so one in 64 starts with '-' and the exporter writes
+        // codes are random base64url, so one in 64 starts with '-' and the exporter writes
         // it formula-safe (a leading TAB, then quoted). The expectation applies the exporter's own rule (csvCell), not the raw code.
         assert.equal(table[i]![1], csvCell(want.text), `${viewer}'s CSV of the ${key} batch #${i + 1}`);
         // Redeemed vs unused.

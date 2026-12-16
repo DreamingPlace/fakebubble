@@ -3,7 +3,7 @@ import { WebBusinessObject as Business54 } from './cloudflare-business-54-worker
 export { WebOperatorService, default } from './cloudflare-business-54-worker.ts';
 
 /**
- * Part 66 MEASUREMENT fixture (never deployed): the Part 54 business object, plus a count of the SQL rows it reads (workerd's own
+ * MEASUREMENT fixture (never deployed): the business object, plus a count of the SQL rows it reads (workerd's own
  * `cursor.rowsRead`, the billed figure) and of its alarm invocations. `/__test/66-counts` answers and `/__test/66-reset` clears them;
  * `/__test/66-writer` sets the writer new replies freeze (v7 / v8), as the owner's console would.
  */
@@ -43,7 +43,7 @@ export class WebBusinessObject extends Business54 {
   private readonly raw: DurableSQLStorage;
   constructor(ctx: { storage: DurableSQLStorage }, env: Record<string, unknown>) {
     counted(ctx.storage);
-    // Part 66b: a deployed build is stamped with its commit (WEB_BUILD_COMMIT); this unstamped test build takes a version from
+    // a deployed build is stamped with its commit (WEB_BUILD_COMMIT); this unstamped test build takes a version from
     // TEST66_VERSION, as Cloudflare's version metadata binding would give it, so the once-per-deploy checks run as in production.
     super(
       ctx as never,
@@ -147,7 +147,7 @@ export class WebBusinessObject extends Business54 {
       });
     }
     if (url.pathname === '/__test/66b-schema' && request.method === 'POST') {
-      // Part 66b: each schema question answered by the store (from its in-memory copy) and by SQLite itself, side by side.
+      // each schema question answered by the store (from its in-memory copy) and by SQLite itself, side by side.
       const { queries } = (await request.json()) as { queries: { sql: string; params?: string[] }[] };
       const store = (this as unknown as { store: { all(sql: string, ...params: string[]): unknown[] } }).store;
       settle();

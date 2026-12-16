@@ -5,7 +5,7 @@ import { routeWebInvite } from '../../../../apps/server/invites/web-invite-route
 import { origin, tiersFixture } from '../../fixtures/invite-tiers.ts';
 
 /**
- * Part 22x. The security assertions the removed legacy-invite identity tests carried that still apply to the remaining code: the
+ * The security assertions the removed legacy-invite identity tests carried that still apply to the remaining code: the
  * administrator actions authenticate the real cookie hash and CSRF, a redemption is charged to its own trusted-IP budget, and the
  * route core separates administrator and player credentials and never takes a secret from the URL.
  */

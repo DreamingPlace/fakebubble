@@ -4,12 +4,12 @@ import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { topology54 } from '../fixtures/topology-54.ts';
 
 /**
- * Part 66, the business ALARM with no traffic (the 134-155 M rows an hour with zero requests). Run on the real business object in
+ * The business ALARM with no traffic (the 134-155 M rows an hour with zero requests). Run on the real business object in
  * workerd, with PRODUCTION-SIZE tables (100k+ operations, attempts and guests, cloned from real replies) and attempts in every state,
  * then ONE STUCK ITEM of each kind: an item that cannot complete and whose due time stays in the past.
  *
  * Fake time: the alarm runs back to back; the wait it schedules after each run is added up as simulated time, so "pumps per hour" is
- * the number of runs whose waits fill 3 600 s. Before Part 66 a due time in the past was re-armed at now + 1 s: 3 600 runs an hour.
+ * the number of runs whose waits fill 3 600 s. Before a due time in the past was re-armed at now + 1 s: 3 600 runs an hour.
  *
  * Ceilings: with no traffic and one stuck item of each kind, at most 10 runs in the first simulated hour; the rows one idle run
  * reads are bounded and do not grow with the tables; a real wake() is still served within 1 s; once the cause is gone the item
@@ -28,7 +28,7 @@ type Alarm = {
   top: { rows: number; calls: number; query: string }[];
 };
 const HOUR = 3_600_000;
-/** PART66_BEFORE=1 measures the code before Part 66 (figures only, no ceilings; at most 30 runs per kind, extrapolated). */
+/** PART66_BEFORE=1 measures the reference implementation (figures only, no ceilings; at most 30 runs per kind, extrapolated). */
 const BEFORE = process.env.PART66_BEFORE === '1';
 function check(value: unknown, message: string) {
   if (!BEFORE) assert.ok(value, message);

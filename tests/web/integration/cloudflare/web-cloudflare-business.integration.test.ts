@@ -11,7 +11,7 @@ type Admin = { cookie: string; csrf: string };
 type Scope = { principalId: string; world_id: string; player_id: string; kind: string };
 const write = (guest: Guest) => ({ token: guest.issuedToken, csrf: guest.csrf, origin, ipHash });
 
-// Named exception (Part 22x): this test covered the legacy invite identity (sealed rotation on redeem, redemption recovery,
+// this test covered the legacy invite identity (sealed rotation on redeem, redemption recovery,
 // recovery code, revoke ending the session). Those are gone; the assertions that still apply (CSRF and Origin on the redeeming
 // request, scope, idempotent replay across a restart, revocation) are carried over onto the entitlement redemption.
 test('workerd entitlement redemption: CSRF/Origin, scope, replay across restart and revocation', async (t) => {

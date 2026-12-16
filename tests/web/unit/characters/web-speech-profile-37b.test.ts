@@ -352,7 +352,7 @@ test('the situation picker: a phrase the character herself said a moment ago is 
 
 test('every turn of the eight built-in 档案 scripts reads as its own situation (and the sets are real sets)', () => {
   assert.equal(REHEARSAL_PROFILE_SETS.length, 8);
-  // NAMED EXCEPTION (Part 37c-1): the four 网络梗 sets follow the eight 档案 sets, so the profile sets are slice(3, 11).
+  // the four 网络梗 sets follow the eight 档案 sets, so the profile sets are slice(3, 11).
   assert.deepEqual(REHEARSAL_SETS.slice(3, 11), [...REHEARSAL_PROFILE_SETS]);
   REHEARSAL_PROFILE_SETS.forEach((set, i) => {
     const turns = builtinSet(set);
@@ -388,9 +388,9 @@ const v8Request = (over: Partial<TextGenerationRequest> = {}) => {
 };
 const profileRequest = (over: Partial<TextGenerationRequest> = {}) => v8Request({ writerProfile: true, ...over });
 
-// NAMED EXCEPTION (Part 58): the v8 hashes and digests below (新, 新+档案: prompt text, guard, policy, pins) moved on purpose; every 旧 (v7) hash is
+// the v8 hashes and digests below (新, 新+档案: prompt text, guard, policy, pins) moved on purpose; every 旧 (v7) hash is
 // unchanged.
-test('旧 and 新 are byte-identical to what they were before Part 37b (hashes taken on main before the change)', () => {
+test('旧 and 新 are byte-identical to what they were before (hashes taken on main before the change)', () => {
   const v8 = v8Request();
   assert.equal(sha(promptMessages(v7Request())), '275253132d301adbf8d888c972c6dc26953ce8bedb497d0bdb5deeda2003214f');
   assert.equal(sha(writerDraftMessages(v8)), 'a30891bf285bebe2527816467633506fe257f35795918c2b0d410b134cd484ee');

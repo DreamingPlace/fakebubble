@@ -25,7 +25,7 @@ export function schema124() {
   return store;
 }
 
-/** A signed-up player holding an unlimited entitlement: the "invited" tier since Part 22a. */
+/** A signed-up player holding an unlimited entitlement: the "invited" tier since */
 export function grantUnlimited(
   store: ReturnType<typeof schema124>,
   principalId: string,
@@ -55,7 +55,7 @@ export function grantUnlimited(
 export type SettingsPatch = Partial<Record<PlayerModelId, Partial<Omit<ModelSetting, 'model'>>>>;
 
 /**
- * A schema-124 store with the Part 21b feature on, an admission, an owner session and a way to add administrators and players of
+ * A schema-124 store with the feature on, an admission, an owner session and a way to add administrators and players of
  * each tier (guest, registered = guest holding the signup bonus, invited = an invite principal).
  */
 export function modelSettingsFixture(
@@ -102,7 +102,7 @@ export function modelSettingsFixture(
     admission.registerGuest({ principalId, playerId, worldId });
     if (tier === 'registered')
       store.run('INSERT INTO web_signup_bonus(principal_id,granted_at) VALUES (?,?)', principalId, now);
-    // Named exception (Part 22x): the invited tier is an unlimited entitlement held by a signed-up player (the legacy invite
+    // the invited tier is an unlimited entitlement held by a signed-up player (the legacy invite
     // principal kind no longer exists); the fixture store is the schema through migration 126.
     if (tier === 'invited') grantUnlimited(store, principalId, `entitlement-${name}`, now);
     return principalId;

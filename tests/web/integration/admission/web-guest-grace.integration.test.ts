@@ -9,7 +9,7 @@ const DAY = 24 * 60 * 60_000;
 const GRACE = 7 * DAY;
 
 /**
- * Part 17 A against the real Cloudflare retention object: with GUEST_GRACE_ENABLED a guest without a login is purged at
+ * Against the real Cloudflare retention object: with GUEST_GRACE_ENABLED a guest without a login is purged at
  * expires_at + 7 days (not at expires_at), a guest with a login is never purged at that point, the flag off keeps the
  * old timing, and admission never changes (no new reply once the trial ended, grace or not).
  */

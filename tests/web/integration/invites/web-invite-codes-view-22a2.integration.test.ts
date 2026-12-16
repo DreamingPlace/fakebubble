@@ -27,7 +27,7 @@ const code = (fn: () => unknown) => {
   return 'ok';
 };
 
-/** Part 22a2. An owner, two administrators with invites.manage (A and B), a batch made before 127 and one by each of owner / A. */
+/** An owner, two administrators with invites.manage (A and B), a batch made before 127 and one by each of owner / A. */
 function world(t: test.TestContext) {
   const f = tiersFixture(t, { sealKey: SEAL_KEY });
   const A = f.member(['invites.manage'], 'A');
@@ -70,10 +70,10 @@ test('127 is its own step, the same SQL on both authorities, adds two nullable c
   );
   assert.throws(() => migrateWebProviderInviteCodes(store), /WEB_PROVIDER_INVITE_CODES_MIGRATION_REQUIRED/);
   const { inline, r2 } = expectedWebMigrations();
-  // Named exception (Part 22c, migration 128): the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and expected versions moved by one again. No assertion was weakened.
-  // Named exception (Part 24a, migration 129): the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
+  // Migration 128: the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and expected versions moved by one again.
+  // Migration 129: the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 130: the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 131: the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
   assert.equal(inline.length, 56);
   assert.equal(inline.at(-5)!.version, 127);
   assert.equal(inline.at(-5)!.sha256, createHash('sha256').update(sql127()).digest('hex'));

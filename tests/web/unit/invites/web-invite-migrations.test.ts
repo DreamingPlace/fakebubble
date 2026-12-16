@@ -115,7 +115,7 @@ test('only a new role-scoped synthetic invite root can explicitly advance 110→
     );
     return actor;
   };
-  // Named exception (Part 22x): no business decision reads kind 'invite' any more. The valid entitled player is a second active
+  // no business decision reads kind 'invite' any more. The valid entitled player is a second active
   // account; the 'revoked' and 'expired' principals stay kind 'invite' and keep their grants (the expired one even a LIVE
   // grant) to show the grant no longer admits anyone: a legacy invite principal has no access (refused as an expired guest, TRIAL_EXPIRED).
   const account = upgrade(0, 'account'),

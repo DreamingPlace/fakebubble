@@ -63,7 +63,7 @@ export function schema123() {
   return store;
 }
 
-/** Switch the Part 21b feature on for a Node test store (the production stores take these from Worker vars). */
+/** Switch the feature on for a Node test store (the production stores take these from Worker vars). */
 export function enableModelChoice(store: Store, models: readonly PlayerModelId[] = ['deepseek', 'gemini', 'xai']) {
   Object.assign(store, { publicFreeTier: true, playerModelChoice: models });
 }
@@ -151,7 +151,7 @@ export type FetchCall = {
   provider: 'deepseek' | 'xai' | 'gemini';
   tool: string;
   body: Record<string, unknown>;
-  /** The Authorization header the call carried (Part 63 asserts WHICH key a call used). */
+  /** The Authorization header the call carried (to verify which key was used). */
   authorization?: string;
 };
 const providerOf = (url: string) => (url.includes('x.ai') ? 'xai' : url.includes('googleapis') ? 'gemini' : 'deepseek');
@@ -172,7 +172,7 @@ export function modelFixture(
     padMessages?: number;
     /** Replaces the speech provider (default: a synthetic tone), e.g. to make voice fail so the text fallback runs. */
     fish?: FakeFish;
-    /** Part 63: run the reply through the single-call path (the generation Worker's job runner), the only path a BYOK reply takes. */
+    /** run the reply through the single-call path (the generation Worker's job runner), the only path a BYOK reply takes. */
     singleCall?: boolean;
     /** FISH_VOICE_MODEL: the site voice model (default s2.1-pro). */
     siteVoiceModel?: FishModel;

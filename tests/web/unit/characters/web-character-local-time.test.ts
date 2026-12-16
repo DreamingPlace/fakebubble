@@ -9,7 +9,7 @@ import {
 import type { TextDraft } from '../../../../apps/server/generation/accepted-text-protocol.ts';
 import { draftPresentation, textRequest } from '../../../text-fixtures.ts';
 
-// Part 16: the model sees only the CHARACTER's clock, under that name; the UTC instant stays server-side.
+// the model sees only the CHARACTER's clock, under that name; the UTC instant stays server-side.
 test('draft and review messages carry characterLocalTime and never a UTC currentTime or the old field name', () => {
   const request = textRequest();
   const draft = draftPresentation(request) as TextDraft;

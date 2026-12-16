@@ -7,7 +7,7 @@ import { acceptedAuditEnvelope, draftEnvelope, textRequest } from '../../../text
 import type { ProviderCallSpec, ProviderMeter } from '../../../../packages/contracts/provider-calls.ts';
 import type { TextRoute } from '../../../../packages/contracts/text-route.ts';
 
-/** Part 54: what the business object reserves BEFORE the call must be exactly what the generator would reserve itself. */
+/** what the business object reserves BEFORE the call must be exactly what the generator would reserve itself. */
 async function reserved(route?: TextRoute) {
   const specs: ProviderCallSpec[] = [];
   const bodies: number[] = [];

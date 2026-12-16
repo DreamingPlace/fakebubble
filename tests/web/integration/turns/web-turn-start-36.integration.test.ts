@@ -12,7 +12,7 @@ import { migrateProvider, openProviderStore } from '../../../../scripts/web-prov
 import { syntheticSelection } from '../../fixtures/provider-selection.ts';
 
 /**
- * P0 (Part 36 hotfix): `installWebTurns` guarded its fresh install with `name GLOB 'web_turn*'`, and production already held
+ * P0 (prefix collision): `installWebTurns` guarded its fresh install with `name GLOB 'web_turn*'`, and production already held
  * `web_turnstile_counts` (made by installWebAdminActions on every earlier start; tests and local runs never had it before the step ran).
  * The guard matched it and stopped EVERY start with WEB_TURN_SCHEMA_MISMATCH (business 503). The pattern is `web_turn_*` now.
  */
@@ -67,9 +67,9 @@ test('a business start with Turnstile on, through every runtime step in order, o
   const players = { turnstileSiteKey: '1x00000000000000000000AA' };
   // A start of the application: every runtime step in its own order, Turnstile on.
   const start = () => new WebProviderApplication(store, clock, config(), undefined, players);
-  start().system; // (the first start makes web_turnstile_counts, as every start since Part 22b has)
+  start().system; // (the first start makes web_turnstile_counts, as every start has)
   store.run("INSERT INTO web_turnstile_counts(day,outcome,n) VALUES ('2026-11-20','unavailable',2)");
-  // Production before Part 36: everything above, and none of the turn or feedback objects.
+  // Production before everything above, and none of the turn or feedback objects.
   for (const type of ['trigger', 'index', 'table'])
     for (const row of store.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type=? AND (name GLOB 'web_turn_*' OR name GLOB 'web_feedback*') ORDER BY name",

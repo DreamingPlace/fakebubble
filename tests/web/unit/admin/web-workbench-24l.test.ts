@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Store } from '../../../../apps/server/platform/store.ts';
@@ -14,7 +14,7 @@ import {
 import { WEB_PROVIDER_CATALOG } from '../../../../config/web-v1.ts';
 import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-schema.ts';
 
-/** Part 24l: the workbench sidebar groups (server truth), the per-admin order, and 下线 / 重新上线 as an owner action. */
+/** the workbench sidebar groups (server truth), the per-admin order, and 下线 / 重新上线 as an owner action. */
 function fixture(t: test.TestContext) {
   const store = new Store(':memory:');
   t.after(() => store.close());
@@ -69,7 +69,7 @@ function fixture(t: test.TestContext) {
         displayName: '新角色',
         publicDescription: '',
         welcomes: [{ id: 'w1', text: '你好', weight: 100 }],
-      }, // Part 24k-2 (named exception): welcome → welcomes
+      }, // welcome → welcomes
     };
     return service.save(auth, id, { expectedRevision: null, profile });
   };

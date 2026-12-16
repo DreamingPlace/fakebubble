@@ -166,7 +166,7 @@ function fixture(t: test.TestContext) {
     draft?: string;
     review?: string;
     reasons?: string[];
-    /** Part 58: the writer's hidden plan, as stored in the candidate. */
+    /** the writer's hidden plan, as stored in the candidate. */
     plan?: { read: string; aim: string; aims: string[] };
     voice?: boolean;
     stage?: 'draft' | 'review' | 'speech';
@@ -486,7 +486,7 @@ test('conversations: one row per message with the review columns; the second she
   assert.equal(first[col(h, '审核模型')], 'deepseek-v4-flash');
   assert.equal(first[col(h, '审核改动')], '是');
   assert.equal(first[col(h, '改动原因')], 'distress、denied_ai');
-  // Part 58: the hidden plan (two new columns at the end), the nickname replaced; the candidate's bubbles are still never read
+  // the hidden plan (two new columns at the end), the nickname replaced; the candidate's bubbles are still never read
   assert.deepEqual([...h].slice(-4, -2), ['读到', '目的']);
   assert.deepEqual([...h].slice(-2), ['结束代码', '结束阶段']);
   assert.equal(first[col(h, '读到')], '〔昵称〕在关心我，想被回应');
@@ -867,7 +867,7 @@ test('shares, broadcasts and 网络梗: counts only, the library with its filter
   ]);
   assert.ok(!broadcast.includes('SECRET'));
   const memes = parseCsv(call(e, f.ownerAuth, 'memes').content);
-  // Part 37c-1b NAMED EXCEPTION: the 网络梗 export gained 分类, 来源 and 已删除 at the END; the six columns of Part 57 keep their place.
+  // the 网络梗 export gained 分类, 来源 and 已删除 at the END; the six columns keep their place.
   assert.deepEqual(memes[0], ['词', '释义', '年份', '标签', '状态', '默认关闭', '分类', '来源', '已删除']);
   assert.ok(memes.length > 1000, 'the whole library, not one page');
   const filtered = parseCsv(call(e, f.ownerAuth, 'memes', { year: 2023, state: 'on' }).content);

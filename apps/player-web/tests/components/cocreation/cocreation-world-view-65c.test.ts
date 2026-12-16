@@ -5,7 +5,7 @@ import { worldView } from '../../../src/features/admin/cocreation-world-view.ts'
 import { flush, installFakeDom } from '../fake-dom.ts';
 
 /**
- * Part 65c: 加入草稿 inserts at the caret wherever the box is. Found on a Mac gate at 1280 wide: opening ANOTHER suggestion left the
+ * 加入草稿 inserts at the caret wherever the box is. Found on a Mac gate at 1280 wide: opening ANOTHER suggestion left the
  * previous one's pane (and its editable box) on screen until the new detail arrived, and the new pane then replaced the box under the
  * owner's caret; the "was the caret ever placed" flag also came only from a focus event.
  */

@@ -40,7 +40,7 @@ const rejects = (work: () => unknown, expected: string) =>
 const PRO = 'deepseek-v4-pro',
   FLASH = 'deepseek-flash';
 
-/** A deployment that has DeepSeek budgets and the prices Part 21b shipped: no Flash review row yet. */
+/** A deployment that has DeepSeek budgets and the prices at initial setup: no Flash review row yet. */
 function priced(store: Store, now: number, withFlash: boolean) {
   const ledger = new WebProviderOffline(store, { now: () => now });
   ledger.configureBudget('deepseek', 3_000_000);

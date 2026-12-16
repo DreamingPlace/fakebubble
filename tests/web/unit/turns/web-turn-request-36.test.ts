@@ -22,7 +22,7 @@ import { grantUnlimited } from '../../fixtures/model-settings.ts';
 import { FREEZE_NOW, schema128, seedFreezeScenario } from '../../fixtures/cast-freeze.ts';
 
 /**
- * Part 36: the writer's request for a turn carries ALL of the batch's bubbles in order, with each quote (who wrote the quoted
+ * the writer's request for a turn carries ALL of the batch's bubbles in order, with each quote (who wrote the quoted
  * message and what it said, read from the same conversation only). A single message without a quote is byte-identical to before.
  */
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -139,7 +139,7 @@ test('a bubble of ANOTHER conversation is never a quote in the request', (t) => 
   assert.equal(request.messages[1]!.replyTo, undefined, 'read only inside the conversation of the turn');
 });
 
-test('a single message turn has no replyTo and the one id: the request is what it was before Part 36', (t) => {
+test('a single message turn has no replyTo and the one id: the request is what it was before', (t) => {
   const store = schema128();
   t.after(() => store.close());
   seedFreezeScenario(store, 'character');

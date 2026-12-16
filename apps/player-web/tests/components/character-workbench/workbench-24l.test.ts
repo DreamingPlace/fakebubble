@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { emptyCharacter } from '../../../src/features/admin/character-form.ts';
@@ -13,7 +13,7 @@ import {
 } from '../../../src/services/character-admin-api.ts';
 import { flush, installFakeDom, type FakeElement } from '../fake-dom.ts';
 
-/** Part 24l: the rail's three groups and per-admin drag order, and 下线 / 重新上线 on the 发布 tab (the owner's buttons only). */
+/** the rail's three groups and per-admin drag order, and 下线 / 重新上线 on the 发布 tab (the owner's buttons only). */
 const role = (id: string, group: SidebarGroup, published: number | null = 1): PickerRole => ({
   characterId: id,
   displayName: id.toUpperCase(),
@@ -37,7 +37,7 @@ test('24l the rail has a small heading and a count per group; an empty group is 
     role('d', 'offline'),
     role('n', 'draft', null),
   ]);
-  // Part 59 (named exception): the rail lists live characters by default; 「显示未上线」 shows the rest, so this test turns it on.
+  // the rail lists live characters by default; 「显示未上线」 shows the rest, so this test turns it on.
   one(host, '.admin-pick-toggle').click();
   const heads = all(host, '.admin-pick-head').map((n) => n.textContent);
   assert.deepEqual(heads, ['当前阵容3', '未发布草稿1', '已下线1']);
@@ -66,7 +66,7 @@ test('24l Alt+↓ / Alt+↑ moves a row inside its group and reports the whole g
     },
   });
   picker.show([role('a', 'live'), role('b', 'live'), role('c', 'live'), role('d', 'offline'), role('e', 'offline')]);
-  // Part 59 (named exception): offline characters are shown only with 「显示未上线」.
+  // offline characters are shown only with 「显示未上线」.
   one(host, '.admin-pick-toggle').click();
   const key = (id: string, k: string) =>
     one(host, `.admin-pick[data-character="${id}"]`).dispatch('keydown', { key: k, altKey: true } as never);
@@ -79,7 +79,7 @@ test('24l Alt+↓ / Alt+↑ moves a row inside its group and reports the whole g
   assert.equal(saved.length, 2);
   const savedBefore = saved.length;
   key('e', 'ArrowUp');
-  // Part 59 (named exception): only the live characters have an order (首页顺序); the offline ones shown by 「显示未上线」 are not
+  // only the live characters have an order (首页顺序); the offline ones shown by 「显示未上线」 are not
   // draggable, so moving one saves nothing and the saved order is unchanged.
   assert.equal(saved.length, savedBefore, 'an offline row is not reorderable');
   assert.deepEqual(ids(host, 'live'), ['b', 'c', 'a']);
@@ -241,7 +241,7 @@ test('24l the owner has 下线 next to the live version; it asks first, then sen
   await f.workbench.open('jojo');
   await flush();
   const row = one(f.root, '.wb-avail');
-  assert.match(row.textContent, /正式 v3/); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「现行 v3」
+  assert.match(row.textContent, /正式 v3/);
   assert.match(row.textContent, /在线/);
   const button = one(row, '.wb-avail-go');
   assert.equal(button.textContent, '下线');

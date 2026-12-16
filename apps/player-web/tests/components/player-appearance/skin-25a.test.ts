@@ -1,6 +1,6 @@
-// Part 31b named exception (owner rule: no explanatory text on player pages): the 记忆不变 sentence left the model confirm line; only those assertions changed.
+// Player pages carry no explanatory text, so the model confirmation omits the 记忆不变 sentence.
 /**
- * Part 25a: the Burbur skin. Component tests for the pieces the design boards changed that are not already pinned by the older
+ * the Burbur skin. Component tests for the pieces the design boards changed that are not already pinned by the older
  * files: the hand-lettered wordmark, the 小卡 data, the login / signed-out pages, the model sheet in its states, the 共创 colours
  * and the stylesheet's own rules (player selectors only, data-URI images only, every animation switched off by reduced motion).
  */
@@ -95,7 +95,7 @@ test('every card has a serial number, an aura and (for a Latin-lettered name) th
   assert.deepEqual(byId('wei-guagua').card.aura, ['#FFD3B8', '#FFEBC9', '#FFB295', '#E8561E']);
   assert.deepEqual(byId('jojo').card.aura, ['#C6E4FF', '#D5F6EE', '#97C8F5', '#2F7BEA']);
   assert.deepEqual(byId('chen-jimi').card.aura, ['#DCD2FF', '#FFD8EE', '#BBA4FF', '#7C4DEB']);
-  // Part 44 (named exception, owner decision): one fixed size for every name (the card then shrinks a name only to fit its width, see
+  // one fixed size for every name (the card then shrinks a name only to fit its width, see
   // card-name.ts); the old rule (the shorter the name, the bigger) is gone.
   assert.equal(byId('wei-guagua').card.nameSize, byId('chen-jimi').card.nameSize);
   assert.equal(byId('wei-guagua').card.nameSize, NAME_SIZE_MAX);
@@ -258,7 +258,7 @@ function picker(
 
 test('model sheet, metered: "给瓜瓜换个" with the brain, rows with "{n} 点/条" and "语音 +N", the current one marked 当前', (t) => {
   const f = picker(t, metered);
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.equal(f.root.querySelector('.mp-title')!.textContent, '当前大脑');
   const brain = f.root.querySelector('.mp-brain')!;
   assert.equal(brain.getAttribute('role'), 'img');
@@ -282,7 +282,7 @@ test('model sheet, metered: "给瓜瓜换个" with the brain, rows with "{n} 点
   );
   for (const id of ['deepseek', 'gemini', 'xai'] as const)
     assert.match(f.row(id).textContent, new RegExp(PLAYER_MODELS[id].label));
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.equal(modelCopy.title, '当前大脑');
 });
 
@@ -390,7 +390,7 @@ test('every animation of the skin is switched off by prefers-reduced-motion', ()
 
 test('the design’s one curve is used for every move, and the 小卡 sheen plays once per arrival, never in a loop', () => {
   assert.match(skin, /--bb-ease: cubic-bezier\(0\.2, 0\.82, 0\.24, 1\)/);
-  // Part 25a fix (named exception): two slow loops are wanted - the front card breathing and the avatar bubbles drifting - and no other.
+  // two slow loops are wanted - the front card breathing and the avatar bubbles drifting - and no other.
   const loops = [...bare.matchAll(/animation:\s*(bb-[a-z]+)[^;}]*infinite/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(loops)].sort(), ['bb-breathe', 'bb-drift']);
   assert.match(skin, /\.card-slot\.is-active:not\(\.is-chat\) \.face-sheen \{\s*animation: bb-sheen 900ms/);
@@ -411,7 +411,7 @@ test('animations that end must not leave a stacking context over the ⋯ menu (f
   );
 });
 
-// ---- 消费记录 layout (Part 25a fix) --------------------------------------------------------------------------------------
+// ---- 消费记录 layout --------------------------------------------------------------------------------------
 
 test('消费记录: one set of .bl-* rules; both tables share one fixed grid; a history row is icon | text | points', () => {
   const count = (selector: string) => css.split('\n').filter((line) => line === `${selector} {`).length;
@@ -440,8 +440,6 @@ test('home: far slots are hidden, the back cards are solid and fanned, the front
   assert.match(bare, /\.card-slot:not\(\.is-active\) :is\(\.face-latin, \.face-voice/);
   assert.match(bare, /\.face-reserve \.face-empty-text \{\s*display: none/);
 });
-
-// ---- Part 25a fix 2 ----------------------------------------------------------------------------------------------------------
 
 test('a swipe cannot select text: deck, cards and avatar row are user-select: none; chat messages and inputs stay selectable', () => {
   const rule = /\.carousel,\s*\.card-deck,\s*\.card-slot,\s*\.avatar-nav \{([^}]*)\}/.exec(bare)![1]!;

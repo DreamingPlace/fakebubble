@@ -4,7 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { topology54, type Player, type Topology54 } from '../fixtures/topology-54.ts';
 
 /**
- * Part 54 ACCEPTANCE: the real edge, business Durable Object, budget and generation Workers in workerd; fake providers with
+ * ACCEPTANCE: the real edge, business Durable Object, budget and generation Workers in workerd; fake providers with
  * realistic latency (draft 2-5 s, review 2-5 s, voice 3-8 s, every 20th call 15 s). The business object carries the labelled model
  * of Cloudflare's 6-simultaneous-connections limit PER INVOCATION (see cloudflare-business-54-worker.ts).
  *

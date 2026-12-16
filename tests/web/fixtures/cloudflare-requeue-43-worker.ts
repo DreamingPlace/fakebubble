@@ -8,7 +8,7 @@ import { WebCloudBudgetClient, type WebBudgetRPC } from '../../../apps/server/cl
 import { ensure } from '../../../packages/domain/errors.ts';
 
 /**
- * Part 43 fixture: a shared budget kept in the object's own SQL (it survives a real workerd restart) and a hook that
+ * fixture: a shared budget kept in the object's own SQL (it survives a real workerd restart) and a hook that
  * hangs the stage forever between the committed intent (local hold + ticket, optionally the shared reservation) and the
  * send gate, so the test can restart workerd exactly there.
  */

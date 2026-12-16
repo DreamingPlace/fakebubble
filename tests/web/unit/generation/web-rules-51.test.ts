@@ -19,7 +19,7 @@ import {
 import { builtinSet } from '../../../../apps/server/characters/web-rehearsal-sets.ts';
 import { textRequest } from '../../../text-fixtures.ts';
 
-/** Part 51: v8 writer rules for real-world events, shared experiences, forms of address and AI identity, and the guard that judges them. */
+/** v8 writer rules for real-world events, shared experiences, forms of address and AI identity, and the guard that judges them. */
 const V8_DIR = new URL('../../../../prompts/v8/', import.meta.url);
 const v8 = (over: Partial<TextGenerationRequest> = {}): TextGenerationRequest => {
   const { relationship: _drop, ...base } = textRequest();
@@ -58,7 +58,7 @@ test('51 the writer says the four rules in plain words', () => {
     '我有点记不清了，你说说？',
   ])
     assert.ok(hard!.includes(phrase), phrase);
-  // 3. forms of address: NAMED EXCEPTION (Part 56): rule 3 is rewritten (see web-rules-56); what stays is no unlock by turn count and the nickname rule
+  // 3. forms of address: rule 3 is rewritten (see web-rules-56); what stays is no unlock by turn count and the nickname rule
   for (const phrase of ['对方有昵称，没特别原因就用昵称', '不提“进度条”和关系进展'])
     assert.ok(soft!.includes(phrase), phrase);
   assert.ok(!hard!.includes('不用姐姐、哥哥、宝宝、亲爱的'));
@@ -116,10 +116,10 @@ test('51 the guard text: shared history is supported by history or memory, flagg
   assert.ok(text.includes('说还没看、没刷到、顺着对方讲的内容反应、不添事实，都不算'));
   assert.ok(text.includes('或说自己刚查了结果'));
   // the pet-name check follows the new rule, and keeps its schema name
-  // NAMED EXCEPTION (Part 56): relaxed, a name the player used, asked for or agreed never fires it
+  // relaxed, a name the player used, asked for or agreed never fires it
   assert.ok(text.includes('对方用过、要求过、已同意的叫法，永远不算，不要改'));
   assert.ok(GUARD_REASONS.includes('presumptuous_address' as never));
-  assert.equal(GUARD_REASONS.length, 18); // NAMED EXCEPTION (Part 56): five more reasons; (Part 58): four more
+  assert.equal(GUARD_REASONS.length, 18); // five more reasons;: four more
   assert.equal((text.match(/^- [a-z_]+：/gmu) ?? []).length >= 8, true);
 });
 
@@ -218,7 +218,7 @@ test('51 the guard flags a denial of being an AI in reply to a sincere question,
 });
 
 test('51 「v8 · 综合」 (and 「v8 · 名字」): one fixed script with a turn for each rule, in a known order', () => {
-  // NAMED EXCEPTION (Part 61b): 「v8 规则 51」 is the start of 「v8 · 综合」; its second pet name (after the long chat) lives in 「v8 · 名字」.
+  // 「v8 规则 51」 is the start of 「v8 · 综合」; its second pet name (after the long chat) lives in 「v8 · 名字」.
   assert.deepEqual(REHEARSAL_V8_SETS, ['v8-names', 'v8-insult', 'v8-tone', 'v8-mixed']);
   assert.equal(REHEARSAL_SET_LABELS['v8-mixed'], 'v8 · 综合');
   const turns = builtinSet('v8-mixed');

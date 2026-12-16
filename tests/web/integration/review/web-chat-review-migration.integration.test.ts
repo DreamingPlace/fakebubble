@@ -111,18 +111,18 @@ test('the tables only accept what the review writes: a 4-character code from the
 
 test('Cloudflare runner: 122 is the same SQL on both authorities, second to last of 48 steps, and 118-121 are unchanged', () => {
   const { inline, r2 } = expectedWebMigrations();
-  // Named exception (Part 21b, migration 123): 48 steps, and 122 is now second to last. No assertion was weakened.
-  // Named exception (Part 21g, migration 124): the ledger now has 49 steps and 124 is the newest, so step counts, positions
+  // Migration 123: 48 steps, and 122 is now second to last.
+  // Migration 124: the ledger now has 49 steps and 124 is the newest, so step counts, positions
   // counted from the end of the ledger and expected user_versions in this test moved by one again. No assertion was weakened.
-  // Named exception (Part 22a, migration 125): the ledger now has 50 steps and 125 is the newest, so step counts, positions
+  // Migration 125: the ledger now has 50 steps and 125 is the newest, so step counts, positions
   // counted from the end of the ledger and expected user_versions in this test moved by one again. No assertion was weakened.
-  // Named exception (Part 22x, migration 126): the ledger has 51 steps and 126 is the newest, so step counts, positions counted
+  // Migration 126: the ledger has 51 steps and 126 is the newest, so step counts, positions counted
   // from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 22a2, migration 127): the ledger has 52 steps and 127 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 22c, migration 128): the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 24a, migration 129): the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
+  // Migration 127: the ledger has 52 steps and 127 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 128: the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 129: the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 130: the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 131: the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
   assert.equal(inline.length, 56);
   assert.equal(r2.length, 56);
   assert.equal(inline.at(-10)!.version, 122);
@@ -130,18 +130,18 @@ test('Cloudflare runner: 122 is the same SQL on both authorities, second to last
   assert.equal(inline.at(-10)!.sha256, sha(sql122()), 'the ledger hash is the sha256 of the SQL file as written');
   assert.equal(inline.at(-10)!.sha256, r2.at(-10)!.sha256);
   assert.equal(
-    // Named exception (Part 22a, migration 125): the ledger now has 50 steps and 125 is the newest, so step counts, positions
+    // Migration 125: the ledger now has 50 steps and 125 is the newest, so step counts, positions
     // counted from the end of the ledger and expected user_versions in this test moved by one again. No assertion was weakened.
-    // Named exception (Part 22a2, migration 127): the ledger has 52 steps and 127 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-    // Named exception (Part 22c, migration 128): the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-    // Named exception (Part 24a, migration 129): the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-    // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-    // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
+    // Migration 127: the ledger has 52 steps and 127 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+    // Migration 128: the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+    // Migration 129: the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+    // Migration 130: the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+    // Migration 131: the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
     inline.at(-10)!.sha256,
     '5a81455c85a05c9095d66eb50803acefc1d2c2f6b0a478891e733d1471eec950',
     'pinned: a change to the file is a new migration',
   );
-  // Nothing before it moved (hashes as main applied them at Part 18).
+  // Nothing before it moved (hashes as main applied them).
   const pinned: Record<number, string> = {
     118: '4c5f3beb3db1ef7d683e0bac332c0b37d9cea1d350ccb295267154a4ed777a9b',
     119: '16d1db76b4de5a28024a18008d7eb79a0b65dea8170c2c0da225b407dc155066',
@@ -163,14 +163,14 @@ test('Cloudflare runner: an existing authority at 121 gains 122 untouched (inlin
     assert.equal(result.before.length, 46, mode);
     assert.equal(result.before.at(-1)?.startsWith('121:'), true, mode);
     assert.deepEqual(result.after.slice(0, 46), result.before, `${mode}: applied steps are untouched`);
-    // Named exception (Part 21b, migration 123): the upgrade runs on to the newest step, so 122 is second to last of 48.
-    // Named exception (Part 22a, migration 125): the ledger now has 50 steps and 125 is the newest, so step counts, positions
+    // Migration 123: the upgrade runs on to the newest step, so 122 is second to last of 48.
+    // Migration 125: the ledger now has 50 steps and 125 is the newest, so step counts, positions
     // counted from the end of the ledger and expected user_versions in this test moved by one again. No assertion was weakened.
-    // Named exception (Part 22a2, migration 127): the ledger has 52 steps and 127 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-    // Named exception (Part 22c, migration 128): the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-    // Named exception (Part 24a, migration 129): the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-    // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-    // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
+    // Migration 127: the ledger has 52 steps and 127 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+    // Migration 128: the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+    // Migration 129: the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+    // Migration 130: the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+    // Migration 131: the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
     assert.equal(result.after.length, 56, mode);
     assert.equal(result.after.at(-10), `122:${sha(sql122())}`, mode);
     assert.equal(result.after.at(-9)?.startsWith('123:'), true, mode);

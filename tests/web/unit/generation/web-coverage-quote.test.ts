@@ -4,7 +4,7 @@ import { applyTextReview } from '../../../../apps/server/generation/accepted-tex
 import type { TextDraft } from '../../../../apps/server/generation/accepted-text-protocol.ts';
 import { auditReply, draftPresentation, textRequest } from '../../../text-fixtures.ts';
 
-// Part 16b: a coverage supportQuote may span consecutive final bubbles; everything else stays strict.
+// a coverage supportQuote may span consecutive final bubbles; everything else stays strict.
 const A = '哎，加班到现在？我这边也是，刚醒，然后睡不着了。';
 const B = '你比我累多了，真的。';
 const C = '早点睡吧。';

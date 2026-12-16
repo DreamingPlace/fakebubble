@@ -5,7 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { localRuntime } from '../../../cloudflare/runtime.ts';
 
 /**
- * Part 40 on the Cloudflare path (workerd): a 多轮预演 started over HTTP is driven by the alarm alone (no other request wakes it),
+ * on the Cloudflare path (workerd): a 多轮预演 started over HTTP is driven by the alarm alone (no other request wakes it),
  * the Grok and Gemini columns (旧 and 新) run through the real business -> generation route and produce replies, and a refusal that
  * waiting cannot lift fails that column at once with its code.
  */

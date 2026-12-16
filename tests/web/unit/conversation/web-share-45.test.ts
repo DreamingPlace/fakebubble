@@ -11,7 +11,7 @@ import {
 } from '../../../../apps/server/share/web-share-schema.ts';
 import { SHARE_PAGE } from '../../../../apps/server/share/web-share-path.ts';
 
-/** Part 45: the share tables, installed by a digest-checked runtime step (no numbered migration); STOP WEB_SHARE_SCHEMA_MISMATCH. */
+/** the share tables, installed by a digest-checked runtime step (no numbered migration); STOP WEB_SHARE_SCHEMA_MISMATCH. */
 const DAY = 86_400_000;
 function fixture(t: test.TestContext) {
   const store = new Store(':memory:');

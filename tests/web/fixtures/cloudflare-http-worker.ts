@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import { stateWorker, fixtureAppConfig, type PreviewMode, type StoreFeatures } from './worker-fixture.ts';
 import { installWebRuntimeSteps } from '../../../apps/server/generation/web-runtime-steps.ts';
 import { WebCharacterPreviews } from '../../../apps/server/characters/web-character-preview.ts';
@@ -195,13 +195,13 @@ export class WebHTTPFixture extends WebBusinessFixture {
       this.app.characterAdmin.enableSpeech(
         new WebAdminSpeech(this.store, this.clock, webCloudSpeech(env.GENERATION), budget, 's2.1-pro'),
       );
-      // Part 30: 按反馈重录 the way business.ts builds it: WebClipDirection over the generation Worker and the shared budget.
+      // 按反馈重录 the way business.ts builds it: WebClipDirection over the generation Worker and the shared budget.
       if (mode === 'direction')
         this.app.characterAdmin.enableDirection(
           new WebClipDirection(this.store, this.clock, webCloudDirection(env.GENERATION), budget),
         );
     }
-    // Part 42: 广播 is started and delivered by this alarm, as business.ts wires it.
+    // 广播 is started and delivered by this alarm, as business.ts wires it.
     this.execution = new WebCloudExecutor(
       ctx,
       this.store,
@@ -210,13 +210,13 @@ export class WebHTTPFixture extends WebBusinessFixture {
       undefined,
       previews,
       this.app.broadcast,
-      // Part 66b: as business.ts wires it, the alarm closes a batch of bubbles (Part 36), so a guest can chat in bubbles here.
+      // as business.ts wires it, the alarm closes a batch of bubbles, so a guest can chat in bubbles here.
       undefined,
       this.app.turns,
     );
     this.http = this.transport();
   }
-  /** Part 17 test switches (set through /fixture/players). The Turnstile verifier is fake: no network, ever. */
+  /** test switches (set through /fixture/players). The Turnstile verifier is fake: no network, ever. */
   protected human: TurnstileGate | undefined;
   private humanCalls: { token: string; remoteIp: string | null }[] = [];
   private humanMode: 'normal' | 'down' = 'normal';
@@ -255,9 +255,9 @@ export class WebHTTPFixture extends WebBusinessFixture {
       this.clock,
       pub.graceMs ?? 0,
       (report) => this.retentionReports.push(report),
-      // Part 17g: tests here retry a failing purge on purpose, back to back; the backoff has its own test (web-retention-world-17g).
+      // tests here retry a failing purge on purpose, back to back; the backoff has its own test (web-retention-world-17g).
       { load: async () => ({ failures: {}, lastSuccessAt: null }), save: async () => {} },
-      // Part 22c: the alarm of the production object also closes the D1 / D7 cohorts and prunes the markers.
+      // the alarm of the production object also closes the D1 / D7 cohorts and prunes the markers.
       new WebStats(this.store, Buffer.from(this.appConfig.sealKey, 'base64url')),
     );
     this.retention = retention;
@@ -299,14 +299,14 @@ export class WebHTTPFixture extends WebBusinessFixture {
     this.http = this.transport();
   }
   private failPlayerMail = false;
-  /** Part 22b: what the console's system pages may use. None here; the system fixture supplies the real budget Worker and the rest. */
+  /** what the console's system pages may use. None here; the system fixture supplies the real budget Worker and the rest. */
   protected systemOps(): WebSystemOps | undefined {
     return undefined;
   }
   private revoke(principal: string) {
     this.store.run('UPDATE web_sessions SET revoked_at=? WHERE principal_id=?', this.clock.now(), principal);
   }
-  /** Part 17f: what the production Durable Object's alarm does for retention - sweep first, then the queues. */
+  /** what the production Durable Object's alarm does for retention - sweep first, then the queues. */
   protected retention: WebCloudRetention | undefined;
   private retentionReports: unknown[] = [];
   async alarm() {
@@ -344,7 +344,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
       return Response.json({ configured: true });
     }
     if (path === '/fixture/rehearsal/capacity') {
-      // Part 40: every Gemini draft ticket taken (full right now) or given back.
+      // every Gemini draft ticket taken (full right now) or given back.
       const { full } = (await request.json()) as { full: boolean };
       this.store.run(
         "UPDATE web_external_budgets SET reserved=? WHERE provider='gemini' AND stage='text' AND phase='draft'",
@@ -356,7 +356,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
       return Response.json({ configured: true });
     }
     if (path === '/fixture/speech/mode') {
-      // Part 29: how the fake Fish answers (the generation worker's synthetic modes); the worker itself is the real session.
+      // how the fake Fish answers (the generation worker's synthetic modes); the worker itself is the real session.
       await (this.generation as unknown as { configure(mode: string): Promise<void> }).configure(
         new URL(request.url).searchParams.get('mode') ?? '',
       );
@@ -364,7 +364,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
     }
     if (path === '/fixture/direction/sent') return Response.json(await this.generation!.stats());
     if (path === '/fixture/direction/complete') {
-      // Part 30: a raw wire straight to the generation session's `complete` (the pinned-prompt gate), nothing else.
+      // a raw wire straight to the generation session's `complete` (the pinned-prompt gate), nothing else.
       using session = await this.generation!.open();
       return Response.json(await session.complete!((await request.json()) as never, async () => {}));
     }
@@ -394,7 +394,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
         presentation: {
           displayName: '<img src=x onerror="alert(1)">',
           publicDescription: '离线动态目录',
-          // Part 24k-2 (named exception): welcome → welcomes.
+          // welcome → welcomes.
           welcomes: [{ id: 'welcome-v1', text: '合成第四人物欢迎词', weight: 100 }],
         },
       };
@@ -443,7 +443,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
       return Response.json({ configured: true });
     }
     if (path === '/fixture/login') {
-      // Part 22x: an email login on a principal (a signed-up player) without going through the mail flow, so a test can redeem
+      // an email login on a principal (a signed-up player) without going through the mail flow, so a test can redeem
       // a tier code over real HTTP.
       const { principalId } = (await request.json()) as { principalId: string };
       const now = this.clock.now();
@@ -459,7 +459,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
       return Response.json({ login: true });
     }
     if (path === '/fixture/entitle') {
-      // Part 22x: a signed-up player (email login) holding an unlimited entitlement - what a redeemed code gives a registered
+      // a signed-up player (email login) holding an unlimited entitlement - what a redeemed code gives a registered
       // player. Replaces redeeming a legacy invite in tests that only need a long-lived, kept, unlimited player.
       const { principalId, kind, expiresAt, batch } = (await request.json()) as {
         principalId: string;
@@ -536,7 +536,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
       return Response.json({ configured: true });
     }
     if (path === '/fixture/retention-expire') {
-      // Part 17: end this player's trial `agoMs` ago (expires_at in the past) without touching anything else.
+      // end this player's trial `agoMs` ago (expires_at in the past) without touching anything else.
       const { principalId, agoMs } = (await request.json()) as { principalId: string; agoMs: number };
       this.store.run(
         "UPDATE web_guest_retention SET state='active',started_at=?,expires_at=? WHERE principal_id=? AND state IN ('active','unstarted')",
@@ -547,7 +547,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
       return Response.json({ configured: true });
     }
     if (path === '/fixture/age-principal') {
-      // Part 17c: let `ms` pass for one player. The fixture clock is real, so the trial window and the sessions of that
+      // let `ms` pass for one player. The fixture clock is real, so the trial window and the sessions of that
       // player move into the past instead; counters, ledgers and ip rows are untouched. Answers the retention window.
       const { principalId, ms } = (await request.json()) as { principalId: string; ms: number };
       this.store.run(
@@ -635,7 +635,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
     if (path === '/fixture/purge-diagnostics') return Response.json(purgeDiagnostics(this.store, this.clock.now()));
     if (path === '/fixture/retention-reports') return Response.json(this.retentionReports);
     if (path === '/fixture/purge-block') {
-      // Part 17f test fault: a leftover purge gate row makes every clearDatabase fail closed (WEB_RETENTION_SCOPE_UNSAFE).
+      // test fault: a leftover purge gate row makes every clearDatabase fail closed (WEB_RETENTION_SCOPE_UNSAFE).
       const { principalId, on } = (await request.json()) as { principalId: string; on: boolean };
       const world = this.store.get<{ world_id: string }>(
         'SELECT world_id FROM web_principals WHERE id=?',
@@ -645,7 +645,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
       else this.store.run('DELETE FROM web_retention_purge_gate WHERE principal_id=?', principalId);
       return Response.json({ configured: true });
     }
-    // Part 42: counts only (no player, no content). A read of the object that never goes through the HTTP transport, so it cannot
+    // counts only (no player, no content). A read of the object that never goes through the HTTP transport, so it cannot
     // wake the executor: a broadcast that moves while a test only calls this was moved by the alarm alone.
     if (path === '/fixture/broadcast/state') {
       const n = (sql: string, ...args: string[]) => this.store.get<{ n: number }>(sql, ...args)!.n;
@@ -707,7 +707,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
     }
     if (path === '/fixture/review-state') return Response.json(reviewState(this.store));
     if (path === '/fixture/review-age') {
-      // Part 19: let `ms` pass for the anonymous archive (archived_at and expires_at move together, so the 180-day rule holds).
+      // let `ms` pass for the anonymous archive (archived_at and expires_at move together, so the 180-day rule holds).
       const { ms } = (await request.json()) as { ms: number };
       this.store.run('UPDATE web_review_archive SET archived_at=archived_at-?,expires_at=expires_at-?', ms, ms);
       return Response.json({ aged: true });
@@ -810,7 +810,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
     const mode = headers.get('x-fixture-fetch-mode');
     if (mode) headers.set('sec-fetch-mode', mode);
     headers.delete('x-fixture-fetch-mode');
-    // Part 17b: a test may pick the peer address (per-IP limits); otherwise every request comes from 192.0.2.1.
+    // a test may pick the peer address (per-IP limits); otherwise every request comes from 192.0.2.1.
     const peer = headers.get('x-fixture-peer') ?? '192.0.2.1';
     headers.delete('x-fixture-peer');
     return this.http.fetch(new Request(request, { headers }), peer);

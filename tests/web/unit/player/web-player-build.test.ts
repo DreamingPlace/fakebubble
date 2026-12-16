@@ -42,7 +42,7 @@ test('fixture emits browser JS and explicit CSS only; unrelated files stay priva
   mkdirSync(join(site.root, 'runtime'), { recursive: true });
   writeFileSync(join(site.root, 'runtime/private.key'), 'never public');
   const result = buildWebPlayer(site);
-  // Part 15 named exception: main + dependency are now one bundle; keep the explicit CSS/HTML allowlist.
+  // main + dependency are now one bundle; keep the explicit CSS/HTML allowlist.
   assert.equal(result.files, 3);
   const names = Object.keys(JSON.parse(readFileSync(join(site.output, 'player-manifest.json'), 'utf8')).files);
   const mainName = names.find((name) => /^assets\/main-[A-Z0-9]{8}\.js$/.test(name))!;
@@ -69,7 +69,7 @@ test('static manifest permits only exact GET/HEAD and keeps API outside SPA', as
   writeFileSync(join(site.root, 'apps/player-web/src/styles/main.css'), 'body{color:red}');
   writeFileSync(join(site.root, 'apps/player-web/player-assets.json'), '["src/styles/main.css"]');
   buildWebPlayer(site);
-  // Part 15 named exception: discover generated paths, never accept old unhashed endpoints.
+  // discover generated paths, never accept old unhashed endpoints.
   const names = Object.keys(JSON.parse(readFileSync(join(site.output, 'player-manifest.json'), 'utf8')).files);
   const mainName = names.find((name) => /^assets\/main-[A-Z0-9]{8}\.js$/.test(name))!;
   const cssName = names.find((name) => name.endsWith('.css'))!;

@@ -22,19 +22,19 @@ type Shape = {
   state?: 'purging' | 'purged';
   bonus?: boolean;
   login?: boolean;
-  /** An entitlement (Part 22a) held by the player: live, or ended a day ago. */
+  /** An entitlement held by the player: live, or ended a day ago. */
   entitlement?: 'active' | 'lapsed';
   /** Registered by the 17h definition (flag on). */
   registered: boolean;
 };
-/** Every principal shape of Part 17i. `registered` is what the product says; the test also checks the rule says it. */
+/** Every principal shape of `registered` is what the product says; the test also checks the rule says it. */
 const SHAPES: Shape[] = [
   { name: 'plain guest in window', kind: 'guest', window: 'in', registered: false },
   { name: 'plain guest out of window', kind: 'guest', window: 'out', registered: false },
   { name: 'guest+bonus in window', kind: 'guest', window: 'in', bonus: true, registered: true },
   { name: 'guest+bonus out of window', kind: 'guest', window: 'out', bonus: true, registered: true },
   { name: 'guest+login without bonus out of window', kind: 'guest', window: 'out', login: true, registered: true },
-  // Named exception (Part 22x): the legacy invite principals (kind 'invite') no longer exist; migration 126 made them guests, so
+  // the legacy invite principals (kind 'invite') no longer exist; migration 126 made them guests, so
   // the shapes they stood for are an entitled player (live while the entitlement lasts) and a guest with a login or bonus.
   {
     name: 'entitled with login out of window',

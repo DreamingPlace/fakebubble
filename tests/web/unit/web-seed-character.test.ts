@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): welcomeText/welcomeVersion became welcomes [{id,text,weight}]; nothing else was changed.
+// welcomeText/welcomeVersion became welcomes [{id,text,weight}]; nothing else was changed.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -29,7 +29,7 @@ test('seed prompts: generated from prompts/v7/seed-*.md, separate from PROMPTS_V
   // The chat prompt module does not carry them, so textPromptHash() and every pinned chat hash are what they were.
   assert.equal(renderPromptsModule().includes('seedCharacter'), false);
   assert.equal(textPromptHash().includes('seed'), false);
-  // Part 24c: pinned on purpose - the only pinned hashes that change in this Part are these two new files.
+  // Pin both files.
   assert.equal(sha(SEED_CHARACTER_PROMPT), 'b528d62786266935aca0755ae1bead0019dddfd70b6d72e2e16587f1f9f59b6d');
   assert.equal(sha(SEED_REVIEW_PROMPT), '8c5d7594bb16ff8bed93d6f6861336944d11fcfa25a3feb756114f8fef7fd063');
   // The three rules: no invented facts, light/vague or ask the player, never contradict what IS set - and the word 共创 is never said.

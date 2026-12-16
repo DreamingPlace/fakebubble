@@ -29,7 +29,7 @@ import { writerDraftMessages, writerPins } from '../../../../apps/server/generat
 import { WebCloudTextGenerator } from '../../../../apps/server/cloudflare/web-generators.ts';
 import { installCastDocs } from '../../../../apps/server/cast/cast-doc-store.ts';
 import { installMemeStore } from '../../../../apps/server/memes/web-meme-store.ts';
-// Part 37c-1b NAMED EXCEPTION: listing, reading and switching moved to the library module (the page is an editable library now); the
+// listing, reading and switching moved to the library module (the page is an editable library now); the
 // calls and what they return are the ones this file always tested.
 import { listMemes, readMemesOff, setMemesEnabled } from '../../../../apps/server/memes/web-meme-library.ts';
 import { MEME_ENTRIES } from '../../../../apps/server/memes/meme-dictionary.ts';
@@ -408,7 +408,7 @@ test('a full-size cast (every 汉字 field at its maximum, 300 inside jokes, 600
   assert.ok(
     !f.store.get<{ doc_json: string }>('SELECT doc_json FROM web_cast_draft')!.doc_json.startsWith('{"largeDoc"'),
   );
-  // Named exception (Part 24b-8a): the first draft write installed the history step, and a revision of the history points at its
+  // the first draft write installed the history step, and a revision of the history points at its
   // document like a publication does (pruneCastDocs keeps it), so the two big documents of revisions 2 and 3 are kept - the published one
   // and the one before the small save - instead of only the published one. Nothing the draft or a publication needs moved; the
   // history-less form of this assertion (count 1) holds on a database where the history step has not run.
@@ -461,7 +461,7 @@ test('a cast over the byte cap is refused whole, and the draft is untouched', (t
   assert.equal(readDraft(f.store).digest, before.digest);
 });
 
-// Part 37c-1b NAMED EXCEPTION: these tests of Part 37c-1 pinned the shipped default as "every entry is on but the 72 common words".
+// The shipped default enables every entry except the 72 common words.
 // The re-curation changed that default on purpose (an entry ships on only when it was kept: 572 kept, 26 of them everyday words that
 // still ship off), so the counts below follow the new default. What they test - the switches work both ways, the counts follow the
 // switch, the audit has no term, the request is idempotent - is untouched. The full new-default checks are in web-memes-37c1b.

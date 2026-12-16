@@ -7,7 +7,7 @@ const KEY = Buffer.alloc(32, 1).toString('base64url');
 test('IPv4 keeps its exact input, so existing IPv4 hashes still match (one pinned value)', () => {
   assert.equal(ipKeyInput('203.0.113.9'), '203.0.113.9');
   assert.equal(ipKeyInput('127.0.0.1'), '127.0.0.1');
-  // Computed with the formula before Part 17c: HMAC-SHA256(ipKey, 'web-cloud-ip-v1\0' + peer).
+  // Computed with the formula before HMAC-SHA256(ipKey, 'web-cloud-ip-v1\0' + peer).
   assert.equal(
     peerIpHash(KEY, 'web-cloud-ip-v1', '203.0.113.9'),
     '56a85af312985205fdadae5e16a5f9dbb7d4a65f8f25e2f103ffcfb50a8a8292',

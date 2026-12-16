@@ -249,7 +249,7 @@ test('invite holders are unaffected: no bonus counts against them, their entitle
   const player = client();
   const principalId = (await f.boot(player)).access.principalId as string;
   await f.signUp(player, 'invited.bonus@example.com');
-  // Named exception (Part 22x): the holder is a signed-up player with an unlimited entitlement (legacy redemption is gone).
+  // the holder is a signed-up player with an unlimited entitlement (legacy redemption is gone).
   await f.fixture('/fixture/entitle', { principalId });
   const access = (await f.boot(player)).access;
   // The holder chats unmetered (access 22a: canSend, no trial count shown), where the legacy invited access said null.

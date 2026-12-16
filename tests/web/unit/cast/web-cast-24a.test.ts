@@ -46,7 +46,7 @@ const refused = (work: () => unknown, code = 'CAST_INVALID') =>
 test('the empty document is exactly what migration 129 inserts as the draft', () => {
   const sql = readFileSync(new URL('../../../../apps/server/web-migrations/129_cast.sql', import.meta.url), 'utf8');
   const literal = /VALUES \(1,1,'(\{[^']*\})',0\)/.exec(sql)?.[1];
-  // Part 24i: migration 129 is immutable and seeds the schema-1 empty document. A read upgrades it in memory (cast-upgrade.ts), so
+  // migration 129 is immutable and seeds the schema-1 empty document. A read upgrades it in memory (cast-upgrade.ts), so
   // the schema-2 empty document is what that literal becomes - everything but the schema number is byte for byte the same.
   assert.equal(
     canonicalCastJson(normalizeCastDoc(JSON.parse(literal!), { known: new Set(), fresh: counterIds() })),
@@ -111,7 +111,7 @@ test('the shape is strict: unknown keys, wrong types, control characters, over-l
   );
   bad((r) => (r.characters = [...r.characters, ...r.characters]));
   refused(() => normalize(null));
-  // Part 24i: schema 2 is current; 1 is upgraded on the way in (see web-cast-24i.test.ts) and anything else is refused.
+  // schema 2 is current; 1 is upgraded on the way in (see web-cast-24i.test.ts) and anything else is refused.
   refused(() => normalize({ ...sampleCastRaw(), schema: 3 }));
 });
 
@@ -164,7 +164,7 @@ test('meaning: duplicates, unknown references, self-ratings and values off the 0
       String(value),
     );
   assert.deepEqual(
-    // Part 24i: the copy gets its own address item ids (ids are unique over the whole document).
+    // the copy gets its own address item ids (ids are unique over the whole document).
     with_((d) =>
       d.directions.push({
         ...d.directions[0]!,
@@ -207,7 +207,7 @@ test('draft saves only warn about characters that are not published (yet); publi
   assert.deepEqual(codes(doc, 'publish', present), { errors: [], warnings: [] });
 });
 
-// Part 24m (named, replaces the 24a rule test): a rating of 3 or more used to make a story "heard". Stars are only an attitude now;
+// a rating of 3 or more used to make a story "heard". Stars are only an attitude now;
 // a story is known as 亲历 by a participant, or as the admin's override says, and is otherwise not known at all.
 test('knowledge rule: participants lived it; everyone else does not know; only an admin override says heard; stars never decide', () => {
   const doc = sampleCast();
@@ -243,7 +243,7 @@ test('the compiled view: own sections in full, cards for the others, outgoing re
   const doc = sampleCast();
   const view = compileCastView(doc, 'c01');
   assert.deepEqual(Object.keys(view), ['world', 'self', 'others', 'relations', 'groups', 'stories', 'memes']);
-  // Part 24l (intentional, replaces the 24a assertion of the full self): view.self is the name card ONLY. Persona, speech, experiences,
+  // view.self is the name card ONLY. Persona, speech, experiences,
   // 演绎说明, hidden settings, self-concept and prototype stay in the stored document but are no longer compiled.
   assert.deepEqual(Object.keys(view.self), ['name', 'oneLiner', 'names', 'aliases']);
   assert.equal(view.self.name, '林小满');
@@ -458,19 +458,19 @@ test('prompt files: the cast prompts are pinned, separate from PROMPTS_V7, and g
     renderCastPromptsModule(),
   );
   assert.deepEqual(Object.keys(PROMPTS_CAST), ['castContext', 'castReview']);
-  // Part 24l (second change): cast-review.md lost item 1 (the hiddenSettings leak check moved to review-system-body.md): castReview
+  // cast-review.md lost item 1 (the hiddenSettings leak check moved to review-system-body.md): castReview
   // sha f16fc9a0…9100 -> 086b4d3a…1447, castPromptHash a36f8845…a076 -> 5f9fdbc3…9ddc.
-  // Part 24m: pinned on purpose again: cast-context.md says rating 0-5 with 2 = neutral, lower = dislike, higher = like, unset = no view.
+  // pinned on purpose again: cast-context.md says rating 0-5 with 2 = neutral, lower = dislike, higher = like, unset = no view.
   // cast-context sha 49cb84f1…3e7f -> 573834da…8bc7, castPromptHash 5f9fdbc3…9ddc -> ce208d50…3a19 (castReview unchanged).
-  // Part 24l: pinned on purpose again: cast-context.md now says view.self is a name card only (see docs/STATUS.md for old -> new).
-  // Part 24a: pinned on purpose (Part 24i changed cast-context.md on purpose: addresses[], alias kinds, doNotCall; see docs/STATUS.md). Changing either file changes castPromptHash(), which every request that carries `cast` records.
+  // pinned on purpose again: cast-context.md now says view.self is a name card only (see docs/STATUS.md for old -> new).
+  // pinned on purpose (cast-context.md: addresses[], alias kinds, doNotCall; see docs/STATUS.md). Changing either file changes castPromptHash(), which every request that carries `cast` records.
   assert.equal(sha(CAST_CONTEXT_PROMPT), '573834da095bc7cea0421135ab562f19ad1638dd6a4e1f86e65a1af0e78b8bc7');
   assert.equal(sha(CAST_REVIEW_PROMPT), '086b4d3aa94599ff9ccbd7900f01d4b6c51cbde4c4b0943137d5e34eafa21447');
   assert.equal(castPromptHash(), 'ce208d50681e04f32c56b940ba017fa2780d410ab9f6b3dc4cb17a909a4e3a19');
   for (const marker of ['亲历', '听说', '不知道', 'narrationBoundary', '名片'])
     assert.ok(CAST_CONTEXT_PROMPT.includes(marker), marker);
   for (const marker of ['不知道', 'narrationBoundary']) assert.ok(CAST_REVIEW_PROMPT.includes(marker), marker);
-  // Part 24l: the leak check moved out of the cast review: the cast review no longer mentions hiddenSettings (it no longer exists),
+  // the leak check moved out of the cast review: the cast review no longer mentions hiddenSettings (it no longer exists),
   // and the main review prompt carries the rule, so it applies with or without the cast.
   assert.ok(!CAST_REVIEW_PROMPT.includes('hiddenSettings'));
   assert.ok(!CAST_REVIEW_PROMPT.includes('cast.view.self'));
@@ -480,9 +480,9 @@ test('prompt files: the cast prompts are pinned, separate from PROMPTS_V7, and g
   assert.match(TEXT_REVIEW_PROMPT, /accept加replacementBubbles/);
 });
 
-// Part 65: the world background may be 3000 characters (was 1000). It is never dropped from a view and viewMax is unchanged, so a long
+// the world background may be 3000 characters. It is never dropped from a view and viewMax is unchanged, so a long
 // background squeezes the droppable parts out first, in the documented order (memes, heard stories, group stories, lived stories, relation texts).
-test('Part 65: the largest allowed cast with a 3000-character background still compiles within viewMax; the background stays and the drop order holds', () => {
+test('the largest allowed cast with a 3000-character background still compiles within viewMax; the background stays and the drop order holds', () => {
   assert.equal(CAST_LIMITS.worldBackground, 3_000);
   assert.equal(CAST_LIMITS.viewMax, 24_000, 'the cap is unchanged');
   const raw = maxCastRaw();

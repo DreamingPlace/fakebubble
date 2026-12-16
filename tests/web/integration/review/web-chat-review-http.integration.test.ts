@@ -187,7 +187,7 @@ test('chat review over real HTTP: transcripts under an anonymous code, no identi
     code: labelOne.code,
     archived: false,
   });
-  // NAMED EXCEPTION (Part 58): the page CSV gained 读到,目的 at the end.
+  // the page CSV gained 读到,目的 at the end.
   assert.equal(
     exported.csv.replace(/^﻿/, '').split('\r\n')[0],
     'label,time,speaker,text,status,error_code,审核改动,读到,目的',
@@ -204,7 +204,7 @@ test('chat review over real HTTP: transcripts under an anonymous code, no identi
     await f.call(`${API}/sync`, one),
     await f.call(`${API}/admin/session`, owner),
     await f.call(`${API}/admin/members/list`, owner, {}),
-    // Named exception (Part 22x): the legacy invite list is gone; its replacement is the entitlement batch list.
+    // the legacy invite list is gone; its replacement is the entitlement batch list.
     await f.call(`${API}/admin/invites/batch-list`, owner, {}),
     await f.call(`${API}/admin/characters/list`, owner, {}),
   ];

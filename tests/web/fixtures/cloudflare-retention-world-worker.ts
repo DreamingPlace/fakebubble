@@ -10,7 +10,7 @@ import {
 
 /** Module-level on purpose: the base constructor builds the runner before any subclass field exists. */
 const speech = { fail: false };
-/** Part 66b: the media bucket refuses every ERASE (an empty put) while set: the purge's network step fails, its data step does not. */
+/** the media bucket refuses every ERASE (an empty put) while set: the purge's network step fails, its data step does not. */
 const media = { eraseFail: false };
 const DAY = 24 * 60 * 60_000;
 
@@ -53,7 +53,7 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
       durableRetentionMemory(this.durableStorage as unknown as Parameters<typeof durableRetentionMemory>[0]),
     ));
   }
-  /** Part 66b: BYOK's runtime step, as a start with BYOK_ENABLED on runs it (idempotent; the step checks its own digest). */
+  /** BYOK's runtime step, as a start with BYOK_ENABLED on runs it (idempotent; the step checks its own digest). */
   private installByok(now: number) {
     installWebByok(this.store, now, webConcurrency(this.store).maxTextRunning);
   }
@@ -82,12 +82,12 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
       return Response.json({ ...result, error: this.sweeper().lastError });
     }
     if (path === '/fixture/world/kv') {
-      // Part 17h: one key through the Durable Object KV API, which makes workerd create its reserved _cf_KV table.
+      // one key through the Durable Object KV API, which makes workerd create its reserved _cf_KV table.
       await this.durableStorage.put(String(input.key), input.value ?? 1);
       return Response.json({ put: true });
     }
     if (path === '/fixture/world/unbonus') {
-      // Part 17h: the shape of an account that signed up before Part 17b (or while the bonus was off): a login, no bonus row.
+      // the shape of an account that signed up before the bonus (or while the bonus was off): a login, no bonus row.
       const { principalId } = input as { principalId: string };
       for (const table of ['web_points_events', 'web_points_balance', 'web_points_policy', 'web_signup_bonus'])
         this.store.run(`DELETE FROM ${table} WHERE principal_id=?`, principalId);
@@ -95,7 +95,7 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
       return Response.json({ removed: true });
     }
     if (path === '/fixture/world/create-table') {
-      // Part 17h: does workerd refuse an application table in its reserved _cf_ namespace? Answers with the error text.
+      // does workerd refuse an application table in its reserved _cf_ namespace? Answers with the error text.
       try {
         this.store.run(`CREATE TABLE ${String(input.name)}(id INTEGER PRIMARY KEY,world_id TEXT)`);
         if (typeof input.principalId === 'string')
@@ -113,7 +113,7 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
       this.skew += input.ms as number;
       return Response.json({ skew: this.skew });
     }
-    // Part 66b: the owner's 重试清除 (系统状态): every guest held as 无法清除 is tried once more by the next sweep.
+    // the owner's 重试清除 (系统状态): every guest held as 无法清除 is tried once more by the next sweep.
     if (path === '/fixture/world/retry-held') return Response.json({ released: await this.sweeper().retryHeld() });
     if (path === '/fixture/world/health') return Response.json(await this.sweeper().health());
     if (path === '/fixture/world/poison') {
@@ -259,7 +259,7 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
       return Response.json({ seeded: true });
     }
     if (path === '/fixture/world/seed-query-embeds') {
-      // Part 24h: the reply-time embedding of a player's input (schema 116, kind 'query') is written once per operation for an
+      // the reply-time embedding of a player's input (schema 116, kind 'query') is written once per operation for an
       // account / signup-bonus player, in the shape WebEmbedLedger.reserve + settleQuery/markUnknown leave: one 'known' row
       // (the vector and the text are never stored) and one UNKNOWN row that keeps its hold. Seeded here because the HTTP
       // fixture has no embedding service.
@@ -297,7 +297,7 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
       return Response.json({ seeded: operations.length });
     }
     if (path === '/fixture/world/schema') {
-      // Part 66b: every application table of the live business schema (migrations + every runtime step a start runs, BYOK's
+      // every application table of the live business schema (migrations + every runtime step a start runs, BYOK's
       // included: production has BYOK_ENABLED on) and its column names. Names only, never a row.
       this.installByok(now);
       return Response.json(
@@ -312,8 +312,8 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
       );
     }
     if (path === '/fixture/world/seed-byok') {
-      // Part 66b: a saved API key (sealed bytes), its selection, a request, a voice day and one reply written with it, in the
-      // shapes Part 63 writes. Seeded because the HTTP fixture has no provider to test a key against.
+      // a saved API key (sealed bytes), its selection, a request, a voice day and one reply written with it, in the
+      // persisted shapes. Seeded because the HTTP fixture has no provider to test a key against.
       const { principalId } = input as { principalId: string };
       const s = this.scopeOf(principalId);
       const operation = this.store.get<{ id: string }>(
@@ -356,7 +356,7 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
       return Response.json({ seeded: true });
     }
     if (path === '/fixture/world/seed-conversation-deletion') {
-      // Part 66b: the record the owner's 删除对话 (conversations-delete) leaves for one of the player's conversations (ids and times),
+      // the record the owner's 删除对话 (conversations-delete) leaves for one of the player's conversations (ids and times),
       // in the shape deleteConversationData writes; the deletion itself has its own tests.
       const { principalId } = input as { principalId: string };
       const s = this.scopeOf(principalId);
@@ -373,7 +373,7 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
       return Response.json({ seeded: true });
     }
     if (path === '/fixture/world/table-map') {
-      // Part 24h: every table of the live provider schema that has a world_id or operation_id column, how many rows of the
+      // every table of the live provider schema that has a world_id or operation_id column, how many rows of the
       // given player's world / operations it holds, and which audit list it falls in. Names, columns and counts only.
       const { principalId } = input as { principalId?: string };
       const world = principalId

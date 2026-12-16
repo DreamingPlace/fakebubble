@@ -109,7 +109,7 @@ const texts = (s: S) =>
 const online = (s: S, id: string) =>
   s.f.store.get<{ enabled: number }>('SELECT enabled FROM web_cocreation_wordings WHERE id=?', id)!.enabled === 1;
 
-test('Part 44 bulk 上线 / 下线: one request switches a selection; online status only, the text never changes', async (t) => {
+test('bulk 上线 / 下线: one request switches a selection; online status only, the text never changes', async (t) => {
   const s = setup(t);
   const a = await add(s, ids[0]!, 'theme-know', '问题一', 'r1');
   const b = await add(s, ids[0]!, 'theme-habit', '问题二', 'r2', false);
@@ -127,7 +127,7 @@ test('Part 44 bulk 上线 / 下线: one request switches a selection; online sta
   assert.equal(on.switched.length + on.unchanged.length + on.failed.length, 3);
 });
 
-test('Part 44 bulk: repeating the request is idempotent', async (t) => {
+test('bulk: repeating the request is idempotent', async (t) => {
   const s = setup(t);
   const a = await add(s, ids[0]!, 'theme-know', '问题一', 'r1');
   const first = await bulk(s, [a.id], false);
@@ -138,7 +138,7 @@ test('Part 44 bulk: repeating the request is idempotent', async (t) => {
   assert.equal(online(s, a.id), false);
 });
 
-test('Part 44 bulk: an id that is not a wording is named in `failed`; the rest still switch (never a silent half-success)', async (t) => {
+test('bulk: an id that is not a wording is named in `failed`; the rest still switch (never a silent half-success)', async (t) => {
   const s = setup(t);
   const a = await add(s, ids[0]!, 'theme-know', '问题一', 'r1');
   const done = await bulk(s, [a.id, 'no-such-wording'], false);
@@ -146,7 +146,7 @@ test('Part 44 bulk: an id that is not a wording is named in `failed`; the rest s
   assert.deepEqual(done.failed, [{ id: 'no-such-wording', code: 'NOT_FOUND' }]);
 });
 
-test('Part 44 bulk: shape, permission, CSRF and Origin', async (t) => {
+test('bulk: shape, permission, CSRF and Origin', async (t) => {
   const s = setup(t);
   const a = await add(s, ids[0]!, 'theme-know', '问题一', 'r1');
   for (const [body, why] of [
@@ -171,7 +171,7 @@ test('Part 44 bulk: shape, permission, CSRF and Origin', async (t) => {
   assert.equal(online(s, a.id), true, 'a refused request changed nothing');
 });
 
-test('Part 44 bulk: players see only what is online afterwards; the audit names no text', async (t) => {
+test('bulk: players see only what is online afterwards; the audit names no text', async (t) => {
   const s = setup(t);
   const a = await add(s, ids[0]!, 'theme-know', '问题一', 'r1');
   const b = await add(s, ids[0]!, 'theme-know', '问题二', 'r2');

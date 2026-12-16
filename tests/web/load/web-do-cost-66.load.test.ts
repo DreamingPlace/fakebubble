@@ -5,14 +5,14 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { topology54, type Player, type Topology54 } from '../fixtures/topology-54.ts';
 
 /**
- * Part 66 MEASUREMENT: what one player action costs in Durable Object work, counted in workerd on the real business object and the
+ * MEASUREMENT: what one player action costs in Durable Object work, counted in workerd on the real business object and the
  * real budget Worker (the counting fixtures cloudflare-business-66-worker.ts and cloudflare-budget-66-worker.ts read workerd's own
  * `cursor.rowsRead`, the figure Cloudflare bills as "Rows read", and count every RPC that reaches the budget entrypoint).
  *
  * Scenarios: one page open, one text reply, one voice + v8 reply, one idle minute of alarms, one minute with the budget Worker
  * failing (a reply in flight, a page polling), a business restart after N replies (what the start costs as history grows), and the
  * budget rows read per reservation as the call ledger grows from 1k to 100k rows. The figures are written to
- * work/part-66/measure.json and asserted against the Part 66 ceilings (docs/status/part-66.md has the before / after table).
+ * work/part-66/measure.json and asserted against the ceilings (docs/status/part-66.md has the before / after table).
  *
  * PART66_MINUTE_MS shortens the two "minute" scenarios for a quick local run (default: a real minute, 60 000 ms).
  */
@@ -157,7 +157,7 @@ test('MEASURE: page open, text reply, voice + v8 reply, idle minute, failing min
   save();
   console.log('PART66 ' + JSON.stringify(report));
 
-  // ---- Part 66 ceilings ----
+  // ---- ceilings ----
   // A page open reads no budget.
   assert.equal(page.budget.total, 0, 'page open: no budget RPC');
   // A reply: one reservation and one settle per paid stage (text: draft + review; voice adds speech): <= stages x 2.

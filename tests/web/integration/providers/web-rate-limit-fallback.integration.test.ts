@@ -856,7 +856,7 @@ test('review_changed is 0 when the review accepts the draft unchanged', async (t
   assert.equal(f.metrics().review_changed, 0);
 });
 
-// Part 16: memory metadata (topics / factOps) never fails a reply. The same fixture with and without invalid topics.
+// memory metadata (topics / factOps) never fails a reply. The same fixture with and without invalid topics.
 const memoryDropSql = readFileSync(
   new URL('../../../../apps/server/web-migrations/120_memory_metadata_metrics.sql', import.meta.url),
   'utf8',

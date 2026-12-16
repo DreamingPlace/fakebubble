@@ -21,7 +21,7 @@ test('the dependency table is the one the owner decided, with transitive closure
     'characters.discard',
     'characters.preview',
     'characters.materials',
-    // Named exception (Part 24f): characters.delete is no longer a grantable item (deleting is the owner's alone), so it has no row.
+    // characters.delete is no longer a grantable item (deleting is the owner's alone), so it has no row.
   ] as const)
     assert.deepEqual(direct(item), ['characters.read'], item);
   assert.deepEqual(direct('characters.publish'), ['characters.preview', 'characters.read']);
@@ -34,7 +34,7 @@ test('the dependency table is the one the owner decided, with transitive closure
   // approve-materials needs materials, which needs read.
   assert.deepEqual(requiredItems('characters.approve-materials'), ['characters.read', 'characters.materials']);
   assert.deepEqual(requiredItems('characters.publish'), ['characters.read', 'characters.preview']);
-  // Named exception (Part 24f): 7 -> 6, delete is not an item any more.
+  // 7 -> 6, delete is not an item any more.
   assert.equal(dependentItems('characters.read').length, 6, 'every other grantable character action but create');
   assert.ok(dependentItems('characters.preview').includes('characters.publish'));
   assert.ok(dependentItems('characters.materials').includes('characters.approve-materials'));
@@ -89,7 +89,7 @@ test('presets: 共创写手 cannot publish, 运营 is invites plus the inbox, �
   const ops = preset('operations');
   assert.equal(ops.label, '运营');
   assert.deepEqual([...ops.items].sort(), [
-    // Named exception (Part 22a): 运营 also holds invites.manage (邀请与额度).
+    // 运营 also holds invites.manage (邀请与额度).
     'cocreation.manage',
     'cocreation.read',
     'invites.issue',

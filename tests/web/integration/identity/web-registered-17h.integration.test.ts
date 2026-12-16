@@ -14,9 +14,9 @@ const T0 = 1_700_000_000_000;
 const DAY = 86_400_000;
 
 /**
- * Part 17h. Real schema-123 store, free tier + model choice on, lifecycle on (in-memory = provider runtime). Players are
+ * Real schema-123 store, free tier + model choice on, lifecycle on (in-memory = provider runtime). Players are
  * built in the state production holds them in: a guest past its 7-day window, with or without a signup bonus row, a
- * login, a balance row, or an entitlement. Named exception (Part 22x): the store is the schema through 126, where the legacy
+ * login, a balance row, or an entitlement. The store is the schema through 126, where the legacy
  * invite principals are guests; the invited tier is an entitlement.
  */
 function world(t: TestContext, options: { key?: boolean } = {}) {
@@ -68,7 +68,7 @@ function world(t: TestContext, options: { key?: boolean } = {}) {
       );
     return principalId;
   };
-  /** The principal holds an unlimited entitlement (the invited tier since Part 22a): live, or ended a day ago. */
+  /** The principal holds an unlimited entitlement (the invited tier): live, or ended a day ago. */
   const entitle = (principalId: string, entitlement: 'active' | 'lapsed') =>
     store.run(
       "INSERT INTO web_entitlements(id,principal_id,source,invite_id,batch_id,kind,starts_at,expires_at,created_at) VALUES (?,?,'admin',NULL,NULL,'unlimited',?,?,?)",
@@ -164,7 +164,7 @@ test('2b: a signed-up guest (signup bonus) whose window ended long ago is admitt
 });
 
 // ---- 2c ------------------------------------------------------------------------------------------------------------------
-// Named exception (Part 22x): 2c was the legacy invite principal whose grant lapsed (WEB_INVITE_ACCESS_REQUIRED). Migration 126
+// 2c was the legacy invite principal whose grant lapsed (WEB_INVITE_ACCESS_REQUIRED). Migration 126
 // made those principals guests, so a lapsed one WITHOUT a login is an expired guest: TRIAL_EXPIRED, no balance, no picker.
 test('2c: a former invite player with no login and no bonus is an expired guest - TRIAL_EXPIRED, no balance, no picker; an active entitlement is unchanged', (t) => {
   const w = world(t);
@@ -241,7 +241,7 @@ test('2d: a refused principal whose window is still open keeps the value of its 
   assert.deepEqual(w.bonusRows(), []);
 });
 
-// Named exception (Part 22x): the legacy invite principal with an email login is a registered player (migration 126 made it a
+// the legacy invite principal with an email login is a registered player (migration 126 made it a
 // guest); an entitlement, while it lasts, makes the player unmetered, exactly as before.
 test('2d: a former invite player who has an email login chats as registered (points); with the production shape (bonus + login) too', (t) => {
   const w = world(t);

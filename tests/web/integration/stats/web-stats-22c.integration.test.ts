@@ -122,15 +122,15 @@ test('128 is its own step: same SQL on both authorities, 53 steps, 1-127 unchang
 
   // The ledger of steps.
   const { inline, r2 } = expectedWebMigrations();
-  // Named exception (Part 24a, migration 129): the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
+  // Migration 129: the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 130: the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 131: the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
   assert.equal(inline.length, 56);
   assert.equal(r2.length, 56);
   assert.equal(inline.at(-4)!.version, 128);
   assert.equal(inline.at(-4)!.sha256, createHash('sha256').update(sql128()).digest('hex'));
   assert.deepEqual(r2.at(-4), inline.at(-4));
-  // 1-127 are byte for byte what Part 22a2 deployed.
+  // Steps 1–127 must stay byte-identical.
   assert.equal(
     inline.find((m) => m.version === 127)!.sha256,
     '3cc1d4c03ebbdf90f02ce751341a7aa175804c35799dfe34b29034dd1ae54ecf',
@@ -212,7 +212,7 @@ test('replies: a known failure at once (dispatch ledger), UNKNOWN (recovery) and
   unknown.advance(10 * 60_000);
   const ledger = new WebDispatchLedger(unknown.store as WebStore, unknown.clock);
   const takeover = unknown.queue.acquireCoordinator('takeover');
-  // Part 54 NAMED EXCEPTION: an UNKNOWN reply now ends as failed at once (its money stays held), so it is counted ONCE as a
+  // an UNKNOWN reply now ends as failed at once (its money stays held), so it is counted ONCE as a
   // failed reply instead of as reply_unknown; a later expiry still adds nothing.
   assert.equal(ledger.recover(takeover, ledger.fence('operation')).status, 'failed');
   assert.deepEqual(all(unknown.store), ['reply_failed|character|xai|1']);

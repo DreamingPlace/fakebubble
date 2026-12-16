@@ -139,7 +139,7 @@ test('save → export → import: three addresses and four alias kinds survive t
   const draft = f.cast.draft(f.auth, {});
   const saved = f.cast.save(f.auth, { requestId: f.request(), expectedRevision: draft.revision, doc: raw });
   const exported = f.cast.exportFile(f.auth, {}).file as any;
-  // Named exception (Part 24b-8): the FILE schema is 3 now (it names the draft it came from); the document inside is still schema 2.
+  // the FILE schema is 3 now (it names the draft it came from); the document inside is still schema 2.
   assert.equal(exported.schema, 3);
   assert.deepEqual(
     exported.directions[0].addresses.map((a: any) => a.text),
@@ -167,7 +167,7 @@ test('save → export → import: three addresses and four alias kinds survive t
       ['怂包', 'insult', 'dislikes'],
     ],
   );
-  // a 26-unit alias (Part 24l: the cap is 25, was 16) is refused by save, with the located path
+  // a 26-unit alias (the cap is 25) is refused by save, with the located path
   const bad = clone(exported);
   bad.characters[0].identity.aliases[3].text = '字'.repeat(26);
   assert.throws(
@@ -175,7 +175,7 @@ test('save → export → import: three addresses and four alias kinds survive t
       f.cast.save(f.auth, {
         requestId: f.request(),
         expectedRevision: after.revision,
-        // Named exception (Part 24b-8): a file is schema 3 with a `base`; the document inside is the schema-2 one a save takes.
+        // a file is schema 3 with a `base`; the document inside is the schema-2 one a save takes.
         doc: (({ format, version, base, ...doc }) => ({ ...doc, schema: 2 }))(bad),
       }),
     (error: any) =>

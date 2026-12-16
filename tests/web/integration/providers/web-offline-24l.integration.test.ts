@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { localRuntime } from '../../../cloudflare/runtime.ts';
 
 /**
- * Part 24l: 下线 / 重新上线 on workerd SQLite. 下线 removes the catalog row and nothing else; 重新上线 puts it back at its live
+ * 下线 / 重新上线 on workerd SQLite. 下线 removes the catalog row and nothing else; 重新上线 puts it back at its live
  * version. Everything here is synthetic.
  */
 type Guest = { principalId: string; csrf: string; issuedToken: string };

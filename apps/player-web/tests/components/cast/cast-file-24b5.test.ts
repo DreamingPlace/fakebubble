@@ -10,7 +10,7 @@ import { InviteLocalApiError } from '../../../src/services/invite-local-api.ts';
 import { castView, type CastViewHost } from '../../../src/features/admin/cast/cast-view.ts';
 import { flush, installFakeDom, type FakeElement } from '../fake-dom.ts';
 
-/** 关系与故事 with 导入文件 / 导出文件 (Part 24b-5) on a scripted server that answers the three file routes. */
+/** 关系与故事 with 导入文件 / 导出文件 on a scripted server that answers the three file routes. */
 function page(t: test.TestContext, options: { permissions?: string[]; stale?: boolean } = {}) {
   const document = installFakeDom(t);
   const root = document.createElement('div') as unknown as FakeElement;
@@ -42,7 +42,7 @@ function page(t: test.TestContext, options: { permissions?: string[]; stale?: bo
     },
     file,
   });
-  // Named exception (Part 24b-8): the page's 导入文件 is a merge now and asks `merge-preview`; this answers it (a merge of one file against
+  // the page's 导入文件 is a merge now and asks `merge-preview`; this answers it (a merge of one file against
   // draft #3, no conflict unless `conflicts` is set) with the same problems the old preview carried.
   const mergePreview = (file: Record<string, any>, problems: unknown[] = []) => ({
     revision: server.revision,
@@ -157,7 +157,7 @@ test('buttons: 导出文件 for anyone who can read, 导入文件 only with cast
   await editor.view.load();
   assert.equal(editor.buttons('导出文件').length, 1);
   assert.equal(editor.buttons('导入文件').length, 1);
-  // Named exception (Part 24b-6): both buttons sit on the 整页版本 strip (.cs-versions), which replaced the old button bar.
+  // both buttons sit on the 整页版本 strip (.cs-versions), which replaced the old button bar.
   const bar = editor.root.querySelector('.cs-versions')!;
   assert.ok(
     bar.querySelectorAll('button').some((b) => b.textContent === '导入文件'),
@@ -182,7 +182,7 @@ test('export: the file the server builds is downloaded as it is, pretty-printed,
 });
 
 test('import: choosing a file shows the summary and saves nothing; 合并到草稿 sends ONE import-file with the previewed revision', async (t) => {
-  // Named exception (Part 24b-8): the panel is the inline merge panel (preview, 合并到草稿); the summary is counts per kind.
+  // the panel is the inline merge panel (preview, 合并到草稿); the summary is counts per kind.
   const f = page(t);
   await f.view.load();
   const file = { format: 'burbur-cast', version: 1, schema: 3, base: { revision: 3, digest: 'a'.repeat(64) } };
@@ -217,7 +217,7 @@ test('import: choosing a file shows the summary and saves nothing; 合并到草�
 });
 
 test('import: problems are listed under the character’s name and block 合并到草稿', async (t) => {
-  // Named exception (Part 24b-8): the solid button is 合并到草稿; the problems are those of the merged result, in the same grouping.
+  // the solid button is 合并到草稿; the problems are those of the merged result, in the same grouping.
   const f = page(t);
   await f.view.load();
   f.plan([
@@ -248,7 +248,7 @@ test('import: not a JSON file, too large, or unsaved edits - refused on the page
   await f.view.load();
   await f.choose('{not json');
   assert.ok(f.toasts.some((x) => x.includes('不是合法的 JSON')));
-  // NAMED EXCEPTION (Part 37c-1): the cast file limit followed the 10x library (CAST_BODY_LIMIT 1,000,000 -> 4,000,000), so "too large" is now over 4 MB.
+  // the cast file limit followed the 10x library (CAST_BODY_LIMIT 1,000,000 -> 4,000,000), so "too large" is now over 4 MB.
   await f.choose('{}', 5_000_000);
   assert.ok(f.toasts.some((x) => x.includes('文件太大')));
   f.view.state.dirty = true;
@@ -258,7 +258,7 @@ test('import: not a JSON file, too large, or unsaved edits - refused on the page
 });
 
 test('import: a stale revision is refused with a plain sentence, the page reloads the newer draft and previews the file again', async (t) => {
-  // Named exception (Part 24b-8): the panel stays open and shows what the file does to the draft as it is now (preview again).
+  // the panel stays open and shows what the file does to the draft as it is now (preview again).
   const f = page(t, { stale: true });
   await f.view.load();
   await f.choose('{"format":"burbur-cast"}');

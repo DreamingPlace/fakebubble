@@ -29,7 +29,7 @@ const pause = (ms: number) => new Promise((resolvePause) => setTimeout(resolvePa
 const API = '/api/web/provider';
 
 /**
- * Part 26a fix: the opening through the REAL path - a fresh guest over HTTPS: bootstrap, first send, second send. Both frozen
+ * the opening through the REAL path - a fresh guest over HTTPS: bootstrap, first send, second send. Both frozen
  * requests carry the welcome of the character's published revision. (The chat's 「X已添加了你」 note is page-only: nothing of
  * it is stored as a message, so it cannot take the opening away.)
  */

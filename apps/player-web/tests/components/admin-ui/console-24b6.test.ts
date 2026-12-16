@@ -11,7 +11,7 @@ import type {
 } from '../../../../../packages/contracts/web-stats.ts';
 import { flush, installFakeDom, type FakeElement } from '../fake-dom.ts';
 
-// Part 24b-6: the V3 behaviours that replaced older, layout-pinned tests (each of those names its successor here).
+// the V3 behaviours that replaced older, layout-pinned tests (each of those names its successor here).
 
 const text = (el: unknown) => (el as FakeElement).textContent;
 const all = (root: unknown, selector: string) => (root as FakeElement).querySelectorAll(selector);
@@ -69,7 +69,7 @@ function mount(t: test.TestContext, o: { stats?: boolean; chart?: boolean; empty
   const root = doc.createElement('div') as unknown as HTMLElement;
   const loads: StatsRange[] = [];
   const charts: [ChartMetric, ChartRange][] = [];
-  // Part 57: the page's 导出 button is made by the page; the view only describes what it can export.
+  // the page's 导出 button is made by the page; the view only describes what it can export.
   const exportChoices: unknown[][] = [];
   const api = overviewView(root, {
     makeExport: (choices) => {
@@ -164,7 +164,7 @@ test('24b-6 总览: the 按天 table is newest first with a 合计 row, retentio
   assert.match(rows[1]![9]!, /2 \/ 4/, 'the cohort is the hover value');
   assert.match(rows[0]![3]!, /^50/, 'active = 20 + 30');
   assert.match(rows[0]![3]!, /注册 20/);
-  // Named exception (Part 24b-7b): 按角色 and 按模型 are no longer two cards beside the table; they are two more positions of the SAME
+  // 按角色 and 按模型 are no longer two cards beside the table; they are two more positions of the SAME
   // table (the 按天 / 按角色 / 按模型 switch, one card). The same names and rows are asserted, now on the table of each position.
   assert.match(text(one(f.root, '[aria-label="玩家统计（按角色）"]')), /瓜瓜/);
   assert.match(text(one(f.root, '[aria-label="玩家统计（按模型）"]')), /xai/);
@@ -172,7 +172,7 @@ test('24b-6 总览: the 按天 table is newest first with a 合计 row, retentio
   assert.match(text(one(f.root, '.head-status')), /UTC 2026-11-20/);
 });
 
-test('24b-6 总览: 导出 is the page-wide button (Part 57): the statistics, a range of days, every table; eight tiles', async (t) => {
+test('24b-6 总览: 导出 is the page-wide button: the statistics, a range of days, every table; eight tiles', async (t) => {
   const f = mount(t);
   await f.api.load();
   assert.equal(all(f.root, '.ov-tile').length, 8);
@@ -387,7 +387,7 @@ test('24b-6 canon editors: a shape that is not recognised falls back to the JSON
 test('24b-6 canon editors: editing one key rebuilds only that key; the others stay as they came in', (t) => {
   installFakeDom(t);
   const editors = canonEditors(canon() as never, () => {});
-  // Named exception (Part 24b-7b): a 说话风格 item can be 40–80 characters, so the list is one growing row per item (not chips);
+  // a 说话风格 item can be 40–80 characters, so the list is one growing row per item (not chips);
   // the same edit is made on the first row. Everything asserted after it is unchanged.
   const chips = all(editors.speech, '.sl-row textarea');
   chips[0]!.type_('很温柔');
@@ -402,7 +402,7 @@ test('24b-6 canon editors: editing one key rebuilds only that key; the others st
   added.click();
   const next = editors.assemble(editors.rest);
   assert.equal((next.background as unknown[])[1], '后来搬去了山里', 'a plain text stays plain');
-  // Named exception (Part 24b-6b): a card added with "+ 经历" that nobody has written in is NOT saved (an empty untouched card never is);
+  // a card added with "+ 经历" that nobody has written in is NOT saved (an empty untouched card never is);
   // it counts as soon as it has text. Before 24b-6b the empty card was saved, so this said 3 right after the click.
   assert.equal((next.background as unknown[]).length, 2, 'the empty added card is not saved');
   all(editors.past, '.cn-card textarea')[2]!.type_('第三段');
@@ -438,7 +438,7 @@ test('24b-6 rail: the circle has the first character; the row has the name and O
     badges: () => ({ a: 3 }),
     compact: { colour: () => '#2F7BEA' },
   });
-  // Part 24l (named exception): the rail now groups by the server's `group`, and a never-published character without one would move
+  // the rail now groups by the server's `group`, and a never-published character without one would move
   // to 未发布草稿 below the others. This test is about the marks of each row, so all four are given the one group; nothing else changed.
   picker.show([
     { characterId: 'a', displayName: '甲', publishedVersion: 2, draftRevision: 1, group: 'live' },
@@ -514,7 +514,6 @@ test('24b-6 消耗表: a chip of a group with no figure for any day of the range
   assert.equal(known.series.find((s) => s.id === 'registered')!.sum, 0, 'a known day with nothing for a group is 0');
 });
 
-// ---- Part 24b-6, round 3 ----
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -619,7 +618,7 @@ test('24b-6 round 3: the old page name 角色资料 is not on any console page (
         : entry.name.endsWith('.ts') && files.push(join(dir, entry.name));
   };
   walk(root);
-  // Named exception (Part 24j): the button and drawer 导入角色资料 (角色工作台 → 导入角色资料, the name the owner asked for) are not the old
+  // the button and drawer 导入角色资料 (角色工作台 → 导入角色资料, the name the owner asked for) are not the old
   // page name; every other use of 角色资料 is still refused.
   const found = files.filter((file) => readFileSync(file, 'utf8').replaceAll('导入角色资料', '').includes('角色资料'));
   assert.deepEqual(found, []);

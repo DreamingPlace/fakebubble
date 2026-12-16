@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { emptyCharacter } from '../../../src/features/admin/character-form.ts';
@@ -6,7 +6,7 @@ import { characterWorkbench } from '../../../src/features/admin/character-workbe
 import type { CharacterDetail, CharacterProfile } from '../../../src/services/character-admin-api.ts';
 import { flush, installFakeDom, type FakeElement } from '../fake-dom.ts';
 
-/** Part 24f: 删除角色 is not drawn at all for anyone but the owner, whatever they were granted; 版本历史 is there for everyone who can read. */
+/** 删除角色 is not drawn at all for anyone but the owner, whatever they were granted; 版本历史 is there for everyone who can read. */
 const profile = (): CharacterProfile => {
   const p = emptyCharacter();
   Object.assign(p.template, { id: 'jojo', name: 'JOJO', persona: '离线合成人设', version: 3 });

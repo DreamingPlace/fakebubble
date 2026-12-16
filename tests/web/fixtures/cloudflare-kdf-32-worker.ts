@@ -15,7 +15,7 @@ type Env = {
 type Body = { password?: string; encoded?: string | null; kind?: 'admin' | 'player'; inline?: boolean };
 
 /**
- * Part 32 test object: the business object's side of the KDF split, nothing else. It uses the same gate class, the same
+ * test object: the business object's side of the KDF split, nothing else. It uses the same gate class, the same
  * limits and the same client as the production object (`remotePasswords` + `KdfGate(PLAYER_LIMITS)`), and answers a code only.
  * `inline` is the control: the same gate around the old in-process hash.
  */

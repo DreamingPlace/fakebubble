@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
@@ -173,7 +173,7 @@ test('durable character drafts, scoped authority and profile preview never mutat
   const newer = structuredClone(profile);
   newer.presentation.publicDescription = '新的草稿';
   await f.call(`${base}/wei-guagua/save`, member, { expectedRevision: 1, profile: newer });
-  // Part 55: a stale revision is merged unless the same field changed on both sides (here the 公开简介).
+  // a stale revision is merged unless the same field changed on both sides (here the 公开简介).
   const clash = structuredClone(profile);
   clash.presentation.publicDescription = '另一份草稿';
   await f.call(`${base}/wei-guagua/save`, owner, { expectedRevision: 1, profile: clash }, 409);
@@ -298,7 +298,7 @@ test('administrator email identity and granular permissions persist; removal nev
   const grant = await f.call(`${API}/admin/members/issue`, owner, input);
   const login = await f.call(`${API}/admin/login`, member, { token: grant.token });
   assert.equal(login.member.email, null);
-  // Part 13a exception (共生项): the stored set is normalized, so issuing brings the read permission it needs.
+  // the stored set is normalized, so issuing brings the read permission it needs.
   assert.deepEqual(login.member.permissions, ['invites.manage']);
   await f.call(`${API}/admin/members/list`, member, {}, 403);
   await f.call(
@@ -307,7 +307,7 @@ test('administrator email identity and granular permissions persist; removal nev
     { email: 'public@example.com', password: 'Offline password 123' },
     404,
   );
-  // Named exception (Part 22x): the legacy issue / revoke-code / list routes are gone; the same permission checks are probed
+  // the legacy issue / revoke-code / list routes are gone; the same permission checks are probed
   // through the entitlement batch routes, which need 'invites.manage'.
   const batchBody = (name: string) => ({
     requestId: randomUUID(),
@@ -613,7 +613,7 @@ test('cloud HTTP rejects forged origin/cookie/CSRF/body, cancels before first Al
   const sendPath = `${API}/characters/wei-guagua/operations`;
   await f.call(sendPath, guest, body, 403, { 'x-csrf-token': 'bad' });
   await f.call(sendPath, guest, { ...body, provider: 'fake' }, 400);
-  // Part 29 G (named exception): a body over the route's size is now its own refusal, 413 PAYLOAD_TOO_LARGE, not a generic 400.
+  // a body over the route's size is now its own refusal, 413 PAYLOAD_TOO_LARGE, not a generic 400.
   await f.call(sendPath, guest, { ...body, text: 'a'.repeat(9000) }, 413);
   const sent = await f.send(guest);
   const cancelled = await f.call(`${API}/operations/${sent.operation.operationId}/cancel`, guest, {});
@@ -710,7 +710,7 @@ test('native materials: private upload, two-clip approval, new role and voice pr
     assert.deepEqual(await f.call(base + '/publish', owner, input), published);
     const current = await f.boot(player),
       role = current.characters.find((c) => c.characterId === id)!;
-    // Part 24k-2 (named exception): this player already has a chat with wei-guagua, so they KEEP the welcome line they were given
+    // this player already has a chat with wei-guagua, so they KEEP the welcome line they were given
     // (the opening of that chat); only the new role, whose welcome the player meets for the first time, shows the new text.
     const keeps = id === 'wei-guagua';
     assert.equal(role.welcome.text, keeps ? source.presentation.welcomes[0].text : profile.presentation.welcome!.text);
@@ -723,7 +723,7 @@ test('native materials: private upload, two-clip approval, new role and voice pr
       .digest('hex');
     if (!keeps) assert.equal(served, read.sha256);
     else {
-      // Part 27: voice and text must match. The kept line's audio is the clip of THAT line: the one in the player's earlier bundle
+      // voice and text must match. The kept line's audio is the clip of THAT line: the one in the player's earlier bundle
       // (read before the new material existed), byte for byte - and not the new material's clip.
       const earlier = before.characters.find((c) => c.characterId === id)!.welcome.audio;
       assert.equal(earlier.state, 'available');
@@ -750,7 +750,7 @@ test('native materials: private upload, two-clip approval, new role and voice pr
   }
   // Explicit offline invitation allows a new player to use the newly published role without resetting IP quota.
   const fresh = client();
-  // Named exception (Part 22x): the new player is a signed-up one (the legacy invite redemption is gone).
+  // the new player is a signed-up one (the legacy invite redemption is gone).
   await f.fixture('/fixture/entitle', { principalId: (await f.boot(fresh)).access.principalId });
   await f.boot(fresh);
   const sent = await f.send(fresh, 'new-material-role');
@@ -774,7 +774,7 @@ test('scoped role deletion over actual HTTP keeps another role, identities and u
   });
   await f.call(`${API}/admin/login`, member, { token: memberGrant.token });
   await f.boot(guest);
-  // Named exception (Part 22x): the invited player is a signed-up one with an entitlement (legacy redemption is gone).
+  // the invited player is a signed-up one with an entitlement (legacy redemption is gone).
   await f.fixture('/fixture/entitle', { principalId: (await f.boot(invited)).access.principalId });
   await f.boot(invited);
   const ops = [];
@@ -829,7 +829,7 @@ test('scoped role deletion over actual HTTP keeps another role, identities and u
     permissions: ['characters.read:wei-guagua', 'characters.delete:wei-guagua'],
   });
   const memberCookie = member.cookie;
-  // Named exception (Part 24f): deleting is the owner's alone, so the stored characters.delete:wei-guagua grant no longer opens it
+  // deleting is the owner's alone, so the stored characters.delete:wei-guagua grant no longer opens it
   // (403 for the member); the owner starts the same deletion and the member still follows its status (read).
   await f.call(`${base}/delete-start`, member, input, 403);
   await f.call(`${base}/delete-start`, owner, input, 202);
@@ -872,7 +872,7 @@ test('scoped role deletion over actual HTTP keeps another role, identities and u
   assert.equal((await f.call(`${base}/delete-status`, owner, {})).state, 'deleted');
 });
 
-// Part 11f changed this deliberately: a dead (unknown / revoked) cookie is now cleared so the page starts signed out;
+// a dead (unknown / revoked) cookie is now cleared so the page starts signed out;
 // active, invited and still-recoverable rotated cookies are still never cleared.
 test('bootstrap clears only dead cookies and never an active one', async (t) => {
   const f = setup(t),
@@ -888,7 +888,7 @@ test('bootstrap clears only dead cookies and never an active one', async (t) => 
     unknown.headers.get('set-cookie')!,
     /^__Host-fixture=; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=0$/,
   );
-  // Named exception (Part 22x): the legacy invited session (long-lived cookie, revoked grant) no longer exists. What remains of
+  // the legacy invited session (long-lived cookie, revoked grant) no longer exists. What remains of
   // the test: an expired guest session is dead and the failed bootstrap clears its cookie, while an active one is untouched.
   const view = await f.boot(guest);
   await f.fixture('/fixture/session-expire', { principalId: view.access.principalId });

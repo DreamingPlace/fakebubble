@@ -216,7 +216,7 @@ test('import-legacy maps the known fields, sends the rest to the per-character u
   );
   assert.deepEqual(
     a.identity.aliases.map((x) => [x.text, x.kind, x.attitude]),
-    // Part 24i: the alias cap is 12 (was 3), so the 4th alias is kept as an alias; every legacy alias is kind 'other', attitude 'ok'.
+    // the alias cap is 12, so the 4th alias is kept as an alias; every legacy alias is kind 'other', attitude 'ok'.
     [
       ['瓜瓜', 'other', 'ok'],
       ['小魏', 'other', 'ok'],
@@ -384,7 +384,7 @@ test('预演 uses the same compile as production: castSource none | published | 
   // draft: edit the draft (not published) and see it in the preview
   const draft = f.cast.draft(f.auth, {});
   const edited = structuredClone(draft.doc);
-  // Part 24l (named exception): view.self is the name card only, so the draft-only edit is the one-liner (it was a hidden setting).
+  // view.self is the name card only, so the draft-only edit is the one-liner (it was a hidden setting).
   edited.characters.find((c) => c.characterId === 'wei-guagua')!.identity.oneLiner = '只在草稿里的一句话';
   const saved = f.cast.save(f.auth, { requestId: f.request(), expectedRevision: draft.revision, doc: edited });
   const fromDraft = f.requestOf(f.preview({ castSource: 'draft' }).previewId);

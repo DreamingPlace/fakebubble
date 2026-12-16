@@ -28,7 +28,7 @@ import { Store } from '../../../../apps/server/platform/store.ts';
 import { counterIds, sampleCastRaw } from '../../fixtures/cast-sample.ts';
 import { textRequest } from '../../../text-fixtures.ts';
 
-/** Part 51, rule 5: her own names (kind + attitude) reach the 新-family writer, and what she does when she is called by them. */
+/** rule 5: her own names (kind + attitude) reach the 新-family writer, and what she does when she is called by them. */
 const CHARACTER = 'c01';
 const alias = (text: string, kind: string, attitude: string, id: string) => ({ id, text, kind, attitude });
 
@@ -233,7 +233,7 @@ test('51 the guard flags acceptance of a 黑称 (or a disliked name) and a warm,
 });
 
 test('51 「v8 · 名字」 and 「v8 · 黑称」: filled with HER names; the 黑称 cases a, b, c and d come in turn, d coming back later', () => {
-  // NAMED EXCEPTION (Part 61b): the seven name sets became two (名字, 黑称); cases a, b, c and d are stretches of the one 黑称 script.
+  // the seven name sets became two (名字, 黑称); cases a, b, c and d are stretches of the one 黑称 script.
   assert.deepEqual(REHEARSAL_V8_SETS.slice(0, 2), ['v8-names', 'v8-insult']);
   for (const set of ['v8-names', 'v8-insult'] as const) {
     assert.ok(REHEARSAL_SET_LABELS[set].startsWith('v8 · '));

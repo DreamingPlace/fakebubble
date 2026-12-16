@@ -78,7 +78,7 @@ export class FakeElement extends FakeNode {
   attributes = new Map<string, string>();
   listeners = new Map<string, { fn: Handler; capture: boolean }[]>();
   value = '';
-  /** The caret of a text control (Part 24b-6b: 加入草稿 inserts at it); null until a test sets it. */
+  /** The caret of a text control (加入草稿 inserts at it); null until a test sets it. */
   selectionStart: number | null = null;
   selectionEnd: number | null = null;
   checked = false;
@@ -232,13 +232,13 @@ export class FakeElement extends FakeNode {
       (this.listeners.get(type) ?? []).filter((entry) => entry.fn !== fn),
     );
   }
-  /** Part 65c: `element.dispatchEvent(new Event('input'))`, as the admin world view does after 加入草稿 (additive: nothing else calls it). */
+  /** `element.dispatchEvent(new Event('input'))`, as the admin world view does after 加入草稿 (additive: nothing else calls it). */
   dispatchEvent(event: { type: string }) {
     this.dispatch(event.type);
     return true;
   }
   dispatch(type: string, extra: Partial<FakeEvent> = {}) {
-    // Part 24j (named exception to this helper): stopPropagation stops the bubbling after the current element's listeners, as in a
+    // stopPropagation stops the bubbling after the current element's listeners, as in a
     // browser. It used to do nothing; no test relied on that (all component tests pass with it).
     let stopped = false;
     const event: FakeEvent = {
@@ -340,7 +340,7 @@ export class FakeDocument {
   createElement(tag: string) {
     return new FakeElement(tag);
   }
-  /** Part 25a: components may build SVG (the wordmark) through the DOM; the fake treats it as any other element. */
+  /** components may build SVG (the wordmark) through the DOM; the fake treats it as any other element. */
   createElementNS(_namespace: string, tag: string) {
     return new FakeElement(tag);
   }

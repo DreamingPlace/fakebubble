@@ -49,7 +49,7 @@ class NodeStub {
   scrollHeight = 0;
   clientHeight = 0;
   dataset: Record<string, string> = {};
-  // Part 25a: the 额度 block's bar and the 小卡 colours are set through the CSSOM.
+  // the 额度 block's bar and the 小卡 colours are set through the CSSOM.
   style = { setProperty() {}, getPropertyValue: () => '' };
   parent: NodeStub | null = null;
   children: NodeStub[] = [];
@@ -186,7 +186,7 @@ async function fixture(t: test.TestContext, wait?: (ms: number) => Promise<void>
     lookup: async () => operation(),
     wait: async (op: WebProviderOperation) => op,
     history: async (): Promise<{ messages: WebProviderMessage[] }> => ({
-      // Part 36 NAMED EXCEPTION (harness): the stored bubble and the turn it belongs to, as the server's history names them.
+      // the stored bubble and the turn it belongs to, as the server's history names them.
       messages: lastOperation
         ? ([
             {
@@ -214,7 +214,7 @@ async function fixture(t: test.TestContext, wait?: (ms: number) => Promise<void>
       submits++;
       return handlers.submit();
     },
-    // Part 36 NAMED EXCEPTION (harness, not an assertion): the page now sends BUBBLES (`sendBubble`) and follows the turn they
+    // The page sends BUBBLES (`sendBubble`) and follows the turn they
     // make (`turn`, `operation`). The old handlers (`submit` / `lookup` / `wait` / `history`) keep describing what the server does
     // for one message: a bubble is accepted through `handlers.submit`, the turn is its operation, and the page waits for it through
     // `handlers.wait` exactly as before, so every observable assertion below is about the same behaviour.
@@ -264,7 +264,7 @@ async function fixture(t: test.TestContext, wait?: (ms: number) => Promise<void>
     mark: () => '合',
     say: (message) => messages.push(message),
   });
-  // Part 36 NAMED EXCEPTION (harness): `send` resolves when the bubble is accepted and the page follows the turn in the background;
+  // `send` resolves when the bubble is accepted and the page follows the turn in the background;
   // the old tests described a send that returned with the reply, so the harness waits for the turn to settle too.
   const send = async (accepted?: () => void) => {
     await binding.send('wei-guagua', editor.value, card as unknown as HTMLElement, accepted);
@@ -403,7 +403,7 @@ test('known accepted operation clears the unchanged draft only on acknowledgemen
   });
   await flush();
   assert.equal(accepted, 1);
-  // Part 36 NAMED EXCEPTION: this step was "a second send while the reply runs is refused (上一条还在回复中)". That rule is gone by the
+  // this step was "a second send while the reply runs is refused (上一条还在回复中)". That rule is gone by the
   // owner's decision: the composer is never blocked, and the new bubble is accepted and waits for the NEXT turn. What the test
   // protects is unchanged: the draft is cleared only by the bubble's own acknowledgement.
   let second = 0;
@@ -416,7 +416,7 @@ test('known accepted operation clears the unchanged draft only on acknowledgemen
   resolve(operation());
   await sending;
   assert.match(f.note.textContent, /2/);
-  // Part 36 NAMED EXCEPTION: was 0 (the echo was removed when the reply landed); the two own bubbles are the stored messages now.
+  // The player's two bubbles are stored messages.
   assert.equal(f.list.children.length, 2);
 });
 
@@ -472,7 +472,7 @@ test('lost submit receipt and lookup 404 remain uncertain, not rejected or autom
   await f.send(() => {
     accepted++;
   });
-  // Part 36 NAMED EXCEPTION: there is no lookup any more; the uncertain bubble is asked ONCE more with the SAME request id (a bubble
+  // there is no lookup any more; the uncertain bubble is asked ONCE more with the SAME request id (a bubble
   // is idempotent per request id, so that can never make a second bubble). Was: submits 1, lookups 1.
   assert.equal(f.calls().submits, 2);
   assert.equal(f.calls().lookups, 0);
@@ -488,7 +488,7 @@ test('server 502 after admission is recovered by request lookup without a second
   const original = f.handlers.submit;
   let tries = 0;
   f.handlers.submit = async () => {
-    // Part 36 NAMED EXCEPTION: the first answer is lost (a 502 after the server stored the bubble); the same request id then finds it.
+    // the first answer is lost (a 502 after the server stored the bubble); the same request id then finds it.
     if (++tries === 1) throw new ProviderApiError(502, 'INTERNAL_ERROR');
     return original();
   };
@@ -519,7 +519,7 @@ test('preflight preserves the first-character lock instead of attempting another
   assert.match(f.messages.at(-1)!, /第一个聊天/);
 });
 
-/** Part 22a: the top bar's 我的信息 button, then its 输入邀请码 row (or 核对邀请 while a redemption is unconfirmed). */
+/** the top bar's 我的信息 button, then its 输入邀请码 row (or 核对邀请 while a redemption is unconfirmed). */
 const everything = (node: NodeStub): NodeStub[] => [node, ...node.children.flatMap(everything)];
 function openInviteBox(f: Awaited<ReturnType<typeof fixture>>) {
   const entry = f.head.querySelector('.invite-entry');
@@ -571,7 +571,7 @@ test('mounted invite dialog locks double submit, preserves intent across Escape/
       finish = yes;
     });
   };
-  // Part 22a (named exception): 邀请码 is a row of 我的信息 now, not a top-bar button; opening the box goes through it.
+  // 邀请码 is a row of 我的信息 now, not a top-bar button; opening the box goes through it.
   const open = () => {
     openInviteBox(f);
     return f.document.body.children[0]!;
@@ -669,7 +669,7 @@ test('new reply bubbles are paced in server order without extra submits; ordinar
   await flush();
   assert.deepEqual(
     f.list.children.map((row) => row.dataset.messageId),
-    // Part 36 NAMED EXCEPTION (here and below): the player's own bubble stays on the page as the stored message (id bubble-1)
+    // The player's own bubble stays on the page as the stored message (id bubble-1)
     // instead of being replaced by the history copy; the order of the character's bubbles is what this test protects.
     ['bubble-1', 'm0', 'm1'],
   );
@@ -767,7 +767,7 @@ test('leaving a conversation drains presentation without delays or autoplay from
     ),
   });
   await f.send();
-  assert.equal(f.list.children.length, 5); // Part 36 NAMED EXCEPTION: was 4; the player's own bubble stays on the page (+1)
+  assert.equal(f.list.children.length, 5); // The player's own bubble stays on the page (+1)
   assert.equal(played, 0);
   assert.equal(f.title.textContent, '合成人物');
 });
@@ -781,7 +781,7 @@ test('incoming presentation does not drag a reader away from earlier messages', 
     return { messages: responseMessages() };
   };
   await f.send();
-  assert.equal(f.list.children.length, 5); // Part 36 NAMED EXCEPTION: was 4 (+1: the player's own bubble stays)
+  assert.equal(f.list.children.length, 5); // The player's own bubble stays.
   assert.equal(f.body.scrollTop, 40);
 });
 
@@ -821,7 +821,7 @@ test('a voice reply delivered as text fallback renders as an ordinary text bubbl
   const rows = f.list.children;
   assert.deepEqual(
     rows.map((row) => row.dataset.messageId),
-    ['bubble-1', 'in', 'fb0', 'fb1'], // Part 36 NAMED EXCEPTION: see above (the own bubble stays; 'in' is the history copy of it)
+    ['bubble-1', 'in', 'fb0', 'fb1'], // see above (the own bubble stays; 'in' is the history copy of it)
   );
   for (const row of rows.slice(2)) {
     assert.equal(row.className, 'message-row incoming');
@@ -831,7 +831,7 @@ test('a voice reply delivered as text fallback renders as an ordinary text bubbl
     assert.ok(!bubble.className.includes('error') && !bubble.className.includes('not-sent'));
   }
   assert.deepEqual(
-    // Part 36 NAMED EXCEPTION: the own bubble (the stored message) leads; the replies follow as before.
+    // the own bubble (the stored message) leads; the replies follow as before.
     rows.slice(2).map((row) => row.children.find((node) => node.className.includes('text-bubble'))!.textContent),
     ['回复第一段', '回复第二段'],
   );
@@ -1008,7 +1008,6 @@ test('voice queue: blocked autoplay keeps the notice, and a tap continues the qu
   assert.deepEqual(f.fetched, ['v0', 'v0', 'v1']);
 });
 
-// Named exception (Part 38a, owner decision 2026-11-14): this test said "sending a new message stops the old queue".
 // Sending never stops playback now; the next reply's clips wait behind the current one (see the three tests below).
 function nextReply(f: Awaited<ReturnType<typeof voiceFixture>>, count: number) {
   f.handlers.wait = async (op) => ({ ...op, operationId: 'op2' });

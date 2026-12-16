@@ -52,7 +52,7 @@ function setup(t: test.TestContext) {
       status,
     );
   /**
-   * Part 27: waits for the operation to FINISH, not for a clock. The deadline is a stall limit: it restarts every time the operation
+   * waits for the operation to FINISH, not for a clock. The deadline is a stall limit: it restarts every time the operation
    * moves (a new status or revision), so a slow machine running the audio stage late no longer fails the wait while the operation is
    * still progressing; an operation that stops moving for 60 s (or takes over 5 minutes in all) still fails with its last state.
    */
@@ -108,7 +108,7 @@ const age = (f: ReturnType<typeof setup>, principalId: string, ms: number) =>
 const snapshot = (f: ReturnType<typeof setup>, principalId: string) =>
   f.fixture<Bonus>('/fixture/bonus-state', { principalId });
 
-test('Part 17c: the guest trial lasts 7 days from the first reply; day 1, 3 and 6.9 are admitted; at 7 days nothing is reserved', async (t) => {
+test('the guest trial lasts 7 days from the first reply; day 1, 3 and 6.9 are admitted; at 7 days nothing is reserved', async (t) => {
   const f = setup(t);
   await f.fixture('/fixture/assets');
   await f.fixture('/fixture/players', { signupEnabled: true });
@@ -139,7 +139,7 @@ test('Part 17c: the guest trial lasts 7 days from the first reply; day 1, 3 and 
   );
 });
 
-test('Part 17c: a guest whose first reply is an extra one (its IP counters are spent) also gets 7 days', async (t) => {
+test('a guest whose first reply is an extra one (its IP counters are spent) also gets 7 days', async (t) => {
   const f = setup(t);
   await f.fixture('/fixture/assets');
   await f.fixture('/fixture/players', { signupEnabled: true });
@@ -156,7 +156,7 @@ test('Part 17c: a guest whose first reply is an extra one (its IP counters are s
   assert.equal((await snapshot(f, principalId)).extraOps, 1);
 });
 
-test('Part 17c: a guest session created with the flag on lasts 14 days; the cookie works on day 10 (grace off) and day 13 (grace on)', async (t) => {
+test('a guest session created with the flag on lasts 14 days; the cookie works on day 10 (grace off) and day 13 (grace on)', async (t) => {
   for (const grace of [false, true]) {
     const f = setup(t);
     await f.fixture('/fixture/assets');
@@ -181,7 +181,7 @@ test('Part 17c: a guest session created with the flag on lasts 14 days; the cook
   }
 });
 
-test('Part 17c: a signed-up guest keeps its bonus after day 7', async (t) => {
+test('a signed-up guest keeps its bonus after day 7', async (t) => {
   const f = setup(t);
   await f.fixture('/fixture/assets');
   await f.fixture('/fixture/players', { signupEnabled: true });
@@ -196,7 +196,7 @@ test('Part 17c: a signed-up guest keeps its bonus after day 7', async (t) => {
   assert.equal((await snapshot(f, principalId)).bonusOps, 1);
 });
 
-test('Part 17c: one bonus per inbox (+tags, gmail dots, googlemail); unrelated addresses still get 10', async (t) => {
+test('one bonus per inbox (+tags, gmail dots, googlemail); unrelated addresses still get 10', async (t) => {
   const f = setup(t);
   await f.fixture('/fixture/assets');
   await f.fixture('/fixture/players', { signupEnabled: true });
@@ -216,7 +216,7 @@ test('Part 17c: one bonus per inbox (+tags, gmail dots, googlemail); unrelated a
   assert.equal(await signUp('someone.else@example.org', '198.51.100.37'), 10);
 });
 
-test('Part 17c: IPv6 clients are limited per /64, not per address (trial quota and signup cap)', async (t) => {
+test('IPv6 clients are limited per /64, not per address (trial quota and signup cap)', async (t) => {
   const f = setup(t);
   await f.fixture('/fixture/assets');
   await f.fixture('/fixture/players', { signupEnabled: true });

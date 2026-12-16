@@ -1,5 +1,5 @@
-// Part 32 (audit F-01): the reproduction first. The limiter that held at most 512 keys a minute refused visitor 171, because
-// one visitor makes three per-IP keys. Part 29 F replaced it; this test drives the real class with the calls web-http.ts makes
+// (audit F-01): the reproduction first. The limiter that held at most 512 keys a minute refused visitor 171, because
+// one visitor makes three per-IP keys. this test drives the real class with the calls web-http.ts makes
 // for one visitor (load the page, play one welcome clip, send one message) and pins that the audit's case is gone.
 import assert from 'node:assert/strict';
 import test from 'node:test';

@@ -7,9 +7,9 @@ import { canonicalCastJson, validateCastDoc } from '../../../../apps/server/cast
 import { normalize } from '../../fixtures/cast-sample.ts';
 
 /**
- * Part 24b-8: the three-way merge of a cast file, rule by rule and kind by kind. `base` is the draft the file was exported from;
+ * the three-way merge of a cast file, rule by rule and kind by kind. `base` is the draft the file was exported from;
  * `draft` and `file` start as copies of it and are changed in each test. An entry the file "added" carries an id of its own the way
- * prepareCastFile gives one to an entry without any (`f1`, `f2`, ...).
+ * prepareCastFile gives one to an entry without any (`f1`, `f2`,...).
  */
 const T = (id: string, text: string) => ({ id, text });
 function mini(): CastDoc {

@@ -49,7 +49,7 @@ function fixture(t: test.TestContext) {
   store.db.exec(
     'CREATE TABLE web_local_guest_budget(ip_hash TEXT NOT NULL, window_start INTEGER NOT NULL, created INTEGER NOT NULL CHECK(created>=0 AND created<=32), PRIMARY KEY(ip_hash,window_start)) STRICT',
   );
-  // Named exception (Part 22x): the inbox reads a player's batch from its ENTITLEMENT (web_entitlements, migration 125), so the
+  // the inbox reads a player's batch from its ENTITLEMENT (web_entitlements, migration 125), so the
   // fixture loads that table too; legacy grants no longer exist as a vehicle.
   for (const file of ['111_invite_core.sql', '117_cocreation.sql'])
     store.db.exec(readFileSync(new URL(`../../../../apps/server/web-migrations/${file}`, import.meta.url), 'utf8'));
@@ -79,7 +79,7 @@ function fixture(t: test.TestContext) {
     const principalId = `principal-${name}`;
     store.run('INSERT INTO api_players VALUES (?,?)', `player-${name}`, now);
     store.run('INSERT INTO worlds VALUES (?,?,?,?)', `world-${name}`, `player-${name}`, 'UTC', '{}');
-    // Named exception (Part 22x): an "invite" player is a guest principal holding an entitlement (no kind 'invite' any more).
+    // an "invite" player is a guest principal holding an entitlement (no kind 'invite' any more).
     store.run('INSERT INTO web_principals VALUES (?,?,?,?)', principalId, `player-${name}`, `world-${name}`, 'guest');
     principals.set(`token-${name}`, { principalId, kind: 'guest' as const, invited: kind === 'invite' });
     if (kind === 'invite') {
@@ -245,7 +245,7 @@ test('answers are validated against the card list: unknown, duplicate, empty, ov
   assert.equal(bad([...twelve, { cardId: 'quirk', text: 'a' }]), 'COCREATION_TOO_MANY_ANSWERS');
 });
 
-// Part 21f (named exception): co-creation is open to every principal with a valid session, so the old assertion that a
+// co-creation is open to every principal with a valid session, so the old assertion that a
 // guest is refused (COCREATION_INVITE_REQUIRED) became the opposite one below. Nothing else in this test changed.
 test('submit stores answers in order with the card’s own target field; any principal with a session may submit', (t) => {
   const f = fixture(t),
@@ -289,7 +289,7 @@ test('submit stores answers in order with the card’s own target field; any pri
   );
 });
 
-// Part 21f (named exception): the invite-only gate is gone, so "a lapsed invite is refused by the service" no longer exists.
+// the invite-only gate is gone, so "a lapsed invite is refused by the service" no longer exists.
 // A revoked or expired session is refused by the identity (authorizeWrite) before the service runs; that is what is checked.
 test('no invite gate: guest and invite principals submit, and a session the identity refuses writes nothing', (t) => {
   const f = fixture(t);
@@ -319,9 +319,9 @@ test('submit is idempotent on requestId: the same content replays, other content
   assert.equal(f.submit(bob, 'same').duplicate, false, 'request ids are per player');
 });
 
-// Part 21f (named exception): the limit changed from "5 per player and character in a rolling 24 hours" to "1 per player and
+// the limit changed from "5 per player and character in a rolling 24 hours" to "1 per player and
 // character per UTC day" (COCREATION_DAILY_LIMIT) plus an anti-abuse cap per IP hash per UTC day.
-// Part 21i (named exception): the day limit is now per card, and usedToday answers { cardIds } instead of { used }; the
+// the day limit is now per card, and usedToday answers { cardIds } instead of { used }; the
 // assertions below only change shape (same card, same refusals). The new rule has its own tests after this one.
 test('the same card twice per player and character per UTC day is refused; replays and other scopes do not count', (t) => {
   const f = fixture(t),
@@ -356,7 +356,7 @@ test('the same card twice per player and character per UTC day is refused; repla
   assert.throws(() => f.cocreation.usedToday(ann.token, ann.csrf, origin, "a'b"), /INVALID_REQUEST/);
 });
 
-test('Part 21i: one answer per card per UTC day: other cards pass, a mixed submission is refused whole, the next day passes', (t) => {
+test('one answer per card per UTC day: other cards pass, a mixed submission is refused whole, the next day passes', (t) => {
   const f = fixture(t),
     ann = f.player('ann');
   const count = (table: string) => f.store.get<{ n: number }>(`SELECT count(*) n FROM ${table}`)!.n;
@@ -487,7 +487,7 @@ test('the player route: exact body keys, 201 then 200 on replay, and the limit a
       body: { characterId: 'wei-guagua' },
       ...over,
     })!;
-  // Part 21i (named exception): the answer is the list of spent card ids.
+  // the answer is the list of spent card ids.
   assert.deepEqual(today().body, { cardIds: ['quirk'] });
   assert.deepEqual(today({ body: { characterId: 'jojo' } }).body, { cardIds: [] });
   assert.throws(() => today({ body: { characterId: 'jojo', x: 1 } }), /INVALID_REQUEST/);
@@ -554,7 +554,7 @@ test('the inbox shows a stable pseudonym and the invite batch, and never an iden
     ann = f.player('ann', 'invite', '春季内测'),
     bob = f.player('bob');
   f.submit(ann, 'r1');
-  f.submit(ann, 'r2', undefined, 'jojo'); // (one entry per character per day since Part 21f)
+  f.submit(ann, 'r2', undefined, 'jojo'); // (one entry per character per day)
   f.submit(bob, 'r3');
   const items = list(f, f.ownerAuth).items;
   assert.equal(items.length, 3);
@@ -586,7 +586,7 @@ test('the inbox shows a stable pseudonym and the invite batch, and never an iden
 
 test('list: newest first, paged, with filters for character, status, star and text (answers, dialogue and notes)', (t) => {
   const f = fixture(t);
-  // Part 21f: one entry per player and character per day, so each submission here is from its own player.
+  // one entry per player and character per day, so each submission here is from its own player.
   const make = (id: string, answers: unknown, character = 'wei-guagua') => {
     f.advance(1000);
     return f.submit(f.player(`m-${id}`), id, answers, character).submissionId;
@@ -654,7 +654,7 @@ test('list: newest first, paged, with filters for character, status, star and te
 
 test('list pages by cursor without gaps or repeats, including submissions made in the same millisecond', (t) => {
   const f = fixture(t);
-  // Part 21f: one entry per player and character per day, so 40 players hand in one each.
+  // one entry per player and character per day, so 40 players hand in one each.
   const players = Array.from({ length: 40 }, (_, i) => f.player(`p${i}`));
   const made: string[] = [];
   for (const [k, p] of players.entries())
@@ -734,7 +734,7 @@ test('note, star and adopt: the note is bounded and clearable, adopting marks pr
   assert.throws(() => f.cocreation.note(f.ownerAuth, 'missing', 'x'), /NOT_FOUND/);
 
   f.advance(5000);
-  // Part 59 (named exception): handling is per item - one of two answers adopted leaves the submission in 新 (1/2); the
+  // handling is per item - one of two answers adopted leaves the submission in 新 (1/2); the
   // second answer, once handled, moves it to 已处理.
   assert.deepEqual(f.cocreation.markAdopted(f.ownerAuth, id, 1), { id, ordinal: 1, status: 'new' });
   assert.equal(f.cocreation.detail(f.ownerAuth, id).status, 'new');
@@ -1049,7 +1049,7 @@ test('adopt → draft: each target field lands in the right place and passes the
           template: adoptIntoTemplate(finalDraft.profile.template, text('interests', '再来一条')),
         },
       }),
-    /DRAFT_FIELD_CONFLICT/, // Part 55: the same field (兴趣话题) changed on both sides is named, not a bare DRAFT_CONFLICT
+    /DRAFT_FIELD_CONFLICT/, // the same field (兴趣话题) changed on both sides is named, not a bare DRAFT_CONFLICT
   );
   // Nothing was published by any of this.
   assert.equal(f.characters.detail(f.ownerAuth, 'wei-guagua').published!.version, published.version);

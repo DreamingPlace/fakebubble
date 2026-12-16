@@ -12,7 +12,7 @@ import { reviewState } from './review-state.ts';
 import { installReplyEnds } from '../../../apps/server/budget/web-reply-ends-schema.ts';
 
 /** Test-only fault injection around actual R2 operations. Never a production entrypoint. */
-// Part 17g: these tests retry a failing purge on purpose, back to back; the backoff has its own test (web-retention-world-17g).
+// these tests retry a failing purge on purpose, back to back; the backoff has its own test (web-retention-world-17g).
 const NO_BACKOFF = { load: async () => ({ failures: {}, lastSuccessAt: null }), save: async () => {} };
 export class WebRetentionFixture extends WebBusinessFixture {
   private cleaner: WebCloudRetention;
@@ -94,7 +94,7 @@ export class WebRetentionFixture extends WebBusinessFixture {
         );
         value = { expired: true };
       } else if (path === '/retention/grace') {
-        // Part 17: the cleaner of a deployment with GUEST_GRACE_ENABLED (graceMs > 0) or without it (0).
+        // the cleaner of a deployment with GUEST_GRACE_ENABLED (graceMs > 0) or without it (0).
         this.cleaner = new WebCloudRetention(this.store, this.clock, input.graceMs ?? 0, undefined, NO_BACKOFF);
         value = { graceMs: input.graceMs ?? 0 };
       } else if (path === '/retention/sweep')
@@ -228,7 +228,7 @@ export class WebRetentionFixture extends WebBusinessFixture {
           answers: this.store.get<{ n: number }>('SELECT count(*) n FROM web_cocreation_answers')!.n,
         };
       } else if (path === '/retention/entitle') {
-        // Part 22x: an unlimited entitlement on a principal (what a redeemed code gives a signed-up player). Replaces redeeming a
+        // an unlimited entitlement on a principal (what a redeemed code gives a signed-up player). Replaces redeeming a
         // legacy invite in tests that need a long-lived, kept player.
         const now = this.clock.now();
         this.store.run(
@@ -290,7 +290,7 @@ export class WebRetentionFixture extends WebBusinessFixture {
         );
         value = { seeded: true };
       } else if (path === '/retention/review-seed') {
-        // Part 19: a second 名片 revision with this nickname, plus the player's review code and banner mark.
+        // a second 名片 revision with this nickname, plus the player's review code and banner mark.
         const seed = input as { name?: string };
         const revision =
           // Revisions from 100 up, so seed-logins (which writes revision 1) can run before or after this.

@@ -21,9 +21,9 @@ test('player-data retention removes a purged player’s login, challenges and ni
         input: { requestId: 'retention-round', characterId: 'wei-guagua', text: '登录保留期清理' },
       })),
     });
-  // Named exception (Part 22x): the legacy invite redemption is gone; the kept player holds an unlimited entitlement instead.
+  // the legacy invite redemption is gone; the kept player holds an unlimited entitlement instead.
   await f.call('/retention/entitle', { principalId: invited.principalId });
-  // Named exception (Part 22x): an entitled player is kept like any registered player (180 idle days), not 'protected' for ever,
+  // an entitled player is kept like any registered player (180 idle days), not 'protected' for ever,
   // so it is seeded as recently seen; the guest keeps the default 181 idle days.
   await f.call('/retention/seed-logins', guest);
   await f.call('/retention/seed-logins', { ...invited, lastSeenAgoMs: 0 });

@@ -6,7 +6,7 @@ import { membersView } from '../../../src/features/admin/members-view.ts';
 import type { FakeElement } from '../fake-dom.ts';
 import { flush, installFakeDom } from '../fake-dom.ts';
 
-/** Part 24b-6c: the add bar of 管理员与权限 offers the exact permission items, not only presets. */
+/** the add bar of 管理员与权限 offers the exact permission items, not only presets. */
 function mount(t: test.TestContext) {
   const doc = installFakeDom(t);
   const make = () => doc.createElement('div') as unknown as HTMLElement;

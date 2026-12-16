@@ -1,10 +1,10 @@
-// Part 39b (named exception, owner decision 2026-11-18): the deck is now the five themes (each showing ONE question from the character's
+// the deck is now the five themes (each showing ONE question from the character's
 // wording pool, else the plain default) and the relationship card. The tests of the removed behaviour (a shuffled batch of twelve old
 // cards, the free card, the dialogue card, 换一批, the old pair card) are replaced by the tests below; every other test keeps its
 // assertions, with the card ids and the "written / cards on offer" count (n / 5) updated.
-// Part 47 (named exception, owner decision 2026-11-21): the fixed card 「一天」 sits right after the five themes, so the deck lists six cards
+// the fixed card 「一天」 sits right after the five themes, so the deck lists six cards
 // (the card ids gain 'day') and the progress is "n / 6"; "everything answered today" now also needs a part of 一天 answered. Nothing else changed.
-// Part 25a (named exception): the sheet's header is "让{name}更像{name}" (the chat ⋯ menu entry keeps "共创 · …") and the progress is
+// the sheet's header is "让{name}更像{name}" (the chat ⋯ menu entry keeps "共创 · …") and the progress is
 // "written / cards on offer" ("n / 6": a batch of five plus the free card) instead of "已写 n 张" / "写几张都行，不用写完".
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -351,7 +351,7 @@ test('a failed send keeps the draft, explains itself, and a retry of the same co
   await flush();
   assert.equal(seen[2], 'request-2', 'other content is a new request');
 
-  // Part 21f (named exception): the limits are COCREATION_DAILY_LIMIT / COCREATION_IP_LIMIT with new copy and there is no
+  // the limits are COCREATION_DAILY_LIMIT / COCREATION_IP_LIMIT with new copy and there is no
   // invite gate any more (COCREATION_RATE_LIMITED / COCREATION_INVITE_REQUIRED no longer exist).
   fail = new ProviderApiError(429, 'COCREATION_IP_LIMIT');
   f.send().click();
@@ -360,7 +360,7 @@ test('a failed send keeps the draft, explains itself, and a retry of the same co
   fail = new ProviderApiError(429, 'COCREATION_DAILY_LIMIT');
   f.send().click();
   await flush();
-  // Part 21i (named exception): the limit is per card, so a refusal names "some questions" and no longer disables the
+  // the limit is per card, so a refusal names "some questions" and no longer disables the
   // whole sheet; the spent cards are disabled from the usedToday lookup (tested above).
   assert.equal(f.root().querySelector('.cc-notice')!.textContent, '有的问题今天已经回答过了，明天再来吧');
   assert.equal(f.card(id)!.querySelector('textarea')!.value, '改了一点', 'the draft is still there');
@@ -457,7 +457,7 @@ function binding(t: test.TestContext) {
   return { doc, api, cards, header, submitted };
 }
 
-// Part 21f (named exception): 共创 is open to everyone; the old test asserted it disabled for a guest ("受邀后可参与").
+// 共创 is open to everyone; the old test asserted it disabled for a guest ("受邀后可参与").
 test('in the live chat the ⋯ menu offers 共创 to every player', async (t) => {
   for (const access of ['guest'] as const) {
     const f = binding(t);
@@ -472,10 +472,10 @@ test('in the live chat the ⋯ menu offers 共创 to every player', async (t) =>
     const card = f.cards.get('wei-guagua')!;
     card.querySelector('.chat-more')!.click();
     const items = card.querySelectorAll('.chat-menu-item');
-    // Part 25b (named exception): the ⋯ menu also holds 外观 (last); 共创 is still its first and only co-creation entry.
+    // the ⋯ menu also holds 外观 (last); 共创 is still its first and only co-creation entry.
     assert.equal(items.length, 2, `${access}: 共创 and 外观 (no picker without a points account, no account entries)`);
     const item = items[0]!;
-    // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+    // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
     assert.equal(item.querySelector('.chat-menu-title')!.textContent, '一起共创角色', access);
     assert.equal(item.disabled, false, access);
     assert.equal(item.querySelector('.chat-menu-sub')!.textContent, '写下你心中的瓜瓜');
@@ -486,7 +486,7 @@ test('in the live chat the ⋯ menu offers 共创 to every player', async (t) =>
   }
 });
 
-// Part 21i (named exception): the day limit is per card; this replaces the Part 21f test of the single "今天已提交" banner.
+// The day limit is per card.
 test('the sheet disables the cards already answered today and keeps the rest open', async (t) => {
   const asked: string[] = [];
   const f = setup(t, {
@@ -597,7 +597,7 @@ test('ProviderApi.cocreationWordings posts the character and parses all five the
   await assert.rejects(missing.cocreationWordings('jojo'), /PROTOCOL_INVALID/);
 });
 
-// ---- Part 44: one ONLINE wording per theme, a new random pick each time the cards open ----
+// ---- one ONLINE wording per theme, a new random pick each time the cards open ----
 const openWith = (t: test.TestContext, themes: Record<string, string[]>, random: () => number) => {
   const doc = installFakeDom(t);
   resetCocreationDrafts();
@@ -619,7 +619,7 @@ const openWith = (t: test.TestContext, themes: Record<string, string[]>, random:
 const shown = (sheet: { element: unknown }, id: string) =>
   (sheet.element as FakeElement).querySelector(`[data-card="${id}"] .cc-prompt`)?.textContent ?? null;
 
-test('Part 44: a theme shows exactly ONE of its online wordings, and a new pick is made each time the cards open', async (t) => {
+test('a theme shows exactly ONE of its online wordings, and a new pick is made each time the cards open', async (t) => {
   const themes = {
     'theme-know': ['{name}一', '{name}二', '{name}三', '{name}四'],
     'theme-experience': [],
@@ -650,7 +650,7 @@ test('Part 44: a theme shows exactly ONE of its online wordings, and a new pick 
   assert.ok(seen.size >= 3, `a new pick on each open visits the pool (${[...seen]})`);
 });
 
-test('Part 44: a note already written keeps its wording after the wording goes offline, and across opens', async (t) => {
+test('a note already written keeps its wording after the wording goes offline, and across opens', async (t) => {
   let pool: Record<string, string[]> = {
     'theme-know': ['{name}原来的问题'],
     'theme-experience': [],
@@ -695,7 +695,7 @@ test('Part 44: a note already written keeps its wording after the wording goes o
   assert.deepEqual(sent[0], [{ cardId: 'theme-know', text: '写好了', wording: '瓜瓜原来的问题' }]);
 });
 
-test('Part 44: a wording that went offline is not in the pool the sheet gets, so it is never shown; the theme falls back to its default', async (t) => {
+test('a wording that went offline is not in the pool the sheet gets, so it is never shown; the theme falls back to its default', async (t) => {
   const f = openWith(
     t,
     { 'theme-know': [], 'theme-experience': [], 'theme-habit': [], 'theme-catchphrase': [], 'theme-recent': [] },

@@ -21,7 +21,7 @@ const client = (peer?: string): Client => ({ cookie: '', csrf: '', ...(peer ? { 
 const a = (path: string) => `${API}/account${path}`;
 
 /**
- * Part 17g. Real HTTP into workerd SQLite with EVERY switch that touches a purge on (signup bonus, chat review, model
+ * Real HTTP into workerd SQLite with EVERY switch that touches a purge on (signup bonus, chat review, model
  * choice and points, account deletion, guest grace) and every kind of principal the retention sweep handles in one place.
  */
 function setup(t: test.TestContext) {
@@ -142,7 +142,7 @@ async function world(t: test.TestContext) {
   const stateOf = (principalId: string) => f.fixture<World>('/fixture/world/state', { principalId });
   const seed = (principalId: string, code: string) => f.fixture('/fixture/world/seed', { principalId, code });
   const block = (principalId: string, on: boolean) => f.fixture('/fixture/purge-block', { principalId, on });
-  // NAMED EXCEPTION: an old invited player (a guest since migration 126, holding the unlimited entitlement migration 125 backfilled
+  // an old invited player (a guest since migration 126, holding the unlimited entitlement migration 125 backfilled
   // for one with a login) is OLD DATA; the legacy redemption that used to create it no longer runs there.
   const invited = async (actor: Client) =>
     f.fixture('/fixture/cross/legacy', { principalId: await f.boot(actor), login: true });
@@ -153,7 +153,7 @@ async function world(t: test.TestContext) {
   return { f, owner, submit, stateOf, seed, block, invited, make };
 }
 
-// Part 17g, the reproduction the diagnostics asked for. Before the fix the sweep reported
+// Before the fix the sweep reported
 // {phase:'clearDatabase', sub:'web_provider_media_assets', errorName:'Error', messageShape:'WEB_PROVIDER_MEDIA_IMMUTABLE: ...',
 // principalKind:'invite', state:'purging'} for the invited player every ~30 s, forever.
 test('one world with every kind of principal and every feature table: sweep() and finishDeletion() purge them all without a failure', async (t) => {
@@ -247,7 +247,7 @@ test('one world with every kind of principal and every feature table: sweep() an
       .map((r) => [r.step, r.code, r.phase, r.sub, r.principalKind]),
     [
       ['deletion', 'WEB_RETENTION_SCOPE_UNSAFE', 'clearDatabase', 'scope', 'guest'],
-      // Named exception (Part 22x): D is an old invited player, now a guest holding an entitlement (migration 126), so its
+      // D is an old invited player, now a guest holding an entitlement (migration 126), so its
       // blocked deletion reports principalKind 'guest'; the kind 'invite' no longer exists.
       ['deletion', 'WEB_RETENTION_SCOPE_UNSAFE', 'clearDatabase', 'scope', 'guest'],
     ],
@@ -316,7 +316,7 @@ test('a failing purge reports where it broke and never what is in it; it backs o
   // The tail line the production object writes is exactly this JSON.
   assert.ok(Object.keys(report).every((key) => /^[a-zA-Z]+$/.test(key)));
 
-  // Part 66b (named exception; before: a backoff of 1 min, 5 min, 30 min, then every 6 h for ever). A failing DATABASE step fails
+  // A failing DATABASE step fails
   // again with the same data and the same code, so both guests are held as 无法清除 at once: never retried by the alarm (the
   // network step, eraseAudio, keeps the 1 / 5 / 30 min ladder: the 66b test at the end of this file), counted on 系统状态 apart from
   // `failing`, until the owner's 重试清除 or a new code version.
@@ -345,7 +345,7 @@ test('a failing purge reports where it broke and never what is in it; it backs o
   assert.ok(healed.lastSuccessAt !== null);
 });
 
-// Part 17h. A SQLite-backed Durable Object that has used the key-value API also holds workerd's reserved _cf_KV table.
+// A SQLite-backed Durable Object that has used the key-value API also holds workerd's reserved _cf_KV table.
 // Reading it is denied, so before the fix the world audit failed every purge, reporting
 // {phase:'clearDatabase', sub:'audit_source', errorName:'Error', messageShape:'not <tok>: SQLITE_AUTH'} (reproduced here).
 test('17h: with the key-value API in use (alerts key + retention ledger) the purge succeeds, the audit is clean and lastSuccessAt is set', async (t) => {
@@ -394,7 +394,7 @@ test('17h: workerd refuses an application table named _cf_*, so the audit skips 
   assert.match(String(report?.messageShape), /UNEXPECTED_WORLD_DATA|UNRECOGNIZED|SCOPE_UNSAFE/);
 });
 
-// Part 17h, real HTTP. An account that signed up before Part 17b: a login and no bonus row. Past its 7-day window it was
+// Real HTTP. An account that signed up before the signup bonus: a login and no bonus row. Past its 7-day window it was
 // answered TRIAL_EXPIRED (HTTP 410) while the page still showed points; now the first touch grants the bonus once.
 test('17h: a signed-in account with no bonus row, past its trial window, chats and is charged in points (bonus granted once)', async (t) => {
   const { f, stateOf, make } = await world(t);
@@ -413,7 +413,7 @@ test('17h: a signed-in account with no bonus row, past its trial window, chats a
   assert.equal(account.modelChoice.metered, true);
 });
 
-// Part 66b: the purge's NETWORK step (erasing the media objects) can fail and then work, so it keeps the 1 min / 5 min / 30 min
+// the purge's NETWORK step (erasing the media objects) can fail and then work, so it keeps the 1 min / 5 min / 30 min
 // backoff; after its 4th failure in a row the guest is held as 无法清除 (never retried by the alarm, counted on 系统状态) instead of
 // being retried every 6 h for ever. Its database is already cleared: only the erasure is left.
 test('66b: a failing media erasure backs off 1 min, 5 min, 30 min, then is held after the 4th failure; 重试清除 finishes it', async (t) => {

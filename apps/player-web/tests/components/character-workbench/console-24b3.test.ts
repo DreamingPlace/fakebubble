@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -11,7 +11,7 @@ import type { CharacterDetail, CharacterProfile } from '../../../src/services/ch
 import { flush, installFakeDom, type FakeElement } from '../fake-dom.ts';
 
 const css = readFileSync(new URL('../../../src/styles/main.css', import.meta.url), 'utf8');
-/** Everything the console owns: from the first 24b-1 block to the player-only Part 15 block. */
+/** Everything the console owns: from the first 24b-1 block to the player-only block. */
 const consoleCss = css.slice(
   css.indexOf('Part 24b-1: the administrator console'),
   css.indexOf('/* Part 15: player only'),
@@ -94,7 +94,7 @@ function bench(t: test.TestContext, withDraft: boolean) {
   });
   return { root, rail: root, header, workbench };
 }
-// Named exception (Part 24b-6, Workbench4): the rail of sections is ONE section bar of .wb-tab buttons across the top of the card; it has no
+// the rail of sections is ONE section bar of.wb-tab buttons across the top of the card; it has no
 // 删除角色 any more (that is a danger zone at the foot of 发布), 作者设定与样例 is 说话方式 / 经历 / 其余设定, and the title row shows the name
 // alone, the status line and 预演后发布. The assertions below follow those; the behaviours they test (one section at a time, edits survive a
 // visit elsewhere, a dot on the section, 预演后发布 jumps to 发布 and hides there) are unchanged.
@@ -136,7 +136,7 @@ test('24b-3 角色工作台: a saved role gets a bar of sections, 发布 among t
 test('24b-3 角色工作台: switching sections keeps what was typed, a dot marks the section with changes and clears when it is typed back', async (t) => {
   const f = bench(t, false);
   await f.workbench.open('jojo');
-  // Named exception (Part 24f): 版本历史 is one more entry of the bar, after 发布.
+  // 版本历史 is one more entry of the bar, after 发布.
   // 编辑 then 检查与上线 (see above); 说话档案 is still an entry.
   assert.deepEqual(labels(f.rail), [
     '身份与展示',
@@ -193,7 +193,7 @@ test('24b-3 changedSections names the editor sections a draft changes', () => {
   b.presentation.welcomes[0]!.text = '新欢迎';
   b.presentation.color = '#2BA84A';
   assert.deepEqual(changedSections(a, b), ['identity', 'welcome', 'persona']);
-  // Named exception (Part 24b-6): 作者设定与样例 became 说话方式 / 经历 / 其余设定, so there are seven sections, not five.
+  // 作者设定与样例 became 说话方式 / 经历 / 其余设定, so there are seven sections, not five.
   assert.equal(changedSections(null, b).length, 7, 'a role with no published profile changes every section');
 });
 
@@ -239,9 +239,9 @@ test('24b-3 the page frame: the sidebar is sticky and as tall as the window, the
   assert.match(block, /\.admin-sidebar \{[^}]*position: sticky;[^}]*top: 0;[^}]*height: 100dvh;[^}]*overflow-y: auto;/);
   assert.match(block, /html:has\(\.admin-shell\),\s*body:has\(\.admin-shell\) \{[^}]*overflow: visible;/);
   assert.match(block, /--ad-page-max/);
-  // Named exception (Part 24b-4): the one content width is 1680 px (side padding only), not 1160; the token stays, its value moved.
+  // the one content width is 1680 px (side padding only), not 1160; the token stays, its value moved.
   assert.match(consoleCss, /--ad-page-max: 1680px/);
-  // Fields are 40. Named exception (Part 24b-4): buttons have exactly two heights now, 36 and compact 30 (a segment is compact), not 40 / 32.
+  // Fields are 40. buttons have exactly two heights now, 36 and compact 30 (a segment is compact), not 40 / 32.
   assert.match(block, /input:not\([^)]*\),\s*\.account-admin-page\.admin-shell select \{[^}]*height: 40px;/);
   assert.match(block, /\.seg-button \{[^}]*height: 30px;/);
   // Cards share one hairline and one radius.
@@ -252,7 +252,7 @@ test('24b-3 no endless pages: the workbench, the inbox, the permission grid and 
   assert.match(block, /\.wb-card-body > :not\(\[hidden\]\)/);
   assert.match(block, /\.wb-savebar \{[^}]*position: sticky;[^}]*bottom: 0;/);
   assert.match(block, /\.wb-preview \{[^}]*position: sticky;/);
-  // Named exception (Part 24b-6, Inbox3): the inbox is a grid of fixed 176 px cards with the detail under the open row; the page itself
+  // the inbox is a grid of fixed 176 px cards with the detail under the open row; the page itself
   // scrolls (the next page is read at the window's end), so the old inner scrollers and the 4-column row grid are replaced by these.
   assert.match(consoleCss, /\.cc-row \{[^}]*height: 176px;/);
   assert.match(consoleCss, /\.cc-list \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
@@ -282,23 +282,23 @@ test('24b-3 the roles are one row of pills: colour dot, full name, one compact s
     { characterId: 'jojo', displayName: 'JOJO', publishedVersion: 2, draftRevision: 1 },
     { characterId: 'new-one', displayName: '新角色', publishedVersion: null, draftRevision: null },
   ]);
-  // Part 59 (named exception): the rail lists live characters by default; 「显示未上线」 shows the rest, so this test turns it on.
+  // the rail lists live characters by default; 「显示未上线」 shows the rest, so this test turns it on.
   host.querySelector('.admin-pick-toggle')!.click();
   const rows = host.querySelectorAll('.admin-pick-row');
   assert.equal(rows.length, 2, 'every role is one pill');
   assert.match(rows[0]!.textContent, /JOJO/);
-  // Named exception (Part 24b-6, round 2): the rail row has the name and ONE mark; no version and no "草稿" word in it (a draft is a dot).
+  // the rail row has the name and ONE mark; no version and no "草稿" word in it (a draft is a dot).
   assert.doesNotMatch(rows[0]!.textContent, /v2|草稿|正式/, 'one mark, no version');
   assert.equal(
     rows[0]!.querySelectorAll('.admin-pick-mark').length + rows[0]!.querySelectorAll('.cocreation-badge').length,
     1,
   );
-  // Named exception (Part 24b-6, round 2): the circle carries its initial in white, so a tint too light for 4.5:1 is darkened a step
+  // the circle carries its initial in white, so a tint too light for 4.5:1 is darkened a step
   // (same hue): #E8561E becomes #c4491a. Colours that already read keep their value.
   assert.equal(rows[0]!.querySelector('.admin-pick-dot')!.style.getPropertyValue('--dot'), '#c4491a');
   assert.equal(rows[0]!.querySelector('.admin-pick-dot')!.textContent, 'J');
   assert.equal(rows[0]!.querySelector('.cocreation-badge')!.textContent, '2');
-  // Named exception (Part 24b-6): the rail says 未上线 for a role that was never published (Workbench4).
+  // the rail says 未上线 for a role that was never published (Workbench4).
   assert.match(rows[1]!.textContent, /未上线/);
 });
 
@@ -318,7 +318,7 @@ test('24b-3 an issue of the cast is read with names, not ids, and grouped by cha
 
 test('24b-3 hard rules in CSS: no ellipsis, chips never wrap, two columns with 预演 at 420 px that goes under below ~1360 px', () => {
   assert.match(block, /\.admin-shell \* \{\s*text-overflow: clip;/);
-  // Named exception (Part 24b-6, round 3): the owner asked for a middle ellipsis on invite codes only (the whole code stays in the page and
+  // the owner asked for a middle ellipsis on invite codes only (the whole code stays in the page and
   // is what 复制 copies); that one rule, `.tc-head`, is the only ellipsis allowed.
   assert.doesNotMatch(block.replace(/\.tiers-code-text \.tc-head \{[^}]*\}/, ''), /text-overflow: ellipsis/);
   assert.doesNotMatch(block, /line-clamp|-webkit-box/);

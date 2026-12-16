@@ -7,7 +7,7 @@ import {
   type WebProviderBootstrap,
 } from '../../../../../packages/contracts/web-provider.ts';
 
-/** Part 22a: a signed-in player's code adds an entitlement; a guest's code is refused and stays unused. */
+/** a signed-in player's code adds an entitlement; a guest's code is refused and stays unused. */
 function fixture(redeem: () => Promise<unknown>, bootstrap?: () => Promise<WebProviderBootstrap>) {
   const view = syntheticProviderBootstrap();
   const installed: unknown[] = [];
@@ -65,7 +65,7 @@ test('22a a lost response is still uncertain and never resent', async () => {
   assert.equal(f.redeems.length, 1);
 });
 
-/** Part 22x: the assertions of the removed legacy-invite controller test that still apply to the entitlement path. */
+/** the assertions of the removed legacy-invite controller test that still apply to the entitlement path. */
 const answer = async () => ({ entitlement: { kind: 'unlimited', expiresAt: null }, duplicate: false });
 
 test('22x an accepted redemption cannot be redeemed again', async () => {

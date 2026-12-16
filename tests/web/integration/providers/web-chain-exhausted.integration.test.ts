@@ -5,7 +5,7 @@ import { ensureBalance, reconcilePoints } from '../../../../apps/server/admissio
 import { draftArgs, modelFixture, wire, type FetchCall } from '../../fixtures/model-choice.ts';
 
 /**
- * Part 21d: when every model of a stage's chain failed definitely-not-billed the operation ends as failed AT ONCE (quota
+ * when every model of a stage's chain failed definitely-not-billed the operation ends as failed AT ONCE (quota
  * released, points refunded by reconcile) instead of at its 5 minute deadline; a 429 on the LAST model gets the same 2/4/8 s
  * backoff as DeepSeek before that. UNKNOWN is untouched (see web-model-routing).
  */

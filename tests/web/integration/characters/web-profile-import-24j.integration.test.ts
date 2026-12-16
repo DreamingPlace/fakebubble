@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { TestContext } from 'node:test';
@@ -170,7 +170,7 @@ test('a fully filled synthetic file: every value lands in its listed field or th
   assert.equal(profile.template.birthDate, '2000-11-02');
   assert.equal('seed' in profile.template, false, '否 = absent');
   assert.equal(d.profileMeta.code, 'SYZ');
-  // ---- 欢迎内容 (Part 24k-2, named exception: this used to be "line 1 only"; now EVERY line imports, with even weights)
+  // ---- 欢迎内容 (EVERY line imports, with even weights)
   assert.equal(profile.presentation.welcomes[0]!.text, '来了。先坐，水刚烧好。');
   assert.equal(profile.presentation.welcomes.length, 2);
   assert.ok(profile.presentation.welcomes[1]!.text.includes('今天书店人少'), 'line 2 is stored too');
@@ -253,7 +253,7 @@ test('a fully filled synthetic file: every value lands in its listed field or th
     'publicDescription',
     'welcomes',
   ]);
-  // ---- checklist (Part 24k-2, named exception: the second welcome line is a line now, no longer a checklist item)
+  // ---- checklist (the second welcome line is a line, not a checklist item)
   assert.deepEqual(d.profileMeta.checklist, [
     { key: 'avatar:syz-main.png', text: '头像 syz-main.png 待 25e 上传', state: 'open' },
   ]);
@@ -291,7 +291,7 @@ test('a fully filled synthetic file: every value lands in its listed field or th
   );
   assert.deepEqual(syz.speech, { catchphrases: [], samples: [], avoid: [] });
   assert.deepEqual(cast.ratings, {}, 'ratings are never written');
-  // Part 24m (named): each relation pair is now one group (two pairs here); no people are made.
+  // each relation pair is now one group (two pairs here); no people are made.
   assert.deepEqual([cast.people.length, cast.groups.length], [0, 2]);
   const lqyId = idOf(f, 'LQY');
   const direction = cast.directions.find((x) => x.from === idOf(f, 'SYZ') && x.to === lqyId)!;
@@ -308,7 +308,7 @@ test('a fully filled synthetic file: every value lands in its listed field or th
     xj.addresses.map((a) => a.text),
     ['小羊/XX'],
   );
-  // Part 24m (named, replaces the 24j assertions of one story and one meme per pair): the pair is ONE GROUP of exactly its two
+  // the pair is ONE GROUP of exactly its two
   // members, named by the CP名; the shared history is that group's story; no story of the cast and no meme is made.
   assert.equal(cast.stories.length, 0);
   assert.deepEqual(cast.memes, []);
@@ -615,7 +615,7 @@ test('the cast merge leaves an unrelated character, its directions, stories and 
       d.people,
       d.ratings,
       d.characters.find((c) => c.characterId === y),
-      // Part 24m (named): the pair of the new file becomes a group of its own; every other group is untouched.
+      // the pair of the new file becomes a group of its own; every other group is untouched.
       d.groups.filter(
         (g) => !g.members.includes(d.characters.find((c) => c.identity.names[0]?.text === '新来')?.characterId ?? ''),
       ),
@@ -638,13 +638,13 @@ test('the cast merge leaves an unrelated character, its directions, stories and 
   assert.equal(after.characters.length, 3);
   assert.equal(after.directions.length, 2);
   assert.equal(after.directions[1]!.to, x, 'the code resolved to a character already in the cast');
-  // Part 24m (named): the new pair is a group, not a story or a meme; the old 旧事 and 老梗 stay as they were.
+  // the new pair is a group, not a story or a meme; the old 旧事 and 老梗 stay as they were.
   assert.equal(after.stories.length, 1);
   assert.equal(after.memes.length, 1);
   assert.equal(after.groups.length, 1);
 });
 
-// Part 24l (named exception): the over-limit alias is now 26 units (the cap is 25, was 16).
+// the over-limit alias is now 26 units (the cap is 25).
 test('errors are located and nothing is written: duplicate codes, a bad date, two （主）, an over-limit item, a missing field', (t) => {
   const f = fixture(t);
   const ok = (code: string, extra: Record<string, string> = {}) =>
@@ -810,7 +810,7 @@ test('an existing live character: the import makes a draft revision on the live 
   assert.equal(d.draft!.profile.template.version, 2);
   assert.equal(d.published!.version, 1, 'the live version is untouched');
   assert.deepEqual(f.store.all('SELECT * FROM web_character_catalog ORDER BY position'), catalogBefore);
-  // Part 24k-2 (named exception): the welcome has no version any more; an import that gives none leaves the single line as it was.
+  // the welcome has no version any more; an import that gives none leaves the single line as it was.
   assert.deepEqual(
     d.draft!.profile.presentation.welcomes.map((line) => line.weight),
     [100],
@@ -856,7 +856,7 @@ test('the checklist stays until dismissed; a re-import with the item resolved re
   });
   run(f, files(['chk.md', text]));
   const id = idOf(f, 'CHK');
-  // Part 24k-2 (named exception): the import no longer makes a 「欢迎词 第 2 条 等 24k」 item; a character imported BEFORE 24k-2 still has
+  // the import no longer makes a 「欢迎词 第 2 条 等 24k」 item; a character imported BEFORE 24k-2 still has
   // one stored, and the re-import below resolves it. That old item is put back by hand here, as the earlier import would have left it.
   assert.equal(f.characters.detail(f.ownerAuth, id).profileMeta.checklist.length, 1);
   f.store.run(
@@ -878,7 +878,7 @@ test('the checklist stays until dismissed; a re-import with the item resolved re
     ],
   );
   refused(() => f.characters.profileChecklistDismiss(f.ownerAuth, id, { key: 'nope' }), 'NOT_FOUND');
-  // Part 24k-2: a re-import of the same file resolves the old welcome item (the item is dropped whether it was open or dismissed);
+  // a re-import of the same file resolves the old welcome item (the item is dropped whether it was open or dismissed);
   // the avatar item, which the file still asks for, stays as it was.
   const q = preview(f, files(['chk.md', text]));
   apply(f, files(['chk.md', text]), q.basis);
@@ -951,8 +951,6 @@ test("the import writes through the draft path only: the draft passes the workbe
   assert.equal(again.revision, draft.revision);
   assert.equal(canonicalCastJson(readDraft(f.store).doc).length > 0, true);
 });
-
-// ---- Part 24l addenda ------------------------------------------------------------------------------------------------------
 
 test('24l a 133-character 一句话描述 imports whole into the public description, the card keeps its one-liner, and the checklist says so', (t) => {
   const f = fixture(t);
@@ -1029,7 +1027,7 @@ test('24l a 273-character shared history imports whole as the story summary; one
   const { p } = run(f, files(['syz.md', example()], ['lqy.md', mine]));
   assert.deepEqual(p.problems, []);
   const doc = readDraft(f.store).doc;
-  // Part 24m (named): the pair's shared history is the story of the pair's group.
+  // the pair's shared history is the story of the pair's group.
   const story = doc.groups.flatMap((g) => g.stories).find((s) => s.summary.includes('一起'))!;
   assert.equal(story.summary, history, 'whole, as the summary');
   const lqy = card(f, idOf(f, 'LQY'));
@@ -1047,7 +1045,7 @@ test('24l a 273-character shared history imports whole as the story summary; one
   assert.deepEqual(seen.doNotCall?.items.sort(), ['小野', '野猴']);
 });
 
-// ---- Part 24m: each relation pair is a group ---------------------------------------------------------------------------------
+// ---- each relation pair is a group ---------------------------------------------------------------------------------
 test('24m a relation pair is one group: named by the CP名 or 「A与B」, its story is the shared history, re-import finds the same group by its exact pair', (t) => {
   const f = fixture(t);
   const a = (cp: string, shared: string) =>

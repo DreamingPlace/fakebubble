@@ -137,7 +137,7 @@ test('注册: email → code → password + nickname, one step at a time, with t
     args: [{ challengeId: 'challenge-1', code: '123456' }],
   });
   // Password and nickname are checked before they are sent.
-  // Part 21i (named exception): signup asks for the password twice; the repeat is filled in here and the rest is unchanged.
+  // signup asks for the password twice; the repeat is filled in here and the rest is unchanged.
   s.input('password').value = 'short';
   s.input('password-again').value = 'short';
   s.input('nickname').value = '阿泡';
@@ -262,7 +262,7 @@ test('登录: generic failure line, wait line, and the guest-chats notice only w
   mode = 'limited';
   plain.submit();
   await flush();
-  // Part 21i (named exception): the login sheet has its own wait line instead of the general "请 N 分钟后再试".
+  // the login sheet has its own wait line instead of the general "请 N 分钟后再试".
   assert.equal(plain.status(), '尝试次数太多，请稍后再试');
   mode = 'ok';
   const typed = plain.input('password');
@@ -616,7 +616,7 @@ function chat(
     kind: 'guest';
     account?: AccountInfo | 'throws' | 'missing';
     chats?: boolean;
-    /** Part 13b: replies the guest has left (default: whatever the fixture says). */
+    /** replies the guest has left (default: whatever the fixture says). */
     remaining?: number;
   } = {
     kind: 'guest',
@@ -713,16 +713,16 @@ function chat(
     },
   };
 }
-// Part 25b (named exception): the chat's ⋯ menu gains 外观 (the chat's background colour and the player's avatar frame; the owner asked
+// the chat's ⋯ menu gains 外观 (the chat's background colour and the player's avatar frame; the owner asked
 // for them in this menu), always last. The lists below that named 共创 (and 切换回复模型) now end with 外观; nothing else in the menu changed.
 const titles = (items: FakeElement[]) => items.map((item) => item.querySelector('.chat-menu-title')!.textContent);
 
-// Part 21f (named exception): the chat's ⋯ menu holds only 切换回复模型 (for a player who can choose one) and 共创. A guest's
+// the chat's ⋯ menu holds only 切换回复模型 (for a player who can choose one) and 共创. A guest's
 // 登录 / 注册 are the top bar's buttons (their sheets are checked there); this test keeps its assertions about what they open.
 test('chat ⋯ menu: a guest sees 共创 only; 登录 / 注册 are in the top bar (注册 says 暂未开放 while closed)', async (t) => {
   const f = chat(t, { kind: 'guest' });
   await f.attach();
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.deepEqual(titles(f.menu()), ['一起共创角色', '外观']);
   const [login, signup] = topBar(f);
   assert.deepEqual(labelsOf([login!, signup!]), ['登录', '注册']);
@@ -733,9 +733,9 @@ test('chat ⋯ menu: a guest sees 共创 only; 登录 / 注册 are in the top ba
   assert.equal(f.doc.body.querySelector('.acct-sheet')!.querySelector('.acct-closed')!.textContent, '注册暂未开放');
 });
 
-// Part 21f (named exception): the account entries left the chat's ⋯ menu; the same four actions are now run from the top
+// the account entries left the chat's ⋯ menu; the same four actions are now run from the top
 // account menu (the nickname button), with the same assertions as before.
-// Part 22a (named exception): the dropdown is replaced by 我的信息. The nickname button opens it directly, and the same four
+// the dropdown is replaced by 我的信息. The nickname button opens it directly, and the same four
 // actions are run from it: change the nickname (in place), 修改密码, 退出其他设备, 退出登录. The chat menu still has none.
 test('top account menu for a signed-in login: 我的昵称 / 修改密码 / 退出其他设备 / 退出登录, and they do what they say; the chat menu has none', async (t) => {
   const account: AccountInfo = {
@@ -749,7 +749,7 @@ test('top account menu for a signed-in login: 我的昵称 / 修改密码 / 退�
   };
   const f = chat(t, { kind: 'guest', account });
   await f.attach();
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.deepEqual(titles(f.menu()), ['一起共创角色', '外观'], 'the chat menu: 共创 and 外观 only');
   const nick = topBar(f)[0]!;
   nick.click();
@@ -778,7 +778,7 @@ test('top account menu for a signed-in login: 我的昵称 / 修改密码 / 退�
   assert.deepEqual(f.reloads, ['reload']);
 });
 
-// Part 22a (named exception): 邀请码 is no top-bar button; 输入邀请码 is a row of 我的信息. A guest sees it there next to 注册 / 登录
+// 邀请码 is no top-bar button; 输入邀请码 is a row of 我的信息. A guest sees it there next to 注册 / 登录
 // and the line 注册后即可使用邀请码 (the invite box refuses a guest's code without sending it: see the controller test).
 test('chat: with signup open, 邀请码 sends a guest without a login to 注册 first and comes back to the invite box after', async (t) => {
   const f = chat(t, { kind: 'guest', account: { signupEnabled: true, signedIn: false } });
@@ -805,7 +805,7 @@ test('chat: with signup closed (or unknown), 邀请码 opens the invite box exac
     // The invite box is built from HTML, which this in-memory DOM refuses: reaching that refusal proves the old path ran.
     assert.throws(() => press(f, '输入邀请码'), /parse HTML/, String(account));
     assert.equal(f.doc.body.querySelector('.acct-sheet'), null, String(account));
-    // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+    // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
     assert.deepEqual(titles(f.menu()), ['一起共创角色', '外观'], String(account));
   }
 });
@@ -813,7 +813,7 @@ test('chat: with signup closed (or unknown), 邀请码 opens the invite box exac
 test('chat: the login switch warns about a guest with chats; no chats, no warning', async (t) => {
   const withChats = chat(t, { kind: 'guest', chats: true });
   await withChats.attach();
-  topBar(withChats)[0]!.click(); // 登录 (a top bar button since Part 21f)
+  topBar(withChats)[0]!.click(); // 登录 (a top bar button)
   assert.equal(withChats.doc.body.querySelector('.acct-notice strong')!.textContent, '当前访客的聊天不会合并');
   const empty = chat(t, { kind: 'guest' });
   await empty.attach();
@@ -821,10 +821,10 @@ test('chat: the login switch warns about a guest with chats; no chats, no warnin
   assert.equal(empty.doc.body.querySelector('.acct-notice'), null);
 });
 
-// ---- Part 13b: account entries in the top bar ---------------------------------------------------------------------
+// ---- account entries in the top bar ---------------------------------------------------------------------
 const topBar = (f: ReturnType<typeof chat>) => [
-  // Part 15 named exception: these legacy assertions cover desktop; mobile has its own test below.
-  // Part 65 named exception: the 世界背景 button (.head-world) joined the top bar; these assertions are about the account buttons, so the
+  // these legacy assertions cover desktop; mobile has its own test below.
+  // the 世界背景 button (.head-world) joined the top bar; these assertions are about the account buttons, so the
   // helper leaves it out (its own test is below). No assertion was weakened or removed.
   ...f.header
     .querySelectorAll('.head-actions button')
@@ -832,7 +832,7 @@ const topBar = (f: ReturnType<typeof chat>) => [
   ...f.header.querySelectorAll('.invite-entry'),
 ];
 const labelsOf = (nodes: FakeElement[]) => nodes.map((node) => node.textContent);
-// Part 22a: 我的信息, the page behind the top bar's nickname / 我的信息 button.
+// 我的信息, the page behind the top bar's nickname / 我的信息 button.
 const infoSheet = (f: ReturnType<typeof chat>) => f.doc.body.querySelector('.mi-sheet')!;
 const infoButtons = (f: ReturnType<typeof chat>) => infoSheet(f).querySelectorAll('button');
 const press = (f: ReturnType<typeof chat>, label: string) => {
@@ -850,9 +850,9 @@ const signedIn: AccountInfo = {
   nickname: '阿泡',
 };
 
-// Part 21i (named exception, three tests below): a guest's top bar now always carries 更多, which holds 消费记录 (the guest's trial
+// a guest's top bar now always carries 更多, which holds 消费记录 (the guest's trial
 // replies); the expected labels gain '更多' and nothing else changes.
-// Part 22a (named exception, same three tests): 更多 became 我的信息 and 邀请码 moved inside it, so the guest's labels are
+// 更多 became 我的信息 and 邀请码 moved inside it, so the guest's labels are
 // 登录 / 注册 / 我的信息; nothing else changes.
 test("top bar: a guest finds 登录 and 注册 next to 邀请码, not only inside a chat card's ⋯ menu", async (t) => {
   const f = chat(t, { kind: 'guest', account: { signupEnabled: true, signedIn: false }, remaining: 3 });
@@ -867,7 +867,7 @@ test("top bar: a guest finds 登录 and 注册 next to 邀请码, not only insid
   topBar(f)[1]!.click();
   assert.equal(f.doc.body.querySelector('.acct-sheet')!.querySelector('.acct-title')!.textContent, '注册');
   // The ⋯ menu no longer repeats them.
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.deepEqual(titles(f.menu()), ['一起共创角色', '外观']);
 });
 
@@ -906,7 +906,7 @@ test('top bar: the trial used up shows ONE short line saying what to do next, an
   assert.equal(left.header.querySelector('.head-hint'), null);
 });
 
-// Part 22a (named exception): the nickname button opens 我的信息 directly (no dropdown); the four actions are rows of that page.
+// the nickname button opens 我的信息 directly (no dropdown); the four actions are rows of that page.
 test('top bar: a signed-in player sees their nickname, which opens the account menu; 登录 / 注册 are gone', async (t) => {
   const f = chat(t, { kind: 'guest', account: signedIn, remaining: 2 });
   await f.attach();
@@ -933,8 +933,8 @@ test('top bar: a signed-in player sees their nickname, which opens the account m
   await flush();
   assert.ok(f.calls.includes('logout'));
   assert.deepEqual(f.reloads, ['reload']);
-  // The chat cards' ⋯ menu no longer carries them (Part 21f).
-  // Named exception (Part 24c): the chat ⋯ menu's co-creation entry reads 一起共创角色 (was 共创 · 让{name}更像{name}), the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑. Only the words changed; no assertion was weakened.
+  // The chat cards' ⋯ menu no longer carries them.
+  // the chat ⋯ menu's co-creation entry reads 一起共创角色, the first-time hint reads 给{name}换个大脑？或者来说说你心中的{name}～ for everyone, and the model sheet is titled 当前大脑.
   assert.deepEqual(titles(f.menu()), ['一起共创角色', '外观']);
   // A login without a nickname yet is still reachable.
   const bare = chat(t, { kind: 'guest', account: { ...signedIn, nickname: null }, remaining: 2 });
@@ -954,9 +954,9 @@ test('mobile top bar: one account entry opens the existing login sheet with a si
   assert.ok(sheet.textContent.includes('没有账号？注册'));
 });
 
-// ---- Part 21i: login errors, signup confirmation, password toggles, no small print in the account menu ---------------------
+// ---- login errors, signup confirmation, password toggles, no small print in the account menu ---------------------
 
-test('Part 21i login: each failure has its own line, an unregistered email offers the signup link, and a retry works', async (t) => {
+test('login: each failure has its own line, an unregistered email offers the signup link, and a retry works', async (t) => {
   let failure: unknown = new ProviderApiError(401, 'PLAYER_EMAIL_NOT_REGISTERED');
   const f = fakeApi({
     login: () => {
@@ -1001,7 +1001,7 @@ test('Part 21i login: each failure has its own line, an unregistered email offer
   s.c.advance(0);
 });
 
-test('Part 21i signup: two password fields; submit is disabled and 两次输入的密码不一致 shows until they match', async (t) => {
+test('signup: two password fields; submit is disabled and 两次输入的密码不一致 shows until they match', async (t) => {
   const s = open(t, 'signup');
   s.input('email').value = 'p@example.com';
   s.submit();
@@ -1067,7 +1067,7 @@ test('Part 21i signup: two password fields; submit is disabled and 两次输入�
   assert.equal(reset.root.querySelector('input[name="password-again"]'), null);
 });
 
-test('Part 21i: every player password field has a 显示/隐藏 toggle with aria-pressed and aria-controls', async (t) => {
+test('every player password field has a 显示/隐藏 toggle with aria-pressed and aria-controls', async (t) => {
   const check = (root: FakeElement, expected: string[]) => {
     const inputs = root.querySelectorAll('input[type="password"]');
     assert.deepEqual(
@@ -1115,9 +1115,9 @@ test('Part 21i: every player password field has a 显示/隐藏 toggle with aria
   }
 });
 
-// Part 22a (named exception): the dropdown this test guarded is replaced by 我的信息. The rule it enforced - labels and values only,
+// the dropdown this test guarded is replaced by 我的信息. The rule it enforced - labels and values only,
 // no small-print helper lines - is asserted against the new page, for a signed-in player and for a guest.
-test('Part 21i: the top-bar account dropdown has item labels only, no secondary line', async (t) => {
+test('the top-bar account dropdown has item labels only, no secondary line', async (t) => {
   const account: AccountInfo = {
     signupEnabled: true,
     signedIn: true,
@@ -1152,7 +1152,7 @@ test('Part 21i: the top-bar account dropdown has item labels only, no secondary 
   assert.equal(guest.menu()[0]!.querySelectorAll('.chat-menu-sub').length, 1);
 });
 
-// Part 65: the 世界背景 button sits in the top bar before the account button, for a guest and for a signed-in player.
+// the 世界背景 button sits in the top bar before the account button, for a guest and for a signed-in player.
 test('top bar: a 世界背景 button is there for a guest and for a signed-in player, before the account button', async (t) => {
   for (const options of [
     { kind: 'guest' as const, account: { signupEnabled: true, signedIn: false } },

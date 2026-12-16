@@ -35,7 +35,7 @@ import { FREEZE_NOW, schema128, seedFreezeScenario } from '../../fixtures/cast-f
 import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-schema.ts';
 
 /**
- * Part 37c-1b: the re-curated dictionary, the editable library and the 待审 queue. Server side, against a real (in-memory) business
+ * the re-curated dictionary, the editable library and the 待审 queue. Server side, against a real (in-memory) business
  * store: the runtime step, the owner's writes, matching in replies and in 多轮预演, the upload, the queue, the export round trip.
  */
 registerSqlTextLoader();
@@ -136,7 +136,7 @@ test('re-curation: every entry has a category, 572 are kept (ON unless an everyd
     不雅: 12,
     非日常: 118,
   });
-  // ships ON = kept and not an everyday word; the 72 everyday words of Part 37c-1 still ship OFF
+  // ships ON = kept and not an everyday word; the 72 everyday words still ship OFF
   assert.equal(MEME_ENTRIES.filter((e) => !e.defaultOff).length, 546);
   assert.equal(MEME_ENTRIES.filter((e) => e.everyday).length, 72);
   assert.ok(MEME_ENTRIES.filter((e) => e.everyday).every((e) => e.defaultOff));
@@ -234,7 +234,7 @@ test('the library tables are a digest-checked runtime step: idempotent, a foreig
   assert.throws(() => installMemeLibrary(foreign), { code: 'WEB_MEMELIB_SCHEMA_MISMATCH' });
   f.store.run('UPDATE web_memelib_schema SET sha256=?', 'f'.repeat(64));
   assert.throws(() => installMemeLibrary(f.store), { code: 'WEB_MEMELIB_SCHEMA_MISMATCH' });
-  // the Part 37c-1 table is untouched by this step (its own STOP code is unchanged)
+  // the table is untouched by this step (its own STOP code is unchanged)
   const other = schema128();
   t.after(() => other.close());
   other.run('CREATE TABLE web_meme_other(x INTEGER)');
@@ -1004,8 +1004,8 @@ test('export: category, source, on/off and deleted columns; uploading the export
 
 // ---- 9. the pins -----------------------------------------------------------------------------------------------------------------------------
 
-test("the pins: 旧, 新, 新+档案 and 新+档案+梗 are exactly main's (Part 58 included); this Part moves none of them", () => {
-  // 新 as main pins it after Part 58; the two combined pins are COMPUTED from the pinned parts (profile and memes words), never copied.
+test("the pins: 旧, 新, 新+档案 and 新+档案+梗 are exactly main's; this moves none of them", () => {
+  // 新 as main pins it; the two combined pins are COMPUTED from the pinned parts (profile and memes words), never copied.
   const PROTOCOL = '3b5c190d0233d0eeb208cb26d593a4f1fd0f15ad16a8a58d384643a4e93d9f03';
   const NEW_PROMPT = '6cb2cf4724c335db073cf156eeacddfbfcce0fa5622e46e44a2cd6eb6cf1b20f';
   const combined = (parts: string[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');

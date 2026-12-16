@@ -13,7 +13,7 @@ type Namespace = {
   get(id: unknown): WebBudgetStatusRPC & WebBudgetTopUpRPC;
 };
 
-// Part 22b: the all-switches real-HTTP fixture with the console's system pages wired to the REAL budget Worker object
+// the all-switches real-HTTP fixture with the console's system pages wired to the REAL budget Worker object
 // (PreviewBudgetFixture is a WebBudgetObject holding two capped USD 3 grants) and the same price renewal the operator runs.
 // /fixture/system/* routes set the facts only a real clock or deployment would: spend, UNKNOWN calls, an expiring price. They never ship.
 export class WebSystemFixture extends WebCrossPathFixture {
@@ -42,7 +42,7 @@ export class WebSystemFixture extends WebCrossPathFixture {
         alertMailBindingPresent: false,
         alertRecipientSet: false,
       }),
-      // Part 24b-1: the owner alerts are on at the production default, so 消耗表 has a line to draw.
+      // the owner alerts are on at the production default, so 消耗表 has a line to draw.
       alertDailySpendMicros: () => 5_000_000,
       // This fixture authority applies the R2 list (a media bucket is bound).
       migrations: () => ({ active: 'r2', ...expectedWebMigrations() }),
@@ -122,7 +122,7 @@ export class WebSystemFixture extends WebCrossPathFixture {
       });
     }
     if (path === '/fixture/system/unknown-held') {
-      // Part 54: the rows a lost response leaves for ONE call: UNKNOWN again, its hold put back (it was released when it settled).
+      // the rows a lost response leaves for ONE call: UNKNOWN again, its hold put back (it was released when it settled).
       const row = store.get<{
         operation_id: string;
         phase: string;

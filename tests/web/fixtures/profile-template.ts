@@ -1,5 +1,5 @@
 /**
- * Part 24j: synthetic character template files (docs/CHARACTER_TEMPLATE.md) for tests and the screenshot script. Every field of the
+ * synthetic character template files (docs/CHARACTER_TEMPLATE.md) for tests and the screenshot script. Every field of the
  * contract is present; `values` overrides a field by its exact name (a relation block by `relations`). Nothing here is real data.
  */
 const SECTIONS: [number, string, string[]][] = [

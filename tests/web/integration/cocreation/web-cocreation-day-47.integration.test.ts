@@ -1,4 +1,4 @@
-// Part 47: the fixed card 「一天」 on the server: parts stored as ordinary text answers (no schema change), idempotent hand-over, the
+// the fixed card 「一天」 on the server: parts stored as ordinary text answers (no schema change), idempotent hand-over, the
 // daily rule is one for the whole card, points count it once, and an adoption only marks the answer (nothing is published).
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -20,7 +20,7 @@ const code = (work: () => unknown) => {
 };
 const midnight = Math.floor(T0 / DAY) * DAY;
 
-/** Part 24c fixture: schema 131 with the real points machinery, three live characters and a WebCocreation over it. */
+/** fixture: schema 131 with the real points machinery, three live characters and a WebCocreation over it. */
 function setup(t: test.TestContext) {
   const f = tiersFixture(t, { stats: true, extras: true, cocreation: true });
   f.setNow(midnight + 3_600_000);

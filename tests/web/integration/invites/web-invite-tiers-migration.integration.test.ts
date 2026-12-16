@@ -126,11 +126,11 @@ test('125 is its own step after 124, creates the tables once and is not repeatab
 
 test('125 is the same SQL on both authorities, followed by 126, and 100-124 are unchanged', () => {
   const { inline, r2 } = expectedWebMigrations();
-  // Named exception (Part 22a2, migration 127): the ledger has 52 steps and 127 is the newest, so step counts, positions counted from the end of the ledger and expected versions moved by one again. No assertion was weakened.
-  // Named exception (Part 22c, migration 128): the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 24a, migration 129): the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
+  // Migration 127: the ledger has 52 steps and 127 is the newest, so step counts, positions counted from the end of the ledger and expected versions moved by one again.
+  // Migration 128: the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 129: the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 130: the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 131: the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
   assert.equal(inline.length, 56);
   assert.equal(r2.length, 56);
   assert.equal(inline.at(-6)!.version, 126);
@@ -138,10 +138,10 @@ test('125 is the same SQL on both authorities, followed by 126, and 100-124 are 
   assert.equal(inline.at(-7)!.sha256, sha(sql125()));
   assert.deepEqual(r2.at(-7), inline.at(-7));
   // Never edit steps 1-125: the earlier steps are byte-identical to main's.
-  // Named exception (Part 22c, migration 128): the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 24a, migration 129): the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
+  // Migration 128: the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 129: the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 130: the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 131: the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
   assert.equal(inline.at(-8)!.version, 124);
   assert.equal(inline.at(-8)!.sha256, '5754ab5882783ac356527db8904fd2a4661c6b9ff98ee796a49a438ec1301d17');
   assert.equal(inline.at(-9)!.sha256.startsWith('432c1237'), true);
@@ -230,11 +230,11 @@ test('125 backfill: entitlements only for invited principals with a login and an
   );
 
   // The effective tier after the migration: the entitled pair is unlimited, the lapsed ones are registered, the rest unchanged.
-  // Named exception (Part 22x, migration 126): the effective tier is derived without the legacy kind, so the tiers are read
+  // Migration 126: the effective tier is derived without the legacy kind, so the tiers are read
   // after 126 normalizes the invite principals; 125's own assertions above (kind and retention unchanged) ran before it.
   migrateWebProviderLegacyInvites(store);
   const tier = (id: string) => effectiveTier(store, id, NOW)!.kind;
-  // Part 22a follow-up: the backfilled entitlement decides (not the grant): unlimited, until it ends.
+  // the backfilled entitlement decides (not the grant): unlimited, until it ends.
   assert.equal(tier(shapes['invited, login, active grant (no expiry)']), 'unlimited');
   assert.equal(tier(shapes['invited, login, lapsed grant (expired)']), 'registered');
   assert.equal(tier(shapes['invited, NO login, lapsed grant']), 'guest');

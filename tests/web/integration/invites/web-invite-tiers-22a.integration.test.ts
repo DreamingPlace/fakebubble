@@ -321,7 +321,7 @@ test('22a JS and SQL agree on the tier of every shape, and on content liveness (
         return p;
       },
     },
-    // Named exception (Part 22x): the 'legacy invite active' shape is gone with the kind; migration 126 makes it a guest (see
+    // the 'legacy invite active' shape is gone with the kind; migration 126 makes it a guest (see
     // web-legacy-invites-126.integration.test.ts, which asserts the JS/SQL agreement for it).
   ];
   const clock = { now: f.clock };

@@ -5,7 +5,7 @@ import { Miniflare } from 'miniflare';
 import { testModules } from '../../../cloudflare/modules.ts';
 import { SITEVERIFY_URL } from '../../../../apps/server/identity/web-turnstile.ts';
 
-// Part 17e: workerd rejects fetch(..., { redirect: 'error' }) before dispatch, which turned every production guest
+// workerd rejects fetch(..., { redirect: 'error' }) before dispatch, which turned every production guest
 // creation into TURNSTILE_UNAVAILABLE. Fake verifiers never reach fetch, so this executes the real call in workerd.
 test('the real siteverify fetch runs in workerd and fails closed on non-200 answers', async (t) => {
   const seen: string[] = [];

@@ -55,7 +55,7 @@ test('cloud retention erases guest SQL/R2 content, preserves bills/IP quota, fix
     const op = await admit(f, actor);
     await f.call('/run', op);
   }
-  // Named exception (Part 22x): the protected player is a signed-up one holding an entitlement (the legacy invite is gone).
+  // the protected player is a signed-up one holding an entitlement (the legacy invite is gone).
   const admin = await f.call<{ cookie: string; csrf: string }>('/admin');
   const batch = await f.call<{ codes: string[] }>('/batch', {
     ...admin,
@@ -109,7 +109,7 @@ test('cloud retention erases guest SQL/R2 content, preserves bills/IP quota, fix
   assert.equal(replay.conflict, 'WEB_PROVIDER_RECEIPT_CONFLICT');
   assert.deepEqual((await f.call<State>('/retention/state', guest)).attempts, before.attempts);
   assert.deepEqual(await f.call('/counts'), counts);
-  // Named exception (Part 22x): a registered player is kept by the login rule, not "protected" with no due date, so the whole
+  // a registered player is kept by the login rule, not "protected" with no due date, so the whole
   // state must be unchanged; the only difference is the next due date, which is now the registered player's own later date.
   const keptState = await f.call<State>('/retention/state', invited);
   assert.deepEqual({ ...keptState, due: 0 }, { ...protectedState, due: 0 });

@@ -6,7 +6,7 @@ import type { WriterSettingView } from '../../../../../packages/contracts/web-wr
 import type { FakeElement } from '../fake-dom.ts';
 import { installFakeDom } from '../fake-dom.ts';
 
-/** Part 41: 回复写法 is never silently hidden for the owner. A failed read is said in the card; anyone else still gets nothing. */
+/** 回复写法 is never silently hidden for the owner. A failed read is said in the card; anyone else still gets nothing. */
 const table = (): ModelAdminView => ({
   featureOn: true,
   revision: 1,

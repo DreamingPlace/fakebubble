@@ -11,7 +11,7 @@ import { installWebUnknownCalls } from '../../../../apps/server/admin/web-unknow
 import { installWriterSetting } from '../../../../apps/server/generation/web-writer-setting.ts';
 
 /**
- * Part 22b at class level on the real schema (Node SQLite): the rules of 积分发放 and 重置全部额度 that the HTTP test shows end to
+ * at class level on the real schema (Node SQLite): the rules of 积分发放 and 重置全部额度 that the HTTP test shows end to
  * end, plus the status pieces that need a database state a real clock would take weeks to reach.
  */
 function system(t: test.TestContext, ops?: Partial<WebSystemOps>) {
@@ -236,7 +236,7 @@ test('a purging or purged player is never given points', (t) => {
   assert.deepEqual(f.events(p.principalId), [['bonus', 100]]);
 });
 
-// Named exception (22b follow-up): the owner changed the product rule - daily_refill holders get +7 days of N ON TOP of the balance,
+// the owner changed the product rule - daily_refill holders get +7 days of N ON TOP of the balance,
 // never above the cap (it used to be "topped up to 7 × N"). The expectations below follow the new rule.
 test('reset: registered to 100, daily_refill +7 × N up to the cap, never lowers, one reset event each; worst-case cost from the 30-day usage', (t) => {
   const f = system(t);
@@ -310,7 +310,7 @@ test('reset: registered to 100, daily_refill +7 × N up to the cap, never lowers
   assert.equal(priced.worstCaseMicros % priced.totalPoints, 0, 'points × an integer micro-USD per point');
 });
 
-// Named exception family (22b follow-up): the four agreed examples of the new 重置全部额度 rule for daily_refill (N = 50, cap 1000).
+// the four agreed examples of the new 重置全部额度 rule for daily_refill (N = 50, cap 1000).
 test('reset daily_refill: 120 → 470, 780 → 1000, 990 → 1000, 1000 → no event (已达上限); the same request id adds nothing', (t) => {
   const f = system(t);
   const examples = [
@@ -455,7 +455,7 @@ test('status: prices (in force, covered until, within 60 days), budget policy, U
     // the resets per day and character (counts only)
     'chatResets',
     'flags',
-    // Part 66b (named exception: the view gained a section): the last full foreign-key check (counts and table names only).
+    // the last full foreign-key check (counts and table names only).
     'integrity',
     'metrics',
     'now',
@@ -531,9 +531,9 @@ test('Turnstile failures: counted per UTC day in the business object (counts onl
   );
 });
 
-// Part 60: a stuck budget Worker or retention read must not hold 系统状态 (the console gives up after 20 s): after the bound the budget
+// a stuck budget Worker or retention read must not hold 系统状态 (the console gives up after 20 s): after the bound the budget
 // block says unavailable and the retention block is empty, and the rest of the status still answers.
-test('status: a budget read and a retention read that never answer are cut off; the rest of the status still answers (Part 60)', async (t) => {
+test('status: a budget read and a retention read that never answer are cut off; the rest of the status still answers', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const f = system(t, { budget: () => new Promise(() => {}), retention: () => new Promise(() => {}) });
   let done = false;

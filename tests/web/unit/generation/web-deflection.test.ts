@@ -6,7 +6,7 @@ import { TEXT_REVIEW_PROMPT, TEXT_SYSTEM_PROMPT } from '../../../../apps/server/
 import { PROMPTS_V7 } from '../../../../apps/server/generation/prompts.generated.ts';
 import { auditReply, draftPresentation, textRequest } from '../../../text-fixtures.ts';
 
-// Part 11b: a deflected request (bulk deliverable, prohibited topic) is answered in character, never "later".
+// a deflected request (bulk deliverable, prohibited topic) is answered in character, never "later".
 const DEFLECTION = '作文这种东西还是你自己写吧，我陪你想开头？对了，你昨天说的考试怎么样了？';
 
 function reviewed(coverage: unknown, replacement = DEFLECTION) {

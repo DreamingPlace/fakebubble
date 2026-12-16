@@ -10,7 +10,7 @@ import { adminAccountError } from '../../../apps/player-web/src/features/admin/a
 import { InviteLocalApiError } from '../../../apps/player-web/src/services/invite-local-api.ts';
 
 /**
- * Part 24m: every code the server can answer the character workbench with has a client sentence. The codes are collected from the
+ * every code the server can answer the character workbench with has a client sentence. The codes are collected from the
  * server's own source (the `ensure(..., 'CODE')` and `new DomainError('CODE')` calls of the workbench's paths: save, discard,
  * 预演, runs, materials, publish, restore, 下线/上线, code, checklist, profile import, deletion), so a new code cannot slip through.
  */
@@ -25,7 +25,7 @@ const SERVER = [
 ];
 const CODE =
   /(?:ensure\((?:[^;]*?),\s*|new (?:Domain|Detailed|RetryAfter)Error\(\s*)'([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)'/gs;
-/** Named exception: codes that only a corrupted store or a programming error can raise; the admin is told to contact the owner via the generic text. */
+/** codes that only a corrupted store or a programming error can raise; the admin is told to contact the owner via the generic text. */
 const INTERNAL = new Set<string>([]);
 
 test('every server code on the workbench paths has a client sentence', () => {

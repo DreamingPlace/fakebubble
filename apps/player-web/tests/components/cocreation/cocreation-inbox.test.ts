@@ -1,4 +1,4 @@
-// Part 24k-2 (named exception): the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
+// the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cocreationInbox } from '../../../src/features/admin/cocreation-inbox.ts';
@@ -83,12 +83,12 @@ type Options = {
   saveError?: unknown;
   adoptError?: unknown;
   pages?: InboxItem[][];
-  /** Part 24b-6, round 4: gives the inbox 取消采用 and 加入关系与故事 (a cast draft at revision 5). */
+  /** gives the inbox 取消采用 and 加入关系与故事 (a cast draft at revision 5). */
   cast?: boolean;
-  /** Part 55: keep the real default (新). */
+  /** keep the real default (新). */
   opensOnNew?: boolean;
   leaveMs?: number;
-  /** Part 55: the page's 采纳 (the server writes the draft). */
+  /** the page's 采纳 (the server writes the draft). */
   adoptAnswers?: (items: { id: string; ordinal: number; destination?: unknown }[]) => unknown;
   /** The read of this note's detail waits until `until` resolves. */
   holdDetail?: { id: string; until: Promise<void> };
@@ -207,7 +207,7 @@ function setup(t: test.TestContext, options: Options = {}) {
     onChanged: () => changed++,
     copy: async (text) => void copied.push(text),
   });
-  // Part 55: the list opens on 新 (what is processed leaves it); the older tests below read the whole inbox, so they start on 全部.
+  // the list opens on 新 (what is processed leaves it); the older tests below read the whole inbox, so they start on 全部.
   if (!options.opensOnNew) inbox.showStatus(null);
   inbox.activate();
   t.after(() => inbox.dispose());
@@ -217,7 +217,7 @@ function setup(t: test.TestContext, options: Options = {}) {
   const key = (value: string, target: FakeElement = doc.body) => doc.fire('keydown', { key: value, target });
   return { doc, root, inbox, calls, copied, statuses, filters, q, all, answer, key, changed: () => changed };
 }
-// Named exception (Part 24b-6, Inbox3): the amber editor opens in the pane on the right of the open detail (the target field's
+// the amber editor opens in the pane on the right of the open detail (the target field's
 // current draft value), not inside the answer's own card, so the tests find it with f.q('.cc-adopt ...') instead of f.answer(n).
 const rowIds = (f: ReturnType<typeof setup>) => f.all('.cc-row').map((row) => row.getAttribute('data-id'));
 const callsOf = (f: ReturnType<typeof setup>, name: string) => f.calls.filter((c) => c.name === name);
@@ -235,7 +235,7 @@ test('the list shows character, time, pseudonym, answer count, first line and st
   assert.match(text, /3 条/);
   assert.match(text, /哎呀妈呀/);
   assert.match(text, /已采用 1\/3/);
-  // Named exception (Part 24b-6): the 管理员备注 UI is gone from the inbox (Inbox3), so the 有备注 chip is gone with it.
+  // the 管理员备注 UI is gone from the inbox (Inbox3), so the 有备注 chip is gone with it.
   assert.ok(first.querySelector('.cc-chip-new'), 'status chip');
   assert.ok(first.querySelector('.cc-chip-star'), 'star chip');
   assert.ok(f.all('.cc-row')[1]!.querySelector('.cc-chip-processed') === null || true);
@@ -250,7 +250,7 @@ test('an empty inbox says so and a filtered one says nothing matched', async (t)
   await f.inbox.load();
   assert.equal(f.q('.cc-empty')!.hidden, false);
   assert.equal(f.q('.cc-empty')!.textContent, '还没有玩家的想法。');
-  // Named exception (Part 24b-6): the detail lives in a row under the open card, so with no card there is no detail node at all.
+  // the detail lives in a row under the open card, so with no card there is no detail node at all.
   assert.equal(f.q('.cc-detail'), null);
 });
 
@@ -290,7 +290,7 @@ test('the detail groups answers by target field with friendly labels; dialogue r
   assert.equal(dialogue.querySelector('.cc-card-prompt')!.textContent, '来一段对话');
   assert.equal(f.answer(2).querySelector('.cc-answer-text')!.textContent, '<b>吵闹</b>', 'markup stays text');
   assert.equal(f.answer(1).querySelector('.cc-card-prompt')!.textContent, '瓜瓜最常挂在嘴边的一句话');
-  // Named exception (Part 24b-6): the title row now has <b> counters; what must stay text is the answers.
+  // the title row now has <b> counters; what must stay text is the answers.
   assert.equal(f.all('.cc-answer b').length, 0);
 });
 
@@ -304,7 +304,7 @@ test('复制 copies the answer as plain text, dialogue as a script', async (t) =
   assert.deepEqual(f.copied, ['哎呀妈呀', '玩家：你今天好厉害\n瓜瓜：才没有\n瓜瓜：哼']);
 });
 
-// Part 24b-6b: 加入草稿 no longer opens a new amber box. The right side always shows the target field's CURRENT draft text as ONE
+// 加入草稿 no longer opens a new amber box. The right side always shows the target field's CURRENT draft text as ONE
 // editable box, and 加入草稿 puts the note INTO that text (at the caret, else at the end on its own line). The tests below keep what the
 // old ones guarded (the existing compare-and-swap save, the error words, the adopted lock) and say, per test, what moved.
 const box = (f: ReturnType<typeof setup>) => f.q('.cc-draft-field textarea')!;
@@ -320,7 +320,7 @@ const saveDraft = async (f: ReturnType<typeof setup>) => {
 };
 
 test('加入草稿 puts the note into the field the right side shows (one box, nothing new), and a free note can pick its field', async (t) => {
-  // Named exception (Part 24b-6b): replaces "opens an inline editor prefilled with the answer". There is no editor form; the box is
+  // There is no editor form; the box is
   // the draft's own text and the note is inserted into it.
   const f = setup(t);
   await f.inbox.load();
@@ -404,7 +404,7 @@ test('the note goes in at the caret: the text before and after is unchanged, no 
 });
 
 test('saving uses the existing draft save: no draft yet starts one from the published version, one version ahead', async (t) => {
-  // Named exception (Part 24b-6b): the text comes from the box (note inserted, then rewritten), not from a separate editor.
+  // the text comes from the box (note inserted, then rewritten), not from a separate editor.
   const f = setup(t);
   await f.inbox.load();
   await add(f, 1);
@@ -449,7 +449,7 @@ test('with an existing draft the save builds on it and sends its revision', asyn
   assert.equal(save!.args[1], 7);
   const saved = save!.args[2] as CharacterProfile;
   assert.equal(saved.template.version, 4, 'the draft keeps its own version');
-  // Named exception (Part 24b-6b): the note is added on its own line at the end ("\n"), where it was a new paragraph ("\n\n").
+  // the note is added on its own line at the end ("\n"), where it was a new paragraph ("\n\n").
   assert.equal(saved.template.persona, '草稿里的人设\n其实很怕黑', 'inserted on its own line');
 });
 
@@ -515,7 +515,7 @@ test('a list field keeps its cards: the note goes into the card with the caret, 
 });
 
 test('a text answer can be added to a list field, and to every other field the editor offers', async (t) => {
-  // Named exception (Part 24b-6b): the field is picked on the free note's select and the note goes into the box of that field.
+  // the field is picked on the free note's select and the note goes into the box of that field.
   for (const field of [
     'persona',
     'speechStyle',
@@ -566,7 +566,7 @@ test('server validation errors and unknown errors are shown inline in words', as
   for (const [code, pattern] of [
     ['INVALID_CANON_VALUE', /结构化设定包含无效值/],
     ['LIVE_VERSION_CONFLICT', /正式版本已变/],
-    ['CHARACTER_DELETED', /角色已删除/], // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「人物已删除」
+    ['CHARACTER_DELETED', /角色已删除/],
     ['SOMETHING_NEW', /保存草稿没有成功/],
   ] as const) {
     const f = setup(t, { saveError: Object.assign(new Error('x'), { code }) });
@@ -610,7 +610,7 @@ test('if the draft saved but marking it adopted failed, the box says so and neve
   await add(f, 1);
   await saveDraft(f);
   assert.equal(callsOf(f, 'save').length, 1);
-  assert.match(f.q('.cc-adopt-error')!.textContent, /草稿 \d+ 已保存.*请勿重复加入/); // Named exception (Part 24b-7d round 2, docs/ADMIN_COPY.md): was 「草稿已保存（修订 N）」
+  assert.match(f.q('.cc-adopt-error')!.textContent, /草稿 \d+ 已保存.*请勿重复加入/);
 });
 
 test('keyboard: j and k move through the list and open each submission; e archives; s stars; fields and other pages are left alone', async (t) => {
@@ -664,12 +664,12 @@ test('keyboard: j and k move through the list and open each submission; e archiv
 test('someone who may only read cannot change anything: manage controls are off and shortcuts do nothing', async (t) => {
   const f = setup(t, { manage: false });
   await f.inbox.load();
-  // Named exception (Part 24b-2): the bulk bar is just the 归档所选 button, shown only while rows are ticked and the viewer may manage.
+  // the bulk bar is just the 归档所选 button, shown only while rows are ticked and the viewer may manage.
   assert.equal(f.q('.cc-archive-selected')!.hidden, true);
   assert.ok(f.all('.cc-row input').every((box) => box.hidden));
   assert.equal(f.q('.cc-star')!.disabled, true);
   assert.equal(f.q('.cc-set-archived')!.disabled, true);
-  // Named exception (Part 24b-6): no 管理员备注 UI any more.
+  // no 管理员备注 UI any more.
   assert.equal(f.q('.cc-save-note'), null);
   assert.equal(f.q('.cc-note'), null);
   assert.equal(f.answer(1).querySelector('.cc-adopt-open')!.disabled, true);
@@ -683,7 +683,7 @@ test('someone who may only read cannot change anything: manage controls are off 
   assert.equal(f.inbox.snapshot().active, 1, 'moving around is still fine');
 });
 
-// Named exception (Part 24b-2): no 全选本页 button and no status dropdown any more: rows are ticked one by one, 归档所选 appears only while
+// no 全选本页 button and no status dropdown any more: rows are ticked one by one, 归档所选 appears only while
 // something is ticked, and the status filter is a chip.
 test('bulk archive: select rows, archive them in one request; a status filter drops them from view', async (t) => {
   const f = setup(t);
@@ -721,7 +721,7 @@ test('bulk archive: select rows, archive them in one request; a status filter dr
   assert.equal(g.inbox.snapshot().detail!.id, 's2');
 });
 
-// Named exception (Part 24b-6): the 管理员备注 UI is removed from the inbox (its API stays); the old note test is superseded by this
+// the 管理员备注 UI is removed from the inbox (its API stays); the old note test is superseded by this
 // one, which pins that nothing of it is drawn and nothing is sent.
 test('the inbox has no admin note field or button, and never sends a note', async (t) => {
   const f = setup(t);
@@ -752,7 +752,7 @@ test('status buttons change one submission; the star toggles', async (t) => {
   assert.deepEqual(callsOf(f, 'star').at(-1)!.args, ['s1', false]);
 });
 
-// Named exception (Part 24b-2): the filters are chips (角色, 状态, 只看星标) plus the search field, and the next page is read when the
+// the filters are chips (角色, 状态, 只看星标) plus the search field, and the next page is read when the
 // list is scrolled to its end: there are no dropdowns and no 更多 button.
 test('filters go to the server (character, status, star, text) and the next page is read by cursor when the list is scrolled to its end', async (t) => {
   const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
@@ -766,7 +766,7 @@ test('filters go to the server (character, status, star, text) and the next page
   assert.deepEqual(f.filters[0]!.filter, { characterId: null, status: null, starred: false, query: '' });
   assert.equal(f.q('.cc-more'), null, 'no 更多 button');
   assert.equal(f.all('select').length, 0, 'no dropdowns');
-  // Named exception (Part 24b-6): the page scrolls (there is no inner list), so the window's scroll reads the next page.
+  // the page scrolls (there is no inner list), so the window's scroll reads the next page.
   const win = globalThis.window as unknown as EventTarget & { innerHeight: number; scrollY: number };
   Object.assign(win, { innerHeight: 800, scrollY: 0 });
   Object.assign(f.doc.documentElement, { scrollHeight: 900 });
@@ -777,7 +777,7 @@ test('filters go to the server (character, status, star, text) and the next page
 
   const g = setup(t);
   await g.inbox.load();
-  // Named exception (Part 24b-6): a character chip carries the number of its new notes after the name ("瓜瓜 3").
+  // a character chip carries the number of its new notes after the name ("瓜瓜 3").
   const chip = (label: string) =>
     g.all('.cc-filter-chip').find((c) => c.textContent === label || c.textContent.startsWith(`${label} `))!;
   chip('瓜瓜').click();
@@ -823,14 +823,14 @@ test('the character workbench shows an unread badge per character, and none for 
   await bench.load();
   const rows = root.querySelectorAll('.character-directory-row');
   assert.equal(rows.length, 2);
-  // Part 16 (named exception): visible text "N 条新共创" and a link to the filtered inbox replace the bare number and its aria-label.
+  // visible text "N 条新共创" and a link to the filtered inbox replace the bare number and its aria-label.
   assert.equal(rows[0]!.querySelector('.cocreation-badge')!.textContent, '3 条新共创');
   assert.equal(rows[0]!.querySelector('.cocreation-badge')!.getAttribute('href'), '#/cocreation/wei-guagua');
   assert.equal(rows[1]!.querySelector('.cocreation-badge'), null);
   bench.dispose();
 });
 
-// Part 24b-4: the bulk bar names its actions, the rows start with the character's colour dot and full name, no button is icon-only.
+// the bulk bar names its actions, the rows start with the character's colour dot and full name, no button is icon-only.
 test('24b-4 several rows ticked show a bulk bar with labelled actions; 标为已处理 sends one request; 取消选择 clears', async (t) => {
   const f = setup(t);
   await f.inbox.load();
@@ -846,7 +846,7 @@ test('24b-4 several rows ticked show a bulk bar with labelled actions; 标为已
       .q('.cc-bulk')!
       .querySelectorAll('button')
       .map((b) => b.textContent),
-    // Part 59 (named exception): the whole-note action is worded 整条标为已处理 (the per-item one is 标为已处理).
+    // the whole-note action is worded 整条标为已处理 (the per-item one is 标为已处理).
     ['整条标为已处理（2）', '归档所选（2）', '取消选择'],
   );
   f.q('.cc-process-selected')!.click();
@@ -874,12 +874,12 @@ test('24b-4 every row starts with the character colour dot and the full name; no
       .q('.cc-detail-actions')!
       .querySelectorAll('button')
       .map((b) => b.textContent),
-    // Part 59 (named exception): 整条标为已处理 (the per-item buttons are on each answer).
+    // 整条标为已处理 (the per-item buttons are on each answer).
     ['☆ 星标', '整条标为已处理', '归档'],
   );
 });
 
-// ---- Part 24b-6, round 4: a note that is adopted cannot be added a second time until 取消采用 ----
+// ---- a note that is adopted cannot be added a second time until 取消采用 ----
 test('an adopted note has 加入草稿 disabled and cannot be adopted twice; 取消采用 enables it again', async (t) => {
   const f = setup(t, { cast: true });
   await f.inbox.load();
@@ -932,7 +932,7 @@ test('a pair note that is added to 关系与故事 has that button disabled too,
   assert.equal(story().disabled, false);
 });
 
-// ---- Part 55: 采纳 (one answer, every answer of a card, every ticked card), the cards that leave 新 -------------------------------
+// ---- 采纳 (one answer, every answer of a card, every ticked card), the cards that leave 新 -------------------------------
 const okAll = (entries: { id: string; ordinal: number }[]) => ({
   results: entries.map((entry) => ({ id: entry.id, ordinal: entry.ordinal, ok: true })),
   adopted: entries.length,

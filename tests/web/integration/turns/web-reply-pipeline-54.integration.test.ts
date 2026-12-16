@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { topology54, type Topology54, type Player } from '../../fixtures/topology-54.ts';
 
 /**
- * Part 54 (P0): replies hang, then the pipeline stays wedged. The real edge + business Durable Object + budget + generation
+ * (P0): replies hang, then the pipeline stays wedged. The real edge + business Durable Object + budget + generation
  * Workers run in workerd; only the PROVIDER NETWORK is fake. Cloudflare's limit of 6 simultaneous outbound connections per
  * invocation is not enforced by workerd, so the business object is built with a labelled MODEL of it (see
  * cloudflare-business-54-worker.ts): CONNECTION_LIMIT=6, and a connection that cannot progress is cancelled after

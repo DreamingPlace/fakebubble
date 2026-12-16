@@ -98,7 +98,7 @@ const run1 = (over: Partial<RunSummary> = {}): RunSummary => ({
   characterId: 'jojo',
   label: '改人设前',
   draftRevision: 3,
-  // Part 35 (named exception): a run no longer carries a relationship; the line that was here is gone.
+  // a run no longer carries a relationship; the line that was here is gone.
   profileHash: 'a'.repeat(64),
   simulatedTime: { time: '05:50', timeZone: 'Asia/Singapore' },
   timeZone: 'Asia/Singapore',
@@ -123,7 +123,7 @@ function setup(
     member?: AdminMember;
     previewAvailable?: boolean;
     hidden?: boolean;
-    /** Part 24b-6c: no saved draft / unsaved edits beside the panel. */
+    /** no saved draft / unsaved edits beside the panel. */
     draft?: boolean;
     unsaved?: boolean;
   } = {},
@@ -291,7 +291,7 @@ function setup(
     },
   };
 }
-/** Part 24b-6c: the lines of a run, in the results (each `.pw-line` carries its previewId as data-key). */
+/** the lines of a run, in the results (each `.pw-line` carries its previewId as data-key). */
 const linesOf = (root: FakeElement, runId = 'r1') =>
   el(root.querySelector(`[data-run="${runId}"]`)).querySelectorAll('.pw-line');
 const sendButton = (root: FakeElement) => root.querySelector('[data-pw-send="preview"]') as FakeElement;
@@ -302,7 +302,7 @@ const confirmSend = (root: FakeElement) => {
   sendButton(root).click();
 };
 
-// Named exceptions (Part 24b-6c, one working column): the runs are no longer a table of tables. A run is ONE row (title, time, relation,
+// the runs are no longer a table of tables. A run is ONE row (title, time, relation,
 // simulated time, "n / m 完成" and a thin bar) whose lines open directly below it; each line is a row with its own live state, result, cost
 // and time. What a line says is unchanged: the final bubbles, the error wording, the settlement badge that follows the ledger label.
 test('results: a run is one row with its count and bar; its lines carry state, result, cost and time', async (t) => {
@@ -390,7 +390,7 @@ test('copy follows the settlement label: a known failure never says 未知调用
   assert.equal(settlementCopy({ status: 'queued', settlement: null, cost: failedKnown.cost }), '尚未发送。');
 });
 
-// Named exceptions (Part 24b-6c): a result opens BELOW its row (no side drawer). What it shows is unchanged.
+// a result opens BELOW its row (no side drawer). What it shows is unchanged.
 test("row click opens the result below its row: draft vs final with the reviewer's changes marked, coverage and quotes, ids", async (t) => {
   const f = setup(t);
   await f.bench.open('jojo');
@@ -409,7 +409,7 @@ test("row click opens the result below its row: draft vs final with the reviewer
   assert.match(body, /引用：“今天想吃什么？”/);
   assert.match(body, /已回答/);
   assert.match(body, /已按实际用量结算/);
-  // Named exception (Part 24b-7): the opened result shows NO id (the budget id b-1 used to be listed under 标识); the place of the
+  // the opened result shows NO id (the budget id b-1 used to be listed under 标识); the place of the
   // quote is its number (第 1 条). Nothing else of this test changed.
   assert.doesNotMatch(body, /b-1/);
   assert.match(body, /第 1 条/);
@@ -492,7 +492,7 @@ test('compare: two runs side by side, matched by input text, unmatched inputs ke
   const f = setup(t, { runs: [a, b] });
   await f.bench.open('jojo');
   await flush();
-  // Named exceptions (Part 24b-6, 24b-6c): the two runs are ticked with the run row's own checkbox, the button reads 对比所选 2 次, and the
+  // the two runs are ticked with the run row's own checkbox, the button reads 对比所选 2 次, and the
   // comparison opens INLINE above the results (it was a drawer).
   const picks = ['r1', 'r2'].map((id) => f.root.querySelector(`[data-key="${id}"] .pw-tick input`) as FakeElement);
   assert.equal(f.root.querySelectorAll('.pw-tick input').length, 2);
@@ -547,7 +547,7 @@ test('export: JSON and CSV (UTF-8 with BOM, CRLF, formula-safe) of one run, no e
   assert.equal(JSON.parse(runToJson(detailOf('r9', []))).previews.length, 0);
 });
 
-// Named exceptions (Part 24b-6c): there is ONE box (one line = one preview, several = one run) and ONE send button. The paid-call
+// there is ONE box (one line = one preview, several = one run) and ONE send button. The paid-call
 // confirmation is the button's own second click (the separate checkbox is gone); everything it sends is unchanged, requestId included.
 test('submitting: the first click only asks, the second sends; a run carries label, time and relationship, and a retry reuses its requestId', async (t) => {
   const f = setup(t, {
@@ -564,7 +564,7 @@ test('submitting: the first click only asks, the second sends; a run carries lab
   box.type_('第一条\n\n第二条 \n');
   assert.equal(text(sendButton(f.root)), '运行 2 条 · 4 次付费调用');
   label(f.root, '运行备注').type_('改前');
-  // Part 35 (named exception): there is no 预演关系 control any more, so nothing is chosen here.
+  // there is no 预演关系 control any more, so nothing is chosen here.
   label(f.root, '模拟时间').value = 'set';
   label(f.root, '模拟时间').dispatch('change');
   (f.root.querySelector('[aria-label="模拟的当地时间"]') as FakeElement).value = '05:50';
@@ -584,8 +584,8 @@ test('submitting: the first click only asks, the second sends; a run carries lab
       requestId: undefined,
       draftRevision: 3,
       profileHash: 'a'.repeat(64),
-      // Part 35 (named exception): the body no longer carries a relationship.
-      // Named exception (Part 24b-2): the 关系与故事 switch is always sent; its default chip is 不用.
+      // the body no longer carries a relationship.
+      // the 关系与故事 switch is always sent; its default chip is 不用.
       castSource: 'none',
       label: '改前',
       simulatedTime: '05:50',
@@ -1058,7 +1058,7 @@ test('eval-set editor: saves a new version with the expected version, respects w
     },
   ]);
   assert.match(toasts.at(-1)!, /已保存：16 例 v3/);
-  // Named exception (Part 24b-6c): the editor opens inline (no drawer) and deleting asks IN PLACE (no dialog), like 版本历史.
+  // the editor opens inline (no drawer) and deleting asks IN PLACE (no dialog), like 版本历史.
   // Delete asks first; 取消 does nothing, 删除 sends the version it read.
   byText(root, 'button', '删除').click();
   await flush();
@@ -1097,7 +1097,7 @@ test('预演 reads the cast named by the 关系与故事 switch: 不用 / 已发
   for (const source of ['none', 'published', 'draft'] as const) {
     (f.root.querySelector(`[data-seg="${source}"]`) as FakeElement).click();
     assert.equal((f.root.querySelector(`[data-seg="${source}"]`) as FakeElement).getAttribute('aria-pressed'), 'true');
-    // Named exception (Part 24b-6c): several lines in the one box are a run, one line is a single preview.
+    // several lines in the one box are a run, one line is a single preview.
     label(f.root, '预演输入').type_(`来自${source}\n再来一条`);
     confirmSend(f.root);
     await flush();

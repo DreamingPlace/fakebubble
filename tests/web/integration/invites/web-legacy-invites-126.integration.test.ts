@@ -112,11 +112,11 @@ test('126 is its own step after 125, data only, and not repeatable', (t) => {
   assert.throws(() => migrateWebProviderLegacyInvites(store), /WEB_PROVIDER_LEGACY_INVITES_MIGRATION_REQUIRED/);
   // The same SQL on both authorities, the newest step.
   const { inline, r2 } = expectedWebMigrations();
-  // Named exception (Part 22a2, migration 127): the ledger has 52 steps and 127 is the newest, so step counts, positions counted from the end of the ledger and expected versions moved by one again. No assertion was weakened.
-  // Named exception (Part 22c, migration 128): the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 24a, migration 129): the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
+  // Migration 127: the ledger has 52 steps and 127 is the newest, so step counts, positions counted from the end of the ledger and expected versions moved by one again.
+  // Migration 128: the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 129: the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 130: the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
+  // Migration 131: the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again.
   assert.equal(inline.at(-6)!.version, 126);
   assert.equal(inline.at(-6)!.sha256, createHash('sha256').update(sql126()).digest('hex'));
   assert.deepEqual(r2.at(-6), inline.at(-6));
@@ -197,7 +197,7 @@ test('126 a legacy invite principal WITH an email login is a registered player; 
 });
 
 test('126 no business decision reads principal kind invite', () => {
-  // A source-level guard: after Part 22x the only occurrences of the string are the entitlement source label, the retired
+  // A source-level guard: the only occurrences of the string are the entitlement source label, the retired
   // admin-runtime flag and the migration comment - never a kind comparison.
   const files = [
     'apps/server/admission/web-admission.ts',

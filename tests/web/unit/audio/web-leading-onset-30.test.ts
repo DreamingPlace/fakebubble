@@ -12,7 +12,7 @@ import {
 } from '../../../../workers/audio/leading-onset.ts';
 import { inspectPCM } from '../../../../workers/audio/wav.ts';
 
-/** Part 30 section 4 (correction): the voice of a generated take starts at 300 ms whatever Fish's own lead was. */
+/** the voice of a generated take starts at 300 ms whatever Fish's own lead was. */
 const RATE = 24000;
 const ms = (n: number) => Math.round((n * RATE) / 1000);
 function wav(samples: Int16Array) {

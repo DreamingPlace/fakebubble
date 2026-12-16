@@ -14,7 +14,7 @@ import { defaultSchedule } from '../../../../packages/domain/defaults.ts';
 import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-schema.ts';
 
 /**
- * Part 36: the 语音反馈 page's server side. Counts per character / 回复写法 / model over a range; the 👎 list, newest first,
+ * the 语音反馈 page's server side. Counts per character / 回复写法 / model over a range; the 👎 list, newest first,
  * filterable, in the pseudonymous form of the review transcripts; 「已听」; the voice; the export. Owner only; no id, email or nickname.
  */
 const origin = 'https://fixture.invalid';
@@ -598,7 +598,7 @@ test("the routes: counts, list, heard, audio; any other path is not this router'
   await assert.rejects(() => routeWebFeedbackAdmin(null, req('counts', { range: 7 })), /NOT_FOUND/);
 });
 
-test('Part 58: an item shows her hidden plan (读到 / 目的) read from the stored candidate, nicknames replaced; none for a 旧 reply', (t) => {
+test('an item shows her hidden plan (读到 / 目的) read from the stored candidate, nicknames replaced; none for a 旧 reply', (t) => {
   const f = fixture(t);
   f.rated({
     name: 'a',

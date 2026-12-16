@@ -9,7 +9,7 @@ import { isReadOnlyAdminPost } from '../../../../apps/server/cloudflare/web-admi
 import { WEB_PROVIDER_CATALOG } from '../../../../config/web-v1.ts';
 import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-schema.ts';
 
-/** Part 24b-7: 草稿记录 (the revisions of the current draft line, each with the mark of the admin who saved it). */
+/** 草稿记录 (the revisions of the current draft line, each with the mark of the admin who saved it). */
 function fixture(t: test.TestContext) {
   const store = new Store(':memory:');
   t.after(() => store.close());

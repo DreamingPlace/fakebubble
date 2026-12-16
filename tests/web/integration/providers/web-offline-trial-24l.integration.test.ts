@@ -14,7 +14,7 @@ const client = (peer?: string): Client => ({ cookie: '', csrf: '', ...(peer ? { 
 const a = (path: string) => `${API}/account${path}`;
 
 /**
- * Part 24l: a counted-trial guest whose trial character goes 下线 is treated exactly like one whose character was deleted (no rebinding of
+ * a counted-trial guest whose trial character goes 下线 is treated exactly like one whose character was deleted (no rebinding of
  * trial_character_id); signing up still gives the bonus for any character; 重新上线 resumes the trial. Real HTTP, workerd SQLite.
  */
 function setup(t: test.TestContext) {

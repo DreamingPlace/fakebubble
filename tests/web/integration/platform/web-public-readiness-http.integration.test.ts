@@ -1,4 +1,4 @@
-// Part 21i (named exception): login answers PLAYER_EMAIL_NOT_REGISTERED / PLAYER_PASSWORD_WRONG instead of the generic
+// login answers PLAYER_EMAIL_NOT_REGISTERED / PLAYER_PASSWORD_WRONG instead of the generic
 // PLAYER_LOGIN_INVALID (owner decision); every status code and limit is unchanged.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -289,7 +289,7 @@ test('B: an entitled player deletes the account: the entitlement and the data go
   const player = client();
   const principalId = (await f.call(`${API}/bootstrap`, player)).access.principalId as string;
   await signUp(f, player, 'invitee@example.com', '受邀者');
-  // Named exception (Part 22x): the code is held as an entitlement (legacy redemption is gone); deletion removes it with the
+  // the code is held as an entitlement (legacy redemption is gone); deletion removes it with the
   // rest of the player's data instead of revoking a grant.
   await f.fixture('/fixture/entitle', { principalId });
   await send(f, player, '受邀聊天').catch(() => {});

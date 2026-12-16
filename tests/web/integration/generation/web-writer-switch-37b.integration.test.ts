@@ -7,7 +7,7 @@ import { tiersFixture } from '../../fixtures/invite-tiers.ts';
 import { installWebUnknownCalls } from '../../../../apps/server/admin/web-unknown-calls.ts';
 import { installWriterSetting } from '../../../../apps/server/generation/web-writer-setting.ts';
 
-/** Part 37b: the owner's switch has three choices; only the owner flips it; every change is one audit row. */
+/** the owner's switch has three choices; only the owner flips it; every change is one audit row. */
 test('37b the owner switches 旧 → 新 → 新+档案 → 旧; staff cannot; one audit row each; a replay changes nothing', (t) => {
   const f = tiersFixture(t);
   installWebAdminActions(f.store);

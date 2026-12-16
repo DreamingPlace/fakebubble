@@ -10,7 +10,7 @@ import { guardedTables } from '../../../apps/server/characters/web-character-del
 import { DomainError } from '../../../packages/domain/errors.ts';
 import { WebCharacterDeletionFixture } from './cloudflare-character-deletion-worker.ts';
 
-/** Part 31: the owner's deletion of ONE live conversation, on the real Cloudflare store with R2. Never reachable through a deployable entry. */
+/** the owner's deletion of ONE live conversation, on the real Cloudflare store with R2. Never reachable through a deployable entry. */
 export class WebConversationDeletion31Fixture extends WebCharacterDeletionFixture {
   constructor(ctx: { storage: DurableSQLStorage }, env: { MEDIA: PrivateBucket }) {
     super(ctx, env);

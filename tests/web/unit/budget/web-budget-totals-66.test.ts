@@ -14,7 +14,7 @@ import {
 } from '../../../../apps/server/budget/web-provider-budget-contract.ts';
 
 /**
- * Part 66: the budget object's totals step (marker cf_web_budget_totals_schema, STOP WEB_CLOUD_BUDGET_TOTALS_MISMATCH). The real
+ * the budget object's totals step (marker cf_web_budget_totals_schema, STOP WEB_CLOUD_BUDGET_TOTALS_MISMATCH). The real
  * WebCloudBudget over node:sqlite through the DurableSQLStorage shape workerd gives it.
  */
 const MISMATCH = /WEB_CLOUD_BUDGET_TOTALS_MISMATCH/;
@@ -77,7 +77,7 @@ const fp = (n: number) => budgetHash(['fp', n]);
 const pick = (rows: ReturnType<WebCloudBudget['summary']>) =>
   rows.map((r) => [r.provider, r.allowanceMicros, r.spentMicros, r.heldMicros, r.remainingMicros]);
 
-/** A budget object as Part 65 left it: the ledger, its calls, and no totals step. */
+/** A budget object before the totals step: the ledger, its calls, and no totals step. */
 function oldLedger() {
   const s = storage();
   const budget = new WebCloudBudget(s, clock, target, target.objectId);
@@ -141,7 +141,7 @@ test('an older Worker writing the ledger without knowing the step (rollback) sti
   const s = storage();
   const budget = new WebCloudBudget(s, clock, target, target.objectId);
   budget.initialize(grants);
-  // exactly the statements Part 65's code runs
+  // Match the statements used before the totals step.
   s.db
     .prepare('INSERT INTO cf_web_budget_calls(id,provider,fingerprint,held_micros,created_at) VALUES (?,?,?,?,?)')
     .run('old', 'deepseek', fp(1), 900, 5);

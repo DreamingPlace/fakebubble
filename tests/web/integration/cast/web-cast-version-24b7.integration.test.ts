@@ -10,7 +10,7 @@ import { FREEZE_NOW, schema128 } from '../../fixtures/cast-freeze.ts';
 import { sampleCastRaw } from '../../fixtures/cast-sample.ts';
 import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-schema.ts';
 
-/** Part 24b-7: cast/version, one stored version's document (cast.read), read-only. */
+/** cast/version, one stored version's document (cast.read), read-only. */
 const origin = 'https://fixture.invalid';
 function fixture(t: TestContext) {
   const store = schema128();

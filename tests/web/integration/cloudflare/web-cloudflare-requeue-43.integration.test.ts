@@ -32,7 +32,7 @@ async function until(f: ReturnType<typeof setup>, predicate: (value: State) => b
 
 // A real workerd restart between the committed intent and the send gate of the first draft: the reply is delayed, not lost.
 for (const mode of ['before-reserve', 'after-reserve'] as const)
-  test(`Part 43 workerd: restart between intent and send (${mode}) re-queues the draft; reply published once, nothing resent`, async (t) => {
+  test(`workerd: restart between intent and send (${mode}) re-queues the draft; reply published once, nothing resent`, async (t) => {
     const f = setup(t);
     await f.call('/assets');
     const guest = await f.call<Guest>('/bootstrap', {});

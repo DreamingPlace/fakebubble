@@ -13,7 +13,7 @@ const client = (): Client => ({ cookie: '', csrf: '' });
 const a = (path: string) => `${API}/account${path}`;
 
 /**
- * Part 22a. Real HTTP into workerd SQLite with the free tier AND model choice on (the all-switches fixture): the owner makes a
+ * Real HTTP into workerd SQLite with the free tier AND model choice on (the all-switches fixture): the owner makes a
  * batch, a guest is refused without consuming the code, a signed-up player redeems it, and every figure agrees on both sides.
  */
 function setup(t: test.TestContext) {

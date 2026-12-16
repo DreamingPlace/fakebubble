@@ -30,8 +30,8 @@ const pause = (ms: number) => new Promise((resolvePause) => setTimeout(resolvePa
 const API = '/api/web/provider';
 
 /**
- * Part 24k-2: the welcome line a player is given, through the REAL path (HTTPS bootstrap and sends). Adapted from the 26a flow test
- * (same scaffold). Part 26a fix, for reference: the opening through the REAL path - a fresh guest over HTTPS: bootstrap, first send, second send. Both frozen
+ * the welcome line a player is given, through the REAL path (HTTPS bootstrap and sends).
+ * A fresh guest over HTTPS: bootstrap, first send, second send. Both frozen
  * requests carry the welcome of the character's published revision. (The chat's 「X已添加了你」 note is page-only: nothing of
  * it is stored as a message, so it cannot take the opening away.)
  */

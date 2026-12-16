@@ -11,7 +11,7 @@ import { tiersFixture } from '../../fixtures/invite-tiers.ts';
 const DAY = 24 * 60 * 60_000;
 
 /**
- * Named exception (Part 22x): the fixture's vehicle was a legacy kind-'invite' principal on a schema-112 local instance. That
+ * the fixture's vehicle was a legacy kind-'invite' principal on a schema-112 local instance. That
  * kind no longer decides anything, so the player is now an unlimited-entitlement holder (a signed-up guest redeeming a real
  * code through WebInviteTiers) on the real schema 126; the daily limit is still the one WebAdmission applies to an unmetered tier.
  */
@@ -88,7 +88,7 @@ test('the limit is per principal; the guest trial keeps its own cap of 3 and ign
   f.finish('a1');
   assert.throws(() => f.admit(a, 'a2'), /WEB_DAILY_LIMIT_REACHED/);
   assert.equal(f.admit(b, 'b1').duplicate, false);
-  // Named exception (Part 22x): the fixture runs the real schema, so the free tier is switched off for the plain trial path and
+  // the fixture runs the real schema, so the free tier is switched off for the plain trial path and
   // each trial reply is finished first (one pending operation per player).
   Object.assign(f.store, { publicFreeTier: false });
   for (const n of [1, 2, 3]) {

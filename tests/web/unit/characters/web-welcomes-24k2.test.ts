@@ -15,7 +15,7 @@ import { prng } from '../../../../apps/player-web/src/features/brand/palette-ski
 
 const line = (id: string, text: string, weight: number): WelcomeLine => ({ id, text, weight });
 
-test('Part 24k-2: the weights must sum to exactly 100 and every problem is located', () => {
+test('the weights must sum to exactly 100 and every problem is located', () => {
   assert.deepEqual(welcomeProblems([line('a', '嗨', 100)]), []);
   assert.deepEqual(welcomeProblems([line('a', '嗨', 60), line('b', '哟', 40)]), []);
   const off = welcomeProblems([line('a', '嗨', 60), line('b', '哟', 30)]);
@@ -41,7 +41,7 @@ test('Part 24k-2: the weights must sum to exactly 100 and every problem is locat
   assert.equal(welcomeProblems([line('a', '带\u0000控制符', 100)])[0]!.field, 'text');
 });
 
-test('Part 24k-2: 1 and 8 lines are the bounds', () => {
+test('1 and 8 lines are the bounds', () => {
   assert.equal(welcomeProblems([]).length, 1);
   const eight = evenWeights(8).map((w, i) => line(`l${i}`, `第${i}条`, w));
   assert.deepEqual(welcomeProblems(eight), []);
@@ -51,7 +51,7 @@ test('Part 24k-2: 1 and 8 lines are the bounds', () => {
   assert.equal(welcomeProblems('x')[0]!.field, 'lines');
 });
 
-test('Part 24k-2: adding lines splits evenly: three lines are 34 / 33 / 33, always summing to 100', () => {
+test('adding lines splits evenly: three lines are 34 / 33 / 33, always summing to 100', () => {
   assert.deepEqual(evenWeights(1), [100]);
   assert.deepEqual(evenWeights(2), [50, 50]);
   assert.deepEqual(evenWeights(3), [34, 33, 33]);
@@ -62,7 +62,7 @@ test('Part 24k-2: adding lines splits evenly: three lines are 34 / 33 / 33, alwa
     );
 });
 
-test('Part 24k-2: an old single welcome upgrades in memory, losslessly, with a stable id, and nothing is written back', () => {
+test('an old single welcome upgrades in memory, losslessly, with a stable id, and nothing is written back', () => {
   const stored = {
     presentation: { displayName: 'x', publicDescription: '', welcome: { text: '你好，我来了', version: 'welcome-v1' } },
     template: { id: 't' },
@@ -82,7 +82,7 @@ test('Part 24k-2: an old single welcome upgrades in memory, losslessly, with a s
   assert.deepEqual(upgradeProfile(listed).presentation.welcomes, listed.presentation.welcomes);
 });
 
-test('Part 24k-2: the readable diff treats an old welcome and its upgraded one-line list as the same, and lines as different', () => {
+test('the readable diff treats an old welcome and its upgraded one-line list as the same, and lines as different', () => {
   const base = {
     template: { id: 't', name: 'n', persona: 'p' },
     presentation: { displayName: 'd', publicDescription: '' },
@@ -100,7 +100,7 @@ test('Part 24k-2: the readable diff treats an old welcome and its upgraded one-l
   assert.equal(describeChange(listed, more), '改动：欢迎词');
 });
 
-test('Part 24k-2: a large synthetic sample follows the weights', () => {
+test('a large synthetic sample follows the weights', () => {
   const lines = [line('a', '甲', 50), line('b', '乙', 30), line('c', '丙', 20)];
   const rand = prng(20241102);
   const counts: Record<string, number> = { a: 0, b: 0, c: 0 };

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { purgeLegacyInvites, playerLoginsRemain } from '../../../../apps/server/identity/web-player-purge.ts';
 import { schema125 } from '../../fixtures/invite-tiers.ts';
 
-// Part 22a2: the one helper the cloud clearDatabase, the Node cleaner and the player-deletion purge share (all through
+// the one helper the cloud clearDatabase, the Node cleaner and the player-deletion purge share (all through
 // purgePlayerLogins). It runs on the real schema with foreign keys ON, so a wrong delete order fails here.
 const NOW = 1_800_000_000_000;
 

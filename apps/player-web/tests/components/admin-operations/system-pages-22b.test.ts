@@ -105,7 +105,7 @@ const status = (over: Partial<SystemStatusView> = {}): SystemStatusView => ({
         messageShape: 'not <tok>: <tok>',
         count: 3,
       },
-      // Part 24h: a refusal that names the table (or check label) that failed.
+      // a refusal that names the table (or check label) that failed.
       {
         code: 'WEB_RETENTION_UNEXPECTED_WORLD_DATA',
         phase: 'clearDatabase',
@@ -150,7 +150,7 @@ function mountSystem(
   t: test.TestContext,
   shown: SystemStatusView,
   o: { owner?: boolean; confirm?: boolean } = {},
-  /** Part 66b: the optional owner actions (absent in every earlier test, as on an older Worker). */
+  /** the optional owner actions (absent in every earlier test, as on an older Worker). */
   extra: Partial<Parameters<typeof systemView>[1]> = {},
 ) {
   const doc = installFakeDom(t);
@@ -237,7 +237,7 @@ test('系统状态 shows version, switches, prices, budget, UNKNOWN, 清理, 安
     'Turnstile',
     '告警邮件绑定',
     'deepseek / deepseek-chat / draft',
-    '$2.00 / 百万令牌', // Named exception (Part 24b-7d): was 「2 µ$ / 令牌」; the stored value is on hover
+    '$2.00 / 百万令牌', // The stored value is on hover.
     'v3',
     '2026-11-11',
     '20 天后到期',
@@ -286,14 +286,14 @@ test('续期价格 confirms first, runs once per request id and shows each row r
   (f.node.querySelector('#system-renew') as FakeElement).click();
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(f.confirms.length, 1);
-  // Named exception (Part 24b-7d): the command's English name is not shown to the administrator.
+  // the command's English name is not shown to the administrator.
   assert.match(f.confirms[0]!.message, /运维人员命令行里相同的续期/);
   assert.deepEqual(f.calls, [['renew', 'request-1']]);
   const text = f.node.querySelector('.system-result')!.textContent;
   assert.ok(
     text.includes('已续期') && text.includes('未到期') && text.includes('v2') && text.includes('$2.00 / 百万令牌'),
     text,
-  ); // Named exception (Part 24b-7d): was 「2 µ$」
+  );
   // Declining sends nothing.
   const declined = mountSystem(t, status(), { confirm: false });
   await declined.api.load();
@@ -360,7 +360,7 @@ function mountPoints(t: test.TestContext, o: { owner?: boolean; granted?: number
     duplicate: false,
   };
   const api = pointsView(root, {
-    // Part 24b-6: the 1.5 s hold of 重置全部额度 is shortened for the test (the real default is pinned in danger-zone's own test).
+    // the 1.5 s hold of 重置全部额度 is shortened for the test (the real default is pinned in danger-zone's own test).
     holdMs: 5,
     preview: async (target, amount) => {
       calls.push(['preview', target, amount]);
@@ -396,7 +396,7 @@ function mountPoints(t: test.TestContext, o: { owner?: boolean; granted?: number
     toast: () => {},
     newRequestId: () => `request-${++ids}`,
     disposed: () => false,
-    // Part 24b-1 fix: the live count waits for a pause in typing; tests that do not look at it keep it out of the way.
+    // the live count waits for a pause in typing; tests that do not look at it keep it out of the way.
     debounceMs: o.live ? 0 : 3_600_000,
   });
   const set = (id: string, value: string) => {
@@ -438,7 +438,7 @@ test('积分发放 by email: sent in full, never shown back; the answer is 玩�
   f.pick('email');
   f.set('#points-email', 'player@example.com');
   f.set('#points-amount', '15');
-  // Named exception (Part 24b-1 fix): 核对 is gone; the same answer appears by itself while the inputs change (debounced, here 0 ms).
+  // 核对 is gone; the same answer appears by itself while the inputs change (debounced, here 0 ms).
   await f.tick();
   await f.tick();
   const shown = f.node.textContent;
@@ -505,7 +505,7 @@ test('重置全部额度: owner only; the dialog shows accounts, total points an
   assert.equal(other.node.querySelector('#points-reset') as FakeElement | null, null);
   const f = mountPoints(t);
   await f.api.load();
-  // Named exception (Part 24b-6): 重置全部额度 is a danger zone, not a modal confirm. The opener shows the same impact (accounts, points,
+  // 重置全部额度 is a danger zone, not a modal confirm. The opener shows the same impact (accounts, points,
   // worst-case cost) in place; the action then needs the typed word 重置 and a held press. The server calls are the same two, in order.
   (f.node.querySelector('#points-reset') as FakeElement).click();
   await f.tick();
@@ -541,10 +541,10 @@ test('概览: today in UTC and the warnings in one line (no row of section links
   });
   await api.load();
   const text = (root as unknown as FakeElement).textContent;
-  for (const wanted of ['12', '9', '$2.50', '2026-10-22', '2 项价格即将到期', '近 24 小时新增 1 次结果未确认的调用']) // Named exception (Part 24b-7d): was 「1 个 UNKNOWN 调用」
+  for (const wanted of ['12', '9', '$2.50', '2026-10-22', '2 项价格即将到期', '近 24 小时新增 1 次结果未确认的调用'])
     assert.ok(text.includes(wanted), wanted);
   assert.ok(!text.includes('清理失败'), 'only the warnings that apply');
-  // Named exception (Part 24b-1 fix): the row of links under the chart repeated the navigation and is gone.
+  // the row of links under the chart repeated the navigation and is gone.
   assert.equal((root as unknown as FakeElement).querySelectorAll('.overview-links a').length, 0);
   assert.equal(warningLine({ priceExpiring: 0, retentionFailing: 0, unknownNew: 0 }), null);
   assert.equal(warningLine({ priceExpiring: 0, retentionFailing: 3, unknownNew: 0 }), '3 位玩家的清理失败');
@@ -558,19 +558,19 @@ const access = (permissions: string[], over: Partial<NavAccess> = {}): NavAccess
   conversations: true,
   ...over,
 });
-// Named exception (Part 24b-1): 预演测试 is listed UNDER 角色工作台, so the flat list walks the nested pages too.
+// 预演测试 is listed UNDER 角色工作台, so the flat list walks the nested pages too.
 const labels = (a: NavAccess) => visibleNav(a).flatMap((g) => groupPages(g).map((i) => i.label));
 
 test('the new navigation: who sees 总览, 积分发放, 系统状态 and the 22c placeholders; 总览 first; 玩家统计, 消耗表, 测试对话 in 运营', () => {
-  // Named exceptions (Part 24b-1): 概览 is called 总览, 角色资料 is 角色工作台, 玩家统计 moved to 运营 and 测试对话 now follows 消耗表.
+  // 概览 is called 总览, 角色资料 is 角色工作台, 玩家统计 moved to 运营 and 测试对话 now follows 消耗表.
   assert.deepEqual(labels(access([], { owner: true })), [
     '总览',
     '角色工作台',
-    // Named exception (Part 24b-2): 预演测试 is not a nav item any more (this access has no cast client, so no 关系与故事 either).
+    // 预演测试 is not a nav item any more (this access has no cast client, so no 关系与故事 either).
     '共创收件箱',
     '邀请与额度',
     '积分发放',
-    // Named exception (Part 24b-6): 玩家统计 left the nav (总览 has it).
+    // 玩家统计 left the nav (总览 has it).
     '消耗表',
     '测试对话',
     '系统状态',
@@ -579,7 +579,7 @@ test('the new navigation: who sees 总览, 积分发放, 系统状态 and the 22
   assert.deepEqual(labels(access([])), ['总览'], '总览 is for everyone who can log in');
   assert.deepEqual(labels(access(['points.grant'])), ['总览', '积分发放']);
   assert.deepEqual(labels(access(['system.read'])), ['总览', '系统状态']);
-  // Named exception (Part 24b-6): the 'stats' page no longer exists (it redirects to 总览), so it is not asked about here.
+  // the 'stats' page no longer exists (it redirects to 总览), so it is not asked about here.
   assert.equal(canSeePage('costs', access(['points.grant', 'system.read'])), false);
   assert.equal(canSeePage('points', access(['system.read'])), false);
   assert.equal(canSeePage('system', access(['points.grant'])), false);
@@ -607,7 +607,7 @@ test('系统状态 清理: each failing principal shows phase / sub / errorName 
   await f.api.load();
   const cells = f.node.querySelectorAll('td').map((td) => td.textContent);
   const start = cells.indexOf('clearDatabase');
-  // Part 24h: the table column sits after sub; '—' when the failure names none, the full name otherwise (the hover bubble's
+  // the table column sits after sub; '—' when the failure names none, the full name otherwise (the hover bubble's
   // text is part of the cell, which is how the keyboard and a screen reader get the name past the ellipsis).
   assert.deepEqual(cells.slice(start, start + 6), [
     'clearDatabase',

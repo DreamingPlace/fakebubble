@@ -12,7 +12,7 @@ import type { WebRuntimeStore } from '../../../../apps/server/platform/web-store
 import { FREEZE_NOW, schema128, seedFreezeScenario } from '../../fixtures/cast-freeze.ts';
 
 /**
- * Part 36: 👍 / 👎. One rating per player per message, idempotent as a desired state (up / down+target / none); only a reply of the
+ * 👍 / 👎. One rating per player per message, idempotent as a desired state (up / down+target / none); only a reply of the
  * character in the player's own conversation can be rated; a 👎 says what it rates (voice only when there is a voice).
  */
 function scenario() {
