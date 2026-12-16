@@ -24,6 +24,7 @@ import { onsetMsOf } from '../../../workers/audio/leading-onset.ts';
 import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 import { installWebAdminSpeech } from '../../../apps/server/characters/web-admin-speech-schema.ts';
 import { installWebClipTakes } from '../../../apps/server/characters/web-clip-takes-schema.ts';
+import { installVoiceModelSetting } from '../../../apps/server/generation/web-voice-model-setting.ts';
 import { installProfileImport } from '../../../apps/server/characters/web-profile-schema.ts';
 
 /** (synthetic only: a fake Fish transport and a fake text model, never a real call). */
@@ -49,7 +50,7 @@ type View = {
   slots: Slot[];
   ready: boolean;
   footerRequired: boolean;
-  voice: { url: string; referenceId: string } | null;
+  voice: { url: string; referenceId: string; model: string } | null;
 };
 
 function fixture(t: test.TestContext, freeTier = false) {
@@ -111,7 +112,8 @@ function fixture(t: test.TestContext, freeTier = false) {
     settle: () => {},
   };
   installWebAdminSpeech(raw);
-  chars.enableSpeech(new WebAdminSpeech(raw, clock, fish, budget as never, 's2.1-pro'));
+  installVoiceModelSetting(raw);
+  chars.enableSpeech(new WebAdminSpeech(raw, clock, fish, budget as never));
   const asked: string[] = [];
   const model: ClipDirectionModel = {
     model: 'deepseek-flash',
@@ -724,4 +726,56 @@ test('30b path B: a slot that is not approved is refused with that slot named; a
     (e: any) => e.code === 'CLIP_TAKE_UNUSABLE' && e.detail.slot === '欢迎 3' && Object.keys(e.detail).length === 1,
   );
   assert.ok(saved.saved.revision > first.saved.revision);
+});
+
+test('语音模型 of one character: follows the site until set; a set model makes the clips of another model need new ones, and 跟随站点 undoes it', async (t) => {
+  const { f, id } = await ready(t);
+  const choice = () => (f.chars.detail(f.auth, id).speech as { voiceModel: string }).voiceModel;
+  assert.equal(choice(), 'site');
+  const follows = await f.gen(id, 'line:line-a');
+  assert.equal((await f.view(id)).voice?.model, 's3-pro', 'the site model, unset, is S3 Pro');
+  assert.equal(follows.usable, true);
+  // Set to Drama 3: the take made for S3 Pro is no longer the character's voice, and the next clip is made with Drama 3.
+  assert.deepEqual({ ...f.chars.voiceModelSave(f.auth, id, { voiceModel: 'drama-3' }) }, { voiceModel: 'drama-3' });
+  assert.equal(choice(), 'drama-3');
+  const drama = await f.view(id);
+  assert.equal(drama.voice?.model, 'drama-3');
+  assert.equal(drama.slots[0]!.takes[0]!.usable, false);
+  const made = await f.gen(id, 'line:line-a');
+  assert.equal(made.usable, true);
+  assert.equal(
+    f.raw.get<{ binding: string; resolved_model: string }>(
+      'SELECT binding,resolved_model FROM web_clip_takes WHERE id=?',
+      made.takeId,
+    )!.resolved_model,
+    'drama-3',
+  );
+  // S3 Pro set explicitly stays S3 Pro when the site is switched; 跟随站点 follows it again.
+  f.chars.voiceModelSave(f.auth, id, { voiceModel: 's3-pro' });
+  assert.equal((await f.view(id)).voice?.model, 's3-pro');
+  f.chars.voiceModelSave(f.auth, id, { voiceModel: 'site' });
+  assert.equal(choice(), 'site');
+  assert.equal(f.raw.get('SELECT 1 FROM web_voice_model_characters'), undefined, '跟随站点 keeps no row');
+  assert.deepEqual(
+    f.raw
+      .all<{ action: string; target_id: string }>(
+        "SELECT action,target_id FROM web_admin_audit WHERE action='character-voice-model-set' ORDER BY seq",
+      )
+      .map((row) => ({ ...row })),
+    [
+      { action: 'character-voice-model-set', target_id: `${id}:site>drama-3` },
+      { action: 'character-voice-model-set', target_id: `${id}:drama-3>s3-pro` },
+      { action: 'character-voice-model-set', target_id: `${id}:s3-pro>site` },
+    ],
+  );
+  // Setting what is already set writes nothing; only the two models and 跟随站点 are accepted; the session is checked first.
+  f.chars.voiceModelSave(f.auth, id, { voiceModel: 'site' });
+  for (const voiceModel of ['s2.1-pro', 'pin:s2.1-pro', '', 3])
+    assert.throws(() => f.chars.voiceModelSave(f.auth, id, { voiceModel }), /INVALID_(ADMIN_)?REQUEST/);
+  assert.throws(() => f.chars.voiceModelSave(f.auth, id, { voiceModel: 'site', extra: 1 }), /INVALID_(ADMIN_)?REQUEST/);
+  assert.throws(
+    () => f.chars.voiceModelSave({ ...f.auth, csrf: 'wrong' }, id, { voiceModel: 'drama-3' }),
+    /CSRF|ADMIN/,
+  );
+  assert.equal(choice(), 'site');
 });

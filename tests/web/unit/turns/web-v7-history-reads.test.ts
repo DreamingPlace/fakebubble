@@ -152,7 +152,7 @@ const cases: {
       95: '111c843573caf345d79d9e730b8f682fc97cd8aadf0a209c2eb85c3844193030',
       200: 'e721198a094a371e8f297f4faa27e788f61a2be1326522946fc6a3c8708de2c5',
     },
-    queries: { 1: 67, 95: 65, 200: 65 },
+    queries: { 1: 68, 95: 66, 200: 66 },
   },
   {
     name: 'the v8 writer with a broadcast, after a reset',
@@ -164,7 +164,7 @@ const cases: {
       95: 'fe69bf7b121510a43de401a90cbc30efaa372aa90df895b0c8af22016cc799f6',
       200: '9253927bbb9231474bbf57d09125f18e7a8e5f5c9cb5e69d5dd15bd8691ca245',
     },
-    queries: { 1: 60, 95: 60, 200: 60 },
+    queries: { 1: 61, 95: 61, 200: 61 },
   },
 ];
 

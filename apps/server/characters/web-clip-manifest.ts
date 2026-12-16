@@ -1,13 +1,9 @@
-import {
-  DEFAULT_SITE_VOICE_MODEL,
-  resolveVoiceModel,
-  type FishModel,
-  type VoiceModelBinding,
-} from '../../../packages/contracts/audio.ts';
+import { resolveVoiceModel, type FishModel, type VoiceModelBinding } from '../../../packages/contracts/audio.ts';
 import type { VoiceBinding } from '../../../packages/contracts/media.ts';
 import { freeTier } from '../admission/web-free-tier.ts';
 import { SYNTHETIC_TRIAL_FOOTER } from '../conversation/web-vertical-publisher.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
+import { siteVoiceModel } from '../generation/web-voice-model-setting.ts';
 import { codeOf } from './web-profile-schema.ts';
 
 /**
@@ -27,11 +23,6 @@ export interface EffectiveVoice {
   /** Where the Fish id came from. 'live' is only the published voice of a character whose draft names none. */
   source: 'draft' | 'recorded' | 'prepared' | 'live';
 }
-
-const siteModels = new WeakMap<object, FishModel>();
-/** The model every un-pinned voice speaks with (FISH_VOICE_MODEL), set once by the business object. */
-export const setSiteVoiceModel = (store: object, model: FishModel) => void siteModels.set(store, model);
-export const siteVoiceModel = (store: object): FishModel => siteModels.get(store) ?? DEFAULT_SITE_VOICE_MODEL;
 
 /** The footer is a clip only while the free tier is off (the guest trial footer plays only then). */
 export const footerRequired = (store: BusinessStore) => !freeTier(store as { publicFreeTier?: boolean }).on;

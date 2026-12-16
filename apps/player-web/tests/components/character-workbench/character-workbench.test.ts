@@ -24,6 +24,7 @@ class Element extends EventTarget {
   required = false;
   type = '';
   className = '';
+  attributes = new Map<string, string>();
   files: File[] | null = null;
   private text = '';
   private val: string | undefined;
@@ -43,6 +44,12 @@ class Element extends EventTarget {
   }
   set value(v: string) {
     this.val = v;
+  }
+  setAttribute(name: string, value: string) {
+    this.attributes.set(name, value);
+  }
+  getAttribute(name: string) {
+    return this.attributes.get(name) ?? null;
   }
   get childElementCount() {
     return this.children.length;
@@ -480,7 +487,7 @@ test('publication requires a successful current proof plus explicit review, then
 
 /** the answer of take-list for a character with one empty welcome slot. */
 const takeView = (over: Record<string, unknown> = {}) => ({
-  voice: { referenceId: 'ref-1', model: 'drama-3', url: 'https://fish.audio/m/ref-1', speed: 1 },
+  voice: { referenceId: 'ref-1', model: 'drama-3', choice: 'site', url: 'https://fish.audio/m/ref-1', speed: 1 },
   footerRequired: false,
   speechAvailable: false,
   directionAvailable: false,
@@ -596,7 +603,44 @@ test('the 声音 tab has no 素材版本 and no pin: a new take follows the site
     path.endsWith('/take-estimate') ? { ok: false, reason: 'PRICE_MISSING' } : takeView({ speechAvailable: true }),
   );
   await f.click('读取成品');
-  assert.match(f.root.textContent, /将用 drama-3 朗读/);
+  assert.match(f.root.textContent, /将用 Drama 3 朗读/);
   assert.doesNotMatch(f.root.textContent, /素材版本|准备新素材版本|固定使用/);
   assert.equal(f.requests.filter((r) => r.path.endsWith('/material-prepare')).length, 0);
+});
+
+test('the 声音 tab: 语音模型 of this character is three buttons; a pick is sent as it is and the slots are read again', async (t) => {
+  const f = fixture(t);
+  f.detail.speech = {
+    available: true,
+    hasVoice: true,
+    voice: { referenceId: 'ref-1', profileId: 'jojo', version: 1, speed: 1, derived: true },
+    siteModel: 's3-pro',
+  };
+  await f.open();
+  let choice = 'site';
+  f.respond(async (path, body) => {
+    if (path.endsWith('/voice-model-save')) {
+      choice = (body as { voiceModel: string }).voiceModel;
+      return { voiceModel: choice };
+    }
+    return takeView({
+      speechAvailable: true,
+      voice: {
+        referenceId: 'ref-1',
+        model: choice === 'site' ? 's3-pro' : choice,
+        choice,
+        url: 'https://fish.audio/m/ref-1',
+        speed: 1,
+      },
+    });
+  });
+  await f.click('读取成品');
+  assert.match(f.root.textContent, /将用 S3 Pro 朗读.*跟随站点.*S3 Pro.*Drama 3/);
+  await f.click('Drama 3');
+  const saves = f.requests.filter((r) => r.path.endsWith('/voice-model-save'));
+  assert.deepEqual(
+    saves.map((r) => r.body),
+    [{ voiceModel: 'drama-3' }],
+  );
+  assert.match(f.root.textContent, /将用 Drama 3 朗读/);
 });

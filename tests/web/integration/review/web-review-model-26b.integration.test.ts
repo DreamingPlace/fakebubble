@@ -7,7 +7,7 @@ import type { WebRuntimeStore } from '../../../../apps/server/platform/web-store
 import {
   PROVIDER_PRICES,
   configureWebProvider,
-  installMissingDeepSeekPrices,
+  installMissingPrices,
   renewProviderPrices,
 } from '../../../../apps/server/generation/web-provider-configuration.ts';
 import { WebProviderOffline } from '../../../../apps/server/generation/web-provider-offline.ts';
@@ -209,8 +209,8 @@ test('a switch is refused while the target model has no price row in force (a re
     'REVIEW_MODEL_PRICE_MISSING',
   );
   assert.equal(currentReviewModel(f.store), PRO);
-  // the start-time install adds the row, and then the switch works
-  assert.equal(installMissingDeepSeekPrices(f.store as unknown as WebRuntimeStore, T0).length, 1);
+  // the start-time install adds the missing rows (the Flash review row and the site voice model's row), and then the switch works
+  assert.equal(installMissingPrices(f.store as unknown as WebRuntimeStore, T0).length, 2);
   assert.equal(
     f.accounts.saveReviewModel(o.cookie, o.csrf, o.origin, {
       requestId: 'now-priced',
@@ -368,7 +368,7 @@ test('both review price rows exist on a freshly initialized store', (t) => {
     ],
   );
   // starting the business object adds nothing that exists
-  assert.deepEqual(installMissingDeepSeekPrices(store as unknown as WebRuntimeStore, now + 1000), []);
+  assert.deepEqual(installMissingPrices(store as unknown as WebRuntimeStore, now + 1000), []);
   // renew-prices on this store: the 30-day rows of initialization are renewed once, then reported not-due
   const first = renewProviderPrices(store as unknown as WebRuntimeStore, now + 1000).filter(
     (r) => r.provider === 'deepseek' && r.phase === 'review',
@@ -386,7 +386,7 @@ test('both review price rows exist on a freshly initialized store', (t) => {
   );
 });
 
-test('a store at schema 131 gains ONLY the missing Flash review row at start; nothing existing changes; renew-prices leaves it alone', (t) => {
+test('a store at schema 131 gains ONLY the missing Flash review and S3 Pro speech rows at start; nothing existing changes; renew-prices leaves it alone', (t) => {
   const store = plain(t);
   const now = 1_800_000_000_000;
   priced(store, now, false);
@@ -398,10 +398,10 @@ test('a store at schema 131 gains ONLY the missing Flash review row at start; no
     'a deployment from before this Part: no Flash review row',
   );
 
-  const added = installMissingDeepSeekPrices(store as unknown as WebRuntimeStore, now + 5000);
-  assert.deepEqual(added, [`deepseek-${FLASH}-review-${now + 5000}`]);
+  const added = installMissingPrices(store as unknown as WebRuntimeStore, now + 5000);
+  assert.deepEqual(added, [`deepseek-${FLASH}-review-${now + 5000}`, `fish-s3-pro-speech-${now + 5000}`]);
   const after = everything();
-  assert.equal(after.length, before.length + 1);
+  assert.equal(after.length, before.length + 2);
   for (const row of before)
     assert.deepEqual(
       after.find((r) => r.id === row.id),
@@ -415,9 +415,9 @@ test('a store at schema 131 gains ONLY the missing Flash review row at start; no
   );
 
   // idempotent, however often it starts
-  assert.deepEqual(installMissingDeepSeekPrices(store as unknown as WebRuntimeStore, now + 6000), []);
-  assert.deepEqual(installMissingDeepSeekPrices(store as unknown as WebRuntimeStore, now + 7000), []);
-  assert.equal(everything().length, before.length + 1);
+  assert.deepEqual(installMissingPrices(store as unknown as WebRuntimeStore, now + 6000), []);
+  assert.deepEqual(installMissingPrices(store as unknown as WebRuntimeStore, now + 7000), []);
+  assert.equal(everything().length, before.length + 2);
 
   // renew-prices: the new row is not due, and a second pass at the same instant is a duplicate or not-due
   const rows = renewProviderPrices(store as unknown as WebRuntimeStore, now + 8000).filter(
@@ -434,15 +434,15 @@ test('a store at schema 131 gains ONLY the missing Flash review row at start; no
   );
 
   // an expired row is renew-prices' business, not start's: start never adds a second row for a model that has one
-  assert.deepEqual(installMissingDeepSeekPrices(store as unknown as WebRuntimeStore, now + 400 * 86_400_000), []);
+  assert.deepEqual(installMissingPrices(store as unknown as WebRuntimeStore, now + 400 * 86_400_000), []);
 });
 
 test('start never touches a store that was not initialized (no DeepSeek spending row, no price tables)', (t) => {
   const store = plain(t);
-  assert.deepEqual(installMissingDeepSeekPrices(store as unknown as WebRuntimeStore, 1_800_000_000_000), []);
+  assert.deepEqual(installMissingPrices(store as unknown as WebRuntimeStore, 1_800_000_000_000), []);
   assert.equal(store.get<{ n: number }>('SELECT count(*) n FROM web_provider_prices')!.n, 0);
   const bare = new Store(':memory:');
   t.after(() => bare.close());
-  assert.deepEqual(installMissingDeepSeekPrices(bare as unknown as WebRuntimeStore, 1), []);
+  assert.deepEqual(installMissingPrices(bare as unknown as WebRuntimeStore, 1), []);
   assert.equal(installReviewModelSchema(bare, 1), false, 'a store without operations is left alone');
 });

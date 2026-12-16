@@ -8,6 +8,7 @@ import {
   takeAudioBase64,
   takeEstimate,
   takeOf,
+  type CharacterVoiceChoice,
 } from './clip-takes-api.ts';
 import type { CharacterTemplate } from '../../../../packages/contracts/index.ts';
 import {
@@ -93,7 +94,13 @@ export type PreviewJob = {
 export type DraftBy = { index: number | null; initial: string; label: string };
 export type DraftHistory = {
   draftRevision: number | null;
-  revisions: { revision: number; savedAt: number; by: DraftBy; summary: string; profile: CharacterProfile }[];
+  revisions: {
+    revision: number;
+    savedAt: number;
+    by: DraftBy;
+    summary: string;
+    profile: CharacterProfile;
+  }[];
   earlier: CharacterProfile | null;
   groups: { group: string; by: DraftBy }[];
 };
@@ -122,7 +129,13 @@ export type CharacterDetail = {
     available: boolean;
     hasVoice: boolean;
     /** Part 29 B: the one voice the character speaks with. null = no binding and no recorded Fish id. */
-    voice?: { referenceId: string; profileId: string; version: number; speed: number; derived: boolean } | null;
+    voice?: {
+      referenceId: string;
+      profileId: string;
+      version: number;
+      speed: number;
+      derived: boolean;
+    } | null;
     /** The model that will actually speak for an un-pinned voice. */
     siteModel?: string;
     /** The 结束成品 exists only while the free tier is off. */
@@ -144,7 +157,13 @@ export type Material = {
   profileHash: string;
   approved: boolean;
   createdAt: number;
-  voice: { profileId: string; version: number; referenceId: string; model: string; pinned?: boolean };
+  voice: {
+    profileId: string;
+    version: number;
+    referenceId: string;
+    model: string;
+    pinned?: boolean;
+  };
   /** Part 29: N in creation order for this character ("素材版本 N"). */
   number?: number;
   /** Why it cannot be used with the draft as it is now (null: usable). */
@@ -402,7 +421,10 @@ export class CharacterAdminClient {
       published:
         r.published === null
           ? null
-          : { version: num(object(r.published).version), profile: profile(object(r.published).profile) },
+          : {
+              version: num(object(r.published).version),
+              profile: profile(object(r.published).profile),
+            },
       draft: r.draft === null ? null : draft(r.draft),
       previews: rows(r.previews).map(preview),
       previewAvailable: flag(r.previewAvailable),
@@ -437,11 +459,19 @@ export class CharacterAdminClient {
   async profilePreview(id: string, expectedRevision: number) {
     const r = object(await this.call(id, 'preview', { expectedRevision }));
     if (r.kind !== 'profile-preview' || r.externalCalls !== false) throw invalid();
-    return { draft: draft(r.draft), published: r.published === null ? null : profile(r.published) };
+    return {
+      draft: draft(r.draft),
+      published: r.published === null ? null : profile(r.published),
+    };
   }
   async startPreview(
     id: string,
-    input: { requestId: string; draftRevision: number; profileHash: string; message: string },
+    input: {
+      requestId: string;
+      draftRevision: number;
+      profileHash: string;
+      message: string;
+    },
   ) {
     return preview(await this.call(id, 'review-start', input));
   }
@@ -452,6 +482,10 @@ export class CharacterAdminClient {
   async takes(id: string) {
     return clipTakes(await this.call(id, 'take-list'));
   }
+  /** 语音模型 of this character (材料 permission; the server checks). */
+  async saveVoiceModel(id: string, voiceModel: CharacterVoiceChoice) {
+    await this.call(id, 'voice-model-save', { voiceModel });
+  }
   async takeAudio(id: string, takeId: string) {
     return takeAudioBase64(await this.call(id, 'take-audio', { takeId }));
   }
@@ -460,12 +494,21 @@ export class CharacterAdminClient {
   }
   async takeEstimate(id: string, slotKeys: string[], markup?: string) {
     return takeEstimate(
-      await this.call(id, 'take-estimate', { slotKeys, ...(markup === undefined ? {} : { markup }) }),
+      await this.call(id, 'take-estimate', {
+        slotKeys,
+        ...(markup === undefined ? {} : { markup }),
+      }),
     );
   }
   async takeGenerate(
     id: string,
-    input: { requestId: string; slotKey: string; acknowledgeMicros: number; feedback?: string; markup?: string },
+    input: {
+      requestId: string;
+      slotKey: string;
+      acknowledgeMicros: number;
+      feedback?: string;
+      markup?: string;
+    },
   ) {
     return takeOf(await this.call(id, 'take-generate', input));
   }
@@ -529,7 +572,9 @@ export class CharacterAdminClient {
                   text: string(a.text),
                   state: a.state,
                   ...(issue && (issue.state === 'unknown' || issue.state === 'released')
-                    ? { issue: { state: issue.state, code: string(issue.code) } }
+                    ? {
+                        issue: { state: issue.state, code: string(issue.code) },
+                      }
                     : {}),
                 };
               }),
@@ -566,7 +611,12 @@ export class CharacterAdminClient {
   }
   async prepareMaterial(
     id: string,
-    input: { requestId: string; draftRevision: number; profileHash: string; model?: string },
+    input: {
+      requestId: string;
+      draftRevision: number;
+      profileHash: string;
+      model?: string;
+    },
   ) {
     return string(object(await this.call(id, 'material-prepare', input)).materialId);
   }
@@ -581,7 +631,12 @@ export class CharacterAdminClient {
     return `data:image/png;base64,${string(r.base64)}`;
   }
   async upload(id: string, materialId: string, kind: 'welcome' | 'footer', base64: string, lineId?: string) {
-    await this.call(id, 'material-upload', { materialId, kind, base64, ...(lineId === undefined ? {} : { lineId }) });
+    await this.call(id, 'material-upload', {
+      materialId,
+      kind,
+      base64,
+      ...(lineId === undefined ? {} : { lineId }),
+    });
   }
   /** What 生成 of one slot would say and cost, or why it is not offered. Holds nothing. */
   async speechEstimate(id: string, materialId: string, slot: 'welcome' | 'footer', lineId?: string) {
@@ -609,8 +664,13 @@ export class CharacterAdminClient {
   }
   async audio(id: string, materialId: string, kind: 'welcome' | 'footer', lineId?: string) {
     return string(
-      object(await this.call(id, 'material-audio', { materialId, kind, ...(lineId === undefined ? {} : { lineId }) }))
-        .base64,
+      object(
+        await this.call(id, 'material-audio', {
+          materialId,
+          kind,
+          ...(lineId === undefined ? {} : { lineId }),
+        }),
+      ).base64,
     );
   }
   /** `lineIds`: the lines heard and ticked, for a welcome of 2+ lines (a single welcome is ticked as before). */
@@ -653,7 +713,11 @@ export class CharacterAdminClient {
     const r = object(await this.call(id, 'draft-history'));
     const by = (v: unknown): DraftBy => {
       const b = object(v);
-      return { index: b.index === null ? null : num(b.index), initial: string(b.initial), label: string(b.label) };
+      return {
+        index: b.index === null ? null : num(b.index),
+        initial: string(b.initial),
+        label: string(b.label),
+      };
     };
     return {
       draftRevision: r.draftRevision === null ? null : num(r.draftRevision),
@@ -688,13 +752,20 @@ export class CharacterAdminClient {
   /** 恢复此版本 (owner only): publishes version `version` again as the next version. Same requestId = same answer. */
   async restore(id: string, input: { requestId: string; version: number; liveVersion: number }) {
     const r = object(await this.call(id, 'restore', input));
-    return { version: num(r.version), restoredFrom: num(r.restoredFrom), publishedAt: num(r.publishedAt) };
+    return {
+      version: num(r.version),
+      restoredFrom: num(r.restoredFrom),
+      publishedAt: num(r.publishedAt),
+    };
   }
   /** 下线 / 重新上线 (owner only). Same requestId = same answer. `liveVersion` is the version the confirm named. */
   async setAvailability(id: string, action: 'offline' | 'online', input: { requestId: string; liveVersion: number }) {
     const r = object(await this.call(id, action, input));
     if (r.action !== action) throw invalid();
-    return { version: num(r.version), position: r.position === null ? null : num(r.position) };
+    return {
+      version: num(r.version),
+      position: r.position === null ? null : num(r.position),
+    };
   }
   /** 拖动排序: this admin's own order of one group (all of its members, in the new order). Never affects anyone else. */
   async saveOrder(group: SidebarGroup, ids: readonly string[]) {
@@ -712,7 +783,14 @@ export class CharacterAdminClient {
       pendingOperations: num(r.pendingOperations),
     };
   }
-  async deleteStart(id: string, input: { requestId: string; previewHash: string; acknowledgeDeleteAllChats: boolean }) {
+  async deleteStart(
+    id: string,
+    input: {
+      requestId: string;
+      previewHash: string;
+      acknowledgeDeleteAllChats: boolean;
+    },
+  ) {
     return deletion(await this.call(id, 'delete-start', input));
   }
   async deleteStatus(id: string) {

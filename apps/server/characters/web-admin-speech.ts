@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { EXPRESSIONS, SOUND_CUES } from '../../../packages/contracts/index.ts';
 import type { Clock, Expression, SoundCue } from '../../../packages/contracts/index.ts';
 import type { FishModel, VoiceIdentity } from '../../../packages/contracts/audio.ts';
+import { siteVoiceModel } from '../generation/web-voice-model-setting.ts';
 import { DetailedError, DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { fishSpeechRequest } from '../../../workers/audio/fish.ts';
 import { finalizeFishWav, inspectPCM } from '../../../workers/audio/wav.ts';
@@ -45,7 +46,6 @@ export class WebAdminSpeech {
   private readonly clock: Clock;
   private readonly fish: FakeFish;
   private readonly budget: WebAdminSpeechBudget;
-  private readonly model: FishModel;
   private readonly nextId: () => string;
   private readonly inFlight = new Set<string>();
   private readonly settling = new Set<string>();
@@ -54,20 +54,17 @@ export class WebAdminSpeech {
     clock: Clock,
     fish: FakeFish,
     budget: WebAdminSpeechBudget,
-    /** `FISH_VOICE_MODEL` (already validated at startup). */
-    model: FishModel,
     nextId: () => string = randomUUID,
   ) {
     this.store = store;
     this.clock = clock;
     this.fish = fish;
     this.budget = budget;
-    this.model = model;
     this.nextId = nextId;
   }
-  /** The model every un-pinned voice speaks with. */
+  /** The model every un-pinned voice speaks with now: the owner's site setting, read again at every call. */
   get siteModel(): FishModel {
-    return this.model;
+    return siteVoiceModel(this.store);
   }
   private now() {
     const now = this.clock.now();
@@ -97,7 +94,7 @@ export class WebAdminSpeech {
         }
       : null;
   }
-  private price(model: FishModel = this.model) {
+  private price(model: FishModel) {
     const now = this.now();
     return this.store.get<{ id: string; upper_micros_per_unit: number }>(
       `SELECT id,upper_micros_per_unit FROM web_provider_prices
@@ -108,14 +105,14 @@ export class WebAdminSpeech {
       now,
     );
   }
-  private requirePrice(model: FishModel = this.model) {
+  private requirePrice(model: FishModel) {
     const price = this.price(model);
     // A located refusal: it names the provider and the model whose price row is not in force, before anything is held.
     if (!price) throw new DetailedError('SPEECH_PRICE_REQUIRED', { provider: 'fish', model, unit: 'byte' });
     return price;
   }
-  private speech(call: Call, voice: VoiceIdentity, jobId: string) {
-    const model = call.model ?? this.model;
+  /** One call on ONE model: the caller resolves it (`call.model ?? this.siteModel`) once and sends, reserves and prices with it. */
+  private speech(call: Call, voice: VoiceIdentity, jobId: string, model: FishModel) {
     ensure(
       typeof call.text === 'string' &&
         call.text.trim() &&
@@ -144,14 +141,14 @@ export class WebAdminSpeech {
   estimateCalls(characterId: string, revision: number, calls: Call[]) {
     const voice = this.voiceFor(characterId, revision);
     if (!voice) return { ok: false as const, reason: 'NO_VOICE_REFERENCE' };
-    const model = calls[0]?.model ?? this.model;
+    const model = calls[0]?.model ?? this.siteModel;
     const price = this.price(model);
     if (!price) return { ok: false as const, reason: 'PRICE_MISSING' };
     let bytes = 0,
       characters = 0;
     try {
       for (const call of calls) {
-        bytes += this.speech(call, voice, 'estimate').prepared.bytes;
+        bytes += this.speech(call, voice, 'estimate', model).prepared.bytes;
         characters += [...call.text].length;
       }
     } catch {
@@ -204,10 +201,10 @@ export class WebAdminSpeech {
     const prior = this.byRequest(input.requestId, input.ordinal);
     if (prior) return this.replay(prior, requestHash);
     ensure(this.inFlight.size < IN_FLIGHT_MAX, 'SPEECH_BUSY');
-    const callModel = input.model ?? this.model;
+    const callModel = input.model ?? this.siteModel;
     const price = this.requirePrice(callModel);
     const callId = this.nextId();
-    const { request, prepared } = this.speech(input, voice, `adm-${callId}`);
+    const { request, prepared } = this.speech(input, voice, `adm-${callId}`, callModel);
     const held = prepared.bytes * price.upper_micros_per_unit;
     ensure(Number.isSafeInteger(held) && held > 0, 'SPEECH_TEXT_INVALID');
     ensure(input.acknowledgeMicros === held, 'SPEECH_ESTIMATE_CHANGED');
@@ -643,8 +640,10 @@ export class WebAdminSpeech {
     ensure(voice, 'SPEECH_VOICE_REQUIRED');
     // Bubbles already spoken under this request id are replayed for free; the rest are what the person confirmed.
     const fresh = planned.calls.filter((call) => !this.byRequest(requestId, call.ordinal));
-    const total = fresh.reduce((sum, call) => sum + this.speech(call, voice, 'estimate').prepared.bytes, 0);
-    const price = fresh.length ? this.requirePrice() : null;
+    // One listen is one purchase on one model: a switch made while it runs applies to the next listen, not to its later bubbles.
+    const model = this.siteModel;
+    const total = fresh.reduce((sum, call) => sum + this.speech(call, voice, 'estimate', model).prepared.bytes, 0);
+    const price = fresh.length ? this.requirePrice(model) : null;
     ensure(
       fresh.length === 0 ||
         (Number.isSafeInteger(acknowledgeMicros) && acknowledgeMicros === total * price!.upper_micros_per_unit),
@@ -652,9 +651,10 @@ export class WebAdminSpeech {
     );
     const clips: AdminClip[] = [];
     for (const call of planned.calls) {
-      const prepared = this.speech(call, voice, 'estimate').prepared;
+      const prepared = this.speech(call, voice, 'estimate', model).prepared;
       const { clip } = await this.speak(authorize, {
         ...call,
+        model,
         acknowledgeMicros: price ? prepared.bytes * price.upper_micros_per_unit : null,
       });
       clips.push(clip);

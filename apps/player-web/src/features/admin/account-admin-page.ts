@@ -148,6 +148,9 @@ type Port = Pick<
   /** Part 37a: 回复写法 (owner only; the card is drawn only for the owner). */
   writerSetting?: AccountAdminApi['writerSetting'];
   saveWriterSetting?: AccountAdminApi['saveWriterSetting'];
+  /** 语音模型 (owner only): the button of 关系与故事. */
+  voiceModelSetting?: AccountAdminApi['voiceModelSetting'];
+  saveVoiceModelSetting?: AccountAdminApi['saveVoiceModelSetting'];
   saveModelSettings?: AccountAdminApi['saveModelSettings'];
   /** 共创收件箱. Optional: a page without it simply has no inbox tab. */
   cocreation?: Pick<CocreationAdminClient, 'counts' | 'list' | 'detail' | 'setStatus' | 'star' | 'note' | 'adopt'> &
@@ -1167,6 +1170,15 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     toast: (text, tone) => toasts.show(text, tone ?? 'info'),
     disposed: () => disposed,
     download: browserDownload,
+    ...(port.voiceModelSetting && port.saveVoiceModelSetting
+      ? {
+          voice: {
+            load: () => port.voiceModelSetting!(),
+            save: (input) => port.saveVoiceModelSetting!(input),
+            isOwner: () => session?.member.role === 'owner',
+          },
+        }
+      : {}),
   });
   const toasts = toastHost(q('main'));
   toastSink = (text, tone) => void toasts.show(text, tone);

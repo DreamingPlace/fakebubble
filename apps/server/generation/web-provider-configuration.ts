@@ -7,6 +7,7 @@ import { webConcurrency } from '../../../config/web-concurrency.ts';
 import type { WebBudgetPolicy } from '../budget/web-provider-budget-contract.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { PLAYER_MODELS } from '../../../packages/contracts/player-models.ts';
+import { DEFAULT_SITE_VOICE_MODEL } from '../../../packages/contracts/audio.ts';
 
 /**
  * Conservative USD upper bounds, in whole micro-dollars per unit (a token is billed at the dearer of its input/output rate).
@@ -19,12 +20,12 @@ export const PROVIDER_PRICES = [
   { provider: 'deepseek', model: DEFAULT_TEXT_MODELS.draft, phase: 'draft', unit: 'token', upper: 2 },
   { provider: 'deepseek', model: DEFAULT_TEXT_MODELS.review, phase: 'review', unit: 'token', upper: 4 },
   // Part 26b: the owner may switch the review model to V4.1 Flash ($0.30 / $1.20 per million at the peak list price, so a token
-  // is bounded by 2 micro-USD). Both review rows must exist whenever either can be chosen (installMissingDeepSeekPrices).
+  // is bounded by 2 micro-USD). Both review rows must exist whenever either can be chosen (installMissingPrices).
   { provider: 'deepseek', model: 'deepseek-flash', phase: 'review', unit: 'token', upper: 2 },
+  { provider: 'fish', model: 's3-pro', phase: 'speech', unit: 'byte', upper: 15 },
   { provider: 'fish', model: 's2.1-pro', phase: 'speech', unit: 'byte', upper: 15 },
-  // Drama 3 is billed per CHARACTER: $10/M during the launch discount (until 2026-11-12), $50/M after it. The ledger reserves
-  // per UTF-8 byte (never fewer than the characters, so never an understatement) at the list price of $50/M, from the day
-  // renew-prices installs it: an ASCII direction is one byte per character, and the date is the owner's, not the code's.
+  // Fish bills every TTS model per UTF-8 byte. Drama 3 was $10/M during the launch discount (until 2026-11-12), $50/M after it:
+  // the ledger reserves $50/M, from the day renew-prices installs it, and the date is the owner's, not the code's.
   { provider: 'fish', model: 'drama-3', phase: 'speech', unit: 'byte', upper: 50 },
   { provider: 'xai', model: PLAYER_MODELS.xai.model, phase: 'draft', unit: 'token', upper: 6 },
   { provider: 'gemini', model: PLAYER_MODELS.gemini.model, phase: 'draft', unit: 'token', upper: 8 },
@@ -106,21 +107,24 @@ export function renewProviderPrices(store: WebRuntimeStore, now: number): PriceR
 }
 
 /**
- * Part 26b, at business-object start: adds every DeepSeek row of PROVIDER_PRICES that has no row AT ALL yet, so a review can
- * never fail with WEB_PROVIDER_PRICE_REQUIRED after a deploy or after the owner switches the review model. It only ADDS: a
- * (provider, model, phase) that already has any row, in force or expired, is left exactly as it is (expiry and price changes
- * are `renew-prices`' job). The new row is a normal 90-day version-1 row, so `renew-prices` reports it not-due. Other providers
- * stay with `renew-prices` (their availability is the owner's decision). Before initialization (no DeepSeek spending row) it
- * does nothing. Returns the rows it added.
+ * At business-object start: adds every row of PROVIDER_PRICES that the running code needs from its first call and that has no row
+ * AT ALL yet: the DeepSeek rows (so a review can never fail with WEB_PROVIDER_PRICE_REQUIRED after a deploy or after the owner
+ * switches the review model) and the Fish row of the default voice model (so that a site that has never chosen a voice model, which
+ * speaks with it, can never fail with it). It only ADDS: a (provider, model, phase) that already has any row, in force or expired,
+ * is left exactly as it is (expiry and price changes are `renew-prices`' job). The new row is a normal 90-day version-1 row, so
+ * `renew-prices` reports it not-due. Every other row stays with `renew-prices` (their availability is the owner's decision). Before
+ * initialization (no spending row of the row's provider) it does nothing. Returns the rows it added.
  */
-export function installMissingDeepSeekPrices(store: WebRuntimeStore, now: number): string[] {
+export function installMissingPrices(store: WebRuntimeStore, now: number): string[] {
   const has = (name: string) => !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
   if (!has('web_provider_prices') || !has('web_provider_spending')) return [];
   if (!store.get("SELECT 1 FROM web_provider_spending WHERE provider='deepseek'")) return [];
   return store.transaction(() => {
     const added: string[] = [];
     for (const price of PROVIDER_PRICES) {
-      if (price.provider !== 'deepseek') continue;
+      const needed =
+        price.provider === 'deepseek' || (price.provider === 'fish' && price.model === DEFAULT_SITE_VOICE_MODEL);
+      if (!needed || !store.get('SELECT 1 FROM web_provider_spending WHERE provider=?', price.provider)) continue;
       if (
         store.get(
           'SELECT 1 FROM web_provider_prices WHERE provider=? AND model=? AND phase=?',

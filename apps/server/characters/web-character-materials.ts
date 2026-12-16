@@ -5,13 +5,8 @@ import {
   type VoiceModelBinding,
 } from '../../../packages/contracts/audio.ts';
 import type { VoiceBinding } from '../../../packages/contracts/media.ts';
-import {
-  clipManifest,
-  effectiveVoice,
-  footerRequired,
-  setSiteVoiceModel,
-  siteVoiceModel,
-} from './web-clip-manifest.ts';
+import { clipManifest, effectiveVoice, footerRequired } from './web-clip-manifest.ts';
+import { siteVoiceModel } from '../generation/web-voice-model-setting.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { SYNTHETIC_TRIAL_FOOTER } from '../conversation/web-vertical-publisher.ts';
@@ -232,7 +227,6 @@ export class WebCharacterMaterials {
   private speech: WebAdminSpeech | null = null;
   enableSpeech(speech: WebAdminSpeech) {
     this.speech = speech;
-    setSiteVoiceModel(this.store, speech.siteModel);
   }
   /** Part 30: the slot/take layer reads the same speech path (null until it is enabled). */
   get speechPath() {
@@ -344,6 +338,7 @@ export class WebCharacterMaterials {
         (input.model === undefined ||
           input.model === 's2.1-pro' ||
           input.model === PINNED_S21_BINDING ||
+          input.model === 's3-pro' ||
           input.model === 'drama-3'),
       'INVALID_MATERIAL_REQUEST',
     );

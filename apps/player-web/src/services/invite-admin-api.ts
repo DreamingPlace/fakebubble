@@ -22,12 +22,15 @@ export const ADMIN_EXPORT_DEADLINE_MS = 60_000;
 export const ADMIN_GENERATE_DEADLINE_MS = 60_000;
 /** Paths that only READ (their last segment): the ones a newer page-open may cancel, and whose interruption is not a lost write. */
 const READ_PATH =
-  /(?:^|\/)(?:list|read|status|detail|counts|draft|home-order|versions?|library|options|items|arc-read|closed-read|memes-list|memes-queue|batch-list|batch-detail|unknown-calls|failed-replies|validate|review-read|writer-read|stage-latency|chart|costs|players|spend-by-type|stats|relation\/(?:detail|stats|order)|wordings\/list|members\/list|points\/(?:preview|reset-preview|cocreation)|overview\/read|models\/read)$/;
+  /(?:^|\/)(?:list|read|status|detail|counts|draft|home-order|versions?|library|options|items|arc-read|closed-read|memes-list|memes-queue|batch-list|batch-detail|unknown-calls|failed-replies|validate|review-read|writer-read|voice-model-read|stage-latency|chart|costs|players|spend-by-type|stats|relation\/(?:detail|stats|order)|wordings\/list|members\/list|points\/(?:preview|reset-preview|cocreation)|overview\/read|models\/read)$/;
 export const isReadPath = (path: string) => READ_PATH.test(path);
 const EXPORT_PATH = /export/;
 const GENERATE_PATH = /(?:generate|tidy|speak|start|take-audio|import-file|import-legacy|memes-import|upload)$/;
 /** The deadline of one request and the name that appears in the notes. */
-export function adminDeadline(path: string): { ms: number; name: 'session' | 'export' | 'generate' | 'default' } {
+export function adminDeadline(path: string): {
+  ms: number;
+  name: 'session' | 'export' | 'generate' | 'default';
+} {
   if (path === '/session') return { ms: ADMIN_SESSION_DEADLINE_MS, name: 'session' };
   if (isReadPath(path)) return { ms: ADMIN_DEADLINE_MS, name: 'default' };
   if (EXPORT_PATH.test(path)) return { ms: ADMIN_EXPORT_DEADLINE_MS, name: 'export' };
@@ -107,7 +110,10 @@ export class InviteAdminApi {
           ...(control ? { signal: control.signal } : {}),
           ...(body
             ? {
-                headers: { 'Content-Type': 'application/json', ...(this.csrf ? { 'X-CSRF-Token': this.csrf } : {}) },
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...(this.csrf ? { 'X-CSRF-Token': this.csrf } : {}),
+                },
                 body: JSON.stringify(body),
               }
             : {}),

@@ -106,6 +106,35 @@ async function run(freeTier: boolean) {
       check(!/素材版本|准备新素材版本|加载.*试听/.test(body), `${at}: a 素材版本 / 加载 button is still on the screen`);
       check((await page.locator('section.vc-slot').count()) === slots, `${at}: expected ${slots} slots`);
       check(/将用 .* 朗读/.test(body), `${at}: the model that will speak is not shown`);
+      if (!freeTier) {
+        // 语音模型 of this character: three buttons, 跟随站点 pressed first; Drama 3 is one click, survives a reload, and 跟随站点
+        // undoes it. The clips of the journey below are made with whatever it ends on.
+        const pick = (label: string) => page.locator(`.vc-voice-line .seg-button:text-is("${label}")`);
+        const pressed = async () =>
+          (await page.locator('.vc-voice-line .seg-button[aria-pressed="true"]').allInnerTexts()).join('|');
+        check((await pressed()) === '跟随站点', `${at}: 跟随站点 is not pressed first (${await pressed()})`);
+        check(/将用 S3 Pro 朗读/.test(body), `${at}: the site model unset is not S3 Pro`);
+        const before = calls(/voice-model-save/);
+        await pick('Drama 3').click();
+        await wait(700);
+        check(calls(/voice-model-save/) === before + 1, `${at}: one pick is not one request`);
+        check(/将用 Drama 3 朗读/.test(await text()), `${at}: the line does not say Drama 3 after the pick`);
+        await shot('voice-model-drama');
+        await open(`characters/${id}`);
+        await tab('声音');
+        check((await pressed()) === 'Drama 3', `${at}: the pick did not survive a reload (${await pressed()})`);
+        await pick('跟随站点').click();
+        await wait(700);
+        check(
+          (await pressed()) === '跟随站点' && /将用 S3 Pro 朗读/.test(await text()),
+          `${at}: 跟随站点 did not undo the pick`,
+        );
+        check(
+          (await page.locator('.vc-voice-line').evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth + 1)) ===
+            true,
+          `${at}: the voice line scrolls sideways`,
+        );
+      }
       const link = page.locator('a.vc-link').first();
       check(
         (await link.getAttribute('href')) === `https://fish.audio/m/fish-takes-${width}`,

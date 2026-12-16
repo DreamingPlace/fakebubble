@@ -31,7 +31,7 @@ test('every known provider call lands in the aggregate table at LIST price; the 
   const rows = f.all<UsageRow>('SELECT * FROM web_provider_usage ORDER BY phase,provider').map((row) => ({ ...row }));
   assert.deepEqual(
     rows.map((row) => `${row.provider}:${row.model}:${row.phase}`),
-    ['xai:grok-4.7:draft', 'deepseek:deepseek-v4-pro:review', 'fish:s2.1-pro:speech'],
+    ['xai:grok-4.7:draft', 'deepseek:deepseek-v4-pro:review', 'fish:s3-pro:speech'],
   );
   assert.ok(rows.every((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.day) && row.calls === 1));
   assert.deepEqual(Object.keys(rows[0]!).sort(), [

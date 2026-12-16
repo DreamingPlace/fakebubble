@@ -9,6 +9,7 @@ import {
   type CastCompilePreviewResult,
   type CastDraftResult,
 } from '../../../src/services/cast-admin-api.ts';
+import type { VoiceModelView } from '../../../../../packages/contracts/voice-model.ts';
 import { InviteLocalApiError } from '../../../src/services/invite-local-api.ts';
 import { castView, type CastViewHost } from '../../../src/features/admin/cast/cast-view.ts';
 import { seesPanel } from '../../../src/features/admin/cast/cast-character.ts';
@@ -107,14 +108,20 @@ test('a manual setting is an override; choosing the default again, or clearing i
   const base = defaultKnowledge(doc, story, who);
   const other = nextKnowledge(base);
   setKnowledge(doc, story, who, other);
-  assert.deepEqual(knowledgeOf(doc, story, who), { level: other, fromOverride: true });
+  assert.deepEqual(knowledgeOf(doc, story, who), {
+    level: other,
+    fromOverride: true,
+  });
   // the server sees the same thing
   assert.deepEqual(
     castKnowledge(doc, who).find((r) => r.storyId === story.id),
     { storyId: story.id, level: other, fromOverride: true },
   );
   clearKnowledge(story, who);
-  assert.deepEqual(knowledgeOf(doc, story, who), { level: base, fromOverride: false });
+  assert.deepEqual(knowledgeOf(doc, story, who), {
+    level: base,
+    fromOverride: false,
+  });
   setKnowledge(doc, story, who, other);
   setKnowledge(doc, story, who, base);
   assert.equal(
@@ -159,6 +166,18 @@ test('group stories are lived by every member (server view) and 称呼/相处 ar
   );
 });
 
+const voiceView = (current: 's3-pro' | 'drama-3', over: Partial<VoiceModelView> = {}): VoiceModelView => ({
+  current,
+  unset: false,
+  available: true,
+  options: [
+    { id: 's3-pro', label: 'S3 Pro', microsPerByte: 15 },
+    { id: 'drama-3', label: 'Drama 3', microsPerByte: 50 },
+  ],
+  changedAt: null,
+  changedBy: null,
+  ...over,
+});
 // ---- the page, on the fake DOM ----------------------------------------------------------------------------------------
 type Calls = {
   saves: { revision: number; doc: CastDoc }[];
@@ -175,12 +194,26 @@ function page(
     /** Someone else saves first: `true` changes another part of the draft (merged), 'same-field' the very field being edited. */
     conflictOnce?: boolean | 'same-field';
     /** the character API behind + 角色 (and whether this administrator may create characters). */
-    characters?: { saves: { id: string; revision: number | null; name: string }[]; canCreate?: boolean };
+    characters?: {
+      saves: { id: string; revision: number | null; name: string }[];
+      canCreate?: boolean;
+    };
+    /** 语音模型 (owner only): what the server says, what is asked in the confirm, and every save it was sent. */
+    voice?: {
+      owner?: boolean;
+      view?: VoiceModelView | 'fail';
+      asked: string[];
+      saves: { requestId: string; voiceModel: string }[];
+      answer?: boolean;
+    };
   } = {},
 ) {
   const document = installFakeDom(t);
   const root = document.createElement('div') as unknown as FakeElement;
-  let server = { revision: options.revision ?? 7, doc: structuredClone(options.doc ?? sampleCast()) };
+  let server = {
+    revision: options.revision ?? 7,
+    doc: structuredClone(options.doc ?? sampleCast()),
+  };
   let latest = 2;
   const calls: Calls = { saves: [], publishes: [], rollbacks: [], imports: [] };
   let conflict = options.conflictOnce === true || options.conflictOnce === 'same-field';
@@ -207,7 +240,11 @@ function page(
         })),
         latest,
       };
-    if (path === 'validate') return { revision: server.revision, validation: { errors: [], warnings: [] } };
+    if (path === 'validate')
+      return {
+        revision: server.revision,
+        validation: { errors: [], warnings: [] },
+      };
     if (path === 'compile-preview') {
       const compiled = compileCastViewDetailed(server.doc, String(body.characterId));
       return {
@@ -219,32 +256,66 @@ function page(
       };
     }
     if (path === 'save') {
-      calls.saves.push({ revision: body.expectedRevision as number, doc: structuredClone(body.doc as CastDoc) });
+      calls.saves.push({
+        revision: body.expectedRevision as number,
+        doc: structuredClone(body.doc as CastDoc),
+      });
       if (conflict) {
         conflict = false;
         // someone else saved first
         const theirs = structuredClone(server.doc);
         if (options.conflictOnce === 'same-field') theirs.directions[0]!.addresses[0]!.text = '他改的称呼';
-        else theirs.world = { ...theirs.world, background: `${theirs.world.background}（他加的）` };
+        else
+          theirs.world = {
+            ...theirs.world,
+            background: `${theirs.world.background}（他加的）`,
+          };
         server = { revision: server.revision + 1, doc: theirs };
         throw new InviteLocalApiError(409, 'CAST_REVISION_CONFLICT');
       }
       if (body.expectedRevision !== server.revision) throw new InviteLocalApiError(409, 'CAST_REVISION_CONFLICT');
-      server = { revision: server.revision + 1, doc: structuredClone(body.doc as CastDoc) };
-      return { revision: server.revision, digest: 'd', counts, validation: { errors: [], warnings: [] } };
+      server = {
+        revision: server.revision + 1,
+        doc: structuredClone(body.doc as CastDoc),
+      };
+      return {
+        revision: server.revision,
+        digest: 'd',
+        counts,
+        validation: { errors: [], warnings: [] },
+      };
     }
     if (path === 'publish') {
       calls.publishes.push(body.expectedRevision as number);
       latest++;
-      return { version: latest, digest: 'd', kind: 'publish', fromVersion: null, counts, warnings: 0 };
+      return {
+        version: latest,
+        digest: 'd',
+        kind: 'publish',
+        fromVersion: null,
+        counts,
+        warnings: 0,
+      };
     }
     if (path === 'rollback') {
       calls.rollbacks.push(body.version as number);
       latest++;
-      return { version: latest, digest: 'd', kind: 'rollback', fromVersion: body.version, counts, warnings: 0 };
+      return {
+        version: latest,
+        digest: 'd',
+        kind: 'rollback',
+        fromVersion: body.version,
+        counts,
+        warnings: 0,
+      };
     }
     calls.imports.push(body.expectedRevision as number);
-    return { revision: server.revision + 1, digest: 'd', counts, validation: { errors: [], warnings: [] } };
+    return {
+      revision: server.revision + 1,
+      digest: 'd',
+      counts,
+      validation: { errors: [], warnings: [] },
+    };
   };
   const granted = options.permissions ?? ['cast.read', 'cast.edit', 'cast.publish'];
   const toasts: string[] = [];
@@ -255,15 +326,37 @@ function page(
       await work();
     },
     status: () => {},
-    confirm: async () => true,
+    confirm: async (asked) => {
+      options.voice?.asked.push(`${asked.message}｜${asked.confirmLabel}`);
+      return options.voice?.answer ?? true;
+    },
     toast: (text) => toasts.push(text),
     disposed: () => false,
+    ...(options.voice
+      ? {
+          voice: {
+            isOwner: () => options.voice!.owner ?? true,
+            load: async () => {
+              if (options.voice!.view === 'fail') throw new Error('ADMIN_OWNER_REQUIRED');
+              return options.voice!.view ?? voiceView('s3-pro');
+            },
+            save: async (input: { requestId: string; voiceModel: 's3-pro' | 'drama-3' }) => {
+              options.voice!.saves.push(input);
+              return { ...voiceView(input.voiceModel), duplicate: false };
+            },
+          },
+        }
+      : {}),
     ...(options.characters
       ? {
           characters: {
             list: async () => ({ characters: [], deletions: [] }),
             save: async (id: string, revision: number | null, profile: { template: { name: string } }) => {
-              options.characters!.saves.push({ id, revision, name: profile.template.name });
+              options.characters!.saves.push({
+                id,
+                revision,
+                name: profile.template.name,
+              });
               return { characterId: id, revision: 1 } as never;
             },
           },
@@ -556,7 +649,10 @@ test('page: 从旧资料导入 only while the draft is empty; it needs cast.edit
   f.buttons('从旧资料导入')[0]!.click();
   await flush();
   assert.deepEqual(f.calls.imports, [7]);
-  const readonly = page(t, { doc: empty as CastDoc, permissions: ['cast.read'] });
+  const readonly = page(t, {
+    doc: empty as CastDoc,
+    permissions: ['cast.read'],
+  });
   await readonly.view.load();
   assert.equal(readonly.buttons('从旧资料导入').length, 0);
 });
@@ -657,7 +753,10 @@ test('24b-6 + 角色 and 从阵容移除 are not drawn, with or without the char
   const bare = page(t, { doc: emptyDoc() });
   await bare.view.load();
   assert.equal(bare.buttons('+ 角色').length, 0);
-  const denied = page(t, { doc: emptyDoc(), characters: { saves: [], canCreate: false } });
+  const denied = page(t, {
+    doc: emptyDoc(),
+    characters: { saves: [], canCreate: false },
+  });
   await denied.view.load();
   assert.equal(denied.buttons('+ 角色').length, 0);
   assert.equal(denied.buttons('从旧资料导入').length, 1, 'import only needs cast.edit');
@@ -798,10 +897,76 @@ test('他看到的 says what the cap left out, only when something was', (t) => 
   };
   assert.ok(!paint(result()).includes('已舍去'), 'a view that fits says nothing');
   assert.ok(
-    !paint(result({ memes: 0, heardStories: 0, groupStories: 0, livedStories: 0, relationTexts: 0 })).includes(
-      '已舍去',
-    ),
+    !paint(
+      result({
+        memes: 0,
+        heardStories: 0,
+        groupStories: 0,
+        livedStories: 0,
+        relationTexts: 0,
+      }),
+    ).includes('已舍去'),
   );
-  const text = paint(result({ memes: 2, heardStories: 1, groupStories: 0, livedStories: 0, relationTexts: 3 }));
+  const text = paint(
+    result({
+      memes: 2,
+      heardStories: 1,
+      groupStories: 0,
+      livedStories: 0,
+      relationTexts: 3,
+    }),
+  );
   assert.ok(text.includes('放不下，已舍去：梗 2 · 听说的故事 1 · 称呼与相处 3'), text);
+});
+
+test('语音模型: one button names the model now in use; one confirm with both prices, then the other model, a toast and the new name', async (t) => {
+  const voice = {
+    asked: [] as string[],
+    saves: [] as { requestId: string; voiceModel: string }[],
+  };
+  const f = page(t, { voice });
+  await f.view.load();
+  await flush();
+  const button = () => f.root.querySelectorAll('.cs-voice')[0]!;
+  assert.equal(button().textContent.startsWith('语音模型 · S3 Pro'), true);
+  assert.equal(button().getAttribute('data-voice-model'), 's3-pro');
+  button().click();
+  await flush();
+  assert.deepEqual(voice.asked, [
+    '语音模型从「S3 Pro」换成「Drama 3」：$15.00 / 百万字节 → $50.00 / 百万字节。｜换成「Drama 3」',
+  ]);
+  assert.equal(voice.saves.length, 1);
+  assert.equal(voice.saves[0]!.voiceModel, 'drama-3');
+  assert.match(voice.saves[0]!.requestId, /\S+/);
+  assert.equal(button().textContent.startsWith('语音模型 · Drama 3'), true, 'the button names the new model');
+  assert.ok(f.toasts.includes('已切换语音模型'));
+});
+
+test('语音模型: no on a confirm sends nothing; the button is not drawn for anyone but the owner, on an old database or when the read is refused', async (t) => {
+  const refused = {
+    asked: [] as string[],
+    saves: [] as { requestId: string; voiceModel: string }[],
+    answer: false,
+  };
+  const f = page(t, { voice: refused });
+  await f.view.load();
+  await flush();
+  f.root.querySelectorAll('.cs-voice')[0]!.click();
+  await flush();
+  assert.equal(refused.asked.length, 1);
+  assert.equal(refused.saves.length, 0, 'a no changes nothing');
+  assert.equal(f.root.querySelectorAll('.cs-voice')[0]!.textContent.startsWith('语音模型 · S3 Pro'), true);
+  for (const voice of [
+    { owner: false },
+    { view: voiceView('s3-pro', { available: false }) },
+    { view: 'fail' as const },
+  ]) {
+    const other = page(t, { voice: { ...voice, asked: [], saves: [] } });
+    await other.view.load();
+    await flush();
+    assert.equal(other.root.querySelectorAll('.cs-voice').length, 0);
+  }
+  const without = page(t);
+  await without.view.load();
+  assert.equal(without.root.querySelectorAll('.cs-voice').length, 0, 'a page without the port has no button');
 });

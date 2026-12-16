@@ -1,5 +1,7 @@
 import { BroadcastAdminClient } from './broadcast-admin-api.ts';
 import { isWriterChoice } from '../../../../packages/contracts/web-writer.ts';
+import { isSiteVoiceModel } from '../../../../packages/contracts/audio.ts';
+import type { VoiceModelSaveResult, VoiceModelView } from '../../../../packages/contracts/voice-model.ts';
 import type { WriterChoice, WriterSaveResult, WriterSettingView } from '../../../../packages/contracts/web-writer.ts';
 import { CharacterAdminClient } from './character-admin-api.ts';
 import {
@@ -90,8 +92,17 @@ export type AccountAdminSession = {
   /** CHAT_REVIEW_ENABLED: only present while the 测试对话 page exists. */
   features?: { chatReview: true };
 };
-type Percentiles = { samples: number; p50Ms: number | null; p95Ms: number | null };
-type CacheUsage = { calls: number; hitTokens: number; missTokens: number; hitRatio: number | null };
+type Percentiles = {
+  samples: number;
+  p50Ms: number | null;
+  p95Ms: number | null;
+};
+type CacheUsage = {
+  calls: number;
+  hitTokens: number;
+  missTokens: number;
+  hitRatio: number | null;
+};
 /** 运营数据: one UTC day of operation counters (owner only; no content, no player identity). */
 export type StageLatencyDay = {
   day: string;
@@ -117,7 +128,12 @@ export type StageLatencyDay = {
 /** 系统状态 (Part 22b): one read; counts, times and prices only. */
 export type SystemStatusView = {
   now: number;
-  version: { commit: string; migrationSteps: number; schemaVersion: number | null; matches: boolean | null };
+  version: {
+    commit: string;
+    migrationSteps: number;
+    schemaVersion: number | null;
+    matches: boolean | null;
+  };
   flags: SystemFlags | null;
   prices: SystemPriceRow[];
   budget: { available: true; rows: SystemBudgetRow[] } | { available: false; error: string };
@@ -213,15 +229,22 @@ function member(value: unknown): AdminMember {
     createdAt: time(row.createdAt),
     ...(row.lastSignInAt === undefined
       ? {}
-      : { lastSignInAt: row.lastSignInAt === null ? null : time(row.lastSignInAt) }),
+      : {
+          lastSignInAt: row.lastSignInAt === null ? null : time(row.lastSignInAt),
+        }),
     permissions: permissions as AdminPermission[],
   };
 }
 function challenge(value: unknown) {
   const row = object(value);
-  return { challengeId: string(row.challengeId), expiresAt: time(row.expiresAt) };
+  return {
+    challengeId: string(row.challengeId),
+    expiresAt: time(row.expiresAt),
+  };
 }
-export type CocreationPointsView = CocreationPointsSettings & { revision: number };
+export type CocreationPointsView = CocreationPointsSettings & {
+  revision: number;
+};
 function parseCocreationPoints(value: unknown): CocreationPointsView {
   const row = object(value);
   const { revision, ...numbers } = row;
@@ -329,7 +352,15 @@ export class AccountAdminApi extends InviteAdminApi {
     return challenge(await this.request('/email/reset/start', { email }));
   }
   async resetFinish(challengeId: string, code: string, password: string) {
-    if (object(await this.request('/email/reset/finish', { challengeId, code, password })).reset !== true)
+    if (
+      object(
+        await this.request('/email/reset/finish', {
+          challengeId,
+          code,
+          password,
+        }),
+      ).reset !== true
+    )
       throw invalid();
     this.csrf = null;
   }
@@ -416,7 +447,12 @@ export class AccountAdminApi extends InviteAdminApi {
       !isReviewModelId(row.reviewModel)
     )
       throw invalid();
-    return row as { revision: number; reviewModel: ReviewModelId; changed: boolean; duplicate: boolean };
+    return row as {
+      revision: number;
+      reviewModel: ReviewModelId;
+      changed: boolean;
+      duplicate: boolean;
+    };
   }
   /** Part 37a: 回复写法 (owner only; the server checks). */
   async writerSetting(): Promise<WriterSettingView> {
@@ -428,7 +464,23 @@ export class AccountAdminApi extends InviteAdminApi {
     const row = object(await this.request('/system/writer-save', input));
     if (!isWriterChoice(row.writer) || typeof row.available !== 'boolean' || typeof row.duplicate !== 'boolean')
       throw invalid();
-    return { writer: row.writer, available: row.available, duplicate: row.duplicate };
+    return {
+      writer: row.writer,
+      available: row.available,
+      duplicate: row.duplicate,
+    };
+  }
+  /** 语音模型 (owner only; the server checks): the Fish model every voice that is not set otherwise speaks with. */
+  async voiceModelSetting(): Promise<VoiceModelView> {
+    return voiceModelView(await this.request('/system/voice-model-read', {}));
+  }
+  async saveVoiceModelSetting(input: {
+    requestId: string;
+    voiceModel: 's3-pro' | 'drama-3';
+  }): Promise<VoiceModelSaveResult> {
+    const row = object(await this.request('/system/voice-model-save', input));
+    if (typeof row.duplicate !== 'boolean') throw invalid();
+    return { ...voiceModelView(row), duplicate: row.duplicate };
   }
   /** The owner, or an administrator holding models.manage; the server checks again. */
   async saveModelSettings(input: ModelSaveInput) {
@@ -440,7 +492,12 @@ export class AccountAdminApi extends InviteAdminApi {
       typeof row.duplicate !== 'boolean'
     )
       throw invalid();
-    return row as { revision: number; priceVersion: number; changes: number; duplicate: boolean };
+    return row as {
+      revision: number;
+      priceVersion: number;
+      changes: number;
+      duplicate: boolean;
+    };
   }
   /** 概览: any administrator. */
   async overview(): Promise<OverviewView> {
@@ -623,7 +680,12 @@ export class AccountAdminApi extends InviteAdminApi {
         redeemedAt: optional(c.redeemedAt),
         expiresAt: optional(c.expiresAt),
         playerNumber: c.playerNumber === null ? null : string(c.playerNumber),
-        ...(c.codeView === undefined ? {} : { codeView: codeView as 'plain' | 'masked' | 'legacy', code: codeText }),
+        ...(c.codeView === undefined
+          ? {}
+          : {
+              codeView: codeView as 'plain' | 'masked' | 'legacy',
+              code: codeText,
+            }),
       };
     });
   }
@@ -646,7 +708,11 @@ export class AccountAdminApi extends InviteAdminApi {
   async editInviteBatch(input: { requestId: string; batchId: string; dailyAmount: number; cap: number }) {
     const row = object(await this.request('/invites/batch-edit', input));
     if (typeof row.duplicate !== 'boolean') throw invalid();
-    return { batchId: string(row.batchId), duplicate: row.duplicate, holders: Number(row.holders ?? 0) };
+    return {
+      batchId: string(row.batchId),
+      duplicate: row.duplicate,
+      holders: Number(row.holders ?? 0),
+    };
   }
   async revokeInviteBatch(batchId: string) {
     const row = object(await this.request('/invites/batch-revoke', { batchId }));
@@ -660,4 +726,37 @@ export class AccountAdminApi extends InviteAdminApi {
   async revokeEntitlement(id: string) {
     await this.request('/invites/entitlement-revoke', { id });
   }
+}
+
+function voiceModelView(value: unknown): VoiceModelView {
+  const row = object(value);
+  const options = Array.isArray(row.options) ? row.options.map(object) : null;
+  if (
+    !isSiteVoiceModel(row.current) ||
+    typeof row.unset !== 'boolean' ||
+    typeof row.available !== 'boolean' ||
+    !options ||
+    options.length !== 2 ||
+    !options.every(
+      (o) =>
+        isSiteVoiceModel(o.id) &&
+        typeof o.label === 'string' &&
+        (o.microsPerByte === null || (typeof o.microsPerByte === 'number' && Number.isFinite(o.microsPerByte))),
+    ) ||
+    (row.changedAt !== null && typeof row.changedAt !== 'number') ||
+    (row.changedBy !== null && typeof row.changedBy !== 'string')
+  )
+    throw invalid();
+  return {
+    current: row.current,
+    unset: row.unset,
+    available: row.available,
+    options: options.map((o) => ({
+      id: o.id as never,
+      label: o.label as string,
+      microsPerByte: o.microsPerByte as number | null,
+    })),
+    changedAt: row.changedAt as number | null,
+    changedBy: row.changedBy as string | null,
+  };
 }

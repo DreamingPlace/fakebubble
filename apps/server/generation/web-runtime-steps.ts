@@ -40,7 +40,8 @@ import { installWebShare } from '../share/web-share-schema.ts';
 import { installWebFeedback } from '../turns/web-feedback-schema.ts';
 import { installWebTurns } from '../turns/web-turn-schema.ts';
 import { installWriterSetting } from './web-writer-setting.ts';
-import { installMissingDeepSeekPrices } from './web-provider-configuration.ts';
+import { installVoiceModelSetting } from './web-voice-model-setting.ts';
+import { installMissingPrices } from './web-provider-configuration.ts';
 
 /** What the steps need to know that the database does not say. */
 export interface WebRuntimeStepContext {
@@ -90,7 +91,7 @@ const withPreviews = (engine: (store: WebRuntimeStore) => unknown): WebStep => (
 export const WEB_RUNTIME_STEPS: readonly WebStep[] = [
   { engine: installReviewModelSchema, run: (store, { now }) => void installReviewModelSchema(store, now) },
   // Not a table: the price rows a review needs (so that no review fails with WEB_PROVIDER_PRICE_REQUIRED).
-  { engine: installMissingDeepSeekPrices, run: (store, { now }) => void installMissingDeepSeekPrices(store, now) },
+  { engine: installMissingPrices, run: (store, { now }) => void installMissingPrices(store, now) },
   {
     engine: installWebByok,
     run: (store, { now }) => installWebByok(store, now, webConcurrency(store).maxTextRunning),
@@ -105,6 +106,7 @@ export const WEB_RUNTIME_STEPS: readonly WebStep[] = [
   plain(installWebAdminSchema),
   plain(installWebAdminActions),
   plain(installWriterSetting),
+  plain(installVoiceModelSetting),
   plain(installWebUnknownCalls),
   plain(installMemeStore),
   plain(installMemeLibrary),

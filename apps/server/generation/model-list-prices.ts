@@ -38,20 +38,18 @@ export const TOKEN_LIST_PRICES: Readonly<Record<string, TokenListPrice>> = Objec
 const priceFor = (provider: string, model: string): TokenListPrice | undefined =>
   TOKEN_LIST_PRICES[`${provider}:${model}`] ??
   (provider === 'anthropic' || provider === 'openai' ? TOKEN_LIST_PRICES[`${provider}:*`] : undefined);
-/** Fish speech s2.1-pro: USD 15 per million UTF-8 bytes. */
+/** Fish speech s3-pro and s2.1-pro: USD 15 per million UTF-8 bytes (Fish bills every TTS model per million UTF-8 bytes). */
 export const SPEECH_LIST_MICROS_PER_BYTE = 15;
 /**
- * Fish bills Drama 3 per character: USD 10 per million during the launch discount, USD 50 per million after it (docs/PROVIDERS.md).
- * The report costs a byte (never fewer than the characters, so this never understates) at the rate of the UTC day of the call:
- * 10 up to and including 2026-11-12, 50 from 2026-11-13. The budget ledger holds 50 for every Drama 3 byte from the day
- * `renew-prices` installs it (PROVIDER_PRICES).
+ * Fish bills Drama 3 per UTF-8 byte too: USD 10 per million bytes during the launch discount, USD 50 per million after it
+ * (docs/PROVIDERS.md). The report costs a byte at the rate of the UTC day of the call: 10 up to and including 2026-11-12,
+ * 50 from 2026-11-13. The budget ledger holds 50 for every Drama 3 byte from the day `renew-prices` installs it (PROVIDER_PRICES).
  */
 export const DRAMA3_DISCOUNT_LAST_DAY = '2026-11-12';
 export const DRAMA3_LIST_MICROS_PER_BYTE = { discount: 10, list: 50 } as const;
 /**
  * Fish speech LIST price per UTF-8 byte (= micro-USD per byte at USD per million bytes) by the model the call was made
- * with and the UTC day ("YYYY-MM-DD") of the call. An unlisted speech model is costed at the s2.1-pro rate, the dearer one
- * of the two before the discount ends.
+ * with and the UTC day ("YYYY-MM-DD") of the call. s3-pro, s2.1-pro and any unlisted speech model are costed at the 15 rate.
  */
 export const speechListMicrosPerByte = (model: string, day: string): number =>
   model === 'drama-3'

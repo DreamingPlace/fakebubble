@@ -50,6 +50,7 @@ date control only: nothing sent to the server and nothing stored changes.
 | A provider call whose result is not known | **结果未知的调用** / **结果未确认** | UNKNOWN |
 | Model-run counts per kind of player | **按玩家类型** | 按用户 |
 | Voice id at the voice service | **音色编号** (field 「Fish 音色 ID」) | referenceId |
+| The Fish voice model (site-wide, and per character) | **语音模型** · 跟随站点 · S3 Pro · Drama 3 | 声音模型, 语音引擎 |
 | Model usage unit | **令牌** | token |
 | Login proof (player or admin) | **凭据** | 令牌 |
 

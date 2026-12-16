@@ -12,7 +12,7 @@ import { ensure } from '../../../packages/domain/errors.ts';
 import { protocolFingerprint } from './accepted-text-protocol.ts';
 import { resolveVoiceModel, type VoiceModelBinding } from '../../../packages/contracts/audio.ts';
 import { NEW_PLAYER_RELATIONSHIP } from '../../../packages/contracts/relationships.ts';
-import { siteVoiceModel } from '../characters/web-clip-manifest.ts';
+import { siteVoiceModel } from './web-voice-model-setting.ts';
 import { readWriter } from './web-writer-setting.ts';
 import { writerPins } from './writer-v8.ts';
 import { latestChatReset } from '../admission/web-chat-reset-schema.ts';

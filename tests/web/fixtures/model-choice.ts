@@ -35,6 +35,7 @@ import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
 import { WebCloudTextGenerator } from '../../../apps/server/cloudflare/web-generators.ts';
 import { runWebTextJob } from '../../../apps/server/generation/web-text-job.ts';
 import type { WebTextJob } from '../../../packages/contracts/web-generation-rpc.ts';
+import { chooseSiteVoiceModel } from './site-voice-model.ts';
 import { acceptedAuditEnvelope, draftEnvelope, textRequest, toolEnvelope } from '../../text-fixtures.ts';
 
 export const hash = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -174,7 +175,7 @@ export function modelFixture(
     fish?: FakeFish;
     /** run the reply through the single-call path (the generation Worker's job runner), the only path a BYOK reply takes. */
     singleCall?: boolean;
-    /** FISH_VOICE_MODEL: the site voice model (default s2.1-pro). */
+    /** The owner's site voice model (default: S3 Pro, as unset). */
     siteVoiceModel?: FishModel;
     fetch: (call: FetchCall, n: number, request: ReturnType<typeof textRequest>) => Response | Promise<Response>;
   },
@@ -300,15 +301,8 @@ export function modelFixture(
           runWebTextJob({ ...owner, fetcher: recordingFetch, signal: new AbortController().signal }, job),
       } as never)
     : generator;
-  const runner = new WebProviderRunner(
-    store,
-    clock,
-    text as never,
-    fish,
-    budget,
-    undefined,
-    options.siteVoiceModel ? { voiceModel: options.siteVoiceModel } : undefined,
-  );
+  const runner = new WebProviderRunner(store, clock, text as never, fish, budget, undefined);
+  if (options.siteVoiceModel) chooseSiteVoiceModel(store, options.siteVoiceModel);
   const ledger = new WebProviderOffline(store, clock);
   const capacity = new WebDispatchLedger(store as WebStore, clock);
   // The state of a deployment initialized BEFORE this Part: DeepSeek and Fish only. renew-prices then seeds the new models.
@@ -331,7 +325,7 @@ export function modelFixture(
   ledger.configurePrice({
     id: 'fish-speech',
     provider: 'fish',
-    model: 's2.1-pro',
+    model: 's3-pro',
     phase: 'speech',
     currency: 'USD',
     unit: 'byte',
