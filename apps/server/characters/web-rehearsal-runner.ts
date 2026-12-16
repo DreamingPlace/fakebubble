@@ -7,7 +7,6 @@ import type {
 } from '../../../packages/contracts/provider-calls.ts';
 import type { TextRoute } from '../../../packages/contracts/text-route.ts';
 import type { RehearsalModelId } from '../../../packages/contracts/web-rehearsal.ts';
-import { isPlayerModelId, type PlayerModelId } from '../../../packages/contracts/player-models.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { webConcurrency } from '../../../config/web-concurrency.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';

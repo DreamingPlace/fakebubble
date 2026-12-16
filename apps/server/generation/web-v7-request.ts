@@ -29,7 +29,6 @@ import { userStore } from '../platform/store-boundary.ts';
 import type { WebRuntimeStore as WebStore } from '../platform/web-store-contract.ts';
 import { readInputSnapshot } from './web-input-snapshot.ts';
 import { recallsMemory } from '../admission/web-free-tier.ts';
-import { requireWebContent } from '../admission/web-retention.ts';
 import { castDigest, castRequestContext, readPublication } from '../cast/cast-store.ts';
 import { compileFullView } from '../cast/cast-compile.ts';
 import { selectCastView } from '../cast/cast-select.ts';

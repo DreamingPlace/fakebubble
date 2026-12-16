@@ -1,4 +1,4 @@
-import { isVoiceModelBinding, type VoiceModelBinding } from '../../../packages/contracts/audio.ts';
+import { isVoiceModelBinding } from '../../../packages/contracts/audio.ts';
 import { createHash } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { WEB_PROVIDER_CHARACTER_IDS } from '../../../packages/contracts/web-provider.ts';

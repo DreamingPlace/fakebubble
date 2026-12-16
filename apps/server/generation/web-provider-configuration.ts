@@ -3,7 +3,6 @@ import type { verifySelectedVoiceSetup } from './web-provider-materials.ts';
 import { WebProviderOffline } from './web-provider-offline.ts';
 import { WebDispatchLedger } from '../budget/web-dispatch-ledger.ts';
 import { DEFAULT_TEXT_MODELS } from '../platform/config.ts';
-import { WEB_LIMITS } from '../../../config/web-v1.ts';
 import { webConcurrency } from '../../../config/web-concurrency.ts';
 import type { WebBudgetPolicy } from '../budget/web-provider-budget-contract.ts';
 import { ensure } from '../../../packages/domain/errors.ts';

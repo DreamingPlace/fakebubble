@@ -314,6 +314,3 @@ export interface TextGenerator extends ProviderDeclaration {
 export interface Clock {
   now(): number;
 }
-export interface RandomSource {
-  next(): number;
-}

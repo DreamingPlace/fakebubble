@@ -2,7 +2,7 @@ import type { PasswordService } from '../admin/web-admin-password.ts';
 import { effectiveTier } from '../admission/web-model-settings.ts';
 import { cheapestReplyPoints, hasPoints, modelChoiceState, modelChoiceTablesExist } from '../admission/web-points.ts';
 import { ensureRegisteredBonus, signupBonusEmailKey, type BonusEmailKey } from '../admission/web-registered.ts';
-import { DEFAULT_PLAYER_MODEL, isPlayerModelId } from '../../../packages/contracts/player-models.ts';
+import { isPlayerModelId } from '../../../packages/contracts/player-models.ts';
 import { billedModelAt } from '../admission/web-model-settings.ts';
 import { WebBroadcast } from '../broadcast/web-broadcast.ts';
 import { WebTurns } from '../turns/web-turns.ts';

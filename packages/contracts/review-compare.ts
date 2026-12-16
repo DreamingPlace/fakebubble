@@ -10,7 +10,6 @@ export const COMPARE_MARK_LABELS: Readonly<Record<CompareMark, string>> = Object
   worse: '更差',
 });
 export type CompareSide = 'pro' | 'flash';
-export const COMPARE_SIDES: readonly CompareSide[] = ['pro', 'flash'];
 export const COMPARE_SIDE_LABELS: Readonly<Record<CompareSide, string>> = Object.freeze({
   pro: 'V4 Pro',
   flash: 'V4.1 Flash',

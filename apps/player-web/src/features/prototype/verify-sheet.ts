@@ -1,4 +1,3 @@
-import { ProviderApiError } from '../../services/provider-api.ts';
 import type { LiveBinding } from './provider-binding.ts';
 import type { SessionGate } from './session-gate.ts';
 

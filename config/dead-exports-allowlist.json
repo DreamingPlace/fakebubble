@@ -25,12 +25,6 @@
       "reason": "Worker entrypoint: the generation service and default export are bound by name (service binding) in the Cloudflare deployment."
     },
     {
-      "file": "apps/server/memory/memory-review.ts",
-      "names": ["correctMemory", "listCorrections", "listMemoryTopics", "readMemoryDetail"],
-      "part": "38",
-      "reason": "KEPT until Part 38 is specced (Part 67): the player-facing memory controls are the next product step; the live memory system and its tests use these."
-    },
-    {
       "file": "apps/player-web/src/features/cocreation/chat-guide.ts",
       "names": ["resetChatGuide"],
       "part": "24b-6",
@@ -131,42 +125,6 @@
       "names": ["repliesLeft"],
       "part": "67",
       "reason": "Found by Part 67 (the old check counted a property of the same name as a use). Only the shared price-table test calls it ('the displayed numbers come from one price table'); web-points.ts computes the shown figure from the live prices. Deleting it needs that test edited, which Part 67 does not do."
-    },
-    {
-      "file": "apps/server/admission/web-points.ts",
-      "names": ["PointsReader"],
-      "part": "66b",
-      "reason": "Found by Part 67 (type check): no importer. Admission code belongs to Part 66b (in flight); delete there."
-    },
-    {
-      "file": "apps/server/admission/web-stage-metrics.ts",
-      "names": ["fallbackRequested"],
-      "part": "66b",
-      "reason": "Found by Part 67: the only importer (web-provider-executor.ts) never calls it. Admission/provider code belongs to Part 66b (in flight); delete there with that import."
-    },
-    {
-      "file": "apps/player-web/src/features/admin/speech-profile/adopt-box.ts",
-      "names": ["AdoptBox"],
-      "part": "68",
-      "reason": "Found by Part 67 (type check): no importer. Admin page code is under the admin audit; act on it in Part 68 with the audit results."
-    },
-    {
-      "file": "packages/contracts/review-compare.ts",
-      "names": ["COMPARE_SIDES"],
-      "part": "68",
-      "reason": "No importer remains for this constant; review-compare-view.ts no longer imports it. Retain for the admin audit decision."
-    },
-    {
-      "file": "packages/contracts/index.ts",
-      "names": ["RandomSource"],
-      "part": "67",
-      "reason": "Referenced, not removed (Part 67): apps/server/memory/memory.ts imports it without using it. Removing it means editing that live file, which Part 67 does not do; remove both together when memory.ts is next changed."
-    },
-    {
-      "file": "apps/player-web/src/features/admin/cast/cast-model.ts",
-      "names": ["ISSUE_LABEL"],
-      "part": "68",
-      "reason": "No consumer of this re-export remains; cast-view.ts no longer imports it. web-cast-text.ts still reads the original constant. Retain the re-export for the admin audit decision."
     },
     {
       "file": "apps/server/admission/web-lifecycle-audit.ts",
