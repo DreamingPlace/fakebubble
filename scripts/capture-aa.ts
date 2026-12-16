@@ -13,7 +13,9 @@ import { NOW, startConsoleFixture } from './console-fixture-24b6.ts';
  * asks for reduced motion, and a constructed stylesheet (not a <style> element, so the page CSP allows it)
  * sets animation and transition to none. The product stylesheet is not modified.
  *
- * usage: node scripts/capture-aa.ts [--runs 3] [--browsers chromium,webkit] [--out work/capture-aa] [--against previous/run-1]
+ * usage: node scripts/capture-aa.ts [--runs 3] [--browsers chromium,webkit] [--out work/capture-aa] [--before dir]
+ * With --before, serve the original built player.css and admin.css from that directory for the control runs,
+ * then compare a final run on the current build in the same fixture (random member IDs break ties in list order).
  * Run `pnpm web:player:build` first. Screenshots stay in the output directory and are not part of the app.
  */
 
@@ -61,7 +63,7 @@ const readArg = (name: string, fallback: string) => {
 };
 const runs = Number(readArg('--runs', '3'));
 const browsers = readArg('--browsers', 'chromium,webkit').split(',') as BrowserName[];
-const against = readArg('--against', '');
+const before = readArg('--before', '');
 const outRoot = resolve(readArg('--out', 'work/capture-aa'));
 
 const isPlayer = (surface: Surface): surface is keyof typeof PLAYER => Object.hasOwn(PLAYER, surface);
@@ -369,6 +371,12 @@ async function shoot(page: any) {
 
 async function main() {
   if (!Number.isInteger(runs) || runs < 1) throw new Error('--runs must be a positive integer');
+  const original = before
+    ? {
+        player: readFileSync(join(before, 'player.css')),
+        admin: readFileSync(join(before, 'admin.css')),
+      }
+    : null;
   mkdirSync(outRoot, { recursive: true });
   const playwrightPath = process.env.PLAYWRIGHT_MODULE;
   if (!playwrightPath) throw new Error('PLAYWRIGHT_MODULE is not set');
@@ -401,6 +409,8 @@ async function main() {
   // bootstrap limit (32 per address per day), which changes the player page on later runs.
   const pages = new Map<string, any>();
   const contexts: any[] = [];
+  let control = !!original;
+  const loaded = new Set<string>();
   const seed = () => {
     let state = 0x6d2b79f5;
     Math.random = () => {
@@ -431,12 +441,27 @@ async function main() {
           }
           await context.clock.setFixedTime(NOW);
           const page = await context.newPage();
+          if (original) {
+            await page.route('**/assets/*.css', async (route: any) => {
+              const href = new URL(route.request().url()).pathname;
+              const kind = (await page.evaluate((path: string) => {
+                if (document.querySelector('meta[name="admin-css"]')?.getAttribute('content') === path) return 'admin';
+                if (document.querySelector('link[rel="stylesheet"]')?.getAttribute('href') === path) return 'player';
+                return null;
+              }, href)) as 'admin' | 'player' | null;
+              if (!kind) return route.continue();
+              loaded.add(kind);
+              if (control) return route.fulfill({ contentType: 'text/css', body: original[kind] });
+              return route.continue();
+            });
+          }
           if (role === 'returning') await returningPlayer(page);
           pages.set(`${browserName}:${theme}:${role}`, page);
         }
       }
     }
-    for (let run = 1; run <= runs; run++) {
+    for (let run = 1; run <= runs + Number(!!original); run++) {
+      control = run <= runs;
       for (const browserName of browsers) {
         for (const theme of THEMES) {
           for (const viewport of WIDTHS) {
@@ -456,31 +481,34 @@ async function main() {
                 const selector = selectorOf(surface, viewport.width);
                 await page.setViewportSize(viewport);
                 await page.goto('about:blank');
+                loaded.clear();
                 await page.goto(`${fixture.origin}${routeOf(surface)}`, { waitUntil: 'load' });
                 if (isPlayer(surface) && surface !== 'player') await openPlayer(page, surface);
-                else
+                else {
                   try {
                     await page.locator(selector).first().waitFor({ state: 'visible', timeout: 8_000 });
                   } catch {
                     await page.reload({ waitUntil: 'load' });
                     await page.locator(selector).first().waitFor({ state: 'visible', timeout: 20_000 });
                   }
+                }
                 await page.evaluate((next: Theme) => {
                   document.documentElement.setAttribute('data-theme', next);
                   document.documentElement.classList.remove('theme-fade');
                 }, theme);
                 await page.locator(selector).first().waitFor({ state: 'visible', timeout: 5000 });
                 await page.mouse.move(0, 0);
-                // Allow the expanded card's compositing layers to settle before rasterizing avatar rings.
-                if (surface === 'chat' || surface === 'menu' || surface === 'picker') await page.waitForTimeout(600);
+                // Allow the carousel and expanded card layers to settle before rasterizing gradients.
+                if (isPlayer(surface)) await page.waitForTimeout(600);
                 await settle(page);
                 // Hiding overflow changes the scrollbar and the workbench rebuilds its tab bar. Wait until that rebuild is done.
                 await page.locator(selector).first().waitFor({ state: 'visible', timeout: 10_000 });
                 await assertState(page, surface, theme, viewport.width);
+                if (original && (!loaded.has('player') || (!isPlayer(surface) && !loaded.has('admin'))))
+                  throw new Error('expected stylesheet was not requested');
                 const png = await shoot(page);
-                if (against && resolve(against) === dir) throw new Error('cannot overwrite reference');
                 writeFileSync(file, png);
-                const previous = against ? join(against, name) : saved.get(key);
+                const previous = saved.get(key);
                 if (previous) {
                   const diff = pixelsDifferent(readFileSync(previous), png);
                   const label = diff.pixels === 0 ? '0' : diff.pixels < 0 ? diff.detail : String(diff.pixels);
