@@ -85,19 +85,3 @@ export function peakOf(series: ReadonlyArray<readonly (number | null)[]>, stacke
   }
   return peak;
 }
-
-/** A conic-gradient for shares of a whole (CSS custom property value). */
-export function conicGradient(parts: ReadonlyArray<{ color: string; value: number }>): string {
-  const total = parts.reduce((sum, part) => sum + part.value, 0);
-  if (total <= 0) return 'conic-gradient(#efebe6 0 360deg)';
-  let from = 0;
-  const stops = parts
-    .filter((part) => part.value > 0)
-    .map((part) => {
-      const to = from + (part.value / total) * 360;
-      const stop = `${part.color} ${from.toFixed(2)}deg ${to.toFixed(2)}deg`;
-      from = to;
-      return stop;
-    });
-  return `conic-gradient(${stops.join(', ')})`;
-}

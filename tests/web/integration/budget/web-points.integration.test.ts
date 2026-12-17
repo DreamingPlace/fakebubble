@@ -14,12 +14,7 @@ import { routeWebBilling } from '../../../../apps/server/admission/web-billing-r
 import { parseBillingPage } from '../../../../packages/contracts/player-billing.ts';
 import { DomainError } from '../../../../packages/domain/errors.ts';
 import { purgePlayerLogins, playerLoginsRemain } from '../../../../apps/server/identity/web-player-purge.ts';
-import {
-  POINTS,
-  replyPoints,
-  repliesLeft,
-  parsePlayerTextModels,
-} from '../../../../packages/contracts/player-models.ts';
+import { POINTS, replyPoints, parsePlayerTextModels } from '../../../../packages/contracts/player-models.ts';
 import type { PlayerModelId } from '../../../../packages/contracts/player-models.ts';
 import type { WebStore } from '../../../../apps/server/platform/store.ts';
 import {
@@ -239,8 +234,6 @@ test('the displayed numbers come from one price table', () => {
   assert.equal(POINTS.voice, 2);
   assert.equal(replyPoints('xai', true), 27);
   assert.equal(replyPoints('deepseek', false), 10);
-  assert.equal(repliesLeft(100, 'deepseek'), 8);
-  assert.equal(repliesLeft(100, 'xai'), 3);
   assert.deepEqual(parsePlayerTextModels('gemini'), ['deepseek', 'gemini'], 'DeepSeek is always on');
   assert.deepEqual(parsePlayerTextModels('xai, gemini'), ['deepseek', 'gemini', 'xai']);
   assert.deepEqual(parsePlayerTextModels(undefined), ['deepseek', 'gemini', 'xai']);

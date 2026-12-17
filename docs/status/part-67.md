@@ -1,5 +1,8 @@
 # Part 67 — dead-code sweep and a stronger dead-code check
 
+This is the original sweep record. The later [owner review](cleanup-p4-checker.md#owner-review-test-only-exports)
+removed `conicGradient` and the static `repliesLeft` helper, retaining the surrounding test cases.
+
 Branch `claude/part-67-dead-code-sweep-8yvmyo`. No CSS changed (`main.css` is Part 68's). No migration file, migration list or table was
 touched: `expected-migrations` is byte-identical to main (inline 56 + R2 56, last step 131 `a6f581dd…990a`; the operator's
 `expected-migrations` output was diffed against main's). No prompt, policy or pinned hash changed. Budget, admission and alarm code,

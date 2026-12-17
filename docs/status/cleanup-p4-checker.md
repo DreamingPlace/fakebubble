@@ -102,17 +102,19 @@ whole-module read just because the player loads them dynamically.
 
 ## Owner review: test-only exports
 
-All 23 allow-listed test seams below have test-only paths **and** declarations. The additional
-four such paths are resetRelationDraft, replyPoints, OfflineEmbeddingOptions and offlineVector, listed
+The 22 allow-listed test seams below have test-only paths **and** declarations. The additional
+three such paths are resetRelationDraft, OfflineEmbeddingOptions and offlineVector, listed
 below the table. Other test-facing exports have independently reached declarations: keep them until
-the owning module and its test boundary are reviewed together. The exact per-path inventory of all 309,
+the owning module and its test boundary are reviewed together. The current per-path inventory,
 including file, name, direct consumers and underlying reachability, is reproducible with:
 
 ```sh
 node scripts/check-dead-exports.ts --json | jq '.usage[] | select(.usage == "test-only")'
 ```
 
-Keep all entries and tests in place. “Remove” means propose a separate owner decision, never drop mixed assertions here.
+The owner approved removal of `conicGradient` and the static `repliesLeft` helper with their dedicated assertions only.
+The chart arithmetic and price-table cases remain, as does the live reply estimate based on current prices.
+Further removals need a separate owner decision; keep mixed assertions that cover other behavior.
 
 Source prefixes: P = `apps/player-web/src/`, S = `apps/server/`, K = `packages/contracts/`, W = `workers/audio/`.
 Consumers: C = `apps/player-web/tests/components/`, U = `tests/web/unit/`, I = `tests/web/integration/`,
@@ -131,7 +133,6 @@ F = `tests/web/fixtures/`. C/U omit `.test.ts`, I omits `.integration.test.ts`. 
 | S platform/web-data-policy-preflight.ts · preflightWebDataPolicy | I retention/web-data-policy-c, U retention/web-data-policy-preflight | Keep standalone preflight coverage; review when the upgrade path retires. The store uses the transactional variant. |
 | K web-provider.ts · syntheticProviderBootstrap | U providers/web-provider-contract; C account/{account-sheet,footer-trial-only,provider-invite-controller-22a,public-readiness,verify-50}, cocreation/cocreation-sheet, player-appearance/{first-paint-48,player-ui-25b,provider-catalog-view,skin-25a}, player-chat/{chat-review-player,guest-lock-26a,model-picker,provider-api,provider-binding} | Keep shared bootstrap until the contract fixture changes. |
 | P features/admin/cast/cast-model.ts · removeCharacter | C admin-ui/console-24b4, U admin/web-admin-59 | Remove only after owner review of retired removal behavior and equivalent person/pair-note coverage. |
-| P features/admin/ui/chart-math.ts · conicGradient | C admin-operations/console-24b1 | Remove retired drawing helper only when the mixed chart assertions have an approved disposition. |
 | W leading-onset.ts · SILENCE_MS | U audio/web-leading-onset-30 | Keep timing contract; review if pre-roll or onset policy changes. |
 | W leading-onset.ts · onsetMsOf | U audio/web-leading-onset-30, U web-clip-takes-30 | Keep measurement until both audio checks have equivalent coverage. |
 | S memes/web-meme-library.ts · suggestMeme | I memes/web-memes-37c1b | Keep queue insertion contract pending the decision on automated suggestion sources. |
@@ -139,7 +140,7 @@ F = `tests/web/fixtures/`. C/U omit `.test.ts`, I omits `.integration.test.ts`. 
 | K speech-profile.ts · deleteSample | U characters/web-speech-profile-37b | Keep removal semantics until the sample editing contract is reviewed. |
 | K speech-profile.ts · moveSample | U characters/web-speech-profile-37b | Keep ordering semantics until the sample editing contract is reviewed. |
 | S cloudflare/web-executor.ts · webProviderNextDue | F cloudflare-{alarm,requeue-43}-worker.ts, I providers/web-rate-limit-fallback | Keep numeric deadline assertions until callers adopt the source-bearing contract. Production reads webProviderNextDueSource. |
-| K player-models.ts · repliesLeft | I budget/web-points | Propose removal only after owner review of price-table assertions. Live calculation at web-points.ts:584 is not a call; same-spelled fields are not consumers. |
+| K player-models.ts · replyPoints | I budget/web-points | Keep as the fixed-price test seam for price and spending assertions. |
 | S admission/web-lifecycle-audit.ts · LIFECYCLE_AUDIT_LISTS | I web-retention-plan-66b | Keep purge-audit comparison for the lifetime of the retention guard. |
 | S admission/web-retention-plan.ts · RETENTION_IDENTITY_COLUMN | I web-retention-plan-66b | Keep schema coverage predicate; review only with an equivalent guard. |
 | S admission/web-retention-plan.ts · RETENTION_PLAN | I web-retention-plan-66b | Keep reviewed plan and guard; never remove on reachability alone. |
@@ -149,7 +150,6 @@ Additional test-facing paths, **not** requests for new entries:
 | Source / export | Direct test consumers | Declaration and recommendation |
 | --- | --- | --- |
 | P features/cocreation/relation-flow.ts · resetRelationDraft | C cast/relation-flow-39 and resetCocreationDrafts in cocreation-sheet.ts | Only test-reachable via both routes. Keep until the draft isolation seam is replaced. |
-| K player-models.ts · replyPoints | I budget/web-points and repliesLeft in player-models.ts | Keep direct price and spending assertions; review together with repliesLeft. |
 | P services/account-admin-api.ts · AdminPermission | C admin-access/{account-admin-page,permission-matrix}, admin-ui/admin-shell, admin-preview/account-admin-preview-pick, cocreation/account-admin-cocreation | Contract used by the application. Keep path until component import boundaries are reviewed. |
 | P app/admin-mode.ts · canOpenAdminPage | C admin-access/admin-mode | Called by startAdminMode. Keep HTTPS policy coverage until equivalent entry tests exist. |
 | P features/admin/ui/grow-box.ts · GROW_MAX_LINES | C admin-ui/fields-24b7b | Used by fitBox. Keep cap assertions; review with textarea sizing policy. |
