@@ -3,10 +3,10 @@ import { h } from '../../cocreation/h.ts';
 import { statusBadge, type BadgeTone } from '../ui/status-badge.ts';
 
 /**
- * Part 24b-7: it is an inline panel under the title row (no drawer): three steps, 选择文件 → 预览 → 确认导入 (the panel's one solid
+ * it is an inline panel under the title row (no drawer): three steps, 选择文件 → 预览 → 确认导入 (the panel's one solid
  * button), and the result stays in the panel until it is closed.
  *
- * Part 24j: 角色工作台 → 导入角色资料. Choose one or more .md files, read the preview (nothing is written), then confirm. The preview
+ * 角色工作台 → 导入角色资料. Choose one or more .md files, read the preview (nothing is written), then confirm. The preview
  * says, per character, whether it is new / existing / 将绑定代码, every change old → new, the checklist of what cannot be stored
  * yet, and every error or warning with its place. Any error blocks the whole import.
  */

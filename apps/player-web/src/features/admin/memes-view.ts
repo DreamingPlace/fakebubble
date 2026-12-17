@@ -1,8 +1,8 @@
 /**
- * Part 37c-1: 角色 → 网络梗. The internet-meme dictionary (shipped data, CC BY 4.0): search, filters, one switch per entry; 开启所选 /
+ * 角色 → 网络梗. The internet-meme dictionary (shipped data, CC BY 4.0): search, filters, one switch per entry; 开启所选 /
  * 关闭所选 for what is ticked. The meanings are shared; how each character USES an entry (会用 / 只懂 / 不碰) is set in 角色工作台 → 说话档案.
  *
- * Part 37c-1b: the page is an EDITABLE LIBRARY (the shipped entries, re-curated, + the owner's own) and a 待审 queue.
+ * the page is an EDITABLE LIBRARY (the shipped entries, re-curated, + the owner's own) and a 待审 queue.
  *   词库: category and source on every row; filters for category, source, 默认关闭 and 已删除; 添加词条, 编辑 (meaning and category of any
  *   entry, 恢复原文 for a shipped one), the switch (the owner's switch overrides the shipped default both ways), 删除 (his own entries for
  *   good after a confirm; shipped ones go to 已删除 and can be restored there), 上传导入 (everything goes to 待审), 导出.
@@ -32,7 +32,7 @@ import { segmented } from './ui/segmented.ts';
 import { adminConnection, INTERRUPTED_LINE, isInterrupted } from '../../services/admin-connection.ts';
 
 type Deps = MemesDeps & {
-  /** Part 57: the page's 导出 button (without it there is none). */
+  /** The page's 导出 button (without it there is none). */
   makeExport?: MakeExport | undefined;
 };
 
@@ -387,7 +387,7 @@ export function memesView(root: HTMLElement, deps: Deps) {
       deps.toast(message);
     } catch (caught) {
       if (deps.disposed()) return;
-      // Part 59: not a failed switch but an interruption (Access / challenge / expired session): the request id is kept, and the
+      // Not a failed switch but an interruption (Access / challenge / expired session): the request id is kept, and the
       // same write is sent again by itself after re-authentication (it cannot apply twice).
       if (isInterrupted(caught)) {
         error.replaceChildren(INTERRUPTED_LINE);
@@ -521,7 +521,7 @@ export function memesView(root: HTMLElement, deps: Deps) {
     if (next === 'queue') void queue.load();
   }
 
-  // Part 57: 导出 respects everything on screen (the whole library, not one page): search, category, source, year, tag, state.
+  // 导出 respects everything on screen (the whole library, not one page): search, category, source, year, tag, state.
   const exportButton = deps.makeExport?.(() => [
     {
       id: 'memes',

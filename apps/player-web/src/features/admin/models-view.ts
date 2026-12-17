@@ -100,9 +100,9 @@ export function modelsView(
   deps: {
     load: () => Promise<ModelAdminView>;
     save: (input: ModelSaveInput) => Promise<unknown>;
-    /** Part 26b: the review model (审核模型) switch. Absent = the page has no such section (an older server). */
+    /** The review model (审核模型) switch. Absent = the page has no such section (an older server). */
     review?: { load: () => Promise<ReviewModelView>; save: (input: ReviewModelSaveInput) => Promise<unknown> };
-    /** Part 37a: 回复写法 (owner only). Absent, or not the owner = the page draws no such card. */
+    /** 回复写法 (owner only). Absent, or not the owner = the page draws no such card. */
     writer?: {
       load: () => Promise<WriterSettingView>;
       save: (input: { requestId: string; writer: WriterChoice }) => Promise<unknown>;
@@ -171,7 +171,7 @@ export function modelsView(
     hidden: true,
   });
 
-  // ---- 审核模型 (Part 26b) -----------------------------------------------------------------------------------
+  // ---- 审核模型 -----------------------------------------------------------------------------------
   let reviewView: ReviewModelView | null = null;
   let reviewPending: { id: string; to: ReviewModelId } | null = null;
   const reviewHost = h('section', {
@@ -199,7 +199,7 @@ export function modelsView(
       button.disabled = !r.canManage;
       button.dataset.locked = String(!r.canManage);
     }
-    // Part 24b-7f: 「只影响此后发送的消息」 is the heading's hover tip (the switch's confirm says it too); only the reason a reader cannot switch stays.
+    // 「只影响此后发送的消息」 is the heading's hover tip (the switch's confirm says it too); only the reason a reader cannot switch stays.
     reviewNote.hidden = r.canManage;
     reviewNote.textContent = r.canManage ? '' : '只读：需要“模型与价格”管理权限才能切换。';
     reviewRecent.replaceChildren(
@@ -258,10 +258,10 @@ export function modelsView(
     if (reviewView && reviewSwitch && reviewSwitch.value !== reviewView.current) reviewSwitch.set(reviewView.current);
   }
 
-  // ---- 回复写法 (Part 37a, owner only) --------------------------------------------------------------------------
+  // ---- 回复写法 (owner only) --------------------------------------------------------------------------
   const WRITER_LABELS: Record<WriterChoice, string> = { v7: '旧写法', v8: '新写法', v8p: '新+档案', v8m: '新+档案+梗' };
   let writerView: WriterSettingView | null = null;
-  /** Part 41: the code of a failed read of the setting. The owner sees it in the card (never a hidden card); anyone else sees no card. */
+  /** The code of a failed read of the setting. The owner sees it in the card (never a hidden card); anyone else sees no card. */
   let writerFault: string | null = null;
   let writerPending: { id: string; to: WriterChoice } | null = null;
   const writerHost = h('section', {
@@ -310,7 +310,7 @@ export function modelsView(
       h(
         'div',
         { class: 'models-writer-head' },
-        // Part 24b-7f: no explanatory line; the sentence is the heading's hover tip
+        // No explanatory line; the sentence is the heading's hover tip
         hoverValue(h('h3', { text: '回复写法' }), '只影响此后发送的消息。'),
         h('span', { class: 'models-pill is-on', text: `当前：${WRITER_LABELS[w.writer]}` }),
         writerSwitch.root,

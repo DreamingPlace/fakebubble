@@ -1,5 +1,5 @@
 /**
- * Part 25b: 外观 - the chat's background colour (a few soft presets, or any colour) and the frame of the player's own avatar.
+ * 外观 - the chat's background colour (a few soft presets, or any colour) and the frame of the player's own avatar.
  * The sheet opens from the chat's ⋯ menu and slides up like the model and 共创 sheets. A choice is applied as you tap it and kept
  * (PlayerPrefs): the background per character, the frame for the player. All styling goes through custom properties on the card.
  */

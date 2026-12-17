@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
@@ -43,29 +43,16 @@ const statements = [
     BEGIN SELECT RAISE(ABORT,'WEB_ADMIN_SPEECH_IMMUTABLE'); END`,
 ];
 
+export const ADMIN_SPEECH_SCHEMA = defineStep({
+  marker: 'web_speech_admin_schema',
+  markerDdl:
+    'CREATE TABLE web_speech_admin_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_ADMIN_SPEECH_SCHEMA_MISMATCH',
+  statements,
+});
+
 export function installWebAdminSpeech(store: BusinessStore) {
-  const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_speech_admin_schema'")) {
-      ensure(
-        !store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_speech_admin_*'"),
-        'WEB_ADMIN_SPEECH_SCHEMA_MISMATCH',
-      );
-      for (const sql of statements) store.all(sql);
-      store.all(
-        'CREATE TABLE web_speech_admin_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_speech_admin_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_speech_admin_schema');
-    const guards = store.get<{ n: number }>(
-      "SELECT count(*) n FROM sqlite_master WHERE type='trigger' AND name GLOB 'web_speech_admin_*'",
-    )!.n;
-    ensure(
-      rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === digest && guards === 4,
-      'WEB_ADMIN_SPEECH_SCHEMA_MISMATCH',
-    );
-  });
+  applyStep(store, ADMIN_SPEECH_SCHEMA, { present: true });
 }
 
 /** Whether the tables exist (a database that never enabled the admin speech path has none). */

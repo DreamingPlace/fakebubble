@@ -18,7 +18,7 @@ import { statusBadge, type BadgeTone } from '../ui/status-badge.ts';
 import { lock } from './cast-ui.ts';
 
 /**
- * 关系与故事 → 导入文件 (Part 24b-8): the cast file import as an inline panel under the title row (like 导入角色资料, 24j; no drawer,
+ * 关系与故事 → 导入文件: the cast file import as an inline panel under the title row (like 导入角色资料; no drawer,
  * no dialog). Four steps: 选择文件 → 预览 → 处理冲突 → 合并到草稿 (its one solid button). A file that names a draft revision the
  * history still has is MERGED: the summary counts what comes in per kind (a row opens its items below), every conflict is a row that
  * opens 草稿 and 文件 side by side (the value the file was exported from is on hover) with a choice, and 合并到草稿 stays off, with its

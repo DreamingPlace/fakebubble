@@ -69,14 +69,14 @@ test('an authority that ran step one takes step two: the value stays, 新+档案
   assert.throws(() => installWriterSetting(store), { code: 'WEB_WRITER_SCHEMA_MISMATCH' });
 });
 
-test('a step-one marker with another digest, and a foreign table, still stop the start', (t) => {
+test('a step-one marker with another digest, and a leftover table of its own, still stop the start', (t) => {
   const store = fresh(t);
   store.run(STEP_ONE);
   store.run('CREATE TABLE web_writer_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT');
   store.run('INSERT INTO web_writer_schema VALUES (1,?)', 'a'.repeat(64));
   assert.throws(() => installWriterSetting(store), { code: 'WEB_WRITER_SCHEMA_MISMATCH' });
   const other = fresh(t);
-  other.run('CREATE TABLE web_writer_other(x INTEGER)');
+  other.run('CREATE TABLE web_writer_setting(x INTEGER)');
   assert.throws(() => installWriterSetting(other), { code: 'WEB_WRITER_SCHEMA_MISMATCH' });
 });
 

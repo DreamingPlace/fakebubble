@@ -61,7 +61,7 @@ type Host = {
   /** The badge on a card is a link to the 共创收件箱 filtered to that character. */
   openInbox?: (characterId: string) => void;
   /**
-   * `inline` (default): the role directory is this component's first view. `none` (the console, Part 24b-2): the shell draws the
+   * `inline` (default): the role directory is this component's first view. `none` (the console): the shell draws the
    * role list beside the editor and opens a role with `open()`; the editor then shows what it can without a button
    * (folds open, comparisons and material lists loaded on open) and has no 返回 / 重新读取 buttons.
    */
@@ -79,13 +79,13 @@ type Host = {
   /** Where the paid 预演 lives: shown as the last section when the role may be previewed. */
   previewMount?: HTMLElement;
   canPreview?: (characterId: string) => boolean;
-  /** Part 37c-1: does the dictionary hold exactly this term? Without it the 梗 部分 of 说话档案 cannot add a single-entry setting. */
+  /** Does the dictionary hold exactly this term? Without it the 梗 部分 of 说话档案 cannot add a single-entry setting. */
   memeLookup?: (term: string) => Promise<boolean>;
   /** Whether the role is 成长中 (seed), as the editor has it now: the rail's dashed ring follows. */
   onSeed?: (characterId: string, seed: boolean) => void;
   /** Where the leave dialog is drawn (default: the editor's own root). */
   modalParent?: () => HTMLElement;
-  /** Part 24b-6c: the form holds (or no longer holds) unsaved changes. 预演 sends the SAVED draft, so its reason line follows. */
+  /** The form holds (or no longer holds) unsaved changes. 预演 sends the SAVED draft, so its reason line follows. */
   onDirty?: (dirty: boolean) => void;
 };
 type Section = { id: string; label: string; nodes: HTMLElement[]; danger?: boolean };
@@ -101,7 +101,7 @@ const previewLabel = (value: string) =>
   (({ queued: '排队中', generating: '运行中', succeeded: '已通过', failed: '失败' }) as Record<string, string>)[
     value
   ] ?? value;
-// Part 24b-7: no id string in the comparison (welcome-line ids and the like are left out).
+// No id string in the comparison (welcome-line ids and the like are left out).
 const stringify = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(withoutIds(value), null, 2));
 /** The tab order, 编辑 first (身份与展示 … 其余设定), then 检查与上线 (预演 · 资料改动 · 发布 · 版本历史). */
 const TAB_ORDER = [
@@ -127,13 +127,13 @@ const tabRank = (id: string) => {
 export function characterAdminError(error: unknown): string | null {
   if (error instanceof AdminFormError) return error.message;
   const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
-  // Part 30b: the server names the slot (欢迎 N / 结束) and nothing else; the standing sentence puts it first.
+  // The server names the slot (欢迎 N / 结束) and nothing else; the standing sentence puts it first.
   const slot = (error as { detail?: { slot?: unknown } } | null)?.detail?.slot;
   if (typeof slot === 'string' && /^(欢迎 \d{1,2}|结束)$/.test(slot)) {
     if (code === 'CLIP_SLOT_NOT_APPROVED') return `${slot} 还没批准。`;
     if (code === 'CLIP_TAKE_UNUSABLE') return `${slot} 的选用版本已失效，请重录或另选。`;
   }
-  // Part 55: the server names the field both sides changed; the sentence puts it first.
+  // The server names the field both sides changed; the sentence puts it first.
   const fields = (error as { detail?: { fields?: unknown } } | null)?.detail?.fields;
   if (
     code === 'DRAFT_FIELD_CONFLICT' &&
@@ -147,7 +147,7 @@ export function characterAdminError(error: unknown): string | null {
 
 /** All mutations are explicit buttons. No storage, implicit generation, or player-content queries; the only timer polls the status of previews this admin already submitted. */
 /** The voice the form starts from: the server's (binding or derived), else the Fish id an import recorded (an older answer). */
-/** Part 31 (25e): where the form uploads and reads the picture (absent while the server offers none). */
+/** Where the form uploads and reads the picture (absent while the server offers none). */
 function avatarOf(
   host: Host,
   snapshot: CharacterDetail | null,
@@ -195,7 +195,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
   // The last tab of EACH character, for as long as the console is open (a reload starts at the first tab).
   const lastTabOf = new Map<string, string>();
   let paintDirty: (() => void) | null = null;
-  // Part 59: the unsaved edits of the open role are also kept in this browser (see ui/edit-keeper.ts).
+  // The unsaved edits of the open role are also kept in this browser (see ui/edit-keeper.ts).
   let keeper: ReturnType<typeof editKeeper<{ edited: CharacterProfile; base: CharacterProfile }>> | null = null;
   let keptBase: CharacterProfile | null = null;
   let writer: ReturnType<typeof keepWhileEditing> | null = null;
@@ -239,7 +239,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     urls.clear();
   };
   let reportedDirty = false;
-  /** Part 24b-6c: saves the open draft (the 预演 reason line's 保存草稿 link). Set by the editor view. */
+  /** Saves the open draft (the 预演 reason line's 保存草稿 link). Set by the editor view. */
   let saveHook: (() => void) | null = null;
   const sync = () => {
     if (gone()) return;
@@ -273,7 +273,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         await open(role);
       });
     });
-    // Part 55: a field changed here AND elsewhere is named; the rest of the draft was merged without a word.
+    // a field changed here AND elsewhere is named; the rest of the draft was merged without a word.
     const fields = (error as { detail?: { fields?: unknown } } | null)?.detail?.fields;
     const named =
       Array.isArray(fields) && fields.length && fields.every((f) => typeof f === 'string')
@@ -337,7 +337,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     return node;
   }
   const historyViews: { dispose: () => void }[] = [];
-  // Part 37b: the open 说话档案 section (its read-only state follows the form's unsaved changes) and the cache of the other roles.
+  // The open 说话档案 section (its read-only state follows the form's unsaved changes) and the cache of the other roles.
   // Its edits are edits of the page — they make it dirty and are saved by the one 保存草稿 (`apply`).
   const speechPanels: {
     refresh: () => void;
@@ -541,7 +541,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       ? structuredClone(snapshot.draft?.profile ?? snapshot.published!.profile)
       : emptyCharacter();
     if (snapshot && !snapshot.draft) original.template.version = snapshot.published!.version + 1;
-    // Part 59: kept edits of this role (any earlier revision of its draft), offered once; restoring opens the form on them.
+    // Kept edits of this role (any earlier revision of its draft), offered once; restoring opens the form on them.
     writer?.stop();
     keptBase = structuredClone(original);
     keeper = editKeeper<{ edited: CharacterProfile; base: CharacterProfile }>({
@@ -606,7 +606,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
             showConflict(role, error);
             return;
           }
-          // Part 59: a challenge page, a lost connection or an expired session is not a failed save: the edits stay (and are kept in
+          // a challenge page, a lost connection or an expired session is not a failed save: the edits stay (and are kept in
           // this browser), and the save is sent again by itself once the owner has verified or signed in again.
           if (isInterrupted(error)) {
             keepNow();
@@ -722,7 +722,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     sync();
   }
   /**
-   * Part 24j, 身份与展示: the 角色代码 (its own save: it is not part of the draft) and the checklist of what a profile import could
+   * 身份与展示: the 角色代码 (its own save: it is not part of the draft) and the checklist of what a profile import could
    * not place yet. The checklist stays until each item is dismissed or the next import no longer produces it.
    */
   function identityExtras(snapshot: CharacterDetail): HTMLElement | null {
@@ -817,7 +817,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     );
   }
   /**
-   * The console's editor (Part 24b-3, V3 in 24b-6): ONE section bar over one card; clicking a section pops it in and replaces the
+   * The console's editor: ONE section bar over one card; clicking a section pops it in and replaces the
    * one showing (300 ms). The sections stay in the page (only `hidden` changes), so what was typed in one survives a visit to another;
    * a dot on the section's name marks the ones with unsaved changes. The save bar sticks to the foot of the card; the title row
    * carries the name, a status line and 预演后发布, which jumps to 发布.
@@ -895,7 +895,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       const flow = el('section');
       flow.className = 'character-flow';
       body.append(flow);
-      // Part 24j: the 角色代码 and the checklist belong to 身份与展示 (shown and hidden with it) but are not fields of the draft.
+      // The 角色代码 and the checklist belong to 身份与展示 (shown and hidden with it) but are not fields of the draft.
       const extras = identityExtras(snapshot);
       if (extras) {
         // Not inside .character-flow: that holds what only a saved role has (资料改动, 发布, 声音成品…), and 身份与展示 shows none of it.
@@ -910,7 +910,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       };
       if (snapshot.draft) {
         const changes = made(() => {
-          // Part 24b-7: who last changed each group (above the comparison), the comparison, then 草稿记录 (below it).
+          // Who last changed each group (above the comparison), the comparison, then 草稿记录 (below it).
           const record = draftRecord(snapshot);
           if (record) flow.append(record.groups);
           profileDiff(flow, snapshot);
@@ -919,21 +919,21 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         sections.find((section) => section.id === 'voice')!.nodes.push(...made(() => materials(flow, snapshot)));
         sections.push({ id: 'diff', label: '资料改动', nodes: changes });
       }
-      // Part 24l: 下线 / 重新上线 sits first on the 发布 tab, next to the live version (the owner's buttons; others see the state).
+      // 下线 / 重新上线 sits first on the 发布 tab, next to the live version (the owner's buttons; others see the state).
       // The owner's 下线 of a live character is in the danger area at the foot, with 放弃草稿 and 删除角色;
       // 重新上线 (offline) stays first on the tab, and another administrator sees the state there.
       const danger = el('div');
       danger.className = 'wb-danger';
       const publish = [...made(() => availability(flow, snapshot, danger)), ...made(() => publication(flow, snapshot))];
       if (snapshot.draft) danger.append(discardZone(snapshot));
-      // Part 24f: deleting is the owner's alone; for anyone else the danger zone has no 删除角色 at all.
+      // Deleting is the owner's alone; for anyone else the danger zone has no 删除角色 at all.
       if (snapshot.published && can('delete'))
         danger.append(deleteZone(snapshot, profile.presentation.displayName || target));
       if (danger.children.length) {
         flow.append(danger);
         publish.push(danger);
       }
-      // Part 37b: 说话档案 (核心卡 and 说话样本 of the draft), before 发布.
+      // 说话档案 (核心卡 and 说话样本 of the draft), before 发布.
       if (snapshot.draft || snapshot.published) {
         const speechNode = el('div');
         speechNode.className = 'wb-speech';
@@ -965,7 +965,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         }
       }
       sections.push({ id: 'publish', label: '发布', nodes: publish });
-      // Part 24f: 版本历史 is one more entry of the section bar, after 发布 (and before 预演).
+      // 版本历史 is one more entry of the section bar, after 发布 (and before 预演).
       const past = made(() => historyPanel(flow, snapshot));
       if (past.length) sections.push({ id: 'history', label: '版本历史', nodes: past });
       if (host.previewMount && host.canPreview?.(target)) {
@@ -976,13 +976,13 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         sections.push({ id: 'preview', label: '预演', nodes: [wrap] });
       }
     }
-    // Part 24b-7b: tables, comparisons and 预演 use the card's whole width; every form keeps the one reading column.
+    // Tables, comparisons and 预演 use the card's whole width; every form keeps the one reading column.
     for (const section of sections)
       if (['diff', 'history', 'preview'].includes(section.id))
         for (const node of section.nodes) node.className = `${node.className} wb-wide`.trim();
     for (const section of sections)
       if (section.nodes.length === 1) section.nodes[0]!.className = `${section.nodes[0]!.className} wb-sole`.trim();
-    // Part 24b-7f: the first node of a tab starts the tab's content (CSS: no step above it, a fold's heading as close to the bar as a field's)
+    // The first node of a tab starts the tab's content (CSS: no step above it, a fold's heading as close to the bar as a field's)
     for (const section of sections)
       if (section.nodes[0]) section.nodes[0].className = `${section.nodes[0].className} wb-first`.trim();
 
@@ -1173,7 +1173,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     return zone.root;
   }
   /**
-   * 草稿记录 (Part 24b-7): read when the draft opens. 恢复到这一稿 never publishes: it saves that revision's profile as the NEXT draft
+   * 草稿记录: read when the draft opens. 恢复到这一稿 never publishes: it saves that revision's profile as the NEXT draft
    * revision with the ordinary compare-and-swap save. With unsaved changes on the page it asks the existing question first.
    */
   function draftRecord(snapshot: CharacterDetail) {
@@ -1225,7 +1225,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         result = await host.api.profilePreview(snapshot.characterId, snapshot.draft!.revision);
       if (gone() || token !== view) return;
       output.replaceChildren();
-      // Part 24b-7b: the readable field form of 24f (label, old → new, list items as lines, no ids), never the profile as JSON.
+      // The readable field form (label, old → new, list items as lines, no ids), never the profile as JSON.
       // Grouped like the tabs, every field in the words of its editor; a group with no change is folded and says
       // so, and a 「有改动」 row on top jumps to each changed group.
       const groups: [string, unknown, unknown][] = tabGroups(result.published ?? null, result.draft.profile);
@@ -1324,7 +1324,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     });
   }
   /**
-   * Part 30: the 声音 tab. One slot per welcome line (and the footer while it is required), several takes per slot, one 选用 take
+   * the 声音 tab. One slot per welcome line (and the footer while it is required), several takes per slot, one 选用 take
    * and one approval per slot. There is no 素材版本 on the screen: the bundle a publication stands on is made from the approved
    * takes when 发布 asks for it. The panel itself lives in clip-takes-panel.ts; this hands it the console's helpers.
    */
@@ -1375,7 +1375,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     host.onDirectory?.(result.characters);
   }
   /**
-   * Part 24l: 正式版本 and whether it is on the home page. The owner alone has 下线 / 重新上线 (each asks first, in place); every other
+   * 正式版本 and whether it is on the home page. The owner alone has 下线 / 重新上线 (each asks first, in place); every other
    * administrator sees the state and no button. 下线 removes only the home page entry: chats, memory and every version stay.
    */
   function availability(parent: HTMLElement, snapshot: CharacterDetail, danger?: HTMLElement) {
@@ -1436,7 +1436,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       target = snapshot.characterId,
       key = `publish:${target}`,
       saved = snapshot.draft;
-    // Part 24l: publishing never brings a character back; 重新上线 is the owner's own action, above.
+    // Publishing never brings a character back; 重新上线 is the owner's own action, above.
     if (snapshot.published && snapshot.online === false) {
       section.append(el('p', '已下线。先重新上线，才能发布这份草稿。'));
       return;
@@ -1496,7 +1496,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     };
     fillPreviews();
     previewsChanged = fillPreviews;
-    // Part 30: what the publication uses, read from the slots: each welcome line's 选用 take, and the footer only while it exists.
+    // What the publication uses, read from the slots: each welcome line's 选用 take, and the footer only while it exists.
     const used = el('div');
     used.className = 'vc-used';
     used.hidden = colourOnly;
@@ -1564,7 +1564,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       colourOnly ? '我已核对主色，确认将本版本发布给玩家' : '我已查看资料差异和该预演结果，确认将本版本发布给玩家',
     );
     // The sentence about what publishing does is the hover tip of the confirmation line.
-    // Part 24b-7c: the line shows a short label; the whole sentence stays the label's text (its accessible name) and the hover tip.
+    // The line shows a short label; the whole sentence stays the label's text (its accessible name) and the hover tip.
     ack.nextElementSibling?.setAttribute?.('data-short', colourOnly ? '已核对主色' : '已核对差异与预演');
     if (ack.parentElement)
       hoverValue(ack.parentElement as HTMLElement, `${ack.nextElementSibling?.textContent ?? ''}。${publishNote}`);
@@ -1583,7 +1583,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         (!pending.has(key) &&
           (!saved || !ack.checked || !(colourOnly || previews().some((p) => p.previewId === preview.value)))),
       async () => {
-        // Part 30b: anything but a colour-only change publishes with a bundle made from the approved 选用 takes. A slot that is not
+        // Anything but a colour-only change publishes with a bundle made from the approved 选用 takes. A slot that is not
         // ready stops here, before any request, and says which one; a failed read of the slots is shown as that failure.
         let materialId: string | undefined;
         if (!colourOnly && !pending.has(key)) {
@@ -1651,7 +1651,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     }
   }
   function deletion(parent: HTMLElement, snapshot: CharacterDetail) {
-    // Part 24f: deleting is the owner's alone; for anyone else there is no 删除角色 section or button at all.
+    // Deleting is the owner's alone; for anyone else there is no 删除角色 section or button at all.
     if (!snapshot.published || !can('delete')) return;
     const section = fold(parent, '删除角色及所有旧聊天');
     section.className = 'admin-confirm';
@@ -1789,7 +1789,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       clearView();
     },
     dispose: () => {
-      // Part 59: whatever is still unsaved is kept in this browser before the page goes away.
+      // Whatever is still unsaved is kept in this browser before the page goes away.
       writer?.flush();
       writer?.stop();
       disposed = true;

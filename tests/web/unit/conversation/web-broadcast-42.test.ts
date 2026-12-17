@@ -219,7 +219,7 @@ const code = async (work: () => unknown) => {
   return 'ok';
 };
 
-test('42 schema: a runtime step, digest-checked; no numbered migration; another table of the family stops the start', (t) => {
+test('42 schema: a runtime step, digest-checked; no numbered migration; a leftover table of its own stops the start, one of another step does not', (t) => {
   const f = fixture(t);
   installWebBroadcast(f.store);
   assert.equal(f.store.get<{ n: number }>('SELECT count(*) n FROM web_broadcast_schema')!.n, 1);
@@ -230,7 +230,15 @@ test('42 schema: a runtime step, digest-checked; no numbered migration; another 
   const bare = new Store(':memory:');
   t.after(() => bare.close());
   bare.db.exec('CREATE TABLE web_broadcast_stray(x INTEGER)');
-  assert.throws(() => installWebBroadcast(bare as never), /WEB_BROADCAST_SCHEMA_MISMATCH/);
+  installWebBroadcast(bare as never);
+  assert.ok(
+    bare.get("SELECT 1 FROM sqlite_master WHERE name='web_broadcast_stray'"),
+    'a table of another step is left alone',
+  );
+  const leftover = new Store(':memory:');
+  t.after(() => leftover.close());
+  leftover.db.exec('CREATE TABLE web_broadcast_requests(x INTEGER)');
+  assert.throws(() => installWebBroadcast(leftover as never), /WEB_BROADCAST_SCHEMA_MISMATCH/);
 });
 
 test('42 recipients are the REGISTERED players only; a guest never receives it', async (t) => {

@@ -33,7 +33,7 @@ export type XyState = {
   /** The values are counts, so the gridlines are whole numbers (`integerAxis`). */
   integer?: boolean;
   /**
-   * Part 24b-6: the lines of the hover bubble of one bucket (its label first, then every value at full precision). Default: the
+   * the lines of the hover bubble of one bucket (its label first, then every value at full precision). Default: the
    * bucket label and each visible series with `valueLabel`.
    */
   tipLines?: (index: number) => readonly string[];

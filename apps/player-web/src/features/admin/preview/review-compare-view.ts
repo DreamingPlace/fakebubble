@@ -66,7 +66,7 @@ function diffNode(pieces: readonly Piece[]) {
 }
 
 /**
- * 审核对比 (Part 26b), a section of 预演. The administrator starts one run of the built-in synthetic cases (after seeing the
+ * 审核对比, a section of 预演. The administrator starts one run of the built-in synthetic cases (after seeing the
  * estimated cost and explicitly confirming the paid calls), watches it work through the preview queue, and reads: a summary
  * table (V4 Pro against V4.1 Flash), every case side by side with a diff against the same draft, the expected outcomes with
  * pass / fail per reviewer, and marks 更好 / 一样 / 更差 saved with the run. The summary exports as plain text without ids.

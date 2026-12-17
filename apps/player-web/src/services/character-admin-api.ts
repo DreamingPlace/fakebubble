@@ -25,17 +25,17 @@ export type CharacterProfile = {
   presentation: {
     displayName: string;
     publicDescription: string;
-    /** Part 24k-2: 1-8 weighted lines; the weights are whole percents summing to 100. */
+    /** 1-8 weighted lines; the weights are whole percents summing to 100. */
     welcomes: WelcomeLine[];
     /** The main chat colour, '#RRGGBB'; absent = the player page's built-in palette. */
     color?: string;
-    /** Part 24j: the colours the profile template listed, in order (stored now, used by the player page after 24k). */
+    /** The colours the profile template listed, in order. */
     palette?: { hex: string; name: string; role: 'main' | 'accent' }[];
-    /** Part 31 (25e): the character's one picture, by the sha256 of the stored PNG. */
+    /** The character's one picture, by the sha256 of the stored PNG. */
     avatar?: { id: string };
   };
 };
-/** Part 31 (25e): what the server says about a stored picture (the stored one is a square PNG of at most 512 px). */
+/** What the server says about a stored picture (the stored one is a square PNG of at most 512 px). */
 export type AvatarInfo = {
   id: string;
   width: number;
@@ -45,7 +45,7 @@ export type AvatarInfo = {
   sourceWidth: number;
   sourceHeight: number;
 };
-/** Part 24j: the 角色代码 and what a profile import recorded against it. */
+/** The 角色代码 and what a profile import recorded against it. */
 export type ProfileMeta = {
   available: boolean;
   code: string | null;
@@ -62,7 +62,7 @@ export type CharacterDraft = {
   contentHash: string;
   savedAt: number;
 };
-/** Part 24l: where the workbench sidebar puts a character (server truth): 当前阵容 / 未发布草稿 / 已下线. */
+/** Where the workbench sidebar puts a character (server truth): 当前阵容 / 未发布草稿 / 已下线. */
 export type SidebarGroup = 'live' | 'draft' | 'offline';
 export const SIDEBAR_GROUPS: readonly SidebarGroup[] = ['live', 'draft', 'offline'];
 export const SIDEBAR_GROUP_LABEL: Record<SidebarGroup, string> = {
@@ -90,7 +90,7 @@ export type PreviewJob = {
   createdAt?: number;
   result: unknown;
 };
-/** Part 24b-7: who saved a draft revision (the place in the 管理员与权限 order, the initial and the label; never an id). */
+/** Who saved a draft revision (the place in the 管理员与权限 order, the initial and the label; never an id). */
 export type DraftBy = { index: number | null; initial: string; label: string };
 export type DraftHistory = {
   draftRevision: number | null;
@@ -118,31 +118,25 @@ export type CharacterDetail = {
   draft: CharacterDraft | null;
   previews: PreviewJob[];
   previewAvailable: boolean;
-  /** Part 24l: on the home page now. A published character that is not is 已下线 (its live version stays). Absent = online. */
+  /** On the home page now. A published character that is not is 已下线 (its live version stays). Absent = online. */
   online?: boolean;
-  /** Part 24j. Absent (an older answer, a test double) reads as 'not available': no code field, no checklist. */
+  /** Absent (an older answer, a test double) reads as 'not available': no code field, no checklist. */
   profileMeta?: ProfileMeta;
-  /** Part 31: whether pictures exist here, and the draft's (else the live) one. Absent = no upload is offered. */
+  /** Whether pictures exist here, and the draft's (else the live) one. Absent = no upload is offered. */
   avatar?: { available: boolean; current: AvatarInfo | null };
-  /** Part 24k-1. Absent reads as 'not available': no 生成 and no 试听 are offered. */
+  /** Absent reads as 'not available': no 生成 and no 试听 are offered. */
   speech?: {
     available: boolean;
     hasVoice: boolean;
-    /** Part 29 B: the one voice the character speaks with. null = no binding and no recorded Fish id. */
-    voice?: {
-      referenceId: string;
-      profileId: string;
-      version: number;
-      speed: number;
-      derived: boolean;
-    } | null;
+    /** The one voice the character speaks with. null = no binding and no recorded Fish id. */
+    voice?: { referenceId: string; profileId: string; version: number; speed: number; derived: boolean } | null;
     /** The model that will actually speak for an un-pinned voice. */
     siteModel?: string;
     /** The 结束成品 exists only while the free tier is off. */
     footerRequired?: boolean;
   };
 };
-/** Part 29 C: one slot of a 素材版本 against the draft's clip manifest. */
+/** One slot of a 素材版本 against the draft's clip manifest. */
 export type MaterialSlot = {
   kind: 'welcome' | 'footer';
   lineId: string | null;
@@ -157,14 +151,8 @@ export type Material = {
   profileHash: string;
   approved: boolean;
   createdAt: number;
-  voice: {
-    profileId: string;
-    version: number;
-    referenceId: string;
-    model: string;
-    pinned?: boolean;
-  };
-  /** Part 29: N in creation order for this character ("素材版本 N"). */
+  voice: { profileId: string; version: number; referenceId: string; model: string; pinned?: boolean };
+  /** N in creation order for this character ("素材版本 N"). */
   number?: number;
   /** Why it cannot be used with the draft as it is now (null: usable). */
   stale?: 'voice' | 'text' | 'slots' | null;
@@ -175,10 +163,10 @@ export type Material = {
     sha256: string;
     durationMs: number;
     byteLength: number;
-    /** Part 24k-1: where the audio came from. Absent in an older answer. */
+    /** Where the audio came from. Absent in an older answer. */
     origin?: 'generated' | 'uploaded';
   }[];
-  /** Part 24k-2: the welcome slots of a profile with 2+ lines, one per line (a one-line profile uses `assets`). */
+  /** The welcome slots of a profile with 2+ lines, one per line (a one-line profile uses `assets`). */
   lines: {
     lineId: string;
     body: string;
@@ -392,7 +380,7 @@ export class CharacterAdminClient {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw invalid();
     return this.request(`${id}/${action}`, body);
   }
-  /** Part 39: every character id in the console's order (首页顺序), live first. */
+  /** Every character id in the console's order (首页顺序), live first. */
   async homeOrder(): Promise<string[]> {
     return rows(object(await this.request('home-order', {})).order).map(string);
   }
@@ -478,7 +466,7 @@ export class CharacterAdminClient {
   async previewStatus(id: string, previewId: string) {
     return preview(await this.call(id, 'review-status', { previewId }));
   }
-  // ---- Part 30: slots and takes ----
+  // ---- slots and takes ----
   async takes(id: string) {
     return clipTakes(await this.call(id, 'take-list'));
   }
@@ -620,7 +608,7 @@ export class CharacterAdminClient {
   ) {
     return string(object(await this.call(id, 'material-prepare', input)).materialId);
   }
-  /** Part 31: the picture upload (a file of at most 2 MB as base64). Returns what the server stored; the form then saves the draft with it. */
+  /** The picture upload (a file of at most 2 MB as base64). Returns what the server stored; the form then saves the draft with it. */
   async uploadAvatar(id: string, base64: string): Promise<AvatarInfo> {
     return avatarInfo(object(await this.call(id, 'avatar-upload', { base64 })).avatar);
   }
@@ -680,7 +668,7 @@ export class CharacterAdminClient {
       note,
       acknowledgeRights: true,
       ...(lineIds ? { acknowledgeLines: lineIds } : { acknowledgeWelcomeListening: true }),
-      // Part 29 D: the footer is listened to only while it exists (the free tier is off).
+      // The footer is listened to only while it exists (the free tier is off).
       ...(footer ? { acknowledgeFooterListening: true } : {}),
     });
   }

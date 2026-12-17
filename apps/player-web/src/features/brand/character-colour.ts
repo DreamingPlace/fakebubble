@@ -1,5 +1,5 @@
 /**
- * A character's main colour (Part 24b-2): how an administrator types it, and what the player page derives from it.
+ * A character's main colour: how an administrator types it, and what the player page derives from it.
  * Pure and deterministic: the same colour always gives the same palette, with no clock, randomness or lookup.
  */
 export type Rgb = readonly [number, number, number];

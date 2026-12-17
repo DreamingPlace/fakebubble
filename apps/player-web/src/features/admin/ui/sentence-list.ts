@@ -4,7 +4,7 @@ import { dragHandle, liveRegion, movedSentence, removeButton } from './item-cont
 import { markDirty } from './unsaved.ts';
 
 /**
- * Part 24b-7b: a list whose items are SENTENCES (说话风格, 对话风格 …; any list whose items can pass 25 characters): one row per item,
+ * a list whose items are SENTENCES (说话风格, 对话风格 …; any list whose items can pass 25 characters): one row per item,
  * each a growing one-sentence box. Round 2: the row controls are the console's shared ones (ui/item-controls.ts): one drag handle, one ×,
  * Alt+↑ / Alt+↓ and the polite live announcement, exactly like 欢迎内容 and 色板. An empty list shows ONE empty row to type into;
  * that row is not data until it has text (read() never returns an empty item).

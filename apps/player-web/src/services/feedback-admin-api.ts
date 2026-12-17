@@ -1,4 +1,4 @@
-/** 语音反馈 (Part 36): the owner's counts and 👎 list. Same session and routes as every admin page. */
+/** 语音反馈: the owner's counts and 👎 list. Same session and routes as every admin page. */
 export type FeedbackRange = 7 | 30 | 90;
 export type FeedbackFilter = {
   range: FeedbackRange;

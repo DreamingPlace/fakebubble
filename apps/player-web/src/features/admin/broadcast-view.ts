@@ -40,7 +40,7 @@ export function broadcastView(
   root: HTMLElement,
   deps: {
     api: BroadcastAdminClient;
-    /** Part 57: the page's 导出 button (the history, counts only; without it there is none). */
+    /** The page's 导出 button (the history, counts only; without it there is none). */
     makeExport?: MakeExport;
     run: (work: () => Promise<void>) => Promise<void>;
     confirm: ConfirmInPlace;

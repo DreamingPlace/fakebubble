@@ -1,4 +1,4 @@
-/** 测试对话 (Part 19): the owner's read-only view of chat transcripts under an anonymous code. */
+/** 测试对话: the owner's read-only view of chat transcripts under an anonymous code. */
 export type ReviewScope = 'live' | 'archived';
 export type ReviewListRow = {
   label: string;
@@ -27,7 +27,7 @@ export type ReviewLine = {
   status: 'ok' | 'failed';
   errorCode: string | null;
   reviewChanged: boolean;
-  /** Part 58: the writer's hidden plan (what she read, what she aimed for). Owner-only; null when there is none. */
+  /** The writer's hidden plan (what she read, what she aimed for). Owner-only; null when there is none. */
   plan?: { read: string; aim: string } | null;
 };
 export type ReviewDetail = {

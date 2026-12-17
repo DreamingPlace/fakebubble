@@ -8,7 +8,7 @@ import { dateTimeText } from '../system-format.ts';
 import { statusBadge, type BadgeTone } from '../ui/status-badge.ts';
 
 /**
- * 草稿记录 of 关系与故事 (Part 24b-8): the newest 20 revisions of the cast DRAFT, newest first, from the immutable history that every
+ * 草稿记录 of 关系与故事: the newest 20 revisions of the cast DRAFT, newest first, from the immutable history that every
  * save, file import and restore writes. It is the console's shared list (history-list.ts), worded like the workbench's 草稿记录:
  * each row says who wrote it (the administrator's mark: colour and initial; the label is the hover tip), when (UTC) and one line of
  * what changed; a row opens its readable difference from the revision before it BELOW the row; 恢复到这一稿 asks in the same row and

@@ -1,5 +1,5 @@
 /**
- * Part 31b: a character's picture inside an avatar circle. The circle already shows the initials; the picture is laid over them.
+ * a character's picture inside an avatar circle. The circle already shows the initials; the picture is laid over them.
  * States (data-portrait on the host): `loading` (a pale glow, the initials stay, nothing moves), `loaded` (the picture fades in over
  * 220 ms, never shifting the layout), and on any failure the picture is removed and the host is back to initials, silently.
  * The image is decorative (alt empty) and addressed by the sha256 of its content, so the browser caches it for good.

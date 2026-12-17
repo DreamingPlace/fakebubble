@@ -1,7 +1,7 @@
 import { chevron } from './open-table.ts';
 
 /**
- * Part 24b-7b: ONE disclosure pattern for everything in the console that opens or closes (table rows with a detail below, the 预演
+ * ONE disclosure pattern for everything in the console that opens or closes (table rows with a detail below, the 预演
  * settings line, 审核对比, the rail groups, every <details>). The control shows it can be opened:
  *   - a chevron that points right when closed and turns down when open (the select motion token; none under reduced motion);
  *   - a pointer cursor, a hover background and a visible focus ring (CSS: `.dc` in the admin shell);

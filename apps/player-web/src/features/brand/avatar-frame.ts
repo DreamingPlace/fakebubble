@@ -1,5 +1,5 @@
 /**
- * Part 25b: avatar frames. A frame is a ring of three colours around a soft fill, with a thin gap of page colour between them
+ * avatar frames. A frame is a ring of three colours around a soft fill, with a thin gap of page colour between them
  * (the design's "aura ring"). A character's frame comes from the colour the card already carries (its published main colour, else
  * today's palette, else the neutral one); the player's own comes from a small set they pick from.
  */

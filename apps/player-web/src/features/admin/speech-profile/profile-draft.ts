@@ -8,7 +8,7 @@ import {
 } from '../../../../../../packages/contracts/speech-profile.ts';
 
 /**
- * Part 37b: what the 说话档案 screens share: reading a character's draft (the published version while there is none), saving a
+ * what the 说话档案 screens share: reading a character's draft (the published version while there is none), saving a
  * changed template through the EXISTING draft save (compare-and-swap on the revision it was read at; nothing is published), and the
  * independence check against every other character. No storage of its own.
  */
@@ -42,7 +42,7 @@ export async function saveTemplate(
     (profile.template as { version: number }).version = target.publishedVersion + 1;
   profile.template = template as typeof profile.template;
   const saved = await api.save(characterId, target.revision, profile);
-  // Part 59: saved - the edits kept in this browser for this character's 说话档案 are no longer unsaved.
+  // Saved - the edits kept in this browser for this character's 说话档案 are no longer unsaved.
   editKeeper({ page: 'characters', character: characterId, section: 'speech', revision: null }).clear();
   return saved;
 }

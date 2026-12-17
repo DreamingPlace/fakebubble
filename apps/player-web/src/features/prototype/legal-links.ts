@@ -6,7 +6,7 @@ export function footerNote(freeTier: boolean | undefined, signedUp = false) {
   return signedUp ? '回复由AI生成' : `${freeTier ? '免费体验' : '邀请体验'} · 回复由AI生成`;
 }
 
-/** Part 17: with the legal pages published (LEGAL_PAGES_ENABLED) the footer line links them. Nothing is added otherwise. */
+/** With the legal pages published (LEGAL_PAGES_ENABLED) the footer line links them. Nothing is added otherwise. */
 export function appendLegalLinks(note: Element | null, enabled: boolean | undefined) {
   if (!enabled || !note) return;
   for (const [text, href] of [

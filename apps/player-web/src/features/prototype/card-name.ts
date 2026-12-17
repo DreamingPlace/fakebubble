@@ -1,5 +1,5 @@
 /**
- * Part 44: the nickname on a home card. ONE size rule for every card: a fixed size (NAME_SIZE_MAX, a fraction of the card's width) that
+ * the nickname on a home card. ONE size rule for every card: a fixed size (NAME_SIZE_MAX, a fraction of the card's width) that
  * shrinks only when the name would not fit the card's width (fit-to-width), never below NAME_SIZE_MIN. No table per length of name.
  * `--name-size` is what the card's other parts (the voice bar under the name) are placed from, as before.
  */
@@ -17,7 +17,7 @@ export function fitNameSize(naturalPx: number, roomPx: number) {
 }
 
 /**
- * Part 46: a change smaller than this (a fraction of the current size) is not written. The text's width is read in whole pixels, so two
+ * a change smaller than this (a fraction of the current size) is not written. The text's width is read in whole pixels, so two
  * reads of the same name differ by up to 0.5 px (0.2%); anything under this is that noise, and writing it would move the name (and the
  * voice bar placed from it) for nothing. The fit aims 2% inside the room, so skipping a 0.8% step never lets the name touch the edge.
  */
@@ -32,14 +32,14 @@ interface FitState {
 }
 const states = new WeakMap<HTMLElement, FitState>();
 
-/** Part 62: the most passes of "measure the real layout, scale, measure again" one fit makes (a font's widths are not exactly proportional to its size). */
+/** The most passes of "measure the real layout, scale, measure again" one fit makes (a font's widths are not exactly proportional to its size). */
 const FIT_PASSES = 6;
-/** Part 62: the share of the room a pass aims at once it has seen the name still overflow. */
+/** The share of the room a pass aims at once it has seen the name still overflow. */
 const FIT_AIM = 0.96;
 /** The text box overhangs the name box on the right by this much of the font size (its padding, undone by a negative margin: see main.css). */
 const TEXT_OVERHANG_EM = 0.12;
 
-/** Part 62: what one fit did, kept on the card element (`__fitTrace`, the last few runs) so a browser check can print it. Nothing reads it in the app. */
+/** What one fit did, kept on the card element (`__fitTrace`, the last few runs) so a browser check can print it. Nothing reads it in the app. */
 export interface FitStep {
   step: string;
   size: number;
@@ -53,7 +53,7 @@ export interface FitStep {
 const TRACE_RUNS = 6;
 
 /**
- * Fit the card's name to its width, with whatever font the device really renders it in (Part 62: Apple's PingFang SC / SF are wider than
+ * Fit the card's name to its width, with whatever font the device really renders it in (Apple's PingFang SC / SF are wider than
  * the faces a Linux container has, and SF's widths are not proportional to its size, so a size worked out by a ratio can still overflow).
  *   1. measure the text's layout width with the computed font (offsetWidth: a scale animation does not change it), on ONE line;
  *   2. the size is the ratio fit (fitNameSize), written to `--name-size`;

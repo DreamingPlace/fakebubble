@@ -9,7 +9,12 @@ import {
   type CloudBudgetTarget,
   type Provider,
 } from '../budget/web-provider-budget-contract.ts';
-import { installBudgetTotals, readBudgetTotals, recountBudgetTotals } from './web-budget-totals.ts';
+import {
+  BUDGET_TOTALS_SCHEMA,
+  installBudgetTotals,
+  readBudgetTotals,
+  recountBudgetTotals,
+} from './web-budget-totals.ts';
 import { installRuntimeSteps, type RuntimeStep } from '../platform/runtime-steps.ts';
 
 const schema = `CREATE TABLE cf_web_budget_grants(provider TEXT PRIMARY KEY,manifest_json TEXT NOT NULL,
@@ -33,7 +38,7 @@ const topupSchema = `CREATE TABLE IF NOT EXISTS cf_web_budget_topups(request_id 
  * settlement.
  */
 export const BUDGET_RUNTIME_STEPS: readonly RuntimeStep<DurableSQLStorage, undefined>[] = [
-  { engine: installBudgetTotals, run: (storage) => installBudgetTotals(storage) },
+  { engine: installBudgetTotals, run: (storage) => installBudgetTotals(storage), schema: [BUDGET_TOTALS_SCHEMA] },
 ];
 const BUDGET_TOPUP_MIN_MICROS = 1_000_000;
 const BUDGET_TOPUP_MAX_MICROS = 50_000_000;

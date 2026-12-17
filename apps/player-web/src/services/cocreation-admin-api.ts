@@ -4,10 +4,10 @@ import {
 } from '../../../../packages/contracts/cocreation-cards.ts';
 
 export type InboxStatus = 'new' | 'processed' | 'archived';
-/** Part 59: how an item was handled without being adopted. */
+/** How an item was handled without being adopted. */
 export type ItemHow = 'rejected' | 'copied' | 'handled';
 const howOf = (v: unknown): ItemHow | null => (v === 'rejected' || v === 'copied' || v === 'handled' ? v : null);
-/** Part 24c: a note about one character (the cards), to the production team (留言条) or about the story between two characters. */
+/** a note about one character (the cards), to the production team (留言条) or about the story between two characters. */
 export type InboxKind = 'character' | 'memo' | 'pair';
 const kindOf = (v: unknown): InboxKind => {
   if (v === undefined) return 'character';
@@ -17,7 +17,7 @@ const kindOf = (v: unknown): InboxKind => {
 export type InboxItem = {
   id: string;
   characterId: string;
-  /** Part 39: every member of a relation note (two to eight) in the console's order; absent on older notes. */
+  /** Every member of a relation note (two to eight) in the console's order; absent on older notes. */
   memberIds?: string[];
   excluded?: boolean;
   decision?: 'adopted' | 'rejected' | null;
@@ -28,7 +28,7 @@ export type InboxItem = {
   pseudonym: string;
   answerCount: number;
   adoptedCount: number;
-  /** Part 59: the items of the note (its answers, and the reason of a two-person relation note) and how many are handled. */
+  /** The items of the note (its answers, and the reason of a two-person relation note) and how many are handled. */
   itemCount?: number;
   handledCount?: number;
   firstLine: string;
@@ -42,9 +42,9 @@ export type InboxAnswer = {
   targetField: CocreationTargetField;
   kind: 'text' | 'dialogue';
   adoptedAt: number | null;
-  /** Part 59: handled without an adoption: 不采纳 / 复制 / 标为已处理. */
+  /** Handled without an adoption: 不采纳 / 复制 / 标为已处理. */
   handled?: ItemHow | null;
-  /** Part 39b: the exact question the player was shown (theme answers only). */
+  /** The exact question the player was shown (theme answers only). */
   wording?: string;
 } & ({ kind: 'text'; text: string } | { kind: 'dialogue'; player: string; replies: string[] });
 export type InboxDetail = {
@@ -61,7 +61,7 @@ export type InboxDetail = {
   adminNote: string | null;
   processedAt: number | null;
   answers: InboxAnswer[];
-  /** Part 59 (absent on an older server: then every answer is an item and an adopted one is handled). */
+  /** When absent, every answer is an item and adoption counts as handling it. */
   itemCount?: number;
   handledCount?: number;
 };
@@ -242,7 +242,7 @@ export class CocreationAdminClient {
     };
   }
   /**
-   * Part 59: 不采纳 / 复制 / 标为已处理 on ONE item (an answer's ordinal, or 'reason'); `how: null` takes the mark off. The note
+   * 不采纳 / 复制 / 标为已处理 on ONE item (an answer's ordinal, or 'reason'); `how: null` takes the mark off. The note
    * moves to 已处理 only when this was its last unhandled item; the answer says where it stands.
    */
   async markItem(id: string, item: number | 'reason', how: ItemHow | null) {
@@ -274,7 +274,7 @@ export class CocreationAdminClient {
     return { ordinal: count(r.ordinal), castRevision: count(r.castRevision) };
   }
   /**
-   * Part 55: 采纳 of one or many answers. The server merges each into its destination (a character's draft, or the cast draft for a
+   * 采纳 of one or many answers. The server merges each into its destination (a character's draft, or the cast draft for a
    * relation note) at the draft's CURRENT revision, marks it adopted and pays the author, in one transaction per answer. No
    * revision is sent. A refusal is named per item (`code`, and `fields` when a field was changed on both sides).
    */
@@ -296,7 +296,7 @@ export class CocreationAdminClient {
   }
 }
 
-/** Part 55: where an answer goes (absent = the default of its card). */
+/** Where an answer goes (absent = the default of its card). */
 export type AdoptItem = {
   id: string;
   ordinal: number;
@@ -311,7 +311,7 @@ export type AdoptResult = {
   fields?: string[];
 };
 
-// ---- Part 39: relation notes (two to eight characters) --------------------------------------------------------------------
+// ---- relation notes (two to eight characters) --------------------------------------------------------------------
 export type RelationMatch =
   | { kind: 'join'; groupId: string; name: string; stories: number; inDraft: boolean }
   | { kind: 'new'; suggestedName: string };
@@ -326,7 +326,7 @@ export type RelationDetail = {
   originalText: string;
   excluded: boolean;
   decision: 'adopted' | 'rejected' | null;
-  /** Part 59: how the reason was handled (adopted as the pair's 关系注解, or marked), or null. */
+  /** How the reason was handled (adopted as the pair's 关系注解, or marked), or null. */
   reasonMark?: 'adopted' | ItemHow | null;
   match: RelationMatch | null;
   /** The cast limit that would refuse an adoption right now, as its code (null: none). */
@@ -441,7 +441,7 @@ export class CocreationRelationsClient {
     };
   }
   /**
-   * Part 59: 采纳 of the players' REASON as the 关系注解 of the pair in the cast draft (never the story; the story is adopted on its
+   * 采纳 of the players' REASON as the 关系注解 of the pair in the cast draft (never the story; the story is adopted on its
    * own). Idempotent per request id; written at the draft's current revision; never published.
    */
   async adoptReason(input: { id: string; requestId: string; text: string }) {
@@ -460,7 +460,7 @@ export class CocreationRelationsClient {
   }
 }
 
-// ---- Part 39b: 题目, the wording pool ---------------------------------------------------------------------------------------
+// ---- 题目, the wording pool ---------------------------------------------------------------------------------------
 export type WordingEntry = {
   id: string;
   characterId: string;
@@ -523,7 +523,7 @@ export class CocreationWordingsClient {
   async toggle(id: string, enabled: boolean) {
     return wordingEntry(await this.request('wordings/toggle', { id, enabled }));
   }
-  /** Part 44: 上线 / 下线 for a selection (online status only); says which ones switched, which already were so, which failed. */
+  /** 上线 / 下线 for a selection (online status only); says which ones switched, which already were so, which failed. */
   async setEnabled(ids: string[], enabled: boolean): Promise<WordingBulkResult> {
     const r = object(await this.request('wordings/set-enabled', { ids, enabled }));
     return {
@@ -558,7 +558,7 @@ export class CocreationWordingsClient {
   }
 }
 
-// ---- Part 65: players' suggestions for the world background (a kind of its own in 共创收件箱) -----------------------------------------
+// ---- players' suggestions for the world background (a kind of its own in 共创收件箱) -----------------------------------------
 export type WorldbgItem = {
   id: string;
   createdAt: number;

@@ -73,17 +73,17 @@ import { openTable } from './ui/open-table.ts';
 type Deps = {
   api: Pick<CocreationAdminClient, 'list' | 'detail' | 'setStatus' | 'star' | 'note' | 'adopt'> &
     Partial<Pick<CocreationAdminClient, 'unadopt' | 'addToCastStory' | 'adoptAnswers' | 'markItem' | 'handled'>>;
-  /** Part 24c: whether the cast draft can be read (cast.read); without it 加入关系与故事 is not shown. The revision itself is never sent (Part 55). */
+  /** Whether the cast draft can be read (cast.read); without it 加入关系与故事 is not shown. The revision itself is never sent. */
   castRevision?: () => Promise<number>;
   /** cast.edit (or the owner): without it 加入关系与故事 is disabled. Default: allowed. */
   canEditCast?: () => boolean;
   characters: Pick<CharacterAdminClient, 'list' | 'detail' | 'save'>;
   /**
-   * Part 37b: the independence check against the other characters' cards and samples. With it, 加入草稿 into 说话风格, 对话风格 or
+   * the independence check against the other characters' cards and samples. With it, 加入草稿 into 说话风格, 对话风格 or
    * 对话示例 (what the 核心卡 / 说话样本 are made of) is blocked for a line another character already has, and asks twice for a close one.
    */
   others?: OthersReader;
-  /** Part 37b: opens the 说话档案 adopt box for a note (the page's shared box). Absent = no 加入说话档案 button. */
+  /** Opens the 说话档案 adopt box for a note (the page's shared box). Absent = no 加入说话档案 button. */
   adoptProfile?: (input: {
     characterId: string;
     player: string;
@@ -104,22 +104,22 @@ type Deps = {
   copy?: (text: string) => Promise<void>;
   /** The points a player gets when a note is adopted (积分发放 → 共创积分); shown as 采用 +N when known. */
   adoptPoints?: () => Promise<number | null>;
-  /** Part 39: relation notes (two to eight characters): the panel in the detail and the view 玩家眼中的关系. Absent = neither exists. */
+  /** Relation notes (two to eight characters): the panel in the detail and the view 玩家眼中的关系. Absent = neither exists. */
   relations?: Pick<CocreationRelationsClient, 'detail' | 'stats' | 'adopt' | 'reject' | 'exclude' | 'tidy'> &
     Partial<Pick<CocreationRelationsClient, 'adoptReason'>>;
-  /** Part 39b: 题目, the wording pool of the themes (a third view of this page). Absent = no such view. */
+  /** 题目, the wording pool of the themes (a third view of this page). Absent = no such view. */
   wordings?: Pick<CocreationWordingsClient, 'list' | 'add' | 'edit' | 'toggle' | 'remove' | 'estimate' | 'generate'> &
     Partial<Pick<CocreationWordingsClient, 'setEnabled'>>;
-  /** Part 65: players' suggestions for the world background, a kind of this inbox (a chip beside the characters). Absent = no such kind. */
+  /** Players' suggestions for the world background, a kind of this inbox (a chip beside the characters). Absent = no such kind. */
   worldbg?: Pick<
     CocreationWorldbgClient,
     'list' | 'detail' | 'setStatus' | 'star' | 'mark' | 'adopt' | 'unadopt' | 'addDraft'
   >;
-  /** Part 55: how long a processed card takes to leave the list, in ms (a short motion). 0 or absent = at once. */
+  /** How long a processed card takes to leave the list, in ms (a short motion). 0 or absent = at once. */
   leaveMs?: number;
   /** A fresh request id (adoption, 整理, 生成); default: crypto.randomUUID. */
   newId?: () => string;
-  /** Part 57: the page's 导出 button (the notes under the filters on screen; without it there is none). */
+  /** The page's 导出 button (the notes under the filters on screen; without it there is none). */
   makeExport?: MakeExport;
 };
 
@@ -137,7 +137,7 @@ const isField = (node: unknown) => {
 };
 
 export function cocreationInbox(root: HTMLElement, deps: Deps) {
-  // Part 55: the list opens on 新: what is processed leaves it (and is found again under 已处理 / 已归档 / 全部).
+  // The list opens on 新: what is processed leaves it (and is found again under 已处理 / 已归档 / 全部).
   let filter: InboxFilter = { characterId: null, status: 'new', starred: false, query: '' };
   let items: InboxItem[] = [];
   let next: InboxCursor | null = null;
@@ -161,7 +161,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   let saved: { ordinal: number; revision: number } | null = null;
   const drafts = new Map<string, Promise<Target | null>>();
   let adoptPoints: number | null | undefined;
-  /** Part 59: the characters that are not live, and whether their notes are shown. */
+  /** The characters that are not live, and whether their notes are shown. */
   let offlineIds = new Set<string>();
   let showOffline = false;
   const involved = (item: InboxItem) => [item.characterId, item.partnerId ?? '', ...(item.memberIds ?? [])];
@@ -180,7 +180,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     text: '★ 只看星标',
     attrs: { type: 'button', 'aria-pressed': 'false' },
   });
-  // Part 59: notes about a character that is not live (not launched yet, or delisted) are hidden unless this is on.
+  // Notes about a character that is not live (not launched yet, or delisted) are hidden unless this is on.
   const offlineChip = h('button', {
     class: 'cc-filter-chip cc-offline-filter',
     text: '显示未上线',
@@ -196,7 +196,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
       'aria-label': '搜索',
     },
   });
-  // The bulk bar (Part 24b-4): shown while rows are ticked, every action written out.
+  // The bulk bar: shown while rows are ticked, every action written out.
   // Bulk select lives in the title row (Inbox3): while cards are ticked it replaces the counts.
   const bulkCount = h('b', { class: 'cc-bulk-count' });
   const adoptSelected = h('button', { class: 'cc-adopt-selected', attrs: { type: 'button' }, hidden: true });
@@ -206,7 +206,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     attrs: { type: 'button', 'aria-label': '选择列表里的全部想法' },
     hidden: true,
   });
-  /** Part 55: what could not be adopted, named per item (never silent); stays until closed. */
+  /** What could not be adopted, named per item (never silent); stays until closed. */
   const reportList = h('ul', { class: 'cc-report-list' });
   const reportClose = h('button', { class: 'cc-report-close', text: '知道了', attrs: { type: 'button' } });
   const report = h(
@@ -269,11 +269,11 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     handledHost,
   );
   const layout = h('div', { class: 'cc-layout' }, listColumn);
-  // Part 39: 玩家眼中的关系 is a second view of this page (only when the page has the relation client).
+  // 玩家眼中的关系 is a second view of this page (only when the page has the relation client).
   const viewHost = h('div', { class: 'cr-view', hidden: true });
   const wordingsHost = h('div', { class: 'cw-view', hidden: true });
   let showing: 'inbox' | 'relations' | 'wordings' | 'world' = 'inbox';
-  // Part 65: 世界背景, a kind of the inbox with its own table: the chip beside the characters opens its list in place of the cards.
+  // 世界背景, a kind of the inbox with its own table: the chip beside the characters opens its list in place of the cards.
   const worldHost = h('div', { class: 'cw-world cc-world-view', hidden: true });
   let worldNew = 0;
   const worldChips = h('div', { class: 'cc-chip-row', attrs: { role: 'group', 'aria-label': '角色' } });
@@ -360,7 +360,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
           },
         )
       : null;
-  // Part 57: 导出 respects the character, status, star and search on screen. Anonymous codes only: the server never reads an id.
+  // 导出 respects the character, status, star and search on screen. Anonymous codes only: the server never reads an id.
   const exportButton = deps.makeExport?.(() => [
     {
       id: 'cocreation',
@@ -512,8 +512,8 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
           item.kind === 'pair' && item.decision === 'rejected' ? h('span', { class: 'cc-chip', text: '不采纳' }) : null,
           item.kind === 'pair' && item.excluded ? h('span', { class: 'cc-chip', text: '不计入' }) : null,
           h('span', { class: 'cc-count', text: `${item.answerCount} 条` }),
-          // Part 59: the note stays in 新 until every item is handled; the chip says how far it is. (A server before Part 59 has no
-          // item counts: the old 「已采用 x/n」.)
+          // The note stays in 新 until every item is handled; the chip says how far it is. Without item counts,
+          // show 「已采用 x/n」.
           item.itemCount === undefined && item.adoptedCount > 0
             ? h('span', { class: 'cc-chip', text: `已采用 ${item.adoptedCount}/${item.answerCount}` })
             : null,
@@ -563,7 +563,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
       empty.hidden = true;
     }
     try {
-      // Part 39: the console's order (首页顺序), not this administrator's sidebar order.
+      // The console's order (首页顺序), not this administrator's sidebar order.
       const listed = (await deps.characters.list()).characters;
       const order = await (deps.characters as { homeOrder?: () => Promise<string[]> }).homeOrder?.().catch(() => []);
       const roster = consoleOrder(listed, order ?? []);
@@ -594,7 +594,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     if (gone || deps.disposed()) return;
     loaded = true;
     state.done(1, '');
-    // Part 65: the number on the 世界背景 chip (best effort; a failure leaves it as it was).
+    // The number on the 世界背景 chip (best effort; a failure leaves it as it was).
     if (deps.worldbg && !cursor && showing !== 'world')
       void deps.worldbg.list({ status: 'new', starred: false, query: '' }, null).then(
         (found) => {
@@ -679,11 +679,11 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   };
   const changed = () => deps.onChanged?.();
   /**
-   * Part 59: handling is PER ITEM and the SERVER says where a note stands: after any item changed (采纳, 不采纳, 复制, 标为已处理, a
+   * handling is PER ITEM and the SERVER says where a note stands: after any item changed (采纳, 不采纳, 复制, 标为已处理, a
    * reason) the note is read again, and only a note whose every item is handled leaves 新. (Before, the first 采纳 moved the whole
    * note, hiding the items nobody had handled.)
    */
-  /** A server before Part 59 sends no item counts: there a note is processed by its first adoption, as it always was. */
+  /** Without item counts, the first adoption marks the note as processed. */
   const legacy = (d: { itemCount?: number } | null | undefined) => !!d && d.itemCount === undefined;
   const resync = async (id: string) => {
     try {
@@ -735,7 +735,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
       );
     });
 
-  // ---- Part 55: a processed card leaves the list at once, with a short motion; the next one moves up and opens ------------
+  // ---- a processed card leaves the list at once, with a short motion; the next one moves up and opens ------------
   const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
   const matchesFilter = (item: InboxItem) => filter.status === null || item.status === filter.status;
   async function leaveList(ids: string[]) {
@@ -981,7 +981,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     box: Mounted | null;
     inserted: boolean;
     onEdit: () => void;
-    /** Part 59: what is typed in this box is kept in this browser until it is saved. */
+    /** What is typed in this box is kept in this browser until it is saved. */
     keep?: ReturnType<typeof panelKeeper>;
   };
   const boxes = new Map<string, BoxEntry>();
@@ -1182,7 +1182,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
         renderList();
         renderDetail();
         if (adoptedNow) {
-          // Part 59: only the last unhandled item moves the note to 已处理 (the server says).
+          // Only the last unhandled item moves the note to 已处理 (the server says).
           if (legacy(current)) void leaveList([current.id]);
           else void resync(current.id);
           changed();
@@ -1193,7 +1193,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
             : `草稿 ${saved_.revision} 已保存。尚未发布。`,
         );
       } catch (caught) {
-        // Part 59: a challenge page / lost connection / expired session: what was typed stays (and is kept in this browser); saved
+        // a challenge page / lost connection / expired session: what was typed stays (and is kept in this browser); saved
         // again by itself after re-authentication.
         if (isInterrupted(caught)) {
           entry.keep?.keepNow();
@@ -1250,7 +1250,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
         return button;
       });
 
-    // Part 55: 采纳全部 - every answer of this card that is not adopted yet, each into its own destination.
+    // 采纳全部 - every answer of this card that is not adopted yet, each into its own destination.
     const open = current.answers.filter((answer) => answer.adoptedAt === null);
     const adoptAll =
       deps.api.adoptAnswers &&
@@ -1278,7 +1278,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
           })()
         : null;
 
-    // Part 47: the parts of 「一天」 form their own group (stored as 自由发挥, but they are adopted into 一天的安排).
+    // The parts of 「一天」 form their own group (stored as 自由发挥, but they are adopted into 一天的安排).
     const groups: { field: string; label: string; answers: InboxAnswer[] }[] = [
       ...COCREATION_TARGET_FIELDS.map((field) => ({
         field: field as string,
@@ -1518,7 +1518,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     );
   };
 
-  // ---- Part 39: a relation note (two to eight characters) ---------------------------------------------------------------------
+  // ---- a relation note (two to eight characters) ---------------------------------------------------------------------
   const relationCache = new Map<string, RelationDetail>();
   const newId = () => deps.newId?.() ?? globalThis.crypto.randomUUID();
   const relationBody = (current: InboxDetail): HTMLElement => {
@@ -1539,7 +1539,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
           newId,
           changed: (patch) => {
             relationCache.set(current.id, { ...(relationCache.get(current.id) ?? found), ...patch } as RelationDetail);
-            // The reason and the story are separate items: the server says where the note stands now (Part 59).
+            // The reason and the story are separate items: the server says where the note stands now.
             const { reasonMark: _mark, ...own } = patch;
             if (legacy(detail)) {
               const settled =
@@ -1593,7 +1593,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     if (!deps.castRevision || !deps.api.addToCastStory) return;
     if (current.answers.find((entry) => entry.ordinal === ordinal)?.adoptedAt) return;
     await deps.run(async () => {
-      // Part 55: no revision is sent; the server writes the story at the draft's current revision.
+      // No revision is sent; the server writes the story at the draft's current revision.
       await deps.api.addToCastStory!(current.id, ordinal);
       stampAdopted(current, ordinal, Date.now());
       deps.status('已加入世界设定草稿的「关系与故事」（未发布）。');
@@ -1626,7 +1626,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     deps.onChanged?.();
   }
 
-  // ---- Part 55: 采纳 (one answer, every answer of a card, or every ticked card) ---------------------------------------------
+  // ---- 采纳 (one answer, every answer of a card, or every ticked card) ---------------------------------------------
   /** The sentence for a refusal named by the server (never the code; a field both sides changed is named). */
   const sentenceOf = (code: string, fields?: string[]) => {
     if (code === 'DRAFT_FIELD_CONFLICT' && fields?.length)
@@ -1688,7 +1688,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
           ),
         };
     }
-    // Part 59: per item. The server says which notes are now fully handled (those leave 新); the others stay with their count.
+    // Per item. The server says which notes are now fully handled (those leave 新); the others stay with their count.
     const failed = results.filter((result) => !result.ok);
     const legacyIds = [...settled].filter((id) => legacy(items.find((entry) => entry.id === id)));
     for (const id of settled) if (!legacyIds.includes(id)) await resync(id);

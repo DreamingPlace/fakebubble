@@ -7,7 +7,7 @@
       "kind": "css-duplicate-selectors",
       "files": ["apps/player-web/src/styles/main.css", "workers/apex-site/public/style.css"],
       "pattern": "distinct selector (one comma-separated part, whitespace normalised) that is the prelude of two or more rules inside the same file and the same at-rule context; @keyframes, @font-face, @property and @page blocks are not read",
-      "baseline": 515
+      "baseline": 429
     },
     {
       "id": "css-id-selectors",
@@ -15,7 +15,7 @@
       "kind": "css-selector-match",
       "files": ["apps/player-web/src/styles/main.css", "workers/apex-site/public/style.css"],
       "pattern": "#[A-Za-z_-][\\w-]*",
-      "baseline": 771
+      "baseline": 757
     },
     {
       "id": "css-important",
@@ -32,7 +32,7 @@
       "include": "^(apps|workers|packages)/.*\\.ts$",
       "exclude": "(^|/)tests?/|\\.generated\\.ts$",
       "pattern": "name\\s+GLOB\\s+'web_[a-z0-9_]*\\*'",
-      "baseline": 25
+      "baseline": 0
     },
     {
       "id": "paid-reserve-sites",
@@ -72,7 +72,7 @@
       "kind": "line-count",
       "exclude": "\\.md$|^config/ratchet\\.json$",
       "pattern": "Part [0-9]",
-      "baseline": 1798
+      "baseline": 1150
     },
     {
       "id": "named-exception-lines",

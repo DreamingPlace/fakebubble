@@ -12,7 +12,7 @@ export type PickerRole = {
   displayName: string;
   publishedVersion: number | null;
   draftRevision: number | null;
-  /** Part 24l, from the server: 当前阵容 / 未发布草稿 / 已下线. Absent = the old rule (never published = a draft). */
+  /** From the server: 当前阵容 / 未发布草稿 / 已下线. Absent = never published means a draft. */
   group?: SidebarGroup;
 };
 /** What the small dot on a rail circle means (the same words the expanded rail uses). */
@@ -31,13 +31,13 @@ export function rolePicker(
     badges?: () => Record<string, number>;
     openInbox?: (characterId: string) => void;
     /**
-     * The rail (Part 24b-6, Workbench4): a 64 px column of colour circles with ONE small status dot each (共创 count / has draft /
+     * The rail: a 64 px column of colour circles with ONE small status dot each (共创 count / has draft /
      * not live); on hover or keyboard focus it grows over the page to show the name and the state. `colour` gives the circle its colour.
      * Without it the list is the old one button per row.
      */
     compact?: { colour: (characterId: string, index: number) => string };
     /**
-     * Part 24l: this admin dragged one group into a new order (ALL of its ids, in order). A rejection puts the list back as it was.
+     * this admin dragged one group into a new order (ALL of its ids, in order). A rejection puts the list back as it was.
      * Without it the rows are not draggable.
      */
     onReorder?: (group: SidebarGroup, ids: string[]) => Promise<void>;
@@ -77,7 +77,7 @@ export function rolePicker(
   };
   /** The groups this administrator folded (kept while the page is open). */
   const collapsed = new Set<SidebarGroup>();
-  /** Part 59: the list shows the live characters; 「显示未上线」 adds the ones not launched yet or delisted (the open one is always shown). */
+  /** The list shows the live characters; 「显示未上线」 adds the ones not launched yet or delisted (the open one is always shown). */
   let showOffline = false;
   const paint = (keepRail = false) => {
     const railTop = host.scrollTop;
@@ -88,14 +88,14 @@ export function rolePicker(
     const roles_ = showOffline ? all : all.filter((role) => !hidden.includes(role));
     if (!all.length) host.append(h('p', { class: 'admin-empty', text: options.emptyText }));
     const offlineCount = all.filter((role) => groupOf(role) !== 'live').length;
-    // Part 24l: one block per non-empty group, each with a small heading and its count. The order inside a group is this admin's.
+    // One block per non-empty group, each with a small heading and its count. The order inside a group is this admin's.
     const lists = new Map<SidebarGroup, HTMLElement>();
     if (options.compact || options.onReorder)
       for (const group of SIDEBAR_GROUPS) {
         const members = roles_.filter((role) => groupOf(role) === group);
         if (!members.length) continue;
         const list = h('div', { class: 'admin-pick-list', attrs: { 'data-group': group, role: 'list' } });
-        // Part 24b-7b: the group heading is a disclosure (chevron, aria-expanded): it folds its circles away and opens them again.
+        // The group heading is a disclosure (chevron, aria-expanded): it folds its circles away and opens them again.
         const heading = h('button', {
           class: 'admin-pick-head',
           attrs: { type: 'button', title: `${SIDEBAR_GROUP_LABEL[group]} ${members.length}：点击折叠或展开` },
@@ -120,7 +120,7 @@ export function rolePicker(
       }
     const out = (role: PickerRole, node: HTMLElement) => {
       const list = lists.get(groupOf(role));
-      // Part 59: only the live characters have an order (首页顺序); the ones 「显示未上线」 adds are listed, never dragged.
+      // Only the live characters have an order (首页顺序); the ones 「显示未上线」 adds are listed, never dragged.
       if (groupOf(role) === 'live') node.setAttribute('data-drag-row', '');
       if (list) list.append(node);
       else host.append(node);
@@ -177,7 +177,7 @@ export function rolePicker(
           },
         },
         dot,
-        // Part 24b-7b: every mark on the rail says what it means on hover (a plain title: it also runs on the small test DOM).
+        // Every mark on the rail says what it means on hover (a plain title: it also runs on the small test DOM).
         compact && tone
           ? h('i', {
               class: 'admin-pick-st',
@@ -222,7 +222,7 @@ export function rolePicker(
       out(role, h('div', { class: 'admin-pick-row' }, row, badge));
     });
     if (offlineCount > 0) {
-      // Part 59: at the foot of the list; on the narrow rail it reads 「未上线」, in the expanded one 「显示未上线」.
+      // At the foot of the list; on the narrow rail it reads 「未上线」, in the expanded one 「显示未上线」.
       const toggle = h(
         'button',
         {

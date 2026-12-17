@@ -1,5 +1,5 @@
 /**
- * Part 46: a chat or a sheet that is open is a "layer", and the system back (Android gesture, iOS edge swipe, the browser's back button
+ * a chat or a sheet that is open is a "layer", and the system back (Android gesture, iOS edge swipe, the browser's back button
  * and its trackpad swipe) closes the TOP layer instead of leaving the site.
  *
  *  - A layer pushes exactly ONE history entry when it opens, and only because the player opened it (callers are click / key handlers:

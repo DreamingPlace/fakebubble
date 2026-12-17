@@ -75,7 +75,7 @@ function createCard(person: Person) {
 }
 
 /**
- * What the shell needs from the session side. The real binding (`LiveBinding`) is always ready; Part 48's first paint hands the shell a
+ * What the shell needs from the session side. The real binding (`LiveBinding`) is always ready; first paint hands the shell a
  * deferred one, whose session arrives later: until `ready`, every action that needs a session calls `request()` and waits for it.
  */
 export interface ShellLive {
@@ -101,10 +101,10 @@ export function startPrototype(root: HTMLElement, live: LiveBinding) {
   return startShell(root, providerPeople(live.catalog()), live);
 }
 
-/** Part 46: a touch starting within this many px of the screen's left or right edge is left to the system (edge-back). */
+/** a touch starting within this many px of the screen's left or right edge is left to the system (edge-back). */
 const EDGE_GUTTER = 24;
 
-/** The cards from the PUBLIC catalog: the real shell with a session still to come (Part 48). */
+/** The cards from the PUBLIC catalog: the real shell with a session still to come. */
 export function startFirstPaint(root: HTMLElement, people: Person[], live: ShellLive): ShellHandle {
   return startShell(root, people, live);
 }
@@ -134,7 +134,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
       <div class="toast" role="status" aria-live="polite"></div>
     </div>`;
   const page = holder.firstElementChild as HTMLElement;
-  // Part 48: the first-paint skeleton (static markup in index.html) is replaced by the real page in the same frame: its cards are where
+  // The first-paint skeleton (static markup in index.html) is replaced by the real page in the same frame: its cards are where
   // the real ones are, so nothing moves; only the faces ease in over the same card shapes (no second `.page-shell` ever lingers).
   // Anything else in the root goes, as it always did.
   const skeleton = root.querySelector<HTMLElement>(':scope > .page-shell.is-skeleton');
@@ -160,13 +160,13 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
   const cards = people.map((person) => createCard(person));
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   for (const card of cards) deck.append(card);
-  // Part 25b: what this player chose - a background for each chat, a frame for their own avatar - is applied from the start.
+  // What this player chose - a background for each chat, a frame for their own avatar - is applied from the start.
   const prefs = playerPrefs();
   setFrameProperties(page, playerFrame(prefs.frame), 'own');
   people.forEach((person, index) => {
     if (person.characterId) applyChatBackground(cards[index]!, prefs.chatBackground(person.characterId));
   });
-  // Part 31b: a returning visitor lands DIRECTLY on the card last viewed (100 ms fade, no spin); a first visit lands on a random
+  // a returning visitor lands DIRECTLY on the card last viewed (100 ms fade, no spin); a first visit lands on a random
   // character, the neighbours following the set order. A remembered id that is not on the page now (unknown, offline, deleted, or
   // unreadable storage) counts as no memory.
   const landing = landingIndex(people, prefs.lastViewed, 7);
@@ -189,9 +189,9 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
     clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => toast.classList.remove('visible'), 2800);
   };
-  // Part 25a: one aura layer per character (and one for the empty slots). The page cross-fades between them; a drag blends the
+  // One aura layer per character (and one for the empty slots). The page cross-fades between them; a drag blends the
   // two neighbours by how far the finger moved, like the solid colour did before.
-  // Part 25b: every character has a day layer and a night layer; the theme fades one stack out and the other in.
+  // Every character has a day layer and a night layer; the theme fades one stack out and the other in.
   const auraStack = page.querySelector<HTMLElement>('.aura-stack')!;
   const auraKey = (person: Person) => (person.characterId ? person.id : 'neutral');
   const layers = new Map<string, HTMLElement[]>();
@@ -253,7 +253,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
     page.style.setProperty('--card-w', `${cardWidth()}px`);
     nav.inert = chatting;
     nav.setAttribute('aria-hidden', String(chatting));
-    // Part 25a: a card in front of another is solid and nothing shows through it. Only the three nearest cards on each side are
+    // a card in front of another is solid and nothing shows through it. Only the three nearest cards on each side are
     // drawn, at most two of them empty "new friend" slots, and the words "新朋友还未到来" appear once, on the nearest empty slot.
     const isEmpty = (index: number) => !people[index]!.characterId;
     const hiddenSlots = new Set<number>();
@@ -299,7 +299,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
         index === active && (phase === 'expanding' || phase === 'chat' || phase === 'collapsing'),
       );
       const hidden = chatting;
-      // Part 25b: a phone shows the same stack as the desktop, so its neighbours are reachable too (a tap turns to them).
+      // a phone shows the same stack as the desktop, so its neighbours are reachable too (a tap turns to them).
       const inaccessible = (hidden && index !== active) || (!hidden && Math.abs(offset) > 2) || hiddenSlots.has(index);
       card.inert = inaccessible;
       card.setAttribute('aria-hidden', inaccessible ? 'true' : 'false');
@@ -360,7 +360,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
       { duration: 340, easing: 'cubic-bezier(.2,.82,.24,1)' },
     );
   };
-  // Part 46: an open chat is a history layer: the system back closes it, and closing it here takes its entry off again
+  // An open chat is a history layer: the system back closes it, and closing it here takes its entry off again
   let releaseChat: (() => void) | null = null;
   const openChat = (focus = false) => {
     if (phase === 'chat' || phase === 'expanding') return;
@@ -368,7 +368,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
       say('这个位置还没有新朋友');
       return;
     }
-    // Part 48: a chat needs the session. Until it exists the verification sheet shows (with its retry); when the session arrives the
+    // a chat needs the session. Until it exists the verification sheet shows (with its retry); when the session arrives the
     // chat opens by itself, on the card the player tapped (if they have not moved on).
     if (!live.ready) {
       const wanted = active;
@@ -577,7 +577,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
       const now = performance.now();
       if (now - lastWheel < 310) return;
       lastWheel = now;
-      // Part 46: only an input that moves the swiper is taken (the page's overscroll-behavior-x keeps the rest from being a "back")
+      // Only an input that moves the swiper is taken (the page's overscroll-behavior-x keeps the rest from being a "back")
       event.preventDefault();
       switchTo(active + Math.sign(dominant));
     },
@@ -586,7 +586,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
   carousel.addEventListener('pointerdown', (event) => {
     if (phase === 'chat' || phase === 'expanding' || phase === 'collapsing') return;
     if (event.target instanceof Element && event.target.closest('textarea,button')) return;
-    // Part 46: a touch that starts in the edge gutters belongs to the system's edge-back gesture, not to the swiper
+    // a touch that starts in the edge gutters belongs to the system's edge-back gesture, not to the swiper
     if (
       event.pointerType === 'touch' &&
       (event.clientX < EDGE_GUTTER || event.clientX > window.innerWidth - EDGE_GUTTER)
@@ -631,7 +631,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
     if (event.key === 'Escape' && !(event.target instanceof HTMLTextAreaElement)) closeChat();
   });
   reduced.addEventListener('change', () => updateBackground());
-  // Part 25c: only a change of width lays the stack out again (a toolbar sliding changes the height alone), and never mid-swipe.
+  // Only a change of width lays the stack out again (a toolbar sliding changes the height alone), and never mid-swipe.
   let laidOutWidth = window.innerWidth;
   let resizeDeferred = false;
   const relayout = () => {
@@ -645,7 +645,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
     else relayout();
   });
   render();
-  // Part 48: the session arrived. The same cards in the same order take its data in place (the welcome line, the pill's length, the
+  // The session arrived. The same cards in the same order take its data in place (the welcome line, the pill's length, the
   // footer); if the server's catalog changed in between (a different card set), the page is built again from the session's own.
   const adopt = (real: LiveBinding) => {
     const next = providerPeople(real.catalog());

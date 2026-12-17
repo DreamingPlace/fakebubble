@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
@@ -47,11 +47,7 @@ const triggers = [
   ['web_character_preview_known', knownTrigger],
 ] as const;
 const tables = [requests, settings, closed, erased];
-const digest = createHash('sha256')
-  .update([...tables, ...triggers.map((t) => t[1])].join(';\n'))
-  .digest('hex');
 const normalize = (sql: string) => sql.replace(/\s+/g, '').replace(/;$/, '');
-const TABLE_NAMES = ['web_owner_requests', 'web_owner_settings', 'web_closed_accounts', 'web_preview_erased'];
 const previewsInstalled = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_character_preview_schema'");
 
@@ -66,39 +62,34 @@ const originalTriggers: Record<string, string> = {
     BEGIN SELECT RAISE(ABORT,'WEB_PREVIEW_IMMUTABLE'); END`,
 };
 
+export const OWNER_OPS_SCHEMA = defineStep({
+  marker: 'web_owner_ops_schema',
+  markerDdl:
+    'CREATE TABLE web_owner_ops_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_OWNER_OPS_SCHEMA_MISMATCH',
+  statements: tables,
+  digestOf: [...tables, ...triggers.map((t) => t[1])],
+});
+
 /** Call after installWebCharacterPreviews (when that exists): the guard triggers are rebuilt only if they are there. */
 export function installWebOwnerOps(store: BusinessStore) {
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_owner_ops_schema'")) {
-      ensure(
-        !store.get(
-          `SELECT 1 FROM sqlite_master WHERE name IN (${TABLE_NAMES.map(() => '?').join(',')})`,
-          ...TABLE_NAMES,
-        ),
-        'WEB_OWNER_OPS_SCHEMA_MISMATCH',
-      );
-      for (const sql of tables) store.run(sql);
-      store.run(
-        'CREATE TABLE web_owner_ops_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_owner_ops_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_owner_ops_schema');
-    ensure(rows.length === 1 && rows[0]!.sha256 === digest, 'WEB_OWNER_OPS_SCHEMA_MISMATCH');
-    // The guard triggers exist once the preview ledger is installed. Only the exact original or the exact new form is accepted.
-    if (!previewsInstalled(store)) return;
-    for (const [name, sql] of triggers) {
-      const current = store.get<{ sql: string }>(
-        'SELECT sql FROM sqlite_master WHERE type=? AND name=?',
-        'trigger',
-        name,
-      )?.sql;
-      ensure(current, 'WEB_OWNER_OPS_SCHEMA_MISMATCH');
-      if (normalize(current) === normalize(sql)) continue;
-      ensure(normalize(current) === normalize(originalTriggers[name]!), 'WEB_OWNER_OPS_SCHEMA_MISMATCH');
-      store.run(`DROP TRIGGER ${name}`);
-      store.run(sql);
-    }
+  applyStep(store, OWNER_OPS_SCHEMA, {
+    verified: (target) => {
+      // The guard triggers exist once the preview ledger is installed. Only the exact original or the exact new form is accepted.
+      if (!previewsInstalled(target)) return;
+      for (const [name, sql] of triggers) {
+        const current = target.get<{ sql: string }>(
+          'SELECT sql FROM sqlite_master WHERE type=? AND name=?',
+          'trigger',
+          name,
+        )?.sql;
+        ensure(current, OWNER_OPS_SCHEMA.stop);
+        if (normalize(current) === normalize(sql)) continue;
+        ensure(normalize(current) === normalize(originalTriggers[name]!), OWNER_OPS_SCHEMA.stop);
+        target.run(`DROP TRIGGER ${name}`);
+        target.run(sql);
+      }
+    },
   });
 }
 export const ownerOpsInstalled = (store: Pick<BusinessStore, 'get'>) =>

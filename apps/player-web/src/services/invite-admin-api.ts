@@ -11,8 +11,8 @@ function session(value: unknown): AdminSession {
 }
 
 /**
- * Part 60: EVERY admin request has a deadline, so one hung answer (a stuck reply, a Cloudflare challenge, a connection that died while
- * the tab slept) can never hold the console. 20 s by default; the session read keeps its 15 s (Part 59); the few requests that
+ * EVERY admin request has a deadline, so one hung answer (a stuck reply, a Cloudflare challenge, a connection that died while
+ * the tab slept) can never hold the console. 20 s by default; the session read keeps its 15 s; the few requests that
  * genuinely need longer have their own NAMED deadline (at most 60 s): an export builds a whole file, and a generation waits for a
  * provider call inside the business object.
  */
@@ -51,10 +51,10 @@ export const isCancelled = (error: unknown): error is AdminCancelledError =>
 export class InviteAdminApi {
   private readonly fetcher: typeof fetch;
   protected csrf: string | null = null;
-  /** Part 59: an admin session was opened here (and not ended by a sign-out): a 401 later is an interruption, not a sign-in screen. */
+  /** An admin session was opened here (and not ended by a sign-out): a 401 later is an interruption, not a sign-in screen. */
   protected signedIn = false;
   private readonly base: string;
-  /** Part 60: the page-open that is loading now; its READS are cancelled when a newer page-open replaces it. Writes never are. */
+  /** The page-open that is loading now; its READS are cancelled when a newer page-open replaces it. Writes never are. */
   private loadSignal: AbortSignal | null = null;
   constructor(fetcher: typeof fetch = (input, init) => fetch(input, init), base = '/api/web/local/admin') {
     this.fetcher = fetcher;

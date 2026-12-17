@@ -1,5 +1,5 @@
 /**
- * 消费记录 (Part 21f): the player's own spending history, in the account sheet's frame. Points only. Newest first, the last
+ * 消费记录: the player's own spending history, in the account sheet's frame. Points only. Newest first, the last
  * 90 days, 50 rows a page. It shows no ids and no money; the server only ever answers for the session's own principal.
  */
 import type { BillingItem, BillingPage } from '../../../../../packages/contracts/player-billing.ts';
@@ -34,7 +34,7 @@ export const billingCopy = {
   grant: '管理员发放',
   daily_refill: '每日补充',
   reset: '余额调整',
-  /** Part 24c: a reward for a co-creation note, and for one that was adopted. */
+  /** a reward for a co-creation note, and for one that was adopted. */
   cocreation: '共创奖励',
   cocreationAdopted: '被采用',
   voice: (on: boolean) => (on ? '语音' : '无语音'),

@@ -1,5 +1,5 @@
 /**
- * Part 24k-2 (design board "主色 + 点缀"): how a character's 主色 and 点缀 become the colours and the soft shapes of the home card,
+ * how a character's 主色 and 点缀 become the colours and the soft shapes of the home card,
  * the chat and the shared card. Pure and deterministic: no clock, no Math.random; the shapes come from a seeded PRNG keyed by the
  * character id, so a character always looks the same and two characters never look alike.
  */

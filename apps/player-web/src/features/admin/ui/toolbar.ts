@@ -17,7 +17,7 @@ export type ToolbarFilter =
  */
 export function toolbar(options: {
   title?: string;
-  /** Part 24b-7f: what the page is, in the title's hover tip (an admin page carries no explanatory line). */
+  /** What the page is, in the title's hover tip (an admin page carries no explanatory line). */
   titleTip?: string;
   filters?: readonly ToolbarFilter[];
   actions?: ReadonlyArray<{ label: string; run: () => void; secondary?: boolean }>;

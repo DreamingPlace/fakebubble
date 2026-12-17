@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import { ensure } from '../../../packages/domain/errors.ts';
 
 /**
  * Part 59: which ITEMS of a co-creation submission the administrator has handled. A submission (one player may send about ten answers
@@ -21,7 +20,13 @@ const statement = `CREATE TABLE web_cocreation_item_marks(
   actor_id TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   PRIMARY KEY(submission_id,item)) STRICT`;
-export const COCREATION_MARKS_DIGEST = createHash('sha256').update(statement).digest('hex');
+export const COCREATION_MARKS_SCHEMA = defineStep({
+  marker: 'web_cocreation_marks_schema',
+  markerDdl:
+    'CREATE TABLE web_cocreation_marks_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_COCREATION_MARKS_SCHEMA_MISMATCH',
+  statements: [statement],
+});
 export const COCREATION_ITEM_HOW = ['rejected', 'copied', 'handled'] as const;
 
 export const marksTableExists = (store: Pick<BusinessStore, 'get'>) =>
@@ -29,24 +34,5 @@ export const marksTableExists = (store: Pick<BusinessStore, 'get'>) =>
 
 export function installCocreationMarks(store: BusinessStore) {
   if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_submissions'")) return;
-  store.transaction(() => {
-    if (!marksTableExists(store)) {
-      ensure(
-        !store.get(
-          "SELECT 1 FROM sqlite_master WHERE name GLOB 'web_cocreation_item_marks*' OR name GLOB 'web_cocreation_marks_*'",
-        ),
-        'WEB_COCREATION_MARKS_SCHEMA_MISMATCH',
-      );
-      store.run(statement);
-      store.run(
-        'CREATE TABLE web_cocreation_marks_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_cocreation_marks_schema VALUES (1,?)', COCREATION_MARKS_DIGEST);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_cocreation_marks_schema');
-    ensure(
-      rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === COCREATION_MARKS_DIGEST,
-      'WEB_COCREATION_MARKS_SCHEMA_MISMATCH',
-    );
-  });
+  applyStep(store, COCREATION_MARKS_SCHEMA);
 }

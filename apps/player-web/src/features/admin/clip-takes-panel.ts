@@ -12,7 +12,7 @@ import { VOICE_MODEL_LABELS } from '../../../../../packages/contracts/voice-mode
 import type { CharacterVoiceChoice } from '../../services/clip-takes-api.ts';
 
 /**
- * Part 30: the 声音 tab. One panel per character: the voice at the top, 生成全部, then one block per slot (a welcome line or the
+ * the 声音 tab. One panel per character: the voice at the top, 生成全部, then one block per slot (a welcome line or the
  * footer) listing its takes. Every take has its own player that loads by itself; the person marks one take per slot as 选用,
  * ticks the slots they heard to the end, and presses one 批准. The workbench hands in its own helpers, so every button follows the
  * console's rules (locked while busy or unsaved, one request id per paid action, a refusal always shows its sentence).
@@ -44,7 +44,7 @@ export type PanelEnv = {
   /** Blob URLs the page owns (revoked when the role is left). */
   urls: Set<string>;
 };
-/** Part 41: how long the marked-up text must be still before its price is read (one read per pause, not one per key). */
+/** How long the marked-up text must be still before its price is read (one read per pause, not one per key). */
 const ESTIMATE_QUIET_MS = 450;
 const ORIGIN_TEXT = {
   generated: '生成',
@@ -455,7 +455,7 @@ export function clipTakesPanel(parent: HTMLElement, env: PanelEnv) {
       markup.setAttribute('aria-label', '带标记的句子');
       result.append(markup);
       let est: Awaited<ReturnType<CharacterAdminClient['takeEstimate']>> | null = null;
-      // Part 41: one estimate per pause in typing, never one per key. Typing only clears the figure; the read goes out once the
+      // One estimate per pause in typing, never one per key. Typing only clears the figure; the read goes out once the
       // text has been still for ESTIMATE_QUIET_MS, and a slower answer for older text is dropped.
       let seq = 0;
       let quiet: ReturnType<typeof setTimeout> | null = null;

@@ -5,7 +5,7 @@ type Props = {
   class?: string;
   text?: string;
   attrs?: Record<string, string>;
-  /** Part 62: inline styles go through the CSSOM (the CSP refuses a style attribute); `attrs.style` is routed the same way. */
+  /** Inline styles go through the CSSOM (the CSP refuses a style attribute); `attrs.style` is routed the same way. */
   style?: StyleInput;
   hidden?: boolean;
 };

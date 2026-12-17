@@ -1,5 +1,5 @@
 /**
- * Part 39b: 题目, the wording pool of the co-creation themes (共创收件箱 → 「题目」). For every live character, in the console's order, and
+ * 题目, the wording pool of the co-creation themes (共创收件箱 → 「题目」). For every live character, in the console's order, and
  * each of the five themes: its wordings, each editable, switched on or off, deleted, plus an add box. 「生成」 (one character) and
  * 「全部生成」 draft 6–10 wordings per theme with one budgeted text call per character; the estimate is on the button and the second click
  * confirms (the paid button). Drafts arrive SWITCHED OFF: a wording reaches players only when it is switched on.
@@ -29,7 +29,7 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
   let pool: WordingPool = { themes: [], order: [], entries: [] };
   let estimate: Awaited<ReturnType<Deps['api']['estimate']>> | null = null;
   let busy = false;
-  /** Part 44: the wordings ticked for 上线 / 下线 (ids of entries that exist in `pool`). */
+  /** The wordings ticked for 上线 / 下线 (ids of entries that exist in `pool`). */
   const picked = new Set<string>();
   const error = h('p', { class: 'cw-error', attrs: { role: 'alert' }, hidden: true });
   const showError = (caught: unknown) => {
@@ -173,7 +173,7 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
     return row;
   };
 
-  // ---- Part 44: 全选 and the bulk 上线 / 下线 (online status only; the wording text is never touched) ----
+  // ---- 全选 and the bulk 上线 / 下线 (online status only; the wording text is never touched) ----
   const allTick = h('input', { class: 'cw-tick', attrs: { type: 'checkbox', 'aria-label': '全选' } });
   const allLabel = hoverValue(
     h('label', { class: 'cw-all' }, allTick, h('span', { text: '全选' })),

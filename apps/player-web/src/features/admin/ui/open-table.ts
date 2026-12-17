@@ -2,7 +2,7 @@ import { h } from '../../cocreation/h.ts';
 import { hoverValue } from './hover-value.ts';
 
 /**
- * Part 24b-6: the "click a row → its detail opens directly BELOW that row, full table width" layout (Framework3, B).
+ * the "click a row → its detail opens directly BELOW that row, full table width" layout (Framework3, B).
  * A grid table: one header row, one row per record, and under a clicked row a panel that grows by height and fades in (240 ms;
  * the chevron turns). A second click closes it; one row is open at a time per table. Cells may carry a hover value.
  */
@@ -18,7 +18,7 @@ export type OpenColumn<T> = {
   /** Column header hover (what the column means). */
   headTip?: string;
   mono?: boolean;
-  /** Part 24b-7b: the header becomes a button that sorts by `sortValue` (ascending first, then descending). */
+  /** The header becomes a button that sorts by `sortValue` (ascending first, then descending). */
   sortValue?: (row: T) => number | string | null;
 };
 export type OpenTableOptions<T> = {

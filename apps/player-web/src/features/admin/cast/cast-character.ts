@@ -22,7 +22,7 @@ const L = CAST_LIMITS;
 
 /**
  * 名片 (Cast3): what the OTHER characters know of one character, and nothing else: a one-liner, the names (the first is the one
- * said out loud) and the nicknames with how he feels about each. Part 24l: this is also ALL the cast tells the character about
+ * said out loud) and the nicknames with how he feels about each. This is also ALL the cast tells the character about
  * himself. Everything else about a character (人设, 说话, 经历, 原型 ...) lives in 角色工作台; the stored fields stay in the cast
  * document, are carried through a save untouched, and are neither compiled nor editable here.
  */
@@ -261,7 +261,7 @@ export function seesPanel(
   );
   if (state.stale) meta.append(h('span', { class: 'cs-tag is-warn', text: '有没保存的修改，这里是已保存的草稿' }));
   host.append(meta);
-  // Part 65: a long world background (never dropped) can squeeze other parts out; the line names what the cap left out, in the drop order.
+  // a long world background (never dropped) can squeeze other parts out; the line names what the cap left out, in the drop order.
   const cut = result.dropped ?? { memes: 0, heardStories: 0, groupStories: 0, livedStories: 0, relationTexts: 0 };
   const left = [
     cut.memes ? `梗 ${cut.memes}` : '',
@@ -284,7 +284,7 @@ export function seesPanel(
     );
   };
   block('世界', view.world.background);
-  // Part 24l: view.self is the name card only; persona, speech and boundaries come from the character profile.
+  // View.self is the name card only; persona, speech and boundaries come from the character profile.
   block(
     '他的名片',
     view.self.oneLiner,

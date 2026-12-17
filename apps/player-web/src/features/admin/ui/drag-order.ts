@@ -1,5 +1,5 @@
 /**
- * Part 24l: drag to order, with motion (never a jump). A vertical list: press a row and move; the row follows the pointer, the rows
+ * drag to order, with motion (never a jump). A vertical list: press a row and move; the row follows the pointer, the rows
  * it passes slide out of the way (transform only, 180 ms), and on release it settles into its place before anything is saved.
  * The keyboard does the same with Alt+↑ / Alt+↓ on the focused row. Reduced motion: no slide, the row is simply put in place.
  */
@@ -68,9 +68,9 @@ export type DragOrderOptions = {
   onOrder: (ids: string[]) => void;
   /** A press that starts on one of these (a link, a count badge) is never a drag. */
   ignore?: string;
-  /** Part 27: when set, a drag starts only from an element matching this selector inside the row (the drag handle). */
+  /** When set, a drag starts only from an element matching this selector inside the row (the drag handle). */
   handle?: string;
-  /** Part 27: called after every completed move (drop or Alt+arrow) with the row's new index, for a screen-reader announcement. */
+  /** Called after every completed move (drop or Alt+arrow) with the row's new index, for a screen-reader announcement. */
   announce?: (row: HTMLElement, to: number, total: number) => void;
   /** The rows are tiles of a grid read in rows: a tile follows the pointer in both directions, ←/→ move one place, ↑/↓ one row. */
   grid?: boolean;

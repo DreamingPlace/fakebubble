@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   DEFAULT_SITE_VOICE_MODEL,
   SITE_VOICE_MODELS,
@@ -8,6 +7,7 @@ import {
 } from '../../../packages/contracts/audio.ts';
 import { VOICE_MODEL_LABELS, type VoiceModelView } from '../../../packages/contracts/voice-model.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { applyStep, defineStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
@@ -15,8 +15,8 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  * business object alone; no player data, no content: the choice, who set it and when. Unset (no table, no row) is the default
  * (DEFAULT_SITE_VOICE_MODEL, S3 Pro). A second table holds the per-character choice of the 角色工作台: the model a character's new voice
  * clips are made with and its next published voice carries; a character with no row follows the site. NO numbered migration: the table is installed idempotently at business-object start and
- * checked against the digest of its statement; any other state of its two names stops the start with
- * WEB_VOICE_MODEL_SCHEMA_MISMATCH. The guards name the two tables exactly, so no table of another step can match them.
+ * checked against the digest of its statements; any other state of its own names stops the start with
+ * WEB_VOICE_MODEL_SCHEMA_MISMATCH. The fresh-install guard names the step's tables exactly, so no table of another step can match it.
  *
  * Every voice call reads the setting once, when its attempt starts (`siteVoiceModel`), and sends, reserves and prices with that one
  * model: a switch made while a reply is being spoken applies from the next voice call, never half-way through one.
@@ -28,37 +28,20 @@ const statements = [
   `CREATE TABLE web_voice_model_characters(character_id TEXT PRIMARY KEY,voice_model TEXT NOT NULL CHECK(voice_model IN ${models}),
     changed_by TEXT NOT NULL,changed_at INTEGER NOT NULL) STRICT`,
 ];
-const SCHEMA_DIGEST = createHash('sha256').update(statements.join(';\n')).digest('hex');
-const SCHEMA_TABLE =
-  'CREATE TABLE web_voice_model_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT';
+export const VOICE_MODEL_SCHEMA = defineStep({
+  marker: 'web_voice_model_schema',
+  markerDdl:
+    'CREATE TABLE web_voice_model_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_VOICE_MODEL_SCHEMA_MISMATCH',
+  statements,
+});
 
 type Reader = Pick<BusinessStore, 'get'>;
 const tableExists = (store: Reader, name: string) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
 
 export function installVoiceModelSetting(store: BusinessStore) {
-  store.transaction(() => {
-    if (!tableExists(store, 'web_voice_model_schema')) {
-      ensure(
-        !store.get(
-          "SELECT 1 FROM sqlite_master WHERE name IN ('web_voice_model_setting','web_voice_model_characters','web_voice_model_schema')",
-        ),
-        'WEB_VOICE_MODEL_SCHEMA_MISMATCH',
-      );
-      for (const sql of statements) store.run(sql);
-      store.run(SCHEMA_TABLE);
-      store.run('INSERT INTO web_voice_model_schema VALUES (1,?)', SCHEMA_DIGEST);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_voice_model_schema');
-    ensure(
-      rows.length === 1 &&
-        rows[0]!.version === 1 &&
-        rows[0]!.sha256 === SCHEMA_DIGEST &&
-        tableExists(store, 'web_voice_model_setting') &&
-        tableExists(store, 'web_voice_model_characters'),
-      'WEB_VOICE_MODEL_SCHEMA_MISMATCH',
-    );
-  });
+  applyStep(store, VOICE_MODEL_SCHEMA, { present: true });
 }
 
 /** Whether the console may change the setting here (false on a database that has not run the step). */

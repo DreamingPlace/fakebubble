@@ -1,6 +1,6 @@
 import { CATALOG_MAX } from '../../../../../packages/contracts/web-provider.ts';
 /**
- * Part 24m: one short sentence for every code the server can answer the workbench with (save, discard, 预演 start / status / runs,
+ * one short sentence for every code the server can answer the workbench with (save, discard, 预演 start / status / runs,
  * materials, publish, restore, 下线 / 上线, code and checklist, profile import, deletion). The generic "result unknown" text is
  * for a request whose outcome really is unknown (no answer, a timeout, a 5xx), never for a code the server named: the test
  * `tests/web/unit/admin-error-sentences-24m.test.ts` collects the server's codes from its source and fails if one has no sentence here.
@@ -41,7 +41,7 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   INVALID_DAILY_LIFE: '一天的安排只能写早上、中午、下午、晚上、深夜和一整天的故事，每一栏不能超过字数上限。',
   PROFILE_CODE_TAKEN: '这个角色代码已被别的角色使用（大小写不分）。',
   INVALID_PROFILE_CODE: '角色代码须是 2–12 位的字母、数字、_ 或 -。',
-  // ---- Part 31: 头像, 首页顺序, deleting test records ----
+  // ---- 头像, 首页顺序, deleting test records ----
   AVATAR_TOO_LARGE: '头像文件超过 2 MB，请压缩后再传。',
   AVATAR_FORMAT: '头像只支持 PNG、JPEG 或 WebP（不支持 SVG 和动图）；请在后台页面里选图。',
   AVATAR_INVALID: '这个头像文件无法读取，请换一张图片。',
@@ -138,7 +138,7 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   CHARACTER_DELETION_INCOMPLETE: '清理暂未完成。原任务保留；刷新核对，不要重新删除。',
   CHARACTER_DELETION_SCOPE_UNSAFE: '删除范围不安全，已停止。请联系主管理员核对。',
   INVALID_DELETE_BATCH: '删除批次无效，请重新获取影响。',
-  // ---- 导出 (Part 57) ----
+  // ---- 导出 ----
   EXPORT_TOO_LARGE: '这次导出的行数太多，请缩小日期范围，或加上筛选。',
   // ---- permissions and the site ----
   ADMIN_OWNER_REQUIRED: '只有主管理员可以做这件事。',
@@ -152,10 +152,10 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   WEB_PROVIDER_CATALOG_INVALID: '供应商目录无效，请联系主管理员。',
   WEB_PROVIDER_PRICE_REQUIRED: '这个模型还没有价格，不能发起付费调用。',
   WEB_QUOTA_STATE_INVALID: '额度状态异常，请联系主管理员核对。',
-  // ---- 欢迎词 (Part 24k-2) ----
+  // ---- 欢迎词 ----
   WELCOMES_INVALID: '欢迎词没有通过检查：需要 1–8 条，每条 1–200 字，比例是 1–100 的整数且合计恰好 100%。',
   WEB_WELCOME_SCHEMA_MISMATCH: '欢迎词的数据表与预期不符，没有改动任何内容。请联系站点维护者。',
-  // ---- 朗读: 生成 a 成品, 预演 试听 (Part 24k-1) ----
+  // ---- 朗读: 生成 a 成品, 预演 试听 ----
   SPEECH_PRICE_REQUIRED: 'Fish 语音价格未生效，没有发起调用。到「系统」续期价格。',
   SPEECH_TEXT_INVALID: '这段文字不能朗读：超过 200 字，或含 [ ] < > 符号。',
   SPEECH_REQUEST_INVALID: '朗读请求无效，请重新载入后再试。',
@@ -242,14 +242,14 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   WEB_VOICE_MODEL_SCHEMA_MISMATCH: '这个站点的语音模型设置表与程序不一致，请联系主管理员。',
   SYSTEM_UNAVAILABLE: '这个环境没有提供这项系统功能。',
   VOICE_MODEL_PRICE_MISSING: '这个模型的价格还没有生效，请先在系统状态续期价格。',
-  // ---- Part 37c-1: 网络梗 ----
+  // ---- 网络梗 ----
   WEB_MEME_SCHEMA_MISMATCH: '这个站点的网络梗设置表与程序不一致，请联系主管理员。',
   WEB_CAST_DOC_SCHEMA_MISMATCH: '这个站点的世界设定大文档表与程序不一致，请联系主管理员。',
   CAST_DOC_STORE_UNAVAILABLE: '这个站点还不能保存这么大的世界设定，请联系主管理员。',
   MEME_NOT_FOUND: '词库里没有这一条，请刷新后再试。',
   MEME_LEVEL_INVALID: '请从会用、只懂、不碰里选一个。',
   MEME_OVERRIDES_INVALID: '单条设置最多 200 条，且每条都要选一个档位。',
-  // ---- Part 37c-1b: the editable library and the 待审 queue ----
+  // ---- the editable library and the 待审 queue ----
   WEB_MEMELIB_SCHEMA_MISMATCH: '这个站点的词库设置表与程序不一致，请联系主管理员。',
   MEME_DUPLICATE: '词库里已经有这个词了。',
   MEME_LIBRARY_FULL: '词库已满 5,000 条，请先删除一些再添加。',
@@ -264,7 +264,7 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   MEME_IMPORT_COLUMNS: '第一行需要写明三列：词、释义、分类。',
   MEME_IMPORT_TOO_MANY: '一次最多上传 2,000 行，请分开上传。',
   MEME_IMPORT_FILE: '这个文件读不出来，请换成 CSV 或 .xlsx。',
-  // ---- Part 39: 关系与故事 co-creation ----
+  // ---- 关系与故事 co-creation ----
   COCREATION_GROUP_STORIES_FULL: '这个组合的故事已满 8 条，不能再采纳。',
   COCREATION_GROUPS_FULL: '组合已满 120 个，不能新建组合。',
   COCREATION_STORY_TOO_LONG: '故事超过 600 字，请先删减再采纳。',
@@ -291,7 +291,7 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   WEB_COCREATION_RELATIONS_SCHEMA_MISMATCH: '这个站点的共创关系表与程序不一致，请联系主管理员。',
   WEB_REHEARSAL_SCHEMA_MISMATCH: '这个站点的多轮预演表与程序不一致，请联系主管理员。',
   WEB_REVIEW_COMPARE_SCHEMA_MISMATCH: '这个站点的对比表与程序不一致，请联系主管理员。',
-  // ---- Part 24b-7d: codes the console shows beside a result (系统状态, 测试对话, 预演 results) ----
+  // ---- codes the console shows beside a result (系统状态, 测试对话, 预演 results) ----
   WEB_SYSTEM_SOURCES_UNAVAILABLE: '暂时读不到预算服务。',
   UNKNOWN: '这次调用的结果未确认。',
   // ---- how a reply ended (系统状态 · 回复结束, 失败回复诊断) ----

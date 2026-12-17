@@ -1,7 +1,6 @@
 /**
- * 我的信息 (Part 22a): the one page behind the top bar's nickname button. It replaces the account dropdown and holds what the
- * dropdown and the 邀请码 button used to: 资料, 额度, 安全, 退出登录 and (separated) 删除我的账号.
- * Rows are plain: a label, a value, at most one button. No helper lines under them (Part 21i).
+ * 我的信息: the one page behind the top bar's nickname button. It holds 资料, 额度, 安全, 退出登录 and (separated) 删除我的账号.
+ * Rows are plain: a label, a value, at most one button. No helper lines under them.
  *
  * Nothing here is persisted and nothing is parsed as HTML (the `h` builder uses textContent). The caller supplies what each row
  * does; this file only lays it out, so it can be driven by a test without a page.
@@ -34,7 +33,7 @@ export const infoCopy = {
   invitedUnlimited: '邀请 · 不限量',
   invitedRefill: (n: number) => `邀请 · 每天 +${n} 点`,
   trial: '体验中',
-  /** Part 25a: the 额度 block's tier pill for an invitation (the refill amount and the end date have their own places). */
+  /** The 额度 block's tier pill for an invitation (the refill amount and the end date have their own places). */
   invited: '邀请',
   points: '点',
   times: '次',
@@ -43,7 +42,7 @@ export const infoCopy = {
   foreverLabel: '长期有效',
   expiresLabel: (date: string) => `到期 ${date}`,
   billing: '消费记录',
-  /** Part 24c: beside the points; opens the sheet that says how co-creation earns more. */
+  /** Beside the points; opens the sheet that says how co-creation earns more. */
   earn: '获得点数',
   enterCode: '输入邀请码',
   unlimited: '不限量',
@@ -58,7 +57,7 @@ export const infoCopy = {
   login: '登录',
   loginOrSignup: '登录 / 注册',
   clear: '清除本设备的体验数据',
-  /** Part 25b: night mode. The first choice follows the system's own setting. */
+  /** Night mode. The first choice follows the system's own setting. */
   display: '显示模式',
   themes: [
     ['system', '跟随系统'],
@@ -110,7 +109,7 @@ export function tierView(args: {
 }
 
 /**
- * Part 25a: what the one 额度 block shows. Pure. The page decides nothing from the principal kind; `tier` is the server's effective
+ * what the one 额度 block shows. Pure. The page decides nothing from the principal kind; `tier` is the server's effective
  * tier. Never carries the cap (the bar is the cap) and never the "约可聊" line (that stays in the top bar and the model sheet).
  */
 export interface QuotaView {
@@ -187,7 +186,7 @@ export interface MyInfoOptions {
   nickname: string | null;
   playerNumber: string | null;
   emailMasked: string | null;
-  /** The 额度 block (Part 25a): a signed-up player's tier, or a guest's trial. Null shows the buttons only. */
+  /** The 额度 block: a signed-up player's tier, or a guest's trial. Null shows the buttons only. */
   quota: QuotaView | null;
   /** The guest's trial status (the top bar's line). Read by screen readers next to the trial number. */
   trialLine: string | null;
@@ -204,9 +203,9 @@ export interface MyInfoOptions {
     deleteAccount(): void;
     clearDevice(): void;
     billing?: () => void;
-    /** Part 63: 我的 Key (a signed-up player, while BYOK is on). */
+    /** 我的 Key (a signed-up player, while BYOK is on). */
     byok?: () => void;
-    /** Part 24c: 获得点数 beside the points (a player on points only). */
+    /** 获得点数 beside the points (a player on points only). */
     earn?: () => void;
     enterCode?: () => void;
     signup(): void;
@@ -218,7 +217,7 @@ export interface MyInfoOptions {
   mount?: HTMLElement;
   /** Called once when the page closes. */
   onClose?: () => void;
-  /** Where the 日间 / 夜间 choice is kept (Part 25b). Defaults to this device's store. */
+  /** Where the 日间 / 夜间 choice is kept. Defaults to this device's store. */
   prefs?: PlayerPrefs;
 }
 
@@ -348,7 +347,7 @@ export function openMyInfo(options: MyInfoOptions) {
   const add = (...nodes: (Node | null)[]) => body.append(...nodes.filter((node): node is Node => node !== null));
 
   /**
-   * Part 25b: 跟随系统 / 日间 / 夜间 - three soft pills, the chosen one filled. They are radio inputs, not buttons: the arrow keys and the
+   * 跟随系统 / 日间 / 夜间 - three soft pills, the chosen one filled. They are radio inputs, not buttons: the arrow keys and the
    * screen reader's "1 of 3" come for free. A choice is applied at once and kept on this device.
    */
   const themeRow = () => {
@@ -391,7 +390,7 @@ export function openMyInfo(options: MyInfoOptions) {
       ),
     );
   }
-  /** Part 25a: the one 额度 block - tier pill and expiry chip, the big number, the bar, the buttons. */
+  /** The one 额度 block - tier pill and expiry chip, the big number, the bar, the buttons. */
   const quotaCard = (quota: QuotaView | null, extra: { guest: boolean }, ...buttons: (HTMLElement | null)[]) => {
     const chip =
       quota?.expiry == null

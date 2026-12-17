@@ -19,7 +19,7 @@ export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string)
   return node;
 };
 /**
- * One labelled field, shaped by what it holds (Part 24b-7b). `kind`:
+ * One labelled field, shaped by what it holds. `kind`:
  *   'short' — a single-line input as wide as its limit (names, codes, ids, a date, a number);
  *   'one'   — one sentence: a box that starts at one line and grows as the text wraps;
  *   'para'  — a paragraph: starts at four lines and grows with the text.
@@ -95,17 +95,17 @@ export function editedCharacter(
     persona: string;
     displayName: string;
     publicDescription: string;
-    /** Part 24k-2: the welcome lines with their percents. */
+    /** The welcome lines with their percents. */
     welcomes: WelcomeLine[];
-    /** Part 24k-2: 主 + 点缀 (null = none). Absent = keep what the base says. */
+    /** 主 + 点缀 (null = none). Absent = keep what the base says. */
     palette?: PaletteEntry[] | null;
     /** '' = no main colour (the player page keeps its built-in palette); otherwise '#RRGGBB'. */
     color?: string;
     canon: string;
     voice: null | { profileId: string; version: number; speed: number; referenceId?: string };
-    /** Part 24c: 成长中 (seed character). Absent = keep what the base says. */
+    /** 成长中 (seed character). Absent = keep what the base says. */
     seed?: boolean;
-    /** Part 31 (25e): the picture; null = none. Absent = keep what the base says. */
+    /** The picture; null = none. Absent = keep what the base says. */
     avatar?: { id: string } | null;
   },
 ): CharacterProfile {
@@ -150,7 +150,7 @@ export function editedCharacter(
     })),
     // The key is absent, not empty, when there is no colour: a profile without one hashes exactly as it always did.
     ...(values.color ? { color: values.color } : {}),
-    // Part 24k-2: 主 + 点缀, edited here; `color` is always the 主's hex. Absent = kept as it came in.
+    // 主 + 点缀, edited here; `color` is always the 主's hex. Absent = kept as it came in.
     ...(values.palette === undefined
       ? base.presentation.palette
         ? { palette: structuredClone(base.presentation.palette) }
@@ -158,7 +158,7 @@ export function editedCharacter(
       : values.palette
         ? { palette: values.palette }
         : {}),
-    // Part 31: the picture is a reference to a stored image; the key is absent when there is none.
+    // The picture is a reference to a stored image; the key is absent when there is none.
     ...(values.avatar === undefined
       ? base.presentation.avatar
         ? { avatar: { ...base.presentation.avatar } }
@@ -184,7 +184,7 @@ const stable = (value: unknown): string =>
  * published under aside). Such a draft is published without a 预演; the server makes the same comparison and has the last word.
  */
 export function isColourOnlyChange(published: CharacterProfile | null, draft: CharacterProfile): boolean {
-  // Part 24k-2: 主色 and 点缀 are both colour; Part 31: the picture goes live the same way. The server's gate (withoutColour) says the same.
+  // 主色 and 点缀 are both colour; the picture goes live the same way. The server's gate (withoutColour) says the same.
   if (
     !published ||
     (published.presentation.color === draft.presentation.color &&
@@ -304,7 +304,7 @@ export function colourField(
   };
   input.addEventListener('input', paintSwatches);
   picker.addEventListener('input', paintSwatches);
-  // Part 24b-6b: the swatch and the live chip sit together in the second grid column, so the text field is one column wide like every other field.
+  // The swatch and the live chip sit together in the second grid column, so the text field is one column wide like every other field.
   const tools = el('span');
   tools.className = 'colour-tools';
   tools.append(picker, chip);
@@ -361,7 +361,7 @@ export function changedSections(published: CharacterProfile | null, draft: Chara
   );
 }
 
-/** A small heading that opens a group of fields inside a tab (Part 24b-7b). */
+/** A small heading that opens a group of fields inside a tab. */
 const sec = (parent: HTMLElement, text: string) => {
   const node = el('h4', text);
   node.className = 'wb-sec';
@@ -377,10 +377,10 @@ export function characterForm(
   onInvalid?: (pane: string | null) => void,
   /** The voice the character speaks with now (from the server): the form's Fish id and 语速 start from it. */
   voiceHint?: { referenceId: string; profileId: string; version: number; speed: number } | null,
-  /** Part 31 (25e): where a picture is uploaded and read; absent = no upload is offered. */
+  /** Where a picture is uploaded and read; absent = no upload is offered. */
   avatarHost?: AvatarHost | null,
   /**
-   * Part 59: the form is opened on RESTORED edits (`base`), while "unchanged" still means the draft the edits started from: the
+   * the form is opened on RESTORED edits (`base`), while "unchanged" still means the draft the edits started from: the
    * sections then show as changed and 保存草稿 saves them. Absent: `base` is both.
    */
   initialFrom?: CharacterProfile | null,
@@ -406,7 +406,7 @@ export function characterForm(
   // `\-` (not a bare trailing `-`): the browser compiles `pattern` with the v flag, where a bare `-` in a class is a syntax error.
   id.pattern = '[A-Za-z0-9_\\-]{1,128}';
   id.readOnly = !isNew;
-  // The fixed-id sentence of an existing role is gone (Part 24b-4): the field is read-only, which says it. A new role keeps the id rule.
+  // The fixed-id sentence of an existing role is gone: the field is read-only, which says it. A new role keeps the id rule.
   if (isNew) identity.append(el('p', '使用英文、数字、短横线或下划线；保存后不能改编号。删除后的编号也不能复用。'));
   // 人设名称 / 网页展示名 are names (the template caps 人设名称 at 12): a single-line input sized to a name, wider only when the text is.
   const name = field(identity, '人设名称', base.template.name, { required: true, max: 100, kind: 'short' });
@@ -425,10 +425,10 @@ export function characterForm(
   const publicDescription = field(identity, '公开简介', base.presentation.publicDescription, { kind: 'one', max: 500 });
   sec(identity, '颜色');
   const colour = colourField(identity, base.presentation.color, () => onChange(), isNew ? null : base.template.id);
-  // Part 31 (25e): one picture, shown cropped to a circle; the initials stay as the fallback.
+  // One picture, shown cropped to a circle; the initials stay as the fallback.
   sec(identity, '头像');
   const avatar = avatarField(identity, base.presentation.avatar, avatarHost ?? null, () => onChange());
-  // Part 24k-2: the colours as a list (主 mirrors the field above; 点缀 follow); the chip shows what a player will see.
+  // The colours as a list (主 mirrors the field above; 点缀 follow); the chip shows what a player will see.
   const colours = paletteList(
     base.presentation.palette,
     () => {
@@ -451,7 +451,7 @@ export function characterForm(
   const welcome = el('fieldset');
   welcome.append(el('legend', '欢迎内容'));
   form.append(welcome);
-  // Part 24k-2: 1-8 weighted lines; each player gets one of them (by weight, once) and hears that line's clip.
+  // 1-8 weighted lines; each player gets one of them (by weight, once) and hears that line's clip.
   const welcomes = welcomeList(upgradeWelcomes(base.presentation), () => onChange());
   welcome.append(welcomes.node);
   welcomes.node.title =
@@ -484,12 +484,12 @@ export function characterForm(
   voiceSection.append(el('legend', '声音'));
   form.append(voiceSection);
   sec(voiceSection, '音色绑定');
-  // Part 29 B: ONE voice field. The binding (profile id, version) is derived from the Fish id; only a hand-made one is kept as it is.
+  // ONE voice field. The binding (profile id, version) is derived from the Fish id; only a hand-made one is kept as it is.
   const effective = voiceHint ?? null;
   const fishId = field(voiceSection, '音色编号', base.template.voice?.referenceId ?? effective?.referenceId ?? '', {
     max: 128,
   }) as HTMLInputElement;
-  // Part 27: the `-` is escaped - the browser reads a pattern attribute with the v flag, where a bare trailing `-` in a class is a syntax error.
+  // The `-` is escaped - the browser reads a pattern attribute with the v flag, where a bare trailing `-` in a class is a syntax error.
   fishId.pattern = '[A-Za-z0-9_\\-]{1,128}';
   if (fishId.parentElement)
     hoverValue(
@@ -519,7 +519,7 @@ export function characterForm(
   form.addEventListener('change', flag);
   form.addEventListener('input', onChange);
   form.addEventListener('change', onChange);
-  /** The editor's sections (Part 24b-3), in the order of the console's rail. Each is a node of this one form. */
+  /** The editor's sections, in the order of the console's rail. Each is a node of this one form. */
   const panes: FormPane[] = [
     { id: 'identity', label: '身份与展示', node: identity },
     { id: 'welcome', label: '欢迎内容', node: welcome },
@@ -622,7 +622,7 @@ export function characterForm(
     }
     return build(false);
   };
-  /** Part 59: what is typed right now, WITHOUT the checks of 保存 (a half-typed field must not stop it being kept). Null: unreadable. */
+  /** What is typed right now, WITHOUT the checks of 保存 (a half-typed field must not stop it being kept). Null: unreadable. */
   const snapshot = () => {
     try {
       return build(true);

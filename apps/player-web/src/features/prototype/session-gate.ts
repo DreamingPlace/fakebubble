@@ -4,7 +4,7 @@ import { isSignedOutError } from './provider-start-error.ts';
 import { LiveBinding } from './provider-binding.ts';
 
 /**
- * Part 48: the session, in the background.
+ * the session, in the background.
  *
  * The home cards no longer wait for the session: they are drawn from the public catalog, and this gate makes the session (bootstrap,
  * with Turnstile when the server asks for it) right after the first paint. Everything that needs a session (open a chat, send, voice,
