@@ -5,6 +5,7 @@ import type { AdminMember } from '../../services/account-admin-api.ts';
 import type {
   CharacterAdminClient,
   CharacterDetail,
+  CharacterDraft,
   CharacterProfile,
   DeletionStatus,
   PreviewJob,
@@ -87,6 +88,8 @@ type Host = {
   modalParent?: () => HTMLElement;
   /** The form holds (or no longer holds) unsaved changes. 预演 sends the SAVED draft, so its reason line follows. */
   onDirty?: (dirty: boolean) => void;
+  /** A draft save committed on the server: the preview half updates its revision right away before any estimate runs. */
+  onSaved?: (draft: CharacterDraft) => void;
 };
 type Section = { id: string; label: string; nodes: HTMLElement[]; danger?: boolean };
 const when = (ms: number) => dateTimeText(ms);
@@ -184,6 +187,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
   let disposed = false,
     busy = false,
     dirty = false,
+    saving = false,
     id: string | null = null,
     detail: CharacterDetail | null = null;
   let editor: ReturnType<typeof characterForm> | null = null,
@@ -594,6 +598,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         if (gone()) return;
         if (!can('edit', role)) throw new AdminFormError('没有角色工作台管理权限，请联系主管理员。');
         let saved;
+        saving = true;
         try {
           saved = await host.api.save(role, snapshot?.draft?.revision ?? null, next);
         } catch (error) {
@@ -614,9 +619,12 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
             adminConnection.retryAfterReauth(`workbench-save:${role}`, () => saveDraft());
           }
           throw error;
+        } finally {
+          saving = false;
         }
         if (gone()) return;
         dirty = false;
+        host.onSaved?.(saved);
         keeper?.clear();
         for (const panel of speechPanels) panel.saved?.();
         adminConnection.forget(`workbench-save:${role}`);
@@ -1192,6 +1200,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         await host.run(async () => {
           if (gone()) return;
           let saved;
+          saving = true;
           try {
             saved = await host.api.save(role, expected, structuredClone(profile));
           } catch (error) {
@@ -1203,9 +1212,12 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
               return;
             }
             throw error;
+          } finally {
+            saving = false;
           }
           if (gone()) return;
           dirty = false;
+          host.onSaved?.(saved);
           await open(saved.characterId);
           host.status(`草稿已恢复到草稿 ${revision} 的内容，保存为草稿 ${saved.revision}；没有发布。`);
         });
@@ -1764,7 +1776,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
      * 不保存 drops the local changes (nothing is written) and leaves; 取消 stays. Nothing is ever saved without the click.
      */
     confirmLeave,
-    isDirty: () => dirty,
+    isDirty: () => dirty || saving,
     saveDraft: () => saveHook?.(),
     update: (working: boolean) => {
       busy = working;
@@ -1782,6 +1794,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     },
     clear: () => {
       dirty = false;
+      saving = false;
       id = null;
       detail = null;
       pending.clear();
@@ -1793,6 +1806,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       writer?.flush();
       writer?.stop();
       disposed = true;
+      saving = false;
       revokeAudio();
       pending.clear();
       live.clear();

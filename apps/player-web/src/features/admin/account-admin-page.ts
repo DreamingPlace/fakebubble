@@ -3,6 +3,7 @@ import { watchFieldWidths } from './ui/field-width.ts';
 import type { AccountAdminApi, AccountAdminSession } from '../../services/account-admin-api.ts';
 import { REFUSED, UNKNOWN_OUTCOME } from './error-sentences.ts';
 import { characterWorkbench, characterAdminError } from './character-workbench.ts';
+import type { CharacterDraft } from '../../services/character-admin-api.ts';
 import { previewWorkbench } from './preview/preview-workbench.ts';
 import type { PreviewAdminClient } from '../../services/preview-admin-api.ts';
 import { permissionMatrixEditor } from './permission-matrix.ts';
@@ -452,6 +453,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
   let workbench: ReturnType<typeof characterWorkbench> | null = null;
   let previewBench: {
     open(id: string): Promise<void>;
+    syncDraft(saved: CharacterDraft): void;
     update(locked: boolean): void;
     refresh(): void;
     clear(): void;
@@ -1017,6 +1019,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     canPreview: (characterId) => !!previewBench && canPreview(characterId),
     onSeed: (characterId, seed) => picker.setSeed(characterId, seed),
     onDirty: () => previewBench?.refresh(),
+    onSaved: (saved) => previewBench?.syncDraft(saved),
     onDirectory: (roles) => {
       for (const role of roles) roleNames.set(role.characterId, role.displayName);
       picker.show(roles);

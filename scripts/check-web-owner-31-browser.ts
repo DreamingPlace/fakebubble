@@ -208,7 +208,7 @@ try {
       await page.locator('.av-circle[data-empty="false"]').waitFor({ timeout: 15_000 });
       assert.match((await page.locator('.av-line').textContent()) ?? '', /保存草稿后发布生效/);
       await snap(page, 'avatar-uploaded-1440');
-      await page.locator('button:has-text("保存草稿")').first().click();
+      await page.locator('.wb-savebar button:has-text("保存草稿")').first().click();
       await page.waitForTimeout(1200);
       const detail = await okPost('characters/jojo/detail', {});
       assert.ok(detail.draft.profile.presentation.avatar.id, 'the draft names the picture');
