@@ -79,24 +79,12 @@ const withPreviews = (engine: (store: WebRuntimeStore) => unknown, ...schema: Sc
  * of `cast-store.ts` call an engine directly, and `installWebCharacterCatalog` runs `installWebWelcomeLines` inside its own
  * transaction).
  *
- * WHY THE ORDER MATTERS. Several engines guard their fresh install with a wildcard match on the family prefix (`web_xxx_` and anything
- * after it), which is wider than the names the engine creates itself. On a database that has not run the engine, the guard stops the
- * start (the engine's STOP code) if ANY object of the family exists. Whenever another engine creates names of that family, the guarded
- * engine must run first:
- *
- *   installWebAdminSchema           `web_admin_*`              before installWebAdminActions, installWebAvailability
- *   installWebCharacterCatalog      `web_character_*`          before installWebCharacterMaterials, installWebCharacterDeletion,
- *                                                              installWebAvatars, installWebCharacterPreviews, installWebOwnerOps
- *                                                              (30 objects of five engines match it)
- *   installWebCharacterPreviews     `web_character_preview_*`  before installWebOwnerOps (the two guard triggers it rebuilds)
- *   installRehearsal                `web_rehearsal_*`          before installRehearsalErase
- *
- * Only a fresh database runs these guards: a database that has the engine's marker table skips them, which is why production never saw
- * them. Two engines also need another step's objects to exist: installWebConversationDeletion refuses to start unless
- * installWebCharacterDeletion has run (its guarded triggers are in that form), and installWebOwnerOps rebuilds the preview guard
- * triggers only once installWebCharacterPreviews has made them, so it comes after it. Every foreign key that points at a table of
- * another step points at an earlier step. `web-runtime-steps.test.ts` lists the first group, checks the list against this order and against
- * the source, so a guard that is narrowed to its own exact names loses its entry there.
+ * WHY THE ORDER MATTERS. A step's fresh-install guard is its own table, index and trigger names, exactly, so no step stops because of
+ * another step's objects and the order matters only where a step needs another's objects to exist: installWebConversationDeletion
+ * refuses to start unless installWebCharacterDeletion has run (its guarded triggers are in that form), installWebOwnerOps rebuilds the
+ * preview guard triggers only once installWebCharacterPreviews has made them, so it comes after it, and installRehearsalErase
+ * rebuilds the triggers of installRehearsal. Every foreign key that points at a table of another step points at an earlier step.
+ * `web-runtime-steps.test.ts` checks the order against the source.
  */
 export const WEB_RUNTIME_STEPS: readonly WebStep[] = [
   {

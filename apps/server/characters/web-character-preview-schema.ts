@@ -48,9 +48,7 @@ export const CHARACTER_PREVIEW_SCHEMA = defineStep({
 });
 
 export function installWebCharacterPreviews(store: BusinessStore) {
-  applyStep(store, CHARACTER_PREVIEW_SCHEMA, {
-    foreign: "name GLOB 'web_character_preview_*'",
-  });
+  applyStep(store, CHARACTER_PREVIEW_SCHEMA);
 }
 /**
  * Part 40: the console's own 预演 being generated. A 单次预演 waits only for another of its own kind (and for the live chat),

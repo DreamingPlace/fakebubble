@@ -55,9 +55,7 @@ export const REVIEW_COMPARE_SCHEMA = defineStep({
 });
 
 export function installReviewCompare(store: BusinessStore) {
-  applyStep(store, REVIEW_COMPARE_SCHEMA, {
-    foreign: "name GLOB 'web_review_compare_*'",
-  });
+  applyStep(store, REVIEW_COMPARE_SCHEMA);
 }
 export const reviewCompareInstalled = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE name='web_review_compare_schema'");

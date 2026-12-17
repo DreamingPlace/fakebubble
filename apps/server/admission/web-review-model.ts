@@ -73,7 +73,7 @@ export function installReviewModelSchema(store: Writer, now: number) {
   if (!tableExists(store, 'web_operations') || !tableExists(store, 'web_instance')) return false;
   // No fresh-install guard: the statements are IF NOT EXISTS.
   applyStep(store, REVIEW_MODEL_SCHEMA, {
-    foreign: null,
+    unguarded: true,
     create: (target) => {
       runStatements(target, REVIEW_MODEL_SCHEMA);
       target.run(

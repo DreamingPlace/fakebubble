@@ -84,7 +84,6 @@ export const REHEARSAL_ERASE_SCHEMA = defineStep({
 export function installRehearsalErase(store: BusinessStore) {
   if (!rehearsalInstalled(store)) return;
   applyStep(store, REHEARSAL_ERASE_SCHEMA, {
-    foreign: "name='web_rehearsal_erased'",
     verified: (target) => {
       for (const [name, widened, original] of triggers) {
         const current = target.get<{ sql: string }>(

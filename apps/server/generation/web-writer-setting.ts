@@ -1,6 +1,6 @@
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
-import { stepDigest, stepInstalled, verifyVersions } from '../platform/runtime-step-schema.ts';
+import { existingNames, stepDigest, stepInstalled, verifyVersions } from '../platform/runtime-step-schema.ts';
 import type { WriterChoice } from '../../../packages/contracts/web-writer.ts';
 
 /**
@@ -28,13 +28,14 @@ const stepThree = `CREATE TABLE web_writer_setting(id INTEGER PRIMARY KEY CHECK(
 const schemaThree =
   'CREATE TABLE web_writer_schema(version INTEGER PRIMARY KEY CHECK(version IN (1,2,3)),sha256 TEXT NOT NULL) STRICT';
 const MARKER = 'web_writer_schema';
+const WRITER_TABLE = 'web_writer_setting';
 const STOP = 'WEB_WRITER_SCHEMA_MISMATCH';
 const STEPS = [stepDigest([stepOne]), stepDigest([stepTwo]), stepDigest([stepThree])] as const;
 
 export function installWriterSetting(store: BusinessStore) {
   store.transaction(() => {
     if (!stepInstalled(store, { marker: MARKER })) {
-      ensure(!store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_writer_*'"), STOP);
+      ensure(existingNames(store, [WRITER_TABLE, MARKER]).length === 0, STOP);
       store.run(stepThree);
       store.run(schemaThree);
       store.run('INSERT INTO web_writer_schema VALUES (1,?),(2,?),(3,?)', ...STEPS);

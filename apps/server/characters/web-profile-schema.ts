@@ -32,9 +32,7 @@ export const PROFILE_IMPORT_SCHEMA = defineStep({
 });
 
 export function installProfileImport(store: BusinessStore) {
-  applyStep(store, PROFILE_IMPORT_SCHEMA, {
-    foreign: "name GLOB 'web_profile_*'",
-  });
+  applyStep(store, PROFILE_IMPORT_SCHEMA);
 }
 export const profileImportInstalled = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE name='web_profile_schema'");

@@ -69,15 +69,7 @@ export const BROADCAST_SCHEMA = defineStep({
 });
 
 export function installWebBroadcast(store: BusinessStore) {
-  applyStep(store, BROADCAST_SCHEMA, {
-    foreign: "name GLOB 'web_broadcast*'",
-    verified: (target) => {
-      const guards = target.get<{ n: number }>(
-        "SELECT count(*) n FROM sqlite_master WHERE type='trigger' AND name GLOB 'web_broadcast*'",
-      )!.n;
-      ensure(guards === 4, BROADCAST_SCHEMA.stop);
-    },
-  });
+  applyStep(store, BROADCAST_SCHEMA, { present: true });
 }
 
 export const webBroadcastInstalled = (store: Pick<BusinessStore, 'get'>) =>

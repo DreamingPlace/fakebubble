@@ -86,9 +86,7 @@ export const REHEARSAL_SCHEMA = defineStep({
 });
 
 export function installRehearsal(store: BusinessStore) {
-  applyStep(store, REHEARSAL_SCHEMA, {
-    foreign: "name GLOB 'web_rehearsal_*'",
-  });
+  applyStep(store, REHEARSAL_SCHEMA);
 }
 export const rehearsalInstalled = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE name='web_rehearsal_schema'");

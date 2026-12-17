@@ -48,7 +48,6 @@ const triggers = [
 ] as const;
 const tables = [requests, settings, closed, erased];
 const normalize = (sql: string) => sql.replace(/\s+/g, '').replace(/;$/, '');
-const TABLE_NAMES = ['web_owner_requests', 'web_owner_settings', 'web_closed_accounts', 'web_preview_erased'];
 const previewsInstalled = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_character_preview_schema'");
 
@@ -75,7 +74,6 @@ export const OWNER_OPS_SCHEMA = defineStep({
 /** Call after installWebCharacterPreviews (when that exists): the guard triggers are rebuilt only if they are there. */
 export function installWebOwnerOps(store: BusinessStore) {
   applyStep(store, OWNER_OPS_SCHEMA, {
-    foreign: `name IN (${TABLE_NAMES.map((name) => `'${name}'`).join(',')})`,
     verified: (target) => {
       // The guard triggers exist once the preview ledger is installed. Only the exact original or the exact new form is accepted.
       if (!previewsInstalled(target)) return;

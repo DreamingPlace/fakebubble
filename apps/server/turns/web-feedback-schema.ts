@@ -37,15 +37,7 @@ export const FEEDBACK_SCHEMA = defineStep({
 });
 
 export function installWebFeedback(store: BusinessStore) {
-  applyStep(store, FEEDBACK_SCHEMA, {
-    foreign: "name GLOB 'web_feedback*'",
-    verified: (target) => {
-      const guards = target.get<{ n: number }>(
-        "SELECT count(*) n FROM sqlite_master WHERE type='trigger' AND name GLOB 'web_feedback*'",
-      )!.n;
-      ensure(guards === 1, FEEDBACK_SCHEMA.stop);
-    },
-  });
+  applyStep(store, FEEDBACK_SCHEMA, { present: true });
 }
 
 export const webFeedbackInstalled = (store: Pick<BusinessStore, 'get'>) =>

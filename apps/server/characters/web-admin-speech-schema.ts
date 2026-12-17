@@ -52,15 +52,7 @@ export const ADMIN_SPEECH_SCHEMA = defineStep({
 });
 
 export function installWebAdminSpeech(store: BusinessStore) {
-  applyStep(store, ADMIN_SPEECH_SCHEMA, {
-    foreign: "name GLOB 'web_speech_admin_*'",
-    verified: (target) => {
-      const guards = target.get<{ n: number }>(
-        "SELECT count(*) n FROM sqlite_master WHERE type='trigger' AND name GLOB 'web_speech_admin_*'",
-      )!.n;
-      ensure(guards === 4, ADMIN_SPEECH_SCHEMA.stop);
-    },
-  });
+  applyStep(store, ADMIN_SPEECH_SCHEMA, { present: true });
 }
 
 /** Whether the tables exist (a database that never enabled the admin speech path has none). */

@@ -34,9 +34,7 @@ export const AVAILABILITY_SCHEMA = defineStep({
 });
 
 export function installWebAvailability(store: BusinessStore) {
-  applyStep(store, AVAILABILITY_SCHEMA, {
-    foreign: "name IN ('web_availability_requests','web_admin_character_order')",
-  });
+  applyStep(store, AVAILABILITY_SCHEMA);
 }
 export const availabilityInstalled = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE name='web_availability_schema'");
