@@ -4,7 +4,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 /**
  * Part 39: the tables of 关系与故事 co-creation. NO numbered migration (expected-migrations is untouched): installed idempotently at
  * business-object start and checked against the digest of its statements. STOP code: WEB_COCREATION_RELATIONS_SCHEMA_MISMATCH (a table
- * of this step exists with other contents, or a table of this name family exists without the step's marker).
+ * of this step exists with other contents, or one of its own tables exists without the step's marker).
  *
  * - web_cocreation_relations: one row per relation submission (pair of two, group of three to eight): the member set, the pair's reason,
  *   the administrator's marks (不计入, the edited text, the decision). A submission row itself stays in web_cocreation_submissions.
@@ -113,8 +113,5 @@ export function installCocreationRelations(store: BusinessStore) {
     !store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_prices'")
   )
     return;
-  applyStep(store, COCREATION_RELATIONS_SCHEMA, {
-    foreign:
-      "name GLOB 'web_cocreation_relation*' OR name GLOB 'web_cocreation_members*' OR name GLOB 'web_cocreation_ratings*' OR name GLOB 'web_cocreation_adoptions*' OR name GLOB 'web_cocreation_tidy_*'",
-  });
+  applyStep(store, COCREATION_RELATIONS_SCHEMA);
 }

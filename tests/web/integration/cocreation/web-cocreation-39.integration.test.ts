@@ -97,7 +97,7 @@ function setup(t: test.TestContext) {
   return { f, co, player, draft, send, adopter, reader, adopt, raw, tokens };
 }
 
-test('39 schema: a runtime step, digest-checked; another table of the family stops the start with its own code', (t) => {
+test('39 schema: a runtime step, digest-checked; a leftover table of its own stops the start with its own code', (t) => {
   const s = setup(t);
   assert.ok(s.f.store.get("SELECT 1 FROM sqlite_master WHERE name='web_cocreation_relation_schema'"));
   installCocreationRelations(s.f.store as never);

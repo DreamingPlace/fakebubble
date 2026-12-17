@@ -55,9 +55,7 @@ export const CLIP_TAKES_SCHEMA = defineStep({
 });
 
 export function installWebClipTakes(store: BusinessStore) {
-  applyStep(store, CLIP_TAKES_SCHEMA, {
-    foreign: "name GLOB 'web_clip_*'",
-  });
+  applyStep(store, CLIP_TAKES_SCHEMA);
 }
 
 export const webClipTakesInstalled = (store: BusinessStore) =>

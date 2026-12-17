@@ -34,7 +34,5 @@ export const marksTableExists = (store: Pick<BusinessStore, 'get'>) =>
 
 export function installCocreationMarks(store: BusinessStore) {
   if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_submissions'")) return;
-  applyStep(store, COCREATION_MARKS_SCHEMA, {
-    foreign: "name GLOB 'web_cocreation_item_marks*' OR name GLOB 'web_cocreation_marks_*'",
-  });
+  applyStep(store, COCREATION_MARKS_SCHEMA);
 }

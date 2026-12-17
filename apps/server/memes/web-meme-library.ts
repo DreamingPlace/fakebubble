@@ -25,7 +25,7 @@ import { buildMatchLibrary, type MemeMatchLibrary } from './meme-match.ts';
 /**
  * Part 37c-1b: the library of 网络梗 = the shipped entries (re-curated) + the owner's own entries, with the owner's edits, switches and
  * deletions applied. NO numbered migration (expected-migrations is untouched): the six tables below are a SECOND digest-checked runtime
- * step beside the on/off table of Part 37c-1 (web-meme-store.ts). Any other state (a foreign `web_memelib_*` table, a changed digest)
+ * step beside the on/off table of Part 37c-1 (web-meme-store.ts). Any other state (one of its own tables left without the marker, a changed digest)
  * stops the start with WEB_MEMELIB_SCHEMA_MISMATCH.
  *
  *   web_memelib_entry      the owner's own entries (typed in, or approved from the queue): term, meaning, category, year, on/off, source
@@ -67,15 +67,7 @@ export const MEME_LIBRARY_SCHEMA = defineStep({
 });
 
 export function installMemeLibrary(store: BusinessStore) {
-  applyStep(store, MEME_LIBRARY_SCHEMA, {
-    foreign: "name GLOB 'web_memelib_*'",
-    verified: (target) => {
-      const tables = target.all<{ name: string }>(
-        "SELECT name FROM sqlite_master WHERE name GLOB 'web_memelib_*' ORDER BY name",
-      );
-      ensure(tables.map((row) => row.name).join(',') === TABLES.join(','), MEME_LIBRARY_SCHEMA.stop);
-    },
-  });
+  applyStep(store, MEME_LIBRARY_SCHEMA, { present: true });
 }
 
 type Reader = Pick<BusinessStore, 'get' | 'all'>;

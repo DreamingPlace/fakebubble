@@ -33,7 +33,6 @@ const statements = [
     ),
   ),
 ];
-const TRIGGERS = 4;
 
 const WELCOME_SCHEMA = defineStep({
   marker: 'web_welcome_schema',
@@ -45,14 +44,7 @@ const WELCOME_SCHEMA = defineStep({
 
 export function installWebWelcomeLines(store: BusinessStore) {
   applyStep(store, WELCOME_SCHEMA, {
-    foreign: "name IN ('web_welcome_material_lines','web_provider_welcome_lines','web_welcome_choices')",
-    verified: (target) => {
-      const guards = target.get<{ n: number }>(
-        `SELECT count(*) n FROM sqlite_master WHERE type='trigger' AND name GLOB 'web_welcome_material_lines_*'
-      OR type='trigger' AND name GLOB 'web_provider_welcome_lines_*'`,
-      )!.n;
-      ensure(guards === TRIGGERS, WELCOME_SCHEMA.stop);
-    },
+    present: true,
   });
 }
 

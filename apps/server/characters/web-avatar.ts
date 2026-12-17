@@ -39,9 +39,7 @@ export const AVATAR_SCHEMA = defineStep({
 });
 
 export function installWebAvatars(store: WebRuntimeStore) {
-  applyStep(store, AVATAR_SCHEMA, {
-    foreign: "name IN ('web_character_avatars','web_character_avatars_id')",
-  });
+  applyStep(store, AVATAR_SCHEMA);
 }
 export const avatarsInstalled = (store: Pick<WebRuntimeStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE name='web_avatar_schema'");

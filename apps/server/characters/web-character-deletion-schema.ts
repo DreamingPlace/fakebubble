@@ -76,7 +76,6 @@ export function installWebCharacterDeletion(store: WebRuntimeStore) {
     digestOf: [...tables, ...triggers],
   });
   applyStep(store, step, {
-    foreign: "name GLOB 'web_character_deletion*' OR name='web_character_purge_gate'",
     create: (target) => {
       for (const entry of guarded) {
         const current = target.get<{ sql: string }>('SELECT sql FROM sqlite_master WHERE name=?', entry[1]);

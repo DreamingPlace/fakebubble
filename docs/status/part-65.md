@@ -5,7 +5,7 @@ Branch `part-65` (pushed as `claude/part-65-world-background-ymln5p`). The desig
 ## Storage
 - Table `web_cocreation_worldbg_items` (STRICT), installed by the runtime step `installCocreationWorldbg` (`apps/server/cocreation/web-cocreation-worldbg-schema.ts`) at business-object start, checked against a sha256 of its statements in marker table `web_cocreation_worldbg_schema`. Indexes `web_cocreation_worldbg_day`, `web_cocreation_worldbg_inbox`; trigger `web_cocreation_worldbg_request` (a submitted body, principal, request id and day never change; admin marks are the only mutable columns). `UNIQUE(principal_id, request_id)` is the idempotency key.
 - **STOP code `WEB_COCREATION_WORLDBG_SCHEMA_MISMATCH`**: a table of the family exists without the marker, or the marker's digest differs.
-- Guard: `name GLOB 'web_cocreation_worldbg_*'` (with the underscore); `tests/web/unit/web-runtime-step-names.test.ts` got one additive test for it (no existing test touched).
+- (As built then; since [cleanup P8](cleanup-p8.md) the guard is the step's own names, exactly.) Guard: `name GLOB 'web_cocreation_worldbg_*'` (with the underscore); `tests/web/unit/web-runtime-step-names.test.ts` got one additive test for it (no existing test touched).
 - The inbox kind CHECK (character/memo/pair) is untouched.
 
 ## Player

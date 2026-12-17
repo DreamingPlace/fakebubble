@@ -59,7 +59,6 @@ export const CONVERSATION_DELETION_SCHEMA = defineStep({
 
 export function installWebConversationDeletion(store: WebRuntimeStore) {
   applyStep(store, CONVERSATION_DELETION_SCHEMA, {
-    foreign: "name IN ('web_conversation_purge_gate','web_conversation_deletions')",
     create: (target) => {
       // The character deletion's own step must have run: the guarded triggers are in its form.
       ensure(

@@ -83,13 +83,13 @@ test('37a the switch: one audit row per change (who, when, the value, never cont
   assert.throws(() => f.admin.writerSave(f.owner, { writer: 'v8' }), /INVALID_REQUEST/);
 });
 
-test('37a the table is a digest-checked runtime step: no numbered migration, and a foreign table stops the start', (t) => {
+test('37a the table is a digest-checked runtime step: no numbered migration, and a leftover table of its own stops the start', (t) => {
   const f = system(t);
   installWriterSetting(f.store);
   installWriterSetting(f.store);
   f.store.run('UPDATE web_writer_schema SET sha256=? WHERE version=1', 'f'.repeat(64));
   assert.throws(() => installWriterSetting(f.store), { code: 'WEB_WRITER_SCHEMA_MISMATCH' });
   const g = tiersFixture(t);
-  g.store.run('CREATE TABLE web_writer_other(x INTEGER)');
+  g.store.run('CREATE TABLE web_writer_setting(x INTEGER)');
   assert.throws(() => installWriterSetting(g.store), { code: 'WEB_WRITER_SCHEMA_MISMATCH' });
 });

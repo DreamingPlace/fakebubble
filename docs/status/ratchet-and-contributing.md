@@ -18,7 +18,7 @@ the tools that stop it from growing that way again. It changes no application be
 | css-selectors-defined-twice | 516, raised to 534 | not in the audit | the admin audit (#143) predates the change-in-place rule; folded in cleanup P14 |
 | css-id-selectors | 686, raised to 791 | 686 | the admin audit (#143) predates the change-in-place rule; folded in cleanup P14 |
 | css-important | 42 | 46 | −4 from #143 |
-| runtime-step-engine-files | 25 | not in the audit | |
+| runtime-step-engine-files | 0 | not in the audit | every runtime step guards its own exact names; a prefix match on `sqlite_master` counts here ([cleanup P8](cleanup-p8.md)) |
 | paid-reserve-sites | 9 | not in the audit | |
 | paid-spending-writes | 20 | not in the audit | |
 | worker-fixtures | 32 | 39 | [Shared fixture construction](cleanup-p18-fixtures.md) removed eight configuration entries and the raise to 40. The golden worker shares startup but keeps its own inspection routes. |
