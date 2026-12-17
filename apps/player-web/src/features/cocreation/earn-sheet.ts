@@ -1,5 +1,5 @@
 /**
- * 获得点数 (Part 24c): the small sheet behind the button next to the points in 我的信息. One line with the LIVE numbers of points for
+ * 获得点数: the small sheet behind the button next to the points in 我的信息. One line with the LIVE numbers of points for
  * co-creation notes (read from the server's settings each time it opens, never hard-coded) and a button that opens co-creation.
  * As little text as possible.
  */
@@ -37,7 +37,7 @@ export function openEarnSheet(options: EarnSheetOptions) {
   const sheet = h(
     'div',
     {
-      // Part 25b: a small bottom sheet in the model sheet's frame (a dim, a panel that slides up), sized to its content.
+      // a small bottom sheet in the model sheet's frame (a dim, a panel that slides up), sized to its content.
       class: 'acct-sheet mp-sheet earn-sheet',
       attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'earn-title' },
     },

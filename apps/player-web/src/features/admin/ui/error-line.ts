@@ -3,7 +3,7 @@ import { ERROR_SENTENCES } from '../error-sentences.ts';
 import { hoverValue } from './hover-value.ts';
 
 /**
- * Part 24b-7d: an error code is never part of the visible text. The admin reads the sentence from features/admin/error-sentences.ts;
+ * an error code is never part of the visible text. The admin reads the sentence from features/admin/error-sentences.ts;
  * the code is on hover and behind a small 复制代码 action, so it can still be passed to a developer.
  */
 export const UNNAMED_FAILURE = '失败，没有更多信息。';

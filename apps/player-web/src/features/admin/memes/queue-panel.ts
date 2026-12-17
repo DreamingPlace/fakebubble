@@ -17,7 +17,7 @@ type Hooks = {
 type Edit = { term: string; meaning: string; category: string };
 
 /**
- * 待审: what an upload (now) and the automatic sources 梗雷达 / 玩家聊天 (Part 37c-2) suggest. Nothing in here is in the library yet.
+ * 待审: what an upload (now) and the automatic sources 梗雷达 / 玩家聊天 suggest. Nothing in here is in the library yet.
  * Each item: the term and the meaning (both editable before approving), the category, the source and the date; when the term already
  * exists the current entry and the new version stand side by side. 通过 puts it into the library, ON; 不要 dismisses it (an automatic
  * source never suggests the same term again). Tick several rows for the bulk buttons.
@@ -156,7 +156,7 @@ export function queuePanel(deps: MemesDeps, hooks: Hooks) {
         sortValue: (item) => item.createdAt,
         render: (item) => {
           const cell = h('span', { class: 'mm-date', text: day(item.createdAt) });
-          // Part 37c-2 supplies links and a player count (never a player or a message); they show here when present.
+          // The server supplies links and a player count (never a player or a message); they show here when present.
           if (item.playerCount !== null)
             cell.append(h('span', { class: 'mm-muted', text: ` · ${count(item.playerCount)} 人说过` }));
           for (const link of item.links.slice(0, 2)) cell.append(h('i', { class: 'mm-muted', text: ` · ${link}` }));

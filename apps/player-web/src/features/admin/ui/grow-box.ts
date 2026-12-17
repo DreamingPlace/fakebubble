@@ -1,5 +1,5 @@
 /**
- * Part 24b-7b: a field takes the shape of what it holds.
+ * a field takes the shape of what it holds.
  *   'one'  — ONE sentence (欢迎词, 一句话描述, 情境, 玩家说 …): starts at one line, grows as the text wraps, never shows an empty
  *            second line, no resize handle. A line break cannot be typed or pasted (a sentence has none) unless `multiline`.
  *   'para' — a paragraph (人设, 经历 text, JSON): starts at four lines and grows with the text.

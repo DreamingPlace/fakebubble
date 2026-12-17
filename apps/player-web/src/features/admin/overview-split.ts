@@ -2,7 +2,7 @@ import type { ChartMetric, ChartView } from '../../../../../packages/contracts/w
 import { colourOfName } from './ui/character-colour.ts';
 
 /**
- * Part 24b-7e: the 总览 split. One series per character (in its 主色) or per chosen text model, over the same buckets as the 全部 chart.
+ * the 总览 split. One series per character (in its 主色) or per chosen text model, over the same buckets as the 全部 chart.
  * The 6 largest over the range are kept; the rest are summed bucket by bucket into 其他 (neutral grey). Nothing is invented: a series
  * is exactly a row of the chart read (`ChartView.characters` / `.models`), a bucket the counters did not run for stays null.
  */

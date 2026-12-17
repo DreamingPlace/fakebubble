@@ -5,7 +5,7 @@ import { paidButton } from '../ui/paid-button.ts';
 import { micros } from './copy.ts';
 
 /**
- * Part 24k-1: 试听 on a succeeded 预演. One paid button (the shared paid-button: the first click names the cost, the second sends)
+ * 试听 on a succeeded 预演. One paid button (the shared paid-button: the first click names the cost, the second sends)
  * speaks the final bubbles through the admin speech path, then plays them. A 预演 that was already spoken shows a free 播放 instead:
  * the clips are kept, so listening again never pays again. The 预演 result itself is untouched.
  */

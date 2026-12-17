@@ -85,18 +85,18 @@ export type AccountInfo =
       grace?: { endsAt: number };
       /** PLAYER_MODEL_CHOICE_ENABLED and a points account: the model picker state. Absent for everyone else. */
       modelChoice?: ModelChoiceInfo;
-      /** Part 63: the player's own keys (last four characters only) and the current choice. Absent where BYOK is off. */
+      /** The player's own keys (last four characters only) and the current choice. Absent where BYOK is off. */
       byok?: ByokState;
-      /** Part 22a: the 玩家编号 of a registered player (8 characters, Crockford base32). */
+      /** The 玩家编号 of a registered player (8 characters, Crockford base32). */
       playerNumber?: string;
-      /** Part 22a: the EFFECTIVE tier from the server (effectiveTier). The page never derives a tier from `kind`. */
+      /** The EFFECTIVE tier from the server (effectiveTier). The page never derives a tier from `kind`. */
       tier?: AccountTier;
     };
 /** The bot check: resolves one fresh Turnstile token for an action, or throws. Installed only on the real page. */
 export type HumanCheck = (
   siteKey: string,
   action: 'guest' | 'code' | 'login',
-  /** Part 50: called the moment the widget has been rendered (its challenge frame starts). */
+  /** Called the moment the widget has been rendered (its challenge frame starts). */
   onRender?: () => void,
 ) => Promise<string>;
 const humanAction = (path: string) =>
@@ -163,7 +163,7 @@ const turnOf = (value: unknown): WebProviderTurn => {
   return row as unknown as WebProviderTurn;
 };
 
-/** Part 50: a boolean hint (no id, no content) that a session was made on this device, so a returning visitor starts no early challenge. */
+/** a boolean hint (no id, no content) that a session was made on this device, so a returning visitor starts no early challenge. */
 const SESSION_SEEN = 'fakebubble.session-seen.v1';
 
 /** Same-origin, cookie-authenticated provider-local transport; CSRF stays in memory only. */
@@ -182,7 +182,7 @@ export class ProviderApi implements WebProviderActions {
     this.human = check;
   }
   /**
-   * Part 50: the public site key (from the public catalog). The check no longer needs a separate /account read, Cloudflare's script
+   * the public site key (from the public catalog). The check does not need a separate /account read, Cloudflare's script
    * loads right away, and for a visitor who has not had a session on this device the invisible challenge starts NOW (a new guest will
    * be refused without a token, so the token is wanted anyway) instead of after the bootstrap's refusal comes back. A returning
    * visitor (a session was made here before) does not start one: their cookie normally makes it unnecessary. The token is only ever
@@ -201,7 +201,7 @@ export class ProviderApi implements WebProviderActions {
       early.catch(() => started()); // a failure is reported when (and only if) the token is needed
     });
   }
-  /** Part 50: what the page installs to start loading Cloudflare's script early (the widget module's own loader). */
+  /** What the page installs to start loading Cloudflare's script early (the widget module's own loader). */
   setHumanWarmup(warm: (() => void) | null) {
     this.warm = warm;
   }
@@ -227,7 +227,7 @@ export class ProviderApi implements WebProviderActions {
       try {
         const siteKey = (this.siteKey ??= (await this.account()).features?.turnstileSiteKey ?? null);
         if (!siteKey) throw error;
-        // Part 50: a token the page already started for this very request (a new guest) is used once; otherwise a fresh check runs.
+        // a token the page already started for this very request (a new guest) is used once; otherwise a fresh check runs.
         const early = action === 'guest' ? this.early : null;
         this.early = null;
         // (a failed early check is NOT repeated here: the player's 重试 starts a fresh one, so a failure shows after ONE time limit)
@@ -268,7 +268,7 @@ export class ProviderApi implements WebProviderActions {
     return payload;
   }
   /**
-   * Part 48: the public catalog (GET /catalog): the home cards before any session. It carries no cookie of its own and no CSRF token,
+   * the public catalog (GET /catalog): the home cards before any session. It carries no cookie of its own and no CSRF token,
    * never reads a session and never writes; it is the only call the first paint makes. A short time limit: the page does not wait
    * for it, so a slow answer just means the skeleton stays a little longer.
    */
@@ -325,7 +325,7 @@ export class ProviderApi implements WebProviderActions {
       ...(Number.isSafeInteger(value.earned) ? { earned: value.earned as number } : {}),
     };
   }
-  /** Part 24c: 给制作组的留言条. Never rewarded. Idempotent on requestId. */
+  /** 给制作组的留言条. Never rewarded. Idempotent on requestId. */
   async submitMemo(input: { requestId: string; text: string }) {
     return this.noteResult(
       await this.request('/cocreation/memo', {
@@ -334,7 +334,7 @@ export class ProviderApi implements WebProviderActions {
       }),
     );
   }
-  /** Part 24c: the story between two characters. Idempotent on requestId. */
+  /** The story between two characters. Idempotent on requestId. */
   async submitPair(input: { requestId: string; characterId: string; partnerId: string; text: string }) {
     return this.noteResult(
       await this.request('/cocreation/pair', {
@@ -348,7 +348,7 @@ export class ProviderApi implements WebProviderActions {
       }),
     );
   }
-  /** Part 39: two to eight characters, a pair's whole-star ratings and reason, the story. Idempotent on requestId. */
+  /** Two to eight characters, a pair's whole-star ratings and reason, the story. Idempotent on requestId. */
   async submitRelation(input: {
     requestId: string;
     characterIds: string[];
@@ -369,7 +369,7 @@ export class ProviderApi implements WebProviderActions {
       }),
     );
   }
-  /** Part 39b: the ENABLED wordings of one character per theme (text only); the sheet picks one per theme at random. */
+  /** The ENABLED wordings of one character per theme (text only); the sheet picks one per theme at random. */
   async cocreationWordings(characterId: string): Promise<{ themes: Record<string, string[]> }> {
     const value = record(
       await this.request('/cocreation/wordings', { method: 'POST', body: JSON.stringify({ characterId }) }),
@@ -384,14 +384,14 @@ export class ProviderApi implements WebProviderActions {
     }
     return { themes: out };
   }
-  /** Part 39: the world background of the latest saved cast draft (plain text), or null. Feeds the relation story's side pane only. */
+  /** The world background of the latest saved cast draft (plain text), or null. Feeds the relation story's side pane only. */
   async worldBackground(): Promise<{ background: string | null }> {
     const value = record(await this.request('/cocreation/world', { method: 'POST', body: JSON.stringify({}) }));
     if (value.background !== null && typeof value.background !== 'string')
       throw new ProviderApiError(0, 'PROTOCOL_INVALID');
     return { background: value.background };
   }
-  /** Part 65: the PUBLISHED world background (read only) and how many suggestions are left today. */
+  /** The PUBLISHED world background (read only) and how many suggestions are left today. */
   async worldbgState(): Promise<{ background: string | null; remaining: number; limit: number }> {
     const value = record(await this.request('/cocreation/worldbg-state', { method: 'POST', body: JSON.stringify({}) }));
     if (
@@ -406,7 +406,7 @@ export class ProviderApi implements WebProviderActions {
       limit: value.limit as number,
     };
   }
-  /** Part 65: one suggestion for the world background. Idempotent on requestId; pays nothing (points come with an adoption). */
+  /** One suggestion for the world background. Idempotent on requestId; pays nothing (points come with an adoption). */
   async submitWorldbg(input: { requestId: string; text: string }): Promise<{ duplicate: boolean; remaining: number }> {
     const value = record(
       await this.request('/cocreation/worldbg', {
@@ -428,7 +428,7 @@ export class ProviderApi implements WebProviderActions {
       ...(Number.isSafeInteger(value.earned) ? { earned: value.earned as number } : {}),
     };
   }
-  /** Part 24c: the live numbers of points for notes (the 获得点数 sheet). */
+  /** The live numbers of points for notes (the 获得点数 sheet). */
   async cocreationRewards(): Promise<CocreationPointsSettings> {
     const value = record(await this.request('/cocreation/rewards', { method: 'POST', body: JSON.stringify({}) }));
     if (!cocreationPointsOk(value)) throw new ProviderApiError(0, 'PROTOCOL_INVALID');
@@ -632,7 +632,7 @@ export class ProviderApi implements WebProviderActions {
     );
     return { operation: operation(receipt.operation), duplicate: receipt.duplicate === true };
   }
-  /** Part 36: stores one bubble. The reply is a turn that answers the whole batch once the player has been quiet (or at five). */
+  /** Stores one bubble. The reply is a turn that answers the whole batch once the player has been quiet (or at five). */
   async sendBubble(input: WebProviderBubbleSend) {
     const receipt = record(
       await this.request(`/characters/${encodeURIComponent(input.characterId)}/bubbles`, {
@@ -672,7 +672,7 @@ export class ProviderApi implements WebProviderActions {
   async turn(characterId: WebProviderCharacterId) {
     return turnOf(await this.request(`/characters/${encodeURIComponent(characterId)}/turn`));
   }
-  /** Part 36: 👍 / 👎 as a desired state; `none` removes the rating. */
+  /** 👍 / 👎 as a desired state; `none` removes the rating. */
   async rate(input: WebProviderRate) {
     const answer = record(
       await this.request('/ratings', {
@@ -693,7 +693,7 @@ export class ProviderApi implements WebProviderActions {
     return { rating, target };
   }
   /**
-   * Part 45: a link to one of the character's voice messages. One request id per sheet opening makes a repeat answer the same link;
+   * a link to one of the character's voice messages. One request id per sheet opening makes a repeat answer the same link;
    * the answer is the token alone (the page builds the address from it).
    */
   async share(input: { requestId: string; conversationId: string; messageId: string }) {

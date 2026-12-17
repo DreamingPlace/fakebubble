@@ -35,7 +35,7 @@ export type NavItem = {
 };
 export type NavGroup = { id: string; label: string; items: readonly NavItem[] };
 
-/** First-level navigation (Part 24b-1). The order is also the order of "the first page this administrator may use". */
+/** First-level navigation. The order is also the order of "the first page this administrator may use". */
 export const NAV_TREE: readonly NavGroup[] = [
   // 总览 stands alone at the top: its group has no title of its own.
   { id: 'overview', label: '', items: [{ page: 'overview', label: '总览' }] },
@@ -43,7 +43,7 @@ export const NAV_TREE: readonly NavGroup[] = [
     id: 'roles',
     label: '角色',
     items: [
-      // 预演 lives inside 角色工作台 (Part 24b-2); the old 预演测试 address still arrives there.
+      // 预演 lives inside 角色工作台; the old 预演测试 address still arrives there.
       { page: 'characters', label: '角色工作台' },
       { page: 'cast', label: '关系与故事' },
       { page: 'cocreation', label: '共创收件箱' },
@@ -74,17 +74,17 @@ export const NAV_TREE: readonly NavGroup[] = [
 ];
 
 /**
- * Pages that exist only while a deployment switch is on (Part 19: 运营 → 测试对话, CHAT_REVIEW_ENABLED). They are NOT part of
+ * Pages that exist only while a deployment switch is on (运营 → 测试对话, CHAT_REVIEW_ENABLED). They are NOT part of
  * NAV_TREE - the groups and pages every deployment has - and are appended to their group by `navTree()`. `canSeePage` hides
  * them unless the session says the switch is on and the administrator holds the permission.
  */
 export const OPTIONAL_NAV: ReadonlyArray<NavItem & { group: string; first?: boolean }> = [
   { group: 'ops', page: 'conversations', label: '测试对话' },
-  // Part 36: 语音反馈 (the owner only: it shows transcripts); exists where the page was given the client.
+  // 语音反馈 (the owner only: it shows transcripts); exists where the page was given the client.
   { group: 'ops', page: 'feedback', label: '语音反馈' },
-  // Part 42: 广播 exists only where the page was given the client (the owner or broadcast.send sees it).
+  // 广播 exists only where the page was given the client (the owner or broadcast.send sees it).
   { group: 'players', page: 'broadcast', label: '广播' },
-  // Part 37c-1: 网络梗 (the dictionary's switches) exists where the page has the cast client; cast.read sees it, cast.edit switches.
+  // 网络梗 (the dictionary's switches) exists where the page has the cast client; cast.read sees it, cast.edit switches.
   { group: 'roles', page: 'memes', label: '网络梗' },
 ];
 /** NAV_TREE plus the switch-gated pages, in their groups (an item marked `first` goes before the group's own pages). */
@@ -117,11 +117,11 @@ export type NavAccess = {
   cast?: boolean;
   /** This page was given a client for 模型与价格. Any administrator may read it (saving is decided by the server and `canManage`). */
   models?: boolean;
-  /** This page was given the clients for 概览 / 系统状态 / 积分发放 (Part 22b) and 消耗表 (Part 22c). Absent = those pages do not exist here. */
+  /** This page was given the clients for 概览 / 系统状态 / 积分发放 and 消耗表. Absent = those pages do not exist here. */
   system?: boolean;
-  /** Part 42: this page was given the 广播 client. Absent = the page does not exist here. */
+  /** This page was given the 广播 client. Absent = the page does not exist here. */
   broadcast?: boolean;
-  /** Part 36: this page was given the 语音反馈 client. Absent = the page does not exist here. */
+  /** This page was given the 语音反馈 client. Absent = the page does not exist here. */
   feedback?: boolean;
 };
 export const PAGES: readonly AdminPage[] = [...navTree().flatMap((g) => groupPages(g).map((i) => i.page)), 'account'];
@@ -147,7 +147,7 @@ export function canSeePage(page: AdminPage, access: NavAccess): boolean {
       return owner || hasAnyInvitePermission(permissions);
     case 'points':
       return access.system === true && (owner || hasPointsPermission(permissions));
-    // 消耗表 (Part 22c): the owner, or an administrator holding stats.read. (玩家统计 moved into 总览 in Part 24b-6.)
+    // 消耗表: the owner, or an administrator holding stats.read.
     case 'broadcast':
       return access.broadcast === true && (owner || hasBroadcastPermission(permissions));
     case 'costs':

@@ -114,7 +114,7 @@ export type StageLatencyDay = {
     queryTimeouts: number;
   };
 };
-/** 系统状态 (Part 22b): one read; counts, times and prices only. */
+/** 系统状态: one read; counts, times and prices only. */
 export type SystemStatusView = {
   now: number;
   version: { commit: string; migrationSteps: number; schemaVersion: number | null; matches: boolean | null };
@@ -123,7 +123,7 @@ export type SystemStatusView = {
   budget: { available: true; rows: SystemBudgetRow[] } | { available: false; error: string };
   unknown: SystemUnknownKind[];
   retention: SystemRetention;
-  /** Part 66b: the last full foreign-key check (deploy or 完整性检查); null before the first. Absent on an older Worker. */
+  /** The last full foreign-key check (deploy or 完整性检查); null before the first. Absent on an older Worker. */
   integrity?: SystemIntegrity;
   metrics: StageLatencyDay[];
   /** The last 7 UTC days of reply ends (codes, stages, counts); null or absent on an older Worker. */
@@ -131,13 +131,13 @@ export type SystemStatusView = {
   /** The last 7 UTC days of 重新开始 per day and character (counts only); null or absent where the counters are not installed. */
   chatResets?: SystemChatResets | null;
   security: SystemSecurity;
-  /** Part 45: shareable voice-card links, counts only; absent where the share tables are not wired. */
+  /** Shareable voice-card links, counts only; absent where the share tables are not wired. */
   shares?: SystemShares;
-  /** Part 63: BYOK counts only; absent while BYOK is off. */
+  /** BYOK counts only; absent while BYOK is off. */
   byok?: SystemByok;
   warnings: SystemWarnings;
 };
-/** 邀请与额度 (Part 22a): one batch as the list shows it - counts only, no player. */
+/** 邀请与额度: one batch as the list shows it - counts only, no player. */
 export type InviteBatch = {
   id: string;
   name: string;
@@ -151,7 +151,7 @@ export type InviteBatch = {
   redeemed: number;
   revoked: number;
   holders: number;
-  /** Part 22d: true only on a test batch (测试组). */
+  /** True only on a test batch (测试组). */
   test?: true;
 };
 export type InviteBatchCode = {
@@ -163,7 +163,7 @@ export type InviteBatchCode = {
   /** The holder's 玩家编号 - never an id or an email. */
   playerNumber: string | null;
   /**
-   * Part 22a2. The server decides: 'plain' = `code` is the code, 'masked' = this administrator may not see it (`code` is
+   * The server decides: 'plain' = `code` is the code, 'masked' = this administrator may not see it (`code` is
    * ********), 'legacy' = made before codes were kept, only a digest exists (`code` is null). Absent = legacy.
    */
   code?: string | null;
@@ -176,7 +176,7 @@ export type NewInviteBatch = {
   tier: { kind: 'unlimited' } | { kind: 'daily_refill'; dailyAmount: number; cap: number };
   durationDays: number | null;
   redeemBy: number | null;
-  /** Part 22d: a test batch (测试组); set here at creation and never changed. Omitted = not a test batch. */
+  /** a test batch (测试组); set here at creation and never changed. Omitted = not a test batch. */
   test?: boolean;
 };
 const invalid = () => new Error('WEB_INVITE_ADMIN_PROTOCOL_INVALID');
@@ -230,7 +230,7 @@ function parseCocreationPoints(value: unknown): CocreationPointsView {
 }
 
 export class AccountAdminApi extends InviteAdminApi {
-  /** Part 42: 广播. */
+  /** 广播. */
   readonly broadcast = new BroadcastAdminClient((path, body) => this.request('/broadcast/' + path, body));
   readonly characters = new CharacterAdminClient((path, body) => this.request('/characters/' + path, body));
   readonly previews = new PreviewAdminClient(
@@ -240,23 +240,23 @@ export class AccountAdminApi extends InviteAdminApi {
     (path, body) => this.request('/rehearsal/' + path, body),
   );
   readonly cast = new CastAdminClient((path, body) => this.request('/cast/' + path, body));
-  /** Part 24j: 导入角色资料. */
+  /** 导入角色资料. */
   readonly profileImport = new ProfileImportClient((path, body) => this.request('/profile-import/' + path, body));
   readonly cocreation = new CocreationAdminClient((path, body) => this.request('/cocreation/' + path, body));
-  /** Part 39: relation notes, 玩家眼中的关系 (same routes, same session). */
+  /** Relation notes, 玩家眼中的关系 (same routes, same session). */
   readonly cocreationRelations = new CocreationRelationsClient((path, body) =>
     this.request('/cocreation/' + path, body),
   );
-  /** Part 65: players' suggestions for the world background (same routes, same session). */
+  /** Players' suggestions for the world background (same routes, same session). */
   readonly cocreationWorldbg = new CocreationWorldbgClient((path, body) => this.request('/cocreation/' + path, body));
-  /** Part 39b: 题目, the wording pool of the co-creation themes (same routes, same session). */
+  /** 题目, the wording pool of the co-creation themes (same routes, same session). */
   readonly cocreationWordings = new CocreationWordingsClient((path, body) => this.request('/cocreation/' + path, body));
   readonly conversations = new ConversationsAdminClient((path, body) => this.request('/conversations/' + path, body));
-  /** Part 36: 语音反馈 (the owner's counts and 👎 list). */
+  /** 语音反馈 (the owner's counts and 👎 list). */
   readonly feedback = new FeedbackAdminClient((path, body) => this.request('/feedback/' + path, body));
-  /** Part 57: 导出, one button per page. */
+  /** 导出, one button per page. */
   readonly exports = new ExportAdminClient((path, body) => this.request('/export/' + path, body));
-  /** Part 31: the owner's operations (home arc order, deleting test records, closed accounts). */
+  /** The owner's operations (home arc order, deleting test records, closed accounts). */
   readonly owner = new OwnerAdminClient((path, body) => this.request('/owner/' + path, body));
   constructor(fetcher?: typeof fetch) {
     super(fetcher, '/api/web/provider/admin');
@@ -311,7 +311,7 @@ export class AccountAdminApi extends InviteAdminApi {
     return this.active(await this.request('/login', { token }));
   }
   override async restore() {
-    // Part 60: the token stays while the session is asked (the read needs none): clearing it first made every write that started
+    // The token stays while the session is asked (the read needs none): clearing it first made every write that started
     // during a background refresh go out without it, answer 403 and re-sync. A 401 clears it (the transport does that).
     return this.active(await this.request('/session'));
   }
@@ -401,7 +401,7 @@ export class AccountAdminApi extends InviteAdminApi {
     if (!view) throw invalid();
     return view;
   }
-  /** Part 26b: the live review model (any administrator may read; saving needs models.manage, the server checks). */
+  /** The live review model (any administrator may read; saving needs models.manage, the server checks). */
   async reviewModel(): Promise<ReviewModelView> {
     const view = parseReviewModelView(await this.request('/models/review-read', {}));
     if (!view) throw invalid();
@@ -418,7 +418,7 @@ export class AccountAdminApi extends InviteAdminApi {
       throw invalid();
     return row as { revision: number; reviewModel: ReviewModelId; changed: boolean; duplicate: boolean };
   }
-  /** Part 37a: 回复写法 (owner only; the server checks). */
+  /** 回复写法 (owner only; the server checks). */
   async writerSetting(): Promise<WriterSettingView> {
     const row = object(await this.request('/system/writer-read', {}));
     if (!isWriterChoice(row.writer) || typeof row.available !== 'boolean') throw invalid();
@@ -472,19 +472,19 @@ export class AccountAdminApi extends InviteAdminApi {
     if (!Number.isSafeInteger(row.allowanceMicros) || typeof row.duplicate !== 'boolean') throw invalid();
     return row as unknown as BudgetTopUpResult;
   }
-  /** Part 66b, owner only: the full foreign-key check now (idempotent per request id). */
+  /** Owner only: the full foreign-key check now (idempotent per request id). */
   async integrityCheck(requestId: string): Promise<NonNullable<SystemIntegrity>> {
     const row = object(await this.request('/system/integrity-check', { requestId }));
     if (!Number.isSafeInteger(row.violations) || !Array.isArray(row.tables)) throw invalid();
     return row as unknown as NonNullable<SystemIntegrity>;
   }
-  /** Part 66b, owner only: 重试清除 - the guests held as 无法清除 are tried once more. */
+  /** Owner only: 重试清除 - the guests held as 无法清除 are tried once more. */
   async retryHeldPurges(): Promise<{ released: number }> {
     const row = object(await this.request('/system/retention-retry', {}));
     if (!Number.isSafeInteger(row.released)) throw invalid();
     return { released: row.released as number };
   }
-  /** Part 54: 未确认的调用 (owner or system.read). */
+  /** 未确认的调用 (owner or system.read). */
   async unknownCalls(): Promise<UnknownCallsView> {
     const row = object(await this.request('/system/unknown-calls', {}));
     if (!Array.isArray(row.calls) || !Number.isSafeInteger(row.resolved)) throw invalid();
@@ -497,7 +497,7 @@ export class AccountAdminApi extends InviteAdminApi {
       throw invalid();
     return row as unknown as FailedRepliesView;
   }
-  /** Part 54, owner only: 已按账单核对 one call, at the held amount or a lower amount (USD micros) from the provider's bill. */
+  /** Owner only: 已按账单核对 one call, at the held amount or a lower amount (USD micros) from the provider's bill. */
   async resolveUnknownCall(input: { requestId: string; code: string; settledMicros: number | 'held' }) {
     const row = object(await this.request('/system/unknown-resolve', input));
     if (!Number.isSafeInteger(row.settledMicros) || typeof row.code !== 'string') throw invalid();
@@ -519,7 +519,7 @@ export class AccountAdminApi extends InviteAdminApi {
     if (!Number.isSafeInteger(row.granted) || typeof row.duplicate !== 'boolean') throw invalid();
     return row as unknown as PointsGrantResult;
   }
-  /** Part 24c: the three numbers of points for co-creation notes and their revision (owner or points.grant). */
+  /** The three numbers of points for co-creation notes and their revision (owner or points.grant). */
   async cocreationPoints(): Promise<CocreationPointsView> {
     return parseCocreationPoints(await this.request('/points/cocreation', {}));
   }
@@ -540,7 +540,7 @@ export class AccountAdminApi extends InviteAdminApi {
     if (!Number.isSafeInteger(row.affected) || typeof row.duplicate !== 'boolean') throw invalid();
     return row as unknown as PointsResetResult;
   }
-  /** 玩家统计 (Part 22c): the owner or stats.read. */
+  /** 玩家统计: the owner or stats.read. */
   async playerStats(range: StatsRange): Promise<PlayerStatsView> {
     const row = object(await this.request('/stats/players', { range }));
     if (!Array.isArray(row.days) || !Array.isArray(row.byCharacter) || !Array.isArray(row.byModel)) throw invalid();
@@ -552,20 +552,20 @@ export class AccountAdminApi extends InviteAdminApi {
     const row = object(await this.request('/stats/players-export', { range }));
     return { csv: string(row.csv), rows: time(row.rows) };
   }
-  /** 消耗表 (Part 22c): the owner or stats.read. */
+  /** 消耗表: the owner or stats.read. */
   async costs(range: StatsRange): Promise<CostsView> {
     const row = object(await this.request('/stats/costs', { range }));
     if (!Array.isArray(row.rows) || !Array.isArray(row.daily) || typeof row.usdCny !== 'number') throw invalid();
     object(row.month);
     return row as unknown as CostsView;
   }
-  /** 总览 chart (Part 22d): replies or chat users, per character and in total. */
+  /** 总览 chart: replies or chat users, per character and in total. */
   async chart(metric: ChartMetric, range: ChartRange): Promise<ChartView> {
     const row = object(await this.request('/stats/chart', { metric, range }));
     if (!Array.isArray(row.buckets) || !Array.isArray(row.total) || !Array.isArray(row.characters)) throw invalid();
     return row as unknown as ChartView;
   }
-  /** 消耗表 by user type (Part 22d) with the alert line and the real price changes (Part 24b-1). */
+  /** 消耗表 by user type with the alert line and the real price changes. */
   async spendByType(range: StatsRange): Promise<SpendView> {
     const row = object(await this.request('/stats/spend-by-type', { range }));
     if (!Array.isArray(row.days) || !Array.isArray(row.priceChanges) || typeof row.usdCny !== 'number') throw invalid();

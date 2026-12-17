@@ -3,8 +3,8 @@ import { escapeCardText, type Person } from './provider-catalog-view.ts';
 import { voicePill } from './voice-pill.ts';
 
 /**
- * Part 25a: the front of the 小卡 — shown while the card is a card, faded out when it becomes the chat.
- * Part 25b: the welcome is a play pill (waveform and length) and a real button; there is no transcript anywhere on the face.
+ * the front of the 小卡 — shown while the card is a card, faded out when it becomes the chat.
+ * the welcome is a play pill (waveform and length) and a real button; there is no transcript anywhere on the face.
  */
 export function cardFace(person: Person, configured: boolean) {
   if (!configured)
@@ -15,7 +15,7 @@ export function cardFace(person: Person, configured: boolean) {
   return `<div class="card-face">
       <div class="face-top" aria-hidden="true"><span>burbur</span><span>No.${person.card.no}</span></div>
       <div class="face-main" aria-hidden="true">${
-        // Part 40: every configured card has its avatar circle (the initials stand in until / without a picture).
+        // Every configured card has its avatar circle (the initials stand in until / without a picture).
         `<span class="face-portrait">${escapeCardText(person.mark)}</span>`
       }<span class="face-name"><span class="face-name-text">${escapeCardText(person.name)}</span></span>${
         person.card.latin

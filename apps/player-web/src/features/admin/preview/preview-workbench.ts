@@ -49,7 +49,7 @@ import type { MakeExport } from '../export/export-dialog.ts';
 
 export const RUN_MAX = 50;
 const INPUT_MAX = 4000;
-/** Part 41: how long the editor must be still before the 预演 half reads the character and its estimate again. */
+/** How long the editor must be still before the 预演 half reads the character and its estimate again. */
 const SECOND_HALF_QUIET_MS = 500;
 export type PreviewToastAction = { label: string; run: () => void };
 export type PreviewWorkbenchHost = {
@@ -65,18 +65,18 @@ export type PreviewWorkbenchHost = {
   modalParent: () => HTMLElement;
   /** A 预演 changed state (finished, failed, was submitted): the editor beside this panel re-reads the proofs it offers. */
   changed?: () => void;
-  /** Part 24b-6c: the editor beside this panel holds unsaved changes (a preview would send the saved draft, not these). */
+  /** The editor beside this panel holds unsaved changes (a preview would send the saved draft, not these). */
   draftUnsaved?: () => boolean;
-  /** Part 24b-6c: saves the draft (the reason line's 保存草稿 link). */
+  /** Saves the draft (the reason line's 保存草稿 link). */
   saveDraft?: () => void;
   /** Injected in tests: timer, visibility, download and request ids. */
   poll?: Partial<Pick<PollerHost, 'setTimer' | 'clearTimer' | 'hidden' | 'onVisible'>>;
   download?: (name: string, text: string, type: string) => void;
   newId?: () => string;
-  /** Part 31 (owner): deleting 预演 records. Absent (any other administrator, or a page without it) = nothing of it is drawn. */
+  /** Owner: deleting 预演 records. Absent (any other administrator, or a page without it) = nothing of it is drawn. */
   owner?: Pick<OwnerAdminClient, 'deletePreviews' | 'deleteRehearsals'>;
   confirm?: ConfirmInPlace;
-  /** Part 37b: ⭐ on a 多轮预演 line (the 说话档案 adopt box). */
+  /** ⭐ on a 多轮预演 line (the 说话档案 adopt box). */
   adopt?: (input: {
     characterId: string;
     player: string;
@@ -84,7 +84,7 @@ export type PreviewWorkbenchHost = {
     anchor?: HTMLElement | null;
     opener?: HTMLElement | null;
   }) => void;
-  /** Part 57: 多轮预演's 导出 button. */
+  /** 多轮预演's 导出 button. */
   makeExport?: MakeExport;
 };
 const defaultHidden = () => (globalThis as { document?: { hidden?: boolean } }).document?.hidden === true;
@@ -188,7 +188,7 @@ function reconcile(parent: HTMLElement, desired: HTMLElement[]) {
 }
 
 /**
- * 预演测试. One working column, like a chat (Part 24b-6c): the settings in one summary line, one box to type in (one line = one
+ * 预演测试. One working column, like a chat: the settings in one summary line, one box to type in (one line = one
  * preview, several lines = one run), the send button that says what it will cost and asks again before any paid call, and the
  * results directly below it, newest first, each line with its own live state. A result opens BELOW its row. It only ever sends
  * the character's saved draft and the admin's own synthetic inputs; the one timer is the batched status poller, which backs
@@ -234,7 +234,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   });
   const empty = h('p', { class: 'pw-empty', text: '还没有预演。' });
   // 审核对比 compares the review models, not this character, so it lives on 模型与价格 (reviewCompareSection).
-  // Part 35: 多轮预演 opens its own wide panel (a script on up to three models, side by side).
+  // 多轮预演 opens its own wide panel (a script on up to three models, side by side).
   const rehearsalApi = host.api.rehearsal;
   // The 预演 tab is two halves, 单次预演 and 多轮预演, side by side. At every width the console supports
   // (there is no drawer at any width), and each half has its title.
@@ -297,7 +297,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   const splitBox = rehearsalHalf ? h('div', { class: 'pw-split' }, page, rehearsalHalf) : null;
   if (tools) root.append(tools);
   root.append(splitBox ?? page);
-  // Part 40: the two halves fill the height from where the split starts to the bottom of the window and scroll on their own
+  // The two halves fill the height from where the split starts to the bottom of the window and scroll on their own
   // (the CSS takes this one number); measured once drawn and again when the window changes.
   let splitObserver: ResizeObserver | null = null;
   const fitSplit = () => {
@@ -313,7 +313,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     });
     // what is above the split can change height after it is drawn (the tab bar, a banner): measure again whenever the page does
     if (typeof ResizeObserver === 'function') {
-      // Part 62: measured on the next frame, not inside the observer's own delivery (the number it writes changes the body's height, and WebKit
+      // Measured on the next frame, not inside the observer's own delivery (the number it writes changes the body's height, and WebKit
       // reports "ResizeObserver loop completed with undelivered notifications" for that)
       let pending = false;
       splitObserver = new ResizeObserver(() => {
@@ -343,7 +343,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   const simZoneText = h('span');
   const simZone = h('span', { class: 'admin-hint pw-zone' }, simZoneText);
   hoverValue(simZone, '');
-  // 关系与故事 for this 预演 (Part 24a castSource): the cast draft is how the owner tests it before CAST_CONTEXT_ENABLED is on.
+  // 关系与故事 for this 预演 (castSource): the cast draft is how the owner tests it before CAST_CONTEXT_ENABLED is on.
   // Always sent, so what is tested is what is shown on the chip, not whatever the server defaults to.
   let castSource: PreviewCastSource = 'none';
   const castSwitch = segmented<PreviewCastSource>(
@@ -952,7 +952,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
       ]),
     );
     section(
-      // Part 24b-7: no id string in an admin view (the preview, run, budget and provider-request ids are not shown).
+      // No id string in an admin view (the preview, run, budget and provider-request ids are not shown).
       '预演条件',
       keyValuePanel([
         ['草稿', String(p.draftRevision)],
@@ -1002,7 +1002,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     const count = h('span', { class: 'pw-count' });
     const barFill = h('i');
     const bar = h('span', { class: 'pw-progress', attrs: { role: 'progressbar', 'aria-valuemin': '0' } }, barFill);
-    // Part 24b-7: the checkbox and the open/close control are two elements, each with its own label and keys (a role=button
+    // The checkbox and the open/close control are two elements, each with its own label and keys (a role=button
     // never holds a checkbox). The button carries aria-expanded; a click on the empty part of the row still opens it (mouse).
     const toggle = h(
       'button',
@@ -1648,7 +1648,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     /** The editor beside this panel changed (saved / unsaved): the reason line follows. */
     refresh: () => {
       paintAll();
-      // Part 41: the reads below (the character, then the estimate) go out once the editor has been quiet, not on every flip of
+      // The reads below (the character, then the estimate) go out once the editor has been quiet, not on every flip of
       // its saved / unsaved state: a form being typed into flips it on every edit that makes it equal to, or unlike, the saved one.
       if (!rehearsalHalf) return rehearsal?.refresh();
       if (secondHalfTimer !== null) clearTimeout(secondHalfTimer);

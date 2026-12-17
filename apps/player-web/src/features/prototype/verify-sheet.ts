@@ -22,7 +22,7 @@ export interface VerifySheet {
 }
 
 /**
- * Part 48: the small sheet that appears at the moment the player first does something that needs a session while the background
+ * the small sheet that appears at the moment the player first does something that needs a session while the background
  * check is still running or has failed. It holds the Turnstile widget (a click is asked for only when Cloudflare wants one), one short
  * line, and 重试 after a failure. When the session arrives it closes by itself and the tapped action continues; closing it by hand
  * (× / the dim background / Escape) drops the waiting action.

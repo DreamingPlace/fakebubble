@@ -5,17 +5,16 @@ export type AdminRoute = { page: AdminPage; id: string | null };
 const WITH_ID: readonly AdminPage[] = ['characters', 'cocreation'];
 
 /**
- * Old deep links keep working: a page that earlier consoles knew by another name (or that moved, Part 24b-1) resolves to its
- * place today. `#/grants` (玩家授权) became 邀请与额度; `#/ops` and `#/metrics` (运营数据) became 系统状态 → 技术指标; `#/home` is 总览. The address bar is rewritten to the new place when the route is followed.
+ * Deep links resolve to their current location: `#/grants` (玩家授权) opens 邀请与额度; `#/ops` and `#/metrics` (运营数据) open 系统状态 → 技术指标; `#/home` is 总览. The address bar is rewritten to the new place when the route is followed.
  */
 export const LEGACY_ROUTES: Readonly<Record<string, AdminPage>> = {
   grants: 'invites',
   ops: 'system',
   metrics: 'system',
   home: 'overview',
-  // Part 24b-6: 玩家统计 is part of 总览; the old address arrives there.
+  // 玩家统计 is part of 总览; the old address arrives there.
   stats: 'overview',
-  // Part 24b-2: 预演测试 is part of 角色工作台; #/preview/jojo opens jojo there.
+  // 预演测试 is part of 角色工作台; #/preview/jojo opens jojo there.
   preview: 'characters',
 };
 

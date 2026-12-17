@@ -31,13 +31,13 @@ export const presentationFields = (profile: CharacterProfile): Field[] => {
     ['网页展示名', p.displayName],
     ['公开简介', plain(p.publicDescription)],
     ['主色', plain(p.color)],
-    // Part 24k-2: line by line, each with its percent.
+    // Line by line, each with its percent.
     ...upgradeWelcomes(p).flatMap((line, i, all): Field[] => [
       [
         all.length === 1 ? '欢迎词' : `欢迎词 ${i + 1}`,
         all.length === 1 ? line.text : `${line.text}（${line.weight}%）`,
       ],
-      // Part 37a-2: the 情境 note, when the line has one.
+      // The 情境 note, when the line has one.
       ...(line.context ? ([[all.length === 1 ? '情境' : `情境 ${i + 1}`, line.context]] as Field[]) : []),
     ]),
     [
@@ -88,7 +88,7 @@ export const readableGroups = (
   ['完整模板', live ? fieldsText(templateFields(live)) : undefined, fieldsText(templateFields(version))],
 ];
 
-/** Part 24b-7: no id string in an admin view: keys that carry ids (id, xxxId, xxxIds) and uuid-looking values are left out. */
+/** No id string in an admin view: keys that carry ids (id, xxxId, xxxIds) and uuid-looking values are left out. */
 const ID_VALUE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function withoutIds(value: unknown): unknown {
   if (Array.isArray(value)) return value.filter((v) => !(typeof v === 'string' && ID_VALUE.test(v))).map(withoutIds);

@@ -1,7 +1,7 @@
 import { h } from '../../cocreation/h.ts';
 
 /**
- * The title row every console page starts with (Part 24b-3, V3 in 24b-6): the page's name on the left; on the right ONE status line
+ * The title row every console page starts with: the page's name on the left; on the right ONE status line
  * (parts separated by thin rules) and the page's single solid primary button. It has one height in CSS (56 px), so the content
  * below starts on the same line on every page.
  */

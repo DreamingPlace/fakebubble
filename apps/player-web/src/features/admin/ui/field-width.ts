@@ -1,6 +1,6 @@
 /**
- * Part 24b-7c: a single-line field is as wide as what it holds. Its width class comes from its REAL limit (the field table of
- * Part 24b-7b: the input's own maxlength), never from the space around it:
+ * a single-line field is as wide as what it holds. Its width class comes from its REAL limit (the field table of
+ * the input's own maxlength), never from the space around it:
  *   xs  a number or a percentage (语速, weights, points)      ≤ 8 characters
  *   s   a code, an id, a hex colour                           ≤ 16
  *   m   a name or a short note                                ≤ 40

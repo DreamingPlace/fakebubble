@@ -4,7 +4,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { checkAssignments, discover, execute, jobsFrom, schedule } from '../../../../scripts/run-web-tests.ts';
+import {
+  checkAssignments,
+  discover,
+  execute,
+  jobsFrom,
+  onlyZombies,
+  schedule,
+} from '../../../../scripts/run-web-tests.ts';
 
 function tree(t: TestContext) {
   const cwd = mkdtempSync(join(tmpdir(), 'test scheduling '));
@@ -17,6 +24,16 @@ function tree(t: TestContext) {
   }
   return { cwd, add };
 }
+
+test('only confirmed zombie-only groups drain; a live member still blocks', () => {
+  const zombie = '42 (build ) worker) Z 1 40 40 0';
+  const other = '50 (node) R 40 50 40 0';
+  assert.equal(onlyZombies(40, [other, zombie], 'linux'), true);
+  assert.equal(onlyZombies(40, [zombie, '43 (workerd) S 1 40 40 0'], 'linux'), false);
+  assert.equal(onlyZombies(40, [other], 'linux'), false);
+  assert.equal(onlyZombies(40, ['  40 Z+', '  50 Ss'], 'darwin'), true);
+  assert.equal(onlyZombies(40, ['  40 Z', '  40 R+'], 'darwin'), false);
+});
 
 test('the default and explicit one preserve a single serial run; concurrency is a strict opt-in', async () => {
   const files = ['tests/web/unit/a.test.ts', 'tests/web/load/b.test.ts'];

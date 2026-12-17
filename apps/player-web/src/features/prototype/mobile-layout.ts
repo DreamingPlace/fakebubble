@@ -25,7 +25,7 @@ export function followChatViewport(page: HTMLElement) {
 }
 
 /**
- * The width of the front 小卡 (Part 25b): a phone stacks the cards like the desktop does - the front card with the neighbours
+ * The width of the front 小卡: a phone stacks the cards like the desktop does - the front card with the neighbours
  * peeking out on both sides - so the card is narrower than the screen by the width of the peek, on every size.
  */
 export function stackCardWidth(viewportWidth: number) {
@@ -33,7 +33,7 @@ export function stackCardWidth(viewportWidth: number) {
 }
 
 /**
- * Part 25c: the stack is laid out from the width alone (--card-w, --orbit-x). A resize that keeps the width - the phone's toolbar
+ * the stack is laid out from the width alone (--card-w, --orbit-x). A resize that keeps the width - the phone's toolbar
  * sliding in and out - changes nothing it is laid out from, so it must not re-lay the stack out under a running card transition.
  */
 export function widthChanged(laidOutWidth: number, width: number): boolean {

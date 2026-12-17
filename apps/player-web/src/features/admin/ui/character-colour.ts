@@ -1,5 +1,5 @@
 /**
- * One colour per character, the same on every console page (Part 24b-4, 24b-6).
+ * One colour per character, the same on every console page.
  *
  * The source of truth is the character's 主色 (presentation.color), which the admin character list returns for every character, so no
  * page waits for a role to be opened. A character without one gets the first palette colour that no 主色 and no other colour-less

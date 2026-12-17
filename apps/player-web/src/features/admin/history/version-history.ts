@@ -14,10 +14,10 @@ import { diffSideBySide, type Piece } from '../preview/diff.ts';
 import { presentationFields, readableGroups, templateFields } from './readable.ts';
 
 /**
- * 版本历史 (Part 24f): the published versions of one character, a read-only snapshot of each with its difference from the live
+ * 版本历史: the published versions of one character, a read-only snapshot of each with its difference from the live
  * version, and (owner only) 恢复此版本. It is a module of its own on the shared admin components, so the console can be restyled
  * without touching its logic: the host only hands in the client, who is looking, and what to do after a restore.
- * Part 24b-6b: the list is the console's shared one (history-list.ts): the latest 5, a row opens its snapshot BELOW it, and 恢复此版本
+ * the list is the console's shared one (history-list.ts): the latest 5, a row opens its snapshot BELOW it, and 恢复此版本
  * asks in the same row. There is no drawer and no dialog any more.
  */
 export type HistoryHost = {

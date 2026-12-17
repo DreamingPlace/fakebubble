@@ -1,5 +1,5 @@
 /**
- * Part 19 (CHAT_REVIEW_ENABLED): a one-time banner at the top of every chat telling the player that, while testing, an
+ * CHAT_REVIEW_ENABLED: a one-time banner at the top of every chat telling the player that, while testing, an
  * administrator may read whole chats under an anonymous code. It shows until the player closes it with ×; the close is
  * remembered per principal on the server. It is plain page furniture: it never disables, delays or reorders sending.
  */

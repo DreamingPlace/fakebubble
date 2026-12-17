@@ -13,7 +13,7 @@ import { diffGrid } from './version-history.ts';
 import { readableGroups } from './readable.ts';
 
 /**
- * 草稿记录 (Part 24b-7): the saved revisions of the current draft, newest first (up to 20), each with the mark of the administrator who
+ * 草稿记录: the saved revisions of the current draft, newest first (up to 20), each with the mark of the administrator who
  * saved it, and which administrator last changed each group against live. The list is the console's shared one (history-list.ts): a
  * row opens its difference from the revision before it BELOW it, and 恢复到这一稿 asks in the same row. Reading is `characters.read`;
  * restoring is the existing guarded draft save (the caller's), never a publish.

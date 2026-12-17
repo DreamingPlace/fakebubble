@@ -1,5 +1,5 @@
 /**
- * Part 59: the admin pages stay where they are. Every scroller of the console (the content column, the co-creation list, a table,
+ * the admin pages stay where they are. Every scroller of the console (the content column, the co-creation list, a table,
  * a long editor) is a plain overflow box whose contents are replaced when something happens (a save, an adoption, a filter, a toggle:
  * `replaceChildren`, a repaint). While the contents are gone the box is shorter than its scroll position, so the BROWSER clamps the
  * position to 0, and it stays there when the new contents arrive: the page "jumps to the top" on any click.

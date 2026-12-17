@@ -1,5 +1,5 @@
 /**
- * Part 57: 导出. One file of an export, built by the business object under the page's own permission and audited there. Nothing is
+ * 导出. One file of an export, built by the business object under the page's own permission and audited there. Nothing is
  * stored on the server; a table over 50,000 rows comes as several parts (`parts`), one file each.
  */
 export const EXPORT_KINDS = [

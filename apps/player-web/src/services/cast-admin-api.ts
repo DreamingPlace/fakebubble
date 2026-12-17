@@ -26,7 +26,7 @@ import type {
 export type MemeUploadPayload = { kind: 'text'; text: string } | { kind: 'xlsx'; base64: string };
 import { InviteLocalApiError } from './invite-local-api.ts';
 
-/** Client for 关系与故事 (the Part 24a cast API). Requests go through the admin session; the server checks every permission. */
+/** Client for 关系与故事 (the cast API). Requests go through the admin session; the server checks every permission. */
 export type CastCounts = { characters: number; people: number; groups: number; stories: number; memes: number };
 export type CastDraftResult = {
   revision: number;
@@ -72,7 +72,7 @@ export type CastCompilePreviewResult = {
   view: CastRequestContext['view'];
   knowledge: CastKnowledgeRow[];
   dropOrder: readonly string[];
-  /** Part 65: what the cap left out of this view (counts); all zero while the view fits. */
+  /** What the cap left out of this view (counts); all zero while the view fits. */
   dropped?: { memes: number; heardStories: number; groupStories: number; livedStories: number; relationTexts: number };
 };
 /** What importing a cast file would do (nothing is saved); `created` lists the characters that would be made. */
@@ -91,11 +91,11 @@ export type CastImportResult = {
   counts: CastCounts;
   created: number;
   unchanged: boolean;
-  /** Part 24b-8: how the file went in (a merge or a whole replacement). */
+  /** How the file went in (a merge or a whole replacement). */
   mode: CastImportMode | null;
 };
 /**
- * Part 24b-8: what importing a file would do (a dry run; nothing is saved). `mode` is 合并 (the file names a draft revision the
+ * what importing a file would do (a dry run; nothing is saved). `mode` is 合并 (the file names a draft revision the
  * history still has) or 整份替换, and `reason` says why. Names in the rows and the conflicts, never ids; `conflicts[].key` is the stable
  * name of a conflict that the import's `resolutions` use.
  */
@@ -187,19 +187,19 @@ export class CastAdminClient {
       validation: validation(r.validation),
     };
   }
-  /** Part 37c-1: 网络梗, the shipped dictionary filtered and paged (cast.read). */
+  /** 网络梗, the shipped dictionary filtered and paged (cast.read). */
   async memesList(input: MemeListInput): Promise<MemeListView> {
     const r = object(await this.send('memes-list', { ...input }));
     if (!Array.isArray(r.entries) || !Array.isArray(r.years) || !Array.isArray(r.tags)) throw invalid();
     for (const key of ['matching', 'page', 'pages', 'total', 'on']) int(r[key]);
     return r as unknown as MemeListView;
   }
-  /** Part 37c-1: switch entries on or off (cast.edit); `requestId` is fixed by the caller so a lost answer retries as the same request. */
+  /** Switch entries on or off (cast.edit); `requestId` is fixed by the caller so a lost answer retries as the same request. */
   async memesSet(requestId: string, keys: readonly string[], enabled: boolean): Promise<{ changed: number }> {
     const r = object(await this.send('memes-set', { requestId, keys: [...keys], enabled }));
     return { changed: int(r.changed) };
   }
-  // ---- Part 37c-1b: the editable library and the 待审 queue. Every write carries the caller's request id (idempotent). ----
+  // ---- the editable library and the 待审 queue. Every write carries the caller's request id (idempotent). ----
   async memesQueue(): Promise<MemeQueueView> {
     const r = object(await this.send('memes-queue', {}));
     if (!Array.isArray(r.items)) throw invalid();
@@ -261,7 +261,7 @@ export class CastAdminClient {
       latest: r.latest === null ? null : int(r.latest),
     };
   }
-  /** Part 24b-7: one stored version's document, exactly as stored (read-only). */
+  /** One stored version's document, exactly as stored (read-only). */
   async version(version: number): Promise<{ version: number; digest: string; doc: CastDoc }> {
     const r = object(await this.send('version', { version }));
     return { version: int(r.version), digest: String(r.digest), doc: object(r.doc) as unknown as CastDoc };
@@ -320,7 +320,7 @@ export class CastAdminClient {
       views: r.views as CastFileViewReport[],
     };
   }
-  /** Part 24b-8: the merge preview, read-only. `resolutions` (conflict key → side) shows the result of the choices made so far. */
+  /** The merge preview, read-only. `resolutions` (conflict key → side) shows the result of the choices made so far. */
   async mergePreview(file: unknown, resolutions: Record<string, CastChoice> = {}): Promise<CastMergePreview> {
     const r = object(
       await this.send('merge-preview', Object.keys(resolutions).length ? { file, resolutions } : { file }),
@@ -374,7 +374,7 @@ export class CastAdminClient {
       mode: r.mode === 'merge' || r.mode === 'replace' ? r.mode : null,
     };
   }
-  /** Part 24b-8: 草稿记录, the newest revisions of the draft (cast.read). */
+  /** 草稿记录, the newest revisions of the draft (cast.read). */
   async history(): Promise<CastDraftHistory> {
     const r = object(await this.send('history', {}));
     if (!Array.isArray(r.revisions)) throw invalid();

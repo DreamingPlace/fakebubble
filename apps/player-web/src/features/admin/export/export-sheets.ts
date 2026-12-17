@@ -1,5 +1,5 @@
 /**
- * Part 57: the tables each export carries, in the order the server writes them (a CSV carries one of them; a workbook, all). The server
+ * the tables each export carries, in the order the server writes them (a CSV carries one of them; a workbook, all). The server
  * always writes every one of these, empty when the data is not there yet, so a table's place never moves.
  */
 export const STATS_SHEETS = ['每日统计', '按角色', '按模型', '每小时', '每日消耗', '消耗明细', '按玩家类型'] as const;

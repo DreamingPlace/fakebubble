@@ -76,7 +76,7 @@ function issueBox(doc: CastDoc, issues: readonly CastIssue[]) {
   );
 }
 /**
- * 关系与故事 (Part 24b-2) on the 24a cast API. One working copy of the draft is edited in place; 保存草稿 sends all of it with the
+ * 关系与故事 on the cast API. One working copy of the draft is edited in place; 保存草稿 sends all of it with the
  * revision it was read at (compare-and-swap). When someone else saved first, the newer draft is read aside and shown as a
  * conflict while everything typed stays in its fields until the administrator picks one side. Publishing and rolling back need
  * cast.publish, editing needs cast.edit; a control the administrator may not use is not drawn at all.
@@ -113,13 +113,13 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     /** The workbench roster (角色工作台): the fixed grid, with each display name. */
     roster: [] as string[],
     rosterNames: new Map<string, string>(),
-    /** Part 59: the characters that are not live (not launched yet, or delisted), and whether they are shown. */
+    /** The characters that are not live (not launched yet, or delisted), and whether they are shown. */
     offline: new Set<string>(),
     showOffline: false,
   };
   let disposed = false;
   const gone = () => disposed || host.disposed();
-  // Part 59: the unsaved working copy is kept in this browser (with the draft it started from, for a field-by-field restore).
+  // The unsaved working copy is kept in this browser (with the draft it started from, for a field-by-field restore).
   const castKeeper = () =>
     editKeeper<{ doc: CastDoc; base: CastDoc }>({ page: 'cast', character: 'doc', revision: state.revision });
   const keepNow = () => {
@@ -144,11 +144,11 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     stories: h('section', { class: 'cs-card cs-story-card cs-open', hidden: true }),
     groups: h('section', { class: 'cs-card cs-groups-card' }),
     world: h('section', { class: 'cs-card cs-world-card' }),
-    // Part 24b-8: 草稿记录, a fold at the foot of the page (read when it is opened, and again after every change while open).
+    // 草稿记录, a fold at the foot of the page (read when it is opened, and again after every change while open).
     history: h('details', { class: 'cs-card cs-history-card', attrs: { 'aria-label': '草稿记录' } }),
   };
   const side = h('div', { class: 'cs-side' }, frame.pair, frame.sees);
-  // Part 59: ONE compact 「版本」 control in the title row. It opens a popover (over the page, never in its flow) holding the draft
+  // ONE compact 「版本」 control in the title row. It opens a popover (over the page, never in its flow) holding the draft
   // number, the version list with 恢复 and the file actions: no bar about versions ever sits above the content.
   const versionsButton = h('button', {
     class: 'cs-versions-btn cs-quiet',
@@ -239,7 +239,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     const doc = state.doc;
     const own = doc ? doc.characters.map((c) => c.characterId) : [];
     const all = [...new Set([...state.roster, ...own])];
-    // Part 59: offline characters are hidden from the grid and every picker by default; their data stays in the document untouched
+    // Offline characters are hidden from the grid and every picker by default; their data stays in the document untouched
     // (the document is never filtered, so a save sends them back exactly as they were). The one being looked at is never hidden.
     return state.showOffline
       ? all
@@ -287,7 +287,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
   const stories = storyPanel(frame.stories, ctx, view);
   const groups = groupsPanel(frame.groups, ctx, view);
   const world = worldPanel(frame.world, ctx, view);
-  // Part 24b-8: 导入文件 (a three-way merge) is an inline panel under the title row, and 草稿记录 a fold at the foot of the page.
+  // 导入文件 (a three-way merge) is an inline panel under the title row, and 草稿记录 a fold at the foot of the page.
   const importer = castImportPanel(frame.importer, {
     api: () => host.api,
     canEdit,
@@ -461,7 +461,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     problem: null,
   });
   /**
-   * The detail under a row (Part 24b-7): the stored document of that version, read when the row opens, in words (names, never ids),
+   * The detail under a row: the stored document of that version, read when the row opens, in words (names, never ids),
    * with what differs from the live version marked 新增 / 删除 / 改动. The counts are only the summary line of the row.
    */
   const docs = new Map<number, Promise<CastDoc>>();
@@ -686,7 +686,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     try {
       const roster = await host.characters.list();
       if (gone()) return;
-      // Part 39: the grid follows the console's order (首页顺序), not this administrator's sidebar order.
+      // The grid follows the console's order (首页顺序), not this administrator's sidebar order.
       const order = await (host.characters as { homeOrder?: () => Promise<string[]> }).homeOrder?.().catch(() => []);
       state.roster = consoleOrder(roster.characters, order ?? []).map((c) => c.characterId);
       state.rosterNames = new Map(roster.characters.map((c) => [c.characterId, c.displayName]));
@@ -717,13 +717,13 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     void refreshSees();
     if (frame.history.open) void readHistory();
   }
-  /** Part 59: 「恢复未保存的修改」 - a working copy kept in this browser (a reload, a logout, a failed save) is offered once. */
+  /** 「恢复未保存的修改」 - a working copy kept in this browser (a reload, a logout, a failed save) is offered once. */
   function offerRestore() {
     restoreNode = null;
     frame.notice.querySelector('.wb-restore')?.remove();
     const kept = castKeeper().find();
     if (!kept || !state.doc || !state.base || !canEdit()) return;
-    // The same draft: the copy as it was. A draft that moved on: the owner's own changes laid over it, field by field (Part 55).
+    // The same draft: the copy as it was. A draft that moved on: the owner's own changes laid over it, field by field.
     const merged =
       kept.revision === state.revision
         ? ({ ok: true, doc: kept.value.doc } as const)
@@ -810,7 +810,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     return state.pending.requestId;
   };
   /**
-   * Part 55: the draft on the server moved on (an adoption added a story, another administrator saved). The page's edit is merged into
+   * the draft on the server moved on (an adoption added a story, another administrator saved). The page's edit is merged into
    * it, field by field, when no field was changed on both sides: the working copy becomes the merge (still unsaved), its base the
    * newer draft. Only a field changed on both sides is a conflict, and the notice names it. Returns whether it merged.
    */
@@ -853,7 +853,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
             host.status('有些内容不符合要求，没有保存。');
             return;
           }
-          // Part 59: not a failed save but an interruption: the edits stay and are kept in this browser; saved again after re-auth.
+          // Not a failed save but an interruption: the edits stay and are kept in this browser; saved again after re-auth.
           if (isInterrupted(error)) {
             keepNow();
             writer.flush();
@@ -926,7 +926,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     });
   }
   /**
-   * 恢复到这一稿 (Part 24b-8): the revision becomes the NEXT draft revision (compare-and-swap against the one this page read);
+   * 恢复到这一稿: the revision becomes the NEXT draft revision (compare-and-swap against the one this page read);
    * it never publishes. Unsaved edits on the page wait: the draft the restore replaces is the saved one.
    */
   async function restoreRevision(revision: number) {

@@ -7,7 +7,7 @@ import { dragOrder } from './ui/drag-order.ts';
 import { dragHandle, liveRegion, movedSentence, removeButton } from './ui/item-controls.ts';
 
 /**
- * Part 24b-6: structured editors over the EXISTING authorCanon.settings keys (no schema change).
+ * structured editors over the EXISTING authorCanon.settings keys (no schema change).
  *   说话方式 = speechStyle, dialogueStyle (one text or a list of short items) and dialogueExamples ({situation, player, reply[]}),
  *   经历     = background (a list of text or {title, text}),
  *   其余设定 = a JSON editor of every other key.
@@ -323,7 +323,7 @@ function past(original: JsonValue | undefined, onEdit: () => void): Piece {
           },
     );
   let rows = toRows();
-  // Part 24b-6b: a card the administrator has not written in yet (the one shown for a character with none, or one added with
+  // a card the administrator has not written in yet (the one shown for a character with none, or one added with
   // "+ 经历") is not part of the data until it has text: an empty untouched card is never saved. Kept out of the rows themselves,
   // so a card that came in with the data is compared and re-emitted exactly as before.
   const blank = new WeakSet<Past>();
@@ -412,7 +412,7 @@ function past(original: JsonValue | undefined, onEdit: () => void): Piece {
 }
 
 /**
- * Part 24b-7b round 2, 其余设定 · 个人资料 (profileFacts): label → value rows, in the order they came: the label a short single-line
+ * 其余设定 · 个人资料 (profileFacts): label → value rows, in the order they came: the label a short single-line
  * input, the value a one-sentence growing box; add / remove / reorder with the shared row controls. The 24j labels (性别, 身高, 学校-年级,
  * 家庭成员 …) are kept as written. A label can only be used once (an object has one value per key): a repeat is refused when the form is read.
  */

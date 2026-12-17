@@ -1,4 +1,4 @@
-/** Part 31: the owner's operations: the home arc order, deleting test records, and closed accounts' chats. */
+/** The owner's operations: the home arc order, deleting test records, and closed accounts' chats. */
 export type ArcCharacter = { characterId: string; name: string; color: string | null; position: number };
 export type ClosedAccounts = { policy: 'retention' | 'immediate'; rows: { playerNumber: string; closedOn: string }[] };
 export type DeleteTarget = { characterId: string; code: string; archived: boolean };

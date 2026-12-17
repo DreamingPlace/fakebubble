@@ -1,5 +1,5 @@
 /**
- * Part 21b (PLAYER_MODEL_CHOICE_ENABLED): the model picker. A self-contained module: the page reaches it through three small
+ * PLAYER_MODEL_CHOICE_ENABLED: the model picker. A self-contained module: the page reaches it through three small
  * hooks (a menu entry, the footer line, the "answered by the backup model" note). It only exists for a signed-up player with
  * a points account; guests never see it. Prices and names come from the one table in packages/contracts/player-models.ts.
  */
@@ -15,7 +15,7 @@ import { openByokSheet, type ByokApi } from '../account/byok-sheet.ts';
 import { h } from '../cocreation/h.ts';
 
 export const modelCopy = {
-  /** Part 24c: the sheet's title when opened, with the pink brain after it. */
+  /** The sheet's title when opened, with the pink brain after it. */
   title: '当前大脑',
   brain: '脑子',
   /** The entry of the chat's ⋯ menu. */
@@ -25,7 +25,7 @@ export const modelCopy = {
       ? `${PLAYER_MODELS[info.selected].label} · ${modelCopy.perMessage(pointsOf(info, info.selected))}`
       : PLAYER_MODELS[info.selected].label,
   perMessage: (points: number) => `约 ${points} 点/条`,
-  /** Part 25a: a row of the sheet: the price without the "约". */
+  /** a row of the sheet: the price without the "约". */
   price: (points: number) => `${points} 点/条`,
   voice: (points: number) => `语音 +${points}`,
   current: '当前',
@@ -134,7 +134,7 @@ export function openModelPicker(options: ModelPickerOptions) {
   });
   /** The confirm box under the rows (the rows stay, the picked one lifts). Empty while nothing is picked. */
   const confirmBox = h('div', { class: 'mp-confirm-box' });
-  // The sheet is a panel that slides up over a dim that fades in; tapping the dim closes it (Part 25a).
+  // The sheet is a panel that slides up over a dim that fades in; tapping the dim closes it.
   const sheet = h(
     'div',
     {
@@ -171,7 +171,7 @@ export function openModelPicker(options: ModelPickerOptions) {
   };
   function onKey(event: Event) {
     if ((event as KeyboardEvent).key === 'Escape') {
-      // Escape closes the sheet, not the chat behind it (Part 25b).
+      // Escape closes the sheet, not the chat behind it.
       event.stopPropagation?.();
       close();
     }

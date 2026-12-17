@@ -177,7 +177,7 @@ export function castGrid(host: HTMLElement, ctx: CastCtx, state: GridState, tool
         h('span', { class: 'cs-legend-item' }, h('i', { class: 'cs-legend-dot' }), '有故事'),
         h('span', { class: 'cs-legend-item' }, h('i', { class: 'cs-legend-amber' }), '未保存'),
         h('span', { class: 'cs-legend-item' }, h('i', { class: 'cs-legend-unset' }), '未设置'),
-        // Part 24m: what a star means (the stars are the admin's alone).
+        // What a star means (the stars are the admin's alone).
         h('span', { class: 'cs-legend-item cs-legend-stars' }, '2 星 普通 · 更低 不喜欢 · 更高 喜欢'),
       ),
     );
@@ -392,7 +392,7 @@ export function pairPanel(host: HTMLElement, ctx: CastCtx, state: GridState) {
       );
       host.append(line);
     }
-    // Part 59: 关系注解 - one note about the pair (how fans see the two). It goes to the cast view of BOTH characters.
+    // 关系注解 - one note about the pair (how fans see the two). It goes to the cast view of BOTH characters.
     const baseNote = pairNoteOf(ctx.base(), a, b)?.text ?? '';
     // A growing box (rule T); what it is for is the heading's tip, and the placeholder is an example.
     const note = growBox(

@@ -1,5 +1,5 @@
 /**
- * Hover help (Part 24b-4): one light bubble (white card, hairline, soft shadow, #2B2833 text) shown to the LOWER RIGHT of the
+ * Hover help: one light bubble (white card, hairline, soft shadow, #2B2833 text) shown to the LOWER RIGHT of the
  * pointer (or of the anchor for keyboard focus), never a black box and never on top of the item it explains. The bubble is
  * an ordinary child of the anchor (role=tooltip, wired with aria-describedby by the caller) and is placed with two custom
  * properties, so the CSP's no-inline-style rule holds.
@@ -13,7 +13,7 @@ export function bindTip(
   tip: HTMLElement,
   focusTarget: HTMLElement = anchor,
   /**
-   * Part 27: `viewport` for an anchor inside a scrolling box (a table that scrolls sideways clips an absolutely placed bubble at its
+   * `viewport` for an anchor inside a scrolling box (a table that scrolls sideways clips an absolutely placed bubble at its
    * own edge). The bubble is then fixed to the viewport, to the lower right of the pointer, shifted left when it would leave the
    * right edge and flipped above the pointer when it would leave the bottom - so it is always whole.
    */

@@ -1,8 +1,8 @@
 /**
- * Part 45: the share sheet of one of a character's voice messages (design board approved by the owner, night mode).
+ * the share sheet of one of a character's voice messages (design board approved by the owner, night mode).
  *
- * The entry is 分享为卡片 in the long-press menu of a character's voice message that has audio (Part 36 removed the 分享 icon that sat
- * beside the bubble). It opens, on a phone, a sheet from the bottom, and on a wider screen a small card beside the icon. It shows the character's small card (avatar,
+ * The entry is 分享为卡片 in the long-press menu of a character's voice message that has audio.
+ * It opens, on a phone, a sheet from the bottom, and on a wider screen a small card beside the icon. It shows the character's small card (avatar,
  * name, number, length), the link, 复制链接 and, where the browser has a share sheet, 分享. There is no explanatory text.
  *
  * The sheet is an overlay on the page: it never touches the audio, so a voice message that is playing keeps playing while the sheet
@@ -137,7 +137,7 @@ export function openShareSheet(anchor: HTMLElement, target: ShareTarget, options
   }
   anchor.dataset.on = 'true';
   let closed = false;
-  // Part 46: the sheet is a history layer: the system back closes it (the chat under it stays), and closing it here takes its entry off
+  // The sheet is a history layer: the system back closes it (the chat under it stays), and closing it here takes its entry off
   let releaseLayer: (() => void) | null = pushBackLayer(() => close());
   let url = '';
   let copiedTimer = 0;

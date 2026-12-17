@@ -13,7 +13,7 @@ export type ConfirmInPlace = (options: InlineConfirmOptions, host: HTMLElement) 
 const open = new WeakMap<HTMLElement, () => void>();
 
 /**
- * Part 24b-6: a confirmation that opens IN PLACE (no dialog). The bar grows into `host` (240 ms), says what will happen and has 取消
+ * a confirmation that opens IN PLACE (no dialog). The bar grows into `host` (240 ms), says what will happen and has 取消
  * and one confirm button; it resolves true only for the confirm button. Asking again in the same host closes the older bar as a no.
  * Escape inside the bar is a no. Focus starts on 取消.
  */

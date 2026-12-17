@@ -1,5 +1,5 @@
 /**
- * Part 39 / 39b / 47: co-creation about the shared world, opened FROM one character (A, the anchor). Part 47: the LAST card of the deck IS
+ * co-creation about the shared world, opened FROM one character (A, the anchor). The LAST card of the deck IS
  * the first step, shown directly: 「A和[X]之间有什么故事？」. A is fixed text and can never be changed; X (a random OTHER character when the
  * deck is built; the order of the catalog plays no part) is a tappable slot that opens the list of every other character, and 🎲 right
  * beside it picks another at random. ＋ below adds more people INTO the sentence (「A、B和C之间…」), each removable while two remain, up to
@@ -36,7 +36,7 @@ export const relationCopy = {
   send: '发送',
   sending: '正在发送…',
   vs: '对',
-  /** What each step asks, in the player's words (Part 39b). */
+  /** What each step asks, in the player's words. */
   sentenceEnd: '之间有什么故事？',
   rateTitle: '他们彼此怎么看？',
   rateHint: (low: string, high: string) => `0 星是「${low}」，5 星是「${high}」，点星星打分。`,
@@ -95,7 +95,7 @@ export type RelationFlowOptions = {
   send: (input: RelationSend) => Promise<{ earned?: number }>;
   /** Every live character in the console order of the home page (首页顺序). */
   everyone: readonly RelationPerson[];
-  /** The character the sheet was opened from (Part 39b): always a member of the relation. */
+  /** The character the sheet was opened from: always a member of the relation. */
   anchor: string;
   random: () => number;
   newRequestId: () => string;
@@ -116,7 +116,7 @@ export function relationFlow(options: RelationFlowOptions) {
   if (draft.anchor !== options.anchor) draft = fresh(options.anchor);
   draft.members = ordered(draft.members.filter((id) => people.has(id)));
   if (draft.members.length > 0 && !draft.members.includes(options.anchor)) draft = fresh(options.anchor);
-  // Part 47: the card is shown directly, so it always starts with a partner: a random OTHER character (the draft of an earlier opening of
+  // The card is shown directly, so it always starts with a partner: a random OTHER character (the draft of an earlier opening of
   // this sheet is kept as it was). The screen is closed when the flow is built, so the step starts at the card.
   draft.step = 'choose';
   if (draft.members.length < RELATION_MIN_MEMBERS) {
@@ -143,7 +143,7 @@ export function relationFlow(options: RelationFlowOptions) {
     pair() && draft.stars.has(key(options.anchor, partner())) && draft.stars.has(key(partner(), options.anchor));
   const reasonOk = () => draft.reason.trim() !== '' && length(draft.reason) <= RELATION_REASON_MAX;
 
-  // ---- the last card of the deck: the first step, shown directly (Part 47) ----------------------------------------------------
+  // ---- the last card of the deck: the first step, shown directly ----------------------------------------------------
   const sentence = h('p', { class: 'cc-prompt is-shown cc-rel-sentence' });
   const pickList = h('ul', {
     class: 'cc-rel-list',

@@ -9,7 +9,7 @@ import { h } from '../cocreation/h.ts';
 import { fitBox, growBox } from './ui/grow-box.ts';
 
 /**
- * Part 24b-6b: the right side of 共创收件箱. It shows the CURRENT draft text of the target field as ONE editable box, and 加入草稿
+ * the right side of 共创收件箱. It shows the CURRENT draft text of the target field as ONE editable box, and 加入草稿
  * inserts the player's note INTO that text: at the caret (or, when the administrator never clicked in the box, at the end on its own
  * line). The inserted passage is highlighted for a moment and stays ordinary text: it can be moved, cut or rewritten before 保存草稿.
  * A list-shaped field (示例对话, and the lists of short items) is a column of cards; the note goes into the card that holds the caret,
@@ -39,7 +39,7 @@ const isExamples = (value: unknown): value is Example[] =>
 
 const TEXT_ONLY = new Set<AdoptField>(['persona']);
 const LISTS = new Set<AdoptField>(['interests', 'boundaries', 'personalityLayers', 'fictionalPeople']);
-/** `part` names the one part of 一天的安排 a `dailyLife` box shows (Part 47). */
+/** `part` names the one part of 一天的安排 a `dailyLife` box shows. */
 const raw = (template: Template | null, field: AdoptTarget, part?: DayPart): unknown => {
   if (field === 'dailyLife') {
     const record = template?.authorCanon?.settings?.[DAILY_LIFE_KEY];

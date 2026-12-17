@@ -2,7 +2,7 @@ import { h } from '../../cocreation/h.ts';
 import { hoverValue } from './hover-value.ts';
 
 /**
- * Part 24b-7d: prices in the units people think in. DISPLAY ONLY: the stored value (micro-dollars per unit) is never changed and is
+ * prices in the units people think in. DISPLAY ONLY: the stored value (micro-dollars per unit) is never changed and is
  * always the hover. 1 micro-dollar per token is exactly $1 per million tokens, so the number does not change, only the words.
  */
 const UNIT_WORDS: Record<string, string> = { token: '百万令牌', byte: '百万字节', call: '次' };

@@ -59,7 +59,7 @@ const ERRORS: Record<string, string> = {
   PREVIEW_INTERRUPTED: '被中断',
   DRAFT_CONFLICT: '草稿在预演期间已变化，未发送',
 };
-/** Part 24b-7d: the sentence only. The code is never in the text; `errorNode` (ui/error-line.ts) puts it on hover and behind 复制代码. */
+/** The sentence only. The code is never in the text; `errorNode` (ui/error-line.ts) puts it on hover and behind 复制代码. */
 export const errorText = (code: string | null) => (code ? (ERRORS[code] ?? sentenceOf(code, '失败')) : '');
 /**
  * The zone a simulated time is read in is always the character's own schedule zone. A UTC+8 zone (every character

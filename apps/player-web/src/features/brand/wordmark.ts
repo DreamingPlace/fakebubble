@@ -1,5 +1,5 @@
 /**
- * The Burbur bubble hand (Part 25a): the wordmark and the Latin names on the 小卡 are drawn as lines, so the page needs no font
+ * The Burbur bubble hand: the wordmark and the Latin names on the 小卡 are drawn as lines, so the page needs no font
  * file and no image. This is a port of the glyph table and the path builder in design/burbur-v2/Hand.dc.html; the numbers are the
  * design's. Output is a plain inline SVG string with presentation attributes only (the CSP forbids style attributes), coloured
  * by `currentColor`, so a stylesheet decides the colour.
