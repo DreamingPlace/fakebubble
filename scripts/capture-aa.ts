@@ -1,6 +1,6 @@
 import './player-build-guard.ts';
 import { createRequire } from 'node:module';
-import { inflateSync } from 'node:zlib';
+import { gzipSync, gunzipSync, inflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { NOW, startConsoleFixture } from './console-fixture-24b6.ts';
@@ -13,9 +13,10 @@ import { NOW, startConsoleFixture } from './console-fixture-24b6.ts';
  * asks for reduced motion, and a constructed stylesheet (not a <style> element, so the page CSP allows it)
  * sets animation and transition to none. The product stylesheet is not modified.
  *
- * usage: node scripts/capture-aa.ts [--runs 3] [--browsers chromium,webkit] [--out work/capture-aa] [--before dir]
+ * usage: node scripts/capture-aa.ts [--runs 3] [--browsers chromium,webkit] [--out work/capture-aa] [--before dir] [--styles]
  * With --before, serve the original built player.css and admin.css from that directory for the control runs,
  * then compare a final run on the current build in the same fixture (random member IDs break ties in list order).
+ * --styles also compares lossless computed-style JSON in DOM order, stored compressed next to each PNG.
  * Run `pnpm web:player:build` first. Screenshots stay in the output directory and are not part of the app.
  */
 
@@ -64,6 +65,7 @@ const readArg = (name: string, fallback: string) => {
 const runs = Number(readArg('--runs', '3'));
 const browsers = readArg('--browsers', 'chromium,webkit').split(',') as BrowserName[];
 const before = readArg('--before', '');
+const compareStyles = args.includes('--styles');
 const outRoot = resolve(readArg('--out', 'work/capture-aa'));
 
 const isPlayer = (surface: Surface): surface is keyof typeof PLAYER => Object.hasOwn(PLAYER, surface);
@@ -360,6 +362,22 @@ function pixelsDifferent(left: Buffer, right: Buffer) {
   return { pixels, detail: '' };
 }
 
+// Share identical style records to avoid sending hundreds of repeated property names per node over Playwright.
+async function computedStyles(page: any): Promise<Buffer> {
+  const json = await page.evaluate(() => {
+    const styles = new Map<string, number>();
+    const elements = Array.from(document.querySelectorAll('*'), (element) => {
+      const computed = getComputedStyle(element);
+      const properties = Array.from(computed).sort();
+      const record = JSON.stringify(properties.map((name) => [name, computed.getPropertyValue(name)]));
+      if (!styles.has(record)) styles.set(record, styles.size);
+      return [element.localName, styles.get(record)];
+    });
+    return '{"elements":' + JSON.stringify(elements) + ',"styles":[' + [...styles.keys()].join(',') + ']}';
+  });
+  return Buffer.from(json);
+}
+
 async function shoot(page: any) {
   try {
     return await page.screenshot({ scale: 'css', animations: 'disabled', caret: 'hide', timeout: 15_000 });
@@ -506,12 +524,29 @@ async function main() {
                 await settle(page);
                 // Hiding overflow changes the scrollbar and the workbench rebuilds its tab bar. Wait until that rebuild is done.
                 await page.locator(selector).first().waitFor({ state: 'visible', timeout: 10_000 });
+                // The narrow notice can be ready before the hidden workbench measures its preview on the next frame.
+                if (compareStyles && surface === 'workbench') {
+                  await page.waitForFunction(
+                    () => document.querySelector<HTMLElement>('.pw-split')?.style.getPropertyValue('--pw-split-top'),
+                    undefined,
+                    { timeout: 10_000 },
+                  );
+                }
                 await assertState(page, surface, theme, viewport.width);
                 if (original && (!loaded.has('player') || (!isPlayer(surface) && !loaded.has('admin'))))
                   throw new Error('expected stylesheet was not requested');
                 const png = await shoot(page);
                 writeFileSync(file, png);
                 const previous = saved.get(key);
+                if (compareStyles) {
+                  const styles = await computedStyles(page);
+                  writeFileSync(file + '.json.gz', gzipSync(styles));
+                  if (previous) {
+                    const same = styles.equals(gunzipSync(readFileSync(previous + '.json.gz')));
+                    console.log(`${key} run ${run}: styles ${same ? 'identical' : 'different'}`);
+                    if (!same) failures.push(`${key} run ${run}: computed styles differ`);
+                  }
+                }
                 if (previous) {
                   const diff = pixelsDifferent(readFileSync(previous), png);
                   const label = diff.pixels === 0 ? '0' : diff.pixels < 0 ? diff.detail : String(diff.pixels);

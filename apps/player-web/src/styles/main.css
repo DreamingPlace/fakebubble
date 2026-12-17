@@ -47,7 +47,6 @@ textarea:focus-visible,
   border: 0;
 }
 .page-shell {
-  --page-bg: #d7c8b9;
   min-height: 100dvh;
   background: var(--page-bg);
   display: flex;
@@ -94,8 +93,6 @@ textarea:focus-visible,
 .carousel {
   position: relative;
   width: 100%;
-  height: min(670px, calc(100dvh - 185px));
-  min-height: 420px;
   touch-action: pan-y;
   outline-offset: -8px;
 }
@@ -115,18 +112,9 @@ textarea:focus-visible,
   width: min(376px, calc(100vw - 108px));
   height: min(558px, calc(100dvh - 213px));
   min-height: 380px;
-  transform: translate(-50%, -50%) translateX(calc(var(--slot) * var(--side-offset) + var(--drag-x)))
-    scale(var(--scale));
   z-index: calc(5 - var(--slot) * var(--slot));
   cursor: pointer;
-  transition:
-    transform 370ms cubic-bezier(0.2, 0.82, 0.24, 1),
-    opacity 260ms ease;
   will-change: transform;
-}
-.card-slot:not(.is-active) {
-  --scale: 0.89;
-  opacity: 0.86;
 }
 .card-slot.is-active {
   z-index: 10;
@@ -139,7 +127,6 @@ textarea:focus-visible,
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: #f1f2f0;
   box-shadow:
     0 22px 55px rgba(44, 51, 47, 0.19),
     0 4px 11px rgba(44, 51, 47, 0.09);
@@ -367,41 +354,18 @@ svg:where(:not(.hand)) {
   opacity: 0.43;
 }
 .avatar-nav {
-  display: flex;
   justify-content: center;
   gap: clamp(12px, 2vw, 28px);
-  padding: 2px 16px 16px;
-  position: relative;
   z-index: 11;
 }
 .avatar-choice {
   border: 0;
   background: transparent;
-  display: flex;
   align-items: center;
   flex-direction: column;
   gap: 6px;
-  min-width: 60px;
-  padding: 6px;
   color: #263831;
   font-size: 12px;
-}
-.avatar-choice-mark {
-  width: 46px;
-  height: 46px;
-  border-radius: 15px;
-  font-size: 20px;
-  box-shadow: 0 3px 8px rgba(35, 50, 44, 0.11);
-  transition:
-    transform 160ms ease,
-    box-shadow 160ms ease;
-}
-.avatar-choice:hover .avatar-choice-mark {
-  transform: translateY(-2px);
-}
-.avatar-choice.selected .avatar-choice-mark {
-  outline: 2px solid #294b40;
-  outline-offset: 3px;
 }
 .preview-note {
   min-height: 32px;
@@ -472,22 +436,11 @@ svg:where(:not(.hand)) {
   z-index: 101;
   background: rgba(248, 249, 247, 0.98);
   border-radius: 17px;
-  padding: 3px 10px;
   box-shadow: 0 4px 16px rgba(32, 50, 38, 0.12);
-}
-.page-shell[data-phase="chat"] .avatar-choice-mark,
-.page-shell[data-phase="expanding"] .avatar-choice-mark {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  font-size: 16px;
 }
 .page-shell[data-phase="chat"] .preview-note,
 .page-shell[data-phase="expanding"] .preview-note {
   visibility: hidden;
-}
-.carousel.is-dragging .card-slot {
-  transition: none;
 }
 @media (max-width: 600px) {
   .site-head {
@@ -500,18 +453,9 @@ svg:where(:not(.hand)) {
   .brand {
     font-size: 16px;
   }
-  .carousel {
-    height: calc(100dvh - 166px);
-    min-height: 390px;
-  }
   .card-slot {
     --side-offset: calc(100vw - 86px);
     width: min(360px, calc(100vw - 96px));
-    height: calc(100dvh - 200px);
-    min-height: 375px;
-  }
-  .card-slot:not(.is-active) {
-    --scale: 0.94;
   }
   .chat-body {
     padding: 34px 13px 18px;
@@ -526,27 +470,13 @@ svg:where(:not(.hand)) {
     font-size: 10px;
     padding-bottom: 5px;
   }
-  .page-shell[data-phase="chat"] .card-slot.is-chat,
-  .page-shell[data-phase="expanding"] .card-slot.is-chat {
-    width: 100vw;
-    height: 100dvh;
-    border-radius: 0;
-  }
   .page-shell[data-phase="chat"] .card-shell,
   .page-shell[data-phase="expanding"] .card-shell {
     border-radius: 0;
   }
-  .page-shell[data-phase="chat"] .site-head,
-  .page-shell[data-phase="expanding"] .site-head {
-    visibility: hidden;
-  }
   .page-shell[data-phase="chat"] .avatar-nav,
   .page-shell[data-phase="expanding"] .avatar-nav {
     bottom: max(6px, env(safe-area-inset-bottom));
-  }
-  .page-shell[data-phase="chat"] .composer,
-  .page-shell[data-phase="expanding"] .composer {
-    padding-bottom: calc(60px + env(safe-area-inset-bottom));
   }
 }
 @media (max-width: 360px) {
@@ -677,7 +607,6 @@ svg:where(:not(.hand)) {
 .avatar-choice {
   position: absolute;
   left: 50%;
-  top: 0;
   width: 60px;
   height: 60px;
   min-width: 60px;
@@ -735,19 +664,8 @@ svg:where(:not(.hand)) {
   font-size: 18px;
 }
 @media (max-width: 600px) {
-  .carousel {
-    height: calc(100dvh - 218px);
-    min-height: 370px;
-  }
-  .card-slot {
-    height: calc(100dvh - 250px);
-    min-height: 340px;
-  }
   .avatar-nav {
     height: 110px;
-  }
-  .avatar-choice {
-    top: 0;
   }
   .avatar-choice-mark {
     width: 54px;
@@ -778,10 +696,6 @@ svg:where(:not(.hand)) {
   .card-slot:not(.is-active) {
     visibility: hidden;
     pointer-events: none;
-  }
-  .page-shell {
-    height: 100dvh;
-    min-height: 0;
   }
   .main-area {
     justify-content: flex-start;
@@ -840,38 +754,14 @@ svg:where(:not(.hand)) {
     height: 100%;
     overflow: hidden;
     overscroll-behavior: none;
-    background: #f1f2f0;
   }
   .page-shell[data-phase="chat"],
   .page-shell[data-phase="expanding"] {
-    background: color-mix(in srgb, #f1f2f0 87%, var(--page-bg) 13%);
     min-height: 100dvh;
-  }
-  .page-shell[data-phase="chat"] .site-head,
-  .page-shell[data-phase="expanding"] .site-head,
-  .page-shell[data-phase="chat"] .preview-note,
-  .page-shell[data-phase="expanding"] .preview-note {
-    display: none;
   }
   .page-shell[data-phase="chat"] .card-slot.is-chat,
   .page-shell[data-phase="expanding"] .card-slot.is-chat {
-    width: var(--chat-width, 100vw);
-    height: var(--chat-height, 100dvh);
-    max-width: none;
-    left: var(--chat-left, 50%);
-    top: var(--chat-top, 50%);
-    border-radius: 0;
-    box-shadow: none;
     transform: translate(-50%, -50%) scale(1);
-  }
-  .page-shell[data-phase="chat"] .card-slot.is-chat .card-shell,
-  .page-shell[data-phase="expanding"] .card-slot.is-chat .card-shell {
-    border-radius: 0;
-    box-shadow: none;
-  }
-  .page-shell[data-phase="chat"] .composer,
-  .page-shell[data-phase="expanding"] .composer {
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
   }
 }
 
@@ -1119,24 +1009,15 @@ svg:where(:not(.hand)) {
 }
 .invite-dialog {
   border: none;
-  border-radius: 18px;
-  padding: 20px;
   width: min(320px, calc(100vw - 32px));
-}
-.invite-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.28);
 }
 .invite-dialog form {
   display: grid;
-  gap: 12px;
 }
 .invite-dialog input {
   min-width: 0;
   font: inherit;
   font-size: 16px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid #c9c9c9;
 }
 .invite-state {
   margin: 0;
@@ -1149,23 +1030,18 @@ svg:where(:not(.hand)) {
   display: none;
 }
 .invite-actions {
-  flex-wrap: wrap;
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
 }
 .invite-actions button {
   min-height: 44px;
   font: inherit;
   border-radius: 999px;
   padding: 6px 16px;
-  border: 1px solid #bdbdbd;
   background: #fff;
 }
 .invite-actions button[type="submit"] {
-  background: #222;
   color: #fff;
-  border-color: #222;
 }
 .invite-actions button:disabled {
   opacity: 0.55;
@@ -1394,7 +1270,6 @@ svg:where(:not(.hand)) {
   max-width: calc(100% - 20px);
   padding: 6px;
   border-radius: 16px;
-  background: #fff;
   box-shadow:
     0 14px 38px rgba(32, 48, 42, 0.2),
     0 2px 6px rgba(32, 48, 42, 0.08);
@@ -1417,7 +1292,6 @@ svg:where(:not(.hand)) {
   gap: 2px;
   padding: 9px 12px;
   border-radius: 11px;
-  color: #24302f;
 }
 .chat-menu-item:hover:not(:disabled),
 .chat-menu-item:focus-visible {
@@ -1429,7 +1303,6 @@ svg:where(:not(.hand)) {
 }
 .chat-menu-sub {
   font-size: 12.5px;
-  color: #5d6e67;
 }
 .chat-menu-item:disabled {
   opacity: 0.58;
@@ -1478,9 +1351,6 @@ html.cc-open body {
   display: flex;
   flex-direction: column;
   height: 100dvh;
-  background: radial-gradient(120% 60% at 50% -10%, rgba(255, 255, 255, 0.55), transparent 60%), var(--cc-color);
-  color: #24302f;
-  animation: cc-sheet-in 280ms cubic-bezier(0.2, 0.82, 0.24, 1);
 }
 @keyframes cc-sheet-in {
   from {
@@ -1836,11 +1706,6 @@ html.cc-open body {
 /* ---- Part 39b: the relationship screen. One self-contained block: every control states its own reset (no `all: unset`), the text
    direction is fixed, every flex child may shrink (min-width: 0), and the card, the stars and the buttons are sized from the card, not
    from the viewport, so the screen looks the same at 390, 768, 1280 and 1440. ---- */
-.cc-rel-entry-face {
-  min-height: 0;
-  padding: 14px 12px;
-  cursor: default;
-}
 .cc-rel-dice,
 .cc-rel-again,
 .cc-rel-plus,
@@ -2236,7 +2101,6 @@ html.cc-open body {
 .cc-rel-back {
   flex: 0 0 auto;
   background: rgba(255, 255, 255, 0.8);
-  color: var(--cc-ink, #1d2a27);
   color: #1d2a27;
 }
 .cc-rel-back[hidden] {
@@ -2631,10 +2495,7 @@ a.cocreation-badge:focus-visible {
   flex-direction: column;
   height: 100dvh;
   padding: max(16px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
-  background: #f6f4ef;
-  color: #24302f;
   overflow-y: auto;
-  animation: cc-sheet-in 240ms cubic-bezier(0.2, 0.82, 0.24, 1);
 }
 .acct-head {
   display: flex;
@@ -2659,11 +2520,9 @@ a.cocreation-badge:focus-visible {
 }
 .acct-form {
   display: grid;
-  gap: 14px;
 }
 .acct-intro {
   margin: 0;
-  font-size: 14px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -2671,18 +2530,11 @@ a.cocreation-badge:focus-visible {
   display: grid;
   gap: 6px;
 }
-.acct-label {
-  font-size: 14px;
-}
 .acct-hint {
   font-size: 12px;
   opacity: 0.7;
 }
 .acct-input {
-  min-height: 48px;
-  padding: 10px 12px;
-  border: 1px solid #b9c4bf;
-  border-radius: 12px;
   background: #fff;
   font: inherit;
   font-size: 16px;
@@ -2699,11 +2551,8 @@ a.cocreation-badge:focus-visible {
   font-size: 14px;
 }
 .acct-primary {
-  min-height: 48px;
   padding: 12px 20px;
   border: 0;
-  border-radius: 12px;
-  background: #294b40;
   color: #fff;
   font: inherit;
   cursor: pointer;
@@ -2716,10 +2565,7 @@ a.cocreation-badge:focus-visible {
   min-height: 44px;
   border: 0;
   background: transparent;
-  color: #294b40;
   font: inherit;
-  font-size: 14px;
-  text-decoration: underline;
   cursor: pointer;
 }
 .acct-link:disabled {
@@ -2729,7 +2575,6 @@ a.cocreation-badge:focus-visible {
 }
 .acct-links {
   display: flex;
-  justify-content: space-between;
   gap: 8px;
 }
 .acct-notice {
@@ -2758,7 +2603,6 @@ a.cocreation-badge:focus-visible {
 }
 .signed-out-page .signed-out-actions {
   display: grid;
-  gap: 12px;
   margin-bottom: 16px;
 }
 .signed-out-page .signed-out-secondary {
@@ -2781,41 +2625,16 @@ a.cocreation-badge:focus-visible {
  * The page never scrolls: the top bar and status bar are fixed rows and each region (content, list, detail, table,
  * sidebar) scrolls on its own. A scroll container never sits inside another one.
  */
-html:has(.admin-shell),
-body:has(.admin-shell) {
-  height: 100%;
-  overflow: hidden;
-}
 .local-admin-root:has(.admin-shell) {
-  display: block;
-  height: 100dvh;
-  min-height: 0;
   padding: 0;
-  background: #f4f6f5;
 }
 .account-admin-page.admin-shell {
-  --ad-bg: #f4f6f5;
-  --ad-surface: #fff;
-  --ad-border: #dde3df;
-  --ad-text: #1f2a26;
-  --ad-muted: #5b6b64;
-  --ad-primary: #294b40;
-  --ad-primary-soft: #e3ece7;
-  --ad-danger: #a33a2a;
-  --ad-radius: 6px;
-  --ad-nav-width: 232px;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
   width: 100%;
   max-width: none;
-  height: 100dvh;
   margin: 0;
   padding: 0;
   border-radius: 0;
   box-shadow: none;
-  overflow: hidden;
-  background: var(--ad-bg);
-  color: var(--ad-text);
   font-size: 14px;
 }
 .admin-shell[data-nav="collapsed"] {
@@ -2892,14 +2711,6 @@ body:has(.admin-shell) {
 .admin-account {
   position: relative;
 }
-.account-admin-page.admin-shell .admin-account-toggle {
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--ad-border);
-  background: var(--ad-surface);
-  color: var(--ad-text);
-  border-radius: var(--ad-radius);
-}
 .admin-menu {
   position: absolute;
   top: calc(100% + 6px);
@@ -2926,7 +2737,6 @@ body:has(.admin-shell) {
   margin: 2px 0 0;
   padding: 7px 10px;
   border: 0;
-  border-radius: 4px;
   background: transparent;
   color: var(--ad-text);
   text-align: left;
@@ -2935,7 +2745,6 @@ body:has(.admin-shell) {
 }
 .account-admin-page.admin-shell .admin-menu-item:hover,
 .account-admin-page.admin-shell .admin-menu-item:focus-visible {
-  background: var(--ad-primary-soft);
   filter: none;
 }
 .admin-frame {
@@ -2970,10 +2779,6 @@ body:has(.admin-shell) {
   font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--ad-muted);
-}
-.account-admin-page.admin-shell .admin-nav-title {
-  font-size: 12px;
-  margin: 14px 10px 4px;
 }
 .admin-nav-item {
   display: flex;
@@ -3039,21 +2844,11 @@ body:has(.admin-shell) {
   flex: 1 1 0;
   min-height: 0;
 }
-.account-admin-page.admin-shell .admin-content h2 {
-  margin: 0 0 12px;
-  font-size: 20px;
-}
 .account-admin-page.admin-shell .admin-content p {
   color: var(--ad-muted);
 }
 .admin-content > section[data-panel] {
   width: 100%;
-  max-width: 1280px;
-}
-.admin-content > section[data-panel="members"],
-.admin-content > section[data-panel="invites"],
-.admin-content > section[data-panel="account"] {
-  max-width: 960px;
 }
 .admin-shell[data-surface="login"] .admin-content {
   align-items: center;
@@ -3087,8 +2882,6 @@ body:has(.admin-shell) {
   font-size: 14px;
 }
 .account-admin-page.admin-shell textarea {
-  font-size: 14px;
-  border-radius: var(--ad-radius);
   min-height: 90px;
 }
 .account-admin-page.admin-shell button {
@@ -3106,10 +2899,6 @@ body:has(.admin-shell) {
 }
 .account-admin-page.admin-shell fieldset {
   border-radius: var(--ad-radius);
-}
-.account-admin-page.admin-shell .admin-danger {
-  background: var(--ad-danger);
-  color: #fff;
 }
 .admin-shell .admin-hint,
 .admin-shell .admin-empty {
@@ -3497,7 +3286,6 @@ body:has(.admin-shell) {
 .account-admin-page.admin-shell .permission-note {
   min-height: 20px;
   margin: 6px 0 0;
-  color: #7a5a10;
 }
 .account-admin-page.admin-shell .admin-members-wide,
 .account-admin-page.admin-shell .admin-member .permission-matrix {
@@ -3869,11 +3657,6 @@ body:has(.admin-shell) {
   padding: 0;
   margin: 0;
 }
-.tiers-refill {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
 .tiers-refill[hidden] {
   display: none;
 }
@@ -3933,9 +3716,6 @@ body:has(.admin-shell) {
     --ad-motion: 0;
   }
 }
-.local-admin-root:has(.admin-shell) {
-  background: #f6f4f1;
-}
 .account-admin-page.admin-shell {
   /* Part 24b-3 (design/burbur-v2 Palette): one calm set of colours for the whole console. Text on a card is #2B2833 (13.6:1) or
      the secondary #6E6875 (5.1:1); no fill is pure black. */
@@ -3958,14 +3738,11 @@ body:has(.admin-shell) {
   --ad-warn-soft: #fdf3dc;
   --ad-radius: 12px;
   --ad-card-radius: 18px;
-  --ad-card-pad: 20px;
-  --ad-gap: 20px;
   --ad-page-max: 1680px;
   --ad-nav-width: 232px;
   --ad-line: var(--ad-hairline);
   --ad-ease: cubic-bezier(0.2, 0.82, 0.24, 1);
   grid-template-rows: auto minmax(0, 1fr) auto;
-  background: var(--ad-bg);
   font-family: -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -4005,29 +3782,17 @@ body:has(.admin-shell) {
 .account-admin-page.admin-shell .admin-account {
   position: fixed;
   left: 14px;
-  bottom: 46px;
   width: calc(var(--ad-nav-width) - 28px);
   transition: width calc(280ms * var(--ad-motion)) var(--ad-ease);
 }
 .account-admin-page.admin-shell .admin-account-toggle {
   display: block;
   width: 100%;
-  height: 48px;
-  padding: 0 16px;
-  border: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.8);
-  color: var(--ad-text);
   font-size: 13px;
   font-weight: 700;
   text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   transition: background calc(200ms * var(--ad-motion));
-}
-.account-admin-page.admin-shell .admin-account-toggle:hover {
-  background: #fff;
 }
 .account-admin-page.admin-shell .admin-menu {
   top: auto;
@@ -4035,27 +3800,17 @@ body:has(.admin-shell) {
   right: auto;
   left: 0;
   min-width: 220px;
-  border: 0;
-  border-radius: 20px;
-  box-shadow: 0 16px 40px rgba(40, 24, 60, 0.18);
   animation: adPop calc(220ms * var(--ad-motion)) var(--ad-ease) both;
-}
-.account-admin-page.admin-shell .admin-menu-item {
-  border-radius: 999px;
 }
 .account-admin-page.admin-shell[data-nav="collapsed"] .admin-account-toggle {
   padding: 0;
   text-align: center;
-  text-overflow: clip;
   font-size: 15px;
 }
 
 /* ---- sidebar: the AdminNav board ---- */
 .account-admin-page.admin-shell .admin-sidebar {
   justify-content: flex-start;
-  gap: 20px;
-  padding: 24px 14px 100px;
-  background: transparent;
   border: 0;
 }
 .admin-side-brand {
@@ -4103,39 +3858,19 @@ body:has(.admin-shell) {
 }
 .account-admin-page.admin-shell .admin-nav-title {
   margin: 0;
-  padding: 0 12px 4px;
-  color: var(--ad-muted);
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 11px;
-  letter-spacing: 0.06em;
 }
 .account-admin-page.admin-shell .admin-nav-item {
   position: relative;
-  height: 38px;
-  min-height: 38px;
-  padding: 0 12px;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 500;
   transition:
     background calc(220ms * var(--ad-motion)) var(--ad-ease),
     color calc(220ms * var(--ad-motion)) var(--ad-ease),
     padding calc(220ms * var(--ad-motion)) var(--ad-ease),
     transform calc(220ms * var(--ad-motion)) var(--ad-ease);
 }
-.account-admin-page.admin-shell .admin-nav-item:hover {
-  background: rgba(255, 255, 255, 0.75);
-}
 .account-admin-page.admin-shell .admin-nav-item:active {
   transform: scale(0.98);
 }
-.account-admin-page.admin-shell .admin-nav-item[aria-current="page"] {
-  background: var(--ad-tint);
-  color: var(--ad-tint-ink);
-  font-weight: 700;
-}
 .account-admin-page.admin-shell .admin-nav-item[data-trail="true"] {
-  background: rgba(255, 255, 255, 0.75);
   font-weight: 700;
 }
 .account-admin-page.admin-shell .admin-nav-sub {
@@ -4176,12 +3911,8 @@ body:has(.admin-shell) {
 
 /* ---- content ---- */
 .account-admin-page.admin-shell .admin-content {
-  padding: 28px 36px 40px;
   container-type: inline-size;
   container-name: adc;
-}
-.admin-content > section[data-panel] {
-  max-width: 1240px;
 }
 .admin-content > section[data-panel]:not([hidden]) {
   animation: adIn calc(360ms * var(--ad-motion)) var(--ad-ease) both;
@@ -4197,17 +3928,6 @@ body:has(.admin-shell) {
 }
 .account-admin-page.admin-shell .admin-content .page-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  margin: 0 0 22px;
-}
-.account-admin-page.admin-shell .admin-content .page-head h2 {
-  margin: 0;
-  font-size: 36px;
-  line-height: 1;
-  letter-spacing: -0.04em;
 }
 .account-admin-page.admin-shell .admin-statusbar,
 .account-admin-page.admin-shell .invite-admin-status {
@@ -4242,12 +3962,10 @@ body:has(.admin-shell) {
 }
 .account-admin-page.admin-shell .seg-button {
   min-height: 0;
-  height: 32px;
   padding: 0 14px;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--ad-text);
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -4257,19 +3975,7 @@ body:has(.admin-shell) {
     box-shadow calc(200ms * var(--ad-motion)) var(--ad-ease);
 }
 .account-admin-page.admin-shell .seg-m .seg-button {
-  height: 34px;
   padding: 0 16px;
-  font-size: 14px;
-  font-weight: 900;
-}
-.account-admin-page.admin-shell .page-head .seg-button {
-  height: 34px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.account-admin-page.admin-shell .seg-button[aria-pressed="true"] {
-  background: var(--ad-tint);
-  color: var(--ad-tint-ink);
 }
 .account-admin-page.admin-shell .seg-icon {
   width: 40px;
@@ -4278,13 +3984,6 @@ body:has(.admin-shell) {
   align-items: center;
   justify-content: center;
 }
-.account-admin-page.admin-shell .seg-icon[aria-pressed="true"],
-.account-admin-page.admin-shell .cost-chart-bar .seg-button[aria-pressed="true"],
-.account-admin-page.admin-shell .stat-detail .seg-button[aria-pressed="true"] {
-  background: #fff;
-  color: var(--ad-text);
-  box-shadow: 0 1px 4px rgba(40, 24, 60, 0.14);
-}
 .account-admin-page.admin-shell .seg-button:focus-visible {
   outline: 2px solid var(--ad-primary);
   outline-offset: 2px;
@@ -4292,18 +3991,8 @@ body:has(.admin-shell) {
 
 /* ---- cards ---- */
 .account-admin-page.admin-shell .ov-status {
-  display: flex;
-  align-items: center;
   gap: 8px;
   max-width: 100%;
-  min-height: 36px;
-  margin: 0;
-  padding: 0 16px;
-  border-radius: 999px;
-  background: #fff;
-  color: var(--ad-text);
-  font-size: 13px;
-  font-weight: 700;
 }
 .account-admin-page.admin-shell .ov-status[data-tone="ok"] {
   background: var(--ad-ok-soft);
@@ -4693,7 +4382,6 @@ body:has(.admin-shell) {
   grid-template-columns: minmax(0, 1fr);
 }
 .account-admin-page.admin-shell .sys-row > .system-section {
-  min-width: 0;
   margin: 0;
   padding: 18px 20px;
   border-radius: 24px;
@@ -4738,7 +4426,6 @@ body:has(.admin-shell) {
   font-size: 11px;
 }
 .account-admin-page.admin-shell .sys-switches .admin-kv {
-  grid-template-columns: max-content max-content max-content max-content;
   gap: 8px 18px;
 }
 .account-admin-page.admin-shell .sys-switches .admin-kv dt {
@@ -4764,19 +4451,11 @@ body:has(.admin-shell) {
 /* ---- 邀请与额度 ---- */
 .account-admin-page.admin-shell .tiers-form {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px 16px;
   max-width: none;
   margin: 0;
   padding: 20px 24px;
   border-radius: 24px;
   background: #fff;
-}
-.tiers-form .tiers-field:first-child {
-  grid-column: span 2;
-}
-.tiers-refill {
-  display: contents;
 }
 .tiers-label,
 .tiers-field > label {
@@ -4853,29 +4532,9 @@ body:has(.admin-shell) {
 .tiers-detail {
   background: #fff;
 }
-.account-admin-page.admin-shell .tiers-table {
-  table-layout: fixed;
-  min-width: 1020px;
-  font-size: 14px;
-}
 .tiers-table td,
 .tiers-table th {
   white-space: normal;
-}
-.tiers-col-name {
-  width: 18%;
-}
-.tiers-col-tier {
-  width: 17%;
-}
-.tiers-col-created {
-  width: 9%;
-}
-.tiers-col-num {
-  width: 7%;
-}
-.tiers-col-actions {
-  width: 276px;
 }
 .tiers-name {
   font-weight: 700;
@@ -4895,7 +4554,6 @@ body:has(.admin-shell) {
 }
 .account-admin-page.admin-shell .tiers-actions {
   flex-wrap: nowrap;
-  gap: 6px;
 }
 .account-admin-page.admin-shell .tiers-actions button {
   flex: none;
@@ -4910,51 +4568,20 @@ body:has(.admin-shell) {
   font-weight: 700;
 }
 .account-admin-page.admin-shell .tiers-detail {
-  margin-top: 20px;
-  padding: 20px 24px;
   border-radius: 24px;
   animation: adIn calc(360ms * var(--ad-motion)) var(--ad-ease) both;
 }
 .account-admin-page.admin-shell .tiers-codes-table {
   table-layout: fixed;
-  min-width: 880px;
-}
-.tiers-dcol-serial {
-  width: 5%;
-}
-.tiers-dcol-code {
-  width: 44%;
-}
-.tiers-dcol-state {
-  width: 8%;
-}
-.tiers-dcol-at {
-  width: 12%;
-}
-.tiers-dcol-player {
-  width: 9%;
-}
-.tiers-dcol-until {
-  width: 11%;
-}
-.tiers-dcol-action {
-  width: 116px;
 }
 .account-admin-page.admin-shell .tiers-code-cell {
-  flex-wrap: nowrap;
   min-width: 0;
 }
 .account-admin-page.admin-shell .tiers-code-text {
-  flex: 1 1 auto;
   max-width: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
 }
 .account-admin-page.admin-shell .tiers-copy {
   flex: none;
-  width: 72px;
   height: 32px;
   min-height: 32px;
   padding: 0;
@@ -4973,7 +4600,6 @@ body:has(.admin-shell) {
   color: var(--ad-tint-ink);
 }
 .account-admin-page.admin-shell .tiers-codes-table td button:not(.tiers-copy) {
-  width: 92px;
   height: 32px;
   min-height: 32px;
   padding: 0;
@@ -5057,7 +4683,6 @@ body:has(.admin-shell) {
   .account-admin-page.admin-shell .admin-account {
     position: relative;
     left: auto;
-    bottom: auto;
     width: auto;
   }
   .account-admin-page.admin-shell[data-mobile-ok] .admin-brand {
@@ -5074,14 +4699,6 @@ body:has(.admin-shell) {
 /* ---- second pass: buttons, toasts, system rows ---- */
 .account-admin-page.admin-shell
 button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-toggle, .admin-menu-item)) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--ad-border);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--ad-text);
-  font-weight: 700;
   text-align: center;
   transition:
     background calc(200ms * var(--ad-motion)),
@@ -5104,9 +4721,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 .account-admin-page.admin-shell button.admin-secondary:hover {
   background: var(--ad-bg);
 }
-.account-admin-page.admin-shell button:disabled {
-  opacity: 0.5;
-}
 .account-admin-page.admin-shell .admin-toast {
   border-radius: 999px;
   background: var(--ad-text);
@@ -5115,16 +4729,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 }
 .account-admin-page.admin-shell .admin-toast[data-tone="danger"] {
   background: var(--ad-danger);
-}
-.account-admin-page.admin-shell select {
-  min-height: 36px;
-  border: 1px solid var(--ad-border);
-  border-radius: 999px;
-  background: #fff;
-  padding: 0 14px;
-}
-.tiers-col-created {
-  width: 11%;
 }
 .tiers-table td:nth-child(3) {
   white-space: nowrap;
@@ -5211,26 +4815,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 .account-admin-page.admin-shell .tiers-table {
   min-width: 0;
   table-layout: fixed;
-  font-size: 13px;
-}
-.account-admin-page.admin-shell .tiers-table th,
-.account-admin-page.admin-shell .tiers-table td {
-  padding: 9px 8px;
-}
-.tiers-col-name {
-  width: 17%;
-}
-.tiers-col-tier {
-  width: 17%;
-}
-.tiers-col-created {
-  width: 12%;
-}
-.tiers-col-num {
-  width: 8%;
-}
-.tiers-col-actions {
-  width: 190px;
 }
 .account-admin-page.admin-shell .tiers-table tbody tr[data-batch] {
   cursor: pointer;
@@ -5241,9 +4825,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 }
 .account-admin-page.admin-shell .tiers-actions {
   gap: 6px;
-}
-.account-admin-page.admin-shell .tiers-actions button {
-  width: 84px;
 }
 .account-admin-page.admin-shell .tiers-detail {
   margin-top: 16px;
@@ -5258,44 +4839,11 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.tiers-dcol-serial {
-  width: 40px;
-}
-.tiers-dcol-code {
-  width: 36%;
-}
-.tiers-dcol-state {
-  width: 64px;
-}
 .tiers-dcol-at {
   width: 13%;
 }
-.tiers-dcol-player {
-  width: 10%;
-}
-.tiers-dcol-until {
-  width: 13%;
-}
-.tiers-dcol-action {
-  width: 100px;
-}
-.account-admin-page.admin-shell .tiers-code-cell {
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.account-admin-page.admin-shell .tiers-code-text {
-  flex: 1 1 140px;
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-  overflow-wrap: anywhere;
-  font-size: 11px;
-}
 .account-admin-page.admin-shell .tiers-copy {
   width: 64px;
-}
-.account-admin-page.admin-shell .tiers-codes-table td button:not(.tiers-copy) {
-  width: 88px;
 }
 /* 管理员与权限 */
 .members-list {
@@ -5307,7 +4855,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 .account-admin-page.admin-shell .admin-member {
   display: block;
   margin: 0;
-  padding: 6px;
   border: 0;
   border-radius: 24px;
   background: #fff;
@@ -5320,17 +4867,12 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
   display: flex;
   justify-content: flex-start;
   width: 100%;
-  min-height: 44px;
-  background: transparent;
   color: var(--ad-text);
   font-size: 14px;
   text-align: left;
 }
 .account-admin-page.admin-shell .admin-member-head:hover {
   background: var(--ad-bg);
-}
-.account-admin-page.admin-shell .admin-member-head[aria-expanded="true"] {
-  background: #f3f0ec;
 }
 .account-admin-page.admin-shell .admin-member > button:not(.admin-member-head) {
   margin-top: 10px;
@@ -5367,9 +4909,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 }
 
 /* ---- fit at 1280: the columns are sized in pixels where the content is short ---- */
-.account-admin-page.admin-shell .admin-content {
-  padding: 28px 24px 40px;
-}
 .tiers-col-name {
   width: 17%;
 }
@@ -5394,9 +4933,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
   font-size: 12px;
   white-space: nowrap;
 }
-.account-admin-page.admin-shell .tiers-detail {
-  padding: 18px 16px;
-}
 .tiers-dcol-serial {
   width: 36px;
 }
@@ -5415,10 +4951,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 }
 .tiers-dcol-action {
   width: 88px;
-}
-.account-admin-page.admin-shell .tiers-code-cell {
-  flex-wrap: nowrap;
-  align-items: center;
 }
 .account-admin-page.admin-shell .tiers-code-text {
   flex: 1 1 0;
@@ -5455,27 +4987,7 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
    Part 24b-2: 角色工作台 (list | editor | 预演), 关系与故事, 共创收件箱, and the permission tooltips.
    Same rules as 24b-1: motion is multiplied by --ad-motion (0 under prefers-reduced-motion), data colours travel as custom
    properties, nothing that can be shown waits behind a fold, a tab or a "more" button.
-   ====================================================================================================================== */ .account-admin-page.admin-shell
-  .admin-content
-  > section[data-panel="characters"],
-.account-admin-page.admin-shell .admin-content > section[data-panel="cast"],
-.account-admin-page.admin-shell .admin-content > section[data-panel="cocreation"] {
-  max-width: none;
-} /* ---- 角色工作台 ---- */
-.account-admin-page.admin-shell .wb {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  align-items: start;
-}
-.account-admin-page.admin-shell .wb:has(.wb-preview:not([hidden])) {
-  grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
-}
-@container adc (min-width: 1240px) {
-  .account-admin-page.admin-shell .wb:has(.wb-preview:not([hidden])) {
-    grid-template-columns: minmax(0, 1fr) minmax(400px, 460px);
-  }
-}
+   ====================================================================================================================== */ /* ---- 角色工作台 ---- */
 .account-admin-page.admin-shell .wb-list,
 .account-admin-page.admin-shell .wb-editor,
 .account-admin-page.admin-shell .wb-preview {
@@ -5601,28 +5113,8 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
   overflow: auto;
   padding: 10px 12px;
   border-radius: 14px;
-  background: #f7f4f0;
   font-size: 12px;
-}
-.account-admin-page.admin-shell .wb-preview {
-  position: sticky;
-  top: 16px;
-  max-height: calc(100vh - 32px);
-  overflow-y: auto;
-  padding: 16px;
-}
-.account-admin-page.admin-shell .wb-preview .pw .admin-bar {
-  flex-wrap: wrap;
 } /* ---- 主色 ---- */
-.account-admin-page.admin-shell .colour-field {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 10px;
-}
-.account-admin-page.admin-shell .colour-field > label {
-  flex: 1 1 200px;
-}
 .account-admin-page.admin-shell .colour-field input[type="color"] {
   width: 44px;
   height: 44px;
@@ -5685,9 +5177,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 }
 .account-admin-page.admin-shell .admin-danger,
 .account-admin-page.admin-shell .admin-member > button.admin-danger {
-  background: #fff;
-  color: var(--ad-danger);
-  border: 1px solid #e8c6bb;
   border-radius: 999px;
 } /* ---- 关系与故事 ---- */
 
@@ -5822,7 +5311,6 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 }
 .account-admin-page.admin-shell .cc-chip-star {
   background: var(--ad-warn-soft);
-  color: var(--ad-warn);
 }
 .account-admin-page.admin-shell .cc-chip-adopted {
   background: var(--ad-ok-soft);
@@ -6159,19 +5647,9 @@ body:has(.admin-shell) {
   letter-spacing: 0;
 }
 .account-admin-page.admin-shell .admin-nav-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 38px;
-  min-height: 38px;
-  padding: 0 12px 0 28px;
-  border-radius: 12px;
   color: var(--ad-text);
   font-size: 14px;
   font-weight: 500;
-}
-.account-admin-page.admin-shell .admin-nav-item:hover {
-  background: #f3f1ee;
 }
 .account-admin-page.admin-shell .admin-nav-item[aria-current="page"] {
   padding-left: 12px;
@@ -6180,7 +5658,6 @@ body:has(.admin-shell) {
   font-weight: 700;
 }
 .account-admin-page.admin-shell .admin-nav-item[aria-current="page"]::before {
-  content: "";
   flex: none;
   width: 6px;
   height: 6px;
@@ -6196,7 +5673,6 @@ body:has(.admin-shell) {
   color: var(--ad-tint-ink);
 }
 .account-admin-page.admin-shell .admin-account-toggle {
-  height: 48px;
   border: 1px solid var(--ad-hairline);
   background: #fff;
   color: var(--ad-text);
@@ -6333,11 +5809,8 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
   min-height: 36px;
   padding: 0 16px;
   border: 1px solid var(--ad-border);
-  border-radius: 999px;
   background: #fff;
   color: var(--ad-text);
-  font-size: 14px;
-  font-weight: 700;
 }
 .account-admin-page.admin-shell
   button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-toggle, .admin-menu-item)):hover:not(
@@ -6484,9 +5957,7 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   gap: 10px;
 }
 .account-admin-page.admin-shell #admin-characters {
-  display: flex;
   flex-direction: column;
-  gap: var(--ad-gap);
 }
 .account-admin-page.admin-shell .wb-roles .admin-empty {
   padding: 0;
@@ -6497,7 +5968,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   align-items: center;
   gap: 4px;
   box-sizing: border-box;
-  height: 48px;
   padding: 0 8px 0 4px;
   border: 1px solid var(--ad-hairline);
   border-radius: 999px;
@@ -6518,9 +5988,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   align-items: center;
   gap: 8px;
   width: auto;
-  height: 40px;
-  min-height: 40px;
-  padding: 0 8px 0 4px;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -6585,10 +6052,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 @container adc (max-width: 1063px) {
   .account-admin-page.admin-shell .wb:has(.wb-preview:not([hidden])) {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .account-admin-page.admin-shell .wb-preview {
-    position: static;
-    max-height: none;
   }
 }
 .account-admin-page.admin-shell .wb-editor {
@@ -6661,7 +6124,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 /* a <details> lays its content out in a slot of its own: the grid goes on the slot */
 .account-admin-page.admin-shell .wb-card details::details-content {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 16px 20px;
   min-width: 0;
 }
@@ -6670,7 +6132,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell .wb-card form.character-profile-form fieldset {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 16px 20px;
   min-width: 0;
   margin: 0;
@@ -6747,7 +6208,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell .colour-field {
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px;
 }
@@ -6801,8 +6261,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell .wb-preview .pw {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  max-width: 640px;
 }
 .account-admin-page.admin-shell .wb-preview .pw .admin-bar {
   position: static;
@@ -6925,21 +6383,11 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   max-height: calc(100dvh - 360px);
   overflow-y: auto;
 }
-.account-admin-page.admin-shell .permission-presets {
-  flex-wrap: wrap;
-  font-size: 13px;
-}
 .account-admin-page.admin-shell .permission-presets button {
   height: 30px;
   min-height: 30px;
   padding: 0 14px;
   font-size: 13px;
-}
-.account-admin-page.admin-shell .permission-group h4 {
-  margin: 12px 0 4px;
-  color: var(--ad-muted);
-  font-size: 12px;
-  font-weight: 700;
 }
 .account-admin-page.admin-shell .permission-note {
   color: var(--ad-warn);
@@ -7027,9 +6475,7 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell .tiers-code-text {
   overflow: visible;
-  text-overflow: clip;
   overflow-wrap: anywhere;
-  white-space: normal;
 }
 .account-admin-page.admin-shell select {
   max-width: 100%;
@@ -7042,10 +6488,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell .tiers-code-text,
 .account-admin-page.admin-shell .cs-story-title {
   text-overflow: clip;
-}
-
-.account-admin-page.admin-shell .sys-top {
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
 }
 .account-admin-page.admin-shell .sys-switches .admin-kv {
   grid-template-columns: minmax(0, 1fr) max-content;
@@ -7429,9 +6871,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell .ot-item:first-child > .ot-row {
   border-radius: 0;
 }
-.account-admin-page.admin-shell .ot-row.is-pickable {
-  cursor: pointer;
-}
 .account-admin-page.admin-shell .ot-row:hover {
   background: #f7f5f2;
 }
@@ -7522,17 +6961,13 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   width: 100%;
 }
 .account-admin-page.admin-shell .dz-body {
-  display: flex;
   flex-direction: column;
-  gap: 12px;
   padding: 16px;
   border-radius: 12px;
   background: var(--ad-danger-soft);
 }
 .account-admin-page.admin-shell .dz-impact {
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px;
   font-size: 13px;
 }
 .account-admin-page.admin-shell .dz-card {
@@ -7578,7 +7013,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   position: absolute;
   inset: 0;
   width: 0;
-  background: var(--ad-danger);
   transition: width calc(80ms * var(--ad-motion)) linear;
 }
 .account-admin-page.admin-shell button.dz-go[data-hold="on"] > i {
@@ -7589,9 +7023,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell button.dz-go > .dz-label {
   position: relative;
   mix-blend-mode: normal;
-}
-.account-admin-page.admin-shell button.dz-go[data-hold="on"] > .dz-label {
-  color: #fff;
 }
 
 /* ---- unsaved = amber ---- */
@@ -7792,9 +7223,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
     background var(--ad-t-slide) var(--ad-ease),
     border-color var(--ad-t-slide) var(--ad-ease);
 }
-.account-admin-page.admin-shell .permission-item > input {
-  margin: 3px 0 0;
-}
 .account-admin-page.admin-shell .permission-item[data-dirty="true"] {
   border-color: var(--ad-amber);
   background: var(--ad-amber-soft);
@@ -7808,7 +7236,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 /* ---- charts (V3): every bucket is a hover / focus target with a vertical guide line, dots on the points, one bubble ---- */
 .account-admin-page.admin-shell .xy-hit {
   position: relative;
-  outline: none;
 }
 .account-admin-page.admin-shell .xy[data-mode="line"] .xy-hit {
   position: absolute;
@@ -7817,13 +7244,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   left: var(--px, 0%);
   width: var(--w, 0%);
   flex: none;
-}
-.account-admin-page.admin-shell .xy-hit:hover,
-.account-admin-page.admin-shell .xy-hit:focus-visible {
-  background: rgba(43, 40, 51, 0.04);
-}
-.account-admin-page.admin-shell .xy-hit:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--ad-primary);
 }
 .account-admin-page.admin-shell .xy-guide {
   position: absolute;
@@ -8305,7 +7725,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell .bc-row {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr) 170px 80px 110px;
   align-items: center;
   gap: 12px;
   padding: 10px 4px;
@@ -8454,7 +7873,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell .pt-bar {
   display: grid;
-  grid-template-columns: auto minmax(200px, 1fr) 140px minmax(160px, 1fr) auto;
   gap: 12px;
   align-items: end;
 }
@@ -8879,9 +8297,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   width: 100%;
   max-width: none;
   display: grid;
-  grid-template-columns:
-    minmax(0, 1.6fr) minmax(0, 0.6fr) minmax(176px, 1.3fr) minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 0.8fr)
-    minmax(0, 1fr) auto auto;
   gap: 12px;
   align-items: end;
   padding: 16px 20px;
@@ -8894,9 +8309,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   flex-direction: column;
   gap: 6px;
   min-width: 0;
-}
-.account-admin-page.admin-shell .tiers-form .tiers-refill {
-  display: contents;
 }
 .account-admin-page.admin-shell .tiers-form .tiers-field > label,
 .account-admin-page.admin-shell .tiers-form .tiers-label {
@@ -8963,7 +8375,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   white-space: nowrap;
 }
 .account-admin-page.admin-shell .tiers-form .tiers-problem {
-  grid-column: 1 / -1;
   margin: 0;
 }
 .account-admin-page.admin-shell .tiers-form .tiers-form-actions {
@@ -9161,7 +8572,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell .tiers-codes-table tr {
   display: grid;
-  grid-template-columns: 50px 240px 110px 190px minmax(0, 1fr) 150px 90px;
   gap: 14px;
   align-items: center;
   box-sizing: border-box;
@@ -9198,8 +8608,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell .tiers-code-text {
   font-family: "DM Mono", ui-monospace, monospace;
-  font-size: 14px;
-  letter-spacing: 0.04em;
 }
 .account-admin-page.admin-shell button.tiers-copy,
 .account-admin-page.admin-shell button.iv-small {
@@ -9625,9 +9033,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   color: var(--ad-ok);
   font-size: 13px;
   animation: adPageIn var(--ad-t-open) var(--ad-ease) both;
-}
-.account-admin-page.admin-shell #admin-cocreation .cc-saved b {
-  flex: 1;
 }
 .account-admin-page.admin-shell #admin-cocreation a.cc-go {
   display: inline-flex;
@@ -10334,9 +9739,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   gap: var(--ad-gap);
   align-items: start;
 }
-.account-admin-page.admin-shell .cs-main:has(> .cs-side[hidden]) {
-  grid-template-columns: minmax(0, 1fr);
-}
 .account-admin-page.admin-shell .cs-grid-card {
   display: flex;
   flex-direction: column;
@@ -10347,7 +9749,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell .cs-grid {
   display: grid;
-  grid-template-columns: minmax(76px, max-content) repeat(var(--n, 15), minmax(42px, max-content));
   gap: 3px;
   align-items: stretch;
 }
@@ -10718,8 +10119,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
-  height: 28px;
-  padding: 0 10px;
   border: 1px solid var(--ad-border);
   border-radius: 999px;
   background: #fff;
@@ -10812,10 +10211,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   padding: 0 10px;
   border-radius: 10px;
   font-size: 14px;
-}
-.account-admin-page.admin-shell .cs-item[data-invalid="true"] input.cs-item-text {
-  border-color: var(--ad-danger);
-  background: var(--ad-danger-soft);
 }
 .account-admin-page.admin-shell .cs-item-row select {
   flex: none;
@@ -10998,8 +10393,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell .cs-gstory {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 90px 90px;
-  gap: 8px;
   padding: 10px 12px;
   border-radius: 10px;
   background: #fff;
@@ -11032,9 +10425,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   gap: 12px;
 }
 @container adc (max-width: 1040px) {
-  .account-admin-page.admin-shell .cs-main {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .account-admin-page.admin-shell .cs-namecard {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -11048,8 +10438,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 
 .account-admin-page.admin-shell .cs-dir-rate {
-  flex-wrap: wrap;
-  justify-content: flex-end;
   row-gap: 4px;
 }
 
@@ -11066,7 +10454,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 /* the rail: 64 px, grows over the page (no reflow) on hover / focus */
 .account-admin-page.admin-shell #admin-characters .wb-roster {
   position: sticky;
-  top: 16px;
   z-index: 30;
   display: flex;
   flex-direction: column;
@@ -11075,7 +10462,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   box-sizing: border-box;
   width: 64px;
   padding: 8px 0;
-  overflow: hidden;
   border: 1px solid var(--ad-hairline);
   border-radius: 20px;
   background: #fff;
@@ -11097,7 +10483,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell #admin-characters .wb-roles .admin-pick-row {
   position: relative;
   display: block;
-  height: 52px;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -11108,18 +10493,13 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell #admin-characters .wb-roles .admin-pick {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   box-sizing: border-box;
   width: 100%;
-  height: 52px;
-  min-height: 52px;
-  padding: 0 11px;
   border: 0;
   border-radius: 0;
   background: transparent;
-  text-align: left;
 }
 .account-admin-page.admin-shell #admin-characters .wb-roles .admin-pick:hover {
   background: #faf9f7;
@@ -11128,13 +10508,9 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
   border-radius: 50%;
   box-shadow: none;
-  color: var(--ad-text);
   font-style: normal;
-  font-size: 15px;
   font-weight: 900;
 }
 .account-admin-page.admin-shell #admin-characters .admin-pick[data-seed="true"] .admin-pick-dot {
@@ -11143,8 +10519,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell #admin-characters .admin-pick-st {
   position: absolute;
-  top: 8px;
-  left: 40px;
   width: 12px;
   height: 12px;
   box-sizing: border-box;
@@ -11160,7 +10534,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell #admin-characters .admin-pick-text {
   display: flex;
-  flex-direction: column;
   min-width: 0;
   opacity: 0;
   white-space: nowrap;
@@ -11182,8 +10555,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 
 .account-admin-page.admin-shell #admin-characters .wb-roles .cocreation-badge {
   position: absolute;
-  top: 16px;
-  right: 10px;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--ad-t-slide) var(--ad-ease);
@@ -11227,7 +10598,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell #admin-characters .wb-card {
   display: flex;
   flex-direction: column;
-  min-height: 560px;
   padding: 0;
 }
 .account-admin-page.admin-shell #admin-characters .wb-bar {
@@ -11260,11 +10630,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell #admin-characters .wb-tab:hover {
   background: #f3f1ee;
 }
-.account-admin-page.admin-shell #admin-characters .wb-tab[aria-current="true"] {
-  background: var(--ad-tint);
-  color: var(--ad-tint-ink);
-  font-weight: 700;
-}
 .account-admin-page.admin-shell #admin-characters .wb-dot {
   width: 7px;
   height: 7px;
@@ -11273,7 +10638,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   animation: adPop var(--ad-t-slide) var(--ad-ease) both;
 }
 .account-admin-page.admin-shell #admin-characters .wb-card-body {
-  display: block;
   flex: 1;
   padding: 24px 28px;
 }
@@ -11296,9 +10660,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell #admin-characters .wb-card .character-flow {
   display: block;
-}
-.account-admin-page.admin-shell #admin-characters .wb-card form.character-profile-form fieldset {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .account-admin-page.admin-shell #admin-characters .wb-card form.character-profile-form fieldset.cn-pane {
   display: flex;
@@ -11353,10 +10714,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   font-weight: 400;
 }
 .account-admin-page.admin-shell button.cn-x {
-  width: 22px;
-  min-width: 22px;
-  height: 22px;
-  min-height: 22px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -11381,12 +10738,9 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell button.cn-add-wide {
   width: 100%;
-  height: 40px;
-  border-radius: 12px;
 }
 .account-admin-page.admin-shell .cn-cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 .account-admin-page.admin-shell .cn-card {
@@ -11411,7 +10765,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   align-items: center;
   justify-content: center;
   height: auto;
-  min-height: 140px;
   border: 1px dashed #c9c2b8;
   border-radius: 14px;
   font-size: 14px;
@@ -11494,9 +10847,7 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   box-shadow: none;
 }
 .account-admin-page.admin-shell #admin-characters .wb-roster {
-  max-height: calc(100vh - 32px);
   overflow-x: hidden;
-  overflow-y: auto;
   scrollbar-width: none;
 }
 .account-admin-page.admin-shell #admin-characters .wb-roles .admin-pick-row,
@@ -11511,15 +10862,10 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell #admin-characters .admin-pick-dot {
   width: 36px;
   height: 36px;
-  color: #fff;
-  font-size: 14px;
 }
 .account-admin-page.admin-shell #admin-characters .admin-pick-st {
   top: 4px;
   left: 38px;
-}
-.account-admin-page.admin-shell #admin-characters .wb-roles .cocreation-badge {
-  top: 12px;
 }
 
 .account-admin-page.admin-shell #admin-characters .wb-preview .pw {
@@ -11574,21 +10920,11 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   color: var(--ad-warn);
 }
 
-.account-admin-page.admin-shell #admin-characters .admin-pick-dot {
-  color: var(--ink, #fff);
-}
-
 .account-admin-page.admin-shell .xy-plot:has(.xy-hit:hover, .xy-hit:focus) > .xy-guide {
   opacity: 1;
 }
 .account-admin-page.admin-shell #admin-cocreation .cc-chip.cc-chip-star {
   color: var(--ad-warn);
-}
-
-.account-admin-page.admin-shell .tiers-detail .tiers-codes-table tr {
-  grid-template-columns: 40px 376px 84px 140px minmax(0, 1fr) 110px 80px;
-  gap: 10px;
-  padding: 0 12px;
 }
 .account-admin-page.admin-shell .tiers-detail .tiers-code-text {
   white-space: nowrap;
@@ -11600,12 +10936,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   justify-content: start;
   justify-items: start;
   text-align: left;
-}
-.account-admin-page.admin-shell #admin-characters .wb-roles .cocreation-badge {
-  top: 14px;
-  right: 8px;
-  padding: 0 8px;
-  font-size: 11px;
 }
 
 .account-admin-page.admin-shell #admin-characters .wb-roster {
@@ -11801,11 +11131,7 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   flex-direction: column;
   gap: 10px;
   box-sizing: border-box;
-  min-height: 150px;
-  padding: 12px 14px;
-  border: 1px solid var(--ad-hairline);
   border-radius: 12px;
-  background: #fbfaf8;
 }
 .account-admin-page.admin-shell #admin-cocreation .cc-draft-box textarea {
   min-height: 84px;
@@ -12016,8 +11342,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 .account-admin-page.admin-shell .cn-pair .cn-lab > span {
   color: var(--ad-muted);
-  font-size: 11px;
-  line-height: 1;
 }
 .account-admin-page.admin-shell .cn-pair .cn-situation-lab {
   grid-column: 1 / -1;
@@ -12440,7 +11764,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   --fld-h: 40px;
   --ta-min: 112px;
   --ta-max: 360px;
-  --wb-rail-top: 100px;
 }
 /* ---- the page itself never scrolls sideways, and the left navigation never moves ---- */
 .account-admin-page.admin-shell .admin-frame,
@@ -12490,9 +11813,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 
 /* 版本历史 uses the card's whole width (the forms keep their reading measure) */
-.account-admin-page.admin-shell #admin-characters .wb-card .character-flow:has(.vh) {
-  max-width: none;
-}
 
 /* ---- 角色工作台: one rule for every field, on every tab ---- */
 .account-admin-page.admin-shell
@@ -12571,13 +11891,7 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 /* 主色 sits in the grid like every other field: its text box is one column wide, the swatch (a square of the same height) and the live
    chip sit in the second column, the palette runs under both */
 .account-admin-page.admin-shell #admin-characters .wb-card .colour-field {
-  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: end;
-  gap: 10px 20px;
-}
-.account-admin-page.admin-shell #admin-characters .wb-card .colour-field > label {
-  flex: none;
 }
 .account-admin-page.admin-shell #admin-characters .wb-card .colour-tools {
   display: flex;
@@ -12595,12 +11909,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   grid-column: 1 / -1;
 }
 /* 声音: the folded sections lay their fields out on the same two columns as the fieldsets */
-.account-admin-page.admin-shell #admin-characters .wb-card details::details-content {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.account-admin-page.admin-shell #admin-characters .wb-card .cn-pair {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px;
-}
 /* 声音: the referenceId and the checkboxes share the grid's columns */
 .account-admin-page.admin-shell #admin-characters .wb-card label:has(> input[aria-label*="referenceId"]),
 .account-admin-page.admin-shell #admin-characters .wb-card label:has(> input[type="text"]) {
@@ -13024,12 +12332,8 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   gap: 2px;
 }
 .account-admin-page.admin-shell #admin-characters .admin-pick-head {
-  display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 8px;
   margin: 0;
-  padding: 4px 0 2px;
   color: var(--ad-muted);
   font-size: 11px;
   font-weight: 700;
@@ -14003,8 +13307,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell .wl-row {
   display: grid;
   /* Part 27 handle and × (28 px each) in Part 29's wider weight column */
-  grid-template-columns: 28px 22px minmax(0, 1fr) 116px 28px;
-  align-items: center;
   gap: 8px;
   padding: 10px;
   border: 1px solid var(--ad-border);
@@ -14038,18 +13340,15 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell .wl-grip {
   cursor: grab;
   color: var(--ad-muted);
-  line-height: 32px;
   user-select: none;
   touch-action: none;
 }
 .account-admin-page.admin-shell .wl-no {
   color: var(--ad-muted);
   font-variant-numeric: tabular-nums;
-  line-height: 32px;
 }
 .account-admin-page.admin-shell .wl-text {
   width: 100%;
-  resize: vertical;
 }
 .account-admin-page.admin-shell .wl-weight-wrap {
   white-space: nowrap;
@@ -14058,7 +13357,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   gap: 4px;
 }
 .account-admin-page.admin-shell .wl-weight {
-  width: 64px;
   text-align: right;
 }
 .account-admin-page.admin-shell .wl-pct {
@@ -14233,7 +13531,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell #admin-characters .wb-card textarea.gb {
   box-sizing: border-box;
   min-height: 0;
-  max-height: none;
   padding: 8px 12px;
   overflow: hidden;
   field-sizing: fixed;
@@ -14499,15 +13796,11 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 }
 /* the rail: group headings are readable at rest (the name above, the fold and the count under it) */
 .account-admin-page.admin-shell #admin-characters .admin-pick-head > .dc-text span {
-  font-size: 10px;
   letter-spacing: 0;
   white-space: nowrap;
 }
 .account-admin-page.admin-shell #admin-characters .admin-pick-head {
-  flex-wrap: wrap;
   width: 100%;
-  min-height: 0;
-  padding: 6px 2px 4px;
   border: 0;
   border-radius: var(--ad-radius);
   background: transparent;
@@ -14518,7 +13811,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   opacity: 1;
   display: block;
   flex-basis: 100%;
-  text-align: center;
 }
 .account-admin-page.admin-shell #admin-characters .admin-pick-head > .dc-text span {
   max-width: none;
@@ -14531,9 +13823,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
   order: 2;
 }
 .account-admin-page.admin-shell #admin-characters .admin-pick-head h3 {
-  margin: 0;
-}
-.account-admin-page.admin-shell #admin-characters .admin-pick-group > h3 {
   margin: 0;
 }
 .account-admin-page.admin-shell #admin-characters .wb-roster {
@@ -15053,15 +14342,11 @@ button:not(
 }
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .points-cocreation.pt-cc > button {
   align-self: flex-end;
-  margin-left: auto;
 }
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .points-cocreation .pt-lb {
   flex: 0 0 auto;
 }
 /* 邀请: one row of fields, labels and fields on shared lines, the button and the checkbox on the field line */
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) form.tiers-form {
-  align-items: end;
-}
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .tiers-field {
   align-self: end;
 }
@@ -15166,12 +14451,7 @@ button:not(
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) form.tiers-form {
   display: flex;
   flex-direction: row;
-  flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--ad-sp-3) var(--ad-sp-3);
-}
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) form.tiers-form [data-w="xs"] {
-  width: var(--ad-w-xs);
 }
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) form.tiers-form [data-w="s"] {
   width: var(--ad-w-s);
@@ -15179,9 +14459,6 @@ button:not(
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) form.tiers-form [data-w="l"],
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) form.tiers-form [data-w="m"] {
   width: var(--ad-w-m);
-}
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) form.tiers-form .tiers-form-actions {
-  margin-left: auto;
 }
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .models-table :is(th, td):first-child {
   white-space: normal;
@@ -15316,8 +14593,6 @@ button:not(
    whole number of pitches high, so a scrolled rail ends on a whole avatar — never one cut in half under a group count */
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) #admin-characters .wb-roles {
   gap: 0;
-  flex: none;
-  max-height: round(down, calc(100dvh - 265px), 46px);
 }
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) #admin-characters .wb-roles .admin-pick-group {
   margin: 0;
@@ -15325,11 +14600,6 @@ button:not(
   gap: 0;
 }
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) #admin-characters .wb-roles .admin-pick-group > h3 {
-  box-sizing: border-box;
-  height: 92px;
-  margin: 0;
-  overflow: hidden;
-  display: flex;
   flex-direction: column;
   justify-content: center;
 }
@@ -15346,8 +14616,6 @@ button:not(
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) #admin-characters .wb-roles .admin-pick-row {
   box-sizing: border-box;
   flex: none;
-  height: 46px;
-  min-height: 46px;
   margin: 0;
   padding-block: 1px;
 }
@@ -15503,8 +14771,6 @@ button:not(
 }
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .admin-date-pick:is(button) {
   min-width: 0;
-  padding-inline: 0;
-  font-size: 11px;
 }
 .account-admin-page.admin-shell .admin-date-picks {
   display: grid;
@@ -16312,7 +15578,6 @@ button:not(
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--ad-sp-5, 20px);
-  align-items: start;
 }
 .account-admin-page.admin-shell .pw-half {
   min-width: 0;
@@ -16531,15 +15796,11 @@ button:not(
   list-style: none;
 }
 .account-admin-page.admin-shell .sp-sample {
-  display: flex;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--ad-bg);
   animation: adIn calc(240ms * var(--ad-motion)) var(--ad-ease) both;
-  transition: background calc(160ms * var(--ad-motion)) var(--ad-ease);
 }
 .account-admin-page.admin-shell .sp-sample:hover {
   background: var(--ad-tint);
@@ -17858,16 +17119,11 @@ details.pw-review-section:has(> summary.dc)::details-content {
 
 /* 导出: one wrapping row of label + control groups, then 导出 · 取消 */
 .account-admin-page.admin-shell .ex-panel .ex-body {
-  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 24px;
   margin: 0;
 }
 .account-admin-page.admin-shell .ex-panel .ex-row {
   display: flex;
-  align-items: center;
-  gap: 8px;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-input {
   width: auto;
@@ -18719,7 +17975,6 @@ details.pw-review-section:has(> summary.dc)::details-content {
   overflow-x: auto;
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-memes .mm-meaning {
-  min-width: 180px;
   max-width: none;
 }
 /* one row height: 释义 two lines at most (no ellipsis: the second line fades), the tags on one line (two and 「+n」), the badges under the
@@ -18797,9 +18052,6 @@ details.pw-review-section:has(> summary.dc)::details-content {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-}
-.account-admin-page.admin-shell [data-panel="memes"] .mm-entry-panel .mm-form {
-  max-width: 640px;
 }
 .account-admin-page.admin-shell [data-panel="memes"] tr.mm-inline-row > td {
   padding: 12px;
@@ -19532,9 +18784,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
     white-space: nowrap;
   }
   .page-shell .head-actions {
-    grid-column: 2;
     grid-row: 1;
-    margin: 0;
     gap: 0;
     min-width: 0;
   }
@@ -19565,10 +18815,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
     grid-column: 2 / 4;
     grid-row: 2;
     margin: 0;
-    font-size: 12px;
-    letter-spacing: 0;
     line-height: 18px;
-    text-align: center;
     overflow-wrap: anywhere;
   }
   .page-shell .site-head .head-hint {
@@ -19609,7 +18856,6 @@ details.pw-review-section:has(> summary.dc)::details-content {
   }
   .page-shell .chat-head strong {
     font-size: 15px;
-    line-height: 20px;
   }
   .page-shell .chat-head .back-button {
     margin-left: 0;
@@ -19628,7 +18874,6 @@ details.pw-review-section:has(> summary.dc)::details-content {
     margin-bottom: 16px;
   }
   .page-shell[data-phase] .composer {
-    min-height: 60px;
     padding: 8px;
   }
   .page-shell .play-button,
@@ -19640,9 +18885,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
     display: block;
     position: relative;
     width: 100%;
-    height: 68px;
     flex: none;
-    margin-top: 8px;
     padding: 0;
     left: auto;
     bottom: auto;
@@ -19668,10 +18911,6 @@ details.pw-review-section:has(> summary.dc)::details-content {
     border-radius: 50%;
     font-size: 18px;
   }
-  .page-shell[data-phase="chat"] .preview-note,
-  .page-shell[data-phase="expanding"] .preview-note {
-    display: none;
-  }
   .page-shell[data-phase="browse"] .preview-note,
   .page-shell[data-phase="hover"] .preview-note {
     display: block;
@@ -19686,7 +18925,6 @@ details.pw-review-section:has(> summary.dc)::details-content {
 /* Part 17: consent line, erase sheets, grace hint, Turnstile box and the legal pages. */
 .acct-legal {
   margin: 0;
-  font-size: 13px;
   line-height: 1.7;
   color: #3b4a45;
 }
@@ -19921,63 +19159,32 @@ body.legal-page {
 }
 
 /* Part 21b: model picker (reuses the account sheet frame), the points line, and the backup-model note. */
-.mp-balance {
-  margin: 0 0 12px;
-  font-size: 15px;
-  font-weight: 600;
-  color: #294b40;
-}
 .mp-body {
   display: grid;
-  gap: 10px;
 }
 .mp-card {
-  display: grid;
-  gap: 6px;
-  min-height: 44px;
-  padding: 14px 16px;
-  border: 1px solid #b9c4bf;
-  border-radius: 14px;
-  background: #fff;
   color: inherit;
   font: inherit;
   text-align: left;
 }
 .mp-card.is-current {
   border-color: #294b40;
-  box-shadow: inset 0 0 0 1px #294b40;
 }
 .mp-name {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 16px;
-  font-weight: 600;
 }
 .mp-tag {
-  padding: 1px 8px;
   border-radius: 999px;
-  background: #294b40;
   color: #fff;
-  font-size: 12px;
   font-style: normal;
-  font-weight: 400;
 }
 .mp-prices {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 .mp-prices b {
-  padding: 3px 10px;
   border-radius: 999px;
-  background: #ece8dd;
-  font-size: 13px;
-  font-weight: 500;
-}
-.mp-confirm {
-  padding: 4px 0;
-  font-size: 16px;
 }
 .text-with-note {
   display: grid;
@@ -19992,11 +19199,6 @@ body.legal-page {
 @media (min-width: 601px) {
   .mp-sheet {
     align-items: stretch;
-  }
-  .mp-sheet .acct-head,
-  .mp-sheet .acct-body,
-  .mp-sheet .acct-status {
-    width: min(480px, 100%);
   }
 }
 
@@ -20031,10 +19233,6 @@ body.legal-page {
   background: inherit;
   transform: rotate(45deg);
 }
-.mp-speed {
-  font-size: 13px;
-  color: #5b6b65;
-}
 .cc-used {
   margin: 0 16px 8px;
   padding: 8px 12px;
@@ -20061,23 +19259,14 @@ body.legal-page {
 }
 .acct-pw {
   display: flex;
-  gap: 8px;
-  align-items: stretch;
 }
 .acct-pw .acct-input {
   flex: 1;
   min-width: 0;
 }
 .acct-reveal {
-  min-height: 48px;
-  min-width: 44px;
-  padding: 0 12px;
-  border: 1px solid #b9c4bf;
-  border-radius: 12px;
-  background: #fff;
   color: #294b40;
   font: inherit;
-  font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -20098,7 +19287,6 @@ body.legal-page {
    at 390 px: one column, 48 px touch rows, long values wrap. */
 .mi-body {
   display: grid;
-  gap: 18px;
   align-content: start;
   padding-top: 8px;
 }
@@ -20107,7 +19295,6 @@ body.legal-page {
   gap: 2px;
 }
 .mi-heading {
-  margin: 0 0 4px;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -20117,15 +19304,10 @@ body.legal-page {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 48px;
   padding: 6px 0;
-  border-bottom: 1px solid rgba(36, 48, 47, 0.1);
 }
 .mi-key {
   flex: none;
-  min-width: 4.5em;
-  color: #5c6a64;
-  font-size: 14px;
 }
 .mi-key:empty {
   display: none;
@@ -20134,28 +19316,12 @@ body.legal-page {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 16px;
-}
-.mi-number {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  letter-spacing: 0.12em;
 }
 .mi-small {
   flex: none;
-  min-height: 36px;
-  min-width: 56px;
-  padding: 4px 12px;
-  border: 1px solid rgba(41, 75, 64, 0.35);
   border-radius: 999px;
-  background: transparent;
-  color: #294b40;
   font: inherit;
-  font-size: 14px;
   cursor: pointer;
-}
-.mi-small.acct-primary {
-  background: #294b40;
-  color: #fff;
 }
 .mi-input {
   flex: 1;
@@ -20167,13 +19333,11 @@ body.legal-page {
 }
 .mi-action {
   flex: 1;
-  min-height: 48px;
   padding: 0;
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 16px;
   text-align: left;
   cursor: pointer;
 }
@@ -20181,33 +19345,19 @@ body.legal-page {
   color: #8a958f;
   font-size: 20px;
 }
-.mi-signup-first {
-  margin: 12px 0 0;
-  font-size: 16px;
-  color: #24302f;
-}
 .mi-foot {
   display: grid;
-  margin-top: 6px;
 }
 .mi-logout {
-  min-height: 48px;
-  border: 1px solid rgba(41, 75, 64, 0.35);
-  border-radius: 12px;
   text-decoration: none;
 }
 /* 删除我的账号 / 清除本设备的体验数据: kept apart from the everyday buttons above. */
 .mi-danger {
   display: grid;
-  margin-top: 28px;
-  padding-top: 18px;
-  border-top: 1px solid rgba(138, 47, 39, 0.25);
 }
 .mi-danger .acct-danger {
-  min-height: 48px;
   border: 0;
   border-radius: 12px;
-  color: #fff;
   font: inherit;
   cursor: pointer;
 }
@@ -20227,8 +19377,6 @@ body.legal-page {
   min-height: 44px;
   padding: 6px 18px;
   border: 0;
-  border-radius: 12px;
-  background: #294b40;
   color: #fff;
   font: inherit;
   cursor: pointer;
@@ -20592,31 +19740,15 @@ body.legal-page {
   color: var(--bb-ink);
   border-radius: 50%;
 }
-.page-shell .message-avatar {
-  border: 2px solid transparent;
-  border-radius: 50%;
-  background:
-    linear-gradient(140deg, var(--aura-3), var(--aura-2)) padding-box,
-    conic-gradient(from 200deg, var(--accent), var(--aura-3), var(--aura-2), var(--accent)) border-box;
-  color: var(--bb-ink);
-  font-weight: 900;
-}
 .page-shell .text-bubble {
-  background: var(--bb-ink);
-  color: #fff;
   border-radius: 22px 6px 22px 22px;
   padding: 11px 16px;
   line-height: 1.45;
 }
 .page-shell .message-row.incoming .incoming-text {
-  background: rgba(255, 255, 255, 0.9);
-  color: var(--bb-ink);
-  box-shadow: inset 0 0 0 1px #fff;
   border-radius: 6px 22px 22px 22px;
 }
 .page-shell .voice-bubble {
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: inset 0 0 0 1px #fff;
   border-radius: 6px 22px 22px 22px;
   padding: 5px 8px 5px 5px;
 }
@@ -20626,7 +19758,6 @@ body.legal-page {
 .page-shell .play-button {
   gap: 10px;
   padding: 0 4px 0 0;
-  color: var(--bb-ink);
 }
 .page-shell .play-button > svg:first-child {
   fill: currentColor;
@@ -20637,7 +19768,6 @@ body.legal-page {
   flex: none;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
 }
 .page-shell .play-button:hover,
 .page-shell .play-button[data-playing="true"] {
@@ -20647,11 +19777,7 @@ body.legal-page {
   color: var(--accent);
   opacity: 0.6;
 }
-.page-shell .transcript-toggle {
-  color: var(--bb-sub);
-}
 .page-shell .transcript {
-  background: rgba(255, 255, 255, 0.9);
   border-radius: 6px 22px 22px 22px;
 }
 .page-shell[data-phase] .composer {
@@ -20661,8 +19787,6 @@ body.legal-page {
   gap: 6px;
   border: 0;
   border-radius: 28px;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: inset 0 0 0 1px #fff;
 }
 .page-shell .composer textarea {
   border: 0;
@@ -20677,8 +19801,6 @@ body.legal-page {
 }
 .page-shell .send-button {
   border-radius: 50%;
-  background: var(--bb-ink);
-  color: #fff;
 }
 .page-shell .send-button svg {
   width: 20px;
@@ -20690,8 +19812,6 @@ body.legal-page {
   margin-inline: auto;
   padding: 6px 12px;
   border-radius: 4px;
-  background: #fff;
-  color: #3f3f3f;
   box-shadow: 0 4px 12px rgba(40, 24, 60, 0.12);
   transform: rotate(-1.5deg);
 }
@@ -20965,7 +20085,6 @@ html:has(.signed-out-page) {
 .mi-section {
   padding: 4px 16px;
   border-radius: 24px;
-  background: rgba(255, 255, 255, 0.85);
   animation: bb-rise 420ms var(--bb-ease) both;
 }
 .mi-section:nth-child(1) {
@@ -20982,7 +20101,6 @@ html:has(.signed-out-page) {
   display: grid;
   gap: 12px;
   padding: 18px;
-  background: rgba(255, 255, 255, 0.9);
 }
 .mi-row {
   min-height: 52px;
@@ -20994,7 +20112,6 @@ html:has(.signed-out-page) {
 .mi-key {
   min-width: 72px;
   font-size: 13px;
-  color: #3f3f3f;
 }
 .mi-val {
   font-size: 15px;
@@ -21010,19 +20127,14 @@ html:has(.signed-out-page) {
   min-width: 0;
   padding: 0 12px;
   border: 1px solid #e4ded7;
-  background: #fff;
-  color: var(--bb-ink);
   font-size: 13px;
   transition:
     background 200ms ease,
     color 200ms ease;
 }
 .mi-small.acct-primary {
-  background: var(--bb-ink);
-  color: #fff;
   min-height: 32px;
   font-size: 13px;
-  font-weight: 400;
 }
 .mi-link {
   border-bottom: 1px solid #f0ece7;
@@ -21043,8 +20155,6 @@ html:has(.signed-out-page) {
   height: 26px;
   padding: 0 12px;
   border-radius: 999px;
-  background: var(--bb-ink);
-  color: #fff;
   display: flex;
   align-items: center;
   font-size: 12px;
@@ -21054,7 +20164,6 @@ html:has(.signed-out-page) {
   height: 26px;
   padding: 0 10px;
   border-radius: 999px;
-  background: #f3f0ec;
   display: flex;
   align-items: center;
   font-family: var(--bb-mono);
@@ -21083,12 +20192,10 @@ html:has(.signed-out-page) {
 }
 .mi-daily {
   font-size: 14px;
-  color: #3f3f3f;
 }
 .mi-meter {
   height: 10px;
   border-radius: 999px;
-  background: #efebe6;
   overflow: hidden;
 }
 .mi-fill {
@@ -21108,8 +20215,6 @@ html:has(.signed-out-page) {
   height: 44px;
   border: 1px solid #e4ded7;
   border-radius: 999px;
-  background: #fff;
-  color: var(--bb-ink);
   font: inherit;
   font-size: 14px;
   font-weight: 700;
@@ -21120,8 +20225,6 @@ html:has(.signed-out-page) {
 }
 .mi-pillbtn.is-main {
   border-color: transparent;
-  background: var(--bb-ink);
-  color: #fff;
 }
 .mi-quota-card.is-guest .mi-q-buttons {
   display: grid;
@@ -21148,7 +20251,6 @@ html:has(.signed-out-page) {
   margin: 0;
   text-align: center;
   font-size: 13px;
-  color: var(--bb-sub);
 }
 .mi-foot {
   margin-top: 0;
@@ -21158,8 +20260,6 @@ html:has(.signed-out-page) {
   padding: 0 16px;
   border: 0;
   border-radius: 24px;
-  background: rgba(255, 255, 255, 0.85);
-  color: var(--bb-ink);
   font-size: 15px;
   text-align: left;
 }
@@ -21172,7 +20272,6 @@ html:has(.signed-out-page) {
 .mi-danger .acct-danger {
   min-height: 44px;
   background: transparent;
-  color: var(--bb-sub);
   font-size: 13px;
   text-decoration: underline;
 }
@@ -21518,9 +20617,6 @@ html:has(.signed-out-page) {
   .bl-list {
     padding-inline: 12px;
   }
-  .bl-title {
-    font-size: 13px;
-  }
 }
 /* A history row is a fixed three-column grid: icon | text (left, fills, wraps) | points (right, fixed, never wraps). */
 .bl-row {
@@ -21643,7 +20739,6 @@ html:has(.signed-out-page) {
     radial-gradient(70% 30% at 10% 10%, var(--aura-1, #c6e4ff) 0%, transparent 70%),
     radial-gradient(60% 30% at 95% 45%, var(--aura-2, #d5f6ee) 0%, transparent 70%),
     radial-gradient(80% 35% at 30% 100%, var(--aura-3, #97c8f5) 0%, transparent 70%), var(--bb-paper);
-  color: var(--bb-ink);
   animation: bb-up 420ms var(--bb-ease) both;
 }
 .cc-sheet .cc-head {
@@ -22253,7 +21348,6 @@ html.theme-fade *::after {
 }
 /* The player's own avatar sits beside their bubbles: drawn by the stylesheet, so a message row has nothing extra in it. */
 .page-shell .message-row.outgoing {
-  align-items: flex-end;
   gap: 8px;
 }
 .page-shell .message-row.outgoing::after {
@@ -22624,9 +21718,6 @@ html.theme-fade *::after {
 }
 
 /* ---- 我的信息 in soft colours: a tinted points card and soft accent buttons instead of black and white ---- */
-.mi-sheet {
-  color: var(--bb-ink);
-}
 .mi-quota-card {
   background: linear-gradient(160deg, #cfe3ff 0%, #d4f3e6 100%);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85);
@@ -24318,18 +23409,6 @@ body,
 @media (prefers-reduced-motion: reduce) {
   .face-dur.is-new,
   .preview-note.is-filled {
-    animation: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .msg-scrim,
-  .msg-menu,
-  .msg-lift,
-  .quote-strip,
-  .rating-mark.is-new,
-  .page-shell .message-row.is-flash .text-bubble,
-  .page-shell .message-row.is-flash .voice-bubble {
     animation: none;
   }
 }
