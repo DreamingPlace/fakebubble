@@ -1,12 +1,12 @@
-import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
  * Part 63: BYOK (a signed-up player brings their own API key). The tables are installed by an idempotent, digest-checked runtime
  * step (like the share and turn tables). No numbered migration: `expected-migrations` stays as it was. STOP code on any drift:
- * WEB_BYOK_SCHEMA_MISMATCH. Every table name starts with `web_byok_`; the guard is `name GLOB 'web_byok_*'` and matches nothing
- * else (tests/web/unit/web-byok-63.test.ts pins it both ways).
+ * WEB_BYOK_SCHEMA_MISMATCH. The fresh-install guard is the step's own table names, exactly: a table of another step
+ * that starts with `web_byok_` is not this step's (tests/web/unit/web-byok-63.test.ts pins it both ways).
  *
  *  - web_byok_keys: one row per saved key. `sealed` is nonce(12) || AES-256-GCM ciphertext || tag(16) under a key derived from
  *    SEAL_KEY (HKDF, label 'byok-key-v1'), authenticated with the row id and the provider, so a sealed value cannot be moved to
@@ -57,51 +57,30 @@ const refusalStatements = [
   `CREATE TABLE web_model_refusals(key_id TEXT NOT NULL CHECK(length(key_id)=32),model TEXT NOT NULL CHECK(length(model) BETWEEN 1 AND 128),
     created_at INTEGER NOT NULL,PRIMARY KEY(key_id,model)) STRICT`,
 ];
-const REFUSAL_TABLES = ['web_model_refusal_schema', 'web_model_refusals'];
+export const MODEL_REFUSAL_SCHEMA = defineStep({
+  marker: 'web_model_refusal_schema',
+  markerDdl:
+    'CREATE TABLE web_model_refusal_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_MODEL_REFUSAL_SCHEMA_MISMATCH',
+  statements: refusalStatements,
+});
 function installWebModelRefusals(store: BusinessStore) {
-  const digest = createHash('sha256').update(refusalStatements.join(';\n')).digest('hex');
-  const present = () =>
-    store.all<{ name: string }>(
-      `SELECT name FROM sqlite_master WHERE type='table' AND name IN (${REFUSAL_TABLES.map(() => '?').join(',')}) ORDER BY name`,
-      ...REFUSAL_TABLES,
-    );
-  if (present().length === 0) {
-    for (const sql of refusalStatements) store.all(sql);
-    store.all(
-      'CREATE TABLE web_model_refusal_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-    );
-    store.run('INSERT INTO web_model_refusal_schema VALUES (1,?)', digest);
-  }
-  ensure(present().length === REFUSAL_TABLES.length, 'WEB_MODEL_REFUSAL_SCHEMA_MISMATCH');
-  const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_model_refusal_schema');
-  ensure(
-    rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === digest,
-    'WEB_MODEL_REFUSAL_SCHEMA_MISMATCH',
-  );
+  applyStep(store, MODEL_REFUSAL_SCHEMA, { present: true });
 }
 /** The four rows the budget ledger needs so a BYOK attempt can be recorded without touching a real provider's budget. */
 export const BYOK_LEDGER_PROVIDER = 'byok';
 const FAR = 8_640_000_000_000_000;
 
+export const BYOK_SCHEMA = defineStep({
+  marker: 'web_byok_schema',
+  markerDdl: 'CREATE TABLE web_byok_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_BYOK_SCHEMA_MISMATCH',
+  statements,
+});
+
 export function installWebByok(store: BusinessStore, now: number, textCapacity: number) {
-  const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
   store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_byok_schema'")) {
-      ensure(!store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_byok_*'"), 'WEB_BYOK_SCHEMA_MISMATCH');
-      for (const sql of statements) store.all(sql);
-      store.all(
-        'CREATE TABLE web_byok_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_byok_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_byok_schema');
-    const tables = store.get<{ n: number }>(
-      "SELECT count(*) n FROM sqlite_master WHERE type='table' AND name GLOB 'web_byok_*' AND name<>'web_byok_schema'",
-    )!.n;
-    ensure(
-      rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === digest && tables === 6,
-      'WEB_BYOK_SCHEMA_MISMATCH',
-    );
+    applyStep(store, BYOK_SCHEMA, { present: true });
     installWebModelRefusals(store);
     // The pseudo provider the ledger records BYOK text attempts under (see docs/status/part-63.md, "the budget exception").
     // It has a bound that can never bind (held is ONE bookkeeping micro per attempt) and a slot pool of its own. It is never a

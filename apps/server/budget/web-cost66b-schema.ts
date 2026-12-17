@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep, runStatements } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import type { SystemIntegrity } from '../../../packages/contracts/web-system.ts';
 
 /**
- * Part 66b: what a business start may read, one digest-checked RUNTIME STEP (no numbered migration: expected-migrations stays
+ * Part 66b: what a business start may read, one digest-checked RUNTIME COST66B_SCHEMA (no numbered migration: expected-migrations stays
  * byte-identical, last step 131). Installed at business-object start next to Part 66's step; an older Worker ignores every object
  * below (a trigger that fills a queue nobody reads changes no answer), so a rollback stays safe.
  *
@@ -32,39 +32,26 @@ const PENDING = 'web_cost66b_pending';
 const FK = 'web_cost66b_fk_checks';
 const MARKER = 'web_cost66b_schema';
 const KNOWN = "NEW.state='known' AND NEW.outcome IN ('succeeded','failed') AND NEW.provider<>'byok'";
-const objects: [name: string, statement: string][] = [
-  [PENDING, `CREATE TABLE ${PENDING}(ref TEXT PRIMARY KEY CHECK(length(ref) BETWEEN 5 AND 300)) STRICT`],
-  [
-    'web_cost66b_known_insert',
-    `CREATE TRIGGER web_cost66b_known_insert AFTER INSERT ON web_provider_attempts WHEN ${KNOWN}
+const statements = [
+  `CREATE TABLE ${PENDING}(ref TEXT PRIMARY KEY CHECK(length(ref) BETWEEN 5 AND 300)) STRICT`,
+  `CREATE TRIGGER web_cost66b_known_insert AFTER INSERT ON web_provider_attempts WHEN ${KNOWN}
     BEGIN INSERT OR IGNORE INTO ${PENDING}(ref) VALUES (NEW.operation_id||':'||NEW.phase||':'||NEW.ordinal); END`,
-  ],
-  [
-    'web_cost66b_known_update',
-    `CREATE TRIGGER web_cost66b_known_update AFTER UPDATE OF state ON web_provider_attempts WHEN ${KNOWN}
+  `CREATE TRIGGER web_cost66b_known_update AFTER UPDATE OF state ON web_provider_attempts WHEN ${KNOWN}
     BEGIN INSERT OR IGNORE INTO ${PENDING}(ref) VALUES (NEW.operation_id||':'||NEW.phase||':'||NEW.ordinal); END`,
-  ],
-  [
-    FK,
-    `CREATE TABLE ${FK}(kind TEXT NOT NULL CHECK(kind IN ('deploy','operator')),
+  `CREATE TABLE ${FK}(kind TEXT NOT NULL CHECK(kind IN ('deploy','operator')),
     version TEXT NOT NULL CHECK(length(version) BETWEEN 1 AND 128),checked_at INTEGER NOT NULL,
     violations INTEGER NOT NULL CHECK(violations>=0),tables_json TEXT NOT NULL,PRIMARY KEY(kind,version)) STRICT`,
-  ],
-  ['web_cost66b_operations_world', 'CREATE INDEX web_cost66b_operations_world ON web_operations(world_id)'],
-  ['web_cost66b_local_events_world', 'CREATE INDEX web_cost66b_local_events_world ON web_local_events(world_id)'],
-  [
-    'web_cost66b_local_events_operation',
-    'CREATE INDEX web_cost66b_local_events_operation ON web_local_events(operation_id)',
-  ],
+  'CREATE INDEX web_cost66b_operations_world ON web_operations(world_id)',
+  'CREATE INDEX web_cost66b_local_events_world ON web_local_events(world_id)',
+  'CREATE INDEX web_cost66b_local_events_operation ON web_local_events(operation_id)',
 ];
 const MARKER_DDL = `CREATE TABLE ${MARKER}(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT`;
-export const COST66B_DIGEST = createHash('sha256')
-  .update(objects.map(([, statement]) => statement).join(';\n'))
-  .digest('hex');
-/** Exactly this step's own names; the guard matches nothing else. */
-export const COST66B_NAMES = [...objects.map(([name]) => name), MARKER] as const;
-const MISMATCH = 'WEB_COST66B_SCHEMA_MISMATCH';
-const ownNames = `(${COST66B_NAMES.map((name) => `'${name}'`).join(',')})`;
+export const COST66B_SCHEMA = defineStep({
+  marker: MARKER,
+  markerDdl: MARKER_DDL,
+  stop: 'WEB_COST66B_SCHEMA_MISMATCH',
+  statements,
+});
 
 type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>;
 export const cost66bInstalled = (store: Pick<BusinessStore, 'get'>) =>
@@ -81,31 +68,20 @@ export function installCost66b(
 ) {
   for (const table of ['web_provider_attempts', 'web_operations', 'web_local_events'])
     if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", table)) return;
-  store.transaction(() => {
-    if (!cost66bInstalled(store)) {
-      ensure(!store.get(`SELECT 1 FROM sqlite_master WHERE name IN ${ownNames}`), MISMATCH);
-      for (const [, statement] of objects) store.run(statement);
-      store.run(MARKER_DDL);
-      store.run(`INSERT INTO ${MARKER} VALUES (1,?)`, COST66B_DIGEST);
-      for (const row of store.all<{ operation_id: string; phase: string; ordinal: number }>(
+  applyStep(store, COST66B_SCHEMA, {
+    storedStatements: true,
+    create: (target) => {
+      runStatements(target, COST66B_SCHEMA);
+      for (const row of target.all<{ operation_id: string; phase: string; ordinal: number }>(
         `SELECT operation_id,phase,ordinal FROM web_provider_attempts
         WHERE state='known' AND outcome IN ('succeeded','failed') AND provider<>'byok'`,
       ))
         if (!settled?.(row))
-          store.run(
+          target.run(
             `INSERT OR IGNORE INTO ${PENDING}(ref) VALUES (?)`,
             `${row.operation_id}:${row.phase}:${row.ordinal}`,
           );
-    }
-    const rows = store.all<{ version: number; sha256: string }>(`SELECT * FROM ${MARKER}`);
-    ensure(rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === COST66B_DIGEST, MISMATCH);
-    const stored = new Map(
-      store
-        .all<{ name: string; sql: string }>(`SELECT name,sql FROM sqlite_master WHERE name IN ${ownNames}`)
-        .map((row) => [row.name, row.sql]),
-    );
-    const expected: [string, string][] = [...objects, [MARKER, MARKER_DDL]];
-    ensure(stored.size === expected.length && expected.every(([name, sql]) => stored.get(name) === sql), MISMATCH);
+    },
   });
 }
 

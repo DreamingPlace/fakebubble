@@ -211,7 +211,7 @@ test('the live request: a reply carries the effective library - own entries, edi
 
 // ---- 2. the runtime step -------------------------------------------------------------------------------------------------------------
 
-test('the library tables are a digest-checked runtime step: idempotent, a foreign table or a changed digest stops the start', (t) => {
+test('the library tables are a digest-checked runtime step: idempotent, a leftover table of its own or a changed digest stops the start', (t) => {
   const f = fixture(t);
   installMemeLibrary(f.store);
   installMemeLibrary(f.store);
@@ -230,14 +230,14 @@ test('the library tables are a digest-checked runtime step: idempotent, a foreig
   );
   const foreign = schema128();
   t.after(() => foreign.close());
-  foreign.run('CREATE TABLE web_memelib_other(x INTEGER)');
+  foreign.run('CREATE TABLE web_memelib_entry(x INTEGER)');
   assert.throws(() => installMemeLibrary(foreign), { code: 'WEB_MEMELIB_SCHEMA_MISMATCH' });
   f.store.run('UPDATE web_memelib_schema SET sha256=?', 'f'.repeat(64));
   assert.throws(() => installMemeLibrary(f.store), { code: 'WEB_MEMELIB_SCHEMA_MISMATCH' });
   // the table is untouched by this step (its own STOP code is unchanged)
   const other = schema128();
   t.after(() => other.close());
-  other.run('CREATE TABLE web_meme_other(x INTEGER)');
+  other.run('CREATE TABLE web_meme_switch(x INTEGER)');
   assert.throws(() => installMemeStore(other), { code: 'WEB_MEME_SCHEMA_MISMATCH' });
 });
 

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
@@ -26,26 +27,15 @@ const statements = [
     BEGIN SELECT RAISE(ABORT,'WEB_UNKNOWN_RESOLUTION_IMMUTABLE'); END`,
 ];
 
+export const UNKNOWN_CALLS_SCHEMA = defineStep({
+  marker: 'web_unknown_calls_schema',
+  markerDdl:
+    'CREATE TABLE web_unknown_calls_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_UNKNOWN_CALLS_SCHEMA_MISMATCH',
+  statements,
+});
 export function installWebUnknownCalls(store: BusinessStore) {
-  const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_unknown_calls_schema'")) {
-      ensure(
-        !store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_unknown_*'"),
-        'WEB_UNKNOWN_CALLS_SCHEMA_MISMATCH',
-      );
-      for (const sql of statements) store.all(sql);
-      store.all(
-        'CREATE TABLE web_unknown_calls_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_unknown_calls_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_unknown_calls_schema');
-    ensure(
-      rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === digest,
-      'WEB_UNKNOWN_CALLS_SCHEMA_MISMATCH',
-    );
-  });
+  applyStep(store, UNKNOWN_CALLS_SCHEMA);
 }
 export const webUnknownCallsInstalled = (store: BusinessStore) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_unknown_calls_schema'");

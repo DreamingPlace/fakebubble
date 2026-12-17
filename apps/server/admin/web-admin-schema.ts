@@ -1,6 +1,6 @@
 import { hasInvitePermission, type InviteAdminPermission } from '../../../packages/contracts/web-admin-permissions.ts';
-import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 // Versioned additive extension of the web authority, not a rewrite of deployed schema113.
@@ -24,18 +24,14 @@ const statements = [
   `CREATE TABLE web_admin_audit(seq INTEGER PRIMARY KEY AUTOINCREMENT,actor_id TEXT,
     action TEXT NOT NULL,target_id TEXT NOT NULL,created_at INTEGER NOT NULL) STRICT`,
 ] as const;
+export const ADMIN_SCHEMA = defineStep({
+  marker: 'web_admin_schema',
+  markerDdl: 'CREATE TABLE web_admin_schema(version INTEGER PRIMARY KEY,sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_ADMIN_SCHEMA_MISMATCH',
+  statements,
+});
 export function installWebAdminSchema(store: BusinessStore) {
-  const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_admin_schema'")) {
-      ensure(!store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_admin_*'"), 'WEB_ADMIN_SCHEMA_MISMATCH');
-      for (const sql of statements) store.all(sql);
-      store.all('CREATE TABLE web_admin_schema(version INTEGER PRIMARY KEY,sha256 TEXT NOT NULL) STRICT');
-      store.run('INSERT INTO web_admin_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_admin_schema');
-    ensure(rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === digest, 'WEB_ADMIN_SCHEMA_MISMATCH');
-  });
+  applyStep(store, ADMIN_SCHEMA);
 }
 
 /** Legacy synthetic/original stores have no account extension. Provider sessions must be mapped. */

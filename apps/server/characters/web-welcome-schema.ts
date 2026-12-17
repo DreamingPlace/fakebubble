@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
@@ -33,33 +33,18 @@ const statements = [
     ),
   ),
 ];
-const TRIGGERS = 4;
+
+const WELCOME_SCHEMA = defineStep({
+  marker: 'web_welcome_schema',
+  markerDdl:
+    'CREATE TABLE web_welcome_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_WELCOME_SCHEMA_MISMATCH',
+  statements,
+});
 
 export function installWebWelcomeLines(store: BusinessStore) {
-  const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_welcome_schema'")) {
-      ensure(
-        !store.get(
-          "SELECT 1 FROM sqlite_master WHERE name IN ('web_welcome_material_lines','web_provider_welcome_lines','web_welcome_choices')",
-        ),
-        'WEB_WELCOME_SCHEMA_MISMATCH',
-      );
-      for (const sql of statements) store.all(sql);
-      store.all(
-        'CREATE TABLE web_welcome_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_welcome_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_welcome_schema');
-    const guards = store.get<{ n: number }>(
-      `SELECT count(*) n FROM sqlite_master WHERE type='trigger' AND name GLOB 'web_welcome_material_lines_*'
-      OR type='trigger' AND name GLOB 'web_provider_welcome_lines_*'`,
-    )!.n;
-    ensure(
-      rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === digest && guards === TRIGGERS,
-      'WEB_WELCOME_SCHEMA_MISMATCH',
-    );
+  applyStep(store, WELCOME_SCHEMA, {
+    present: true,
   });
 }
 

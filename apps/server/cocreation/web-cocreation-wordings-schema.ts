@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import { ensure } from '../../../packages/domain/errors.ts';
 import { COCREATION_THEME_IDS } from '../../../packages/contracts/cocreation-wordings.ts';
 
 /**
@@ -68,7 +67,13 @@ const statements = [
   `CREATE TRIGGER web_cocreation_wording_calls_retain BEFORE DELETE ON web_cocreation_wording_calls
     BEGIN SELECT RAISE(ABORT,'WEB_COCREATION_WORDINGS_IMMUTABLE'); END`,
 ];
-export const COCREATION_WORDINGS_DIGEST = createHash('sha256').update(statements.join(';\n')).digest('hex');
+export const COCREATION_WORDINGS_SCHEMA = defineStep({
+  marker: 'web_cocreation_wording_schema',
+  markerDdl:
+    'CREATE TABLE web_cocreation_wording_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_COCREATION_WORDINGS_SCHEMA_MISMATCH',
+  statements: statements,
+});
 
 export const wordingTablesExist = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_wording_schema'");
@@ -80,24 +85,5 @@ export function installCocreationWordings(store: BusinessStore) {
     !store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_prices'")
   )
     return;
-  store.transaction(() => {
-    if (!wordingTablesExist(store)) {
-      ensure(
-        !store.get(
-          "SELECT 1 FROM sqlite_master WHERE name GLOB 'web_cocreation_wording*' OR name GLOB 'web_cocreation_answer_wording*'",
-        ),
-        'WEB_COCREATION_WORDINGS_SCHEMA_MISMATCH',
-      );
-      for (const sql of statements) store.run(sql);
-      store.run(
-        'CREATE TABLE web_cocreation_wording_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_cocreation_wording_schema VALUES (1,?)', COCREATION_WORDINGS_DIGEST);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_cocreation_wording_schema');
-    ensure(
-      rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === COCREATION_WORDINGS_DIGEST,
-      'WEB_COCREATION_WORDINGS_SCHEMA_MISMATCH',
-    );
-  });
+  applyStep(store, COCREATION_WORDINGS_SCHEMA);
 }

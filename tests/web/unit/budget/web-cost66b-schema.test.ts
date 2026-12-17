@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Store } from '../../../../apps/server/platform/store.ts';
 import {
-  COST66B_DIGEST,
-  COST66B_NAMES,
+  COST66B_SCHEMA,
   checkForeignKeys,
   clearPendingSettlement,
   cost66bInstalled,
@@ -48,15 +47,15 @@ test('installs once (its eight exact names + the marker digest), idempotently; a
   installCost66b(store);
   assert.equal(cost66bInstalled(store), true);
   const names = store.all<{ name: string }>(
-    `SELECT name FROM sqlite_master WHERE name IN (${COST66B_NAMES.map(() => '?').join(',')})`,
-    ...COST66B_NAMES,
+    `SELECT name FROM sqlite_master WHERE name IN (${COST66B_SCHEMA.names.map(() => '?').join(',')})`,
+    ...COST66B_SCHEMA.names,
   );
   assert.equal(names.length, 8);
   assert.deepEqual(
     store
       .all<{ version: number; sha256: string }>('SELECT version,sha256 FROM web_cost66b_schema')
       .map((r) => ({ ...r })),
-    [{ version: 1, sha256: COST66B_DIGEST }],
+    [{ version: 1, sha256: COST66B_SCHEMA.digest }],
   );
   const bare = new Store(':memory:');
   t.after(() => bare.close());

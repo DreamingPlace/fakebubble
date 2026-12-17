@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
@@ -9,7 +8,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  * from (`base`), and the merge needs that revision's document back.
  *
  * NO numbered migration (expected-migrations is untouched: 56 + 56, last step 131). The table and its two triggers are a digest-checked
- * RUNTIME STEP, like Parts 39, 59 and 65: installed at business-object start and, on a database where that has not run yet, by the first
+ * RUNTIME CAST_HISTORY_SCHEMA, like Parts 39, 59 and 65: installed at business-object start and, on a database where that has not run yet, by the first
  * draft write (save, import, restore) before it writes. Reads never install: before the step has run the history is simply empty
  * (readers check the table exists). The step's MARKER is `web_cast_history_schema` (one row: version 1 and the sha256 of the statements
  * below). STOP code: WEB_CAST_HISTORY_SCHEMA_MISMATCH - one of this step's own names exists without the marker, the marker holds another
@@ -53,17 +52,14 @@ WHEN OLD.revision > (SELECT max(revision) FROM ${TABLE})-200
 BEGIN SELECT RAISE(ABORT,'WEB_CAST_HISTORY_IMMUTABLE'); END`,
 ];
 const MARKER_DDL = `CREATE TABLE ${MARKER}(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT`;
-export const CAST_HISTORY_DIGEST = createHash('sha256').update(statements.join(';\n')).digest('hex');
-/** Exactly this step's own names; the guard matches nothing else. */
-export const CAST_HISTORY_NAMES = [TABLE, MARKER, TRIGGER_NO_UPDATE, TRIGGER_KEEP_RECENT] as const;
+export const CAST_HISTORY_SCHEMA = defineStep({
+  marker: MARKER,
+  markerDdl: MARKER_DDL,
+  stop: 'WEB_CAST_HISTORY_SCHEMA_MISMATCH',
+  statements,
+});
 
 type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>;
-const MISMATCH = 'WEB_CAST_HISTORY_SCHEMA_MISMATCH';
-const ownNames = `(${CAST_HISTORY_NAMES.map((name) => `'${name}'`).join(',')})`;
-
-/** Whether the step has run (its marker exists). Reads use this to answer "no history yet" instead of failing. */
-export const castHistoryInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='${MARKER}'`);
 
 /**
  * Installs the step when it has not run (needs the draft table of migration 129: without it nothing is installed) and checks it
@@ -71,27 +67,6 @@ export const castHistoryInstalled = (store: Pick<BusinessStore, 'get'>) =>
  */
 export function installCastHistory(store: Store) {
   if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cast_draft'")) return;
-  store.transaction(() => {
-    if (!castHistoryInstalled(store)) {
-      ensure(!store.get(`SELECT 1 FROM sqlite_master WHERE name IN ${ownNames}`), MISMATCH);
-      for (const statement of statements) store.run(statement);
-      store.run(MARKER_DDL);
-      store.run(`INSERT INTO ${MARKER} VALUES (1,?)`, CAST_HISTORY_DIGEST);
-    }
-    const rows = store.all<{ version: number; sha256: string }>(`SELECT * FROM ${MARKER}`);
-    ensure(rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === CAST_HISTORY_DIGEST, MISMATCH);
-    // The stored DDL is the statement that was digested: a table or trigger changed behind the marker's back is a mismatch too.
-    const stored = new Map(
-      store
-        .all<{ name: string; sql: string }>(`SELECT name,sql FROM sqlite_master WHERE name IN ${ownNames}`)
-        .map((row) => [row.name, row.sql]),
-    );
-    const expected: [string, string][] = [
-      [TABLE, statements[0]!],
-      [TRIGGER_NO_UPDATE, statements[1]!],
-      [TRIGGER_KEEP_RECENT, statements[2]!],
-      [MARKER, MARKER_DDL],
-    ];
-    ensure(stored.size === expected.length && expected.every(([name, sql]) => stored.get(name) === sql), MISMATCH);
-  });
+  // The stored DDL is the statement that was digested: a table or trigger changed behind the marker's back is a mismatch too.
+  applyStep(store, CAST_HISTORY_SCHEMA, { storedStatements: true });
 }

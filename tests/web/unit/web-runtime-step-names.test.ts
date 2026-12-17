@@ -4,13 +4,13 @@ import { join, relative } from 'node:path';
 import test from 'node:test';
 
 /**
- * A runtime step (a digest-checked install at start, no numbered migration) guards its own names with `name GLOB 'web_xxx*'`: on a
- * fresh install nothing of that family may exist, and the step counts its own triggers by the same pattern. A pattern that is wider than
- * the step's own names also matches a table another step (or a numbered migration) already made, and the step then stops the start of a
- * database that has run for months: `GLOB 'web_turn*'` and production's `web_turnstile_counts` matched it (a P0).
+ * A runtime step (a digest-checked install at start, no numbered migration) guards a fresh install with its own names, exactly, and
+ * nothing else: an object of another step that has the same prefix is not its business. A pattern wider than the step's own names also
+ * matches a table another step (or a numbered migration) already made and stops the start of a database that has run for months:
+ * `GLOB 'web_turn*'` and production's `web_turnstile_counts` matched it (a P0).
  *
- * This test collects every `name GLOB 'web_…*'` pattern in the server code and every table / index / trigger / view the server code or
- * its SQL creates, and fails when a pattern matches a name that is created in ANOTHER file.
+ * This test fails when any server code asks `sqlite_master` for a family by `name GLOB 'web_…*'`, and pins the exact names of the
+ * steps whose names are listed here.
  */
 const root = new URL('../../../', import.meta.url).pathname;
 function walk(dir: string): string[] {
@@ -33,74 +33,15 @@ for (const [file, text] of source) {
   for (const match of text.matchAll(CREATED)) created.push({ name: match[1]!.toLowerCase(), file });
 }
 
-test('the scan sees the steps it is meant to guard (it would be silent if the patterns moved)', () => {
-  const prefixes = new Set(patterns.map((p) => p.prefix));
-  for (const known of ['web_turn_', 'web_feedback', 'web_share', 'web_broadcast', 'web_writer_'])
-    assert.ok(prefixes.has(known), `the scan finds GLOB '${known}*'`);
-  assert.ok(
-    created.some((c) => c.name === 'web_turnstile_counts'),
-    'and the table that broke Part 36',
+test('no server code asks sqlite_master for a family by a name prefix', () => {
+  assert.deepEqual(
+    patterns.map((p) => `${p.file} :: ${p.prefix}`),
+    [],
+    'a step guards and checks its own names, exactly (web_turn* once matched web_turnstile_counts)',
   );
+  // the scan reads what it is meant to read
+  assert.ok(created.some((c) => c.name === 'web_turnstile_counts'));
   assert.ok(created.some((c) => c.name === 'web_turn_bubbles'));
-});
-
-/**
- * Four families that were already wider than their own step when they shipped. They are NOT a defect today: each guard only runs on an
- * install that has no `<family>_schema` table yet, the other objects of the family are created by LATER steps of a fresh install, and
- * every production database ran the guard before those objects existed (so the guard is skipped there). They are listed so that nothing
- * NEW joins them: a pattern or a table that creates a fresh overlap fails the test below. Narrow a family here only together with a
- * deliberate change of its step.
- */
-const HISTORICAL = new Set([
-  'apps/server/admin/web-admin-schema.ts :: web_admin_',
-  'apps/server/characters/web-character-catalog.ts :: web_character_',
-  'apps/server/characters/web-character-preview-schema.ts :: web_character_preview_',
-  'apps/server/characters/web-rehearsal-schema.ts :: web_rehearsal_',
-]);
-
-test("no runtime step's GLOB pattern matches a table, index, trigger or view that another file creates (except the four historical families)", () => {
-  const collisions = new Map<string, string[]>();
-  for (const pattern of patterns)
-    for (const object of created)
-      if (object.name.startsWith(pattern.prefix) && object.file !== pattern.file) {
-        const key = `${pattern.file} :: ${pattern.prefix}`;
-        collisions.set(key, [...(collisions.get(key) ?? []), `${object.name} (${object.file})`]);
-      }
-  const fresh = [...collisions]
-    .filter(([key]) => !HISTORICAL.has(key))
-    .map(
-      ([key, names]) =>
-        `GLOB '${key.split(' :: ')[1]}*' in ${key.split(' :: ')[0]} matches ${[...new Set(names)].join(', ')}`,
-    );
-  assert.deepEqual(
-    fresh,
-    [],
-    "a runtime step's pattern must match only the names its own file creates (Part 36: web_turn* matched web_turnstile_counts)",
-  );
-  // an entry that no longer collides is removed from the list
-  assert.deepEqual(
-    [...HISTORICAL].filter((key) => !collisions.has(key)),
-    [],
-  );
-});
-
-test('the pattern that broke production stays fixed: web_turn_ (with its underscore) and nothing owned by another file', () => {
-  const turn = patterns.filter((p) => p.file.endsWith('turns/web-turn-schema.ts'));
-  assert.equal(turn.length, 2, 'the fresh-install guard and the trigger count');
-  for (const pattern of turn) assert.equal(pattern.prefix, 'web_turn_');
-  assert.ok(!'web_turnstile_counts'.startsWith('web_turn_'));
-});
-
-test('step guards only its own names: web_cocreation_worldbg_ (with its underscore), in its own file, and no other file creates such a name', () => {
-  const own = patterns.filter((p) => p.file.endsWith('cocreation/web-cocreation-worldbg-schema.ts'));
-  assert.ok(own.length >= 1, 'the scan sees the guard');
-  for (const pattern of own) assert.equal(pattern.prefix, 'web_cocreation_worldbg_');
-  const made = created.filter((c) => c.name.startsWith('web_cocreation_worldbg'));
-  assert.ok(made.length >= 3, 'the step creates its table, its indexes and its trigger');
-  for (const object of made) assert.ok(object.file.endsWith('web-cocreation-worldbg-schema.ts'), object.name);
-  // and no OTHER step's pattern reaches this step's names (a 39 / 39b / 59 guard would stop a database that already has them)
-  for (const pattern of patterns.filter((p) => !p.file.endsWith('web-cocreation-worldbg-schema.ts')))
-    assert.ok(!'web_cocreation_worldbg_items'.startsWith(pattern.prefix), `${pattern.file} :: ${pattern.prefix}`);
 });
 
 test("history step guards its own names exactly (no GLOB at all: not web_cast_*), and no other step's pattern reaches them", () => {
@@ -121,11 +62,11 @@ test("history step guards its own names exactly (no GLOB at all: not web_cast_*)
 });
 
 test("two steps guard their own names exactly (no GLOB), and no other step's pattern reaches them", async () => {
-  const { COST66_NAMES } = await import('../../../apps/server/budget/web-cost66-schema.ts');
-  const { BUDGET_TOTALS_NAMES } = await import('../../../apps/server/cloudflare/web-budget-totals.ts');
+  const { COST66_SCHEMA } = await import('../../../apps/server/budget/web-cost66-schema.ts');
+  const { BUDGET_TOTALS_SCHEMA } = await import('../../../apps/server/cloudflare/web-budget-totals.ts');
   for (const [suffix, names] of [
-    ['budget/web-cost66-schema.ts', COST66_NAMES],
-    ['cloudflare/web-budget-totals.ts', BUDGET_TOTALS_NAMES],
+    ['budget/web-cost66-schema.ts', COST66_SCHEMA.names],
+    ['cloudflare/web-budget-totals.ts', BUDGET_TOTALS_SCHEMA.names],
   ] as const) {
     const own = [...source].find(([file]) => file.endsWith(suffix))!;
     assert.ok(own, `the scan sees ${suffix}`);
@@ -138,22 +79,22 @@ test("two steps guard their own names exactly (no GLOB), and no other step's pat
         assert.ok(object.file.endsWith(suffix), `${name} in ${object.file}`);
     }
   }
-  assert.equal(COST66_NAMES.length, 8);
+  assert.equal(COST66_SCHEMA.names.length, 8);
 });
 
 test("step guards its own eight names exactly (no GLOB), and no other step's pattern reaches them", async () => {
-  const { COST66B_NAMES } = await import('../../../apps/server/budget/web-cost66b-schema.ts');
+  const { COST66B_SCHEMA } = await import('../../../apps/server/budget/web-cost66b-schema.ts');
   const suffix = 'budget/web-cost66b-schema.ts';
   const own = [...source].find(([file]) => file.endsWith(suffix))!;
   assert.ok(own, `the scan sees ${suffix}`);
   assert.ok(!/GLOB|LIKE/.test(own[1].replace(/\/\*[\s\S]*?\*\//g, '')), `${suffix}: exact names, never a pattern`);
-  for (const name of COST66B_NAMES) {
+  for (const name of COST66B_SCHEMA.names) {
     for (const pattern of patterns)
       assert.ok(!name.startsWith(pattern.prefix), `${pattern.file} :: ${pattern.prefix} reaches ${name}`);
     for (const object of created.filter((c) => c.name === name))
       assert.ok(object.file.endsWith(suffix), `${name} in ${object.file}`);
   }
-  assert.deepEqual([...COST66B_NAMES].sort(), [
+  assert.deepEqual([...COST66B_SCHEMA.names].sort(), [
     'web_cost66b_fk_checks',
     'web_cost66b_known_insert',
     'web_cost66b_known_update',

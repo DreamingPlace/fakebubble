@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { CAST_LIMITS } from '../../../packages/contracts/web-cast.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
@@ -16,7 +17,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  *
  * A read resolves the pointer and checks the digest (CAST_STORED_DOC_INVALID when it does not hold, as for any stored document).
  * NO numbered migration (expected-migrations is untouched): the table is a digest-checked runtime step installed at business-object
- * start. Any other state (a foreign `web_cast_doc*` table, a changed digest) stops the start with WEB_CAST_DOC_SCHEMA_MISMATCH.
+ * start. Any other state (one of its own tables left without the marker, a changed digest) stops the start with WEB_CAST_DOC_SCHEMA_MISMATCH.
  * Rows are immutable; one that neither the draft, a publication nor a draft revision (Part 24b-8, cast-history-schema.ts) points at is deleted when the draft is written.
  */
 const statements = [
@@ -28,29 +29,18 @@ const statements = [
     BEGIN SELECT RAISE(ABORT,'WEB_CAST_DOC_IMMUTABLE'); END`,
 ];
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
-const digest = sha(statements.join(';\n'));
 /** The CHECK of migration 129: what one row may hold inline, in characters. */
 export const CAST_INLINE_MAX = 300_000;
 
+export const CAST_DOCS_SCHEMA = defineStep({
+  marker: 'web_cast_docs_schema',
+  markerDdl: null,
+  stop: 'WEB_CAST_DOC_SCHEMA_MISMATCH',
+  statements,
+});
+
 export function installCastDocs(store: BusinessStore) {
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_cast_docs_schema'")) {
-      ensure(!store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_cast_doc*'"), 'WEB_CAST_DOC_SCHEMA_MISMATCH');
-      for (const statement of statements) store.run(statement);
-      store.run('INSERT INTO web_cast_docs_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_cast_docs_schema');
-    ensure(rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === digest, 'WEB_CAST_DOC_SCHEMA_MISMATCH');
-    const names = store
-      .all<{ name: string }>(
-        "SELECT name FROM sqlite_master WHERE name GLOB 'web_cast_doc*' AND name NOT GLOB 'sqlite_*' ORDER BY name",
-      )
-      .map((row) => row.name);
-    ensure(
-      names.join(',') === 'web_cast_docs,web_cast_docs_no_update,web_cast_docs_schema',
-      'WEB_CAST_DOC_SCHEMA_MISMATCH',
-    );
-  });
+  applyStep(store, CAST_DOCS_SCHEMA, { present: true });
 }
 
 const POINTER = '{"largeDoc":';
