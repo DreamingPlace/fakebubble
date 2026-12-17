@@ -27,8 +27,8 @@ pass cannot replace it. Isolated reruns apply only to browser checks.
 
 GitHub CI runs the Node tests as 4 shards (`node scripts/run-web-tests.ts --shard i/4`), each with `WEB_TEST_JOBS=4`;
 `test-total` fails unless the shards ran every test file exactly once, each with a nonempty summary and no failure.
-Claude Code cloud sessions run `pnpm test` serially (`WEB_TEST_JOBS` unset): their PID 1 reaps orphaned processes too
-slowly for the parallel runner's 250 ms process-group check, which fails the run (see the [scheduling notes](docs/status/cleanup-p23.md#github-ci-shards)).
+Claude Code cloud sessions may run `WEB_TEST_JOBS="$(nproc | awk '{print ($1 < 4 ? $1 : 4)}')" pnpm test`
+(see the [scheduling notes](docs/status/cleanup-p23.md#github-ci-shards)).
 
 Put `*.test.ts` at any depth in `tests/web/{unit,integration,e2e,load}` or `apps/player-web/tests/components`.
 `scripts/run-web-tests.ts` prints both assignments and the reasons for exclusive execution in parallel mode.

@@ -29,7 +29,7 @@
 
 owner 和 lead 已批准 DSH 在第 3 步显式设置 `WEB_TEST_JOBS=4`。测试范围和独占资源分类规则不变。实测两次 4 路完整检查均约 20 分钟，比原串行节省约 10 分半；Node 6 路只再节省约 55 秒。见[分组与实测结果](status/cleanup-p23.md)。
 
-GitHub CI 把 Node 测试分成 4 片（`node scripts/run-web-tests.ts --shard i/4`），每片 `WEB_TEST_JOBS=4`；`test-total` 核对四片合起来恰好运行了每个测试文件一次，每个文件都有非空的结果且没有失败。Claude Code 云会话串行运行 `pnpm test`（不设 `WEB_TEST_JOBS`）：其 PID 1 回收孤儿进程太慢，并行运行器 250 毫秒的进程组检查会判失败。
+GitHub CI 把 Node 测试分成 4 片（`node scripts/run-web-tests.ts --shard i/4`），每片 `WEB_TEST_JOBS=4`；`test-total` 核对四片合起来恰好运行了每个测试文件一次，每个文件都有非空的结果且没有失败。Claude Code 云会话可将 `WEB_TEST_JOBS` 设为 `nproc` 与 4 中的较小值，再运行 `pnpm test`。
 
 ## 浏览器检查：并行与单独重跑
 
