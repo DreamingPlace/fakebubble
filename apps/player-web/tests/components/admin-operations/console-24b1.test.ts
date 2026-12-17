@@ -15,14 +15,7 @@ import {
 } from '../../../src/features/admin/shell/admin-nav.ts';
 import { LEGACY_ROUTES, formatRoute, parseRoute } from '../../../src/features/admin/shell/admin-router.ts';
 import { systemView } from '../../../src/features/admin/system-view.ts';
-import {
-  axisTicks,
-  conicGradient,
-  dollarLabel,
-  linePath,
-  niceCeiling,
-  peakOf,
-} from '../../../src/features/admin/ui/chart-math.ts';
+import { axisTicks, dollarLabel, linePath, niceCeiling, peakOf } from '../../../src/features/admin/ui/chart-math.ts';
 import type { InviteBatch, InviteBatchCode, SystemStatusView } from '../../../src/services/account-admin-api.ts';
 import type {
   ChartMetric,
@@ -208,13 +201,6 @@ test('24b-1 消耗表 axis: the ceiling is a rounded number above the tallest va
   // A missing day breaks the line (a new M) instead of drawing zero.
   assert.equal(linePath([1, null, 1], 2, 100, 10), 'M0.0,5.0 M100.0,5.0');
   assert.equal(linePath([0, 2], 2, 100, 10), 'M0.0,10.0 L100.0,0.0');
-  assert.match(
-    conicGradient([
-      { color: '#a', value: 1 },
-      { color: '#b', value: 3 },
-    ]),
-    /#a 0\.00deg 90\.00deg, #b 90\.00deg 360\.00deg/,
-  );
 });
 
 // ---- 总览 ---------------------------------------------------------------------------------------------------------------

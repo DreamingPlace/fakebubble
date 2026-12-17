@@ -56,7 +56,10 @@ export function checkAssignments(files: string[], phases: Phase[], reasons = new
 }
 
 // Files that run alone for a reason the import scan cannot see, by basename under tests/web/integration.
-const alone = new Map([['web-cloudflare-http.integration.test.ts', 'workerd ECONNRESET under pool contention']]);
+const alone = new Map([
+  ['web-cloudflare-http.integration.test.ts', 'workerd ECONNRESET under pool contention'],
+  ['web-cocreation-http.integration.test.ts', 'workerd ECONNRESET under pool contention'],
+]);
 
 // A new feature runs alone until its fixtures have been reviewed. Flat tests still get the same resource scan.
 const features = new Set([

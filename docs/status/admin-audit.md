@@ -337,7 +337,8 @@ ADMIN_LAYOUT.md).
     test. Both removals were kept, and the 网络梗 inline-panel test stays.
   - Main's dead-code check now needs a `part` on each allow-list entry. The 说话档案 entry (D1) got part 68. Main's new entry for
     `ui/confirm-dialog.ts` was stale, because this branch deleted that file, so it was removed. Part 67's other admin entries
-    (`AdoptBox`, `ISSUE_LABEL`, `removeCharacter`, `conicGradient`) still hold and are left for Part 68.
+    (`AdoptBox`, `ISSUE_LABEL`, `removeCharacter`, `conicGradient`) were left in place at the time. The later
+    [owner review](cleanup-p4-checker.md#owner-review-test-only-exports) removed `conicGradient` and its dedicated assertion.
 - origin/main merged once more (BYOK 63b, reply-end recording, cleanups). Two code conflicts, resolved by carrying main's behaviour into
   this branch's layout:
   - 预演: main's per-provider model choice for Claude / GPT (a `select` in each model's group) sits in the model's row header of the

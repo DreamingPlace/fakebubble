@@ -85,12 +85,6 @@
       "reason": "Retired in Part 24b-6 (从阵容移除 left 关系与故事). Part 67 could not delete it: two mixed tests call it (console-24b4 removal test also pins removePerson; web-admin-59 uses it to check that a pair note goes with its character), and a test may not be edited. Delete with those assertions when the tests are next reworked."
     },
     {
-      "file": "apps/player-web/src/features/admin/ui/chart-math.ts",
-      "names": ["conicGradient"],
-      "part": "67",
-      "reason": "Retired in Part 24b-6 (the pie draws SVG arcs). Part 67 could not delete it: the console-24b1 chart arithmetic test also pins peakOf and linePath, and a test may not be edited. Delete with that assertion when the test is next reworked."
-    },
-    {
       "file": "workers/audio/leading-onset.ts",
       "names": ["SILENCE_MS", "onsetMsOf"],
       "part": "30",
@@ -122,9 +116,9 @@
     },
     {
       "file": "packages/contracts/player-models.ts",
-      "names": ["repliesLeft"],
+      "names": ["replyPoints"],
       "part": "67",
-      "reason": "Found by Part 67 (the old check counted a property of the same name as a use). Only the shared price-table test calls it ('the displayed numbers come from one price table'); web-points.ts computes the shown figure from the live prices. Deleting it needs that test edited, which Part 67 does not do."
+      "reason": "Test seam: the points integration suite uses the fixed text and voice prices to verify per-model charges and spend events. Live admission uses the current price table."
     },
     {
       "file": "apps/server/admission/web-lifecycle-audit.ts",

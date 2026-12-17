@@ -140,6 +140,15 @@ test('web-cloudflare-http runs alone, whatever else its imports say; its neighbo
   assert.ok(!plan.phases.find((phase) => phase.name === 'concurrent')!.files.includes(file));
 });
 
+test('web-cocreation-http runs in the exclusive phase', async () => {
+  const file = 'tests/web/integration/cocreation/web-cocreation-http.integration.test.ts';
+  const { phases } = await schedule('.', [file], 4);
+  assert.deepEqual(phases, [
+    { name: 'concurrent', jobs: 4, files: [] },
+    { name: 'exclusive', jobs: 1, files: [file] },
+  ]);
+});
+
 function summary(file?: string, tests = 1, cancelled = 0) {
   return {
     file,
