@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import { ensure } from '../../../packages/domain/errors.ts';
 import { reviewCompareRunning } from './web-review-compare-schema.ts';
 import { rehearsalRunning } from './web-rehearsal-schema.ts';
 
@@ -40,22 +39,17 @@ const statements = [
       `CREATE TRIGGER ${table}_retain BEFORE DELETE ON ${table} BEGIN SELECT RAISE(ABORT,'WEB_PREVIEW_IMMUTABLE'); END`,
   ),
 ];
+export const CHARACTER_PREVIEW_SCHEMA = defineStep({
+  marker: 'web_character_preview_schema',
+  markerDdl:
+    'CREATE TABLE web_character_preview_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_PREVIEW_SCHEMA_MISMATCH',
+  statements,
+});
+
 export function installWebCharacterPreviews(store: BusinessStore) {
-  const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_preview_schema'")) {
-      ensure(
-        !store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_character_preview_*'"),
-        'WEB_PREVIEW_SCHEMA_MISMATCH',
-      );
-      for (const sql of statements) store.all(sql);
-      store.all(
-        'CREATE TABLE web_character_preview_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_character_preview_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_character_preview_schema');
-    ensure(rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === digest, 'WEB_PREVIEW_SCHEMA_MISMATCH');
+  applyStep(store, CHARACTER_PREVIEW_SCHEMA, {
+    foreign: "name GLOB 'web_character_preview_*'",
   });
 }
 /**

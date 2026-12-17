@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { DetailedError, ensure } from '../../../packages/domain/errors.ts';
 import {
@@ -51,7 +51,6 @@ const statements = [
   'CREATE TABLE web_memelib_dismissed(term TEXT PRIMARY KEY,dismissed_at INTEGER NOT NULL) STRICT',
   'CREATE TABLE web_memelib_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
 ];
-const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
 const TABLES = [
   'web_memelib_deleted',
   'web_memelib_dismissed',
@@ -60,20 +59,22 @@ const TABLES = [
   'web_memelib_queue',
   'web_memelib_schema',
 ];
+export const MEME_LIBRARY_SCHEMA = defineStep({
+  marker: 'web_memelib_schema',
+  markerDdl: null,
+  stop: 'WEB_MEMELIB_SCHEMA_MISMATCH',
+  statements,
+});
 
 export function installMemeLibrary(store: BusinessStore) {
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_memelib_schema'")) {
-      ensure(!store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_memelib_*'"), 'WEB_MEMELIB_SCHEMA_MISMATCH');
-      for (const statement of statements) store.run(statement);
-      store.run('INSERT INTO web_memelib_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_memelib_schema');
-    ensure(rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === digest, 'WEB_MEMELIB_SCHEMA_MISMATCH');
-    const tables = store.all<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE name GLOB 'web_memelib_*' ORDER BY name",
-    );
-    ensure(tables.map((row) => row.name).join(',') === TABLES.join(','), 'WEB_MEMELIB_SCHEMA_MISMATCH');
+  applyStep(store, MEME_LIBRARY_SCHEMA, {
+    foreign: "name GLOB 'web_memelib_*'",
+    verified: (target) => {
+      const tables = target.all<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE name GLOB 'web_memelib_*' ORDER BY name",
+      );
+      ensure(tables.map((row) => row.name).join(',') === TABLES.join(','), MEME_LIBRARY_SCHEMA.stop);
+    },
   });
 }
 

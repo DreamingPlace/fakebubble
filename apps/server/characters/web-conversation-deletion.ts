@@ -4,7 +4,6 @@ import { purgeByokOperations } from '../byok/web-byok.ts';
 import { purgeTurnsConversation } from '../turns/web-turn-schema.ts';
 import { purgeChatResetsConversation } from '../admission/web-chat-reset-schema.ts';
 import { purgeFeedbackConversation } from '../turns/web-feedback-schema.ts';
-import { createHash } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { emptySession } from '../../../packages/domain/schedule.ts';
@@ -24,6 +23,7 @@ import {
   type DeletionScope,
 } from './web-character-deletion-audit.ts';
 import { guardedTables, guardedTriggerSql } from './web-character-deletion-schema.ts';
+import { defineStep, applyStep, runStatements } from '../platform/runtime-step-schema.ts';
 
 /**
  * Part 31 (owner): delete ONE live private conversation (what 测试对话 lists) for good. NO numbered migration: a digest-checked
@@ -47,47 +47,45 @@ const statements = [
     character_id TEXT NOT NULL,deleted_at INTEGER NOT NULL,audio_cleared_at INTEGER,
     PRIMARY KEY(world_id,conversation_id)) STRICT`,
 ];
-const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
 const normalize = (sql: string) => sql.replace(/\s+/g, '').replace(/;$/, '');
 
+export const CONVERSATION_DELETION_SCHEMA = defineStep({
+  marker: 'web_conversation_deletion_schema',
+  markerDdl:
+    'CREATE TABLE web_conversation_deletion_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_CONVERSATION_DELETION_SCHEMA_MISMATCH',
+  statements,
+});
+
 export function installWebConversationDeletion(store: WebRuntimeStore) {
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_conversation_deletion_schema'")) {
-      ensure(
-        !store.get(
-          "SELECT 1 FROM sqlite_master WHERE name IN ('web_conversation_purge_gate','web_conversation_deletions')",
-        ),
-        'WEB_CONVERSATION_DELETION_SCHEMA_MISMATCH',
-      );
+  applyStep(store, CONVERSATION_DELETION_SCHEMA, {
+    foreign: "name IN ('web_conversation_purge_gate','web_conversation_deletions')",
+    create: (target) => {
       // The character deletion's own step must have run: the guarded triggers are in its form.
       ensure(
-        store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_deletion_schema'"),
-        'WEB_CONVERSATION_DELETION_SCHEMA_MISMATCH',
+        target.get("SELECT 1 FROM sqlite_master WHERE name='web_character_deletion_schema'"),
+        CONVERSATION_DELETION_SCHEMA.stop,
       );
-      for (const sql of statements) store.run(sql);
-      store.run(
-        'CREATE TABLE web_conversation_deletion_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_conversation_deletion_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_conversation_deletion_schema');
-    ensure(rows.length === 1 && rows[0]!.sha256 === digest, 'WEB_CONVERSATION_DELETION_SCHEMA_MISMATCH');
-    for (const entry of guardedTables) {
-      const current = store.get<{ sql: string }>(
-        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
-        entry[1],
-      )?.sql;
-      ensure(current, 'WEB_CONVERSATION_DELETION_SCHEMA_MISMATCH');
-      const widened = guardedTriggerSql(store, entry, true);
-      if (normalize(current) === normalize(widened)) continue;
-      // Only the exact form the character deletion step installs may be widened; anything else is not ours to rewrite.
-      ensure(
-        normalize(current) === normalize(guardedTriggerSql(store, entry, false)),
-        'WEB_CONVERSATION_DELETION_SCHEMA_MISMATCH',
-      );
-      store.run(`DROP TRIGGER ${entry[1]}`);
-      store.run(widened);
-    }
+      runStatements(target, CONVERSATION_DELETION_SCHEMA);
+    },
+    verified: (target) => {
+      for (const entry of guardedTables) {
+        const current = target.get<{ sql: string }>(
+          "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+          entry[1],
+        )?.sql;
+        ensure(current, CONVERSATION_DELETION_SCHEMA.stop);
+        const widened = guardedTriggerSql(store, entry, true);
+        if (normalize(current) === normalize(widened)) continue;
+        // Only the exact form the character deletion step installs may be widened; anything else is not ours to rewrite.
+        ensure(
+          normalize(current) === normalize(guardedTriggerSql(store, entry, false)),
+          CONVERSATION_DELETION_SCHEMA.stop,
+        );
+        target.run(`DROP TRIGGER ${entry[1]}`);
+        target.run(widened);
+      }
+    },
   });
 }
 

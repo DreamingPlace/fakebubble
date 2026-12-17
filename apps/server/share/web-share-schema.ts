@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
@@ -35,26 +35,24 @@ const statements = [
     BEGIN SELECT RAISE(ABORT,'WEB_SHARE_IMMUTABLE'); END`,
 ];
 
+export const SHARE_SCHEMA = defineStep({
+  marker: 'web_share_schema',
+  markerDdl: 'CREATE TABLE web_share_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_SHARE_SCHEMA_MISMATCH',
+  statements,
+});
+
 export function installWebShare(store: BusinessStore) {
-  const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_share_schema'")) {
-      ensure(!store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_share*'"), 'WEB_SHARE_SCHEMA_MISMATCH');
-      for (const sql of statements) store.all(sql);
-      store.all(
-        'CREATE TABLE web_share_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_share_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_share_schema');
-    const guards = store.get<{ n: number }>(
-      "SELECT count(*) n FROM sqlite_master WHERE type='trigger' AND name GLOB 'web_share*'",
-    )!.n;
-    const counts = store.get<{ n: number }>('SELECT count(*) n FROM web_share_counts')!.n;
-    ensure(
-      rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === digest && guards === 2 && counts === 3,
-      'WEB_SHARE_SCHEMA_MISMATCH',
-    );
+  applyStep(store, SHARE_SCHEMA, {
+    foreign: "name GLOB 'web_share*'",
+    verified: (target) => {
+      const guards = target.get<{ n: number }>(
+        "SELECT count(*) n FROM sqlite_master WHERE type='trigger' AND name GLOB 'web_share*'",
+      )!.n;
+      ensure(guards === 2, SHARE_SCHEMA.stop);
+      const counts = target.get<{ n: number }>('SELECT count(*) n FROM web_share_counts')!.n;
+      ensure(counts === 3, SHARE_SCHEMA.stop);
+    },
   });
 }
 

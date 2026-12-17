@@ -4,6 +4,7 @@ import type { Clock } from '../../../packages/contracts/index.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { AVATAR_MAX_BYTES, normalizeAvatar } from '../../../packages/imaging/avatar.ts';
 import { ImageError } from '../../../packages/imaging/png.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { publishedWebCharacters } from './web-character-catalog.ts';
 import { identifier, keys, record } from './template-validation.ts';
@@ -30,22 +31,16 @@ const statements = [
     PRIMARY KEY(character_id,avatar_id),CHECK((in_r2=1 AND bytes IS NULL) OR (in_r2=0 AND bytes IS NOT NULL))) STRICT`,
   `CREATE INDEX web_character_avatars_id ON web_character_avatars(avatar_id)`,
 ];
-const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
+export const AVATAR_SCHEMA = defineStep({
+  marker: 'web_avatar_schema',
+  markerDdl: 'CREATE TABLE web_avatar_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_AVATAR_SCHEMA_MISMATCH',
+  statements,
+});
+
 export function installWebAvatars(store: WebRuntimeStore) {
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_avatar_schema'")) {
-      ensure(
-        !store.get("SELECT 1 FROM sqlite_master WHERE name IN ('web_character_avatars','web_character_avatars_id')"),
-        'WEB_AVATAR_SCHEMA_MISMATCH',
-      );
-      for (const sql of statements) store.run(sql);
-      store.run(
-        'CREATE TABLE web_avatar_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_avatar_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_avatar_schema');
-    ensure(rows.length === 1 && rows[0]!.sha256 === digest, 'WEB_AVATAR_SCHEMA_MISMATCH');
+  applyStep(store, AVATAR_SCHEMA, {
+    foreign: "name IN ('web_character_avatars','web_character_avatars_id')",
   });
 }
 export const avatarsInstalled = (store: Pick<WebRuntimeStore, 'get'>) =>

@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import { ensure } from '../../../packages/domain/errors.ts';
 
 /**
  * Part 24j: storage of the 角色代码 and of what a profile import could not place yet. NO numbered migration: installed
@@ -23,20 +22,18 @@ const statements = [
     state TEXT NOT NULL CHECK(state IN ('open','dismissed')),created_at INTEGER NOT NULL,
     PRIMARY KEY(character_id,item_key)) STRICT`,
 ];
-const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
+
+export const PROFILE_IMPORT_SCHEMA = defineStep({
+  marker: 'web_profile_schema',
+  markerDdl:
+    'CREATE TABLE web_profile_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_PROFILE_SCHEMA_MISMATCH',
+  statements,
+});
 
 export function installProfileImport(store: BusinessStore) {
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_profile_schema'")) {
-      ensure(!store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_profile_*'"), 'WEB_PROFILE_SCHEMA_MISMATCH');
-      for (const sql of statements) store.run(sql);
-      store.run(
-        'CREATE TABLE web_profile_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_profile_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_profile_schema');
-    ensure(rows.length === 1 && rows[0]!.sha256 === digest, 'WEB_PROFILE_SCHEMA_MISMATCH');
+  applyStep(store, PROFILE_IMPORT_SCHEMA, {
+    foreign: "name GLOB 'web_profile_*'",
   });
 }
 export const profileImportInstalled = (store: Pick<BusinessStore, 'get'>) =>

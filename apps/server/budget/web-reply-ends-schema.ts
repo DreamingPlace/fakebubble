@@ -1,9 +1,8 @@
-import { createHash } from 'node:crypto';
-import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Why a reply ended, one digest-checked RUNTIME STEP (no numbered migration: expected-migrations stays byte-identical). Installed at
+ * Why a reply ended, one digest-checked RUNTIME REPLY_ENDS_SCHEMA (no numbered migration: expected-migrations stays byte-identical). Installed at
  * business-object start; an older Worker ignores both tables, so a rollback stays safe.
  *
  *   - `web_reply_ends`: one row per reply that ended as failed or cancelled (and, before it ends, the last refusal that kept it from
@@ -40,10 +39,8 @@ const HOURS = 'web_reply_hours';
 const MARKER = 'web_reply_ends_schema';
 const list = (values: readonly string[]) => values.map((value) => `'${value}'`).join(',');
 const LABEL = (column: string) => `length(${column}) BETWEEN 1 AND 128 AND ${column} NOT GLOB '*[^A-Za-z0-9_.:,-]*'`;
-const objects: [name: string, statement: string][] = [
-  [
-    ENDS,
-    `CREATE TABLE ${ENDS}(operation_id TEXT PRIMARY KEY,
+const statements = [
+  `CREATE TABLE ${ENDS}(operation_id TEXT PRIMARY KEY,
     outcome TEXT CHECK(outcome IS NULL OR outcome IN (${list(REPLY_OUTCOMES)})),
     ended_at INTEGER CHECK(ended_at IS NULL OR ended_at>=0),
     code TEXT CHECK(code IS NULL OR (${LABEL('code')})),
@@ -59,11 +56,8 @@ const objects: [name: string, statement: string][] = [
     note_count INTEGER NOT NULL DEFAULT 0 CHECK(note_count>=0),
     note_at INTEGER CHECK(note_at IS NULL OR note_at>=0),
     CHECK((outcome IS NULL)=(ended_at IS NULL) AND (outcome IS NULL)=(code IS NULL) AND (outcome IS NULL)=(stage IS NULL))) STRICT`,
-  ],
-  ['web_reply_ends_time', `CREATE INDEX web_reply_ends_time ON ${ENDS}(ended_at)`],
-  [
-    HOURS,
-    `CREATE TABLE ${HOURS}(hour INTEGER NOT NULL CHECK(hour>=0),
+  `CREATE INDEX web_reply_ends_time ON ${ENDS}(ended_at)`,
+  `CREATE TABLE ${HOURS}(hour INTEGER NOT NULL CHECK(hour>=0),
     kind TEXT NOT NULL CHECK(kind IN (${list(HOUR_KINDS)})),
     code TEXT NOT NULL CHECK(${LABEL('code')}),
     stage TEXT NOT NULL CHECK(stage IN (${list(REPLY_STAGES)})),
@@ -72,16 +66,14 @@ const objects: [name: string, statement: string][] = [
     run_ms_total INTEGER NOT NULL DEFAULT 0 CHECK(run_ms_total>=0),
     run_ms_max INTEGER NOT NULL DEFAULT 0 CHECK(run_ms_max>=0),
     PRIMARY KEY(hour,kind,code,stage)) STRICT`,
-  ],
 ];
 const MARKER_DDL = `CREATE TABLE ${MARKER}(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT`;
-export const REPLY_ENDS_DIGEST = createHash('sha256')
-  .update(objects.map(([, statement]) => statement).join(';\n'))
-  .digest('hex');
-/** Exactly this step's own names; the guard matches nothing else. */
-export const REPLY_ENDS_NAMES = [...objects.map(([name]) => name), MARKER] as const;
-const MISMATCH = 'WEB_REPLY_ENDS_SCHEMA_MISMATCH';
-const ownNames = `(${REPLY_ENDS_NAMES.map((name) => `'${name}'`).join(',')})`;
+export const REPLY_ENDS_SCHEMA = defineStep({
+  marker: MARKER,
+  markerDdl: MARKER_DDL,
+  stop: 'WEB_REPLY_ENDS_SCHEMA_MISMATCH',
+  statements,
+});
 
 type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>;
 export const replyEndsInstalled = (store: Pick<BusinessStore, 'get'>) =>
@@ -90,21 +82,5 @@ export const replyEndsInstalled = (store: Pick<BusinessStore, 'get'>) =>
 /** Installs the step when it has not run (on a database that has web_operations) and checks it either way. Idempotent. */
 export function installReplyEnds(store: Store) {
   if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_operations'")) return;
-  store.transaction(() => {
-    if (!replyEndsInstalled(store)) {
-      ensure(!store.get(`SELECT 1 FROM sqlite_master WHERE name IN ${ownNames}`), MISMATCH);
-      for (const [, statement] of objects) store.run(statement);
-      store.run(MARKER_DDL);
-      store.run(`INSERT INTO ${MARKER} VALUES (1,?)`, REPLY_ENDS_DIGEST);
-    }
-    const rows = store.all<{ version: number; sha256: string }>(`SELECT * FROM ${MARKER}`);
-    ensure(rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === REPLY_ENDS_DIGEST, MISMATCH);
-    const stored = new Map(
-      store
-        .all<{ name: string; sql: string }>(`SELECT name,sql FROM sqlite_master WHERE name IN ${ownNames}`)
-        .map((row) => [row.name, row.sql]),
-    );
-    const expected: [string, string][] = [...objects, [MARKER, MARKER_DDL]];
-    ensure(stored.size === expected.length && expected.every(([name, sql]) => stored.get(name) === sql), MISMATCH);
-  });
+  applyStep(store, REPLY_ENDS_SCHEMA, { storedStatements: true });
 }

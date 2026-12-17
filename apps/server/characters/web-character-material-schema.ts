@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 const bindingColumns = [
@@ -60,43 +60,40 @@ const statements = [
     BEGIN SELECT RAISE(ABORT,'WEB_PROVIDER_VOICE_IMMUTABLE'); END`,
 ];
 
+export const CHARACTER_MATERIAL_SCHEMA = defineStep({
+  marker: 'web_character_material_schema',
+  markerDdl:
+    'CREATE TABLE web_character_material_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_MATERIAL_SCHEMA_MISMATCH',
+  statements,
+});
+
 /** Additive history plus a guarded current projection; never overwrite or delete old approved clips. */
 export function installWebCharacterMaterials(store: BusinessStore) {
-  const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_material_schema'")) {
-      ensure(
-        !store.get(
-          "SELECT 1 FROM sqlite_master WHERE name GLOB 'web_character_material*' OR name='web_character_voice_history'",
-        ),
-        'WEB_MATERIAL_SCHEMA_MISMATCH',
-      );
-      const trigger = store.get<{ sql: string }>(
+  applyStep(store, CHARACTER_MATERIAL_SCHEMA, {
+    foreign: "name GLOB 'web_character_material*' OR name='web_character_voice_history'",
+    create: (target) => {
+      const trigger = target.get<{ sql: string }>(
         "SELECT sql FROM sqlite_master WHERE name='web_provider_voice_bindings_no_update'",
       );
-      ensure(trigger && normalize(trigger.sql) === normalize(previousTrigger), 'WEB_MATERIAL_SCHEMA_MISMATCH');
-      for (const sql of statements.slice(0, -1)) store.all(sql);
-      store.run(
+      ensure(trigger && normalize(trigger.sql) === normalize(previousTrigger), CHARACTER_MATERIAL_SCHEMA.stop);
+      for (const sql of statements.slice(0, -1)) target.run(sql);
+      target.run(
         `INSERT INTO web_character_voice_history SELECT ${bindingColumns.join(',')} FROM web_provider_voice_bindings`,
       );
-      store.all('DROP TRIGGER web_provider_voice_bindings_no_update');
-      store.all(statements.at(-1)!);
-      store.all(
-        'CREATE TABLE web_character_material_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_character_material_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_character_material_schema');
-    ensure(
-      rows.length === 1 &&
-        rows[0]!.version === 1 &&
-        rows[0]!.sha256 === digest &&
+      target.run('DROP TRIGGER web_provider_voice_bindings_no_update');
+      target.run(statements.at(-1)!);
+    },
+    verified: (target) => {
+      ensure(
         normalize(
-          store.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name='web_provider_voice_bindings_no_update'")
-            ?.sql ?? '',
+          target.get<{ sql: string }>(
+            "SELECT sql FROM sqlite_master WHERE name='web_provider_voice_bindings_no_update'",
+          )?.sql ?? '',
         ) === normalize(statements.at(-1)!),
-      'WEB_MATERIAL_SCHEMA_MISMATCH',
-    );
+        CHARACTER_MATERIAL_SCHEMA.stop,
+      );
+    },
   });
 }
 

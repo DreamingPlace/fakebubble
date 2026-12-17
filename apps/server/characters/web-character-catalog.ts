@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { CharacterTemplate } from '../../../packages/contracts/index.ts';
 import { WEB_PROVIDER_CATALOG, WEB_PROVIDER_WELCOME } from '../../../config/web-v1.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { stepDigest, stepInstalled } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { webCharacterDeleted } from './web-character-deleted.ts';
 import { installWebWelcomeLines } from './web-welcome-schema.ts';
@@ -106,9 +107,9 @@ const restoreStatements = [
 
 /** One-time import of the approved seed; subsequent construction reads durable publication pointers. */
 export function installWebCharacterCatalog(store: BusinessStore) {
-  const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
+  const digest = stepDigest(statements);
   store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_schema'")) {
+    if (!stepInstalled(store, { marker: 'web_character_schema' })) {
       ensure(
         !store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_character_*'"),
         'WEB_CHARACTER_SCHEMA_MISMATCH',
@@ -153,8 +154,8 @@ export function installWebCharacterCatalog(store: BusinessStore) {
       store.run('INSERT INTO web_character_schema VALUES (1,?)', digest);
     }
     const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_character_schema');
-    const publicationDigest = createHash('sha256').update(publicationStatements.join(';\n')).digest('hex');
-    const restoreDigest = createHash('sha256').update(restoreStatements.join(';\n')).digest('hex');
+    const publicationDigest = stepDigest(publicationStatements);
+    const restoreDigest = stepDigest(restoreStatements);
     ensure(
       rows.length >= 1 &&
         rows.length <= 3 &&

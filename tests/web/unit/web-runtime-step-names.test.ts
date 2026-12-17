@@ -121,11 +121,11 @@ test("history step guards its own names exactly (no GLOB at all: not web_cast_*)
 });
 
 test("two steps guard their own names exactly (no GLOB), and no other step's pattern reaches them", async () => {
-  const { COST66_NAMES } = await import('../../../apps/server/budget/web-cost66-schema.ts');
-  const { BUDGET_TOTALS_NAMES } = await import('../../../apps/server/cloudflare/web-budget-totals.ts');
+  const { COST66_SCHEMA } = await import('../../../apps/server/budget/web-cost66-schema.ts');
+  const { BUDGET_TOTALS_SCHEMA } = await import('../../../apps/server/cloudflare/web-budget-totals.ts');
   for (const [suffix, names] of [
-    ['budget/web-cost66-schema.ts', COST66_NAMES],
-    ['cloudflare/web-budget-totals.ts', BUDGET_TOTALS_NAMES],
+    ['budget/web-cost66-schema.ts', COST66_SCHEMA.names],
+    ['cloudflare/web-budget-totals.ts', BUDGET_TOTALS_SCHEMA.names],
   ] as const) {
     const own = [...source].find(([file]) => file.endsWith(suffix))!;
     assert.ok(own, `the scan sees ${suffix}`);
@@ -138,22 +138,22 @@ test("two steps guard their own names exactly (no GLOB), and no other step's pat
         assert.ok(object.file.endsWith(suffix), `${name} in ${object.file}`);
     }
   }
-  assert.equal(COST66_NAMES.length, 8);
+  assert.equal(COST66_SCHEMA.names.length, 8);
 });
 
 test("step guards its own eight names exactly (no GLOB), and no other step's pattern reaches them", async () => {
-  const { COST66B_NAMES } = await import('../../../apps/server/budget/web-cost66b-schema.ts');
+  const { COST66B_SCHEMA } = await import('../../../apps/server/budget/web-cost66b-schema.ts');
   const suffix = 'budget/web-cost66b-schema.ts';
   const own = [...source].find(([file]) => file.endsWith(suffix))!;
   assert.ok(own, `the scan sees ${suffix}`);
   assert.ok(!/GLOB|LIKE/.test(own[1].replace(/\/\*[\s\S]*?\*\//g, '')), `${suffix}: exact names, never a pattern`);
-  for (const name of COST66B_NAMES) {
+  for (const name of COST66B_SCHEMA.names) {
     for (const pattern of patterns)
       assert.ok(!name.startsWith(pattern.prefix), `${pattern.file} :: ${pattern.prefix} reaches ${name}`);
     for (const object of created.filter((c) => c.name === name))
       assert.ok(object.file.endsWith(suffix), `${name} in ${object.file}`);
   }
-  assert.deepEqual([...COST66B_NAMES].sort(), [
+  assert.deepEqual([...COST66B_SCHEMA.names].sort(), [
     'web_cost66b_fk_checks',
     'web_cost66b_known_insert',
     'web_cost66b_known_update',

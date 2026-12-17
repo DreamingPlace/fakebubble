@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto';
+import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import { ensure } from '../../../packages/domain/errors.ts';
 
 /**
  * Part 35: storage of 多轮预演. NO numbered migration (expected-migrations is untouched): the tables are installed idempotently at
@@ -77,23 +76,18 @@ const statements = [
     WHEN OLD.text IS NOT NULL OR NEW.run_id<>OLD.run_id OR NEW.turn<>OLD.turn OR NEW.role IS NOT OLD.role
       OR NEW.item_key IS NOT OLD.item_key BEGIN SELECT RAISE(ABORT,'WEB_REHEARSAL_IMMUTABLE'); END`,
 ];
-const digest = createHash('sha256').update(statements.join(';\n')).digest('hex');
+
+export const REHEARSAL_SCHEMA = defineStep({
+  marker: 'web_rehearsal_schema',
+  markerDdl:
+    'CREATE TABLE web_rehearsal_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_REHEARSAL_SCHEMA_MISMATCH',
+  statements,
+});
 
 export function installRehearsal(store: BusinessStore) {
-  store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_rehearsal_schema'")) {
-      ensure(
-        !store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_rehearsal_*'"),
-        'WEB_REHEARSAL_SCHEMA_MISMATCH',
-      );
-      for (const sql of statements) store.run(sql);
-      store.run(
-        'CREATE TABLE web_rehearsal_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
-      );
-      store.run('INSERT INTO web_rehearsal_schema VALUES (1,?)', digest);
-    }
-    const rows = store.all<{ version: number; sha256: string }>('SELECT * FROM web_rehearsal_schema');
-    ensure(rows.length === 1 && rows[0]!.version === 1 && rows[0]!.sha256 === digest, 'WEB_REHEARSAL_SCHEMA_MISMATCH');
+  applyStep(store, REHEARSAL_SCHEMA, {
+    foreign: "name GLOB 'web_rehearsal_*'",
   });
 }
 export const rehearsalInstalled = (store: Pick<BusinessStore, 'get'>) =>

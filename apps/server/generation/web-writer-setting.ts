@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
+import { stepDigest, stepInstalled, verifyVersions } from '../platform/runtime-step-schema.ts';
 import type { WriterChoice } from '../../../packages/contracts/web-writer.ts';
 
 /**
@@ -27,23 +27,21 @@ const stepThree = `CREATE TABLE web_writer_setting(id INTEGER PRIMARY KEY CHECK(
     changed_by TEXT NOT NULL,changed_at INTEGER NOT NULL) STRICT`;
 const schemaThree =
   'CREATE TABLE web_writer_schema(version INTEGER PRIMARY KEY CHECK(version IN (1,2,3)),sha256 TEXT NOT NULL) STRICT';
-const sha = (text: string) => createHash('sha256').update(text).digest('hex');
-const digestOne = sha([stepOne].join(';\n'));
-const digestTwo = sha([stepTwo].join(';\n'));
-const digestThree = sha([stepThree].join(';\n'));
-const STEPS = [digestOne, digestTwo, digestThree] as const;
+const MARKER = 'web_writer_schema';
+const STOP = 'WEB_WRITER_SCHEMA_MISMATCH';
+const STEPS = [stepDigest([stepOne]), stepDigest([stepTwo]), stepDigest([stepThree])] as const;
 
 export function installWriterSetting(store: BusinessStore) {
   store.transaction(() => {
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_writer_schema'")) {
-      ensure(!store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_writer_*'"), 'WEB_WRITER_SCHEMA_MISMATCH');
+    if (!stepInstalled(store, { marker: MARKER })) {
+      ensure(!store.get("SELECT 1 FROM sqlite_master WHERE name GLOB 'web_writer_*'"), STOP);
       store.run(stepThree);
       store.run(schemaThree);
       store.run('INSERT INTO web_writer_schema VALUES (1,?),(2,?),(3,?)', ...STEPS);
     }
     const found = () =>
       store.all<{ version: number; sha256: string }>('SELECT * FROM web_writer_schema ORDER BY version');
-    let rows = found();
+    const rows = found();
     // An authority that ran step one (Part 37a) or steps one and two (Part 37b) only: take the steps it has not run.
     if (
       rows.length >= 1 &&
@@ -54,7 +52,7 @@ export function installWriterSetting(store: BusinessStore) {
         !store.get(
           "SELECT 1 FROM sqlite_master WHERE name IN ('web_writer_setting_v1','web_writer_schema_v1','web_writer_setting_prev','web_writer_schema_prev')",
         ),
-        'WEB_WRITER_SCHEMA_MISMATCH',
+        STOP,
       );
       store.run('ALTER TABLE web_writer_setting RENAME TO web_writer_setting_prev');
       store.run(stepThree);
@@ -66,12 +64,8 @@ export function installWriterSetting(store: BusinessStore) {
       for (let at = rows.length; at < STEPS.length; at++)
         store.run('INSERT INTO web_writer_schema VALUES (?,?)', at + 1, STEPS[at]!);
       store.run('DROP TABLE web_writer_schema_prev');
-      rows = found();
     }
-    ensure(
-      rows.length === STEPS.length && rows.every((row, at) => row.version === at + 1 && row.sha256 === STEPS[at]),
-      'WEB_WRITER_SCHEMA_MISMATCH',
-    );
+    verifyVersions(store, MARKER, STOP, STEPS);
   });
 }
 
