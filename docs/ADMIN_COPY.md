@@ -50,7 +50,7 @@ date control only: nothing sent to the server and nothing stored changes.
 | A provider call whose result is not known | **结果未知的调用** / **结果未确认** | UNKNOWN |
 | Model-run counts per kind of player | **按玩家类型** | 按用户 |
 | Voice id at the voice service | **音色编号** (field 「Fish 音色 ID」) | referenceId |
-| The Fish voice model (site-wide, and per character) | **语音模型** · 跟随站点 · S3 Pro · Drama 3 | 声音模型, 语音引擎 |
+| The Fish voice model (site-wide on 模型与价格, and per character in 角色工作台 → 声音) | **语音模型** · 跟随站点 · S3 Pro · Drama 3 | 声音模型, 语音引擎 |
 | Model usage unit | **令牌** | token |
 | Login proof (player or admin) | **凭据** | 令牌 |
 
@@ -184,6 +184,7 @@ Player pages: one line on the terms page (the license notice and its link); noth
 |---|---|---|
 | 测试对话 | 只显示匿名编号（角色名-四位编号）。不显示邮箱、昵称或账号；… 仍以匿名编号保留 180 天。 | tip of the page title (`toolbar` `titleTip`) |
 | 模型与价格 · 审核模型 | 只影响此后发送的消息。 | tip of the heading 审核模型 (the switch's confirm says it too); only the reason a reader cannot switch stays |
+| 模型与价格 · 语音模型 | 只影响此后的语音；已生成的语音不变。 | tip of the heading 语音模型 (the switch's confirm says it too); only the reason a reader cannot switch (只读：仅主管理员可切换语音模型。) stays |
 | 积分发放 · 重置全部额度 | 每天补充的人：加 7 天的量，不超过上限。不限量的人不变。 | tip of the heading 重置全部额度 (its danger zone keeps its note and confirm) |
 | 积分发放 · 共创积分 | 玩家写共创留言得到的点数（and the older tip 写给制作组的留言不算） | one tip on the heading 共创积分 |
 | 角色工作台 · 身份与展示 · 头像 | PNG、JPEG 或 WebP，不超过 2 MB。浏览器先居中裁成正方形，再缩到 512 px 上传。 / 资料里的头像文件：… | tip of the 上传头像 button |

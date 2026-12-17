@@ -46,11 +46,7 @@ export type PanelEnv = {
 };
 /** How long the marked-up text must be still before its price is read (one read per pause, not one per key). */
 const ESTIMATE_QUIET_MS = 450;
-const ORIGIN_TEXT = {
-  generated: '生成',
-  feedback: '按反馈',
-  uploaded: '上传',
-} as const;
+const ORIGIN_TEXT = { generated: '生成', feedback: '按反馈', uploaded: '上传' } as const;
 const slotName = (slot: Slot, index: number) => (slot.kind === 'footer' ? '结束' : `欢迎 ${index + 1}`);
 const estimateWhy = (why: string) => (why === 'PRICE_MISSING' ? 'Fish 价格未生效，先到「系统」续期价格' : '暂不能生成');
 const seconds = (ms: number | null) => (ms === null ? '' : `${(ms / 1000).toFixed(2)} 秒`);
@@ -129,7 +125,7 @@ export function clipTakesPanel(parent: HTMLElement, env: PanelEnv) {
     const will = el('span', `将用 ${model(current.voice.model)} 朗读`);
     will.className = 'vc-k';
     line.append(will);
-    // 语音模型 of this character: the same two models as the site's button, or 跟随站点. It is the draft's: clips made with
+    // 语音模型 of this character: the same two models as the site's switch on 模型与价格, or 跟随站点. It is the draft's: clips made with
     // another model need new ones, and the model a publication carries is this one.
     const choices: SegOption<CharacterVoiceChoice>[] = [
       { id: 'site', label: '跟随站点' },
@@ -173,10 +169,7 @@ export function clipTakesPanel(parent: HTMLElement, env: PanelEnv) {
           try {
             results = await env.exact(
               key,
-              {
-                requestId: crypto.randomUUID(),
-                acknowledgeMicros: confirmed.estimateMicros,
-              },
+              { requestId: crypto.randomUUID(), acknowledgeMicros: confirmed.estimateMicros },
               (input) => env.api.takeGenerateAll(env.target, input),
             );
           } finally {
@@ -368,11 +361,7 @@ export function clipTakesPanel(parent: HTMLElement, env: PanelEnv) {
             try {
               await env.exact(
                 key,
-                {
-                  requestId: crypto.randomUUID(),
-                  slotKey: slot.slotKey,
-                  acknowledgeMicros: confirmed.estimateMicros,
-                },
+                { requestId: crypto.randomUUID(), slotKey: slot.slotKey, acknowledgeMicros: confirmed.estimateMicros },
                 (input) => env.api.takeGenerate(env.target, input),
               );
             } catch (error) {
@@ -430,11 +419,7 @@ export function clipTakesPanel(parent: HTMLElement, env: PanelEnv) {
         const text = feedback.value.trim();
         const marked = await env.exact(
           `rewrite:${env.target}:${slot.slotKey}`,
-          {
-            requestId: crypto.randomUUID(),
-            slotKey: slot.slotKey,
-            feedback: text,
-          },
+          { requestId: crypto.randomUUID(), slotKey: slot.slotKey, feedback: text },
           (input) => env.api.takeRewrite(env.target, input),
         );
         if (env.gone()) return;
@@ -629,10 +614,7 @@ export function clipTakesPanel(parent: HTMLElement, env: PanelEnv) {
       async () => {
         await env.api.takeApprove(
           env.target,
-          chosen().map((slot) => ({
-            slotKey: slot.slotKey,
-            takeId: slot.selectedTakeId!,
-          })),
+          chosen().map((slot) => ({ slotKey: slot.slotKey, takeId: slot.selectedTakeId! })),
         );
         if (env.gone()) return;
         await reload();

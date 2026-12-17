@@ -27,10 +27,7 @@ export const isReadPath = (path: string) => READ_PATH.test(path);
 const EXPORT_PATH = /export/;
 const GENERATE_PATH = /(?:generate|tidy|speak|start|take-audio|import-file|import-legacy|memes-import|upload)$/;
 /** The deadline of one request and the name that appears in the notes. */
-export function adminDeadline(path: string): {
-  ms: number;
-  name: 'session' | 'export' | 'generate' | 'default';
-} {
+export function adminDeadline(path: string): { ms: number; name: 'session' | 'export' | 'generate' | 'default' } {
   if (path === '/session') return { ms: ADMIN_SESSION_DEADLINE_MS, name: 'session' };
   if (isReadPath(path)) return { ms: ADMIN_DEADLINE_MS, name: 'default' };
   if (EXPORT_PATH.test(path)) return { ms: ADMIN_EXPORT_DEADLINE_MS, name: 'export' };
@@ -110,10 +107,7 @@ export class InviteAdminApi {
           ...(control ? { signal: control.signal } : {}),
           ...(body
             ? {
-                headers: {
-                  'Content-Type': 'application/json',
-                  ...(this.csrf ? { 'X-CSRF-Token': this.csrf } : {}),
-                },
+                headers: { 'Content-Type': 'application/json', ...(this.csrf ? { 'X-CSRF-Token': this.csrf } : {}) },
                 body: JSON.stringify(body),
               }
             : {}),

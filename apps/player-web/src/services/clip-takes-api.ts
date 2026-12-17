@@ -123,12 +123,7 @@ export function clipTakes(value: unknown): ClipTakes {
         takes: list(s.takes).map(takeOf),
         selectedTakeId: s.selectedTakeId === null ? null : str(s.selectedTakeId),
         approved: bool(s.approved),
-        issue: issue
-          ? {
-              state: str(issue.state) as 'unknown' | 'released' | 'failed',
-              code: str(issue.code),
-            }
-          : null,
+        issue: issue ? { state: str(issue.state) as 'unknown' | 'released' | 'failed', code: str(issue.code) } : null,
       };
     }),
   };

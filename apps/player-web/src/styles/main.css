@@ -5382,28 +5382,34 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 
 /* Part 26b: 审核模型 (the switch on 模型与价格) and 审核对比 (a section of 预演). Tokens only; no inline styles. */
 .account-admin-page.admin-shell .models-review,
-.account-admin-page.admin-shell .models-writer {
+.account-admin-page.admin-shell .models-writer,
+.account-admin-page.admin-shell .models-voicemodel {
   margin: 0 0 16px;
   padding: 14px 16px;
 }
 .account-admin-page.admin-shell .models-review-head,
-.account-admin-page.admin-shell .models-writer-head {
+.account-admin-page.admin-shell .models-writer-head,
+.account-admin-page.admin-shell .models-vm-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 14px;
 }
 .account-admin-page.admin-shell .models-review-head h3,
-.account-admin-page.admin-shell .models-writer-head h3 {
+.account-admin-page.admin-shell .models-writer-head h3,
+.account-admin-page.admin-shell .models-vm-head h3 {
   margin: 0;
   font-size: 15px;
 }
 .account-admin-page.admin-shell .models-review-head .seg,
-.account-admin-page.admin-shell .models-writer-head .seg {
+.account-admin-page.admin-shell .models-writer-head .seg,
+.account-admin-page.admin-shell .models-vm-head .seg {
   margin-left: auto;
 }
 .account-admin-page.admin-shell .models-review-note,
-.account-admin-page.admin-shell .models-writer-note {
+.account-admin-page.admin-shell .models-writer-note,
+.account-admin-page.admin-shell .models-vm-note,
+.account-admin-page.admin-shell .models-vm-last {
   margin: 8px 0 0;
 }
 .account-admin-page.admin-shell .models-review h4 {
@@ -5579,8 +5585,16 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
     grid-template-columns: minmax(0, 1fr);
   }
   .account-admin-page.admin-shell .models-review-head .seg,
-  .account-admin-page.admin-shell .models-writer-head .seg {
+  .account-admin-page.admin-shell .models-writer-head .seg,
+  .account-admin-page.admin-shell .models-vm-head .seg {
     margin-left: 0;
+    flex-wrap: wrap;
+    max-width: 100%;
+    border-radius: 18px;
+  }
+  .account-admin-page.admin-shell .models-vm-head .seg-button {
+    height: auto;
+    min-height: 30px;
   }
 }
 .account-admin-page.admin-shell .wb-editor pre.rc-export {

@@ -98,7 +98,7 @@ reserves exactly what Fish bills. (The Fish page checked on 2026-12-16 says the 
 
 ## How the model is chosen per reply
 
-The owner's switch **语音模型** (a button in the title row of 关系与故事) is the site model: **S3 Pro** (the default while nothing
+The owner's switch **语音模型** (a card on 模型与价格, under the price table: two options with their price per million bytes; every administrator sees it, only the owner switches it, one confirmation) is the site model: **S3 Pro** (the default while nothing
 is set) or **Drama 3**. It is one row of the runtime-step table `web_voice_model_setting` (no numbered migration), written by
 the business object only, with an audit row `voice-model-set` (`before>after`). `FISH_VOICE_MODEL` is retired: no code reads
 it, and a worker that still has it set starts as before (the variable can be removed from the deployment). Each voice call

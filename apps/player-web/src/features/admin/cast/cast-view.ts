@@ -32,8 +32,6 @@ import { hoverValue } from '../ui/hover-value.ts';
 import { fillStatus, pageHead } from '../ui/page-head.ts';
 import { unsavedText } from '../ui/unsaved.ts';
 import { rosterColours } from '../ui/character-colour.ts';
-import type { VoiceModelSaveResult, VoiceModelView } from '../../../../../../packages/contracts/voice-model.ts';
-import { priceText } from '../ui/price-format.ts';
 import type { CharacterAdminClient } from '../../../services/character-admin-api.ts';
 
 export type CastViewHost = {
@@ -51,15 +49,6 @@ export type CastViewHost = {
    */
   characters?: Pick<CharacterAdminClient, 'list' | 'save'> | null;
   canCreateCharacter?: () => boolean;
-  /**
-   * 语音模型 (owner only): the one button of the title row that switches the Fish model every voice that follows the site speaks
-   * with. Without it, or for anyone but the owner, the button is not drawn.
-   */
-  voice?: {
-    load: () => Promise<VoiceModelView>;
-    save: (input: { requestId: string; voiceModel: 's3-pro' | 'drama-3' }) => Promise<VoiceModelSaveResult>;
-    isOwner: () => boolean;
-  } | null;
   /** Hands a file to the browser (导出文件); replaced in tests. */
   download?: (filename: string, text: string, type?: string) => void;
 };
@@ -106,16 +95,8 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     publishIssues: [] as CastIssue[],
     warnings: 0,
     saveIssues: [] as CastIssue[],
-    conflict: null as {
-      revision: number;
-      doc: CastDoc;
-      fields?: string[];
-    } | null,
-    pending: null as {
-      revision: number;
-      json: string;
-      requestId: string;
-    } | null,
+    conflict: null as { revision: number; doc: CastDoc; fields?: string[] } | null,
+    pending: null as { revision: number; json: string; requestId: string } | null,
     sees: null as CastCompilePreviewResult | null,
     seesLoading: false,
     seesFailed: false,
@@ -135,18 +116,12 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     /** The characters that are not live (not launched yet, or delisted), and whether they are shown. */
     offline: new Set<string>(),
     showOffline: false,
-    /** 语音模型 as the server last said it; null until read, or when this administrator may not see it. */
-    voice: null as VoiceModelView | null,
   };
   let disposed = false;
   const gone = () => disposed || host.disposed();
   // The unsaved working copy is kept in this browser (with the draft it started from, for a field-by-field restore).
   const castKeeper = () =>
-    editKeeper<{ doc: CastDoc; base: CastDoc }>({
-      page: 'cast',
-      character: 'doc',
-      revision: state.revision,
-    });
+    editKeeper<{ doc: CastDoc; base: CastDoc }>({ page: 'cast', character: 'doc', revision: state.revision });
   const keepNow = () => {
     if (!state.doc || !state.base) return;
     if (!state.dirty) return castKeeper().clear();
@@ -157,10 +132,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
   const canPublish = () => host.can('cast.publish');
 
   const frame = {
-    versions: h('section', {
-      class: 'cs-versions',
-      attrs: { 'aria-label': '整页版本' },
-    }),
+    versions: h('section', { class: 'cs-versions', attrs: { 'aria-label': '整页版本' } }),
     confirm: h('div', { class: 'cs-confirm' }),
     notice: h('div', { class: 'cs-notices' }),
     start: h('section', { class: 'cs-card cs-start' }),
@@ -168,14 +140,8 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     grid: h('section', { class: 'cs-card cs-grid-card' }),
     pair: h('section', { class: 'cs-card cs-side-card cs-pair', hidden: true }),
     sees: h('section', { class: 'cs-card cs-side-card cs-sees', hidden: true }),
-    character: h('section', {
-      class: 'cs-card cs-character cs-open',
-      hidden: true,
-    }),
-    stories: h('section', {
-      class: 'cs-card cs-story-card cs-open',
-      hidden: true,
-    }),
+    character: h('section', { class: 'cs-card cs-character cs-open', hidden: true }),
+    stories: h('section', { class: 'cs-card cs-story-card cs-open', hidden: true }),
     groups: h('section', { class: 'cs-card cs-groups-card' }),
     world: h('section', { class: 'cs-card cs-world-card' }),
     // 草稿记录, a fold at the foot of the page (read when it is opened, and again after every change while open).
@@ -187,20 +153,11 @@ export function castView(root: HTMLElement, host: CastViewHost) {
   const versionsButton = h('button', {
     class: 'cs-versions-btn cs-quiet',
     text: '版本',
-    attrs: {
-      type: 'button',
-      'aria-haspopup': 'true',
-      'aria-expanded': 'false',
-      'data-versions-button': '',
-    },
+    attrs: { type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'data-versions-button': '' },
   });
   const versionsPop = h(
     'div',
-    {
-      class: 'cs-versions-pop',
-      hidden: true,
-      attrs: { role: 'group', 'aria-label': '版本' },
-    },
+    { class: 'cs-versions-pop', hidden: true, attrs: { role: 'group', 'aria-label': '版本' } },
     frame.versions,
   );
   const versionsWrap = h('span', { class: 'cs-versions-wrap' }, versionsButton, versionsPop);
@@ -243,12 +200,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
   const saveState = h('span', { class: 'cs-savestate' });
   const saveBar = h('footer', { class: 'cs-savebar', hidden: true }, saveState);
   const title = pageHead('关系与故事', head);
-  const half = svgNode('svg', {
-    class: 'cs-defs',
-    width: '0',
-    height: '0',
-    'aria-hidden': 'true',
-  });
+  const half = svgNode('svg', { class: 'cs-defs', width: '0', height: '0', 'aria-hidden': 'true' });
   half.append(
     (() => {
       const defs = svgNode('defs');
@@ -280,10 +232,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
 
   const reveal = (node: HTMLElement) => {
     const quiet = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    node.scrollIntoView?.({
-      behavior: quiet ? 'auto' : 'smooth',
-      block: 'nearest',
-    });
+    node.scrollIntoView?.({ behavior: quiet ? 'auto' : 'smooth', block: 'nearest' });
   };
   /** The grid is the workbench roster; a cast character the roster does not list is added after it. */
   const ids = () => {
@@ -442,10 +391,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     const status = h('span', { class: 'head-status' });
     fillStatus(
       status,
-      h('span', {
-        class: 'is-mono',
-        text: state.latest ? `线上 v${state.latest}` : '还没发布',
-      }),
+      h('span', { class: 'is-mono', text: state.latest ? `线上 v${state.latest}` : '还没发布' }),
       h('span', { class: 'is-mono', text: `草稿 #${state.revision}` }),
       blocked
         ? h('span', {
@@ -458,27 +404,16 @@ export function castView(root: HTMLElement, host: CastViewHost) {
             text: state.warnings ? `可以发布 · ${state.warnings} 条提醒` : '可以发布',
             attrs: { role: 'status' },
           }),
-      state.dirty
-        ? h('span', {
-            class: 'is-warn',
-            text: changes > 0 ? unsavedText(changes) : '有没保存的修改',
-          })
-        : null,
+      state.dirty ? h('span', { class: 'is-warn', text: changes > 0 ? unsavedText(changes) : '有没保存的修改' }) : null,
     );
     head.append(status);
     head.append(versionsWrap);
-    const voice = voiceButton();
-    if (voice) head.append(voice);
     saveBar.hidden = !canEdit();
     saveBar.replaceChildren(saveState);
     if (canEdit()) {
       saveState.textContent = state.dirty ? (changes > 0 ? unsavedText(changes) : '有没保存的修改') : '草稿已保存';
       saveState.dataset.state = state.dirty ? 'dirty' : 'clean';
-      const save = h('button', {
-        class: 'cs-save',
-        text: '保存草稿',
-        attrs: { type: 'button' },
-      });
+      const save = h('button', { class: 'cs-save', text: '保存草稿', attrs: { type: 'button' } });
       lock(save, !state.dirty);
       save.addEventListener('click', () => void saveDraft(false));
       saveBar.append(save);
@@ -496,66 +431,13 @@ export function castView(root: HTMLElement, host: CastViewHost) {
       head.append(publish);
     }
   }
-  // ---- 语音模型: ONE button; it names the model now in use and, after one confirm, switches to the other -----------------------
-  const voiceRequests = new Map<string, string>();
-  function voiceButton() {
-    const view = state.voice;
-    if (!host.voice?.isOwner() || !view?.available) return null;
-    const now = view.options.find((option) => option.id === view.current)!;
-    const other = view.options.find((option) => option.id !== view.current)!;
-    const button = h('button', {
-      class: 'admin-secondary cs-voice',
-      text: `语音模型 · ${now.label}`,
-      attrs: { type: 'button', 'data-voice-model': view.current },
-    });
-    hoverValue(
-      button,
-      now.microsPerByte === null ? `当前 ${now.label}` : `当前 ${now.label} · ${priceText(now.microsPerByte, 'byte')}`,
-    );
-    button.addEventListener('click', () => void switchVoice(now, other));
-    return button;
-  }
-  async function switchVoice(now: VoiceModelView['options'][number], other: VoiceModelView['options'][number]) {
-    const voice = host.voice;
-    if (!voice) return;
-    const prices =
-      now.microsPerByte !== null && other.microsPerByte !== null
-        ? `：${priceText(now.microsPerByte, 'byte')} → ${priceText(other.microsPerByte, 'byte')}`
-        : '';
-    const yes = await host.confirm(
-      {
-        title: '语音模型',
-        message: `语音模型从「${now.label}」换成「${other.label}」${prices}。`,
-        confirmLabel: `换成「${other.label}」`,
-      },
-      frame.confirm,
-    );
-    if (!yes || gone()) return;
-    // One request id per choice, so a repeated click or a retry after a lost answer is the same request.
-    if (!voiceRequests.has(other.id)) voiceRequests.set(other.id, crypto.randomUUID());
-    await host.run(async () => {
-      const done = await voice.save({
-        requestId: voiceRequests.get(other.id)!,
-        voiceModel: other.id as 's3-pro' | 'drama-3',
-      });
-      voiceRequests.delete(other.id);
-      state.voice = done;
-      if (gone()) return;
-      paintBar();
-      host.toast('已切换语音模型', 'ok');
-    });
-  }
   // ---- 显示未上线: in the head of the 关系 card, the grid it filters ----------------------------
   function offlineToggle() {
     if (!state.offline.size) return null;
     const toggle = h('button', {
       class: 'cs-quiet cs-offline-toggle',
       text: '显示未上线',
-      attrs: {
-        type: 'button',
-        'aria-pressed': String(state.showOffline),
-        'data-offline-toggle': '',
-      },
+      attrs: { type: 'button', 'aria-pressed': String(state.showOffline), 'data-offline-toggle': '' },
     });
     hoverValue(
       toggle,
@@ -608,28 +490,13 @@ export function castView(root: HTMLElement, host: CastViewHost) {
         box.replaceChildren(versionContent(doc, liveDoc));
       } catch {
         if (!gone())
-          box.replaceChildren(
-            h('p', {
-              class: 'vh-note',
-              text: '这一版的内容没有读取成功，请再点开一次。',
-            }),
-          );
+          box.replaceChildren(h('p', { class: 'vh-note', text: '这一版的内容没有读取成功，请再点开一次。' }));
       }
     })();
     return box;
   };
-  const KIND_TEXT = {
-    added: '新增',
-    removed: '删除',
-    changed: '改动',
-    same: '',
-  } as const;
-  const KIND_TONE = {
-    added: 'ok',
-    removed: 'danger',
-    changed: 'warn',
-    same: 'neutral',
-  } as const;
+  const KIND_TEXT = { added: '新增', removed: '删除', changed: '改动', same: '' } as const;
+  const KIND_TONE = { added: 'ok', removed: 'danger', changed: 'warn', same: 'neutral' } as const;
   function versionContent(doc: CastDoc, liveDoc: CastDoc | null): Node {
     const root = h('div', { class: 'cv-body' });
     if (worldChanged(doc, liveDoc)) root.append(h('p', { class: 'cv-world', text: '世界背景与正式版本不同。' }));
@@ -647,13 +514,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
             { attrs: { 'data-kind': row.kind } },
             row.kind === 'same' ? null : statusBadge(KIND_TEXT[row.kind], KIND_TONE[row.kind]),
             h('strong', { text: row.label }),
-            row.note
-              ? h('span', {
-                  class: 'cv-note',
-                  text: row.note,
-                  attrs: { title: row.note },
-                })
-              : null,
+            row.note ? h('span', { class: 'cv-note', text: row.note, attrs: { title: row.note } }) : null,
           ),
         );
       root.append(
@@ -663,9 +524,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
           h(
             'h5',
             {},
-            h('span', {
-              text: `${part} ${rows.filter((row) => row.kind !== 'removed').length}`,
-            }),
+            h('span', { text: `${part} ${rows.filter((row) => row.kind !== 'removed').length}` }),
             marks.length ? h('small', { text: marks.join(' · ') }) : null,
           ),
           list,
@@ -692,19 +551,11 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     );
     const actions = h('span', { class: 'cs-versions-actions' });
     if (canEdit() && state.serverEmpty && !state.dirty) {
-      const legacy = h('button', {
-        class: 'cs-quiet',
-        text: '从旧资料导入',
-        attrs: { type: 'button' },
-      });
+      const legacy = h('button', { class: 'cs-quiet', text: '从旧资料导入', attrs: { type: 'button' } });
       legacy.addEventListener('click', () => void importOld());
       actions.append(legacy);
     }
-    const exportButton = h('button', {
-      class: 'cs-quiet',
-      text: '导出文件',
-      attrs: { type: 'button' },
-    });
+    const exportButton = h('button', { class: 'cs-quiet', text: '导出文件', attrs: { type: 'button' } });
     exportButton.addEventListener('click', () => void exportNow());
     actions.append(exportButton);
     if (canEdit()) actions.append(fileButton());
@@ -733,11 +584,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     frame.notice.replaceChildren();
     if (restoreNode) frame.notice.append(restoreNode);
     if (state.conflict) {
-      const keep = h('button', {
-        class: 'cs-danger',
-        text: '用我的内容覆盖',
-        attrs: { type: 'button' },
-      });
+      const keep = h('button', { class: 'cs-danger', text: '用我的内容覆盖', attrs: { type: 'button' } });
       keep.addEventListener('click', () => {
         // Their revision becomes the base, so the next save is a normal compare-and-swap against what is there now.
         state.revision = state.conflict!.revision;
@@ -745,11 +592,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
         paintNotice();
         void saveDraft(true);
       });
-      const take = h('button', {
-        class: 'cs-quiet',
-        text: '放弃我的，载入最新',
-        attrs: { type: 'button' },
-      });
+      const take = h('button', { class: 'cs-quiet', text: '放弃我的，载入最新', attrs: { type: 'button' } });
       take.addEventListener('click', () => {
         const next = state.conflict!;
         adopt(next.doc, next.revision);
@@ -774,10 +617,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
       frame.notice.append(
         h(
           'div',
-          {
-            class: `cs-notice ${state.saveIssues.length ? 'is-bad' : 'is-warn'}`,
-            attrs: { role: 'status' },
-          },
+          { class: `cs-notice ${state.saveIssues.length ? 'is-bad' : 'is-warn'}`, attrs: { role: 'status' } },
           h('b', {
             text: state.saveIssues.length
               ? `没能保存：${issues.length} 个问题`
@@ -874,21 +714,8 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     else if (draft.revision !== state.revision) rebaseOnto(draft.revision, draft.doc);
     paintAll();
     if (fresh) offerRestore();
-    void refreshVoice();
     void refreshSees();
     if (frame.history.open) void readHistory();
-  }
-  /** The button's state. A refusal (not the owner, or an old database) just leaves the button out. */
-  async function refreshVoice() {
-    if (!host.voice?.isOwner()) return;
-    try {
-      const view = await host.voice.load();
-      if (gone()) return;
-      state.voice = view;
-      paintBar();
-    } catch {
-      state.voice = null;
-    }
   }
   /** 「恢复未保存的修改」 - a working copy kept in this browser (a reload, a logout, a failed save) is offered once. */
   function offerRestore() {
@@ -979,11 +806,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     const json = JSON.stringify(doc);
     // The same document at the same revision is the same request, so a lost answer can be retried without a second save.
     if (state.pending?.revision !== revision || state.pending.json !== json)
-      state.pending = {
-        revision,
-        json,
-        requestId: globalThis.crypto.randomUUID(),
-      };
+      state.pending = { revision, json, requestId: globalThis.crypto.randomUUID() };
     return state.pending.requestId;
   };
   /**
@@ -1002,11 +825,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
       state.dirty = true;
       return true;
     }
-    state.conflict = {
-      revision,
-      doc: latest,
-      ...(merged && !merged.ok ? { fields: merged.conflicts } : {}),
-    };
+    state.conflict = { revision, doc: latest, ...(merged && !merged.ok ? { fields: merged.conflicts } : {}) };
     return false;
   }
   async function saveDraft(force: boolean) {
@@ -1082,11 +901,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
   }
   // ---- cast file: export, and import with a summary first ----------------------------------------------------------------
   function fileButton() {
-    const button = h('button', {
-      class: 'cs-quiet',
-      text: '导入文件',
-      attrs: { type: 'button' },
-    });
+    const button = h('button', { class: 'cs-quiet', text: '导入文件', attrs: { type: 'button' } });
     button.addEventListener('click', () => {
       if (state.dirty) {
         host.toast('先保存草稿，或放弃没保存的修改，再导入文件。', 'warn');

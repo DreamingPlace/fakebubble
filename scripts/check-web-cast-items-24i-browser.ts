@@ -12,7 +12,6 @@ import { startConsoleFixture } from './console-fixture-24b6.ts';
  *
  * usage: node scripts/check-web-cast-items-24i-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
  * With a directory it also writes the screenshots (the review branch gets them).
- * The title row's 语音模型 button (owner only) is checked here too: a no sends nothing, one yes is one request, a reload keeps it.
  */
 const shots = process.argv[2] ? resolve(process.argv[2]) : null;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -262,66 +261,6 @@ try {
   );
   await list('addresses').scrollIntoViewIfNeeded();
   await shot('addresses-after-reload-1440');
-  // ---- 语音模型: the owner's one button in the title row ----
-  const saves: string[] = [];
-  page.on('request', (request: { method: () => string; url: () => string; postData: () => string | null }) => {
-    if (request.method() === 'POST' && /system\/voice-model-save/.test(request.url()))
-      saves.push(request.postData() ?? '');
-  });
-  for (const [width, height] of [
-    [1440, 900],
-    [1280, 800],
-  ] as const) {
-    await page.setViewportSize({ width, height });
-    await open();
-    const voice = page.locator('.cs-voice').first();
-    await voice.waitFor({ timeout: 10_000 });
-    const named = async () => ((await voice.innerText()) ?? '').trim();
-    const at = `${width}`;
-    const now = (await named()).startsWith('语音模型 · S3 Pro') ? 'S3 Pro' : 'Drama 3';
-    const other = now === 'S3 Pro' ? 'Drama 3' : 'S3 Pro';
-    const before = saves.length;
-    // A no on the confirm sends nothing.
-    await voice.click();
-    await wait(400);
-    const bar = page.locator('.ic[data-state="open"], .ic').first();
-    const asked = (await bar.innerText()) ?? '';
-    check(
-      asked.includes(`「${now}」`) && asked.includes(`「${other}」`) && /\$\d+(\.\d+)? \/ 百万字节/.test(asked),
-      `${at}: the confirm names both models and prices (${asked})`,
-    );
-    await bar.getByRole('button', { name: '取消' }).click();
-    await wait(400);
-    check(saves.length === before, `${at}: a no sent a request`);
-    check((await named()).includes(now), `${at}: a no changed the button`);
-    // One yes: one request (a request id and the model, nothing else), the button, a toast, and the same after a reload.
-    await voice.click();
-    await wait(400);
-    await shot(`voice-confirm-${at}`);
-    await page.locator('.ic .ic-go').first().click();
-    await wait(900);
-    check(saves.length === before + 1, `${at}: one yes is not one request`);
-    const body = JSON.parse(saves.at(-1) ?? '{}') as Record<string, unknown>;
-    check(
-      Object.keys(body).sort().join() === 'requestId,voiceModel' &&
-        body.voiceModel === (other === 'Drama 3' ? 'drama-3' : 's3-pro'),
-      `${at}: the save body is ${JSON.stringify(body)}`,
-    );
-    check((await named()).includes(other), `${at}: the button did not move to ${other}`);
-    check(/已切换语音模型/.test(await page.locator('body').innerText()), `${at}: no toast`);
-    await shot(`voice-switched-${at}`);
-    await open();
-    check(
-      (await page.locator('.cs-voice').first().innerText()).includes(other),
-      `${at}: the choice did not survive a reload`,
-    );
-    const head = page.locator('.cs-head-right').first();
-    check(
-      (await head.evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth + 1)) === true &&
-        (await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)),
-      `${at}: the title row scrolls sideways`,
-    );
-  }
   check(errors.length === 0, `browser errors: ${errors.slice(0, 3).join(' | ')}`);
 } catch (error) {
   failure = error;

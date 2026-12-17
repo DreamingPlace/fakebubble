@@ -63,10 +63,11 @@ test('the voice model is S3 Pro until the owner sets it, and each option shows i
   assert.equal(readVoiceModelView(bare.store, 1).available, false);
 });
 
-test('the switch is owner only; the session, CSRF and Origin are checked before the body is read', (t) => {
+test('every administrator reads the setting; only the owner switches it; the session, CSRF and Origin are checked before the body is read', (t) => {
   const f = system(t);
   const staff = f.member(['points.grant', 'system.read', 'models.manage', 'invites.manage']);
-  assert.throws(() => f.admin.voiceModelRead(staff, {}), /ADMIN_OWNER_REQUIRED/);
+  assert.equal(f.admin.voiceModelRead(staff, {}).current, 's3-pro', 'a reader sees the model, read-only');
+  assert.throws(() => f.admin.voiceModelRead({ ...f.owner, csrf: 'wrong' }, {}), /CSRF|ADMIN/);
   assert.throws(() => f.admin.voiceModelSave(staff, { nonsense: true }), /ADMIN_OWNER_REQUIRED/);
   assert.throws(
     () => f.admin.voiceModelSave({ ...f.owner, csrf: 'wrong' }, { requestId: 'r-1', voiceModel: 'drama-3' }),

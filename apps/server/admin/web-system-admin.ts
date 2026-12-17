@@ -414,9 +414,9 @@ export class WebSystemAdmin {
     return result;
   }
 
-  /** 语音模型 (owner only): the Fish model every voice that is not pinned speaks with. A voice call in flight keeps the model it started with. */
+  /** 语音模型: the Fish model every voice that is not pinned speaks with, read by any administrator (模型与价格 shows it; only the owner switches it). A voice call in flight keeps the model it started with. */
   voiceModelRead(auth: Auth, input: unknown): VoiceModelView {
-    this.actor(auth, 'owner');
+    this.actor(auth, 'any');
     exactly(input ?? {}, []);
     return readVoiceModelView(this.store, this.clock.now());
   }
