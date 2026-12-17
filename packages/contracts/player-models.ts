@@ -80,10 +80,6 @@ export const replyPoints = (model: PlayerModelId, voice: boolean) =>
 export const billedModel = (chosen: PlayerModelId, actual: PlayerModelId): PlayerModelId =>
   POINTS.perReply[actual] <= POINTS.perReply[chosen] ? actual : chosen;
 
-/** The "about N messages" figure: whole replies the balance still pays for with this model (voice included). */
-export const repliesLeft = (balance: number, model: PlayerModelId, voice = true) =>
-  Math.max(0, Math.floor(balance / replyPoints(model, voice)));
-
 /**
  * PLAYER_TEXT_MODELS: a comma separated subset of PLAYER_MODEL_IDS. DeepSeek is the default and the universal fallback, so it
  * is always on; an unset or empty value means every model is offered only when the feature flag is on.
