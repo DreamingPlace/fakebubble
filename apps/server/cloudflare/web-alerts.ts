@@ -6,7 +6,7 @@ import { purgeDiagnostics } from '../identity/web-player-purge.ts';
 import { END_STAGE_LABEL } from '../export/web-export-conversations.ts';
 
 /**
- * Owner alerts (Part 17, flag ALERTS_ENABLED, default off). The business object's hourly alarm evaluates a handful of
+ * Owner alerts (flag ALERTS_ENABLED, default off). The business object's hourly alarm evaluates a handful of
  * conditions and sends at most ONE plain-Chinese mail per alert type per 6 hours, plus one short digest per UTC day.
  *
  * What a mail may contain: counts, percentages and amounts of money. Never a player's message, an email address, an id,
@@ -66,11 +66,11 @@ export interface WebAlertsDeps {
   emailDailyCap: number | null;
   /** Called with a coarse event name only (never content) when something could not be evaluated or sent. */
   report?: (event: string) => void;
-  /** Part 66b: how many guests are held as 无法清除 now (the retention ledger). Absent: no such alert. */
+  /** How many guests are held as 无法清除 now (the retention ledger). Absent: no such alert. */
   retentionHeld?: () => Promise<number>;
 }
 /**
- * Part 66b: the business alarm's no-progress guard (queue-alarm.ts) engaged for a source: recorded here (the fixed source name and
+ * The business alarm's no-progress guard (queue-alarm.ts) engaged for a source: recorded here (the fixed source name and
  * when), and mailed by the next hourly check, at most once per source per UTC day. The guard is only a safety net: every known
  * source reaches "nothing due" on its own, so this mail means a new kind of stuck item that needs a fix.
  */
@@ -336,7 +336,7 @@ export class WebAlerts {
         : null;
     });
 
-    // Part 66b: a guest newly held as 无法清除 (a high-water mark like the unknown calls: one mail per new hold, not per hour).
+    // A guest newly held as 无法清除 (a high-water mark like the unknown calls: one mail per new hold, not per hour).
     await attempt('purge-held', async () => {
       if (!this.d.retentionHeld) return null;
       const held = await this.d.retentionHeld();
@@ -349,7 +349,7 @@ export class WebAlerts {
           }
         : null;
     });
-    // Part 66b: the alarm's no-progress guard, once per source per UTC day (its own claim; the 6-hour type window is not used).
+    // The alarm's no-progress guard, once per source per UTC day (its own claim; the 6-hour type window is not used).
     try {
       for (const [key, value] of await this.d.state.list('stuck:')) {
         const at = number(value);

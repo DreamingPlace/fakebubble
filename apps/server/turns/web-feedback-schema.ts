@@ -3,7 +3,7 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 36: 👍 / 👎 on a character's reply. Installed by an idempotent, digest-checked runtime step; no numbered migration.
+ * 👍 / 👎 on a character's reply. Installed by an idempotent, digest-checked runtime step; no numbered migration.
  * STOP code on any drift: WEB_FEEDBACK_SCHEMA_MISMATCH.
  *
  *  - web_feedback: at most ONE rating per player per message (primary key principal + message). `target` is 'voice' or 'content'

@@ -14,7 +14,7 @@ import { matchMemes } from '../memes/meme-match.ts';
 import { matchLibraryOf } from '../memes/web-meme-library.ts';
 
 /**
- * Part 35: the request one model gets for one turn of a script. Every 预演 starts like a NEW player: the relationship the chat
+ * The request one model gets for one turn of a script. Every 预演 starts like a NEW player: the relationship the chat
  * pipeline gives a new player (`NEW_PLAYER_RELATIONSHIP`) and no relationship context, no memories, no facts, no scene. Nothing here
  * reads a player: the history is the script's own lines and this model's own earlier replies.
  */
@@ -25,32 +25,32 @@ const TURN_GAP_MS = 120_000;
 /** Everything a run freezes when it is queued; the cells are built from it and from the script, never from a live draft. */
 export interface RehearsalFrozen {
   template: TextGenerationRequest['character'];
-  /** Part 37a-2: `context` is the line's 情境 note; only a 新 column reads it. */
+  /** `context` is the line's 情境 note; only a 新 column reads it. */
   opening?: { text: string; context?: string };
-  /** Part 37a-2: the teammates a 新 column gets (frozen with the run; absent when no 新 column runs). */
+  /** The teammates a 新 column gets (frozen with the run; absent when no 新 column runs). */
   roster?: NonNullable<TextGenerationRequest['roster']>;
-  /** Part 51: her own names for a 新 column (the cast DRAFT's aliases merged with the profile settings). */
+  /** Her own names for a 新 column (the cast DRAFT's aliases merged with the profile settings). */
   ownNames?: NonNullable<TextGenerationRequest['ownNames']>;
   cast?: CastRequestContext;
   /**
-   * Part 37c-1 (a 新+档案+梗 column only): the items of the character's full cast that any turn of the run may select (the union of
+   * For a 新+档案+梗 column only: the items of the character's full cast that any turn of the run may select (the union of
    * what each turn's player messages select, plus the source items of a 梗与故事 run), as a view. Each turn selects its own
    * context from it; absent when no such column runs or the run has no 带关系与故事.
    */
   castPool?: CastRequestContext;
-  /** Part 37c-1 (a 新+档案+梗 column only): the dictionary entries switched off when the run was queued. */
+  /** For a 新+档案+梗 column only: the dictionary entries switched off when the run was queued. */
   memeOff?: string[];
-  /** Part 37c-1b: the owner's own entries and his edited meanings, frozen with the run beside `memeOff` (absent = the shipped library). */
+  /** The owner's own entries and his edited meanings, frozen with the run beside `memeOff` (absent = the shipped library). */
   memeOwn?: { term: string; meaning: string }[];
   memeMeanings?: Record<string, string>;
   /** The clock of the first turn. */
   baseAt: number;
-  /** Part 31b: set when the run used the LIVE published version of the character (no draft); the version it ran on. */
+  /** Set when the run used the LIVE published version of the character (no draft); the version it ran on. */
   liveVersion?: number;
 }
 
 /**
- * Part 37c-1 / 37c-1b: the dictionary's matches in a run, by code from its player turns and what the run froze (the same on every read):
+ * The dictionary's matches in a run, by code from its player turns and what the run froze (the same on every read):
  * the effective library AT THE START of the run - the keys off, the owner's own entries and his edited meanings - never today's.
  */
 export function memeCountsOf(frozen: RehearsalFrozen, players: readonly string[]) {
@@ -127,7 +127,7 @@ export function rehearsalRequest(
       );
   }
   const messages = all.slice(-REHEARSAL_HISTORY_WINDOW);
-  // Part 37c-1: 新+档案+梗 reads the player's last messages of this window (latest first) for dictionary terms and for the cast.
+  // 新+档案+梗 reads the player's last messages of this window (latest first) for dictionary terms and for the cast.
   const playerTexts = column.memes
     ? messages
         .filter((message) => message.authorKind === 'player')
@@ -155,7 +155,7 @@ export function rehearsalRequest(
     jobId: rehearsalJobId(runId, model, turn),
     scope: { worldId, conversationId, characterId },
     now: frozen.baseAt + (turn - 1) * TURN_GAP_MS + 4_000,
-    // Part 37c-1: the character's own meme settings never reach a prompt (the matched entries carry the level).
+    // The character's own meme settings never reach a prompt (the matched entries carry the level).
     character: structuredClone(withoutMemeUse(frozen.template)),
     ...(column.memes
       ? memeCast
@@ -164,11 +164,11 @@ export function rehearsalRequest(
       : frozen.cast
         ? { cast: structuredClone(frozen.cast) }
         : {}),
-    // Part 37a: a 新 column runs the v8 writer, which sends no relationship preset. Never the live switch: the column decides.
+    // A 新 column runs the v8 writer, which sends no relationship preset. Never the live switch: the column decides.
     ...(v8 ? { writer: 'v8' as const } : { relationship: NEW_PLAYER_RELATIONSHIP }),
-    // Part 37b: a 新+档案 column adds the character's own 核心卡 and examples (writer-profile.ts); never the live switch.
+    // A 新+档案 column adds the character's own 核心卡 and examples (writer-profile.ts); never the live switch.
     ...(column.profile ? { writerProfile: true as const } : {}),
-    // Part 37c-1: 新+档案+梗 adds the matched meanings (frozen in the request; none matched = nothing is printed).
+    // 新+档案+梗 adds the matched meanings (frozen in the request; none matched = nothing is printed).
     ...(column.memes ? { writerMemes: true as const, ...(memeHits.length ? { memeHits } : {}) } : {}),
     requiredMessageIds: [`p${turn}`],
     mustClose: false,
@@ -180,7 +180,7 @@ export function rehearsalRequest(
       : {}),
     ...(v8 && frozen.roster ? { roster: structuredClone(frozen.roster) } : {}),
     ...(v8 && frozen.ownNames?.length ? { ownNames: structuredClone(frozen.ownNames) } : {}),
-    // Part 58: her last few purposes in this run (a 新 column only; none = no key).
+    // Her last few purposes in this run (a 新 column only; none = no key).
     ...(v8 && aims.length ? { recentAims: aims.slice(-MAX_RECENT_AIMS) } : {}),
     messages,
   };

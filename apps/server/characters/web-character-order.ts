@@ -1,7 +1,7 @@
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 39: THE console order of characters (首页顺序): the live characters in `web_character_catalog.position`, then every other
+ * THE console order of characters (首页顺序): the live characters in `web_character_catalog.position`, then every other
  * character (offline, draft only) by id. One function for every list that is not an administrator's personal sidebar order: the
  * co-creation inbox, 玩家眼中的关系 and the player's co-creation sheet all read it, so the order never differs between them.
  */

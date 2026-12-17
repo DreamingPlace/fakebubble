@@ -4,7 +4,7 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 54: 「未确认的调用」. A provider call whose result is not known (the request may have been sent and nothing was seen
+ * 「未确认的调用」. A provider call whose result is not known (the request may have been sent and nothing was seen
  * coming back) keeps its money HELD, is never retried and is never released automatically. This module lets the OWNER settle one
  * after checking the provider's bill: at the held amount, or at a lower amount he reads from the bill. Nothing here runs by itself.
  *

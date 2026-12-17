@@ -3,7 +3,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { webBroadcastInstalled } from './web-broadcast-schema.ts';
 
 /**
- * Part 42: how a delivered broadcast shows to the rest of the system. A broadcast message is the CHARACTER's own message in the
+ * How a delivered broadcast shows to the rest of the system. A broadcast message is the CHARACTER's own message in the
  * player's conversation with it, so history, the audio route and the writer's context all read it from here. Every read is scoped by
  * the player's own principal, world and conversation (a broadcast writes only into each player's own conversation).
  */

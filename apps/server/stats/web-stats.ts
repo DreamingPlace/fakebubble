@@ -5,7 +5,7 @@ import type { ModelFlags } from '../admission/web-model-settings.ts';
 import { userTypeOf } from './web-user-type.ts';
 
 /**
- * Part 22c, the write side of the statistics. The counters live in web_stats_daily (migration 128) and are written when the event
+ * The write side of the statistics. The counters live in web_stats_daily (migration 128) and are written when the event
  * happens, in the same transaction - most by the triggers of that migration, the rest by the calls below. Counts only: nothing
  * written here names a principal, an operation or any content. Every function is a no-op on a database older than 128.
  */
@@ -16,7 +16,7 @@ const STATS_ACTIVE_LABEL = 'stats-active-v1';
 
 export const statsUtcDay = (at: number) => new Date(at).toISOString().slice(0, 10);
 const addDays = (day: string, days: number) => statsUtcDay(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS);
-/** Part 22d: the UTC hour of `at`, 'YYYY-MM-DDTHH' (sorts like time). */
+/** The UTC hour of `at`, 'YYYY-MM-DDTHH' (sorts like time). */
 export const statsUtcHour = (at: number) => new Date(at).toISOString().slice(0, 13);
 
 const tableExists = (store: Pick<BusinessStore, 'get'>, name: string) =>
@@ -65,7 +65,7 @@ export class WebStats {
       SELECT ?,'stats_started','','',1 WHERE NOT EXISTS (SELECT 1 FROM web_stats_daily WHERE metric='stats_started')`,
       statsUtcDay(now),
     );
-    // Part 22d: the first day the per-type spend counters ran (the spend table shows — before it).
+    // The first day the per-type spend counters ran (the spend table shows — before it).
     if (statsExtrasExist(this.store))
       this.store.run(
         `INSERT INTO web_stats_daily(day,metric,character_id,model,value)
@@ -92,7 +92,7 @@ export class WebStats {
     );
   }
   /**
-   * Part 22d: the principal sent a message to this character. A marker per (day, character) and per (hour, character) and one per
+   * The principal sent a message to this character. A marker per (day, character) and per (hour, character) and one per
    * (hour) in total, each written once: the first marker of an hour also counts the hour's chat_users row. Counts only.
    */
   markChat(principalId: string, characterId: string, now: number) {
@@ -132,7 +132,7 @@ export class WebStats {
       .digest('hex');
   }
   /**
-   * Part 22d: the user type of an operation, frozen at admission with the operation row (the spend split reads it later, when the
+   * The user type of an operation, frozen at admission with the operation row (the spend split reads it later, when the
    * provider call is charged). `flags` is the store that answers the tier question (model-choice flags live on it).
    */
   freezeUserType(
@@ -149,7 +149,7 @@ export class WebStats {
       now,
     );
   }
-  /** Part 22d: hourly rows and their markers older than 48 hours go, on every sweep (they never wake the alarm). */
+  /** Hourly rows and their markers older than 48 hours go, on every sweep (they never wake the alarm). */
   private pruneHourly(now: number) {
     if (!statsExtrasExist(this.store)) return;
     const keep = statsUtcHour(now - 48 * HOUR_MS);
@@ -220,7 +220,7 @@ export class WebStats {
       today,
     );
     this.store.run('DELETE FROM web_daily_active WHERE day<?', addDays(today, -ACTIVE_MARKER_DAYS));
-    // Part 22d: the same for the chat users of each character.
+    // The same for the chat users of each character.
     if (statsExtrasExist(this.store)) {
       this.store.run(
         `INSERT INTO web_stats_daily(day,metric,character_id,model,value)

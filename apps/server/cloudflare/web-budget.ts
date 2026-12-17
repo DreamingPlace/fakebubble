@@ -25,7 +25,7 @@ CREATE TABLE cf_web_budget_calls(id TEXT PRIMARY KEY,provider TEXT NOT NULL REFE
   CHECK((charged_micros IS NULL AND receipt_hash IS NULL AND settled_at IS NULL) OR
     (charged_micros>=0 AND charged_micros<=held_micros AND receipt_hash IS NOT NULL AND settled_at IS NOT NULL))) STRICT;`;
 /**
- * Part 22b: allowance added by the owner after initialization (console 预算充值). A separate, additive table created on first
+ * Allowance added by the owner after initialization (console 预算充值). A separate, additive table created on first
  * start: the grant rows and the hashed schema above are untouched (their CHECK still caps the INITIAL grant at USD 3), so a
  * deployed authority keeps its identity. The allowance of a capped provider is its grant plus the sum of these rows.
  */
@@ -140,7 +140,7 @@ export class WebCloudBudget {
       ensure(grant.micros === (authorization.version === 1 ? authorization.micros : null), 'WEB_CLOUD_BUDGET_CORRUPT');
       // The allowance is the initial grant plus every top-up; a production-unlimited authority has none (and takes none).
       const allowance = grant.micros === null ? null : grant.micros + this.toppedUp(provider);
-      // Part 66: the totals row (one PK read), never a SUM over every call ever made.
+      // The totals row (one PK read), never a SUM over every call ever made.
       const totals = readBudgetTotals(this.storage, provider);
       const used = { spent: totals.spentMicros, held: totals.heldMicros };
       ensure(
@@ -161,7 +161,7 @@ export class WebCloudBudget {
     });
   }
   /**
-   * Part 66, operator status only (WebBudgetOperatorService): the summary, plus the full recount it no longer does (SUM over every
+   * Operator status only (WebBudgetOperatorService): the cached summary, the full recount (SUM over every
    * call) and the drift between the two per provider. Drift is 0 unless something wrote the ledger outside the triggers. Never on a
    * hot path: it reads every row of the call ledger.
    */
@@ -184,7 +184,7 @@ export class WebCloudBudget {
     )!.total;
   }
   /**
-   * Part 22b, owner console only (reached through the business Worker's service binding; there is no operator or HTTP path):
+   * Owner console only (reached through the business Worker's service binding; there is no operator or HTTP path):
    * add USD 1-50 to the allowance of a CAPPED provider. Idempotent per request id - the same id with the same provider and
    * amount answers the stored result and adds nothing; the same id with anything else is a conflict. A production-unlimited
    * authority has no allowance to add to and refuses. Nothing here touches a reservation or a settled call.

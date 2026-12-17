@@ -82,7 +82,7 @@ const routeFor = (phase: 'review_pro' | 'review_flash'): TextRoute => ({
 });
 
 /**
- * Part 26b: runs the 审核对比 one case at a time inside the preview queue's single text slot. Same guarantees as a preview:
+ * Runs the 审核对比 one case at a time inside the preview queue's single text slot. Same guarantees as a preview:
  * the budget is reserved (shared ledger AND capacity ticket) BEFORE every provider call, an UNKNOWN call is never retried and
  * keeps both its hold and its ticket, a known bill is settled exactly once. A case's draft is written ONCE; V4 Pro and V4.1
  * Flash then review that same draft with the same frozen request, in that order. A review that came back invalid is a result
@@ -201,7 +201,7 @@ export class WebReviewCompareRunner {
           );
       }
       if (
-        // Part 40: a 审核对比 case waits for a 预演 and for its own earlier case; a 多轮预演 in flight does not hold it.
+        // A 审核对比 case waits for a 预演 and for its own earlier case; a 多轮预演 in flight does not hold it.
         webOwnPreviewsRunning(this.store) + reviewCompareRunning(this.store) >= 1 ||
         this.store.get<{ n: number }>("SELECT count(*) n FROM web_operations WHERE status='text_running'")!.n >=
           webConcurrency(this.store).maxTextRunning

@@ -5,7 +5,7 @@ import type { WebFeedbackAdmin } from './web-feedback-admin.ts';
 const BASE = '/api/web/local/admin/feedback/';
 
 /**
- * Part 36: the 语音反馈 page. POST .../admin/feedback/{counts,list,heard,audio} (owner only; session, CSRF and Origin first). A path
+ * The 语音反馈 page. POST .../admin/feedback/{counts,list,heard,audio} (owner only; session, CSRF and Origin first). A path
  * outside /feedback/ is not this router's: it returns null and the next router looks at it.
  */
 export async function routeWebFeedbackAdmin(

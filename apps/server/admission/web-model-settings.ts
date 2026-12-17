@@ -29,7 +29,7 @@ import { activeEntitlement, type Entitlement } from './web-entitlements.ts';
 import { isRegistered } from './web-free-tier.ts';
 
 /**
- * Owner-controlled reply models and prices (Part 21g, migration 124).
+ * Owner-controlled reply models and prices (migration 124).
  *
  * The rules, in one place:
  *  - PLAYER_MODEL_CHOICE_ENABLED stays the master flag. PLAYER_TEXT_MODELS (and the provider key) is a CEILING: a model the
@@ -61,7 +61,7 @@ export type ModelFlags = {
 
 const tableExists = (store: Pick<BusinessStore, 'get'>, name: string) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
-/** Tables of 124_model_settings.sql. An older database keeps Part 21b's behaviour: the PLAYER_TEXT_MODELS list, the constant prices. */
+/** Without the tables from 124_model_settings.sql, use the PLAYER_TEXT_MODELS list and constant prices. */
 export const modelSettingsTablesExist = (store: Pick<BusinessStore, 'get'>) =>
   tableExists(store, 'web_model_settings') &&
   tableExists(store, 'web_model_voice') &&
@@ -159,7 +159,7 @@ export const modelConfigured = (store: ModelFlags, id: PlayerModelId) => !!ceili
 
 /**
  * Prices in force. `version` names the table (web_price_versions); an operation and its points events are stamped with the
- * version they were made under. A database without migration 124 uses Part 21b's constants.
+ * version they were made under. A database without migration 124 uses the constant prices.
  */
 export interface PriceTable {
   version: number;
@@ -214,7 +214,7 @@ export const replyPointsNow = (store: Reader, model: PlayerModelId, voice = true
 };
 
 /**
- * What a principal is, for every predicate that depends on it (Part 22a: ONE place; model choice, quote / charge, billing, the
+ * One definition of what a principal is for model choice, quoting and charging, billing, the
  * picker, memory recall and the retention verdict all read it, directly or through playerTier).
  *
  *  tier  guest      a trial guest
@@ -240,7 +240,7 @@ export function effectiveTier(store: Reader & ModelFlags, principalId: string, n
   const entitlement = activeEntitlement(store, principalId, now);
   if (entitlement)
     return { tier: 'invited', kind: entitlement.kind, entitlement, unlimited: entitlement.kind === 'unlimited' };
-  // Part 17h: a guest is registered when it holds the bonus or has an email login.
+  // A guest is registered when it holds the bonus or has an email login.
   if (!isRegistered(store, principalId)) return { tier: 'guest', kind: 'guest', entitlement: null, unlimited: false };
   return { tier: 'registered', kind: 'registered', entitlement: null, unlimited: false };
 }
@@ -255,7 +255,7 @@ export function isRegisteredTier(store: Reader & ModelFlags, principalId: string
 }
 
 /**
- * The tier of a principal for model choice. Part 22a: derived from `effectiveTier` and nowhere else.
+ * The tier of a principal for model choice comes only from `effectiveTier`.
  * Null for a principal that is none of these.
  */
 export function playerTier(store: Reader & ModelFlags, principalId: string, now?: number): ModelTier | null {

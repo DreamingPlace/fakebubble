@@ -46,7 +46,7 @@ type Row = {
 const sha = (parts: unknown[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 
 /**
- * Part 65: players suggest the world background; an administrator adopts a suggestion into the cast draft's 世界背景 and the author earns
+ * Players suggest the world background; an administrator adopts a suggestion into the cast draft's 世界背景 and the author earns
  * the adoption points ONCE. Everyone with a session (guests too) may suggest, 3 a day per account (UTC+8), with the content rule and the
  * per-IP cap of the other co-creation notes. Nothing here calls a provider or reads the text with a model; a suggestion reaches a prompt
  * only after an administrator puts it into the draft and the owner publishes it through 版本. The business object is the only writer.

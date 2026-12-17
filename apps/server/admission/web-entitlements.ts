@@ -1,7 +1,7 @@
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Invite entitlements (Part 22a, migration 125). An invite is an ENTITLEMENT attached to a normal signed-up account: a
+ * Invite entitlements (migration 125). An invite is an ENTITLEMENT attached to a normal signed-up account: a
  * redemption adds a row here and never touches web_principals.kind or web_guest_retention. This file only READS them; the
  * one function that turns them into a tier is `effectiveTier` in web-model-settings.ts, and the SQL twin of "holds an active
  * entitlement" is `entitlementActiveSql` below (the inspect counts use it; a test asserts both agree).

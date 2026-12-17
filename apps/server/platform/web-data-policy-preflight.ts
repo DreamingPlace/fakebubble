@@ -406,7 +406,7 @@ function scanWebDataPolicy(
               attempt.settled_at !== null ||
               attempt.outcome !== null ||
               attempt.receipt_json !== null ||
-              // Part 54: an UNKNOWN row may carry the marker that its running-slot ticket was freed (its money stays held).
+              // An UNKNOWN row may carry the marker that its running-slot ticket was freed (its money stays held).
               (attempt.usage_json !== null &&
                 !(attempt.dispatch_state === 'unknown' && attempt.usage_json === '{"ticketFreed":true}'))
             : attempt.dispatch_state === 'known'

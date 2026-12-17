@@ -9,15 +9,14 @@ export interface AlarmStorage {
 /** When the alarm must run next, and which source asked (a fixed name: never an id). */
 /**
  * `poll`: work in flight on a reply that is not past its deadline (take the coordinator lease, claim a ready stage). It keeps the
- * 1 s cadence (as before Part 66): it ends at the reply's deadline at the latest, after which the reply's own deadline source (and
+ * 1 s cadence: it ends at the reply's deadline at the latest, after which the reply's own deadline source (and
  * its retry round) take over. Only sources without `poll` can be held back as stuck.
  */
 export type AlarmDue = { at: number; source: string; poll?: boolean };
 /**
- * Part 66: the no-progress backoff. A pump after which a source is ALREADY due again, as it was before the pump, with no state
- * written and no wake() in between, made no progress for that source: re-running it in one second can only repeat it. Before
- * Part 66 such an item (one that never completes and keeps a due time in the past) made the alarm run every second for ever:
- * 3 600 runs an hour with no traffic. Now, when every source that is due is such a stuck source, the next run waits 30 s, doubling
+ * No progress: a source was already due, is still due after the pump, and there was neither a state write nor a wake().
+ * Rerunning it every second cannot help.
+ * If every due source is stuck, the next run waits 30 s, doubling
  * to 10 min, or until the next other source is due, whichever is first; a write or a real wake() ends it (a wake is still served
  * within 1 s). One event names the stuck source(s) when the backoff engages (fixed names, no id).
  */
@@ -44,7 +43,7 @@ export class CloudQueueAlarm {
     pump: () => Promise<void>,
     /** Every source with a due time (any order; null times left out by the caller). */
     nextDue: () => AlarmDue[],
-    /** A number that changes whenever the pump wrote state (Part 66); absent = every pump counts as progress. */
+    /** A number that changes whenever the pump wrote state; absent = every pump counts as progress. */
     progress?: () => number,
     report: (event: Record<string, unknown>) => void = (event) => console.error(JSON.stringify(event)),
   ) {

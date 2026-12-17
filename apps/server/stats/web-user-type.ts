@@ -4,7 +4,7 @@ import { effectiveTier, type ModelFlags } from '../admission/web-model-settings.
 import { policyKind } from '../admission/web-points.ts';
 
 /**
- * Part 22d: who a reply was for, decided ONCE at admission and frozen next to the operation (web_operation_user_types). First match
+ * Who a reply was for, decided ONCE at admission and frozen next to the operation (web_operation_user_types). First match
  * wins:
  *   test          the player redeemed a code of an invite batch marked as test (ever: a revoked or lapsed test entitlement still
  *                 counts, the player is in the test group)

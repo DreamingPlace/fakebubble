@@ -62,8 +62,8 @@ const dto = (row: Publication) => ({
 
 /** The profile as the colour-only gate compares it: everything but the colour and the version number it is published under. */
 const withoutColour = (value: WebCharacterProfile) => {
-  // Part 24k-2: the palette (主色 + 点缀) is colour too.
-  // Part 31: the picture is no more a change of what the character says than the colour is: it goes live with 发布 and needs no 预演.
+  // The palette (主色 + 点缀) is colour too.
+  // The picture is no more a change of what the character says than the colour is: it goes live with 发布 and needs no 预演.
   const { color: _color, palette: _palette, avatar: _avatar, ...presentation } = value.presentation;
   return { template: { ...value.template, version: 0 }, presentation };
 };
@@ -97,7 +97,7 @@ export function publishWebCharacter(
       ensure(prior.request_hash === requestHash, 'IDEMPOTENCY_CONFLICT');
       return dto(prior);
     }
-    // Part 24l: publishing never brings an offline character back; 重新上线 is its own owner action.
+    // Publishing never brings an offline character back; 重新上线 is its own owner action.
     ensure(
       webCharacterOnline(store, id) || !store.get('SELECT 1 FROM character_templates WHERE id=?', id),
       'CHARACTER_OFFLINE',
@@ -232,7 +232,7 @@ export function publishWebCharacter(
       colourOnly || input.materialId === undefined || input.materialId === null
         ? null
         : approvedCharacterMaterial(store, id, input.materialId as string);
-    // Part 29 B: a draft with no binding publishes the one derived from its recorded Fish id; a binding is kept exactly.
+    // A draft with no binding publishes the one derived from its recorded Fish id; a binding is kept exactly.
     const effective = effectiveVoice(store, id, template);
     const publishedTemplate = template.voice || !effective ? template : { ...template, voice: effective.binding };
     if (material) ensure(effective && effective.referenceId === material.reference_id, 'CHARACTER_MATERIALS_REQUIRED');
@@ -253,7 +253,7 @@ export function publishWebCharacter(
           contentHash(voice) === contentHash(live.template.voice),
         'CHARACTER_MATERIALS_REQUIRED',
       );
-      // Part 24k-2: EVERY line needs its approved clip in the current bundle (and the footer).
+      // EVERY line needs its approved clip in the current bundle (and the footer).
       ensure(
         profile.presentation.welcomes.every((line) => lineClipApproved(store, id, binding.voice_version, line)) &&
           // The footer plays only while the free tier is off, so it is required only then.

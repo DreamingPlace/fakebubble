@@ -2,10 +2,9 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { noteUnknownCode } from '../admin/web-unknown-calls.ts';
 
 /**
- * Part 54: an UNKNOWN provider call keeps its MONEY (held_micros stays held until the owner checks the bill) but it does not keep
- * its RUNNING-SLOT ticket. The ticket (web_external_budgets.reserved) bounds how many calls run at once; before this part an
- * UNKNOWN call kept it forever, so every call killed at the timeout permanently removed one of the 20 text / 4 voice slots and
- * after enough of them every reply failed at the claim, at any volume.
+ * An UNKNOWN provider call keeps its MONEY (held_micros stays held until the owner checks the bill) but it does not keep
+ * its RUNNING-SLOT ticket. The ticket (web_external_budgets.reserved) bounds concurrent calls; holding it on
+ * an UNKNOWN call would permanently reduce capacity without protecting any additional money.
  *
  * A row that went UNKNOWN carries this marker in usage_json (an unknown row has no usage yet), so the ticket is freed exactly
  * once, however the row got there, and a legacy UNKNOWN row (no marker) is recognised and freed by healLegacyUnknownTickets.
@@ -79,8 +78,8 @@ export function healLegacyUnknownTickets(store: BusinessStore): number {
 }
 
 /**
- * Part 66b: a PROVIDER call left `sent` by a reply that has already ended. Before 66b, a reply ended by a restart mid-call marked
- * only its external row UNKNOWN; the provider ledger's row stayed `sent` for ever, its money held and missing from 未确认的调用.
+ * Heal provider attempts still marked `sent` after the reply ended. The external row may already be UNKNOWN; the provider
+ * row must also be UNKNOWN for the held money to be visible in 未确认的调用.
  * Each such row becomes UNKNOWN once (money still held, never retried), with its reason for the owner. Cheap: the `sent` rows are
  * read through web_cost66_attempts_state (only calls in flight, a handful) and joined by primary key. Returns how many changed.
  */

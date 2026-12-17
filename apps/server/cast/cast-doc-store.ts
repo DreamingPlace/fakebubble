@@ -5,12 +5,12 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 37c-1: where a cast document too big for its own row lives.
+ * Where a cast document too big for its own row lives.
  *
  * Migration 129 (immutable) bounds `web_cast_draft.doc_json` and `web_cast_publications.doc_json` at 300,000 CHARACTERS. The 10x
  * library (stories 600, inside jokes 300, groups 600) can need up to CAST_LIMITS.docBytesMax = 1,900,000 UTF-8 BYTES, which is under
  * Cloudflare's 2 MiB limit for one Durable Object value but over that CHECK. So a document of up to 300,000 characters is stored
- * exactly as before (the same bytes in the same row: nothing a smaller cast has changes), and a bigger one is stored here, content
+ * inline; a bigger one is stored here, content
  * addressed by the sha256 of its canonical JSON, while its own row holds a short pointer:
  *
  *     {"largeDoc":{"digest":"<sha256>","bytes":<UTF-8 bytes>}}
@@ -18,7 +18,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  * A read resolves the pointer and checks the digest (CAST_STORED_DOC_INVALID when it does not hold, as for any stored document).
  * NO numbered migration (expected-migrations is untouched): the table is a digest-checked runtime step installed at business-object
  * start. Any other state (one of its own tables left without the marker, a changed digest) stops the start with WEB_CAST_DOC_SCHEMA_MISMATCH.
- * Rows are immutable; one that neither the draft, a publication nor a draft revision (Part 24b-8, cast-history-schema.ts) points at is deleted when the draft is written.
+ * Rows are immutable; one that neither the draft, a publication nor a draft revision (cast-history-schema.ts) points at is deleted when the draft is written.
  */
 const statements = [
   `CREATE TABLE web_cast_docs(digest TEXT PRIMARY KEY CHECK(length(digest)=64),
@@ -81,7 +81,7 @@ export function pruneCastDocs(store: Pick<BusinessStore, 'get' | 'all' | 'run'>)
   const rows = [
     ...store.all<{ doc_json: string }>('SELECT doc_json FROM web_cast_draft'),
     ...store.all<{ doc_json: string }>(`SELECT doc_json FROM web_cast_publications WHERE doc_json LIKE '${POINTER}%'`),
-    // Part 24b-8: the history of the draft (a runtime step) points at documents too.
+    // The history of the draft (a runtime step) points at documents too.
     ...(store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cast_draft_revisions'")
       ? store.all<{ doc_json: string }>(
           `SELECT doc_json FROM web_cast_draft_revisions WHERE doc_json LIKE '${POINTER}%'`,

@@ -145,7 +145,7 @@ export class WebAccountAdmin extends WebInviteAdmin {
       passwords?: typeof adminPasswords;
       random?: (size: number) => Buffer;
       nextId?: () => string;
-      /** What GET /admin/session tells the page about the Part 19 switch (absent while it is off). */
+      /** What GET /admin/session tells the page about the chat review switch (absent while it is off). */
       features?: { chatReview?: boolean };
     } = {},
   ) {
@@ -285,7 +285,7 @@ export class WebAccountAdmin extends WebInviteAdmin {
     this.owner(cookie, csrf, origin);
     return this.stageLatencyRows(days);
   }
-  /** The same counters without the owner check: the caller (系统状态 → 技术指标, Part 22b) has done its own. */
+  /** The same counters without the owner check: the caller (系统状态 → 技术指标) has done its own. */
   stageLatencyRows(days: unknown) {
     ensure(Number.isSafeInteger(days) && (days as number) >= 1 && (days as number) <= 31, 'INVALID_REQUEST');
     if (!metricsEnabled(this.db)) return { days: [] as StageLatencyDay[] };
@@ -441,7 +441,7 @@ export class WebAccountAdmin extends WebInviteAdmin {
       return result;
     });
   }
-  /** Part 26b, read side: any administrator sees the live review model; `canManage` follows models.manage, like the page's other saves. */
+  /** Read side: any administrator sees the live review model; `canManage` follows models.manage, like the page's other saves. */
   reviewModelView(cookie: unknown, csrf: unknown, origin: unknown) {
     const actor = this.authorize(cookie, csrf, origin),
       member = this.current(cookie);
@@ -450,7 +450,7 @@ export class WebAccountAdmin extends WebInviteAdmin {
     ensure(view, 'NOT_FOUND');
     return view;
   }
-  /** Part 26b, write side: the owner, or models.manage. Session, CSRF, origin, request id and page revision as for every save of that page. */
+  /** Write side: the owner, or models.manage. Session, CSRF, origin, request id and page revision as for every save of that page. */
   saveReviewModel(cookie: unknown, csrf: unknown, origin: unknown, body: unknown) {
     const actor = this.authorize(cookie, csrf, origin),
       member = this.current(cookie);
@@ -537,7 +537,7 @@ export class WebAccountAdmin extends WebInviteAdmin {
   list(cookie: unknown, csrf: unknown, origin: unknown) {
     this.owner(cookie, csrf, origin);
     return {
-      // lastSignInAt (Part 24b-4): when the member's newest session began (null = never signed in); a read-only addition for the
+      // lastSignInAt: when the member's newest session began (null = never signed in); a read-only addition for the
       // administrator table. Sessions are pruned per member but the newest always stays.
       members: this.db
         .all<MemberRow & { last_sign_in: number | null }>(

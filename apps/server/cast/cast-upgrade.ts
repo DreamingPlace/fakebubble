@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { CAST_LEGACY_SCHEMA, CAST_SCHEMA } from '../../../packages/contracts/web-cast.ts';
 
 /**
- * Schema 1 → 2 (Part 24i), IN MEMORY and lossless. A stored draft or publication is never rewritten by a read; the next save writes
+ * Schema 1 → 2, IN MEMORY and lossless. A stored draft or publication is never rewritten by a read; the next save writes
  * schema 2. Rules:
  *  - `directions[].address` (one string) becomes `addresses` with exactly one item holding the same text - even if it contains "/",
  *    "、" or spaces (historical text is never split). An empty address becomes [].

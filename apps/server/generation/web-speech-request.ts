@@ -3,7 +3,7 @@ import type { FishModel, SpeechRequest, VoiceIdentity } from '../../../packages/
 import type { SpeechDeliveryStyle } from '../../../packages/contracts/scenes.ts';
 
 /**
- * Part 24k-1: the ONE builder of a Fish speech request. A live voice reply and the admin speech path (generated 成品
+ * The ONE builder of a Fish speech request. A live voice reply and the admin speech path (generated 成品
  * clips, 预演 试听) both call it, so they cannot drift apart. Drama 3 direction handling needs nothing more here: the
  * expression, delivery style and sound cue are turned into direction text by `speechPayload` (workers/audio/fish.ts) from
  * the same request, for the same model.
@@ -18,7 +18,7 @@ export function webSpeechRequest(input: {
   soundCue?: SoundCue;
   /** The voice was heard and selected by a person with Fish quality-guard on (s2 only; Drama 3 ignores it). */
   userSelected: boolean;
-  /** Part 30: the text with direction markup (an admin take made from feedback). */
+  /** The text with direction markup (an admin take made from feedback). */
   markup?: string;
 }): SpeechRequest {
   return {

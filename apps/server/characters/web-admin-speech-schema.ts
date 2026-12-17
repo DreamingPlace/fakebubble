@@ -3,7 +3,7 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 24k-1: the admin speech path's two tables, installed by an idempotent, digest-checked runtime step (like the 预演
+ * The admin speech path's two tables, installed by an idempotent, digest-checked runtime step (like the 预演
  * queue's tables). No numbered migration: `expected-migrations` stays as it was.
  *
  *  - web_speech_admin_calls: the LEDGER. One row per Fish call the admin path may have sent: ids, enums, counts, hashes, times
@@ -62,7 +62,7 @@ export function webAdminSpeechInstalled(store: BusinessStore) {
 
 /**
  * Retention. The audio of a 预演 goes with that 预演's purge, and all of a character's audio with the character's deletion
- * (Part 24g, in the deletion's own transaction). The ledger rows (no text, no audio) stay as financial receipts, like the
+ * (in the deletion's own transaction). The ledger rows (no text, no audio) stay as financial receipts, like the
  * preview ledger. Returns how many audio rows were removed.
  */
 export function purgeAdminSpeechAudio(store: BusinessStore, scope: { characterId: string; previewIds?: string[] }) {
@@ -88,7 +88,7 @@ export function purgeAdminSpeechAudio(store: BusinessStore, scope: { characterId
   return removed;
 }
 
-/** Part 30: was this audio produced by a succeeded admin speech call of this character and purpose? (A take's origin.) */
+/** Was this audio produced by a succeeded admin speech call of this character and purpose? (A take's origin.) */
 export function adminSpeechGenerated(
   store: BusinessStore,
   characterId: string,
@@ -105,7 +105,7 @@ export function adminSpeechGenerated(
     )
   );
 }
-/** Part 30: the calls made for a character's takes that ended UNKNOWN, released or refused (newest first). No text, no audio. */
+/** The calls made for a character's takes that ended UNKNOWN, released or refused (newest first). No text, no audio. */
 export function adminSpeechTakeIssues(store: BusinessStore, characterId: string) {
   if (!webAdminSpeechInstalled(store)) return [];
   return store.all<{ target_id: string; state: string; error_code: string | null; created_at: number }>(

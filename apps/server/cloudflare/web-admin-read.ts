@@ -6,7 +6,7 @@ const readOnlyAdmin = new RegExp(
 /**
  * Admin calls that are POST only for the CSRF/origin model but never write: they count against the read-only budget,
  * not the shared write budget, so several open admin tabs polling status do not starve real writes (or each other).
- * invites/batch-detail is not listed: since Part 22a2 a view that hands out plain codes writes an audit row.
+ * invites/batch-detail is not listed: a view that hands out plain codes writes an audit row.
  * An explicit allowlist: anything not listed here (including every unknown path) is still a write.
  * `path` is relative to the provider API prefix.
  */

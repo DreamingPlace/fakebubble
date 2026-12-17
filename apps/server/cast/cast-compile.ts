@@ -15,10 +15,10 @@ import {
 import { DomainError } from '../../../packages/domain/errors.ts';
 
 /**
- * compileCastView (Part 24a): the one function that turns the cast document into what ONE character is told. Pure and
+ * compileCastView: the one function that turns the cast document into what ONE character is told. Pure and
  * deterministic (no clock, no randomness, a fixed key order), and called by both the production prompt and the 预演.
  *
- * What the character gets: his own NAME CARD only (name, names, aliases with kinds and attitudes, one-liner; Part 24l: persona,
+ * What the character gets: his own NAME CARD only (name, names, aliases with kinds and attitudes, one-liner; persona,
  * speech, experiences, 演绎说明, hidden settings, self-concept and prototype stay in the cast document, lossless, but are never
  * compiled: the workbench profile is the one place the prompt reads them from);
  * a compact card (names, aliases, one-liner) of every other character and person - never their hidden settings, 演绎说明 or
@@ -26,7 +26,7 @@ import { DomainError } from '../../../packages/domain/errors.ts';
  * and only the stories he lived (亲历) or an admin marked as heard of (听说) - a 听说 story is its summary alone; the memes he is a party to.
  *
  * Knowledge rule for a story and a character (an admin override always wins):
- *   participant → 亲历; otherwise 不知道 (the story is not in his view at all). Stars never make a story known (Part 24m).
+ *   participant → 亲历; otherwise 不知道 (the story is not in his view at all). Stars never make a story known.
  * Group stories: every member lived them.
  */
 
@@ -69,7 +69,7 @@ export function castKnowledge(doc: CastDoc, characterId: string): CastKnowledgeR
  * Listed apart as "do not call": every 黑称, and every other / neutral name he dislikes. His 自称 is never shown to anyone else.
  */
 export function othersAliases(aliases: readonly CastAlias[]): Pick<CastCard, 'aliases' | 'doNotCall'> {
-  // Part 24l: a name that is a 黑称 for him goes ONLY under doNotCall, even when it is also an alias or a neutral name.
+  // A name that is a 黑称 for him goes ONLY under doNotCall, even when it is also an alias or a neutral name.
   const insults = new Set(aliases.filter((a) => a.kind === 'insult').map((a) => a.text));
   const usable = aliases.filter(
     (a) => (a.kind === 'other' || a.kind === 'neutral') && a.attitude !== 'dislikes' && !insults.has(a.text),
@@ -128,7 +128,7 @@ function build(doc: CastDoc, characterId: string): Parts {
   const relations: CastView['relations'] = [];
   for (const id of targets) {
     const direction = doc.directions.find((d) => d.from === characterId && d.to === id);
-    // Part 59: the pair's 关系注解 (an unordered pair), shown to both of its characters.
+    // The pair's 关系注解 (an unordered pair), shown to both of its characters.
     const note = doc.pairNotes?.find((n) => (n.a === characterId && n.b === id) || (n.b === characterId && n.a === id));
     const rating = ratingRow[id];
     if (rating === undefined && !direction && !note) continue;
@@ -270,7 +270,7 @@ export function compileCastViewDetailed(
 }
 
 /**
- * Part 37c-1: the character's view with nothing dropped (no cap). Only cast-select.ts reads it: the per-reply selection starts from
+ * The character's view with nothing dropped (no cap). Only cast-select.ts reads it: the per-reply selection starts from
  * everything the character knows and keeps what the recent turns make relevant, within its own budget.
  */
 export const compileFullView = (doc: CastDoc, characterId: string): CastView => build(doc, characterId).view;

@@ -26,9 +26,9 @@ import { statsTablesExist, statsUtcDay } from '../stats/web-stats.ts';
 const DAY_MS = 86_400_000;
 type Digest = { version: number; sha256: string };
 /**
- * Part 60: the two reads that leave the business object (the budget Worker's summary and the retention ledger) are bounded. A stuck
- * answer there used to hold the whole 系统状态 read for as long as it stayed stuck. After this long the source counts as unavailable
- * (the budget block says so, the retention block is empty), and the page still answers inside the console's 20 s deadline.
+ * The two reads that leave the business object (the budget Worker's summary and the retention ledger) are bounded. A stuck
+ * answer is treated as unavailable when it reaches this timeout
+ * (the budget block says so, the retention block is empty), so the page answers inside the console's 20 s deadline.
  */
 export const SYSTEM_SOURCE_DEADLINE_MS = 8_000;
 function bounded<T>(work: Promise<T>): Promise<T> {
@@ -51,7 +51,7 @@ export interface WebSystemSources {
   budget(): Promise<unknown>;
   retention(): Promise<{
     failing: number;
-    /** Part 66b: guests held as 无法清除. */
+    /** Guests held as 无法清除. */
     held?: number;
     oldestAgeBucket: '<1d' | '1-7d' | '7-30d' | '>30d' | null;
     lastSuccessAt: number | null;
@@ -173,7 +173,7 @@ export async function systemWarnings(
 ): Promise<SystemWarnings> {
   return {
     priceExpiring: priceRows(store, now).filter((row) => row.expiring).length,
-    // Part 66b: a guest held as 无法清除 is a failed purge too (it is only no longer retried by the alarm).
+    // A guest held as 无法清除 counts as a failed purge even though the alarm will not retry it.
     retentionFailing: await (async () => {
       const retention = sources ? await bounded(sources.retention()).catch(() => null) : null;
       return (retention?.failing ?? 0) + (retention?.held ?? 0);
@@ -249,7 +249,7 @@ export async function readSystemStatus(
     budget,
     unknown: unknownKinds(store, now),
     retention: await retentionOf(store, sources, now),
-    // Part 66b: the last full foreign-key check (once per deploy, or the owner's), counts and table names only.
+    // The last full foreign-key check (once per deploy, or the owner's), counts and table names only.
     integrity: lastForeignKeyCheck(store),
     metrics: extras.metrics,
     replyEnds: readReplyEndsWeek(store, now),

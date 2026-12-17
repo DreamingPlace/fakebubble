@@ -53,19 +53,19 @@ export interface WebInspectPrice {
   inForce: { id: string; validUntil: number; version: number; upperMicrosPerUnit: number } | null;
   latestValidUntil: number;
 }
-/** Part 17g, counts and a time only: principals whose purge is failing now, how long the oldest has been due, when a purge last completed. */
+/** Counts and a time only: principals whose purge is failing now, how long the oldest has been due, when a purge last completed. */
 export interface WebInspectRetentionHealth {
   failing: number;
   oldestAgeBucket: '<1d' | '1-7d' | '7-30d' | '>30d' | null;
   lastSuccessAt: number | null;
-  /** Part 22a2: per failing principal where its last purge failure broke - fixed labels and a count, never an id. */
+  /** For each failed purge, where it broke - fixed labels and a count, never an id. */
   failures?: {
     code: string;
     phase: string;
     sub: string;
     errorName: string;
     messageShape: string;
-    /** Part 24h: the failing table name or check label of an unexpected-world-data refusal. */
+    /** The failing table name or check label of an unexpected-world-data refusal. */
     table?: string;
     count: number;
   }[];
@@ -100,7 +100,7 @@ export function inspectWebAuthority(
   players: WebInspectPlayers = {},
   now: number = Date.now(),
   retentionHealth: WebInspectRetentionHealth | null = null,
-  /** Part 22a: whether the free tier is on (the same flag the business object uses), for the tier counts. */
+  /** Whether the free tier is on (the same flag the business object uses), for the tier counts. */
   tierContext: { freeTier: boolean } | null = null,
 ) {
   const has = (name: string) =>
@@ -126,7 +126,7 @@ export function inspectWebAuthority(
         'SELECT instance_id,recovery_epoch FROM web_instance WHERE singleton=1',
       )[0]
     : undefined;
-  // Part 22a: players by effective tier - COUNTS ONLY, from the one SQL definition of the tier (webTierSql).
+  // Players by effective tier - COUNTS ONLY, from the one SQL definition of the tier (webTierSql).
   const tiers = (() => {
     if (!tierContext || !has('web_principals') || !has('web_entitlements')) return null;
     const sql = webTierSql(125, tierContext.freeTier, now);
@@ -196,7 +196,7 @@ export function inspectWebAuthority(
             }),
           )
       : [],
-    // Part 17f, numbers only: unfinished purges, the age of the oldest, and logins that outlived their purge (must be 0).
+    // Numbers only: unfinished purges, the age of the oldest, and logins that outlived their purge (must be 0).
     retention: { ...purgeDiagnostics(reader, now), health: retentionHealth },
     ...(tiers ? { tiers } : {}),
     ownerAdminExists: has('web_admin_members')
@@ -214,9 +214,9 @@ export function inspectWebAuthority(
             : 'other',
       PLAYER_EMAIL_BINDING_PRESENT: players.emailBindingPresent === true,
     },
-    // Part 21b: the aggregate usage rows (UTC day, provider, model, phase; counts and micro-USD at list price). No id, no content.
+    // The aggregate usage rows (UTC day, provider, model, phase; counts and micro-USD at list price). No id, no content.
     usage: {
-      // Part 21g: the points table in force (owner's settings; prices only), so `usage:report` calibrates against the real one.
+      // The points table in force (owner's settings; prices only), so `usage:report` calibrates against the real one.
       points: currentPrices({
         all: (sql, ...params) => reader.all(sql, ...(params as (string | number)[])),
         get: (sql, ...params) => reader.all(sql, ...(params as (string | number)[]))[0] as never,

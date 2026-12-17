@@ -75,7 +75,7 @@ export class WebRetentionCleaner {
   sweep(limit = 8) {
     ensure(Number.isSafeInteger(limit) && limit >= 1 && limit <= 64, 'WEB_RETENTION_SWEEP_INVALID');
     const now = this.now();
-    // Part 19: anonymous review archive rows past their 180 days go (independent of the flag).
+    // Anonymous review archive rows past their 180 days go (independent of the flag).
     sweepReviewArchive(this.store, now);
     // A guest with an email login is kept at trial end and purged only when inactive (web-player-purge.ts).
     const due = guestPurgeDue(this.store, now);
@@ -130,7 +130,7 @@ export class WebRetentionCleaner {
             : (row.state === 'active' || row.state === 'unstarted') && lastSeen + PLAYER_INACTIVE_MS <= now),
         'WEB_RETENTION_NOT_EXPIRED',
       );
-      // Part 19 (flag CHAT_REVIEW_ENABLED): the anonymous transcript copy is made in the transaction that starts the purge,
+      // With CHAT_REVIEW_ENABLED, the anonymous transcript copy is made in the transaction that starts the purge,
       // before anything is cleared; a resumed purge returned above ('purging') and never archives twice.
       if (this.store.chatReview === true && chatReviewTablesExist(this.store))
         archivePlayerChats(this.store, principalId, row.world_id, now);
@@ -403,11 +403,11 @@ export class WebRetentionCleaner {
         );
       }
       purgeBroadcastWorld(this.store, world);
-      // Part 45: the world's share links and their requests.
+      // The world's share links and their requests.
       purgeShareWorld(this.store, world);
-      // Part 63: the world's players' API keys (sealed values), their selection, voice counts and frozen BYOK replies.
+      // The world's players' API keys (sealed values), their selection, voice counts and frozen BYOK replies.
       purgeByokWorld(this.store, world);
-      // Part 36: the world's turn rows, ratings and their request rows.
+      // The world's turn rows, ratings and their request rows.
       purgeTurnsWorld(this.store, world);
       purgeFeedbackWorld(this.store, world);
       // The world's chat resets (which beat, when).

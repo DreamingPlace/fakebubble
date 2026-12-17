@@ -4,13 +4,13 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { rehearsalInstalled } from './web-rehearsal-schema.ts';
 
 /**
- * Part 31b: deleting 多轮预演 runs (the owner's 整理预演, and a character's deletion). NO numbered migration: a digest-checked runtime
- * step installed right after the Part 35 tables. STOP code: WEB_REHEARSAL_ERASE_SCHEMA_MISMATCH.
+ * Deleting 多轮预演 runs (the owner's 整理预演, and a character's deletion). NO numbered migration: a digest-checked runtime
+ * step installed after the rehearsal tables. STOP code: WEB_REHEARSAL_ERASE_SCHEMA_MISMATCH.
  *
  * The money rows of `web_rehearsal_calls` stay as they are and their `web_rehearsal_call_retain` / `_known` / `_identity` triggers are
- * NOT touched: only content columns of a call (output_json, metadata_json) are blanked, and no trigger covers those. What the Part 35
- * guards DID cover and a deletion must reach is rebuilt here: a run's frozen request (`frozen_json`) and a unit's frozen request
- * (`request_json`). For a run in `web_rehearsal_erased` the ONE change each trigger now allows is blanking that column; everything else
+ * NOT touched: only content columns of a call (output_json, metadata_json) are blanked, and no trigger covers those.
+ * Deletion also needs to blank the guarded requests: a run's `frozen_json` and a unit's
+ * `request_json`. For a run in `web_rehearsal_erased` the one change each trigger allows is blanking that column; everything else
  * (ids, digests, model, turn, status, error code, money) is compared and still refused.
  */
 const same = (cols: string[]) => cols.map((c) => `NEW.${c} IS OLD.${c}`).join(' AND ');

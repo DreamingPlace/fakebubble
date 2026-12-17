@@ -2,10 +2,10 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 59: which ITEMS of a co-creation submission the administrator has handled. A submission (one player may send about ten answers
- * at once, or a relation note with a story and a reason) is processed only when every item is handled; before this Part the first
- * 采纳 moved the whole submission. NO numbered migration (expected-migrations is untouched): the table is installed idempotently at
- * business-object start and checked against the digest of its statement, like Part 39's tables. STOP code:
+ * Which ITEMS of a co-creation submission the administrator has handled. A submission (one player may send about ten answers
+ * at once, or a relation note with a story and a reason) is processed only when every item is handled.
+ * No numbered migration: the table is installed idempotently at
+ * business-object start and checked against the digest of its statement. STOP code:
  * WEB_COCREATION_MARKS_SCHEMA_MISMATCH.
  *
  * - `item` is `a<ordinal>` (an answer, ordinal 0..11) or `reason` (the reason of a two-character relation note).

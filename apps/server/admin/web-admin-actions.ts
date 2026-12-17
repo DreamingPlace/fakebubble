@@ -5,7 +5,7 @@ import { REQUEST_ID_PATTERN } from '../../../packages/contracts/web-system.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 22b: the console's owner actions (续期价格, 预算充值, 积分发放, 重置全部额度) are idempotent per request id. One row per
+ * The console's owner actions (续期价格, 预算充值, 积分发放, 重置全部额度) are idempotent per request id. One row per
  * request: the action, a hash of the request (the same id with different content is a conflict, never a second run), the
  * administrator, the RESULT as the page showed it (counts and prices only) and an optional note the administrator typed. No
  * player id, no email, no content: the points events themselves are the per-player record and leave with the player.

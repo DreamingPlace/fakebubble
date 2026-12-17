@@ -7,7 +7,7 @@ import type { Clock } from '../../../packages/contracts/index.ts';
 /**
  * Rows the per-IP counters may hold at once. A request makes up to three per-IP keys (all requests, welcome plays, writes), and
  * the global limit lets in `requestsGlobalPerMinute` requests a minute, so this many rows can never be reached by traffic the
- * global limit lets through. Derived, not a magic number (Part 29 F).
+ * global limit lets through. Derived, not a magic number.
  */
 export const RATE_KEY_CAP = WEB_HTTP_LIMITS.requestsGlobalPerMinute * 3;
 /** A key that counts everybody together: it is never one of the capped per-IP rows and is never shed. */

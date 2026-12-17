@@ -1,5 +1,5 @@
 /**
- * Part 58: the v8 writer thinks first, inside the same call. Its output is a short hidden plan between fixed markers, then the reply:
+ * The v8 writer thinks first, inside the same call. Its output is a short hidden plan between fixed markers, then the reply:
  *
  *   【读到】what the player's words really want (one line)
  *   【目的】what she wants the player to feel (one or two of AIMS, a few words of how)

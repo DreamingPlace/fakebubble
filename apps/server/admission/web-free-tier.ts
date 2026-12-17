@@ -3,9 +3,9 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { effectiveTier } from './web-model-settings.ts';
 
 /**
- * The free tier of a guest (Part 17b, flag SIGNUP_BONUS_ENABLED, default off).
+ * The free tier of a guest (flag SIGNUP_BONUS_ENABLED, default off).
  *
- * OFF (every existing deployment and test): 3 trial replies per guest, 3 per IP lifetime, no signup bonus, no signup limit
+ * OFF: 3 trial replies per guest, 3 per IP lifetime, no signup bonus, no signup limit
  * per IP. Nothing in this file is consulted.
  *
  * ON: the guest trial is publicTrialReplies (5) per guest and per IP, lifetime, and a guest that signed up with a verified
@@ -77,8 +77,8 @@ const hasLoginRow = (store: Reader, principalId: string) =>
   tableExists(store, 'web_player_logins') &&
   !!store.get('SELECT 1 FROM web_player_logins WHERE principal_id=?', principalId);
 /**
- * Part 17h. A REGISTERED player: the free tier is on and the principal either holds the signup bonus (a row, as before) or
- * has an email login and is a guest (signed up before 17b or while SIGNUP_BONUS_ENABLED was off). A registered player is
+ * A registered player has the free tier enabled and either holds the signup bonus or
+ * is a guest with an email login. A registered player is
  * never answered TRIAL_EXPIRED; it is metered in points (or by the old bonus replies) and its content does not expire with
  * the trial window.
  */
@@ -103,7 +103,7 @@ export function guestTrialOver(store: Reader, principalId: string, now: number) 
   );
 }
 /**
- * Long-term memory (recall, and the embeddings that serve it) is for every tier but a plain trial guest (Part 22a: read from
+ * Long-term memory (recall, and the embeddings that serve it) is for every tier but a plain trial guest (read from
  * effectiveTier, the one place that says which tier a principal is). A plain trial guest keeps short-term context only. Writing is unconditional; only reading is gated.
  */
 export const recallsMemory = (store: Flagged, kind: string, principalId: string) =>

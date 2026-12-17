@@ -3,7 +3,7 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 45: shareable voice-card links. The tables are installed by an idempotent, digest-checked runtime step (like the broadcast and
+ * Shareable voice-card links. The tables are installed by an idempotent, digest-checked runtime step (like the broadcast and
  * the 预演 tables). No numbered migration: `expected-migrations` stays as it was. STOP code on any drift: WEB_SHARE_SCHEMA_MISMATCH.
  *
  *  - web_shares: one row per link. Only the SHA-256 of the token is stored (a leaked database cannot open a link). It names the

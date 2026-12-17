@@ -8,7 +8,7 @@ import { identifier, keys, record } from './template-validation.ts';
 import { CATALOG_MAX } from '../../../packages/contracts/web-provider.ts';
 
 /**
- * Part 24l: 下线 / 重新上线 and the per-admin sidebar order. NO numbered migration: installed idempotently and digest-checked at
+ * 下线 / 重新上线 and the per-admin sidebar order. NO numbered migration: installed idempotently and digest-checked at
  * start, like the 24j profile step. The names do not start with `web_character_` (that prefix is reserved by the catalog's own
  * first-install check). Neither table holds a player, world, conversation or operation id.
  *

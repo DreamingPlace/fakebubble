@@ -2,7 +2,7 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * The cast DRAFT's history (Part 24b-8): web_cast_draft stays the one live row (its revision is the compare-and-swap counter of the
+ * The cast DRAFT's history: web_cast_draft stays the one live row (its revision is the compare-and-swap counter of the
  * editor), and every draft write - a save, a file import, a restore - also leaves ONE immutable row in `web_cast_draft_revisions`, with
  * the same revision number the draft got. The cast file import is a three-way merge: a file names the draft revision it was exported
  * from (`base`), and the merge needs that revision's document back.

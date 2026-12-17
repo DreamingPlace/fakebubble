@@ -33,7 +33,7 @@ export interface WebHTTPExecution {
   wake(): Promise<void>;
   cancel(operationId: string, principalId: string): unknown;
 }
-/** Part 17 options of the transport: all absent = behaviour exactly as before. */
+/** Optional transport features; absence leaves them off. */
 export interface WebHTTPOptions {
   /** TURNSTILE_ENABLED: required for a new guest, request-code and login. */
   human?: TurnstileGate | undefined;
@@ -97,7 +97,7 @@ export class WebProviderHTTP {
     try {
       await this.options.human?.require(request.headers.get(TURNSTILE_HEADER), action, peer);
     } catch (error) {
-      // Part 22b: the refusal is counted (a day and an outcome, nothing else) for 系统状态 → 安全, then answered as before.
+      // The refusal is counted (a day and an outcome, nothing else) for 系统状态 → 安全, then answered as before.
       if (error instanceof DomainError) {
         if (error.code === 'TURNSTILE_REQUIRED' || error.code === 'TURNSTILE_FAILED')
           this.app.security.record('failed');
@@ -202,7 +202,7 @@ export class WebProviderHTTP {
         headers: { 'content-type': 'audio/wav', 'content-length': String(bytes.length) },
       });
     }
-    // Part 31 (25e): a character's picture. Public like the welcome clip (no identity is read), served only while the live catalog names it.
+    // A character's picture. Public like the welcome clip (no identity is read), served only while the live catalog names it.
     const image = path.match(new RegExp(`^${API}/public-image/([a-f0-9]{64})$`));
     if (method === 'GET' && image) {
       this.limits.rate(`web:image:${ipHash}`, LIMITS.welcomePerIpPerMinute);
@@ -210,7 +210,7 @@ export class WebProviderHTTP {
       const found = await app.avatars.readPublic(image[1]!);
       return new Response(Uint8Array.from(found.bytes), { headers: avatarHeaders(found.bytes.length) });
     }
-    // Part 48: the public catalog (the home cards before any session). No cookie or session is read and none is set; only public
+    // The public catalog (the home cards before any session). No cookie or session is read and none is set; only public
     // card fields are returned. Rate-limited per IP and globally like the share routes.
     if (method === 'GET' && path === `${API}/catalog`) {
       this.limits.rate(`web:catalog:${ipHash}`, LIMITS.catalogPerIpPerMinute);
@@ -219,7 +219,7 @@ export class WebProviderHTTP {
         headers: { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' },
       });
     }
-    // Part 45: the two public share reads. No session or cookie is read; the visitor needs only the token. Rate-limited per IP and
+    // The two public share reads. No session or cookie is read; the visitor needs only the token. Rate-limited per IP and
     // globally. Unknown, expired and purged links answer identically (NOT_FOUND); nothing is cached and the page is not named.
     const shareRead = path.match(new RegExp(`^${API}/shares/([^/]{1,128})(/audio)?$`));
     if (method === 'GET' && shareRead) {
@@ -335,7 +335,7 @@ export class WebProviderHTTP {
         routeWebCocreation(app.cocreation, input) ??
         routeWebBilling(app.billing, input) ??
         routeWebInvite(app.inviteActions, input, app.inviteAdmin);
-      // Part 40: a route that queues work for the executor says so itself (queuesWork); the transport wakes it.
+      // A route that queues work for the executor says so itself (queuesWork); the transport wakes it.
       if (result.queuesWork) await this.execution.wake();
       const response = Response.json(result.body, { status: result.status });
       if (result.issuedToken) this.setCookie(response, result.issuedToken, false, false, true);
@@ -396,7 +396,7 @@ export class WebProviderHTTP {
         );
       });
     }
-    // Part 36: one bubble of a batch (the reply is one turn), where the turn is, and 👍 / 👎.
+    // One bubble of a batch (the reply is one turn), where the turn is, and 👍 / 👎.
     const bubble = path.match(new RegExp(`^${API}/characters/([A-Za-z0-9_-]{1,128})/bubbles$`));
     if (method === 'POST' && bubble) {
       ensure(providerCharacterId(bubble[1]!), 'NOT_FOUND');
@@ -549,7 +549,7 @@ export class WebProviderHTTP {
     );
     if (method === 'GET' && audio) {
       requireWebContent(app.store, app.clock, actor.principalId, actor.world_id, 'read');
-      // Part 42: a broadcast's voice clip (one stored per character per broadcast), read only by the player it was delivered to.
+      // A broadcast's voice clip (one stored per character per broadcast), read only by the player it was delivered to.
       const broadcast = broadcastAudio(
         app.store,
         { principalId: actor.principalId, worldId: actor.world_id, conversationId: audio[1]! },

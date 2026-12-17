@@ -26,7 +26,7 @@ import { webCharacterDeleted } from './web-character-deleted.ts';
 import { allCodes, checklistOf, codeOf, profileImportInstalled, type CodeRow } from './web-profile-schema.ts';
 
 /**
- * Part 24j: 导入角色资料. Preview and import share ONE planner, so what the preview shows is what the import does. The preview writes
+ * 导入角色资料. Preview and import share ONE planner, so what the preview shows is what the import does. The preview writes
  * nothing; the import is a single transaction (a draft revision per character, the code bindings, the checklist rows and the merge
  * into the cast draft) and never publishes, never touches catalog positions, voice approvals, materials, players or chats.
  */

@@ -1,8 +1,8 @@
 /**
- * Part 24j: what the read templates do to the cast DRAFT (关系与故事). PURE: the current document and the imported characters in; the
+ * What the read templates do to the cast DRAFT (关系与故事). PURE: the current document and the imported characters in; the
  * merged document, a readable change list and located problems / warnings out. MERGED, never replaced:
  *  - only the imported characters' name cards (names, aliases with kind and attitude, one-liner), the directions A→B named by a
- *    relation block and, for each unordered pair {A, B}, ONE GROUP of exactly those two members are touched (Part 24m): named by the
+ *    relation block and, for each unordered pair {A, B}, ONE GROUP of exactly those two members are touched: named by the
  *    CP名 (else 「A与B」), its story is the pair's 相处方式及共同经历. An earlier import's story 「A与B」 (participants exactly [A, B])
  *    and meme (key = CP名, parties exactly [A, B]) for the pair are replaced by the group; no meme is made any more;
  *  - every other entry (other characters, people, other groups, stories, memes, ratings, world) is passed through untouched, so it stays
@@ -201,7 +201,7 @@ export function mergeCast(
     }
   }
 
-  // ---- one group per unordered pair (Part 24m) ----
+  // ---- one group per unordered pair ----
   for (const { a, b, sides } of pairs.values()) {
     // The first side is the one with the smaller 角色代码 (case-insensitive), so the order never depends on the file order.
     const codeOf = (id: string) =>

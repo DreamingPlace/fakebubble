@@ -14,7 +14,7 @@ import {
 import type { Cell, Sheet } from './web-export-file.ts';
 
 /**
- * Part 57: 测试对话 as a table to study in bulk. One row per message, under the review page's own pseudonymous code and with the same
+ * 测试对话 as a table to study in bulk. One row per message, under the review page's own pseudonymous code and with the same
  * nickname replacement; a second sheet per conversation. Never read or returned: an id of any principal / player / world /
  * conversation / session / operation, an email, a nickname, an IP hash, an invite code. The candidate's text is NOT read: only the
  * list of guard reason codes inside it (json_extract of `$.guardReasons`, each checked against the fixed list).
@@ -51,7 +51,7 @@ export const MESSAGES_HEADER = [
   '改动原因',
   '状态',
   '错误代码',
-  // Part 58: the writer's hidden plan (what she read behind the player's words, what she aimed for). Owner-only; appended so the
+  // The writer's hidden plan (what she read behind the player's words, what she aimed for). Owner-only; appended so the
   // earlier columns keep their place. Empty for a 旧 reply, an archived line and a reply with no plan.
   '读到',
   '目的',
@@ -79,13 +79,11 @@ const GUARD_REASONS = new Set([
   'denied_ai',
   'batch_output',
   'over_intense',
-  // Part 56
   'cold_to_feeling',
   'argued_name',
   'confused_own_name',
   'denied_own_words',
   'incoherent_reply',
-  // Part 58
   'dismissive_filler',
   'impatient_or_lecturing',
   'meta_commentary',
@@ -251,7 +249,7 @@ export type OpInfo = {
   reviewModel: string;
   changed: boolean | null;
   reasons: string[];
-  /** Part 58: the hidden plan of a 新 reply, as stored in the candidate (null / absent = none). */
+  /** The hidden plan of a 新 reply, as stored in the candidate (null / absent = none). */
   plan?: { read: string; aim: string } | null;
   /** The recorded end (web_reply_ends), when one exists. */
   end?: ReplyEndRow | null;
@@ -263,7 +261,7 @@ type Line = {
   text: string;
   delivery: string;
   op: OpInfo | null;
-  /** Part 58: the plan of this reply with the player's nicknames replaced (character lines only). */
+  /** The plan of this reply with the player's nicknames replaced (character lines only). */
   plan?: { read: string; aim: string } | null;
   /** 已发布 / 失败 / 结果未知 / 进行中 / 已取消 */
   status: string;

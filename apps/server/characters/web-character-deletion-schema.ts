@@ -25,10 +25,10 @@ const deleteGate = `EXISTS(SELECT 1 FROM web_character_purge_gate g
   JOIN web_operations o ON o.principal_id=s.principal_id AND o.world_id=s.world_id AND o.conversation_id=s.conversation_id AND o.character_id=d.character_id
   WHERE o.id=OLD.operation_id AND d.state='purging' AND s.db_cleared_at IS NULL)`;
 const normalize = (sql: string) => sql.replace(/\s+/g, '').replace(/;$/, '');
-/** Part 31: while a conversation is being deleted by the owner (a gate row exists, inside one transaction) its operations' content may be deleted. */
+/** While a conversation is being deleted by the owner (a gate row exists, inside one transaction) its operations' content may be deleted. */
 const conversationGate = `EXISTS(SELECT 1 FROM web_conversation_purge_gate g
   JOIN web_operations o ON o.world_id=g.world_id AND o.conversation_id=g.conversation_id WHERE o.id=OLD.operation_id)`;
-/** The guarded delete trigger. `withConversationGate` is the form Part 31's runtime step (web-conversation-deletion-schema.ts) installs. */
+/** The guarded delete trigger. The conversation deletion runtime step (web-conversation-deletion-schema.ts) installs the `withConversationGate` form. */
 export const guardedTriggerSql = (
   store: WebRuntimeStore,
   [table, name, error]: (typeof guarded)[number],
@@ -114,7 +114,7 @@ export function installWebCharacterDeletion(store: WebRuntimeStore) {
         const name = entry[1],
           current = target.get<{ sql: string }>('SELECT sql FROM sqlite_master WHERE name=?', name)?.sql ?? '';
         if (normalize(current) === normalize(triggers[i]!)) continue;
-        // Part 31: the owner's conversation deletion widens each guard by one more gate; its own step installs and checks that form.
+        // The owner's conversation deletion widens each guard by one more gate; its own step installs and checks that form.
         if (
           conversationDeletionInstalled(store) &&
           normalize(current) === normalize(guardedTriggerSql(store, entry, true))

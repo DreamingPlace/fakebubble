@@ -12,18 +12,18 @@ export const COCREATION_BODY_LIMIT = 32_768;
 /** POST /cocreation/today { characterId }: has this player used today's entry for the character? (a read, as a POST for CSRF) */
 export const COCREATION_TODAY_PATH = '/api/web/local/cocreation/today';
 
-/** Part 24c: POST /cocreation/memo { requestId, text } (留言条), /cocreation/pair { requestId, characterId, partnerId, text }, /cocreation/rewards {}. */
+/** POST /cocreation/memo { requestId, text } (留言条), /cocreation/pair { requestId, characterId, partnerId, text }, /cocreation/rewards {}. */
 export const COCREATION_MEMO_PATH = '/api/web/local/cocreation/memo';
 export const COCREATION_PAIR_PATH = '/api/web/local/cocreation/pair';
 export const COCREATION_REWARDS_PATH = '/api/web/local/cocreation/rewards';
 
-/** Part 39: POST /cocreation/world {} (the public world background), POST /cocreation/relation { requestId, characterIds, ratings, reason, text }. */
+/** POST /cocreation/world {} (the public world background), POST /cocreation/relation { requestId, characterIds, ratings, reason, text }. */
 export const COCREATION_WORLD_PATH = '/api/web/local/cocreation/world';
 export const COCREATION_RELATION_PATH = '/api/web/local/cocreation/relation';
-/** Part 39b: POST /cocreation/wordings { characterId } (the enabled wordings of the character's themes, text only). */
+/** POST /cocreation/wordings { characterId } (the enabled wordings of the character's themes, text only). */
 export const COCREATION_WORDINGS_PATH = '/api/web/local/cocreation/wordings';
 
-/** Part 65: POST /cocreation/worldbg-state {} (the published world background and today's remaining), /cocreation/worldbg { requestId, text }. */
+/** POST /cocreation/worldbg-state {} (the published world background and today's remaining), /cocreation/worldbg { requestId, text }. */
 export const COCREATION_WORLDBG_STATE_PATH = '/api/web/local/cocreation/worldbg-state';
 export const COCREATION_WORLDBG_PATH = '/api/web/local/cocreation/worldbg';
 

@@ -8,7 +8,7 @@ import {
 import { MEME_ENTRIES } from './meme-dictionary.ts';
 
 /**
- * Part 37c-1: which dictionary entries a reply should explain. Deterministic string matching only: no router, no embedding, no model.
+ * Which dictionary entries a reply should explain. Deterministic string matching only: no router, no embedding, no model.
  *
  *   - `texts` are the player's messages, LATEST FIRST (the writer's window is MEME_TURNS player messages);
  *   - text and term are compared after NFKC and lower-casing; a term shorter than MEME_TERM_MIN is never matched; a term made of
@@ -19,9 +19,8 @@ import { MEME_ENTRIES } from './meme-dictionary.ts';
  *   - an entry that is switched off (`off`) is never matched.
  * Identical input gives identical output.
  *
- * Part 37c-1b: the matcher reads an EFFECTIVE library (shipped entries with the owner's meaning edits + the owner's own entries). The
- * default library is the shipped one, so every earlier call keeps its meaning; `off` already holds the deleted entries and the ones
- * that are switched off, own and shipped alike. The words and rules above are unchanged, so the 新+档案+梗 pin does not move.
+ * The matcher reads an EFFECTIVE library (shipped entries with the owner's meaning edits + the owner's own entries). The
+ * default library is the shipped one; `off` holds deleted and switched-off entries, both own and shipped.
  */
 const norm = (text: string) => text.normalize('NFKC').toLowerCase();
 const WORD = /[A-Za-z0-9]/u;

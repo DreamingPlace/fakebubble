@@ -10,7 +10,7 @@ import { publishedWebCharacters } from './web-character-catalog.ts';
 import { identifier, keys, record } from './template-validation.ts';
 
 /**
- * Part 31 (25e): one image per character. NO numbered migration: a digest-checked runtime step. STOP code:
+ * One image per character. No numbered migration: a digest-checked runtime step. STOP code:
  * WEB_AVATAR_SCHEMA_MISMATCH (a table of this step exists with other contents, or the stored digest differs).
  *
  *   web_character_avatars  one row per (character, picture). The picture is content-addressed (avatar_id = sha256 of the re-encoded
@@ -181,7 +181,7 @@ export class WebAvatars {
           picture.width,
           picture.height,
           picture.png.length,
-          // The browser did the decoding (Part 31b): what arrives is a PNG, and its own size is the "source".
+          // The browser did the decoding: what arrives is a PNG, and its own size is the "source".
           'png',
           picture.width,
           picture.height,

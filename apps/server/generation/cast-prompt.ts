@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { PROMPTS_CAST } from './cast-prompts.generated.ts';
 
 /**
- * Part 24a: the two prompt files a request carrying `cast` is read with. They are NOT part of PROMPTS_V7 / textPromptHash(), so
+ * The two prompt files a request carrying `cast` is read with. They are NOT part of PROMPTS_V7 / textPromptHash(), so
  * every request without `cast` keeps its prompt bytes, its prompt hash and the protocol fingerprint. A request WITH `cast` records
  * castPromptHash() inside request.cast, so its request digest covers these two files.
  */

@@ -29,7 +29,7 @@ export function playerLoginRetainsGuest(store: Pick<BusinessStore, 'get'>, princ
   return playerLoginsExist(store) && !!store.get('SELECT 1 FROM web_player_logins WHERE principal_id=?', principalId);
 }
 /**
- * Part 17i. A signup bonus row is a registered player too (isRegistered), with or without a login: the TRIAL window ending
+ * A signup bonus row is a registered player too (isRegistered), with or without a login: the TRIAL window ending
  * never starts its purge. Not flag-dependent: a row that exists is data to keep. (Inactivity and the player's own deletion
  * are different paths and unchanged.)
  */
@@ -52,7 +52,7 @@ export function playerLastSeenAt(store: Pick<BusinessStore, 'get'>, principalId:
  * 118 tables it is the old predicate unchanged.
  */
 export function guestPurgeDue(store: Pick<BusinessStore, 'get'>, now: number, graceMs = 0) {
-  // Part 17i: a registered player's trial window ending is not a purge: no bonus row either.
+  // A registered player's trial window ending is not a purge: no bonus row either.
   const kept = tableExists(store, 'web_signup_bonus')
     ? ' AND NOT EXISTS (SELECT 1 FROM web_signup_bonus sb WHERE sb.principal_id=r.principal_id)'
     : '';
@@ -70,9 +70,9 @@ export function guestPurgeDue(store: Pick<BusinessStore, 'get'>, now: number, gr
 }
 
 /**
- * Part 22a2. The retired invite system (Part 22x) left its rows behind: migration 126 turned the old kind-'invite' principals
- * into expired guests but never touched web_invite_grants and its dependants, so a grant was still unrevoked and the 'cleared'
- * audit refused the world (WEB_RETENTION_UNEXPECTED_WORLD_DATA) for ever. Everything a principal holds there goes in the same
+ * Migration 126 turned the retired invite system's kind-'invite' principals into expired guests without removing
+ * web_invite_grants and its dependants. An unrevoked grant prevents the cleared-world audit from passing.
+ * Clear these rows in the same
  * transaction as the rest of its purge, children before parents (the foreign keys): redemptions, identity receipts, credential
  * receipts and credentials are deleted (they hold a code digest, a secret digest and sealed secrets); the grant itself is
  * REVOKED and stays as the shell the audit allows (ids and times: the record that a code was redeemed, so the code is not
@@ -121,10 +121,10 @@ function legacyInvitesRemain(store: Pick<BusinessStore, 'get'>, principalIds: st
 export function purgePlayerLogins(
   store: Pick<BusinessStore, 'get' | 'run' | 'all'>,
   scope: { principalId: string; worldId: string; now?: number },
-  /** Part 17g: told the fixed name of each statement group just before it runs (retention diagnostics). */
+  /** Told the fixed name of each statement group just before it runs (retention diagnostics). */
   mark: (group: string) => void = () => {},
 ) {
-  // Part 24k-2: the welcome line this player was given for each character is the player's own data.
+  // The welcome line this player was given for each character is the player's own data.
   mark('welcome_choices');
   purgeWelcomeChoices(store, { worldId: scope.worldId });
   mark('legacy_invites');
@@ -135,7 +135,7 @@ export function purgePlayerLogins(
       store.run('DELETE FROM player_profile_requests WHERE world_id=?', scope.worldId);
     store.run('DELETE FROM player_profile_versions WHERE world_id=?', scope.worldId);
   }
-  // Part 17b: the signup bonus entitlement and its operation markers go with the player. The email HMAC in
+  // The signup bonus entitlement and its operation markers go with the player. The email HMAC in
   // web_bonus_emails is NOT removed: it is the only thing kept, so a deleted address cannot collect the bonus twice.
   mark('free_ops');
   if (tableExists(store, 'web_signup_bonus')) {
@@ -143,7 +143,7 @@ export function purgePlayerLogins(
     store.run("DELETE FROM web_free_operations WHERE tier='bonus' AND principal_id=?", scope.principalId);
     store.run('DELETE FROM web_signup_bonus WHERE principal_id=?', scope.principalId);
   }
-  // Part 21b: the player's model choice, points balance and points events go with the player. The per-operation
+  // The player's model choice, points balance and points events go with the player. The per-operation
   // rows (web_operation_models, web_provider_backups) and the usage aggregates hold ids/enums/counts only, no principal.
   mark('points');
   if (tableExists(store, 'web_points_balance')) {
@@ -152,7 +152,7 @@ export function purgePlayerLogins(
     store.run('DELETE FROM web_points_policy WHERE principal_id=?', scope.principalId);
     store.run('DELETE FROM web_player_model WHERE principal_id=?', scope.principalId);
   }
-  // Part 22a: the player's invite entitlements, their redemption records, the daily-refill days and the 玩家编号 go with the
+  // The player's invite entitlements, their redemption records, the daily-refill days and the 玩家编号 go with the
   // player. The invite CODE row stays (a digest, no player: a deleted player's code is not reusable).
   mark('entitlements');
   if (tableExists(store, 'web_entitlements')) {
@@ -161,7 +161,7 @@ export function purgePlayerLogins(
     store.run('DELETE FROM web_entitlements WHERE principal_id=?', scope.principalId);
     store.run('DELETE FROM web_player_numbers WHERE principal_id=?', scope.principalId);
   }
-  // Part 19: the player's live review code and banner mark go with the player (the archive copy carries no identity).
+  // The player's live review code and banner mark go with the player (the archive copy carries no identity).
   mark('review_codes');
   purgeReviewRows(store, scope.principalId);
   mark('player_logins');
@@ -176,7 +176,7 @@ export function purgePlayerLogins(
 }
 
 /**
- * Part 17f. The moment a purge starts (T1: the player's own deletion, or an expired/inactive guest) the address stops
+ * The moment a purge starts (T1: the player's own deletion, or an expired/inactive guest) the address stops
  * being registered: the login and every email challenge of the principal and of that address go in the SAME transaction
  * as the fence. Registration must never depend on the later, heavier database clear (T2), which can fail closed on its
  * own audits and is retried by the alarm. The rest of the player's data (名片, bonus entitlement, review rows) still goes

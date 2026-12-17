@@ -466,7 +466,7 @@ export class WebVerticalPublisher {
             )
           : this.store.get<Footer>('SELECT * FROM web_footer_assets WHERE character_id=?', claim.characterId)
         : undefined;
-    // A reply never fails for a missing footer: it is skipped and logged (Part 29 D).
+    // A reply never fails for a missing footer: it is skipped and logged.
     if (
       principal.kind === 'guest' &&
       op.metering_type === 'trial' &&
@@ -642,7 +642,7 @@ export class WebVerticalPublisher {
         input_message_id: claim.inputMessageId,
       });
       const { request, row } = readWebV7Request(this.store, claim.operationId);
-      // Part 36: the turn's bubbles (a single message is its own turn).
+      // The turn's bubbles (a single message is its own turn).
       const members = turnMemberIds(this.store, claim.operationId, claim.inputMessageId);
       const turnsInstalled = webTurnsInstalled(this.store);
       for (const message of request.messages) {
@@ -855,7 +855,7 @@ export class WebVerticalPublisher {
         found.body === SYNTHETIC_TRIAL_FOOTER
           ? found
           : undefined;
-      // A reply never fails for a missing footer: it is skipped and logged (Part 29 D).
+      // A reply never fails for a missing footer: it is skipped and logged.
       if (footerRequired && !footer) console.log(JSON.stringify({ event: 'footer_skipped', reason: 'not_ready' }));
       // Compatibility record exists only at successful publication; old workers never lease it.
       this.store.run(

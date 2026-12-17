@@ -39,7 +39,7 @@ import { isByokProvider } from '../../../packages/contracts/text-route.ts';
 import type { ByokProviderId } from '../../../packages/contracts/text-route.ts';
 
 /**
- * Part 37a: the v8 writer ("回复写法：新"). One plain-text draft (no tool call, no coverage, no schema around the words), then one
+ * The v8 writer ("回复写法：新"). One plain-text draft (no tool call, no coverage, no schema around the words), then one
  * second pass that may replace a bubble only for the eight hard reasons below and that does the bookkeeping the writer no longer
  * writes. Nothing here changes a v7 byte: v7 requests never carry `writer`, and these functions are reached only for one that does.
  */
@@ -64,15 +64,15 @@ export const GUARD_REASONS = [
   'presumptuous_address',
   'denied_ai',
   'batch_output',
-  // Part 51 (rule 6): a reply whose emotional intensity is clearly out of proportion to what the player said.
+  // Rule 6: a reply whose emotional intensity is clearly out of proportion to what the player said.
   'over_intense',
-  // Part 56: feeling first, affectionate names agreed rather than argued, her own names and words stand, one coherent message.
+  // Feeling first, affectionate names agreed rather than argued, her own names and words stand, one coherent message.
   'cold_to_feeling',
   'argued_name',
   'confused_own_name',
   'denied_own_words',
   'incoherent_reply',
-  // Part 58: no dismissive filler (行 / 行吧 / 行行行 ...), not impatient or lecturing, no commentary on the player's words, and a
+  // No dismissive filler (行 / 行吧 / 行行行 ...), not impatient or lecturing, no commentary on the player's words, and a
   // reply that gives something when the player showed care, affection or a feeling (or that contradicts its own plan).
   'dismissive_filler',
   'impatient_or_lecturing',
@@ -86,7 +86,7 @@ const DIRECTIONS = PROMPTS_V8.writerDirections;
 const GUARD = PROMPTS_V8.guard;
 const CAST = PROMPTS_V8.castContext;
 /**
- * Part 37a-3: the small per-model addendum, one pinned file each (prompts/v8/writer-addendum-*.md), chosen by the model that writes
+ * The small per-model addendum, one pinned file each (prompts/v8/writer-addendum-*.md), chosen by the model that writes
  * the draft. They are part of the hashed v8 files, so changing one changes the pin. The guard never gets one.
  */
 export const WRITER_ADDENDA = {
@@ -96,16 +96,16 @@ export const WRITER_ADDENDA = {
 } as const;
 export type WriterDraftProvider = keyof typeof WRITER_ADDENDA;
 /**
- * Part 64: Claude and GPT write the same v8 draft (the same pinned prompt, the same 【读到】【目的】【回复】 plain-text answer) and need NO
+ * Claude and GPT write the same v8 draft (the same pinned prompt, the same 【读到】【目的】【回复】 plain-text answer) and need NO
  * addendum line: they get none, so the pinned prompt files, and so the v8 pin, are unchanged. If listening shows one is needed, it
  * is a new prompts/v8 file and a documented pin move.
  */
 export type WriterDraftProviderId = WriterDraftProvider | ByokProviderId;
 
 /**
- * Part 36 (连发 and 引用): the words the writer gets ONLY when the turn has several bubbles or a quote, appended last to the system
- * message. A single message without a quote gets exactly the prompt it always did, so every existing pin (the files, the protocol,
- * the policy and `writerPins`) is untouched; this block has its own pin (the sha256 of `WRITER_BATCH_NOTE`, asserted in `web-turns-36` and documented in docs/status/part-36.md).
+ * 连发 and 引用: append this to the system message only when the turn has several bubbles or a quote.
+ * A single message without a quote keeps its prompt bytes and pins. This block has its own pin
+ * (the SHA-256 of `WRITER_BATCH_NOTE`, asserted in `web-turns-36`).
  */
 export const WRITER_BATCH_NOTE =
   '这一轮对方连着发了几条消息（requiredMessageIds里的那几条）：你只回一次，像真人看完几条之后回一回。琐碎的略过，有意思的接；之前没理的、其实重要的一件事，你自己想起来了，可以顺口提一句，不用每条都有交代。带replyTo的消息是对方明确引用的这场聊天里的一条旧消息（作者和文字由服务端固定，author是你自己的就是你说过的话）：接的是被引用的那件事，不复述被引用的原文。';
@@ -186,9 +186,9 @@ export const writerPolicyHash = (policyJson: string, profile = false, memes = fa
         policy: policyJson,
         writer: WRITER_V8_PROTOCOL_VERSION,
         prompts: writerPromptHash(),
-        // Part 37b: only a 新+档案 request carries the profile pin; for 旧 and 新 the object (and so the hash) is exactly as it was.
+        // Only requests using 新+档案 carry the profile pin; omitting the field preserves the hash for 旧 and 新.
         ...(profile ? { profile: writerProfileHash() } : {}),
-        // Part 37c-1: only a 新+档案+梗 request carries the meme pin (it always comes with the profile pin).
+        // Only a 新+档案+梗 request carries the meme pin (it always comes with the profile pin).
         ...(memes ? { memes: writerMemesHash() } : {}),
       }),
     )
@@ -218,7 +218,7 @@ function context(request: TextGenerationRequest, forGuard: boolean) {
     ...(request.cast ? { cast: { view: request.cast.view } } : {}),
     age,
     relationshipContext,
-    // Part 37a-2: no preset player identity for now: the association and its initial trust / familiarity are not sent. What the
+    // The request sends no preset player identity, association, initial trust or familiarity. What the
     // player filled in themselves (name, age, details) still is.
     playerIntroduction: request.playerIntroduction
       ? (({ association: _association, ...rest }) => rest)(request.playerIntroduction)
@@ -276,7 +276,7 @@ function context(request: TextGenerationRequest, forGuard: boolean) {
   };
 }
 
-/** Part 37a-2: the teammates' cards (name, aliases others may use, one-liner), compact. Empty when nobody else is published. */
+/** The teammates' cards (name, aliases others may use, one-liner), compact. Empty when nobody else is published. */
 const rosterBlock = (request: TextGenerationRequest) =>
   request.roster?.length
     ? `\n\n队友名单（JSON，只有名片）：${JSON.stringify(
@@ -289,7 +289,7 @@ const rosterBlock = (request: TextGenerationRequest) =>
     : '';
 
 /**
- * Part 51: her own names with their kind and her attitude (see writer-own-names.ts). Empty when there are none, so a request
+ * Her own names with their kind and her attitude (see writer-own-names.ts). Empty when there are none, so a request
  * without them is exactly what it was.
  */
 const ownNamesBlock = (request: TextGenerationRequest) =>
@@ -356,7 +356,7 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
     'INVALID_TEXT_REQUEST',
   );
   const { character } = request;
-  // Part 37b: 新+档案 only. The 核心卡 goes right after the persona (stable: it changes only on publish) and the canon JSON no
+  // 新+档案 only. The 核心卡 goes right after the persona (stable: it changes only on publish) and the canon JSON no
   // longer repeats it; the picked examples go to the very end of the system message, after everything stable.
   ensure(
     request.writerProfile === undefined || (request.writerProfile === true && request.writer === 'v8'),
@@ -371,7 +371,7 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
     : null;
   const canon = canonJson ? `\n\n作者设定（JSON）：${JSON.stringify(canonJson)}` : '';
   const picked = profile ? profileExamplesFor(request) : '';
-  // Part 37c-1: 新+档案+梗 only (it is a 新+档案 request): the matched dictionary entries, after everything stable and the examples.
+  // 新+档案+梗 only (it is a 新+档案 request): the matched dictionary entries, after everything stable and the examples.
   ensure(request.writerMemes === undefined || (request.writerMemes === true && profile), 'WRITER_V8_REQUIRED');
   ensure(request.memeHits === undefined || request.writerMemes === true, 'WRITER_V8_REQUIRED');
   const memes = request.writerMemes === true ? memesBlock(request.memeHits) : '';
@@ -387,7 +387,7 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
     (picked ? `\n\n${picked}` : '') +
     (memes ? `\n\n${memes}` : '') +
     batchBlock(request);
-  // Part 58: her last few purposes in this conversation (absent when there are none, so such a request is what it was).
+  // Her last few purposes in this conversation; omit the field if there are none.
   const content = JSON.stringify({
     ...context(request, false),
     ...(request.recentAims?.length ? { recentAims: request.recentAims } : {}),
@@ -407,7 +407,7 @@ export function writerGuardMessages(request: TextGenerationRequest, draft: Write
     ...(request.ownNames?.length ? { ownNames: request.ownNames } : {}),
     mustClose: request.mustClose,
     delivery: request.deliveryMode ?? 'text',
-    // Part 58: the writer's own plan (what she read, what she aimed for); the guard flags a reply that contradicts it.
+    // The writer's own plan (what she read, what she aimed for); the guard flags a reply that contradicts it.
     ...(draft.plan ? { plan: { read: draft.plan.read, aim: draft.plan.aim } } : {}),
     draft: draft.bubbles.map((bubble, index) => ({ index, text: bubble.text })),
   });
@@ -421,7 +421,7 @@ export function writerGuardMessages(request: TextGenerationRequest, draft: Write
 /** The plain draft with the voice markup each line carries (null = none). `bubbles[i].text` never contains markup. */
 export interface WriterDraft extends TextDraft {
   markups: (string | null)[];
-  /** Part 58: the hidden plan the output carried (null = none or unusable). Never part of `bubbles`. */
+  /** The hidden plan the output carried (null = none or unusable). Never part of `bubbles`. */
   plan: WriterPlan | null;
 }
 
@@ -430,11 +430,11 @@ const WHISPER = /<\/?whisper>/gu;
 /**
  * One spoken line, cleaned. Recognised markup (a [direction] group, one <whisper> pair) is stripped; any other bracket or tag is
  * dropped too, so the returned text never contains `[ ] < >`. The markup is kept only when the line is made of nothing but
- * recognised markup (Part 30's rule, `stripDirectionMarkup`), a Drama 3 reply allows it, it fits the Fish limit and has at most one
+ * recognised markup (see `stripDirectionMarkup`), a Drama 3 reply allows it, it fits the Fish limit and has at most one
  * well-ordered whisper pair; every other case sends plain text. Malformed markup never fails a reply.
  */
 export function cleanSpokenLine(raw: string, directions: boolean): { text: string; markup: string | null } {
-  // Part 37a-2: a direction that asks for shouting is dropped (the words stay) before anything else is looked at.
+  // A direction that asks for shouting is dropped (the words stay) before anything else is looked at.
   const line = dropLoudDirections(raw);
   const text = line
     .replace(GROUP, '')
@@ -501,7 +501,7 @@ export function parseWriterDraft(value: unknown, request: TextGenerationRequest)
     'INVALID_DRAFT_SCHEMA',
   );
   const voice = request.deliveryMode === 'voice';
-  // Part 58: the plan (and every marker) is separated first; only the reply part is ever cleaned, capped and published.
+  // The plan (and every marker) is separated first; only the reply part is ever cleaned, capped and published.
   const { reply, plan } = splitWriterOutput((value as { text: string }).text);
   const lines = reply
     .split(/\r\n|\r|\n/u)
@@ -572,7 +572,7 @@ export function applyWriterGuard(
     );
     seen.add(fix.index);
     // A replacement is one plain line in the character's voice; its markup, like the draft line's, is gone.
-    // Part 58: a marker never survives in a replacement either.
+    // A marker never survives in a replacement either.
     const fixText = splitWriterOutput(fix.text).reply.replace(/[\r\n]+/gu, ' ');
     const text = (voice ? cleanSpokenLine(fixText, false) : { text: fixText.trim() }).text;
     ensure(text.length > 0, 'INVALID_GUARD_FIX');
@@ -583,7 +583,7 @@ export function applyWriterGuard(
   ensure(capped.length > 0, 'INVALID_BUBBLES');
   const bubbles = capped.map((line) => bubbleOf(line.text));
   const required = request.requiredMessageIds;
-  // Part 36: one reply answers a whole turn (up to five bubbles in a row). The model is never asked what it covered: every bubble
+  // One reply answers a whole turn (up to five bubbles in a row). The model is never asked what it covered: every bubble
   // of the turn is marked covered by code, the reply being published.
   ensure(required.length >= 1 && required.length <= 5, 'INVALID_COVERAGE');
   // The quote only has to be a stretch of one final bubble (the shared check); it is chosen here, not by the model.

@@ -240,7 +240,7 @@ export class WebIdentity {
     ensure(fixedTimeEqual(Buffer.from(csrf), Buffer.from(this.csrf(row, 'active'))), 'CSRF_INVALID');
   }
   /**
-   * Part 17c: with the free tier on, a guest session created now outlives the 7 day trial and the grace period (14 days);
+   * With the free tier on, a guest session created now outlives the 7 day trial and the grace period (14 days);
    * otherwise LIMITS.guestAbsoluteMs (24 h). Sessions that already exist keep the lifetime they were created with.
    */
   private guestLifetimeMs() {

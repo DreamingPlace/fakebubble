@@ -45,7 +45,7 @@ import { logRefusal } from '../platform/web-refusal-status.ts';
 import { peerIpHash } from '../admission/ip-key-input.ts';
 
 const privateHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
-/** Part 45: a share's public answers are never cached and never name the page they were opened from. */
+/** A share's public answers are never cached and never name the page they were opened from. */
 const shareHeaders = { ...privateHeaders, 'Referrer-Policy': 'no-referrer' };
 const API = '/api/web/provider';
 type Principal = ReturnType<WebIdentity['authenticate']>;
@@ -83,7 +83,7 @@ export class WebProviderServer {
   private readonly host: string;
   private deletionTimer: NodeJS.Timeout | null = null;
   private broadcastTimer: NodeJS.Timeout | null = null;
-  /** Part 36: closes the batches whose quiet period is over (the turn is the business object's own, not the open page's). */
+  /** Closes the batches whose quiet period is over (the turn is the business object's own, not the open page's). */
   private turnTimer: NodeJS.Timeout | null = null;
   private broadcastTask: Promise<void> | null = null;
   private deletionError: string | null = null;
@@ -129,14 +129,14 @@ export class WebProviderServer {
     );
     if (previews) {
       this.application.characterAdmin.enablePreviews(new WebCharacterPreviews(store, clock));
-      // Part 24k-1: the admin speech path the runner was given (the runner drives its recovery).
+      // The admin speech path the runner was given (the runner drives its recovery).
       if (previews.speech) this.application.characterAdmin.enableSpeech(previews.speech);
       if (previews.direction) this.application.characterAdmin.enableDirection(previews.direction);
       if (previews.tidy) this.application.cocreation.enableTidy(previews.tidy);
       if (previews.wordingGen) this.application.cocreation.enableWordingGen(previews.wordingGen);
       this.previews = new WebCharacterPreviewExecutor(previews);
     }
-    // Part 63: the runner opens a player's key through the application's key store (the only holder of sealed keys).
+    // The runner opens a player's key through the application's key store (the only holder of sealed keys).
     runner.useByok(this.application.byok);
     this.identity = this.application.identity;
     this.admission = this.application.admission;
@@ -193,7 +193,7 @@ export class WebProviderServer {
             });
       }, 1000);
       this.deletionTimer.unref();
-      // Part 42: a scheduled broadcast is started and delivered by the server's own timer, with no other request.
+      // A scheduled broadcast is started and delivered by the server's own timer, with no other request.
       this.broadcastTimer = setInterval(() => this.kickBroadcast(), 1000);
       this.broadcastTimer.unref();
       this.turnTimer = setInterval(() => {
@@ -216,7 +216,7 @@ export class WebProviderServer {
     }
   }
 
-  /** Part 42: one pass of 广播 (start what is due, deliver a few batches). Never two at once. */
+  /** One pass of 广播 (start what is due, deliver a few batches). Never two at once. */
   private kickBroadcast() {
     if (this.broadcastTask) return;
     this.broadcastTask = this.application.broadcast
@@ -415,7 +415,7 @@ export class WebProviderServer {
       JOIN web_character_catalog c ON c.character_id=w.character_id WHERE w.media_id=?`,
         mediaId,
       ) ??
-      // Part 24k-2: the clip of one line of a multi-line welcome, under the same catalog gate.
+      // The clip of one line of a multi-line welcome, under the same catalog gate.
       (webWelcomeLinesInstalled(this.store)
         ? this.store.get<{ audio_bytes: Uint8Array; byte_length: number }>(
             `SELECT l.audio_bytes,l.byte_length FROM web_provider_welcome_lines l
@@ -455,20 +455,20 @@ export class WebProviderServer {
       }
       if ((req.method === 'GET' || req.method === 'HEAD') && (path === '/' || path === '/index.html')) {
         const modes = url.searchParams.getAll('mode');
-        // Part 48: the bare address serves the player directly (no 302 to ?mode=provider); the page treats "no mode" as the player.
+        // The bare address serves the player directly (no 302 to ?mode=provider); the page treats "no mode" as the player.
         // Local demos remain available on the synthetic listener, not on the live service.
         ensure(
           modes.length <= 1 && (modes.length === 0 || ['provider', 'provider-admin'].includes(modes[0]!)),
           'NOT_FOUND',
         );
       }
-      // Part 45: a share link's page is the player's own page; the page reads the token from its address and asks the public route.
+      // A share link's page is the player's own page; the page reads the token from its address and asks the public route.
       if ((req.method === 'GET' || req.method === 'HEAD') && SHARE_PAGE.test(path) && !url.search) {
         req.url = '/';
         res.setHeader('Referrer-Policy', 'no-referrer');
       }
       if (serveLocalStatic(req, res, this.playerRoot)) return;
-      // Part 45: the two public share reads (no session, no cookie is read): the card, and the voice. Unknown, expired and purged
+      // The two public share reads (no session, no cookie is read): the card, and the voice. Unknown, expired and purged
       // links answer identically (NOT_FOUND). Only the token is in the address.
       const shareRead = path.match(new RegExp(`^${API}/shares/([^/]{1,128})(/audio)?$`));
       if (req.method === 'GET' && shareRead) {
@@ -485,7 +485,7 @@ export class WebProviderServer {
         res.end(JSON.stringify(card));
         return;
       }
-      // Part 48: the public catalog (the home cards before any session): no cookie is read or set, public card fields only.
+      // The public catalog (the home cards before any session): no cookie is read or set, public card fields only.
       if (req.method === 'GET' && path === `${API}/catalog`) {
         res.writeHead(200, { ...shareHeaders, 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify(this.application.publicCatalog()));
@@ -604,7 +604,7 @@ export class WebProviderServer {
           routeWebCocreation(this.application.cocreation, input) ??
           routeWebBilling(this.application.billing, input) ??
           routeWebInvite(this.inviteActions, input, this.inviteAdmin);
-        // Part 40/42: a route that queues work says so itself; the executor is woken now rather than at its next tick.
+        // A route that queues work says so itself; the executor is woken now rather than at its next tick.
         if (result.queuesWork) this.kickBroadcast();
         if (result.issuedToken) this.setCookie(res, result.issuedToken, true);
         else if (result.clearPlayerCookie)
@@ -664,7 +664,7 @@ export class WebProviderServer {
         });
         return;
       }
-      // Part 36: one bubble of a batch (the reply is one turn), where the turn is, and 👍 / 👎.
+      // One bubble of a batch (the reply is one turn), where the turn is, and 👍 / 👎.
       const bubble = path.match(new RegExp(`^${API}/characters/([A-Za-z0-9_-]{1,128})/bubbles$`));
       if (req.method === 'POST' && bubble) {
         ensure(characterId(bubble[1]!), 'NOT_FOUND');
@@ -832,7 +832,7 @@ export class WebProviderServer {
       );
       if (req.method === 'GET' && audio) {
         requireWebContent(this.store, this.clock, principal.principalId, principal.world_id, 'read');
-        // Part 42: a broadcast's voice clip, read only by the player it was delivered to.
+        // A broadcast's voice clip, read only by the player it was delivered to.
         const broadcast = broadcastAudio(
           this.store,
           { principalId: principal.principalId, worldId: principal.world_id, conversationId: audio[1]! },

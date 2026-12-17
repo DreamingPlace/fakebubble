@@ -3,7 +3,7 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 31. NO numbered migration: installed idempotently and digest-checked at start, like the 24j / 24l / 30 steps.
+ * Installed idempotently at start by a digest-checked runtime step, not a numbered migration.
  * STOP code: WEB_OWNER_OPS_SCHEMA_MISMATCH (a table of this step exists with other contents, a guarded trigger is in an
  * unknown form, or the stored digest differs).
  *
@@ -15,8 +15,8 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  *                        review code the archive copy carries, the closure time and the time the archive drops it. Written in the
  *                        transaction that makes the archive copy; deleted with that copy (owner deletion or the 180-day sweep).
  *   web_preview_erased   a 预演 whose content the owner deleted. Its ledger shells stay (money rows are immutable); the content
- *                        columns are blanked and every reader skips a marked preview. Two guard triggers are rebuilt so that the
- *                        ONE change they now allow for a marked preview is blanking the content columns.
+ *                        columns are blanked and every reader skips a marked preview. The content guards allow
+ *                        only blanking the content columns of a marked preview.
  */
 const requests = `CREATE TABLE web_owner_requests(request_id TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK(kind IN ('arc-order','preview-delete','conversation-delete','closed-delete','closed-setting')),

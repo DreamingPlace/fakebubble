@@ -7,7 +7,7 @@ import { outputBound } from './text-wire.ts';
 import { WRITER_V8_MAX_TOKENS } from './writer-v8.ts';
 
 /**
- * Part 54: what the business object reserves for the text stages of one reply, BEFORE it calls generation. These are the same
+ * What the business object reserves for the text stages of one reply, BEFORE it calls generation. These are the same
  * bounds DeepSeekTextGenerator.run reserves for the first model of each stage (a test pins the two together), so a reservation
  * made here is an upper bound of anything the generator may send. The input bound comes from the size of the frozen request (see inputBound);
  * the call is settled at its real usage.

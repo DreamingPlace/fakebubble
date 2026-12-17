@@ -35,7 +35,7 @@ import { csvDocument } from '../invites/web-invite-export.ts';
 import { statsExtrasExist, statsTablesExist, statsUtcDay, statsUtcHour } from '../stats/web-stats.ts';
 
 /**
- * 玩家统计 and 消耗表 (Part 22c): reads of the counters the triggers and the write sites keep (web_stats_daily, web_daily_active
+ * 玩家统计 and 消耗表: reads of the counters the triggers and the write sites keep (web_stats_daily, web_daily_active
  * counted never listed) and of web_provider_usage. Nothing here reads web_operations, web_points_events or any other table the
  * purge deletes from, so a past day never changes when a player is purged. Counts only. Two reads are the exception:
  * 总览's 1小时 (readLastHour, web_operations) and 消耗表's short ranges (readSpendRecent, web_provider_attempts)
@@ -302,14 +302,14 @@ export function readCosts(store: Store, now: number, range: StatsRange): CostsVi
   };
 }
 
-/** The first UTC day the Part 22d counters (per-character chat users, hourly rows, spend by user type) ran. */
+/** The first UTC day the per-character chat user, hourly and user-type spend counters ran. */
 const extrasSince = (store: Store) =>
   store.get<{ day: string | null }>("SELECT min(day) day FROM web_stats_daily WHERE metric='extras_started'")?.day ??
   null;
 const requireExtras = (store: Store) => ensure(statsTablesExist(store) && statsExtrasExist(store), 'STATS_UNAVAILABLE');
 
 /**
- * 总览 chart data (Part 22d): replies or chat users, per character and in total. 24h = the last 24 UTC hours (hourly rows, kept 48
+ * 总览 chart data: replies or chat users, per character and in total. 24h = the last 24 UTC hours (hourly rows, kept 48
  * hours); 7d / 14d = the last days (the daily counters, today read live). Nothing here reads a table the purge deletes from, and no
  * id, marker or content leaves: the characters are named by their display name.
  */
@@ -403,7 +403,7 @@ export function readChart(store: Store, now: number, metric: ChartMetric, range:
     return { name: names.get(id)!, values: series, sum: series.reduce<number>((a, b) => a + (b ?? 0), 0) };
   });
   characters.sort((a, b) => b.sum - a.sum || a.name.localeCompare(b.name, 'zh-CN'));
-  // Part 24b-7e: the same rows by chosen model (replies, daily ranges). The model id is the name; '' is 未选择模型 on the client.
+  // The same rows by chosen model (replies, daily ranges). The model id is the name; '' is 未选择模型 on the client.
   const models: ChartSeries[] | undefined =
     !hourly && metric === 'replies'
       ? [...perModel]
@@ -498,7 +498,7 @@ function readLastHour(store: Store, now: number, metric: ChartMetric): ChartView
 }
 
 /**
- * 消耗表 by user type (Part 22d): per UTC day, what the budget ledger charged for the provider calls of replies, split by the user
+ * 消耗表 by user type: per UTC day, what the budget ledger charged for the provider calls of replies, split by the user
  * type frozen at admission and by text (draft, review) or voice (speech), in USD micros. A day before the per-type counters ran has
  * `types: null` (shown —). The sum of a day equals that day's ledger amount in web_provider_usage.
  */
@@ -632,7 +632,7 @@ export function readSpendRecent(store: Store, now: number, range: SpendRecentRan
 }
 
 /**
- * Part 24b-1: the price rows are immutable and versioned, so a change is the row whose number differs from its predecessor's.
+ * The price rows are immutable and versioned, so a change is the row whose number differs from its predecessor's.
  * Returns the UTC days (inside from..to) such a row takes effect; a database without prices has none.
  */
 function readPriceChanges(store: Store, from: string, to: string): SpendPriceChange[] {
