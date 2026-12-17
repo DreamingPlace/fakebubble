@@ -44,7 +44,7 @@ export const CSV_HEADER = [
   '草稿耗时(ms)',
   '审核耗时(ms)',
   '模拟时间',
-  // Part 58: the writer's hidden plan (owner only), appended so the earlier columns keep their place.
+  // The writer's hidden plan (owner only), appended so the earlier columns keep their place.
   '读到',
   '目的',
 ];

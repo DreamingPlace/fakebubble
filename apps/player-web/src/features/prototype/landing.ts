@@ -1,5 +1,5 @@
 /**
- * Part 31b: which card a visitor lands on. A returning visitor lands on the one last viewed (when it is still on the page); a first
+ * which card a visitor lands on. A returning visitor lands on the one last viewed (when it is still on the page); a first
  * visit lands on a RANDOM character - the order of the arc only decides who sits next to whom. Cards with no character behind them
  * (the placeholders that fill the ring) are never picked.
  */

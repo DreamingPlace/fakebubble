@@ -1,7 +1,7 @@
 import { infoCopy } from './my-info.ts';
 
 /**
- * The 输入邀请码 dialog. The 注册 line and button belong to a GUEST only (Part 22a2): a signed-in player's dialog is the code
+ * The 输入邀请码 dialog. The 注册 line and button belong to a GUEST only: a signed-in player's dialog is the code
  * field and 兑换 and nothing about signing up. The block is not rendered at all for a signed-in player (relying on the
  * `hidden` attribute is not enough: `.invite-signup { display: flex }` would override it in a real browser).
  */

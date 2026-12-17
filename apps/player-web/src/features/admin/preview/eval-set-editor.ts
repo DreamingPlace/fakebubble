@@ -44,7 +44,7 @@ type Host = {
   changed: (sets: EvalSet[]) => void;
 };
 /**
- * The 评测集 editor (Part 24b-6c): opens INLINE under the 评测集 control (no drawer, no dialog), the saved sets on the left and a
+ * The 评测集 editor: opens INLINE under the 评测集 control (no drawer, no dialog), the saved sets on the left and a
  * one-line-per-input editor on the right. Deleting asks in place, like 版本历史.
  */
 export function evalSetEditor(parent: HTMLElement, host: Host) {

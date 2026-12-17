@@ -26,7 +26,7 @@ export type ManageTarget = {
 };
 
 /**
- * Part 31 (C): the owner deletes 预演 records, one by one or by selection. A bar above the feed turns on a checkbox on every finished
+ * the owner deletes 预演 records, one by one or by selection. A bar above the feed turns on a checkbox on every finished
  * run and single preview; 删除所选 asks once, naming how many, in place. The server refuses the whole request while any chosen one is
  * still running, so those boxes are off. Nothing is drawn for anyone but the owner (the host omits `owner`).
  */

@@ -1,5 +1,5 @@
 /**
- * Part 45: what opens at /s/<token>. It asks the public share route for the card and shows it; there is no sign-in, no session and
+ * what opens at /s/<token>. It asks the public share route for the card and shows it; there is no sign-in, no session and
  * no cookie (the request omits credentials). Whatever goes wrong with the link (unknown, expired, purged, a network error that
  * leaves no card) shows the same page: 链接已过期 and 也来聊聊.
  */

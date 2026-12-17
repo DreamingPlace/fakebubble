@@ -1,5 +1,5 @@
 /**
- * Part 25b: night mode. The page follows the system's dark mode until the player picks 日间 or 夜间 in 我的信息; the pick is
+ * night mode. The page follows the system's dark mode until the player picks 日间 or 夜间 in 我的信息; the pick is
  * remembered on the device. The theme is one attribute on <html> (`data-theme="light" | "dark"`): every night rule in the
  * stylesheet hangs on it, so the player pages and nothing else change.
  */

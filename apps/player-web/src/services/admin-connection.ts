@@ -1,7 +1,7 @@
 import { InviteLocalApiError } from './invite-local-api.ts';
 
 /**
- * Part 59: when the admin console can no longer reach its own API. A save (or any call) that is answered with something that is not
+ * when the admin console can no longer reach its own API. A save (or any call) that is answered with something that is not
  * the API's JSON (a Cloudflare challenge / Access page, a network error, a 401 / 403 from an expired session) is an INTERRUPTION, not
  * a failed save: nothing the owner typed is discarded, one short line says so, and when the owner has verified or signed in again
  * (in a popup or another tab, without leaving the page) the saves that were waiting are sent again by themselves.
@@ -41,7 +41,7 @@ class Connection {
     return () => this.listeners.delete(listener);
   }
   private loadListeners = new Set<(reason: InterruptReason) => void>();
-  /** Part 60: a READ made by a page-open (a load) was interrupted: the page names itself on the connection line and stops that load. */
+  /** a READ made by a page-open (a load) was interrupted: the page names itself on the connection line and stops that load. */
   onLoadInterrupted(listener: (reason: InterruptReason) => void) {
     this.loadListeners.add(listener);
     return () => this.loadListeners.delete(listener);

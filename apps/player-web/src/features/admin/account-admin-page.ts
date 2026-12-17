@@ -95,23 +95,23 @@ type Port = Pick<
   | 'revokeCredential'
   | 'characters'
 > & {
-  /** Part 60: the page-open that is loading now (its reads are cancelled by a newer one). Optional: a port without it never cancels. */
+  /** The page-open that is loading now (its reads are cancelled by a newer one). Optional: a port without it never cancels. */
   setLoadSignal?: (signal: AbortSignal | null) => void;
   /** 预演 beside the editor of 角色工作台 (runs, eval sets, batched status). Without it the page keeps the single-preview panel. */
   previews?: PreviewAdminClient;
   /** 关系与故事. Optional: a page without it has no such page in the nav. */
   cast?: CastAdminClient;
-  /** Part 24j: 导入角色资料 in 角色工作台. Optional: a page without it has no such button. */
+  /** 导入角色资料 in 角色工作台. Optional: a page without it has no such button. */
   profileImport?: ProfileImportClient;
-  /** 概览, 系统状态 and 积分发放 (Part 22b). Optional: a page without `overview` has none of them in the nav. */
+  /** 概览, 系统状态 and 积分发放. Optional: a page without `overview` has none of them in the nav. */
   overview?: AccountAdminApi['overview'];
   systemStatus?: AccountAdminApi['systemStatus'];
   renewPrices?: AccountAdminApi['renewPrices'];
   budgetTopUp?: AccountAdminApi['budgetTopUp'];
-  /** Part 66b: 完整性检查 and 重试清除 on 系统状态 (owner only). */
+  /** 完整性检查 and 重试清除 on 系统状态 (owner only). */
   integrityCheck?: AccountAdminApi['integrityCheck'];
   retryHeldPurges?: AccountAdminApi['retryHeldPurges'];
-  /** Part 54: 未确认的调用 on 系统状态. */
+  /** 未确认的调用 on 系统状态. */
   unknownCalls?: AccountAdminApi['unknownCalls'];
   failedReplies?: AccountAdminApi['failedReplies'];
   resolveUnknownCall?: AccountAdminApi['resolveUnknownCall'];
@@ -121,14 +121,14 @@ type Port = Pick<
   cocreationPoints?: AccountAdminApi['cocreationPoints'];
   saveCocreationPoints?: AccountAdminApi['saveCocreationPoints'];
   resetPoints?: AccountAdminApi['resetPoints'];
-  /** 广播 (Part 42): the owner or broadcast.send. Optional: a page without it has no 广播 in the nav. */
+  /** 广播: the owner or broadcast.send. Optional: a page without it has no 广播 in the nav. */
   broadcast?: AccountAdminApi['broadcast'];
-  /** 玩家统计 and 消耗表 (Part 22c): the owner or stats.read. Optional: a page without them has neither in the nav. */
+  /** 玩家统计 and 消耗表: the owner or stats.read. Optional: a page without them has neither in the nav. */
   playerStats?: AccountAdminApi['playerStats'];
   costs?: AccountAdminApi['costs'];
-  /** Part 57: 导出, the one button of each page. Optional: without it no page has the button. */
+  /** 导出, the one button of each page. Optional: without it no page has the button. */
   exports?: AccountAdminApi['exports'];
-  /** 总览's chart, 消耗表 by user type and 玩家统计's chat users (Part 22d / 24b-1): the owner or stats.read. Optional like the rest. */
+  /** 总览's chart, 消耗表 by user type and 玩家统计's chat users: the owner or stats.read. Optional like the rest. */
   chart?: AccountAdminApi['chart'];
   spendByType?: AccountAdminApi['spendByType'];
   spendRecent?: AccountAdminApi['spendRecent'];
@@ -145,22 +145,22 @@ type Port = Pick<
   modelSettings?: AccountAdminApi['modelSettings'];
   reviewModel?: AccountAdminApi['reviewModel'];
   saveReviewModel?: AccountAdminApi['saveReviewModel'];
-  /** Part 37a: 回复写法 (owner only; the card is drawn only for the owner). */
+  /** 回复写法 (owner only; the card is drawn only for the owner). */
   writerSetting?: AccountAdminApi['writerSetting'];
   saveWriterSetting?: AccountAdminApi['saveWriterSetting'];
   saveModelSettings?: AccountAdminApi['saveModelSettings'];
   /** 共创收件箱. Optional: a page without it simply has no inbox tab. */
   cocreation?: Pick<CocreationAdminClient, 'counts' | 'list' | 'detail' | 'setStatus' | 'star' | 'note' | 'adopt'> &
     Partial<Pick<CocreationAdminClient, 'unadopt' | 'addToCastStory' | 'adoptAnswers'>>;
-  /** Part 39: relation notes and 玩家眼中的关系 (optional; without it the inbox has neither). */
+  /** Relation notes and 玩家眼中的关系 (optional; without it the inbox has neither). */
   cocreationRelations?: Pick<CocreationRelationsClient, 'detail' | 'stats' | 'adopt' | 'reject' | 'exclude' | 'tidy'> &
     Partial<Pick<CocreationRelationsClient, 'adoptReason'>>;
-  /** Part 65: players' suggestions for the world background (a kind of the inbox; without it the inbox has no such kind). */
+  /** Players' suggestions for the world background (a kind of the inbox; without it the inbox has no such kind). */
   cocreationWorldbg?: Pick<
     CocreationWorldbgClient,
     'list' | 'detail' | 'setStatus' | 'star' | 'mark' | 'adopt' | 'unadopt' | 'addDraft'
   >;
-  /** Part 39b: 题目, the wording pool of the co-creation themes. */
+  /** 题目, the wording pool of the co-creation themes. */
   cocreationWordings?: Pick<
     CocreationWordingsClient,
     'list' | 'add' | 'edit' | 'toggle' | 'remove' | 'estimate' | 'generate'
@@ -168,9 +168,9 @@ type Port = Pick<
     Partial<Pick<CocreationWordingsClient, 'setEnabled'>>;
   /** 测试对话 (CHAT_REVIEW_ENABLED; the page only appears when the session says the switch is on). */
   conversations?: Pick<ConversationsAdminClient, 'list' | 'detail' | 'export'>;
-  /** Part 36: 语音反馈 (the owner only). Optional: a page without it has no 语音反馈 in the nav. */
+  /** 语音反馈 (the owner only). Optional: a page without it has no 语音反馈 in the nav. */
   feedback?: AccountAdminApi['feedback'];
-  /** Part 31: the owner's operations. Optional: a page without it draws none of them. */
+  /** The owner's operations. Optional: a page without it draws none of them. */
   owner?: Pick<
     OwnerAdminClient,
     | 'arcRead'
@@ -313,9 +313,9 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     <p class="invite-admin-status admin-statusbar sr-only" role="status" aria-live="polite"></p>
   </main>`;
   const q = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
-  // Part 24b-7c: every single-line field gets its width class (docs/ADMIN_LAYOUT.md); layout only.
+  // Every single-line field gets its width class (docs/ADMIN_LAYOUT.md); layout only.
   const stopFieldWidths = watchFieldWidths(root);
-  // Part 24b-7f: what binding an email is for, as the field's hover tip (the field keeps the focus; the label adds no tab stop)
+  // What binding an email is for, as the field's hover tip (the field keeps the focus; the label adds no tab stop)
   {
     const label = root.querySelector<HTMLElement>('label[for="admin-bind-email"]');
     const field = root.querySelector<HTMLElement>('#admin-bind-email');
@@ -330,7 +330,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       field.setAttribute('aria-describedby', 'admin-bind-email-tip');
     }
   }
-  // Part 59: no click moves the page: every scroller of the console keeps its position through a repaint (ui/keep-scroll.ts).
+  // No click moves the page: every scroller of the console keeps its position through a repaint (ui/keep-scroll.ts).
   const scroll = keepScroll(root);
   const value = (id: string) => q<HTMLInputElement>(`#${id}`).value;
   const statusLine = q<HTMLElement>('.invite-admin-status');
@@ -352,7 +352,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     window.location.assign('/api/web/provider/admin/enter'),
   );
   const report = (error: unknown) => {
-    // Part 59: an interruption of a console that is signed in is not a failure: the connection line says it (edits are kept).
+    // An interruption of a console that is signed in is not a failure: the connection line says it (edits are kept).
     if (isInterrupted(error) && session) {
       accessNotice.hidden = true;
       statusLine.textContent =
@@ -363,7 +363,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
             : INTERRUPTED_LINE_READ;
       return;
     }
-    // Part 60: a request that timed out (or lost its connection) before any sign-in is not an Access problem: the form is simply
+    // a request that timed out (or lost its connection) before any sign-in is not an Access problem: the form is simply
     // still there, and the owner is told to try again.
     const timedOut = isInterrupted(error) && error.reason === 'network';
     const needsAccess = !timedOut && error instanceof InviteLocalApiError && error.code === 'ACCESS_REQUIRED';
@@ -376,10 +376,8 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     routeId: string | null = null,
     disposed = false;
   /**
-   * Part 60: there is NO page-wide busy. A save locks only its own form (the scope below); a load locks nothing. What was wrong: one
-   * `busy` disabled every control of the page (the 「not-allowed」 cursor) and started TRUE until the first session read answered, so
-   * a request that never came back (a stuck answer, a Cloudflare challenge, a dead connection after the tab slept) froze the whole
-   * console, the login form included, until the tab was closed.
+   * A save locks only its own form (the scope below); a load locks nothing. A page-wide lock would let a stalled request
+   * freeze the entire console, including the login form.
    */
   const cleanups: Array<() => void> = [];
   const inFlight = new Set<HTMLElement>();
@@ -553,7 +551,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       : session?.emailDeliveryAvailable
         ? '你已可以管理。'
         : '你已可以管理。邮件服务尚未就绪，暂不能绑定邮箱。';
-    // Part 24b-7f: why the page is quiet (the mail service is not ready) is a reason and stays; what binding is for is the label's tip.
+    // Why the page is quiet (the mail service is not ready) is a reason and stays; what binding is for is the label's tip.
     q<HTMLElement>('#admin-account-info').dataset.reason = 'true';
     // 邀请与额度 needs the owner role or invites.manage (the server checks again); anyone else sees why the page is empty.
     q<HTMLElement>('#admin-no-permissions').hidden = can('invites.manage');
@@ -842,7 +840,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     clearSecrets();
     bindId = null;
     resetId = null;
-    // Part 59: this is the verification / sign-in popup the connection line opened: it did its job, the page that asked carries on.
+    // This is the verification / sign-in popup the connection line opened: it did its job, the page that asked carries on.
     if (window.location?.hash === '#/reauth' && window.opener) {
       window.close();
       if (window.closed) return;
@@ -856,7 +854,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     page = landing.page;
     routeId = landing.id;
     address.replace(landing);
-    // Part 60: the load of the first page runs on its own (the newest click wins); the sign-in itself is already done.
+    // The load of the first page runs on its own (the newest click wins); the sign-in itself is already done.
     openLoad();
   };
   const showSecret = (label: string, secret: string | null) => {
@@ -884,7 +882,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
   // 角色工作台: a row of role pills, then the editor (one section at a time) and the paid 预演 beside it (under it on a narrow window);
   // the shell opens a role in both.
   const stage = q('#admin-characters');
-  // Part 24b-7: 导入角色资料 opens in this row, between the title row and the rail / editor (no drawer).
+  // 导入角色资料 opens in this row, between the title row and the rail / editor (no drawer).
   const importHost = document.createElement('div');
   importHost.id = 'wb-import-host';
   // (the component tests' small DOM has no before(): the host then simply follows the stage)
@@ -898,7 +896,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
   importRoles.type = 'button';
   importRoles.id = 'wb-import';
   importRoles.hidden = true;
-  // Part 31 (A): 首页顺序, an inline panel like 导入角色资料; the owner or anyone with the 角色 category may set it.
+  // 首页顺序, an inline panel like 导入角色资料; the owner or anyone with the 角色 category may set it.
   const arcHost = document.createElement('div');
   arcHost.id = 'wb-arc-host';
   if (typeof stage.before === 'function') stage.before(arcHost);
@@ -907,7 +905,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
   arcButton.type = 'button';
   arcButton.id = 'wb-arc';
   arcButton.hidden = true;
-  // Part 24b-7f: 新建 / 导入 / 排序 are three icon buttons in ONE row at the foot of the rail; the name is the aria-label and the hover tip.
+  // 新建 / 导入 / 排序 are three icon buttons in ONE row at the foot of the rail; the name is the aria-label and the hover tip.
   const tools = document.createElement('div');
   tools.className = 'wb-tools';
   tools.setAttribute('role', 'group');
@@ -949,7 +947,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       },
     },
     badges: () => unread,
-    // Part 24l: this admin's own order of one sidebar group; a refusal puts the rail back and says so.
+    // This admin's own order of one sidebar group; a refusal puts the rail back and says so.
     onReorder: async (group, ids) => {
       try {
         await port.characters!.saveOrder(group, ids);
@@ -1006,7 +1004,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     headerHost: q('#wb-head'),
     colourOf: (characterId) => rosterColourOf.get(characterId),
     previewMount: previewHost,
-    // Part 37c-1: the 梗 档位 of 说话档案 adds a single-entry setting only for a term the dictionary holds (exact).
+    // The 梗 档位 of 说话档案 adds a single-entry setting only for a term the dictionary holds (exact).
     ...(port.cast
       ? {
           memeLookup: async (term: string) =>
@@ -1069,7 +1067,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       workbench!.openNew();
     });
   });
-  // Part 37b: the one 说话档案 adopt box (⭐ in 多轮预演 and 测试对话, 加入说话档案 in 共创收件箱).
+  // The one 说话档案 adopt box (⭐ in 多轮预演 and 测试对话, 加入说话档案 in 共创收件箱).
   const profileOthers = othersReader(port.characters);
   const profileBox = adoptBox({
     characters: port.characters,
@@ -1082,7 +1080,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     errorText: characterAdminError,
     disposed: () => disposed,
   });
-  // Part 57: every page's 导出 button is made here (one dialog, one place for the words); a page adds its own choices and filters.
+  // Every page's 导出 button is made here (one dialog, one place for the words); a page adds its own choices and filters.
   const makeExport: MakeExport = (choices) =>
     exportButton({
       parent: q('main'),
@@ -1238,7 +1236,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     newRequestId: () => globalThis.crypto.randomUUID(),
     disposed: () => disposed,
     toast: (text) => toasts.show(text, 'ok'),
-    // Part 37c-1b: the permanent delete of his own entries asks in place.
+    // The permanent delete of his own entries asks in place.
     confirm: (options, host) => inlineConfirm(host, options),
   });
   const broadcast = broadcastView(q('#admin-broadcast'), {
@@ -1376,7 +1374,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     unread = {};
   };
   const adoptSession = (current: AccountAdminSession) => {
-    // Part 59: the same administrator signing in again (another tab, a re-verification) only brings a new CSRF token: nothing is reset
+    // The same administrator signing in again (another tab, a re-verification) only brings a new CSRF token: nothing is reset
     // (it used to clear the page and send it to 我的账号). A DIFFERENT administrator resets everything, and their kept edits go.
     if (session && session.member.id !== current.member.id) {
       clearAllKeptEdits();
@@ -1498,7 +1496,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       void run(async () => {
         cancelLoad();
         clearSecrets();
-        // Part 59: an explicit sign-out removes the edits this browser kept (a session that merely expired keeps them).
+        // An explicit sign-out removes the edits this browser kept (a session that merely expired keeps them).
         clearAllKeptEdits();
         await port.logout();
         if (disposed) return;
@@ -1511,10 +1509,8 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     });
   });
   /**
-   * Part 59: coming back to the tab (or the window) re-reads the session IN THE BACKGROUND. It used to run as a `run`, which sets
-   * `busy` and disables EVERY control of the page (the 「not-allowed」 cursor) until the answer came; a slow or hung answer (a
-   * Cloudflare challenge, a sleeping connection) froze the page for minutes. Now nothing is disabled, nothing waits for it, the
-   * request has a 15 s deadline, and an interruption only raises the connection line.
+   * Returning to the tab refreshes the session in the background so a slow response cannot block the controls.
+   * The request has a 15 s deadline; an interruption only raises the connection line.
    */
   let refreshing = false;
   const refresh = () => {
@@ -1564,7 +1560,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
   };
   document.addEventListener('visibilitychange', onVisible);
   cleanups.push(() => document.removeEventListener('visibilitychange', onVisible));
-  // Part 59: the admin session slides (8 h after the last request, 24 h at most). While the console is in use but quiet (reading,
+  // The admin session slides (8 h after the last request, 24 h at most). While the console is in use but quiet (reading,
   // typing a long text) a request every 10 minutes keeps it alive, so an active owner is never logged out mid-edit.
   let lastActive = Date.now();
   const touched = () => {
@@ -1580,7 +1576,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
   }, 10 * 60_000);
   (keepAlive as { unref?: () => void }).unref?.();
   cleanups.push(() => clearInterval(keepAlive));
-  // Part 59: the connection line. While the console cannot reach its API the owner is told once, can verify or sign in again in a
+  // The connection line. While the console cannot reach its API the owner is told once, can verify or sign in again in a
   // popup (the page itself stays where it is), and every 4 s the session is probed: the moment the API answers, the saves that
   // were waiting are sent again (see services/admin-connection.ts).
   const connBox = q<HTMLElement>('#admin-conn');
@@ -1600,7 +1596,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
   const retryButton = q<HTMLElement>('#admin-conn-retry');
   const paintConnection = (state: 'ok' | 'interrupted', reason?: string | null) => {
     connBox.hidden = state === 'ok' || !session;
-    // Part 60: a page whose load timed out is named (the page's name only, never an id) and offers 重试.
+    // a page whose load timed out is named (the page's name only, never an id) and offers 重试.
     const naming = state === 'interrupted' && failedLoad && failedLoad.page === page ? failedLoad : null;
     retryButton.hidden = !naming;
     connLine.textContent =

@@ -132,14 +132,14 @@ const OTHER_NAMES: Record<string, string> = {
 };
 const legacyName = (permission: string) => {
   if (OTHER_NAMES[permission]) return OTHER_NAMES[permission];
-  // Part 24f: a delete grant stored earlier stays in the database but opens nothing (only the owner deletes a character).
+  // a delete grant stored earlier stays in the database but opens nothing (only the owner deletes a character).
   if (/^characters\.delete:/.test(permission)) return '删除角色（已失效）';
   const scoped = /^(characters\.[a-z-]+):.+$/.exec(permission)?.[1];
   const name = NAMES.get((scoped ?? permission) as AdminPermissionItem);
   return name ? `${name}${scoped ? ' · 指定角色' : ''}` : '其他授权';
 };
 /**
- * Part 24b-6c: what a stored grant set holds, by the grid's Chinese names (a grant for one role reads "查看角色 · 指定角色"). A name the
+ * what a stored grant set holds, by the grid's Chinese names (a grant for one role reads "查看角色 · 指定角色"). A name the
  * grid uses in two areas (查看, 处理…) says its area as well, so the list is readable without the grid beside it.
  */
 export function grantedNames(permissions: readonly AdminPermission[]): string[] {
@@ -168,7 +168,7 @@ export function permissionMatrixEditor(
     cocreation?: boolean;
     conversations?: boolean;
     onChange?: (dirty: number) => void;
-    /** Part 24b-6c: the add bar's grid. No 快速设置 row inside (the add bar's own presets tick it) and no amber "unsaved" marks. */
+    /** The add bar's grid. No 快速设置 row inside (the add bar's own presets tick it) and no amber "unsaved" marks. */
     adding?: boolean;
   } = {},
 ) {
@@ -208,7 +208,7 @@ export function permissionMatrixEditor(
   for (const area of PERMISSION_GROUPS) {
     const items = area.items.filter((i) => shown(i.item));
     if (!items.length) continue;
-    // Part 24b-6c: each area is a labelled group, so "查看" is heard with its area.
+    // Each area is a labelled group, so "查看" is heard with its area.
     const headingId = `perm-area-${area.id}-${++matrixCount}`;
     const section = h(
       'div',
@@ -292,7 +292,7 @@ export function permissionMatrixEditor(
   const paint = () => {
     for (const [item, input] of boxes) {
       input.checked = state.has(item);
-      // Part 24b-6: a changed permission is amber until it is saved.
+      // a changed permission is amber until it is saved.
       if (options.adding !== true) markDirty(rows.get(item) ?? input, state.has(item) !== base.items.has(item));
     }
     options.onChange?.(dirtyCount());

@@ -8,7 +8,7 @@ import type {
   ProfileImportApi,
 } from '../features/admin/profile-import/profile-import-view.ts';
 
-/** Part 24j: 导入角色资料. Two calls: preview (writes nothing) and apply (one transaction, idempotent per request id). */
+/** 导入角色资料. Two calls: preview (writes nothing) and apply (one transaction, idempotent per request id). */
 const invalid = () => new Error('ADMIN_PROFILE_IMPORT_PROTOCOL_INVALID');
 const object = (v: unknown): Record<string, unknown> => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw invalid();

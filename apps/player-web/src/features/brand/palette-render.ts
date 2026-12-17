@@ -1,7 +1,7 @@
 import { MAX_SHAPES, shapesFor, type Mode, type Shape, type Skin, type Surface } from './palette-skin.ts';
 
 /**
- * Part 24k-2: puts a character's 主色 + 点缀 on a surface. The colours become custom properties for both modes (CSS picks by
+ * puts a character's 主色 + 点缀 on a surface. The colours become custom properties for both modes (CSS picks by
  * `html[data-theme]`); the shapes are static blurred ellipses behind the content (transform / opacity only, at most 5 per surface),
  * generated from the character id. Everything is set through the CSSOM (no inline style attributes), so the page's CSP is untouched.
  */

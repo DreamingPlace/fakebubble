@@ -1,7 +1,7 @@
 import { hoverValue } from './hover-value.ts';
 
 /**
- * Part 24b-7f: an icon-only tool button (the role rail's 新建 / 导入 / 排序). The name is its aria-label and its hover / focus tip
+ * an icon-only tool button (the role rail's 新建 / 导入 / 排序). The name is its aria-label and its hover / focus tip
  * (ui/tooltip.ts, placed in the viewport so the rail's own overflow never clips it); the glyph is a 24-box stroke path. The
  * button keeps its id, its click handler and its hidden state; only what it shows changes.
  */

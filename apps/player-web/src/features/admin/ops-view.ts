@@ -12,8 +12,8 @@ const seconds = (value: number | null) => (value === null ? '—' : `${(value / 
 const percent = (value: number | null) => (value === null ? '—' : `${Math.round(value * 100)}%`);
 
 /**
- * The stage-latency, review-rewrite, cache and embedding counters the server reports per UTC day. Since Part 22b it is the
- * 技术指标 section of 系统状态 (no longer a page of its own); `title` names it there and `show` takes rows already fetched.
+ * The stage-latency, review-rewrite, cache and embedding counters the server reports per UTC day. Shown in the
+ * 技术指标 section of 系统状态; `title` names it there and `show` takes rows already fetched.
  */
 export function opsView(
   root: HTMLElement,

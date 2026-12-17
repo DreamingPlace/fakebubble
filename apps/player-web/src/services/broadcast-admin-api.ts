@@ -1,4 +1,4 @@
-/** Part 42: the console's 广播 client. Shapes are checked just enough to refuse a reply that is not one. */
+/** The console's 广播 client. Shapes are checked just enough to refuse a reply that is not one. */
 export type BroadcastState = 'scheduled' | 'sending' | 'sent' | 'cancelled';
 export type BroadcastCharacter = { characterId: string; name: string; color: string | null; voice: boolean };
 export type BroadcastOptions = {

@@ -66,7 +66,7 @@ export function renderSignedOut(
   const panel = h(
     'main',
     { class: 'provider-start-error signed-out-page' },
-    // Part 25a: the wordmark with the logo trail, and an empty line under it (no tagline).
+    // The wordmark with the logo trail, and an empty line under it (no tagline).
     h(
       'div',
       { class: 'so-brand' },

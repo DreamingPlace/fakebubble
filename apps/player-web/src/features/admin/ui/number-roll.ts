@@ -1,5 +1,5 @@
 /**
- * Part 24b-6 motion token "数字变化": a number rolls to its new value in 300 ms (the first paint just sets it). With
+ * Motion token "数字变化": a number rolls to its new value in 300 ms (the first paint just sets it). With
  * prefers-reduced-motion, or without animation frames, it simply changes.
  */
 const reduced = () =>

@@ -5,7 +5,7 @@ import { dragOrder } from './ui/drag-order.ts';
 import { dragHandle, liveRegion, movedSentence, removeButton } from './ui/item-controls.ts';
 
 /**
- * Part 24k-2: the colours of a character as a list: one 主 (the 主色 above, mirrored here) and then 点缀 in order, each a hex and a
+ * the colours of a character as a list: one 主 (the 主色 above, mirrored here) and then 点缀 in order, each a hex and a
  * name. At most 1 + 4 are stored; the player uses the 主 and the first 2 点缀. A small chip previews main / glow / accents as the
  * player will see them, at night and by day. Reorder by dragging the handle (or Alt+↑ / Alt+↓ on a focused row); one × removes a row. Rows are records (no selector queries) so the list runs on the component tests' DOM.
  */
@@ -87,7 +87,7 @@ export function paletteList(
   mainName.placeholder = '名称（可选）';
   mainName.setAttribute?.('aria-label', '主色名称');
   mainName.value = initial?.find((e) => e.role === 'main')?.name ?? '';
-  // Part 24b-7b: a colour name is short (24): an input sized to it, wider only when its text is.
+  // a colour name is short (24): an input sized to it, wider only when its text is.
   shortInput(mainName, 24);
   mainRow.append(node('span', 'pl-spacer'), node('span', 'pl-tag', '主'), mainSwatch, mainText, mainName);
   const list = node('div', 'pl-rows');

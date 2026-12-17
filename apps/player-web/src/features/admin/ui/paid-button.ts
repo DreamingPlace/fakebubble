@@ -1,7 +1,7 @@
 import { h } from '../../cocreation/h.ts';
 
 /**
- * Part 24b-6c: the paid-call confirmation lives ON the button. The idle button names what it will do and what it costs
+ * the paid-call confirmation lives ON the button. The idle button names what it will do and what it costs
  * ("预演 1 条 · 2 次付费调用"). The first click turns the same button into the amber "确认付费 · 2 次" with 取消 beside it for
  * PAID_CONFIRM_MS; only the second click sends. When sending is impossible the button is off and ONE short line beside it says
  * why, so there is never a silent grey button. Anything that changes what would be sent (the label) puts the button back to idle.

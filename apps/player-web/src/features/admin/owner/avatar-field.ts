@@ -39,7 +39,7 @@ const toBase64 = (buffer: ArrayBuffer) => {
 export const AVATAR_SIDE = 512;
 export const AVATAR_MIN = 64;
 /**
- * Part 31b: the browser does the decoding. It reads the file (PNG, JPEG or WebP; the browser applies the camera's rotation), crops the
+ * the browser does the decoding. It reads the file (PNG, JPEG or WebP; the browser applies the camera's rotation), crops the
  * centre to a square, shrinks it to at most 512 px and encodes a PNG. The server then only checks and re-encodes that small PNG.
  */
 export async function squarePng(file: Blob): Promise<ArrayBuffer> {
@@ -66,7 +66,7 @@ export async function squarePng(file: Blob): Promise<ArrayBuffer> {
 
 let tipCounter = 0;
 /**
- * Part 31 (25e), 身份与网页展示 → 头像. A circle (the shape players see), one button, one line of limits and, when a profile import
+ * 身份与网页展示 → 头像. A circle (the shape players see), one button, one line of limits and, when a profile import
  * recorded a file name, that name as a hint. Choosing a file uploads it at once (the server re-encodes it); the draft then names the
  * new picture and the usual 保存草稿 / 发布 apply. A picture needs no 预演.
  */
@@ -88,7 +88,7 @@ export function avatarField(
     hidden: true,
   });
   const line = h('p', { class: 'av-line', attrs: { role: 'status', 'aria-live': 'polite' } });
-  // Part 24b-7f: the limits (and the file name a profile import recorded) are the button's hover tip, not lines under it. The tip is
+  // The limits (and the file name a profile import recorded) are the button's hover tip, not lines under it. The tip is
   // bound to a wrapper so that repainting the button's label never removes it, and the button itself stays the one tab stop.
   const tip = h('span', {
     class: 'av-tip',

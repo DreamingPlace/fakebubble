@@ -13,20 +13,20 @@ export type Person = {
   ink: string;
   transcript?: string;
   characterId?: string;
-  /** Part 25a: the 小卡 — serial number, the hand-lettered Latin name and the aura (three cloud colours and the accent). */
+  /** The 小卡 — serial number, the hand-lettered Latin name and the aura (three cloud colours and the accent). */
   card: {
     no: string;
     latin: string | null;
     aura: readonly [string, string, string, string];
-    /** Part 25b: the same aura at night. */
+    /** The same aura at night. */
     night: readonly [string, string, string, string];
     nameSize: number;
   };
-  /** Part 25b: the welcome voice's length on the card's play pill; null when it has no audio (the pill then shows no time). */
+  /** The welcome voice's length on the card's play pill; null when it has no audio (the pill then shows no time). */
   welcomeMs?: number | null;
-  /** Part 31b: the character's picture (a public, content-addressed URL), when the published profile has one. */
+  /** The character's picture (a public, content-addressed URL), when the published profile has one. */
   portrait?: string;
-  /** Part 24k-2: 主色 + 点缀 as the player uses them, for night and day. Absent = the built-in palette stays as it is. */
+  /** 主色 + 点缀 as the player uses them, for night and day. Absent = the built-in palette stays as it is. */
   skin?: { night: Skin; day: Skin };
 };
 /** The aura of a slot nobody lives in (design/burbur-v2 Language/Main boards): a neutral cloud and a black accent. */
@@ -116,7 +116,7 @@ export function providerPeople(view: Pick<WebProviderBootstrap, 'characters' | '
       color: palette.color,
       ink: palette.ink,
       card: {
-        // Part 24k-2: the No. is the birthday's month + day when there is one; else the number shown before.
+        // The No. is the birthday's month + day when there is one; else the number shown before.
         no: birthdayNo(character.birthDate) ?? fallbackNo,
         latin,
         aura: derived ? derived.aura : known ? known.aura : NEUTRAL_AURA,

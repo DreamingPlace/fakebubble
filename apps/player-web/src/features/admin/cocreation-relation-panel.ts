@@ -1,5 +1,5 @@
 /**
- * Part 39: the inbox detail of a relation note (two to eight characters). Members in the console's order, a pair's two ratings and its
+ * the inbox detail of a relation note (two to eight characters). Members in the console's order, a pair's two ratings and its
  * reason, the story as an edit box, and the four actions: 整理 (optional, one paid call that only fills the box), 采纳 (writes the
  * STORY into the cast 草稿; never the ratings grid, never published), 不采纳, 不计入. Every player string goes through textContent.
  */
@@ -21,7 +21,7 @@ import { statusBadge } from './ui/status-badge.ts';
 export type RelationPanelDeps = {
   api: Pick<CocreationRelationsClient, 'adopt' | 'reject' | 'exclude' | 'tidy'> &
     Partial<Pick<CocreationRelationsClient, 'adoptReason'>>;
-  /** Part 59: marks the players' reason 不采纳 / 复制 / 标为已处理 (null takes the mark off). */
+  /** Marks the players' reason 不采纳 / 复制 / 标为已处理 (null takes the mark off). */
   markReason?: (how: ItemHow | null) => Promise<void>;
   nameOf: (id: string) => string;
   colour: (id: string) => string;
@@ -85,7 +85,7 @@ export function relationPanel(initial: RelationDetail, deps: RelationPanelDeps):
         ),
       )
     : null;
-  // Part 59: the players' REASON is its own item. It can be adopted as the 关系注解 of this pair in the cast draft (how fans see the
+  // The players' REASON is its own item. It can be adopted as the 关系注解 of this pair in the cast draft (how fans see the
   // two), marked 不采纳 / 已处理, and it never adopts or rejects the story below (nor the story the reason).
   const reasonBox = h('textarea', {
     class: 'cr-reason-box',

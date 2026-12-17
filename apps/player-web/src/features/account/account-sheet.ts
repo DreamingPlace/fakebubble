@@ -121,7 +121,7 @@ export const accountCopy = {
     AUTH_REQUIRED: '登录状态已失效，请刷新页面。',
     NETWORK: '网络不太稳定，稍后再试试。',
   } as Record<string, string>,
-  /** Login only (Part 21i): the owner accepts that a distinct line reveals whether an email is registered. */
+  /** Login only: the owner accepts that a distinct line reveals whether an email is registered. */
   loginErrors: {
     PLAYER_EMAIL_NOT_REGISTERED: '这个邮箱还没有注册',
     PLAYER_PASSWORD_WRONG: '密码不正确',
@@ -247,7 +247,7 @@ export function openAccountSheet(options: AccountSheetOptions) {
       ),
       closeButton,
     ),
-    // Part 25a: login and signup carry the wordmark (with the logo trail) and an empty line under it, as the board's page does.
+    // Login and signup carry the wordmark (with the logo trail) and an empty line under it, as the board's page does.
     flow || mode === 'login'
       ? h(
           'div',
@@ -292,7 +292,7 @@ export function openAccountSheet(options: AccountSheetOptions) {
   const input = (name: string, type: string, extra: Record<string, string> = {}) =>
     h('input', { class: 'acct-input', attrs: { name, type, ...extra } });
   /**
-   * A password field with a 显示/隐藏 toggle (Part 21i; the admin page's pattern: aria-pressed and aria-controls). Returns the
+   * A password field with a 显示/隐藏 toggle (the admin page's pattern: aria-pressed and aria-controls). Returns the
    * input and the labelled field; the input is also what the forms read and clear.
    */
   let passwordFields = 0;
@@ -503,7 +503,7 @@ export function openAccountSheet(options: AccountSheetOptions) {
         maxlength: '128',
       });
       const password = newPassword.input;
-      // Signup asks twice (Part 21i); the match is checked here, the server still validates the password rules.
+      // Signup asks twice; the match is checked here, the server still validates the password rules.
       const again =
         purpose === 'signup'
           ? passwordField(accountCopy.passwordAgain, 'password-again', {
@@ -633,7 +633,7 @@ export function openAccountSheet(options: AccountSheetOptions) {
         },
         (error) => {
           const message = loginError(error);
-          // Part 25a: a wrong password outlines the password field (the board's red line); the message stays as it was.
+          // a wrong password outlines the password field (the board's red line).
           if (error instanceof ProviderApiError && error.code === 'PLAYER_PASSWORD_WRONG')
             loginPassword.field.classList.add('has-error');
           // An unregistered address is offered the way to sign up, without leaving a second sheet open.

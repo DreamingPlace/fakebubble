@@ -58,7 +58,7 @@ export function editConfirmation(batch: InviteBatch, dailyAmount: number, cap: n
 }
 
 export interface InviteTiersDeps {
-  /** Part 57: the page's 导出 button (batches, masked codes, allowances; without it there is none). */
+  /** The page's 导出 button (batches, masked codes, allowances; without it there is none). */
   makeExport?: MakeExport | undefined;
   port: {
     inviteBatches?: () => Promise<InviteBatch[]>;
@@ -147,7 +147,7 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
   const cap = num('tiers-cap', 1, TIER_FORM.capMax, String(TIER_FORM.defaultCap));
   const duration = num('tiers-duration', 1, TIER_FORM.durationMax);
   duration.setAttribute('placeholder', '长期');
-  // Part 24b-7d: the console's one date field; the value is the same YYYY-MM-DD string the native input gave.
+  // The console's one date field; the value is the same YYYY-MM-DD string the native input gave.
   const redeemBy = dateField({
     id: 'tiers-redeem-by',
     label: '兑换截止日期',
@@ -159,7 +159,7 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
       { label: '不限', days: null },
     ],
   });
-  // Part 22d: a test batch (测试组) is marked here, at creation, and never changed afterwards.
+  // a test batch (测试组) is marked here, at creation, and never changed afterwards.
   const testBox = h('input', { attrs: { type: 'checkbox', id: 'tiers-test' } });
   const testField = h(
     'div',

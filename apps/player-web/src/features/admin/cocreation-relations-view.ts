@@ -1,5 +1,5 @@
 /**
- * Part 39: 玩家眼中的关系. For every directed pair players have rated: how many ratings, the average, the distribution 0–5 and the
+ * 玩家眼中的关系. For every directed pair players have rated: how many ratings, the average, the distribution 0–5 and the
  * administrator's current grid value next to it, in the console's order. Counts only; nobody is named. The stars are opinions: this
  * view never writes the grid (only the 关系与故事 page sets stars).
  */

@@ -1,10 +1,10 @@
 /**
- * Part 36: the ONE long-press menu of a chat bubble (design board approved by the owner). A long press (or a right click on a desktop)
+ * the ONE long-press menu of a chat bubble (design board approved by the owner). A long press (or a right click on a desktop)
  * dims and blurs the page, lifts the bubble and springs a small menu out of it: 引用 for any bubble, 分享为卡片 for a character's voice
  * message, 👍 / 👎 for her replies. There is no explanatory text.
  *
  * Nothing here touches the audio: a voice message that is playing keeps playing while the press happens, the menu is open and an
- * action runs. The menu is an overlay: it pushes no history entry (Part 46's back and swipe handling is not involved) and closes on a
+ * action runs. The menu is an overlay: it pushes no history entry (back and swipe handling is not involved) and closes on a
  * tap outside, Escape, scrolling or a resize.
  */
 export interface MenuItem {

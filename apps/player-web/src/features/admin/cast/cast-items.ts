@@ -13,7 +13,7 @@ import { issueSentence } from './cast-model.ts';
 import type { CastCtx } from './cast-ui.ts';
 
 /**
- * The list editor of the two ordered text lists of the cast (Part 24i): a character's 别名 (text + kind + attitude per row) and a
+ * The list editor of the two ordered text lists of the cast: a character's 别名 (text + kind + attitude per row) and a
  * direction's 称呼 (text only). One row per item: the text, its live count (14/16), and 上移 / 下移 / 删除; the list has its own
  * count (5/12) and 加一项 stops at the cap.
  *
@@ -49,7 +49,7 @@ export interface ItemListSpec<T extends CastText> {
 export function itemCode(items: readonly CastText[], index: number, maxText: number): string | null {
   const problem = castItemProblem(items[index]!.text, maxText);
   if (problem) return CAST_ITEM_CODE[problem];
-  // Part 24l: an alias is a repeat only with the same text AND the same kind (a name may be a 别名 and a 黑称).
+  // An alias is a repeat only with the same text AND the same kind (a name may be a 别名 and a 黑称).
   const kindOf = (item: CastText) => (item as { kind?: string }).kind;
   return items.findIndex(
     (other, at) => at < index && other.text === items[index]!.text && kindOf(other) === kindOf(items[index]!),
@@ -82,7 +82,7 @@ export function itemList<T extends CastText>(spec: ItemListSpec<T>): HTMLElement
       h(
         'div',
         { class: 'cs-items-head' },
-        // Part 24b-7f: the explanation is the label's hover tip, not a line beside it
+        // The explanation is the label's hover tip, not a line beside it
         spec.hint
           ? hoverValue(h('span', { class: 'cs-items-label', text: spec.label }), spec.hint)
           : h('span', { class: 'cs-items-label', text: spec.label }),

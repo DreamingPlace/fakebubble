@@ -6,7 +6,7 @@ import type { HumanCheck } from './provider-api.ts';
  * Cloudflare wants a click does a small box appear, centred in the window (desktop and phone). One widget per token, removed right after.
  * Nothing is stored; a failure becomes a rejected promise and the caller shows its short retry line.
  *
- * Part 48: the check runs in the BACKGROUND, right after the first paint, and its box lives in the verification sheet (`host`), which
+ * the check runs in the BACKGROUND, right after the first paint, and its box lives in the verification sheet (`host`), which
  * only opens when the player does something that needs a session. Time limits: the script 10 s, the challenge 15 s (from the moment it
  * starts, and again from the moment it asks for a click), then a rejected promise and a retry button. A failure is never silent.
  */
@@ -56,7 +56,7 @@ function load(doc: Document, timeoutMs: number): Promise<TurnstileApi> {
   return loading;
 }
 
-/** Part 50: start loading Cloudflare's script now (async, no widget): called when the public site key is known, before it is needed. */
+/** Start loading Cloudflare's script now (async, no widget): called when the public site key is known, before it is needed. */
 export function warmTurnstile(doc: Document = document, loadMs = TURNSTILE_SCRIPT_MS) {
   load(doc, loadMs).catch(() => {
     /* the real check reports a failure itself, with its retry */
@@ -68,9 +68,9 @@ export function turnstileCheck(
     doc?: Document;
     loadMs?: number;
     solveMs?: number;
-    /** Part 48: where the widget's box goes (the verification sheet). Without it the box is the old window-centred one. */
+    /** Where the widget's box goes (the verification sheet). Without it the box is the old window-centred one. */
     host?: HTMLElement;
-    /** Part 48: what the check is doing, for the sheet's one line. */
+    /** What the check is doing, for the sheet's one line. */
     onPhase?: (phase: TurnstilePhase) => void;
   } = {},
 ): HumanCheck {
@@ -95,7 +95,7 @@ export function turnstileCheck(
         widget = api.render(box, {
           sitekey: siteKey,
           action,
-          // Part 50: the check runs as soon as it is rendered and stays invisible unless Cloudflare needs a click.
+          // The check runs as soon as it is rendered and stays invisible unless Cloudflare needs a click.
           execution: 'render',
           appearance: 'interaction-only',
           retry: 'never',

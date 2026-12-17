@@ -37,7 +37,7 @@ export const conversationsCopy = {
   next: '下一页',
   page: (page: number, pages: number, total: number) => `第 ${page} / ${pages} 页 · 共 ${total} 条`,
   exported: (name: string, lines: number) => `已导出 ${name}（${lines} 行）。`,
-  // Part 31 (owner): deleting test records for good, and closed accounts.
+  // Owner: deleting test records for good, and closed accounts.
   deleteSelected: '删除所选…',
   deleteOne: '删除此对话…',
   confirmTitle: '删除测试对话',
@@ -79,13 +79,13 @@ export function conversationsView(
     status: (text: string) => void;
     disposed: () => boolean;
     save?: (filename: string, csv: string) => void;
-    /** Part 31: the owner's deletions and the 已关闭账号 panel. Absent (any other administrator) = none of it is drawn. */
+    /** The owner's deletions and the 已关闭账号 panel. Absent (any other administrator) = none of it is drawn. */
     owner?: Pick<OwnerAdminClient, 'deleteConversations' | 'closedRead' | 'closedPolicy' | 'closedDelete'>;
     /** Whether the signed-in administrator is the owner (read when the list loads, after sign-in). */
     isOwner?: () => boolean;
     confirm?: ConfirmInPlace;
     toast?: (text: string, tone?: 'ok' | 'info' | 'warn' | 'danger') => void;
-    /** Part 37b: ⭐ on a character line opens the 说话档案 adopt box for that character's draft. Absent = no ⭐. */
+    /** ⭐ on a character line opens the 说话档案 adopt box for that character's draft. Absent = no ⭐. */
     adoptLine?: (input: {
       characterId: string;
       player: string;
@@ -93,7 +93,7 @@ export function conversationsView(
       anchor?: HTMLElement | null;
       opener?: HTMLElement | null;
     }) => void;
-    /** Part 57: the page's 导出 button, top right of its title row (without it there is none). */
+    /** The page's 导出 button, top right of its title row (without it there is none). */
     makeExport?: MakeExport;
   },
 ) {
@@ -182,7 +182,7 @@ export function conversationsView(
       void deps.run(() => load());
     },
   });
-  // Part 57: 导出 (the owner only: the server refuses anyone else). The dialog starts from the character and the scope on screen.
+  // 导出 (the owner only: the server refuses anyone else). The dialog starts from the character and the scope on screen.
   const exportButton = deps.makeExport?.(() => [
     {
       id: 'messages',
@@ -211,7 +211,7 @@ export function conversationsView(
   const detailArea = h('div', { class: 'review-detail', hidden: true });
   root.replaceChildren(listArea, pager, detailArea);
 
-  /** Part 31: one question naming the count, then the deletion; the list is read again either way. */
+  /** One question naming the count, then the deletion; the list is read again either way. */
   async function askDelete(keys: ReviewKey[], afterDone?: () => void, where: HTMLElement = confirmHost) {
     if (!deps.owner || !deps.confirm || keys.length === 0) return;
     const yes = await deps.confirm(
@@ -327,7 +327,7 @@ export function conversationsView(
     const result = await deps.api.list({ characterId, scope, page: listPage });
     if (deps.disposed()) return;
     const owned = !!deps.owner && deps.isOwner?.() === true;
-    // Part 57: the export is the owner's (a delegated reader of 测试对话 does not see the button; the server refuses them anyway).
+    // The export is the owner's (a delegated reader of 测试对话 does not see the button; the server refuses them anyway).
     if (exportButton) exportButton.hidden = !owned;
     if (owned && !ownerTable) {
       ownerTable = makeTable(true);
@@ -414,7 +414,7 @@ export function conversationsView(
         : h('span', { class: 'review-text', text: line.text }),
       line.reviewChanged ? h('span', { class: 'review-changed', text: conversationsCopy.changed }) : null,
       star,
-      // Part 58: under the reply, small: what she read and what she aimed for. Never in a player's page.
+      // Under the reply, small: what she read and what she aimed for. Never in a player's page.
       line.plan
         ? h('span', {
             class: 'review-plan',
@@ -457,7 +457,7 @@ export function conversationsView(
         h('span', { text: conversationsCopy.page(detail.page + 1, pages, detail.total) }),
         pagerButton(conversationsCopy.next, detail.page + 1 < pages, () => openTranscript(key, detail.page + 1)),
       );
-    // Part 31b: inside an open conversation the list (and its confirm place) is hidden, so the question is asked here, under the bar
+    // Inside an open conversation the list (and its confirm place) is hidden, so the question is asked here, under the bar
     const detailConfirm = h('div', { class: 'review-confirm' });
     detailArea.replaceChildren(
       h(

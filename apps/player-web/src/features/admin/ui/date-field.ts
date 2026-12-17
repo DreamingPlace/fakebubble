@@ -1,7 +1,7 @@
 import { h } from '../../cocreation/h.ts';
 
 /**
- * Part 24b-7d: the console's one date field. It replaces every native date input. The admin types or picks YYYY-MM-DD; 「UTC」 sits
+ * the console's one date field. The admin types or picks YYYY-MM-DD; 「UTC」 sits
  * beside it where the value is a UTC date; a small calendar opens below the field (a popover, not a dialog) with keyboard support;
  * it validates as you type with the shared sentence style; quick picks (7 天 / 30 天 / 90 天 / 不限) where they fit.
  *

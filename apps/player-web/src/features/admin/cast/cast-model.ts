@@ -170,7 +170,7 @@ export const blankPerson = (name: string, kind: CastPerson['kind'] = 'person'): 
   oneLiner: '',
 });
 
-/** Part 59: the 关系注解 of every pair that has this character (or person) goes with them. */
+/** The 关系注解 of every pair that has this character (or person) goes with them. */
 function dropPairNotes(doc: CastDoc, id: string) {
   if (!doc.pairNotes) return;
   doc.pairNotes = doc.pairNotes.filter((n) => n.a !== id && n.b !== id);

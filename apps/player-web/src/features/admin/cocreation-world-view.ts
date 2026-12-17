@@ -1,5 +1,5 @@
 /**
- * 世界背景 in 共创收件箱 (Part 65): players' suggestions for the world background, one kind of the inbox beside the character notes,
+ * 世界背景 in 共创收件箱: players' suggestions for the world background, one kind of the inbox beside the character notes,
  * 留言条 and 关系与故事. List, filters (状态, 星标, search), and per suggestion the marks of the other kinds: 复制, 不采纳, 标为已处理,
  * 采纳 (the author earns the adoption points ONCE) and 加入草稿, which puts the text into the box of the cast DRAFT's 世界背景 at the caret
  * (at the end, on its own line, when the box was never clicked) and 保存草稿 saves it through the server at the draft's current
@@ -226,7 +226,7 @@ export function worldView(root: HTMLElement, deps: Deps) {
   const select = (index: number) => {
     if (index < 0 || index >= items.length) return;
     active = index;
-    // Part 65c: the pane of the suggestion that was open goes at once; until the new one has arrived there is no box to put a caret in
+    // The pane of the suggestion that was open goes at once; until the new one has arrived there is no box to put a caret in
     // (a caret placed in the old box was lost when the new pane replaced it, which showed at 1280 on a slow machine).
     if (detail && detail.id !== items[index]!.id) {
       detail = null;
@@ -465,7 +465,7 @@ export function worldView(root: HTMLElement, deps: Deps) {
     // right: the cast draft's 世界背景, ONE editable box (what 加入草稿 inserts into)
     const target = h('div', { class: 'cc-target' });
     if (current.draft) {
-      // Part 65c: the same box (its text, its caret) is kept while this suggestion is re-rendered over the same draft
+      // The same box (its text, its caret) is kept while this suggestion is re-rendered over the same draft
       const kept = box && box.id === current.id && box.baseHash === current.draft.hash ? box : null;
       const area = kept?.area ?? h('textarea', { class: 'cc-area', attrs: { 'aria-label': '世界背景（草稿）' } });
       if (!kept) area.value = current.draft.background;

@@ -98,7 +98,7 @@ export type OverviewDeps = {
   load: () => Promise<OverviewView>;
   run: (work: () => Promise<void>) => Promise<void>;
   disposed: () => boolean;
-  /** Part 57: the page's 导出 button (without it there is none). */
+  /** The page's 导出 button (without it there is none). */
   makeExport?: MakeExport | undefined;
   /** The hours and the people per character: the 22d chart endpoint (the owner and stats.read). */
   chart?:
@@ -130,7 +130,7 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
   let stats: PlayerStatsView | null = null;
   let hourly: { replies: ChartView | null; chat: ChartView | null } = { replies: null, chat: null };
   let people: ChartView | null = null;
-  // Part 24b-7e: the one split of the whole page (全部 / 按角色 / 按模型): the trend chart AND the 统计表 follow it.
+  // The one split of the whole page (全部 / 按角色 / 按模型): the trend chart AND the 统计表 follow it.
   let split: Split = 'all';
   // 「其他」 starts hidden (its grey sum dwarfs the named characters); its chip turns it on.
   const hiddenSeries = new Set<string>([OTHER_ID]);
@@ -153,7 +153,7 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
     },
     'm',
   );
-  // Part 57: the page's one 导出 button: the daily and hourly numbers and the spend, for the range chosen in its own dialog.
+  // The page's one 导出 button: the daily and hourly numbers and the spend, for the range chosen in its own dialog.
   const exportButton = deps.makeExport?.(() => [
     {
       id: 'stats',
@@ -352,7 +352,7 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
       tip: (r) => (r.counts.d7 ? `${r.counts.d7.retained} / ${r.counts.d7.cohort}` : '要满 7 天才有'),
     },
   ];
-  // Part 24b-7b: every column sorts (the 合计 row stays last).
+  // Every column sorts (the 合计 row stays last).
   const ratio = (c: CohortRetention | null) => (c && c.cohort ? c.retained / c.cohort : null);
   const daySort: Record<string, (r: DayRow) => number | string | null> = {
     day: (r) => r.label,
@@ -531,7 +531,7 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
     rowClass: (r) => (r.total ? 'is-total' : ''),
     pinLast: (r) => r.total,
   });
-  // Part 24b-7e: the 统计表 has no switch of its own; the page's 全部 / 按角色 / 按模型 chooses its rows.
+  // The 统计表 has no switch of its own; the page's 全部 / 按角色 / 按模型 chooses its rows.
   type TableMode = 'day' | 'character' | 'model';
   const tableModeOf = (): TableMode => (split === 'all' ? 'day' : split);
   const tableNote = h('span', { class: 'ov-table-note', hidden: true });

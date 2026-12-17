@@ -2,7 +2,7 @@ import { h } from '../../cocreation/h.ts';
 import { bindTip } from './tooltip.ts';
 
 /**
- * Part 24b-6: "指到哪，数字就在哪". Any element becomes a hover target for its exact value, in the console's one light bubble
+ * "指到哪，数字就在哪". Any element becomes a hover target for its exact value, in the console's one light bubble
  * (ui/tooltip.ts). Mouse and keyboard focus show the same bubble. The anchor stays what it was (a table cell, a chip, a bar
  * segment); `viewport` is for an anchor inside a scrolling box (the bubble is then fixed to the viewport, ui/tooltip.ts); it only gains the bubble as its last child, tabindex 0 (unless it already is focusable) and an accessible description.
  */

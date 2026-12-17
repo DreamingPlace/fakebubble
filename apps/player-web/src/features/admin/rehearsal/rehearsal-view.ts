@@ -47,7 +47,7 @@ export type RehearsalHost = {
   characterId: () => string | null;
   /** The saved draft this run would be frozen on, or null when there is none. */
   draft: () => { revision: number; hash: string } | null;
-  /** Part 31b: the live published version, which a run uses when there is no saved draft. null = never published. */
+  /** The live published version, which a run uses when there is no saved draft. null = never published. */
   live?: () => number | null;
   /** The form beside holds unsaved changes (a run sends the SAVED draft). */
   unsaved: () => boolean;
@@ -63,12 +63,12 @@ export type RehearsalHost = {
   /** The run list was repainted (the tab's one 整理预演 puts its checkboxes on the rows again). */
   synced?: () => void;
   newId?: () => string;
-  /** Part 31b (owner): 整理 of the run records. Absent = nothing of it is drawn. */
+  /** Owner: 整理 of the run records. Absent = nothing of it is drawn. */
   owner?: Record<'deleteRehearsals', OwnerAdminClient['deleteRehearsals']>;
   confirm?: ConfirmInPlace;
   isOwner?: () => boolean;
   poll?: { setTimer?: (fn: () => void, ms: number) => unknown; clearTimer?: (handle: unknown) => void };
-  /** Part 37b: ⭐ on a character line opens the adopt box (destination + situation) for this character's draft. Absent = no ⭐. */
+  /** ⭐ on a character line opens the adopt box (destination + situation) for this character's draft. Absent = no ⭐. */
   adopt?: (input: {
     characterId: string;
     player: string;
@@ -76,7 +76,7 @@ export type RehearsalHost = {
     anchor?: HTMLElement | null;
     opener?: HTMLElement | null;
   }) => void;
-  /** Part 57: this character's runs (lines and scores) as a file. Absent = no 导出 button. */
+  /** This character's runs (lines and scores) as a file. Absent = no 导出 button. */
   makeExport?: MakeExport;
 };
 type Pick = { kind: 'set'; set: RehearsalSet } | { kind: 'memes' } | { kind: 'script'; id: string } | { kind: 'new' };
@@ -182,7 +182,7 @@ export function rehearsalView(host: RehearsalHost) {
     pick: Pick = { kind: 'set', set: 'chat' },
     items: RehearsalItems = { available: false, items: [] },
     chosenItems = new Set<string>(),
-    // Part 37a: the chosen COLUMNS, (model, writer) keys: `deepseek` is DeepSeek·旧, `deepseek-v8` DeepSeek·新.
+    // The chosen COLUMNS, (model, writer) keys: `deepseek` is DeepSeek·旧, `deepseek-v8` DeepSeek·新.
     models = new Set<string>(remembered().models ?? ['deepseek']),
     withCast = false,
     judgeStyle = false,
@@ -196,7 +196,7 @@ export function rehearsalView(host: RehearsalHost) {
     tab: 'chat' | 'counts' | 'memes' = 'chat',
     timer: unknown = null,
     allRuns = false,
-    // Part 40: what the result area shows right now, so a poll can change only what changed (see updateResult).
+    // What the result area shows right now, so a poll can change only what changed (see updateResult).
     painted: {
       runId: string;
       tab: string;
@@ -436,7 +436,7 @@ export function rehearsalView(host: RehearsalHost) {
     paintSetup();
     refreshEstimate();
   });
-  // Part 37a-3: also have the judge read how each column talks (one more call per column, shown in the estimate).
+  // Also have the judge read how each column talks (one more call per column, shown in the estimate).
   const styleBox = option(
     '评估说话方式',
     'style',
@@ -781,7 +781,7 @@ export function rehearsalView(host: RehearsalHost) {
       /* the next poll asks again */
     }
     stopPoll();
-    // Part 40: nothing new = the next look comes later (2.5 s, then 4, 6.4 ... up to 20 s); a change starts over; a finished run stops.
+    // Nothing new = the next look comes later (2.5 s, then 4, 6.4 ... up to 20 s); a change starts over; a finished run stops.
     idle = changed ? 0 : Math.min(idle + 1, 8);
     if (!gone() && panel.isOpen() && detail?.run.status === 'running')
       timer = setTimer(() => void load(), Math.min(POLL_MS * 1.6 ** idle, POLL_MAX_MS));
@@ -795,7 +795,7 @@ export function rehearsalView(host: RehearsalHost) {
     });
     if (cell.state === 'done' && cell.bubbles) {
       for (const b of cell.bubbles) {
-        // Part 37b: ⭐ opens the 说话档案 adopt box for this character's draft with this line (and what the player said).
+        // ⭐ opens the 说话档案 adopt box for this character's draft with this line (and what the player said).
         const star = host.adopt
           ? h('button', {
               class: 'rh-star',
@@ -821,7 +821,7 @@ export function rehearsalView(host: RehearsalHost) {
         box.append(h('p', { class: 'rh-bubble' }, h('span', { class: 'rh-bubble-text', text: b }), star));
       }
       if (cell.answered === false) box.append(statusBadge('未答全', 'warn'));
-      // Part 58: what she read and what she aimed for (owner only; a player never gets this).
+      // What she read and what she aimed for (owner only; a player never gets this).
       if (cell.plan)
         box.append(
           h('p', {
@@ -842,7 +842,7 @@ export function rehearsalView(host: RehearsalHost) {
     return box;
   };
   /**
-   * Part 44: every result table scrolls sideways inside its own box (wheel, trackpad, keyboard, or the bar below). The box's own
+   * every result table scrolls sideways inside its own box (wheel, trackpad, keyboard, or the bar below). The box's own
    * scrollbar would sit under the LAST row, out of sight on a long table, so it is hidden and `.rh-hbar` stands in for it: a plain
    * scrollbar, sticky at the bottom of the panel while any of the table is on screen, kept in step with the box both ways.
    */
@@ -854,9 +854,8 @@ export function rehearsalView(host: RehearsalHost) {
     );
     const fill = h('i');
     const bar = h('div', { class: 'rh-hbar', attrs: { 'aria-hidden': 'true' } }, fill);
-    // Part 62: each side's scroll event is told apart from the user's by VALUE, not by a flag that a frame later forgets. The old flag
-    // let a late echo of the box's own write come back after the bar had moved on, and pulled a dragged bar back (a drag stopped
-    // half-way). `echo` holds, for each side, the position this code last wrote to it; an event that reports that position is the
+    // Compare scroll positions rather than clearing a flag after one frame: a late scroll event can pull the bar
+    // back mid-drag. `echo` holds, for each side, the position this code last wrote to it; an event that reports that position is the
     // echo and is dropped.
     const echo = new Map<HTMLElement, number>();
     const sync = (a: HTMLElement, b: HTMLElement) => () => {
@@ -877,7 +876,7 @@ export function rehearsalView(host: RehearsalHost) {
       fill.style.setProperty('--rh-fill', `${bar.clientWidth + box.scrollWidth - box.clientWidth}px`);
       bar.hidden = box.scrollWidth <= box.clientWidth + 1;
     };
-    // Part 62: written on the next frame, not inside the observer's own delivery: with a real (classic) scrollbar WebKit reports
+    // Written on the next frame, not inside the observer's own delivery: with a real (classic) scrollbar WebKit reports
     // "ResizeObserver loop completed with undelivered notifications" when this layout change lands in the same frame.
     let measuring = false;
     const size = () => {
@@ -929,7 +928,7 @@ export function rehearsalView(host: RehearsalHost) {
     text: text(c.counts),
     n: num(c.counts),
   });
-  /** Part 37a-3: the three counts the judge reads; only a run that has a 新 column judges them. */
+  /** The three counts the judge reads; only a run that has a 新 column judges them. */
   const styleValue = (pick: (s: RehearsalStyle) => number | null) => (c: Column) => ({
     text: pick(c.style) === null ? '—' : `${pick(c.style)} / ${c.counts.replies}`,
     n: pick(c.style),
@@ -952,7 +951,7 @@ export function rehearsalView(host: RehearsalHost) {
         (c) => c.unaskedAdvice,
       ),
     },
-    // Part 37c-1: only a 新+档案+梗 column has them (— elsewhere): counted by code from the script, the same on every read.
+    // Only a 新+档案+梗 column has them (— elsewhere): counted by code from the script, the same on every read.
     {
       label: '命中的梗',
       note: '按回复累计',
@@ -989,7 +988,7 @@ export function rehearsalView(host: RehearsalHost) {
         (c) => c.avgBubbles,
       ),
     },
-    // Part 58: counted by code from the stored replies (the same on every read). A 行-family opener sounds dismissive.
+    // Counted by code from the stored replies (the same on every read). A 行-family opener sounds dismissive.
     {
       label: '行类敷衍',
       note: '行 / 行吧 / 行行行 / 行了行了 / 好吧好吧 / 随你 / 得了 开头',
@@ -1072,7 +1071,7 @@ export function rehearsalView(host: RehearsalHost) {
       }
       body.append(tr);
     }
-    // Part 40: the codes behind the failed, unconfirmed and unsent cells, counted per code.
+    // The codes behind the failed, unconfirmed and unsent cells, counted per code.
     if (d.columns.some((c) => Object.keys(c.counts.codes).length > 0)) {
       const tr = h('tr', { attrs: { 'data-row': 'codes' } }, h('th', { text: '代码', attrs: { scope: 'row' } }));
       for (const c of d.columns) {
@@ -1151,7 +1150,7 @@ export function rehearsalView(host: RehearsalHost) {
     );
     const body = h('tbody');
     for (const row of d.memes ?? []) {
-      // Part 31b: the sentence behind each phrasing row (on hover, focus or tap), so the owner sees which wording missed.
+      // The sentence behind each phrasing row (on hover, focus or tap), so the owner sees which wording missed.
       const parts: Array<[string, (c: RehearsalMemeCell) => boolean | null, boolean, string | null]> = [
         ['暗示一', (c) => c.hints[0] ?? null, true, row.hints[0]],
         ['暗示二', (c) => c.hints[1] ?? null, true, row.hints[1]],
@@ -1378,7 +1377,7 @@ export function rehearsalView(host: RehearsalHost) {
     if (bar0) bar0.scrollTop = keep;
   };
   /**
-   * Part 40: a poll that brought news. Only what changed is touched: a reply that landed replaces its own cell, the progress line,
+   * a poll that brought news. Only what changed is touched: a reply that landed replaces its own cell, the progress line,
    * the bar and the cost change in place, a table is replaced only when its numbers changed. Nothing around them is rebuilt, so the
    * scroll position, the tab, an open 词表 and the focus stay where they are.
    */

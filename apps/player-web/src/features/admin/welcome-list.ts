@@ -9,7 +9,7 @@ import { growBox } from './ui/grow-box.ts';
 import { dragHandle, liveRegion, movedSentence, removeButton } from './ui/item-controls.ts';
 
 /**
- * Part 24k-2: the 欢迎内容 list. One row per line: the words and a whole percent; add (the lines split evenly), delete, reorder
+ * the 欢迎内容 list. One row per line: the words and a whole percent; add (the lines split evenly), delete, reorder
  * (drag the handle, or Alt+↑ / Alt+↓ on a focused row), a live total that must read 100%. Items follow the 24i list pattern (a handle, the fields, a ×).
  * Rows are kept as records (no selector queries), so the list also runs on the small DOM model the component tests use.
  */
@@ -113,12 +113,12 @@ export function welcomeList(initial: readonly WelcomeLine[], onChange: () => voi
     row.dataset.dragRow = '';
     const grip = dragHandle(`欢迎词第 ${rows.length + 1} 条`, 'ad-handle wl-grip');
     const no = node('span', 'wl-no');
-    // Part 24b-7b: a welcome line is ONE sentence (at most 200 characters): a box that starts at one line and grows as it wraps.
+    // a welcome line is ONE sentence (at most 200 characters): a box that starts at one line and grows as it wraps.
     const text = growBox(node('textarea', 'wl-text'), 'one');
     text.maxLength = WELCOME_LIMITS.text;
     text.value = line.text;
     text.setAttribute?.('aria-label', '欢迎词');
-    // Part 37a-2: the 情境 note under the line. Never spoken and never shown to a player; its tip says so (no text on the page).
+    // The 情境 note under the line. Never spoken and never shown to a player; its tip says so (no text on the page).
     const context = growBox(node('textarea', 'wl-text wl-context'), 'one');
     context.maxLength = WELCOME_LIMITS.context;
     context.value = line.context ?? '';
