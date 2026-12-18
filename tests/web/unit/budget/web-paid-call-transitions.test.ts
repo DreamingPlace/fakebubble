@@ -101,6 +101,8 @@ type ProviderScript =
   | { kind: 'wire-mismatch' }
   | { kind: 'usage-over-bound' }
   | { kind: 'no-receipt' }
+  | { kind: 'unserializable-receipt' }
+  | { kind: 'null-receipt' }
   | { kind: 'gate-refuses' }
   | { kind: 'hang' };
 type BudgetScript = 'ok' | 'hang' | 'revoke-after' | Error;
@@ -203,6 +205,17 @@ function harness(t: test.TestContext, script: Script) {
     }
     return step;
   };
+  /** The receipt of an answer: normally an object; some cases give none, a null, or one that cannot be written as JSON. */
+  const receiptOf = (step: ProviderScript, normal: unknown) => {
+    if (step.kind === 'no-receipt') return undefined;
+    if (step.kind === 'null-receipt') return null;
+    if (step.kind === 'unserializable-receipt') {
+      const loop: Record<string, unknown> = {};
+      loop.self = loop;
+      return loop;
+    }
+    return normal;
+  };
   const textModel = (answer: string) => ({
     model: TEXT_MODEL,
     async completePlain(
@@ -216,7 +229,7 @@ function harness(t: test.TestContext, script: Script) {
         inputTokens: step.kind === 'usage-over-bound' ? 5_000_000 : 200,
         outputTokens: 50,
         model: step.kind === 'wire-mismatch' ? 'another-model' : TEXT_MODEL,
-        receipt: { id: 'fake' },
+        receipt: receiptOf(step, { id: 'fake' }),
       };
     },
   });
@@ -225,7 +238,7 @@ function harness(t: test.TestContext, script: Script) {
     if (step.kind === 'wire-mismatch') throw new DomainError('WEB_PROVIDER_WIRE_MISMATCH');
     return {
       audio: syntheticTone(300),
-      receipt: step.kind === 'no-receipt' ? undefined : { id: 'fake-fish' },
+      receipt: receiptOf(step, { id: 'fake-fish' }),
       usageUnits: step.kind === 'usage-over-bound' ? request.billedTextBytes + 1 : request.billedTextBytes,
     };
   };
@@ -370,7 +383,7 @@ interface Observed {
 }
 
 const codeOf = (error: unknown) =>
-  error instanceof DomainError ? error.code : error instanceof Error ? `Error:${error.message}` : String(error);
+  error instanceof DomainError ? error.code : error instanceof Error ? `raw:${error.name}` : String(error);
 
 function observe(name: Ledger, h: Harness, result: string, logs: Record<string, unknown>[]): Observed {
   const { table, provider } = NAMES[name];
@@ -510,6 +523,23 @@ function unknownCase(
     logs,
   };
   return { first, again: { ...first, result: n.unknown } };
+}
+
+/** A receipt that cannot be stored: the three text ledgers fail with a raw error and the attempt stays `sent` until a replay or a recovery pass finds it. */
+function leftSentCase(name: Ledger): { first: Observed; again: Observed } {
+  const first: Observed = {
+    result: 'raw:TypeError',
+    rows: [SENT_ROW],
+    hold: 'held',
+    spent: 'none',
+    otherProvider: 'untouched',
+    budget: { reserveCalls: 1, reserved: 1, settleCalls: 0, settled: 0 },
+    providerCalls: 1,
+    logs: [],
+  };
+  const n = NAMES[name];
+  const logs = [{ event: n.log, code: n.restarted, ...(name === 'admin-speech' ? { purpose: 'preview' } : {}) }];
+  return { first, again: { ...first, result: n.unknown, rows: [UNKNOWN_ROW(n.restarted)], logs } };
 }
 
 interface Case {
@@ -668,11 +698,37 @@ const cases: Case[] = [
     expect: (name) => unknownCase(name, 'WEB_PROVIDER_USAGE_MISMATCH', 'provider', NAMES[name].unknown),
   },
   {
-    name: 'usage mismatch (a speech answer without a receipt): UNKNOWN, hold kept',
+    name: 'usage mismatch (an answer without a receipt): UNKNOWN, hold kept',
     script: { reserve: 'ok', settle: 'ok', provider: { kind: 'no-receipt' } },
-    only: ['admin-speech'],
     run: twice,
-    expect: (name) => unknownCase(name, 'WEB_PROVIDER_USAGE_MISMATCH', 'provider', NAMES[name].unknown),
+    expect: (name) =>
+      name === 'admin-speech'
+        ? unknownCase(name, 'WEB_PROVIDER_USAGE_MISMATCH', 'provider', NAMES[name].unknown)
+        : leftSentCase(name),
+  },
+  {
+    name: 'usage mismatch (an answer whose receipt cannot be written as JSON): UNKNOWN, hold kept',
+    script: { reserve: 'ok', settle: 'ok', provider: { kind: 'unserializable-receipt' } },
+    run: twice,
+    expect: leftSentCase,
+  },
+  {
+    name: 'a null receipt is a receipt: the answer is billed and settled like any other',
+    script: { reserve: 'ok', settle: 'ok', provider: { kind: 'null-receipt' } },
+    run: twice,
+    expect: (name) => {
+      const first: Observed = {
+        result: `ok:${ANSWER[name]}`,
+        rows: [KNOWN_ROW(1)],
+        hold: 'none',
+        spent: 'charged',
+        otherProvider: 'untouched',
+        budget: { reserveCalls: 1, reserved: 1, settleCalls: 1, settled: 1 },
+        providerCalls: 1,
+        logs: [],
+      };
+      return { first, again: first };
+    },
   },
   {
     name: 'shared settle lost: the bill is known and held back as unsettled; a recovery pass settles it once',
