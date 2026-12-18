@@ -453,6 +453,13 @@ const UNKNOWN_ROW = (code: string): Row => ({
   charged: null,
   held: 'held',
 });
+/** What a succeeded call returns, per ledger. */
+const ANSWER: Record<Ledger, string> = {
+  'clip-direction': '[lazy]你好呀',
+  'admin-speech': 'true',
+  'cocreation-tidy': '整理后的故事',
+  'cocreation-wordings': '35',
+};
 const KNOWN_ROW = (settled: 0 | 1): Row => ({
   state: 'known',
   outcome: 'succeeded',
@@ -535,12 +542,7 @@ const cases: Case[] = [
     script: { reserve: 'ok', settle: 'ok', provider: ok },
     run: twice,
     expect: (name) => {
-      const value = {
-        'clip-direction': '[lazy]你好呀',
-        'admin-speech': 'true',
-        'cocreation-tidy': '整理后的故事',
-        'cocreation-wordings': '35',
-      }[name];
+      const value = ANSWER[name];
       const first: Observed = {
         result: `ok:${value}`,
         rows: [KNOWN_ROW(1)],
@@ -691,7 +693,7 @@ const cases: Case[] = [
     },
     expect: (name) => {
       const first: Observed = {
-        result: `ok:${{ 'clip-direction': '[lazy]你好呀', 'admin-speech': 'true', 'cocreation-tidy': '整理后的故事', 'cocreation-wordings': '35' }[name]}`,
+        result: `ok:${ANSWER[name]}`,
         rows: [KNOWN_ROW(0)],
         hold: 'none',
         spent: 'charged',
@@ -708,6 +710,37 @@ const cases: Case[] = [
           rows: [KNOWN_ROW(1)],
           budget: { reserveCalls: 1, reserved: 1, settleCalls: 1, settled: 1 },
         },
+      };
+    },
+  },
+  {
+    name: 'shared settle lost, then the same request comes back: the replay returns the same answer, sends nothing and settles the bill once',
+    script: { reserve: 'ok', settle: new Error('rpc lost'), provider: ok },
+    run: async (name, h, r, logs) => {
+      const first = observe(name, h, await attempt(() => r.run('request-1')), [...logs]);
+      h.budget.settle = async () => {
+        h.state.settleCalls++;
+        h.state.settled++;
+      };
+      const replayed = await attempt(() => r.run('request-1'));
+      // The settlement of a replay is not awaited by it.
+      await settleTurns();
+      return { first, again: observe(name, h, replayed, [...logs]) };
+    },
+    expect: (name) => {
+      const first: Observed = {
+        result: `ok:${ANSWER[name]}`,
+        rows: [KNOWN_ROW(0)],
+        hold: 'none',
+        spent: 'charged',
+        otherProvider: 'untouched',
+        budget: { reserveCalls: 1, reserved: 1, settleCalls: 1, settled: 0 },
+        providerCalls: 1,
+        logs: [],
+      };
+      return {
+        first,
+        again: { ...first, rows: [KNOWN_ROW(1)], budget: { reserveCalls: 1, reserved: 1, settleCalls: 2, settled: 1 } },
       };
     },
   },
