@@ -7,6 +7,9 @@ import { paidButton } from './ui/paid-button.ts';
 import { statusBadge } from './ui/status-badge.ts';
 import { hoverValue } from './ui/hover-value.ts';
 import { micros } from './preview/copy.ts';
+import { segmented, type SegOption } from './ui/segmented.ts';
+import { VOICE_MODEL_LABELS } from '../../../../../packages/contracts/voice-model.ts';
+import type { CharacterVoiceChoice } from '../../services/clip-takes-api.ts';
 
 /**
  * the 声音 tab. One panel per character: the voice at the top, 生成全部, then one block per slot (a welcome line or the
@@ -118,9 +121,27 @@ export function clipTakesPanel(parent: HTMLElement, env: PanelEnv) {
       return;
     }
     // The 音色编号 and 语速 are the form's own fields right above; this line says what will speak and where the voice lives.
-    const will = el('span', `将用 ${current.voice.model} 朗读`);
+    const model = (id: string) => (id === 's3-pro' || id === 'drama-3' ? VOICE_MODEL_LABELS[id] : id);
+    const will = el('span', `将用 ${model(current.voice.model)} 朗读`);
     will.className = 'vc-k';
     line.append(will);
+    // 语音模型 of this character: the same two models as the site's switch on 模型与价格, or 跟随站点. It is the draft's: clips made with
+    // another model need new ones, and the model a publication carries is this one.
+    const choices: SegOption<CharacterVoiceChoice>[] = [
+      { id: 'site', label: '跟随站点' },
+      { id: 's3-pro', label: 'S3 Pro' },
+      { id: 'drama-3', label: 'Drama 3' },
+    ];
+    const pick = segmented<CharacterVoiceChoice>('语音模型', choices, current.voice.choice, (choice) => {
+      env.act(async () => {
+        await env.api.saveVoiceModel(env.target, choice);
+        if (env.gone()) return;
+        await reload();
+        env.status('已改语音模型');
+      });
+    });
+    if (!env.can('materials')) for (const button of pick.buttons.values()) button.disabled = true;
+    line.append(pick.root);
     const link = el('a', '在 fish.audio 打开这个音色');
     link.href = current.voice.url;
     link.target = '_blank';

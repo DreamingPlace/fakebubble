@@ -3,18 +3,21 @@ import type { Expression, SoundCue } from './index.ts';
 import type { ProviderDeclaration, ProviderMeter } from './provider-calls.ts';
 
 /**
- * `drama-3` is the exact `model` header value in the current Fish docs (docs/PROVIDERS.md). An unrecognised value does
- * NOT fail: Fish silently serves s2.1-pro. Never add an unverified spelling (e.g. `drama-3-preview`) here.
+ * `s3-pro` and `drama-3` are the exact `model` header values in the current Fish docs (docs/PROVIDERS.md). An unrecognised
+ * value does NOT fail: Fish silently serves s2.1-pro. Never add an unverified spelling (e.g. `drama-3-preview`) here.
  */
-export type FishModel = 's2.1-pro' | 's2-pro' | 'drama-3';
-export const FISH_MODELS: readonly FishModel[] = Object.freeze(['s2.1-pro', 's2-pro', 'drama-3']);
+export type FishModel = 's3-pro' | 's2.1-pro' | 's2-pro' | 'drama-3';
+export const FISH_MODELS: readonly FishModel[] = Object.freeze(['s3-pro', 's2.1-pro', 's2-pro', 'drama-3']);
 export const isFishModel = (value: unknown): value is FishModel => FISH_MODELS.some((model) => model === value);
-/** Site-wide default for voices that are not pinned (env `FISH_VOICE_MODEL`). */
-export const SITE_VOICE_MODELS: readonly FishModel[] = Object.freeze(['s2.1-pro', 'drama-3']);
-export const DEFAULT_SITE_VOICE_MODEL: FishModel = 's2.1-pro';
+/** The two models the owner's site-wide switch offers (模型与价格 → 语音模型); it is what every voice that is not pinned speaks with. */
+export const SITE_VOICE_MODELS: readonly FishModel[] = Object.freeze(['s3-pro', 'drama-3']);
+/** The site model while the owner has not chosen one. */
+export const DEFAULT_SITE_VOICE_MODEL: FishModel = 's3-pro';
+export const isSiteVoiceModel = (value: unknown): value is FishModel =>
+  SITE_VOICE_MODELS.some((model) => model === value);
 /**
- * A voice binding stores one of: `s2.1-pro` (unpinned: follows the site default, which is also what every binding made
- * before Drama 3 means), `drama-3`, `s2-pro`, or `pin:s2.1-pro` (the admin pinned this character back to s2.1-pro).
+ * A voice binding stores one of: `s2.1-pro` (unpinned: follows the site model, which is also what every binding made
+ * before Drama 3 means), `drama-3`, `s3-pro`, `s2-pro`, or `pin:s2.1-pro` (the admin pinned this character to s2.1-pro).
  * Stored in the existing free-text model column, so no migration is needed.
  */
 export const PINNED_S21_BINDING = 'pin:s2.1-pro';

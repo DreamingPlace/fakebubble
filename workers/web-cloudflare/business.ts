@@ -41,6 +41,7 @@ import {
   type WebProviderApplicationConfig,
 } from '../../apps/server/generation/web-provider-application.ts';
 import { installWebRuntimeSteps } from '../../apps/server/generation/web-runtime-steps.ts';
+import { siteVoiceModel } from '../../apps/server/generation/web-voice-model-setting.ts';
 import { WebCloudExecutor } from '../../apps/server/cloudflare/web-executor.ts';
 import { WebCloudRetention, durableRetentionMemory } from '../../apps/server/cloudflare/web-retention.ts';
 import { WebStats } from '../../apps/server/stats/web-stats.ts';
@@ -56,7 +57,6 @@ import {
 } from '../../apps/server/cloudflare/web-inspect.ts';
 import { webPublicFromEnv, type WebPublicConfig } from '../../config/web-public.ts';
 import { webConcurrencyFromEnv, webDailyReplyLimitFromEnv } from '../../config/web-concurrency.ts';
-import { siteVoiceModelFromEnv } from '../../config/web-voice-model.ts';
 import { embeddingsEnabled, webEmbedConfigFromEnv, type WebEmbedConfig } from '../../config/web-embeddings.ts';
 import type { WebBudgetPolicy } from '../../apps/server/budget/web-provider-budget-contract.ts';
 import {
@@ -92,8 +92,6 @@ export interface WebBusinessEnvironment {
   BUDGET_POLICY?: string;
   PUBLIC_ENABLED?: string;
   EXTERNAL_CALLS?: string;
-  /** Model of every voice that is not pinned: `s2.1-pro` (default) or `drama-3`. Invalid values refuse to start. */
-  FISH_VOICE_MODEL?: string;
   OPERATOR_ENABLED?: string;
   /** Stage concurrency (decimal strings); validated at construction, absent means the deployment default. */
   MAX_TEXT_RUNNING?: string;
@@ -448,7 +446,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
         playerModelChoice: env.PLAYER_MODEL_CHOICE_ENABLED === 'true',
         playerTextModels:
           env.PLAYER_MODEL_CHOICE_ENABLED === 'true' ? [...parsePlayerTextModels(env.PLAYER_TEXT_MODELS)] : null,
-        fishVoiceModel: siteVoiceModelFromEnv(env.FISH_VOICE_MODEL),
+        voiceModel: siteVoiceModel(this.store),
         chatReview: this.publicConfig.chatReview,
         turnstile: this.human !== null,
         alerts: this.alerts !== null,
@@ -553,7 +551,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           this.embedConfig
             ? { provider: webCloudEmbeddings(this.env.GENERATION), config: this.embedConfig }
             : undefined,
-          { voiceModel: siteVoiceModelFromEnv(this.env.FISH_VOICE_MODEL), ...(app.byok ? { byok: app.byok } : {}) },
+          app.byok ? { byok: app.byok } : {},
         );
         await runner.whenReady();
         app.characterAdmin.enablePreviews(new WebCharacterPreviews(this.store, this.clock));
@@ -569,7 +567,6 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           this.clock,
           webCloudSpeech(this.env.GENERATION),
           this.budgetGuard,
-          siteVoiceModelFromEnv(this.env.FISH_VOICE_MODEL),
         );
         previews.useSpeech(speech);
         // the 多轮预演 judge goes through the generation Worker as well; its budget is reserved by the runner first.

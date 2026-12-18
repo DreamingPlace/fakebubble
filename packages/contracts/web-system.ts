@@ -123,7 +123,8 @@ export type SystemFlags = {
   signupBonus: boolean;
   playerModelChoice: boolean;
   playerTextModels: string[] | null;
-  fishVoiceModel: string;
+  /** The model every voice that is not pinned speaks with now (the owner's 语音模型 setting). */
+  voiceModel: string;
   chatReview: boolean;
   turnstile: boolean;
   alerts: boolean;

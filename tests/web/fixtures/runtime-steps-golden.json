@@ -2338,6 +2338,24 @@
       ],
       [
         "table",
+        "web_voice_model_characters",
+        "web_voice_model_characters",
+        "0a7189cc7f54068d21ce9abccaa85102d15f7e3f8db312299acdf9e990715170"
+      ],
+      [
+        "table",
+        "web_voice_model_schema",
+        "web_voice_model_schema",
+        "9bfe389f793fa40abea8313cb2ec11f35e49e6ca178bbd0bab2d14cbaca5bb9b"
+      ],
+      [
+        "table",
+        "web_voice_model_setting",
+        "web_voice_model_setting",
+        "efac75da241d537a9bb033e20db1fb665f672e7b5f9aa5e7990117ba0f44dba0"
+      ],
+      [
+        "table",
         "web_welcome_choices",
         "web_welcome_choices",
         "e8d22d6775d1e60bee678e81cedfdfb5249e34e1a59a79e250f71d744827b1c4"
@@ -3325,6 +3343,9 @@
       ],
       "web_unknown_calls_schema": [
         { "version": 1, "sha256": "eed3f0f6d6370b74fff71c605a108cc6a3babb40508e90b5086fefa70945ce81" }
+      ],
+      "web_voice_model_schema": [
+        { "version": 1, "sha256": "30839601ef4ad5e0931640b448f5d4515a411632c17cb613e8f53561c62f2ede" }
       ],
       "web_welcome_schema": [
         { "version": 1, "sha256": "5833f40d0da69ee1067a0bf1375e7be34b4d19954885ac55a79bb7c274d75814" }
@@ -5736,6 +5757,24 @@
       ],
       [
         "table",
+        "web_voice_model_characters",
+        "web_voice_model_characters",
+        "0a7189cc7f54068d21ce9abccaa85102d15f7e3f8db312299acdf9e990715170"
+      ],
+      [
+        "table",
+        "web_voice_model_schema",
+        "web_voice_model_schema",
+        "9bfe389f793fa40abea8313cb2ec11f35e49e6ca178bbd0bab2d14cbaca5bb9b"
+      ],
+      [
+        "table",
+        "web_voice_model_setting",
+        "web_voice_model_setting",
+        "efac75da241d537a9bb033e20db1fb665f672e7b5f9aa5e7990117ba0f44dba0"
+      ],
+      [
+        "table",
         "web_welcome_choices",
         "web_welcome_choices",
         "e8d22d6775d1e60bee678e81cedfdfb5249e34e1a59a79e250f71d744827b1c4"
@@ -6729,6 +6768,9 @@
       ],
       "web_unknown_calls_schema": [
         { "version": 1, "sha256": "eed3f0f6d6370b74fff71c605a108cc6a3babb40508e90b5086fefa70945ce81" }
+      ],
+      "web_voice_model_schema": [
+        { "version": 1, "sha256": "30839601ef4ad5e0931640b448f5d4515a411632c17cb613e8f53561c62f2ede" }
       ],
       "web_welcome_schema": [
         { "version": 1, "sha256": "5833f40d0da69ee1067a0bf1375e7be34b4d19954885ac55a79bb7c274d75814" }
@@ -9079,6 +9121,24 @@
       ],
       [
         "table",
+        "web_voice_model_characters",
+        "web_voice_model_characters",
+        "0a7189cc7f54068d21ce9abccaa85102d15f7e3f8db312299acdf9e990715170"
+      ],
+      [
+        "table",
+        "web_voice_model_schema",
+        "web_voice_model_schema",
+        "9bfe389f793fa40abea8313cb2ec11f35e49e6ca178bbd0bab2d14cbaca5bb9b"
+      ],
+      [
+        "table",
+        "web_voice_model_setting",
+        "web_voice_model_setting",
+        "efac75da241d537a9bb033e20db1fb665f672e7b5f9aa5e7990117ba0f44dba0"
+      ],
+      [
+        "table",
         "web_welcome_choices",
         "web_welcome_choices",
         "e8d22d6775d1e60bee678e81cedfdfb5249e34e1a59a79e250f71d744827b1c4"
@@ -10066,6 +10126,9 @@
       ],
       "web_unknown_calls_schema": [
         { "version": 1, "sha256": "eed3f0f6d6370b74fff71c605a108cc6a3babb40508e90b5086fefa70945ce81" }
+      ],
+      "web_voice_model_schema": [
+        { "version": 1, "sha256": "30839601ef4ad5e0931640b448f5d4515a411632c17cb613e8f53561c62f2ede" }
       ],
       "web_welcome_schema": [
         { "version": 1, "sha256": "5833f40d0da69ee1067a0bf1375e7be34b4d19954885ac55a79bb7c274d75814" }
@@ -12477,6 +12540,24 @@
       ],
       [
         "table",
+        "web_voice_model_characters",
+        "web_voice_model_characters",
+        "0a7189cc7f54068d21ce9abccaa85102d15f7e3f8db312299acdf9e990715170"
+      ],
+      [
+        "table",
+        "web_voice_model_schema",
+        "web_voice_model_schema",
+        "9bfe389f793fa40abea8313cb2ec11f35e49e6ca178bbd0bab2d14cbaca5bb9b"
+      ],
+      [
+        "table",
+        "web_voice_model_setting",
+        "web_voice_model_setting",
+        "efac75da241d537a9bb033e20db1fb665f672e7b5f9aa5e7990117ba0f44dba0"
+      ],
+      [
+        "table",
         "web_welcome_choices",
         "web_welcome_choices",
         "e8d22d6775d1e60bee678e81cedfdfb5249e34e1a59a79e250f71d744827b1c4"
@@ -13470,6 +13551,9 @@
       ],
       "web_unknown_calls_schema": [
         { "version": 1, "sha256": "eed3f0f6d6370b74fff71c605a108cc6a3babb40508e90b5086fefa70945ce81" }
+      ],
+      "web_voice_model_schema": [
+        { "version": 1, "sha256": "30839601ef4ad5e0931640b448f5d4515a411632c17cb613e8f53561c62f2ede" }
       ],
       "web_welcome_schema": [
         { "version": 1, "sha256": "5833f40d0da69ee1067a0bf1375e7be34b4d19954885ac55a79bb7c274d75814" }

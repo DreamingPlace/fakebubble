@@ -193,7 +193,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
       // The production wiring: business object -> WebAdminSpeech -> webCloudSpeech(env.GENERATION) -> generation worker -> Fish.
       const budget = env.PREVIEW_BUDGET.get(env.PREVIEW_BUDGET.idFromName('budget'));
       this.app.characterAdmin.enableSpeech(
-        new WebAdminSpeech(this.store, this.clock, webCloudSpeech(env.GENERATION), budget, 's2.1-pro'),
+        new WebAdminSpeech(this.store, this.clock, webCloudSpeech(env.GENERATION), budget),
       );
       // 按反馈重录 the way business.ts builds it: WebClipDirection over the generation Worker and the shared budget.
       if (mode === 'direction')

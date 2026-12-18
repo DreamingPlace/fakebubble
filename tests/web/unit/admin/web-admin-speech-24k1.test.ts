@@ -31,6 +31,7 @@ import { installRehearsalErase } from '../../../../apps/server/characters/web-re
 import { installReviewCompare } from '../../../../apps/server/characters/web-review-compare-schema.ts';
 import { installWebOwnerOps } from '../../../../apps/server/admin/web-owner-ops-schema.ts';
 import { installWebClipTakes } from '../../../../apps/server/characters/web-clip-takes-schema.ts';
+import { chooseSiteVoiceModel } from '../../fixtures/site-voice-model.ts';
 
 const ORIGIN = 'https://fixture.invalid';
 type Mode = 'normal' | 'throw' | 'wrong-rate' | 'silent' | 'hang';
@@ -145,8 +146,10 @@ function fixture(t: test.TestContext) {
     };
   };
   installWebAdminSpeech(raw);
-  const speech = (over: Partial<{ authority: WebAdminSpeechBudget; model: 's2.1-pro' | 'drama-3' | 's2-pro' }> = {}) =>
-    new WebAdminSpeech(raw, clock, fish, over.authority ?? authority, over.model ?? 's2.1-pro');
+  const speech = (over: Partial<{ authority: WebAdminSpeechBudget; model: 's3-pro' | 'drama-3' }> = {}) => {
+    if (over.model) chooseSiteVoiceModel(raw, over.model);
+    return new WebAdminSpeech(raw, clock, fish, over.authority ?? authority);
+  };
   const service = speech();
   chars.enableSpeech(service);
   const draftMaterial = (requestId = 'material-1') =>
@@ -272,7 +275,7 @@ test('a generated slot speaks exactly the slot text; the hold is made BEFORE the
   assert.equal(f.sent[0]!.reservedBeforeSend, true, 'the shared reservation exists before the provider is called');
   assert.ok(f.sent[0]!.heldBeforeSend >= welcome.estimateMicros, 'the shared hold covers the estimate at send time');
   assert.ok(f.sent[0]!.text.endsWith('你好，我是新的欢迎词'), 'exactly the welcome text');
-  assert.equal(f.sent[0]!.model, 's2.1-pro');
+  assert.equal(f.sent[0]!.model, 's3-pro');
   const footer = (await f.generate(id, 'footer')) as { origin: string };
   assert.equal(footer.origin, 'generated');
   assert.ok(f.sent[1]!.text.endsWith(SYNTHETIC_TRIAL_FOOTER), 'the footer is the fixed trial footer line');
@@ -416,16 +419,20 @@ test('a restart settles a known bill whose shared settlement was lost, exactly o
 
 test('a price row out of force refuses with a located error before anything is held or sent', async (t) => {
   const f = fixture(t);
-  // s2-pro has a row, but one whose window has ended: not in force.
+  // Drama 3 has a row, but one whose window has ended: not in force. Rows are immutable in
+  // production, so this fixture lifts the guard triggers to swap the in-force row for an expired one.
+  f.store.run('DROP TRIGGER web_provider_prices_no_update');
+  f.store.run('DROP TRIGGER web_provider_prices_no_delete');
   const row = f.store.get<{ upper_micros_per_unit: number }>(
-    "SELECT * FROM web_provider_prices WHERE provider='fish' AND model='s2.1-pro' AND phase='speech'",
+    "SELECT * FROM web_provider_prices WHERE provider='fish' AND model='drama-3' AND phase='speech'",
   )!;
+  f.store.run("DELETE FROM web_provider_prices WHERE provider='fish' AND model='drama-3' AND phase='speech'");
   f.store.run(
     `INSERT INTO web_provider_prices(id,provider,model,phase,unit,currency,upper_micros_per_unit,valid_from,valid_until,version)
-    VALUES ('s2-pro-expired','fish','s2-pro','speech','byte','USD',?,1,2,1)`,
+    VALUES ('drama-3-expired','fish','drama-3','speech','byte','USD',?,1,2,1)`,
     row.upper_micros_per_unit,
   );
-  const late = f.speech({ model: 's2-pro' });
+  const late = f.speech({ model: 'drama-3' });
   f.chars.enableSpeech(late);
   // a site voice-model change makes an earlier 素材版本 stale (its resolved model is part of the
   // clip manifest), so this test prepares a version AFTER the switch; what it checks (the price row) is unchanged.
@@ -442,7 +449,7 @@ test('a price row out of force refuses with a located error before anything is h
     (error: unknown) => {
       const e = error as { code: string; detail?: Record<string, unknown> };
       assert.equal(e.code, 'SPEECH_PRICE_REQUIRED');
-      assert.deepEqual(e.detail, { provider: 'fish', model: 's2-pro', unit: 'byte' });
+      assert.deepEqual(e.detail, { provider: 'fish', model: 'drama-3', unit: 'byte' });
       return true;
     },
   );
@@ -460,7 +467,7 @@ test('the confirmed estimate must match: a changed price or text holds nothing',
   assert.equal(f.ledger().length, 0);
 });
 
-test('the model is the configured FISH_VOICE_MODEL, and Drama 3 gets its direction text from the shared builder', async (t) => {
+test("the model is the owner's site voice model, and Drama 3 gets its direction text from the shared builder", async (t) => {
   const f = fixture(t);
   assert.ok(
     f.store.get(

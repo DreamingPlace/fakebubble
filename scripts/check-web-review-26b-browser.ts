@@ -388,6 +388,78 @@ try {
   await page.locator('.models-review .models-pill', { hasText: '当前：V4 Pro' }).waitFor();
   assert.equal(live(), PRO);
 
+  // =============== 2b. 语音模型 on 模型与价格: the owner switches it, a reader only sees it ===============
+  const siteVoice = () =>
+    store.get<{ voice_model: string }>('SELECT voice_model FROM web_voice_model_setting WHERE id=1')?.voice_model ??
+    'unset';
+  const voiceAudit = () =>
+    store
+      .all<{ target_id: string }>("SELECT target_id FROM web_admin_audit WHERE action='voice-model-set' ORDER BY seq")
+      .map((row) => row.target_id);
+  assert.equal(siteVoice(), 'unset', 'the site starts on the default (S3 Pro), nothing stored');
+  const vm = (id: string) => page.locator(`.models-voicemodel [data-seg="${id}"]`);
+  await page.locator('.models-voicemodel .seg').waitFor();
+  assert.match(await page.locator('.models-voicemodel').innerText(), /当前：S3 Pro/);
+  assert.equal(await vm('s3-pro').getAttribute('aria-pressed'), 'true');
+  assert.match(await vm('s3-pro').innerText(), /S3 Pro · \$15(\.00)? \/ 百万字节/);
+  assert.match(await vm('drama-3').innerText(), /Drama 3 · \$50(\.00)? \/ 百万字节/);
+  await page.locator('.models-voicemodel').scrollIntoViewIfNeeded();
+  await snap(page, '04a-voice', page.locator('main'));
+  // a no sends nothing
+  await vm('drama-3').click();
+  await page.locator('.models-voicemodel .ic[data-state="open"]').waitFor();
+  const voiceAsk = ((await page.locator('.models-voicemodel .ic').innerText()) as string).replace(/\s+/g, ' ');
+  assert.match(voiceAsk, /「S3 Pro」.*「Drama 3」.*\$15(\.00)? \/ 百万字节.*\$50(\.00)? \/ 百万字节/);
+  assert.equal(siteVoice(), 'unset', 'nothing changes before the confirmation');
+  await snap(page, '04b-voice-confirm', page.locator('main'));
+  await page.locator('.models-voicemodel .ic button', { hasText: '取消' }).click();
+  await page.waitForTimeout(400);
+  assert.equal(siteVoice(), 'unset');
+  assert.equal(await vm('s3-pro').getAttribute('aria-pressed'), 'true');
+  // one yes: one stored choice, one audit row, the pill, the toast, and the same after a reload
+  await vm('drama-3').click();
+  await page.locator('.models-voicemodel .ic[data-state="open"]').waitFor();
+  await page.locator('.models-voicemodel .ic .ic-go').click();
+  await page.locator('.models-voicemodel .models-pill', { hasText: '当前：Drama 3' }).waitFor();
+  assert.equal(siteVoice(), 'drama-3');
+  assert.deepEqual(voiceAudit(), ['s3-pro>drama-3']);
+  assert.match(await page.locator('body').innerText(), /已切换语音模型/);
+  await page.reload();
+  await page.locator('.models-voicemodel .models-pill', { hasText: '当前：Drama 3' }).waitFor();
+  assert.equal(await vm('drama-3').getAttribute('aria-pressed'), 'true');
+  assert.equal(await noOverflow(page), true, 'no sideways scroll with the voice card');
+  await snap(page, '04c-voice-switched', page.locator('main'));
+  // a reader sees the model and cannot change it
+  const voiceReader = await pageOf(reader, 'models', '.models-voicemodel .seg');
+  assert.match(await voiceReader.locator('.models-voicemodel').innerText(), /当前：Drama 3/);
+  assert.equal(await voiceReader.locator('.models-voicemodel [data-seg]').first().isDisabled(), true);
+  assert.equal(await voiceReader.locator('.models-voicemodel [data-seg]').nth(1).isDisabled(), true);
+  assert.match(await voiceReader.locator('.models-voicemodel').innerText(), /只读：仅主管理员可切换语音模型/);
+  await snap(voiceReader, '04d-voice-read-only', voiceReader.locator('main'));
+  // the server refuses a reader, and CSRF and Origin stay on
+  expected.push('/system/voice-model-save');
+  const voiceRefused = await reader.post('system/voice-model-save', { requestId: randomUUID(), voiceModel: 's3-pro' });
+  assert.equal(voiceRefused.status(), 403);
+  assert.equal((await voiceRefused.json()).error.code, 'ADMIN_OWNER_REQUIRED');
+  const voiceNoCsrf = await owner.context.request.post(`${API}/admin/system/voice-model-save`, {
+    data: { requestId: randomUUID(), voiceModel: 's3-pro' },
+    headers: { origin: config.origin },
+  });
+  assert.ok([401, 403].includes(voiceNoCsrf.status()), `no CSRF token: ${voiceNoCsrf.status()}`);
+  const voiceBadOrigin = await owner.context.request.post(`${API}/admin/system/voice-model-save`, {
+    data: { requestId: randomUUID(), voiceModel: 's3-pro' },
+    headers: { origin: 'https://evil.invalid', 'x-csrf-token': owner.csrf },
+  });
+  assert.ok([401, 403].includes(voiceBadOrigin.status()), `wrong origin: ${voiceBadOrigin.status()}`);
+  assert.equal(siteVoice(), 'drama-3', 'the refused saves changed nothing');
+  // switch back: the site stays on S3 Pro unless the owner chooses otherwise
+  await vm('s3-pro').click();
+  await page.locator('.models-voicemodel .ic[data-state="open"]').waitFor();
+  await page.locator('.models-voicemodel .ic .ic-go').click();
+  await page.locator('.models-voicemodel .models-pill', { hasText: '当前：S3 Pro' }).waitFor();
+  assert.equal(siteVoice(), 's3-pro');
+  await voiceReader.close();
+
   // =============== 3. 审核对比 in 预演 ===============
   // 审核对比 compares the review models, so it is a section of 模型与价格 (under 审核模型), not of a
   // character's 预演. Who may read or start it is unchanged.

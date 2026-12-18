@@ -21,9 +21,11 @@ import { sceneState } from '../../../../apps/server/conversation/scenes.ts';
 import { userStore } from '../../../../apps/server/platform/store-boundary.ts';
 import { DeepSeekTextGenerator } from '../../../../apps/server/generation/deepseek.ts';
 import { WebProviderRunner, type FakeFish } from '../../../../apps/server/generation/web-provider-runner.ts';
+import { PROVIDER_PRICES } from '../../../../apps/server/generation/web-provider-configuration.ts';
 import { MemoryBudget } from '../../fixtures/memory-budget.ts';
+import { chooseSiteVoiceModel } from '../../fixtures/site-voice-model.ts';
 
-// Which model a speech call is sent, reserved and priced under: site default (FISH_VOICE_MODEL) x voice binding.
+// Which model a speech call is sent, reserved and priced under: the owner's site voice model x the character's voice binding.
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 const now = 1_700_000_000_000;
 
@@ -159,6 +161,8 @@ function stage(
     siteModel?: FishModel;
     /** What the draft model put in `soundCue` of the utterance ("none" when not given). */
     soundCue?: string;
+    /** A second bubble after the first, so a reply has two voice attempts. */
+    second?: boolean;
     fish: (call: number, request: Parameters<FakeFish>[0]) => Promise<ReturnType<typeof ok>> | ReturnType<typeof ok>;
     deadlineMs?: number;
   },
@@ -176,7 +180,7 @@ function stage(
       if (tool === 'submit_dialogue_draft') {
         const wire = draftWire(f.request) as { utterance: Record<string, unknown> } & Record<string, unknown>;
         wire.utterance = { ...wire.utterance, ...bubbles[0], soundCue: options.soundCue ?? 'none' };
-        wire.afterthoughts = [];
+        wire.afterthoughts = options.second ? [{ ...second, soundCue: 'none' }] : [];
         return Response.json(toolEnvelope('submit_dialogue_draft', wire));
       }
       const envelope = acceptedAuditEnvelope(f.request);
@@ -189,15 +193,8 @@ function stage(
     },
   });
   const fish: FakeFish = async (request) => options.fish(++calls.fish, request);
-  const runner = new WebProviderRunner(
-    f.store,
-    clock,
-    generator,
-    fish,
-    budget,
-    undefined,
-    options.siteModel === undefined ? undefined : { voiceModel: options.siteModel },
-  );
+  const runner = new WebProviderRunner(f.store, clock, generator, fish, budget, undefined);
+  if (options.siteModel !== undefined) chooseSiteVoiceModel(f.store, options.siteModel);
   const ledger = new WebProviderOffline(f.store, clock);
   const capacity = new WebDispatchLedger(f.store as WebStore, clock);
   for (const provider of ['deepseek', 'fish']) ledger.configureBudget(provider, 3_000_000);
@@ -216,15 +213,16 @@ function stage(
     });
     capacity.configureBudget({ provider: 'deepseek', stage: 'text', phase, capacity: 2 });
   }
-  for (const model of ['s2.1-pro', 'drama-3'] as const)
+  // The ledger's own rows: S3 Pro and s2.1-pro 15 micros per byte, Drama 3 50.
+  for (const price of PROVIDER_PRICES.filter((row) => row.provider === 'fish'))
     ledger.configurePrice({
-      id: `fish-speech-${model}`,
+      id: `fish-speech-${price.model}`,
       provider: 'fish',
-      model,
+      model: price.model,
       phase: 'speech',
       currency: 'USD',
       unit: 'byte',
-      upperMicrosPerUnit: 15,
+      upperMicrosPerUnit: price.upper,
       validFrom: now - 1,
       validUntil: now + 1_000_000,
       version: 1,
@@ -300,6 +298,7 @@ function stage(
 }
 
 const bubbles = [{ text: '第一段合成语音。', expression: 'soft' as const }];
+const second = { text: '第二段合成语音。', expression: 'soft' as const };
 const signal = () => new AbortController().signal;
 const ok = () => ({ audio: syntheticTone(), receipt: { id: 'fake-fish' }, usageUnits: 0 });
 
@@ -327,40 +326,86 @@ async function speakOnce(
   return { wire: seen[0]!, attempt };
 }
 
-test('flag unset: an unpinned (existing) binding is sent as s2.1-pro with the s2.1 cue table, as before', async (t) => {
+test('unset: an unpinned (existing) binding speaks with S3 Pro, sent what s2.1-pro is sent, reserved at 15 micros per byte', async (t) => {
   const { wire, attempt } = await speakOnce(t, { binding: 's2.1-pro' });
-  assert.equal(wire.model, 's2.1-pro');
-  assert.equal(wire.speech.model, 's2.1-pro');
-  assert.match(wire.speech.expression, /^soft$/);
-  assert.equal(JSON.parse(wire.body).text.startsWith('[soft tone]'), true);
-  assert.equal(attempt.model, 's2.1-pro');
+  assert.equal(wire.model, 's3-pro');
+  assert.equal(wire.speech.model, 's3-pro');
+  const body = JSON.parse(wire.body);
+  assert.equal(body.text, '[soft tone]第一段合成语音。', 'the s2.x cue table, no Drama 3 directions');
+  assert.equal(attempt.model, 's3-pro');
+  assert.equal(attempt.held_micros, wire.billedTextBytes * 15);
 });
 
-test('site model drama-3: unpinned bindings are sent as drama-3 with Drama 3 directions, priced at 15 micros/byte', async (t) => {
+test('site model drama-3: unpinned bindings are sent as drama-3 with Drama 3 directions, reserved at 50 micros per byte', async (t) => {
   const { wire, attempt } = await speakOnce(t, { binding: 's2.1-pro', siteModel: 'drama-3' });
   assert.equal(wire.model, 'drama-3');
   assert.equal(JSON.parse(wire.body).text.startsWith('[soft and gentle, unhurried, tender] '), true);
   assert.equal(attempt.model, 'drama-3');
-  assert.equal(attempt.held_micros, wire.billedTextBytes * 15, 'reserved at the s2.1 upper bound');
+  assert.equal(attempt.held_micros, wire.billedTextBytes * 50, 'reserved at the Drama 3 upper bound');
 });
 
-test('per-character fallback: pin:s2.1-pro stays on s2.1-pro while the site default is drama-3', async (t) => {
+test('site model s3-pro, chosen: same wire and price as unset', async (t) => {
+  const chosen = await speakOnce(t, { binding: 's2.1-pro', siteModel: 's3-pro' });
+  const unset = await speakOnce(t, { binding: 's2.1-pro' });
+  assert.equal(chosen.wire.body, unset.wire.body);
+  assert.equal(chosen.attempt.held_micros, unset.attempt.held_micros);
+});
+
+test('per-character fallback: pin:s2.1-pro stays on s2.1-pro while the site model is drama-3', async (t) => {
   const { wire, attempt } = await speakOnce(t, { binding: 'pin:s2.1-pro', siteModel: 'drama-3' });
   assert.equal(wire.model, 's2.1-pro');
   assert.equal(JSON.parse(wire.body).text.startsWith('[soft tone]'), true);
   assert.equal(attempt.model, 's2.1-pro');
+  assert.equal(attempt.held_micros, wire.billedTextBytes * 15);
 });
 
-test('an explicit drama-3 binding uses drama-3 even when the site default is s2.1-pro', async (t) => {
-  const { wire } = await speakOnce(t, { binding: 'drama-3', siteModel: 's2.1-pro' });
+test('an explicit drama-3 binding uses drama-3 (at 50) even while the site model is s3-pro', async (t) => {
+  const { wire, attempt } = await speakOnce(t, { binding: 'drama-3', siteModel: 's3-pro' });
   assert.equal(wire.model, 'drama-3');
+  assert.equal(attempt.held_micros, wire.billedTextBytes * 50);
 });
 
-test('a soundCue chosen in the draft reaches the stored candidate and is rendered for drama-3 and ignored for s2.1-pro', async (t) => {
+test('a soundCue chosen in the draft reaches the stored candidate and is rendered for drama-3 and ignored for s3-pro and s2.1-pro', async (t) => {
   const drama = await speakOnce(t, { binding: 's2.1-pro', siteModel: 'drama-3', soundCue: 'small_laugh' });
   assert.equal(JSON.parse(drama.wire.body).text, '[soft and gentle, unhurried, tender] [small laugh] 第一段合成语音。');
-  const s21 = await speakOnce(t, { binding: 's2.1-pro', soundCue: 'small_laugh' });
+  const s3 = await speakOnce(t, { binding: 's2.1-pro', soundCue: 'small_laugh' });
+  assert.equal(JSON.parse(s3.wire.body).text, '[soft tone]第一段合成语音。');
+  const s21 = await speakOnce(t, { binding: 'pin:s2.1-pro', soundCue: 'small_laugh' });
   assert.equal(JSON.parse(s21.wire.body).text, '[soft tone]第一段合成语音。');
+});
+
+test('a switch made while a reply is being spoken applies from the next voice call: no call mixes two models', async (t) => {
+  const seen: Parameters<FakeFish>[0][] = [];
+  const f = stage(t, {
+    binding: 's2.1-pro',
+    second: true,
+    fish: (call, request) => {
+      seen.push(request);
+      // The owner flips the switch to Drama 3 while the FIRST call is in flight.
+      if (call === 1) chooseSiteVoiceModel(f.store, 'drama-3');
+      return { ...ok(), usageUnits: request.billedTextBytes };
+    },
+  });
+  await f.readyForAudio();
+  await f.runner.runSpeech(f.queue.claimAudio(f.lease, 'audio-worker')!, signal());
+  await f.runner.runSpeech(f.queue.claimAudio(f.lease, 'audio-worker')!, signal());
+  assert.equal(seen.length, 2);
+  const held = (ordinal: number) =>
+    f.row<{ model: string; held_micros: number; charged_micros: number }>(
+      "SELECT model,held_micros,charged_micros FROM web_provider_attempts WHERE operation_id='operation' AND phase='speech' AND ordinal=?",
+      ordinal,
+    );
+  // call 1: sent, reserved and charged as S3 Pro, although the switch changed before it finished
+  assert.equal(seen[0]!.model, 's3-pro');
+  assert.equal(held(0).model, 's3-pro');
+  assert.equal(held(0).held_micros, seen[0]!.billedTextBytes * 15);
+  assert.equal(held(0).charged_micros, seen[0]!.billedTextBytes * 15);
+  // call 2: all of it Drama 3
+  assert.equal(seen[1]!.model, 'drama-3');
+  assert.equal(JSON.parse(seen[1]!.body).text.startsWith('[soft and gentle'), true);
+  assert.equal(held(1).model, 'drama-3');
+  assert.equal(held(1).held_micros, seen[1]!.billedTextBytes * 50);
+  assert.equal(held(1).charged_micros, seen[1]!.billedTextBytes * 50);
 });
 
 test('an unlisted soundCue is rejected with the draft: no candidate exists and nothing is sent to Fish', async (t) => {

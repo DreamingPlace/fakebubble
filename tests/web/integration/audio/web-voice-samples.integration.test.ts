@@ -65,7 +65,7 @@ function fish(f: ReturnType<typeof fixture>, model: FishModel, seen: { header: s
   });
 }
 
-for (const model of ['s2.1-pro', 'drama-3'] as const)
+for (const model of ['s3-pro', 's2.1-pro', 'drama-3'] as const)
   test(`voice samples (${model}): one clip per character per expression, reserved first, reused on a second run`, async (t) => {
     const f = fixture(t);
     const seen: { header: string; text: string }[] = [];
@@ -166,7 +166,7 @@ test('voice samples CLI entry refuses a misspelled model and a non-empty output 
   writeFileSync(join(env, '.env.voice'), 'FISH_API_KEY=offline-only\n', { mode: 0o600 });
   await assert.rejects(
     writeVoiceSamples('unused-root', env, join(env, 'out-a'), 'drama-3-preview'),
-    /INVALID_FISH_VOICE_MODEL/,
+    /INVALID_VOICE_SAMPLES_MODEL/,
   );
   mkdirSync(join(env, 'out-b'));
   writeFileSync(join(env, 'out-b', 'keep.txt'), 'x');
