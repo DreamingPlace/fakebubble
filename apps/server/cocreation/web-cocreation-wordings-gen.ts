@@ -7,6 +7,7 @@ import {
   type CocreationThemeId,
 } from '../../../packages/contracts/cocreation-wordings.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
+import { WebPaidCall, type PaidRow, type PaidVerdict } from '../budget/web-paid-call.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
 import { contentHash } from '../characters/admin-content-hash.ts';
 import type { ClipDirectionBudget, ClipDirectionModel } from '../characters/web-clip-direction.ts';
@@ -25,20 +26,9 @@ export const WORDINGS_USER_MAX = 3800;
 export type WordingsInput = { name: string; personality: string; existing: string[] };
 export type WordingDrafts = Record<CocreationThemeId, string[]>;
 type Actor = { memberId: string; sessionId: string };
-interface Row {
-  id: string;
-  request_hash: string;
+interface Row extends PaidRow {
   character_id: string;
-  state: 'intent' | 'sent' | 'unknown' | 'known' | 'released';
-  outcome: 'succeeded' | 'failed' | null;
-  error_code: string | null;
   added: number | null;
-  held_micros: number;
-  budget_id: string;
-  fingerprint: string;
-  charged_micros: number | null;
-  receipt_json: string | null;
-  shared_settled: number;
 }
 const natural = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n) >= 0;
 const clip = (value: string, max: number) => [...value].slice(0, max).join('');
@@ -104,10 +94,8 @@ export class WebCocreationWordingGen {
   private readonly store: BusinessStore;
   private readonly clock: Clock;
   private readonly model: ClipDirectionModel;
-  private readonly budget: ClipDirectionBudget;
+  private readonly paid: WebPaidCall<'deepseek'>;
   private readonly nextId: () => string;
-  private readonly inFlight = new Set<string>();
-  private readonly settling = new Set<string>();
   constructor(
     store: BusinessStore,
     clock: Clock,
@@ -118,7 +106,21 @@ export class WebCocreationWordingGen {
     this.store = store;
     this.clock = clock;
     this.model = model;
-    this.budget = budget;
+    this.paid = new WebPaidCall(store, clock, budget, {
+      table: 'web_cocreation_wording_calls',
+      provider: 'deepseek',
+      codes: {
+        unknown: 'COCREATION_WORDINGS_UNKNOWN',
+        invalid: 'COCREATION_WORDINGS_INVALID',
+        billUnconfirmed: 'COCREATION_WORDINGS_BILL_UNCONFIRMED',
+        providerFailed: 'COCREATION_WORDINGS_PROVIDER_FAILED',
+        restarted: 'COCREATION_WORDINGS_RESTARTED',
+        inProgress: 'COCREATION_WORDINGS_BUSY',
+        busy: 'COCREATION_WORDINGS_BUSY',
+      },
+      logEvent: 'cocreation_wordings_unknown',
+      optional: true,
+    });
     this.nextId = nextId;
   }
   private now() {
@@ -145,7 +147,7 @@ export class WebCocreationWordingGen {
   }
   /** What a 生成 for this character would hold, or why not. */
   estimate(input: WordingsInput) {
-    if (!this.installed()) return { ok: false as const, reason: 'UNAVAILABLE' };
+    if (!this.paid.installed()) return { ok: false as const, reason: 'UNAVAILABLE' };
     const price = this.price();
     if (!price) return { ok: false as const, reason: 'PRICE_MISSING' };
     return { ok: true as const, estimateMicros: this.bound(wordingsUserMessage(input)) * price.upper_micros_per_unit };
@@ -194,232 +196,75 @@ export class WebCocreationWordingGen {
         max,
         held,
       ]);
-    ensure(this.inFlight.size < 2, 'COCREATION_WORDINGS_BUSY');
+    this.paid.assertCapacity();
     // 1. The local hold and the intent row are one transaction.
-    this.store.transaction(() => {
-      const current = authorize();
-      ensure(this.row(input.requestId) === undefined, 'COCREATION_WORDINGS_INVALID');
-      ensure(
+    this.paid.hold(
+      held,
+      () => {
+        const current = authorize();
+        ensure(this.row(input.requestId) === undefined, 'COCREATION_WORDINGS_INVALID');
+        return current;
+      },
+      (current) =>
         this.store.run(
-          `UPDATE web_provider_spending SET held_micros=held_micros+?
-          WHERE provider='deepseek' AND (limit_micros IS NULL OR held_micros+spent_micros+?<=limit_micros)
-          AND held_micros<=9007199254740991-spent_micros-?`,
+          `INSERT INTO web_cocreation_wording_calls(id,request_id,request_hash,character_id,model,price_id,max_units,held_micros,
+          budget_id,fingerprint,state,member_id,session_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,'intent',?,?,?)`,
+          id,
+          input.requestId,
+          requestHash,
+          input.characterId,
+          this.model.model,
+          price.id,
+          max,
           held,
-          held,
-          held,
-        ).changes === 1,
-        'WEB_PROVIDER_BUDGET_EXHAUSTED',
-      );
-      this.store.run(
-        `INSERT INTO web_cocreation_wording_calls(id,request_id,request_hash,character_id,model,price_id,max_units,held_micros,
-        budget_id,fingerprint,state,member_id,session_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,'intent',?,?,?)`,
-        id,
-        input.requestId,
-        requestHash,
-        input.characterId,
-        this.model.model,
-        price.id,
-        max,
-        held,
-        budgetId,
-        fingerprint,
-        current.memberId,
-        current.sessionId,
-        this.now(),
-      );
-    });
-    this.inFlight.add(id);
-    try {
-      // 2. Reserve in the shared budget BEFORE the provider is called.
-      try {
-        await this.budget.reserve(budgetId, 'deepseek', fingerprint, held);
-      } catch (error) {
-        if (error instanceof DomainError && error.code === 'WEB_SHARED_BUDGET_EXHAUSTED') {
-          this.release(id, held, error.code);
-          throw error;
-        }
-        this.markUnknown(id, causeCode(error));
-        throw new DomainError('COCREATION_WORDINGS_UNKNOWN');
-      }
-      // 3. The possible-send boundary.
-      try {
-        this.store.transaction(() => {
-          authorize();
-          ensure(
-            this.store.run("UPDATE web_cocreation_wording_calls SET state='sent' WHERE id=? AND state='intent'", id)
-              .changes === 1,
-            'COCREATION_WORDINGS_INVALID',
-          );
-        });
-      } catch (error) {
-        this.markUnknown(id, causeCode(error));
-        throw error;
-      }
-      // 4. The call. Any failure from here on is UNKNOWN: kept, never retried.
-      let result: Awaited<ReturnType<ClipDirectionModel['completePlain']>>;
-      try {
-        result = await this.model.completePlain(
+          budgetId,
+          fingerprint,
+          current.memberId,
+          current.sessionId,
+          this.now(),
+        ),
+    );
+    const { landed } = await this.paid.execute({
+      id,
+      budgetId,
+      fingerprint,
+      held,
+      maxUnits: max,
+      authorize,
+      send: (gate) =>
+        this.model.completePlain(
           { system: COCREATION_WORDINGS_PROMPT, user, maxTokens: WORDINGS_OUTPUT_TOKENS },
           new AbortController().signal,
-          () => {
-            authorize();
-            ensure(
-              this.store.get("SELECT 1 FROM web_cocreation_wording_calls WHERE id=? AND state='sent'", id) !==
-                undefined,
-              'COCREATION_WORDINGS_INVALID',
-            );
-          },
-        );
-      } catch (error) {
-        this.markUnknown(id, causeCode(error));
-        throw new DomainError('COCREATION_WORDINGS_UNKNOWN');
-      }
-      if (result.model !== this.model.model) {
-        this.markUnknown(id, 'WEB_PROVIDER_WIRE_MISMATCH');
-        throw new DomainError('COCREATION_WORDINGS_UNKNOWN');
-      }
-      const units = result.inputTokens + result.outputTokens;
-      if (!natural(units) || units > max) {
-        this.markUnknown(id, 'WEB_PROVIDER_USAGE_MISMATCH');
-        throw new DomainError('COCREATION_WORDINGS_UNKNOWN');
-      }
-      // 5. The bill is known: recorded once, whatever the text turns out to be; the drafts land in the same transaction.
-      const parsed = parseWordings(result.text);
-      const code = parsed ? null : 'COCREATION_WORDINGS_INVALID';
-      const added = this.confirm(id, code, units, result.receipt, parsed ? () => input.land(parsed) : null);
-      await this.settleShared(id).catch(() => undefined);
-      if (code) throw new DomainError(code);
-      return { added };
-    } finally {
-      this.inFlight.delete(id);
-    }
+          gate,
+        ),
+      bill: (answer) => ({
+        wire: answer.model === this.model.model,
+        units: answer.inputTokens + answer.outputTokens,
+        receipt: answer.receipt,
+      }),
+      // The bill is recorded whatever the text turns out to be; the drafts land in the same transaction.
+      judge: (answer): PaidVerdict<number> => {
+        const parsed = parseWordings(answer.text);
+        return {
+          code: parsed ? null : 'COCREATION_WORDINGS_INVALID',
+          land: () => (parsed ? input.land(parsed) : 0),
+          columns: (added) => ({ added: added ?? 0 }),
+        };
+      },
+    });
+    return { added: landed ?? 0 };
   }
   private replay(prior: Row, requestHash: string): { added: number } {
-    ensure(prior.request_hash === requestHash, 'IDEMPOTENCY_CONFLICT');
-    if (prior.state === 'known') {
-      if (prior.shared_settled === 0) void this.settleShared(prior.id).catch(() => undefined);
-      ensure(prior.outcome === 'succeeded', prior.error_code ?? 'COCREATION_WORDINGS_INVALID');
-      return { added: prior.added ?? 0 };
-    }
-    if (prior.state === 'released') throw new DomainError(prior.error_code ?? 'WEB_SHARED_BUDGET_EXHAUSTED');
-    if (this.inFlight.has(prior.id)) throw new DomainError('COCREATION_WORDINGS_BUSY');
-    this.markUnknown(prior.id, 'COCREATION_WORDINGS_RESTARTED');
-    throw new DomainError('COCREATION_WORDINGS_UNKNOWN');
-  }
-  private markUnknown(id: string, code: string) {
-    if (
-      this.store.run(
-        "UPDATE web_cocreation_wording_calls SET state='unknown',error_code=? WHERE id=? AND state IN ('intent','sent')",
-        code,
-        id,
-      ).changes === 1
-    )
-      console.log(JSON.stringify({ event: 'cocreation_wordings_unknown', code }));
-  }
-  private release(id: string, held: number, code: string) {
-    this.store.transaction(() => {
-      if (
-        this.store.run(
-          "UPDATE web_cocreation_wording_calls SET state='released',error_code=? WHERE id=? AND state='intent'",
-          code,
-          id,
-        ).changes === 1
-      )
-        ensure(
-          this.store.run(
-            "UPDATE web_provider_spending SET held_micros=held_micros-? WHERE provider='deepseek' AND held_micros>=?",
-            held,
-            held,
-          ).changes === 1,
-          'WEB_PROVIDER_BUDGET_CONFLICT',
-        );
+    return this.paid.replay(prior, requestHash, (row) => {
+      ensure(row.outcome === 'succeeded', row.error_code ?? 'COCREATION_WORDINGS_INVALID');
+      return { added: row.added ?? 0 };
     });
-  }
-  private confirm(id: string, errorCode: string | null, units: number, receipt: unknown, land: (() => number) | null) {
-    return this.store.transaction(() => {
-      const row = this.store.get<Row & { price_id: string }>(
-        'SELECT * FROM web_cocreation_wording_calls WHERE id=?',
-        id,
-      );
-      ensure(row && (row.state === 'sent' || row.state === 'unknown'), 'COCREATION_WORDINGS_BILL_UNCONFIRMED');
-      const price = this.store.get<{ upper_micros_per_unit: number }>(
-        'SELECT upper_micros_per_unit FROM web_provider_prices WHERE id=?',
-        row.price_id,
-      )!;
-      const charged = units * price.upper_micros_per_unit;
-      ensure(natural(charged) && charged <= row.held_micros, 'COCREATION_WORDINGS_BILL_UNCONFIRMED');
-      const added = land ? land() : 0;
-      this.store.run(
-        `UPDATE web_cocreation_wording_calls SET state='known',outcome=?,error_code=?,added=?,charged_micros=?,receipt_json=?,settled_at=?
-        WHERE id=?`,
-        errorCode ? 'failed' : 'succeeded',
-        errorCode,
-        added,
-        charged,
-        JSON.stringify(receipt),
-        this.now(),
-        id,
-      );
-      ensure(
-        this.store.run(
-          `UPDATE web_provider_spending SET held_micros=held_micros-?,spent_micros=spent_micros+?
-          WHERE provider='deepseek' AND held_micros>=?`,
-          row.held_micros,
-          charged,
-          row.held_micros,
-        ).changes === 1,
-        'WEB_PROVIDER_BUDGET_CONFLICT',
-      );
-      return added;
-    });
-  }
-  private async settleShared(id: string) {
-    if (this.settling.has(id)) return;
-    this.settling.add(id);
-    try {
-      const row = this.store.get<Row>('SELECT * FROM web_cocreation_wording_calls WHERE id=?', id);
-      if (!row || row.shared_settled === 1) return;
-      ensure(
-        row.state === 'known' && row.charged_micros !== null && row.receipt_json !== null,
-        'COCREATION_WORDINGS_BILL_UNCONFIRMED',
-      );
-      await this.budget.settle(row.budget_id, row.fingerprint, row.charged_micros, JSON.parse(row.receipt_json));
-      this.store.run("UPDATE web_cocreation_wording_calls SET shared_settled=1 WHERE id=? AND state='known'", id);
-    } finally {
-      this.settling.delete(id);
-    }
-  }
-  private installed() {
-    return !!this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_wording_calls'");
   }
   pending() {
-    if (!this.installed()) return false;
-    return !!this.store.get(
-      `SELECT 1 FROM web_cocreation_wording_calls WHERE (state='known' AND shared_settled=0) OR state IN ('intent','sent') LIMIT 1`,
-    );
+    return this.paid.pending();
   }
   /** After a restart: a call that may have been sent becomes unknown (never resent, hold kept); a known bill is settled. */
-  async recoverBills() {
-    if (!this.installed()) return 0;
-    let n = 0;
-    for (const row of this.store.all<{ id: string }>(
-      "SELECT id FROM web_cocreation_wording_calls WHERE state IN ('intent','sent') LIMIT 16",
-    ))
-      if (!this.inFlight.has(row.id)) {
-        this.markUnknown(row.id, 'COCREATION_WORDINGS_RESTARTED');
-        n++;
-      }
-    for (const row of this.store.all<{ id: string }>(
-      "SELECT id FROM web_cocreation_wording_calls WHERE state='known' AND shared_settled=0 LIMIT 16",
-    )) {
-      await this.settleShared(row.id);
-      n++;
-    }
-    return n;
+  recoverBills() {
+    return this.paid.recoverBills();
   }
-}
-
-function causeCode(error: unknown) {
-  const code = (error as { code?: unknown } | null)?.code ?? (error instanceof Error ? error.message : '');
-  return typeof code === 'string' && /^[A-Z][A-Z0-9_]{2,63}$/.test(code) ? code : 'COCREATION_WORDINGS_PROVIDER_FAILED';
 }

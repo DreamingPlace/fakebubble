@@ -19,8 +19,8 @@ the tools that stop it from growing that way again. It changes no application be
 | css-id-selectors | 686, raised to 791 | 686 | the admin audit (#143) predates the change-in-place rule; folded in cleanup P14 |
 | css-important | 42 | 46 | −4 from #143 |
 | runtime-step-engine-files | 0 | not in the audit | every runtime step guards its own exact names; a prefix match on `sqlite_master` counts here ([cleanup P8](cleanup-p8.md)) |
-| paid-reserve-sites | 9 | not in the audit | |
-| paid-spending-writes | 20 | not in the audit | |
+| paid-reserve-sites | 5, lowered from 9 | not in the audit | the four single-call ledgers (按反馈重录, admin speech, 整理, 生成) moved onto `apps/server/budget/web-paid-call.ts`, which is inside `apps/server/budget/` and so outside the metric |
+| paid-spending-writes | 8, lowered from 20 | not in the audit | the same move: each ledger's hold, release and settle writes are now the executor's |
 | worker-fixtures | 32 | 39 | [Shared fixture construction](cleanup-p18-fixtures.md) removed eight configuration entries and the raise to 40. The golden worker shares startup but keeps its own inspection routes. |
 | browser-scripts | 52, raised to 54 | 54 | three stale browser checks deleted (Part 67), `check-web-csp-watch-62-browser.ts` added; the raise to 54 is `check-web-points-history-browser.ts` from #138 (no journey covers that page yet) and `check-web-admin-audit-browser.ts` from #143 (folded into the admin journey suite in cleanup P15) |
 | part-tag-lines | 3793 | 3799 | +113 from Parts 62c, 66b and 67, then −119 from #140, #141, #142 and #143 (net −6) |

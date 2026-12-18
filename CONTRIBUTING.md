@@ -73,7 +73,8 @@ deploys.
 patterns from growing; it does not cap the size of the code, and a feature may add as much code as it needs.
 
 The metrics: CSS selectors defined by more than one rule, selectors with an id, `!important`; files that carry their own copy of the
-runtime-step engine; paid-call sites outside the budget's own files (`budget.reserve(`, `UPDATE web_provider_spending`);
+runtime-step engine; paid-call sites outside the budget's own files (`budget.reserve(`, `UPDATE web_provider_spending`; the ledgers that
+make one provider call per request go through `apps/server/budget/web-paid-call.ts`);
 `tests/web/fixtures/cloudflare-*-worker.ts` and `scripts/check-web-*browser.ts` files; lines tagged `Part <number>` in non-Markdown
 files; lines that excuse a line as an exception to a rule (metric `named-exception-lines`); test skips (`skip:`, `.skip(`, `todo:`, the SKIP map of
 `scripts/check-web-all.ts`).
@@ -93,8 +94,8 @@ Every one of these is enforced by a test. Do not edit, skip or delete the test t
 | Rule | Enforced by |
 | --- | --- |
 | The business object is the only writer of state. | `tests/web/unit/platform/store-boundary.test.ts` (modules outside the store never import the raw store) |
-| Budget is reserved before every provider call. A player's own key (BYOK text) is the documented exception: it runs on the caller's own meter and never on the shared budget. | `tests/web/unit/budget/web-provider-budget.test.ts`, `tests/web/unit/budget/web-budget-guard-66.test.ts`; BYOK: `tests/web/unit/byok/web-byok-text-64.test.ts`; paid-call sites: the ratchet |
-| A call whose result is UNKNOWN is never retried and its reservation is never released. | `tests/web/unit/budget/web-provider-budget.test.ts`, `tests/web/unit/byok/web-byok-text-64.test.ts`, `tests/web/integration/cloudflare/web-cloudflare-retention.integration.test.ts` (retention does not release unknown spend) |
+| Budget is reserved before every provider call. A player's own key (BYOK text) is the documented exception: it runs on the caller's own meter and never on the shared budget. | `tests/web/unit/budget/web-paid-call-transitions.test.ts` (the four single-call ledgers), `tests/web/unit/budget/web-provider-budget.test.ts`, `tests/web/unit/budget/web-budget-guard-66.test.ts`; BYOK: `tests/web/unit/byok/web-byok-text-64.test.ts`; paid-call sites: the ratchet |
+| A call whose result is UNKNOWN is never retried and its reservation is never released. | `tests/web/unit/budget/web-paid-call-transitions.test.ts`, `tests/web/unit/budget/web-provider-budget.test.ts`, `tests/web/unit/byok/web-byok-text-64.test.ts`, `tests/web/integration/cloudflare/web-cloudflare-retention.integration.test.ts` (retention does not release unknown spend) |
 | Every private read is scoped by identity, world and conversation. | `tests/web/unit/platform/store-boundary.test.ts`, `tests/web/unit/generation/web-input-snapshot.test.ts`, `tests/web/unit/audio/web-private-audio.test.ts` |
 | No ids, emails, nicknames, IP hashes or message content in logs or admin views. | logs: `tests/web/unit/security/log-fields.test.ts`; admin views: `tests/web/integration/admin/web-system-admin-22b.integration.test.ts` |
 | Deletion and retention are never bypassed. | `tests/web/integration/cloudflare/web-cloudflare-retention.integration.test.ts`, `tests/web/integration/retention/web-retention-guest-24h.integration.test.ts`, `tests/web/integration/conversation/web-conversation-deletion-31.integration.test.ts` |
