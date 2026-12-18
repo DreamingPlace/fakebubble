@@ -45,7 +45,7 @@ const identifierOk = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 
 /**
- * Part 39b: the wording pool of every character's themes. Plain storage rules; who may call it (session, CSRF, Origin, permission) and the
+ * The wording pool of every character's themes. Plain storage rules; who may call it (session, CSRF, Origin, permission) and the
  * audit line are the business object's. Nothing here calls a provider.
  */
 export class WordingPool {
@@ -174,7 +174,7 @@ export class WordingPool {
     });
   }
   /**
-   * Part 44: switch many wordings on or off in one go. ONLY the online status changes (the text is immutable here too). Idempotent: a
+   * Switch many wordings on or off in one go. ONLY the online status changes (the text is immutable here too). Idempotent: a
    * wording already in the asked state is `unchanged`, so repeating the request changes nothing and answers the same. An id that is not
    * a wording is `failed` (NOT_FOUND), never skipped quietly: every id asked for lands in exactly one of the three lists. One
    * transaction: a storage error undoes the whole request, so there is no silent half-success.

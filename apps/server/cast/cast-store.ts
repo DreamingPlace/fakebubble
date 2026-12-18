@@ -53,7 +53,7 @@ import {
 } from './cast-validation.ts';
 
 /**
- * Storage of the cast (Part 24a; tables from 129_cast.sql): the one draft row and the append-only publications. Nothing here
+ * Storage of the cast (tables from 129_cast.sql): the one draft row and the append-only publications. Nothing here
  * reads or writes a player table (chats, memory, relationships, scenes, points, stats): publishing and rolling back are cast-only.
  */
 type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>;
@@ -111,7 +111,7 @@ export function readDraft(store: ReadStore): CastDraft {
     'SELECT revision,doc_json,updated_at FROM web_cast_draft WHERE singleton=1',
   );
   ensure(row, 'CAST_UNAVAILABLE');
-  // Part 37c-1: a document over the row's own 300,000-character check lives in web_cast_docs (cast-doc-store.ts).
+  // A document over the row's own 300,000-character check lives in web_cast_docs (cast-doc-store.ts).
   const json = unpackCastDoc(store, row.doc_json);
   return {
     revision: row.revision,
@@ -229,11 +229,11 @@ function writeDraft(
   meta: WriteMeta = { kind: 'save' },
 ) {
   const json = canonicalCastJson(doc);
-  // Part 24b-8: the history is a digest-checked runtime step, not a migration; the first draft write on a database where it has not run
+  // The history is a digest-checked runtime step, not a migration; the first draft write on a database where it has not run
   // installs it (STOP WEB_CAST_HISTORY_SCHEMA_MISMATCH) before anything is written. A save, an import and a restore all end here.
   installCastHistory(store);
   const history = historyTable(store);
-  // Part 24b-8: the revision being replaced is kept first - written once, here, when the draft predates the history.
+  // The revision being replaced is kept first - written once, here, when the draft predates the history.
   if (history && !store.get('SELECT 1 FROM web_cast_draft_revisions WHERE revision=?', revision)) {
     const was = store.get<{ doc_json: string; updated_at: number }>(
       'SELECT doc_json,updated_at FROM web_cast_draft WHERE singleton=1',
@@ -448,7 +448,7 @@ export function replaceDraftWithImport(
 }
 
 /**
- * Part 24j: change the draft by a function of the current document (the profile import's merge), inside the caller's transaction.
+ * Change the draft by a function of the current document (the profile import's merge), inside the caller's transaction.
  * Compare-and-swap on the revision; the result is normalized and validated like any save. Returns null when the merge changed
  * nothing, so an import of the same files writes no revision.
  */
@@ -582,7 +582,7 @@ export function castForPreview(
 }
 
 /**
- * Part 37c-1 (多轮预演, 新+档案+梗): the items of the character's FULL view that any turn of a run may select from the cast draft:
+ * For 多轮预演 in 新+档案+梗, the items of the character's FULL view that any turn of a run may select from the cast draft:
  * the union of what each window of player messages (latest first) selects. A run keeps this pool, and each turn selects its own
  * context from it, so the run is frozen without carrying a whole cast of hundreds of stories.
  */
@@ -670,7 +670,7 @@ export interface CastImportPlan {
 /**
  * What importing this file would do to this draft, written nowhere. A schema-3 file names the draft it was exported from; when the
  * history still has that revision with that digest, the file is merged against it (cast-import-merge.ts). Otherwise - schema 1 or 2,
- * written by hand, pruned, a digest that does not match - it replaces the whole draft, as every import did before Part 24b-8.
+ * written by hand, pruned, a digest that does not match - it replaces the whole draft.
  */
 export function planCastImport(
   store: ReadStore,
@@ -827,7 +827,7 @@ export function previewCastImport(store: ReadStore, file: unknown, resolutions: 
 }
 
 /**
- * The cast file import (Part 24b-5, a three-way merge since Part 24b-8), all in the caller's one transaction: the revision is
+ * The cast file import (a three-way merge), all in the caller's one transaction: the revision is
  * compared first, the file is read against the draft (merged with the revision it was exported from, or replacing the draft when
  * that revision is not in the history), every conflict must have a resolution, the draft characters of every `new:` key are created
  * (by `create`, the 新建角色 route), and the draft is saved. Any refusal after the first character was created rolls all of it
@@ -880,7 +880,7 @@ export function importCastFile(
 }
 
 /**
- * 恢复到这一稿 (Part 24b-8): an older revision of the draft is copied into the draft as a NEW revision (compare-and-swap on the
+ * 恢复到这一稿: an older revision of the draft is copied into the draft as a NEW revision (compare-and-swap on the
  * current one; the history itself is never rewritten). It is checked like any save and it never publishes.
  */
 export function restoreDraftRevision(

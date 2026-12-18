@@ -76,7 +76,7 @@ export type RelationMatch =
   | { kind: 'new'; suggestedName: string };
 
 /**
- * Part 39: players' relation notes (two to eight characters) and everything the administrators do with them. Shared canon only: a
+ * Players' relation notes (two to eight characters) and everything the administrators do with them. Shared canon only: a
  * submission becomes a story of the cast DRAFT, never a player-private story, and the stars players give are opinions that are only
  * counted here, never written into the cast's ratings grid. Nothing here publishes; the administrator publishes the cast as before.
  */
@@ -122,7 +122,7 @@ export class WebCocreationRelations extends WebCocreation {
   enableTidy(tidy: WebCocreationTidy) {
     this.tidyService = tidy;
   }
-  /** Whether the Part 39 tables exist (a database without the prerequisites simply has no relation notes). */
+  /** Whether the relation tables exist (a database without them has no relation notes). */
   relationsAvailable() {
     return relationTablesExist(this.store);
   }
@@ -304,7 +304,7 @@ export class WebCocreationRelations extends WebCocreation {
   private relation(submissionId: string) {
     return this.store.get<RelationRow>('SELECT * FROM web_cocreation_relations WHERE submission_id=?', submissionId);
   }
-  /** The members of a submission in console order (a note from before Part 39 has the two characters on its row). */
+  /** The members of a submission in console order (a legacy note has the two characters on its submission row). */
   private membersOf(row: Pick<SubmissionRow, 'id' | 'character_id' | 'partner_id'>) {
     const stored = relationTablesExist(this.store)
       ? this.store
@@ -423,7 +423,7 @@ export class WebCocreationRelations extends WebCocreation {
       members,
       ratings,
       reason: rel?.reason ?? null,
-      /** Part 59: how the reason was handled (adopted / rejected / copied / handled), or null. */
+      /** How the reason was handled (adopted / rejected / copied / handled), or null. */
       reasonMark: this.markOf(row.id, 'reason'),
       text: rel?.edited_text ?? original,
       originalText: original,
@@ -460,7 +460,7 @@ export class WebCocreationRelations extends WebCocreation {
       return { id: row.id, excluded };
     });
   }
-  /** A note from before Part 39 has no relation row; the first mark an administrator sets creates it (same member set, no ratings). */
+  /** A legacy note may have no relation row; the first administrator mark creates it (same member set, no ratings). */
   private ensureRelationRow(row: SubmissionRow) {
     if (this.relation(row.id)) return;
     const members = this.membersOf(row);
@@ -535,7 +535,7 @@ export class WebCocreationRelations extends WebCocreation {
       requestId = input.requestId,
       groupName = input.groupName as string | null;
     const hash = sha(['adopt-relation', input.id, text, groupName]);
-    // Part 55: written at the cast draft's CURRENT revision, read inside this transaction: adopting many in a row, or several at
+    // Written at the cast draft's CURRENT revision, read inside this transaction: adopting many in a row, or several at
     // once, never meets a stale revision (the business object runs one request at a time and this is one transaction).
     return this.store.transaction(() => {
       ensure(relationTablesExist(this.store) && castTablesExist(this.store), 'COCREATION_UNAVAILABLE');
@@ -632,7 +632,7 @@ export class WebCocreationRelations extends WebCocreation {
   }
 
   /**
-   * Part 59: 采纳 of the REASON a player wrote for a two-character relation note, as the 关系注解 of that pair in the cast DRAFT
+   * 采纳 of the REASON a player wrote for a two-character relation note, as the 关系注解 of that pair in the cast DRAFT
    * (`doc.pairNotes`). It never touches the story (the group's story is adopted, or not, on its own) and the story's adoption never
    * touches this. Written at the draft's current revision in one transaction with its mark; idempotent per request id; an existing
    * note of the pair is kept and the reason is added under it. Never publishes. Needs cocreation.manage and cast.edit.
@@ -684,7 +684,7 @@ export class WebCocreationRelations extends WebCocreation {
   }
 
   /**
-   * Part 55: 采纳 for many answers at once (or one). Each item is its OWN transaction at the draft's CURRENT revision: the answer is
+   * 采纳 for many answers at once (or one). Each item is its OWN transaction at the draft's CURRENT revision: the answer is
    * merged into its destination (a character's draft; for a relation note the cast draft), marked adopted and the author paid, all
    * or nothing. The caller sends no revision, so a long list, or several requests at once, never conflicts. An answer that is
    * already adopted answers `duplicate` and pays nothing again. A failure is named per item (its code, and for a field both sides
@@ -870,7 +870,7 @@ export class WebCocreationRelations extends WebCocreation {
     return tidy.tidy(authorize, { submissionId: row.id, requestId: input.requestId as string, content });
   }
 
-  // ---- Part 39b: the wording pool ---------------------------------------------------------------------------------------
+  // ---- The wording pool ---------------------------------------------------------------------------------------
 
   /** Whether the pool exists (a database without the prerequisites has none: the sheet uses the plain defaults). */
   wordingsAvailable() {
@@ -930,7 +930,7 @@ export class WebCocreationRelations extends WebCocreation {
       return set;
     });
   }
-  /** Part 44: 上线 / 下线 for a selection of wordings (online status only). One CSRF-checked request; says which ones did not switch. */
+  /** 上线 / 下线 for a selection of wordings (online status only). One CSRF-checked request; says which ones did not switch. */
   wordingSetEnabled(auth: Auth, input: { ids: unknown; enabled: unknown }) {
     const actor = this.wordingActor(auth, 'cocreation.manage');
     return this.store.transaction(() => {

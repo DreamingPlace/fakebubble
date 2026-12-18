@@ -5,7 +5,7 @@ import { defaultSchedule } from '../../../packages/domain/defaults.ts';
 import { bubbleLimits } from '../../../packages/domain/bubbles.ts';
 
 /**
- * Part 26b: the built-in 审核对比集, about 30 SYNTHETIC cases (no player data, no real character). Each case is a frozen request
+ * The built-in 审核对比集, about 30 SYNTHETIC cases (no player data, no real character). Each case is a frozen request
  * for a fictional character plus the outcomes the code can check on the FINAL reply. One draft per case is written by the draft
  * model players use; both reviewers then review that same draft (web-review-compare-runner.ts).
  *

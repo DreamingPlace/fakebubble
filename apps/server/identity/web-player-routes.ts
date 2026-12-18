@@ -134,7 +134,7 @@ export async function routeWebPlayerAccounts(
     const body = object(req.body, ['model']);
     return { status: 200, body: accounts.setModel({ model: body.model, session: session(req) }) };
   }
-  // Part 63: the player's own API keys. The body of byok-save carries the key: it is passed to the business object and nowhere else.
+  // The player's own API keys. The body of byok-save carries the key: it is passed to the business object and nowhere else.
   if (action === 'byok-save') {
     const body = object(req.body, ['requestId', 'provider', 'key']);
     return {

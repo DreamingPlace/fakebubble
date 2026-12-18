@@ -55,7 +55,7 @@ export interface ByokPrincipal {
 }
 
 /**
- * Part 63: the business object's BYOK writer. The ONLY code that reads or writes the web_byok_* tables, and the only place a key
+ * The business object's BYOK writer. The ONLY code that reads or writes the web_byok_* tables, and the only place a key
  * is ever opened. A key is opened for ONE call, in memory, and handed to the generation call; it is never returned to a player,
  * logged, put in an error, an export, an admin answer, telemetry or a receipt.
  */

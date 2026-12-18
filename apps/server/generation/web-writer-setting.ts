@@ -4,14 +4,14 @@ import { existingNames, stepDigest, stepInstalled, verifyVersions } from '../pla
 import type { WriterChoice } from '../../../packages/contracts/web-writer.ts';
 
 /**
- * Part 37a: the owner's switch 「回复写法：旧写法 / 新写法」 (Part 37b: and 新+档案; Part 37c-1: and 新+档案+梗). ONE row, default 旧 (v7). NO numbered migration (expected-migrations is untouched):
+ * The owner's 「回复写法」 switch: 旧写法, 新写法, 新+档案 or 新+档案+梗. One row, default 旧 (v7). No numbered migration:
  * the table is installed idempotently at business-object start and checked against the digest of its statement. A mismatch stops the
  * start with WEB_WRITER_SCHEMA_MISMATCH. The row holds the choice, who set it and when: no content, no player data, no world id.
  * The request freezes the choice (`writer` in request_json), so a reply in flight finishes with the writer it started with.
  */
 /**
- * Version 1 (Part 37a): 旧 / 新. Kept byte for byte: its digest is the first row of the schema table, forever.
- * Version 2 (Part 37b): the same table with 'v8p' (新+档案) allowed. SQLite cannot change a CHECK in place, so the step rebuilds the
+ * Version 1: 旧 / 新. Kept byte for byte: its digest is the first row of the schema table, forever.
+ * Version 2: the same table with 'v8p' (新+档案) allowed. SQLite cannot change a CHECK in place, so the step rebuilds the
  * table (rename, create, copy, drop) in ONE transaction and appends row 2 to the schema table (which is rebuilt to allow it). Any
  * other state (a foreign table, a changed digest, a missing row) stops the start with WEB_WRITER_SCHEMA_MISMATCH. NOT a numbered
  * migration: expected-migrations is untouched.
@@ -21,7 +21,7 @@ const stepOne = `CREATE TABLE web_writer_setting(id INTEGER PRIMARY KEY CHECK(id
 const stepTwo = `CREATE TABLE web_writer_setting(id INTEGER PRIMARY KEY CHECK(id=1),writer TEXT NOT NULL CHECK(writer IN ('v7','v8','v8p')),
     changed_by TEXT NOT NULL,changed_at INTEGER NOT NULL) STRICT`;
 /**
- * Version 3 (Part 37c-1): the same table with 'v8m' (新+档案+梗) allowed, by the same rebuild. Steps 1 and 2 stay byte for byte.
+ * Version 3: the same table with 'v8m' (新+档案+梗) allowed, by the same rebuild. Steps 1 and 2 stay byte for byte.
  */
 const stepThree = `CREATE TABLE web_writer_setting(id INTEGER PRIMARY KEY CHECK(id=1),writer TEXT NOT NULL CHECK(writer IN ('v7','v8','v8p','v8m')),
     changed_by TEXT NOT NULL,changed_at INTEGER NOT NULL) STRICT`;
@@ -43,7 +43,7 @@ export function installWriterSetting(store: BusinessStore) {
     const found = () =>
       store.all<{ version: number; sha256: string }>('SELECT * FROM web_writer_schema ORDER BY version');
     const rows = found();
-    // An authority that ran step one (Part 37a) or steps one and two (Part 37b) only: take the steps it has not run.
+    // An authority that ran step one or steps one and two only: take the steps it has not run.
     if (
       rows.length >= 1 &&
       rows.length < STEPS.length &&

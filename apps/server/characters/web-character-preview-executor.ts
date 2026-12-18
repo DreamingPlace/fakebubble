@@ -3,7 +3,7 @@ import { DomainError } from '../../../packages/domain/errors.ts';
 
 /**
  * Driven by the owner's existing timer/DO alarm, never a second alarm owner.
- * Part 40: several claims may be in flight at once (the columns of a 多轮预演); how many is decided by the runner's own gates, so
+ * Several claims may be in flight at once (the columns of a 多轮预演); how many is decided by the runner's own gates, so
  * every claim is taken inside the capacity tickets and budget reservations of its call. A claim that finishes wakes the owner again.
  */
 export class WebCharacterPreviewExecutor {

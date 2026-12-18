@@ -7,7 +7,7 @@ import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { webFeedbackInstalled } from './web-feedback-schema.ts';
 
 /**
- * Part 36: 👍 / 👎 on a character's reply. The only writer of the feedback tables.
+ * 👍 / 👎 on a character's reply. The only writer of the feedback tables.
  *  - One rating per player per message. The player's desired state is sent (`up`, `down` with its target, or `none`), so tapping
  *    the same button again (`none`), switching (the other value) and a repeated request are all idempotent.
  *  - Only a reply of the character in the player's OWN conversation can be rated (a voice message or a text-fallback reply; never the

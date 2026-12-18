@@ -49,7 +49,7 @@ export type ReviewDetailLine = {
   status: TranscriptLine['status'];
   errorCode: string | null;
   reviewChanged: boolean;
-  /** Part 58: the hidden plan (read + aim); owner-only, null for an archived line, a player line or a reply without one. */
+  /** The hidden plan (read + aim); owner-only, null for an archived line, a player line or a reply without one. */
   plan: { read: string; aim: string } | null;
 };
 
@@ -221,7 +221,7 @@ export class WebChatReviewAdmin {
       page,
       pageSize: REVIEW_LIST_PAGE,
       total: shown.length,
-      // Part 39: the console's order (首页顺序), not the id order.
+      // The console's order (首页顺序), not the id order.
       characters: sortByConsoleOrder(consoleCharacterOrder(this.store, known), [...known]).map((id) => ({
         characterId: id,
         label: factsOf(id).label,

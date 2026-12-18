@@ -240,7 +240,7 @@ export class WebPaidCall<P extends string> {
     throw new DomainError(this.spec.codes.unknown);
   }
 
-  /** The table exists (a database that predates its step has none: nothing to recover, nothing pending). */
+  /** The table exists (without the runtime step there is nothing to recover or settle). */
   installed() {
     return !!this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", this.spec.table);
   }

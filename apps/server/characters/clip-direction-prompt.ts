@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { PROMPTS_CLIP } from '../generation/clip-prompts.generated.ts';
 
 /**
- * Part 30: the ONE system prompt of 按反馈重录 and its pin. The business object sends exactly this text and the generation Worker
+ * The ONE system prompt of 按反馈重录 and its pin. The business object sends exactly this text and the generation Worker
  * accepts nothing else on its plain-completion route (it checks the text AND the hash). Changing prompts/v7/clip-direction-task.md
  * changes the hash on purpose, in tests/web/unit/web-clip-takes-30.test.ts.
  */

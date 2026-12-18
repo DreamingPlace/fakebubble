@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * 玩家编号 (Part 22a, migration 125): a short random code per registered player - 8 characters of Crockford base32 (no I, L, O,
+ * 玩家编号 (migration 125): a short random code per registered player - 8 characters of Crockford base32 (no I, L, O,
  * U), unique, never sequential and never derived from an id, email or invite. It is what an administrator sees instead of a
  * player, and what the player can read out to us. Distinct from the chat-review code (web_review_codes). Assigned at signup;
  * migration 125 backfilled every existing registered player, and `ensurePlayerNumber` assigns any that is still missing.

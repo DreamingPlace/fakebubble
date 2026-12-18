@@ -3,7 +3,7 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 63: BYOK (a signed-up player brings their own API key). The tables are installed by an idempotent, digest-checked runtime
+ * BYOK (a signed-up player brings their own API key). The tables are installed by an idempotent, digest-checked runtime
  * step (like the share and turn tables). No numbered migration: `expected-migrations` stays as it was. STOP code on any drift:
  * WEB_BYOK_SCHEMA_MISMATCH. The fresh-install guard is the step's own table names, exactly: a table of another step
  * that starts with `web_byok_` is not this step's (tests/web/unit/web-byok-63.test.ts pins it both ways).

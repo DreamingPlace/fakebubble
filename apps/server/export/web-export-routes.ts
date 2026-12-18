@@ -5,7 +5,7 @@ import type { WebExportAdmin } from './web-export-admin.ts';
 const BASE = '/api/web/local/admin/export/';
 
 /**
- * Part 57: POST /api/web/local/admin/export/file (one file of an export) and /export/allowed (which exports this administrator may
+ * POST /api/web/local/admin/export/file (one file of an export) and /export/allowed (which exports this administrator may
  * see a button for). A path outside /export/ is not this router's: it returns null and the next router looks at it.
  */
 export function routeWebAdminExport(exporter: WebExportAdmin | null, req: WebInviteRequest): WebInviteResult | null {

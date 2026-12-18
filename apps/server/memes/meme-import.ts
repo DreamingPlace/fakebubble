@@ -11,7 +11,7 @@ import { memeProblem, memeText, queuedTerms, termStates } from './web-meme-libra
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 37c-1b: reading an upload. A CSV, a .xlsx or pasted rows (tab- or comma-separated) become rows of three columns - term, meaning,
+ * Reading an upload. A CSV, a .xlsx or pasted rows (tab- or comma-separated) become rows of three columns - term, meaning,
  * category (any other column is ignored; the header row names them, in English or Chinese). Every row is then CHECKED, and every row
  * comes back with its status or its problem: nothing is dropped without being shown. Nothing here writes; the caller queues the rows
  * that passed (source 上传). Nothing goes straight into the library.

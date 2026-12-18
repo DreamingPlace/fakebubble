@@ -68,7 +68,7 @@ export interface RehearsalActor {
 const REQUEST_ID = /^[A-Za-z0-9_.-]{8,64}$/;
 const natural = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n) >= 0;
 /** The clock every estimate is computed at, so a total is a function of the inputs alone. */
-/** Part 40: how many cells carry each code (a cell without a reply that has one). Codes only: never a message or an id. */
+/** How many cells carry each code (a cell without a reply that has one). Codes only: never a message or an id. */
 const errorCodes = (cells: readonly { errorCode: string | null }[]) => {
   const out: Record<string, number> = {};
   for (const cell of cells) if (cell.errorCode) out[cell.errorCode] = (out[cell.errorCode] ?? 0) + 1;
@@ -90,7 +90,7 @@ export interface RehearsalPlan {
   /** 0 when the run is on the live published version (frozen.liveVersion says which). */
   draftRevision: number;
   estimate: RehearsalEstimate;
-  /** Part 37a-3: the run judges the style of every column's replies. */
+  /** The run judges the style of every column's replies. */
   style: boolean;
 }
 
@@ -297,7 +297,7 @@ export class WebRehearsal {
     ensure(characterProfileHash(stored) === profileHash, 'DRAFT_CONFLICT');
     return upgradedProfile(stored);
   }
-  /** Part 31b: the live published version of the character, when it is the one the catalog serves now and still reads as `version`. */
+  /** The live published version of the character, when it is the one the catalog serves now and still reads as `version`. */
   private live(characterId: string, version: number) {
     const row = this.store.get<{ profile_json: string; content_hash: string }>(
       `SELECT v.profile_json,v.content_hash FROM web_character_versions v
@@ -316,7 +316,7 @@ export class WebRehearsal {
     return castForPreview(this.store, characterId, 'draft');
   }
   /**
-   * Part 51: her own names for this run: the cast DRAFT's aliases (what the owner is testing) merged with the profile settings of the
+   * Her own names for this run: the cast DRAFT's aliases (what the owner is testing) merged with the profile settings of the
    * version being rehearsed, the cast winning. Empty when there is no cast file.
    */
   private ownNamesOf(characterId: string, template: { name?: string; authorCanon?: unknown }) {
@@ -380,7 +380,7 @@ export class WebRehearsal {
     );
     ensure(isRehearsalModels(input.models), 'INVALID_REHEARSAL_MODELS');
     ensure(typeof input.withCast === 'boolean', 'INVALID_REQUEST');
-    // Part 37a-3: judging the style of the replies is a choice of the run (one more judge call per column, in the estimate).
+    // Judging the style of the replies is a choice of the run (one more judge call per column, in the estimate).
     ensure(input.style === undefined || typeof input.style === 'boolean', 'INVALID_REQUEST');
     const style = input.style === true;
     // 自然度新版 is a choice of the run, like style: the live switch is never read. It needs a 新+档案 or 新+档案+梗 column.
@@ -459,8 +459,8 @@ export class WebRehearsal {
         : {}),
       ...(models.some((key) => parseRehearsalColumn(key)?.writer === 'v8') && ownNames.length ? { ownNames } : {}),
       ...(cast ? { cast } : {}),
-      // Part 37c-1: what a 新+档案+梗 column needs of the dictionary and the cast, frozen with the run.
-      // Part 37c-1b: the effective library at the start of the run (the keys off, the owner's own entries, his edited meanings).
+      // What a 新+档案+梗 column needs of the dictionary and the cast, frozen with the run.
+      // The effective library at the start of the run (the keys off, the owner's own entries, his edited meanings).
       ...(memesColumn
         ? (({ off, own, meanings }) => ({ memeOff: off, memeOwn: own, memeMeanings: meanings }))(
             readMemeLibraryState(this.store),
@@ -517,17 +517,17 @@ export class WebRehearsal {
     const players = turns.map((t) => t.text ?? '你知道那件事吧');
     const first = rehearsalRequest(fixed, 'estimate', 'estimate', 1, players, []);
     const baseBytes = Buffer.byteLength(JSON.stringify(promptMessages(first)), 'utf8');
-    // Part 37a: a 新 column sends the v8 prompt (much shorter) and its second pass is the guard (a bigger prompt, a short answer).
+    // A 新 column sends the v8 prompt (much shorter) and its second pass is the guard (a bigger prompt, a short answer).
     const v8First = rehearsalRequest(fixed, 'estimate', 'deepseek-v8', 1, players, []);
-    // Part 37b: a 新+档案 column's draft prompt is the same plus the card and the picked examples (the first turn's pick).
+    // A 新+档案 column's draft prompt is the same plus the card and the picked examples (the first turn's pick).
     const v8ProfileFirst = models.some((key) => parseRehearsalColumn(key)?.profile)
       ? rehearsalRequest(fixed, 'estimate', 'deepseek-v8p', 1, players, [])
       : v8First;
-    // Part 37c-1: a 新+档案+梗 column adds the first turn's matched meanings and its selected cast context.
+    // A 新+档案+梗 column adds the first turn's matched meanings and its selected cast context.
     const v8MemesFirst = models.some((key) => parseRehearsalColumn(key)?.memes)
       ? rehearsalRequest(fixed, 'estimate', 'deepseek-v8m', 1, players, [])
       : v8ProfileFirst;
-    // Part 37a-3: the draft prompt carries the addendum of the model that writes it, so its size is per provider.
+    // The draft prompt carries the addendum of the model that writes it, so its size is per provider.
     const v8Draft = (provider: WriterDraftProviderId, profile = false, memes = false) =>
       Buffer.byteLength(
         JSON.stringify(writerDraftMessages(memes ? v8MemesFirst : profile ? v8ProfileFirst : v8First, provider)),
@@ -556,7 +556,7 @@ export class WebRehearsal {
         if (column.writer === 'v8') {
           total += listPriceMicros(ref.provider, ref.model, {
             inputTokens: Math.ceil((v8Draft(ref.provider, column.profile, column.memes) + growth) / 2),
-            // Part 58: the hidden plan (read + aim) is about 80 more output tokens.
+            // The hidden plan (read + aim) is about 80 more output tokens.
             outputTokens: 200 + thinking,
           });
           total += listPriceMicros('deepseek', reviewer, {
@@ -573,7 +573,7 @@ export class WebRehearsal {
     // Judge calls, on the house reviewer: one hint writer per item, one verdict per model and item.
     const hint = listPriceMicros('deepseek', reviewer, { inputTokens: 700, outputTokens: 200 });
     const verdict = listPriceMicros('deepseek', reviewer, { inputTokens: 1200 + REPLY_CHARS * 6, outputTokens: 120 });
-    // Part 37a-3: one style call per column when the run judges style; it reads every reply of the column.
+    // One style call per column when the run judges style; it reads every reply of the column.
     const styleCalls = judgeStyle ? models.length : 0;
     const style = listPriceMicros('deepseek', reviewer, {
       inputTokens: 700 + turns.length * (REPLY_CHARS + 40) * 2,
@@ -706,7 +706,7 @@ export class WebRehearsal {
       for (const item of plan.items) unit('hint', null, null, item.key);
       for (let t = 1; t <= plan.turns.length; t++) for (const model of plan.models) unit('cell', model, t, null);
       for (const model of plan.models) for (const item of plan.items) unit('judge', model, null, item.key);
-      // Part 37a-3: a run that asked for it also has each column's replies judged for style (the units are the record of that).
+      // A run that asked for it also has each column's replies judged for style (the units are the record of that).
       if (plan.style) for (const model of plan.models) unit('judge', model, null, REHEARSAL_STYLE_ITEM);
       this.audit(actor, 'rehearsal-queued', runId, now);
       return { runId, replayed: false };
@@ -759,7 +759,7 @@ export class WebRehearsal {
     };
   }
 
-  /** Part 37c-1: the dictionary's matches in a run, by code from its turns and what it froze (the same on every read). */
+  /** The dictionary's matches in a run, by code from its turns and what it froze (the same on every read). */
   private memeCounts(runId: string, players: readonly string[]) {
     const frozen = JSON.parse(
       this.store.get<{ frozen_json: string }>('SELECT frozen_json FROM web_rehearsal_runs WHERE id=?', runId)!
@@ -827,7 +827,7 @@ export class WebRehearsal {
           });
         }
       });
-      // Part 37a-3: the column's style verdict (one flag per reply, in the order of the replies counted above).
+      // The column's style verdict (one flag per reply, in the order of the replies counted above).
       const styleUnit = units.find(
         (u) => u.kind === 'judge' && u.model_key === key && u.item_key === REHEARSAL_STYLE_ITEM,
       );

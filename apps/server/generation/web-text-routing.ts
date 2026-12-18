@@ -12,9 +12,9 @@ import type { RehearsalModelId } from '../../../packages/contracts/web-rehearsal
 import { DomainError } from '../../../packages/domain/errors.ts';
 
 /**
- * Who drafts and who reviews one reply (Part 21b). DRAFT: the player's frozen choice, then DeepSeek, then Gemini. REVIEW
+ * Who drafts and who reviews one reply. DRAFT: the player's frozen choice, then DeepSeek, then Gemini. REVIEW
  * (safety and the memory topics / factOps) is always the house reviewer, then Gemini: memory is therefore written by one
- * consistent model whatever the player picks. Part 26b: the house reviewer is DeepSeek V4 Pro or V4.1 Flash, whichever the owner
+ * consistent model whatever the player picks. The house reviewer is DeepSeek V4 Pro or V4.1 Flash, whichever the owner
  * had switched on when the operation was ADMITTED (web_operation_review_models); a later switch never reaches it. A model is only ever tried after a definitely-not-billed failure
  * of the one before it.
  *
@@ -119,7 +119,7 @@ export function textRouteFor(
       return { draft: [ref], review: [ref] };
     }
   }
-  // Part 26b: the review model this operation was admitted with. Everything else about the route is unchanged.
+  // The review model this operation was admitted with. Everything else about the route is unchanged.
   const reviewModel = frozenReviewModel(store, operationId);
   const house: ModelRef = { provider: 'deepseek', model: reviewModel };
   if (!offeredModels(store))
@@ -130,7 +130,7 @@ export function textRouteFor(
     operationId,
   );
   if (!row || !isPlayerModelId(row.chosen))
-    // Part 53: an operation with no model row (a signup-bonus or trial_extra reply, a guest admitted without a model) is still
+    // An operation with no model row (a signup-bonus or trial_extra reply, a guest admitted without a model) is still
     // reviewed by the house reviewer frozen for it. Drafting stays DeepSeek as today; only the review model is routed, exactly
     // like the feature-off branch above. Returning undefined here would drop the frozen reviewer and fall back to
     // DEFAULT_TEXT_MODELS.review, so a switch would never reach those replies.
@@ -143,7 +143,7 @@ export function textRouteFor(
     // Everything abandoned or unavailable: fall back to DeepSeek rather than an empty chain (the call fails or succeeds on its own).
     return refs.length ? refs : [phase === 'review' ? house : REF[phase].deepseek];
   };
-  // The frozen model stays while the environment allows it (Part 21g); outside the ceiling it falls back to DeepSeek as before.
+  // The frozen model stays while the environment allows it; outside the ceiling it falls back to DeepSeek.
   const chosen: PlayerModelId = ceilingModels(store)?.includes(row.chosen) ? row.chosen : 'deepseek';
   return {
     draft: chain('draft', [chosen, 'deepseek', 'gemini'], chosen),

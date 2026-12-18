@@ -28,7 +28,7 @@ import {
 } from './cast-validation.ts';
 
 /**
- * The cast file (Part 24b-5), read the same way by the server (preview and import) and by scripts/cast-file.ts (Codex's local
+ * The cast file, read the same way by the server (preview and import) and by scripts/cast-file.ts (Codex's local
  * check): header, `new:<name>` characters, the optional `workbench` seed of a new character, then the ordinary cast rules of
  * cast-validation.ts. Nothing here writes anything; it only turns a file into a document, a summary and a list of problems.
  *
@@ -88,7 +88,7 @@ export interface PreparedCastFile {
   views: CastFileViewReport[];
   /** Nothing stops the import. */
   importable: boolean;
-  /** Part 24b-8: the draft this file says it was exported from (schema 3), null when it says nothing. */
+  /** The draft this file says it was exported from (schema 3), null when it says nothing. */
   base: CastFileBase | null;
 }
 
@@ -429,7 +429,7 @@ export function prepareCastFile(file: unknown, input: PrepareInput): PreparedCas
 /** Turns a stored draft into the file spelling: header first, every entry with its id. The workbench block is never exported. */
 export function exportCastFile(doc: CastDoc, base?: CastFileBase) {
   const { schema: _document, ...rest } = doc;
-  // Part 24b-8: file schema 3 names the draft it was exported from, so an import can merge against that revision.
+  // File schema 3 names the draft it was exported from, so an import can merge against that revision.
   return {
     format: CAST_FILE_FORMAT,
     version: CAST_FILE_VERSION,

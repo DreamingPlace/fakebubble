@@ -48,7 +48,7 @@ export type { AgeBucket, RetentionPhase } from './web-retention-diagnostics.ts';
 
 /**
  * What a failed purge step reports: a fixed step name and a safe code, never an id, an address or an error text.
- * Part 17g adds where it broke and what kind of failure it was - still only fixed labels, a class name, a message with its
+ * Where it broke and what kind of failure it was - only fixed labels, a class name, a message with its
  * values taken out, `file:line` and counts. `code` stays WEB_RETENTION_FAILED when the error is not a DomainError.
  */
 export type RetentionReport = {
@@ -60,7 +60,7 @@ export type RetentionReport = {
   /** The call that threw, and the fixed label of the statement group inside it. */
   phase?: RetentionPhase;
   sub?: string;
-  /** Part 24h: for WEB_RETENTION_UNEXPECTED_WORLD_DATA, the table name or fixed check label that failed (never an id). */
+  /** For WEB_RETENTION_UNEXPECTED_WORLD_DATA, the table name or fixed check label that failed (never an id). */
   table?: string;
   errorName?: string;
   messageShape?: string;
@@ -69,7 +69,7 @@ export type RetentionReport = {
   state?: string;
   /** Distinct principals that failed in this whole sweep, and how many were left alone because they are in backoff. */
   stuck?: number;
-  /** Part 66b: set on the report of a guest that was just held as 无法清除: how many are held now. */
+  /** Set on the report of a guest that was just held as 无法清除: how many are held now. */
   held?: number;
   backedOff?: number;
   oldestAgeBucket?: AgeBucket;
@@ -78,7 +78,7 @@ const safeCode = (error: unknown) =>
   error instanceof DomainError && /^[A-Z][A-Z0-9_]{2,63}$/.test(error.code) ? error.code : 'WEB_RETENTION_FAILED';
 
 /**
- * Part 17g. The only thing the retention remembers between sweeps: per principal the number of failures in a row and the
+ * The only thing the retention remembers between sweeps: per principal the number of failures in a row and the
  * time of the last attempt (the backoff), and when a purge last completed (the health line). It lives in the Durable
  * Object's key-value storage, not in SQL: web_guest_retention has no column for it and this Part adds no migration.
  */
@@ -86,20 +86,20 @@ export type RetentionLedger = {
   failures: Record<string, [number, number, RetentionFailureDetail?]>;
   lastSuccessAt: number | null;
   /**
-   * Part 66b, 无法清除: guests whose purge can NOT complete, with when they were held, the code version that held them and the last
+   * 无法清除: guests whose purge can NOT complete, with when they were held, the code version that held them and the last
    * failure. The alarm never retries them (they are out of every due time); a new code version retries each once (a deploy is
    * what can change the outcome), and so does the owner's 重试清除 on 系统状态. Counted in 系统状态 and alerted once.
    */
   held?: Record<string, [number, string, RetentionFailureDetail?]>;
   /**
-   * Part 66b: the code version of the last sweep. A failure recorded by an older version waits out no backoff under a new one: the
+   * The code version of the last sweep. A failure recorded by an older version waits out no backoff under a new one: the
    * new code may be the fix (production: a guest failing clearDatabase / web_turn_bubbles every 6 h is purged by the first sweep
-   * after the deploy, not up to 6 h later). Absent on a ledger written before Part 66b.
+   * after the deploy, not up to 6 h later). Absent if the ledger has no held-guest retry data.
    */
   version?: string;
 };
 /**
- * Part 22a2. Where the LAST failure of one principal broke, as the same fixed labels a report carries (never an id): kept per
+ * Where the LAST failure of one principal broke, as the same fixed labels a report carries (never an id): kept per
  * principal so the operator's inspect can say what is failing without a live tail.
  */
 export type RetentionFailureDetail = {
@@ -108,13 +108,13 @@ export type RetentionFailureDetail = {
   sub: string;
   errorName: string;
   messageShape: string;
-  /** Part 24h: the failing table name or check label of an unexpected-world-data refusal. Absent for every other failure. */
+  /** The failing table name or check label of an unexpected-world-data refusal. Absent for every other failure. */
   table?: string;
 };
 export type RetentionMemory = { load(): Promise<RetentionLedger>; save(ledger: RetentionLedger): Promise<void> };
 const emptyLedger = (): RetentionLedger => ({ failures: {}, lastSuccessAt: null });
 /**
- * Part 66b. A purge step that only reads and writes this database (markExpired, clearDatabase) and fails will fail again with the
+ * A purge step that only reads and writes this database (markExpired, clearDatabase) and fails will fail again with the
  * same data and the same code: the object is the only writer, so retrying it changes nothing. Such a guest is held at once. A step
  * that goes over the network (eraseAudio: the media bucket) can fail and then work: it keeps the 1 min / 5 min / 30 min backoff and is
  * held when the last of them failed as well.
@@ -160,7 +160,7 @@ export function durableRetentionMemory(storage: {
       return {
         failures,
         lastSuccessAt: Number.isSafeInteger(value?.lastSuccessAt) ? (value!.lastSuccessAt as number) : null,
-        // omitted when empty: a ledger with nothing held keeps the Part 66 shape
+        // omitted when empty so a ledger with no held guests stays compact
         ...(Object.keys(held).length ? { held } : {}),
         ...(typeof value?.version === 'string' && value.version.length <= 64 ? { version: value.version } : {}),
       };
@@ -200,7 +200,7 @@ const failureDetail = (value: unknown): RetentionFailureDetail | undefined => {
  */
 export type RetentionHealth = {
   failing: number;
-  /** Part 66b: guests held as 无法清除 (not retried by the alarm). */
+  /** Guests held as 无法清除 (not retried by the alarm). */
   held: number;
   oldestAgeBucket: AgeBucket | null;
   lastSuccessAt: number | null;
@@ -211,10 +211,10 @@ const HEALTH_LIST_LIMIT = 20;
 /** Candidates looked at per sweep when some of them are in backoff (so a stuck few cannot hide the rest). */
 const SCAN_PAGE = 64;
 const SCAN_PAGES = 8;
-/** Part 66: how long the guest due time read through the indexes is reused (see guestDue). */
+/** How long the guest due time read through the indexes is reused (see guestDue). */
 const GUEST_DUE_MEMO_MS = 5 * 60_000;
 /**
- * Part 66: guestPurgeDue's candidates as a UNION of index-driven parts (disjoint: purging / active without a login / with a login),
+ * guestPurgeDue's candidates as a UNION of index-driven parts (disjoint: purging / active without a login / with a login),
  * each carrying principal_id, world_id and expires_at for the caller's join and order. The bindings are guestPurgeDue's `args`.
  */
 function guestCandidatesSql(store: Pick<WebRuntimeStore, 'get'>, kept: string) {
@@ -227,7 +227,7 @@ function guestCandidatesSql(store: Pick<WebRuntimeStore, 'get'>, kept: string) {
     }`,
   ];
   if (playerLoginsExist(store))
-    // CROSS JOIN keeps SQLite's order: the logins by last_seen_at (an index), never every guest by state (Part 66, measured).
+    // CROSS JOIN keeps SQLite's order: walk the last_seen_at index instead of every guest by state.
     parts.push(`SELECT r.principal_id,r.world_id,r.expires_at FROM web_player_logins l
       CROSS JOIN web_guest_retention r
       WHERE r.principal_id=l.principal_id AND l.last_seen_at<=? AND r.state IN ('unstarted','active')`);
@@ -251,12 +251,12 @@ export class WebCloudRetention {
   lastError: string | null = null;
   /** GUEST_GRACE_ENABLED: a guest without a login is purged at expires_at + graceMs (0 = at expires_at, as before). */
   private readonly graceMs: number;
-  /** Part 17f: told (coarse code only) whenever a purge step fails, so it shows in the tail and counts for the owner alerts. */
+  /** Told (coarse code only) whenever a purge step fails, so it shows in the tail and counts for the owner alerts. */
   private readonly report: ((report: RetentionReport) => void) | undefined;
-  /** Part 17g: which call and which statement group is running, so a failure can say where it broke. */
+  /** Which call and which statement group is running, so a failure can say where it broke. */
   private phase: RetentionPhase = 'markExpired';
   private sub = 'start';
-  /** Part 17g: durable per-principal failure bookkeeping (backoff + health); in memory when none is given. */
+  /** Durable per-principal failure bookkeeping (backoff + health); in memory when none is given. */
   private readonly memory: RetentionMemory;
   private readonly stats: WebStats | undefined;
   constructor(
@@ -265,7 +265,7 @@ export class WebCloudRetention {
     graceMs = 0,
     report?: (report: RetentionReport) => void,
     memory: RetentionMemory = inMemoryRetention(),
-    /** Part 22c: closes the D1 / D7 cohorts and prunes the active markers once per UTC day, on the same alarm. */
+    /** Closes the D1 / D7 cohorts and prunes the active markers once per UTC day, on the same alarm. */
     stats?: WebStats,
   ) {
     this.report = report;
@@ -300,8 +300,7 @@ export class WebCloudRetention {
     return row;
   }
   /**
-   * Part 66: when the next guest is due, read through indexes instead of a join over EVERY principal (measured: three rows read per
-   * guest ever created, on every alarm, i.e. every 30 s). The answer is the same minimum as before, split by the CASE it computed:
+   * Find the next due guest through indexes rather than joining every principal. Take the minimum of:
    *   purging (any login)            -> now + 30 s     one index probe, every time (a purge must never wait for the memo);
    *   active without a login         -> expires + grace   walk web_guest_retention(state,expires_at) to the first guest without login;
    *   active / unstarted with a login -> last_seen + 180 d walk web_player_logins(last_seen_at) to the first such guest.
@@ -310,12 +309,11 @@ export class WebCloudRetention {
    */
   private guestDueMemo: { at: number; due: number | null; writes: number | undefined } | null = null;
   /**
-   * Part 66b: the guests held as 无法清除 (a copy of the ledger's `held`, refreshed whenever the ledger is read or written). They are
-   * left out of every due time below, so a guest that cannot be purged never makes the alarm run: before, its past due time (or its
-   * 'purging' row, due every 30 s) brought the alarm back for ever, throttled only by the backoff.
+   * The guests held as 无法清除 (a copy of the ledger's `held`, refreshed whenever the ledger is read or written).
+   * Exclude them from due times so an unpurgeable guest cannot keep rearming the alarm.
    */
   private heldIds = new Set<string>();
-  /** The code version this object runs (Part 66b: a held guest is retried once by a new version). */
+  /** The code version this object runs; a held guest is retried once by a new version. */
   private codeVersion = 'unversioned';
   useCodeVersion(version: string) {
     this.codeVersion = version;
@@ -371,7 +369,7 @@ export class WebCloudRetention {
     const memo = this.guestDueMemo.due;
     this.purging = !!purging;
     const due = purging ? (memo === null ? now + 30_000 : Math.min(now + 30_000, memo)) : memo;
-    // Part 66, the stuck source: a guest whose purge keeps failing is left alone by the sweep until its backoff ends, but its due
+    // The stuck source: a guest whose purge keeps failing is left alone by the sweep until its backoff ends, but its due
     // time stays in the past - and the alarm, which never waits less than 1 s, ran every second for ever (3 600 sweeps an hour,
     // each reading the candidates and finding only backed-off guests). When the last sweep found nothing but backed-off guests, the
     // guests are due at the earliest end of a backoff; anything new that the sweep could do clears it (see sweep).
@@ -379,14 +377,14 @@ export class WebCloudRetention {
   }
   /** Whether the last look saw a purge in progress (a sweep always resumes it; the 30 s is only the alarm's wake). */
   private purging = false;
-  /** Part 66: the earliest backoff end when the last sweep could try nobody (0 = no such wait). */
+  /** The earliest backoff end when the last sweep could try nobody (0 = no such wait). */
   private retryAfter = 0;
   nextDue() {
     const row = { due: this.guestDue(this.clock.now()) };
-    // Part 19: the anonymous review archive's rows expire on their own clock.
+    // The anonymous review archive's rows expire on their own clock.
     const archive = nextReviewArchiveExpiry(this.store);
     const due = row?.due == null ? archive : archive === null ? row.due : Math.min(row.due, archive);
-    // Part 22c: the statistics wake the alarm at the next UTC midnight while a cohort or a marker is waiting.
+    // The statistics wake the alarm at the next UTC midnight while a cohort or a marker is waiting.
     const stats = this.stats?.nextDue(this.clock.now()) ?? null;
     return due === null ? stats : stats === null ? due : Math.min(due, stats);
   }
@@ -476,13 +474,13 @@ export class WebCloudRetention {
   async sweep(limit = 8) {
     ensure(Number.isSafeInteger(limit) && limit > 0 && limit <= 16, 'WEB_RETENTION_SWEEP_INVALID');
     this.lastError = null;
-    // Part 22c: the daily statistics work (cohort close, marker pruning) never blocks or fails a purge.
+    // The daily statistics work (cohort close, marker pruning) never blocks or fails a purge.
     try {
       this.stats?.maintain(this.clock.now());
     } catch (error) {
       this.lastError ??= safeCode(error);
     }
-    // Part 66: the schema's table names are only needed to describe a failure; read them then, not on every sweep (939 rows).
+    // The schema's table names are only needed to describe a failure; read them then, not on every sweep (939 rows).
     let schema: ReadonlySet<string> | null = null;
     const names = () => (schema ??= this.schemaNames());
     // A broken ledger must never stop a purge: the worst case is that nothing is backed off.
@@ -514,7 +512,7 @@ export class WebCloudRetention {
           group.report.oldestAgeBucket = olderBucket(group.report.oldestAgeBucket, found.oldestAgeBucket);
       } else groups.set(key, { report: { event: 'web_retention_failed', step: 'sweep', ...found }, count: 1 });
     };
-    // Part 19: delete anonymous review archive rows past their 180 days (batched, idempotent; independent of the flag).
+    // Delete anonymous review archive rows past their 180 days (batched, idempotent; independent of the flag).
     // A failure here is reported on its own and never keeps the principals below from being purged.
     try {
       this.phase = 'archive';
@@ -536,14 +534,14 @@ export class WebCloudRetention {
         delete held[id];
         dirty = true;
       } else if (held[id] && held[id]![1] !== this.codeVersion) {
-        // Part 66b: a new code version may purge what the old one could not: each held guest is tried once more.
+        // A new code version may purge what the old one could not: each held guest is tried once more.
         delete held[id];
         delete ledger.failures[id];
         dirty = true;
       }
     }
     if (ledger.version !== this.codeVersion) {
-      // Part 66b: the first sweep of a new code version retries every failing guest now (see RetentionLedger.version); the count
+      // The first sweep of a new code version retries every failing guest now (see RetentionLedger.version); the count
       // is kept, so a database step that still fails is held at once, as before.
       for (const entry of Object.values(ledger.failures)) entry[1] = 0;
       ledger.version = this.codeVersion;
@@ -553,11 +551,11 @@ export class WebCloudRetention {
     const due = guestPurgeDue(this.store, now, this.graceMs);
     const rows: { principal_id: string }[] = [];
     let backedOff = 0;
-    // Part 66: nobody is due and nobody is waiting on a retry: no candidate query at all (the idle alarm's case).
+    // Nobody is due and nobody is waiting on a retry: no candidate query at all (the idle alarm's case).
     const guestDue = this.guestDue(now);
     const idle = !this.purging && (guestDue === null || guestDue > now) && Object.keys(ledger.failures).length === 0;
     for (let page = 0; !idle && page < SCAN_PAGES && rows.length < limit; page++) {
-      // Part 66: the same candidates as `due.sql`, but each part read through its own index (state, expires_at / last_seen_at)
+      // The same candidates as `due.sql`, but each part read through its own index (state, expires_at / last_seen_at)
       // and only then joined to its principal, instead of joining every principal ever created first.
       const found = this.store.all<{ principal_id: string }>(
         `SELECT x.principal_id FROM (${guestCandidatesSql(this.store, due.kept)}) x
@@ -594,7 +592,7 @@ export class WebCloudRetention {
         const detail = this.detail(error, names());
         const count = (previous?.[0] ?? 0) + 1;
         if (deterministic(this.phase) || count >= HOLD_AFTER_FAILURES) {
-          // Part 66b, 无法清除: never retried by the alarm (see RetentionLedger.held); ONE event names why, no id.
+          // 无法清除: never retried by the alarm (see RetentionLedger.held); ONE event names why, no id.
           held[principal_id] = [this.clock.now(), this.codeVersion, detail];
           delete ledger.failures[principal_id];
           heldNow++;
@@ -607,7 +605,7 @@ export class WebCloudRetention {
     this.remember(ledger);
     if (dirty) await this.memory.save(ledger).catch(() => {});
     if (rows.length) this.guestDueMemo = null;
-    // Part 66: nobody could be purged (each due guest is in backoff or failed again), and the scan saw every candidate: wait for
+    // Nobody could be purged (each due guest is in backoff or failed again), and the scan saw every candidate: wait for
     // the first backoff to end instead of a due time that is already past (see guestDue).
     this.retryAfter = 0;
     if (rows.length === failed && (failed > 0 || backedOff > 0) && rows.length < limit) {
@@ -651,7 +649,7 @@ export class WebCloudRetention {
       const bucket = this.describe(id).oldestAgeBucket;
       if (bucket) oldest = olderBucket(oldest, bucket);
       const entry = ledger.failures[id]!;
-      // (An entry written before Part 22a2 has no detail until its next failure.)
+      // An entry with no saved detail stays that way until its next failure.
       if (entry[2]) failures.push({ ...entry[2], count: entry[0] });
     }
     for (const entry of Object.values(ledger.held ?? {}))
@@ -666,7 +664,7 @@ export class WebCloudRetention {
     };
   }
   /**
-   * Part 66b, 重试清除 (the owner, on 系统状态): every guest held as 无法清除 is tried once more by the next sweep (which runs at once:
+   * 重试清除 (the owner, on 系统状态): every guest held as 无法清除 is tried once more by the next sweep (which runs at once:
    * the caller wakes the alarm). Returns how many were released. A guest that fails again is held again, with its new reason.
    */
   async retryHeld() {
@@ -747,13 +745,13 @@ export class WebCloudRetention {
           'WEB_RETENTION_NOT_EXPIRED',
         );
       }
-      // Part 19 (flag CHAT_REVIEW_ENABLED): the anonymous transcript copy is made HERE, in the transaction that starts the
+      // With CHAT_REVIEW_ENABLED, the anonymous transcript copy is made HERE, in the transaction that starts the
       // purge and before anything is cleared, so a crash can neither lose the copy nor leave content without one. A purge
       // resumed later finds state 'purging' above and returns before this line: it never archives twice.
       this.sub = 'review_archive';
       if (this.store.chatReview === true && chatReviewTablesExist(this.store))
         archivePlayerChats(this.store, principalId, row.world_id, now);
-      // Part 22c: the purge STARTS here (T1), once per principal - the 'purging' / 'purged' return above and this transaction see
+      // The purge STARTS here (T1), once per principal - the 'purging' / 'purged' return above and this transaction see
       // to that. Counted by why it started: the player's own deletion, 180 days without a visit (a login), or an ended trial.
       this.sub = 'stats';
       recordStat(
@@ -774,7 +772,7 @@ export class WebCloudRetention {
         now + 1,
         principalId,
       );
-      // Part 17f: the address is free from here on, whatever happens to the heavier clear that follows.
+      // The address is free from here on, whatever happens to the heavier clear that follows.
       this.sub = 'player_logins';
       releasePlayerLogin(this.store, principalId);
       this.sub = 'operations';
@@ -805,17 +803,15 @@ export class WebCloudRetention {
         });
         // An entitled operation of a guest has no trial slot to give back, whatever entitled it: a deletion on request, a free
         // allowance outside the counters (the signup bonus, trial replies 4-5), points, a key holder's free reply or the player's
-        // own key. Part 66b: before, only the first two were accepted here and an expired guest with any other entitled reply
-        // still reserved (a points or BYOK reply left open) failed WEB_RETENTION_SCOPE_UNSAFE on every sweep, for ever. Its
-        // budget hold is settled below like any other.
+        // own key. All of these admission paths keep entitled content live even when its guest trial has expired.
+        // Its budget hold is settled below like any other.
         if (operation.metering_type === 'entitled') {
           ensure(operation.ip_window_id === null, 'WEB_RETENTION_SCOPE_UNSAFE');
           continue;
         }
         ensure(operation.metering_type === 'trial' && operation.ip_window_id, 'WEB_RETENTION_SCOPE_UNSAFE');
-        // Part 66b: the trial reservation is given back where it is still counted. Before, a counter already at zero (a window
-        // or quota row that is gone, a counter that drifted) refused the purge with WEB_QUOTA_STATE_INVALID on every sweep: the
-        // guest's data stayed, for a counter that only exists to limit this guest's trial.
+        // Return the trial reservation only where it is still counted. A missing window or quota row, or a counter that is
+        // already at zero, must not prevent the guest's data from being purged.
         releaseTrialReservationTolerant(this.store, operation.ip_window_id, principalId);
       }
       this.sub = 'provider_attempts';
@@ -993,11 +989,11 @@ export class WebCloudRetention {
         );
       this.sub = 'broadcast';
       purgeBroadcastWorld(this.store, world);
-      // Part 45: the world's share links and their requests.
+      // The world's share links and their requests.
       purgeShareWorld(this.store, world);
-      // Part 63: the world's players' API keys (sealed values), their selection, voice counts and frozen BYOK replies.
+      // The world's players' API keys (sealed values), their selection, voice counts and frozen BYOK replies.
       purgeByokWorld(this.store, world);
-      // Part 36: the world's turn rows, ratings and their request rows.
+      // The world's turn rows, ratings and their request rows.
       purgeTurnsWorld(this.store, world);
       purgeFeedbackWorld(this.store, world);
       // The world's chat resets (which beat, when).
@@ -1013,7 +1009,7 @@ export class WebCloudRetention {
       this.sub = 'audit_cleared';
       this.store.run('DELETE FROM web_retention_purge_gate WHERE principal_id=?', principalId);
       auditWebLifecycleWorld(this.store, world, 'cleared', 'provider');
-      // Part 66b: no full PRAGMA foreign_key_check here any more. It read the WHOLE database once per purged guest (a cost that grew
+      // No full PRAGMA foreign_key_check here any more. It read the WHOLE database once per purged guest (a cost that grew
       // with every table), and any violation anywhere - in rows of other players - refused this guest's purge. SQLite enforces every
       // foreign key on each write of this transaction (`PRAGMA foreign_keys=1` is asserted at its start), so a delete that would
       // leave a dangling row fails right there; the full check runs once per deploy and on demand (web-cost66b-schema.ts).

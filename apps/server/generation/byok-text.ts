@@ -2,8 +2,8 @@ import { DomainError } from '../../../packages/domain/errors.ts';
 import type { ByokProviderId } from '../../../packages/contracts/text-route.ts';
 
 /**
- * Part 64: Claude (Anthropic Messages API) and GPT (OpenAI Responses API, OpenAI's current recommended text API) as BYOK-only text
- * providers. Nothing here knows a key at rest: the key arrives with each call (Part 63's sealed store supplies it; the owner's
+ * Claude (Anthropic Messages API) and GPT (OpenAI Responses API, OpenAI's current recommended text API) as BYOK-only text
+ * providers. Nothing here knows a key at rest: the key arrives with each call (the sealed BYOK store supplies it; the owner's
  * test key arrives from the generation Worker's env), goes into one header and nowhere else, and never into an error, a log, a
  * request hash or a stored row.
  *

@@ -4,7 +4,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 
 export type Provider = 'deepseek' | 'fish';
 /**
- * The shared (cross-instance) money authority knows two buckets: text and speech. Part 21b adds xAI and Gemini as text
+ * The shared (cross-instance) money authority knows two buckets: text and speech. xAI and Gemini count as text
  * providers WITHOUT a new grant ceremony: their spend books against the 'deepseek' (text) bucket, so one cap and one
  * unlimited/test policy cover all text providers together (never looser than before). The local per-provider ledger
  * (web_provider_spending) still tracks each real provider separately.
@@ -20,7 +20,7 @@ export interface WebAttemptBudget {
    * duplicated and never released.
    */
   /**
-   * With requeued=true (Part 43) the stage was re-queued after a restart that proved the call was never sent: a shared
+   * With requeued=true the stage was re-queued after a restart that proved the call was never sent: a shared
    * reservation left by the lost attempt is reused only if it still exists, is unsettled and matches this request exactly
    * (never duplicated, never released); an absent one is reserved as for a first attempt; anything else refuses before
    * any send.
@@ -42,7 +42,7 @@ export function budgetAttempt(store: BusinessStore, key: BudgetAttemptKey) {
   );
   const instance = store.get<{ instance_id: string }>('SELECT instance_id FROM web_instance WHERE singleton=1');
   ensure(row && instance, 'WEB_SHARED_INSTANCE_INVALID');
-  // A text stage retried on the next model (Part 21b) is a new attempt under the same key: its shared reservation gets a
+  // A text stage retried on the next model is a new attempt under the same key: its shared reservation gets a
   // generation suffix, so the abandoned (zero-settled) one is never reused. Generation 0 is the historical id.
   const generation =
     key.phase === 'speech' ||

@@ -30,7 +30,7 @@ import {
 } from './web-model-settings.ts';
 
 /**
- * Player model choice and points (Part 21b, flag PLAYER_MODEL_CHOICE_ENABLED, default off).
+ * Player model choice and points (flag PLAYER_MODEL_CHOICE_ENABLED, default off).
  *
  * Points are player fairness; the budget ledger is money safety. The two are independent: a charge here never touches a
  * reservation, and a refund here never releases one. The business object is the only writer of these tables.
@@ -42,8 +42,7 @@ import {
  *
  * Allowance POLICY (web_points_policy: one_off | daily_refill | unlimited) is separate from the BALANCE (web_points_balance);
  * every movement is an event with its `source` (bonus | grant | daily_refill | reset | spend | refund) and, for an
- * administrator's action, the acting admin id. Only one_off (the signup bonus) and unlimited are acted on in this Part;
- * daily_refill and the admin actions are the schema Part 22 builds on (no admin UI here).
+ * administrator's action, the acting admin id.
  *
  * Charging is at admission. Nothing here hooks the many places an operation can end: `reconcilePoints` runs whenever the
  * balance is read or charged and settles, once per operation (unique index), every operation of the principal that ended
@@ -60,7 +59,7 @@ export const modelChoiceTablesExist = (store: Pick<BusinessStore, 'get'>) =>
   tableExists(store, 'web_points_balance') && tableExists(store, 'web_operation_models');
 
 /**
- * The models offered at all right now, or null while the feature is off. Part 21g: PLAYER_TEXT_MODELS (and the provider key) is
+ * The models offered right now, or null while the feature is off. PLAYER_TEXT_MODELS (and the provider key) is
  * a ceiling and the owner's table decides the rest - a model that is outside the ceiling or switched off is not in this list.
  * DeepSeek stays the internal backup and house reviewer whatever this says (routing never asks the table about it).
  */
@@ -68,7 +67,7 @@ export function offeredModels(store: Pick<BusinessStore, 'get' | 'all'> & Flagge
   return modelChoiceTablesExist(store) ? offeredGlobally(store) : null;
 }
 /**
- * True for a principal with a points account: feature on and registered (Part 17h: the signup bonus held, or an email login
+ * True for a principal with a points account: the feature is on and the player is registered (holds the signup bonus or an email login
  * as a guest or as an invited player whose grant lapsed - see isRegistered). `now` is only needed to see an expired grant.
  */
 export const hasPoints = (store: Pick<BusinessStore, 'get' | 'all'> & Flagged, principalId: string, now?: number) =>
@@ -102,7 +101,7 @@ export function policyKind(
 }
 
 /**
- * Never charged: an 'unlimited' points policy (the schema 123 field) or an unlimited effective tier (Part 22a: an unlimited
+ * Never charged: an 'unlimited' points policy (the schema 123 field) or an unlimited effective tier (an unlimited
  * entitlement, a legacy invite, an account). Both read here so quote and charge cannot disagree.
  */
 export function isUnmetered(store: Reader & Flagged, principalId: string, now?: number) {
@@ -110,7 +109,7 @@ export function isUnmetered(store: Reader & Flagged, principalId: string, now?: 
 }
 
 /**
- * How many points may still be ADDED to this balance (Part 22a): a player on a daily_refill entitlement never goes above the
+ * How many points may still be ADDED to this balance: a player on a daily_refill entitlement never goes above the
  * entitlement's cap through a grant - the bonus, a refill or an administrator's gift add only up to it, and at or above it add
  * nothing. Points already held are never taken away, and refunds (the return of points that were spent) are not grants.
  * Everyone else: no cap.
@@ -174,7 +173,7 @@ export function setPlayerModel(store: Writer & Flagged, now: number, principalId
 }
 
 /**
- * Trial replies this principal has not used (Part 21f): a points account never takes the trial path, so each one is worth a
+ * Trial replies this principal has not used: a points account never takes the trial path, so each one is worth a
  * bonus reply in the opening balance. Counter replies (trial_used + trial_reserved) and the extra trial replies (derived
  * accounting, web_free_operations) are both subtracted from the trial allowance; floored at 0.
  */
@@ -194,14 +193,14 @@ export function ensureBalance(store: Writer & Flagged, now: number, principalId:
     principalId,
   );
   if (row) return row.balance;
-  // Part 17h: only a METERED principal gets a balance: one that holds the signup bonus or has a points policy. Touching any
+  // Only a METERED principal gets a balance: one that holds the signup bonus or has a points policy. Touching any
   // other principal (a plain trial guest, an unmetered invited player, one whose bonus is not decided yet) creates nothing.
   if (
     !hasSignupBonus(store, principalId) &&
     !store.get('SELECT 1 FROM web_points_policy WHERE principal_id=?', principalId)
   )
     return 0;
-  // Part 22a: the opening balance is a grant like any other - on a daily_refill entitlement it stops at the cap.
+  // The opening balance is a grant like any other - on a daily_refill entitlement it stops at the cap.
   const start = Math.min(
     Math.max(
       0,
@@ -274,7 +273,7 @@ export function grantPoints(
 }
 
 /**
- * The daily refill (Part 22a). On a player's FIRST visit of each UTC day, a daily_refill entitlement ADDS its daily amount N
+ * The daily refill. On a player's FIRST visit of each UTC day, a daily_refill entitlement ADDS its daily amount N
  * (not a top-up to N) as ONE 'daily_refill' points event, never taking the balance above the entitlement's cap. A day without
  * a visit pays nothing and a missed day is never paid later; the (player, day) row of web_entitlement_refills is the once-a-day
  * guard. Returns the points added. Called by every "visit": the page bootstrap / account read, the billing read, a message, and
@@ -377,7 +376,7 @@ export function reconcilePoints(store: Writer, now: number, principalId: string)
     principalId,
   );
   for (const row of rows) {
-    // The price table the operation was admitted under (Part 21g): a later price change never re-prices a refund.
+    // The price table the operation was admitted under: a later price change never re-prices a refund.
     const frozen = pricesAt(store, row.price_version) ?? currentPrices(store);
     if (row.status !== 'published') {
       refund(store, now, principalId, row.operation_id, 'no_reply', row.points_charged, row.price_version);
@@ -435,7 +434,7 @@ export function chargeAdmission(
   model: PlayerModelId,
 ): number {
   // An 'unlimited' policy is never charged (and has no spend event); the operation row still freezes the model.
-  // The price is read from the owner's table (Part 21g) and its version is stamped on the event and the operation.
+  // The price is read from the owner's table and its version is stamped on the event and the operation.
   const prices = currentPrices(store);
   const price = isUnmetered(store, principalId, now) ? 0 : prices.perReply[model] + prices.voice;
   if (price > 0)

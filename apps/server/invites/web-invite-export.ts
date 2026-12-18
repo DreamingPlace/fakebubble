@@ -2,7 +2,7 @@ import type { BatchCodeView } from './web-invite-tiers.ts';
 
 /** What a viewer who may not see a code reads in its place. Masking happens on the server; the browser never sees the code. */
 export const MASKED_CODE = '********';
-/** The text of a code created before Part 22a2: only its digest exists, so it can never be shown again. */
+/** A code with only a digest and no sealed text cannot be shown again. */
 export const LEGACY_CODE_TEXT = '旧邀请码无法再次查看';
 
 /** 状态 as the page and the CSV name it: 未使用 / 已兑换 / 已撤销 (an ended entitlement is a revoked code; an expired one was redeemed). */

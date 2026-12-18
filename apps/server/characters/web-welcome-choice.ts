@@ -5,7 +5,7 @@ import { webWelcomeLines } from './web-character-catalog.ts';
 import { webWelcomeLinesInstalled } from './web-welcome-schema.ts';
 
 /**
- * Part 24k-2: which of a character's welcome lines a player gets.
+ * Which of a character's welcome lines a player gets.
  *
  * One line per (world, character), chosen by weight the first time the player meets the character's welcome (the home card's
  * play pill or the chat, whichever comes first - both read the catalog, so the first catalog read is the meeting). The choice is
@@ -92,8 +92,8 @@ export function purgeWelcomeChoices(
 
 export type WelcomeClip = { mediaId: string; sha256: string; durationMs: number };
 /**
- * The clip of ONE line: the line table's row of the character's CURRENT approved bundle, or (a one-line profile, and every clip
- * made before Part 24k-2) the single welcome clip of that bundle whose text is the line's exact text. `kept` is for a line a
+ * The clip of one line: use the line row of the current approved bundle. For a one-line profile or a legacy
+ * bundle without line rows, use its single welcome clip if the text matches exactly. `kept` is for a line a
  * player keeps after a later version dropped it: its clip may be in any earlier bundle.
  */
 export function welcomeClipFor(

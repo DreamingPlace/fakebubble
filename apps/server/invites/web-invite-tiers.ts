@@ -11,10 +11,10 @@ import { ensurePlayerNumber } from '../admission/web-player-number.ts';
 import { inviteCodesCsv, MASKED_CODE } from './web-invite-export.ts';
 
 /**
- * Invite tiers (Part 22a): batches of codes that each grant an ENTITLEMENT, redeemed by a signed-in player, and the owner's
+ * Invite tiers: batches of codes that each grant an ENTITLEMENT, redeemed by a signed-in player, and the owner's
  * pages that create, list, edit and revoke them. Redeeming adds a row to web_entitlements; it never touches
- * web_principals.kind or web_guest_retention. Redemption reads only the code's digest (an HMAC). Since migration 127 (Part 22a2)
- * a new code is also stored SEALED (AES-256-GCM under a key derived from SEAL_KEY), so it can be shown again: to the owner (every
+ * web_principals.kind or web_guest_retention. Redemption reads only the code's digest (an HMAC).
+ * The code is also stored SEALED (AES-256-GCM under a key derived from SEAL_KEY), so it can be shown again: to the owner (every
  * code) and to the administrator who created the batch (that batch's codes); any other administrator who may open the page gets
  * ******** and the batch's counts. A code made before 127 has only its digest and is never shown again. The server decides who
  * sees what; the browser never receives a plain code it may not show. Every admin action is audit-logged (web_admin_audit: actor
@@ -51,7 +51,7 @@ export type BatchInput = {
   tier: BatchTierInput;
   durationDays: number | null;
   redeemBy: number | null;
-  /** Part 22d: a test batch (测试组). Set here, at creation, and never changed. Absent = not a test batch. */
+  /** A test batch (测试组). Set here, at creation, and never changed. Absent = not a test batch. */
   test?: boolean;
 };
 export type BatchView = {
@@ -62,7 +62,7 @@ export type BatchView = {
   cap: number | null;
   durationDays: number | null;
   redeemBy: number | null;
-  /** Part 22d: present (true) only on a test batch (测试组); absent otherwise. */
+  /** Present (true) only on a test batch (测试组); absent otherwise. */
   test?: true;
   createdAt: number;
   codes: number;

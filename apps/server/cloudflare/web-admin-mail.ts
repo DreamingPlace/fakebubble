@@ -36,7 +36,7 @@ export function cloudAdminMailer(
 }
 
 /**
- * Owner alerts (Part 17): the same send_email binding as the administrator mails, plain text to ALERT_EMAIL_TO. A
+ * Owner alerts: the same send_email binding as the administrator mails, plain text to ALERT_EMAIL_TO. A
  * timeout or error is thrown to the caller, which records it and never retries inside the same window.
  */
 export function cloudAlertMailer(binding: AdminEmailBinding, from: string, to: string) {

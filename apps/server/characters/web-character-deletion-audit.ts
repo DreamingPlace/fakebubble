@@ -45,7 +45,7 @@ export const conversationContent = [
 ];
 export const worldCharacterContent = ['relationship_daily_budgets', 'relationship_states'];
 /**
- * Part 24g: account-level ledgers that a character deletion neither reads nor writes. The player purge
+ * Account-level ledgers that a character deletion neither reads nor writes. The player purge
  * (identity/web-player-purge.ts) erases them and the lifecycle audit lists them as account-level; a character's
  * conversation is not their owner. Each is skipped by the audit ONLY while its columns are exactly the list below
  * (in table order, as PRAGMA table_info reports them). A table that gains or loses a column fails closed with
@@ -119,7 +119,7 @@ export function auditCharacterDeletionScope(
   store: BusinessStore,
   s: DeletionScope,
   cleared = false,
-  /** Part 31: the owner's deletion of ONE conversation (not of a character): other players' ideas for the character are not its business. */
+  /** The owner's deletion of ONE conversation (not of a character): other players' ideas for the character are not its business. */
   conversationOnly = false,
 ) {
   ensure(
@@ -154,7 +154,7 @@ export function auditCharacterDeletionScope(
     'world_characters',
     'web_character_deletion_scopes',
     'web_character_purge_gate',
-    // Part 31: the owner's conversation deletion: its gate (present only inside its transaction) and the audio-erase record (a pair of ids and times).
+    // The owner's conversation deletion: its gate (present only inside its transaction) and the audio-erase record (a pair of ids and times).
     'web_conversation_purge_gate',
     'web_conversation_deletions',
     'web_principals',
@@ -166,12 +166,12 @@ export function auditCharacterDeletionScope(
     'web_attempt_rejections',
     // how a reply ended: an operation id, a fixed code, a stage word, a provider name and times; no content
     'web_reply_ends',
-    // Part 22d: the frozen user type of an operation: an operation id and an enum, no content
+    // The frozen user type of an operation: an operation id and an enum, no content
     'web_operation_user_types',
-    // Part 26b: the review model frozen at admission (an operation id and an enum, no content)
+    // The review model frozen at admission (an operation id and an enum, no content)
     'web_operation_review_models',
   ]);
-  // Part 24k-2: the welcome line a player was given (world + character). It is the character's own to remove (the deletion deletes it
+  // The welcome line a player was given (world + character). It is the character's own to remove (the deletion deletes it
   // at once and again per scope), so it may exist BEFORE the purge and must be gone AFTER it: the generic world+character check below
   // then proves it.
   if (!cleared)
@@ -184,16 +184,16 @@ export function auditCharacterDeletionScope(
       'jobs',
       'web_local_events',
       'web_user_events',
-      // Part 42: the broadcast messages are purged with the conversation (purgeBroadcastConversation) and audited by the generic check.
+      // The broadcast messages are purged with the conversation (purgeBroadcastConversation) and audited by the generic check.
       'web_broadcast_messages',
-      // Part 45: the share links of the conversation and the character are purged with it (purgeShareConversation / purgeShareCharacter).
+      // The share links of the conversation and the character are purged with it (purgeShareConversation / purgeShareCharacter).
       'web_shares',
-      // Part 36: the turn rows and the ratings of the conversation and the character are purged with it.
+      // The turn rows and the ratings of the conversation and the character are purged with it.
       'web_turn_bubbles',
       'web_feedback',
       // 重新开始: the reset rows of the conversation and the character are purged with it.
       'web_chat_resets',
-      // Part 63 (Part 66b: was missing, so deleting a character or a conversation that held a BYOK reply refused): the key/model
+      // The key/model
       // frozen per BYOK reply goes with the conversation (purgeByokOperations); the generic check proves it gone after.
       'web_byok_operations',
     ])

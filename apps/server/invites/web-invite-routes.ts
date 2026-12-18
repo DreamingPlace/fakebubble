@@ -19,7 +19,7 @@ export type WebInviteResult = {
   issuedAdminCookie?: string;
   /** The transport expires the player cookie (log-out / abandoning a dead session). */
   clearPlayerCookie?: boolean;
-  /** Part 40: the route queued work for the executor (a 预演, a 审核对比, a 多轮预演, a deletion); the transport wakes it. */
+  /** The route queued work for the executor (a 预演, a 审核对比, a 多轮预演, a deletion); the transport wakes it. */
   queuesWork?: boolean;
 };
 function object(value: unknown, keys: string[]) {
@@ -80,7 +80,7 @@ export function routeWebInvite(
     const auth = admin(req),
       action = req.path.slice(batchBase.length);
     if (action === 'batch-create') {
-      // Part 22d: `test` (测试组) is optional; the 22a body without it stays valid.
+      // `test` (测试组) is optional; requests without it stay valid.
       const keys = ['requestId', 'name', 'count', 'tier', 'durationDays', 'redeemBy'];
       const body = object(
         req.body,

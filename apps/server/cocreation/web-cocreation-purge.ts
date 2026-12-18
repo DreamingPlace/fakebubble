@@ -2,12 +2,12 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 export const cocreationTablesExist = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_submissions'");
 
-/** Part 39's relation tables exist (a runtime step, not a migration). */
+/** The relation tables exist (installed by a runtime step, not a migration). */
 const relationsExist = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_relation_schema'");
 
 /**
- * Part 39: a purged submission takes its members, ratings and relation row with it (so a purged player's ratings leave the statistics),
+ * A purged submission takes its members, ratings and relation row with it (so a purged player's ratings leave the statistics),
  * and the text of its 整理 result goes; the 整理 ledger row itself stays (money is never forgotten) and holds no player content.
  */
 function purgeRelations(store: Pick<BusinessStore, 'run' | 'get'>, condition: string, args: string[]) {
@@ -18,11 +18,11 @@ function purgeRelations(store: Pick<BusinessStore, 'run' | 'get'>, condition: st
     store.run(`DELETE FROM ${table} WHERE submission_id IN (${ids})`, ...args);
 }
 
-/** Part 39b's wording tables exist (a runtime step, not a migration). */
+/** The wording tables exist (installed by a runtime step, not a migration). */
 const wordingsExist = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_wording_schema'");
 
-/** Part 65's table of world background suggestions exists (a runtime step, not a migration). */
+/** The world background suggestions table exists (installed by a runtime step, not a migration). */
 const worldbgExists = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_worldbg_schema'");
 
@@ -42,7 +42,7 @@ export function purgeCocreation(
   const where: string[] = [],
     args: string[] = [];
   if (scope.characterId !== undefined) {
-    // Part 24c: a pair story is about both of its characters, so it goes with either of them.
+    // A pair story is about both of its characters, so it goes with either of them.
     if (pairsExist(store)) {
       where.push(
         relationsExist(store)
@@ -61,18 +61,18 @@ export function purgeCocreation(
     args.push(scope.principalId);
   }
   if (where.length === 0) throw new Error('COCREATION_PURGE_SCOPE_REQUIRED');
-  // Part 65: a world background suggestion is about no character; it goes with its player (never with a deleted character).
+  // A world background suggestion is about no character; it goes with its player (never with a deleted character).
   if (scope.principalId !== undefined && scope.characterId === undefined && worldbgExists(store))
     store.run('DELETE FROM web_cocreation_worldbg_items WHERE principal_id=?', scope.principalId);
   const condition = where.join(' AND ');
   purgeRelations(store, condition, args);
-  // Part 59: the per-item marks go with their submission.
+  // The per-item marks go with their submission.
   if (store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_marks_schema'"))
     store.run(
       `DELETE FROM web_cocreation_item_marks WHERE submission_id IN (SELECT id FROM web_cocreation_submissions WHERE ${condition})`,
       ...args,
     );
-  // Part 39b: the wording a player was shown goes with the answer; a deleted character's pool goes with it (the generation ledger holds no text).
+  // The wording a player was shown goes with the answer; a deleted character's pool goes with it (the generation ledger holds no text).
   if (wordingsExist(store)) {
     store.run(
       `DELETE FROM web_cocreation_answer_wordings WHERE submission_id IN (SELECT id FROM web_cocreation_submissions WHERE ${condition})`,

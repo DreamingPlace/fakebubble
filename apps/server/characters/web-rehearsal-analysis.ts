@@ -1,7 +1,7 @@
 import type { RehearsalCounts, RehearsalPhrases } from '../../../packages/contracts/web-rehearsal.ts';
 
 /**
- * Part 35: the counts of a 多轮预演, computed by code from the stored replies. Nothing here calls a model: the meaning-level
+ * The counts of a 多轮预演, computed by code from the stored replies. Nothing here calls a model: the meaning-level
  * judgments (does the reply recognise a meme) are the judge's and live in web-rehearsal.ts.
  *
  * The two phrase lists are the administrator's to edit (多轮预演 → 词表); these are what an untouched install starts with.
@@ -42,7 +42,7 @@ const TRAIL = /[\s。.…~～!！,，、☆★♥❤😊😂🙂🥺😭😅🤣
 const PUNCT = /[\s\p{P}\p{S}]/gu;
 
 /**
- * Part 58: a dismissive filler opens a bubble: 行 / 行吧 / 行啊 / 行行行 / 行了行了 / 好吧好吧 / 随你(吧) / 得了, followed by a break (a
+ * A dismissive filler opens a bubble: 行 / 行吧 / 行啊 / 行行行 / 行了行了 / 好吧好吧 / 随你(吧) / 得了, followed by a break (a
  * punctuation mark, the end, a space), not by another character of a word (行李, 行不行, 行动 are not fillers). Plain 行 inside a
  * normal sentence is never counted.
  */
@@ -53,7 +53,7 @@ export interface AnalysedReply {
   /** The player's message of the turn. */
   player: string;
   bubbles: string[];
-  /** Part 58: the closed-list purposes of a 新 reply's hidden plan ([] for 旧 or no plan). */
+  /** The closed-list purposes of a 新 reply's hidden plan ([] for 旧 or no plan). */
   aims?: readonly string[];
   /** The reply covers the turn's message and defers nothing. null: a v8 reply (the writer does not track it). */
   answered: boolean | null;

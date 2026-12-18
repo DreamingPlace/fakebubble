@@ -4,29 +4,27 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import type { SystemIntegrity } from '../../../packages/contracts/web-system.ts';
 
 /**
- * Part 66b: what a business start may read, one digest-checked RUNTIME COST66B_SCHEMA (no numbered migration: expected-migrations stays
- * byte-identical, last step 131). Installed at business-object start next to Part 66's step; an older Worker ignores every object
+ * Digest-checked runtime step to bound business-object start-up and purge reads. No numbered migration.
+ * Installed at business-object start after the settlement-mark step; an older Worker ignores every object
  * below (a trigger that fills a queue nobody reads changes no answer), so a rollback stays safe.
  *
  *   - `web_cost66b_pending`: the provider calls whose bill is known locally and NOT yet confirmed settled in the budget Worker, one
  *     row per call (`ref` = operation:phase:ordinal; the column is deliberately not named operation_id, so the purge's audit of
  *     operation rows does not count it as reply content). Filled by the two triggers below in the same statement that makes a call
- *     known, emptied when the budget Worker accepted the settlement (WebCloudBudgetClient). Before, every start walked EVERY known
- *     call ever made (Part 66 cut the RPCs, not the walk): now a start reads this queue, ~0 rows when nothing is pending.
+ *     known, emptied when the budget Worker accepts the settlement (WebCloudBudgetClient). At start-up this queue avoids
+ *     a walk of every known call.
  *   - `web_cost66b_known_insert` / `web_cost66b_known_update`: the two triggers (a row written known, a row becoming known).
  *   - `web_cost66b_fk_checks`: the result of the FULL foreign-key check, per code version: once per deploy (the first start of a new
- *     version) and on demand from 系统状态. Before, every start of the object ran it over the whole database (~37 k rows read at
- *     production size, on each start); SQLite enforces every foreign key on each write (`PRAGMA foreign_keys=1` is still asserted at
- *     every start), so the full check only guards against what a write cannot cause. Counts and table names only, never a row.
+ *     version) and on demand from 系统状态. SQLite enforces foreign keys on every write (`PRAGMA foreign_keys=1` is
+ *     asserted at every start), so the full check guards against faults not introduced by normal writes. Counts and table names only, never a row.
  *
  * The step's MARKER is `web_cost66b_schema` (version 1 + the sha256 of the statements). STOP code: WEB_COST66B_SCHEMA_MISMATCH - one of
  * the step's own names exists without the marker, the marker holds another digest, or a stored statement is not the one below.
  *   - `web_cost66b_operations_world` / `web_cost66b_local_events_world` / `web_cost66b_local_events_operation`: a guest's purge looks
  *     up the guest's replies and events by world and by reply (the lifecycle audit, the cleaners; the only operation_id index of
- *     web_local_events is partial, kind='operation'). Without these, every purge read EVERY reply and event ever kept, several times over
- *     (measured: ~2.6 M rows per purged guest at 100k replies); with them, the rows of that one guest.
+ *     web_local_events is partial, kind='operation'). These indexes keep a purge scoped to the affected guest's rows.
  *
- * Name guard: exactly the step's own eight names, never a pattern (the #115 lesson, tests/web/unit/web-runtime-step-names.test.ts).
+ * Name guard: exactly the step's own eight names, never a pattern (tests/web/unit/web-runtime-step-names.test.ts).
  */
 const PENDING = 'web_cost66b_pending';
 const FK = 'web_cost66b_fk_checks';
@@ -59,8 +57,7 @@ export const cost66bInstalled = (store: Pick<BusinessStore, 'get'>) =>
 
 /**
  * Installs the step when it has not run (on a database that has web_provider_attempts) and checks it either way. Idempotent. The
- * install queues every known call that Part 66's settled marks do not cover yet (`settled(id)`), once: the first start after it
- * settles those, as the start before it would have.
+ * install queues every known call not already covered by a settlement mark (`settled(id)`), once, for start-up to settle.
  */
 export function installCost66b(
   store: Store,

@@ -13,7 +13,7 @@ import { defineStep, applyStep, runStatements } from '../platform/runtime-step-s
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 26b: the review model (审核模型) switch. Stored as a setting the business object alone writes; NO numbered migration:
+ * The review model (审核模型) switch. Stored as a setting the business object alone writes; NO numbered migration:
  * the four small tables are installed by `installReviewModelSchema` (idempotent, digest-checked, like the preview queue), at
  * business-object start, and every reader below tolerates their absence (= the default, V4 Pro).
  *

@@ -19,12 +19,12 @@ import type { WebTurns } from '../turns/web-turns.ts';
 export function webProviderNextDue(store: WebRuntimeStore, now: number, ownsCoordinator = false): number | null {
   return webProviderNextDueSource(store, now, ownsCoordinator)?.at ?? null;
 }
-/** The same, with the name of the clause that set it (Part 66: the alarm names its source when it backs off; never an id). */
+/** The same, with the fixed label of the alarm's backoff source (never an id). */
 export function webProviderNextDueSource(
   store: WebRuntimeStore,
   now: number,
   ownsCoordinator = false,
-  /** Part 66: when an operation whose end was refused may be tried again (WebProviderExecutor.retryAt). */
+  /** When an operation whose end was refused may be tried again (WebProviderExecutor.retryAt). */
   retryAt: (operationId: string) => number = () => 0,
 ): AlarmDue | null {
   const operations = store.all<{
@@ -53,7 +53,7 @@ export function webProviderNextDueSource(
     'SELECT coordinator_expires_at FROM web_scheduler_state WHERE singleton=1',
   )!.coordinator_expires_at;
   /**
-   * Part 66b: nothing polls while a reply is in flight. Since Part 54 every stage runs as an awaited call, and when it settles the
+   * Nothing polls for replies in flight. Each stage runs as an awaited call, and when it settles the
    * executor wakes the alarm (activity.settled): the next stage is claimed then. So a ready stage is due NOW only while its stage
    * has a free slot (the pass will claim it); while every slot is taken it waits for a running stage to finish - that stage's
    * settle wakes the alarm - with the coordinator heartbeat as the watchdog. Measured before: one voice reply = 4 alarm runs
@@ -135,7 +135,7 @@ export class WebCloudExecutor {
   readonly executor: WebProviderExecutor;
   private readonly previews: WebCharacterPreviewExecutor | undefined;
   private readonly alarmQueue: CloudQueueAlarm;
-  /** Part 66: every source of the next wake with its due time (fixed names, no id): operators and tests. */
+  /** Every source of the next wake with its due time (fixed names, no id): operators and tests. */
   readonly dueSources: () => { source: string; at: number | null }[];
   constructor(
     ctx: { storage: AlarmStorage; waitUntil(task: Promise<void>): void },
@@ -145,13 +145,13 @@ export class WebCloudExecutor {
     /** Retention and owner alerts (a bare number is named `maintenance`). */
     maintenanceDue?: () => number | AlarmDue | null,
     previews?: WebCharacterPreviewRunner,
-    /** Part 42: 广播 is started and delivered by this alarm (its own batches), with no other request. */
+    /** 广播 is started and delivered by this alarm (its own batches), with no other request. */
     broadcast?: WebBroadcast,
-    /** Part 54: runs each stage in its own request context (see WebProviderExecutor.dispatch). */
+    /** Runs each stage in its own request context (see WebProviderExecutor.dispatch). */
     dispatch?: (launchId: string) => Promise<unknown>,
-    /** Part 36: a batch of bubbles is closed (and its reply started) by this alarm once the player has been quiet for 4 s. */
+    /** A batch of bubbles is closed (and its reply started) by this alarm once the player has been quiet for 4 s. */
     turns?: WebTurns,
-    /** Part 66b: the alarm's events (the no-progress guard's, which the business object turns into an owner alert). */
+    /** The alarm's events (the no-progress guard's, which the business object turns into an owner alert). */
     report?: (event: Record<string, unknown>) => void,
   ) {
     this.executor = new WebProviderExecutor(
@@ -188,7 +188,7 @@ export class WebCloudExecutor {
             }),
           );
         }
-        // Part 36: close the batches whose quiet period is over before the pass that starts queued replies.
+        // Close the batches whose quiet period is over before the pass that starts queued replies.
         try {
           turns?.pass();
         } catch (error) {
@@ -233,7 +233,7 @@ export class WebCloudExecutor {
       ];
     };
   }
-  /** Part 66: the alarm's last decision (when, which source, how many pumps in a row made no progress). */
+  /** The alarm's last decision (when, which source, how many pumps in a row made no progress). */
   get alarmState() {
     return this.alarmQueue.last;
   }

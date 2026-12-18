@@ -95,7 +95,7 @@ export class WebCocreation {
   protected readonly admin: WebAccountAdmin;
   private readonly key: Buffer;
   protected readonly id: () => string;
-  /** Part 55: where an adopted answer is written into a character's draft (set by the application; none in a bare test). */
+  /** Where an adopted answer is written into a character's draft (set by the application; none in a bare test). */
   protected characterDrafts: Pick<WebCharacterAdmin, 'adoptIntoDraft'> | null = null;
   enableCharacterDrafts(admin: Pick<WebCharacterAdmin, 'adoptIntoDraft'>) {
     this.characterDrafts = admin;
@@ -144,7 +144,7 @@ export class WebCocreation {
         .digest('hex');
     return this.store.transaction(() => {
       ensure(cocreationTablesExist(this.store), 'COCREATION_UNAVAILABLE');
-      // Part 21f: any principal with a valid session may submit (guest, signed-up, account, invite). Guest sessions are
+      // Any principal with a valid session may submit (guest, signed-up, account, invite). Guest sessions are
       // Turnstile-verified when they are created, exactly as for chat.
       const principal = this.identity.authorizeWrite(token, csrf, origin);
       ensure(
@@ -168,7 +168,7 @@ export class WebCocreation {
       const dayStart = Math.floor(now / COCREATION_LIMITS.dayMs) * COCREATION_LIMITS.dayMs;
       const untilTomorrow = Math.max(1, dayStart + COCREATION_LIMITS.dayMs - now);
       const answeredToday = this.cardsAnsweredToday(principal.principalId, characterId, dayStart);
-      // Part 47: the six parts of 「一天」 are ONE card for this rule: any part answered today closes the card for the day.
+      // The six parts of 「一天」 are ONE card for this rule: any part answered today closes the card for the day.
       const dayDone = [...answeredToday].some((id) => dayPartOf(id) !== null);
       if (answers.some((answer) => answeredToday.has(answer.cardId) || (dayDone && dayPartOf(answer.cardId) !== null)))
         throw new RetryAfterError('COCREATION_DAILY_LIMIT', untilTomorrow);
@@ -201,7 +201,7 @@ export class WebCocreation {
           card.kind,
           JSON.stringify(value),
         );
-        // Part 39b: a theme answer records the exact wording that was shown (which theme it answered is its card id).
+        // A theme answer records the exact wording that was shown (which theme it answered is its card id).
         if ('wording' in answer && wordingTablesExist(this.store))
           this.store.run(
             'INSERT INTO web_cocreation_answer_wordings(submission_id,ordinal,wording) VALUES (?,?,?)',
@@ -210,8 +210,8 @@ export class WebCocreation {
             answer.wording,
           );
       });
-      // Part 24c: points for the notes, in this same transaction (a refused or rolled-back submission pays nothing).
-      // Part 47: the parts of 「一天」 are one note for points: only the first answered part can pay.
+      // Points for the notes, in this same transaction (a refused or rolled-back submission pays nothing).
+      // The parts of 「一天」 are one note for points: only the first answered part can pay.
       let dayPaid = false;
       const notes = answers.map((answer) => {
         if (dayPartOf(answer.cardId) !== null) {
@@ -237,7 +237,7 @@ export class WebCocreation {
   }
 
   /**
-   * Part 24c: +notePoints per note, at most dailyCap PAID notes per player per UTC day, and only for a player on points (the population
+   * +notePoints per note, at most dailyCap PAID notes per player per UTC day, and only for a player on points (the population
    * 积分发放 grants to: reuse of its tier rule, its daily_refill cap and its event writer). A note beyond the cap is still stored, just
    * unpaid; an empty note or one the same player already wrote about the same character / pair earns nothing, silently. Records the
    * digest and the payment on each answer. Returns the points paid. The caller owns the transaction.
@@ -482,7 +482,7 @@ export class WebCocreation {
     if (input.characterId !== null) {
       // A pair note is about both of its characters.
       if (this.hasKinds()) {
-        // Part 39: a group of three to eight is about every one of its members.
+        // A group of three to eight is about every one of its members.
         where.push(
           relationTablesExist(this.store)
             ? '(s.character_id=? OR s.partner_id=? OR EXISTS (SELECT 1 FROM web_cocreation_members m WHERE m.submission_id=s.id AND m.character_id=?))'
@@ -507,8 +507,8 @@ export class WebCocreation {
           ELSE json_extract(a.text_json,'$.player')||' '||json_extract(a.text_json,'$.replies') END) LIKE ? ESCAPE '\\'))`);
       args.push(like, like);
     }
-    // Part 59: 已处理 is sorted by when it was processed (newest first), not when it was sent; the cursor's `createdAt` then carries
-    // that time (a row processed before Part 24 has none, and falls back to its sent time).
+    // 已处理 is sorted by when it was processed (newest first), not when it was sent; the cursor's `createdAt` then carries
+    // that time (a legacy row without it falls back to its sent time).
     const key = input.status === 'processed' ? 'coalesce(s.processed_at,s.created_at)' : 's.created_at';
     if (before !== null) {
       where.push(`(${key}<? OR (${key}=? AND s.id<?))`);
@@ -550,7 +550,7 @@ export class WebCocreation {
     };
   }
   /**
-   * Part 59: the items of a submission and how many are handled. An item is an answer (handled once adopted, or marked 不采纳 / 复制 /
+   * The items of a submission and how many are handled. An item is an answer (handled once adopted, or marked 不采纳 / 复制 /
    * 标为已处理) or the reason of a two-character relation note. A submission is processed only when every item is handled.
    */
   protected handledOf(row: Pick<SubmissionRow, 'id'>, answers: number) {
@@ -914,7 +914,7 @@ export class WebCocreation {
 
   /**
    * Records that an administrator copied this answer into a draft or the cast; the first adoption also marks the submission processed
-   * and (Part 24c) pays the author the adoption reward ONCE per note, in this same transaction: a second adoption, or an adoption after
+   * and pays the author the adoption reward ONCE per note, in this same transaction: a second adoption, or an adoption after
    * an undo, pays nothing. A memo is adopted without a reward. Used by the draft route and by 加入关系与故事.
    */
   markAdopted(auth: Auth, id: unknown, ordinal: unknown) {
@@ -946,7 +946,7 @@ export class WebCocreation {
         row.id,
         answer.ordinal,
       );
-      // Part 47: the six parts of 「一天」 are one note; adopting one part after another pays the reward once.
+      // The six parts of 「一天」 are one note; adopting one part after another pays the reward once.
       const dayRewarded =
         dayPartOf(answer.card_id) !== null &&
         this.store
@@ -967,7 +967,7 @@ export class WebCocreation {
           actorId,
         );
     }
-    // Part 59: per item. The submission moves to 已处理 only when this was its last unhandled item.
+    // Per item. The submission moves to 已处理 only when this was its last unhandled item.
     this.settleStatus(actorId, row);
     return { id: row.id, ordinal: answer.ordinal, status: this.row(row.id).status };
   }
@@ -1012,7 +1012,7 @@ export class WebCocreation {
         name = (characterId: string) =>
           draft.doc.characters.find((entry) => entry.characterId === characterId)?.identity.names[0]?.text ??
           characterId;
-      // Part 55: written at the draft's CURRENT revision (read in this transaction), so it never meets a stale one.
+      // Written at the draft's CURRENT revision (read in this transaction), so it never meets a stale one.
       const next = {
         ...draft.doc,
         stories: [

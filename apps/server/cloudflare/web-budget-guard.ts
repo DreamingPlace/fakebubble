@@ -5,7 +5,7 @@ import type { WebBudgetStatusRPC, WebBudgetTopUpRPC } from './web-budget-client.
 import type { WebCloudBudget } from './web-budget.ts';
 
 /**
- * Part 66: every call the business object makes to the budget Worker goes through this ONE guard (the reply runner, the side
+ * Every call the business object makes to the budget Worker goes through this ONE guard (the reply runner, the side
  * runners - previews, 预演, admin speech, 按反馈重录, 整理, wording pool - owner alerts, 系统状态, inspect, the start check).
  *
  * Never a busy retry:

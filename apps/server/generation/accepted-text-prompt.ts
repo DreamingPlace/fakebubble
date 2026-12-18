@@ -30,7 +30,7 @@ const OPENING_MAX = 500;
 // The app accepts text only from players; the draft and review prompts both state this (responseConstraints.playerInputKinds).
 const PLAYER_INPUT_KINDS = ['text'] as const;
 const PLAYER_CHANNEL_RULES = PROMPTS_V7.playerChannelRules;
-// Help vs. tool abuse, in-character deflection, distress carve-out and slang; both stages share it (Part 11b).
+// Help vs. tool abuse, in-character deflection, distress carve-out and slang; both stages share it.
 const CHAT_BOUNDARY_RULES = PROMPTS_V7.chatBoundaryRules;
 
 export const TEXT_SYSTEM_PROMPT =
@@ -172,7 +172,7 @@ export function promptMessages(request: TextGenerationRequest) {
         'INVALID_TEXT_SCOPE',
       );
   }
-  // Part 26a: the opening line belongs to a normal private chat only; a group, a moment or a moment post never carries it.
+  // The opening line belongs to a normal private chat only; a group, a moment or a moment post never carries it.
   if (request.opening !== undefined)
     ensure(
       !conversation &&
@@ -245,7 +245,7 @@ export function promptMessages(request: TextGenerationRequest) {
       ),
     'INVALID_CLARIFICATION_CONTEXT',
   );
-  // Part 24a: a request that carries `cast` was frozen with the cast prompt files of this build; anything else is not read.
+  // A request that carries `cast` was frozen with the cast prompt files of this build; anything else is not read.
   const cast = request.cast;
   if (cast !== undefined)
     ensure(
@@ -294,7 +294,7 @@ export function promptMessages(request: TextGenerationRequest) {
       authorCanon: request.character.authorCanon ?? null,
     },
     // Right after `character`, so the per-character prefix of the prompt stays stable (DeepSeek's prefix cache). Absent, not null,
-    // while the switch is off: those prompts are byte-identical to what they were before Part 24a.
+    // while the switch is off: omitting the field preserves the prompt bytes for requests without cast context.
     ...(cast ? { cast: { view: cast.view } } : {}),
     age,
     relationship: conversation ? null : request.relationship,
@@ -323,7 +323,7 @@ export function promptMessages(request: TextGenerationRequest) {
     proactiveTopic: request.proactiveTopic ?? null,
     requiredMessageIds: request.requiredMessageIds,
     mustClose: request.mustClose,
-    // Right before `messages`; key absent (not null) when there is no opening, so those prompts are byte-identical to before Part 26a.
+    // Right before `messages`; absent (not null) so a request without an opening keeps its prompt bytes.
     ...(request.opening
       ? { opening: [{ authorKind: 'character', delivery: 'voice', text: request.opening.text }] }
       : {}),
@@ -368,7 +368,7 @@ export function promptMessages(request: TextGenerationRequest) {
             ? SPEECH_DRAFT_TASK
             : '') +
         (cast ? CAST_CONTEXT_PROMPT : '') +
-        // Part 24c: a seed character ("成长中") is read with one more block; any other character's bytes are unchanged.
+        // A seed character ("成长中") is read with one more block; any other character's bytes are unchanged.
         (request.character.seed === true ? SEED_CHARACTER_PROMPT : ''),
     },
     { role: 'user' as const, content },

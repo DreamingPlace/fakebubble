@@ -9,7 +9,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { COCREATION_TIDY_PROMPT } from './web-cocreation-tidy-prompt.ts';
 
 /**
- * Part 39: 整理, the optional text half of the inbox. ONE budgeted call on the draft text model that tidies a submission into a story
+ * 整理, the optional text half of the inbox. ONE budgeted call on the draft text model that tidies a submission into a story
  * entry and flags personal content or a contradiction of the canon. It only returns text: the administrator's edit box is filled, nothing
  * is adopted, nothing is written to the cast. Money exactly as for every other provider call (the clip-direction pattern): the price
  * must be in force, the local hold and the shared-budget reservation are made BEFORE the provider is called; an UNKNOWN call is never

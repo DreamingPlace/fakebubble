@@ -3,7 +3,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { COCREATION_THEME_IDS } from '../../../packages/contracts/cocreation-wordings.ts';
 
 /**
- * Part 39b: the tables of the co-creation WORDING POOL. NO numbered migration (expected-migrations is untouched): installed idempotently at
+ * The tables of the co-creation WORDING POOL. NO numbered migration (expected-migrations is untouched): installed idempotently at
  * business-object start and checked against the digest of its statements. STOP code: WEB_COCREATION_WORDINGS_SCHEMA_MISMATCH (a table of
  * this step exists with other contents, or a table of this name family exists without the step's marker).
  *

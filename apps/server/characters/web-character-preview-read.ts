@@ -6,7 +6,7 @@ import { identifier, keys, nonempty, record } from './template-validation.ts';
 import { randomUUID } from 'node:crypto';
 
 /**
- * Read side of the 预演测试 workbench (Part 13b). Everything here is derived from the preview rows and the attempt
+ * Read side of the 预演测试 workbench. Everything here is derived from the preview rows and the attempt
  * ledger the preview runner already writes; nothing here writes a preview, a bill or a reservation. Admin-only: the
  * caller (WebCharacterAdmin) has already checked the member's permission for the character.
  */
@@ -125,7 +125,7 @@ function finalOf(resultJson: string | null) {
     mode: reply.mode ?? null,
     endsSession: reply.endsSession === true,
     reviewChanged: reply.reviewChanged === true,
-    // Part 58: the writer's hidden plan, for the owner's run page and export only (null on v7 and when there was none).
+    // The writer's hidden plan, for the owner's run page and export only (null on v7 and when there was none).
     plan: planOf(reply.plan),
     reviewDecisionNormalized: reply.reviewDecisionNormalized === true,
     coverage: [

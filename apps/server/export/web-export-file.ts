@@ -2,7 +2,7 @@ import { deflateRawSync } from 'node:zlib';
 import { csvDocument } from '../invites/web-invite-export.ts';
 
 /**
- * Part 57: the file side of every export. A table is a header and rows of text / numbers; this module turns it into a CSV (UTF-8 with a
+ * The file side of every export. A table is a header and rows of text / numbers; this module turns it into a CSV (UTF-8 with a
  * BOM, the invite export's formula guard) or a .xlsx workbook (hand-written OOXML in a zip: no library, no file on the server).
  * Nothing here knows what a row means, so nothing here can leak a column: the builders choose the columns.
  */

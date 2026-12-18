@@ -5,7 +5,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { closedChatPolicy, ownerOpsInstalled } from '../admin/web-owner-ops-schema.ts';
 
 /**
- * Tester chat review (Part 19, flag CHAT_REVIEW_ENABLED; tables from 122_chat_review.sql).
+ * Tester chat review (flag CHAT_REVIEW_ENABLED; tables from 122_chat_review.sql).
  *
  * The owner reads whole transcripts to tune the characters' tone without being able to tell which account one belongs to:
  *   - a transcript is labelled "<character label>-<code>"; the 4-character code is drawn at random per principal and is the
@@ -142,7 +142,7 @@ export type TranscriptLine = {
   errorCode: string | null;
   reviewChanged: boolean;
   /**
-   * Part 58: the writer's hidden plan of this reply (what she read, what she aimed for), read from the stored candidate for the
+   * The writer's hidden plan of this reply (what she read, what she aimed for), read from the stored candidate for the
    * owner's page and export only; nicknames replaced. Absent for a player line, a 旧 reply and a reply with no plan. Never copied
    * to the archive (it has no column for it), so an archived transcript shows none.
    */
@@ -352,7 +352,7 @@ export function charactersWithMessages(store: Reader, worldId: string) {
  */
 export function archivePlayerChats(store: Db, principalId: string, worldId: string, now: number) {
   ensure(chatReviewTablesExist(store), 'REVIEW_UNAVAILABLE');
-  // Part 31 (owner setting 立即): no copy at all. The purge that follows is the existing one; the live code goes now.
+  // With the owner setting 立即, purge without making a copy; the live code goes with the purge.
   if (closedChatPolicy(store) === 'immediate') {
     purgeReviewRows(store, principalId);
     return 0;
@@ -386,7 +386,7 @@ export function archivePlayerChats(store: Db, principalId: string, worldId: stri
       lines++;
     }
   }
-  // Part 31: an account that had a 玩家编号 is listed under 已关闭账号 (number, closure time, the archive's code) until its copy is gone.
+  // An account that had a 玩家编号 is listed under 已关闭账号 (number, closure time, the archive's code) until its copy is gone.
   if (lines > 0 && code !== null && ownerOpsInstalled(store) && tableExists(store, 'web_player_numbers')) {
     const number = store.get<{ number: string }>(
       'SELECT number FROM web_player_numbers WHERE principal_id=?',
@@ -407,7 +407,7 @@ export function archivePlayerChats(store: Db, principalId: string, worldId: stri
 }
 
 /**
- * Part 31: removes one archived copy (every transcript that carries this code) and its 已关闭账号 row, nothing else. Runs in the
+ * Removes one archived copy (every transcript that carries this code) and its 已关闭账号 row, nothing else. Runs in the
  * caller's transaction. Returns the number of archived lines removed. The only deleter besides the 180-day sweep.
  */
 export function deleteArchivedChats(store: Db, reviewCode: string) {
@@ -416,7 +416,7 @@ export function deleteArchivedChats(store: Db, reviewCode: string) {
   if (ownerOpsInstalled(store)) store.run('DELETE FROM web_closed_accounts WHERE review_code=?', reviewCode);
   return removed;
 }
-/** Part 31: one archived transcript (a code and a character) removed, and the 已关闭账号 row with it once the code has no lines left. */
+/** One archived transcript (a code and a character) removed, and the 已关闭账号 row with it once the code has no lines left. */
 export function deleteArchivedTranscript(store: Db, reviewCode: string, characterId: string) {
   if (!tableExists(store, 'web_review_archive')) return 0;
   const removed = Number(
@@ -445,7 +445,7 @@ export function sweepReviewArchive(store: Db, now: number) {
     (SELECT label,line_order FROM web_review_archive WHERE expires_at<=? LIMIT ${ARCHIVE_SWEEP_BATCH})`,
     now,
   ).changes;
-  // Part 31: a 已关闭账号 row goes with its copy: at its own expiry, or as soon as no archived line carries its code.
+  // A 已关闭账号 row goes with its copy: at its own expiry, or as soon as no archived line carries its code.
   if (ownerOpsInstalled(store))
     store.run(
       `DELETE FROM web_closed_accounts WHERE expires_at<=? OR NOT EXISTS
