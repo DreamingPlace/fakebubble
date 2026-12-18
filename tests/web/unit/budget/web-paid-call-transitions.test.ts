@@ -525,6 +525,21 @@ function unknownCase(
   return { first, again: { ...first, result: n.unknown } };
 }
 
+/** A reserve that certainly reserved nothing: the attempt is released, the local hold goes back, nothing is sent, and the same request gets the same answer. */
+function releasedCase(code: string): { first: Observed; again: Observed } {
+  const first: Observed = {
+    result: code,
+    rows: [RELEASED_ROW(code)],
+    hold: 'none',
+    spent: 'none',
+    otherProvider: 'untouched',
+    budget: { reserveCalls: 1, reserved: 0, settleCalls: 0, settled: 0 },
+    providerCalls: 0,
+    logs: [],
+  };
+  return { first, again: first };
+}
+
 /** A receipt that cannot be stored: the three text ledgers fail with a raw error and the attempt stays `sent` until a replay or a recovery pass finds it. */
 function leftSentCase(name: Ledger): { first: Observed; again: Observed } {
   const first: Observed = {
@@ -608,31 +623,19 @@ const cases: Case[] = [
     name: 'reserve refused (WEB_SHARED_BUDGET_EXHAUSTED): the attempt is released, the local hold goes back, nothing is sent',
     script: { reserve: budgetError('WEB_SHARED_BUDGET_EXHAUSTED'), settle: 'ok', provider: ok },
     run: twice,
-    expect: () => {
-      const first: Observed = {
-        result: 'WEB_SHARED_BUDGET_EXHAUSTED',
-        rows: [RELEASED_ROW('WEB_SHARED_BUDGET_EXHAUSTED')],
-        hold: 'none',
-        spent: 'none',
-        otherProvider: 'untouched',
-        budget: { reserveCalls: 1, reserved: 0, settleCalls: 0, settled: 0 },
-        providerCalls: 0,
-        logs: [],
-      };
-      return { first, again: first };
-    },
+    expect: () => releasedCase('WEB_SHARED_BUDGET_EXHAUSTED'),
   },
   {
-    name: 'WEB_BUDGET_BACKOFF on reserve: the attempt is UNKNOWN and keeps its hold',
+    name: 'WEB_BUDGET_BACKOFF on reserve (the guard sent no RPC): the attempt is released, the local hold goes back, nothing is sent',
     script: { reserve: budgetError('WEB_BUDGET_BACKOFF'), settle: 'ok', provider: ok },
     run: twice,
-    expect: (name) => unknownCase(name, 'WEB_BUDGET_BACKOFF', 'reserve', NAMES[name].unknown),
+    expect: () => releasedCase('WEB_BUDGET_BACKOFF'),
   },
   {
-    name: 'WEB_BUDGET_UNAVAILABLE on reserve: the attempt is UNKNOWN and keeps its hold',
+    name: 'WEB_BUDGET_UNAVAILABLE on reserve (the guard sent no RPC): the attempt is released, the local hold goes back, nothing is sent',
     script: { reserve: budgetError('WEB_BUDGET_UNAVAILABLE'), settle: 'ok', provider: ok },
     run: twice,
-    expect: (name) => unknownCase(name, 'WEB_BUDGET_UNAVAILABLE', 'reserve', NAMES[name].unknown),
+    expect: () => releasedCase('WEB_BUDGET_UNAVAILABLE'),
   },
   {
     name: 'RPC timeout on reserve (an error without a code): UNKNOWN under the ledger’s own generic code',

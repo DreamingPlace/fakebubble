@@ -13,14 +13,18 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  *   5.             the bill is recorded once, whatever the answer turns out to be, and settled in the shared budget once.
  *
  * Once a call may have been sent, any failure leaves the attempt UNKNOWN: it keeps its hold and its reservation, and it is never
- * sent again (a request that comes back finds it UNKNOWN, a restart makes it UNKNOWN). Only a plain refusal of the reservation
- * (nothing reserved) gives the local hold back. A failure of the budget itself (backoff, unavailable, a timeout) is not a refusal:
- * the reservation may exist, so the attempt is UNKNOWN. Log lines carry codes only.
+ * sent again (a request that comes back finds it UNKNOWN, a restart makes it UNKNOWN). Only a reservation that certainly did not
+ * happen gives the local hold back: a refusal of the budget, or the budget guard holding the call back (backoff, unavailable) before
+ * any RPC was sent. A timeout or any other failure of the RPC is not that: the reservation may exist, so the attempt is UNKNOWN.
+ * Log lines carry codes only.
  */
 export interface PaidCallBudget<P extends string> {
   reserve(id: string, provider: P, fingerprint: string, micros: number): void | Promise<void>;
   settle(id: string, fingerprint: string, micros: number, receipt: unknown): void | Promise<void>;
 }
+
+/** The codes of a reserve that certainly sent nothing and reserved nothing: the budget refused, or the budget guard held the call back before any RPC. */
+const NOT_RESERVED = new Set(['WEB_SHARED_BUDGET_EXHAUSTED', 'WEB_BUDGET_BACKOFF', 'WEB_BUDGET_UNAVAILABLE']);
 
 /** The columns of a ledger row that the paid-call path reads and writes. A ledger row has more of its own. */
 export interface PaidRow {
@@ -165,11 +169,11 @@ export class WebPaidCall<P extends string> {
     const { id } = call;
     this.inFlight.add(id);
     try {
-      // 2. Reserve in the shared budget BEFORE the provider is called. A plain refusal (nothing reserved) returns the local hold.
+      // 2. Reserve in the shared budget BEFORE the provider is called. A reserve that certainly reserved nothing returns the local hold.
       try {
         await this.budget.reserve(call.budgetId, this.spec.provider, call.fingerprint, call.held);
       } catch (error) {
-        if (error instanceof DomainError && error.code === 'WEB_SHARED_BUDGET_EXHAUSTED') {
+        if (error instanceof DomainError && NOT_RESERVED.has(error.code)) {
           this.release(id, call.held, error.code);
           throw error;
         }
