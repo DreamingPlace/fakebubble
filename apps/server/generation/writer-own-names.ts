@@ -8,12 +8,12 @@ import { castTablesExist, latestPublication } from '../cast/cast-store.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 51 (rule 5): the character's OWN names, each with its kind and her attitude to it, for a v8 request. NO new data and NO new
- * field: it is read from what already exists, once, when the request is frozen, whatever CAST_CONTEXT_ENABLED says (like the roster):
+ * The character's own names for a v8 request (rule 5), each with its kind and her attitude. No new data or field:
+ * read existing data once when the request freezes, regardless of CAST_CONTEXT_ENABLED (like the roster):
  *   - the published cast file: `identity.aliases` (自称 / 别名 / 中性称呼 / 黑称, with likes / ok / dislikes);
  *   - the profile settings of the character: 饰演过的角色 (`profileFacts`), and the older `selfIdentity.names` / `aliases` keys.
  * Both are merged. On a conflict (the same text in both) the cast file wins, its kind and its attitude.
- * Until now these names only told OTHER characters which names to avoid (cast-compile `othersAliases` → `doNotCall`).
+ * Other characters' views use these names for cast-compile's `othersAliases` → `doNotCall`.
  */
 export type OwnName = NonNullable<TextGenerationRequest['ownNames']>[number];
 export const OWN_NAMES_MAX = 40;

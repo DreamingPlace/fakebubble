@@ -1,7 +1,7 @@
 import { CAST_LIMITS, type CastView } from '../../../packages/contracts/web-cast.ts';
 
 /**
- * Part 37c-1: the per-reply cast context of 新+档案+梗. With a cast of hundreds of stories and inside jokes a reply cannot carry them
+ * The per-reply cast context of 新+档案+梗. With a cast of hundreds of stories and inside jokes a reply cannot carry them
  * all, so it SELECTS, deterministically and without a model call, from everything the character knows (compileFullView):
  *
  *   relevant = the item's parties / participants include someone the player's recent messages mention (by name or alias), OR a

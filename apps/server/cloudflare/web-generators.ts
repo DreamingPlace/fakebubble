@@ -56,7 +56,7 @@ async function session<T>(
   }
 }
 /**
- * Part 54: the business object never waits for generation longer than the call can legitimately take. Generation enforces a
+ * The business object never waits for generation longer than the call can legitimately take. Generation enforces a
  * limit on each provider call and returns a structured result, so this only fires when the call itself is lost; the caller then
  * treats the call as UNKNOWN (held, never retried).
  */
@@ -118,18 +118,18 @@ function meterCallbacks(meter: ProviderMeter, signal: AbortSignal): ProviderMete
 export class WebCloudTextGenerator {
   readonly textProtocol = 'accepted-v7' as const;
   readonly policyHash = textPolicyHash();
-  /** Part 37a: what a v8 reply's policy hashes to (the resolved policy plus the pinned v8 prompts, protocol and sampling). */
+  /** What a v8 reply's policy hashes to (the resolved policy plus the pinned v8 prompts, protocol and sampling). */
   readonly writerPolicyHash = textWriterPolicyHash();
-  /** Part 37b: a 新+档案 reply's policy hash. */
+  /** A 新+档案 reply's policy hash. */
   readonly writerProfilePolicyHash = textWriterProfilePolicyHash();
-  /** Part 37c-1: a 新+档案+梗 reply's policy hash. */
+  /** A 新+档案+梗 reply's policy hash. */
   readonly writerMemesPolicyHash = textWriterMemesPolicyHash();
   private readonly binding: WebGenerationBinding;
   constructor(binding: WebGenerationBinding) {
     this.binding = binding;
   }
   /**
-   * Part 54: the reply path. One call, one result: nothing in `job` is a function and generation never calls back while it runs.
+   * The reply path. One call, one result: nothing in `job` is a function and generation never calls back while it runs.
    * The runner has reserved the money for every stage before this call and settles from the returned record after it.
    */
   supportsRunText() {
@@ -191,7 +191,7 @@ export class WebCloudTextGenerator {
 export function webCloudSpeech(binding: WebGenerationBinding): FakeFish {
   return async (wire, signal, authorize, options) => {
     ensure(authorize, 'WEB_PROVIDER_SEND_GATE_REQUIRED');
-    // Part 54: one call, one result, no callback. The send gate is checked HERE, immediately before the call: if it refuses,
+    // One call, one result, no callback. The send gate is checked HERE, immediately before the call: if it refuses,
     // nothing was sent.
     ensure(binding.runSpeech, 'WEB_GENERATION_ROUTE_MISSING');
     ensure(!signal.aborted, 'WEB_PROVIDER_ABORTED');
@@ -229,7 +229,7 @@ export function webCloudEmbeddings(binding: WebGenerationBinding): EmbeddingProv
     dims: EMBEDDING_DIMS,
     embed: async (texts, signal, authorize) => {
       checkEmbeddingInput(texts);
-      // Part 54: one call, one result. The gate (the ledger's send check) is made here, immediately before the call.
+      // One call, one result. The gate (the ledger's send check) is made here, immediately before the call.
       ensure(binding.runEmbed, 'WEB_GENERATION_ROUTE_MISSING');
       ensure(!signal.aborted, 'WEB_PROVIDER_ABORTED');
       try {
@@ -259,7 +259,7 @@ export function webCloudEmbeddings(binding: WebGenerationBinding): EmbeddingProv
 }
 
 /**
- * Part 30: 按反馈重录's text call through the isolated generation Worker (the only provider caller). The model is the draft model
+ * 按反馈重录's text call through the isolated generation Worker (the only provider caller). The model is the draft model
  * that Worker's DeepSeek generator uses (no model option, so DEFAULT_TEXT_MODELS.draft); the business object prices the hold for it
  * and refuses an answer from any other model. An older Worker without `complete` fails the call (nothing is sent).
  */
@@ -289,7 +289,7 @@ export function webCloudDirection(binding: WebGenerationBinding): ClipDirectionM
 }
 
 /**
- * Part 39: 整理's text call, the same plain-completion route as 按反馈重录 with its own pinned prompt (text and hash). Anything but the
+ * 整理's text call, the same plain-completion route as 按反馈重录 with its own pinned prompt (text and hash). Anything but the
  * pinned co-creation prompt is refused by the generation Worker before anything is sent.
  */
 export function webCloudTidy(binding: WebGenerationBinding): ClipDirectionModel {
@@ -319,7 +319,7 @@ export function webCloudTidy(binding: WebGenerationBinding): ClipDirectionModel 
 }
 
 /**
- * Part 39b: 生成's text call (the wording pool), the same plain-completion route with its own pinned prompt (text and hash). Anything but
+ * 生成's text call (the wording pool), the same plain-completion route with its own pinned prompt (text and hash). Anything but
  * the pinned prompt is refused by the generation Worker before anything is sent.
  */
 export function webCloudWordings(binding: WebGenerationBinding): ClipDirectionModel {
@@ -349,7 +349,7 @@ export function webCloudWordings(binding: WebGenerationBinding): ClipDirectionMo
 }
 
 /**
- * Part 35: the 多轮预演 judge through the isolated generation Worker. The model is named by the caller (a house reviewer) and the
+ * The 多轮预演 judge through the isolated generation Worker. The model is named by the caller (a house reviewer) and the
  * Worker runs only the pinned judge prompts. An older Worker without `judge` fails the call (nothing is sent).
  */
 export function webCloudJudge(binding: WebGenerationBinding): RehearsalJudgeModel {

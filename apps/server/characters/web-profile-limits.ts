@@ -2,7 +2,7 @@ import { WELCOME_LIMITS } from '../../../packages/contracts/web-welcomes.ts';
 import { PROFILE_LIMITS } from './profile-template.ts';
 
 /**
- * Part 29 G (audit F-07): how large a profile save may be, derived from the validators, in ONE place used by both transports.
+ * How large a profile save may be, derived from the validators, in one place used by both transports.
  * The validators count characters; a body is counted in bytes, and a Chinese character is 3 bytes in UTF-8. So the limit is
  * 3 x the characters the validators allow, plus the structure the characters sit in (the schedule is the biggest part).
  */

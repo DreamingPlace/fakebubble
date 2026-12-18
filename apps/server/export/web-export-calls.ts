@@ -12,7 +12,7 @@ import {
 import type { Cell, Sheet } from './web-export-file.ts';
 
 /**
- * Part 57: the provider-call ledgers and the failed replies as tables. Columns are chosen one by one: a time, a provider and model
+ * The provider-call ledgers and the failed replies as tables. Columns are chosen one by one: a time, a provider and model
  * name, a stage, a state, an error code, an HTTP status, an amount, an age. Never read: a request or response body, a receipt's other
  * fields (only `errorCode` / `code` / `httpStatus` / `status` are extracted, and checked against a fixed shape), a key, an id of an
  * operation / player / world / conversation, the text of a message.

@@ -2,7 +2,7 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 39: the tables of 关系与故事 co-creation. NO numbered migration (expected-migrations is untouched): installed idempotently at
+ * The tables of 关系与故事 co-creation. NO numbered migration (expected-migrations is untouched): installed idempotently at
  * business-object start and checked against the digest of its statements. STOP code: WEB_COCREATION_RELATIONS_SCHEMA_MISMATCH (a table
  * of this step exists with other contents, or one of its own tables exists without the step's marker).
  *

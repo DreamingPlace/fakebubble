@@ -3,7 +3,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { upgradedProfile, type StoredWebCharacterProfile, type WebCharacterProfile } from './web-character-catalog.ts';
 
 /**
- * Part 24b-7: 草稿记录. Every draft save is already an immutable row (web_character_revisions: the exact profile, when, and the
+ * 草稿记录. Every draft save is already an immutable row (web_character_revisions: the exact profile, when, and the
  * admin session that saved it). This reads the revisions of the CURRENT draft line (the ones written on the same live version the
  * draft stands on), newest first, and says who saved each one as a MARK: the member's place in the 管理员与权限 order (the same colour
  * and initial) and the label the owner gave them. Never an id, an email or a session id. Pure reads; nothing is written.

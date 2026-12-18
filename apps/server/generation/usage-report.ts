@@ -1,7 +1,7 @@
 import { PLAYER_MODELS, POINTS, type PlayerModelId } from '../../../packages/contracts/player-models.ts';
 import type { PriceTable } from '../admission/web-model-settings.ts';
 
-/** Part 21g: the points table in force is the owner's (web_model_settings); the constant only serves a database without it. */
+/** The points table in force is the owner's (web_model_settings); the constant only serves a database without it. */
 const CONSTANT_TABLE: PriceTable = { version: POINTS.version, perReply: POINTS.perReply, voice: POINTS.voice };
 
 /** One row of web_provider_usage: a UTC day, one provider/model/phase, summed. No principal, operation or content. */

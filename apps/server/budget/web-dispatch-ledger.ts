@@ -21,7 +21,7 @@ import {
   webRegisteredSql,
 } from '../admission/web-retention.ts';
 
-/** Part 43: a stage that provably never crossed the send gate is re-queued at most this many times after a restart. */
+/** A stage that provably never crossed the send gate is re-queued at most this many times after a restart. */
 export const WEB_REQUEUE_LIMIT = 2;
 type Stage = 'text' | 'audio';
 type Phase = 'draft' | 'review' | 'speech';
@@ -138,7 +138,7 @@ export class WebDispatchLedger {
   reserve(
     claim: WebStageClaim,
     input: { phase: Phase; ordinal: number; provider: string; providerRequestId: string },
-    /** Part 54: the draft and the review of ONE text claim are reserved together, before the single call to generation. */
+    /** The draft and the review of ONE text claim are reserved together, before the single call to generation. */
     together = false,
   ) {
     ensure(
@@ -179,7 +179,7 @@ export class WebDispatchLedger {
           'WEB_VOICE_SEGMENT_STALE',
         );
       }
-      // Part 54: the draft and the review of ONE text claim are reserved together, before the single call to generation, so
+      // The draft and the review of ONE text claim are reserved together, before the single call to generation, so
       // an attempt of the SAME claim (same stage version, epoch and token) is not "another call in flight".
       ensure(
         !this.store.get(
@@ -204,7 +204,7 @@ export class WebDispatchLedger {
         ).changes === 1,
         'WEB_EXTERNAL_CAPACITY_UNAVAILABLE',
       );
-      // Part 43: the ticket row of an attempt released by a re-queue is reset in place (its key is the primary key).
+      // The ticket row of an attempt released by a re-queue is reset in place (its key is the primary key).
       const released =
         !!this.store.get(
           `SELECT 1 FROM web_external_attempts WHERE operation_id=? AND stage=? AND phase=? AND ordinal=?
@@ -422,7 +422,7 @@ export class WebDispatchLedger {
         schema === 112 ||
         (schema >= 113 && (!!this.store.providerAudio || webOperationDeleted(this.store, key.operationId)));
       const synthetic = [109, 110, 112].includes(schema);
-      // Part 17i: a REGISTERED player (webRegisteredSql: signup bonus, or an email login) is a kept account; its expired trial
+      // A REGISTERED player (webRegisteredSql: signup bonus, or an email login) is a kept account; its expired trial
       // window is not a purge. The rule is the one requireWebContent and the stage queue use.
       const registered = webRegisteredSql(schema, this.store.publicFreeTier === true, now);
       const purging =
@@ -624,7 +624,7 @@ export class WebDispatchLedger {
   }
 
   /**
-   * Part 21d: every model of a text stage's chain failed definitely-not-billed and the next one could not even be started
+   * Every model of a text stage's chain failed definitely-not-billed and the next one could not even be started
    * (no key, request too large), so nothing is in flight and nothing can succeed later. Fails the operation at once instead
    * of at its deadline; reconcile then refunds the points. Only for the CURRENT, live text claim and only when no attempt is
    * open (an UNKNOWN attempt keeps its reservation and the operation waits). A stale claim does nothing.
@@ -645,9 +645,9 @@ export class WebDispatchLedger {
   }
 
   /**
-   * Part 54: a text call may have been sent and its result is not known (generation could not observe it, or the whole RPC failed).
+   * A text call may have been sent and its result is not known (generation could not observe it, or the whole RPC failed).
    * The money stays held (each such attempt is UNKNOWN, never retried, never released), the running-slot tickets are freed, and the
-   * REPLY fails now instead of at the stage lease, so the player's next message is served normally. Only for the live claim.
+   * reply fails without waiting out the stage lease, so the player's next message is served normally. Only for the live claim.
    */
   failUnconfirmed(claim: WebStageClaim) {
     return this.store.transaction(() => {
@@ -679,7 +679,7 @@ export class WebDispatchLedger {
       input_message_id?: string;
     },
     now: number,
-    /** Part 54: UNKNOWN attempts do not prevent the reply from ending (their money stays held). */
+    /** UNKNOWN attempts do not prevent the reply from ending (their money stays held). */
     allowUnconfirmed = false,
     cause: ReplyEndCause = { reason: 'provider_failed' },
   ) {
@@ -1268,13 +1268,13 @@ export class WebDispatchLedger {
         }
       }
       if (open.some((attempt) => attempt.dispatch_state !== 'not_sent')) {
-        // Part 54: a call that may have been sent ends UNKNOWN: its money stays held (the owner reconciles it against the bill),
+        // A call that may have been sent ends UNKNOWN: its money stays held (the owner reconciles it against the bill),
         // its running-slot ticket is freed, and the REPLY ends now instead of holding the player's slot until its deadline, so
         // the player's next message is served normally.
         markExternalAttemptsUnknown(this.store, { operationId: fence.operationId });
         return this.terminateInternal(coordinator, fence, fence.principalId, 'failed', 'unconfirmed');
       }
-      // No sent attempt exists. Part 43: a stage that provably never crossed the send gate goes back to the queue (bounded,
+      // No sent attempt exists. A stage that provably never crossed the send gate goes back to the queue (bounded,
       // within the operation's deadline) instead of failing the player's reply; anything else terminates as before.
       const requeued = this.requeueUnsent(fence, now);
       if (requeued) return requeued;
@@ -1283,11 +1283,11 @@ export class WebDispatchLedger {
   }
 
   /**
-   * Part 43. PROVABLY UNSENT means: the running stage owns no attempt that is sent/unknown or known-failed, and every attempt
+   * PROVABLY UNSENT means: the running stage owns no attempt that is sent/unknown or known-failed, and every attempt
    * it does own is still `not_sent` (the call only starts after the `sent` mark commits, and that mark is fenced by the stage
    * lease, so a stale owner can never cross the gate afterwards) or a known success whose output is kept as is. Such a stage
    * releases its never-used local ticket and hold (once: the rows are deleted in the same transaction) and returns to the
-   * queue; the next claim reserves again exactly like a first attempt. Returns null when the stage must fail as before
+   * queue; the next claim reserves again exactly like a first attempt. Returns null when the stage must fail
    * (deadline passed, bound used up, a rewound/failed attempt, no running segment).
    */
   private requeueUnsent(fence: WebOperationFence, now: number) {
@@ -1571,7 +1571,7 @@ export class WebDispatchLedger {
   }
 
   private releaseBudget(row: AttemptRow) {
-    // Part 54: an UNKNOWN row freed its ticket when it went unknown (see web-external-tickets.ts); a legacy one still holds it.
+    // An UNKNOWN row freed its ticket when it went unknown (see web-external-tickets.ts); a legacy one still holds it.
     if (row.dispatch_state === 'unknown' && row.usage_json === TICKET_FREED) return;
     ensure(
       this.store.run(
@@ -1586,10 +1586,10 @@ export class WebDispatchLedger {
   }
 
   /**
-   * Part 66b: the end of a reply that ANY strict check refused. A reply past its deadline (or left 'unknown') whose terminate()
+   * The end of a reply that ANY strict check refused. A reply past its deadline (or left 'unknown') whose terminate()
    * refuses (a counter that drifted, a quota state that does not match its status, a ticket already given back, a row the fence
-   * no longer matches) was tried again every round for ever and its deadline stayed due. This ends it ONCE, as failed - the
-   * player sees the normal failure state - in the coordinator's transaction, re-reading the row:
+   * no longer matches) is ended once as a failure, so it cannot keep the alarm due.
+   * The coordinator re-reads the row in its transaction:
    *  - an UNKNOWN attempt is not touched: it stays UNKNOWN in 未确认的调用, never retried, its money held (its slot was freed
    *    when it went UNKNOWN); a call still marked sent becomes UNKNOWN the same way (closeOpenAttempts);
    *  - a never-sent attempt gives its ticket back where it is still counted;
@@ -1640,9 +1640,9 @@ export class WebDispatchLedger {
 
   /**
    * Every attempt of an ending reply that is still open: sent -> UNKNOWN (its ticket freed, its money held), never sent -> known
-   * not_dispatched (its ticket given back). Part 66b: the provider ledger's row of a call still marked sent becomes UNKNOWN too
-   * (with its reason for 未确认的调用): before, a reply ended by a restart left it 'sent' for ever, its money held and invisible
-   * on the owner's page (the external row was UNKNOWN, the provider row was not). With `drift` (forceEnd only), a ticket that is
+   * not_dispatched (its ticket given back). The provider ledger's row of a call still marked sent becomes UNKNOWN too
+   * (with its reason for 未确认的调用), keeping the provider and external ledgers in agreement.
+   * With `drift` (forceEnd only), a ticket that is
    * already given back is noted instead of refused.
    */
   private closeOpenAttempts(operationId: string, now: number, drift?: string[]) {

@@ -67,7 +67,7 @@ const exactly = (value: unknown, keys: string[]) => {
 const short = (digest: string) => digest.slice(0, 12);
 
 /**
- * 世界设定 (Part 24a, no console yet - that is 24b-2): the cast document's draft, its publications and the per-character view.
+ * 世界设定: the cast document's draft, its publications and the per-character view.
  * Every call needs the session, CSRF and Origin of any administrator write, then its own permission (cast.read / cast.edit /
  * cast.publish, or the owner role), THEN the body is read. Writes are idempotent per request id and leave one audit row; the audit
  * row, like everything stored about a call, carries the action, the version, the revision, counts and digests only: no cast text,
@@ -137,7 +137,7 @@ export class WebCastAdmin {
     return { versions: listVersions(this.store), latest: latestPublication(this.store)?.version ?? null };
   }
 
-  /** Part 24b-7: one stored version's document, exactly as stored (cast.read). A version that does not exist is NOT_FOUND. */
+  /** One stored version's document, exactly as stored (cast.read). A version that does not exist is NOT_FOUND. */
   version(auth: Auth, input: unknown) {
     this.actor(auth, 'cast.read');
     const body = exactly(input, ['version']);
@@ -312,8 +312,8 @@ export class WebCastAdmin {
   }
 
   /**
-   * 网络梗 (Part 37c-1, cast.read): the library (the shipped entries re-curated + the owner's own), filtered and paged: text over term,
-   * meaning, category and tags; year; tag; category; source; on / off / 默认关闭 / 已删除. Part 37c-1b adds the optional `category` and
+   * 网络梗 (cast.read): the library (the shipped entries re-curated + the owner's own), filtered and paged: text over term,
+   * meaning, category and tags; year; tag; category; source; on / off / 默认关闭 / 已删除. The optional `category` and
    * `source`. Dictionary data only: no player, no id, no message.
    */
   memesList(auth: Auth, input: unknown): ReturnType<typeof listMemes> {
@@ -587,7 +587,7 @@ export class WebCastAdmin {
   }
 
   /**
-   * Part 24b-8, the merge PREVIEW (cast.edit, like the import): the same plan the import runs, read-only. It says 合并 or 整份替换
+   * The merge PREVIEW (cast.edit, like the import): the same plan the import runs, read-only. It says 合并 or 整份替换
    * and why, the summary with names, the conflicts (place, base, draft and file values, a stable key) and the validation of the
    * merged result. `resolutions` is optional so the console can show the result of the choices made so far; nothing is written.
    */

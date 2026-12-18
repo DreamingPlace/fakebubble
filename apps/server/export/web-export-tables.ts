@@ -19,7 +19,7 @@ import { utc8Time } from './web-export-conversations.ts';
 import type { Cell, Sheet } from './web-export-file.ts';
 
 /**
- * Part 57: the smaller exports. Each builder lists its columns; none reads a table's identity columns (a player, a principal, a world,
+ * The smaller exports. Each builder lists its columns; none reads a table's identity columns (a player, a principal, a world,
  * an invite code's text or digest, an email). Counts, names, enums, money and times only.
  */
 type Reader = Pick<BusinessStore, 'get' | 'all'>;
@@ -216,7 +216,7 @@ export function parseMemeFilters(input: unknown): Omit<MemeListInput, 'page'> {
   ensure(tag === null || (typeof tag === 'string' && [...tag].length <= 40), 'INVALID_REQUEST');
   const state = body.state ?? 'all';
   ensure((MEME_STATES as readonly unknown[]).includes(state), 'INVALID_REQUEST');
-  // Part 37c-1b: the page's category and source filters (absent = none).
+  // The page's category and source filters (absent = none).
   const category = body.category ?? null;
   ensure(category === null || isMemeCategory(category), 'INVALID_REQUEST');
   const source = body.source ?? null;
@@ -248,7 +248,7 @@ export function memeSheets(store: Reader, filters: Omit<MemeListInput, 'page'>):
       ]);
     if (page >= view.pages) break;
   }
-  // Part 37c-1b: 分类, 来源 (自带 / 手动 / 上传, later 梗雷达 / 玩家聊天) and 已删除 are appended; the columns before them keep their place.
+  // Append 分类, 来源 (自带 / 手动 / 上传 / 梗雷达 / 玩家聊天) and 已删除 without moving other columns.
   return [
     { name: '网络梗', header: ['词', '释义', '年份', '标签', '状态', '默认关闭', '分类', '来源', '已删除'], rows },
   ];

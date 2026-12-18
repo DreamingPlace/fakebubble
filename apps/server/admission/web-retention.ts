@@ -61,7 +61,7 @@ export function webReceiptDigest(store: WebStore, kind: 'receipt' | 'usage', jso
 export type WebContentVerdict = 'live' | 'TRIAL_EXPIRED';
 
 /**
- * Part 17i. THE rule for "is this principal's content live", in one place (JS here, SQL in webContentLiveSql below; a test
+ * THE rule for "is this principal's content live", in one place (JS here, SQL in webContentLiveSql below; a test
  * asserts they agree for every principal shape). Everything that decides whether work may run or must be failed asks it:
  * admission, the stage queue's claims, the publishers, the executors, the ledger and the cleaners.
  *
@@ -89,7 +89,7 @@ export function webContentVerdict(
     (row.state === 'unstarted' || (row.state === 'active' && row.expires_at !== null && now < row.expires_at))
   )
     return 'live';
-  // Part 17b (17h: or has an email login): a registered guest keeps working content after the trial window ended - the
+  // A registered guest with a signup bonus or an email login keeps working content after the trial window ends - the
   // bonus has no time window. ADMISSION still decides whether a reply may start; this gate only stops treating such an
   // account as an expired trial.
   if (
@@ -123,7 +123,7 @@ export function webRegisteredSql(schema: number, freeTier: boolean, now: number,
         AND ${alias}.kind='guest')`,
           args: [] as number[],
         };
-  // Part 22a: an ACTIVE entitlement keeps its holder a kept account whatever the free-tier switch says (schema 125).
+  // An ACTIVE entitlement keeps its holder a kept account whatever the free-tier switch says (schema 125).
   const held = schema >= 125 ? entitlementActiveSql(now, alias) : null;
   if (!base && !held) return { sql: '0', args: [] as number[] };
   return {
@@ -133,7 +133,7 @@ export function webRegisteredSql(schema: number, freeTier: boolean, now: number,
 }
 
 /**
- * Part 22a. The SQL twin of `effectiveTier(...).kind` (web-model-settings.ts) over a web_principals row `alias`: the tier of every
+ * The SQL twin of `effectiveTier(...).kind` (web-model-settings.ts) over a web_principals row `alias`: the tier of every
  * principal as one string - guest | registered | unlimited | daily_refill | account. Built from webRegisteredSql
  * above and entitlementActiveSql, so there is still ONE definition of "registered" and one of "holds an entitlement"; the
  * operator inspect counts players with it and a test asserts it agrees with the JS for every shape. `?` count: see args.
@@ -228,7 +228,7 @@ export function settleWebLifetimeReservation(store: WebStore, ipWindowId: string
 }
 
 /**
- * Part 66b. Gives back ONE trial reservation of an operation that is ending (its IP window, its IP lifetime total, its principal),
+ * Gives back ONE trial reservation of an operation that is ending (its IP window, its IP lifetime total, its principal),
  * each only where it is still counted. A strict end refuses with WEB_QUOTA_STATE_INVALID when a counter is already at zero (a
  * counter that drifted, a window or quota row that is gone); a reply or a purge that must end regardless calls this instead and
  * gets back the fixed labels of the counters that were already at zero ([] when all three were given back), for one event.

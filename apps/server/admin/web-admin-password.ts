@@ -50,7 +50,7 @@ export interface PasswordService {
   hash(password: string): Promise<string>;
   verify(password: string, encoded: string | null): Promise<boolean>;
 }
-/** Part 32: the computation alone, no password policy. The stateless KDF entrypoint runs exactly these two. */
+/** The computation alone, no password policy. The stateless KDF entrypoint runs exactly these two. */
 export async function hashSecret(password: string) {
   const salt = randomBytes(16),
     result = await derive(password, salt);

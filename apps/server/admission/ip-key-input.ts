@@ -1,13 +1,13 @@
 import { createHmac } from 'node:crypto';
 
 /**
- * Part 17c: what the per-IP keys (HMAC ip_hash) are computed over.
+ * What the per-IP keys (HMAC ip_hash) are computed over.
  *
  * An IPv6 client controls a whole /64, so keying on the full address would let it mint endless "different" IPs. So:
  *   - IPv4 (no ':'): the text unchanged, so every existing IPv4 hash and row still matches;
  *   - IPv4-mapped IPv6 (::ffff:a.b.c.d or ::ffff:hhhh:hhhh): that IPv4 address in dotted form;
  *   - any other IPv6: its /64 prefix in one canonical text form, e.g. "2001:db8:1:2::/64";
- *   - anything unparsable: null (the caller refuses it with REGION_UNAVAILABLE, as before).
+ *   - anything unparsable: null (the caller refuses it with REGION_UNAVAILABLE).
  */
 const V4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 

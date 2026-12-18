@@ -1,5 +1,5 @@
 /**
- * Part 24j: the character profile template (docs/CHARACTER_TEMPLATE.md, v1). PURE: text in, values and located problems out.
+ * The character profile template (docs/CHARACTER_TEMPLATE.md, v1). PURE: text in, values and located problems out.
  * Nothing here reads a store, calls a provider or guesses: an unknown, missing or renamed field is a problem with its place
  * (file, section, field, item number), never a silent default. Two layers:
  *   parseTemplate  - the Markdown into sections / fields / relation blocks (no meaning yet).
@@ -30,13 +30,13 @@ export const PROFILE_LIMITS = Object.freeze({
   oneLiner: 500,
   /** 名片一句话 = the cast name card's one-liner. */
   cardOneLiner: CAST_LIMITS.oneLiner,
-  /** Part 24k-2: a welcome line is at most 200 characters, and a character has 1-8 of them. */
+  /** A welcome line is at most 200 characters, and a character has 1-8 of them. */
   welcome: 200,
   welcomeLines: 8,
   text: 2_000,
   listItem: 100,
   listItems: 30,
-  /** Part 24k-2: one 主 and up to 4 点缀 are stored (the player uses the 主 and the first 2). */
+  /** One 主 and up to 4 点缀 are stored (the player uses the 主 and the first 2). */
   paletteItems: 5,
   colourName: 24,
   persona: 20_000,

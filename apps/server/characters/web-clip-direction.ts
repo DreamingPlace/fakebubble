@@ -10,7 +10,7 @@ import { webCharacterDeleted } from './web-character-deleted.ts';
 import { identifier } from './template-validation.ts';
 
 /**
- * Part 30 section 3: 按反馈重录, the text half. The draft text model rewrites ONE line with direction markup placed inside the
+ * 按反馈重录, the text half. The draft text model rewrites ONE line with direction markup placed inside the
  * sentence, following the person's feedback. Money exactly as for every other call: the price must be in force, the local hold and
  * the shared-budget reservation are made BEFORE the provider is called, an UNKNOWN call is never sent again and keeps its hold,
  * a known bill is settled once. The hard rule is checked after the bill is recorded: removing the markup must give back the

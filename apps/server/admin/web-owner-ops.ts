@@ -43,7 +43,7 @@ const list = <T>(value: unknown, ok: (item: unknown) => item is T): T[] => {
 };
 
 /**
- * Part 31: the owner's operations. Every write here is idempotent per request id (web_owner_requests: the request id, a hash of the
+ * The owner's operations. Every write here is idempotent per request id (web_owner_requests: the request id, a hash of the
  * body and the COUNTS the first run produced), writes one web_admin_audit row that holds a fixed action and a count (never an
  * id or content), and is refused for anyone but the owner (arc order: the owner or the 角色 category grant).
  * The business object is the only writer; nothing here calls a provider, reserves, releases or settles money.
@@ -215,7 +215,7 @@ export class WebOwnerOps {
     return { previews: done.a, runs: done.b };
   }
 
-  /** Part 31b: 多轮预演 runs. Same rules as 预演: content goes, every money row of web_rehearsal_calls stays; a running run is refused whole. */
+  /** 多轮预演 runs. Same rules as 预演: content goes, every money row of web_rehearsal_calls stays; a running run is refused whole. */
   deleteRehearsals(auth: Auth, input: unknown) {
     const actor = this.actor(auth, 'owner');
     const body = exact(input, ['requestId', 'runIds']);

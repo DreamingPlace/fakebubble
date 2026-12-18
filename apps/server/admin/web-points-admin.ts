@@ -296,7 +296,7 @@ export function highestMicrosPerPoint(store: Store, now: number): number | null 
 }
 
 /**
- * Part 24c: may this player be paid points for a co-creation note? EXACTLY the population 积分发放 grants to: the points feature is on,
+ * May this player be paid points for a co-creation note? EXACTLY the population 积分发放 grants to: the points feature is on,
  * the player's tier is registered or daily_refill (classify), and hasPoints agrees. Guests and unlimited players/accounts never.
  */
 export function cocreationReceiver(

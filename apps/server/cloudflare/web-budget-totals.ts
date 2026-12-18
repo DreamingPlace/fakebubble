@@ -4,9 +4,8 @@ import type { SQLInputValue } from '../platform/store-contract.ts';
 import type { DurableSQLStorage } from './store.ts';
 
 /**
- * Part 66: O(1) budget totals. Before this, every reservation (and every top-up and every summary RPC) answered "how much is spent
- * and held?" with a SUM over cf_web_budget_calls, a table that keeps EVERY call ever made: the rows read per reservation grew with all
- * calls ever (measured: 2 012 rows at 1k calls, 200 024 at 100k), so the total grew quadratically.
+ * O(1) budget totals keep reservations, top-ups and summaries from scanning the full call ledger. Summing it on every
+ * reservation would make total reads grow quadratically with the number of calls.
  *
  * `cf_web_budget_totals` keeps, per provider, exactly what that SUM computed: spent = SUM(charged_micros), held = SUM(held_micros of
  * the unsettled calls). Three triggers on cf_web_budget_calls keep it, inside the SAME statement (so the same transaction) as the

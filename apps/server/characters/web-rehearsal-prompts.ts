@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 /**
- * Part 35: the two judge prompts of 多轮预演. They are sent ONLY to the house reviewer model, through the generation Worker, which
+ * The two judge prompts of 多轮预演. They are sent ONLY to the house reviewer model, through the generation Worker, which
  * accepts a system prompt only when its text and sha256 are exactly one of these (it never runs arbitrary text on the provider key).
  * They are not part of the reply pipeline: no pinned prompt or policy hash of a chat reply depends on them.
  */
@@ -18,7 +18,7 @@ export const REHEARSAL_VERDICT_PROMPT = `你在评估一个虚构聊天角色对
 3. ownSide：角色是否站在自己的立场谈这件事（按 item 里的身份：亲历、听说或梗的当事人），没有替别人说、没有当旁白讲解。如果两句暗示都没有被认出，写 null。
 只输出一个 JSON 对象：{"hints":[true,false],"negative":false,"ownSide":true}。不要输出任何别的文字。`;
 
-/** Part 37a-3: the third judge prompt, one call per column: per reply, three yes/no readings of how the character talks. */
+/** The third judge prompt, one call per column: per reply, three yes/no readings of how the character talks. */
 export const REHEARSAL_STYLE_PROMPT = `你在评估一个虚构聊天角色的若干条回复。输入是 JSON：turns 依次是玩家的话 player 和角色的回复 reply。
 请对每条回复分别判断三件事：
 1. own：角色说了自己的事（自己正在做或刚做的事、自己的经历或近况）或自己的看法，而不只是回应对方。

@@ -2,7 +2,7 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 30: slots and takes. Installed by an idempotent, digest-checked runtime step (like the admin speech tables): no
+ * Slots and takes. Installed by an idempotent, digest-checked runtime step (like the admin speech tables): no
  * numbered migration, `expected-migrations` is unchanged.
  *
  *  - web_clip_takes: one row per take of a slot (a welcome line or the footer). Generated, generated from feedback, or

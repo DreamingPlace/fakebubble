@@ -9,18 +9,18 @@ import { parseWebConcurrency, parseWebDailyReplyLimit, type WebConcurrency } fro
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 /**
- * Part 66: "does this table / index / trigger exist?" - the form every runtime step and reader uses. sqlite_master has no index on
- * name, so each such SELECT reads EVERY schema row (about 930 on a production business object): measured at ~900 000 rows read per
- * reply, nearly all of the business object's rows read. The answer is now served from one in-memory copy of (type, name), read
+ * The table / index / trigger existence checks used by runtime steps and readers. sqlite_master has no index on name,
+ * so answering from an in-memory copy of (type, name) avoids a schema scan for each check.
+ * The copy is read
  * once and dropped whenever this store runs DDL or a transaction fails (it might have rolled DDL back). This object is the only
  * writer of its schema (one store per object), so the copy can never miss a change made elsewhere.
  */
 const EXISTS =
   /^SELECT 1 FROM sqlite_master WHERE (?:type='(table|index|trigger|view)' AND )?name=(?:'([A-Za-z0-9_]+)'|\?)$/;
 /**
- * Part 66b: the runtime steps' own schema checks (one per step, ~40 at every start) read a statement by name, a list of names, or a
- * family by prefix: each was a scan of every schema entry (~950 rows, ~38k rows per start). They are answered from the same copy,
- * which now keeps each entry's statement too. Only these exact shapes; any other query of sqlite_master goes to SQLite.
+ * The runtime steps' schema checks ask for statements by name, a list of names, or a prefix. Reuse the same schema
+ * copy to avoid scanning every entry on each check.
+ * Only these exact shapes use the copy; any other query of sqlite_master goes to SQLite.
  */
 const SQL_OF =
   /^SELECT sql FROM sqlite_master WHERE (?:type=(?:'(table|index|trigger|view)'|(\?)) AND )?name=(?:'([A-Za-z0-9_]+)'|\?)$/;
@@ -54,13 +54,13 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
   readonly castContext: boolean;
   readonly guestOneCharacter: boolean;
   readonly playerModelChoice?: readonly PlayerModelId[];
-  /** Which optional provider keys exist (Part 21g), set by the business object from the generation Worker; absent = not checked. */
+  /** Which optional provider keys exist, set by the business object from the generation Worker; absent = not checked. */
   playerModelKeys?: Readonly<Partial<Record<'gemini' | 'xai', boolean>>>;
   /** The BYOK providers the owner can rehearse (his test key is on the generation Worker); value = the chat models that key lists. */
   rehearsalTestModels?: Readonly<Partial<Record<'anthropic' | 'openai', readonly { id: string; name: string }[]>>>;
   private readonly storage: DurableSQLStorage;
   private closed = false;
-  /** Part 66: name -> type of every schema object, or null until read (see EXISTS). */
+  /** Name -> type of every schema object, or null until read (see EXISTS). */
   private schemaNames: Map<string, { type: string; sql: string | null }> | null = null;
   /** Whether DDL ran in the current transaction (a rollback then drops the schema cache). */
   private ddlRan = false;
@@ -82,9 +82,9 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
       publicFreeTier?: boolean;
       /** CHAT_REVIEW_ENABLED. */
       chatReview?: boolean;
-      /** CAST_CONTEXT_ENABLED (Part 24a). */
+      /** CAST_CONTEXT_ENABLED. */
       castContext?: boolean;
-      /** GUEST_ONE_CHARACTER_ENABLED (Part 26a). */
+      /** GUEST_ONE_CHARACTER_ENABLED. */
       guestOneCharacter?: boolean;
       /** PLAYER_MODEL_CHOICE_ENABLED with the models PLAYER_TEXT_MODELS offers; absent = off. */
       playerModelChoice?: readonly PlayerModelId[];
@@ -163,7 +163,7 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
           ),
         'WEB_CLOUD_MEDIA_MODE_MISMATCH',
       );
-      // Part 66b: foreign keys are ENFORCED (checked here at every start, a pragma read); the FULL check of every row (~37 k rows
+      // Foreign keys are ENFORCED (checked here at every start, a pragma read); the FULL check of every row (~37 k rows
       // read at production size, on every start) runs once per deploy and on demand instead (web-cost66b-schema.ts, business.ts).
       ensure(
         this.get<{ foreign_keys: number }>('PRAGMA foreign_keys')?.foreign_keys === 1,
@@ -295,7 +295,7 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
     return this.all<T>(sql, ...params)[0];
   }
   /**
-   * Part 66: how many statements changed rows (the scheduler's own lease row excluded). The alarm compares it before and after a
+   * How many statements changed rows (the scheduler's own lease row excluded). The alarm compares it before and after a
    * pump: a pump that changed nothing made no progress (see CloudQueueAlarm). Only a count: no statement or value is kept.
    */
   writes = 0;
@@ -322,7 +322,7 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
       } catch (error) {
         // Rolled back: nothing it wrote counts as progress.
         this.writes = writes;
-        // A rolled-back transaction that ran DDL may have undone it: read the schema again next time (Part 66). Only then: a
+        // A rolled-back transaction that ran DDL may have undone it: read the schema again next time. Only then: a
         // refused write (a constraint, a failed check) leaves the schema as it was, and re-reading it costs every schema row.
         if (this.ddlRan) this.schemaNames = null;
         this.ddlRan ||= ddl;

@@ -2,7 +2,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { effectiveTier } from './web-model-settings.ts';
 
 /**
- * Part 26a (flag GUEST_ONE_CHARACTER_ENABLED, default off): an unregistered guest chats with one character.
+ * With GUEST_ONE_CHARACTER_ENABLED (default off), an unregistered guest chats with one character.
  *
  * Who is locked: a principal of kind 'guest' that is not registered (isRegistered false) and holds no unlimited / daily_refill
  * entitlement - exactly `effectiveTier(...).tier === 'guest'`. Registered players, holders and accounts are never locked.
@@ -19,7 +19,7 @@ export const guestLockApplies = (store: Reader, principalId: string, now: number
 
 /** The characters this guest already has a message with (in first-contact order). */
 export function guestCharacterIds(store: Reader, principalId: string): string[] {
-  // Part 24l: only characters that are in the catalog count; one that went offline no longer holds the guest.
+  // Only characters that are in the catalog count; one that went offline no longer holds the guest.
   const onlyCatalog = store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_catalog'")
     ? 'AND c.private_character_id IN (SELECT character_id FROM web_character_catalog)'
     : '';

@@ -14,7 +14,7 @@ import {
 } from '../../../packages/contracts/speech-profile.ts';
 
 /**
- * Part 37b: the 新+档案 writer's two additions to a v8 request. NO model call, NO router, NO embeddings: plain rules over the player's
+ * The 新+档案 writer's two additions to a v8 request. NO model call, NO router, NO embeddings: plain rules over the player's
  * latest message and the recent turns, and ONE character's own settings (the request's `character`). Nothing from another character
  * is ever reachable from here: the only input is the request being built.
  *

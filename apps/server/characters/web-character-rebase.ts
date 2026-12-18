@@ -6,7 +6,7 @@ import { DAILY_LIFE_KEY, DAILY_LIFE_LABEL } from '../../../packages/contracts/co
 import type { WebCharacterProfile } from './web-character-catalog.ts';
 
 /**
- * Part 55: a character draft is saved against the revision AND the published version it was read at. When either has moved on (an
+ * A character draft is saved against the revision AND the published version it was read at. When either has moved on (an
  * adoption wrote into the draft, a publish or a restore made a new live version) the save is not refused any more: the server
  * merges the page's edit into what is stored now, field by field (`packages/contracts/draft-merge.ts`). Only a field changed on
  * both sides is a conflict, and it is named.

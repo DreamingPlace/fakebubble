@@ -29,7 +29,7 @@ import {
 } from './web-export-tables.ts';
 
 /**
- * Part 57: 导出. One entry, `export`, for every page's 「导出」 button. The business object builds the table from the same sources and
+ * 导出. One entry, `export`, for every page's 「导出」 button. The business object builds the table from the same sources and
  * under the same permission as the page (the owner alone for conversations, calls and failures), streams it out as one file per part
  * and keeps nothing: no file, no cache. Every call writes ONE audit row (who, which export, the filters, the row count): no content.
  */
@@ -45,7 +45,7 @@ export const EXPORT_KINDS = [
   'broadcast',
   'shares',
   'rehearsal',
-  // Part 36: 语音反馈 (the 👎 replies; owner only, like the transcripts they quote).
+  // 语音反馈 (the 👎 replies; owner only, like the transcripts they quote).
   'feedback',
 ] as const;
 export type ExportKind = (typeof EXPORT_KINDS)[number];
@@ -66,7 +66,7 @@ export interface ExportDeps {
   broadcast?: { list(auth: Auth): never } | null;
   shareStats?: (() => { created: number; opened: number; expired: number; active: number }) | null;
   cocreation?: CocreationExportSource | null;
-  /** Part 36: the 语音反馈 page's own table (owner only). */
+  /** The 语音反馈 page's own table (owner only). */
   feedback?: { exportSheets(filters: Record<string, unknown>): Sheet[] } | null;
 }
 

@@ -16,11 +16,11 @@ import { turnMemberIds } from './web-turns.ts';
 import { webFeedbackInstalled } from './web-feedback-schema.ts';
 
 /**
- * Part 36: 语音反馈 (the owner's page). Counts of 👍 / 👎 per character, per 回复写法 and per model over a range, and the list of the 👎
+ * 语音反馈 (the owner's page). Counts of 👍 / 👎 per character, per 回复写法 and per model over a range, and the list of the 👎
  * replies, newest first. Each item is in the SAME pseudonymous form as the 测试对话 transcripts: the review page's anonymous code, the
  * player's nicknames replaced, every text scrubbed of an email / uuid / long hex; never an id, email, nickname or IP hash. The owner can
  * mark an item 「已听」 and play her voice. Owner only (it shows transcripts); every action checks the session, CSRF and Origin first.
- * Her hidden plan (Part 58: 读到 / 目的) is read from the stored candidate of the reply, the way 测试对话 reads it (nicknames replaced,
+ * Her hidden plan (读到 / 目的) is read from the stored candidate of the reply, the way 测试对话 reads it (nicknames replaced,
  * scrubbed, cut at 200 characters); an item of a 旧 reply, or one with no plan, carries none.
  */
 type Auth = { cookie: unknown; csrf: unknown; origin: unknown };
@@ -51,7 +51,7 @@ export interface FeedbackItem {
   replyText: string;
   hasVoice: boolean;
   heard: boolean;
-  /** Part 58: what she read behind the player's words and what she aimed for (null = none). */
+  /** What she read behind the player's words and what she aimed for (null = none). */
   plan: { read: string; aim: string } | null;
 }
 export interface FeedbackCounts {
@@ -339,7 +339,7 @@ export class WebFeedbackAdmin {
     return { contentType: 'audio/wav', base64: Buffer.from(bytes).toString('base64') };
   }
 
-  /** The export (Part 57): the same items under the same filters, with the rating column. Owner only; whitelisted columns. */
+  /** The export: the same items under the same filters, with the rating column. Owner only; whitelisted columns. */
   exportSheets(filters: Record<string, unknown>): Sheet[] {
     const parsed = parseFeedbackFilters({ range: 30, ...filters });
     const { items } = webFeedbackInstalled(this.store)

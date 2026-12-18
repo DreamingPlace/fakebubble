@@ -73,7 +73,7 @@ export function readLiveBudgetHistory(): BudgetHistory[] {
           };
         });
       for (const provider of ['deepseek', 'fish'] as const) {
-        // Part 21b: the text bucket also holds xAI and Gemini spend (see budgetBucket). With only DeepSeek rows the
+        // The text bucket also holds xAI and Gemini spend (see budgetBucket). With only DeepSeek rows the
         // query result is the historical one.
         const members = bucketProviders(provider);
         const marks = members.map(() => '?').join(',');

@@ -2,7 +2,7 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 35: storage of 多轮预演. NO numbered migration (expected-migrations is untouched): the tables are installed idempotently at
+ * Storage of 多轮预演. NO numbered migration (expected-migrations is untouched): the tables are installed idempotently at
  * business-object start and checked against the digest of these statements. A mismatch stops the start with
  * WEB_REHEARSAL_SCHEMA_MISMATCH.
  *
@@ -13,7 +13,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  * before the call, an UNKNOWN call keeps both, a known bill is settled once.
  *
  * Content (the player lines, the replies) lives in `web_rehearsal_turns`, `web_rehearsal_units.result_json` and the call outputs.
- * Only the money columns of a known call are write-protected, so a later deletion of transcripts (Part 31) can clear content
+ * Only the money columns of a known call are write-protected, so a later deletion of transcripts can clear content
  * without touching a bill.
  */
 const statements = [

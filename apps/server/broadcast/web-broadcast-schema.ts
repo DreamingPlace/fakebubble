@@ -3,7 +3,7 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 42: 广播. The tables are installed by an idempotent, digest-checked runtime step (like the 预演 queue and the admin speech
+ * 广播. The tables are installed by an idempotent, digest-checked runtime step (like the 预演 queue and the admin speech
  * path). No numbered migration: `expected-migrations` stays as it was. STOP code on any drift: WEB_BROADCAST_SCHEMA_MISMATCH.
  *
  *  - web_broadcast_requests: one row per console request id (create, edit, cancel, send now): the request hash and the broadcast

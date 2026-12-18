@@ -2,7 +2,7 @@ import { ensure } from '../../../packages/domain/errors.ts';
 
 /**
  * Bounds password-hash work from the business object: at most `running` at once, at most `waiting` queued, then RATE_LIMITED.
- * Part 32: the hash itself runs in the KDF entrypoint (its isolate refuses beyond WEB_KDF_LIMITS.isolateConcurrent, and this
+ * The hash itself runs in the KDF entrypoint (its isolate refuses beyond WEB_KDF_LIMITS.isolateConcurrent, and this
  * gate plus the admin's single slot never send more than that); the gate still exists so a flood queues here, not there.
  * A queued job starts on a later turn of the event loop, so a request that arrived meanwhile (a chat poll) is served between
  * two hashes instead of after all of them.

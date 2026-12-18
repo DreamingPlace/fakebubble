@@ -26,7 +26,7 @@ export interface WebInputSnapshot extends Source {
   template_digest: string;
   frozen_at: number;
   snapshot_digest: string;
-  /** Part 24a (schema 129): the compiled cast view of this character, or NULL x3 when the switch was off / nothing was published. */
+  /** The compiled cast view of this character (schema 129), or NULL x3 if the switch is off or nothing is published. */
   cast_version?: number | null;
   cast_json?: string | null;
   cast_digest?: string | null;
@@ -60,7 +60,7 @@ export function freezeInputSnapshot(store: WebStore, operationId: string, now: n
     operationId,
   );
   ensure(row && row.input_body.length > 0, 'WEB_INPUT_SNAPSHOT_SOURCE_INVALID');
-  // Part 24a: with CAST_CONTEXT_ENABLED on and a publication, the character's compiled view is frozen right here, next to
+  // With CAST_CONTEXT_ENABLED on and a publication, the character's compiled view is frozen right here, next to
   // template_json. Otherwise the three columns stay NULL and the digest below is exactly what it was before 129.
   const schema = store.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? -1;
   const cast = schema >= 129 ? castFreeze(store, row.character_id) : null;

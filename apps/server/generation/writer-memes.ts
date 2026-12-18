@@ -12,7 +12,7 @@ import {
 import { castSelectFingerprint } from '../cast/cast-select.ts';
 
 /**
- * Part 37c-1: what 新+档案+梗 adds to a 新+档案 request. The matched dictionary entries (frozen in the request as `memeHits`, with the
+ * What 新+档案+梗 adds to a 新+档案 request. The matched dictionary entries (frozen in the request as `memeHits`, with the
  * character's level for each) go in the system message AFTER everything stable and after the picked examples; with no match nothing
  * is added at all. The selected cast context (`request.cast`, selected per reply by cast-select.ts) is printed exactly as 24a prints it.
  *

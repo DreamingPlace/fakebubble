@@ -81,7 +81,7 @@ interface TakeRow {
 }
 
 /**
- * Part 42: 广播 - a character sends a text and/or voice message to every REGISTERED player.
+ * 广播 - a character sends a text and/or voice message to every REGISTERED player.
  *
  * The business object is the only writer. The console routes only record a broadcast (a request-id-idempotent row); the executor's
  * alarm starts it at its time and writes the messages in short batches (a broadcast id and a recipient cursor), so a large send never

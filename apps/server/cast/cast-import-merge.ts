@@ -23,7 +23,7 @@ import {
 } from '../../../packages/contracts/web-cast.ts';
 
 /**
- * The cast file import as a three-way merge (Part 24b-8). Pure: three normalized documents in, one document and a list of conflicts
+ * The cast file import as a three-way merge. Pure: three normalized documents in, one document and a list of conflicts
  * out; no store, no clock, no randomness.
  *
  *   base  = the draft revision the file was exported from (history keeps it),

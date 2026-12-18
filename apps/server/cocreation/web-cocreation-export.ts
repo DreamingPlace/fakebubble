@@ -12,7 +12,7 @@ import { wordingTablesExist } from './web-cocreation-wordings-schema.ts';
 import { worldbgTableExists } from './web-cocreation-worldbg-schema.ts';
 
 /**
- * Part 57: 共创收件箱 as a table, one row per answer of a note. The player is the inbox's own anonymous code (玩家#xxxx, a keyed hash
+ * 共创收件箱 as a table, one row per answer of a note. The player is the inbox's own anonymous code (玩家#xxxx, a keyed hash
  * of the principal): no id, no email, no nickname, no invite code, no IP. The administrators' private note text is not exported.
  */
 type Auth = { cookie: unknown; csrf: unknown; origin: unknown };
@@ -154,7 +154,7 @@ export function cocreationSheets(
       row.paid_points,
     ];
   });
-  // Part 65: the world background suggestions are one more kind of row (类型 世界背景): anonymous code, text, state, adoption, points.
+  // The world background suggestions are one more kind of row (类型 世界背景): anonymous code, text, state, adoption, points.
   // They are about no character, so a character filter leaves them out; status, star and search apply as for every other row.
   const stamped = out.map((cells, index) => ({ t: rows[index]!.created_at, cells }));
   if (characterId === null && worldbgTableExists(store)) {

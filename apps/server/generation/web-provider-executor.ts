@@ -48,16 +48,16 @@ export class WebProviderExecutor {
   private readonly queryVectors = new Map<string, QueryVector>();
   private readonly activity: { hold(task: Promise<void>): void; settled(): Promise<void> } | undefined;
   /**
-   * Part 54: where each running stage gets its OWN request context. Cloudflare limits one invocation to 6 simultaneous outbound
-   * connections, and the alarm used to start up to 20 text + 4 voice stages inside ONE invocation. With a dispatcher, the alarm only
+   * Where each running stage gets its OWN request context. Cloudflare limits one invocation to 6 simultaneous outbound
+   * connections, so with a dispatcher the alarm only
    * ANSWERS "start this stage" with a short call that returns at once, and the stage runs in the invocation that call opened
-   * (see startLaunched). Without one (local transport, tests) a stage runs where it was scheduled, as before.
+   * (see startLaunched). Without a dispatcher (local transport, tests) a stage runs where it was scheduled.
    */
   private readonly dispatch: ((launchId: string) => Promise<unknown>) | undefined;
   private readonly launches = new Map<string, () => Promise<void>>();
   lastError: string | null = null;
   /**
-   * Part 66: operations whose end (expiry, an UNKNOWN reply's end) was refused. Part 66b: a refused end is no longer retried as is.
+   * Operations whose end (expiry or the end of an UNKNOWN reply) was refused are not retried as is.
    * The reply is ended once, as failed, by WebDispatchLedger.forceEnd (UNKNOWN attempts untouched and held, never retried; counters
    * given back where they are still counted), and ONE event names the refusal and what was out of step (fixed labels, no id). Only
    * when that forced end itself cannot run (the coordinator lease was lost in between, a storage error) does the operation wait,
@@ -67,7 +67,7 @@ export class WebProviderExecutor {
   private readonly refused = new Set<string>();
   private readonly refusedRound = { count: 0, until: 0 };
   private refusedThisPass = false;
-  /** Part 66b: replies ended by forceEnd since this object started, by refusal code (operators and tests; no id). */
+  /** Replies ended by forceEnd since this object started, by refusal code (operators and tests; no id). */
   readonly forcedEnds = new Map<string, number>();
   /** When this operation's end may be tried again (0 = now). */
   retryAt(operationId: string) {
@@ -487,11 +487,11 @@ export class WebProviderExecutor {
     this.refusedThisPass = false;
     // Everything in flight is known before this pass recovers, resumes or expires anything, so whatever it finishes is reported.
     this.reportFinished();
-    // Part 54: self-healing. A legacy UNKNOWN call still holds a running-slot ticket (its money stays held), and a legacy
+    // Self-healing. A legacy UNKNOWN call still holds a running-slot ticket (its money stays held), and a legacy
     // 'unknown' reply still holds its player's slot until its deadline: free the first and end the second now.
     try {
       healLegacyUnknownTickets(this.store);
-      // Part 66b: a provider call a restart left `sent` after its reply ended becomes UNKNOWN, visible in 未确认的调用.
+      // A provider call a restart left `sent` after its reply ended becomes UNKNOWN, visible in 未确认的调用.
       healEndedSentCalls(this.store, this.clock.now());
     } catch (error) {
       this.error(error);

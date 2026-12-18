@@ -61,8 +61,8 @@ import { buildByokRequest, normalizeByokResponse, usableByokKey } from './byok-t
 import { isReviewModelId } from '../../../packages/contracts/review-model.ts';
 
 /**
- * Part 64: false only for a Claude / GPT call with no ByokCall and no test key (nothing to reserve, and no key to send either).
- * A call on a player's key (Part 63's ByokCall) goes through the caller's meter like any other: that meter is the caller's own
+ * False only for a Claude / GPT call with no ByokCall and no test key (nothing to reserve, and no key to send either).
+ * A call on a player's key (`ByokCall`) goes through the caller's meter like any other: that meter is the caller's own
  * bookkeeping (the business object records it under the 'byok' pseudo-provider and holds nothing of the owner's budget).
  */
 const ledgered = (ref: ModelRef, byok?: ByokCall) =>
@@ -176,7 +176,7 @@ export function parseDeepSeekToolResponse(
   }
 }
 
-/** Part 37a: the plain-text answer of the v8 writer. No tool call is allowed; the draft payload is `{text}`. */
+/** The plain-text answer of the v8 writer. No tool call is allowed; the draft payload is `{text}`. */
 export function parsePlainTextResponse(value: unknown): { text: string } {
   object(value);
   ensure(Array.isArray(value.choices) && value.choices.length === 1, 'INVALID_TEXT_RESPONSE');
@@ -214,7 +214,7 @@ const KNOWN_DRAFT_MODELS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Part 63: a player's own key for ONE generation call: the ONE key mechanism (Part 64's adapters read it too). It exists only in the
+ * A player's own key for ONE generation call: the same mechanism for every adapter. It exists only in the
  * arguments of that call: the generator never stores it, never logs it and puts it nowhere but the request header to the player's
  * own provider. The providers a player may bring a key for are the registry's; nothing here names one.
  */
@@ -232,7 +232,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
   readonly providerCalls = 'external' as const;
   #apiKey: string;
   #keys: Readonly<Partial<Record<'xai' | 'gemini', string>>>;
-  /** Part 64: the owner's test keys (generation Worker secrets). Used only by a route entry that says keySource 'test'. */
+  /** The owner's test keys (generation Worker secrets). Used only by a route entry that says keySource 'test'. */
   #testKeys: Readonly<Partial<Record<ByokProviderId, string>>>;
   #fetch: typeof fetch;
   #policy: TextGenerationPolicy;
@@ -261,15 +261,15 @@ export class DeepSeekTextGenerator implements TextGenerator {
   get policyHash() {
     return generationPolicyHash(this.#policy);
   }
-  /** Part 37a: the policy hash of a v8 reply (the resolved policy plus the pinned v8 prompts, protocol and sampling). */
+  /** The policy hash of a v8 reply (the resolved policy plus the pinned v8 prompts, protocol and sampling). */
   get writerPolicyHash() {
     return writerPolicyHash(JSON.stringify(this.#policy));
   }
-  /** Part 37b: the policy hash of a 新+档案 reply (the v8 hash plus the pin of the profile words and rules). */
+  /** The policy hash of a 新+档案 reply (the v8 hash plus the pin of the profile words and rules). */
   get writerProfilePolicyHash() {
     return writerPolicyHash(JSON.stringify(this.#policy), true);
   }
-  /** Part 37c-1: the policy hash of a 新+档案+梗 reply (the profile hash plus the pin of the meme words and selection rules). */
+  /** The policy hash of a 新+档案+梗 reply (the profile hash plus the pin of the meme words and selection rules). */
   get writerMemesPolicyHash() {
     return writerPolicyHash(JSON.stringify(this.#policy), true, true);
   }
@@ -287,10 +287,10 @@ export class DeepSeekTextGenerator implements TextGenerator {
       fetch?: typeof fetch;
       /** xAI / Gemini keys. A missing key makes that model unavailable (answered as definitely-not-billed), never a crash. */
       keys?: { xai?: string | undefined; gemini?: string | undefined };
-      /** Part 64: the owner's test keys, for 多轮预演 only. A player's key is never here: it comes per call. */
+      /** The owner's test keys, for 多轮预演 only. A player's key is never here: it comes per call. */
       testKeys?: { anthropic?: string | undefined; openai?: string | undefined };
       /**
-       * Part 54: a limit for EACH provider call, well below the RPC limit and the stage lease. It is NOT part of the policy
+       * A limit for EACH provider call, well below the RPC limit and the stage lease. It is NOT part of the policy
        * (the policy, and so every policy hash, still carries timeoutMs 90 000 for the whole reply): a call that exceeds it is
        * interrupted and reported as TEXT_REQUEST_TIMEOUT, so generation always returns a structured result instead of hanging.
        */
@@ -352,7 +352,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
   }
 
   /**
-   * Part 30: ONE plain-text completion on the draft model (no tools, no thinking), for the clip-direction rewrite of an admin
+   * ONE plain-text completion on the draft model (no tools, no thinking), for the clip-direction rewrite of an admin
    * take. The caller has reserved the budget; this only sends. Returns the text and the usage the provider reported.
    */
   async completePlain(
@@ -361,7 +361,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
     authorize?: () => void | Promise<void>,
   ): Promise<{ text: string; inputTokens: number; outputTokens: number; model: string; receipt: unknown }> {
     ensure(!signal.aborted, 'TEXT_REQUEST_ABORTED');
-    // Part 35: a judge names its own (house reviewer) model; every older caller gets the draft model as before.
+    // A judge names its own house reviewer model; callers that do not name a model get the draft model.
     const model = input.model ?? this.model;
     const body = JSON.stringify({
       model,
@@ -422,7 +422,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
     accept: (stage: AcceptedV7StageOutput) => Promise<void>,
     meter?: ProviderMeter,
     route?: TextRoute,
-    /** Part 63: a player's own key for THIS call only (see ByokCall). Absent = the owner's keys, exactly as before. */
+    /** A player's own key for this call only (see ByokCall). If absent, use the owner's keys. */
     byok?: ByokCall,
   ): Promise<TextGenerationResult> {
     ensure(typeof accept === 'function', 'TEXT_STAGE_PROTOCOL_REQUIRED');
@@ -507,7 +507,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
     // A caller changing its request while draft generation awaits cannot broaden the review's scope.
     const frozen = structuredClone(request);
     const requestDigest = createHash('sha256').update(JSON.stringify(frozen)).digest('hex');
-    // Part 37a: a request that froze the v8 writer is read with the v8 pins; every other request is v7, unchanged.
+    // A request that froze the v8 writer is read with the v8 pins; every other request is v7, unchanged.
     const v8 = frozen.writer === 'v8';
     const policyHash = this.policyHashFor(frozen);
     if (knownDraft)
@@ -588,7 +588,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
       parse: (value: unknown) => T,
     ): Promise<T> => {
       ensure(!combined.aborted, errorCode(null));
-      // Part 37a-3: the v8 draft carries the addendum of the model that writes THIS call (a fallback model gets its own).
+      // The v8 draft carries the addendum of the model that writes THIS call (a fallback model gets its own).
       const messages = wellFormedMessages(
         v8 && !outputTool ? writerDraftMessages(frozen, ref.provider) : stageMessages,
       );
@@ -597,7 +597,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
       let value: unknown;
       let observer: ProviderCallObserver | undefined,
         recorded = false;
-      // Part 54: the limit of this one provider call (see callTimeoutMs). Starts when the call is about to be sent.
+      // The limit of this one provider call (see callTimeoutMs). Starts when the call is about to be sent.
       let callTimeout: AbortSignal | undefined;
       const callFailed = (error: unknown) =>
         callTimeout?.aborted &&
@@ -612,7 +612,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
         const user = createHash('sha256')
           .update(JSON.stringify([frozen.scope.worldId, frozen.scope.conversationId, frozen.scope.characterId]))
           .digest('hex');
-        // Part 64: Claude / GPT. The key is checked before anything else (no key = unavailable, nothing reserved or sent) and
+        // Claude / GPT. The key is checked before anything else (no key = unavailable, nothing reserved or sent) and
         // goes into the request headers only; never into the body, the wire hash, an error or a stage row.
         const byokKey = isByokProvider(ref.provider)
           ? usableByokKey(
@@ -637,7 +637,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
         const body = byokWire
           ? byokWire.body
           : !outputTool
-            ? // Part 37a: the v8 plain-text draft. No tool, thinking stays disabled, the pinned higher temperature.
+            ? // The v8 plain-text draft. No tool, thinking stays disabled, the pinned higher temperature.
               ref.provider === 'deepseek'
               ? (() => {
                   const { tool_choice: _choice, ...parameters } = this.#policy.stages.draft;
@@ -664,7 +664,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
             : ref.provider === 'deepseek'
               ? JSON.stringify({
                   ...textRequestParameters(this.#policy, stage, outputTool.function.name),
-                  // Part 26b: the model of THIS call (the route's review model); the policy's own model for every other call.
+                  // The model of THIS call (the route's review model); the policy's own model for every other call.
                   model,
                   messages,
                   tools: [outputTool],
@@ -699,7 +699,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
         ensure(!combined.aborted, errorCode(null));
         callTimeout = this.#callTimeoutMs === undefined ? undefined : AbortSignal.timeout(this.#callTimeoutMs);
         const sendSignal = callTimeout ? AbortSignal.any([combined, callTimeout]) : combined;
-        // Part 63: on a BYOK call the key is the player's, for THEIR provider only; the owner's keys are never used for it.
+        // On a BYOK call the key is the player's, for THEIR provider only; the owner's keys are never used for it.
         const key = byokWire
           ? ''
           : byok
@@ -849,7 +849,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
           error instanceof DomainError &&
           !combined.aborted &&
           isNotBilled(error.code);
-        // Part 64: a BYOK text call is the documented exception to "reserve before every provider call": the player's own key
+        // A BYOK text call is the documented exception to "reserve before every provider call": the player's own key
         // pays, so nothing is held from the owner's budget (and an UNKNOWN one has nothing to keep or release). The owner's TEST
         // key (多轮预演, keySource 'test') still goes through the caller's meter: the rehearsal ledger records every call.
         const unmetered = !ledgered(ref, byok);
@@ -892,7 +892,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
       }
     } catch (error) {
       // No draft fallback or hidden third call; retain known first-stage usage if review fails.
-      // Part 54: a call that hit its own per-call limit reports that, not a generic network error.
+      // A call that hit its own per-call limit reports that, not a generic network error.
       const last = stages.at(-1);
       const code =
         last?.status === 'failed' && last.errorCode === 'TEXT_REQUEST_TIMEOUT' && !signal.aborted
