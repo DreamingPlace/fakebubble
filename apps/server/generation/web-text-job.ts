@@ -5,7 +5,12 @@ import type { WebStageRun, WebTextJob, WebTextRun } from '../../../packages/cont
 import { BYOK_KEY_SHAPE } from '../../../packages/contracts/byok.ts';
 import { DeepSeekTextGenerator, type ByokCall } from './deepseek.ts';
 import { TextGenerationFailure } from './text-generation-error.ts';
-import { WRITER_V8_PROMPT_SHA256, writerPromptBytesHash } from './writer-v8.ts';
+import {
+  WRITER_NATURAL_GUARD_SHA256,
+  WRITER_V8_PROMPT_SHA256,
+  naturalGuardHash,
+  writerPromptBytesHash,
+} from './writer-v8.ts';
 import { WRITER_PROFILE_SHA256, writerProfileHash } from './writer-profile.ts';
 import { WRITER_MEMES_SHA256, writerMemesHash } from './writer-memes.ts';
 
@@ -86,6 +91,8 @@ export async function runWebTextJob(context: WebTextJobContext, input: WebTextJo
     if (request.writerProfile === true)
       ensure(writerProfileHash() === WRITER_PROFILE_SHA256, 'WEB_WRITER_PIN_MISMATCH');
     if (request.writerMemes === true) ensure(writerMemesHash() === WRITER_MEMES_SHA256, 'WEB_WRITER_PIN_MISMATCH');
+    if (request.naturalWriter === true)
+      ensure(naturalGuardHash() === WRITER_NATURAL_GUARD_SHA256, 'WEB_WRITER_PIN_MISMATCH');
     ensure(text.policyHashFor(request) === job.policyHash, 'WEB_PROVIDER_WIRE_MISMATCH');
     // The route is data from the business object, one model per stage. A longer chain is refused: the second model would
     // need a reservation this call does not have.

@@ -18,10 +18,18 @@ export const GENERATED_WRITER_PROMPTS = new URL(
   '../apps/server/generation/writer-prompts.generated.ts',
   import.meta.url,
 );
+/**
+ * the natural path's prompt files (prompts/v8/natural-*.md) live in their own module, so PROMPTS_V8 and every v8 hash are unchanged.
+ */
+export const GENERATED_NATURAL_PROMPTS = new URL(
+  '../apps/server/generation/natural-prompts.generated.ts',
+  import.meta.url,
+);
 const isCast = (file: string) => file.startsWith('cast-');
 const isClip = (file: string) => file.startsWith('clip-');
 const isSeed = (file: string) => file.startsWith('seed-');
 const isTidy = (file: string) => file.startsWith('tidy-');
+const isNatural = (file: string) => file.startsWith('natural-');
 
 const camel = (name: string) => name.replace(/-([a-z])/gu, (_, letter: string) => letter.toUpperCase());
 
@@ -39,7 +47,10 @@ export function renderTidyPromptsModule(dir: URL = PROMPT_DIR): string {
   return render(dir, isTidy, 'PROMPTS_TIDY');
 }
 export function renderWriterPromptsModule(dir: URL = WRITER_DIR): string {
-  return render(dir, () => true, 'PROMPTS_V8', 'prompts/v8/*.md');
+  return render(dir, (file) => !isNatural(file), 'PROMPTS_V8', 'prompts/v8/*.md');
+}
+export function renderNaturalPromptsModule(dir: URL = WRITER_DIR): string {
+  return render(dir, isNatural, 'PROMPTS_NATURAL', 'prompts/v8/natural-*.md');
 }
 export function renderCastPromptsModule(dir: URL = PROMPT_DIR): string {
   return render(dir, isCast, 'PROMPTS_CAST');
@@ -70,6 +81,7 @@ if (import.meta.main) {
     [GENERATED_CLIP_PROMPTS, renderClipPromptsModule()],
     [GENERATED_TIDY_PROMPTS, renderTidyPromptsModule()],
     [GENERATED_WRITER_PROMPTS, renderWriterPromptsModule()],
+    [GENERATED_NATURAL_PROMPTS, renderNaturalPromptsModule()],
   ] as const;
   if (process.argv.includes('--check')) {
     for (const [file, next] of targets) {
