@@ -194,6 +194,9 @@ export interface TextGenerationRequest {
   // level, frozen with the request. `writerMemes` alone (no hits) is a reply where nothing matched: nothing about memes is printed.
   writerMemes?: true;
   memeHits?: import('./web-memes.ts').MemeHit[];
+  // 自然度新版 (needs writerProfile: 新+档案 or 新+档案+梗): the owner's experimental switch, frozen with the request. Absent = off, and
+  // then the request, the writer pins and the protocol digest are what they were without the switch.
+  naturalWriter?: true;
   // (v8, voice only): the frozen voice model of this reply is Drama 3, so a spoken line may carry inline directions.
   voiceDirections?: boolean;
   sceneContext?: import('./scenes.ts').SceneState;

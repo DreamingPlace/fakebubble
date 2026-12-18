@@ -217,3 +217,15 @@ Times are UTC. Nothing here publishes; the 草稿 and its history are the review
 | 系统状态 → 回复结束 | a reply a reset ended shows the code `RESET_BY_PLAYER` with the sentence 玩家点了重新开始，这条回复被结束。 (kind 玩家取消) |
 | 对话回看 (and the 对话消息 export) | the reset is a marker line: speaker **重新开始**, text `（重新开始 · 经纪人）` (or 妈妈 / 爸爸), at the time of the reset. The hidden input of her opening line is not a line. An archived transcript keeps the marker as a player line with that exact text (the archive has three speakers only) and reads it back as the marker. |
 
+
+## 自然度新版 (实验)
+| Where | Words |
+|---|---|
+| 系统 → 模型与价格, its own card below 回复写法 | heading **自然度新版 (实验)** (hover: 只影响此后发送的消息。) · pill **关闭** / **已生效** / **未生效** · two options **关闭 · 开启** · the rule next to it, a reason and not an explanation: 仅「新+档案」「新+档案+梗」时生效 (`data-reason`). The pill says 已生效 only when the switch is on and 回复写法 is one of those two |
+| the confirmation (in place, once, in both directions) | 自然度新版 (实验)：关闭 → 开启。只影响此后发送的消息，已在生成的回复不变。 · 确认开启 / 确认关闭 · toast 已开启自然度新版 / 已关闭自然度新版 |
+| an administrator who is not the owner | the card is shown read-only: both options are disabled and the rule line starts 只读：只有主管理员可以切换 · |
+| 多轮预演, the options row | a third option **自然度新版** (hover: 只对「新+档案」「新+档案+梗」列生效；这一次运行的这些列都用新版。): one option per run, off by default, disabled unless a 新+档案 or 新+档案+梗 column is ticked; a run that used it shows 自然度新版 beside its title. It does not read the live switch |
+| the action log (stored row, no new words) | action `natural-writer-set`, target `off>on` / `on>off`; no player data |
+| errors | 「这个站点的自然度新版设置表与程序不一致，请联系主管理员。」 (`WEB_NATURAL_WRITER_SCHEMA_MISMATCH`) · 「自然度新版只对「新+档案」「新+档案+梗」列生效，请先选这两种列。」 (`REHEARSAL_NATURAL_NEEDS_PROFILE`) |
+
+Nothing reads the switch yet: when it is on, requests for 新+档案 and 新+档案+梗 carry one extra field, and the later change that uses it reads that field. With the switch off, requests, writer pins and the protocol digest are byte-identical to before.

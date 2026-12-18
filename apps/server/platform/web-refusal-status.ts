@@ -22,6 +22,7 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   INVALID_REHEARSAL_SCRIPT: 400,
   INVALID_REHEARSAL_SOURCE: 400,
   REHEARSAL_MEMES_NEED_CAST: 400,
+  REHEARSAL_NATURAL_NEEDS_PROFILE: 400,
   REHEARSAL_MODEL_UNAVAILABLE: 400,
   REHEARSAL_REQUEST_INVALID: 400,
   CAST_DRAFT_NOT_EMPTY: 400,
@@ -265,6 +266,7 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   WEB_FEEDBACK_SCHEMA_MISMATCH: 503,
   // Part 37c-1: the internet-meme dictionary's on/off table (a start-up refusal) and a switch for an entry the dictionary does not have.
   WEB_MEME_SCHEMA_MISMATCH: 503,
+  WEB_NATURAL_WRITER_SCHEMA_MISMATCH: 503,
   MEME_NOT_FOUND: 404,
   // Part 37c-1b: the owner's library (a start-up refusal, then the refusals of one write or one upload).
   WEB_MEMELIB_SCHEMA_MISMATCH: 503,

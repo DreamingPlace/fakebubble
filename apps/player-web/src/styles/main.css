@@ -5382,7 +5382,8 @@ button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-t
 
 /* Part 26b: 审核模型 (the switch on 模型与价格) and 审核对比 (a section of 预演). Tokens only; no inline styles. */
 .account-admin-page.admin-shell .models-review,
-.account-admin-page.admin-shell .models-writer {
+.account-admin-page.admin-shell .models-writer,
+.account-admin-page.admin-shell .models-natural {
   margin: 0 0 16px;
   padding: 14px 16px;
 }

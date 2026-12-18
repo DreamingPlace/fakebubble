@@ -471,3 +471,72 @@ test('37a-3 style judge prompt: pinned, known to the generation Worker, and its 
   ])
     assert.equal(parseStyleVerdict(bad, 2), null, bad);
 });
+
+// ---- 自然度新版 is a choice of the run ----------------------------------------------------------------------------
+
+const COLUMNS = ['deepseek', 'deepseek-v8', 'deepseek-v8p', 'deepseek-v8m'];
+/** Turn 1's request of every column of a run, with the run's own id and clock taken out so two runs can be compared. */
+const firstRequests = (f: ReturnType<typeof fixture>, runId: string) =>
+  Object.fromEntries(
+    COLUMNS.map((key) => {
+      const json = f.store.get<{ request_json: string }>(
+        "SELECT request_json FROM web_rehearsal_units WHERE run_id=? AND kind='cell' AND model_key=? AND turn=1",
+        runId,
+        key,
+      )!.request_json;
+      return [key, JSON.parse(json.replaceAll(runId, 'RUN')) as Record<string, unknown>];
+    }),
+  );
+
+test('自然度新版: a run without the option sends and stores what it always did; with it only 新+档案 and 新+档案+梗 carry the field', async (t) => {
+  const f = fixture(t);
+  const off = f.start({ models: COLUMNS });
+  await drain(f);
+  const offRequests = firstRequests(f, off.runId);
+  for (const request of Object.values(offRequests)) assert.ok(!('naturalWriter' in request), 'off: the key is absent');
+  const frozenOf = (runId: string) =>
+    f.store.get<{ frozen_json: string }>('SELECT frozen_json FROM web_rehearsal_runs WHERE id=?', runId)!.frozen_json;
+  assert.ok(!frozenOf(off.runId).includes('naturalWriter'), 'off: the frozen run has no key either');
+  assert.equal(f.chars.rehearsalDetail(f.auth, CHARACTER, off.runId).run.naturalWriter, false);
+
+  const on = f.start({ models: COLUMNS, naturalWriter: true });
+  await drain(f);
+  const onRequests = firstRequests(f, on.runId);
+  assert.ok(!('naturalWriter' in onRequests.deepseek!), '旧 never has the path');
+  assert.ok(!('naturalWriter' in onRequests['deepseek-v8']!), '新 never has the path');
+  assert.equal(onRequests['deepseek-v8p']!.naturalWriter, true);
+  assert.equal(onRequests['deepseek-v8m']!.naturalWriter, true);
+  // the one field is the whole difference: every other byte of every column's request is the run without the option
+  for (const key of COLUMNS) {
+    const { naturalWriter: _field, ...rest } = onRequests[key]!;
+    assert.deepEqual(rest, offRequests[key], `${key}: the same request but for the field`);
+  }
+  assert.ok(frozenOf(on.runId).includes('"naturalWriter":true'));
+  assert.equal(f.chars.rehearsalDetail(f.auth, CHARACTER, on.runId).run.naturalWriter, true);
+  const listed = new Map(f.chars.rehearsalList(f.auth, CHARACTER).runs.map((run) => [run.runId, run.naturalWriter]));
+  assert.equal(listed.get(on.runId), true);
+  assert.equal(listed.get(off.runId), false);
+  // the run's own choice: a run asked twice (the same inputs, with and without) is two runs, never one replayed
+  assert.notEqual(off.runId, on.runId);
+});
+
+test('自然度新版: it needs a 新+档案 or 新+档案+梗 column, and is a boolean', (t) => {
+  const f = fixture(t);
+  for (const models of [['deepseek'], ['deepseek', 'deepseek-v8']])
+    for (const call of [
+      () => f.chars.rehearsalEstimate(f.auth, CHARACTER, f.input({ models, naturalWriter: true })),
+      () => f.start({ models, naturalWriter: true }),
+    ])
+      assert.throws(call, { code: 'REHEARSAL_NATURAL_NEEDS_PROFILE' });
+  assert.throws(() => f.chars.rehearsalEstimate(f.auth, CHARACTER, f.input({ naturalWriter: 'yes' })), {
+    code: 'INVALID_REQUEST',
+  });
+  // false is the same as absent; a profile column takes it
+  f.chars.rehearsalEstimate(f.auth, CHARACTER, f.input({ models: ['deepseek'], naturalWriter: false }));
+  f.chars.rehearsalEstimate(f.auth, CHARACTER, f.input({ models: ['deepseek-v8p'], naturalWriter: true }));
+  assert.equal(
+    f.store.get<{ n: number }>('SELECT count(*) n FROM web_rehearsal_runs')!.n,
+    0,
+    'a refused start queues nothing',
+  );
+});

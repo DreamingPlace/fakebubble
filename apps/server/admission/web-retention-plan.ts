@@ -177,6 +177,9 @@ export const RETENTION_PLAN: Readonly<Record<string, { fate: RetentionFate; why:
     'counts of reply ends and Worker events per UTC hour: kind, code, stage, counts, durations; no id',
   ),
   web_scheduler_state: anonymous('one fairness pointer (the last principal served), overwritten by the next reply'),
+  web_natural_writer_setting: anonymous(
+    "the owner's one on/off row for 自然度新版: the staff member who set it and a time; no player data, no content",
+  ),
   web_admin_members: anonymous("the owner's staff accounts: staff email, not player data"),
   web_admin_challenges: anonymous("the owner's staff login codes: staff email, not player data"),
   // ---- the pre-web prototype: never written now; the audit refuses a purge while one holds a row of the world ----

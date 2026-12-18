@@ -383,6 +383,9 @@ export class WebRehearsal {
     // Part 37a-3: judging the style of the replies is a choice of the run (one more judge call per column, in the estimate).
     ensure(input.style === undefined || typeof input.style === 'boolean', 'INVALID_REQUEST');
     const style = input.style === true;
+    // 自然度新版 is a choice of the run, like style: the live switch is never read. It needs a 新+档案 or 新+档案+梗 column.
+    ensure(input.naturalWriter === undefined || typeof input.naturalWriter === 'boolean', 'INVALID_REQUEST');
+    const naturalWriter = input.naturalWriter === true;
     const source = this.parseSource(input.source);
     // Column keys, in display order (each model's 旧 then 新). A rehearsal never reads the live 回复写法 switch.
     const models = orderRehearsalColumns(input.models as string[]);
@@ -444,6 +447,10 @@ export class WebRehearsal {
       (source.kind === 'set' && source.set === 'opening' ? lines.find((l) => l.context) : undefined) ?? lines[0];
     const opening = openingFrom(line?.text, line?.context);
     const memesColumn = models.some((key) => parseRehearsalColumn(key)?.memes === true);
+    ensure(
+      !naturalWriter || models.some((key) => parseRehearsalColumn(key)?.profile === true),
+      'REHEARSAL_NATURAL_NEEDS_PROFILE',
+    );
     const frozen: RehearsalFrozen = {
       template: profile.template,
       ...(opening ? { opening } : {}),
@@ -473,6 +480,7 @@ export class WebRehearsal {
             ]),
           }
         : {}),
+      ...(naturalWriter ? { naturalWriter: true as const } : {}),
       baseAt: now,
       ...(onLive ? { liveVersion: input.liveVersion as number } : {}),
     };
@@ -578,7 +586,16 @@ export class WebRehearsal {
   }
   estimate(characterId: string, input: unknown): RehearsalEstimate {
     record(input);
-    keys(input, ['draftRevision', 'profileHash', 'liveVersion', 'source', 'models', 'withCast', 'style']);
+    keys(input, [
+      'draftRevision',
+      'profileHash',
+      'liveVersion',
+      'source',
+      'models',
+      'withCast',
+      'style',
+      'naturalWriter',
+    ]);
     return this.plan(characterId, input).estimate;
   }
 
@@ -595,6 +612,7 @@ export class WebRehearsal {
       'models',
       'withCast',
       'style',
+      'naturalWriter',
       'acknowledgeMicros',
     ]);
     ensure(typeof input.requestId === 'string' && REQUEST_ID.test(input.requestId), 'INVALID_REQUEST');
@@ -725,6 +743,7 @@ export class WebRehearsal {
       "SELECT sum(charged_micros) n FROM web_rehearsal_calls WHERE run_id=? AND state='known'",
       runId,
     )!.n;
+    const frozen = JSON.parse(run.frozen_json) as Pick<RehearsalFrozen, 'liveVersion' | 'naturalWriter'>;
     return {
       runId,
       createdAt: run.created_at,
@@ -735,7 +754,8 @@ export class WebRehearsal {
       status: open ? 'running' : done ? 'done' : 'failed',
       estimatedMicros: run.estimated_micros,
       chargedMicros: charged ?? 0,
-      liveVersion: (JSON.parse(run.frozen_json) as { liveVersion?: number }).liveVersion ?? null,
+      liveVersion: frozen.liveVersion ?? null,
+      naturalWriter: frozen.naturalWriter === true,
     };
   }
 

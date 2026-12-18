@@ -13,6 +13,7 @@ import { protocolFingerprint } from './accepted-text-protocol.ts';
 import { resolveVoiceModel, type VoiceModelBinding } from '../../../packages/contracts/audio.ts';
 import { NEW_PLAYER_RELATIONSHIP } from '../../../packages/contracts/relationships.ts';
 import { siteVoiceModel } from '../characters/web-clip-manifest.ts';
+import { readNaturalWriter } from './web-natural-writer.ts';
 import { readWriter } from './web-writer-setting.ts';
 import { writerPins } from './writer-v8.ts';
 import { latestChatReset } from '../admission/web-chat-reset-schema.ts';
@@ -410,6 +411,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   // Part 37c-1: 新+档案+梗. The player's last messages of THIS window (the published prior turns and the input, nothing unproven),
   // latest first, are read for dictionary terms and for the cast selection; both results are frozen in the request.
   const memes = choice === 'v8m';
+  const profile = choice === 'v8p' || memes;
   const playerTexts = memes
     ? selected
         .filter((row) => row?.author_kind === 'player')
@@ -452,8 +454,9 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     scope: { worldId: scope.worldId, conversationId: scope.conversationId, characterId: scope.characterId },
     now,
     ...(v8 ? { writer: 'v8' as const } : { relationship }),
-    ...(choice === 'v8p' || memes ? { writerProfile: true as const } : {}),
+    ...(profile ? { writerProfile: true as const } : {}),
     ...(memes ? { writerMemes: true as const, ...(memeHits.length ? { memeHits } : {}) } : {}),
+    ...(profile && readNaturalWriter(store) ? { naturalWriter: true as const } : {}),
     ...(v8 && voiceBinding && resolveVoiceModel(voiceBinding.model, siteVoiceModel(store)) === 'drama-3'
       ? { voiceDirections: true }
       : {}),
@@ -514,7 +517,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   const serialized = JSON.stringify(request),
     requestDigest = digest(serialized),
     pins = v8
-      ? writerPins(choice === 'v8p' || memes, memes)
+      ? writerPins(profile, memes)
       : { protocolDigest: digest(JSON.stringify(protocolFingerprint())), promptDigest: textPromptHash() };
   const voiceVersion =
     schemaVersion >= 113

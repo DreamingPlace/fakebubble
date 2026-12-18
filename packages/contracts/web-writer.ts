@@ -16,3 +16,17 @@ export interface WriterSettingView {
 export interface WriterSaveResult extends WriterSettingView {
   duplicate: boolean;
 }
+
+/** 自然度新版 (实验): an extra switch on 新+档案 and 新+档案+梗. Any administrator may read it; only the owner changes it. */
+export const NATURAL_WRITER_WRITERS: readonly WriterChoice[] = ['v8p', 'v8m'];
+export interface NaturalWriterView {
+  enabled: boolean;
+  /** The 回复写法 in force now: the switch takes effect only on 新+档案 and 新+档案+梗. */
+  writer: WriterChoice;
+  /** Whether this administrator may change it (the owner). */
+  canChange: boolean;
+}
+export interface NaturalWriterSaveResult {
+  enabled: boolean;
+  duplicate: boolean;
+}

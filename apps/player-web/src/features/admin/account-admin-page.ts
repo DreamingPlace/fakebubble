@@ -148,6 +148,9 @@ type Port = Pick<
   /** 回复写法 (owner only; the card is drawn only for the owner). */
   writerSetting?: AccountAdminApi['writerSetting'];
   saveWriterSetting?: AccountAdminApi['saveWriterSetting'];
+  /** 自然度新版 (实验): any administrator reads it (read-only unless the owner); only the owner saves. */
+  naturalWriter?: AccountAdminApi['naturalWriter'];
+  saveNaturalWriter?: AccountAdminApi['saveNaturalWriter'];
   saveModelSettings?: AccountAdminApi['saveModelSettings'];
   /** 共创收件箱. Optional: a page without it simply has no inbox tab. */
   cocreation?: Pick<CocreationAdminClient, 'counts' | 'list' | 'detail' | 'setStatus' | 'star' | 'note' | 'adopt'> &
@@ -1284,6 +1287,9 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       : {}),
     ...(port.writerSetting && port.saveWriterSetting
       ? { writer: { load: () => port.writerSetting!(), save: (input) => port.saveWriterSetting!(input) } }
+      : {}),
+    ...(port.naturalWriter && port.saveNaturalWriter
+      ? { natural: { load: () => port.naturalWriter!(), save: (input) => port.saveNaturalWriter!(input) } }
       : {}),
     isOwner: () => session?.member.role === 'owner',
     run,

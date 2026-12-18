@@ -239,6 +239,8 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   WEB_WRITER_UNSUPPORTED: '这个版本的生成服务还不支持「新」回复写法，请先部署生成服务；不会重发。',
   WEB_WRITER_PIN_MISMATCH: '「新」回复写法的提示文件与固定的校验值不一致，已停止；不会重发。',
   WEB_WRITER_SCHEMA_MISMATCH: '这个站点的回复写法设置表与程序不一致，请联系主管理员。',
+  WEB_NATURAL_WRITER_SCHEMA_MISMATCH: '这个站点的自然度新版设置表与程序不一致，请联系主管理员。',
+  REHEARSAL_NATURAL_NEEDS_PROFILE: '自然度新版只对「新+档案」「新+档案+梗」列生效，请先选这两种列。',
   // ---- 网络梗 ----
   WEB_MEME_SCHEMA_MISMATCH: '这个站点的网络梗设置表与程序不一致，请联系主管理员。',
   WEB_CAST_DOC_SCHEMA_MISMATCH: '这个站点的世界设定大文档表与程序不一致，请联系主管理员。',

@@ -1775,6 +1775,18 @@
       ],
       [
         "table",
+        "web_natural_writer_schema",
+        "web_natural_writer_schema",
+        "f32eabdc0aae1d4d89803448f91cca1263cc655eae60830254dda3b1ee484fae"
+      ],
+      [
+        "table",
+        "web_natural_writer_setting",
+        "web_natural_writer_setting",
+        "67b468a39bfc912a646ff83e93b58ebb32604632612b3913a71afc26eb270da8"
+      ],
+      [
+        "table",
         "web_operation_metrics",
         "web_operation_metrics",
         "8bd2f6dbcb4728c1840ca5d8a2d12175dd626391d86132093de19123135b7101"
@@ -3277,6 +3289,9 @@
       ],
       "web_memelib_schema": [
         { "version": 1, "sha256": "68fb799d2d69cc3bed2ec6048bbd6c1b3c9987f0bbb442e022aa76b01cedf545" }
+      ],
+      "web_natural_writer_schema": [
+        { "version": 1, "sha256": "67b468a39bfc912a646ff83e93b58ebb32604632612b3913a71afc26eb270da8" }
       ],
       "web_owner_ops_schema": [
         { "version": 1, "sha256": "51e3a7cebbef901c5b23b5dc02cb2e24f196ad41acfa6d07287a6cc1b1f03c85" }
@@ -5158,6 +5173,18 @@
       ],
       [
         "table",
+        "web_natural_writer_schema",
+        "web_natural_writer_schema",
+        "f32eabdc0aae1d4d89803448f91cca1263cc655eae60830254dda3b1ee484fae"
+      ],
+      [
+        "table",
+        "web_natural_writer_setting",
+        "web_natural_writer_setting",
+        "67b468a39bfc912a646ff83e93b58ebb32604632612b3913a71afc26eb270da8"
+      ],
+      [
+        "table",
         "web_operation_metrics",
         "web_operation_metrics",
         "8bd2f6dbcb4728c1840ca5d8a2d12175dd626391d86132093de19123135b7101"
@@ -6666,6 +6693,9 @@
       ],
       "web_model_refusal_schema": [
         { "version": 1, "sha256": "a5a8edb08c833c913df1cc33095a80a7b3b2aa0c887a086bd36ab20647a02c2b" }
+      ],
+      "web_natural_writer_schema": [
+        { "version": 1, "sha256": "67b468a39bfc912a646ff83e93b58ebb32604632612b3913a71afc26eb270da8" }
       ],
       "web_owner_ops_schema": [
         { "version": 1, "sha256": "51e3a7cebbef901c5b23b5dc02cb2e24f196ad41acfa6d07287a6cc1b1f03c85" }
@@ -8486,6 +8516,18 @@
       ],
       [
         "table",
+        "web_natural_writer_schema",
+        "web_natural_writer_schema",
+        "f32eabdc0aae1d4d89803448f91cca1263cc655eae60830254dda3b1ee484fae"
+      ],
+      [
+        "table",
+        "web_natural_writer_setting",
+        "web_natural_writer_setting",
+        "67b468a39bfc912a646ff83e93b58ebb32604632612b3913a71afc26eb270da8"
+      ],
+      [
+        "table",
         "web_operation_metrics",
         "web_operation_metrics",
         "8bd2f6dbcb4728c1840ca5d8a2d12175dd626391d86132093de19123135b7101"
@@ -9988,6 +10030,9 @@
       ],
       "web_memelib_schema": [
         { "version": 1, "sha256": "68fb799d2d69cc3bed2ec6048bbd6c1b3c9987f0bbb442e022aa76b01cedf545" }
+      ],
+      "web_natural_writer_schema": [
+        { "version": 1, "sha256": "67b468a39bfc912a646ff83e93b58ebb32604632612b3913a71afc26eb270da8" }
       ],
       "web_owner_ops_schema": [
         { "version": 1, "sha256": "51e3a7cebbef901c5b23b5dc02cb2e24f196ad41acfa6d07287a6cc1b1f03c85" }
@@ -11869,6 +11914,18 @@
       ],
       [
         "table",
+        "web_natural_writer_schema",
+        "web_natural_writer_schema",
+        "f32eabdc0aae1d4d89803448f91cca1263cc655eae60830254dda3b1ee484fae"
+      ],
+      [
+        "table",
+        "web_natural_writer_setting",
+        "web_natural_writer_setting",
+        "67b468a39bfc912a646ff83e93b58ebb32604632612b3913a71afc26eb270da8"
+      ],
+      [
+        "table",
         "web_operation_metrics",
         "web_operation_metrics",
         "8bd2f6dbcb4728c1840ca5d8a2d12175dd626391d86132093de19123135b7101"
@@ -13377,6 +13434,9 @@
       ],
       "web_model_refusal_schema": [
         { "version": 1, "sha256": "a5a8edb08c833c913df1cc33095a80a7b3b2aa0c887a086bd36ab20647a02c2b" }
+      ],
+      "web_natural_writer_schema": [
+        { "version": 1, "sha256": "67b468a39bfc912a646ff83e93b58ebb32604632612b3913a71afc26eb270da8" }
       ],
       "web_owner_ops_schema": [
         { "version": 1, "sha256": "51e3a7cebbef901c5b23b5dc02cb2e24f196ad41acfa6d07287a6cc1b1f03c85" }
