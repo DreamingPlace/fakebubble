@@ -1460,17 +1460,20 @@ export function rehearsalView(host: RehearsalHost) {
     render();
     refreshEstimate();
   }
+  let openSeq = 0;
   async function open() {
     const id = host.characterId();
     if (!id) return;
+    const myOpen = ++openSeq;
     panel.open();
     try {
       [library, items, runs] = await Promise.all([host.api.library(), host.api.items(id), host.api.list(id)]);
     } catch {
+      if (gone() || myOpen !== openSeq || host.characterId() !== id) return;
       host.toast('读取失败', 'danger');
       return;
     }
-    if (gone()) return;
+    if (gone() || myOpen !== openSeq || host.characterId() !== id) return;
     const usable = library.models.filter((m) => m.available).map((m) => m.id);
     const offered = (key: string) => {
       const c = parseRehearsalColumn(key)!;

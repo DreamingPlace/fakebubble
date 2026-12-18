@@ -251,3 +251,197 @@ test('the console writes every time as YYYY-MM-DD HH:mm UTC, whatever the browse
   assert.equal(dateTimeText(at), '2026-10-23 05:12 UTC');
   assert.equal(when(at), '2026-10-23 05:12 UTC');
 });
+
+function stubAvatarEnvironment(t: test.TestContext, doc: ReturnType<typeof installFakeDom>) {
+  const originalCreate = doc.createElement.bind(doc);
+  doc.createElement = (tag: string) => {
+    const el = originalCreate(tag);
+    if (tag === 'form') (el as unknown as { reportValidity: () => boolean }).reportValidity = () => true;
+    if (tag === 'canvas') {
+      Object.assign(el, {
+        width: 0,
+        height: 0,
+        getContext: () => ({ imageSmoothingQuality: 'high', drawImage() {} }),
+        toBlob: (cb: (b: Blob | null) => void) =>
+          cb(new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' })),
+      });
+    }
+    return el;
+  };
+  const prevBitmap = Object.getOwnPropertyDescriptor(globalThis, 'createImageBitmap');
+  Object.defineProperty(globalThis, 'createImageBitmap', {
+    configurable: true,
+    value: async () => ({ width: 128, height: 128, close() {} }),
+  });
+  t.after(() => {
+    if (prevBitmap) Object.defineProperty(globalThis, 'createImageBitmap', prevBitmap);
+    else Reflect.deleteProperty(globalThis, 'createImageBitmap');
+  });
+}
+
+async function settle() {
+  for (let i = 0; i < 6; i++) await flush();
+}
+
+function avatarBench(t: test.TestContext, initialAvatarId: string | null = null) {
+  const doc = installFakeDom(t);
+  elementClasses(t);
+  stubAvatarEnvironment(t, doc);
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() });
+  t.after(() => {
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+  });
+  const root = doc.createElement('div') as unknown as FakeElement;
+  const initialProfile = published();
+  initialProfile.template.version = 4;
+  if (initialAvatarId) initialProfile.presentation.avatar = { id: initialAvatarId };
+  let currentDraft = {
+    characterId: 'jojo',
+    revision: 1,
+    baseVersion: 3,
+    profile: initialProfile,
+    contentHash: 'h'.repeat(64),
+    savedAt: 1,
+  };
+  const dirtyEvents: boolean[] = [];
+  const savedEvents: number[] = [];
+  const saves: Array<{ expectedRevision: number | null; avatarId: string | null }> = [];
+  const reads: string[] = [];
+  let uploadSeq = 0;
+  const api = {
+    list: async () => ({
+      characters: [
+        { characterId: 'jojo', displayName: 'JOJO', publishedVersion: 3, draftRevision: currentDraft.revision },
+      ],
+      deletions: [],
+    }),
+    detail: async () => ({
+      characterId: 'jojo',
+      previews: [],
+      previewAvailable: true,
+      published: { version: 3, profile: published() },
+      draft: currentDraft,
+      avatar: {
+        available: true,
+        current: currentDraft.profile.presentation.avatar
+          ? { id: currentDraft.profile.presentation.avatar.id, source: 'png' as const, bytes: 128 }
+          : null,
+      },
+    }),
+    materials: async () => [],
+    profilePreview: async () => ({ draft: currentDraft, published: published() }),
+    uploadAvatar: async () => ({
+      id: `${(++uploadSeq).toString(16).padStart(64, '0')}`,
+      source: 'png' as const,
+      bytes: 128,
+    }),
+    readAvatar: async (_id: string, avatarId: string) => {
+      reads.push(avatarId);
+      return `data:image/png;base64,${avatarId.slice(0, 8)}`;
+    },
+    save: async (_id: string, expectedRevision: number | null, profile: CharacterProfile) => {
+      saves.push({ expectedRevision, avatarId: profile.presentation.avatar?.id ?? null });
+      currentDraft = {
+        characterId: 'jojo',
+        revision: currentDraft.revision + 1,
+        baseVersion: 3,
+        profile: structuredClone(profile),
+        contentHash: `${currentDraft.revision + 1}`.repeat(64).slice(0, 64),
+        savedAt: 2,
+      };
+      return currentDraft;
+    },
+    publish: async () => ({ version: 4 }),
+  };
+  const workbench = characterWorkbench(root as unknown as HTMLElement, {
+    api: api as never,
+    member: () => owner,
+    run: async (work) => work(),
+    status: () => {},
+    disposed: () => false,
+    directory: 'none',
+    onDirty: (d) => dirtyEvents.push(d),
+    onSaved: (d) => savedEvents.push(d.revision),
+  });
+  return { root, workbench, dirtyEvents, savedEvents, saves, reads };
+}
+
+test('角色工作台: avatar upload marks draft dirty, notifies onDirty, saves revision 2 and clears dirty', async (t) => {
+  const f = avatarBench(t);
+  await f.workbench.load();
+  await f.workbench.open('jojo');
+  await settle();
+  assert.equal(f.workbench.isDirty(), false);
+  const saveState = () => f.root.querySelector('.wb-savestate')!;
+  const discardButton = () =>
+    f.root.querySelectorAll('.wb-savebar button').find((b) => b.textContent === '放弃本页修改')!;
+  const saveButton = () => f.root.querySelectorAll('.wb-savebar button').find((b) => b.textContent === '保存草稿')!;
+  const identityDot = () => f.root.querySelectorAll('.wb-tab .wb-dot')[0]!;
+
+  assert.equal(saveState().getAttribute('data-state'), 'saved');
+  assert.equal(discardButton().hidden, true);
+  assert.equal(identityDot().hidden, true);
+
+  const fileInput = f.root.querySelector('.av-field input[type="file"]')!;
+  (fileInput as unknown as { files: unknown[] }).files = [{ size: 128, type: 'image/png' }];
+  fileInput.dispatch('change');
+  await settle();
+
+  const uploadedId = '1'.padStart(64, '0');
+  assert.equal(f.workbench.isDirty(), true);
+  assert.equal(f.workbench.canLeave(), false);
+  assert.equal(saveState().getAttribute('data-state'), 'dirty');
+  assert.match(saveState().textContent, /1 处未保存/);
+  assert.equal(discardButton().hidden, false);
+  assert.equal(identityDot().hidden, false);
+  assert.deepEqual(f.dirtyEvents, [true]);
+
+  saveButton().click();
+  await settle();
+
+  assert.deepEqual(f.saves, [{ expectedRevision: 1, avatarId: uploadedId }]);
+  assert.deepEqual(f.savedEvents, [2]);
+  assert.equal(f.workbench.isDirty(), false);
+  assert.equal(saveState().getAttribute('data-state'), 'saved');
+  assert.equal(discardButton().hidden, true);
+  assert.deepEqual(f.dirtyEvents, [true, false]);
+});
+
+test('角色工作台: discarding restores the previous avatar, and clearing an existing avatar marks dirty', async (t) => {
+  const oldId = 'a'.repeat(64);
+  const f = avatarBench(t, oldId);
+  await f.workbench.load();
+  await f.workbench.open('jojo');
+  await settle();
+
+  const stored = () => f.root.querySelector('.av-field input[type="hidden"]')!;
+  const discardButton = () =>
+    f.root.querySelectorAll('.wb-savebar button').find((b) => b.textContent === '放弃本页修改')!;
+  assert.equal(stored().value, oldId);
+
+  const fileInput = f.root.querySelector('.av-field input[type="file"]')!;
+  (fileInput as unknown as { files: unknown[] }).files = [{ size: 128, type: 'image/png' }];
+  fileInput.dispatch('change');
+  await settle();
+  assert.equal(f.workbench.isDirty(), true);
+  assert.equal(stored().value, '1'.padStart(64, '0'));
+
+  discardButton().click();
+  await settle();
+  assert.equal(f.workbench.isDirty(), false);
+  assert.equal(stored().value, oldId);
+  assert.equal(f.reads.at(-1), oldId);
+  assert.deepEqual(f.dirtyEvents, [true, false]);
+
+  f.root.querySelector('.av-field .av-clear')!.click();
+  await settle();
+  assert.equal(f.workbench.isDirty(), true);
+  assert.equal(stored().value, '');
+
+  discardButton().click();
+  await settle();
+  assert.equal(f.workbench.isDirty(), false);
+  assert.equal(stored().value, oldId);
+});

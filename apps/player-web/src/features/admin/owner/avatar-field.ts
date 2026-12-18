@@ -80,6 +80,8 @@ export function avatarField(
   let saved = current?.id ?? null;
   const circle = h('div', { class: 'av-circle', attrs: { role: 'img', 'aria-label': avatarCopy.heading } });
   const input = h('input', { attrs: { type: 'file', accept: TYPES.join(','), hidden: '' } });
+  const stored = h('input', { attrs: { type: 'hidden' } }) as HTMLInputElement;
+  stored.value = value?.id ?? '';
   const button = h('button', { class: 'admin-secondary av-pick', text: avatarCopy.choose, attrs: { type: 'button' } });
   const clear = h('button', {
     class: 'admin-secondary av-clear',
@@ -105,7 +107,7 @@ export function avatarField(
     'div',
     { class: 'av-row' },
     circle,
-    h('div', { class: 'av-side' }, h('div', { class: 'av-actions' }, pickWrap, clear, input), line),
+    h('div', { class: 'av-side' }, h('div', { class: 'av-actions' }, pickWrap, clear, input, stored), line),
   );
   const fieldset = h('div', { class: 'av-field' }, row);
   parent.append(fieldset);
@@ -140,6 +142,7 @@ export function avatarField(
   button.addEventListener('click', () => input.click());
   clear.addEventListener('click', () => {
     value = null;
+    stored.value = '';
     say(saved ? avatarCopy.unsaved : '');
     void paint();
     onChange();
@@ -155,6 +158,7 @@ export function avatarField(
     try {
       const info = await host.upload(toBase64(await squarePng(file)));
       value = { id: info.id };
+      stored.value = info.id;
       say(info.id === saved ? '' : avatarCopy.unsaved);
       await paint();
       onChange();
@@ -170,6 +174,7 @@ export function avatarField(
     /** After a save: what the draft now holds is the saved picture. */
     markSaved: () => {
       saved = value?.id ?? null;
+      stored.value = saved ?? '';
       say('');
     },
     refresh: () => void paint(),
