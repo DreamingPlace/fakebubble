@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { previewWorkbench, type PreviewWorkbenchHost } from '../../../src/features/admin/preview/preview-workbench.ts';
+import { characterWorkbench } from '../../../src/features/admin/character-workbench.ts';
+import { emptyCharacter } from '../../../src/features/admin/character-form.ts';
+import type { CharacterDetail, CharacterDraft, CharacterProfile } from '../../../src/services/character-admin-api.ts';
 import { previewPoller, POLL_FIRST_MS, POLL_MAX_MS } from '../../../src/features/admin/preview/poller.ts';
 import { diffBubbles, diffText } from '../../../src/features/admin/preview/diff.ts';
 import { compareRuns } from '../../../src/features/admin/preview/compare.ts';
@@ -1107,4 +1110,402 @@ test('预演 reads the cast named by the 关系与故事 switch: 不用 / 已发
     await flush();
     assert.equal((f.api as unknown as { lastSingle: { castSource: string } }).lastSingle.castSource, source);
   }
+});
+
+function pairedRehearsalSetup(
+  t: test.TestContext,
+  options: { holdLibrary?: boolean; holdDetail?: boolean; holdSave?: boolean } = {},
+) {
+  const doc = installFakeDom(t);
+  const originalCreate = doc.createElement.bind(doc);
+  doc.createElement = (tag: string) => {
+    const node = originalCreate(tag);
+    if (tag === 'form') (node as unknown as { reportValidity: () => boolean }).reportValidity = () => true;
+    if (tag === 'canvas') {
+      Object.assign(node, {
+        width: 0,
+        height: 0,
+        getContext: () => ({ imageSmoothingQuality: 'high', drawImage() {} }),
+        toBlob: (cb: (b: Blob | null) => void) =>
+          cb(new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' })),
+      });
+    }
+    return node;
+  };
+  const tagged = (tag: string) =>
+    class {
+      static [Symbol.hasInstance](value: unknown) {
+        return (value as { tagName?: string } | null)?.tagName === tag;
+      }
+    };
+  for (const [name, value] of [
+    ['HTMLInputElement', tagged('INPUT')],
+    ['HTMLTextAreaElement', tagged('TEXTAREA')],
+    ['window', new EventTarget()],
+    ['createImageBitmap', async () => ({ width: 128, height: 128, close() {} })],
+  ] as const) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+
+  const baseProfile = (): CharacterProfile => {
+    const p = emptyCharacter();
+    Object.assign(p.template, { id: 'jojo', name: 'JOJO', persona: '离线合成人设', version: 3 });
+    p.presentation = {
+      displayName: 'JOJO',
+      publicDescription: '原本的公开简介',
+      welcomes: [{ id: 'welcome-v1', text: '你好', weight: 100 }],
+    };
+    return p;
+  };
+  const publishedProfile = baseProfile();
+  const rev1Profile = baseProfile();
+  rev1Profile.template.version = 4;
+  const hashOf = (rev: number) => `${rev}`.repeat(64).slice(0, 64);
+  let draft: CharacterDraft = {
+    characterId: 'jojo',
+    revision: 1,
+    baseVersion: 3,
+    profile: rev1Profile,
+    contentHash: hashOf(1),
+    savedAt: 1,
+  };
+  let uploadSeq = 0;
+  let releaseLibrary!: () => void;
+  const libraryGate = options.holdLibrary ? new Promise<void>((r) => (releaseLibrary = r)) : null;
+  let releaseDetail!: () => void;
+  const detailGate = options.holdDetail ? new Promise<void>((r) => (releaseDetail = r)) : null;
+  let releaseSave!: () => void;
+  const saveGate = options.holdSave ? new Promise<void>((r) => (releaseSave = r)) : null;
+  let detailCalls = 0;
+  const estimates: Array<{
+    characterId: string;
+    draftRevision: number | undefined;
+    profileHash: string | undefined;
+    withCast: boolean | undefined;
+  }> = [];
+  const timers: Array<{ fn: () => void; ms: number; cleared: boolean }> = [];
+
+  const currentDetail = (): CharacterDetail => ({
+    characterId: 'jojo',
+    previews: [],
+    previewAvailable: true,
+    published: { version: 3, profile: publishedProfile },
+    draft: structuredClone(draft),
+    avatar: {
+      available: true,
+      current: draft.profile.presentation.avatar
+        ? {
+            id: draft.profile.presentation.avatar.id,
+            source: 'png',
+            bytes: 128,
+            width: 128,
+            height: 128,
+            sourceWidth: 128,
+            sourceHeight: 128,
+          }
+        : null,
+    },
+  });
+
+  const charApi = {
+    list: async () => ({
+      characters: [{ characterId: 'jojo', displayName: 'JOJO', publishedVersion: 3, draftRevision: draft.revision }],
+      deletions: [],
+    }),
+    detail: async () => {
+      detailCalls++;
+      // Hold the first preview detail read when holdDetail is enabled so a save can race ahead of openCharacter.
+      if (detailGate && detailCalls === 2) await detailGate;
+      return currentDetail();
+    },
+    materials: async () => [],
+    profilePreview: async () => ({ draft: structuredClone(draft), published: publishedProfile }),
+    uploadAvatar: async () => ({
+      id: `${(++uploadSeq).toString(16).padStart(64, '0')}`,
+      source: 'png' as const,
+      bytes: 128,
+      width: 128,
+      height: 128,
+      sourceWidth: 128,
+      sourceHeight: 128,
+    }),
+    readAvatar: async (_id: string, avatarId: string) => `data:image/png;base64,${avatarId.slice(0, 8)}`,
+    save: async (_id: string, expectedRevision: number | null, profile: CharacterProfile) => {
+      assert.equal(expectedRevision, draft.revision);
+      if (saveGate) await saveGate;
+      const nextRev = draft.revision + 1;
+      draft = {
+        characterId: 'jojo',
+        revision: nextRev,
+        baseVersion: 3,
+        profile: structuredClone(profile),
+        contentHash: hashOf(nextRev),
+        savedAt: nextRev,
+      };
+      return structuredClone(draft);
+    },
+  };
+
+  const rehearsalApi = {
+    library: async () => {
+      if (libraryGate) await libraryGate;
+      return {
+        scripts: [],
+        sets: [
+          {
+            set: 'chat',
+            label: '基础 · 闲聊',
+            turns: ['你好', '今天怎么样', '在忙吗', '刚下班', '吃了吗', '晚安'],
+          },
+        ],
+        phrases: { customerService: [], advice: [] },
+        defaultPhrases: { customerService: [], advice: [] },
+        models: [{ id: 'deepseek', label: 'DeepSeek', available: true }],
+      };
+    },
+    items: async () => ({ available: true, items: [] }),
+    list: async () => [],
+    estimate: async (
+      characterId: string,
+      input: { draftRevision?: number; profileHash?: string; withCast?: boolean },
+    ) => {
+      estimates.push({
+        characterId,
+        draftRevision: input.draftRevision,
+        profileHash: input.profileHash,
+        withCast: input.withCast,
+      });
+      return {
+        models: ['deepseek'],
+        turns: 6,
+        replyCalls: 12,
+        judgeCalls: 0,
+        calls: 12,
+        totalMicros: 1200,
+      };
+    },
+  };
+
+  const editorRoot = doc.createElement('div') as unknown as HTMLElement;
+  const previewRoot = doc.createElement('div') as unknown as HTMLElement;
+  let cBench!: ReturnType<typeof characterWorkbench>;
+  const pBench = previewWorkbench(previewRoot, {
+    api: {
+      list: async () => ({ runs: [], singles: [] }),
+      evalSets: async () => [],
+      rehearsal: rehearsalApi as never,
+    } as never,
+    characters: charApi as never,
+    member: () => OWNER,
+    run: async (work) => work(),
+    status: () => {},
+    disposed: () => false,
+    toast: () => {},
+    modalParent: () => previewRoot,
+    draftUnsaved: () => cBench?.isDirty() === true,
+    saveDraft: () => cBench?.saveDraft(),
+    poll: {
+      setTimer: (fn, ms) => {
+        const entry = { fn, ms, cleared: false };
+        timers.push(entry);
+        return entry;
+      },
+      clearTimer: (handle) => {
+        const entry = handle as { cleared: boolean } | undefined;
+        if (entry) entry.cleared = true;
+      },
+      hidden: () => false,
+      onVisible: () => () => {},
+    },
+  });
+  cBench = characterWorkbench(editorRoot, {
+    api: charApi as never,
+    member: () => OWNER,
+    run: async (work) => work(),
+    status: () => {},
+    disposed: () => false,
+    directory: 'none',
+    previewMount: previewRoot,
+    canPreview: () => true,
+    onDirty: () => pBench.refresh(),
+    onSaved: (saved) => pBench.syncDraft(saved),
+  });
+
+  const settle = async () => {
+    for (let i = 0; i < 8; i++) await flush();
+  };
+  const runActiveTimers = async () => {
+    for (const entry of [...timers]) {
+      if (!entry.cleared) {
+        entry.cleared = true;
+        entry.fn();
+      }
+    }
+    await settle();
+  };
+  const openRole = async () => {
+    await cBench.load();
+    await cBench.open('jojo');
+    await pBench.open('jojo');
+    await settle();
+  };
+  const uploadAvatar = async () => {
+    const fileInput = el(editorRoot).querySelector('.av-field input[type="file"]')!;
+    (fileInput as unknown as { files: unknown[] }).files = [{ size: 128, type: 'image/png' }];
+    fileInput.dispatch('change');
+    await settle();
+  };
+  const editDescription = (next: string) => {
+    const box = el(editorRoot).querySelectorAll('textarea')[0]!;
+    box.type_(next);
+  };
+  const clickSave = () => {
+    el(editorRoot)
+      .querySelectorAll('.wb-savebar button')
+      .find((b) => b.textContent === '保存草稿')!
+      .click();
+  };
+
+  return {
+    editorRoot: el(editorRoot),
+    previewRoot: el(previewRoot),
+    cBench,
+    pBench,
+    estimates,
+    hashOf,
+    settle,
+    runActiveTimers,
+    openRole,
+    uploadAvatar,
+    editDescription,
+    clickSave,
+    releaseLibrary: () => releaseLibrary?.(),
+    releaseDetail: () => releaseDetail?.(),
+    releaseSave: () => releaseSave?.(),
+  };
+}
+
+test('avatar upload marks draft dirty, saves revision 2, and rehearsal estimate posts revision 2', async (t) => {
+  const f = pairedRehearsalSetup(t);
+  await f.openRole();
+  assert.deepEqual(
+    f.estimates.map((e) => e.draftRevision),
+    [1],
+    'initial open estimates on revision 1',
+  );
+
+  await f.uploadAvatar();
+  assert.equal(f.cBench.isDirty(), true, 'avatar upload marks workbench dirty');
+  assert.equal(f.estimates.length, 1, 'unsaved dirty edit does not trigger estimate');
+
+  f.clickSave();
+  await f.settle();
+  await f.runActiveTimers();
+
+  const afterSave = f.estimates.slice(1);
+  assert.ok(afterSave.length >= 1, 'saving triggers a revision 2 estimate');
+  assert.ok(
+    afterSave.every((e) => e.draftRevision === 2 && e.profileHash === f.hashOf(2)),
+    `every post-save estimate uses revision 2 (got ${JSON.stringify(afterSave)})`,
+  );
+
+  const castBox = f.previewRoot.querySelector('.pw-half-rehearsal input[data-opt="cast"]')!;
+  castBox.checked = true;
+  castBox.dispatch('change');
+  await f.settle();
+  assert.deepEqual(f.estimates.at(-1), {
+    characterId: 'jojo',
+    draftRevision: 2,
+    profileHash: f.hashOf(2),
+    withCast: true,
+  });
+});
+
+test('delayed rehearsal library response after an avatar save never estimates with the old revision', async (t) => {
+  const f = pairedRehearsalSetup(t, { holdLibrary: true });
+  await f.openRole();
+  assert.equal(f.estimates.length, 0, 'estimate waits on rehearsal/library');
+
+  await f.uploadAvatar();
+  assert.equal(f.cBench.isDirty(), true);
+  f.clickSave();
+  await f.settle();
+
+  f.releaseLibrary();
+  await f.settle();
+  await f.runActiveTimers();
+
+  assert.ok(f.estimates.length >= 1);
+  assert.ok(
+    f.estimates.every((e) => e.draftRevision === 2 && e.profileHash === f.hashOf(2)),
+    `expected only revision 2 estimates, saw ${JSON.stringify(f.estimates)}`,
+  );
+});
+
+test('delayed rehearsal library response after a text edit save never estimates with the old revision', async (t) => {
+  const f = pairedRehearsalSetup(t, { holdLibrary: true });
+  await f.openRole();
+  assert.equal(f.estimates.length, 0);
+
+  f.editDescription('新的公开简介内容');
+  assert.equal(f.cBench.isDirty(), true);
+  f.clickSave();
+  await f.settle();
+
+  // Library resolves right after save commits, before the 500ms refreshSecondHalf timer runs.
+  f.releaseLibrary();
+  await f.settle();
+  assert.ok(f.estimates.length >= 1);
+  assert.ok(
+    f.estimates.every((e) => e.draftRevision === 2 && e.profileHash === f.hashOf(2)),
+    `expected only revision 2 estimates before quiet timer, saw ${JSON.stringify(f.estimates)}`,
+  );
+
+  await f.runActiveTimers();
+  assert.ok(
+    f.estimates.every((e) => e.draftRevision === 2 && e.profileHash === f.hashOf(2)),
+    `expected only revision 2 estimates after quiet timer, saw ${JSON.stringify(f.estimates)}`,
+  );
+});
+
+test('rehearsal library resolving while save is in flight or stale open detail resolving after save never posts revision 1', async (t) => {
+  const inFlight = pairedRehearsalSetup(t, { holdLibrary: true, holdSave: true });
+  await inFlight.openRole();
+  await inFlight.uploadAvatar();
+  inFlight.clickSave();
+  await inFlight.settle();
+  assert.equal(inFlight.cBench.isDirty(), true, 'in-flight save keeps isDirty() true');
+
+  inFlight.releaseLibrary();
+  await inFlight.settle();
+  assert.equal(inFlight.estimates.length, 0, 'library completion during in-flight save does not estimate old revision');
+
+  inFlight.releaseSave();
+  await inFlight.settle();
+  await inFlight.runActiveTimers();
+  assert.ok(inFlight.estimates.length >= 1);
+  assert.ok(inFlight.estimates.every((e) => e.draftRevision === 2 && e.profileHash === inFlight.hashOf(2)));
+
+  const staleOpen = pairedRehearsalSetup(t, { holdDetail: true });
+  await staleOpen.cBench.load();
+  await staleOpen.cBench.open('jojo');
+  const opening = staleOpen.pBench.open('jojo');
+  await staleOpen.settle();
+  await staleOpen.uploadAvatar();
+  staleOpen.clickSave();
+  await staleOpen.settle();
+  staleOpen.releaseDetail();
+  await opening;
+  await staleOpen.settle();
+  await staleOpen.runActiveTimers();
+  assert.ok(staleOpen.estimates.length >= 1);
+  assert.ok(
+    staleOpen.estimates.every((e) => e.draftRevision === 2 && e.profileHash === staleOpen.hashOf(2)),
+    `expected stale open detail to preserve revision 2, saw ${JSON.stringify(staleOpen.estimates)}`,
+  );
 });

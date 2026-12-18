@@ -1,7 +1,7 @@
 import { plain, withoutIds } from '../history/readable.ts';
 import { h } from '../../cocreation/h.ts';
 import type { AdminMember } from '../../../services/account-admin-api.ts';
-import type { CharacterAdminClient, CharacterDetail } from '../../../services/character-admin-api.ts';
+import type { CharacterAdminClient, CharacterDetail, CharacterDraft } from '../../../services/character-admin-api.ts';
 import { segmented } from '../ui/segmented.ts';
 import type {
   Bubble,
@@ -1585,8 +1585,14 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     resetTitle();
     poller.stop();
   };
+  let detailSeq = 0;
+  let pendingSaved: CharacterDraft | null = null;
+  const savedWhileOpening = (characterId: string) =>
+    pendingSaved && pendingSaved.characterId === characterId ? pendingSaved : null;
   async function openCharacter(characterId: string) {
     const token = ++view;
+    const readSeq = ++detailSeq;
+    pendingSaved = null;
     id = characterId;
     reset();
     settingsOpen = false;
@@ -1597,7 +1603,12 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
       host.api.evalSets().catch(() => [] as EvalSet[]),
     ]);
     if (gone() || token !== view) return;
-    detail = d;
+    const saved = savedWhileOpening(characterId);
+    if (readSeq === detailSeq) detail = d;
+    else if (!detail && saved) {
+      detail = { ...d, draft: saved };
+      pendingSaved = null;
+    }
     runs = list.runs;
     singles = list.singles;
     sets = setList;
@@ -1619,15 +1630,17 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   function refreshSecondHalf() {
     if (id && host.draftUnsaved?.() !== true) {
       const mine = id;
+      const readSeq = ++detailSeq;
       void host.characters
         .detail(mine)
         .then((fresh) => {
-          if (gone() || id !== mine) return;
+          if (gone() || id !== mine || readSeq !== detailSeq) return;
           detail = fresh;
+          pendingSaved = null;
           paintAll();
           rehearsal?.refresh();
         })
-        .catch(() => rehearsal?.refresh());
+        .catch(() => {});
       return;
     }
     rehearsal?.refresh();
@@ -1641,6 +1654,23 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   root.addEventListener('pw-focus', focusInput);
   return {
     open: openCharacter,
+    /** Updates the cached draft revision synchronously as soon as a save commits, before any delayed open/refresh estimates. */
+    syncDraft(saved: CharacterDraft) {
+      if (gone() || id !== saved.characterId) return;
+      detailSeq++;
+      if (detail) {
+        detail = { ...detail, draft: saved };
+        pendingSaved = null;
+        paintAll();
+      } else {
+        pendingSaved = saved;
+      }
+      if (secondHalfTimer !== null) {
+        clearTimeout(secondHalfTimer);
+        secondHalfTimer = null;
+      }
+      if (host.draftUnsaved?.() !== true) rehearsal?.refresh();
+    },
     update(next: boolean) {
       busy = next;
       paintAll();
@@ -1661,6 +1691,8 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     focusInput,
     clear() {
       view++;
+      detailSeq++;
+      pendingSaved = null;
       if (secondHalfTimer !== null) clearTimeout(secondHalfTimer);
       secondHalfTimer = null;
       id = null;
