@@ -2,7 +2,13 @@ import { BroadcastAdminClient } from './broadcast-admin-api.ts';
 import { isWriterChoice } from '../../../../packages/contracts/web-writer.ts';
 import { isSiteVoiceModel } from '../../../../packages/contracts/audio.ts';
 import type { VoiceModelSaveResult, VoiceModelView } from '../../../../packages/contracts/voice-model.ts';
-import type { WriterChoice, WriterSaveResult, WriterSettingView } from '../../../../packages/contracts/web-writer.ts';
+import type {
+  NaturalWriterSaveResult,
+  NaturalWriterView,
+  WriterChoice,
+  WriterSaveResult,
+  WriterSettingView,
+} from '../../../../packages/contracts/web-writer.ts';
 import { CharacterAdminClient } from './character-admin-api.ts';
 import {
   isReviewModelId,
@@ -431,6 +437,18 @@ export class AccountAdminApi extends InviteAdminApi {
     if (!isWriterChoice(row.writer) || typeof row.available !== 'boolean' || typeof row.duplicate !== 'boolean')
       throw invalid();
     return { writer: row.writer, available: row.available, duplicate: row.duplicate };
+  }
+  /** 自然度新版 (实验): any administrator reads it; only the owner saves (the server checks). */
+  async naturalWriter(): Promise<NaturalWriterView> {
+    const row = object(await this.request('/system/natural-writer-read', {}));
+    if (typeof row.enabled !== 'boolean' || !isWriterChoice(row.writer) || typeof row.canChange !== 'boolean')
+      throw invalid();
+    return { enabled: row.enabled, writer: row.writer, canChange: row.canChange };
+  }
+  async saveNaturalWriter(input: { requestId: string; enabled: boolean }): Promise<NaturalWriterSaveResult> {
+    const row = object(await this.request('/system/natural-writer-save', input));
+    if (typeof row.enabled !== 'boolean' || typeof row.duplicate !== 'boolean') throw invalid();
+    return { enabled: row.enabled, duplicate: row.duplicate };
   }
   /** 语音模型: any administrator reads it; only the owner saves (the server checks). The Fish model every voice that is not set otherwise speaks with. */
   async voiceModelSetting(): Promise<VoiceModelView> {

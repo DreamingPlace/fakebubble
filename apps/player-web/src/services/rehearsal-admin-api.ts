@@ -99,6 +99,7 @@ const info = (v: unknown): RehearsalRunInfo => {
     estimatedMicros: int(o.estimatedMicros),
     chargedMicros: int(o.chargedMicros),
     liveVersion: o.liveVersion === null || o.liveVersion === undefined ? null : int(o.liveVersion),
+    naturalWriter: o.naturalWriter === true,
   };
 };
 const CELL_STATES = ['pending', 'running', 'done', 'failed', 'unconfirmed', 'skipped'] as const;
@@ -236,6 +237,7 @@ export class RehearsalAdminClient {
       models: input.models,
       withCast: input.withCast,
       ...(input.style ? { style: true } : {}),
+      ...(input.naturalWriter ? { naturalWriter: true } : {}),
     };
   }
   async estimate(

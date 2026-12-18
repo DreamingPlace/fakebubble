@@ -186,6 +186,7 @@ export function rehearsalView(host: RehearsalHost) {
     models = new Set<string>(remembered().models ?? ['deepseek']),
     withCast = false,
     judgeStyle = false,
+    naturalWriter = false,
     castTouched = false,
     estimate: RehearsalEstimate | null = null,
     estimating = false,
@@ -446,10 +447,21 @@ export function rehearsalView(host: RehearsalHost) {
     judgeStyle = styleBox.input.checked;
     refreshEstimate();
   });
+  // 自然度新版 for THIS run: the columns that have it are 新+档案 and 新+档案+梗, so it can only be ticked with one of them chosen.
+  const hasProfileColumn = () => [...models].some((key) => parseRehearsalColumn(key)?.profile === true);
+  const naturalBox = option(
+    '自然度新版',
+    'natural',
+    '只对「新+档案」「新+档案+梗」列生效；这一次运行的这些列都用新版。',
+  );
+  naturalBox.input.addEventListener('change', () => {
+    naturalWriter = naturalBox.input.checked;
+    refreshEstimate();
+  });
   const settings = h(
     'div',
     { class: 'rh-settings' },
-    h('div', { class: 'rh-opts' }, castBox.label, styleBox.label),
+    h('div', { class: 'rh-opts' }, castBox.label, styleBox.label, naturalBox.label),
     send.root,
   );
   // ---- the columns: one small grid -----------------------------------------------------------------------------------------
@@ -671,6 +683,10 @@ export function rehearsalView(host: RehearsalHost) {
     castBox.input.checked = withCast;
     castBox.input.disabled = pick.kind === 'memes';
     styleBox.input.checked = judgeStyle;
+    // Without such a column there is nothing for it to act on: it is cleared, so it never comes back by itself.
+    if (!hasProfileColumn()) naturalWriter = false;
+    naturalBox.input.disabled = !hasProfileColumn();
+    naturalBox.input.checked = naturalWriter;
     paintModels();
     send.refresh();
   };
@@ -699,6 +715,7 @@ export function rehearsalView(host: RehearsalHost) {
         models: orderRehearsalColumns([...models]),
         withCast,
         style: judgeStyle,
+        naturalWriter,
       })
       .then((e) => {
         if (mine === seq && !gone()) estimate = e;
@@ -725,6 +742,7 @@ export function rehearsalView(host: RehearsalHost) {
       models: orderRehearsalColumns([...models]),
       withCast,
       ...(judgeStyle ? { style: true } : {}),
+      ...(naturalWriter ? { naturalWriter: true } : {}),
       acknowledgeMicros: estimate.totalMicros,
     };
     const sig = JSON.stringify(body);
@@ -1332,6 +1350,7 @@ export function rehearsalView(host: RehearsalHost) {
       h('strong', { text: d.run.scriptName }),
       runBadge(d),
       ...(d.run.liveVersion === null ? [] : [h('span', { class: 'rh-meta', text: `线上 v${d.run.liveVersion}` })]),
+      ...(d.run.naturalWriter ? [h('span', { class: 'rh-meta', text: '自然度新版' })] : []),
       count,
       bar,
       cost,

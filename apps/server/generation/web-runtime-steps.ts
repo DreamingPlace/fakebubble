@@ -49,6 +49,7 @@ import { installMemeStore, MEME_STORE_SCHEMA } from '../memes/web-meme-store.ts'
 import { installWebShare, SHARE_SCHEMA } from '../share/web-share-schema.ts';
 import { installWebFeedback, FEEDBACK_SCHEMA } from '../turns/web-feedback-schema.ts';
 import { installWebTurns, TURN_SCHEMA } from '../turns/web-turn-schema.ts';
+import { installNaturalWriterSetting, NATURAL_WRITER_SCHEMA } from './web-natural-writer.ts';
 import { installWriterSetting } from './web-writer-setting.ts';
 import { installMissingPrices } from './web-provider-configuration.ts';
 import { installVoiceModelSetting, VOICE_MODEL_SCHEMA } from './web-voice-model-setting.ts';
@@ -110,6 +111,7 @@ export const WEB_RUNTIME_STEPS: readonly WebStep[] = [
   plain(installWebAdminSchema, ADMIN_SCHEMA),
   plain(installWebAdminActions),
   plain(installWriterSetting),
+  plain(installNaturalWriterSetting, NATURAL_WRITER_SCHEMA),
   plain(installVoiceModelSetting, VOICE_MODEL_SCHEMA),
   plain(installWebUnknownCalls, UNKNOWN_CALLS_SCHEMA),
   plain(installMemeStore, MEME_STORE_SCHEMA),

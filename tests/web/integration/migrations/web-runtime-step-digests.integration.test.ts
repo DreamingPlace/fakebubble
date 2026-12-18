@@ -21,6 +21,7 @@ const PINNED: Record<string, readonly string[]> = {
     'd65ade6d57c07b690c1fe9897aedb0fbac290d4784b76f526f87d2940a6aebae',
     '7ec9203b1807de7acfedefa83fdfc6849944ffc4f557e7665206e9542af75101',
   ],
+  web_natural_writer_schema: ['67b468a39bfc912a646ff83e93b58ebb32604632612b3913a71afc26eb270da8'],
   web_voice_model_schema: ['30839601ef4ad5e0931640b448f5d4515a411632c17cb613e8f53561c62f2ede'],
   web_unknown_calls_schema: ['eed3f0f6d6370b74fff71c605a108cc6a3babb40508e90b5086fefa70945ce81'],
   web_meme_schema: ['b7adb61e5d0e59646233c14b6a57bc674842d9ce2057247336acee8a3e31fa67'],

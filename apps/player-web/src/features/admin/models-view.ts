@@ -17,7 +17,9 @@ import {
   type ReviewModelView,
 } from '../../../../../packages/contracts/review-model.ts';
 import {
+  NATURAL_WRITER_WRITERS,
   WRITER_CHOICES,
+  type NaturalWriterView,
   type WriterChoice,
   type WriterSettingView,
 } from '../../../../../packages/contracts/web-writer.ts';
@@ -112,6 +114,11 @@ export function modelsView(
     writer?: {
       load: () => Promise<WriterSettingView>;
       save: (input: { requestId: string; writer: WriterChoice }) => Promise<unknown>;
+    };
+    /** 自然度新版 (实验). Any administrator reads it (read-only unless the owner); absent = the page draws no such card. */
+    natural?: {
+      load: () => Promise<NaturalWriterView>;
+      save: (input: { requestId: string; enabled: boolean }) => Promise<unknown>;
     };
     /**
      * 语音模型 (the Fish model every voice that is not set otherwise speaks with). Any administrator may read it; only the owner may
@@ -374,8 +381,129 @@ export function modelsView(
       writerPending = null;
       deps.toast('已切换回复写法');
       await loadWriter();
+      // Whether 自然度新版 is in force depends on the writer.
+      await loadNatural();
     });
     if (writerView && writerSwitch && writerSwitch.value !== writerView.writer) writerSwitch.set(writerView.writer);
+  }
+
+  // ---- 自然度新版 (实验) ------------------------------------------------------------------------------------------
+  // Any administrator sees it; the switch is the owner's. It is in force only on 新+档案 and 新+档案+梗.
+  const NATURAL_RULE = '仅「新+档案」「新+档案+梗」时生效';
+  type NaturalSide = 'off' | 'on';
+  let naturalView: NaturalWriterView | null = null;
+  /** The code of a failed read. The owner sees it in the card; anyone else sees no card. */
+  let naturalFault: string | null = null;
+  let naturalPending: { id: string; to: boolean } | null = null;
+  const naturalHost = h('section', {
+    class: 'models-card models-natural',
+    attrs: { 'aria-label': '自然度新版 (实验)' },
+    hidden: true,
+  });
+  const naturalConfirm = h('div', { class: 'models-confirm' });
+  let naturalSwitch: ReturnType<typeof segmented<NaturalSide>> | null = null;
+  function paintNatural() {
+    const n = naturalView;
+    const owner = deps.isOwner?.() === true;
+    naturalHost.hidden = !n && !(owner && naturalFault);
+    if (!n) {
+      naturalSwitch = null;
+      if (!owner || !naturalFault) return;
+      const retry = h('button', { class: 'admin-secondary', text: '重试', attrs: { type: 'button' } });
+      retry.addEventListener('click', () => void deps.run(loadNatural));
+      naturalHost.replaceChildren(
+        h(
+          'div',
+          { class: 'models-writer-head' },
+          h('h3', { text: '自然度新版 (实验)' }),
+          h('span', { class: 'models-pill', text: '没能读取' }),
+          retry,
+        ),
+        h('p', { class: 'admin-hint models-writer-note', attrs: { role: 'alert' } }, errorLine(naturalFault)),
+      );
+      return;
+    }
+    const inForce = n.enabled && NATURAL_WRITER_WRITERS.includes(n.writer);
+    naturalSwitch = segmented<NaturalSide>(
+      '自然度新版 (实验)',
+      [
+        { id: 'off', label: '关闭' },
+        { id: 'on', label: '开启' },
+      ],
+      n.enabled ? 'on' : 'off',
+      (to) => void chooseNatural(to === 'on'),
+      'm',
+    );
+    // The page re-enables controls after every request; the lock is what keeps these off for a reader.
+    for (const button of naturalSwitch.buttons.values()) {
+      button.disabled = !n.canChange;
+      button.dataset.locked = String(!n.canChange);
+    }
+    const heading = h('h3', { text: '自然度新版 (实验)' });
+    naturalHost.replaceChildren(
+      h(
+        'div',
+        { class: 'models-writer-head' },
+        n.canChange ? hoverValue(heading, '只影响此后发送的消息。') : heading,
+        h('span', {
+          class: `models-pill${inForce ? ' is-on' : ''}`,
+          text: !n.enabled ? '关闭' : inForce ? '已生效' : '未生效',
+        }),
+        naturalSwitch.root,
+      ),
+      h('p', {
+        class: 'admin-hint models-writer-note',
+        text: n.canChange ? NATURAL_RULE : `只读：只有主管理员可以切换 · ${NATURAL_RULE}`,
+        attrs: { 'data-reason': 'true' },
+      }),
+      naturalConfirm,
+    );
+  }
+  /** Read on its own, like the writer card: neither the price table nor the other switches failing can keep it from the page. */
+  async function loadNatural() {
+    if (!deps.natural) {
+      naturalView = null;
+      naturalFault = null;
+      paintNatural();
+      return;
+    }
+    try {
+      const next = await deps.natural.load();
+      if (deps.disposed()) return;
+      naturalView = next;
+      naturalFault = null;
+    } catch (error) {
+      if (deps.disposed()) return;
+      naturalView = null;
+      naturalFault = codeOf(error);
+    }
+    paintNatural();
+  }
+  async function chooseNatural(to: boolean) {
+    const n = naturalView;
+    if (!n || !deps.natural || !n.canChange || to === n.enabled) return;
+    await deps.run(async () => {
+      const ok = await deps.confirm(
+        {
+          title: to ? '确认开启自然度新版' : '确认关闭自然度新版',
+          message: `自然度新版 (实验)：${n.enabled ? '开启' : '关闭'} → ${to ? '开启' : '关闭'}。只影响此后发送的消息，已在生成的回复不变。`,
+          confirmLabel: to ? '确认开启' : '确认关闭',
+        },
+        naturalConfirm,
+      );
+      if (!ok || deps.disposed()) {
+        naturalSwitch?.set(n.enabled ? 'on' : 'off');
+        return;
+      }
+      // A switch whose outcome was never seen is retried under the same request id, so it can never apply twice.
+      if (!naturalPending || naturalPending.to !== to) naturalPending = { id: deps.newRequestId(), to };
+      await deps.natural!.save({ requestId: naturalPending.id, enabled: to });
+      naturalPending = null;
+      deps.toast(to ? '已开启自然度新版' : '已关闭自然度新版');
+      await loadNatural();
+    });
+    if (naturalView && naturalSwitch && naturalSwitch.value !== (naturalView.enabled ? 'on' : 'off'))
+      naturalSwitch.set(naturalView.enabled ? 'on' : 'off');
   }
 
   // ---- 语音模型 (read by every administrator, switched by the owner) ----------------------------------------
@@ -495,6 +623,7 @@ export function modelsView(
     reviewHost,
     ...(deps.compare ? [deps.compare] : []),
     writerHost,
+    naturalHost,
     h('div', { class: 'models-card' }, table),
     voiceHost,
   );
@@ -669,6 +798,7 @@ export function modelsView(
       failure = error;
     }
     await loadWriter();
+    await loadNatural();
     await loadVoice();
     if (failure) throw failure;
   }
@@ -711,6 +841,10 @@ export function modelsView(
       writerFault = null;
       writerPending = null;
       writerHost.hidden = true;
+      naturalView = null;
+      naturalFault = null;
+      naturalPending = null;
+      naturalHost.hidden = true;
       voiceView = null;
       voicePending = null;
       voiceHost.hidden = true;

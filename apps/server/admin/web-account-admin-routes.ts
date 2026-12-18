@@ -123,6 +123,11 @@ export async function routeWebAccountAdmin(
     // Part 37a: 回复写法, owner only (the handler checks the owner, THEN reads the body).
     if (action === 'system/writer-read') return { status: 200, body: system.writerRead(actor, req.body) };
     if (action === 'system/writer-save') return { status: 200, body: system.writerSave(actor, req.body) };
+    // 自然度新版 (实验): any administrator reads it, only the owner saves (checked before the body is read).
+    if (action === 'system/natural-writer-read')
+      return { status: 200, body: system.naturalWriterRead(actor, req.body) };
+    if (action === 'system/natural-writer-save')
+      return { status: 200, body: system.naturalWriterSave(actor, req.body) };
     if (action === 'system/voice-model-read') return { status: 200, body: system.voiceModelRead(actor, req.body) };
     if (action === 'system/voice-model-save') return { status: 200, body: system.voiceModelSave(actor, req.body) };
     if (action === 'system/budget-topup') return { status: 200, body: await system.budgetTopUp(actor, req.body) };
@@ -393,6 +398,7 @@ export async function routeWebAccountAdmin(
         'models',
         'withCast',
         ...(optional('style').length ? ['style'] : []),
+        ...(optional('naturalWriter').length ? ['naturalWriter'] : []),
       ]);
       return { status: 200, body: characters.rehearsalEstimate(actor, characterId(id), rest) };
     }
@@ -405,6 +411,7 @@ export async function routeWebAccountAdmin(
         'models',
         'withCast',
         ...(optional('style').length ? ['style'] : []),
+        ...(optional('naturalWriter').length ? ['naturalWriter'] : []),
         'acknowledgeMicros',
       ]);
       return { status: 200, queuesWork: true, body: characters.rehearsalStart(actor, characterId(id), rest) };
