@@ -35,7 +35,7 @@ export class WebSystemFixture extends WebCrossPathFixture {
         signupBonus: this.store.publicFreeTier === true,
         playerModelChoice: this.store.playerModelChoice !== undefined,
         playerTextModels: this.store.playerModelChoice ? [...this.store.playerModelChoice] : null,
-        fishVoiceModel: 's2.1-pro',
+        voiceModel: 's3-pro',
         chatReview: false,
         turnstile: this.human !== undefined,
         alerts: false,

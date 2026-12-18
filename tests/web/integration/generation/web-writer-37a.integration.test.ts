@@ -24,6 +24,7 @@ import { syntheticTone } from '../../../../apps/server/platform/web-local-fake.t
 import type { WebStore } from '../../../../apps/server/platform/store.ts';
 import { captureFreeze, FREEZE_NOW, schema128, seedFreezeScenario } from '../../fixtures/cast-freeze.ts';
 import { MemoryBudget } from '../../fixtures/memory-budget.ts';
+import { chooseSiteVoiceModel } from '../../fixtures/site-voice-model.ts';
 import { createHash } from 'node:crypto';
 
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -166,9 +167,8 @@ function pipeline(
     spoken.push(request);
     return { audio: syntheticTone(), receipt: { id: 'fake-fish' }, usageUnits: request.billedTextBytes };
   };
-  const runner = new WebProviderRunner(store, clock, generator, fish, new MemoryBudget(), undefined, {
-    voiceModel: options.site ?? 's2.1-pro',
-  });
+  const runner = new WebProviderRunner(store, clock, generator, fish, new MemoryBudget());
+  if (options.site) chooseSiteVoiceModel(store as never, options.site);
   const ledger = new WebProviderOffline(store, clock);
   const capacity = new WebDispatchLedger(store as unknown as WebStore, clock);
   for (const provider of ['deepseek', 'fish']) ledger.configureBudget(provider, 3_000_000);
@@ -187,7 +187,7 @@ function pipeline(
     });
     capacity.configureBudget({ provider: 'deepseek', stage: 'text', phase, capacity: 2 });
   }
-  for (const model of ['s2.1-pro', 'drama-3'] as const)
+  for (const model of ['s2.1-pro', 's3-pro', 'drama-3'] as const)
     ledger.configurePrice({
       id: `fish-speech-${model}`,
       provider: 'fish',

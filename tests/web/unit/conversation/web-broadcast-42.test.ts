@@ -124,7 +124,7 @@ function fixture(t: test.TestContext, options: { batch?: number } = {}) {
     };
   };
   installWebAdminSpeech(raw);
-  const speech = new WebAdminSpeech(raw, clock, fish, authority, 's2.1-pro');
+  const speech = new WebAdminSpeech(raw, clock, fish, authority);
   chars.enableSpeech(speech);
   installWebBroadcast(raw);
   const make = () => new WebBroadcast(store, clock, accounts, () => chars.speechPath, { batch: options.batch ?? 50 });

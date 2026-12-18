@@ -21,6 +21,11 @@ import {
   type WriterChoice,
   type WriterSettingView,
 } from '../../../../../packages/contracts/web-writer.ts';
+import {
+  VOICE_MODEL_LABELS,
+  type VoiceModelSaveResult,
+  type VoiceModelView,
+} from '../../../../../packages/contracts/voice-model.ts';
 import { h } from '../cocreation/h.ts';
 import { segmented } from './ui/segmented.ts';
 import { statusBadge } from './ui/status-badge.ts';
@@ -28,6 +33,7 @@ import { hoverValue } from './ui/hover-value.ts';
 import { errorLine } from './ui/error-line.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
 import { fillStatus, pageHead } from './ui/page-head.ts';
+import { priceText } from './ui/price-format.ts';
 import { markDirty, unsavedText } from './ui/unsaved.ts';
 
 const FIELD_LABELS: Record<SettingField, string> = {
@@ -106,6 +112,14 @@ export function modelsView(
     writer?: {
       load: () => Promise<WriterSettingView>;
       save: (input: { requestId: string; writer: WriterChoice }) => Promise<unknown>;
+    };
+    /**
+     * 语音模型 (the Fish model every voice that is not set otherwise speaks with). Any administrator may read it; only the owner may
+     * switch it. Absent = the page draws no such card.
+     */
+    voice?: {
+      load: () => Promise<VoiceModelView>;
+      save: (input: { requestId: string; voiceModel: 's3-pro' | 'drama-3' }) => Promise<VoiceModelSaveResult>;
     };
     isOwner?: () => boolean;
     /** 审核对比 (it compares review models, so it is here, not in 预演), a fold under 审核模型. Absent = no such section. */
@@ -364,6 +378,114 @@ export function modelsView(
     if (writerView && writerSwitch && writerSwitch.value !== writerView.writer) writerSwitch.set(writerView.writer);
   }
 
+  // ---- 语音模型 (read by every administrator, switched by the owner) ----------------------------------------
+  type VoiceId = 's3-pro' | 'drama-3';
+  let voiceView: VoiceModelView | null = null;
+  let voicePending: { id: string; to: VoiceId } | null = null;
+  const voiceHost = h('section', {
+    class: 'models-card models-voicemodel',
+    attrs: { 'aria-label': '语音模型' },
+    hidden: true,
+  });
+  const voiceConfirm = h('div', { class: 'models-confirm' });
+  const voiceNote = h('p', { class: 'admin-hint models-vm-note', attrs: { 'data-reason': 'true' } });
+  let voiceSwitch: ReturnType<typeof segmented<VoiceId>> | null = null;
+  const voiceOptionText = (option: VoiceModelView['options'][number]) =>
+    `${option.label} · ${option.microsPerByte === null ? '价格未生效' : priceText(option.microsPerByte, 'byte')}`;
+  function paintVoice() {
+    const v = voiceView;
+    // An old database (the step has not run) or a refused read draws no card.
+    voiceHost.hidden = !v || !v.available;
+    if (!v || !v.available) return;
+    const owner = deps.isOwner?.() === true;
+    voiceSwitch = segmented<VoiceId>(
+      '语音模型',
+      v.options.map((option) => ({ id: option.id as VoiceId, label: voiceOptionText(option) })),
+      v.current as VoiceId,
+      (to) => void chooseVoice(to),
+      'm',
+    );
+    // The page re-enables controls after every request; the lock is what keeps these off for a reader and for a model without a price.
+    for (const [id, button] of voiceSwitch.buttons) {
+      const option = v.options.find((candidate) => candidate.id === id)!;
+      const locked = !owner || (option.microsPerByte === null && id !== v.current);
+      button.disabled = locked;
+      button.dataset.locked = String(locked);
+    }
+    voiceNote.hidden = owner;
+    voiceNote.textContent = owner ? '' : '只读：仅主管理员可切换语音模型。';
+    const last =
+      v.changedAt === null
+        ? null
+        : h('p', {
+            class: 'admin-hint models-vm-last',
+            text: `${when(v.changedAt)} · ${v.changedBy ?? ''}`,
+            attrs: { 'aria-label': '语音模型最近修改' },
+          });
+    voiceHost.replaceChildren(
+      h(
+        'div',
+        { class: 'models-vm-head' },
+        hoverValue(h('h3', { text: '语音模型' }), '只影响此后的语音；已生成的语音不变。'),
+        h('span', {
+          class: 'models-pill is-on',
+          text: `当前：${VOICE_MODEL_LABELS[v.current as VoiceId] ?? v.current}`,
+        }),
+        voiceSwitch.root,
+      ),
+      voiceNote,
+      voiceConfirm,
+      ...(last ? [last] : []),
+    );
+  }
+  /** Reads the setting on its own: neither the price table nor the review switch failing can keep it from the page. */
+  async function loadVoice() {
+    if (!deps.voice) return;
+    try {
+      const next = await deps.voice.load();
+      if (deps.disposed()) return;
+      voiceView = next;
+    } catch {
+      if (deps.disposed()) return;
+      voiceView = null;
+    }
+    paintVoice();
+  }
+  async function chooseVoice(to: VoiceId) {
+    const v = voiceView;
+    if (!v || !deps.voice || deps.isOwner?.() !== true || to === v.current) return;
+    const now = v.options.find((option) => option.id === v.current)!;
+    const next = v.options.find((option) => option.id === to)!;
+    const prices =
+      now.microsPerByte !== null && next.microsPerByte !== null
+        ? `：${priceText(now.microsPerByte, 'byte')} → ${priceText(next.microsPerByte, 'byte')}`
+        : '';
+    await deps.run(async () => {
+      const ok = await deps.confirm(
+        {
+          title: '确认切换语音模型',
+          message: `语音模型从「${now.label}」换成「${next.label}」${prices}，只影响此后的语音。`,
+          confirmLabel: `确认换成「${next.label}」`,
+        },
+        voiceConfirm,
+      );
+      if (!ok || deps.disposed()) {
+        voiceSwitch?.set(v.current as VoiceId);
+        return;
+      }
+      // A switch whose outcome was never seen is retried under the same request id, so it can never apply twice.
+      if (!voicePending || voicePending.to !== to) voicePending = { id: deps.newRequestId(), to };
+      const done = await deps.voice!.save({ requestId: voicePending.id, voiceModel: to });
+      voicePending = null;
+      deps.toast('已切换语音模型');
+      if (deps.disposed()) return;
+      voiceView = done;
+      paintVoice();
+    });
+    if (voiceView && voiceSwitch && voiceSwitch.value !== voiceView.current)
+      voiceSwitch.set(voiceView.current as VoiceId);
+  }
+
   root.replaceChildren(
     pageHead('模型与价格', headStatus, saveButton),
     banner,
@@ -374,6 +496,7 @@ export function modelsView(
     ...(deps.compare ? [deps.compare] : []),
     writerHost,
     h('div', { class: 'models-card' }, table),
+    voiceHost,
   );
 
   const signature = () => JSON.stringify(draft);
@@ -546,6 +669,7 @@ export function modelsView(
       failure = error;
     }
     await loadWriter();
+    await loadVoice();
     if (failure) throw failure;
   }
   saveButton.addEventListener(
@@ -587,6 +711,9 @@ export function modelsView(
       writerFault = null;
       writerPending = null;
       writerHost.hidden = true;
+      voiceView = null;
+      voicePending = null;
+      voiceHost.hidden = true;
       view = null;
       draft = null;
       pending = null;

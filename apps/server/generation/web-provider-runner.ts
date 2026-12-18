@@ -8,16 +8,15 @@ import type {
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { providerRequestHash } from '../../../packages/domain/provider-request.ts';
 import {
-  DEFAULT_SITE_VOICE_MODEL,
   isVoiceModelBinding,
   resolveVoiceModel,
-  type FishModel,
   type SpeechRequest,
   type VoiceModelBinding,
 } from '../../../packages/contracts/audio.ts';
 import type { SoundCue } from '../../../packages/contracts/index.ts';
 import { FishAudio, dropLoudDirections, fishSpeechRequest } from '../../../workers/audio/fish.ts';
 import { webSpeechRequest } from './web-speech-request.ts';
+import { siteVoiceModel } from './web-voice-model-setting.ts';
 import { finalizeFishWav, inspectPCM, pcmLevels } from '../../../workers/audio/wav.ts';
 import { SpeechFailure } from '../../../workers/audio/validation-error.ts';
 import type { DeepSeekTextGenerator } from './deepseek.ts';
@@ -139,8 +138,6 @@ export class WebProviderRunner {
   private readonly text: WebTextGenerator;
   private readonly fish: FakeFish;
   private readonly budget: WebAttemptBudget | undefined;
-  /** `FISH_VOICE_MODEL`: the model of every voice binding that is not pinned. */
-  private readonly siteVoiceModel: FishModel;
   /** Part 63: opens a player's key for one call and keeps its voice cap. Absent in a harness without BYOK: a BYOK reply then fails closed. */
   private byok: WebByok | undefined;
   private readonly recovery: Promise<void>;
@@ -158,9 +155,8 @@ export class WebProviderRunner {
     fish: FakeFish,
     budget?: WebAttemptBudget,
     embed?: { provider: EmbeddingProvider; config?: WebEmbedConfig },
-    options: { voiceModel?: FishModel; byok?: WebByok } = {},
+    options: { byok?: WebByok } = {},
   ) {
-    this.siteVoiceModel = options.voiceModel ?? DEFAULT_SITE_VOICE_MODEL;
     this.byok = options.byok;
     this.store = store;
     this.clock = clock;
@@ -762,8 +758,9 @@ export class WebProviderRunner {
     };
     const bubble = stored.bubbles[key.ordinal];
     ensure(bubble && typeof bubble.text === 'string', 'WEB_PROVIDER_CANDIDATE_INVALID');
-    // The binding is a pin or "unpinned"; the model actually sent (and reserved, priced, hashed) is resolved once, here.
-    const model = resolveVoiceModel(voice.model, this.siteVoiceModel);
+    // The binding is a pin or "unpinned" (it follows the owner's site setting). The model actually sent, reserved, priced and
+    // hashed is resolved ONCE per voice attempt, here: a switch made while the reply is being spoken applies from the next call.
+    const model = resolveVoiceModel(voice.model, siteVoiceModel(this.store));
     const deliveryStyle = checkWebV7SceneAtDispatch(this.store as WebStore, claim.operationId, this.clock.now());
     const speech: SpeechRequest = webSpeechRequest({
       jobId: `${claim.operationId}-${key.ordinal}`,

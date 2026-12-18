@@ -29,8 +29,16 @@ export type Slot = {
   approved: boolean;
   issue: { state: 'unknown' | 'released' | 'failed'; code: string } | null;
 };
+/** 语音模型 of one character: follows the site, or one of the two models. */
+export type CharacterVoiceChoice = 'site' | 's3-pro' | 'drama-3';
 export type ClipTakes = {
-  voice: { referenceId: string; model: string; url: string; speed: number } | null;
+  voice: {
+    referenceId: string;
+    model: string;
+    choice: CharacterVoiceChoice;
+    url: string;
+    speed: number;
+  } | null;
   footerRequired: boolean;
   speechAvailable: boolean;
   directionAvailable: boolean;
@@ -38,6 +46,10 @@ export type ClipTakes = {
   ready: boolean;
 };
 const bad = () => new Error('CLIP_TAKES_PROTOCOL_INVALID');
+function voiceChoice(value: unknown): CharacterVoiceChoice {
+  if (value === 'site' || value === 's3-pro' || value === 'drama-3') return value;
+  throw bad();
+}
 const obj = (v: unknown): Record<string, unknown> => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw bad();
   return v as Record<string, unknown>;
@@ -89,6 +101,7 @@ export function clipTakes(value: unknown): ClipTakes {
       ? {
           referenceId: str(voice.referenceId),
           model: str(voice.model),
+          choice: voiceChoice(voice.choice),
           url: str(voice.url),
           speed: Number(voice.speed),
         }

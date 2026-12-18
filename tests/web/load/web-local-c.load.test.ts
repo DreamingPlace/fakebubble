@@ -531,7 +531,7 @@ test('C load: 30 players, 20/4 slots, 10% Fish 429: nothing fails, voice or text
   ledger.configurePrice({
     id: 'fish-speech',
     provider: 'fish',
-    model: 's2.1-pro',
+    model: 's3-pro',
     phase: 'speech',
     currency: 'USD',
     unit: 'byte',

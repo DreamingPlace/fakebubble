@@ -4,6 +4,8 @@ import test from 'node:test';
 import {
   DEFAULT_SITE_VOICE_MODEL,
   PINNED_S21_BINDING,
+  SITE_VOICE_MODELS,
+  isSiteVoiceModel,
   isFishModel,
   isVoiceModelBinding,
   resolveVoiceModel,
@@ -11,9 +13,9 @@ import {
   type SpeechRequest,
 } from '../../../../packages/contracts/audio.ts';
 import { EXPRESSIONS, SOUND_CUES } from '../../../../packages/contracts/index.ts';
-import { siteVoiceModelFromEnv } from '../../../../config/web-voice-model.ts';
 import { FishAudio, fishSpeechRequest, speechPayload } from '../../../../workers/audio/fish.ts';
 import { syntheticTone } from '../../../../apps/server/platform/web-local-fake.ts';
+import { speechListMicrosPerByte } from '../../../../apps/server/generation/model-list-prices.ts';
 import { PROVIDER_PRICES } from '../../../../apps/server/generation/web-provider-configuration.ts';
 import { parseTextDraft } from '../../../../apps/server/generation/accepted-text-protocol.ts';
 import { textRequest } from '../../../text-fixtures.ts';
@@ -145,16 +147,6 @@ test('the model header is the verified value "drama-3" and a misspelling cannot 
   );
 });
 
-test('FISH_VOICE_MODEL: unset is s2.1-pro; drama-3 is accepted; anything that Fish would silently ignore is refused', () => {
-  assert.equal(DEFAULT_SITE_VOICE_MODEL, 's2.1-pro');
-  assert.equal(siteVoiceModelFromEnv(undefined), 's2.1-pro');
-  assert.equal(siteVoiceModelFromEnv(''), 's2.1-pro');
-  assert.equal(siteVoiceModelFromEnv('s2.1-pro'), 's2.1-pro');
-  assert.equal(siteVoiceModelFromEnv('drama-3'), 'drama-3');
-  for (const bad of ['drama', 'drama-3-preview', 'DRAMA-3', 's2-pro', 's1', 'pin:s2.1-pro', ' drama-3'])
-    assert.throws(() => siteVoiceModelFromEnv(bad), /INVALID_FISH_VOICE_MODEL/, bad);
-});
-
 test('per-voice resolution: only unpinned (s2.1-pro) bindings follow the site default', () => {
   const resolve = (binding: string, site: FishModel) => resolveVoiceModel(binding as never, site);
   assert.equal(resolve('s2.1-pro', 's2.1-pro'), 's2.1-pro');
@@ -167,8 +159,84 @@ test('per-voice resolution: only unpinned (s2.1-pro) bindings follow the site de
   assert.equal(isVoiceModelBinding('pin:drama-3'), false);
 });
 
-// the ledger now reserves 50 micros/byte for drama-3 (Fish bills it per character: USD 10/M until
-// 2026-11-12, USD 50/M after; a byte is never fewer than a character), no longer the s2.1 bound of 15. s2.1-pro is unchanged.
+test('S3 Pro is sent what s2.1-pro is sent: the same cues, no sound tag, no quality-guard', () => {
+  for (const expression of EXPRESSIONS)
+    for (const deliveryStyle of SPEECH_DELIVERY_STYLES) {
+      const plain = speechPayload(request({ expression, deliveryStyle, model: 's3-pro' }), 's3-pro');
+      assert.deepEqual(
+        plain,
+        snapshots['s2.1-pro'][`${expression}/${deliveryStyle}/plain`],
+        `${expression}/${deliveryStyle}`,
+      );
+      // The quality guard is not documented for S3 Pro: asking for it changes nothing on the wire.
+      assert.deepEqual(
+        speechPayload(request({ expression, deliveryStyle, model: 's3-pro', qualityGuard: true }), 's3-pro'),
+        plain,
+      );
+    }
+  for (const soundCue of SOUND_CUES)
+    assert.deepEqual(
+      speechPayload(request({ expression: 'soft', soundCue, model: 's3-pro' }), 's3-pro'),
+      snapshots['s2.1-pro']['soft/conversational/plain'],
+    );
+  // What the live reply sends as markup is decided before this (Drama 3 replies only, see the runner); an admin feedback take that
+  // carries markup is sent as it is on s2.1-pro, and S3 Pro is sent the same.
+  const markup = '[轻声]我在这儿，慢慢说。';
+  assert.equal(
+    speechPayload(request({ expression: 'soft', markup, model: 's3-pro' }), 's3-pro').text,
+    speechPayload(request({ expression: 'soft', markup, model: 's2.1-pro' }), 's2.1-pro').text,
+  );
+  assert.equal(
+    'features' in speechPayload(request({ expression: 'soft', model: 's3-pro', qualityGuard: true }), 's3-pro'),
+    false,
+  );
+  const s3 = fishSpeechRequest(request({ qualityGuard: true, model: 's3-pro' }), 's3-pro');
+  assert.doesNotMatch(s3.body, /quality-guard/);
+  assert.notEqual(s3.requestHash, fishSpeechRequest(request({ model: 's2.1-pro' }), 's2.1-pro').requestHash);
+});
+
+test('the model header is the verified value "s3-pro"; the request model must match it', async () => {
+  const seen: Record<string, string>[] = [];
+  const fetchMock: typeof fetch = async (_url, init) => {
+    seen.push(init?.headers as Record<string, string>);
+    return new Response(Uint8Array.from(syntheticTone()), { headers: { 'content-type': 'audio/wav' } });
+  };
+  const audio = new FishAudio({ apiKey: 'key', model: 's3-pro', fetch: fetchMock });
+  await audio.generate(request({ model: 's3-pro' }), new AbortController().signal);
+  assert.equal(seen[0]!.model, 's3-pro');
+  for (const bad of ['s3', 'S3-pro', 's3-pro-free', 's3_pro', 's3 pro'])
+    assert.throws(() => new FishAudio({ apiKey: 'key', model: bad as never }), /UNSUPPORTED_FISH_MODEL/, bad);
+  assert.equal(isFishModel('s3-pro'), true);
+  await assert.rejects(
+    audio.generate(request({ model: 'drama-3' }), new AbortController().signal),
+    /VOICE_MODEL_MISMATCH/,
+  );
+});
+
+test('the site models are S3 Pro and Drama 3, S3 Pro by default; an unpinned voice follows the site, a pinned one does not', () => {
+  assert.deepEqual([...SITE_VOICE_MODELS], ['s3-pro', 'drama-3']);
+  assert.equal(DEFAULT_SITE_VOICE_MODEL, 's3-pro');
+  assert.equal(isSiteVoiceModel('s2.1-pro'), false);
+  assert.equal(resolveVoiceModel('s2.1-pro', 's3-pro'), 's3-pro');
+  assert.equal(resolveVoiceModel(PINNED_S21_BINDING, 's3-pro'), 's2.1-pro');
+  assert.equal(resolveVoiceModel('drama-3', 's3-pro'), 'drama-3');
+  assert.equal(resolveVoiceModel('s3-pro', 'drama-3'), 's3-pro');
+  assert.equal(isVoiceModelBinding('s3-pro'), true);
+});
+
+test('ledger: s3-pro reserves 15 micros per UTF-8 byte, drama-3 50, s2.1-pro 15', () => {
+  const fish = PROVIDER_PRICES.filter((price) => price.provider === 'fish');
+  const upper = (model: string) => fish.find((price) => price.model === model)!;
+  assert.equal(upper('s3-pro').upper, 15);
+  assert.equal(upper('s3-pro').unit, 'byte');
+  assert.equal(upper('s3-pro').phase, 'speech');
+  assert.equal(upper('drama-3').upper, 50);
+  assert.equal(upper('s2.1-pro').upper, 15);
+  assert.equal(speechListMicrosPerByte('s3-pro', '2026-12-16'), 15);
+  assert.equal(speechListMicrosPerByte('drama-3', '2026-12-16'), 50);
+});
+
+// Fish bills drama-3 per UTF-8 byte (USD 10/M until 2026-11-12, USD 50/M after); the ledger reserves the post-discount 50.
 test('ledger: drama-3 reserves 50 micros/byte, the post-discount list price per character; s2.1-pro stays 15', () => {
   const fish = PROVIDER_PRICES.filter((price) => price.provider === 'fish');
   const s21 = fish.find((price) => price.model === 's2.1-pro')!;

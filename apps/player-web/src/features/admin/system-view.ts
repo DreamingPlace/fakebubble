@@ -573,7 +573,7 @@ export function systemView(
             flags.playerTextModels ? flags.playerTextModels.join('、') : '未启用',
             'plain',
           ),
-          pill('语音模型', 'FISH_VOICE_MODEL', flags.fishVoiceModel, 'plain'),
+          pill('语音模型', '模型与价格', flags.voiceModel, 'plain'),
           pill('测试对话', 'CHAT_REVIEW_ENABLED', on(flags.chatReview), tone(flags.chatReview)),
           pill('Turnstile', 'Turnstile', on(flags.turnstile), tone(flags.turnstile)),
           pill('告警', 'ALERTS', on(flags.alerts), tone(flags.alerts)),

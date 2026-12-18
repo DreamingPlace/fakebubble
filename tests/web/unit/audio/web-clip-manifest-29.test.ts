@@ -78,7 +78,7 @@ function fixture(t: test.TestContext, freeTier = false) {
   };
   // The shared budget is not what these tests are about: a pass-through authority (the ledger's own tests cover it).
   installWebAdminSpeech(raw);
-  chars.enableSpeech(new WebAdminSpeech(raw, clock, fish, { reserve: () => {}, settle: () => {} }, 's2.1-pro'));
+  chars.enableSpeech(new WebAdminSpeech(raw, clock, fish, { reserve: () => {}, settle: () => {} }));
   const login = accounts.login(accounts.issueLoginGrant().token, ORIGIN);
   const auth = { cookie: login.cookie, csrf: login.csrf, origin: ORIGIN };
   let seq = 0;
@@ -315,7 +315,7 @@ test('C: the model shown for a 素材版本 is the one that will actually speak'
   const unpinned = f.prepare('manifest-d', saved);
   const pinned = f.prepare('manifest-d', saved, 'pin:s2.1-pro');
   const by = (id: string) => f.list('manifest-d').find((m) => m.materialId === id)!;
-  assert.equal(by(unpinned).voice.model, 's2.1-pro', "the site's model (FISH_VOICE_MODEL) here");
+  assert.equal(by(unpinned).voice.model, 's3-pro', "the site's model, unset, is S3 Pro");
   assert.equal(by(pinned).voice.model, 's2.1-pro');
 });
 

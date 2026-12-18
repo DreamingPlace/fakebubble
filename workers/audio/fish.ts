@@ -48,6 +48,7 @@ const dramaExpressions = {
   sad: '[sad and subdued, low energy, a heavy heart]',
   surprised: '[surprised, caught off guard, a quick lift in pitch]',
 } as const satisfies Record<keyof typeof expressions, string>;
+const QUALITY_GUARD_MODELS: readonly FishModel[] = ['s2.1-pro', 's2-pro'];
 const dramaDeliveryCues = {
   conversational: '',
   quiet: '[speaking quietly, close and intimate, soft conversational tone]',
@@ -152,8 +153,8 @@ export function speechPayload(request: SpeechRequest, model: FishModel = request
     chunk_length: 200,
     temperature: 0.7,
     top_p: 0.7,
-    // quality-guard is documented for the s2 family only; Drama 3 requests do not send it.
-    ...(request.qualityGuard && !drama ? { features: ['quality-guard'] } : {}),
+    // quality-guard is documented for the s2 family only: neither Drama 3 nor S3 Pro requests send it.
+    ...(request.qualityGuard && QUALITY_GUARD_MODELS.includes(model) ? { features: ['quality-guard'] } : {}),
   };
 }
 /** Shared by direct and child-process transports: serialize once before the send gate. */

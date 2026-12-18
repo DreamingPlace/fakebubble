@@ -1,5 +1,7 @@
 import { BroadcastAdminClient } from './broadcast-admin-api.ts';
 import { isWriterChoice } from '../../../../packages/contracts/web-writer.ts';
+import { isSiteVoiceModel } from '../../../../packages/contracts/audio.ts';
+import type { VoiceModelSaveResult, VoiceModelView } from '../../../../packages/contracts/voice-model.ts';
 import type { WriterChoice, WriterSaveResult, WriterSettingView } from '../../../../packages/contracts/web-writer.ts';
 import { CharacterAdminClient } from './character-admin-api.ts';
 import {
@@ -430,6 +432,18 @@ export class AccountAdminApi extends InviteAdminApi {
       throw invalid();
     return { writer: row.writer, available: row.available, duplicate: row.duplicate };
   }
+  /** 语音模型: any administrator reads it; only the owner saves (the server checks). The Fish model every voice that is not set otherwise speaks with. */
+  async voiceModelSetting(): Promise<VoiceModelView> {
+    return voiceModelView(await this.request('/system/voice-model-read', {}));
+  }
+  async saveVoiceModelSetting(input: {
+    requestId: string;
+    voiceModel: 's3-pro' | 'drama-3';
+  }): Promise<VoiceModelSaveResult> {
+    const row = object(await this.request('/system/voice-model-save', input));
+    if (typeof row.duplicate !== 'boolean') throw invalid();
+    return { ...voiceModelView(row), duplicate: row.duplicate };
+  }
   /** The owner, or an administrator holding models.manage; the server checks again. */
   async saveModelSettings(input: ModelSaveInput) {
     const row = object(await this.request('/models/save', input as unknown as Record<string, unknown>));
@@ -660,4 +674,37 @@ export class AccountAdminApi extends InviteAdminApi {
   async revokeEntitlement(id: string) {
     await this.request('/invites/entitlement-revoke', { id });
   }
+}
+
+function voiceModelView(value: unknown): VoiceModelView {
+  const row = object(value);
+  const options = Array.isArray(row.options) ? row.options.map(object) : null;
+  if (
+    !isSiteVoiceModel(row.current) ||
+    typeof row.unset !== 'boolean' ||
+    typeof row.available !== 'boolean' ||
+    !options ||
+    options.length !== 2 ||
+    !options.every(
+      (o) =>
+        isSiteVoiceModel(o.id) &&
+        typeof o.label === 'string' &&
+        (o.microsPerByte === null || (typeof o.microsPerByte === 'number' && Number.isFinite(o.microsPerByte))),
+    ) ||
+    (row.changedAt !== null && typeof row.changedAt !== 'number') ||
+    (row.changedBy !== null && typeof row.changedBy !== 'string')
+  )
+    throw invalid();
+  return {
+    current: row.current,
+    unset: row.unset,
+    available: row.available,
+    options: options.map((o) => ({
+      id: o.id as never,
+      label: o.label as string,
+      microsPerByte: o.microsPerByte as number | null,
+    })),
+    changedAt: row.changedAt as number | null,
+    changedBy: row.changedBy as string | null,
+  };
 }

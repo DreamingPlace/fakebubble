@@ -229,7 +229,7 @@ function audioFixture(t: TestContext) {
   f.ledger.configurePrice({
     id: 'c-fish-speech',
     provider: 'fish',
-    model: 's2.1-pro',
+    model: 's3-pro',
     phase: 'speech',
     currency: 'USD',
     unit: 'byte',
@@ -364,20 +364,20 @@ test('C S3-003: scene drift blocks before reserve/send; actual Fish wire bills c
         expression: 'soft',
         speed: 1,
         voice: { profileId: 'c-profile', referenceId: 'c-reference', version: 1 },
-        model: 's2.1-pro',
+        model: 's3-pro',
         deliveryStyle: 'conversational',
       },
-      's2.1-pro',
+      's3-pro',
     );
     const { speech, ...sent } = wire;
     assert.deepEqual(sent, {
       body: expected.body,
       wireRequestHash: expected.requestHash,
-      model: 's2.1-pro',
+      model: 's3-pro',
       billedTextBytes: expected.bytes,
     });
     // The live adapter re-prepares from `speech`; it must serialize to the exact same wire.
-    assert.equal(fishSpeechRequest(speech, 's2.1-pro').body, expected.body);
+    assert.equal(fishSpeechRequest(speech, 's3-pro').body, expected.body);
     assert.equal(expected.bytes, Buffer.byteLength(`[soft tone]${f.candidate.bubbles[0]!.text}`, 'utf8'));
     assert.ok(expected.bytes > Buffer.byteLength(f.candidate.bubbles[0]!.text, 'utf8'));
     return { audio: syntheticTone(), receipt: { synthetic: true }, usageUnits: expected.bytes };
@@ -638,6 +638,7 @@ test('known rejected Fish audio settles the bill, survives lost settlement and n
       const local = fishTransport(
         new FishAudio({
           apiKey: 'offline-only',
+          model: 's3-pro',
           fetch: async () => {
             calls++;
             return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'audio/wav' } });
