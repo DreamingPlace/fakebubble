@@ -771,15 +771,15 @@ test('113 fake protocol runner completes scoped text, Fish WAV, publication and 
         expression: 'neutral',
         speed: 1,
         voice: { profileId: 'synthetic-profile', referenceId: 'synthetic-reference', version: 1 },
-        model: 's2.1-pro',
+        model: 's3-pro',
         deliveryStyle: 'conversational',
       },
-      's2.1-pro',
+      's3-pro',
     );
     assert.deepEqual(request, {
       body: expected.body,
       wireRequestHash: expected.requestHash,
-      model: 's2.1-pro',
+      model: 's3-pro',
       billedTextBytes: expected.bytes,
       speech: {
         jobId: `operation-${fishCalls - 1}`,
@@ -787,7 +787,7 @@ test('113 fake protocol runner completes scoped text, Fish WAV, publication and 
         expression: 'neutral',
         speed: 1,
         voice: { profileId: 'synthetic-profile', referenceId: 'synthetic-reference', version: 1 },
-        model: 's2.1-pro',
+        model: 's3-pro',
         deliveryStyle: 'conversational',
       },
     });
@@ -854,7 +854,7 @@ test('113 fake protocol runner completes scoped text, Fish WAV, publication and 
   f.ledger.configurePrice({
     id: 'fish-speech',
     provider: 'fish',
-    model: 's2.1-pro',
+    model: 's3-pro',
     phase: 'speech',
     currency: 'USD',
     unit: 'byte',
@@ -1645,15 +1645,15 @@ test('D: a guest reply whose trial footer is missing is published without it; it
         expression: 'neutral',
         speed: 1,
         voice: { profileId: 'synthetic-profile', referenceId: 'synthetic-reference', version: 1 },
-        model: 's2.1-pro',
+        model: 's3-pro',
         deliveryStyle: 'conversational',
       },
-      's2.1-pro',
+      's3-pro',
     );
     assert.deepEqual(request, {
       body: expected.body,
       wireRequestHash: expected.requestHash,
-      model: 's2.1-pro',
+      model: 's3-pro',
       billedTextBytes: expected.bytes,
       speech: {
         jobId: `operation-${fishCalls - 1}`,
@@ -1661,7 +1661,7 @@ test('D: a guest reply whose trial footer is missing is published without it; it
         expression: 'neutral',
         speed: 1,
         voice: { profileId: 'synthetic-profile', referenceId: 'synthetic-reference', version: 1 },
-        model: 's2.1-pro',
+        model: 's3-pro',
         deliveryStyle: 'conversational',
       },
     });
@@ -1728,7 +1728,7 @@ test('D: a guest reply whose trial footer is missing is published without it; it
   f.ledger.configurePrice({
     id: 'fish-speech',
     provider: 'fish',
-    model: 's2.1-pro',
+    model: 's3-pro',
     phase: 'speech',
     currency: 'USD',
     unit: 'byte',

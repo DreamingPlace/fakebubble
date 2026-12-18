@@ -11,6 +11,8 @@ import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } fr
  * At 1440×900 and 1280×800:
  *   - 系统 → 模型与价格: the owner sees 回复写法 with 旧 pressed; 新 asks one in-place confirmation; the save carries a request id and
  *     the value and nothing else; the pill and the pressed option move; a reload still says 新; 旧 comes back the same way;
+ *   - 自然度新版 (实验): off at first with its rule beside it; 开启 asks one in-place confirmation, sends {requestId, enabled}, says 未生效 on
+ *     新写法 and 已生效 on 新+档案; a reload keeps it; another administrator who is not the owner sees it read-only;
  *   - 多轮预演: each model has its own 旧 / 新; DeepSeek·旧 next to DeepSeek·新 runs, aligned by turn; the 新 column carries no
  *     "answered every message" claim (—), and the live switch plays no part;
  *   - no id, email or nickname on the screen; no sideways scroll; no browser error; no relationship wording.
@@ -109,6 +111,104 @@ try {
     await wait(700);
     check(/当前：新/.test(await page.locator('.models-writer').innerText()), `${at}: a reload still says 新`);
 
+    // ---- 自然度新版 (实验): the second switch of the page, beside 回复写法 (the writer is 新 here, so it is not in force) ----
+    const natural = page.locator('.models-natural');
+    await natural.waitFor({ timeout: 20_000 });
+    check(
+      (await natural.locator('[data-seg="off"]').getAttribute('aria-pressed')) === 'true',
+      `${at}: 自然度新版 is off at first`,
+    );
+    check(
+      /仅「新\+档案」「新\+档案\+梗」时生效/.test(await natural.innerText()),
+      `${at}: the rule is beside the switch`,
+    );
+    await shot(`natural-switch-off-${at}`);
+    const naturalSaves = () => bodies.filter((b) => /system\/natural-writer-save/.test(b.url));
+    const naturalBefore = naturalSaves().length;
+    await natural.locator('[data-seg="on"]').click();
+    await wait(500);
+    await shot(`natural-switch-confirm-${at}`);
+    check(naturalSaves().length === naturalBefore, `${at}: choosing 开启 sends nothing before the confirmation`);
+    await natural.locator('.models-confirm button', { hasText: /确认开启/ }).click();
+    await page.waitForFunction(
+      () => /未生效/.test(document.querySelector('.models-natural')?.textContent ?? ''),
+      null,
+      { timeout: 15_000 },
+    );
+    const naturalSent = JSON.parse(naturalSaves().at(-1)!.body);
+    check(
+      Object.keys(naturalSent).sort().join(',') === 'enabled,requestId' &&
+        naturalSent.enabled === true &&
+        typeof naturalSent.requestId === 'string',
+      `${at}: the save is {requestId, enabled} (${JSON.stringify(naturalSent)})`,
+    );
+    await shot(`natural-switch-on-${at}`);
+    await page.reload();
+    await natural.waitFor({ timeout: 20_000 });
+    await wait(700);
+    check(
+      (await natural.locator('[data-seg="on"]').getAttribute('aria-pressed')) === 'true' &&
+        /未生效/.test(await natural.innerText()),
+      `${at}: a reload still says 开启, not in force on 新写法`,
+    );
+    // on 新+档案 it is in force (the writer card is the one that decides)
+    await page.locator('.models-writer [data-seg="v8p"]').click();
+    await page.locator('.models-writer .models-confirm button', { hasText: /确认切换/ }).click();
+    await page.waitForFunction(
+      () => /已生效/.test(document.querySelector('.models-natural')?.textContent ?? ''),
+      null,
+      { timeout: 15_000 },
+    );
+    await shot(`natural-switch-in-force-${at}`);
+    // the closing confirmation bar leaves first (it shrinks away), so the next one is the only one
+    await page.locator('.models-writer .models-confirm .ic').waitFor({ state: 'detached', timeout: 5_000 });
+    await page.locator('.models-writer [data-seg="v8"]').click();
+    await page.locator('.models-writer .models-confirm button', { hasText: /确认切换/ }).click();
+    await page.waitForFunction(
+      () => /未生效/.test(document.querySelector('.models-natural')?.textContent ?? ''),
+      null,
+      { timeout: 15_000 },
+    );
+    if (width === SIZES[0][0]) {
+      // an administrator who is not the owner sees the state and cannot change it
+      const grant = await (
+        await f.post('members/issue', {
+          requestId: crypto.randomUUID(),
+          label: '只读管理员',
+          memberId: null,
+          permissions: ['system.read', 'models.manage'],
+        })
+      ).json();
+      const reader = await f.browser.newContext({ ignoreHTTPSErrors: true, viewport: { width, height } });
+      const login = await reader.request.post(`${f.API}/admin/login`, {
+        data: { token: grant.token },
+        headers: { origin: f.origin },
+      });
+      check(login.status() === 200, `the second administrator logs in (${login.status()})`);
+      const readerPage: Page = await reader.newPage();
+      readerPage.on('pageerror', (error: unknown) => errors.push(`reader pageerror ${String(error)}`));
+      await readerPage.goto(`${f.origin}/?mode=provider-admin#/models`);
+      await readerPage.reload();
+      const readOnly = readerPage.locator('.models-natural');
+      await readOnly.waitFor({ timeout: 20_000 });
+      await quietWait(readerPage, 700);
+      const text = await readOnly.innerText();
+      check(/只读：只有主管理员可以切换/.test(text), `read-only: it says who can change it (${text})`);
+      check(
+        /未生效/.test(text) && /仅「新\+档案」「新\+档案\+梗」时生效/.test(text),
+        `read-only: the state and the rule (${text})`,
+      );
+      for (const id of ['off', 'on'])
+        check(await readOnly.locator(`[data-seg="${id}"]`).isDisabled(), `read-only: ${id} is locked`);
+      check(
+        (await readerPage.locator('.models-writer').count()) === 0 ||
+          !(await readerPage.locator('.models-writer').isVisible()),
+        'read-only: no 回复写法 card',
+      );
+      if (shots) await readerPage.screenshot({ path: join(shots, 'natural-switch-readonly.png') });
+      await reader.close();
+    }
+
     // ---- 多轮预演: 旧 next to 新 (the live switch says 新; the columns decide) ----
     await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
     await page.reload();
@@ -205,11 +305,18 @@ try {
     await page.keyboard.press('Escape');
     await wait(400);
 
-    // back to 旧 for the next size, the same way
+    // back to 旧 and 自然度新版 off for the next size, the same way
     await page.goto(`${f.origin}/?mode=provider-admin#/models`);
     await page.reload();
     await page.locator('.models-writer').waitFor({ timeout: 20_000 });
     await wait(700);
+    await page.locator('.models-natural [data-seg="off"]').click();
+    await page.locator('.models-natural .models-confirm button', { hasText: /确认关闭/ }).click();
+    await page.waitForFunction(
+      () => /关闭/.test(document.querySelector('.models-natural .models-pill')?.textContent ?? ''),
+      null,
+      { timeout: 15_000 },
+    );
     await page.locator('.models-writer [data-seg="v7"]').click();
     await page.locator('.models-writer .models-confirm button', { hasText: /确认切换/ }).click();
     await page.waitForFunction(

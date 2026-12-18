@@ -50,6 +50,7 @@ date control only: nothing sent to the server and nothing stored changes.
 | A provider call whose result is not known | **结果未知的调用** / **结果未确认** | UNKNOWN |
 | Model-run counts per kind of player | **按玩家类型** | 按用户 |
 | Voice id at the voice service | **音色编号** (field 「Fish 音色 ID」) | referenceId |
+| The Fish voice model (site-wide on 模型与价格, and per character in 角色工作台 → 声音) | **语音模型** · 跟随站点 · S3 Pro · Drama 3 | 声音模型, 语音引擎 |
 | Model usage unit | **令牌** | token |
 | Login proof (player or admin) | **凭据** | 令牌 |
 
@@ -183,6 +184,7 @@ Player pages: one line on the terms page (the license notice and its link); noth
 |---|---|---|
 | 测试对话 | 只显示匿名编号（角色名-四位编号）。不显示邮箱、昵称或账号；… 仍以匿名编号保留 180 天。 | tip of the page title (`toolbar` `titleTip`) |
 | 模型与价格 · 审核模型 | 只影响此后发送的消息。 | tip of the heading 审核模型 (the switch's confirm says it too); only the reason a reader cannot switch stays |
+| 模型与价格 · 语音模型 | 只影响此后的语音；已生成的语音不变。 | tip of the heading 语音模型 (the switch's confirm says it too); only the reason a reader cannot switch (只读：仅主管理员可切换语音模型。) stays |
 | 积分发放 · 重置全部额度 | 每天补充的人：加 7 天的量，不超过上限。不限量的人不变。 | tip of the heading 重置全部额度 (its danger zone keeps its note and confirm) |
 | 积分发放 · 共创积分 | 玩家写共创留言得到的点数（and the older tip 写给制作组的留言不算） | one tip on the heading 共创积分 |
 | 角色工作台 · 身份与展示 · 头像 | PNG、JPEG 或 WebP，不超过 2 MB。浏览器先居中裁成正方形，再缩到 512 px 上传。 / 资料里的头像文件：… | tip of the 上传头像 button |
@@ -217,3 +219,15 @@ Times are UTC. Nothing here publishes; the 草稿 and its history are the review
 | 系统状态 → 回复结束 | a reply a reset ended shows the code `RESET_BY_PLAYER` with the sentence 玩家点了重新开始，这条回复被结束。 (kind 玩家取消) |
 | 对话回看 (and the 对话消息 export) | the reset is a marker line: speaker **重新开始**, text `（重新开始 · 经纪人）` (or 妈妈 / 爸爸), at the time of the reset. The hidden input of her opening line is not a line. An archived transcript keeps the marker as a player line with that exact text (the archive has three speakers only) and reads it back as the marker. |
 
+
+## 自然度新版 (实验)
+| Where | Words |
+|---|---|
+| 系统 → 模型与价格, its own card below 回复写法 | heading **自然度新版 (实验)** (hover: 只影响此后发送的消息。) · pill **关闭** / **已生效** / **未生效** · two options **关闭 · 开启** · the rule next to it, a reason and not an explanation: 仅「新+档案」「新+档案+梗」时生效 (`data-reason`). The pill says 已生效 only when the switch is on and 回复写法 is one of those two |
+| the confirmation (in place, once, in both directions) | 自然度新版 (实验)：关闭 → 开启。只影响此后发送的消息，已在生成的回复不变。 · 确认开启 / 确认关闭 · toast 已开启自然度新版 / 已关闭自然度新版 |
+| an administrator who is not the owner | the card is shown read-only: both options are disabled and the rule line starts 只读：只有主管理员可以切换 · |
+| 多轮预演, the options row | a third option **自然度新版** (hover: 只对「新+档案」「新+档案+梗」列生效；这一次运行的这些列都用新版。): one option per run, off by default, disabled unless a 新+档案 or 新+档案+梗 column is ticked; a run that used it shows 自然度新版 beside its title. It does not read the live switch |
+| the action log (stored row, no new words) | action `natural-writer-set`, target `off>on` / `on>off`; no player data |
+| errors | 「这个站点的自然度新版设置表与程序不一致，请联系主管理员。」 (`WEB_NATURAL_WRITER_SCHEMA_MISMATCH`) · 「自然度新版只对「新+档案」「新+档案+梗」列生效，请先选这两种列。」 (`REHEARSAL_NATURAL_NEEDS_PROFILE`) |
+
+Nothing reads the switch yet: when it is on, requests for 新+档案 and 新+档案+梗 carry one extra field, and the later change that uses it reads that field. With the switch off, requests, writer pins and the protocol digest are byte-identical to before.

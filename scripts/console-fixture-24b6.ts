@@ -357,7 +357,6 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
           return { audio: syntheticTone(900), receipt: { id: 'fake-speech' }, usageUnits: request.billedTextBytes };
         },
         { reserve() {}, settle() {} },
-        's2.1-pro',
       ),
     );
   // 按反馈重录 on the synthetic site: a stand-in text model that places a direction and a laugh inside the line.

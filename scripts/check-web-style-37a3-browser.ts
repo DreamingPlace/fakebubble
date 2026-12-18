@@ -9,6 +9,7 @@ import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } fr
 /**
  * Checks in a REAL browser, on the synthetic site of console-fixture-24b6.ts with its OFFLINE provider and judge. At 1440×900
  * and 1280×800, 多轮预演 with DeepSeek·旧 next to DeepSeek·新:
+ *   - 自然度新版 is a checkbox that needs a 新+档案 column and goes with it; the run here does not use it;
  *   - 评估说话方式 is off at first (the button names 32 calls); pressing it adds one judge call per column (34) and the start says so;
  *   - when the run is done the counts table has 说了自己的事 / 主动起话题 / 情绪起伏 as `n / 8`, and 以问句结尾 with its target;
  *   - no id, email or nickname on the screen; no sideways scroll; no browser error.
@@ -85,6 +86,31 @@ try {
     check(/32 次调用/.test((await send.textContent()) as string), `${at}: off, the button names 32 calls`);
     await page.mouse.move(5, 5);
     await shot(`style-setup-off-${at}`);
+    // 自然度新版 is a third checkbox of the row: it needs a 新+档案 or 新+档案+梗 column, and is the run's own choice
+    const naturalBox = page.locator('.rh-opts label.rh-opt input[data-opt="natural"]');
+    check(await naturalBox.isDisabled(), `${at}: 自然度新版 cannot be ticked with only 旧 and 新 columns`);
+    const profileColumn = page.locator('.rh-toggle[data-model="deepseek-v8p"]');
+    await profileColumn.click();
+    await page.waitForFunction(
+      () => !(document.querySelector('input[data-opt="natural"]') as HTMLInputElement | null)?.disabled,
+      null,
+      { timeout: 15_000 },
+    );
+    await naturalBox.click();
+    await page.waitForFunction(() => /自然度新版/.test(document.querySelector('.rh-opts')?.textContent ?? ''), null, {
+      timeout: 5_000,
+    });
+    check(await naturalBox.isChecked(), `${at}: 自然度新版 reads as ticked`);
+    await wait(500);
+    await shot(`natural-option-on-${at}`);
+    await profileColumn.click();
+    await page.waitForFunction(
+      () => (document.querySelector('input[data-opt="natural"]') as HTMLInputElement | null)?.disabled === true,
+      null,
+      { timeout: 15_000 },
+    );
+    check(!(await naturalBox.isChecked()), `${at}: taking the 新+档案 column away clears the option`);
+    await wait(500);
     await styleBox.click();
     await page.waitForFunction(
       () => /34 次调用/.test(document.querySelector('[data-pw-send="rehearsal"]')?.textContent ?? ''),
@@ -102,6 +128,7 @@ try {
     await page.locator('.rh-grid').waitFor({ timeout: 15_000 });
     const started = bodies.filter((b) => /rehearsal\/start/.test(b.url)).at(-1)!;
     check(JSON.parse(started.body).style === true, `${at}: the start carries style: true (${started.body})`);
+    check(!/naturalWriter/.test(started.body), `${at}: a run without the option does not carry it (${started.body})`);
     await page.waitForFunction(
       (n: number) =>
         document.querySelectorAll('.rh-run').length > n &&

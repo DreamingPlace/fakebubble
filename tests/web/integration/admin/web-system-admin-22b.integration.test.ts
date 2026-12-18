@@ -26,7 +26,7 @@ function system(t: test.TestContext, ops?: Partial<WebSystemOps>) {
       signupBonus: true,
       playerModelChoice: true,
       playerTextModels: ['deepseek'],
-      fishVoiceModel: 's2.1-pro',
+      voiceModel: 's3-pro',
       chatReview: false,
       turnstile: false,
       alerts: false,

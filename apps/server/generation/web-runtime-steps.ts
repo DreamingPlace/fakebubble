@@ -49,8 +49,10 @@ import { installMemeStore, MEME_STORE_SCHEMA } from '../memes/web-meme-store.ts'
 import { installWebShare, SHARE_SCHEMA } from '../share/web-share-schema.ts';
 import { installWebFeedback, FEEDBACK_SCHEMA } from '../turns/web-feedback-schema.ts';
 import { installWebTurns, TURN_SCHEMA } from '../turns/web-turn-schema.ts';
+import { installNaturalWriterSetting, NATURAL_WRITER_SCHEMA } from './web-natural-writer.ts';
 import { installWriterSetting } from './web-writer-setting.ts';
-import { installMissingDeepSeekPrices } from './web-provider-configuration.ts';
+import { installMissingPrices } from './web-provider-configuration.ts';
+import { installVoiceModelSetting, VOICE_MODEL_SCHEMA } from './web-voice-model-setting.ts';
 
 /** What the steps need to know that the database does not say. */
 export interface WebRuntimeStepContext {
@@ -92,8 +94,8 @@ export const WEB_RUNTIME_STEPS: readonly WebStep[] = [
     run: (store, { now }) => void installReviewModelSchema(store, now),
     schema: [REVIEW_MODEL_SCHEMA],
   },
-  // Not a table: the price rows a review needs (so that no review fails with WEB_PROVIDER_PRICE_REQUIRED).
-  { engine: installMissingDeepSeekPrices, run: (store, { now }) => void installMissingDeepSeekPrices(store, now) },
+  // Not a table: the price rows a review and the site voice model need (so that no call fails with WEB_PROVIDER_PRICE_REQUIRED).
+  { engine: installMissingPrices, run: (store, { now }) => void installMissingPrices(store, now) },
   {
     engine: installWebByok,
     schema: [BYOK_SCHEMA, MODEL_REFUSAL_SCHEMA],
@@ -109,6 +111,8 @@ export const WEB_RUNTIME_STEPS: readonly WebStep[] = [
   plain(installWebAdminSchema, ADMIN_SCHEMA),
   plain(installWebAdminActions),
   plain(installWriterSetting),
+  plain(installNaturalWriterSetting, NATURAL_WRITER_SCHEMA),
+  plain(installVoiceModelSetting, VOICE_MODEL_SCHEMA),
   plain(installWebUnknownCalls, UNKNOWN_CALLS_SCHEMA),
   plain(installMemeStore, MEME_STORE_SCHEMA),
   plain(installMemeLibrary, MEME_LIBRARY_SCHEMA),

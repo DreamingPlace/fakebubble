@@ -18,7 +18,12 @@ fail, it silently serves s2.1-pro.
   as the Artificial Analysis leaderboard label "Fish Audio Drama 3 Preview"; none of the Fish pages above use it. The
   brief for this change expected `drama-3-preview` in the docs; the current docs say `drama-3`, so `drama-3` is the stored
   and sent value. If Fish ever documents another spelling, change `FishModel` in `packages/contracts/audio.ts` in one
-  place and re-run the tests; `FISH_VOICE_MODEL=drama-3-preview` is refused at startup so it can never fall back silently.
+  place and re-run the tests. Only the exact values in `FISH_MODELS` are ever sent, so a misspelling can never fall back silently.
+- **`s3-pro` is the default voice model** (Fish docs, checked 2026-12-16; second-hand, unverified in the code): header value
+  `s3-pro`, the same `reference_id` voices as s2.1-pro, every TTS model billed per million UTF-8 bytes (s3-pro USD 15,
+  drama-3 USD 50, s2.1-pro USD 15). It is sent exactly what s2.1-pro is sent (its expression cues; no Drama 3 sound tags).
+  `quality-guard` is not listed for S3 Pro, so it is sent to `s2.1-pro` and `s2-pro` only. Whether S3 Pro should also get the
+  inline `[direction]` markup that Drama 3 replies carry is a decision for after listening.
 - The [models overview](https://docs.fish.audio/developer-guide/models-pricing/models-overview) does not list Drama 3 yet
   (it lists `s2.1-pro`, `s2.1-pro-free`, `s2-pro`, `s1`).
 - Fish's response does not echo the served model, so a silent fallback cannot be detected from the reply. That is why the
@@ -75,9 +80,13 @@ pinned back to s2.1-pro in the admin workbench, and why `pnpm voice:samples` exi
 ### Price
 
 [Launch post](https://fish.audio/blog/fish-audio-drama-3/): "$10 per million characters, 80% off the $50 list price" from
-2026-10-13 to 2026-11-12, charged per character: **USD 10 per million during the launch discount, USD 50 per million after
-it** (from 2026-11-13). Fish bills Drama 3 per character, and a UTF-8 byte count is never lower than the character count
-(an English `[bracket direction]` is one byte per character, Chinese is three), so a per-byte price never understates.
+2026-10-13 to 2026-11-12: **USD 10 per million during the launch discount, USD 50 per million after it** (from 2026-11-13).
+Fish bills every TTS model per million UTF-8 bytes (checked 2026-12-16), Drama 3 included. The ledger prices a byte, so it
+reserves exactly what Fish bills. (The Fish page checked on 2026-12-16 says the discount ended on 2026-12-14, while
+`DRAMA3_DISCOUNT_LAST_DAY` is 2026-11-12: unverified, only the usage report's day split depends on it.)
+
+- **Budget ledger: `fish / s3-pro / speech` 15 micro-USD per UTF-8 byte** (`PROVIDER_PRICES`), like `s2.1-pro`. The row is
+  installed at the business object's start when the Fish spending row exists (`installMissingPrices`), and by `renew-prices`.
 
 - **Budget ledger (Part 21i): 50 micro-USD per UTF-8 byte** for `fish / drama-3 / speech` (`PROVIDER_PRICES`), the
   post-discount list price. It was 15 (the s2.1 bound), which understated ASCII text 3.3x once the discount ends. It is a new
@@ -89,15 +98,28 @@ it** (from 2026-11-13). Fish bills Drama 3 per character, and a UTF-8 byte count
 
 ## How the model is chosen per reply
 
-`FISH_VOICE_MODEL` (business object var, default `s2.1-pro`; allowed `s2.1-pro`, `drama-3`) is the site default. A voice
-binding's stored model decides whether it follows it:
+The owner's switch **语音模型** (a card on 模型与价格, under the price table: two options with their price per million bytes; every administrator sees it, only the owner switches it, one confirmation) is the site model: **S3 Pro** (the default while nothing
+is set) or **Drama 3**. It is one row of the runtime-step table `web_voice_model_setting` (no numbered migration), written by
+the business object only, with an audit row `voice-model-set` (`before>after`). `FISH_VOICE_MODEL` is retired: no code reads
+it, and a worker that still has it set starts as before (the variable can be removed from the deployment). Each voice call
+reads the setting once when its attempt starts, and sends, reserves and prices with that one model; a switch made while a
+reply is being spoken applies from the next voice call.
+
+A voice binding's stored model decides whether it follows the site model:
 
 | stored `model` | meaning | model sent |
 | --- | --- | --- |
-| `s2.1-pro` | unpinned (every binding made before Drama 3) | the site default |
-| `pin:s2.1-pro` | admin pinned this character back | `s2.1-pro` |
+| `s2.1-pro` | unpinned (follows the site; the word every binding made before Drama 3 carries) | the site model |
+| `pin:s2.1-pro` | pinned back to s2.1-pro | `s2.1-pro` |
+| `s3-pro` | explicitly S3 Pro | `s3-pro` |
 | `drama-3` | explicitly Drama 3 | `drama-3` |
 | `s2-pro` | legacy | `s2-pro` |
+
+In 角色工作台 → 声音 each character has three buttons: 跟随站点, S3 Pro, Drama 3. The choice is kept per character in
+`web_voice_model_characters` (a row only while it is not 跟随站点). New clips are made with it, a clip made with another
+model needs a new one, and the voice the next publication carries is that model. Voice previews and samples use the model the
+workbench shows; `pnpm voice:samples` takes the site model unless `--model=` is given, and a cached sample is per model (its
+clip id and fingerprint include the model).
 
 The welcome and footer clips are always rendered and kept as `s2.1-pro`, whatever the binding says.
 # Text providers (Part 21b)
@@ -131,7 +153,7 @@ tokens for xAI and Gemini (`REASONING_HEADROOM`), sent as the completion limit. 
   ([pricing](https://ai.google.dev/gemini-api/docs/pricing)). The ledger bound is 8 µ$/token (7.5 rounded up), so nothing breaks on 1 Jan 2027. No long-context tier is listed for this model.
 - Grok 4.7: $2 / $0.50 / $6 below 200k prompt tokens, **$4 / $1 / $12 at or above 200k** (all tokens of the request). A request body over 150 000 bytes is never sent (`MAX_REQUEST_BYTES.xai`; bytes ≥ tokens), so the dearer tier is impossible. Bound 6 µ$/token.
 - DeepSeek (peak rates = list, off-peak is half): flash $0.006 / $0.30 / $1.20, v4-pro $0.044 / $1.32 / $3.96 ([pricing](https://api-docs.deepseek.com/quick_start/pricing)). The existing ledger bounds (2 and 4 µ$/token) are far above these and unchanged.
-- Speech (Part 21c): the usage report costs a reply's voice at the LIST price of the model that made it: `s2.1-pro` 15 micros/byte, `drama-3` **10** micros/byte up to and including 2026-11-12 (UTC day of the call) and **50** from 2026-11-13 (`speechListMicrosPerByte` in `model-list-prices.ts`; Fish bills Drama 3 per character, a byte count is never lower). Since Part 21i the ledger holds and charges **50** for `drama-3` (`PROVIDER_PRICES`) from the day `renew-prices` installs it.
+- Speech (Part 21c): the usage report costs a reply's voice at the LIST price of the model that made it: `s3-pro` and `s2.1-pro` 15 micros/byte, `drama-3` **10** micros/byte up to and including 2026-11-12 (UTC day of the call) and **50** from 2026-11-13 (`speechListMicrosPerByte` in `model-list-prices.ts`; Fish bills every TTS model per UTF-8 byte). Since Part 21i the ledger holds and charges **50** for `drama-3` (`PROVIDER_PRICES`) from the day `renew-prices` installs it.
 - The ledger holds one integer µ$/token per (provider, model, phase) at the dearer of input/output. Usage rows (`web_provider_usage`) use the real per-rate list prices.
 - New rows are created by `renew-prices` (see DEPLOYMENT.md): it also creates the spending bound and capacity ticket of a provider that has none. `configureWebProvider` (first initialization) still seeds only DeepSeek and Fish, so a new deployment runs `renew-prices` once to make xAI/Gemini available.
 

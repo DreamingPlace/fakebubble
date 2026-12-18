@@ -13,7 +13,8 @@ import {
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { identifier, keys, record } from './template-validation.ts';
 import { currentDraft, type WebCharacterMaterials } from './web-character-materials.ts';
-import { clipManifest, effectiveVoice, footerRequired, siteVoiceModel } from './web-clip-manifest.ts';
+import { clipManifest, effectiveVoice, footerRequired } from './web-clip-manifest.ts';
+import { characterVoiceBinding, characterVoiceChoice, siteVoiceModel } from '../generation/web-voice-model-setting.ts';
 import { CLIP_FEEDBACK_MAX, type WebClipDirection } from './web-clip-direction.ts';
 import { webWelcomeLinesInstalled } from './web-welcome-schema.ts';
 import { adminSpeechGenerated, adminSpeechTakeIssues } from './web-admin-speech-schema.ts';
@@ -27,8 +28,6 @@ import { adminSpeechGenerated, adminSpeechTakeIssues } from './web-admin-speech-
  */
 type Actor = { memberId: string; sessionId: string };
 type Store = BusinessStore & ProviderAudioStore;
-/** The binding every new generated take is made with: it follows the site voice model. */
-const NEW_TAKE_BINDING: VoiceModelBinding = 's2.1-pro';
 const NAME_MAX = 20;
 const NOTE_MAX = 200;
 const slotKeyOf = (slot: { kind: 'welcome' | 'footer'; lineId: string | null }) =>
@@ -249,7 +248,12 @@ export class WebClipTakes {
       id,
     );
     ensure(draft, 'DRAFT_CONFLICT');
-    const manifest = clipManifest(this.store, profile, { referenceId: effective?.referenceId ?? '' }, NEW_TAKE_BINDING);
+    const manifest = clipManifest(
+      this.store,
+      profile,
+      { referenceId: effective?.referenceId ?? '' },
+      characterVoiceBinding(this.store, id),
+    );
     return {
       profile,
       effective,
@@ -264,7 +268,11 @@ export class WebClipTakes {
       take.body === slot.text &&
       referenceId !== null &&
       take.reference_id === referenceId &&
-      resolveVoiceModel(take.binding as VoiceModelBinding, siteVoiceModel(this.store)) === take.resolved_model
+      resolveVoiceModel(take.binding as VoiceModelBinding, siteVoiceModel(this.store)) === take.resolved_model &&
+      // A character set to a model in 角色工作台 speaks with that model: a take made with another one is not its voice. One that
+      // follows the site keeps what a take always was (its own binding, see above), so a pinned older take stays usable.
+      (characterVoiceChoice(this.store, take.character_id) === 'site' ||
+        take.resolved_model === characterVoiceChoice(this.store, take.character_id))
     );
   }
   private takesOf(id: string) {
@@ -325,6 +333,8 @@ export class WebClipTakes {
         ? {
             referenceId: ctx.effective.referenceId,
             model: ctx.model,
+            /** 语音模型 set for this character in the workbench: 'site' (follows the site) or the model it is set to. */
+            choice: characterVoiceChoice(this.store, id),
             /** The voice's page on fish.audio (https://fish.audio/m/<id>, the URL the Fish SDK docs show for a model). */
             url: `https://fish.audio/m/${encodeURIComponent(ctx.effective.referenceId)}`,
             speed: ctx.effective.binding.speed,
@@ -430,7 +440,7 @@ export class WebClipTakes {
         ? await this.store.providerAudio.stage(scope, take.audio, async () => void authorize())
         : null;
     if (reference && take.audio) checkAudioReference(reference, scope, take.audio);
-    const binding = take.binding ?? NEW_TAKE_BINDING;
+    const binding = take.binding ?? characterVoiceBinding(this.store, id);
     return this.store.transaction(() => {
       authorize();
       if (take.requestId) {
@@ -887,7 +897,7 @@ export class WebClipTakes {
     // pin, newer takes that follow the site model). Each take keeps its own binding and resolved model as evidence. One binding
     // is kept as it is; a mix takes the unpinned word, which is what any new bundle carries and which materialState,
     // approvedCharacterMaterial and a restore all accept (they compare the bundle's own recorded model with its own binding).
-    const binding: VoiceModelBinding = bindings.size === 1 ? [...bindings][0]! : NEW_TAKE_BINDING;
+    const binding: VoiceModelBinding = bindings.size === 1 ? [...bindings][0]! : characterVoiceBinding(this.store, id);
     return {
       materialId: await this.materials.buildBundle(
         actor,

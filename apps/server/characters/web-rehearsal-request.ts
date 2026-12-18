@@ -43,6 +43,8 @@ export interface RehearsalFrozen {
   /** The owner's own entries and his edited meanings, frozen with the run beside `memeOff` (absent = the shipped library). */
   memeOwn?: { term: string; meaning: string }[];
   memeMeanings?: Record<string, string>;
+  /** 自然度新版 (set when the run asked for it; only a 新+档案 or 新+档案+梗 column carries it into its requests). Absent = off. */
+  naturalWriter?: true;
   /** The clock of the first turn. */
   baseAt: number;
   /** Set when the run used the LIVE published version of the character (no draft); the version it ran on. */
@@ -170,6 +172,8 @@ export function rehearsalRequest(
     ...(column.profile ? { writerProfile: true as const } : {}),
     // 新+档案+梗 adds the matched meanings (frozen in the request; none matched = nothing is printed).
     ...(column.memes ? { writerMemes: true as const, ...(memeHits.length ? { memeHits } : {}) } : {}),
+    // 自然度新版: a choice of the run, never of the live switch; only the profile columns have the path.
+    ...(column.profile && frozen.naturalWriter ? { naturalWriter: true as const } : {}),
     requiredMessageIds: [`p${turn}`],
     mustClose: false,
     evidence: [],

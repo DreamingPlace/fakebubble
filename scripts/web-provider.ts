@@ -38,7 +38,7 @@ import { configureWebProvider } from '../apps/server/generation/web-provider-con
 import { DomainError, ensure } from '../packages/domain/errors.ts';
 import { textConfiguration } from '../apps/server/platform/config.ts';
 import { DeepSeekTextGenerator } from '../apps/server/generation/deepseek.ts';
-import { fishTransport, WebProviderRunner } from '../apps/server/generation/web-provider-runner.ts';
+import { fishTransport, WebProviderRunner, type FakeFish } from '../apps/server/generation/web-provider-runner.ts';
 import { privateIPv4, WebProviderServer, type ProviderNetwork } from '../apps/server/generation/web-provider-server.ts';
 import { WebAccountAdmin } from '../apps/server/admin/web-account-admin.ts';
 import { FishAudio } from '../workers/audio/fish.ts';
@@ -47,7 +47,6 @@ import { WebClipDirection } from '../apps/server/characters/web-clip-direction.t
 import { WebCocreationTidy } from '../apps/server/cocreation/web-cocreation-tidy.ts';
 import { WebCocreationWordingGen } from '../apps/server/cocreation/web-cocreation-wordings-gen.ts';
 import { WebAdminSpeech } from '../apps/server/characters/web-admin-speech.ts';
-import { DEFAULT_SITE_VOICE_MODEL } from '../packages/contracts/audio.ts';
 import { WebProviderBudget } from '../apps/server/budget/web-provider-budget.ts';
 import {
   liveBudgetPath,
@@ -163,7 +162,7 @@ function deepSeekEnvironment(path: string, inherited: NodeJS.ProcessEnv = proces
 }
 
 export function voiceEnvironment(path: string, inherited: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  return selectedEnvironment(path, ['FISH_API_KEY', 'FISH_MODEL', 'FISH_VOICE_MODEL'], inherited);
+  return selectedEnvironment(path, ['FISH_API_KEY', 'FISH_MODEL'], inherited);
 }
 
 /** Workers AI REST credentials for memory embeddings (.env.embed, same private-file rules as .env and .env.voice). */
@@ -212,7 +211,14 @@ export function liveTransports(envDir: string) {
       model: text.model,
       reviewModel: text.reviewModel,
     }),
+    // The welcome and footer clips are always rendered and kept as s2.1-pro.
     fish: new FishAudio({ apiKey: voiceEnv.FISH_API_KEY!, model: 's2.1-pro' }),
+    // Replies and admin speech speak with whichever model the call names (the owner's site setting, or a pinned voice).
+    speech: ((request, ...rest) =>
+      fishTransport(new FishAudio({ apiKey: voiceEnv.FISH_API_KEY!, model: request.model }))(
+        request,
+        ...rest,
+      )) as FakeFish,
   };
 }
 
@@ -547,7 +553,7 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
         store,
         clock,
         live.text,
-        fishTransport(live.fish),
+        live.speech,
         budget,
         live.embeddings
           ? {
@@ -562,10 +568,7 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
       (() => {
         const previews = new WebCharacterPreviewRunner(store, clock, live.text, budget);
         // admin speech (生成 a 成品, 预演 试听) through the live Fish transport and the shared budget.
-        // The local runner replies on the site default model (its Fish transport is s2.1-pro), so admin speech does too.
-        previews.useSpeech(
-          new WebAdminSpeech(store, clock, fishTransport(live.fish), budget, DEFAULT_SITE_VOICE_MODEL),
-        );
+        previews.useSpeech(new WebAdminSpeech(store, clock, live.speech, budget));
         // 按反馈重录 asks the draft text model for direction markup, through the same shared budget.
         previews.useDirection(new WebClipDirection(store, clock, live.text, budget));
         // 整理 in the co-creation inbox, same text model and budget.

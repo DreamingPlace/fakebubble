@@ -217,7 +217,7 @@ function stage(
   ledger.configurePrice({
     id: 'fish-speech',
     provider: 'fish',
-    model: 's2.1-pro',
+    model: 's3-pro',
     phase: 'speech',
     currency: 'USD',
     unit: 'byte',

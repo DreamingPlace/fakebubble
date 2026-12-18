@@ -60,7 +60,7 @@ export class WebRuntimeStepsFixture {
       true,
     );
     app.characterAdmin.enablePreviews(new WebCharacterPreviews(store, clock));
-    new WebAdminSpeech(store, clock, (async () => ({})) as never, {} as never, 's2' as never);
+    new WebAdminSpeech(store, clock, (async () => ({})) as never, {} as never);
   }
   /** Every `*_schema` table and every marker table: the version rows the steps' digests are kept in. */
   private markers() {

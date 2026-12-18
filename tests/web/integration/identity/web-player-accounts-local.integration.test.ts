@@ -100,7 +100,9 @@ test('provider-local over HTTPS: signup, login, nickname reaches the character, 
       fishCalls++;
       assert.ok(request.speech.voice.referenceId.startsWith('synthetic-'));
       assert.equal(request.speech.qualityGuard, true);
-      assert.ok(JSON.parse(request.body).features.includes('quality-guard'));
+      // The site model is S3 Pro while nothing is chosen: quality-guard is documented for the s2 family only, so it is not sent.
+      assert.equal(request.model, 's3-pro');
+      assert.equal(JSON.parse(request.body).features, undefined);
       return { audio: syntheticTone(), receipt: { id: `fake-${fishCalls}` }, usageUnits: request.billedTextBytes };
     },
     shared,

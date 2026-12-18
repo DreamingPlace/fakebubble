@@ -1,5 +1,6 @@
 import { speechEstimate } from './speech-admin-api.ts';
 import {
+  type CharacterVoiceChoice,
   bundleResult,
   clipTakes,
   directionEstimate,
@@ -449,6 +450,10 @@ export class CharacterAdminClient {
     return preview(await this.call(id, 'review-status', { previewId }));
   }
   // ---- slots and takes ----
+  /** 语音模型 of this character (材料 permission; the server checks). */
+  async saveVoiceModel(id: string, voiceModel: CharacterVoiceChoice) {
+    await this.call(id, 'voice-model-save', { voiceModel });
+  }
   async takes(id: string) {
     return clipTakes(await this.call(id, 'take-list'));
   }

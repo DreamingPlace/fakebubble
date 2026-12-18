@@ -53,7 +53,14 @@ import { WebCharacterMaterials } from './web-character-materials.ts';
 import { WebClipTakes } from './web-clip-takes.ts';
 import type { WebClipDirection } from './web-clip-direction.ts';
 import type { WebAdminSpeech } from './web-admin-speech.ts';
-import { effectiveVoice, footerRequired, siteVoiceModel } from './web-clip-manifest.ts';
+import { effectiveVoice, footerRequired } from './web-clip-manifest.ts';
+import {
+  characterVoiceChoice,
+  isCharacterVoiceChoice,
+  siteVoiceModel,
+  voiceModelSettingExists,
+  writeCharacterVoiceChoice,
+} from '../generation/web-voice-model-setting.ts';
 import { WebProfileImport, type ImportContext } from './web-profile-import.ts';
 
 type Auth = { cookie: unknown; csrf: unknown; origin: unknown };
@@ -461,8 +468,10 @@ export class WebCharacterAdmin {
               derived: voice.derived,
             }
           : null,
-        /** The model that will ACTUALLY speak for an un-pinned voice: the site's voice model (FISH_VOICE_MODEL). */
+        /** The model that will ACTUALLY speak for an un-pinned voice: the owner's site voice model (语音模型). */
         siteModel: siteVoiceModel(this.store),
+        /** 语音模型 set for this character in the workbench: 'site' (follows the site) or the model it is set to. */
+        voiceModel: characterVoiceChoice(this.store, id),
         footerRequired: footerRequired(this.store),
       },
       published: current
@@ -905,6 +914,33 @@ export class WebCharacterAdmin {
     this.require(auth, 'read', id);
     ensure(this.materials, 'MATERIALS_UNAVAILABLE');
     return this.materials.list(id);
+  }
+  /**
+   * 语音模型 of one character in 角色工作台: 跟随站点, S3 Pro or Drama 3. The choice is the draft's: new clips are made with it and
+   * the voice the next publication carries is its. Same permission as the 素材 (the clips it makes stale are theirs).
+   */
+  voiceModelSave(auth: Auth, id: string, input: unknown) {
+    const actor = this.require(auth, 'materials', id);
+    ensure(this.draft(id) || this.live(id), 'NOT_FOUND');
+    ensure(voiceModelSettingExists(this.store), 'SYSTEM_UNAVAILABLE');
+    record(input);
+    keys(input, ['voiceModel']);
+    ensure(isCharacterVoiceChoice(input.voiceModel), 'INVALID_REQUEST');
+    const choice = input.voiceModel;
+    return this.store.transaction(() => {
+      const before = characterVoiceChoice(this.store, id);
+      if (before !== choice) {
+        writeCharacterVoiceChoice(this.store, this.clock.now(), actor.memberId, id, choice);
+        this.store.run(
+          'INSERT INTO web_admin_audit(actor_id,action,target_id,created_at) VALUES (?,?,?,?)',
+          actor.memberId,
+          'character-voice-model-set',
+          `${id}:${before}>${choice}`,
+          this.clock.now(),
+        );
+      }
+      return { voiceModel: choice };
+    });
   }
   materialPrepare(auth: Auth, id: string, input: unknown) {
     const actor = this.require(auth, 'materials', id);

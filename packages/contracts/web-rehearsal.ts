@@ -324,6 +324,8 @@ export interface RehearsalStartInput {
   withCast: boolean;
   /** also judge how each column talks (自己的事, 起话题, 情绪), one more judge call per column. Absent = no. */
   style?: boolean;
+  /** 自然度新版 for this run (needs a 新+档案 or 新+档案+梗 column); never the live switch. Absent = no. */
+  naturalWriter?: boolean;
   acknowledgeMicros: number;
 }
 
@@ -407,6 +409,8 @@ export interface RehearsalRunInfo {
   chargedMicros: number;
   /** the published version the run used when there was no draft; null for a run on a saved draft. */
   liveVersion: number | null;
+  /** The run was started with 自然度新版. */
+  naturalWriter: boolean;
 }
 /**
  * (a 新+档案+梗 column only): what the dictionary did in this run, by code from the script and the frozen settings, so it

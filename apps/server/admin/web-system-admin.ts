@@ -60,9 +60,24 @@ import {
 } from './web-points-admin.ts';
 import { readFailedReplies } from './web-failed-replies.ts';
 import { readOverview, readSystemStatus, type WebSystemSources } from './web-system-status.ts';
+import { readNaturalWriter, writeNaturalWriter } from '../generation/web-natural-writer.ts';
 import { readWriter, writeWriter } from '../generation/web-writer-setting.ts';
 import { isWriterChoice } from '../../../packages/contracts/web-writer.ts';
-import type { WriterSaveResult, WriterSettingView } from '../../../packages/contracts/web-writer.ts';
+import { isSiteVoiceModel } from '../../../packages/contracts/audio.ts';
+import type { VoiceModelSaveResult, VoiceModelView } from '../../../packages/contracts/voice-model.ts';
+import {
+  readVoiceModelView,
+  siteVoiceModel,
+  speechPriceInForce,
+  voiceModelSettingExists,
+  writeVoiceModel,
+} from '../generation/web-voice-model-setting.ts';
+import type {
+  NaturalWriterSaveResult,
+  NaturalWriterView,
+  WriterSaveResult,
+  WriterSettingView,
+} from '../../../packages/contracts/web-writer.ts';
 import {
   costsCsv,
   parseChart,
@@ -403,6 +418,84 @@ export class WebSystemAdmin {
       },
     );
     return result;
+  }
+
+  /** 自然度新版 (实验): any administrator may read it (the page shows it read-only to them); `canChange` is the owner. */
+  naturalWriterRead(auth: Auth, input: unknown): NaturalWriterView {
+    const actor = this.actor(auth, 'any');
+    exactly(input ?? {}, []);
+    return {
+      enabled: readNaturalWriter(this.store),
+      writer: readWriter(this.store),
+      canChange: actor.role === 'owner',
+    };
+  }
+
+  /**
+   * 自然度新版 (owner only), idempotent per request id, one audit row (who, when, the change; never content). The session, CSRF and
+   * Origin are checked by `actor` before the body is read. It changes only what new replies freeze; a reply in flight keeps its path.
+   */
+  naturalWriterSave(auth: Auth, input: unknown): NaturalWriterSaveResult {
+    const actor = this.actor(auth, 'owner');
+    const body = exactly(input, ['requestId', 'enabled']);
+    ensure(typeof body.enabled === 'boolean', 'INVALID_REQUEST');
+    const enabled = body.enabled;
+    return once(
+      this.store,
+      this.clock.now(),
+      {
+        requestId: body.requestId,
+        action: 'natural-writer-save',
+        hash: requestHash({ action: 'natural-writer-save', enabled }),
+        adminId: actor.memberId,
+      },
+      () => {
+        const before = readNaturalWriter(this.store);
+        writeNaturalWriter(this.store, this.clock.now(), actor.memberId, enabled);
+        this.audit(actor.memberId, 'natural-writer-set', `${before ? 'on' : 'off'}>${enabled ? 'on' : 'off'}`);
+        return { enabled };
+      },
+    );
+  }
+
+  /** 语音模型: the Fish model every voice that is not pinned speaks with, read by any administrator (模型与价格 shows it; only the owner switches it). A voice call in flight keeps the model it started with. */
+  voiceModelRead(auth: Auth, input: unknown): VoiceModelView {
+    this.actor(auth, 'any');
+    exactly(input ?? {}, []);
+    return readVoiceModelView(this.store, this.clock.now());
+  }
+
+  /**
+   * 语音模型 (owner only), idempotent per request id, one audit row (who, when, the change; never content). Refused while the
+   * chosen model has no price row in force: a switch can never make a voice call fail with a missing price. Choosing the model
+   * already in force changes nothing (and writes no audit row). The session, CSRF and Origin are checked by `actor` first.
+   */
+  voiceModelSave(auth: Auth, input: unknown): VoiceModelSaveResult {
+    const actor = this.actor(auth, 'owner');
+    const body = exactly(input, ['requestId', 'voiceModel']);
+    ensure(isSiteVoiceModel(body.voiceModel), 'INVALID_REQUEST');
+    ensure(voiceModelSettingExists(this.store), 'SYSTEM_UNAVAILABLE');
+    const voiceModel = body.voiceModel;
+    const now = this.clock.now();
+    return once(
+      this.store,
+      now,
+      {
+        requestId: body.requestId,
+        action: 'voice-model-save',
+        hash: requestHash({ action: 'voice-model-save', voiceModel }),
+        adminId: actor.memberId,
+      },
+      () => {
+        const before = siteVoiceModel(this.store);
+        if (before !== voiceModel) {
+          ensure(speechPriceInForce(this.store, voiceModel, now) !== null, 'VOICE_MODEL_PRICE_MISSING');
+          writeVoiceModel(this.store, now, actor.memberId, voiceModel);
+          this.audit(actor.memberId, 'voice-model-set', `${before}>${voiceModel}`);
+        }
+        return readVoiceModelView(this.store, now);
+      },
+    );
   }
 
   /** 续期价格 (owner only): the very function the operator's renew-prices runs, then the rows it left. */

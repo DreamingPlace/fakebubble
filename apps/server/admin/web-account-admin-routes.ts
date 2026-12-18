@@ -123,6 +123,13 @@ export async function routeWebAccountAdmin(
     // Part 37a: 回复写法, owner only (the handler checks the owner, THEN reads the body).
     if (action === 'system/writer-read') return { status: 200, body: system.writerRead(actor, req.body) };
     if (action === 'system/writer-save') return { status: 200, body: system.writerSave(actor, req.body) };
+    // 自然度新版 (实验): any administrator reads it, only the owner saves (checked before the body is read).
+    if (action === 'system/natural-writer-read')
+      return { status: 200, body: system.naturalWriterRead(actor, req.body) };
+    if (action === 'system/natural-writer-save')
+      return { status: 200, body: system.naturalWriterSave(actor, req.body) };
+    if (action === 'system/voice-model-read') return { status: 200, body: system.voiceModelRead(actor, req.body) };
+    if (action === 'system/voice-model-save') return { status: 200, body: system.voiceModelSave(actor, req.body) };
     if (action === 'system/budget-topup') return { status: 200, body: await system.budgetTopUp(actor, req.body) };
     // Part 66b: the full foreign-key check now, and 重试清除 of the guests held as 无法清除 (owner only; checked before the body).
     if (action === 'system/integrity-check') return { status: 200, body: system.integrityCheck(actor, req.body) };
@@ -391,6 +398,7 @@ export async function routeWebAccountAdmin(
         'models',
         'withCast',
         ...(optional('style').length ? ['style'] : []),
+        ...(optional('naturalWriter').length ? ['naturalWriter'] : []),
       ]);
       return { status: 200, body: characters.rehearsalEstimate(actor, characterId(id), rest) };
     }
@@ -403,6 +411,7 @@ export async function routeWebAccountAdmin(
         'models',
         'withCast',
         ...(optional('style').length ? ['style'] : []),
+        ...(optional('naturalWriter').length ? ['naturalWriter'] : []),
         'acknowledgeMicros',
       ]);
       return { status: 200, queuesWork: true, body: characters.rehearsalStart(actor, characterId(id), rest) };
@@ -448,7 +457,7 @@ export async function routeWebAccountAdmin(
     if (path === `${base}/characters/order`) return { status: 200, body: characters.saveOrder(actor, req.body) };
     const match = path.match(
       new RegExp(
-        `^${base}/characters/([A-Za-z0-9_-]{1,128})/(offline|online|detail|save|discard|preview|publish|review-start|review-status|run-start|run-list|run-detail|preview-detail|previews-status|material-list|material-prepare|material-upload|material-generate|material-audio|material-approve|take-(?:list|audio|estimate|estimate-direction|upload|generate|generate-all|rewrite|select|rename|delete|approve|bundle)|avatar-upload|avatar-read|speech-estimate|preview-listen|speech-clips|speech-audio|delete-preview|delete-start|delete-status|history|history-version|draft-history|restore|code-save|checklist-dismiss)$`,
+        `^${base}/characters/([A-Za-z0-9_-]{1,128})/(offline|online|detail|save|discard|preview|publish|review-start|review-status|run-start|run-list|run-detail|preview-detail|previews-status|material-list|material-prepare|voice-model-save|material-upload|material-generate|material-audio|material-approve|take-(?:list|audio|estimate|estimate-direction|upload|generate|generate-all|rewrite|select|rename|delete|approve|bundle)|avatar-upload|avatar-read|speech-estimate|preview-listen|speech-clips|speech-audio|delete-preview|delete-start|delete-status|history|history-version|draft-history|restore|code-save|checklist-dismiss)$`,
       ),
     );
     ensure(match, 'NOT_FOUND');
@@ -482,6 +491,8 @@ export async function routeWebAccountAdmin(
       body([]);
       return { status: 200, body: characters.materialList(actor, id) };
     }
+    if (match[2] === 'voice-model-save')
+      return { status: 200, body: characters.voiceModelSave(actor, id, body(['voiceModel'])) };
     if (match[2] === 'material-prepare') {
       const prepared = characters.materialPrepare(
         actor,
