@@ -9,7 +9,11 @@ import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
 import { WEB_PROVIDER_WELCOME } from '../../../config/web-v1.ts';
 import { SYNTHETIC_TRIAL_FOOTER } from '../../../apps/server/conversation/web-vertical-publisher.ts';
 import { webMaterialHash, type WebCloudMaterialPackage } from '../../../apps/server/cloudflare/web-setup.ts';
-import { budgetHash, type CloudBudgetAuthorization } from '../../../apps/server/budget/web-provider-budget-contract.ts';
+import {
+  budgetHash,
+  type CloudBudgetAuthorization,
+  type CloudBudgetTarget,
+} from '../../../apps/server/budget/web-provider-budget-contract.ts';
 import { parseWebProviderBootstrap } from '../../../packages/contracts/web-provider.ts';
 
 /** the production topology (edge, business Durable Object, budget, generation) with a fake PROVIDER NETWORK only. */
@@ -52,6 +56,8 @@ export interface Topology54 {
   send(player: Player, text?: string, delivery?: 'voice' | 'text'): Promise<string>;
   poll(player: Player, operationId: string, timeoutMs: number): Promise<any>;
   businessId: string;
+  /** Where the budget Worker's object lives: what a grant must name to be accepted by it. */
+  budgetTarget: CloudBudgetTarget;
   logs: string[];
 }
 export interface Player {
@@ -266,7 +272,7 @@ export async function topology54(
     assert.equal(response.status, status, await response.clone().text());
     return response;
   };
-  const { businessId, restart, install } = await graph.bind(call);
+  const { businessId, restart, install, grants } = await graph.bind(call);
   const api = '/api/web/provider';
   const self: Topology54 = {
     call,
@@ -274,6 +280,11 @@ export async function topology54(
     logs,
     businessId,
     install,
+    budgetTarget: {
+      accountId: grants[0]!.accountId,
+      namespaceId: grants[0]!.namespaceId,
+      objectId: grants[0]!.objectId,
+    },
     async configure(model) {
       await call({ action: 'generation-mode', body: JSON.stringify(model) });
     },
