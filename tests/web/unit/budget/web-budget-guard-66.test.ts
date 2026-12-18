@@ -82,6 +82,32 @@ test('the breaker opens after N consecutive failures of the Worker, refuses at o
   assert.equal(f.guard.blockedUntil, 0);
 });
 
+test('a reserve held back by the guard (WEB_BUDGET_BACKOFF, WEB_BUDGET_UNAVAILABLE) sends no RPC; a reserve that timed out did send one', async () => {
+  // Per-key backoff: the first reserve of a key reached the Worker and failed; the next one for the same key is refused without an RPC.
+  const backoff = fixture(() => new DomainError('WEB_SHARED_BUDGET_CONFLICT'));
+  await assert.rejects(backoff.guard.reserve('a', 'deepseek', 'fp', 1), /WEB_SHARED_BUDGET_CONFLICT/);
+  assert.deepEqual(backoff.calls, ['reserve:a']);
+  await assert.rejects(backoff.guard.reserve('a', 'deepseek', 'fp', 1), /WEB_BUDGET_BACKOFF/);
+  assert.deepEqual(backoff.calls, ['reserve:a'], 'WEB_BUDGET_BACKOFF: the inner reserve was not called again');
+
+  // Open breaker: a reserve of a key never seen before is refused without an RPC.
+  let failing = true;
+  const open = fixture(() => (failing ? down() : null));
+  for (let i = 0; i < BUDGET_BREAKER_FAILURES; i++) await open.guard.read(`r${i}`, 'fp').catch(() => {});
+  const before = [...open.calls];
+  await assert.rejects(open.guard.reserve('fresh', 'deepseek', 'fp', 1), /WEB_BUDGET_UNAVAILABLE/);
+  assert.deepEqual(open.calls, before, 'WEB_BUDGET_UNAVAILABLE: no inner reserve was called');
+  assert.equal(
+    open.calls.some((name) => name === 'reserve:fresh'),
+    false,
+  );
+
+  // A timeout is not one of these: the RPC was sent (it may have arrived), and the error is the transport's own.
+  const timeout = fixture(() => new Error('budget rpc timed out'));
+  await assert.rejects(timeout.guard.reserve('t', 'deepseek', 'fp', 1), /budget rpc timed out/);
+  assert.deepEqual(timeout.calls, ['reserve:t'], 'the inner reserve was called');
+});
+
 test('a refusal the budget answered (EXHAUSTED, CONFLICT) never opens the breaker: the Worker is up', async () => {
   const f = fixture(() => new DomainError('WEB_SHARED_BUDGET_EXHAUSTED'));
   for (let i = 0; i < 20; i++) await f.guard.reserve(`r${i}`, 'deepseek', 'fp', 1).catch(() => {});

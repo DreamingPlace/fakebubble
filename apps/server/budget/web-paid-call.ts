@@ -13,14 +13,18 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  *   5.             the bill is recorded once, whatever the answer turns out to be, and settled in the shared budget once.
  *
  * Once a call may have been sent, any failure leaves the attempt UNKNOWN: it keeps its hold and its reservation, and it is never
- * sent again (a request that comes back finds it UNKNOWN, a restart makes it UNKNOWN). Only a plain refusal of the reservation
- * (nothing reserved) gives the local hold back. A failure of the budget itself (backoff, unavailable, a timeout) is not a refusal:
- * the reservation may exist, so the attempt is UNKNOWN. Log lines carry codes only.
+ * sent again (a request that comes back finds it UNKNOWN, a restart makes it UNKNOWN). Only a reservation that certainly did not
+ * happen gives the local hold back: a refusal of the budget, or the budget guard holding the call back (backoff, unavailable) before
+ * any RPC was sent. A timeout or any other failure of the RPC is not that: the reservation may exist, so the attempt is UNKNOWN.
+ * Log lines carry codes only.
  */
 export interface PaidCallBudget<P extends string> {
   reserve(id: string, provider: P, fingerprint: string, micros: number): void | Promise<void>;
   settle(id: string, fingerprint: string, micros: number, receipt: unknown): void | Promise<void>;
 }
+
+/** The codes of a reserve that certainly sent nothing and reserved nothing: the budget refused, or the budget guard held the call back before any RPC. */
+const NOT_RESERVED = new Set(['WEB_SHARED_BUDGET_EXHAUSTED', 'WEB_BUDGET_BACKOFF', 'WEB_BUDGET_UNAVAILABLE']);
 
 /** The columns of a ledger row that the paid-call path reads and writes. A ledger row has more of its own. */
 export interface PaidRow {
@@ -72,9 +76,8 @@ export interface PaidBill {
   wire: boolean;
   /** Units used; must be a natural number within the bound the hold was made for. */
   units: number;
+  /** What the provider reported about the call. An answer without one (undefined), or one that cannot be written as JSON, is not a bill. `null` is a receipt. */
   receipt: unknown;
-  /** The answer without a receipt is not a bill (the ledger's transport always sends one: a missing one is a wire fault). */
-  receiptRequired?: boolean;
 }
 
 /** What the ledger makes of an answer after the bill is known. */
@@ -110,6 +113,14 @@ export interface PaidCall<R, L> {
 
 const IN_FLIGHT_MAX = 2;
 const natural = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n) >= 0;
+/** A receipt as the JSON that is stored and settled; undefined when there is none or it cannot be written (`null` is written as `null`). */
+const serialized = (receipt: unknown): string | undefined => {
+  try {
+    return JSON.stringify(receipt);
+  } catch {
+    return undefined;
+  }
+};
 
 export class WebPaidCall<P extends string> {
   private readonly store: BusinessStore;
@@ -165,11 +176,11 @@ export class WebPaidCall<P extends string> {
     const { id } = call;
     this.inFlight.add(id);
     try {
-      // 2. Reserve in the shared budget BEFORE the provider is called. A plain refusal (nothing reserved) returns the local hold.
+      // 2. Reserve in the shared budget BEFORE the provider is called. A reserve that certainly reserved nothing returns the local hold.
       try {
         await this.budget.reserve(call.budgetId, this.spec.provider, call.fingerprint, call.held);
       } catch (error) {
-        if (error instanceof DomainError && error.code === 'WEB_SHARED_BUDGET_EXHAUSTED') {
+        if (error instanceof DomainError && NOT_RESERVED.has(error.code)) {
           this.release(id, call.held, error.code);
           throw error;
         }
@@ -208,13 +219,14 @@ export class WebPaidCall<P extends string> {
         this.markUnknown(id, 'WEB_PROVIDER_WIRE_MISMATCH');
         throw new DomainError(codes.unknown);
       }
-      if (!natural(bill.units) || bill.units > call.maxUnits || (bill.receiptRequired && bill.receipt === undefined)) {
+      const receiptJson = serialized(bill.receipt);
+      if (!natural(bill.units) || bill.units > call.maxUnits || receiptJson === undefined) {
         this.markUnknown(id, 'WEB_PROVIDER_USAGE_MISMATCH');
         throw new DomainError(codes.unknown);
       }
       // 5. The bill is known: recorded once, whatever the answer turns out to be, then settled in the shared budget once.
       const verdict = call.judge(result);
-      const landed = this.confirm(id, bill, verdict);
+      const landed = this.confirm(id, bill.units, receiptJson, verdict);
       await this.settleShared(id).catch(() => undefined);
       if (verdict.code) throw new DomainError(verdict.code);
       return { result, landed };
@@ -309,7 +321,7 @@ export class WebPaidCall<P extends string> {
     });
   }
   /** The known bill: the row, the local spending and whatever the ledger lands go in one transaction. */
-  private confirm<L>(id: string, bill: PaidBill, verdict: PaidVerdict<L>) {
+  private confirm<L>(id: string, units: number, receiptJson: string, verdict: PaidVerdict<L>) {
     const { codes, table } = this.spec;
     return this.store.transaction(() => {
       const row = this.store.get<PaidRow & { price_id: string }>(`SELECT * FROM ${table} WHERE id=?`, id);
@@ -318,7 +330,7 @@ export class WebPaidCall<P extends string> {
         'SELECT upper_micros_per_unit FROM web_provider_prices WHERE id=?',
         row.price_id,
       )!;
-      const charged = bill.units * price.upper_micros_per_unit;
+      const charged = units * price.upper_micros_per_unit;
       ensure(natural(charged) && charged <= row.held_micros, codes.billUnconfirmed);
       const landed = verdict.land?.();
       const columns = verdict.columns(landed);
@@ -330,7 +342,7 @@ export class WebPaidCall<P extends string> {
         verdict.code ? 'failed' : 'succeeded',
         verdict.code,
         charged,
-        JSON.stringify(bill.receipt),
+        receiptJson,
         this.now(),
         ...names.map((name) => columns[name] as null | string | number),
         id,
