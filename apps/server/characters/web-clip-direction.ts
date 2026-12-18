@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { stripDirectionMarkup } from '../../../workers/audio/fish.ts';
+import { WebPaidCall, type PaidCallBudget, type PaidRow } from '../budget/web-paid-call.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
 import { CLIP_DIRECTION_PROMPT } from './clip-direction-prompt.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
@@ -19,10 +20,7 @@ import { identifier } from './template-validation.ts';
 export const CLIP_FEEDBACK_MAX = 200;
 const OUTPUT_TOKENS = 700;
 
-export interface ClipDirectionBudget {
-  reserve(id: string, provider: 'deepseek', fingerprint: string, micros: number): void | Promise<void>;
-  settle(id: string, fingerprint: string, micros: number, receipt: unknown): void | Promise<void>;
-}
+export type ClipDirectionBudget = PaidCallBudget<'deepseek'>;
 export interface ClipDirectionModel {
   readonly model: string;
   completePlain(
@@ -33,19 +31,8 @@ export interface ClipDirectionModel {
   ): Promise<{ text: string; inputTokens: number; outputTokens: number; model: string; receipt: unknown }>;
 }
 type Actor = { memberId: string; sessionId: string };
-interface Row {
-  id: string;
-  request_hash: string;
-  state: 'intent' | 'sent' | 'unknown' | 'known' | 'released';
-  outcome: 'succeeded' | 'failed' | null;
-  error_code: string | null;
+interface Row extends PaidRow {
   markup: string | null;
-  held_micros: number;
-  budget_id: string;
-  fingerprint: string;
-  charged_micros: number | null;
-  receipt_json: string | null;
-  shared_settled: number;
 }
 const natural = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n) >= 0;
 
@@ -56,10 +43,8 @@ export class WebClipDirection {
   private readonly store: BusinessStore;
   private readonly clock: Clock;
   private readonly model: ClipDirectionModel;
-  private readonly budget: ClipDirectionBudget;
+  private readonly paid: WebPaidCall<'deepseek'>;
   private readonly nextId: () => string;
-  private readonly inFlight = new Set<string>();
-  private readonly settling = new Set<string>();
   constructor(
     store: BusinessStore,
     clock: Clock,
@@ -70,7 +55,20 @@ export class WebClipDirection {
     this.store = store;
     this.clock = clock;
     this.model = model;
-    this.budget = budget;
+    this.paid = new WebPaidCall(store, clock, budget, {
+      table: 'web_clip_direction_calls',
+      provider: 'deepseek',
+      codes: {
+        unknown: 'CLIP_DIRECTION_UNKNOWN',
+        invalid: 'SPEECH_REQUEST_INVALID',
+        billUnconfirmed: 'SPEECH_BILL_UNCONFIRMED',
+        providerFailed: 'SPEECH_PROVIDER_FAILED',
+        restarted: 'SPEECH_RESTARTED',
+        inProgress: 'SPEECH_IN_PROGRESS',
+        busy: 'SPEECH_BUSY',
+      },
+      logEvent: 'clip_direction_unknown',
+    });
     this.nextId = nextId;
   }
   private now() {
@@ -151,222 +149,78 @@ export class WebClipDirection {
         max,
         held,
       ]);
-    ensure(this.inFlight.size < 2, 'SPEECH_BUSY');
+    this.paid.assertCapacity();
     // 1. The local hold and the intent row are one transaction.
-    this.store.transaction(() => {
-      const current = authorize();
-      ensure(this.row(input.requestId) === undefined, 'SPEECH_REQUEST_INVALID');
-      ensure(
+    this.paid.hold(
+      held,
+      () => {
+        const current = authorize();
+        ensure(this.row(input.requestId) === undefined, 'SPEECH_REQUEST_INVALID');
+        return current;
+      },
+      (current) =>
         this.store.run(
-          `UPDATE web_provider_spending SET held_micros=held_micros+?
-          WHERE provider='deepseek' AND (limit_micros IS NULL OR held_micros+spent_micros+?<=limit_micros)
-          AND held_micros<=9007199254740991-spent_micros-?`,
+          `INSERT INTO web_clip_direction_calls(id,request_id,request_hash,character_id,slot_key,model,price_id,max_units,held_micros,
+          budget_id,fingerprint,state,member_id,session_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,'intent',?,?,?)`,
+          id,
+          input.requestId,
+          requestHash,
+          input.characterId,
+          input.slotKey,
+          this.model.model,
+          price.id,
+          max,
           held,
-          held,
-          held,
-        ).changes === 1,
-        'WEB_PROVIDER_BUDGET_EXHAUSTED',
-      );
-      this.store.run(
-        `INSERT INTO web_clip_direction_calls(id,request_id,request_hash,character_id,slot_key,model,price_id,max_units,held_micros,
-        budget_id,fingerprint,state,member_id,session_id,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,'intent',?,?,?)`,
-        id,
-        input.requestId,
-        requestHash,
-        input.characterId,
-        input.slotKey,
-        this.model.model,
-        price.id,
-        max,
-        held,
-        budgetId,
-        fingerprint,
-        current.memberId,
-        current.sessionId,
-        this.now(),
-      );
-    });
-    this.inFlight.add(id);
-    try {
-      // 2. Reserve in the shared budget BEFORE the provider is called.
-      try {
-        await this.budget.reserve(budgetId, 'deepseek', fingerprint, held);
-      } catch (error) {
-        if (error instanceof DomainError && error.code === 'WEB_SHARED_BUDGET_EXHAUSTED') {
-          this.release(id, held, error.code);
-          throw error;
-        }
-        this.markUnknown(id, causeCode(error));
-        throw new DomainError('CLIP_DIRECTION_UNKNOWN');
-      }
-      // 3. The possible-send boundary.
-      try {
-        this.store.transaction(() => {
-          authorize();
-          ensure(
-            this.store.run("UPDATE web_clip_direction_calls SET state='sent' WHERE id=? AND state='intent'", id)
-              .changes === 1,
-            'SPEECH_REQUEST_INVALID',
-          );
-        });
-      } catch (error) {
-        this.markUnknown(id, causeCode(error));
-        throw error;
-      }
-      // 4. The call. Any failure from here on is UNKNOWN: kept, never retried.
-      let result: Awaited<ReturnType<ClipDirectionModel['completePlain']>>;
-      try {
-        result = await this.model.completePlain(
+          budgetId,
+          fingerprint,
+          current.memberId,
+          current.sessionId,
+          this.now(),
+        ),
+    );
+    const { result } = await this.paid.execute({
+      id,
+      budgetId,
+      fingerprint,
+      held,
+      maxUnits: max,
+      authorize,
+      send: (gate) =>
+        this.model.completePlain(
           { system: CLIP_DIRECTION_PROMPT, user: userMessage(input.text, feedback), maxTokens: OUTPUT_TOKENS },
           new AbortController().signal,
-          () => {
-            authorize();
-            ensure(!webCharacterDeleted(this.store, input.characterId), 'CHARACTER_DELETED');
-            ensure(
-              this.store.get("SELECT 1 FROM web_clip_direction_calls WHERE id=? AND state='sent'", id) !== undefined,
-              'SPEECH_REQUEST_INVALID',
-            );
-          },
-        );
-      } catch (error) {
-        this.markUnknown(id, causeCode(error));
-        throw new DomainError('CLIP_DIRECTION_UNKNOWN');
-      }
+          gate,
+        ),
+      atGate: () => ensure(!webCharacterDeleted(this.store, input.characterId), 'CHARACTER_DELETED'),
       // The model that answered must be the one the hold was priced for.
-      if (result.model !== this.model.model) {
-        this.markUnknown(id, 'WEB_PROVIDER_WIRE_MISMATCH');
-        throw new DomainError('CLIP_DIRECTION_UNKNOWN');
-      }
-      const units = result.inputTokens + result.outputTokens;
-      if (!natural(units) || units > max) {
-        this.markUnknown(id, 'WEB_PROVIDER_USAGE_MISMATCH');
-        throw new DomainError('CLIP_DIRECTION_UNKNOWN');
-      }
-      // 5. The bill is known: recorded once, whatever the text turns out to be.
-      const markup = result.text.trim();
-      const code =
-        stripDirectionMarkup(markup) === input.text && [...markup].length <= 900 ? null : 'CLIP_MARKUP_MISMATCH';
-      this.confirm(id, code, units, result.receipt, code ? null : markup);
-      await this.settleShared(id).catch(() => undefined);
-      if (code) throw new DomainError(code);
-      return { markup };
-    } finally {
-      this.inFlight.delete(id);
-    }
+      bill: (answer) => ({
+        wire: answer.model === this.model.model,
+        units: answer.inputTokens + answer.outputTokens,
+        receipt: answer.receipt,
+      }),
+      // The hard rule is checked after the bill is recorded: removing the markup must give back the line's exact text.
+      judge: (answer) => {
+        const markup = answer.text.trim();
+        const code =
+          stripDirectionMarkup(markup) === input.text && [...markup].length <= 900 ? null : 'CLIP_MARKUP_MISMATCH';
+        return { code, columns: () => ({ markup: code ? null : markup }) };
+      },
+    });
+    return { markup: result.text.trim() };
   }
   private replay(prior: Row, requestHash: string, text: string): { markup: string } {
-    ensure(prior.request_hash === requestHash, 'IDEMPOTENCY_CONFLICT');
-    if (prior.state === 'known') {
-      if (prior.shared_settled === 0) void this.settleShared(prior.id).catch(() => undefined);
-      ensure(prior.outcome === 'succeeded' && prior.markup, prior.error_code ?? 'CLIP_MARKUP_MISMATCH');
-      ensure(stripDirectionMarkup(prior.markup) === text, 'CLIP_MARKUP_MISMATCH');
-      return { markup: prior.markup };
-    }
-    if (prior.state === 'released') throw new DomainError(prior.error_code ?? 'WEB_SHARED_BUDGET_EXHAUSTED');
-    if (this.inFlight.has(prior.id)) throw new DomainError('SPEECH_IN_PROGRESS');
-    this.markUnknown(prior.id, 'SPEECH_RESTARTED');
-    throw new DomainError('CLIP_DIRECTION_UNKNOWN');
-  }
-  private markUnknown(id: string, code: string) {
-    if (
-      this.store.run(
-        "UPDATE web_clip_direction_calls SET state='unknown',error_code=? WHERE id=? AND state IN ('intent','sent')",
-        code,
-        id,
-      ).changes === 1
-    )
-      console.log(JSON.stringify({ event: 'clip_direction_unknown', code }));
-  }
-  private release(id: string, held: number, code: string) {
-    this.store.transaction(() => {
-      if (
-        this.store.run(
-          "UPDATE web_clip_direction_calls SET state='released',error_code=? WHERE id=? AND state='intent'",
-          code,
-          id,
-        ).changes === 1
-      )
-        ensure(
-          this.store.run(
-            "UPDATE web_provider_spending SET held_micros=held_micros-? WHERE provider='deepseek' AND held_micros>=?",
-            held,
-            held,
-          ).changes === 1,
-          'WEB_PROVIDER_BUDGET_CONFLICT',
-        );
+    return this.paid.replay(prior, requestHash, (row) => {
+      ensure(row.outcome === 'succeeded' && row.markup, row.error_code ?? 'CLIP_MARKUP_MISMATCH');
+      ensure(stripDirectionMarkup(row.markup) === text, 'CLIP_MARKUP_MISMATCH');
+      return { markup: row.markup };
     });
-  }
-  private confirm(id: string, errorCode: string | null, units: number, receipt: unknown, markup: string | null) {
-    this.store.transaction(() => {
-      const row = this.store.get<Row & { price_id: string }>('SELECT * FROM web_clip_direction_calls WHERE id=?', id);
-      ensure(row && (row.state === 'sent' || row.state === 'unknown'), 'SPEECH_BILL_UNCONFIRMED');
-      const price = this.store.get<{ upper_micros_per_unit: number }>(
-        'SELECT upper_micros_per_unit FROM web_provider_prices WHERE id=?',
-        row.price_id,
-      )!;
-      const charged = units * price.upper_micros_per_unit;
-      ensure(natural(charged) && charged <= row.held_micros, 'SPEECH_BILL_UNCONFIRMED');
-      this.store.run(
-        `UPDATE web_clip_direction_calls SET state='known',outcome=?,error_code=?,charged_micros=?,receipt_json=?,markup=?,settled_at=?
-        WHERE id=?`,
-        errorCode ? 'failed' : 'succeeded',
-        errorCode,
-        charged,
-        JSON.stringify(receipt),
-        markup,
-        this.now(),
-        id,
-      );
-      ensure(
-        this.store.run(
-          `UPDATE web_provider_spending SET held_micros=held_micros-?,spent_micros=spent_micros+?
-          WHERE provider='deepseek' AND held_micros>=?`,
-          row.held_micros,
-          charged,
-          row.held_micros,
-        ).changes === 1,
-        'WEB_PROVIDER_BUDGET_CONFLICT',
-      );
-    });
-  }
-  private async settleShared(id: string) {
-    if (this.settling.has(id)) return;
-    this.settling.add(id);
-    try {
-      const row = this.store.get<Row>('SELECT * FROM web_clip_direction_calls WHERE id=?', id);
-      if (!row || row.shared_settled === 1) return;
-      ensure(
-        row.state === 'known' && row.charged_micros !== null && row.receipt_json !== null,
-        'SPEECH_BILL_UNCONFIRMED',
-      );
-      await this.budget.settle(row.budget_id, row.fingerprint, row.charged_micros, JSON.parse(row.receipt_json));
-      this.store.run("UPDATE web_clip_direction_calls SET shared_settled=1 WHERE id=? AND state='known'", id);
-    } finally {
-      this.settling.delete(id);
-    }
   }
   /** After a restart (driven by the admin speech recovery): a call that may have been sent becomes unknown, a known bill is settled. */
-  async recoverBills() {
-    let n = 0;
-    for (const row of this.store.all<{ id: string }>(
-      "SELECT id FROM web_clip_direction_calls WHERE state IN ('intent','sent') LIMIT 16",
-    ))
-      if (!this.inFlight.has(row.id)) {
-        this.markUnknown(row.id, 'SPEECH_RESTARTED');
-        n++;
-      }
-    for (const row of this.store.all<{ id: string }>(
-      "SELECT id FROM web_clip_direction_calls WHERE state='known' AND shared_settled=0 LIMIT 16",
-    )) {
-      await this.settleShared(row.id);
-      n++;
-    }
-    return n;
+  recoverBills() {
+    return this.paid.recoverBills();
   }
   pending() {
-    return !!this.store.get(
-      `SELECT 1 FROM web_clip_direction_calls WHERE (state='known' AND shared_settled=0) OR state IN ('intent','sent') LIMIT 1`,
-    );
+    return this.paid.pending();
   }
   /** The latest unresolved call of a slot (UNKNOWN or refused), for the slot to show 「未确认 · CODE」. */
   issues(characterId: string) {
@@ -376,9 +230,4 @@ export class WebClipDirection {
       characterId,
     );
   }
-}
-
-function causeCode(error: unknown) {
-  const code = (error as { code?: unknown } | null)?.code ?? (error instanceof Error ? error.message : '');
-  return typeof code === 'string' && /^[A-Z][A-Z0-9_]{2,63}$/.test(code) ? code : 'SPEECH_PROVIDER_FAILED';
 }

@@ -41,7 +41,7 @@
       "include": "^(apps|workers|packages)/.*\\.ts$",
       "exclude": "(^|/)tests?/|^apps/server/budget/|^apps/server/cloudflare/web-budget[a-z-]*\\.ts$|^apps/server/generation/web-provider-offline\\.ts$",
       "pattern": "budget\\.reserve\\(",
-      "baseline": 9
+      "baseline": 5
     },
     {
       "id": "paid-spending-writes",
@@ -50,7 +50,7 @@
       "include": "^(apps|workers|packages)/.*\\.ts$",
       "exclude": "(^|/)tests?/|^apps/server/budget/|^apps/server/cloudflare/web-budget[a-z-]*\\.ts$|^apps/server/generation/web-provider-offline\\.ts$|^apps/server/admin/web-system-admin\\.ts$",
       "pattern": "UPDATE web_provider_spending",
-      "baseline": 20
+      "baseline": 8
     },
     {
       "id": "worker-fixtures",
