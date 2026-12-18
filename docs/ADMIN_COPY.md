@@ -230,4 +230,4 @@ Times are UTC. Nothing here publishes; the 草稿 and its history are the review
 | the action log (stored row, no new words) | action `natural-writer-set`, target `off>on` / `on>off`; no player data |
 | errors | 「这个站点的自然度新版设置表与程序不一致，请联系主管理员。」 (`WEB_NATURAL_WRITER_SCHEMA_MISMATCH`) · 「自然度新版只对「新+档案」「新+档案+梗」列生效，请先选这两种列。」 (`REHEARSAL_NATURAL_NEEDS_PROFILE`) |
 
-Nothing reads the switch yet: when it is on, requests for 新+档案 and 新+档案+梗 carry one extra field, and the later change that uses it reads that field. With the switch off, requests, writer pins and the protocol digest are byte-identical to before.
+When it is on, requests for 新+档案 and 新+档案+梗 carry one extra field (`naturalWriter`). Today only the second pass reads it: such a reply is checked by the lighter guard (`prompts/v8/natural-guard.md`, eleven reasons, its own pin `WRITER_NATURAL_GUARD_SHA256`). With the switch off, requests, writer pins and the protocol digest are byte-identical to before.

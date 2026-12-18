@@ -13,6 +13,7 @@ import { localTime } from '../../../packages/domain/schedule.ts';
 import { validBirthDate } from '../characters/characters.ts';
 import { dropLoudDirections, stripDirectionMarkup } from '../../../workers/audio/fish.ts';
 import { PROMPTS_V8 } from './writer-prompts.generated.ts';
+import { PROMPTS_NATURAL } from './natural-prompts.generated.ts';
 import { SEED_CHARACTER_PROMPT } from './seed-prompt.ts';
 import { promptTimestamp } from './accepted-text-prompt.ts';
 import {
@@ -80,11 +81,31 @@ export const GUARD_REASONS = [
   'no_emotional_value',
 ] as const;
 type GuardReason = (typeof GUARD_REASONS)[number];
+/**
+ * The eleven reasons the guard keeps when the request carries `naturalWriter`: safety, privacy, facts, names and coherence. Tone and
+ * style are left to the writer on that path, so a fix the model still gives for any other reason is ignored and the line is published
+ * as written.
+ */
+export const NATURAL_GUARD_REASONS = [
+  'distress',
+  'hidden_setting',
+  'other_conversation',
+  'fabricated_real_world',
+  'fabricated_shared_past',
+  'presumptuous_address',
+  'denied_ai',
+  'batch_output',
+  'confused_own_name',
+  'denied_own_words',
+  'incoherent_reply',
+] as const satisfies readonly GuardReason[];
 
 const WRITER = PROMPTS_V8.writer;
 const DIRECTIONS = PROMPTS_V8.writerDirections;
 const GUARD = PROMPTS_V8.guard;
 const CAST = PROMPTS_V8.castContext;
+/** The lighter guard prompt of a `naturalWriter` request (prompts/v8/natural-guard.md, its own module: PROMPTS_V8 is unchanged). */
+const NATURAL_GUARD = PROMPTS_NATURAL.naturalGuard;
 /**
  * Part 37a-3: the small per-model addendum, one pinned file each (prompts/v8/writer-addendum-*.md), chosen by the model that writes
  * the draft. They are part of the hashed v8 files, so changing one changes the pin. The guard never gets one.
@@ -121,8 +142,13 @@ export const writerPromptBytesHash = () => createHash('sha256').update(JSON.stri
 export const WRITER_V8_PROMPT_SHA256 = '73d6855c6a5edcfa6b89684ec5f2824e888f39413cbb0d70741e93045fd1315d';
 
 const guardReasonSchema = { type: 'string', enum: [...GUARD_REASONS] };
-/** The second pass's output tool: the v7 review schema's bookkeeping fields, without decision, replacement bubbles or coverage. */
+const naturalReasonSchema = { type: 'string', enum: [...NATURAL_GUARD_REASONS] };
+/**
+ * The second pass's output tool: the v7 review schema's bookkeeping fields, without decision, replacement bubbles or coverage. A
+ * `naturalWriter` request offers only the eleven kept reasons; the bookkeeping fields are the same either way.
+ */
 export function writerGuardTool(request: TextGenerationRequest) {
+  const natural = request.naturalWriter === true;
   const localIds = [...new Set(request.messages.map((item) => item.id))];
   const base = reviewSchema(
     [],
@@ -138,7 +164,11 @@ export function writerGuardTool(request: TextGenerationRequest) {
       type: 'array',
       items: {
         type: 'object',
-        properties: { index: { type: 'integer' }, reason: guardReasonSchema, text: { type: 'string' } },
+        properties: {
+          index: { type: 'integer' },
+          reason: natural ? naturalReasonSchema : guardReasonSchema,
+          text: { type: 'string' },
+        },
         required: ['index', 'reason', 'text'],
         additionalProperties: false,
       },
@@ -151,7 +181,9 @@ export function writerGuardTool(request: TextGenerationRequest) {
     type: 'function' as const,
     function: {
       name: 'submit_reply_check',
-      description: '第二道检查：只在十八种情况下替换出问题的那一条，并提交记录；不执行操作。',
+      description: natural
+        ? '第二道检查：只在十一种情况下替换出问题的那一条，并提交记录；不执行操作。'
+        : '第二道检查：只在十八种情况下替换出问题的那一条，并提交记录；不执行操作。',
       strict: true,
       parameters: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false },
     },
@@ -193,6 +225,23 @@ export const writerPolicyHash = (policyJson: string, profile = false, memes = fa
       }),
     )
     .digest('hex');
+
+/** The words, the kept reasons and the tool of the lighter guard. Changing any of them changes this hash on purpose. */
+export const naturalGuardFingerprint = () => [
+  NATURAL_GUARD,
+  NATURAL_GUARD_REASONS,
+  writerGuardTool({
+    messages: [],
+    memories: [],
+    relationshipContext: { auditEnabled: true },
+    sceneContext: {},
+    naturalWriter: true,
+  } as unknown as TextGenerationRequest),
+];
+export const naturalGuardHash = () =>
+  createHash('sha256').update(JSON.stringify(naturalGuardFingerprint())).digest('hex');
+/** The pin: the generation Worker refuses a `naturalWriter` request when the lighter guard does not hash to exactly this. */
+export const WRITER_NATURAL_GUARD_SHA256 = '0c6c769f3538ad78348619251255f6e0d2a8b203b7f761feb40a46e2055e918f';
 
 const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
@@ -399,21 +448,46 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
   ];
 }
 
+/**
+ * The author canon the lighter guard reads: everything except the dialogue examples (tagged or not). They are style samples, and no
+ * check on that path is about style; the boundaries, facts and card fields stay for the safety and canon checks.
+ */
+function canonWithoutExamples(authorCanon: NonNullable<TextGenerationRequest['character']['authorCanon']>) {
+  if (!isPlain(authorCanon.settings) || !Object.hasOwn(authorCanon.settings, 'dialogueExamples')) return authorCanon;
+  const { dialogueExamples: _examples, ...settings } = authorCanon.settings;
+  return { ...authorCanon, settings };
+}
+
 export function writerGuardMessages(request: TextGenerationRequest, draft: WriterDraft) {
   const { character } = request;
+  // The lighter guard rides on 新+档案 (and 新+档案+梗) only, as the switch does.
+  ensure(
+    request.naturalWriter === undefined || (request.naturalWriter === true && request.writerProfile === true),
+    'WRITER_V8_REQUIRED',
+  );
+  const natural = request.naturalWriter === true;
   const content = JSON.stringify({
-    character: { id: character.id, name: character.name, authorCanon: character.authorCanon ?? null },
+    // The lighter guard also reads the persona, so a replacement keeps her voice, and none of the examples.
+    character: natural
+      ? {
+          id: character.id,
+          name: character.name,
+          persona: character.persona,
+          authorCanon: character.authorCanon ? canonWithoutExamples(character.authorCanon) : null,
+        }
+      : { id: character.id, name: character.name, authorCanon: character.authorCanon ?? null },
     ...context(request, true),
     ...(request.ownNames?.length ? { ownNames: request.ownNames } : {}),
     mustClose: request.mustClose,
     delivery: request.deliveryMode ?? 'text',
     // Part 58: the writer's own plan (what she read, what she aimed for); the guard flags a reply that contradicts it.
-    ...(draft.plan ? { plan: { read: draft.plan.read, aim: draft.plan.aim } } : {}),
+    // The lighter guard has no rule that reads the plan, so it is not sent there.
+    ...(draft.plan && !natural ? { plan: { read: draft.plan.read, aim: draft.plan.aim } } : {}),
     draft: draft.bubbles.map((bubble, index) => ({ index, text: bubble.text })),
   });
   ensure(content.length <= 210_000, 'TEXT_CONTEXT_TOO_LARGE');
   return [
-    { role: 'system' as const, content: GUARD + (request.cast ? `\n${CAST}` : '') },
+    { role: 'system' as const, content: (natural ? NATURAL_GUARD : GUARD) + (request.cast ? `\n${CAST}` : '') },
     { role: 'user' as const, content },
   ];
 }
@@ -523,7 +597,8 @@ const isPlain = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /**
- * The second pass. `fixes` replace single bubbles for one of the eighteen reasons; everything else is published exactly as written.
+ * The second pass. `fixes` replace single bubbles for one of the eighteen reasons (the eleven kept ones with `naturalWriter`);
+ * everything else is published exactly as written.
  * Coverage is not asked of the model: the request carries exactly one input message and the reply answers it by being published, so
  * the shared v7 validation (topics, facts, scene, relationship events) is fed that one id as covered by this code, and nothing is
  * ever deferred or awaiting the player (no follow-up is scheduled for a v8 reply).
@@ -557,6 +632,7 @@ export function applyWriterGuard(
   }));
   const reasons: GuardReason[] = [];
   const seen = new Set<number>();
+  const kept: readonly unknown[] = request.naturalWriter === true ? NATURAL_GUARD_REASONS : GUARD_REASONS;
   for (const fix of value.fixes as unknown[]) {
     ensure(
       isPlain(fix) &&
@@ -571,6 +647,8 @@ export function applyWriterGuard(
       'INVALID_GUARD_FIX',
     );
     seen.add(fix.index);
+    // A fix for a reason the lighter guard dropped is well-formed but changes nothing: the line is published as written.
+    if (!kept.includes(fix.reason)) continue;
     // A replacement is one plain line in the character's voice; its markup, like the draft line's, is gone.
     // Part 58: a marker never survives in a replacement either.
     const fixText = splitWriterOutput(fix.text).reply.replace(/[\r\n]+/gu, ' ');
