@@ -3,7 +3,7 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 36: 连发. Several bubbles in a row are answered by ONE reply (a turn). The tables are installed by an idempotent,
+ * 连发. Several bubbles in a row are answered by ONE reply (a turn). The tables are installed by an idempotent,
  * digest-checked runtime step (like the shares and the broadcast). No numbered migration: `expected-migrations` stays as it was.
  * STOP code on any drift: WEB_TURN_SCHEMA_MISMATCH.
  *

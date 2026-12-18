@@ -3,9 +3,8 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 24k-2: the tables of the weighted 欢迎词, installed by ONE idempotent, digest-checked runtime step (like 24k-1's admin
- * speech path). No numbered migration: `expected-migrations` stays 56 / last 131. They carry no foreign keys on purpose, so the
- * step does not depend on the order in which the other runtime steps ran.
+ * The weighted 欢迎词 tables use one idempotent, digest-checked runtime step, not a numbered migration. They have no
+ * foreign keys so the step does not depend on the order of other runtime steps.
  *
  *  - web_welcome_material_lines: one welcome slot per line of a 素材版本 whose profile has 2+ lines (bound to the line id and the
  *    exact text). Append-only. A one-line profile keeps using the single welcome slot of web_character_material_assets.

@@ -631,9 +631,9 @@ export class WebStore extends Store {
   readonly publicFreeTier?: boolean;
   /** CHAT_REVIEW_ENABLED: archive a transcript (anonymously, 180 days) whenever a player's chats are removed. */
   readonly chatReview?: boolean;
-  /** CAST_CONTEXT_ENABLED (Part 24a): freeze the compiled cast view into new input snapshots. */
+  /** CAST_CONTEXT_ENABLED: freeze the compiled cast view into new input snapshots. */
   readonly castContext?: boolean;
-  /** GUEST_ONE_CHARACTER_ENABLED (Part 26a): an unregistered guest chats with one character. */
+  /** GUEST_ONE_CHARACTER_ENABLED: an unregistered guest chats with one character. */
   readonly guestOneCharacter?: boolean;
   /** PLAYER_MODEL_CHOICE_ENABLED: the models a player may pick (PLAYER_TEXT_MODELS). Absent = the feature is off. */
   readonly playerModelChoice?: readonly PlayerModelId[];

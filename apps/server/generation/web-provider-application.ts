@@ -85,14 +85,14 @@ export interface WebPlayerAccountsConfig {
   mailer?: PlayerMailer | undefined;
   signupEnabled?: boolean | undefined;
   dailyCap?: number | undefined;
-  /** Part 17 switches (all default off). graceMs 0 = GUEST_GRACE_ENABLED off. */
+  /** Optional features (all default off). graceMs 0 = GUEST_GRACE_ENABLED off. */
   graceMs?: number | undefined;
   accountDelete?: boolean | undefined;
   legalPages?: boolean | undefined;
   turnstileSiteKey?: string | null | undefined;
   /** The audited purge path behind account deletion (absent = the delete route answers NOT_FOUND). */
   purger?: AccountPurger | undefined;
-  /** Part 32: where password hashes are computed (the business Worker's KDF entrypoint). Absent = in this process. */
+  /** Where password hashes are computed (the business Worker's KDF entrypoint). Absent = in this process. */
   passwords?: { admin: PasswordService; player: PasswordService } | undefined;
   /** BYOK (BYOK_ENABLED and the generation call that lists a key's models). Absent = the feature does not exist. */
   byok?: ByokOptions | undefined;
@@ -135,12 +135,12 @@ export interface ProviderHistoryRow {
   ordinal: number | null;
   media_id: string | null;
   duration_ms: number | null;
-  /** Part 21b: 1 when the draft of this reply was written by the backup model (web_operation_models.backup). */
+  /** 1 when the draft of this reply was written by the backup model (web_operation_models.backup). */
   via_backup?: number;
-  /** Part 21f: the chosen model and the model that wrote the draft (web_operation_models.chosen / draft_provider). */
+  /** The chosen model and the model that wrote the draft (web_operation_models.chosen / draft_provider). */
   chosen_model?: string | null;
   actual_model?: string | null;
-  /** Part 21g: the model this reply is billed as, at the prices of the operation's own price version (computed by the server). */
+  /** The model this reply is billed as, at the prices of the operation's own price version (computed by the server). */
   billed_model?: string | null;
 }
 /** One history row as the player sees it. A text fallback is an ordinary narrative text bubble; no error is shown. */
@@ -185,38 +185,38 @@ export class WebProviderApplication {
   readonly config: WebProviderApplicationConfig;
   readonly identity: WebIdentity;
   readonly admission: WebAdmission;
-  /** Part 17h: lets a registered player without a bonus row be granted it once, on its first touch. */
+  /** Lets a registered player without a bonus row be granted it once, on its first touch. */
   private readonly bonusKey: BonusEmailKey;
   readonly publisher: WebVerticalPublisher;
   readonly inviteAdmin: WebAccountAdmin;
-  /** Part 22b: 概览, 系统状态, 积分发放 (the administrator's system pages). */
+  /** 概览, 系统状态, 积分发放 (the administrator's system pages). */
   readonly system: WebSystemAdmin;
-  /** Part 24a: the cast's draft, publications and compiled views. Null on a database older than schema 129. */
+  /** The cast's draft, publications and compiled views. Null on a database older than schema 129. */
   readonly cast: WebCastAdmin | null;
-  /** Part 22b: Turnstile failure counts for 系统状态 → 安全. */
+  /** Turnstile failure counts for 系统状态 → 安全. */
   readonly security: WebSecurityCounters;
   readonly characterDeletion: WebCharacterDeletion;
   readonly characterAdmin: WebCharacterAdmin;
   readonly inviteActions: WebInviteActions;
   readonly cocreation: WebCocreationWorldbg;
-  /** Part 21f: the player's own 消费记录. */
+  /** The player's own 消费记录. */
   readonly billing: WebBilling;
-  /** CHAT_REVIEW_ENABLED (Part 19): 测试对话. Null with the flag off (and on a database older than schema 122). */
+  /** CHAT_REVIEW_ENABLED: 测试对话. Null with the flag off (and on a database older than schema 122). */
   readonly chatReview: WebChatReviewAdmin | null;
   readonly ownerOps: WebOwnerOps;
-  /** Part 42: 广播 (its tables are a digest-checked runtime step; no numbered migration). */
+  /** 广播 (its tables are a digest-checked runtime step; no numbered migration). */
   readonly broadcast: WebBroadcast;
-  /** Part 57: 导出, built once the pages it reads from exist. */
+  /** 导出, built once the pages it reads from exist. */
   readonly exporter: WebExportAdmin;
-  /** Part 45: shareable voice-card links (the only writer of the share tables). */
+  /** Shareable voice-card links (the only writer of the share tables). */
   readonly shares: WebShare;
-  /** Part 63: players' own API keys (the only writer of the web_byok_* tables). Null where BYOK is off or the schema is older than 114. */
+  /** Players' own API keys (the only writer of the web_byok_* tables). Null where BYOK is off or the schema is older than 114. */
   readonly byok: WebByok | null;
-  /** Part 36: 连发 (the bubbles of a turn; the only writer of the turn rows) and 👍 / 👎 (the only writer of the feedback rows). */
+  /** 连发 (the bubbles of a turn; the only writer of the turn rows) and 👍 / 👎 (the only writer of the feedback rows). */
   readonly turns: WebTurns;
   readonly chatReset: WebChatReset;
   readonly feedback: WebFeedback;
-  /** Part 36: 语音反馈, the owner's page. */
+  /** 语音反馈, the owner's page. */
   readonly feedbackAdmin: WebFeedbackAdmin;
   readonly avatars: WebAvatars;
   /** GUEST_GRACE_ENABLED: 0 when off. */
@@ -224,7 +224,7 @@ export class WebProviderApplication {
   /** Null on a database older than schema 118. */
   readonly playerAccounts: WebPlayerAccounts | null;
   private readonly turnstileSiteKey: string | null;
-  /** Part 22c: the statistics counters' write side (daily active markers, cohort close). */
+  /** The statistics counters' write side (daily active markers, cohort close). */
   readonly stats: WebStats;
   constructor(
     store: WebRuntimeStore,
@@ -342,7 +342,7 @@ export class WebProviderApplication {
       codeKey: createHmac('sha256', Buffer.from(config.requestKey, 'base64url'))
         .update('web-local-invite-code-v1')
         .digest(),
-      // Part 22a2: new codes are sealed under a key derived from SEAL_KEY (HKDF, 'invite-code-v1') so they can be shown again.
+      // Codes are sealed under a key derived from SEAL_KEY (HKDF, 'invite-code-v1') so they can be shown again.
       sealKey: Buffer.from(config.sealKey, 'base64url'),
       authorize: this.identity.authorizeInviteAction.bind(this.identity),
     });
@@ -384,7 +384,7 @@ export class WebProviderApplication {
     this.feedbackAdmin = new WebFeedbackAdmin(store, clock, this.inviteAdmin, (scope, mediaId) =>
       this.publisher.readPublishedAudioAsync(scope, mediaId),
     );
-    // Part 57: every page's 导出. It reads through the pages' own readers and keeps nothing.
+    // Every page's 导出. It reads through the pages' own readers and keeps nothing.
     this.exporter = new WebExportAdmin(store, clock, this.inviteAdmin, {
       chatReview: chatReviewOn,
       characters: this.characterAdmin as never,
@@ -450,13 +450,13 @@ export class WebProviderApplication {
         throw error;
       }
       issued = boot.issuedToken;
-      // Part 22c: a NEW guest principal was issued (a returning cookie issues nothing).
+      // A NEW guest principal was issued (a returning cookie issues nothing).
       if (issued) recordStat(this.store, 'new_guests', this.clock.now());
       durable = this.identity.isDurableSession(token ?? boot.issuedToken!);
       const principal = this.identity.authenticate(token ?? boot.issuedToken!);
       // Activity for the 180-day inactivity purge (at most one write per UTC day).
       this.playerAccounts?.touch(principal.principalId);
-      // Part 22c: opened the site this UTC day (once per day and principal; the marker names nobody).
+      // Opened the site this UTC day (once per day and principal; the marker names nobody).
       this.stats.markActive(principal.principalId, 'visit', this.clock.now());
       const { inaccessible, ...access } = this.access(principal, ipHash);
       const characters = this.characters(inaccessible ? undefined : { worldId: principal.world_id }),
@@ -560,7 +560,7 @@ export class WebProviderApplication {
   private accessCore(principal: Principal, ipHash: string): WebProviderAccess & { inaccessible: boolean } {
     const now = this.clock.now();
     const tier = freeTier(this.store);
-    // Part 17h: a registered player (email login) that never got the signup bonus gets it here, once, on its first touch.
+    // A registered player (email login) that never got the signup bonus gets it here, once, on its first touch.
     this.store.transaction(() => ensureRegisteredBonus(this.store, this.bonusKey, now, principal.principalId));
     const row = this.store.get<{
       kind: string;
@@ -575,9 +575,9 @@ export class WebProviderApplication {
       worldId: principal.world_id,
       revision: row.revision,
     };
-    // Part 21b (flag PLAYER_MODEL_CHOICE_ENABLED): a registered player pays in points, so what it can still send follows the
-    // balance (after settling what finished). Part 21f: the guest trial is never spent by it (its unused replies were
-    // converted into the opening balance), so only the balance counts. Part 17h: registered = the signup bonus or an email
+    // With PLAYER_MODEL_CHOICE_ENABLED, a registered player pays in points. What they can still send follows the
+    // balance (after settling what finished). Unused trial replies count toward the opening balance rather than a separate trial quota.
+    // Registered means the signup bonus or an email
     // login, as a guest or as an invited player whose grant lapsed; such a player is never "trial ended" or "invite gone".
     const pointsAccess = (trialExpiresAt: number | null, inaccessible: boolean) => {
       const state = modelChoiceState(this.store, now, principal.principalId, false)!;
@@ -623,11 +623,11 @@ export class WebProviderApplication {
     );
     const locked = row.trial_character_id;
     ensure(locked === null || characterId(locked), 'WEB_PROVIDER_CATALOG_INVALID');
-    // Part 17b (flag on): trial replies 4-5 are outside the counters (see admission/web-free-tier.ts); they are open while the
+    // With the free tier enabled, trial replies 4-5 are outside the counters (see admission/web-free-tier.ts); they are open while the
     // trial window is. The signup bonus is spent after the trial, works with any character and has no time window.
     const extraLeft = tier.on && !expired ? extraTrialRemaining(this.store, principal.principalId, ipHash) : 0;
     const remaining = counterRemaining + extraLeft;
-    // Part 24l: a trial character that is OFFLINE is treated exactly like a deleted one here (trial_character_id is never rebound:
+    // A trial character that is OFFLINE is treated exactly like a deleted one here (trial_character_id is never rebound:
     // the store-open preflight needs every trial operation to match it). When it comes back online the trial resumes as before.
     const trialCanSend =
       !expired &&
@@ -635,7 +635,7 @@ export class WebProviderApplication {
       (locked === null || (!webCharacterDeleted(this.store, locked) && webCharacterOnline(this.store, locked)));
     if (hasPoints(this.store, principal.principalId, now))
       return pointsAccess(retention.expires_at ?? null, expired && !retained && !registered);
-    // Part 22a: a holder of an entitlement with points switched off chats unmetered (admission: holderFree); it is never shown
+    // A holder of an entitlement with points switched off chats unmetered (admission: holderFree); it is never shown
     // as a trial that ended or ran out.
     const heldKind = effectiveTier(this.store, principal.principalId, now)?.kind;
     if (heldKind === 'unlimited' || heldKind === 'daily_refill')
@@ -674,7 +674,7 @@ export class WebProviderApplication {
   }
 
   /**
-   * Part 48: the PUBLIC catalog (no session): only the published characters' card fields, in the bootstrap's own order. It reads the
+   * The PUBLIC catalog (no session): only the published characters' card fields, in the bootstrap's own order. It reads the
    * same catalog the bootstrap and the share page read and copies nothing that names a player, a world or a conversation: no welcome
    * text, no clip URL, no clip length, no CSRF token. `welcomeClip` only says that a clip exists.
    */
@@ -692,14 +692,14 @@ export class WebProviderApplication {
         welcomeClip: character.welcome.audio.state === 'available',
       })),
       slots: catalogSlots(characters),
-      // Part 50: the PUBLIC Turnstile site key (it is in the page source of every Turnstile site anyway), so the page can start the
+      // The PUBLIC Turnstile site key (it is in the page source of every Turnstile site anyway), so the page can start the
       // check at load without first reading /account. Present only when the server asks for the check.
       ...(this.turnstileSiteKey ? { turnstileSiteKey: this.turnstileSiteKey } : {}),
     };
   }
 
   /**
-   * Part 24k-2: the catalog. With a player (`for`), each card carries THAT player's welcome line (drawn by weight and stored on
+   * The catalog. With a player (`for`), each card carries THAT player's welcome line (drawn by weight and stored on
    * the first meeting) and the clip of that line; without one it carries the first line (nothing is drawn or stored).
    */
   characters(forPlayer?: { worldId: string }) {
@@ -733,7 +733,7 @@ export class WebProviderApplication {
         portraitUrl: entry.presentation.avatar ? `${API}/public-image/${entry.presentation.avatar.id}` : null,
         theme: null,
         mainColor: entry.presentation.color ?? null,
-        // Part 24k-2: the colours as the profile lists them (hex only) and the birthday, both public and non-sensitive.
+        // The colours as the profile lists them (hex only) and the birthday, both public and non-sensitive.
         palette: entry.presentation.palette?.map((c) => ({ hex: c.hex, role: c.role })) ?? null,
         birthDate: entry.template.birthDate ?? null,
         availability: approved
@@ -953,7 +953,7 @@ export class WebProviderApplication {
       conversationId,
       before ?? Number.MAX_SAFE_INTEGER,
     );
-    // Part 42: the character's own broadcast messages of this conversation, merged in by their sequence.
+    // The character's own broadcast messages of this conversation, merged in by their sequence.
     const broadcast = broadcastHistoryRows(
       this.store,
       { principalId: principal.principalId, worldId: principal.world_id, conversationId },
@@ -1001,7 +1001,7 @@ export class WebProviderApplication {
     );
     const page = all.slice(0, 50).reverse();
     const character = conversation.private_character_id as WebProviderCharacterId;
-    // Part 36: the quote a bubble carries (same conversation; text null = the original is gone) and the player's own rating.
+    // The quote a bubble carries (same conversation; text null = the original is gone) and the player's own rating.
     const pageIds = page.map((row) => row.id);
     const quotes = this.bubbleQuotes(principal, conversationId, pageIds);
     const ratings = this.feedback.ratingsOf(principal, pageIds);

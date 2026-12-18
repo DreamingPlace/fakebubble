@@ -3,26 +3,25 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 66: rows-read hygiene of the business object, one digest-checked RUNTIME COST66_SCHEMA (no numbered migration: expected-migrations stays
- * byte-identical, last step 131). Installed at business-object start; an older Worker ignores every object below (an extra index or
+ * Digest-checked runtime step for indexes and settlement marks that bound business-object reads. No numbered migration.
+ * Installed at business-object start; an older Worker ignores every object below (an extra index or
  * table changes no answer), so a rollback stays safe.
  *
  *   - `web_cost66_settled`: which shared reservations are known to be SETTLED in the budget Worker, as the sha256 of the reservation
- *     id (no operation, principal or any other id is stored). Before Part 66 every start of the business object re-read and re-settled
- *     EVERY known provider call ever made (two budget RPCs each, a number that only grows), and a single failure made the next request
- *     or alarm start over from the first one. Now a start settles only the calls not marked here.
- *   - `web_cost66_attempts_state`: web_provider_attempts had no index on `state`; the UNKNOWN counts of 系统状态 / 总览 and the start's
- *     recovery scanned the whole table (Part 60 finding).
+ *     id (no operation, principal or any other id is stored). Start-up settles only calls not marked here, so it does not
+ *     repeat budget RPCs for the entire call history, even after a failed settlement.
+ *   - `web_cost66_attempts_state`: indexes attempts by state for UNKNOWN counts in 系统状态 / 总览 and start-up recovery
+ *     without scanning the whole table.
  *   - `web_cost66_metrics_day_op`: 技术指标's 31-day join (metrics by day, then each reply's attempts by primary key) drives from the
- *     days, not from every attempt's json (Part 60 finding).
+ *     days, not from every attempt's json.
  *   - `web_cost66_guest_due`: the retention alarm's "who is due next" and its sweep candidates walk the guests by state and expiry
- *     instead of joining every principal ever created (three rows read per guest, on every alarm, before Part 66).
+ *     instead of joining every principal.
  *   - three on web_cocreation_submissions: the 共创收件箱 list with no character filter (all, by status, 已处理 by processed time) walks an
- *     index for its 31 rows instead of sorting the whole table (Part 60 finding).
+ *     index for its 31 rows instead of sorting the whole table.
  *
  * The step's MARKER is `web_cost66_schema` (version 1 + the sha256 of the statements). STOP code: WEB_COST66_SCHEMA_MISMATCH - one of the
  * step's own names exists without the marker, the marker holds another digest, or a stored statement is not the one below.
- * Name guard: exactly the step's own eight names, never a pattern (the #115 lesson, tests/web/unit/web-runtime-step-names.test.ts).
+ * Name guard: exactly the step's own eight names, never a pattern (tests/web/unit/web-runtime-step-names.test.ts).
  */
 const SETTLED = 'web_cost66_settled';
 const MARKER = 'web_cost66_schema';

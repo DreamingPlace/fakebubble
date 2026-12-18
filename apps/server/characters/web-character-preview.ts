@@ -124,7 +124,7 @@ export function webPreviewDTO(row: WebPreviewJob) {
 export const PREVIEW_INPUT_MAX = 4000;
 export const PREVIEW_RUN_MAX = 50;
 export const PREVIEW_NOTE_MAX = 300;
-/** Part 24a: where a preview takes the character's cast view from: none, the latest publication, or the draft (to test before the switch is on). */
+/** Where a preview takes the character's cast view from: none, the latest publication, or the draft (to test before the switch is on). */
 export const PREVIEW_CAST_SOURCES = ['none', 'published', 'draft'] as const;
 export type PreviewCastSource = (typeof PREVIEW_CAST_SOURCES)[number];
 /** "HH:MM" -> minutes after midnight; the only accepted spelling of a simulated time. */
@@ -171,7 +171,7 @@ function startFields(input: Record<string, unknown>) {
       /^[a-f0-9]{64}$/.test(input.profileHash),
     'INVALID_DRAFT_REVISION',
   );
-  // Part 35: a 预演 has no relationship setting. A body from a tab opened before this change may still carry one: it is allowed
+  // A 预演 has no relationship setting. A body may still carry the legacy field: it is allowed
   // by `keys()` and ignored; every 预演 starts like a new player (NEW_PLAYER_RELATIONSHIP).
   return {
     requestId: input.requestId as string,
@@ -411,7 +411,7 @@ export class WebCharacterPreviews {
       mustClose: false,
       evidence: [],
       deliveryMode: profile.template.voice ? 'voice' : 'text',
-      // Part 26a: a preview is the start of a chat; it says the draft's welcome line, as a live chat says its published one.
+      // A preview is the start of a chat; it says the draft's welcome line, as a live chat says its published one.
       // (a character with several welcome lines previews with its first)
       ...(openingFrom(profile.presentation.welcomes[0]?.text)
         ? { opening: openingFrom(profile.presentation.welcomes[0]?.text)! }
@@ -473,7 +473,7 @@ export class WebCharacterPreviews {
       q.deadlineAt(now),
       now,
     );
-    // Part 26b: the reviewer that will produce this proof is frozen with the 预演 (a publish accepts either).
+    // The reviewer that will produce this proof is frozen with the 预演 (a publish accepts either).
     freezePreviewReviewModel(this.store, id, now);
     if (q.simulatedMinute !== null)
       this.store.run('INSERT INTO web_preview_marks VALUES (?,?,?)', id, q.simulatedMinute, zone);

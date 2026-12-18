@@ -19,7 +19,7 @@ export interface WebBudgetRPC {
 export interface WebBudgetStatusRPC extends WebBudgetRPC {
   summary(): Promise<ReturnType<WebCloudBudget['summary']>>;
 }
-/** Part 22b: the owner console's 预算充值. Only the business Worker's binding reaches it; see WebBudgetService. */
+/** The owner console's 预算充值. Only the business Worker's binding reaches it; see WebBudgetService. */
 export interface WebBudgetTopUpRPC {
   topUp(requestId: string, provider: Provider, micros: number): Promise<ReturnType<WebCloudBudget['topUp']>>;
 }
@@ -50,19 +50,19 @@ export class WebCloudBudgetClient implements WebAttemptBudget {
     const { row, id, fingerprint } = budgetAttempt(store, key);
     ensure(row.state === 'known' && row.outcome !== 'not_dispatched', 'WEB_SHARED_RECEIPT_INVALID');
     await this.rpc.settle(id, fingerprint, row.charged_micros, JSON.parse(row.receipt_json));
-    // Part 66: the budget accepted it; a later start does not settle it again. Part 66b: and it leaves the start's queue.
+    // A later start sees the accepted settlement and does not repeat it; the call also leaves the start-up queue.
     markSharedSettled(store, id);
     clearPendingSettlement(store, key);
   }
   /**
-   * After a restart: every known bill the budget Worker has not confirmed yet is settled there. Part 66: "not confirmed yet" is
-   * read from web_cost66_settled; before, EVERY known call ever made was read and settled again on every start (two RPCs each).
+   * After a restart: every known bill the budget Worker has not confirmed yet is settled there. "Not confirmed yet" is
+   * read from web_cost66_settled so startup does not read and settle every call again.
    * The first start after the step was installed still walks the old calls once (they are not marked yet); after that, none.
    */
   /**
-   * Part 66b: the calls to settle are read from the queue web_cost66b_pending (filled by a trigger when a call becomes known,
+   * The calls to settle are read from the queue web_cost66b_pending (filled by a trigger when a call becomes known,
    * emptied when the budget Worker accepted it): a start with nothing pending reads ~0 rows, not every known call ever made. A queued
-   * call that is not a known bill any more, or that Part 66's marks already cover, just leaves the queue.
+   * call that is no longer a known bill, or is already covered by a settlement mark, just leaves the queue.
    */
   async recoverKnown(store: BusinessStore) {
     const pending = pendingSettlements(store);

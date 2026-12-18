@@ -26,7 +26,7 @@ import { guardedTables, guardedTriggerSql } from './web-character-deletion-schem
 import { defineStep, applyStep, runStatements } from '../platform/runtime-step-schema.ts';
 
 /**
- * Part 31 (owner): delete ONE live private conversation (what 测试对话 lists) for good. NO numbered migration: a digest-checked
+ * The owner can delete ONE live private conversation (what 测试对话 lists) for good. No numbered migration: a digest-checked
  * runtime step, installed after installWebCharacterDeletion. STOP code: WEB_CONVERSATION_DELETION_SCHEMA_MISMATCH.
  *
  * It reuses the character deletion's content lists and its scope audit (so a table this code does not know fails closed with the
@@ -206,12 +206,12 @@ export function deleteLiveConversation(store: WebRuntimeStore, clock: Clock, c: 
         a.phase,
         a.ordinal,
       );
-    // Part 42: the broadcast messages of this conversation go with its messages.
+    // The broadcast messages of this conversation go with its messages.
     purgeBroadcastConversation(store, c.worldId, c.conversationId);
-    // Part 45: the share links of this conversation die with it (and with them the voice URL).
+    // The share links of this conversation die with it (and with them the voice URL).
     purgeShareConversation(store, c.worldId, c.conversationId);
     purgeByokOperations(store, c.worldId, c.conversationId);
-    // Part 36: the turn rows and the ratings of this conversation.
+    // The turn rows and the ratings of this conversation.
     purgeTurnsConversation(store, c.worldId, c.conversationId);
     purgeFeedbackConversation(store, c.worldId, c.conversationId);
     purgeChatResetsConversation(store, c.worldId, c.conversationId);

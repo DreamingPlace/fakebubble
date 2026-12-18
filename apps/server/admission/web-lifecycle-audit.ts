@@ -12,7 +12,7 @@ import { playerLoginsRemain } from '../identity/web-player-purge.ts';
 import { archiveHasIdentityColumn, closedAccountsHaveIdentityColumn } from '../review/web-chat-review.ts';
 
 /**
- * Part 24h. The one refusal of this audit that says WHICH check failed: a table name (only a name read from sqlite_master that
+ * The one refusal of this audit that says WHICH check failed: a table name (only a name read from sqlite_master that
  * matches the identifier pattern) or one of the fixed labels: reply_items, invite_grant_live, cocreation, player_logins,
  * archive_identity, closed_accounts_identity, legacy_non_web. Never an id, a world, a principal or any content.
  */
@@ -36,35 +36,34 @@ const shells = new Set([
   'conversations',
   'world_characters',
   'participants',
-  // Part 17 (删除我的账号): an invited player's REVOKED grant stays as a shell - ids and times only, no content, the
+  // On 删除我的账号 an invited player's REVOKED grant stays as a shell - ids and times only, no content, the
   // record that a code was redeemed. A live grant never survives a cleared world (checked below).
   'web_invite_grants',
-  // Part 66b: the record that the owner deleted one of this world's conversations (ids and times; its audio erase reads it).
+  // The record that the owner deleted one of this world's conversations (ids and times; its audio erase reads it).
   // It was in no list, so the purge of any player whose conversation the owner had deleted refused for ever.
   'web_conversation_deletions',
 ]);
 /**
- * Part 31: principal-keyed tables (no world column) that legitimately keep rows after a purge, and why. A revoked session row holds
+ * Principal-keyed tables (no world column) that legitimately keep rows after a purge, and why. A revoked session row holds
  * a token digest and times; the legacy account table is refused outright by the purge itself; a trial_extra row holds the keyed IP hash.
  */
 const principalShells = new Set(['web_sessions', 'web_accounts', 'web_free_operations']);
 const handled = new Set([
-  // Part 42: a broadcast's messages and recipient rows are the player's own; the cleaners delete them with the world.
+  // A broadcast's messages and recipient rows are the player's own; the cleaners delete them with the world.
   'web_broadcast_messages',
   'web_broadcast_recipients',
-  // Part 45: a share link and its request row are the player's own; the cleaners delete them with the world.
+  // A share link and its request row are the player's own; the cleaners delete them with the world.
   'web_shares',
   'web_share_requests',
-  // Part 45: three counters (created / opened / expired), no world and no identity.
+  // Three counters (created / opened / expired), no world and no identity.
   'web_share_counts',
-  // Part 36: a bubble's turn row and a rating are the player's own; the cleaners delete them with the world.
+  // A bubble's turn row and a rating are the player's own; the cleaners delete them with the world.
   'web_turn_bubbles',
   'web_feedback',
   'web_feedback_requests',
   // Which story beat was told when, per conversation: the cleaners delete it with the world (purgeChatResetsWorld).
   'web_chat_resets',
-  // Part 63 (Part 66b: was missing, so the purge of any player with a saved key refused for ever): the API keys (sealed) and the
-  // key/model frozen per BYOK reply are deleted with the world by purgeByokWorld; byokResidue checks them gone.
+  // The sealed keys and the key/model frozen per BYOK reply go with the world (purgeByokWorld); byokResidue checks them gone.
   'web_byok_keys',
   'web_byok_operations',
   'web_local_events',
@@ -101,7 +100,7 @@ const handled = new Set([
   // Nickname 名片 revisions written at signup; the cleaners delete them with the player (schema 118).
   'player_profile_versions',
   'player_profile_requests',
-  // Part 24k-2: the welcome line a player was given for a character; deleted with the player (purgePlayerLogins).
+  // The welcome line a player was given for a character; deleted with the player (purgePlayerLogins).
   'web_welcome_choices',
 ]);
 
@@ -115,16 +114,16 @@ const providerShells = new Set([
   // Why a reply ended (a fixed code, a stage, times; no content), keyed by operation like the metrics.
   'web_reply_ends',
   'web_attempt_rejections',
-  // Part 17b: one row per operation admitted on a free allowance: ids, a tier and (trial_extra) the keyed IP hash, no content.
+  // One row per operation admitted on a free allowance: ids, a tier and (trial_extra) the keyed IP hash, no content.
   // The 'bonus' rows are deleted with the player and checked gone by playerLoginsRemain; 'trial_extra' rows stay like the IP quota.
   'web_free_operations',
-  // Part 21b: per-operation model choice and the log of models a provider proved did not run: ids, enums and counts,
+  // Per-operation model choice and the log of models a provider proved did not run: ids, enums and counts,
   // no principal id and no content (the points events themselves are removed with the player, below).
   'web_operation_models',
   'web_provider_backups',
-  // Part 22d: the frozen user type of an operation (an enum next to the operation id, like the model row).
+  // The frozen user type of an operation (an enum next to the operation id, like the model row).
   'web_operation_user_types',
-  // Part 26b: the review model frozen at admission (an operation id and an enum, no content)
+  // The review model frozen at admission (an operation id and an enum, no content)
   'web_operation_review_models',
 ]);
 const operationContent = new Set([
@@ -145,9 +144,9 @@ const operationContent = new Set([
   'web_local_audio_outputs',
   'web_local_events',
   'web_user_events',
-  // Part 21b: removed with the player by purgePlayerLogins; playerLoginsRemain checks they are gone.
+  // Removed with the player by purgePlayerLogins; playerLoginsRemain checks they are gone.
   'web_points_events',
-  // Part 24h: the reply-time embedding of an account / signup-bonus player's input (schema 116, kind 'query') names the
+  // The reply-time embedding of an account / signup-bonus player's input (schema 116, kind 'query') names the
   // operation as well as the world, so this operation_id check saw it before the cleaner (DELETE ... WHERE world_id=?)
   // had run, and a guest with one could never be purged (table web_embed_attempts, audit_source, for ever). The row holds
   // ids, an enum, counts and times (never the text or the vector); it is deleted with the player in the same transaction
@@ -155,11 +154,11 @@ const operationContent = new Set([
   // releaseUnsentEmbedHolds first; a sent or UNKNOWN hold stays in web_provider_spending, as everywhere.
   'web_embed_attempts',
 ]);
-/** Part 66b: the audit's own lists, read by the retention-plan guard test (web-retention-plan-66b) to check the plan against them. */
+/** The audit's own lists, read by the retention-plan guard test (web-retention-plan-66b) to check the plan against them. */
 export const LIFECYCLE_AUDIT_LISTS = { shells, principalShells, handled, providerShells, operationContent } as const;
 
 /**
- * Part 66b: `name`'s rows of the world's replies, the same answer either way. With an index that starts with operation_id, walk the
+ * `name`'s rows of the world's replies, the same answer either way. With an index that starts with operation_id, walk the
  * world's replies (web_cost66b_operations_world) and look each up: the rows of ONE guest. Without one, the planner scanned the whole
  * table for every purge even with the world index (measured: web_local_events, 100k rows read per purge at 100k replies), so the
  * lookup order is fixed with CROSS JOIN only where it is index-backed; a table without the index keeps the old form (one scan).
@@ -205,7 +204,7 @@ export function auditWebLifecycleWorld(
       columns.some((column) => column.name === 'operation_id') &&
       !shells.has(name) &&
       !providerShells.has(name) &&
-      // Part 66b: a table the cleaners delete with the world (`handled`) is removed in this same transaction and checked gone in
+      // A table the cleaners delete with the world (`handled`) is removed in this same transaction and checked gone in
       // the cleared phase, like operationContent. Before, a handled table that ALSO has an operation_id (web_turn_bubbles once a
       // bubble became a turn, web_feedback, web_byok_operations) was refused here, before the cleaner ran: production showed a
       // player stuck on clearDatabase / web_turn_bubbles 29 times in a row, the data kept.
@@ -231,7 +230,7 @@ export function auditWebLifecycleWorld(
     ),
     'reply_items',
   );
-  // Part 22c: xAI and Gemini attempts (Part 21b: a reply written by the chosen model, or the last model of an exhausted chain) are
+  // xAI and Gemini attempts (a reply written by the chosen model, or the last model of an exhausted chain) are
   // provider attempts too; without them in this list a player with such a reply could never be purged.
   if (provider)
     ensure(
@@ -281,7 +280,7 @@ export function auditWebLifecycleWorld(
       ),
       'player_logins',
     );
-  // Part 31: every table that is keyed by a PRINCIPAL without carrying a world (the checks above are keyed by the world, the lists
+  // Every table that is keyed by a PRINCIPAL without carrying a world (the checks above are keyed by the world, the lists
   // below by name) is read from the schema, so a player-keyed table added later cannot be forgotten: it must either be one of the
   // few documented shells that hold no content or be empty for this world's principals in the cleared phase. An unknown one fails
   // closed with its own name.
@@ -303,20 +302,20 @@ export function auditWebLifecycleWorld(
       }
     }
   }
-  // Part 19: the anonymous review archive may never name an account: no principal / world / player / ... column at all.
-  // Part 42: after the purge no broadcast message and no recipient row of the world remains.
+  // The anonymous review archive may never name an account: no principal / world / player / ... column at all.
+  // After the purge no broadcast message and no recipient row of the world remains.
   if (phase !== 'source') ensureClean(broadcastResidue(store, worldId) === 0, 'web_broadcast_messages');
-  // Part 45: after the purge no share link and no share request of the world remains.
+  // After the purge no share link and no share request of the world remains.
   if (phase !== 'source') ensureClean(shareResidue(store, worldId) === 0, 'web_shares');
-  // Part 63: after the purge no API key, selection, voice count or frozen BYOK reply of the world remains.
+  // After the purge no API key, selection, voice count or frozen BYOK reply of the world remains.
   if (phase !== 'source') ensureClean(byokResidue(store, worldId) === 0, 'web_byok_keys');
-  // Part 36: after the purge no turn row, rating or rating request of the world remains.
+  // After the purge no turn row, rating or rating request of the world remains.
   if (phase !== 'source') ensureClean(turnsResidue(store, worldId) === 0, 'web_turn_bubbles');
   if (phase !== 'source') ensureClean(feedbackResidue(store, worldId) === 0, 'web_feedback');
   // After the purge no chat reset of the world remains.
   if (phase !== 'source') ensureClean(chatResetsResidue(store, worldId) === 0, 'web_chat_resets');
   ensureClean(!archiveHasIdentityColumn(store), 'archive_identity');
-  // Part 31: the 已关闭账号 table holds a 玩家编号, a code and two times: no other column, ever.
+  // The 已关闭账号 table holds a 玩家编号, a code and two times: no other column, ever.
   ensureClean(!closedAccountsHaveIdentityColumn(store), 'closed_accounts_identity');
   if (phase === 'source') {
     ensure(
@@ -328,7 +327,7 @@ export function auditWebLifecycleWorld(
           ? ' AND NOT EXISTS (SELECT 1 FROM web_broadcast_messages b WHERE b.message_id=m.id)'
           : ''
       }${
-        // Part 66b: a bubble (Part 36) is the player's own message, stored when sent; only the LAST bubble of a turn is the reply's
+        // A bubble is the player's own message, stored when sent; only the LAST bubble of a turn is the reply's
         // input message, so every earlier bubble (and one still pending or refused) was "unrecognized" here and the purge of any
         // player who sent two bubbles in a row refused for ever. Its row is deleted with the world (purgeTurnsWorld) right after.
         webTurnsInstalled(store)

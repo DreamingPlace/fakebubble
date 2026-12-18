@@ -10,9 +10,9 @@ import { freeTier } from './web-free-tier.ts';
 import { applyDailyRefill, ensureBalance, hasPoints, isInvited, offeredModels, reconcilePoints } from './web-points.ts';
 
 /**
- * 消费记录: the player's own spending history (Part 21f). Reads web_points_events + web_operation_models + web_operations
+ * 消费记录: the player's own spending history. Reads web_points_events + web_operation_models + web_operations
  * for ONE principal (the session's, never a client-supplied id), after `reconcilePoints` so every finished reply is settled.
- * Shown to points holders (signed-up players), invited players and (Part 21i) guests on the plain trial. A guest gets ONLY its
+ * Shown to points holders (signed-up players), invited players and guests on the plain trial. A guest gets ONLY its
  * own trial replies and a "used n/5" summary, no balance; a signed-up player also sees the replies it made during the trial
  * before signing up ("免费试用", 0 points) and a free-quota summary: total granted, used and left.
  *
@@ -97,7 +97,7 @@ export function playerBilling(
     let balance: number | null = null;
     if (metered) {
       reconcilePoints(store, now, principalId);
-      // Part 22a: opening 消费记录 is a visit - a daily_refill player is paid today's refill before the figures are read.
+      // Opening 消费记录 is a visit - a daily_refill player is paid today's refill before the figures are read.
       applyDailyRefill(store as never, now, principalId);
       balance = ensureBalance(store, now, principalId);
     }

@@ -71,31 +71,31 @@ export class WebCharacterPreviewRunner {
   private readonly budget: WebPreviewBudget;
   private readonly nextId: () => string;
   private readonly hasRuns: boolean;
-  /** Part 26b: the 审核对比 runs in this queue's single text slot (preview claims first). */
+  /** The 审核对比 runs in this queue's single text slot (preview claims first). */
   private readonly compare: WebReviewCompareRunner;
-  /** Part 35: the 多轮预演 runs in the same single text slot (preview, then compare, then rehearsal). */
+  /** The 多轮预演 runs in the same single text slot (preview, then compare, then rehearsal). */
   private readonly rehearsal: WebRehearsalRunner;
   /**
-   * Part 24k-1: the admin speech path shares this owner's timer. It adds no queue; this runner only drives its recovery
+   * The admin speech path shares this owner's timer. It adds no queue; this runner only drives its recovery
    * (an interrupted call becomes unknown, a known bill that was not settled is settled) next to the 预演 bills.
    */
   speech: WebAdminSpeech | null = null;
-  /** Part 30: the text-model half of 按反馈重录 shares the same recovery (an interrupted call becomes unknown; known bills settle). */
+  /** The text-model half of 按反馈重录 shares the same recovery (an interrupted call becomes unknown; known bills settle). */
   direction: WebClipDirection | null = null;
   useDirection(direction: WebClipDirection) {
     this.direction = direction;
   }
-  /** Part 39: the 整理 call of the co-creation inbox shares the same recovery (never resent; known bills settle). */
+  /** The 整理 call of the co-creation inbox shares the same recovery (never resent; known bills settle). */
   tidy: WebCocreationTidy | null = null;
   useTidy(tidy: WebCocreationTidy) {
     this.tidy = tidy;
   }
-  /** Part 39b: the 生成 call of the co-creation 「题目」 shares the same recovery (never resent; known bills settle). */
+  /** The 生成 call of the co-creation 「题目」 shares the same recovery (never resent; known bills settle). */
   wordingGen: WebCocreationWordingGen | null = null;
   useWordingGen(gen: WebCocreationWordingGen) {
     this.wordingGen = gen;
   }
-  /** Part 35: the judge model of 多轮预演 (hint writing and verdicts). Without it a unit that needs a judge fails before anything is reserved. */
+  /** The judge model of 多轮预演 (hint writing and verdicts). Without it a unit that needs a judge fails before anything is reserved. */
   useRehearsalJudge(judge: RehearsalJudgeModel) {
     this.rehearsal.useJudge(judge);
   }
@@ -224,7 +224,7 @@ export class WebCharacterPreviewRunner {
           this.fail(id, row.deadline_at <= now ? 'PREVIEW_EXPIRED' : 'PREVIEW_INTERRUPTED');
         else this.store.run("UPDATE admin_previews SET status='queued',lease_until=NULL WHERE id=?", id);
       }
-      // Part 40: a 预演 is never starved by a 多轮预演 or a 审核对比: only another 预演 and the live chat's own limit hold it back.
+      // A 预演 is never starved by a 多轮预演 or a 审核对比: only another 预演 and the live chat's own limit hold it back.
       if (
         webOwnPreviewsRunning(this.store) >= 1 ||
         this.store.get<{ n: number }>("SELECT count(*) n FROM web_operations WHERE status='text_running'")!.n >=
@@ -628,7 +628,7 @@ export class WebCharacterPreviewRunner {
         ensure(!signal.aborted, 'PREVIEW_INTERRUPTED');
         this.live(id, token);
       };
-      // Part 26b: the reviewer frozen when this 预演 was queued. V4 Pro is today's behaviour and sends no route.
+      // The reviewer frozen when this 预演 was queued. V4 Pro uses the default route.
       const reviewer = previewReviewModel(this.store, id);
       const route =
         reviewer === DEFAULT_REVIEW_MODEL

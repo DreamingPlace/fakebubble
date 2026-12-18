@@ -1,5 +1,5 @@
 /**
- * Part 17g. What a failed purge step may say about itself: fixed labels, an error class name, an error message with every
+ * What a failed purge step may say about itself: fixed labels, an error class name, an error message with every
  * value taken out, one `file:line`, and counts. Never an id, an address, an IP hash, a nickname or any chat text.
  */
 

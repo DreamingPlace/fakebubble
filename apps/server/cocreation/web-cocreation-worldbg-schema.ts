@@ -2,7 +2,7 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 65: players' suggestions for the world background. The inbox's `kind` column only allows character / memo / pair (migration 131),
+ * Players' suggestions for the world background. The inbox's `kind` column only allows character / memo / pair (migration 131),
  * so a suggestion lives in its own table. NO numbered migration (expected-migrations is untouched): the table is installed idempotently
  * at business-object start and checked against the digest of its statements, like Parts 39 and 59. STOP code:
  * WEB_COCREATION_WORLDBG_SCHEMA_MISMATCH (one of its own tables exists with other contents, or without the step's marker).

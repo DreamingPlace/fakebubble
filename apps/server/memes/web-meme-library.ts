@@ -23,16 +23,16 @@ import { MEME_ENTRIES, memeEntry } from './meme-dictionary.ts';
 import { buildMatchLibrary, type MemeMatchLibrary } from './meme-match.ts';
 
 /**
- * Part 37c-1b: the library of 网络梗 = the shipped entries (re-curated) + the owner's own entries, with the owner's edits, switches and
+ * The library of 网络梗 = the shipped entries (re-curated) + the owner's own entries, with the owner's edits, switches and
  * deletions applied. NO numbered migration (expected-migrations is untouched): the six tables below are a SECOND digest-checked runtime
- * step beside the on/off table of Part 37c-1 (web-meme-store.ts). Any other state (one of its own tables left without the marker, a changed digest)
+ * step alongside the on/off table (web-meme-store.ts). A table without the marker or a changed digest
  * stops the start with WEB_MEMELIB_SCHEMA_MISMATCH.
  *
  *   web_memelib_entry      the owner's own entries (typed in, or approved from the queue): term, meaning, category, year, on/off, source
  *   web_memelib_override   the owner's edit of a SHIPPED entry's meaning / category (a null column = the shipped text)
  *   web_memelib_deleted    a term the owner deleted: a shipped one (restorable) or an own one (the entry is gone for good, the term is
  *                          remembered so that an automatic source never suggests it again and an upload flags it 曾删除)
- *   web_memelib_queue      the 待审 queue: suggestions from an upload (now) and from 梗雷达 / 玩家聊天 (Part 37c-2)
+ *   web_memelib_queue      the 待审 queue: suggestions from an upload or an automatic source (梗雷达 / 玩家聊天)
  *   web_memelib_dismissed  terms the owner refused with 不要: an automatic source never suggests them again
  *
  * Nothing here holds a player, an id of a person, an email or a message: a term, its meaning and counts. The shipped dictionary is
@@ -537,7 +537,7 @@ export interface Suggestion {
   category: string;
   source: Exclude<MemeSource, 'builtin' | 'manual'>;
   year?: number | null;
-  /** Part 37c-2: where it was seen (links) and how many players said it. Never a player and never a message. */
+  /** Where it was seen (links) and how many players said it. Never a player and never a message. */
   links?: readonly string[];
   playerCount?: number | null;
 }
@@ -574,7 +574,7 @@ export function enqueueUpload(
 }
 export type SuggestOutcome = 'queued' | 'dismissed' | 'deleted' | 'exists' | 'already-queued' | 'invalid';
 /**
- * The ONE door an automatic source (梗雷达, 玩家聊天 - Part 37c-2) uses. It can only fill the queue, never the library, and it never
+ * The ONE door an automatic source (梗雷达, 玩家聊天) uses. It can only fill the queue, never the library, and it never
  * suggests a term the owner dismissed (不要) or deleted, nor one the library already holds or the queue already waits on.
  */
 export function suggestMeme(store: Writer, now: number, item: Suggestion): SuggestOutcome {

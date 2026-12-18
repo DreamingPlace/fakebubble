@@ -7,12 +7,12 @@ import { currentPrices } from './web-model-settings.ts';
 import { modelChoiceTablesExist, offeredModels, unusedTrial } from './web-points.ts';
 
 /**
- * Part 17h: the signup bonus for a REGISTERED player that never got it (see isRegistered in web-free-tier.ts): a guest with an
- * email login signed up before Part 17b or while SIGNUP_BONUS_ENABLED was off.
+ * The signup bonus for a REGISTERED player that never got it (see isRegistered in web-free-tier.ts): a guest with an
+ * email login but no signup bonus row.
  *
  * It is granted ONCE, on the first touch (the player's first message, page load or account read), by the same rule a signup
  * uses: once per canonical e-mail address (web_bonus_emails, which outlives the account). The principal then holds an
- * ordinary web_signup_bonus row, so the opening balance is the Part 21f one (100 - 10 x bonus replies spent + 10 x unused
+ * ordinary web_signup_bonus row, so the opening balance follows the usual formula (100 - 10 x bonus replies spent + 10 x unused
  * trial replies) and every other rule that reads the row (memory, retention, billing) applies unchanged.
  *
  * When the canonical address already received a bonus on ANOTHER principal the grant is refused, but the player stays

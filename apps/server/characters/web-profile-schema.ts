@@ -2,11 +2,11 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 24j: storage of the 角色代码 and of what a profile import could not place yet. NO numbered migration: installed
+ * Storage of the 角色代码 and of what a profile import could not place yet. NO numbered migration: installed
  * idempotently and digest-checked at start, like the 24f restore step and the 26b comparison tables.
  *
  *   web_profile_codes      one code per character, unique case-insensitively (code_key is the lower-cased code). The same row
- *                          records, against the code, the avatar file NAME (there is no image storage yet, Part 25e) and the Fish
+ *                          records, against the code, the avatar file NAME and the Fish
  *                          voice reference id the 声音 page offers when preparing material. Nothing here is generated or approved.
  *   web_profile_checklist  per character, what a file said that cannot be stored yet. 'open' until resolved or dismissed.
  *

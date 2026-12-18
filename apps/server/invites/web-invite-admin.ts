@@ -9,9 +9,9 @@ const secret = (value: unknown): value is string => typeof value === 'string' &&
 const csrfFor = (cookie: string) => hash(`bubble-admin-csrf:${cookie}`);
 
 /**
- * Part 59: the admin session slides. It lasts ADMIN_IDLE_MS (8 h) after the LAST request the console made, and never longer than
- * ADMIN_ABSOLUTE_MS (24 h) after the sign-in. Before this Part it was a fixed 8 h from sign-in, so an owner who was working was
- * logged out mid-edit. The write is throttled (at most once per ADMIN_RENEW_STEP_MS) so reads stay cheap.
+ * The admin session slides. It lasts ADMIN_IDLE_MS (8 h) after the LAST request the console made, and never longer than
+ * ADMIN_ABSOLUTE_MS (24 h) after the sign-in. This lets active editors keep their session without exceeding the absolute limit.
+ * The write is throttled (at most once per ADMIN_RENEW_STEP_MS) so reads stay cheap.
  */
 export const ADMIN_IDLE_MS = 8 * 60 * 60_000;
 export const ADMIN_ABSOLUTE_MS = 24 * 60 * 60_000;

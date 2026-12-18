@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto';
 import { PROMPTS_TIDY } from '../generation/tidy-prompts.generated.ts';
 
 /**
- * Part 39b: the ONE system prompt of 生成 (the wording pool's text call) and its pin. The business object sends exactly this text and the
+ * The ONE system prompt of 生成 (the wording pool's text call) and its pin. The business object sends exactly this text and the
  * generation Worker accepts it (text AND hash) on its plain-completion route next to the clip-direction and the 整理 prompts. Changing
  * prompts/v7/tidy-cocreation-wordings.md changes the hash on purpose, in tests/web/unit/web-cocreation-39b.test.ts. Documented in
- * docs/STATUS.md (Part 39b).
+ * docs/STATUS.md.
  */
 export const COCREATION_WORDINGS_PROMPT = PROMPTS_TIDY.tidyCocreationWordings;
 /** sha256 of prompts/v7/tidy-cocreation-wordings.md (the file, with its newline). */

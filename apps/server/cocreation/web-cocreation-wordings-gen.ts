@@ -14,7 +14,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { COCREATION_WORDINGS_PROMPT } from './web-cocreation-wordings-prompt.ts';
 
 /**
- * Part 39b: 生成, the optional text half of 「题目」. ONE budgeted call on the draft text model per character that drafts 6-10 wordings per
+ * 生成, the optional text half of 「题目」. ONE budgeted call on the draft text model per character that drafts 6-10 wordings per
  * theme. The drafts land in that character's pool SWITCHED OFF: nothing reaches a player until an administrator edits and switches it on.
  * Money exactly as for 整理 and every other provider call: the price must be in force, the local hold and the shared-budget reservation are
  * made BEFORE the provider is called; an UNKNOWN call is never sent again and its hold is never released; a known bill is settled once.

@@ -15,7 +15,7 @@ import { WRITER_PROFILE_SHA256, writerProfileHash } from './writer-profile.ts';
 import { WRITER_MEMES_SHA256, writerMemesHash } from './writer-memes.ts';
 
 /**
- * Part 54 / Part 63: ONE reply's text call as plain data in, ONE record out. The body of the generation Worker's `runText`, in a
+ * ONE reply's text call as plain data in, ONE record out. The body of the generation Worker's `runText`, in a
  * file that does not import the Workers runtime so the same code runs in Node tests. The Worker supplies the owner's keys, its
  * fetch and its session's abort signal; `begin` is the Worker's single-use session check (it runs first, inside the same
  * try, so a refusal is a structured failure exactly as before).

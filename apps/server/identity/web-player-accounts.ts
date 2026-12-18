@@ -48,7 +48,7 @@ export interface WebPlayerAccountsOptions {
   signupEnabled: boolean;
   /** PLAYER_EMAIL_DAILY_CAP (emails per UTC day). */
   dailyCap: number;
-  /** What GET /account tells the page about the Part 17 switches (all absent while every flag is off). */
+  /** What GET /account tells the page about optional account features (all absent while every flag is off). */
   features?: {
     accountDelete?: boolean;
     legal?: boolean;
@@ -57,7 +57,7 @@ export interface WebPlayerAccountsOptions {
     /** CHAT_REVIEW_ENABLED (and the 122 tables exist): the one-time banner about anonymous transcript review. */
     chatReview?: boolean;
   };
-  /** Part 63: the player's own API keys. Null/absent = BYOK is off. */
+  /** The player's own API keys. Null/absent = BYOK is off. */
   byok?: WebByok | null | undefined;
   /** ACCOUNT_DELETE_ENABLED: the purge path behind 删除我的账号 / 清除本设备的体验数据 (absent = those routes do not exist). */
   purger?: AccountPurger | undefined;
@@ -65,7 +65,7 @@ export interface WebPlayerAccountsOptions {
   graceMs?: number;
   nextId?: () => string;
   random?: (size: number) => Buffer;
-  /** Part 32: where the password hash is computed. Absent = in this process (Node local server, class-level tests). */
+  /** Where the password hash is computed. Absent = in this process (Node local server, class-level tests). */
   passwords?: PasswordService;
 }
 
@@ -354,7 +354,7 @@ export class WebPlayerAccounts {
     };
   }
   /**
-   * Part 22a: the EFFECTIVE tier, from effectiveTier and nowhere else. The page labels a player and shows its quota from this
+   * The EFFECTIVE tier, from effectiveTier and nowhere else. The page labels a player and shows its quota from this
    * and never from the principal kind. kind: guest | registered | unlimited | daily_refill | account.
    */
   private tierInfo(principalId: string) {
@@ -377,7 +377,7 @@ export class WebPlayerAccounts {
       },
     };
   }
-  /** Part 22a: { playerNumber } for a registered player (assigned here when a pre-125 player somehow lacks one). */
+  /** { playerNumber } for a registered player (assigned here when a pre-125 player somehow lacks one). */
   private playerNumberInfo(principalId: string, hasLogin: boolean) {
     if (!hasLogin && !isRegistered(this.store, principalId)) return {};
     const playerNumber = this.store.transaction(() => ensurePlayerNumber(this.store, this.now(), principalId));
@@ -385,7 +385,7 @@ export class WebPlayerAccounts {
   }
   /** { modelChoice } for a points holder while PLAYER_MODEL_CHOICE_ENABLED is on; nothing otherwise (guests see no picker). */
   private modelChoiceInfo(principalId: string) {
-    // Part 17h: a registered player without a bonus row is granted it, once, the first time its page asks.
+    // A registered player without a bonus row is granted it, once, the first time its page asks.
     this.store.transaction(() => ensureRegisteredBonus(this.store, this.bonusKey, this.now(), principalId));
     const state = modelChoiceState(this.store, this.now(), principalId);
     return state ? { modelChoice: state } : {};
@@ -398,7 +398,7 @@ export class WebPlayerAccounts {
     return this.store.transaction(() => {
       const scope = this.identity.authorizeSessionWrite(input.session.token, input.session.csrf, input.session.origin);
       setPlayerModel(this.store, this.now(), scope.principalId, input.model);
-      // Part 63: choosing one of the normal models means replies are written by it again, not on a player's key.
+      // Choosing one of the normal models means replies are written by it again, not on a player's key.
       this.options.byok?.clearSelection(scope.principalId);
       return {
         modelChoice: modelChoiceState(this.store, this.now(), scope.principalId),
@@ -412,7 +412,7 @@ export class WebPlayerAccounts {
     return state ? { byok: state } : {};
   }
   /**
-   * Part 63. Save a key: the business object tests it first (the smallest request) and saves it only if the test passes. A session
+   * Save a key: the business object tests it first (the smallest request) and saves it only if the test passes. A session
    * write like any other (CSRF and Origin). The answer never contains the key.
    */
   async byokSave(input: { requestId: unknown; provider: unknown; key: unknown; session: PlayerSessionInput }) {
@@ -517,7 +517,7 @@ export class WebPlayerAccounts {
     const purpose = input.purpose as EmailPurpose;
     this.requireSignupOpen();
     const email = normalizeEmail(input.email, 'PLAYER_EMAIL_INVALID');
-    // Part 17b: an IP that already completed its signups today is told so before a code is sent (flag SIGNUP_BONUS_ENABLED).
+    // An IP that already completed its signups today is told so before a code is sent (flag SIGNUP_BONUS_ENABLED).
     if (purpose === 'signup') this.requireSignupIpBudget(input.ipHash, this.now());
     let scope: Scope | null = null;
     if (purpose === 'signup') {
@@ -566,7 +566,7 @@ export class WebPlayerAccounts {
     if (created.kind !== null) this.dispatch(created.id, email, purpose, created.kind, created.code, created.expiresAt);
     return { challengeId: created.id, expiresAt: created.expiresAt, resendAfterMs: PLAYER_LIMITS.resendMs };
   }
-  /** Part 17b: signups one IP may still complete today, or Infinity while the free tier is off. */
+  /** Signups one IP may still complete today, or Infinity while the free tier is off. */
   private signupsLeftToday(ipHash: string, now: number) {
     const tier = freeTier(this.store);
     if (!tier.on || !this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_signup_ip_daily'"))
@@ -799,7 +799,7 @@ export class WebPlayerAccounts {
         !this.store.get('SELECT 1 FROM web_player_logins WHERE email_norm=?', challenge.email_norm),
         'PLAYER_EMAIL_UNAVAILABLE',
       );
-      // Part 17b (flag on): at most signupsPerIpPerDay successful signups per IP per UTC day, and the bonus at most once per
+      // With the free tier enabled, at most signupsPerIpPerDay successful signups per IP per UTC day, and the bonus at most once per
       // verified address, ever. Both are decided in the same transaction as the login row they belong to.
       const tier = freeTier(this.store);
       let bonusGranted = false;
@@ -831,7 +831,7 @@ export class WebPlayerAccounts {
       );
       if (bonusGranted)
         this.store.run('INSERT INTO web_signup_bonus(principal_id,granted_at) VALUES (?,?)', scope.principalId, now);
-      // Part 22a: every registered player has a 玩家编号 from the moment of signup.
+      // Every registered player has a 玩家编号 from the moment of signup.
       ensurePlayerNumber(this.store, now, scope.principalId);
       this.writeNickname(scope.worldId, nickname, now);
       this.identity.extendToLoginLifetime(scope.sessionId);
@@ -853,7 +853,7 @@ export class WebPlayerAccounts {
   async login(input: { email: unknown; password: unknown; origin: unknown; ipHash: string }) {
     this.origin(input.origin);
     ensure(/^[a-f0-9]{64}$/.test(input.ipHash), 'WEB_TRUSTED_IP_REQUIRED');
-    // A malformed address is the generic failure; an unknown address and a wrong password are told apart (Part 21i: the owner
+    // A malformed address is the generic failure; an unknown address and a wrong password are told apart (the owner
     // accepts that this shows whether an email is registered). The per-email and per-IP counters are charged first, so
     // probing addresses is bounded exactly as guessing passwords is.
     let email: string;

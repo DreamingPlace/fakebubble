@@ -11,7 +11,7 @@ import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { TURN_MAX_BUBBLES, TURN_MAX_PENDING, TURN_QUIET_MS, webTurnsInstalled } from './web-turn-schema.ts';
 
 /**
- * Part 36: 连发. The only writer of the turn rows. A bubble is stored the moment it is sent (an ordinary `messages` row plus a
+ * 连发. The only writer of the turn rows. A bubble is stored the moment it is sent (an ordinary `messages` row plus a
  * `web_turn_bubbles` row, idempotent per request id), so nothing is lost on reload, offline or a closed tab. The reply is a TURN:
  * one operation that answers the whole batch. It is admitted (and charged) ONCE, when the batch closes:
  *   - the player has been quiet for TURN_QUIET_MS (4 s) after the last bubble, or
@@ -37,7 +37,7 @@ export interface TurnView {
   errorCode: string | null;
 }
 const REQUEST_ID = /^[A-Za-z0-9_.-]{1,128}$/;
-// Part 66: index-driven, the same rows as status NOT IN ('published','cancelled','failed','unknown').
+// Index-driven, the same rows as status NOT IN ('published','cancelled','failed','unknown').
 const BUSY = runningStatusSql();
 /** Transient refusals: the bubbles stay pending and the close is tried again. */
 const TRANSIENT = new Set(['QUEUE_FULL', 'WEB_USER_QUEUE_FULL', 'WEB_DAILY_LIMIT_REACHED']);

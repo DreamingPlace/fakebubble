@@ -29,7 +29,7 @@ import { minimalViewSize } from './cast-compile.ts';
 import { upgradeCastDoc } from './cast-upgrade.ts';
 
 /**
- * Validation of the cast document (Part 24a). Two layers:
+ * Validation of the cast document. Two layers:
  *  - normalizeCastDoc: the SHAPE. Strict (unknown keys, wrong types, over-long text, too many entries are refused), assigns the
  *    stable ids and returns the document in one canonical key order. Throws CAST_INVALID with the path of the first problem.
  *  - validateCastDoc: the MEANING (references, duplicates, the rating grid, the publish rules). Returns every error and warning,
@@ -421,7 +421,7 @@ export function normalizeCastDoc(rawInput: unknown, ids: IdSource): CastDoc {
     groups: entries(root.groups, 'doc.groups', L.groups, group),
     stories: entries(root.stories, 'doc.stories', L.stories, story),
     memes: entries(root.memes, 'doc.memes', L.memes, meme),
-    // Part 59: absent when empty, so a document without notes keeps exactly the bytes (and digest) it always had.
+    // Absent when empty, so a document without notes keeps exactly the bytes (and digest) it always had.
     ...(pairNotes.length ? { pairNotes } : {}),
   };
   if (castDocTooLarge(canonicalCastJson(doc))) fail('doc');
@@ -522,7 +522,7 @@ export function validateCastDoc(
   }
 
   // the same text twice in one list (one character's aliases, one direction's addresses): the later item is the error
-  // Part 24l: for aliases "the same" is the same text AND the same kind (one name may be a 别名 and a 黑称); addresses have no kind.
+  // For aliases "the same" is the same text AND the same kind (one name may be a 别名 and a 黑称); addresses have no kind.
   const duplicates = (items: readonly (CastText & { kind?: string })[], path: string) => {
     const texts = new Set<string>();
     items.forEach((item, index) => {
@@ -543,7 +543,7 @@ export function validateCastDoc(
     pairs.add(`${d.from}\n${d.to}`);
     duplicates(d.addresses, `${path}.addresses`);
   }
-  // Part 59: pair notes: both ends known, never the same, one per unordered pair
+  // Pair notes: both ends known, never the same, one per unordered pair
   const noted = new Set<string>();
   for (const n of doc.pairNotes ?? []) {
     const path = `pairNotes[${n.id}]`;

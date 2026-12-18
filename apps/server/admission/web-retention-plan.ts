@@ -1,5 +1,5 @@
 /**
- * Part 66b. The retention plan: what happens to every table of the business schema that names a player, a world, an account, a
+ * The retention plan: what happens to every table of the business schema that names a player, a world, an account, a
  * conversation, a reply (operation), a co-creation submission, an invite grant, an email or a keyed IP hash, when that player is
  * purged (an expired guest, an inactive account, 删除我的账号). One entry per table, each with its reason.
  *
@@ -76,24 +76,24 @@ export const RETENTION_PLAN: Readonly<Record<string, { fate: RetentionFate; why:
   web_local_text_outputs: purged('local text output, by operation'),
   web_local_audio_outputs: purged('local audio output, by operation'),
   web_embed_attempts: purged('embedding ledger rows of the world (unsent holds released first)'),
-  // ---- Part 36: bubbles, turns and ratings ----
+  // ---- Bubbles, turns and ratings ----
   web_turn_bubbles: purged('one row per bubble (and its turn operation), by world: purgeTurnsWorld'),
   web_chat_resets: purged('which story beat was told when, by world: purgeChatResetsWorld'),
   web_feedback: purged('👍 / 👎 on a reply, by world: purgeFeedbackWorld'),
   web_feedback_requests: purged("the rating requests of the world's principals: purgeFeedbackWorld"),
-  // ---- Part 42 / 45: broadcasts received and share links ----
+  // ---- Broadcasts received and share links ----
   web_broadcast_messages: purged('broadcast messages delivered into the world: purgeBroadcastWorld'),
   web_broadcast_recipients: purged('the recipient row of the principal: purgeBroadcastWorld'),
   web_shares: purged("share links of the world's messages: purgeShareWorld"),
   web_share_requests: purged('the share requests of the principal: purgeShareWorld'),
-  // ---- Part 63: BYOK. The sealed API key is HARD-deleted (DELETE, not a flag) with the world ----
+  // ---- BYOK. The sealed API key is HARD-deleted (DELETE, not a flag) with the world ----
   web_byok_keys: purged("the player's API keys (sealed), DELETE by world: purgeByokWorld"),
   web_byok_selection: purged('the selected key/model of the principal: purgeByokWorld'),
   web_byok_requests: purged('the key save/select requests of the principal: purgeByokWorld'),
   web_byok_voice_days: purged('daily BYOK voice counts of the principal: purgeByokWorld'),
   web_model_refusals: purged("the models a provider rejected on the principal's keys: purgeByokWorld"),
   web_byok_operations: purged('the key/model frozen for each BYOK reply, by world: purgeByokWorld'),
-  // ---- co-creation (Part 39 / 59 / 65): the player's ideas ----
+  // ---- co-creation: the player's ideas ----
   web_cocreation_submissions: purged('the ideas of the principal: purgeCocreation'),
   web_cocreation_answers: purged('the answers of those ideas: purgeCocreation'),
   web_cocreation_answer_wordings: purged('the wording shown with each answer: purgeCocreation'),

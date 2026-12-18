@@ -90,10 +90,10 @@ export function validatedTemplate(value: unknown): CharacterTemplate {
       'speechStyle',
       'dialogueStyle',
       'dialogueExamples',
-      // Part 37b: two more fields of the 说话档案 核心卡 (说话习惯 = speechStyle and 回复长短 = dialogueStyle already exist).
+      // Two more fields of the 说话档案 核心卡 (说话习惯 = speechStyle and 回复长短 = dialogueStyle already exist).
       'humorStyle',
       'neverSay',
-      // Part 37c-1: the character's own use of the internet-meme dictionary (default level, single-entry levels).
+      // The character's own use of the internet-meme dictionary (default level, single-entry levels).
       'memeLevel',
       'memeOverrides',
       'appearanceNotes',
@@ -107,13 +107,13 @@ export function validatedTemplate(value: unknown): CharacterTemplate {
       'pets',
       'fears',
       'boundaries',
-      // Part 24j: 性别 / 身高 / 学校-年级 / … written by the profile import; read by the model as facts (see draft-system-body.md).
+      // 性别 / 身高 / 学校-年级 / … written by the profile import; read by the model as facts (see draft-system-body.md).
       'profileFacts',
       'audienceReception',
       'fictionalLocations',
       'fictionalPeople',
       'canonEvents',
-      // Part 47: 一天的安排 (six optional texts). It reaches the writer only as part of the settings, like every other key.
+      // 一天的安排 (six optional texts). It reaches the writer only as part of the settings, like every other key.
       'dailyLife',
     ]);
     jsonValue(value.authorCanon.settings);

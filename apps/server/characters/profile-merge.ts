@@ -1,5 +1,5 @@
 /**
- * Part 24j: what one read template does to one character's profile (the workbench draft). PURE: a base profile (or none, for a new
+ * What one read template does to one character's profile (the workbench draft). PURE: a base profile (or none, for a new
  * character) and the read values in; the next profile, the field-by-field changes (old → new) and located problems out.
  *
  * Rules that hold everywhere here:
@@ -133,7 +133,7 @@ export function mergeProfile(
   else if (read.seed === false) set('成长中', t.seed === true ? '是' : '否', '否', () => delete t.seed);
 
   // ---- 欢迎内容 ----
-  // Part 24k-2: every line imports, with even weights. A line whose text is already in the list keeps its id (so its clip slot
+  // Every line imports, with even weights. A line whose text is already in the list keeps its id (so its clip slot
   // and a player's stored line stay valid); a new one gets an id derived from its text.
   if (read.welcome.length) {
     const before = p.welcomes,
@@ -144,7 +144,7 @@ export function mergeProfile(
       let id = known?.id ?? legacyWelcomeId(text);
       if (taken.has(id)) id = `${id}-${index + 1}`;
       taken.add(id);
-      // Part 37a-2: a line that stays keeps its 情境 note (a profile file has no place for one).
+      // A line that stays keeps its 情境 note (a profile file has no place for one).
       return { id, text, weight: weights[index]!, ...(known?.context ? { context: known.context } : {}) };
     });
     set(

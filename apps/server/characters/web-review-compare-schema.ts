@@ -2,7 +2,7 @@ import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 26b: storage of the 审核对比 (no numbered migration: installed idempotently, digest-checked, like the preview queue).
+ * Storage of the 审核对比 (no numbered migration: installed idempotently, digest-checked, like the preview queue).
  * Synthetic cases only: no player id, no content of a player. A run is queued case by case; a case holds up to three provider
  * attempts (one draft, then a V4 Pro review and a V4.1 Flash review of that SAME draft), each with its own budget reservation.
  */

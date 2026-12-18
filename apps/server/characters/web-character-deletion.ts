@@ -158,16 +158,16 @@ export class WebCharacterDeletion {
         );
       this.store.run('DELETE FROM web_character_catalog WHERE character_id=?', id);
       this.store.run('DELETE FROM web_character_drafts WHERE character_id=?', id);
-      // Part 24j: the 角色代码 (and the avatar / voice id / checklist recorded against it) go with the character, so the code is free again.
+      // The 角色代码 (and the avatar / voice id / checklist recorded against it) go with the character, so the code is free again.
       clearProfileMeta(this.store, id);
       clearCharacterOrder(this.store, id);
       // Players' co-creation ideas for this character go at once, including those of players who never opened a chat.
       purgeCocreation(this.store, { characterId: id });
       // The character's admin-only preview runs, time marks and rejected model output go at once as well.
       purgePreviewWorkbench(this.store, id, this.now());
-      // Part 24k-2: the welcome line every player was given for this character goes at once, players who never opened a chat included.
+      // The welcome line every player was given for this character goes at once, players who never opened a chat included.
       purgeWelcomeChoices(this.store, { characterId: id });
-      // Part 31: the character's picture goes with it (R2 objects are erased by the alarm sweep).
+      // The character's picture goes with it (R2 objects are erased by the alarm sweep).
       purgeAvatars(this.store, id);
       this.store.run(
         'INSERT INTO web_admin_audit(actor_id,action,target_id,created_at) VALUES (?,?,?,?)',
@@ -207,7 +207,7 @@ export class WebCharacterDeletion {
   }
   async sweep(limit = 8) {
     ensure(Number.isSafeInteger(limit) && limit > 0 && limit <= 16, 'INVALID_DELETE_BATCH');
-    // Part 31: the R2 objects of a conversation the owner deleted (a failure is retried by the next sweep).
+    // The R2 objects of a conversation the owner deleted (a failure is retried by the next sweep).
     await eraseDeletedConversationAudio(this.store, this.clock).catch(() => 0);
     await new WebAvatars(this.store, this.clock).sweep().catch(() => 0);
     const jobs = this.store.all<Deletion>(
@@ -404,14 +404,14 @@ export class WebCharacterDeletion {
           a.phase,
           a.ordinal,
         );
-      // Part 42: the broadcast messages of this conversation (and the character's own voice clips and takes) go with its messages.
+      // The broadcast messages of this conversation (and the character's own voice clips and takes) go with its messages.
       purgeBroadcastConversation(this.store, s.world_id, s.conversation_id);
       purgeBroadcastCharacter(this.store, s.character_id);
-      // Part 45: the share links of this conversation and of the character.
+      // The share links of this conversation and of the character.
       purgeShareConversation(this.store, s.world_id, s.conversation_id);
       purgeByokOperations(this.store, s.world_id, s.conversation_id);
       purgeShareCharacter(this.store, s.character_id);
-      // Part 36: the bubbles' turn rows and the ratings of this conversation and of the character.
+      // The bubbles' turn rows and the ratings of this conversation and of the character.
       purgeTurnsConversation(this.store, s.world_id, s.conversation_id);
       purgeTurnsCharacter(this.store, s.character_id);
       purgeFeedbackConversation(this.store, s.world_id, s.conversation_id);

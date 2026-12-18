@@ -25,7 +25,7 @@ import { webCharacterDeleted } from './web-character-deleted.ts';
 import { footerRequired } from './web-clip-manifest.ts';
 
 /**
- * 版本历史 and 恢复此版本 (Part 24f). Every published version is already an immutable row (web_character_versions: the exact
+ * 版本历史 and 恢复此版本. Every published version is already an immutable row (web_character_versions: the exact
  * profile_json); who published it and how is in web_admin_audit and web_character_restores. A restore never edits any of it: it
  * publishes the old profile as the NEXT version and makes that version's approved voice bundle current again.
  */
@@ -34,7 +34,7 @@ const has = (store: BusinessStore, name: string) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
 /** The stored profile exactly as written (an old one still has `welcome`); hashes are checked against this. */
 const parseRaw = (row: VersionRecord) => JSON.parse(row.profile_json) as StoredWebCharacterProfile;
-/** The profile as the rest of the system reads it: upgraded in memory (Part 24k-2), nothing stored is rewritten. */
+/** The profile as the rest of the system reads it: upgraded in memory, nothing stored is rewritten. */
 const parse = (row: VersionRecord) => upgradedProfile(parseRaw(row));
 
 /**
@@ -95,7 +95,7 @@ export function restorePlan(
   }
   const voice = profile.template.voice;
   if (!voice) return bad('VOICE_BINDING_MISSING');
-  // Part 24k-2: a version's whole bundle. One line: the single welcome clip with that text. Several: every line's clip
+  // A version's whole bundle. One line: the single welcome clip with that text. Several: every line's clip
   // (its id and exact text) in the SAME voice bundle.
   const lines = profile.presentation.welcomes;
   const clipsByBundle = new Map<string, Clip[]>();
@@ -167,7 +167,7 @@ export function restorePlan(
         id,
         w.voice_version,
       );
-      // The footer is part of a bundle only while the free tier is off (Part 29 D).
+      // The footer is part of a bundle only while the free tier is off.
       if (
         (footerRequired(store) && !footer) ||
         !w.clips.every((clip) => clipIntact(clip, deep)) ||
@@ -337,7 +337,7 @@ export function restoreWebCharacter(
       return dto(prior);
     }
     const live = publishedWebCharacters(store).find((c) => c.characterId === id);
-    // Part 24l: an offline character is restored only after 重新上线.
+    // An offline character is restored only after 重新上线.
     ensure(live || !store.get('SELECT 1 FROM character_templates WHERE id=?', id), 'CHARACTER_OFFLINE');
     ensure(live, 'NOT_FOUND');
     // The dialog named v(live)+1; if the live version moved meanwhile, nothing is published under a number nobody agreed to.

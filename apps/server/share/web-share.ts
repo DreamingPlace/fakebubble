@@ -10,10 +10,10 @@ import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { SHARE_TTL_MS, webShareInstalled } from './web-share-schema.ts';
 
 /**
- * Part 45: a character's voice message as a link anyone can open for one day.
+ * A character's voice message as a link anyone can open for one day.
  *
  * What may be shared: a character's own voice message in the CALLER'S OWN conversation: a reply's narrative voice (origin
- * 'narrative' with its audio) and a broadcast voice message (Part 42). Not shareable, and each answers NOT_FOUND exactly like a
+ * 'narrative' with its audio) and a broadcast voice message. Not shareable, and each answers NOT_FOUND exactly like a
  * message that is not the caller's: the player's own messages, text-only messages (a reply delivered as text), the trial footer voice
  * (a system notice, not the character's words) and the welcome clip (a catalog clip shown on the card, not a message of the
  * conversation: it has no message row, and it is already public).

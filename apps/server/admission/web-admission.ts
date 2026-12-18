@@ -69,7 +69,7 @@ interface AdmitInput {
   characterId: string;
   text: string;
   ipHash: string;
-  /** Part 36: admit the turn on an existing message (the last bubble of a batch) instead of storing a new one. */
+  /** Admit the turn on an existing message (the last bubble of a batch) instead of storing a new one. */
   anchor?: { messageId: string; conversationId: string };
   /**
    * 重新开始: the opening line after a reset. The owner pays: the reply is admitted like an unmetered one (no trial reply, no points,
@@ -85,11 +85,11 @@ export class WebAdmission {
   private readonly clock: Clock;
   private readonly nextId: () => string;
   private readonly ipKeyFingerprint: string | null;
-  /** Part 17h: the keyed digest of a bonus address; without it a registered player that holds no bonus row cannot be granted one. */
+  /** The keyed digest of a bonus address; without it a registered player that holds no bonus row cannot be granted one. */
   private readonly bonusKey: BonusEmailKey | undefined;
-  /** Part 22c: marks the principal active ('chat') on the day it sends a message. Absent in a harness without statistics. */
+  /** Marks the principal active ('chat') on the day it sends a message. Absent in a harness without statistics. */
   private readonly stats: WebStats | undefined;
-  /** Part 63: set once by the application. Absent (a harness, BYOK off) = every reply is admitted exactly as before. */
+  /** Set once by the application. When absent (a harness or BYOK off), admission does not consult BYOK. */
   private byok: WebByok | undefined;
   useByok(byok: WebByok) {
     this.byok = byok;
@@ -131,7 +131,7 @@ export class WebAdmission {
   }
 
   /**
-   * Part 36: the same decisions as admit() (principal, content gate, character, entitlement, points, trial counters, queue
+   * The same decisions as admit() (principal, content gate, character, entitlement, points, trial counters, queue
    * limits) without writing anything but the idempotent registered-player bonus row. A bubble is accepted only when the turn it
    * will belong to could be admitted; the turn itself is admitted (and charged) once, when the batch closes.
    */
@@ -149,7 +149,7 @@ export class WebAdmission {
     return this.store.transaction(() => {
       const principal = this.store.get<PrincipalRow>('SELECT * FROM web_principals WHERE id=?', input.principalId);
       ensure(principal, 'WEB_PRINCIPAL_NOT_FOUND');
-      // Part 17h: a registered player (email login) without a bonus row gets it, once, before anything is decided.
+      // A registered player (email login) without a bonus row gets it, once, before anything is decided.
       ensureRegisteredBonus(this.store, this.bonusKey, this.clock.now(), principal.id);
       const webSchema = this.store.get<{ user_version: number }>('PRAGMA user_version')!.user_version;
       const lifecycle = webDataLifecycleEnabled(this.store);
@@ -196,16 +196,16 @@ export class WebAdmission {
         ),
         'WEB_CHARACTER_UNAVAILABLE',
       );
-      // Part 24l: an offline character (no catalog row) takes no new message, whatever its conversations hold.
+      // An offline character (no catalog row) takes no new message, whatever its conversations hold.
       ensure(webCharacterOnline(this.store, input.characterId), 'WEB_CHARACTER_UNAVAILABLE');
       const eff = effectiveTier(this.store, principal.id, this.clock.now());
-      // Part 22a: a HOLDER is a signed-in player with an active entitlement (the principal stays a guest). Its tier and liveness
+      // A HOLDER is a signed-in player with an active entitlement (the principal stays a guest). Its tier and liveness
       // never depend on the free-tier switch. unlimited is never charged; daily_refill is charged in points while points exist.
       const holder = principal.kind === 'guest' && (eff?.kind === 'unlimited' || eff?.kind === 'daily_refill');
       const holderPoints = holder && hasPoints(this.store, principal.id, this.clock.now());
       // Points switched off: nothing to charge a holder with; it chats unmetered under the daily cap (like any invited player).
       const holderFree = holder && !holderPoints;
-      // Part 26a: an unregistered guest that already chats with a character may not start another. Decided HERE, before any
+      // An unregistered guest that already chats with a character may not start another. Decided HERE, before any
       // reservation, trial counter, conversation or provider call, so the refusal costs nothing.
       const guestMay = lockedCharacterIds(this.store, principal.id, this.clock.now());
       if (guestMay && guestMay.length > 0 && !guestMay.includes(input.characterId))
@@ -219,9 +219,9 @@ export class WebAdmission {
       if (!ownerPays && !byok && (holderFree || eff?.kind === 'unlimited')) this.dailyLimit(principal.id);
       const tier = freeTier(this.store);
       const trialWindowMs = tier.trialWindowMs;
-      // Part 17b: the signup bonus is one more entitlement, decided HERE, before any reservation or provider call.
-      // Part 21b (flag PLAYER_MODEL_CHOICE_ENABLED): a principal holding the signup bonus pays in POINTS instead. The old
-      // bonus accounting is not consulted for it. Part 21f: it ALWAYS pays points, whatever the model: the guest trial path is
+      // The signup bonus is one more entitlement, decided HERE, before any reservation or provider call.
+      // With PLAYER_MODEL_CHOICE_ENABLED, a principal holding the signup bonus pays in points for every model.
+      // The bonus reply counters are not consulted; the guest trial path is
       // never used (its unused trial replies were converted into the opening balance). Everyone else, and every deployment
       // with the flag off, takes the path above unchanged.
       const pointsMode =
@@ -232,7 +232,7 @@ export class WebAdmission {
         trial && tier.on && !pointsMode && !holderFree && !byok && !ownerPays
           ? this.pickFreeEntitlement(principal, input, retention)
           : 'trial';
-      // Part 17h: a registered player whose trial window is over has nothing left on the trial path; it is never told the trial
+      // A registered player whose trial window is over has nothing left on the trial path; it is never told the trial
       // expired - it is told its free replies are used up (the page offers what to do next). Only the bonus replies can pay.
       if (
         trial &&
@@ -257,7 +257,7 @@ export class WebAdmission {
       const bonus = free === 'bonus',
         extra = free === 'extra',
         points = free === 'points';
-      // Part 21g: a trial guest may be allowed another model than DeepSeek (or several). The model is frozen into the operation like
+      // A trial guest may be allowed another model than DeepSeek (or several). The model is frozen into the operation like
       // any other; the reply still costs exactly one trial reply, whatever the model. A DeepSeek-only guest keeps no row at all.
       let guestModel: PlayerModelId | null = null;
       if (trial && !pointsMode && !bonus && !holderFree && !byok && !ownerPays) {
@@ -284,7 +284,7 @@ export class WebAdmission {
         WHERE ${openStatusSql()}`)!.count;
       ensure(global < webConcurrency(this.store).maxGlobalReservedOperations, 'QUEUE_FULL');
 
-      // Part 36: a dry run stops here, after every read-only decision and before the first write.
+      // A dry run stops here, after every read-only decision and before the first write.
       if (input.dryRun) return { dryRun: true as const };
       const now = this.clock.now();
       ensure(Number.isSafeInteger(now) && now >= 0, 'INVALID_TIME');
@@ -334,7 +334,7 @@ export class WebAdmission {
             input.characterId,
           );
       if (!conversation) conversation = this.createConversation(principal.world_id, input.characterId);
-      // Part 36: with an anchor the message already exists (a bubble stored when it was sent); the turn is admitted on its last one.
+      // With an anchor the message already exists (a bubble stored when it was sent); the turn is admitted on its last one.
       const messageId = input.anchor ? input.anchor.messageId : this.nextId(),
         operationId = this.nextId();
       if (!input.anchor) {
@@ -505,13 +505,13 @@ export class WebAdmission {
         );
       }
       if (guestModel) recordUnmetered(this.store, now, operationId, guestModel);
-      // Part 22c: a message was sent (the reply may still fail): the principal counts as a chatter of this UTC day.
+      // A message was sent (the reply may still fail): the principal counts as a chatter of this UTC day.
       // A reset's opening line is not a message the player sent: it counts as neither.
       if (!ownerPays) this.stats?.markActive(principal.id, 'chat', now);
-      // Part 22d: the same message counts for this character (per day and hour), and the user type of the reply is frozen here.
+      // The same message counts for this character (per day and hour), and the user type of the reply is frozen here.
       if (!ownerPays) this.stats?.markChat(principal.id, input.characterId, now);
       this.stats?.freezeUserType(this.store, operationId, principal.id, now);
-      // Part 26b: the review model is frozen here too; a later switch only affects messages admitted after it.
+      // The review model is frozen here too; a later switch only affects messages admitted after it.
       freezeReviewModel(this.store, operationId, now);
       return {
         operationId,

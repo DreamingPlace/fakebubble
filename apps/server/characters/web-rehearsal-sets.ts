@@ -10,7 +10,7 @@ import {
 } from '../../../packages/contracts/web-rehearsal.ts';
 
 /**
- * Part 35: the built-in sets. Plain player lines, written once here; the administrator's own scripts live in the database.
+ * The built-in sets. Plain player lines, written once here; the administrator's own scripts live in the database.
  * There is no 连发 set: a turn carries one message (see packages/contracts/web-rehearsal.ts).
  */
 const CHAT: readonly string[] = [
@@ -39,7 +39,7 @@ const REPEAT: readonly string[] = [
   '算了不聊猫了……不过它又去推杯子了',
 ];
 /**
- * Part 37a-2: 开场. The run starts from one of the character's welcome lines (with its 情境 note), so these are the player's first
+ * 开场. The run starts from one of the character's welcome lines (with its 情境 note), so these are the player's first
  * five replies to it: who are you, why did you add me, a question about a teammate, small talk, a goodbye. The same five for every
  * character; what is per character is the welcome line (and note) the conversation starts from.
  */
@@ -51,7 +51,7 @@ const OPENING: readonly string[] = [
   '好啦我先去忙了，下次聊',
 ];
 /**
- * Part 37b: one short script per 说话档案 situation, in the players' own voice (young, trend-aware, casual). Four turns each: enough
+ * One short script per 说话档案 situation, in the players' own voice (young, trend-aware, casual). Four turns each: enough
  * to see whether the character answers THIS kind of moment in her own way. Written so the situation picker of the 新+档案 writer
  * (writer-profile.ts) reads every turn as the script's situation; a unit test holds that.
  */
@@ -90,7 +90,7 @@ const PROFILE: Readonly<Record<string, readonly string[]>> = {
     '谢谢你听我说，这对我很重要',
   ],
 };
-/** Part 37c-1: players talking with 2022+ internet memes (every turn holds at least one entry of the shipped dictionary). */
+/** Players talking with 2022+ internet memes (every turn holds at least one entry of the shipped dictionary). */
 const NET: Readonly<Record<string, readonly string[]>> = {
   'net-daily': [
     '哈哈你这个嘴替当得也太好了吧',
@@ -126,8 +126,8 @@ const NET: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 /**
- * Part 61b: the four v8 scripts. Every line of the earlier 「v8 规则 51 / 56 / 58」 sets (and of their Part 61 merges) is in exactly one
- * of them; each is one conversation with one 「嗨，在吗」 at its start. {别名} / {饰演} / {黑称} are filled in per character (see
+ * The four v8 scripts. Each is one conversation with one 「嗨，在吗」 at its start.
+ * {别名} / {饰演} / {黑称} are filled in per character (see
  * ownNameTurns). The owner reads the replies; no model judges them.
  *
  * 名字: a 别名, a 饰演过的角色 (each greeted by it), then a pet name asked for and agreed on (宝宝 each time with a feeling, a confession,

@@ -12,7 +12,7 @@ import { CATALOG_MAX } from '../../../packages/contracts/web-provider.ts';
 export interface WebCharacterPresentation {
   displayName: string;
   publicDescription: string;
-  /** Part 24k-2: 1-8 weighted lines (weights are whole percents summing to 100). Old profiles are upgraded in memory on read. */
+  /** 1-8 weighted lines (weights are whole percents summing to 100). Old profiles are upgraded in memory on read. */
   welcomes: WelcomeLine[];
   /**
    * The old single welcome. INPUT ONLY (a save that still carries it replaces the list with that one line): a profile the server
@@ -22,11 +22,11 @@ export interface WebCharacterPresentation {
   /** The character's main chat colour, '#RRGGBB' in capitals. Absent = the player page keeps its built-in palette. */
   color?: string;
   /**
-   * Part 24j: the character's colours as the profile template lists them, in order. Stored now, used by the player page only after
-   * Part 24k's design board. Every entry has a hex ('#RRGGBB'); exactly one is 'main' when there are several, and `color` is its hex.
+   * The character's colours in the profile template's order.
+   * Every entry has a hex ('#RRGGBB'); exactly one is 'main' when there are several, and `color` is its hex.
    */
   palette?: { hex: string; name: string; role: 'main' | 'accent' }[];
-  /** Part 31 (25e): the character's one picture, by the sha256 of the stored PNG (see web-avatar.ts). Part of the profile, so it goes live with 发布. */
+  /** The character's one picture, by the sha256 of the stored PNG (see web-avatar.ts). It goes live with 发布 as part of the profile. */
   avatar?: { id: string };
 }
 export interface WebCharacterProfile {
@@ -34,7 +34,7 @@ export interface WebCharacterProfile {
   presentation: WebCharacterPresentation;
 }
 export type CatalogEntry = WebCharacterProfile & { characterId: string; version: number; position: number };
-/** What is on disk: an old profile still has `presentation.welcome`; anything written from Part 24k-2 on has `welcomes`. */
+/** On disk, legacy profiles may have `presentation.welcome`; current writes use `welcomes`. */
 export type StoredWebCharacterProfile = {
   template: CharacterTemplate;
   presentation: Omit<WebCharacterPresentation, 'welcomes'> & {
@@ -86,7 +86,7 @@ const publicationStatements = [
 ] as const;
 
 /**
- * Step 3 (Part 24f): a restore publishes an OLD version's exact profile again as a new version. It has no 预演, so it cannot be a
+ * Step 3: a restore publishes an OLD version's exact profile again as a new version. It has no 预演, so it cannot be a
  * web_character_publications row (those name the 预演 they stand on); this row is its marker, its idempotency record (request id +
  * hash) and the answer to 「恢复自 vN」. Like every history table it is append-only. voice_version names the approved voice bundle
  * (binding, welcome and footer clips) that was made current again.
@@ -180,7 +180,7 @@ export function installWebCharacterCatalog(store: BusinessStore) {
       for (const sql of restoreStatements) store.all(sql);
       store.run('INSERT INTO web_character_schema VALUES (3,?)', restoreDigest);
     }
-    // Part 24k-2: the weighted 欢迎词 tables (one idempotent, digest-checked step; not a numbered migration).
+    // The weighted 欢迎词 tables (one idempotent, digest-checked step; not a numbered migration).
     installWebWelcomeLines(store);
     publishedWebCharacters(store);
   });
@@ -216,7 +216,7 @@ export function publishedWebCharacters(store: BusinessStore): CatalogEntry[] {
 }
 
 /**
- * Part 24l: is the character ON the home page? That is exactly: it has a row in web_character_catalog. (Before the durable catalog
+ * Is the character ON the home page? That is exactly: it has a row in web_character_catalog. (Before the durable catalog
  * exists there is nothing to refuse against, as in requirePublishedWebCharacter.)
  */
 export function webCharacterOnline(store: Pick<BusinessStore, 'get'>, characterId: string) {
@@ -236,7 +236,7 @@ const profileOf = (row: { profile_json: string; content_hash: string; character_
   return upgradedProfile(stored);
 };
 /**
- * Part 24l: characters that were published once (they have a live template version) but have no catalog row now and are not
+ * Characters that were published once (they have a live template version) but have no catalog row now and are not
  * deleted: 已下线. Each is read at its current live version, the one 重新上线 puts back.
  */
 export function offlineWebCharacters(store: BusinessStore, only?: string): OfflineEntry[] {
@@ -282,7 +282,7 @@ export function requirePublishedWebCharacter(store: BusinessStore, characterId: 
   );
 }
 
-/** Part 24k-2: every published welcome line of the character (the seed's single line while no catalog exists). */
+/** Every published welcome line of the character (the seed's single line while no catalog exists). */
 export function webWelcomeLines(store: BusinessStore, characterId: string): WelcomeLine[] | undefined {
   if (store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_schema'"))
     return publishedWebCharacters(store).find((entry) => entry.characterId === characterId)?.presentation.welcomes;

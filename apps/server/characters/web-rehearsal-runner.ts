@@ -39,7 +39,7 @@ import {
 import type { WebPreviewBudget } from './web-character-preview-runner.ts';
 
 /**
- * Part 35: what the judge calls need from a provider: one plain completion on a house reviewer model, with a send gate. The
+ * What the judge calls need from a provider: one plain completion on a house reviewer model, with a send gate. The
  * generation Worker is the only caller of a provider; it runs only the pinned judge prompts (web-rehearsal-prompts.ts).
  */
 export interface RehearsalJudgeModel {
@@ -53,7 +53,7 @@ type Generator = Pick<
   DeepSeekTextGenerator,
   'textProtocol' | 'policyHash' | 'generateAcceptedStages' | 'generateAcceptedReviewFromKnownDraft'
 > &
-  // Part 37a: the v8 writer's policy hash (a generator without it cannot run a 新 column: it is refused before anything is sent).
+  // The v8 writer's policy hash (a generator without it cannot run a 新 column: it is refused before anything is sent).
   Partial<Pick<DeepSeekTextGenerator, 'writerPolicyHash' | 'writerProfilePolicyHash' | 'writerMemesPolicyHash'>>;
 type Phase = 'draft' | 'review' | 'judge';
 interface Call {
@@ -109,7 +109,7 @@ export interface RehearsalClaim {
 }
 const natural = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n) >= 0;
 const TERMINAL = ['done', 'failed', 'unconfirmed', 'skipped'];
-/** Part 40: calls of one run in flight at once (one per column). */
+/** Calls of one run in flight at once (one per column). */
 const REHEARSAL_PARALLEL = 3;
 /**
  * The refusals that go away by waiting: nothing is sent, nothing is held, and the same call is tried again later. Everything else
@@ -119,12 +119,12 @@ const REHEARSAL_PARALLEL = 3;
 const TEMPORARY_REFUSALS: ReadonlySet<string> = new Set(['WEB_DISPATCH_CAPACITY']);
 
 /**
- * Part 35: runs a 多轮预演 one unit at a time inside the preview queue's single text slot. The guarantees are the preview's:
+ * Runs a 多轮预演 one unit at a time inside the preview queue's single text slot. The guarantees are the preview's:
  * the price must be in force, the local hold and the capacity ticket are taken BEFORE every provider call, an UNKNOWN call is never
  * sent again and keeps both its hold and its ticket (the unit is 未确认 and the other models go on), a known bill is settled once.
  *
  * Replies come from the same two stages as a chat reply (the draft model of the column, then the house reviewer), through the
- * Part 21b route table with ONE model per stage: a column is never silently written by another model.
+ * Routing table with one model per stage: a column is never silently written by another model.
  */
 export class WebRehearsalRunner {
   private readonly store: BusinessStore;
@@ -272,7 +272,7 @@ export class WebRehearsalRunner {
       return { go: 'run' };
     }
     if (row.item_key === REHEARSAL_STYLE_ITEM) {
-      // Part 37a-3: the style judge of a column reads every reply of that column, so it waits for all of them.
+      // The style judge of a column reads every reply of that column, so it waits for all of them.
       let replies = 0;
       for (const turn of turns.filter((t) => t.text !== null)) {
         const unit = this.store.get<Unit>(
@@ -327,7 +327,7 @@ export class WebRehearsalRunner {
             u.seq,
           );
       }
-      // Part 40: the columns of a run go in parallel, at most REHEARSAL_PARALLEL in flight and never more than the text slots
+      // The columns of a run go in parallel, at most REHEARSAL_PARALLEL in flight and never more than the text slots
       // the live chat leaves (every console call counts against them). A preview of the administrator does not wait for these:
       // its own gate ignores them.
       if (
@@ -403,7 +403,7 @@ export class WebRehearsalRunner {
       row.state === 'known' && row.charged_micros !== null && row.receipt_json !== null,
       'REHEARSAL_BILL_UNCONFIRMED',
     );
-    // Part 64: a Claude / GPT call was never in the shared ledger; it is settled by definition.
+    // A Claude / GPT call was never in the shared ledger; it is settled by definition.
     if (!isByokProvider(row.provider))
       await this.budget.settle(row.budget_id, row.fingerprint, row.charged_micros, JSON.parse(row.receipt_json));
     this.store.run(
@@ -450,7 +450,7 @@ export class WebRehearsalRunner {
           ),
           'REHEARSAL_OUTPUT_UNCONFIRMED',
         );
-      // Part 64: a Claude / GPT call runs on the owner's own test key: no price row, no capacity ticket, no money hold. The call row
+      // A Claude / GPT call runs on the owner's own test key: no price row, no capacity ticket, no money hold. The call row
       // (the unit's state machine needs one) borrows the house reviewer's price row for its foreign key and holds ONE micro-unit, which
       // is released uncharged; nothing is taken from, or settled against, any provider budget.
       const byok = isByokProvider(ref.provider);
@@ -548,7 +548,7 @@ export class WebRehearsalRunner {
   }
   /** Crossing the possible-send boundary: shared reservation first, then `sent`. A failure on either side leaves the call unknown. */
   private async dispatch(claim: RehearsalClaim, call: Call, signal: AbortSignal) {
-    // Part 64: a Claude / GPT call (the owner's test key) has nothing in the shared budget ledger to reserve.
+    // A Claude / GPT call (the owner's test key) has nothing in the shared budget ledger to reserve.
     if (!isByokProvider(call.provider))
       await this.budget.reserve(call.budget_id, 'deepseek', call.fingerprint, call.held_micros);
     this.store.transaction(() => {
@@ -567,7 +567,7 @@ export class WebRehearsalRunner {
     });
   }
   private release(call: Call, charged: number) {
-    // Part 64: no hold and no ticket were taken for a Claude / GPT call, so none is released (charged is always 0 here).
+    // No hold and no ticket were taken for a Claude / GPT call, so none is released (charged is always 0 here).
     if (isByokProvider(call.provider)) return;
     ensure(
       this.store.run(
@@ -589,7 +589,7 @@ export class WebRehearsalRunner {
     );
   }
   private price(call: Call) {
-    // Part 64: the owner's own key pays: nothing is charged against any budget.
+    // The owner's own key pays: nothing is charged against any budget.
     if (isByokProvider(call.provider)) return 0;
     return this.store.get<{ upper_micros_per_unit: number }>(
       'SELECT upper_micros_per_unit FROM web_provider_prices WHERE id=?',
@@ -623,7 +623,7 @@ export class WebRehearsalRunner {
       ensure(unit?.status === 'done' && unit.result_json, 'REHEARSAL_REPLY_MISSING');
       const earlierResult = JSON.parse(unit.result_json) as { bubbles: string[]; plan?: { aims?: string[] } | null };
       replies.push(earlierResult.bubbles);
-      // Part 58: the first purpose of each earlier reply that had a plan (rehearsalRequest keeps the last few).
+      // The first purpose of each earlier reply that had a plan (rehearsalRequest keeps the last few).
       const aim = earlierResult.plan?.aims?.[0];
       if (aim) aims.push(aim);
     }
@@ -733,7 +733,7 @@ export class WebRehearsalRunner {
   }
   private async cell(claim: RehearsalClaim, signal: AbortSignal) {
     const row = this.live(claim);
-    // Part 37a: the unit's key is a column (model + writer); `deepseek` is the 旧 column every earlier run stored.
+    // The unit's key is a column (model + writer); `deepseek` is the 旧 column every earlier run stored.
     const column = parseRehearsalColumn(row.model_key);
     ensure(column, 'REHEARSAL_REQUEST_INVALID');
     const request = this.cellRequest(row);
@@ -875,7 +875,7 @@ export class WebRehearsalRunner {
           request.writer === 'v8'
             ? null
             : reply.coveredMessageIds.includes(required) && reply.deferredMessageIds.length === 0,
-        // Part 58: the hidden plan, kept on the unit (JSON, no schema change) for the owner's lines and counts.
+        // The hidden plan, kept on the unit (JSON, no schema change) for the owner's lines and counts.
         ...(reply.plan ? { plan: reply.plan } : {}),
       });
     });
@@ -1026,7 +1026,7 @@ export class WebRehearsalRunner {
     });
   }
 
-  /** Part 37a-3: one call per column: the judge reads all of the column's replies and flags each for the three style readings. */
+  /** One call per column: the judge reads all of the column's replies and flags each for the three style readings. */
   private async style(claim: RehearsalClaim, signal: AbortSignal) {
     const row = this.live(claim);
     const turns = this.playerTurns(claim.runId).flatMap((t) => {
@@ -1078,7 +1078,7 @@ export class WebRehearsalRunner {
         const review = calls.find((c) => c.phase === 'review');
         if (review?.state === 'known' && review.outcome === 'failed')
           return this.finish(claim.runId, claim.seq, 'failed', 'REHEARSAL_REVIEW_FAILED');
-        // Part 40: only a refusal that waiting can lift (capacity full right now) goes back to the queue until the deadline.
+        // Only a refusal that waiting can lift (capacity full right now) goes back to the queue until the deadline.
         if (
           !signal.aborted &&
           error instanceof DomainError &&

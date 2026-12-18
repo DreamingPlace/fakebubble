@@ -5,7 +5,7 @@ import { publishedWebCharacters } from '../characters/web-character-catalog.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * Part 37a-2: the v8 writer's teammates. Every other character on the home page, in the console's catalog order (the same
+ * The v8 writer's teammates. Every other character on the home page, in the console's catalog order (the same
  * `position` the owner arranges), as a card: a name, the aliases others may use and the cast card's one-liner. A character the
  * published cast file does not hold has its public name and public description instead. Never a hidden setting, 演绎说明,
  * relationship or story: those still need CAST_CONTEXT_ENABLED. This is read whether or not that switch is on, once, when the

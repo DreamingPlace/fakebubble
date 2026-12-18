@@ -99,7 +99,7 @@ export function installWebCharacterMaterials(store: BusinessStore) {
 }
 
 /**
- * Part 24f, restore only. A voice binding may normally move only to a bundle that a promotion of the LIVE version names, and a
+ * Restore only. A voice binding may normally move only to a bundle that a promotion of the LIVE version names, and a
  * material can be promoted exactly once, so an old bundle can never be re-promoted. A restore makes an old, already approved
  * bundle current again, so inside its own transaction the guard is lifted, the one row is rewritten and the guard is recreated
  * from its stored text, byte for byte. DDL is transactional: if anything fails the whole restore, guard included, is rolled back.

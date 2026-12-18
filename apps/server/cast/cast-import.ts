@@ -3,7 +3,7 @@ import type { CharacterTemplate, JsonValue } from '../../../packages/contracts/i
 import { emptyCastDoc, freshCastId, normalizeCastDoc } from './cast-validation.ts';
 
 /**
- * import-legacy (Part 24a): builds a DRAFT from what the published characters already carry in `authorCanon.settings`. Pure: it
+ * import-legacy: builds a DRAFT from what the published characters already carry in `authorCanon.settings`. Pure: it
  * reads templates and returns a document; character_templates (persona, authorCanon) is never touched. Whatever has no place in
  * the cast document goes into that character's `unmapped` note, so nothing is lost (the original also stays in authorCanon).
  *

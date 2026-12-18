@@ -3,7 +3,7 @@ import { DetailedError, DomainError } from '../../../packages/domain/errors.ts';
 import type { ProviderObservation, ProviderUsage } from '../../../packages/contracts/provider-calls.ts';
 
 /**
- * Wire formats of the text providers (Part 21b). All three speak Chat Completions with one forced function call, so the
+ * Wire formats of the text providers. All three speak Chat Completions with one forced function call, so the
  * adapter shape is one: the PROMPT TEXT (messages) and the output tool are identical for every provider and only the
  * envelope below differs. Nothing here may change a prompt or a policy hash; the strict server-side validation of the
  * returned payload stays the source of truth, whatever a provider claims to enforce.
@@ -19,7 +19,7 @@ export const TEXT_ENDPOINTS: Readonly<Record<TextProviderId, string>> = Object.f
   deepseek: 'https://api.deepseek.com/beta/chat/completions',
   xai: 'https://api.x.ai/v1/chat/completions',
   gemini: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
-  // Part 64 (BYOK-only): their own wire formats, built by byok-text.ts; listed here so every provider has an endpoint.
+  // Their BYOK-only wire formats, built by byok-text.ts; listed here so every provider has an endpoint.
   anthropic: BYOK_ENDPOINTS.anthropic,
   openai: BYOK_ENDPOINTS.openai,
 });
@@ -144,7 +144,7 @@ export function chatBody(provider: 'xai' | 'gemini', input: WireInput): string {
 }
 
 /**
- * Part 37a (v8 writer): the plain-text draft for xAI or Gemini. No tool, no tool choice, no schema; the sampling temperature is the
+ * The plain-text v8 draft for xAI or Gemini. No tool, no tool choice, no schema; the sampling temperature is the
  * one the v8 protocol pins (the same for every provider). Reasoning stays at the low setting of the tool calls.
  */
 export function chatPlainBody(
@@ -241,7 +241,7 @@ const PREFIX: Record<TextProviderId, string> = {
   anthropic: 'ANTHROPIC',
   openai: 'OPENAI',
 };
-/** Part 64: the documented "out of credit" answers of the BYOK providers (OpenAI: 429 insufficient_quota; Anthropic: 400 credit balance too low). */
+/** The documented "out of credit" answers of the BYOK providers (OpenAI: 429 insufficient_quota; Anthropic: 400 credit balance too low). */
 const NO_CREDIT = /insufficient[_ ]quota|credit balance|billing[_ ]|payment required/i;
 const NOT_ALLOWED = String.raw`(?:not\s+(?:supported|available|allowed)|unsupported|restricted|blocked)`;
 const PLACE = String.raw`(?:location|region|country|territor\w*)`;

@@ -70,8 +70,8 @@ interface OperationRow {
 
 /**
  * Which operations a claim may take: the owner's content is live (webContentLiveSql, the one rule shared with
- * requireWebContent). Part 17i: a registered player - a signup bonus or an email login, also an invited player whose grant
- * lapsed - is claimed like any other live principal; before, only the guest-with-bonus and active-grant shapes were.
+ * requireWebContent). Registered players (with a signup bonus or email login, including invited players whose grants lapsed)
+ * are claimed like any other live principal.
  */
 export function claimRetention(schema: number, now: number, signupBonus = false) {
   if (schema !== 110 && schema !== 111 && schema !== 112 && schema < 113) return { sql: '', args: [] as number[] };
@@ -132,7 +132,7 @@ export class WebStageQueue {
    */
   private backingOff(stage: Stage) {
     if (!metricsEnabled(this.store)) return 0;
-    // Part 66: driven from the OPEN operations (index on status): a stage waiting out a 429 belongs to a reply that is still open.
+    // Driven from the OPEN operations (index on status): a stage waiting out a 429 belongs to a reply that is still open.
     // Before, it walked every not_sent attempt or every rejection ever recorded, on every pass (41k rows per alarm at 100k attempts).
     return this.store.get<{ n: number }>(
       // (CROSS JOIN fixes that order in SQLite: the planner must not drive from the state index of every attempt.)

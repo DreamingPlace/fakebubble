@@ -381,7 +381,7 @@ export function applyTextReview(
     }
   }
   // Topics and factOps are memory metadata, not the reply: normalize the harmless wire slips first, validate strictly,
-  // and when only the metadata is still invalid deliver the reply without it (Part 16). Everything above this point
+  // and when only the metadata is still invalid deliver the reply without it. Everything above this point
   // (format, bubbles, coverage, safety) is untouched and still fails the whole reply.
   const topicsWire = normalizeTopics(value.topics),
     factsWire = normalizeFactOps(value.factOps);

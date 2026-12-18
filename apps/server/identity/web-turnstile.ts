@@ -3,7 +3,7 @@ import type { Clock } from '../../../packages/contracts/index.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
 
 /**
- * Cloudflare Turnstile (Part 17, flag TURNSTILE_ENABLED, default off). The business object verifies every token
+ * Cloudflare Turnstile (flag TURNSTILE_ENABLED, default off). The business object verifies every token
  * server-side with siteverify before it creates a guest, sends a signup / reset / bind code or checks a login.
  *
  * - Fail closed: no token, a malformed token, a failed verification, a token meant for another action or another

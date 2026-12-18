@@ -399,7 +399,7 @@ export class WebProviderOffline {
         );
         return { duplicate: true as const, heldMicros: prior.held_micros };
       }
-      // Part 63, the ONE deliberate exception to "budget is reserved before every provider call": a BYOK text call is paid for by
+      // The ONE deliberate exception to "budget is reserved before every provider call": a BYOK text call is paid for by
       // the player's own provider account. It is recorded here (state, dispatch ticket, UNKNOWN rule) under the bookkeeping
       // provider 'byok', held at ONE micro, and never reserved in the owner's budget (see docs/status/part-63.md).
       const byok = input.provider === 'byok';
@@ -589,7 +589,7 @@ export class WebProviderOffline {
     });
   }
   /**
-   * Part 54: the OWNER settled an UNKNOWN call from the provider's bill (at the held amount, or lower). Only ever called from his
+   * The OWNER settled an UNKNOWN call from the provider's bill (at the held amount, or lower). Only ever called from his
    * explicit action, never automatically. The local hold becomes the charge; the caller then settles the shared budget at the
    * same amount (settleAttempt reads this row). An UNKNOWN call is not retried and not released any other way.
    */
@@ -690,12 +690,12 @@ export class WebProviderOffline {
       );
     });
   }
-  /** Part 54: a call may have been sent and its result is not known: UNKNOWN stays held, the reply ends now. */
+  /** A call may have been sent and its result is not known: UNKNOWN stays held, the reply ends now. */
   failUnconfirmed(claim: WebStageClaim) {
     this.check();
     this.capacity.failUnconfirmed(claim);
   }
-  /** Part 21d: the whole model chain failed definitely-not-billed before anything more could be sent; end the operation now. */
+  /** The whole model chain failed definitely-not-billed before anything more could be sent; end the operation now. */
   failChainExhausted(claim: WebStageClaim) {
     this.check();
     this.capacity.failChainExhausted(claim);
@@ -716,7 +716,7 @@ export class WebProviderOffline {
       )
     );
   }
-  /** Part 43: this attempt's stage was re-queued after a restart proved its call was never sent (see WebDispatchLedger.recover). */
+  /** This attempt's stage was re-queued after a restart proved its call was never sent (see WebDispatchLedger.recover). */
   isRequeued(key: Key) {
     return !!this.store.get(
       'SELECT 1 FROM web_stage_attempts WHERE operation_id=? AND stage=? AND provider_request_id=?',
@@ -851,12 +851,12 @@ export class WebProviderOffline {
       return { action: 'retry' as const, notBefore, retries: rejections + 1 };
     });
   }
-  /** The Part 21b tables exist (schema 123). */
+  /** The model choice and points tables exist (schema 123). */
   private modelChoiceSchema() {
     return !!this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_backups'");
   }
   /**
-   * First half of "retry once on the next model" (Part 21b). The provider proved it did not run the request (429, documented
+   * First half of "retry once on the next model". The provider proved it did not run the request (429, documented
    * overload, region/location not supported, rejected credentials): the attempt is settled at ZERO and its money hold and
    * capacity ticket are released, exactly like a rejected request. The caller then settles the shared budget (a zero
    * charge) and calls `archiveNotBilled`. UNKNOWN attempts never come here: only a code in NOT_BILLED_CODES may.
@@ -945,7 +945,7 @@ export class WebProviderOffline {
       )
       .map((item) => item.provider);
   }
-  /** Part 54: how many attempts of this stage were archived so far (the generation of the next shared reservation id). */
+  /** How many attempts of this stage were archived so far (the generation of the next shared reservation id). */
   attemptGeneration(operationId: string, phase: 'draft' | 'review') {
     if (!this.modelChoiceSchema()) return 0;
     return this.store.get<{ n: number }>(
@@ -1267,7 +1267,7 @@ export class WebProviderOffline {
         ensure(
           result.metadata?.stage === key.phase &&
             result.metadata.status === 'succeeded' &&
-            // Part 63: a BYOK attempt is recorded under the bookkeeping model 'byok'; the real model is in the metadata.
+            // A BYOK attempt is recorded under the bookkeeping model 'byok'; the real model is in the metadata.
             (row.provider === 'byok' || result.metadata.model === row.model),
           'WEB_PROVIDER_RECEIPT_INVALID',
         );
@@ -1344,7 +1344,7 @@ export class WebProviderOffline {
         row.price_id,
       );
       ensure(price, 'WEB_PROVIDER_PRICE_REQUIRED');
-      // Part 63: a BYOK call charges the owner nothing; the one bookkeeping micro it held is released below.
+      // A BYOK call charges the owner nothing; the one bookkeeping micro it held is released below.
       const charge = row.provider === 'byok' ? 0 : result.usageUnits * price.upper_micros_per_unit;
       ensure(
         Number.isSafeInteger(charge) && charge >= 0 && result.usageUnits <= row.max_units && charge <= row.held_micros,
@@ -1412,12 +1412,12 @@ export class WebProviderOffline {
     });
   }
   /**
-   * Part 21b E: one KNOWN provider call into the aggregate usage table (UTC day, provider, model, phase). No principal, no
+   * One KNOWN provider call into the aggregate usage table (UTC day, provider, model, phase). No principal, no
    * operation, no content. A call that cost nothing (rejected before it ran) records nothing. The cost is the LIST price,
    * not the upper bound this ledger holds. Never changes a reservation or a settlement.
    */
   private recordUsage(row: Attempt, result: { receipt: unknown; usageUnits: number }, chargedMicros: number) {
-    // Part 63: the owner's usage report is the owner's spend; a player's own key is not in it.
+    // The owner's usage report is the owner's spend; a player's own key is not in it.
     if (row.provider === 'byok' || !this.modelChoiceSchema()) return;
     let input = 0,
       cached = 0,
@@ -1440,7 +1440,7 @@ export class WebProviderOffline {
       output = outputTokens;
       cost = listPriceMicros(row.provider, row.model, { inputTokens, cachedInputTokens: cached, outputTokens });
     }
-    // Part 22c (schema 128): what the budget ledger charged for the call, next to its list cost.
+    // What the budget ledger charged for the call (schema 128), next to its list cost.
     const ledger = (this.store.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? -1) >= 128;
     this.store.run(
       `INSERT INTO web_provider_usage(day,provider,model,phase,calls,input_tokens,cached_input_tokens,output_tokens,bytes,cost_micros${ledger ? ',ledger_charged_micros' : ''})
@@ -1458,7 +1458,7 @@ export class WebProviderOffline {
       cost,
       ...(ledger ? [chargedMicros] : []),
     );
-    // Part 22d (schema 130): the same ledger amount, split by the user type frozen at admission and by text / voice.
+    // The same ledger amount (schema 130), split by the user type frozen at admission and by text / voice.
     if ((this.store.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? -1) >= 130)
       this.store.run(
         `INSERT INTO web_stats_spend(day,user_type,kind,calls,charged_micros)
@@ -1471,7 +1471,7 @@ export class WebProviderOffline {
       );
   }
   /**
-   * Part 21b B: what really wrote and reviewed the accepted reply, for the stats and the chat-review view, plus the reply
+   * What really wrote and reviewed the accepted reply, for stats and the chat-review view, plus the reply
    * counters behind `pnpm usage:report`. Written once, when the reviewed candidate commits.
    */
   private recordReplyModels(operationId: string) {
@@ -1483,7 +1483,7 @@ export class WebProviderOffline {
     );
     const draft = rows.find((r) => r.phase === 'draft'),
       review = rows.find((r) => r.phase === 'review');
-    // Part 63: a reply on a player's own key is nobody's usage but the player's.
+    // A reply on a player's own key is nobody's usage but the player's.
     if (!draft || !review || draft.provider === 'byok') return;
     const day = new Date(this.now()).toISOString().slice(0, 10);
     for (const r of [draft, review])
@@ -1677,7 +1677,7 @@ export class WebProviderOffline {
       } catch {
         ensure(false, 'WEB_V7_REQUEST_INVALID');
       }
-      // Part 37a: v7 pins for a v7 request, the pinned v8 ones for a v8 request.
+      // v7 pins for a v7 request, the pinned v8 ones for a v8 request.
       ensure(framePinsMatch(frozen, request), 'WEB_V7_REQUEST_INVALID');
       ensure(
         request.jobId === claim.operationId &&
@@ -2081,7 +2081,7 @@ export class WebProviderOffline {
         WHERE w.media_id=? AND w.origin='operator_approved' AND v.source='user_selected' AND v.approved=1`,
         mediaId,
       ) ??
-      // Part 24k-2: the clip of one line of a multi-line welcome (its object scope names the line).
+      // The clip of one line of a multi-line welcome (its object scope names the line).
       (webWelcomeLinesInstalled(this.store)
         ? this.store.get<Row>(
             `SELECT l.*,l.voice_version||'#'||l.line_id scope_version,v.voice_version current_version
