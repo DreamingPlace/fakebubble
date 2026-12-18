@@ -168,6 +168,8 @@ function harness(t: test.TestContext, script: Script) {
     settled: 0,
     settleCalls: 0,
     providerCalls: 0,
+    /** Drafts the wordings ledger was asked to write into the pool. */
+    lands: 0,
     sends: [] as string[],
     release: [] as Array<() => void>,
   };
@@ -348,7 +350,10 @@ function rig(name: Ledger, h: Harness): Rig {
               requestId,
               acknowledgeMicros: 3_000_000,
               content: { name: '甲', personality: '安静', existing: [] },
-              land: () => 35,
+              land: () => {
+                h.state.lands++;
+                return 35;
+              },
             })
           ).added
         }`,
@@ -411,6 +416,10 @@ function observe(name: Ledger, h: Harness, result: string, logs: Record<string, 
   assert.equal(own.held_micros, heldSum, 'the local hold is exactly the attempts that still hold');
   assert.equal(own.spent_micros, chargedSum, 'the local spending is exactly the known bills');
   assert.deepEqual([other.held_micros, other.spent_micros], [0, 0], 'the other provider is never touched');
+  if (name === 'cocreation-wordings') {
+    const answered = rows.filter((row) => row.state === 'known' && row.outcome === 'succeeded').length;
+    assert.equal(h.state.lands, answered, 'drafts land only together with a known bill');
+  }
   return {
     result,
     rows: rows.map((row) => ({
@@ -538,23 +547,6 @@ function releasedCase(code: string): { first: Observed; again: Observed } {
     logs: [],
   };
   return { first, again: first };
-}
-
-/** A receipt that cannot be stored: the three text ledgers fail with a raw error and the attempt stays `sent` until a replay or a recovery pass finds it. */
-function leftSentCase(name: Ledger): { first: Observed; again: Observed } {
-  const first: Observed = {
-    result: 'raw:TypeError',
-    rows: [SENT_ROW],
-    hold: 'held',
-    spent: 'none',
-    otherProvider: 'untouched',
-    budget: { reserveCalls: 1, reserved: 1, settleCalls: 0, settled: 0 },
-    providerCalls: 1,
-    logs: [],
-  };
-  const n = NAMES[name];
-  const logs = [{ event: n.log, code: n.restarted, ...(name === 'admin-speech' ? { purpose: 'preview' } : {}) }];
-  return { first, again: { ...first, result: n.unknown, rows: [UNKNOWN_ROW(n.restarted)], logs } };
 }
 
 interface Case {
@@ -704,16 +696,13 @@ const cases: Case[] = [
     name: 'usage mismatch (an answer without a receipt): UNKNOWN, hold kept',
     script: { reserve: 'ok', settle: 'ok', provider: { kind: 'no-receipt' } },
     run: twice,
-    expect: (name) =>
-      name === 'admin-speech'
-        ? unknownCase(name, 'WEB_PROVIDER_USAGE_MISMATCH', 'provider', NAMES[name].unknown)
-        : leftSentCase(name),
+    expect: (name) => unknownCase(name, 'WEB_PROVIDER_USAGE_MISMATCH', 'provider', NAMES[name].unknown),
   },
   {
     name: 'usage mismatch (an answer whose receipt cannot be written as JSON): UNKNOWN, hold kept',
     script: { reserve: 'ok', settle: 'ok', provider: { kind: 'unserializable-receipt' } },
     run: twice,
-    expect: leftSentCase,
+    expect: (name) => unknownCase(name, 'WEB_PROVIDER_USAGE_MISMATCH', 'provider', NAMES[name].unknown),
   },
   {
     name: 'a null receipt is a receipt: the answer is billed and settled like any other',

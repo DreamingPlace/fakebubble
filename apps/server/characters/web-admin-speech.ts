@@ -306,7 +306,7 @@ export class WebAdminSpeech {
           gate,
         ),
       // The transport itself refuses an answer that is not for this request, so there is no wire check here.
-      bill: (answer) => ({ wire: true, units: answer.usageUnits, receipt: answer.receipt, receiptRequired: true }),
+      bill: (answer) => ({ wire: true, units: answer.usageUnits, receipt: answer.receipt }),
       // Whatever the audio turns out to be, the bill is recorded once and settled once.
       judge: (answer) => {
         const audio = finalizeFishWav(answer.audio).audio;
