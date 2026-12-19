@@ -15416,6 +15416,25 @@ button:not(
 .account-admin-page.admin-shell .rh-bubble + .rh-bubble {
   margin-top: 4px;
 }
+/* 配音 under a finished reply: the paid button's reason is a hover tip, so only the run-wide reason is a line (above the table) */
+.account-admin-page.admin-shell .rh-voice {
+  margin-top: 8px;
+}
+.account-admin-page.admin-shell .rh-voice .ad-tip:empty,
+.account-admin-page.admin-shell .rh-voice-fault:empty {
+  display: none;
+}
+.account-admin-page.admin-shell .rh-voice-fault {
+  flex: 1 1 100%;
+  color: var(--ad-danger);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .rh-voice-note {
+  margin: 0 0 8px;
+}
+.account-admin-page.admin-shell .rh-voice-note:not([hidden]) {
+  animation: adPop calc(220ms * var(--ad-motion)) var(--ad-ease) both;
+}
 .account-admin-page.admin-shell .rh-n {
   font-size: 12px;
   color: var(--ad-muted);

@@ -532,7 +532,7 @@ export async function routeWebAccountAdmin(
             ...(req.body && Object.hasOwn(req.body, 'previewId')
               ? ['previewId']
               : req.body && Object.hasOwn(req.body, 'runId')
-                ? ['runId', 'model', 'turn']
+                ? ['runId', ...optional('model'), ...optional('turn')]
                 : ['materialId', 'slot', ...optional('lineId')]),
           ]),
         ),
@@ -642,6 +642,7 @@ export async function routeWebAccountAdmin(
             'message',
             ...(req.body && Object.hasOwn(req.body, 'simulatedTime') ? ['simulatedTime'] : []),
             ...(req.body && Object.hasOwn(req.body, 'castSource') ? ['castSource'] : []),
+            ...optional('model'),
           ]),
         ),
       };

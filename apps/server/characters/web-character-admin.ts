@@ -982,6 +982,10 @@ export class WebCharacterAdmin {
       keys(input, ['kind', 'runId', 'model', 'turn']);
       return this.speech.estimateRehearsalReply(id, input.runId, input.model, input.turn);
     }
+    if (input.kind === 'rehearsal-run') {
+      keys(input, ['kind', 'runId']);
+      return this.speech.estimateRehearsalRun(id, input.runId);
+    }
     ensure(input.kind === 'material', 'INVALID_REQUEST');
     keys(input, ['kind', 'materialId', 'slot', 'lineId']);
     return this.materials.estimateGenerate(id, {

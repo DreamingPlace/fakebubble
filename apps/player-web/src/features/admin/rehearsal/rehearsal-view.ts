@@ -36,6 +36,7 @@ import { disclosureButton, disclosureDetails } from '../ui/disclosure.ts';
 import { fitBox, growBox } from '../ui/grow-box.ts';
 import { hoverValue } from '../ui/hover-value.ts';
 import { paidButton } from '../ui/paid-button.ts';
+import type { replyVoice } from './reply-voice.ts';
 import { rollNumber } from '../ui/number-roll.ts';
 import type { MakeExport } from '../export/export-dialog.ts';
 import { REHEARSAL_SHEETS } from '../export/export-sheets.ts';
@@ -78,6 +79,10 @@ export type RehearsalHost = {
   }) => void;
   /** This character's runs (lines and scores) as a file. Absent = no 导出 button. */
   makeExport?: MakeExport;
+  /** The offered models were read (the 单次预演 picks from the same list). */
+  libraryLoaded?: (models: RehearsalLibrary['models']) => void;
+  /** 配音 on each finished reply. Absent = no 配音 button. */
+  voice?: ReturnType<typeof replyVoice>;
 };
 type Pick = { kind: 'set'; set: RehearsalSet } | { kind: 'memes' } | { kind: 'script'; id: string } | { kind: 'new' };
 const POLL_MS = 2500;
@@ -806,7 +811,7 @@ export function rehearsalView(host: RehearsalHost) {
   }
   const cellSig = (cell: RehearsalCell) =>
     JSON.stringify([cell.state, cell.errorCode, cell.bubbles, cell.answered, cell.plan]);
-  const bubbleList = (cell: RehearsalCell, key = '', player = '') => {
+  const bubbleList = (cell: RehearsalCell, key = '', player = '', reply?: { model: string; turn: number }) => {
     const box = h('div', {
       class: 'rh-cell',
       attrs: { 'data-state': cell.state, ...(key ? { 'data-cell': key } : {}) },
@@ -839,6 +844,8 @@ export function rehearsalView(host: RehearsalHost) {
         box.append(h('p', { class: 'rh-bubble' }, h('span', { class: 'rh-bubble-text', text: b }), star));
       }
       if (cell.answered === false) box.append(statusBadge('未答全', 'warn'));
+      const runId = detail?.run.runId;
+      if (host.voice && reply && runId) box.append(host.voice.footer({ runId, ...reply }));
       // What she read and what she aimed for (owner only; a player never gets this).
       if (cell.plan)
         box.append(
@@ -930,7 +937,8 @@ export function rehearsalView(host: RehearsalHost) {
       if (turn.role)
         who.append(statusBadge(turn.role === 'hint' ? '暗示' : '相似', turn.role === 'hint' ? 'info' : 'neutral'));
       row.append(who);
-      for (const c of d.columns) row.append(bubbleList(c.cells[i]!, `${i}:${c.key}`, turn.text ?? ''));
+      for (const c of d.columns)
+        row.append(bubbleList(c.cells[i]!, `${i}:${c.key}`, turn.text ?? '', { model: c.key, turn: i + 1 }));
       grid.append(row);
     });
     return scrollBox(grid);
@@ -1370,6 +1378,7 @@ export function rehearsalView(host: RehearsalHost) {
     let table: HTMLElement | null = null;
     if (tab === 'chat') {
       const grid = conversation(d);
+      if (host.voice) pane.append(host.voice.noteLine(d.run.runId));
       pane.append(grid);
       for (const el of grid.querySelectorAll<HTMLElement>('[data-cell]')) {
         const [i, key] = el.dataset.cell!.split(/:(.*)/s);
@@ -1429,7 +1438,7 @@ export function rehearsalView(host: RehearsalHost) {
             known = painted!.cells.get(key),
             sig = cellSig(c.cells[i]!);
           if (!known || known.sig === sig) continue;
-          const el = bubbleList(c.cells[i]!, key, turn.text ?? '');
+          const el = bubbleList(c.cells[i]!, key, turn.text ?? '', { model: c.key, turn: i + 1 });
           known.el.replaceWith(el);
           painted!.cells.set(key, { el, sig });
         }
@@ -1474,6 +1483,7 @@ export function rehearsalView(host: RehearsalHost) {
       return;
     }
     if (gone() || myOpen !== openSeq || host.characterId() !== id) return;
+    host.libraryLoaded?.(library.models);
     const usable = library.models.filter((m) => m.available).map((m) => m.id);
     const offered = (key: string) => {
       const c = parseRehearsalColumn(key)!;

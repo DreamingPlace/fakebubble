@@ -603,6 +603,30 @@ export class WebAdminSpeech {
     return this.estimateCalls(characterId, planned.revision, [planned.call]);
   }
   /**
+   * What voicing each finished reply of a run would cost, in one read (the page shows the price on every 配音 button before the
+   * click). A reply that cannot be voiced right now says why; the rest carry the same numbers as a single estimate.
+   */
+  estimateRehearsalRun(characterId: string, runId: unknown) {
+    identifier(runId);
+    if (!rehearsalInstalled(this.store)) return { replies: [] };
+    const run = this.store.get<{ character_id: string }>(
+      `SELECT character_id FROM web_rehearsal_runs r WHERE id=?${rehearsalNotErased(this.store)}`,
+      runId,
+    );
+    ensure(run && run.character_id === characterId, 'NOT_FOUND');
+    const done = this.store.all<{ model_key: string; turn: number }>(
+      "SELECT model_key,turn FROM web_rehearsal_units WHERE run_id=? AND kind='cell' AND status='done' ORDER BY seq",
+      runId,
+    );
+    return {
+      replies: done.map((u) => ({
+        model: u.model_key,
+        turn: u.turn,
+        estimate: this.estimateRehearsalReply(characterId, runId, u.model_key, u.turn),
+      })),
+    };
+  }
+  /**
    * 配音: speak ONE reply (one click = one Fish call = one clip). The caller confirms the estimate it was shown. Another click
    * for a reply that is being voiced is refused, and so is one for a reply that already has its clip (it plays, it is not paid again).
    * A call that ended UNKNOWN is never sent again and keeps its reservation; a new click is a new call with its own estimate.

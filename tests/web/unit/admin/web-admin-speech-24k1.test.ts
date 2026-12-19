@@ -877,3 +877,24 @@ test('配音: erasing the run removes the voiced audio, and the ledger keeps the
   assert.throws(() => f.chars.speechAudio(f.auth, 'wei-guagua', { callId: clips[0]!.callId }), /NOT_FOUND/);
   await assert.rejects(() => f.voiceReply(runId, 1, 'after-erase', 1), /NOT_FOUND/);
 });
+
+test('配音: one read prices every finished reply of a run, the same numbers as a single estimate, and holds nothing', (t) => {
+  const f = fixture(t),
+    runId = f.rehearsal([['早呀', '今天也要加油'], ['嗯']]);
+  const waiting = f.rehearsal([['还没好']], 'queued');
+  const read = (id: string) => f.chars.speechEstimate(f.auth, 'wei-guagua', { kind: 'rehearsal-run', runId: id });
+  assert.deepEqual(read(runId), {
+    replies: [
+      { model: 'deepseek', turn: 1, estimate: f.replyEstimate(runId, 1) },
+      { model: 'deepseek', turn: 2, estimate: f.replyEstimate(runId, 2) },
+    ],
+  });
+  assert.deepEqual(read(waiting), { replies: [] }, 'only finished replies are priced');
+  assert.equal(f.sent.length, 0);
+  assert.equal(f.ledger().length, 0, 'an estimate holds nothing');
+  assert.throws(() => f.chars.speechEstimate(f.auth, 'jojo', { kind: 'rehearsal-run', runId }), /NOT_FOUND|PERMISSION/);
+  assert.throws(
+    () => f.chars.speechEstimate(f.auth, 'wei-guagua', { kind: 'rehearsal-run', runId, turn: 1 }),
+    /INVALID_ADMIN_REQUEST/,
+  );
+});

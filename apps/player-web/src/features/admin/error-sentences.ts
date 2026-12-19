@@ -169,6 +169,10 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   SPEECH_AUDIO_GONE: '这段朗读的音频已清除，需要重新试听。',
   SPEECH_PREVIEW_NOT_READY: '这条预演还没有可朗读的最终气泡。',
   SPEECH_UNAVAILABLE: '这个站点还没有开启朗读。',
+  SPEECH_ALREADY_SPOKEN: '这条回复已经配过音，可直接播放，不会再收费。',
+  SPEECH_REPLY_NOT_READY: '这条回复还没有结果，暂不能配音。',
+  SPEECH_PROVIDER_FAILED: '配音没有成功，这次没有扣费。可再点一次配音。',
+  AUDIO_PLAY_FAILED: '播放失败，可再点播放。',
   // ---- 广播 ----
   BROADCAST_TEXT_INVALID: '广播文字不合规：1–3 条，每条最多 60 字，合计最多 150 字。',
   BROADCAST_CHARACTERS_INVALID: '请选择至少一个在线的角色。',

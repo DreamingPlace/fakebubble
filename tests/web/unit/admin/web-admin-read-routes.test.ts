@@ -105,3 +105,10 @@ test('41: take estimates, take list and take audio are read-only; take writes ke
   for (const path of ['/admin/owner/arc-save', '/admin/owner/closed-delete', '/admin/characters/order'])
     assert.equal(isReadOnlyAdminPost(path), false, path);
 });
+
+// 配音 of a reply: its price and its clips are reads; the click that pays keeps the write limit.
+test('配音: the reply estimate and clip reads are read-only; the paid click is a write', () => {
+  for (const action of ['speech-estimate', 'speech-clips', 'speech-audio'])
+    assert.equal(isReadOnlyAdminPost(`/admin/characters/jojo/${action}`), true, action);
+  assert.equal(isReadOnlyAdminPost('/admin/characters/jojo/rehearsal-speak'), false);
+});
