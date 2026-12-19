@@ -17,6 +17,8 @@ export type ReplyVoiceHost = {
   characterId: () => string | null;
   /** `preview` on this character. */
   allowed: () => boolean;
+  /** The site runs the admin speech path at all (the character's detail says so); nothing is asked or drawn while it does not. */
+  available: () => boolean;
   newId: () => string;
   disposed: () => boolean;
   /** The page's one lock for a click that starts a request. */
@@ -52,6 +54,8 @@ export function replyVoice(host: ReplyVoiceHost) {
   const issues = new Map<string, RehearsalReplyIssue>();
   const errors = new Map<string, string>();
   const loaded = new Set<string>();
+  const asked = new Set<string>();
+  const watched = new Set<string>();
   const footers = new Set<Footer>();
   const urls = clipUrls((callId) => host.api.clipAudio(host.characterId() ?? '', callId));
   let voicing: string | null = null;
@@ -71,7 +75,8 @@ export function replyVoice(host: ReplyVoiceHost) {
   /** Reads what voicing each finished reply of the run costs and which are voiced already (reads only; never a `run`). */
   async function read(runId: string) {
     const id = host.characterId();
-    if (!id) return;
+    if (!id || !host.available()) return;
+    asked.add(runId);
     if (reading.has(runId)) {
       // A read already under way started before this reply was finished: ask once more when it ends.
       if (loaded.has(runId)) stale.add(runId);
@@ -214,6 +219,7 @@ export function replyVoice(host: ReplyVoiceHost) {
       const busy = voicing === key;
       const isPlaying = playing === key;
       root.dataset.state = busy ? 'speaking' : isPlaying ? 'playing' : clip ? 'ready' : 'idle';
+      root.hidden = !host.available();
       bar.root.hidden = !!clip;
       play.hidden = !clip || isPlaying;
       stop.hidden = !isPlaying;
@@ -236,6 +242,7 @@ export function replyVoice(host: ReplyVoiceHost) {
     const self: Footer = { root, paint };
     footers.add(self);
     paint();
+    watched.add(ref.runId);
     if (!estimates.has(key)) void read(ref.runId);
     return root;
   }
@@ -243,15 +250,22 @@ export function replyVoice(host: ReplyVoiceHost) {
 
   return {
     footer,
+    /** The character's detail changed: ask for the runs shown while the speech path was unknown, and repaint. */
+    refresh() {
+      if (gone()) return;
+      for (const runId of watched) if (!asked.has(runId)) void read(runId);
+      repaint();
+    },
     /** The one line above a run's table when no reply can be voiced for a reason that is the same for all. */
     noteLine(runId: string): HTMLElement {
       const line = h('p', { class: 'rh-voice-note admin-hint', attrs: { 'data-voice-note': '1' }, hidden: true });
       const paint = () => {
-        const text = runNote(runId);
+        const text = host.available() ? runNote(runId) : '';
         line.textContent = text;
         line.hidden = text === '';
       };
       footers.add({ root: line, paint });
+      watched.add(runId);
       paint();
       void read(runId);
       return line;

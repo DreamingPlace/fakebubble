@@ -74,6 +74,13 @@ mono, `ui/open-table.ts` `width`); text wraps or is cut with the full value on h
 is left. A table that still does not fit scrolls INSIDE its own card (`overflow-x: auto`, like Part 44's `.rh-scroll`): 系统状态's 技术指标
 (eleven columns), 未确认的调用 and 清理失败明细. Check: `check:web:admin-24b7f` (section F).
 
+### The 预演 tab: two halves, stacked
+单次预演 sits above 多轮预演, each as wide as the page (the run list and the result tables need the width; side by side they overlapped). Neither
+half scrolls on its own: the page does. Two things follow. A table's pinned sideways bar (`.rh-hbar`) sticks above the save bar, by the save
+bar's height (`--wb-savebar-h` on `#admin-characters`), and a table scrolled up under the sticky tab bar is not "covered", it is scrolled.
+Checks: `check-web-part-40-browser.ts` (the halves are one column, one width, 多轮预演 below, neither scrolls on its own) and
+`check-web-part-44-browser.ts` (the pinned bar is on screen and draggable in Chromium and WebKit).
+
 ## 11. Button text (round 3)
 A button is as wide as its label (`white-space: nowrap`, `min-width: min-content`) at one of the two heights; buttons of a group may share the
 widest label's width. The audit (`scripts/admin-button-audit-24b7g.ts`, run by `check:web:admin-24b7f` on every page, open state and workbench tab

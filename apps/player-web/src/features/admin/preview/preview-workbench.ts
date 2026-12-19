@@ -242,7 +242,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   // 审核对比 compares the review models, not this character, so it lives on 模型与价格 (reviewCompareSection).
   // 多轮预演 opens its own wide panel (a script on up to three models, side by side).
   const rehearsalApi = host.api.rehearsal;
-  // The 预演 tab is two halves, 单次预演 and 多轮预演, side by side. At every width the console supports
+  // The 预演 tab is two halves, 单次预演 above 多轮预演, each as wide as the page. At every width the console supports
   // (there is no drawer at any width), and each half has its title.
   const split = !!rehearsalApi;
   const rehearsalHalf = split
@@ -261,6 +261,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
         api: host.api,
         characterId: () => id,
         allowed: () => can('preview'),
+        available: () => detail?.speech?.available === true,
         newId: () => nextId(),
         disposed: () => disposed || host.disposed(),
         run: host.run,
@@ -320,38 +321,6 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   const splitBox = rehearsalHalf ? h('div', { class: 'pw-split' }, page, rehearsalHalf) : null;
   if (tools) root.append(tools);
   root.append(splitBox ?? page);
-  // The two halves fill the height from where the split starts to the bottom of the window and scroll on their own
-  // (the CSS takes this one number); measured once drawn and again when the window changes.
-  let splitObserver: ResizeObserver | null = null;
-  const fitSplit = () => {
-    if (!splitBox || !splitBox.isConnected) return;
-    const top = `${Math.max(0, Math.round(splitBox.getBoundingClientRect().top + (globalThis.scrollY ?? 0)))}px`;
-    if (splitBox.style.getPropertyValue('--pw-split-top') !== top) splitBox.style.setProperty('--pw-split-top', top);
-  };
-  if (splitBox) {
-    globalThis.addEventListener?.('resize', fitSplit);
-    globalThis.requestAnimationFrame?.(() => {
-      fitSplit();
-      setTimeout(fitSplit, 400);
-    });
-    // what is above the split can change height after it is drawn (the tab bar, a banner): measure again whenever the page does
-    if (typeof ResizeObserver === 'function') {
-      // Measured on the next frame, not inside the observer's own delivery (the number it writes changes the body's height, and WebKit
-      // reports "ResizeObserver loop completed with undelivered notifications" for that)
-      let pending = false;
-      splitObserver = new ResizeObserver(() => {
-        if (pending) return;
-        pending = true;
-        const run = () => {
-          pending = false;
-          fitSplit();
-        };
-        if (globalThis.requestAnimationFrame) globalThis.requestAnimationFrame(run);
-        else run();
-      });
-      splitObserver.observe(document.body);
-    }
-  }
   // ---- settings: one summary line, the controls under it ----------------------------------------------------------
   let pendingRun: { sig: string; body: Parameters<PreviewAdminClient['startRun']>[1] } | null = null;
   let pendingSingle: { sig: string; body: Parameters<PreviewAdminClient['startSingle']>[1] } | null = null;
@@ -590,6 +559,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
       .join(' · ');
   };
   const paintAll = () => {
+    voice?.refresh();
     simTime.disabled = simMode.value !== 'set';
     // The model is for one line sent as a 单次预演; a script or a set runs the default.
     modelPicker.disabled = busy || (plan()?.kind ?? 'single') !== 'single';
@@ -1722,7 +1692,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   const focusInput = () => {
     paintSettings();
     input.focus?.();
-    // the split (its halves scroll on their own) or the page comes to the top of the window
+    // the split (the two halves, one above the other) or the page comes to the top of the window
     (splitBox ?? page).scrollIntoView?.({ block: 'start', behavior: 'auto' });
   };
   root.addEventListener('pw-focus', focusInput);
@@ -1777,8 +1747,6 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     dispose() {
       disposed = true;
       if (secondHalfTimer !== null) clearTimeout(secondHalfTimer);
-      globalThis.removeEventListener?.('resize', fitSplit);
-      splitObserver?.disconnect();
       resetTitle();
       poller.dispose();
       send.dispose();
