@@ -1,23 +1,17 @@
 import type { TodayContext } from '../../../packages/contracts/index.ts';
 import { localTime } from '../../../packages/domain/schedule.ts';
 import { validBirthDate } from '../characters/characters.ts';
-import { MOVING_FESTIVALS } from './festival-dates.ts';
+import { CALENDAR_TIERS, parseCalendarDays, type CalendarDay } from './calendar-days.ts';
+import calendarData from './calendar-days.json' with { type: 'json' };
 
 /**
- * What is true today by the character's own calendar: her birthday, a teammate's, and the festivals of today and tomorrow. Pure:
+ * What is true today by the character's own calendar: her birthday, a teammate's, and the calendar days of today and tomorrow (calendar-days.json). Pure:
  * the caller reads the character's time zone and the teammates' birth dates once, when the request is frozen. Only the month and day
  * of a birth date are ever compared, and no year, age or birth date leaves this module.
  */
 
-/** Festivals that fall on the same month and day every year. The moving ones are in festival-dates.ts. */
-const FIXED_FESTIVALS: Readonly<Record<string, string>> = {
-  '01-01': '元旦',
-  '02-14': '情人节',
-  '12-25': '圣诞',
-  '12-31': '跨年',
-};
-const MOVING = new Map<string, string[]>();
-for (const [date, name] of MOVING_FESTIVALS) MOVING.set(date, [...(MOVING.get(date) ?? []), name]);
+/** The days of calendar-days.json (data only; see calendar-days.ts). Checked once, when this module loads. */
+const CALENDAR_DAYS = parseCalendarDays(calendarData);
 
 const TEAMMATES_MAX = 40;
 const NAME_MAX = 100;
@@ -59,16 +53,19 @@ export function todayContextFor(
   localDate: string,
   birthDate: unknown,
   teammates: readonly TodayTeammate[],
+  days: readonly CalendarDay[] = CALENDAR_DAYS,
 ): TodayContext | undefined {
   const self = birthdayOffset(localDate, birthDate);
   const birthdays = teammates.flatMap((teammate) => {
     const offsetDays = birthdayOffset(localDate, teammate.birthDate);
     return offsetDays === undefined ? [] : [{ name: teammate.name, offsetDays }];
   });
+  // Major days of today and of tomorrow (today's first); fun days only today. Within a day, in the order of the data file.
   const events = ([0, 1] as const).flatMap((offsetDays) => {
     const date = shiftDate(localDate, offsetDays);
-    const fixed = FIXED_FESTIVALS[date.slice(5)];
-    return [...(fixed ? [fixed] : []), ...(MOVING.get(date) ?? [])].map((name) => ({ name, offsetDays }));
+    return days
+      .filter((day) => day.dates[date.slice(0, 4)] === date && (offsetDays === 0 || day.tier === 'major'))
+      .map(({ name, tier }) => ({ name, tier, offsetDays }));
   });
   const context: TodayContext = {
     ...(self === undefined ? {} : { selfBirthday: { offsetDays: self } }),
@@ -84,7 +81,8 @@ export const todayContextAt = (
   timeZone: string,
   birthDate: unknown,
   teammates: readonly TodayTeammate[],
-) => todayContextFor(localTime(now, timeZone).date, birthDate, teammates);
+  days: readonly CalendarDay[] = CALENDAR_DAYS,
+) => todayContextFor(localTime(now, timeZone).date, birthDate, teammates, days);
 
 const plain = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -104,17 +102,20 @@ export function todayContextValid(value: unknown): value is TodayContext {
   if (!keys.length || !keys.every((key) => ['selfBirthday', 'teammateBirthdays', 'calendarEvents'].includes(key)))
     return false;
   const { selfBirthday, teammateBirthdays, calendarEvents } = value;
-  const list = (items: unknown, max: number, name: (v: unknown) => boolean, offset: (v: unknown) => boolean) =>
-    Array.isArray(items) &&
-    items.length > 0 &&
-    items.length <= max &&
-    items.every(
-      (item) => plain(item) && sameKeys(item, ['name', 'offsetDays']) && name(item.name) && offset(item.offsetDays),
-    );
+  const list = (items: unknown, max: number, ok: (item: Record<string, unknown>) => boolean) =>
+    Array.isArray(items) && items.length > 0 && items.length <= max && items.every((item) => plain(item) && ok(item));
+  const person = (item: Record<string, unknown>) =>
+    sameKeys(item, ['name', 'offsetDays']) && named(NAME_MAX)(item.name) && offsets(-1, 0, 1)(item.offsetDays);
+  // A fun day is only ever reported for today.
+  const event = (item: Record<string, unknown>) =>
+    sameKeys(item, ['name', 'offsetDays', 'tier']) &&
+    named(20)(item.name) &&
+    (CALENDAR_TIERS as readonly unknown[]).includes(item.tier) &&
+    offsets(...(item.tier === 'fun' ? [0] : [0, 1]))(item.offsetDays);
   return (
     (selfBirthday === undefined ||
       (plain(selfBirthday) && sameKeys(selfBirthday, ['offsetDays']) && offsets(-1, 0, 1)(selfBirthday.offsetDays))) &&
-    (teammateBirthdays === undefined || list(teammateBirthdays, TEAMMATES_MAX, named(NAME_MAX), offsets(-1, 0, 1))) &&
-    (calendarEvents === undefined || list(calendarEvents, EVENTS_MAX, named(20), offsets(0, 1)))
+    (teammateBirthdays === undefined || list(teammateBirthdays, TEAMMATES_MAX, person)) &&
+    (calendarEvents === undefined || list(calendarEvents, EVENTS_MAX, event))
   );
 }

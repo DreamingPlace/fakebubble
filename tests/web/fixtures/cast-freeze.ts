@@ -21,7 +21,7 @@ export const FREEZE_NOW = 1_800_000_000_000;
  * FREEZE_NOW is 2027-01-15 in the fixture character's time zone, the day of 腊八, so a v8 request frozen at it carries this
  * `todayContext`. The golden bytes of those requests are the same request without it (which is what main froze).
  */
-export const FREEZE_DAY_CONTEXT = { calendarEvents: [{ name: '腊八', offsetDays: 0 }] };
+export const FREEZE_DAY_CONTEXT = { calendarEvents: [{ name: '腊八', tier: 'major', offsetDays: 0 }] };
 /**
  * A stored request as it was before `todayContext` existed: when it carries the FREEZE_NOW day's, that is taken out (and checked to
  * be exactly that); a request frozen on another day has none and is returned as it is. A v7 request never has one.

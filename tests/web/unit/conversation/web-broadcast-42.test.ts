@@ -919,7 +919,7 @@ test("today: a v8 request freezes her birthday, the teammates' birthdays by thei
     assert.deepEqual(request.todayContext, {
       selfBirthday: { offsetDays: 1 },
       teammateBirthdays: [{ name: name('chen-jimi'), offsetDays: -1 }],
-      calendarEvents: [{ name: '腊八', offsetDays: 0 }],
+      calendarEvents: [{ name: '腊八', tier: 'major', offsetDays: 0 }],
     });
     assert.ok(
       request.roster!.some((card) => card.name === name('chen-jimi')),

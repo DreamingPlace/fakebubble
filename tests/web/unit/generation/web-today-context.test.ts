@@ -3,7 +3,12 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import type { TextGenerationRequest, TodayContext } from '../../../../packages/contracts/index.ts';
 import { rehearsalRequest } from '../../../../apps/server/characters/web-rehearsal-request.ts';
-import { MOVING_FESTIVALS } from '../../../../apps/server/generation/festival-dates.ts';
+import { readFileSync } from 'node:fs';
+import {
+  CALENDAR_YEARS,
+  parseCalendarDays,
+  type CalendarDay,
+} from '../../../../apps/server/generation/calendar-days.ts';
 import {
   todayContextAt,
   todayContextFor,
@@ -32,7 +37,7 @@ test('her own birthday: yesterday, today and tomorrow are reported, any other da
     ['2026-05-18', -1],
   ] as const)
     assert.deepEqual(todayContextFor(localDate, '2012-05-17', []), { selfBirthday: { offsetDays } }, localDate);
-  for (const localDate of ['2026-05-15', '2026-05-19', '2026-09-09', '2026-05-20'])
+  for (const localDate of ['2026-05-15', '2026-05-22', '2026-09-09', '2026-05-25'])
     assert.equal(todayContextFor(localDate, '2012-05-17', []), undefined, localDate);
   // the year of birth is never what is compared, so any year reads the same
   assert.deepEqual(todayContextFor('2029-05-17', '1999-05-17', []), { selfBirthday: { offsetDays: 0 } });
@@ -45,8 +50,8 @@ test('a birthday next to New Year is found across the year boundary', () => {
   assert.deepEqual(todayContextFor('2026-12-31', '2001-01-01', []), {
     selfBirthday: { offsetDays: 1 },
     calendarEvents: [
-      { name: '跨年', offsetDays: 0 },
-      { name: '元旦', offsetDays: 1 },
+      { name: '跨年', tier: 'major', offsetDays: 0 },
+      { name: '元旦', tier: 'major', offsetDays: 1 },
     ],
   });
   assert.deepEqual(todayContextFor('2027-01-01', '2001-12-31', [])?.selfBirthday, { offsetDays: -1 });
@@ -111,11 +116,11 @@ test("the date is the character's own: the UTC date and her local date can diffe
   // a festival follows the same local date: 春节 2027 is 2027-02-06 in China
   const eve = Date.parse('2027-02-05T17:00:00Z');
   assert.deepEqual(todayContextAt(eve, 'Asia/Shanghai', undefined, [])?.calendarEvents, [
-    { name: '春节', offsetDays: 0 },
+    { name: '春节', tier: 'major', offsetDays: 0 },
   ]);
   assert.deepEqual(todayContextAt(eve, 'UTC', undefined, [])?.calendarEvents, [
-    { name: '除夕', offsetDays: 0 },
-    { name: '春节', offsetDays: 1 },
+    { name: '除夕', tier: 'major', offsetDays: 0 },
+    { name: '春节', tier: 'major', offsetDays: 1 },
   ]);
 });
 
@@ -156,17 +161,42 @@ test('festivals: spot checks for every year 2026-2030, today and tomorrow, and a
     ['2026-12-22', '冬至'],
     ['2028-12-21', '冬至'],
     ['2030-12-22', '冬至'],
-    // the fixed dates, in any year
+    // the days added later in the data: 白色情人节, 520, 母亲节, 父亲节, 感恩节, 万圣节
+    ['2026-03-14', '白色情人节（日本）'],
+    ['2030-03-14', '白色情人节（日本）'],
+    ['2026-05-20', '520'],
+    ['2029-05-20', '520'],
+    ['2026-05-10', '母亲节'],
+    ['2027-05-09', '母亲节'],
+    ['2028-05-14', '母亲节'],
+    ['2029-05-13', '母亲节'],
+    ['2030-05-12', '母亲节'],
+    ['2026-06-21', '父亲节'],
+    ['2027-06-20', '父亲节'],
+    ['2028-06-18', '父亲节'],
+    ['2029-06-17', '父亲节'],
+    ['2030-06-16', '父亲节'],
+    ['2026-11-26', '感恩节（美国）'],
+    ['2027-11-25', '感恩节（美国）'],
+    ['2028-11-23', '感恩节（美国）'],
+    ['2029-11-22', '感恩节（美国）'],
+    ['2030-11-28', '感恩节（美国）'],
+    ['2026-10-31', '万圣节'],
+    ['2030-10-31', '万圣节'],
+    // the fixed dates, listed for every year
     ['2026-01-01', '元旦'],
     ['2029-02-14', '情人节'],
     ['2028-12-25', '圣诞'],
-    ['2031-12-25', '圣诞'],
     ['2030-12-31', '跨年'],
   ] as const)
     assert.ok(names(date)?.includes(name), `${date} is ${name}`);
   // tomorrow
-  assert.deepEqual(todayContextFor('2026-09-24', undefined, []), { calendarEvents: [{ name: '中秋', offsetDays: 1 }] });
-  assert.deepEqual(todayContextFor('2026-12-24', undefined, []), { calendarEvents: [{ name: '圣诞', offsetDays: 1 }] });
+  assert.deepEqual(todayContextFor('2026-09-24', undefined, []), {
+    calendarEvents: [{ name: '中秋', tier: 'major', offsetDays: 1 }],
+  });
+  assert.deepEqual(todayContextFor('2026-12-24', undefined, []), {
+    calendarEvents: [{ name: '圣诞', tier: 'major', offsetDays: 1 }],
+  });
   // yesterday is not reported
   assert.equal(todayContextFor('2026-09-26', undefined, []), undefined);
   // an ordinary day
@@ -174,30 +204,119 @@ test('festivals: spot checks for every year 2026-2030, today and tomorrow, and a
     assert.equal(todayContextFor(date, undefined, []), undefined, date);
 });
 
-test('the festival table holds the ten moving festivals of each year 2026-2030, in date order, one name per date', () => {
-  const dates = MOVING_FESTIVALS.map(([date]) => date);
-  assert.deepEqual(dates, [...dates].sort());
-  assert.equal(new Set(dates).size, dates.length);
-  for (const year of ['2026', '2027', '2028', '2029', '2030'])
-    assert.deepEqual(
-      MOVING_FESTIVALS.filter(([date]) => date.startsWith(year))
-        .map(([, name]) => name)
-        .sort(),
-      ['七夕', '中秋', '元宵', '冬至', '腊八', '除夕', '清明', '端午', '春节', '重阳'].sort(),
-      year,
-    );
-  assert.equal(MOVING_FESTIVALS.length, 50);
+const FILE = new URL('../../../../apps/server/generation/calendar-days.json', import.meta.url);
+const shipped = () => JSON.parse(readFileSync(FILE, 'utf8')) as { days: CalendarDay[] };
+
+test('calendar-days.json is whole: real dates, the right year, every year 2026-2030, no day twice, a tier each', () => {
+  const days = parseCalendarDays(shipped());
+  assert.ok(days.length >= 20);
+  assert.equal(new Set(days.map((day) => day.name)).size, days.length);
+  for (const day of days) {
+    assert.deepEqual(Object.keys(day.dates).map(Number), [...CALENDAR_YEARS], day.name);
+    assert.equal(new Set(Object.values(day.dates)).size, CALENDAR_YEARS.length, `${day.name}: a date twice`);
+  }
+  // the starter list: the major days of before, and the six the owner added; fun days are the owner's to supply
+  assert.deepEqual(
+    days.map((day) => day.name),
+    [
+      '元旦',
+      '腊八',
+      '除夕',
+      '春节',
+      '元宵',
+      '情人节',
+      '白色情人节（日本）',
+      '清明',
+      '520',
+      '母亲节',
+      '端午',
+      '父亲节',
+      '七夕',
+      '中秋',
+      '重阳',
+      '万圣节',
+      '感恩节（美国）',
+      '冬至',
+      '圣诞',
+      '跨年',
+    ],
+  );
+  assert.ok(days.every((day) => day.tier === 'major'));
+});
+
+test('a mistake in the data file is refused when it loads, not shown to a player', () => {
+  const day = (over: Record<string, unknown> = {}) => ({
+    name: '测试日',
+    tier: 'fun',
+    dates: Object.fromEntries(CALENDAR_YEARS.map((year) => [String(year), `${year}-04-01`])),
+    ...over,
+  });
+  const dates = (patch: Record<string, string | undefined>) => ({ ...day().dates, ...patch });
+  assert.equal(parseCalendarDays({ days: [day()] }).length, 1, 'the fixture itself is good');
+  assert.equal(parseCalendarDays({ days: [] }).length, 0);
+  for (const [why, bad] of [
+    ['not an object', null],
+    ['no days', {}],
+    ['an extra key', { days: [], extra: 1 }],
+    ['an extra entry key', { days: [day({ note: 'x' })] }],
+    ['an empty name', { days: [day({ name: '' })] }],
+    ['a padded name', { days: [day({ name: ' 测试日' })] }],
+    ['a long name', { days: [day({ name: '长'.repeat(21) })] }],
+    ['a tier that is not one', { days: [day({ tier: 'minor' })] }],
+    ['a missing tier', { days: [day({ tier: undefined })] }],
+    ['a missing year', { days: [day({ dates: dates({ '2028': undefined }) })] }],
+    ['a year outside 2026-2030', { days: [day({ dates: dates({ '2031': '2031-04-01' }) })] }],
+    ['a date that is not a date', { days: [day({ dates: dates({ '2027': '2027-02-30' }) })] }],
+    ['a date that does not parse', { days: [day({ dates: dates({ '2027': '27-4-1' }) })] }],
+    ['a date in another year', { days: [day({ dates: dates({ '2027': '2028-04-01' }) })] }],
+    ['a day listed twice', { days: [day(), day()] }],
+  ] as const)
+    assert.throws(() => parseCalendarDays(bad), /calendar-days/, why);
+});
+
+// A day added to the data later is only data; these two are stand-ins for the owner's fun list.
+const FUN: CalendarDay[] = [
+  { name: '测试趣味日', tier: 'fun', dates: Object.fromEntries(CALENDAR_YEARS.map((y) => [String(y), `${y}-04-01`])) },
+];
+
+test('tiers: a major day is reported for today and for tomorrow, a fun day for today only', () => {
+  const days: CalendarDay[] = [
+    ...FUN,
+    {
+      name: '测试大节',
+      tier: 'major',
+      dates: Object.fromEntries(CALENDAR_YEARS.map((y) => [String(y), `${y}-04-02`])),
+    },
+  ];
+  const events = (date: string) => todayContextFor(date, undefined, [], days)?.calendarEvents;
+  assert.deepEqual(events('2027-03-31'), undefined, 'a fun day is not announced the day before');
+  assert.deepEqual(events('2027-04-01'), [
+    { name: '测试趣味日', tier: 'fun', offsetDays: 0 },
+    { name: '测试大节', tier: 'major', offsetDays: 1 },
+  ]);
+  assert.deepEqual(events('2027-04-02'), [{ name: '测试大节', tier: 'major', offsetDays: 0 }]);
+  assert.deepEqual(events('2027-04-03'), undefined);
+  // the shipped file has no fun day yet, and every event it gives is major
+  assert.ok(todayContextFor('2026-09-24', undefined, [])!.calendarEvents!.every((event) => event.tier === 'major'));
+  // two days on one date: in the order of the file
+  const twin = (name: string): CalendarDay => ({ name, tier: 'fun', dates: FUN[0]!.dates });
+  assert.deepEqual(
+    todayContextFor('2027-04-01', undefined, [], [twin('乙'), twin('甲')])!.calendarEvents!.map((event) => event.name),
+    ['乙', '甲'],
+  );
+  // outside the years of the data file nothing is reported, until the file is extended
+  assert.equal(todayContextFor('2031-12-25', undefined, []), undefined);
 });
 
 test('a frozen todayContext is read only in the exact shape the helper writes, and never empty', () => {
   const good: TodayContext[] = [
     { selfBirthday: { offsetDays: 0 } },
     { teammateBirthdays: [{ name: '甲', offsetDays: -1 }] },
-    { calendarEvents: [{ name: '中秋', offsetDays: 1 }] },
+    { calendarEvents: [{ name: '中秋', tier: 'major', offsetDays: 1 }] },
     {
       selfBirthday: { offsetDays: 1 },
       teammateBirthdays: [{ name: '甲', offsetDays: 0 }],
-      calendarEvents: [{ name: '春节', offsetDays: 0 }],
+      calendarEvents: [{ name: '春节', tier: 'major', offsetDays: 0 }],
     },
   ];
   for (const value of good) assert.ok(todayContextValid(value), JSON.stringify(value));
@@ -214,7 +333,7 @@ test('a frozen todayContext is read only in the exact shape the helper writes, a
     { teammateBirthdays: [{ name: '甲', offsetDays: 0, birthDate: '2001-03-10' }] },
     { calendarEvents: [{ name: '中秋', offsetDays: -1 }] },
     { calendarEvents: [{ name: '中秋' }] },
-    { calendarEvents: Array.from({ length: 13 }, () => ({ name: '中秋', offsetDays: 0 })) },
+    { calendarEvents: Array.from({ length: 13 }, () => ({ name: '中秋', tier: 'major', offsetDays: 0 })) },
     { selfBirthday: { offsetDays: 0 }, other: true },
   ])
     assert.equal(todayContextValid(value), false, JSON.stringify(value));
@@ -279,14 +398,14 @@ test('an ordinary day: the draft messages (every provider) and both guards are t
 });
 
 test('the words that go with todayContext are pinned: a change is a deliberate change of this hash', () => {
-  assert.equal(sha(WRITER_TODAY_NOTE), '7617783d9637c83a343109e50b11b293592e4ebe222fd24f9bf64608e0dbf871');
+  assert.equal(sha(WRITER_TODAY_NOTE), '4703142f8e693d807717d339c1bfd4d305dac8ddb60ab3b08345e48d17263af4');
   assert.ok(!WRITER_TODAY_NOTE.includes(WRITER_BATCH_NOTE));
 });
 
 const TODAY: TodayContext = {
   selfBirthday: { offsetDays: 0 },
   teammateBirthdays: [{ name: '队友甲', offsetDays: 1 }],
-  calendarEvents: [{ name: '中秋', offsetDays: 1 }],
+  calendarEvents: [{ name: '中秋', tier: 'major', offsetDays: 1 }],
 };
 
 test('todayContext: the user JSON carries it right after the time fields, and the system message ends with the words', () => {

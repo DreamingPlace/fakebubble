@@ -463,7 +463,7 @@ test("today: a run freezes her birthday, the teammates' and the day's festival o
   const expected = {
     selfBirthday: { offsetDays: 1 },
     teammateBirthdays: [{ name: teammate, offsetDays: -1 }],
-    calendarEvents: [{ name: '腊八', offsetDays: 0 }],
+    calendarEvents: [{ name: '腊八', tier: 'major', offsetDays: 0 }],
   };
   const units = f.store.all<{ request_json: string; model_key: string; turn: number }>(
     "SELECT request_json,model_key,turn FROM web_rehearsal_units WHERE kind='cell' ORDER BY model_key,turn",

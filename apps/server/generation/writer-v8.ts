@@ -142,7 +142,7 @@ const batchBlock = (request: TextGenerationRequest) =>
  * `web-today-context`).
  */
 export const WRITER_TODAY_NOTE =
-  '今天有几件事你本来就知道（todayContext，按你这边的日历：offsetDays是0就是今天，-1是昨天，1是明天）：selfBirthday是你自己的生日，teammateBirthdays是队友的生日，calendarEvents是今天或明天的节日。顺着聊天自然地带出来，一次最多提一件，合适才提，不合适就不提；不要像念清单一样把它们一件件说出来。';
+  '今天有几件事你本来就知道（todayContext，按你这边的日历：offsetDays是0就是今天，-1是昨天，1是明天）：selfBirthday是你自己的生日，teammateBirthdays是队友的生日，calendarEvents是今天或明天的日子（tier是major的是大节日；tier是fun的只是有趣的小日子，当个随缘的点缀，只有聊天正好说到那儿才提一句，绝不拿来开场）。顺着聊天自然地带出来，一次最多提一件，合适才提，不合适就不提；不要像念清单一样把它们一件件说出来。';
 const todayBlock = (request: TextGenerationRequest) => (request.todayContext ? `\n\n${WRITER_TODAY_NOTE}` : '');
 
 const sortedPrompts = () => Object.entries(PROMPTS_V8).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
