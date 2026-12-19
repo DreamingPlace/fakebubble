@@ -63,7 +63,9 @@ export class WebBusinessObject extends ProductionObject {
       }
     }
     if (path === '/__test/expire') {
-      sql.exec(
+      // Through the object's own store, as every real expiry change goes: the retention sweep memoizes who is due until the
+      // store's write count moves, and a statement on the raw storage would leave a fresh memo that says nobody is due.
+      (this as unknown as { store: { run(query: string, ...bindings: (string | number)[]): unknown } }).store.run(
         "UPDATE web_guest_retention SET started_at=?,expires_at=? WHERE state='active'",
         Date.now() - 2,
         Date.now() - 1,
