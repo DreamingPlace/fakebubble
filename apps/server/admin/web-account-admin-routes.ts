@@ -457,7 +457,7 @@ export async function routeWebAccountAdmin(
     if (path === `${base}/characters/order`) return { status: 200, body: characters.saveOrder(actor, req.body) };
     const match = path.match(
       new RegExp(
-        `^${base}/characters/([A-Za-z0-9_-]{1,128})/(offline|online|detail|save|discard|preview|publish|review-start|review-status|run-start|run-list|run-detail|preview-detail|previews-status|material-list|material-prepare|voice-model-save|material-upload|material-generate|material-audio|material-approve|take-(?:list|audio|estimate|estimate-direction|upload|generate|generate-all|rewrite|select|rename|delete|approve|bundle)|avatar-upload|avatar-read|speech-estimate|preview-listen|speech-clips|speech-audio|delete-preview|delete-start|delete-status|history|history-version|draft-history|restore|code-save|checklist-dismiss)$`,
+        `^${base}/characters/([A-Za-z0-9_-]{1,128})/(offline|online|detail|save|discard|preview|publish|review-start|review-status|run-start|run-list|run-detail|preview-detail|previews-status|material-list|material-prepare|voice-model-save|material-upload|material-generate|material-audio|material-approve|take-(?:list|audio|estimate|estimate-direction|upload|generate|generate-all|rewrite|select|rename|delete|approve|bundle)|avatar-upload|avatar-read|speech-estimate|preview-listen|rehearsal-speak|speech-clips|speech-audio|delete-preview|delete-start|delete-status|history|history-version|draft-history|restore|code-save|checklist-dismiss)$`,
       ),
     );
     ensure(match, 'NOT_FOUND');
@@ -531,7 +531,9 @@ export async function routeWebAccountAdmin(
             'kind',
             ...(req.body && Object.hasOwn(req.body, 'previewId')
               ? ['previewId']
-              : ['materialId', 'slot', ...optional('lineId')]),
+              : req.body && Object.hasOwn(req.body, 'runId')
+                ? ['runId', 'model', 'turn']
+                : ['materialId', 'slot', ...optional('lineId')]),
           ]),
         ),
       };
@@ -540,8 +542,24 @@ export async function routeWebAccountAdmin(
         status: 200,
         body: await characters.previewListen(actor, id, body(['requestId', 'previewId', 'acknowledgeMicros'])),
       };
+    if (match[2] === 'rehearsal-speak')
+      return {
+        status: 200,
+        body: await characters.rehearsalSpeak(
+          actor,
+          id,
+          body(['requestId', 'runId', 'model', 'turn', 'acknowledgeMicros']),
+        ),
+      };
     if (match[2] === 'speech-clips')
-      return { status: 200, body: characters.speechClips(actor, id, body(['previewId'])) };
+      return {
+        status: 200,
+        body: characters.speechClips(
+          actor,
+          id,
+          body(req.body && Object.hasOwn(req.body, 'runId') ? ['runId'] : ['previewId']),
+        ),
+      };
     if (match[2] === 'speech-audio') return { status: 200, body: characters.speechAudio(actor, id, body(['callId'])) };
     if (match[2] === 'material-audio')
       return {

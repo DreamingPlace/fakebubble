@@ -53,6 +53,7 @@ import { installRehearsal } from '../../../../apps/server/characters/web-rehears
 import { installRehearsalErase } from '../../../../apps/server/characters/web-rehearsal-erase.ts';
 import { installReviewCompare } from '../../../../apps/server/characters/web-review-compare-schema.ts';
 import { installWebOwnerOps } from '../../../../apps/server/admin/web-owner-ops-schema.ts';
+import { installPreviewDraftModels } from '../../../../apps/server/characters/web-preview-draft-model.ts';
 
 const ORIGIN = 'https://fixture.invalid';
 const CHARACTER = 'wei-guagua';
@@ -97,6 +98,7 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
   installWebCharacterCatalog(store);
   const chars = new WebCharacterAdmin(store, clock, admin);
   installWebCharacterPreviews(store);
+  installPreviewDraftModels(store);
   installWebOwnerOps(store);
   installRehearsal(store);
   installRehearsalErase(store);
@@ -149,15 +151,47 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
     hintsBad: false,
     verdictUnknown: false,
   };
+  // The unit being generated, or the 单次预演 being generated (it has no unit: it reads as turn 1 of the key 'preview').
   const unitOfRequest = () =>
     store.get<{ request_json: string; model_key: string; turn: number; seq: number }>(
       "SELECT request_json,model_key,turn,seq FROM web_rehearsal_units WHERE status='generating'",
+    ) ??
+    store.get<{ request_json: string; model_key: string; turn: number; seq: number }>(
+      "SELECT request_json,'preview' model_key,1 turn,0 seq FROM admin_previews WHERE status='generating'",
     )!;
   const generator = new DeepSeekTextGenerator({
     apiKey: 'offline-only',
     keys: { xai: 'offline-x', gemini: 'offline-g' },
+    testKeys: { anthropic: 'sk-ant-OWNER-TEST-KEY-1' },
     fetch: async (url, init) => {
       const body = JSON.parse(String(init!.body));
+      if (String(url).includes('anthropic')) {
+        // Claude on the owner's test key: the draft of a 单次预演 (the review is always the house reviewer).
+        const row = unitOfRequest();
+        events.push(`fetch:anthropic:${body.model}:${body.tools ? 'draft' : 'plain'}:${row.model_key}:${row.turn}`);
+        sent.push({
+          provider: 'anthropic',
+          model: body.model,
+          tool: 'draft',
+          user: JSON.stringify(body.messages),
+          plain: !body.tools,
+          guard: false,
+          temperature: body.temperature,
+        });
+        if (behaviour.unknown && behaviour.unknown.provider === 'anthropic')
+          throw new Error('offline network interrupted');
+        return Response.json({
+          id: 'a2',
+          type: 'message',
+          role: 'assistant',
+          model: body.model,
+          stop_reason: 'tool_use',
+          content: [
+            { type: 'tool_use', id: 't', name: body.tools[0].name, input: draftWire(JSON.parse(row.request_json)) },
+          ],
+          usage: { input_tokens: 1000, output_tokens: 300 },
+        });
+      }
       const provider = String(url).includes('x.ai')
         ? 'xai'
         : String(url).includes('googleapis')
@@ -280,12 +314,22 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
     const estimate = chars.rehearsalEstimate(auth, CHARACTER, body);
     return chars.rehearsalStart(auth, CHARACTER, { ...body, requestId, acknowledgeMicros: estimate.totalMicros });
   };
+  let singles = 0;
+  const single = (over: Record<string, unknown> = {}) =>
+    chars.startPreview(auth, CHARACTER, {
+      requestId: `single-${String(++singles).padStart(4, '0')}`,
+      draftRevision: saved.revision,
+      profileHash: saved.contentHash,
+      message: '今天好吗',
+      ...over,
+    });
   return {
     store,
     chars,
     auth,
     member,
     budget,
+    single,
     events,
     sent,
     judged,
@@ -565,4 +609,151 @@ test('40 refusals: a refusal waiting cannot lift fails the cell at once with its
   assert.equal(detail.columns[0]!.cells[0]!.errorCode, 'WEB_PROVIDER_CAPACITY_MISSING');
   assert.equal(detail.columns[0]!.counts.failed, 1);
   assert.equal(detail.columns[0]!.counts.codes.WEB_PROVIDER_CAPACITY_MISSING, 1);
+});
+
+// ---- the draft model of a 单次预演 ---------------------------------------------------------------------------------
+
+const attemptsOf = (f: ReturnType<typeof fixture>, previewId: string) =>
+  f.store.all<{
+    phase: string;
+    model: string;
+    state: string;
+    held_micros: number;
+    charged_micros: number | null;
+    shared_settled: number;
+  }>(
+    'SELECT phase,model,state,held_micros,charged_micros,shared_settled FROM web_character_preview_attempts WHERE preview_id=? ORDER BY phase',
+    previewId,
+  );
+const previewOf = (f: ReturnType<typeof fixture>, previewId: string) =>
+  f.store.get<{ status: string; evidence_kind: string; error_code: string | null; result_json: string | null }>(
+    'SELECT status,evidence_kind,error_code,result_json FROM admin_previews WHERE id=?',
+    previewId,
+  )!;
+const spentOf = (f: ReturnType<typeof fixture>, provider: string) =>
+  f.store.get<{ held_micros: number; spent_micros: number }>(
+    'SELECT held_micros,spent_micros FROM web_provider_spending WHERE provider=?',
+    provider,
+  )!;
+
+test('a 单次预演 on another draft model: the model reaches the run, is reserved before the send, and is never publish proof', async (t) => {
+  const f = fixture(t);
+  // The default is what it always was: DeepSeek, publish proof, nothing frozen.
+  const plain = f.single();
+  assert.equal(previewOf(f, plain.previewId).evidence_kind, 'deepseek');
+  assert.equal(f.store.get('SELECT 1 FROM web_preview_draft_models WHERE preview_id=?', plain.previewId), undefined);
+  await drain(f);
+  assert.equal(previewOf(f, plain.previewId).status, 'succeeded');
+  assert.deepEqual([...new Set(f.sent.map((s) => s.provider))], ['deepseek']);
+  assert.equal(JSON.parse(previewOf(f, plain.previewId).result_json!).provider, 'deepseek');
+  const before = f.sent.length;
+
+  const chosen = f.single({ model: 'gemini' });
+  assert.equal(previewOf(f, chosen.previewId).evidence_kind, 'fixture', 'the publish gate only takes a DeepSeek proof');
+  assert.equal(
+    f.store.get<{ model_key: string }>(
+      'SELECT model_key FROM web_preview_draft_models WHERE preview_id=?',
+      chosen.previewId,
+    )?.model_key,
+    'gemini',
+  );
+  f.events.length = 0;
+  await drain(f);
+  const row = previewOf(f, chosen.previewId);
+  assert.equal(row.status, 'succeeded');
+  const result = JSON.parse(row.result_json!);
+  assert.deepEqual([result.provider, result.model], ['gemini', 'gemini-3.8-flash']);
+  // The draft went to Gemini, the review stays with the house reviewer, and each was reserved before it was sent.
+  assert.deepEqual(
+    f.sent.slice(before).map((s) => `${s.provider}:${s.tool}`),
+    ['gemini:draft', 'deepseek:review'],
+  );
+  assert.deepEqual(
+    f.events.map((e) => e.split(':').slice(0, 2).join(':')),
+    ['reserve:undefined', 'fetch:gemini', 'reserve:undefined', 'fetch:deepseek'],
+  );
+  assert.deepEqual(
+    attemptsOf(f, chosen.previewId).map((a) => [a.phase, a.model, a.state, a.shared_settled]),
+    [
+      ['draft', 'gemini-3.8-flash', 'known', 1],
+      ['review', 'deepseek-v4-pro', 'known', 1],
+    ],
+  );
+  // Gemini's own spending was held and settled, and its capacity ticket given back.
+  assert.ok(spentOf(f, 'gemini').spent_micros > 0);
+  assert.equal(spentOf(f, 'gemini').held_micros, 0);
+  assert.equal(
+    f.store.get<{ reserved: number }>(
+      "SELECT reserved FROM web_external_budgets WHERE provider='gemini' AND stage='text' AND phase='draft'",
+    )!.reserved,
+    0,
+  );
+  // The same request id with another model is another request.
+  assert.throws(() => f.single({ requestId: 'single-0002', model: 'xai' }), /IDEMPOTENCY_CONFLICT/);
+});
+
+test('a 单次预演 refuses a model that is not a choice before anything is queued', (t) => {
+  const f = fixture(t);
+  const count = () => f.store.get<{ n: number }>('SELECT count(*) n FROM admin_previews')!.n;
+  assert.throws(() => f.single({ model: 'anthropic@claude-x-v7' }), /PREVIEW_MODEL_UNAVAILABLE/, 'no test key');
+  assert.throws(() => f.single({ model: 'gemini-v8' }), /INVALID_PREVIEW_MODEL/, 'a 新 column is not a 单次预演 model');
+  assert.throws(() => f.single({ model: 'gemini-v8p' }), /INVALID_PREVIEW_MODEL/);
+  assert.throws(() => f.single({ model: 'nonsense' }), /INVALID_PREVIEW_MODEL/);
+  assert.throws(() => f.single({ model: 7 }), /INVALID_PREVIEW_MODEL/);
+  f.store.run("DELETE FROM web_external_budgets WHERE provider='xai'");
+  assert.throws(() => f.single({ model: 'xai' }), /PREVIEW_MODEL_UNAVAILABLE/, 'no capacity ticket for it');
+  assert.equal(count(), 0);
+  // DeepSeek asked for by name is the default: no row, still proof.
+  const named = f.single({ model: 'deepseek' });
+  assert.equal(previewOf(f, named.previewId).evidence_kind, 'deepseek');
+  assert.equal(f.store.get('SELECT 1 FROM web_preview_draft_models'), undefined);
+});
+
+test('a draft that may have been sent on the chosen model ends UNKNOWN: kept reserved, never sent again', async (t) => {
+  const f = fixture(t);
+  const chosen = f.single({ model: 'gemini' });
+  f.behaviour.unknown = { provider: 'gemini', turn: 1 };
+  await drain(f);
+  assert.deepEqual(
+    [previewOf(f, chosen.previewId).status, previewOf(f, chosen.previewId).error_code],
+    ['failed', 'PREVIEW_CALL_UNKNOWN'],
+  );
+  assert.deepEqual(
+    attemptsOf(f, chosen.previewId).map((a) => [a.phase, a.state]),
+    [['draft', 'unknown']],
+  );
+  const held = spentOf(f, 'gemini').held_micros;
+  assert.ok(held > 0, 'the reservation is kept');
+  const sent = f.sent.length;
+  f.behaviour.unknown = null;
+  f.tick(700_000);
+  await drain(f);
+  assert.equal(f.sent.length, sent, 'it is never sent again');
+  assert.equal(spentOf(f, 'gemini').held_micros, held, 'and never released');
+});
+
+test("a 单次预演 on the owner's own test key (Claude) holds and charges nothing, and the review is still paid", async (t) => {
+  const f = fixture(t);
+  Object.assign(f.store, { rehearsalTestModels: { anthropic: [{ id: 'claude-x', name: 'Claude X' }] } });
+  const chosen = f.single({ model: 'anthropic@claude-x-v7' });
+  f.events.length = 0;
+  await drain(f);
+  const row = previewOf(f, chosen.previewId);
+  assert.equal(row.status, 'succeeded');
+  assert.deepEqual(
+    [JSON.parse(row.result_json!).provider, JSON.parse(row.result_json!).model],
+    ['anthropic', 'claude-x'],
+  );
+  const [draft, review] = attemptsOf(f, chosen.previewId);
+  assert.deepEqual(
+    [draft!.phase, draft!.model, draft!.held_micros, draft!.charged_micros, draft!.shared_settled],
+    ['draft', 'claude-x', 1, 0, 1],
+  );
+  assert.ok(review!.charged_micros! > 0, 'the house reviewer is paid from the shared budget');
+  // Only the review was reserved in the shared budget.
+  assert.deepEqual(
+    f.events.map((e) => e.split(':').slice(0, 2).join(':')),
+    ['fetch:anthropic', 'reserve:undefined', 'fetch:deepseek'],
+  );
+  assert.equal(f.store.get('SELECT 1 FROM web_provider_spending WHERE provider=?', 'anthropic'), undefined);
 });

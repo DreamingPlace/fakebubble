@@ -224,6 +224,8 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   REHEARSAL_JUDGE_UNAVAILABLE: '评判模型暂时不可用，没有发送任何调用。',
   REHEARSAL_LEASE_STALE: '这次多轮预演的处理权已过期，请刷新后核对。',
   REHEARSAL_MEMES_NEED_CAST: '梗与故事需要带上关系与故事。',
+  INVALID_PREVIEW_MODEL: '模型选择无效，请重新选择。',
+  PREVIEW_MODEL_UNAVAILABLE: '所选模型在这个环境里不可用。',
   REHEARSAL_MODEL_UNAVAILABLE: '所选模型在这个环境里不可用。',
   REHEARSAL_NAME_TAKEN: '已有同名脚本，请换一个名字。',
   REHEARSAL_OUTPUT_UNCONFIRMED: '多轮预演的输出没有被确认，不会重发。',
@@ -292,6 +294,7 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   WEB_COCREATION_WORDINGS_SCHEMA_MISMATCH: '这个站点的共创题目表与程序不一致，请联系主管理员。',
   WEB_COCREATION_RELATIONS_SCHEMA_MISMATCH: '这个站点的共创关系表与程序不一致，请联系主管理员。',
   WEB_REHEARSAL_SCHEMA_MISMATCH: '这个站点的多轮预演表与程序不一致，请联系主管理员。',
+  WEB_PREVIEW_DRAFT_MODEL_SCHEMA_MISMATCH: '这个站点的预演模型表与程序不一致，请联系主管理员。',
   WEB_REVIEW_COMPARE_SCHEMA_MISMATCH: '这个站点的对比表与程序不一致，请联系主管理员。',
   // ---- codes the console shows beside a result (系统状态, 测试对话, 预演 results) ----
   WEB_SYSTEM_SOURCES_UNAVAILABLE: '暂时读不到预算服务。',

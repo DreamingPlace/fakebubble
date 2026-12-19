@@ -32,6 +32,8 @@ import { installReviewCompare } from '../../../../apps/server/characters/web-rev
 import { installWebOwnerOps } from '../../../../apps/server/admin/web-owner-ops-schema.ts';
 import { installWebClipTakes } from '../../../../apps/server/characters/web-clip-takes-schema.ts';
 import { chooseSiteVoiceModel } from '../../fixtures/site-voice-model.ts';
+import { writeCharacterVoiceChoice } from '../../../../apps/server/generation/web-voice-model-setting.ts';
+import { eraseRehearsalRun } from '../../../../apps/server/characters/web-rehearsal-erase.ts';
 
 const ORIGIN = 'https://fixture.invalid';
 type Mode = 'normal' | 'throw' | 'wrong-rate' | 'silent' | 'hang';
@@ -196,6 +198,64 @@ function fixture(t: test.TestContext) {
     );
     return previewId;
   };
+  /** A 多轮预演 run with one finished reply per turn (the runner has its own tests): `replies[i]` are the bubbles of turn i + 1. */
+  let runs = 0;
+  const rehearsal = (replies: string[][], status = 'done') => {
+    const runId = `run-${++runs}`;
+    raw.run(
+      `INSERT INTO web_rehearsal_runs(id,request_id,request_hash,character_id,draft_revision,profile_hash,script_name,source_kind,
+      models_json,with_cast,frozen_json,frozen_digest,reviewer,estimated_micros,member_id,session_id,created_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      runId,
+      `rehearsal-request-${runs}`,
+      'h',
+      'wei-guagua',
+      saved.revision,
+      saved.contentHash,
+      '日常闲聊',
+      'set',
+      '["deepseek"]',
+      0,
+      '{}',
+      'd',
+      'deepseek-v4-pro',
+      0,
+      'member',
+      'session',
+      now,
+    );
+    replies.forEach((bubbles, at) =>
+      raw.run(
+        `INSERT INTO web_rehearsal_units(run_id,seq,kind,model_key,turn,status,deadline_at,retry_at,result_json)
+        VALUES (?,?,'cell','deepseek',?,?,?,?,?)`,
+        runId,
+        at + 1,
+        at + 1,
+        status,
+        now + 600_000,
+        now,
+        status === 'done' ? JSON.stringify({ bubbles, answered: null }) : null,
+      ),
+    );
+    return runId;
+  };
+  const replyEstimate = (runId: string, turn = 1) =>
+    chars.speechEstimate(auth, 'wei-guagua', { kind: 'rehearsal', runId, model: 'deepseek', turn }) as {
+      ok: true;
+      calls: number;
+      estimateMicros: number;
+      model: string;
+    };
+  const voiceReply = (runId: string, turn = 1, requestId = `voice-${runId}-${turn}`, ack?: number) =>
+    chars.rehearsalSpeak(auth, 'wei-guagua', {
+      requestId,
+      runId,
+      model: 'deepseek',
+      turn,
+      acknowledgeMicros: ack ?? replyEstimate(runId, turn).estimateMicros,
+    });
+  const replyClips = (runId: string) =>
+    chars.speechClips(auth, 'wei-guagua', { runId }) as ReturnType<WebAdminSpeech['rehearsalClips']>;
   const listenOf = (previewId: string) =>
     chars.speechEstimate(auth, 'wei-guagua', { kind: 'preview', previewId }) as { ok: true; estimateMicros: number };
   const listen = (previewId: string, requestId = 'listen-1', ack?: number) =>
@@ -230,6 +290,10 @@ function fixture(t: test.TestContext) {
     estimateOf,
     generate,
     succeededPreview,
+    rehearsal,
+    replyEstimate,
+    voiceReply,
+    replyClips,
     listen,
     listenOf,
     mode: (m: Mode) => {
@@ -678,4 +742,138 @@ test('the 预演 purge and the character deletion remove the audio; the ledger k
   // The deleted character cannot be spoken for any more.
   await assert.rejects(() => f.generate(id, 'footer', 'after-delete', 1), /CHARACTER_DELETED|NOT_FOUND|DRAFT_CONFLICT/);
   assert.equal(f.sent.length, 3);
+});
+
+test('配音: one reply is ONE confirmed call on her voice model, reserved before it is sent; a replay spends nothing', async (t) => {
+  const f = fixture(t),
+    runId = f.rehearsal([['早呀', '今天也要加油'], ['嗯']]);
+  const estimate = f.replyEstimate(runId);
+  assert.equal(estimate.calls, 1, 'two bubbles are one line, one call');
+  const first = await f.voiceReply(runId);
+  assert.equal(first.clips.length, 1);
+  assert.equal(f.sent.length, 1);
+  assert.ok(f.sent[0]!.text.endsWith('早呀 今天也要加油'), 'the bubbles in order, as one line');
+  assert.equal(f.sent[0]!.reservedBeforeSend, true, 'the shared reservation exists before the send');
+  assert.ok(f.sent[0]!.heldBeforeSend > 0);
+  assert.deepEqual(
+    f.ledger().map((r) => [r.state, r.outcome, r.shared_settled]),
+    [['known', 'succeeded', 1]],
+  );
+  assert.ok(first.clips[0]!.chargedMicros > 0 && first.clips[0]!.chargedMicros <= estimate.estimateMicros);
+  const again = await f.voiceReply(runId);
+  assert.equal(again.clips[0]!.callId, first.clips[0]!.callId);
+  assert.equal(f.sent.length, 1, 'the same click sent twice is one charge');
+  assert.equal(f.ledger().length, 1);
+  // The page reads it back with the cell it belongs to, and plays its audio through the admin audio route.
+  const read = f.replyClips(runId);
+  assert.deepEqual(
+    read.clips.map((c) => [c.modelKey, c.turn, c.callId]),
+    [['deepseek', 1, first.clips[0]!.callId]],
+  );
+  const audio = f.chars.speechAudio(f.auth, 'wei-guagua', { callId: first.clips[0]!.callId });
+  assert.equal(createHash('sha256').update(Buffer.from(audio.base64, 'base64')).digest('hex'), audio.sha256);
+  // A reply that is not finished, another turn that does not exist, a run of another character: nothing is held.
+  const waiting = f.rehearsal([['还没好']], 'queued');
+  assert.deepEqual(f.replyEstimate(waiting), { ok: false, reason: 'NOT_SUCCEEDED' });
+  await assert.rejects(() => f.voiceReply(waiting, 1, 'waiting', 1), /SPEECH_REPLY_NOT_READY/);
+  await assert.rejects(() => f.voiceReply(runId, 3, 'missing', 1), /NOT_FOUND/);
+  await assert.rejects(
+    () =>
+      f.chars.rehearsalSpeak(f.auth, 'jojo', {
+        requestId: 'other',
+        runId,
+        model: 'deepseek',
+        turn: 1,
+        acknowledgeMicros: 1,
+      }),
+    /NOT_FOUND|PERMISSION/,
+  );
+  assert.equal(f.sent.length, 1);
+  assert.equal(f.ledger().length, 1);
+});
+
+test('配音 speaks with the voice model chosen for her, else the site switch (S3 Pro or Drama 3), read again at every click', async (t) => {
+  const f = fixture(t),
+    runId = f.rehearsal([['一', '二'], ['三'], ['四']]);
+  chooseSiteVoiceModel(f.store, 's3-pro');
+  assert.equal(f.replyEstimate(runId, 1).model, 's3-pro');
+  await f.voiceReply(runId, 1);
+  chooseSiteVoiceModel(f.store, 'drama-3');
+  assert.equal(f.replyEstimate(runId, 2).model, 'drama-3');
+  await f.voiceReply(runId, 2);
+  writeCharacterVoiceChoice(f.store, 1, 'fixture-owner', 'wei-guagua', 's3-pro');
+  assert.equal(f.replyEstimate(runId, 3).model, 's3-pro', 'her own choice wins over the site');
+  await f.voiceReply(runId, 3);
+  assert.deepEqual(
+    f.sent.map((s) => s.model),
+    ['s3-pro', 'drama-3', 's3-pro'],
+  );
+});
+
+test('配音 refuses a double click: one reply in flight, or already voiced, is never charged a second time', async (t) => {
+  const f = fixture(t),
+    runId = f.rehearsal([['早呀'], ['晚安']]);
+  f.mode('hang');
+  const first = f.voiceReply(runId, 1, 'click-a');
+  const settled = assert.rejects(first, /SPEECH_CALL_UNKNOWN/);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(f.sent.length, 1);
+  await assert.rejects(() => f.voiceReply(runId, 1, 'click-b'), /SPEECH_IN_PROGRESS/);
+  await assert.rejects(() => f.voiceReply(runId, 1, 'click-a'), /SPEECH_IN_PROGRESS/);
+  assert.equal(f.sent.length, 1, 'neither click sent anything');
+  assert.equal(f.ledger().length, 1, 'and neither held anything');
+  f.release();
+  await settled;
+  // A reply that has its clip plays: a new click would be a second charge for the same line, so it is refused.
+  f.mode('normal');
+  await f.voiceReply(runId, 2, 'two-a');
+  await assert.rejects(() => f.voiceReply(runId, 2, 'two-b'), /SPEECH_ALREADY_SPOKEN/);
+  assert.equal(f.sent.length, 2);
+  assert.equal(f.ledger().length, 2);
+});
+
+test('配音 records an UNKNOWN call: kept reserved, never sent again, shown for the reply; a new click is a new, confirmed call', async (t) => {
+  const f = fixture(t),
+    runId = f.rehearsal([['早呀']]);
+  const estimate = f.replyEstimate(runId).estimateMicros;
+  f.mode('throw');
+  await assert.rejects(() => f.voiceReply(runId, 1, 'try-1'), /SPEECH_CALL_UNKNOWN/);
+  assert.equal(f.sent.length, 1);
+  const held = f.fishShared().heldMicros;
+  assert.ok(held >= estimate, 'the shared reservation stays');
+  assert.ok(f.spending().held_micros > 0, 'and so does the local hold');
+  f.mode('normal');
+  await assert.rejects(() => f.voiceReply(runId, 1, 'try-1'), /SPEECH_CALL_UNKNOWN/, 'the same click is never retried');
+  assert.equal(f.sent.length, 1);
+  assert.equal(await f.speech().recoverBills(), 0, 'a restart does not release it');
+  assert.equal(f.fishShared().heldMicros, held);
+  assert.deepEqual(f.replyClips(runId), {
+    clips: [],
+    issues: [{ modelKey: 'deepseek', turn: 1, state: 'unknown', code: 'SPEECH_PROVIDER_FAILED' }],
+  });
+  // The person clicks again: a new request, a new reservation on top of the kept one.
+  const retry = await f.voiceReply(runId, 1, 'try-2');
+  assert.equal(retry.clips.length, 1);
+  assert.equal(f.sent.length, 2);
+  assert.ok(f.fishShared().heldMicros >= held, 'the first reservation is still there');
+  assert.deepEqual(
+    f.ledger().map((r) => r.state),
+    ['unknown', 'known'],
+  );
+  // A changed estimate holds nothing.
+  const other = f.rehearsal([['别的']]);
+  await assert.rejects(() => f.voiceReply(other, 1, 'stale', estimate + 1), /SPEECH_ESTIMATE_CHANGED/);
+  assert.equal(f.ledger().length, 2);
+});
+
+test('配音: erasing the run removes the voiced audio, and the ledger keeps the bill', async (t) => {
+  const f = fixture(t),
+    runId = f.rehearsal([['早呀']]);
+  const { clips } = await f.voiceReply(runId);
+  assert.equal(f.replyClips(runId).clips.length, 1);
+  f.store.transaction(() => eraseRehearsalRun(f.store as never, runId, 1_800_000_000_001));
+  assert.equal(f.store.get<{ n: number }>('SELECT count(*) n FROM web_speech_admin_audio')!.n, 0);
+  assert.equal(f.ledger().length, 1, 'the money record stays');
+  assert.throws(() => f.chars.speechAudio(f.auth, 'wei-guagua', { callId: clips[0]!.callId }), /NOT_FOUND/);
+  await assert.rejects(() => f.voiceReply(runId, 1, 'after-erase', 1), /NOT_FOUND/);
 });

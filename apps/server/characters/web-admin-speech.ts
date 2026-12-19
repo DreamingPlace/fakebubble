@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { EXPRESSIONS, SOUND_CUES } from '../../../packages/contracts/index.ts';
 import type { Clock, Expression, SoundCue } from '../../../packages/contracts/index.ts';
 import type { FishModel, VoiceIdentity } from '../../../packages/contracts/audio.ts';
-import { siteVoiceModel } from '../generation/web-voice-model-setting.ts';
+import { characterVoiceChoice, siteVoiceModel } from '../generation/web-voice-model-setting.ts';
 import { DetailedError, DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { fishSpeechRequest } from '../../../workers/audio/fish.ts';
 import { finalizeFishWav, inspectPCM } from '../../../workers/audio/wav.ts';
@@ -17,6 +17,10 @@ import { readWebPreview } from './web-character-preview.ts';
 import { identifier } from './template-validation.ts';
 import { effectiveVoice } from './web-clip-manifest.ts';
 import type { VoiceBinding } from '../../../packages/contracts/media.ts';
+import { REHEARSAL_TURNS_MAX } from '../../../packages/contracts/web-rehearsal.ts';
+import { rehearsalReplyPrefix, rehearsalReplyTarget } from './web-admin-speech-schema.ts';
+import { rehearsalInstalled } from './web-rehearsal-schema.ts';
+import { rehearsalNotErased } from './web-rehearsal-erase.ts';
 
 /** Same shared authority the live reply and the 预演 use. Provider is always 'fish' here. */
 export type WebAdminSpeechBudget = PaidCallBudget<'fish'>;
@@ -75,6 +79,11 @@ export class WebAdminSpeech {
       }),
     });
     this.nextId = nextId;
+  }
+  /** The model a character's voice clips are made with now: the one chosen for her, else the site's (read again at every call). */
+  private voiceModelOf(characterId: string): FishModel {
+    const choice = characterVoiceChoice(this.store, characterId);
+    return choice === 'site' ? this.siteModel : choice;
   }
   /** The model every un-pinned voice speaks with now: the owner's site setting, read again at every call. */
   get siteModel(): FishModel {
@@ -526,8 +535,165 @@ export class WebAdminSpeech {
     }
     return { clips };
   }
+
+  // ---- 多轮预演 配音 ------------------------------------------------------------------------------------------------
+  /**
+   * One finished reply of a 多轮预演 as ONE call: its bubbles, in order, read as one line. A run keeps only the bubbles' text, so the
+   * line is spoken neutral and without a sound cue. The voice is the character's own and the model is the one chosen for her (else
+   * the site's), exactly as a clip made for her.
+   */
+  private rehearsalReply(characterId: string, runId: unknown, modelKey: unknown, turn: unknown, requestId: string) {
+    identifier(runId);
+    ensure(rehearsalInstalled(this.store), 'SPEECH_REPLY_NOT_READY');
+    ensure(
+      typeof modelKey === 'string' && modelKey.length > 0 && modelKey.length <= 200 && Number.isSafeInteger(turn),
+      'SPEECH_REQUEST_INVALID',
+    );
+    ensure((turn as number) >= 1 && (turn as number) <= REHEARSAL_TURNS_MAX, 'SPEECH_REQUEST_INVALID');
+    const run = this.store.get<{ character_id: string; draft_revision: number }>(
+      `SELECT character_id,draft_revision FROM web_rehearsal_runs r WHERE id=?${rehearsalNotErased(this.store)}`,
+      runId,
+    );
+    ensure(run && run.character_id === characterId, 'NOT_FOUND');
+    const unit = this.store.get<{ seq: number; status: string; result_json: string | null }>(
+      "SELECT seq,status,result_json FROM web_rehearsal_units WHERE run_id=? AND kind='cell' AND model_key=? AND turn=?",
+      runId,
+      modelKey as string,
+      turn as number,
+    );
+    ensure(unit, 'NOT_FOUND');
+    ensure(unit.status === 'done' && unit.result_json, 'SPEECH_REPLY_NOT_READY');
+    const bubbles = (JSON.parse(unit.result_json) as { bubbles?: unknown }).bubbles;
+    const lines = Array.isArray(bubbles) ? bubbles.filter((b): b is string => typeof b === 'string' && !!b.trim()) : [];
+    ensure(lines.length > 0, 'SPEECH_REPLY_NOT_READY');
+    // A run that rehearsed the LIVE version has no draft revision of its own: her voice is then the current draft's.
+    const revision = this.store.get(
+      'SELECT 1 FROM web_character_revisions WHERE character_id=? AND revision=?',
+      characterId,
+      run.draft_revision,
+    )
+      ? run.draft_revision
+      : this.store.get<{ revision: number }>(
+          'SELECT revision FROM web_character_drafts WHERE character_id=?',
+          characterId,
+        )?.revision;
+    ensure(revision, 'SPEECH_VOICE_REQUIRED');
+    const call: Call = {
+      characterId,
+      revision,
+      purpose: 'preview',
+      targetId: rehearsalReplyTarget(runId as string, unit.seq),
+      requestId,
+      ordinal: 0,
+      text: lines.join(' '),
+      model: this.voiceModelOf(characterId),
+    };
+    return { revision, call };
+  }
+  /** What voicing one reply would cost, without holding anything; or why it is not offered. */
+  estimateRehearsalReply(characterId: string, runId: unknown, modelKey: unknown, turn: unknown) {
+    let planned;
+    try {
+      planned = this.rehearsalReply(characterId, runId, modelKey, turn, 'estimate');
+    } catch (error) {
+      if (error instanceof DomainError && error.code === 'SPEECH_REPLY_NOT_READY')
+        return { ok: false as const, reason: 'NOT_SUCCEEDED' };
+      throw error;
+    }
+    return this.estimateCalls(characterId, planned.revision, [planned.call]);
+  }
+  /**
+   * 配音: speak ONE reply (one click = one Fish call = one clip). The caller confirms the estimate it was shown. Another click
+   * for a reply that is being voiced is refused, and so is one for a reply that already has its clip (it plays, it is not paid again).
+   * A call that ended UNKNOWN is never sent again and keeps its reservation; a new click is a new call with its own estimate.
+   */
+  async speakRehearsalReply(
+    authorize: () => Actor,
+    characterId: string,
+    input: { requestId: unknown; runId: unknown; modelKey: unknown; turn: unknown; acknowledgeMicros: unknown },
+  ) {
+    identifier(input.requestId);
+    const planned = this.rehearsalReply(
+      characterId,
+      input.runId,
+      input.modelKey,
+      input.turn,
+      input.requestId as string,
+    );
+    if (!this.byRequest(planned.call.requestId, 0)) {
+      ensure(
+        !this.store.get(
+          "SELECT 1 FROM web_speech_admin_calls WHERE purpose='preview' AND target_id=? AND state IN ('intent','sent') LIMIT 1",
+          planned.call.targetId,
+        ),
+        'SPEECH_IN_PROGRESS',
+      );
+      ensure(this.clips(characterId, 'preview', planned.call.targetId).length === 0, 'SPEECH_ALREADY_SPOKEN');
+    }
+    ensure(Number.isSafeInteger(input.acknowledgeMicros), 'SPEECH_ESTIMATE_CHANGED');
+    const { clip } = await this.speak(authorize, {
+      ...planned.call,
+      acknowledgeMicros: input.acknowledgeMicros as number,
+    });
+    return { clips: [clip] };
+  }
+  /**
+   * The voiced replies of one run that still have their audio, and the replies whose call ended UNKNOWN or released (an UNKNOWN
+   * call keeps its reservation and is never sent again, so the page keeps saying so).
+   */
+  rehearsalClips(characterId: string, runId: unknown): { clips: RehearsalReplyClip[]; issues: RehearsalReplyIssue[] } {
+    identifier(runId);
+    if (!rehearsalInstalled(this.store)) return { clips: [], issues: [] };
+    const run = this.store.get<{ character_id: string }>(
+      'SELECT character_id FROM web_rehearsal_runs WHERE id=?',
+      runId,
+    );
+    ensure(run && run.character_id === characterId, 'NOT_FOUND');
+    const prefix = rehearsalReplyPrefix(runId as string);
+    const cells = new Map(
+      this.store
+        .all<{ seq: number; model_key: string; turn: number }>(
+          "SELECT seq,model_key,turn FROM web_rehearsal_units WHERE run_id=? AND kind='cell'",
+          runId,
+        )
+        .map((u) => [rehearsalReplyTarget(runId as string, u.seq), { modelKey: u.model_key, turn: u.turn }]),
+    );
+    const calls = this.store.all<{ id: string; target_id: string; state: string; error_code: string | null }>(
+      `SELECT id,target_id,state,error_code FROM web_speech_admin_calls
+      WHERE character_id=? AND purpose='preview' AND substr(target_id,1,?)=? ORDER BY created_at,id`,
+      characterId,
+      prefix.length,
+      prefix,
+    );
+    const clips: RehearsalReplyClip[] = [];
+    const issues: RehearsalReplyIssue[] = [];
+    for (const call of calls) {
+      const cell = cells.get(call.target_id);
+      if (!cell) continue;
+      if (call.state === 'known' && this.store.get('SELECT 1 FROM web_speech_admin_audio WHERE call_id=?', call.id))
+        clips.push({ ...this.clipOf(call.id), ...cell });
+      else if (call.state === 'unknown' || call.state === 'released')
+        issues.push({
+          ...cell,
+          state: call.state,
+          code: call.error_code ?? (call.state === 'unknown' ? 'SPEECH_CALL_UNKNOWN' : 'WEB_SHARED_BUDGET_EXHAUSTED'),
+        });
+    }
+    return { clips, issues };
+  }
+}
+export interface RehearsalReplyIssue {
+  modelKey: string;
+  turn: number;
+  state: 'unknown' | 'released';
+  code: string;
 }
 
+/** One voiced 多轮预演 reply, as the run page lists it: which cell it is and the clip that speaks it. */
+export interface RehearsalReplyClip extends AdminClip {
+  modelKey: string;
+  turn: number;
+}
 export type Call = {
   characterId: string;
   revision: number;

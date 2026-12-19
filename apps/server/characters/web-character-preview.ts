@@ -17,6 +17,8 @@ import {
 } from './web-character-catalog.ts';
 import { NEW_PLAYER_RELATIONSHIP } from '../../../packages/contracts/relationships.ts';
 import { freezePreviewReviewModel } from '../admission/web-review-model.ts';
+import { modelUsableHere } from '../generation/web-text-routing.ts';
+import { freezePreviewDraftModel, previewDraftColumn } from './web-preview-draft-model.ts';
 import { castContextEnabled, castForPreview, castTablesExist, latestPublication } from '../cast/cast-store.ts';
 
 export const previewDigest = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -155,12 +157,20 @@ interface QueuedInput {
   message: string;
   simulatedMinute: number | null;
   castSource: PreviewCastSource | null;
+  /** The draft model (a 多轮预演 v7 column key) a 单次预演 was asked to use; null = the default, DeepSeek. */
+  model: string | null;
   deadlineAt: (now: number) => number;
 }
 function castSourceField(value: unknown): PreviewCastSource | null {
   if (value === undefined) return null;
   ensure((PREVIEW_CAST_SOURCES as readonly unknown[]).includes(value), 'INVALID_CAST_SOURCE');
   return value as PreviewCastSource;
+}
+/** null = not asked, or the default model: DeepSeek is no choice, it is what a 预演 always was. */
+function draftModelField(value: unknown): string | null {
+  if (value === undefined || value === null || value === 'deepseek') return null;
+  previewDraftColumn(value);
+  return value as string;
 }
 function startFields(input: Record<string, unknown>) {
   identifier(input.requestId);
@@ -204,9 +214,11 @@ export class WebCharacterPreviews {
       'message',
       'simulatedTime',
       'castSource',
+      'model',
     ]);
     nonempty(input.message, PREVIEW_INPUT_MAX);
     const fields = startFields(input);
+    const model = draftModelField(input.model);
     const digest = contentHash([actor.memberId, characterId, input]);
     return this.store.transaction(() => {
       const now = this.clock.now();
@@ -227,9 +239,15 @@ export class WebCharacterPreviews {
         WHERE p.status IN ('queued','generating')`)!.n < 8,
         'PREVIEW_QUEUE_FULL',
       );
+      // The model is checked where it is chosen: the same availability the 多轮预演 checks (a key, a price, a capacity ticket).
+      if (model !== null) {
+        const column = previewDraftColumn(model);
+        ensure(modelUsableHere(this.store, column.model, now, column.byokModel), 'PREVIEW_MODEL_UNAVAILABLE');
+      }
       const id = this.enqueue(actor, characterId, now, digest, {
         ...fields,
         message: input.message as string,
+        model,
         deadlineAt: (at) => at + 600_000,
       });
       return webPreviewDTO(readWebPreview(this.store, id));
@@ -343,6 +361,7 @@ export class WebCharacterPreviews {
           ...fields,
           requestId: `${fields.requestId}-${index + 1}`,
           message: line.text,
+          model: null,
           deadlineAt: (at) => at + 600_000 + index * 120_000,
         });
         this.store.run(
@@ -450,7 +469,7 @@ export class WebCharacterPreviews {
     const json = JSON.stringify(request);
     this.store.run(
       `INSERT INTO admin_previews(id,character_id,draft_revision,content_hash,prompt_hash,request_id,request_hash,
-      status,evidence_kind,request_json,created_at) VALUES (?,?,?,?,?,?,?,'queued','deepseek',?,?)`,
+      status,evidence_kind,request_json,created_at) VALUES (?,?,?,?,?,?,?,'queued',?,?,?)`,
       id,
       characterId,
       legacyRevision,
@@ -458,6 +477,8 @@ export class WebCharacterPreviews {
       previewPolicy,
       q.requestId,
       digest,
+      // Publish accepts only a real DeepSeek proof (evidence_kind 'deepseek'): a 预演 on another draft model is for reading.
+      q.model === null ? 'deepseek' : 'fixture',
       json,
       now,
     );
@@ -475,6 +496,7 @@ export class WebCharacterPreviews {
     );
     // The reviewer that will produce this proof is frozen with the 预演 (a publish accepts either).
     freezePreviewReviewModel(this.store, id, now);
+    if (q.model !== null) freezePreviewDraftModel(this.store, id, q.model, now);
     if (q.simulatedMinute !== null)
       this.store.run('INSERT INTO web_preview_marks VALUES (?,?,?)', id, q.simulatedMinute, zone);
     this.store.run(
