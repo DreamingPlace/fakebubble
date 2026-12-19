@@ -52,6 +52,7 @@ const PINNED: Record<string, readonly string[]> = {
   web_cocreation_wording_schema: ['e5e86f148906cfdf57829c06d367d5979a81ac05e966398e10bdacb58c631d7c'],
   web_cocreation_worldbg_schema: ['a7697d007281b0118255719b94f4d3cc15f8710d1eedbd864941ffc3676b69b1'],
   web_character_preview_schema: ['1dad662502c7c29e52353fa73fee5180500f7238eb859e1840ad9ebb7943cc37'],
+  web_preview_draft_model_schema: ['ca4056361afc1390dea2fc6153edf4843556c1aad91c1e3190d8831f0838f9cb'],
   web_owner_ops_schema: ['51e3a7cebbef901c5b23b5dc02cb2e24f196ad41acfa6d07287a6cc1b1f03c85'],
   web_rehearsal_schema: ['1255476c9d3fca1a8fd9beb6382645d0e05efa7bfd35700b2ed748005753ee1b'],
   web_rehearsal_erase_schema: ['7e0734049e830dd95f090d778d9fa5fb8007eb43e0e22a15171771f1a8cd7f96'],

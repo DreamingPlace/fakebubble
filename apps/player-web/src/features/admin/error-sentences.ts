@@ -169,6 +169,10 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   SPEECH_AUDIO_GONE: '这段朗读的音频已清除，需要重新试听。',
   SPEECH_PREVIEW_NOT_READY: '这条预演还没有可朗读的最终气泡。',
   SPEECH_UNAVAILABLE: '这个站点还没有开启朗读。',
+  SPEECH_ALREADY_SPOKEN: '这条回复已经配过音，可直接播放，不会再收费。',
+  SPEECH_REPLY_NOT_READY: '这条回复还没有结果，暂不能配音。',
+  SPEECH_PROVIDER_FAILED: '配音没有成功，这次没有扣费。可再点一次配音。',
+  AUDIO_PLAY_FAILED: '播放失败，可再点播放。',
   // ---- 广播 ----
   BROADCAST_TEXT_INVALID: '广播文字不合规：1–3 条，每条最多 60 字，合计最多 150 字。',
   BROADCAST_CHARACTERS_INVALID: '请选择至少一个在线的角色。',
@@ -224,6 +228,8 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   REHEARSAL_JUDGE_UNAVAILABLE: '评判模型暂时不可用，没有发送任何调用。',
   REHEARSAL_LEASE_STALE: '这次多轮预演的处理权已过期，请刷新后核对。',
   REHEARSAL_MEMES_NEED_CAST: '梗与故事需要带上关系与故事。',
+  INVALID_PREVIEW_MODEL: '模型选择无效，请重新选择。',
+  PREVIEW_MODEL_UNAVAILABLE: '所选模型在这个环境里不可用。',
   REHEARSAL_MODEL_UNAVAILABLE: '所选模型在这个环境里不可用。',
   REHEARSAL_NAME_TAKEN: '已有同名脚本，请换一个名字。',
   REHEARSAL_OUTPUT_UNCONFIRMED: '多轮预演的输出没有被确认，不会重发。',
@@ -292,6 +298,7 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   WEB_COCREATION_WORDINGS_SCHEMA_MISMATCH: '这个站点的共创题目表与程序不一致，请联系主管理员。',
   WEB_COCREATION_RELATIONS_SCHEMA_MISMATCH: '这个站点的共创关系表与程序不一致，请联系主管理员。',
   WEB_REHEARSAL_SCHEMA_MISMATCH: '这个站点的多轮预演表与程序不一致，请联系主管理员。',
+  WEB_PREVIEW_DRAFT_MODEL_SCHEMA_MISMATCH: '这个站点的预演模型表与程序不一致，请联系主管理员。',
   WEB_REVIEW_COMPARE_SCHEMA_MISMATCH: '这个站点的对比表与程序不一致，请联系主管理员。',
   // ---- codes the console shows beside a result (系统状态, 测试对话, 预演 results) ----
   WEB_SYSTEM_SOURCES_UNAVAILABLE: '暂时读不到预算服务。',

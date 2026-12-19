@@ -28,6 +28,7 @@ import {
   CHARACTER_MATERIAL_SCHEMA,
 } from '../characters/web-character-material-schema.ts';
 import { installWebCharacterPreviews, CHARACTER_PREVIEW_SCHEMA } from '../characters/web-character-preview-schema.ts';
+import { installPreviewDraftModels, PREVIEW_DRAFT_MODEL_SCHEMA } from '../characters/web-preview-draft-model.ts';
 import { installWebClipTakes, CLIP_TAKES_SCHEMA } from '../characters/web-clip-takes-schema.ts';
 import {
   installWebConversationDeletion,
@@ -152,6 +153,7 @@ export const WEB_RUNTIME_STEPS: readonly WebStep[] = [
   plain(installCocreationWordings, COCREATION_WORDINGS_SCHEMA),
   plain(installCocreationWorldbg, COCREATION_WORLDBG_SCHEMA),
   withPreviews(installWebCharacterPreviews, CHARACTER_PREVIEW_SCHEMA),
+  withPreviews(installPreviewDraftModels, PREVIEW_DRAFT_MODEL_SCHEMA),
   plain(installWebOwnerOps, OWNER_OPS_SCHEMA),
   withPreviews(installRehearsal, REHEARSAL_SCHEMA),
   withPreviews(installRehearsalErase, REHEARSAL_ERASE_SCHEMA),

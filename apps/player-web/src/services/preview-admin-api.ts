@@ -1,5 +1,5 @@
 import { RehearsalAdminClient } from './rehearsal-admin-api.ts';
-import { speechAudio, speechClips, speechEstimate } from './speech-admin-api.ts';
+import { rehearsalClips, rehearsalEstimates, speechAudio, speechClips, speechEstimate } from './speech-admin-api.ts';
 import {
   COMPARE_MARKS,
   type CompareCaseResult,
@@ -360,6 +360,23 @@ export class PreviewAdminClient {
   async clips(id: string, previewId: string) {
     return speechClips(await this.call(id, 'speech-clips', { previewId }));
   }
+  /** What 配音 of each finished reply of a 多轮预演 would cost, in one read. */
+  async rehearsalEstimates(id: string, runId: string) {
+    return rehearsalEstimates(await this.call(id, 'speech-estimate', { kind: 'rehearsal-run', runId }));
+  }
+  /** 配音: voice ONE finished reply (one click = one voiced line; idempotent by requestId). */
+  async speakReply(
+    id: string,
+    input: { requestId: string; runId: string; model: string; turn: number; acknowledgeMicros: number },
+  ) {
+    const clips = speechClips(await this.call(id, 'rehearsal-speak', input));
+    if (clips.length !== 1) throw new Error('ADMIN_SPEECH_PROTOCOL_INVALID');
+    return clips[0]!;
+  }
+  /** The replies of one run that are already voiced (they play again for free), and those whose call ended UNKNOWN. */
+  async replyClips(id: string, runId: string) {
+    return rehearsalClips(await this.call(id, 'speech-clips', { runId }));
+  }
   async clipAudio(id: string, callId: string) {
     return speechAudio(await this.call(id, 'speech-audio', { callId }));
   }
@@ -376,6 +393,8 @@ export class PreviewAdminClient {
       message: string;
       simulatedTime?: string;
       castSource?: PreviewCastSource;
+      /** The draft model's column key; absent = the default (DeepSeek). */
+      model?: string;
     },
   ) {
     const r = object(await this.call(id, 'review-start', input));

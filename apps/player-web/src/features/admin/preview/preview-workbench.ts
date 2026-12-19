@@ -44,6 +44,12 @@ import { previewPoller, type PollerHost } from './poller.ts';
 import { disclosureButton } from '../ui/disclosure.ts';
 import { growBox } from '../ui/grow-box.ts';
 import { rehearsalView } from '../rehearsal/rehearsal-view.ts';
+import { replyVoice } from '../rehearsal/reply-voice.ts';
+import {
+  REHEARSAL_MODEL_LABELS,
+  rehearsalColumnKey,
+  type RehearsalLibrary,
+} from '../../../../../../packages/contracts/web-rehearsal.ts';
 import { STAGE_LABEL, isFinished, progressText, stageOf, type Stage } from './stage.ts';
 import type { MakeExport } from '../export/export-dialog.ts';
 
@@ -236,7 +242,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   // 审核对比 compares the review models, not this character, so it lives on 模型与价格 (reviewCompareSection).
   // 多轮预演 opens its own wide panel (a script on up to three models, side by side).
   const rehearsalApi = host.api.rehearsal;
-  // The 预演 tab is two halves, 单次预演 and 多轮预演, side by side. At every width the console supports
+  // The 预演 tab is two halves, 单次预演 above 多轮预演, each as wide as the page. At every width the console supports
   // (there is no drawer at any width), and each half has its title.
   const split = !!rehearsalApi;
   const rehearsalHalf = split
@@ -249,8 +255,26 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   // The tab's one 整理预演 (owner): with both halves it works on the single previews and the 多轮预演 runs alike.
   let tabManage: { sync(): void } | null = null;
   const REHEARSAL_KEY = 'rh:';
+  // 配音 on each finished 多轮预演 reply: the voice is the character's own, through the admin speech path.
+  const voice = rehearsalApi
+    ? replyVoice({
+        api: host.api,
+        characterId: () => id,
+        allowed: () => can('preview'),
+        available: () => detail?.speech?.available === true,
+        newId: () => nextId(),
+        disposed: () => disposed || host.disposed(),
+        run: host.run,
+      })
+    : null;
   const rehearsal = rehearsalApi
     ? rehearsalView({
+        ...(voice ? { voice } : {}),
+        libraryLoaded: (models) => {
+          offeredModels = models;
+          paintModelPicker();
+          paintAll();
+        },
         api: rehearsalApi,
         characterId: () => id,
         draft: () => (detail?.draft ? { revision: detail.draft.revision, hash: detail.draft.contentHash } : null),
@@ -297,38 +321,6 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   const splitBox = rehearsalHalf ? h('div', { class: 'pw-split' }, page, rehearsalHalf) : null;
   if (tools) root.append(tools);
   root.append(splitBox ?? page);
-  // The two halves fill the height from where the split starts to the bottom of the window and scroll on their own
-  // (the CSS takes this one number); measured once drawn and again when the window changes.
-  let splitObserver: ResizeObserver | null = null;
-  const fitSplit = () => {
-    if (!splitBox || !splitBox.isConnected) return;
-    const top = `${Math.max(0, Math.round(splitBox.getBoundingClientRect().top + (globalThis.scrollY ?? 0)))}px`;
-    if (splitBox.style.getPropertyValue('--pw-split-top') !== top) splitBox.style.setProperty('--pw-split-top', top);
-  };
-  if (splitBox) {
-    globalThis.addEventListener?.('resize', fitSplit);
-    globalThis.requestAnimationFrame?.(() => {
-      fitSplit();
-      setTimeout(fitSplit, 400);
-    });
-    // what is above the split can change height after it is drawn (the tab bar, a banner): measure again whenever the page does
-    if (typeof ResizeObserver === 'function') {
-      // Measured on the next frame, not inside the observer's own delivery (the number it writes changes the body's height, and WebKit
-      // reports "ResizeObserver loop completed with undelivered notifications" for that)
-      let pending = false;
-      splitObserver = new ResizeObserver(() => {
-        if (pending) return;
-        pending = true;
-        const run = () => {
-          pending = false;
-          fitSplit();
-        };
-        if (globalThis.requestAnimationFrame) globalThis.requestAnimationFrame(run);
-        else run();
-      });
-      splitObserver.observe(document.body);
-    }
-  }
   // ---- settings: one summary line, the controls under it ----------------------------------------------------------
   let pendingRun: { sig: string; body: Parameters<PreviewAdminClient['startRun']>[1] } | null = null;
   let pendingSingle: { sig: string; body: Parameters<PreviewAdminClient['startSingle']>[1] } | null = null;
@@ -359,6 +351,47 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
       paintAll();
     },
   );
+  // 模型: the draft model of a 单次预演, the same choices the 多轮预演 offers (its library), as the column key of the plain writer.
+  // The default (DeepSeek) is never sent: a request without a model is the one every 预演 has always been.
+  const DEFAULT_MODEL = rehearsalColumnKey('deepseek', 'v7');
+  let draftModel = DEFAULT_MODEL;
+  let offeredModels: RehearsalLibrary['models'] = [];
+  const modelPicker = h('select', { attrs: { 'aria-label': '单次预演模型', 'data-pw-model': '' } });
+  const modelFilter = h('div', { class: 'admin-filter pw-model' }, h('span', { text: '模型' }), modelPicker);
+  const modelOptions = () => {
+    const out: { key: string; text: string; off: boolean }[] = [];
+    for (const m of offeredModels) {
+      const choices = m.choices ?? [];
+      if (choices.length)
+        for (const c of choices)
+          out.push({
+            key: rehearsalColumnKey(m.id, 'v7', false, false, c.id),
+            text: `${m.label} · ${c.name === c.id ? c.id : c.name}`,
+            off: !m.available,
+          });
+      else out.push({ key: rehearsalColumnKey(m.id, 'v7'), text: m.label, off: !m.available });
+    }
+    return out.length ? out : [{ key: DEFAULT_MODEL, text: REHEARSAL_MODEL_LABELS.deepseek, off: false }];
+  };
+  const paintModelPicker = () => {
+    const options = modelOptions();
+    // A choice that is no longer offered goes back to the default.
+    if (!options.some((o) => o.key === draftModel && !o.off)) draftModel = DEFAULT_MODEL;
+    modelPicker.replaceChildren(
+      ...options.map((o) => {
+        const el = h('option', { text: o.off ? `${o.text}（未配置）` : o.text, attrs: { value: o.key } });
+        el.disabled = o.off;
+        return el;
+      }),
+    );
+    modelPicker.value = draftModel;
+  };
+  modelPicker.addEventListener('change', () => {
+    draftModel = modelPicker.value;
+    pendingSingle = null;
+    paintAll();
+  });
+  const modelText = () => modelOptions().find((o) => o.key === draftModel)?.text ?? '';
   const setPicker = h('select', { attrs: { 'aria-label': '评测集' } });
   const editSets = h('button', { class: 'admin-secondary', text: '编辑评测集', attrs: { type: 'button' } });
   const summary = h('button', {
@@ -378,6 +411,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
       simZone,
     ),
     h('div', { class: 'admin-filter' }, h('span', { text: '关系与故事' }), castSwitch.root),
+    modelFilter,
     h(
       'div',
       { class: 'admin-filter pw-sets' },
@@ -518,13 +552,17 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     return [
       simulated() ? `模拟 ${simulated()}` : '真实时间',
       castSource === 'none' ? '不用关系与故事' : `关系与故事 ${castSource === 'draft' ? '草稿' : '已发布'}`,
+      draftModel === DEFAULT_MODEL ? null : `模型 ${modelText()}`,
       set ? `评测集 ${set.name} v${set.version}` : null,
     ]
       .filter(Boolean)
       .join(' · ');
   };
   const paintAll = () => {
+    voice?.refresh();
     simTime.disabled = simMode.value !== 'set';
+    // The model is for one line sent as a 单次预演; a script or a set runs the default.
+    modelPicker.disabled = busy || (plan()?.kind ?? 'single') !== 'single';
     editSets.disabled = busy;
     simZoneText.textContent = zone() ? zoneLabel(zone()) : '';
     hoverValue(simZone, zone() ? `角色时区 ${zone()}，不可更改` : '');
@@ -630,7 +668,13 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     if (!d || !id) return;
     const characterId = id,
       time = simulated();
-    const body = { ...draftBody(), castSource, message, ...(time ? { simulatedTime: time } : {}) };
+    const body = {
+      ...draftBody(),
+      castSource,
+      message,
+      ...(time ? { simulatedTime: time } : {}),
+      ...(draftModel === DEFAULT_MODEL ? {} : { model: draftModel }),
+    };
     const sig = JSON.stringify([characterId, body]);
     if (pendingSingle?.sig !== sig) pendingSingle = { sig, body: { requestId: nextId(), ...body } };
     const request = pendingSingle.body;
@@ -1648,7 +1692,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
   const focusInput = () => {
     paintSettings();
     input.focus?.();
-    // the split (its halves scroll on their own) or the page comes to the top of the window
+    // the split (the two halves, one above the other) or the page comes to the top of the window
     (splitBox ?? page).scrollIntoView?.({ block: 'start', behavior: 'auto' });
   };
   root.addEventListener('pw-focus', focusInput);
@@ -1703,14 +1747,13 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     dispose() {
       disposed = true;
       if (secondHalfTimer !== null) clearTimeout(secondHalfTimer);
-      globalThis.removeEventListener?.('resize', fitSplit);
-      splitObserver?.disconnect();
       resetTitle();
       poller.dispose();
       send.dispose();
       for (const bar of listeners.splice(0)) bar.dispose();
       editor.dispose();
       rehearsal?.dispose();
+      voice?.dispose();
     },
     /** Test seam: the poller's state. */
     poller,

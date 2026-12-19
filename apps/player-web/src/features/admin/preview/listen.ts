@@ -1,6 +1,7 @@
 import { h } from '../../cocreation/h.ts';
 import type { PreviewAdminClient } from '../../../services/preview-admin-api.ts';
 import type { SpeechClip, SpeechEstimate } from '../../../services/speech-admin-api.ts';
+import { clipUrls, playUrl } from '../ui/clip-player.ts';
 import { paidButton } from '../ui/paid-button.ts';
 import { micros } from './copy.ts';
 
@@ -34,19 +35,6 @@ const REASONS: Record<string, string> = {
   NOT_SUCCEEDED: '预演还没有结果',
   NO_BUBBLES: '没有可朗读的气泡',
 };
-const playUrl = (url: string, signal: AbortSignal) =>
-  new Promise<void>((resolve, reject) => {
-    const audio = new Audio(url);
-    const stop = () => {
-      audio.pause();
-      resolve();
-    };
-    signal.addEventListener('abort', stop, { once: true });
-    audio.addEventListener('ended', () => resolve(), { once: true });
-    audio.addEventListener('error', () => reject(new Error('AUDIO_PLAY_FAILED')), { once: true });
-    void audio.play().catch(reject);
-  });
-
 export function listenBar(host: ListenHost) {
   let clips: SpeechClip[] | null = null;
   let estimate: SpeechEstimate | null = null;
@@ -54,7 +42,7 @@ export function listenBar(host: ListenHost) {
   let at = 0;
   let controller: AbortController | null = null;
   let disposed = false;
-  const urls = new Map<string, string>();
+  const urls = clipUrls((callId) => host.api.clipAudio(host.characterId, callId));
   const status = h('span', { class: 'pw-listen-status', attrs: { 'aria-live': 'polite' } });
   const play = h('button', {
     class: 'pw-play',
@@ -99,19 +87,6 @@ export function listenBar(host: ListenHost) {
             : '';
     bar.refresh();
   };
-  async function urlOf(clip: SpeechClip) {
-    const known = urls.get(clip.callId);
-    if (known) return known;
-    const audio = await host.api.clipAudio(host.characterId, clip.callId);
-    const bytes = Uint8Array.from(atob(audio.base64), (c) => c.charCodeAt(0));
-    const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
-    if (digest !== clip.sha256) throw new Error('AUDIO_HASH_MISMATCH');
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
-    urls.set(clip.callId, url);
-    return url;
-  }
   async function playAll() {
     if (!clips?.length || phase === 'playing') return;
     phase = 'playing';
@@ -120,7 +95,7 @@ export function listenBar(host: ListenHost) {
     try {
       for (at = 0; at < clips.length && !signal.aborted && !disposed; at++) {
         paint();
-        await (host.play ?? playUrl)(await urlOf(clips[at]!), signal);
+        await (host.play ?? playUrl)(await urls.urlOf(clips[at]!), signal);
       }
     } finally {
       phase = 'idle';
@@ -182,8 +157,7 @@ export function listenBar(host: ListenHost) {
       disposed = true;
       controller?.abort();
       bar.dispose();
-      for (const url of urls.values()) URL.revokeObjectURL(url);
-      urls.clear();
+      urls.dispose();
     },
   };
 }

@@ -13,6 +13,8 @@ import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } fr
  *   - the paid button names the calls and the total, a first click only arms it, the second sends exactly the confirmed total;
  *   - a three-model run: the conversations side by side, aligned by turn, one column per model, mid-conversation and finished;
  *   - the counts per model; the 梗与故事 hit / miss table;
+ *   - 配音 on a finished reply: the cost on the idle button, a first click that only arms it, a second that voices exactly that one reply
+ *     (one request, the other buttons off while it runs), a free 播放 afterwards that plays the line, a failed click that says so and a new click that retries;
  *   - NO relationship selector, no 初识 / 朋友 / 亲近朋友 / 恋人, no test slider, anywhere on the page or in a request;
  *   - no id on the screen; no sideways scroll; no solid primary added by the panel.
  *
@@ -32,7 +34,7 @@ const check = (condition: unknown, message: string) => {
   if (!condition) problems.push(message);
 };
 const errors: string[] = [];
-const f = await startConsoleFixture({ provider: { draftMs: 350, reviewMs: 350 } });
+const f = await startConsoleFixture({ provider: { draftMs: 350, reviewMs: 350 }, speech: true });
 try {
   const page: Page = await f.context.newPage();
   page.on('pageerror', (error: unknown) => errors.push(`pageerror ${String(error)}`));
@@ -40,7 +42,19 @@ try {
     if (m.type() === 'error' && !/status of 4\d\d/.test(m.text())) errors.push(`console: ${m.text()}`);
   });
   page.on('response', (r: { status: () => number; url: () => string }) => {
-    if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`);
+    // the one refusal this check provokes itself (a failed 配音 click) is not a page error
+    if (r.status() >= 400 && !(r.status() === 409 && /rehearsal-speak$/.test(r.url())))
+      errors.push(`${r.status()} ${r.url()}`);
+  });
+  // Every clip the page plays: its source, recorded when play() is called (headless Chromium has no sound device).
+  await page.addInitScript(() => {
+    const played: string[] = [];
+    (window as unknown as { __played: string[] }).__played = played;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      played.push(this.src);
+      queueMicrotask(() => this.dispatchEvent(new Event('ended')));
+      return Promise.resolve();
+    };
   });
   const bodies: { url: string; body: string }[] = [];
   page.on('request', (r: { method: () => string; url: () => string; postData: () => string | null }) => {
@@ -170,6 +184,161 @@ try {
       { timeout: 90_000 },
     );
     await shot(`three-models-done-${at}`);
+
+    // ---- 配音: one click voices one finished reply ----
+    if (width === 1440) {
+      const speaks = () => bodies.filter((b) => /rehearsal-speak/.test(b.url));
+      await page.waitForFunction(
+        () => document.querySelectorAll('.rh-voice .pw-send:not([disabled])').length >= 3,
+        null,
+        {
+          timeout: 15_000,
+        },
+      );
+      const done = await page.locator('.rh-cell[data-state="done"]').count();
+      check(
+        (await page.locator('.rh-cell[data-state="done"] .rh-voice').count()) === done,
+        `${at}: every finished reply has 配音`,
+      );
+      check(
+        (await page.locator('.rh-cell:not([data-state="done"]) .rh-voice').count()) === 0,
+        `${at}: no 配音 on a reply that is not finished`,
+      );
+      const first = page.locator('.rh-cell[data-state="done"] .rh-voice').first();
+      const second = page.locator('.rh-cell[data-state="done"] .rh-voice').nth(1);
+      const button = first.locator('button.pw-send');
+      check(
+        /^配音 · 约 \$/.test((await button.textContent()) ?? ''),
+        `${at}: the idle button shows the cost (${await button.textContent()})`,
+      );
+      const spokenBefore = speaks().length;
+      await button.click();
+      check(
+        (await button.getAttribute('data-state')) === 'confirm',
+        `${at}: the first 配音 click only arms the button`,
+      );
+      check(speaks().length === spokenBefore, `${at}: the first 配音 click sent nothing`);
+      await shot(`voice-confirm-${at}`);
+      // A first failure is the page's own line, and a new click is a new request.
+      let failed = false;
+      await page.route(
+        '**/rehearsal-speak',
+        async (route: { fulfill: (r: object) => Promise<void>; fallback: () => Promise<void> }) => {
+          if (!failed) {
+            failed = true;
+            await route.fulfill({
+              status: 409,
+              contentType: 'application/json',
+              body: JSON.stringify({ error: { code: 'SPEECH_PROVIDER_FAILED' } }),
+            });
+            return;
+          }
+          await route.fallback();
+        },
+      );
+      await button.click();
+      await first.locator('.rh-voice-fault .admin-error-text').waitFor({ timeout: 10_000 });
+      check(
+        /没有成功/.test((await first.locator('.rh-voice-fault').textContent()) ?? ''),
+        `${at}: a failed 配音 says so on that reply`,
+      );
+      check(
+        (await first.locator('.rh-voice-fault').innerText()).includes('SPEECH_PROVIDER_FAILED') === false,
+        `${at}: the code is not the text`,
+      );
+      check(!(await button.isDisabled()), `${at}: the failed reply can be tried again`);
+      await shot(`voice-error-${at}`);
+      await button.click();
+      await button.click();
+      // While it runs: this reply says so, the other replies' buttons are off, a second click on it sends nothing.
+      await page.locator('.rh-voice[data-state="speaking"]').waitFor({ timeout: 5000 });
+      check(await second.locator('button.pw-send').isDisabled(), `${at}: another reply's 配音 is off while one runs`);
+      await shot(`voice-running-${at}`);
+      await page
+        .locator('.rh-voice[data-state="ready"], .rh-voice[data-state="playing"]')
+        .first()
+        .waitFor({ timeout: 15_000 });
+      check(
+        speaks().length === spokenBefore + 2,
+        `${at}: one request per confirmed click (${speaks().length - spokenBefore})`,
+      );
+      const ids = speaks()
+        .slice(spokenBefore)
+        .map((b) => JSON.parse(b.body).requestId);
+      check(new Set(ids).size === 2, `${at}: a new click is a new request id`);
+      const sentBody = JSON.parse(speaks().at(-1)!.body);
+      check(
+        Object.keys(sentBody).sort().join() === 'acknowledgeMicros,model,requestId,runId,turn' && sentBody.turn >= 1,
+        `${at}: the 配音 request names the reply and the confirmed cost (${Object.keys(sentBody)})`,
+      );
+      check(
+        /已配音|播放中/.test((await first.locator('.pw-listen-status').textContent()) ?? ''),
+        `${at}: the reply says it is voiced`,
+      );
+      // a voiced reply plays again for free: 播放 is on screen, the paid button is gone
+      await page.waitForFunction(() => !!document.querySelector('.rh-voice[data-state="ready"]'), null, {
+        timeout: 15_000,
+      });
+      check(await first.locator('button.pw-send').isHidden(), `${at}: the voiced reply has no paid button`);
+      const played = await page.evaluate(() => (window as unknown as { __played: string[] }).__played);
+      check(
+        played.some((src: string) => src.startsWith('blob:')),
+        `${at}: the voiced line was played (${played.length})`,
+      );
+      const before = speaks().length;
+      await first.locator('button.pw-play').click();
+      await page.waitForFunction(
+        (n: number) => (window as unknown as { __played: string[] }).__played.length > n,
+        played.length,
+        { timeout: 10_000 },
+      );
+      check(speaks().length === before, `${at}: playing again sent nothing`);
+      await shot(`voice-done-${at}`);
+
+      // ---- 模型: the 单次预演 picks its draft model from the same list as the columns ----
+      const summary = page.locator('.pw-half:not(.pw-half-rehearsal) .pw-summary');
+      if ((await summary.getAttribute('aria-expanded')) !== 'true') await summary.click();
+      const picker = page.locator('[data-pw-model]');
+      await picker.waitFor({ timeout: 10_000 });
+      const options = await picker
+        .locator('option')
+        .evaluateAll((os: HTMLOptionElement[]) =>
+          os.map((o) => ({ value: o.value, text: o.textContent, off: o.disabled })),
+        );
+      check(
+        options[0]?.value === 'deepseek' && options[0]?.text === 'DeepSeek',
+        `${at}: DeepSeek is the first option (${JSON.stringify(options[0])})`,
+      );
+      check(
+        options.some((o: { value: string }) => o.value === 'gemini') &&
+          options.some((o: { value: string }) => o.value === 'xai'),
+        `${at}: the picker offers the same models as the columns (${options.map((o: { value: string }) => o.value)})`,
+      );
+      check((await picker.inputValue()) === 'deepseek', `${at}: the default is DeepSeek`);
+      await shot(`model-picker-${at}`);
+      const single = page.locator('[data-pw-send="preview"]');
+      const startsOf = () => bodies.filter((b) => /review-start$/.test(b.url));
+      const startsBefore = startsOf().length;
+      await page.locator('textarea[aria-label="预演输入"]').fill(`默认模型 ${at}`);
+      await single.click();
+      await single.click();
+      await wait(600);
+      check(startsOf().length === startsBefore + 1, `${at}: one single 预演 was sent`);
+      check(!('model' in JSON.parse(startsOf().at(-1)!.body)), `${at}: the default model is not sent`);
+      await picker.selectOption('gemini');
+      check(/模型 Gemini/.test((await summary.textContent()) ?? ''), `${at}: the summary line names a chosen model`);
+      await page.locator('textarea[aria-label="预演输入"]').fill(`选了模型 ${at}`);
+      await single.click();
+      await single.click();
+      await wait(800);
+      check(startsOf().length === startsBefore + 2, `${at}: the second single 预演 was sent`);
+      check(JSON.parse(startsOf().at(-1)!.body).model === 'gemini', `${at}: the chosen model is in the request`);
+      // more than one line runs the default: the picker is off
+      await page.locator('textarea[aria-label="预演输入"]').fill('一\n二');
+      await wait(300);
+      check(await picker.isDisabled(), `${at}: the picker is off for a script of several lines`);
+      await page.locator('textarea[aria-label="预演输入"]').fill('');
+    }
 
     // ---- the counts ----
     await page.locator('.seg-button', { hasText: '统计' }).click();

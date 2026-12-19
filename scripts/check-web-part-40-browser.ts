@@ -13,7 +13,7 @@ import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } fr
  *   - a column that cannot run fails at once and shows its code (on hover, and counted in 统计);
  *   - the replies appear turn by turn, each in its own cell;
  *   - scroll down mid-run, wait for two polls: the scroll position, the tab, an open 词表 and the focus are where they were;
- *   - both halves of the 预演 tab are as tall as the window leaves them, start on one line and scroll on their own, with no inner box cutting the table off;
+ *   - the two halves of the 预演 tab are stacked (单次预演 above 多轮预演), each as wide as the other, neither scrolling on its own, with no inner box cutting the table off;
  *   - the home cards (centre and sides, with and without a picture) have the avatar, the nickname and the voice bar at the same places.
  *
  * usage: node scripts/check-web-part-40-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
@@ -187,6 +187,15 @@ try {
   // ======== the 预演 tab ========
   const page: Page = await f.context.newPage();
   watch(page);
+  // The element that scrolls the 预演 tab: the nearest scrolling ancestor of the 多轮预演 half, else the page.
+  await page.addInitScript(() => {
+    (window as unknown as { __scroller: () => HTMLElement }).__scroller = () => {
+      for (let el = document.querySelector<HTMLElement>('.pw-half-rehearsal'); el; el = el.parentElement) {
+        if (/(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1) return el;
+      }
+      return document.scrollingElement as HTMLElement;
+    };
+  });
   const requests: string[] = [];
   page.on('request', (r: { method: () => string; url: () => string }) => {
     if (r.method() === 'POST') requests.push(r.url().replace(/^.*\/admin\//, ''));
@@ -222,29 +231,26 @@ try {
     await page.locator(`.pw-split .pw-half-rehearsal  ${REHEARSAL_READY}`).first().waitFor({ timeout: 20_000 });
     await wait(1200);
 
-    // ---- both halves: one top line, the same height, filling what the window leaves, each scrolling on its own ----
+    // ---- the halves: one column, 单次预演 above 多轮预演, as wide as each other, neither scrolling on its own ----
     const geometry = async () =>
       page.evaluate((sel: string) => {
         const [a, b] = [...document.querySelectorAll<HTMLElement>(sel)];
         const box = (el: HTMLElement) => el.getBoundingClientRect();
         return {
+          lefts: [box(a!).left, box(b!).left],
+          widths: [box(a!).width, box(b!).width],
           tops: [box(a!).top, box(b!).top],
-          heights: [box(a!).height, box(b!).height],
           bottoms: [box(a!).bottom, box(b!).bottom],
           scrolls: [getComputedStyle(a!).overflowY, getComputedStyle(b!).overflowY],
-          view: innerHeight,
         };
       }, halves);
     const g = await geometry();
-    check(Math.abs(g.tops[0]! - g.tops[1]!) <= 1, `${at}: the halves start on one line (${g.tops})`);
-    check(Math.abs(g.heights[0]! - g.heights[1]!) <= 1, `${at}: the halves are one height (${g.heights})`);
+    check(Math.abs(g.lefts[0]! - g.lefts[1]!) <= 1, `${at}: the halves share a left edge (${g.lefts})`);
+    check(Math.abs(g.widths[0]! - g.widths[1]!) <= 1, `${at}: the halves are one width (${g.widths})`);
+    check(g.tops[1]! >= g.bottoms[0]! - 1, `${at}: 多轮预演 is below 单次预演 (${g.bottoms[0]} / ${g.tops[1]})`);
     check(
-      g.view - Math.max(...g.bottoms) < 110 && g.view - Math.max(...g.bottoms) >= 0,
-      `${at}: they fill the window down to the bar (${g.bottoms} / ${g.view})`,
-    );
-    check(
-      g.scrolls.every((s: string) => s === 'auto'),
-      `${at}: each half scrolls on its own (${g.scrolls})`,
+      g.scrolls.every((s: string) => s === 'visible'),
+      `${at}: neither half scrolls on its own (${g.scrolls})`,
     );
     await shot(`halves-${at}`);
 
@@ -279,7 +285,7 @@ try {
       requests
         .slice(mark)
         .every((r: string) =>
-          /^rehearsal\/(detail|list|items|library)$|previews-status|run-list|^characters\/wei-guagua\/(detail|previews-status|run-list)$/.test(
+          /^rehearsal\/(detail|list|items|library)$|previews-status|run-list|^characters\/wei-guagua\/(detail|previews-status|run-list|speech-estimate|speech-clips)$/.test(
             r,
           ),
         ),
@@ -300,19 +306,19 @@ try {
     // ---- mid-run: scroll, change tab, open 词表, wait for two polls ----
     const half = page.locator('.pw-half-rehearsal');
     await page.evaluate(() => {
-      const el = document.querySelector<HTMLElement>('.pw-half-rehearsal')!;
+      const el = (window as unknown as { __scroller: () => HTMLElement }).__scroller();
       el.scrollTop = Math.min(300, el.scrollHeight - el.clientHeight);
     });
     await shot(`mid-run-${at}`);
     const before = await page.evaluate(() => ({
-      top: document.querySelector<HTMLElement>('.pw-half-rehearsal')!.scrollTop,
+      top: (window as unknown as { __scroller: () => HTMLElement }).__scroller().scrollTop,
       win: scrollY,
       tab:
         document.querySelector(
           '.pw-half-rehearsal .seg-button[aria-pressed="true"], .pw-half-rehearsal .seg-button[aria-selected="true"]',
         )?.textContent ?? '',
     }));
-    check(before.top > 50, `${at}: the half is scrolled (${before.top})`);
+    check(before.top > 50, `${at}: the tab is scrolled (${before.top})`);
     const polls0 = requests.filter((r: string) => r === 'rehearsal/detail').length;
     await page.waitForFunction((n: number) => (window as any).__polls === undefined || true, polls0);
     while (requests.filter((r: string) => r === 'rehearsal/detail').length < polls0 + 2) {
@@ -320,7 +326,7 @@ try {
       await page.waitForTimeout(250);
     }
     const after = await page.evaluate(() => ({
-      top: document.querySelector<HTMLElement>('.pw-half-rehearsal')!.scrollTop,
+      top: (window as unknown as { __scroller: () => HTMLElement }).__scroller().scrollTop,
       win: scrollY,
       tab:
         document.querySelector(
@@ -415,13 +421,13 @@ try {
         rows: rows.length,
         last: [last.top, last.bottom],
         frame: [frame.top, frame.bottom],
-        visible: last.bottom <= frame.bottom + 1 && last.top >= frame.top - 1,
+        visible: last.bottom <= frame.bottom + 1 && last.top >= frame.top - 1 && last.bottom <= innerHeight + 1,
       };
     });
     check(cut.boxes.length === 0, `${at}: no box inside the half scrolls or clips (${cut.boxes})`);
     check(
       cut.rows === 8 && cut.visible,
-      `${at}: all 8 turns can be scrolled into view inside the half (${JSON.stringify(cut)})`,
+      `${at}: all 8 turns can be scrolled into view, inside the half and the window (${JSON.stringify(cut)})`,
     );
     await shot(`bottom-${at}`);
     check((await page.locator('.rh-run').count()) > runsBefore, `${at}: the run is in the list`);

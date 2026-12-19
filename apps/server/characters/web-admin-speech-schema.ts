@@ -88,6 +88,26 @@ export function purgeAdminSpeechAudio(store: BusinessStore, scope: { characterId
   return removed;
 }
 
+/**
+ * The target of one voiced 多轮预演 reply: the unit (run, seq) that wrote it. The ledger's purpose is 'preview' for it as well (the
+ * ledger's purposes are fixed), so a reply is told apart from a 单次预演 by this prefix, which no preview id (a uuid) has.
+ */
+export const rehearsalReplyPrefix = (runId: string) => `rehearsal:${runId}:`;
+export const rehearsalReplyTarget = (runId: string, seq: number) => `${rehearsalReplyPrefix(runId)}${seq}`;
+/** The audio of a 多轮预演 run's voiced replies goes with the run's transcripts (the ledger keeps the bills). */
+export function purgeRehearsalReplyAudio(store: BusinessStore, runId: string) {
+  if (!webAdminSpeechInstalled(store)) return 0;
+  const prefix = rehearsalReplyPrefix(runId);
+  return Number(
+    store.run(
+      `DELETE FROM web_speech_admin_audio WHERE call_id IN
+      (SELECT id FROM web_speech_admin_calls WHERE purpose='preview' AND substr(target_id,1,?)=?)`,
+      prefix.length,
+      prefix,
+    ).changes,
+  );
+}
+
 /** Was this audio produced by a succeeded admin speech call of this character and purpose? (A take's origin.) */
 export function adminSpeechGenerated(
   store: BusinessStore,

@@ -10836,6 +10836,8 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell #admin-characters .wb-preview {
   position: static;
   max-height: none;
+  /* not a scroll box here: the page scrolls, and the result table's pinned bar sticks to the page's bottom edge */
+  overflow: visible;
   padding: 0;
   border-radius: 0;
   background: transparent;
@@ -15315,7 +15317,8 @@ button:not(
 }
 .account-admin-page.admin-shell .rh-hbar {
   position: sticky;
-  bottom: 0;
+  /* sticks above the save bar (12 + 40 + 12 + its hairline) so the bar never covers it */
+  bottom: 65px;
   z-index: 4;
   margin-top: 4px;
   height: 16px;
@@ -15415,6 +15418,25 @@ button:not(
 }
 .account-admin-page.admin-shell .rh-bubble + .rh-bubble {
   margin-top: 4px;
+}
+/* 配音 under a finished reply: the paid button's reason is a hover tip, so only the run-wide reason is a line (above the table) */
+.account-admin-page.admin-shell .rh-voice {
+  margin-top: 8px;
+}
+.account-admin-page.admin-shell .rh-voice .ad-tip:empty,
+.account-admin-page.admin-shell .rh-voice-fault:empty {
+  display: none;
+}
+.account-admin-page.admin-shell .rh-voice-fault {
+  flex: 1 1 100%;
+  color: var(--ad-danger);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .rh-voice-note {
+  margin: 0 0 8px;
+}
+.account-admin-page.admin-shell .rh-voice-note:not([hidden]) {
+  animation: adPop calc(220ms * var(--ad-motion)) var(--ad-ease) both;
 }
 .account-admin-page.admin-shell .rh-n {
   font-size: 12px;
@@ -15588,16 +15610,16 @@ button:not(
   }
 }
 
-/* Part 31b: on a desktop the 预演 tab is two halves, 单次预演 | 多轮预演 (each keeps all its functions); under 1280 px 多轮预演 is the wide panel. */
+/* The 预演 tab is two halves stacked, 单次预演 above 多轮预演, each as wide as the page: the result table and the run list need the width,
+   and the page scrolls as one. */
 .account-admin-page.admin-shell .pw-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ad-sp-5, 20px);
 }
 .account-admin-page.admin-shell .pw-half {
   min-width: 0;
 }
-/* a half is about 440 px wide: the evaluation-set editor stacks its list over its form, and nothing may be wider than the half */
 .account-admin-page.admin-shell .pw-half .pw-eval {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -15610,18 +15632,6 @@ button:not(
   border: 1px solid var(--ad-border);
   border-radius: var(--ad-radius);
   background: var(--ad-surface);
-}
-/* Part 40: both halves are as tall as the window leaves them (from the top of the split to the bar at the bottom), start at the same line and
-   scroll on their own. Nothing inside a half scrolls or clips: the table is cut by the half's edge only, and the half scrolls to it. */
-.account-admin-page.admin-shell .pw-split {
-  align-items: stretch;
-  height: max(360px, calc(100dvh - var(--pw-split-top, 210px) - 80px));
-}
-.account-admin-page.admin-shell .pw-split > .pw-half {
-  height: 100%;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 .account-admin-page.admin-shell .rh-inline.rh {
   display: grid;
@@ -17448,8 +17458,8 @@ details.pw-review-section:has(> summary.dc)::details-content {
   align-items: center;
   gap: 10px;
 }
-/* ---- 预演. Both halves have a title; the tab's one 整理预演 sits on its own row above them; the halves stay side by
-   side at every width the console supports (there is no drawer at any width). 多轮预演: 测试集 · 题目 · 看脚本 on one row, the
+/* ---- 预演. Both halves have a title; the tab's one 整理预演 sits on its own row above them; the halves stay stacked,
+   单次 above 多轮, at every width the console supports (there is no drawer at any width). 多轮预演: 测试集 · 题目 · 看脚本 on one row, the
    columns as one small grid, two checkboxes and the one paid button, then 运行记录 as a compact table (five rows, 更多). ---- */
 .account-admin-page.admin-shell [data-panel="characters"] .pw-half-title {
   margin: 0 0 var(--ad-sp-3, 12px);
@@ -17667,7 +17677,7 @@ details.pw-review-section:has(> summary.dc)::details-content {
 }
 .account-admin-page:is(.admin-shell, #ad-layout) #admin-characters :is(.rh-run-head, .rh-run) {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 44px 56px 84px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 44px 84px 124px;
   align-items: center;
   gap: var(--ad-sp-2, 8px);
   box-sizing: border-box;

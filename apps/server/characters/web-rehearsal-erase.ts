@@ -1,6 +1,7 @@
 import { ensure } from '../../../packages/domain/errors.ts';
 import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
+import { purgeRehearsalReplyAudio } from './web-admin-speech-schema.ts';
 import { rehearsalInstalled } from './web-rehearsal-schema.ts';
 
 /**
@@ -126,6 +127,8 @@ export function eraseRehearsalRun(store: BusinessStore, runId: string, now: numb
   store.run('UPDATE web_rehearsal_units SET request_json=NULL WHERE run_id=?', runId);
   store.run('UPDATE web_rehearsal_calls SET output_json=NULL,metadata_json=NULL WHERE run_id=?', runId);
   store.run("UPDATE web_rehearsal_runs SET frozen_json='{}' WHERE id=?", runId);
+  // The voiced replies of the run are content too: their audio goes (the speech ledger keeps every bill).
+  purgeRehearsalReplyAudio(store, runId);
   return true;
 }
 /** Character deletion: every run of the character (running ones too; the runner fails their units with CHARACTER_DELETED). */
