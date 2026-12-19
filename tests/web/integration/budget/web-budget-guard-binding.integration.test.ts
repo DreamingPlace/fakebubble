@@ -4,10 +4,9 @@ import { topology54, type Topology54 } from '../../fixtures/topology-54.ts';
 import type { CloudBudgetAuthorization } from '../../../../apps/server/budget/web-provider-budget-contract.ts';
 
 /**
- * The owner console's 预算充值 as the business Worker makes it: WebBudgetGuard over `env.BUDGET`, a service binding to the real
- * budget Worker entry (an RPC stub, where every property name resolves to a remote method), on a real workerd graph.
+ * The owner console's 预算充值 as the business object makes it: its own WebBudgetGuard over `env.BUDGET`, a service binding to the
+ * real budget Worker entry (an RPC stub, where every property name resolves to a remote method), on a real workerd graph.
  */
-const ENTRIES = { business: 'tests/web/fixtures/cloudflare-budget-guard-worker.ts' };
 const PROVIDERS = ['deepseek', 'fish'] as const;
 type Row = { provider: string; allowanceMicros: number | null; spentMicros: number; heldMicros: number };
 type Answer<T> = { value: T } | { error: string };
@@ -35,12 +34,12 @@ const unlimited = (target: Topology54['budgetTarget']): CloudBudgetAuthorization
   }));
 
 async function start(t: test.TestContext, grants: (target: Topology54['budgetTarget']) => CloudBudgetAuthorization[]) {
-  const f = await topology54(t, undefined, {}, ENTRIES);
+  const f = await topology54(t);
   await f.call({ action: 'budget-initialize', body: grants(f.budgetTarget) });
   return {
-    summary: () => f.business('/budget/summary') as Promise<Answer<Row[]>>,
+    summary: () => f.business('/__test/budget-summary') as Promise<Answer<Row[]>>,
     topUp: (requestId: string, provider: string, micros: number) =>
-      f.business('/budget/topup', { requestId, provider, micros }) as Promise<Answer<Record<string, unknown>>>,
+      f.business('/__test/budget-topup', { requestId, provider, micros }) as Promise<Answer<Record<string, unknown>>>,
   };
 }
 const allowances = async (budget: Awaited<ReturnType<typeof start>>) => {

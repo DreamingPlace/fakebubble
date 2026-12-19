@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { WebBudgetGuard } from '../../../apps/server/cloudflare/web-budget-guard.ts';
 import { WebBusinessObject as Retention } from './cloudflare-production-retention-worker.ts';
 export { WebOperatorService, default } from './cloudflare-production-retention-worker.ts';
 
@@ -186,6 +187,22 @@ export class WebBusinessObject extends Retention {
         ),
         operations: rows('SELECT status,count(*) n FROM web_operations GROUP BY 1 ORDER BY 1'),
       });
+    }
+    /**
+     * The owner console's budget calls as the production object makes them: through its own guard, over its own `env.BUDGET`, a
+     * service binding to the real budget Worker (an RPC stub). Every answer is HTTP 200 with the value or the error message, which
+     * is the text the console's error mapping reads.
+     */
+    const budget = (new URL(request.url).pathname.match(/^\/__test\/budget-(summary|topup)$/) ?? [])[1];
+    if (budget) {
+      const guard = (this as unknown as { budgetGuard: WebBudgetGuard }).budgetGuard;
+      try {
+        if (budget === 'summary') return Response.json({ value: await guard.summary() });
+        const body = (await request.json()) as { requestId: string; provider: 'deepseek' | 'fish'; micros: number };
+        return Response.json({ value: await guard.topUp(body.requestId, body.provider, body.micros) });
+      } catch (error) {
+        return Response.json({ error: error instanceof Error ? error.message : String(error) });
+      }
     }
     return super.fetch(request);
   }
