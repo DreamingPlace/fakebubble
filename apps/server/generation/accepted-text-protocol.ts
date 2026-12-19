@@ -11,6 +11,7 @@ import {
   validatedBubbles,
 } from '../../../packages/domain/bubbles.ts';
 import { DEFAULT_TEXT_MODELS } from '../platform/config.ts';
+import { stripReplyScripts } from './reply-script.ts';
 import { SCENE_KINDS } from '../../../packages/contracts/scenes.ts';
 import { changedScene, validateSceneEvidence } from '../../../packages/domain/scenes.ts';
 import { RELATIONSHIP_EVENT_KINDS } from '../../../packages/contracts/relationships.ts';
@@ -385,6 +386,10 @@ export function applyTextReview(
   // (format, bubbles, coverage, safety) is untouched and still fails the whole reply.
   const topicsWire = normalizeTopics(value.topics),
     factsWire = normalizeFactOps(value.factOps);
+  // The last step on the words: every reply of every writer and path is final here, so letters of a script the reply never uses
+  // are removed once, after the guard and the coverage check (which read the words as written) and before anything is stored,
+  // spoken or shown. A reply left with no bubble fails in `dialogueCandidate` as any reply with none does.
+  const script = stripReplyScripts(presentation.bubbles);
   const build = (dropTopics: boolean, dropFacts: boolean): DialogueCandidate => {
     ensure(dropTopics || (Array.isArray(topicsWire) && topicsWire.length <= 3), 'INVALID_TOPICS');
     // A topic with a memoryId continues that recalled memory under its existing key; null starts (or restates) a topic.
@@ -415,6 +420,7 @@ export function applyTextReview(
     const candidate = dialogueCandidate(
       {
         ...presentation,
+        bubbles: script.bubbles,
         coveredMessageIds,
         deferredMessageIds,
         awaitingPlayerMessageIds,
@@ -465,6 +471,7 @@ export function applyTextReview(
     candidate = retryWithoutMetadata(build, error);
   }
   candidate.reviewChanged = value.replacementBubbles.length > 0;
+  if (script.count > 0) candidate.scriptStripped = script.count;
   if (decisionNormalized) candidate.reviewDecisionNormalized = true;
   return candidate;
 }

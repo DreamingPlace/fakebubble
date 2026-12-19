@@ -171,6 +171,7 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   SPEECH_UNAVAILABLE: '这个站点还没有开启朗读。',
   SPEECH_ALREADY_SPOKEN: '这条回复已经配过音，可直接播放，不会再收费。',
   SPEECH_REPLY_NOT_READY: '这条回复还没有结果，暂不能配音。',
+  SPEECH_ESTIMATE_FAILED: '读不到这次配音的价格，刷新后再试。',
   SPEECH_PROVIDER_FAILED: '配音没有成功，这次没有扣费。可再点一次配音。',
   AUDIO_PLAY_FAILED: '播放失败，可再点播放。',
   // ---- 广播 ----

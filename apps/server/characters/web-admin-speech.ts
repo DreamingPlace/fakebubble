@@ -550,8 +550,8 @@ export class WebAdminSpeech {
       'SPEECH_REQUEST_INVALID',
     );
     ensure((turn as number) >= 1 && (turn as number) <= REHEARSAL_TURNS_MAX, 'SPEECH_REQUEST_INVALID');
-    const run = this.store.get<{ character_id: string; draft_revision: number }>(
-      `SELECT character_id,draft_revision FROM web_rehearsal_runs r WHERE id=?${rehearsalNotErased(this.store)}`,
+    const run = this.store.get<{ character_id: string; draft_revision: number; frozen_json: string }>(
+      `SELECT character_id,draft_revision,frozen_json FROM web_rehearsal_runs r WHERE id=?${rehearsalNotErased(this.store)}`,
       runId,
     );
     ensure(run && run.character_id === characterId, 'NOT_FOUND');
@@ -566,17 +566,7 @@ export class WebAdminSpeech {
     const bubbles = (JSON.parse(unit.result_json) as { bubbles?: unknown }).bubbles;
     const lines = Array.isArray(bubbles) ? bubbles.filter((b): b is string => typeof b === 'string' && !!b.trim()) : [];
     ensure(lines.length > 0, 'SPEECH_REPLY_NOT_READY');
-    // A run that rehearsed the LIVE version has no draft revision of its own: her voice is then the current draft's.
-    const revision = this.store.get(
-      'SELECT 1 FROM web_character_revisions WHERE character_id=? AND revision=?',
-      characterId,
-      run.draft_revision,
-    )
-      ? run.draft_revision
-      : this.store.get<{ revision: number }>(
-          'SELECT revision FROM web_character_drafts WHERE character_id=?',
-          characterId,
-        )?.revision;
+    const revision = this.voiceRevisionOfRun(characterId, run);
     ensure(revision, 'SPEECH_VOICE_REQUIRED');
     const call: Call = {
       characterId,
@@ -590,6 +580,32 @@ export class WebAdminSpeech {
     };
     return { revision, call };
   }
+  /**
+   * The revision whose voice a run's replies are spoken with: the run's own draft revision; for a run on the LIVE version (it has
+   * none) the current draft's; and when she has no open draft (a publication removes it) the revision her live version was published
+   * from, where the publication kept a record of it. Undefined when none of these exists.
+   */
+  private voiceRevisionOfRun(characterId: string, run: { draft_revision: number; frozen_json: string }) {
+    const known = (revision: number) =>
+      this.store.get('SELECT 1 FROM web_character_revisions WHERE character_id=? AND revision=?', characterId, revision)
+        ? revision
+        : undefined;
+    const own = known(run.draft_revision);
+    if (own) return own;
+    const draft = this.store.get<{ revision: number }>(
+      'SELECT revision FROM web_character_drafts WHERE character_id=?',
+      characterId,
+    )?.revision;
+    if (draft) return draft;
+    const live = (JSON.parse(run.frozen_json) as { liveVersion?: unknown }).liveVersion;
+    if (!Number.isSafeInteger(live)) return undefined;
+    const published = this.store.get<{ revision: number }>(
+      'SELECT revision FROM web_character_publications WHERE character_id=? AND version=?',
+      characterId,
+      live as number,
+    )?.revision;
+    return published === undefined ? undefined : known(published);
+  }
   /** What voicing one reply would cost, without holding anything; or why it is not offered. */
   estimateRehearsalReply(characterId: string, runId: unknown, modelKey: unknown, turn: unknown) {
     let planned;
@@ -598,6 +614,9 @@ export class WebAdminSpeech {
     } catch (error) {
       if (error instanceof DomainError && error.code === 'SPEECH_REPLY_NOT_READY')
         return { ok: false as const, reason: 'NOT_SUCCEEDED' };
+      // No revision to take her voice from (a live version published without a record, and no open draft).
+      if (error instanceof DomainError && error.code === 'SPEECH_VOICE_REQUIRED')
+        return { ok: false as const, reason: 'NO_REVISION' };
       throw error;
     }
     return this.estimateCalls(characterId, planned.revision, [planned.call]);
@@ -622,9 +641,17 @@ export class WebAdminSpeech {
       replies: done.map((u) => ({
         model: u.model_key,
         turn: u.turn,
-        estimate: this.estimateRehearsalReply(characterId, runId, u.model_key, u.turn),
+        estimate: this.estimateOneOfRun(characterId, runId, u),
       })),
     };
+  }
+  /** One reply of a run read: a reply that cannot be priced says so for itself and never fails the read of the others. */
+  private estimateOneOfRun(characterId: string, runId: unknown, u: { model_key: string; turn: number }) {
+    try {
+      return this.estimateRehearsalReply(characterId, runId, u.model_key, u.turn);
+    } catch {
+      return { ok: false as const, reason: 'UNAVAILABLE' };
+    }
   }
   /**
    * 配音: speak ONE reply (one click = one Fish call = one clip). The caller confirms the estimate it was shown. Another click

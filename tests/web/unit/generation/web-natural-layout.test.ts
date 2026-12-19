@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import type { TextGenerationRequest } from '../../../../packages/contracts/index.ts';
+import type { TextGenerationRequest, TodayContext } from '../../../../packages/contracts/index.ts';
 import type { CastRequestContext, CastView } from '../../../../packages/contracts/web-cast.ts';
 import { compileCastView, compileFullView } from '../../../../apps/server/cast/cast-compile.ts';
 import { castDigest } from '../../../../apps/server/cast/cast-store.ts';
@@ -28,6 +28,7 @@ import { memesBlock } from '../../../../apps/server/generation/writer-memes.ts';
 import {
   WRITER_ADDENDA,
   WRITER_BATCH_NOTE,
+  WRITER_TODAY_NOTE,
   WRITER_NATURAL_GUARD_SHA256,
   WRITER_NATURAL_LAYOUT_SHA256,
   naturalGuardHash,
@@ -133,6 +134,11 @@ function seeded(i: number, over: Record<string, unknown> = {}): TextGenerationRe
     ...over,
   } as TextGenerationRequest;
 }
+const BIRTHDAY: TodayContext = {
+  selfBirthday: { offsetDays: 0 },
+  teammateBirthdays: [{ name: SAMPLE_NAMES[1]!, offsetDays: 1 }],
+  calendarEvents: [{ name: '中秋', tier: 'major', offsetDays: 1 }],
+};
 const MEME_HITS = [{ term: '松弛感', meaning: '放松自在', level: 'use' }];
 /** The request variants the off-path golden covers (everything a 新 / 新+档案 / 新+档案+梗 request can carry). */
 const variants = (): Record<string, [TextGenerationRequest, Parameters<typeof writerDraftMessages>[1]]> => {
@@ -389,6 +395,7 @@ test('natural: the user JSON is the session and the history, then what this turn
     requiredMessageIds: ['p5', 'question-1'],
     writerMemes: true,
     memeHits: MEME_HITS,
+    todayContext: BIRTHDAY,
   });
   const { system, user } = draft(request);
   assert.deepEqual(Object.keys(user), [
@@ -407,7 +414,9 @@ test('natural: the user JSON is the session and the history, then what this turn
     'pickedExamples',
     'memes',
     'batchNote',
+    'todayNote',
     'recentAims',
+    'todayContext',
     'characterTimeZone',
     'characterLocalTime',
     'localWeekday',
@@ -420,6 +429,8 @@ test('natural: the user JSON is the session and the history, then what this turn
   });
   assert.equal(user.memes, memesBlock(request.memeHits));
   assert.equal(user.batchNote, WRITER_BATCH_NOTE);
+  assert.equal(user.todayNote, WRITER_TODAY_NOTE);
+  assert.deepEqual(user.todayContext, BIRTHDAY);
   assert.equal(typeof user.pickedExamples, 'string');
   assert.ok((user.pickedExamples as string).length > 0);
   // the same context the off path sends, field for field, but for the cast (split into the three layers)
@@ -431,7 +442,7 @@ test('natural: the user JSON is the session and the history, then what this turn
   for (const key of Object.keys(user).filter((key) => key in off)) assert.deepEqual(user[key], off[key], key);
   assert.ok('cast' in off && !('cast' in user));
   // what moved to the user JSON is no longer in the system message
-  for (const moved of [user.pickedExamples as string, user.memes as string, WRITER_BATCH_NOTE])
+  for (const moved of [user.pickedExamples as string, user.memes as string, WRITER_BATCH_NOTE, WRITER_TODAY_NOTE])
     assert.ok(!system.includes(moved));
   // a quote alone also brings the batch note; a single plain message brings none of the optional keys
   const quoted = draft(
@@ -455,8 +466,42 @@ test('natural: the user JSON is the session and the history, then what this turn
       character: { ...natural(7).character, authorCanon: undefined },
     }),
   ).user;
-  for (const key of ['opening', 'chatReset', 'pickedExamples', 'memes', 'batchNote', 'recentAims'])
+  for (const key of [
+    'opening',
+    'chatReset',
+    'pickedExamples',
+    'memes',
+    'batchNote',
+    'todayNote',
+    'recentAims',
+    'todayContext',
+  ])
     assert.ok(!(key in bare), key);
+});
+
+test('natural: a birthday and an ordinary day give the same L1 and L2 bytes; the day lives in the user JSON only', () => {
+  for (let i = 0; i < 15; i++)
+    for (const over of [{}, { requiredMessageIds: ['p1', 'question-1'], ...conversation(i, 2) }]) {
+      const ordinary = draft(natural(i, over));
+      for (const day of [
+        BIRTHDAY,
+        { calendarEvents: [{ name: '七夕', tier: 'fun', offsetDays: 0 }] },
+      ] as TodayContext[]) {
+        const special = draft(natural(i, { ...over, todayContext: day }));
+        assert.equal(special.system, ordinary.system, SAMPLE_NAMES[i]);
+        assert.ok(!special.system.includes(WRITER_TODAY_NOTE));
+        assert.equal(special.user.todayNote, WRITER_TODAY_NOTE);
+        assert.deepEqual(special.user.todayContext, day);
+        // everything but the two keys is the ordinary day's user JSON
+        const { todayNote: _note, todayContext: _day, ...rest } = special.user;
+        assert.deepEqual(rest, ordinary.user);
+        assert.deepEqual(Object.keys(rest), Object.keys(ordinary.user));
+      }
+      assert.ok(!('todayNote' in ordinary.user) && !('todayContext' in ordinary.user));
+    }
+  // the off path still ends its system message with the words on such a day
+  const off = writerDraftMessages(seeded(0, { todayContext: BIRTHDAY }), 'deepseek')[0]!.content;
+  assert.ok(off.endsWith(`\n\n${WRITER_TODAY_NOTE}`));
 });
 
 test('natural: L1 is the same bytes for all fifteen characters; their own settings start right after it', () => {

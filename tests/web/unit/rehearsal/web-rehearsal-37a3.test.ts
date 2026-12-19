@@ -8,7 +8,6 @@ import { WebAccountAdmin } from '../../../../apps/server/admin/web-account-admin
 import { WebProviderBudget } from '../../../../apps/server/budget/web-provider-budget.ts';
 import { WebCharacterAdmin } from '../../../../apps/server/characters/web-character-admin.ts';
 import { publishedWebCharacters } from '../../../../apps/server/characters/web-character-catalog.ts';
-import { writerRoster } from '../../../../apps/server/generation/writer-roster.ts';
 import { installWebCharacterCatalog } from '../../../../apps/server/characters/web-character-catalog.ts';
 import { WebCharacterPreviews } from '../../../../apps/server/characters/web-character-preview.ts';
 import {

@@ -39,7 +39,8 @@ import { MEME_TURNS, readMemeUse, withoutMemeUse } from '../../../packages/contr
 import { castPromptHash } from './cast-prompt.ts';
 import { frozenOpening, openingForWriter } from './opening-line.ts';
 import { writerOwnNames } from './writer-own-names.ts';
-import { writerRoster } from './writer-roster.ts';
+import { todayTeammates, writerTeammates } from './writer-roster.ts';
+import { todayContextAt } from './today-context.ts';
 import { MAX_RECENT_AIMS } from './writer-plan.ts';
 
 /** Messages (published prior turns + the current input) a request carries; the opening is added only when none was cut. */
@@ -453,6 +454,10 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
           scope.characterId,
         )
       : undefined;
+  const teammates = v8 ? writerTeammates(store as never, scope.characterId) : [];
+  const todayContext = v8
+    ? todayContextAt(now, template.schedule.timeZone, template.birthDate, todayTeammates(teammates))
+    : undefined;
   // Part 36: the quotes of this window's bubbles (same conversation only), as `replyTo`; a request without quotes gains no key.
   const quotes = turnQuotes(store, scope.worldId, scope.conversationId, ids);
   const request: TextGenerationRequest = {
@@ -492,7 +497,9 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
       ? { opening: openingForWriter(opening, v8, selected.filter((row) => row?.author_kind === 'player').length) }
       : {}),
     // Part 37a-2: the v8 writer's teammates (public catalog data); a v7 request gains no key.
-    ...(v8 ? { roster: writerRoster(store as never, scope.characterId) } : {}),
+    ...(v8 ? { roster: teammates.map(({ card }) => card) } : {}),
+    // Her birthday, a teammate's and the festivals of today and tomorrow by her own calendar; absent on an ordinary day.
+    ...(todayContext ? { todayContext } : {}),
     // Part 51: her own names with kind and attitude (published cast file + profile settings), whatever CAST_CONTEXT_ENABLED says.
     ...(v8 ? ownNamesKey(writerOwnNames(store as never, scope.characterId, template)) : {}),
     // Part 58: her last few purposes in this conversation, read from the stored candidates of her earlier published replies (the
