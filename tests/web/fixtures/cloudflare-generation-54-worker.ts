@@ -101,6 +101,18 @@ class SyntheticWebSession extends WebIsolatedGenerationSession {
     super(
       { EXTERNAL_CALLS: 'true', DEEPSEEK_API_KEY: 'offline-only', FISH_API_KEY: 'offline-only' },
       async (url, init) => {
+        if (init?.method === 'GET') {
+          const auth = new Headers(init.headers).get('authorization');
+          if (auth === 'Bearer sk-test-invalid-key') return new Response('{"error":"bad key"}', { status: 401 });
+          return Response.json({
+            object: 'list',
+            data: [
+              { id: 'deepseek-chat', display_name: 'DEEPSEEK-CHAT' },
+              { id: 'deepseek-reasoner', display_name: 'DEEPSEEK-REASONER' },
+              { id: 'deepseek-embedding-1', display_name: 'DEEPSEEK-EMBEDDING-1' },
+            ],
+          });
+        }
         const speech = String(url).includes('fish.audio');
         const body = JSON.parse(String(init!.body));
         // a v8 (新) writer reply too: its draft is a plain call with no tool, its guard is submit_reply_check.
@@ -182,6 +194,9 @@ export class SyntheticWebGenerationService extends WorkerEntrypoint {
   runSpeech(job: { wire: Parameters<WebIsolatedGenerationSession['speech']>[0]; callTimeoutMs: number }) {
     roundTrips++;
     return new SyntheticWebSession().speech(job.wire, async () => {}, job.callTimeoutMs);
+  }
+  listByok(job: Parameters<WebIsolatedGenerationSession['listByok']>[0]) {
+    return new SyntheticWebSession().listByok(job);
   }
   configure(value: string) {
     model = { ...model, ...(JSON.parse(value) as Partial<Model>) };
