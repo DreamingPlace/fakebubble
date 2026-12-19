@@ -10799,10 +10799,6 @@ input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [typ
 .account-admin-page.admin-shell .wb-unsaved {
   color: var(--ad-amber-ink);
 }
-/* the save bar's height (12 + 40 + 12 + its hairline): what the result table's pinned scrollbar sticks above */
-.account-admin-page.admin-shell #admin-characters {
-  --wb-savebar-h: 65px;
-}
 .account-admin-page.admin-shell #admin-characters .wb-savebar {
   position: sticky;
   bottom: 0;
@@ -15321,7 +15317,8 @@ button:not(
 }
 .account-admin-page.admin-shell .rh-hbar {
   position: sticky;
-  bottom: var(--wb-savebar-h, 0px);
+  /* sticks above the save bar (12 + 40 + 12 + its hairline) so the bar never covers it */
+  bottom: 65px;
   z-index: 4;
   margin-top: 4px;
   height: 16px;
