@@ -91,7 +91,9 @@ export class WebBusinessObject extends RetentionObject {
     }
     if (url.pathname === '/__test/expire-character') {
       const now = Date.now();
-      sql.exec(
+      // Through the object's own store, as every real expiry change goes: the retention sweep memoizes who is due until the
+      // store's write count moves, and a statement on the raw storage would leave a fresh memo that says nobody is due.
+      (this as unknown as { store: { run(query: string, ...bindings: (string | number)[]): unknown } }).store.run(
         `UPDATE web_guest_retention SET started_at=?,expires_at=? WHERE state='active' AND principal_id IN
         (SELECT principal_id FROM web_operations WHERE character_id=?)`,
         now - 2,

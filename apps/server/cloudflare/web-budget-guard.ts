@@ -26,7 +26,7 @@ export const BUDGET_BREAKER_FAILURES = 5;
 export const BUDGET_BREAKER_COOLDOWN_MS = 30_000;
 export const SUMMARY_MAX_AGE_MS = 60_000;
 type Summary = ReturnType<WebCloudBudget['summary']>;
-type Inner = WebBudgetStatusRPC & Partial<WebBudgetTopUpRPC>;
+type Inner = WebBudgetStatusRPC & WebBudgetTopUpRPC;
 /** A refusal the budget Worker answered (a code from the ledger itself): the Worker is up. */
 const answered = (error: unknown) => {
   const code = error instanceof DomainError ? error.code : error instanceof Error ? error.message : '';
@@ -129,10 +129,12 @@ export class WebBudgetGuard implements WebBudgetStatusRPC, WebBudgetTopUpRPC {
       this.cache = null;
     });
   }
+  /**
+   * `inner` is a service-binding stub in production, where every property name is a remote method: a method is only ever called
+   * as `this.inner.x(...)`, never read off the stub and then `.call`ed (that asks the budget Worker for a method named "call").
+   */
   async topUp(requestId: string, provider: Provider, micros: number) {
-    const topUp = this.inner.topUp;
-    if (!topUp) throw new DomainError('WEB_BUDGET_TOPUP_UNAVAILABLE');
     this.cache = null;
-    return this.call(`topup:${requestId}`, () => topUp.call(this.inner, requestId, provider, micros));
+    return this.call(`topup:${requestId}`, () => this.inner.topUp(requestId, provider, micros));
   }
 }

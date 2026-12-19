@@ -399,10 +399,10 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
           byok: {
             enabled: this.byokEnabled(),
             // The key is sent to the generation Worker for this one call and is not kept there.
-            list: async (job) => {
-              const list = this.env.GENERATION.listByok;
-              return list ? list.call(this.env.GENERATION, job) : { ok: false, code: 'BYOK_UNAVAILABLE' };
-            },
+            list: async (job) =>
+              this.env.GENERATION.listByok
+                ? this.env.GENERATION.listByok(job)
+                : { ok: false, code: 'BYOK_UNAVAILABLE' },
           },
         },
         this.systemOps(),
