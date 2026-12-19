@@ -152,6 +152,8 @@ export class WebBusinessObject extends Retention {
         BUDGET: limited(env.BUDGET as object, connections, 'call'),
       };
     }
+    if (env.PLAYER_SIGNUP_ENABLED === 'true' && !env.PLAYER_EMAIL)
+      wrapped = { ...wrapped, PLAYER_EMAIL: { send: async () => {} } };
     super(ctx, wrapped as never);
     this.connections = connectionModel.current;
     this.storage = (
@@ -200,6 +202,28 @@ export class WebBusinessObject extends Retention {
         if (budget === 'summary') return Response.json({ value: await guard.summary() });
         const body = (await request.json()) as { requestId: string; provider: 'deepseek' | 'fish'; micros: number };
         return Response.json({ value: await guard.topUp(body.requestId, body.provider, body.micros) });
+      } catch (error) {
+        return Response.json({ error: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    /**
+     * The business object's BYOK model-list call as production makes it: the `byok.list` callback built by `application()` over
+     * `this.env.GENERATION`, a service binding to the generation Worker (an RPC stub). Every answer is HTTP 200 with the value or
+     * the thrown error message.
+     */
+    if (new URL(request.url).pathname === '/__test/byok-list') {
+      const app = (
+        this as unknown as {
+          application(): {
+            byok: { options: { list?: (job: { provider: string; key: string }) => Promise<unknown> } } | null;
+          };
+        }
+      ).application();
+      const list = app.byok?.options.list;
+      if (!list) return Response.json({ error: 'BYOK_DISABLED' });
+      try {
+        const body = (await request.json()) as { provider: string; key: string };
+        return Response.json({ value: await list(body) });
       } catch (error) {
         return Response.json({ error: error instanceof Error ? error.message : String(error) });
       }
