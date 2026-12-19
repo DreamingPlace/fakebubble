@@ -48,7 +48,8 @@ import { promptMessages } from '../generation/accepted-text-prompt.ts';
 import { listPriceMicros } from '../generation/model-list-prices.ts';
 import { openingFrom } from '../generation/opening-line.ts';
 import { mergeOwnNames, ownNamesFromAliases, ownNamesFromProfile } from '../generation/writer-own-names.ts';
-import { writerRoster } from '../generation/writer-roster.ts';
+import { todayTeammates, writerTeammates } from '../generation/writer-roster.ts';
+import { todayContextAt } from '../generation/today-context.ts';
 import { modelUsableHere, rehearsalChoices, rehearsalDraftRef } from '../generation/web-text-routing.ts';
 import { contentHash } from './admin-content-hash.ts';
 import { identifier, keys, record } from './template-validation.ts';
@@ -451,12 +452,17 @@ export class WebRehearsal {
       !naturalWriter || models.some((key) => parseRehearsalColumn(key)?.profile === true),
       'REHEARSAL_NATURAL_NEEDS_PROFILE',
     );
+    const hasV8 = models.some((key) => parseRehearsalColumn(key)?.writer === 'v8');
+    const teammates = hasV8 ? writerTeammates(this.store, characterId) : [];
+    // By the character's own calendar at the start of the run; every turn of the run reads the same (absent on an ordinary day).
+    const todayContext = hasV8
+      ? todayContextAt(now, profile.template.schedule.timeZone, profile.template.birthDate, todayTeammates(teammates))
+      : undefined;
     const frozen: RehearsalFrozen = {
       template: profile.template,
       ...(opening ? { opening } : {}),
-      ...(models.some((key) => parseRehearsalColumn(key)?.writer === 'v8')
-        ? { roster: writerRoster(this.store, characterId) }
-        : {}),
+      ...(hasV8 ? { roster: teammates.map(({ card }) => card) } : {}),
+      ...(todayContext ? { todayContext } : {}),
       ...(models.some((key) => parseRehearsalColumn(key)?.writer === 'v8') && ownNames.length ? { ownNames } : {}),
       ...(cast ? { cast } : {}),
       // What a 新+档案+梗 column needs of the dictionary and the cast, frozen with the run.
