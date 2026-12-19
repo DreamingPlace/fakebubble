@@ -288,7 +288,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     }
   // The relationship and scene states are running totals of their events: one event from a reply that was never published taints the
   // total, so the whole context is left out of this request (the reply then carries no relationship or scene update).
-  const relationshipUntrusted = !store
+  const relationshipUntrustedCount = store
     .all<{ job_id: string }>(
       `SELECT job_id FROM relationship_events WHERE world_id=?
     AND conversation_id=? AND character_id=?`,
@@ -296,9 +296,10 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
       scope.conversationId,
       scope.characterId,
     )
-    .every((row) => priorJobs.has(row.job_id));
+    .filter((row) => !priorJobs.has(row.job_id)).length;
+  const relationshipUntrusted = relationshipUntrustedCount > 0;
   if (relationshipUntrusted) skip('WEB_V7_RELATIONSHIP_SOURCE_UNTRUSTED');
-  const sceneUntrusted = !store
+  const sceneUntrustedCount = store
     .all<{ job_id: string }>(
       `SELECT job_id FROM scene_events WHERE world_id=?
     AND conversation_id=? AND character_id=? AND source='dialogue'`,
@@ -306,7 +307,8 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
       scope.conversationId,
       scope.characterId,
     )
-    .every((row) => priorJobs.has(row.job_id));
+    .filter((row) => !priorJobs.has(row.job_id)).length;
+  const sceneUntrusted = sceneUntrustedCount > 0;
   if (sceneUntrusted) skip('WEB_V7_SCENE_SOURCE_UNTRUSTED');
   const ids = orderedIds.slice(-HISTORY_WINDOW),
     source = store.all<MessageRow>(
@@ -514,6 +516,12 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   };
   // Codes and counts only: no id, no topic, no text.
   if (skipped.size) console.log(JSON.stringify({ event: 'web_request_skipped', items: Object.fromEntries(skipped) }));
+  if (relationshipUntrusted)
+    console.log(
+      JSON.stringify({ event: 'web_context_dropped', kind: 'relationship', count: relationshipUntrustedCount }),
+    );
+  if (sceneUntrusted)
+    console.log(JSON.stringify({ event: 'web_context_dropped', kind: 'scene', count: sceneUntrustedCount }));
   const serialized = JSON.stringify(request),
     requestDigest = digest(serialized),
     pins = v8
