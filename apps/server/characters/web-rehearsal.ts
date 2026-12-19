@@ -472,7 +472,8 @@ export class WebRehearsal {
             readMemeLibraryState(this.store),
           )
         : {}),
-      ...(memesColumn && cast
+      // The cast items any turn may select: a 新+档案+梗 column and, with 自然度新版, a 新+档案 column select from them.
+      ...((memesColumn || naturalWriter) && cast
         ? {
             castPool: castPoolForPreview(this.store, characterId, [
               ...turns.map((_, at) =>

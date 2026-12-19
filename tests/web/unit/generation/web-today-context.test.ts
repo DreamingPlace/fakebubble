@@ -351,20 +351,27 @@ const MAIN: Record<string, string> = {
   'draft:rich:gemini': 'be58ffea280e3e791967ab98ced2939df837375277ff6fd9e1e4ad15e4665439',
   'draft:rich:xai': '036b8bc3bd4fe112b55c99cced8a4068f091d390b33f62dbc9f2fc7187962cf1',
   'guard:rich': 'c467aa75f531c6d9659d3caf28b5f6983b2e46e5969a3c170510517274fcbeca',
-  'draft:natural:undefined': 'd7d5e4c4d0c65b1872f77755218e2a4badb5284feadbfd425c4adfff8922498d',
-  'draft:natural:deepseek': '1337e7bcdfd72b5db4c0e6632ee30846c2dcd16391e09ae9139f7ec728da3d22',
-  'draft:natural:gemini': 'bfe8c01d670d6a5c30e3ae7dc21492b8e2c05c53bc40cf38e740cc9e6bef94d7',
-  'draft:natural:xai': 'b461150c639b92d4b9381e9bd11856430033088a1c5f0a6167b5753bfcd89d83',
   'guard:natural': '81fbd4e5d0fa3a03a7c33e666f166c8c67a6e54c394fdf08ed50bec8f4d9df13',
 };
+/**
+ * The 自然度新版 draft has its own layout (`naturalDraftMessages`, pinned by WRITER_NATURAL_LAYOUT_SHA256): these are its bytes on an
+ * ordinary day, which todayContext must not move either.
+ */
+const NATURAL_LAYOUT: Record<string, string> = {
+  'draft:natural:undefined': 'a0b0b4dfe11c21cbc8ff65a9b9d5f70bd7bb262d8efe6fccdaf81aa0c593344a',
+  'draft:natural:deepseek': '870263c2682f919e1745068ff1804528353ffbd988fa9835caf69b0d402eeb2c',
+  'draft:natural:gemini': '01a422847c9152579c93c7d96b3cbd16b09146db951290cb1086a206a0bf870f',
+  'draft:natural:xai': 'ed3d24e7cd32d9c9cd048d3b2169f24df524d08c3cb917a9ca1084fed73a2bf8',
+};
 
-test('an ordinary day: the draft messages (every provider) and both guards are the bytes origin/main built', () => {
+test('an ordinary day: the draft messages (every provider) and both guards are the bytes origin/main built, the natural draft its layout', () => {
+  const expected = { ...MAIN, ...NATURAL_LAYOUT };
   for (const [name, request] of Object.entries(REQUESTS)) {
     assert.equal(request.todayContext, undefined);
     for (const provider of [undefined, 'deepseek', 'gemini', 'xai'] as const)
       assert.equal(
         sha(writerDraftMessages(request, provider)),
-        MAIN[`draft:${name}:${provider}`],
+        expected[`draft:${name}:${provider}`],
         `draft ${name} ${provider}`,
       );
     assert.equal(sha(writerGuardMessages(request, draft)), MAIN[`guard:${name}`], `guard ${name}`);

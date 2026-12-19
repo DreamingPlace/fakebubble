@@ -39,6 +39,7 @@ import { AIMS, MAX_RECENT_AIMS, splitWriterOutput } from './writer-plan.ts';
 import type { WriterPlan } from './writer-plan.ts';
 import { isByokProvider } from '../../../packages/contracts/text-route.ts';
 import type { ByokProviderId } from '../../../packages/contracts/text-route.ts';
+import { CAST_SELECT_TURNS, castSelectFingerprint, selectCastView } from '../cast/cast-select.ts';
 import { todayContextValid } from './today-context.ts';
 
 /**
@@ -109,6 +110,12 @@ const CAST = PROMPTS_V8.castContext;
 /** The lighter guard prompt of a `naturalWriter` request (prompts/v8/natural-guard.md, its own module: PROMPTS_V8 is unchanged). */
 const NATURAL_GUARD = PROMPTS_NATURAL.naturalGuard;
 /**
+ * The two notes of a `naturalWriter` draft that say where things are now that the rules come first: the pinned v8 rules still say
+ * 「上面这个人」 and 「上面的角色资料」, and these tell the model that this means her own settings below them.
+ */
+const NATURAL_LAYOUT = PROMPTS_NATURAL.naturalLayout;
+const NATURAL_CAST_LAYOUT = PROMPTS_NATURAL.naturalCastLayout;
+/**
  * The small per-model addendum, one pinned file each (prompts/v8/writer-addendum-*.md), chosen by the model that writes
  * the draft. They are part of the hashed v8 files, so changing one changes the pin. The guard never gets one.
  */
@@ -132,10 +139,9 @@ export type WriterDraftProviderId = WriterDraftProvider | ByokProviderId;
  */
 export const WRITER_BATCH_NOTE =
   '这一轮对方连着发了几条消息（requiredMessageIds里的那几条）：你只回一次，像真人看完几条之后回一回。琐碎的略过，有意思的接；之前没理的、其实重要的一件事，你自己想起来了，可以顺口提一句，不用每条都有交代。带replyTo的消息是对方明确引用的这场聊天里的一条旧消息（作者和文字由服务端固定，author是你自己的就是你说过的话）：接的是被引用的那件事，不复述被引用的原文。';
-const batchBlock = (request: TextGenerationRequest) =>
-  request.requiredMessageIds.length > 1 || request.messages.some((message) => message.replyTo)
-    ? `\n\n${WRITER_BATCH_NOTE}`
-    : '';
+const batched = (request: TextGenerationRequest) =>
+  request.requiredMessageIds.length > 1 || request.messages.some((message) => message.replyTo);
+const batchBlock = (request: TextGenerationRequest) => (batched(request) ? `\n\n${WRITER_BATCH_NOTE}` : '');
 
 /**
  * The words that go with `todayContext`: appended to the system message only when the request carries it, after the batch words. A
@@ -254,6 +260,21 @@ export const naturalGuardHash = () =>
 /** The pin: the generation Worker refuses a `naturalWriter` request when the lighter guard does not hash to exactly this. */
 export const WRITER_NATURAL_GUARD_SHA256 = '0c6c769f3538ad78348619251255f6e0d2a8b203b7f761feb40a46e2055e918f';
 
+/**
+ * What decides the bytes of a `naturalWriter` draft beyond the pinned v8 files: the layout's name, its two notes and the rules that
+ * select the cast it carries. Changing any of them changes this hash on purpose.
+ */
+export const naturalLayoutFingerprint = () => [
+  'b1_4layer_v1',
+  NATURAL_LAYOUT,
+  NATURAL_CAST_LAYOUT,
+  castSelectFingerprint(),
+];
+export const naturalLayoutHash = () =>
+  createHash('sha256').update(JSON.stringify(naturalLayoutFingerprint())).digest('hex');
+/** The pin: the generation Worker refuses a `naturalWriter` request when the draft layout does not hash to exactly this. */
+export const WRITER_NATURAL_LAYOUT_SHA256 = '155e8ee0a4c8c9572953e9f7f6cd68f5acd6f9938c31e33ab68bacdbbc0f53c3';
+
 const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 
@@ -340,10 +361,10 @@ function context(request: TextGenerationRequest, forGuard: boolean) {
 }
 
 /** The teammates' cards (name, aliases others may use, one-liner), compact. Empty when nobody else is published. */
-const rosterBlock = (request: TextGenerationRequest) =>
-  request.roster?.length
+const rosterBlock = (roster: TextGenerationRequest['roster']) =>
+  roster?.length
     ? `\n\n队友名单（JSON，只有名片）：${JSON.stringify(
-        request.roster.map(({ name, aliases, oneLiner }) => ({
+        roster.map(({ name, aliases, oneLiner }) => ({
           name,
           ...(aliases.length ? { aliases } : {}),
           ...(oneLiner ? { oneLiner } : {}),
@@ -438,6 +459,10 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
   ensure(request.writerMemes === undefined || (request.writerMemes === true && profile), 'WRITER_V8_REQUIRED');
   ensure(request.memeHits === undefined || request.writerMemes === true, 'WRITER_V8_REQUIRED');
   const memes = request.writerMemes === true ? memesBlock(request.memeHits) : '';
+  // 自然度新版 rides on 新+档案 (and 新+档案+梗) only, as the switch does; it has its own layout of the same two messages.
+  ensure(request.naturalWriter === undefined || (request.naturalWriter === true && profile), 'WRITER_V8_REQUIRED');
+  if (request.naturalWriter === true)
+    return naturalDraftMessages(request, provider, { card, canonJson, picked, memes });
   const system =
     `你是${character.name}。\n${character.persona}${card ? `\n\n${card}` : ''}${canon}\n\n` +
     WRITER +
@@ -446,7 +471,7 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
     (request.cast ? `\n${CAST}` : '') +
     (character.seed === true ? `\n${SEED_CHARACTER_PROMPT}` : '') +
     ownNamesBlock(request) +
-    rosterBlock(request) +
+    rosterBlock(request.roster) +
     (picked ? `\n\n${picked}` : '') +
     (memes ? `\n\n${memes}` : '') +
     batchBlock(request) +
@@ -459,6 +484,97 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
   ensure(content.length <= 200_000, 'TEXT_CONTEXT_TOO_LARGE');
   return [
     { role: 'system' as const, content: system },
+    { role: 'user' as const, content },
+  ];
+}
+
+/**
+ * The `naturalWriter` draft: the same two messages and the same words, laid out so that the longest possible start of them stays the
+ * same from one call to the next.
+ *
+ *   system = the site-wide rules (the same bytes for every character on one model, delivery mode and cast publication), then her own
+ *            settings from the least to the most often edited: seed note, the cast's name cards and relations (the roster only for a
+ *            teammate the cast does not hold), her names, the author canon, the persona, and last the 核心卡. Editing the persona keeps
+ *            everything before it; editing the 核心卡 keeps the persona too; nothing in it changes from turn to turn.
+ *   user   = one JSON: what the session knows and the history first, then what this turn alone decides (the selected cast items, the
+ *            picked examples, the memes, the batch note, the words that go with today's context, her recent purposes, today's
+ *            context and the clock).
+ */
+function naturalDraftMessages(
+  request: TextGenerationRequest,
+  provider: WriterDraftProviderId | undefined,
+  profile: { card: string; canonJson: unknown; picked: string; memes: string },
+) {
+  const { character } = request;
+  // Selecting again from a view this reply already selected gives the same view, so a frozen request goes out as frozen; a full view
+  // is cut down to what the player's latest messages need.
+  const players = request.messages
+    .filter((message) => message.authorKind === 'player')
+    .map((message) => message.text)
+    .reverse()
+    .slice(0, CAST_SELECT_TURNS);
+  const view = request.cast ? selectCastView(request.cast.view, players) : null;
+  const inCast = new Set(view?.others.map((other) => other.name));
+  const siteWide =
+    WRITER +
+    (provider && !isByokProvider(provider) ? `\n${WRITER_ADDENDA[provider]}` : '') +
+    (request.deliveryMode === 'voice' && request.voiceDirections ? DIRECTIONS : '') +
+    `\n\n${NATURAL_LAYOUT}` +
+    (view ? `\n${CAST}\n${NATURAL_CAST_LAYOUT}\n\n共享世界观（world，JSON）：${JSON.stringify(view.world)}` : '');
+  const own =
+    (character.seed === true ? `\n\n${SEED_CHARACTER_PROMPT}` : '') +
+    (view
+      ? `\n\n共享世界角色静态设定（staticCast，JSON）：${JSON.stringify({ self: view.self, others: view.others, relations: view.relations })}` +
+        rosterBlock(request.roster?.filter((card) => !inCast.has(card.name)))
+      : rosterBlock(request.roster)) +
+    ownNamesBlock(request) +
+    (profile.canonJson ? `\n\n作者设定（JSON）：${JSON.stringify(profile.canonJson)}` : '') +
+    `\n\n你是${character.name}。\n${character.persona}` +
+    (profile.card ? `\n\n${profile.card}` : '');
+  const {
+    age,
+    relationshipContext,
+    playerIntroduction,
+    playerFacts,
+    memories,
+    memoryCorrections,
+    sceneContext,
+    opening,
+    chatReset,
+    shortTermTurns,
+    messages,
+    characterTimeZone,
+    characterLocalTime,
+    localWeekday,
+    todayContext,
+  } = context(request, false);
+  const content = JSON.stringify({
+    age,
+    relationshipContext,
+    playerIntroduction,
+    playerFacts,
+    memories,
+    memoryCorrections,
+    sceneContext,
+    ...(opening ? { opening } : {}),
+    ...(chatReset ? { chatReset } : {}),
+    shortTermTurns,
+    messages,
+    ...(view ? { castDynamic: { groups: view.groups, stories: view.stories, memes: view.memes } } : {}),
+    ...(profile.picked ? { pickedExamples: profile.picked } : {}),
+    ...(profile.memes ? { memes: profile.memes } : {}),
+    ...(batched(request) ? { batchNote: WRITER_BATCH_NOTE } : {}),
+    // The words that go with todayContext sit beside the batch note, so a birthday never changes the system message.
+    ...(todayContext ? { todayNote: WRITER_TODAY_NOTE } : {}),
+    ...(request.recentAims?.length ? { recentAims: request.recentAims } : {}),
+    ...(todayContext ? { todayContext } : {}),
+    characterTimeZone,
+    characterLocalTime,
+    localWeekday,
+  });
+  ensure(content.length <= 200_000, 'TEXT_CONTEXT_TOO_LARGE');
+  return [
+    { role: 'system' as const, content: siteWide + own },
     { role: 'user' as const, content },
   ];
 }
