@@ -16,6 +16,7 @@ import { applyReview, parseDraft } from '../generation/writer-v8.ts';
 import { parseRehearsalColumn } from '../../../packages/contracts/web-rehearsal.ts';
 import { rehearsalDraftRef } from '../generation/web-text-routing.ts';
 import { isByokProvider } from '../../../packages/contracts/text-route.ts';
+import { logReplyScriptStripped } from '../generation/reply-script.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
 import { previewDigest, requirePreviewActor } from './web-character-preview.ts';
 import { webCharacterDeleted } from './web-character-deleted.ts';
@@ -851,7 +852,7 @@ export class WebRehearsalRunner {
   }
   /** Both stages known and settled: the reply is stored on the unit. */
   private commit(claim: RehearsalClaim, request: TextGenerationRequest) {
-    this.store.transaction(() => {
+    const stripped = this.store.transaction(() => {
       const row = this.live(claim);
       const calls = this.calls(claim.runId, claim.seq);
       ensure(calls.length === 2 && calls.every((c) => c.shared_settled === 1), 'REHEARSAL_BILL_UNCONFIRMED');
@@ -878,7 +879,13 @@ export class WebRehearsalRunner {
         // The hidden plan, kept on the unit (JSON, no schema change) for the owner's lines and counts.
         ...(reply.plan ? { plan: reply.plan } : {}),
       });
+      return {
+        provider: calls.find((c) => c.phase === 'draft')?.provider ?? 'unknown',
+        count: reply.scriptStripped ?? 0,
+      };
     });
+    // After the commit, so a retried commit never logs twice for one reply.
+    logReplyScriptStripped(stripped.provider, stripped.count);
   }
 
   // ---- judge calls ------------------------------------------------------------------------------------------------------

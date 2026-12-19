@@ -7,7 +7,8 @@ import { WebAccountAdmin } from '../../../../apps/server/admin/web-account-admin
 import { WebProviderBudget } from '../../../../apps/server/budget/web-provider-budget.ts';
 import { WebCharacterAdmin } from '../../../../apps/server/characters/web-character-admin.ts';
 import { publishedWebCharacters } from '../../../../apps/server/characters/web-character-catalog.ts';
-import { writerRoster } from '../../../../apps/server/generation/writer-roster.ts';
+import { writerTeammates } from '../../../../apps/server/generation/writer-roster.ts';
+import { WRITER_TODAY_NOTE } from '../../../../apps/server/generation/writer-v8.ts';
 import { installWebCharacterCatalog } from '../../../../apps/server/characters/web-character-catalog.ts';
 import { WebCharacterPreviews } from '../../../../apps/server/characters/web-character-preview.ts';
 import {
@@ -65,8 +66,11 @@ function castWithCharacter() {
   return normalizeCastDoc(raw, { known: new Set(), fresh: counterIds() });
 }
 
-function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
-  let now = 1_800_000_000_000;
+function fixture(
+  t: test.TestContext,
+  options: { cast?: boolean; birthDates?: Record<string, string>; at?: number } = {},
+) {
+  let now = options.at ?? 1_800_000_000_000;
   const clock = { now: () => now },
     store = new Store(':memory:');
   t.after(() => store.close());
@@ -85,7 +89,11 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
       'INSERT INTO character_templates VALUES (?,?,?)',
       item.characterId,
       item.personaVersion,
-      JSON.stringify(item.template),
+      JSON.stringify(
+        options.birthDates?.[item.characterId]
+          ? { ...item.template, birthDate: options.birthDates[item.characterId] }
+          : item.template,
+      ),
     );
   configureWebProvider(store as unknown as WebRuntimeStore, selected, now);
   // the prices, spending bounds and capacity tickets of Grok and Gemini (renew-prices), and the player-model ceiling
@@ -490,13 +498,62 @@ test('37a-2 开场: starts from the welcome line with its 情境; only the 新 c
   });
 });
 
+test("today: a run freezes her birthday, the teammates' and the day's calendar days once, and only the 新 columns read it", async (t) => {
+  // The clock is 2027-02-05 12:00 in Singapore: 除夕 today and 春节 tomorrow; her birthday is tomorrow, one teammate's was
+  // yesterday, the other's is far away.
+  const birthDates = { [CHARACTER]: '2001-02-06', 'chen-jimi': '1998-02-04', jojo: '1998-06-30' };
+  const f = fixture(t, { birthDates, at: Date.parse('2027-02-05T04:00:00Z') });
+  const columns = ['deepseek', 'deepseek-v8', 'gemini-v8p'];
+  f.start({ models: columns });
+  await drain(f);
+  const teammate = publishedWebCharacters(f.store).find((entry) => entry.characterId === 'chen-jimi')!.presentation
+    .displayName;
+  const expected = {
+    selfBirthday: { offsetDays: 1 },
+    teammateBirthdays: [{ name: teammate, offsetDays: -1 }],
+    calendarEvents: [
+      { name: '除夕（中/港/台/海外华人）', tier: 'major', offsetDays: 0 },
+      { name: '春节 / 农历新年（中/港/台/韩/海外华人）', tier: 'major', offsetDays: 1 },
+    ],
+  };
+  const units = f.store.all<{ request_json: string; model_key: string; turn: number }>(
+    "SELECT request_json,model_key,turn FROM web_rehearsal_units WHERE kind='cell' ORDER BY model_key,turn",
+  );
+  assert.equal(units.length, 3 * 8);
+  for (const unit of units) {
+    const request = JSON.parse(unit.request_json) as { todayContext?: unknown; roster?: { name: string }[] };
+    if (unit.model_key === 'deepseek') assert.ok(!('todayContext' in request), '旧 never carries it');
+    else {
+      assert.deepEqual(request.todayContext, expected, `${unit.model_key} turn ${unit.turn}`);
+      assert.ok(request.roster!.some((card) => card.name === teammate));
+    }
+    assert.ok(!unit.request_json.includes('1998'), 'no teammate birth date or year is frozen');
+  }
+  // What reached the providers: a 新 draft carries the words and the values, a 新 guard the values only, a 旧 call neither.
+  assert.ok(f.sent.some((call) => call.plain) && f.sent.some((call) => call.guard));
+  for (const call of f.sent) {
+    assert.equal(call.user.includes(WRITER_TODAY_NOTE), call.plain, 'the words are in the 新 draft only');
+    assert.equal(call.user.includes('除夕'), call.plain || call.guard, 'the values are in the 新 draft and guard');
+  }
+});
+
+test('today: on an ordinary day nothing is to report, so no request of the run has the key', async (t) => {
+  // The fixture's own day, 2027-01-15, has nothing in the calendar, and neither birthday is near.
+  const f = fixture(t, { birthDates: { [CHARACTER]: '2001-06-30', 'chen-jimi': '1998-06-29' } });
+  f.start({ models: ['deepseek', 'deepseek-v8', 'deepseek-v8m'] });
+  await drain(f);
+  const units = f.store.all<{ request_json: string }>("SELECT request_json FROM web_rehearsal_units WHERE kind='cell'");
+  assert.equal(units.length, 3 * 8);
+  for (const unit of units) assert.ok(!unit.request_json.includes('todayContext'));
+});
+
 test('37a-2 roster: the other published characters in catalog order, cards only (name, aliases, one-liner), never the character itself', (t) => {
   const f = fixture(t);
   const catalog = f.store.all<{ character_id: string }>(
     'SELECT character_id FROM web_character_catalog ORDER BY position',
   );
   assert.ok(catalog.length >= 3, 'the fixture publishes several characters');
-  const roster = writerRoster(f.store, CHARACTER);
+  const roster = writerTeammates(f.store, CHARACTER).map(({ card }) => card);
   assert.deepEqual(
     roster.length,
     catalog.length - 1,

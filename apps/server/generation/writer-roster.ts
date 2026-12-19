@@ -14,7 +14,13 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 export type WriterRoster = NonNullable<TextGenerationRequest['roster']>;
 const ONE_LINER_FALLBACK = 40;
 
-export function writerRoster(store: Pick<BusinessStore, 'get' | 'all'>, selfId: string): WriterRoster {
+/** A teammate's card and, when the published template has one, the birth date `todayContext` compares (never printed in the roster). */
+export interface WriterTeammate {
+  card: WriterRoster[number];
+  birthDate?: unknown;
+}
+
+export function writerTeammates(store: Pick<BusinessStore, 'get' | 'all'>, selfId: string): WriterTeammate[] {
   // No durable catalog (an offline store that never installed it): nobody else is published, so there is no roster.
   if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_catalog'")) return [];
   const doc = castTablesExist(store) ? latestPublication(store)?.doc : undefined;
@@ -22,16 +28,27 @@ export function writerRoster(store: Pick<BusinessStore, 'get' | 'all'>, selfId: 
     .filter((entry) => entry.characterId !== selfId)
     .map((entry) => {
       const card = doc?.characters.find((c) => c.characterId === entry.characterId);
+      const birthDate = entry.template.birthDate;
       if (card)
         return {
-          name: card.identity.names[0]!.text,
-          aliases: othersAliases(card.identity.aliases).aliases,
-          oneLiner: card.identity.oneLiner,
+          card: {
+            name: card.identity.names[0]!.text,
+            aliases: othersAliases(card.identity.aliases).aliases,
+            oneLiner: card.identity.oneLiner,
+          },
+          birthDate,
         };
       return {
-        name: entry.presentation.displayName,
-        aliases: [],
-        oneLiner: [...entry.presentation.publicDescription].slice(0, ONE_LINER_FALLBACK).join(''),
+        card: {
+          name: entry.presentation.displayName,
+          aliases: [],
+          oneLiner: [...entry.presentation.publicDescription].slice(0, ONE_LINER_FALLBACK).join(''),
+        },
+        birthDate,
       };
     });
 }
+
+/** The teammates `todayContext` reads, by the name their roster card carries. */
+export const todayTeammates = (teammates: readonly WriterTeammate[]) =>
+  teammates.map(({ card, birthDate }) => ({ name: card.name, birthDate }));

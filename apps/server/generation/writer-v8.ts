@@ -33,11 +33,13 @@ import {
 } from './writer-profile.ts';
 import { memesBlock, writerMemesHash } from './writer-memes.ts';
 import { ownNamesValid } from './writer-own-names.ts';
+import { stripReplyScripts } from './reply-script.ts';
 import { isWebResetBy, webResetContextLine } from '../../../packages/contracts/web-chat-reset.ts';
 import { AIMS, MAX_RECENT_AIMS, splitWriterOutput } from './writer-plan.ts';
 import type { WriterPlan } from './writer-plan.ts';
 import { isByokProvider } from '../../../packages/contracts/text-route.ts';
 import type { ByokProviderId } from '../../../packages/contracts/text-route.ts';
+import { todayContextValid } from './today-context.ts';
 
 /**
  * The v8 writer ("回复写法：新"). One plain-text draft (no tool call, no coverage, no schema around the words), then one
@@ -134,6 +136,15 @@ const batchBlock = (request: TextGenerationRequest) =>
   request.requiredMessageIds.length > 1 || request.messages.some((message) => message.replyTo)
     ? `\n\n${WRITER_BATCH_NOTE}`
     : '';
+
+/**
+ * The words that go with `todayContext`: appended to the system message only when the request carries it, after the batch words. A
+ * request without it keeps its prompt bytes. This block has its own pin (the SHA-256 of `WRITER_TODAY_NOTE`, asserted in
+ * `web-today-context`).
+ */
+export const WRITER_TODAY_NOTE =
+  '今天有几件事你本来就知道（todayContext，按你这边的日历：offsetDays是0就是今天，-1是昨天，1是明天）：selfBirthday是你自己的生日，teammateBirthdays是队友的生日，calendarEvents是今天或明天的日子（tier是major的是大节日；tier是fun的只是有趣的小日子，当个随缘的点缀，只有聊天正好说到那儿才提一句，绝不拿来开场）。顺着聊天自然地带出来，一次最多提一件，合适才提，不合适就不提；不要像念清单一样把它们一件件说出来。';
+const todayBlock = (request: TextGenerationRequest) => (request.todayContext ? `\n\n${WRITER_TODAY_NOTE}` : '');
 
 const sortedPrompts = () => Object.entries(PROMPTS_V8).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 /** sha256 of every prompts/v8 file (name and text). Pinned below and documented in docs/STATUS.md. */
@@ -248,6 +259,7 @@ const clock = (minute: number) =>
 
 /** The context the writer and the guard both read: everything v7 sends minus the removed branches (see the file header of the Part). */
 function context(request: TextGenerationRequest, forGuard: boolean) {
+  ensure(request.todayContext === undefined || todayContextValid(request.todayContext), 'INVALID_TEXT_REQUEST');
   const local = localTime(request.now, request.character.schedule.timeZone);
   const describe = (at: number) => promptTimestamp(at, request.now, request.character.schedule.timeZone);
   let age: number | null = null;
@@ -322,6 +334,8 @@ function context(request: TextGenerationRequest, forGuard: boolean) {
     characterTimeZone: request.character.schedule.timeZone,
     characterLocalTime: `${local.date} ${clock(local.minute)}`,
     localWeekday: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][local.day],
+    // What is true today by her own calendar; the guard reads it too, so a right mention is never taken for an invention.
+    ...(request.todayContext ? { todayContext: request.todayContext } : {}),
   };
 }
 
@@ -435,7 +449,8 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
     rosterBlock(request) +
     (picked ? `\n\n${picked}` : '') +
     (memes ? `\n\n${memes}` : '') +
-    batchBlock(request);
+    batchBlock(request) +
+    todayBlock(request);
   // Her last few purposes in this conversation; omit the field if there are none.
   const content = JSON.stringify({
     ...context(request, false),
@@ -688,7 +703,13 @@ export function applyWriterGuard(
   candidate.reviewChanged = reasons.length > 0;
   candidate.guardReasons = reasons;
   if (writerDraft.plan) candidate.plan = { ...writerDraft.plan };
-  if (capped.some((line) => line.markup !== null)) candidate.bubbleMarkup = capped.map((line) => line.markup);
+  // The final bubbles may have lost a foreign-script word or a whole bubble (the same pure step `applyTextReview` ran): the markup
+  // follows the bubbles that are left, and a bubble that was changed speaks as plain text, since its markup still holds the words.
+  const script = stripReplyScripts(bubbles);
+  const markups = script.bubbles.map((bubble, i) =>
+    bubble.text === bubbles[script.kept[i]!]!.text ? capped[script.kept[i]!]!.markup : null,
+  );
+  if (markups.some((markup) => markup !== null)) candidate.bubbleMarkup = markups;
   return candidate;
 }
 
