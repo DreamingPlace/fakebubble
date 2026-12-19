@@ -1,7 +1,7 @@
 import type { TodayContext } from '../../../packages/contracts/index.ts';
 import { localTime } from '../../../packages/domain/schedule.ts';
 import { validBirthDate } from '../characters/characters.ts';
-import { CALENDAR_TIERS, parseCalendarDays, type CalendarDay } from './calendar-days.ts';
+import { CALENDAR_NAME_MAX, CALENDAR_TIERS, parseCalendarDays, type CalendarDay } from './calendar-days.ts';
 import calendarData from './calendar-days.json' with { type: 'json' };
 
 /**
@@ -109,7 +109,7 @@ export function todayContextValid(value: unknown): value is TodayContext {
   // A fun day is only ever reported for today.
   const event = (item: Record<string, unknown>) =>
     sameKeys(item, ['name', 'offsetDays', 'tier']) &&
-    named(20)(item.name) &&
+    named(CALENDAR_NAME_MAX)(item.name) &&
     (CALENDAR_TIERS as readonly unknown[]).includes(item.tier) &&
     offsets(...(item.tier === 'fun' ? [0] : [0, 1]))(item.offsetDays);
   return (

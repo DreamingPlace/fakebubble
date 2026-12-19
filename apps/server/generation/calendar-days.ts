@@ -1,5 +1,5 @@
 /**
- * The days a character may mention, as data: `calendar-days.json`, one entry per day with its tier and its date in each of the
+ * The days a character may mention, as data (the owner's list; names carry their region labels as given): `calendar-days.json`, one entry per day with its tier and its date in each of the
  * years 2026-2030 (the dates are precomputed, so a lunar or moving day such as 春节 or 感恩节（美国） is just a date). Adding a
  * day, or a year, is a change to that file only; `parseCalendarDays` refuses a file that is not whole, and loading it at start
  * means a bad file never reaches a reply.
@@ -7,10 +7,10 @@
  * - `major`: reported for today and for tomorrow.
  * - `fun`: optional colour, reported for today only.
  *
- * How the starter dates were made (offline, once): the lunar days (腊八, 除夕, 春节, 元宵, 端午, 七夕, 中秋, 重阳) come from the Python
- * packages `lunardate` 0.3.1 and `zhdate`, which agree; Node's built-in ICU Chinese calendar disagrees on 春节 of 2027 and 2030,
- * so it was not used. 清明 and 冬至 come from the sun's apparent longitude (15 and 270 degrees) in Beijing time. 母亲节 (second
- * Sunday of May), 父亲节 (third Sunday of June) and 感恩节（美国） (fourth Thursday of November) were computed from the weekday.
+ * The owner's list came with its dates. Before it went in, they were recomputed independently: the lunar days from the Python packages
+ * `lunardate` 0.3.1 and `zhdate` (which agree; Node's built-in ICU Chinese calendar disagrees on 春节 of 2027 and 2030, so it is not
+ * a source), the solar terms (立春, 立秋, 冬至) from the sun's apparent longitude in Beijing time, and every "nth weekday" and
+ * "last Wednesday" day from the weekday. Every date matched.
  */
 export const CALENDAR_TIERS = ['major', 'fun'] as const;
 export type CalendarTier = (typeof CALENDAR_TIERS)[number];
@@ -23,7 +23,8 @@ export interface CalendarDay {
   dates: Record<string, string>;
 }
 
-const DAY_NAME_MAX = 20;
+/** The longest name in the data file (a day with several regions in its label); the shape check of a frozen request uses the same. */
+export const CALENDAR_NAME_MAX = 40;
 const plain = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const realDate = (value: string) =>
@@ -43,7 +44,7 @@ export function parseCalendarDays(raw: unknown): CalendarDay[] {
     if (!plain(entry) || Object.keys(entry).sort().join() !== 'dates,name,tier')
       throw new Error(`${where}: need name, tier, dates`);
     const { name, tier, dates } = entry;
-    if (typeof name !== 'string' || !name.trim() || name !== name.trim() || [...name].length > DAY_NAME_MAX)
+    if (typeof name !== 'string' || !name.trim() || name !== name.trim() || [...name].length > CALENDAR_NAME_MAX)
       throw new Error(`${where}: bad name`);
     if (names.has(name)) throw new Error(`${where}: ${name} is listed twice`);
     names.add(name);

@@ -8,7 +8,6 @@ import { freezeWebV7Request } from '../../../../apps/server/generation/web-v7-re
 import { installWriterSetting, writeWriter } from '../../../../apps/server/generation/web-writer-setting.ts';
 import type { WebStore } from '../../../../apps/server/platform/store.ts';
 import { characterId } from '../../fixtures/invite-tiers.ts';
-import { withoutFreezeDay } from '../../fixtures/cast-freeze.ts';
 import { longChat } from '../../fixtures/long-chat.ts';
 
 /**
@@ -92,7 +91,7 @@ function freezeChat(
   return {
     queries,
     openingReads,
-    golden: sha(withoutFreezeDay(row.request_json)),
+    golden: sha(row.request_json),
     protocol: row.protocol_digest,
     prompt: row.prompt_digest,
   };

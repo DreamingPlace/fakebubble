@@ -65,8 +65,11 @@ function castWithCharacter() {
   return normalizeCastDoc(raw, { known: new Set(), fresh: counterIds() });
 }
 
-function fixture(t: test.TestContext, options: { cast?: boolean; birthDates?: Record<string, string> } = {}) {
-  let now = 1_800_000_000_000;
+function fixture(
+  t: test.TestContext,
+  options: { cast?: boolean; birthDates?: Record<string, string>; at?: number } = {},
+) {
+  let now = options.at ?? 1_800_000_000_000;
   const clock = { now: () => now },
     store = new Store(':memory:');
   t.after(() => store.close());
@@ -451,10 +454,11 @@ test('37a-2 开场: starts from the welcome line with its 情境; only the 新 c
   });
 });
 
-test("today: a run freezes her birthday, the teammates' and the day's festival once, and only the 新 columns read it", async (t) => {
-  // The clock is 2027-01-15 in Singapore (腊八): her birthday is tomorrow, one teammate's was yesterday, the other's is far away.
-  const birthDates = { [CHARACTER]: '2001-01-16', 'chen-jimi': '1998-01-14', jojo: '1998-06-30' };
-  const f = fixture(t, { birthDates });
+test("today: a run freezes her birthday, the teammates' and the day's calendar days once, and only the 新 columns read it", async (t) => {
+  // The clock is 2027-02-05 12:00 in Singapore: 除夕 today and 春节 tomorrow; her birthday is tomorrow, one teammate's was
+  // yesterday, the other's is far away.
+  const birthDates = { [CHARACTER]: '2001-02-06', 'chen-jimi': '1998-02-04', jojo: '1998-06-30' };
+  const f = fixture(t, { birthDates, at: Date.parse('2027-02-05T04:00:00Z') });
   const columns = ['deepseek', 'deepseek-v8', 'gemini-v8p'];
   f.start({ models: columns });
   await drain(f);
@@ -463,7 +467,10 @@ test("today: a run freezes her birthday, the teammates' and the day's festival o
   const expected = {
     selfBirthday: { offsetDays: 1 },
     teammateBirthdays: [{ name: teammate, offsetDays: -1 }],
-    calendarEvents: [{ name: '腊八', tier: 'major', offsetDays: 0 }],
+    calendarEvents: [
+      { name: '除夕（中/港/台/海外华人）', tier: 'major', offsetDays: 0 },
+      { name: '春节 / 农历新年（中/港/台/韩/海外华人）', tier: 'major', offsetDays: 1 },
+    ],
   };
   const units = f.store.all<{ request_json: string; model_key: string; turn: number }>(
     "SELECT request_json,model_key,turn FROM web_rehearsal_units WHERE kind='cell' ORDER BY model_key,turn",
@@ -482,16 +489,13 @@ test("today: a run freezes her birthday, the teammates' and the day's festival o
   assert.ok(f.sent.some((call) => call.plain) && f.sent.some((call) => call.guard));
   for (const call of f.sent) {
     assert.equal(call.user.includes(WRITER_TODAY_NOTE), call.plain, 'the words are in the 新 draft only');
-    assert.equal(call.user.includes('腊八'), call.plain || call.guard, 'the values are in the 新 draft and guard');
+    assert.equal(call.user.includes('除夕'), call.plain || call.guard, 'the values are in the 新 draft and guard');
   }
 });
 
-test('today: the next day nothing is to report, so no request of the run has the key', async (t) => {
+test('today: on an ordinary day nothing is to report, so no request of the run has the key', async (t) => {
+  // The fixture's own day, 2027-01-15, has nothing in the calendar, and neither birthday is near.
   const f = fixture(t, { birthDates: { [CHARACTER]: '2001-06-30', 'chen-jimi': '1998-06-29' } });
-  // 14 hours on it is the 16th in Singapore; the console session slides with use, so one request in between keeps it
-  f.tick(7 * 3_600_000);
-  f.chars.detail(f.auth, CHARACTER);
-  f.tick(7 * 3_600_000);
   f.start({ models: ['deepseek', 'deepseek-v8', 'deepseek-v8m'] });
   await drain(f);
   const units = f.store.all<{ request_json: string }>("SELECT request_json FROM web_rehearsal_units WHERE kind='cell'");

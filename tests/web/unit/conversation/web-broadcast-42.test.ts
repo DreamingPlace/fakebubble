@@ -45,8 +45,11 @@ const ORIGIN = 'https://fixture.invalid';
 type Mode = 'normal' | 'throw';
 
 /** Schema 113 as the speech tests build it (real catalog, three live characters, a real shared budget and a fake Fish). */
-function fixture(t: test.TestContext, options: { batch?: number; birthDates?: Record<string, string> } = {}) {
-  let now = 1_800_000_000_000;
+function fixture(
+  t: test.TestContext,
+  options: { batch?: number; birthDates?: Record<string, string>; at?: number } = {},
+) {
+  let now = options.at ?? 1_800_000_000_000;
   const clock = { now: () => now },
     raw = new Store(':memory:');
   t.after(() => raw.close());
@@ -897,12 +900,12 @@ test("42 the real writer request (v7 and v8) carries the broadcast as the charac
   }
 });
 
-test("today: a v8 request freezes her birthday, the teammates' birthdays by their roster names, and the day's festival; a v7 request none", async (t) => {
-  // The clock is 2027-01-15 16:00 in Singapore (the day of 腊八): her birthday is tomorrow, one teammate's was yesterday, the
-  // other teammate's is on another day.
-  const birthDates = { 'wei-guagua': '2001-01-16', 'chen-jimi': '1998-01-14', jojo: '1998-06-30' };
+test("today: a v8 request freezes her birthday, the teammates' birthdays by their roster names, and the day's calendar days; a v7 request none", async (t) => {
+  // The clock is 2027-02-05 12:00 in Singapore: 除夕 today and 春节 tomorrow; her birthday is tomorrow, one teammate's was
+  // yesterday, the other teammate's is on another day.
+  const birthDates = { 'wei-guagua': '2001-02-06', 'chen-jimi': '1998-02-04', jojo: '1998-06-30' };
   for (const writer of ['v7', 'v8'] as const) {
-    const f = fixture(t, { birthDates });
+    const f = fixture(t, { birthDates, at: Date.parse('2027-02-05T04:00:00Z') });
     installWriterSetting(f.store as never);
     if (writer === 'v8') writeWriter(f.store as never, f.now(), 'owner', 'v8');
     const a = f.player(`today-${writer}`);
@@ -919,7 +922,10 @@ test("today: a v8 request freezes her birthday, the teammates' birthdays by thei
     assert.deepEqual(request.todayContext, {
       selfBirthday: { offsetDays: 1 },
       teammateBirthdays: [{ name: name('chen-jimi'), offsetDays: -1 }],
-      calendarEvents: [{ name: '腊八', tier: 'major', offsetDays: 0 }],
+      calendarEvents: [
+        { name: '除夕（中/港/台/海外华人）', tier: 'major', offsetDays: 0 },
+        { name: '春节 / 农历新年（中/港/台/韩/海外华人）', tier: 'major', offsetDays: 1 },
+      ],
     });
     assert.ok(
       request.roster!.some((card) => card.name === name('chen-jimi')),
