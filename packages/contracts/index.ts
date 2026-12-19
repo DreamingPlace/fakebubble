@@ -137,6 +137,9 @@ export interface DialogueCandidate extends ReplyCandidate {
   // itself was valid), so no memory is stored for the turn. Counted in the daily metrics.
   topicsDropped?: boolean;
   factsDropped?: boolean;
+  // Set by the review step: how many stretches of letters from a script the reply never uses were removed from its bubbles.
+  // Absent when none were.
+  scriptStripped?: number;
   // (v8): the voice markup of each bubble (Drama 3 directions), aligned with `bubbles`; `text` is always the stripped
   // text. Absent on every v7 reply.
   bubbleMarkup?: (string | null)[];

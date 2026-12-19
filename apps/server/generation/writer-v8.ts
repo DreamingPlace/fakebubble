@@ -33,6 +33,7 @@ import {
 } from './writer-profile.ts';
 import { memesBlock, writerMemesHash } from './writer-memes.ts';
 import { ownNamesValid } from './writer-own-names.ts';
+import { stripReplyScripts } from './reply-script.ts';
 import { isWebResetBy, webResetContextLine } from '../../../packages/contracts/web-chat-reset.ts';
 import { AIMS, MAX_RECENT_AIMS, splitWriterOutput } from './writer-plan.ts';
 import type { WriterPlan } from './writer-plan.ts';
@@ -688,7 +689,13 @@ export function applyWriterGuard(
   candidate.reviewChanged = reasons.length > 0;
   candidate.guardReasons = reasons;
   if (writerDraft.plan) candidate.plan = { ...writerDraft.plan };
-  if (capped.some((line) => line.markup !== null)) candidate.bubbleMarkup = capped.map((line) => line.markup);
+  // The final bubbles may have lost a foreign-script word or a whole bubble (the same pure step `applyTextReview` ran): the markup
+  // follows the bubbles that are left, and a bubble that was changed speaks as plain text, since its markup still holds the words.
+  const script = stripReplyScripts(bubbles);
+  const markups = script.bubbles.map((bubble, i) =>
+    bubble.text === bubbles[script.kept[i]!]!.text ? capped[script.kept[i]!]!.markup : null,
+  );
+  if (markups.some((markup) => markup !== null)) candidate.bubbleMarkup = markups;
   return candidate;
 }
 

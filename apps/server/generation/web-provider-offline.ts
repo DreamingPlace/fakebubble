@@ -36,6 +36,7 @@ import { webWelcomeLines } from '../characters/web-character-catalog.ts';
 import { welcomeClipServable } from '../characters/web-welcome-choice.ts';
 import { webWelcomeLinesInstalled } from '../characters/web-welcome-schema.ts';
 import type { BusinessStore as Store } from '../platform/store-contract.ts';
+import { logReplyScriptStripped } from './reply-script.ts';
 import type { MediaObjectReference } from '../cloudflare/media-objects.ts';
 import {
   checkAudioReference,
@@ -1653,7 +1654,7 @@ export class WebProviderOffline {
   commitReviewed(claim: WebStageClaim, scope: Scope): DialogueCandidate {
     this.check();
     ensure(claim.stage === 'text', 'WEB_PROVIDER_CLAIM_STALE');
-    return this.store.transaction(() => {
+    const committed = this.store.transaction(() => {
       this.liveClaim(claim, scope);
       requireCurrentInputSnapshot(this.store as WebStore, {
         operation_id: claim.operationId,
@@ -1693,13 +1694,14 @@ export class WebProviderOffline {
       const candidate = applyReview(review, parseDraft(draft, request), request, DROP_INVALID_METADATA);
       const candidateJson = JSON.stringify(candidate),
         candidateDigest = hash(candidateJson);
-      const output = this.store.all<{ phase: string; output_digest: string }>(
-        `SELECT phase,output_digest
+      const output = this.store.all<{ phase: string; output_digest: string; provider: string }>(
+        `SELECT phase,output_digest,provider
         FROM web_provider_attempts WHERE operation_id=? AND phase IN ('draft','review')
           AND +state='known' AND outcome='succeeded'`,
         claim.operationId,
       );
       ensure(output.length === 2, 'WEB_PROVIDER_OUTPUT_UNAVAILABLE');
+      const draftRow = output.find((row) => row.phase === 'draft')!;
       this.store.run(
         `INSERT INTO web_provider_candidates VALUES (?,?,?,?,?,?,?,?)`,
         claim.operationId,
@@ -1707,7 +1709,7 @@ export class WebProviderOffline {
         candidateJson,
         candidateDigest,
         frozen.voice_version,
-        output.find((row) => row.phase === 'draft')!.output_digest,
+        draftRow.output_digest,
         output.find((row) => row.phase === 'review')!.output_digest,
         this.now(),
       );
@@ -1743,8 +1745,11 @@ export class WebProviderOffline {
       );
       recordTextDone(this.store, claim.operationId, now);
       this.recordReplyModels(claim.operationId);
-      return candidate;
+      return { candidate, draftProvider: draftRow.provider };
     });
+    // After the commit, so a retried commit never logs twice for one reply.
+    logReplyScriptStripped(committed.draftProvider, committed.candidate.scriptStripped ?? 0);
+    return committed.candidate;
   }
   /** Byte-complete in-memory provider asset; a late receipt never advances an expired claim. */
   attachKnownSpeech(claim: WebStageClaim, scope: Scope, audio?: ProviderAudioCache) {
