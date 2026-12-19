@@ -1,4 +1,5 @@
 import { h } from '../../cocreation/h.ts';
+import { hoverValue } from './hover-value.ts';
 
 /**
  * the paid-call confirmation lives ON the button. The idle button names what it will do and what it costs
@@ -14,6 +15,8 @@ export type PaidButtonOptions = {
   confirmLabel: () => string;
   /** Why sending is impossible right now; '' when it is possible. A string or a node (the reason may carry a link). */
   reason: () => string | Node;
+  /** The reason is a hover tip on the bar instead of a line beside the button (for many buttons on one page); text only. */
+  reasonAsTip?: boolean;
   /** The second click. */
   onConfirm: () => void;
   /** Extra attributes for tests and checks (`data-pw-send` ...). */
@@ -32,8 +35,14 @@ export function paidButton(options: PaidButtonOptions) {
   cancel.setAttribute('data-pw-cancel', options.name);
   const reasonId = `pw-reason-${options.name}`;
   const reason = h('span', { class: 'pw-reason', attrs: { id: reasonId, 'data-pw-reason': options.name } });
-  button.setAttribute('aria-describedby', reasonId);
-  const root = h('div', { class: 'pw-sendbar', attrs: { 'data-pw-bar': options.name } }, button, cancel, reason);
+  if (!options.reasonAsTip) button.setAttribute('aria-describedby', reasonId);
+  const root = h(
+    'div',
+    { class: 'pw-sendbar', attrs: { 'data-pw-bar': options.name } },
+    button,
+    cancel,
+    ...(options.reasonAsTip ? [] : [reason]),
+  );
   let armed: string | null = null;
   let handle: unknown = null;
   const stop = () => {
@@ -54,8 +63,9 @@ export function paidButton(options: PaidButtonOptions) {
     button.disabled = why !== '';
     button.dataset.locked = String(why !== '');
     cancel.hidden = !confirming;
+    if (options.reasonAsTip) hoverValue(root, typeof why === 'string' ? why : (why.textContent ?? ''), true);
     // Only when it changed: a link in the reason must stay the same node between the press and the release of a click.
-    if (typeof why === 'string') {
+    else if (typeof why === 'string') {
       if (reason.textContent !== why || reason.children.length) reason.textContent = why;
     } else if (reason.firstChild !== why) reason.replaceChildren(why);
     reason.hidden = why === '';

@@ -526,11 +526,7 @@ async function main() {
                 await page.locator(selector).first().waitFor({ state: 'visible', timeout: 10_000 });
                 // The narrow notice can be ready before the hidden workbench measures its preview on the next frame.
                 if (compareStyles && surface === 'workbench') {
-                  await page.waitForFunction(
-                    () => document.querySelector<HTMLElement>('.pw-split')?.style.getPropertyValue('--pw-split-top'),
-                    undefined,
-                    { timeout: 10_000 },
-                  );
+                  await page.locator('.pw-split').first().waitFor({ state: 'visible', timeout: 10_000 });
                 }
                 await assertState(page, surface, theme, viewport.width);
                 if (original && (!loaded.has('player') || (!isPlayer(surface) && !loaded.has('admin'))))

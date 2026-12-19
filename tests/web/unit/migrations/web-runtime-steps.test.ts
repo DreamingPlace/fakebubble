@@ -51,7 +51,7 @@ test('every engine file of the server is in a registry: a new install function w
   );
   assert.deepEqual(budget, ['installBudgetTotals']);
   assert.equal(new Set(registered).size, registered.length, 'no engine twice');
-  assert.equal(registered.length, 39, 'thirty-eight engines and the missing price rows');
+  assert.equal(registered.length, 40, 'thirty-nine engines and the missing price rows');
   // the nested one is called by its parent, inside the parent's transaction
   for (const [nested, parent] of NESTED)
     assert.match(strip(source.get(definedIn.get(parent)!)!), new RegExp(`\\b${nested}\\(`), `${parent} runs ${nested}`);
@@ -207,7 +207,7 @@ test('a table of another step with the same prefix never stops a start, on a fre
 test("a step's own table left without its marker stops the start with the step's STOP code", (t) => {
   assert.equal(
     declared.length,
-    35,
+    36,
     'the registry entries minus the five that keep no schema, plus the BYOK refusals step',
   );
   for (const step of declared) {

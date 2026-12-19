@@ -50,3 +50,32 @@ export function speechAudio(value: unknown) {
   const r = obj(value);
   return { base64: text(r.base64), sha256: text(r.sha256) };
 }
+
+/** One finished 多轮预演 reply the page may voice: which cell, and what voicing it would cost (or why it is not offered). */
+export type RehearsalReplyEstimate = { model: string; turn: number; estimate: SpeechEstimate };
+export function rehearsalEstimates(value: unknown): RehearsalReplyEstimate[] {
+  const list = obj(value).replies;
+  if (!Array.isArray(list)) throw bad();
+  return list.map((v) => {
+    const r = obj(v);
+    return { model: text(r.model), turn: nat(r.turn), estimate: speechEstimate(r.estimate) };
+  });
+}
+export type RehearsalReplyClip = SpeechClip & { modelKey: string; turn: number };
+/** A reply whose call ended UNKNOWN (kept, never sent again) or released: the page says so beside its button. */
+export type RehearsalReplyIssue = { modelKey: string; turn: number; state: 'unknown' | 'released'; code: string };
+export function rehearsalClips(value: unknown): { clips: RehearsalReplyClip[]; issues: RehearsalReplyIssue[] } {
+  const r = obj(value);
+  if (!Array.isArray(r.clips) || !Array.isArray(r.issues)) throw bad();
+  const listed: unknown[] = r.clips;
+  const clips = speechClips({ clips: listed }).map((c, i) => {
+    const o = obj(listed[i]);
+    return { ...c, modelKey: text(o.modelKey), turn: nat(o.turn) };
+  });
+  const issues = r.issues.map((v): RehearsalReplyIssue => {
+    const o = obj(v);
+    if (o.state !== 'unknown' && o.state !== 'released') throw bad();
+    return { modelKey: text(o.modelKey), turn: nat(o.turn), state: o.state, code: text(o.code) };
+  });
+  return { clips, issues };
+}

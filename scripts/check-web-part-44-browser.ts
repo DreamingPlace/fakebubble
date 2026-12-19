@@ -60,7 +60,11 @@ try {
     /** Everything the owner asked for, for the table that is on screen now. */
     const reach = async (tag: string, headSelector: string, firstSelector: string, columns: number) => {
       const scroller = page.locator('.rh-scroll').first();
-      await scroller.evaluate((el: HTMLElement) => el.scrollIntoView({ block: 'start' }));
+      // the page scrolls and its tab bar is sticky: the table's top edge goes to just below that bar, where a person puts it
+      await scroller.evaluate((el: HTMLElement) => {
+        el.scrollIntoView({ block: 'start' });
+        window.scrollBy(0, -80);
+      });
       await wait(200);
       await scroller.evaluate((el: HTMLElement) => (el.scrollLeft = 0));
       await wait(150);

@@ -28,6 +28,9 @@ import type { WebCocreationWordingGen } from '../cocreation/web-cocreation-wordi
 import { previewReviewModel } from '../admission/web-review-model.ts';
 import { DEFAULT_REVIEW_MODEL } from '../../../packages/contracts/review-model.ts';
 import { DEFAULT_TEXT_MODELS } from '../platform/config.ts';
+import { isByokProvider, type ModelRef } from '../../../packages/contracts/text-route.ts';
+import { rehearsalDraftRef } from '../generation/web-text-routing.ts';
+import { previewDraftColumn, previewDraftModel } from './web-preview-draft-model.ts';
 
 /** Same authority used by chat and material generation; no new allowance or budget reset. */
 export interface WebPreviewBudget {
@@ -167,6 +170,32 @@ export class WebCharacterPreviewRunner {
     ensure(natural(now), 'INVALID_TIME');
     return now;
   }
+  /**
+   * The draft model a 单次预演 was queued with, or null for the default (DeepSeek, the generator's own route). Read from what was
+   * frozen when it was queued, so a retry drafts with the same model and a later switch never reaches it.
+   */
+  private draftChoice(id: string): ModelRef | null {
+    const key = previewDraftModel(this.store, id);
+    return key ? rehearsalDraftRef(this.store, previewDraftColumn(key)) : null;
+  }
+  /**
+   * A draft on Claude / GPT runs on the owner's own test key: no price row of its own, no capacity ticket, no money hold and
+   * nothing settled in the shared budget (the same rule as a 多轮预演 cell). Its attempt row borrows the house reviewer's price
+   * row for its foreign key and holds one micro-unit that is never charged.
+   */
+  private ownKey(id: string, phase: string) {
+    const key = phase === 'draft' ? previewDraftModel(this.store, id) : null;
+    // Read from the frozen key alone: a bill that is already known settles whatever the test key lists today.
+    return key !== null && isByokProvider(previewDraftColumn(key).model);
+  }
+  /** The provider that drafted this 预演 (from the frozen key, so a bill or a result never depends on today's key list). */
+  private draftProvider(id: string) {
+    const key = previewDraftModel(this.store, id);
+    return key ? previewDraftColumn(key).model : 'deepseek';
+  }
+  private reviewerOf(id: string) {
+    return previewReviewModel(this.store, id);
+  }
   private attempts(id: string) {
     return this.store.all<Attempt>(
       'SELECT * FROM web_character_preview_attempts WHERE preview_id=? ORDER BY phase',
@@ -293,7 +322,9 @@ export class WebCharacterPreviewRunner {
       row.state === 'known' && row.charged_micros !== null && row.receipt_json !== null,
       'PREVIEW_BILL_UNCONFIRMED',
     );
-    await this.budget.settle(row.budget_id, row.fingerprint, row.charged_micros, JSON.parse(row.receipt_json));
+    // A Claude / GPT draft was never in the shared ledger; it is settled by definition.
+    if (!this.ownKey(row.preview_id, row.phase))
+      await this.budget.settle(row.budget_id, row.fingerprint, row.charged_micros, JSON.parse(row.receipt_json));
     this.store.run(
       "UPDATE web_character_preview_attempts SET shared_settled=1 WHERE preview_id=? AND phase=? AND state='known'",
       row.preview_id,
@@ -319,8 +350,11 @@ export class WebCharacterPreviewRunner {
     return this.store.transaction(() => {
       const { row } = this.live(id, token),
         now = this.now();
+      // The draft is the model this 预演 was queued with (DeepSeek unless asked); the review is always the house reviewer.
+      const chosen = spec.stage === 'draft' ? this.draftChoice(id) : null;
+      const ownKey = this.ownKey(id, spec.stage);
       ensure(
-        spec.provider === 'deepseek' &&
+        (chosen ? spec.provider === chosen.provider && spec.model === chosen.model : spec.provider === 'deepseek') &&
           (spec.stage === 'draft' || spec.stage === 'review') &&
           spec.bounds.unit === 'tokens' &&
           natural(spec.bounds.inputTokens) &&
@@ -340,35 +374,41 @@ export class WebCharacterPreviewRunner {
         );
       const price = this.store.get<{ id: string; upper_micros_per_unit: number }>(
         `SELECT * FROM web_provider_prices
-        WHERE provider='deepseek' AND phase=? AND model=? AND currency='USD' AND unit='token' AND valid_from<=? AND valid_until>?`,
-        spec.stage,
-        spec.model,
+        WHERE provider=? AND phase=? AND model=? AND currency='USD' AND unit='token' AND valid_from<=? AND valid_until>?
+        ORDER BY version DESC LIMIT 1`,
+        ownKey ? 'deepseek' : spec.provider,
+        ownKey ? 'review' : spec.stage,
+        ownKey ? this.reviewerOf(id) : spec.model,
         now,
         now,
       );
       ensure(price, 'WEB_PROVIDER_PRICE_REQUIRED');
       const max = Math.min(spec.bounds.inputTokens, bytes) + spec.bounds.outputTokens,
-        held = max * price.upper_micros_per_unit;
+        held = ownKey ? 1 : max * price.upper_micros_per_unit;
       ensure(natural(max) && max > 0 && natural(held) && held > 0, 'PREVIEW_STAGE_INVALID');
-      ensure(
-        this.store.run(
-          `UPDATE web_external_budgets SET reserved=reserved+1
-        WHERE provider='deepseek' AND stage='text' AND phase=? AND reserved<capacity`,
-          spec.stage,
-        ).changes === 1,
-        'WEB_DISPATCH_CAPACITY',
-      );
-      ensure(
-        this.store.run(
-          `UPDATE web_provider_spending SET held_micros=held_micros+?
-        WHERE provider='deepseek' AND (limit_micros IS NULL OR held_micros+spent_micros+?<=limit_micros)
+      if (!ownKey) {
+        ensure(
+          this.store.run(
+            `UPDATE web_external_budgets SET reserved=reserved+1
+        WHERE provider=? AND stage='text' AND phase=? AND reserved<capacity`,
+            spec.provider,
+            spec.stage,
+          ).changes === 1,
+          'WEB_DISPATCH_CAPACITY',
+        );
+        ensure(
+          this.store.run(
+            `UPDATE web_provider_spending SET held_micros=held_micros+?
+        WHERE provider=? AND (limit_micros IS NULL OR held_micros+spent_micros+?<=limit_micros)
         AND held_micros<=9007199254740991-spent_micros-?`,
-          held,
-          held,
-          held,
-        ).changes === 1,
-        'WEB_PROVIDER_BUDGET_EXHAUSTED',
-      );
+            held,
+            spec.provider,
+            held,
+            held,
+          ).changes === 1,
+          'WEB_PROVIDER_BUDGET_EXHAUSTED',
+        );
+      }
       const instance = this.store.get<{ instance_id: string }>(
         'SELECT instance_id FROM web_instance WHERE singleton=1',
       );
@@ -445,11 +485,13 @@ export class WebCharacterPreviewRunner {
           applyTextReview(stage.payload, parseTextDraft(draft.payload, request), request, DROP_INVALID_METADATA);
         }
       }
-      const price = this.store.get<{ upper_micros_per_unit: number }>(
-        'SELECT upper_micros_per_unit FROM web_provider_prices WHERE id=?',
+      const ownKey = this.ownKey(id, phase);
+      const price = this.store.get<{ provider: string; upper_micros_per_unit: number }>(
+        'SELECT provider,upper_micros_per_unit FROM web_provider_prices WHERE id=?',
         attempt.price_id,
       )!;
-      const charged = units * price.upper_micros_per_unit,
+      // The owner's own key pays for a Claude / GPT draft: nothing is charged against any budget.
+      const charged = ownKey ? 0 : units * price.upper_micros_per_unit,
         now = this.now();
       ensure(natural(charged) && charged <= attempt.held_micros, 'PREVIEW_USAGE_INVALID');
       const output = stage ? JSON.stringify(stage.payload) : null;
@@ -466,24 +508,28 @@ export class WebCharacterPreviewRunner {
         id,
         phase,
       );
-      ensure(
-        this.store.run(
-          `UPDATE web_provider_spending SET held_micros=held_micros-?,spent_micros=spent_micros+?
-        WHERE provider='deepseek' AND held_micros>=?`,
-          attempt.held_micros,
-          charged,
-          attempt.held_micros,
-        ).changes === 1,
-        'PREVIEW_BUDGET_CORRUPT',
-      );
-      ensure(
-        this.store.run(
-          `UPDATE web_external_budgets SET reserved=reserved-1
-        WHERE provider='deepseek' AND stage='text' AND phase=? AND reserved>0`,
-          phase,
-        ).changes === 1,
-        'PREVIEW_BUDGET_CORRUPT',
-      );
+      if (!ownKey) {
+        ensure(
+          this.store.run(
+            `UPDATE web_provider_spending SET held_micros=held_micros-?,spent_micros=spent_micros+?
+        WHERE provider=? AND held_micros>=?`,
+            attempt.held_micros,
+            charged,
+            price.provider,
+            attempt.held_micros,
+          ).changes === 1,
+          'PREVIEW_BUDGET_CORRUPT',
+        );
+        ensure(
+          this.store.run(
+            `UPDATE web_external_budgets SET reserved=reserved-1
+        WHERE provider=? AND stage='text' AND phase=? AND reserved>0`,
+            price.provider,
+            phase,
+          ).changes === 1,
+          'PREVIEW_BUDGET_CORRUPT',
+        );
+      }
       return this.attempts(id).find((a) => a.phase === phase)!;
     });
   }
@@ -531,7 +577,7 @@ export class WebCharacterPreviewRunner {
       );
       const result: TextGenerationResult = {
         reply,
-        provider: 'deepseek',
+        provider: this.draftProvider(id),
         model: draft.metadata.model!,
         requestId: review.metadata.requestId,
         elapsedMs: stages.reduce((sum, stage) => sum + stage.elapsedMs, 0),
@@ -582,7 +628,9 @@ export class WebCharacterPreviewRunner {
               );
               const spec = specs.find((s) => s.stage === phase)!;
               const attempt = this.reserve(id, token, spec, hash, bytes);
-              await this.budget.reserve(attempt.budget_id, 'deepseek', attempt.fingerprint, attempt.held_micros);
+              // A Claude / GPT draft has nothing in the shared budget ledger to reserve.
+              if (!this.ownKey(id, phase))
+                await this.budget.reserve(attempt.budget_id, 'deepseek', attempt.fingerprint, attempt.held_micros);
               this.store.transaction(() => {
                 ensure(!signal.aborted, 'PREVIEW_INTERRUPTED');
                 this.live(id, token);
@@ -629,12 +677,13 @@ export class WebCharacterPreviewRunner {
         this.live(id, token);
       };
       // The reviewer frozen when this 预演 was queued. V4 Pro uses the default route.
-      const reviewer = previewReviewModel(this.store, id);
+      const reviewer = this.reviewerOf(id);
+      const chosen = this.draftChoice(id);
       const route =
-        reviewer === DEFAULT_REVIEW_MODEL
+        reviewer === DEFAULT_REVIEW_MODEL && !chosen
           ? undefined
           : {
-              draft: [{ provider: 'deepseek' as const, model: DEFAULT_TEXT_MODELS.draft }],
+              draft: [chosen ?? { provider: 'deepseek' as const, model: DEFAULT_TEXT_MODELS.draft }],
               review: [{ provider: 'deepseek' as const, model: reviewer }],
             };
       if (known)

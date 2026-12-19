@@ -978,6 +978,14 @@ export class WebCharacterAdmin {
       identifier(input.previewId);
       return this.speech.estimatePreview(id, input.previewId);
     }
+    if (input.kind === 'rehearsal') {
+      keys(input, ['kind', 'runId', 'model', 'turn']);
+      return this.speech.estimateRehearsalReply(id, input.runId, input.model, input.turn);
+    }
+    if (input.kind === 'rehearsal-run') {
+      keys(input, ['kind', 'runId']);
+      return this.speech.estimateRehearsalRun(id, input.runId);
+    }
     ensure(input.kind === 'material', 'INVALID_REQUEST');
     keys(input, ['kind', 'materialId', 'slot', 'lineId']);
     return this.materials.estimateGenerate(id, {
@@ -1001,10 +1009,28 @@ export class WebCharacterAdmin {
       input.acknowledgeMicros,
     );
   }
+  /** 配音: voice ONE finished reply of a 多轮预演 (one confirmed cost, idempotent by requestId). */
+  rehearsalSpeak(auth: Auth, id: string, input: unknown) {
+    this.require(auth, 'preview', id);
+    ensure(this.speech, 'SPEECH_UNAVAILABLE');
+    record(input);
+    keys(input, ['requestId', 'runId', 'model', 'turn', 'acknowledgeMicros']);
+    return this.speech.speakRehearsalReply(() => this.require(auth, 'preview', id), id, {
+      requestId: input.requestId,
+      runId: input.runId,
+      modelKey: input.model,
+      turn: input.turn,
+      acknowledgeMicros: input.acknowledgeMicros,
+    });
+  }
   speechClips(auth: Auth, id: string, input: unknown) {
     this.require(auth, 'read', id);
     ensure(this.speech, 'SPEECH_UNAVAILABLE');
     record(input);
+    if (input.runId !== undefined) {
+      keys(input, ['runId']);
+      return this.speech.rehearsalClips(id, input.runId);
+    }
     keys(input, ['previewId']);
     identifier(input.previewId);
     return { clips: this.speech.clips(id, 'preview', input.previewId) };
