@@ -35,10 +35,35 @@ export const REPLY_VOICE_REASONS: Record<string, string> = {
   PRICE_MISSING: 'Fish 价格未生效，先到「系统」续期价格',
   TEXT_INVALID: '气泡含不能朗读的符号，或太长',
   NOT_SUCCEEDED: '这条回复还没有结果',
+  NO_REVISION: '线上版本没有可用的音色记录，先新建草稿再配音',
+  UNAVAILABLE: '这条回复暂时读不到价格，刷新后再试',
 };
 /** What does not depend on the reply: the one line above the table says it once, and no button is drawn. */
-const RUN_WIDE = new Set(['NO_VOICE_REFERENCE', 'PRICE_MISSING']);
+const RUN_WIDE = new Set(['NO_VOICE_REFERENCE', 'PRICE_MISSING', 'NO_REVISION']);
 export const VOICING_REASON = '正在配音';
+/** What the run's read failed with when the page has no code for it (no answer at all). */
+export const READ_FAILED_CODE = 'SPEECH_ESTIMATE_FAILED';
+
+/**
+ * Why a reply's 配音 is off (a hover tip), '' when it is on. A read that failed says so with its own sentence: it is never the
+ * sentence for a reply that has no result, because the replies are all there.
+ */
+export function replyOffReason(state: {
+  allowed: boolean;
+  voicing: boolean;
+  estimate: SpeechEstimate | undefined;
+  /** The run's estimates were read (successfully or not). */
+  loaded: boolean;
+  /** The code the run's read failed with. */
+  readFailure: string | undefined;
+}): string {
+  if (!state.allowed) return '你没有预演权限';
+  if (state.voicing) return VOICING_REASON;
+  const e = state.estimate;
+  if (e) return e.ok ? '' : (REPLY_VOICE_REASONS[e.reason] ?? '暂不能配音');
+  if (state.readFailure !== undefined) return ERROR_SENTENCES[state.readFailure] ?? ERROR_SENTENCES[READ_FAILED_CODE]!;
+  return state.loaded ? '这条回复还没有结果' : '正在读取';
+}
 const keyOf = (r: ReplyRef) => `${r.runId}|${r.model}|${r.turn}`;
 const codeOf = (error: unknown) =>
   error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : '';
@@ -54,6 +79,7 @@ export function replyVoice(host: ReplyVoiceHost) {
   const issues = new Map<string, RehearsalReplyIssue>();
   const errors = new Map<string, string>();
   const loaded = new Set<string>();
+  const readFailures = new Map<string, string>();
   const asked = new Set<string>();
   const watched = new Set<string>();
   const footers = new Set<Footer>();
@@ -96,9 +122,12 @@ export function replyVoice(host: ReplyVoiceHost) {
         for (const key of [...issues.keys()]) if (key.startsWith(`${runId}|`)) issues.delete(key);
         for (const c of voiced.clips) clips.set(keyOf({ runId, model: c.modelKey, turn: c.turn }), c);
         for (const i of voiced.issues) issues.set(keyOf({ runId, model: i.modelKey, turn: i.turn }), i);
+        readFailures.delete(runId);
         loaded.add(runId);
       } while (stale.has(runId));
-    } catch {
+    } catch (error) {
+      // The run's replies are all there; it is the read that failed, and the buttons say so with the code's own sentence.
+      readFailures.set(runId, codeOf(error) || READ_FAILED_CODE);
       loaded.add(runId);
     } finally {
       reading.delete(runId);
@@ -181,13 +210,14 @@ export function replyVoice(host: ReplyVoiceHost) {
       const e = estimate();
       return e?.ok ? micros(e.estimateMicros) : '';
     };
-    const reason = (): string => {
-      if (!host.allowed()) return '你没有预演权限';
-      if (voicing !== null) return VOICING_REASON;
-      const e = estimate();
-      if (!e) return loaded.has(ref.runId) ? '这条回复还没有结果' : '正在读取';
-      return e.ok ? '' : (REPLY_VOICE_REASONS[e.reason] ?? '暂不能配音');
-    };
+    const reason = (): string =>
+      replyOffReason({
+        allowed: host.allowed(),
+        voicing: voicing !== null,
+        estimate: estimate(),
+        loaded: loaded.has(ref.runId),
+        readFailure: readFailures.get(ref.runId),
+      });
     const bar = paidButton({
       name: id,
       label: () => (cost() ? `配音 · 约 ${cost()}` : '配音'),
