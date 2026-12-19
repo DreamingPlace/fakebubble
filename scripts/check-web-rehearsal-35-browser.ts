@@ -34,6 +34,17 @@ const check = (condition: unknown, message: string) => {
   if (!condition) problems.push(message);
 };
 const errors: string[] = [];
+/** The request ids of the 配音 clicks this check answers with a 409 itself. */
+const injectedSpeakIds = new Set<string>();
+const requestIdOf = (body: string | null): string => {
+  try {
+    return String((JSON.parse(body ?? '{}') as { requestId?: unknown }).requestId);
+  } catch {
+    return '';
+  }
+};
+/** While set, the run's price read is answered with a failure the page has no code for (provoked by this check). */
+let failEstimates = false;
 const f = await startConsoleFixture({ provider: { draftMs: 350, reviewMs: 350 }, speech: true });
 try {
   const page: Page = await f.context.newPage();
@@ -41,11 +52,18 @@ try {
   page.on('console', (m: { type: () => string; text: () => string }) => {
     if (m.type() === 'error' && !/status of 4\d\d/.test(m.text())) errors.push(`console: ${m.text()}`);
   });
-  page.on('response', (r: { status: () => number; url: () => string }) => {
-    // the one refusal this check provokes itself (a failed 配音 click) is not a page error
-    if (r.status() >= 400 && !(r.status() === 409 && /rehearsal-speak$/.test(r.url())))
-      errors.push(`${r.status()} ${r.url()}`);
-  });
+  page.on(
+    'response',
+    (r: { status: () => number; url: () => string; request: () => { postData: () => string | null } }) => {
+      // the refusal this check injects into one 配音 click is not a page error; any other 409 on rehearsal-speak is
+      const injected =
+        r.status() === 409 &&
+        /rehearsal-speak$/.test(r.url()) &&
+        injectedSpeakIds.has(requestIdOf(r.request().postData()));
+      if (r.status() >= 400 && !injected && !(r.status() === 409 && /speech-estimate$/.test(r.url()) && failEstimates))
+        errors.push(`${r.status()} ${r.url()}`);
+    },
+  );
   // Every clip the page plays: its source, recorded when play() is called (headless Chromium has no sound device).
   await page.addInitScript(() => {
     const played: string[] = [];
@@ -223,9 +241,14 @@ try {
       let failed = false;
       await page.route(
         '**/rehearsal-speak',
-        async (route: { fulfill: (r: object) => Promise<void>; fallback: () => Promise<void> }) => {
+        async (route: {
+          fulfill: (r: object) => Promise<void>;
+          fallback: () => Promise<void>;
+          request: () => { postData: () => string | null };
+        }) => {
           if (!failed) {
             failed = true;
+            injectedSpeakIds.add(requestIdOf(route.request().postData()));
             await route.fulfill({
               status: 409,
               contentType: 'application/json',
@@ -420,6 +443,12 @@ try {
   await pickRehearsal(page, '日常闲聊');
   const live = page.locator('.pw-half-rehearsal [data-pw-send="rehearsal"]');
   await live.waitFor();
+  // the live run is written by 新+档案+梗 on all three models
+  const liveColumns = ['deepseek-v8m', 'gemini-v8m', 'xai-v8m'];
+  for (const toggle of await page.locator('.pw-half-rehearsal .rh-toggle').all()) {
+    const key = (await toggle.getAttribute('data-model')) ?? '';
+    if (((await toggle.getAttribute('aria-pressed')) === 'true') !== liveColumns.includes(key)) await toggle.click();
+  }
   await page.waitForFunction(
     () => /次调用/.test(document.querySelector('.pw-half-rehearsal [data-pw-send="rehearsal"]')?.textContent ?? ''),
     null,
@@ -431,9 +460,32 @@ try {
     'no draft: no 先保存草稿',
   );
   const liveBefore = bodies.filter((b) => /rehearsal\/start/.test(b.url)).length;
+  // the price read fails while the first replies arrive
+  failEstimates = true;
+  await page.route(
+    '**/speech-estimate',
+    async (route: { fulfill: (r: object) => Promise<void>; fallback: () => Promise<void> }) => {
+      if (failEstimates)
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: { code: 'ESTIMATE_READ_BROKEN' } }),
+        });
+      else await route.fallback();
+    },
+  );
   await live.click();
   await live.click();
   await page.locator('.rh-grid').waitFor({ timeout: 15_000 });
+  await page.locator('.rh-cell[data-state="done"] .rh-voice').first().waitFor({ timeout: 60_000 });
+  await wait(900);
+  const failedTip = (await page.locator('.rh-cell[data-state="done"] .rh-voice .ad-tip').first().textContent()) ?? '';
+  check(/读不到这次配音的价格/.test(failedTip), `a failed read says so on the reply (${failedTip})`);
+  check(!/这条回复还没有结果/.test(failedTip), 'a failed read is not "no result"');
+  check(
+    await page.locator('.rh-cell[data-state="done"] .rh-voice button.pw-send').first().isDisabled(),
+    'a failed read: 配音 is off',
+  );
   const liveBody = JSON.parse(bodies.filter((b) => /rehearsal\/start/.test(b.url)).at(-1)!.body);
   check(bodies.filter((b) => /rehearsal\/start/.test(b.url)).length === liveBefore + 1, 'no draft: one start was sent');
   check(
@@ -441,6 +493,32 @@ try {
     `no draft: the request names the live version (${JSON.stringify(Object.keys(liveBody))})`,
   );
   await shot('rehearsal-live-1440');
+  // the read answers again: every reply of the finished live run says the same true reason, not "no result"
+  failEstimates = false;
+  await page.waitForFunction(
+    () => !document.querySelector('.rh-cell:not([data-state="done"]):not([data-state="failed"])'),
+    null,
+    { timeout: 180_000 },
+  );
+  await page.reload();
+  await page.getByText('预演', { exact: true }).first().click();
+  await page.locator('.rh-cell[data-state="done"] .rh-voice').first().waitFor({ timeout: 30_000 });
+  await wait(900);
+  const columnsShown = await page
+    .locator('.rh-head[data-model]')
+    .evaluateAll((els: Element[]) => els.map((el) => el.getAttribute('data-model')));
+  check(
+    liveColumns.every((key) => columnsShown.includes(key)),
+    `the live run has the 新+档案+梗 columns (${columnsShown})`,
+  );
+  const liveNote = (await page.locator('.rh-voice-note:not([hidden])').first().textContent()) ?? '';
+  check(/没有可用的音色记录/.test(liveNote), `a live run with no record of a revision says why once (${liveNote})`);
+  const liveTips = await page.locator('.rh-cell[data-state="done"] .rh-voice .ad-tip').allTextContents();
+  check(
+    liveTips.length > 0 && liveTips.every((t: string) => /没有可用的音色记录/.test(t)),
+    `every reply says the same true reason (${[...new Set(liveTips)]})`,
+  );
+  check(!liveTips.some((t: string) => /还没有结果/.test(t)), 'no reply says it has no result');
   // an unsaved local edit blocks, with its own words
   await page.getByText('性格', { exact: true }).first().click();
   await page.locator('.wb-card textarea:visible').first().fill('改了一点点（没保存）');

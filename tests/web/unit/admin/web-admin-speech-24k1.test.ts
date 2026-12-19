@@ -200,7 +200,12 @@ function fixture(t: test.TestContext) {
   };
   /** A 多轮预演 run with one finished reply per turn (the runner has its own tests): `replies[i]` are the bubbles of turn i + 1. */
   let runs = 0;
-  const rehearsal = (replies: string[][], status = 'done') => {
+  const rehearsal = (
+    replies: string[][],
+    status = 'done',
+    own: { draftRevision?: number; models?: string[]; liveVersion?: number; broken?: number[] } = {},
+  ) => {
+    const models = own.models ?? ['deepseek'];
     const runId = `run-${++runs}`;
     raw.run(
       `INSERT INTO web_rehearsal_runs(id,request_id,request_hash,character_id,draft_revision,profile_hash,script_name,source_kind,
@@ -210,13 +215,13 @@ function fixture(t: test.TestContext) {
       `rehearsal-request-${runs}`,
       'h',
       'wei-guagua',
-      saved.revision,
+      own.draftRevision ?? saved.revision,
       saved.contentHash,
       '日常闲聊',
       'set',
-      '["deepseek"]',
+      JSON.stringify(models),
       0,
-      '{}',
+      JSON.stringify(own.liveVersion ? { liveVersion: own.liveVersion } : {}),
       'd',
       'deepseek-v4-pro',
       0,
@@ -224,20 +229,52 @@ function fixture(t: test.TestContext) {
       'session',
       now,
     );
-    replies.forEach((bubbles, at) =>
-      raw.run(
-        `INSERT INTO web_rehearsal_units(run_id,seq,kind,model_key,turn,status,deadline_at,retry_at,result_json)
-        VALUES (?,?,'cell','deepseek',?,?,?,?,?)`,
-        runId,
-        at + 1,
-        at + 1,
-        status,
-        now + 600_000,
-        now,
-        status === 'done' ? JSON.stringify({ bubbles, answered: null }) : null,
-      ),
+    // One column after another, a reply per turn in each (as the runner lays its cells out).
+    models.forEach((model, column) =>
+      replies.forEach((bubbles, at) => {
+        const seq = column * replies.length + at + 1;
+        // `broken` names the seqs whose stored result is not readable JSON (a damaged row).
+        const result = own.broken?.includes(seq) ? '{' : JSON.stringify({ bubbles, answered: null });
+        raw.run(
+          `INSERT INTO web_rehearsal_units(run_id,seq,kind,model_key,turn,status,deadline_at,retry_at,result_json)
+          VALUES (?,?,'cell',?,?,?,?,?,?)`,
+          runId,
+          seq,
+          model,
+          at + 1,
+          status,
+          now + 600_000,
+          now,
+          status === 'done' ? result : null,
+        );
+      }),
     );
     return runId;
+  };
+  /** The character after a publication: the draft is gone; `withRecord` keeps the publication's own record of the revision it stood on. */
+  const published = (withRecord: boolean) => {
+    const version = chars.detail(auth, 'wei-guagua').published!.version;
+    raw.run('DELETE FROM web_character_drafts WHERE character_id=?', 'wei-guagua');
+    if (withRecord) {
+      const member = raw.get<{ id: string }>('SELECT id FROM web_admin_members LIMIT 1')!.id,
+        session = raw.get<{ id: string }>('SELECT id FROM admin_sessions LIMIT 1')!.id;
+      raw.db.exec('PRAGMA foreign_keys=OFF');
+      raw.run(
+        'INSERT INTO web_character_publications VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+        'publish-record',
+        'h',
+        'wei-guagua',
+        version,
+        saved.revision,
+        saved.contentHash,
+        'preview-record',
+        'h',
+        member,
+        session,
+        now,
+      );
+    }
+    return version;
   };
   const replyEstimate = (runId: string, turn = 1) =>
     chars.speechEstimate(auth, 'wei-guagua', { kind: 'rehearsal', runId, model: 'deepseek', turn }) as {
@@ -292,6 +329,7 @@ function fixture(t: test.TestContext) {
     succeededPreview,
     rehearsal,
     replyEstimate,
+    published,
     voiceReply,
     replyClips,
     listen,
@@ -866,6 +904,68 @@ test('配音 records an UNKNOWN call: kept reserved, never sent again, shown for
   assert.equal(f.ledger().length, 2);
 });
 
+const COLUMNS = ['deepseek-v8m', 'gemini-v8m', 'xai-v8m'];
+type RunRead = { replies: { model: string; turn: number; estimate: { ok: boolean; reason?: string } }[] };
+test('配音: a live-version run with 新+档案+梗 columns is priced on every cell while the draft is open', (t) => {
+  const f = fixture(t),
+    runId = f.rehearsal([['早呀', '今天也要加油'], ['嗯']], 'done', {
+      draftRevision: 0,
+      models: COLUMNS,
+      liveVersion: 2,
+    });
+  const read = f.chars.speechEstimate(f.auth, 'wei-guagua', { kind: 'rehearsal-run', runId }) as RunRead;
+  assert.deepEqual(
+    read.replies.map((r) => [r.model, r.turn, r.estimate.ok]),
+    COLUMNS.flatMap((model) => [1, 2].map((turn) => [model, turn, true])),
+  );
+});
+test('配音: a live-version run of a character with no open draft is priced from the revision its publication stood on, and can be voiced', async (t) => {
+  const f = fixture(t),
+    version = f.published(true),
+    runId = f.rehearsal([['早呀', '今天也要加油'], ['嗯']], 'done', {
+      draftRevision: 0,
+      models: COLUMNS,
+      liveVersion: version,
+    });
+  const read = f.chars.speechEstimate(f.auth, 'wei-guagua', { kind: 'rehearsal-run', runId }) as RunRead;
+  assert.deepEqual(
+    read.replies.map((r) => [r.model, r.turn, r.estimate.ok]),
+    COLUMNS.flatMap((model) => [1, 2].map((turn) => [model, turn, true])),
+  );
+  // one click on such a cell is one confirmed call, held before it is sent
+  const first = read.replies[0]!.estimate as unknown as { estimateMicros: number };
+  const { clips } = await f.chars.rehearsalSpeak(f.auth, 'wei-guagua', {
+    requestId: 'voice-live-1',
+    runId,
+    model: COLUMNS[0],
+    turn: 1,
+    acknowledgeMicros: first.estimateMicros,
+  });
+  assert.equal(clips.length, 1);
+  assert.equal(f.sent.length, 1);
+});
+test('配音: a live-version run with no draft and no record of a revision says so on every cell, and the read still answers', (t) => {
+  const f = fixture(t),
+    version = f.published(false),
+    runId = f.rehearsal([['早呀']], 'done', { draftRevision: 0, models: COLUMNS, liveVersion: version });
+  const read = f.chars.speechEstimate(f.auth, 'wei-guagua', { kind: 'rehearsal-run', runId }) as RunRead;
+  assert.deepEqual(
+    read.replies.map((r) => [r.model, r.turn, r.estimate]),
+    COLUMNS.map((model) => [model, 1, { ok: false, reason: 'NO_REVISION' }]),
+  );
+});
+test('配音: one reply that cannot be priced gets its own reason; the others of the run keep their estimates', (t) => {
+  const f = fixture(t),
+    runId = f.rehearsal([['早呀'], ['嗯']], 'done', { models: COLUMNS, broken: [2] });
+  const read = f.chars.speechEstimate(f.auth, 'wei-guagua', { kind: 'rehearsal-run', runId }) as RunRead;
+  assert.equal(read.replies.length, 6);
+  assert.deepEqual(
+    read.replies.filter((r) => !r.estimate.ok).map((r) => [r.model, r.turn, r.estimate.reason]),
+    [['deepseek-v8m', 2, 'UNAVAILABLE']],
+  );
+  assert.equal(read.replies.filter((r) => r.estimate.ok).length, 5);
+  assert.equal(f.ledger().length, 0, 'the read holds nothing');
+});
 test('配音: erasing the run removes the voiced audio, and the ledger keeps the bill', async (t) => {
   const f = fixture(t),
     runId = f.rehearsal([['早呀']]);
