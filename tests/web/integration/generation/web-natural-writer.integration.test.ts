@@ -18,7 +18,7 @@ import {
 import { installWriterSetting, writeWriter } from '../../../../apps/server/generation/web-writer-setting.ts';
 import { writerPins } from '../../../../apps/server/generation/writer-v8.ts';
 import type { WebStore } from '../../../../apps/server/platform/store.ts';
-import { FREEZE_NOW, schema128, seedFreezeScenario } from '../../fixtures/cast-freeze.ts';
+import { FREEZE_NOW, schema128, seedFreezeScenario, withoutFreezeDay } from '../../fixtures/cast-freeze.ts';
 
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
 const CHOICES: readonly WriterChoice[] = ['v7', 'v8', 'v8p', 'v8m'];
@@ -52,7 +52,7 @@ const GOLDEN: Record<WriterChoice, { request: string; protocol: string; prompt: 
 };
 
 type Natural = 'not installed' | 'never set' | 'off again' | 'on';
-function frozen(t: TestContext, choice: WriterChoice, natural: Natural) {
+function frozen(t: TestContext, choice: WriterChoice, natural: Natural, at = FREEZE_NOW) {
   const store = schema128();
   t.after(() => store.close());
   seedFreezeScenario(store, 'character', 's2.1-pro' as VoiceModelBinding);
@@ -63,8 +63,8 @@ function frozen(t: TestContext, choice: WriterChoice, natural: Natural) {
   if (natural !== 'not installed') installNaturalWriterSetting(store);
   if (natural === 'off again' || natural === 'on') writeNaturalWriter(store, FREEZE_NOW, 'owner', true);
   if (natural === 'off again') writeNaturalWriter(store, FREEZE_NOW, 'owner', false);
-  freezeInputSnapshot(store as unknown as WebStore, 'operation', FREEZE_NOW);
-  freezeWebV7Request(store as unknown as WebStore, 'operation', FREEZE_NOW);
+  freezeInputSnapshot(store as unknown as WebStore, 'operation', at);
+  freezeWebV7Request(store as unknown as WebStore, 'operation', at);
   const { request, row } = readWebV7Request(store as unknown as WebStore, 'operation');
   const stored = store.get<{ request_json: string; request_digest: string }>(
     'SELECT request_json,request_digest FROM web_v7_requests WHERE operation_id=?',
@@ -78,12 +78,40 @@ test('the switch off: every writer freezes the very bytes it froze before the sw
     for (const natural of ['not installed', 'never set', 'off again'] as const) {
       const { stored, row, request } = frozen(t, choice, natural);
       const at = `${choice}, switch ${natural}`;
-      assert.equal(sha(stored.request_json), GOLDEN[choice].request, `${at}: the stored request`);
-      assert.equal(stored.request_digest, GOLDEN[choice].request, `${at}: its digest`);
+      assert.equal(sha(withoutFreezeDay(stored.request_json)), GOLDEN[choice].request, `${at}: the stored request`);
+      assert.equal(stored.request_digest, sha(stored.request_json), `${at}: its digest`);
       assert.equal(row.protocol_digest, GOLDEN[choice].protocol, `${at}: the protocol digest`);
       assert.equal(row.prompt_digest, GOLDEN[choice].prompt, `${at}: the prompt pin`);
       assert.ok(!('naturalWriter' in request), `${at}: the key is absent`);
       assert.ok(!stored.request_json.includes('naturalWriter'));
+    }
+});
+
+/**
+ * Three days after FREEZE_NOW (2027-01-18 in the fixture character's time zone) nothing is to be reported: every writer freezes the
+ * very bytes origin/main froze there (the request's sha256 and the first eight characters of the two pins), todayContext absent.
+ */
+const ORDINARY_DAY: Record<string, string> = {
+  'v7:natural=false': 'a702136d418f5631e5fba0ed736a4d76fddb3648d0c327a7f0469df7a03ee80b b753fb40 c5f8018e',
+  'v7:natural=true': 'a702136d418f5631e5fba0ed736a4d76fddb3648d0c327a7f0469df7a03ee80b b753fb40 c5f8018e',
+  'v8:natural=false': '5669f6131766279b66c5cf5907e21869d0ac86c204b5f7728b037c7fac43acb6 3b5c190d 6cb2cf47',
+  'v8:natural=true': '5669f6131766279b66c5cf5907e21869d0ac86c204b5f7728b037c7fac43acb6 3b5c190d 6cb2cf47',
+  'v8p:natural=false': 'd74a75f202b306354770283fc090e0e7c02e5a3897980af8fff00c9bde762443 3b5c190d bce05127',
+  'v8p:natural=true': 'e6970747cb379769f23d4aae553dbbeec2c584f4868f8eacdb17d220e60a540f 3b5c190d bce05127',
+  'v8m:natural=false': '857836900f7efc3859eeda795e8dd32250d8e85fbe77b8c6e8d03d423022a822 3b5c190d 1bc7c985',
+  'v8m:natural=true': '2b7c8b2c849672198d0776d6e715bccfa957aee79d62a2c3db3b08611f3b2775 3b5c190d 1bc7c985',
+};
+
+test('an ordinary day: every writer, with the natural switch off or on, freezes the bytes origin/main froze', (t) => {
+  for (const choice of CHOICES)
+    for (const natural of ['never set', 'on'] as const) {
+      const { stored, row, request } = frozen(t, choice, natural, FREEZE_NOW + 3 * 86_400_000);
+      assert.ok(!('todayContext' in request), `${choice}: no todayContext on an ordinary day`);
+      assert.equal(
+        `${sha(stored.request_json)} ${row.protocol_digest.slice(0, 8)} ${row.prompt_digest.slice(0, 8)}`,
+        ORDINARY_DAY[`${choice}:natural=${natural === 'on'}`],
+        `${choice}, natural ${natural}`,
+      );
     }
 });
 
@@ -93,7 +121,7 @@ test('the switch on: 新+档案 and 新+档案+梗 freeze one more key and nothi
     const on = frozen(t, choice, 'on');
     if (!PROFILE.includes(choice)) {
       assert.equal(on.stored.request_json, off.stored.request_json, `${choice} ignores the switch`);
-      assert.equal(sha(on.stored.request_json), GOLDEN[choice].request);
+      assert.equal(sha(withoutFreezeDay(on.stored.request_json)), GOLDEN[choice].request);
     } else {
       assert.equal(on.request.naturalWriter, true, `${choice}: the field`);
       const { naturalWriter: _field, ...rest } = on.request;

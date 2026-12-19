@@ -17,7 +17,7 @@ import type { WebStore } from '../../../../apps/server/platform/store.ts';
 import { installWebTurns, TURN_QUIET_MS } from '../../../../apps/server/turns/web-turn-schema.ts';
 import { WebTurns } from '../../../../apps/server/turns/web-turns.ts';
 import { characterId, DAY } from '../../fixtures/invite-tiers.ts';
-import { FREEZE_NOW, schema128, seedFreezeScenario } from '../../fixtures/cast-freeze.ts';
+import { FREEZE_DAY_CONTEXT, FREEZE_NOW, schema128, seedFreezeScenario } from '../../fixtures/cast-freeze.ts';
 import { longChat } from '../../fixtures/long-chat.ts';
 
 /**
@@ -99,7 +99,10 @@ test('旧 (v7): the request names every bubble of the batch in order, with its q
 test('新 (v8): the batch words are in the writer prompt for a batch or a quote, and only then', (t) => {
   const store = batchScenario({ writer: 'v8' });
   t.after(() => store.close());
-  const request = freeze(store);
+  // The fixture's day is 腊八, so the frozen request carries its todayContext; this test is about the batch words, so it reads the
+  // request without it (web-today-context covers the two blocks together).
+  const { todayContext, ...request } = freeze(store);
+  assert.deepEqual(todayContext, FREEZE_DAY_CONTEXT);
   assert.equal(request.writer, 'v8');
   const [system] = writerDraftMessages(request);
   assert.ok(system!.content.endsWith(WRITER_BATCH_NOTE), 'appended last, after every stable block');

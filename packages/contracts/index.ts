@@ -38,6 +38,11 @@ export interface PlayerContext {
   playerId: string;
   worldId: string;
 }
+export interface TodayContext {
+  selfBirthday?: { offsetDays: -1 | 0 | 1 };
+  teammateBirthdays?: { name: string; offsetDays: -1 | 0 | 1 }[];
+  calendarEvents?: { name: string; offsetDays: 0 | 1 }[];
+}
 export interface CharacterScope extends PlayerContext {
   conversationId: string;
   characterId: string;
@@ -238,6 +243,13 @@ export interface TextGenerationRequest {
    * first, at most 3, so the writer varies them. Absent when there is none, so such a request is what it was.
    */
   recentAims?: string[];
+  /**
+   * (v8 only): what is true today by the character's OWN calendar date (her time zone), frozen with the request: her birthday
+   * and a teammate's when it was yesterday, is today or is tomorrow (month and day only, never a year), and the festivals
+   * of today and tomorrow. `offsetDays` is 0 for today, -1 for yesterday and 1 for tomorrow. Absent when there is nothing to
+   * report, so such a request is what it was.
+   */
+  todayContext?: TodayContext;
   messages: MessageDTO[];
   mustClose: boolean;
   // Untrusted source/memory records, never interpolated as developer instructions.

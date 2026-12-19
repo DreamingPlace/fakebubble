@@ -11,7 +11,10 @@ import { configureWebProvider } from '../../../../apps/server/generation/web-pro
 import { syntheticSelection } from '../../fixtures/provider-selection.ts';
 import { WebAccountAdmin } from '../../../../apps/server/admin/web-account-admin.ts';
 import { WebCharacterAdmin } from '../../../../apps/server/characters/web-character-admin.ts';
-import { installWebCharacterCatalog } from '../../../../apps/server/characters/web-character-catalog.ts';
+import {
+  installWebCharacterCatalog,
+  publishedWebCharacters,
+} from '../../../../apps/server/characters/web-character-catalog.ts';
 import { WebAdminSpeech, type WebAdminSpeechBudget } from '../../../../apps/server/characters/web-admin-speech.ts';
 import { WebProviderBudget } from '../../../../apps/server/budget/web-provider-budget.ts';
 import { syntheticTone } from '../../../../apps/server/platform/web-local-fake.ts';
@@ -42,7 +45,7 @@ const ORIGIN = 'https://fixture.invalid';
 type Mode = 'normal' | 'throw';
 
 /** Schema 113 as the speech tests build it (real catalog, three live characters, a real shared budget and a fake Fish). */
-function fixture(t: test.TestContext, options: { batch?: number } = {}) {
+function fixture(t: test.TestContext, options: { batch?: number; birthDates?: Record<string, string> } = {}) {
   let now = 1_800_000_000_000;
   const clock = { now: () => now },
     raw = new Store(':memory:');
@@ -69,7 +72,11 @@ function fixture(t: test.TestContext, options: { batch?: number } = {}) {
       'INSERT INTO character_templates VALUES (?,?,?)',
       item.characterId,
       item.personaVersion,
-      JSON.stringify(item.template),
+      JSON.stringify(
+        options.birthDates?.[item.characterId]
+          ? { ...item.template, birthDate: options.birthDates[item.characterId] }
+          : item.template,
+      ),
     );
   configureWebProvider(store, selected, now);
   installWebAdminSchema(raw);
@@ -833,6 +840,38 @@ test('42 load: 1,000 registered players, two characters, delivered in batches of
   );
 });
 
+/** The player answers `characterId`: an input message and an operation, as admission writes them; returns the frozen request. */
+function freezeAnswer(
+  f: ReturnType<typeof fixture>,
+  a: ReturnType<ReturnType<typeof fixture>['player']>,
+  characterId: string,
+) {
+  const conversationId = f.store.get<{ id: string }>('SELECT id FROM conversations WHERE world_id=?', a.worldId)!.id;
+  f.store.run(
+    `INSERT INTO messages(id,world_id,conversation_id,author_kind,author_id,body,created_at,delivery,request_id,request_hash)
+    VALUES ('input',?,?,'player',?,?,?,'text','r1','h1')`,
+    a.worldId,
+    conversationId,
+    a.playerId,
+    '收到啦，谢谢',
+    f.now(),
+  );
+  f.store.run(
+    `INSERT INTO web_operations(id,principal_id,request_id,payload_hash,world_id,conversation_id,character_id,input_message_id,
+    ip_window_id,status,quota_state,created_at,deadline_at,metering_type)
+    VALUES ('operation',?,'r1','h1',?,?,?,'input',NULL,'queued','reserved',?,?,'entitled')`,
+    a.principalId,
+    a.worldId,
+    conversationId,
+    characterId,
+    f.now(),
+    f.now() + 100_000,
+  );
+  freezeInputSnapshot(f.store as never, 'operation', f.now());
+  freezeWebV7Request(f.store as never, 'operation', f.now());
+  return readWebV7Request(f.store as never, 'operation');
+}
+
 test("42 the real writer request (v7 and v8) carries the broadcast as the character's own earlier message, before the player's input", async (t) => {
   for (const writer of ['v7', 'v8'] as const) {
     const f = fixture(t);
@@ -843,29 +882,7 @@ test("42 the real writer request (v7 and v8) carries the broadcast as the charac
     await f.broadcast.pass();
     f.tick(60_000);
     // the player answers: an input message and an operation, as admission writes them
-    const conversationId = f.store.get<{ id: string }>('SELECT id FROM conversations WHERE world_id=?', a.worldId)!.id;
-    f.store.run(
-      `INSERT INTO messages(id,world_id,conversation_id,author_kind,author_id,body,created_at,delivery,request_id,request_hash)
-      VALUES ('input',?,?,'player',?,?,?,'text','r1','h1')`,
-      a.worldId,
-      conversationId,
-      a.playerId,
-      '收到啦，谢谢',
-      f.now(),
-    );
-    f.store.run(
-      `INSERT INTO web_operations(id,principal_id,request_id,payload_hash,world_id,conversation_id,character_id,input_message_id,
-      ip_window_id,status,quota_state,created_at,deadline_at,metering_type)
-      VALUES ('operation',?,'r1','h1',?,?,'wei-guagua','input',NULL,'queued','reserved',?,?,'entitled')`,
-      a.principalId,
-      a.worldId,
-      conversationId,
-      f.now(),
-      f.now() + 100_000,
-    );
-    freezeInputSnapshot(f.store as never, 'operation', f.now());
-    freezeWebV7Request(f.store as never, 'operation', f.now());
-    const { request } = readWebV7Request(f.store as never, 'operation');
+    const { request } = freezeAnswer(f, a, 'wei-guagua');
     assert.equal(request.writer, writer === 'v8' ? 'v8' : undefined);
     assert.deepEqual(
       request.messages.map((m) => [m.authorKind, m.authorId, m.text]),
@@ -877,6 +894,43 @@ test("42 the real writer request (v7 and v8) carries the broadcast as the charac
       writer,
     );
     assert.deepEqual(request.requiredMessageIds, ['input']);
+  }
+});
+
+test("today: a v8 request freezes her birthday, the teammates' birthdays by their roster names, and the day's festival; a v7 request none", async (t) => {
+  // The clock is 2027-01-15 16:00 in Singapore (the day of 腊八): her birthday is tomorrow, one teammate's was yesterday, the
+  // other teammate's is on another day.
+  const birthDates = { 'wei-guagua': '2001-01-16', 'chen-jimi': '1998-01-14', jojo: '1998-06-30' };
+  for (const writer of ['v7', 'v8'] as const) {
+    const f = fixture(t, { birthDates });
+    installWriterSetting(f.store as never);
+    if (writer === 'v8') writeWriter(f.store as never, f.now(), 'owner', 'v8');
+    const a = f.player(`today-${writer}`);
+    f.broadcast.create(f.auth, f.body({ acknowledge: { characters: 1, recipients: 1 } }));
+    await f.broadcast.pass();
+    f.tick(60_000);
+    const { request } = freezeAnswer(f, a, 'wei-guagua');
+    if (writer === 'v7') {
+      assert.ok(!('todayContext' in request));
+      continue;
+    }
+    const name = (id: string) =>
+      publishedWebCharacters(f.store as never).find((entry) => entry.characterId === id)!.presentation.displayName;
+    assert.deepEqual(request.todayContext, {
+      selfBirthday: { offsetDays: 1 },
+      teammateBirthdays: [{ name: name('chen-jimi'), offsetDays: -1 }],
+      calendarEvents: [{ name: '腊八', offsetDays: 0 }],
+    });
+    assert.ok(
+      request.roster!.some((card) => card.name === name('chen-jimi')),
+      'the name is the roster name',
+    );
+    const stored = f.store.get<{ request_json: string }>(
+      "SELECT request_json FROM web_v7_requests WHERE operation_id='operation'",
+    )!;
+    assert.ok(!stored.request_json.includes('1998'), 'no teammate birth date or year is frozen');
+    // frozen once with the request: reading it again never recomputes it
+    assert.deepEqual(readWebV7Request(f.store as never, 'operation').request.todayContext, request.todayContext);
   }
 });
 

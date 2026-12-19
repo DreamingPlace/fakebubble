@@ -29,6 +29,8 @@ export interface RehearsalFrozen {
   opening?: { text: string; context?: string };
   /** The teammates a 新 column gets (frozen with the run; absent when no 新 column runs). */
   roster?: NonNullable<TextGenerationRequest['roster']>;
+  /** Her birthday, a teammate's and the festivals of the run's day, by her own calendar (a 新 column only; absent on an ordinary day). */
+  todayContext?: TextGenerationRequest['todayContext'];
   /** Her own names for a 新 column (the cast DRAFT's aliases merged with the profile settings). */
   ownNames?: NonNullable<TextGenerationRequest['ownNames']>;
   cast?: CastRequestContext;
@@ -183,6 +185,7 @@ export function rehearsalRequest(
       ? { opening: openingForWriter(frozen.opening, v8, turn) }
       : {}),
     ...(v8 && frozen.roster ? { roster: structuredClone(frozen.roster) } : {}),
+    ...(v8 && frozen.todayContext ? { todayContext: structuredClone(frozen.todayContext) } : {}),
     ...(v8 && frozen.ownNames?.length ? { ownNames: structuredClone(frozen.ownNames) } : {}),
     // Her last few purposes in this run (a 新 column only; none = no key).
     ...(v8 && aims.length ? { recentAims: aims.slice(-MAX_RECENT_AIMS) } : {}),
