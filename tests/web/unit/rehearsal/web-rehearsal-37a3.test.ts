@@ -27,7 +27,10 @@ import {
   parseVerdict,
 } from '../../../../apps/server/characters/web-rehearsal-prompts.ts';
 import { NEW_PLAYER_RELATIONSHIP } from '../../../../packages/contracts/relationships.ts';
-import { rehearsalRequest } from '../../../../apps/server/characters/web-rehearsal-request.ts';
+import { rehearsalRequest, type RehearsalFrozen } from '../../../../apps/server/characters/web-rehearsal-request.ts';
+import { selectCastView } from '../../../../apps/server/cast/cast-select.ts';
+import { castDigest } from '../../../../apps/server/cast/cast-store.ts';
+import type { TextGenerationRequest } from '../../../../packages/contracts/index.ts';
 import {
   DEFAULT_PHRASES,
   countReplies,
@@ -518,6 +521,40 @@ test('自然度新版: a run without the option sends and stores what it always 
   assert.equal(listed.get(off.runId), false);
   // the run's own choice: a run asked twice (the same inputs, with and without) is two runs, never one replayed
   assert.notEqual(off.runId, on.runId);
+});
+
+test('自然度新版 with 带关系与故事: the run freezes the cast pool and its 新+档案 column sends the selected cast; 旧 and 新 do not move', async (t) => {
+  const f = fixture(t);
+  const models = ['deepseek', 'deepseek-v8', 'deepseek-v8p'];
+  const off = f.start({ models, withCast: true });
+  await drain(f);
+  const on = f.start({ models, withCast: true, naturalWriter: true });
+  await drain(f);
+  const frozenOf = (runId: string) =>
+    JSON.parse(
+      f.store.get<{ frozen_json: string }>('SELECT frozen_json FROM web_rehearsal_runs WHERE id=?', runId)!.frozen_json,
+    ) as RehearsalFrozen;
+  // without the option a run with no 新+档案+梗 column freezes no pool, as before
+  assert.ok(!('castPool' in frozenOf(off.runId)));
+  const pool = frozenOf(on.runId).castPool;
+  assert.ok(pool && frozenOf(on.runId).cast);
+  const first = (runId: string, key: string) =>
+    JSON.parse(
+      f.store
+        .get<{ request_json: string }>(
+          "SELECT request_json FROM web_rehearsal_units WHERE run_id=? AND kind='cell' AND model_key=? AND turn=1",
+          runId,
+          key,
+        )!
+        .request_json.replaceAll(runId, 'RUN'),
+    ) as TextGenerationRequest;
+  const profile = first(on.runId, 'deepseek-v8p');
+  const players = profile.messages.filter((m) => m.authorKind === 'player').map((m) => m.text);
+  const view = selectCastView(pool.view, players.reverse());
+  assert.deepEqual(profile.cast, { ...pool, digest: castDigest(JSON.stringify(view)), view });
+  assert.deepEqual(first(off.runId, 'deepseek-v8p').cast, frozenOf(off.runId).cast);
+  for (const key of ['deepseek', 'deepseek-v8'])
+    assert.deepEqual(first(on.runId, key), first(off.runId, key), `${key}: the same request`);
 });
 
 test('自然度新版: it needs a 新+档案 or 新+档案+梗 column, and is a boolean', (t) => {

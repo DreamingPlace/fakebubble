@@ -83,7 +83,9 @@ test('51 the v8 rule files stay under 4,000 characters, and the file set is the 
   assert.deepEqual(files, [
     'cast-context.md',
     'guard.md',
+    'natural-cast-layout.md',
     'natural-guard.md',
+    'natural-layout.md',
     'writer-addendum-deepseek.md',
     'writer-addendum-gemini.md',
     'writer-addendum-grok.md',

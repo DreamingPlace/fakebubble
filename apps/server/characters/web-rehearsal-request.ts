@@ -9,7 +9,7 @@ import { openingForWriter } from '../generation/opening-line.ts';
 import { parseRehearsalColumn } from '../../../packages/contracts/web-rehearsal.ts';
 import { MEME_TURNS, readMemeUse, withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
 import { castDigest } from '../cast/cast-store.ts';
-import { selectCastView } from '../cast/cast-select.ts';
+import { CAST_SELECT_TURNS, selectCastView } from '../cast/cast-select.ts';
 import { matchMemes } from '../memes/meme-match.ts';
 import { matchLibraryOf } from '../memes/web-meme-library.ts';
 
@@ -33,9 +33,9 @@ export interface RehearsalFrozen {
   ownNames?: NonNullable<TextGenerationRequest['ownNames']>;
   cast?: CastRequestContext;
   /**
-   * For a 新+档案+梗 column only: the items of the character's full cast that any turn of the run may select (the union of
-   * what each turn's player messages select, plus the source items of a 梗与故事 run), as a view. Each turn selects its own
-   * context from it; absent when no such column runs or the run has no 带关系与故事.
+   * For a 新+档案+梗 column, and a 新+档案 column of a run with 自然度新版: the items of the character's full cast that any turn
+   * of the run may select (the union of what each turn's player messages select, plus the source items of a 梗与故事 run), as a
+   * view. Each turn selects its own context from it; absent when no such column runs or the run has no 带关系与故事.
    */
   castPool?: CastRequestContext;
   /** For a 新+档案+梗 column only: the dictionary entries switched off when the run was queued. */
@@ -129,13 +129,15 @@ export function rehearsalRequest(
       );
   }
   const messages = all.slice(-REHEARSAL_HISTORY_WINDOW);
-  // 新+档案+梗 reads the player's last messages of this window (latest first) for dictionary terms and for the cast.
-  const playerTexts = column.memes
+  // 新+档案+梗, and a 新+档案 column with 自然度新版, select this turn's cast; only 新+档案+梗 reads the dictionary.
+  const slimCast = column.memes || (column.profile && frozen.naturalWriter === true);
+  // The player's last messages of this window (latest first), read for dictionary terms and for the cast.
+  const playerTexts = slimCast
     ? messages
         .filter((message) => message.authorKind === 'player')
         .map((message) => message.text)
         .reverse()
-        .slice(0, MEME_TURNS)
+        .slice(0, Math.max(MEME_TURNS, CAST_SELECT_TURNS))
     : [];
   const memeHits = column.memes
     ? matchMemes(
@@ -146,11 +148,13 @@ export function rehearsalRequest(
         matchLibraryOf({ own: frozen.memeOwn ?? [], meanings: frozen.memeMeanings ?? {} }),
       )
     : [];
-  const memeCast =
-    column.memes && frozen.castPool
+  // The pool the run froze; a 新+档案 column of a run that froze none (queued before it had one) selects from the run's cast view.
+  const source = frozen.castPool ?? (column.memes ? undefined : frozen.cast);
+  const selectedCast =
+    slimCast && source
       ? (() => {
-          const view = selectCastView(frozen.castPool.view, playerTexts);
-          return { ...structuredClone(frozen.castPool), digest: castDigest(JSON.stringify(view)), view };
+          const view = selectCastView(source.view, playerTexts);
+          return { ...structuredClone(source), digest: castDigest(JSON.stringify(view)), view };
         })()
       : undefined;
   const request: TextGenerationRequest = {
@@ -159,9 +163,9 @@ export function rehearsalRequest(
     now: frozen.baseAt + (turn - 1) * TURN_GAP_MS + 4_000,
     // The character's own meme settings never reach a prompt (the matched entries carry the level).
     character: structuredClone(withoutMemeUse(frozen.template)),
-    ...(column.memes
-      ? memeCast
-        ? { cast: memeCast }
+    ...(slimCast
+      ? selectedCast
+        ? { cast: selectedCast }
         : {}
       : frozen.cast
         ? { cast: structuredClone(frozen.cast) }

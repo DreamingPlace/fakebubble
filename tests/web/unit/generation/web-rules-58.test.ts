@@ -64,7 +64,7 @@ test('58 the writer asks for the plan in fixed markers, and the new rules are in
 
 test('58 every v8 file stays under 4,000 characters, the set of files is the same, 旧 (v7) is byte-identical', () => {
   const files = readdirSync(V8_DIR).sort();
-  assert.equal(files.length, 8);
+  assert.equal(files.length, 10);
   for (const file of files) {
     const length = [...readFileSync(new URL(file, V8_DIR), 'utf8')].length;
     assert.ok(length < 4000, `${file} is ${length} characters`);
