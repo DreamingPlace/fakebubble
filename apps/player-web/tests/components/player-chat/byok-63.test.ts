@@ -113,7 +113,9 @@ test('a key group shows its model, no text points and the voice price; 不可用
   assert.match(groups[0]!.textContent, /Q7Z9/);
   assert.match(groups[0]!.textContent, /grok-9/);
   assert.match(groups[0]!.textContent, new RegExp(byokCopy.free), 'the text is not charged');
-  assert.match(groups[0]!.textContent, /语音 \+2/, 'the voice keeps its normal price');
+  assert.match(groups[0]!.textContent, /语音 2 点\/条/, 'the voice is a price, like the text line beside it');
+  assert.ok(!groups[0]!.textContent.includes('语音 +'), 'a key row never reads like a bonus');
+  assert.match(doc.body.querySelector('.mp-card')!.textContent, /语音 \+2/, 'a platform model keeps 语音 +N');
   assert.ok(!groups[0]!.textContent.includes('••••••'), 'only the last four');
   assert.equal(groups[1]!.querySelectorAll('.byok-more').length, 0, '不可用: no model can be picked');
   assert.match(groups[1]!.textContent, new RegExp(byokCopy.bad));

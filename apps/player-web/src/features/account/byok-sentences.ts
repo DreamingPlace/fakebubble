@@ -42,7 +42,8 @@ export const byokCopy = {
   mine: (label: string) => `我的 Key · ${label}`,
   moreModels: '换其他模型',
   free: '文字 不扣点',
-  voice: (points: number) => `语音 +${points}`,
+  /** A voice reply on the player's own key costs points (the text does not), so it is a price, not a bonus like the platform's 语音 +N. */
+  voice: (points: number) => `语音 ${points} 点/条`,
   switched: (model: string) => `已换成 ${model}`,
   failed: '没能完成，稍后再试试',
 } as const;
