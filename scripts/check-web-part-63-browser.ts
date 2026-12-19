@@ -13,7 +13,8 @@ import { startConsoleFixture } from './console-fixture-24b6.ts';
  *   - changes the model (换模型), chats again: the next reply carries the new model;
  *   - a model that rejects the request shows 模型不可用 (the key stays 可用), the reply fails once and nothing is charged;
  *   - a key the provider refuses shows 不可用 with a plain reason, and the key is deleted at once (the table row is gone);
- *   - the provider pills of the key screen are readable in both themes (the page follows the system's colour scheme);
+ *   - every screen of the key sheet (providers, models, a saved key, a refused key) is readable in both themes (the page follows the
+ *     system's colour scheme), and by day its tiles keep their colours;
  *   - a plain guest has no BYOK entry at all.
  * The points, the voice and the budget rules are asserted by the unit and integration tests (web-byok-*).
  *
@@ -106,8 +107,9 @@ try {
   check((await page.locator('.byok-chip').count()) >= 3, 'the providers come from the registry');
   check((await page.locator('.byok-terms').count()) === 1, 'ONE terms line');
   await shot('key-empty');
-  // the provider pills in both themes: a pill's name keeps readable contrast against the pill, and by day the pill is still white
-  const pillContrast = async (theme: 'light' | 'dark') => {
+  // ---- night and day: what a screen of the key sheet shows stays readable in both themes, and by day its tiles keep their colours
+  /** For each selector: the element's own background, and the contrast of its text against what is really behind it. */
+  const measure = async (theme: 'light' | 'dark', selectors: string[]) => {
     await page.emulateMedia({ colorScheme: theme });
     await page.waitForSelector(`html[data-theme="${theme}"]`);
     // the theme change cross-fades for a moment; read the colours once it has settled
@@ -116,37 +118,69 @@ try {
         !document.documentElement.classList.contains('theme-fade') &&
         !document.getAnimations().some((a) => a instanceof CSSTransition),
     );
-    return page.locator('.byok-chip').evaluateAll((chips: Element[]) => {
-      const channels = (css: string) => (css.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
-      const luminance = (css: string) => {
-        const [r, g, b] = channels(css).map((v) => {
+    return page.evaluate((list: string[]) => {
+      const channels = (css: string) => (css.match(/[\d.]+/g) ?? []).map(Number);
+      const luminance = ([r, g, b]: number[]) => {
+        const [x, y, z] = [r!, g!, b!].map((v) => {
           const c = v / 255;
           return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
         });
-        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+        return 0.2126 * x! + 0.7152 * y! + 0.0722 * z!;
       };
-      return chips.map((chip) => {
-        const style = getComputedStyle(chip);
-        const [a, b] = [luminance(style.backgroundColor), luminance(style.color)].sort((x, y) => y - x);
-        return { background: style.backgroundColor, ratio: (a! + 0.05) / (b! + 0.05) };
+      /** The colour behind an element: translucent backgrounds are laid over the ones beneath, up to the first opaque one. */
+      const behind = (el: Element) => {
+        const layers: number[][] = [];
+        for (let n: Element | null = el; n; n = n.parentElement) {
+          const c = channels(getComputedStyle(n).backgroundColor);
+          const alpha = c[3] ?? 1;
+          if (alpha > 0) layers.push([c[0]!, c[1]!, c[2]!, alpha]);
+          if (alpha >= 0.99) break;
+        }
+        return layers.reduceRight(
+          (under, [r, g, b, a]) => [
+            r! * a! + under[0]! * (1 - a!),
+            g! * a! + under[1]! * (1 - a!),
+            b! * a! + under[2]! * (1 - a!),
+          ],
+          [255, 255, 255],
+        );
+      };
+      return list.flatMap((selector) => {
+        const found = [...document.querySelectorAll(selector)];
+        if (!found.length) return [{ selector, background: 'missing', ratio: 0 }];
+        return found.map((el) => {
+          const style = getComputedStyle(el);
+          const [hi, lo] = [luminance(behind(el)), luminance(channels(style.color))].sort((x, y) => y - x);
+          return { selector, background: style.backgroundColor, ratio: (hi! + 0.05) / (lo! + 0.05) };
+        });
       });
-    }) as Promise<{ background: string; ratio: number }[]>;
+    }, selectors) as Promise<{ selector: string; background: string; ratio: number }[]>;
   };
-  const darkPills = await pillContrast('dark');
-  check(
-    darkPills.length >= 3 && darkPills.every((p) => p.ratio >= 4.5),
-    `night: every provider pill is readable: ${JSON.stringify(darkPills)}`,
-  );
-  check(
-    darkPills.every((p) => p.background !== 'rgb(255, 255, 255)'),
-    'night: the pills are not day-white',
-  );
-  await shot('key-empty-night');
-  const lightPills = await pillContrast('light');
-  check(
-    lightPills.length >= 3 && lightPills.every((p) => p.ratio >= 4.5 && p.background === 'rgb(255, 255, 255)'),
-    `day: the pills stay white and readable: ${JSON.stringify(lightPills)}`,
-  );
+  /** Tiles are white by day, and by night anything but. */
+  const DAY: Record<string, string> = {
+    '.byok-chip': 'rgb(255, 255, 255)',
+    '.byok-row': 'rgb(255, 255, 255)',
+    '.byok-card': 'rgb(255, 255, 255)',
+    '.byok-card.is-bad': 'rgb(243, 239, 233)',
+  };
+  const bothThemes = async (screen: string, selectors: string[]) => {
+    const night = await measure('dark', selectors);
+    check(
+      night.every((m) => m.ratio >= 4.5),
+      `night, ${screen}: everything is readable: ${JSON.stringify(night.filter((m) => m.ratio < 4.5))}`,
+    );
+    check(
+      night.every((m) => !(m.selector in DAY) || m.background !== DAY[m.selector]),
+      `night, ${screen}: the tiles are not day-coloured`,
+    );
+    await shot(`${screen}-night`);
+    const day = await measure('light', selectors);
+    check(
+      day.every((m) => m.ratio >= 4.5 && (!(m.selector in DAY) || m.background === DAY[m.selector])),
+      `day, ${screen}: readable, and the tiles keep their colours: ${JSON.stringify(day.filter((m) => m.ratio < 4.5 || (m.selector in DAY && m.background !== DAY[m.selector])))}`,
+    );
+  };
+  await bothThemes('key-empty', ['.byok-chip']);
   // a refused key: nothing is saved
   await page.locator('.byok-chip[data-provider="xai"]').click();
   await page.locator('.byok-input').fill(BAD);
@@ -167,6 +201,7 @@ try {
   check(!listed.includes('grok-embed-1'), 'a non-chat model is not offered');
   check((await page.locator('.byok-saved').textContent())?.includes(GOOD.slice(-4)), 'saved, with the last four');
   await shot('key-models');
+  await bothThemes('key-models', ['.byok-row', '.byok-row-id', '.byok-saved', '.byok-count']);
   await page.locator('.byok-row', { hasText: 'grok-9' }).click();
   await page.locator('.byok-row.is-picked', { hasText: 'grok-9' }).waitFor({ timeout: 5000 });
   await page.getByRole('button', { name: '完成' }).click();
@@ -182,6 +217,7 @@ try {
     'no list of models is stored',
   );
   await shot('key-saved');
+  await bothThemes('key-saved', ['.byok-card', '.byok-model-row', '.byok-last4', '.byok-state.is-ok']);
   // ---- the key is nowhere in the page
   const everywhere = await page.evaluate(() => [
     document.documentElement.outerHTML,
@@ -303,6 +339,7 @@ try {
   await page.locator('.byok-state.is-bad').waitFor();
   check((await page.locator('.byok-reason').textContent())?.includes('无效'), 'the reason is one plain sentence');
   await shot('key-bad');
+  await bothThemes('key-bad', ['.byok-card.is-bad', '.byok-reason', '.byok-remove', '.byok-state.is-bad']);
   // ---- delete: at once, the sealed value is gone
   await page.locator('.byok-remove').first().click();
   await page.getByRole('button', { name: '删除', exact: true }).click();
