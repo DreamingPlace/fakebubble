@@ -88,6 +88,8 @@ export type PreviewJob = {
   errorCode: string | null;
   input?: string;
   createdAt?: number;
+  /** Publish can accept this 预演 as proof (default model only). Absent (an older answer) reads as accepted. */
+  publishProof?: boolean;
   result: unknown;
 };
 /** Who saved a draft revision (the place in the 管理员与权限 order, the initial and the label; never an id). */
@@ -342,6 +344,7 @@ function preview(v: unknown): PreviewJob {
     errorCode: nullable(r.errorCode),
     ...(typeof r.input === 'string' ? { input: r.input } : {}),
     ...(typeof r.createdAt === 'number' ? { createdAt: r.createdAt } : {}),
+    ...(typeof r.publishProof === 'boolean' ? { publishProof: r.publishProof } : {}),
     result: r.result,
   };
 }

@@ -374,21 +374,29 @@ async function run(freeTier: boolean) {
       // 发布 with a slot that is not usable. The summary says so, the dropdown shows times (no ids), and 确认发布此版本
       // sends nothing: it names the slot.
       const draftNow = await (await f.post(`characters/${id}/detail`, {})).json();
-      // three finished 预演 of this draft, so the dropdown has a list to show
-      for (const relationship of ['new', 'friend', 'lover']) {
-        await f.post(
-          `characters/${id}/review-start`,
-          {
-            requestId: crypto.randomUUID(),
-            draftRevision: draftNow.draft.revision,
-            profileHash: draftNow.draft.contentHash,
-            relationship,
-            message: '你好',
-          },
-          false,
-        );
+      // three finished 预演 of this draft, so the dropdown has a list to show; then a newer one on another model, which publish
+      // cannot take as proof and the list must not offer
+      const started = async (character: string, draft: typeof draftNow, extra: Record<string, unknown>) => {
+        const answer = await (
+          await f.post(
+            `characters/${character}/review-start`,
+            {
+              requestId: crypto.randomUUID(),
+              draftRevision: draft.draft.revision,
+              profileHash: draft.draft.contentHash,
+              relationship: 'new',
+              message: '你好',
+              ...extra,
+            },
+            false,
+          )
+        ).json();
         await wait(1800);
-      }
+        return answer.previewId as string;
+      };
+      const proofs: string[] = [];
+      for (const relationship of ['new', 'friend', 'lover']) proofs.push(await started(id, draftNow, { relationship }));
+      const other = await started(id, draftNow, { model: 'gemini' });
       await wait(1500);
       await open(`characters/${id}`);
       await tab('发布');
@@ -403,6 +411,22 @@ async function run(freeTier: boolean) {
         `${at}: a 预演 option is not 「时间 · 结果」 (${previewOptions.join('|')})`,
       );
       check(!/[0-9a-f]{8}-[0-9a-f]{4}-/.test(options.join(' ')), `${at}: the 预演 dropdown shows an id`);
+      check(
+        previewOptions.length === proofs.length,
+        `${at}: the 预演 dropdown lists ${previewOptions.length} previews, not the ${proofs.length} that publish accepts`,
+      );
+      const choices = await page
+        .locator('#admin-characters select')
+        .first()
+        .evaluate((el: HTMLSelectElement) => ({
+          values: [...el.options].map((o) => o.value),
+          picked: el.value,
+        }));
+      check(!choices.values.includes(other), `${at}: a 预演 on another model is in the 发布 list`);
+      check(
+        choices.picked === proofs[proofs.length - 1],
+        `${at}: the newest 预演 on the default model is not the one preselected`,
+      );
       const warn = page.locator('.vc-used-row[data-state="stale"], .vc-used-row[data-state="unapproved"]');
       check((await warn.count()) === 1, `${at}: the slot that is not usable is not marked`);
       check(
@@ -446,6 +470,29 @@ async function run(freeTier: boolean) {
         /欢迎 2 (还没批准|的选用版本已失效，请重录或另选)/.test(await page.locator('body').innerText()),
         `${at}: the refusal does not name 欢迎 2`,
       );
+      if (!freeTier) {
+        // a draft whose only finished 预演 ran on another model: nothing to choose, and the line beside the button says why
+        const lone = `${id}-g`;
+        await makeCharacter(lone, `fish-takes-${width}-g`);
+        const loneNow = await (await f.post(`characters/${lone}/detail`, {})).json();
+        await started(lone, loneNow, { model: 'gemini' });
+        await open(`characters/${lone}`);
+        await tab('发布');
+        await wait(1500);
+        const reason = page.locator('.wb-reason').first();
+        check(
+          (await reason.innerText()) === '只有默认模型（DeepSeek）的预演能作为发布证明。',
+          `${at}: a draft with only a non-default 预演 does not say that only the default model proves it (${await reason.innerText()})`,
+        );
+        check(
+          await page.locator('button:text-is("确认发布此版本")').first().isDisabled(),
+          `${at}: 确认发布此版本 is on with only a non-default 预演`,
+        );
+        check(
+          !(await page.locator('#admin-characters select').first().isVisible()),
+          `${at}: the 发布 list is shown with no preview publish accepts`,
+        );
+      }
     }
   } catch (error) {
     failure = error;

@@ -1455,9 +1455,11 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     }
     const publishNote =
       '发布会将已存资料和批准成品提供给玩家。不会自动生成审核或声音；在途玩家任务／未知调用不被取消或重发。';
+    const succeeded = () => jobsOf(target).filter((p) => p.status === 'succeeded' && sameDraft(p, snapshot));
+    // Only a 预演 that publish accepts as proof is offered (a test on another model is for reading).
     const previews = () =>
-      jobsOf(target)
-        .filter((p) => p.status === 'succeeded' && sameDraft(p, snapshot))
+      succeeded()
+        .filter((p) => p.publishProof !== false)
         .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
     if (!saved && !pending.has(key)) {
       section.append(el('p', '当前没有未发布草稿。'));
@@ -1503,7 +1505,9 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       noProof.textContent = colourOnly
         ? '只改了主色，不需要预演，可以直接发布。'
         : !previews().length && !pending.has(key)
-          ? '尚无匹配当前草稿的成功预演，不能发布。'
+          ? succeeded().length
+            ? '只有默认模型（DeepSeek）的预演能作为发布证明。'
+            : '尚无匹配当前草稿的成功预演，不能发布。'
           : '';
     };
     fillPreviews();
