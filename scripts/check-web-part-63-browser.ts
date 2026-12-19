@@ -13,6 +13,7 @@ import { startConsoleFixture } from './console-fixture-24b6.ts';
  *   - changes the model (换模型), chats again: the next reply carries the new model;
  *   - a model that rejects the request shows 模型不可用 (the key stays 可用), the reply fails once and nothing is charged;
  *   - a key the provider refuses shows 不可用 with a plain reason, and the key is deleted at once (the table row is gone);
+ *   - the provider pills of the key screen are readable in both themes (the page follows the system's colour scheme);
  *   - a plain guest has no BYOK entry at all.
  * The points, the voice and the budget rules are asserted by the unit and integration tests (web-byok-*).
  *
@@ -105,6 +106,47 @@ try {
   check((await page.locator('.byok-chip').count()) >= 3, 'the providers come from the registry');
   check((await page.locator('.byok-terms').count()) === 1, 'ONE terms line');
   await shot('key-empty');
+  // the provider pills in both themes: a pill's name keeps readable contrast against the pill, and by day the pill is still white
+  const pillContrast = async (theme: 'light' | 'dark') => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.waitForSelector(`html[data-theme="${theme}"]`);
+    // the theme change cross-fades for a moment; read the colours once it has settled
+    await page.waitForFunction(
+      () =>
+        !document.documentElement.classList.contains('theme-fade') &&
+        !document.getAnimations().some((a) => a instanceof CSSTransition),
+    );
+    return page.locator('.byok-chip').evaluateAll((chips: Element[]) => {
+      const channels = (css: string) => (css.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const luminance = (css: string) => {
+        const [r, g, b] = channels(css).map((v) => {
+          const c = v / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      return chips.map((chip) => {
+        const style = getComputedStyle(chip);
+        const [a, b] = [luminance(style.backgroundColor), luminance(style.color)].sort((x, y) => y - x);
+        return { background: style.backgroundColor, ratio: (a! + 0.05) / (b! + 0.05) };
+      });
+    }) as Promise<{ background: string; ratio: number }[]>;
+  };
+  const darkPills = await pillContrast('dark');
+  check(
+    darkPills.length >= 3 && darkPills.every((p) => p.ratio >= 4.5),
+    `night: every provider pill is readable: ${JSON.stringify(darkPills)}`,
+  );
+  check(
+    darkPills.every((p) => p.background !== 'rgb(255, 255, 255)'),
+    'night: the pills are not day-white',
+  );
+  await shot('key-empty-night');
+  const lightPills = await pillContrast('light');
+  check(
+    lightPills.length >= 3 && lightPills.every((p) => p.ratio >= 4.5 && p.background === 'rgb(255, 255, 255)'),
+    `day: the pills stay white and readable: ${JSON.stringify(lightPills)}`,
+  );
   // a refused key: nothing is saved
   await page.locator('.byok-chip[data-provider="xai"]').click();
   await page.locator('.byok-input').fill(BAD);

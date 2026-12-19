@@ -28,11 +28,12 @@ export interface ProviderRegistryEntry {
 }
 
 /**
- * Not chat: embeddings, image, video, speech (tts / transcription / audio), moderation, realtime / live, rerankers and guards.
+ * Not chat: embeddings, image (including Gemini's "nano banana" names, which carry no "image"), video, music, speech (tts /
+ * transcription / audio / voice), moderation, realtime / live, computer use, rerankers and guards.
  * Applied to every provider on top of its own rules.
  */
 export const NOT_CHAT_COMMON =
-  /embed|imagen|image|imagine|dall-?e|veo|video|sora|tts|speech|audio|whisper|transcri|diariz|moderat|rerank|guard|aqa|(^|[-_.:/])(live|realtime)($|[-_.:/])/i;
+  /embed|imagen|image|imagine|nano-?banana|dall-?e|veo|video|sora|genie|lyria|tts|speech|audio|voice|whisper|transcri|diariz|moderat|rerank|guard|aqa|computer-use|(^|[-_.:/])(live|realtime)($|[-_.:/])/i;
 
 const entry = (e: Omit<ProviderRegistryEntry, 'byok' | 'wire'>): ProviderRegistryEntry =>
   Object.freeze({
@@ -59,7 +60,9 @@ export const PROVIDER_REGISTRY: Readonly<Record<string, ProviderRegistryEntry>> 
       auth: 'x-goog-api-key',
       shape: 'gemini',
     },
-    filter: { include: /^gemini-/i },
+    // Image and video models answer generateContent too, so the method list cannot tell them apart; gemini-omni-* is video and
+    // gemini-decision-* answers with a score, not text.
+    filter: { include: /^gemini-/i, exclude: /omni|decision/i },
   }),
   xai: entry({
     id: 'xai',
@@ -80,10 +83,10 @@ export const PROVIDER_REGISTRY: Readonly<Record<string, ProviderRegistryEntry>> 
     label: 'GPT',
     mark: 'GP',
     list: { url: 'https://api.openai.com/v1/models', auth: 'bearer', shape: 'data' },
-    // Chat families only (gpt-*, chatgpt-*, the o-series); completion-era, code-agent, search and computer-use models are not.
+    // Chat families only (gpt-*, chatgpt-*, the o-series); completion-era, code-agent and search models are not.
     filter: {
       include: /^(gpt-|chatgpt-|o[0-9])/i,
-      exclude: /instruct|davinci|babbage|codex|computer-use|deep-research|search|oss/i,
+      exclude: /instruct|davinci|babbage|codex|deep-research|search|oss/i,
     },
   }),
 });
