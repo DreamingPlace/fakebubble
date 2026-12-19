@@ -42,6 +42,7 @@ export interface WebPreviewJob extends PreviewActor {
   retry_at: number;
   result_json: string | null;
   error_code: string | null;
+  evidence_kind: string;
   created_at: number;
 }
 export function readWebPreview(store: BusinessStore, id: string) {
@@ -119,6 +120,8 @@ export function webPreviewDTO(row: WebPreviewJob) {
     errorCode: row.error_code,
     input: previewInput(row.request_json),
     createdAt: row.created_at,
+    // Whether publish can accept this 预演 as proof (it takes only DeepSeek evidence); the 发布 list offers just these.
+    publishProof: row.evidence_kind === 'deepseek',
     result: row.result_json ? JSON.parse(row.result_json) : null,
   };
 }

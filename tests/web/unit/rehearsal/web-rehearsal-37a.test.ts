@@ -692,6 +692,23 @@ test('a 单次预演 on another draft model: the model reaches the run, is reser
   assert.throws(() => f.single({ requestId: 'single-0002', model: 'xai' }), /IDEMPOTENCY_CONFLICT/);
 });
 
+test('the preview read says which 预演 publish can take as proof: the default model yes, another model no', async (t) => {
+  const f = fixture(t);
+  const plain = f.single();
+  const chosen = f.single({ model: 'gemini' });
+  // the answer to the queue request already carries it
+  assert.equal(plain.publishProof, true);
+  assert.equal(chosen.publishProof, false);
+  await drain(f);
+  // and so does the read the 发布 list is built from, finished or not
+  const read = f.chars.detail(f.auth, CHARACTER).previews;
+  const proofOf = (id: string) => read.find((p) => p.previewId === id)?.publishProof;
+  assert.equal(proofOf(plain.previewId), true);
+  assert.equal(proofOf(chosen.previewId), false);
+  // it is the same fact the publish gate reads
+  for (const job of read) assert.equal(job.publishProof, previewOf(f, job.previewId).evidence_kind === 'deepseek');
+});
+
 test('a 单次预演 refuses a model that is not a choice before anything is queued', (t) => {
   const f = fixture(t);
   const count = () => f.store.get<{ n: number }>('SELECT count(*) n FROM admin_previews')!.n;
