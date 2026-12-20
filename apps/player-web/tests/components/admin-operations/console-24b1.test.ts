@@ -508,7 +508,7 @@ test('24b-1 邀请与额度: when the detail does not carry the plain codes yet,
 });
 
 test('24b-1 邀请与额度: fixed column widths and one size of button on a batch row', () => {
-  const css = readMainCss();
+  const css = readMainCss().css;
   assert.match(css, /\.tiers-table \{[^}]*table-layout: fixed;/);
   assert.match(css, /\.tiers-codes-table \{[^}]*table-layout: fixed;/);
   const row = /\.tiers-actions button \{([^}]*)\}/.exec(css)![1]!;

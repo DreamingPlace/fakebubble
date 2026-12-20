@@ -31,7 +31,7 @@ import { sharedCardData, sharedCopy, type PublicShareAnswer } from '../../../src
 import { syntheticProviderBootstrap } from '../../../../../packages/contracts/web-provider.ts';
 import { FakeElement, installFakeDom } from '../fake-dom.ts';
 
-const css = readMainCss();
+const css = readMainCss().css;
 const part = css.slice(css.indexOf('/* ====', css.indexOf('Part 25b: player UI round 2') - 200));
 const bare = part.replace(/\/\*[\s\S]*?\*\//g, '');
 const rule = (selector: string) => {

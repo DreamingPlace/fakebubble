@@ -4,7 +4,7 @@ import { readMainCss } from '../../../../../scripts/player-css.ts';
 import { mountChatMenu } from '../../../src/features/cocreation/chat-menu.ts';
 import { installFakeDom } from '../fake-dom.ts';
 
-const css = readMainCss();
+const css = readMainCss().css;
 
 test('a host that is a stacking context is lifted while its menu is open and released when it closes', (t) => {
   const doc = installFakeDom(t);

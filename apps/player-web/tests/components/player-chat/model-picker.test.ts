@@ -632,7 +632,7 @@ test('消费记录 rows carry one literal class per kind, and the credit kinds a
   items.forEach((item, index) => {
     assert.equal(rows[index]!.className, `bl-row is-${item.kind}`);
   });
-  const source = readMainCss();
+  const source = readMainCss().css;
   for (const kind of credits)
     assert.ok(source.includes(`.bl-row.is-${kind}::before`), `${kind}: the stylesheet has a rule for this class`);
 });

@@ -214,7 +214,7 @@ test('the player build: player pages load the player stylesheet only; the consol
     assert.ok(adminHref && adminHref !== sheets[0], 'the console stylesheet is only named in a <meta>, never linked');
     const player = readFileSync(join(output, sheets[0]!.slice(1)), 'utf8');
     const whole = readFileSync(join(output, adminHref!.slice(1)), 'utf8');
-    const source = readMainCss();
+    const source = readMainCss().css;
     assert.equal(
       whole,
       transformSync(source, { loader: 'css', minifyWhitespace: true, target: ['safari16', 'chrome110'] }).code,

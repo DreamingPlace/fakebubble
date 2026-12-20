@@ -5,26 +5,34 @@ import { fileURLToPath } from 'node:url';
 export const mainCssPath = 'apps/player-web/src/styles/main.css';
 
 /** Replace each local import line, including its newline, with the exact source bytes. Blank lines separate sections. */
-export function readMainCss(root = fileURLToPath(new URL('..', import.meta.url))): string {
+export function readMainCss(root = fileURLToPath(new URL('..', import.meta.url))) {
   const entry = join(root, mainCssPath);
+  const files = new Set<string>();
   let bytes = 0;
   const read = (path: string) => {
     const stat = lstatSync(path);
     bytes += stat.size;
     if (!stat.isFile() || bytes > 2_000_000) throw new Error('PLAYER_ASSET_UNSAFE');
+    files.add(path);
     return readFileSync(path, 'utf8');
   };
-  const css = read(entry).replace(
-    /^@import "\.\/([a-z0-9-]+)\/([a-z0-9-]+\.css)";(?:\r?\n|$)/gm,
-    (_, area: string, name: string) => {
-      const dir = join(dirname(entry), area);
+  const source = read(entry);
+  if (!/@import\b/i.test(source)) return { css: source, files };
+  const css = source.replace(/^.+(?:\r?\n|$)/gm, (line) => {
+    const match = /^@import\s+(["'])(?:\.\/)?((?:[\w-]+\/)*[\w-]+\.css)\1;$/.exec(line.trim());
+    if (!match) throw new Error('PLAYER_ASSET_UNSAFE');
+    const parts = match[2]!.split('/');
+    const name = parts.pop()!;
+    let dir = dirname(entry);
+    for (const part of parts) {
+      dir = join(dir, part);
       if (!lstatSync(dir).isDirectory()) throw new Error('PLAYER_ASSET_UNSAFE');
-      return read(join(dir, name));
-    },
-  );
+    }
+    return read(join(dir, name));
+  });
   // Only the entry can import files. Never leave a nested or unsupported import for the browser to fetch.
   if (/@import\b/i.test(css)) throw new Error('PLAYER_ASSET_UNSAFE');
-  return css;
+  return { css, files };
 }
 
 /**

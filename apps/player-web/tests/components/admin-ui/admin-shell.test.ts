@@ -135,7 +135,7 @@ test('environment label names a test machine and otherwise the host', () => {
 });
 
 test('below 1024 px only the notice shows; the admin has no mobile breakpoints', () => {
-  const css = readMainCss();
+  const css = readMainCss().css;
   assert.match(
     css,
     /@media \(max-width: 1023px\) \{\s*\.admin-shell > :not\(\.admin-narrow-notice\) \{\s*display: none !important;/,

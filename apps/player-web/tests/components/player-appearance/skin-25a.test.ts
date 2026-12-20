@@ -20,7 +20,7 @@ import { syntheticProviderBootstrap } from '../../../../../packages/contracts/we
 import { PLAYER_MODELS, type ModelChoiceInfo } from '../../../../../packages/contracts/player-models.ts';
 import { FakeElement, flush, installFakeDom } from '../fake-dom.ts';
 
-const css = readMainCss();
+const css = readMainCss().css;
 const skin = css.slice(css.indexOf('/* Part 25a: the Burbur skin'));
 const bare = skin.replace(/\/\*[\s\S]*?\*\//g, '');
 /** Splits a selector list at its top-level commas (not the ones inside :is(...)). */

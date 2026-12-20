@@ -182,7 +182,7 @@ export function buildWebPlayer({ root, output }: PlayerBuildOptions) {
     const splitStyles = existsSync(stylesheet);
     if (splitStyles) {
       assertSourcePath(root, stylesheet);
-      const whole = readMainCss(root);
+      const { css: whole } = readMainCss(root);
       const kept = playerCss(whole, playerSources(join(source, 'src')).join('\n'));
       const target = ['safari16', 'chrome110'];
       const player = transformSync(kept, { loader: 'css', minify: true, target }).code;

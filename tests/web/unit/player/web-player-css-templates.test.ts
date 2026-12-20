@@ -11,7 +11,7 @@ import { playerCss, readMainCss } from '../../../../scripts/player-css.ts';
 
 const root = process.cwd();
 const source = join(root, 'apps/player-web');
-const whole = readMainCss(root);
+const whole = readMainCss(root).css;
 
 /** The player side of the source: the same files the build hands to the carve. */
 function playerSources(dir: string): string[] {

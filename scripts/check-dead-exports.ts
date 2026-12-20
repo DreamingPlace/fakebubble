@@ -795,7 +795,7 @@ export function staleScriptAllowEntries(allow: ScriptAllow[]): string[] {
 
 /** Report only. `maybeDynamic` starts with a prefix the source completes. */
 export function findUnusedCssClasses(): { unused: string[]; maybeDynamic: string[] } {
-  const css = readMainCss(root).replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = readMainCss(root).css.replace(/\/\*[\s\S]*?\*\//g, '');
   // Selector text is what comes before a `{` (back to the previous `{`, `}` or `;`); declarations never hold a class selector.
   const classes = new Set<string>();
   for (const m of css.matchAll(/(?:^|[{};])([^{};]*)\{/g)) {

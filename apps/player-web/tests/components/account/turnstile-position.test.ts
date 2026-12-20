@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readMainCss } from '../../../../../scripts/player-css.ts';
 
-const css = readMainCss();
+const css = readMainCss().css;
 const rule = (selector: string) =>
   css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.>*]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? '';
 

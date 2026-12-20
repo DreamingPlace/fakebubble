@@ -10,7 +10,7 @@ import { pageHead } from '../../../src/features/admin/ui/page-head.ts';
 import type { CharacterDetail, CharacterProfile } from '../../../src/services/character-admin-api.ts';
 import { flush, installFakeDom, type FakeElement } from '../fake-dom.ts';
 
-const css = readMainCss();
+const css = readMainCss().css;
 /** Everything the console owns: from the first 24b-1 block to the player-only block. */
 const consoleCss = css.slice(
   css.indexOf('Part 24b-1: the administrator console'),

@@ -24,6 +24,6 @@ test('a guest’s invite dialog carries the sign-up line and the 注册 button (
 });
 
 test('the sign-up block cannot show through the hidden attribute: its display rule yields to [hidden]', () => {
-  const css = readMainCss();
+  const css = readMainCss().css;
   assert.match(css, /\.invite-signup\[hidden\]\s*\{\s*display:\s*none;?\s*\}/);
 });
