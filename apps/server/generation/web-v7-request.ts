@@ -32,7 +32,7 @@ import { readInputSnapshot } from './web-input-snapshot.ts';
 import { recallsMemory } from '../admission/web-free-tier.ts';
 import { castDigest, castRequestContext, readPublication } from '../cast/cast-store.ts';
 import { compileFullView } from '../cast/cast-compile.ts';
-import { selectCastView } from '../cast/cast-select.ts';
+import { CAST_SELECT_TURNS, selectCastView } from '../cast/cast-select.ts';
 import { readMemeLibrary } from '../memes/web-meme-library.ts';
 import { matchMemes } from '../memes/meme-match.ts';
 import { MEME_TURNS, readMemeUse, withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
@@ -415,21 +415,25 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   // latest first, are read for dictionary terms and for the cast selection; both results are frozen in the request.
   const memes = choice === 'v8m';
   const profile = choice === 'v8p' || memes;
-  const playerTexts = memes
-    ? selected
-        .filter((row) => row?.author_kind === 'player')
-        .map((row) => row!.body)
-        .reverse()
-        .slice(0, MEME_TURNS)
-    : [];
+  // 自然度新版 (新+档案 and 新+档案+梗 only): read once here and frozen with the request; it selects the cast as 新+档案+梗 does.
+  const natural = profile && readNaturalWriter(store);
+  const playerTexts =
+    memes || natural
+      ? selected
+          .filter((row) => row?.author_kind === 'player')
+          .map((row) => row!.body)
+          .reverse()
+          .slice(0, Math.max(MEME_TURNS, CAST_SELECT_TURNS))
+      : [];
   // Part 37c-1b: the EFFECTIVE library (shipped + the owner's own entries, with his edits, switches and deletions), read live per reply.
   const effective = memes ? readMemeLibrary(store) : null;
   const memeHits = effective
     ? matchMemes(playerTexts, effective.off, readMemeUse(template), undefined, effective.library)
     : [];
-  // The cast the snapshot froze stays the cast of this reply (its publication version); 新+档案+梗 keeps only what this reply needs.
+  // The cast the snapshot froze stays the cast of this reply (its publication version); 新+档案+梗 and 自然度新版 keep only what this
+  // reply needs.
   const cast =
-    memes && snapshotCast
+    (memes || natural) && snapshotCast
       ? (() => {
           const published = readPublication(store, snapshotCast.version);
           ensure(
@@ -463,7 +467,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     ...(v8 ? { writer: 'v8' as const } : { relationship }),
     ...(profile ? { writerProfile: true as const } : {}),
     ...(memes ? { writerMemes: true as const, ...(memeHits.length ? { memeHits } : {}) } : {}),
-    ...(profile && readNaturalWriter(store) ? { naturalWriter: true as const } : {}),
+    ...(natural ? { naturalWriter: true as const } : {}),
     ...(v8 && voiceBinding && resolveVoiceModel(voiceBinding.model, siteVoiceModel(store)) === 'drama-3'
       ? { voiceDirections: true }
       : {}),

@@ -14,8 +14,8 @@ It is frozen with the request (`freezeWebV7Request`) for a v8 request only; a v7
 
 ## What the model reads
 
-- The writer's user JSON carries `todayContext` right after `localWeekday`.
-- The system message ends with `WRITER_TODAY_NOTE` (after `WRITER_BATCH_NOTE` when both apply), only when the request carries `todayContext`. It says that a fun day is optional colour: mention one only if the conversation naturally fits, never as an opener. Its sha256 is pinned in `tests/web/unit/generation/web-today-context.test.ts`. `prompts/v8/*` is not touched.
+- The writer's user JSON carries `todayContext` right after `localWeekday` (a 自然度新版 draft: see the next point).
+- The system message ends with `WRITER_TODAY_NOTE` (after `WRITER_BATCH_NOTE` when both apply), only when the request carries `todayContext`. A 自然度新版 draft keeps its system message the same on every day: there the words go in the user JSON as `todayNote`, right after `batchNote`, and `todayContext` comes after `recentAims` and before `characterTimeZone` (`naturalDraftMessages` in `writer-v8.ts`). It says that a fun day is optional colour: mention one only if the conversation naturally fits, never as an opener. Its sha256 is pinned in `tests/web/unit/generation/web-today-context.test.ts`. `prompts/v8/*` is not touched.
 - The guard (old and natural) gets `todayContext` in its input JSON because both messages are built from the same context; a correct mention is therefore not an invention. `natural-guard.md`, the guard reasons, the guard tool and `WRITER_NATURAL_GUARD_SHA256` are unchanged.
 
 ## What did not move

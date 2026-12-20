@@ -6,8 +6,10 @@ import { runWebTextJob } from '../../apps/server/generation/web-text-job.ts';
 import { listByokModels, listTestKeyModels, type ByokListWire } from '../../apps/server/generation/web-byok-probe.ts';
 import {
   WRITER_NATURAL_GUARD_SHA256,
+  WRITER_NATURAL_LAYOUT_SHA256,
   WRITER_V8_PROMPT_SHA256,
   naturalGuardHash,
+  naturalLayoutHash,
   writerPromptBytesHash,
 } from '../../apps/server/generation/writer-v8.ts';
 import { WRITER_PROFILE_SHA256, writerProfileHash } from '../../apps/server/generation/writer-profile.ts';
@@ -149,9 +151,11 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
         ensure(writerProfileHash() === WRITER_PROFILE_SHA256, 'WEB_WRITER_PIN_MISMATCH');
       // a 新+档案+梗 request also needs the meme words and the selection rules to hash to their own pin.
       if (request.writerMemes === true) ensure(writerMemesHash() === WRITER_MEMES_SHA256, 'WEB_WRITER_PIN_MISMATCH');
-      // a 自然度新版 request also needs the lighter guard's words, reasons and tool to hash to their own pin.
-      if (request.naturalWriter === true)
+      // a 自然度新版 request also needs the lighter guard's words, reasons and tool, and the draft's layout, to hash to their own pins.
+      if (request.naturalWriter === true) {
         ensure(naturalGuardHash() === WRITER_NATURAL_GUARD_SHA256, 'WEB_WRITER_PIN_MISMATCH');
+        ensure(naturalLayoutHash() === WRITER_NATURAL_LAYOUT_SHA256, 'WEB_WRITER_PIN_MISMATCH');
+      }
       ensure(text.policyHashFor(request) === policyHash, 'WEB_PROVIDER_WIRE_MISMATCH');
       const remote: ProviderMeter = {
         reserve: (specs) =>
