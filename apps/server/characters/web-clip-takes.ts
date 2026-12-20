@@ -20,11 +20,10 @@ import { webWelcomeLinesInstalled } from './web-welcome-schema.ts';
 import { adminSpeechGenerated, adminSpeechTakeIssues } from './web-admin-speech-schema.ts';
 
 /**
- * Part 30 section 1: SLOTS and TAKES. A slot is one welcome line (by line id) or the footer (only while required), identified by
- * its text and the voice. A slot holds takes (generated, generated from feedback, uploaded); the person marks ONE as 选用 and
- * approves per slot. A take is usable for a slot while its text is the slot's text and its voice is the character's voice: a
- * changed line makes ONLY that slot need a new take, a changed voice makes every slot need one. Nothing here writes a 素材版本
- * until a publication asks for one (`bundle`), and nothing published ever changes.
+ * Use one slot per welcome line ID and one for the footer when required. A slot can hold generated,
+ * feedback-generated or uploaded takes; select and approve one. Text and voice must still match before reuse:
+ * a text edit stales only that slot's takes, but a voice change affects all slots. Build a 素材版本 only when
+ * publication needs it (`bundle`), without changing any published bundle.
  */
 type Actor = { memberId: string; sessionId: string };
 type Store = BusinessStore & ProviderAudioStore;

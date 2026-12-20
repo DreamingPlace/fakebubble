@@ -25,11 +25,9 @@ export const TOKEN_LIST_PRICES: Readonly<Record<string, TokenListPrice>> = Objec
   'gemini:gemini-3.8-flash': { input: 1.5, cachedInput: 0.15, output: 7.5 },
   'xai:grok-4.7': { input: 2, cachedInput: 0.5, output: 6 },
   /**
-   * Part 64 (BYOK, informational): the model ids of Claude and GPT are Worker vars, so a new version needs no code change and the
-   * price is per PROVIDER (`anthropic:*`, `openai:*`), set at the dearer end of the provider's current text lineup so a usage report
-   * never understates. A model listed exactly (`anthropic:<id>`) wins over it. These are NOT budget bounds: a BYOK call reserves
-   * nothing from the owner's budget (the player's own key pays). Rates to be checked against the providers' price pages at deploy
-   * (docs/status/part-64.md).
+   * Claude and GPT model IDs are Worker variables. An exact model price wins; otherwise the provider-wide rate
+   * gives the usage report a conservative estimate when a new model ID has no entry. These rates are informational:
+   * BYOK text is paid on the player's key and does not reserve against the owner's budget.
    */
   'anthropic:*': { input: 5, cachedInput: 0.5, output: 25 },
   'openai:*': { input: 2.5, cachedInput: 0.25, output: 15 },

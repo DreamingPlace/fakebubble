@@ -83,8 +83,8 @@ const draftDTO = (row: DraftRow) => ({
 });
 
 /**
- * Part 24k-2: the lines of a saved profile. `welcomes` (1-8 weighted lines, summing to 100) is the format; the old single
- * `welcome {text, version}` is still accepted as input and becomes one line of weight 100. A refusal names the line.
+ * Normalize the single `welcome {text, version}` input to weight 100 so the same checks apply to all profiles.
+ * The `welcomes` format has 1–8 lines totaling 100; a refusal identifies the affected line.
  */
 function welcomeLines(display: Record<string, unknown>) {
   ensure(display.welcomes !== undefined || display.welcome !== undefined, 'INVALID_ADMIN_REQUEST');
@@ -102,7 +102,7 @@ function welcomeLines(display: Record<string, unknown>) {
   return (display.welcomes as { id: string; text: string; weight: number; context?: string }[]).map((line) => {
     record(line);
     keys(line, ['id', 'text', 'weight', 'context']);
-    // Part 37a-2: the 情境 note is optional; an empty or blank one is no note (the key is absent, so the profile hashes as before).
+    // Omit blank context so a profile without a note keeps the same serialized form and hash.
     const context = typeof line.context === 'string' ? line.context.trim() : undefined;
     return { id: line.id, text: line.text, weight: line.weight, ...(context ? { context } : {}) };
   });
@@ -137,7 +137,7 @@ function profile(value: unknown): WebCharacterProfile {
     },
   };
 }
-/** Part 31: `{id}` where id is the sha256 of an uploaded picture. Whether the picture exists is checked by save(). */
+/** Validate the shape here; save() checks that the content-addressed picture belongs to this character. */
 function avatarRef(value: unknown) {
   record(value);
   keys(value, ['id']);
@@ -170,7 +170,7 @@ export class WebCharacterAdmin {
     this.deletion = deletion;
   }
   private materials: WebCharacterMaterials | null = null;
-  /** Part 30: the slot/take layer on top of the materials (the 素材版本 is now only the bundle a publication stands on). */
+  /** Slots and takes handle per-clip choices; a publication refers to their sealed material bundle. */
   private takes: WebClipTakes | null = null;
   enableMaterials(materials: WebCharacterMaterials) {
     this.materials = materials;
@@ -178,15 +178,15 @@ export class WebCharacterAdmin {
     this.takes = new WebClipTakes(this.store as never, this.clock, materials);
     if (this.direction) this.takes.enableDirection(this.direction);
   }
-  /** Part 30: 按反馈重录 (the text model that places direction markup). Off until the runtime that can call it enables it. */
+  /** Direction markup for feedback takes is optional because not every runtime can call the text model. */
   private direction: WebClipDirection | null = null;
   enableDirection(direction: WebClipDirection) {
     this.direction = direction;
     this.takes?.enableDirection(direction);
   }
-  /** Part 24k-1: the admin speech path (生成 on a 成品 slot, 预演 试听). Off until the runtime that can call Fish enables it. */
+  /** Generating clips and listening to previews require a runtime with Fish speech configured. */
   private speech: WebAdminSpeech | null = null;
-  /** The admin speech path when it is on (Part 42: 广播 generates a voice through it). */
+  /** Broadcasts use the same speech path so they share its authorization to spend and its billing. */
   get speechPath() {
     return this.speech;
   }
@@ -194,7 +194,7 @@ export class WebCharacterAdmin {
     this.speech = speech;
     this.materials?.enableSpeech(speech);
   }
-  /** Part 24j: 导入角色资料 and the 角色代码. Off (no tables, nothing offered) until enabled. */
+  /** Keep profile import unavailable until the runtime installs its store and can resolve character codes. */
   private profileImport: WebProfileImport | null = null;
   enableProfileImport() {
     this.profileImport = new WebProfileImport(this.store, this.clock, {
@@ -284,7 +284,7 @@ export class WebCharacterAdmin {
     this.previews = previews;
     // 多轮预演 lives next to 预演 as well: same permission, same queue.
     this.rehearsal = new WebRehearsal(this.store, this.clock);
-    // Part 26b: the reviewer comparison lives next to 预演: same permission, same queue.
+    // Model comparisons use the preview permission and queue rather than the live reply path.
     this.compare = new WebReviewCompare(this.store, this.clock);
   }
   constructor(store: BusinessStore, clock: Clock, admin: WebAccountAdmin) {
@@ -388,8 +388,7 @@ export class WebCharacterAdmin {
       characters: ordered.map(({ id, group }) => {
         const current = live.find((row) => row.characterId === id) ?? offline.find((row) => row.characterId === id),
           draft = this.draft(id);
-        // Part 24b-6, round 4 (read-only): the main colour the console paints this character with: the draft's when a draft exists,
-        // else the published one, else null. Both are validated #RRGGBB on save, and anything else reads as null here.
+        // Let the console show the draft color without publishing it; reject malformed stored colors on read.
         const colour = (draft ? draftDTO(draft).profile.presentation.color : current?.presentation.color) ?? null;
         return {
           characterId: id,
@@ -397,14 +396,14 @@ export class WebCharacterAdmin {
           publishedVersion: current?.version ?? null,
           draftRevision: draft?.revision ?? null,
           color: typeof colour === 'string' && /^#[0-9A-F]{6}$/.test(colour) ? colour : null,
-          // Part 24l: server truth for the sidebar groups. online = on the home page.
+          // The server assigns sidebar groups so only the live group is treated as on the home page.
           group,
           online: group === 'live',
         };
       }),
     };
   }
-  /** Part 39: the console's order (首页顺序) of every character id, live first. Any administrator who may open the console. */
+  /** Any console administrator can read the shared character order used to put live characters first. */
   homeOrder(auth: Auth) {
     this.actor(auth);
     return { order: consoleCharacterOrder(this.store) };
@@ -454,11 +453,11 @@ export class WebCharacterAdmin {
       characterId: id,
       previews,
       previewAvailable: !!this.previews,
-      // Part 24k-1: whether 生成 / 试听 exist here, and whether the draft has a voice reference to speak with.
+      // Report runtime support separately from voice readiness so the console can tell why speech is unavailable.
       speech: {
         available: !!this.speech,
         hasVoice: !!voice,
-        /** Part 29 B: the ONE voice the character speaks with (its binding, or the one derived from the recorded Fish id). */
+        /** Return the effective voice whether it comes from a saved binding or the recorded Fish reference. */
         voice: voice
           ? {
               referenceId: voice.referenceId,
@@ -477,10 +476,10 @@ export class WebCharacterAdmin {
       published: current
         ? { version: current.version, profile: { template: current.template, presentation: current.presentation } }
         : null,
-      // Part 24l: on the home page now (a published character that is not is 已下线; its live version above stays).
+      // Keep home-page visibility separate from publication: an offline character can still have a published version.
       online: !!publishedWebCharacters(this.store).some((row) => row.characterId === id),
       draft: draft ? draftDTO(draft) : null,
-      // Part 31 (25e): the draft's picture (else the live one): what the admin sees beside the upload.
+      // Show the draft picture next to the upload, falling back to the published picture if there is no draft.
       avatar: {
         available: !!this.avatars,
         current: (() => {
@@ -488,7 +487,7 @@ export class WebCharacterAdmin {
           return named && this.avatars ? this.avatars.info(id, named) : null;
         })(),
       },
-      // Part 24j: the 角色代码, the avatar file name and Fish voice id recorded against it, and the open checklist.
+      // Keep the import metadata shape stable even when profile import is unavailable.
       profileMeta: this.profileImport
         ? this.profileImport.meta(id)
         : { available: false as const, code: null, avatarFile: null, voiceReferenceId: null, checklist: [] },
@@ -509,7 +508,7 @@ export class WebCharacterAdmin {
     return this.store.transaction(() => {
       this.require(auth, 'edit', id);
       ensure(!webCharacterDeleted(this.store, id), 'CHARACTER_DELETED');
-      // Part 31: a picture the profile names must be one this character has (uploaded through avatar-upload).
+      // Validate ownership of the uploaded picture before letting the draft refer to it.
       if (next.presentation.avatar) ensure(this.avatars?.exists(id, next.presentation.avatar.id), 'AVATAR_NOT_FOUND');
       const current = this.draft(id),
         live = this.live(id);
@@ -521,9 +520,8 @@ export class WebCharacterAdmin {
         (current.revision === input.expectedRevision || current.revision === Number(input.expectedRevision) + 1)
       )
         return draftDTO(current);
-      // Part 55: the revision and the published version the page was read at may both have moved on (an adoption wrote into the
-      // draft, a publish or a restore made a new live version). Then the page's edit is merged into what is stored now, field by
-      // field; only a field changed on both sides is refused, and it is named.
+      // Rebase stale edits field by field so unrelated adoptions, publishing and restores are not overwritten.
+      // Refuse and name only the fields changed on both sides.
       const state = current || live ? this.stateNow(id) : { profile: next, base: null as number | null };
       const base = state.base;
       const clean =
@@ -582,9 +580,8 @@ export class WebCharacterAdmin {
     return { template: found.template, presentation: found.presentation };
   }
   /**
-   * Part 55: what a character's draft is NOW, on top of the live version: the saved draft, rebased onto the live version when the
-   * draft was started on an older one (a publish or restore since); else the live version itself. `base` is the live version the
-   * next revision is written on. Throws DRAFT_FIELD_CONFLICT when the draft and the live version changed the same field.
+   * Rebase a saved draft onto the live version so the next revision uses the current publication as its base.
+   * With no saved draft, use the live profile. If both changed the same field, refuse with DRAFT_FIELD_CONFLICT.
    */
   private stateNow(id: string): { profile: WebCharacterProfile; base: number | null } {
     const current = this.draft(id),
@@ -606,9 +603,8 @@ export class WebCharacterAdmin {
     return { profile: merged, base };
   }
   /**
-   * Part 55: change a character's draft by a function of what it is NOW, in one transaction, with no revision from the caller: the
-   * co-creation adoption. Starts the draft from the live version when there is none; never publishes. The result is validated like
-   * any save (a refusal is a code the caller names). Returns the revision written.
+   * Adopt co-creation into the current draft inside one transaction, without relying on a caller's cached revision.
+   * Start from the live profile if there is no draft and validate as for a normal save. Return the new revision; never publish.
    */
   adoptIntoDraft(
     auth: Auth,
@@ -674,9 +670,8 @@ export class WebCharacterAdmin {
     return revision;
   }
   /**
-   * Part 24b-5: the first draft of a brand-new character, for the cast file import, inside the CALLER's transaction (so a failed
-   * import leaves no orphan draft). Same checks and rows as save() for an id with no draft and no live version; who may create is
-   * the caller's to decide (cast.edit and characters.create) and nothing else of an existing character is read or written.
+   * Create an initial draft in the caller's transaction so a failed cast import cannot leave an orphan draft.
+   * Use the same checks and rows as save() for a new character; the caller is responsible for the grants.
    */
   createDraftForCast(actor: { memberId: string; sessionId: string }, input: unknown, now: number) {
     const next = profile(input);
@@ -737,7 +732,7 @@ export class WebCharacterAdmin {
     ensure(row.character_id === id, 'NOT_FOUND');
     return webPreviewDTO(row);
   }
-  /** Part 13b: one batch = one run (idempotent by requestId). Same permission and queue as a single preview. */
+  /** One request ID identifies the whole batch so retrying it won't create extra runs on the preview queue. */
   startRun(auth: Auth, id: string, input: unknown) {
     const actor = this.require(auth, 'preview', id);
     ensure(this.previews, 'PREVIEW_UNAVAILABLE');
@@ -780,7 +775,7 @@ export class WebCharacterAdmin {
     );
     return actor;
   }
-  /** Part 26b 审核对比: reading needs any preview grant; starting and marking need preview on every character (or the owner). */
+  /** Comparison data is shared: any preview grant allows reads, but starting and marking require all characters or ownership. */
   compareEstimate(auth: Auth) {
     this.evalActor(auth, false);
     ensure(this.compare, 'PREVIEW_UNAVAILABLE');
@@ -834,8 +829,8 @@ export class WebCharacterAdmin {
     return result;
   }
   /**
-   * Part 35 多轮预演. The script library and the phrase lists are global like eval sets (reading needs any preview grant, writing needs
-   * preview on every character); a run belongs to one character and needs `preview` on it (reading it needs `read`).
+   * The rehearsal library and phrase lists are shared, so changing them needs preview access to every character.
+   * An individual run is scoped to one character: preview access to start it, read access to inspect it.
    */
   rehearsalLibrary(auth: Auth) {
     this.evalActor(auth, false);
@@ -886,7 +881,7 @@ export class WebCharacterAdmin {
     return this.require(auth, 'materials', id);
   }
   private avatars: WebAvatars | null = null;
-  /** Part 31 (25e): the picture upload. Off (nothing offered) until the runtime enables it. */
+  /** Do not offer picture uploads until the runtime supplies the avatar store. */
   enableAvatars(avatars: WebAvatars) {
     this.avatars = avatars;
   }
@@ -962,7 +957,7 @@ export class WebCharacterAdmin {
     ensure(this.materials, 'MATERIALS_UNAVAILABLE');
     return this.materials.audio(id, input, () => this.require(auth, 'read', id));
   }
-  /** Part 24k-1: 生成 a slot's 成品 through the admin speech path. Same permission as an upload; never approves. */
+  /** Generation uses the same materials grant as upload; neither action grants approval. */
   materialGenerate(auth: Auth, id: string, input: unknown) {
     this.require(auth, 'materials', id);
     ensure(this.materials, 'MATERIALS_UNAVAILABLE');
@@ -1042,7 +1037,7 @@ export class WebCharacterAdmin {
     keys(input, ['callId']);
     return this.speech.audio(id, input.callId);
   }
-  /** Part 30: slots and takes. Reads need 'read'; changing a take 'materials'; approving 'approve-materials'; the bundle 'publish'. */
+  /** Separate take reads, edits and approvals from publication so one grant cannot substitute for another. */
   async takeCall(auth: Auth, id: string, action: string, input: unknown) {
     const takes = this.takes;
     ensure(takes, 'MATERIALS_UNAVAILABLE');
@@ -1101,7 +1096,7 @@ export class WebCharacterAdmin {
     this.require(auth, 'read', id);
     return characterHistory(this.store, id);
   }
-  /** Part 24b-7: 草稿记录, the revisions of the current draft line with a mark per admin. Read-only; characters.read. */
+  /** Expose draft revisions and editor marks under characters.read; looking back does not restore anything. */
   draftHistory(auth: Auth, id: string) {
     this.require(auth, 'read', id);
     return draftHistory(this.store, id);

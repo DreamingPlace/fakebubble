@@ -85,7 +85,7 @@ export type FakeFish = (
   request: WebSpeechWire,
   signal: AbortSignal,
   authorize?: () => void | Promise<void>,
-  /** Part 54: the limit of this one provider call, enforced by the generation Worker. */
+  /** Pass the timeout to generation so the Worker performing the provider call enforces it. */
   options?: { callTimeoutMs: number },
 ) => Promise<{ audio: Uint8Array; receipt: unknown; usageUnits: number }>;
 type WebTextGenerator = Pick<
@@ -93,13 +93,13 @@ type WebTextGenerator = Pick<
   'textProtocol' | 'policyHash' | 'generateAcceptedStages' | 'generateAcceptedReviewFromKnownDraft'
 > & {
   /**
-   * Part 54: the cross-Worker generator (WebCloudTextGenerator) has ONE entry: a call with plain data that returns ONE result.
-   * An in-process generator (local transport, tests) has no such entry and keeps the metered callbacks, which cost nothing there.
+   * Use one data-only job and one result across the Worker boundary; the in-process transport can use metered
+   * callbacks without crossing that boundary.
    */
   runText?(job: WebTextJob, signal?: AbortSignal): Promise<WebTextRun>;
   /** False when the generation Worker has no `runText` yet: refused BEFORE anything is reserved. */
   supportsRunText?(): boolean;
-} & Partial<Pick<DeepSeekTextGenerator, 'writerPolicyHash' | 'writerProfilePolicyHash' | 'writerMemesPolicyHash'>>; // Part 37a: the v8 writer's policy hash. A generator without it (an older one) cannot run a v8 reply: it is refused before a send.
+} & Partial<Pick<DeepSeekTextGenerator, 'writerPolicyHash' | 'writerProfilePolicyHash' | 'writerMemesPolicyHash'>>; // Missing v8 policy hashes make the runner refuse the v8 request before sending it.
 
 /** Explicit live adapter. Constructing it does not send or read credentials. */
 export function fishTransport(audio: FishAudio): FakeFish {
@@ -138,7 +138,7 @@ export class WebProviderRunner {
   private readonly text: WebTextGenerator;
   private readonly fish: FakeFish;
   private readonly budget: WebAttemptBudget | undefined;
-  /** Part 63: opens a player's key for one call and keeps its voice cap. Absent in a harness without BYOK: a BYOK reply then fails closed. */
+  /** A BYOK reply needs this service for its one-call key access and voice cap; fail closed when it is absent. */
   private byok: WebByok | undefined;
   private readonly recovery: Promise<void>;
   private recovered: boolean;
@@ -197,7 +197,7 @@ export class WebProviderRunner {
   }
   private async runTextCallbacks(claim: WebStageClaim, signal: AbortSignal): Promise<DialogueCandidate | null> {
     await this.whenReady();
-    // Part 63: a BYOK reply runs only through the single-call path (runTextOnce), where the key is passed for that one call.
+    // Disallow BYOK here because only runTextOnce passes the player's key for a single call.
     ensure(!isByokOperation(this.store, claim.operationId), 'WEB_GENERATION_ROUTE_MISSING');
     ensure(claim.stage === 'text' && this.text.textProtocol === 'accepted-v7', 'WEB_PROVIDER_STAGE_INVALID');
     const { request, row, scope } = this.frozen(claim.operationId);
@@ -229,7 +229,7 @@ export class WebProviderRunner {
       return this.ledger.commitReviewed(claim, scope);
     }
     const knownDraft = draftState === 'known' ? this.ledger.readKnownTextStage(draftKey, scope) : null;
-    // Part 21b: absent (feature off, or an operation without a frozen choice) = DeepSeek only, exactly as before.
+    // Without a route, generation uses its default DeepSeek models.
     const route = textRouteFor(this.store, claim.operationId, this.clock.now(), (phase) =>
       this.ledger.abandonedProviders(claim.operationId, phase),
     );
@@ -376,9 +376,8 @@ export class WebProviderRunner {
         const key = { operationId: claim.operationId, phase, ordinal: -1 };
         if (this.ledger.attemptState(key, scope) === 'sent') this.ledger.markUnknown(key, scope);
       }
-      // Part 21d: every model of the chain failed definitely-not-billed (the last one before it was ever sent, e.g. no key
-      // or too large; a last model that was sent has already ended the operation). Nothing is in flight and nothing can
-      // succeed later, so end it now instead of at the deadline. UNKNOWN attempts block this inside the ledger.
+      // End the reply before the deadline when the chain is exhausted and nothing was billed.
+      // The ledger refuses to end it this way if an UNKNOWN attempt might still have been billed.
       if (route && error instanceof DomainError && isNotBilled(error.code)) {
         try {
           this.ledger.failChainExhausted(claim);
@@ -392,7 +391,7 @@ export class WebProviderRunner {
   }
 
   /**
-   * Part 54: the reply's text stages without any callback from generation.
+   * Keep reservations and settlement on the business side so generation can run without callbacks:
    *
    *   1. ONE transaction holds the money for EVERY stage of this call (draft and review): local holds, running-slot tickets.
    *   2. The shared budget is reserved for each stage, then ONE transaction marks them sent (the possible-send boundary).
@@ -401,7 +400,7 @@ export class WebProviderRunner {
    *      hold is never released; the reply ends now (failUnconfirmed), so the player's next message is served normally.
    *
    * A stage that proved "not billed" on a model that has a successor in its chain is settled at zero and the chain moves on
-   * as a NEW call with a NEW reservation (a second round), exactly as before; the normal reply makes one call.
+   * as a new call with a new reservation; the normal reply makes one call.
    */
   private async runTextOnce(claim: WebStageClaim, signal: AbortSignal): Promise<DialogueCandidate | null> {
     await this.whenReady();
@@ -523,7 +522,7 @@ export class WebProviderRunner {
             policyHash,
             wireRequestHash: pending(phase),
             voiceVersion: row.voice_version,
-            // Part 63: a BYOK attempt is recorded under the bookkeeping provider 'byok' (never a real provider's budget).
+            // Use the BYOK bookkeeping provider so player-key attempts do not consume a house provider budget.
             provider: byokOp ? 'byok' : limit.provider,
             model: byokOp ? 'byok' : limit.model,
             maxUnits: limit.inputTokens + limit.outputTokens,
@@ -772,8 +771,8 @@ export class WebProviderRunner {
       userSelected: voice.source === 'user_selected',
       deliveryStyle,
       ...(bubble.soundCue === undefined ? {} : { soundCue: bubble.soundCue }),
-      // Part 37a (v8): inline directions go to Fish only on Drama 3 (an s2 model would read the brackets aloud); the stored,
-      // shown and checked text is the stripped one either way.
+      // Only Drama 3 gets inline directions because an s2 model would read the brackets aloud.
+      // Keep stored, displayed and checked text free of the markup regardless of the speech model.
       ...(model === 'drama-3' && typeof stored.bubbleMarkup?.[key.ordinal] === 'string'
         ? { markup: dropLoudDirections(stored.bubbleMarkup[key.ordinal]!) }
         : {}),

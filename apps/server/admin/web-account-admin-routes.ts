@@ -49,7 +49,7 @@ export async function routeWebAccountAdmin(
     const { cookie, ...session } = result;
     return { status: 200, body: session, issuedAdminCookie: cookie };
   };
-  // Part 19 (CHAT_REVIEW_ENABLED): with the flag off these paths are not routes at all - they fall through like any unknown path.
+  // Treat chat review as an unknown path when disabled so the routes are not exposed without the feature.
   if (chatReview && path.startsWith(`${base}/conversations/`)) {
     auth();
     const actor = { cookie: req.adminCookie, csrf: req.csrf, origin: req.origin };
@@ -65,8 +65,8 @@ export async function routeWebAccountAdmin(
       return { status: 200, body: chatReview.export(actor, body(['characterId', 'code', 'archived']) as never) };
     ensure(false, 'NOT_FOUND');
   }
-  // Part 42: 广播. The permission (the owner or broadcast.send) is checked before the body is read. 发送, 修改 and the voice routes
-  // that spend money are the routes that queue work: the executor starts the send at its time (Part 40's queuesWork).
+  // Broadcast handlers authorize the caller before reading the body. Send, update and cancel wake the executor
+  // so it can schedule or cancel delivery without waiting for another request.
   if (path.startsWith(`${base}/broadcast/`)) {
     auth();
     ensure(broadcast, 'NOT_FOUND');
@@ -84,7 +84,7 @@ export async function routeWebAccountAdmin(
     if (action === 'cancel') return { status: 200, queuesWork: true, body: broadcast.cancel(actor, req.body) };
     ensure(false, 'NOT_FOUND');
   }
-  // Part 31: the owner's operations. Each handler checks the owner (arc order: the 角色 grant too) and the body shape itself.
+  // Leave permission checks to the handlers: changing home-page order and managing accounts require different grants.
   if (ownerOps && path.startsWith(`${base}/owner/`)) {
     auth();
     const actor = { cookie: req.adminCookie, csrf: req.csrf, origin: req.origin };
@@ -100,7 +100,7 @@ export async function routeWebAccountAdmin(
     if (action === 'closed-delete') return { status: 200, body: ownerOps.deleteClosedAccount(actor, raw) };
     ensure(false, 'NOT_FOUND');
   }
-  // Part 22b: 概览, 系统状态 and 积分发放 (Part 22c adds 玩家统计 and 消耗表 under stats/). The body goes to the handler unread: each checks its permission before it looks at the body.
+  // Pass the unread body to system handlers so each permission check precedes input validation.
   if (
     path.startsWith(`${base}/overview/`) ||
     path.startsWith(`${base}/system/`) ||
@@ -120,7 +120,7 @@ export async function routeWebAccountAdmin(
       return { status: 200, body: await system.status(actor) };
     }
     if (action === 'system/renew-prices') return { status: 200, body: system.renewPrices(actor, req.body) };
-    // Part 37a: 回复写法, owner only (the handler checks the owner, THEN reads the body).
+    // Writer settings affect live replies, so both handlers check ownership before reading the body.
     if (action === 'system/writer-read') return { status: 200, body: system.writerRead(actor, req.body) };
     if (action === 'system/writer-save') return { status: 200, body: system.writerSave(actor, req.body) };
     // 自然度新版 (实验): any administrator reads it, only the owner saves (checked before the body is read).
@@ -131,26 +131,25 @@ export async function routeWebAccountAdmin(
     if (action === 'system/voice-model-read') return { status: 200, body: system.voiceModelRead(actor, req.body) };
     if (action === 'system/voice-model-save') return { status: 200, body: system.voiceModelSave(actor, req.body) };
     if (action === 'system/budget-topup') return { status: 200, body: await system.budgetTopUp(actor, req.body) };
-    // Part 66b: the full foreign-key check now, and 重试清除 of the guests held as 无法清除 (owner only; checked before the body).
+    // Only the owner can run a full integrity check or release held purges for another sweep.
     if (action === 'system/integrity-check') return { status: 200, body: system.integrityCheck(actor, req.body) };
     if (action === 'system/retention-retry') return { status: 200, body: await system.retentionRetry(actor, req.body) };
-    // Part 54: 未确认的调用 (read: owner or system.read) and 已按账单核对 (owner only, one call at a time).
+    // System readers can inspect unconfirmed calls; only the owner can settle one against the provider bill.
     if (action === 'system/unknown-calls') return { status: 200, body: system.unknownCalls(actor, req.body ?? {}) };
     if (action === 'system/failed-replies') return { status: 200, body: system.failedReplies(actor, req.body ?? {}) };
     if (action === 'system/unknown-resolve') return { status: 200, body: await system.unknownResolve(actor, req.body) };
     if (action === 'points/preview')
       return { status: 200, body: system.pointsPreview(actor, req.body, req.trustedIpHash) };
     if (action === 'points/grant') return { status: 200, body: system.pointsGrant(actor, req.body, req.trustedIpHash) };
-    // Part 24c: the three numbers of points for co-creation notes (owner or points.grant).
+    // Co-creation award values use the points-grant permission rather than access to the submissions.
     if (action === 'points/cocreation') return { status: 200, body: system.cocreationPoints(actor, req.body) };
     if (action === 'points/cocreation-save') return { status: 200, body: system.saveCocreationPoints(actor, req.body) };
     if (action === 'points/reset-preview') return { status: 200, body: system.resetPreview(actor, req.body) };
     if (action === 'points/reset') return { status: 200, body: system.resetPoints(actor, req.body) };
-    // Part 22c: 玩家统计 and 消耗表, each with its 导出表格. The permission is checked before the body is read.
+    // Statistics and their exports use the same permission checks before input validation.
     if (action === 'stats/players') return { status: 200, body: system.playerStats(actor, req.body) };
     if (action === 'stats/players-export') return { status: 200, body: system.exportPlayerStats(actor, req.body) };
     if (action === 'stats/costs') return { status: 200, body: system.costs(actor, req.body) };
-    // Part 22d: the data of 总览's chart and of the 消耗表 by user type (no page yet).
     if (action === 'stats/chart') return { status: 200, body: system.chart(actor, req.body) };
     if (action === 'stats/spend-by-type') return { status: 200, body: system.spendByType(actor, req.body) };
     // 消耗表's 1 / 12 / 24 / 48 hours. Read-only.
@@ -158,7 +157,7 @@ export async function routeWebAccountAdmin(
     if (action === 'stats/costs-export') return { status: 200, body: system.exportCosts(actor, req.body) };
     ensure(false, 'NOT_FOUND');
   }
-  // Part 24a: the cast (no console yet). Every call checks its permission before it looks at the body.
+  // Cast handlers apply their own grants before inspecting the body.
   if (path.startsWith(`${base}/cast/`)) {
     auth();
     ensure(cast, 'NOT_FOUND');
@@ -173,18 +172,18 @@ export async function routeWebAccountAdmin(
     if (action === 'publish') return { status: 200, body: cast.publish(actor, req.body) };
     if (action === 'rollback') return { status: 200, body: cast.rollback(actor, req.body) };
     if (action === 'import-legacy') return { status: 200, body: cast.importLegacy(actor, req.body) };
-    // Part 24b-5: the cast file. Export is a read; the preview saves nothing; the import is the one write.
+    // Only import writes so an administrator can inspect the file and preview its effect first.
     if (action === 'export') return { status: 200, body: cast.exportFile(actor, req.body) };
     if (action === 'import-preview') return { status: 200, body: cast.importPreview(actor, req.body) };
     if (action === 'import-file') return { status: 200, body: cast.importFile(actor, req.body) };
-    // Part 24b-8: the import is a three-way merge (preview, then import with one resolution per conflict), and the draft has a history.
+    // Preview the three-way merge before import so the caller can supply a resolution for each conflict.
     if (action === 'merge-preview') return { status: 200, body: cast.mergePreview(actor, req.body) };
     if (action === 'history') return { status: 200, body: cast.history(actor, req.body) };
     if (action === 'restore') return { status: 200, body: cast.restore(actor, req.body) };
-    // Part 37c-1: 网络梗 (the shipped dictionary's per-entry switch; cast.read / cast.edit).
+    // Reading the shipped dictionary and changing its per-entry switches require separate cast grants.
     if (action === 'memes-list') return { status: 200, body: cast.memesList(actor, req.body) };
     if (action === 'memes-set') return { status: 200, body: cast.memesSet(actor, req.body) };
-    // Part 37c-1b: the editable library and the 待审 queue (reads: cast.read / the preview; writes: cast.edit).
+    // The review queue is readable without granting permission to edit the shared library.
     if (action === 'memes-queue') return { status: 200, body: cast.memesQueue(actor, req.body) };
     if (action === 'memes-add') return { status: 200, body: cast.memesAdd(actor, req.body) };
     if (action === 'memes-edit') return { status: 200, body: cast.memesEdit(actor, req.body) };
@@ -230,7 +229,7 @@ export async function routeWebAccountAdmin(
       const value = body(['id', 'ordinal']);
       return { status: 200, body: cocreation.markAdopted(actor, value.id, value.ordinal) };
     }
-    // Part 59: 不采纳 / 复制 / 标为已处理 on one item (an answer, or the reason of a relation note).
+    // Mark one answer or relation-note reason, so processing it does not mark the entire submission.
     if (action === 'mark-item') {
       const value = body(['id', 'item', 'how']);
       return { status: 200, body: cocreation.markItem(actor, value.id, value.item, value.how) };
@@ -239,12 +238,12 @@ export async function routeWebAccountAdmin(
       const value = body(['id', 'ordinal']);
       return { status: 200, body: cocreation.unadopt(actor, value.id, value.ordinal) };
     }
-    // Part 24c: 加入关系与故事 - a pair note becomes a story of the cast draft (compare-and-swap on its revision; never publishes).
+    // Check the cast revision when adding the story so a co-creation note cannot overwrite a concurrent edit.
     if (action === 'cast-story') {
       const value = body(['id', 'ordinal']);
       return { status: 200, body: cocreation.addToCastStory(actor, value.id, value.ordinal) };
     }
-    // Part 65: players' suggestions for the world background (their own table): list, detail, marks, 采纳, 保存草稿.
+    // World background suggestions require their own handler; do not route them through the answer handlers.
     if (action.startsWith('worldbg/')) {
       ensure(cocreation instanceof WebCocreationWorldbg, 'NOT_FOUND');
       const wb = cocreation as WebCocreationWorldbg;
@@ -273,11 +272,11 @@ export async function routeWebAccountAdmin(
         return { status: 200, body: wb.worldbgAddToDraft(actor, body(['id', 'base', 'text']) as never) };
       ensure(false, 'NOT_FOUND');
     }
-    // Part 39: relation notes (two to eight characters), 玩家眼中的关系, 不计入, 采纳 / 不采纳, 整理.
+    // Relation actions require the service that owns relation notes and answer adoption.
     if (action.startsWith('relation/') || action === 'adopt-answers')
       ensure(cocreation instanceof WebCocreationRelations, 'NOT_FOUND');
     const relations = cocreation as WebCocreationRelations;
-    // Part 55: 采纳 of one or many answers, each into its own destination, written by the server at the draft's current revision.
+    // Apply each answer to its own destination at the server's current draft revision.
     if (action === 'adopt-answers')
       return { status: 200, body: relations.adoptAnswers(actor, body(['items']) as never) };
     if (action === 'relation/detail') return { status: 200, body: relations.relationDetail(actor, body(['id']).id) };
@@ -299,12 +298,12 @@ export async function routeWebAccountAdmin(
         status: 200,
         body: relations.adoptRelation(actor, body(['id', 'requestId', 'text', 'groupName']) as never),
       };
-    // Part 59: the reason of a two-person note, adopted as that pair's 关系注解 in the cast draft.
+    // Adopt the reason separately so it can become a pair note without adopting the whole submission.
     if (action === 'relation/adopt-reason')
       return { status: 200, body: relations.adoptReason(actor, body(['id', 'requestId', 'text']) as never) };
     if (action === 'relation/tidy')
       return { status: 200, body: await relations.tidy(actor, body(['id', 'requestId']) as never) };
-    // Part 39b: 「题目」, the wording pool of every character's themes, and its 生成.
+    // Theme wording pools use the same co-creation service as relation notes.
     if (action.startsWith('wordings/')) ensure(cocreation instanceof WebCocreationRelations, 'NOT_FOUND');
     if (action === 'wordings/list') {
       body([]);
@@ -332,7 +331,7 @@ export async function routeWebAccountAdmin(
       };
     ensure(false, 'NOT_FOUND');
   }
-  // Part 26b: 审核对比 (V4 Pro against V4.1 Flash on a built-in set of synthetic cases), part of 预演.
+  // Keep the synthetic model comparison under preview permissions, not under live chat review.
   if (path.startsWith(`${base}/review-compare/`)) {
     auth();
     ensure(characters, 'NOT_FOUND');
@@ -358,7 +357,7 @@ export async function routeWebAccountAdmin(
     if (action === 'export') return { status: 200, body: characters.compareExport(actor, body(['runId']).runId) };
     ensure(false, 'NOT_FOUND');
   }
-  // Part 35: 多轮预演 (scripts, phrase lists, estimate, runs). The session, CSRF and Origin are checked before anything else.
+  // Check session, CSRF and Origin before dispatching rehearsal reads or runs.
   if (path.startsWith(`${base}/rehearsal/`)) {
     auth();
     ensure(characters, 'NOT_FOUND');
@@ -435,7 +434,7 @@ export async function routeWebAccountAdmin(
     }
     ensure(false, 'NOT_FOUND');
   }
-  // Part 24j: 导入角色资料. The session, CSRF and Origin are checked before anything; the permission before the body is read.
+  // Authenticate profile-import requests here; the handler checks its grant before reading the body.
   if (path.startsWith(`${base}/profile-import/`)) {
     auth();
     ensure(characters, 'NOT_FOUND');
@@ -576,9 +575,9 @@ export async function routeWebAccountAdmin(
             'materialId',
             'acknowledgeRights',
             'note',
-            // Part 29 D: only while the footer exists (free tier off).
+            // Listening is acknowledged for a footer only when the free-tier setting requires one.
             ...optional('acknowledgeFooterListening'),
-            // Part 24k-2: a one-line welcome is ticked as before; several lines are ticked one by one (acknowledgeLines).
+            // Multi-line welcomes require per-line acknowledgement rather than the single welcome checkbox.
             ...optional('acknowledgeWelcomeListening'),
             ...optional('acknowledgeLines'),
           ]),
@@ -637,7 +636,7 @@ export async function routeWebAccountAdmin(
             'requestId',
             'draftRevision',
             'profileHash',
-            // Part 35: a 预演 has no relationship setting; a body from an older open tab may still carry one (ignored).
+            // Accept the unused relationship field so a single preview can still start from an older open tab.
             ...(req.body && Object.hasOwn(req.body, 'relationship') ? ['relationship'] : []),
             'message',
             ...(req.body && Object.hasOwn(req.body, 'simulatedTime') ? ['simulatedTime'] : []),
@@ -657,7 +656,7 @@ export async function routeWebAccountAdmin(
             'requestId',
             'draftRevision',
             'profileHash',
-            // Part 35: a 预演 has no relationship setting; a body from an older open tab may still carry one (ignored).
+            // Accept the unused relationship field so older open tabs can also start a batch preview.
             ...(req.body && Object.hasOwn(req.body, 'relationship') ? ['relationship'] : []),
             ...(req.body && Object.hasOwn(req.body, 'label') ? ['label'] : []),
             ...(req.body && Object.hasOwn(req.body, 'simulatedTime') ? ['simulatedTime'] : []),

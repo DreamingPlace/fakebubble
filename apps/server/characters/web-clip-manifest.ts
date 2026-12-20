@@ -7,10 +7,9 @@ import { siteVoiceModel } from '../generation/web-voice-model-setting.ts';
 import { codeOf } from './web-profile-schema.ts';
 
 /**
- * Part 29 B and C. One Fish voice id per character, a derived voice binding, and a CLIP MANIFEST: everything a generated clip
- * depends on (the text of each welcome line, the footer text while it is required, and the voice: Fish referenceId and the
- * model that will actually speak). A 素材版本 is valid while its manifest is the draft's manifest; nothing else in the draft
- * (a weight, the persona, the colour) can make it stale.
+ * Bind each character to one Fish voice. A manifest covers what makes its clips reusable: the welcome lines, the
+ * footer when required, and the effective Fish reference and model. A 素材版本 is valid while its manifest matches
+ * the draft's manifest; changing a weight, persona or colour does not make the audio stale.
  */
 const HEX_ID = /^[0-9a-f]{32}$/i;
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -72,7 +71,7 @@ export function effectiveVoice(
   const bound = template.voice;
   if (bound) {
     const live = latestBinding(store, characterId);
-    // A binding made before Part 29 has no Fish id of its own: the one it was last prepared with (a 素材版本) is its voice.
+    // Look up the last prepared material as a fallback for bindings without a Fish reference.
     const prepared = store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", 'web_character_materials')
       ? store.get<{ reference_id: string }>(
           `SELECT reference_id FROM web_character_materials WHERE character_id=? AND profile_id=? AND voice_revision=?
