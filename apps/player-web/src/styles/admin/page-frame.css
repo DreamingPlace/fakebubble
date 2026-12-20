@@ -1,0 +1,357 @@
+/* ======================================================================================================================
+   Part 24b-3: calmer colour, one page frame, a sidebar that stays, no endless pages (design/burbur-v2: Palette, WorkbenchV3).
+   This block is last in the console: the tokens (--ad-*) are defined on the shell above; here the page itself scrolls, the sidebar is
+   sticky, every page has the same title row and the same content grid, and the buttons, chips and fields share one height scale
+   (32 for what sits in a row, 40 for what stands alone). Motion is multiplied by --ad-motion as before (0 under reduced motion).
+   ====================================================================================================================== */
+html:has(.admin-shell),
+body:has(.admin-shell) {
+  height: auto;
+  overflow: visible;
+}
+.local-admin-root:has(.admin-shell) {
+  display: block;
+  height: auto;
+  min-height: 100dvh;
+  background: #f6f4f1;
+}
+.account-admin-page.admin-shell {
+  display: block;
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+  background: var(--ad-bg);
+  color: var(--ad-text);
+}
+.account-admin-page.admin-shell .admin-frame {
+  display: grid;
+  grid-template-columns: var(--ad-nav-width) minmax(0, 1fr);
+  align-items: start;
+  min-height: 100dvh;
+}
+.account-admin-page.admin-shell[data-surface="login"] .admin-frame {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* The sidebar: as tall as the window, fixed while the page scrolls; it scrolls by itself only when the navigation is taller. */
+.account-admin-page.admin-shell .admin-sidebar {
+  position: sticky;
+  top: 0;
+  box-sizing: border-box;
+  height: 100dvh;
+  overflow-y: auto;
+  padding: 24px 14px 96px;
+  gap: 16px;
+  border-right: 1px solid var(--ad-hairline);
+  background: #fbfaf8;
+}
+.account-admin-page.admin-shell .admin-nav-group {
+  gap: 2px;
+}
+.account-admin-page.admin-shell .admin-nav-title {
+  padding: 12px 12px 4px;
+  color: var(--ad-muted);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.account-admin-page.admin-shell .admin-nav-item {
+  color: var(--ad-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+.account-admin-page.admin-shell .admin-nav-item[aria-current="page"] {
+  padding-left: 12px;
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .admin-nav-item[aria-current="page"]::before {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ad-primary);
+  animation: adPop calc(260ms * var(--ad-motion)) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell .admin-nav-item[data-trail="true"] {
+  background: transparent;
+}
+.account-admin-page.admin-shell .admin-tag {
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+}
+.account-admin-page.admin-shell .admin-account-toggle {
+  border: 1px solid var(--ad-hairline);
+  background: #fff;
+  color: var(--ad-text);
+  box-shadow: none;
+}
+.account-admin-page.admin-shell .admin-account-toggle:hover {
+  background: #fff;
+  border-color: var(--ad-border);
+}
+.account-admin-page.admin-shell .admin-menu {
+  border: 1px solid var(--ad-hairline);
+  border-radius: var(--ad-card-radius);
+  box-shadow: 0 12px 32px rgba(43, 40, 51, 0.12);
+}
+.account-admin-page.admin-shell .admin-menu-item {
+  border-radius: 10px;
+}
+.account-admin-page.admin-shell .admin-menu-item:hover,
+.account-admin-page.admin-shell .admin-menu-item:focus-visible {
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+}
+
+/* ---- the page: one width, one gap, one title row ---- */
+.account-admin-page.admin-shell .admin-content {
+  display: block;
+  box-sizing: border-box;
+  min-height: 100dvh;
+  overflow: visible;
+  padding: 24px 32px 40px;
+}
+.account-admin-page.admin-shell .admin-content > section[data-panel],
+.account-admin-page.admin-shell .admin-content > section[data-panel="members"],
+.account-admin-page.admin-shell .admin-content > section[data-panel="invites"],
+.account-admin-page.admin-shell .admin-content > section[data-panel="account"],
+.account-admin-page.admin-shell .admin-content > section[data-panel="characters"],
+.account-admin-page.admin-shell .admin-content > section[data-panel="cast"],
+.account-admin-page.admin-shell .admin-content > section[data-panel="cocreation"] {
+  max-width: var(--ad-page-max);
+}
+.account-admin-page.admin-shell[data-surface="login"] .admin-content {
+  display: flex;
+  justify-content: center;
+}
+.account-admin-page.admin-shell .admin-content > section[data-panel]:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ad-gap);
+}
+.account-admin-page.admin-shell[data-surface="login"] .admin-content > section[data-panel]:not([hidden]) {
+  display: block;
+}
+.account-admin-page.admin-shell .admin-content > section[data-panel] > h2,
+.account-admin-page.admin-shell .admin-content .page-head h2 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.account-admin-page.admin-shell .admin-content .page-head {
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  box-sizing: border-box;
+  height: 56px;
+  margin: 0;
+}
+.account-admin-page.admin-shell .admin-content .page-head > :last-child:not(h2) {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .admin-content .page-head > :last-child:empty {
+  display: none;
+}
+/* the status / main action chip that sits on the right of a title */
+.account-admin-page.admin-shell .wb-chip,
+.account-admin-page.admin-shell .ov-status,
+.account-admin-page.admin-shell .sys-overall {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #f3f1ee;
+  color: var(--ad-text);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ---- cards: one padding, one radius, one hairline ---- */
+.account-admin-page.admin-shell
+:is(
+  .overview-card,
+  .cost-dated,
+  .stat-detail,
+  .sys-row > .system-section,
+  .tiers-form,
+  .tiers-detail,
+  .tiers-shown,
+  .members-side form,
+  .admin-member,
+  .points-form,
+  .points-grid > .system-section,
+  .cs-card,
+  .cc-list-column,
+  .cc-detail,
+  .wb-card,
+  .wb-preview,
+  .system-result:not(:empty)
+) {
+  box-sizing: border-box;
+  padding: var(--ad-card-pad);
+  border: 1px solid var(--ad-hairline);
+  border-radius: var(--ad-card-radius);
+  background: #fff;
+  box-shadow: none;
+}
+
+/* ---- buttons: white with a border; ONE solid primary per screen (.admin-primary) ---- */
+.account-admin-page.admin-shell
+button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-toggle, .admin-menu-item)) {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--ad-border);
+  background: #fff;
+  color: var(--ad-text);
+}
+.account-admin-page.admin-shell
+  button:where(:not(.seg-button, .cost-chip, .admin-nav-collapse, .admin-account-toggle, .admin-menu-item)):hover:not(
+    :disabled
+  ) {
+  background: #faf9f7;
+  border-color: #cfc9c0;
+}
+.account-admin-page.admin-shell button.admin-primary,
+.account-admin-page.admin-shell .cs button.cs-primary,
+.account-admin-page.admin-shell button.tiers-new,
+.account-admin-page.admin-shell [data-surface="login"] button[type="submit"] {
+  border-color: var(--ad-primary);
+  background: var(--ad-primary);
+  color: #fff;
+}
+.account-admin-page.admin-shell button.admin-primary {
+  transition-duration: calc(60ms * var(--ad-motion));
+}
+.account-admin-page.admin-shell button.admin-primary:hover:not(:disabled),
+.account-admin-page.admin-shell .cs button.cs-primary:hover:not(:disabled),
+.account-admin-page.admin-shell button.tiers-new:hover:not(:disabled) {
+  border-color: var(--ad-primary-hover);
+  background: var(--ad-primary-hover);
+}
+.account-admin-page.admin-shell button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* destructive: danger-outlined; only its confirm step (inside a dialog or a confirm box) is solid */
+.account-admin-page.admin-shell .admin-danger,
+.account-admin-page.admin-shell .tiers-danger,
+.account-admin-page.admin-shell .admin-member > button.admin-danger {
+  border: 1px solid #e3b5ab;
+  background: #fff;
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell .admin-danger:hover:not(:disabled),
+.account-admin-page.admin-shell .tiers-danger:hover:not(:disabled) {
+  background: var(--ad-danger-soft);
+}
+.account-admin-page.admin-shell .admin-confirm button:not(.admin-secondary):not(:disabled),
+.account-admin-page.admin-shell .admin-dialog button.admin-danger-solid {
+  border-color: var(--ad-danger);
+  background: var(--ad-danger);
+  color: #fff;
+}
+.account-admin-page.admin-shell button:focus-visible,
+.account-admin-page.admin-shell a:focus-visible,
+.account-admin-page.admin-shell input:focus-visible,
+.account-admin-page.admin-shell select:focus-visible,
+.account-admin-page.admin-shell textarea:focus-visible {
+  outline: 2px solid var(--ad-primary);
+  outline-offset: 2px;
+}
+
+/* ---- fields: 40 high, 12 radius, one border ---- */
+.account-admin-page.admin-shell
+input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [type="range"]),
+.account-admin-page.admin-shell select {
+  box-sizing: border-box;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--ad-border);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ad-text);
+  font: inherit;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell input[type="search"] {
+  border-radius: 999px;
+}
+.account-admin-page.admin-shell textarea {
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border: 1px solid var(--ad-border);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ad-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.account-admin-page.admin-shell input[type="checkbox"],
+.account-admin-page.admin-shell input[type="radio"] {
+  accent-color: var(--ad-primary);
+}
+.account-admin-page.admin-shell label,
+.account-admin-page.admin-shell .tiers-field > span {
+  font-size: 13px;
+}
+.account-admin-page.admin-shell input::placeholder,
+.account-admin-page.admin-shell textarea::placeholder {
+  color: #77717f;
+}
+
+/* ---- pills: the selected one is the tint with primary text, never a black pill ---- */
+.account-admin-page.admin-shell .seg {
+  background: #f3f1ee;
+}
+.account-admin-page.admin-shell .seg-button {
+  height: 30px;
+  color: var(--ad-text);
+}
+.account-admin-page.admin-shell .page-head .seg {
+  background: #f3f1ee;
+  border: 0;
+}
+.account-admin-page.admin-shell .seg-m .seg-button,
+.account-admin-page.admin-shell .page-head .seg-button {
+  height: 30px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .seg-button[aria-pressed="true"],
+.account-admin-page.admin-shell .seg-icon[aria-pressed="true"],
+.account-admin-page.admin-shell .cost-chart-bar .seg-button[aria-pressed="true"],
+.account-admin-page.admin-shell .stat-detail .seg-button[aria-pressed="true"] {
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+  box-shadow: none;
+}
+.account-admin-page.admin-shell :is(.cs-chip, .cc-filter-chip, .cost-chip) {
+  height: 30px;
+  border: 1px solid var(--ad-border);
+  background: #fff;
+  color: var(--ad-text);
+}
+.account-admin-page.admin-shell :is(.cs-chip, .cc-filter-chip, .cost-chip)[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+  font-weight: 700;
+}

@@ -1,0 +1,371 @@
+/* ---- 邀请与额度 (Invites3): one create bar, batches open their codes below ---- */
+.account-admin-page.admin-shell form.tiers-form {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  display: grid;
+  gap: 12px;
+  align-items: end;
+  padding: 16px 20px;
+  position: static;
+  max-height: none;
+  overflow: visible;
+}
+.account-admin-page.admin-shell .tiers-form .tiers-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .tiers-form .tiers-field > label,
+.account-admin-page.admin-shell .tiers-form .tiers-label {
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .tiers-form input:not([type="radio"], [type="checkbox"]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  min-height: 36px;
+}
+.account-admin-page.admin-shell .tiers-form .tiers-kind {
+  display: flex;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #f3f1ee;
+}
+.account-admin-page.admin-shell .tiers-form .tiers-kind label {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: var(--ad-text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--ad-t-slide) var(--ad-ease),
+    color var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell .tiers-form .tiers-kind input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.account-admin-page.admin-shell .tiers-form .tiers-kind label:has(input:checked) {
+  background: #fff;
+  color: var(--ad-tint-ink);
+  box-shadow: 0 1px 3px rgba(43, 40, 51, 0.12);
+}
+.account-admin-page.admin-shell .tiers-form .tiers-kind label:has(input:focus-visible) {
+  outline: 2px solid var(--ad-primary);
+}
+.account-admin-page.admin-shell .tiers-form .tiers-test {
+  flex-direction: row;
+  align-items: center;
+  height: 36px;
+}
+.account-admin-page.admin-shell .tiers-form .tiers-test label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ad-text);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell .tiers-form .tiers-problem {
+  margin: 0;
+}
+.account-admin-page.admin-shell .tiers-form .tiers-form-actions {
+  display: flex;
+}
+.account-admin-page.admin-shell .tiers-list > .admin-table-region {
+  border: 1px solid var(--ad-hairline);
+  border-radius: var(--ad-card-radius);
+  background: #fff;
+}
+.account-admin-page.admin-shell .tiers-table {
+  display: block;
+  width: 100%;
+  border: 0;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .tiers-table :is(thead, tbody) {
+  display: block;
+}
+.account-admin-page.admin-shell .tiers-table tr:not(.tiers-open-row) {
+  display: grid;
+  grid-template-columns: 24px minmax(160px, 1.4fr) 1.4fr 150px 70px 1.2fr 70px 70px;
+  gap: 14px;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 0 20px;
+}
+.account-admin-page.admin-shell .tiers-table thead tr {
+  height: 40px;
+  border-bottom: 1px solid var(--ad-hairline);
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .tiers-table :is(th, td) {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .tiers-table .is-end,
+.account-admin-page.admin-shell .tiers-table td:nth-child(5),
+.account-admin-page.admin-shell .tiers-table td:nth-child(7),
+.account-admin-page.admin-shell .tiers-table td:nth-child(8) {
+  text-align: right;
+}
+.account-admin-page.admin-shell .tiers-table tbody tr.tiers-row {
+  min-height: 50px;
+  border-top: 1px solid #f0ece7;
+  cursor: pointer;
+  transition: background var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell .tiers-table tbody tr.tiers-row:first-child {
+  border-top: 0;
+}
+.account-admin-page.admin-shell .tiers-table tbody tr.tiers-row:hover {
+  background: #f7f5f2;
+}
+.account-admin-page.admin-shell .tiers-table tbody tr.tiers-row.is-selected {
+  background: var(--ad-tint);
+}
+.account-admin-page.admin-shell .tiers-table tbody tr.tiers-row.is-selected .tiers-name {
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .tiers-table tr.tiers-row .ot-chevron {
+  transition: transform var(--ad-t-open) var(--ad-ease);
+}
+.account-admin-page.admin-shell .tiers-table tr.tiers-row[aria-expanded="true"] .ot-chevron {
+  transform: rotate(90deg);
+}
+.account-admin-page.admin-shell .tiers-name {
+  font-weight: 400;
+}
+.account-admin-page.admin-shell th[scope="row"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.account-admin-page.admin-shell .tiers-test-badge,
+.account-admin-page.admin-shell .tiers-new-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #e8f2fa;
+  color: #0e5a8a;
+  font-size: 12px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .tiers-new-badge {
+  background: var(--ad-ok-soft);
+  color: var(--ad-ok);
+}
+.account-admin-page.admin-shell .iv-redeemed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.account-admin-page.admin-shell .iv-bar {
+  display: flex;
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #f0ece7;
+}
+.account-admin-page.admin-shell .iv-bar > i {
+  width: var(--w, 0%);
+  background: var(--ad-primary);
+  transition: width var(--ad-t-number) var(--ad-ease);
+}
+.account-admin-page.admin-shell .iv-fig {
+  width: 56px;
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 13px;
+  text-align: right;
+}
+.account-admin-page.admin-shell
+  .tiers-table
+  :is(td:nth-child(4), td:nth-child(5), td:nth-child(7), td:nth-child(8), td:nth-child(6)) {
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .tiers-table tr.tiers-open-row {
+  display: block;
+}
+.account-admin-page.admin-shell .tiers-table tr.tiers-open-row > td {
+  display: block;
+  padding: 0 20px 18px;
+}
+.account-admin-page.admin-shell .tiers-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.account-admin-page.admin-shell .tiers-detail[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell .iv-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ad-wash);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .iv-tools button {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .iv-tools button.iv-chip:first-child,
+.account-admin-page.admin-shell .iv-tools .tiers-copy-all {
+  border-color: var(--ad-tint-line);
+  color: var(--ad-tint-ink);
+}
+.account-admin-page.admin-shell .iv-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .iv-edit input {
+  width: 72px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .tiers-codes-card {
+  border: 1px solid var(--ad-hairline);
+  border-radius: 12px;
+  background: #fff;
+}
+.account-admin-page.admin-shell .tiers-codes-table {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+.account-admin-page.admin-shell .tiers-codes-table :is(thead, tbody) {
+  display: block;
+}
+.account-admin-page.admin-shell .tiers-codes-table tr {
+  display: grid;
+  gap: 14px;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 0 14px;
+  min-height: 42px;
+}
+.account-admin-page.admin-shell .tiers-codes-table thead tr {
+  min-height: 36px;
+  border-bottom: 1px solid var(--ad-hairline);
+  border-radius: 12px 12px 0 0;
+  background: #fbfaf8;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .tiers-codes-table tbody tr + tr {
+  border-top: 1px solid #f3f0ec;
+}
+.account-admin-page.admin-shell .tiers-codes-table :is(th, td) {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .tiers-codes-table tbody :is(th, td:nth-child(4), td:nth-child(5), td:nth-child(6)) {
+  font-family: "DM Mono", ui-monospace, monospace;
+}
+.account-admin-page.admin-shell .tiers-code-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.account-admin-page.admin-shell .tiers-code-text {
+  font-family: "DM Mono", ui-monospace, monospace;
+}
+.account-admin-page.admin-shell button.tiers-copy,
+.account-admin-page.admin-shell button.iv-small {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.account-admin-page.admin-shell button.tiers-copy[aria-pressed="true"] {
+  border-color: #bfe0cb;
+  background: var(--ad-ok-soft);
+  color: var(--ad-ok);
+}
+.account-admin-page.admin-shell button.iv-danger {
+  justify-self: end;
+  border-color: var(--ad-danger-line);
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell .tiers-confirm:empty {
+  display: none;
+}
+
+.account-admin-page.admin-shell .tiers-form > .tiers-form-actions {
+  grid-column: auto;
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+.account-admin-page.admin-shell .tiers-form button[type="submit"] {
+  width: auto;
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell .tiers-table :is(th, td),
+.account-admin-page.admin-shell .tiers-codes-table :is(th, td),
+.account-admin-page.admin-shell .models-table :is(th, td) {
+  box-shadow: none;
+}
+.account-admin-page.admin-shell .tiers-table tbody tr.tiers-row.is-selected {
+  border-left: 0;
+  box-shadow: none;
+}
+.account-admin-page.admin-shell .tiers-codes-table tr {
+  grid-template-columns: 44px minmax(380px, 2.4fr) 100px 150px minmax(0, 1fr) 140px 90px;
+}
+.account-admin-page.admin-shell .tiers-code-text {
+  white-space: nowrap;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.account-admin-page.admin-shell .tiers-form button[type="submit"] {
+  height: 36px;
+  min-height: 36px;
+}

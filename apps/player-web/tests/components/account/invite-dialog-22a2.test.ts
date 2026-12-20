@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readMainCss } from '../../../../../scripts/player-css.ts';
 import { inviteDialogHtml } from '../../../src/features/account/invite-dialog-html.ts';
 
 // the 注册 button and 注册后即可使用邀请码 are a GUEST's. A signed-in player's 输入邀请码 dialog is the code field and 兑换.
@@ -24,6 +24,6 @@ test('a guest’s invite dialog carries the sign-up line and the 注册 button (
 });
 
 test('the sign-up block cannot show through the hidden attribute: its display rule yields to [hidden]', () => {
-  const css = readFileSync(new URL('../../../src/styles/main.css', import.meta.url), 'utf8');
+  const css = readMainCss();
   assert.match(css, /\.invite-signup\[hidden\]\s*\{\s*display:\s*none;?\s*\}/);
 });

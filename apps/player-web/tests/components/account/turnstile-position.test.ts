@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readMainCss } from '../../../../../scripts/player-css.ts';
 
-const css = readFileSync(new URL('../../../src/styles/main.css', import.meta.url), 'utf8');
+const css = readMainCss();
 const rule = (selector: string) =>
   css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.>*]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? '';
 

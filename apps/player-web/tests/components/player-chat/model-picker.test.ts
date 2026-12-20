@@ -4,7 +4,7 @@
 // "切换回复模型 · 约 N 点/条" is unchanged.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readMainCss } from '../../../../../scripts/player-css.ts';
 import { LiveBinding } from '../../../src/features/prototype/provider-binding.ts';
 import {
   backupNote,
@@ -632,7 +632,7 @@ test('消费记录 rows carry one literal class per kind, and the credit kinds a
   items.forEach((item, index) => {
     assert.equal(rows[index]!.className, `bl-row is-${item.kind}`);
   });
-  const source = readFileSync(new URL('../../../src/styles/main.css', import.meta.url), 'utf8');
+  const source = readMainCss();
   for (const kind of credits)
     assert.ok(source.includes(`.bl-row.is-${kind}::before`), `${kind}: the stylesheet has a rule for this class`);
 });

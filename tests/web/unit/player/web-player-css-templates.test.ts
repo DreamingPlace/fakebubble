@@ -7,11 +7,11 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { buildWebPlayer } from '../../../../scripts/build-web-player.ts';
-import { playerCss } from '../../../../scripts/player-css.ts';
+import { playerCss, readMainCss } from '../../../../scripts/player-css.ts';
 
 const root = process.cwd();
 const source = join(root, 'apps/player-web');
-const whole = readFileSync(join(source, 'src/styles/main.css'), 'utf8');
+const whole = readMainCss(root);
 
 /** The player side of the source: the same files the build hands to the carve. */
 function playerSources(dir: string): string[] {

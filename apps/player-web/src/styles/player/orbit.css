@@ -1,0 +1,250 @@
+/* Fifteen positions travel around one visual orbit. The nearest five keep the
+   same .382-card-width center spacing; the other ten recede behind them. */
+.carousel {
+  height: min(630px, calc(100dvh - 235px));
+  min-height: 350px;
+}
+.card-slot {
+  --orbit-x: 0px;
+  --orbit-y: 0px;
+  --orbit-scale: 1;
+  --orbit-opacity: 1;
+  --wash: 0%;
+  transform: translate(-50%, -50%) translateX(calc(var(--orbit-x) + var(--drag-x))) translateY(var(--orbit-y))
+    scale(var(--orbit-scale));
+  opacity: var(--orbit-opacity);
+  transition:
+    transform 270ms cubic-bezier(0.77, 0, 0.175, 1),
+    opacity 220ms ease;
+}
+.card-slot:not(.is-active) {
+  --scale: 1;
+  opacity: var(--orbit-opacity);
+}
+.card-slot.orbit-wrap,
+.carousel.is-dragging .card-slot {
+  transition: none;
+}
+.card-shell {
+  background: color-mix(in srgb, #f1f2f0 87%, var(--card-color) 13%);
+}
+.card-slot:not(.is-active) .card-shell {
+  background: color-mix(in srgb, #f1f2f0 95%, var(--card-color) 5%);
+}
+.friend-notice {
+  margin: 0 0 24px;
+  text-align: center;
+  color: #6a7772;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.card-slot:not(.is-chat) .chat-body {
+  padding-top: 18px;
+}
+.reserve-state {
+  min-height: 60%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: #6b7972;
+  font-size: 14px;
+}
+.card-slot:not(.is-active) .reserve-state {
+  visibility: hidden;
+}
+.reserve-state p {
+  margin: 0;
+}
+.reserve-symbol {
+  width: 54px;
+  height: 54px;
+  border: 2px solid #aebcb3;
+  border-radius: 50%;
+  display: block;
+  position: relative;
+}
+.reserve-symbol:after {
+  content: "";
+  position: absolute;
+  left: 22px;
+  top: 22px;
+  width: 7px;
+  height: 7px;
+  background: #aebcb3;
+  border-radius: 50%;
+}
+.composer[hidden] {
+  display: none;
+}
+.avatar-nav {
+  position: relative;
+  display: block;
+  width: min(510px, 100%);
+  height: 130px;
+  padding: 0;
+  flex: none;
+  perspective: 600px;
+}
+.avatar-choice {
+  position: absolute;
+  left: 50%;
+  width: 60px;
+  height: 60px;
+  min-width: 60px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, 0) translateX(var(--avatar-x)) translateY(var(--avatar-y));
+  opacity: var(--avatar-opacity);
+  transition:
+    transform 270ms cubic-bezier(0.77, 0, 0.175, 1),
+    opacity 220ms ease;
+}
+.avatar-choice-mark {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  font-size: 22px;
+  transform: scale(var(--avatar-scale));
+  background: color-mix(in srgb, var(--avatar-bg), white var(--wash));
+  box-shadow: 0 7px 17px rgba(35, 50, 44, 0.16);
+  transition: transform 180ms ease;
+}
+.avatar-choice:hover .avatar-choice-mark {
+  transform: scale(calc(var(--avatar-scale) * 1.055));
+}
+.avatar-choice.selected .avatar-choice-mark {
+  outline: 2px solid #294b40;
+  outline-offset: 3px;
+}
+.reserve-dot {
+  width: 13px;
+  height: 13px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  opacity: 0.7;
+}
+.page-shell[data-phase="chat"] .avatar-nav,
+.page-shell[data-phase="expanding"] .avatar-nav {
+  height: 60px;
+  width: min(440px, calc(100vw - 24px));
+  padding: 0;
+}
+.page-shell[data-phase="chat"] .avatar-choice,
+.page-shell[data-phase="expanding"] .avatar-choice {
+  transform: translate(-50%, 0) translateX(var(--avatar-chat-x));
+  height: 52px;
+  width: 52px;
+  min-width: 52px;
+}
+.page-shell[data-phase="chat"] .avatar-choice-mark,
+.page-shell[data-phase="expanding"] .avatar-choice-mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  font-size: 18px;
+}
+@media (max-width: 600px) {
+  .avatar-nav {
+    height: 110px;
+  }
+  .avatar-choice-mark {
+    width: 54px;
+    height: 54px;
+  }
+  .friend-notice {
+    font-size: 11px;
+  }
+  .page-shell[data-phase="chat"] .avatar-nav,
+  .page-shell[data-phase="expanding"] .avatar-nav {
+    height: 58px;
+  }
+}
+@media (max-width: 360px) {
+  .friend-notice {
+    font-size: 10px;
+    letter-spacing: -0.02em;
+  }
+}
+.carousel:focus-visible {
+  outline: 0;
+}
+.carousel:focus-visible .card-slot.is-active .card-shell {
+  outline: 3px solid #24584e;
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .card-slot:not(.is-active) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .main-area {
+    justify-content: flex-start;
+  }
+  .carousel {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
+  .card-slot {
+    height: calc(100% - 24px);
+    min-height: 0;
+  }
+  .card-slot.is-active.is-hovered:not(.is-chat) .card-shell {
+    transform: none;
+  }
+}
+/* Safari's square tap overlay is not our focus indicator. Preserve keyboard focus. */
+.avatar-choice {
+  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.avatar-choice:active .avatar-choice-mark {
+  filter: brightness(0.93);
+}
+
+/* The browse orbit has no place in an opened conversation. */
+.page-shell[data-phase="chat"] .avatar-nav,
+.page-shell[data-phase="expanding"] .avatar-nav,
+.page-shell[data-phase="collapsing"] .avatar-nav {
+  display: none;
+}
+/* Expanding owns the fade; settled chat removes inactive layers from paint. */
+.page-shell[data-phase="chat"] .card-slot:not(.is-chat) {
+  display: none;
+}
+.chat-head {
+  position: relative;
+}
+.chat-head strong {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 112px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+@media (max-width: 600px) {
+  html.chat-open,
+  html.chat-open body,
+  html.chat-open #app {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .page-shell[data-phase="chat"],
+  .page-shell[data-phase="expanding"] {
+    min-height: 100dvh;
+  }
+  .page-shell[data-phase="chat"] .card-slot.is-chat,
+  .page-shell[data-phase="expanding"] .card-slot.is-chat {
+    transform: translate(-50%, -50%) scale(1);
+  }
+}

@@ -1,0 +1,247 @@
+/* ---- chat: the header is centred (back | name | ⋯); no avatar in it, ever (Part 38a) ---- */
+.page-shell .card-slot .chat-head {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 56px;
+  align-items: center;
+  height: calc(76px + env(safe-area-inset-top));
+  gap: 0;
+  padding: env(safe-area-inset-top) 0 0;
+  background: var(--s-head);
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--s-head-line);
+}
+.page-shell .card-slot .chat-head .back-button {
+  grid-column: 1;
+  margin: 0 0 0 6px;
+}
+.page-shell .card-slot .chat-head .chat-more,
+.page-shell .card-slot .chat-head .chat-head-gap {
+  grid-column: 3;
+  justify-self: end;
+  margin: 0 6px 0 0;
+}
+.chat-title {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  position: relative;
+}
+.page-shell .chat-head strong {
+  position: static;
+  transform: none;
+  max-width: 100%;
+  font-size: 16px;
+  line-height: 1.1;
+  color: var(--bb-ink);
+}
+.page-shell .chat-head .icon-button {
+  color: var(--bb-ink);
+}
+/* the old text of the header, fading out while the new one fades in (Part 38a) */
+.page-shell .chat-head .title-ghost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--bb-ink);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* ---- avatars: a ring, a thin gap of page colour, then the fill. A character's comes from its colour; the player's from their pick ---- */
+.page-shell .message-avatar {
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background:
+    linear-gradient(140deg, var(--frame-f1), var(--frame-f2)) padding-box,
+    conic-gradient(from 200deg, var(--frame-a), var(--frame-b), var(--frame-c), var(--frame-a)) border-box;
+  box-shadow: inset 0 0 0 1.5px var(--bb-paper);
+  color: #141414;
+  font-weight: 900;
+}
+.page-shell .message-avatar {
+  width: 38px;
+  height: 38px;
+}
+:root[data-theme="dark"] .page-shell .message-avatar {
+  background:
+    linear-gradient(140deg, var(--n-aura-3), var(--n-aura-2)) padding-box,
+    conic-gradient(from 200deg, var(--n-accent), var(--n-aura-3), var(--n-aura-2), var(--n-accent)) border-box;
+}
+/* The player's own avatar sits beside their bubbles: drawn by the stylesheet, so a message row has nothing extra in it. */
+.page-shell .message-row.outgoing {
+  gap: 8px;
+}
+.page-shell .message-row.outgoing::after {
+  content: "我";
+  content: "我" / "";
+  order: 2;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background:
+    linear-gradient(140deg, var(--own-f1, #f2eee9), var(--own-f2, #e9e2f2)) padding-box,
+    conic-gradient(
+      from 200deg,
+      var(--own-a, #ffb295),
+      var(--own-b, #bba4ff),
+      var(--own-c, #97c8f5),
+      var(--own-a, #ffb295)
+    )
+    border-box;
+  box-shadow: inset 0 0 0 1.5px var(--bb-paper);
+  color: #141414;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+/* ---- chat: bubbles, header and composer take their colours from the tokens, so night and a dark custom colour both work ---- */
+.page-shell .text-bubble {
+  background: var(--s-out);
+  color: var(--s-out-fg);
+}
+.page-shell .message-row.incoming .incoming-text,
+.page-shell .voice-bubble,
+.page-shell .transcript {
+  background: var(--s-card);
+  box-shadow: inset 0 0 0 1px var(--s-card-line);
+  color: var(--bb-ink);
+}
+.page-shell .play-button,
+.page-shell .transcript-toggle {
+  color: var(--bb-ink);
+}
+.page-shell .play-button > svg:first-child {
+  color: #fff;
+}
+:root[data-theme="dark"] .page-shell .play-button > svg:first-child,
+.card-slot.is-chat[data-tone="dark"] .play-button > svg:first-child {
+  background: var(--n-accent, var(--accent));
+  color: #0c0b10;
+}
+:root[data-theme="dark"] .card-slot.is-chat[data-tone="light"] .play-button > svg:first-child {
+  background: var(--accent);
+  color: #fff;
+}
+.page-shell .friend-notice {
+  background: var(--s-solid);
+  color: var(--bb-sub);
+}
+.page-shell[data-phase] .composer {
+  background: var(--s-card);
+  box-shadow: inset 0 0 0 1px var(--s-card-line);
+}
+.page-shell .composer textarea {
+  color: var(--bb-ink);
+}
+.page-shell .composer textarea::placeholder {
+  color: var(--bb-sub);
+}
+.page-shell .send-button {
+  background: var(--s-out);
+  color: var(--s-out-fg);
+}
+.page-shell .send-button:disabled {
+  opacity: 0.4;
+}
+.page-shell .card-slot.is-chat .chat-body {
+  color: var(--bb-ink);
+}
+
+/* ---- the chat's own colour: the character's aura by default, or the player's colour (--chat-tint-*), remembered per character ---- */
+:root[data-theme="dark"] .page-shell .card-slot.is-chat .card-shell {
+  background:
+    radial-gradient(70% 30% at 8% 12%, color-mix(in srgb, var(--n-aura-1) 35%, transparent) 0%, transparent 70%),
+    radial-gradient(80% 35% at 30% 100%, color-mix(in srgb, var(--n-aura-3) 40%, transparent) 0%, transparent 70%),
+    var(--bb-paper);
+}
+.page-shell .card-slot.is-chat.has-chat-bg .card-shell {
+  background: radial-gradient(80% 40% at 15% 8%, rgba(255, 255, 255, 0.55) 0%, transparent 70%), var(--chat-tint-day);
+  transition: background-color 320ms ease;
+}
+:root[data-theme="dark"] .page-shell .card-slot.is-chat.has-chat-bg .card-shell {
+  background: radial-gradient(80% 40% at 15% 8%, rgba(255, 255, 255, 0.07) 0%, transparent 70%), var(--chat-tint-night);
+}
+
+/* ---- the guest's line: light and centred in the chat area, not above the input (Part 26a's words, Part 25b's place) ---- */
+.page-shell .card-slot.is-chat .card-shell > .guest-note:not([hidden]) {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  top: calc(76px + env(safe-area-inset-top));
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  display: grid;
+  place-content: center;
+  padding: 0 36px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--bb-sub);
+  pointer-events: none;
+}
+.page-shell .card-slot.is-chat .guest-note-link {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--bb-ink);
+  font-weight: 700;
+}
+
+.page-shell .card-slot.is-chat .chat-body {
+  transition: padding-top 240ms var(--bb-ease);
+}
+/* The one-time guide hangs under the header (about 70 px): the chat's first line waits below it. */
+.page-shell .card-slot.is-chat .chat-head.has-guide ~ .chat-body {
+  padding-top: 84px;
+}
+
+/* 获得点数 (Part 24c) in the 25b colours: a small bottom sheet sized to its content, a soft accent button; night follows the tokens. */
+.earn-sheet .mp-panel {
+  gap: 14px;
+}
+.earn-line {
+  color: var(--bb-ink);
+}
+.mi-small.mi-earn {
+  background: #a9cdfb;
+  color: #0f3c7c;
+  font-weight: 700;
+}
+.earn-sheet .earn-go {
+  background: #a9cdfb;
+  color: #0f3c7c;
+}
+:root[data-theme="dark"] .mi-small.mi-earn,
+:root[data-theme="dark"] .earn-sheet .earn-go {
+  background: #5aa2ff;
+  color: #07162e;
+}
+
+/* ---- ⋯ menu in night ---- */
+.chat-menu {
+  background: var(--s-solid);
+}
+.chat-menu-item {
+  color: var(--bb-ink);
+}
+.chat-menu-sub {
+  color: var(--bb-sub);
+}
+:root[data-theme="dark"] .chat-menu-item.is-danger:not(:disabled) {
+  color: #ff9d8d;
+}
+:root[data-theme="dark"] .chat-menu-item:hover:not(:disabled),
+:root[data-theme="dark"] .chat-menu-item:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+}

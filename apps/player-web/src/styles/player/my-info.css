@@ -1,0 +1,136 @@
+/* 我的信息 (Part 22a): the page behind the top bar's nickname button. Plain rows - a label, a value, at most one button. It works
+   at 390 px: one column, 48 px touch rows, long values wrap. */
+.mi-body {
+  display: grid;
+  align-content: start;
+  padding-top: 8px;
+}
+.mi-section {
+  display: grid;
+  gap: 2px;
+}
+.mi-heading {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #5c6a64;
+}
+.mi-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+.mi-key {
+  flex: none;
+}
+.mi-key:empty {
+  display: none;
+}
+.mi-val {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mi-small {
+  flex: none;
+  border-radius: 999px;
+  font: inherit;
+  cursor: pointer;
+}
+.mi-input {
+  flex: 1;
+  min-width: 0;
+}
+.mi-link {
+  position: relative;
+  padding: 0;
+}
+.mi-action {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mi-chev {
+  color: #8a958f;
+  font-size: 20px;
+}
+.mi-foot {
+  display: grid;
+}
+.mi-logout {
+  text-decoration: none;
+}
+/* 删除我的账号 / 清除本设备的体验数据: kept apart from the everyday buttons above. */
+.mi-danger {
+  display: grid;
+}
+.mi-danger .acct-danger {
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  cursor: pointer;
+}
+.invite-signup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.invite-signup[hidden] {
+  display: none;
+}
+.invite-signup-text {
+  font-size: 16px;
+}
+.invite-signup-button {
+  min-height: 44px;
+  padding: 6px 18px;
+  border: 0;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Part 26a: the one-character rule's line above the composer: light, centered, small, fades in; the only control is the word 注册. */
+.guest-note {
+  flex: none;
+  margin: 0;
+  padding: 6px 16px 8px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--bb-sub, #6a7772);
+  background: transparent;
+  animation: guest-note-in 360ms ease backwards;
+}
+.guest-note[hidden],
+.card-slot:not(.is-chat) .guest-note {
+  display: none;
+}
+.guest-note-link {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .guest-note {
+    animation: none;
+  }
+}
+@keyframes guest-note-in {
+  from {
+    opacity: 0;
+  }
+}

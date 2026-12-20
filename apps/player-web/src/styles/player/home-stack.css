@@ -1,0 +1,131 @@
+/* ---- home: a hand of solid cards, with some life ---- */
+@keyframes bb-breathe {
+  50% {
+    translate: 0 -5px;
+  }
+}
+@keyframes bb-drift {
+  50% {
+    translate: 0 -3px;
+  }
+}
+/* Solid, fanned, and springy. The orbit's own numbers (offset, height, scale) stay; the fade is replaced by hiding the far slots. */
+.page-shell .card-slot {
+  opacity: 1;
+  transform: translate(-50%, -50%) translateX(calc(var(--orbit-x) + var(--drag-x))) translateY(var(--orbit-y))
+    rotate(calc(var(--fan, 0) * 1deg)) scale(var(--orbit-scale));
+}
+.page-shell .carousel:not(.is-dragging) .card-slot:not(.orbit-wrap) {
+  transition:
+    transform 560ms cubic-bezier(0.34, 1.35, 0.5, 1),
+    opacity 220ms ease,
+    translate 220ms var(--bb-ease);
+}
+.page-shell .card-slot.is-hidden-slot {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 220ms ease,
+    visibility 0s 220ms;
+}
+.page-shell .card-slot.is-active:not(.is-chat) {
+  animation: bb-breathe 5s ease-in-out infinite;
+}
+@media (hover: hover) and (min-width: 601px) {
+  .page-shell .card-slot:not(.is-active):not(.is-hidden-slot):hover {
+    translate: 0 -12px;
+  }
+}
+/* Behind the front card only the colour, the small name and the number show, on the edge that sticks out. */
+.card-slot:not(.is-active) .face-name {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.card-slot:not(.is-active) :is(.face-latin, .face-voice, .face-sheen, .face-top span:first-child) {
+  display: none;
+}
+.card-slot[data-side="r"]:not(.is-active) .face-top {
+  justify-content: flex-end;
+}
+.card-slot[data-side="r"]:not(.is-active) .face-main {
+  align-items: flex-end;
+}
+.card-slot:not(.is-active) .face-main {
+  justify-content: flex-start;
+  padding-top: 8px;
+}
+.card-slot:not(.is-active) .face-empty {
+  justify-content: center;
+  padding-top: 0;
+}
+.card-slot.is-active .face-name {
+  animation: bb-pop 420ms var(--bb-ease) both;
+}
+.face-reserve .face-question {
+  opacity: 0.35;
+}
+.face-reserve .face-empty-text {
+  display: none;
+}
+.card-slot.is-near-empty .face-empty-text,
+.card-slot.is-active .face-reserve .face-empty-text {
+  display: block;
+}
+/* Part 27: a peeking empty card shows only a ~50px sliver beside the front card, and the card's own centre is off-screen. Its words
+   stand upright in one column inside that sliver (its start worked out from the card's own --card-w / --orbit-x / --orbit-scale),
+   so 「新朋友还未到来」 is whole; the front card keeps the horizontal line. */
+.card-slot:not(.is-active) .face-reserve .face-empty-text {
+  width: 1.1em;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  line-height: 1.2;
+  text-align: center;
+}
+.card-slot[data-side="r"]:not(.is-active) .face-reserve .face-empty {
+  align-items: flex-start;
+  padding-inline-start: max(
+    0px,
+    calc(((var(--card-w) / 2 - var(--orbit-x)) / var(--orbit-scale) + var(--card-w) / 2) + 12px - 16px)
+  );
+}
+.card-slot[data-side="l"]:not(.is-active) .face-reserve .face-empty {
+  align-items: flex-end;
+  padding-inline-end: max(
+    0px,
+    calc(((var(--card-w) / 2 + var(--orbit-x)) / var(--orbit-scale) + var(--card-w) / 2) + 12px - 16px)
+  );
+}
+.face-reserve .face-top {
+  visibility: hidden;
+}
+.card-slot.is-active .face-reserve .face-top {
+  visibility: visible;
+}
+.page-shell .avatar-choice-mark {
+  animation: bb-drift 6s ease-in-out infinite;
+}
+.page-shell .avatar-choice:nth-child(2n) .avatar-choice-mark {
+  animation-delay: -2s;
+}
+.page-shell .avatar-choice:nth-child(3n) .avatar-choice-mark {
+  animation-delay: -4s;
+}
+@media (max-width: 600px) {
+  .page-shell .site-head .head-note {
+    text-align: right;
+    justify-self: end;
+    padding: 0;
+  }
+  .page-shell .head-actions {
+    grid-column: 2 / 4;
+    justify-self: end;
+    justify-content: flex-end;
+    margin: 0;
+  }
+  .page-shell .head-account {
+    min-width: 0;
+    padding-right: 0;
+    text-align: right;
+  }
+}

@@ -1,0 +1,485 @@
+/* ---- Part 39: relation notes in the co-creation inbox, and 玩家眼中的关系 (#57 tokens and components; nothing restyled) ---- */
+.account-admin-page.admin-shell #admin-cocreation .cr-host {
+  min-width: 0;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--ad-bg);
+  animation: adPageIn var(--ad-t-open) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-member {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--ad-border);
+  border-radius: 999px;
+  background: var(--ad-surface);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-decided {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-ratings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-rating {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) 8em 1.2em 5em;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-stars {
+  color: var(--ad-tint-ink);
+  letter-spacing: 1px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-stars-word {
+  color: var(--ad-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ad-muted);
+  font-size: 12px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-reason p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-match {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-join {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--ad-tint-line);
+  border-radius: 999px;
+  color: var(--ad-tint-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-join.is-new {
+  border-style: dashed;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-name {
+  box-sizing: border-box;
+  width: 16em;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--ad-border);
+  border-radius: var(--ad-radius);
+  background: var(--ad-surface);
+  font: inherit;
+  transition: border-color var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-story-wrap {
+  position: relative;
+  display: block;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-story {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 14px 26px;
+  border: 1px solid var(--ad-border);
+  border-radius: var(--ad-radius);
+  background: var(--ad-surface);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.7;
+  transition: border-color var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-count {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  color: var(--ad-muted);
+  font-size: 12px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-count[data-over="true"] {
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-flags {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--ad-radius);
+  background: #fdf6e6;
+  color: #6b4e12;
+  font-size: 13px;
+  list-style: none;
+  animation: adPageIn var(--ad-t-open) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-flags[hidden],
+.account-admin-page.admin-shell #admin-cocreation .cr-error[hidden],
+.account-admin-page.admin-shell #admin-cocreation .cr-limit[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-error,
+.account-admin-page.admin-shell #admin-cocreation .cr-limit {
+  margin: 0;
+  color: var(--ad-danger);
+  font-size: 13px;
+  animation: adPageIn var(--ad-t-open) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-actions button {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-adopt-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.account-admin-page.admin-shell #admin-cocreation button.cr-adopt {
+  border-color: var(--ad-primary);
+  background: var(--ad-primary);
+  color: #fff;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell #admin-cocreation button.cr-adopt:disabled {
+  border-color: var(--ad-border);
+  background: var(--ad-surface);
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-adopt-note {
+  max-width: 22em;
+  color: var(--ad-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+/* 玩家眼中的关系 */
+.account-admin-page.admin-shell #admin-cocreation .cr-view {
+  animation: adPageIn var(--ad-t-open) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-view[hidden] {
+  display: none;
+}
+/* ---- Part 39b: 题目, the wording pool in 共创收件箱 ---- */
+.account-admin-page.admin-shell #admin-cocreation .cw-view[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ad-gap);
+  min-width: 0;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+/* Part 44: 全选 and the bulk 上线 / 下线 */
+.account-admin-page.admin-shell #admin-cocreation .cw-bulkbar {
+  display: flex;
+  align-items: center;
+  gap: var(--ad-sp-2, 8px);
+  min-height: var(--ad-h-compact, 32px);
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-bulkbar[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ad-sp-2, 8px);
+  cursor: pointer;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-picked {
+  min-width: 5em;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-bulk {
+  box-sizing: border-box;
+  min-height: var(--ad-h-compact, 32px);
+  padding: 0 14px;
+  border: 1px solid var(--ad-border);
+  border-radius: var(--ad-radius);
+  background: var(--ad-surface);
+  color: var(--ad-text);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color calc(160ms * var(--ad-motion)) var(--ad-ease),
+    opacity calc(160ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-bulk:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-row,
+.account-admin-page.admin-shell #admin-cocreation .cw-row .cw-text,
+.account-admin-page.admin-shell #admin-cocreation .cw-row .cw-switch {
+  transition:
+    color calc(160ms * var(--ad-motion)) var(--ad-ease),
+    background-color calc(160ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-error {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--ad-radius);
+  background: var(--ad-danger-soft);
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-error[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-character {
+  border: 1px solid var(--ad-line);
+  border-radius: var(--ad-card-radius);
+  background: var(--ad-surface);
+  padding: 4px var(--ad-card-pad) var(--ad-card-pad);
+  min-width: 0;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-character > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  cursor: pointer;
+  list-style: none;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-character > summary::-webkit-details-marker {
+  display: none;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-count {
+  margin-left: auto;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-tools {
+  margin: 0 0 12px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-theme {
+  padding: 10px 0 4px;
+  border-top: 1px solid var(--ad-line);
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-theme h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  animation: admin-rise-in var(--ad-t-open) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-row[data-enabled="false"] .cw-text {
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-text,
+.account-admin-page.admin-shell #admin-cocreation .cw-new {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--ad-border);
+  border-radius: var(--ad-radius);
+  background: var(--ad-surface);
+  color: var(--ad-text);
+  font: inherit;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-switch,
+.account-admin-page.admin-shell #admin-cocreation .cw-del,
+.account-admin-page.admin-shell #admin-cocreation .cw-add {
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--ad-border);
+  border-radius: var(--ad-radius);
+  background: var(--ad-surface);
+  color: var(--ad-text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-switch[aria-checked="true"] {
+  background: var(--ad-ok-soft);
+  border-color: transparent;
+  color: var(--ad-ok);
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-del {
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+  font-size: 12px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cw-add-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.account-admin-page.admin-shell #admin-cocreation .cr-pair,
+.account-admin-page.admin-shell #admin-cocreation .cr-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-arrow {
+  color: var(--ad-muted);
+  font-size: 12px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-dist {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 44px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-bar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 22px;
+  height: 100%;
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-bar i {
+  display: block;
+  width: 100%;
+  height: var(--h, 0%);
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+  background: var(--ad-tint-line);
+  transition: height var(--ad-t-open) var(--ad-ease);
+}
+.account-admin-page.admin-shell #admin-cocreation .cr-bar b {
+  color: var(--ad-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .cc-bulk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cc-bulk[hidden],
+.account-admin-page.admin-shell .cc-counts[hidden] {
+  display: none;
+}
+
+/* ---- Part 55: 采纳 (one, all of a card, or every ticked card) and the cards that leave 新 ---- */
+.account-admin-page.admin-shell #admin-cocreation button:is(.cc-adopt-now, .cc-adopt-all, .cc-adopt-selected) {
+  border-color: var(--ad-primary);
+  background: var(--ad-primary);
+  color: #fff;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell
+  #admin-cocreation
+  button:is(.cc-adopt-now, .cc-adopt-all, .cc-adopt-selected):hover:not(:disabled) {
+  background: var(--ad-primary-hover);
+  border-color: var(--ad-primary-hover);
+}
+.account-admin-page.admin-shell #admin-cocreation button:is(.cc-adopt-now, .cc-adopt-all, .cc-adopt-selected):disabled {
+  border-color: var(--ad-border);
+  background: var(--ad-bg);
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell #admin-cocreation button.cc-select-all[hidden],
+.account-admin-page.admin-shell #admin-cocreation button.cc-adopt-selected[hidden] {
+  display: none;
+}
+/* a processed card leaves the list: it fades and shrinks for a moment (no motion at all for prefers-reduced-motion) */
+.account-admin-page.admin-shell #admin-cocreation .cc-row.is-leaving {
+  opacity: 0;
+  transform: scale(0.96);
+  pointer-events: none;
+  transition:
+    opacity calc(200ms * var(--ad-motion)) var(--ad-ease),
+    transform calc(200ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-adopt-report {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--ad-danger);
+  border-radius: var(--ad-radius);
+  background: var(--ad-danger-soft);
+  color: var(--ad-text);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-adopt-report[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-report-title {
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-report-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.account-admin-page.admin-shell #admin-cocreation button::before,
+.account-admin-page.admin-shell #admin-cocreation button::after {
+  content: none;
+  display: none;
+}

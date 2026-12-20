@@ -1,0 +1,230 @@
+/* Explicit local-2 test mode; the default fifteen-slot visual prototype is untouched. */
+
+/* Standalone invite form: not mounted by either the preview or local-2 entry. */
+
+/* Separate admin-only shell; never mounted in a player route. */
+.invite-admin-page {
+  width: min(460px, 100%);
+  padding: 24px;
+  border-radius: 18px;
+  background: #f1f2f0;
+  color: #24302f;
+  box-shadow: 0 12px 32px rgba(44, 51, 47, 0.12);
+}
+.invite-admin-page [hidden] {
+  display: none;
+}
+.invite-admin-page h1 {
+  font-size: 22px;
+  margin: 0 0 20px;
+}
+
+.invite-admin-page label {
+  font-size: 14px;
+  font-weight: 620;
+}
+.invite-admin-page input {
+  min-height: 48px;
+  padding: 10px 13px;
+  border: 1px solid #bacac1;
+  border-radius: 12px;
+  background: #fff;
+  color: #24302f;
+  font-size: 16px;
+}
+.invite-admin-page button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  padding: 0 16px;
+  background: #294b40;
+  color: #fff;
+  align-self: flex-start;
+}
+.invite-admin-page button:disabled {
+  opacity: 0.5;
+}
+.invite-admin-page button:focus-visible,
+.invite-admin-page input:focus-visible {
+  outline: 3px solid #24584e;
+  outline-offset: 3px;
+}
+
+.invite-admin-status {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #405c61;
+  margin: 0;
+}
+.invite-admin-result {
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid #bacac1;
+  border-radius: 12px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.invite-admin-result span {
+  font-size: 12px;
+  color: #405c61;
+}
+.invite-admin-code {
+  font-size: 18px;
+  letter-spacing: 0.04em;
+}
+
+.invite-admin-status {
+  min-height: 20px;
+  margin-top: 14px;
+}
+@media (max-width: 600px) {
+  .invite-admin-page {
+    border-radius: 0;
+    box-shadow: none;
+    padding: 20px 16px max(20px, env(safe-area-inset-bottom));
+  }
+}
+
+.account-admin-page {
+  width: min(620px, 100%);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.account-admin-page form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 18px 0;
+}
+.account-admin-page h2 {
+  font-size: 18px;
+  margin: 24px 0 12px;
+}
+.account-admin-page h3 {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+.account-admin-page p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #405c61;
+  margin: 10px 0;
+}
+.account-admin-page input:not([type="checkbox"]),
+.account-admin-page select {
+  width: 100%;
+  min-width: 0;
+}
+.account-admin-page select {
+  min-height: 48px;
+  padding: 10px;
+  border: 1px solid #bacac1;
+  border-radius: 12px;
+  background: #fff;
+  color: #24302f;
+  font-size: 14px;
+}
+.account-admin-page input[type="checkbox"] {
+  min-height: 20px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  margin: 0 9px 0 0;
+  accent-color: #294b40;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.account-admin-page fieldset {
+  border: 1px solid #bacac1;
+  border-radius: 12px;
+  padding: 12px;
+  margin: 4px 0;
+  min-width: 0;
+}
+.account-admin-page fieldset label,
+.admin-member label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  line-height: 1.5;
+}
+.account-admin-page legend {
+  font-size: 14px;
+  padding: 0 4px;
+}
+.account-admin-page button {
+  line-height: 1.5;
+  padding: 10px 15px;
+  text-align: left;
+}
+.admin-nav,
+.admin-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.admin-nav {
+  padding-bottom: 18px;
+  border-bottom: 1px solid #bacac1;
+}
+.admin-nav button,
+.admin-links button,
+.account-admin-page .admin-back,
+.account-admin-page .admin-secondary {
+  background: #e1e9e3;
+  color: #294b40;
+}
+.admin-nav button[aria-current="page"] {
+  background: #294b40;
+  color: #fff;
+}
+.account-admin-page button:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+.account-admin-page .admin-identity:empty {
+  display: none;
+}
+.admin-member {
+  border-top: 1px solid #bacac1;
+  margin-top: 20px;
+  padding-top: 20px;
+}
+.admin-member button {
+  display: block;
+  margin-top: 10px;
+}
+.account-admin-page .invite-admin-status {
+  margin-top: 20px;
+  min-height: 24px;
+}
+.account-admin-page ::selection {
+  background: #c7dfd4;
+  color: #173c30;
+}
+.account-admin-page input {
+  caret-color: #294b40;
+}
+.account-admin-page select:focus-visible {
+  outline: 3px solid #24584e;
+  outline-offset: 3px;
+}
+
+/* local-3 keeps the invite form outside the private chat surface until trusted install. */
+
+.local-admin-root {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #c7d1d3;
+}
+@media (max-width: 600px) {
+  .local-admin-root {
+    padding: 0;
+    align-items: start;
+  }
+}

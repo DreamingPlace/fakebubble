@@ -1,0 +1,91 @@
+/* Part 24c: 获得点数 beside the points of 我的信息, and its sheet. */
+.mi-earn {
+  margin-left: auto;
+  align-self: center;
+}
+.earn-body {
+  display: grid;
+  gap: 16px;
+  justify-items: stretch;
+}
+.earn-line {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.earn-go:disabled {
+  opacity: 0.45;
+}
+.cc-thanks {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  background: color-mix(in srgb, var(--cc-color) 92%, #fff);
+  animation: cc-thanks-in 320ms ease both;
+}
+.cc-thanks[hidden] {
+  display: none;
+}
+.cc-thanks-title {
+  font-size: 21px;
+  font-weight: 750;
+  color: var(--cc-ink);
+}
+.cc-thanks-sub {
+  margin: 0;
+  font-size: 14px;
+  color: #51635b;
+}
+.cc-note-art {
+  width: 92px;
+  height: 110px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 14px 30px rgba(44, 51, 47, 0.16);
+  display: grid;
+  align-content: center;
+  gap: 9px;
+  padding: 0 16px;
+  transform: rotate(-4deg);
+  animation: cc-flutter 1.4s ease-in-out infinite alternate;
+}
+.cc-note-art i {
+  height: 5px;
+  border-radius: 3px;
+  background: #b7d0c4;
+}
+.cc-note-art i:nth-child(2) {
+  width: 70%;
+}
+.cc-note-art i:nth-child(3) {
+  width: 45%;
+}
+@keyframes cc-flutter {
+  to {
+    transform: translateY(-8px) rotate(3deg);
+  }
+}
+@keyframes cc-thanks-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-sheet,
+  .cc-card,
+  .cc-card.is-written .cc-badge,
+  .cc-note-art,
+  .cc-thanks,
+  .chat-menu {
+    animation: none;
+  }
+  .cc-card {
+    transition: none;
+  }
+}

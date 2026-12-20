@@ -1,0 +1,21 @@
+/* ---- Part 38a: a voice message waiting its turn: its bars breathe softly until it plays ---- */
+.page-shell .voice-bubble .play-button[data-queued="true"] .sound-bars {
+  opacity: 0.55;
+  animation: pk-queued 1400ms ease-in-out infinite;
+}
+.page-shell .voice-bubble .play-button .sound-bars {
+  transition: opacity 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes pk-queued {
+  50% {
+    opacity: 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-shell .voice-bubble .play-button .sound-bars {
+    transition: none;
+  }
+  .page-shell .voice-bubble .play-button[data-queued="true"] .sound-bars {
+    animation: none;
+  }
+}

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readMainCss } from '../../../../../scripts/player-css.ts';
 import { chatViewport, followChatViewport, swipeStep } from '../../../src/features/prototype/mobile-layout.ts';
 import { replyPauseMs } from '../../../src/features/prototype/reply-presentation.ts';
 import type { WebProviderMessage } from '../../../../../packages/contracts/web-provider.ts';
@@ -74,9 +75,8 @@ test('reply spacing is deterministic and bounded for silence, long content and a
   assert.equal(replyPauseMs(m('相同消息')), replyPauseMs(m('相同消息')));
 });
 
-test('phone card uses a bounded visible-viewport shell, internal scrolling and a non-shrinking composer', async () => {
-  const { readFileSync } = await import('node:fs');
-  const css = readFileSync(new URL('../../../src/styles/main.css', import.meta.url), 'utf8');
+test('phone card uses a bounded visible-viewport shell, internal scrolling and a non-shrinking composer', () => {
+  const css = readMainCss();
   const mobile = css.slice(css.indexOf('/* Part 15:'));
   assert.match(mobile, /@media \(max-width: 600px\)/);
   assert.match(mobile, /height: var\(--chat-height, 100dvh\)/);
@@ -94,9 +94,8 @@ test('phone card uses a bounded visible-viewport shell, internal scrolling and a
   assert.doesNotMatch(mobile, /\.admin|\.account-admin/);
 });
 
-test('mobile-only chrome keeps actions on row one, count beneath, and smaller circles with full hit areas', async () => {
-  const { readFileSync } = await import('node:fs');
-  const css = readFileSync(new URL('../../../src/styles/main.css', import.meta.url), 'utf8').split('/* Part 15:')[1]!;
+test('mobile-only chrome keeps actions on row one, count beneath, and smaller circles with full hit areas', () => {
+  const css = readMainCss().split('/* Part 15:')[1]!;
   const mobile = css.slice(css.indexOf('@media (max-width: 600px)'));
   assert.match(mobile, /grid-template-rows: 44px auto/);
   assert.match(mobile, /\.page-shell \.head-actions \{[^}]*grid-row: 1/);
@@ -110,7 +109,7 @@ test('mobile-only chrome keeps actions on row one, count beneath, and smaller ci
 
 test('single-person chat hides the mobile carousel; only the home/browse surface has the switcher', async () => {
   const { readFileSync } = await import('node:fs');
-  const css = readFileSync(new URL('../../../src/styles/main.css', import.meta.url), 'utf8').split('/* Part 15:')[1]!;
+  const css = readMainCss().split('/* Part 15:')[1]!;
   assert.match(
     css,
     /\.page-shell\[data-phase="chat"\] \.avatar-nav,[\s\S]*?\.page-shell\[data-phase="collapsing"\] \.avatar-nav \{\s*display: none;/,

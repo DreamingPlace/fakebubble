@@ -1,0 +1,177 @@
+/* ---- 管理员与权限: the grid scrolls inside its card when it is taller than the window ---- */
+.account-admin-page.admin-shell .admin-member {
+  padding: 6px;
+}
+.account-admin-page.admin-shell .admin-member-head {
+  height: auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .admin-member-head:hover:not(:disabled) {
+  background: #f3f1ee;
+}
+.account-admin-page.admin-shell .admin-member-head[aria-expanded="true"] {
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+}
+.account-admin-page.admin-shell .admin-member > :not(.admin-member-head) {
+  margin: 0 14px;
+}
+.account-admin-page.admin-shell .admin-member > button:not(.admin-member-head) {
+  margin: 10px 14px 0;
+}
+.account-admin-page.admin-shell .admin-member > button:not(.admin-member-head) + button {
+  margin-top: 8px;
+}
+.account-admin-page.admin-shell .permission-matrix {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 4px 24px;
+  min-width: 0;
+  max-width: none;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+.account-admin-page.admin-shell .permission-matrix > legend {
+  display: none;
+}
+.account-admin-page.admin-shell .members-side .permission-matrix,
+.account-admin-page.admin-shell .admin-member .permission-matrix {
+  max-height: calc(100dvh - 360px);
+  overflow-y: auto;
+}
+.account-admin-page.admin-shell .permission-presets button {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .permission-note {
+  color: var(--ad-warn);
+}
+
+/* The status line is for screen readers (toasts say it visibly); it must not add a row below the page. */
+.account-admin-page.admin-shell .invite-admin-status.admin-statusbar {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- 关系与故事: sections in a row at the top of the character panel; cards of one row share top and bottom ---- */
+
+/* ---- the view roots share the page gap; long tables scroll inside their card under a sticky header ---- */
+.account-admin-page.admin-shell .admin-content > section[data-panel] > div[id^="admin-"]:not(#admin-characters) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ad-gap);
+}
+.account-admin-page.admin-shell .admin-table-wrap {
+  max-height: min(56dvh, 460px);
+  overflow: auto;
+}
+.account-admin-page.admin-shell .admin-table-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fff;
+  box-shadow: 0 1px 0 var(--ad-hairline);
+}
+.account-admin-page.admin-shell .admin-table-region {
+  border-color: var(--ad-hairline);
+  border-radius: 14px;
+}
+.account-admin-page.admin-shell .tiers-detail,
+.account-admin-page.admin-shell .tiers-main + .tiers-detail {
+  margin: 0;
+}
+.account-admin-page.admin-shell .seg-button[aria-pressed="false"]:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+/* ---- hard rules for every console page: nothing is cut, nothing wraps inside itself, nothing leaves its box ---- */
+.account-admin-page.admin-shell * {
+  text-overflow: clip;
+}
+.account-admin-page.admin-shell
+  :is(
+    button,
+    .admin-badge,
+    .cc-chip,
+    .cs-chip-static,
+    .cs-tag,
+    .cs-level,
+    .cs-know,
+    .cs-lived,
+    .cs-chip,
+    .cs-rating,
+    .cocreation-badge,
+    .admin-pick-cc,
+    .wb-chip,
+    .ov-status,
+    .cost-chip,
+    .seg-button,
+    .page-kicker,
+    .admin-tag,
+    .tiers-test-badge
+  ) {
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell .admin-account-toggle {
+  height: auto;
+  min-height: 48px;
+  overflow: visible;
+  padding: 8px 16px;
+  white-space: normal;
+}
+.account-admin-page.admin-shell .tiers-code-text {
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell select {
+  max-width: 100%;
+}
+.account-admin-page.admin-shell .points-form {
+  margin: 0;
+}
+.account-admin-page.admin-shell .admin-account-toggle,
+.account-admin-page.admin-shell[data-nav="collapsed"] .admin-account-toggle,
+.account-admin-page.admin-shell .tiers-code-text,
+.account-admin-page.admin-shell .cs-story-title {
+  text-overflow: clip;
+}
+.account-admin-page.admin-shell .sys-switches .admin-kv {
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+.account-admin-page.admin-shell .xy-x-label:last-child {
+  transform: translateX(-100%);
+}
+.account-admin-page.admin-shell .system-section .admin-kv {
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+.account-admin-page.admin-shell .sys-version .admin-kv {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+/* A button that is a whole row or a heading holds ordinary text: it wraps like text, its chips do not. */
+.account-admin-page.admin-shell .cc-row-open,
+.account-admin-page.admin-shell .cs-story-title,
+.account-admin-page.admin-shell .admin-member-head {
+  white-space: normal;
+}
+.account-admin-page.admin-shell .cc-first {
+  white-space: normal;
+}
+.account-admin-page.admin-shell .admin-member > .admin-member-head {
+  margin: 0;
+}

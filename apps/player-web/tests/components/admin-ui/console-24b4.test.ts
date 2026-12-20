@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readMainCss } from '../../../../../scripts/player-css.ts';
 import test from 'node:test';
 import { normalize, sampleCast, sampleId } from '../../../../../tests/web/fixtures/cast-sample.ts';
 import { validateCastDoc } from '../../../../server/cast/cast-validation.ts';
@@ -12,7 +12,7 @@ import {
 } from '../../../src/features/admin/cast/cast-model.ts';
 import { ROSTER_COLOURS, rosterColours } from '../../../src/features/admin/ui/character-colour.ts';
 
-const css = readFileSync(new URL('../../../src/styles/main.css', import.meta.url), 'utf8');
+const css = readMainCss();
 const block = css.slice(css.indexOf('Part 24b-4: one layout system'), css.indexOf('/* Part 15: player only'));
 const lookup = { exists: () => true, deleted: () => false };
 

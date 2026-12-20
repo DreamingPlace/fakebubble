@@ -1,0 +1,279 @@
+/* ---- charts (V3): every bucket is a hover / focus target with a vertical guide line, dots on the points, one bubble ---- */
+.account-admin-page.admin-shell .xy-hit {
+  position: relative;
+}
+.account-admin-page.admin-shell .xy[data-mode="line"] .xy-hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--px, 0%);
+  width: var(--w, 0%);
+  flex: none;
+}
+.account-admin-page.admin-shell .xy-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--gx, 0%);
+  width: 1px;
+  background: var(--ad-tint-line);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity calc(160ms * var(--ad-motion));
+}
+.account-admin-page.admin-shell .xy-plot:hover > .xy-guide,
+.account-admin-page.admin-shell .xy-plot:focus-within > .xy-guide {
+  opacity: 1;
+}
+.account-admin-page.admin-shell .xy-dot {
+  position: absolute;
+  left: var(--dot, 50%);
+  bottom: var(--y, 0%);
+  width: 10px;
+  height: 10px;
+  margin: 0 0 -5px -5px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: var(--c);
+  pointer-events: none;
+  transition:
+    transform calc(160ms * var(--ad-motion)),
+    bottom calc(400ms * var(--ad-motion)) var(--ad-ease),
+    opacity calc(160ms * var(--ad-motion));
+}
+.account-admin-page.admin-shell .xy-dot.is-off {
+  opacity: 0;
+}
+.account-admin-page.admin-shell .xy-hit:hover .xy-dot,
+.account-admin-page.admin-shell .xy-hit:focus-visible .xy-dot {
+  transform: scale(1.4);
+}
+.account-admin-page.admin-shell .xy[data-dense="true"] .xy-dot {
+  opacity: 0;
+}
+.account-admin-page.admin-shell .xy[data-dense="true"] .xy-hit:hover .xy-dot,
+.account-admin-page.admin-shell .xy[data-dense="true"] .xy-hit:focus-visible .xy-dot {
+  opacity: 1;
+}
+.account-admin-page.admin-shell .xy-tip {
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  white-space: nowrap;
+  font-family: "DM Mono", ui-monospace, monospace;
+}
+.account-admin-page.admin-shell .xy-plot:hover > .xy-tip,
+.account-admin-page.admin-shell .xy-plot:focus-within > .xy-tip {
+  display: flex;
+}
+.account-admin-page.admin-shell .xy-tip-head {
+  color: var(--ad-muted);
+}
+
+/* ---- pie (V3) ---- */
+.account-admin-page.admin-shell .pie {
+  position: relative;
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+  padding: 10px 0;
+}
+
+/* ---- 总览 (Overview3) ---- */
+.account-admin-page.admin-shell .ov-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.account-admin-page.admin-shell .ov-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--ad-hairline);
+  border-radius: var(--ad-card-radius);
+  background: #fff;
+}
+.account-admin-page.admin-shell .ov-tile-label {
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ov-big {
+  width: max-content;
+  max-width: 100%;
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.account-admin-page.admin-shell .ov-tile-sub {
+  min-height: 16px;
+  color: var(--ad-muted);
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 12px;
+}
+.account-admin-page.admin-shell .ov-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--ad-warn-soft);
+  color: var(--ad-warn);
+  font-weight: 700;
+  text-decoration: none;
+}
+.account-admin-page.admin-shell .ov-warn > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ad-warn);
+}
+.account-admin-page.admin-shell .ovx-trend {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--ad-hairline);
+  border-radius: var(--ad-card-radius);
+  background: #fff;
+}
+.account-admin-page.admin-shell .ovx-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.account-admin-page.admin-shell .ovx-tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.account-admin-page.admin-shell .ovx-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ovx-legend:empty {
+  display: none;
+}
+.account-admin-page.admin-shell .ovx-switches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.account-admin-page.admin-shell .ovx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.account-admin-page.admin-shell .ovx-chip b {
+  font-family: "DM Mono", ui-monospace, monospace;
+}
+.account-admin-page.admin-shell .ovx-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--c);
+}
+.account-admin-page.admin-shell .ovx-pane {
+  animation: adPageIn var(--ad-t-slide) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell .ovx-empty {
+  margin: 0;
+  padding: 40px 0;
+  color: var(--ad-muted);
+  text-align: center;
+}
+.account-admin-page.admin-shell .ovx-trend .xy-plot {
+  height: 280px;
+}
+.account-admin-page.admin-shell .ov-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--ad-hairline);
+  border-radius: var(--ad-card-radius);
+  background: #fff;
+}
+.account-admin-page.admin-shell .ov-card > h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+}
+.account-admin-page.admin-shell .ov-days,
+.account-admin-page.admin-shell .ov-by {
+  border-radius: 12px;
+}
+.account-admin-page.admin-shell .ov-days .ot-head,
+.account-admin-page.admin-shell .ov-by .ot-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #fff;
+  border-radius: 12px 12px 0 0;
+}
+.account-admin-page.admin-shell .ov-days .ot-row,
+.account-admin-page.admin-shell .ov-by .ot-row {
+  min-height: 40px;
+  padding: 0 14px;
+}
+.account-admin-page.admin-shell .ov-days .ot-head,
+.account-admin-page.admin-shell .ov-by .ot-head {
+  padding: 0 14px;
+}
+.account-admin-page.admin-shell .ov-days .ot-row.is-total,
+.account-admin-page.admin-shell .ov-by .ot-row.is-total {
+  border-top: 1px solid var(--ad-hairline);
+  font-weight: 700;
+}
+
+/* ---- 消耗表 (Usage3) ---- */
+.account-admin-page.admin-shell .cs-tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.account-admin-page.admin-shell .cs-table .ot-row,
+.account-admin-page.admin-shell .cs-table .ot-head {
+  padding: 0 14px;
+}
+.account-admin-page.admin-shell .cs-table .ot-row {
+  min-height: 40px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cs-table {
+  border-radius: 12px;
+  --cols: minmax(0, 1.9fr) repeat(6, minmax(0, 1fr));
+}
+.account-admin-page.admin-shell .cs-calls {
+  margin: 2px 14px 14px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cs-call {
+  display: grid;
+  grid-template-columns: var(--grid, 1.8fr repeat(5, minmax(0, 1fr)));
+  gap: 10px;
+  align-items: center;
+  min-height: 32px;
+  border-top: 1px solid #e9e5f7;
+  font-family: "DM Mono", ui-monospace, monospace;
+  text-align: right;
+}
+.account-admin-page.admin-shell .cs-call.is-head {
+  min-height: 30px;
+  border-top: 0;
+  color: var(--ad-muted);
+  font-family: inherit;
+}
+.account-admin-page.admin-shell .cs-call > .is-name {
+  text-align: left;
+}

@@ -1,0 +1,304 @@
+/* ---- Part 24j: 导入角色资料 (inline panel, 24b-7) and the 角色代码 / checklist of 身份与展示 ---- */
+.account-admin-page.admin-shell .pi-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.account-admin-page.admin-shell .pi-chosen,
+.account-admin-page.admin-shell .pi-file,
+.account-admin-page.admin-shell .pi-none {
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .pi-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .pi-block {
+  padding: 10px 12px;
+  border: 1px solid var(--ad-line);
+  border-radius: 10px;
+}
+.account-admin-page.admin-shell .pi-block[data-tone="danger"] {
+  border-color: var(--ad-danger);
+  background: var(--ad-danger-soft);
+}
+.account-admin-page.admin-shell .pi-block[data-tone="warn"] {
+  border-color: var(--ad-warn);
+}
+.account-admin-page.admin-shell .pi-block h4,
+.account-admin-page.admin-shell .pi-checklist h5 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .pi-block[data-tone="danger"] h4 {
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell .pi-problems {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.account-admin-page.admin-shell .pi-problems li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .pi-place {
+  color: var(--ad-muted);
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell .pi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--ad-line);
+  border-radius: 12px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .pi-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.account-admin-page.admin-shell .pi-code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--ad-tint);
+  font-size: 12px;
+}
+.account-admin-page.admin-shell .pi-file {
+  margin-left: auto;
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell .pi-changes {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .pi-changes th,
+.account-admin-page.admin-shell .pi-changes td {
+  padding: 4px 8px;
+  border-top: 1px solid var(--ad-line);
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-height: 14em;
+  overflow: auto;
+}
+.account-admin-page.admin-shell .pi-changes tr {
+  display: grid;
+  grid-template-columns: 22% 1fr 1fr;
+}
+.account-admin-page.admin-shell .pi-changes.pi-fresh tr {
+  grid-template-columns: 22% 1fr;
+}
+.account-admin-page.admin-shell .pi-changes thead tr {
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .pi-changes tbody th {
+  color: var(--ad-text);
+  font-weight: 600;
+}
+.account-admin-page.admin-shell .pi-checklist ul,
+.account-admin-page.admin-shell .wb-checklist ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.account-admin-page.admin-shell .pi-checklist li,
+.account-admin-page.admin-shell .wb-checklist li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .wb-checklist li span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .wb-identity-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+}
+.account-admin-page.admin-shell .wb-checklist {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ad-warn);
+  border-radius: 10px;
+}
+.account-admin-page.admin-shell .wb-checklist h5 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .pi-foot {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+.account-admin-page.admin-shell .wb-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 10px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .wb-code label {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .wb-code button {
+  flex: none;
+  align-self: flex-end;
+  height: 40px;
+}
+.account-admin-page.admin-shell .wb-code-note {
+  align-self: center;
+}
+.account-admin-page.admin-shell .wb-code-note {
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell #wb-import {
+  flex: none;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px dashed #c9c2b8;
+  background: transparent;
+  color: var(--ad-muted);
+  white-space: nowrap;
+}
+/* in the collapsed role rail it is a glyph, like 新建角色, and says its name when the rail opens */
+.account-admin-page.admin-shell #admin-characters #wb-import {
+  box-sizing: border-box;
+  width: calc(100% - 16px);
+  height: 40px;
+  margin: 6px 8px 0;
+  padding: 0;
+  overflow: hidden;
+  font-size: 0;
+}
+.account-admin-page.admin-shell #admin-characters #wb-import::before {
+  content: "↥";
+  font-size: 18px;
+}
+.account-admin-page.admin-shell #admin-characters .wb-roster:is(:hover, :focus-within) #wb-import {
+  font-size: 14px;
+}
+.account-admin-page.admin-shell #admin-characters .wb-roster:is(:hover, :focus-within) #wb-import::before {
+  content: none;
+}
+/* Part 24l: the workbench rail in three groups (当前阵容 / 未发布草稿 / 已下线), each a small heading with its count; drag to order. */
+.account-admin-page.admin-shell #admin-characters .admin-pick-group {
+  display: flex;
+  flex-direction: column;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-group + .admin-pick-group {
+  margin-top: 8px;
+}
+/* the thin divider is inset (a line of its own), so the rows of every group stay in one column */
+.account-admin-page.admin-shell #admin-characters .admin-pick-group + .admin-pick-group::before {
+  display: block;
+  height: 1px;
+  margin: 0 10px 6px;
+  background: rgba(43, 40, 51, 0.22);
+  content: "";
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-head {
+  justify-content: center;
+  margin: 0;
+  color: var(--ad-muted);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: padding var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-head span {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-width var(--ad-t-slide) var(--ad-ease),
+    opacity var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-head b {
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ad-tint);
+  color: var(--ad-primary, #5b4bc4);
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-group[data-group="offline"] .admin-pick-head b {
+  background: #eceae6;
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell #admin-characters .wb-roster:is(:hover, :focus-within) .admin-pick-head {
+  justify-content: flex-start;
+  padding-left: 16px;
+}
+.account-admin-page.admin-shell #admin-characters .wb-roster:is(:hover, :focus-within) .admin-pick-head span {
+  max-width: 120px;
+  opacity: 1;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick[data-offline="true"] .admin-pick-dot {
+  opacity: 0.45;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-mark.is-offline {
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-list .admin-pick-row {
+  cursor: grab;
+  user-select: none;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-list .admin-pick-row.is-dragging {
+  z-index: 2;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 22px rgba(43, 40, 51, 0.2);
+  cursor: grabbing;
+}
+/* 现行版本 and 下线 / 重新上线 on the 发布 tab */
+.account-admin-page.admin-shell .wb-avail {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0 8px;
+}
+.account-admin-page.admin-shell .wb-avail-v {
+  font-size: 15px;
+  font-weight: 800;
+}
+.account-admin-page.admin-shell .wb-avail .wb-avail-go {
+  margin-left: auto;
+}

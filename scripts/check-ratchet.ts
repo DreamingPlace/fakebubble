@@ -29,6 +29,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { mainCssPath, readMainCss } from './player-css.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -189,6 +190,11 @@ function parseCss(source: string): CssRule[] {
   return rules;
 }
 
+// Count selectors across the whole cascade, but count source lines in each tracked file only once.
+function stylesheet(file: string): string {
+  return file === mainCssPath ? readMainCss(root) : (text(file) ?? '');
+}
+
 function measure(metric: Metric): number {
   switch (metric.kind) {
     case 'file-count': {
@@ -209,7 +215,7 @@ function measure(metric: Metric): number {
     case 'css-duplicate-selectors': {
       const seen = new Map<string, number>();
       for (const file of metric.files!)
-        for (const rule of parseCss(text(file) ?? ''))
+        for (const rule of parseCss(stylesheet(file)))
           seen.set(
             `${file}\0${rule.context}\0${rule.selector}`,
             (seen.get(`${file}\0${rule.context}\0${rule.selector}`) ?? 0) + 1,
@@ -218,12 +224,12 @@ function measure(metric: Metric): number {
     }
     case 'css-selector-match': {
       const pattern = new RegExp(metric.pattern!, metric.flags);
-      return metric.files!.flatMap((file) => parseCss(text(file) ?? '')).filter((rule) => pattern.test(rule.selector))
+      return metric.files!.flatMap((file) => parseCss(stylesheet(file))).filter((rule) => pattern.test(rule.selector))
         .length;
     }
     case 'css-match': {
       const pattern = new RegExp(metric.pattern!, `g${metric.flags ?? ''}`);
-      return metric.files!.reduce((n, file) => n + (stripComments(text(file) ?? '').match(pattern)?.length ?? 0), 0);
+      return metric.files!.reduce((n, file) => n + (stripComments(stylesheet(file)).match(pattern)?.length ?? 0), 0);
     }
     case 'map-entries': {
       const source = ts.createSourceFile(metric.file!, text(metric.file!) ?? '', ts.ScriptTarget.Latest, true);

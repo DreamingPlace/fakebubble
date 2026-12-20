@@ -1,0 +1,183 @@
+/* Function-first administration: explicit scopes, compact closed rows, no implied grants. */
+.account-admin-page[data-surface="members"] {
+  width: min(900px, 100%);
+}
+.account-admin-page details > summary {
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 620;
+}
+.account-admin-page summary:focus-visible {
+  outline: 3px solid #24584e;
+  outline-offset: 3px;
+}
+.account-admin-page .admin-member {
+  margin-top: 8px;
+  padding-top: 0;
+}
+.account-admin-page .admin-member > summary {
+  font-size: 16px;
+}
+.account-admin-page .admin-confirm {
+  margin: 16px 0;
+  color: #863d2e;
+  border-top: 1px solid #c5b4ac;
+}
+.account-admin-page .admin-confirm > button {
+  background: #863d2e;
+  color: #fff;
+}
+.account-admin-page h4 {
+  font-size: 15px;
+  margin: 24px 0 8px;
+}
+.account-admin-page {
+  scrollbar-color: #718c7f #e1e9e3;
+}
+
+/* Character operations retain the account shell, with editable drafts separate from publication. */
+.account-admin-page[data-surface="characters"] {
+  width: min(1080px, 100%);
+}
+.account-admin-page .character-directory {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  column-gap: 28px;
+}
+.account-admin-page .character-directory-row,
+.account-admin-page .character-deletion-row {
+  padding: 20px 0;
+  border-bottom: 1px solid #bacac1;
+}
+.account-admin-page .admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0;
+}
+.account-admin-page .character-profile-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-weight: 620;
+  margin: 10px 0;
+  align-items: stretch;
+}
+.account-admin-page .character-profile-form .admin-check,
+.account-admin-page .admin-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+  min-height: 44px;
+}
+.account-admin-page textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 110px;
+  resize: vertical;
+  padding: 12px;
+  border: 1px solid #bacac1;
+  border-radius: 12px;
+  background: #fff;
+  color: #24302f;
+  font-size: 16px;
+  line-height: 1.6;
+  caret-color: #294b40;
+}
+.account-admin-page textarea:disabled,
+.account-admin-page input:disabled {
+  background: #e7ece8;
+  color: #53675c;
+}
+.account-admin-page .admin-json,
+.account-admin-page pre {
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.account-admin-page .character-flow {
+  border-top: 1px solid #bacac1;
+  margin-top: 24px;
+  padding-top: 12px;
+}
+.account-admin-page .character-flow > details {
+  padding: 8px 0;
+  border-bottom: 1px solid #bacac1;
+}
+.account-admin-page .character-flow > details > summary {
+  font-size: 16px;
+}
+.account-admin-page .character-flow label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 12px 0;
+}
+.account-admin-page .character-flow label.admin-check {
+  flex-direction: row;
+}
+.account-admin-page .character-flow button {
+  margin: 8px 8px 8px 0;
+}
+.account-admin-page audio {
+  width: min(420px, 100%);
+  margin: 10px 0;
+}
+
+.provider-start-error {
+  width: min(480px, calc(100% - 40px));
+  margin: 20vh auto 40px;
+  color: #24302f;
+  overflow-wrap: anywhere;
+}
+.provider-start-error h1 {
+  font-size: 24px;
+  line-height: 1.3;
+  margin: 0 0 16px;
+}
+.provider-start-error p {
+  font-size: 16px;
+  line-height: 1.7;
+  margin: 0 0 24px;
+}
+.provider-start-error button {
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: #294b40;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.provider-start-error button:focus-visible {
+  outline: 3px solid #24584e;
+  outline-offset: 3px;
+}
+.provider-start-error button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.account-admin-page .admin-password-field {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+.account-admin-page .admin-password-field input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+}
+.account-admin-page .admin-password-field button {
+  flex-shrink: 0;
+  align-self: stretch;
+  white-space: nowrap;
+}

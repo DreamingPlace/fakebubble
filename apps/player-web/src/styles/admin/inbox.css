@@ -1,0 +1,206 @@
+/* 共创收件箱 (administrators): a list on the left, the chosen submission on the right; one column on a phone. */
+.account-admin-page[data-surface="cocreation"] {
+  width: min(1040px, 100%);
+}
+.cocreation-badge {
+  display: inline-block;
+  min-width: 22px;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #b4542f;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: center;
+  vertical-align: middle;
+  text-decoration: none;
+  white-space: nowrap;
+}
+a.cocreation-badge:hover,
+a.cocreation-badge:focus-visible {
+  background: #8f3f21;
+  text-decoration: underline;
+}
+/* Inbox: list and detail are two separate scroll regions beside each other; the page itself does not scroll. */
+#admin-cocreation {
+  display: grid;
+  gap: 10px 22px;
+  grid-template-columns: minmax(340px, 0.9fr) minmax(0, 1.3fr);
+  grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+}
+#admin-cocreation > h2,
+#admin-cocreation > p,
+#admin-cocreation > .cc-toolbar {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+#admin-cocreation > .cc-detail {
+  grid-column: 2;
+  grid-row: 4 / span 4;
+  min-height: 0;
+  overflow: auto;
+  align-content: start;
+}
+#admin-cocreation > .cc-bulk,
+#admin-cocreation > .cc-empty,
+#admin-cocreation > .cc-more {
+  grid-column: 1;
+}
+#admin-cocreation > .cc-list {
+  grid-column: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.cc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: end;
+}
+.cc-toolbar label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.cc-toolbar .cc-star-filter {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.cc-bulk {
+  display: flex;
+  gap: 8px;
+}
+.cc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.cc-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid #bacac1;
+  border-radius: 14px;
+  background: #fff;
+}
+.cc-row.is-active {
+  border-color: #294b40;
+  box-shadow: 0 0 0 2px rgba(41, 75, 64, 0.2);
+}
+.account-admin-page .cc-row-open {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+  align-self: stretch;
+  width: 100%;
+  min-height: 44px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #24302f;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.account-admin-page .cc-row-open:focus-visible {
+  outline: 3px solid #24584e;
+  outline-offset: 3px;
+}
+.cc-first {
+  font-size: 14px;
+  color: #24302f;
+  overflow-wrap: anywhere;
+}
+.cc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cc-chip {
+  font-size: 12px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: #e6eee9;
+  color: #294b40;
+}
+.cc-chip-new {
+  background: #f4dccf;
+  color: #8a3f1e;
+}
+.cc-chip-archived {
+  background: #e4e4e0;
+  color: #5b5b55;
+}
+.cc-chip-star {
+  background: #f6ecc6;
+  color: #7a5b00;
+}
+.cc-chip-adopted {
+  background: #d5e8de;
+  color: #1f5b4a;
+}
+.cc-detail {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #bacac1;
+  border-radius: 16px;
+  background: #fbfcfa;
+}
+.cc-detail[hidden] {
+  display: none;
+}
+.cc-detail-actions,
+.cc-answer-actions,
+.cc-adopt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.cc-group h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: #294b40;
+}
+.cc-answer {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: #f1f4f2;
+}
+.cc-answer .cc-card-prompt {
+  margin: 0;
+  font-size: 12.5px;
+  color: #5d6e67;
+}
+.cc-answer-text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #24302f;
+  white-space: pre-wrap;
+}
+.cc-chat .message-row {
+  margin-bottom: 8px;
+}
+.cc-adopt-error {
+  margin: 0;
+  color: #8f2d1c !important;
+  font-weight: 600;
+}
+.cc-adopt-error[hidden] {
+  display: none;
+}

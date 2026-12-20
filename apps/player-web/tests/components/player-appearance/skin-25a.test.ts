@@ -8,6 +8,7 @@ import { NAME_SIZE_MAX } from '../../../src/features/prototype/card-name.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readMainCss } from '../../../../../scripts/player-css.ts';
 import { handElement, handPath, handSvg, wordmarkSvg } from '../../../src/features/brand/wordmark.ts';
 import { providerPeople } from '../../../src/features/prototype/provider-catalog-view.ts';
 import { modelCopy, openModelPicker } from '../../../src/features/prototype/model-picker.ts';
@@ -19,7 +20,7 @@ import { syntheticProviderBootstrap } from '../../../../../packages/contracts/we
 import { PLAYER_MODELS, type ModelChoiceInfo } from '../../../../../packages/contracts/player-models.ts';
 import { FakeElement, flush, installFakeDom } from '../fake-dom.ts';
 
-const css = readFileSync(new URL('../../../src/styles/main.css', import.meta.url), 'utf8');
+const css = readMainCss();
 const skin = css.slice(css.indexOf('/* Part 25a: the Burbur skin'));
 const bare = skin.replace(/\/\*[\s\S]*?\*\//g, '');
 /** Splits a selector list at its top-level commas (not the ones inside :is(...)). */

@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { readMainCss } from '../../../../../scripts/player-css.ts';
 import { openMyInfo, quotaView, trialQuotaView, type MyInfoOptions } from '../../../src/features/account/my-info.ts';
 import {
   PLAYER_FRAMES,
@@ -30,7 +31,7 @@ import { sharedCardData, sharedCopy, type PublicShareAnswer } from '../../../src
 import { syntheticProviderBootstrap } from '../../../../../packages/contracts/web-provider.ts';
 import { FakeElement, installFakeDom } from '../fake-dom.ts';
 
-const css = readFileSync(new URL('../../../src/styles/main.css', import.meta.url), 'utf8');
+const css = readMainCss();
 const part = css.slice(css.indexOf('/* ====', css.indexOf('Part 25b: player UI round 2') - 200));
 const bare = part.replace(/\/\*[\s\S]*?\*\//g, '');
 const rule = (selector: string) => {

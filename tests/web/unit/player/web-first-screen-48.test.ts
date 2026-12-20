@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { transformSync } from 'esbuild';
 import edge, { type WebEdgeCache, type WebEdgeEnvironment } from '../../../../workers/web-cloudflare/edge.ts';
 import { buildWebPlayer } from '../../../../scripts/build-web-player.ts';
-import { playerCss, playerSelector, playerUsage } from '../../../../scripts/player-css.ts';
+import { playerCss, playerSelector, playerUsage, readMainCss } from '../../../../scripts/player-css.ts';
 
 const hash = (body: string) => createHash('sha256').update(body).digest('hex');
 const origin = 'https://fakebubble.example';
@@ -214,7 +214,7 @@ test('the player build: player pages load the player stylesheet only; the consol
     assert.ok(adminHref && adminHref !== sheets[0], 'the console stylesheet is only named in a <meta>, never linked');
     const player = readFileSync(join(output, sheets[0]!.slice(1)), 'utf8');
     const whole = readFileSync(join(output, adminHref!.slice(1)), 'utf8');
-    const source = readFileSync('apps/player-web/src/styles/main.css', 'utf8');
+    const source = readMainCss();
     assert.equal(
       whole,
       transformSync(source, { loader: 'css', minifyWhitespace: true, target: ['safari16', 'chrome110'] }).code,

@@ -1,0 +1,240 @@
+/* ======================================================================================================================
+   Part 25b: player UI round 2 (design/burbur-v2 Main, Chat, MyInfo, Shared, Motion). Player selectors only; every rule here sits
+   after Part 25a and repaints it: theme tokens and night mode, the phone's stack of cards, the welcome pill, the chat's header,
+   avatars, background and guest line, 我的信息 in soft colours, the slide-up of the account sheets, the shared card page.
+   Night mode hangs on one attribute, html[data-theme="dark"], set by the page from the system setting or the player's pick.
+   ====================================================================================================================== */
+:root {
+  --s-card: rgba(255, 255, 255, 0.9);
+  --s-card-line: #fff;
+  --s-soft: rgba(255, 255, 255, 0.85);
+  --s-solid: #fff;
+  --s-line: #e4ded7;
+  --s-hair: #f0ece7;
+  --s-pill: rgba(255, 255, 255, 0.72);
+  --s-head: rgba(255, 255, 255, 0.72);
+  --s-head-line: rgba(20, 20, 20, 0.1);
+  --s-out: #141414;
+  --s-out-fg: #fff;
+  --s-input: #fff;
+  --s-tile-fg: #000;
+  --s-tile-line: #eee8e1;
+  --s-muted: #f3efe9;
+  --s-bad-fg: #a33a2a;
+  --s-ok-fg: #294b40;
+  --s-dim: rgba(12, 11, 16, 0.42);
+}
+:root[data-theme="dark"],
+.card-slot.is-chat[data-tone="dark"] {
+  --bb-ink: #f5f3f7;
+  --bb-sub: #b8b3c4;
+  --bb-paper: #0c0b10;
+  --bb-line: rgba(255, 255, 255, 0.1);
+  --s-card: rgba(255, 255, 255, 0.08);
+  --s-card-line: rgba(255, 255, 255, 0.12);
+  --s-soft: rgba(255, 255, 255, 0.07);
+  --s-solid: #1c1824;
+  --s-line: rgba(255, 255, 255, 0.16);
+  --s-hair: rgba(255, 255, 255, 0.08);
+  --s-pill: rgba(255, 255, 255, 0.1);
+  --s-head: rgba(12, 11, 16, 0.6);
+  --s-head-line: rgba(255, 255, 255, 0.1);
+  --s-out: #f5f3f7;
+  --s-out-fg: #0c0b10;
+  --s-input: rgba(255, 255, 255, 0.08);
+  --s-tile-fg: #f5f3f7;
+  --s-tile-line: rgba(255, 255, 255, 0.16);
+  --s-muted: rgba(255, 255, 255, 0.05);
+  --s-bad-fg: #ff9d8d;
+  --s-ok-fg: #8fe3a3;
+  --s-dim: rgba(0, 0, 0, 0.6);
+}
+/* A custom chat colour that is light (or dark) keeps its bubbles readable whichever theme the page is in. */
+:root[data-theme] .card-slot.is-chat[data-tone="light"] {
+  --bb-ink: #141414;
+  --bb-sub: #4a4a4a;
+  --bb-paper: #faf8f6;
+  --s-card: rgba(255, 255, 255, 0.9);
+  --s-card-line: #fff;
+  --s-solid: #fff;
+  --s-head: rgba(255, 255, 255, 0.72);
+  --s-head-line: rgba(20, 20, 20, 0.1);
+  --s-out: #141414;
+  --s-out-fg: #fff;
+  --s-input: #fff;
+}
+.page-shell {
+  --page-bg: var(--bb-paper);
+}
+html.theme-fade,
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition:
+    background-color 600ms ease,
+    color 600ms ease,
+    border-color 600ms ease,
+    box-shadow 600ms ease,
+    opacity 600ms ease !important;
+}
+
+/* ---- night: the aura of the page, the 小卡, the avatar row ---- */
+.aura-set {
+  position: absolute;
+  inset: 0;
+  transition: opacity 600ms ease;
+}
+.aura-night,
+:root[data-theme="dark"] .aura-day {
+  opacity: 0;
+}
+:root[data-theme="dark"] .aura-night {
+  opacity: 1;
+}
+.aura-night .aura {
+  background:
+    radial-gradient(60% 40% at 12% 20%, color-mix(in srgb, var(--aura-1) 45%, transparent) 0%, transparent 70%),
+    radial-gradient(55% 38% at 92% 48%, color-mix(in srgb, var(--aura-2) 30%, transparent) 0%, transparent 70%),
+    radial-gradient(75% 45% at 40% 98%, color-mix(in srgb, var(--aura-3) 50%, transparent) 0%, transparent 70%);
+}
+:root[data-theme="dark"] .page-shell .card-slot:not(.is-chat) {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+:root[data-theme="dark"] .page-shell .card-slot:not(.is-chat) .card-shell {
+  background: var(--bb-paper);
+}
+:root[data-theme="dark"] .card-face {
+  background: linear-gradient(165deg, var(--n-aura-3) 0%, #1c1724 52%, #110f16 100%);
+  color: var(--bb-ink);
+}
+:root[data-theme="dark"] .card-slot.is-active:not(.is-chat) {
+  box-shadow:
+    0 0 60px color-mix(in srgb, var(--n-aura-1) 33%, transparent),
+    0 24px 60px rgba(0, 0, 0, 0.5);
+}
+:root[data-theme="dark"] .face-top {
+  color: #d9d5e2;
+}
+:root[data-theme="dark"] .face-latin {
+  color: var(--n-accent);
+}
+:root[data-theme="dark"] .face-sheen {
+  mix-blend-mode: screen;
+}
+:root[data-theme="dark"] .face-reserve {
+  background: repeating-linear-gradient(135deg, #17141e 0 12px, #1e1a28 12px 24px);
+}
+:root[data-theme="dark"] .icon-button:not(.send-button):hover,
+:root[data-theme="dark"] .icon-button:not(.send-button):focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+}
+:root[data-theme="dark"] .page-shell .avatar-choice-mark {
+  background: linear-gradient(140deg, var(--n-aura-3), var(--n-aura-2));
+}
+:root[data-theme="dark"] .page-shell .avatar-choice-mark .reserve-dot {
+  color: rgba(255, 255, 255, 0.4);
+}
+:root[data-theme="dark"] .page-shell .avatar-choice.selected .avatar-choice-mark {
+  outline-color: var(--bb-ink);
+}
+:root[data-theme="dark"] .page-shell .head-account,
+:root[data-theme="dark"] .page-shell .brand {
+  color: var(--bb-ink);
+}
+.avatar-choice {
+  top: 22px;
+}
+
+/* ---- home on a phone: the same stack as the desktop - the front card, the neighbours peeking out on both sides ---- */
+@media (max-width: 600px) {
+  /* The card is as wide as the stack's own number (preview.ts sets --card-w): the same in every phase but the chat. */
+  .page-shell[data-phase] .card-slot:not(.is-chat) {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--card-w, 294px);
+    height: calc(100% - 22px);
+    min-height: 0;
+  }
+  /* The old phone layout hid everything but the front card; the neighbours are part of the stack now. */
+  .page-shell[data-phase="browse"] .card-slot:not(.is-active):not(.is-hidden-slot),
+  .page-shell[data-phase="hover"] .card-slot:not(.is-active):not(.is-hidden-slot) {
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .page-shell[data-phase] .avatar-choice {
+    transform: translate(-50%, 0) translateX(var(--avatar-x)) translateY(var(--avatar-y));
+  }
+  /* Room for the chosen avatar's ring above the footer note, and for the far ones rising on the oval. */
+  .page-shell[data-phase] .avatar-nav {
+    height: 86px;
+    margin-top: 0;
+  }
+  .page-shell[data-phase] .avatar-choice {
+    top: 20px;
+  }
+}
+
+/* ---- the welcome on the card: a play pill, voice only ---- */
+.page-shell .face-voice {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  font: inherit;
+  color: var(--bb-ink);
+  cursor: pointer;
+  position: relative;
+  z-index: 2;
+  transition: transform 160ms var(--bb-ease);
+}
+.page-shell .face-voice:active {
+  transform: scale(0.98);
+}
+.face-voice:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.face-bars {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  display: block;
+}
+.face-wave {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: rgba(20, 20, 20, 0.24);
+}
+/* Part 49: the playing voice is shown by the played part of these bars (.pk-played, below); the grey ones stay as they are. */
+.face-dur {
+  font-family: var(--bb-mono);
+  font-size: 11px;
+  color: var(--bb-sub);
+}
+.face-voice[data-playing="true"] .face-play {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.face-play {
+  transition: box-shadow 240ms ease;
+}
+:root[data-theme="dark"] .face-voice {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+:root[data-theme="dark"] .face-play {
+  background: var(--n-accent);
+  color: #0c0b10;
+}
+:root[data-theme="dark"] .face-wave {
+  color: rgba(255, 255, 255, 0.24);
+}
+/* the head's one-line next step (体验已结束 …) and the footer note read on the dark page too */
+:root[data-theme="dark"] .page-shell .site-head .head-hint,
+:root[data-theme="dark"] .page-shell .site-head .head-note,
+:root[data-theme="dark"] .page-shell .preview-note {
+  color: var(--bb-sub);
+}

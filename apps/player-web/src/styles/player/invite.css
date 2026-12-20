@@ -1,0 +1,73 @@
+/* Provider-live additions: keep to the existing palette and bubble language. */
+.invite-entry {
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.invite-dialog {
+  border: none;
+  width: min(320px, calc(100vw - 32px));
+}
+.invite-dialog form {
+  display: grid;
+}
+.invite-dialog input {
+  min-width: 0;
+  font: inherit;
+  font-size: 16px;
+}
+.invite-state {
+  margin: 0;
+  color: #35433e;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.invite-state:empty {
+  display: none;
+}
+.invite-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.invite-actions button {
+  min-height: 44px;
+  font: inherit;
+  border-radius: 999px;
+  padding: 6px 16px;
+  background: #fff;
+}
+.invite-actions button[type="submit"] {
+  color: #fff;
+}
+.invite-actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.voice-seconds {
+  font-size: 12px;
+  margin-left: 4px;
+  opacity: 0.72;
+}
+.message-row.not-sent,
+.message-row.delivery-unconfirmed {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+.message-send-state {
+  max-width: 100%;
+  color: #615044;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.site-head:has(.invite-entry) .head-note {
+  margin-left: auto;
+  margin-right: 12px;
+}

@@ -1,0 +1,332 @@
+/* ======================================================================================================================
+   Part 24b-1: the administrator console, second design (design/burbur-v2: AdminNav, Dashboard, Invites, Stats, Usage, System).
+   Motion durations are multiplied by --ad-motion, which prefers-reduced-motion sets to 0 (one rule at :root, so no console
+   selector needs its own media query). Colours and sizes of data travel as custom properties (the CSP has no inline styles).
+   ====================================================================================================================== */
+:root {
+  --ad-motion: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ad-motion: 0;
+  }
+}
+.account-admin-page.admin-shell {
+  /* Part 24b-3 (design/burbur-v2 Palette): one calm set of colours for the whole console. Text on a card is #2B2833 (13.6:1) or
+     the secondary #6E6875 (5.1:1); no fill is pure black. */
+  --ad-bg: #f6f4f1;
+  --ad-surface: #fff;
+  --ad-hairline: #ece8e3;
+  --ad-border: #e2ddd6;
+  --ad-text: #2b2833;
+  --ad-muted: #6e6875;
+  --ad-primary: #5b4fc4;
+  --ad-primary-hover: #4d41b0;
+  --ad-tint: #eeebfa;
+  --ad-tint-ink: #3f3596;
+  --ad-primary-soft: var(--ad-tint);
+  --ad-danger: #b23a26;
+  --ad-danger-soft: #fbedea;
+  --ad-ok: #2f7a4f;
+  --ad-ok-soft: #e7f3ec;
+  --ad-warn: #8a5a00;
+  --ad-warn-soft: #fdf3dc;
+  --ad-radius: 12px;
+  --ad-card-radius: 18px;
+  --ad-page-max: 1680px;
+  --ad-nav-width: 232px;
+  --ad-line: var(--ad-hairline);
+  --ad-ease: cubic-bezier(0.2, 0.82, 0.24, 1);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  font-family: -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.account-admin-page.admin-shell[data-nav="collapsed"] {
+  --ad-nav-width: 68px;
+}
+.account-admin-page.admin-shell [hidden] {
+  display: none !important;
+}
+
+/* ---- top bar: only the login page shows a header; the account card floats at the foot of the sidebar ---- */
+.account-admin-page.admin-shell .admin-topbar {
+  position: relative;
+  z-index: 30;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+.account-admin-page.admin-shell .admin-brand {
+  display: none;
+}
+.account-admin-page.admin-shell[data-surface="login"] .admin-topbar {
+  height: 72px;
+  padding: 0 36px;
+}
+.account-admin-page.admin-shell[data-surface="login"] .admin-brand {
+  display: flex;
+  align-items: center;
+}
+.account-admin-page.admin-shell[data-surface="login"] .admin-brand h1 {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.account-admin-page.admin-shell .admin-account {
+  position: fixed;
+  left: 14px;
+  width: calc(var(--ad-nav-width) - 28px);
+  transition: width calc(280ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell .admin-account-toggle {
+  display: block;
+  width: 100%;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  transition: background calc(200ms * var(--ad-motion));
+}
+.account-admin-page.admin-shell .admin-menu {
+  top: auto;
+  bottom: calc(100% + 8px);
+  right: auto;
+  left: 0;
+  min-width: 220px;
+  animation: adPop calc(220ms * var(--ad-motion)) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell[data-nav="collapsed"] .admin-account-toggle {
+  padding: 0;
+  text-align: center;
+  font-size: 15px;
+}
+
+/* ---- sidebar: the AdminNav board ---- */
+.account-admin-page.admin-shell .admin-sidebar {
+  justify-content: flex-start;
+  border: 0;
+}
+.admin-side-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 0 10px;
+}
+.admin-hand {
+  height: 30px;
+  width: auto;
+  color: var(--ad-text);
+}
+.admin-tag {
+  display: flex;
+  align-items: center;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+.account-admin-page.admin-shell .admin-env {
+  flex-basis: 100%;
+  padding: 0;
+  background: transparent;
+  color: var(--ad-muted);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11px;
+}
+.account-admin-page.admin-shell .admin-nav-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.admin-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.account-admin-page.admin-shell .admin-nav-title {
+  margin: 0;
+}
+.account-admin-page.admin-shell .admin-nav-item {
+  position: relative;
+  transition:
+    background calc(220ms * var(--ad-motion)) var(--ad-ease),
+    color calc(220ms * var(--ad-motion)) var(--ad-ease),
+    padding calc(220ms * var(--ad-motion)) var(--ad-ease),
+    transform calc(220ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell .admin-nav-item:active {
+  transform: scale(0.98);
+}
+.account-admin-page.admin-shell .admin-nav-item[data-trail="true"] {
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .admin-nav-sub {
+  height: 32px;
+  min-height: 32px;
+  margin-left: 22px;
+  font-size: 13px;
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .admin-nav-sub::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+}
+.account-admin-page.admin-shell .admin-nav-sub {
+  padding-left: 22px;
+}
+.account-admin-page.admin-shell[data-nav="collapsed"] .admin-nav-sub {
+  margin-left: 0;
+}
+.account-admin-page.admin-shell[data-nav="collapsed"] .admin-nav-sub::before,
+.account-admin-page.admin-shell[data-nav="collapsed"] .admin-side-brand > :not(.admin-hand) {
+  display: none;
+}
+.account-admin-page.admin-shell[data-nav="collapsed"] .admin-hand {
+  max-width: 40px;
+}
+.account-admin-page.admin-shell .admin-frame {
+  transition: grid-template-columns calc(280ms * var(--ad-motion)) var(--ad-ease);
+}
+
+/* ---- content ---- */
+.account-admin-page.admin-shell .admin-content {
+  container-type: inline-size;
+  container-name: adc;
+}
+.admin-content > section[data-panel]:not([hidden]) {
+  animation: adIn calc(360ms * var(--ad-motion)) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell .admin-content h2 {
+  margin: 0 0 14px;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+.account-admin-page.admin-shell[data-surface="login"] .admin-content h2 {
+  font-size: 20px;
+}
+.account-admin-page.admin-shell .admin-content .page-head {
+  display: flex;
+}
+.account-admin-page.admin-shell .admin-statusbar,
+.account-admin-page.admin-shell .invite-admin-status {
+  background: transparent;
+  border-top: 0;
+}
+.account-admin-page.admin-shell .page-head button.admin-secondary,
+.account-admin-page.admin-shell .ov-chart-tools button.admin-secondary,
+.account-admin-page.admin-shell .ov-reload,
+.account-admin-page.admin-shell .sys-reload {
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--ad-border);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ---- a pill switch ---- */
+.seg {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #f3f0ec;
+}
+.page-head .seg {
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #fff;
+}
+.account-admin-page.admin-shell .seg-button {
+  min-height: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background calc(200ms * var(--ad-motion)) var(--ad-ease),
+    color calc(200ms * var(--ad-motion)) var(--ad-ease),
+    box-shadow calc(200ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell .seg-m .seg-button {
+  padding: 0 16px;
+}
+.account-admin-page.admin-shell .seg-icon {
+  width: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.account-admin-page.admin-shell .seg-button:focus-visible {
+  outline: 2px solid var(--ad-primary);
+  outline-offset: 2px;
+}
+
+/* ---- cards ---- */
+.account-admin-page.admin-shell .ov-status {
+  gap: 8px;
+  max-width: 100%;
+}
+.account-admin-page.admin-shell .ov-status[data-tone="ok"] {
+  background: var(--ad-ok-soft);
+  color: var(--ad-ok);
+}
+.account-admin-page.admin-shell .ov-status[data-tone="warn"] {
+  background: var(--ad-warn-soft);
+  color: var(--ad-warn);
+}
+.account-admin-page.admin-shell .ov-status .admin-badge {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .ov-status .admin-badge::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* the white sections of a page */
+.ov-chart,
+.cost-chart,
+.stat-active,
+.stat-detail,
+.cost-models,
+.cost-dated {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0 0 20px;
+  padding: 20px 22px;
+  border-radius: 24px;
+  background: #fff;
+  animation: adIn calc(400ms * var(--ad-motion)) var(--ad-ease) both;
+}

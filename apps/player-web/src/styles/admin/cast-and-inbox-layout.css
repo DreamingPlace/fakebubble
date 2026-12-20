@@ -1,0 +1,229 @@
+/* ---- 关系与故事 ---- */
+/* one save for the page, at its foot and always in view (as 角色工作台's save bar) */
+.account-admin-page.admin-shell [data-panel="cast"] .cs-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ad-sp-3, 12px);
+  padding: 12px 24px;
+  border: 1px solid var(--ad-hairline);
+  border-radius: var(--ad-card-radius);
+  background: #fff;
+  box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.04);
+  animation: adPageIn var(--ad-t-open) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell [data-panel="cast"] .cs-savebar[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell [data-panel="cast"] .cs-savestate {
+  color: var(--ad-muted);
+  font-size: 13px;
+  transition: color var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell [data-panel="cast"] .cs-savestate[data-state="dirty"] {
+  color: var(--ad-amber-ink);
+  font-weight: 700;
+}
+/* 显示未上线 sits in the head of the 关系 card, beside 怎么看 */
+.account-admin-page.admin-shell [data-panel="cast"] .cs-grid-card > .cs-card-head .cs-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ad-sp-3, 12px);
+}
+/* the pair panel: 相处 has a visible label above its growing box */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cast .cs-treatment {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.account-admin-page.admin-shell [data-panel="cast"] .cs-treatment > textarea,
+.account-admin-page.admin-shell [data-panel="cast"] .cs-pair-note {
+  width: 100%;
+  resize: none;
+}
+/* column names are never under 11 px (they were 10 px between 1040 and 1250 px of content) */
+/* the pair panel stays beside the grid down to about 860 px of content (1280 windows included); the grid's cells share what is left */
+@container adc (max-width: 1250px) {
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-head-col {
+    font-size: 11px;
+  }
+}
+@container adc (max-width: 1040px) {
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-main {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 380px);
+  }
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-main:has(> .cs-side[hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-grid-card {
+    --cell-min: 28px;
+    padding: 12px;
+  }
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-grid {
+    grid-template-columns: minmax(56px, max-content) repeat(var(--n, 15), minmax(28px, 1fr));
+    gap: 2px;
+  }
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-head-col {
+    padding: 0;
+    font-size: 11px;
+  }
+  /* with the panel beside the grid the columns are narrow: a name that does not fit wraps under itself (never cut) */
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-head-col .cs-head-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    line-height: 1.2;
+  }
+}
+@container adc (max-width: 860px) {
+  .account-admin-page.admin-shell [data-panel="cast"] .cs-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- 共创收件箱 (rule I: cards for waiting items, a table for 已处理, the bulk bar) ---- */
+/* filters: status · ★ · search on one row; 全部角色, each character and 显示未上线 (last) flow on the next */
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-filter-row,
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-who-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-filter-row > .cc-chip-row,
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-who-row > .cc-chip-row {
+  display: contents;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-filter-row > input[type="search"] {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+/* 采纳 on one answer is an outlined accent button: the one solid primary of the card is 采纳全部 */
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-answer button.cc-adopt-now:not(:disabled) {
+  border-color: var(--ad-primary);
+  background: #fff;
+  color: var(--ad-primary);
+  font-weight: 600;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-answer button.cc-adopt-now:hover:not(:disabled) {
+  border-color: var(--ad-primary-hover);
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+}
+/* ⋯ opens the rarer actions in a row under the answer's buttons; every button in it is the same small secondary */
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-more-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  animation: adIn calc(200ms * var(--ad-motion)) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-more-row[hidden] {
+  display: none;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-more-row > button {
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--ad-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ad-text);
+  font-size: 13px;
+  font-weight: 400;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-more-row > button:hover:not(:disabled) {
+  border-color: var(--ad-primary);
+  color: var(--ad-tint-ink);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation button.cc-more {
+  min-width: 32px;
+  padding: 0 8px;
+}
+/* an answer that was just handled folds away (height, opacity), then shows up under 「已处理 n 条」 */
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-answer {
+  transition:
+    opacity calc(220ms * var(--ad-motion)) var(--ad-ease),
+    transform calc(220ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-answer.is-leaving {
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+}
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-handled-fold {
+  border-top: 1px solid var(--ad-hairline);
+  padding-top: 10px;
+}
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-handled-fold > summary {
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-handled-fold[open] > :not(summary) {
+  margin-top: 10px;
+  animation: adIn calc(200ms * var(--ad-motion)) var(--ad-ease) both;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-handled-fold .cc-answer {
+  background: transparent;
+  border: 1px solid var(--ad-hairline);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-chip-kind {
+  background: var(--ad-bg);
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-chip-progress {
+  background: var(--ad-bg);
+  color: var(--ad-text);
+  font-variant-numeric: tabular-nums;
+}
+/* 已处理: one table of single items, newest first; a row opens in place */
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-handled {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  animation: adPageIn var(--ad-t-slide) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-handled[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-handled > .cc-handled-more {
+  align-self: center;
+}
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-handled-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 20px 16px 52px;
+  border-top: 1px solid var(--ad-hairline);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-cocreation .cc-area {
+  resize: none;
+}
+/* 加入说话档案 opens in the page, under the answer, line or table it came from (no drawer) */
+.account-admin-page.admin-shell .sp-adopt-panel {
+  margin: 8px 0;
+  padding: 16px 20px;
+  border: 1px solid var(--ad-primary);
+  border-radius: var(--ad-radius);
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(30, 24, 60, 0.08);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .sp-adopt-head h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.account-admin-page.admin-shell .sp-adopt .sp-text {
+  min-height: 112px;
+  resize: none;
+}
+.account-admin-page.admin-shell .sp-adopt .sp-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

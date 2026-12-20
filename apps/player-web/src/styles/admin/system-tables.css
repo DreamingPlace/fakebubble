@@ -1,0 +1,127 @@
+/* ---- 系统状态: the earlier layout; numbers and badges in the 安全 list line up on the right; 重试 under a read that failed ---- */
+.account-admin-page.admin-shell [data-panel="system"] .sys-security .admin-kv dd {
+  justify-self: end;
+  text-align: right;
+}
+.account-admin-page.admin-shell [data-panel="system"] .sys-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .system-section > .admin-hint:has(+ .sys-actions) {
+  margin-bottom: 0;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-actions > button {
+  height: 40px;
+  margin: 0;
+  padding: 0 20px;
+  font-size: 14px;
+  border-radius: 999px;
+}
+/* 技术指标: the columns share the card's width (short cells; the counts are on hover), so nothing is cut off at the right */
+.account-admin-page.admin-shell [data-panel="system"] .system-metrics .ops-grid {
+  overflow-x: visible;
+}
+.account-admin-page.admin-shell [data-panel="system"] .system-metrics .ops-grid > :is(.ot-head, .ot-body) {
+  width: 100%;
+  min-width: 0;
+}
+
+/* 技术指标: the number columns keep a clear gap between them */
+.account-admin-page.admin-shell [data-panel="system"] .system-metrics .ops-grid :is(.ot-head, .ot-row) {
+  column-gap: 12px;
+}
+.account-admin-page.admin-shell [data-panel="system"] .system-metrics .ops-grid .ot-head .ot-cell {
+  white-space: nowrap;
+}
+/* 未确认的调用: one 核对 button per call; the amount and the confirm open in a row below it, so the table fits its card */
+.account-admin-page.admin-shell [data-panel="system"] .sys-unknown-calls .sys-uc-settle {
+  text-align: right;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls .sys-uc-toggle {
+  height: 32px;
+  padding: 0 14px;
+}
+.account-admin-page.admin-shell [data-panel="system"] .sys-unknown-calls tr.sys-uc-open > td {
+  padding: 12px 16px 16px;
+  background: var(--ad-wash, rgba(0, 0, 0, 0.025));
+  white-space: normal;
+}
+.account-admin-page.admin-shell [data-panel="system"] .sys-unknown-calls tr.sys-uc-open:not([hidden]) > td > * {
+  animation: ad-open-below var(--ad-t-open) var(--ad-ease);
+}
+.account-admin-page.admin-shell [data-panel="system"] .sys-unknown-calls .sys-uc-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls .sys-uc-amount {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ad-muted, inherit);
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls .sys-uc-amount input {
+  width: 176px;
+  max-width: none;
+  height: 40px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) #admin-system .sys-unknown-calls .sys-uc-form > button {
+  align-self: flex-end;
+  margin: 0;
+  height: 40px;
+  padding: 0 20px;
+}
+
+/* 管理员与权限: the list first, the add form folded under 新管理员 below it (opens in place, with motion) */
+.account-admin-page.admin-shell section[data-panel="members"] .mb-new {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+}
+.account-admin-page.admin-shell section[data-panel="members"] .mb-new > .mb-add {
+  align-self: stretch;
+  animation: ad-open-below var(--ad-t-open) var(--ad-ease);
+}
+.account-admin-page.admin-shell section[data-panel="members"] .mb-new > .mb-add[hidden] {
+  display: none;
+}
+/* the open person: 保存权限 on its own row, the login-code actions on the next */
+.account-admin-page.admin-shell .members-list .admin-member > :is(.mb-actions, .mb-credentials) {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+/* the open person's 权限预设 reads like the add form's: a label, then the preset buttons, no grey band */
+.account-admin-page.admin-shell .members-list .permission-presets {
+  margin-bottom: 10px;
+  padding: 0;
+  background: transparent;
+}
+.account-admin-page.admin-shell .members-list .permission-presets > span {
+  margin-right: 4px;
+}
+
+/* copy and boxes: the 备注 of 积分发放 grows (rule T) and stays the height of the fields beside it at one line */
+.account-admin-page.admin-shell .points-form textarea[id="points-note"] {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 18px;
+}
+/* 邀请与额度: the open batch's codes sit in the batch box without a second frame (boxes are never three deep) */
+.account-admin-page.admin-shell .tiers-detail .tiers-codes-card {
+  border: 0;
+  border-top: 1px solid var(--ad-hairline);
+  border-radius: 0;
+}

@@ -1,6 +1,6 @@
 // the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readMainCss } from '../../../../../scripts/player-css.ts';
 import test from 'node:test';
 import { humanIssue } from '../../../src/features/admin/cast/cast-model.ts';
 import { rolePicker } from '../../../src/features/admin/shell/role-picker.ts';
@@ -10,7 +10,7 @@ import { pageHead } from '../../../src/features/admin/ui/page-head.ts';
 import type { CharacterDetail, CharacterProfile } from '../../../src/services/character-admin-api.ts';
 import { flush, installFakeDom, type FakeElement } from '../fake-dom.ts';
 
-const css = readFileSync(new URL('../../../src/styles/main.css', import.meta.url), 'utf8');
+const css = readMainCss();
 /** Everything the console owns: from the first 24b-1 block to the player-only block. */
 const consoleCss = css.slice(
   css.indexOf('Part 24b-1: the administrator console'),

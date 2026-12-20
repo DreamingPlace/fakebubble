@@ -1,0 +1,382 @@
+/* ---- 共创收件箱 (Inbox3): fixed cards, three to a row; the detail opens under its row ---- */
+.account-admin-page.admin-shell #admin-cocreation .cc-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: auto;
+  max-height: none;
+  min-height: 0;
+  overflow: visible;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-list-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px 0 10px;
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-star-filter {
+  height: 34px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-star-filter[aria-pressed="true"] {
+  border-color: #e8c77a;
+  background: var(--ad-warn-soft);
+  color: var(--ad-warn);
+}
+.account-admin-page.admin-shell #admin-cocreation input[type="search"] {
+  flex: 1;
+  max-width: 420px;
+  height: 34px;
+  min-height: 34px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: none;
+  overflow: visible;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-row {
+  position: relative;
+  box-sizing: border-box;
+  height: 176px;
+  padding: 0;
+  border: 1.5px solid var(--ad-hairline);
+  border-radius: 16px;
+  background: #fff;
+  display: block;
+  overflow: hidden;
+  transition:
+    border-color var(--ad-t-slide) var(--ad-ease),
+    box-shadow var(--ad-t-slide) var(--ad-ease),
+    background var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-row:hover {
+  border-color: var(--ad-tint-line);
+  box-shadow: 0 6px 18px rgba(43, 40, 51, 0.06);
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-row.is-active {
+  border-color: var(--ad-primary);
+  background: #fff;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-row.is-selected {
+  border-color: var(--ad-tint-line);
+  background: #fbfafe;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-row .cc-check {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  z-index: 2;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-row-open {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 22px minmax(0, 1fr) 26px;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 14px 16px 12px 44px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ad-text);
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-row-open:hover {
+  background: transparent;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-pseudonym,
+.account-admin-page.admin-shell #admin-cocreation .cc-when {
+  color: var(--ad-muted);
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-when {
+  margin-left: auto;
+  font-size: 11px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-text {
+  display: block;
+  min-height: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 66%, transparent);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 66%, transparent);
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-first {
+  display: block;
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-count {
+  color: var(--ad-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-spacer {
+  flex: 1;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #f0ece7;
+  color: var(--ad-muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-chip-new {
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-chip-processed,
+.account-admin-page.admin-shell #admin-cocreation .cc-chip-adopted {
+  background: var(--ad-ok-soft);
+  color: var(--ad-ok);
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-chip-star {
+  padding: 0;
+  background: transparent;
+  color: #b07a00;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-chip-draft {
+  background: var(--ad-warn-soft);
+  color: var(--ad-warn);
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-chip-points {
+  background: var(--ad-ok-soft);
+  color: var(--ad-ok);
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 176px;
+  margin: 0;
+  border: 1.5px dashed var(--ad-border);
+  border-radius: 16px;
+  color: var(--ad-muted);
+  font-size: 14px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-empty[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-detail-row {
+  grid-column: 1 / -1;
+  list-style: none;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-detail {
+  display: block;
+  box-sizing: border-box;
+  padding: 18px 20px;
+  border: 1.5px solid var(--ad-tint-line);
+  border-radius: 16px;
+  background: #fff;
+  animation: adPageIn var(--ad-t-open) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-detail[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-detail-head h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-detail-head p {
+  flex: 1;
+  margin: 0;
+  color: var(--ad-muted);
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-detail-actions {
+  display: flex;
+  gap: 8px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-detail-actions button,
+.account-admin-page.admin-shell #admin-cocreation .cc-answer-actions button,
+.account-admin-page.admin-shell #admin-cocreation .cc-adopt-actions button {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 24px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-detail-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-left {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-group > h4 {
+  margin: 0;
+  color: var(--ad-tint-ink);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ad-bg);
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-card-prompt {
+  margin: 0;
+  color: var(--ad-muted);
+  font-size: 12px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-answer-text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-answer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.account-admin-page.admin-shell #admin-cocreation button.cc-adopt-open,
+.account-admin-page.admin-shell #admin-cocreation button.cc-adopt-story {
+  border-color: var(--ad-tint-line);
+  color: var(--ad-tint-ink);
+  font-weight: 700;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-target {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-target[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-target-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-target-where {
+  color: var(--ad-muted);
+  font-size: 12px;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-target-text,
+.account-admin-page.admin-shell #admin-cocreation .cc-target-empty {
+  margin: 0;
+  white-space: pre-line;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-target-empty {
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-adopt-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.account-admin-page.admin-shell #admin-cocreation button.cc-adopt-save {
+  border-color: var(--ad-primary);
+  color: var(--ad-tint-ink);
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-saved {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ad-ok);
+  font-size: 13px;
+  animation: adPageIn var(--ad-t-open) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell #admin-cocreation a.cc-go {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--ad-tint-line);
+  border-radius: 999px;
+  color: var(--ad-tint-ink);
+  font-weight: 700;
+  text-decoration: none;
+}

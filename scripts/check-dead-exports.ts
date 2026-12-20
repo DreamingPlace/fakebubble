@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { readMainCss } from './player-css.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const isTest = (file: string) => file.startsWith('tests/') || file.startsWith('apps/player-web/tests/');
@@ -794,8 +795,7 @@ export function staleScriptAllowEntries(allow: ScriptAllow[]): string[] {
 
 /** Report only. `maybeDynamic` starts with a prefix the source completes. */
 export function findUnusedCssClasses(): { unused: string[]; maybeDynamic: string[] } {
-  const cssFile = 'apps/player-web/src/styles/main.css';
-  const css = readFileSync(join(root, cssFile), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const css = readMainCss(root).replace(/\/\*[\s\S]*?\*\//g, '');
   // Selector text is what comes before a `{` (back to the previous `{`, `}` or `;`); declarations never hold a class selector.
   const classes = new Set<string>();
   for (const m of css.matchAll(/(?:^|[{};])([^{};]*)\{/g)) {
@@ -805,7 +805,7 @@ export function findUnusedCssClasses(): { unused: string[]; maybeDynamic: string
   }
   const sources = execFileSync('git', ['ls-files', 'apps/player-web/src'], { cwd: root, encoding: 'utf8' })
     .split('\n')
-    .filter((file) => file && file !== cssFile && /\.(ts|html|css|json|svg)$/.test(file))
+    .filter((file) => /\.(ts|html|json|svg)$/.test(file))
     .map((file) => readFileSync(join(root, file), 'utf8'))
     .join('\n');
   const words = new Set(sources.match(/[\w-]+/g) ?? []);

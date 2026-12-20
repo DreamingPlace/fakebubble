@@ -1,0 +1,167 @@
+/* ======================================================================================================================
+   Admin audit (docs/status/admin-audit.md). Written last, so a rule here wins over the page rules above at the same weight.
+   Rules use the console's class weight (`.account-admin-page.admin-shell`, pages by `[data-panel]`); a rule keeps the id
+   weight (`:is(.admin-shell, #ad-layout)` or a page or form id) only where an earlier console rule outweighs the class
+   weight on the same property of the same element (most of those carry id weight themselves). Motion uses the console's
+   tokens, which prefers-reduced-motion sets to 0.
+   ====================================================================================================================== */
+
+/* ---- §16 list states: skeleton, slow, failed, empty ---- */
+.account-admin-page.admin-shell .ad-list-state[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell .ad-list-state {
+  padding: 8px 0;
+  animation: ad-fade-in var(--ad-t-open) var(--ad-ease);
+}
+.account-admin-page.admin-shell .ad-skeleton {
+  display: grid;
+  gap: 10px;
+}
+.account-admin-page.admin-shell .ad-skeleton-row {
+  display: block;
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--ad-wash) 0%, var(--ad-tint-line) 50%, var(--ad-wash) 100%);
+  background-size: 200% 100%;
+  opacity: 0.6;
+  animation: ad-shimmer calc(1400ms * var(--ad-motion) + 1ms) linear infinite;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .ad-skeleton-row:nth-child(2) {
+  width: 82%;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .ad-skeleton-row:nth-child(3) {
+  width: 64%;
+}
+.account-admin-page.admin-shell .ad-list-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ad-list-line.is-error {
+  color: var(--ad-danger);
+}
+@keyframes ad-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@keyframes ad-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ad-open-below {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---- §15 inline panels (they replace drawers and dialogs) ---- */
+.account-admin-page.admin-shell .ad-inline-panel[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell .ad-inline-panel {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 8px 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--ad-line);
+  border-radius: 10px;
+  background: var(--ad-wash);
+  animation: ad-open-below var(--ad-t-open) var(--ad-ease);
+  transition: opacity var(--ad-t-remove) var(--ad-ease);
+}
+.account-admin-page.admin-shell .ad-inline-panel[data-state="closing"] {
+  opacity: 0;
+}
+
+/* 导出: one wrapping row of label + control groups, then 导出 · 取消 */
+.account-admin-page.admin-shell .ex-panel .ex-body {
+  flex-wrap: wrap;
+  margin: 0;
+}
+.account-admin-page.admin-shell .ex-panel .ex-row {
+  display: flex;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .ex-panel .ex-input {
+  width: auto;
+  min-width: 160px;
+  max-width: 260px;
+}
+.account-admin-page:is(.admin-shell, #ad-layout) .ex-panel input.admin-date-input {
+  width: 152px;
+  min-width: 152px;
+}
+.account-admin-page.admin-shell .ex-panel .ex-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ---- section headings read as headings: 15 / 600, dark; labels stay 13, grey ---- */
+.account-admin-page.admin-shell #admin-characters .wb-card :is(h4.wb-sec, h3.sp-title, .ad-section-title),
+.account-admin-page:is(.admin-shell, #ad-layout) .wb-card :is(h4.wb-sec, h3.sp-title, .ad-section-title) {
+  color: var(--ad-text);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.account-admin-page.admin-shell .ad-list-content[data-stale="true"] {
+  opacity: 0.45;
+  transition: opacity var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell .ad-list-content {
+  display: grid;
+  gap: var(--ad-sp-5, 24px);
+}
+
+/* ---- the navigation list ends above the account footer (it never scrolls under it); the list scrolls inside itself if it must ---- */
+.account-admin-page.admin-shell .admin-sidebar {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.account-admin-page.admin-shell .admin-nav-groups {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+/* every item fits without scrolling: the row height follows the window's height (28 px at 800 high, 34 at 900, 38 from 1000 up;
+   no media query: the console has none but the narrow notice) */
+.account-admin-page.admin-shell .admin-nav-item {
+  height: clamp(28px, calc(5.5dvh - 15.5px), 38px);
+  min-height: clamp(28px, calc(5.5dvh - 15.5px), 38px);
+}
+
+/* ---- the rail's 显示未上线 is an icon on the 64 px rail (its words come with the expanded rail) ---- */
+.account-admin-page:is(.admin-shell, #ad-layout) .admin-pick-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell .admin-pick-toggle .short {
+  display: inline-flex;
+}
+.account-admin-page.admin-shell .wb-roster:is(:hover, :focus-within) .admin-pick-toggle .short {
+  display: none;
+}
