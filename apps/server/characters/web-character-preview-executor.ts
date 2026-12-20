@@ -21,6 +21,12 @@ export class WebCharacterPreviewExecutor {
     this.activity = activity;
   }
   kick() {
+    // Self-healing, as the live chat's pass does: a console call left UNKNOWN without the marker gives its running-slot ticket back.
+    try {
+      this.runner.healUnknownTickets();
+    } catch (error) {
+      this.lastError = error instanceof DomainError ? error.code : 'PREVIEW_HEAL_FAILED';
+    }
     if (this.filling || this.controller.signal.aborted || this.runner.nextDue() === null) return;
     const fill = this.fill()
       .catch((error) => {

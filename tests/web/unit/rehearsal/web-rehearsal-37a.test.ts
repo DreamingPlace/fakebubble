@@ -831,3 +831,28 @@ test("a 单次预演 on the owner's own test key (Claude) holds and charges noth
   );
   assert.equal(f.store.get('SELECT 1 FROM web_provider_spending WHERE provider=?', 'anthropic'), undefined);
 });
+
+test("an UNKNOWN call on the owner's own test key took no ticket: it is not marked, frees nothing and the heal leaves it", async (t) => {
+  for (const where of ['single', 'rehearsal'] as const) {
+    const f = fixture(t);
+    Object.assign(f.store, { rehearsalTestModels: { anthropic: [{ id: 'claude-x', name: 'Claude X' }] } });
+    const tickets = () => f.store.all('SELECT provider,stage,phase,reserved FROM web_external_budgets ORDER BY 1,2,3');
+    const before = JSON.stringify(tickets());
+    if (where === 'single') f.single({ model: 'anthropic@claude-x-v7' });
+    else f.start({ models: ['anthropic@claude-x-v7'] });
+    f.behaviour.unknown = { provider: 'anthropic', turn: 1 };
+    await drain(f);
+    const row =
+      where === 'single'
+        ? f.store.get<{ state: string; output_hash: string | null }>(
+            "SELECT state,output_hash FROM web_character_preview_attempts WHERE phase='draft'",
+          )!
+        : f.store.get<{ state: string; output_hash: string | null }>(
+            "SELECT state,output_hash FROM web_rehearsal_calls WHERE provider='anthropic' AND phase='draft'",
+          )!;
+    assert.deepEqual([row.state, row.output_hash], ['unknown', null], where);
+    assert.equal(JSON.stringify(tickets()), before, `${where}: no ticket was taken or given back`);
+    assert.equal(f.runner().healUnknownTickets(), 0, where);
+    assert.equal(JSON.stringify(tickets()), before);
+  }
+});

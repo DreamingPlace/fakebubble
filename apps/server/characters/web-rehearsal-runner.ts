@@ -18,6 +18,13 @@ import { rehearsalDraftRef } from '../generation/web-text-routing.ts';
 import { isByokProvider } from '../../../packages/contracts/text-route.ts';
 import { logReplyScriptStripped } from '../generation/reply-script.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
+import {
+  healUnknownTickets,
+  markUnknownFreeingTickets,
+  ticketFreed,
+  type Ticket,
+  type TicketLedger,
+} from '../budget/web-external-tickets.ts';
 import { previewDigest, requirePreviewActor } from './web-character-preview.ts';
 import { webCharacterDeleted } from './web-character-deleted.ts';
 import { webCharacterPreviewsRunning } from './web-character-preview-schema.ts';
@@ -118,11 +125,22 @@ const REHEARSAL_PARALLEL = 3;
  * spent, key missing) does not change by waiting: the unit fails at once with its code.
  */
 const TEMPORARY_REFUSALS: ReadonlySet<string> = new Set(['WEB_DISPATCH_CAPACITY']);
+/** A call on the owner's own key (Claude / GPT) took no ticket; every other call took its provider's ticket of its price stage. */
+const REHEARSAL_TICKETS: TicketLedger<Call> = {
+  table: 'web_rehearsal_calls',
+  key: ['run_id', 'seq', 'phase'],
+  marker: 'output_hash',
+  ticket: (row) =>
+    isByokProvider(row.provider)
+      ? null
+      : { provider: row.provider, stage: 'text', phase: row.phase === 'draft' ? 'draft' : 'review' },
+};
 
 /**
  * Runs a 多轮预演 one unit at a time inside the preview queue's single text slot. The guarantees are the preview's:
  * the price must be in force, the local hold and the capacity ticket are taken BEFORE every provider call, an UNKNOWN call is never
- * sent again and keeps both its hold and its ticket (the unit is 未确认 and the other models go on), a known bill is settled once.
+ * sent again and keeps its hold, giving its ticket back once (the unit is 未确认 and the other models go on), a known bill is
+ * settled once.
  *
  * Replies come from the same two stages as a chat reply (the draft model of the column, then the house reviewer), through the
  * Routing table with one model per stage: a column is never silently written by another model.
@@ -227,13 +245,13 @@ export class WebRehearsalRunner {
     ensure(!webCharacterDeleted(this.store, row.character_id), 'CHARACTER_DELETED');
     return row;
   }
-  /** Uncertain reservations and sends keep BOTH the money hold and the capacity ticket; nothing resends them. */
+  /** Uncertain reservations and sends keep the money hold and nothing resends them; each gives its capacity ticket back once. */
   private uncertain(runId: string, seq: number) {
-    this.store.run(
-      "UPDATE web_rehearsal_calls SET state='unknown' WHERE run_id=? AND seq=? AND state IN ('intent','sent')",
-      runId,
-      seq,
-    );
+    markUnknownFreeingTickets(this.store, REHEARSAL_TICKETS, 'run_id=? AND seq=?', runId, seq);
+  }
+  /** UNKNOWN calls recorded without the marker still hold their ticket: free each once (see the preview runner). */
+  healUnknownTickets(): Ticket[] {
+    return this.on ? healUnknownTickets(this.store, REHEARSAL_TICKETS) : [];
   }
 
   // ---- queue -----------------------------------------------------------------------------------------------------------
@@ -580,6 +598,8 @@ export class WebRehearsalRunner {
       ).changes === 1,
       'REHEARSAL_BUDGET_CORRUPT',
     );
+    // A call that went UNKNOWN gave its ticket back then; one recorded without the marker still holds it.
+    if (ticketFreed(REHEARSAL_TICKETS, call)) return;
     ensure(
       this.store.run(
         `UPDATE web_external_budgets SET reserved=reserved-1 WHERE provider=? AND stage='text' AND phase=? AND reserved>0`,
