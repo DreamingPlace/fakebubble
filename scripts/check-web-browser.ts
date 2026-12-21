@@ -910,6 +910,123 @@ try {
     );
     await calm.close();
   }
+  {
+    // Dark-mode contrast on login error, invite error, world over-limit counter, and static legal pages.
+    const { phone, view } = await phoneContext('dark');
+    const measureDark = (selectors: string[]) =>
+      view.evaluate((list: string[]) => {
+        const ch = (css: string) => (css.match(/[\d.]+/g) ?? []).map(Number);
+        const lum = ([r, g, b]: number[]) => {
+          const [x, y, z] = [r!, g!, b!].map((v) => {
+            const c = v / 255;
+            return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * x! + 0.7152 * y! + 0.0722 * z!;
+        };
+        const blend = (top: number[], under: number[]) => {
+          const a = top[3] ?? 1;
+          return [
+            top[0]! * a + under[0]! * (1 - a),
+            top[1]! * a + under[1]! * (1 - a),
+            top[2]! * a + under[2]! * (1 - a),
+          ];
+        };
+        const behind = (el: Element) => {
+          const layers: number[][] = [];
+          for (let n: Element | null = el; n; n = n.parentElement) {
+            const c = ch(getComputedStyle(n).backgroundColor);
+            const a = c[3] ?? 1;
+            if (a > 0) layers.push([c[0]!, c[1]!, c[2]!, a]);
+            if (a >= 0.99) break;
+          }
+          return layers.reduceRight((under, layer) => blend(layer, under), [255, 255, 255]);
+        };
+        return list.map((selector) => {
+          const el = document.querySelector(selector);
+          if (!el) return { selector, missing: true, ratio: 0, bg: '', fg: [0, 0, 0] };
+          const s = getComputedStyle(el);
+          const bg = behind(el);
+          const fg = ch(s.color);
+          const [hi, lo] = [lum(bg), lum(fg)].sort((a, b) => b - a);
+          return {
+            selector,
+            missing: false,
+            ratio: Number(((hi! + 0.05) / (lo! + 0.05)).toFixed(2)),
+            bg: s.backgroundColor,
+            fg: [fg[0] ?? 0, fg[1] ?? 0, fg[2] ?? 0],
+          };
+        });
+      }, selectors) as Promise<{ selector: string; missing: boolean; ratio: number; bg: string; fg: number[] }[]>;
+
+    // Login error banner and 去注册 button
+    await view.getByRole('button', { name: '登录/注册' }).first().click();
+    await view.locator('.acct-login').waitFor({ timeout: 5000 });
+    await view.locator('.acct-login input[type="email"]').fill('nobody-dark@example.com');
+    await view.locator('.acct-login input[type="password"]').fill('wrongpass123');
+    await view.locator('.acct-login button[type="submit"]').click();
+    await view.locator('.acct-link.acct-goto-signup').waitFor({ timeout: 5000 });
+    const loginDark = await measureDark(['.acct-login .acct-status:not(:empty)', '.acct-link.acct-goto-signup']);
+    assert.notEqual(loginDark[0]!.bg, 'rgb(255, 228, 220)', 'dark login error banner is not day-coloured');
+    assert.ok(loginDark[0]!.ratio >= 4.5, `dark login error text >= 4.5:1 (got ${loginDark[0]!.ratio})`);
+    assert.ok(loginDark[1]!.ratio >= 4.5, `dark 去注册 button >= 4.5:1 (got ${loginDark[1]!.ratio})`);
+    // Log in with the existing test account so redeeming an invalid invite code populates .invite-state.
+    await view.locator('.acct-login input[type="email"]').fill(EMAIL);
+    await view.locator('.acct-login input[type="password"]').fill(PASSWORD);
+    await view.locator('.acct-login button[type="submit"]').click();
+    await view.locator('.acct-login').waitFor({ state: 'detached', timeout: 10_000 });
+
+    // Invite error text
+    await view.getByRole('button', { name: /阿泡/ }).first().click();
+    await view.locator('.mi-sheet').waitFor({ timeout: 5000 });
+    await view.getByRole('button', { name: '输入邀请码' }).click();
+    await view.locator('.invite-dialog').waitFor({ timeout: 5000 });
+    await view.locator('.invite-dialog input').fill('BADCODE');
+    await view.locator('.invite-dialog button[type="submit"]').click();
+    await view.locator('.invite-state:not(:empty)').waitFor({ timeout: 5000 });
+    const invDark = await measureDark(['.invite-state']);
+    assert.ok(invDark[0]!.ratio >= 4.5, `dark invite error >= 4.5:1 (got ${invDark[0]!.ratio})`);
+    await view.keyboard.press('Escape');
+    await view
+      .locator('.mi-sheet [aria-label="关闭"]')
+      .first()
+      .click()
+      .catch(() => view.keyboard.press('Escape'));
+
+    // World sheet over-limit counter keeps a visible warning colour at night
+    await view.locator('.head-world').click();
+    await view.locator('.wb-sheet').waitFor({ timeout: 5000 });
+    await view.locator('.wb-area').fill('长'.repeat(1501));
+    await view.locator('.wb-count[data-over="true"]').waitFor({ timeout: 5000 });
+    const wbDark = await measureDark(['.wb-count[data-over="true"]']);
+    const [wr, wg, wb] = wbDark[0]!.fg;
+    assert.ok(wbDark[0]!.ratio >= 4.5, `dark world over-limit counter >= 4.5:1 (got ${wbDark[0]!.ratio})`);
+    assert.ok(
+      wr! - wg! >= 50 && wr! - wb! >= 50,
+      `dark world over-limit counter keeps warning red/coral colour (got rgb(${wr},${wg},${wb}))`,
+    );
+    await view
+      .locator('.wb-sheet [aria-label="关闭"]')
+      .first()
+      .click()
+      .catch(() => view.keyboard.press('Escape'));
+
+    // Static legal pages follow dark colour scheme
+    for (const legalPath of ['/privacy.html', '/terms.html']) {
+      await view.goto(`${origin}${legalPath}`);
+      await view.locator('.legal-doc').waitFor({ timeout: 5000 });
+      const legalDark = await measureDark([
+        'body.legal-page',
+        '.legal-doc',
+        '.legal-doc .legal-meta',
+        '.legal-doc nav a',
+      ]);
+      assert.notEqual(legalDark[0]!.bg, 'rgb(246, 244, 239)', `${legalPath} is dark in night mode`);
+      for (const m of legalDark.slice(1)) {
+        assert.ok(m.ratio >= 4.5, `${legalPath} ${m.selector} >= 4.5:1 in dark (got ${m.ratio})`);
+      }
+    }
+    await phone.close();
+  }
   assert.deepEqual(errors, [], 'no uncaught page errors');
   process.stdout.write('browser check: PASS\n');
 } catch (error) {
