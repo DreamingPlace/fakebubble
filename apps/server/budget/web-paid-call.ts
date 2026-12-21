@@ -24,7 +24,11 @@ export interface PaidCallBudget<P extends string> {
 }
 
 /** The codes of a reserve that certainly sent nothing and reserved nothing: the budget refused, or the budget guard held the call back before any RPC. */
-const NOT_RESERVED = new Set(['WEB_SHARED_BUDGET_EXHAUSTED', 'WEB_BUDGET_BACKOFF', 'WEB_BUDGET_UNAVAILABLE']);
+export const NOT_RESERVED: ReadonlySet<string> = new Set([
+  'WEB_SHARED_BUDGET_EXHAUSTED',
+  'WEB_BUDGET_BACKOFF',
+  'WEB_BUDGET_UNAVAILABLE',
+]);
 
 /** The columns of a ledger row that the paid-call path reads and writes. A ledger row has more of its own. */
 export interface PaidRow {

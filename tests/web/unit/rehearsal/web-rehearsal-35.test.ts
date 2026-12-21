@@ -9,6 +9,8 @@ import { installRehearsalErase } from '../../../../apps/server/characters/web-re
 import { WebAccountAdmin } from '../../../../apps/server/admin/web-account-admin.ts';
 import { WebProviderBudget } from '../../../../apps/server/budget/web-provider-budget.ts';
 import { TICKET_FREED } from '../../../../apps/server/budget/web-external-tickets.ts';
+import { NOT_RESERVED } from '../../../../apps/server/budget/web-paid-call.ts';
+import { DomainError } from '../../../../packages/domain/errors.ts';
 import { WebCharacterAdmin } from '../../../../apps/server/characters/web-character-admin.ts';
 import { installWebCharacterCatalog } from '../../../../apps/server/characters/web-character-catalog.ts';
 import { WebCharacterPreviews } from '../../../../apps/server/characters/web-character-preview.ts';
@@ -141,6 +143,8 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
     unknown: null as null | { provider: string; turn: number },
     hintsBad: false,
     verdictUnknown: false,
+    /** Runs before the shared budget reserves, with the call's phase; a throw here means nothing was reserved. */
+    beforeReserve: null as null | ((phase: string) => void),
     /** Runs once the shared budget has reserved (it may throw, or abort the run). */
     afterReserve: null as null | (() => void),
     /** Runs while a call is at the provider, before its answer comes back (it may throw). */
@@ -178,6 +182,7 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
     reserve: (id, provider, fingerprint, micros) => {
       const parts = JSON.parse(id) as unknown[];
       events.push(`reserve:${parts[4]}:${parts[3]}`);
+      behaviour.beforeReserve?.(String(parts[4]));
       budget.reserve(id, provider, fingerprint, micros);
       behaviour.afterReserve?.();
     },
@@ -1094,4 +1099,121 @@ test('erasing a run keeps the marker of its UNKNOWN call, so the ticket is never
   assert.equal(firstDraft(f).output_hash, TICKET_FREED, 'erase blanks content, not the marker');
   assert.equal(f.runner().healUnknownTickets(), 0);
   assert.equal(draftTickets(f), 1);
+});
+
+// ---- a shared reserve that certainly reserved nothing: a known failure that charged nothing ------------------------------------
+
+test('a rehearsal call the shared budget certainly did not reserve is known, failed, charged nothing; the unit fails with the code', async (t) => {
+  for (const code of NOT_RESERVED)
+    for (const phase of ['draft', 'review', 'judge'] as const) {
+      const f = fixture(t);
+      const stage = phase === 'draft' ? 'draft' : 'review';
+      // Other calls already hold one ticket of each phase, so a ticket freed twice shows as 0 and one never freed as 2.
+      f.store.run("UPDATE web_external_budgets SET reserved=1 WHERE provider='deepseek' AND stage='text'");
+      f.start(
+        phase === 'judge'
+          ? {
+              source: { kind: 'memes', items: ['meme:落汤鸡', 'story:天台的约定'] },
+              withCast: true,
+              models: ['deepseek'],
+            }
+          : { models: ['deepseek'] },
+      );
+      f.behaviour.beforeReserve = (refused) => {
+        if (refused === phase) throw new DomainError(code);
+      };
+      const settled: string[] = [];
+      const settle = f.budget.settle.bind(f.budget);
+      t.mock.method(f.budget, 'settle', (...args: Parameters<typeof settle>) => {
+        settled.push(args[0]);
+        return settle(...args);
+      });
+      const r = f.runner();
+      const claimed = r.claim()!;
+      const claim = claimed.rehearsal!;
+      await r.run(claimed, signal());
+      const label = `${code} ${phase}`;
+      const row = f.store.get<{
+        state: string;
+        outcome: string;
+        charged_micros: number;
+        receipt_json: string;
+        shared_settled: number;
+        budget_id: string;
+        fingerprint: string;
+      }>('SELECT * FROM web_rehearsal_calls WHERE run_id=? AND seq=? AND phase=?', claim.runId, claim.seq, phase)!;
+      assert.ok(row, label);
+      assert.deepEqual(
+        [row.state, row.outcome, row.charged_micros, row.shared_settled],
+        ['known', 'failed', 0, 1],
+        label,
+      );
+      assert.equal(row.receipt_json, JSON.stringify({ notReserved: code }), `${label}: not a provider receipt`);
+      assert.equal(f.budget.read(row.budget_id, row.fingerprint), undefined, `${label}: no shared calls row`);
+      assert.equal(localHeld(f), 0, `${label}: the local hold is back`);
+      const ticket = () =>
+        f.store.get<{ reserved: number }>(
+          "SELECT reserved FROM web_external_budgets WHERE provider='deepseek' AND stage='text' AND phase=?",
+          stage,
+        )!.reserved;
+      assert.equal(ticket(), 1, `${label}: the ticket is back, once`);
+      const unit = () =>
+        f.store.get<{ status: string; error_code: string }>(
+          'SELECT status,error_code FROM web_rehearsal_units WHERE run_id=? AND seq=?',
+          claim.runId,
+          claim.seq,
+        )!;
+      assert.deepEqual([unit().status, unit().error_code], ['failed', code], `${label}: failed, not requeued`);
+      const sent = f.events.filter((e) => e.startsWith('fetch:') || e.startsWith('judge:')).length;
+      assert.equal(sent, phase === 'review' ? 1 : 0, `${label}: the refused call was never sent`);
+      // The rest of the run, recovery passes and a restart never settle it, send it, or give anything back twice.
+      f.behaviour.beforeReserve = null;
+      f.tick(900_000);
+      await drain(f);
+      await f.runner().recoverBills();
+      f.runner().healUnknownTickets();
+      assert.ok(!settled.includes(row.budget_id), `${label}: never offered to the shared settle`);
+      assert.equal(f.budget.read(row.budget_id, row.fingerprint), undefined, label);
+      assert.deepEqual(
+        f.store.get(
+          'SELECT * FROM web_rehearsal_calls WHERE run_id=? AND seq=? AND phase=?',
+          claim.runId,
+          claim.seq,
+          phase,
+        ),
+        row,
+        `${label}: the record does not move`,
+      );
+      assert.deepEqual([unit().status, unit().error_code], ['failed', code], label);
+      assert.equal(ticket(), 1, label);
+    }
+});
+
+test('a timeout during the rehearsal reserve stays UNKNOWN, whether or not the reservation was made: the money stays held', async (t) => {
+  for (const reserved of [true, false]) {
+    const f = fixture(t);
+    withOtherCall(f);
+    f.start({ models: ['deepseek'] });
+    const timeout = () => {
+      throw new DOMException('The operation timed out.', 'TimeoutError');
+    };
+    if (reserved) f.behaviour.afterReserve = timeout;
+    else f.behaviour.beforeReserve = timeout;
+    const r = f.runner();
+    const claimed = r.claim()!;
+    const claim = claimed.rehearsal!;
+    await r.run(claimed, signal());
+    const draft = firstDraft(f);
+    assert.deepEqual([draft.state, draft.output_hash], ['unknown', TICKET_FREED], String(reserved));
+    assert.equal(localHeld(f), draft.held_micros, 'the local hold stays');
+    assert.equal(draftTickets(f), 1, 'the ticket is back, once');
+    assert.equal(
+      f.store.get<{ error_code: string }>(
+        'SELECT error_code FROM web_rehearsal_units WHERE run_id=? AND seq=?',
+        claim.runId,
+        claim.seq,
+      )!.error_code,
+      'REHEARSAL_CALL_UNKNOWN',
+    );
+  }
 });

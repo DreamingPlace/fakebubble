@@ -1,5 +1,7 @@
 import type { BusinessStore, SQLInputValue } from '../platform/store-contract.ts';
+import { DomainError } from '../../../packages/domain/errors.ts';
 import { noteUnknownCode } from '../admin/web-unknown-calls.ts';
+import { NOT_RESERVED } from './web-paid-call.ts';
 
 /**
  * An UNKNOWN provider call keeps its MONEY (held_micros stays held until the owner checks the bill) but it does not keep
@@ -91,7 +93,8 @@ export function healLegacyUnknownTickets(store: BusinessStore): number {
 
 /**
  * A ledger of the console's own paid calls that takes a running-slot ticket per call (预演, 审核对比, 多轮预演). Its rows move
- * intent -> sent -> unknown | known; an UNKNOWN row gives its ticket back once and carries TICKET_FREED in `marker`.
+ * intent -> sent -> unknown | known; an UNKNOWN row gives its ticket back once and carries TICKET_FREED in `marker`. A row whose
+ * shared reserve certainly reserved nothing goes intent -> known at once (`recordNotReserved`).
  */
 export interface TicketLedger<Row> {
   /** A fixed table name in the ledger's own code. */
@@ -149,6 +152,80 @@ export function markUnknownFreeingTickets<Row>(
       if (ticket) freeTicket(store, ticket);
     }
     return moved;
+  });
+}
+
+/**
+ * The receipt of a call whose shared reservation certainly did not happen. It is not a provider receipt: it carries no usage and no
+ * request id, only the refusal's code, so no reader can take it for a provider's bill.
+ */
+const notReservedReceipt = (code: string) => JSON.stringify({ notReserved: code });
+/** The refusal's code when `receiptJson` is the receipt of a call that was never reserved (see `recordNotReserved`), else null. */
+export function notReservedCode(receiptJson: string | null): string | null {
+  if (receiptJson === null) return null;
+  try {
+    const receipt = JSON.parse(receiptJson) as unknown;
+    const code =
+      receipt && typeof receipt === 'object' ? (receipt as { notReserved?: unknown }).notReserved : undefined;
+    return typeof code === 'string' && NOT_RESERVED.has(code) ? code : null;
+  } catch {
+    return null;
+  }
+}
+/** The refusal's code of the first of `rows` that was never reserved, or null. */
+export function notReservedOf(rows: readonly { receipt_json: string | null }[]): string | null {
+  for (const row of rows) {
+    const code = notReservedCode(row.receipt_json);
+    if (code) return code;
+  }
+  return null;
+}
+/** The error is a shared reserve that certainly reserved nothing (the budget refused, or its guard held the call back before any RPC). */
+export const isNotReserved = (error: unknown): error is DomainError =>
+  error instanceof DomainError && NOT_RESERVED.has(error.code);
+
+/**
+ * The shared reserve of the row `key` selects (its primary-key values, in the ledger's key order) certainly reserved nothing: the
+ * call was never sent and never can be. In one transaction the row goes intent -> known, failed, charged nothing, with the
+ * not-reserved receipt and marked settled (there is no shared reservation to settle), and the ticket it took and its local hold
+ * (held under the ticket's provider, as each ledger takes it) go back. A row that took no ticket took no local hold either (the
+ * owner's own key) and is only recorded. A row no longer in `intent` is left alone (it was made UNKNOWN meanwhile, and keeps its
+ * money). Returns whether the row was recorded.
+ */
+export function recordNotReserved<Row extends { held_micros: number }>(
+  store: BusinessStore,
+  ledger: TicketLedger<Row>,
+  key: readonly SQLInputValue[],
+  code: string,
+  now: number,
+): boolean {
+  const { table, key: columns } = checked(ledger);
+  if (!NOT_RESERVED.has(code) || key.length !== columns.length) throw new Error('WEB_TICKET_LEDGER_INVALID');
+  const where = columns.map((column) => `${column}=?`).join(' AND ');
+  return store.transaction(() => {
+    const row = store.get<Row>(`SELECT * FROM ${table} WHERE ${where} AND state='intent'`, ...key);
+    if (!row) return false;
+    store.run(
+      `UPDATE ${table} SET state='known',outcome='failed',charged_micros=0,receipt_json=?,settled_at=?,shared_settled=1
+      WHERE ${where} AND state='intent'`,
+      notReservedReceipt(code),
+      now,
+      ...key,
+    );
+    const ticket = ledger.ticket(row);
+    if (ticket) {
+      if (
+        store.run(
+          'UPDATE web_provider_spending SET held_micros=held_micros-? WHERE provider=? AND held_micros>=?',
+          row.held_micros,
+          ticket.provider,
+          row.held_micros,
+        ).changes !== 1
+      )
+        throw new DomainError('WEB_PROVIDER_BUDGET_CONFLICT');
+      freeTicket(store, ticket);
+    }
+    return true;
   });
 }
 
