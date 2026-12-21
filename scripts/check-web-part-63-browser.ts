@@ -162,6 +162,10 @@ try {
     '.byok-row': 'rgb(255, 255, 255)',
     '.byok-card': 'rgb(255, 255, 255)',
     '.byok-card.is-bad': 'rgb(243, 239, 233)',
+    '.byok-model-row': 'rgb(228, 241, 233)',
+    '.byok-state.is-ok': 'rgb(228, 241, 233)',
+    '.byok-state.is-bad': 'rgb(246, 220, 214)',
+    '.byok-current .mp-prices .is-free': 'rgb(228, 241, 233)',
   };
   const bothThemes = async (screen: string, selectors: string[]) => {
     const night = await measure('dark', selectors);
@@ -231,6 +235,15 @@ try {
   const card = page.locator('.card-slot.is-active');
   await card.click({ force: true });
   await page.locator('.page-shell[data-phase="chat"]').waitFor({ timeout: 10_000 });
+  await page.locator('.card-slot.is-active .chat-head [aria-haspopup]').first().click();
+  await page
+    .locator('.chat-menu-item', { hasText: /大脑|模型/ })
+    .first()
+    .click();
+  await page.locator('.mp-sheet').waitFor({ timeout: 5000 });
+  await bothThemes('model-picker-byok', ['.byok-current .mp-prices .is-free']);
+  await page.keyboard.press('Escape');
+  await page.locator('.mp-sheet').waitFor({ state: 'detached', timeout: 5000 });
   const send = async (text: string) => {
     const area = page.locator('.card-slot.is-active textarea');
     await area.fill(text);
