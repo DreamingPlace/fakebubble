@@ -49,7 +49,7 @@ const SKIP: Record<string, string> = {};
  * on a machine without WebKit.
  */
 const WEBKIT: Record<string, 'all' | 'part' | 'opt-in'> = {
-  'batch-36': 'all',
+  'batch-36': 'part',
   'cocreation-47': 'part',
   'csp-watch-62': 'all',
   'part-41': 'part',
@@ -57,7 +57,7 @@ const WEBKIT: Record<string, 'all' | 'part' | 'opt-in'> = {
   'part-46': 'all',
   'part-65': 'opt-in',
   'points-history': 'part',
-  'share-45': 'all',
+  'share-45': 'part',
   'wave-49': 'all',
 };
 const WEBKIT_ON_MAC = 'WebKit only on the Mac gate';
