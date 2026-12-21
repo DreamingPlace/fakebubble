@@ -574,7 +574,7 @@ test('37a-2 roster: the other published characters in catalog order, cards only 
     catalog.length - 1,
     'everybody else, whatever CAST_CONTEXT_ENABLED says (the fixture never turns it on)',
   );
-  // the fixture's templates all have a birth date and no cast file is published (no facts)
+  // the fixture's templates all have a birth date and no cast file is published (no cast card)
   for (const card of roster) assert.deepEqual(Object.keys(card).sort(), ['aliases', 'birthday', 'name', 'oneLiner']);
   const names = roster.map((card) => card.name);
   const expected = publishedWebCharacters(f.store)
@@ -588,42 +588,33 @@ test('37a-2 roster: the other published characters in catalog order, cards only 
 function publishedRoster(t: test.TestContext, birthDates: Record<string, string | null>) {
   const f = fixture(t, { cast: false, birthDates });
   const raw = JSON.parse(JSON.stringify(sampleCastRaw())) as {
-    characters: {
-      characterId: string;
-      identity: { prototype: unknown };
-      speech: { catchphrases: { text: string }[] };
-    }[];
+    characters: { characterId: string; identity: { prototype: unknown } }[];
   } & Record<string, unknown>;
   const ids = [CHARACTER, 'chen-jimi', 'jojo'];
   raw.characters = raw.characters
     .slice(0, 3)
     .map((c, at) => ({ ...c, characterId: ids[at]!, identity: { ...c.identity, prototype: null } }));
   Object.assign(raw, { people: [], ratings: {}, directions: [], groups: [], stories: [], memes: [], pairNotes: [] });
-  const [, chen, jojo] = raw.characters;
-  chen!.speech.catchphrases = ['真的假的', '待补充', '行吧行吧', '再说吧', '随你'].map((text) => ({
-    text,
-  }));
-  jojo!.speech.catchphrases = [];
   const saved = saveDraft(f.store, 1_800_000_000_000, readDraft(f.store).revision, raw);
   publishDraft(f.store, 1_800_000_000_000, saved.revision);
   return f;
 }
 const cardOf = (index: number) => sampleCastRaw().characters[index]!.identity.names[0]!.text;
 
-test('roster: birthday (MM-DD, a leap day too) and the cast card’s public facts; keys absent when there is nothing', (t) => {
+test('roster: the birthday as MM-DD (a leap day too); nothing else of the published cast card travels', (t) => {
   const f = publishedRoster(t, { 'chen-jimi': '2000-02-29', jojo: '2001-02-29' });
   const roster = writerTeammates(f.store, CHARACTER).map(({ card }) => card);
   const chen = roster.find((card) => card.name === cardOf(1))!;
   const jojo = roster.find((card) => card.name === cardOf(2))!;
   assert.equal(roster.length, 2);
-  // the first three that are real: the placeholder is skipped, the fourth and fifth catchphrase are over the cap of three
-  assert.deepEqual(chen.facts, ['口头禅：真的假的', '口头禅：行吧行吧', '口头禅：再说吧']);
+  assert.deepEqual(Object.keys(chen).sort(), ['aliases', 'birthday', 'name', 'oneLiner']);
   assert.equal(chen.birthday, '02-29');
-  // no catchphrases and a birth date that is no date: both keys are absent, so the card is the card of main
+  // a birth date that is no date: no birthday key, so the card is the card of main
   assert.deepEqual(Object.keys(jojo).sort(), ['aliases', 'name', 'oneLiner']);
+  // the cast card holds catchphrases, a profile, a personality and speech samples; none of them reaches the roster
   const json = JSON.stringify(roster);
-  for (const secret of ['家住老城区', '嘴硬', '不用书面腔', '你先说，我听着呢', '2000', '2001'])
-    assert.ok(!json.includes(secret), secret);
+  for (const text of ['真的假的', '行吧行吧', '家住老城区', '嘴硬', '不用书面腔', '你先说，我听着呢', '2000', '2001'])
+    assert.ok(!json.includes(text), text);
 });
 
 test('roster: a template without a birth date has no birthday key, with or without a published card', (t) => {
