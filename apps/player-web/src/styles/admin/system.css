@@ -1,0 +1,135 @@
+/* ---- 系统状态 (System3) ---- */
+.account-admin-page.admin-shell .sys-overall {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--ad-ok-soft);
+  color: var(--ad-ok);
+  font-size: 13px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .sys-overall[data-tone="warn"] {
+  background: var(--ad-warn-soft);
+  color: var(--ad-warn);
+}
+.account-admin-page.admin-shell .sys-overall .admin-badge {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+.account-admin-page.admin-shell .sys-top {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ad-gap);
+  align-items: stretch;
+}
+.account-admin-page.admin-shell .sys-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ad-gap);
+  align-items: stretch;
+}
+.account-admin-page.admin-shell .sys-version {
+  border-color: #bfe0cb;
+  background: #f2faf5;
+}
+.account-admin-page.admin-shell .sys-renew {
+  float: right;
+  border-color: var(--ad-tint-line);
+  color: var(--ad-tint-ink);
+}
+/* Part 66b: 完整性检查 / 重试清除 (owner only), under the cleanup counts. */
+.account-admin-page.admin-shell .sys-cleanup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.account-admin-page.admin-shell .sys-cleanup-actions .sys-confirm {
+  flex-basis: 100%;
+}
+.account-admin-page.admin-shell .sys-integrity,
+.account-admin-page.admin-shell .sys-retry-purge {
+  border-color: var(--ad-tint-line);
+  color: var(--ad-tint-ink);
+}
+.account-admin-page.admin-shell .sys-budget {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.account-admin-page.admin-shell .sys-budget-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .sys-budget-left,
+.account-admin-page.admin-shell .sys-budget-used {
+  color: var(--ad-muted);
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .sys-budget-left b {
+  color: var(--ad-text);
+}
+.account-admin-page.admin-shell .sys-bar {
+  display: flex;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #f0ece7;
+}
+.account-admin-page.admin-shell .sys-bar > i {
+  width: var(--w, 0%);
+  transition: width var(--ad-t-number) var(--ad-ease);
+}
+.account-admin-page.admin-shell .sys-bar > .is-used {
+  background: var(--ad-primary);
+}
+.account-admin-page.admin-shell .sys-bar > .is-held {
+  background: var(--ad-tint-line);
+}
+.account-admin-page.admin-shell .sys-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid #f0ece7;
+}
+.account-admin-page.admin-shell .sys-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #f0ece7;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .sys-pill > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.account-admin-page.admin-shell .sys-pill.is-on {
+  background: var(--ad-ok-soft);
+  color: var(--ad-ok);
+}
+.account-admin-page.admin-shell .sys-pill.is-plain {
+  background: #f3f1ee;
+  color: var(--ad-text);
+}
+.account-admin-page.admin-shell .sys-confirm:empty {
+  display: none;
+}
+.account-admin-page.admin-shell .ops-grid .ot-row,
+.account-admin-page.admin-shell .ops-grid .ot-head {
+  gap: 8px;
+  font-size: 12px;
+}

@@ -1,0 +1,286 @@
+/* 版本历史 (Part 24f, Part 24b-6b): ONE list for the workbench and for 关系与故事 (history/history-list.ts), on the open-below table. */
+.account-admin-page.admin-shell .vh,
+.account-admin-page.admin-shell .dh-list,
+.account-admin-page.admin-shell .cs-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .vh-wrap {
+  min-width: 0;
+}
+.account-admin-page.admin-shell .vh .vh-note,
+.account-admin-page.admin-shell .dh-list .vh-note,
+.account-admin-page.admin-shell .cs-history-list .vh-note {
+  margin: 0;
+  color: var(--ad-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+/* Part 27: the history table sits right under the card's tab strip, which already draws a hairline: its own frame made a faint double
+   line at the top. It is an open table now - the header and row hairlines, one line under the last row, no box. */
+.account-admin-page.admin-shell .vh-table {
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: transparent;
+}
+.account-admin-page.admin-shell .vh-table .ot-row {
+  padding-block: 8px;
+}
+.account-admin-page.admin-shell .vh-stack {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.account-admin-page.admin-shell .vh-stack small {
+  color: var(--ad-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.account-admin-page.admin-shell .vh-what small.vh-why {
+  color: #a4402f;
+}
+.account-admin-page.admin-shell .vh-version {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.account-admin-page.admin-shell .vh-actions {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .vh-confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: right;
+  animation: adPageIn var(--ad-t-slide) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell .vh-confirm-buttons {
+  display: flex;
+  gap: 8px;
+}
+.account-admin-page.admin-shell .vh-detail {
+  min-width: 0;
+}
+.account-admin-page.admin-shell .vh-detail .vh-title {
+  margin: 18px 0 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ad-border);
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .vh-detail .vh-group {
+  margin: 14px 0 6px;
+  color: var(--ad-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.account-admin-page.admin-shell .vh-detail .admin-kv {
+  margin: 0;
+}
+.account-admin-page.admin-shell .vh-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.permission-group[data-area="legacy"] .permission-item span.permission-dead {
+  /* 「删除角色（已失效）」 reads as one phrase, not broken inside 已失效 (Part 24f). */
+  white-space: nowrap;
+}
+/* Part 24b-7: the rail's list scrolls on its own; 新建角色 / 导入角色资料 stay pinned at its foot, never pushed out of view */
+.account-admin-page.admin-shell #admin-characters .wb-roster {
+  overflow: hidden;
+}
+.account-admin-page.admin-shell #admin-characters .wb-roster > .wb-roles {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.account-admin-page.admin-shell #admin-characters .wb-roster > :is(#wb-new, #wb-import) {
+  flex: none;
+}
+/* Part 24b-7: a welcome line is ONE row: grip, number, the words, the percent (with its % beside it), 删除 */
+.account-admin-page.admin-shell .wl .wl-row {
+  align-items: center;
+}
+.account-admin-page.admin-shell #admin-characters .wl .wl-weight-wrap {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+}
+.account-admin-page.admin-shell #admin-characters .wl .wl-weight-wrap .wl-weight {
+  flex: none;
+  width: 72px !important;
+  min-width: 0;
+  margin: 0;
+}
+.account-admin-page.admin-shell .wl .wl-row > button {
+  align-self: center;
+  margin: 0;
+}
+/* the import panel's row takes no room (and no grid gap) while the panel is closed */
+.account-admin-page.admin-shell #wb-import-host:not(:has(.pi-panel:not([hidden]))) {
+  display: none;
+}
+/* 色板 spans the form like 欢迎内容 (the 点缀 hex fields are not clipped at 1280) */
+.account-admin-page.admin-shell #admin-characters .pl {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+/* ---- Part 24b-7: 导入角色资料 as an inline panel, 草稿记录, and the content of an opened cast version (admin shell only) ---- */
+.account-admin-page.admin-shell .pi-panel {
+  box-sizing: border-box;
+  margin-bottom: 16px;
+  border: 1px solid var(--ad-line);
+  border-radius: 14px;
+  background: var(--ad-surface, #fff);
+  animation: adIn var(--ad-t-slide) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell .pi-panel[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell .pi-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--ad-line);
+}
+.account-admin-page.admin-shell .pi-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.account-admin-page.admin-shell .pi-head .admin-secondary {
+  margin-left: auto;
+}
+.account-admin-page.admin-shell .pi-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: pi;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .pi-steps li {
+  counter-increment: pi;
+}
+.account-admin-page.admin-shell .pi-steps li::before {
+  content: counter(pi) " ";
+  font-family: "DM Mono", ui-monospace, monospace;
+}
+.account-admin-page.admin-shell .pi-steps li[data-state="now"] {
+  color: var(--ad-primary);
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .pi-steps li[data-state="done"] {
+  color: var(--ad-text);
+}
+.account-admin-page.admin-shell .pi-body {
+  padding: 16px 20px 20px;
+  max-height: min(60vh, 560px);
+  overflow-y: auto;
+}
+.account-admin-page.admin-shell .pi-done {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.account-admin-page.admin-shell .pi-done li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+/* 草稿记录: the strip of marks above the list; a mark never carries an id (the label is the hover tip) */
+.account-admin-page.admin-shell .dh-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.account-admin-page.admin-shell .dh-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 6px;
+  border: 1px solid var(--ad-line);
+  border-radius: 999px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .vh-by {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .vh-by .mb-mark {
+  flex: none;
+}
+.account-admin-page.admin-shell .mb-mark[data-removed="true"] {
+  background: var(--ad-muted);
+}
+/* the content of an opened cast version: name cards, directions, groups, stories, memes, marked against live */
+.account-admin-page.admin-shell .cv-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .cv-part h5 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .cv-part h5 small,
+.account-admin-page.admin-shell .cv-note,
+.account-admin-page.admin-shell .cv-world {
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cv-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.account-admin-page.admin-shell .cv-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--ad-line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell .cv-list li[data-kind="same"] {
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .cv-note {
+  flex-basis: 100%;
+}

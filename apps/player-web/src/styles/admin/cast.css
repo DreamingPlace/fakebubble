@@ -1,0 +1,908 @@
+/* ---- 关系与故事 (Cast3) ---- */
+.account-admin-page.admin-shell .cs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ad-gap);
+}
+.account-admin-page.admin-shell .cs-defs {
+  position: absolute;
+}
+.account-admin-page.admin-shell .cs .cs-card,
+.account-admin-page.admin-shell .cs .cs-versions {
+  box-sizing: border-box;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--ad-hairline);
+  border-radius: var(--ad-card-radius);
+  background: #fff;
+}
+.account-admin-page.admin-shell .cs .cs-card[hidden],
+.account-admin-page.admin-shell .cs .cs-side[hidden],
+.account-admin-page.admin-shell .cs [hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell .cs .cs-card.cs-open {
+  border-width: 1.5px;
+  border-color: var(--ad-tint-line);
+  animation: adPageIn var(--ad-t-open) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell .cs h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+}
+.account-admin-page.admin-shell .cs h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 900;
+}
+.account-admin-page.admin-shell .cs-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.account-admin-page.admin-shell .cs-hint-line,
+.account-admin-page.admin-shell .cs-sub {
+  color: var(--ad-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .cs-sub {
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .cs-actions,
+.account-admin-page.admin-shell .cs-head-right,
+.account-admin-page.admin-shell .cs-versions-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.account-admin-page.admin-shell .cs-head-right {
+  gap: 12px;
+}
+.account-admin-page.admin-shell .cs-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #f0ece7;
+  color: var(--ad-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .cs-tag.is-ok {
+  background: var(--ad-ok-soft);
+  color: var(--ad-ok);
+}
+.account-admin-page.admin-shell .cs-tag.is-bad {
+  background: var(--ad-danger-soft);
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell .cs button.cs-quiet,
+.account-admin-page.admin-shell .cs button.cs-add,
+.account-admin-page.admin-shell .cs button.cs-mini,
+.account-admin-page.admin-shell .cs button.cs-close {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .cs button.is-tint,
+.account-admin-page.admin-shell .cs button.cs-add.is-tint {
+  border-color: var(--ad-tint-line);
+  color: var(--ad-tint-ink);
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .cs button.cs-dashed {
+  align-self: flex-start;
+  border-style: dashed;
+  border-color: #c9c2b8;
+  background: transparent;
+  color: var(--ad-muted);
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .cs button.cs-danger {
+  border-color: var(--ad-danger-line);
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell .cs button.cs-mini[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+  font-weight: 700;
+}
+/* ---- 整页版本 (Part 24b-6b: the shared version list under one header row) ---- */
+.account-admin-page.admin-shell .cs-versions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 20px;
+}
+.account-admin-page.admin-shell .cs-versions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+.account-admin-page.admin-shell .cs-versions-label {
+  flex: none;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cs .cs-version.is-draft {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--ad-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ad-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .cs-version-mark {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--ad-warn);
+  transform: rotate(45deg);
+}
+.account-admin-page.admin-shell .cs .cs-version.is-draft.is-dirty {
+  border-color: var(--ad-amber);
+  background: var(--ad-amber-soft);
+}
+.account-admin-page.admin-shell .cs-versions .cs-spacer {
+  flex: 1;
+}
+.account-admin-page.admin-shell .cs-confirm:empty {
+  display: none;
+}
+/* ---- notices ---- */
+.account-admin-page.admin-shell .cs-notices:empty {
+  display: none;
+}
+.account-admin-page.admin-shell .cs-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--ad-warn-soft);
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .cs-notice.is-bad {
+  background: var(--ad-danger-soft);
+}
+.account-admin-page.admin-shell .cs-issues {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-height: 240px;
+  overflow: auto;
+}
+.account-admin-page.admin-shell .cs-issue-group h4 {
+  margin: 0 0 2px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cs-issue-group ul {
+  margin: 0;
+  padding-left: 18px;
+}
+/* ---- grid and side panel ---- */
+.account-admin-page.admin-shell .cs-main {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--ad-gap);
+  align-items: start;
+}
+.account-admin-page.admin-shell .cs-grid-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.account-admin-page.admin-shell .cs-grid {
+  display: grid;
+  gap: 3px;
+  align-items: stretch;
+}
+.account-admin-page.admin-shell .cs-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ad-text);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  transition:
+    background var(--ad-t-slide) var(--ad-ease),
+    color var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell .cs-head:hover:not(:disabled) {
+  background: #f3f1ee;
+}
+.account-admin-page.admin-shell .cs-head-col {
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  height: 40px;
+  padding: 0 4px;
+}
+.account-admin-page.admin-shell .cs-head-row {
+  height: 34px;
+  font-size: 13px;
+  text-align: left;
+}
+.account-admin-page.admin-shell .cs-head[data-lit="true"] {
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+}
+.account-admin-page.admin-shell .cs-head[data-open="true"] {
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .cs-dot {
+  flex: none;
+  width: var(--size, 8px);
+  height: var(--size, 8px);
+  border-radius: 50%;
+  background: var(--dot, #8c8697);
+}
+.account-admin-page.admin-shell .cs-cell {
+  position: relative;
+  box-sizing: border-box;
+  height: 34px;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--ad-hairline);
+  border-radius: 6px;
+  background: var(--heat, transparent);
+  color: var(--ad-text);
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  transition:
+    box-shadow var(--ad-t-slide) var(--ad-ease),
+    opacity var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell .cs-cell.is-unset {
+  border-style: dashed;
+  border-color: var(--ad-border);
+}
+.account-admin-page.admin-shell .cs-cell.is-self {
+  border: 0;
+  background: transparent;
+}
+.account-admin-page.admin-shell .cs-cell:hover:not(.is-self),
+.account-admin-page.admin-shell .cs-cell[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--ad-primary);
+  background-color: var(--heat, #fff);
+}
+.account-admin-page.admin-shell .cs-cell[data-dim="true"] {
+  opacity: 0.55;
+}
+.account-admin-page.admin-shell .cs-cell[data-lit="true"][data-dim="false"] {
+  opacity: 1;
+}
+.account-admin-page.admin-shell .cs-cell[data-dirty="true"] {
+  border: 1.5px solid var(--ad-amber);
+}
+.account-admin-page.admin-shell .cs-story-dot {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ad-text);
+}
+.account-admin-page.admin-shell .cs-legend {
+  display: flex;
+  gap: 14px;
+  padding-top: 4px;
+  color: var(--ad-muted);
+  font-size: 12px;
+}
+.account-admin-page.admin-shell .cs-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.account-admin-page.admin-shell .cs-legend-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ad-text);
+}
+.account-admin-page.admin-shell .cs-legend-amber {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--ad-amber);
+  border-radius: 3px;
+  background: var(--ad-amber-soft);
+}
+.account-admin-page.admin-shell .cs-legend-unset {
+  width: 10px;
+  height: 10px;
+  border: 1px dashed var(--ad-border);
+  border-radius: 3px;
+}
+.account-admin-page.admin-shell .cs-side {
+  min-width: 0;
+}
+.account-admin-page.admin-shell .cs-side-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: adPageIn var(--ad-t-slide) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell .cs-pair-title .cs-with {
+  color: var(--ad-muted);
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .cs-dir {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #f0ece7;
+}
+.account-admin-page.admin-shell .cs-dir-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.account-admin-page.admin-shell .cs-dir-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cs-arrow {
+  color: var(--ad-muted);
+  font-style: normal;
+}
+.account-admin-page.admin-shell .cs-dir-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.account-admin-page.admin-shell .cs-stars {
+  display: inline-flex;
+  gap: 2px;
+}
+.account-admin-page.admin-shell .cs-star {
+  position: relative;
+  width: 28px;
+  height: 28px;
+}
+.account-admin-page.admin-shell .cs-star svg {
+  display: block;
+}
+.account-admin-page.admin-shell .cs-star-hit {
+  position: absolute;
+  top: 0;
+  width: 14px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.account-admin-page.admin-shell .cs-star-hit.is-half {
+  left: 0;
+}
+.account-admin-page.admin-shell .cs-star-hit.is-whole {
+  left: 14px;
+}
+.account-admin-page.admin-shell .cs-star-hit:hover {
+  background: rgba(224, 161, 0, 0.12);
+}
+.account-admin-page.admin-shell .cs-star-hit:focus-visible {
+  outline: 2px solid var(--ad-primary);
+}
+.account-admin-page.admin-shell .cs-rating {
+  width: 50px;
+  text-align: right;
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .cs-rating.is-unset {
+  color: var(--ad-muted);
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .cs-rating[data-dirty="true"] {
+  color: var(--ad-amber-ink);
+}
+.account-admin-page.admin-shell .cs-dir-rate .cs-mini {
+  margin-left: 4px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 10px;
+}
+.account-admin-page.admin-shell .cs-dir-texts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.account-admin-page.admin-shell .cs-dir-texts > input {
+  height: 36px;
+  min-height: 36px;
+  min-width: 0;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .cs-pair-stories {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.account-admin-page.admin-shell .cs-story-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+}
+.account-admin-page.admin-shell .cs-story-row:hover:not(:disabled) {
+  background: #f7f5f2;
+}
+.account-admin-page.admin-shell .cs-story-row[aria-pressed="true"] {
+  background: var(--ad-tint);
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .cs-stack {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* ---- sees ---- */
+.account-admin-page.admin-shell .cs-sees-meta {
+  display: flex;
+  gap: 8px;
+  color: var(--ad-muted);
+  font-size: 12px;
+}
+.account-admin-page.admin-shell .cs-sees-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.account-admin-page.admin-shell .cs-sees-block p {
+  margin: 0;
+}
+.account-admin-page.admin-shell .cs-sees {
+  max-height: 560px;
+  overflow: auto;
+}
+.account-admin-page.admin-shell .cs-hint {
+  margin: 0;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cs-level {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #f0ece7;
+  font-size: 12px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .cs-level.is-lived {
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+}
+.account-admin-page.admin-shell .cs-level.is-heard {
+  background: var(--ad-warn-soft);
+  color: var(--ad-warn);
+}
+/* ---- name card ---- */
+.account-admin-page.admin-shell .cs-go {
+  color: var(--ad-tint-ink);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.account-admin-page.admin-shell .cs-namecard {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 0.8fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 14px;
+}
+.account-admin-page.admin-shell .cs-namecard > .cs-items {
+  grid-column: 1 / -1;
+}
+.account-admin-page.admin-shell .cs-lb,
+.account-admin-page.admin-shell .cs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cs-lb input,
+.account-admin-page.admin-shell .cs-lb select,
+.account-admin-page.admin-shell .cs-field input,
+.account-admin-page.admin-shell .cs-field select {
+  height: 36px;
+  min-height: 36px;
+  min-width: 0;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .cs-field textarea,
+.account-admin-page.admin-shell .cs-world-card textarea {
+  width: 100%;
+  min-height: 60px;
+  resize: vertical;
+  padding: 8px 10px;
+  line-height: 1.6;
+}
+.account-admin-page.admin-shell .cs-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.account-admin-page.admin-shell .cs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--ad-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ad-text);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cs-pill.is-add {
+  border-style: dashed;
+  color: var(--ad-muted);
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .cs-pill input.cs-pill-input {
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cs-pill-x {
+  height: 18px;
+  min-height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ad-muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+/* ---- Part 24i: the ordered item lists (别名 of a character, 称呼 of a direction) ---- */
+.account-admin-page.admin-shell .cs-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .cs-items-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cs-items-label {
+  color: var(--ad-text);
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .cs-items-count {
+  margin-left: auto;
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .cs-items-count.is-over,
+.account-admin-page.admin-shell .cs-item-count.is-over {
+  color: var(--ad-danger);
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .cs-item-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.account-admin-page.admin-shell .cs-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.account-admin-page.admin-shell .cs-item-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .cs-item-no {
+  flex: none;
+  width: 18px;
+  color: var(--ad-muted);
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 12px;
+  text-align: right;
+}
+.account-admin-page.admin-shell .cs-item-row input.cs-item-text {
+  flex: 1 1 140px;
+  min-width: 0;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .cs-item-row select {
+  flex: none;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cs-item-row select.cs-item-kind {
+  width: 108px;
+}
+.account-admin-page.admin-shell .cs-item-row select.cs-item-attitude {
+  width: 88px;
+}
+.account-admin-page.admin-shell .cs-item-row select.is-likes {
+  color: var(--ad-ok);
+}
+.account-admin-page.admin-shell .cs-item-row select.is-dislikes {
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell .cs-item-count {
+  flex: none;
+  min-width: 40px;
+  color: var(--ad-muted);
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell .cs-item > p.cs-item-error {
+  margin: 0 0 0 26px;
+  color: var(--ad-danger);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+/* A row that breaks a rule is red, even when it is also unsaved (the amber mark would otherwise hide the problem). */
+.account-admin-page.admin-shell .cs-item[data-invalid="true"] input.cs-item-text[data-dirty="true"],
+.account-admin-page.admin-shell .cs-item[data-invalid="true"] input.cs-item-text {
+  border-color: var(--ad-danger) !important;
+  border-width: 1.5px;
+  background: var(--ad-danger-soft) !important;
+}
+.account-admin-page.admin-shell .cs-item-error[hidden] {
+  display: none;
+}
+/* ---- story below ---- */
+.account-admin-page.admin-shell .cs-story-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.account-admin-page.admin-shell .cs-story-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 24px;
+}
+.account-admin-page.admin-shell .cs-story-left,
+.account-admin-page.admin-shell .cs-story-right {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .cs-fields-3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 120px;
+  gap: 10px;
+}
+.account-admin-page.admin-shell .cs-label {
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cs-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.account-admin-page.admin-shell .cs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.account-admin-page.admin-shell .cs button.cs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px 0 8px;
+  font-size: 13px;
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .cs button.cs-chip[aria-pressed="true"] {
+  border-color: var(--ad-tint-line);
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .cs button.cs-chip.is-person .cs-dot {
+  border-radius: 2px;
+}
+.account-admin-page.admin-shell .cs-know-matrix {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.account-admin-page.admin-shell .cs button.cs-know {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--ad-hairline);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ad-text);
+  font-size: 13px;
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .cs-know-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.account-admin-page.admin-shell .cs-know-level {
+  font-size: 12px;
+}
+.account-admin-page.admin-shell .cs button.cs-know.is-lived {
+  background: var(--ad-tint);
+}
+.account-admin-page.admin-shell .cs button.cs-know.is-lived .cs-know-level {
+  color: var(--ad-tint-ink);
+}
+.account-admin-page.admin-shell .cs button.cs-know.is-heard {
+  background: var(--ad-warn-soft);
+}
+.account-admin-page.admin-shell .cs button.cs-know.is-heard .cs-know-level {
+  color: var(--ad-warn);
+}
+.account-admin-page.admin-shell .cs button.cs-know.is-unknown .cs-know-level {
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .cs button.cs-know.is-override {
+  border: 1.5px solid #e07a1f;
+}
+/* ---- groups, world ---- */
+.account-admin-page.admin-shell .cs-groups-card,
+.account-admin-page.admin-shell .cs-world-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.account-admin-page.admin-shell .cs-groups-table {
+  border-radius: 12px;
+}
+.account-admin-page.admin-shell .cs-groups-table .ot-row {
+  min-height: 48px;
+  padding: 0 14px;
+}
+.account-admin-page.admin-shell .cs-groups-table .ot-head {
+  display: none;
+}
+.account-admin-page.admin-shell .cs-g-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 16px;
+  margin: 0 14px 14px;
+}
+.account-admin-page.admin-shell .cs-g-left,
+.account-admin-page.admin-shell .cs-g-right {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .cs-gstory {
+  display: grid;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff;
+}
+.account-admin-page.admin-shell .cs-gstory > :nth-child(n + 4) {
+  grid-column: 1 / -1;
+}
+.account-admin-page.admin-shell .cs-people-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.account-admin-page.admin-shell .cs-people-row .cs-label {
+  margin-right: 4px;
+}
+.account-admin-page.admin-shell .cs-person-row {
+  display: grid;
+  grid-template-columns: 130px 130px 100px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ad-wash);
+  animation: adPageIn var(--ad-t-open) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell .cs-start {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+@container adc (max-width: 1040px) {
+  .account-admin-page.admin-shell .cs-namecard {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .account-admin-page.admin-shell .cs-story-body,
+  .account-admin-page.admin-shell .cs-g-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .account-admin-page.admin-shell .cs-person-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.account-admin-page.admin-shell .cs-dir-rate {
+  row-gap: 4px;
+}

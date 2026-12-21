@@ -1,0 +1,96 @@
+/* ---- chat: paint only ---- */
+.page-shell .chat-head {
+  background: rgba(255, 255, 255, 0.72);
+  border-bottom: 1px solid var(--bb-line);
+}
+.page-shell .chat-head strong {
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.page-shell .icon-button {
+  color: var(--bb-ink);
+  border-radius: 50%;
+}
+.page-shell .text-bubble {
+  border-radius: 22px 6px 22px 22px;
+  padding: 11px 16px;
+  line-height: 1.45;
+}
+.page-shell .message-row.incoming .incoming-text {
+  border-radius: 6px 22px 22px 22px;
+}
+.page-shell .voice-bubble {
+  border-radius: 6px 22px 22px 22px;
+  padding: 5px 8px 5px 5px;
+}
+.page-shell .voice-bubble:before {
+  display: none;
+}
+.page-shell .play-button {
+  gap: 10px;
+  padding: 0 4px 0 0;
+}
+.page-shell .play-button > svg:first-child {
+  fill: currentColor;
+  stroke: none;
+  width: 38px;
+  height: 38px;
+  padding: 11px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.page-shell .play-button:hover,
+.page-shell .play-button[data-playing="true"] {
+  background: transparent;
+}
+.page-shell .sound-bars svg {
+  color: var(--accent);
+  opacity: 0.6;
+}
+.page-shell .transcript {
+  border-radius: 6px 22px 22px 22px;
+}
+.page-shell[data-phase] .composer {
+  margin: 0 12px max(12px, env(safe-area-inset-bottom));
+  padding: 5px;
+  min-height: 54px;
+  gap: 6px;
+  border: 0;
+  border-radius: 28px;
+}
+.page-shell .composer textarea {
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  box-shadow: none;
+  padding: 11px 14px;
+}
+.page-shell .composer textarea:focus {
+  border: 0;
+  box-shadow: none;
+}
+.page-shell .send-button {
+  border-radius: 50%;
+}
+.page-shell .send-button svg {
+  width: 20px;
+  height: 20px;
+}
+.page-shell .friend-notice {
+  align-self: center;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 6px 12px;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(40, 24, 60, 0.12);
+  transform: rotate(-1.5deg);
+}
+.page-shell .message-row {
+  animation: bb-pop 300ms var(--bb-ease) backwards;
+}
+/* `backwards`, not `both`: a finished animation must not leave a stacking context behind, or the ⋯ menu (in the head) would
+   fall under the chat body. */
+.card-slot.is-chat :is(.chat-head, .chat-body, .composer) {
+  animation: bb-fade 320ms ease 120ms backwards;
+}

@@ -1,0 +1,681 @@
+/* ---- 角色工作台 (Workbench4): the rail, ONE section bar, the save bar, the danger zones, 预演 ---- */
+.account-admin-page.admin-shell #admin-characters {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.account-admin-page.admin-shell #admin-characters [hidden] {
+  display: none !important;
+}
+/* the rail: 64 px, grows over the page (no reflow) on hover / focus */
+.account-admin-page.admin-shell #admin-characters .wb-roster {
+  position: sticky;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 64px;
+  padding: 8px 0;
+  border: 1px solid var(--ad-hairline);
+  border-radius: 20px;
+  background: #fff;
+  transition:
+    width var(--ad-t-slide) var(--ad-ease),
+    box-shadow var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell #admin-characters .wb-roster:is(:hover, :focus-within) {
+  width: 212px;
+  box-shadow: 0 12px 32px rgba(43, 40, 51, 0.16);
+}
+.account-admin-page.admin-shell #admin-characters .wb-roles {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 2px;
+}
+.account-admin-page.admin-shell #admin-characters .wb-roles .admin-pick-row {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.account-admin-page.admin-shell #admin-characters .wb-roles .admin-pick-row:has(.admin-pick[aria-current="true"]) {
+  background: var(--ad-tint);
+}
+.account-admin-page.admin-shell #admin-characters .wb-roles .admin-pick {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.account-admin-page.admin-shell #admin-characters .wb-roles .admin-pick:hover {
+  background: #faf9f7;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  box-shadow: none;
+  font-style: normal;
+  font-weight: 900;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick[data-seed="true"] .admin-pick-dot {
+  outline: 2px dashed #2f7a4f;
+  outline-offset: 2px;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-st {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--ad-muted);
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-st[data-tone="cc"] {
+  background: #c2410c;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-st[data-tone="draft"] {
+  background: var(--ad-amber);
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-text {
+  display: flex;
+  min-width: 0;
+  opacity: 0;
+  white-space: nowrap;
+  transition: opacity var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell #admin-characters .wb-roster:is(:hover, :focus-within) .admin-pick-text {
+  opacity: 1;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-text strong {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 900;
+  text-overflow: clip;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-text small {
+  color: var(--ad-muted);
+  font-size: 12px;
+}
+
+.account-admin-page.admin-shell #admin-characters .wb-roles .cocreation-badge {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell #admin-characters .wb-roster:is(:hover, :focus-within) .cocreation-badge {
+  opacity: 1;
+  pointer-events: auto;
+}
+.account-admin-page.admin-shell #admin-characters #wb-new {
+  box-sizing: border-box;
+  width: calc(100% - 16px);
+  height: 40px;
+  margin: 6px 8px 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px dashed #c9c2b8;
+  background: transparent;
+  color: var(--ad-muted);
+  font-size: 0;
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell #admin-characters #wb-new::before {
+  content: "+";
+  font-size: 18px;
+}
+.account-admin-page.admin-shell #admin-characters .wb-roster:is(:hover, :focus-within) #wb-new {
+  font-size: 14px;
+}
+.account-admin-page.admin-shell #admin-characters .wb-roster:is(:hover, :focus-within) #wb-new::before {
+  content: none;
+}
+/* the middle column */
+.account-admin-page.admin-shell #admin-characters .wb {
+  display: block;
+  min-width: 0;
+}
+.account-admin-page.admin-shell #admin-characters .wb-editor {
+  display: block;
+  min-width: 0;
+}
+.account-admin-page.admin-shell #admin-characters .wb-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.account-admin-page.admin-shell #admin-characters .wb-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--ad-hairline);
+  border-radius: var(--ad-card-radius) var(--ad-card-radius) 0 0;
+  background: #fff;
+}
+.account-admin-page.admin-shell #admin-characters .wb-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  transition:
+    background var(--ad-t-slide) var(--ad-ease),
+    color var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell #admin-characters .wb-tab:hover {
+  background: #f3f1ee;
+}
+.account-admin-page.admin-shell #admin-characters .wb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ad-amber);
+  animation: adPop var(--ad-t-slide) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell #admin-characters .wb-card-body {
+  flex: 1;
+  padding: 24px 28px;
+}
+.account-admin-page.admin-shell #admin-characters .wb-card-body > :not([hidden]),
+.account-admin-page.admin-shell #admin-characters .wb-card .character-flow > :not([hidden]) {
+  animation: none;
+}
+.account-admin-page.admin-shell #admin-characters .wb-card-body [data-pop="in"] {
+  animation: wbPop calc(300ms * var(--ad-motion)) var(--ad-ease) both;
+}
+@keyframes wbPop {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.account-admin-page.admin-shell #admin-characters .wb-card .character-flow {
+  display: block;
+}
+.account-admin-page.admin-shell #admin-characters .wb-card form.character-profile-form fieldset.cn-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.account-admin-page.admin-shell #admin-characters textarea[maxlength="20000"] {
+  min-height: 320px;
+}
+.account-admin-page.admin-shell #admin-characters input.wb-switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border-radius: 999px;
+  background: #d7d2ca;
+  transition: background var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell #admin-characters input.wb-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell #admin-characters input.wb-switch:checked {
+  background: #2f7a4f;
+}
+.account-admin-page.admin-shell #admin-characters input.wb-switch:checked::after {
+  transform: translateX(16px);
+}
+/* structured editors */
+.account-admin-page.admin-shell .cn-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .cn-label {
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell button.cn-add {
+  border-style: dashed;
+  color: var(--ad-muted);
+  font-weight: 400;
+}
+.account-admin-page.admin-shell button.cn-x {
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ad-muted);
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .cn-pairs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.account-admin-page.admin-shell .cn-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 32px;
+  gap: 10px;
+  align-items: start;
+}
+.account-admin-page.admin-shell .cn-pair .cn-reply {
+  min-height: 40px;
+  border-color: #cfc8f2;
+}
+.account-admin-page.admin-shell button.cn-add-wide {
+  width: 100%;
+}
+.account-admin-page.admin-shell .cn-cards {
+  display: grid;
+  gap: 12px;
+}
+.account-admin-page.admin-shell .cn-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #e2ddd6;
+  border-radius: 14px;
+}
+.account-admin-page.admin-shell .cn-card .cn-title {
+  padding-right: 28px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .cn-card .cn-x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.account-admin-page.admin-shell button.cn-add-card {
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  border: 1px dashed #c9c2b8;
+  border-radius: 14px;
+  font-size: 14px;
+}
+/* title row + save bar */
+.account-admin-page.admin-shell .wb-seed {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #e7f3ec;
+  color: #2f7a4f;
+  font-size: 12px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .wb-unsaved {
+  color: var(--ad-amber-ink);
+}
+.account-admin-page.admin-shell #admin-characters .wb-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 28px;
+  border-top: 1px solid var(--ad-hairline);
+  border-radius: 0 0 var(--ad-card-radius) var(--ad-card-radius);
+  background: #fff;
+}
+.account-admin-page.admin-shell #admin-characters .wb-savestate {
+  flex: 1;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell #admin-characters .wb-savestate[data-state="dirty"] {
+  color: var(--ad-amber-ink);
+  font-weight: 700;
+}
+.account-admin-page.admin-shell #admin-characters .wb-savebar-actions {
+  display: flex;
+  gap: 10px;
+}
+.account-admin-page.admin-shell #admin-characters .wb-danger {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid #f0ece7;
+}
+/* 预演 */
+.account-admin-page.admin-shell #admin-characters .wb-preview {
+  position: static;
+  max-height: none;
+  /* not a scroll box here: the page scrolls, and the result table's pinned bar sticks to the page's bottom edge */
+  overflow: visible;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.account-admin-page.admin-shell #admin-characters .pw-run-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.account-admin-page.admin-shell #admin-characters .pw-run-body {
+  padding: 12px 16px;
+}
+.account-admin-page.admin-shell #admin-characters .pw-compare-bar:not(:empty) {
+  margin-top: 12px;
+}
+
+.account-admin-page.admin-shell #admin-characters .wb-card .character-flow {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+.account-admin-page.admin-shell #admin-characters .wb-roster {
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+.account-admin-page.admin-shell #admin-characters .wb-roles .admin-pick-row,
+.account-admin-page.admin-shell #admin-characters .wb-roles .admin-pick {
+  height: 44px;
+  min-height: 44px;
+}
+.account-admin-page.admin-shell #admin-characters .wb-roles .admin-pick {
+  grid-template-columns: 36px minmax(0, 1fr);
+  padding: 0 13px;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-dot {
+  width: 36px;
+  height: 36px;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-st {
+  top: 4px;
+  left: 38px;
+}
+
+.account-admin-page.admin-shell #admin-characters .wb-preview .pw {
+  max-width: none;
+}
+.account-admin-page.admin-shell #admin-characters .wb-preview .pw .admin-bar-title {
+  display: none;
+}
+
+.account-admin-page.admin-shell #admin-characters .wb-danger {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.account-admin-page.admin-shell #admin-characters .wb-preview,
+.account-admin-page.admin-shell #admin-characters .wb-preview .pw {
+  border: 0;
+  box-shadow: none;
+}
+
+.account-admin-page.admin-shell .cs-know-item {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .cs-know-item > .cs-know {
+  width: 100%;
+}
+.account-admin-page.admin-shell .cs-know-item > button.cs-clear {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #b4560f;
+  font-size: 11px;
+}
+
+.account-admin-page.admin-shell form.mb-add {
+  max-width: none;
+}
+.account-admin-page.admin-shell .pt-bar {
+  grid-template-columns: auto minmax(140px, 1fr) 120px minmax(120px, 1fr) auto;
+}
+.account-admin-page.admin-shell .cc-chip-star {
+  color: var(--ad-warn);
+}
+
+.account-admin-page.admin-shell .xy-plot:has(.xy-hit:hover, .xy-hit:focus) > .xy-guide {
+  opacity: 1;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-chip.cc-chip-star {
+  color: var(--ad-warn);
+}
+.account-admin-page.admin-shell .tiers-detail .tiers-code-text {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-size: 12px;
+}
+
+.account-admin-page.admin-shell #admin-characters .wb-roles .admin-pick {
+  justify-content: start;
+  justify-items: start;
+  text-align: left;
+}
+
+.account-admin-page.admin-shell #admin-characters .wb-roster {
+  align-items: stretch;
+}
+.account-admin-page.admin-shell #admin-characters .wb-roles,
+.account-admin-page.admin-shell #admin-characters .wb-roles .admin-pick-row {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.account-admin-page.admin-shell .members-list .admin-member > .mb-grid {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .members-list .permission-areas {
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 16px 12px;
+}
+
+.account-admin-page.admin-shell .permission-matrix > :is(.permission-areas, .permission-presets, .permission-note) {
+  grid-column: 1 / -1;
+}
+
+/* the half star: the hit areas never paint anything (no button background, no ring); the star itself glows on hover / focus */
+.account-admin-page.admin-shell .cs button.cs-star-hit,
+.account-admin-page.admin-shell .cs button.cs-star-hit:hover,
+.account-admin-page.admin-shell .cs button.cs-star-hit:active,
+.account-admin-page.admin-shell .cs button.cs-star-hit:focus,
+.account-admin-page.admin-shell .cs button.cs-star-hit:focus-visible {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.account-admin-page.admin-shell .cs-star svg {
+  transition: filter var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell .cs-star:has(.cs-star-hit:hover) svg {
+  filter: drop-shadow(0 0 2px rgba(224, 161, 0, 0.75));
+}
+.account-admin-page.admin-shell .cs-star:has(.cs-star-hit:focus-visible) svg {
+  filter: drop-shadow(0 0 2px var(--ad-primary));
+}
+
+/* 关系与故事: the pair panel is at least 400 wide; the grid takes what is left (smaller cells and names under ~1100 of content) */
+.account-admin-page.admin-shell .cs-main {
+  grid-template-columns: minmax(0, 1fr) minmax(400px, 440px);
+}
+.account-admin-page.admin-shell .cs-main:has(> .cs-side[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.account-admin-page.admin-shell .cs-grid {
+  grid-template-columns: minmax(64px, max-content) repeat(var(--n, 15), minmax(var(--cell-min, 36px), 46px));
+}
+.account-admin-page.admin-shell .cs-dir-rate {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+/* Part 24b-7b: 1250 (was 1100): with eighteen characters the grid no longer fits a 1440 window at full cell size and scrolled sideways */
+@container adc (max-width: 1250px) {
+  .account-admin-page.admin-shell .cs-grid-card {
+    --cell-min: 28px;
+    padding: 12px;
+  }
+  .account-admin-page.admin-shell .cs-grid {
+    grid-template-columns: minmax(56px, max-content) repeat(var(--n, 15), minmax(28px, 1fr));
+    gap: 2px;
+  }
+  .account-admin-page.admin-shell .cs-head-col {
+    padding: 0;
+    font-size: 10px;
+  }
+  .account-admin-page.admin-shell .cs-head-row {
+    padding: 0 4px;
+    font-size: 12px;
+  }
+}
+
+.account-admin-page.admin-shell #admin-characters .admin-pick-dot {
+  color: #fff;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-text {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-text strong {
+  flex: 0 1 auto;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-mark {
+  flex: none;
+  color: var(--ad-muted);
+  font-size: 12px;
+  font-style: normal;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-mark.is-seed {
+  color: #2f7a4f;
+}
+.account-admin-page.admin-shell #admin-characters .admin-pick-mark.is-draft {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ad-amber);
+}
+.account-admin-page.admin-shell #admin-characters .wb-roles .cocreation-badge {
+  top: 12px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #c2410c;
+  color: #fff;
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* danger zone: a full-width row in its section; the impact numbers side by side, then the name field and the hold button */
+.account-admin-page.admin-shell .wb-danger .dz,
+.account-admin-page.admin-shell .dz[data-open="true"] {
+  align-self: stretch;
+  width: 100%;
+}
+.account-admin-page.admin-shell .dz-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 16px;
+  align-items: end;
+}
+.account-admin-page.admin-shell .dz-impact {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 10px;
+}
+.account-admin-page.admin-shell .dz-card {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .dz-note,
+.account-admin-page.admin-shell .dz-wait {
+  grid-column: 1 / -1;
+}
+.account-admin-page.admin-shell .dz-field {
+  grid-column: 1;
+}
+.account-admin-page.admin-shell button.dz-go {
+  grid-column: 2;
+  flex: none;
+  width: auto;
+  min-width: max-content;
+  padding: 0 24px;
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell .dz-body:not(:has(.dz-field)) > button.dz-go {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.account-admin-page.admin-shell button.dz-go > .dz-label {
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell .wb-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.account-admin-page.admin-shell .wb-who i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dot, #8c8697);
+}
+.account-admin-page.admin-shell .wb-who strong {
+  color: var(--ad-text);
+  font-weight: 900;
+}

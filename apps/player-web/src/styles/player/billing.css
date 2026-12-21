@@ -1,0 +1,210 @@
+/* ---- 消费记录: the one set of .bl-* rules ---- */
+.bl-sheet .acct-head {
+  flex: none;
+}
+/* The title row is not part of the scrolling body, so nothing (the black pill included) can ever slide over it. */
+.bl-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  overflow-y: auto;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.bl-summary {
+  display: grid;
+  gap: 12px;
+}
+.bl-balance {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 32px;
+  margin: 0 auto;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--bb-ink);
+  color: var(--s-out-fg);
+  font-family: var(--bb-mono);
+  font-size: 13px;
+  font-weight: 400;
+  text-align: center;
+}
+.bl-heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 900;
+}
+.bl-tables {
+  display: grid;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.9);
+  animation: bb-rise 420ms var(--bb-ease) both;
+}
+/* Both tables share one fixed grid: the name takes the rest, 条数 and 点数 have fixed widths, numbers are right-aligned. */
+.bl-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.bl-table th,
+.bl-table td {
+  padding: 5px 4px;
+  border-bottom: 1px solid #f0ece7;
+  text-align: right;
+  white-space: nowrap;
+}
+.bl-table th:first-child,
+.bl-table td:first-child {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.bl-table th:nth-child(2),
+.bl-table td:nth-child(2) {
+  width: 52px;
+}
+.bl-table th:nth-child(3),
+.bl-table td:nth-child(3) {
+  width: 64px;
+}
+.bl-table th {
+  font-weight: 500;
+  color: var(--bb-sub);
+}
+.bl-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 16px;
+  display: grid;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.9);
+}
+@media (max-width: 360px) {
+  .bl-sheet {
+    padding-inline: 12px;
+  }
+  .bl-list {
+    padding-inline: 12px;
+  }
+}
+/* A history row is a fixed three-column grid: icon | text (left, fills, wraps) | points (right, fixed, never wraps). */
+.bl-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-bottom: 1px solid #f0ece7;
+  animation: bb-rise 420ms var(--bb-ease) both;
+}
+.bl-row::before {
+  content: "";
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #e9e2f2, #fff);
+  box-shadow: inset 0 0 0 1px rgba(20, 20, 20, 0.06);
+}
+.bl-row.is-bonus::before,
+.bl-row.is-grant::before,
+.bl-row.is-cocreation_note::before,
+.bl-row.is-cocreation_adopted::before,
+.bl-row.is-daily_refill::before,
+.bl-row.is-reset::before {
+  content: "+";
+  display: grid;
+  place-items: center;
+  background: #e3f3e8;
+  color: #1e5e36;
+  font-size: 14px;
+  font-weight: 900;
+}
+.bl-row:nth-child(2) {
+  animation-delay: 40ms;
+}
+.bl-row:nth-child(3) {
+  animation-delay: 80ms;
+}
+.bl-row:nth-child(4) {
+  animation-delay: 120ms;
+}
+.bl-row:nth-child(5) {
+  animation-delay: 160ms;
+}
+.bl-row:nth-child(n + 6) {
+  animation-delay: 200ms;
+}
+.bl-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+.bl-title {
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.bl-sub {
+  font-size: 12px;
+  color: #3f3f3f;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.bl-points {
+  text-align: right;
+  white-space: nowrap;
+  /* "−12 点": the number and 点 stay together; the space is drawn thin (no padded mono). */
+  word-spacing: -0.22em;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.bl-row.is-bonus .bl-points,
+.bl-row.is-grant .bl-points,
+.bl-row.is-cocreation_note .bl-points,
+.bl-row.is-cocreation_adopted .bl-points,
+.bl-row.is-daily_refill .bl-points {
+  color: #1e5e36;
+}
+.bl-empty,
+.bl-window {
+  padding: 12px 2px;
+  font-size: 13px;
+  color: var(--bb-sub);
+  text-align: center;
+}
+.bl-pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.bl-pager button:disabled {
+  opacity: 0.4;
+}
+.bl-page {
+  font-family: var(--bb-mono);
+  font-size: 13px;
+}
+@media (min-width: 601px) {
+  .bl-sheet {
+    align-items: stretch;
+  }
+  .bl-sheet .acct-head,
+  .bl-sheet .acct-body {
+    width: min(520px, 100%);
+  }
+  .bl-tables {
+    grid-template-columns: 1fr 1fr;
+  }
+}

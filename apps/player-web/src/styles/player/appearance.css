@@ -1,0 +1,101 @@
+/* ---- 外观: the sheet that changes the chat's background and the frame of your avatar (it is the model sheet's frame) ---- */
+.look-section {
+  display: grid;
+  gap: 10px;
+}
+.look-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--bb-sub);
+}
+.look-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.look-swatch,
+.look-frame {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    transform 160ms var(--bb-ease),
+    box-shadow 200ms ease;
+}
+.look-swatch {
+  background: var(--swatch-day);
+  box-shadow: inset 0 0 0 1px rgba(20, 20, 20, 0.12);
+}
+:root[data-theme="dark"] .look-swatch {
+  background: var(--swatch-night);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+.look-default {
+  background: conic-gradient(from 200deg, #ffb295, #bba4ff, #97c8f5, #ffb295);
+}
+:root[data-theme="dark"] .look-default {
+  background: conic-gradient(from 200deg, #ff6a3d, #6a3dff, #23d5c4, #ff6a3d);
+}
+.look-custom {
+  background: conic-gradient(from 0deg, #ff7a7a, #ffd36e, #8fe3a3, #7ab8ff, #c59bff, #ff7a7a) padding-box;
+  overflow: hidden;
+}
+:root .look-custom:not(.is-on) {
+  background: conic-gradient(from 0deg, #ff7a7a, #ffd36e, #8fe3a3, #7ab8ff, #c59bff, #ff7a7a);
+}
+.look-custom.is-on {
+  background: var(--swatch-day);
+}
+:root[data-theme="dark"] .look-custom.is-on {
+  background: var(--swatch-night);
+}
+.look-color {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.look-swatch.is-on,
+.look-frame.is-on {
+  box-shadow:
+    0 0 0 2px var(--bb-paper),
+    0 0 0 4px var(--bb-ink);
+}
+.look-swatch:active,
+.look-frame:active {
+  transform: scale(0.94);
+}
+.look-swatch:focus-visible,
+.look-frame:focus-visible,
+.look-custom:focus-within {
+  outline: 3px solid var(--bb-ink);
+  outline-offset: 3px;
+}
+.look-frame {
+  background: transparent;
+}
+.look-frame-demo {
+  width: 40px;
+  height: 40px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background:
+    linear-gradient(140deg, var(--own-f1), var(--own-f2)) padding-box,
+    conic-gradient(from 200deg, var(--own-a), var(--own-b), var(--own-c), var(--own-a)) border-box;
+  box-shadow: inset 0 0 0 1.5px var(--bb-paper);
+  color: #141414;
+  font-size: 14px;
+  font-weight: 900;
+}
+.look-sheet .mp-panel {
+  gap: 18px;
+}

@@ -1,0 +1,306 @@
+/* Part 25a: the Burbur skin of the player site (design/burbur-v2). Player selectors only. Everything here repaints what exists:
+   the 小卡 cards and the aura page, the chat bubbles, 我的信息, the model sheet, login, 消费记录, 共创 and the motion between
+   them. One curve everywhere (cubic-bezier(.2,.82,.24,1)); every animation below is switched off by prefers-reduced-motion. */
+:root {
+  --bb-ink: #141414;
+  --bb-sub: #4a4a4a;
+  --bb-paper: #faf8f6;
+  --bb-line: rgba(20, 20, 20, 0.1);
+  --bb-ease: cubic-bezier(0.2, 0.82, 0.24, 1);
+  --bb-mono: ui-monospace, Menlo, "DM Mono", monospace;
+}
+.hand {
+  display: block;
+  width: auto;
+  flex: none;
+}
+@keyframes bb-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes bb-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes bb-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-1px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes bb-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes bb-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+@keyframes bb-sheen {
+  from {
+    background-position: 160% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+@keyframes bb-fill {
+  from {
+    width: 0;
+  }
+}
+@keyframes bb-brain {
+  0% {
+    transform: scale(0.4) rotate(-20deg);
+  }
+  60% {
+    transform: scale(1.15) rotate(8deg);
+  }
+  80% {
+    transform: scale(0.95) rotate(-4deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes bb-wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-8deg);
+  }
+  75% {
+    transform: rotate(8deg);
+  }
+}
+
+/* ---- home: the aura page, the wordmark, the 小卡 ---- */
+.page-shell {
+  isolation: isolate;
+  color: var(--bb-ink);
+}
+.aura-stack {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.aura {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 480ms var(--bb-ease);
+  background:
+    radial-gradient(60% 40% at 12% 20%, var(--aura-1) 0%, transparent 70%),
+    radial-gradient(55% 38% at 92% 48%, var(--aura-2) 0%, transparent 70%),
+    radial-gradient(75% 45% at 40% 98%, var(--aura-3) 0%, transparent 70%);
+}
+.page-shell:has(.carousel.is-dragging) .aura {
+  transition: none;
+}
+.page-shell .brand {
+  color: var(--bb-ink);
+}
+.page-shell .brand-hand {
+  height: 34px;
+}
+.page-shell .site-head .head-note {
+  font-family: var(--bb-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--bb-sub);
+}
+.page-shell .head-account {
+  color: var(--bb-ink);
+  font-weight: 700;
+}
+.page-shell .preview-note {
+  color: var(--bb-sub);
+}
+.page-shell .card-slot:not(.is-chat) {
+  padding: 7px;
+  border-radius: 30px;
+  border: 1px solid #fff;
+  background: #fbf9f8;
+  box-shadow: 0 24px 60px rgba(40, 24, 60, 0.18);
+}
+.page-shell .card-slot:not(.is-chat) .card-shell {
+  border-radius: 23px;
+  box-shadow: none;
+  background: var(--bb-paper);
+}
+.page-shell .card-slot.is-chat .card-shell {
+  background:
+    radial-gradient(70% 35% at 10% 15%, var(--aura-1) 0%, transparent 70%),
+    radial-gradient(60% 35% at 95% 55%, var(--aura-2) 0%, transparent 70%),
+    radial-gradient(80% 40% at 30% 100%, var(--aura-3) 0%, transparent 70%), var(--bb-paper);
+}
+.card-shell {
+  position: relative;
+}
+.card-slot:not(.is-chat) :is(.chat-head, .chat-body, .composer) {
+  visibility: hidden;
+}
+.card-face {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px 14px;
+  overflow: hidden;
+  container-type: inline-size;
+  background: linear-gradient(165deg, var(--aura-3) 0%, var(--aura-1) 45%, #fff 100%);
+  color: var(--bb-ink);
+  transition:
+    opacity 180ms ease,
+    visibility 0s;
+}
+.card-slot.is-chat .card-face {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 180ms ease,
+    visibility 0s 180ms;
+}
+.face-top {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--bb-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #3f3f3f;
+}
+.face-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+/* Part 44: the Latin of a nickname comes from ONE family on every phone (the first of these the device has: its own UI face, never a
+   metrics-different fallback), then the CJK faces; one weight for both, no synthesised bold, so 「三点水的vuan」 reads as one name. */
+.face-name {
+  font-family:
+    Inter, Roboto, "SF Pro Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, "PingFang SC",
+    "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: calc(var(--name-size, 0.3) * 100cqw);
+  font-weight: 800;
+  font-synthesis: none;
+  letter-spacing: -0.02em;
+  line-height: 0.95;
+  white-space: nowrap;
+  /* Part 46: no phone browser may scale this text on its own (Android's text autosizing / font boost): the fit measures the text
+     against its computed size, so a size the browser changes behind it would make the fit chase it. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* Part 62: a name that does not fit even at the smallest size takes a second line (set by the fit: data-wrap), whole: never an ellipsis,
+   never a clip. */
+.face-name[data-wrap] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+/* the wrapped text may not overhang the box on the right (its 0.12em padding would count as overflow): its border box ends where the box ends */
+.face-name[data-wrap] .face-name-text {
+  max-width: calc(100% + 0.12em);
+}
+/* Part 44: the text sits in an inner box that is bigger than the line it takes (padding, undone by the same negative margin), so the
+   gradient that is clipped to the glyphs also paints the descenders (g, y, p, q), the overhang of the last glyph and the side
+   bearings. Where the name sits and how tall its line is do not change. */
+.face-name-text {
+  display: inline-block;
+  padding: 0.16em 0.12em 0.24em;
+  margin: -0.16em -0.12em -0.24em;
+}
+.face-latin {
+  height: 44px;
+  align-self: flex-start;
+  color: var(--bb-ink);
+}
+.face-voice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 14px 0 8px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(20, 20, 20, 0.04);
+}
+.face-play {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+.face-play svg {
+  width: 16px;
+  height: 16px;
+}
+.face-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: soft-light;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.7) 44%,
+    rgba(255, 200, 244, 0.6) 50%,
+    rgba(180, 236, 255, 0.6) 56%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  background-position: 160% 0;
+}
+.card-slot.is-active:not(.is-chat) .face-sheen {
+  animation: bb-sheen 900ms var(--bb-ease) 120ms both;
+}
+.face-reserve {
+  background: repeating-linear-gradient(135deg, #f3eef8 0 12px, #fff 12px 24px);
+}
+.face-empty {
+  align-items: center;
+  gap: 10px;
+}
+.face-question {
+  height: 120px;
+  color: var(--bb-sub);
+}
+.face-empty-text {
+  font-size: 14px;
+  font-weight: 700;
+}
+.page-shell .avatar-choice-mark {
+  background: linear-gradient(140deg, var(--aura-3, #dcd6e6), var(--aura-2, #f2eee9));
+  color: var(--bb-ink);
+  font-weight: 900;
+  box-shadow: 0 3px 8px rgba(40, 24, 60, 0.14);
+}
+.page-shell .avatar-choice.selected .avatar-choice-mark {
+  outline: 2px solid var(--bb-ink);
+  outline-offset: 3px;
+}

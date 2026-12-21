@@ -1,0 +1,58 @@
+/* Top bar account entries (登录 / 注册 / nickname) next to 邀请码, and the one-line next step when the trial is used up. */
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 8px;
+}
+.head-account {
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  max-width: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.head-account:hover,
+.head-account:focus-visible {
+  border-color: currentColor;
+}
+.head-account[aria-haspopup]::after {
+  content: " ▾";
+}
+.head-hint {
+  font-size: 12px;
+  color: #615044;
+  margin-right: 12px;
+}
+.site-head:has(.head-hint) .head-note {
+  margin-right: 8px;
+}
+.site-head:has(.head-hint) .head-hint {
+  margin-right: 12px;
+}
+@media (max-width: 600px) {
+  .site-head:has(.head-actions) {
+    height: auto;
+    min-height: 62px;
+    flex-wrap: wrap;
+    row-gap: 2px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .head-hint {
+    order: 5;
+    flex-basis: 100%;
+    margin: 0;
+    text-align: right;
+  }
+  .head-actions {
+    gap: 4px;
+  }
+}

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readMainCss } from '../../../../../scripts/player-css.ts';
 import test from 'node:test';
 import { startAccountAdminPage, environmentLabel } from '../../../src/features/admin/account-admin-page.ts';
 import {
@@ -134,7 +135,7 @@ test('environment label names a test machine and otherwise the host', () => {
 });
 
 test('below 1024 px only the notice shows; the admin has no mobile breakpoints', () => {
-  const css = readFileSync(new URL('../../../src/styles/main.css', import.meta.url), 'utf8');
+  const css = readMainCss().css;
   assert.match(
     css,
     /@media \(max-width: 1023px\) \{\s*\.admin-shell > :not\(\.admin-narrow-notice\) \{\s*display: none !important;/,

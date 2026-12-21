@@ -1,0 +1,170 @@
+/* ---- 共创收件箱: filters are chips, the detail sits to the right of the list ---- */
+.account-admin-page.admin-shell #admin-cocreation {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: auto;
+}
+.account-admin-page.admin-shell #admin-cocreation > h2 {
+  margin: 0;
+  font-size: 36px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.account-admin-page.admin-shell .cc-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.account-admin-page.admin-shell .cc-list-column {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: calc(100vh - 32px);
+  padding: 14px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.85);
+}
+.account-admin-page.admin-shell .cc-list-column .cc-toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.account-admin-page.admin-shell .cc-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.account-admin-page.admin-shell .cc-filter-chip {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #f3f0ec;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background calc(200ms * var(--ad-motion)) ease,
+    color calc(200ms * var(--ad-motion)) ease,
+    transform calc(160ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell .cc-filter-chip[aria-pressed="true"] {
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+}
+.account-admin-page.admin-shell .cc-filter-chip:active {
+  transform: scale(0.97);
+}
+.account-admin-page.admin-shell .cc-list-column input[type="search"] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--ad-border);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .cc-list-column .cc-list {
+  overflow-y: auto;
+  gap: 6px;
+  padding-right: 2px;
+}
+.account-admin-page.admin-shell .cc-row {
+  border: 0;
+  border-radius: 18px;
+  background: var(--ad-bg);
+  animation: adIn calc(300ms * var(--ad-motion)) var(--ad-ease) both;
+  transition:
+    background calc(200ms * var(--ad-motion)) ease,
+    box-shadow calc(200ms * var(--ad-motion)) ease;
+}
+.account-admin-page.admin-shell .cc-row.is-active {
+  background: var(--ad-tint);
+  box-shadow: inset 3px 0 0 var(--ad-primary);
+}
+.account-admin-page.admin-shell .cc-chip {
+  background: #f3f0ec;
+  color: var(--ad-text);
+}
+.account-admin-page.admin-shell .cc-chip-new {
+  background: #c2410c;
+  color: #fff;
+}
+.account-admin-page.admin-shell .cc-chip-star {
+  background: var(--ad-warn-soft);
+}
+.account-admin-page.admin-shell .cc-chip-adopted {
+  background: var(--ad-ok-soft);
+  color: var(--ad-ok);
+}
+.account-admin-page.admin-shell .cc-detail {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  border: 0;
+  border-radius: 24px;
+  background: #fff;
+  padding: 20px 22px;
+}
+.account-admin-page.admin-shell .cc-answer {
+  border-radius: 18px;
+  background: #f7f4f0;
+}
+@container adc (max-width: 1100px) {
+  .account-admin-page.admin-shell .cc-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+} /* The console's generic button (padding, minimum size) must not reach the grid cells and the half-star hit areas. */
+
+.account-admin-page.admin-shell .cs-group-card,
+.account-admin-page.admin-shell .cs-story-title,
+.account-admin-page.admin-shell .cs-chip:not([aria-pressed="true"]),
+.account-admin-page.admin-shell .cc-filter-chip:not([aria-pressed="true"]) {
+  color: var(--ad-text);
+}
+
+.account-admin-page.admin-shell .cc-row-open {
+  background: transparent;
+  color: var(--ad-text);
+  border-radius: 12px;
+  padding: 2px 0;
+  min-height: 44px;
+  justify-content: flex-start;
+  font-weight: 400;
+  box-shadow: none;
+}
+.account-admin-page.admin-shell .cc-row-open .cc-first {
+  color: var(--ad-text);
+}
+.account-admin-page.admin-shell .cc-row-open .cc-chips {
+  flex-wrap: wrap;
+}
+
+.account-admin-page.admin-shell .admin-pick-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.account-admin-page.admin-shell .admin-pick-row .cocreation-badge {
+  align-self: flex-start;
+  margin: 0 0 4px 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #c2410c;
+  color: #fff;
+  font-size: 11px;
+  text-decoration: none;
+  transition: transform calc(160ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell .admin-pick-row .cocreation-badge:hover {
+  transform: translateY(-1px);
+}

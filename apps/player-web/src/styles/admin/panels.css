@@ -1,0 +1,313 @@
+/* ======================================================================================================================
+   Part 24b-6: admin V3 (design/burbur-v2/v3). Same D1 palette; the layers above stay, this block repaints and adds.
+   Motion tokens (Framework3): page enter 280 ms rise 8 px, open-below 240 ms, selection slide 200 ms, removal 200 ms, number
+   change 300 ms, one easing (--ad-ease). All multiplied by --ad-motion, which prefers-reduced-motion sets to 0.
+   ====================================================================================================================== */
+.account-admin-page.admin-shell {
+  --ad-t-page: calc(280ms * var(--ad-motion));
+  --ad-t-open: calc(240ms * var(--ad-motion));
+  --ad-t-slide: calc(200ms * var(--ad-motion));
+  --ad-t-remove: calc(200ms * var(--ad-motion));
+  --ad-t-number: calc(300ms * var(--ad-motion));
+  --ad-amber: #d9a441;
+  --ad-amber-soft: #fdf6e6;
+  --ad-amber-ink: #8a5a00;
+  --ad-tint-line: #cfc8f2;
+  --ad-wash: #f7f5fd;
+  --ad-danger-line: #e8b9b0;
+}
+@keyframes adPageIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes adRemove {
+  to {
+    opacity: 0;
+    transform: scaleY(0.6);
+  }
+}
+.account-admin-page.admin-shell
+  .admin-content
+  > section[data-panel]:not([hidden], [data-panel="login"], [data-panel="token"], [data-panel="reset"]) {
+  animation: adPageIn var(--ad-t-page) var(--ad-ease) both;
+}
+
+/* ---- title row: name left; one status line + the only solid button right ---- */
+.account-admin-page.admin-shell .head-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ad-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell .head-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--ad-border);
+}
+.account-admin-page.admin-shell .head-status .is-warn {
+  color: var(--ad-amber-ink);
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .head-status .is-ok {
+  color: var(--ad-ok);
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .head-status .is-mono {
+  font-family: "DM Mono", ui-monospace, monospace;
+}
+
+/* ---- hover values: numeric cells and chart parts are targets of the light bubble ---- */
+.account-admin-page.admin-shell .has-tip:where(span, td, b, i, div, li, label)[tabindex]:focus-visible {
+  outline: 2px solid var(--ad-primary);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.account-admin-page.admin-shell .has-tip > .ad-tip {
+  z-index: 60;
+}
+/* Part 27: a bubble of an anchor inside a scrolling box lives in the viewport (tooltip.ts sets --tip-x / --tip-y from the pointer). */
+.account-admin-page.admin-shell .ad-tip.is-fixed {
+  position: fixed;
+  top: var(--tip-y, 0);
+}
+
+/* ---- open-below table (Framework3 B) ---- */
+.account-admin-page.admin-shell .ot {
+  --cols: minmax(0, 1fr);
+  border: 1px solid var(--ad-hairline);
+  border-radius: var(--ad-card-radius);
+  background: #fff;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .ot-head,
+.account-admin-page.admin-shell .ot-row {
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: center;
+  column-gap: 12px;
+  box-sizing: border-box;
+  padding: 0 20px;
+}
+.account-admin-page.admin-shell .ot-head {
+  height: 40px;
+  border-bottom: 1px solid var(--ad-hairline);
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ot-row {
+  min-height: 48px;
+  transition: background var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell .ot-item + .ot-item {
+  border-top: 1px solid #f0ece7;
+}
+.account-admin-page.admin-shell .ot-item:first-child > .ot-row {
+  border-radius: 0;
+}
+.account-admin-page.admin-shell .ot-row:hover {
+  background: #f7f5f2;
+}
+.account-admin-page.admin-shell .ot-item[data-open="true"] > .ot-row {
+  background: var(--ad-tint);
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .ot-row:focus-visible {
+  outline: 2px solid var(--ad-primary);
+  outline-offset: -2px;
+}
+.account-admin-page.admin-shell .ot-cell {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.account-admin-page.admin-shell .ot-cell.is-end {
+  text-align: right;
+}
+.account-admin-page.admin-shell .ot-cell.is-mono {
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .ot-chev {
+  display: flex;
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .ot-chevron {
+  transition: transform var(--ad-t-open) var(--ad-ease);
+}
+.account-admin-page.admin-shell .ot-item[data-open="true"] .ot-chevron {
+  transform: rotate(90deg);
+}
+.account-admin-page.admin-shell .ot-empty {
+  margin: 0;
+  padding: 28px 20px;
+  color: var(--ad-muted);
+  text-align: center;
+}
+/* The panel grows by height and fades in: grid rows 0fr → 1fr. */
+.account-admin-page.admin-shell .ot-panel,
+.account-admin-page.admin-shell .dz-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--ad-t-open) var(--ad-ease),
+    opacity var(--ad-t-open) var(--ad-ease);
+}
+.account-admin-page.admin-shell .ot-panel[data-state="open"],
+.account-admin-page.admin-shell .dz[data-open="true"] > .dz-panel {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.account-admin-page.admin-shell .ot-inner,
+.account-admin-page.admin-shell .dz-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.account-admin-page.admin-shell .ot-panel[data-settled="true"] > .ot-inner,
+.account-admin-page.admin-shell .dz[data-open="true"] > .dz-panel > .dz-inner {
+  overflow: visible;
+}
+.account-admin-page.admin-shell .ot-detail {
+  margin: 4px 20px 18px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--ad-wash);
+}
+
+/* ---- danger zone (Framework3: 点开 → 数字 → 输入名字 → 按住) ---- */
+.account-admin-page.admin-shell .dz {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.account-admin-page.admin-shell .dz > .dz-open,
+.account-admin-page.admin-shell button.dz-open {
+  border-color: var(--ad-danger-line);
+  background: #fff;
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell button.dz-open:hover:not(:disabled) {
+  background: var(--ad-danger-soft);
+  border-color: var(--ad-danger-line);
+}
+.account-admin-page.admin-shell .dz-panel {
+  width: 100%;
+}
+.account-admin-page.admin-shell .dz-body {
+  flex-direction: column;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--ad-danger-soft);
+}
+.account-admin-page.admin-shell .dz-impact {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .dz-card {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff;
+}
+.account-admin-page.admin-shell .dz-card b {
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 18px;
+}
+.account-admin-page.admin-shell .dz-note,
+.account-admin-page.admin-shell .dz-wait {
+  margin: 0;
+  color: var(--ad-danger);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .dz-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ad-danger);
+  font-size: 12px;
+}
+.account-admin-page.admin-shell .dz-field input {
+  border-color: var(--ad-danger-line);
+}
+.account-admin-page.admin-shell button.dz-go {
+  position: relative;
+  overflow: hidden;
+  height: 40px;
+  border-color: var(--ad-danger);
+  background: #fff;
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell button.dz-go:not(.is-hold):hover:not(:disabled) {
+  background: var(--ad-danger);
+  color: #fff;
+}
+.account-admin-page.admin-shell button.dz-go > i {
+  position: absolute;
+  inset: 0;
+  width: 0;
+  transition: width calc(80ms * var(--ad-motion)) linear;
+}
+.account-admin-page.admin-shell button.dz-go[data-hold="on"] > i {
+  width: 100%;
+  transition: width calc(1500ms * var(--ad-motion)) linear;
+}
+/* Reduced motion removes the sweep, not the hold: the fill is full at once but the button still needs the 1.5 s. */
+.account-admin-page.admin-shell button.dz-go > .dz-label {
+  position: relative;
+  mix-blend-mode: normal;
+}
+
+/* ---- unsaved = amber ---- */
+.account-admin-page.admin-shell :is(input, select, textarea)[data-dirty="true"],
+.account-admin-page.admin-shell [data-dirty="true"] > :is(input, select, textarea),
+.account-admin-page.admin-shell .is-dirty {
+  border-color: var(--ad-amber) !important;
+  border-width: 1.5px;
+  background: var(--ad-amber-soft) !important;
+}
+.account-admin-page.admin-shell :is(button, label, span, div)[data-dirty="true"]:not(.seg-button) {
+  border-color: var(--ad-amber);
+  background: var(--ad-amber-soft);
+}
+.account-admin-page.admin-shell input[type="checkbox"][data-dirty="true"] {
+  outline: 2px solid var(--ad-amber);
+  outline-offset: 1px;
+}
+
+/* ---- NavV3: a dot and the name; the page you are on is the tint with a primary dot ---- */
+.account-admin-page.admin-shell .admin-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: 12px;
+}
+.account-admin-page.admin-shell .admin-nav-item[aria-current="page"]::before {
+  content: none;
+}
+.account-admin-page.admin-shell .admin-nav-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+  transition: background var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell .admin-nav-item[aria-current="page"] .admin-nav-dot {
+  background: var(--ad-primary);
+}
+.account-admin-page.admin-shell .admin-nav-item:hover {
+  background: #efece8;
+}
+.account-admin-page.admin-shell .admin-nav-item[aria-current="page"]:hover {
+  background: var(--ad-tint);
+}

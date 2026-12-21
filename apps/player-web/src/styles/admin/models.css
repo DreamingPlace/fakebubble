@@ -1,0 +1,140 @@
+/* ---- 模型与价格 (Models3): rows are grids, checkboxes are switches ---- */
+.account-admin-page.admin-shell .models-card {
+  border: 1px solid var(--ad-hairline);
+  border-radius: var(--ad-card-radius);
+  background: #fff;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .models-table {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-collapse: collapse;
+}
+.account-admin-page.admin-shell .models-table caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.account-admin-page.admin-shell .models-table :is(thead, tbody, tfoot) {
+  display: block;
+}
+.account-admin-page.admin-shell .models-table tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(4, 110px) 140px 110px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 0 20px;
+  min-height: 56px;
+  box-sizing: border-box;
+}
+.account-admin-page.admin-shell .models-table thead tr {
+  min-height: 42px;
+  border-bottom: 1px solid var(--ad-hairline);
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .models-table :is(th, td) {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: inherit;
+}
+.account-admin-page.admin-shell .models-table thead th {
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .models-table tbody tr {
+  border-top: 1px solid #f3f0ec;
+  transition: background var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell .models-table tbody tr:first-child {
+  border-top: 0;
+}
+.account-admin-page.admin-shell .models-table tbody tr:hover {
+  background: #f7f5f2;
+}
+.account-admin-page.admin-shell .models-table tfoot tr {
+  border-top: 1px solid var(--ad-hairline);
+  background: #fbfaf8;
+  border-radius: 0 0 var(--ad-card-radius) var(--ad-card-radius);
+}
+.account-admin-page.admin-shell .models-table td:empty {
+  display: block;
+}
+.account-admin-page.admin-shell .models-table input[type="number"] {
+  width: 72px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-family: "DM Mono", ui-monospace, monospace;
+  border-radius: 10px;
+}
+.account-admin-page.admin-shell .models-unit,
+.account-admin-page.admin-shell .models-at {
+  margin-left: 6px;
+  color: var(--ad-muted);
+  font-size: 12px;
+}
+.account-admin-page.admin-shell .models-at {
+  margin: 0;
+  font-family: "DM Mono", ui-monospace, monospace;
+}
+.account-admin-page.admin-shell .models-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #f0ece7;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .models-pill.is-on {
+  background: var(--ad-ok-soft);
+  color: var(--ad-ok);
+}
+.account-admin-page.admin-shell .models-table input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border-radius: 999px;
+  background: #d9d4cd;
+  cursor: pointer;
+  transition: background var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell .models-table input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(43, 40, 51, 0.2);
+  transition: transform var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell .models-table input[type="checkbox"]:checked {
+  background: var(--ad-primary);
+}
+.account-admin-page.admin-shell .models-table input[type="checkbox"]:checked::after {
+  transform: translateX(16px);
+}
+.account-admin-page.admin-shell .models-table input[type="checkbox"][data-dirty="true"] {
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--ad-amber);
+}
+.account-admin-page.admin-shell .models-table input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.account-admin-page.admin-shell .models-table input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--ad-primary);
+  outline-offset: 2px;
+}

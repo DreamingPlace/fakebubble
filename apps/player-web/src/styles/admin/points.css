@@ -1,0 +1,161 @@
+/* ---- 积分发放 (Points3) ---- */
+.account-admin-page.admin-shell .pt-give,
+.account-admin-page.admin-shell .pt-cc,
+.account-admin-page.admin-shell .points-main {
+  box-sizing: border-box;
+  width: 100%;
+}
+.account-admin-page.admin-shell form.pt-give,
+.account-admin-page.admin-shell section.pt-cc,
+.account-admin-page.admin-shell section.system-section:has(#points-reset),
+.account-admin-page.admin-shell .pt-reset {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid var(--ad-hairline);
+  border-radius: var(--ad-card-radius);
+  background: #fff;
+}
+.account-admin-page.admin-shell .pt-bar {
+  display: grid;
+  gap: 12px;
+  align-items: end;
+}
+.account-admin-page.admin-shell .pt-lb {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .pt-lb input:not([type="radio"]),
+.account-admin-page.admin-shell .pt-lb select {
+  height: 36px;
+  min-height: 36px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .pt-with {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ad-text);
+}
+.account-admin-page.admin-shell .pt-with input {
+  flex: 1;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .pt-small {
+  flex: none !important;
+  width: 90px;
+  font-family: "DM Mono", ui-monospace, monospace;
+}
+.account-admin-page.admin-shell .pt-seg {
+  display: flex;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #f3f1ee;
+}
+.account-admin-page.admin-shell .pt-seg .points-kind {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--ad-text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--ad-t-slide) var(--ad-ease),
+    color var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell .pt-seg .points-kind input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.account-admin-page.admin-shell .pt-seg .points-kind:has(input:checked) {
+  background: #fff;
+  color: var(--ad-tint-ink);
+  box-shadow: 0 1px 3px rgba(43, 40, 51, 0.12);
+}
+.account-admin-page.admin-shell .pt-seg .points-kind:has(input:focus-visible) {
+  outline: 2px solid var(--ad-primary);
+}
+.account-admin-page.admin-shell .pt-give .points-live,
+.account-admin-page.admin-shell .pt-give .points-live:empty {
+  margin: 0;
+  color: var(--ad-muted);
+  font-size: 13px;
+  white-space: pre-line;
+}
+.account-admin-page.admin-shell .pt-give .points-live:empty {
+  display: none;
+}
+.account-admin-page.admin-shell .pt-give .system-result:empty,
+.account-admin-page.admin-shell .pt-reset .system-result:empty,
+.account-admin-page.admin-shell section.system-section:has(#points-reset) .system-result:empty {
+  display: none;
+}
+.account-admin-page.admin-shell .pt-give .system-result:not(:empty),
+.account-admin-page.admin-shell section.system-section:has(#points-reset) .system-result:not(:empty) {
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ad-ok-soft);
+  color: var(--ad-ok);
+  font-size: 14px;
+  animation: adPageIn var(--ad-t-open) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell .pt-give .system-result p {
+  display: inline;
+  margin: 0 0 0 10px;
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .pt-cc {
+  flex-direction: row;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.account-admin-page.admin-shell .pt-cc[hidden] {
+  display: none !important;
+}
+.account-admin-page.admin-shell .pt-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: center;
+  min-width: 160px;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .pt-head h3 {
+  margin: 0;
+  color: var(--ad-text);
+  font-size: 18px;
+  font-weight: 900;
+}
+.account-admin-page.admin-shell .pt-cc > .pt-lb {
+  flex: 1 1 160px;
+}
+.account-admin-page.admin-shell .pt-cc > button {
+  margin-left: auto;
+}
+.account-admin-page.admin-shell .pt-cc > button[data-changed="true"] {
+  border-color: var(--ad-primary);
+  color: var(--ad-tint-ink);
+}
+.account-admin-page.admin-shell .pt-cc > p:empty,
+.account-admin-page.admin-shell .pt-cc > p[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell .system-section:has(#points-reset) .pt-head {
+  align-self: flex-start;
+}

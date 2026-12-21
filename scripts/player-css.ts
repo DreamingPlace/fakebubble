@@ -1,8 +1,44 @@
+import { lstatSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const mainCssPath = 'apps/player-web/src/styles/main.css';
+
+/** Replace each local import line, including its newline, with the exact source bytes. Blank lines separate sections. */
+export function readMainCss(root = fileURLToPath(new URL('..', import.meta.url))) {
+  const entry = join(root, mainCssPath);
+  const files = new Set<string>();
+  let bytes = 0;
+  const read = (path: string) => {
+    const stat = lstatSync(path);
+    bytes += stat.size;
+    if (!stat.isFile() || bytes > 2_000_000) throw new Error('PLAYER_ASSET_UNSAFE');
+    files.add(path);
+    return readFileSync(path, 'utf8');
+  };
+  const source = read(entry);
+  if (!/@import\b/i.test(source)) return { css: source, files };
+  const css = source.replace(/^.+(?:\r?\n|$)/gm, (line) => {
+    const match = /^@import\s+(["'])(?:\.\/)?((?:[\w-]+\/)*[\w-]+\.css)\1;$/.exec(line.trim());
+    if (!match) throw new Error('PLAYER_ASSET_UNSAFE');
+    const parts = match[2]!.split('/');
+    const name = parts.pop()!;
+    let dir = dirname(entry);
+    for (const part of parts) {
+      dir = join(dir, part);
+      if (!lstatSync(dir).isDirectory()) throw new Error('PLAYER_ASSET_UNSAFE');
+    }
+    return read(join(dir, name));
+  });
+  // Only the entry can import files. Never leave a nested or unsupported import for the browser to fetch.
+  if (/@import\b/i.test(css)) throw new Error('PLAYER_ASSET_UNSAFE');
+  return { css, files };
+}
+
 /**
  * the player pages load only the styles the player pages use.
  *
- * `apps/player-web/src/styles/main.css` stays the one source of truth (many component tests read it as one file). The build derives two
- * stylesheets from it:
+ * The build derives two stylesheets from the imports in main.css, in order:
  *   - player CSS: every rule whose selectors can match something the player side of the source (everything except the administrator
  *     console and its API clients, the page shell and the legal pages) mentions. A rule with no class or id in it (:root, body, *,
  *     keyframes, ...) is always kept. Order is untouched.

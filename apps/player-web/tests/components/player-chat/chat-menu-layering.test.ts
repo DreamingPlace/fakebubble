@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readMainCss } from '../../../../../scripts/player-css.ts';
 import { mountChatMenu } from '../../../src/features/cocreation/chat-menu.ts';
 import { installFakeDom } from '../fake-dom.ts';
 
-const css = readFileSync(new URL('../../../src/styles/main.css', import.meta.url), 'utf8');
+const css = readMainCss().css;
 
 test('a host that is a stacking context is lifted while its menu is open and released when it closes', (t) => {
   const doc = installFakeDom(t);

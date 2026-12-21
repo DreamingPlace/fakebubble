@@ -1,0 +1,161 @@
+/* ---- 管理员与权限 (Members3): add bar, people table, the grid opens below the row ---- */
+.account-admin-page.admin-shell .mb-add {
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) auto auto;
+  gap: 12px;
+  align-items: end;
+  padding: 16px 20px;
+  border: 1px solid var(--ad-hairline);
+  border-radius: var(--ad-card-radius);
+  background: #fff;
+}
+.account-admin-page.admin-shell .mb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .mb-field input {
+  height: 36px;
+  min-height: 36px;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .mb-presets {
+  display: flex;
+  gap: 6px;
+}
+.account-admin-page.admin-shell button.mb-preset[aria-pressed="true"] {
+  border-color: var(--ad-tint-line);
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+}
+/* the add bar's button is the page's one solid primary (.admin-primary) */
+.account-admin-page.admin-shell .members-table-card {
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.account-admin-page.admin-shell .mb-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--mark, var(--ad-primary));
+  color: #fff;
+  font-size: 11px;
+}
+.account-admin-page.admin-shell .mb-name {
+  display: flex;
+  flex-direction: column;
+}
+.account-admin-page.admin-shell .members-mail {
+  color: var(--ad-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .members-list:empty {
+  display: none;
+}
+.account-admin-page.admin-shell .ot-panel .members-list {
+  margin: 0 20px 18px;
+}
+.account-admin-page.admin-shell .members-list .admin-member {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.account-admin-page.admin-shell .members-list .admin-member > .admin-member-head {
+  display: none;
+}
+.account-admin-page.admin-shell .members-list .admin-member > :is(.mb-grid, .dz, p) {
+  flex: 1 1 100%;
+}
+.account-admin-page.admin-shell .mb-grid {
+  padding-bottom: 14px;
+  border-bottom: 1px solid #f0ece7;
+}
+.account-admin-page.admin-shell .members-list .admin-member > .dz {
+  margin-top: 10px;
+}
+.account-admin-page.admin-shell .members-list .permission-matrix {
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+}
+.account-admin-page.admin-shell .permission-matrix > legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.account-admin-page.admin-shell .permission-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ad-wash);
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .permission-presets > button {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .permission-areas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  column-count: auto;
+  gap: 16px;
+}
+.account-admin-page.admin-shell .permission-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+.account-admin-page.admin-shell .permission-group h4 {
+  margin: 0;
+  color: var(--ad-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .permission-item {
+  align-items: flex-start;
+  min-height: 0;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    background var(--ad-t-slide) var(--ad-ease),
+    border-color var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell .permission-item[data-dirty="true"] {
+  border-color: var(--ad-amber);
+  background: var(--ad-amber-soft);
+}
+@container adc (max-width: 940px) {
+  .account-admin-page.admin-shell .mb-add {
+    grid-template-columns: minmax(200px, 1fr) auto;
+  }
+}

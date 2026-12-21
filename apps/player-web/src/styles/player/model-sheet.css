@@ -1,0 +1,198 @@
+/* ---- the model sheet: a panel that slides up over a dim that fades in ---- */
+.mp-sheet {
+  padding: 0;
+  justify-content: flex-end;
+  overflow: hidden;
+  background: rgba(12, 11, 16, 0.38);
+  animation: bb-fade 300ms ease both;
+}
+.mp-panel {
+  width: 100%;
+  max-width: 480px;
+  max-height: 100%;
+  margin: 0 auto;
+  padding: 10px 16px max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  border-radius: 28px 28px 0 0;
+  background:
+    radial-gradient(70% 35% at 10% 15%, var(--aura-1, #ffd3b8) 0%, transparent 70%),
+    radial-gradient(80% 40% at 30% 100%, var(--aura-3, #ffb295) 0%, transparent 70%), var(--bb-paper);
+  animation: bb-up 420ms var(--bb-ease) both;
+}
+.mp-grip {
+  align-self: center;
+  width: 40px;
+  height: 5px;
+  border-radius: 999px;
+  background: #d8d1c8;
+}
+.mp-sheet .acct-head,
+.mp-sheet .acct-body,
+.mp-sheet .acct-status {
+  width: 100%;
+}
+.mp-sheet .acct-head {
+  margin: 0;
+}
+.mp-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 20px;
+}
+.mp-brain {
+  display: inline-block;
+  width: 34px;
+  height: 34px;
+  background:
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16,6.8 A2.6,2.6 0 0,0 12.6,5.2 A2.6,2.6 0 0,0 9.4,6 A2.6,2.6 0 0,0 6.6,8.4 A2.6,2.6 0 0,0 5.4,11.8 A2.6,2.6 0 0,0 3.6,14.6 A2.6,2.6 0 0,0 4,18.4 A2.6,2.6 0 0,0 5.6,21.6 A2.6,2.6 0 0,0 8.4,24.4 A2.6,2.6 0 0,0 12,25.6 A2.6,2.6 0 0,0 16,26.4 Z' fill='%23FBB3D1'/><path d='M16,6.8 A2.6,2.6 0 0,1 19.4,5.2 A2.6,2.6 0 0,1 22.6,6 A2.6,2.6 0 0,1 25.4,8.4 A2.6,2.6 0 0,1 26.6,11.8 A2.6,2.6 0 0,1 28.4,14.6 A2.6,2.6 0 0,1 28,18.4 A2.6,2.6 0 0,1 26.4,21.6 A2.6,2.6 0 0,1 23.6,24.4 A2.6,2.6 0 0,1 20,25.6 A2.6,2.6 0 0,1 16,26.4 Z' fill='%23F79CC3'/><path d='M9.6,12.4 c1.6,-0.6 3.2,0.4 3.4,2 M6.8,17.6 c1.8,-0.8 3.8,0 4.4,1.8 M10.4,22.4 c0.6,-1.4 2.2,-2 3.6,-1.4 M22.4,12.4 c-1.6,-0.6 -3.2,0.4 -3.4,2 M25.2,17.6 c-1.8,-0.8 -3.8,0 -4.4,1.8 M21.6,22.4 c-0.6,-1.4 -2.2,-2 -3.6,-1.4' fill='none' stroke='%23D95A93' stroke-width='1.5' stroke-linecap='round'/><path d='M16 6.8V26.4' fill='none' stroke='%23D95A93' stroke-width='1.4' stroke-linecap='round'/><ellipse cx='9.6' cy='9.4' rx='2' ry='1.2' fill='%23FFFFFF' opacity='.85' transform='rotate(-30 9.6 9.4)'/></svg>")
+    center / contain no-repeat;
+  transform-origin: 50% 70%;
+  animation: bb-brain 700ms var(--bb-ease) 300ms both;
+}
+.mp-brain:hover {
+  animation: bb-wiggle 500ms ease-in-out;
+}
+.mp-balance {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  width: fit-content;
+  height: 28px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--bb-ink);
+  font-family: var(--bb-mono);
+  font-size: 12px;
+  font-weight: 400;
+}
+.mp-balance[hidden] {
+  display: none;
+}
+.mp-body {
+  gap: 8px;
+}
+.mp-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #eee8e1;
+  transition:
+    transform 220ms var(--bb-ease),
+    box-shadow 220ms ease;
+}
+.mp-card.is-current {
+  border: 0;
+  box-shadow: inset 0 0 0 2px var(--bb-ink);
+}
+.mp-card.is-picked {
+  border: 0;
+  box-shadow:
+    inset 0 0 0 2px var(--accent, #e8561e),
+    0 10px 24px rgba(40, 24, 60, 0.12);
+  transform: translateY(-2px) scale(1.01);
+}
+.mp-chip {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #c6e4ff, #d5f6ee);
+  font-family: var(--bb-mono);
+  font-size: 12px;
+  font-weight: 500;
+}
+.mp-card[data-model="gemini"] .mp-chip {
+  background: linear-gradient(140deg, #ffd3b8, #ffebc9);
+}
+.mp-card[data-model="xai"] .mp-chip {
+  background: linear-gradient(140deg, #dcd2ff, #ffd8ee);
+}
+.mp-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mp-name {
+  font-size: 16px;
+  font-weight: 900;
+}
+.mp-tag {
+  height: 20px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  background: var(--bb-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+.mp-speed {
+  font-family: var(--bb-mono);
+  font-size: 11px;
+  color: var(--bb-sub);
+}
+.mp-prices {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  flex-wrap: nowrap;
+  font-family: var(--bb-mono);
+  font-size: 12px;
+}
+.mp-prices b {
+  padding: 0;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 400;
+}
+.mp-prices b:first-child {
+  font-size: 14px;
+  font-weight: 500;
+}
+.mp-confirm-box:not(:empty) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 22px;
+  background: #fff;
+  animation: bb-in 280ms var(--bb-ease) both;
+}
+.mp-confirm {
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.mp-confirm-box .acct-links {
+  gap: 8px;
+}
+.mp-confirm-box .acct-links > button {
+  flex: 1 1 0;
+  height: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  font-size: 15px;
+}
+.mp-back {
+  border: 1px solid #e4ded7;
+  background: #fff;
+  text-decoration: none;
+}
+.mp-sure {
+  font-weight: 700;
+}

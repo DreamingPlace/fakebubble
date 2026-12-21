@@ -2,7 +2,7 @@
 
 One layout system for every admin page. Layout and styling only; scoped to `.account-admin-page.admin-shell`. The 声音 tab
 (`.vc-materials`, Part 30) is never touched: every generic rule excludes it with `:not(.vc-materials *)`. Tokens live at the top of
-the Part 24b-7c block in `apps/player-web/src/styles/main.css`; the check is `pnpm check:web:admin-24b7c`.
+`apps/player-web/src/styles/admin/layout.css`, imported by `styles/main.css`. Run `pnpm check:web:all -- admin-audit` for the layout audit.
 
 ## 1. Buttons
 - Two heights: **compact** `--ad-h-compact` (32) for row actions, chips, tabs, segmented controls, table cells; **standard**

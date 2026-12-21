@@ -1,0 +1,79 @@
+/* ---- phone: opening a chat. The card grows to fill the screen; the top bar lifts away and the avatar row and the note drop
+   away with a fade, where they used to vanish at once; going back reverses it ---- */
+@media (max-width: 600px) {
+  .page-shell .site-head,
+  .page-shell .avatar-nav,
+  .page-shell .preview-note {
+    transition:
+      opacity 240ms ease,
+      transform 360ms var(--bb-ease),
+      visibility 0s;
+  }
+  .page-shell[data-phase="chat"] .site-head,
+  .page-shell[data-phase="expanding"] .site-head {
+    display: grid;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-12px);
+    pointer-events: none;
+    transition:
+      opacity 240ms ease,
+      transform 360ms var(--bb-ease),
+      visibility 0s 360ms;
+  }
+  .page-shell[data-phase="chat"] .avatar-nav,
+  .page-shell[data-phase="expanding"] .avatar-nav,
+  .page-shell[data-phase="collapsing"] .avatar-nav {
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(24px);
+    pointer-events: none;
+    transition:
+      opacity 240ms ease,
+      transform 360ms var(--bb-ease),
+      visibility 0s 360ms;
+  }
+  .page-shell[data-phase="chat"] .preview-note,
+  .page-shell[data-phase="expanding"] .preview-note {
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 240ms ease,
+      visibility 0s 240ms;
+  }
+  .page-shell[data-phase="chat"] .card-slot.is-chat,
+  .page-shell[data-phase="expanding"] .card-slot.is-chat {
+    position: fixed;
+    left: var(--chat-left, 50%);
+    top: var(--chat-top, 50%);
+    width: var(--chat-width, 100vw);
+    height: var(--chat-height, 100dvh);
+    min-height: 0;
+    max-width: none;
+    border-radius: 0;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .page-shell[data-phase="chat"] .card-slot.is-chat .card-shell,
+  .page-shell[data-phase="expanding"] .card-slot.is-chat .card-shell {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .page-shell[data-phase="chat"] .composer,
+  .page-shell[data-phase="expanding"] .composer {
+    padding-bottom: 5px;
+  }
+  html.chat-open,
+  html.chat-open body,
+  html.chat-open #app {
+    background: var(--bb-paper);
+  }
+  .page-shell[data-phase="chat"],
+  .page-shell[data-phase="expanding"] {
+    background: var(--bb-paper);
+  }
+}

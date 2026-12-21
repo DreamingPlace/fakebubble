@@ -1,0 +1,82 @@
+/* One-time recovery code sheet and entry. */
+
+/* ⋯ menu in the chat header (co-creation entry). Same palette as the cards; items are read when it opens. */
+.chat-more {
+  margin-left: auto;
+  margin-right: -8px;
+}
+.chat-menu {
+  position: absolute;
+  right: 10px;
+  top: calc(100% - 6px);
+  z-index: 30;
+  min-width: 236px;
+  max-width: calc(100% - 20px);
+  padding: 6px;
+  border-radius: 16px;
+  box-shadow:
+    0 14px 38px rgba(32, 48, 42, 0.2),
+    0 2px 6px rgba(32, 48, 42, 0.08);
+  animation: chat-menu-in 160ms cubic-bezier(0.2, 0.82, 0.24, 1);
+  transform-origin: top right;
+}
+@keyframes chat-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+.chat-menu-item {
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  border-radius: 11px;
+}
+.chat-menu-item:hover:not(:disabled),
+.chat-menu-item:focus-visible {
+  background: #eef3ef;
+}
+.chat-menu-title {
+  font-size: 15px;
+  font-weight: 650;
+}
+.chat-menu-sub {
+  font-size: 12.5px;
+}
+.chat-menu-item:disabled {
+  opacity: 0.58;
+}
+.chat-menu-item.has-trail {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.chat-menu-trail {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--bb-sub);
+}
+/* The destructive entry sits last, set apart by a hairline; while it waits it keeps the menu's own ink. */
+.chat-menu-item.is-danger {
+  position: relative;
+  margin-top: 11px;
+}
+.chat-menu-item.is-danger::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: -6px;
+  height: 1px;
+  background: var(--bb-line);
+}
+.chat-menu-item.is-danger:not(:disabled) {
+  color: #b23a26;
+}

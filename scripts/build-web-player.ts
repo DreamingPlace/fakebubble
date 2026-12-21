@@ -16,7 +16,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { buildSync, transformSync } from 'esbuild';
-import { playerCss } from './player-css.ts';
+import { mainCssPath, playerCss, readMainCss } from './player-css.ts';
 
 const repoRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const compiler = join(repoRoot, 'node_modules/typescript/bin/tsc');
@@ -166,8 +166,7 @@ export function buildWebPlayer({ root, output }: PlayerBuildOptions) {
     };
     // the one source stylesheet becomes two built files. The player pages (and the legal pages) link the PLAYER one under the
     // source's own name; the administrator mode finds the whole one through <meta name="admin-css"> and loads it only in its mode.
-    const stylesheet = join(source, 'src/styles/main.css');
-    const styleDest = 'apps/player-web/src/styles/main.css';
+    const stylesheet = join(root, mainCssPath);
     const adminDest = 'apps/player-web/src/styles/admin.css';
     const playerSources = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -183,15 +182,13 @@ export function buildWebPlayer({ root, output }: PlayerBuildOptions) {
     const splitStyles = existsSync(stylesheet);
     if (splitStyles) {
       assertSourcePath(root, stylesheet);
-      if (!lstatSync(stylesheet).isFile() || lstatSync(stylesheet).size > 2_000_000)
-        throw new Error('PLAYER_ASSET_UNSAFE');
-      const whole = readFileSync(stylesheet, 'utf8');
+      const { css: whole } = readMainCss(root);
       const kept = playerCss(whole, playerSources(join(source, 'src')).join('\n'));
       const target = ['safari16', 'chrome110'];
       const player = transformSync(kept, { loader: 'css', minify: true, target }).code;
       // Keep custom property values in their original notation for the console.
       const admin = transformSync(whole, { loader: 'css', minifyWhitespace: true, target }).code;
-      addBytes(Buffer.from(player), styleDest);
+      addBytes(Buffer.from(player), mainCssPath);
       addBytes(Buffer.from(admin), adminDest);
     }
     // Explicit source allowlist remains the only way non-JS assets enter the build.
@@ -208,8 +205,10 @@ export function buildWebPlayer({ root, output }: PlayerBuildOptions) {
       )
     )
       throw new Error('PLAYER_ASSET_LIST_INVALID');
-    for (const name of assets as string[])
-      if (!(splitStyles && name === 'src/styles/main.css')) addAsset(join(source, name), `apps/player-web/${name}`);
+    for (const name of assets as string[]) {
+      const path = join(source, name);
+      if (!(splitStyles && path === stylesheet)) addAsset(path, `apps/player-web/${name}`);
+    }
     // Optional so minimal fixture sites still build; the repository ships it.
     const icon = join(source, 'src/assets/favicon.ico');
     if (existsSync(icon)) {

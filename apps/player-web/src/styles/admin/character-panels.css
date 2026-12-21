@@ -1,0 +1,225 @@
+/* ======================================================================================================================
+   Part 24b-2: 角色工作台 (list | editor | 预演), 关系与故事, 共创收件箱, and the permission tooltips.
+   Same rules as 24b-1: motion is multiplied by --ad-motion (0 under prefers-reduced-motion), data colours travel as custom
+   properties, nothing that can be shown waits behind a fold, a tab or a "more" button.
+   ====================================================================================================================== */ /* ---- 角色工作台 ---- */
+.account-admin-page.admin-shell .wb-list,
+.account-admin-page.admin-shell .wb-editor,
+.account-admin-page.admin-shell .wb-preview {
+  min-width: 0;
+  background: #fff;
+  border-radius: 24px;
+  padding: 14px;
+}
+.account-admin-page.admin-shell .admin-pick-cc {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: #c2410c;
+  color: #fff;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11px;
+  line-height: 20px;
+  text-align: center;
+}
+.account-admin-page.admin-shell .wb-editor > .admin-empty {
+  margin: 24px 8px;
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .wb-editor h2 {
+  font-size: 22px;
+}
+.account-admin-page.admin-shell .wb-editor .admin-section-index {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 10px;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+}
+.account-admin-page.admin-shell .wb-editor .admin-section-index a,
+.account-admin-page.admin-shell .wb-editor .admin-section-index button {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  line-height: 30px;
+  text-decoration: none;
+  transition: background calc(180ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell .wb-editor .admin-section-index a:hover,
+.account-admin-page.admin-shell .wb-editor .admin-section-index button:hover {
+  background: #f3f0ec;
+}
+.account-admin-page.admin-shell :is(.wb-editor, .wb-card) form.character-profile-form {
+  display: grid;
+  gap: 14px;
+}
+.account-admin-page.admin-shell :is(.wb-editor, .wb-card) form.character-profile-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.account-admin-page.admin-shell :is(.wb-editor, .wb-card) form.character-profile-form legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 900;
+}
+.account-admin-page.admin-shell .wb-editor label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.account-admin-page.admin-shell .wb-editor label.admin-check {
+  display: flex;
+  gap: 8px;
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .wb-editor input[type="text"],
+.account-admin-page.admin-shell .wb-editor input[type="date"],
+.account-admin-page.admin-shell .wb-editor input[type="number"],
+.account-admin-page.admin-shell .wb-editor select,
+.account-admin-page.admin-shell .wb-editor textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--ad-border);
+  border-radius: 18px;
+  background: #fff;
+  font: inherit;
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.account-admin-page.admin-shell .wb-editor textarea {
+  resize: vertical;
+}
+.account-admin-page.admin-shell .wb-editor details {
+  border-top: 1px solid var(--ad-line);
+  padding: 10px 0 0;
+}
+.account-admin-page.admin-shell .wb-editor details > summary {
+  font-size: 15px;
+  font-weight: 900;
+  cursor: default;
+  list-style: none;
+}
+.account-admin-page.admin-shell .wb-editor details > summary::-webkit-details-marker {
+  display: none;
+}
+.account-admin-page.admin-shell .wb-editor pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 220px;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: 12px;
+} /* ---- 主色 ---- */
+.account-admin-page.admin-shell .colour-field input[type="color"] {
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  border: 1px solid var(--ad-border);
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+}
+.account-admin-page.admin-shell .colour-field input[aria-invalid="true"] {
+  border-color: var(--ad-danger);
+  box-shadow: 0 0 0 2px rgba(163, 51, 15, 0.18);
+}
+.account-admin-page.admin-shell .colour-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 12px 0 6px;
+  border-radius: 999px;
+  background: var(--chip-tint, #f3f0ec);
+  box-shadow: inset 0 0 0 1px rgba(20, 20, 20, 0.08);
+  transition: background calc(240ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell .colour-chip[data-state="empty"]::before {
+  content: "默认";
+  color: var(--ad-muted);
+  font-size: 12px;
+  padding-left: 8px;
+}
+.account-admin-page.admin-shell .colour-chip[data-state="invalid"]::before {
+  content: "格式不对";
+  color: var(--ad-danger);
+  font-size: 12px;
+  padding-left: 8px;
+}
+.account-admin-page.admin-shell .colour-chip b {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--chip-ink, var(--ad-text));
+  font-weight: 900;
+}
+.account-admin-page.admin-shell .colour-chip i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: 0 0 0 2px #fff;
+}
+.account-admin-page.admin-shell .colour-chip i[data-n="3"] {
+  width: 24px;
+  height: 24px;
+} /* ---- permission descriptions: a hover / focus tooltip, the grid itself shows short names only ---- */
+.account-admin-page.admin-shell .permission-row {
+  position: relative;
+}
+.account-admin-page.admin-shell .admin-danger,
+.account-admin-page.admin-shell .admin-member > button.admin-danger {
+  border-radius: 999px;
+} /* ---- 关系与故事 ---- */
+
+/* Never set is a dashed empty cell; 0 stars is a filled, lightest one. The two are never the same picture. */
+
+@keyframes csPop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* 未设置 is written out, in italics and a dashed pill: it must never read as a 0. */
+
+.account-admin-page.admin-shell .is-lived {
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+}
+.account-admin-page.admin-shell .is-heard {
+  background: #e2eeff;
+  color: #1c4fa0;
+}
+.account-admin-page.admin-shell .is-unknown {
+  background: #f3f0ec;
+  color: var(--ad-muted);
+}
+/* A setting somebody made by hand is outlined in orange; the computed default has no outline. */

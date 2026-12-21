@@ -1,0 +1,526 @@
+/* Part 35: 多轮预演, one wide panel. Compact controls are 32 px high, standard ones 40 px; every transition eases with --ad-motion. */
+.account-admin-page.admin-shell .rh-pick,
+.account-admin-page.admin-shell .rh-run {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  text-align: left;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ad-text);
+  cursor: pointer;
+  transition:
+    background calc(160ms * var(--ad-motion)) var(--ad-ease),
+    color calc(160ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell .rh-pick:hover,
+.account-admin-page.admin-shell .rh-run:hover {
+  background: var(--ad-tint);
+}
+.account-admin-page.admin-shell .rh-pick[aria-pressed="true"],
+.account-admin-page.admin-shell .rh-run[aria-pressed="true"] {
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+  font-weight: 600;
+}
+.account-admin-page.admin-shell .rh-meta,
+.account-admin-page.admin-shell .rh-note,
+.account-admin-page.admin-shell .rh-count {
+  font-size: 12px;
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .rh-count[data-bad="true"] {
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell .rh-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px 16px 16px 0;
+  overflow: auto;
+}
+.account-admin-page.admin-shell .rh-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.account-admin-page.admin-shell .rh-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: rhIn calc(220ms * var(--ad-motion)) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell .rh-editor textarea {
+  width: 100%;
+  min-height: 120px;
+  resize: vertical;
+}
+.account-admin-page.admin-shell .rh-editor input[type="text"] {
+  height: 40px;
+  width: 100%;
+}
+.account-admin-page.admin-shell .rh-actions,
+.account-admin-page.admin-shell .rh-settings,
+.account-admin-page.admin-shell .rh-models,
+.account-admin-page.admin-shell .rh-chips,
+.account-admin-page.admin-shell .rh-runs,
+.account-admin-page.admin-shell .rh-runhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.account-admin-page.admin-shell .rh-settings {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.account-admin-page.admin-shell .rh-toggle,
+.account-admin-page.admin-shell .rh-chip {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--ad-border);
+  border-radius: 16px;
+  background: var(--ad-surface);
+  color: var(--ad-text);
+  cursor: pointer;
+  transition:
+    background calc(160ms * var(--ad-motion)) var(--ad-ease),
+    border-color calc(160ms * var(--ad-motion)) var(--ad-ease),
+    color calc(160ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell .rh-toggle[aria-pressed="true"],
+.account-admin-page.admin-shell .rh-chip[aria-pressed="true"] {
+  background: var(--ad-tint);
+  border-color: var(--ad-primary);
+  color: var(--ad-tint-ink);
+  font-weight: 600;
+}
+.account-admin-page.admin-shell .rh-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* Part 37a: the models as rows and the writers (旧 / 新) as two aligned columns. */
+.account-admin-page.admin-shell .rh-models {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.account-admin-page.admin-shell .rh-model {
+  display: grid;
+  grid-template-columns: 160px 64px 64px;
+  align-items: center;
+  gap: 8px;
+}
+.account-admin-page.admin-shell .rh-model-name {
+  color: var(--ad-text);
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell .rh-model-pick {
+  grid-column: 1 / -1;
+  min-height: 32px;
+  max-width: 100%;
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .rh-model .rh-toggle {
+  padding: 0;
+}
+.account-admin-page.admin-shell .rh-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.account-admin-page.admin-shell .rh-run {
+  border: 1px solid var(--ad-border);
+  border-radius: 16px;
+  gap: 8px;
+}
+.account-admin-page.admin-shell .rh-bar {
+  flex: 0 0 120px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--ad-hairline);
+  overflow: hidden;
+}
+.account-admin-page.admin-shell .rh-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ad-primary);
+  transition: width calc(280ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell .rh-cost {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.account-admin-page.admin-shell .rh-code {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ad-muted);
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell .rh-pane {
+  animation: rhIn calc(220ms * var(--ad-motion)) var(--ad-ease) both;
+}
+/* Part 44: a result table keeps fixed column widths and scrolls sideways inside its own box (wheel, trackpad, a visible bar). The 玩家
+   column (the row labels in the counts tables) stays on the left; a header never truncates. */
+.account-admin-page.admin-shell .rh-scrollwrap {
+  position: relative;
+}
+.account-admin-page.admin-shell .rh-scroll {
+  --rh-col: 208px;
+  --rh-first: 144px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--ad-border);
+  border-radius: 12px;
+  background: var(--ad-surface);
+  /* the visible, draggable bar is .rh-hbar (sticky at the bottom of the panel); this one is only the scroll box, so its own bar is hidden
+     (scrollbar-width: none is right HERE: hiding is what is wanted, and it is the pinned bar that must keep its ::-webkit-scrollbar) */
+  scrollbar-width: none;
+}
+.account-admin-page.admin-shell .rh-scroll::-webkit-scrollbar {
+  display: none;
+}
+.account-admin-page.admin-shell .rh-scroll:focus-visible {
+  outline: 2px solid var(--ad-primary);
+  outline-offset: -2px;
+}
+.account-admin-page.admin-shell .rh-hbar {
+  position: sticky;
+  /* sticks above the save bar (12 + 40 + 12 + its hairline) so the bar never covers it */
+  bottom: 65px;
+  z-index: 4;
+  margin-top: 4px;
+  height: 16px;
+  overflow-x: scroll;
+  overflow-y: hidden;
+  border-radius: 8px;
+  background: var(--ad-bg);
+}
+/* Part 62: the pinned bar is ALWAYS there, as a classic scrollbar. macOS overlay scrollbars hide until the trackpad moves, which would
+   take back what Part 44 promised; styling ::-webkit-scrollbar (Safari and Chrome) forces the classic, always-shown bar. Its height,
+   thumb and track come from the admin tokens. scrollbar-width / scrollbar-color are NOT set here: in Chromium they switch
+   ::-webkit-scrollbar styling off and bring the overlay back, so they are for Firefox only (below, behind -moz-orient: Safari knows -moz-appearance, so that one is no test for Firefox). */
+.account-admin-page.admin-shell .rh-hbar {
+  /* .account-admin-page sets scrollbar-color, which is INHERITED: any value other than auto here would switch ::-webkit-scrollbar off */
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}
+.account-admin-page.admin-shell .rh-hbar::-webkit-scrollbar {
+  height: 12px;
+}
+.account-admin-page.admin-shell .rh-hbar::-webkit-scrollbar-track {
+  background: var(--ad-hairline);
+  border-radius: 6px;
+}
+.account-admin-page.admin-shell .rh-hbar::-webkit-scrollbar-thumb {
+  background: var(--ad-muted);
+  border: 2px solid var(--ad-hairline);
+  border-radius: 6px;
+  transition: background-color calc(160ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell .rh-hbar::-webkit-scrollbar-thumb:hover {
+  background: var(--ad-primary);
+}
+@supports (-moz-orient: inline) {
+  .account-admin-page.admin-shell .rh-hbar {
+    scrollbar-width: auto;
+    scrollbar-color: var(--ad-muted) var(--ad-hairline);
+  }
+}
+.account-admin-page.admin-shell .rh-hbar[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell .rh-hbar > i {
+  display: block;
+  height: 1px;
+  width: var(--rh-fill, 100%);
+}
+.account-admin-page.admin-shell .rh-grid {
+  display: grid;
+  grid-template-columns: var(--rh-first) repeat(var(--rh-cols), var(--rh-col));
+  width: max-content;
+  min-width: 100%;
+}
+.account-admin-page.admin-shell .rh-row {
+  display: contents;
+}
+.account-admin-page.admin-shell .rh-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ad-muted);
+  background: var(--ad-bg);
+  border-bottom: 1px solid var(--ad-border);
+}
+.account-admin-page.admin-shell .rh-head.rh-corner,
+.account-admin-page.admin-shell .rh-player {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  box-shadow: 1px 0 0 var(--ad-border);
+}
+.account-admin-page.admin-shell .rh-head.rh-corner {
+  z-index: 3;
+}
+.account-admin-page.admin-shell .rh-player,
+.account-admin-page.admin-shell .rh-cell {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ad-hairline);
+  animation: rhFade calc(240ms * var(--ad-motion)) var(--ad-ease) both;
+  animation-delay: calc(var(--rh-i, 0) * 20ms * var(--ad-motion));
+}
+.account-admin-page.admin-shell .rh-player {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  background: var(--ad-bg);
+}
+.account-admin-page.admin-shell .rh-player p,
+.account-admin-page.admin-shell .rh-bubble {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell .rh-bubble + .rh-bubble {
+  margin-top: 4px;
+}
+/* 配音 under a finished reply: the paid button's reason is a hover tip, so only the run-wide reason is a line (above the table) */
+.account-admin-page.admin-shell .rh-voice {
+  margin-top: 8px;
+}
+.account-admin-page.admin-shell .rh-voice .ad-tip:empty,
+.account-admin-page.admin-shell .rh-voice-fault:empty {
+  display: none;
+}
+.account-admin-page.admin-shell .rh-voice-fault {
+  flex: 1 1 100%;
+  color: var(--ad-danger);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .rh-voice-note {
+  margin: 0 0 8px;
+}
+.account-admin-page.admin-shell .rh-voice-note:not([hidden]) {
+  animation: adPop calc(220ms * var(--ad-motion)) var(--ad-ease) both;
+}
+.account-admin-page.admin-shell .rh-n {
+  font-size: 12px;
+  color: var(--ad-muted);
+  min-width: 16px;
+}
+.account-admin-page.admin-shell .rh-wait {
+  font-size: 12px;
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .rh-cell[data-state="running"] .rh-wait::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--ad-primary);
+  animation: rhPulse calc(1100ms * var(--ad-motion)) ease-in-out infinite;
+}
+.account-admin-page.admin-shell .rh-counts {
+  table-layout: fixed;
+  width: calc(var(--rh-first) + var(--rh-cols) * var(--rh-col));
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.account-admin-page.admin-shell .rh-memes {
+  width: calc(var(--rh-first) + var(--rh-lead2, 104px) + var(--rh-cols) * var(--rh-col));
+}
+.account-admin-page.admin-shell .rh-counts thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  white-space: nowrap;
+  background: var(--ad-bg);
+  width: var(--rh-col);
+}
+.account-admin-page.admin-shell .rh-counts thead th:first-child {
+  width: var(--rh-first);
+}
+.account-admin-page.admin-shell .rh-memes thead th:nth-child(2) {
+  width: var(--rh-lead2, 104px);
+}
+.account-admin-page.admin-shell .rh-counts:not(.rh-memes) tbody th[scope="row"],
+.account-admin-page.admin-shell .rh-counts:not(.rh-memes) thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--ad-bg);
+  box-shadow: 1px 0 0 var(--ad-border);
+}
+.account-admin-page.admin-shell .rh-counts:not(.rh-memes) thead th:first-child {
+  z-index: 3;
+}
+/* the 梗与故事 table has two leading columns (the item, then the phrasing): they scroll with the rest, so the panel keeps room for the models */
+.account-admin-page.admin-shell .rh-counts th,
+.account-admin-page.admin-shell .rh-counts td {
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--ad-hairline);
+  font-weight: 400;
+}
+.account-admin-page.admin-shell .rh-counts thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .rh-counts td {
+  font-variant-numeric: tabular-nums;
+}
+.account-admin-page.admin-shell .rh-counts tbody th > span {
+  display: block;
+}
+/* the row's name stays on one line; only its note (under it) wraps in the narrow sticky column */
+.account-admin-page.admin-shell .rh-counts tbody th > span:first-child {
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell .rh-counts tbody th > .rh-note {
+  white-space: normal;
+}
+.account-admin-page.admin-shell .rh-note {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .rh-counts td.rh-over {
+  color: var(--ad-warn);
+}
+.account-admin-page.admin-shell .rh-over-mark {
+  margin-left: 8px;
+  font-size: 12px;
+}
+.account-admin-page.admin-shell .rh-memes tr[data-first="true"] th,
+.account-admin-page.admin-shell .rh-memes tr[data-first="true"] td {
+  border-top: 1px solid var(--ad-border);
+}
+.account-admin-page.admin-shell .rh-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  font-weight: 600;
+}
+.account-admin-page.admin-shell .rh-memes th[rowspan] {
+  vertical-align: top;
+  min-width: 140px;
+}
+.account-admin-page.admin-shell .rh-words {
+  margin-top: 12px;
+}
+.account-admin-page.admin-shell .rh-words-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 8px 0;
+}
+.account-admin-page.admin-shell .rh-words-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .rh-words-grid textarea {
+  width: 100%;
+}
+.account-admin-page.admin-shell .rh-empty {
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .rh-settings .pw-send {
+  height: 40px;
+  transition:
+    background calc(160ms * var(--ad-motion)) var(--ad-ease),
+    color calc(160ms * var(--ad-motion)) var(--ad-ease);
+}
+.account-admin-page.admin-shell .rh-settings .pw-send[data-state="confirm"] {
+  background: var(--ad-warn-soft);
+  color: var(--ad-warn);
+  border-color: var(--ad-warn);
+}
+.account-admin-page.admin-shell .rh-settings .pw-sendbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@keyframes rhIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* a reply that lands fades in where it is: it never moves the row (the cells of a turn stay on one line while it arrives) */
+@keyframes rhFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rhPulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* The 预演 tab is two halves stacked, 单次预演 above 多轮预演, each as wide as the page: the result table and the run list need the width,
+   and the page scrolls as one. */
+.account-admin-page.admin-shell .pw-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ad-sp-5, 20px);
+}
+.account-admin-page.admin-shell .pw-half {
+  min-width: 0;
+}
+.account-admin-page.admin-shell .pw-half .pw-eval {
+  grid-template-columns: minmax(0, 1fr);
+}
+.account-admin-page.admin-shell .pw-half :is(input, textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.account-admin-page.admin-shell .pw-half-rehearsal {
+  border: 1px solid var(--ad-border);
+  border-radius: var(--ad-radius);
+  background: var(--ad-surface);
+}
+.account-admin-page.admin-shell .rh-inline.rh {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+}
+.account-admin-page.admin-shell .rh-inline .rh-main {
+  padding: var(--ad-sp-3, 12px);
+  overflow: visible;
+}
+.account-admin-page.admin-shell .rh-inline .rh-setup {
+  grid-template-columns: minmax(0, 1fr);
+}
