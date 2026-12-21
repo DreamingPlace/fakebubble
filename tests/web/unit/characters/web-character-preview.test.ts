@@ -29,6 +29,9 @@ import { installRehearsalErase } from '../../../../apps/server/characters/web-re
 import { installReviewCompare } from '../../../../apps/server/characters/web-review-compare-schema.ts';
 import { installWebOwnerOps } from '../../../../apps/server/admin/web-owner-ops-schema.ts';
 import { TICKET_FREED } from '../../../../apps/server/budget/web-external-tickets.ts';
+import { NOT_RESERVED } from '../../../../apps/server/budget/web-paid-call.ts';
+import { WebBudgetGuard, BUDGET_BREAKER_FAILURES } from '../../../../apps/server/cloudflare/web-budget-guard.ts';
+import { DomainError } from '../../../../packages/domain/errors.ts';
 
 function fixture(t: test.TestContext) {
   let now = 1_800_000_000_000;
@@ -611,4 +614,117 @@ test('legacy UNKNOWN preview attempts (no marker) are healed once per object sta
   assert.equal(restarted.healUnknownTickets(), 0);
   assert.equal(f.runner().healUnknownTickets(), 0);
   assert.equal(draftTickets(f), 1);
+});
+
+// ---- a shared reserve that certainly reserved nothing: a known failure that charged nothing ------------------------------------
+
+type PhaseRow = {
+  state: string;
+  outcome: string | null;
+  charged_micros: number | null;
+  receipt_json: string | null;
+  shared_settled: number;
+  settled_at: number | null;
+  budget_id: string;
+  fingerprint: string;
+};
+const phaseRow = (f: ReturnType<typeof fixture>, id: string, phase: string) =>
+  f.store.get<PhaseRow>('SELECT * FROM web_character_preview_attempts WHERE preview_id=? AND phase=?', id, phase)!;
+const tickets = (f: ReturnType<typeof fixture>, phase: string) =>
+  f.store.get<{ reserved: number }>(
+    "SELECT reserved FROM web_external_budgets WHERE provider='deepseek' AND stage='text' AND phase=?",
+    phase,
+  )!.reserved;
+/** A budget guard whose breaker is open: every call fails at once with WEB_BUDGET_UNAVAILABLE, before any RPC. */
+async function openBreaker(f: ReturnType<typeof fixture>) {
+  const down = async () => {
+    throw new Error('budget worker down');
+  };
+  const guard = new WebBudgetGuard(
+    { reserve: down, settle: down, read: down, summary: down } as unknown as ConstructorParameters<
+      typeof WebBudgetGuard
+    >[0],
+    f.clock,
+  );
+  for (let i = 0; i < BUDGET_BREAKER_FAILURES; i++)
+    await guard.reserve(`warm-${i}`, 'deepseek', 'f', 1).catch(() => undefined);
+  return guard;
+}
+
+test('a preview call the shared budget certainly did not reserve is known, failed, charged nothing; hold and ticket come back', async (t) => {
+  for (const code of [...NOT_RESERVED, 'breaker'])
+    for (const phase of ['draft', 'review'] as const) {
+      const f = fixture(t);
+      // Other calls already hold one ticket of each phase, so a ticket freed twice shows as 0 and one never freed as 2.
+      f.store.run("UPDATE web_external_budgets SET reserved=1 WHERE provider='deepseek' AND stage='text'");
+      const job = f.start();
+      const guard = code === 'breaker' ? await openBreaker(f) : null;
+      let settles = 0;
+      const authority: WebPreviewBudget = {
+        reserve: async (...args) => {
+          const [id] = args;
+          if (!id.endsWith(`"${phase}"]`)) return f.budget.reserve(...args);
+          if (guard) return guard.reserve(...args);
+          throw new DomainError(code);
+        },
+        settle: (...args) => {
+          settles++;
+          return f.budget.settle(...args);
+        },
+      };
+      const r = f.runner(authority);
+      await r.run(r.claim()!, signal());
+      const label = `${code} ${phase}`;
+      const expected = code === 'breaker' ? 'WEB_BUDGET_UNAVAILABLE' : code;
+      const row = phaseRow(f, job.previewId, phase);
+      assert.deepEqual(
+        [row.state, row.outcome, row.charged_micros, row.shared_settled],
+        ['known', 'failed', 0, 1],
+        label,
+      );
+      assert.equal(row.receipt_json, JSON.stringify({ notReserved: expected }), `${label}: not a provider receipt`);
+      assert.equal(row.settled_at, f.clock.now(), label);
+      assert.equal(f.budget.read(row.budget_id, row.fingerprint), undefined, `${label}: no shared calls row`);
+      assert.equal(localHeld(f), 0, `${label}: the local hold is back`);
+      assert.equal(tickets(f, phase), 1, `${label}: the ticket is back, once`);
+      assert.equal(f.calls.length, phase === 'draft' ? 0 : 1, `${label}: the refused call was never sent`);
+      const preview = readWebPreview(f.store, job.previewId);
+      assert.deepEqual([preview.status, preview.error_code], ['failed', expected], label);
+      // The recovery pass and a restart never offer it to the shared settle, never send it, never give anything back twice.
+      const before = settles;
+      await f.runner(authority).recoverBills();
+      f.tick(180_000);
+      assert.equal(f.runner(authority).claim(), null, label);
+      await f.runner(authority).recoverBills();
+      f.runner(authority).healUnknownTickets();
+      assert.equal(settles, before, `${label}: never settled`);
+      assert.equal(f.budget.read(row.budget_id, row.fingerprint), undefined, label);
+      assert.deepEqual(phaseRow(f, job.previewId, phase), row, `${label}: the record does not move`);
+      assert.equal(localHeld(f), 0, label);
+      assert.equal(tickets(f, phase), 1, label);
+      assert.equal(f.calls.length, phase === 'draft' ? 0 : 1, label);
+    }
+});
+
+test('a timeout during the preview reserve stays UNKNOWN, whether or not the reservation was made: the money stays held', async (t) => {
+  for (const reserved of [true, false]) {
+    const f = fixture(t);
+    withOtherCall(f);
+    const job = f.start();
+    const authority: WebPreviewBudget = {
+      reserve: (...args) => {
+        if (reserved) f.budget.reserve(...args);
+        throw new DOMException('The operation timed out.', 'TimeoutError');
+      },
+      settle: (...args) => f.budget.settle(...args),
+    };
+    const r = f.runner(authority);
+    await r.run(r.claim()!, signal());
+    const row = phaseRow(f, job.previewId, 'draft');
+    assert.deepEqual([row.state, row.receipt_json, row.shared_settled], ['unknown', null, 0], String(reserved));
+    assert.equal(localHeld(f), draftAttempt(f, job.previewId).held_micros, 'the local hold stays');
+    assert.equal(draftTickets(f), 1, 'the ticket is back, once');
+    assert.equal(readWebPreview(f.store, job.previewId).error_code, 'PREVIEW_CALL_UNKNOWN');
+    assert.equal(f.calls.length, 0);
+  }
 });

@@ -15,7 +15,10 @@ import { applyTextReview, DROP_INVALID_METADATA, parseTextDraft } from '../gener
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
 import {
   healUnknownTickets,
+  isNotReserved,
   markUnknownFreeingTickets,
+  notReservedOf,
+  recordNotReserved,
   ticketFreed,
   type Ticket,
   type TicketLedger,
@@ -206,7 +209,9 @@ export class WebReviewCompareRunner {
         this.uncertain(c.run_id, c.ordinal);
         const attempts = this.attempts(c.run_id, c.ordinal);
         const unresolved = attempts.some((a) => a.state !== 'known');
+        const refused = notReservedOf(attempts);
         if (unresolved) this.fail(c.run_id, c.ordinal, 'COMPARE_CALL_UNKNOWN');
+        else if (refused) this.fail(c.run_id, c.ordinal, refused);
         else if (row.deadline_at <= now) this.fail(c.run_id, c.ordinal, 'COMPARE_EXPIRED');
         else
           this.store.run(
@@ -525,7 +530,20 @@ export class WebReviewCompareRunner {
             const phase = phaseOf(stage);
             const spec = specs.find((s) => s.stage === stage)!;
             const attempt = this.reserve(claim, phase, spec, hash, bytes);
-            await this.budget.reserve(attempt.budget_id, 'deepseek', attempt.fingerprint, attempt.held_micros);
+            try {
+              await this.budget.reserve(attempt.budget_id, 'deepseek', attempt.fingerprint, attempt.held_micros);
+            } catch (error) {
+              // Certainly not reserved: nothing was sent, so the call is a known failure that charged nothing.
+              if (isNotReserved(error))
+                recordNotReserved(
+                  this.store,
+                  COMPARE_TICKETS,
+                  [claim.runId, claim.ordinal, phase],
+                  error.code,
+                  this.now(),
+                );
+              throw error;
+            }
             this.store.transaction(() => {
               ensure(!signal.aborted, 'COMPARE_INTERRUPTED');
               this.live(claim.runId, claim.ordinal, claim.token);
@@ -622,6 +640,7 @@ export class WebReviewCompareRunner {
         await this.settle(attempt);
       }
       const has = (phase: ComparePhase) => this.attempts(claim.runId, claim.ordinal).some((a) => a.phase === phase);
+      const refused = () => notReservedOf(this.attempts(claim.runId, claim.ordinal)) !== null;
       const draftOk = () =>
         this.attempts(claim.runId, claim.ordinal).some((a) => a.phase === 'draft' && a.outcome === 'succeeded');
       // Pass 1: the draft (written once) and V4 Pro's review of it. Pass 2: V4.1 Flash reviews the SAME draft.
@@ -630,8 +649,9 @@ export class WebReviewCompareRunner {
           await this.pass(claim, signal, 'review_pro', !has('draft'));
         } catch (error) {
           failure = error;
-          // A known failed draft ends the case; a known failed Pro review is a RESULT and Flash still reviews the draft.
-          if (!draftOk() || !has('review_pro') || signal.aborted || this.unresolved(claim)) throw error;
+          // A known failed draft ends the case; a known failed Pro review is a RESULT and Flash still reviews the draft. A review
+          // that was never reserved is no result: the case ends with the refusal's code.
+          if (!draftOk() || !has('review_pro') || signal.aborted || this.unresolved(claim) || refused()) throw error;
         }
       }
       if (draftOk() && !has('review_flash') && has('review_pro')) {
@@ -639,7 +659,7 @@ export class WebReviewCompareRunner {
           await this.pass(claim, signal, 'review_flash', false);
         } catch (error) {
           failure ??= error;
-          if (!has('review_flash') || signal.aborted || this.unresolved(claim)) throw error;
+          if (!has('review_flash') || signal.aborted || this.unresolved(claim) || refused()) throw error;
         }
       }
       ensure(!signal.aborted, 'COMPARE_INTERRUPTED');
@@ -652,6 +672,9 @@ export class WebReviewCompareRunner {
         const attempts = this.attempts(claim.runId, claim.ordinal);
         if (attempts.some((a) => a.state === 'unknown'))
           return this.fail(claim.runId, claim.ordinal, 'COMPARE_CALL_UNKNOWN');
+        // A call that was never reserved can't be tried again under its key: the case fails with the refusal's code.
+        const refused = notReservedOf(attempts);
+        if (refused) return this.fail(claim.runId, claim.ordinal, refused);
         const draft = attempts.find((a) => a.phase === 'draft');
         if (draft?.state === 'known' && draft.outcome === 'failed')
           return this.fail(claim.runId, claim.ordinal, 'COMPARE_DRAFT_FAILED');

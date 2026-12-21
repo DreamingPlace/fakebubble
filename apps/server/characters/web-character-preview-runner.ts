@@ -18,7 +18,10 @@ import { applyTextReview, DROP_INVALID_METADATA, parseTextDraft } from '../gener
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
 import {
   healUnknownTickets as healTickets,
+  isNotReserved,
   markUnknownFreeingTickets,
+  notReservedOf,
+  recordNotReserved,
   ticketFreed,
   type Ticket,
   type TicketLedger,
@@ -295,7 +298,10 @@ export class WebCharacterPreviewRunner {
         this.uncertain(id, row.lease_token);
         const attempts = this.attempts(id);
         if (row.deadline_at <= now || attempts.some((a) => a.state !== 'known' || a.outcome !== 'succeeded'))
-          this.fail(id, row.deadline_at <= now ? 'PREVIEW_EXPIRED' : 'PREVIEW_INTERRUPTED');
+          this.fail(
+            id,
+            row.deadline_at <= now ? 'PREVIEW_EXPIRED' : (notReservedOf(attempts) ?? 'PREVIEW_INTERRUPTED'),
+          );
         else this.store.run("UPDATE admin_previews SET status='queued',lease_until=NULL WHERE id=?", id);
       }
       // A 预演 is never starved by a 多轮预演 or a 审核对比: only another 预演 and the live chat's own limit hold it back.
@@ -677,7 +683,14 @@ export class WebCharacterPreviewRunner {
               const attempt = this.reserve(id, token, spec, hash, bytes);
               // A Claude / GPT draft has nothing in the shared budget ledger to reserve.
               if (!this.ownKey(id, phase))
-                await this.budget.reserve(attempt.budget_id, 'deepseek', attempt.fingerprint, attempt.held_micros);
+                try {
+                  await this.budget.reserve(attempt.budget_id, 'deepseek', attempt.fingerprint, attempt.held_micros);
+                } catch (error) {
+                  // Certainly not reserved: nothing was sent, so the attempt is a known failure that charged nothing.
+                  if (isNotReserved(error))
+                    recordNotReserved(this.store, this.tickets, [id, phase], error.code, this.now());
+                  throw error;
+                }
               this.store.transaction(() => {
                 ensure(!signal.aborted, 'PREVIEW_INTERRUPTED');
                 this.live(id, token);
@@ -784,9 +797,7 @@ export class WebCharacterPreviewRunner {
             id,
             attempts.some((a) => a.state === 'unknown')
               ? 'PREVIEW_CALL_UNKNOWN'
-              : error instanceof DomainError
-                ? error.code
-                : 'PREVIEW_GENERATION_FAILED',
+              : (notReservedOf(attempts) ?? (error instanceof DomainError ? error.code : 'PREVIEW_GENERATION_FAILED')),
           );
       });
     }
