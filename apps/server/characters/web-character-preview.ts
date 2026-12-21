@@ -208,15 +208,7 @@ export class WebCharacterPreviews {
   start(actor: PreviewActor, characterId: string, input: unknown) {
     identifier(characterId);
     record(input);
-    keys(input, [
-      'requestId',
-      'draftRevision',
-      'profileHash',
-      'message',
-      'simulatedTime',
-      'castSource',
-      'model',
-    ]);
+    keys(input, ['requestId', 'draftRevision', 'profileHash', 'message', 'simulatedTime', 'castSource', 'model']);
     nonempty(input.message, PREVIEW_INPUT_MAX);
     const fields = startFields(input);
     const model = draftModelField(input.model);
