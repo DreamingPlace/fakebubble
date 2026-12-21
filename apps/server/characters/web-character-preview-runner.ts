@@ -16,6 +16,13 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import type { DeepSeekTextGenerator } from '../generation/deepseek.ts';
 import { applyTextReview, DROP_INVALID_METADATA, parseTextDraft } from '../generation/accepted-text-protocol.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
+import {
+  healUnknownTickets as healTickets,
+  markUnknownFreeingTickets,
+  ticketFreed,
+  type Ticket,
+  type TicketLedger,
+} from '../budget/web-external-tickets.ts';
 import { currentWebPreview, previewDigest, previewPolicy, readWebPreview } from './web-character-preview.ts';
 import { webCharacterDeleted } from './web-character-deleted.ts';
 import { webOwnPreviewsRunning } from './web-character-preview-schema.ts';
@@ -74,6 +81,10 @@ export class WebCharacterPreviewRunner {
   private readonly budget: WebPreviewBudget;
   private readonly nextId: () => string;
   private readonly hasRuns: boolean;
+  /** The attempt ledger as a ticket holder: an UNKNOWN attempt gives its running-slot ticket back once (marked in output_hash). */
+  private readonly tickets: TicketLedger<Attempt>;
+  /** The legacy UNKNOWN attempts of the three console ledgers have been healed in this object's lifetime. */
+  private healed = false;
   /** The 审核对比 runs in this queue's single text slot (preview claims first). */
   private readonly compare: WebReviewCompareRunner;
   /** The 多轮预演 runs in the same single text slot (preview, then compare, then rehearsal). */
@@ -124,6 +135,23 @@ export class WebCharacterPreviewRunner {
     this.compare = new WebReviewCompareRunner(store, clock, generator, budget, nextId);
     this.rehearsal = new WebRehearsalRunner(store, clock, generator, budget, nextId);
     this.hasRuns = !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_preview_rejected'");
+    this.tickets = {
+      table: 'web_character_preview_attempts',
+      key: ['preview_id', 'phase'],
+      marker: 'output_hash',
+      // A Claude / GPT draft took no ticket; every other attempt took one of its price row's provider (as confirm gives it back).
+      ticket: (row) =>
+        this.ownKey(row.preview_id, row.phase)
+          ? null
+          : {
+              provider: this.store.get<{ provider: string }>(
+                'SELECT provider FROM web_provider_prices WHERE id=?',
+                row.price_id,
+              )!.provider,
+              stage: 'text',
+              phase: row.phase,
+            },
+    };
   }
   /**
    * Admin-only diagnosis (schema 119): keep the model's raw words of a stage that completed with usage but failed
@@ -218,13 +246,30 @@ export class WebCharacterPreviewRunner {
     );
     return { row, request: currentWebPreview(this.store, this.now(), row) };
   }
-  /** Uncertain reservations/sends retain BOTH phase capacity and money; no automatic resend. */
+  /** Uncertain reservations/sends keep their money and are never resent; each gives its running-slot ticket back once. */
   private uncertain(id: string, token: string | null) {
-    this.store.run(
-      "UPDATE web_character_preview_attempts SET state='unknown' WHERE preview_id=? AND lease_token=? AND state IN ('intent','sent')",
-      id,
-      token,
-    );
+    markUnknownFreeingTickets(this.store, this.tickets, 'preview_id=? AND lease_token=?', id, token);
+  }
+  /**
+   * UNKNOWN calls of the three console ledgers recorded without the marker each still hold a running-slot ticket: free each once.
+   * These tables have no index on state, so the scan runs once per object (a restart), not on every pass: only `uncertain` writes
+   * 'unknown', and it marks every row that took a ticket, so no unmarked one appears later. Logs codes and counts only.
+   */
+  healUnknownTickets() {
+    if (this.healed) return 0;
+    const freed: Ticket[] = [
+      ...healTickets(this.store, this.tickets),
+      ...this.compare.healUnknownTickets(),
+      ...this.rehearsal.healUnknownTickets(),
+    ];
+    this.healed = true;
+    if (freed.length) {
+      const counts: Record<string, number> = {};
+      for (const { provider, phase } of freed)
+        counts[`${provider}.${phase}`] = (counts[`${provider}.${phase}`] ?? 0) + 1;
+      console.log(JSON.stringify({ event: 'web_console_unknown_tickets_freed', counts }));
+    }
+    return freed.length;
   }
   /** A preview first; when none is due, one case of a 审核对比 run. */
   claim(): { id: string; token: string; compare?: CompareClaim; rehearsal?: RehearsalClaim } | null {
@@ -520,15 +565,17 @@ export class WebCharacterPreviewRunner {
           ).changes === 1,
           'PREVIEW_BUDGET_CORRUPT',
         );
-        ensure(
-          this.store.run(
-            `UPDATE web_external_budgets SET reserved=reserved-1
+        // An attempt that went UNKNOWN gave its ticket back then; one recorded without the marker still holds it.
+        if (!ticketFreed(this.tickets, attempt))
+          ensure(
+            this.store.run(
+              `UPDATE web_external_budgets SET reserved=reserved-1
         WHERE provider=? AND stage='text' AND phase=? AND reserved>0`,
-            price.provider,
-            phase,
-          ).changes === 1,
-          'PREVIEW_BUDGET_CORRUPT',
-        );
+              price.provider,
+              phase,
+            ).changes === 1,
+            'PREVIEW_BUDGET_CORRUPT',
+          );
       }
       return this.attempts(id).find((a) => a.phase === phase)!;
     });

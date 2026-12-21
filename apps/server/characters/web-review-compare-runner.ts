@@ -13,6 +13,13 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import type { DeepSeekTextGenerator } from '../generation/deepseek.ts';
 import { applyTextReview, DROP_INVALID_METADATA, parseTextDraft } from '../generation/accepted-text-protocol.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
+import {
+  healUnknownTickets,
+  markUnknownFreeingTickets,
+  ticketFreed,
+  type Ticket,
+  type TicketLedger,
+} from '../budget/web-external-tickets.ts';
 import { DEFAULT_TEXT_MODELS } from '../platform/config.ts';
 import { previewDigest } from './web-character-preview.ts';
 import { webOwnPreviewsRunning } from './web-character-preview-schema.ts';
@@ -81,11 +88,19 @@ const routeFor = (phase: 'review_pro' | 'review_flash'): TextRoute => ({
   review: [{ provider: 'deepseek', model: COMPARE_PHASE_MODEL[phase] }],
 });
 
+/** Every compare call is a DeepSeek text call; it takes the ticket of its protocol stage. */
+const COMPARE_TICKETS: TicketLedger<CompareAttempt> = {
+  table: 'web_review_compare_attempts',
+  key: ['run_id', 'ordinal', 'phase'],
+  marker: 'output_hash',
+  ticket: (row) => ({ provider: 'deepseek', stage: 'text', phase: stageOf(row.phase) }),
+};
+
 /**
  * Runs the 审核对比 one case at a time inside the preview queue's single text slot. Same guarantees as a preview:
  * the budget is reserved (shared ledger AND capacity ticket) BEFORE every provider call, an UNKNOWN call is never retried and
- * keeps both its hold and its ticket, a known bill is settled exactly once. A case's draft is written ONCE; V4 Pro and V4.1
- * Flash then review that same draft with the same frozen request, in that order. A review that came back invalid is a result
+ * keeps its hold (its ticket is given back once), a known bill is settled exactly once. A case's draft is written ONCE; V4 Pro
+ * and V4.1 Flash then review that same draft with the same frozen request, in that order. A review that came back invalid is a result
  * (recorded, charged, not retried); it never stops the other reviewer.
  */
 export class WebReviewCompareRunner {
@@ -168,13 +183,13 @@ export class WebReviewCompareRunner {
     ensure(previewDigest(row.request_json) === row.request_digest, 'COMPARE_REQUEST_CHANGED');
     return { row, request: JSON.parse(row.request_json) as TextGenerationRequest };
   }
-  /** Uncertain reservations/sends keep BOTH the money hold and the phase ticket; nothing resends them. */
+  /** Uncertain reservations/sends keep the money hold and nothing resends them; each gives its phase ticket back once. */
   private uncertain(runId: string, ordinal: number) {
-    this.store.run(
-      "UPDATE web_review_compare_attempts SET state='unknown' WHERE run_id=? AND ordinal=? AND state IN ('intent','sent')",
-      runId,
-      ordinal,
-    );
+    markUnknownFreeingTickets(this.store, COMPARE_TICKETS, 'run_id=? AND ordinal=?', runId, ordinal);
+  }
+  /** UNKNOWN calls recorded without the marker still hold their ticket: free each once (see the preview runner). */
+  healUnknownTickets(): Ticket[] {
+    return this.on ? healUnknownTickets(this.store, COMPARE_TICKETS) : [];
   }
 
   claim(): CompareClaim | null {
@@ -447,14 +462,16 @@ export class WebReviewCompareRunner {
         ).changes === 1,
         'COMPARE_BUDGET_CORRUPT',
       );
-      ensure(
-        this.store.run(
-          `UPDATE web_external_budgets SET reserved=reserved-1
+      // A call that went UNKNOWN gave its ticket back then; one recorded without the marker still holds it.
+      if (!ticketFreed(COMPARE_TICKETS, attempt))
+        ensure(
+          this.store.run(
+            `UPDATE web_external_budgets SET reserved=reserved-1
           WHERE provider='deepseek' AND stage='text' AND phase=? AND reserved>0`,
-          stageOf(phase),
-        ).changes === 1,
-        'COMPARE_BUDGET_CORRUPT',
-      );
+            stageOf(phase),
+          ).changes === 1,
+          'COMPARE_BUDGET_CORRUPT',
+        );
       return this.attempts(claim.runId, claim.ordinal).find((a) => a.phase === phase)!;
     });
   }

@@ -8,6 +8,7 @@ import { WebOwnerOps } from '../../../../apps/server/admin/web-owner-ops.ts';
 import { installRehearsalErase } from '../../../../apps/server/characters/web-rehearsal-erase.ts';
 import { WebAccountAdmin } from '../../../../apps/server/admin/web-account-admin.ts';
 import { WebProviderBudget } from '../../../../apps/server/budget/web-provider-budget.ts';
+import { TICKET_FREED } from '../../../../apps/server/budget/web-external-tickets.ts';
 import { WebCharacterAdmin } from '../../../../apps/server/characters/web-character-admin.ts';
 import { installWebCharacterCatalog } from '../../../../apps/server/characters/web-character-catalog.ts';
 import { WebCharacterPreviews } from '../../../../apps/server/characters/web-character-preview.ts';
@@ -140,6 +141,10 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
     unknown: null as null | { provider: string; turn: number },
     hintsBad: false,
     verdictUnknown: false,
+    /** Runs once the shared budget has reserved (it may throw, or abort the run). */
+    afterReserve: null as null | (() => void),
+    /** Runs while a call is at the provider, before its answer comes back (it may throw). */
+    beforeAnswer: null as null | (() => void),
   };
   const unitOfRequest = () =>
     store.get<{ request_json: string; model_key: string; turn: number; seq: number }>(
@@ -162,6 +167,7 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
       const request = JSON.parse(row.request_json);
       if (behaviour.unknown && behaviour.unknown.provider === provider && behaviour.unknown.turn === row.turn)
         throw new Error('offline network interrupted');
+      behaviour.beforeAnswer?.();
       if (tool === 'review') return Response.json(acceptedAuditEnvelope(request));
       if (provider === 'xai') return Response.json(wire.xai('submit_dialogue_draft', draftWire(request)));
       if (provider === 'gemini') return Response.json(wire.gemini('submit_dialogue_draft', draftWire(request)));
@@ -172,7 +178,8 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
     reserve: (id, provider, fingerprint, micros) => {
       const parts = JSON.parse(id) as unknown[];
       events.push(`reserve:${parts[4]}:${parts[3]}`);
-      return budget.reserve(id, provider, fingerprint, micros);
+      budget.reserve(id, provider, fingerprint, micros);
+      behaviour.afterReserve?.();
     },
     settle: (...args) => budget.settle(...args),
   };
@@ -669,8 +676,8 @@ test('an UNKNOWN call is never resent and keeps its hold; that model’s later t
   );
   assert.equal(
     f.store.get<{ n: number }>("SELECT reserved n FROM web_external_budgets WHERE provider='xai' AND phase='draft'")!.n,
-    1,
-    'and so does the ticket',
+    0,
+    'its ticket was given back once',
   );
   assert.equal(f.events.filter((e) => e.startsWith('fetch:xai:') && e.endsWith(':3')).length, 1, 'sent once');
   f.tick(900_000);
@@ -946,4 +953,145 @@ test('with no saved draft a run uses the live published version and records whic
     () => f.chars.rehearsalEstimate(f.auth, CHARACTER, f.input({ models: ['deepseek'] })),
     /DRAFT_CONFLICT/,
   );
+});
+
+// ---- an UNKNOWN call gives its running-slot ticket back exactly once; its money stays held -------------------------------------
+
+/** Another call already holds one draft ticket, so a ticket freed twice shows as 0 and one never freed as 2. */
+function withOtherCall(f: ReturnType<typeof fixture>) {
+  f.store.run(
+    "UPDATE web_external_budgets SET reserved=1 WHERE provider='deepseek' AND stage='text' AND phase='draft'",
+  );
+}
+const draftTickets = (f: ReturnType<typeof fixture>) =>
+  f.store.get<{ reserved: number }>(
+    "SELECT reserved FROM web_external_budgets WHERE provider='deepseek' AND stage='text' AND phase='draft'",
+  )!.reserved;
+const firstDraft = (f: ReturnType<typeof fixture>) =>
+  f.store.get<{ state: string; output_hash: string | null; held_micros: number }>(
+    `SELECT c.state,c.output_hash,c.held_micros FROM web_rehearsal_calls c JOIN web_rehearsal_units u ON u.run_id=c.run_id AND u.seq=c.seq
+    WHERE u.kind='cell' AND u.turn=1 AND c.phase='draft'`,
+  )!;
+const localHeld = (f: ReturnType<typeof fixture>) =>
+  f.store.get<{ held_micros: number }>("SELECT held_micros FROM web_provider_spending WHERE provider='deepseek'")!
+    .held_micros;
+
+test('an UNKNOWN rehearsal call frees its ticket once (lost reserve reply, failed send boundary, failed send) and keeps its money', async (t) => {
+  for (const failure of ['reserve', 'boundary', 'send'] as const) {
+    const f = fixture(t);
+    withOtherCall(f);
+    f.start({ models: ['deepseek'] });
+    const controller = new AbortController();
+    f.behaviour.afterReserve = () => {
+      if (failure === 'reserve') throw new Error('lost RPC reply');
+      if (failure === 'boundary') controller.abort();
+    };
+    if (failure === 'send')
+      f.behaviour.beforeAnswer = () => {
+        throw new Error('offline network interrupted');
+      };
+    const r = f.runner();
+    await r.run(r.claim()!, controller.signal);
+    f.behaviour.afterReserve = f.behaviour.beforeAnswer = null;
+    const draft = firstDraft(f);
+    assert.deepEqual([draft.state, draft.output_hash], ['unknown', TICKET_FREED], failure);
+    assert.equal(draftTickets(f), 1, `${failure}: the ticket is back, once`);
+    assert.equal(localHeld(f), draft.held_micros, `${failure}: the local hold stays`);
+    assert.equal(f.budget.summary()[0]!.heldMicros, draft.held_micros, `${failure}: the shared reservation stays`);
+    // The rest of the run, a later recovery pass and a restart never give it back again, and nothing is resent.
+    f.tick(900_000);
+    await drain(f);
+    await f.runner().recoverBills();
+    f.runner().healUnknownTickets();
+    assert.equal(draftTickets(f), 1, `${failure}: still once`);
+    assert.equal(localHeld(f), draft.held_micros);
+    assert.equal(firstDraft(f).state, 'unknown');
+  }
+});
+
+test('a rehearsal lease that expires mid-call frees the ticket then; the late bill is recorded without freeing it again', async (t) => {
+  for (const legacy of [false, true]) {
+    const f = fixture(t);
+    withOtherCall(f);
+    f.start({ models: ['deepseek'] });
+    let atExpiry: number | null = null;
+    f.behaviour.beforeAnswer = () => {
+      f.behaviour.beforeAnswer = null;
+      // The call is at the provider when another pass finds the lease expired: the call goes UNKNOWN.
+      f.tick(200_000);
+      f.runner().claim();
+      atExpiry = draftTickets(f);
+      // A row that went UNKNOWN without the marker (written before the marker existed) still holds its ticket.
+      if (legacy) {
+        f.store.run("UPDATE web_rehearsal_calls SET output_hash=NULL WHERE state='unknown'");
+        f.store.run(
+          "UPDATE web_external_budgets SET reserved=reserved+1 WHERE provider='deepseek' AND stage='text' AND phase='draft'",
+        );
+      }
+    };
+    const r = f.runner();
+    await r.run(r.claim()!, signal());
+    assert.equal(atExpiry, 1, 'freed when the call went unknown');
+    const draft = firstDraft(f);
+    assert.equal(draft.state, 'known', 'the late bill is recorded');
+    assert.notEqual(draft.output_hash, TICKET_FREED);
+    assert.equal(draftTickets(f), 1, legacy ? 'an unmarked row is freed by its bill, as before' : 'not freed twice');
+    assert.equal(
+      f.events.filter((e) => e.startsWith('fetch:deepseek:') && e.endsWith(':draft:deepseek:1')).length,
+      1,
+      'never resent',
+    );
+  }
+});
+
+test('legacy UNKNOWN rehearsal calls (no marker) are healed once per object start; safe to repeat', async (t) => {
+  const f = fixture(t);
+  withOtherCall(f);
+  f.start({ models: ['deepseek'] });
+  f.behaviour.beforeAnswer = () => {
+    throw new Error('offline network interrupted');
+  };
+  const r = f.runner();
+  await r.run(r.claim()!, signal());
+  f.behaviour.beforeAnswer = null;
+  // As written before the marker existed: unknown, no marker, ticket still held.
+  f.store.run("UPDATE web_rehearsal_calls SET output_hash=NULL WHERE state='unknown'");
+  f.store.run(
+    "UPDATE web_external_budgets SET reserved=2 WHERE provider='deepseek' AND stage='text' AND phase='draft'",
+  );
+  const logged = t.mock.method(console, 'log', () => {});
+  const restarted = f.runner();
+  assert.equal(restarted.healUnknownTickets(), 1);
+  assert.equal(draftTickets(f), 1, 'freed once');
+  assert.deepEqual(
+    [firstDraft(f).state, firstDraft(f).output_hash],
+    ['unknown', TICKET_FREED],
+    'still unknown: its money stays held',
+  );
+  assert.deepEqual(
+    logged.mock.calls.map((call) => String(call.arguments[0])),
+    [JSON.stringify({ event: 'web_console_unknown_tickets_freed', counts: { 'deepseek.draft': 1 } })],
+  );
+  assert.equal(restarted.healUnknownTickets(), 0);
+  assert.equal(f.runner().healUnknownTickets(), 0);
+  assert.equal(draftTickets(f), 1);
+});
+
+test('erasing a run keeps the marker of its UNKNOWN call, so the ticket is never freed a second time', async (t) => {
+  const f = fixture(t);
+  withOtherCall(f);
+  const { runId } = f.start({ models: ['deepseek'] });
+  f.behaviour.beforeAnswer = () => {
+    throw new Error('offline network interrupted');
+  };
+  await drain(f);
+  f.behaviour.beforeAnswer = null;
+  assert.equal(firstDraft(f).output_hash, TICKET_FREED);
+  new WebOwnerOps(f.store as never, f.clock, f.admin).deleteRehearsals(f.auth, {
+    requestId: 'erase-1',
+    runIds: [runId],
+  });
+  assert.equal(firstDraft(f).output_hash, TICKET_FREED, 'erase blanks content, not the marker');
+  assert.equal(f.runner().healUnknownTickets(), 0);
+  assert.equal(draftTickets(f), 1);
 });
