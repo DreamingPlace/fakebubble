@@ -22,10 +22,12 @@ import {
   markUnknownFreeingTickets,
   notReservedOf,
   recordNotReserved,
+  settleShared,
   ticketFreed,
   type Ticket,
-  type TicketLedger,
 } from '../budget/web-external-tickets.ts';
+import { causeCode } from '../budget/web-paid-call.ts';
+import { CONSOLE_LEASE_EXPIRED, previewLedger, previewOwnKey } from './web-console-ledgers.ts';
 import { currentWebPreview, previewDigest, previewPolicy, readWebPreview } from './web-character-preview.ts';
 import { webCharacterDeleted } from './web-character-deleted.ts';
 import { webOwnPreviewsRunning } from './web-character-preview-schema.ts';
@@ -85,7 +87,7 @@ export class WebCharacterPreviewRunner {
   private readonly nextId: () => string;
   private readonly hasRuns: boolean;
   /** The attempt ledger as a ticket holder: an UNKNOWN attempt gives its running-slot ticket back once (marked in output_hash). */
-  private readonly tickets: TicketLedger<Attempt>;
+  private readonly tickets: ReturnType<typeof previewLedger>;
   /** The legacy UNKNOWN attempts of the three console ledgers have been healed in this object's lifetime. */
   private healed = false;
   /** The 审核对比 runs in this queue's single text slot (preview claims first). */
@@ -138,23 +140,7 @@ export class WebCharacterPreviewRunner {
     this.compare = new WebReviewCompareRunner(store, clock, generator, budget, nextId);
     this.rehearsal = new WebRehearsalRunner(store, clock, generator, budget, nextId);
     this.hasRuns = !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_preview_rejected'");
-    this.tickets = {
-      table: 'web_character_preview_attempts',
-      key: ['preview_id', 'phase'],
-      marker: 'output_hash',
-      // A Claude / GPT draft took no ticket; every other attempt took one of its price row's provider (as confirm gives it back).
-      ticket: (row) =>
-        this.ownKey(row.preview_id, row.phase)
-          ? null
-          : {
-              provider: this.store.get<{ provider: string }>(
-                'SELECT provider FROM web_provider_prices WHERE id=?',
-                row.price_id,
-              )!.provider,
-              stage: 'text',
-              phase: row.phase,
-            },
-    };
+    this.tickets = previewLedger(store);
   }
   /**
    * Admin-only diagnosis (schema 119): keep the model's raw words of a stage that completed with usage but failed
@@ -215,9 +201,7 @@ export class WebCharacterPreviewRunner {
    * row for its foreign key and holds one micro-unit that is never charged.
    */
   private ownKey(id: string, phase: string) {
-    const key = phase === 'draft' ? previewDraftModel(this.store, id) : null;
-    // Read from the frozen key alone: a bill that is already known settles whatever the test key lists today.
-    return key !== null && isByokProvider(previewDraftColumn(key).model);
+    return previewOwnKey(this.store, { preview_id: id, phase });
   }
   /** The provider that drafted this 预演 (from the frozen key, so a bill or a result never depends on today's key list). */
   private draftProvider(id: string) {
@@ -250,8 +234,15 @@ export class WebCharacterPreviewRunner {
     return { row, request: currentWebPreview(this.store, this.now(), row) };
   }
   /** Uncertain reservations/sends keep their money and are never resent; each gives its running-slot ticket back once. */
-  private uncertain(id: string, token: string | null) {
-    markUnknownFreeingTickets(this.store, this.tickets, 'preview_id=? AND lease_token=?', id, token);
+  private uncertain(id: string, token: string | null, code: string) {
+    markUnknownFreeingTickets(
+      this.store,
+      this.tickets,
+      { code, now: this.now() },
+      'preview_id=? AND lease_token=?',
+      id,
+      token,
+    );
   }
   /**
    * UNKNOWN calls of the three console ledgers recorded without the marker each still hold a running-slot ticket: free each once.
@@ -295,7 +286,7 @@ export class WebCharacterPreviewRunner {
         now,
       )) {
         const row = readWebPreview(this.store, id);
-        this.uncertain(id, row.lease_token);
+        this.uncertain(id, row.lease_token, CONSOLE_LEASE_EXPIRED);
         const attempts = this.attempts(id);
         if (row.deadline_at <= now || attempts.some((a) => a.state !== 'known' || a.outcome !== 'succeeded'))
           this.fail(
@@ -367,20 +358,9 @@ export class WebCharacterPreviewRunner {
     );
     return Number.isFinite(at) ? at : null;
   }
+  /** Settle a known bill in the shared budget, once (a Claude / GPT draft was never in it: settled by definition). */
   private async settle(row: Attempt) {
-    if (row.shared_settled) return;
-    ensure(
-      row.state === 'known' && row.charged_micros !== null && row.receipt_json !== null,
-      'PREVIEW_BILL_UNCONFIRMED',
-    );
-    // A Claude / GPT draft was never in the shared ledger; it is settled by definition.
-    if (!this.ownKey(row.preview_id, row.phase))
-      await this.budget.settle(row.budget_id, row.fingerprint, row.charged_micros, JSON.parse(row.receipt_json));
-    this.store.run(
-      "UPDATE web_character_preview_attempts SET shared_settled=1 WHERE preview_id=? AND phase=? AND state='known'",
-      row.preview_id,
-      row.phase,
-    );
+    await settleShared(this.store, this.tickets, row, (...args) => this.budget.settle(...args));
   }
   async recoverBills() {
     const other = (await this.compare.recoverBills()) + (await this.rehearsal.recoverBills());
@@ -772,7 +752,7 @@ export class WebCharacterPreviewRunner {
         }
       }
       this.store.transaction(() => {
-        this.uncertain(id, token);
+        this.uncertain(id, token, causeCode(error, 'PREVIEW_GENERATION_FAILED'));
         const row = readWebPreview(this.store, id);
         if (row.lease_token !== token || row.status !== 'generating') return;
         const attempts = this.attempts(id);

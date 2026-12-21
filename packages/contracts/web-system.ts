@@ -184,9 +184,11 @@ export type OverviewView = {
  */
 export interface UnknownCallRow {
   code: string;
+  /** Where the call was made: a player's reply, or the console's 单次预演 / 审核对比 / 多轮预演. */
+  source: 'live' | 'preview' | 'compare' | 'rehearsal';
   provider: string;
   model: string;
-  stage: 'draft' | 'review' | 'speech';
+  stage: 'draft' | 'review' | 'speech' | 'judge';
   heldMicros: number;
   ageMs: number;
   errorCode: string;

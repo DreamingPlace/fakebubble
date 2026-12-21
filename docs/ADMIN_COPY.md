@@ -220,6 +220,12 @@ Times are UTC. Nothing here publishes; the 草稿 and its history are the review
 | 对话回看 (and the 对话消息 export) | the reset is a marker line: speaker **重新开始**, text `（重新开始 · 经纪人）` (or 妈妈 / 爸爸), at the time of the reset. The hidden input of her opening line is not a line. An archived transcript keeps the marker as a player line with that exact text (the archive has three speakers only) and reads it back as the marker. |
 
 
+## 未确认的调用: calls made in the console
+| Where | Words |
+|---|---|
+| 系统状态 → 未确认的调用, the 阶段 cell | a call made in the console names where it was made before its stage: **单次预演 · 文字初稿**, **审核对比 · 文字审核**, **多轮预演 · 评判** (stage **评判** is the 多轮预演 judge). A player's reply shows the stage alone (文字初稿 · 文字审核 · 语音). No new column: the same short code, 核对, 账单金额 and 已按账单核对 as a player's call; 错误码 is the cause noted when the call went unknown (`CONSOLE_LEASE_EXPIRED` when its lease ran out mid-call), else NOT_RECORDED |
+| a console call on the owner's own key (Claude / GPT) | not listed: it holds no budget and has no bill to check |
+
 ## 自然度新版 (实验)
 | Where | Words |
 |---|---|

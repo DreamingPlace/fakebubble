@@ -32,6 +32,7 @@ import { TICKET_FREED } from '../../../../apps/server/budget/web-external-ticket
 import { NOT_RESERVED } from '../../../../apps/server/budget/web-paid-call.ts';
 import { WebBudgetGuard, BUDGET_BREAKER_FAILURES } from '../../../../apps/server/cloudflare/web-budget-guard.ts';
 import { DomainError } from '../../../../packages/domain/errors.ts';
+import { assertSettlesLikeLive, consoleSystem } from '../../fixtures/console-unknown.ts';
 
 function fixture(t: test.TestContext) {
   let now = 1_800_000_000_000;
@@ -726,4 +727,76 @@ test('a timeout during the preview reserve stays UNKNOWN, whether or not the res
     assert.equal(readWebPreview(f.store, job.previewId).error_code, 'PREVIEW_CALL_UNKNOWN');
     assert.equal(f.calls.length, 0);
   }
+});
+
+test('系统状态 lists an UNKNOWN preview call with its cause and the owner settles it exactly as a live call; one log line, codes only', async (t) => {
+  const f = fixture(t);
+  const system = consoleSystem(f);
+  const job = f.start();
+  f.mode('unknown');
+  const logged = t.mock.method(console, 'log', () => {});
+  const r = f.runner();
+  await r.run(r.claim()!, signal());
+  const lines = logged.mock.calls.map((call) => String(call.arguments[0]));
+  logged.mock.restore();
+  assert.deepEqual(
+    lines.filter((line) => line.includes('web_console_call_unknown')),
+    [
+      JSON.stringify({
+        event: 'web_console_call_unknown',
+        source: 'preview',
+        provider: 'deepseek',
+        phase: 'draft',
+        code: 'TEXT_NETWORK_ERROR',
+      }),
+    ],
+  );
+  assert.ok(!lines.some((line) => line.includes(job.previewId)), 'no id in any line');
+  await assertSettlesLikeLive(
+    f,
+    system,
+    {
+      table: 'web_character_preview_attempts',
+      where: "preview_id=? AND phase='draft'",
+      args: [job.previewId],
+    },
+    {
+      source: 'preview',
+      provider: 'deepseek',
+      stage: 'draft',
+      cause: 'TEXT_NETWORK_ERROR',
+      secrets: [job.previewId],
+      recover: () => f.runner().recoverBills(),
+    },
+  );
+});
+
+test('a call whose lease runs out mid-call logs one line with the lease cause, codes only', async (t) => {
+  const f = fixture(t);
+  const job = f.start();
+  const logged = t.mock.method(console, 'log', () => {});
+  let expired = false;
+  f.onCall(() => {
+    if (expired) return;
+    expired = true;
+    f.tick(200_000);
+    f.runner().claim();
+  });
+  const r = f.runner();
+  await r.run(r.claim()!, signal());
+  const lines = logged.mock.calls.map((call) => String(call.arguments[0]));
+  logged.mock.restore();
+  assert.deepEqual(
+    lines.filter((line) => line.includes('web_console_call_unknown')),
+    [
+      JSON.stringify({
+        event: 'web_console_call_unknown',
+        source: 'preview',
+        provider: 'deepseek',
+        phase: 'draft',
+        code: 'CONSOLE_LEASE_EXPIRED',
+      }),
+    ],
+  );
+  assert.ok(!lines.some((line) => line.includes(job.previewId)), 'no id in any line');
 });
