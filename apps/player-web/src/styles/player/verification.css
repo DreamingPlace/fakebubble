@@ -99,13 +99,14 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #6a6770;
+  color: var(--s-vs-close, #6a6770);
 }
 .vs-close svg {
   width: 18px;
   height: 18px;
 }
 :root[data-theme="dark"] .vs-sheet {
+  --s-vs-close: var(--bb-sub);
   background: #1c1b21;
   color: #f4f2f7;
 }

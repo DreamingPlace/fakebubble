@@ -49,7 +49,7 @@ html.cc-open body {
 }
 .cc-progress {
   font-size: 12.5px;
-  color: var(--cc-ink);
+  color: var(--s-cc-chrome, var(--cc-ink));
   opacity: 0.8;
 }
 .cc-shuffle {
@@ -221,7 +221,7 @@ html.cc-open body {
   gap: 10px;
   margin-top: 4px;
   font-size: 12px;
-  color: #6a7a73;
+  color: var(--s-cc-meta, #6a7a73);
 }
 .cc-actions {
   display: flex;
@@ -307,7 +307,7 @@ html.cc-open body {
   transform: scale(0.98);
 }
 .cc-send:disabled {
-  opacity: 0.45;
+  opacity: var(--s-disabled-op, 0.45);
   box-shadow: none;
 }
 /* Part 24c: the pair story card ("{name} 和 [select] [🎲] 之间的故事") and the 留言条 entry. */
@@ -320,7 +320,7 @@ html.cc-open body {
   min-height: 36px;
   border: 0;
   background: transparent;
-  color: var(--cc-ink);
+  color: var(--s-cc-chrome, var(--cc-ink));
   font-size: 13.5px;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -334,15 +334,15 @@ html.cc-open body {
 }
 .cc-memo-send {
   min-height: 44px;
-  border: 1px solid #29423b;
+  border: 1px solid var(--s-memo-line);
   border-radius: 999px;
-  background: #fff;
-  color: #29423b;
+  background: var(--s-memo-bg);
+  color: var(--s-memo-fg);
   font-size: 15px;
   font-weight: 650;
 }
 .cc-memo-send:disabled {
-  opacity: 0.45;
+  opacity: var(--s-disabled-op, 0.45);
 }
 /* Part 39: co-creation about the shared world (design board approved by the owner; player selectors only). */
 .cc-name-btn {
@@ -356,7 +356,7 @@ html.cc-open body {
   border-radius: 8px;
   font-size: 18px;
   font-weight: 800;
-  color: var(--cc-ink);
+  color: var(--s-cc-chrome, var(--cc-ink));
   transition: background 160ms ease;
 }
 .cc-name-btn:hover,

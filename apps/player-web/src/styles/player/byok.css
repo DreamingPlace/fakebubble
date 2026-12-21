@@ -100,12 +100,12 @@
   font-weight: 700;
 }
 .byok-state.is-ok {
-  background: #e4f1e9;
-  color: #294b40;
+  background: var(--s-ok-bg);
+  color: var(--s-ok-fg);
 }
 .byok-state.is-bad {
-  background: #f6dcd6;
-  color: #a33a2a;
+  background: var(--s-bad-bg);
+  color: var(--s-bad-fg);
 }
 .byok-reason {
   margin: 0;
@@ -126,8 +126,8 @@
   gap: 10px;
   border: 0;
   border-radius: 14px;
-  background: #e4f1e9;
-  color: #294b40;
+  background: var(--s-ok-bg);
+  color: var(--s-ok-fg);
   text-align: left;
 }
 .byok-model-row b {
@@ -135,8 +135,8 @@
   font-size: 13px;
 }
 .byok-model-row.is-bad {
-  background: #f6dcd6;
-  color: #a33a2a;
+  background: var(--s-bad-bg);
+  color: var(--s-bad-fg);
 }
 .byok-model-id {
   min-width: 0;
@@ -231,8 +231,8 @@
   opacity: 0.7;
 }
 .byok-current .mp-prices .is-free {
-  background: #e4f1e9;
-  color: #294b40;
+  background: var(--s-ok-bg);
+  color: var(--s-ok-fg);
 }
 .byok-more {
   display: flex;

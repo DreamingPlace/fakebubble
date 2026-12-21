@@ -119,13 +119,13 @@
   pointer-events: none;
 }
 .wb-count[data-over="true"] {
-  color: #b23a26;
+  color: var(--s-danger-fg);
   font-weight: 700;
 }
 .wb-notice {
   margin: 0;
   font-size: 13px;
-  color: #b23a26;
+  color: var(--s-danger-fg);
 }
 .wb-send {
   width: 100%;
@@ -201,7 +201,7 @@
   color: #f2d9a0;
 }
 :root[data-theme="dark"] .wb-area::placeholder,
-:root[data-theme="dark"] .wb-count,
+:root[data-theme="dark"] .wb-count:not([data-over="true"]),
 :root[data-theme="dark"] .wb-left,
 :root[data-theme="dark"] .wb-thanks-sub {
   color: #b7b1c0;

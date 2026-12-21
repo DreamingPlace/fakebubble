@@ -266,7 +266,10 @@
 /* The 共创 cards are pastel in the character's colours in both themes: their words stay dark. */
 :root[data-theme="dark"] .cc-sheet .cc-card {
   --bb-ink: #141414;
-  --bb-sub: #4a4a4a;
+  --bb-sub: #3f3d44;
+  --s-cc-area: #fff;
+  --s-cc-area-fg: #24302f;
+  background: rgba(255, 255, 255, 0.92);
   color: #141414;
 }
 :root[data-theme="dark"] .cc-sheet .cc-bubble-out .cc-area,

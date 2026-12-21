@@ -23,7 +23,7 @@
 }
 .invite-state {
   margin: 0;
-  color: #35433e;
+  color: var(--s-state-fg);
   font-size: 14px;
   line-height: 1.6;
   overflow-wrap: anywhere;
