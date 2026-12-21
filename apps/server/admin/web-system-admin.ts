@@ -99,13 +99,13 @@ export interface WebSystemOps extends WebSystemSources {
   renewPrices(): PriceRenewal[];
   topUp?(requestId: string, provider: 'deepseek' | 'fish', micros: number): Promise<BudgetTopUpResult>;
   /**
-   * Part 54: settle the shared budget's reservation of an attempt that the owner has just settled locally (reads the local row).
-   * Absent where there is no shared budget (a harness). A failure here is repaired at the next start (recoverKnown).
+   * Mirror the local settlement in the shared budget using the stored attempt, not a second amount from the caller.
+   * Without a shared ledger there is nothing to mirror; recoverKnown repairs a failed settlement on the next start.
    */
   settleAttempt?(key: { operationId: string; phase: string; ordinal: number }): Promise<void>;
-  /** Part 66b: the full foreign-key check now (recorded as the operator's for this version). Absent in a harness. */
+  /** Record the full foreign-key check as the operator's result for this version; a harness may omit it. */
   checkForeignKeys?(): NonNullable<SystemIntegrity>;
-  /** Part 66b: 重试清除 - the guests held as 无法清除 are tried once more by the next sweep. Returns how many. */
+  /** Release held guest purges for the normal sweep to retry, returning only the count. */
   retryHeldPurges?(): Promise<number>;
 }
 const object = (value: unknown) => {
@@ -126,11 +126,9 @@ class Rollback extends Error {
 }
 
 /**
- * The console's system pages (Part 22b): 概览, 系统状态 and its owner-only buttons, 积分发放 and 重置全部额度. The business object is
- * the only writer; every call needs the session, CSRF and Origin of any administrator write, then its own permission, THEN the
- * body is read (a refused administrator learns nothing about the body). Owner-only actions never accept a permission in place of
- * the owner role. Every action is idempotent per request id and writes one audit row (action, administrator, a target that is
- * never an email: a keyed digest for a lookup).
+ * The console's system pages share the business object as their sole writer. Check session, CSRF, Origin and
+ * the action's permission before reading the body so a refused administrator learns nothing about the input.
+ * A grant never substitutes for ownership on owner-only actions. Audit lookups use a keyed digest, not an email.
  */
 export class WebSystemAdmin {
   private readonly store: Store;
@@ -139,12 +137,12 @@ export class WebSystemAdmin {
   private readonly ops: WebSystemOps | undefined;
   private readonly security: WebSecurityCounters;
   private readonly emailKey: Buffer;
-  /** Part 45: the share counters (counts only), wired by the application once the share service exists. */
+  /** Read shares through an optional counter callback so this view never receives individual share records. */
   private shareStats: (() => { created: number; opened: number; expired: number; active: number }) | null = null;
   enableShares(stats: () => { created: number; opened: number; expired: number; active: number }) {
     this.shareStats = stats;
   }
-  /** Part 63: BYOK counts (players per provider, voice-cap hits per day), wired once BYOK is on. Never a key, an id or a message. */
+  /** Expose only BYOK provider counts and daily voice-cap hits, never keys, identifiers or messages. */
   private byokCounts: (() => SystemByok | null) | null = null;
   enableByok(counts: () => SystemByok | null) {
     this.byokCounts = counts;
@@ -195,7 +193,7 @@ export class WebSystemAdmin {
   async overview(auth: Auth): Promise<OverviewView> {
     const actor = this.actor(auth, 'any');
     const view = await readOverview(this.store, this.clock.now(), this.ops);
-    // Part 22c: yesterday's numbers and this month's spend are 玩家统计 / 消耗表 data: only for the owner and stats.read.
+    // These overview totals come from player and spending statistics and must not bypass stats.read.
     const stats =
       actor.role === 'owner' || hasStatsPermission(this.admin.session(auth.cookie).member.permissions)
         ? readOverviewStats(this.store, this.clock.now())
@@ -220,13 +218,13 @@ export class WebSystemAdmin {
     this.actor(auth, 'stats');
     return readCosts(this.store, this.clock.now(), parseRange(exactly(input, ['range']).range));
   }
-  /** 总览 chart (Part 22d): replies or chat users, 24h hourly or 7d / 14d daily, per character and in total. Counts only. */
+  /** Return aggregate counts for the overview chart, not individual replies or chat-user records. */
   chart(auth: Auth, input: unknown): ChartView {
     this.actor(auth, 'stats');
     const { metric, range } = parseChart(exactly(input, ['metric', 'range']));
     return readChart(this.store, this.clock.now(), metric, range);
   }
-  /** 消耗表 by user type (Part 22d): per day, user type and text / voice, in USD micros with the rate the page uses. */
+  /** Keep spend in USD micros and include the display rate so the console can present the same totals by user type. */
   spendByType(auth: Auth, input: unknown): SpendView {
     this.actor(auth, 'stats');
     return readSpend(
@@ -249,7 +247,7 @@ export class WebSystemAdmin {
   }
 
   /**
-   * 未确认的调用 (Part 54): the calls whose result is not known and whose money stays held. Read-only; the owner or system.read.
+   * Show held calls for reconciliation without changing their reservations. Read-only; the owner or system.read.
    * Per call: a short pseudonymous code, provider, model, stage, the held amount, its age and the error code. No id, no email, no
    * nickname, no IP hash, no content.
    */
@@ -268,8 +266,8 @@ export class WebSystemAdmin {
     return readFailedReplies(this.store, this.clock.now());
   }
   /**
-   * 已按账单核对 (Part 54), OWNER ONLY, one call at a time, never automatic: the call is settled at the held amount, or at a
-   * lower amount in USD micros read from the provider's bill. The shared budget is settled at the same amount.
+   * Only the owner can settle a held call, one at a time, after checking the bill: use the held amount or a lower
+   * billed amount in USD micros. Settle the shared budget at the same amount.
    */
   async unknownResolve(auth: Auth, input: unknown) {
     const actor = this.actor(auth, 'owner');
@@ -350,8 +348,8 @@ export class WebSystemAdmin {
   }
 
   /**
-   * Part 66b (owner only): the full foreign-key check of the business database, now. Idempotent per request id, one audit row
-   * (the number of violating rows; never a row). The result is what 系统状态 shows next.
+   * Owner-only and idempotent by request ID so repeating the integrity check request cannot duplicate its audit row.
+   * Record only the violation count, not the rows, for the system status view.
    */
   integrityCheck(auth: Auth, input: unknown): NonNullable<SystemIntegrity> & { duplicate?: boolean } {
     const actor = this.actor(auth, 'owner');
@@ -374,7 +372,7 @@ export class WebSystemAdmin {
       },
     );
   }
-  /** Part 66b (owner only): 重试清除. One audit row with the count. Not idempotent by nature (each press retries), so no request id. */
+  /** Each owner action releases held purges again, so no request ID; the audit records only the count. */
   async retentionRetry(auth: Auth, input: unknown): Promise<{ released: number }> {
     const actor = this.actor(auth, 'owner');
     exactly(input ?? {}, []);
@@ -650,7 +648,7 @@ export class WebSystemAdmin {
     return { ...result, duplicate: false, ...(selection.player ? { player: selection.player.lookup } : {}) };
   }
 
-  /** Part 24c: the three numbers of points for co-creation notes and the revision they are saved under (owner or points.grant). */
+  /** Return the revision with the co-creation award values so edits can be checked against what the caller read. */
   cocreationPoints(auth: Auth, input: unknown) {
     this.actor(auth, 'points');
     exactly(input, []);

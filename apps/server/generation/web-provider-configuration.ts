@@ -19,8 +19,7 @@ import { DEFAULT_SITE_VOICE_MODEL } from '../../../packages/contracts/audio.ts';
 export const PROVIDER_PRICES = [
   { provider: 'deepseek', model: DEFAULT_TEXT_MODELS.draft, phase: 'draft', unit: 'token', upper: 2 },
   { provider: 'deepseek', model: DEFAULT_TEXT_MODELS.review, phase: 'review', unit: 'token', upper: 4 },
-  // Part 26b: the owner may switch the review model to V4.1 Flash ($0.30 / $1.20 per million at the peak list price, so a token
-  // is bounded by 2 micro-USD). Both review rows must exist whenever either can be chosen (installMissingPrices).
+  // Install a bound for both review models so switching to Flash still has a reservation price.
   { provider: 'deepseek', model: 'deepseek-flash', phase: 'review', unit: 'token', upper: 2 },
   { provider: 'fish', model: 's3-pro', phase: 'speech', unit: 'byte', upper: 15 },
   { provider: 'fish', model: 's2.1-pro', phase: 'speech', unit: 'byte', upper: 15 },
@@ -154,11 +153,9 @@ export function installMissingPrices(store: WebRuntimeStore, now: number): strin
 }
 
 /**
- * Part 21b: a provider that appears in PROVIDER_PRICES but was added after the deployment was initialized (xAI, Gemini) has
- * no spending bound and no capacity ticket yet, and a price row cannot reference a provider without them. This creates the
- * missing ones, once, with the SAME bound policy as DeepSeek (unlimited stays unlimited, a test cap stays a cap) and the
- * configured text concurrency. It only adds rows; it never changes one that exists. Before initialization (no DeepSeek
- * spending row) it does nothing and the price step fails as it always did.
+ * A price row needs a spending bound and a capacity ticket. Fill missing provider rows using DeepSeek's budget policy
+ * and the configured text concurrency, without changing existing rows. Without the DeepSeek spending row there is
+ * no initialized budget policy to inherit.
  */
 function ensureModelProviders(store: WebRuntimeStore, now: number) {
   const reference = store.get<{ limit_micros: number | null }>(
@@ -210,9 +207,8 @@ export function configureWebProvider(
       });
     for (const provider of ['deepseek', 'fish'])
       ledger.configureBudget(provider, policy === 'production-unlimited' ? null : PROVIDER_LIMIT_MICROS);
-    // Part 21b: initialization seeds exactly what it always did. The optional writing models (xAI, Gemini) get their
-    // spending bound, capacity ticket and first prices from `renew-prices` (renewProviderPrices), the same step that
-    // seeds them on a deployment that was initialized before this Part: a model stays unavailable until that has run.
+    // Seed only the core providers here. Optional writing models stay unavailable until renew-prices installs their
+    // budget, capacity and prices together, including on deployments that are already initialized.
     for (const price of PROVIDER_PRICES.filter((item) => item.provider === 'deepseek' || item.provider === 'fish'))
       ledger.configurePrice({
         id: `${price.provider}-${price.model}-${price.phase}-${now}`,

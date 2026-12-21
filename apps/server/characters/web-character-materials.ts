@@ -57,7 +57,7 @@ type AssetRow = {
   audio_ref_json: string | null;
   created_at: number;
 };
-/** Part 24k-2: the welcome slot of one line of a multi-line profile (a one-line profile keeps the single welcome asset). */
+/** Store per-line slots for multi-line profiles; a one-line profile can use the single welcome asset. */
 type LineRow = {
   material_id: string;
   line_id: string;
@@ -106,8 +106,8 @@ function clipFor(
     : null;
 }
 /**
- * Where a 素材版本 stands against the draft's clip manifest (Part 29 C): the voice must be the same, and every slot of the
- * manifest either has a clip with exactly its text, or is empty. A clip with other text never lets the version be used.
+ * Compare the bundle with the draft manifest so a clip recorded in another voice or with different text cannot be used.
+ * An empty slot is distinct from a slot filled with a mismatched clip.
  */
 export function materialState(store: BusinessStore, row: MaterialRow, profile: WebCharacterProfile) {
   const eff = effectiveVoice(store, row.character_id, profile.template);
@@ -176,7 +176,7 @@ export function materialManifest(store: BusinessStore, row: MaterialRow) {
     row.model,
     row.evidence_json,
     materialAssets(store, row.id).map(assetDTO),
-    // Part 24k-2: only a material that has line slots adds them, so every earlier manifest hash is what it was.
+    // Omit line slots when absent so legacy single-welcome manifest hashes still match.
     ...(materialLines(store, row.id).length ? [materialLines(store, row.id).map(lineDTO)] : []),
   ]);
 }
@@ -223,12 +223,12 @@ export class WebCharacterMaterials {
   private readonly store: MaterialStore;
   private readonly clock: Clock;
   private readonly nextId: () => string;
-  /** Part 24k-1: the admin speech path (生成). Off until enabled; uploads work without it. */
+  /** Uploads do not need a speech provider; only generation uses this optional service. */
   private speech: WebAdminSpeech | null = null;
   enableSpeech(speech: WebAdminSpeech) {
     this.speech = speech;
   }
-  /** Part 30: the slot/take layer reads the same speech path (null until it is enabled). */
+  /** Share the speech service with the take layer rather than configuring another generation path. */
   get speechPath() {
     return this.speech;
   }
@@ -400,7 +400,7 @@ export class WebCharacterMaterials {
         actor.sessionId,
         now,
       );
-      // Part 30: a material the take layer makes is marked in the very transaction that creates it (see buildBundle).
+      // Mark take-built bundles in the same transaction so a failed mark cannot leave an unmarked bundle behind.
       created?.(materialId);
       return { materialId };
     });
@@ -713,9 +713,9 @@ export class WebCharacterMaterials {
       : this.view(id, materialAssets(this.store, row.id).find((asset) => asset.kind === kind)!);
   }
   /**
-   * Part 30: the 素材版本 a publication names, made from the approved 选用 takes (the screen no longer shows versions). An approved,
-   * not yet published bundle that already holds exactly these clips is reused; otherwise a new one is prepared, filled and sealed.
-   * A published bundle is never reused (a material is promoted once). The take layer has checked approval; this checks the draft.
+   * Seal approved selected takes into the material bundle a publication references. Reuse an approved bundle only if
+   * it contains exactly those clips and has not already been published; a bundle can be promoted only once.
+   * The take layer checks approval; this layer checks the draft.
    */
   async buildBundle(
     actor: Actor,

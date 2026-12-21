@@ -1,6 +1,5 @@
 /**
- * Part 29 G (audit F-06): the ONE table from a public refusal code to its HTTP status. Before, any code the ladder did not
- * name answered 409, so the status said nothing and a validation failure looked like a conflict. Now:
+ * Map public refusal codes in one place so callers can tell invalid input from a state conflict:
  *  - 409 means STATE MOVED, and nothing else;
  *  - a code that is not in this table answers 400 and is counted (`unknownRefusalCount`), so it gets decided on purpose;
  *  - every literal DomainError code thrown under apps/server must be in this table (tests/web/unit/web-refusal-status-29.test.ts
@@ -39,17 +38,17 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   CLIP_TAKE_NAME_INVALID: 400,
   CLOSING_REQUIRED: 400,
   COCREATION_CARD_INVALID: 400,
-  // Part 39: relation notes, 采纳, 整理
+  // Invalid relation-note actions are request errors; resending the same input cannot fix them.
   COCREATION_GROUP_NAME_INVALID: 400,
   COCREATION_NOT_RELATION: 400,
   COCREATION_RATING_INVALID: 400,
   COCREATION_REASON_INVALID: 400,
   COCREATION_STORY_TOO_LONG: 400,
   COCREATION_TIDY_INVALID: 400,
-  // Part 59: the reason adopted as a pair's 关系注解
+  // Distinguish a reason that exceeds the pair-note limit from a cast member missing at adoption time.
   COCREATION_PAIR_NOTE_TOO_LONG: 400,
   COCREATION_CAST_MEMBER_MISSING: 409,
-  // Part 39b: the wording pool and 生成
+  // Distinguish invalid wording input from a pool or estimate that cannot accept this request in its current state.
   COCREATION_WORDING_INVALID: 400,
   COCREATION_WORDINGS_INVALID: 400,
   COCREATION_WORDINGS_FULL: 409,
@@ -86,7 +85,7 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   INVALID_RECOVERY_POINT: 400,
   INVALID_RELATIONSHIP: 400,
   INVALID_REQUEST: 400,
-  // Part 31: a picture that is not usable is the request's fault; one that is missing or a state that moved is 409.
+  // A bad image is a request error; an unavailable avatar service is not.
   AVATAR_INVALID: 400,
   AVATAR_UNAVAILABLE: 503,
   INVALID_REQUEST_ID: 400,
@@ -245,7 +244,7 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   SCENE_CONTEXT_CHANGED: 409,
   SCENE_CONTEXT_MISSING: 409,
   SCENE_INPUT_CHANGED: 409,
-  // Part 42: 广播. 400: the request is wrong; 409: state moved (words changed under a voice, a count, an edit, a start).
+  // Broadcast conflicts require refreshing state (text, recipient count or status), not correcting the request shape.
   BROADCAST_TEXT_INVALID: 400,
   BROADCAST_CHARACTERS_INVALID: 400,
   BROADCAST_TIME_INVALID: 400,
@@ -257,20 +256,20 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   BROADCAST_NOT_EDITABLE: 409,
   BROADCAST_NOT_CANCELLABLE: 409,
   WEB_BROADCAST_SCHEMA_MISMATCH: 503,
-  // Part 45: shareable voice-card links. The STOP code is a start-up refusal; the limit answers a player with too many live links.
+  // Too many live shares is a player limit, not the startup failure caused by a mismatched share schema.
   WEB_SHARE_SCHEMA_MISMATCH: 503,
   SHARE_LIMIT_REACHED: 429,
-  // Part 36: 连发 and 👍 / 👎.
+  // Keep a missing quote distinct from bad feedback input, a full turn and schema failures.
   QUOTE_UNAVAILABLE: 404,
   FEEDBACK_TARGET_INVALID: 400,
   WEB_TURN_BUBBLES_FULL: 429,
   WEB_TURN_SCHEMA_MISMATCH: 503,
   WEB_FEEDBACK_SCHEMA_MISMATCH: 503,
-  // Part 37c-1: the internet-meme dictionary's on/off table (a start-up refusal) and a switch for an entry the dictionary does not have.
+  // A missing dictionary entry is a read/write refusal, not a startup schema failure.
   WEB_MEME_SCHEMA_MISMATCH: 503,
   WEB_NATURAL_WRITER_SCHEMA_MISMATCH: 503,
   MEME_NOT_FOUND: 404,
-  // Part 37c-1b: the owner's library (a start-up refusal, then the refusals of one write or one upload).
+  // Keep an unavailable library distinct from edit conflicts and invalid uploads.
   WEB_MEMELIB_SCHEMA_MISMATCH: 503,
   MEME_DUPLICATE: 409,
   MEME_LIBRARY_FULL: 409,
@@ -285,7 +284,7 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   MEME_IMPORT_COLUMNS: 400,
   MEME_IMPORT_TOO_MANY: 400,
   MEME_IMPORT_FILE: 400,
-  // Part 37c-1: where a cast document over its row's own check lives: a start-up refusal, and the refusal of a save with no such table.
+  // Neither a mismatched cast schema nor a missing cast store can be fixed by editing the submitted document.
   WEB_CAST_DOC_SCHEMA_MISMATCH: 503,
   CAST_DOC_STORE_UNAVAILABLE: 503,
   SPEECH_BUSY: 409,
@@ -318,7 +317,7 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   // 429: too many requests: wait and try again
   CHARACTER_DELETION_BUSY: 429,
   COCREATION_DAILY_LIMIT: 429,
-  // Part 65: world background suggestions
+  // World background suggestions have their own daily cap.
   WORLDBG_DAILY_LIMIT: 429,
   COCREATION_IP_LIMIT: 429,
   PLAYER_EMAIL_DAILY_CAP: 429,

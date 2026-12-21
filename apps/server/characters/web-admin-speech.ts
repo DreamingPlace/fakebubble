@@ -33,9 +33,8 @@ const AUDIO_MAX_BYTES = 1_900_000;
 export const ADMIN_SPEECH_BUBBLES_MAX = 12;
 
 /**
- * The one admin-only "speak this text in this character's draft voice" call (Part 24k-1). A caller passes
- * (characterId, draft revision, text, purpose); the voice, the model, the price, the reservation and the bill are decided
- * here, never by the caller. Part 24k-2 will call `speak` once per welcome line.
+ * Share one admin speech path so callers can choose the character, draft revision, text and purpose without choosing
+ * the voice, model, price, reservation or bill themselves. Each welcome line can use the same path independently.
  *
  * Money, exactly as for a live reply: the Fish price row must be in force (else a located refusal, before anything is held);
  * the local hold and the shared-budget reservation are made before the provider is called; once a call may have been sent a
@@ -756,7 +755,7 @@ export type Call = {
   text: string;
   expression?: Expression;
   soundCue?: SoundCue;
-  /** Part 30: `text` with direction markup (a take made from feedback); removing it must give `text` back. */
+  /** Direction markup may change delivery, not the words: stripping it must recover the original text. */
   markup?: string;
   /** Overrides the draft's voice (a 素材版本 speaks in the voice it was prepared with). */
   voice?: VoiceIdentity;
