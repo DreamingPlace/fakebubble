@@ -9,6 +9,7 @@ import { migrateWebProviderOffline } from '../../../../apps/server/generation/we
 import type { WebRuntimeStore } from '../../../../apps/server/platform/web-store-contract.ts';
 import { configureWebProvider } from '../../../../apps/server/generation/web-provider-configuration.ts';
 import { syntheticSelection } from '../../fixtures/provider-selection.ts';
+import { assertSettlesLikeLive, consoleSystem } from '../../fixtures/console-unknown.ts';
 import { WebAccountAdmin } from '../../../../apps/server/admin/web-account-admin.ts';
 import { WebCharacterAdmin } from '../../../../apps/server/characters/web-character-admin.ts';
 import { installWebCharacterCatalog } from '../../../../apps/server/characters/web-character-catalog.ts';
@@ -367,6 +368,7 @@ function fixture(t: test.TestContext) {
   const runner = () => new WebCharacterPreviewRunner(store, clock, generator, authority);
   return {
     store,
+    admin,
     chars,
     auth,
     member,
@@ -894,4 +896,47 @@ test('a timeout during the compare reserve stays UNKNOWN, whether or not the res
       'COMPARE_CALL_UNKNOWN',
     );
   }
+});
+
+test('系统状态 lists an UNKNOWN compare call with its cause and the owner settles it exactly as a live call; one log line, codes only', async (t) => {
+  const f = fixture(t);
+  const system = consoleSystem(f);
+  f.behaviour.flash = 'unknown';
+  f.behaviour.onlyOrdinal = 1;
+  const { runId } = f.start();
+  const logged = t.mock.method(console, 'log', () => {});
+  const r = f.runner();
+  await r.run(r.claim()!, signal());
+  const lines = logged.mock.calls.map((call) => String(call.arguments[0]));
+  logged.mock.restore();
+  assert.deepEqual(
+    lines.filter((line) => line.includes('web_console_call_unknown')),
+    [
+      JSON.stringify({
+        event: 'web_console_call_unknown',
+        source: 'compare',
+        provider: 'deepseek',
+        phase: 'review',
+        code: 'TEXT_NETWORK_ERROR',
+      }),
+    ],
+  );
+  assert.ok(!lines.some((line) => line.includes(runId)), 'no id in any line');
+  await assertSettlesLikeLive(
+    f,
+    system,
+    {
+      table: 'web_review_compare_attempts',
+      where: "run_id=? AND ordinal=1 AND phase='review_flash'",
+      args: [runId],
+    },
+    {
+      source: 'compare',
+      provider: 'deepseek',
+      stage: 'review',
+      cause: 'TEXT_NETWORK_ERROR',
+      secrets: [runId],
+      recover: () => f.runner().recoverBills(),
+    },
+  );
 });

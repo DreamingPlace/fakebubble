@@ -1,6 +1,7 @@
 import type { BusinessStore, SQLInputValue } from '../platform/store-contract.ts';
-import { DomainError } from '../../../packages/domain/errors.ts';
-import { noteUnknownCode } from '../admin/web-unknown-calls.ts';
+import { DomainError, ensure } from '../../../packages/domain/errors.ts';
+import { consoleCallRef, noteUnknownCode, noteUnknownRef } from '../admin/web-unknown-calls.ts';
+import { settleUnknownBill } from './web-unknown-bill.ts';
 import { NOT_RESERVED } from './web-paid-call.ts';
 
 /**
@@ -97,6 +98,8 @@ export function healLegacyUnknownTickets(store: BusinessStore): number {
  * shared reserve certainly reserved nothing goes intent -> known at once (`recordNotReserved`).
  */
 export interface TicketLedger<Row> {
+  /** Which console ledger this is (a fixed word, for the log line and the owner's list). */
+  source: 'preview' | 'compare' | 'rehearsal';
   /** A fixed table name in the ledger's own code. */
   table: string;
   /** The table's primary-key columns. */
@@ -106,8 +109,17 @@ export interface TicketLedger<Row> {
    * and that no erase clears; recording the bill overwrites it.
    */
   marker: string;
-  /** The ticket the row took, or null when it took none (a call on the owner's own key). */
+  /**
+   * The ticket the row took, or null when it took none (a call on the owner's own key: then it took no local hold and nothing in
+   * the shared budget either). The ticket's provider is also the provider of the row's local hold.
+   */
   ticket(row: Row): Ticket | null;
+  /** The provider the call went to (a fixed word). */
+  provider(row: Row): string;
+  /** The stage the owner's list shows. */
+  stage(row: Row): 'draft' | 'review' | 'judge';
+  /** The ledger's code for a row that must be a known bill and is not one. */
+  unconfirmed: string;
 }
 const identifier = /^[a-z][a-z0-9_]*$/;
 function checked<Row>(ledger: TicketLedger<Row>) {
@@ -122,13 +134,28 @@ export const ticketFreed = <Row>(ledger: TicketLedger<Row>, row: Row) => {
   return fields.state === 'unknown' && fields[ledger.marker] === TICKET_FREED;
 };
 
+/** The values of the row's primary key, in the ledger's key order. */
+const keyOf = <Row>(ledger: TicketLedger<Row>, row: Row) =>
+  ledger.key.map((column) => (row as Record<string, unknown>)[column] as SQLInputValue);
+/** The ledger's row with these primary-key values (in the ledger's key order), or undefined. */
+export function ledgerRow<Row>(store: BusinessStore, ledger: TicketLedger<Row>, key: readonly SQLInputValue[]) {
+  const { table, key: columns } = checked(ledger);
+  return store.get<Row>(`SELECT * FROM ${table} WHERE ${columns.map((column) => `${column}=?`).join(' AND ')}`, ...key);
+}
+/** The short code (see unknownCallCode) the owner's list shows for a console call. */
+export const consoleRef = <Row>(ledger: TicketLedger<Row>, row: Row) =>
+  consoleCallRef(ledger.source, keyOf(ledger, row));
+
 /**
  * intent/sent -> unknown for the rows `where` selects (fixed SQL of the ledger's own code, with `args` bound). Each row that took
- * a ticket gives it back once and is marked; a row that took none is only moved. The money stays held. Returns how many moved.
+ * a ticket gives it back once and is marked; a row that took none is only moved. The money stays held. Each row that moved writes
+ * one log line (source, provider, stage and `cause`, a fixed code: never an id or content) and notes `cause` for the owner's list.
+ * Returns how many moved.
  */
 export function markUnknownFreeingTickets<Row>(
   store: BusinessStore,
   ledger: TicketLedger<Row>,
+  cause: { code: string; now: number },
   where: string,
   ...args: SQLInputValue[]
 ): number {
@@ -150,9 +177,92 @@ export function markUnknownFreeingTickets<Row>(
       if (changed !== 1) continue;
       moved++;
       if (ticket) freeTicket(store, ticket);
+      noteUnknownRef(store, consoleRef(ledger, row), cause.code, cause.now);
+      console.log(
+        JSON.stringify({
+          event: 'web_console_call_unknown',
+          source: ledger.source,
+          provider: ledger.provider(row),
+          phase: ledger.stage(row),
+          code: cause.code,
+        }),
+      );
     }
     return moved;
   });
+}
+
+/**
+ * 已按账单核对 for a console call, exactly as for a live call (WebProviderOffline.reconcileUnknown): the owner checked the
+ * provider's bill and settles the UNKNOWN row at `settled` (0 to the held amount). In one transaction the row becomes a known failed
+ * bill with the reconciled receipt, the local hold goes to spent at that amount, and a ticket still held (a row that went UNKNOWN
+ * before the marker existed and was not healed yet) is given back. The shared budget is settled afterwards by `settleShared`.
+ */
+export function reconcileUnknownCall<Row extends { held_micros: number }>(
+  store: BusinessStore,
+  ledger: TicketLedger<Row>,
+  key: readonly SQLInputValue[],
+  settled: number,
+  now: number,
+) {
+  const { table, key: columns, marker } = checked(ledger);
+  const where = columns.map((column) => `${column}=?`).join(' AND ');
+  return store.transaction(() => {
+    const row = ledgerRow(store, ledger, key);
+    ensure(row && (row as Record<string, unknown>).state === 'unknown', 'WEB_PROVIDER_ATTEMPT_STALE');
+    const ticket = ledger.ticket(row);
+    // A call on the owner's own key holds nothing of the owner's: there is no bill to check.
+    ensure(ticket, 'WEB_PROVIDER_ATTEMPT_STALE');
+    settleUnknownBill(
+      store,
+      {
+        table,
+        where,
+        key,
+        also: `${marker}=NULL,`,
+        provider: ticket.provider,
+        heldMicros: row.held_micros,
+      },
+      settled,
+      now,
+    );
+    if (!ticketFreed(ledger, row)) freeTicket(store, ticket);
+    return {
+      heldMicros: row.held_micros,
+      settledMicros: settled,
+      provider: ticket.provider,
+    };
+  });
+}
+
+/**
+ * Settle a known bill of a console ledger in the shared budget, once: the flag is set only after the budget accepted it. A row that
+ * took no ticket (the owner's own key) was never in the shared budget and is settled by definition.
+ */
+export async function settleShared<Row>(
+  store: BusinessStore,
+  ledger: TicketLedger<Row>,
+  row: Row,
+  settle: (id: string, fingerprint: string, micros: number, receipt: unknown) => void | Promise<void>,
+) {
+  const { table, key } = checked(ledger);
+  const fields = row as Record<string, unknown>;
+  if (fields.shared_settled) return;
+  ensure(
+    fields.state === 'known' && fields.charged_micros !== null && fields.receipt_json !== null,
+    ledger.unconfirmed,
+  );
+  if (ledger.ticket(row))
+    await settle(
+      fields.budget_id as string,
+      fields.fingerprint as string,
+      fields.charged_micros as number,
+      JSON.parse(fields.receipt_json as string),
+    );
+  store.run(
+    `UPDATE ${table} SET shared_settled=1 WHERE ${key.map((column) => `${column}=?`).join(' AND ')} AND state='known'`,
+    ...keyOf(ledger, row),
+  );
 }
 
 /**

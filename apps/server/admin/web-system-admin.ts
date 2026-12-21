@@ -39,14 +39,14 @@ import type { PriceRenewal } from '../generation/web-provider-configuration.ts';
 import type { WebAccountAdmin } from './web-account-admin.ts';
 import { once, requestHash, type WebSecurityCounters } from './web-admin-actions.ts';
 import {
-  findUnknownAttempt,
+  findUnknownCall,
   parseUnknownCallCode,
   readUnknownCalls,
   unknownCallCode,
-  unknownCallRef,
   type UnknownCallsView,
 } from './web-unknown-calls.ts';
 import { WebProviderOffline } from '../generation/web-provider-offline.ts';
+import { ledgerRow, reconcileUnknownCall, settleShared } from '../budget/web-external-tickets.ts';
 import {
   emailDigest,
   grantToPlayers,
@@ -103,6 +103,11 @@ export interface WebSystemOps extends WebSystemSources {
    * Without a shared ledger there is nothing to mirror; recoverKnown repairs a failed settlement on the next start.
    */
   settleAttempt?(key: { operationId: string; phase: string; ordinal: number }): Promise<void>;
+  /**
+   * The shared budget's settle, for a call of a console ledger (单次预演, 审核对比, 多轮预演): called with the stored row's own
+   * reservation and amount. Without it the runner's next recovery pass settles the row (it is a known bill not yet settled).
+   */
+  settleShared?(id: string, fingerprint: string, micros: number, receipt: unknown): Promise<void>;
   /** Record the full foreign-key check as the operator's result for this version; a harness may omit it. */
   checkForeignKeys?(): NonNullable<SystemIntegrity>;
   /** Release held guest purges for the normal sweep to retry, returning only the count. */
@@ -273,8 +278,8 @@ export class WebSystemAdmin {
     const actor = this.actor(auth, 'owner');
     const body = exactly(input, ['requestId', 'code', 'settledMicros']);
     const ref = parseUnknownCallCode(body.code);
-    const attempt = findUnknownAttempt(this.store, ref);
-    if (!attempt) {
+    const call = findUnknownCall(this.store, ref);
+    if (!call) {
       // Already settled: the same click again (same request id) answers what it answered; anything else is not found.
       const settledBefore = this.store.get<{ held_micros: number }>(
         'SELECT held_micros FROM web_unknown_resolutions WHERE ref=?',
@@ -296,12 +301,15 @@ export class WebSystemAdmin {
         },
       );
     }
-    const settled = body.settledMicros === 'held' ? attempt.held_micros : body.settledMicros;
+    const heldMicros = call.live ? call.live.held_micros : call.console.row.held_micros;
+    const settled = body.settledMicros === 'held' ? heldMicros : body.settledMicros;
     ensure(
-      typeof settled === 'number' && Number.isSafeInteger(settled) && settled >= 0 && settled <= attempt.held_micros,
+      typeof settled === 'number' && Number.isSafeInteger(settled) && settled >= 0 && settled <= heldMicros,
       'INVALID_REQUEST',
     );
-    const key = { operationId: attempt.operation_id, phase: attempt.phase, ordinal: attempt.ordinal };
+    const key = call.live
+      ? { operationId: call.live.operation_id, phase: call.live.phase, ordinal: call.live.ordinal }
+      : null;
     const result = once(
       this.store,
       this.clock.now(),
@@ -312,22 +320,32 @@ export class WebSystemAdmin {
         adminId: actor.memberId,
       },
       () => {
-        new WebProviderOffline(this.store, this.clock).reconcileUnknown(key, settled);
+        if (key) new WebProviderOffline(this.store, this.clock).reconcileUnknown(key, settled);
+        else reconcileUnknownCall(this.store, call.console!.ledger, call.console!.key, settled, this.clock.now());
         this.store.run(
           'INSERT INTO web_unknown_resolutions(ref,held_micros,settled_micros,member_id,resolved_at) VALUES (?,?,?,?,?)',
-          unknownCallRef(key),
-          attempt.held_micros,
+          ref,
+          heldMicros,
           settled,
           actor.memberId,
           this.clock.now(),
         );
         this.audit(actor.memberId, 'unknown-resolve', unknownCallCode(ref));
-        return { code: unknownCallCode(ref), heldMicros: attempt.held_micros, settledMicros: settled };
+        return { code: unknownCallCode(ref), heldMicros, settledMicros: settled };
       },
     );
-    // The shared budget, after the local settlement; a failure is repaired at the next start (recoverKnown) and reported.
+    // The shared budget, after the local settlement; a failure is repaired at the next start (recoverKnown, or the console
+    // runner's recovery pass) and reported.
     try {
-      await this.ops?.settleAttempt?.(key);
+      if (key) await this.ops?.settleAttempt?.(key);
+      else {
+        const { ledger, key: consoleKey } = call.console!;
+        const ops = this.ops;
+        if (ops?.settleShared)
+          await settleShared(this.store, ledger, ledgerRow(this.store, ledger, consoleKey)!, (...args) =>
+            ops.settleShared!(...args),
+          );
+      }
     } catch {
       throw new DomainError('BUDGET_UNAVAILABLE');
     }

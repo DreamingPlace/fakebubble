@@ -155,6 +155,7 @@ export async function mockSystemRows(page: any) {
     const calls = (
       [
         [
+          'live',
           'U7K2-9QXM',
           'deepseek',
           'deepseek-v4-pro',
@@ -163,11 +164,22 @@ export async function mockSystemRows(page: any) {
           86_400_000 * 2.4,
           'WEB_PROVIDER_RESULT_UNKNOWN',
         ],
-        ['H3P8-2DLA', 'fish', 's2.1-pro', 'speech', 45_100, 3_600_000 * 5, 'SPEECH_CALL_UNKNOWN'],
-        ['B6T1-5NWC', 'gemini', 'gemini-3.8-flash', 'draft', 220_000, 540_000, 'WEB_PROVIDER_TIMEOUT_AFTER_SEND'],
+        ['live', 'H3P8-2DLA', 'fish', 's2.1-pro', 'speech', 45_100, 3_600_000 * 5, 'SPEECH_CALL_UNKNOWN'],
+        [
+          'live',
+          'B6T1-5NWC',
+          'gemini',
+          'gemini-3.8-flash',
+          'draft',
+          220_000,
+          540_000,
+          'WEB_PROVIDER_TIMEOUT_AFTER_SEND',
+        ],
+        ['rehearsal', 'R4M9-7KZE', 'deepseek', 'deepseek-v4-pro', 'judge', 310_000, 3_600_000, 'CONSOLE_LEASE_EXPIRED'],
       ] as const
-    ).map(([code, provider, model, stage, heldMicros, ageMs, errorCode]) => ({
+    ).map(([source, code, provider, model, stage, heldMicros, ageMs, errorCode]) => ({
       code,
+      source,
       provider,
       model,
       stage,

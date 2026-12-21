@@ -26,6 +26,7 @@ import { applyReview, parseDraft } from './writer-v8.ts';
 import { requireWebContent, webCloudContentExpired } from '../admission/web-retention.ts';
 import type { WebStageClaim } from '../admission/web-stage-queue.ts';
 import { noteUnknownCode } from '../admin/web-unknown-calls.ts';
+import { settleUnknownBill } from '../budget/web-unknown-bill.ts';
 import { WebDispatchLedger } from '../budget/web-dispatch-ledger.ts';
 import { recordReplyEnd, type ReplyEndCause } from '../budget/web-reply-ends.ts';
 import { requireWebRuntime, type WebRuntimeStore as WebStore } from '../platform/web-store-contract.ts';
@@ -599,39 +600,18 @@ export class WebProviderOffline {
     return this.store.transaction(() => {
       const row = this.attempt(key);
       ensure(row.state === 'unknown', 'WEB_PROVIDER_ATTEMPT_STALE');
-      ensure(
-        Number.isSafeInteger(chargedMicros) && chargedMicros >= 0 && chargedMicros <= row.held_micros,
-        'WEB_PROVIDER_RECEIPT_INVALID',
-      );
-      const receipt = {
-        reconciled: true,
-        source: 'provider_bill',
-        settledMicros: chargedMicros,
-        heldMicros: row.held_micros,
-      };
-      ensure(
-        this.store.run(
-          `UPDATE web_provider_attempts SET state='known',outcome='failed',usage_units=0,charged_micros=?,receipt_json=?,settled_at=?
-          WHERE operation_id=? AND phase=? AND ordinal=? AND state='unknown'`,
-          chargedMicros,
-          JSON.stringify(receipt),
-          this.now(),
-          key.operationId,
-          key.phase,
-          key.ordinal,
-        ).changes === 1,
-        'WEB_PROVIDER_ATTEMPT_STALE',
-      );
-      ensure(
-        this.store.run(
-          `UPDATE web_provider_spending SET held_micros=held_micros-?,spent_micros=spent_micros+?
-          WHERE provider=? AND held_micros>=?`,
-          row.held_micros,
-          chargedMicros,
-          row.provider,
-          row.held_micros,
-        ).changes === 1,
-        'WEB_PROVIDER_BUDGET_CONFLICT',
+      const receipt = settleUnknownBill(
+        this.store,
+        {
+          table: 'web_provider_attempts',
+          where: 'operation_id=? AND phase=? AND ordinal=?',
+          key: [key.operationId, key.phase, key.ordinal],
+          also: 'usage_units=0,',
+          provider: row.provider,
+          heldMicros: row.held_micros,
+        },
+        chargedMicros,
+        this.now(),
       );
       if (row.stage_version !== null)
         this.capacity.confirm(

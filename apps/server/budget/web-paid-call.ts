@@ -117,8 +117,13 @@ export interface PaidCall<R, L> {
 
 const IN_FLIGHT_MAX = 2;
 const natural = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n) >= 0;
+/** A fixed, safe code for whatever ended a call: a DomainError's code (or a message that is a code), else `fallback`. Never a message. */
+export function causeCode(error: unknown, fallback: string) {
+  const code = (error as { code?: unknown } | null)?.code ?? (error instanceof Error ? error.message : '');
+  return typeof code === 'string' && /^[A-Z][A-Z0-9_]{2,63}$/.test(code) ? code : fallback;
+}
 /** A receipt as the JSON that is stored and settled; undefined when there is none or it cannot be written (`null` is written as `null`). */
-const serialized = (receipt: unknown): string | undefined => {
+export const serialized = (receipt: unknown): string | undefined => {
   try {
     return JSON.stringify(receipt);
   } catch {
@@ -188,7 +193,7 @@ export class WebPaidCall<P extends string> {
           this.release(id, call.held, error.code);
           throw error;
         }
-        this.markUnknown(id, this.causeCode(error));
+        this.markUnknown(id, causeCode(error, this.spec.codes.providerFailed));
         throw new DomainError(codes.unknown);
       }
       // 3. The possible-send boundary, with the permission rechecked after the awaits.
@@ -203,7 +208,7 @@ export class WebPaidCall<P extends string> {
         });
       } catch (error) {
         // Reserved but not sent: there is no release API, so both holds stay and the call is never made.
-        this.markUnknown(id, this.causeCode(error));
+        this.markUnknown(id, causeCode(error, this.spec.codes.providerFailed));
         throw error;
       }
       // 4. The call. Any failure from here on is UNKNOWN: kept, never retried.
@@ -215,7 +220,7 @@ export class WebPaidCall<P extends string> {
           ensure(this.store.get(`SELECT 1 FROM ${table} WHERE id=? AND state='sent'`, id) !== undefined, codes.invalid);
         });
       } catch (error) {
-        this.markUnknown(id, this.causeCode(error));
+        this.markUnknown(id, causeCode(error, this.spec.codes.providerFailed));
         throw new DomainError(codes.unknown);
       }
       const bill = call.bill(result);
@@ -288,11 +293,6 @@ export class WebPaidCall<P extends string> {
     return n;
   }
 
-  /** A fixed, safe code for whatever ended a call: a DomainError's code, else a generic one. Never a message. */
-  private causeCode(error: unknown) {
-    const code = (error as { code?: unknown } | null)?.code ?? (error instanceof Error ? error.message : '');
-    return typeof code === 'string' && /^[A-Z][A-Z0-9_]{2,63}$/.test(code) ? code : this.spec.codes.providerFailed;
-  }
   /** Reserved or sent, outcome not known: both holds stay for ever. The cause (a fixed code) is kept on the row and logged once. */
   private markUnknown(id: string, code: string) {
     const changed = this.store.run(

@@ -461,6 +461,10 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       topUp: (requestId, provider, micros) => this.budgetGuard.topUp(requestId, provider, micros),
       // the owner's 已按账单核对 settles the shared reservation at the amount he confirmed (the local row was just settled).
       settleAttempt: (key) => new WebCloudBudgetClient(this.budgetGuard).settleAttempt(this.store, key),
+      // the same for a console call (单次预演, 审核对比, 多轮预演): its own reservation, through the same guard as its runner.
+      settleShared: async (id, fingerprint, micros, receipt) => {
+        await this.budgetGuard.settle(id, fingerprint, micros, receipt);
+      },
       // 系统状态's two owner actions: the full foreign-key check now, and 重试清除 of the guests held as 无法清除.
       checkForeignKeys: () => checkForeignKeys(this.store, this.codeVersion, this.clock.now(), 'operator'),
       retryHeldPurges: async () => {

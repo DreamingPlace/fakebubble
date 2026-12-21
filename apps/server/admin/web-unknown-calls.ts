@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
-import type { BusinessStore } from '../platform/store-contract.ts';
+import type { BusinessStore, SQLInputValue } from '../platform/store-contract.ts';
+import type { TicketLedger } from '../budget/web-external-tickets.ts';
+import { consoleLedgers } from '../characters/web-console-ledgers.ts';
 
 /**
  * 「未确认的调用」. A provider call whose result is not known (the request may have been sent and nothing was seen
@@ -47,6 +49,13 @@ export const unknownCallRef = (key: { operationId: string; phase: string; ordina
     .digest('hex')
     .slice(0, 10)
     .toUpperCase();
+/** The same short code for a call of a console ledger (单次预演, 审核对比, 多轮预演), from its source and primary key. */
+export const consoleCallRef = (source: string, key: readonly unknown[]) =>
+  createHash('sha256')
+    .update(`unknown-call:${source}:${JSON.stringify(key)}`)
+    .digest('hex')
+    .slice(0, 10)
+    .toUpperCase();
 /** `U-XXXXX-XXXXX`: what the page shows and what the owner types back. */
 export const unknownCallCode = (ref: string) => `U-${ref.slice(0, 5)}-${ref.slice(5)}`;
 export const parseUnknownCallCode = (code: unknown) => {
@@ -62,14 +71,13 @@ export function noteUnknownCode(
   code: string,
   now: number,
 ) {
+  noteUnknownRef(store, unknownCallRef(key), code, now);
+}
+/** The same note, for a call already named by its short code. */
+export function noteUnknownRef(store: BusinessStore, ref: string, code: string, now: number) {
   try {
     if (!webUnknownCallsInstalled(store) || !/^[A-Z][A-Z0-9_]{0,63}$/.test(code)) return;
-    store.run(
-      'INSERT OR IGNORE INTO web_unknown_codes(ref,code,noted_at) VALUES (?,?,?)',
-      unknownCallRef(key),
-      code,
-      now,
-    );
+    store.run('INSERT OR IGNORE INTO web_unknown_codes(ref,code,noted_at) VALUES (?,?,?)', ref, code, now);
   } catch {
     /* a note */
   }
@@ -107,16 +115,38 @@ export function unknownAttempts(store: BusinessStore): Attempt[] {
   );
 }
 
+/** An UNKNOWN row of a console ledger that holds the owner's money (a call on the owner's own key holds none and is not listed). */
+export type ConsoleUnknown = {
+  ref: string;
+  ledger: TicketLedger<Record<string, unknown>>;
+  key: SQLInputValue[];
+  row: Record<string, unknown> & { model: string; held_micros: number; created_at: number };
+};
+export function consoleUnknownCalls(store: BusinessStore): ConsoleUnknown[] {
+  return consoleLedgers(store).flatMap((ledger) =>
+    has(store, ledger.table)
+      ? store
+          .all<ConsoleUnknown['row']>(`SELECT * FROM ${ledger.table} WHERE state='unknown' ORDER BY created_at`)
+          .filter((row) => ledger.ticket(row) !== null)
+          .map((row) => {
+            const key = ledger.key.map((column) => row[column] as SQLInputValue);
+            return { ref: consoleCallRef(ledger.source, key), ledger, key, row };
+          })
+      : [],
+  );
+}
+
 export function readUnknownCalls(store: BusinessStore, now: number): UnknownCallsView {
   const codes = webUnknownCallsInstalled(store)
     ? new Map(
         store.all<{ ref: string; code: string }>('SELECT ref,code FROM web_unknown_codes').map((r) => [r.ref, r.code]),
       )
     : new Map<string, string>();
-  const calls = unknownAttempts(store).map((a): UnknownCallRow => {
+  const live = unknownAttempts(store).map((a): UnknownCallRow & { at: number } => {
     const ref = unknownCallRef({ operationId: a.operation_id, phase: a.phase, ordinal: a.ordinal });
     return {
       code: unknownCallCode(ref),
+      source: 'live',
       provider: a.provider,
       model: a.model,
       stage: a.phase,
@@ -125,8 +155,25 @@ export function readUnknownCalls(store: BusinessStore, now: number): UnknownCall
       errorCode: codes.get(ref) ?? 'NOT_RECORDED',
       httpStatus: answerStatus(a.http_status),
       errorType: answerType(a.error_type),
+      at: a.sent_at,
     };
   });
+  // A console call has no answer of its own on record: its row keeps only what it held and when it was made.
+  const console_ = consoleUnknownCalls(store).map(({ ref, ledger, row }): UnknownCallRow & { at: number } => ({
+    code: unknownCallCode(ref),
+    source: ledger.source,
+    provider: ledger.provider(row),
+    model: row.model,
+    stage: ledger.stage(row),
+    heldMicros: row.held_micros,
+    ageMs: Math.max(0, now - row.created_at),
+    errorCode: codes.get(ref) ?? 'NOT_RECORDED',
+    httpStatus: null,
+    errorType: '',
+    at: row.created_at,
+  }));
+  // Oldest first, live and console together (a stable sort keeps the live calls' own order).
+  const calls = [...live, ...console_].sort((a, b) => a.at - b.at).map(({ at: _at, ...call }) => call);
   return {
     calls,
     other: {
@@ -140,11 +187,18 @@ export function readUnknownCalls(store: BusinessStore, now: number): UnknownCall
   };
 }
 
-/** The attempt a short code names, or null. The code is derived, so it is looked up among the UNKNOWN calls only. */
-export function findUnknownAttempt(store: BusinessStore, ref: string) {
-  return (
-    unknownAttempts(store).find(
-      (a) => unknownCallRef({ operationId: a.operation_id, phase: a.phase, ordinal: a.ordinal }) === ref,
-    ) ?? null
+/**
+ * The call a short code names, or null: a live attempt or a console row. The code is derived, so it is looked up among the UNKNOWN
+ * calls only.
+ */
+export function findUnknownCall(
+  store: BusinessStore,
+  ref: string,
+): { live: Attempt; console?: undefined } | { live?: undefined; console: ConsoleUnknown } | null {
+  const live = unknownAttempts(store).find(
+    (a) => unknownCallRef({ operationId: a.operation_id, phase: a.phase, ordinal: a.ordinal }) === ref,
   );
+  if (live) return { live };
+  const console_ = consoleUnknownCalls(store).find((c) => c.ref === ref);
+  return console_ ? { console: console_ } : null;
 }

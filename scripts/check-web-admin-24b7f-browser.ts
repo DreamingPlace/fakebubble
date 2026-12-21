@@ -527,6 +527,19 @@ try {
       return out;
     });
     for (const t of tables) check(false, `${at} 系统状态: ${t}`);
+    // 未确认的调用: a call made in the console names where it was made before its stage; a player's call shows the stage alone.
+    const stages = await page.evaluate(() =>
+      Object.fromEntries(
+        [...document.querySelectorAll('.sys-unknown-calls tbody tr[data-code]')].map((row) => [
+          row.getAttribute('data-code'),
+          (row.children[3]?.textContent ?? '').trim(),
+        ]),
+      ),
+    );
+    check(
+      stages['R4M9-7KZE'] === '多轮预演 · 评判' && stages['U7K2-9QXM'] === '文字审核',
+      `${at} 系统状态 未确认的调用 阶段: ${JSON.stringify(stages)}`,
+    );
     if (shots) await page.screenshot({ path: `${shots}/${size}-system.png`, fullPage: true });
 
     // ---------------- G. the button text audit on every page, open state and workbench tab ----------------

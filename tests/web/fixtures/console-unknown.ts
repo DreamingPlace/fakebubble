@@ -1,0 +1,218 @@
+import assert from 'node:assert/strict';
+import { WebSecurityCounters, installWebAdminActions } from '../../../apps/server/admin/web-admin-actions.ts';
+import type { WebAccountAdmin } from '../../../apps/server/admin/web-account-admin.ts';
+import { WebSystemAdmin, type WebSystemOps } from '../../../apps/server/admin/web-system-admin.ts';
+import { installWebUnknownCalls } from '../../../apps/server/admin/web-unknown-calls.ts';
+import type { WebProviderBudget } from '../../../apps/server/budget/web-provider-budget.ts';
+import { reconciledReceipt } from '../../../apps/server/budget/web-unknown-bill.ts';
+import type { Store } from '../../../apps/server/platform/store.ts';
+import { DomainError } from '../../../packages/domain/errors.ts';
+
+type Auth = { cookie: string; csrf: string; origin: string };
+type ConsoleFixture = {
+  store: Store;
+  clock: { now(): number };
+  admin: WebAccountAdmin;
+  budget: WebProviderBudget;
+};
+
+/**
+ * 系统状态 on a console runner's own store, clock and accounts: the owner's list of unknown calls and its settle action, with the
+ * shared budget's settle forwarded to the fixture's budget and counted. Build it before the run, as the business object does at its
+ * start, so the cause a call notes when it goes UNKNOWN lands where the list reads it.
+ */
+export function consoleSystem(f: ConsoleFixture) {
+  installWebAdminActions(f.store);
+  installWebUnknownCalls(f.store);
+  const sharedSettles: Array<{ id: string; micros: number }> = [];
+  const ops: WebSystemOps = {
+    flags: () => ({
+      signupBonus: true,
+      playerModelChoice: true,
+      playerTextModels: ['deepseek'],
+      voiceModel: 's3-pro',
+      chatReview: false,
+      turnstile: false,
+      alerts: false,
+      alertMailBindingPresent: false,
+      alertRecipientSet: false,
+    }),
+    migrations: () => ({ active: 'inline', inline: [], r2: [] }),
+    budget: async () => [],
+    retention: async () => ({ failing: 0, oldestAgeBucket: null, lastSuccessAt: null }),
+    renewPrices: () => [],
+    settleShared: async (id, fingerprint, micros, receipt) => {
+      sharedSettles.push({ id, micros });
+      f.budget.settle(id, fingerprint, micros, receipt);
+    },
+  };
+  const system = new WebSystemAdmin(f.store, f.clock, f.admin, {
+    ops,
+    security: new WebSecurityCounters(f.store, f.clock),
+    emailKey: Buffer.alloc(32, 7),
+  });
+  return { system, sharedSettles };
+}
+
+type Ledger = {
+  table: 'web_character_preview_attempts' | 'web_review_compare_attempts' | 'web_rehearsal_calls';
+  /** Fixed SQL selecting the one UNKNOWN row under test. */
+  where: string;
+  args: unknown[];
+};
+type Row = {
+  state: string;
+  outcome: string | null;
+  charged_micros: number | null;
+  held_micros: number;
+  receipt_json: string | null;
+  output_hash: string | null;
+  shared_settled: number;
+  settled_at: number | null;
+  model: string;
+  budget_id: string;
+  fingerprint: string;
+};
+const rowOf = (f: ConsoleFixture, ledger: Ledger) =>
+  f.store.get<Row>(`SELECT * FROM ${ledger.table} WHERE ${ledger.where}`, ...(ledger.args as never[]))!;
+const spending = (f: ConsoleFixture, provider: string) => ({
+  ...f.store.get<{ held_micros: number; spent_micros: number }>(
+    'SELECT held_micros,spent_micros FROM web_provider_spending WHERE provider=?',
+    provider,
+  )!,
+});
+const tickets = (f: ConsoleFixture) =>
+  f.store.all<{
+    provider: string;
+    stage: string;
+    phase: string;
+    reserved: number;
+  }>('SELECT provider,stage,phase,reserved FROM web_external_budgets ORDER BY provider,stage,phase');
+
+/**
+ * One UNKNOWN console call, listed and settled by the owner exactly as a live call is (see unknownResolve): the list shows its
+ * source, provider, stage, model, held amount and noted cause and nothing that names a player, a run or a call; a settle at a lower
+ * billed amount moves the local hold to spent at that amount, makes the row a known failed bill with the reconciled receipt, settles
+ * the shared reservation once at the same amount, and leaves the running slots alone (the ticket came back when the call went
+ * UNKNOWN). The same click again answers the same; another click is refused; the runner's next recovery settles nothing more.
+ */
+export async function assertSettlesLikeLive(
+  f: ConsoleFixture & { auth: Auth },
+  system: ReturnType<typeof consoleSystem>,
+  ledger: Ledger,
+  expected: {
+    source: 'preview' | 'compare' | 'rehearsal';
+    provider: string;
+    stage: 'draft' | 'review' | 'judge';
+    cause: string;
+    /** Ids the list must not carry (the run's, the preview's, the player's). */
+    secrets: string[];
+    recover: () => Promise<unknown>;
+  },
+) {
+  const before = rowOf(f, ledger);
+  assert.equal(before.state, 'unknown');
+  const held = before.held_micros;
+  assert.ok(held > 0);
+  const view = system.system.unknownCalls(f.auth, {});
+  const listed = view.calls.filter((call) => call.source === expected.source);
+  assert.equal(listed.length, 1, 'listed once');
+  const call = listed[0]!;
+  assert.match(call.code, /^U-[0-9A-F]{5}-[0-9A-F]{5}$/);
+  assert.deepEqual(
+    {
+      source: call.source,
+      provider: call.provider,
+      stage: call.stage,
+      model: call.model,
+      heldMicros: call.heldMicros,
+      errorCode: call.errorCode,
+      httpStatus: call.httpStatus,
+    },
+    {
+      source: expected.source,
+      provider: expected.provider,
+      stage: expected.stage,
+      model: before.model,
+      heldMicros: held,
+      errorCode: expected.cause,
+      httpStatus: null,
+    },
+  );
+  const text = JSON.stringify(view);
+  for (const secret of [...expected.secrets, before.budget_id, before.fingerprint])
+    assert.ok(!text.includes(secret), 'no id in the list');
+
+  const spendingBefore = spending(f, expected.provider);
+  const ticketsBefore = tickets(f);
+  const shared = f.budget.read(before.budget_id, before.fingerprint)!;
+  assert.deepEqual([shared.state, shared.held_micros], ['sent', held], 'the shared reservation is still held');
+
+  // More than held is refused and changes nothing.
+  await assert.rejects(
+    system.system.unknownResolve(f.auth, {
+      requestId: 'console-too-much',
+      code: call.code,
+      settledMicros: held + 1,
+    }),
+    (error: unknown) => error instanceof DomainError && error.code === 'INVALID_REQUEST',
+  );
+  assert.deepEqual(rowOf(f, ledger), before);
+
+  const settled = Math.floor(held / 3);
+  const done = await system.system.unknownResolve(f.auth, {
+    requestId: 'console-settle',
+    code: call.code,
+    settledMicros: settled,
+  });
+  assert.deepEqual(done, {
+    code: call.code,
+    heldMicros: held,
+    settledMicros: settled,
+    duplicate: false,
+  });
+  const after = rowOf(f, ledger);
+  assert.deepEqual(
+    [after.state, after.outcome, after.charged_micros, after.receipt_json, after.output_hash, after.shared_settled],
+    ['known', 'failed', settled, JSON.stringify(reconciledReceipt(held, settled)), null, 1],
+  );
+  assert.equal(after.settled_at, f.clock.now());
+  assert.deepEqual(spending(f, expected.provider), {
+    held_micros: spendingBefore.held_micros - held,
+    spent_micros: spendingBefore.spent_micros + settled,
+  });
+  assert.deepEqual(tickets(f), ticketsBefore, 'the running slot was given back when the call went UNKNOWN, not again');
+  const sharedAfter = f.budget.read(before.budget_id, before.fingerprint)!;
+  assert.deepEqual([sharedAfter.state, sharedAfter.charged_micros], ['known', settled]);
+  assert.deepEqual(system.sharedSettles, [{ id: before.budget_id, micros: settled }]);
+  const resolution = f.store.get<{ held_micros: number; settled_micros: number }>(
+    'SELECT held_micros,settled_micros FROM web_unknown_resolutions',
+  )!;
+  assert.deepEqual([resolution.held_micros, resolution.settled_micros], [held, settled]);
+  assert.equal(
+    f.store.get<{ n: number }>("SELECT count(*) n FROM web_admin_audit WHERE action='unknown-resolve'")!.n,
+    1,
+  );
+
+  // Settles once: the same click answers the same; any other is refused; nothing moves.
+  const again = await system.system.unknownResolve(f.auth, {
+    requestId: 'console-settle',
+    code: call.code,
+    settledMicros: settled,
+  });
+  assert.deepEqual(again, { ...done, duplicate: true });
+  await assert.rejects(
+    system.system.unknownResolve(f.auth, {
+      requestId: 'console-settle-2',
+      code: call.code,
+      settledMicros: 'held',
+    }),
+    (error: unknown) => error instanceof DomainError && error.code === 'UNKNOWN_CALL_NOT_FOUND',
+  );
+  await expected.recover();
+  assert.deepEqual(rowOf(f, ledger), after);
+  assert.equal(spending(f, expected.provider).held_micros, spendingBefore.held_micros - held);
+  assert.equal(system.sharedSettles.length, 1, 'the shared budget was settled once');
+  const listAfter = system.system.unknownCalls(f.auth, {});
+  assert.deepEqual([listAfter.calls.filter((c) => c.source === expected.source).length, listAfter.resolved], [0, 1]);
+}

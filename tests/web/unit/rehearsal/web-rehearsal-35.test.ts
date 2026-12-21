@@ -11,6 +11,7 @@ import { WebProviderBudget } from '../../../../apps/server/budget/web-provider-b
 import { TICKET_FREED } from '../../../../apps/server/budget/web-external-tickets.ts';
 import { NOT_RESERVED } from '../../../../apps/server/budget/web-paid-call.ts';
 import { DomainError } from '../../../../packages/domain/errors.ts';
+import { assertSettlesLikeLive, consoleSystem } from '../../fixtures/console-unknown.ts';
 import { WebCharacterAdmin } from '../../../../apps/server/characters/web-character-admin.ts';
 import { installWebCharacterCatalog } from '../../../../apps/server/characters/web-character-catalog.ts';
 import { WebCharacterPreviews } from '../../../../apps/server/characters/web-character-preview.ts';
@@ -1217,4 +1218,73 @@ test('a timeout during the rehearsal reserve stays UNKNOWN, whether or not the r
       'REHEARSAL_CALL_UNKNOWN',
     );
   }
+});
+
+test('系统状态 lists an UNKNOWN judge call with its cause and the owner settles it exactly as a live call; one log line, codes only', async (t) => {
+  const f = fixture(t);
+  const system = consoleSystem(f);
+  // Only the first verdict is lost; the other is answered. The fixture's judge throws a plain error, so the cause is the run's own code.
+  Object.defineProperty(f.behaviour, 'verdictUnknown', {
+    get: () => f.judged.filter((j) => j.startsWith('verdict')).length === 1,
+  });
+  const logged = t.mock.method(console, 'log', () => {});
+  const { runId } = f.start({
+    source: { kind: 'memes', items: ['meme:落汤鸡', 'story:天台的约定'] },
+    withCast: true,
+    models: ['deepseek'],
+  });
+  await drain(f);
+  const lines = logged.mock.calls.map((call) => String(call.arguments[0]));
+  logged.mock.restore();
+  assert.deepEqual(
+    lines.filter((line) => line.includes('web_console_call_unknown')),
+    [
+      JSON.stringify({
+        event: 'web_console_call_unknown',
+        source: 'rehearsal',
+        provider: 'deepseek',
+        phase: 'judge',
+        code: 'REHEARSAL_GENERATION_FAILED',
+      }),
+    ],
+  );
+  assert.ok(!lines.some((line) => line.includes(runId)), 'no id in any line');
+  const { seq } = f.store.get<{ seq: number }>(
+    "SELECT seq FROM web_rehearsal_calls WHERE run_id=? AND phase='judge' AND state='unknown'",
+    runId,
+  )!;
+  await assertSettlesLikeLive(
+    f,
+    system,
+    {
+      table: 'web_rehearsal_calls',
+      where: "run_id=? AND seq=? AND phase='judge'",
+      args: [runId, seq],
+    },
+    {
+      source: 'rehearsal',
+      provider: 'deepseek',
+      stage: 'judge',
+      cause: 'REHEARSAL_GENERATION_FAILED',
+      secrets: [runId],
+      recover: () => f.runner().recoverBills(),
+    },
+  );
+});
+
+test('a judge call stores the receipt the judge model returned, as it returned it', async (t) => {
+  const f = fixture(t);
+  const { runId } = f.start({
+    source: { kind: 'memes', items: ['meme:落汤鸡', 'story:天台的约定'] },
+    withCast: true,
+    models: ['deepseek'],
+  });
+  await drain(f);
+  const rows = f.store.all<{ state: string; receipt_json: string }>(
+    "SELECT state,receipt_json FROM web_rehearsal_calls WHERE run_id=? AND phase='judge' ORDER BY seq",
+    runId,
+  );
+  assert.equal(rows.length, 4, 'a hint writer per item and a verdict per item');
+  for (const row of rows)
+    assert.deepEqual([row.state, row.receipt_json], ['known', JSON.stringify({ id: 'judge-fixture' })]);
 });

@@ -19,10 +19,12 @@ import {
   markUnknownFreeingTickets,
   notReservedOf,
   recordNotReserved,
+  settleShared,
   ticketFreed,
   type Ticket,
-  type TicketLedger,
 } from '../budget/web-external-tickets.ts';
+import { causeCode } from '../budget/web-paid-call.ts';
+import { COMPARE_LEDGER, CONSOLE_LEASE_EXPIRED } from './web-console-ledgers.ts';
 import { DEFAULT_TEXT_MODELS } from '../platform/config.ts';
 import { previewDigest } from './web-character-preview.ts';
 import { webOwnPreviewsRunning } from './web-character-preview-schema.ts';
@@ -90,14 +92,6 @@ const routeFor = (phase: 'review_pro' | 'review_flash'): TextRoute => ({
   draft: [{ provider: 'deepseek', model: DEFAULT_TEXT_MODELS.draft }],
   review: [{ provider: 'deepseek', model: COMPARE_PHASE_MODEL[phase] }],
 });
-
-/** Every compare call is a DeepSeek text call; it takes the ticket of its protocol stage. */
-const COMPARE_TICKETS: TicketLedger<CompareAttempt> = {
-  table: 'web_review_compare_attempts',
-  key: ['run_id', 'ordinal', 'phase'],
-  marker: 'output_hash',
-  ticket: (row) => ({ provider: 'deepseek', stage: 'text', phase: stageOf(row.phase) }),
-};
 
 /**
  * Runs the 审核对比 one case at a time inside the preview queue's single text slot. Same guarantees as a preview:
@@ -187,12 +181,19 @@ export class WebReviewCompareRunner {
     return { row, request: JSON.parse(row.request_json) as TextGenerationRequest };
   }
   /** Uncertain reservations/sends keep the money hold and nothing resends them; each gives its phase ticket back once. */
-  private uncertain(runId: string, ordinal: number) {
-    markUnknownFreeingTickets(this.store, COMPARE_TICKETS, 'run_id=? AND ordinal=?', runId, ordinal);
+  private uncertain(runId: string, ordinal: number, code: string) {
+    markUnknownFreeingTickets(
+      this.store,
+      COMPARE_LEDGER,
+      { code, now: this.now() },
+      'run_id=? AND ordinal=?',
+      runId,
+      ordinal,
+    );
   }
   /** UNKNOWN calls recorded without the marker still hold their ticket: free each once (see the preview runner). */
   healUnknownTickets(): Ticket[] {
-    return this.on ? healUnknownTickets(this.store, COMPARE_TICKETS) : [];
+    return this.on ? healUnknownTickets(this.store, COMPARE_LEDGER) : [];
   }
 
   claim(): CompareClaim | null {
@@ -206,7 +207,7 @@ export class WebReviewCompareRunner {
         now,
       )) {
         const row = this.caseRow(c.run_id, c.ordinal);
-        this.uncertain(c.run_id, c.ordinal);
+        this.uncertain(c.run_id, c.ordinal, CONSOLE_LEASE_EXPIRED);
         const attempts = this.attempts(c.run_id, c.ordinal);
         const unresolved = attempts.some((a) => a.state !== 'known');
         const refused = notReservedOf(attempts);
@@ -263,19 +264,9 @@ export class WebReviewCompareRunner {
     return Number.isFinite(at) ? at : null;
   }
 
+  /** Settle a known bill in the shared budget, once. */
   private async settle(row: CompareAttempt) {
-    if (row.shared_settled) return;
-    ensure(
-      row.state === 'known' && row.charged_micros !== null && row.receipt_json !== null,
-      'COMPARE_BILL_UNCONFIRMED',
-    );
-    await this.budget.settle(row.budget_id, row.fingerprint, row.charged_micros, JSON.parse(row.receipt_json));
-    this.store.run(
-      "UPDATE web_review_compare_attempts SET shared_settled=1 WHERE run_id=? AND ordinal=? AND phase=? AND state='known'",
-      row.run_id,
-      row.ordinal,
-      row.phase,
-    );
+    await settleShared(this.store, COMPARE_LEDGER, row, (...args) => this.budget.settle(...args));
   }
   async recoverBills() {
     if (!this.on) return 0;
@@ -468,7 +459,7 @@ export class WebReviewCompareRunner {
         'COMPARE_BUDGET_CORRUPT',
       );
       // A call that went UNKNOWN gave its ticket back then; one recorded without the marker still holds it.
-      if (!ticketFreed(COMPARE_TICKETS, attempt))
+      if (!ticketFreed(COMPARE_LEDGER, attempt))
         ensure(
           this.store.run(
             `UPDATE web_external_budgets SET reserved=reserved-1
@@ -537,7 +528,7 @@ export class WebReviewCompareRunner {
               if (isNotReserved(error))
                 recordNotReserved(
                   this.store,
-                  COMPARE_TICKETS,
+                  COMPARE_LEDGER,
                   [claim.runId, claim.ordinal, phase],
                   error.code,
                   this.now(),
@@ -666,7 +657,7 @@ export class WebReviewCompareRunner {
       this.finish(claim, failure);
     } catch (error) {
       this.store.transaction(() => {
-        this.uncertain(claim.runId, claim.ordinal);
+        this.uncertain(claim.runId, claim.ordinal, causeCode(error, 'COMPARE_GENERATION_FAILED'));
         const row = this.caseRow(claim.runId, claim.ordinal);
         if (row.lease_token !== claim.token || row.status !== 'generating') return;
         const attempts = this.attempts(claim.runId, claim.ordinal);
