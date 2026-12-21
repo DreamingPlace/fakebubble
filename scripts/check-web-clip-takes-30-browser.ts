@@ -394,7 +394,7 @@ async function run(freeTier: boolean) {
         return answer.previewId as string;
       };
       const proofs: string[] = [];
-      for (const relationship of ['new', 'friend', 'lover']) proofs.push(await started(id, draftNow, { relationship }));
+      for (let n = 0; n < 3; n++) proofs.push(await started(id, draftNow, {}));
       const other = await started(id, draftNow, { model: 'gemini' });
       await wait(1500);
       await open(`characters/${id}`);
