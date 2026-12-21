@@ -618,7 +618,6 @@ test('a 预演 proof records which reviewer made it, and a publish accepts a val
       requestId: `proof-${reviewer}`,
       draftRevision: saved.revision,
       profileHash: saved.contentHash,
-      relationship: 'friend',
       message: '今天好吗',
     });
     await f.runner().run(f.runner().claim()!, signal());

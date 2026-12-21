@@ -179,7 +179,6 @@ function fixture(t: test.TestContext) {
     const { previewId } = chars.startPreview(auth, 'wei-guagua', {
       draftRevision: saved.revision,
       profileHash: saved.contentHash,
-      relationship: 'friend',
       requestId: 'preview-' + now,
       message: '早',
     });
@@ -680,7 +679,6 @@ test('预演 试听: every final bubble is one confirmed call; a replay returns 
   const queued = f.chars.startPreview(f.auth, 'wei-guagua', {
     draftRevision: f.saved.revision,
     profileHash: f.saved.contentHash,
-    relationship: 'friend',
     requestId: 'queued-one',
     message: '晚',
   });

@@ -147,7 +147,6 @@ function fixture(t: test.TestContext) {
   const base = {
     draftRevision: saved.revision,
     profileHash: saved.contentHash,
-    relationship: 'friend',
   };
   const signal = new AbortController().signal;
   /** Runs everything queued, one claim at a time, like the executor. */

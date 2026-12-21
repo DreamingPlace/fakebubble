@@ -134,7 +134,6 @@ function fixture(t: test.TestContext) {
       requestId: `preview-${String(++n).padStart(6, '0')}`,
       draftRevision: saved.revision,
       profileHash: saved.contentHash,
-      relationship: 'friend',
       message: `今天好吗${n}`,
       ...extra,
     });
@@ -401,7 +400,6 @@ test('预演 uses the same compile as production: castSource none | published | 
     requestId: 'preview-fixed-0001',
     draftRevision: 1,
     profileHash: 'a'.repeat(64),
-    relationship: 'friend',
     message: 'x',
   };
   assert.throws(() => f.chars.startPreview(f.auth, 'wei-guagua', { ...base, castSource: 'none' }));

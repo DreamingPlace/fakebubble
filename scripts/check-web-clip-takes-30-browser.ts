@@ -384,7 +384,6 @@ async function run(freeTier: boolean) {
               requestId: crypto.randomUUID(),
               draftRevision: draft.draft.revision,
               profileHash: draft.draft.contentHash,
-              relationship: 'new',
               message: '你好',
               ...extra,
             },
