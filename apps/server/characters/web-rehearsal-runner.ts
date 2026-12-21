@@ -959,9 +959,9 @@ export class WebRehearsalRunner {
       },
       errorCode: null,
     };
-    // The bill keeps the provider's own receipt (as the paid-call path does); an answer without one is not a bill.
+    // The bill keeps the provider's own receipt (as the paid-call path does); an answer whose receipt cannot be stored is not a bill.
     const receipt = serialized(result.receipt);
-    ensure(receipt !== undefined, 'WEB_PROVIDER_USAGE_MISMATCH');
+    ensure(receipt !== undefined, 'REHEARSAL_USAGE_INVALID');
     await this.settle(this.confirm(claim, 'judge', observation, undefined, { text: result.text, receipt }));
     return result.text;
   }
