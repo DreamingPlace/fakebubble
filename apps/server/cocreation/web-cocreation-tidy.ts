@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
-import { WebPaidCall, type PaidRow, type PaidVerdict } from '../budget/web-paid-call.ts';
+import { WebPaidCall, type PaidCallSpec, type PaidRow, type PaidVerdict } from '../budget/web-paid-call.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
 import { contentHash } from '../characters/admin-content-hash.ts';
 import type { ClipDirectionBudget, ClipDirectionModel } from '../characters/web-clip-direction.ts';
@@ -70,6 +70,22 @@ export function parseTidy(text: string): TidyResult | null {
   }
 }
 
+/** The ledger's paid-call spec: 系统状态's list of unknown calls reads the same. */
+export const COCREATION_TIDY_CALLS: PaidCallSpec<'deepseek'> = {
+  table: 'web_cocreation_tidy_calls',
+  provider: 'deepseek',
+  codes: {
+    unknown: 'COCREATION_TIDY_UNKNOWN',
+    invalid: 'COCREATION_TIDY_INVALID',
+    billUnconfirmed: 'COCREATION_TIDY_BILL_UNCONFIRMED',
+    providerFailed: 'COCREATION_TIDY_PROVIDER_FAILED',
+    restarted: 'COCREATION_TIDY_RESTARTED',
+    inProgress: 'COCREATION_TIDY_BUSY',
+    busy: 'COCREATION_TIDY_BUSY',
+  },
+  logEvent: 'cocreation_tidy_unknown',
+  optional: true,
+};
 export class WebCocreationTidy {
   private readonly store: BusinessStore;
   private readonly clock: Clock;
@@ -86,21 +102,7 @@ export class WebCocreationTidy {
     this.store = store;
     this.clock = clock;
     this.model = model;
-    this.paid = new WebPaidCall(store, clock, budget, {
-      table: 'web_cocreation_tidy_calls',
-      provider: 'deepseek',
-      codes: {
-        unknown: 'COCREATION_TIDY_UNKNOWN',
-        invalid: 'COCREATION_TIDY_INVALID',
-        billUnconfirmed: 'COCREATION_TIDY_BILL_UNCONFIRMED',
-        providerFailed: 'COCREATION_TIDY_PROVIDER_FAILED',
-        restarted: 'COCREATION_TIDY_RESTARTED',
-        inProgress: 'COCREATION_TIDY_BUSY',
-        busy: 'COCREATION_TIDY_BUSY',
-      },
-      logEvent: 'cocreation_tidy_unknown',
-      optional: true,
-    });
+    this.paid = new WebPaidCall(store, clock, budget, COCREATION_TIDY_CALLS);
     this.nextId = nextId;
   }
   private now() {

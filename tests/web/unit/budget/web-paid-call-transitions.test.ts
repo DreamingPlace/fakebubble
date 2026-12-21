@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { WebAdminSpeech } from '../../../../apps/server/characters/web-admin-speech.ts';
 import { installWebAdminSpeech } from '../../../../apps/server/characters/web-admin-speech-schema.ts';
 import { installWebCharacterCatalog } from '../../../../apps/server/characters/web-character-catalog.ts';
@@ -11,6 +14,7 @@ import { WebCocreationWordingGen } from '../../../../apps/server/cocreation/web-
 import { installCocreationMarks } from '../../../../apps/server/cocreation/web-cocreation-marks-schema.ts';
 import { installCocreationRelations } from '../../../../apps/server/cocreation/web-cocreation-relations-schema.ts';
 import { installCocreationWordings } from '../../../../apps/server/cocreation/web-cocreation-wordings-schema.ts';
+import { WebProviderBudget } from '../../../../apps/server/budget/web-provider-budget.ts';
 import { configureWebProvider } from '../../../../apps/server/generation/web-provider-configuration.ts';
 import type { WebRuntimeStore } from '../../../../apps/server/platform/web-store-contract.ts';
 import { DEFAULT_TEXT_MODELS } from '../../../../apps/server/platform/config.ts';
@@ -21,6 +25,7 @@ import { COCREATION_THEMES } from '../../../../packages/contracts/cocreation-wor
 import { DomainError } from '../../../../packages/domain/errors.ts';
 import { fishSpeechRequest } from '../../../../workers/audio/fish.ts';
 import { T0, tiersFixture } from '../../fixtures/invite-tiers.ts';
+import { assertSettlesLikeLive, consoleSystem } from '../../fixtures/console-unknown.ts';
 import { syntheticSelection } from '../../fixtures/provider-selection.ts';
 
 /**
@@ -981,3 +986,64 @@ for (const c of cases)
             [],
           );
       });
+
+/** Where the owner's list says each ledger's call was made, and at which stage. */
+const LISTED: Record<
+  Ledger,
+  { source: 'clip' | 'speech' | 'tidy' | 'wordings'; stage: 'text' | 'speech'; model?: string }
+> = {
+  'clip-direction': { source: 'clip', stage: 'text' },
+  'admin-speech': { source: 'speech', stage: 'speech' },
+  // A co-creation call: the list shows no model.
+  'cocreation-tidy': { source: 'tidy', stage: 'text', model: '' },
+  'cocreation-wordings': { source: 'wordings', stage: 'text', model: '' },
+};
+/** What a player wrote, or which submission it was: never in the owner's list. */
+const PLAYER_WORDS = ['submission-1', '宿舍夜谈', '甲', '乙', '安静', '一起'];
+
+for (const name of LEDGERS)
+  test(`${name}: 系统状态 lists the UNKNOWN call and the owner settles it from the bill, as a live call; a repeat never resends`, async (t) => {
+    captureLogs(t);
+    const h = harness(t, {
+      reserve: 'ok',
+      settle: 'ok',
+      provider: { kind: 'throws', error: new Error('network interrupted') },
+    });
+    // The real shared ledger, so the reservation the call left and the owner's settle of it are the budget's own.
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'paid-call-unknown-'))),
+      path = join(root, 'budget.sqlite');
+    t.after(() => rmSync(root, { force: true, recursive: true }));
+    WebProviderBudget.initialize(
+      path,
+      (['deepseek', 'fish'] as const).map((provider) => ({
+        source: 'offline-history',
+        provider,
+        digest: 'a'.repeat(64),
+        spentMicros: 0,
+        heldMicros: 0,
+      })),
+    );
+    const shared = new WebProviderBudget(path, h.clock);
+    t.after(() => shared.close());
+    const real: Harness = { ...h, budget: shared as unknown as Harness['budget'] };
+    const system = consoleSystem({ store: h.store, clock: h.clock, admin: h.f.accounts, budget: shared });
+    const ledger = rig(name, real);
+    const n = NAMES[name];
+    assert.equal(await attempt(() => ledger.run('request-1')), n.unknown);
+    const id = h.store.get<{ id: string }>(`SELECT id FROM ${n.table}`)!.id;
+    await assertSettlesLikeLive(
+      { store: h.store, clock: h.clock, admin: h.f.accounts, budget: shared, auth: h.f.owner },
+      system,
+      { table: n.table as Parameters<typeof assertSettlesLikeLive>[2]['table'], where: 'id=?', args: [id] },
+      {
+        ...LISTED[name],
+        provider: n.provider,
+        cause: n.providerFailed,
+        secrets: [id, ...PLAYER_WORDS],
+        recover: () => ledger.restart().recover(),
+      },
+    );
+    // The same request again answers the cause the call kept, and is never sent again.
+    assert.equal(await attempt(() => ledger.restart().run('request-1')), n.providerFailed);
+    assert.equal(h.state.providerCalls, 1);
+  });

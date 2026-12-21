@@ -13,7 +13,7 @@ import { localRuntime } from '../../../cloudflare/runtime.ts';
 function runtime(t: test.TestContext) {
   return localRuntime(t, { fixture: 'http', preview: 'direction' });
 }
-async function admin(f: ReturnType<typeof runtime>) {
+async function admin(f: ReturnType<typeof localRuntime>) {
   const origin = 'https://fixture.invalid',
     base = '/api/web/provider/admin/characters';
   let cookie = '',
@@ -95,6 +95,72 @@ test('a failed text call is UNKNOWN: it keeps its hold and is never sent again',
   assert.equal(after.budget.find((r: any) => r.provider === 'deepseek').heldMicros, held);
   const list = await call(base + '/wei-guagua/take-list', {});
   assert.equal(list.slots[0].issue.state, 'unknown');
+});
+
+test('系统状态: the owner settles an UNKNOWN rewrite from the bill through the worker route, and the shared budget at the same amount', async (t) => {
+  // The console's system pages on the real budget object, with the generation Worker serving 按反馈重录.
+  const f = localRuntime(t, { fixture: 'system', preview: 'direction' });
+  const { call, base, slotKey } = await admin(f);
+  await f.call('/fixture/speech/mode?mode=direction-down');
+  const request = { requestId: randomUUID(), slotKey, feedback: '最后一句带笑' };
+  assert.equal((await call(base + '/wei-guagua/take-rewrite', request, 409)).error.code, 'CLIP_DIRECTION_UNKNOWN');
+  const before = await f.call<any>('/fixture/speech/stats');
+  const row = before.direction[0];
+  assert.equal(row.state, 'unknown');
+  const held = row.held_micros;
+  const sharedBefore = before.budget.find((r: any) => r.provider === 'deepseek');
+  assert.equal(sharedBefore.heldMicros, held, 'the shared reservation is still held');
+  // This fixture hands the system pages their budget operations (the real budget object) when it opens the players' side, as
+  // business.ts always does; the call's row and its shared reservation stay as they are.
+  await f.call('/fixture/players', { signupEnabled: false });
+
+  const system = '/api/web/provider/admin/system';
+  const view = await call(system + '/unknown-calls', {});
+  assert.equal(view.calls.length, 1);
+  const listed = view.calls[0];
+  assert.match(listed.code, /^U-[0-9A-F]{5}-[0-9A-F]{5}$/);
+  assert.deepEqual(
+    [listed.source, listed.provider, listed.stage, listed.heldMicros, listed.errorCode, listed.httpStatus],
+    ['clip', 'deepseek', 'text', held, row.error_code, null],
+  );
+  assert.ok(!JSON.stringify(view).includes(request.requestId), 'no id in the list');
+
+  const settled = Math.floor(held / 3);
+  const resolve = { requestId: randomUUID(), code: listed.code, settledMicros: settled };
+  assert.deepEqual(await call(system + '/unknown-resolve', resolve), {
+    code: listed.code,
+    heldMicros: held,
+    settledMicros: settled,
+    duplicate: false,
+  });
+  const after = await f.call<any>('/fixture/speech/stats');
+  assert.deepEqual(
+    [
+      after.direction[0].state,
+      after.direction[0].outcome,
+      after.direction[0].charged_micros,
+      after.direction[0].shared_settled,
+    ],
+    ['known', 'failed', settled, 1],
+  );
+  const sharedAfter = after.budget.find((r: any) => r.provider === 'deepseek');
+  assert.deepEqual(
+    [sharedAfter.heldMicros, sharedAfter.spentMicros],
+    [sharedBefore.heldMicros - held, sharedBefore.spentMicros + settled],
+    'the shared budget is settled at the same amount',
+  );
+
+  // The same click answers the same and moves nothing; the list is empty and counts it as settled.
+  assert.deepEqual(await call(system + '/unknown-resolve', resolve), {
+    code: listed.code,
+    heldMicros: held,
+    settledMicros: settled,
+    duplicate: true,
+  });
+  assert.deepEqual((await f.call<any>('/fixture/speech/stats')).budget, after.budget);
+  const empty = await call(system + '/unknown-calls', {});
+  assert.deepEqual([empty.calls.length, empty.resolved], [0, 1]);
+  assert.deepEqual((await f.call<any>('/fixture/speech/stats')).fishCalls, before.fishCalls, 'settling never sends');
 });
 
 test('business.ts builds 按反馈重录 the production way', () => {

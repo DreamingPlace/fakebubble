@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore, SQLInputValue } from '../platform/store-contract.ts';
-import type { TicketLedger } from '../budget/web-external-tickets.ts';
+import type { UnknownLedger } from '../budget/web-unknown-bill.ts';
+import { PAID_CALL_LEDGERS } from './web-paid-call-ledgers.ts';
 import { consoleLedgers } from '../characters/web-console-ledgers.ts';
 
 /**
@@ -49,7 +50,7 @@ export const unknownCallRef = (key: { operationId: string; phase: string; ordina
     .digest('hex')
     .slice(0, 10)
     .toUpperCase();
-/** The same short code for a call of a console ledger (单次预演, 审核对比, 多轮预演), from its source and primary key. */
+/** The same short code for a call of a console ledger (see UnknownLedger), from its source and primary key. */
 export const consoleCallRef = (source: string, key: readonly unknown[]) =>
   createHash('sha256')
     .update(`unknown-call:${source}:${JSON.stringify(key)}`)
@@ -118,16 +119,20 @@ export function unknownAttempts(store: BusinessStore): Attempt[] {
 /** An UNKNOWN row of a console ledger that holds the owner's money (a call on the owner's own key holds none and is not listed). */
 export type ConsoleUnknown = {
   ref: string;
-  ledger: TicketLedger<Record<string, unknown>>;
+  ledger: UnknownLedger<Record<string, unknown>>;
   key: SQLInputValue[];
   row: Record<string, unknown> & { model: string; held_micros: number; created_at: number };
 };
 export function consoleUnknownCalls(store: BusinessStore): ConsoleUnknown[] {
-  return consoleLedgers(store).flatMap((ledger) =>
+  const ledgers: UnknownLedger<Record<string, unknown>>[] = [
+    ...consoleLedgers(store),
+    ...(PAID_CALL_LEDGERS as readonly UnknownLedger<Record<string, unknown>>[]),
+  ];
+  return ledgers.flatMap((ledger) =>
     has(store, ledger.table)
       ? store
           .all<ConsoleUnknown['row']>(`SELECT * FROM ${ledger.table} WHERE state='unknown' ORDER BY created_at`)
-          .filter((row) => ledger.ticket(row) !== null)
+          .filter((row) => ledger.holder(row) !== null)
           .map((row) => {
             const key = ledger.key.map((column) => row[column] as SQLInputValue);
             return { ref: consoleCallRef(ledger.source, key), ledger, key, row };
@@ -158,16 +163,17 @@ export function readUnknownCalls(store: BusinessStore, now: number): UnknownCall
       at: a.sent_at,
     };
   });
-  // A console call has no answer of its own on record: its row keeps only what it held and when it was made.
+  // A console call has no answer of its own on record: its row keeps only what it held, when it was made and, for a paid-call
+  // executor, its cause. A co-creation call shows no model either.
   const console_ = consoleUnknownCalls(store).map(({ ref, ledger, row }): UnknownCallRow & { at: number } => ({
     code: unknownCallCode(ref),
     source: ledger.source,
     provider: ledger.provider(row),
-    model: row.model,
+    model: ledger.hideModel ? '' : row.model,
     stage: ledger.stage(row),
     heldMicros: row.held_micros,
     ageMs: Math.max(0, now - row.created_at),
-    errorCode: codes.get(ref) ?? 'NOT_RECORDED',
+    errorCode: ledger.cause?.(row) ?? codes.get(ref) ?? 'NOT_RECORDED',
     httpStatus: null,
     errorType: '',
     at: row.created_at,

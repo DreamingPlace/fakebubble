@@ -56,3 +56,121 @@ export function settleUnknownBill(
   );
   return receipt;
 }
+
+/** Where a console call was made: the owner's list names it before the stage. */
+export type UnknownSource = 'preview' | 'compare' | 'rehearsal' | 'speech' | 'clip' | 'tidy' | 'wordings';
+/** The stage the owner's list shows for a console call. */
+export type UnknownStage = 'draft' | 'review' | 'judge' | 'speech' | 'text';
+
+/**
+ * A ledger of paid calls made in the console (the runners of 单次预演, 审核对比 and 多轮预演, and the paid-call executors of 朗读,
+ * 按反馈重录, 整理 and 生成) whose UNKNOWN rows the owner settles in 系统状态 → 未确认的调用. Each row carries `held_micros`,
+ * `state`, `budget_id`, `fingerprint`, `charged_micros`, `receipt_json`, `shared_settled`, `model` and `created_at`.
+ */
+export interface UnknownLedger<Row> {
+  /** Which ledger this is (a fixed word): with the primary key it makes the call's short code. */
+  source: UnknownSource;
+  /** A fixed table name in the ledger's own code. */
+  table: string;
+  /** The table's primary-key columns. */
+  key: readonly string[];
+  /**
+   * The provider of the row's local hold and shared reservation, or null when it holds no money of the owner's (a call on the
+   * owner's own key): such a row is not listed and has no bill to check.
+   */
+  holder(row: Row): string | null;
+  /** The provider the call went to (a fixed word). */
+  provider(row: Row): string;
+  /** The stage the owner's list shows. */
+  stage(row: Row): UnknownStage;
+  /** The ledger's code for a row that must be a known bill and is not one. */
+  unconfirmed: string;
+  /** The list leaves the model out (a co-creation call). */
+  hideModel?: boolean;
+  /** The cause the row itself keeps for going UNKNOWN; without it the list reads the noted cause. */
+  cause?(row: Row): string | null;
+  /** Fixed assignments (each followed by a comma) the settle adds to the row, e.g. clearing a marker. */
+  settleAlso?: string;
+  /** Runs in the settle's transaction after the bill is recorded, with the row as it was (UNKNOWN). */
+  afterSettle?(store: BusinessStore, row: Row): void;
+}
+const identifier = /^[a-z][a-z0-9_]*$/;
+function checked<Row>(ledger: UnknownLedger<Row>) {
+  if (![ledger.table, ...ledger.key].every((name) => identifier.test(name)))
+    throw new Error('WEB_UNKNOWN_LEDGER_INVALID');
+  return ledger;
+}
+const whereKey = (columns: readonly string[]) => columns.map((column) => `${column}=?`).join(' AND ');
+/** The values of the row's primary key, in the ledger's key order. */
+export const keyOf = <Row>(ledger: { key: readonly string[] }, row: Row) =>
+  ledger.key.map((column) => (row as Record<string, unknown>)[column] as SQLInputValue);
+/** The ledger's row with these primary-key values (in the ledger's key order), or undefined. */
+export function ledgerRow<Row>(store: BusinessStore, ledger: UnknownLedger<Row>, key: readonly SQLInputValue[]) {
+  const { table, key: columns } = checked(ledger);
+  return store.get<Row>(`SELECT * FROM ${table} WHERE ${whereKey(columns)}`, ...key);
+}
+
+/**
+ * 已按账单核对 for a console call, exactly as for a live call (WebProviderOffline.reconcileUnknown): the owner checked the
+ * provider's bill and settles the UNKNOWN row at `settled` (0 to the held amount). In one transaction the row becomes a known failed
+ * bill with the reconciled receipt, the local hold goes to spent at that amount, and the ledger's own `afterSettle` runs. The shared
+ * budget is settled afterwards by `settleSharedRow`.
+ */
+export function reconcileUnknownRow<Row extends { held_micros: number }>(
+  store: BusinessStore,
+  ledger: UnknownLedger<Row>,
+  key: readonly SQLInputValue[],
+  settled: number,
+  now: number,
+) {
+  const { table, key: columns } = checked(ledger);
+  return store.transaction(() => {
+    const row = ledgerRow(store, ledger, key);
+    ensure(row && (row as Record<string, unknown>).state === 'unknown', 'WEB_PROVIDER_ATTEMPT_STALE');
+    const holder = ledger.holder(row);
+    // A call on the owner's own key holds nothing of the owner's: there is no bill to check.
+    ensure(holder, 'WEB_PROVIDER_ATTEMPT_STALE');
+    settleUnknownBill(
+      store,
+      {
+        table,
+        where: whereKey(columns),
+        key,
+        also: ledger.settleAlso ?? '',
+        provider: holder,
+        heldMicros: row.held_micros,
+      },
+      settled,
+      now,
+    );
+    ledger.afterSettle?.(store, row);
+    return { heldMicros: row.held_micros, settledMicros: settled, provider: holder };
+  });
+}
+
+/**
+ * Settle a known bill of a console ledger in the shared budget, once: the flag is set only after the budget accepted it. A row that
+ * holds no money of the owner's (the owner's own key) was never in the shared budget and is settled by definition.
+ */
+export async function settleSharedRow<Row>(
+  store: BusinessStore,
+  ledger: UnknownLedger<Row>,
+  row: Row,
+  settle: (id: string, fingerprint: string, micros: number, receipt: unknown) => void | Promise<void>,
+) {
+  const { table, key } = checked(ledger);
+  const fields = row as Record<string, unknown>;
+  if (fields.shared_settled) return;
+  ensure(
+    fields.state === 'known' && fields.charged_micros !== null && fields.receipt_json !== null,
+    ledger.unconfirmed,
+  );
+  if (ledger.holder(row))
+    await settle(
+      fields.budget_id as string,
+      fields.fingerprint as string,
+      fields.charged_micros as number,
+      JSON.parse(fields.receipt_json as string),
+    );
+  store.run(`UPDATE ${table} SET shared_settled=1 WHERE ${whereKey(key)} AND state='known'`, ...keyOf(ledger, row));
+}

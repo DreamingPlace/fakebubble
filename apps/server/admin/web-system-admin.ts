@@ -46,7 +46,7 @@ import {
   type UnknownCallsView,
 } from './web-unknown-calls.ts';
 import { WebProviderOffline } from '../generation/web-provider-offline.ts';
-import { ledgerRow, reconcileUnknownCall, settleShared } from '../budget/web-external-tickets.ts';
+import { ledgerRow, reconcileUnknownRow, settleSharedRow } from '../budget/web-unknown-bill.ts';
 import {
   emailDigest,
   grantToPlayers,
@@ -321,7 +321,7 @@ export class WebSystemAdmin {
       },
       () => {
         if (key) new WebProviderOffline(this.store, this.clock).reconcileUnknown(key, settled);
-        else reconcileUnknownCall(this.store, call.console!.ledger, call.console!.key, settled, this.clock.now());
+        else reconcileUnknownRow(this.store, call.console!.ledger, call.console!.key, settled, this.clock.now());
         this.store.run(
           'INSERT INTO web_unknown_resolutions(ref,held_micros,settled_micros,member_id,resolved_at) VALUES (?,?,?,?,?)',
           ref,
@@ -342,7 +342,7 @@ export class WebSystemAdmin {
         const { ledger, key: consoleKey } = call.console!;
         const ops = this.ops;
         if (ops?.settleShared)
-          await settleShared(this.store, ledger, ledgerRow(this.store, ledger, consoleKey)!, (...args) =>
+          await settleSharedRow(this.store, ledger, ledgerRow(this.store, ledger, consoleKey)!, (...args) =>
             ops.settleShared!(...args),
           );
       }

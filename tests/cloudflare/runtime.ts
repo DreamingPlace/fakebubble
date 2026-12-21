@@ -17,9 +17,12 @@ type WorkerArgs = [
 
 type Fixture =
   | { fixture: 'retention'; chatReview?: boolean }
-  | { fixture: 'http'; publicFreeTier?: boolean; chatReview?: boolean; preview?: PreviewMode };
+  | { fixture: 'http'; publicFreeTier?: boolean; chatReview?: boolean; preview?: PreviewMode }
+  /** The console's system pages on the real budget object (see WebSystemFixture), with the generation Worker for `preview`. */
+  | { fixture: 'system'; preview: 'direction' };
 
 function fixtureBinding(options: Fixture) {
+  if (options.fixture === 'system') return { preview: options.preview };
   const chatReview = options.chatReview === true;
   if (options.fixture === 'retention') return { chatReview };
   return {
@@ -35,6 +38,20 @@ function fixtureArgs(options: Fixture): WorkerArgs {
       'tests/web/fixtures/cloudflare-retention-worker.ts',
       { STATE: options.chatReview ? 'WebRetentionReviewFixture' : 'WebRetentionFixture' },
       ['MEDIA'],
+    ];
+  if (options.fixture === 'system')
+    return [
+      'tests/web/fixtures/cloudflare-system-worker.ts',
+      { STATE: 'WebSystemFixture', PREVIEW_BUDGET: 'PreviewBudgetFixture' },
+      ['MEDIA'],
+      [
+        {
+          binding: 'GENERATION',
+          entry: 'tests/web/fixtures/cloudflare-generation-worker.ts',
+          entrypoint: 'SyntheticWebGenerationService',
+        },
+      ],
+      ['enable_request_signal'],
     ];
 
   const { publicFreeTier, chatReview, preview } = options;

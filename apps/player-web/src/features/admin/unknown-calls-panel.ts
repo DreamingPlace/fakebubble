@@ -4,9 +4,18 @@ import { ageText, providerName } from './system-format.ts';
 import { disclosureButton } from './ui/disclosure.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
 
-const stageLabel = { draft: '文字初稿', review: '文字审核', speech: '语音', judge: '评判' } as const;
+const stageLabel = { draft: '文字初稿', review: '文字审核', speech: '语音', judge: '评判', text: '文字' } as const;
 /** A console call names where it was made before its stage; a player's reply shows the stage alone. */
-const sourceLabel = { live: '', preview: '单次预演', compare: '审核对比', rehearsal: '多轮预演' } as const;
+const sourceLabel = {
+  live: '',
+  preview: '单次预演',
+  compare: '审核对比',
+  rehearsal: '多轮预演',
+  speech: '配音 / 试听',
+  clip: '改写这句',
+  tidy: '共创整理',
+  wordings: '题目生成',
+} as const;
 const stageText = (call: { source: keyof typeof sourceLabel; stage: keyof typeof stageLabel }) =>
   call.source === 'live' ? stageLabel[call.stage] : `${sourceLabel[call.source]} · ${stageLabel[call.stage]}`;
 /** Micro-dollars with six places: a held amount is a bound, and the owner may enter what the bill says. */
@@ -21,8 +30,8 @@ export function parseBillAmount(text: string): number | null {
 /**
  * 未确认的调用: each call whose result is not known keeps its money held and is never retried. The owner settles each
  * one after checking the provider's bill: at the held amount, or at a lower amount from the bill. Nothing happens by itself.
- * Shown: a short code, provider, model, stage (for a console call, where it was made first), the held amount, its age and the
- * error code. Nothing that identifies a person.
+ * Shown: a short code, provider, model (none for a co-creation call), stage (for a console call, where it was made
+ * first), the held amount, its age and the error code. Nothing that identifies a person.
  */
 export function unknownCallsPanel(deps: {
   load: () => Promise<UnknownCallsView>;
@@ -134,7 +143,8 @@ export function unknownCallsPanel(deps: {
         { attrs: { 'data-code': call.code } },
         h('td', { class: 'is-mono admin-dev', text: call.code }),
         h('td', { text: providerName(call.provider) }),
-        h('td', { class: 'is-mono admin-dev', text: call.model }),
+        // A co-creation call shows no model.
+        h('td', { class: 'is-mono admin-dev', text: call.model || '—' }),
         h('td', { text: stageText(call) }),
         h('td', { class: 'is-end', text: usd(call.heldMicros) }),
         h('td', { text: ageText(call.ageMs) }),

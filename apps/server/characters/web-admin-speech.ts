@@ -6,7 +6,7 @@ import { characterVoiceChoice, siteVoiceModel } from '../generation/web-voice-mo
 import { DetailedError, DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { fishSpeechRequest } from '../../../workers/audio/fish.ts';
 import { finalizeFishWav, inspectPCM } from '../../../workers/audio/wav.ts';
-import { WebPaidCall, type PaidCallBudget, type PaidRow } from '../budget/web-paid-call.ts';
+import { WebPaidCall, type PaidCallBudget, type PaidCallSpec, type PaidRow } from '../budget/web-paid-call.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
 import type { FakeFish } from '../generation/web-provider-runner.ts';
 import { webSpeechRequest } from '../generation/web-speech-request.ts';
@@ -41,6 +41,21 @@ export const ADMIN_SPEECH_BUBBLES_MAX = 12;
  * failure or a missing receipt leaves it UNKNOWN: it is never sent again and its reservation is never released; a known bill
  * is settled in the shared budget exactly once, and `recoverBills` finishes that after a restart.
  */
+/** The ledger's paid-call spec (its log line adds the call's purpose): 系统状态's list of unknown calls reads the same. */
+export const ADMIN_SPEECH_CALLS: Omit<PaidCallSpec<'fish'>, 'logFields'> = {
+  table: 'web_speech_admin_calls',
+  provider: 'fish',
+  codes: {
+    unknown: 'SPEECH_CALL_UNKNOWN',
+    invalid: 'SPEECH_REQUEST_INVALID',
+    billUnconfirmed: 'SPEECH_BILL_UNCONFIRMED',
+    providerFailed: 'SPEECH_PROVIDER_FAILED',
+    restarted: 'SPEECH_RESTARTED',
+    inProgress: 'SPEECH_IN_PROGRESS',
+    busy: 'SPEECH_BUSY',
+  },
+  logEvent: 'admin_speech_unknown',
+};
 export class WebAdminSpeech {
   private readonly store: BusinessStore;
   private readonly clock: Clock;
@@ -58,18 +73,7 @@ export class WebAdminSpeech {
     this.clock = clock;
     this.fish = fish;
     this.paid = new WebPaidCall(store, clock, budget, {
-      table: 'web_speech_admin_calls',
-      provider: 'fish',
-      codes: {
-        unknown: 'SPEECH_CALL_UNKNOWN',
-        invalid: 'SPEECH_REQUEST_INVALID',
-        billUnconfirmed: 'SPEECH_BILL_UNCONFIRMED',
-        providerFailed: 'SPEECH_PROVIDER_FAILED',
-        restarted: 'SPEECH_RESTARTED',
-        inProgress: 'SPEECH_IN_PROGRESS',
-        busy: 'SPEECH_BUSY',
-      },
-      logEvent: 'admin_speech_unknown',
+      ...ADMIN_SPEECH_CALLS,
       // The purpose is one of three fixed words.
       logFields: (id) => ({
         purpose:

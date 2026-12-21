@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { stripDirectionMarkup } from '../../../workers/audio/fish.ts';
-import { WebPaidCall, type PaidCallBudget, type PaidRow } from '../budget/web-paid-call.ts';
+import { WebPaidCall, type PaidCallBudget, type PaidCallSpec, type PaidRow } from '../budget/web-paid-call.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
 import { CLIP_DIRECTION_PROMPT } from './clip-direction-prompt.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
@@ -39,6 +39,21 @@ const natural = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n
 /** The exact text of one model-facing request, so the estimate and the call agree. */
 const userMessage = (text: string, feedback: string) => JSON.stringify({ line: text, feedback });
 
+/** The ledger's paid-call spec: 系统状态's list of unknown calls reads the same. */
+export const CLIP_DIRECTION_CALLS: PaidCallSpec<'deepseek'> = {
+  table: 'web_clip_direction_calls',
+  provider: 'deepseek',
+  codes: {
+    unknown: 'CLIP_DIRECTION_UNKNOWN',
+    invalid: 'SPEECH_REQUEST_INVALID',
+    billUnconfirmed: 'SPEECH_BILL_UNCONFIRMED',
+    providerFailed: 'SPEECH_PROVIDER_FAILED',
+    restarted: 'SPEECH_RESTARTED',
+    inProgress: 'SPEECH_IN_PROGRESS',
+    busy: 'SPEECH_BUSY',
+  },
+  logEvent: 'clip_direction_unknown',
+};
 export class WebClipDirection {
   private readonly store: BusinessStore;
   private readonly clock: Clock;
@@ -55,20 +70,7 @@ export class WebClipDirection {
     this.store = store;
     this.clock = clock;
     this.model = model;
-    this.paid = new WebPaidCall(store, clock, budget, {
-      table: 'web_clip_direction_calls',
-      provider: 'deepseek',
-      codes: {
-        unknown: 'CLIP_DIRECTION_UNKNOWN',
-        invalid: 'SPEECH_REQUEST_INVALID',
-        billUnconfirmed: 'SPEECH_BILL_UNCONFIRMED',
-        providerFailed: 'SPEECH_PROVIDER_FAILED',
-        restarted: 'SPEECH_RESTARTED',
-        inProgress: 'SPEECH_IN_PROGRESS',
-        busy: 'SPEECH_BUSY',
-      },
-      logEvent: 'clip_direction_unknown',
-    });
+    this.paid = new WebPaidCall(store, clock, budget, CLIP_DIRECTION_CALLS);
     this.nextId = nextId;
   }
   private now() {

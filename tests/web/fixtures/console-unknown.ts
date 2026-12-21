@@ -55,7 +55,14 @@ export function consoleSystem(f: ConsoleFixture) {
 }
 
 type Ledger = {
-  table: 'web_character_preview_attempts' | 'web_review_compare_attempts' | 'web_rehearsal_calls';
+  table:
+    | 'web_character_preview_attempts'
+    | 'web_review_compare_attempts'
+    | 'web_rehearsal_calls'
+    | 'web_speech_admin_calls'
+    | 'web_clip_direction_calls'
+    | 'web_cocreation_tidy_calls'
+    | 'web_cocreation_wording_calls';
   /** Fixed SQL selecting the one UNKNOWN row under test. */
   where: string;
   args: unknown[];
@@ -66,7 +73,10 @@ type Row = {
   charged_micros: number | null;
   held_micros: number;
   receipt_json: string | null;
-  output_hash: string | null;
+  /** A console runner's marker column (absent on a paid-call executor's row). */
+  output_hash?: string | null;
+  /** A paid-call executor's own cause (absent on a console runner's row). */
+  error_code?: string | null;
   shared_settled: number;
   settled_at: number | null;
   model: string;
@@ -82,29 +92,34 @@ const spending = (f: ConsoleFixture, provider: string) => ({
   )!,
 });
 const tickets = (f: ConsoleFixture) =>
-  f.store.all<{
-    provider: string;
-    stage: string;
-    phase: string;
-    reserved: number;
-  }>('SELECT provider,stage,phase,reserved FROM web_external_budgets ORDER BY provider,stage,phase');
+  !f.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_external_budgets'")
+    ? null
+    : f.store.all<{
+        provider: string;
+        stage: string;
+        phase: string;
+        reserved: number;
+      }>('SELECT provider,stage,phase,reserved FROM web_external_budgets ORDER BY provider,stage,phase');
 
 /**
  * One UNKNOWN console call, listed and settled by the owner exactly as a live call is (see unknownResolve): the list shows its
- * source, provider, stage, model, held amount and noted cause and nothing that names a player, a run or a call; a settle at a lower
+ * source, provider, stage, model, held amount and cause and nothing that names a player, a run or a call; a settle at a lower
  * billed amount moves the local hold to spent at that amount, makes the row a known failed bill with the reconciled receipt, settles
- * the shared reservation once at the same amount, and leaves the running slots alone (the ticket came back when the call went
- * UNKNOWN). The same click again answers the same; another click is refused; the runner's next recovery settles nothing more.
+ * the shared reservation once at the same amount, and leaves the running slots alone (a console runner's ticket came back when the
+ * call went UNKNOWN; a paid-call executor takes none). A console runner's marker is cleared; an executor's row keeps its own cause.
+ * The same click again answers the same; another click is refused; the ledger's next recovery settles nothing more.
  */
 export async function assertSettlesLikeLive(
   f: ConsoleFixture & { auth: Auth },
   system: ReturnType<typeof consoleSystem>,
   ledger: Ledger,
   expected: {
-    source: 'preview' | 'compare' | 'rehearsal';
+    source: 'preview' | 'compare' | 'rehearsal' | 'speech' | 'clip' | 'tidy' | 'wordings';
     provider: string;
-    stage: 'draft' | 'review' | 'judge';
+    stage: 'draft' | 'review' | 'judge' | 'speech' | 'text';
     cause: string;
+    /** The model the list shows, when it is not the row's own ('' for a call on a player's co-creation). */
+    model?: string;
     /** Ids the list must not carry (the run's, the preview's, the player's). */
     secrets: string[];
     recover: () => Promise<unknown>;
@@ -133,7 +148,7 @@ export async function assertSettlesLikeLive(
       source: expected.source,
       provider: expected.provider,
       stage: expected.stage,
-      model: before.model,
+      model: expected.model ?? before.model,
       heldMicros: held,
       errorCode: expected.cause,
       httpStatus: null,
@@ -173,9 +188,11 @@ export async function assertSettlesLikeLive(
   });
   const after = rowOf(f, ledger);
   assert.deepEqual(
-    [after.state, after.outcome, after.charged_micros, after.receipt_json, after.output_hash, after.shared_settled],
-    ['known', 'failed', settled, JSON.stringify(reconciledReceipt(held, settled)), null, 1],
+    [after.state, after.outcome, after.charged_micros, after.receipt_json, after.shared_settled],
+    ['known', 'failed', settled, JSON.stringify(reconciledReceipt(held, settled)), 1],
   );
+  if ('output_hash' in before) assert.equal(after.output_hash, null, 'the marker is cleared');
+  else assert.equal(after.error_code, expected.cause, 'the executor row keeps its own cause');
   assert.equal(after.settled_at, f.clock.now());
   assert.deepEqual(spending(f, expected.provider), {
     held_micros: spendingBefore.held_micros - held,
