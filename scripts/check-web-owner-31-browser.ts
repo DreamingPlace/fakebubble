@@ -287,7 +287,6 @@ try {
         requestId: randomUUID(),
         draftRevision: draft.revision,
         profileHash: draft.contentHash,
-        relationship: 'friend',
         inputs: [{ text: '今天好吗' }, { text: '晚上吃什么' }],
       },
       false,

@@ -59,7 +59,8 @@ export interface RehearsalFrozen {
  */
 export function memeCountsOf(frozen: RehearsalFrozen, players: readonly string[]) {
   const off = new Set(frozen.memeOff ?? []);
-  // a run that froze no owner layer (an older run) counts against the shipped library, as before
+  // A run freezes memeOff, memeOwn and memeMeanings together and only when it has a 梗 column; a run without one writes none of
+  // the three keys and counts against the shipped library.
   const library = matchLibraryOf({ own: frozen.memeOwn ?? [], meanings: frozen.memeMeanings ?? {} });
   const use = readMemeUse(frozen.template);
   const counts = { matched: 0, given: 0, use: 0, know: 0, avoid: 0 };
@@ -150,8 +151,9 @@ export function rehearsalRequest(
         matchLibraryOf({ own: frozen.memeOwn ?? [], meanings: frozen.memeMeanings ?? {} }),
       )
     : [];
-  // The pool the run froze; a 新+档案 column of a run that froze none (queued before it had one) selects from the run's cast view.
-  const source = frozen.castPool ?? (column.memes ? undefined : frozen.cast);
+  // The pool the run froze. A run freezes one whenever it has a cast and a column that selects (web-rehearsal.ts); with no pool
+  // there is no cast to select from, and the request carries none.
+  const source = frozen.castPool;
   const selectedCast =
     slimCast && source
       ? (() => {

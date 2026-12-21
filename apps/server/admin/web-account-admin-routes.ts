@@ -636,8 +636,6 @@ export async function routeWebAccountAdmin(
             'requestId',
             'draftRevision',
             'profileHash',
-            // Accept the unused relationship field so a single preview can still start from an older open tab.
-            ...(req.body && Object.hasOwn(req.body, 'relationship') ? ['relationship'] : []),
             'message',
             ...(req.body && Object.hasOwn(req.body, 'simulatedTime') ? ['simulatedTime'] : []),
             ...(req.body && Object.hasOwn(req.body, 'castSource') ? ['castSource'] : []),
@@ -656,8 +654,6 @@ export async function routeWebAccountAdmin(
             'requestId',
             'draftRevision',
             'profileHash',
-            // Accept the unused relationship field so older open tabs can also start a batch preview.
-            ...(req.body && Object.hasOwn(req.body, 'relationship') ? ['relationship'] : []),
             ...(req.body && Object.hasOwn(req.body, 'label') ? ['label'] : []),
             ...(req.body && Object.hasOwn(req.body, 'simulatedTime') ? ['simulatedTime'] : []),
             ...(req.body && Object.hasOwn(req.body, 'castSource') ? ['castSource'] : []),

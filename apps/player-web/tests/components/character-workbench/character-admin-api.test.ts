@@ -67,7 +67,6 @@ test('character transport freezes the caller request identity and rejects malfor
     requestId: 'exact-request',
     draftRevision: 1,
     profileHash: draft.contentHash,
-    relationship: 'friend',
     message: '合成预演',
   };
   let count = 0;

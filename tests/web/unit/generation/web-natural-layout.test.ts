@@ -734,13 +734,9 @@ test('natural: selecting the cast again gives the same view, so a frozen request
   );
 });
 
-test("natural in the rehearsal: a 新+档案 column selects its cast, from the pool or from an older run's view; 新+档案+梗 is unchanged", () => {
+test('natural in the rehearsal: a 新+档案 column selects its cast from the pool; 新+档案+梗 is unchanged', () => {
   const on = rehearsalRequests(frozenRun({ naturalWriter: true }));
   const off = rehearsalRequests(frozenRun());
-  const older = rehearsalRequests({
-    ...(WITHOUT_POOL as RehearsalFrozen),
-    naturalWriter: true,
-  });
   for (const turn of [0, 1, 2]) {
     const players = REHEARSAL_LINES.slice(0, turn + 1)
       .reverse()
@@ -755,19 +751,9 @@ test("natural in the rehearsal: a 新+档案 column selects its cast, from the p
     });
     assert.equal(v8p.naturalWriter, true);
     assert.ok(!('memeHits' in v8p) && !('writerMemes' in v8p));
-    const fallback = older['deepseek-v8p']![turn]!;
-    const legacy = frozenRun().cast!;
-    const legacyView = selectCastView(legacy.view, players);
-    assert.deepEqual(fallback.cast, {
-      ...legacy,
-      digest: castDigest(JSON.stringify(legacyView)),
-      view: legacyView,
-    });
     for (const model of ['deepseek-v8m', 'deepseek', 'deepseek-v8']) {
       const { naturalWriter: _field, ...rest } = on[model]![turn]!;
       assert.deepEqual(rest, off[model]![turn], `${model} turn ${turn + 1}`);
     }
-    // an older run: its 新+档案+梗 column still has no cast, as before
-    assert.ok(!('cast' in older['deepseek-v8m']![turn]!));
   }
 });

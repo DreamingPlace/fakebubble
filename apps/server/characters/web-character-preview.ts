@@ -184,8 +184,7 @@ function startFields(input: Record<string, unknown>) {
       /^[a-f0-9]{64}$/.test(input.profileHash),
     'INVALID_DRAFT_REVISION',
   );
-  // A 预演 has no relationship setting. A body may still carry the legacy field: it is allowed
-  // by `keys()` and ignored; every 预演 starts like a new player (NEW_PLAYER_RELATIONSHIP).
+  // A 预演 has no relationship setting: every 预演 starts like a new player (NEW_PLAYER_RELATIONSHIP).
   return {
     requestId: input.requestId as string,
     draftRevision: Number(input.draftRevision),
@@ -209,16 +208,7 @@ export class WebCharacterPreviews {
   start(actor: PreviewActor, characterId: string, input: unknown) {
     identifier(characterId);
     record(input);
-    keys(input, [
-      'requestId',
-      'draftRevision',
-      'profileHash',
-      'relationship',
-      'message',
-      'simulatedTime',
-      'castSource',
-      'model',
-    ]);
+    keys(input, ['requestId', 'draftRevision', 'profileHash', 'message', 'simulatedTime', 'castSource', 'model']);
     nonempty(input.message, PREVIEW_INPUT_MAX);
     const fields = startFields(input);
     const model = draftModelField(input.model);
@@ -268,7 +258,6 @@ export class WebCharacterPreviews {
       'requestId',
       'draftRevision',
       'profileHash',
-      'relationship',
       'label',
       'simulatedTime',
       'inputs',

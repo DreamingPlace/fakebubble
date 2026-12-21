@@ -141,7 +141,6 @@ function fixture(t: test.TestContext) {
   const base = {
     draftRevision: saved.revision,
     profileHash: saved.contentHash,
-    relationship: 'friend',
   };
   const signal = new AbortController().signal;
   /** Runs everything queued, one claim at a time, like the executor. */
@@ -211,8 +210,7 @@ test('a batch submission is ONE run: all rows land together, the run is idempote
   assert.equal(detail.run.label, '改人设前');
   assert.equal(detail.run.draftRevision, f.saved.revision);
   assert.equal(detail.run.profileHash, f.saved.contentHash);
-  // a 预演 has no relationship setting any more. The run no longer reports one, and the request body
-  // above (which still carries `relationship: 'friend'`, as an old tab would send it) is accepted and ignored.
+  // a 预演 has no relationship setting: the run reports none.
   assert.equal('relationship' in detail.run, false);
   assert.equal(detail.run.itemCount, 3);
   assert.deepEqual(
