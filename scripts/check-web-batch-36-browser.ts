@@ -57,7 +57,12 @@ function tone(seconds: number) {
 
 const f = await startConsoleFixture({ provider: { draftMs: 300, reviewMs: 300 }, speech: true });
 const pw = loadPlaywright();
-const webkit = await pw.webkit.launch();
+let webkit: typeof f.browser | null = null;
+try {
+  webkit = await pw.webkit.launch();
+} catch (error) {
+  console.log(`webkit unavailable on this machine, iOS is not run here: ${String(error).split('\n')[0]}`);
+}
 const ANDROID_UA =
   'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
 const ANDROID = {
@@ -70,7 +75,7 @@ const IOS = { ...pw.devices['iPhone 14'] };
 const DESKTOP = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
 const configs = [
   ['android', ANDROID, false, true],
-  ['ios', IOS, true, true],
+  ...(webkit ? [['ios', IOS, true, true] as const] : []),
   ['desktop', DESKTOP, false, false],
 ] as const;
 /** A route handler that outlives its page (the context closes while a poll is in flight) must not end the run. */
@@ -635,6 +640,6 @@ try {
   assert.deepEqual(problems, [], problems.join('\n'));
   console.log(`check-web-batch-36: ${results.join(', ')} passed`);
 } finally {
-  await webkit.close().catch(() => undefined);
+  await webkit?.close().catch(() => undefined);
 }
 process.exit(0);

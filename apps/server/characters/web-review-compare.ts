@@ -26,6 +26,7 @@ import { promptMessages } from '../generation/accepted-text-prompt.ts';
 import { DEEPSEEK_INPUT_RESERVATION } from '../generation/deepseek-usage.ts';
 import { listPriceMicros } from '../generation/model-list-prices.ts';
 import { outputBound } from '../generation/text-wire.ts';
+import { notReservedCode } from '../budget/web-external-tickets.ts';
 import { previewDigest } from './web-character-preview.ts';
 import {
   COMPARE_CASES,
@@ -99,6 +100,9 @@ export function sideResult(
   });
   if (!attempt) return empty('pending', null);
   if (attempt.state !== 'known') return empty('unknown', 'CALL_UNKNOWN');
+  // Never reserved, so never sent: no review exists, and its receipt is not a provider's.
+  const refused = notReservedCode(attempt.receipt_json);
+  if (refused) return empty('pending', refused);
   const receipt = JSON.parse(attempt.receipt_json!) as {
     errorCode: string | null;
     usage: {

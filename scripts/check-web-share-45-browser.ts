@@ -93,7 +93,12 @@ const realNow = f.clock.now.bind(f.clock);
 let offset = 0;
 f.clock.now = () => realNow() + offset;
 const pw = loadPlaywright();
-const webkit = await pw.webkit.launch();
+let webkit: typeof f.browser | null = null;
+try {
+  webkit = await pw.webkit.launch();
+} catch (error) {
+  console.log(`webkit unavailable on this machine, iOS is not run here: ${String(error).split('\n')[0]}`);
+}
 try {
   const watch = csp.watchPage;
   const ANDROID_UA =
@@ -112,13 +117,13 @@ try {
       ? [
           ['android-light', 'light', ANDROID],
           ['android-dark', 'dark', ANDROID],
-          ['ios-light', 'light', IOS],
+          ...(webkit ? [['ios-light', 'light', IOS]] : []),
           ['desktop-light', 'light', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }],
           ['desktop-dark', 'dark', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }],
         ]
       : [
           ['android', 'light', ANDROID],
-          ['ios', 'light', IOS],
+          ...(webkit ? [['ios', 'light', IOS]] : []),
           ['desktop', 'dark', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }],
         ]
   ) as [string, string, Record<string, unknown>][];
@@ -716,7 +721,7 @@ try {
     await visitor.close();
   }
 } finally {
-  await webkit.close().catch(() => undefined);
+  await webkit?.close().catch(() => undefined);
   await f.close();
 }
 await csp.settled();

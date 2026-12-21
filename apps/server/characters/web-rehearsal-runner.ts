@@ -20,7 +20,10 @@ import { logReplyScriptStripped } from '../generation/reply-script.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
 import {
   healUnknownTickets,
+  isNotReserved,
   markUnknownFreeingTickets,
+  notReservedOf,
+  recordNotReserved,
   ticketFreed,
   type Ticket,
   type TicketLedger,
@@ -336,8 +339,10 @@ export class WebRehearsalRunner {
       )) {
         this.uncertain(u.run_id, u.seq);
         const calls = this.calls(u.run_id, u.seq);
+        const refused = notReservedOf(calls);
         if (calls.some((c) => c.state !== 'known'))
           this.finish(u.run_id, u.seq, 'unconfirmed', 'REHEARSAL_CALL_UNKNOWN');
+        else if (refused) this.finish(u.run_id, u.seq, 'failed', refused);
         else if (u.deadline_at <= now) this.finish(u.run_id, u.seq, 'failed', 'REHEARSAL_EXPIRED');
         else
           this.store.run(
@@ -569,7 +574,20 @@ export class WebRehearsalRunner {
   private async dispatch(claim: RehearsalClaim, call: Call, signal: AbortSignal) {
     // A Claude / GPT call (the owner's test key) has nothing in the shared budget ledger to reserve.
     if (!isByokProvider(call.provider))
-      await this.budget.reserve(call.budget_id, 'deepseek', call.fingerprint, call.held_micros);
+      try {
+        await this.budget.reserve(call.budget_id, 'deepseek', call.fingerprint, call.held_micros);
+      } catch (error) {
+        // Certainly not reserved: nothing was sent, so the call is a known failure that charged nothing.
+        if (isNotReserved(error))
+          recordNotReserved(
+            this.store,
+            REHEARSAL_TICKETS,
+            [claim.runId, claim.seq, call.phase],
+            error.code,
+            this.now(),
+          );
+        throw error;
+      }
     this.store.transaction(() => {
       ensure(!signal.aborted, 'REHEARSAL_INTERRUPTED');
       this.live(claim);
@@ -1099,6 +1117,9 @@ export class WebRehearsalRunner {
         // A call that may have been sent and has no bill: the unit is 未确认, and nothing sends it again.
         if (calls.some((c) => c.state === 'unknown'))
           return this.finish(claim.runId, claim.seq, 'unconfirmed', 'REHEARSAL_CALL_UNKNOWN');
+        // A call that was never reserved can't be tried again under its key: the unit fails with the refusal's code.
+        const refused = notReservedOf(calls);
+        if (refused) return this.finish(claim.runId, claim.seq, 'failed', refused);
         const draft = calls.find((c) => c.phase === 'draft');
         if (draft?.state === 'known' && draft.outcome === 'failed')
           return this.finish(claim.runId, claim.seq, 'failed', 'REHEARSAL_DRAFT_FAILED');
