@@ -73,7 +73,6 @@ function fixture(t: test.TestContext) {
     requestId: 'preview-one',
     draftRevision: saved.revision,
     profileHash: saved.contentHash,
-    relationship: 'friend',
     message: '今天好吗',
   };
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'character-preview-'))),

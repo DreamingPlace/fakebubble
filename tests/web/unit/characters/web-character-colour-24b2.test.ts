@@ -167,7 +167,7 @@ test('the admin routes let castSource through on both 预演 starts and let a co
       } as never,
       characters as never,
     );
-  const draft = { requestId: 'r', draftRevision: 1, profileHash: 'a'.repeat(64), relationship: 'new' };
+  const draft = { requestId: 'r', draftRevision: 1, profileHash: 'a'.repeat(64) };
   for (const castSource of ['none', 'published', 'draft']) {
     await call('review-start', { ...draft, message: 'hi', castSource });
     assert.equal((seen.single as { castSource: string }).castSource, castSource);

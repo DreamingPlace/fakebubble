@@ -51,7 +51,6 @@ test('native HTTP + Alarm + isolated generation RPC + separate budget DO: durabl
     requestId: randomUUID(),
     draftRevision: saved.revision,
     profileHash: saved.contentHash,
-    relationship: 'friend',
     message: '今天好吗',
   };
   const job = await call(base + '/wei-guagua/review-start', input, 202);
