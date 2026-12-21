@@ -1,20 +1,30 @@
 import type { TextGenerationRequest } from '../../../packages/contracts/index.ts';
 import { othersAliases } from '../cast/cast-compile.ts';
 import { castTablesExist, latestPublication } from '../cast/cast-store.ts';
+import { validBirthDate } from '../characters/characters.ts';
 import { publishedWebCharacters } from '../characters/web-character-catalog.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
  * The v8 writer's teammates. Every other character on the home page, in the console's catalog order (the same
  * `position` the owner arranges), as a card: a name, the aliases others may use and the cast card's one-liner. A character the
- * published cast file does not hold has its public name and public description instead. Never a hidden setting, 演绎说明,
- * relationship or story: those still need CAST_CONTEXT_ENABLED. This is read whether or not that switch is on, once, when the
- * request is frozen. Public catalog data only: no player, world or conversation is read.
+ * published cast file does not hold has its public name and public description instead. A card also carries her birthday
+ * ("MM-DD", never the year; absent when the template has none or an invalid one). Never a hidden setting, 演绎说明, relationship or story: those still need CAST_CONTEXT_ENABLED. This is read
+ * whether or not that switch is on, once, when the request is frozen. Public catalog and cast publication data only: no player,
+ * world or conversation is read.
  */
 export type WriterRoster = NonNullable<TextGenerationRequest['roster']>;
 const ONE_LINER_FALLBACK = 40;
 
-/** A teammate's card and, when the published template has one, the birth date `todayContext` compares (never printed in the roster). */
+/** `birthDate` ("YYYY-MM-DD", a real date) as "MM-DD"; undefined for anything else. Feb 29 stays "02-29". */
+export const rosterBirthday = (birthDate: unknown): string | undefined =>
+  validBirthDate(birthDate) ? birthDate.slice(5) : undefined;
+
+/** Whether a card's birthday is a real "MM-DD" (a leap day counts: it is a day of some year). */
+export const validRosterBirthday = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{2}-\d{2}$/.test(value) && validBirthDate(`2000-${value}`);
+
+/** A teammate's card and, when the published template has one, the birth date `todayContext` compares (the roster prints only its month and day, as `birthday`). */
 export interface WriterTeammate {
   card: WriterRoster[number];
   birthDate?: unknown;
@@ -29,12 +39,14 @@ export function writerTeammates(store: Pick<BusinessStore, 'get' | 'all'>, selfI
     .map((entry) => {
       const card = doc?.characters.find((c) => c.characterId === entry.characterId);
       const birthDate = entry.template.birthDate;
+      const birthday = rosterBirthday(birthDate);
       if (card)
         return {
           card: {
             name: card.identity.names[0]!.text,
             aliases: othersAliases(card.identity.aliases).aliases,
             oneLiner: card.identity.oneLiner,
+            ...(birthday ? { birthday } : {}),
           },
           birthDate,
         };
@@ -43,6 +55,7 @@ export function writerTeammates(store: Pick<BusinessStore, 'get' | 'all'>, selfI
           name: entry.presentation.displayName,
           aliases: [],
           oneLiner: [...entry.presentation.publicDescription].slice(0, ONE_LINER_FALLBACK).join(''),
+          ...(birthday ? { birthday } : {}),
         },
         birthDate,
       };

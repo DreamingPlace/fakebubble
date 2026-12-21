@@ -43,6 +43,7 @@ import { textPolicyHash } from '../../../../apps/server/generation/text-generati
 import { Store } from '../../../../apps/server/platform/store.ts';
 import type { WebRuntimeStore } from '../../../../apps/server/platform/web-store-contract.ts';
 import { normalizeCastDoc } from '../../../../apps/server/cast/cast-validation.ts';
+import { publishDraft, readDraft, saveDraft } from '../../../../apps/server/cast/cast-store.ts';
 import { sampleCastRaw } from '../../fixtures/cast-sample.ts';
 import { syntheticSelection } from '../../fixtures/provider-selection.ts';
 import { wire } from '../../fixtures/model-choice.ts';
@@ -68,7 +69,7 @@ function castWithCharacter() {
 
 function fixture(
   t: test.TestContext,
-  options: { cast?: boolean; birthDates?: Record<string, string>; at?: number } = {},
+  options: { cast?: boolean; birthDates?: Record<string, string | null>; at?: number } = {},
 ) {
   let now = options.at ?? 1_800_000_000_000;
   const clock = { now: () => now },
@@ -84,17 +85,22 @@ function fixture(
   migrateWebProviderOffline(store);
   store.db.exec(readFileSync(new URL('129_cast.sql', folder), 'utf8'));
   const selected = syntheticSelection();
-  for (const item of selected)
-    store.run(
-      'INSERT INTO character_templates VALUES (?,?,?)',
-      item.characterId,
-      item.personaVersion,
-      JSON.stringify(
-        options.birthDates?.[item.characterId]
-          ? { ...item.template, birthDate: options.birthDates[item.characterId] }
-          : item.template,
-      ),
-    );
+  {
+    const birthDates = options.birthDates ?? {};
+    for (const item of selected) {
+      const { birthDate: _own, ...bare } = item.template;
+      const template =
+        item.characterId in birthDates
+          ? { ...bare, ...(birthDates[item.characterId] === null ? {} : { birthDate: birthDates[item.characterId] }) }
+          : item.template;
+      store.run(
+        'INSERT INTO character_templates VALUES (?,?,?)',
+        item.characterId,
+        item.personaVersion,
+        JSON.stringify(template),
+      );
+    }
+  }
   configureWebProvider(store as unknown as WebRuntimeStore, selected, now);
   // the prices, spending bounds and capacity tickets of Grok and Gemini (renew-prices), and the player-model ceiling
   renewProviderPrices(store as unknown as WebRuntimeStore, now);
@@ -521,13 +527,22 @@ test("today: a run freezes her birthday, the teammates' and the day's calendar d
   );
   assert.equal(units.length, 3 * 8);
   for (const unit of units) {
-    const request = JSON.parse(unit.request_json) as { todayContext?: unknown; roster?: { name: string }[] };
+    const request = JSON.parse(unit.request_json) as {
+      todayContext?: unknown;
+      roster?: { name: string; birthday?: string }[];
+    };
     if (unit.model_key === 'deepseek') assert.ok(!('todayContext' in request), '旧 never carries it');
     else {
       assert.deepEqual(request.todayContext, expected, `${unit.model_key} turn ${unit.turn}`);
       assert.ok(request.roster!.some((card) => card.name === teammate));
     }
     assert.ok(!unit.request_json.includes('1998'), 'no teammate birth date or year is frozen');
+    if (unit.model_key !== 'deepseek')
+      assert.equal(
+        request.roster!.find((card) => card.name === teammate)!.birthday,
+        '02-04',
+        'her birthday is month and day only',
+      );
   }
   // What reached the providers: a 新 draft carries the words and the values, a 新 guard the values only, a 旧 call neither.
   assert.ok(f.sent.some((call) => call.plain) && f.sent.some((call) => call.guard));
@@ -559,13 +574,70 @@ test('37a-2 roster: the other published characters in catalog order, cards only 
     catalog.length - 1,
     'everybody else, whatever CAST_CONTEXT_ENABLED says (the fixture never turns it on)',
   );
-  for (const card of roster) assert.deepEqual(Object.keys(card).sort(), ['aliases', 'name', 'oneLiner']);
+  // the fixture's templates all have a birth date and no cast file is published (no cast card)
+  for (const card of roster) assert.deepEqual(Object.keys(card).sort(), ['aliases', 'birthday', 'name', 'oneLiner']);
   const names = roster.map((card) => card.name);
   const expected = publishedWebCharacters(f.store)
     .filter((entry) => entry.characterId !== CHARACTER)
     .map((entry) => entry.presentation.displayName);
   assert.deepEqual(names, expected, "the console's catalog order (no cast file published: the public names)");
   assert.ok(!JSON.stringify(roster).includes('persona'), 'no setting travels');
+});
+
+/** The sample cast cut to three characters (the fixture's own ids), so it publishes against the fixture's catalog. */
+function publishedRoster(t: test.TestContext, birthDates: Record<string, string | null>) {
+  const f = fixture(t, { cast: false, birthDates });
+  const raw = JSON.parse(JSON.stringify(sampleCastRaw())) as {
+    characters: { characterId: string; identity: { prototype: unknown } }[];
+  } & Record<string, unknown>;
+  const ids = [CHARACTER, 'chen-jimi', 'jojo'];
+  raw.characters = raw.characters
+    .slice(0, 3)
+    .map((c, at) => ({ ...c, characterId: ids[at]!, identity: { ...c.identity, prototype: null } }));
+  Object.assign(raw, { people: [], ratings: {}, directions: [], groups: [], stories: [], memes: [], pairNotes: [] });
+  const saved = saveDraft(f.store, 1_800_000_000_000, readDraft(f.store).revision, raw);
+  publishDraft(f.store, 1_800_000_000_000, saved.revision);
+  return f;
+}
+const cardOf = (index: number) => sampleCastRaw().characters[index]!.identity.names[0]!.text;
+
+test('roster: the birthday as MM-DD (a leap day too); nothing else of the published cast card travels', (t) => {
+  const f = publishedRoster(t, { 'chen-jimi': '2000-02-29', jojo: '2001-02-29' });
+  const roster = writerTeammates(f.store, CHARACTER).map(({ card }) => card);
+  const chen = roster.find((card) => card.name === cardOf(1))!;
+  const jojo = roster.find((card) => card.name === cardOf(2))!;
+  assert.equal(roster.length, 2);
+  assert.deepEqual(Object.keys(chen).sort(), ['aliases', 'birthday', 'name', 'oneLiner']);
+  assert.equal(chen.birthday, '02-29');
+  // a birth date that is no date: no birthday key, so the card is the card of main
+  assert.deepEqual(Object.keys(jojo).sort(), ['aliases', 'name', 'oneLiner']);
+  // the cast card holds catchphrases, a profile, a personality and speech samples; none of them reaches the roster
+  const json = JSON.stringify(roster);
+  for (const text of ['真的假的', '行吧行吧', '家住老城区', '嘴硬', '不用书面腔', '你先说，我听着呢', '2000', '2001'])
+    assert.ok(!json.includes(text), text);
+});
+
+test('roster: a template without a birth date has no birthday key, with or without a published card', (t) => {
+  for (const published of [false, true]) {
+    const f = published
+      ? publishedRoster(t, { 'chen-jimi': null })
+      : fixture(t, { cast: false, birthDates: { 'chen-jimi': null } });
+    const roster = writerTeammates(f.store, CHARACTER).map(({ card }) => card);
+    const chen = roster.find(
+      (card) =>
+        card.name ===
+        (published
+          ? cardOf(1)
+          : publishedWebCharacters(f.store).find((entry) => entry.characterId === 'chen-jimi')!.presentation
+              .displayName),
+    )!;
+    assert.ok(chen, `published: ${published}`);
+    assert.ok(!('birthday' in chen), `published: ${published}`);
+    assert.ok(
+      roster.some((card) => card !== chen && card.birthday === '05-17'),
+      'the others keep theirs',
+    );
+  }
 });
 
 // ---- columns in parallel, a 预演 is never starved, refusals ---------------------------------------------------------

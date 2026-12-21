@@ -33,6 +33,7 @@ import {
 } from './writer-profile.ts';
 import { memesBlock, writerMemesHash } from './writer-memes.ts';
 import { ownNamesValid } from './writer-own-names.ts';
+import { validRosterBirthday } from './writer-roster.ts';
 import { stripReplyScripts } from './reply-script.ts';
 import { isWebResetBy, webResetContextLine } from '../../../packages/contracts/web-chat-reset.ts';
 import { AIMS, MAX_RECENT_AIMS, splitWriterOutput } from './writer-plan.ts';
@@ -360,14 +361,15 @@ function context(request: TextGenerationRequest, forGuard: boolean) {
   };
 }
 
-/** The teammates' cards (name, aliases others may use, one-liner), compact. Empty when nobody else is published. */
+/** The teammates' cards (name, aliases others may use, one-liner, and when she has one a birthday), compact. Empty when nobody else is published. */
 const rosterBlock = (roster: TextGenerationRequest['roster']) =>
   roster?.length
     ? `\n\n队友名单（JSON，只有名片）：${JSON.stringify(
-        roster.map(({ name, aliases, oneLiner }) => ({
+        roster.map(({ name, aliases, oneLiner, birthday }) => ({
           name,
           ...(aliases.length ? { aliases } : {}),
           ...(oneLiner ? { oneLiner } : {}),
+          ...(birthday ? { birthday } : {}),
         })),
       )}`
     : '';
@@ -417,7 +419,8 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
             card.aliases.length <= 12 &&
             card.aliases.every((alias) => typeof alias === 'string' && alias.length <= 25) &&
             typeof card.oneLiner === 'string' &&
-            card.oneLiner.length <= 100,
+            card.oneLiner.length <= 100 &&
+            (card.birthday === undefined || validRosterBirthday(card.birthday)),
         )),
     'INVALID_TEXT_REQUEST',
   );

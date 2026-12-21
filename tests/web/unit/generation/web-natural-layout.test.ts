@@ -645,6 +645,61 @@ test('natural: the roster is never sent twice; a teammate the cast does not hold
   assert.ok(system.indexOf(block) < system.indexOf('你自己的名字和别人对你的叫法'));
 });
 
+/** Teammate cards that carry a birthday, as the roster freezes them. */
+const withBirthdays = (cards: NonNullable<TextGenerationRequest['roster']>) =>
+  cards.map((card, at) => ({
+    ...card,
+    birthday: `${String((at % 12) + 1).padStart(2, '0')}-${String((at % 27) + 1).padStart(2, '0')}`,
+  }));
+const rosterJson = (cards: unknown) => `\n\n队友名单（JSON，只有名片）：${JSON.stringify(cards)}`;
+
+test('natural: birthdays sit in the stable part with the roster, and L1 and L2 are the same bytes on every day', () => {
+  const cards = withBirthdays(natural(1).roster!);
+  const days = [
+    {},
+    { todayContext: BIRTHDAY },
+    { todayContext: { calendarEvents: [{ name: '七夕', tier: 'fun', offsetDays: 0 }] } },
+    { now: BASE.now + 10 * 86_400_000 },
+    { now: BASE.now + 200 * 86_400_000, todayContext: BIRTHDAY },
+  ];
+  for (const withCast of [false, true]) {
+    // with no cast the whole roster is printed; with one, only a teammate it does not hold (here a newcomer)
+    const newcomer = { name: '新来的', aliases: ['小新'], oneLiner: '刚加入的成员', birthday: '02-29' };
+    const roster = withCast ? [...cards, newcomer] : cards;
+    const printed = withCast ? [newcomer] : cards;
+    const base = draft(natural(1, { ...(withCast ? {} : { cast: undefined }), roster }));
+    assert.ok(base.system.includes(rosterJson(printed)), `cast: ${withCast}`);
+    if (!withCast)
+      assert.ok(base.system.indexOf(rosterJson(printed)) < base.system.indexOf('你自己的名字和别人对你的叫法'));
+    for (const day of days) {
+      const other = draft(natural(1, { ...(withCast ? {} : { cast: undefined }), roster, ...day }));
+      assert.equal(other.system, base.system, `cast: ${withCast} ${JSON.stringify(day)}`);
+    }
+    // the birthday is in the stable part only as month and day of the roster, never as a date with a year
+    assert.ok(!/\d{4}-\d{2}-\d{2}/.test(base.system));
+    assert.ok(!base.raw.includes('"birthday"'), 'the birthday is not in the user JSON');
+  }
+});
+
+test('natural: a teammate the cast view holds gets no birthday a second time; the view itself carries none', () => {
+  const request = natural(2);
+  const view = selectCastView(request.cast!.view, playersOf(request));
+  for (const other of view.others) assert.ok(!('birthday' in other), `the cast card of ${other.name} has none`);
+  const held = new Set(view.others.map((other) => other.name));
+  const cards = withBirthdays(request.roster!);
+  assert.ok(
+    cards.every((card) => held.has(card.name)),
+    'the seeded roster is the cast’s own teammates',
+  );
+  const newcomer = { name: '新来的', aliases: [], oneLiner: '刚加入', birthday: '12-25' };
+  const { system } = draft(natural(2, { roster: [...cards, newcomer] }));
+  const count = (needle: string) => system.split(needle).length - 1;
+  for (const card of cards) assert.equal(count(`"birthday":"${card.birthday}"`), 0, card.name);
+  const { aliases: _none, ...printed } = newcomer;
+  assert.ok(system.includes(rosterJson([printed])), 'only the newcomer is printed');
+  assert.equal(count('"birthday":"12-25"'), 1);
+});
+
 test('natural with 新+档案+梗: the memes go to the user JSON, the system message is the 新+档案 one', () => {
   const plain = draft(natural(3));
   const memes = draft(natural(3, { writerMemes: true, memeHits: MEME_HITS }));
