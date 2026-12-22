@@ -911,8 +911,8 @@ export class WebCharacterAdmin {
     return this.materials.list(id);
   }
   /**
-   * 语音模型 of one character in 角色工作台: 跟随站点, S3 Pro or Drama 3. The choice is the draft's: new clips are made with it and
-   * the voice the next publication carries is its. Same permission as the 素材 (the clips it makes stale are theirs).
+   * 语音模型 of one character in 角色工作台: 跟随站点, S3 Pro or Drama 3. New clips are made with it, and a publication of a
+   * character set to a model carries that model; recorded clips stay usable. Same permission as the 素材.
    */
   voiceModelSave(auth: Auth, id: string, input: unknown) {
     const actor = this.require(auth, 'materials', id);

@@ -116,10 +116,12 @@ A voice binding's stored model decides whether it follows the site model:
 | `s2-pro` | legacy | `s2-pro` |
 
 In 角色工作台 → 声音 each character has three buttons: 跟随站点, S3 Pro, Drama 3. The choice is kept per character in
-`web_voice_model_characters` (a row only while it is not 跟随站点). New clips are made with it, a clip made with another
-model needs a new one, and the voice the next publication carries is that model. Voice previews and samples use the model the
-workbench shows; `pnpm voice:samples` takes the site model unless `--model=` is given, and a cached sample is per model (its
-clip id and fingerprint include the model).
+`web_voice_model_characters` (a row only while it is not 跟随站点). New clips are made with it. A recorded clip is a fixed
+file: one made with another model stays usable, chosen and publishable (only a changed line or Fish voice needs a new one), and
+switching a model changes nothing already published. A publication that takes new clips (the chosen takes) binds the model its
+replies use: a character set to a model binds that model; a 跟随站点 one keeps the setting its takes share, else `s2.1-pro`.
+Voice previews and samples use the model the workbench shows; `pnpm voice:samples` takes the site model unless `--model=` is
+given, and a cached sample is per model (its clip id and fingerprint include the model).
 
 The welcome and footer clips are always rendered and kept as `s2.1-pro`, whatever the binding says.
 # Text providers (Part 21b)

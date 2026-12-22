@@ -28,6 +28,8 @@ import { installWebAdminSpeech } from '../../../apps/server/characters/web-admin
 import { installWebClipTakes } from '../../../apps/server/characters/web-clip-takes-schema.ts';
 import { installVoiceModelSetting } from '../../../apps/server/generation/web-voice-model-setting.ts';
 import { installProfileImport } from '../../../apps/server/characters/web-profile-schema.ts';
+import { welcomeClipFor } from '../../../apps/server/characters/web-welcome-choice.ts';
+import { chooseSiteVoiceModel } from '../fixtures/site-voice-model.ts';
 
 /** (synthetic only: a fake Fish transport and a fake text model, never a real call). */
 const ORIGIN = 'https://fixture.invalid';
@@ -759,21 +761,23 @@ test('30b path B: a slot that is not approved is refused with that slot named; a
   assert.ok(saved.saved.revision > first.saved.revision);
 });
 
-test('语音模型 of one character: follows the site until set; a set model makes the clips of another model need new ones, and 跟随站点 undoes it', async (t) => {
+test('语音模型 of one character: follows the site until set; a set model records the new takes and leaves the recorded ones usable, and 跟随站点 undoes it', async (t) => {
   const { f, id } = await ready(t);
   const choice = () => (f.chars.detail(f.auth, id).speech as { voiceModel: string }).voiceModel;
   assert.equal(choice(), 'site');
   const follows = await f.gen(id, 'line:line-a');
   assert.equal((await f.view(id)).voice?.model, 's3-pro', 'the site model, unset, is S3 Pro');
   assert.equal(follows.usable, true);
-  // Set to Drama 3: the take made for S3 Pro is no longer the character's voice, and the next clip is made with Drama 3.
+  // Set to Drama 3: the take recorded with S3 Pro is still a take of this voice; the next clip is made with Drama 3.
   assert.deepEqual({ ...f.chars.voiceModelSave(f.auth, id, { voiceModel: 'drama-3' }) }, { voiceModel: 'drama-3' });
   assert.equal(choice(), 'drama-3');
   const drama = await f.view(id);
   assert.equal(drama.voice?.model, 'drama-3');
-  assert.equal(drama.slots[0]!.takes[0]!.usable, false);
+  assert.equal(drama.slots[0]!.takes[0]!.usable, true);
+  assert.equal(drama.slots[0]!.selectedTakeId, follows.takeId);
   const made = await f.gen(id, 'line:line-a');
   assert.equal(made.usable, true);
+  assert.equal(made.selected, false, 'the chosen take stays chosen');
   assert.equal(
     f.raw.get<{ binding: string; resolved_model: string }>(
       'SELECT binding,resolved_model FROM web_clip_takes WHERE id=?',
@@ -809,4 +813,208 @@ test('语音模型 of one character: follows the site until set; a set model mak
     /CSRF|ADMIN/,
   );
   assert.equal(choice(), 'site');
+});
+
+// ---- recorded audio is a fixed file: a model only decides how a NEW take is recorded ----------------------------
+const KEYS = ['line:line-a', 'line:line-b', 'footer'];
+type Fixture = ReturnType<typeof fixture>;
+/** A different length for every paid call, so each clip's bytes name the take they came from. */
+const distinctTones = (f: Fixture) => {
+  let calls = 0;
+  f.behaviour.fish = () => syntheticTone(300 + 10 * calls++);
+};
+const shaOf = (f: Fixture, takeId: string) =>
+  f.raw.get<{ sha256: string }>('SELECT sha256 FROM web_clip_takes WHERE id=?', takeId)!.sha256;
+/** What players hear now, and the model the published voice gives live replies. */
+const heard = (f: Fixture, id: string) => ({
+  clips: [
+    ...f.lines().map((l) => welcomeClipFor(f.store, id, { lineId: l.id, text: l.text })?.sha256),
+    f.raw.get<{ sha256: string }>(
+      `SELECT a.sha256 FROM web_provider_footer_assets a
+      JOIN web_provider_voice_bindings v ON v.character_id=a.character_id AND v.voice_version=a.voice_version
+      WHERE a.character_id=?`,
+      id,
+    )?.sha256,
+  ],
+  binding: f.raw.get<{ model: string }>('SELECT model FROM web_provider_voice_bindings WHERE character_id=?', id)!
+    .model,
+});
+const bundleOf = async (f: Fixture, id: string) => ((await f.call(id, 'bundle')) as { materialId: string }).materialId;
+const staleOf = (f: Fixture, id: string, materialId: string) =>
+  f.chars.materialList(f.auth, id).find((m) => m.materialId === materialId)!.stale;
+const nextVersion = (f: Fixture, id: string) =>
+  f.draft(id, (p) => void ((p.template.persona += ' 再改一点'), (p.template.version = 2)));
+
+test('the site switches from Drama 3 to S3 Pro: recorded takes stay usable, chosen and approved, and publish', async (t) => {
+  const { f, id, first } = await ready(t);
+  distinctTones(f);
+  chooseSiteVoiceModel(f.raw, 'drama-3');
+  const made = [];
+  for (const key of KEYS) made.push(await f.gen(id, key));
+  await f.approveAll(id);
+  chooseSiteVoiceModel(f.raw, 's3-pro');
+  const v = await f.view(id);
+  assert.equal(v.voice?.model, 's3-pro', 'a new take would be recorded with S3 Pro');
+  assert.deepEqual(
+    v.slots.map((s) => [s.takes[0]!.usable, s.selectedTakeId, s.approved]),
+    made.map((take) => [true, take.takeId, true]),
+  );
+  assert.equal(v.ready, true);
+  await assert.rejects(
+    f.call(id, 'generate-all', { requestId: 'after-switch', acknowledgeMicros: 0 }),
+    /CLIP_NOTHING_TO_GENERATE/,
+    'nothing needs a paid re-record',
+  );
+  const extra = await f.gen(id, 'line:line-a');
+  assert.equal(extra.selected, false, 'a new take never takes the place of a chosen one for its model');
+  await f.call(id, 'select', { takeId: extra.takeId });
+  await f.call(id, 'select', { takeId: made[0]!.takeId });
+  await f.approveAll(id);
+  assert.equal((await f.publish(id, first.saved, await bundleOf(f, id))).version, 1);
+  assert.deepEqual(heard(f, id), { clips: made.map((take) => shaOf(f, take.takeId)), binding: 's2.1-pro' });
+});
+
+for (const recorded of ['the character set to Drama 3', 'the character following a Drama 3 site'] as const)
+  test(`a character set to S3 Pro keeps the takes recorded with ${recorded}, and publishes S3 Pro for its replies`, async (t) => {
+    const { f, id, first } = await ready(t);
+    if (recorded === 'the character set to Drama 3') f.chars.voiceModelSave(f.auth, id, { voiceModel: 'drama-3' });
+    else chooseSiteVoiceModel(f.raw, 'drama-3');
+    const made = [];
+    for (const key of KEYS) made.push(await f.gen(id, key));
+    f.chars.voiceModelSave(f.auth, id, { voiceModel: 's3-pro' });
+    const v = await f.view(id);
+    assert.deepEqual(
+      v.slots.map((s) => [s.takes[0]!.usable, s.selectedTakeId]),
+      made.map((take) => [true, take.takeId]),
+    );
+    await f.approveAll(id);
+    await f.publish(id, first.saved, await bundleOf(f, id));
+    assert.equal(heard(f, id).binding, 's3-pro', 'replies speak with the model the character is set to');
+  });
+
+test('an approved 素材版本 made under Drama 3 is not voice-stale after the switch: it publishes and restores', async (t) => {
+  const { f, id, first } = await ready(t);
+  distinctTones(f);
+  chooseSiteVoiceModel(f.raw, 'drama-3');
+  for (const key of KEYS) await f.gen(id, key);
+  await f.approveAll(id);
+  const materialId = await bundleOf(f, id);
+  chooseSiteVoiceModel(f.raw, 's3-pro');
+  assert.equal(staleOf(f, id, materialId), null);
+  f.chars.voiceModelSave(f.auth, id, { voiceModel: 's3-pro' });
+  assert.equal(staleOf(f, id, materialId), null);
+  f.chars.voiceModelSave(f.auth, id, { voiceModel: 'site' });
+  assert.equal(await bundleOf(f, id), materialId, 'the same takes reuse the version they already made');
+  await f.publish(id, first.saved, materialId);
+  const published = heard(f, id);
+  await f.publish(id, nextVersion(f, id).saved);
+  chooseSiteVoiceModel(f.raw, 'drama-3');
+  assert.equal(f.chars.restore(f.auth, id, { requestId: 'restore-drama', version: 1, liveVersion: 2 }).version, 3);
+  assert.deepEqual(heard(f, id), published);
+});
+
+test('a 素材版本 mixing Drama 3 and S3 Pro takes builds, approves, publishes and restores; a later switch changes nothing heard', async (t) => {
+  const { f, id, first } = await ready(t);
+  distinctTones(f);
+  chooseSiteVoiceModel(f.raw, 'drama-3');
+  const made = [await f.gen(id, KEYS[0]!)];
+  chooseSiteVoiceModel(f.raw, 's3-pro');
+  made.push(await f.gen(id, KEYS[1]!), await f.gen(id, KEYS[2]!));
+  assert.deepEqual(
+    f.raw
+      .all<{ resolved_model: string }>(
+        'SELECT resolved_model FROM web_clip_takes WHERE character_id=? ORDER BY created_at,rowid',
+        id,
+      )
+      .map((row) => row.resolved_model),
+    ['drama-3', 's3-pro', 's3-pro'],
+  );
+  await f.approveAll(id);
+  const materialId = await bundleOf(f, id);
+  assert.equal(staleOf(f, id, materialId), null);
+  await f.publish(id, first.saved, materialId);
+  const published = heard(f, id);
+  assert.deepEqual(published, { clips: made.map((take) => shaOf(f, take.takeId)), binding: 's2.1-pro' });
+  chooseSiteVoiceModel(f.raw, 'drama-3');
+  f.chars.voiceModelSave(f.auth, id, { voiceModel: 's3-pro' });
+  assert.deepEqual(heard(f, id), published, 'neither the switch nor the character setting changes a published clip');
+  await f.publish(id, nextVersion(f, id).saved);
+  assert.equal(f.chars.restore(f.auth, id, { requestId: 'restore-mixed', version: 1, liveVersion: 2 }).version, 3);
+  assert.deepEqual(heard(f, id), published);
+});
+
+test('another Fish voice or a changed line still makes a take and a 素材版本 stale', async (t) => {
+  const { f, id, first } = await ready(t);
+  for (const key of KEYS) await f.gen(id, key);
+  await f.approveAll(id);
+  const materialId = await bundleOf(f, id);
+  const edited = f.draft(id, (p) => void (p.presentation.welcomes = f.lines('换一句新的话')), first.saved.revision);
+  assert.deepEqual(
+    (await f.view(id)).slots.map((s) => s.takes[0]!.usable),
+    [true, false, true],
+  );
+  assert.equal(staleOf(f, id, materialId), 'text');
+  f.raw.run('UPDATE web_profile_codes SET voice_reference_id=? WHERE character_id=?', 'fish-b', id);
+  const v = await f.view(id);
+  assert.deepEqual(
+    v.slots.map((s) => [s.takes[0]!.usable, s.selectedTakeId]),
+    KEYS.map(() => [false, null]),
+  );
+  assert.equal(staleOf(f, id, materialId), 'voice');
+  await assert.rejects(f.call(id, 'select', { takeId: v.slots[0]!.takes[0]!.takeId }), /TAKE_NOT_USABLE/);
+  await assert.rejects(f.publish(id, edited.saved, materialId), /CHARACTER_MATERIALS_REQUIRED/);
+});
+
+test('a new 素材版本 prepared for another model still carries the recorded clips over', async (t) => {
+  const { f, id, first } = await ready(t);
+  const prepare = (requestId: string, model?: string) =>
+    f.chars.materialPrepare(f.auth, id, {
+      requestId,
+      draftRevision: first.saved.revision,
+      profileHash: first.saved.contentHash,
+      ...(model ? { model } : {}),
+    }).materialId;
+  const wav = syntheticTone().toString('base64');
+  const old = prepare('carry-old');
+  for (const lineId of ['line-a', 'line-b'])
+    await f.chars.materialUpload(f.auth, id, { materialId: old, kind: 'welcome', lineId, base64: wav });
+  await f.chars.materialUpload(f.auth, id, { materialId: old, kind: 'footer', base64: wav });
+  const next = prepare('carry-next', 'drama-3');
+  await f.chars.materialCarry(f.auth, id, next);
+  assert.deepEqual(
+    f.chars
+      .materialList(f.auth, id)
+      .find((m) => m.materialId === next)!
+      .slots.map((s) => s.state),
+    ['ready', 'ready', 'ready'],
+  );
+});
+
+test('the import of a 素材版本 never moves 选用 to a second copy of the same clip because its model differs', async (t) => {
+  const { f, id, first } = await ready(t);
+  chooseSiteVoiceModel(f.raw, 'drama-3');
+  const wav = syntheticTone().toString('base64');
+  for (const slotKey of KEYS) await f.call(id, 'upload', { slotKey, base64: wav });
+  const before = takeState(f);
+  const chosen = () => f.raw.all('SELECT slot_key,take_id FROM web_clip_choices ORDER BY slot_key');
+  const picked = chosen();
+  const materialId = f.chars.materialPrepare(f.auth, id, {
+    requestId: 'same-clips',
+    draftRevision: first.saved.revision,
+    profileHash: first.saved.contentHash,
+    model: 's3-pro',
+  }).materialId;
+  for (const lineId of ['line-a', 'line-b'])
+    await f.chars.materialUpload(f.auth, id, { materialId, kind: 'welcome', lineId, base64: wav });
+  await f.chars.materialUpload(f.auth, id, { materialId, kind: 'footer', base64: wav });
+  await f.chars.materialApprove(f.auth, id, {
+    materialId,
+    acknowledgeRights: true,
+    acknowledgeLines: ['line-a', 'line-b'],
+    acknowledgeFooterListening: true,
+    note: '合成',
+  });
+  new WebClipTakes(f.store as never, f.clock, f.materials);
+  assert.equal(takeState(f).takes, before.takes, 'the same audio is one take');
+  assert.deepEqual(chosen(), picked);
 });
