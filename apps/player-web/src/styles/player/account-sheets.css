@@ -124,8 +124,8 @@
   gap: 8px;
   padding: 10px 14px;
   border-radius: 18px;
-  background: #ffe4dc;
-  color: #8a2a0a;
+  background: var(--s-warn-bg);
+  color: var(--s-warn-fg);
   font-size: 14px;
   font-weight: 700;
 }
@@ -213,8 +213,8 @@ html:has(.signed-out-page) {
 .signed-out-expired {
   padding: 10px 14px;
   border-radius: 18px;
-  background: #ffe4dc;
-  color: #8a2a0a;
+  background: var(--s-warn-bg);
+  color: var(--s-warn-fg);
   font-size: 14px;
   font-weight: 700;
   text-align: center;

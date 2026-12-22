@@ -56,8 +56,8 @@
   max-width: 720px;
   margin: 0 auto;
   padding: max(24px, env(safe-area-inset-top)) 20px max(40px, env(safe-area-inset-bottom));
-  background: #f6f4ef;
-  color: #24302f;
+  background: var(--s-legal-bg, #f6f4ef);
+  color: var(--s-legal-fg, #24302f);
   font-family: inherit;
   font-size: 15px;
   line-height: 1.85;
@@ -80,18 +80,29 @@
 }
 .legal-doc .legal-meta {
   font-size: 13px;
-  color: #5a6762;
+  color: var(--s-legal-sub, #5a6762);
 }
 .legal-doc nav {
   margin-top: 32px;
   font-size: 13px;
 }
 .legal-doc nav a {
-  color: #294b40;
+  color: var(--s-legal-link, #294b40);
 }
 body.legal-page {
   margin: 0;
-  background: #f6f4ef;
+  background: var(--s-legal-bg, #f6f4ef);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --s-legal-bg: #0c0b10;
+    --s-legal-fg: #f5f3f7;
+    --s-legal-sub: #b8b3c4;
+    --s-legal-link: #8fe3a3;
+  }
+  .legal-doc a {
+    color: #9cc2ff;
+  }
 }
 /* Part 31b: the free-tier offer is a short badge beside the 注册 title (it was a sentence in a box that read like a field). */
 .acct-title-row {

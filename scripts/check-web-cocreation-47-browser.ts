@@ -113,6 +113,56 @@ try {
         await page.locator('.cc-sheet').waitFor();
         await wait(800);
       };
+      const measureDark = (selectors: string[]) =>
+        page.evaluate((list: string[]) => {
+          const ch = (css: string) => (css.match(/[\d.]+/g) ?? []).map(Number);
+          const lum = ([r, g, b]: number[]) => {
+            const [x, y, z] = [r!, g!, b!].map((v) => {
+              const c = v / 255;
+              return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * x! + 0.7152 * y! + 0.0722 * z!;
+          };
+          const blend = (top: number[], under: number[]) => {
+            const a = top[3] ?? 1;
+            return [
+              top[0]! * a + under[0]! * (1 - a),
+              top[1]! * a + under[1]! * (1 - a),
+              top[2]! * a + under[2]! * (1 - a),
+            ];
+          };
+          const behind = (el: Element) => {
+            const layers: number[][] = [];
+            for (let n: Element | null = el; n; n = n.parentElement) {
+              const c = ch(getComputedStyle(n).backgroundColor);
+              const a = c[3] ?? 1;
+              if (a > 0) layers.push([c[0]!, c[1]!, c[2]!, a]);
+              if (a >= 0.99) break;
+            }
+            return layers.reduceRight((under, layer) => blend(layer, under), [255, 255, 255]);
+          };
+          const effOpacity = (el: Element) => {
+            let op = 1;
+            for (let n: Element | null = el; n; n = n.parentElement) op *= Number(getComputedStyle(n).opacity || '1');
+            return op;
+          };
+          return list.map((selector) => {
+            const el = document.querySelector(selector);
+            if (!el) return { selector, missing: true, ratio: 0, bg: '', bgImage: '' };
+            const s = getComputedStyle(el);
+            const bg = behind(el);
+            const fgRaw = ch(s.color);
+            const fg = blend([fgRaw[0]!, fgRaw[1]!, fgRaw[2]!, (fgRaw[3] ?? 1) * effOpacity(el)], bg);
+            const [hi, lo] = [lum(bg), lum(fg)].sort((a, b) => b - a);
+            return {
+              selector,
+              missing: false,
+              ratio: Number(((hi! + 0.05) / (lo! + 0.05)).toFixed(2)),
+              bg: s.backgroundColor,
+              bgImage: s.backgroundImage,
+            };
+          });
+        }, selectors) as Promise<{ selector: string; missing: boolean; ratio: number; bg: string; bgImage: string }[]>;
       const sentence = async () =>
         (await page.locator('.cc-rel-sentence').innerText()).replace(/\s+/g, '').replace(/[▾✕]/g, '');
 
@@ -152,6 +202,25 @@ try {
         `${tag}: the 一天 title`,
       );
       await shot('1-deck');
+      if (scheme === 'dark') {
+        const deck = await measureDark([
+          '.cc-name-btn',
+          '.cc-progress',
+          '.cc-memo-open',
+          '.cc-sheet .cc-shuffle',
+          '.cc-send:disabled',
+        ]);
+        for (const m of deck.filter((x) => ['.cc-name-btn', '.cc-progress', '.cc-memo-open'].includes(x.selector))) {
+          check(!m.missing && m.ratio >= 4.5, `${tag}: ${m.selector} readable in dark (${m.ratio})`);
+        }
+        const shuf = deck.find((x) => x.selector === '.cc-sheet .cc-shuffle')!;
+        check(
+          !shuf.missing && shuf.bg !== 'rgba(255, 255, 255, 0.8)' && !shuf.bgImage.includes('%23141414'),
+          `${tag}: .cc-shuffle is night-styled (${shuf.bg})`,
+        );
+        const sendDis = deck.find((x) => x.selector === '.cc-send:disabled')!;
+        check(!sendDis.missing && sendDis.ratio >= 3.0, `${tag}: .cc-send:disabled >= 3:1 (${sendDis.ratio})`);
+      }
 
       // ---- the 一天 card ----
       await press('[data-card="day"] .cc-face');
@@ -168,6 +237,12 @@ try {
       const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       check(pageWidth <= 1, `${tag}: no sideways scroll on the 一天 card (${pageWidth})`);
       await shot('2-day-open');
+      if (scheme === 'dark') {
+        const dayUi = await measureDark(['[data-card="day"] .cc-skip', '[data-card="day"] .cc-meta']);
+        for (const m of dayUi.filter((x) => !x.missing)) {
+          check(m.ratio >= 4.5, `${tag}: ${m.selector} readable on pastel card in dark (${m.ratio})`);
+        }
+      }
       if (!handedBy) {
         handedBy = tag;
         await page.locator('[data-card="day"] textarea[data-part="whole"]').fill(DAY_TEXT.whole);
@@ -239,6 +314,27 @@ try {
       });
       check(fits, `${tag}: every control stays inside the card`);
       await shot('5-relation');
+      if (scheme === 'dark') {
+        const relUi = await measureDark(['.cc-rel-plus']);
+        check(
+          !relUi[0]!.missing && relUi[0]!.ratio >= 4.5,
+          `${tag}: .cc-rel-plus readable in dark (${relUi[0]!.ratio})`,
+        );
+        await press('.cc-memo-open');
+        await page.locator('.cc-memo-area').waitFor({ state: 'visible', timeout: 4000 });
+        await wait(250);
+        const memoUi = await measureDark(['.cc-memo-area', '.cc-memo-send:disabled']);
+        check(
+          !memoUi[0]!.missing && memoUi[0]!.bg !== 'rgb(255, 255, 255)',
+          `${tag}: .cc-memo-area is not day-white in dark (${memoUi[0]!.bg})`,
+        );
+        check(
+          !memoUi[1]!.missing && memoUi[1]!.ratio >= 3.0 && memoUi[1]!.bg !== 'rgb(255, 255, 255)',
+          `${tag}: .cc-memo-send:disabled readable & night-styled (${memoUi[1]!.ratio}, ${memoUi[1]!.bg})`,
+        );
+        await press('.cc-memo-open');
+        await wait(200);
+      }
 
       // pick the partner by tapping the name
       await press('.cc-rel-slot');

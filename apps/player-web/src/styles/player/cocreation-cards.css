@@ -34,10 +34,7 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background:
-    rgba(255, 255, 255, 0.8)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141414' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.3-5.7'/%3E%3Cpath d='M20 4v5h-5'/%3E%3C/svg%3E")
-    center / 18px no-repeat;
+  background: var(--s-cc-shuffle-bg) var(--s-cc-shuffle-icon) center / 18px no-repeat;
   font-size: 0;
 }
 .cc-sheet .cc-close {
@@ -117,7 +114,8 @@
 .cc-sheet .cc-area {
   border: 0;
   border-radius: 18px;
-  background: #fff;
+  background: var(--s-cc-area, #fff);
+  color: var(--s-cc-area-fg, #24302f);
 }
 .cc-sheet .cc-skip {
   border: 0;

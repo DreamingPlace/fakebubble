@@ -177,7 +177,7 @@
 }
 .cc-rel-plus {
   border: 1.5px dashed #b9afcb;
-  color: #6c6480;
+  color: var(--s-cc-plus, #6c6480);
   font-size: 20px;
 }
 .cc-rel-plus:hover,

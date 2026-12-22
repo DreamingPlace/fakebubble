@@ -22,6 +22,17 @@
   --s-muted: #f3efe9;
   --s-bad-fg: #a33a2a;
   --s-ok-fg: #294b40;
+  --s-ok-bg: #e4f1e9;
+  --s-bad-bg: #f6dcd6;
+  --s-warn-bg: #ffe4dc;
+  --s-warn-fg: #8a2a0a;
+  --s-state-fg: #35433e;
+  --s-danger-fg: #b23a26;
+  --s-memo-bg: #fff;
+  --s-memo-fg: #29423b;
+  --s-memo-line: #29423b;
+  --s-cc-shuffle-bg: rgba(255, 255, 255, 0.8);
+  --s-cc-shuffle-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141414' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.3-5.7'/%3E%3Cpath d='M20 4v5h-5'/%3E%3C/svg%3E");
   --s-dim: rgba(12, 11, 16, 0.42);
 }
 :root[data-theme="dark"],
@@ -47,6 +58,24 @@
   --s-muted: rgba(255, 255, 255, 0.05);
   --s-bad-fg: #ff9d8d;
   --s-ok-fg: #8fe3a3;
+  --s-ok-bg: rgba(127, 227, 163, 0.18);
+  --s-bad-bg: rgba(255, 110, 86, 0.2);
+  --s-warn-bg: rgba(255, 110, 86, 0.22);
+  --s-warn-fg: #ffd6cc;
+  --s-state-fg: var(--bb-sub);
+  --s-danger-fg: var(--s-bad-fg);
+  --s-mismatch-fg: var(--s-bad-fg);
+  --s-memo-bg: var(--s-card);
+  --s-memo-fg: var(--bb-ink);
+  --s-memo-line: var(--s-line);
+  --s-cc-chrome: var(--bb-ink);
+  --s-cc-meta: #43524c;
+  --s-cc-plus: #524b63;
+  --s-cc-area: var(--s-input);
+  --s-cc-area-fg: var(--bb-ink);
+  --s-disabled-op: 0.62;
+  --s-cc-shuffle-bg: rgba(255, 255, 255, 0.12);
+  --s-cc-shuffle-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5f3f7' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.3-5.7'/%3E%3Cpath d='M20 4v5h-5'/%3E%3C/svg%3E");
   --s-dim: rgba(0, 0, 0, 0.6);
 }
 /* A custom chat colour that is light (or dark) keeps its bubbles readable whichever theme the page is in. */

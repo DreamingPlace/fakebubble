@@ -367,6 +367,27 @@ try {
       pixels.mean > 60 && pixels.colours > 8,
       `not a black screen while the sheet is up (mean ${Math.round(pixels.mean)}, ${pixels.colours} colours)`,
     );
+    const vsCloseDarkRatio = await page.evaluate(() => {
+      const prev = document.documentElement.dataset.theme;
+      document.documentElement.dataset.theme = 'dark';
+      const ch = (css: string) => (css.match(/[\d.]+/g) ?? []).map(Number);
+      const lum = ([r, g, b]: number[]) => {
+        const [x, y, z] = [r!, g!, b!].map((v) => {
+          const c = v / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * x! + 0.7152 * y! + 0.0722 * z!;
+      };
+      const sheet = document.querySelector('.vs-sheet')!;
+      const close = document.querySelector('.vs-close')!;
+      const [hi, lo] = [lum(ch(getComputedStyle(sheet).backgroundColor)), lum(ch(getComputedStyle(close).color))].sort(
+        (a, b) => b - a,
+      );
+      if (prev === undefined) delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = prev;
+      return Number(((hi! + 0.05) / (lo! + 0.05)).toFixed(2));
+    });
+    check(vsCloseDarkRatio >= 4.5, `dark verification sheet .vs-close >= 4.5:1 (got ${vsCloseDarkRatio})`);
     await shot(page, 'sheet-failed-phone');
     const principalsAfter = (f.store.get('SELECT count(*) n FROM web_principals') as { n: number }).n;
     check(principalsAfter === principalsBefore, 'no guest was created without a passed challenge');
