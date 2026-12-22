@@ -8,7 +8,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  * from (`base`), and the merge needs that revision's document back.
  *
  * NO numbered migration (expected-migrations is untouched: 56 + 56, last step 131). The table and its two triggers are a digest-checked
- * RUNTIME CAST_HISTORY_SCHEMA, like Parts 39, 59 and 65: installed at business-object start and, on a database where that has not run yet, by the first
+ * RUNTIME CAST_HISTORY_SCHEMA, like the other runtime steps: installed at business-object start and, on a database where that has not run yet, by the first
  * draft write (save, import, restore) before it writes. Reads never install: before the step has run the history is simply empty
  * (readers check the table exists). The step's MARKER is `web_cast_history_schema` (one row: version 1 and the sha256 of the statements
  * below). STOP code: WEB_CAST_HISTORY_SCHEMA_MISMATCH - one of this step's own names exists without the marker, the marker holds another

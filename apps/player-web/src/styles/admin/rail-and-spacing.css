@@ -1,12 +1,12 @@
 /* ======================================================================================================================
-   Part 24b-7f: the role rail, the top spacing of 发布 / 版本历史 / 预演, and the type size of 测试对话 (docs/ADMIN_LAYOUT.md §7-§9). Layout
+   The role rail, the top spacing of 发布 / 版本历史 / 预演, and the type size of 测试对话 (docs/ADMIN_LAYOUT.md §7-§9). Layout
    only; every rule is scoped to the admin shell and sits last in the admin CSS, with the weight of an id (:is(.admin-shell, #ad-layout)).
    ====================================================================================================================== */
 .account-admin-page.admin-shell {
   --ad-fs-body: 13px; /* body text: the rows of a list and the lines of a conversation are one size */
   --ad-rail-pitch: 42px; /* one avatar row (a 36 px avatar, 3 px above and below): the heading is one pitch too, so a scrolled rail ends on a whole row */
 }
-/* ---- the rail (Part 24b-7f round 3): 64 px at rest, 212 px expanded over the page; a heading is ONE row (chevron, label, count), the three
+/* ---- the rail: 64 px at rest, 212 px expanded over the page; a heading is ONE row (chevron, label, count), the three
    icon tools are ONE row when expanded; 15 avatars without scrolling at 1440×900 ---- */
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) #admin-characters .wb-roster {
   gap: var(--ad-sp-2);
@@ -281,8 +281,8 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-/* ---- buttons size to their label (round 3): a label is one line and is never cut or squeezed; the whole-card hit areas (named in
-   docs/ADMIN_LAYOUT.md §1) and the 声音 tab (Part 30) keep their own geometry ---- */
+/* ---- buttons size to their label: a label is one line and is never cut or squeezed; the whole-card hit areas (named in
+   docs/ADMIN_LAYOUT.md §1) and the 声音 tab keep their own geometry ---- */
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout)
 :is(button, a.admin-primary, a.admin-secondary):not(
   .vc-materials *,

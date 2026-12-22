@@ -1,4 +1,4 @@
-/* ---- Part 24b-8: 导入文件 as a three-way merge (the inline panel of 24b-7 / 24j) and 草稿记录 on 关系与故事 (admin shell only) ---- */
+/* ---- 导入文件 as a three-way merge (the inline panel) and 草稿记录 on 关系与故事 (admin shell only) ---- */
 /* the panel's row takes no room (and no grid gap) while the panel is closed */
 .account-admin-page.admin-shell .ci-panel {
   box-sizing: border-box;

@@ -1,4 +1,4 @@
-/* ---- Part 59: kept edits, the connection line ---- */
+/* ---- kept edits, the connection line ---- */
 /* 「恢复未保存的修改」: the same amber bar as the conflict bar; it is part of the page's flow only where the editor puts it. */
 .wb-restore {
   display: flex;
@@ -39,7 +39,7 @@
   margin: 0;
 }
 
-/* ---- Part 59: 显示未上线 (角色工作台 rail, 共创收件箱, 关系与故事) ---- */
+/* ---- 显示未上线 (角色工作台 rail, 共创收件箱, 关系与故事) ---- */
 .admin-pick-toggle {
   display: block;
   width: 100%;
@@ -70,7 +70,7 @@
   display: inline;
 }
 
-/* ---- Part 59: the one 「版本」 control of 关系与故事 (a popover over the page, never a bar above it) ---- */
+/* ---- the one 「版本」 control of 关系与故事 (a popover over the page, never a bar above it) ---- */
 .account-admin-page.admin-shell .cs-versions-wrap {
   position: relative;
   display: inline-flex;

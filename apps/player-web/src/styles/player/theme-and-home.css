@@ -1,6 +1,6 @@
 /* ======================================================================================================================
    Part 25b: player UI round 2 (design/burbur-v2 Main, Chat, MyInfo, Shared, Motion). Player selectors only; every rule here sits
-   after Part 25a and repaints it: theme tokens and night mode, the phone's stack of cards, the welcome pill, the chat's header,
+   after the skin (home-skin.css) and repaints it: theme tokens and night mode, the phone's stack of cards, the welcome pill, the chat's header,
    avatars, background and guest line, 我的信息 in soft colours, the slide-up of the account sheets, the shared card page.
    Night mode hangs on one attribute, html[data-theme="dark"], set by the page from the system setting or the player's pick.
    ====================================================================================================================== */
@@ -238,7 +238,7 @@ html.theme-fade *::after {
   height: 100%;
   color: rgba(20, 20, 20, 0.24);
 }
-/* Part 49: the playing voice is shown by the played part of these bars (.pk-played, below); the grey ones stay as they are. */
+/* The playing voice is shown by the played part of these bars (.pk-played, below); the grey ones stay as they are. */
 .face-dur {
   font-family: var(--bb-mono);
   font-size: 11px;

@@ -12,7 +12,7 @@ import {
   staleScriptAllowEntries,
 } from '../../../../scripts/check-dead-exports.ts';
 
-// Part 22x: the repeatable dead-code check. A non-test module export that nothing outside tests calls fails the build.
+// The repeatable dead-code check: a non-test module export that nothing outside tests calls fails the build.
 test('no non-test module exports a value that nothing outside tests calls', () => {
   const dead = findDeadExports(loadAllowList());
   assert.deepEqual(
@@ -37,7 +37,7 @@ test('the check does find an export with no caller: without the allow-list the W
   );
 });
 
-// Part 67: the check covers types, scripts and (report only) CSS classes, and every allow-list entry names its Part.
+// Types and scripts are checked too, CSS classes are only reported, and every allow-list entry needs a reason and a part.
 test('67 exported types count: a type the check sees as unused is reported with kind "type"', () => {
   const { dead } = sample("import { used } from '../../../../values.ts'; console.log(used);", {
     'values.ts': 'export type Unused = string;\nexport const used = 1;',

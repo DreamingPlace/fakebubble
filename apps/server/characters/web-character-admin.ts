@@ -144,7 +144,7 @@ function avatarRef(value: unknown) {
   ensure(isAvatarId(value.id), 'INVALID_ADMIN_REQUEST');
   return { id: value.id };
 }
-/** Parts 24j/24k-2: the template's colours: 1-5 entries (one 主 and up to 4 点缀) of {hex, name (<=24), role}; at most one 'main'. */
+/** The template's colours: 1-5 entries (one 主 and up to 4 点缀) of {hex, name (<=24), role}; at most one 'main'. */
 function palette(value: unknown): NonNullable<WebCharacterProfile['presentation']['palette']> {
   ensure(Array.isArray(value) && value.length > 0 && value.length <= 5, 'INVALID_ADMIN_REQUEST');
   const out = value.map((entry) => {

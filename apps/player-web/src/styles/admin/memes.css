@@ -1,4 +1,4 @@
-/* Part 37c-1: 网络梗 (the dictionary's switches) and the character's 梗 档位 in 说话档案. Console block: motion under --ad-motion. */
+/* 网络梗 (the dictionary's switches) and the character's 梗 档位 in 说话档案. Console block: motion under --ad-motion. */
 .account-admin-page.admin-shell #admin-memes {
   display: grid;
   gap: 12px;
@@ -150,7 +150,7 @@
   animation: adPop calc(220ms * var(--ad-motion)) var(--ad-ease) both;
 }
 
-/* Part 37c-1b: the editable library (add / edit / delete / 已删除), the upload preview and the 待审 queue. Every transition runs under
+/* The editable library (add / edit / delete / 已删除), the upload preview and the 待审 queue. Every transition runs under
    --ad-motion (0 under prefers-reduced-motion); one control height (36 px) and one gap rhythm (8 / 12 / 16) throughout. */
 .account-admin-page.admin-shell #admin-memes .mm-panel {
   display: grid;

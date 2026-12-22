@@ -1,4 +1,4 @@
-/* ---- Part 39b: the relationship screen. One self-contained block: every control states its own reset (no `all: unset`), the text
+/* ---- the relationship screen. One self-contained block: every control states its own reset (no `all: unset`), the text
    direction is fixed, every flex child may shrink (min-width: 0), and the card, the stars and the buttons are sized from the card, not
    from the viewport, so the screen looks the same at 390, 768, 1280 and 1440. ---- */
 .cc-rel-dice,

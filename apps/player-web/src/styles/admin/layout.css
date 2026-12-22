@@ -1,6 +1,6 @@
 /* ======================================================================================================================
-   Part 24b-7c: ONE layout system for the administrator console (docs/ADMIN_LAYOUT.md). Layout and styling only; scoped to the admin
-   shell; nothing here selects inside the 声音 tab (.vc-materials, Part 30): every generic rule says :not(.vc-materials *).
+   ONE layout system for the administrator console (docs/ADMIN_LAYOUT.md). Layout and styling only; scoped to the admin
+   shell; nothing here selects inside the 声音 tab (.vc-materials): every generic rule says :not(.vc-materials *).
    Rules below carry the specificity of an id (:is(.admin-shell, #ad-layout) takes the id's weight) so that this one system, written last,
    wins over the page-by-page rules above it. Tokens: two button heights, one spacing scale, four field widths. Everything below reads them.
    ====================================================================================================================== */
