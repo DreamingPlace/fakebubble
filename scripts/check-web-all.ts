@@ -72,7 +72,7 @@ const TIMING_BUDGET: Record<string, string> = {
 };
 
 /** Checks that may open a headed window (when a display exists): never two of them at once. */
-const HEADED_LANE = new Set(['first-screen-48', 'verify-50']);
+const HEADED_LANE = new Set(['first-screen-48']);
 
 /**
  * Seconds of the longest checks (60 s or more) in a serial run on a 4-core Linux machine, for --jobs N's order when the last results.json does not have a check (no file yet,

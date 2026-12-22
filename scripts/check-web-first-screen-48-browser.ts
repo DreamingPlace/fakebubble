@@ -23,7 +23,11 @@ import { PROFILES, TIMING_SCRIPT, realClock, throttle, turnstileRoutes } from '.
  *   5. the real Turnstile passes in the background (a HEADED Chromium when a display exists: run it under xvfb-run -a; headless otherwise):
  *      the session is ready with no sheet, a tap opens the chat at once and a message sends; no write before the session;
  *   6. the player's stylesheet has no console styles and the console mode loads them; no font is requested and the console has no font
- *      (OTS) error; nothing the page logs is an error.
+ *      (OTS) error; nothing the page logs is an error;
+ *   7. verification starts at page load (phone, no network throttle; the catalog answered at once, then held back 1.5 s): the bootstrap
+ *      request leaves before the held catalog answer arrives; the session becomes ready with no user action (no sheet, one refusal and
+ *      one pass, no /account read to learn the key, no write); the first tap opens the chat with no sheet and a message sends, after the
+ *      session; the document carries the preload / preconnect hint for Cloudflare's script and the page asks for the script at once.
  *
  * usage: node scripts/check-web-first-screen-48-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
  */
@@ -593,6 +597,100 @@ try {
     );
     check(!requested.some((u) => u.includes('/catalog') && false), 'noted');
     metrics.css = { playerBytes: Buffer.byteLength(playerCss), adminBytes: Buffer.byteLength(adminCss) };
+    await ctx.close();
+  }
+
+  // ---- 7. verification starts at page load ----
+  // two visits: the catalog answered at once (the key arrives with it), and held back 1.5 s (the session must not wait for it)
+  for (const catalogHeldMs of [0, 1500]) {
+    const ctx = await newPhone();
+    const stats = await turnstileRoutes(ctx, f.origin);
+    // registered after the Turnstile routes, so it runs first and hands on after the delay (the catalog's answer is late on purpose)
+    await ctx.route(`${f.origin}/api/web/provider/catalog`, async (route: Any) => {
+      if (catalogHeldMs) await wait(catalogHeldMs);
+      await route.fallback();
+    });
+    const page = await ctx.newPage();
+    const t0 = Date.now();
+    const at: Record<string, number> = {};
+    const order: string[] = [];
+    const mark = (name: string) => {
+      at[name] ??= Date.now() - t0;
+    };
+    page.on('request', (r: Any) => {
+      const url = r.url() as string;
+      if (url.endsWith('/provider/catalog')) mark('catalogRequest');
+      if (url.endsWith('/provider/bootstrap')) {
+        mark('bootstrapRequest');
+        order.push('bootstrap');
+      }
+      if (url.endsWith('/provider/account')) order.push('account');
+      if (url.includes('challenges.cloudflare.com/turnstile/v0/api.js')) mark('turnstileScript');
+    });
+    page.on('response', (r: Any) => {
+      if ((r.url() as string).endsWith('/provider/catalog')) mark('catalogAnswer');
+    });
+    const response = await page.goto(`${f.origin}/`, { waitUntil: 'commit' });
+    const link = (await response.headerValue('link')) ?? '';
+    check(
+      /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js\?render=explicit>; rel=preload; as=script/.test(link) &&
+        /<https:\/\/challenges\.cloudflare\.com>; rel=preconnect/.test(link),
+      `the document hints Cloudflare's script and connection (Link: ${link})`,
+    );
+    await page.waitForSelector('.card-slot[data-ready="true"]', { timeout: 60_000 });
+    at.ready = Date.now() - t0;
+    // the bootstrap left before the catalog answer arrived
+    check(
+      at.bootstrapRequest !== undefined && at.catalogAnswer !== undefined,
+      'both the bootstrap and the catalog were requested',
+    );
+    if (catalogHeldMs)
+      check(
+        at.bootstrapRequest! < at.catalogAnswer!,
+        `the bootstrap request left before the catalog answer arrived (bootstrap ${at.bootstrapRequest} ms, catalog answer ${at.catalogAnswer} ms)`,
+      );
+    check(
+      at.bootstrapRequest! < 1000,
+      `the bootstrap starts at page load, not after the catalog (${at.bootstrapRequest} ms)`,
+    );
+    check(
+      at.turnstileScript !== undefined && at.turnstileScript < 500,
+      `Cloudflare's script is requested at once (${at.turnstileScript} ms)`,
+    );
+    // ready with no user action
+    check(
+      stats.refused === 1 && stats.withToken === 1,
+      `one refusal without a token, one pass with the widget's token (${stats.refused}, ${stats.withToken})`,
+    );
+    check(
+      !(await page.locator('.vs-root[data-open="true"]').count()),
+      'the session became ready with the Turnstile test key and no user action: the sheet never opened',
+    );
+    const firstAccount = order.indexOf('account');
+    const secondBootstrap = order.lastIndexOf('bootstrap');
+    if (!catalogHeldMs)
+      check(
+        firstAccount === -1 || firstAccount > secondBootstrap,
+        `the site key came with the catalog: no /account read before the token-carrying bootstrap (${order.join(' > ')})`,
+      );
+    check(stats.writes.length === 0, 'no write of any kind before the player acts');
+    // the first tap
+    await tapCard(page);
+    await page.locator('.page-shell[data-phase="chat"]').waitFor({ timeout: 8000 });
+    check(
+      !(await page.locator('.vs-root[data-open="true"]').count()),
+      'the first tap on a card opens the chat with no verification sheet',
+    );
+    await page.locator('.card-slot.is-chat textarea').fill('一开页面就验证');
+    await page.locator('.card-slot.is-chat .send-button').click();
+    await page.locator('.card-slot.is-chat .text-bubble', { hasText: '一开页面就验证' }).waitFor({ timeout: 20_000 });
+    check(
+      // a message is sent as a BUBBLE (POST .../bubbles).
+      stats.writes.some((w) => /operations|bubbles/.test(w.call) && w.sessionsBefore >= 1),
+      'the message was sent, after the session',
+    );
+    await shot(page, `chat-catalog-held-${catalogHeldMs}-phone`);
+    console.log(JSON.stringify({ catalogHeldMs, ...at }));
     await ctx.close();
   }
   check(consoleErrors.length === 0, `no console errors: ${consoleErrors.join(' | ')}`);
