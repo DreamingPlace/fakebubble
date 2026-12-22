@@ -53,6 +53,8 @@ once. Proposed Worker vars (global tickets stay 128 = text + audio + waiting):
 | `AUDIO_FALLBACK_WAIT_MS` | 8000 | 8000 | with 4 slots a burst of 50 cannot all be voiced: the rest become text, as designed. Raising it only delays them. |
 | `TEXT_CALL_TIMEOUT_MS` / `SPEECH_CALL_TIMEOUT_MS` | – | 35000 / 50000 | see above |
 
+Production now runs 30 / 13 / 89 (owner's read-only check, 2026-12-22), not the 4 voice slots proposed above. Current values: [Deployment](../DEPLOYMENT.md#生产并发变量).
+
 Cloudflare bounds: per-invocation 6 connections (designed around: one stage per invocation); the single business Durable Object is single-threaded,
 a reply costs ~20 short SQLite transactions, which is far below its throughput at these rates.
 

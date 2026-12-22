@@ -7,7 +7,7 @@ import {
   parseWebEmbedConfig,
   webEmbedConfigFromEnv,
 } from '../../../../config/web-embeddings.ts';
-import { WEB_CONCURRENCY_DEPLOYMENT_DEFAULT, webConcurrencyFromEnv } from '../../../../config/web-concurrency.ts';
+import { webConcurrencyFromEnv } from '../../../../config/web-concurrency.ts';
 
 test('embedding concurrency is its own limit (default 2) and the query timeout defaults to 3 seconds', () => {
   assert.deepEqual({ ...WEB_EMBED_DEFAULT }, { maxEmbedRunning: 2, queryTimeoutMs: 3000 });
@@ -50,7 +50,15 @@ test('the deployment examples keep embeddings off by default and name the AI bin
   );
   assert.deepEqual(
     webConcurrencyFromEnv(business.vars),
-    WEB_CONCURRENCY_DEPLOYMENT_DEFAULT,
+    {
+      maxTextRunning: 30,
+      maxAudioRunning: 13,
+      maxWaitingOperations: 89,
+      maxGlobalReservedOperations: 132,
+      audioFallbackWaitMs: 8_000,
+      textCallTimeoutMs: 35_000,
+      speechCallTimeoutMs: 50_000,
+    },
     'text/audio limits untouched',
   );
 });
