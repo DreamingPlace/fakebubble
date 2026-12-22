@@ -7,7 +7,7 @@ import {
   type CocreationThemeId,
 } from '../../../packages/contracts/cocreation-wordings.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
-import { WebPaidCall, type PaidRow, type PaidVerdict } from '../budget/web-paid-call.ts';
+import { WebPaidCall, type PaidCallSpec, type PaidRow, type PaidVerdict } from '../budget/web-paid-call.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
 import { contentHash } from '../characters/admin-content-hash.ts';
 import type { ClipDirectionBudget, ClipDirectionModel } from '../characters/web-clip-direction.ts';
@@ -90,6 +90,22 @@ export function parseWordings(text: string): WordingDrafts | null {
   }
 }
 
+/** The ledger's paid-call spec: 系统状态's list of unknown calls reads the same. */
+export const COCREATION_WORDING_CALLS: PaidCallSpec<'deepseek'> = {
+  table: 'web_cocreation_wording_calls',
+  provider: 'deepseek',
+  codes: {
+    unknown: 'COCREATION_WORDINGS_UNKNOWN',
+    invalid: 'COCREATION_WORDINGS_INVALID',
+    billUnconfirmed: 'COCREATION_WORDINGS_BILL_UNCONFIRMED',
+    providerFailed: 'COCREATION_WORDINGS_PROVIDER_FAILED',
+    restarted: 'COCREATION_WORDINGS_RESTARTED',
+    inProgress: 'COCREATION_WORDINGS_BUSY',
+    busy: 'COCREATION_WORDINGS_BUSY',
+  },
+  logEvent: 'cocreation_wordings_unknown',
+  optional: true,
+};
 export class WebCocreationWordingGen {
   private readonly store: BusinessStore;
   private readonly clock: Clock;
@@ -106,21 +122,7 @@ export class WebCocreationWordingGen {
     this.store = store;
     this.clock = clock;
     this.model = model;
-    this.paid = new WebPaidCall(store, clock, budget, {
-      table: 'web_cocreation_wording_calls',
-      provider: 'deepseek',
-      codes: {
-        unknown: 'COCREATION_WORDINGS_UNKNOWN',
-        invalid: 'COCREATION_WORDINGS_INVALID',
-        billUnconfirmed: 'COCREATION_WORDINGS_BILL_UNCONFIRMED',
-        providerFailed: 'COCREATION_WORDINGS_PROVIDER_FAILED',
-        restarted: 'COCREATION_WORDINGS_RESTARTED',
-        inProgress: 'COCREATION_WORDINGS_BUSY',
-        busy: 'COCREATION_WORDINGS_BUSY',
-      },
-      logEvent: 'cocreation_wordings_unknown',
-      optional: true,
-    });
+    this.paid = new WebPaidCall(store, clock, budget, COCREATION_WORDING_CALLS);
     this.nextId = nextId;
   }
   private now() {

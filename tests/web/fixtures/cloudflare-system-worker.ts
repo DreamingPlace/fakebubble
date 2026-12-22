@@ -50,6 +50,8 @@ export class WebSystemFixture extends WebCrossPathFixture {
       retention: () => this.healthSource.health(),
       renewPrices: () => renewProviderPrices(this.store, this.clock.now()),
       topUp: (requestId, provider, micros) => budget.topUp(requestId, provider, micros),
+      // 已按账单核对 of a console call settles the shared reservation at the same amount, as business.ts does.
+      settleShared: (id, fingerprint, micros, receipt) => budget.settle(id, fingerprint, micros, receipt),
     };
   }
   async fetch(request: Request) {

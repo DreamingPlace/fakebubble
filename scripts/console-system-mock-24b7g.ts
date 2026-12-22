@@ -176,6 +176,9 @@ export async function mockSystemRows(page: any) {
           'WEB_PROVIDER_TIMEOUT_AFTER_SEND',
         ],
         ['rehearsal', 'R4M9-7KZE', 'deepseek', 'deepseek-v4-pro', 'judge', 310_000, 3_600_000, 'CONSOLE_LEASE_EXPIRED'],
+        ['clip', 'C2X5-8RTB', 'deepseek', 'deepseek-v4-pro', 'text', 1_400, 7_200_000, 'DEEPSEEK_UNAVAILABLE'],
+        // A co-creation call comes without its model.
+        ['tidy', 'T9E3-4KJW', 'deepseek', '', 'text', 52_000, 900_000, 'COCREATION_TIDY_PROVIDER_FAILED'],
       ] as const
     ).map(([source, code, provider, model, stage, heldMicros, ageMs, errorCode]) => ({
       code,

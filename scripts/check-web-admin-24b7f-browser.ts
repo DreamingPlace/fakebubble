@@ -532,12 +532,16 @@ try {
       Object.fromEntries(
         [...document.querySelectorAll('.sys-unknown-calls tbody tr[data-code]')].map((row) => [
           row.getAttribute('data-code'),
-          (row.children[3]?.textContent ?? '').trim(),
+          `${(row.children[2]?.textContent ?? '').trim()} | ${(row.children[3]?.textContent ?? '').trim()}`,
         ]),
       ),
     );
+    // A co-creation call shows no model.
     check(
-      stages['R4M9-7KZE'] === '多轮预演 · 评判' && stages['U7K2-9QXM'] === '文字审核',
+      stages['R4M9-7KZE'] === 'deepseek-v4-pro | 多轮预演 · 评判' &&
+        stages['U7K2-9QXM'] === 'deepseek-v4-pro | 文字审核' &&
+        stages['C2X5-8RTB'] === 'deepseek-v4-pro | 改写这句 · 文字' &&
+        stages['T9E3-4KJW'] === '— | 共创整理 · 文字',
       `${at} 系统状态 未确认的调用 阶段: ${JSON.stringify(stages)}`,
     );
     if (shots) await page.screenshot({ path: `${shots}/${size}-system.png`, fullPage: true });

@@ -1,6 +1,7 @@
 import { isByokProvider } from '../../../packages/contracts/text-route.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import type { TicketLedger } from '../budget/web-external-tickets.ts';
+import { asUnknownLedger, type TicketLedger } from '../budget/web-external-tickets.ts';
+import type { UnknownLedger } from '../budget/web-unknown-bill.ts';
 import { previewDraftColumn, previewDraftModel } from './web-preview-draft-model.ts';
 
 /**
@@ -67,6 +68,8 @@ export const REHEARSAL_LEDGER: TicketLedger<RehearsalRow> = {
   provider: (row) => row.provider,
   stage: (row) => (row.phase === 'draft' ? 'draft' : row.phase === 'review' ? 'review' : 'judge'),
 };
-/** The three, in the order the owner's list shows them after the live calls. */
-export const consoleLedgers = (store: Pick<BusinessStore, 'get'>): TicketLedger<Record<string, unknown>>[] =>
-  [previewLedger(store), COMPARE_LEDGER, REHEARSAL_LEDGER] as unknown as TicketLedger<Record<string, unknown>>[];
+/** The three, as the owner's list reads and settles them, in the order it shows them after the live calls. */
+export const consoleLedgers = (store: Pick<BusinessStore, 'get'>): UnknownLedger<Record<string, unknown>>[] =>
+  ([previewLedger(store), COMPARE_LEDGER, REHEARSAL_LEDGER] as unknown as TicketLedger<Record<string, unknown>>[]).map(
+    asUnknownLedger,
+  );

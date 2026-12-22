@@ -30,7 +30,13 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
   ) {
     super(ctx, {
       ...env,
-      FIXTURE: { publicFreeTier: true, chatReview: true, playerModelChoice: ['deepseek', 'gemini', 'xai'] },
+      FIXTURE: {
+        publicFreeTier: true,
+        chatReview: true,
+        playerModelChoice: ['deepseek', 'gemini', 'xai'],
+        // Which console services the generation Worker serves, when one is bound.
+        ...(env.FIXTURE?.preview ? { preview: env.FIXTURE.preview } : {}),
+      },
       MEDIA: {
         ...(env.MEDIA.delete ? { delete: (key: string) => env.MEDIA.delete!(key) } : {}),
         get: (key) => env.MEDIA.get(key),

@@ -225,6 +225,8 @@ Times are UTC. Nothing here publishes; the 草稿 and its history are the review
 |---|---|
 | 系统状态 → 未确认的调用, the 阶段 cell | a call made in the console names where it was made before its stage: **单次预演 · 文字初稿**, **审核对比 · 文字审核**, **多轮预演 · 评判** (stage **评判** is the 多轮预演 judge). A player's reply shows the stage alone (文字初稿 · 文字审核 · 语音). No new column: the same short code, 核对, 账单金额 and 已按账单核对 as a player's call; 错误码 is the cause noted when the call went unknown (`CONSOLE_LEASE_EXPIRED` when its lease ran out mid-call), else NOT_RECORDED |
 | a console call on the owner's own key (Claude / GPT) | not listed: it holds no budget and has no bill to check |
+| the 阶段 cell, a call of the paid-call executors | **配音 / 试听 · 语音** (欢迎词 / 结尾 生成, 单次预演 试听, 多轮预演 配音), **改写这句 · 文字** (按反馈重录), **共创整理 · 文字** (共创收件箱 整理), **题目生成 · 文字** (共创收件箱 → 题目, 生成 / 全部生成). 错误码 is the cause the call itself kept when it went unknown. The same 核对 and 已按账单核对; no running slot is involved |
+| a co-creation call (共创整理, 题目生成) | the 模型 cell shows **—**: the row carries only where, provider, stage, time, the held amount and the code; never a player, a submission or what was written |
 
 ## 自然度新版 (实验)
 | Where | Words |
