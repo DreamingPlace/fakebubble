@@ -23,7 +23,7 @@ import {
   ticketFreed,
   type Ticket,
 } from '../budget/web-external-tickets.ts';
-import { causeCode } from '../budget/web-paid-call.ts';
+import { causeCode, recoverEach, UnsettledBills, type RecoveryTally } from '../budget/web-recovery-pass.ts';
 import { COMPARE_LEDGER, CONSOLE_LEASE_EXPIRED } from './web-console-ledgers.ts';
 import { DEFAULT_TEXT_MODELS } from '../platform/config.ts';
 import { previewDigest } from './web-character-preview.ts';
@@ -106,6 +106,7 @@ export class WebReviewCompareRunner {
   private readonly generator: Generator;
   private readonly budget: WebPreviewBudget;
   private readonly nextId: () => string;
+  private readonly unsettled = new UnsettledBills<CompareAttempt>(COMPARE_LEDGER.table);
   constructor(
     store: BusinessStore,
     clock: Clock,
@@ -268,13 +269,12 @@ export class WebReviewCompareRunner {
   private async settle(row: CompareAttempt) {
     await settleShared(this.store, COMPARE_LEDGER, row, (...args) => this.budget.settle(...args));
   }
-  async recoverBills() {
-    if (!this.on) return 0;
-    const rows = this.store.all<CompareAttempt>(
-      "SELECT * FROM web_review_compare_attempts WHERE state='known' AND shared_settled=0 LIMIT 16",
+  async recoverBills(): Promise<RecoveryTally> {
+    if (!this.on) return { recovered: 0, failed: 0 };
+    return recoverEach(
+      COMPARE_LEDGER.source,
+      this.unsettled.next(this.store).map((row) => () => this.settle(row)),
     );
-    for (const row of rows) await this.settle(row);
-    return rows.length;
   }
 
   /** Budget BEFORE the call: price row, phase ticket and money hold in one transaction, then the shared reservation. */

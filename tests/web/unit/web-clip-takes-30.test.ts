@@ -12,6 +12,8 @@ import { WebCharacterAdmin } from '../../../apps/server/characters/web-character
 import { installWebCharacterCatalog } from '../../../apps/server/characters/web-character-catalog.ts';
 import { installWebCharacterMaterials } from '../../../apps/server/characters/web-character-material-schema.ts';
 import { WebCharacterMaterials } from '../../../apps/server/characters/web-character-materials.ts';
+import { PAID_CALL_LEDGERS } from '../../../apps/server/admin/web-paid-call-ledgers.ts';
+import { reconcileUnknownRow } from '../../../apps/server/budget/web-unknown-bill.ts';
 import { WebAdminSpeech } from '../../../apps/server/characters/web-admin-speech.ts';
 import { WebClipTakes } from '../../../apps/server/characters/web-clip-takes.ts';
 import { WebClipDirection, type ClipDirectionModel } from '../../../apps/server/characters/web-clip-direction.ts';
@@ -494,6 +496,35 @@ test('feedback: both calls go through the budget (reserved first); the markup mu
   const v = await f.view(id);
   assert.equal(v.slots[0]!.issue?.state, 'unknown');
 });
+
+for (const [source, action] of [
+  ['speech', 'generate'],
+  ['clip', 'rewrite'],
+] as const)
+  test(`${action}: a call the owner settled from the bill: its slot and the same request say so, not the cause it went UNKNOWN with`, async (t) => {
+    const { f, id } = await ready(t);
+    const slotKey = 'line:line-a';
+    f.behaviour.fish = f.behaviour.model = () => {
+      throw new Error('socket closed');
+    };
+    const input = {
+      requestId: 'settled-1',
+      slotKey,
+      ...(action === 'generate'
+        ? { acknowledgeMicros: (await f.estimate(id, [slotKey])).estimateMicros }
+        : { feedback: '轻一点' }),
+    };
+    await assert.rejects(f.call(id, action, input), /SPEECH_CALL_UNKNOWN|CLIP_DIRECTION_UNKNOWN/);
+    const ledger = PAID_CALL_LEDGERS.find((item) => item.source === source)!;
+    const row = f.raw.get<{ id: string; held_micros: number; error_code: string }>(`SELECT * FROM ${ledger.table}`)!;
+    assert.equal(row.error_code, 'SPEECH_PROVIDER_FAILED');
+    reconcileUnknownRow(f.raw, ledger as never, [row.id], row.held_micros, f.clock.now());
+    const sends = [f.sent.length, f.asked.length, f.reserves.length];
+    await assert.rejects(f.call(id, action, input), { code: 'PAID_CALL_RECONCILED' });
+    assert.deepEqual([f.sent.length, f.asked.length, f.reserves.length], sends, 'never sent or reserved again');
+    const { state, code } = (await f.view(id)).slots[0]!.issue!;
+    assert.deepEqual([state, code], ['failed', 'PAID_CALL_RECONCILED']);
+  });
 
 test('the prompt is pinned: its sha256 is documented', () => {
   assert.equal(clipPromptHash(), CLIP_DIRECTION_PROMPT_SHA256);

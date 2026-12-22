@@ -7,6 +7,8 @@ import {
   UNKNOWN_OUTCOME,
 } from '../../../apps/player-web/src/features/admin/error-sentences.ts';
 import { adminAccountError } from '../../../apps/player-web/src/features/admin/account-admin-page.ts';
+import { PAID_CALL_RECONCILED } from '../../../apps/server/budget/web-unknown-bill.ts';
+import { statusFailure } from '../../../apps/server/generation/text-wire.ts';
 import { InviteLocalApiError } from '../../../apps/player-web/src/services/invite-local-api.ts';
 
 /**
@@ -53,4 +55,13 @@ test('the generic "unconfirmed" text is only for an outcome that is really unkno
     assert.ok(text.length > 0 && text.length <= 60, `${code}: short`);
     assert.notEqual(text, UNKNOWN_OUTCOME);
   }
+});
+
+test('a call the owner settled from the bill never reads as free of charge, and a failed text call names its cause', () => {
+  // The owner may have settled it at any amount up to the hold, so the sentence says neither that it cost nothing nor what it cost.
+  assert.match(ERROR_SENTENCES[PAID_CALL_RECONCILED]!, /已由管理员按账单核对/);
+  assert.doesNotMatch(ERROR_SENTENCES[PAID_CALL_RECONCILED]!, /扣费|费用/);
+  // The cause 按反馈重录 keeps on its UNKNOWN call when DeepSeek answers a server error; the slot shows it.
+  assert.equal(statusFailure('deepseek', 500), 'DEEPSEEK_UNAVAILABLE');
+  assert.match(ERROR_SENTENCES.DEEPSEEK_UNAVAILABLE!, /结果未确认，不会重发/);
 });

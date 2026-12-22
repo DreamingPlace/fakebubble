@@ -17,6 +17,7 @@ import { clipManifest, effectiveVoice, footerRequired } from './web-clip-manifes
 import { characterVoiceBinding, characterVoiceChoice, siteVoiceModel } from '../generation/web-voice-model-setting.ts';
 import { CLIP_FEEDBACK_MAX, type WebClipDirection } from './web-clip-direction.ts';
 import { webWelcomeLinesInstalled } from './web-welcome-schema.ts';
+import { PAID_CALL_RECONCILED, reconciledByOwner } from '../budget/web-unknown-bill.ts';
 import { adminSpeechGenerated, adminSpeechTakeIssues } from './web-admin-speech-schema.ts';
 
 /**
@@ -347,11 +348,16 @@ export class WebClipTakes {
       ready: slots.length > 0 && slots.every((slot) => slot.approved),
     };
   }
+  /** Why a call left no take. A call the owner settled from the bill keeps the cause it went UNKNOWN with, which says nothing about its cost. */
+  private issueCode(row: { state: string; error_code: string | null; receipt_json: string | null }, unknown: string) {
+    if (reconciledByOwner(row.receipt_json)) return PAID_CALL_RECONCILED;
+    return row.error_code ?? (row.state === 'unknown' ? unknown : 'WEB_SHARED_BUDGET_EXHAUSTED');
+  }
   private speechIssues(id: string) {
     return adminSpeechTakeIssues(this.store, id).map((row) => ({
       slotKey: row.target_id.slice('take:'.length),
       state: row.state === 'known' ? ('failed' as const) : (row.state as 'unknown' | 'released'),
-      code: row.error_code ?? (row.state === 'unknown' ? 'SPEECH_CALL_UNKNOWN' : 'WEB_SHARED_BUDGET_EXHAUSTED'),
+      code: this.issueCode(row, 'SPEECH_CALL_UNKNOWN'),
       at: row.created_at,
     }));
   }
@@ -360,7 +366,7 @@ export class WebClipTakes {
     return this.direction.issues(id).map((row) => ({
       slotKey: row.slot_key,
       state: row.state === 'known' ? ('failed' as const) : (row.state as 'unknown' | 'released'),
-      code: row.error_code ?? (row.state === 'unknown' ? 'CLIP_DIRECTION_UNKNOWN' : 'WEB_SHARED_BUDGET_EXHAUSTED'),
+      code: this.issueCode(row, 'CLIP_DIRECTION_UNKNOWN'),
       at: row.created_at,
     }));
   }

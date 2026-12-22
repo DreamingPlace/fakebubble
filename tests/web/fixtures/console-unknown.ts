@@ -21,7 +21,7 @@ type ConsoleFixture = {
  * shared budget's settle forwarded to the fixture's budget and counted. Build it before the run, as the business object does at its
  * start, so the cause a call notes when it goes UNKNOWN lands where the list reads it.
  */
-export function consoleSystem(f: ConsoleFixture) {
+export function consoleSystem(f: Omit<ConsoleFixture, 'budget'> & { budget: Pick<WebProviderBudget, 'settle'> }) {
   installWebAdminActions(f.store);
   installWebUnknownCalls(f.store);
   const sharedSettles: Array<{ id: string; micros: number }> = [];

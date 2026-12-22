@@ -92,6 +92,7 @@ export function parseWordings(text: string): WordingDrafts | null {
 
 /** The ledger's paid-call spec: 系统状态's list of unknown calls reads the same. */
 export const COCREATION_WORDING_CALLS: PaidCallSpec<'deepseek'> = {
+  source: 'wordings',
   table: 'web_cocreation_wording_calls',
   provider: 'deepseek',
   codes: {

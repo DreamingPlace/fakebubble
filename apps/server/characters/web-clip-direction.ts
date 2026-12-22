@@ -41,6 +41,7 @@ const userMessage = (text: string, feedback: string) => JSON.stringify({ line: t
 
 /** The ledger's paid-call spec: 系统状态's list of unknown calls reads the same. */
 export const CLIP_DIRECTION_CALLS: PaidCallSpec<'deepseek'> = {
+  source: 'clip',
   table: 'web_clip_direction_calls',
   provider: 'deepseek',
   codes: {
@@ -226,8 +227,14 @@ export class WebClipDirection {
   }
   /** The latest unresolved call of a slot (UNKNOWN or refused), for the slot to show 「未确认 · CODE」. */
   issues(characterId: string) {
-    return this.store.all<{ slot_key: string; state: string; error_code: string | null; created_at: number }>(
-      `SELECT slot_key,state,error_code,created_at FROM web_clip_direction_calls
+    return this.store.all<{
+      slot_key: string;
+      state: string;
+      error_code: string | null;
+      receipt_json: string | null;
+      created_at: number;
+    }>(
+      `SELECT slot_key,state,error_code,receipt_json,created_at FROM web_clip_direction_calls
       WHERE character_id=? AND (state IN ('unknown','released') OR (state='known' AND outcome='failed')) ORDER BY created_at DESC,rowid DESC`,
       characterId,
     );

@@ -29,7 +29,8 @@ import {
   type Ticket,
 } from '../budget/web-external-tickets.ts';
 import { CONSOLE_LEASE_EXPIRED, REHEARSAL_LEDGER } from './web-console-ledgers.ts';
-import { causeCode, serialized } from '../budget/web-paid-call.ts';
+import { serialized } from '../budget/web-paid-call.ts';
+import { causeCode, recoverEach, UnsettledBills, type RecoveryTally } from '../budget/web-recovery-pass.ts';
 import { previewDigest, requirePreviewActor } from './web-character-preview.ts';
 import { webCharacterDeleted } from './web-character-deleted.ts';
 import { webCharacterPreviewsRunning } from './web-character-preview-schema.ts';
@@ -145,6 +146,7 @@ export class WebRehearsalRunner {
   private readonly generator: Generator;
   private readonly budget: WebPreviewBudget;
   private readonly nextId: () => string;
+  private readonly unsettled = new UnsettledBills<Call>(REHEARSAL_LEDGER.table);
   judge: RehearsalJudgeModel | null = null;
   constructor(
     store: BusinessStore,
@@ -423,13 +425,12 @@ export class WebRehearsalRunner {
   private async settle(row: Call) {
     await settleShared(this.store, REHEARSAL_LEDGER, row, (...args) => this.budget.settle(...args));
   }
-  async recoverBills() {
-    if (!this.on) return 0;
-    const rows = this.store.all<Call>(
-      "SELECT * FROM web_rehearsal_calls WHERE state='known' AND shared_settled=0 LIMIT 16",
+  async recoverBills(): Promise<RecoveryTally> {
+    if (!this.on) return { recovered: 0, failed: 0 };
+    return recoverEach(
+      REHEARSAL_LEDGER.source,
+      this.unsettled.next(this.store).map((row) => () => this.settle(row)),
     );
-    for (const row of rows) await this.settle(row);
-    return rows.length;
   }
   /**
    * Budget BEFORE the call: price row, capacity ticket and money hold in one transaction, then the shared reservation. A hold is at

@@ -1,6 +1,8 @@
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
+import { causeCode, recoverEach, UnsettledBills, type RecoveryTally } from './web-recovery-pass.ts';
+import { PAID_CALL_RECONCILED, reconciledByOwner, type UnknownSource } from './web-unknown-bill.ts';
 
 /**
  * The one paid-call path of the ledgers that make a single provider call per request (按反馈重录, admin speech, 整理, 生成): the
@@ -46,6 +48,8 @@ export interface PaidRow {
 }
 
 export interface PaidCallSpec<P extends string> {
+  /** Which ledger this is (a fixed word): the owner's list and the recovery's log line name it. */
+  source: UnknownSource;
   /** The ledger's table. It holds the columns of `PaidRow` and `price_id`. A fixed name in the ledger's own code. */
   table: string;
   provider: P;
@@ -117,11 +121,6 @@ export interface PaidCall<R, L> {
 
 const IN_FLIGHT_MAX = 2;
 const natural = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n) >= 0;
-/** A fixed, safe code for whatever ended a call: a DomainError's code (or a message that is a code), else `fallback`. Never a message. */
-export function causeCode(error: unknown, fallback: string) {
-  const code = (error as { code?: unknown } | null)?.code ?? (error instanceof Error ? error.message : '');
-  return typeof code === 'string' && /^[A-Z][A-Z0-9_]{2,63}$/.test(code) ? code : fallback;
-}
 /** A receipt as the JSON that is stored and settled; undefined when there is none or it cannot be written (`null` is written as `null`). */
 export const serialized = (receipt: unknown): string | undefined => {
   try {
@@ -138,12 +137,14 @@ export class WebPaidCall<P extends string> {
   private readonly spec: PaidCallSpec<P>;
   private readonly inFlight = new Set<string>();
   private readonly settling = new Set<string>();
+  private readonly unsettled: UnsettledBills<{ id: string }>;
   constructor(store: BusinessStore, clock: Clock, budget: PaidCallBudget<P>, spec: PaidCallSpec<P>) {
     ensure(/^[a-z][a-z0-9_]*$/.test(spec.table), 'WEB_PAID_CALL_TABLE_INVALID');
     this.store = store;
     this.clock = clock;
     this.budget = budget;
     this.spec = spec;
+    this.unsettled = new UnsettledBills(spec.table);
   }
   private now() {
     const now = this.clock.now();
@@ -247,12 +248,14 @@ export class WebPaidCall<P extends string> {
   /**
    * A request id that was seen before: the same request returns what was recorded, never sends again. `known` reads the answer of
    * a known bill; every other state ends here as an error (released: its own refusal; running: busy; neither: it may have been
-   * sent, so it becomes UNKNOWN and stays).
+   * sent, so it becomes UNKNOWN and stays). A call the owner settled from the provider's bill has no answer, and the cause it went
+   * UNKNOWN with says nothing about what it cost: it has its own code.
    */
   replay<Row extends PaidRow, T>(prior: Row, requestHash: string, known: (row: Row) => T): T {
     ensure(prior.request_hash === requestHash, 'IDEMPOTENCY_CONFLICT');
     if (prior.state === 'known') {
       if (prior.shared_settled === 0) void this.settleShared(prior.id).catch(() => undefined);
+      if (reconciledByOwner(prior.receipt_json)) throw new DomainError(PAID_CALL_RECONCILED);
       return known(prior);
     }
     if (prior.state === 'released') throw new DomainError(prior.error_code ?? 'WEB_SHARED_BUDGET_EXHAUSTED');
@@ -273,24 +276,15 @@ export class WebPaidCall<P extends string> {
     );
   }
   /** After a restart: a call that may have been sent becomes UNKNOWN (never resent, hold kept); a known bill is settled. */
-  async recoverBills() {
-    if (this.spec.optional && !this.installed()) return 0;
-    const { table } = this.spec;
-    let n = 0;
-    for (const row of this.store.all<{ id: string }>(
-      `SELECT id FROM ${table} WHERE state IN ('intent','sent') LIMIT 16`,
-    ))
-      if (!this.inFlight.has(row.id)) {
-        this.markUnknown(row.id, this.spec.codes.restarted);
-        n++;
-      }
-    for (const row of this.store.all<{ id: string }>(
-      `SELECT id FROM ${table} WHERE state='known' AND shared_settled=0 LIMIT 16`,
-    )) {
-      await this.settleShared(row.id);
-      n++;
-    }
-    return n;
+  async recoverBills(): Promise<RecoveryTally> {
+    if (this.spec.optional && !this.installed()) return { recovered: 0, failed: 0 };
+    const interrupted = this.store
+      .all<{ id: string }>(`SELECT id FROM ${this.spec.table} WHERE state IN ('intent','sent') LIMIT 16`)
+      .filter((row) => !this.inFlight.has(row.id));
+    return recoverEach(this.spec.source, [
+      ...interrupted.map((row) => () => this.markUnknown(row.id, this.spec.codes.restarted)),
+      ...this.unsettled.next(this.store).map((row) => () => this.settleShared(row.id)),
+    ]);
   }
 
   /** Reserved or sent, outcome not known: both holds stay for ever. The cause (a fixed code) is kept on the row and logged once. */

@@ -10,6 +10,7 @@ import type { WebRuntimeStore } from '../../../../apps/server/platform/web-store
 import { configureWebProvider } from '../../../../apps/server/generation/web-provider-configuration.ts';
 import { syntheticSelection } from '../../fixtures/provider-selection.ts';
 import { assertSettlesLikeLive, consoleSystem } from '../../fixtures/console-unknown.ts';
+import { assertRecoversPastAFailure, recoveryLines, refusingSettle } from '../../fixtures/recovery-pass.ts';
 import { WebAccountAdmin } from '../../../../apps/server/admin/web-account-admin.ts';
 import { WebCharacterAdmin } from '../../../../apps/server/characters/web-character-admin.ts';
 import { installWebCharacterCatalog } from '../../../../apps/server/characters/web-character-catalog.ts';
@@ -318,6 +319,8 @@ function fixture(t: test.TestContext) {
     onlyOrdinal: 0,
     /** Runs before the shared budget reserves, with the call's phase; a throw here means nothing was reserved. */
     beforeReserve: null as null | ((phase: string) => void),
+    /** Runs before the shared budget settles, with the reservation's id; a throw here means it was not settled. */
+    beforeSettle: null as ((id: string) => void) | null,
     /** Runs once the shared budget has reserved (it may throw, or abort the run). */
     afterReserve: null as null | (() => void),
     /** Runs while a call is at the provider, before its answer comes back (it may throw). */
@@ -363,7 +366,10 @@ function fixture(t: test.TestContext) {
       budget.reserve(id, provider, fingerprint, micros);
       behaviour.afterReserve?.();
     },
-    settle: (...args) => budget.settle(...args),
+    settle: (...args) => {
+      behaviour.beforeSettle?.(args[0]);
+      budget.settle(...args);
+    },
   };
   const runner = () => new WebCharacterPreviewRunner(store, clock, generator, authority);
   return {
@@ -939,4 +945,30 @@ test('系统状态 lists an UNKNOWN compare call with its cause and the owner se
       recover: () => f.runner().recoverBills(),
     },
   );
+});
+
+test('a compare bill the shared budget refuses never keeps the other compare bills from being settled', async (t) => {
+  const f = fixture(t);
+  f.start();
+  // Every settle is lost while the run goes on: each case leaves a known bill that the shared budget has not accepted.
+  f.behaviour.beforeSettle = () => {
+    throw new Error('rpc lost');
+  };
+  await drain(f);
+  const settle = refusingSettle();
+  f.behaviour.beforeSettle = settle.check;
+  const runner = f.runner();
+  const pending = () =>
+    f.store
+      .all<{ budget_id: string }>(
+        "SELECT budget_id FROM web_review_compare_attempts WHERE state='known' AND shared_settled=0 ORDER BY rowid",
+      )
+      .map((row) => row.budget_id);
+  // A pass takes 16 bills: settle down to what one pass covers.
+  while (pending().length > 16) await runner.recoverBills();
+  await assertRecoversPastAFailure(recoveryLines(t), settle, {
+    source: 'compare',
+    pending,
+    recover: () => runner.recoverBills(),
+  });
 });

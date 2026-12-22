@@ -23,6 +23,8 @@ import { WebVerticalPublisher } from '../../../../apps/server/conversation/web-v
 import { WebCloudBudgetClient } from '../../../../apps/server/cloudflare/web-budget-client.ts';
 import type { WebAttemptBudget } from '../../../../apps/server/budget/web-provider-budget-contract.ts';
 import type { CloudBudgetEntry } from '../../../../apps/server/cloudflare/web-budget.ts';
+import { installCost66b, pendingSettlements } from '../../../../apps/server/budget/web-cost66b-schema.ts';
+import { recoveryLines } from '../../fixtures/recovery-pass.ts';
 
 const now = 1_800_000_000_000;
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -690,4 +692,69 @@ test('known rejected Fish audio settles the bill, survives lost settlement and n
       await assert.rejects(recovered.runSpeech(claim, new AbortController().signal), /WEB_PROVIDER_CLAIM_STALE/);
       assert.equal(calls, 1);
     });
+});
+
+test('live recovery: a bill whose reservation is missing stays queued; the other bills are settled and replies go on', async (t) => {
+  const f = audioFixture(t);
+  installCost66b(f.store);
+  const missing = f.known('draft', { opaque: 'draft' });
+  f.known('review', f.acceptedReview().output);
+  const entries = new Map<string, CloudBudgetEntry>();
+  const settled: string[] = [];
+  const budget = new WebCloudBudgetClient({
+    // The draft's reservation is the one that is missing.
+    read: async (id, fingerprint) =>
+      (JSON.parse(id) as unknown[])[2] === 'review'
+        ? { provider: 'deepseek', fingerprint, held_micros: 1, charged_micros: null, receipt_hash: null }
+        : entries.get(id),
+    reserve: async (id, provider, fingerprint, held_micros) => {
+      entries.set(id, { provider, fingerprint, held_micros, charged_micros: null, receipt_hash: null });
+    },
+    settle: async (id) => void settled.push(String((JSON.parse(id) as unknown[])[2])),
+  });
+  const lines = recoveryLines(t);
+  let calls = 0;
+  const runner = f.makeRunner(async (wire) => {
+    calls++;
+    return { audio: syntheticTone(), receipt: { offline: true }, usageUnits: wire.billedTextBytes };
+  }, budget);
+  await runner.whenReady();
+  assert.deepEqual(settled, ['review']);
+  assert.deepEqual(pendingSettlements(f.store), [
+    { operationId: missing.operationId, phase: missing.phase, ordinal: missing.ordinal },
+  ]);
+  assert.deepEqual(lines, [
+    JSON.stringify({ event: 'web_recovery_rows_failed', source: 'live', codes: { WEB_SHARED_RECEIPT_MISSING: 1 } }),
+  ]);
+  // The reply's voice is reserved, sent and settled next to the bill that failed.
+  await runner.runSpeech(f.queue.claimAudio(f.coordinator, 'live-recovery')!, new AbortController().signal);
+  assert.deepEqual([calls, settled], [1, ['review', 'speech']]);
+  assert.equal(pendingSettlements(f.store)!.length, 1);
+});
+
+test('a live reserve whose request was lost leaves the call unsent, never UNKNOWN: there is nothing for the owner to settle', async (t) => {
+  const f = audioFixture(t);
+  let calls = 0;
+  const runner = f.makeRunner(
+    async (wire) => {
+      calls++;
+      return { audio: syntheticTone(), receipt: {}, usageUnits: wire.billedTextBytes };
+    },
+    new WebCloudBudgetClient({
+      read: async () => undefined,
+      reserve: async () => {
+        throw new Error('request lost');
+      },
+      settle: async () => assert.fail('nothing to settle'),
+    }),
+  );
+  await assert.rejects(
+    runner.runSpeech(f.queue.claimAudio(f.coordinator, 'lost-reserve')!, new AbortController().signal),
+    /request lost/,
+  );
+  assert.equal(calls, 0);
+  assert.deepEqual(
+    f.store.all<{ state: string }>("SELECT state FROM web_provider_attempts WHERE phase='speech'").map((r) => r.state),
+    ['not_sent'],
+  );
 });

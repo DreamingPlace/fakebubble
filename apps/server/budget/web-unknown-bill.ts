@@ -8,6 +8,14 @@ export const reconciledReceipt = (heldMicros: number, settledMicros: number) => 
   settledMicros,
   heldMicros,
 });
+/** What a request answers whose call the owner settled that way: there is no result, and it is not sent again. */
+export const PAID_CALL_RECONCILED = 'PAID_CALL_RECONCILED';
+/** Whether a known bill's stored receipt is that one: the owner settled the call, the provider never answered it. */
+export function reconciledByOwner(receiptJson: string | null) {
+  if (receiptJson === null) return false;
+  const receipt = JSON.parse(receiptJson) as Partial<ReturnType<typeof reconciledReceipt>> | null;
+  return receipt?.reconciled === true && receipt.source === 'provider_bill';
+}
 /**
  * 已按账单核对, the part every ledger shares (a live call's attempt or a console call's row), inside the caller's transaction once it
  * has checked that the row is UNKNOWN: the amount is 0 to the held amount; the row becomes a known failed bill at that amount with

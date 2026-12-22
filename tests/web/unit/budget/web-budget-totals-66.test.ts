@@ -1,73 +1,19 @@
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import type { DurableSQLStorage } from '../../../../apps/server/cloudflare/store.ts';
 import { WebCloudBudget } from '../../../../apps/server/cloudflare/web-budget.ts';
 import { BUDGET_TOTALS_SCHEMA, installBudgetTotals } from '../../../../apps/server/cloudflare/web-budget-totals.ts';
+import { budgetHash } from '../../../../apps/server/budget/web-provider-budget-contract.ts';
 import {
-  budgetHash,
-  type CloudBudgetAuthorization,
-} from '../../../../apps/server/budget/web-provider-budget-contract.ts';
+  cloudBudgetGrants as grants,
+  cloudBudgetTarget as target,
+  durableStorage as storage,
+} from '../../fixtures/cloud-budget.ts';
 
 /**
  * the budget object's totals step (marker cf_web_budget_totals_schema, STOP WEB_CLOUD_BUDGET_TOTALS_MISMATCH). The real
  * WebCloudBudget over node:sqlite through the DurableSQLStorage shape workerd gives it.
  */
 const MISMATCH = /WEB_CLOUD_BUDGET_TOTALS_MISMATCH/;
-function storage(db = new DatabaseSync(':memory:')): DurableSQLStorage & { db: DatabaseSync; reads: number } {
-  let depth = 0;
-  const self = {
-    db,
-    reads: 0,
-    sql: {
-      exec(query: string, ...bindings: (string | number | null)[]) {
-        // workerd runs several statements in one exec (the budget's two-table schema); node:sqlite's prepare takes one.
-        if (!bindings.length && /^\s*CREATE TABLE[\s\S]*;\s*CREATE TABLE/.test(query)) {
-          db.exec(query);
-          return { toArray: () => [], next: () => ({ value: undefined, done: true }) } as never;
-        }
-        const statement = db.prepare(query);
-        const reader = statement.columns().length > 0;
-        const rows = reader ? (statement.all(...bindings) as Record<string, unknown>[]) : [];
-        if (!reader) statement.run(...bindings);
-        // A coarse stand-in for workerd's rowsRead: a full scan of the call ledger is what this test must never see.
-        if (/FROM cf_web_budget_calls(?! WHERE id=)/.test(query)) self.reads++;
-        let at = 0;
-        return {
-          toArray: () => rows,
-          next: () => (at < rows.length ? { value: rows[at++]!, done: false } : { value: undefined, done: true }),
-        } as never;
-      },
-    },
-    transactionSync<T>(callback: () => T): T {
-      const name = `s${depth++}`;
-      db.exec(`SAVEPOINT ${name}`);
-      try {
-        const result = callback();
-        db.exec(`RELEASE ${name}`);
-        return result;
-      } catch (error) {
-        db.exec(`ROLLBACK TO ${name}`);
-        db.exec(`RELEASE ${name}`);
-        throw error;
-      } finally {
-        depth--;
-      }
-    },
-  };
-  return self;
-}
-const target = { accountId: 'a'.repeat(32), namespaceId: 'b'.repeat(32), objectId: 'c'.repeat(64) };
-const grants: CloudBudgetAuthorization[] = (['deepseek', 'fish'] as const).map((provider) => ({
-  version: 1,
-  id: `grant-${provider}`,
-  ...target,
-  provider,
-  micros: 3_000_000,
-  priorSpentMicros: 0,
-  priorHeldMicros: 0,
-  createdAt: 1,
-}));
 const clock = { now: () => 1_000 };
 const fp = (n: number) => budgetHash(['fp', n]);
 const pick = (rows: ReturnType<WebCloudBudget['summary']>) =>

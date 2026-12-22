@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { ERROR_SENTENCES } from '../../../../apps/player-web/src/features/admin/error-sentences.ts';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -110,6 +111,10 @@ test('系统状态: the owner settles an UNKNOWN rewrite from the bill through t
   const held = row.held_micros;
   const sharedBefore = before.budget.find((r: any) => r.provider === 'deepseek');
   assert.equal(sharedBefore.heldMicros, held, 'the shared reservation is still held');
+  // The slot says why: the cause a failed text call keeps, which has its own sentence.
+  const { state, code } = (await call(base + '/wei-guagua/take-list', {})).slots[0].issue;
+  assert.deepEqual([state, code], ['unknown', 'DEEPSEEK_UNAVAILABLE']);
+  assert.ok(ERROR_SENTENCES[code]);
   // This fixture hands the system pages their budget operations (the real budget object) when it opens the players' side, as
   // business.ts always does; the call's row and its shared reservation stay as they are.
   await f.call('/fixture/players', { signupEnabled: false });
