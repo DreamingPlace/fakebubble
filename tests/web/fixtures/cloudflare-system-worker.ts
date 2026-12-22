@@ -1,5 +1,10 @@
 import type { WebSystemOps } from '../../../apps/server/admin/web-system-admin.ts';
-import type { WebBudgetStatusRPC, WebBudgetTopUpRPC } from '../../../apps/server/cloudflare/web-budget-client.ts';
+import {
+  WebCloudBudgetClient,
+  type WebBudgetStatusRPC,
+  type WebBudgetTopUpRPC,
+} from '../../../apps/server/cloudflare/web-budget-client.ts';
+import { budgetAttempt, budgetBucket } from '../../../apps/server/budget/web-provider-budget-contract.ts';
 import { renewProviderPrices } from '../../../apps/server/generation/web-provider-configuration.ts';
 import { expectedWebMigrations } from '../../../workers/web-cloudflare/migrations.ts';
 import type { DurableSQLStorage } from '../../../apps/server/cloudflare/store.ts';
@@ -50,6 +55,8 @@ export class WebSystemFixture extends WebCrossPathFixture {
       retention: () => this.healthSource.health(),
       renewPrices: () => renewProviderPrices(this.store, this.clock.now()),
       topUp: (requestId, provider, micros) => budget.topUp(requestId, provider, micros),
+      // 已按账单核对 of a player's call settles its shared reservation at the confirmed amount, as business.ts does.
+      settleAttempt: (key) => new WebCloudBudgetClient(budget).settleAttempt(this.store, key),
       // 已按账单核对 of a console call settles the shared reservation at the same amount, as business.ts does.
       settleShared: (id, fingerprint, micros, receipt) => budget.settle(id, fingerprint, micros, receipt),
     };
@@ -159,6 +166,13 @@ export class WebSystemFixture extends WebCrossPathFixture {
         row.charged,
         row.provider,
       );
+      // The fixture's replies run without the shared budget: the reservation such a call holds there is made here.
+      const { id, fingerprint } = budgetAttempt(store, {
+        operationId: row.operation_id,
+        phase: row.phase as 'draft',
+        ordinal: row.ordinal,
+      });
+      await this.budget!.reserve(id, budgetBucket(row.provider), fingerprint, row.held);
       return Response.json({ held: row.held });
     }
     return new Response(null, { status: 404 });

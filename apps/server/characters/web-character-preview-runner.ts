@@ -26,7 +26,7 @@ import {
   ticketFreed,
   type Ticket,
 } from '../budget/web-external-tickets.ts';
-import { causeCode } from '../budget/web-paid-call.ts';
+import { causeCode, recoverEach, UnsettledBills, type RecoveryTally } from '../budget/web-recovery-pass.ts';
 import { CONSOLE_LEASE_EXPIRED, previewLedger, previewOwnKey } from './web-console-ledgers.ts';
 import { currentWebPreview, previewDigest, previewPolicy, readWebPreview } from './web-character-preview.ts';
 import { webCharacterDeleted } from './web-character-deleted.ts';
@@ -88,6 +88,7 @@ export class WebCharacterPreviewRunner {
   private readonly hasRuns: boolean;
   /** The attempt ledger as a ticket holder: an UNKNOWN attempt gives its running-slot ticket back once (marked in output_hash). */
   private readonly tickets: ReturnType<typeof previewLedger>;
+  private readonly unsettled: UnsettledBills<Attempt>;
   /** The legacy UNKNOWN attempts of the three console ledgers have been healed in this object's lifetime. */
   private healed = false;
   /** The 审核对比 runs in this queue's single text slot (preview claims first). */
@@ -141,6 +142,7 @@ export class WebCharacterPreviewRunner {
     this.rehearsal = new WebRehearsalRunner(store, clock, generator, budget, nextId);
     this.hasRuns = !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_preview_rejected'");
     this.tickets = previewLedger(store);
+    this.unsettled = new UnsettledBills(this.tickets.table);
   }
   /**
    * Admin-only diagnosis (schema 119): keep the model's raw words of a stage that completed with usage but failed
@@ -362,20 +364,28 @@ export class WebCharacterPreviewRunner {
   private async settle(row: Attempt) {
     await settleShared(this.store, this.tickets, row, (...args) => this.budget.settle(...args));
   }
-  async recoverBills() {
-    const other = (await this.compare.recoverBills()) + (await this.rehearsal.recoverBills());
-    const rows = this.store.all<Attempt>(
-      "SELECT * FROM web_character_preview_attempts WHERE state='known' AND shared_settled=0 LIMIT 16",
-    );
-    for (const row of rows) await this.settle(row);
-    return (
-      rows.length +
-      other +
-      (this.speech ? await this.speech.recoverBills() : 0) +
-      (this.direction ? await this.direction.recoverBills() : 0) +
-      (this.tidy ? await this.tidy.recoverBills() : 0) +
-      (this.wordingGen ? await this.wordingGen.recoverBills() : 0)
-    );
+  /** Every console ledger's recovery, each row on its own: a row that fails never keeps the others waiting. */
+  async recoverBills(): Promise<RecoveryTally> {
+    const total: RecoveryTally = { recovered: 0, failed: 0 };
+    const own = () =>
+      recoverEach(
+        this.tickets.source,
+        this.unsettled.next(this.store).map((row) => () => this.settle(row)),
+      );
+    for (const pass of [
+      () => this.compare.recoverBills(),
+      () => this.rehearsal.recoverBills(),
+      own,
+      () => this.speech?.recoverBills(),
+      () => this.direction?.recoverBills(),
+      () => this.tidy?.recoverBills(),
+      () => this.wordingGen?.recoverBills(),
+    ]) {
+      const tally = await pass();
+      total.recovered += tally?.recovered ?? 0;
+      total.failed += tally?.failed ?? 0;
+    }
+    return total;
   }
   private reserve(id: string, token: string, spec: ProviderCallSpec, wireHash: string, bytes: number) {
     return this.store.transaction(() => {

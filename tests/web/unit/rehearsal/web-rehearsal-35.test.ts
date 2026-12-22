@@ -56,6 +56,7 @@ import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-s
 import { installWebCharacterPreviews } from '../../../../apps/server/characters/web-character-preview-schema.ts';
 import { installRehearsal } from '../../../../apps/server/characters/web-rehearsal-schema.ts';
 import { installReviewCompare } from '../../../../apps/server/characters/web-review-compare-schema.ts';
+import { assertRecoversPastAFailure, recoveryLines, refusingSettle } from '../../fixtures/recovery-pass.ts';
 import { installWebOwnerOps } from '../../../../apps/server/admin/web-owner-ops-schema.ts';
 
 const ORIGIN = 'https://fixture.invalid';
@@ -146,6 +147,8 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
     verdictUnknown: false,
     /** Runs before the shared budget reserves, with the call's phase; a throw here means nothing was reserved. */
     beforeReserve: null as null | ((phase: string) => void),
+    /** Runs before the shared budget settles, with the reservation's id; a throw here means it was not settled. */
+    beforeSettle: null as ((id: string) => void) | null,
     /** Runs once the shared budget has reserved (it may throw, or abort the run). */
     afterReserve: null as null | (() => void),
     /** Runs while a call is at the provider, before its answer comes back (it may throw). */
@@ -187,7 +190,10 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
       budget.reserve(id, provider, fingerprint, micros);
       behaviour.afterReserve?.();
     },
-    settle: (...args) => budget.settle(...args),
+    settle: (...args) => {
+      behaviour.beforeSettle?.(args[0]);
+      budget.settle(...args);
+    },
   };
   const judged: string[] = [];
   const judge: RehearsalJudgeModel = {
@@ -1287,4 +1293,27 @@ test('a judge call stores the receipt the judge model returned, as it returned i
   assert.equal(rows.length, 4, 'a hint writer per item and a verdict per item');
   for (const row of rows)
     assert.deepEqual([row.state, row.receipt_json], ['known', JSON.stringify({ id: 'judge-fixture' })]);
+});
+
+test('a rehearsal bill the shared budget refuses never keeps the other rehearsal bills from being settled', async (t) => {
+  const f = fixture(t);
+  f.start();
+  // Every settle is lost while the run goes on: each column leaves a known bill that the shared budget has not accepted.
+  f.behaviour.beforeSettle = () => {
+    throw new Error('rpc lost');
+  };
+  await drain(f);
+  const settle = refusingSettle();
+  f.behaviour.beforeSettle = settle.check;
+  const runner = f.runner();
+  await assertRecoversPastAFailure(recoveryLines(t), settle, {
+    source: 'rehearsal',
+    pending: () =>
+      f.store
+        .all<{ budget_id: string }>(
+          "SELECT budget_id FROM web_rehearsal_calls WHERE state='known' AND shared_settled=0 ORDER BY rowid",
+        )
+        .map((row) => row.budget_id),
+    recover: () => runner.recoverBills(),
+  });
 });

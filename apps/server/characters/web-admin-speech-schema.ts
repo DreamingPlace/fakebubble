@@ -128,8 +128,14 @@ export function adminSpeechGenerated(
 /** The calls made for a character's takes that ended UNKNOWN, released or refused (newest first). No text, no audio. */
 export function adminSpeechTakeIssues(store: BusinessStore, characterId: string) {
   if (!webAdminSpeechInstalled(store)) return [];
-  return store.all<{ target_id: string; state: string; error_code: string | null; created_at: number }>(
-    `SELECT target_id,state,error_code,created_at FROM web_speech_admin_calls
+  return store.all<{
+    target_id: string;
+    state: string;
+    error_code: string | null;
+    receipt_json: string | null;
+    created_at: number;
+  }>(
+    `SELECT target_id,state,error_code,receipt_json,created_at FROM web_speech_admin_calls
     WHERE character_id=? AND purpose IN ('material-welcome','material-footer') AND target_id GLOB 'take:*'
     AND (state IN ('unknown','released') OR (state='known' AND outcome='failed')) ORDER BY created_at DESC,rowid DESC`,
     characterId,

@@ -462,7 +462,7 @@ test('an UNKNOWN call keeps both holds, is never sent again, and a restart does 
   assert.equal(f.sent.length, 1);
   // A "restart": a fresh service over the same store recovers nothing for an unknown call.
   const restarted = f.speech();
-  assert.equal(await restarted.recoverBills(), 0);
+  assert.equal((await restarted.recoverBills()).recovered, 0);
   assert.equal(f.fishShared().heldMicros, held);
   assert.equal(f.sent.length, 1);
   // The slot is still empty: a person decides (a new request is a new, confirmed charge).
@@ -482,7 +482,7 @@ test('a call that was in flight when the process died becomes unknown at recover
     ['sent'],
   );
   const restarted = f.speech();
-  assert.equal(await restarted.recoverBills(), 1);
+  assert.equal((await restarted.recoverBills()).recovered, 1);
   assert.deepEqual(
     f.ledger().map((r) => r.state),
     ['unknown'],
@@ -507,8 +507,8 @@ test('a restart settles a known bill whose shared settlement was lost, exactly o
   assert.notEqual(f.service.nextDue(), null);
   f.log.failSettle = false;
   const restarted = f.speech();
-  assert.equal(await restarted.recoverBills(), 1);
-  assert.equal(await restarted.recoverBills(), 0, 'nothing left to settle');
+  assert.equal((await restarted.recoverBills()).recovered, 1);
+  assert.equal((await restarted.recoverBills()).recovered, 0, 'nothing left to settle');
   assert.equal(f.log.settled.length, 1);
   assert.equal(f.fishShared().heldMicros, 0);
   assert.deepEqual(
@@ -881,7 +881,7 @@ test('配音 records an UNKNOWN call: kept reserved, never sent again, shown for
   f.mode('normal');
   await assert.rejects(() => f.voiceReply(runId, 1, 'try-1'), /SPEECH_CALL_UNKNOWN/, 'the same click is never retried');
   assert.equal(f.sent.length, 1);
-  assert.equal(await f.speech().recoverBills(), 0, 'a restart does not release it');
+  assert.equal((await f.speech().recoverBills()).recovered, 0, 'a restart does not release it');
   assert.equal(f.fishShared().heldMicros, held);
   assert.deepEqual(f.replyClips(runId), {
     clips: [],

@@ -33,6 +33,7 @@ import { NOT_RESERVED } from '../../../../apps/server/budget/web-paid-call.ts';
 import { WebBudgetGuard, BUDGET_BREAKER_FAILURES } from '../../../../apps/server/cloudflare/web-budget-guard.ts';
 import { DomainError } from '../../../../packages/domain/errors.ts';
 import { assertSettlesLikeLive, consoleSystem } from '../../fixtures/console-unknown.ts';
+import { assertRecoversPastAFailure, recoveryLines, refusingSettle } from '../../fixtures/recovery-pass.ts';
 
 function fixture(t: test.TestContext) {
   let now = 1_800_000_000_000;
@@ -799,4 +800,92 @@ test('a call whose lease runs out mid-call logs one line with the lease cause, c
     ],
   );
   assert.ok(!lines.some((line) => line.includes(job.previewId)), 'no id in any line');
+});
+
+/** Previews whose draft bill is known and was never accepted by the shared budget. */
+async function unsettledPreviews(f: ReturnType<typeof fixture>, requests: string[]) {
+  const lost = f.runner({
+    reserve: (...args) => f.budget.reserve(...args),
+    settle: () => {
+      throw new Error('rpc lost');
+    },
+  });
+  for (const requestId of requests) {
+    f.chars.startPreview(f.auth, 'wei-guagua', { ...f.input, requestId });
+    await lost.run(lost.claim()!, signal());
+  }
+}
+const unsettled = (f: ReturnType<typeof fixture>) =>
+  f.store
+    .all<{ budget_id: string }>(
+      "SELECT budget_id FROM web_character_preview_attempts WHERE state='known' AND shared_settled=0 ORDER BY rowid",
+    )
+    .map((row) => row.budget_id);
+
+test('a preview bill the shared budget refuses never keeps the other preview bills from being settled', async (t) => {
+  const f = fixture(t);
+  await unsettledPreviews(f, ['preview-1', 'preview-2', 'preview-3']);
+  const settle = refusingSettle();
+  const runner = f.runner({
+    reserve: (...args) => f.budget.reserve(...args),
+    settle: (...args) => {
+      settle.check(args[0]);
+      f.budget.settle(...args);
+    },
+  });
+  await assertRecoversPastAFailure(recoveryLines(t), settle, {
+    source: 'preview',
+    pending: () => unsettled(f),
+    recover: () => runner.recoverBills(),
+  });
+});
+
+test('a failing bill neither stops the queue and the ledgers after it, nor wakes the owner before the recovery is due again', async (t) => {
+  const f = fixture(t);
+  await unsettledPreviews(f, ['preview-1', 'preview-2']);
+  recoveryLines(t);
+  const [bad] = unsettled(f);
+  const settle = refusingSettle();
+  settle.refused.add(bad!);
+  let others = 0,
+    woke = 0;
+  const runner = f.runner({
+    reserve: (...args) => f.budget.reserve(...args),
+    settle: (...args) => {
+      settle.check(args[0]);
+      f.budget.settle(...args);
+    },
+  });
+  // The ledger that recovers after this one.
+  runner.useSpeech({
+    recoverBills: async () => {
+      others++;
+      return { recovered: 0, failed: 0 };
+    },
+    nextDue: () => null,
+  } as unknown as Parameters<typeof runner.useSpeech>[0]);
+  const pass = async () => {
+    const executor = new WebCharacterPreviewExecutor(runner, {
+      hold: () => {},
+      settled: async () => {
+        woke++;
+      },
+    });
+    executor.kick();
+    await executor.close();
+    return executor.lastError;
+  };
+  assert.equal(await pass(), null);
+  assert.deepEqual([unsettled(f), others], [[bad], 1], 'the other bill is settled and the next ledger was asked');
+  assert.equal(woke, 0, 'a pass with a failed bill does not wake the owner, although another bill was settled');
+  assert.equal(runner.nextDue(), f.clock.now() + 10_000, 'the failed bill is due again when a pending bill always was');
+  // New work goes on next to the failed bill.
+  f.chars.startPreview(f.auth, 'wei-guagua', { ...f.input, requestId: 'preview-3' });
+  const claimed = runner.claim();
+  assert.ok(claimed);
+  await runner.run(claimed, signal());
+  // A pass that settles everything wakes the owner, as before.
+  settle.refused.clear();
+  await pass();
+  assert.deepEqual([unsettled(f), woke], [[], 1]);
 });

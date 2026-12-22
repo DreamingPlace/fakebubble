@@ -39,7 +39,7 @@ export class WebCharacterPreviewExecutor {
     this.activity?.hold(fill);
   }
   private async fill() {
-    const recovered = (await this.runner.recoverBills()) > 0;
+    const { recovered, failed } = await this.runner.recoverBills();
     let started = 0;
     while (!this.controller.signal.aborted) {
       const claim = this.runner.claim();
@@ -64,7 +64,8 @@ export class WebCharacterPreviewExecutor {
       this.flight.add(job);
       this.activity?.hold(job);
     }
-    if (recovered && started === 0) await this.activity?.settled();
+    // A bill that failed waits for the runner's own next due time; waking the owner here would try it again at once.
+    if (recovered > 0 && failed === 0 && started === 0) await this.activity?.settled();
   }
   nextDue() {
     return this.runner.nextDue();

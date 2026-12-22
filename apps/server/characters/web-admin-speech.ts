@@ -43,6 +43,7 @@ export const ADMIN_SPEECH_BUBBLES_MAX = 12;
  */
 /** The ledger's paid-call spec (its log line adds the call's purpose): 系统状态's list of unknown calls reads the same. */
 export const ADMIN_SPEECH_CALLS: Omit<PaidCallSpec<'fish'>, 'logFields'> = {
+  source: 'speech',
   table: 'web_speech_admin_calls',
   provider: 'fish',
   codes: {

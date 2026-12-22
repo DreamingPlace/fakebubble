@@ -287,6 +287,7 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   // Neither a mismatched cast schema nor a missing cast store can be fixed by editing the submitted document.
   WEB_CAST_DOC_SCHEMA_MISMATCH: 503,
   CAST_DOC_STORE_UNAVAILABLE: 503,
+  PAID_CALL_RECONCILED: 409,
   SPEECH_BUSY: 409,
   TAKE_IN_USE: 409,
   TAKE_NOT_USABLE: 409,

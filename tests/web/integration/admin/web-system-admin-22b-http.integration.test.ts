@@ -955,7 +955,18 @@ test('54 未确认的调用: a code, provider, model, stage, held amount, age an
   }
   const empty = await f.call(`${ADMIN}/system/unknown-calls`, owner, {});
   assert.deepEqual(empty.calls, []);
+  // The shared budget (the real budget object): what it counts for the text provider, relative to now.
+  const shared = async () => {
+    const rows = await f.fixture<{ provider: string; spentMicros: number; heldMicros: number }[]>(
+      '/fixture/system/budget',
+      {},
+    );
+    const { spentMicros, heldMicros } = rows.find((row) => row.provider === 'deepseek')!;
+    return { spentMicros, heldMicros };
+  };
+  const base = await shared();
   const { held } = await f.fixture<{ held: number }>('/fixture/system/unknown-held', {});
+  assert.deepEqual(await shared(), { ...base, heldMicros: base.heldMicros + held }, 'the UNKNOWN call holds there too');
   const view = await f.call(`${ADMIN}/system/unknown-calls`, owner, {});
   assert.equal(view.calls.length, 1);
   const call = view.calls[0];
@@ -994,6 +1005,8 @@ test('54 未确认的调用: a code, provider, model, stage, held amount, age an
     settledMicros: lower,
   });
   assert.deepEqual(done, { code: call.code, heldMicros: held, settledMicros: lower, duplicate: false });
+  const settledShared = { spentMicros: base.spentMicros + lower, heldMicros: base.heldMicros };
+  assert.deepEqual(await shared(), settledShared, 'the shared reservation is settled at the confirmed amount');
   // The same click again changes nothing; the call is gone from the list and counted as settled.
   assert.equal(
     (await f.call(`${ADMIN}/system/unknown-resolve`, owner, { requestId, code: call.code, settledMicros: lower }))
@@ -1002,4 +1015,5 @@ test('54 未确认的调用: a code, provider, model, stage, held amount, age an
   );
   const after = await f.call(`${ADMIN}/system/unknown-calls`, owner, {});
   assert.deepEqual([after.calls.length, after.resolved], [0, 1]);
+  assert.deepEqual(await shared(), settledShared, 'the same click settles nothing more');
 });

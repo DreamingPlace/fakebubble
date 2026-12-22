@@ -8,6 +8,7 @@ import {
   type WebAttemptBudget,
 } from '../budget/web-provider-budget-contract.ts';
 import type { CloudBudgetEntry, WebCloudBudget } from './web-budget.ts';
+import { recoverEach } from '../budget/web-recovery-pass.ts';
 import { markSharedSettled, sharedSettled } from '../budget/web-cost66-schema.ts';
 import { clearPendingSettlement, pendingSettlements } from '../budget/web-cost66b-schema.ts';
 
@@ -62,7 +63,8 @@ export class WebCloudBudgetClient implements WebAttemptBudget {
   /**
    * The calls to settle are read from the queue web_cost66b_pending (filled by a trigger when a call becomes known,
    * emptied when the budget Worker accepted it): a start with nothing pending reads ~0 rows, not every known call ever made. A queued
-   * call that is no longer a known bill, or is already covered by a settlement mark, just leaves the queue.
+   * call that is no longer a known bill, or is already covered by a settlement mark, just leaves the queue. A call that cannot be
+   * settled stays in the queue for the next start and never keeps the others, or the start itself, waiting.
    */
   async recoverKnown(store: BusinessStore) {
     const pending = pendingSettlements(store);
@@ -70,29 +72,33 @@ export class WebCloudBudgetClient implements WebAttemptBudget {
       pending ??
       store.all<BudgetAttemptKey>(`SELECT operation_id operationId,phase,ordinal
       FROM web_provider_attempts WHERE state='known' AND outcome IN ('succeeded','failed') AND provider<>'byok'`);
-    for (const key of keys as BudgetAttemptKey[]) {
-      const row = store.get<{ state: string; outcome: string | null; provider: string }>(
-        'SELECT state,outcome,provider FROM web_provider_attempts WHERE operation_id=? AND phase=? AND ordinal=?',
-        key.operationId,
-        key.phase,
-        key.ordinal,
-      );
-      if (
-        !row ||
-        row.state !== 'known' ||
-        !['succeeded', 'failed'].includes(row.outcome ?? '') ||
-        row.provider === 'byok'
-      ) {
-        clearPendingSettlement(store, key);
-        continue;
-      }
-      const { id, fingerprint } = budgetAttempt(store, key);
-      if (sharedSettled(store, id)) {
-        clearPendingSettlement(store, key);
-        continue;
-      }
-      ensure(await this.rpc.read(id, fingerprint), 'WEB_SHARED_RECEIPT_MISSING');
-      await this.settleAttempt(store, key);
+    await recoverEach(
+      'live',
+      (keys as BudgetAttemptKey[]).map((key) => () => this.recoverAttempt(store, key)),
+    );
+  }
+  private async recoverAttempt(store: BusinessStore, key: BudgetAttemptKey) {
+    const row = store.get<{ state: string; outcome: string | null; provider: string }>(
+      'SELECT state,outcome,provider FROM web_provider_attempts WHERE operation_id=? AND phase=? AND ordinal=?',
+      key.operationId,
+      key.phase,
+      key.ordinal,
+    );
+    if (
+      !row ||
+      row.state !== 'known' ||
+      !['succeeded', 'failed'].includes(row.outcome ?? '') ||
+      row.provider === 'byok'
+    ) {
+      clearPendingSettlement(store, key);
+      return;
     }
+    const { id, fingerprint } = budgetAttempt(store, key);
+    if (sharedSettled(store, id)) {
+      clearPendingSettlement(store, key);
+      return;
+    }
+    ensure(await this.rpc.read(id, fingerprint), 'WEB_SHARED_RECEIPT_MISSING');
+    await this.settleAttempt(store, key);
   }
 }

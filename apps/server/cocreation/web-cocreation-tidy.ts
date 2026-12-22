@@ -72,6 +72,7 @@ export function parseTidy(text: string): TidyResult | null {
 
 /** The ledger's paid-call spec: 系统状态's list of unknown calls reads the same. */
 export const COCREATION_TIDY_CALLS: PaidCallSpec<'deepseek'> = {
+  source: 'tidy',
   table: 'web_cocreation_tidy_calls',
   provider: 'deepseek',
   codes: {

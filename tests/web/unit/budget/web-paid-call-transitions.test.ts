@@ -25,7 +25,9 @@ import { COCREATION_THEMES } from '../../../../packages/contracts/cocreation-wor
 import { DomainError } from '../../../../packages/domain/errors.ts';
 import { fishSpeechRequest } from '../../../../workers/audio/fish.ts';
 import { T0, tiersFixture } from '../../fixtures/invite-tiers.ts';
+import { cloudBudget } from '../../fixtures/cloud-budget.ts';
 import { assertSettlesLikeLive, consoleSystem } from '../../fixtures/console-unknown.ts';
+import { assertRecoversPastAFailure, recoveryLines, refusingSettle } from '../../fixtures/recovery-pass.ts';
 import { syntheticSelection } from '../../fixtures/provider-selection.ts';
 
 /**
@@ -259,7 +261,7 @@ type Harness = ReturnType<typeof harness>;
 /** A ledger as a case drives it: one call, a recovery pass, and a restart (a new instance over the same database). */
 interface Rig {
   run(requestId: string): Promise<string>;
-  recover(): Promise<number>;
+  recover(): Promise<{ recovered: number; failed: number }>;
   restart(): Rig;
 }
 
@@ -740,7 +742,7 @@ const cases: Case[] = [
         h.state.settleCalls++;
         h.state.settled++;
       };
-      const recovered = await restarted.recover();
+      const { recovered } = await restarted.recover();
       h.budget.settle = settle;
       return { first, again: observe(name, h, `recovered:${recovered}`, [...logs]) };
     },
@@ -805,7 +807,7 @@ const cases: Case[] = [
       await settleTurns();
       const midCall = observe(name, h, 'running', [...logs]);
       const restarted = r.restart();
-      const recovered = await restarted.recover();
+      const { recovered } = await restarted.recover();
       const afterRecover = observe(name, h, `recovered:${recovered}`, [...logs]);
       // The old process finishes (its call fails): it must not disturb what the restart recorded.
       for (const release of h.state.release.splice(0)) release();
@@ -901,7 +903,7 @@ const cases: Case[] = [
       await settleTurns();
       const midCall = observe(name, h, 'running', [...logs]);
       const restarted = r.restart();
-      const recovered = await restarted.recover();
+      const { recovered } = await restarted.recover();
       const after = observe(name, h, `recovered:${recovered}`, [...logs]);
       for (const release of h.state.release.splice(0)) release();
       await running.catch(() => undefined);
@@ -1001,6 +1003,26 @@ const LISTED: Record<
 /** What a player wrote, or which submission it was: never in the owner's list. */
 const PLAYER_WORDS = ['submission-1', '宿舍夜谈', '甲', '乙', '安静', '一起'];
 
+/** The shared ledger of a process that runs without the budget Worker. */
+function localBudget(t: test.TestContext, h: Harness) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'paid-call-unknown-'))),
+    path = join(root, 'budget.sqlite');
+  t.after(() => rmSync(root, { force: true, recursive: true }));
+  WebProviderBudget.initialize(
+    path,
+    (['deepseek', 'fish'] as const).map((provider) => ({
+      source: 'offline-history',
+      provider,
+      digest: 'a'.repeat(64),
+      spentMicros: 0,
+      heldMicros: 0,
+    })),
+  );
+  const shared = new WebProviderBudget(path, h.clock);
+  t.after(() => shared.close());
+  return shared;
+}
+
 for (const name of LEDGERS)
   test(`${name}: 系统状态 lists the UNKNOWN call and the owner settles it from the bill, as a live call; a repeat never resends`, async (t) => {
     captureLogs(t);
@@ -1010,21 +1032,7 @@ for (const name of LEDGERS)
       provider: { kind: 'throws', error: new Error('network interrupted') },
     });
     // The real shared ledger, so the reservation the call left and the owner's settle of it are the budget's own.
-    const root = realpathSync(mkdtempSync(join(tmpdir(), 'paid-call-unknown-'))),
-      path = join(root, 'budget.sqlite');
-    t.after(() => rmSync(root, { force: true, recursive: true }));
-    WebProviderBudget.initialize(
-      path,
-      (['deepseek', 'fish'] as const).map((provider) => ({
-        source: 'offline-history',
-        provider,
-        digest: 'a'.repeat(64),
-        spentMicros: 0,
-        heldMicros: 0,
-      })),
-    );
-    const shared = new WebProviderBudget(path, h.clock);
-    t.after(() => shared.close());
+    const shared = localBudget(t, h);
     const real: Harness = { ...h, budget: shared as unknown as Harness['budget'] };
     const system = consoleSystem({ store: h.store, clock: h.clock, admin: h.f.accounts, budget: shared });
     const ledger = rig(name, real);
@@ -1043,7 +1051,111 @@ for (const name of LEDGERS)
         recover: () => ledger.restart().recover(),
       },
     );
-    // The same request again answers the cause the call kept, and is never sent again.
-    assert.equal(await attempt(() => ledger.restart().run('request-1')), n.providerFailed);
+    // The same request again says that the owner settled it (the cause the call kept says nothing about its cost); it is never sent again.
+    assert.equal(await attempt(() => ledger.restart().run('request-1')), 'PAID_CALL_RECONCILED');
     assert.equal(h.state.providerCalls, 1);
   });
+
+for (const name of LEDGERS)
+  test(`${name}: a bill the shared budget refuses never keeps the ledger's other bills from being settled`, async (t) => {
+    captureLogs(t);
+    const h = harness(t, { reserve: 'ok', settle: new Error('rpc lost'), provider: ok });
+    const settle = refusingSettle();
+    const ledger = rig(name, h);
+    for (const request of ['request-1', 'request-2', 'request-3']) await ledger.run(request);
+    h.budget.settle = async (...args: unknown[]) => settle.check(args[0] as string);
+    const restarted = ledger.restart();
+    await assertRecoversPastAFailure(recoveryLines(t), settle, {
+      source: LISTED[name].source,
+      pending: () =>
+        h.store
+          .all<{ budget_id: string }>(
+            `SELECT budget_id FROM ${NAMES[name].table} WHERE state='known' AND shared_settled=0 ORDER BY rowid`,
+          )
+          .map((row) => row.budget_id),
+      recover: () => restarted.recover(),
+    });
+  });
+
+/**
+ * A reserve whose request was lost before the shared budget stored it: the call is UNKNOWN (it may have been reserved) and holds its
+ * money locally, but the shared budget has no entry to settle. This records what the owner's settle and the recovery do with it.
+ */
+for (const name of LEDGERS)
+  for (const kind of ['local', 'cloud'] as const)
+    for (const share of ['a third', 'nothing'] as const)
+      test(`${name}: the owner settles ${share} of a call the ${kind} shared budget never recorded; it is spent locally and never in the shared budget`, async (t) => {
+        captureLogs(t);
+        const h = harness(t, { reserve: new Error('request lost'), settle: 'ok', provider: ok });
+        const shared = kind === 'local' ? localBudget(t, h) : cloudBudget(h.clock);
+        const settles: number[] = [];
+        h.budget.settle = async (...args: unknown[]) => {
+          const [id, fingerprint, micros, receipt] = args as [string, string, number, unknown];
+          settles.push(micros);
+          shared.settle(id, fingerprint, micros, receipt);
+        };
+        const { system } = consoleSystem({
+          store: h.store,
+          clock: h.clock,
+          admin: h.f.accounts,
+          budget: { settle: (...args) => void shared.settle(...(args as [string, string, number, unknown])) },
+        });
+        const n = NAMES[name];
+        const ledger = rig(name, h);
+        assert.equal(await attempt(() => ledger.run('request-1')), n.unknown);
+        const row = () =>
+          h.store.get<{
+            state: string;
+            held_micros: number;
+            charged_micros: number | null;
+            shared_settled: number;
+            budget_id: string;
+            fingerprint: string;
+          }>(`SELECT * FROM ${n.table}`)!;
+        const { held_micros: held, budget_id, fingerprint } = row();
+        const sharedMoney = () => shared.summary().map((r) => [r.spentMicros, r.heldMicros]);
+        const NOTHING = [
+          [0, 0],
+          [0, 0],
+        ];
+        assert.equal(row().state, 'unknown');
+        assert.equal(shared.read(budget_id, fingerprint), undefined, 'the shared budget has no entry');
+        assert.equal(h.state.providerCalls, 0, 'the provider was never called');
+
+        const settledMicros = share === 'a third' ? Math.floor(held / 3) : 0;
+        const [call] = system.unknownCalls(h.f.owner, {}).calls;
+        const click = () =>
+          system.unknownResolve(h.f.owner, { requestId: 'settle-1', code: call!.code, settledMicros });
+        // The owner is told that the budget is unavailable, although the local ledger has taken the settle.
+        assert.equal(await attempt(async () => JSON.stringify(await click())), 'BUDGET_UNAVAILABLE');
+        assert.deepEqual([row().state, row().charged_micros, row().shared_settled], ['known', settledMicros, 0]);
+        const spending = h.store.get<{ held_micros: number; spent_micros: number }>(
+          'SELECT held_micros,spent_micros FROM web_provider_spending WHERE provider=?',
+          n.provider,
+        )!;
+        assert.deepEqual([spending.held_micros, spending.spent_micros], [0, settledMicros]);
+        // The same click again is answered as done; the call has left the list.
+        assert.equal((await click()).duplicate, true);
+        assert.equal(system.unknownCalls(h.f.owner, {}).calls.length, 0);
+
+        // Every recovery pass asks again, is refused again and leaves the bill pending: it never ends.
+        const lines = recoveryLines(t);
+        const restarted = ledger.restart();
+        for (let pass = 1; pass <= 3; pass++) {
+          assert.deepEqual(await restarted.recover(), { recovered: 0, failed: 1 });
+          assert.equal(settles.length, pass);
+        }
+        assert.deepEqual(
+          [...new Set(lines)],
+          [
+            JSON.stringify({
+              event: 'web_recovery_rows_failed',
+              source: LISTED[name].source,
+              codes: { WEB_SHARED_RECEIPT_INVALID: 1 },
+            }),
+          ],
+        );
+        assert.equal(row().shared_settled, 0);
+        assert.deepEqual(sharedMoney(), NOTHING, 'the shared budget counts neither the hold nor the settled amount');
+        assert.equal(h.state.providerCalls, 0);
+      });
