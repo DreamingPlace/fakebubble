@@ -22,6 +22,7 @@ import {
   markUnknownFreeingTickets,
   notReservedOf,
   recordNotReserved,
+  recoverShared,
   settleShared,
   ticketFreed,
   type Ticket,
@@ -48,6 +49,8 @@ import { previewDraftColumn, previewDraftModel } from './web-preview-draft-model
 export interface WebPreviewBudget {
   reserve(id: string, provider: 'deepseek', fingerprint: string, micros: number): void | Promise<void>;
   settle(id: string, fingerprint: string, micros: number, receipt: unknown): void | Promise<void>;
+  /** The reservation as the budget has it, or undefined: a recovery asks before it gives up on a bill. */
+  read(id: string, fingerprint: string): unknown;
 }
 type Generator = Pick<
   DeepSeekTextGenerator,
@@ -367,10 +370,13 @@ export class WebCharacterPreviewRunner {
   /** Every console ledger's recovery, each row on its own: a row that fails never keeps the others waiting. */
   async recoverBills(): Promise<RecoveryTally> {
     const total: RecoveryTally = { recovered: 0, failed: 0 };
+    const now = this.now();
     const own = () =>
       recoverEach(
         this.tickets.source,
-        this.unsettled.next(this.store).map((row) => () => this.settle(row)),
+        this.unsettled
+          .next(this.store)
+          .map((row) => () => recoverShared(this.store, this.tickets, row, now, this.budget)),
       );
     for (const pass of [
       () => this.compare.recoverBills(),

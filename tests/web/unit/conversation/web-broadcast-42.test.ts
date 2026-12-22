@@ -117,6 +117,7 @@ function fixture(
       return shared.reserve(id, provider, fingerprint, micros);
     },
     settle: (id, fingerprint, micros, receipt) => shared.settle(id, fingerprint, micros, receipt),
+    read: (id, fingerprint) => shared.read(id, fingerprint),
   };
   let mode: Mode = 'normal';
   const sent: { text: string; reservedBeforeSend: boolean }[] = [];

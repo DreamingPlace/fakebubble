@@ -8,6 +8,7 @@ import {
 } from '../../../apps/player-web/src/features/admin/error-sentences.ts';
 import { adminAccountError } from '../../../apps/player-web/src/features/admin/account-admin-page.ts';
 import { PAID_CALL_RECONCILED } from '../../../apps/server/budget/web-unknown-bill.ts';
+import { REFUSAL_STATUS } from '../../../apps/server/platform/web-refusal-status.ts';
 import { statusFailure } from '../../../apps/server/generation/text-wire.ts';
 import { InviteLocalApiError } from '../../../apps/player-web/src/services/invite-local-api.ts';
 
@@ -64,4 +65,12 @@ test('a call the owner settled from the bill never reads as free of charge, and 
   // The cause 按反馈重录 keeps on its UNKNOWN call when DeepSeek answers a server error; the slot shows it.
   assert.equal(statusFailure('deepseek', 500), 'DEEPSEEK_UNAVAILABLE');
   assert.match(ERROR_SENTENCES.DEEPSEEK_UNAVAILABLE!, /结果未确认，不会重发/);
+  // The cause a voice call keeps while it is UNKNOWN: its money is held, so the slot's hover never says that nothing was charged.
+  assert.match(ERROR_SENTENCES.SPEECH_PROVIDER_FAILED!, /结果未确认，不会重发.*预留的金额保留，直到管理员按账单核对/);
+  assert.doesNotMatch(ERROR_SENTENCES.SPEECH_PROVIDER_FAILED!, /扣费/);
+});
+
+test('a bill for a call that never reached the provider is refused with its own sentence', () => {
+  assert.equal(ERROR_SENTENCES.UNKNOWN_CALL_NOT_SENT, '这次调用没有到达供应商，只能按 0 核对。');
+  assert.equal(REFUSAL_STATUS.UNKNOWN_CALL_NOT_SENT, 409);
 });

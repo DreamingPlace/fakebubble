@@ -2,9 +2,13 @@ import assert from 'node:assert/strict';
 import { WebSecurityCounters, installWebAdminActions } from '../../../apps/server/admin/web-admin-actions.ts';
 import type { WebAccountAdmin } from '../../../apps/server/admin/web-account-admin.ts';
 import { WebSystemAdmin, type WebSystemOps } from '../../../apps/server/admin/web-system-admin.ts';
-import { installWebUnknownCalls } from '../../../apps/server/admin/web-unknown-calls.ts';
+import {
+  consoleUnknownCalls,
+  installWebUnknownCalls,
+  unknownCallCode,
+} from '../../../apps/server/admin/web-unknown-calls.ts';
 import type { WebProviderBudget } from '../../../apps/server/budget/web-provider-budget.ts';
-import { reconciledReceipt } from '../../../apps/server/budget/web-unknown-bill.ts';
+import { reconciledReceipt, SHARED_ENTRY_MISSING } from '../../../apps/server/budget/web-unknown-bill.ts';
 import type { Store } from '../../../apps/server/platform/store.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
 
@@ -16,15 +20,22 @@ type ConsoleFixture = {
   budget: WebProviderBudget;
 };
 
+/** What 系统状态 and these checks ask of a shared budget, the local ledger or the budget object's. */
+type SharedLedger = Pick<WebProviderBudget, 'settle'> & {
+  read(id: string, fingerprint: string): unknown;
+  summary(): Array<{ provider: string; spentMicros: number; heldMicros: number }>;
+};
+
 /**
  * 系统状态 on a console runner's own store, clock and accounts: the owner's list of unknown calls and its settle action, with the
- * shared budget's settle forwarded to the fixture's budget and counted. Build it before the run, as the business object does at its
- * start, so the cause a call notes when it goes UNKNOWN lands where the list reads it.
+ * shared budget's read and settle forwarded to the fixture's budget, the settles counted; `down` makes the reads fail. Build it before
+ * the run, as the business object does at its start, so the cause a call notes when it goes UNKNOWN lands where the list reads it.
  */
-export function consoleSystem(f: Omit<ConsoleFixture, 'budget'> & { budget: Pick<WebProviderBudget, 'settle'> }) {
+export function consoleSystem(f: Omit<ConsoleFixture, 'budget'> & { budget: SharedLedger }) {
   installWebAdminActions(f.store);
   installWebUnknownCalls(f.store);
   const sharedSettles: Array<{ id: string; micros: number }> = [];
+  const outage = { down: false };
   const ops: WebSystemOps = {
     flags: () => ({
       signupBonus: true,
@@ -41,9 +52,16 @@ export function consoleSystem(f: Omit<ConsoleFixture, 'budget'> & { budget: Pick
     budget: async () => [],
     retention: async () => ({ failing: 0, oldestAgeBucket: null, lastSuccessAt: null }),
     renewPrices: () => [],
-    settleShared: async (id, fingerprint, micros, receipt) => {
-      sharedSettles.push({ id, micros });
-      f.budget.settle(id, fingerprint, micros, receipt);
+    shared: {
+      read: async (id, fingerprint) => {
+        if (outage.down) throw new Error('offline RPC');
+        return f.budget.read(id, fingerprint);
+      },
+      settleAttempt: async () => assert.fail('a console call is not a live attempt'),
+      settle: async (id, fingerprint, micros, receipt) => {
+        sharedSettles.push({ id, micros });
+        f.budget.settle(id, fingerprint, micros, receipt);
+      },
     },
   };
   const system = new WebSystemAdmin(f.store, f.clock, f.admin, {
@@ -51,7 +69,7 @@ export function consoleSystem(f: Omit<ConsoleFixture, 'budget'> & { budget: Pick
     security: new WebSecurityCounters(f.store, f.clock),
     emailKey: Buffer.alloc(32, 7),
   });
-  return { system, sharedSettles };
+  return { system, sharedSettles, outage };
 }
 
 type Ledger = {
@@ -83,15 +101,15 @@ type Row = {
   budget_id: string;
   fingerprint: string;
 };
-const rowOf = (f: ConsoleFixture, ledger: Ledger) =>
+const rowOf = (f: Pick<ConsoleFixture, 'store'>, ledger: Ledger) =>
   f.store.get<Row>(`SELECT * FROM ${ledger.table} WHERE ${ledger.where}`, ...(ledger.args as never[]))!;
-const spending = (f: ConsoleFixture, provider: string) => ({
+const spending = (f: Pick<ConsoleFixture, 'store'>, provider: string) => ({
   ...f.store.get<{ held_micros: number; spent_micros: number }>(
     'SELECT held_micros,spent_micros FROM web_provider_spending WHERE provider=?',
     provider,
   )!,
 });
-const tickets = (f: ConsoleFixture) =>
+const tickets = (f: Pick<ConsoleFixture, 'store'>) =>
   !f.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_external_budgets'")
     ? null
     : f.store.all<{
@@ -232,4 +250,64 @@ export async function assertSettlesLikeLive(
   assert.equal(system.sharedSettles.length, 1, 'the shared budget was settled once');
   const listAfter = system.system.unknownCalls(f.auth, {});
   assert.deepEqual([listAfter.calls.filter((c) => c.source === expected.source).length, listAfter.resolved], [0, 1]);
+}
+
+/**
+ * One UNKNOWN console call that the shared budget has no entry for (its reserve never landed, so the provider was never called). Any
+ * amount but 0 is refused, and so is every amount while the budget can't be read; a refusal changes nothing. At 0 the row is settled
+ * at once with the fixed code in its receipt: the local hold goes back, the shared budget is not asked to settle, and no recovery
+ * pass has anything left to do.
+ */
+export async function assertSettlesOnlyAtZero(
+  f: Omit<ConsoleFixture, 'budget' | 'admin'> & { budget: SharedLedger; auth: Auth },
+  { system, sharedSettles, outage }: ReturnType<typeof consoleSystem>,
+  ledger: Ledger,
+  expected: { provider: string; recover: () => Promise<unknown> },
+) {
+  const before = rowOf(f, ledger);
+  const held = before.held_micros;
+  assert.equal(before.state, 'unknown');
+  assert.equal(f.budget.read(before.budget_id, before.fingerprint), undefined, 'the shared budget has no entry');
+  const { code } = consoleUnknownCalls(f.store)
+    .filter((call) => call.row.budget_id === before.budget_id)
+    .map((call) => ({ code: unknownCallCode(call.ref) }))[0]!;
+  const spendingBefore = spending(f, expected.provider);
+  const ticketsBefore = tickets(f);
+  const sharedBefore = f.budget.summary();
+  const resolve = (requestId: string, settledMicros: number | 'held') =>
+    system.unknownResolve(f.auth, { requestId, code, settledMicros });
+  const unchanged = () => {
+    assert.deepEqual(rowOf(f, ledger), before);
+    assert.deepEqual(spending(f, expected.provider), spendingBefore);
+    assert.equal(f.store.get<{ n: number }>('SELECT count(*) n FROM web_unknown_resolutions')!.n, 0);
+  };
+  for (const [n, amount] of ([1, Math.floor(held / 3), held, 'held'] as const).entries()) {
+    await assert.rejects(resolve(`not-sent-${n}`, amount), { code: 'UNKNOWN_CALL_NOT_SENT' });
+    unchanged();
+  }
+  outage.down = true;
+  await assert.rejects(resolve('settle-at-zero', 0), { code: 'BUDGET_UNAVAILABLE' });
+  unchanged();
+  outage.down = false;
+
+  // Three clicks at once, two of them the same: all find the call and read the budget, and the first one settles it.
+  const done = { code, heldMicros: held, settledMicros: 0, duplicate: false };
+  const clicks = [resolve('settle-at-zero', 0), resolve('settle-at-zero', 0), resolve('settle-again', 0)] as const;
+  await assert.rejects(clicks[2], { code: 'UNKNOWN_CALL_NOT_FOUND' });
+  assert.deepEqual(await Promise.all([clicks[0], clicks[1]]), [done, { ...done, duplicate: true }]);
+  const after = rowOf(f, ledger);
+  assert.deepEqual(
+    [after.state, after.outcome, after.charged_micros, after.receipt_json, after.shared_settled],
+    ['known', 'failed', 0, JSON.stringify(reconciledReceipt(held, 0, SHARED_ENTRY_MISSING)), 1],
+  );
+  assert.deepEqual(spending(f, expected.provider), {
+    held_micros: spendingBefore.held_micros - held,
+    spent_micros: spendingBefore.spent_micros,
+  });
+  assert.deepEqual(tickets(f), ticketsBefore);
+  assert.deepEqual(await resolve('settle-at-zero', 0), { ...done, duplicate: true });
+  await expected.recover();
+  assert.deepEqual(rowOf(f, ledger), after);
+  assert.deepEqual(sharedSettles, [], 'the shared budget is not asked to settle');
+  assert.deepEqual(f.budget.summary(), sharedBefore, 'the shared budget counts what it counted');
 }

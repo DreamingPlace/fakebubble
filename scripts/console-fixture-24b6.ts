@@ -326,7 +326,11 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
     receipt: { id: 'fake' },
     usageUnits: request.billedTextBytes,
   }));
-  const previews = new WebCharacterPreviewRunner(store, clock, offlineText, { reserve() {}, settle() {} });
+  const previews = new WebCharacterPreviewRunner(store, clock, offlineText, {
+    reserve() {},
+    settle() {},
+    read: () => ({}),
+  });
   // the judge on the synthetic site writes plain hints and says the same thing every time (nothing leaves the machine).
   previews.useRehearsalJudge({
     async completeJson(input) {
@@ -356,7 +360,7 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
           if (JSON.parse(request.body).text.includes('失败')) throw new DomainError('WEB_PROVIDER_WIRE_MISMATCH');
           return { audio: syntheticTone(900), receipt: { id: 'fake-speech' }, usageUnits: request.billedTextBytes };
         },
-        { reserve() {}, settle() {} },
+        { reserve() {}, settle() {}, read: () => ({}) },
       ),
     );
   // 按反馈重录 on the synthetic site: a stand-in text model that places a direction and a laugh inside the line.
@@ -380,7 +384,7 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
             };
           },
         },
-        { reserve() {}, settle() {} },
+        { reserve() {}, settle() {}, read: () => ({}) },
       ),
     );
   // 整理 in the co-creation inbox on the synthetic site: a stand-in text model that returns a tidied story and one flag.
@@ -402,7 +406,7 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
           };
         },
       },
-      { reserve() {}, settle() {} },
+      { reserve() {}, settle() {}, read: () => ({}) },
     ),
   );
   // 生成 of the wording pool on the synthetic site: a stand-in text model that drafts eight wordings per theme.
@@ -430,7 +434,7 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
           };
         },
       },
-      { reserve() {}, settle() {} },
+      { reserve() {}, settle() {}, read: () => ({}) },
     ),
   );
   const app = new WebProviderServer(store, config, clock, runner, undefined, previews, {

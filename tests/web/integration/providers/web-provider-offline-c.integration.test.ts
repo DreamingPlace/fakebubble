@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { Store } from '../../../../apps/server/platform/store.ts';
 import { WebProviderOffline } from '../../../../apps/server/generation/web-provider-offline.ts';
@@ -21,7 +23,8 @@ import { sceneState } from '../../../../apps/server/conversation/scenes.ts';
 import { userStore } from '../../../../apps/server/platform/store-boundary.ts';
 import { WebVerticalPublisher } from '../../../../apps/server/conversation/web-vertical-publisher.ts';
 import { WebCloudBudgetClient } from '../../../../apps/server/cloudflare/web-budget-client.ts';
-import type { WebAttemptBudget } from '../../../../apps/server/budget/web-provider-budget-contract.ts';
+import { budgetAttempt, type WebAttemptBudget } from '../../../../apps/server/budget/web-provider-budget-contract.ts';
+import { WebProviderBudget } from '../../../../apps/server/budget/web-provider-budget.ts';
 import type { CloudBudgetEntry } from '../../../../apps/server/cloudflare/web-budget.ts';
 import { installCost66b, pendingSettlements } from '../../../../apps/server/budget/web-cost66b-schema.ts';
 import { recoveryLines } from '../../fixtures/recovery-pass.ts';
@@ -730,6 +733,80 @@ test('live recovery: a bill whose reservation is missing stays queued; the other
   await runner.runSpeech(f.queue.claimAudio(f.coordinator, 'live-recovery')!, new AbortController().signal);
   assert.deepEqual([calls, settled], [1, ['review', 'speech']]);
   assert.equal(pendingSettlements(f.store)!.length, 1);
+});
+
+test('live recovery: a bill without a shared entry waits 10 minutes, then is marked settled once and leaves the queue', async (t) => {
+  const f = audioFixture(t);
+  installCost66b(f.store);
+  const key = f.known('draft', { opaque: 'draft' });
+  const attempt = () => ({ ...budgetAttempt(f.store, key).row });
+  const before = attempt();
+  let reads = 0,
+    down = false;
+  const budget = new WebCloudBudgetClient({
+    read: async () => {
+      reads++;
+      if (down) throw new Error('offline RPC');
+      return undefined;
+    },
+    reserve: async () => assert.fail('recovery reserves nothing'),
+    settle: async () => assert.fail('there is nothing to settle'),
+  });
+  const lines = recoveryLines(t);
+  const start = async (at: number) => {
+    lines.length = reads = 0;
+    f.advance(at);
+    await f.makeRunner(async () => assert.fail('nothing is sent'), budget).whenReady();
+    return [pendingSettlements(f.store)!.length, reads];
+  };
+  const line = (event: string, codes: Record<string, number>) => JSON.stringify({ event, source: 'live', codes });
+  // Exactly 10 minutes after it was sent is not older than that.
+  assert.deepEqual(await start(before.sent_at! + 600_000), [1, 1]);
+  assert.deepEqual(lines, [line('web_recovery_rows_failed', { WEB_SHARED_RECEIPT_MISSING: 1 })]);
+  down = true;
+  assert.deepEqual(await start(before.sent_at! + 600_001), [1, 1], 'a failed read marks nothing');
+  assert.equal(lines.length, 1);
+  down = false;
+  assert.deepEqual(await start(before.sent_at! + 600_001), [0, 1]);
+  assert.deepEqual(lines, [line('web_recovery_rows_marked', { SHARED_ENTRY_MISSING: 1 })]);
+  assert.deepEqual(attempt(), before, 'the bill itself does not change');
+  assert.deepEqual(await start(before.sent_at! + 600_002), [0, 0], 'the next start does not ask again');
+  assert.deepEqual(lines, []);
+});
+
+test('the local shared budget settles past a bill it refuses, and still skips one it has no entry for', (t) => {
+  const f = setup(t);
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'web-recover-known-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = join(root, 'budget.sqlite');
+  WebProviderBudget.initialize(
+    path,
+    (['deepseek', 'fish'] as const).map((provider) => ({
+      source: 'offline-history',
+      provider,
+      digest: 'a'.repeat(64),
+      spentMicros: 0,
+      heldMicros: 0,
+    })),
+  );
+  const budget = new WebProviderBudget(path, { now: () => now });
+  t.after(() => budget.close());
+  const { output, spokenText } = f.acceptedReview();
+  const bad = budgetAttempt(f.store, f.known('draft', { opaque: 'draft' }));
+  const good = budgetAttempt(f.store, f.known('review', output));
+  const absent = budgetAttempt(f.store, f.known('speech', syntheticTone(), 0, spokenText));
+  // The first reservation was made for another request; the second is this one's.
+  budget.reserve(bad.id, 'deepseek', 'b'.repeat(64), bad.row.held_micros);
+  budget.reserve(good.id, 'deepseek', good.fingerprint, good.row.held_micros);
+  const lines = recoveryLines(t);
+  budget.recoverKnown(f.store);
+  const { state, charged_micros } = budget.read(good.id, good.fingerprint)!;
+  assert.deepEqual([state, charged_micros], ['known', good.row.charged_micros]);
+  assert.equal(budget.read(bad.id, 'b'.repeat(64))!.state, 'sent', 'the refused one keeps its hold');
+  assert.equal(budget.read(absent.id, absent.fingerprint), undefined);
+  assert.deepEqual(lines, [
+    JSON.stringify({ event: 'web_recovery_rows_failed', source: 'live', codes: { WEB_SHARED_REQUEST_CONFLICT: 1 } }),
+  ]);
 });
 
 test('a live reserve whose request was lost leaves the call unsent, never UNKNOWN: there is nothing for the owner to settle', async (t) => {

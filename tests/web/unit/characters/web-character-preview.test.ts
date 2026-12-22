@@ -32,8 +32,14 @@ import { TICKET_FREED } from '../../../../apps/server/budget/web-external-ticket
 import { NOT_RESERVED } from '../../../../apps/server/budget/web-paid-call.ts';
 import { WebBudgetGuard, BUDGET_BREAKER_FAILURES } from '../../../../apps/server/cloudflare/web-budget-guard.ts';
 import { DomainError } from '../../../../packages/domain/errors.ts';
-import { assertSettlesLikeLive, consoleSystem } from '../../fixtures/console-unknown.ts';
-import { assertRecoversPastAFailure, recoveryLines, refusingSettle } from '../../fixtures/recovery-pass.ts';
+import { assertSettlesLikeLive, assertSettlesOnlyAtZero, consoleSystem } from '../../fixtures/console-unknown.ts';
+import {
+  assertMarksAMissingEntry,
+  assertRecoversPastAFailure,
+  patchySharedBudget,
+  recoveryLines,
+  refusingSettle,
+} from '../../fixtures/recovery-pass.ts';
 
 function fixture(t: test.TestContext) {
   let now = 1_800_000_000_000;
@@ -191,6 +197,7 @@ test('unknown and lost reservation replies retain shared/local money across runn
       job = f.start();
     if (!lostReserve) f.mode('unknown');
     const authority: WebPreviewBudget = {
+      read: (...args) => f.budget.read(...args),
       reserve: (...args) => {
         f.budget.reserve(...args);
         throw new Error('lost RPC reply');
@@ -222,6 +229,7 @@ test('lost known settlement response resumes review only, including an idempoten
     job = f.start();
   let lost = true;
   const authority: WebPreviewBudget = {
+    read: (...args) => f.budget.read(...args),
     reserve: (...a) => f.budget.reserve(...a),
     settle: (...a) => {
       f.budget.settle(...a);
@@ -257,6 +265,7 @@ test('revocation during budget await prevents dispatch without ending the admin 
     auth = { ...f.auth, cookie: login.cookie, csrf: login.csrf };
   const job = f.chars.startPreview(auth, 'wei-guagua', f.input);
   const authority: WebPreviewBudget = {
+    read: (...args) => f.budget.read(...args),
     reserve: (...a) => {
       f.budget.reserve(...a);
       f.admin.setPermissions(f.auth.cookie, f.auth.csrf, f.auth.origin, grant.memberId, []);
@@ -340,6 +349,7 @@ test('crash lease classification during a pending reservation fences the late ca
       reserved = resolve;
     });
   const authority: WebPreviewBudget = {
+    read: (...args) => f.budget.read(...args),
     reserve: async (...args) => {
       f.budget.reserve(...args);
       reserved();
@@ -410,6 +420,7 @@ test('late old worker cannot mark the successor review UNKNOWN after a known-dra
       oldSettled = r;
     });
   const oldBudget: WebPreviewBudget = {
+    read: (...args) => f.budget.read(...args),
     reserve: (...a) => f.budget.reserve(...a),
     settle: async (...a) => {
       f.budget.settle(...a);
@@ -519,6 +530,7 @@ test('an UNKNOWN preview attempt frees its ticket once (lost reserve reply, fail
     const job = f.start();
     const controller = new AbortController();
     const authority: WebPreviewBudget = {
+      read: (...args) => f.budget.read(...args),
       reserve: (...args) => {
         f.budget.reserve(...args);
         if (failure === 'reserve') throw new Error('lost RPC reply');
@@ -662,6 +674,7 @@ test('a preview call the shared budget certainly did not reserve is known, faile
       const guard = code === 'breaker' ? await openBreaker(f) : null;
       let settles = 0;
       const authority: WebPreviewBudget = {
+        read: (...args) => f.budget.read(...args),
         reserve: async (...args) => {
           const [id] = args;
           if (!id.endsWith(`"${phase}"]`)) return f.budget.reserve(...args);
@@ -713,6 +726,7 @@ test('a timeout during the preview reserve stays UNKNOWN, whether or not the res
     withOtherCall(f);
     const job = f.start();
     const authority: WebPreviewBudget = {
+      read: (...args) => f.budget.read(...args),
       reserve: (...args) => {
         if (reserved) f.budget.reserve(...args);
         throw new DOMException('The operation timed out.', 'TimeoutError');
@@ -805,6 +819,7 @@ test('a call whose lease runs out mid-call logs one line with the lease cause, c
 /** Previews whose draft bill is known and was never accepted by the shared budget. */
 async function unsettledPreviews(f: ReturnType<typeof fixture>, requests: string[]) {
   const lost = f.runner({
+    read: (...args) => f.budget.read(...args),
     reserve: (...args) => f.budget.reserve(...args),
     settle: () => {
       throw new Error('rpc lost');
@@ -827,6 +842,7 @@ test('a preview bill the shared budget refuses never keeps the other preview bil
   await unsettledPreviews(f, ['preview-1', 'preview-2', 'preview-3']);
   const settle = refusingSettle();
   const runner = f.runner({
+    read: (...args) => f.budget.read(...args),
     reserve: (...args) => f.budget.reserve(...args),
     settle: (...args) => {
       settle.check(args[0]);
@@ -850,6 +866,7 @@ test('a failing bill neither stops the queue and the ledgers after it, nor wakes
   let others = 0,
     woke = 0;
   const runner = f.runner({
+    read: (...args) => f.budget.read(...args),
     reserve: (...args) => f.budget.reserve(...args),
     settle: (...args) => {
       settle.check(args[0]);
@@ -888,4 +905,39 @@ test('a failing bill neither stops the queue and the ledgers after it, nor wakes
   settle.refused.clear();
   await pass();
   assert.deepEqual([unsettled(f), woke], [[], 1]);
+});
+
+test('a preview call the shared budget never recorded settles at 0 only, without the shared budget', async (t) => {
+  const f = fixture(t);
+  const system = consoleSystem(f);
+  const job = f.start();
+  const r = f.runner({
+    read: (...args) => f.budget.read(...args),
+    reserve: () => {
+      throw new Error('request lost');
+    },
+    settle: () => assert.fail('nothing to settle'),
+  });
+  await r.run(r.claim()!, signal());
+  await assertSettlesOnlyAtZero(
+    f,
+    system,
+    { table: 'web_character_preview_attempts', where: 'preview_id=?', args: [job.previewId] },
+    { provider: 'deepseek', recover: () => f.runner().recoverBills() },
+  );
+});
+
+test('a known preview bill without a shared entry waits 10 minutes, then is marked settled once', async (t) => {
+  const f = fixture(t);
+  await unsettledPreviews(f, ['preview-1', 'preview-2', 'preview-3']);
+  const shared = patchySharedBudget();
+  const runner = f.runner({ ...shared, reserve: (...args) => f.budget.reserve(...args) });
+  await assertMarksAMissingEntry(recoveryLines(t), shared, {
+    source: 'preview',
+    table: 'web_character_preview_attempts',
+    store: f.store,
+    clock: f.clock,
+    recover: () => runner.recoverBills(),
+    tick: f.tick,
+  });
 });

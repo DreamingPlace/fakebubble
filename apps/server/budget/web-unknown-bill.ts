@@ -1,12 +1,22 @@
 import { ensure } from '../../../packages/domain/errors.ts';
 import type { BusinessStore, SQLInputValue } from '../platform/store-contract.ts';
 
-/** The receipt of a call the owner settled from the provider's bill (已按账单核对): what was held and what the bill said. */
-export const reconciledReceipt = (heldMicros: number, settledMicros: number) => ({
+/** Why a bill counts as settled although the shared budget never took it: the budget has no entry for its reservation. */
+export const SHARED_ENTRY_MISSING = 'SHARED_ENTRY_MISSING';
+/**
+ * The receipt of a call the owner settled from the provider's bill (已按账单核对): what was held and what the bill said, and
+ * SHARED_ENTRY_MISSING when the shared budget has no entry to settle.
+ */
+export const reconciledReceipt = (
+  heldMicros: number,
+  settledMicros: number,
+  sharedEntry?: typeof SHARED_ENTRY_MISSING,
+) => ({
   reconciled: true,
   source: 'provider_bill',
   settledMicros,
   heldMicros,
+  ...(sharedEntry ? { sharedEntry } : {}),
 });
 /** What a request answers whose call the owner settled that way: there is no result, and it is not sent again. */
 export const PAID_CALL_RECONCILED = 'PAID_CALL_RECONCILED';
@@ -34,12 +44,13 @@ export function settleUnknownBill(
   },
   settledMicros: number,
   now: number,
+  sharedEntry?: typeof SHARED_ENTRY_MISSING,
 ) {
   ensure(
     Number.isSafeInteger(settledMicros) && settledMicros >= 0 && settledMicros <= row.heldMicros,
     'WEB_PROVIDER_RECEIPT_INVALID',
   );
-  const receipt = reconciledReceipt(row.heldMicros, settledMicros);
+  const receipt = reconciledReceipt(row.heldMicros, settledMicros, sharedEntry);
   ensure(
     store.run(
       `UPDATE ${row.table} SET state='known',outcome='failed',${row.also}charged_micros=?,receipt_json=?,settled_at=?
@@ -122,7 +133,7 @@ export function ledgerRow<Row>(store: BusinessStore, ledger: UnknownLedger<Row>,
  * 已按账单核对 for a console call, exactly as for a live call (WebProviderOffline.reconcileUnknown): the owner checked the
  * provider's bill and settles the UNKNOWN row at `settled` (0 to the held amount). In one transaction the row becomes a known failed
  * bill with the reconciled receipt, the local hold goes to spent at that amount, and the ledger's own `afterSettle` runs. The shared
- * budget is settled afterwards by `settleSharedRow`.
+ * budget is settled afterwards by `settleSharedRow`; with `sharedEntry` it has no entry for the call, and the row is settled at once.
  */
 export function reconcileUnknownRow<Row extends { held_micros: number }>(
   store: BusinessStore,
@@ -130,6 +141,7 @@ export function reconcileUnknownRow<Row extends { held_micros: number }>(
   key: readonly SQLInputValue[],
   settled: number,
   now: number,
+  sharedEntry?: typeof SHARED_ENTRY_MISSING,
 ) {
   const { table, key: columns } = checked(ledger);
   return store.transaction(() => {
@@ -144,12 +156,13 @@ export function reconcileUnknownRow<Row extends { held_micros: number }>(
         table,
         where: whereKey(columns),
         key,
-        also: ledger.settleAlso ?? '',
+        also: `${ledger.settleAlso ?? ''}${sharedEntry ? 'shared_settled=1,' : ''}`,
         provider: holder,
         heldMicros: row.held_micros,
       },
       settled,
       now,
+      sharedEntry,
     );
     ledger.afterSettle?.(store, row);
     return { heldMicros: row.held_micros, settledMicros: settled, provider: holder };
@@ -166,7 +179,7 @@ export async function settleSharedRow<Row>(
   row: Row,
   settle: (id: string, fingerprint: string, micros: number, receipt: unknown) => void | Promise<void>,
 ) {
-  const { table, key } = checked(ledger);
+  checked(ledger);
   const fields = row as Record<string, unknown>;
   if (fields.shared_settled) return;
   ensure(
@@ -180,5 +193,12 @@ export async function settleSharedRow<Row>(
       fields.charged_micros as number,
       JSON.parse(fields.receipt_json as string),
     );
-  store.run(`UPDATE ${table} SET shared_settled=1 WHERE ${whereKey(key)} AND state='known'`, ...keyOf(ledger, row));
+  markSharedRow(store, ledger, row);
+}
+/** The known bill needs nothing more from the shared budget. */
+export function markSharedRow<Row>(store: BusinessStore, ledger: UnknownLedger<Row>, row: Row) {
+  store.run(
+    `UPDATE ${ledger.table} SET shared_settled=1 WHERE ${whereKey(ledger.key)} AND state='known'`,
+    ...keyOf(ledger, row),
+  );
 }

@@ -46,7 +46,9 @@ import {
   type UnknownCallsView,
 } from './web-unknown-calls.ts';
 import { WebProviderOffline } from '../generation/web-provider-offline.ts';
-import { ledgerRow, reconcileUnknownRow, settleSharedRow } from '../budget/web-unknown-bill.ts';
+import { ledgerRow, reconcileUnknownRow, settleSharedRow, SHARED_ENTRY_MISSING } from '../budget/web-unknown-bill.ts';
+import { markAttemptSettled } from '../budget/web-cost66b-schema.ts';
+import { budgetAttempt } from '../budget/web-provider-budget-contract.ts';
 import {
   emailDigest,
   grantToPlayers,
@@ -98,16 +100,15 @@ type Store = BusinessStore & ModelFlags;
 export interface WebSystemOps extends WebSystemSources {
   renewPrices(): PriceRenewal[];
   topUp?(requestId: string, provider: 'deepseek' | 'fish', micros: number): Promise<BudgetTopUpResult>;
-  /**
-   * Mirror the local settlement in the shared budget using the stored attempt, not a second amount from the caller.
-   * Without a shared ledger there is nothing to mirror; recoverKnown repairs a failed settlement on the next start.
-   */
-  settleAttempt?(key: { operationId: string; phase: string; ordinal: number }): Promise<void>;
-  /**
-   * The shared budget's settle, for a call of a console ledger (单次预演, 审核对比, 多轮预演): called with the stored row's own
-   * reservation and amount. Without it the runner's next recovery pass settles the row (it is a known bill not yet settled).
-   */
-  settleShared?(id: string, fingerprint: string, micros: number, receipt: unknown): Promise<void>;
+  /** The shared budget, for the owner's 已按账单核对. Without one (a local harness) there is nothing to check or to settle. */
+  shared?: {
+    /** The reservation as the shared budget has it, or undefined when it has none. */
+    read(id: string, fingerprint: string): Promise<unknown>;
+    /** Settle a player's call at the amount of its stored attempt; recoverKnown repairs a failed settle on the next start. */
+    settleAttempt(key: { operationId: string; phase: string; ordinal: number }): Promise<void>;
+    /** Settle a call of a console ledger with the stored row's own reservation and amount; its next recovery pass repairs a failure. */
+    settle(id: string, fingerprint: string, micros: number, receipt: unknown): Promise<void>;
+  };
   /** Record the full foreign-key check as the operator's result for this version; a harness may omit it. */
   checkForeignKeys?(): NonNullable<SystemIntegrity>;
   /** Release held guest purges for the normal sweep to retry, returning only the count. */
@@ -272,7 +273,8 @@ export class WebSystemAdmin {
   }
   /**
    * Only the owner can settle a held call, one at a time, after checking the bill: use the held amount or a lower
-   * billed amount in USD micros. Settle the shared budget at the same amount.
+   * billed amount in USD micros. Settle the shared budget at the same amount. A call the shared budget has no entry for never
+   * reached the provider: it settles at 0 only, without the shared budget.
    */
   async unknownResolve(auth: Auth, input: unknown) {
     const actor = this.actor(auth, 'owner');
@@ -310,6 +312,24 @@ export class WebSystemAdmin {
     const key = call.live
       ? { operationId: call.live.operation_id, phase: call.live.phase, ordinal: call.live.ordinal }
       : null;
+    const { shared } = this.ops ?? {};
+    const reservation = key
+      ? budgetAttempt(this.store, key)
+      : {
+          id: call.console!.row.budget_id as string,
+          fingerprint: call.console!.row.fingerprint as string,
+        };
+    // Nothing is settled before the shared budget says what it has. Without an entry the reserve never landed, and a provider is only
+    // called after its reserve: there is no bill, so 0 is the only true amount.
+    let sharedEntry: typeof SHARED_ENTRY_MISSING | undefined;
+    if (shared) {
+      try {
+        if (!(await shared.read(reservation.id, reservation.fingerprint))) sharedEntry = SHARED_ENTRY_MISSING;
+      } catch {
+        throw new DomainError('BUDGET_UNAVAILABLE');
+      }
+      ensure(!sharedEntry || settled === 0, 'UNKNOWN_CALL_NOT_SENT');
+    }
     const result = once(
       this.store,
       this.clock.now(),
@@ -320,8 +340,15 @@ export class WebSystemAdmin {
         adminId: actor.memberId,
       },
       () => {
-        if (key) new WebProviderOffline(this.store, this.clock).reconcileUnknown(key, settled);
-        else reconcileUnknownRow(this.store, call.console!.ledger, call.console!.key, settled, this.clock.now());
+        // Another click may have settled it while the shared budget was read.
+        ensure(findUnknownCall(this.store, ref), 'UNKNOWN_CALL_NOT_FOUND');
+        if (key) {
+          new WebProviderOffline(this.store, this.clock).reconcileUnknown(key, settled, sharedEntry);
+          if (sharedEntry) markAttemptSettled(this.store, key, reservation.id);
+        } else {
+          const { ledger, key: consoleKey } = call.console!;
+          reconcileUnknownRow(this.store, ledger, consoleKey, settled, this.clock.now(), sharedEntry);
+        }
         this.store.run(
           'INSERT INTO web_unknown_resolutions(ref,held_micros,settled_micros,member_id,resolved_at) VALUES (?,?,?,?,?)',
           ref,
@@ -334,17 +361,16 @@ export class WebSystemAdmin {
         return { code: unknownCallCode(ref), heldMicros, settledMicros: settled };
       },
     );
+    if (!shared || sharedEntry) return result;
     // The shared budget, after the local settlement; a failure is repaired at the next start (recoverKnown, or the console
-    // runner's recovery pass) and reported.
+    // ledger's recovery pass) and reported.
     try {
-      if (key) await this.ops?.settleAttempt?.(key);
+      if (key) await shared.settleAttempt(key);
       else {
         const { ledger, key: consoleKey } = call.console!;
-        const ops = this.ops;
-        if (ops?.settleShared)
-          await settleSharedRow(this.store, ledger, ledgerRow(this.store, ledger, consoleKey)!, (...args) =>
-            ops.settleShared!(...args),
-          );
+        await settleSharedRow(this.store, ledger, ledgerRow(this.store, ledger, consoleKey)!, (...args) =>
+          shared.settle(...args),
+        );
       }
     } catch {
       throw new DomainError('BUDGET_UNAVAILABLE');

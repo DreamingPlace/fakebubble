@@ -262,8 +262,8 @@ try {
       await button.click();
       await first.locator('.rh-voice-fault .admin-error-text').waitFor({ timeout: 10_000 });
       check(
-        /没有成功/.test((await first.locator('.rh-voice-fault').textContent()) ?? ''),
-        `${at}: a failed 配音 says so on that reply`,
+        /结果未确认.*预留的金额保留/.test((await first.locator('.rh-voice-fault').textContent()) ?? ''),
+        `${at}: a 配音 without a clear answer says so on that reply, and that its money stays held`,
       );
       check(
         (await first.locator('.rh-voice-fault').innerText()).includes('SPEECH_PROVIDER_FAILED') === false,

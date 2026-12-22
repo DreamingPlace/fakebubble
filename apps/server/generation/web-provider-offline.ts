@@ -26,7 +26,7 @@ import { applyReview, parseDraft } from './writer-v8.ts';
 import { requireWebContent, webCloudContentExpired } from '../admission/web-retention.ts';
 import type { WebStageClaim } from '../admission/web-stage-queue.ts';
 import { noteUnknownCode } from '../admin/web-unknown-calls.ts';
-import { settleUnknownBill } from '../budget/web-unknown-bill.ts';
+import { settleUnknownBill, type SHARED_ENTRY_MISSING } from '../budget/web-unknown-bill.ts';
 import { WebDispatchLedger } from '../budget/web-dispatch-ledger.ts';
 import { recordReplyEnd, type ReplyEndCause } from '../budget/web-reply-ends.ts';
 import { requireWebRuntime, type WebRuntimeStore as WebStore } from '../platform/web-store-contract.ts';
@@ -593,9 +593,10 @@ export class WebProviderOffline {
   /**
    * The OWNER settled an UNKNOWN call from the provider's bill (at the held amount, or lower). Only ever called from his
    * explicit action, never automatically. The local hold becomes the charge; the caller then settles the shared budget at the
-   * same amount (settleAttempt reads this row). An UNKNOWN call is not retried and not released any other way.
+   * same amount (settleAttempt reads this row), or passes `sharedEntry` when the shared budget has no entry to settle. An UNKNOWN call
+   * is not retried and not released any other way.
    */
-  reconcileUnknown(key: Key, chargedMicros: number) {
+  reconcileUnknown(key: Key, chargedMicros: number, sharedEntry?: typeof SHARED_ENTRY_MISSING) {
     this.check();
     return this.store.transaction(() => {
       const row = this.attempt(key);
@@ -612,6 +613,7 @@ export class WebProviderOffline {
         },
         chargedMicros,
         this.now(),
+        sharedEntry,
       );
       if (row.stage_version !== null)
         this.capacity.confirm(

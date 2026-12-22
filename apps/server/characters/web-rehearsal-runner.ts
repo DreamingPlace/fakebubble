@@ -24,6 +24,7 @@ import {
   markUnknownFreeingTickets,
   notReservedOf,
   recordNotReserved,
+  recoverShared,
   settleShared,
   ticketFreed,
   type Ticket,
@@ -427,9 +428,12 @@ export class WebRehearsalRunner {
   }
   async recoverBills(): Promise<RecoveryTally> {
     if (!this.on) return { recovered: 0, failed: 0 };
+    const now = this.now();
     return recoverEach(
       REHEARSAL_LEDGER.source,
-      this.unsettled.next(this.store).map((row) => () => this.settle(row)),
+      this.unsettled
+        .next(this.store)
+        .map((row) => () => recoverShared(this.store, REHEARSAL_LEDGER, row, now, this.budget)),
     );
   }
   /**

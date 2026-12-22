@@ -9,8 +9,14 @@ import { migrateWebProviderOffline } from '../../../../apps/server/generation/we
 import type { WebRuntimeStore } from '../../../../apps/server/platform/web-store-contract.ts';
 import { configureWebProvider } from '../../../../apps/server/generation/web-provider-configuration.ts';
 import { syntheticSelection } from '../../fixtures/provider-selection.ts';
-import { assertSettlesLikeLive, consoleSystem } from '../../fixtures/console-unknown.ts';
-import { assertRecoversPastAFailure, recoveryLines, refusingSettle } from '../../fixtures/recovery-pass.ts';
+import { assertSettlesLikeLive, assertSettlesOnlyAtZero, consoleSystem } from '../../fixtures/console-unknown.ts';
+import {
+  assertMarksAMissingEntry,
+  assertRecoversPastAFailure,
+  patchySharedBudget,
+  recoveryLines,
+  refusingSettle,
+} from '../../fixtures/recovery-pass.ts';
 import { WebAccountAdmin } from '../../../../apps/server/admin/web-account-admin.ts';
 import { WebCharacterAdmin } from '../../../../apps/server/characters/web-character-admin.ts';
 import { installWebCharacterCatalog } from '../../../../apps/server/characters/web-character-catalog.ts';
@@ -321,6 +327,8 @@ function fixture(t: test.TestContext) {
     beforeReserve: null as null | ((phase: string) => void),
     /** Runs before the shared budget settles, with the reservation's id; a throw here means it was not settled. */
     beforeSettle: null as ((id: string) => void) | null,
+    /** Answers the shared budget's read in its place. */
+    read: null as ((id: string) => unknown) | null,
     /** Runs once the shared budget has reserved (it may throw, or abort the run). */
     afterReserve: null as null | (() => void),
     /** Runs while a call is at the provider, before its answer comes back (it may throw). */
@@ -370,6 +378,7 @@ function fixture(t: test.TestContext) {
       behaviour.beforeSettle?.(args[0]);
       budget.settle(...args);
     },
+    read: (...args) => (behaviour.read ?? budget.read.bind(budget))(...args),
   };
   const runner = () => new WebCharacterPreviewRunner(store, clock, generator, authority);
   return {
@@ -970,5 +979,47 @@ test('a compare bill the shared budget refuses never keeps the other compare bil
     source: 'compare',
     pending,
     recover: () => runner.recoverBills(),
+  });
+});
+
+test('a compare call the shared budget never recorded settles at 0 only, without the shared budget', async (t) => {
+  const f = fixture(t);
+  const system = consoleSystem(f);
+  f.start();
+  f.behaviour.beforeReserve = () => {
+    throw new Error('request lost');
+  };
+  const r = f.runner();
+  await r.run(r.claim()!, signal());
+  await assertSettlesOnlyAtZero(
+    f,
+    system,
+    {
+      table: 'web_review_compare_attempts',
+      where: 'rowid=(SELECT min(rowid) FROM web_review_compare_attempts)',
+      args: [],
+    },
+    { provider: 'deepseek', recover: () => f.runner().recoverBills() },
+  );
+});
+
+test('a known compare bill without a shared entry waits 10 minutes, then is marked settled once', async (t) => {
+  const f = fixture(t);
+  f.start();
+  f.behaviour.beforeSettle = () => {
+    throw new Error('rpc lost');
+  };
+  await drain(f);
+  const shared = patchySharedBudget();
+  f.behaviour.beforeSettle = shared.settle;
+  f.behaviour.read = shared.read;
+  const runner = f.runner();
+  await assertMarksAMissingEntry(recoveryLines(t), shared, {
+    source: 'compare',
+    table: 'web_review_compare_attempts',
+    store: f.store,
+    clock: f.clock,
+    recover: () => runner.recoverBills(),
+    tick: f.tick,
   });
 });
