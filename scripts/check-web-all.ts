@@ -58,7 +58,6 @@ const WEBKIT: Record<string, 'all' | 'part' | 'opt-in'> = {
   'part-65': 'opt-in',
   'points-history': 'part',
   'share-45': 'part',
-  'wave-49': 'all',
 };
 const WEBKIT_ON_MAC = 'WebKit only on the Mac gate';
 
@@ -88,8 +87,8 @@ const SERIAL_SECONDS: Record<string, number> = {
   'admin-audit': 140,
   'console-24b6c': 132,
   'part-44': 125,
+  'share-45': 117,
   'rehearsal-35': 109,
-  'share-45': 88,
   'console-24b6b': 81,
   browser: 80,
   'clip-takes-30': 72,
