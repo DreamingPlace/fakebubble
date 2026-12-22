@@ -3,6 +3,7 @@ import { DomainError } from '../../../packages/domain/errors.ts';
 import { consoleCallRef, noteUnknownCode, noteUnknownRef } from '../admin/web-unknown-calls.ts';
 import { keyOf, settleSharedRow, type UnknownLedger } from './web-unknown-bill.ts';
 import { NOT_RESERVED } from './web-paid-call.ts';
+import { recoverSharedRow, type RecoveryBudget } from './web-recovery-pass.ts';
 
 /**
  * An UNKNOWN provider call keeps its MONEY (held_micros stays held until the owner checks the bill) but it does not keep
@@ -205,6 +206,14 @@ export const settleShared = <Row>(
   row: Row,
   settle: (id: string, fingerprint: string, micros: number, receipt: unknown) => void | Promise<void>,
 ) => settleSharedRow(store, asUnknownLedger(ledger), row, settle);
+/** Recover a known bill of a ticket ledger that the shared budget has not accepted (see recoverSharedRow). */
+export const recoverShared = <Row>(
+  store: BusinessStore,
+  ledger: TicketLedger<Row>,
+  row: Row,
+  now: number,
+  budget: RecoveryBudget,
+) => recoverSharedRow(store, asUnknownLedger(ledger), row, now, budget);
 
 /**
  * The receipt of a call whose shared reservation certainly did not happen. It is not a provider receipt: it carries no usage and no

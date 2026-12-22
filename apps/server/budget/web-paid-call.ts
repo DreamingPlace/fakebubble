@@ -1,7 +1,13 @@
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import { causeCode, recoverEach, UnsettledBills, type RecoveryTally } from './web-recovery-pass.ts';
+import {
+  causeCode,
+  recoverEach,
+  settleOrMarkMissing,
+  UnsettledBills,
+  type RecoveryTally,
+} from './web-recovery-pass.ts';
 import { PAID_CALL_RECONCILED, reconciledByOwner, type UnknownSource } from './web-unknown-bill.ts';
 
 /**
@@ -23,6 +29,8 @@ import { PAID_CALL_RECONCILED, reconciledByOwner, type UnknownSource } from './w
 export interface PaidCallBudget<P extends string> {
   reserve(id: string, provider: P, fingerprint: string, micros: number): void | Promise<void>;
   settle(id: string, fingerprint: string, micros: number, receipt: unknown): void | Promise<void>;
+  /** The reservation as the budget has it, or undefined: a recovery asks before it gives up on a bill. */
+  read(id: string, fingerprint: string): unknown;
 }
 
 /** The codes of a reserve that certainly sent nothing and reserved nothing: the budget refused, or the budget guard held the call back before any RPC. */
@@ -137,7 +145,7 @@ export class WebPaidCall<P extends string> {
   private readonly spec: PaidCallSpec<P>;
   private readonly inFlight = new Set<string>();
   private readonly settling = new Set<string>();
-  private readonly unsettled: UnsettledBills<{ id: string }>;
+  private readonly unsettled: UnsettledBills<PaidRow & { created_at: number }>;
   constructor(store: BusinessStore, clock: Clock, budget: PaidCallBudget<P>, spec: PaidCallSpec<P>) {
     ensure(/^[a-z][a-z0-9_]*$/.test(spec.table), 'WEB_PAID_CALL_TABLE_INVALID');
     this.store = store;
@@ -275,15 +283,28 @@ export class WebPaidCall<P extends string> {
       `SELECT 1 FROM ${this.spec.table} WHERE (state='known' AND shared_settled=0) OR state IN ('intent','sent') LIMIT 1`,
     );
   }
-  /** After a restart: a call that may have been sent becomes UNKNOWN (never resent, hold kept); a known bill is settled. */
+  /**
+   * After a restart: a call that may have been sent becomes UNKNOWN (never resent, hold kept); a known bill is settled, or marked
+   * settled when the shared budget has no entry for it (see `settleOrMarkMissing`).
+   */
   async recoverBills(): Promise<RecoveryTally> {
     if (this.spec.optional && !this.installed()) return { recovered: 0, failed: 0 };
     const interrupted = this.store
       .all<{ id: string }>(`SELECT id FROM ${this.spec.table} WHERE state IN ('intent','sent') LIMIT 16`)
       .filter((row) => !this.inFlight.has(row.id));
+    const now = this.now();
     return recoverEach(this.spec.source, [
       ...interrupted.map((row) => () => this.markUnknown(row.id, this.spec.codes.restarted)),
-      ...this.unsettled.next(this.store).map((row) => () => this.settleShared(row.id)),
+      ...this.unsettled.next(this.store).map(
+        (row) => () =>
+          settleOrMarkMissing({
+            reservedAt: row.created_at,
+            now,
+            read: () => this.budget.read(row.budget_id, row.fingerprint),
+            settle: () => this.settleShared(row.id),
+            mark: () => this.markShared(row.id),
+          }),
+      ),
     ]);
   }
 
@@ -372,9 +393,13 @@ export class WebPaidCall<P extends string> {
         this.spec.codes.billUnconfirmed,
       );
       await this.budget.settle(row.budget_id, row.fingerprint, row.charged_micros, JSON.parse(row.receipt_json));
-      this.store.run(`UPDATE ${table} SET shared_settled=1 WHERE id=? AND state='known'`, id);
+      this.markShared(id);
     } finally {
       this.settling.delete(id);
     }
+  }
+  /** The known bill needs nothing more from the shared budget. */
+  private markShared(id: string) {
+    this.store.run(`UPDATE ${this.spec.table} SET shared_settled=1 WHERE id=? AND state='known'`, id);
   }
 }

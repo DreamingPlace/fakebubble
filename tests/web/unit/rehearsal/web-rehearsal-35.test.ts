@@ -11,7 +11,7 @@ import { WebProviderBudget } from '../../../../apps/server/budget/web-provider-b
 import { TICKET_FREED } from '../../../../apps/server/budget/web-external-tickets.ts';
 import { NOT_RESERVED } from '../../../../apps/server/budget/web-paid-call.ts';
 import { DomainError } from '../../../../packages/domain/errors.ts';
-import { assertSettlesLikeLive, consoleSystem } from '../../fixtures/console-unknown.ts';
+import { assertSettlesLikeLive, assertSettlesOnlyAtZero, consoleSystem } from '../../fixtures/console-unknown.ts';
 import { WebCharacterAdmin } from '../../../../apps/server/characters/web-character-admin.ts';
 import { installWebCharacterCatalog } from '../../../../apps/server/characters/web-character-catalog.ts';
 import { WebCharacterPreviews } from '../../../../apps/server/characters/web-character-preview.ts';
@@ -56,7 +56,13 @@ import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-s
 import { installWebCharacterPreviews } from '../../../../apps/server/characters/web-character-preview-schema.ts';
 import { installRehearsal } from '../../../../apps/server/characters/web-rehearsal-schema.ts';
 import { installReviewCompare } from '../../../../apps/server/characters/web-review-compare-schema.ts';
-import { assertRecoversPastAFailure, recoveryLines, refusingSettle } from '../../fixtures/recovery-pass.ts';
+import {
+  assertMarksAMissingEntry,
+  assertRecoversPastAFailure,
+  patchySharedBudget,
+  recoveryLines,
+  refusingSettle,
+} from '../../fixtures/recovery-pass.ts';
 import { installWebOwnerOps } from '../../../../apps/server/admin/web-owner-ops-schema.ts';
 
 const ORIGIN = 'https://fixture.invalid';
@@ -149,6 +155,8 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
     beforeReserve: null as null | ((phase: string) => void),
     /** Runs before the shared budget settles, with the reservation's id; a throw here means it was not settled. */
     beforeSettle: null as ((id: string) => void) | null,
+    /** Answers the shared budget's read in its place. */
+    read: null as ((id: string) => unknown) | null,
     /** Runs once the shared budget has reserved (it may throw, or abort the run). */
     afterReserve: null as null | (() => void),
     /** Runs while a call is at the provider, before its answer comes back (it may throw). */
@@ -194,6 +202,7 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
       behaviour.beforeSettle?.(args[0]);
       budget.settle(...args);
     },
+    read: (...args) => (behaviour.read ?? budget.read.bind(budget))(...args),
   };
   const judged: string[] = [];
   const judge: RehearsalJudgeModel = {
@@ -1315,5 +1324,43 @@ test('a rehearsal bill the shared budget refuses never keeps the other rehearsal
         )
         .map((row) => row.budget_id),
     recover: () => runner.recoverBills(),
+  });
+});
+
+test('a rehearsal call the shared budget never recorded settles at 0 only, without the shared budget', async (t) => {
+  const f = fixture(t);
+  const system = consoleSystem(f);
+  f.start({ models: ['deepseek'] });
+  f.behaviour.beforeReserve = () => {
+    throw new Error('request lost');
+  };
+  const r = f.runner();
+  await r.run(r.claim()!, signal());
+  await assertSettlesOnlyAtZero(
+    f,
+    system,
+    { table: 'web_rehearsal_calls', where: 'rowid=(SELECT min(rowid) FROM web_rehearsal_calls)', args: [] },
+    { provider: 'deepseek', recover: () => f.runner().recoverBills() },
+  );
+});
+
+test('a known rehearsal bill without a shared entry waits 10 minutes, then is marked settled once', async (t) => {
+  const f = fixture(t);
+  f.start();
+  f.behaviour.beforeSettle = () => {
+    throw new Error('rpc lost');
+  };
+  await drain(f);
+  const shared = patchySharedBudget();
+  f.behaviour.beforeSettle = shared.settle;
+  f.behaviour.read = shared.read;
+  const runner = f.runner();
+  await assertMarksAMissingEntry(recoveryLines(t), shared, {
+    source: 'rehearsal',
+    table: 'web_rehearsal_calls',
+    store: f.store,
+    clock: f.clock,
+    recover: () => runner.recoverBills(),
+    tick: f.tick,
   });
 });

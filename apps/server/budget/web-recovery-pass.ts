@@ -1,5 +1,12 @@
 import type { BusinessStore } from '../platform/store-contract.ts';
-import type { UnknownSource } from './web-unknown-bill.ts';
+import { ensure } from '../../../packages/domain/errors.ts';
+import {
+  markSharedRow,
+  settleSharedRow,
+  SHARED_ENTRY_MISSING,
+  type UnknownLedger,
+  type UnknownSource,
+} from './web-unknown-bill.ts';
 
 /** A fixed, safe code for whatever ended a call: a DomainError's code (or a message that is a code), else `fallback`. Never a message. */
 export function causeCode(error: unknown, fallback: string) {
@@ -12,28 +19,103 @@ export interface RecoveryTally {
   recovered: number;
   failed: number;
 }
+type PassSource = 'live' | UnknownSource;
+/** Counts one pass and writes its log lines: the ledger and how many rows per code, never an id. */
+function passTally(source: PassSource) {
+  const tally: RecoveryTally = { recovered: 0, failed: 0 };
+  const failures: Record<string, number> = {};
+  let missing = 0;
+  return {
+    recovered(outcome: unknown) {
+      tally.recovered++;
+      if (outcome === SHARED_ENTRY_MISSING) missing++;
+    },
+    failed(error: unknown) {
+      const code = causeCode(error, 'RECOVERY_FAILED');
+      failures[code] = (failures[code] ?? 0) + 1;
+      tally.failed++;
+    },
+    end() {
+      const write = (event: string, codes: Record<string, number>) =>
+        console.error(JSON.stringify({ event, source, codes }));
+      if (missing > 0) write('web_recovery_rows_marked', { [SHARED_ENTRY_MISSING]: missing });
+      if (tally.failed > 0) write('web_recovery_rows_failed', failures);
+      return tally;
+    },
+  };
+}
 /**
  * One recovery pass of a ledger: every row is recovered on its own, one after the other, so a row that fails stays pending and never
- * stops the rows after it. A pass with failures writes one log line: the ledger and how many rows failed with each code, never an id.
- * A failed row is not a reason to come back early: the caller keeps its own next due time.
+ * stops the rows after it. A pass with failures writes one log line, and so does a pass that marked rows the shared budget has no
+ * entry for (see `settleOrMarkMissing`). A failed row is not a reason to come back early: the caller keeps its own next due time.
  */
-export async function recoverEach(
-  source: 'live' | UnknownSource,
-  rows: Iterable<() => unknown>,
-): Promise<RecoveryTally> {
-  const codes: Record<string, number> = {};
-  const tally: RecoveryTally = { recovered: 0, failed: 0 };
+export async function recoverEach(source: PassSource, rows: Iterable<() => unknown>): Promise<RecoveryTally> {
+  const pass = passTally(source);
   for (const recover of rows)
     try {
-      await recover();
-      tally.recovered++;
+      pass.recovered(await recover());
     } catch (error) {
-      const code = causeCode(error, 'RECOVERY_FAILED');
-      codes[code] = (codes[code] ?? 0) + 1;
-      tally.failed++;
+      pass.failed(error);
     }
-  if (tally.failed > 0) console.error(JSON.stringify({ event: 'web_recovery_rows_failed', source, codes }));
-  return tally;
+  return pass.end();
+}
+/** The same pass for a shared budget in this process, whose calls do not wait. */
+export function recoverEachNow(source: PassSource, rows: Iterable<() => void>): RecoveryTally {
+  const pass = passTally(source);
+  for (const recover of rows)
+    try {
+      pass.recovered(recover());
+    } catch (error) {
+      pass.failed(error);
+    }
+  return pass.end();
+}
+
+/** How long after a row was reserved its reserve request may still reach the shared budget. */
+const RESERVE_IN_FLIGHT_MS = 10 * 60_000;
+/**
+ * Recover one known bill that the shared budget has not accepted. Without an entry there is nothing to settle: a row older than
+ * RESERVE_IN_FLIGHT_MS was never reserved and never will be, so `mark` settles it locally only and the answer is
+ * SHARED_ENTRY_MISSING; a younger row waits. A failed read marks and settles nothing.
+ */
+export async function settleOrMarkMissing(row: {
+  reservedAt: number;
+  now: number;
+  read: () => unknown;
+  settle: () => unknown;
+  mark: () => void;
+}): Promise<typeof SHARED_ENTRY_MISSING | undefined> {
+  if (await row.read()) {
+    await row.settle();
+    return undefined;
+  }
+  ensure(row.now - row.reservedAt > RESERVE_IN_FLIGHT_MS, 'WEB_SHARED_RECEIPT_MISSING');
+  row.mark();
+  return SHARED_ENTRY_MISSING;
+}
+/** The two operations of the shared budget that a recovery needs. */
+export interface RecoveryBudget {
+  read(id: string, fingerprint: string): unknown;
+  settle(id: string, fingerprint: string, micros: number, receipt: unknown): void | Promise<void>;
+}
+/** `settleOrMarkMissing` for a row of a console ledger. A row on the owner's own key was never in the shared budget: nothing is read. */
+export async function recoverSharedRow<Row>(
+  store: BusinessStore,
+  ledger: UnknownLedger<Row>,
+  row: Row,
+  now: number,
+  budget: RecoveryBudget,
+) {
+  const settle = () => settleSharedRow(store, ledger, row, (...args) => budget.settle(...args));
+  if (!ledger.holder(row)) return settle();
+  const { budget_id, fingerprint, created_at } = row as { budget_id: string; fingerprint: string; created_at: number };
+  return settleOrMarkMissing({
+    reservedAt: created_at,
+    now,
+    read: () => budget.read(budget_id, fingerprint),
+    settle,
+    mark: () => markSharedRow(store, ledger, row),
+  });
 }
 
 const PASS_ROWS = 16;

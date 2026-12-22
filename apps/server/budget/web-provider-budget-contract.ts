@@ -27,7 +27,8 @@ export interface WebAttemptBudget {
    */
   beginAttempt(store: BusinessStore, key: BudgetAttemptKey, resume?: boolean, requeued?: boolean): void | Promise<void>;
   settleAttempt(store: BusinessStore, key: BudgetAttemptKey): void | Promise<void>;
-  recoverKnown(store: BusinessStore): void | Promise<void>;
+  /** At start: settle the known bills the shared budget has not accepted. A bill that fails never stops the others. */
+  recoverKnown(store: BusinessStore, now: number): void | Promise<void>;
 }
 export const budgetHash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 

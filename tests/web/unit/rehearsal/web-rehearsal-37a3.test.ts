@@ -252,6 +252,7 @@ function fixture(t: test.TestContext, options: { cast?: boolean } = {}) {
       return budget.reserve(id, provider, fingerprint, micros);
     },
     settle: (...args) => budget.settle(...args),
+    read: (...args) => budget.read(...args),
   };
   const judged: string[] = [];
   const judge: RehearsalJudgeModel = {

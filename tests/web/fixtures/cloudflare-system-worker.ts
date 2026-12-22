@@ -5,6 +5,7 @@ import {
   type WebBudgetTopUpRPC,
 } from '../../../apps/server/cloudflare/web-budget-client.ts';
 import { budgetAttempt, budgetBucket } from '../../../apps/server/budget/web-provider-budget-contract.ts';
+import { pendingSettlements } from '../../../apps/server/budget/web-cost66b-schema.ts';
 import { renewProviderPrices } from '../../../apps/server/generation/web-provider-configuration.ts';
 import { expectedWebMigrations } from '../../../workers/web-cloudflare/migrations.ts';
 import type { DurableSQLStorage } from '../../../apps/server/cloudflare/store.ts';
@@ -56,9 +57,12 @@ export class WebSystemFixture extends WebCrossPathFixture {
       renewPrices: () => renewProviderPrices(this.store, this.clock.now()),
       topUp: (requestId, provider, micros) => budget.topUp(requestId, provider, micros),
       // 已按账单核对 of a player's call settles its shared reservation at the confirmed amount, as business.ts does.
-      settleAttempt: (key) => new WebCloudBudgetClient(budget).settleAttempt(this.store, key),
-      // 已按账单核对 of a console call settles the shared reservation at the same amount, as business.ts does.
-      settleShared: (id, fingerprint, micros, receipt) => budget.settle(id, fingerprint, micros, receipt),
+      // A call made in the console settles its own reservation.
+      shared: {
+        read: (id, fingerprint) => budget.read(id, fingerprint),
+        settleAttempt: (key) => new WebCloudBudgetClient(budget).settleAttempt(this.store, key),
+        settle: (id, fingerprint, micros, receipt) => budget.settle(id, fingerprint, micros, receipt),
+      },
     };
   }
   async fetch(request: Request) {
@@ -85,6 +89,12 @@ export class WebSystemFixture extends WebCrossPathFixture {
       return Response.json({ saved: true });
     }
     if (path === '/fixture/system/budget') return Response.json(await this.budget!.summary());
+    // How many settled calls the next start would still take to the shared budget, and how many never go there again.
+    if (path === '/fixture/system/pending')
+      return Response.json([
+        pendingSettlements(store)!.length,
+        store.get<{ n: number }>('SELECT count(*) n FROM web_cost66_settled')!.n,
+      ]);
     if (path === '/fixture/system/local-limits')
       return Response.json(
         store.all('SELECT provider,limit_micros limitMicros FROM web_provider_spending ORDER BY provider'),
@@ -131,7 +141,8 @@ export class WebSystemFixture extends WebCrossPathFixture {
       });
     }
     if (path === '/fixture/system/unknown-held') {
-      // the rows a lost response leaves for ONE call: UNKNOWN again, its hold put back (it was released when it settled).
+      // the rows a lost response leaves for ONE call: UNKNOWN again, its hold put back (it was released when it settled). `phase` picks
+      // the call; `reserved: false` is a call the shared budget has no entry for.
       const row = store.get<{
         operation_id: string;
         phase: string;
@@ -141,7 +152,8 @@ export class WebSystemFixture extends WebCrossPathFixture {
         charged: number;
       }>(
         `SELECT operation_id,phase,ordinal,provider,held_micros held,charged_micros charged FROM web_provider_attempts
-        WHERE phase='draft' AND state='known' LIMIT 1`,
+        WHERE phase=? AND state='known' LIMIT 1`,
+        input.phase ?? 'draft',
       )!;
       store.run(
         `UPDATE web_provider_attempts SET state='unknown',sent_at=?,settled_at=NULL,outcome=NULL,usage_units=NULL,charged_micros=NULL
@@ -169,10 +181,10 @@ export class WebSystemFixture extends WebCrossPathFixture {
       // The fixture's replies run without the shared budget: the reservation such a call holds there is made here.
       const { id, fingerprint } = budgetAttempt(store, {
         operationId: row.operation_id,
-        phase: row.phase as 'draft',
+        phase: row.phase as 'draft' | 'review',
         ordinal: row.ordinal,
       });
-      await this.budget!.reserve(id, budgetBucket(row.provider), fingerprint, row.held);
+      if (input.reserved !== false) await this.budget!.reserve(id, budgetBucket(row.provider), fingerprint, row.held);
       return Response.json({ held: row.held });
     }
     return new Response(null, { status: 404 });

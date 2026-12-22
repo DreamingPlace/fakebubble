@@ -1,5 +1,6 @@
 import { closeSync, lstatSync, mkdirSync, openSync, realpathSync } from 'node:fs';
 import { clearPendingSettlement } from './web-cost66b-schema.ts';
+import { recoverEachNow } from './web-recovery-pass.ts';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Clock } from '../../../packages/contracts/index.ts';
@@ -285,14 +286,18 @@ export class WebProviderBudget implements WebAttemptBudget {
     // The cloud start's queue of unconfirmed bills (filled by a trigger) is kept empty here too.
     clearPendingSettlement(store as never, key);
   }
-  /** Repair only local-known → shared-held gaps; never infer a receipt from a timeout. */
+  /** Repair only local-known → shared-held gaps; never infer a receipt from a timeout. A row that fails never stops the others. */
   recoverKnown(store: Store) {
-    for (const key of store.all<{ operationId: string; phase: string; ordinal: number }>(
+    const keys = store.all<AttemptKey>(
       `SELECT operation_id operationId,phase,ordinal FROM web_provider_attempts
        WHERE state='known' AND outcome IN ('succeeded','failed') AND provider<>'byok'`,
-    )) {
-      const { id, fingerprint } = budgetAttempt(store, key);
-      if (this.read(id, fingerprint)) this.settleAttempt(store, key);
-    }
+    );
+    recoverEachNow(
+      'live',
+      keys.map((key) => () => {
+        const { id, fingerprint } = budgetAttempt(store, key);
+        if (this.read(id, fingerprint)) this.settleAttempt(store, key);
+      }),
+    );
   }
 }

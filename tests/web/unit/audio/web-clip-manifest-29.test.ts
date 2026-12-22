@@ -78,7 +78,7 @@ function fixture(t: test.TestContext, freeTier = false) {
   };
   // The shared budget is not what these tests are about: a pass-through authority (the ledger's own tests cover it).
   installWebAdminSpeech(raw);
-  chars.enableSpeech(new WebAdminSpeech(raw, clock, fish, { reserve: () => {}, settle: () => {} }));
+  chars.enableSpeech(new WebAdminSpeech(raw, clock, fish, { reserve: () => {}, settle: () => {}, read: () => ({}) }));
   const login = accounts.login(accounts.issueLoginGrant().token, ORIGIN);
   const auth = { cookie: login.cookie, csrf: login.csrf, origin: ORIGIN };
   let seq = 0;

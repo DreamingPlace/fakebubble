@@ -165,6 +165,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
       this.app.characterAdmin.enablePreviews(new WebCharacterPreviews(this.store, this.clock));
       previews = new WebCharacterPreviewRunner(this.store, this.clock, new WebCloudTextGenerator(env.GENERATION), {
         reserve: (...args) => this.previewBudget!.reserve(...args),
+        read: (...args) => this.previewBudget!.read(...args),
         settle: async (...args) => {
           await this.previewBudget!.settle(...args);
           if (this.store.get<{ lost_settle: number }>('SELECT lost_settle FROM cf_preview_fault')!.lost_settle) {

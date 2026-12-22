@@ -168,7 +168,7 @@ export class WebProviderRunner {
       this.embedding = new WebEmbedRunner(store, clock, embed.provider, embed.config);
       this.embedding.ledger.ensureBudget();
     }
-    const recovery = budget?.recoverKnown(store);
+    const recovery = budget?.recoverKnown(store, clock.now());
     this.recovered = recovery === undefined;
     this.recovery = Promise.resolve(recovery).then(() => {
       this.recovered = true;

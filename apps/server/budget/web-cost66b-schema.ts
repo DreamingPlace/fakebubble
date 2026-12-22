@@ -1,6 +1,7 @@
 import { ensure } from '../../../packages/domain/errors.ts';
 import { defineStep, applyStep, runStatements } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
+import { markSharedSettled } from './web-cost66-schema.ts';
 import type { SystemIntegrity } from '../../../packages/contracts/web-system.ts';
 
 /**
@@ -95,6 +96,11 @@ export function pendingSettlements(store: Pick<BusinessStore, 'get' | 'all'>): K
 /** The budget Worker accepted this call's settlement (or it needs none): it leaves the queue. No-op before the step has run. */
 export function clearPendingSettlement(store: Pick<BusinessStore, 'get' | 'run'>, key: Key) {
   if (cost66bInstalled(store)) store.run(`DELETE FROM ${PENDING} WHERE ref=?`, ref(key));
+}
+/** The call needs nothing more from the shared budget (`id` is its reservation's): a later start does not settle it again. */
+export function markAttemptSettled(store: Pick<BusinessStore, 'get' | 'run'>, key: Key, id: string) {
+  markSharedSettled(store, id);
+  clearPendingSettlement(store, key);
 }
 
 const fkResult = (store: Pick<BusinessStore, 'all'>) => {

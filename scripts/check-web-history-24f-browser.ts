@@ -83,7 +83,11 @@ const runner = new WebProviderRunner(store, clock, offlineText, async (request) 
   receipt: { id: 'fake' },
   usageUnits: request.billedTextBytes,
 }));
-const previews = new WebCharacterPreviewRunner(store, clock, offlineText, { reserve() {}, settle() {} });
+const previews = new WebCharacterPreviewRunner(store, clock, offlineText, {
+  reserve() {},
+  settle() {},
+  read: () => ({}),
+});
 const app = new WebProviderServer(store, config, clock, runner, undefined, previews, { signupEnabled: false });
 await app.listen();
 

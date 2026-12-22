@@ -121,6 +121,7 @@ function fixture(t: test.TestContext) {
       log.settled.push(id);
       return shared.settle(id, fingerprint, micros, receipt);
     },
+    read: (id, fingerprint) => shared.read(id, fingerprint),
   };
   let mode: Mode = 'normal';
   const sent: { text: string; model: string; reservedBeforeSend: boolean; heldBeforeSend: number }[] = [];

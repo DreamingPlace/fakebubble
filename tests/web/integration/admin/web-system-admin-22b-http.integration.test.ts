@@ -1016,4 +1016,36 @@ test('54 未确认的调用: a code, provider, model, stage, held amount, age an
   const after = await f.call(`${ADMIN}/system/unknown-calls`, owner, {});
   assert.deepEqual([after.calls.length, after.resolved], [0, 1]);
   assert.deepEqual(await shared(), settledShared, 'the same click settles nothing more');
+  // A call the shared budget has no entry for: only 0 is a true bill, and the shared budget is not asked to settle.
+  const lost = await f.fixture<{ held: number }>('/fixture/system/unknown-held', { phase: 'review', reserved: false });
+  const [unsent] = (await f.call(`${ADMIN}/system/unknown-calls`, owner, {})).calls;
+  assert.deepEqual([unsent.stage, unsent.heldMicros], ['review', lost.held]);
+  for (const settledMicros of [1, lost.held, 'held']) {
+    const answer = await f.request(`${ADMIN}/system/unknown-resolve`, owner, {
+      requestId: randomUUID(),
+      code: unsent.code,
+      settledMicros,
+    });
+    assert.deepEqual(
+      [answer.status, ((await answer.json()) as { error: { code: string } }).error.code],
+      [409, 'UNKNOWN_CALL_NOT_SENT'],
+    );
+  }
+  assert.equal((await f.call(`${ADMIN}/system/unknown-calls`, owner, {})).calls.length, 1, 'a refusal changes nothing');
+  const [pending, taken] = await f.fixture<[number, number]>('/fixture/system/pending', {});
+  const atZero = { requestId: randomUUID(), code: unsent.code, settledMicros: 0 };
+  assert.deepEqual(await f.call(`${ADMIN}/system/unknown-resolve`, owner, atZero), {
+    code: unsent.code,
+    heldMicros: lost.held,
+    settledMicros: 0,
+    duplicate: false,
+  });
+  assert.equal((await f.call(`${ADMIN}/system/unknown-resolve`, owner, atZero)).duplicate, true);
+  assert.equal((await f.call(`${ADMIN}/system/unknown-calls`, owner, {})).calls.length, 0);
+  assert.deepEqual(await shared(), settledShared, 'the shared budget counts what it counted');
+  assert.deepEqual(
+    await f.fixture('/fixture/system/pending', {}),
+    [pending - 1, taken + 1],
+    'no later start asks about it',
+  );
 });
