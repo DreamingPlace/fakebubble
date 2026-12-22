@@ -125,8 +125,8 @@ export function clipTakesPanel(parent: HTMLElement, env: PanelEnv) {
     const will = el('span', `将用 ${model(current.voice.model)} 朗读`);
     will.className = 'vc-k';
     line.append(will);
-    // 语音模型 of this character: the same two models as the site's switch on 模型与价格, or 跟随站点. It is the draft's: clips made with
-    // another model need new ones, and the model a publication carries is this one.
+    // 语音模型 of this character: the same two models as the site's switch on 模型与价格, or 跟随站点. New takes are recorded with it and
+    // recorded ones stay usable; a publication binds her replies to this setting.
     const choices: SegOption<CharacterVoiceChoice>[] = [
       { id: 'site', label: '跟随站点' },
       { id: 's3-pro', label: 'S3 Pro' },
