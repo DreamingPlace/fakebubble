@@ -22,8 +22,10 @@ import type {
   ChartMetric,
   ChartRange,
   ChartView,
+  PlayerStatsView,
   SpendDay,
   SpendView,
+  StatsRange,
 } from '../../../../../packages/contracts/web-stats.ts';
 import type { FakeElement } from '../fake-dom.ts';
 import { flush, installFakeDom } from '../fake-dom.ts';
@@ -228,10 +230,44 @@ const chartView = (metric: ChartMetric, range: ChartRange): ChartView => {
     ],
   };
 };
-function mountOverview(t: test.TestContext, o: { chart?: boolean; available?: boolean } = {}) {
+const playerStats = (range: StatsRange): PlayerStatsView => {
+  const counts = {
+    signups: 0,
+    newGuests: 0,
+    activeRegistered: 0,
+    activeGuests: 0,
+    chatRegistered: 0,
+    chatGuests: 0,
+    repliesPublished: 0,
+    repliesFailed: 0,
+    repliesUnknown: 0,
+    voiceReplies: 0,
+    deletedAccounts: 0,
+    inactivePurged: 0,
+    expiredPurged: 0,
+  };
+  // The rows add up to what the 7天 chart below adds up to for each character.
+  return {
+    since: '2026-11-03',
+    range,
+    days: [{ day: day(20), ...counts, d1: null, d7: null }],
+    totals: { ...counts, d1: null, d7: null },
+    byCharacter: (
+      [
+        ['瓜瓜', 81],
+        ['JOJO', 69],
+        ['陈吉米', 57],
+      ] as const
+    ).map(([name, published]) => ({ name, published, failed: 0, unknown: 0, voice: 0 })),
+    byModel: [],
+  };
+};
+type Client = 'on' | 'absent' | 'refused';
+function mountOverview(t: test.TestContext, o: { chart?: Client; stats?: Client } = {}) {
   const doc = installFakeDom(t);
   const root = doc.createElement('div') as unknown as HTMLElement;
   const calls: [ChartMetric, ChartRange][] = [];
+  const statsCalls: StatsRange[] = [];
   const api = overviewView(root, {
     load: async () => ({
       day: '2026-11-20',
@@ -244,138 +280,127 @@ function mountOverview(t: test.TestContext, o: { chart?: boolean; available?: bo
     },
     disposed: () => false,
     chart:
-      o.chart === false
+      o.chart === 'absent'
         ? undefined
         : {
             load: async (metric, range) => {
               calls.push([metric, range]);
               return chartView(metric, range);
             },
-            ...(o.available === undefined ? {} : { available: () => o.available! }),
+            available: () => o.chart !== 'refused',
+          },
+    stats:
+      o.stats === 'absent'
+        ? undefined
+        : {
+            load: async (range) => {
+              statsCalls.push(range);
+              return playerStats(range);
+            },
+            available: () => o.stats !== 'refused',
           },
   });
-  return { root, api, calls };
+  return { root, api, calls, statsCalls };
 }
 const pressed = (root: unknown, group: string) =>
   all(root, `[aria-label="${group}"] button`).find((b) => b.getAttribute('aria-pressed') === 'true')!.textContent;
-const visiblePane = (root: unknown) =>
-  ['.ov-line', '.ov-pie', '.ov-table'].filter((selector) => !one(root, selector).hidden);
+const press = (root: unknown, group: string, label: string) =>
+  all(root, `[aria-label="${group}"] button`)
+    .find((b) => b.textContent === label)!
+    .click();
+const byCharacterTable = (root: unknown) => one(root, '[aria-label="玩家统计（按角色）"]');
+/** Each legend entry of the split chart as [name, figure]. */
+const legendOf = (root: unknown) =>
+  all(root, '.ovx-legend button').map((chip) => [
+    chip.querySelector('.ovx-chip-name')!.textContent,
+    chip.querySelector('b')!.textContent,
+  ]);
 
-// 总览 is Overview3 now - one range in the title row (24H/7天/30天/90天) drives the page, the trend card
-// has 回复/聊天人数/活跃 x 折线/柱状/饼图 and the 按天 table is under it, so the old 14天 range and the 表格 view do not exist. The same
-// behaviours (one call per range/metric, pie shares, newest-first table, no chart without the client or stats.read) are asserted
-// against the new page in console-24b6.test.ts.
-test('24b-1 总览: one chart card; metric, range and view switch with the real endpoint shape', {
-  skip: 'superseded in Part 24b-6 by console-24b6.test.ts (Overview3)',
-}, async (t) => {
+test('总览: the trend card opens on 回复 · 7天 · 全部 · 折线 and asks the chart endpoint for the metric and range shown', async (t) => {
   const f = mountOverview(t);
   await f.api.load();
-  // One card, opening on 回复 · 14天 · 折线, fed by exactly one call.
-  assert.equal(all(f.root, '.ov-chart').length, 1);
-  assert.deepEqual(f.calls, [['replies', '14d']]);
-  assert.deepEqual([pressed(f.root, '指标'), pressed(f.root, '时间范围')], ['回复', '14天']);
+  assert.equal(all(f.root, '.ovx-trend').length, 1);
   assert.deepEqual(
-    all(f.root, '[aria-label="指标"] button').map((b) => b.textContent),
-    ['回复', '聊天人数'],
+    ['指标', '时间范围', '分组', '图表类型'].map((group) => pressed(f.root, group)),
+    ['回复', '7天', '全部', '折线'],
   );
-  assert.deepEqual(
-    all(f.root, '[aria-label="时间范围"] button').map((b) => b.textContent),
-    ['24H', '7天', '14天'],
-  );
-  assert.deepEqual(
-    all(f.root, '[aria-label="图表类型"] button').map((b) => b.getAttribute('aria-label')),
-    ['折线', '饼图', '表格'],
-  );
-  assert.deepEqual(visiblePane(f.root), ['.ov-line']);
-  // The legend: every character and the total, with what the window added up to.
-  const legend = text(one(f.root, '.ov-legend'));
-  for (const wanted of ['瓜瓜', 'JOJO', '陈吉米', '合计']) assert.ok(legend.includes(wanted), wanted);
-  // 回复 adds up over the window: 瓜瓜 = 11 + 12 + … + 23.
-  assert.equal(seriesFigure('replies', chartView('replies', '14d').characters[0]!.values), 13 * 10 + (13 * 14) / 2);
-  // The range asks again, with the same metric.
-  btn(f.root, '24H').click();
+  // 按角色 is the first thing that needs the chart's series: metric and range, as the endpoint names them.
+  f.calls.length = 0;
+  press(f.root, '分组', '按角色');
   await flush();
-  assert.deepEqual(f.calls.at(-1), ['replies', '24h']);
-  assert.equal(all(f.root, '.ov-line .xy-hit').length, 24, 'one column per hour');
-  btn(f.root, '7天').click();
-  await flush();
-  assert.deepEqual(f.calls.at(-1), ['replies', '7d']);
-  assert.equal(all(f.root, '.ov-line .xy-hit').length, 7);
-  // The metric asks again, with the same range.
-  btn(f.root, '聊天人数').click();
+  assert.deepEqual(f.calls, [['replies', '7d']]);
+  // 回复 adds up over the window: 瓜瓜 = 11 + 12 + … + 16.
+  assert.deepEqual(legendOf(f.root), [
+    ['瓜瓜', '81'],
+    ['JOJO', '69'],
+    ['陈吉米', '57'],
+  ]);
+  // Another metric asks again, with the same range. Players do not add up: the newest bucket is the figure.
+  press(f.root, '指标', '聊天人数');
   await flush();
   assert.deepEqual(f.calls.at(-1), ['chat_users', '7d']);
-  // The view only repaints: no new call.
+  assert.deepEqual(legendOf(f.root), [
+    ['瓜瓜', '16'],
+    ['JOJO', '14'],
+    ['陈吉米', '12'],
+  ]);
+  assert.equal(seriesFigure('chat_users', [3, 4, null]), 4);
+  assert.equal(seriesFigure('replies', [null, null]), null);
+  // Another range asks again, with the same metric.
+  press(f.root, '时间范围', '30天');
+  await flush();
+  assert.deepEqual(f.calls.at(-1), ['chat_users', '30d']);
+  assert.deepEqual(f.statsCalls, [7, 30]);
+  // The chart type only repaints: no new call.
   const before = f.calls.length;
-  one(f.root, '[aria-label="图表类型"] [aria-label="饼图"]').click();
-  assert.deepEqual(visiblePane(f.root), ['.ov-pie']);
-  one(f.root, '[aria-label="图表类型"] [aria-label="表格"]').click();
-  assert.deepEqual(visiblePane(f.root), ['.ov-table']);
-  one(f.root, '[aria-label="图表类型"] [data-seg="line"]').click();
-  assert.deepEqual(visiblePane(f.root), ['.ov-line']);
+  press(f.root, '图表类型', '柱状');
+  press(f.root, '图表类型', '折线');
   assert.equal(f.calls.length, before);
   // Nothing in the card says "today": the chart is a window of the data, not a label.
-  assert.doesNotMatch(text(one(f.root, '.ov-chart')), /今天|今日/);
+  assert.doesNotMatch(text(one(f.root, '.ovx-trend')), /今天|今日/);
 });
 
-// 总览 is Overview3 now - one range in the title row (24H/7天/30天/90天) drives the page, the trend card
-// has 回复/聊天人数/活跃 x 折线/柱状/饼图 and the 按天 table is under it, so the old 14天 range and the 表格 view do not exist. The same
-// behaviours (one call per range/metric, pie shares, newest-first table, no chart without the client or stats.read) are asserted
-// against the new page in console-24b6.test.ts.
-test('24b-1 总览: the pie shows shares with the total in the middle; the table is newest first with — before the counters', {
-  skip: 'superseded in Part 24b-6 by console-24b6.test.ts (Overview3)',
-}, async (t) => {
+test("总览 按角色: each row's share of the replies, and its days newest first with — before the counters", async (t) => {
   const f = mountOverview(t);
   await f.api.load();
-  btn(f.root, '7天').click();
+  press(f.root, '分组', '按角色');
   await flush();
-  one(f.root, '[aria-label="图表类型"] [aria-label="饼图"]').click();
-  // 回复 over 7 days: 瓜瓜 6 buckets of 11..16 = 81, JOJO 9..14 = 69, 陈吉米 7..12 = 57.
-  const shares = all(f.root, '.ov-pie-row').map((row) => row.textContent);
+  const table = byCharacterTable(f.root);
+  const rows = all(table, '.ot-row').map((row) => row.querySelectorAll('.ot-cell').map((c) => c.textContent));
+  // The name's hover value is how many chatted with that character yesterday.
   assert.deepEqual(
-    shares,
-    ['瓜瓜39%', 'JOJO33%', '陈吉米28%'].map((s) => s),
+    rows.map((cells) => cells[0]),
+    ['瓜瓜瓜瓜 · 昨日聊天 22 人', 'JOJOJOJO · 昨日聊天 20 人', '陈吉米陈吉米 · 昨日聊天 18 人', '合计'],
   );
-  assert.equal(text(one(f.root, '.ov-pie-total')), String(31 + 32 + 33 + 34 + 35 + 36));
-  assert.equal(text(one(f.root, '.ov-pie-unit')), '条');
-  assert.match(one(f.root, '.ov-pie-disc').style.getPropertyValue('--pie'), /^conic-gradient\(/);
-  one(f.root, '[aria-label="图表类型"] [aria-label="表格"]').click();
-  const rows = all(f.root, '.ov-data tbody tr');
-  assert.equal(rows.length, 7);
-  assert.equal(rows[0]!.querySelector('th')!.textContent, day(20), 'newest first');
-  assert.equal(rows[6]!.querySelectorAll('td')[0]!.textContent, '—', 'the oldest bucket had no counters');
+  // 占比 is the last column; its hover value is the row over the whole.
   assert.deepEqual(
-    all(f.root, '.ov-data thead th').map((th) => th.textContent),
-    ['日期 UTC', '瓜瓜', 'JOJO', '陈吉米', '合计'],
+    rows.map((cells) => cells.at(-1)),
+    ['39.1%81 / 207', '33.3%69 / 207', '27.5%57 / 207', '100%207 / 207'],
   );
-  // 24H: the first column says 时间 and the buckets are hours.
-  btn(f.root, '24H').click();
+  one(table, '.ot-row').click();
   await flush();
-  assert.equal(all(f.root, '.ov-data thead th')[0]!.textContent, '时间 UTC');
-  assert.equal(all(f.root, '.ov-data tbody tr')[0]!.querySelector('th')!.textContent, '23:00');
-  // 聊天人数 has no sum: the legend shows the newest bucket's people.
-  btn(f.root, '聊天人数').click();
-  await flush();
-  assert.equal(seriesFigure('chat_users', [3, 4, null]), 4);
-  assert.equal(text(one(f.root, '.ov-pie-unit')), '人');
+  const days = all(table, '.ov-split-day-list li').map((li) => li.textContent);
+  assert.equal(days.length, 7);
+  assert.equal(days[0], `${day(20)}1616 条`, 'newest first, with the exact value on hover');
+  assert.equal(days[6], `${day(14)}—这天还没有开始统计`, 'the oldest bucket had no counters');
 });
 
-// 总览 is Overview3 now - one range in the title row (24H/7天/30天/90天) drives the page, the trend card
-// has 回复/聊天人数/活跃 x 折线/柱状/饼图 and the 按天 table is under it, so the old 14天 range and the 表格 view do not exist. The same
-// behaviours (one call per range/metric, pie shares, newest-first table, no chart without the client or stats.read) are asserted
-// against the new page in console-24b6.test.ts.
-test('24b-1 总览: no chart card without the client or without stats.read; the numbers above it stay', {
-  skip: 'superseded in Part 24b-6 by console-24b6.test.ts (Overview3)',
-}, async (t) => {
-  const without = mountOverview(t, { chart: false });
-  await without.api.load();
-  assert.equal(one(without.root, '.ov-chart').hidden, true);
-  assert.deepEqual(without.calls, []);
-  assert.ok(text(without.root).includes('12'), 'today is still there');
-  const refused = mountOverview(t, { available: false });
+test('总览: without stats.read neither endpoint is asked; without the chart client the splits are locked', async (t) => {
+  const refused = mountOverview(t, { chart: 'refused', stats: 'refused' });
   await refused.api.load();
-  assert.equal(one(refused.root, '.ov-chart').hidden, true);
-  assert.deepEqual(refused.calls, [], 'an administrator without stats.read never asks');
+  assert.deepEqual([refused.calls, refused.statsCalls], [[], []], 'an administrator without stats.read never asks');
+  assert.equal(one(refused.root, '.ovx-trend').hidden, true);
+  assert.equal(one(refused.root, '[aria-label="统计表"]').hidden, true);
+  assert.ok(text(one(refused.root, '.ov-tiles')).includes('12'), 'today is still there');
+  const without = mountOverview(t, { chart: 'absent' });
+  await without.api.load();
+  assert.deepEqual([without.calls, without.statsCalls], [[], [7]]);
+  assert.equal(one(without.root, '.ovx-trend').hidden, false, 'the statistics still draw it');
+  for (const label of ['按角色', '按模型']) {
+    const tab = btn(without.root, label) as FakeElement;
+    assert.equal(tab.disabled, true, label);
+    assert.match(tab.getAttribute('title')!, /读不到按角色、按模型的数据/);
+  }
 });
 
 // ---- 邀请与额度 ---------------------------------------------------------------------------------------------------------

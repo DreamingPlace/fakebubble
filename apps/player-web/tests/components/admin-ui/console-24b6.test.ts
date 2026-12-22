@@ -115,7 +115,6 @@ function mount(t: test.TestContext, o: { stats?: boolean; chart?: boolean; empty
   return { root, api, loads, charts, exportChoices };
 }
 
-// Supersedes console-24b-1 "总览: one chart card; metric, range and view switch" (14天 range and 表格 view are gone).
 test('24b-6 总览: one range in the title row drives the page; the metric and the view only repaint', async (t) => {
   const f = mount(t);
   await f.api.load();
@@ -150,7 +149,6 @@ test('24b-6 总览: one range in the title row drives the page; the metric and t
   assert.equal(f.loads.length + f.charts.length, before, 'a metric or view change asks for nothing');
 });
 
-// Supersedes console-24b-1 "总览: the pie shows shares ..." and stats-views-22c "玩家统计: since line, newest first, a totals row ...".
 test('24b-6 总览: the 按天 table is newest first with a 合计 row, retention as a percentage with the cohort on hover; 按角色 / 按模型 beside it', async (t) => {
   const f = mount(t);
   await f.api.load();
