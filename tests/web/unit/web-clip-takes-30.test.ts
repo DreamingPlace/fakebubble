@@ -892,6 +892,34 @@ for (const recorded of ['the character set to Drama 3', 'the character following
     assert.equal(heard(f, id).binding, 's3-pro', 'replies speak with the model the character is set to');
   });
 
+test('a 跟随站点 character whose takes were all recorded under a Drama 3 pin publishes the site binding; approve and restore accept the 素材版本', async (t) => {
+  const { f, id, first } = await ready(t);
+  distinctTones(f);
+  f.chars.voiceModelSave(f.auth, id, { voiceModel: 'drama-3' });
+  const made = [];
+  for (const key of KEYS) made.push(await f.gen(id, key));
+  f.chars.voiceModelSave(f.auth, id, { voiceModel: 'site' });
+  await f.approveAll(id);
+  const materialId = await bundleOf(f, id);
+  assert.equal(staleOf(f, id, materialId), null);
+  assert.equal(await bundleOf(f, id), materialId);
+  await f.publish(id, first.saved, materialId);
+  const published = { clips: made.map((take) => shaOf(f, take.takeId)), binding: 's2.1-pro' };
+  assert.deepEqual(heard(f, id), published);
+  // A next version with another line has its own 素材版本, so restoring the first switches back to this one.
+  f.chars.voiceModelSave(f.auth, id, { voiceModel: 's3-pro' });
+  const changed = f.draft(
+    id,
+    (p) => void ((p.presentation.welcomes = f.lines('换一句新的话')), (p.template.version = 2)),
+  );
+  await f.gen(id, KEYS[1]!);
+  await f.approveAll(id);
+  await f.publish(id, changed.saved, await bundleOf(f, id));
+  assert.equal(heard(f, id).binding, 's3-pro');
+  assert.equal(f.chars.restore(f.auth, id, { requestId: 'restore-site', version: 1, liveVersion: 2 }).version, 3);
+  assert.deepEqual(heard(f, id), published);
+});
+
 test('an approved 素材版本 made under Drama 3 is not voice-stale after the switch: it publishes and restores', async (t) => {
   const { f, id, first } = await ready(t);
   distinctTones(f);

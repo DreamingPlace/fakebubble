@@ -118,12 +118,16 @@ A voice binding's stored model decides whether it follows the site model:
 In 角色工作台 → 声音 each character has three buttons: 跟随站点, S3 Pro, Drama 3. The choice is kept per character in
 `web_voice_model_characters` (a row only while it is not 跟随站点). New clips are made with it. A recorded clip is a fixed
 file: one made with another model stays usable, chosen and publishable (only a changed line or Fish voice needs a new one), and
-switching a model changes nothing already published. A publication that takes new clips (the chosen takes) binds the model its
-replies use: a character set to a model binds that model; a 跟随站点 one keeps the setting its takes share, else `s2.1-pro`.
+switching a model changes nothing already published. A publication that builds a 素材版本 from the chosen takes binds replies to
+the character's setting at that moment, whatever the takes were recorded with: `s3-pro` or `drama-3` when set to one, `s2.1-pro`
+(follows the site) for 跟随站点. A colour-only publication keeps the live binding. A restore makes no new 素材版本: it uses an
+existing one that holds the restored version's clips, and replies take the binding stored with that one, not the current setting.
 Voice previews and samples use the model the workbench shows; `pnpm voice:samples` takes the site model unless `--model=` is
 given, and a cached sample is per model (its clip id and fingerprint include the model).
 
-The welcome and footer clips are always rendered and kept as `s2.1-pro`, whatever the binding says.
+A welcome or footer take made in the workbench is recorded with the model in force when it is made (the character's own, else
+the site switch) and stays as recorded; the published binding follows the character's setting, not the clips. The local
+`scripts/web-provider.ts render-assets` action still renders the clips it fills in as `s2.1-pro`.
 # Text providers (Part 21b)
 
 Players choose the model that WRITES their replies: DeepSeek (default), Gemini 3.8 Flash, Grok 4.7. Checked on **2026-10-15** with

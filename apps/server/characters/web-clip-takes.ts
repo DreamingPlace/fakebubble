@@ -865,7 +865,6 @@ export class WebClipTakes {
     ensure(ctx.effective, 'CHARACTER_VOICE_REQUIRED');
     const choices = this.choices(id);
     const picks: { kind: 'welcome' | 'footer'; lineId: string | null; bytes: Uint8Array; sha256: string }[] = [];
-    const bindings = new Set<VoiceModelBinding>();
     let welcomes = 0;
     for (const slot of ctx.slots) {
       // The label the owner reads (欢迎 N / 结束); never an id.
@@ -878,7 +877,6 @@ export class WebClipTakes {
       if (!this.usable(take, slot, ctx.effective.referenceId))
         throw new DetailedError('CLIP_TAKE_UNUSABLE', { slot: label });
       if (!this.approvedTake(choice, take)) throw new DetailedError('CLIP_SLOT_NOT_APPROVED', { slot: label });
-      bindings.add(take.binding as VoiceModelBinding);
       const bytes = await loadProviderAudio(
         this.store,
         take,
@@ -889,15 +887,10 @@ export class WebClipTakes {
       ensure(createHash('sha256').update(bytes).digest('hex') === take.sha256, 'INVALID_MATERIAL_AUDIO');
       picks.push({ kind: slot.kind, lineId: slot.lineId, bytes, sha256: take.sha256! });
     }
-    ensure(bindings.size > 0, 'CHARACTER_MATERIALS_REQUIRED');
-    // Every take's audio is already rendered and approved, so the bundle may mix bindings; each take keeps its own binding and
-    // resolved model as evidence. The bundle's binding is what live replies speak with once it is published: a character set to
-    // a model publishes that model, whatever its takes were recorded with. One that follows the site keeps the binding its
-    // takes share (an older pin stays a pin); a mix takes the unpinned word.
-    const binding: VoiceModelBinding =
-      characterVoiceChoice(this.store, id) === 'site' && bindings.size === 1
-        ? [...bindings][0]!
-        : characterVoiceBinding(this.store, id);
+    ensure(picks.length > 0, 'CHARACTER_MATERIALS_REQUIRED');
+    // Every take's audio is already rendered and approved, whatever recorded it. The bundle's binding is what live replies speak
+    // with once it is published, so it is the character's current setting (跟随站点 follows the site), never the takes'.
+    const binding = characterVoiceBinding(this.store, id);
     return {
       materialId: await this.materials.buildBundle(
         actor,

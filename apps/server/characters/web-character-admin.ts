@@ -911,8 +911,8 @@ export class WebCharacterAdmin {
     return this.materials.list(id);
   }
   /**
-   * 语音模型 of one character in 角色工作台: 跟随站点, S3 Pro or Drama 3. New clips are made with it, and a publication of a
-   * character set to a model carries that model; recorded clips stay usable. Same permission as the 素材.
+   * 语音模型 of one character in 角色工作台: 跟随站点, S3 Pro or Drama 3. New clips are made with it and a publication binds replies
+   * to it (跟随站点: the site's model); recorded clips stay usable. Same permission as the 素材.
    */
   voiceModelSave(auth: Auth, id: string, input: unknown) {
     const actor = this.require(auth, 'materials', id);
