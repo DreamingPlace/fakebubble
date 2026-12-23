@@ -60,12 +60,17 @@ Every task gives you "may change only" and "must not touch". Stay inside it. If 
 
 ## 8. Before reporting
 
-1. `pnpm check` (format, lint, typecheck, all tests, dead-exports, ratchet).
-2. `pnpm web:player:build`.
-3. `pnpm check:web:all`, or the subset the task names.
-4. `node scripts/web-cloudflare-operator.ts expected-migrations`: must match main byte for byte.
-5. Re-run the checks after your LAST commit.
-6. Merge origin/main right before you report. If the only conflicts are in docs, keep both sides and run format, lint and typecheck only. If code conflicts, resolve them only if the resolution is obvious and inside your scope; otherwise stop and report the conflict.
+Run the fast gates locally. CI runs the full suite on every PR, so don't run `pnpm check` or all of `pnpm check:web:all` locally.
+
+1. `pnpm check:static` (format, lint, prompts, memes, dead-exports, ratchet, typecheck).
+2. `pnpm test -- <files>`: the test files covering what you changed, plus their direct dependants if obvious. Give full paths, e.g. `pnpm test -- tests/web/unit/platform/test-sharding.test.ts`.
+3. `pnpm check:web:all -- <names>`: the browser checks the task names, and those whose pages you changed. Build the player first.
+4. `pnpm web:player:build` if you touched player code.
+5. `node scripts/web-cloudflare-operator.ts expected-migrations`: must match main byte for byte.
+6. Money, schema and prompt PRs also need their own proof in the PR: a ledger snapshot before and after (money), the runtime-step goldens (schema), the prompt snapshots and pinned hashes (prompts), and red-before/green-after tests for any behaviour change.
+7. Merge origin/main right before you report. If the only conflicts are in docs, keep both sides. If code conflicts, resolve them only if the resolution is obvious and inside your scope; otherwise stop and report the conflict.
+8. Re-run your local gates after your LAST commit and after merging origin/main.
+9. The full suite runs in CI (`check` and `browser`). Wait for it, report its result on your PR's last commit, and fix it if it goes red. CI has no WebKit: a check it lists as skipped did not run.
 
 ## 9. Git and the PR
 

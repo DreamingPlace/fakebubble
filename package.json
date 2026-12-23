@@ -18,6 +18,7 @@
     "check:ratchet": "node scripts/check-ratchet.ts",
     "lint": "node scripts/check-lint.ts",
     "check": "pnpm format:check && pnpm lint && pnpm prompts:check && pnpm memes:check && pnpm check:dead-exports && pnpm check:ratchet && pnpm typecheck && pnpm test",
+    "check:static": "pnpm format:check && pnpm lint && pnpm prompts:check && pnpm memes:check && pnpm check:dead-exports && pnpm check:ratchet && pnpm typecheck",
     "voice:samples": "node scripts/voice-samples.ts",
     "web:local": "node scripts/web-v1.ts",
     "web:player:build": "node scripts/build-web-player.ts",

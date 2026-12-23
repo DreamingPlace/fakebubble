@@ -628,10 +628,22 @@ function reconcileMain(cwd: string, dir: string, total: number) {
   return 0;
 }
 
-type Options = { shard?: Shard; reconcile?: { dir: string; total: number } };
+// The named files, as discovery spells them. A name that is not a test file of the full run is an error, never a
+// smaller run that passes.
+export function selectFiles(cwd: string, files: string[], names: string[]) {
+  const wanted = new Set(names.map((name) => relative(cwd, resolve(cwd, name)).replaceAll('\\', '/')));
+  const unknown = [...wanted].filter((file) => !files.includes(file));
+  if (unknown.length) throw new Error(`Not a test file of the full run: ${unknown.join(', ')}`);
+  return files.filter((file) => wanted.has(file));
+}
 
-export function parseArgs(args: string[]): Options {
-  if (!args.length) return {};
+type Options = { shard?: Shard; reconcile?: { dir: string; total: number }; only?: string[] };
+
+export function parseArgs(argv: string[]): Options {
+  // pnpm hands over the `--` of `pnpm test -- <files>`.
+  const args = argv[0] === '--' ? argv.slice(1) : argv;
+  if (!argv.length) return {};
+  if (args.length && args.every((arg) => !arg.startsWith('-') && arg.endsWith('.test.ts'))) return { only: args };
   if (args.length === 2 && args[0] === '--shard') return { shard: parseShard(args[1]!) };
   if (args.length === 4 && args[0] === '--reconcile' && args[2] === '--shards') {
     if (!/^[1-9]\d*$/.test(args[3]!)) throw new Error('--shards must be a positive integer');
@@ -652,11 +664,16 @@ async function main() {
   const tracked = execFileSync('git', ['ls-files', '-z', '--', ...roots], { encoding: 'utf8' }).split('\0');
   const files = discover(cwd, tracked);
   let plan = await schedule(cwd, files, jobs);
-  const { shard } = options;
+  const { shard, only } = options;
   const assigned = shard ? assignShards(files, readDurations(cwd), shard.total)[shard.index - 1]! : files;
   if (shard) {
     plan = restrictPlan(plan, assigned);
     console.log(`Shard ${shard.index}/${shard.total}: ${assigned.length} of ${files.length} files`);
+  }
+  if (only) {
+    const selected = selectFiles(cwd, files, only);
+    plan = restrictPlan(plan, selected);
+    console.log(`Selected ${selected.length} of ${files.length} files; the full suite did not run`);
   }
   const controller = new AbortController();
   const interrupt = () => controller.abort();
