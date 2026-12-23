@@ -1,5 +1,6 @@
 import { purgeBroadcastCharacter, purgeBroadcastConversation } from '../broadcast/web-broadcast-schema.ts';
 import { purgeShareCharacter, purgeShareConversation } from '../share/web-share-schema.ts';
+import { purgeGroupsCharacter } from '../groups/web-groups-schema.ts';
 import { purgeByokOperations } from '../byok/web-byok.ts';
 import { purgeTurnsCharacter, purgeTurnsConversation } from '../turns/web-turn-schema.ts';
 import { purgeChatResetsCharacter, purgeChatResetsConversation } from '../admission/web-chat-reset-schema.ts';
@@ -167,6 +168,8 @@ export class WebCharacterDeletion {
       purgePreviewWorkbench(this.store, id, this.now());
       // The welcome line every player was given for this character goes at once, players who never opened a chat included.
       purgeWelcomeChoices(this.store, { characterId: id });
+      // It leaves every group in this same transaction, and no new group can take it (it is out of the catalog from here on).
+      purgeGroupsCharacter(this.store, id);
       // The character's picture goes with it (R2 objects are erased by the alarm sweep).
       purgeAvatars(this.store, id);
       this.store.run(

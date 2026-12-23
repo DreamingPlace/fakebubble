@@ -63,6 +63,8 @@ const handled = new Set([
   'web_feedback_requests',
   // Which story beat was told when, per conversation: the cleaners delete it with the world (purgeChatResetsWorld).
   'web_chat_resets',
+  // The player's groups: the cleaners delete them with the world (purgeGroupsWorld), members first; the generic check proves them gone.
+  'web_groups',
   // The sealed keys and the key/model frozen per BYOK reply go with the world (purgeByokWorld); byokResidue checks them gone.
   'web_byok_keys',
   'web_byok_operations',

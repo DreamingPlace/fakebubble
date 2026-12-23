@@ -226,6 +226,7 @@ test('one world with every kind of principal and every feature table: sweep() an
       'web_cocreation_submissions',
       'web_points_events',
       'web_provider_media_assets',
+      'web_groups',
     ])
       assert.ok(before.rows[table]! > 0, `${table} holds rows before the purge`);
   }

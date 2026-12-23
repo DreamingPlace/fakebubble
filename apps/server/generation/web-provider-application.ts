@@ -8,6 +8,7 @@ import { WebBroadcast } from '../broadcast/web-broadcast.ts';
 import { WebTurns } from '../turns/web-turns.ts';
 import { WebChatReset } from '../admission/web-chat-reset.ts';
 import { chatResetInstalled, chatResetsBetween } from '../admission/web-chat-reset-schema.ts';
+import { WebGroups } from '../groups/web-groups.ts';
 import { WebFeedback } from '../turns/web-feedback.ts';
 import { WebFeedbackAdmin } from '../turns/web-feedback-admin.ts';
 import { WebByok, type ByokOptions } from '../byok/web-byok.ts';
@@ -216,6 +217,7 @@ export class WebProviderApplication {
   readonly turns: WebTurns;
   readonly chatReset: WebChatReset;
   readonly feedback: WebFeedback;
+  readonly groups: WebGroups;
   /** 语音反馈, the owner's page. */
   readonly feedbackAdmin: WebFeedbackAdmin;
   readonly avatars: WebAvatars;
@@ -292,6 +294,7 @@ export class WebProviderApplication {
       admission: this.admission,
     });
     this.feedback = new WebFeedback(store, clock);
+    this.groups = new WebGroups(store, clock);
     const chatReviewOn = store.chatReview === true && chatReviewTablesExist(store);
     this.inviteAdmin = new WebAccountAdmin(store, clock, config.origin, {
       ...(mailer ? { mailer } : {}),

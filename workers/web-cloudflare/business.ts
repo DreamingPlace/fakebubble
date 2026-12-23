@@ -137,6 +137,8 @@ export interface WebBusinessEnvironment {
   /** freeze each character's compiled cast view into new input snapshots and carry it in the request. Off unless 'true'. */
   CAST_CONTEXT_ENABLED?: string;
   GUEST_ONE_CHARACTER_ENABLED?: string;
+  /** 'off' (or absent), 'testers' or 'all'; anything else refuses to start. */
+  GROUP_CHAT?: string;
   /** players choose the model that writes their replies (and pay in points). Off unless 'true'; PLAYER_TEXT_MODELS lists the models offered. */
   PLAYER_MODEL_CHOICE_ENABLED?: string;
   PLAYER_TEXT_MODELS?: string;
@@ -253,6 +255,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       chatReview: this.publicConfig.chatReview,
       castContext: env.CAST_CONTEXT_ENABLED === 'true',
       guestOneCharacter: env.GUEST_ONE_CHARACTER_ENABLED === 'true',
+      ...(this.publicConfig.groupChat ? { groupChat: this.publicConfig.groupChat } : {}),
       ...(env.PLAYER_MODEL_CHOICE_ENABLED === 'true'
         ? { playerModelChoice: parsePlayerTextModels(env.PLAYER_TEXT_MODELS) }
         : {}),

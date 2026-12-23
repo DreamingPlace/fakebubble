@@ -15,6 +15,7 @@ import { webProviderHTTPError } from '../platform/web-provider-http-error.ts';
 import { logRefusal } from '../platform/web-refusal-status.ts';
 import { routeWebInvite } from '../invites/web-invite-routes.ts';
 import { routeWebAdminExport } from '../export/web-export-routes.ts';
+import { routeWebGroups } from '../groups/web-group-routes.ts';
 import { routeWebFeedbackAdmin } from '../turns/web-feedback-routes.ts';
 import { routeWebAccountAdmin } from '../admin/web-account-admin-routes.ts';
 import { routeWebPlayerAccounts } from '../identity/web-player-routes.ts';
@@ -588,6 +589,14 @@ export class WebProviderHTTP {
         headers: { 'content-type': 'audio/wav', 'content-length': String(bytes.length) },
       });
     }
+    const group = await routeWebGroups(app.groups, {
+      method,
+      path,
+      actor,
+      write: () => this.write(request),
+      body: () => this.body(request),
+    });
+    if (group) return Response.json(group.body, { status: group.status });
     ensure(false, 'NOT_FOUND');
   }
   private stream(request: Request, actor: WebProviderPrincipal, token: string, after: number) {

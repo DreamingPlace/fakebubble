@@ -81,6 +81,9 @@ export const RETENTION_PLAN: Readonly<Record<string, { fate: RetentionFate; why:
   web_chat_resets: purged('which story beat was told when, by world: purgeChatResetsWorld'),
   web_feedback: purged('👍 / 👎 on a reply, by world: purgeFeedbackWorld'),
   web_feedback_requests: purged("the rating requests of the world's principals: purgeFeedbackWorld"),
+  // ---- Groups ----
+  web_groups: purged("the player's groups and the names they typed, by world: purgeGroupsWorld"),
+  web_group_members: purged('the characters of those groups, by group: purgeGroupsWorld (before the groups)'),
   // ---- Broadcasts received and share links ----
   web_broadcast_messages: purged('broadcast messages delivered into the world: purgeBroadcastWorld'),
   web_broadcast_recipients: purged('the recipient row of the principal: purgeBroadcastWorld'),

@@ -1,6 +1,7 @@
 import type { PlayerModelId } from '../../../packages/contracts/player-models.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import type { WebConcurrency } from '../../../config/web-concurrency.ts';
+import type { GroupChat } from '../../../config/web-public.ts';
 import type { BusinessStore } from './store-contract.ts';
 import type { WebPrivateAudioFiles } from '../audio/web-private-audio-files.ts';
 import type { PrivateMediaObjects } from '../cloudflare/media-objects.ts';
@@ -18,6 +19,8 @@ export interface WebRuntimeStore extends BusinessStore {
   readonly castContext?: boolean;
   /** GUEST_ONE_CHARACTER_ENABLED: an unregistered guest chats with one character. Absent = off. */
   readonly guestOneCharacter?: boolean;
+  /** GROUP_CHAT: who has groups ('testers' or 'all', see groups/web-groups.ts). Absent = off. */
+  readonly groupChat?: GroupChat;
   /** PLAYER_MODEL_CHOICE_ENABLED: the models a player may pick (PLAYER_TEXT_MODELS). Absent = the feature is off. */
   readonly playerModelChoice?: readonly PlayerModelId[];
   readonly providerAudio?: PrivateMediaObjects;

@@ -4,7 +4,7 @@ import { accountLedgerColumns } from '../../../apps/server/characters/web-charac
 import { DomainError } from '../../../packages/domain/errors.ts';
 
 const ledgers = Object.keys(accountLedgerColumns);
-/** test operators: seed the six account-level ledgers, read them back, hold a retention gate, change a schema. */
+/** test operators: seed the account-level ledgers, read them back, hold a retention gate, change a schema. */
 export class WebCharacterDeletion24gFixture extends WebCharacterDeletionFixture {
   async fetch(request: Request) {
     const path = new URL(request.url).pathname;
@@ -27,6 +27,15 @@ export class WebCharacterDeletion24gFixture extends WebCharacterDeletionFixture 
             ),
           player_profile_requests: () =>
             this.store.run("INSERT INTO player_profile_requests VALUES (?,'req-24g','hash-24g',1)", op.world_id),
+          web_groups: () =>
+            this.store.run(
+              "INSERT INTO web_groups VALUES ('group-24g',?,?,'周末小队','req-24g',?,?,?)",
+              body.principalId,
+              op.world_id,
+              'a'.repeat(64),
+              now,
+              now,
+            ),
           web_free_operations: () =>
             this.store.run("INSERT INTO web_free_operations VALUES (?,?,'bonus',NULL)", op.id, body.principalId),
           web_points_events: () =>
