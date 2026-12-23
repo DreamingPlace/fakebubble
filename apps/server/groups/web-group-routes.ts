@@ -3,7 +3,7 @@ import type { TurnActor, WebTurns } from '../turns/web-turns.ts';
 import type { WebGroups } from './web-groups.ts';
 
 const BASE = '/api/web/provider/groups';
-const ACTION = new RegExp(`^${BASE}/([A-Za-z0-9-]{1,128})/(rename|delete|bubbles|turn)$`);
+const ACTION = new RegExp(`^${BASE}/([A-Za-z0-9-]{1,128})/(rename|delete|add-member|remove-member|bubbles|turn)$`);
 
 /** What each HTTP transport lends the router: its own session, CSRF + Origin check, body reader, trusted address hash and executor. */
 export interface GroupRequest {
@@ -20,9 +20,10 @@ export interface GroupRequest {
 }
 
 /**
- * GET .../groups, POST .../groups, POST .../groups/:id/{rename,delete,bubbles}, GET .../groups/:id/turn. What was said is read
- * through the ordinary conversation routes (the conversation id is the group's id). Null = not a group route, or not one for this
- * player: the transport then answers what it answers for any unknown path, before a body or a CSRF header is looked at.
+ * GET .../groups, POST .../groups, POST .../groups/:id/{rename,add-member,remove-member,delete,bubbles}, GET .../groups/:id/turn.
+ * What was said is read through the ordinary conversation routes (the conversation id is the group's id). Null = not a group route,
+ * or not one for this player: the transport then answers what it answers for any unknown path, before a body or a CSRF header is
+ * looked at.
  */
 export async function routeWebGroups(
   { groups, turns }: { groups: WebGroups; turns: WebTurns },
@@ -52,7 +53,8 @@ export async function routeWebGroups(
     return current;
   };
   if (!groupId) {
-    fields('characterIds,name,requestId');
+    // Without a name the group gets the default one.
+    fields('characterIds,requestId', ['name']);
     const made = groups.create(writer(), {
       requestId: body.requestId,
       name: body.name,
@@ -85,6 +87,11 @@ export async function routeWebGroups(
     });
     await request.wake();
     return { status: sent.duplicate ? 200 : 202, body: sent };
+  }
+  if (action === 'add-member' || action === 'remove-member') {
+    fields('characterId');
+    const change = action === 'add-member' ? 'addMember' : 'removeMember';
+    return { status: 200, body: groups[change](writer(), groupId, body.characterId) };
   }
   fields('');
   const deleted = groups.delete(writer(), groupId);

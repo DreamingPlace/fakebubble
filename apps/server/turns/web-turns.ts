@@ -8,7 +8,7 @@ import { countReplyHour } from '../budget/web-reply-ends.ts';
 import { requireWebContent, webDataLifecycleEnabled } from '../admission/web-retention.ts';
 import { requirePublishedWebCharacter, webCharacterOnline } from '../characters/web-character-catalog.ts';
 import { cryptoUnit } from '../characters/web-welcome-choice.ts';
-import { GROUP_TURN, openGroupConversation } from '../groups/web-group-conversation.ts';
+import { GROUP_TURN, groupOf, openGroupConversation } from '../groups/web-group-conversation.ts';
 import { GROUP_MEMBERS_MAX, type WebGroups } from '../groups/web-groups.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { TURN_MAX_BUBBLES, TURN_MAX_PENDING, TURN_QUIET_MS, webTurnsInstalled } from './web-turn-schema.ts';
@@ -139,7 +139,7 @@ export class WebTurns {
 
   /**
    * One bubble to a group: the same rules as a private one, and the members it @mentions, who must be in the group. A group with fewer
-   * than two members who can answer takes no new bubble (GROUP_READ_ONLY).
+   * than two members who can answer takes no new bubble (GROUP_CHAT_NEEDS_MEMBERS).
    */
   addGroupBubble(
     actor: TurnActor,
@@ -161,12 +161,11 @@ export class WebTurns {
       'INVALID_REQUEST',
     );
     const sent = this.storeBubble(actor, input, [input.groupId, mentions], () => {
-      const { memberIds, availableIds } = this.cast(actor, input.groupId);
+      const { memberIds, availableIds } = this.openGroup(actor, input.groupId);
       ensure(
         mentions.every((id) => memberIds.includes(id)),
         'GROUP_MENTION_INVALID',
       );
-      openGroupConversation(this.store, actor.world_id, input.groupId, memberIds);
       return {
         speaker: GROUP_TURN,
         // Whoever is picked is admitted under the same rules; the first of them stands in for the dry run.
@@ -178,9 +177,16 @@ export class WebTurns {
     return { ...sent, turn: this.namingSpeaker(sent.turn) };
   }
 
-  private cast(actor: Pick<TurnActor, 'principalId' | 'world_id'>, groupId: string) {
+  /**
+   * The gate of a group's turn, passed by every bubble and again when the turn closes: the members, and those who can answer now. Every
+   * member gets its place in the conversation, the one the player added since the last bubble too.
+   */
+  private openGroup(owner: Pick<TurnActor, 'principalId' | 'world_id'>, groupId: string) {
     ensure(this.groups, 'NOT_FOUND');
-    return this.groups.cast(actor, groupId);
+    const availableIds = this.groups.requireTurn(owner, groupId);
+    const { memberIds } = groupOf(this.store, owner.world_id, groupId);
+    openGroupConversation(this.store, owner.world_id, groupId, memberIds);
+    return { memberIds, availableIds };
   }
 
   /** `to`: what the request id stands for besides the text and the quote. `open` runs inside the transaction, after the lifecycle gate. */
@@ -470,7 +476,7 @@ export class WebTurns {
     groupId: string,
     bubbles: readonly { mentioned_ids_json: string | null }[],
   ) {
-    const { availableIds } = this.cast(owner, groupId);
+    const { availableIds } = this.openGroup(owner, groupId);
     return (
       bubbles
         .flatMap(({ mentioned_ids_json: ids }) => (ids ? (JSON.parse(ids) as string[]) : []))

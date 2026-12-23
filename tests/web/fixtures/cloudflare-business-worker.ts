@@ -1,4 +1,4 @@
-import { stateWorker, fixtureIdentity, type StoreFeatures } from './worker-fixture.ts';
+import { stateWorker, fixtureIdentity, endTrial, type StoreFeatures } from './worker-fixture.ts';
 import type { WebAttemptBudget } from '../../../apps/server/budget/web-provider-budget-contract.ts';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { legacySchema, resumeLegacySchema } from './legacy-schema.ts';
@@ -101,11 +101,7 @@ export class WebBusinessFixture {
             const result = await this.bucket!.get(key);
             if (this.fault?.mode === 'expire-on-get') {
               // The fixture clock is fixed. Preserve expires_at > started_at while expiring at now.
-              this.store.run(
-                'UPDATE web_guest_retention SET started_at=started_at-1,expires_at=? WHERE principal_id=?',
-                clock.now(),
-                this.fault.principalId!,
-              );
+              endTrial(this.store, { principalId: this.fault.principalId! }, { expiresAt: clock.now() });
               this.fault = null;
             }
             if (

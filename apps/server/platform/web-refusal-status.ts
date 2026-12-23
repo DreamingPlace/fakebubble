@@ -111,6 +111,7 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   GROUP_NAME_INVALID: 400,
   GROUP_MEMBERS_INVALID: 400,
   GROUP_MENTION_INVALID: 400,
+  GROUP_SETTINGS_INVALID: 400,
   PLAYER_PASSWORD_INVALID: 400,
   PROFILE_IMPORT_INVALID: 400,
   REVIEW_ACKNOWLEDGEMENT_REQUIRED: 400,
@@ -220,9 +221,12 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   EVAL_SET_LIMIT: 409,
   EVAL_SET_NAME_TAKEN: 409,
   FEEDBACK_UPLOAD_BUSY: 409,
-  // A group that cannot be made or changed as things stand: delete one, or wait for its characters to come back.
+  // A group that cannot be made, changed or talked to as things stand: delete a group, or add or remove a member first.
+  GROUP_CHAT_NEEDS_MEMBERS: 409,
   GROUP_LIMIT_REACHED: 409,
-  GROUP_READ_ONLY: 409,
+  GROUP_MEMBER_EXISTS: 409,
+  GROUP_MEMBERS_FULL: 409,
+  GROUP_MEMBERS_MINIMUM: 409,
   IDEMPOTENCY_CONFLICT: 409,
   INVALID_DRAFT_VERSION: 409,
   LIVE_VERSION_CONFLICT: 409,

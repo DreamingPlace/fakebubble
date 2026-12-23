@@ -13,9 +13,9 @@ type Group = {
   groupId: string;
   name: string;
   members: { characterId: string; available: boolean }[];
-  readOnly: boolean;
+  canChat: boolean;
 };
-type Rows = { groups: number; members: number; foreignKeyViolations: number };
+type Rows = { groups: number; members: number; events: number; foreignKeyViolations: number };
 type Message = {
   messageId: string;
   characterId: string | null;
@@ -179,6 +179,8 @@ const probes = (path: string): [string, string, unknown?][] => [
   ['POST', path, body()],
   ['POST', path, 'not an object'],
   ['POST', `${path}/some-id/rename`, { name: '新' }],
+  ['POST', `${path}/some-id/add-member`, { characterId: 'jojo' }],
+  ['POST', `${path}/some-id/remove-member`, { characterId: 'jojo' }],
   ['POST', `${path}/some-id/delete`, {}],
   ['POST', `${path}/some-id/bubbles`, { requestId: 'r', text: '在吗' }],
   ['GET', `${path}/some-id/turn`],
@@ -253,13 +255,18 @@ test('create, rename, delete and list over HTTP: CSRF and Origin on every write,
     { characterId: 'wei-guagua', available: true },
     { characterId: 'jojo', available: true },
   ]);
-  assert.equal(group.readOnly, false);
+  assert.equal(group.canChat, true);
   // Only a published character can be picked.
   await f.call(GROUPS, actor, body(['wei-guagua', 'nobody']), 404);
 
   const at = `${GROUPS}/${group.groupId}`;
-  for (const action of ['rename', 'delete'] as const) {
-    const change = action === 'rename' ? { name: '新名字' } : {};
+  const changes = {
+    rename: { name: '新名字' },
+    'add-member': { characterId: 'chen-jimi' },
+    'remove-member': { characterId: 'jojo' },
+    delete: {},
+  };
+  for (const [action, change] of Object.entries(changes)) {
     assert.equal((await f.call(`${at}/${action}`, { ...actor, csrf: 'x' }, change, 403)).error.code, 'CSRF_INVALID');
     assert.equal(
       (await f.request('POST', `${at}/${action}`, actor, change, { origin: 'https://evil.invalid' })).status,
@@ -271,12 +278,25 @@ test('create, rename, delete and list over HTTP: CSRF and Origin on every write,
   assert.deepEqual(await f.list(other), []);
   assert.deepEqual(await f.list(actor), [group], 'nothing changed');
   assert.deepEqual(await f.call(`${at}/rename`, actor, { name: '新名字' }), { group: { ...group, name: '新名字' } });
+  const members = async (path: string, characterId: string, status = 200) => {
+    const answer = await f.call(`${at}/${path}`, actor, { characterId }, status);
+    return answer.error?.code ?? answer.group.members.map((m: { characterId: string }) => m.characterId);
+  };
+  assert.equal(await members('remove-member', 'jojo', 409), 'GROUP_MEMBERS_MINIMUM');
+  assert.deepEqual(await members('add-member', 'chen-jimi'), ['wei-guagua', 'jojo', 'chen-jimi']);
+  assert.equal(await members('add-member', 'chen-jimi', 409), 'GROUP_MEMBER_EXISTS');
+  assert.equal(await members('add-member', 'nobody', 404), 'NOT_FOUND');
+  assert.deepEqual(await members('remove-member', 'jojo'), ['wei-guagua', 'chen-jimi']);
+  assert.equal(await members('remove-member', 'jojo', 404), 'NOT_FOUND');
+  assert.deepEqual(await f.rows(), { groups: 1, members: 2, events: 1, foreignKeyViolations: 0 });
+  const { name: _none, ...unnamed } = body();
+  assert.equal((await f.call(GROUPS, actor, unnamed, 201)).group.name, '新建群聊');
   assert.deepEqual(await f.call(`${at}/delete`, actor, {}), { deleted: true });
   await f.call(`${at}/delete`, actor, {}, 404);
-  assert.deepEqual(await f.rows(), { groups: 0, members: 0, foreignKeyViolations: 0 });
+  assert.deepEqual(await f.rows(), { groups: 1, members: 2, events: 0, foreignKeyViolations: 0 });
 });
 
-test('a group goes read-only below two characters: offline and back, then deleted; the group never blocks the deletion', async (t) => {
+test('below two available characters a group keeps everything but new turns: offline and back, then deleted; the group never blocks the deletion', async (t) => {
   const f = await setup(t);
   await f.flag('all');
   const owner = await f.admin();
@@ -284,25 +304,26 @@ test('a group goes read-only below two characters: offline and back, then delete
   await f.privately(actor, 'wei-guagua', '你好');
   const pair: Group = (await f.call(GROUPS, actor, body(['wei-guagua', 'jojo'], '两个'), 201)).group;
   const three: Group = (await f.call(GROUPS, actor, body(['jojo', 'wei-guagua', 'chen-jimi'], '三个'), 201)).group;
-  const state = async () => (await f.list(actor)).map((g) => [g.name, g.members.map((m) => m.available), g.readOnly]);
+  const state = async () => (await f.list(actor)).map((g) => [g.name, g.members.map((m) => m.available), g.canChat]);
 
   const base = `${API}/admin/characters/wei-guagua`;
   const liveVersion = (await f.call(`${base}/detail`, owner, {})).published.version;
   await f.call(`${base}/offline`, owner, { requestId: randomUUID(), liveVersion });
   assert.deepEqual(await state(), [
-    ['两个', [false, true], true],
-    ['三个', [true, false, true], false],
+    ['两个', [false, true], false],
+    ['三个', [true, false, true], true],
   ]);
-  assert.equal(
-    (await f.call(`${GROUPS}/${pair.groupId}/rename`, actor, { name: '改名' }, 409)).error.code,
-    'GROUP_READ_ONLY',
-  );
-  await f.call(`${GROUPS}/${three.groupId}/rename`, actor, { name: '三个' });
+  assert.equal((await f.call(`${GROUPS}/${pair.groupId}/rename`, actor, { name: '改名' })).group.name, '改名');
+  await f.call(`${GROUPS}/${pair.groupId}/rename`, actor, { name: '两个' });
+  // An offline character stays in the groups it is in and joins no other.
+  const without: Group = (await f.call(GROUPS, actor, body(['jojo', 'chen-jimi'], '没有她'), 201)).group;
+  await f.call(`${GROUPS}/${without.groupId}/add-member`, actor, { characterId: 'wei-guagua' }, 404);
+  await f.call(`${GROUPS}/${without.groupId}/delete`, actor, {});
   await f.call(GROUPS, actor, body(['wei-guagua', 'jojo']), 404);
   await f.call(`${base}/online`, owner, { requestId: randomUUID(), liveVersion });
   assert.deepEqual(await state(), [
-    ['两个', [true, true], false],
-    ['三个', [true, true, true], false],
+    ['两个', [true, true], true],
+    ['三个', [true, true, true], true],
   ]);
 
   const { previewHash } = await f.call(`${base}/delete-preview`, owner, {});
@@ -313,14 +334,16 @@ test('a group goes read-only below two characters: offline and back, then delete
     202,
   );
   assert.deepEqual(await state(), [
-    ['两个', [true], true],
-    ['三个', [true, true], false],
+    ['两个', [true], false],
+    ['三个', [true, true], true],
   ]);
   await until(async () => (await f.call(`${base}/delete-status`, owner, {})).state === 'deleted');
-  assert.deepEqual(await f.rows(), { groups: 2, members: 3, foreignKeyViolations: 0 });
-  // A read-only group can still be deleted.
+  assert.deepEqual(await f.rows(), { groups: 2, members: 3, events: 0, foreignKeyViolations: 0 });
+  // The group that lost her can take another character, and can be deleted.
+  const joined = await f.call(`${GROUPS}/${pair.groupId}/add-member`, actor, { characterId: 'chen-jimi' });
+  assert.equal(joined.group.canChat, true);
   await f.call(`${GROUPS}/${pair.groupId}/delete`, actor, {});
-  assert.deepEqual(await f.rows(), { groups: 1, members: 2, foreignKeyViolations: 0 });
+  assert.deepEqual(await f.rows(), { groups: 1, members: 2, events: 0, foreignKeyViolations: 0 });
 });
 
 test("deleting the account leaves no row of its groups and keeps another player's", async (t) => {
@@ -328,17 +351,23 @@ test("deleting the account leaves no row of its groups and keeps another player'
   await f.flag('all');
   const { actor } = await f.register('a@example.com', '10.8.3.1');
   const other = (await f.register('b@example.com', '10.8.3.2')).actor;
-  for (let i = 0; i < 6; i++) await f.call(GROUPS, actor, body(), 201);
+  const three = body(['wei-guagua', 'jojo', 'chen-jimi']);
+  const removeOne = async (who: Client) => {
+    const { group } = await f.call(GROUPS, who, { ...three, requestId: randomUUID() }, 201);
+    await f.call(`${GROUPS}/${group.groupId}/remove-member`, who, { characterId: 'jojo' });
+  };
+  await removeOne(actor);
+  for (let i = 0; i < 5; i++) await f.call(GROUPS, actor, body(), 201);
   assert.equal((await f.call(GROUPS, actor, body(), 409)).error.code, 'GROUP_LIMIT_REACHED');
-  await f.call(GROUPS, other, body(), 201);
-  assert.deepEqual(await f.rows(), { groups: 7, members: 14, foreignKeyViolations: 0 });
+  await removeOne(other);
+  assert.deepEqual(await f.rows(), { groups: 7, members: 14, events: 2, foreignKeyViolations: 0 });
   // With the flag off again: the deletion does not depend on it.
   await f.flag('off');
   assert.deepEqual(await f.call(`${API}/account/delete`, actor, { password: PASSWORD, confirm: '删除' }), {
     deleted: true,
     complete: true,
   });
-  assert.deepEqual(await f.rows(), { groups: 1, members: 2, foreignKeyViolations: 0 });
+  assert.deepEqual(await f.rows(), { groups: 1, members: 2, events: 1, foreignKeyViolations: 0 });
   await f.flag('all');
   assert.equal((await f.list(other)).length, 1);
 });
@@ -492,9 +521,11 @@ test('deleting a group, a character and the account take what was said in groups
   const made = async (name: string) =>
     ((await f.call(GROUPS, actor, body(['wei-guagua', 'jojo', 'chen-jimi'], name), 201)).group as Group).groupId;
   const doomed = await made('要删的'),
-    kept = await made('留下的');
+    kept = await made('留下的'),
+    parted = await made('移出的');
   for (const [groupId, member] of [
     [doomed, 'jojo'],
+    [parted, 'jojo'],
     [kept, 'jojo'],
     [kept, 'wei-guagua'],
   ] as const) {
@@ -505,6 +536,17 @@ test('deleting a group, a character and the account take what was said in groups
   const before = await f.held(kept);
   assert.deepEqual(before.memories, ['jojo', 'wei-guagua']);
   assert.equal(before.voices, 4);
+  // The player removes jojo from one group it spoke in: what it said stays there, and that history says when it left.
+  const spoken = await f.held(parted);
+  await f.call(`${GROUPS}/${parted}/remove-member`, actor, { characterId: 'jojo' });
+  const removals = async (groupId: string) =>
+    (await f.call(`${API}/conversations/${groupId}/history`, actor)).events.map(
+      (e: { kind: string; characterId: string }) => [e.kind, e.characterId],
+    );
+  assert.deepEqual(await removals(parted), [['member-removed', 'jojo']]);
+  assert.deepEqual(await removals(kept), []);
+  assert.deepEqual(await f.held(parted), spoken);
+  assert.equal((await f.history(actor, parted)).at(-1)!.characterId, 'jojo');
 
   assert.deepEqual(await f.call(`${GROUPS}/${doomed}/delete`, actor, {}), { deleted: true });
   await f.call(`${API}/conversations/${doomed}/history`, actor, undefined, 404);
@@ -534,10 +576,13 @@ test('deleting a group, a character and the account take what was said in groups
   const asked = (member: string) => [1, 2, 3, 4, 5].map((i) => [null, `问${member}${i}`]);
   const left = [...asked('jojo'), ...asked('wei-guagua'), ['wei-guagua', '好呀'], ['wei-guagua', '我在呢']];
   assert.deepEqual(await texts(), left, 'hidden at once');
+  assert.deepEqual(await removals(parted), []);
   await until(async () => (await f.call(`${base}/delete-status`, owner, {})).state === 'deleted');
   assert.deepEqual(await texts(), left);
   const after = await f.held(kept);
   assert.deepEqual([after.messages, after.voices, after.memories], [12, 2, ['wei-guagua']]);
+  const without = await f.held(parted);
+  assert.deepEqual([without.messages, without.voices, without.memories], [5, 0, []], 'a removed member’s words go too');
   assert.deepEqual(
     after.operations.map((o) => [o.characterId, o.cleared]),
     [
@@ -561,5 +606,43 @@ test('deleting a group, a character and the account take what was said in groups
     [empty.messages, empty.bubbles, empty.publications, empty.events, empty.voices, empty.memories, empty.requests],
     [0, 0, 0, 0, 0, [], []],
   );
-  assert.deepEqual(await f.rows(), { groups: 0, members: 0, foreignKeyViolations: 0 });
+  assert.deepEqual(await f.rows(), { groups: 0, members: 0, events: 0, foreignKeyViolations: 0 });
+});
+
+test('the admin settings over HTTP: an unknown path while the flag is off, read and saved once it is on', async (t) => {
+  const f = await setup(t);
+  const owner = await f.admin();
+  const SYSTEM = `${API}/admin/system`;
+  const saved = {
+    requestId: randomUUID(),
+    priceMultiplier: 2.5,
+    maxSpeakers: 2,
+    speakerWeights: [60, 40],
+  };
+  let probe = 0;
+  for (const [action, input] of [
+    ['read', {}],
+    ['save', saved],
+  ] as const)
+    for (const as of [owner, { ...owner, csrf: 'wrong' }, client()]) {
+      const who = { ...as, peer: `10.10.0.${++probe}` };
+      assert.deepEqual(
+        await seen(await f.request('POST', `${SYSTEM}/group-settings-${action}`, who, input)),
+        await seen(await f.request('POST', `${SYSTEM}/no-such-action`, who, input)),
+        action,
+      );
+    }
+  await f.flag('testers');
+  assert.deepEqual(await f.call(`${SYSTEM}/group-settings-read`, owner, {}), {
+    priceMultiplier: 2,
+    maxSpeakers: 3,
+    speakerWeights: [45, 40, 15],
+    canChange: true,
+  });
+  await f.call(`${SYSTEM}/group-settings-save`, { ...owner, csrf: 'wrong' }, saved, 403);
+  const wrong = { ...saved, speakerWeights: [60, 30] };
+  assert.equal((await f.call(`${SYSTEM}/group-settings-save`, owner, wrong, 400)).error.code, 'GROUP_SETTINGS_INVALID');
+  const { requestId: _id, ...numbers } = saved;
+  assert.deepEqual(await f.call(`${SYSTEM}/group-settings-save`, owner, saved), { ...numbers, duplicate: false });
+  assert.deepEqual(await f.call(`${SYSTEM}/group-settings-read`, owner, {}), { ...numbers, canChange: true });
 });

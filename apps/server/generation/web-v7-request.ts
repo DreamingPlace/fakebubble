@@ -488,7 +488,8 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
           conversation: {
             kind: 'group' as const,
             name: group.name,
-            members: group.memberIds.map((id) => ({
+            // The player may have removed her after she was picked: this one answer is still a member's.
+            members: [...new Set([...group.memberIds, scope.characterId])].map((id) => ({
               id,
               name:
                 id === scope.characterId

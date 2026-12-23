@@ -130,6 +130,10 @@ export async function routeWebAccountAdmin(
       return { status: 200, body: system.naturalWriterSave(actor, req.body) };
     if (action === 'system/voice-model-read') return { status: 200, body: system.voiceModelRead(actor, req.body) };
     if (action === 'system/voice-model-save') return { status: 200, body: system.voiceModelSave(actor, req.body) };
+    if (action === 'system/group-settings-read')
+      return { status: 200, body: system.groupSettingsRead(actor, req.body) };
+    if (action === 'system/group-settings-save')
+      return { status: 200, body: system.groupSettingsSave(actor, req.body) };
     if (action === 'system/budget-topup') return { status: 200, body: await system.budgetTopUp(actor, req.body) };
     // Only the owner can run a full integrity check or release held purges for another sweep.
     if (action === 'system/integrity-check') return { status: 200, body: system.integrityCheck(actor, req.body) };

@@ -1,4 +1,5 @@
 import { WebHTTPFixture } from './cloudflare-http-worker.ts';
+import { shiftTrial } from './worker-fixture.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
 import { installWebByok } from '../../../apps/server/byok/web-byok-schema.ts';
 import { webConcurrency } from '../../../config/web-concurrency.ts';
@@ -134,12 +135,7 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
     }
     if (path === '/fixture/world/age') {
       // Let `ms` pass for one player: the trial window, the sessions and (if any) the login's last_seen_at.
-      this.store.run(
-        'UPDATE web_guest_retention SET started_at=started_at-?,expires_at=expires_at-? WHERE principal_id=? AND started_at IS NOT NULL',
-        input.ms,
-        input.ms,
-        input.principalId,
-      );
+      shiftTrial(this.store, input.principalId as string, input.ms as number);
       this.store.run(
         'UPDATE web_sessions SET created_at=created_at-?,last_active_at=last_active_at-?,absolute_expires_at=absolute_expires_at-? WHERE principal_id=?',
         input.ms,
@@ -236,7 +232,7 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
         // Chat review: the live code and the closed-banner mark (the real flow draws them when the owner reads a list).
         run('INSERT OR IGNORE INTO web_review_codes VALUES (?,?,?)', principalId, String(input.code ?? 'K7M2'), now);
         run('INSERT OR IGNORE INTO web_review_notice VALUES (?,?)', principalId, now);
-        // A group with two members.
+        // A group with two members and one the player removed.
         run(
           'INSERT INTO web_groups(id,principal_id,world_id,name,request_id,request_hash,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)',
           `group-${principalId}`,
@@ -250,6 +246,7 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
         );
         for (const [position, member] of ['wei-guagua', 'jojo'].entries())
           run('INSERT INTO web_group_members VALUES (?,?,?)', `group-${principalId}`, member, position);
+        run("INSERT INTO web_group_events VALUES (?,1,'member-removed','chen-jimi',?)", `group-${principalId}`, now);
         // Points and billing rows of one operation (the real flow writes them when the player has points).
         run("INSERT OR IGNORE INTO web_player_model VALUES (?,'deepseek',NULL,?)", principalId, now);
         run("INSERT OR IGNORE INTO web_points_policy VALUES (?,'one_off',100,NULL,?,?)", principalId, now, now);

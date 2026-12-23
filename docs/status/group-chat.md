@@ -21,7 +21,8 @@ What a group request holds, and what it leaves out:
 
 - `writer: 'v8'`, `writerProfile: true` and `naturalWriter: true`, whatever 回复写法 and 自然度新版 say. `writerMemes` follows
   回复写法 (新+档案+梗 only).
-- `conversation`: the group's name and its members by id and name. In the prompt every character line carries its `author` by name,
+- `conversation`: the group's name and its members by id and name, the answering member included when the player removed her after
+  she was picked (her answer is finished). In the prompt every character line carries its `author` by name,
   and a player's bubble carries `mentions`.
 - The recent messages of the group conversation, every member's replies included; the memories, short-term turns and recent purposes of
   the member who answers, from this group conversation only.

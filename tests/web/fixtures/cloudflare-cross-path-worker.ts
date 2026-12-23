@@ -1,4 +1,5 @@
 import { WebRetentionWorldFixture } from './cloudflare-retention-world-worker.ts';
+import { endTrial } from './worker-fixture.ts';
 
 // the all-switches real-HTTP fixture plus routes (/fixture/cross/*) that put OLD data next to NEW data: an old invited
 // player (with and without a login) in exactly the shape migration 126 leaves, and the switches / refill day / expiry that a
@@ -34,6 +35,7 @@ export class WebCrossPathFixture extends WebRetentionWorldFixture {
       return Response.json({
         groups: count('web_groups'),
         members: count('web_group_members'),
+        events: count('web_group_events'),
         foreignKeyViolations: store.all('PRAGMA foreign_key_check').length,
       });
     }
@@ -103,11 +105,11 @@ export class WebCrossPathFixture extends WebRetentionWorldFixture {
             `invite-${principalId}`,
           );
         } else
-          store.run(
-            "UPDATE web_guest_retention SET state='active',started_at=?,expires_at=?,revision=revision+1 WHERE principal_id=?",
-            now - 30 * 86_400_000,
-            now - 23 * 86_400_000,
-            principalId,
+          endTrial(
+            store,
+            { principalId },
+            { startedAt: now - 30 * 86_400_000, expiresAt: now - 23 * 86_400_000 },
+            { activate: true, bumpRevision: true },
           );
       });
       return Response.json({ inviteId: `invite-${principalId}` });
@@ -206,11 +208,11 @@ export class WebCrossPathFixture extends WebRetentionWorldFixture {
           `lg-${principalId}`,
           now - 30 * 86_400_000,
         );
-        store.run(
-          "UPDATE web_guest_retention SET state='active',started_at=?,expires_at=?,revision=revision+1 WHERE principal_id=?",
-          now - 30 * 86_400_000,
-          now - 23 * 86_400_000,
-          principalId,
+        endTrial(
+          store,
+          { principalId },
+          { startedAt: now - 30 * 86_400_000, expiresAt: now - 23 * 86_400_000 },
+          { activate: true, bumpRevision: true },
         );
       });
       return Response.json({ shaped: true });
@@ -252,11 +254,11 @@ export class WebCrossPathFixture extends WebRetentionWorldFixture {
     }
     if (path === '/fixture/cross/trial-over') {
       // A guest whose trial window ended (nothing legacy about it).
-      store.run(
-        "UPDATE web_guest_retention SET state='active',started_at=?,expires_at=?,revision=revision+1 WHERE principal_id=?",
-        now - 30 * 86_400_000,
-        now - 23 * 86_400_000,
-        input.principalId,
+      endTrial(
+        store,
+        { principalId: input.principalId as string },
+        { startedAt: now - 30 * 86_400_000, expiresAt: now - 23 * 86_400_000 },
+        { activate: true, bumpRevision: true },
       );
       return Response.json({ over: true });
     }

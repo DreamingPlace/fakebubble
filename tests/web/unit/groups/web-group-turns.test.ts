@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
 import type { TextGenerationRequest } from '../../../../packages/contracts/index.ts';
+import type { WebProviderGroupHistory } from '../../../../packages/contracts/web-provider.ts';
 import { freezeInputSnapshot } from '../../../../apps/server/generation/web-input-snapshot.ts';
 import { freezeWebV7Request, readWebV7Request } from '../../../../apps/server/generation/web-v7-request.ts';
 import { WebStageQueue } from '../../../../apps/server/admission/web-stage-queue.ts';
@@ -143,8 +144,11 @@ test('a turn waits with its bubbles stored, and is refused when the group cannot
   f.offline(WEI);
   f.offline(JOJO);
   const refused = f.close();
-  assert.deepEqual([refused.state, refused.errorCode, refused.characterId], ['refused', 'GROUP_READ_ONLY', null]);
-  assert.throws(() => f.say('还在吗'), code('GROUP_READ_ONLY'));
+  assert.deepEqual(
+    [refused.state, refused.errorCode, refused.characterId],
+    ['refused', 'GROUP_CHAT_NEEDS_MEMBERS', null],
+  );
+  assert.throws(() => f.say('还在吗'), code('GROUP_CHAT_NEEDS_MEMBERS'));
   assert.equal(f.store.get<{ n: number }>('SELECT count(*) n FROM web_operations')!.n, 0, 'nothing was admitted');
 
   const g = setup(t);
@@ -214,4 +218,89 @@ test('one reply at a time for a player: the private chat waits for the group, an
   f.close();
   assert.deepEqual(claims(), [undefined, undefined]);
   assert.deepEqual(next(), [f.groupId, undefined]);
+});
+
+test('members change between the bubble and the answer: the added one can be picked, the removed one cannot', (t) => {
+  // 0.99: the last of those who can answer, so the member just added.
+  const f = setup(t, 0.99);
+  const { groups } = f.application;
+  const pair = groups.create(f.player, { requestId: 'pair', name: undefined, characterIds: [WEI, JOJO] }).group.groupId;
+  const say = (text: string, mentions: string[] = []) =>
+    f.turns.addGroupBubble(f.player, {
+      requestId: randomUUID(),
+      groupId: pair,
+      text,
+      mentions,
+      ipHash: 'a'.repeat(64),
+    });
+  const close = () => {
+    f.advance(TURN_QUIET_MS);
+    f.turns.pass();
+    return f.turns.viewGroup(f.player, pair);
+  };
+  const members = (request: TextGenerationRequest) => request.conversation!.members.map((member) => member.id);
+  say('在吗');
+  groups.addMember(f.player, pair, JIMI);
+  const added = close();
+  assert.equal(added.characterId, JIMI, 'the turn is picked among the members of the moment it closes');
+  assert.deepEqual(members(f.freeze(added.operationId!)), [WEI, JOJO, JIMI]);
+  f.end(added.operationId!);
+
+  say('小吉呢', [JIMI]);
+  groups.removeMember(f.player, pair, JIMI);
+  const next = close();
+  assert.equal(next.characterId, JOJO, 'mentioned, then removed: passed over');
+  // Removed after she was picked: her answer is finished, and in its request she is still one of the members.
+  groups.addMember(f.player, pair, JIMI);
+  groups.removeMember(f.player, pair, JOJO);
+  const request = f.freeze(next.operationId!);
+  assert.deepEqual(members(request), [WEI, JIMI, JOJO]);
+  assert.equal(request.conversation!.members[2]!.name, request.character.name);
+  f.end(next.operationId!);
+  assert.throws(() => say('还在吗', [JOJO]), code('GROUP_MENTION_INVALID'));
+});
+
+test('the history carries the removals, each on exactly one page', (t) => {
+  const f = setup(t);
+  const { application, player, groupId } = f;
+  const { groups } = application;
+  const read = (before: number | null = null) =>
+    application.history(player as never, groupId, before) as WebProviderGroupHistory;
+  const kick = (characterId: string) => {
+    groups.removeMember(player, groupId, characterId);
+    f.advance(1);
+  };
+  kick(JIMI);
+  const silent = read();
+  assert.deepEqual([silent.messages, silent.before, silent.hasMore], [[], null, false], 'nobody has spoken yet');
+  assert.deepEqual(JSON.parse(JSON.stringify(silent.events)), [
+    { seq: 1, kind: 'member-removed', characterId: JIMI, createdAt: f.clock.now() - 1 },
+  ]);
+
+  // 60 bubbles, twelve turns that end without an answer; a removal after the fifth and after the last.
+  for (let i = 1; i <= 60; i++) {
+    const { turn } = f.say(String(i));
+    if (turn.operationId) f.end(turn.operationId);
+    f.advance(1);
+    if (i === 5 || i === 60) {
+      groups.addMember(player, groupId, JIMI);
+      kick(JIMI);
+    }
+  }
+  const newest = read();
+  assert.deepEqual([newest.messages.length, newest.hasMore], [50, true]);
+  assert.deepEqual(newest.messages[0]!.text, '11');
+  const first = f.store.get<{ seq: number }>('SELECT seq FROM messages WHERE id=?', newest.messages[0]!.messageId)!.seq;
+  const oldest = read(first);
+  assert.deepEqual([oldest.messages.length, oldest.hasMore], [10, false]);
+  assert.deepEqual(
+    [newest, oldest].map((page) => page.events.map((event) => event.seq)),
+    [[3], [1, 2]],
+  );
+  const [, second] = oldest.events;
+  assert.ok(oldest.messages[4]!.createdAt < second!.createdAt && second!.createdAt < oldest.messages[5]!.createdAt);
+
+  const other = f.visitor('b@example.com');
+  assert.throws(() => application.history(other as never, groupId, null), code('NOT_FOUND'));
+  assert.throws(() => groups.events(other, groupId, 0, 9e15), code('NOT_FOUND'));
 });

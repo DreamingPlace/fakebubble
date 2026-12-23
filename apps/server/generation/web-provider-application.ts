@@ -767,13 +767,15 @@ export class WebProviderApplication {
 
   /** A group's messages are read through the ordinary conversation routes, by the player who has groups and owns this one. */
   requireOpenConversation(principal: Principal, conversationId: string) {
-    const group = this.store.get(
-      "SELECT 1 FROM conversations WHERE world_id=? AND id=? AND kind='group'",
+    const conversation = this.store.get<{ kind: string }>(
+      'SELECT kind FROM conversations WHERE world_id=? AND id=?',
       principal.world_id,
       conversationId,
     );
+    // A group nobody has spoken in yet has no conversation.
+    const group = conversation ? conversation.kind === 'group' : this.groups.has(principal, conversationId);
     if (group) this.groups.requireReadable(principal, conversationId);
-    return !!group;
+    return group;
   }
 
   operation(principal: Principal, operationId: string): WebProviderOperation {
@@ -892,6 +894,17 @@ export class WebProviderApplication {
     return out;
   }
 
+  /** When a page of the history ends: at the first message of the page after it (`before`), or not at all for the newest page. */
+  private pageEnd(principal: Principal, conversationId: string, before: number | null) {
+    const next = this.store.get<{ created_at: number }>(
+      'SELECT created_at FROM messages WHERE world_id=? AND conversation_id=? AND seq>=? ORDER BY seq LIMIT 1',
+      principal.world_id,
+      conversationId,
+      before ?? Number.MAX_SAFE_INTEGER,
+    );
+    return next?.created_at ?? Number.MAX_SAFE_INTEGER;
+  }
+
   history(
     principal: Principal,
     conversationId: string,
@@ -903,9 +916,8 @@ export class WebProviderApplication {
       principal.world_id,
       conversationId,
     );
-    ensure(conversation, 'NOT_FOUND');
     const group = this.requireOpenConversation(principal, conversationId);
-    const own = conversation.private_character_id;
+    const own = conversation?.private_character_id ?? null;
     ensure(group || (own !== null && characterId(own) && !webCharacterDeleted(this.store, own)), 'NOT_FOUND');
     const rows = this.store.all<{
       seq: number;
@@ -1065,6 +1077,12 @@ export class WebProviderApplication {
           characterId: row.speaker,
           ...(row.mentioned_ids_json ? { mentions: JSON.parse(row.mentioned_ids_json) as string[] } : {}),
         })),
+        events: this.groups.events(
+          principal,
+          conversationId,
+          rest.hasMore ? page[0]!.created_at : 0,
+          this.pageEnd(principal, conversationId, before),
+        ),
         ...rest,
       };
     return { characterId: own!, conversationId, messages: page.map((row) => message(row, own!)), ...rest };

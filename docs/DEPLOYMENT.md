@@ -52,6 +52,8 @@ GitHub CI 把 Node 测试分成 4 片（`node scripts/run-web-tests.ts --shard i
 
 `pnpm check:web:all` 默认一次只跑一个检查，按名字顺序（`--jobs 1`）。`pnpm check:web:all --jobs N` 同时跑 N 个（最多 16）：每个位置用自己的本地端口（`WEB_CHECK_PORT`，18491–18506；不设时为 18491），上次 `work/check-web-all/results.json` 里最耗时的先开始，失败一出现就打印；`first-screen-48` 在有 `DISPLAY` 时会打开一个有界面的浏览器窗口。结果表与 `results.json` 的格式和串行时相同。
 
+带时间预算的检查（`scripts/check-web-all.ts` 的 `TIMING_BUDGET`，现在只有 `first-screen-48`）在预算开启时独占运行：`--jobs` 大于 1 时，它们先逐个单独跑完，其他检查才开始，表的备注写 `ran alone`，所以预算量的是页面而不是机器负载。加 `--no-timing-budget` 时没有预算可量，它们和其他检查一起跑。
+
 **单独重跑规则（`--rerun-alone`）。** 全部检查跑完后，每个失败的检查在没有其他检查运行时单独再跑，最多两次。只有两次都通过，才算通过并在表里标为 load-sensitive（只在负载下失败）；任何一次失败，它仍是红的。表的备注列写明哪些检查被重跑、原因和每次单独运行的退出码；`results.json` 的对应行带 `alone`（每次单独运行的退出码与秒数）和 `loadSensitive`。被标为 load-sensitive 的检查要记下来查原因，不当作没发生。
 
 **DSH 发布门槛。** 第 3 步的浏览器检查使用 `--jobs 6 --rerun-alone`，不筛选检查项。保留 WebKit 和时间预算，不加 `--no-webkit`、`--no-timing-budget`。浏览器并发数与 `WEB_TEST_JOBS` 无关。
@@ -82,10 +84,12 @@ GitHub CI 把 Node 测试分成 4 片（`node scripts/run-web-tests.ts --shard i
 
 **回复为什么结束。** business 的运行时步骤 `web_reply_ends_schema`（没有迁移编号；停止码 `WEB_REPLY_ENDS_SCHEMA_MISMATCH`，只认 `web_reply_ends`、`web_reply_hours` 和标记表三个确切名字）为每条以失败或取消结束的回复记下固定代码、阶段、供应商名、排队与运行毫秒和预算守卫是否拒绝，不含任何玩家、世界、对话编号或内容；回复的 `failure_code` 列不写这些代码。`web_reply_hours` 按 UTC 小时计数，也记 `web_budget_breaker_open` 与 `web_alarm_no_progress`。每小时的“失败回复率”告警邮件末尾列出这一小时最常见的 5 个结束原因和 5 个阶段，没有记录的算“未记录”；比率本身不变，玩家自己取消的回复不计入。系统状态（所有者或 `system.read`）显示最近 7 天的结束次数与服务事件，并有只读的“失败回复诊断”（`system/failed-replies`）：直接读已存的行，把最近 30 天失败和结果未知的回复按对话归为 C1、C2…，所以步骤安装前就失败的回复也能解释，结束时间等推算值会标明，不含任何 id 和内容。代码与路径清单见 `docs/status/part-70.md`。
 
-**群聊开关。** business 变量 `GROUP_CHAT` 取 `off`（默认，未设置也算）、`testers` 或 `all`；其他值会以 `WEB_PUBLIC_CONFIG_INVALID_GROUP_CHAT` 拒绝启动。`testers` 指登录邮箱与某个后台管理员绑定邮箱相同的已注册玩家，没有另外的名单；`all` 指全部已注册玩家，所以两者都要求 `SIGNUP_BONUS_ENABLED` 打开。对开关没有放行的人，`/api/web/provider/groups` 的回应与不存在的路径完全相同。目前有群的新建、改名、删除、列表和对话（还没有页面）：每人最多 6 个群，每群 2–8 个角色；能聊的角色少于 2 个时群变为只读（每次读取时计算，角色重新上线即恢复）。玩家在群里发的几条消息合成一轮，由一个角色用文字和语音回复，按一条私聊回复扣点；群里的回复固定走“自然度新版”，不看那个开关，另有自己的提示词摘要 `WRITER_GROUP_SHA256`（见 `docs/status/group-chat.md`）。关掉开关只是隐藏，不删除已有的群和聊天记录；还在等的那一轮会被拒绝，已经开始的回复照常完成。
+**群聊开关。** business 变量 `GROUP_CHAT` 取 `off`（默认，未设置也算）、`testers` 或 `all`；其他值会以 `WEB_PUBLIC_CONFIG_INVALID_GROUP_CHAT` 拒绝启动。`testers` 指登录邮箱与某个后台管理员绑定邮箱相同的已注册玩家，没有另外的名单；`all` 指全部已注册玩家，所以两者都要求 `SIGNUP_BONUS_ENABLED` 打开。对开关没有放行的人，`/api/web/provider/groups` 的回应与不存在的路径完全相同。目前有群的新建、改名、加人、移出、删除、列表和对话（还没有页面）：每人最多 6 个群，每群 2–8 个角色，未起名的群叫「新建群聊」。群没有只读状态：能聊的角色少于 2 个时仍可改名、改成员和删除，只有新的一轮对话会以 `GROUP_CHAT_NEEDS_MEMBERS` 拒绝（每次读取时计算，角色重新上线或加入新角色即恢复）；有角色正在回复时不能删除群（`CONVERSATION_DELETE_BUSY`，与私聊相同）。玩家在群里发的几条消息合成一轮，由一个角色用文字和语音回复，按一条私聊回复扣点；群里的回复固定走“自然度新版”，不看那个开关，另有自己的提示词摘要 `WRITER_GROUP_SHA256`（见 `docs/status/group-chat.md`）。群聊设置（价格倍数、每轮最多几个角色、各人数的概率）经后台接口 `system/group-settings-read` / `-save` 读写，管理员可读、仅主管理员可改，开关为 `off` 时这两个接口也与不存在的路径相同；页面尚未实现，这些设置目前也不影响扣点和发言。关掉开关只是隐藏，不删除已有的群和聊天记录；还在等的那一轮会被拒绝，已经开始的回复照常完成。
 
 **群聊的部署顺序。** 先 `generation`，后 `business`；两边都是新版本之后才打开 `GROUP_CHAT`。旧的 `generation` 不认识群请求，会把它当私聊来写。
 
-**群聊的表。** business 的运行时步骤 `web_groups_schema`（没有迁移编号）建 `web_groups`、`web_group_members` 和两个索引 `web_groups_world`、`web_group_members_character`，无论开关为何都在启动时安装。只认这五个确切名字；缺少标记但对象已存在，或标记摘要、DDL 不符，都会报 `WEB_GROUPS_SCHEMA_MISMATCH`，应停查，不改表绕过。旧版的 `group_*` 表与此无关。该步骤只增加对象，回滚不需要删表；但旧版本不认识 `web_groups`：已有群的玩家注销或过期清理、以及其角色或对话的删除会被旧版本拒绝（数据保留，不会漏删），换回新版本后再继续。群里的对话不加新表：只认识 `web_groups` 但不认识群对话的版本，删除角色时不会清掉它在群里说过的话，所以回滚到那种版本期间不要删除角色。
+**群聊的表。** business 的运行时步骤 `web_groups_schema`（没有迁移编号）建 `web_groups`、`web_group_members` 和两个索引 `web_groups_world`、`web_group_members_character`，无论开关为何都在启动时安装。只认这五个确切名字；缺少标记但对象已存在，或标记摘要、DDL 不符，都会报 `WEB_GROUPS_SCHEMA_MISMATCH`，应停查，不改表绕过。旧版的 `group_*` 表与此无关。该步骤只增加对象，回滚不需要删表；但旧版本不认识 `web_groups`：已有群的玩家注销或过期清理、以及其角色或对话的删除会被旧版本拒绝（数据保留，不会漏删），换回新版本后再继续。群里的对话不加新表：只认识 `web_groups` 但不认识群对话的版本，删除群或角色时不会清掉群里说过的话。所以回滚到那种版本前先把 `GROUP_CHAT` 设为 `off`（玩家就删不了群），期间也不要删除角色。
+
+**群聊的事件与设置。** 另有两个只增加对象的运行时步骤，同样无论开关为何都在启动时安装。`web_group_events_schema`（停止码 `WEB_GROUP_EVENTS_SCHEMA_MISMATCH`）建 `web_group_events`：玩家每移出一个角色记一行（群、角色编号、时间，不含文字）。`web_group_settings_schema`（停止码 `WEB_GROUP_SETTINGS_SCHEMA_MISMATCH`）建 `web_group_settings`：最多一行，没有行时用默认值（倍数 2、最多 3 个、45/40/15）。两者都只认自己的表和标记表的确切名字，不符时应停查，不改表绕过。回滚到只有 `web_groups_schema` 的版本时，移出过角色的群无法删除，其玩家的注销或过期清理也会因外键被拒绝（数据保留，不会漏删），换回新版本后再继续。
 
 **Workers Logs。** `business`、`generation`、`budget` 的 `deploy/*.json.example` 带 `observability`（`enabled`、`head_sampling_rate: 1`、`logs.persist: true`、`invocation_logs: false`）；`invocation_logs: false` 关闭每次调用的自动日志，目的是不让请求 URL 与请求体进入日志（Cloudflare 一侧的实际行为未在本仓库验证），日志里应只有代码自己写的事件（固定码与计数）。edge 不变。示例只是模板：真正的配置由部署者生成，本仓库不部署、不改 Cloudflare 设置。
