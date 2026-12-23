@@ -129,6 +129,8 @@ function setup(
     /** no saved draft / unsaved edits beside the panel. */
     draft?: boolean;
     unsaved?: boolean;
+    /** the list's counts, when it was read before the runs' own detail (which then says something newer). */
+    listed?: RunSummary['counts'];
   } = {},
 ) {
   installFakeDom(t);
@@ -147,7 +149,10 @@ function setup(
   const api = {
     list: async () => {
       calls.push('list');
-      return { runs: runs.map((r) => r.run), singles: options.singles ?? [] };
+      return {
+        runs: runs.map((r) => (options.listed ? { ...r.run, counts: options.listed } : r.run)),
+        singles: options.singles ?? [],
+      };
     },
     run: async (_id: string, runId: string) => {
       calls.push(`run:${runId}`);
@@ -778,6 +783,18 @@ test('a run shows its lines at once, then a toast with 查看 when it is done', 
   assert.equal(f.toasts.at(-1), 'JOJO 预演完成 · 3 条，2 条失败');
   assert.equal(f.toastActions.at(-1)?.label, '查看');
   f.toastActions.at(-1)!.run();
+});
+
+test('a run that finishes between the list read and its detail read is still announced', async (t) => {
+  // The list still counts one line as generating; the detail, read after it, has every line finished. No later status call reports a
+  // change then, so this one read has to announce the run.
+  const f = setup(t, { listed: { queued: 0, generating: 1, succeeded: 0, failed: 2 } });
+  await f.bench.open('jojo');
+  await flush();
+  label(f.root, '预演输入').type_('甲\n乙\n丙');
+  confirmSend(f.root);
+  await flush();
+  assert.deepEqual(f.toasts, ['JOJO 预演完成 · 3 条，2 条失败']);
 });
 
 test('every reason a send is impossible is said next to the button, never a silent grey one', async (t) => {

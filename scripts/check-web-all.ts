@@ -19,7 +19,8 @@ import { WEB_CHECK_PORTS } from '../apps/server/platform/web-local-config.ts';
  * lock, log and player bundle are its own; the only thing two checks shared was the local server's port, so with N > 1 each of the N
  * slots gets its own port through WEB_CHECK_PORT (apps/server/platform/web-local-config.ts lists the 16 allowed, so N is at most 16).
  * With N > 1 the longest checks start first (by the seconds in the last results.json, else SERIAL_SECONDS), each result is printed the
- * moment it is known. --jobs 1 is the plain serial run: name order, no WEB_CHECK_PORT, the same output as always.
+ * moment it is known. A check that asserts a timing budget (TIMING_BUDGET) does not share the machine: while its budget is on it runs
+ * alone, before the others start. --jobs 1 is the plain serial run: name order, no WEB_CHECK_PORT, the same output as always.
  *
  * --rerun-alone: when every check has run, each one that failed is run again with nothing else running, up to twice
  * (work/check-web-all/<name>.alone-<n>.log). It counts as passed, marked load-sensitive, only if both lone runs pass; if either fails it
@@ -63,7 +64,8 @@ const WEBKIT_ON_MAC = 'WebKit only on the Mac gate';
 /**
  * Checks that assert a timing budget. A shared CI machine's timings say nothing about the player's phone, so --no-timing-budget runs
  * every check with CHECK_TIMING_BUDGET=off: these skip only their timing assertions (and print that they did), and their row says so.
- * The Mac gate runs without the flag, budget on.
+ * The Mac gate runs without the flag, budget on: each of these then runs with no other check beside it, whatever --jobs says, so the
+ * budget measures the page and not the load of the other checks.
  */
 const TIMING_BUDGET: Record<string, string> = {
   'first-screen-48': 'timing budget (first paint 1 s, first card 1.5 s) off: only on the Mac gate',
@@ -219,25 +221,35 @@ const noteOf = (name: string) =>
     .filter(Boolean)
     .join('; ') || undefined;
 
+/** One check of the run, from its `> name` line to its row. */
+async function inRun(name: string, port: number | undefined, ...notes: string[]) {
+  const log = join(out, `${name}.log`);
+  console.log(`> ${name} ...`);
+  const { exit, seconds } = await run(name, log, port);
+  const note = [...notes, noteOf(name)].filter(Boolean).join('; ');
+  rows.set(name, { name, exit, seconds, ...(note ? { note } : {}) });
+  if (parallel) console.log(`${exit === 0 ? 'ok' : `FAILED (exit ${exit})`} ${name} ${seconds.toFixed(1)} s`);
+  if (exit !== 0) console.log(tail(log));
+}
+
+/** With several jobs, the checks whose timing budget is on: one at a time, before the pool starts. */
+const exclusive = parallel && !flags.noTimingBudget ? order.filter((name) => name in TIMING_BUDGET) : [];
+for (const name of exclusive) await inRun(name, WEB_CHECK_PORTS[0], 'ran alone: it asserts a timing budget');
+
+const pool = order.filter((name) => !exclusive.includes(name));
 const free = Array.from({ length: flags.jobs }, (_, slot) => slot);
 const runningAll = new Promise<void>((finished) => {
   const start = () => {
-    while (free.length && order.length) {
-      const name = order.shift()!;
+    while (free.length && pool.length) {
+      const name = pool.shift()!;
       const slot = free.shift()!;
-      const log = join(out, `${name}.log`);
-      console.log(`> ${name} ...`);
-      void run(name, log, parallel ? WEB_CHECK_PORTS[slot] : undefined).then(({ exit, seconds }) => {
-        const note = noteOf(name);
-        rows.set(name, { name, exit, seconds, ...(note ? { note } : {}) });
-        if (parallel) console.log(`${exit === 0 ? 'ok' : `FAILED (exit ${exit})`} ${name} ${seconds.toFixed(1)} s`);
-        if (exit !== 0) console.log(tail(log));
+      void inRun(name, parallel ? WEB_CHECK_PORTS[slot] : undefined).then(() => {
         free.push(slot);
         free.sort((a, b) => a - b);
         start();
       });
     }
-    if (!order.length && free.length === flags.jobs) finished();
+    if (!pool.length && free.length === flags.jobs) finished();
   };
   start();
 });
