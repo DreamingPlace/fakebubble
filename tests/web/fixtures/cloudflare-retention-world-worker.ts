@@ -1,4 +1,5 @@
 import { WebHTTPFixture } from './cloudflare-http-worker.ts';
+import { shiftTrial } from './worker-fixture.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
 import { installWebByok } from '../../../apps/server/byok/web-byok-schema.ts';
 import { webConcurrency } from '../../../config/web-concurrency.ts';
@@ -134,12 +135,7 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
     }
     if (path === '/fixture/world/age') {
       // Let `ms` pass for one player: the trial window, the sessions and (if any) the login's last_seen_at.
-      this.store.run(
-        'UPDATE web_guest_retention SET started_at=started_at-?,expires_at=expires_at-? WHERE principal_id=? AND started_at IS NOT NULL',
-        input.ms,
-        input.ms,
-        input.principalId,
-      );
+      shiftTrial(this.store, input.principalId as string, input.ms as number);
       this.store.run(
         'UPDATE web_sessions SET created_at=created_at-?,last_active_at=last_active_at-?,absolute_expires_at=absolute_expires_at-? WHERE principal_id=?',
         input.ms,

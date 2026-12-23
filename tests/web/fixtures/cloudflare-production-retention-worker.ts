@@ -9,6 +9,7 @@ import { WebDurableStore } from '../../../apps/server/cloudflare/web-store.ts';
 import { PrivateMediaObjects } from '../../../apps/server/cloudflare/media-objects.ts';
 import { WebCloudRetention } from '../../../apps/server/cloudflare/web-retention.ts';
 import { webR2Migrations } from '../../../workers/web-cloudflare/migrations.ts';
+import { endTrial } from './worker-fixture.ts';
 type Context = {
   id: { toString(): string };
   storage: DurableSQLStorage & AlarmStorage;
@@ -63,12 +64,11 @@ export class WebBusinessObject extends ProductionObject {
       }
     }
     if (path === '/__test/expire') {
-      // Through the object's own store, as every real expiry change goes: the retention sweep memoizes who is due until the
-      // store's write count moves, and a statement on the raw storage would leave a fresh memo that says nobody is due.
-      (this as unknown as { store: { run(query: string, ...bindings: (string | number)[]): unknown } }).store.run(
-        "UPDATE web_guest_retention SET started_at=?,expires_at=? WHERE state='active'",
-        Date.now() - 2,
-        Date.now() - 1,
+      // The object's own store, not this fixture's inspection store: the object's retention memo watches that one's writes.
+      endTrial(
+        (this as unknown as { store: WebDurableStore }).store,
+        { only: 'active' },
+        { startedAt: Date.now() - 2, expiresAt: Date.now() - 1 },
       );
       await this.inspectStorage.setAlarm(Date.now() + 1000);
       return Response.json({ scheduled: true });
