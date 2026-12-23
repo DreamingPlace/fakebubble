@@ -355,7 +355,7 @@ ADMIN_LAYOUT.md).
 - The read-only POST allowlist (`cloudflare/web-admin-read.ts`) gained `stats/spend-recent` and `cocreation/handled`. The client's
   transport (`invite-admin-api.ts`) was not touched.
 - AGENTS.md arrived on main during this branch. Following the reviewer's answers:
-  - Comments: every Part tag, phase or round label, finding id and "named exception" wording in code, CSS, comments, test names
+  - Comments: every Part tag, phase or round label, finding id and old exception-excuse wording in code, CSS, comments, test names
     and test strings was rewritten as a plain comment saying why. Four test names changed with it (console-24b1, fields-24b7b,
     web-cocreation-worldbg-65, web-cocreation); their assertions did not.
   - The admin audit CSS block stays at the end of `main.css` for now; the CSS cleanup folds it into the earlier rules. It has no
