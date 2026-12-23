@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { WebBusinessFixture } from './cloudflare-business-worker.ts';
-import { endTrial } from './worker-fixture.ts';
+import { endTrial, addLogin, routes } from './worker-fixture.ts';
 import { WebCloudRetention } from '../../../apps/server/cloudflare/web-retention.ts';
 import { WebProviderOffline } from '../../../apps/server/generation/web-provider-offline.ts';
 import type { DurableSQLStorage } from '../../../apps/server/cloudflare/store.ts';
@@ -68,19 +68,14 @@ export class WebRetentionFixture extends WebBusinessFixture {
     });
   }
   async fetch(request: Request) {
-    const path = new URL(request.url).pathname;
-    if (!path.startsWith('/retention/')) return super.fetch(request);
-    try {
-      const input =
-        request.method === 'POST'
-          ? ((await request.json()) as {
-              principalId: string;
-              mode?: string;
-              lastSeenAgoMs?: number;
-              agoMs?: number;
-              graceMs?: number;
-            })
-          : { principalId: '' };
+    return routes(request, '/retention/', super.fetch.bind(this), [], async (path, body) => {
+      const input = (request.method === 'POST' ? body : { principalId: '' }) as {
+        principalId: string;
+        mode?: string;
+        lastSeenAgoMs?: number;
+        agoMs?: number;
+        graceMs?: number;
+      };
       const principal = this.store.get<{ world_id: string }>(
         'SELECT world_id FROM web_principals WHERE id=?',
         input.principalId,
@@ -248,17 +243,15 @@ export class WebRetentionFixture extends WebBusinessFixture {
           input.principalId,
         )!;
         const email = `seed-${input.principalId}@example.com`;
-        this.store.run(
-          // Fix-up 11f: seeded logins were last seen 181 days ago, so the purge tests that expire a guest still purge it
-          // (a guest with a login is otherwise kept at trial end; that rule has its own tests).
-          'INSERT INTO web_player_logins(principal_id,email_norm,password_hash,created_at,password_changed_at,last_seen_at) VALUES (?,?,?,?,?,?)',
-          input.principalId,
+        // Seeded logins were last seen 181 days ago, so the purge tests that expire a guest still purge it (a guest with a
+        // login is otherwise kept at trial end; that rule has its own tests).
+        addLogin(this.store, {
+          principalId: input.principalId,
           email,
-          'scrypt-16384-8-5$' + 'a'.repeat(32) + '$' + 'b'.repeat(64),
-          now,
-          now,
-          now - (input.lastSeenAgoMs ?? 181 * 24 * 60 * 60_000),
-        );
+          at: now,
+          passwordHash: 'scrypt-16384-8-5$' + 'a'.repeat(32) + '$' + 'b'.repeat(64),
+          lastSeenAt: now - (input.lastSeenAgoMs ?? 181 * 24 * 60 * 60_000),
+        });
         for (const [suffix, purpose, principal] of [
           ['signup', 'signup', input.principalId],
           ['reset', 'reset', null],
@@ -472,10 +465,8 @@ export class WebRetentionFixture extends WebBusinessFixture {
           due: this.cleaner.nextDue(),
         };
       } else return new Response(null, { status: 404 });
-      return Response.json(value);
-    } catch (error) {
-      return Response.json({ error: error instanceof DomainError ? error.code : String(error) }, { status: 409 });
-    }
+      return value;
+    });
   }
 }
 export class WebRetentionReviewFixture extends WebRetentionFixture {}

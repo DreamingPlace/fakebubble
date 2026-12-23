@@ -1,4 +1,5 @@
 import type { WebDurableStore } from '../../../apps/server/cloudflare/web-store.ts';
+import { DomainError } from '../../../packages/domain/errors.ts';
 
 export type StoreFeatures = {
   publicFreeTier?: boolean;
@@ -83,6 +84,79 @@ export function shiftTrial(store: WebDurableStore, principalId: string, ms: numb
     ms,
     principalId,
   );
+}
+
+/** An email login on a principal, written without the mail flow. The store, because logins move the sweep's due time. */
+export function addLogin(
+  store: WebDurableStore,
+  login: {
+    principalId: string;
+    email: string;
+    at: number;
+    passwordHash?: string;
+    lastSeenAt?: number;
+    /** Keep a login the principal already has. */
+    ifAbsent?: boolean;
+  },
+) {
+  const { principalId, email, at, passwordHash = 'x', lastSeenAt = at, ifAbsent = false } = login;
+  return store.run(
+    `INSERT ${ifAbsent ? 'OR IGNORE ' : ''}INTO web_player_logins(principal_id,email_norm,password_hash,created_at,password_changed_at,last_seen_at) VALUES (?,?,?,?,?,?)`,
+    principalId,
+    email,
+    passwordHash,
+    at,
+    at,
+    lastSeenAt,
+  );
+}
+
+/** One statement, through the object's store or its raw storage: the sweep's due time comes from neither table below. */
+type Write = (sql: string, ...values: (string | number)[]) => unknown;
+
+/** Puts the chosen provider attempts in the UNKNOWN state a lost response leaves; `sentAt` also moves when they left. */
+export function markAttemptUnknown(write: Write, where: string, values: (string | number)[], sentAt?: number) {
+  const sent = sentAt === undefined ? '' : 'sent_at=?,';
+  write(
+    `UPDATE web_provider_attempts SET state='unknown',${sent}settled_at=NULL,outcome=NULL,usage_units=NULL,charged_micros=NULL WHERE ${where}`,
+    ...(sentAt === undefined ? [] : [sentAt]),
+    ...values,
+  );
+}
+
+/** An UNKNOWN call keeps its reservation: what settling it released goes back on the provider's hold. */
+export function holdAgain(write: Write, attempt: { provider: string; held: number; charged: number }) {
+  write(
+    'UPDATE web_provider_spending SET held_micros=held_micros+?,spent_micros=spent_micros-? WHERE provider=?',
+    attempt.held,
+    attempt.charged,
+    attempt.provider,
+  );
+}
+
+/**
+ * A fixture's own routes under one prefix; every other request goes to `next`, the class it extends. The route gets the
+ * POST body (a GET has none) and returns the value to answer as JSON, or its own Response. A refusal answers 409 with its
+ * code, and with the parts of it named in `carry`.
+ */
+export async function routes(
+  request: Request,
+  prefix: string,
+  next: (request: Request) => Promise<Response>,
+  carry: readonly ('detail' | 'retryAfterMs')[],
+  route: (path: string, body: Record<string, any>) => unknown,
+) {
+  const path = new URL(request.url).pathname;
+  if (!path.startsWith(prefix)) return next(request);
+  try {
+    const body = request.method === 'POST' ? ((await request.json()) as Record<string, any>) : {};
+    const value = await route(path, body);
+    return value instanceof Response ? value : Response.json(value);
+  } catch (error) {
+    const refusal: Record<string, unknown> = { error: error instanceof DomainError ? error.code : String(error) };
+    for (const part of carry) refusal[part] = (error as Partial<Record<typeof part, unknown>>)[part];
+    return Response.json(refusal, { status: 409 });
+  }
 }
 
 /** Only database probes let a request select another object in the same namespace. */

@@ -4,7 +4,7 @@ import type { WebProviderApplication } from '../../../apps/server/generation/web
 import type { DurableSQLStorage } from '../../../apps/server/cloudflare/store.ts';
 import type { AlarmStorage } from '../../../apps/server/cloudflare/queue-alarm.ts';
 import type { WebDurableStore } from '../../../apps/server/cloudflare/web-store.ts';
-import { endTrial } from './worker-fixture.ts';
+import { endTrial, markAttemptUnknown, holdAgain } from './worker-fixture.ts';
 import { WebBusinessObject as RetentionObject } from './cloudflare-production-retention-worker.ts';
 export { WebOperatorService } from '../../../workers/web-cloudflare/business.ts';
 export { default } from './cloudflare-production-retention-worker.ts';
@@ -78,17 +78,16 @@ export class WebBusinessObject extends RetentionObject {
         "SELECT provider,held_micros,charged_micros FROM web_provider_attempts WHERE operation_id=? AND phase='speech' ORDER BY ordinal LIMIT 1",
         operation,
       )[0]!;
-      sql.exec(
-        `UPDATE web_provider_attempts SET state='unknown',settled_at=NULL,outcome=NULL,usage_units=NULL,charged_micros=NULL
-        WHERE rowid=(SELECT rowid FROM web_provider_attempts WHERE operation_id=? AND phase='speech' ORDER BY ordinal LIMIT 1)`,
-        operation,
+      markAttemptUnknown(
+        sql.exec.bind(sql),
+        "rowid=(SELECT rowid FROM web_provider_attempts WHERE operation_id=? AND phase='speech' ORDER BY ordinal LIMIT 1)",
+        [operation],
       );
-      sql.exec(
-        'UPDATE web_provider_spending SET held_micros=held_micros+?,spent_micros=spent_micros-? WHERE provider=?',
-        a.held_micros as number,
-        a.charged_micros as number,
-        a.provider as string,
-      );
+      holdAgain(sql.exec.bind(sql), {
+        provider: a.provider as string,
+        held: a.held_micros as number,
+        charged: a.charged_micros as number,
+      });
       return Response.json({ seeded: true });
     }
     if (url.pathname === '/__test/expire-character') {

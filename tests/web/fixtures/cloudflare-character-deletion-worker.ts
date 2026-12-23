@@ -6,8 +6,8 @@ import { installWebCharacterCatalog } from '../../../apps/server/characters/web-
 import { installWebCharacterDeletion } from '../../../apps/server/characters/web-character-deletion-schema.ts';
 import { WebCharacterDeletion } from '../../../apps/server/characters/web-character-deletion.ts';
 import { installWebGroups } from '../../../apps/server/groups/web-groups-schema.ts';
-import { DomainError } from '../../../packages/domain/errors.ts';
 import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
+import { routes } from './worker-fixture.ts';
 
 /** Offline operators for destructive/racing tests; never reachable through a deployable entry. */
 export class WebCharacterDeletionFixture extends WebRetentionFixture {
@@ -31,10 +31,7 @@ export class WebCharacterDeletionFixture extends WebRetentionFixture {
     this.actor = actor;
   }
   async fetch(request: Request) {
-    const path = new URL(request.url).pathname;
-    if (!path.startsWith('/deletion/')) return super.fetch(request);
-    try {
-      const body = request.method === 'POST' ? ((await request.json()) as Record<string, any>) : {};
+    return routes(request, '/deletion/', super.fetch.bind(this), ['detail', 'retryAfterMs'], async (path, body) => {
       const id = body.characterId ?? 'wei-guagua';
       let value: unknown;
       if (path === '/deletion/preview') value = this.deletion.preview(id);
@@ -68,18 +65,8 @@ export class WebCharacterDeletionFixture extends WebRetentionFixture {
           ),
         };
       else return new Response(null, { status: 404 });
-      return Response.json(value);
-    } catch (error) {
-      return Response.json(
-        {
-          error: error instanceof DomainError ? error.code : String(error),
-          // the structured parts of a refusal (the table of a schema change, the retry hint of a busy answer).
-          detail: (error as { detail?: unknown }).detail,
-          retryAfterMs: (error as { retryAfterMs?: unknown }).retryAfterMs,
-        },
-        { status: 409 },
-      );
-    }
+      return value;
+    });
   }
 }
 export { default } from './cloudflare-business-worker.ts';

@@ -1,4 +1,4 @@
-import { stateWorker, fixtureIdentity, endTrial, type StoreFeatures } from './worker-fixture.ts';
+import { stateWorker, fixtureIdentity, endTrial, type StoreFeatures, addLogin } from './worker-fixture.ts';
 import type { WebAttemptBudget } from '../../../apps/server/budget/web-provider-budget-contract.ts';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { legacySchema, resumeLegacySchema } from './legacy-schema.ts';
@@ -223,16 +223,11 @@ export class WebBusinessFixture {
       else if (path === '/login') {
         // Test seam: an email login on the principal behind a token, so it may redeem an entitlement code.
         const principal = this.identity.authenticate(body.token);
-        this.store.run(
-          `INSERT INTO web_player_logins(principal_id,email_norm,password_hash,created_at,password_changed_at,last_seen_at)
-          VALUES (?,?,?,?,?,?)`,
-          principal.principalId,
-          `${principal.principalId}@fixture.invalid`,
-          'x',
-          clock.now(),
-          clock.now(),
-          clock.now(),
-        );
+        addLogin(this.store, {
+          principalId: principal.principalId,
+          email: `${principal.principalId}@fixture.invalid`,
+          at: clock.now(),
+        });
         value = { principalId: principal.principalId };
       } else if (path === '/redeem')
         value = this.actions.redeemTier(body.token, body.csrf, body.origin, body.ipHash, body.input);
