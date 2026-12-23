@@ -7,9 +7,9 @@ import { siteVoiceModel } from '../generation/web-voice-model-setting.ts';
 import { codeOf } from './web-profile-schema.ts';
 
 /**
- * Bind each character to one Fish voice. A manifest covers what makes its clips reusable: the welcome lines, the
- * footer when required, and the effective Fish reference and model. A 素材版本 is valid while its manifest matches
- * the draft's manifest; changing a weight, persona or colour does not make the audio stale.
+ * Bind each character to one Fish voice. A manifest covers the welcome lines, the footer when required, the effective
+ * Fish reference and the model a new clip is spoken with. A 素材版本 is valid while its lines and reference match the
+ * draft's; changing a model, weight, persona or colour does not make recorded audio stale.
  */
 const HEX_ID = /^[0-9a-f]{32}$/i;
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;

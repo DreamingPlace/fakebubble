@@ -23,7 +23,8 @@ import { adminSpeechGenerated, adminSpeechTakeIssues } from './web-admin-speech-
 /**
  * Use one slot per welcome line ID and one for the footer when required. A slot can hold generated,
  * feedback-generated or uploaded takes; select and approve one. Text and voice must still match before reuse:
- * a text edit stales only that slot's takes, but a voice change affects all slots. Build a 素材版本 only when
+ * a text edit stales only that slot's takes, but another Fish voice affects all slots. A take is a recorded file, so
+ * the voice model (the site's or the character's) only decides how a new one is made. Build a 素材版本 only when
  * publication needs it (`bundle`), without changing any published bundle.
  */
 type Actor = { memberId: string; sessionId: string };
@@ -176,13 +177,12 @@ export class WebClipTakes {
           // One take per (slot, sha256, voice): a clip identical to a take that is already there (a version that carried it over, a
           // bundle made from takes) reuses that take; for an approved version the reused take becomes 选用 + approved below.
           const same = this.store.get<{ id: string }>(
-            `SELECT id FROM web_clip_takes WHERE character_id=? AND slot_key=? AND sha256=? AND reference_id=? AND resolved_model=?
+            `SELECT id FROM web_clip_takes WHERE character_id=? AND slot_key=? AND sha256=? AND reference_id=?
             AND status='ready' ORDER BY ordinal LIMIT 1`,
             m.character_id,
             clip.slotKey,
             clip.row.sha256,
             m.reference_id,
-            made,
           );
           const id =
             same?.id ?? `mig-${createHash('sha256').update(`${m.id}|${clip.slotKey}`).digest('hex').slice(0, 40)}`;
@@ -264,15 +264,7 @@ export class WebClipTakes {
   }
   private usable(take: TakeRow, slot: { text: string }, referenceId: string | null) {
     return (
-      take.status === 'ready' &&
-      take.body === slot.text &&
-      referenceId !== null &&
-      take.reference_id === referenceId &&
-      resolveVoiceModel(take.binding as VoiceModelBinding, siteVoiceModel(this.store)) === take.resolved_model &&
-      // A character set to a model in 角色工作台 speaks with that model: a take made with another one is not its voice. One that
-      // follows the site keeps what a take always was (its own binding, see above), so a pinned older take stays usable.
-      (characterVoiceChoice(this.store, take.character_id) === 'site' ||
-        take.resolved_model === characterVoiceChoice(this.store, take.character_id))
+      take.status === 'ready' && take.body === slot.text && referenceId !== null && take.reference_id === referenceId
     );
   }
   private takesOf(id: string) {
@@ -873,7 +865,6 @@ export class WebClipTakes {
     ensure(ctx.effective, 'CHARACTER_VOICE_REQUIRED');
     const choices = this.choices(id);
     const picks: { kind: 'welcome' | 'footer'; lineId: string | null; bytes: Uint8Array; sha256: string }[] = [];
-    const bindings = new Set<VoiceModelBinding>();
     let welcomes = 0;
     for (const slot of ctx.slots) {
       // The label the owner reads (欢迎 N / 结束); never an id.
@@ -886,7 +877,6 @@ export class WebClipTakes {
       if (!this.usable(take, slot, ctx.effective.referenceId))
         throw new DetailedError('CLIP_TAKE_UNUSABLE', { slot: label });
       if (!this.approvedTake(choice, take)) throw new DetailedError('CLIP_SLOT_NOT_APPROVED', { slot: label });
-      bindings.add(take.binding as VoiceModelBinding);
       const bytes = await loadProviderAudio(
         this.store,
         take,
@@ -897,12 +887,10 @@ export class WebClipTakes {
       ensure(createHash('sha256').update(bytes).digest('hex') === take.sha256, 'INVALID_MATERIAL_AUDIO');
       picks.push({ kind: slot.kind, lineId: slot.lineId, bytes, sha256: take.sha256! });
     }
-    ensure(bindings.size > 0, 'CHARACTER_MATERIALS_REQUIRED');
-    // Every take's audio is already rendered and approved, so the bundle may mix bindings (an older 素材版本 prepared with the
-    // pin, newer takes that follow the site model). Each take keeps its own binding and resolved model as evidence. One binding
-    // is kept as it is; a mix takes the unpinned word, which is what any new bundle carries and which materialState,
-    // approvedCharacterMaterial and a restore all accept (they compare the bundle's own recorded model with its own binding).
-    const binding: VoiceModelBinding = bindings.size === 1 ? [...bindings][0]! : characterVoiceBinding(this.store, id);
+    ensure(picks.length > 0, 'CHARACTER_MATERIALS_REQUIRED');
+    // Every take's audio is already rendered and approved, whatever recorded it. The bundle's binding is what live replies speak
+    // with once it is published, so it is the character's current setting (跟随站点 follows the site), never the takes'.
+    const binding = characterVoiceBinding(this.store, id);
     return {
       materialId: await this.materials.buildBundle(
         actor,

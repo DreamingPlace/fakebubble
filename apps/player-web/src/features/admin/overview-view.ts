@@ -844,7 +844,6 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
   }
   function paintTrend(replay = false) {
     if (split !== 'all') {
-      trend.hidden = !deps.stats && !deps.chart;
       paintSplit(replay);
       return;
     }
@@ -852,7 +851,6 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
     const data = series();
     const unit = METRICS.find((m) => m.id === metric)!.unit;
     const known = !!data && (data.a.some((v) => v !== null) || data.b.some((v) => v !== null));
-    trend.hidden = !deps.stats && !deps.chart;
     trendEmpty.hidden = known;
     chartBox.hidden = !known;
     if (!data || !known) {

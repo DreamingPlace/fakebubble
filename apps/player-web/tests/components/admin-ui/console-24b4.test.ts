@@ -10,7 +10,7 @@ import {
   removeCharacter,
   removePerson,
 } from '../../../src/features/admin/cast/cast-model.ts';
-import { ROSTER_COLOURS, rosterColours } from '../../../src/features/admin/ui/character-colour.ts';
+import { ROSTER_COLOURS, rosterColours, setRoster } from '../../../src/features/admin/ui/character-colour.ts';
 
 const css = readMainCss().css;
 const block = css.slice(css.indexOf('Part 24b-4: one layout system'), css.indexOf('/* Part 15: player only'));
@@ -47,11 +47,10 @@ test('24b-4 one layout system: the content is as wide as the window lets it be (
   );
 });
 
-// a character's colour is its 主色 or a stable mapping of its id, never its place in the roster (deleting
-// one character moved every later one). The palette-of-fifteen half is kept in 'console-24b6' next to the stability check.
-test('24b-4 colours: one palette of fifteen, dealt by place in the sorted roster, so a character has the same dot on every page', {
-  skip: 'superseded by 24b-6 round 3: the colour no longer depends on the roster',
-}, () => {
+// The shared roster (主色 from the admin list) decides the colours on the console; a page that has not been given one deals the
+// palette to the ids it knows, so this is what holds before the roster arrives and in a stubbed page.
+test('colours: one palette of fifteen; with no shared roster the ids are dealt in sorted order and a stranger is grey', () => {
+  setRoster([]);
   assert.equal(new Set(ROSTER_COLOURS).size, 15);
   const colour = rosterColours(['b', 'a', 'c']);
   assert.equal(colour('a'), ROSTER_COLOURS[0]);

@@ -72,7 +72,7 @@
       "kind": "line-count",
       "exclude": "\\.md$|^config/ratchet\\.json$",
       "pattern": "Part [0-9]",
-      "baseline": 240
+      "baseline": 237
     },
     {
       "id": "named-exception-lines",
@@ -89,7 +89,7 @@
       "kind": "line-count",
       "include": "^(tests|scripts|apps/[^/]+/tests)/.*\\.(ts|tsx|mjs)$",
       "pattern": "skip:",
-      "baseline": 4
+      "baseline": 0
     },
     {
       "id": "skip-call",

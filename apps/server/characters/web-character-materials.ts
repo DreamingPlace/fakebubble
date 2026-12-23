@@ -107,17 +107,13 @@ function clipFor(
 }
 /**
  * Compare the bundle with the draft manifest so a clip recorded in another voice or with different text cannot be used.
- * An empty slot is distinct from a slot filled with a mismatched clip.
+ * An empty slot is distinct from a slot filled with a mismatched clip. The model a clip was recorded with never counts:
+ * recorded audio is a fixed file.
  */
 export function materialState(store: BusinessStore, row: MaterialRow, profile: WebCharacterProfile) {
   const eff = effectiveVoice(store, row.character_id, profile.template);
-  const binding = row.model as VoiceModelBinding;
-  const made = (JSON.parse(row.evidence_json) as { resolvedModel?: string }).resolvedModel ?? null;
-  const voiceStale =
-    !eff ||
-    eff.referenceId !== row.reference_id ||
-    (made !== null && made !== resolveVoiceModel(binding, siteVoiceModel(store)));
-  const manifest = clipManifest(store, profile, { referenceId: row.reference_id }, binding);
+  const voiceStale = !eff || eff.referenceId !== row.reference_id;
+  const manifest = clipManifest(store, profile, { referenceId: row.reference_id }, row.model as VoiceModelBinding);
   const slots = manifest.slots.map((slot) => {
     const clip = clipFor(store, row.id, slot);
     return {
@@ -407,7 +403,8 @@ export class WebCharacterMaterials {
   }
   /**
    * After `prepare`: copy into the new 素材版本 every clip of an earlier one that has exactly the slot's text, in the same voice
-   * (Fish id and model). Best effort: a clip that cannot be read stays an empty slot. Never throws, never calls the provider.
+   * (Fish id; the model it was recorded with does not matter). Best effort: a clip that cannot be read stays an empty slot.
+   * Never throws, never calls the provider.
    */
   async carry(actor: Actor, id: string, materialId: string) {
     try {
@@ -415,14 +412,12 @@ export class WebCharacterMaterials {
       const profile = currentDraft(this.store, { character_id: id });
       const state = materialState(this.store, row, profile);
       if (state.voiceStale) return;
-      const sources = this.store
-        .all<MaterialRow>(
-          'SELECT * FROM web_character_materials WHERE character_id=? AND id!=? AND reference_id=? ORDER BY created_at DESC,id',
-          id,
-          materialId,
-          row.reference_id,
-        )
-        .filter((source) => this.modelOf(source) === this.modelOf(row));
+      const sources = this.store.all<MaterialRow>(
+        'SELECT * FROM web_character_materials WHERE character_id=? AND id!=? AND reference_id=? ORDER BY created_at DESC,id',
+        id,
+        materialId,
+        row.reference_id,
+      );
       for (const slot of state.slots) {
         if (slot.state !== 'empty') continue;
         for (const source of sources) {
