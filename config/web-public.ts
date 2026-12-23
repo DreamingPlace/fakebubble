@@ -8,6 +8,9 @@ import { DomainError } from '../packages/domain/errors.ts';
 /** A guest without a login whose trial ended keeps its data this much longer so it can still sign up. */
 export const GUEST_GRACE_MS = 7 * 24 * 60 * 60_000;
 
+/** GROUP_CHAT's two open states: administrators' own player accounts (see groups/web-groups.ts), or every registered player. */
+export type GroupChat = 'testers' | 'all';
+
 export interface WebAlertConfig {
   /** ALERT_EMAIL_TO: the owner's address (a destination the ADMIN_EMAIL binding is allowed to reach). */
   readonly to: string;
@@ -37,6 +40,8 @@ export interface WebPublicConfig {
   readonly signupBonus: boolean;
   /** CHAT_REVIEW_ENABLED: pseudonymous transcript review for the owner + 180-day anonymous archive (Part 19). */
   readonly chatReview: boolean;
+  /** GROUP_CHAT: who has groups. null = off. */
+  readonly groupChat: GroupChat | null;
   readonly alerts: WebAlertConfig | null;
   readonly turnstile: WebTurnstileConfig | null;
 }
@@ -52,6 +57,11 @@ export const ALERT_DEFAULTS = Object.freeze({
 });
 
 const on = (value: unknown) => value === 'true';
+function groupChat(value: unknown): GroupChat | null {
+  if (value === undefined || value === '' || value === 'off') return null;
+  if (value !== 'testers' && value !== 'all') throw new DomainError('WEB_PUBLIC_CONFIG_INVALID_GROUP_CHAT');
+  return value;
+}
 function integer(name: string, value: unknown, min: number, max: number, fallback: number) {
   if (value === undefined || value === '') return fallback;
   const parsed = typeof value === 'string' && /^[0-9]{1,12}$/.test(value) ? Number(value) : NaN;
@@ -116,6 +126,7 @@ export function webPublicFromEnv(env: Record<string, unknown>): WebPublicConfig 
     legalPages: on(env.LEGAL_PAGES_ENABLED),
     signupBonus: on(env.SIGNUP_BONUS_ENABLED),
     chatReview: on(env.CHAT_REVIEW_ENABLED),
+    groupChat: groupChat(env.GROUP_CHAT),
     alerts,
     turnstile,
   });

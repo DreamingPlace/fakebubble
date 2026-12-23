@@ -47,6 +47,13 @@ import { installCocreationWordings, COCREATION_WORDINGS_SCHEMA } from '../cocrea
 import { installCocreationWorldbg, COCREATION_WORLDBG_SCHEMA } from '../cocreation/web-cocreation-worldbg-schema.ts';
 import { installMemeLibrary, MEME_LIBRARY_SCHEMA } from '../memes/web-meme-library.ts';
 import { installMemeStore, MEME_STORE_SCHEMA } from '../memes/web-meme-store.ts';
+import {
+  installWebGroupEvents,
+  installWebGroups,
+  GROUP_EVENTS_SCHEMA,
+  GROUPS_SCHEMA,
+} from '../groups/web-groups-schema.ts';
+import { installWebGroupSettings, GROUP_SETTINGS_SCHEMA } from '../groups/web-group-settings.ts';
 import { installWebShare, SHARE_SCHEMA } from '../share/web-share-schema.ts';
 import { installWebFeedback, FEEDBACK_SCHEMA } from '../turns/web-feedback-schema.ts';
 import { installWebTurns, TURN_SCHEMA } from '../turns/web-turn-schema.ts';
@@ -142,6 +149,9 @@ export const WEB_RUNTIME_STEPS: readonly WebStep[] = [
   plain(installWebCharacterDeletion),
   plain(installWebConversationDeletion, CONVERSATION_DELETION_SCHEMA),
   plain(installChatReset, CHAT_RESET_SCHEMA),
+  plain(installWebGroups, GROUPS_SCHEMA),
+  plain(installWebGroupEvents, GROUP_EVENTS_SCHEMA),
+  plain(installWebGroupSettings, GROUP_SETTINGS_SCHEMA),
   plain(installWebAvatars, AVATAR_SCHEMA),
   plain(installWebBroadcast, BROADCAST_SCHEMA),
   plain(installWebShare, SHARE_SCHEMA),

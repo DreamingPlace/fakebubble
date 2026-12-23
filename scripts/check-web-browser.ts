@@ -524,9 +524,11 @@ try {
         active: el.classList.contains('is-active'),
       };
     });
-  // Records the marked card's centre x and opacity on every animation frame until the card has been still for 250 ms (at least 300 ms
-  // of recording, at most 8 s), so a check can tell a card that moves from one that jumps without depending on how soon the first
-  // frame is painted or how long the turn takes (a slow runner paints late, never in one step).
+  // Records the marked card's centre x and opacity on every animation frame until the turn is over: the card has become the front
+  // card and has then been still for 8 frames and 250 ms (at most 8 s), so a check can tell a card that moves from one that jumps.
+  // The end is that condition and never a time on the clock: the input that turns the card (a wheel, a tap, a key) reaches the page
+  // some frames after the recording starts, later on a slower machine, and a recording closed before then reads a card that has not
+  // moved yet. A turn that never happens is recorded for the full 8 s and fails the assertions below.
   type Frame = { t: number; x: number; opacity: number };
   const watchFrames = (view: any) =>
     view.evaluate(() => {
@@ -534,19 +536,24 @@ try {
       w.__frames = [];
       w.__framesDone = false;
       const t0 = performance.now();
-      let still = t0;
+      let turned = false;
+      let stillSince = t0;
+      let stillFrames = 0;
       const tick = () => {
         const el = document.querySelector('[data-probe]')!;
         const r = el.getBoundingClientRect();
         const now = performance.now();
         const frame = { t: now - t0, x: r.x + r.width / 2, opacity: Number(getComputedStyle(el).opacity) };
         const prev = w.__frames.at(-1);
-        if (!prev || Math.abs(prev.x - frame.x) > 0.05 || Math.abs(prev.opacity - frame.opacity) > 0.002) still = now;
+        let changed = !prev || Math.abs(prev.x - frame.x) > 0.05 || Math.abs(prev.opacity - frame.opacity) > 0.002;
+        // The frame on which the turn is first seen starts the still time again: its transition has not advanced yet.
+        if (!turned && el.classList.contains('is-active')) turned = changed = true;
+        if (changed) {
+          stillSince = now;
+          stillFrames = 0;
+        } else stillFrames++;
         w.__frames.push(frame);
-        // the quiet window may not close before the turn has even begun. On this page the wheel reaches the
-        // page ~200 ms after the recording starts (measured with a capture listener), so the first move
-        // can come after 300 ms; 700 ms keeps the "must travel through frames, must not jump" assertions below exactly as they were.
-        if ((now - t0 > 700 && now - still > 250) || now - t0 > 8000) w.__framesDone = true;
+        if ((turned && stillFrames >= 8 && now - stillSince >= 250) || now - t0 > 8000) w.__framesDone = true;
         else requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);

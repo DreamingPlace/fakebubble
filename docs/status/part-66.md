@@ -352,7 +352,7 @@ New log event: `web_reply_end_forced` (refusal code + drift labels).
 - `tests/web/integration/migrations/web-schema-memo-66b.integration.test.ts`; `tests/web/unit/budget/web-cost66b-schema.test.ts`; the names test (one
   additive test); `web-alerts` (two additive tests); the 17g world test (one additive test: the media ladder ending in 无法清除);
   `system-pages-22b` (one additive test).
-- **Named exceptions** (existing tests changed because the behaviour they pinned is what the owner asked to remove; each commented in
+- **Expectations changed on purpose** (existing tests changed because the behaviour they pinned is what the owner asked to remove; each commented in
   place): the 17g backoff test (a failing database step is now held at once instead of 1 / 5 / 30 min then every 6 h for ever) and the
   22a2 health test (same: held, counted apart from `failing`, finished by 重试清除); `web-system-admin-22b` (the status view's key list
   gains `integrity`); the 24b-6b console checks (`scripts/console-24b6b-checks.ts`, and its unit `console-24b6b.test.ts`): the

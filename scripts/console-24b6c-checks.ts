@@ -75,6 +75,15 @@ export async function run24b6cChecks(ctx: Ctx) {
         }).length,
       { panel, primary: PRIMARY },
     );
+  /** The toast's text once it says `wanted`. One that never does is read as it stands after 5 s ("" for none), for the assertion. */
+  const toastSaying = async (wanted: RegExp) => {
+    await page
+      .locator('.admin-toast', { hasText: wanted })
+      .waitFor({ timeout: 5000 })
+      .catch(() => undefined);
+    const shown = (await page.locator('.admin-toast').allInnerTexts()) as string[];
+    return (shown[0] ?? '').replace(/\s+/g, ' ');
+  };
   const ticked = (): Promise<string[]> =>
     page.evaluate(() =>
       [...document.querySelectorAll('#admin-new-grid input[data-permission]')]
@@ -406,14 +415,7 @@ export async function run24b6cChecks(ctx: Ctx) {
       seen.has('排队中') || seen.has('生成草稿') || seen.has('审核中'),
       `预演 ${at}: no state before 完成 was shown`,
     );
-    await wait(300);
-    const toast = (
-      (await page
-        .locator('.admin-toast')
-        .first()
-        .innerText()
-        .catch(() => '')) as string
-    ).replace(/\s+/g, ' ');
+    const toast = await toastSaying(/JOJO 预演完成/);
     check(/JOJO 预演完成/.test(toast) && /查看/.test(toast), `预演 ${at}: the toast says "${toast}"`);
     check((await title()).startsWith('(完成) '), `预演 ${at}: the title says "${await title()}" when it is done`);
     await shot(`preview-single-done-${width}`);
@@ -509,14 +511,7 @@ export async function run24b6cChecks(ctx: Ctx) {
         states.filter((s: string) => s.trim() === '失败').length === 1,
       `预演 ${at}: the lines ended as ${JSON.stringify(states)}`,
     );
-    await wait(300);
-    const toast2 = (
-      (await page
-        .locator('.admin-toast')
-        .first()
-        .innerText()
-        .catch(() => '')) as string
-    ).replace(/\s+/g, ' ');
+    const toast2 = await toastSaying(/JOJO 预演完成 · 5 条，1 条失败/);
     check(/JOJO 预演完成 · 5 条，1 条失败/.test(toast2), `预演 ${at}: the run toast says "${toast2}"`);
     check((await title()).startsWith('(完成) '), `预演 ${at}: the title says "${await title()}" after the run`);
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -610,14 +605,7 @@ export async function run24b6cChecks(ctx: Ctx) {
         { timeout: 40_000 },
       )
       .catch(() => check(false, `预演 ${at}: the eval-set run did not finish`));
-    await wait(300);
-    const toast3 = (
-      (await page
-        .locator('.admin-toast')
-        .first()
-        .innerText()
-        .catch(() => '')) as string
-    ).replace(/\s+/g, ' ');
+    const toast3 = await toastSaying(/JOJO 预演完成 · 3 条/);
     check(/JOJO 预演完成 · 3 条/.test(toast3), `预演 ${at}: the eval-set toast says "${toast3}"`);
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await shot(`preview-evalset-done-${width}`);

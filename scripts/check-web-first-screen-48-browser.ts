@@ -284,6 +284,15 @@ try {
     release?.();
     await page.waitForSelector('.card-slot.is-active .face-name-text', { timeout: 20_000 });
     await page.waitForTimeout(700);
+    // The front card breathes (bb-breathe lifts it up to 5 px and back, for ever) and the skeleton stands still. They are compared at
+    // the breath's rest, so the answer does not depend on how far into a breath the reading happens.
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations() as CSSAnimation[])
+        if (animation.animationName === 'bb-breathe') {
+          animation.pause();
+          animation.currentTime = 0;
+        }
+    });
     const real = {
       c: await rect('.card-slot.is-active'),
       l: await page.evaluate(() => {
@@ -313,7 +322,6 @@ try {
       const off = Math.max(...a.map((n, i) => Math.abs(n - b[i]!)));
       check(off <= 1.5, `${label}: skeleton ${key} is within 1.5 px of the real one (off by ${off}: ${a} vs ${b})`);
     }
-    // the breathing of the active card is the only motion difference: allow its 1.01 scale
     check((await page.locator('.is-skeleton').count()) === 0, `${label}: the skeleton is gone after the hand-over`);
     await shot(page, `real-${label}`);
     await ctx.close();

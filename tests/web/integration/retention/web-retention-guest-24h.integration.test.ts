@@ -251,6 +251,8 @@ test('every table with a world_id or operation_id that holds this guest’s rows
     'player_profile_requests',
     // the welcome line a player was given; removed with the player by purgePlayerLogins.
     'web_welcome_choices',
+    // the player's groups; the cleaners delete them with the world (purgeGroupsWorld).
+    'web_groups',
     'web_retention_file_cleanup',
   ]);
   assert.deepEqual(

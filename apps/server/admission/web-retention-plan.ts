@@ -81,6 +81,12 @@ export const RETENTION_PLAN: Readonly<Record<string, { fate: RetentionFate; why:
   web_chat_resets: purged('which story beat was told when, by world: purgeChatResetsWorld'),
   web_feedback: purged('👍 / 👎 on a reply, by world: purgeFeedbackWorld'),
   web_feedback_requests: purged("the rating requests of the world's principals: purgeFeedbackWorld"),
+  // ---- Groups ----
+  web_groups: purged("the player's groups and the names they typed, by world: purgeGroupsWorld"),
+  web_group_members: purged('the characters of those groups, by group: purgeGroupsWorld (before the groups)'),
+  web_group_events: purged(
+    'which character the player removed from those groups, by group: purgeGroupsWorld (before the groups)',
+  ),
   // ---- Broadcasts received and share links ----
   web_broadcast_messages: purged('broadcast messages delivered into the world: purgeBroadcastWorld'),
   web_broadcast_recipients: purged('the recipient row of the principal: purgeBroadcastWorld'),
@@ -179,6 +185,9 @@ export const RETENTION_PLAN: Readonly<Record<string, { fate: RetentionFate; why:
   web_scheduler_state: anonymous('one fairness pointer (the last principal served), overwritten by the next reply'),
   web_natural_writer_setting: anonymous(
     "the owner's one on/off row for 自然度新版: the staff member who set it and a time; no player data, no content",
+  ),
+  web_group_settings: anonymous(
+    "the owner's one row of group chat numbers: the staff member who set it and a time; no player data, no content",
   ),
   web_admin_members: anonymous("the owner's staff accounts: staff email, not player data"),
   web_admin_challenges: anonymous("the owner's staff login codes: staff email, not player data"),
