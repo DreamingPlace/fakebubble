@@ -47,7 +47,8 @@ export const REALISTIC: ProviderModel = {
 };
 export interface Topology54 {
   call(value: unknown, status?: number): ReturnType<Miniflare['dispatchFetch']>;
-  restart(): Promise<void>;
+  /** The same stored state in new Workers; `env` changes variables of the business Worker, as a deploy does. */
+  restart(env?: Record<string, string>): Promise<void>;
   install(): Promise<void>;
   configure(model: Partial<ProviderModel>): Promise<void>;
   stats(): Promise<GenerationStats>;
@@ -233,7 +234,10 @@ export function productionTopology(config: TopologyOptions) {
       businessId,
       grants,
       call,
-      restart: runtime.restart,
+      restart(env: Record<string, string> = {}) {
+        Object.assign(business.bindings, env);
+        return runtime.restart();
+      },
       async install() {
         await call({ action: 'initialize', body: material });
         for (const asset of material.assets) await call({ action: 'asset', body: { ...asset, bytes: [...wav] } });

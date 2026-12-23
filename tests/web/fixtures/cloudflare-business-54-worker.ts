@@ -188,6 +188,9 @@ export class WebBusinessObject extends Retention {
           'SELECT provider,phase,dispatch_state state,count(*) n FROM web_external_attempts GROUP BY 1,2,3 ORDER BY 1,2,3',
         ),
         operations: rows('SELECT status,count(*) n FROM web_operations GROUP BY 1 ORDER BY 1'),
+        ends: rows(
+          'SELECT outcome,code,detail,count(*) n FROM web_reply_ends WHERE outcome IS NOT NULL GROUP BY 1,2,3 ORDER BY 1,2,3',
+        ),
       });
     }
     /**

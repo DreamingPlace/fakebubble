@@ -175,3 +175,66 @@ test('WEDGE: one provider call never returns, then 50 normal replies all succeed
   const state = await f.business('/__test/state');
   assert.ok(state.spending.find((r: { provider: string }) => r.provider === 'deepseek').held_micros > 0);
 });
+
+test('REDEPLOY: variables raised from 20 / 4 to 30 / 13 reach the stored limits, and a burst of 60 replies loses none for a slot', async (t) => {
+  const f = await topology54(t, undefined, {
+    ...MODEL,
+    PLAYER_SIGNUP_ENABLED: 'true',
+    PLAYER_EMAIL_FROM: 'noreply@fixture.invalid',
+    BYOK_ENABLED: 'true',
+    MAX_TEXT_RUNNING: '20',
+    MAX_AUDIO_RUNNING: '4',
+  });
+  await f.install();
+  // The first requests start the business object, which creates its runtime tables and rows.
+  const players = await Promise.all(Array.from({ length: 60 }, (_, n) => f.newPlayer(n)));
+  type Tickets = {
+    budgets: { provider: string; stage: string; phase: string; capacity: number; reserved: number }[];
+    ends: { outcome: string; code: string; detail: string | null; n: number }[];
+  };
+  const tickets = () => f.business('/__test/tickets') as Promise<Tickets>;
+  const stored = ({ budgets }: Tickets) =>
+    Object.fromEntries(budgets.map((b) => [`${b.provider}.${b.stage}.${b.phase}`, b.capacity]));
+  const limits = (text: number, audio: number) => ({
+    'byok.text.draft': text,
+    'byok.text.review': text,
+    'deepseek.text.draft': text,
+    'deepseek.text.review': text,
+    'fish.audio.speech': audio,
+  });
+  assert.deepEqual(stored(await tickets()), limits(20, 4));
+  const aligned = () =>
+    f.logs
+      .join('')
+      .split('\n')
+      .filter((line) => line.includes('web_external_capacity_aligned'))
+      .map((line) => JSON.parse(line.slice(line.indexOf('{'))) as { rows: Record<string, string> });
+  assert.deepEqual(aligned(), [], 'nothing differs before the deploy');
+
+  await f.restart({ MAX_TEXT_RUNNING: '30', MAX_AUDIO_RUNNING: '13' });
+  // Long enough that all 30 text slots are taken at once.
+  await f.configure({ scale: 0.3, slowEvery: 0 });
+  const ids = await Promise.all(players.map((player) => f.send(player)));
+  const results = await Promise.all(ids.map((id, n) => f.poll(players[n]!, id, 120_000)));
+  const after = await tickets();
+  assert.equal(
+    after.ends.find((end) => end.code === 'RECOVERED_NOT_SENT'),
+    undefined,
+    JSON.stringify(after.ends),
+  );
+  assert.equal(results.filter((r) => r?.status === 'published').length, 60, JSON.stringify(after.ends));
+  assert.deepEqual(stored(after), limits(30, 13));
+  assert.ok((await f.stats()).maxInFlight > 20, 'the raised limit was used');
+  assert.deepEqual(aligned(), [
+    {
+      event: 'web_external_capacity_aligned',
+      rows: {
+        'byok.text.draft': '20->30',
+        'byok.text.review': '20->30',
+        'deepseek.text.draft': '20->30',
+        'deepseek.text.review': '20->30',
+        'fish.audio.speech': '4->13',
+      },
+    },
+  ]);
+});
