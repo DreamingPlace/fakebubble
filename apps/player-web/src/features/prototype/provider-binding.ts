@@ -10,7 +10,8 @@ import { ProviderApi, ProviderApiError, type AccountInfo } from '../../services/
 import { replyPauseMs } from './reply-presentation.ts';
 import { ProviderInviteController } from '../../session/provider-invite-controller.ts';
 import { mountChatMenu } from '../cocreation/chat-menu.ts';
-import { openResetConfirm, resetCopy, resetMenuItem } from './chat-reset.ts';
+import { askConfirm } from './ask-dialog.ts';
+import { resetCopy, resetMenuItem } from './chat-reset.ts';
 import { guideCopy, mountChatGuide } from '../cocreation/chat-guide.ts';
 import { openEarnSheet } from '../cocreation/earn-sheet.ts';
 import { openByokSheet } from '../account/byok-sheet.ts';
@@ -230,6 +231,14 @@ export class LiveBinding {
   readonly ready = true;
   request() {
     return Promise.resolve(this);
+  }
+  /** What the group side of the home page needs from the session. */
+  get groups() {
+    return {
+      api: this.api,
+      login: () => void this.openAccount('login'),
+      fail: (error: unknown) => this.fail(error),
+    };
   }
   catalog() {
     return structuredClone({ characters: this.view.characters, slots: this.view.slots });
@@ -1574,7 +1583,11 @@ export class LiveBinding {
     const shell = this.shell;
     if (
       !shell ||
-      !(await openResetConfirm({ name: shell.name(characterId), accent: card.style.getPropertyValue('--accent') }))
+      !(await askConfirm({
+        title: resetCopy.confirmTitle(shell.name(characterId)),
+        confirm: resetCopy.confirm,
+        accent: card.style.getPropertyValue('--accent'),
+      }))
     )
       return;
     const revision = this.viewRevision;

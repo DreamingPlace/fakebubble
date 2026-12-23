@@ -6,14 +6,14 @@ import {
   purgeGroupsCharacter,
   purgeGroupsWorld,
 } from '../../../../apps/server/groups/web-groups-schema.ts';
+import { WebGroups } from '../../../../apps/server/groups/web-groups.ts';
+import { webPublicFromEnv } from '../../../../config/web-public.ts';
 import {
   GROUP_DEFAULT_NAME,
   GROUP_MEMBERS_MAX,
   GROUP_MEMBERS_MIN,
   GROUPS_PER_PLAYER,
-  WebGroups,
-} from '../../../../apps/server/groups/web-groups.ts';
-import { webPublicFromEnv } from '../../../../config/web-public.ts';
+} from '../../../../packages/contracts/web-groups.ts';
 import { tiersFixture } from '../../fixtures/invite-tiers.ts';
 
 const code = (expected: string) => (error: unknown) =>

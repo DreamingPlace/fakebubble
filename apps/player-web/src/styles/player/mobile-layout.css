@@ -4,10 +4,10 @@
 }
 @media (min-width: 601px) {
   .page-shell .carousel {
-    height: min(840px, calc(100dvh - 220px));
+    height: min(840px, calc(100dvh - 220px - var(--side-row, 0px)));
   }
   .page-shell .card-slot {
-    height: min(794px, calc(100dvh - 240px));
+    height: min(794px, calc(100dvh - 240px - var(--side-row, 0px)));
     min-height: 380px;
   }
   .page-shell .card-slot.is-chat {

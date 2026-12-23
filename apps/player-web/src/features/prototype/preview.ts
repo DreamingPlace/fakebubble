@@ -2,7 +2,8 @@
 import { orbitStyle, ringOffset } from './orbit.js';
 import { appendLegalLinks, footerNote } from './legal-links.ts';
 import { pushBackLayer } from '../nav/back-layer.ts';
-import { followChatViewport, stackCardWidth, swipeStep, widthChanged } from './mobile-layout.js';
+import { deckGestures } from './deck-gestures.ts';
+import { followChatViewport, stackCardWidth, widthChanged } from './mobile-layout.js';
 import type { LiveBinding, Shell } from './provider-binding.js';
 import { providerPeople, escapeCardText, type Person } from './provider-catalog-view.js';
 import { wordmarkSvg } from '../brand/wordmark.js';
@@ -14,6 +15,7 @@ import { formatDuration } from './voice-pill.ts';
 import { styleCard } from './card-style.ts';
 import { mountPortrait } from '../brand/portrait.ts';
 import { landingIndex } from './landing.ts';
+import { mountGroupSide, type GroupsLive } from '../groups/group-side.ts';
 
 type Phase = 'browse' | 'hover' | 'expanding' | 'chat' | 'collapsing';
 
@@ -91,6 +93,8 @@ export interface ShellLive {
   updateComposer(characterId: string): void;
   send(characterId: string, text: string, card: HTMLElement, onAccepted?: () => void): Promise<void>;
   attach(shell: Shell): void;
+  /** The group side of the page; it asks the server whether this player has one. */
+  readonly groups?: GroupsLive;
 }
 /** What the shell hands back: the session arrived, swap its data in (the cards stay where they are). */
 export interface ShellHandle {
@@ -100,9 +104,6 @@ export interface ShellHandle {
 export function startPrototype(root: HTMLElement, live: LiveBinding) {
   return startShell(root, providerPeople(live.catalog()), live);
 }
-
-/** a touch starting within this many px of the screen's left or right edge is left to the system (edge-back). */
-const EDGE_GUTTER = 24;
 
 /** The cards from the PUBLIC catalog: the real shell with a session still to come. */
 export function startFirstPaint(root: HTMLElement, people: Person[], live: ShellLive): ShellHandle {
@@ -173,9 +174,6 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
   let active = landing.index;
   if (landing.resumed) page.dataset.landing = 'resume';
   let phase: Phase = 'browse';
-  let dragStart: { x: number; y: number; pointerId: number } | undefined;
-  let dragged = false;
-  let lastWheel = 0;
   let animation: Animation | undefined;
   let settleTimer = 0;
   let toastTimer = 0;
@@ -384,12 +382,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
       releaseChat = null; // the system back already took the entry off
       closeChat();
     });
-    if (dragStart && carousel.hasPointerCapture(dragStart.pointerId))
-      carousel.releasePointerCapture(dragStart.pointerId);
-    dragStart = undefined;
-    dragged = false;
-    carousel.classList.remove('is-dragging');
-    deck.style.setProperty('--drag-x', '0px');
+    gestures.cancel();
     const card = cards[active]!;
     const before = card.getBoundingClientRect();
     phase = 'expanding';
@@ -469,7 +462,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
     card.addEventListener(
       'click',
       (event) => {
-        if (dragged) {
+        if (gestures.dragged) {
           event.preventDefault();
           return;
         }
@@ -563,70 +556,15 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
       openChat(true);
     }
   });
-  carousel.addEventListener(
-    'wheel',
-    (event) => {
-      if (phase === 'chat' || phase === 'expanding' || phase === 'collapsing') return;
-      if (event.target instanceof Element && event.target.closest('textarea,button,[contenteditable="true"]')) return;
-      if (window.getSelection()?.toString()) return;
-      // Wheel deltas describe content motion, pointer deltas describe finger motion.
-      // Do not turn vertical browser scrolling into a reversed horizontal swipe.
-      if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
-      const dominant = event.deltaX;
-      if (Math.abs(dominant) < 4) return;
-      const now = performance.now();
-      if (now - lastWheel < 310) return;
-      lastWheel = now;
-      // Only an input that moves the swiper is taken (the page's overscroll-behavior-x keeps the rest from being a "back")
-      event.preventDefault();
-      switchTo(active + Math.sign(dominant));
+  const gestures = deckGestures(carousel, deck, {
+    locked: () => phase === 'chat' || phase === 'expanding' || phase === 'collapsing',
+    drag: (part) => updateBackground(active + part),
+    step: (by) => switchTo(active + by),
+    rest: (turned) => {
+      if (!turned) updateBackground();
+      if (resizeDeferred) relayout();
     },
-    { passive: false },
-  );
-  carousel.addEventListener('pointerdown', (event) => {
-    if (phase === 'chat' || phase === 'expanding' || phase === 'collapsing') return;
-    if (event.target instanceof Element && event.target.closest('textarea,button')) return;
-    // a touch that starts in the edge gutters belongs to the system's edge-back gesture, not to the swiper
-    if (
-      event.pointerType === 'touch' &&
-      (event.clientX < EDGE_GUTTER || event.clientX > window.innerWidth - EDGE_GUTTER)
-    )
-      return;
-    dragStart = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
-    dragged = false;
   });
-  carousel.addEventListener('pointermove', (event) => {
-    if (phase !== 'browse' && phase !== 'hover') return;
-    if (!dragStart || event.pointerId !== dragStart.pointerId) return;
-    const dx = event.clientX - dragStart.x;
-    const dy = event.clientY - dragStart.y;
-    if (Math.abs(dx) < 7 || Math.abs(dx) <= Math.abs(dy) * 1.15) return;
-    dragged = true;
-    // A swipe never leaves a text selection behind.
-    window.getSelection()?.removeAllRanges();
-    carousel.classList.add('is-dragging');
-    if (event.pointerType === 'mouse') carousel.setPointerCapture(event.pointerId);
-    deck.style.setProperty('--drag-x', `${Math.max(-110, Math.min(110, dx * 0.45))}px`);
-    updateBackground(active - Math.max(-1, Math.min(1, dx / 320)));
-  });
-  const endDrag = (event: PointerEvent) => {
-    if (!dragStart || event.pointerId !== dragStart.pointerId) return;
-    const dx = event.clientX - dragStart.x,
-      dy = event.clientY - dragStart.y;
-    const step = swipeStep(dx, dy, event.type === 'pointercancel');
-    dragStart = undefined;
-    carousel.classList.remove('is-dragging');
-    deck.style.setProperty('--drag-x', '0px');
-    if (dragged && step) switchTo(active + step);
-    else updateBackground();
-    if (resizeDeferred) relayout();
-    if (dragged)
-      setTimeout(() => {
-        dragged = false;
-      }, 0);
-  };
-  carousel.addEventListener('pointerup', endDrag);
-  carousel.addEventListener('pointercancel', endDrag);
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !(event.target instanceof HTMLTextAreaElement)) closeChat();
   });
@@ -641,7 +579,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
   };
   window.addEventListener('resize', () => {
     if (!widthChanged(laidOutWidth, window.innerWidth)) return;
-    if (dragStart && dragged) resizeDeferred = true;
+    if (gestures.dragging) resizeDeferred = true;
     else relayout();
   });
   render();
@@ -663,6 +601,10 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
     fillFooter();
     const here = people[active]!.characterId;
     if (here) void live.open(here, cards[active]!);
+    showGroups(real);
+  };
+  const showGroups = ({ groups }: ShellLive) => {
+    if (groups) void mountGroupSide({ page, people, live: groups, say, onLeave: () => live.stopVoice() });
   };
   live.attach({
     say,
@@ -673,6 +615,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
     name: (characterId) => people.find((person) => person.characterId === characterId)?.name ?? '',
     cardNo: (characterId) => people.find((person) => person.characterId === characterId)?.card.no ?? '',
   });
+  if (live.ready) showGroups(live);
   return { adopt };
 }
 

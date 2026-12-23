@@ -1,10 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
+import {
+  GROUP_DEFAULT_NAME,
+  GROUP_MEMBERS_MAX,
+  GROUP_MEMBERS_MIN,
+  GROUP_NAME_MAX,
+  GROUPS_PER_PLAYER,
+  type GroupView,
+} from '../../../packages/contracts/web-groups.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { isRegistered } from '../admission/web-free-tier.ts';
 import { requireWebContent } from '../admission/web-retention.ts';
 import { requirePublishedWebCharacter, webCharacterOnline } from '../characters/web-character-catalog.ts';
-import { isPlayerTypedName, PLAYER_LIMITS } from '../identity/web-player-accounts.ts';
+import { isPlayerTypedName } from '../identity/web-player-accounts.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { webGroupsInstalled } from './web-groups-schema.ts';
 
@@ -19,25 +27,12 @@ import { webGroupsInstalled } from './web-groups-schema.ts';
  *    comes back, a deleted one has left the group for good.
  *  - The player's own changes keep a group at 2 to 8 members, offline ones included; only a character's deletion can leave fewer.
  */
-export const GROUPS_PER_PLAYER = 6;
-export const GROUP_MEMBERS_MIN = 2;
-export const GROUP_MEMBERS_MAX = 8;
-/** The name of a group the player did not name. */
-export const GROUP_DEFAULT_NAME = '新建群聊';
 const REQUEST_ID = /^[A-Za-z0-9_.-]{1,128}$/;
 const CHARACTER_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 export interface GroupOwner {
   principalId: string;
   world_id: string;
-}
-export interface GroupView {
-  groupId: string;
-  name: string;
-  createdAt: number;
-  members: { characterId: string; available: boolean }[];
-  /** Enough members can chat for a new turn (see `requireTurn`). */
-  canChat: boolean;
 }
 type GroupRow = { id: string; name: string; created_at: number };
 
@@ -74,7 +69,7 @@ export class WebGroups {
 
   private name(value: unknown) {
     const name = typeof value === 'string' ? value.trim() : '';
-    ensure(isPlayerTypedName(name, PLAYER_LIMITS.nicknameMax), 'GROUP_NAME_INVALID');
+    ensure(isPlayerTypedName(name, GROUP_NAME_MAX), 'GROUP_NAME_INVALID');
     return name;
   }
 

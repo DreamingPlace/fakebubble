@@ -20,6 +20,7 @@ import {
   isByokReason,
 } from '../../../../packages/contracts/byok.ts';
 import { parseBillingPage, type BillingPage } from '../../../../packages/contracts/player-billing.ts';
+import { parseGroupView, type GroupView } from '../../../../packages/contracts/web-groups.ts';
 import { COCREATION_THEME_IDS } from '../../../../packages/contracts/cocreation-wordings.ts';
 import {
   parseWebProviderBootstrap,
@@ -442,6 +443,47 @@ export class ProviderApi implements WebProviderActions {
     if (!Array.isArray(value.cardIds) || !value.cardIds.every((id) => typeof id === 'string'))
       throw new ProviderApiError(0, 'PROTOCOL_INVALID');
     return { cardIds: value.cardIds as string[] };
+  }
+  /**
+   * This player's groups, oldest first. NOT_FOUND = group chat is not open to this player; PLAYER_LOGIN_REQUIRED = it is open to
+   * registered players and this one is a guest.
+   */
+  async groups(): Promise<GroupView[]> {
+    const value = record(await this.request('/groups'));
+    if (!Array.isArray(value.groups)) throw new ProviderApiError(0, 'PROTOCOL_INVALID');
+    return value.groups.map((group) => this.groupOf({ group }));
+  }
+  /** Idempotent on requestId, so an uncertain create is repeated as is. The server names a group that comes without a name. */
+  async createGroup(input: { requestId: string; characterIds: string[] }): Promise<GroupView> {
+    return this.groupOf(await this.request('/groups', { method: 'POST', body: JSON.stringify(input) }));
+  }
+  async renameGroup(groupId: string, name: string): Promise<GroupView> {
+    return this.changeGroup(groupId, 'rename', { name });
+  }
+  async addGroupMember(groupId: string, characterId: string): Promise<GroupView> {
+    return this.changeGroup(groupId, 'add-member', { characterId });
+  }
+  async removeGroupMember(groupId: string, characterId: string): Promise<GroupView> {
+    return this.changeGroup(groupId, 'remove-member', { characterId });
+  }
+  async deleteGroup(groupId: string) {
+    const value = record(
+      await this.request(`/groups/${encodeURIComponent(groupId)}/delete`, { method: 'POST', body: '{}' }),
+    );
+    if (value.deleted !== true) throw new ProviderApiError(0, 'PROTOCOL_INVALID');
+  }
+  private async changeGroup(groupId: string, action: 'rename' | 'add-member' | 'remove-member', body: object) {
+    return this.groupOf(
+      await this.request(`/groups/${encodeURIComponent(groupId)}/${action}`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    );
+  }
+  private groupOf(raw: unknown): GroupView {
+    const group = parseGroupView(record(raw).group);
+    if (!group) throw new ProviderApiError(0, 'PROTOCOL_INVALID');
+    return group;
   }
   /** 消费记录: one page (50 rows, newest first, last 90 days) of this player's own spending. */
   async billing(page: number): Promise<BillingPage> {
