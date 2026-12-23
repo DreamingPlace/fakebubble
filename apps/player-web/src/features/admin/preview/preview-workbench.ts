@@ -1484,6 +1484,9 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     const full = await host.api.run(characterId, runId);
     if (!gone() && characterId === id) {
       loaded.set(runId, full);
+      // This was read after the list, so its summary is the newer one. Its rows are recorded as seen just below, so no later status
+      // call would read the list again: a run that finished between the two reads would never be announced on the list's counts.
+      runs = runs.map((run) => (run.runId === runId ? full.run : run));
       for (const p of full.previews) known.set(p.previewId, signature(p));
     }
     return full;
