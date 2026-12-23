@@ -22,7 +22,7 @@ Branch `part-65` (pushed as `claude/part-65-world-background-ymln5p`). The desig
 ## Tests
 - `tests/web/integration/cocreation/web-cocreation-worldbg-65.integration.test.ts` (12): submit, limits, checks, guest, adopt once (+20), add to draft only, export, runtime step and STOP code.
 - `scripts/check-web-part-65-browser.ts` (`pnpm check:web:part-65`).
-- **Named exception**: `scripts/check-web-cocreation-39-browser.ts` asserted the read-only world block on the co-creation sheet (three assertions). The owner removed that block, so they are replaced by one assertion that it is gone, commented in place. No ledger assertion touched.
+- **Expectation changed on purpose**: `scripts/check-web-cocreation-39-browser.ts` asserted the read-only world block on the co-creation sheet (three assertions). The owner removed that block, so they are replaced by one assertion that it is gone, commented in place. No ledger assertion touched.
 
 ## Update: the world background field limit is 3000 (owner decision; was 1000)
 - Changed in one place, `packages/contracts/web-cast.ts` (`CAST_LIMITS.worldBackground` 1_000 → 3_000); everything follows the constant: cast validation (`cast-validation.ts`), the 关系与故事 field's `maxlength`, the cast file import/export (`docs/CAST_FILE.md` says 3000; the three-way merge logic is untouched), 加入草稿 (`WORLDBG_DRAFT_TOO_LONG` only past 3000). Suggestions stay at most 1500. The editor field has no counter, only the `maxlength`.
