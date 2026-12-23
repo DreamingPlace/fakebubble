@@ -21,6 +21,7 @@ import { serveLocalStatic } from '../platform/web-local-static.ts';
 import { requireWebContent } from '../admission/web-retention.ts';
 import type { WebAccountAdmin } from '../admin/web-account-admin.ts';
 import { routeWebAdminExport } from '../export/web-export-routes.ts';
+import { routeWebGroups } from '../groups/web-group-routes.ts';
 import { routeWebFeedbackAdmin } from '../turns/web-feedback-routes.ts';
 import { routeWebAccountAdmin } from '../admin/web-account-admin-routes.ts';
 import { routeWebPlayerAccounts } from '../identity/web-player-routes.ts';
@@ -868,6 +869,17 @@ export class WebProviderServer {
         );
         res.writeHead(200, { ...privateHeaders, 'Content-Type': 'audio/wav', 'Content-Length': bytes.length });
         res.end(bytes);
+        return;
+      }
+      const group = await routeWebGroups(this.application.groups, {
+        method: req.method,
+        path,
+        actor: principal,
+        write: () => this.authorizeWrite(req).principal,
+        body: () => this.body(req),
+      });
+      if (group) {
+        this.json(res, group.status, group.body);
         return;
       }
       ensure(false, 'NOT_FOUND');

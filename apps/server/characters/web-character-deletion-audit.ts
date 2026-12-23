@@ -55,6 +55,8 @@ export const accountLedgerColumns: Readonly<Record<string, readonly string[]>> =
   // the player's own name card (world_id)
   player_profile_versions: ['world_id', 'revision', 'profile_json', 'updated_at'],
   player_profile_requests: ['world_id', 'request_id', 'request_hash', 'revision'],
+  // the player's groups (world_id): a character's deletion takes its member rows (purgeGroupsCharacter), never a group
+  web_groups: ['id', 'principal_id', 'world_id', 'name', 'request_id', 'request_hash', 'created_at', 'updated_at'],
   // quota, points, model choice and backup receipts (operation_id): kept as quota history and financial receipts
   web_free_operations: ['operation_id', 'principal_id', 'tier', 'ip_hash'],
   web_points_events: [

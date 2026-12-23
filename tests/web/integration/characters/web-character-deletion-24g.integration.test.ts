@@ -5,7 +5,7 @@ import { localRuntime } from '../../../cloudflare/runtime.ts';
 import { accountLedgerColumns } from '../../../../apps/server/characters/web-character-deletion-audit.ts';
 import { billingRow } from '../../../../apps/player-web/src/features/account/billing-sheet.ts';
 
-// the six account-level ledgers must not block a character deletion, and the deletion must not touch them.
+// the account-level ledgers must not block a character deletion, and the deletion must not touch them.
 type Guest = { principalId: string; csrf: string; issuedToken: string };
 const ledgers = Object.keys(accountLedgerColumns);
 const setup = (t: test.TestContext) =>
@@ -117,7 +117,7 @@ test('24g: a player with a name card, points, a free operation, a model snapshot
     const state = await f.call<any>('/retention/state', guest);
     assert.equal(state.messages, 0);
     assert.equal(state.outputs, 0);
-    assert.deepEqual(await snapshot(f), before, 'the six ledgers are row for row unchanged');
+    assert.deepEqual(await snapshot(f), before, 'the ledgers are row for row unchanged');
     assert.deepEqual((await f.call<any>('/deletion/state', guest)).fk, [], 'PRAGMA foreign_key_check is clean');
     const billing = await f.call<any>('/ledger/billing', { principalId: guest.principalId });
     // `voice` is read from the publication items, which the deletion removes with the chat content.

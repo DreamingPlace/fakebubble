@@ -17,6 +17,7 @@ import { basename, dirname, isAbsolute, join, parse, resolve, sep } from 'node:p
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { WEB_LIMITS } from '../../../config/web-v1.ts';
+import type { GroupChat } from '../../../config/web-public.ts';
 import { parseWebConcurrency, parseWebDailyReplyLimit, type WebConcurrency } from '../../../config/web-concurrency.ts';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { preflightWebDataPolicyInTransaction } from './web-data-policy-preflight.ts';
@@ -635,6 +636,8 @@ export class WebStore extends Store {
   readonly castContext?: boolean;
   /** GUEST_ONE_CHARACTER_ENABLED: an unregistered guest chats with one character. */
   readonly guestOneCharacter?: boolean;
+  /** GROUP_CHAT: who has groups ('testers' or 'all', see groups/web-groups.ts). Absent = off. */
+  readonly groupChat?: GroupChat;
   /** PLAYER_MODEL_CHOICE_ENABLED: the models a player may pick (PLAYER_TEXT_MODELS). Absent = the feature is off. */
   readonly playerModelChoice?: readonly PlayerModelId[];
   /** A persisted invite runtime must have passed the role/root/config preflight on open. */
@@ -671,6 +674,7 @@ export class WebStore extends Store {
       chatReview?: boolean;
       castContext?: boolean;
       guestOneCharacter?: boolean;
+      groupChat?: GroupChat;
       playerModelChoice?: readonly PlayerModelId[];
     },
   ) {
@@ -682,6 +686,7 @@ export class WebStore extends Store {
     if (options.chatReview === true) this.chatReview = true;
     if (options.castContext === true) this.castContext = true;
     if (options.guestOneCharacter === true) this.guestOneCharacter = true;
+    if (options.groupChat) this.groupChat = options.groupChat;
     this.instanceId = options.instanceId;
     this.root = root;
     this.dataLifecycleTest = options.dataLifecycleTest === true;

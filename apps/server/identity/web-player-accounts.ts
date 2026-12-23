@@ -116,17 +116,18 @@ type Scope = ReturnType<WebIdentity['authorizeSessionWrite']>;
 
 const gate = new KdfGate(PLAYER_LIMITS.kdfConcurrent, PLAYER_LIMITS.kdfWaiting);
 
+/**
+ * A short name the player typed (their nickname, a group's name), already trimmed: 1 to `max` characters. Control characters,
+ * newlines/separators and bidi overrides are refused; everything else is the player's choice.
+ */
+export const isPlayerTypedName = (name: string, max: number) =>
+  [...name].length >= 1 && [...name].length <= max && !/[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u.test(name);
+
 /** The nickname the player chose, as it is stored and shown to the character. */
 export function playerNickname(value: unknown) {
   ensure(typeof value === 'string', 'PLAYER_NICKNAME_INVALID');
   const nickname = value.trim();
-  ensure(
-    [...nickname].length >= 1 &&
-      [...nickname].length <= PLAYER_LIMITS.nicknameMax &&
-      // Control characters, newlines/separators and bidi overrides are refused; everything else is the player's choice.
-      !/[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u.test(nickname),
-    'PLAYER_NICKNAME_INVALID',
-  );
+  ensure(isPlayerTypedName(nickname, PLAYER_LIMITS.nicknameMax), 'PLAYER_NICKNAME_INVALID');
   return nickname;
 }
 const identifier = (value: unknown): value is string =>
