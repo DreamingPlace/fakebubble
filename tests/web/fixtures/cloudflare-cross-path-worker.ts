@@ -37,6 +37,45 @@ export class WebCrossPathFixture extends WebRetentionWorldFixture {
         foreignKeyViolations: store.all('PRAGMA foreign_key_check').length,
       });
     }
+    if (path === '/fixture/cross/conversation') {
+      // What one conversation holds: how many messages, memories by character, unerased voice objects, and its frozen requests.
+      const scope = [input.conversationId as string];
+      const count = (sql: string) => store.get<{ n: number }>(sql, ...scope)!.n;
+      return Response.json({
+        messages: count('SELECT count(*) n FROM messages WHERE conversation_id=?'),
+        bubbles: count('SELECT count(*) n FROM web_turn_bubbles WHERE conversation_id=?'),
+        publications: count('SELECT count(*) n FROM web_publications WHERE conversation_id=?'),
+        ratings: count('SELECT count(*) n FROM web_feedback WHERE conversation_id=?'),
+        events: count('SELECT count(*) n FROM web_local_events WHERE conversation_id=?'),
+        voices: count(
+          'SELECT count(*) n FROM cf_web_audio_objects x JOIN web_operations o ON o.id=x.operation_id WHERE o.conversation_id=? AND x.erased_at IS NULL',
+        ),
+        memories: store
+          .all<{ character_id: string }>(
+            'SELECT DISTINCT character_id FROM memory_topics WHERE conversation_id=? ORDER BY character_id',
+            ...scope,
+          )
+          .map((row) => row.character_id),
+        operations: store.all(
+          `SELECT o.id,o.character_id characterId,o.status,o.input_message_id IS NULL cleared,m.points_charged points
+          FROM web_operations o LEFT JOIN web_operation_models m ON m.operation_id=o.id WHERE o.conversation_id=? ORDER BY o.created_at,o.rowid`,
+          ...scope,
+        ),
+        // The shared budget's side of each paid call: what was held for it, and how it was settled.
+        calls: store.all(
+          `SELECT o.character_id characterId,a.phase,a.provider,a.model,a.price_id price,a.state,a.outcome,a.held_micros held,a.charged_micros charged
+          FROM web_provider_attempts a JOIN web_operations o ON o.id=a.operation_id WHERE o.conversation_id=?
+          ORDER BY o.created_at,o.rowid,a.ordinal,a.phase`,
+          ...scope,
+        ),
+        requests: store
+          .all<{ request_json: string }>(
+            'SELECT request_json FROM web_v7_requests r JOIN web_operations o ON o.id=r.operation_id WHERE o.conversation_id=? ORDER BY o.created_at,o.rowid',
+            ...scope,
+          )
+          .map((row) => JSON.parse(row.request_json)),
+      });
+    }
     if (path === '/fixture/cross/legacy') {
       // the shape migration 126 leaves an old invited player in. Kind 'invite' no longer exists: with a
       // login the player is a guest holding the unlimited entitlement migration 125 backfilled for it (its old code row stays, as

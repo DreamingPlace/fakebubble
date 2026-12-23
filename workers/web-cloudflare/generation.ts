@@ -5,9 +5,12 @@ import { TextGenerationFailure } from '../../apps/server/generation/text-generat
 import { runWebTextJob } from '../../apps/server/generation/web-text-job.ts';
 import { listByokModels, listTestKeyModels, type ByokListWire } from '../../apps/server/generation/web-byok-probe.ts';
 import {
+  WRITER_GROUP_SHA256,
   WRITER_NATURAL_GUARD_SHA256,
   WRITER_NATURAL_LAYOUT_SHA256,
   WRITER_V8_PROMPT_SHA256,
+  groupChatHash,
+  isGroupRequest,
   naturalGuardHash,
   naturalLayoutHash,
   writerPromptBytesHash,
@@ -156,6 +159,8 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
         ensure(naturalGuardHash() === WRITER_NATURAL_GUARD_SHA256, 'WEB_WRITER_PIN_MISMATCH');
         ensure(naturalLayoutHash() === WRITER_NATURAL_LAYOUT_SHA256, 'WEB_WRITER_PIN_MISMATCH');
       }
+      // a group chat request also needs the group notes and the bubble limit to hash to their own pin.
+      if (isGroupRequest(request)) ensure(groupChatHash() === WRITER_GROUP_SHA256, 'WEB_WRITER_PIN_MISMATCH');
       ensure(text.policyHashFor(request) === policyHash, 'WEB_PROVIDER_WIRE_MISMATCH');
       const remote: ProviderMeter = {
         reserve: (specs) =>

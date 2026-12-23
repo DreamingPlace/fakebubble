@@ -16,12 +16,15 @@ export function releaseUnsentEmbedHolds(
   store: Pick<BusinessStore, 'get' | 'run'>,
   worldId: string,
   conversationId?: string,
+  /** Only this character's (one member's part of a group). */
+  characterId?: string,
 ) {
   if (!embeddingTableExists(store, 'web_embed_attempts')) return;
   const held = store.get<{ held: number }>(
-    `SELECT coalesce(sum(held_micros),0) held FROM web_embed_attempts
-    WHERE world_id=? AND state='not_sent'${conversationId === undefined ? '' : ' AND conversation_id=?'}`,
-    ...(conversationId === undefined ? [worldId] : [worldId, conversationId]),
+    `SELECT coalesce(sum(held_micros),0) held FROM web_embed_attempts WHERE world_id=? AND state='not_sent'${
+      conversationId === undefined ? '' : ' AND conversation_id=?'
+    }${characterId === undefined ? '' : ' AND character_id=?'}`,
+    ...[worldId, conversationId, characterId].filter((id) => id !== undefined),
   )!.held;
   if (held > 0)
     store.run(

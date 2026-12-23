@@ -4,19 +4,21 @@ import { ensure } from '../../../packages/domain/errors.ts';
 import { isRegistered } from '../admission/web-free-tier.ts';
 import { requireWebContent } from '../admission/web-retention.ts';
 import { requirePublishedWebCharacter, webCharacterOnline } from '../characters/web-character-catalog.ts';
+import { EVERY_CHARACTER } from '../characters/web-character-deletion-audit.ts';
+import { deleteLiveConversation } from '../characters/web-conversation-deletion.ts';
 import { isPlayerTypedName, PLAYER_LIMITS } from '../identity/web-player-accounts.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { webGroupsInstalled } from './web-groups-schema.ts';
 
 /**
  * A registered player's groups: create, rename, delete, list. The only writer of the group tables; nothing here calls a provider,
- * spends points or touches a private chat.
+ * spends points or touches a private chat. What is said in a group is the turns' (turns/web-turns.ts); deleting it is done here.
  *  - Who may use it is GROUP_CHAT: absent = nobody, 'testers' = a registered player whose login address is also an administrator's
  *    (web_admin_members), 'all' = every registered player. For anyone the flag leaves out the routes do not exist.
  *  - Every read and write is scoped by principal AND world; another player's group answers NOT_FOUND.
  *  - A group is read-only while fewer than two of its members can chat. That is computed at every read, never stored: an offline
  *    character that comes back counts again, a deleted one has left the group for good. A read-only group can be listed and
- *    deleted, and still takes one of the player's places.
+ *    deleted, and still takes one of the player's places. Its messages stay readable; it takes no new bubble.
  */
 export const GROUPS_PER_PLAYER = 6;
 export const GROUP_MEMBERS_MIN = 2;
@@ -102,6 +104,23 @@ export class WebGroups {
     );
     ensure(row, 'NOT_FOUND');
     return row;
+  }
+
+  /** The members of a group that is about to be spoken in, and those who can answer now (never fewer than two). */
+  cast(owner: GroupOwner, groupId: string): { memberIds: string[]; availableIds: string[] } {
+    this.admit(owner, 'live');
+    const { members, readOnly } = this.view(this.owned(owner, groupId));
+    ensure(!readOnly, 'GROUP_READ_ONLY');
+    return {
+      memberIds: members.map((member) => member.characterId),
+      availableIds: members.filter((member) => member.available).map((member) => member.characterId),
+    };
+  }
+
+  /** Whether the player may read what was said in this group; NOT_FOUND also when the flag leaves the player out. */
+  requireReadable(owner: GroupOwner, groupId: string) {
+    this.admit(owner, 'read');
+    this.owned(owner, groupId);
   }
 
   list(owner: GroupOwner): { groups: GroupView[] } {
@@ -196,10 +215,22 @@ export class WebGroups {
     });
   }
 
+  /**
+   * The group, everything said in it and every member's memory of it; the voice objects are erased by the alarm sweep. Refused while
+   * a reply is being made (CONVERSATION_DELETE_BUSY), as for any conversation.
+   */
   delete(owner: GroupOwner, groupId: string): { deleted: true } {
     return this.store.transaction(() => {
       this.admit(owner, 'read');
       const row = this.owned(owner, groupId);
+      // A group nobody has spoken in yet has no conversation.
+      if (this.store.get('SELECT 1 FROM conversations WHERE world_id=? AND id=?', owner.world_id, row.id))
+        deleteLiveConversation(this.store, this.clock, {
+          principalId: owner.principalId,
+          worldId: owner.world_id,
+          conversationId: row.id,
+          characterId: EVERY_CHARACTER,
+        });
       this.store.run('DELETE FROM web_group_members WHERE group_id=?', row.id);
       this.store.run('DELETE FROM web_groups WHERE id=?', row.id);
       return { deleted: true };

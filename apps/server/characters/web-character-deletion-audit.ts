@@ -3,6 +3,7 @@ import { DetailedError, RetryAfterError, ensure } from '../../../packages/domain
 import { isWorkerdReservedTable } from '../platform/workerd-reserved-tables.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { cocreationRemains } from '../cocreation/web-cocreation-purge.ts';
+import { webTurnsInstalled } from '../turns/web-turn-schema.ts';
 export const operationContent = [
   'web_publication_items',
   'web_publications',
@@ -112,11 +113,19 @@ export interface DeletionScope {
   db_cleared_at: number | null;
   audio_cleared_at: number | null;
 }
-export const operationScope =
-  'SELECT id FROM web_operations WHERE principal_id=? AND world_id=? AND conversation_id=? AND character_id=?';
+/** The character of a scope that is a whole group: every member's replies. A private chat's scope always names its character. */
+export const EVERY_CHARACTER = '';
+export const operationScope = `SELECT id FROM web_operations WHERE principal_id=? AND world_id=? AND conversation_id=?
+  AND ? IN ('${EVERY_CHARACTER}',character_id)`;
 export const scopeArgs = (s: DeletionScope) => [s.principal_id, s.world_id, s.conversation_id, s.character_id] as const;
 
-/** Fail closed for unknown private tables; prove one private conversation before touching any content. */
+/** What a deleted member's group keeps: the player's bubbles (their turn rows too) and the other members' lines. */
+const SHARED_IN_GROUP = new Set(['messages', 'dialogue_bubbles', 'outbox', 'web_turn_bubbles']);
+
+/**
+ * Fail closed for unknown private tables; prove one conversation before touching any content: a character's private chat, a whole
+ * group (EVERY_CHARACTER), or one character's part of a group, whose other members and player bubbles are not its business.
+ */
 export function auditCharacterDeletionScope(
   store: BusinessStore,
   s: DeletionScope,
@@ -127,8 +136,8 @@ export function auditCharacterDeletionScope(
   ensure(
     store.get(
       `SELECT 1 FROM conversations c JOIN web_principals p ON p.world_id=c.world_id
-    JOIN worlds w ON w.id=c.world_id AND w.owner_id=p.player_id WHERE c.world_id=? AND c.id=? AND c.kind='private'
-      AND c.private_character_id=? AND p.id=?`,
+    JOIN worlds w ON w.id=c.world_id AND w.owner_id=p.player_id WHERE c.world_id=? AND c.id=?
+      AND (c.kind='group' OR (c.kind='private' AND c.private_character_id=?)) AND p.id=?`,
       s.world_id,
       s.conversation_id,
       s.character_id,
@@ -136,6 +145,12 @@ export function auditCharacterDeletionScope(
     ),
     'CHARACTER_DELETION_SCOPE_UNSAFE',
   );
+  const inGroup = !!store.get(
+    "SELECT 1 FROM conversations WHERE world_id=? AND id=? AND kind='group'",
+    s.world_id,
+    s.conversation_id,
+  );
+  const speaker = inGroup && s.character_id !== EVERY_CHARACTER;
   // A retention purge in flight for this principal or world owns the same rows: wait for it, write nothing.
   if (
     store.get(
@@ -205,7 +220,7 @@ export function auditCharacterDeletionScope(
   )) {
     if (isWorkerdReservedTable(name)) continue;
     ensure(/^[A-Za-z_][A-Za-z0-9_]*$/.test(name), 'CHARACTER_DELETION_SCOPE_UNSAFE');
-    if (allowed.has(name)) continue;
+    if (allowed.has(name) || (speaker && SHARED_IN_GROUP.has(name))) continue;
     const columnList = store.all<{ name: string }>(`PRAGMA table_info("${name}")`).map((c) => c.name);
     const pinned = accountLedgerColumns[name];
     if (pinned) {
@@ -214,21 +229,27 @@ export function auditCharacterDeletionScope(
       continue;
     }
     const columns = new Set(columnList);
-    if (columns.has('world_id') && columns.has('conversation_id'))
-      ensureClear(
-        !store.get(
-          `SELECT 1 FROM "${name}" WHERE world_id=? AND conversation_id=? LIMIT 1`,
-          s.world_id,
-          s.conversation_id,
-        ),
-        name,
-      );
-    else if (columns.has('world_id') && columns.has('character_id'))
-      ensureClear(
-        !store.get(`SELECT 1 FROM "${name}" WHERE world_id=? AND character_id=? LIMIT 1`, s.world_id, s.character_id),
-        name,
-      );
-    else if (columns.has('world_id'))
+    if (columns.has('world_id') && columns.has('conversation_id')) {
+      const own = speaker && columns.has('character_id');
+      // A table with an operation column is proven by the operation check below.
+      if (own || !speaker || !columns.has('operation_id'))
+        ensureClear(
+          !store.get(
+            `SELECT 1 FROM "${name}" WHERE world_id=? AND conversation_id=?${own ? ' AND character_id=?' : ''} LIMIT 1`,
+            s.world_id,
+            s.conversation_id,
+            ...(own ? [s.character_id] : []),
+          ),
+          name,
+        );
+    } else if (columns.has('world_id') && columns.has('character_id')) {
+      // What a player and a character share outside a conversation goes with their private chat.
+      if (!inGroup)
+        ensureClear(
+          !store.get(`SELECT 1 FROM "${name}" WHERE world_id=? AND character_id=? LIMIT 1`, s.world_id, s.character_id),
+          name,
+        );
+    } else if (columns.has('world_id'))
       ensureClear(!store.get(`SELECT 1 FROM "${name}" WHERE world_id=? LIMIT 1`, s.world_id), name);
     if (columns.has('operation_id'))
       ensureClear(
@@ -257,11 +278,26 @@ export function auditCharacterDeletionScope(
         webBroadcastInstalled(store)
           ? ' AND NOT EXISTS(SELECT 1 FROM web_broadcast_messages b WHERE b.message_id=m.id AND b.world_id=m.world_id AND b.conversation_id=m.conversation_id)'
           : ''
+      }${
+        // Only the last bubble of a turn is its operation's input; the others (and those that never became a turn) are its rows.
+        webTurnsInstalled(store)
+          ? ' AND NOT EXISTS(SELECT 1 FROM web_turn_bubbles b WHERE b.message_id=m.id AND b.world_id=m.world_id AND b.conversation_id=m.conversation_id)'
+          : ''
       } LIMIT 1`,
         s.world_id,
         s.conversation_id,
       ),
       'CHARACTER_DELETION_UNHANDLED_CONTENT',
+    );
+  else if (speaker)
+    ensureClear(
+      !store.get(
+        "SELECT 1 FROM messages WHERE world_id=? AND conversation_id=? AND author_kind='character' AND author_id=? LIMIT 1",
+        s.world_id,
+        s.conversation_id,
+        s.character_id,
+      ),
+      'messages',
     );
   // Players' co-creation ideas (117) are keyed by character, not by conversation: none may survive the purge.
   if (cleared && !conversationOnly)

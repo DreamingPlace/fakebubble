@@ -142,6 +142,17 @@ export interface WebProviderHistory {
   before: string | null;
   hasMore: boolean;
 }
+/** A message of a group: who said it is the message's own (null = the player), and a player's bubble carries whom it mentions. */
+export interface WebProviderGroupMessage extends Omit<WebProviderMessage, 'characterId' | 'quote'> {
+  characterId: WebProviderCharacterId | null;
+  /** `characterId`: whose line is quoted (null = the player's own, or a line that is gone). */
+  quote?: NonNullable<WebProviderMessage['quote']> & { characterId?: WebProviderCharacterId | null };
+  mentions?: string[];
+}
+export interface WebProviderGroupHistory extends Omit<WebProviderHistory, 'characterId' | 'messages'> {
+  characterId: null;
+  messages: WebProviderGroupMessage[];
+}
 export interface WebProviderEvent {
   eventId: string;
   conversationId: string | null;

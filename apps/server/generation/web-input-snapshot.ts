@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
 import type { WebRuntimeStore as WebStore } from '../platform/web-store-contract.ts';
 import { castFreeze } from '../cast/cast-store.ts';
+import { answersInSql } from '../groups/web-group-conversation.ts';
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 interface Source {
@@ -49,7 +50,7 @@ export function freezeInputSnapshot(store: WebStore, operationId: string, now: n
     FROM web_operations o JOIN web_principals p ON p.id=o.principal_id AND p.world_id=o.world_id
       JOIN worlds w ON w.id=o.world_id AND w.owner_id=p.player_id
       JOIN conversations c ON c.world_id=o.world_id AND c.id=o.conversation_id
-        AND c.kind='private' AND c.private_character_id=o.character_id
+        AND ${answersInSql('o.character_id')}
       JOIN participants cp ON cp.world_id=o.world_id AND cp.conversation_id=o.conversation_id
         AND cp.character_id=o.character_id
       JOIN messages m ON m.id=o.input_message_id AND m.world_id=o.world_id
@@ -119,7 +120,7 @@ export function readInputSnapshot(store: WebStore, scope: SnapshotScope): WebInp
     JOIN web_principals p ON p.id=s.principal_id AND p.player_id=s.player_id AND p.world_id=s.world_id
     JOIN worlds w ON w.id=s.world_id AND w.owner_id=p.player_id
     JOIN conversations c ON c.world_id=s.world_id AND c.id=s.conversation_id
-      AND c.kind='private' AND c.private_character_id=s.character_id
+      AND ${answersInSql('s.character_id')}
     WHERE s.operation_id=? AND s.principal_id=? AND s.world_id=? AND s.conversation_id=?
       AND s.character_id=? AND s.input_message_id=?`,
     scope.operation_id,
@@ -141,18 +142,17 @@ export function requireCurrentInputSnapshot(store: WebStore, scope: SnapshotScop
     `SELECT m.seq,m.body,t.version,t.config_json FROM messages m
       JOIN web_principals p ON p.id=? AND p.world_id=?
       JOIN worlds w ON w.id=? AND w.owner_id=p.player_id
-      JOIN conversations c ON c.world_id=? AND c.id=? AND c.kind='private' AND c.private_character_id=?
       JOIN character_templates t ON t.id=?
+      JOIN conversations c ON c.world_id=? AND c.id=? AND ${answersInSql('t.id')}
       JOIN world_characters wc ON wc.world_id=? AND wc.character_id=?
       WHERE m.id=? AND m.world_id=? AND m.conversation_id=? AND m.author_kind='player'
         AND m.author_id=p.player_id`,
     scope.principal_id,
     scope.world_id,
     scope.world_id,
+    scope.character_id,
     scope.world_id,
     scope.conversation_id,
-    scope.character_id,
-    scope.character_id,
     scope.world_id,
     scope.character_id,
     scope.input_message_id,

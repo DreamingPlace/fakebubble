@@ -1,0 +1,72 @@
+import { ensure } from '../../../packages/domain/errors.ts';
+import { emptySession } from '../../../packages/domain/schedule.ts';
+import type { BusinessStore } from '../platform/store-contract.ts';
+
+/**
+ * Where a group's messages and memories live: an ordinary `conversations` row of kind 'group' whose id IS the group's id, made with
+ * the first bubble. Messages, memories, operations and publications are keyed by conversation (and character), so a group's never
+ * mix with a private chat's. The prototype's `group_*` tables are not read or written.
+ *
+ * `participants` holds every character that has had a place in the conversation, until the character is deleted; who is in the group
+ * now is `web_group_members`.
+ */
+
+/** The character of a turn row of a group: nobody yet, one member is picked when the turn closes (see turns/web-turns.ts). */
+export const GROUP_TURN = '';
+
+/**
+ * SQL: the conversation `c` is one this character answers in, its own private chat or a group it takes part in. `character` is a
+ * column expression, never a value.
+ */
+export const answersInSql = (character: string) =>
+  `((c.kind='private' AND c.private_character_id=${character}) OR (c.kind='group' AND EXISTS (SELECT 1 FROM participants g
+    WHERE g.world_id=c.world_id AND g.conversation_id=c.id AND g.character_id=${character})))`;
+
+/** The group behind a conversation of kind 'group', its members in the player's order. */
+export function groupOf(
+  store: Pick<BusinessStore, 'get' | 'all'>,
+  worldId: string,
+  conversationId: string,
+): { name: string; memberIds: string[] } {
+  const group = store.get<{ name: string }>(
+    'SELECT name FROM web_groups WHERE id=? AND world_id=?',
+    conversationId,
+    worldId,
+  );
+  ensure(group, 'NOT_FOUND');
+  return {
+    name: group.name,
+    memberIds: store
+      .all<{ character_id: string }>(
+        'SELECT character_id FROM web_group_members WHERE group_id=? ORDER BY position',
+        conversationId,
+      )
+      .map((row) => row.character_id),
+  };
+}
+
+/** Makes the group's conversation and gives each of its members a place in it. Idempotent; the caller holds the transaction. */
+export function openGroupConversation(
+  store: Pick<BusinessStore, 'run'>,
+  worldId: string,
+  groupId: string,
+  memberIds: readonly string[],
+) {
+  store.run("INSERT OR IGNORE INTO conversations(world_id,id,kind) VALUES (?,?,'group')", worldId, groupId);
+  for (const characterId of memberIds) {
+    // A character published after the player's last visit has no row in this world yet.
+    store.run(
+      "INSERT OR IGNORE INTO world_characters(world_id,character_id,relationship) VALUES (?,?,'new')",
+      worldId,
+      characterId,
+    );
+    store.run('INSERT OR IGNORE INTO participants VALUES (?,?,?)', worldId, groupId, characterId);
+    store.run(
+      'INSERT OR IGNORE INTO contacts VALUES (?,?,?,?)',
+      worldId,
+      groupId,
+      characterId,
+      JSON.stringify(emptySession()),
+    );
+  }
+}
