@@ -37,23 +37,51 @@ export const GROUPS_SCHEMA = defineStep({
   statements,
 });
 
+/**
+ * What happened in a group besides messages, in a step of its own (an installed step's DDL never changes). Today the one kind is the
+ * player removing a member. The row names the character and holds no text: the page words it. Reached only through its group, so it
+ * is deleted before it. MARKER `web_group_events_schema`, STOP code WEB_GROUP_EVENTS_SCHEMA_MISMATCH, exact names as above.
+ */
+const EVENTS = 'web_group_events';
+const EVENTS_MARKER = 'web_group_events_schema';
+export const GROUP_EVENTS_SCHEMA = defineStep({
+  marker: EVENTS_MARKER,
+  markerDdl: `CREATE TABLE ${EVENTS_MARKER}(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT`,
+  stop: 'WEB_GROUP_EVENTS_SCHEMA_MISMATCH',
+  statements: [
+    `CREATE TABLE ${EVENTS}(group_id TEXT NOT NULL REFERENCES ${GROUPS}(id),seq INTEGER NOT NULL CHECK(seq>=1),
+    kind TEXT NOT NULL CHECK(kind IN ('member-removed')),character_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL CHECK(created_at>=0),PRIMARY KEY(group_id,seq)) STRICT`,
+  ],
+});
+
+/** Both steps have run: the events step needs the groups, so its marker answers for the two. */
 export const webGroupsInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='${MARKER}'`);
+  !!store.get(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='${EVENTS_MARKER}'`);
 
 /** Installs the step when it has not run and checks it either way. Idempotent. */
 export function installWebGroups(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>) {
   applyStep(store, GROUPS_SCHEMA, { storedStatements: true });
 }
 
+/** Installs the events step when it has not run and checks it either way. Idempotent; it references the groups, so it runs after them. */
+export function installWebGroupEvents(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>) {
+  applyStep(store, GROUP_EVENTS_SCHEMA, { storedStatements: true });
+}
+
 /** Every group of the world goes with the player (an expired guest, an inactive account, 删除我的账号). */
 export function purgeGroupsWorld(store: Pick<BusinessStore, 'get' | 'run'>, worldId: string) {
   if (!webGroupsInstalled(store)) return;
-  store.run(`DELETE FROM ${MEMBERS} WHERE group_id IN (SELECT id FROM ${GROUPS} WHERE world_id=?)`, worldId);
+  for (const table of [EVENTS, MEMBERS])
+    store.run(`DELETE FROM ${table} WHERE group_id IN (SELECT id FROM ${GROUPS} WHERE world_id=?)`, worldId);
   store.run(`DELETE FROM ${GROUPS} WHERE world_id=?`, worldId);
 }
 
-/** A deleted character leaves every group; the groups stay, read-only when too few members are left. */
+/**
+ * A deleted character leaves every group without an event, and the events that name it go too: nothing can say who it was any more.
+ * The groups stay.
+ */
 export function purgeGroupsCharacter(store: Pick<BusinessStore, 'get' | 'run'>, characterId: string) {
   if (!webGroupsInstalled(store)) return;
-  store.run(`DELETE FROM ${MEMBERS} WHERE character_id=?`, characterId);
+  for (const table of [EVENTS, MEMBERS]) store.run(`DELETE FROM ${table} WHERE character_id=?`, characterId);
 }

@@ -35,6 +35,7 @@ export class WebCrossPathFixture extends WebRetentionWorldFixture {
       return Response.json({
         groups: count('web_groups'),
         members: count('web_group_members'),
+        events: count('web_group_events'),
         foreignKeyViolations: store.all('PRAGMA foreign_key_check').length,
       });
     }

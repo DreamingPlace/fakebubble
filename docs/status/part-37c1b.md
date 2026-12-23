@@ -52,7 +52,7 @@ Writer 新+档案+梗 and 多轮预演 match against the **effective library**: 
 ## Pins
 旧, 新, 新+档案 **and 新+档案+梗** are all unchanged: the matching rules, constants and words did not move, so `WRITER_MEMES_SHA256` is still `a43554c584cadef62dc5b9ed1041268d1f0505f6cfff59d635502e3c35c6a485` (asserted, with the other three pins, in `web-memes-37c1b.integration.test.ts`; the values equal those taken from origin/main). expected-migrations byte-identical: 56 inline + 56 R2, last 131 sha256 `a6f581dd6b9bf482d72c035dd6d693b5a4330aae195123aef16106e0e370990a`.
 
-## Named exceptions to earlier tests (never deleted, only narrowed, each commented in place)
+## Expectations changed on purpose in earlier tests (never deleted, only narrowed, each commented in place)
 - `web-memes-37c1.integration.test.ts`: the pinned counts 72 / 1,734 / 1,733 / 73 follow the new default (`SHIPS_ON = 546`, `SHIPS_OFF = 1260`).
 - `web-memes-37c1.test.ts`: `DEFAULT_OFF` now follows the `everyday` flag (the 72 words that test is about).
 - `web-export-57.test.ts`: the 网络梗 header gained three columns at the end.

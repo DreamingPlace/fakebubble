@@ -9,18 +9,21 @@ import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { webGroupsInstalled } from './web-groups-schema.ts';
 
 /**
- * A registered player's groups: create, rename, delete, list. The only writer of the group tables; nothing here calls a provider,
- * spends points or touches a private chat.
+ * A registered player's groups: create, rename, add and remove members, delete, list. The only writer of the group tables; nothing
+ * here calls a provider, spends points or touches a private chat.
  *  - Who may use it is GROUP_CHAT: absent = nobody, 'testers' = a registered player whose login address is also an administrator's
  *    (web_admin_members), 'all' = every registered player. For anyone the flag leaves out the routes do not exist.
  *  - Every read and write is scoped by principal AND world; another player's group answers NOT_FOUND.
- *  - A group is read-only while fewer than two of its members can chat. That is computed at every read, never stored: an offline
- *    character that comes back counts again, a deleted one has left the group for good. A read-only group can be listed and
- *    deleted, and still takes one of the player's places.
+ *  - A group is never read-only: it can always be renamed, changed and deleted. Only a new turn needs two members who can chat
+ *    (`requireTurn`). That is computed at every read, never stored: an offline character stays a member and counts again when it
+ *    comes back, a deleted one has left the group for good.
+ *  - The player's own changes keep a group at 2 to 8 members, offline ones included; only a character's deletion can leave fewer.
  */
 export const GROUPS_PER_PLAYER = 6;
 export const GROUP_MEMBERS_MIN = 2;
 export const GROUP_MEMBERS_MAX = 8;
+/** The name of a group the player did not name. */
+export const GROUP_DEFAULT_NAME = '新建群聊';
 const REQUEST_ID = /^[A-Za-z0-9_.-]{1,128}$/;
 const CHARACTER_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -33,7 +36,8 @@ export interface GroupView {
   name: string;
   createdAt: number;
   members: { characterId: string; available: boolean }[];
-  readOnly: boolean;
+  /** Enough members can chat for a new turn (see `requireTurn`). */
+  canChat: boolean;
 }
 type GroupRow = { id: string; name: string; created_at: number };
 
@@ -89,7 +93,7 @@ export class WebGroups {
       name: row.name,
       createdAt: row.created_at,
       members,
-      readOnly: members.filter((member) => member.available).length < GROUP_MEMBERS_MIN,
+      canChat: members.filter((member) => member.available).length >= GROUP_MEMBERS_MIN,
     };
   }
 
@@ -117,6 +121,23 @@ export class WebGroups {
     };
   }
 
+  /** Writes the member list in this order, whatever it was before: positions are 0 to 7 without a gap. */
+  private setMembers(groupId: string, characterIds: readonly string[]) {
+    this.store.run('DELETE FROM web_group_members WHERE group_id=?', groupId);
+    characterIds.forEach((characterId, position) => {
+      this.store.run(
+        'INSERT INTO web_group_members(group_id,character_id,position) VALUES (?,?,?)',
+        groupId,
+        characterId,
+        position,
+      );
+    });
+  }
+
+  private touch(groupId: string) {
+    this.store.run('UPDATE web_groups SET updated_at=max(updated_at,?) WHERE id=?', this.clock.now(), groupId);
+  }
+
   /** Idempotent per (player, request id): a repeat answers the group it made, another body under the same id is a conflict. */
   create(
     owner: GroupOwner,
@@ -126,7 +147,7 @@ export class WebGroups {
     ensure(typeof requestId === 'string' && REQUEST_ID.test(requestId), 'INVALID_REQUEST');
     return this.store.transaction(() => {
       this.admit(owner, 'live');
-      const name = this.name(input.name);
+      const name = input.name === undefined ? GROUP_DEFAULT_NAME : this.name(input.name);
       ensure(
         Array.isArray(characterIds) &&
           characterIds.length >= GROUP_MEMBERS_MIN &&
@@ -168,14 +189,7 @@ export class WebGroups {
         now,
         now,
       );
-      characterIds.forEach((characterId, position) => {
-        this.store.run(
-          'INSERT INTO web_group_members(group_id,character_id,position) VALUES (?,?,?)',
-          id,
-          characterId,
-          position,
-        );
-      });
+      this.setMembers(id, characterIds);
       return { group: this.view(this.owned(owner, id)), duplicate: false };
     });
   }
@@ -185,21 +199,67 @@ export class WebGroups {
       this.admit(owner, 'live');
       const name = this.name(value);
       const row = this.owned(owner, groupId);
-      ensure(!this.view(row).readOnly, 'GROUP_READ_ONLY');
+      this.store.run('UPDATE web_groups SET name=? WHERE id=?', name, row.id);
+      this.touch(row.id);
+      return { group: this.view({ ...row, name }) };
+    });
+  }
+
+  /** The new member goes last. It must be online: an unknown, offline or deleted character answers NOT_FOUND, as in `create`. */
+  addMember(owner: GroupOwner, groupId: string, characterId: unknown): { group: GroupView } {
+    ensure(typeof characterId === 'string' && CHARACTER_ID.test(characterId), 'INVALID_REQUEST');
+    return this.store.transaction(() => {
+      this.admit(owner, 'live');
+      const row = this.owned(owner, groupId);
+      const members = this.view(row).members.map((member) => member.characterId);
+      ensure(!members.includes(characterId), 'GROUP_MEMBER_EXISTS');
+      ensure(members.length < GROUP_MEMBERS_MAX, 'GROUP_MEMBERS_FULL');
+      requirePublishedWebCharacter(this.store, characterId);
+      this.setMembers(row.id, [...members, characterId]);
+      this.touch(row.id);
+      return { group: this.view(row) };
+    });
+  }
+
+  /** The removal and its one event are stored together, so a repeat (NOT_FOUND) never stores a second event. */
+  removeMember(owner: GroupOwner, groupId: string, characterId: unknown): { group: GroupView } {
+    ensure(typeof characterId === 'string' && CHARACTER_ID.test(characterId), 'INVALID_REQUEST');
+    return this.store.transaction(() => {
+      this.admit(owner, 'live');
+      const row = this.owned(owner, groupId);
+      const members = this.view(row).members.map((member) => member.characterId);
+      ensure(members.includes(characterId), 'NOT_FOUND');
+      ensure(members.length > GROUP_MEMBERS_MIN, 'GROUP_MEMBERS_MINIMUM');
+      this.setMembers(
+        row.id,
+        members.filter((id) => id !== characterId),
+      );
       this.store.run(
-        'UPDATE web_groups SET name=?,updated_at=max(updated_at,?) WHERE id=?',
-        name,
+        `INSERT INTO web_group_events(group_id,seq,kind,character_id,created_at)
+        SELECT ?,coalesce(max(seq),0)+1,'member-removed',?,? FROM web_group_events WHERE group_id=?`,
+        row.id,
+        characterId,
         this.clock.now(),
         row.id,
       );
-      return { group: this.view({ ...row, name }) };
+      this.touch(row.id);
+      return { group: this.view(row) };
     });
+  }
+
+  /** The gate of a new turn: the members who can chat, or GROUP_CHAT_NEEDS_MEMBERS while there are fewer than two. */
+  requireTurn(owner: GroupOwner, groupId: string): string[] {
+    this.admit(owner, 'live');
+    const group = this.view(this.owned(owner, groupId));
+    ensure(group.canChat, 'GROUP_CHAT_NEEDS_MEMBERS');
+    return group.members.filter((member) => member.available).map((member) => member.characterId);
   }
 
   delete(owner: GroupOwner, groupId: string): { deleted: true } {
     return this.store.transaction(() => {
       this.admit(owner, 'read');
       const row = this.owned(owner, groupId);
+      this.store.run('DELETE FROM web_group_events WHERE group_id=?', row.id);
       this.store.run('DELETE FROM web_group_members WHERE group_id=?', row.id);
       this.store.run('DELETE FROM web_groups WHERE id=?', row.id);
       return { deleted: true };

@@ -33,6 +33,7 @@ import {
   saveCocreationPoints,
 } from '../cocreation/web-cocreation-points.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
+import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import type { ModelFlags } from '../admission/web-model-settings.ts';
 import { bucketProviders } from '../budget/web-provider-budget-contract.ts';
 import type { PriceRenewal } from '../generation/web-provider-configuration.ts';
@@ -63,6 +64,12 @@ import {
 } from './web-points-admin.ts';
 import { readFailedReplies } from './web-failed-replies.ts';
 import { readOverview, readSystemStatus, type WebSystemSources } from './web-system-status.ts';
+import {
+  parseGroupSettings,
+  readGroupSettings,
+  writeGroupSettings,
+  type GroupSettings,
+} from '../groups/web-group-settings.ts';
 import { readNaturalWriter, writeNaturalWriter } from '../generation/web-natural-writer.ts';
 import { readWriter, writeWriter } from '../generation/web-writer-setting.ts';
 import { isWriterChoice } from '../../../packages/contracts/web-writer.ts';
@@ -96,7 +103,7 @@ import {
 } from './web-stats-admin.ts';
 
 type Auth = { cookie: unknown; csrf: unknown; origin: unknown };
-type Store = BusinessStore & ModelFlags;
+type Store = BusinessStore & ModelFlags & Pick<WebRuntimeStore, 'groupChat'>;
 /** What the Worker gives the console beyond reading: the same price renewal the operator runs, and the budget Worker's top-up. */
 export interface WebSystemOps extends WebSystemSources {
   renewPrices(): PriceRenewal[];
@@ -501,6 +508,53 @@ export class WebSystemAdmin {
         writeNaturalWriter(this.store, this.clock.now(), actor.memberId, enabled);
         this.audit(actor.memberId, 'natural-writer-set', `${before ? 'on' : 'off'}>${enabled ? 'on' : 'off'}`);
         return { enabled };
+      },
+    );
+  }
+
+  /** With GROUP_CHAT off the group settings do not exist: the answer is that of any unknown path, for every administrator. */
+  private groupChatOn() {
+    ensure(this.store.groupChat, 'NOT_FOUND');
+  }
+
+  /** Group chat's price multiplier and speaker counts: any administrator reads them; `canChange` is the owner. */
+  groupSettingsRead(auth: Auth, input: unknown): GroupSettings & { canChange: boolean } {
+    this.groupChatOn();
+    const actor = this.actor(auth, 'any');
+    exactly(input ?? {}, []);
+    return { ...readGroupSettings(this.store), canChange: actor.role === 'owner' };
+  }
+
+  /**
+   * Saves the three together (owner only: they set a price), idempotent per request id, one audit row (who, when, the numbers).
+   * Saving what is already in force writes nothing.
+   */
+  groupSettingsSave(auth: Auth, input: unknown): GroupSettings & { duplicate: boolean } {
+    this.groupChatOn();
+    const actor = this.actor(auth, 'owner');
+    const body = exactly(input, ['requestId', 'priceMultiplier', 'maxSpeakers', 'speakerWeights']);
+    const settings = parseGroupSettings({
+      priceMultiplier: body.priceMultiplier,
+      maxSpeakers: body.maxSpeakers,
+      speakerWeights: body.speakerWeights,
+    });
+    const line = (s: GroupSettings) => `x${s.priceMultiplier} ${s.speakerWeights.join('/')}`;
+    return once(
+      this.store,
+      this.clock.now(),
+      {
+        requestId: body.requestId,
+        action: 'group-settings-save',
+        hash: requestHash({ action: 'group-settings-save', ...settings }),
+        adminId: actor.memberId,
+      },
+      () => {
+        const before = readGroupSettings(this.store);
+        if (line(before) !== line(settings)) {
+          writeGroupSettings(this.store, this.clock.now(), actor.memberId, settings);
+          this.audit(actor.memberId, 'group-settings-set', `${line(before)}>${line(settings)}`);
+        }
+        return settings;
       },
     );
   }
