@@ -24,10 +24,11 @@ import { PROFILES, TIMING_SCRIPT, realClock, throttle, turnstileRoutes } from '.
  *      the session is ready with no sheet, a tap opens the chat at once and a message sends; no write before the session;
  *   6. the player's stylesheet has no console styles and the console mode loads them; no font is requested and the console has no font
  *      (OTS) error; nothing the page logs is an error;
- *   7. verification starts at page load (phone, no network throttle; the catalog answered at once, then held back 1.5 s): the bootstrap
- *      request leaves before the held catalog answer arrives; the session becomes ready with no user action (no sheet, one refusal and
- *      one pass, no /account read to learn the key, no write); the first tap opens the chat with no sheet and a message sends, after the
- *      session; the document carries the preload / preconnect hint for Cloudflare's script and the page asks for the script at once.
+ *   7. verification starts at page load (phone, "Fast 4G" + 4x CPU, contexts of its own; the catalog answered at once, then held
+ *      back 1.5 s): the bootstrap request leaves before the held catalog answer arrives; the session becomes ready with no user action
+ *      (no sheet, one refusal and one pass, no /account read to learn the key, no write); the first tap opens the chat with no sheet
+ *      and a message sends, after the session; the document carries the preload / preconnect hint for Cloudflare's script and the page
+ *      asks for the script at once.
  *
  * usage: node scripts/check-web-first-screen-48-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
  */
@@ -611,6 +612,7 @@ try {
       await route.fallback();
     });
     const page = await ctx.newPage();
+    await throttle(ctx, page, 'fast4g');
     const t0 = Date.now();
     const at: Record<string, number> = {};
     const order: string[] = [];
@@ -690,7 +692,7 @@ try {
       'the message was sent, after the session',
     );
     await shot(page, `chat-catalog-held-${catalogHeldMs}-phone`);
-    console.log(JSON.stringify({ catalogHeldMs, ...at }));
+    console.log(JSON.stringify({ throttle: 'fast4g', catalogHeldMs, ...at }));
     await ctx.close();
   }
   check(consoleErrors.length === 0, `no console errors: ${consoleErrors.join(' | ')}`);
@@ -703,4 +705,4 @@ if (problems.length) {
   console.error(problems.map((p) => `- ${p}`).join('\n'));
   process.exit(1);
 }
-console.log('first screen (Part 48): ok');
+console.log('first screen: ok');
