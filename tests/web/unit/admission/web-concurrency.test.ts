@@ -63,7 +63,16 @@ test('Worker vars are decimal strings and share the same validation', () => {
   const example = JSON.parse(readFileSync('workers/web-cloudflare/deploy/business.json.example', 'utf8')) as {
     vars: Record<string, string>;
   };
-  assert.deepEqual(webConcurrencyFromEnv(example.vars), WEB_CONCURRENCY_DEPLOYMENT_DEFAULT);
+  // The template carries the values chosen for production, not the fallback a deployment gets when it sets nothing.
+  assert.deepEqual(webConcurrencyFromEnv(example.vars), {
+    maxTextRunning: 60,
+    maxAudioRunning: 14,
+    maxWaitingOperations: 400,
+    maxGlobalReservedOperations: 474,
+    audioFallbackWaitMs: 15_000,
+    textCallTimeoutMs: 35_000,
+    speechCallTimeoutMs: 50_000,
+  });
 });
 
 test('every stage reader takes the store value; a store without configuration keeps the library default', () => {
