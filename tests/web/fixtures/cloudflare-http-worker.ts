@@ -1,5 +1,12 @@
 // the welcome fixtures/assertions in this file moved from welcome {text,version} to welcomes [{id,text,weight}]; nothing else was changed.
-import { stateWorker, fixtureAppConfig, type PreviewMode, type StoreFeatures } from './worker-fixture.ts';
+import {
+  stateWorker,
+  fixtureAppConfig,
+  endTrial,
+  shiftTrial,
+  type PreviewMode,
+  type StoreFeatures,
+} from './worker-fixture.ts';
 import { installWebRuntimeSteps } from '../../../apps/server/generation/web-runtime-steps.ts';
 import { WebCharacterPreviews } from '../../../apps/server/characters/web-character-preview.ts';
 import { legacySchema } from './legacy-schema.ts';
@@ -535,11 +542,11 @@ export class WebHTTPFixture extends WebBusinessFixture {
     if (path === '/fixture/retention-expire') {
       // end this player's trial `agoMs` ago (expires_at in the past) without touching anything else.
       const { principalId, agoMs } = (await request.json()) as { principalId: string; agoMs: number };
-      this.store.run(
-        "UPDATE web_guest_retention SET state='active',started_at=?,expires_at=? WHERE principal_id=? AND state IN ('active','unstarted')",
-        this.clock.now() - agoMs - 1,
-        this.clock.now() - agoMs,
-        principalId,
+      endTrial(
+        this.store,
+        { principalId, only: 'active-or-unstarted' },
+        { startedAt: this.clock.now() - agoMs - 1, expiresAt: this.clock.now() - agoMs },
+        { activate: true },
       );
       return Response.json({ configured: true });
     }
@@ -547,12 +554,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
       // let `ms` pass for one player. The fixture clock is real, so the trial window and the sessions of that
       // player move into the past instead; counters, ledgers and ip rows are untouched. Answers the retention window.
       const { principalId, ms } = (await request.json()) as { principalId: string; ms: number };
-      this.store.run(
-        'UPDATE web_guest_retention SET started_at=started_at-?,expires_at=expires_at-? WHERE principal_id=? AND started_at IS NOT NULL',
-        ms,
-        ms,
-        principalId,
-      );
+      shiftTrial(this.store, principalId, ms);
       this.store.run(
         'UPDATE web_sessions SET created_at=created_at-?,last_active_at=last_active_at-?,absolute_expires_at=absolute_expires_at-? WHERE principal_id=?',
         ms,
@@ -791,12 +793,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
       const { principalId } = (await request.json()) as { principalId: string };
       if (path.endsWith('/revoke-on-read')) this.revokeOnRead = principalId;
       else if (path.endsWith('/revoke')) this.revoke(principalId);
-      else
-        this.store.run(
-          'UPDATE web_guest_retention SET started_at=started_at-1,expires_at=? WHERE principal_id=?',
-          this.clock.now(),
-          principalId,
-        );
+      else endTrial(this.store, { principalId }, { expiresAt: this.clock.now() });
       return Response.json({ configured: true });
     }
     // Miniflare forwards the local TCP Host even when dispatchFetch preserves the URL.

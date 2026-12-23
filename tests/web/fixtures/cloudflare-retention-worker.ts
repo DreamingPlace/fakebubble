@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { WebBusinessFixture } from './cloudflare-business-worker.ts';
+import { endTrial } from './worker-fixture.ts';
 import { WebCloudRetention } from '../../../apps/server/cloudflare/web-retention.ts';
 import { WebProviderOffline } from '../../../apps/server/generation/web-provider-offline.ts';
 import type { DurableSQLStorage } from '../../../apps/server/cloudflare/store.ts';
@@ -86,11 +87,10 @@ export class WebRetentionFixture extends WebBusinessFixture {
       );
       let value: unknown;
       if (path === '/retention/expire') {
-        this.store.run(
-          "UPDATE web_guest_retention SET started_at=?,expires_at=? WHERE principal_id=? AND state='active'",
-          this.clock.now() - (input.agoMs ?? 1) - 1,
-          this.clock.now() - (input.agoMs ?? 1),
-          input.principalId,
+        endTrial(
+          this.store,
+          { principalId: input.principalId, only: 'active' },
+          { startedAt: this.clock.now() - (input.agoMs ?? 1) - 1, expiresAt: this.clock.now() - (input.agoMs ?? 1) },
         );
         value = { expired: true };
       } else if (path === '/retention/grace') {

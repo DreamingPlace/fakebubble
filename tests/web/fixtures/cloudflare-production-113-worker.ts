@@ -3,6 +3,8 @@ import { webR2Migrations } from '../../../workers/web-cloudflare/migrations.ts';
 import type { WebProviderApplication } from '../../../apps/server/generation/web-provider-application.ts';
 import type { DurableSQLStorage } from '../../../apps/server/cloudflare/store.ts';
 import type { AlarmStorage } from '../../../apps/server/cloudflare/queue-alarm.ts';
+import type { WebDurableStore } from '../../../apps/server/cloudflare/web-store.ts';
+import { endTrial } from './worker-fixture.ts';
 import { WebBusinessObject as RetentionObject } from './cloudflare-production-retention-worker.ts';
 export { WebOperatorService } from '../../../workers/web-cloudflare/business.ts';
 export { default } from './cloudflare-production-retention-worker.ts';
@@ -91,14 +93,10 @@ export class WebBusinessObject extends RetentionObject {
     }
     if (url.pathname === '/__test/expire-character') {
       const now = Date.now();
-      // Through the object's own store, as every real expiry change goes: the retention sweep memoizes who is due until the
-      // store's write count moves, and a statement on the raw storage would leave a fresh memo that says nobody is due.
-      (this as unknown as { store: { run(query: string, ...bindings: (string | number)[]): unknown } }).store.run(
-        `UPDATE web_guest_retention SET started_at=?,expires_at=? WHERE state='active' AND principal_id IN
-        (SELECT principal_id FROM web_operations WHERE character_id=?)`,
-        now - 2,
-        now - 1,
-        url.searchParams.get('character')!,
+      endTrial(
+        (this as unknown as { store: WebDurableStore }).store,
+        { characterId: url.searchParams.get('character')!, only: 'active' },
+        { startedAt: now - 2, expiresAt: now - 1 },
       );
       await this.upgradeStorage.setAlarm(now + 500);
       return Response.json({ scheduled: true });
