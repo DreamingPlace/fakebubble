@@ -307,6 +307,7 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   WEB_SYSTEM_SOURCES_UNAVAILABLE: '暂时读不到预算服务。',
   UNKNOWN: '这次调用的结果未确认。',
   UNKNOWN_CALL_NOT_SENT: '这次调用没有到达供应商，只能按 0 核对。',
+  UNKNOWN_CALL_TOO_RECENT: '这次调用刚刚发生，请 10 分钟后再核对。',
   // ---- how a reply ended (系统状态 · 回复结束, 失败回复诊断) ----
   PLAYER_CANCELLED: '玩家自己取消了这条回复。',
   ADMISSION_FINALIZED: '受理后直接收尾，没有进入生成。',

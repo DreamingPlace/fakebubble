@@ -74,3 +74,8 @@ test('a bill for a call that never reached the provider is refused with its own 
   assert.equal(ERROR_SENTENCES.UNKNOWN_CALL_NOT_SENT, '这次调用没有到达供应商，只能按 0 核对。');
   assert.equal(REFUSAL_STATUS.UNKNOWN_CALL_NOT_SENT, 409);
 });
+
+test('a console call too recent to settle without a shared entry is refused with its own sentence', () => {
+  assert.equal(ERROR_SENTENCES.UNKNOWN_CALL_TOO_RECENT, '这次调用刚刚发生，请 10 分钟后再核对。');
+  assert.equal(REFUSAL_STATUS.UNKNOWN_CALL_TOO_RECENT, 409);
+});

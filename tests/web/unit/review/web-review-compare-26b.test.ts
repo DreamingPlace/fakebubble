@@ -999,7 +999,7 @@ test('a compare call the shared budget never recorded settles at 0 only, without
       where: 'rowid=(SELECT min(rowid) FROM web_review_compare_attempts)',
       args: [],
     },
-    { provider: 'deepseek', recover: () => f.runner().recoverBills() },
+    { provider: 'deepseek', recover: () => f.runner().recoverBills(), tick: f.tick },
   );
 });
 
