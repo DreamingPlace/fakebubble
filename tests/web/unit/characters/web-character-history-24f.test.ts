@@ -13,7 +13,10 @@ import {
   installWebCharacterCatalog,
   publishedWebCharacters,
 } from '../../../../apps/server/characters/web-character-catalog.ts';
-import { installWebCharacterMaterials } from '../../../../apps/server/characters/web-character-material-schema.ts';
+import {
+  installWebCharacterMaterials,
+  withVoiceBindingGuardLifted,
+} from '../../../../apps/server/characters/web-character-material-schema.ts';
 import { WebCharacterMaterials } from '../../../../apps/server/characters/web-character-materials.ts';
 import { WebProviderOffline } from '../../../../apps/server/generation/web-provider-offline.ts';
 import { syntheticTone } from '../../../../apps/server/platform/web-local-fake.ts';
@@ -496,6 +499,32 @@ test('restore takes the 素材版本 that was current at or before the version; 
   f.chars.restore(f.auth, ID, { requestId: 'again', version: V3, liveVersion: V3 + 2 });
   f.chars.restore(f.auth, ID, { requestId: 'last', version: V1, liveVersion: V3 + 3 });
   assert.ok([second, third].includes(bound(f).voice_version));
+});
+
+test('the voice binding guard is back, byte for byte, when the work under it throws', (t) => {
+  const f = full(t);
+  const guard = () =>
+    f.store.get<{ sql: string }>(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='web_provider_voice_bindings_no_update'",
+    )?.sql;
+  const before = guard();
+  assert.ok(before);
+  const failing = (first: () => void) => () =>
+    withVoiceBindingGuardLifted(f.store, () => {
+      assert.equal(guard(), undefined);
+      first();
+      throw new Error('work failed');
+    });
+  // No transaction around it, so nothing but the helper can bring the trigger back.
+  assert.throws(
+    failing(() => {}),
+    /work failed/,
+  );
+  assert.equal(guard(), before);
+  guarded(f);
+  // SQLite can roll the whole transaction back by itself (a full disk): the trigger is back already, and the first error stands.
+  assert.throws(() => f.store.transaction(failing(() => f.store.db.exec('ROLLBACK'))), /work failed/);
+  assert.equal(guard(), before);
 });
 
 function light(t: test.TestContext) {
