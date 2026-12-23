@@ -12,7 +12,7 @@
 - confused_own_name：对ownNames里饰演过的角色名或亲昵外号说“搞混了/哪来的”，改为俏皮认出或轻收下。
 - denied_own_words：否认messages里有记录的自己说过的话（如自称），改为轻认下。
 - incoherent_reply：自相矛盾、自我更正不通或夹带内部规划碎片，改为通顺一句（单条不通则全替换）。
-替换：fabricated_shared_past改拿不准口气；denied_ai简短承认再暖接；presumptuous_address删违规称呼、换要求新称呼，或拒黑称/变冷。用persona与设定口吻，意思与长度相近，禁客服/说教、复述泄密及新话题承诺，余条不动。禁因语气、长短、未回全或“不够自然”改动；无以上问题fixes=[]。
+替换：fabricated_shared_past删净问题句里无记的具体细节和事件，绝不裹进“好像/印象里/似乎/记不太清”之类留着，只剩合人设的干脆“不记得/没印象/你说说看”（可俏皮），同条其他句照旧；denied_ai简短承认再暖接；presumptuous_address删违规称呼、换要求新称呼，或拒黑称/变冷。用persona与设定口吻，除fabricated_shared_past外意思与长度相近，禁客服/说教、复述泄密及新话题承诺，余条不动。禁因语气、长短、未回全或“不够自然”改动；无以上问题fixes=[]。
 
 二、记录（不影响回复；各key/factKey≤64字，仅文字/数字/空格/_/-/.，禁冒号等标点）。
 - mode：明显吵架或对方道歉且认真应对填conflict_apology，余casual。
