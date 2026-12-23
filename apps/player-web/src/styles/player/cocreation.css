@@ -310,7 +310,7 @@ html.cc-open body {
   opacity: var(--s-disabled-op, 0.45);
   box-shadow: none;
 }
-/* Part 24c: the pair story card ("{name} 和 [select] [🎲] 之间的故事") and the 留言条 entry. */
+/* The pair story card ("{name} 和 [select] [🎲] 之间的故事") and the 留言条 entry. */
 .cc-memo-entry {
   display: grid;
   gap: 8px;
@@ -344,7 +344,7 @@ html.cc-open body {
 .cc-memo-send:disabled {
   opacity: var(--s-disabled-op, 0.45);
 }
-/* Part 39: co-creation about the shared world (design board approved by the owner; player selectors only). */
+/* Co-creation about the shared world (design board approved by the owner; player selectors only). */
 .cc-name-btn {
   all: unset;
   cursor: pointer;

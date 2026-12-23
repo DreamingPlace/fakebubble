@@ -51,7 +51,7 @@ const normalize = (sql: string) => sql.replace(/\s+/g, '').replace(/;$/, '');
 const previewsInstalled = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_character_preview_schema'");
 
-/** The pre-Part-31 form of the two guard triggers (as installWebCharacterPreviews creates them). */
+/** The two guard triggers as installWebCharacterPreviews creates them: the only other form this step accepts, and replaces. */
 const originalTriggers: Record<string, string> = {
   web_character_preview_request: `CREATE TRIGGER web_character_preview_request BEFORE UPDATE OF character_id,draft_revision,content_hash,prompt_hash,
     request_id,request_hash,evidence_kind,request_json,created_at ON admin_previews

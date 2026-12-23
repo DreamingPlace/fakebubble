@@ -1,4 +1,4 @@
-/* Part 21b: model picker (reuses the account sheet frame), the points line, and the backup-model note. */
+/* Model picker (reuses the account sheet frame), the points line, and the backup-model note. */
 .mp-body {
   display: grid;
 }
@@ -42,7 +42,7 @@
   }
 }
 
-/* Part 21f: first-time guide bubble under the chat's ⋯ button, speed hint in the picker, today's co-creation entry. */
+/* First-time guide bubble under the chat's ⋯ button, speed hint in the picker, today's co-creation entry. */
 .chat-guide {
   position: absolute;
   right: 10px;
@@ -83,9 +83,9 @@
   text-align: center;
 }
 
-/* Part 21f: 消费记录 — its rules live in one place now: the Part 25a block below. */
+/* 消费记录: its rules are in billing.css. */
 
-/* Part 21i: spent co-creation cards, password toggle, signup mismatch line */
+/* Spent co-creation cards, password toggle, signup mismatch line */
 .cc-card.is-used {
   opacity: 0.62;
   box-shadow: none;

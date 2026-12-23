@@ -1,4 +1,4 @@
-/* Part 26b: 审核模型 (the switch on 模型与价格) and 审核对比 (a section of 预演). Tokens only; no inline styles. */
+/* 审核模型 (the switch on 模型与价格) and 审核对比 (a section of 预演). Tokens only; no inline styles. */
 .account-admin-page.admin-shell .models-review,
 .account-admin-page.admin-shell .models-writer,
 .account-admin-page.admin-shell .models-natural,
@@ -46,7 +46,7 @@
   border: 0;
   background: transparent;
 }
-/* Part 27: no runs yet reads like every other empty list of the console (.admin-empty), not a thin-bordered strip. */
+/* No runs yet reads like every other empty list of the console (.admin-empty), not a thin-bordered strip. */
 .account-admin-page.admin-shell .rc-table-open > .ot-empty {
   padding: 24px 12px;
 }

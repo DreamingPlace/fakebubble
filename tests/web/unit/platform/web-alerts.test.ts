@@ -81,7 +81,7 @@ function fixture(overrides: Partial<WebAlertConfig> = {}, budget: AlertBudgetRow
 const quiet = (alert: { subject: string; text: string }) => {
   // No player content: no address, no long hex id/token, no token-like string, no chat text.
   assert.doesNotMatch(alert.text + alert.subject, /@|[a-f0-9]{16,}|[A-Za-z0-9_-]{32,}/);
-  // Part 25a (named exception): the product is Burbur; the owner's alert and digest subjects start with its name.
+  // The product is Burbur: the owner's alert and digest subjects start with its name.
   assert.match(alert.subject, /^Burbur /);
 };
 
@@ -305,7 +305,7 @@ test('price-expiry alert: fires under 7 days (and when already expired), once pe
   assert.match(g.mails.find((m) => m.subject.includes('日报'))!.text, /最早的价格到期：UTC 2026-10-10/);
 });
 
-/** Part 66b: the same fixture with the retention ledger's held count wired in (production: business.ts). */
+/** The same fixture with the retention ledger's held count wired in (production: business.ts). */
 function heldFixture() {
   const f = fixture({ digestHourUtc: 23 });
   const held = { value: 0 };

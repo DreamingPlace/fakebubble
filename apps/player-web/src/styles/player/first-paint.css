@@ -1,6 +1,5 @@
-/* Last in the file, as the skin's reduced-motion test requires: the rule that cancels every bb- animation (repeated from Part 25b). */
 /* ======================================================================================================================
-   Part 48: the first-paint skeleton (static markup in index.html) and its hand-over to the real cards.
+   The first-paint skeleton (static markup in index.html) and its hand-over to the real cards.
    It uses the real cards' own classes and the same orbit numbers (orbit.ts: offset ±1 = x .382 card widths, y 8, scale .96, opacity .83;
    the centre card is at rest), so the real cards land exactly where the skeleton's were and nothing moves when the data arrives.
    ====================================================================================================================== */

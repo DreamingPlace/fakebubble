@@ -1,5 +1,5 @@
 /* ======================================================================================================================
-   Part 24b-6: admin V3 (design/burbur-v2/v3). Same D1 palette; the layers above stay, this block repaints and adds.
+   Admin V3 (design/burbur-v2/v3). Same D1 palette; the layers above stay, this block repaints and adds.
    Motion tokens (Framework3): page enter 280 ms rise 8 px, open-below 240 ms, selection slide 200 ms, removal 200 ms, number
    change 300 ms, one easing (--ad-ease). All multiplied by --ad-motion, which prefers-reduced-motion sets to 0.
    ====================================================================================================================== */
@@ -73,7 +73,7 @@
 .account-admin-page.admin-shell .has-tip > .ad-tip {
   z-index: 60;
 }
-/* Part 27: a bubble of an anchor inside a scrolling box lives in the viewport (tooltip.ts sets --tip-x / --tip-y from the pointer). */
+/* A bubble of an anchor inside a scrolling box lives in the viewport (tooltip.ts sets --tip-x / --tip-y from the pointer). */
 .account-admin-page.admin-shell .ad-tip.is-fixed {
   position: fixed;
   top: var(--tip-y, 0);

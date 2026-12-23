@@ -1,4 +1,4 @@
-/* Part 19: 测试对话 (the owner's anonymous transcript review). */
+/* 测试对话 (the owner's anonymous transcript review). */
 .review-pager {
   display: flex;
   align-items: center;
@@ -37,7 +37,7 @@
   border-color: #c98f86;
   color: #8a3b30;
 }
-/* Part 58: the writer's hidden plan, one small muted line under the reply (the owner's page only). */
+/* The writer's hidden plan, one small muted line under the reply (the owner's page only). */
 .review-plan {
   grid-column: 3 / -1;
   font-size: 12px;

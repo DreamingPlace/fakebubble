@@ -1,5 +1,5 @@
 /* ======================================================================================================================
-   Part 31 (admin only): 首页顺序, the avatar field, 整理预演, 测试对话 deletion and 已关闭账号. Tokens of the 24b-7c system; every
+   Admin only: 首页顺序, the avatar field, 整理预演, 测试对话 deletion and 已关闭账号. Tokens of the layout system (layout.css); every
    transition is a transform or opacity (160-240 ms) and is cancelled under prefers-reduced-motion.
    ====================================================================================================================== */
 .account-admin-page.admin-shell .is-danger {

@@ -1,4 +1,4 @@
-/* ---- chat: the header is centred (back | name | ⋯); no avatar in it, ever (Part 38a) ---- */
+/* ---- chat: the header is centred (back | name | ⋯); no avatar in it, ever ---- */
 .page-shell .card-slot .chat-head {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) 56px;
@@ -40,7 +40,7 @@
 .page-shell .chat-head .icon-button {
   color: var(--bb-ink);
 }
-/* the old text of the header, fading out while the new one fades in (Part 38a) */
+/* the old text of the header, fading out while the new one fades in */
 .page-shell .chat-head .title-ghost {
   position: absolute;
   inset: 0;
@@ -174,7 +174,7 @@
   background: radial-gradient(80% 40% at 15% 8%, rgba(255, 255, 255, 0.07) 0%, transparent 70%), var(--chat-tint-night);
 }
 
-/* ---- the guest's line: light and centred in the chat area, not above the input (Part 26a's words, Part 25b's place) ---- */
+/* ---- the guest's line: light and centred in the chat area, not above the input ---- */
 .page-shell .card-slot.is-chat .card-shell > .guest-note:not([hidden]) {
   position: absolute;
   z-index: 4;
@@ -206,7 +206,7 @@
   padding-top: 84px;
 }
 
-/* 获得点数 (Part 24c) in the 25b colours: a small bottom sheet sized to its content, a soft accent button; night follows the tokens. */
+/* 获得点数 in the player theme's colours: a small bottom sheet sized to its content, a soft accent button; night follows the tokens. */
 .earn-sheet .mp-panel {
   gap: 14px;
 }

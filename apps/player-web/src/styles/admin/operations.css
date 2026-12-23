@@ -1,4 +1,4 @@
-/* 系统 → 模型与价格 (Part 21g). The owner changes models and prices from a phone too, so this one route (#/models) opts out of the
+/* 系统 → 模型与价格. The owner changes models and prices from a phone too, so this one route (#/models) opts out of the
    desktop-only notice; every other page keeps it. */
 .models-table td.models-status,
 .models-table th[scope="row"] {
@@ -17,7 +17,7 @@
 .models-voice input[type="number"] {
   width: 84px;
 }
-/* Part 22b: 概览, 系统状态, 积分发放. */
+/* 概览, 系统状态, 积分发放. */
 .system-section {
   margin: 0 0 24px;
 }
@@ -157,7 +157,7 @@
   }
 }
 
-/* 玩家 → 邀请与额度 (Part 22a). */
+/* 玩家 → 邀请与额度. */
 .tiers-form {
   display: grid;
   gap: 12px;

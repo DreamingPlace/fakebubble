@@ -7,8 +7,8 @@
  *   l   the 920 px form column                                everything longer
  *   full  paragraphs (a textarea that is not a one-line box) and tables
  * A select is `fit`: the width of its longest option, kept inside the column. The class only sets `data-w`; the widths are CSS tokens
- * (--ad-w-xs … --ad-w-l, docs/ADMIN_LAYOUT.md). It never changes a value, a handler or a request. The 声音 tab (.vc-materials) is Part
- * 30's and is never touched. An element that already carries `data-w` keeps it (a screen can state its own class).
+ * (--ad-w-xs … --ad-w-l, docs/ADMIN_LAYOUT.md). It never changes a value, a handler or a request. The 声音 tab (.vc-materials) is
+ * never touched. An element that already carries `data-w` keeps it (a screen can state its own class).
  */
 type WidthClass = 'xs' | 's' | 'm' | 'l' | 'full' | 'fit';
 

@@ -1,4 +1,4 @@
-/* ---- Part 38a: a voice message waiting its turn: its bars breathe softly until it plays ---- */
+/* ---- a voice message waiting its turn: its bars breathe softly until it plays ---- */
 .page-shell .voice-bubble .play-button[data-queued="true"] .sound-bars {
   opacity: 0.55;
   animation: pk-queued 1400ms ease-in-out infinite;

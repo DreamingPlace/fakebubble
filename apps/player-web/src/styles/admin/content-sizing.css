@@ -1,5 +1,5 @@
 /* ======================================================================================================================
-   Part 24b-6b: admin console fixes. Every rule is scoped to the admin shell (.account-admin-page.admin-shell); nothing here
+   Admin console sizing fixes. Every rule is scoped to the admin shell (.account-admin-page.admin-shell); nothing here
    touches the player pages.
    ====================================================================================================================== */
 .account-admin-page.admin-shell {
