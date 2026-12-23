@@ -25,17 +25,20 @@
 
 ## 生产并发变量
 
-2026-12-22 由 owner 只读核对的生产值，只设在 business Worker：
+只设在 business Worker。「线上变量」是 2026-12-22 由 owner 只读核对的值；「目标值」由 owner 选定，尚未部署，`business.json.example` 使用目标值。
 
-| 变量 | 生产值 | 未设置时的代码默认值 |
-|---|---|---|
-| `MAX_TEXT_RUNNING` | 30 | 20 |
-| `MAX_AUDIO_RUNNING` | 13 | 4 |
-| `MAX_WAITING_OPERATIONS` | 89 | 104 |
+| 变量 | 线上变量 | 目标值 | 未设置时的代码默认值 |
+|---|---|---|---|
+| `MAX_TEXT_RUNNING` | 30 | 60 | 20 |
+| `MAX_AUDIO_RUNNING` | 13 | 14 | 4 |
+| `MAX_WAITING_OPERATIONS` | 89 | 400 | 104 |
+| `AUDIO_FALLBACK_WAIT_MS` | 未核对 | 15000 | 8000 |
 
-未结束的回复最多 132 条（三项之和）；达到后新消息返回 `QUEUE_FULL`。`business.json.example` 使用同样的三个值。
+**先修复限额同步，再部署目标值。** 每个供应商的并发限额另存在数据库 `web_external_budgets.capacity`。Cloudflare 上重新部署只改变量，不更新已有的限额行；变量高于限额行时，多出的回复会以 `WEB_EXTERNAL_CAPACITY_UNAVAILABLE` 失败或变慢。部署后须核对限额行与变量一致。
 
-**改仓库不会改生产。** 生产值来自私有部署配置，修改后须重新部署才生效；改动时同步更新本表和示例。部署配置若漏掉某个变量，不会报错，而是退回上表的代码默认值（`config/web-concurrency.ts`）。`MAX_AUDIO_RUNNING` 应低于 Fish 账户的并发上限；账户当前的上限未在本仓库核实。
+未结束的回复上限是前三项之和；达到后新消息返回 `QUEUE_FULL`。排队超过 60 秒的回复会失败，所以等待名额不是越大越好。`MAX_TEXT_RUNNING` 的代码上限是 64，超出则拒绝启动。`MAX_AUDIO_RUNNING` 应低于 Fish 账户的并发上限（owner 确认为 15）。
+
+改仓库不会改生产：生产值来自私有部署配置。部署配置若漏掉某个变量，不会报错，而是退回代码默认值（`config/web-concurrency.ts`）。改动时同步更新本表和示例。
 
 ## Node 测试：DSH 使用 4 路并发
 

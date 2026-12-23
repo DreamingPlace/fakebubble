@@ -51,11 +51,11 @@ test('the deployment examples keep embeddings off by default and name the AI bin
   assert.deepEqual(
     webConcurrencyFromEnv(business.vars),
     {
-      maxTextRunning: 30,
-      maxAudioRunning: 13,
-      maxWaitingOperations: 89,
-      maxGlobalReservedOperations: 132,
-      audioFallbackWaitMs: 8_000,
+      maxTextRunning: 60,
+      maxAudioRunning: 14,
+      maxWaitingOperations: 400,
+      maxGlobalReservedOperations: 474,
+      audioFallbackWaitMs: 15_000,
       textCallTimeoutMs: 35_000,
       speechCallTimeoutMs: 50_000,
     },

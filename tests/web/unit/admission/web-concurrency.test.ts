@@ -63,13 +63,13 @@ test('Worker vars are decimal strings and share the same validation', () => {
   const example = JSON.parse(readFileSync('workers/web-cloudflare/deploy/business.json.example', 'utf8')) as {
     vars: Record<string, string>;
   };
-  // The template carries the production values, not the fallback a deployment gets when it sets nothing.
+  // The template carries the values chosen for production, not the fallback a deployment gets when it sets nothing.
   assert.deepEqual(webConcurrencyFromEnv(example.vars), {
-    maxTextRunning: 30,
-    maxAudioRunning: 13,
-    maxWaitingOperations: 89,
-    maxGlobalReservedOperations: 132,
-    audioFallbackWaitMs: 8_000,
+    maxTextRunning: 60,
+    maxAudioRunning: 14,
+    maxWaitingOperations: 400,
+    maxGlobalReservedOperations: 474,
+    audioFallbackWaitMs: 15_000,
     textCallTimeoutMs: 35_000,
     speechCallTimeoutMs: 50_000,
   });
