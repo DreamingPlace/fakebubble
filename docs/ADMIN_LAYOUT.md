@@ -13,8 +13,8 @@ One layout system for every admin page. Layout and styling only; scoped to `.acc
   that opens in the flow (§15) or an open fold may hold its own one primary for what it does. A page that saves many sections at once
   has ONE save (a sticky 保存草稿), never a save per section (admin audit: `pnpm check:web:all -- admin-audit`, rule `primary`, counts the solid
   buttons by their colour, so a page that paints its own solid button is counted too).
-- Named exceptions (own geometry): the rail (`.admin-pick*`, `.ad-icon-tool`), the navigation, whole-card hit areas (`.cc-row-open`, `.cn-add-card`)
-  and the 关系 matrix cells and headings (`.cs-cell`, `.cs-head`).
+- Own-geometry exemptions: the rail (`.admin-pick*`, `.ad-icon-tool`), the navigation, whole-card hit areas (`.cc-row-open`, `.cn-add-card`),
+  the 关系 matrix cells and headings (`.cs-cell`, `.cs-head`) and swatch buttons (`[class*="swatch"]`).
 
 ## 2. Fields are as wide as what they hold
 `ui/field-width.ts` sets `data-w` from the field's real limit (`maxlength`, see the 24b-7b field table):
@@ -119,7 +119,7 @@ What used to open in a drawer or a centred dialog opens IN the page, under the c
 opacity animate with `--ad-t-open` (nothing under reduced motion), Escape and 取消 close it, and focus returns to the opener. 导出 is an inline row
 under its page's header (格式 · 表格 · range, 导出, 取消); 网络梗's 添加词条 is an add row above the table and 编辑 edits in the row; 上传导入 is an
 inline section; 加入说话档案 opens under the answer. A confirmation is inline (`ui/inline-confirm.ts`).
-Named exceptions: 24m's **leave-with-unsaved** dialog (`ui/leave-dialog.ts`: leaving the page has no place in the page to ask), and 关系与故事's
+Exemptions: 24m's **leave-with-unsaved** dialog (`ui/leave-dialog.ts`: leaving the page has no place in the page to ask), and 关系与故事's
 **版本** menu (`.cs-versions-pop`, Part 59: a small popover anchored to its button; it never covers the pair panel). Check: rule `dialogs` (none
 open on any page or open state) and section S (no admin source imports a drawer or a confirm dialog, or draws `role: 'dialog'`).
 

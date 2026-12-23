@@ -15,7 +15,7 @@ Branch `part-61`. Before / after pictures of the rail: the artifact published in
 Retired: 名字 黑称 (黑称 a covers it). The eight retired keys live in `REHEARSAL_RETIRED_SETS`; their labels stay in `REHEARSAL_SET_LABELS`, they are not in `REHEARSAL_SETS` (cannot be started, not on the rail). A stored run keeps its own script name and turns, so an old run opens with its old label (nothing reads the set key back). {别名}/{饰演}/{黑称} filling and stand-ins are unchanged; every set is ≤ REHEARSAL_ITEMS_MAX turns (largest: 9).
 
 ## Tests changed (because the list changed on purpose)
-- `web-rehearsal-35.test.ts`: the two lists of built-in labels (library read, and the second list further down) now hold the 9 v8 labels. NAMED EXCEPTION comment.
+- `web-rehearsal-35.test.ts`: the two lists of built-in labels (library read, and the second list further down) now hold the 9 v8 labels (expectation changed on purpose, commented in place).
 - `web-tone-51.test.ts`: the 情绪 set list is `['rules-51-small','rules-51-big']`; the small events are asserted inside the one set.
 - `web-own-names-51.test.ts`: name-set count 7 → 4; the 别名/饰演 fill is asserted on `rules-51-names`, the 黑称 fill and cases a/b on `rules-51-insult-ab`. Every case assertion (不知道, 有人叫你, 对不起, d's repeats and later turn) still runs.
 - `web-rules-51/56/58` and `web-speech-profile-37b`: unchanged.
