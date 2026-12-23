@@ -1606,9 +1606,33 @@
       ],
       [
         "table",
+        "web_group_events",
+        "web_group_events",
+        "a9ffafa79e3355c54c63384f1492df282a43b2f0bffd5e02780d483b6ff8e836"
+      ],
+      [
+        "table",
+        "web_group_events_schema",
+        "web_group_events_schema",
+        "9db5c22bfaae3beda5f5f8c953c7ccc1ab43b17a323e1f0512c79af48e00d20a"
+      ],
+      [
+        "table",
         "web_group_members",
         "web_group_members",
         "66a143ae926d7263d58b494cc05f50925a4b1bea1cd56ee50b582051e06b3ee5"
+      ],
+      [
+        "table",
+        "web_group_settings",
+        "web_group_settings",
+        "fb004d3a2e3c894bd053974858e4b9d5a283e755e4ba2c01eaa8d274398221f6"
+      ],
+      [
+        "table",
+        "web_group_settings_schema",
+        "web_group_settings_schema",
+        "4dc50f6ce341c1af1ea3412e603ec5e26a1980a87095dba1afebbc3de8f3cda1"
       ],
       ["table", "web_groups", "web_groups", "c43a33d4c589533ee76158a6115cfbc7bbcfad68f2bd929cfd20521d54f9a760"],
       [
@@ -3339,6 +3363,12 @@
       ],
       "web_feedback_schema": [
         { "version": 1, "sha256": "3cc5eed19c4da1d11b6704412166c64195405ed8acd7fc7e229da1dcc0a8c080" }
+      ],
+      "web_group_events_schema": [
+        { "version": 1, "sha256": "a9ffafa79e3355c54c63384f1492df282a43b2f0bffd5e02780d483b6ff8e836" }
+      ],
+      "web_group_settings_schema": [
+        { "version": 1, "sha256": "fb004d3a2e3c894bd053974858e4b9d5a283e755e4ba2c01eaa8d274398221f6" }
       ],
       "web_groups_schema": [
         { "version": 1, "sha256": "9c37b5b52fcb0d84e6f3a3a81ea606e5ebeabbaa117745c006424a8ad0da06b0" }
@@ -5057,9 +5087,33 @@
       ],
       [
         "table",
+        "web_group_events",
+        "web_group_events",
+        "a9ffafa79e3355c54c63384f1492df282a43b2f0bffd5e02780d483b6ff8e836"
+      ],
+      [
+        "table",
+        "web_group_events_schema",
+        "web_group_events_schema",
+        "9db5c22bfaae3beda5f5f8c953c7ccc1ab43b17a323e1f0512c79af48e00d20a"
+      ],
+      [
+        "table",
         "web_group_members",
         "web_group_members",
         "66a143ae926d7263d58b494cc05f50925a4b1bea1cd56ee50b582051e06b3ee5"
+      ],
+      [
+        "table",
+        "web_group_settings",
+        "web_group_settings",
+        "fb004d3a2e3c894bd053974858e4b9d5a283e755e4ba2c01eaa8d274398221f6"
+      ],
+      [
+        "table",
+        "web_group_settings_schema",
+        "web_group_settings_schema",
+        "4dc50f6ce341c1af1ea3412e603ec5e26a1980a87095dba1afebbc3de8f3cda1"
       ],
       ["table", "web_groups", "web_groups", "c43a33d4c589533ee76158a6115cfbc7bbcfad68f2bd929cfd20521d54f9a760"],
       [
@@ -6806,6 +6860,12 @@
       "web_feedback_schema": [
         { "version": 1, "sha256": "3cc5eed19c4da1d11b6704412166c64195405ed8acd7fc7e229da1dcc0a8c080" }
       ],
+      "web_group_events_schema": [
+        { "version": 1, "sha256": "a9ffafa79e3355c54c63384f1492df282a43b2f0bffd5e02780d483b6ff8e836" }
+      ],
+      "web_group_settings_schema": [
+        { "version": 1, "sha256": "fb004d3a2e3c894bd053974858e4b9d5a283e755e4ba2c01eaa8d274398221f6" }
+      ],
       "web_groups_schema": [
         { "version": 1, "sha256": "9c37b5b52fcb0d84e6f3a3a81ea606e5ebeabbaa117745c006424a8ad0da06b0" }
       ],
@@ -8477,9 +8537,33 @@
       ],
       [
         "table",
+        "web_group_events",
+        "web_group_events",
+        "a9ffafa79e3355c54c63384f1492df282a43b2f0bffd5e02780d483b6ff8e836"
+      ],
+      [
+        "table",
+        "web_group_events_schema",
+        "web_group_events_schema",
+        "9db5c22bfaae3beda5f5f8c953c7ccc1ab43b17a323e1f0512c79af48e00d20a"
+      ],
+      [
+        "table",
         "web_group_members",
         "web_group_members",
         "66a143ae926d7263d58b494cc05f50925a4b1bea1cd56ee50b582051e06b3ee5"
+      ],
+      [
+        "table",
+        "web_group_settings",
+        "web_group_settings",
+        "fb004d3a2e3c894bd053974858e4b9d5a283e755e4ba2c01eaa8d274398221f6"
+      ],
+      [
+        "table",
+        "web_group_settings_schema",
+        "web_group_settings_schema",
+        "4dc50f6ce341c1af1ea3412e603ec5e26a1980a87095dba1afebbc3de8f3cda1"
       ],
       ["table", "web_groups", "web_groups", "c43a33d4c589533ee76158a6115cfbc7bbcfad68f2bd929cfd20521d54f9a760"],
       [
@@ -10210,6 +10294,12 @@
       ],
       "web_feedback_schema": [
         { "version": 1, "sha256": "3cc5eed19c4da1d11b6704412166c64195405ed8acd7fc7e229da1dcc0a8c080" }
+      ],
+      "web_group_events_schema": [
+        { "version": 1, "sha256": "a9ffafa79e3355c54c63384f1492df282a43b2f0bffd5e02780d483b6ff8e836" }
+      ],
+      "web_group_settings_schema": [
+        { "version": 1, "sha256": "fb004d3a2e3c894bd053974858e4b9d5a283e755e4ba2c01eaa8d274398221f6" }
       ],
       "web_groups_schema": [
         { "version": 1, "sha256": "9c37b5b52fcb0d84e6f3a3a81ea606e5ebeabbaa117745c006424a8ad0da06b0" }
@@ -11928,9 +12018,33 @@
       ],
       [
         "table",
+        "web_group_events",
+        "web_group_events",
+        "a9ffafa79e3355c54c63384f1492df282a43b2f0bffd5e02780d483b6ff8e836"
+      ],
+      [
+        "table",
+        "web_group_events_schema",
+        "web_group_events_schema",
+        "9db5c22bfaae3beda5f5f8c953c7ccc1ab43b17a323e1f0512c79af48e00d20a"
+      ],
+      [
+        "table",
         "web_group_members",
         "web_group_members",
         "66a143ae926d7263d58b494cc05f50925a4b1bea1cd56ee50b582051e06b3ee5"
+      ],
+      [
+        "table",
+        "web_group_settings",
+        "web_group_settings",
+        "fb004d3a2e3c894bd053974858e4b9d5a283e755e4ba2c01eaa8d274398221f6"
+      ],
+      [
+        "table",
+        "web_group_settings_schema",
+        "web_group_settings_schema",
+        "4dc50f6ce341c1af1ea3412e603ec5e26a1980a87095dba1afebbc3de8f3cda1"
       ],
       ["table", "web_groups", "web_groups", "c43a33d4c589533ee76158a6115cfbc7bbcfad68f2bd929cfd20521d54f9a760"],
       [
@@ -13676,6 +13790,12 @@
       ],
       "web_feedback_schema": [
         { "version": 1, "sha256": "3cc5eed19c4da1d11b6704412166c64195405ed8acd7fc7e229da1dcc0a8c080" }
+      ],
+      "web_group_events_schema": [
+        { "version": 1, "sha256": "a9ffafa79e3355c54c63384f1492df282a43b2f0bffd5e02780d483b6ff8e836" }
+      ],
+      "web_group_settings_schema": [
+        { "version": 1, "sha256": "fb004d3a2e3c894bd053974858e4b9d5a283e755e4ba2c01eaa8d274398221f6" }
       ],
       "web_groups_schema": [
         { "version": 1, "sha256": "9c37b5b52fcb0d84e6f3a3a81ea606e5ebeabbaa117745c006424a8ad0da06b0" }
