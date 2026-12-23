@@ -89,6 +89,14 @@ export class WebSystemFixture extends WebCrossPathFixture {
       return Response.json({ saved: true });
     }
     if (path === '/fixture/system/budget') return Response.json(await this.budget!.summary());
+    // The one known call of a phase, as its stored bill says.
+    if (path === '/fixture/system/bill') {
+      const row = store.get<{ charged: number; receipt: string }>(
+        `SELECT charged_micros charged,receipt_json receipt FROM web_provider_attempts WHERE phase=? AND state='known'`,
+        input.phase,
+      )!;
+      return Response.json({ charged: row.charged, receipt: JSON.parse(row.receipt) });
+    }
     // How many settled calls the next start would still take to the shared budget, and how many never go there again.
     if (path === '/fixture/system/pending')
       return Response.json([
@@ -181,7 +189,7 @@ export class WebSystemFixture extends WebCrossPathFixture {
       // The fixture's replies run without the shared budget: the reservation such a call holds there is made here.
       const { id, fingerprint } = budgetAttempt(store, {
         operationId: row.operation_id,
-        phase: row.phase as 'draft' | 'review',
+        phase: row.phase as 'draft' | 'review' | 'speech',
         ordinal: row.ordinal,
       });
       if (input.reserved !== false) await this.budget!.reserve(id, budgetBucket(row.provider), fingerprint, row.held);

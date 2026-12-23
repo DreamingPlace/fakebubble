@@ -1340,7 +1340,7 @@ test('a rehearsal call the shared budget never recorded settles at 0 only, witho
     f,
     system,
     { table: 'web_rehearsal_calls', where: 'rowid=(SELECT min(rowid) FROM web_rehearsal_calls)', args: [] },
-    { provider: 'deepseek', recover: () => f.runner().recoverBills() },
+    { provider: 'deepseek', recover: () => f.runner().recoverBills(), tick: f.tick },
   );
 });
 

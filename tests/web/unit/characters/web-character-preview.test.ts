@@ -923,7 +923,7 @@ test('a preview call the shared budget never recorded settles at 0 only, without
     f,
     system,
     { table: 'web_character_preview_attempts', where: 'preview_id=?', args: [job.previewId] },
-    { provider: 'deepseek', recover: () => f.runner().recoverBills() },
+    { provider: 'deepseek', recover: () => f.runner().recoverBills(), tick: f.tick },
   );
 });
 

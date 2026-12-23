@@ -100,6 +100,7 @@ type Row = {
   model: string;
   budget_id: string;
   fingerprint: string;
+  created_at: number;
 };
 const rowOf = (f: Pick<ConsoleFixture, 'store'>, ledger: Ledger) =>
   f.store.get<Row>(`SELECT * FROM ${ledger.table} WHERE ${ledger.where}`, ...(ledger.args as never[]))!;
@@ -253,8 +254,8 @@ export async function assertSettlesLikeLive(
 }
 
 /**
- * One UNKNOWN console call that the shared budget has no entry for (its reserve never landed, so the provider was never called). Any
- * amount but 0 is refused, and so is every amount while the budget can't be read; a refusal changes nothing. At 0 the row is settled
+ * One UNKNOWN console call that the shared budget has no entry for (its reserve never landed, so the provider was never called). For
+ * 10 minutes its reserve may still arrive, and every amount is refused. After that any amount but 0 is refused, and so is every amount while the budget can't be read; a refusal changes nothing. At 0 the row is settled
  * at once with the fixed code in its receipt: the local hold goes back, the shared budget is not asked to settle, and no recovery
  * pass has anything left to do.
  */
@@ -262,7 +263,7 @@ export async function assertSettlesOnlyAtZero(
   f: Omit<ConsoleFixture, 'budget' | 'admin'> & { budget: SharedLedger; auth: Auth },
   { system, sharedSettles, outage }: ReturnType<typeof consoleSystem>,
   ledger: Ledger,
-  expected: { provider: string; recover: () => Promise<unknown> },
+  expected: { provider: string; recover: () => Promise<unknown>; tick: (ms: number) => void },
 ) {
   const before = rowOf(f, ledger);
   const held = before.held_micros;
@@ -281,6 +282,13 @@ export async function assertSettlesOnlyAtZero(
     assert.deepEqual(spending(f, expected.provider), spendingBefore);
     assert.equal(f.store.get<{ n: number }>('SELECT count(*) n FROM web_unknown_resolutions')!.n, 0);
   };
+  // Exactly 10 minutes old is not older than that.
+  expected.tick(before.created_at + 600_000 - f.clock.now());
+  for (const [n, amount] of ([0, 1, 'held'] as const).entries()) {
+    await assert.rejects(resolve(`too-recent-${n}`, amount), { code: 'UNKNOWN_CALL_TOO_RECENT' });
+    unchanged();
+  }
+  expected.tick(1);
   for (const [n, amount] of ([1, Math.floor(held / 3), held, 'held'] as const).entries()) {
     await assert.rejects(resolve(`not-sent-${n}`, amount), { code: 'UNKNOWN_CALL_NOT_SENT' });
     unchanged();

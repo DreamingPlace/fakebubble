@@ -228,7 +228,9 @@ Times are UTC. Nothing here publishes; the 草稿 and its history are the review
 | the 阶段 cell, a call of the paid-call executors | **配音 / 试听 · 语音** (欢迎词 / 结尾 生成, 单次预演 试听, 多轮预演 配音), **改写这句 · 文字** (按反馈重录), **共创整理 · 文字** (共创收件箱 整理), **题目生成 · 文字** (共创收件箱 → 题目, 生成 / 全部生成). 错误码 is the cause the call itself kept when it went unknown. The same 核对 and 已按账单核对; no running slot is involved |
 | a co-creation call (共创整理, 题目生成) | the 模型 cell shows **—**: the row carries only where, provider, stage, time, the held amount and the code; never a player, a submission or what was written |
 | 欢迎词 / 结尾 生成, 试听, 配音, 按反馈重录, 整理 and 生成, the same request again after the owner settled its call | 「这次调用已由管理员按账单核对，没有结果，也不会重发。」 (`PAID_CALL_RECONCILED`), whatever the cause the call went unknown with. The slot of a 欢迎词 / 结尾 call or a 按反馈重录 says the same on hover. It never says that nothing was charged: the settled amount is in the action's own answer |
-| 已按账单核对, any amount but 0 for a call the shared budget has no entry for | 「这次调用没有到达供应商，只能按 0 核对。」 (`UNKNOWN_CALL_NOT_SENT`): nothing was reserved there, so the provider was never called. 0 settles it. When the budget cannot be read nothing is settled (`BUDGET_UNAVAILABLE`) |
+| 已按账单核对, a console call (runner or executor) the shared budget has no entry for | up to 10 minutes after the call, whatever the amount: 「这次调用刚刚发生，请 10 分钟后再核对。」 (`UNKNOWN_CALL_TOO_RECENT`; its reserve may still arrive). After that, any amount but 0: 「这次调用没有到达供应商，只能按 0 核对。」 (`UNKNOWN_CALL_NOT_SENT`; nothing was reserved there, so the provider was never called). 0 settles it |
+| 已按账单核对, a player's call the shared budget has no entry for | settled as usual, from 0 to the held amount: the budget lost its record, and the provider may have been called |
+| 已按账单核对, when the budget cannot be read | nothing is settled (`BUDGET_UNAVAILABLE`) |
 | 按反馈重录, a slot whose text call got a server error from DeepSeek (hover on 结果未确认) | 「DeepSeek 服务出错，这次调用的结果未确认，不会重发。」 (`DEEPSEEK_UNAVAILABLE`) |
 
 ## 自然度新版 (实验)

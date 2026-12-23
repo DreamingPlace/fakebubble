@@ -73,6 +73,8 @@ export function recoverEachNow(source: PassSource, rows: Iterable<() => void>): 
 
 /** How long after a row was reserved its reserve request may still reach the shared budget. */
 const RESERVE_IN_FLIGHT_MS = 10 * 60_000;
+/** While this holds, a missing entry in the shared budget does not mean that the reserve never landed. */
+export const reserveMayLand = (reservedAt: number, now: number) => now - reservedAt <= RESERVE_IN_FLIGHT_MS;
 /**
  * Recover one known bill that the shared budget has not accepted. Without an entry there is nothing to settle: a row older than
  * RESERVE_IN_FLIGHT_MS was never reserved and never will be, so `mark` settles it locally only and the answer is
@@ -89,7 +91,7 @@ export async function settleOrMarkMissing(row: {
     await row.settle();
     return undefined;
   }
-  ensure(row.now - row.reservedAt > RESERVE_IN_FLIGHT_MS, 'WEB_SHARED_RECEIPT_MISSING');
+  ensure(!reserveMayLand(row.reservedAt, row.now), 'WEB_SHARED_RECEIPT_MISSING');
   row.mark();
   return SHARED_ENTRY_MISSING;
 }

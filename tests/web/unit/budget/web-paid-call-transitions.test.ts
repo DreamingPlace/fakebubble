@@ -1103,7 +1103,7 @@ for (const name of LEDGERS)
         { store: h.store, clock: h.clock, budget: shared, auth: h.f.owner },
         system,
         { table: n.table as Parameters<typeof assertSettlesOnlyAtZero>[2]['table'], where: '1=1', args: [] },
-        { provider: n.provider, recover: () => ledger.restart().recover() },
+        { provider: n.provider, recover: () => ledger.restart().recover(), tick: h.f.advance },
       );
       assert.deepEqual(lines, []);
       assert.equal(await attempt(() => ledger.restart().run('request-1')), 'PAID_CALL_RECONCILED');

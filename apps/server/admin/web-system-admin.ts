@@ -47,6 +47,7 @@ import {
 } from './web-unknown-calls.ts';
 import { WebProviderOffline } from '../generation/web-provider-offline.ts';
 import { ledgerRow, reconcileUnknownRow, settleSharedRow, SHARED_ENTRY_MISSING } from '../budget/web-unknown-bill.ts';
+import { reserveMayLand } from '../budget/web-recovery-pass.ts';
 import { markAttemptSettled } from '../budget/web-cost66b-schema.ts';
 import { budgetAttempt } from '../budget/web-provider-budget-contract.ts';
 import {
@@ -273,8 +274,8 @@ export class WebSystemAdmin {
   }
   /**
    * Only the owner can settle a held call, one at a time, after checking the bill: use the held amount or a lower
-   * billed amount in USD micros. Settle the shared budget at the same amount. A call the shared budget has no entry for never
-   * reached the provider: it settles at 0 only, without the shared budget.
+   * billed amount in USD micros. Settle the shared budget at the same amount. A call the shared budget has no entry for is settled
+   * without it: a player's call at the usual amounts, a call made in the console at 0 only and once its reserve can no longer land.
    */
   async unknownResolve(auth: Auth, input: unknown) {
     const actor = this.actor(auth, 'owner');
@@ -319,8 +320,9 @@ export class WebSystemAdmin {
           id: call.console!.row.budget_id as string,
           fingerprint: call.console!.row.fingerprint as string,
         };
-    // Nothing is settled before the shared budget says what it has. Without an entry the reserve never landed, and a provider is only
-    // called after its reserve: there is no bill, so 0 is the only true amount.
+    // Nothing is settled before the shared budget says what it has. A player's call whose reserve is lost is never sent and never
+    // UNKNOWN, so without an entry the budget lost its record and there may be a bill. A console call goes UNKNOWN when its reserve
+    // is lost: without an entry it never reached the provider, so 0 is the only true amount, unless the reserve is still on its way.
     let sharedEntry: typeof SHARED_ENTRY_MISSING | undefined;
     if (shared) {
       try {
@@ -328,7 +330,10 @@ export class WebSystemAdmin {
       } catch {
         throw new DomainError('BUDGET_UNAVAILABLE');
       }
-      ensure(!sharedEntry || settled === 0, 'UNKNOWN_CALL_NOT_SENT');
+      if (sharedEntry && call.console) {
+        ensure(!reserveMayLand(call.console.row.created_at, this.clock.now()), 'UNKNOWN_CALL_TOO_RECENT');
+        ensure(settled === 0, 'UNKNOWN_CALL_NOT_SENT');
+      }
     }
     const result = once(
       this.store,
