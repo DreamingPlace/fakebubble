@@ -5,6 +5,7 @@ import { WebAccountAdmin } from '../../../apps/server/admin/web-account-admin.ts
 import { installWebCharacterCatalog } from '../../../apps/server/characters/web-character-catalog.ts';
 import { installWebCharacterDeletion } from '../../../apps/server/characters/web-character-deletion-schema.ts';
 import { WebCharacterDeletion } from '../../../apps/server/characters/web-character-deletion.ts';
+import { installWebGroups } from '../../../apps/server/groups/web-groups-schema.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
 import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 
@@ -18,6 +19,7 @@ export class WebCharacterDeletionFixture extends WebRetentionFixture {
     const accounts = new WebAccountAdmin(this.store, this.clock, 'https://fixture.invalid');
     installWebCharacterCatalog(this.store);
     installWebCharacterDeletion(this.store);
+    installWebGroups(this.store);
     this.deletion = new WebCharacterDeletion(this.store, this.clock);
     let actor = this.store.get<{ memberId: string; sessionId: string }>(
       'SELECT member_id memberId,session_id sessionId FROM web_admin_session_members LIMIT 1',

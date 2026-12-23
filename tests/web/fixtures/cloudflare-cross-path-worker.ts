@@ -21,6 +21,23 @@ export class WebCrossPathFixture extends WebRetentionWorldFixture {
       Object.assign(store, { publicFreeTier: input.on === true });
       return Response.json({ on: input.on === true });
     }
+    if (path === '/fixture/cross/group-chat') {
+      Object.assign(store, { groupChat: input.value === 'off' ? undefined : input.value });
+      return Response.json({ groupChat: input.value });
+    }
+    if (path === '/fixture/cross/admin-email') {
+      // The owner's bound login address: a player account with the same address is a tester.
+      store.run("UPDATE web_admin_members SET email=?,password_hash='fixture' WHERE role='owner'", input.email);
+      return Response.json({ bound: true });
+    }
+    if (path === '/fixture/cross/group-rows') {
+      const count = (table: string) => store.get<{ n: number }>(`SELECT count(*) n FROM ${table}`)!.n;
+      return Response.json({
+        groups: count('web_groups'),
+        members: count('web_group_members'),
+        foreignKeyViolations: store.all('PRAGMA foreign_key_check').length,
+      });
+    }
     if (path === '/fixture/cross/legacy') {
       // the shape migration 126 leaves an old invited player in. Kind 'invite' no longer exists: with a
       // login the player is a guest holding the unlimited entitlement migration 125 backfilled for it (its old code row stays, as

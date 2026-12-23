@@ -41,6 +41,7 @@ const PINNED: Record<string, readonly string[]> = {
   web_character_deletion_schema: ['784fca483504e31814ecb82a1bd4d483ac10851c00f1fc3e44cf81dcec132e1c'],
   web_conversation_deletion_schema: ['92834cb42fc66d5cef284000106331c0140d3ba185f9f00daf01118b2b9d9cf5'],
   web_chat_reset_schema: ['e20f7253334031de3695bb08a7c633627a0d88b3ea70800a73a0d9a78814a217'],
+  web_groups_schema: ['9c37b5b52fcb0d84e6f3a3a81ea606e5ebeabbaa117745c006424a8ad0da06b0'],
   web_avatar_schema: ['c8ea29c3622751d2332cdaf540b3fe35074ebad68127bde37187d69ea0ea5935'],
   web_broadcast_schema: ['1508f562a67aef6bb6a0106f814529316213ec03fd31e3dfa1b8f6c3bcb3c6df'],
   web_share_schema: ['6d41de56c2710f81c22fd2e98c1dcb314a11f72a941adb444020b7de5803f374'],

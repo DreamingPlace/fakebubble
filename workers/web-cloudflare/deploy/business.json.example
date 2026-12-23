@@ -38,6 +38,7 @@
     "CHAT_REVIEW_ENABLED": "false",
     "CAST_CONTEXT_ENABLED": "false",
     "GUEST_ONE_CHARACTER_ENABLED": "false",
+    "GROUP_CHAT": "off",
     "BYOK_ENABLED": "false",
     "PLAYER_MODEL_CHOICE_ENABLED": "false",
     "PLAYER_TEXT_MODELS": "deepseek,gemini,xai",
