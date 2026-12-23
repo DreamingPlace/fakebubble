@@ -31,7 +31,9 @@ None
 # after (on this branch)
 ```
 
-- `pnpm check`: pass / fail (paste the ratchet table if it moved)
+- `pnpm check:static`: pass / fail (paste the ratchet table if it moved)
+- `pnpm test -- <files>`: which files, pass / fail
+- CI (`check`, `browser`) on the last commit: pass / fail
 - Migration: none (a PR with a migration needs the owner's OK, see CONTRIBUTING.md)
 - Pinned prompt/policy hashes unchanged: yes / no (explain)
 

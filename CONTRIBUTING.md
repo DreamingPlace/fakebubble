@@ -9,11 +9,15 @@ on which many tests fail). Switch to Node 24.19+ instead of working around it.
 ```sh
 pnpm install --frozen-lockfile
 pnpm format        # apply the Biome formatter
-pnpm check         # format:check, lint, prompts, memes, dead exports, ratchet, typecheck and all tests
+pnpm check:static  # format:check, lint, prompts, memes, dead exports, ratchet and typecheck
+pnpm test -- tests/web/unit/platform/test-sharding.test.ts   # only the named test files
+pnpm check         # check:static's stages, then all tests
 pnpm web:player:build
 pnpm check:web:local-http
 pnpm check:web:restart
 ```
+
+Before a PR is reported, run the fast gates in [AGENTS.md §8](AGENTS.md#8-before-reporting); CI runs the full suite on every PR.
 
 The test stage of `pnpm check` and `pnpm test` is serial by default (also `WEB_TEST_JOBS=1`). On the measured Mac,
 use `WEB_TEST_JOBS=4 caffeinate -i pnpm check` for a faster local check (about 20 minutes instead of 31). The same
@@ -42,7 +46,7 @@ Extend an existing browser check before adding one (the ratchet counts them); a 
 `package.json` line, and a raise in the ratchet. Status notes go in their own file under `docs/status/`, named for the topic, instead of
 being appended to `docs/STATUS.md`, so parallel PRs do not conflict on it.
 
-All of these must pass before a change is ready. Tests use offline fixtures only: no real provider calls, no emails, no
+The full suite must pass in CI before a change is ready. Tests use offline fixtures only: no real provider calls, no emails, no
 deploys.
 
 ## Branches and commits

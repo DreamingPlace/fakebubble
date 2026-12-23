@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test, { type TestContext } from 'node:test';
@@ -13,6 +13,7 @@ import {
   reconcile,
   restrictPlan,
   schedule,
+  selectFiles,
   type ShardReport,
 } from '../../../../scripts/run-web-tests.ts';
 
@@ -66,7 +67,15 @@ test('shard and argument syntax are strict', () => {
   assert.deepEqual(parseArgs([]), {});
   assert.deepEqual(parseArgs(['--shard', '3/4']), { shard: { index: 3, total: 4 } });
   assert.deepEqual(parseArgs(['--reconcile', 'dir', '--shards', '4']), { reconcile: { dir: 'dir', total: 4 } });
+  const [a, b] = ['tests/web/unit/a.test.ts', './tests/web/e2e/b.test.ts'];
+  assert.deepEqual(parseArgs([a, b]), { only: [a, b] });
+  assert.deepEqual(parseArgs(['--', a, b]), { only: [a, b] });
   for (const args of [
+    ['--'],
+    ['--shard', '1/4', a],
+    [a, '--shard', '1/4'],
+    [a, '--watch'],
+    [a, 'tests/web/unit'],
     ['--shard'],
     ['3/4'],
     ['--reconcile', 'dir'],
@@ -100,6 +109,13 @@ test('a shard keeps the full run classification and covers exactly its files', a
   );
   assert.deepEqual([...part.reasons], [[files[3], full.reasons.get(files[3]!)]]);
   assert.throws(() => restrictPlan(full, [files[1]!, 'tests/web/unit/other.test.ts']), /Unclassified|unknown/);
+});
+
+test('named files are matched to the full run, in its order and once each; an unknown name is an error', () => {
+  const files = ['tests/web/e2e/b.test.ts', 'tests/web/unit/a.test.ts', 'tests/web/unit/c.test.ts'];
+  assert.deepEqual(selectFiles('/repo', files, [files[1]!, './' + files[0]!, '/repo/' + files[1]!]), files.slice(0, 2));
+  for (const name of ['tests/web/unit/gone.test.ts', 'a.test.ts', '../tests/web/unit/a.test.ts'])
+    assert.throws(() => selectFiles('/repo', files, [files[0]!, name]), /Not a test file of the full run/);
 });
 
 function report(index: number, total: number, assigned: string[], overrides: Partial<ShardReport> = {}): ShardReport {
@@ -237,6 +253,20 @@ test('real shard runs write reports that reconcile, and the reconciliation catch
   assert.match(broken.stderr, new RegExp(`Missing from every shard: ${lost}`));
 });
 
+test('a run of named files runs only those, fails with them, and leaves no shard report', (t) => {
+  const { cwd, files, invoke } = tree(t);
+  writeFileSync(join(cwd, files[0]!), "import test from 'node:test'; test('bad', () => { throw new Error('no'); });\n");
+  const pass = invoke('--', files[1]!, files[3]!);
+  assert.equal(pass.status, 0, pass.stdout + pass.stderr);
+  assert.match(pass.stdout, /Selected 2 of 5 files/);
+  assert.match(pass.stdout, /tests 4\n/);
+  assert.notEqual(invoke(files[0]!).status, 0);
+  const unknown = invoke(files[1]!, 'tests/web/unit/gone.test.ts');
+  assert.notEqual(unknown.status, 0);
+  assert.match(unknown.stderr, /Not a test file of the full run: tests\/web\/unit\/gone\.test\.ts/);
+  assert.equal(existsSync(join(cwd, 'work/web-tests')), false);
+});
+
 test('a failing test in a shard fails that shard and still leaves its report', (t) => {
   const { cwd, files, invoke } = tree(t);
   writeFileSync(join(cwd, files[0]!), "import test from 'node:test'; test('bad', () => { throw new Error('no'); });\n");
@@ -255,6 +285,11 @@ test('the workflow runs every stage of pnpm check, the tests as shards, and reco
   const workflow = readFileSync(new URL('.github/workflows/check.yml', repo), 'utf8');
   const stages = scripts.check!.split(' && ').map((stage) => stage.replace(/^pnpm /, ''));
   assert.ok(stages.includes('test'));
+  assert.equal(
+    `${scripts['check:static']} && pnpm test`,
+    scripts.check,
+    'check:static is pnpm check without the tests',
+  );
   for (const stage of stages.filter((name) => name !== 'test'))
     assert.ok(workflow.includes(`- run: pnpm ${stage}\n`), `check.yml does not run pnpm ${stage}`);
   assert.ok(workflow.includes('- run: pnpm web:player:build\n'));
