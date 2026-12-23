@@ -348,11 +348,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
       // every Gemini draft ticket taken (full right now) or given back.
       const { full } = (await request.json()) as { full: boolean };
       this.store.run(
-        "UPDATE web_external_budgets SET reserved=? WHERE provider='gemini' AND stage='text' AND phase='draft'",
-        full ? 1 : 0,
-      );
-      this.store.run(
-        "UPDATE web_external_budgets SET capacity=1 WHERE provider='gemini' AND stage='text' AND phase='draft'",
+        `UPDATE web_external_budgets SET reserved=${full ? 'capacity' : '0'} WHERE provider='gemini' AND stage='text' AND phase='draft'`,
       );
       return Response.json({ configured: true });
     }

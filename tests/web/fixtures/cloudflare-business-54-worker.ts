@@ -180,6 +180,20 @@ export class WebBusinessObject extends Retention {
         peak: this.connections?.peak ?? 0,
         hung: this.connections?.hungCount ?? 0,
       });
+    /** Stored provider limits left by an earlier deployment: each row is created or set to the given capacity. */
+    if (new URL(request.url).pathname === '/__test/capacity') {
+      const rows = (await request.json()) as { provider: string; stage: string; phase: string; capacity: number }[];
+      for (const row of rows)
+        this.storage.sql.exec(
+          `INSERT INTO web_external_budgets(provider,stage,phase,capacity) VALUES (?,?,?,?)
+          ON CONFLICT(provider,stage,phase) DO UPDATE SET capacity=excluded.capacity`,
+          row.provider,
+          row.stage,
+          row.phase,
+          row.capacity,
+        );
+      return Response.json({ stored: rows.length });
+    }
     if (new URL(request.url).pathname === '/__test/tickets') {
       const rows = (query: string) => this.storage.sql.exec(query).toArray();
       return Response.json({
@@ -188,6 +202,9 @@ export class WebBusinessObject extends Retention {
           'SELECT provider,phase,dispatch_state state,count(*) n FROM web_external_attempts GROUP BY 1,2,3 ORDER BY 1,2,3',
         ),
         operations: rows('SELECT status,count(*) n FROM web_operations GROUP BY 1 ORDER BY 1'),
+        ends: rows(
+          'SELECT outcome,code,detail,count(*) n FROM web_reply_ends WHERE outcome IS NOT NULL GROUP BY 1,2,3 ORDER BY 1,2,3',
+        ),
       });
     }
     /**

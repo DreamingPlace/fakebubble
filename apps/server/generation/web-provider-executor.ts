@@ -156,19 +156,41 @@ export class WebProviderExecutor {
           'WEB_PROVIDER_NOT_CONFIGURED',
         );
       }
-    if (configured) {
-      const limits = webConcurrency(this.store);
-      for (const [provider, stage, phase, capacity] of [
-        ['deepseek', 'text', 'draft', limits.maxTextRunning],
-        ['deepseek', 'text', 'review', limits.maxTextRunning],
-        ['xai', 'text', 'draft', limits.maxTextRunning],
-        ['gemini', 'text', 'draft', limits.maxTextRunning],
-        ['gemini', 'text', 'review', limits.maxTextRunning],
-        ['fish', 'audio', 'speech', limits.maxAudioRunning],
-      ] as const)
-        this.ledger.alignBudget({ provider, stage, phase, capacity });
-    }
     this.coordinator = this.queue.acquireCoordinator(owner);
+    this.alignCapacity();
+  }
+
+  /**
+   * Every stored capacity row follows the configured stage limit, whichever provider it belongs to (the player-key pseudo
+   * provider included): text rows the text limit, the speech row the audio limit. A row that still has more tickets reserved than
+   * the new limit is left as it is, and the next pass tries again. Nothing here may stop a pass: replies in flight still have to
+   * be recovered and expired. The one log line names the rows that changed (codes and numbers only); it is how the stored values
+   * of a deployment are learned.
+   */
+  private alignCapacity() {
+    const limits = webConcurrency(this.store);
+    const rows: Record<string, string> = {};
+    try {
+      for (const row of this.store.all<{
+        provider: string;
+        stage: 'text' | 'audio';
+        phase: 'draft' | 'review' | 'speech';
+        stored: number;
+      }>('SELECT provider,stage,phase,capacity stored FROM web_external_budgets ORDER BY provider,stage,phase')) {
+        const { provider, stage, phase, stored } = row;
+        const capacity = stage === 'text' ? limits.maxTextRunning : limits.maxAudioRunning;
+        if (stored === capacity) continue;
+        try {
+          if (this.ledger.alignBudget({ provider, stage, phase, capacity }))
+            rows[`${provider}.${stage}.${phase}`] = `${stored}->${capacity}`;
+        } catch (error) {
+          this.error(error);
+        }
+      }
+    } catch (error) {
+      this.error(error);
+    }
+    if (Object.keys(rows).length) console.log(JSON.stringify({ event: 'web_external_capacity_aligned', rows }));
   }
 
   start() {
@@ -182,6 +204,7 @@ export class WebProviderExecutor {
     }
     this.timer = setInterval(() => {
       try {
+        this.alignCapacity();
         this.pump();
       } catch (error) {
         this.error(error);
@@ -194,13 +217,13 @@ export class WebProviderExecutor {
   managedPass(owner: string) {
     ensure(!this.timer && this.activity, 'WEB_MANAGED_EXECUTOR_REQUIRED');
     this.managed = true;
+    this.lastError = null;
     if (!this.coordinator) {
       ensure(this.tasks.size === 0, 'WEB_COORDINATOR_BUSY');
       // Recovery/expiry still run without available prices. Paid stages enforce their own gates.
       this.acquire(owner, false);
-    }
+    } else this.alignCapacity();
     try {
-      this.lastError = null;
       const limits = webConcurrency(this.store);
       for (let i = 0; i < Math.max(limits.maxTextRunning, limits.maxAudioRunning); i++) this.pump();
     } catch (error) {
