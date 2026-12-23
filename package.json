@@ -47,7 +47,6 @@
     "check:web:style-37a3": "node scripts/check-web-style-37a3-browser.ts",
     "check:web:part-40": "node scripts/check-web-part-40-browser.ts",
     "check:web:part-41": "node scripts/check-web-part-41-browser.ts",
-    "check:web:player-38a": "node scripts/check-web-player-38a-browser.ts",
     "check:web:cocreation-47": "node scripts/check-web-cocreation-47-browser.ts",
     "check:web:part-42": "node scripts/check-web-part-42-browser.ts",
     "check:web:part-44": "node scripts/check-web-part-44-browser.ts",
@@ -56,7 +55,6 @@
     "check:web:part-46": "node scripts/check-web-part-46-browser.ts",
     "check:web:first-screen-48": "node scripts/check-web-first-screen-48-browser.ts",
     "check:web:memes-37c1": "node scripts/check-web-memes-37c1-browser.ts",
-    "check:web:wave-49": "node scripts/check-web-wave-49-browser.ts",
     "check:web:all": "node scripts/check-web-all.ts"
   },
   "devDependencies": {

@@ -33,7 +33,7 @@ GitHub CI 把 Node 测试分成 4 片（`node scripts/run-web-tests.ts --shard i
 
 ## 浏览器检查：并行与单独重跑
 
-`pnpm check:web:all` 默认一次只跑一个检查，按名字顺序（`--jobs 1`）。`pnpm check:web:all --jobs N` 同时跑 N 个（最多 16）：每个位置用自己的本地端口（`WEB_CHECK_PORT`，18491–18506；不设时为 18491），上次 `work/check-web-all/results.json` 里最耗时的先开始，失败一出现就打印；`first-screen-48` 和 `verify-50` 可能打开有界面的浏览器窗口，两者不会同时运行。结果表与 `results.json` 的格式和串行时相同。
+`pnpm check:web:all` 默认一次只跑一个检查，按名字顺序（`--jobs 1`）。`pnpm check:web:all --jobs N` 同时跑 N 个（最多 16）：每个位置用自己的本地端口（`WEB_CHECK_PORT`，18491–18506；不设时为 18491），上次 `work/check-web-all/results.json` 里最耗时的先开始，失败一出现就打印；`first-screen-48` 在有 `DISPLAY` 时会打开一个有界面的浏览器窗口。结果表与 `results.json` 的格式和串行时相同。
 
 **单独重跑规则（`--rerun-alone`）。** 全部检查跑完后，每个失败的检查在没有其他检查运行时单独再跑，最多两次。只有两次都通过，才算通过并在表里标为 load-sensitive（只在负载下失败）；任何一次失败，它仍是红的。表的备注列写明哪些检查被重跑、原因和每次单独运行的退出码；`results.json` 的对应行带 `alone`（每次单独运行的退出码与秒数）和 `loadSensitive`。被标为 load-sensitive 的检查要记下来查原因，不当作没发生。
 

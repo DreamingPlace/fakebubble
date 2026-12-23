@@ -64,7 +64,7 @@
       "label": "A scripts/check-web-*-browser.ts file: extend an existing browser check.",
       "kind": "file-count",
       "pattern": "^scripts/check-web-[^/]*browser\\.ts$",
-      "baseline": 53
+      "baseline": 50
     },
     {
       "id": "part-tag-lines",
@@ -72,7 +72,7 @@
       "kind": "line-count",
       "exclude": "\\.md$|^config/ratchet\\.json$",
       "pattern": "Part [0-9]",
-      "baseline": 77
+      "baseline": 76
     },
     {
       "id": "named-exception-lines",

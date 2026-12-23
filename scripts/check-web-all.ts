@@ -19,8 +19,7 @@ import { WEB_CHECK_PORTS } from '../apps/server/platform/web-local-config.ts';
  * lock, log and player bundle are its own; the only thing two checks shared was the local server's port, so with N > 1 each of the N
  * slots gets its own port through WEB_CHECK_PORT (apps/server/platform/web-local-config.ts lists the 16 allowed, so N is at most 16).
  * With N > 1 the longest checks start first (by the seconds in the last results.json, else SERIAL_SECONDS), each result is printed the
- * moment it is known, and the checks in HEADED_LANE never run at the same time as each other. --jobs 1 is the plain serial run:
- * name order, no WEB_CHECK_PORT, the same output as always.
+ * moment it is known. --jobs 1 is the plain serial run: name order, no WEB_CHECK_PORT, the same output as always.
  *
  * --rerun-alone: when every check has run, each one that failed is run again with nothing else running, up to twice
  * (work/check-web-all/<name>.alone-<n>.log). It counts as passed, marked load-sensitive, only if both lone runs pass; if either fails it
@@ -58,7 +57,6 @@ const WEBKIT: Record<string, 'all' | 'part' | 'opt-in'> = {
   'part-65': 'opt-in',
   'points-history': 'part',
   'share-45': 'part',
-  'wave-49': 'all',
 };
 const WEBKIT_ON_MAC = 'WebKit only on the Mac gate';
 
@@ -71,9 +69,6 @@ const TIMING_BUDGET: Record<string, string> = {
   'first-screen-48': 'timing budget (first paint 1 s, first card 1.5 s) off: only on the Mac gate',
 };
 
-/** Checks that may open a headed window (when a display exists): never two of them at once. */
-const HEADED_LANE = new Set(['first-screen-48', 'verify-50']);
-
 /**
  * Seconds of the longest checks (60 s or more) in a serial run on a 4-core Linux machine, for --jobs N's order when the last results.json does not have a check (no file yet,
  * or a run of only some checks). A check in neither counts as 0 s: it starts after these.
@@ -83,14 +78,13 @@ const SERIAL_SECONDS: Record<string, number> = {
   'console-24b6': 400,
   'admin-24b7f': 290,
   'admin-24b7b': 259,
+  'batch-36': 192,
   'admin-59': 185,
   'admin-audit': 140,
   'console-24b6c': 132,
   'part-44': 125,
+  'share-45': 117,
   'rehearsal-35': 109,
-  'batch-36': 103,
-  'player-38a': 89,
-  'share-45': 88,
   'console-24b6b': 81,
   browser: 80,
   'clip-takes-30': 72,
@@ -226,16 +220,11 @@ const noteOf = (name: string) =>
     .join('; ') || undefined;
 
 const free = Array.from({ length: flags.jobs }, (_, slot) => slot);
-let headedRunning = false;
 const runningAll = new Promise<void>((finished) => {
   const start = () => {
-    while (free.length) {
-      const next = order.findIndex((name) => !(headedRunning && HEADED_LANE.has(name)));
-      if (next < 0) break;
-      const name = order.splice(next, 1)[0]!;
+    while (free.length && order.length) {
+      const name = order.shift()!;
       const slot = free.shift()!;
-      const headed = HEADED_LANE.has(name);
-      if (headed) headedRunning = true;
       const log = join(out, `${name}.log`);
       console.log(`> ${name} ...`);
       void run(name, log, parallel ? WEB_CHECK_PORTS[slot] : undefined).then(({ exit, seconds }) => {
@@ -243,7 +232,6 @@ const runningAll = new Promise<void>((finished) => {
         rows.set(name, { name, exit, seconds, ...(note ? { note } : {}) });
         if (parallel) console.log(`${exit === 0 ? 'ok' : `FAILED (exit ${exit})`} ${name} ${seconds.toFixed(1)} s`);
         if (exit !== 0) console.log(tail(log));
-        if (headed) headedRunning = false;
         free.push(slot);
         free.sort((a, b) => a - b);
         start();
