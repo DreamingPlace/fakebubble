@@ -1,5 +1,5 @@
 /* ======================================================================================================================
-   Part 31b (player): a character's picture over the initials (card face 148, arc as before, message (the chat header has no avatar, Part 38a)
+   Player: a character's picture over the initials (card face 148, arc as before, message (the chat header has no avatar)
    avatars 30 on the last bubble of a group), the four states, and the 100 ms landing fade of a returning visit. Player selectors only.
    ====================================================================================================================== */
 .page-shell .portrait {
@@ -84,7 +84,7 @@
   position: relative;
   overflow: hidden;
 }
-/* Part 38a (owner decision 2026-11-15): every character message shows its avatar, not only the last of a group; the player's stay as they are */
+/* Owner decision: every character message shows its avatar, not only the last of a group; the player's stay as they are */
 /* a returning visit lands on its card at once; the page fades in over 100 ms (no spin from position 1) */
 .page-shell[data-landing="resume"] .carousel,
 .page-shell[data-landing="resume"] .avatar-nav {

@@ -1,5 +1,5 @@
 /* ======================================================================================================================
-   Part 48: the verification sheet (one short line, the Turnstile widget when it wants a click, 重试 after a failure).
+   The verification sheet (one short line, the Turnstile widget when it wants a click, 重试 after a failure).
    Closed it is invisible but laid out, so the check keeps running in the background; every change eases (no motion under reduced
    motion: the sheet then simply appears and disappears).
    ====================================================================================================================== */

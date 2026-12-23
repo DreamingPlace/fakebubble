@@ -555,7 +555,7 @@
   justify-content: flex-end;
   white-space: nowrap;
 }
-/* Part 24b-7b: 1250 (was 1100): with eighteen characters the grid no longer fits a 1440 window at full cell size and scrolled sideways */
+/* 1250px: with eighteen characters the grid does not fit a 1440 window at full cell size and would scroll sideways */
 @container adc (max-width: 1250px) {
   .account-admin-page.admin-shell .cs-grid-card {
     --cell-min: 28px;

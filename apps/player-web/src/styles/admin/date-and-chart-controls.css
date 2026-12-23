@@ -1,4 +1,4 @@
-/* ---- Part 24b-7d: the one date field, the error line with its 复制代码 action, readable prices. Scoped to the admin shell; 声音 untouched. ---- */
+/* ---- the one date field, the error line with its 复制代码 action, readable prices. Scoped to the admin shell; 声音 untouched. ---- */
 .account-admin-page.admin-shell .admin-date {
   position: relative;
   display: inline-flex;
@@ -122,7 +122,7 @@
   background: transparent;
   border: 1px solid var(--ad-border);
 }
-/* Part 24b-7e: a legend entry of a split is a toggle (click hides or shows its series). */
+/* A legend entry of a split is a toggle (click hides or shows its series). */
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) button.ovx-chip.is-toggle {
   box-sizing: border-box;
   height: 24px;

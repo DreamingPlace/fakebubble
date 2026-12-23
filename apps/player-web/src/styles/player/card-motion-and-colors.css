@@ -1,5 +1,5 @@
 /* ==========================================================================================================================
-   Part 25c: the phone home stays put, the cards turn with real motion, and the guest's co-creation hint. Player selectors only.
+   The phone home stays put, the cards turn with real motion, and the guest's co-creation hint. Player selectors only.
    ========================================================================================================================== */
 @media (max-width: 600px) {
   /* The home never scrolls the document, in any phase (the chat already locked it with html.chat-open): no bounce, no toolbar
@@ -54,7 +54,7 @@
 :root[data-theme="dark"] .cc-sheet .cc-thanks-sub {
   color: var(--bb-sub);
 }
-/* ---- Part 24k-2: 主色 + 点缀 (design board). Static soft shapes behind the card and the chat; the main on the play button, the
+/* ---- 主色 + 点缀 (design board). Static soft shapes behind the card and the chat; the main on the play button, the
    played part of each progress and the light on the name. No layout is touched: shapes are absolute, behind everything. ---- */
 @property --pk-k {
   syntax: "<number>";
@@ -90,7 +90,7 @@
   height: var(--h);
   border-radius: 50%;
   transform: translate(-50%, -50%) rotate(var(--r));
-  /* Part 41 (Android Chrome, audit F-15): gradient only. A CSS blur on up to five large, composited shapes per card is what Android
+  /* Gradient only, for Android Chrome. A CSS blur on up to five large, composited shapes per card is what Android
      Chrome's GPU raster turned into hard colour blocks; the eased stops below give the soft edge the blur used to. */
   background: radial-gradient(closest-side, var(--pk-ease-d));
   opacity: calc(var(--o) * 0.8);
@@ -128,7 +128,7 @@
   color: var(--accent);
   clip-path: inset(0 calc((1 - var(--pk-progress, 0)) * 100%) 0 0);
 }
-/* Part 49: in the chat the played copy beats the generic playing colour (which painted BOTH layers teal): the unplayed bars step back,
+/* In the chat the played copy beats the generic playing colour (which painted BOTH layers teal): the unplayed bars step back,
    the played ones are the character's main at full strength. */
 .page-shell .sound-bars svg:not(.pk-played) {
   transition: opacity 240ms ease;
@@ -204,12 +204,12 @@
     transition: none;
   }
 }
-/* Part 40: ONE layout for every home card, the front card and the ones beside it: the avatar circle at the top (the initials in the same
+/* ONE layout for every home card, the front card and the ones beside it: the avatar circle at the top (the initials in the same
    circle when there is no picture), the nickname at its own size with its vertical centre at 61.8% of the card's height, the welcome
    voice bar directly below it. Everything is placed from the card's own box, so no state of the card (front, side, hover) moves it.
    The one thing a side does keep is the side its text hugs, so the sliver that sticks out still shows the name. */
 .page-shell .card-slot .card-face:not(.face-reserve) {
-  /* Part 41 (owner spec 2026-11-18): the avatar is 10% smaller than Part 40's 148px, centred at 38.2% from the top (61.8% from the bottom). */
+  /* Owner spec: the avatar is 133.2px (10% under 148px), centred at 38.2% from the top (61.8% from the bottom). */
   --face-avatar: 133.2px;
   --face-name-half: calc(var(--name-size, 0.3) * 47.5cqw * var(--name-lines, 1));
 }
@@ -244,7 +244,7 @@
 .page-shell .card-slot .card-face:not(.face-reserve) .face-voice {
   display: flex;
   position: absolute;
-  /* Part 41: 75% of the card; the gap under the nickname is half its font size; the play button (8px inside the bar) starts where the
+  /* 75% of the card; the gap under the nickname is half its font size; the play button (8px inside the bar) starts where the
      nickname's text starts (16px). On the right-hand side, where the name hugs the right, the bar hugs it too. */
   left: 8px;
   width: 75%;
@@ -262,13 +262,13 @@
   left: 16px;
   bottom: 14px;
 }
-/* Part 41: Android Chrome only. No blend mode over the large card layers: the sheen is a plain, lighter overlay there. */
+/* Android Chrome only. No blend mode over the large card layers: the sheen is a plain, lighter overlay there. */
 :root[data-platform="android"] .face-sheen {
   mix-blend-mode: normal;
   opacity: 0.4;
 }
 
-/* Part 46: a sideways swipe is the app's own (the cards), never the browser's "back": desktop trackpad swipes (Chrome, Edge, Safari) and
+/* A sideways swipe is the app's own (the cards), never the browser's "back": desktop trackpad swipes (Chrome, Edge, Safari) and
    Android Chrome's in-page swipe-to-go-back are told to leave horizontal overscroll alone. Vertical scrolling and pinch zoom are not touched. */
 html,
 body,

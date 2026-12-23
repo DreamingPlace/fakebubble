@@ -1,4 +1,4 @@
-/* ---- Part 45: the shared voice 小卡 page (/s/<token>) and the 分享 sheet. The page is the home card on its own; board approved by the owner. ---- */
+/* ---- the shared voice 小卡 page (/s/<token>) and the 分享 sheet. The page is the home card on its own; board approved by the owner. ---- */
 .share-page {
   --card-w: 276px;
 }

@@ -1,4 +1,4 @@
-/* 我的信息 (Part 22a): the page behind the top bar's nickname button. Plain rows - a label, a value, at most one button. It works
+/* 我的信息: the page behind the top bar's nickname button. Plain rows - a label, a value, at most one button. It works
    at 390 px: one column, 48 px touch rows, long values wrap. */
 .mi-body {
   display: grid;
@@ -97,7 +97,7 @@
   cursor: pointer;
 }
 
-/* Part 26a: the one-character rule's line above the composer: light, centered, small, fades in; the only control is the word 注册. */
+/* The one-character rule's line above the composer: light, centered, small, fades in; the only control is the word 注册. */
 .guest-note {
   flex: none;
   margin: 0;

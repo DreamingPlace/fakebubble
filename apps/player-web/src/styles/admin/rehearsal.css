@@ -1,4 +1,4 @@
-/* Part 35: 多轮预演, one wide panel. Compact controls are 32 px high, standard ones 40 px; every transition eases with --ad-motion. */
+/* 多轮预演, one wide panel. Compact controls are 32 px high, standard ones 40 px; every transition eases with --ad-motion. */
 .account-admin-page.admin-shell .rh-pick,
 .account-admin-page.admin-shell .rh-run {
   display: flex;
@@ -107,7 +107,7 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
-/* Part 37a: the models as rows and the writers (旧 / 新) as two aligned columns. */
+/* The models as rows and the writers (旧 / 新) as two aligned columns. */
 .account-admin-page.admin-shell .rh-models {
   flex-direction: column;
   align-items: flex-start;
@@ -169,7 +169,7 @@
 .account-admin-page.admin-shell .rh-pane {
   animation: rhIn calc(220ms * var(--ad-motion)) var(--ad-ease) both;
 }
-/* Part 44: a result table keeps fixed column widths and scrolls sideways inside its own box (wheel, trackpad, a visible bar). The 玩家
+/* A result table keeps fixed column widths and scrolls sideways inside its own box (wheel, trackpad, a visible bar). The 玩家
    column (the row labels in the counts tables) stays on the left; a header never truncates. */
 .account-admin-page.admin-shell .rh-scrollwrap {
   position: relative;
@@ -205,8 +205,8 @@
   border-radius: 8px;
   background: var(--ad-bg);
 }
-/* Part 62: the pinned bar is ALWAYS there, as a classic scrollbar. macOS overlay scrollbars hide until the trackpad moves, which would
-   take back what Part 44 promised; styling ::-webkit-scrollbar (Safari and Chrome) forces the classic, always-shown bar. Its height,
+/* The pinned bar is ALWAYS there, as a classic scrollbar. macOS overlay scrollbars hide until the trackpad moves, which would
+   take away the visible bar a wide result table relies on; styling ::-webkit-scrollbar (Safari and Chrome) forces the classic, always-shown bar. Its height,
    thumb and track come from the admin tokens. scrollbar-width / scrollbar-color are NOT set here: in Chromium they switch
    ::-webkit-scrollbar styling off and bring the overlay back, so they are for Firefox only (below, behind -moz-orient: Safari knows -moz-appearance, so that one is no test for Firefox). */
 .account-admin-page.admin-shell .rh-hbar {

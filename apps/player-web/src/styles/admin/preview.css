@@ -1,4 +1,4 @@
-/* 预演测试 workbench (Part 13b). Reuses the admin table, toolbar, badge and drawer; only layout lives here. */
+/* 预演测试 workbench. Reuses the admin table, toolbar, badge and drawer; only layout lives here. */
 .account-admin-page.admin-shell .pw {
   display: grid;
   gap: 14px;

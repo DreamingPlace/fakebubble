@@ -256,7 +256,7 @@
   margin-top: 16px;
 }
 
-/* ---- Part 57: 导出 ---- */
+/* ---- 导出 ---- */
 /* The dialog the page's 导出 button opens: one label column, one control column; it never holds an explanation line (hover only). */
 .account-admin-page.admin-shell .ex-body {
   display: grid;
@@ -289,7 +289,7 @@
   justify-content: flex-end;
   margin: 0 0 8px;
 }
-/* Part 24m: the leave-with-unsaved-changes dialog opens and closes with a short fade and rise. */
+/* The leave-with-unsaved-changes dialog opens and closes with a short fade and rise. */
 .admin-leave-backdrop[data-state="open"] {
   animation: admin-leave-fade 160ms ease-out both;
 }
@@ -362,7 +362,7 @@
 
 .admin-toasts {
   position: fixed;
-  /* Part 24b-7: bottom centre of the window: the save bar's middle is empty at every width, so a toast covers neither 保存草稿 nor a panel's 关闭 */
+  /* Bottom centre of the window: the save bar's middle is empty at every width, so a toast covers neither 保存草稿 nor a panel's 关闭 */
   left: 50%;
   transform: translateX(-50%);
   bottom: 16px;

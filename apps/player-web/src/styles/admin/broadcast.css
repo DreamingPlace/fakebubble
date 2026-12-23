@@ -1,5 +1,5 @@
 /* ---- a confirmation that opens in place ---- */
-/* ---- Part 42: 广播 (the console's tokens; every change of state moves: 240 ms open/close, 180 ms hover, a growing bar) ---- */
+/* ---- 广播 (the console's tokens; every change of state moves: 240 ms open/close, 180 ms hover, a growing bar) ---- */
 .account-admin-page.admin-shell .bc-compose {
   display: grid;
   gap: 18px;

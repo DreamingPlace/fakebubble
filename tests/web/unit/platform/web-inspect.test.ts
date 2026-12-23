@@ -124,17 +124,6 @@ function seedUnknowns(db: DatabaseSync) {
 test('inspect reports the deployed ledger next to the expected steps and matches only when every step is identical', () => {
   const { reader } = authority();
   const report = inspectWebAuthority(reader, expected, flags, budget);
-  // Extended for migration 123 (Part 21b named exception): schema 123, 48 steps.
-  // Named exception (Part 21g, migration 124): the ledger now has 49 steps and 124 is the newest, so step counts, positions
-  // counted from the end of the ledger and expected user_versions in this test moved by one again. No assertion was weakened.
-  // Named exception (Part 22x, migration 126): the ledger has 51 steps and 126 is the newest, so step counts and expected versions moved by one again. No assertion was weakened.
-  // (Part 22a, migration 125): the ledger had 50 steps; positions
-  // counted from the end of the ledger and expected user_versions in this test moved by one again. No assertion was weakened.
-  // Named exception (Part 22a2, migration 127): the ledger has 52 steps and 127 is the newest, so step counts, positions counted from the end of the ledger and expected versions moved by one again. No assertion was weakened.
-  // Named exception (Part 22c, migration 128): the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and expected versions moved by one again. No assertion was weakened.
-  // Named exception (Part 24a, migration 129): the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts and the expected user_version moved by one again. No assertion was weakened.
   assert.equal(report.schemaVersion, 131);
   assert.equal(report.migrations.applied.length, 56);
   assert.deepEqual(
@@ -142,14 +131,6 @@ test('inspect reports the deployed ledger next to the expected steps and matches
     webR2Migrations.map((m) => ({ version: m.version, sha256: sha(m.sql) })),
   );
   assert.deepEqual(report.migrations.expected.r2, report.migrations.applied);
-  // Named exception (Part 22x, migration 126): the ledger has 51 steps and 126 is the newest, so step counts and expected versions moved by one again. No assertion was weakened.
-  // (Part 22a, migration 125): the ledger had 50 steps; positions
-  // counted from the end of the ledger and expected user_versions in this test moved by one again. No assertion was weakened.
-  // Named exception (Part 22a2, migration 127): the ledger has 52 steps and 127 is the newest, so step counts, positions counted from the end of the ledger and expected versions moved by one again. No assertion was weakened.
-  // Named exception (Part 22c, migration 128): the ledger has 53 steps and 128 is the newest, so step counts, positions counted from the end of the ledger and expected versions moved by one again. No assertion was weakened.
-  // Named exception (Part 24a, migration 129): the ledger has 54 steps and 129 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 22d, migration 130): the ledger has 55 steps and 130 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
-  // Named exception (Part 24c, migration 131): the ledger has 56 steps and 131 is the newest, so step counts, positions counted from the end of the ledger and the expected user_version moved by one again. No assertion was weakened.
   assert.equal(report.migrations.expected.inline.length, 56);
   assert.deepEqual(
     report.migrations.expected.inline.map((m, i) => m.sha256 === report.migrations.expected.r2[i]!.sha256),
@@ -193,14 +174,7 @@ test('inspect reports the deployed ledger next to the expected steps and matches
     false,
   );
   assert.equal(
-    // Named exception (Part 22a, migration 125): the ledger now has 50 steps and 125 is the newest, so step counts, positions
-    // counted from the end of the ledger and expected user_versions in this test moved by one again. No assertion was weakened.
-    // Extended for migration 124 (Part 21g named exception): 124 is a real step now, so the extra step is 125. Part 22a: 125 is a real step now; Part 22x: 126 is a real step now, so the extra step is 127.
-    // Named exception (Part 22a2, migration 127): 127 is a real step now, so the extra step is 128. No assertion was weakened.
-    // Named exception (Part 22c, migration 128): 128 is a real step now, so the extra step is 129. No assertion was weakened.
-    // Named exception (Part 24a, migration 129): 129 is a real step now, so the extra step is 130. No assertion was weakened.
-    // Named exception (Part 22d, migration 130): 130 is a real step now, so the extra step is 131. No assertion was weakened.
-    // Named exception (Part 24c, migration 131): 131 is a real step now, so the extra step is 132. No assertion was weakened.
+    // 132 is one past the newest real step: a row the expected ledger does not have.
     hit((db) => db.exec("INSERT INTO cf_web_migrations VALUES (132,'" + 'a'.repeat(64) + "')")),
     false,
   );
@@ -334,7 +308,6 @@ test('inspect reports, per provider/model/phase, the price row in force now and 
       provider: 'deepseek',
       model: 'm',
       phase: 'draft',
-      // Part 17i (named exception to this exact-shape assertion): inForce also names the row's version and upper_micros_per_unit.
       inForce: { id: 'p-1', validUntil: 2000, version: 1, upperMicrosPerUnit: 2 },
       latestValidUntil: 3000,
     },

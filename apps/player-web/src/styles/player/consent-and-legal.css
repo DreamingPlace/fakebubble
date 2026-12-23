@@ -1,4 +1,4 @@
-/* Part 17: consent line, erase sheets, grace hint, Turnstile box and the legal pages. */
+/* Consent line, erase sheets, grace hint, Turnstile box and the legal pages. */
 .acct-legal {
   margin: 0;
   line-height: 1.7;
@@ -35,7 +35,7 @@
   font-size: 12px;
   text-align: center;
 }
-/* Part 17f: the check is centred on both axes (desktop and phone), not parked at the bottom. The wrapper covers the
+/* The check is centred on both axes (desktop and phone), not parked at the bottom. The wrapper covers the
    viewport only to centre its child and lets every tap through except on the widget itself. */
 .human-check {
   position: fixed;
@@ -104,7 +104,7 @@ body.legal-page {
     color: #9cc2ff;
   }
 }
-/* Part 31b: the free-tier offer is a short badge beside the 注册 title (it was a sentence in a box that read like a field). */
+/* The free-tier offer is a short badge beside the 注册 title (it was a sentence in a box that read like a field). */
 .acct-title-row {
   display: inline-flex;
   align-items: center;
@@ -135,7 +135,7 @@ body.legal-page {
   }
 }
 
-/* Part 19: the one-time chat-review banner (CHAT_REVIEW_ENABLED) and the 18+ tick of the signup sheet. */
+/* The one-time chat-review banner (CHAT_REVIEW_ENABLED) and the 18+ tick of the signup sheet. */
 .review-banner {
   display: none;
   flex: none;

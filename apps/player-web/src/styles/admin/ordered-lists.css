@@ -1,4 +1,4 @@
-/* ---- Part 27: the shared row controls of the ordered lists - a drag handle and one × (features/admin/ui/item-controls.ts) ---- */
+/* ---- the shared row controls of the ordered lists - a drag handle and one × (features/admin/ui/item-controls.ts) ---- */
 .account-admin-page.admin-shell .ad-handle,
 .account-admin-page.admin-shell .ad-remove {
   flex: none;
@@ -57,12 +57,12 @@
   box-shadow: 0 6px 18px rgba(31, 42, 38, 0.16);
 }
 
-/* ---- Part 24k-2: 欢迎内容 list and 色板 (the 24i list pattern: a grip, the fields, 删除) ---- */
+/* ---- 欢迎内容 list and 色板 (the ordered-list pattern: a grip, the fields, 删除) ---- */
 .account-admin-page.admin-shell .wl,
 .account-admin-page.admin-shell .pl {
   display: grid;
   gap: 10px;
-  /* Part 24b-7: a welcome line's words follow the console's one textarea rule (a four-line minimum), like every text box of the other tabs */
+  /* A welcome line's words follow the console's one textarea rule (a four-line minimum), like every text box of the other tabs */
 }
 .account-admin-page.admin-shell .wl-rows,
 .account-admin-page.admin-shell .pl-rows {
@@ -76,7 +76,6 @@
 }
 .account-admin-page.admin-shell .wl-row {
   display: grid;
-  /* Part 27 handle and × (28 px each) in Part 29's wider weight column */
   gap: 8px;
   padding: 10px;
   border: 1px solid var(--ad-border);

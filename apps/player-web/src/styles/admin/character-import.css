@@ -1,4 +1,4 @@
-/* ---- Part 24j: 导入角色资料 (inline panel, 24b-7) and the 角色代码 / checklist of 身份与展示 ---- */
+/* ---- 导入角色资料 (inline panel) and the 角色代码 / checklist of 身份与展示 ---- */
 .account-admin-page.admin-shell .pi-pick {
   display: flex;
   flex-wrap: wrap;
@@ -210,7 +210,7 @@
 .account-admin-page.admin-shell #admin-characters .wb-roster:is(:hover, :focus-within) #wb-import::before {
   content: none;
 }
-/* Part 24l: the workbench rail in three groups (当前阵容 / 未发布草稿 / 已下线), each a small heading with its count; drag to order. */
+/* The workbench rail in three groups (当前阵容 / 未发布草稿 / 已下线), each a small heading with its count; drag to order. */
 .account-admin-page.admin-shell #admin-characters .admin-pick-group {
   display: flex;
   flex-direction: column;

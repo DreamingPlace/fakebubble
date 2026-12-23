@@ -1,6 +1,6 @@
 /* ======================================================================================================================
-   Part 24b-2: 角色工作台 (list | editor | 预演), 关系与故事, 共创收件箱, and the permission tooltips.
-   Same rules as 24b-1: motion is multiplied by --ad-motion (0 under prefers-reduced-motion), data colours travel as custom
+   角色工作台 (list | editor | 预演), 关系与故事, 共创收件箱, and the permission tooltips.
+   Same rules as the rest of the console (navigation.css): motion is multiplied by --ad-motion (0 under prefers-reduced-motion), data colours travel as custom
    properties, nothing that can be shown waits behind a fold, a tab or a "more" button.
    ====================================================================================================================== */ /* ---- 角色工作台 ---- */
 .account-admin-page.admin-shell .wb-list,

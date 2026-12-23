@@ -1,4 +1,4 @@
-/* 版本历史 (Part 24f, Part 24b-6b): ONE list for the workbench and for 关系与故事 (history/history-list.ts), on the open-below table. */
+/* 版本历史: ONE list for the workbench and for 关系与故事 (history/history-list.ts), on the open-below table. */
 .account-admin-page.admin-shell .vh,
 .account-admin-page.admin-shell .dh-list,
 .account-admin-page.admin-shell .cs-history-list {
@@ -18,7 +18,7 @@
   font-size: 13px;
   line-height: 1.6;
 }
-/* Part 27: the history table sits right under the card's tab strip, which already draws a hairline: its own frame made a faint double
+/* The history table sits right under the card's tab strip, which already draws a hairline: a frame of its own makes a faint double
    line at the top. It is an open table now - the header and row hairlines, one line under the last row, no box. */
 .account-admin-page.admin-shell .vh-table {
   border-width: 0 0 1px;
@@ -92,10 +92,10 @@
   line-height: 1.7;
 }
 .permission-group[data-area="legacy"] .permission-item span.permission-dead {
-  /* 「删除角色（已失效）」 reads as one phrase, not broken inside 已失效 (Part 24f). */
+  /* 「删除角色（已失效）」 reads as one phrase, not broken inside 已失效. */
   white-space: nowrap;
 }
-/* Part 24b-7: the rail's list scrolls on its own; 新建角色 / 导入角色资料 stay pinned at its foot, never pushed out of view */
+/* The rail's list scrolls on its own; 新建角色 / 导入角色资料 stay pinned at its foot, never pushed out of view */
 .account-admin-page.admin-shell #admin-characters .wb-roster {
   overflow: hidden;
 }
@@ -109,7 +109,7 @@
 .account-admin-page.admin-shell #admin-characters .wb-roster > :is(#wb-new, #wb-import) {
   flex: none;
 }
-/* Part 24b-7: a welcome line is ONE row: grip, number, the words, the percent (with its % beside it), 删除 */
+/* A welcome line is ONE row: grip, number, the words, the percent (with its % beside it), 删除 */
 .account-admin-page.admin-shell .wl .wl-row {
   align-items: center;
 }
@@ -139,7 +139,7 @@
   grid-column: 1 / -1;
   min-width: 0;
 }
-/* ---- Part 24b-7: 导入角色资料 as an inline panel, 草稿记录, and the content of an opened cast version (admin shell only) ---- */
+/* ---- 导入角色资料 as an inline panel, 草稿记录, and the content of an opened cast version (admin shell only) ---- */
 .account-admin-page.admin-shell .pi-panel {
   box-sizing: border-box;
   margin-bottom: 16px;

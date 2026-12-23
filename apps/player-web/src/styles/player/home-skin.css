@@ -195,7 +195,7 @@
   justify-content: center;
   gap: 4px;
 }
-/* Part 44: the Latin of a nickname comes from ONE family on every phone (the first of these the device has: its own UI face, never a
+/* The Latin of a nickname comes from ONE family on every phone (the first of these the device has: its own UI face, never a
    metrics-different fallback), then the CJK faces; one weight for both, no synthesised bold, so 「三点水的vuan」 reads as one name. */
 .face-name {
   font-family:
@@ -207,12 +207,12 @@
   letter-spacing: -0.02em;
   line-height: 0.95;
   white-space: nowrap;
-  /* Part 46: no phone browser may scale this text on its own (Android's text autosizing / font boost): the fit measures the text
+  /* No phone browser may scale this text on its own (Android's text autosizing / font boost): the fit measures the text
      against its computed size, so a size the browser changes behind it would make the fit chase it. */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
-/* Part 62: a name that does not fit even at the smallest size takes a second line (set by the fit: data-wrap), whole: never an ellipsis,
+/* A name that does not fit even at the smallest size takes a second line (set by the fit: data-wrap), whole: never an ellipsis,
    never a clip. */
 .face-name[data-wrap] {
   white-space: normal;
@@ -223,7 +223,7 @@
 .face-name[data-wrap] .face-name-text {
   max-width: calc(100% + 0.12em);
 }
-/* Part 44: the text sits in an inner box that is bigger than the line it takes (padding, undone by the same negative margin), so the
+/* The text sits in an inner box that is bigger than the line it takes (padding, undone by the same negative margin), so the
    gradient that is clipped to the glyphs also paints the descenders (g, y, p, q), the overhang of the last glyph and the side
    bearings. Where the name sits and how tall its line is do not change. */
 .face-name-text {

@@ -54,7 +54,7 @@ const STEP_ONE = `CREATE TABLE web_writer_setting(id INTEGER PRIMARY KEY CHECK(i
     changed_by TEXT NOT NULL,changed_at INTEGER NOT NULL) STRICT`;
 const STEP_TWO = `CREATE TABLE web_writer_setting(id INTEGER PRIMARY KEY CHECK(id=1),writer TEXT NOT NULL CHECK(writer IN ('v7','v8','v8p')),
     changed_by TEXT NOT NULL,changed_at INTEGER NOT NULL) STRICT`;
-/** Recorded by Parts 37a and 37b (taken from main before this Part): steps one and two stay byte for byte. */
+/** The digests databases have recorded for steps one and two: both steps stay byte for byte. */
 const DIGEST_ONE = '04292d5abb2a3b907a9e48fff5e367af6e1d63c8592cbe0c1abffc41e2e255ff';
 const fresh = (t: TestContext) => {
   const store = schema128();

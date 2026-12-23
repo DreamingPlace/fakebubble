@@ -1,5 +1,5 @@
 /* ======================================================================================================================
-   Part 24b-7b: fields shaped by their content, one page layout for 角色工作台, one disclosure pattern. Every rule is scoped to the
+   Fields shaped by their content, one page layout for 角色工作台, one disclosure pattern. Every rule is scoped to the
    admin shell (.account-admin-page.admin-shell); nothing here touches the player pages.
    ====================================================================================================================== */
 .account-admin-page.admin-shell {
@@ -133,7 +133,7 @@
   visibility: hidden;
 }
 
-/* ---- 欢迎内容: the words and the 情境 note share the wide column, one under the other (Part 37a-2) ---- */
+/* ---- 欢迎内容: the words and the 情境 note share the wide column, one under the other ---- */
 .account-admin-page.admin-shell .wl-body {
   display: flex;
   flex-direction: column;
@@ -168,7 +168,7 @@
 
 /* ---- 欢迎内容: the words grow, the percent is one aligned column with its unit beside it ---- */
 .account-admin-page.admin-shell .wl-row {
-  /* Part 27's handle and × (28 px each), Part 29's weight column; the words grow, so everything aligns to the first line */
+  /* The drag handle and × (28 px each) and the weight column keep their widths; the words grow, so everything aligns to the first line */
   grid-template-columns: 28px 22px minmax(0, 1fr) 116px 28px;
   align-items: start;
 }
