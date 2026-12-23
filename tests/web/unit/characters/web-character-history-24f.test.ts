@@ -31,6 +31,7 @@ import { PrivateMediaObjects, type PrivateBucket } from '../../../../apps/server
 import { SYNTHETIC_TRIAL_FOOTER } from '../../../../apps/server/conversation/web-vertical-publisher.ts';
 import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-schema.ts';
 import { installWebClipTakes } from '../../../../apps/server/characters/web-clip-takes-schema.ts';
+import { installVoiceModelSetting } from '../../../../apps/server/generation/web-voice-model-setting.ts';
 
 function full(t: test.TestContext) {
   const store = Object.assign(new Store(':memory:'), { instanceId: 'material-unit' });
@@ -399,11 +400,109 @@ test('a version whose voice binding, clip or material is gone shows the reason a
 });
 
 /** The lighter fixture of the publication tests (metadata-only voice tables): busy fence, deleted character, drafts. */
+const bound = (f: Full) => ({
+  ...f.store.get<{ voice_version: string; model: string }>(
+    'SELECT * FROM web_provider_voice_bindings WHERE character_id=?',
+    ID,
+  )!,
+});
+/** Another 素材版本 of the live voice and words (new recordings), published as the next version. */
+async function republish(f: Full, name: string, model = 's2.1-pro') {
+  const detail = f.chars.detail(f.auth, ID),
+    profile = structuredClone(detail.published!.profile);
+  profile.template.version++;
+  const saved = f.chars.save(f.auth, ID, { expectedRevision: detail.draft?.revision ?? null, profile });
+  const { materialId } = f.chars.materialPrepare(f.auth, ID, {
+    requestId: 'material-' + name,
+    draftRevision: saved.revision,
+    profileHash: saved.contentHash,
+    model,
+  });
+  const d = { id: ID, profile, saved, materialId } as ReturnType<Full['draft']>;
+  await f.approve(d);
+  f.chars.publish(f.auth, ID, { ...(await f.publication(d)), requestId: 'publish-' + name });
+  return bound(f).voice_version;
+}
+const guarded = (f: Full) =>
+  assert.throws(
+    () => f.store.run("UPDATE web_provider_voice_bindings SET model='drama-3' WHERE character_id=?", ID),
+    /VOICE_IMMUTABLE/,
+  );
+
+test('restore binds the character’s current 语音模型, not the one stored with the 素材版本, and publishing goes on after it', async (t) => {
+  const f = full(t);
+  installVoiceModelSetting(f.store);
+  const seed = bound(f);
+  const d = f.draft(ID, 'drama-3');
+  await f.approve(d);
+  f.chars.publish(f.auth, ID, await f.publication(d));
+  const second = bound(f);
+  assert.equal(second.model, 'drama-3');
+  const history = () => table(f, 'SELECT * FROM web_character_voice_history WHERE character_id=? ORDER BY rowid', ID);
+  const recorded = history();
+
+  // 跟随站点: neither bundle brings its own model back.
+  f.chars.restore(f.auth, ID, { requestId: 'one', version: V1, liveVersion: V2 });
+  assert.deepEqual(bound(f), { ...seed, model: 's2.1-pro' });
+  f.chars.restore(f.auth, ID, { requestId: 'two', version: V2, liveVersion: V3 });
+  assert.deepEqual(bound(f), { ...second, model: 's2.1-pro' });
+  f.chars.voiceModelSave(f.auth, ID, { voiceModel: 's3-pro' });
+  f.chars.restore(f.auth, ID, { requestId: 'three', version: V1, liveVersion: V3 + 1 });
+  assert.deepEqual(bound(f), { ...seed, model: 's3-pro' });
+  assert.deepEqual(history(), recorded, 'what each 素材版本 was published with stays as recorded');
+  guarded(f);
+
+  // The binding's model now differs from its history row; the next 素材版本 still publishes, and the guard is still on.
+  const next = await republish(f, 'after', 's3-pro');
+  assert.deepEqual([bound(f).voice_version, bound(f).model], [next, 's3-pro']);
+  guarded(f);
+  installWebCharacterMaterials(f.store);
+});
+
+test('a restore that keeps the bound 素材版本 takes the current 语音模型 too', async (t) => {
+  const f = full(t);
+  installVoiceModelSetting(f.store);
+  const seed = bound(f),
+    profile = structuredClone(f.chars.detail(f.auth, ID).published!.profile);
+  profile.template.version++;
+  profile.presentation.color = '#112233';
+  const saved = f.chars.save(f.auth, ID, { expectedRevision: null, profile });
+  f.chars.publish(f.auth, ID, {
+    requestId: 'colour',
+    draftRevision: saved.revision,
+    profileHash: saved.contentHash,
+    acknowledgeReview: true,
+  });
+  f.chars.voiceModelSave(f.auth, ID, { voiceModel: 'drama-3' });
+  f.chars.restore(f.auth, ID, { requestId: 'back', version: V1, liveVersion: V2 });
+  assert.deepEqual(bound(f), { ...seed, model: 'drama-3' });
+  const next = await republish(f, 'after', 'drama-3');
+  assert.equal(bound(f).voice_version, next);
+});
+
+test('restore takes the 素材版本 that was current at or before the version; a later one is the last resort', async (t) => {
+  const f = full(t),
+    seed = bound(f).voice_version;
+  // The same voice and words three times over, so each of the three 素材版本 holds clips every version can use.
+  const second = await republish(f, 'second'),
+    third = await republish(f, 'third');
+  f.chars.restore(f.auth, ID, { requestId: 'at', version: V2, liveVersion: V3 });
+  assert.equal(bound(f).voice_version, second, 'not the one published later');
+  f.chars.restore(f.auth, ID, { requestId: 'before', version: V1, liveVersion: V3 + 1 });
+  assert.equal(bound(f).voice_version, seed, 'the never re-published first bundle comes before any later one');
+  // Only when nothing earlier is whole does a later one stand in.
+  f.store.all('DROP TRIGGER web_provider_footer_no_delete');
+  f.store.run('DELETE FROM web_provider_footer_assets WHERE character_id=? AND voice_version=?', ID, seed);
+  f.chars.restore(f.auth, ID, { requestId: 'again', version: V3, liveVersion: V3 + 2 });
+  f.chars.restore(f.auth, ID, { requestId: 'last', version: V1, liveVersion: V3 + 3 });
+  assert.ok([second, third].includes(bound(f).voice_version));
+});
+
 function light(t: test.TestContext) {
   const store = new Store(':memory:');
   t.after(() => store.close());
   store.all(`CREATE TABLE web_provider_voice_bindings(character_id TEXT PRIMARY KEY,voice_version TEXT,
-    profile_id TEXT,voice_revision INTEGER,approved INTEGER,source TEXT) STRICT`);
+    profile_id TEXT,voice_revision INTEGER,approved INTEGER,source TEXT,model TEXT) STRICT`);
   store.all(
     `CREATE TABLE web_provider_welcome_assets(character_id TEXT,voice_version TEXT,body TEXT,text_version TEXT,origin TEXT) STRICT`,
   );
@@ -425,7 +524,7 @@ function light(t: test.TestContext) {
         voice: { profileId: id, version: 1, speed: 1 },
       };
     store.run('INSERT INTO character_templates VALUES (?,1,?)', id, JSON.stringify(template));
-    store.run("INSERT INTO web_provider_voice_bindings VALUES (?,'voice-v1',?,1,1,'user_selected')", id, id);
+    store.run("INSERT INTO web_provider_voice_bindings VALUES (?,'voice-v1',?,1,1,'user_selected','s2.1-pro')", id, id);
     store.run(
       "INSERT INTO web_provider_welcome_assets VALUES (?,'voice-v1',?,?,'operator_approved')",
       id,

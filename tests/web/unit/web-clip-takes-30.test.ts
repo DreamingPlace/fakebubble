@@ -917,7 +917,7 @@ test('a 跟随站点 character whose takes were all recorded under a Drama 3 pin
   await f.publish(id, changed.saved, await bundleOf(f, id));
   assert.equal(heard(f, id).binding, 's3-pro');
   assert.equal(f.chars.restore(f.auth, id, { requestId: 'restore-site', version: 1, liveVersion: 2 }).version, 3);
-  assert.deepEqual(heard(f, id), published);
+  assert.deepEqual(heard(f, id), { ...published, binding: 's3-pro' }, 'the first clips, under the setting of now');
 });
 
 test('an approved 素材版本 made under Drama 3 is not voice-stale after the switch: it publishes and restores', async (t) => {
@@ -968,7 +968,7 @@ test('a 素材版本 mixing Drama 3 and S3 Pro takes builds, approves, publishes
   assert.deepEqual(heard(f, id), published, 'neither the switch nor the character setting changes a published clip');
   await f.publish(id, nextVersion(f, id).saved);
   assert.equal(f.chars.restore(f.auth, id, { requestId: 'restore-mixed', version: 1, liveVersion: 2 }).version, 3);
-  assert.deepEqual(heard(f, id), published);
+  assert.deepEqual(heard(f, id), { ...published, binding: 's3-pro' }, 'the first clips, under the setting of now');
 });
 
 test('another Fish voice or a changed line still makes a take and a 素材版本 stale', async (t) => {

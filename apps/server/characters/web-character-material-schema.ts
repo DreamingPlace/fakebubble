@@ -99,10 +99,11 @@ export function installWebCharacterMaterials(store: BusinessStore) {
 }
 
 /**
- * Restore only. A voice binding may normally move only to a bundle that a promotion of the LIVE version names, and a
- * material can be promoted exactly once, so an old bundle can never be re-promoted. A restore makes an old, already approved
- * bundle current again, so inside its own transaction the guard is lifted, the one row is rewritten and the guard is recreated
- * from its stored text, byte for byte. DDL is transactional: if anything fails the whole restore, guard included, is rolled back.
+ * A voice binding may normally move only to a bundle that a promotion of the LIVE version names, and a material can be promoted
+ * exactly once, so an old bundle can never be re-promoted. Two writes therefore go around the guard, each inside its own
+ * transaction: a restore makes an old, already approved bundle current again, and a publication puts back what a restore changed
+ * (below). The guard is lifted, the one row is rewritten and the guard is recreated from its stored text, byte for byte. DDL is
+ * transactional: if anything fails the whole write, guard included, is rolled back.
  */
 export function withVoiceBindingGuardLifted<T>(store: BusinessStore, work: () => T): T {
   const guard = store.get<{ sql: string }>(
@@ -120,4 +121,23 @@ export function withVoiceBindingGuardLifted<T>(store: BusinessStore, work: () =>
     'WEB_MATERIAL_SCHEMA_MISMATCH',
   );
   return result;
+}
+
+/**
+ * Publication, before it moves the binding. A restore gives the live binding the character's current model, which can differ
+ * from the one its history row records, and the guard only moves a row that history holds. This puts back that one column, and
+ * only when every other column matches, so the move itself stays guarded.
+ */
+export function rejoinVoiceHistory(store: BusinessStore, characterId: string) {
+  const recorded = store.get<{ model: string }>(
+    `SELECT h.model FROM web_provider_voice_bindings v JOIN web_character_voice_history h ON ${bindingColumns
+      .filter((c) => c !== 'model')
+      .map((c) => `h.${c} IS v.${c}`)
+      .join(' AND ')} WHERE v.character_id=? AND h.model<>v.model`,
+    characterId,
+  );
+  if (recorded)
+    withVoiceBindingGuardLifted(store, () =>
+      store.run('UPDATE web_provider_voice_bindings SET model=? WHERE character_id=?', recorded.model, characterId),
+    );
 }

@@ -26,6 +26,7 @@ import {
   loadProviderAudio,
   type ProviderAudioStore,
 } from '../audio/web-provider-media.ts';
+import { rejoinVoiceHistory } from './web-character-material-schema.ts';
 
 type Actor = { memberId: string; sessionId: string };
 type MaterialStore = BusinessStore & ProviderAudioStore;
@@ -939,6 +940,7 @@ export function promoteCharacterMaterial(
     row.evidence_json,
   ];
   store.run('INSERT INTO web_character_voice_history VALUES (?,?,?,?,?,?,?,?,?)', ...values);
+  rejoinVoiceHistory(store, row.character_id);
   store.run(
     `INSERT INTO web_provider_voice_bindings VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(character_id) DO UPDATE SET
     voice_version=excluded.voice_version,voice_revision=excluded.voice_revision,profile_id=excluded.profile_id,
