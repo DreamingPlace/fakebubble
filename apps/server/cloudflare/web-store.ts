@@ -5,6 +5,7 @@ import type { BusinessStore, SQLInputValue } from '../platform/store-contract.ts
 import type { DurableSQLStorage, SQLMigration } from './store.ts';
 import { registerWebRuntime, type WebRuntimeStore } from '../platform/web-store-contract.ts';
 import type { PrivateMediaObjects } from './media-objects.ts';
+import type { GroupChat } from '../../../config/web-public.ts';
 import { parseWebConcurrency, parseWebDailyReplyLimit, type WebConcurrency } from '../../../config/web-concurrency.ts';
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -53,6 +54,7 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
   readonly chatReview: boolean;
   readonly castContext: boolean;
   readonly guestOneCharacter: boolean;
+  readonly groupChat?: GroupChat;
   readonly playerModelChoice?: readonly PlayerModelId[];
   /** Which optional provider keys exist, set by the business object from the generation Worker; absent = not checked. */
   playerModelKeys?: Readonly<Partial<Record<'gemini' | 'xai', boolean>>>;
@@ -86,6 +88,8 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
       castContext?: boolean;
       /** GUEST_ONE_CHARACTER_ENABLED. */
       guestOneCharacter?: boolean;
+      /** GROUP_CHAT; absent = off. */
+      groupChat?: GroupChat;
       /** PLAYER_MODEL_CHOICE_ENABLED with the models PLAYER_TEXT_MODELS offers; absent = off. */
       playerModelChoice?: readonly PlayerModelId[];
     },
@@ -106,6 +110,7 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
     this.chatReview = identity.chatReview === true;
     this.castContext = identity.castContext === true;
     this.guestOneCharacter = identity.guestOneCharacter === true;
+    if (identity.groupChat) this.groupChat = identity.groupChat;
     if (identity.playerModelChoice) this.playerModelChoice = Object.freeze([...identity.playerModelChoice]);
     this.instanceId = identity.instanceId;
     this.recoveryEpoch = identity.recoveryEpoch;

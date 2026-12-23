@@ -236,6 +236,20 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
         // Chat review: the live code and the closed-banner mark (the real flow draws them when the owner reads a list).
         run('INSERT OR IGNORE INTO web_review_codes VALUES (?,?,?)', principalId, String(input.code ?? 'K7M2'), now);
         run('INSERT OR IGNORE INTO web_review_notice VALUES (?,?)', principalId, now);
+        // A group with two members.
+        run(
+          'INSERT INTO web_groups(id,principal_id,world_id,name,request_id,request_hash,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)',
+          `group-${principalId}`,
+          principalId,
+          s.world_id,
+          '周末小队',
+          'group-request',
+          'a'.repeat(64),
+          now,
+          now,
+        );
+        for (const [position, member] of ['wei-guagua', 'jojo'].entries())
+          run('INSERT INTO web_group_members VALUES (?,?,?)', `group-${principalId}`, member, position);
         // Points and billing rows of one operation (the real flow writes them when the player has points).
         run("INSERT OR IGNORE INTO web_player_model VALUES (?,'deepseek',NULL,?)", principalId, now);
         run("INSERT OR IGNORE INTO web_points_policy VALUES (?,'one_off',100,NULL,?,?)", principalId, now, now);
