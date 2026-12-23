@@ -1,4 +1,4 @@
-/* ---- Part 24b-6c: 管理员与权限 (the add bar has the grid) and 预演 (one working column) ----
+/* ---- 管理员与权限 (the add bar has the grid) and 预演 (one working column) ----
    Tokens only; every rule is scoped to the admin shell. Motion follows --ad-motion, so nothing moves under reduced motion. */
 .account-admin-page.admin-shell form.mb-add {
   grid-template-columns: minmax(200px, 1fr) auto;
@@ -253,7 +253,7 @@
 .account-admin-page.admin-shell .pw-row {
   grid-template-columns: 96px minmax(0, 1.1fr) minmax(0, 1.6fr) 76px 52px;
 }
-/* Part 24b-7: the run header is a row of two controls: the checkbox, then the open/close button (a grid of its own). */
+/* The run header is a row of two controls: the checkbox, then the open/close button (a grid of its own). */
 .account-admin-page.admin-shell .pw-run-head {
   grid-template-columns: 28px minmax(0, 1fr);
   padding: 0 16px;

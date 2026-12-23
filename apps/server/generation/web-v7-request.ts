@@ -98,7 +98,7 @@ function dto(row: MessageRow): MessageDTO {
 }
 
 /** The player's input embedded for this reply: in memory only, produced before the freeze and never stored. */
-/** Part 51: the key is absent (not an empty list) when the character has no names, so the request is what it was. */
+/** The key is absent (not an empty list) when the character has no names, so the request is what it was. */
 const ownNamesKey = (names: ReturnType<typeof writerOwnNames>) => (names.length ? { ownNames: names } : {});
 
 export interface QueryEmbedding {
@@ -189,19 +189,19 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     prior.map((row) => row.operation_id),
   );
   for (const row of prior) {
-    // Part 36: a prior turn answered every bubble of its batch (a single message answered itself), in the order they were sent.
+    // A prior turn answered every bubble of its batch (a single message answered itself), in the order they were sent.
     for (const id of [...bubbles.get(row.operation_id)!, ...(lines.get(row.operation_id) ?? [])]) {
       allowed.add(id);
       orderedIds.push(id);
     }
   }
-  // Part 36: this turn's own bubbles, in order; the last one is the input message.
+  // This turn's own bubbles, in order; the last one is the input message.
   const members = bubbles.get(operationId)!;
   for (const id of members) {
     allowed.add(id);
     orderedIds.push(id);
   }
-  // Part 42: what the character was broadcast to this player is the character's own earlier message in this conversation, in order.
+  // What the character was broadcast to this player is the character's own earlier message in this conversation, in order.
   const broadcast = broadcastContextMessages(
     store,
     {
@@ -399,7 +399,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     scope,
     shortTermTurns.map((turn) => turn.job_id),
   );
-  // Part 26a: the welcome line of the frozen revision is the character's first line when nothing was cut from the eligible history:
+  // The welcome line of the frozen revision is the character's first line when nothing was cut from the eligible history:
   // every published prior turn and the current input fit the window. Unpublished or failed inputs are not eligible history.
   const opening =
     !reset && orderedIds.length <= HISTORY_WINDOW
@@ -407,11 +407,11 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
       : undefined;
   const introduction = playerIntroduction(userStore(store), scope);
   const facts = recalls ? recallPlayerFacts(userStore(store), scope) : [];
-  // Part 37a: the owner's switch is read ONCE, here, and frozen with the request. v7 requests gain no key at all.
-  // Part 37b: 新+档案 ('v8p') is the v8 writer plus the profile flag, frozen with the request (the 多轮预演 column's request).
+  // The owner's switch is read ONCE, here, and frozen with the request. v7 requests gain no key at all.
+  // 新+档案 ('v8p') is the v8 writer plus the profile flag, frozen with the request (the 多轮预演 column's request).
   const choice = readWriter(store);
   const v8 = choice !== 'v7';
-  // Part 37c-1: 新+档案+梗. The player's last messages of THIS window (the published prior turns and the input, nothing unproven),
+  // 新+档案+梗. The player's last messages of THIS window (the published prior turns and the input, nothing unproven),
   // latest first, are read for dictionary terms and for the cast selection; both results are frozen in the request.
   const memes = choice === 'v8m';
   const profile = choice === 'v8p' || memes;
@@ -425,7 +425,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
           .reverse()
           .slice(0, Math.max(MEME_TURNS, CAST_SELECT_TURNS))
       : [];
-  // Part 37c-1b: the EFFECTIVE library (shipped + the owner's own entries, with his edits, switches and deletions), read live per reply.
+  // The EFFECTIVE library (shipped + the owner's own entries, with his edits, switches and deletions), read live per reply.
   const effective = memes ? readMemeLibrary(store) : null;
   const memeHits = effective
     ? matchMemes(playerTexts, effective.off, readMemeUse(template), undefined, effective.library)
@@ -458,7 +458,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   const todayContext = v8
     ? todayContextAt(now, template.schedule.timeZone, template.birthDate, todayTeammates(teammates))
     : undefined;
-  // Part 36: the quotes of this window's bubbles (same conversation only), as `replyTo`; a request without quotes gains no key.
+  // The quotes of this window's bubbles (same conversation only), as `replyTo`; a request without quotes gains no key.
   const quotes = turnQuotes(store, scope.worldId, scope.conversationId, ids);
   const request: TextGenerationRequest = {
     jobId: operation.id,
@@ -479,9 +479,9 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     ...(facts.length ? { playerFacts: facts } : {}),
     deliveryMode: 'voice',
     requiredMessageIds: members,
-    // Part 37c-1: the character's own meme settings never reach a prompt; the matched entries carry the level.
+    // The character's own meme settings never reach a prompt; the matched entries carry the level.
     character: withoutMemeUse(template),
-    // Part 24a: only a snapshot that froze a cast view carries `cast`. The key is absent (not null) otherwise, so the serialized
+    // Only a snapshot that froze a cast view carries `cast`. The key is absent (not null) otherwise, so the serialized
     // request and its digest are what they were before.
     ...(cast ? { cast } : {}),
     ...(reset
@@ -496,13 +496,13 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     ...(opening
       ? { opening: openingForWriter(opening, v8, selected.filter((row) => row?.author_kind === 'player').length) }
       : {}),
-    // Part 37a-2: the v8 writer's teammates (public catalog data); a v7 request gains no key.
+    // The v8 writer's teammates (public catalog data); a v7 request gains no key.
     ...(v8 ? { roster: teammates.map(({ card }) => card) } : {}),
     // Her birthday, a teammate's and the festivals of today and tomorrow by her own calendar; absent on an ordinary day.
     ...(todayContext ? { todayContext } : {}),
-    // Part 51: her own names with kind and attitude (published cast file + profile settings), whatever CAST_CONTEXT_ENABLED says.
+    // Her own names with kind and attitude (published cast file + profile settings), whatever CAST_CONTEXT_ENABLED says.
     ...(v8 ? ownNamesKey(writerOwnNames(store as never, scope.characterId, template)) : {}),
-    // Part 58: her last few purposes in this conversation, read from the stored candidates of her earlier published replies (the
+    // Her last few purposes in this conversation, read from the stored candidates of her earlier published replies (the
     // plan rides in the candidate JSON; no new column). Absent when there are none, so such a request is what it was.
     ...(v8
       ? recentAimsKey(
@@ -510,7 +510,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
           prior.map((row) => row.operation_id),
         )
       : {}),
-    // Part 36: a bubble that quotes carries it as `replyTo` (same conversation only); every other message is as it was.
+    // A bubble that quotes carries it as `replyTo` (same conversation only); every other message is as it was.
     messages: selected.map((row) => {
       const quote = quotes.get(row!.id);
       return quote ? { ...dto(row!), replyTo: quote } : dto(row!);
@@ -644,7 +644,7 @@ export function readWebV7Request(
   ensure(row && digest(row.request_json) === row.request_digest, 'WEB_V7_REQUEST_INVALID');
   const request = JSON.parse(row.request_json) as TextGenerationRequest;
   ensure(framePinsMatch(row, request), 'WEB_V7_REQUEST_INVALID');
-  // Part 24a: a frozen cast view is read with the cast prompt files it was frozen with.
+  // A frozen cast view is read with the cast prompt files it was frozen with.
   ensure(request.cast === undefined || request.cast.promptHash === castPromptHash(), 'WEB_V7_REQUEST_INVALID');
   ensure(
     request.jobId === operationId &&
@@ -693,7 +693,7 @@ export function checkWebV7SceneAtDispatch(store: WebStore, operationId: string, 
     JSON.parse(stored.candidate_json) as DialogueCandidate,
     request.sceneContext,
     request.messages,
-    // A v8 request has no relationship preset; every live chat is `new` since Part 35, so the speech style is what it was.
+    // A v8 request has no relationship preset. It takes `new`, the only value the server writes for a live chat.
     request.relationship ?? NEW_PLAYER_RELATIONSHIP,
     now,
     snapshot.input_seq,

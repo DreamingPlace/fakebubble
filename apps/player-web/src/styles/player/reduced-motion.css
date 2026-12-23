@@ -1,3 +1,4 @@
+/* Imported last in main.css, as the skin's reduced-motion test requires: this cancels the skin's bb- animations. */
 @media (prefers-reduced-motion: reduce) {
   .card-slot.is-active:not(.is-chat) .face-sheen,
   .page-shell .card-slot.is-active:not(.is-chat),

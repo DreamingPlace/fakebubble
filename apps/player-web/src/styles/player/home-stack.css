@@ -72,7 +72,7 @@
 .card-slot.is-active .face-reserve .face-empty-text {
   display: block;
 }
-/* Part 27: a peeking empty card shows only a ~50px sliver beside the front card, and the card's own centre is off-screen. Its words
+/* A peeking empty card shows only a ~50px sliver beside the front card, and the card's own centre is off-screen. Its words
    stand upright in one column inside that sliver (its start worked out from the card's own --card-w / --orbit-x / --orbit-scale),
    so 「新朋友还未到来」 is whole; the front card keeps the horizontal line. */
 .card-slot:not(.is-active) .face-reserve .face-empty-text {

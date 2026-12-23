@@ -42,7 +42,7 @@
   border-color: var(--ad-tint-line);
   color: var(--ad-tint-ink);
 }
-/* Part 66b: 完整性检查 / 重试清除 (owner only), under the cleanup counts. */
+/* 完整性检查 / 重试清除 (owner only), under the cleanup counts. */
 .account-admin-page.admin-shell .sys-cleanup-actions {
   display: flex;
   flex-wrap: wrap;

@@ -1,4 +1,4 @@
-/* ---- Part 39: relation notes in the co-creation inbox, and 玩家眼中的关系 (#57 tokens and components; nothing restyled) ---- */
+/* ---- relation notes in the co-creation inbox, and 玩家眼中的关系 (#57 tokens and components; nothing restyled) ---- */
 .account-admin-page.admin-shell #admin-cocreation .cr-host {
   min-width: 0;
 }
@@ -195,7 +195,7 @@
 .account-admin-page.admin-shell #admin-cocreation .cr-view[hidden] {
   display: none;
 }
-/* ---- Part 39b: 题目, the wording pool in 共创收件箱 ---- */
+/* ---- 题目, the wording pool in 共创收件箱 ---- */
 .account-admin-page.admin-shell #admin-cocreation .cw-view[hidden] {
   display: none;
 }
@@ -211,7 +211,7 @@
   gap: 12px;
   flex-wrap: wrap;
 }
-/* Part 44: 全选 and the bulk 上线 / 下线 */
+/* 全选 and the bulk 上线 / 下线 */
 .account-admin-page.admin-shell #admin-cocreation .cw-bulkbar {
   display: flex;
   align-items: center;
@@ -423,7 +423,7 @@
   display: none;
 }
 
-/* ---- Part 55: 采纳 (one, all of a card, or every ticked card) and the cards that leave 新 ---- */
+/* ---- 采纳 (one, all of a card, or every ticked card) and the cards that leave 新 ---- */
 .account-admin-page.admin-shell #admin-cocreation button:is(.cc-adopt-now, .cc-adopt-all, .cc-adopt-selected) {
   border-color: var(--ad-primary);
   background: var(--ad-primary);

@@ -12,7 +12,7 @@
   }
 }
 .account-admin-page.admin-shell {
-  /* Part 24b-3 (design/burbur-v2 Palette): one calm set of colours for the whole console. Text on a card is #2B2833 (13.6:1) or
+  /* design/burbur-v2 Palette: one calm set of colours for the whole console. Text on a card is #2B2833 (13.6:1) or
      the secondary #6E6875 (5.1:1); no fill is pure black. */
   --ad-bg: #f6f4f1;
   --ad-surface: #fff;

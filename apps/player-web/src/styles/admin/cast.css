@@ -116,7 +116,7 @@
   color: var(--ad-tint-ink);
   font-weight: 700;
 }
-/* ---- 整页版本 (Part 24b-6b: the shared version list under one header row) ---- */
+/* ---- 整页版本 (the shared version list under one header row) ---- */
 .account-admin-page.admin-shell .cs-versions {
   display: flex;
   flex-direction: column;
@@ -615,7 +615,7 @@
   font-size: 14px;
   font-weight: 400;
 }
-/* ---- Part 24i: the ordered item lists (别名 of a character, 称呼 of a direction) ---- */
+/* ---- the ordered item lists (别名 of a character, 称呼 of a direction) ---- */
 .account-admin-page.admin-shell .cs-items {
   display: flex;
   flex-direction: column;

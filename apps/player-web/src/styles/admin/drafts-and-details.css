@@ -97,8 +97,6 @@
   color: #6f1d10;
 }
 
-/* ==== Part 24b-6, round 3 ==== */
-
 /* the hold button: the label is danger red on the white part and white on the filled part (a second label under a clip) */
 .account-admin-page.admin-shell button.dz-go.is-hold {
   background: #fff;
@@ -268,8 +266,6 @@
 .account-admin-page.admin-shell #admin-cocreation a.cc-go {
   white-space: nowrap;
 }
-
-/* ==== Part 24b-6, round 4 ==== */
 
 /* 主色: the palette swatches (a used one wears the other character's initial on hover) and the amber "和 X 同色" mark */
 .account-admin-page.admin-shell .colour-field {

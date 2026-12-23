@@ -1,4 +1,4 @@
-/* ---- Part 37b: 说话档案 (the adopt box, the 角色工作台 section, the ⭐ buttons). Built on the #57 pieces (drawer, segmented, status
+/* ---- 说话档案 (the adopt box, the 角色工作台 section, the ⭐ buttons). Built on the #57 pieces (drawer, segmented, status
    badge, hover tip) and the console tokens, so the console restyle applies to it. Motion goes through --ad-motion (0 with reduced motion). */
 .account-admin-page.admin-shell .sp-adopt,
 .account-admin-page.admin-shell .sp-panel {
