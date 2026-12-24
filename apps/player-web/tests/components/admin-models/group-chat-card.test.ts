@@ -88,15 +88,20 @@ function mount(
     disposed: () => false,
   });
   const card = () => node.querySelector('.models-group') as FakeElement;
-  const field = (label: string) => card().querySelector(`[aria-label="${label}"]`) as FakeElement;
+  // By attribute, not by selector: the fake DOM reads a space in `[aria-label="1 人权重"]` as a descendant.
+  const field = (label: string) =>
+    card()
+      .querySelectorAll('input')
+      .find((input) => input.getAttribute('aria-label') === label)!;
   const saveButton = () => card().querySelector('#models-group-save') as FakeElement;
   const problem = () => card().querySelector('.models-problem') as FakeElement;
+  const note = () => card().querySelector('.models-group-note') as FakeElement;
   const settle = () => new Promise((r) => setTimeout(r, 0));
   const open = async () => {
     await view.load();
     await settle();
   };
-  return { view, saves, confirms, toasts, card, field, saveButton, problem, settle, open, reads: () => reads };
+  return { view, saves, confirms, toasts, card, field, saveButton, problem, note, settle, open, reads: () => reads };
 }
 
 test('群聊: the three settings in force, one weight per count, 保存 off until something changes', async (t) => {
@@ -110,10 +115,10 @@ test('群聊: the three settings in force, one weight per count, 保存 off unti
     [1, 2, 3].map((count) => f.field(`${count} 人权重`).value),
     ['45', '40', '15'],
   );
-  assert.equal(f.card().querySelector('[aria-label="4 人权重"]'), null);
+  assert.equal(f.field('4 人权重'), undefined);
   assert.match(f.card().textContent, /合计 100%/);
   assert.equal(f.saveButton().disabled, true);
-  assert.doesNotMatch(f.card().textContent, /只读/);
+  assert.equal(f.note().hidden, true, 'no read-only reason for the owner');
 });
 
 test('群聊: a value out of range or weights that do not sum to 100 say why and keep 保存 off', async (t) => {
@@ -145,7 +150,7 @@ test('群聊: lowering and raising the maximum keeps what was typed for the othe
   f.field('4 人权重').type_('5');
   f.field('3 人权重').type_('10');
   f.field('最多发言人数').type_('2');
-  assert.equal(f.card().querySelector('[aria-label="3 人权重"]'), null);
+  assert.equal(f.field('3 人权重'), undefined);
   assert.match(f.card().textContent, /合计 85%/);
   f.field('最多发言人数').type_('4');
   assert.deepEqual(
@@ -203,7 +208,8 @@ test('群聊: an administrator who is not the owner reads the settings and canno
   await f.open();
   assert.equal(f.card().hidden, false);
   assert.match(f.card().textContent, /当前：×2 · 最多 3 人/);
-  assert.match(f.card().textContent, /只读：仅主管理员可修改群聊设置/);
+  assert.equal(f.note().hidden, false);
+  assert.match(f.note().textContent, /只读：仅主管理员可修改群聊设置/);
   for (const label of ['价格倍数', '最多发言人数', '1 人权重']) assert.equal(f.field(label).disabled, true, label);
   assert.equal(f.saveButton().hidden, true);
   f.saveButton().click();
