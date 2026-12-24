@@ -1,16 +1,13 @@
 import { WebCharacterDeletionFixture } from './cloudflare-character-deletion-worker.ts';
 import { playerBilling } from '../../../apps/server/admission/web-billing.ts';
 import { accountLedgerColumns } from '../../../apps/server/characters/web-character-deletion-audit.ts';
-import { DomainError } from '../../../packages/domain/errors.ts';
+import { routes } from './worker-fixture.ts';
 
 const ledgers = Object.keys(accountLedgerColumns);
 /** test operators: seed the account-level ledgers, read them back, hold a retention gate, change a schema. */
 export class WebCharacterDeletion24gFixture extends WebCharacterDeletionFixture {
   async fetch(request: Request) {
-    const path = new URL(request.url).pathname;
-    if (!path.startsWith('/ledger/')) return super.fetch(request);
-    try {
-      const body = request.method === 'POST' ? ((await request.json()) as Record<string, any>) : {};
+    return routes(request, '/ledger/', super.fetch.bind(this), ['detail', 'retryAfterMs'], async (path, body) => {
       const now = this.clock.now();
       let value: unknown;
       if (path === '/ledger/seed') {
@@ -97,17 +94,8 @@ export class WebCharacterDeletion24gFixture extends WebCharacterDeletionFixture 
           Object.assign(flags, { publicFreeTier: saved.free, playerModelChoice: saved.models });
         }
       } else return new Response(null, { status: 404 });
-      return Response.json(value);
-    } catch (error) {
-      return Response.json(
-        {
-          error: error instanceof DomainError ? error.code : String(error),
-          detail: (error as { detail?: unknown }).detail,
-          retryAfterMs: (error as { retryAfterMs?: unknown }).retryAfterMs,
-        },
-        { status: 409 },
-      );
-    }
+      return value;
+    });
   }
 }
 export { default } from './cloudflare-business-worker.ts';

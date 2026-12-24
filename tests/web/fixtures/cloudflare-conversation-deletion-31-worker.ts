@@ -7,8 +7,8 @@ import {
   installWebConversationDeletion,
 } from '../../../apps/server/characters/web-conversation-deletion.ts';
 import { guardedTables } from '../../../apps/server/characters/web-character-deletion-schema.ts';
-import { DomainError } from '../../../packages/domain/errors.ts';
 import { WebCharacterDeletionFixture } from './cloudflare-character-deletion-worker.ts';
+import { routes } from './worker-fixture.ts';
 
 /** the owner's deletion of ONE live conversation, on the real Cloudflare store with R2. Never reachable through a deployable entry. */
 export class WebConversationDeletion31Fixture extends WebCharacterDeletionFixture {
@@ -18,10 +18,7 @@ export class WebConversationDeletion31Fixture extends WebCharacterDeletionFixtur
     installWebConversationDeletion(this.store);
   }
   async fetch(request: Request) {
-    const path = new URL(request.url).pathname;
-    if (!path.startsWith('/conv/')) return super.fetch(request);
-    try {
-      const body = request.method === 'POST' ? ((await request.json()) as Record<string, any>) : {};
+    return routes(request, '/conv/', super.fetch.bind(this), [], async (path, body) => {
       let value: unknown;
       if (path === '/conv/delete') {
         const principal = this.store.get<{ world_id: string }>(
@@ -59,10 +56,8 @@ export class WebConversationDeletion31Fixture extends WebCharacterDeletionFixtur
           ),
         };
       else return new Response(null, { status: 404 });
-      return Response.json(value);
-    } catch (error) {
-      return Response.json({ error: error instanceof DomainError ? error.code : String(error) }, { status: 409 });
-    }
+      return value;
+    });
   }
 }
 export { default } from './cloudflare-business-worker.ts';

@@ -7,7 +7,7 @@ import {
   setWebCharacterAvailability,
 } from '../../../apps/server/characters/web-character-availability.ts';
 import { characterProfileHash, publishedWebCharacters } from '../../../apps/server/characters/web-character-catalog.ts';
-import { DomainError } from '../../../packages/domain/errors.ts';
+import { routes } from './worker-fixture.ts';
 
 /** test operators: 下线 / 重新上线 as the owner, what survives, the guest lock, an in-flight operation. Never deployable. */
 export class WebOffline24lFixture extends WebCharacterDeletion24gFixture {
@@ -20,10 +20,7 @@ export class WebOffline24lFixture extends WebCharacterDeletion24gFixture {
     )!;
   }
   async fetch(request: Request) {
-    const path = new URL(request.url).pathname;
-    if (!path.startsWith('/offline/')) return super.fetch(request);
-    try {
-      const body = request.method === 'POST' ? ((await request.json()) as Record<string, any>) : {};
+    return routes(request, '/offline/', super.fetch.bind(this), ['detail'], async (path, body) => {
       let value: unknown;
       if (path === '/offline/set')
         value = setWebCharacterAvailability(
@@ -98,16 +95,8 @@ export class WebOffline24lFixture extends WebCharacterDeletion24gFixture {
         this.store.run('DELETE FROM web_character_catalog WHERE character_id=?', body.characterId);
         value = { forced: true };
       } else return new Response(null, { status: 404 });
-      return Response.json(value);
-    } catch (error) {
-      return Response.json(
-        {
-          error: error instanceof DomainError ? error.code : String(error),
-          detail: (error as { detail?: unknown }).detail,
-        },
-        { status: 409 },
-      );
-    }
+      return value;
+    });
   }
 }
 export { default } from './cloudflare-business-worker.ts';

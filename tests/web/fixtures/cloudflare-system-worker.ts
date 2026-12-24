@@ -13,6 +13,7 @@ import type { AlarmStorage } from '../../../apps/server/cloudflare/queue-alarm.t
 import type { PrivateBucket } from '../../../apps/server/cloudflare/media-objects.ts';
 import { WebCloudRetention, inMemoryRetention } from '../../../apps/server/cloudflare/web-retention.ts';
 import { WebCrossPathFixture } from './cloudflare-cross-path-worker.ts';
+import { markAttemptUnknown, holdAgain } from './worker-fixture.ts';
 
 type Namespace = {
   idFromName(name: string): { toString(): string };
@@ -139,9 +140,10 @@ export class WebSystemFixture extends WebCrossPathFixture {
       );
     if (path === '/fixture/system/unknown') {
       // An UNKNOWN provider attempt row as the ledger leaves one: counted by the page, never retried, never released.
-      store.run(
-        `UPDATE web_provider_attempts SET state='unknown',sent_at=?,settled_at=NULL,outcome=NULL,usage_units=NULL,charged_micros=NULL
-        WHERE rowid=(SELECT rowid FROM web_provider_attempts LIMIT 1)`,
+      markAttemptUnknown(
+        store.run.bind(store),
+        'rowid=(SELECT rowid FROM web_provider_attempts LIMIT 1)',
+        [],
         this.clock.now() - 3 * 3_600_000,
       );
       return Response.json({
@@ -163,13 +165,11 @@ export class WebSystemFixture extends WebCrossPathFixture {
         WHERE phase=? AND state='known' LIMIT 1`,
         input.phase ?? 'draft',
       )!;
-      store.run(
-        `UPDATE web_provider_attempts SET state='unknown',sent_at=?,settled_at=NULL,outcome=NULL,usage_units=NULL,charged_micros=NULL
-        WHERE operation_id=? AND phase=? AND ordinal=?`,
+      markAttemptUnknown(
+        store.run.bind(store),
+        'operation_id=? AND phase=? AND ordinal=?',
+        [row.operation_id, row.phase, row.ordinal],
         this.clock.now() - 2 * 3_600_000,
-        row.operation_id,
-        row.phase,
-        row.ordinal,
       );
       // Its dispatch-ledger twin, as a call that went UNKNOWN after this part leaves it (the running-slot ticket already freed).
       store.run(
@@ -180,12 +180,7 @@ export class WebSystemFixture extends WebCrossPathFixture {
         row.phase,
         row.ordinal,
       );
-      store.run(
-        'UPDATE web_provider_spending SET held_micros=held_micros+?,spent_micros=spent_micros-? WHERE provider=?',
-        row.held,
-        row.charged,
-        row.provider,
-      );
+      holdAgain(store.run.bind(store), row);
       // The fixture's replies run without the shared budget: the reservation such a call holds there is made here.
       const { id, fingerprint } = budgetAttempt(store, {
         operationId: row.operation_id,
