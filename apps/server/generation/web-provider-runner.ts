@@ -935,7 +935,10 @@ export class WebProviderRunner {
     for (const key of settled) await this.budget?.settleAttempt(this.store, key);
     return settled.length;
   }
-  /** Settles in the shared budget, at the zero charge already recorded, voice attempts released by a decision to publish as text. */
+  /**
+   * Settles in the shared budget, at the zero charge already recorded, attempts that were released: voice attempts by a decision to
+   * publish as text, and calls an ended reply never sent.
+   */
   async settleReleased(keys: { operationId: string; phase: string; ordinal: number }[]) {
     await this.whenReady();
     for (const key of keys) await this.budget?.settleAttempt(this.store, key);

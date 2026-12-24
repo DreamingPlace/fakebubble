@@ -17,6 +17,7 @@ import type { QueryVector } from './web-embed-runner.ts';
 import { logWebReply } from './web-reply-telemetry.ts';
 import { healEndedSentCalls, healLegacyUnknownTickets } from '../budget/web-external-tickets.ts';
 import { noteReplyStep, stageOfStageError } from '../budget/web-reply-ends.ts';
+import { healEndedUnsentCalls, releasedUnsentCalls } from '../budget/web-unsent-calls.ts';
 
 /** Separate schema113 scheduler. No synthetic output, default budget or footer is installed. */
 export class WebProviderExecutor {
@@ -313,8 +314,15 @@ export class WebProviderExecutor {
           if (this.reported.size >= 5000) this.reported.clear();
           this.reported.add(id);
         }
+        if (status !== 'unknown') this.returnUnsent(id);
       }
     }
+  }
+
+  /** The reply has ended: the shared reservations of the calls it never sent are settled at zero. A failure is repaired by a later start. */
+  private returnUnsent(operationId: string) {
+    for (const key of releasedUnsentCalls(this.store, operationId))
+      this.track(this.runner.settleReleased([key]), () => {});
   }
 
   private schedule(claim: WebStageClaim) {
@@ -516,6 +524,8 @@ export class WebProviderExecutor {
       healLegacyUnknownTickets(this.store);
       // A provider call a restart left `sent` after its reply ended becomes UNKNOWN, visible in 未确认的调用.
       healEndedSentCalls(this.store, this.clock.now());
+      // A call that was never sent does not keep its money held once its reply has ended.
+      healEndedUnsentCalls(this.store, this.clock.now());
     } catch (error) {
       this.error(error);
     }

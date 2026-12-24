@@ -7,6 +7,7 @@ import { GROUPS_PER_PLAYER, GROUP_NAME_MAX, type GroupView } from '../../../../.
 import { ProviderApiError, type ProviderApi } from '../../services/provider-api.ts';
 import { h } from '../cocreation/h.ts';
 import { playerPrefs } from '../prefs/player-prefs.ts';
+import type { ChatSession } from '../chat/thread.ts';
 import { askConfirm, askText } from '../prototype/ask-dialog.ts';
 import { deckGestures } from '../prototype/deck-gestures.ts';
 import { stackCardWidth, widthChanged } from '../prototype/mobile-layout.ts';
@@ -15,22 +16,26 @@ import type { Person } from '../prototype/provider-catalog-view.ts';
 import { groupCopy, groupErrors } from './copy.ts';
 import { facesOf, membersOf, type Member } from './faces.ts';
 import { groupCard, newGroupCard, type DeckCard } from './group-card.ts';
-import { closeGroupPages } from './group-page.ts';
+import { createGroupChat, type GroupChat, type GroupChatApi } from './group-chat.ts';
+import { closeGroupPages, openGroupPage } from './group-page.ts';
 import { openMembers } from './members.ts';
 import { openPicker } from './picker.ts';
 import { sideSwitch } from './side-switch.ts';
 
 export interface GroupsLive {
-  api: Pick<
-    ProviderApi,
-    'groups' | 'createGroup' | 'renameGroup' | 'addGroupMember' | 'removeGroupMember' | 'deleteGroup'
-  >;
+  api: GroupChatApi &
+    Pick<
+      ProviderApi,
+      'groups' | 'createGroup' | 'renameGroup' | 'addGroupMember' | 'removeGroupMember' | 'deleteGroup'
+    >;
   /** False for a guest. */
   registered: boolean;
   /** Opens the login sheet. */
   login(): void;
   /** Says what went wrong when the group screens have no words of their own for it. */
   fail(error: unknown): void;
+  /** The bubbles, the menu and the voice queue a group's chat shares with the private one. */
+  chat: ChatSession;
 }
 
 const codeOf = (error: unknown) => (error instanceof ProviderApiError ? error.code : '');
@@ -78,8 +83,8 @@ export async function mountGroupSide(options: {
   const day = h('div', { class: 'aura-set aura-day' });
   const night = h('div', { class: 'aura-set aura-night' });
   backdrop.append(day, night);
-  /** What happened in each group since this page was loaded; the lasting ones are the `events` of the group's message history. */
-  const events = new Map<string, string[]>();
+  /** The chats that have been opened. A card is kept when its page is closed: reopening shows it with what came since. */
+  const chats = new Map<string, GroupChat>();
   const membersIn = (group: GroupView): Member[] => membersOf(group.members, known, prefs);
 
   // ---- the deck
@@ -186,6 +191,15 @@ export async function mountGroupSide(options: {
       for (const { characterId, name, mark } of members) if (name) names[characterId] = { name, mark };
     }
     prefs.setMembers(names);
+    for (const [key, chat] of chats) {
+      if (groups.some((group) => group.groupId === key)) chat.update();
+      else {
+        // Deleted elsewhere: its chat closes with it.
+        chats.delete(key);
+        chat.destroy();
+        if (chat.card.isConnected) closeGroupPages();
+      }
+    }
     const at = keep === undefined ? -1 : ring.findIndex((made) => made.groupId === keep);
     active = at >= 0 ? at : Math.min(active, ring.length - 1);
     layout();
@@ -229,6 +243,7 @@ export async function mountGroupSide(options: {
   const create = () => {
     // One id for one set of picks: a second try after an uncertain answer cannot make a second group.
     let request = { id: '', picks: '' };
+    let made = '';
     openPicker({
       mount: page,
       behind: side,
@@ -241,8 +256,10 @@ export async function mountGroupSide(options: {
           const group = await api.createGroup({ requestId: request.id, characterIds });
           put(group);
           render(group.groupId);
+          made = group.groupId;
         });
       },
+      done: () => openChat(made),
     });
   };
   const rename = async (group: GroupView) => {
@@ -263,12 +280,12 @@ export async function mountGroupSide(options: {
     await change(async () => {
       await api.deleteGroup(group.groupId);
       groups = groups.filter((entry) => entry.groupId !== group.groupId);
-      events.delete(group.groupId);
       render();
       returnTo().focus({ preventScroll: true });
     });
   };
-  const showMembers = (groupId: string) => {
+  /** 成员, over the deck or over the group's chat (`over`). */
+  const showMembers = (groupId: string, over?: { behind: HTMLElement; returnTo: () => HTMLElement }) => {
     const group = () => groups.find((entry) => entry.groupId === groupId);
     const members = () => {
       const now = group();
@@ -276,56 +293,119 @@ export async function mountGroupSide(options: {
     };
     const sheet = openMembers({
       mount: page,
-      behind: side,
-      returnTo,
+      behind: over?.behind ?? side,
+      returnTo: over?.returnTo ?? returnTo,
       members,
-      events: () => events.get(groupId) ?? [],
       kick: async (member) => {
         await change(async () => {
           put(await api.removeGroupMember(groupId, member.characterId));
-          events.set(groupId, [...(events.get(groupId) ?? []), groupCopy.kicked(member.name || groupCopy.nameless)]);
           render();
+          // The line that says so is the history's; the row does not wait for it.
+          void chats.get(groupId)?.refresh();
         });
         if (!group()) sheet.close();
       },
-      add: (behind) =>
-        void openPicker({
-          mount: page,
-          behind,
-          faces,
-          held: members(),
-          submit: async (characterIds) => {
-            const done = await change(async () => {
-              for (const characterId of characterIds) {
-                put(await api.addGroupMember(groupId, characterId));
-                render();
-              }
-            });
-            sheet.render();
-            if (!group()) sheet.close();
-            return done;
-          },
-        }),
+      add: (behind) => addMembers(groupId, behind, () => sheet.render()),
     });
   };
-  const tap = (key: string | null) => {
-    if (key !== null) showMembers(key);
-    else if (!live.registered) live.login();
-    else create();
+  const addMembers = (groupId: string, behind: HTMLElement, changed?: () => void) => {
+    const group = () => groups.find((entry) => entry.groupId === groupId);
+    const now = group();
+    if (!now) return;
+    openPicker({
+      mount: page,
+      behind,
+      faces,
+      held: membersIn(now),
+      submit: async (characterIds) => {
+        const done = await change(async () => {
+          for (const characterId of characterIds) {
+            put(await api.addGroupMember(groupId, characterId));
+            render();
+          }
+        });
+        changed?.();
+        if (!group()) closeGroupPages();
+        return done;
+      },
+    });
   };
-  const menuOf = (key: string) => {
+  /** The entries a group's ⋯ menu shares between its card and its chat. `focus` puts the focus back on the button pressed. */
+  const entries = (key: string, focus: () => void, members: () => void) => {
     const group = groups.find((entry) => entry.groupId === key);
     if (!group) return [];
     // The menu is gone once an entry is chosen; its button takes the focus, and a dialog gives it back there.
     const from = (run: () => unknown) => () => {
-      cards.get(key)?.more?.focus({ preventScroll: true });
+      focus();
       run();
     };
     return [
-      { label: groupCopy.members, onSelect: from(() => showMembers(key)) },
+      { label: groupCopy.members, onSelect: from(members) },
       { label: groupCopy.rename, onSelect: from(() => rename(group)) },
       { label: groupCopy.remove, danger: true, onSelect: from(() => remove(group)) },
     ];
+  };
+  const menuOf = (key: string) =>
+    entries(
+      key,
+      () => cards.get(key)?.more?.focus({ preventScroll: true }),
+      () => showMembers(key),
+    );
+  const chatOf = (key: string) => {
+    const kept = chats.get(key);
+    if (kept) return kept;
+    const chat: GroupChat = createGroupChat({
+      api,
+      session: live.chat,
+      groupId: key,
+      group: () => groups.find((entry) => entry.groupId === key),
+      members: () => {
+        const now = groups.find((entry) => entry.groupId === key);
+        return now ? membersIn(now) : [];
+      },
+      known,
+      prefs,
+      say,
+      stale: refresh,
+      addMembers: () => addMembers(key, chat.card.closest<HTMLElement>('.group-page')!),
+      menu: () => {
+        const more = () => chat.card.querySelector<HTMLElement>('.chat-more')!;
+        const [members, ...rest] = entries(
+          key,
+          () => more().focus({ preventScroll: true }),
+          () => showMembers(key, { behind: chat.card.closest<HTMLElement>('.group-page')!, returnTo: more }),
+        );
+        if (!members) return [];
+        const group = groups.find((entry) => entry.groupId === key)!;
+        const accent = membersIn(group)[0]?.look?.day.main ?? '';
+        // The model is the player's own choice, the same as in a private chat.
+        return [members, ...live.chat.modelMenu(group.name, accent), ...rest];
+      },
+    });
+    chats.set(key, chat);
+    return chat;
+  };
+  /** The group's chat, in a page over the deck (on a computer the header and the pill stay in reach). */
+  const openChat = (key: string) => {
+    const group = groups.find((entry) => entry.groupId === key);
+    if (!group) return;
+    const chat = chatOf(key);
+    openGroupPage({
+      mount: page,
+      behind: side,
+      label: group.name,
+      className: 'group-chat',
+      body: [chat.card],
+      back: chat.back,
+      returnTo,
+      closed: () => chat.closed(),
+    });
+    void chat.opened();
+  };
+  const tap = (key: string | null) => {
+    if (key !== null) openChat(key);
+    else if (!live.registered) live.login();
+    else create();
   };
 
   // ---- gestures and keys, as on the private side
@@ -375,6 +455,7 @@ export async function mountGroupSide(options: {
   const row = h('div', { class: 'side-row' }, pill.root);
   const unmount = () => {
     closeGroupPages();
+    for (const chat of chats.values()) chat.destroy();
     window.removeEventListener('resize', relayout);
     delete page.dataset.side;
     for (const part of [row, side, backdrop]) part.remove();

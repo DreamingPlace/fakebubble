@@ -8,9 +8,10 @@ import {
   type WebAttemptBudget,
 } from '../budget/web-provider-budget-contract.ts';
 import type { CloudBudgetEntry, WebCloudBudget } from './web-budget.ts';
-import { recoverEach, settleOrMarkMissing } from '../budget/web-recovery-pass.ts';
+import { recoverEach, reserveMayLand, settleOrMarkMissing } from '../budget/web-recovery-pass.ts';
 import { sharedSettled } from '../budget/web-cost66-schema.ts';
 import { clearPendingSettlement, markAttemptSettled, pendingSettlements } from '../budget/web-cost66b-schema.ts';
+import { isReleasedUnsent, replyEnded, settleableCalls } from '../budget/web-unsent-calls.ts';
 
 export interface WebBudgetRPC {
   reserve(id: string, provider: Provider, fingerprint: string, micros: number): Promise<void>;
@@ -49,7 +50,12 @@ export class WebCloudBudgetClient implements WebAttemptBudget {
   }
   async settleAttempt(store: BusinessStore, key: BudgetAttemptKey) {
     const { row, id, fingerprint } = budgetAttempt(store, key);
-    ensure(row.state === 'known' && row.outcome !== 'not_dispatched', 'WEB_SHARED_RECEIPT_INVALID');
+    ensure(row.state === 'known', 'WEB_SHARED_RECEIPT_INVALID');
+    if (row.outcome === 'not_dispatched') {
+      ensure(replyEnded(store, key.operationId), 'WEB_SHARED_RECEIPT_INVALID');
+      // The restart may have come before the reserve, or the reserve may still be on its way: the call stays queued for a later start.
+      if (!(await this.rpc.read(id, fingerprint))) return;
+    }
     await this.rpc.settle(id, fingerprint, row.charged_micros, JSON.parse(row.receipt_json));
     markAttemptSettled(store, key, id);
   }
@@ -66,14 +72,10 @@ export class WebCloudBudgetClient implements WebAttemptBudget {
    * entry for leaves the queue once it is old enough (see `settleOrMarkMissing`).
    */
   async recoverKnown(store: BusinessStore, now: number) {
-    const pending = pendingSettlements(store);
-    const keys =
-      pending ??
-      store.all<BudgetAttemptKey>(`SELECT operation_id operationId,phase,ordinal
-      FROM web_provider_attempts WHERE state='known' AND outcome IN ('succeeded','failed') AND provider<>'byok'`);
+    const keys: BudgetAttemptKey[] = pendingSettlements(store) ?? settleableCalls(store);
     await recoverEach(
       'live',
-      (keys as BudgetAttemptKey[]).map((key) => () => this.recoverAttempt(store, key, now)),
+      keys.map((key) => () => this.recoverAttempt(store, key, now)),
     );
   }
   private async recoverAttempt(store: BusinessStore, key: BudgetAttemptKey, now: number) {
@@ -83,23 +85,24 @@ export class WebCloudBudgetClient implements WebAttemptBudget {
       key.phase,
       key.ordinal,
     );
-    if (
-      !row ||
-      row.state !== 'known' ||
-      !['succeeded', 'failed'].includes(row.outcome ?? '') ||
-      row.provider === 'byok'
-    ) {
+    if (!row || row.state !== 'known' || row.provider === 'byok') {
       clearPendingSettlement(store, key);
       return;
     }
+    // A re-queued call that was never sent keeps its reservation for the next claim while its reply is open.
+    if (isReleasedUnsent(row) && !replyEnded(store, key.operationId)) return;
     const { row: attempt, id, fingerprint } = budgetAttempt(store, key);
     if (sharedSettled(store, id)) {
       clearPendingSettlement(store, key);
       return;
     }
+    // The attempt is reserved before it is marked sent, and a re-queued one is reserved long after its row was made.
+    const reservedAt = attempt.sent_at ?? attempt.created_at;
+    // The end of the reply already tried to settle a never-sent call. While its reserve may still land, a missing entry would decide
+    // nothing, and every start would read it again: it is read once that time is over, when one read decides.
+    if (isReleasedUnsent(row) && reserveMayLand(reservedAt, now)) return;
     return settleOrMarkMissing({
-      // The attempt is reserved before it is marked sent, and a re-queued one is reserved long after its row was made.
-      reservedAt: attempt.sent_at ?? attempt.created_at,
+      reservedAt,
       now,
       read: () => this.rpc.read(id, fingerprint),
       settle: () => this.settleAttempt(store, key),

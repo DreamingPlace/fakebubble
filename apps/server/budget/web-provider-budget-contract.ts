@@ -26,6 +26,10 @@ export interface WebAttemptBudget {
    * any send.
    */
   beginAttempt(store: BusinessStore, key: BudgetAttemptKey, resume?: boolean, requeued?: boolean): void | Promise<void>;
+  /**
+   * Settle a known call at what it was charged. A call that was never sent is settled at zero once its reply has ended, and only
+   * where a reservation for it exists.
+   */
   settleAttempt(store: BusinessStore, key: BudgetAttemptKey): void | Promise<void>;
   /** At start: settle the known bills the shared budget has not accepted. A bill that fails never stops the others. */
   recoverKnown(store: BusinessStore, now: number): void | Promise<void>;

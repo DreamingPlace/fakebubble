@@ -17,7 +17,8 @@ import { cocreationCopy } from '../apps/player-web/src/features/cocreation/cocre
 import { WebProviderBudget } from '../apps/server/budget/web-provider-budget.ts';
 import { migrateProvider, openProviderStore } from './web-provider.ts';
 import { syntheticSelection } from '../tests/web/fixtures/provider-selection.ts';
-import { acceptedAuditEnvelope, draftEnvelope } from '../tests/text-fixtures.ts';
+import { acceptedAuditEnvelope, draftEnvelope, plainEnvelope, writerCheckEnvelope } from '../tests/text-fixtures.ts';
+import { writeGroupSettings } from '../apps/server/groups/web-group-settings.ts';
 
 /**
  * the signed-out page, signup and login in a REAL browser (Chromium): JavaScript runs, cookies are set and sent by the
@@ -214,15 +215,21 @@ const text = new DeepSeekTextGenerator({
   apiKey: 'offline-only',
   fetch: async (_url, init) => {
     const { request } = readWebV7Request(store, running());
-    const tool = JSON.parse(String(init?.body)).tools[0].function.name;
-    return Response.json(tool === 'submit_dialogue_draft' ? draftEnvelope(request) : acceptedAuditEnvelope(request));
+    const tool = JSON.parse(String(init?.body)).tools?.[0].function;
+    // A group reply: two plain lines, then the forced check that keeps them.
+    if (!tool) return Response.json(plainEnvelope('好呀，我也想去\n那就说定了'));
+    if (tool.name === 'submit_reply_check') return Response.json(writerCheckEnvelope(tool.parameters.properties));
+    return Response.json(
+      tool.name === 'submit_dialogue_draft' ? draftEnvelope(request) : acceptedAuditEnvelope(request),
+    );
   },
 });
 const runner = new WebProviderRunner(
   store,
   clock,
   text,
-  async (request) => ({ audio: syntheticTone(), receipt: { id: 'fake' }, usageUnits: request.billedTextBytes }),
+  // Long enough for a clip to be seen playing.
+  async (request) => ({ audio: syntheticTone(1500), receipt: { id: 'fake' }, usageUnits: request.billedTextBytes }),
   shared,
 );
 const mails: { to: string; kind: string; code: string | null }[] = [];
@@ -366,6 +373,9 @@ async function checkGroups(view: any) {
   await choose('JOJO');
   await view.getByRole('button', { name: '开始群聊' }).click();
   await view.locator('.group-pick').waitFor({ state: 'detached' });
+  // The new group's chat opens at once; its back button leads to the card.
+  await view.locator('.group-chat .back-button').click();
+  await view.locator('.group-page').waitFor({ state: 'detached' });
   await finished(view);
   assert.equal(await front.locator('.group-name').innerText(), '新建群聊');
   assert.equal(await view.evaluate(() => document.activeElement!.getAttribute('aria-label')), '打开新建群聊');
@@ -387,7 +397,210 @@ async function checkGroups(view: any) {
     'the cards beside the front one never make the page wider',
   );
 
-  // 成员: a third one in, one kicked out with its line, and two is the smallest group.
+  // 群聊: the card opens the group's chat. Two members answer every turn here, so the steps are the same each run.
+  writeGroupSettings(store, clock.now(), 'browser-check', {
+    priceMultiplier: 2,
+    maxSpeakers: 2,
+    speakerWeights: [0, 100],
+  });
+  const chat = view.locator('.group-chat .group-chat-card');
+  const field = chat.locator('textarea');
+  const title = chat.locator('.chat-head strong');
+  const replies = chat.locator('.message-row.incoming');
+  const mine = chat.locator('.message-row.outgoing');
+  const openChat = async () => {
+    await front.locator('.group-open').click();
+    await chat.waitFor();
+    await finished(view);
+  };
+  const closeChat = async () => {
+    await chat.locator('.back-button').click();
+    await view.locator('.group-page').waitFor({ state: 'detached' });
+  };
+  /** Watches every clip the page starts; `refuse` blocks the next one as a browser blocks autoplay. */
+  const listen = () =>
+    view.evaluate(() => {
+      const clips = { all: [] as HTMLMediaElement[], most: 0, refuse: 0 };
+      Object.assign(window, { clips });
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+        if (clips.refuse > 0) {
+          clips.refuse -= 1;
+          return Promise.reject(new DOMException('blocked', 'NotAllowedError'));
+        }
+        clips.most = Math.max(clips.most, 1 + clips.all.filter((other) => !other.paused).length);
+        clips.all.push(this);
+        return play.call(this);
+      };
+    });
+  /** How many clips were started, how many sound now, and the most that ever sounded at once. */
+  const clips = (): Promise<{ started: number; now: number; most: number }> =>
+    view.evaluate(() => {
+      const { all, most } = (window as unknown as { clips: { all: HTMLMediaElement[]; most: number } }).clips;
+      return { started: all.length, now: all.filter((clip) => !clip.paused).length, most };
+    });
+  /** Every bubble of the turn is on the page and the title is the group's name again. */
+  const answered = async (count: number) => {
+    await replies.nth(count - 1).waitFor({ timeout: 30_000 });
+    await title.filter({ hasText: '海边小分队' }).waitFor({ timeout: 30_000 });
+  };
+  /** `count` clips were started and all of them are over. */
+  const played = (count: number) =>
+    view.waitForFunction(
+      (expected: number) => {
+        const { all } = (window as unknown as { clips: { all: HTMLMediaElement[] } }).clips;
+        return all.length === expected && all.every((clip) => clip.paused);
+      },
+      count,
+      { timeout: 30_000 },
+    );
+
+  await openChat();
+  await listen();
+  assert.equal(await title.innerText(), '海边小分队');
+  assert.equal(await chat.locator('.group-opening .group-avatar').count(), 2, 'before the first message: who is here');
+  assert.equal(await chat.locator('.send-button').isDisabled(), true);
+  await picture('group-chat-started-420');
+  await field.click();
+  await field.pressSequentially('@');
+  assert.deepEqual(await chat.locator('.mention-name').allInnerTexts(), ['瓜瓜', 'JOJO']);
+  await view.keyboard.press('ArrowDown');
+  await view.keyboard.press('Enter');
+  assert.equal(await field.inputValue(), '@JOJO ', 'the arrows move, Enter writes the name');
+  await field.pressSequentially('@');
+  await view.keyboard.press('Escape');
+  assert.equal(await chat.locator('.mention-list').count(), 0, 'Escape closes the list only');
+  assert.equal(await view.locator('.group-page').count(), 1);
+  await field.fill('@JOJO ');
+  await chat.locator('.group-at').click();
+  await finished(view);
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await wear(colorScheme);
+    await read(['.group-chat .mention-row:not(:disabled) .mention-name']);
+    await picture(`group-chat-mention-${colorScheme}-420`);
+  }
+  await finished(view);
+  await chat.getByRole('option', { name: '瓜瓜' }).click();
+  await field.pressSequentially('周末去看海吧');
+  await view.keyboard.press('Enter');
+  await mine.locator('.mention').first().waitFor();
+  assert.deepEqual(await mine.locator('.mention').allInnerTexts(), ['@JOJO', '@瓜瓜']);
+  assert.equal(await chat.locator('.group-opening').isVisible(), false);
+  await title.filter({ hasText: '有人正在讲话中' }).waitFor({ timeout: 15_000 });
+  await replies.first().waitFor({ timeout: 30_000 });
+  await chat.locator('.play-button[data-playing="true"]').first().waitFor({ timeout: 15_000 });
+  await picture('group-chat-speaking-420');
+  await answered(4);
+  // Both mentioned members answered, the first mentioned first; one name and one picture for each run of bubbles.
+  assert.deepEqual(await chat.locator('.group-speaker:visible').allInnerTexts(), ['JOJO', '瓜瓜']);
+  assert.equal(await chat.locator('.message-avatar:visible').count(), 2);
+  const voiced = await chat.locator('.message-row.incoming .play-button').count();
+  assert.ok(voiced > 0, 'a reply has voice');
+  await played(voiced);
+  assert.equal((await clips()).most, 1, 'every clip once, never two at once');
+  assert.equal(await field.inputValue(), '');
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await wear(colorScheme);
+    await read([
+      '.group-chat .chat-head strong',
+      '.group-chat .group-speaker',
+      '.group-chat .message-row.outgoing .text-bubble',
+      '.group-chat .mention',
+    ]);
+    await picture(`group-chat-${colorScheme}-420`);
+  }
+  // The long-press menu of a reply: 引用, 赞 and 踩, and no card of a single character to share.
+  const held = async (row: any) => {
+    const bubble = row.locator('.voice-bubble, .incoming-text').first();
+    await bubble.click({ button: 'right' });
+    await view.locator('.msg-menu').waitFor();
+  };
+  await held(replies.first());
+  assert.deepEqual(
+    await view
+      .locator('.msg-menu-item')
+      .evaluateAll((all: Element[]) => all.map((el) => el.getAttribute('aria-label'))),
+    ['引用', '赞', '踩'],
+    'no card of a single character to share in a group',
+  );
+  await view.getByRole('menuitem', { name: '赞' }).click();
+  await replies.first().locator('.rating-mark[data-rating="up"]').waitFor();
+  await held(replies.first());
+  await view.getByRole('menuitem', { name: '引用' }).click();
+  assert.match(await chat.locator('.quote-strip').innerText(), /JOJO/);
+  // Autoplay blocked: the waiting play button pulses, no toast, and one tap plays it and the rest in order.
+  await view.evaluate(() => Object.assign((window as unknown as { clips: object }).clips, { refuse: 1 }));
+  const before = (await clips()).started;
+  await field.fill('你们几点出发');
+  await chat.locator('.send-button').click();
+  const pulsing = chat.locator('.play-button[data-blocked="true"]');
+  await pulsing.waitFor({ timeout: 30_000 });
+  assert.equal(
+    await pulsing
+      .locator('svg')
+      .first()
+      .evaluate((el: Element) => getComputedStyle(el).animationName),
+    'group-blocked',
+  );
+  assert.equal(await view.getByText('点一下再播放语音').count(), 0);
+  assert.match(await mine.last().locator('.quote-ref').innerText(), /JOJO/);
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await wear(colorScheme);
+    await read(['.group-chat .quote-ref b', '.group-chat .quote-ref i']);
+    await picture(`group-chat-quote-${colorScheme}-420`);
+  }
+  await replies.nth(7).waitFor({ timeout: 30_000 });
+  await title.filter({ hasText: '海边小分队' }).waitFor({ timeout: 30_000 });
+  assert.equal((await clips()).started, before, 'nothing plays past a blocked clip');
+  await picture('group-chat-blocked-420');
+  await pulsing.click();
+  await chat.locator('.play-button[data-playing="true"]').waitFor();
+  assert.equal(await chat.locator('.play-button[data-blocked="true"]').count(), 0);
+  // A new message stops what is playing and drops what was waiting.
+  await field.fill('先这样');
+  await field.press('Enter');
+  assert.equal(await chat.locator('.play-button[data-playing="true"], [data-queued="true"]').count(), 0);
+  assert.equal((await clips()).now, 0);
+  await answered(12);
+  assert.equal((await clips()).most, 1, 'clips never overlap');
+  await picture('group-chat-later-420');
+  // Leaving and coming back: everything is there, and nothing plays by itself again.
+  await closeChat();
+  const started = (await clips()).started;
+  await openChat();
+  assert.equal(await replies.count(), 12);
+  assert.equal((await clips()).started, started);
+  await closeChat();
+  // After a reload too. The ⋯ menu offers the reply model to a player who can choose one.
+  Object.assign(store, { playerModelChoice: ['deepseek', 'gemini', 'xai'] });
+  await load();
+  await tab('群聊').click();
+  await finished(view);
+  await openChat();
+  await replies.nth(11).waitFor();
+  await chat.locator('.chat-more').click();
+  assert.deepEqual(
+    (await view.getByRole('menuitem').allInnerTexts()).map((text: string) => text.split('\n')[0]),
+    ['成员', '切换回复模型', '重命名', '删除群聊'],
+  );
+  await view.keyboard.press('Escape');
+  await closeChat();
+  Object.assign(store, { playerModelChoice: undefined });
+
+  // On a computer the chat is where a private one is, under the pill, which still leaves it.
+  await view.setViewportSize({ width: 1440, height: 900 });
+  await finished(view);
+  await openChat();
+  const panel = await view.locator('.group-chat .group-panel').boundingBox();
+  assert.deepEqual([Math.round(panel.width), Math.round(panel.height)], [440, 756]);
+  await picture('group-chat-pc');
+  await tab('私聊').click();
+  await view.locator('.group-page').waitFor({ state: 'detached' });
+  await tab('群聊').click();
+  await view.setViewportSize({ width: 420, height: 860 });
+  await finished(view);
+
+  // 成员: a third one in, one kicked out, and two is the smallest group. The line that says so is in the chat.
   await menu('成员');
   assert.equal(await view.getByRole('button', { name: '踢出瓜瓜' }).isDisabled(), true, 'two members stay two');
   await view.getByRole('button', { name: '添加成员' }).click();
@@ -401,14 +614,17 @@ async function checkGroups(view: any) {
   }
   await view.getByRole('button', { name: '踢出JOJO' }).click();
   await view.getByRole('alertdialog').getByRole('button', { name: '踢出' }).click();
-  await view.getByText('你把JOJO踢出了群聊', { exact: true }).waitFor();
-  await view.locator('.group-member.is-leaving').waitFor({ state: 'detached' });
+  await view.locator('.group-member', { hasText: 'JOJO' }).waitFor({ state: 'detached' });
   assert.deepEqual(await view.locator('.group-member-name').allInnerTexts(), ['瓜瓜', '陈吉米']);
-  await finished(view);
-  await picture('group-kicked-420');
+  await view.getByRole('button', { name: '返回' }).click();
+  await view.locator('.group-page').waitFor({ state: 'detached' });
+  await openChat();
+  const line = chat.locator('.narration', { hasText: '你把JOJO踢出了群聊' });
+  await line.waitFor();
+  await picture('group-chat-kicked-420');
   for (const colorScheme of ['dark', 'light'] as const) {
     await wear(colorScheme);
-    await read(['.group-events .narration']);
+    await read(['.group-chat .narration']);
   }
 
   // A member that goes offline stays, grey, with its name.
@@ -423,7 +639,19 @@ async function checkGroups(view: any) {
   const gone = front.locator('.group-cluster .group-avatar.is-offline');
   assert.equal(await gone.count(), 1);
   assert.equal(await gone.evaluate((el: Element) => getComputedStyle(el).filter), 'grayscale(1)');
-  await front.locator('.group-open').click();
+  // One member who can answer is left: the history is there, and adding one stands where the composer was.
+  await openChat();
+  await line.waitFor();
+  await replies.first().waitFor();
+  assert.equal(await chat.locator('.composer').isVisible(), false);
+  assert.equal(await chat.getByRole('button', { name: '添加成员' }).isVisible(), true);
+  await picture('group-chat-too-few-420');
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await wear(colorScheme);
+    await read(['.group-chat .group-add', '.group-chat .narration']);
+  }
+  await closeChat();
+  await menu('成员');
   await view.getByRole('listitem', { name: '陈吉米，离线' }).waitFor();
 
   // The rest of the texts, with an offline member among them.
@@ -456,7 +684,7 @@ async function checkGroups(view: any) {
     await view.locator('.group-page').waitFor({ state: 'detached' });
     await view.locator('.group-dot').first().click();
     await finished(view);
-    await front.locator('.group-open').click();
+    await menu('成员');
   }
 
   // With reduced motion the same steps move nothing. The page looks at every frame while reduced motion is on, so a short fade is seen
@@ -507,6 +735,12 @@ async function checkGroups(view: any) {
   await choose('瓜瓜');
   await still('the table');
   await view.keyboard.press('Escape');
+  await view.locator('.group-page').waitFor({ state: 'detached' });
+  await view.locator('.group-dot').first().click();
+  await front.locator('.group-open').click();
+  await chat.waitFor();
+  await still('the chat');
+  await chat.locator('.back-button').click();
   await view.locator('.group-page').waitFor({ state: 'detached' });
   await view.emulateMedia({ colorScheme: null, reducedMotion: null });
 

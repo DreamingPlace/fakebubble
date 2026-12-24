@@ -116,7 +116,29 @@ test('消耗表 short ranges: the settled calls of the window by user type and t
     'SELECT settled_at,charged_micros,phase FROM web_provider_attempts WHERE charged_micros IS NOT NULL',
   );
   assert.ok(settled.length >= 2);
-  const now = Math.max(...settled.map((r) => r.settled_at));
+  // A call that was reserved and never sent is no call of the window.
+  f.advance(1);
+  f.addOperation('unsent', '下一条', 'deepseek');
+  const lost = async () => {
+    throw new Error('RESERVE_LOST');
+  };
+  await assert.rejects(
+    f
+      .runnerWith({ beginAttempt: lost, settleAttempt: lost, recoverKnown() {} })
+      .runText(f.queue.claimText(f.lease, 'text-worker')!, f.signal()),
+  );
+  f.ledger.releaseUnsent(
+    { operationId: 'unsent', phase: 'draft', ordinal: -1 },
+    {
+      principalId: 'principal',
+      playerId: 'player',
+      worldId: 'world',
+      conversationId: 'conversation',
+      characterId: 'character',
+      inputMessageId: 'input-unsent',
+    },
+  );
+  const now = f.clock.now();
   const charged = settled.reduce((s, r) => s + r.charged_micros, 0);
   for (const [range, n, bucket] of [
     ['1h', 12, 'minutes'],

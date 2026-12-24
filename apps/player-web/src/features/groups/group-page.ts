@@ -20,15 +20,18 @@ export function openGroupPage(options: {
   body: readonly Node[];
   /** Where the focus goes when the page closes; what had it before, when not given. */
   returnTo?: (() => HTMLElement) | undefined;
+  /** The body's own back button (a chat has one in its header); the page makes one when not given. */
+  back?: HTMLButtonElement | undefined;
+  closed?: (() => void) | undefined;
 }) {
   const { mount, behind } = options;
   const opener = document.activeElement as HTMLElement | null;
-  const back = h('button', {
-    class: 'group-back icon-button',
-    attrs: { type: 'button', 'aria-label': groupCopy.back },
-  });
-  back.append(icon('m15 18-6-6 6-6'));
-  const panel = h('div', { class: 'group-panel' }, back, ...options.body);
+  let back = options.back;
+  if (!back) {
+    back = h('button', { class: 'group-back icon-button', attrs: { type: 'button', 'aria-label': groupCopy.back } });
+    back.append(icon('m15 18-6-6 6-6'));
+  }
+  const panel = h('div', { class: 'group-panel' }, ...(options.back ? [] : [back]), ...options.body);
   const root = h(
     'section',
     { class: `group-page ${options.className}`, attrs: { role: 'dialog', 'aria-label': options.label } },
@@ -40,6 +43,8 @@ export function openGroupPage(options: {
     closed = true;
     open.splice(open.indexOf(sheet), 1);
     document.removeEventListener('keydown', onKey);
+    // A body that is shown again keeps its button: this page stops hearing it.
+    back.removeEventListener('click', close);
     if (fromApp) release();
     behind.inert = false;
     if (!open.length) delete mount.dataset.groupPage;
@@ -47,6 +52,7 @@ export function openGroupPage(options: {
     root.classList.add('is-closing');
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     setTimeout(() => root.remove(), reduced ? 0 : CLOSE_MS);
+    options.closed?.();
     const next = options.returnTo?.() ?? opener;
     if (next?.isConnected) next.focus({ preventScroll: true });
   };

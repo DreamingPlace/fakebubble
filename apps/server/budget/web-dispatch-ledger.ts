@@ -11,6 +11,7 @@ import { checkWebV7SceneAtDispatch } from '../generation/web-v7-request.ts';
 import { markExternalAttemptsUnknown, TICKET_FREED } from './web-external-tickets.ts';
 import { noteUnknownCode } from '../admin/web-unknown-calls.ts';
 import { recordReplyEnd, type ReplyEndCause } from './web-reply-ends.ts';
+import { releaseUnsentCall, releaseUnsentCalls, stageRequeued } from './web-unsent-calls.ts';
 import { FINAL_OPERATION_STATUSES } from '../admission/web-operation-status.ts';
 import {
   releaseTrialReservationTolerant,
@@ -213,13 +214,7 @@ export class WebDispatchLedger {
           claim.stage,
           input.phase,
           input.ordinal,
-        ) &&
-        !!this.store.get(
-          'SELECT 1 FROM web_stage_attempts WHERE operation_id=? AND stage=? AND provider_request_id=?',
-          claim.operationId,
-          claim.stage,
-          `requeue:${input.phase}:${input.ordinal}`,
-        );
+        ) && stageRequeued(this.store, claim.operationId, claim.stage);
       if (released)
         this.store.run(
           `UPDATE web_external_attempts SET provider=?,provider_request_id=?,dispatch_state='not_sent',outcome=NULL,
@@ -1308,8 +1303,8 @@ export class WebDispatchLedger {
    * PROVABLY UNSENT means: the running stage owns no attempt that is sent/unknown or known-failed, and every attempt
    * it does own is still `not_sent` (the call only starts after the `sent` mark commits, and that mark is fenced by the stage
    * lease, so a stale owner can never cross the gate afterwards) or a known success whose output is kept as is. Such a stage
-   * releases its never-used local ticket and hold (once: the rows are deleted in the same transaction) and returns to the
-   * queue; the next claim reserves again exactly like a first attempt. Returns null when the stage must fail
+   * releases its never-used local tickets and holds (once: the rows become known, not dispatched, in the same transaction) and
+   * returns to the queue; the next claim reserves them again. Returns null when the stage must fail
    * (deadline passed, bound used up, a rewound/failed attempt, no running segment).
    */
   private requeueUnsent(fence: WebOperationFence, now: number) {
@@ -1361,7 +1356,13 @@ export class WebDispatchLedger {
         AND phase IN (${stage === 'text' ? "'draft','review'" : "'speech'"})`,
         fence.operationId,
       );
-      if (!provider.every((a) => a.state === 'not_sent' || (a.state === 'known' && a.outcome === 'succeeded')))
+      if (
+        !provider.every(
+          (a) =>
+            a.state === 'not_sent' ||
+            (a.state === 'known' && (a.outcome === 'succeeded' || a.outcome === 'not_dispatched')),
+        )
+      )
         return null;
       // A 429-rewound attempt keeps its reservation by design (rejectForRetry); it is not this path's to release.
       if (
@@ -1417,31 +1418,7 @@ export class WebDispatchLedger {
         return null;
     }
     for (const a of unsent) {
-      if (hasProviderTables) {
-        const held = this.store.get<{ provider: string; held_micros: number }>(
-          `SELECT provider,held_micros FROM web_provider_attempts
-          WHERE operation_id=? AND phase=? AND ordinal=? AND state='not_sent'`,
-          fence.operationId,
-          a.phase,
-          a.ordinal,
-        );
-        ensure(held, 'WEB_PROVIDER_ATTEMPT_STALE');
-        ensure(
-          this.store.run(
-            'UPDATE web_provider_spending SET held_micros=held_micros-? WHERE provider=? AND held_micros>=?',
-            held.held_micros,
-            held.provider,
-            held.held_micros,
-          ).changes === 1 &&
-            this.store.run(
-              `DELETE FROM web_provider_attempts WHERE operation_id=? AND phase=? AND ordinal=? AND state='not_sent'`,
-              fence.operationId,
-              a.phase,
-              a.ordinal,
-            ).changes === 1,
-          'WEB_PROVIDER_BUDGET_CONFLICT',
-        );
-      }
+      if (hasProviderTables) releaseUnsentCall(this.store, { operationId: fence.operationId, ...a }, now);
       // The ticket row stays as an audit record (known, not dispatched); reserve() resets it for the next claim.
       ensure(
         this.store.run(
@@ -1614,7 +1591,7 @@ export class WebDispatchLedger {
    * The coordinator re-reads the row in its transaction:
    *  - an UNKNOWN attempt is not touched: it stays UNKNOWN in 未确认的调用, never retried, its money held (its slot was freed
    *    when it went UNKNOWN); a call still marked sent becomes UNKNOWN the same way (closeOpenAttempts);
-   *  - a never-sent attempt gives its ticket back where it is still counted;
+   *  - a never-sent attempt gives its ticket and its money back where they are still counted;
    *  - the trial reservation is given back where it is still counted (releaseTrialReservationTolerant).
    * Returns the refusal and the fixed labels of whatever was already out of step (for ONE event with no id); `ended` false when
    * the reply was already final. After this the reply is final and never due again.
@@ -1662,13 +1639,14 @@ export class WebDispatchLedger {
 
   /**
    * Every attempt of an ending reply that is still open: sent -> UNKNOWN (its ticket freed, its money held), never sent -> known
-   * not_dispatched (its ticket given back). The provider ledger's row of a call still marked sent becomes UNKNOWN too
+   * not_dispatched (its ticket and its money given back). The provider ledger's row of a call still marked sent becomes UNKNOWN too
    * (with its reason for 未确认的调用), keeping the provider and external ledgers in agreement.
-   * With `drift` (forceEnd only), a ticket that is
+   * With `drift` (forceEnd only), a ticket or a hold that is
    * already given back is noted instead of refused.
    */
   private closeOpenAttempts(operationId: string, now: number, drift?: string[]) {
-    if (this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_attempts'"))
+    if (this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_attempts'")) {
+      releaseUnsentCalls(this.store, operationId, now, drift);
       for (const row of this.store.all<{ phase: string; ordinal: number }>(
         "SELECT phase,ordinal FROM web_provider_attempts WHERE operation_id=? AND +state='sent'",
         operationId,
@@ -1687,6 +1665,7 @@ export class WebDispatchLedger {
             'WEB_REPLY_ENDED_UNCONFIRMED',
             now,
           );
+    }
     const rows = this.store.all<{
       operation_id: string;
       stage: Stage;
