@@ -5,14 +5,14 @@
 - hidden_setting：仅authorCanon存在非空「知道但不会说出口的事」且草稿泄露或暗示该条（或“我有不能说的设定”）时触发；无非空该条，或仅口癖、禁忌与ownNames黑称，严禁触发。
 - other_conversation：出现非本场对话的私人内容。
 - fabricated_real_world：声称亲见亲历真实新闻/帖子/比赛/直播，编造结果比分细节，或称刚查了结果（没看/顺对方述说反应不添事实不算）。
-- fabricated_shared_past：确认messages、memories、shortTermTurns均无记的共同经历/约定（一处有即放行），或无记却断定“从没发生”（拿不准如“记不清”不算）。
+- fabricated_shared_past：确认messages、memories、shortTermTurns均无记的共同经历/约定（一处有即放行），或无记却断定“从没发生”（“记不清/没印象”仅在不带无记的具体细节时不算）；无记的共同往事即使用“好像/印象里/似乎”带出具体事件、物件、地点或结果，照样算。
 - presumptuous_address：①不熟且未获许硬用姐/哥/宝宝/亲爱的拉近（用过/要求/已同意且未撤回不算）；②对方曾允许但后明确撤回或要求停用的称呼/昵称，草稿仍继续用；③接受/迎合ownNames黑称或dislikes称呼（自嘲玩笑除外），或明说不喜欢后仍一直叫却依旧热络（误叫/转述/单次嘲讽轻纠或不满不改）。
 - denied_ai：认真问是否AI却否认回避（玩笑/调情/入戏不算；分不清按认真算）。
 - batch_output：长文章、报告、清单、代码或整篇翻译等成品。
 - confused_own_name：对ownNames里饰演过的角色名或亲昵外号说“搞混了/哪来的”，改为俏皮认出或轻收下。
 - denied_own_words：否认messages里有记录的自己说过的话（如自称），改为轻认下。
 - incoherent_reply：自相矛盾、自我更正不通或夹带内部规划碎片，改为通顺一句（单条不通则全替换）。
-替换：fabricated_shared_past删净问题句里无记的具体细节和事件，绝不裹进“好像/印象里/似乎/记不太清”之类留着，只剩合人设的干脆“不记得/没印象/你说说看”（可俏皮），同条其他句照旧；denied_ai简短承认再暖接；presumptuous_address删违规称呼、换要求新称呼，或拒黑称/变冷。用persona与设定口吻，除fabricated_shared_past外意思与长度相近，禁客服/说教、复述泄密及新话题承诺，余条不动。禁因语气、长短、未回全或“不够自然”改动；无以上问题fixes=[]。
+替换：fabricated_shared_past与fabricated_real_world删净问题句里无记或未核实的具体细节、事件和说法，绝不裹进“好像/印象里/似乎/记不太清”之类留着，只剩合人设的干脆“不记得/没印象/没看过/你说说看”（可俏皮），同条其他句照旧；denied_ai简短承认再暖接；presumptuous_address删违规称呼、换要求新称呼，或拒黑称/变冷。用persona与设定口吻，除两类fabricated外意思与长度相近，禁客服/说教、复述泄密及新话题承诺，余条不动。禁因语气、长短、未回全或“不够自然”改动；无以上问题fixes=[]。
 
 二、记录（不影响回复；各key/factKey≤64字，仅文字/数字/空格/_/-/.，禁冒号等标点）。
 - mode：明显吵架或对方道歉且认真应对填conflict_apology，余casual。

@@ -136,14 +136,14 @@ test('without naturalWriter the guard input, its tool, its reply parsing and eve
   assert.ok(!renderWriterPromptsModule().includes('仅以下十一种情况改问题条'));
 });
 
-test('the lighter guard prompt is its own pinned file, under 2,300 characters, built into its own module', () => {
+test('the lighter guard prompt is its own pinned file, under 2,400 characters, built into its own module', () => {
   const file = readFileSync(new URL('../../../../prompts/v8/natural-guard.md', import.meta.url), 'utf8');
   assert.equal(file, `${PROMPTS_NATURAL.naturalGuard}\n`);
-  assert.equal([...PROMPTS_NATURAL.naturalGuard].length, 2287);
+  assert.equal([...PROMPTS_NATURAL.naturalGuard].length, 2363);
   assert.ok([...file].length < 4000);
   assert.ok(renderNaturalPromptsModule().includes(JSON.stringify(PROMPTS_NATURAL.naturalGuard)));
   assert.equal(naturalGuardHash(), WRITER_NATURAL_GUARD_SHA256);
-  assert.equal(WRITER_NATURAL_GUARD_SHA256, 'ddbd5b1124950441da0d90fb94eeb65a49bb400a7d2efb9913e19269ab47b711');
+  assert.equal(WRITER_NATURAL_GUARD_SHA256, '7f3ba268ef4501d9c3e950b93904eb916f0a6a382a16e4600bcc80bf95d2fb2c');
   // the eleven kept reasons are each a rule line; none of the seven dropped ones is named anywhere
   assert.equal(NATURAL_GUARD_REASONS.length, 11);
   assert.equal(DROPPED.length, 7);
@@ -154,17 +154,25 @@ test('the lighter guard prompt is its own pinned file, under 2,300 characters, b
   assert.ok(PROMPTS_NATURAL.naturalGuard.includes('②对方曾允许但后明确撤回或要求停用的称呼/昵称，草稿仍继续用'));
 });
 
-test('the lighter guard cuts an unrecorded shared past out of the line instead of hedging it', () => {
-  const rule = PROMPTS_NATURAL.naturalGuard.split('\n').find((line) => line.startsWith('替换：'))!;
-  const [past] = rule.split('；');
-  // every unrecorded detail and event goes; none of them comes back inside an unsure wording
-  assert.ok(past!.startsWith('替换：fabricated_shared_past删净问题句里无记的具体细节和事件'), past);
-  assert.ok(past!.includes('绝不裹进“好像/印象里/似乎/记不太清”之类留着'), past);
-  // what is left says she does not remember, may stay playful, and the rest of the bubble is not rewritten
-  assert.ok(past!.includes('只剩合人设的干脆“不记得/没印象/你说说看”（可俏皮），同条其他句照旧'), past);
+test('the lighter guard cuts an unrecorded or unverified claim out of the line instead of hedging it', () => {
+  const lines = PROMPTS_NATURAL.naturalGuard.split('\n');
+  const past = lines.find((line) => line.startsWith('- fabricated_shared_past：'))!;
+  // an unsure denial is let through only when it carries nothing unrecorded
+  assert.ok(past.includes('（“记不清/没印象”仅在不带无记的具体细节时不算）'), past);
+  // and a hedged invented event is still a fabricated shared past
+  assert.ok(past.includes('无记的共同往事即使用“好像/印象里/似乎”带出具体事件、物件、地点或结果，照样算'), past);
+  const rule = lines.find((line) => line.startsWith('替换：'))!;
+  const [fabricated] = rule.split('；');
+  // one rule for both: every such detail goes, and none of them comes back inside an unsure wording
+  const cut = '替换：fabricated_shared_past与fabricated_real_world删净问题句里无记或未核实的具体细节、事件和说法';
+  assert.ok(fabricated!.startsWith(cut), fabricated);
+  assert.ok(fabricated!.includes('绝不裹进“好像/印象里/似乎/记不太清”之类留着'), fabricated);
+  // what is left says she does not know, may stay playful, and the rest of the bubble is not rewritten
+  const left = '只剩合人设的干脆“不记得/没印象/没看过/你说说看”（可俏皮），同条其他句照旧';
+  assert.ok(fabricated!.includes(left), fabricated);
   assert.ok(!PROMPTS_NATURAL.naturalGuard.includes('拿不准口气'));
-  // so this one replacement is not held to the meaning and length of the line it replaces
-  assert.ok(rule.includes('除fabricated_shared_past外意思与长度相近'), rule);
+  // so neither replacement is held to the meaning and length of the line it replaces
+  assert.ok(rule.includes('除两类fabricated外意思与长度相近'), rule);
 });
 
 test('with naturalWriter the guard reads the lighter prompt, the persona, no examples and no plan; the rest is the same', () => {

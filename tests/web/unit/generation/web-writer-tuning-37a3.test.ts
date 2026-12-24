@@ -30,7 +30,7 @@ test('37a-3 pins: every v8 file and the whole set are pinned, and the new pin is
     'cast-context.md': '533488c6a6e27c0fba1ecc01317e24f05d7f9ff6f856cbc8d3d45b2fd0daa42f',
     'guard.md': 'cbfc5b4045709751d74759bc560200d720c4c708e1cee759a35022c67021c7cc',
     'natural-cast-layout.md': '41c87e64d6097e9da0ca986987825326dd8cb6eddcb814fe50727b2edd544d18',
-    'natural-guard.md': '9fc4db9ae9539b854b71c3b3ab1e6545f4ec749e610a5e185d436c50fa70c9b1',
+    'natural-guard.md': '7c837a9be080c012eec5c2f59b11a573c231c3afd4d3004e4c50fed4108bfdc6',
     'natural-layout.md': 'fcd9db95f04cd0efe15fca6f1caee4c0d4adba4ee04f7ecaf6dffbbde3a872f3',
     'writer-addendum-deepseek.md': '4fa7b9f3497637f3c8ef30d48f69c2af551afa5a5a4a5e302fbf0ab4b105f359',
     'writer-addendum-gemini.md': 'd430a20548be34d725518d1e36bd166be1bd9669d3e0bd44db6bf45e50c601ea',
