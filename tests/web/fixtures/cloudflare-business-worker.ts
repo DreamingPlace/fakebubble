@@ -1,4 +1,4 @@
-import { stateWorker, fixtureIdentity, endTrial, type StoreFeatures } from './worker-fixture.ts';
+import { stateWorker, fixtureIdentity, endTrial, type StoreFeatures, addLogin } from './worker-fixture.ts';
 import type { WebAttemptBudget } from '../../../apps/server/budget/web-provider-budget-contract.ts';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { legacySchema, resumeLegacySchema } from './legacy-schema.ts';
@@ -24,7 +24,7 @@ import {
 import { DeepSeekTextGenerator } from '../../../apps/server/generation/deepseek.ts';
 import { readWebV7Request } from '../../../apps/server/generation/web-v7-request.ts';
 import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
-import { draftEnvelope, acceptedAuditEnvelope } from '../../text-fixtures.ts';
+import { draftEnvelope, acceptedAuditEnvelope, plainEnvelope, writerCheckEnvelope } from '../../text-fixtures.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
 import { syntheticSelection } from './provider-selection.ts';
 import { WEB_PROVIDER_WELCOME } from '../../../config/web-v1.ts';
@@ -176,8 +176,26 @@ export class WebBusinessFixture {
                 .digest('hex') === body.user_id,
           )!;
         const { request } = readWebV7Request(this.store, current.id);
-        const tool = body.tools[0].function.name;
         await beforeResult?.('text', init!.signal!);
+        // The v8 writer: a plain draft of three lines, then its check, which remembers the player's last bubble.
+        if (request.writer === 'v8')
+          return Response.json(
+            body.tools
+              ? writerCheckEnvelope(body.tools[0].function.parameters.properties, {
+                  topics: [
+                    {
+                      key: '近况',
+                      memoryId: null,
+                      summary: '玩家说了近况。',
+                      importance: 5,
+                      sourceKind: 'player_statement',
+                      evidenceMessageIds: [request.messages.at(-1)!.id],
+                    },
+                  ],
+                })
+              : plainEnvelope('好呀\n我在呢\n第三条'),
+          );
+        const tool = body.tools[0].function.name;
         return Response.json(
           tool === 'submit_dialogue_draft' ? draftEnvelope(request) : acceptedAuditEnvelope(request),
         );
@@ -223,16 +241,11 @@ export class WebBusinessFixture {
       else if (path === '/login') {
         // Test seam: an email login on the principal behind a token, so it may redeem an entitlement code.
         const principal = this.identity.authenticate(body.token);
-        this.store.run(
-          `INSERT INTO web_player_logins(principal_id,email_norm,password_hash,created_at,password_changed_at,last_seen_at)
-          VALUES (?,?,?,?,?,?)`,
-          principal.principalId,
-          `${principal.principalId}@fixture.invalid`,
-          'x',
-          clock.now(),
-          clock.now(),
-          clock.now(),
-        );
+        addLogin(this.store, {
+          principalId: principal.principalId,
+          email: `${principal.principalId}@fixture.invalid`,
+          at: clock.now(),
+        });
         value = { principalId: principal.principalId };
       } else if (path === '/redeem')
         value = this.actions.redeemTier(body.token, body.csrf, body.origin, body.ipHash, body.input);

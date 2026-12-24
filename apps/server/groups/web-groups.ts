@@ -8,23 +8,28 @@ import {
   GROUPS_PER_PLAYER,
   type GroupView,
 } from '../../../packages/contracts/web-groups.ts';
+import type { WebProviderGroupEvent } from '../../../packages/contracts/web-provider.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { isRegistered } from '../admission/web-free-tier.ts';
 import { requireWebContent } from '../admission/web-retention.ts';
 import { requirePublishedWebCharacter, webCharacterOnline } from '../characters/web-character-catalog.ts';
+import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
+import { EVERY_CHARACTER } from '../characters/web-character-deletion-audit.ts';
+import { deleteLiveConversation } from '../characters/web-conversation-deletion.ts';
 import { isPlayerTypedName } from '../identity/web-player-accounts.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { webGroupsInstalled } from './web-groups-schema.ts';
 
 /**
  * A registered player's groups: create, rename, add and remove members, delete, list. The only writer of the group tables; nothing
- * here calls a provider, spends points or touches a private chat.
+ * here calls a provider, spends points or touches a private chat. What is said in a group is the turns' (turns/web-turns.ts);
+ * deleting it is done here.
  *  - Who may use it is GROUP_CHAT: absent = nobody, 'testers' = a registered player whose login address is also an administrator's
  *    (web_admin_members), 'all' = every registered player. For anyone the flag leaves out the routes do not exist.
  *  - Every read and write is scoped by principal AND world; another player's group answers NOT_FOUND.
- *  - A group is never read-only: it can always be renamed, changed and deleted. Only a new turn needs two members who can chat
- *    (`requireTurn`). That is computed at every read, never stored: an offline character stays a member and counts again when it
- *    comes back, a deleted one has left the group for good.
+ *  - A group is never read-only: it can always be renamed and changed, and deleted unless a member is replying. Only a new turn needs
+ *    two members who can chat (`requireTurn`). That is computed at every read, never stored: an offline character stays a member and
+ *    counts again when it comes back, a deleted one has left the group for good.
  *  - The player's own changes keep a group at 2 to 8 members, offline ones included; only a character's deletion can leave fewer.
  */
 const REQUEST_ID = /^[A-Za-z0-9_.-]{1,128}$/;
@@ -92,15 +97,47 @@ export class WebGroups {
     };
   }
 
-  private owned(owner: GroupOwner, groupId: string) {
-    const row = this.store.get<GroupRow>(
+  private find(owner: GroupOwner, groupId: string) {
+    return this.store.get<GroupRow>(
       'SELECT id,name,created_at FROM web_groups WHERE id=? AND principal_id=? AND world_id=?',
       groupId,
       owner.principalId,
       owner.world_id,
     );
+  }
+
+  private owned(owner: GroupOwner, groupId: string) {
+    const row = this.find(owner, groupId);
     ensure(row, 'NOT_FOUND');
     return row;
+  }
+
+  /** Whether this id is a group of the player's, one the flag lets the player have. */
+  has(owner: GroupOwner, groupId: string) {
+    return this.open(owner.principalId) && !!this.find(owner, groupId);
+  }
+
+  /** Whether the player may read what was said in this group; NOT_FOUND also when the flag leaves the player out. */
+  requireReadable(owner: GroupOwner, groupId: string) {
+    this.admit(owner, 'read');
+    this.owned(owner, groupId);
+  }
+
+  /**
+   * What happened in the group from `since` (included) until `until` (excluded), in order: the members the player removed. A
+   * character being deleted is not named any more, although its rows go only when the deletion gets to them.
+   */
+  events(owner: GroupOwner, groupId: string, since: number, until: number): WebProviderGroupEvent[] {
+    this.requireReadable(owner, groupId);
+    return this.store
+      .all<WebProviderGroupEvent>(
+        `SELECT seq,kind,character_id characterId,created_at createdAt FROM web_group_events
+        WHERE group_id=? AND created_at>=? AND created_at<? ORDER BY seq`,
+        groupId,
+        since,
+        until,
+      )
+      .filter((event) => !webCharacterDeleted(this.store, event.characterId));
   }
 
   list(owner: GroupOwner): { groups: GroupView[] } {
@@ -250,10 +287,22 @@ export class WebGroups {
     return group.members.filter((member) => member.available).map((member) => member.characterId);
   }
 
+  /**
+   * The group, everything said in it and every member's memory of it; the voice objects are erased by the alarm sweep. Refused while
+   * a member is replying (CONVERSATION_DELETE_BUSY), as for any conversation.
+   */
   delete(owner: GroupOwner, groupId: string): { deleted: true } {
     return this.store.transaction(() => {
       this.admit(owner, 'read');
       const row = this.owned(owner, groupId);
+      // A group nobody has spoken in yet has no conversation.
+      if (this.store.get('SELECT 1 FROM conversations WHERE world_id=? AND id=?', owner.world_id, row.id))
+        deleteLiveConversation(this.store, this.clock, {
+          principalId: owner.principalId,
+          worldId: owner.world_id,
+          conversationId: row.id,
+          characterId: EVERY_CHARACTER,
+        });
       this.store.run('DELETE FROM web_group_events WHERE group_id=?', row.id);
       this.store.run('DELETE FROM web_group_members WHERE group_id=?', row.id);
       this.store.run('DELETE FROM web_groups WHERE id=?', row.id);

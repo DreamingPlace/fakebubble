@@ -183,3 +183,22 @@ export function acceptedAuditEnvelope(request = textRequest()) {
   const { bubbleChecks: _checks, ...audit } = auditReply(request);
   return toolEnvelope('submit_dialogue_audit', audit);
 }
+/** The two answers of the v8 writer: a plain draft, one bubble a line, and the forced check that keeps it. */
+export function plainEnvelope(content: string) {
+  const reply = toolEnvelope('submit_dialogue_draft', {});
+  return {
+    ...reply,
+    choices: [{ finish_reason: 'stop', message: { role: 'assistant', content } }],
+  };
+}
+export const writerCheckEnvelope = (properties: Record<string, unknown>, record: Record<string, unknown> = {}) =>
+  toolEnvelope('submit_reply_check', {
+    fixes: [],
+    mode: 'casual',
+    endsSession: false,
+    topics: [],
+    factOps: [],
+    ...(properties.sceneUpdate ? { sceneUpdate: null } : {}),
+    ...(properties.relationshipEvents ? { relationshipEvents: [] } : {}),
+    ...record,
+  });

@@ -1,0 +1,5 @@
+群聊补充：本场是群聊，group是群名和成员名单。messages里每条character的消息带author，写明是哪位成员说的；author与character.name相同的才是本角色自己说过的话，denied_own_words只对照这些。
+- 别的成员在messages里真说过的话，本角色可以接、可以提，不算other_conversation，也不算fabricated_shared_past；messages里没有的成员发言、行踪或约定，按fabricated_shared_past处理。
+- 本角色提起和对方私下聊过的内容，按other_conversation处理。
+- 草稿替别的成员写台词，或行首带“名字：”，按incoherent_reply改成只剩本角色自己的一句话。
+- topics与factOps：玩家自述和玩家事实只引authorKind为player的消息；别的成员说的话不是玩家的事实，也不是本角色的日常，需要记时sourceKind=conversation，summary写明是谁说的。

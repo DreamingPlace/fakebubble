@@ -26,6 +26,7 @@ export const validRosterBirthday = (value: unknown): value is string =>
 
 /** A teammate's card and, when the published template has one, the birth date `todayContext` compares (the roster prints only its month and day, as `birthday`). */
 export interface WriterTeammate {
+  characterId: string;
   card: WriterRoster[number];
   birthDate?: unknown;
 }
@@ -42,6 +43,7 @@ export function writerTeammates(store: Pick<BusinessStore, 'get' | 'all'>, selfI
       const birthday = rosterBirthday(birthDate);
       if (card)
         return {
+          characterId: entry.characterId,
           card: {
             name: card.identity.names[0]!.text,
             aliases: othersAliases(card.identity.aliases).aliases,
@@ -51,6 +53,7 @@ export function writerTeammates(store: Pick<BusinessStore, 'get' | 'all'>, selfI
           birthDate,
         };
       return {
+        characterId: entry.characterId,
         card: {
           name: entry.presentation.displayName,
           aliases: [],

@@ -1,12 +1,16 @@
 import { createHash } from 'node:crypto';
 import { runningStatusSql } from '../admission/web-operation-status.ts';
 import type { Clock, MessageQuote } from '../../../packages/contracts/index.ts';
+import { GROUP_MEMBERS_MAX } from '../../../packages/contracts/web-groups.ts';
 import { WEB_LIMITS } from '../../../config/web-v1.ts';
 import { DomainError, ensure, RetryAfterError } from '../../../packages/domain/errors.ts';
 import type { WebAdmission } from '../admission/web-admission.ts';
 import { countReplyHour } from '../budget/web-reply-ends.ts';
 import { requireWebContent, webDataLifecycleEnabled } from '../admission/web-retention.ts';
 import { requirePublishedWebCharacter, webCharacterOnline } from '../characters/web-character-catalog.ts';
+import { cryptoUnit } from '../characters/web-welcome-choice.ts';
+import { GROUP_TURN, groupOf, openGroupConversation } from '../groups/web-group-conversation.ts';
+import type { WebGroups } from '../groups/web-groups.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { TURN_MAX_BUBBLES, TURN_MAX_PENDING, TURN_QUIET_MS, webTurnsInstalled } from './web-turn-schema.ts';
 
@@ -22,11 +26,19 @@ import { TURN_MAX_BUBBLES, TURN_MAX_PENDING, TURN_QUIET_MS, webTurnsInstalled } 
  * meaning; the earlier bubbles are found through `web_turn_bubbles.operation_id` (see `turnMemberIds`).
  * Money: the turn goes through WebAdmission.admit exactly like a single message, so one reservation / one charge per reply, and the
  * budget, UNKNOWN and re-queue rules downstream are untouched.
+ *
+ * A group's turn is the same turn: the same storage, the same closing, the same admission. What differs is that nobody is named when
+ * the bubble is sent (the row's character is GROUP_TURN): ONE member is picked when the turn closes, the first @mentioned one who can
+ * answer, else any who can, and the operation carries that character from then on.
  */
 export interface TurnActor {
   principalId: string;
   world_id: string;
   player_id: string;
+}
+export interface GroupTurnView extends TurnView {
+  /** The member who is replying; null until the turn is closed. */
+  characterId: string | null;
 }
 export interface TurnView {
   state: 'idle' | 'collecting' | 'replying' | 'refused';
@@ -80,6 +92,9 @@ export class WebTurns {
   private readonly clock: Clock;
   private readonly admission: WebAdmission;
   private readonly nextId: () => string;
+  /** Absent in a harness without groups: there is no group to send a bubble to. */
+  private readonly groups: WebGroups | undefined;
+  private readonly random: () => number;
   /** Called after a turn is admitted so the executor can start it at once. */
   onAdmitted: (() => void) | null = null;
   constructor(
@@ -87,11 +102,15 @@ export class WebTurns {
     clock: Clock,
     admission: WebAdmission,
     nextId: () => string = () => globalThis.crypto.randomUUID(),
+    groups?: WebGroups,
+    random: () => number = cryptoUnit,
   ) {
     this.store = store;
     this.clock = clock;
     this.admission = admission;
     this.nextId = nextId;
+    this.groups = groups;
+    this.random = random;
   }
 
   /**
@@ -102,8 +121,90 @@ export class WebTurns {
     actor: TurnActor,
     input: { requestId: string; characterId: string; text: string; quoteMessageId?: string | null; ipHash: string },
   ) {
+    ensure(typeof input.characterId === 'string', 'INVALID_TEXT');
+    return this.storeBubble(actor, input, [input.characterId], () => {
+      requirePublishedWebCharacter(this.store, input.characterId);
+      ensure(webCharacterOnline(this.store, input.characterId), 'WEB_CHARACTER_UNAVAILABLE');
+      return {
+        speaker: input.characterId,
+        conversationId:
+          this.store.get<{ id: string }>(
+            `SELECT id FROM conversations WHERE world_id=? AND private_character_id=? AND kind='private'`,
+            actor.world_id,
+            input.characterId,
+          )?.id ?? null,
+        create: () => this.admission.createConversation(actor.world_id, input.characterId).id,
+      };
+    });
+  }
+
+  /**
+   * One bubble to a group: the same rules as a private one, and the members it @mentions, who must be in the group. A group with fewer
+   * than two members who can answer takes no new bubble (GROUP_CHAT_NEEDS_MEMBERS).
+   */
+  addGroupBubble(
+    actor: TurnActor,
+    input: {
+      requestId: string;
+      groupId: string;
+      text: string;
+      quoteMessageId?: string | null;
+      mentions?: readonly string[];
+      ipHash: string;
+    },
+  ) {
+    const mentions = input.mentions ?? [];
+    ensure(
+      Array.isArray(mentions) &&
+        mentions.length <= GROUP_MEMBERS_MAX &&
+        mentions.every((id) => typeof id === 'string') &&
+        new Set(mentions).size === mentions.length,
+      'INVALID_REQUEST',
+    );
+    const sent = this.storeBubble(actor, input, [input.groupId, mentions], () => {
+      const { memberIds, availableIds } = this.openGroup(actor, input.groupId);
+      ensure(
+        mentions.every((id) => memberIds.includes(id)),
+        'GROUP_MENTION_INVALID',
+      );
+      return {
+        speaker: GROUP_TURN,
+        // Whoever is picked is admitted under the same rules; the first of them stands in for the dry run.
+        admitAs: availableIds[0]!,
+        conversationId: input.groupId,
+        mentions,
+      };
+    });
+    return { ...sent, turn: this.namingSpeaker(sent.turn) };
+  }
+
+  /**
+   * The gate of a group's turn, passed by every bubble and again when the turn closes: the members, and those who can answer now. Every
+   * member gets its place in the conversation, the one the player added since the last bubble too.
+   */
+  private openGroup(owner: Pick<TurnActor, 'principalId' | 'world_id'>, groupId: string) {
+    ensure(this.groups, 'NOT_FOUND');
+    const availableIds = this.groups.requireTurn(owner, groupId);
+    const { memberIds } = groupOf(this.store, owner.world_id, groupId);
+    openGroupConversation(this.store, owner.world_id, groupId, memberIds);
+    return { memberIds, availableIds };
+  }
+
+  /** `to`: what the request id stands for besides the text and the quote. `open` runs inside the transaction, after the lifecycle gate. */
+  private storeBubble(
+    actor: TurnActor,
+    input: { requestId: string; text: string; quoteMessageId?: string | null; ipHash: string },
+    to: readonly unknown[],
+    open: () => {
+      speaker: string;
+      admitAs?: string;
+      conversationId: string | null;
+      create?: () => string;
+      mentions?: readonly string[];
+    },
+  ) {
     ensure(REQUEST_ID.test(input.requestId), 'INVALID_REQUEST_ID');
-    ensure(typeof input.text === 'string' && typeof input.characterId === 'string', 'INVALID_TEXT');
+    ensure(typeof input.text === 'string', 'INVALID_TEXT');
     ensure(
       input.quoteMessageId === undefined ||
         input.quoteMessageId === null ||
@@ -112,7 +213,7 @@ export class WebTurns {
     );
     const quote = input.quoteMessageId ?? null;
     const hash = createHash('sha256')
-      .update(JSON.stringify([input.characterId, input.text, quote, 'bubble']))
+      .update(JSON.stringify([...to, input.text, quote, 'bubble']))
       .digest('hex');
     return this.store.transaction(() => {
       const prior = this.store.get<{ message_id: string; request_hash: string; conversation_id: string }>(
@@ -126,14 +227,13 @@ export class WebTurns {
           messageId: prior.message_id,
           conversationId: prior.conversation_id,
           duplicate: true as const,
-          turn: this.view(actor, input.characterId),
+          turn: this.viewConversation(actor, prior.conversation_id),
         };
       }
       // The lifecycle gate precedes everything else: expired content stays private.
       if (webDataLifecycleEnabled(this.store))
         requireWebContent(this.store, this.clock, actor.principalId, actor.world_id);
-      requirePublishedWebCharacter(this.store, input.characterId);
-      ensure(webCharacterOnline(this.store, input.characterId), 'WEB_CHARACTER_UNAVAILABLE');
+      const opened = open();
       ensure(
         input.text.trim().length > 0 &&
           [...input.text].length <= WEB_LIMITS.maxInputCodePoints &&
@@ -143,55 +243,51 @@ export class WebTurns {
       // The same decisions a single message gets (entitlement, points, trial counters, queue limits); nothing is written.
       this.admission.canAdmit({
         principalId: actor.principalId,
-        characterId: input.characterId,
+        characterId: opened.admitAs ?? opened.speaker,
         text: input.text,
         ipHash: input.ipHash,
       });
-      let conversation = this.store.get<{ id: string }>(
-        `SELECT id FROM conversations WHERE world_id=? AND private_character_id=? AND kind='private'`,
-        actor.world_id,
-        input.characterId,
-      );
       if (quote !== null)
         // Scoped to this identity, world and conversation: another conversation's message (or a message that does not exist) is refused.
         ensure(
-          conversation &&
+          opened.conversationId !== null &&
             this.store.get(
               'SELECT 1 FROM messages WHERE id=? AND world_id=? AND conversation_id=?',
               quote,
               actor.world_id,
-              conversation.id,
+              opened.conversationId,
             ),
           'QUOTE_UNAVAILABLE',
         );
-      const waiting = conversation
+      const waiting = opened.conversationId
         ? this.store.get<{ n: number }>(
             "SELECT count(*) n FROM web_turn_bubbles WHERE principal_id=? AND world_id=? AND conversation_id=? AND state='pending'",
             actor.principalId,
             actor.world_id,
-            conversation.id,
+            opened.conversationId,
           )!.n
         : 0;
       ensure(waiting < TURN_MAX_PENDING, 'WEB_TURN_BUBBLES_FULL');
-      if (!conversation) conversation = this.admission.createConversation(actor.world_id, input.characterId);
+      const conversationId = opened.conversationId ?? opened.create!();
       const now = this.clock.now();
       const messageId = this.nextId();
       this.store.run(
-        `INSERT INTO messages(id,world_id,conversation_id,author_kind,author_id,body,created_at,delivery,request_id,request_hash)
-        VALUES (?,?,?,'player',?,?,?,'text',?,?)`,
+        `INSERT INTO messages(id,world_id,conversation_id,author_kind,author_id,body,created_at,delivery,request_id,request_hash,
+          mentioned_ids_json) VALUES (?,?,?,'player',?,?,?,'text',?,?,?)`,
         messageId,
         actor.world_id,
-        conversation.id,
+        conversationId,
         actor.player_id,
         input.text,
         now,
         input.requestId,
         hash,
+        opened.mentions?.length ? JSON.stringify(opened.mentions) : null,
       );
       this.store.run(
         'INSERT INTO outbox(world_id,conversation_id,message_id,created_at) VALUES (?,?,?,?)',
         actor.world_id,
-        conversation.id,
+        conversationId,
         messageId,
         now,
       );
@@ -201,8 +297,8 @@ export class WebTurns {
         messageId,
         actor.principalId,
         actor.world_id,
-        conversation.id,
-        input.characterId,
+        conversationId,
+        opened.speaker,
         input.requestId,
         hash,
         quote,
@@ -210,37 +306,55 @@ export class WebTurns {
         now,
       );
       // The fifth waiting bubble closes the batch right now (when no reply is running); otherwise the quiet period decides.
-      this.closeConversation(actor.principalId, actor.world_id, conversation.id, now, true);
+      this.closeConversation(actor.principalId, actor.world_id, conversationId, now, true);
       return {
         messageId,
-        conversationId: conversation.id,
+        conversationId,
         duplicate: false as const,
-        turn: this.view(actor, input.characterId),
+        turn: this.viewConversation(actor, conversationId),
       };
     });
   }
 
   /** What the page shows: nothing, collecting (with the moment the quiet period ends), her reply running, or a refused turn. */
   view(actor: TurnActor, characterId: string): TurnView {
-    const idle: TurnView = { state: 'idle', dueAt: null, pending: 0, operationId: null, errorCode: null };
-    if (!webTurnsInstalled(this.store)) return idle;
     const conversation = this.store.get<{ id: string }>(
       `SELECT id FROM conversations WHERE world_id=? AND private_character_id=? AND kind='private'`,
       actor.world_id,
       characterId,
     );
-    if (!conversation) return idle;
+    return this.viewConversation(actor, conversation?.id);
+  }
+
+  /** The same for a group: a member is replying, whichever it is. */
+  viewGroup(actor: TurnActor, groupId: string): GroupTurnView {
+    ensure(this.groups, 'NOT_FOUND');
+    this.groups.requireReadable(actor, groupId);
+    return this.namingSpeaker(this.viewConversation(actor, groupId));
+  }
+
+  private namingSpeaker(turn: TurnView): GroupTurnView {
+    const speaker = this.store.get<{ character_id: string }>(
+      'SELECT character_id FROM web_operations WHERE id=?',
+      turn.operationId,
+    );
+    return { ...turn, characterId: speaker?.character_id ?? null };
+  }
+
+  private viewConversation(actor: TurnActor, conversationId: string | undefined): TurnView {
+    const idle: TurnView = { state: 'idle', dueAt: null, pending: 0, operationId: null, errorCode: null };
+    if (conversationId === undefined || !webTurnsInstalled(this.store)) return idle;
     const busy = this.store.get<{ id: string }>(
       `SELECT id FROM web_operations WHERE principal_id=? AND world_id=? AND conversation_id=? AND ${BUSY} ORDER BY created_at DESC LIMIT 1`,
       actor.principalId,
       actor.world_id,
-      conversation.id,
+      conversationId,
     );
     const pending = this.store.get<{ n: number; last: number | null }>(
       "SELECT count(*) n,max(created_at) last FROM web_turn_bubbles WHERE principal_id=? AND world_id=? AND conversation_id=? AND state='pending'",
       actor.principalId,
       actor.world_id,
-      conversation.id,
+      conversationId,
     )!;
     if (busy) return { state: 'replying', dueAt: null, pending: pending.n, operationId: busy.id, errorCode: null };
     if (pending.n > 0)
@@ -256,14 +370,14 @@ export class WebTurns {
       ORDER BY created_at DESC LIMIT 1`,
       actor.principalId,
       actor.world_id,
-      conversation.id,
+      conversationId,
     );
     const last = this.store.get<{ operation_id: string | null }>(
       `SELECT operation_id FROM web_turn_bubbles WHERE principal_id=? AND world_id=? AND conversation_id=? AND state='turn'
       ORDER BY created_at DESC LIMIT 1`,
       actor.principalId,
       actor.world_id,
-      conversation.id,
+      conversationId,
     );
     if (refused && !last)
       return { state: 'refused', dueAt: null, pending: 0, operationId: null, errorCode: refused.refused_code };
@@ -293,8 +407,9 @@ export class WebTurns {
       ip_hash: string;
       created_at: number;
       body: string;
+      mentioned_ids_json: string | null;
     }>(
-      `SELECT b.message_id,b.character_id,b.ip_hash,b.created_at,m.body FROM web_turn_bubbles b JOIN messages m ON m.id=b.message_id
+      `SELECT b.message_id,b.character_id,b.ip_hash,b.created_at,m.body,m.mentioned_ids_json FROM web_turn_bubbles b JOIN messages m ON m.id=b.message_id
       WHERE b.principal_id=? AND b.world_id=? AND b.conversation_id=? AND b.state='pending' ORDER BY m.seq LIMIT ?`,
       principalId,
       worldId,
@@ -332,7 +447,10 @@ export class WebTurns {
         this.admission.admit({
           principalId,
           requestId: `turn.${first.message_id}`,
-          characterId: first.character_id,
+          characterId:
+            first.character_id === GROUP_TURN
+              ? this.pickMember({ principalId, world_id: worldId }, conversationId, pending)
+              : first.character_id,
           text: last.body,
           ipHash: first.ip_hash,
           anchor: { messageId: last.message_id, conversationId },
@@ -351,6 +469,20 @@ export class WebTurns {
       );
     this.onAdmitted?.();
     return admitted.operationId;
+  }
+
+  /** Who answers a group's turn: the first member it @mentions who can answer now, else one of those who can, at random. */
+  private pickMember(
+    owner: Pick<TurnActor, 'principalId' | 'world_id'>,
+    groupId: string,
+    bubbles: readonly { mentioned_ids_json: string | null }[],
+  ) {
+    const { availableIds } = this.openGroup(owner, groupId);
+    return (
+      bubbles
+        .flatMap(({ mentioned_ids_json: ids }) => (ids ? (JSON.parse(ids) as string[]) : []))
+        .find((id) => availableIds.includes(id)) ?? availableIds[Math.floor(this.random() * availableIds.length)]!
+    );
   }
 
   /** Closes every batch whose quiet period is over. Idempotent; the alarm and the timer both call it. */

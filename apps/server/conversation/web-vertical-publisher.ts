@@ -644,6 +644,9 @@ export class WebVerticalPublisher {
       const { request, row } = readWebV7Request(this.store, claim.operationId);
       // The turn's bubbles (a single message is its own turn).
       const members = turnMemberIds(this.store, claim.operationId, claim.inputMessageId);
+      // In a private chat every line she read is hers or was answered by her; in a group another member's turn is a source too.
+      const group = request.conversation?.kind === 'group';
+      const answered = group ? { sql: '', args: [] } : { sql: 'AND p.character_id=?', args: [claim.characterId] };
       const turnsInstalled = webTurnsInstalled(this.store);
       for (const message of request.messages) {
         const current = this.store.get<{
@@ -685,13 +688,13 @@ export class WebVerticalPublisher {
                     `SELECT 1 FROM web_publication_items i JOIN web_publications p
             ON p.operation_id=i.operation_id WHERE i.message_id=? AND i.origin IN ('narrative','text_fallback')
             AND p.principal_id=? AND p.player_id=? AND p.world_id=? AND p.conversation_id=?
-            AND p.character_id=?`,
+            ${answered.sql}`,
                     message.id,
                     claim.principalId,
                     claim.playerId,
                     claim.worldId,
                     claim.conversationId,
-                    claim.characterId,
+                    ...answered.args,
                   )
               : this.store.get(
                   `SELECT 1 FROM web_publications p
@@ -701,14 +704,14 @@ export class WebVerticalPublisher {
                   " b.state='turn' AND b.operation_id=p.operation_id)"
                 : ''
             }) AND p.principal_id=? AND p.player_id=? AND p.world_id=?
-              AND p.conversation_id=? AND p.character_id=?`,
+              AND p.conversation_id=? ${answered.sql}`,
                   message.id,
                   ...(turnsInstalled ? [message.id] : []),
                   claim.principalId,
                   claim.playerId,
                   claim.worldId,
                   claim.conversationId,
-                  claim.characterId,
+                  ...answered.args,
                 ),
             'WEB_PUBLICATION_CONTEXT_SOURCE_CHANGED',
           );
@@ -719,9 +722,10 @@ export class WebVerticalPublisher {
           row.voice_version.length > 0 &&
           row.memory_version === memoryVersion(this.user, scope) &&
           row.player_context_key === playerContextKey(this.user, scope) &&
-          row.relationship_version === relationshipVersion(this.user, scope) &&
+          row.relationship_version === (group ? 0 : relationshipVersion(this.user, scope)) &&
           row.scene_revision === sceneRevision(this.user, scope) &&
-          JSON.stringify(request.sceneContext) === JSON.stringify(sceneState(this.user, scope, now)),
+          JSON.stringify(request.sceneContext) ===
+            JSON.stringify(group ? undefined : sceneState(this.user, scope, now)),
         'WEB_PUBLICATION_MATERIAL_CHANGED',
       );
       const stored = this.store.get<{
@@ -884,24 +888,26 @@ export class WebVerticalPublisher {
         claim.operationId,
         JSON.stringify([]),
       );
-      this.store.run(
-        'INSERT INTO relationship_job_contexts VALUES (?,?,?,?,?)',
-        claim.worldId,
-        claim.conversationId,
-        claim.characterId,
-        claim.operationId,
-        JSON.stringify(request.messages),
-      );
-      const context = request.sceneContext;
-      this.store.run(
-        'INSERT INTO scene_job_contexts VALUES (?,?,?,?,?,?)',
-        claim.worldId,
-        claim.conversationId,
-        claim.characterId,
-        claim.operationId,
-        JSON.stringify(context),
-        snapshot.input_seq,
-      );
+      // What the closeness and scene records of this reply were judged from; a group has neither.
+      if (!group) {
+        this.store.run(
+          'INSERT INTO relationship_job_contexts VALUES (?,?,?,?,?)',
+          claim.worldId,
+          claim.conversationId,
+          claim.characterId,
+          claim.operationId,
+          JSON.stringify(request.messages),
+        );
+        this.store.run(
+          'INSERT INTO scene_job_contexts VALUES (?,?,?,?,?,?)',
+          claim.worldId,
+          claim.conversationId,
+          claim.characterId,
+          claim.operationId,
+          JSON.stringify(request.sceneContext),
+          snapshot.input_seq,
+        );
+      }
       validateDialogueMemoryEvidence(this.user, scope, claim.operationId, candidate);
       const published: MessageDTO[] = [],
         messageIds: string[] = [];

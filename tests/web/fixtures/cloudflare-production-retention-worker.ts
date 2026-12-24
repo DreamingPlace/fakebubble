@@ -9,7 +9,7 @@ import { WebDurableStore } from '../../../apps/server/cloudflare/web-store.ts';
 import { PrivateMediaObjects } from '../../../apps/server/cloudflare/media-objects.ts';
 import { WebCloudRetention } from '../../../apps/server/cloudflare/web-retention.ts';
 import { webR2Migrations } from '../../../workers/web-cloudflare/migrations.ts';
-import { endTrial } from './worker-fixture.ts';
+import { endTrial, markAttemptUnknown } from './worker-fixture.ts';
 type Context = {
   id: { toString(): string };
   storage: DurableSQLStorage & AlarmStorage;
@@ -103,8 +103,10 @@ export class WebBusinessObject extends ProductionObject {
     }
     if (path === '/__test/seed-unknown') {
       // Real rows from a completed operation, moved to the UNKNOWN dispatch state the way a lost response leaves them.
-      sql.exec(
-        "UPDATE web_provider_attempts SET state='unknown',settled_at=NULL,outcome=NULL,usage_units=NULL,charged_micros=NULL WHERE rowid IN (SELECT rowid FROM web_provider_attempts ORDER BY operation_id,phase,ordinal LIMIT 2)",
+      markAttemptUnknown(
+        sql.exec.bind(sql),
+        'rowid IN (SELECT rowid FROM web_provider_attempts ORDER BY operation_id,phase,ordinal LIMIT 2)',
+        [],
       );
       sql.exec(
         "INSERT INTO web_embed_attempts(id,kind,world_id,conversation_id,character_id,model,texts,max_units,price_micros_per_million,held_micros,state,lease_expires_at,created_at,sent_at) VALUES ('embed-unknown-1','index','w','c','ch','m',1,10,5,5,'unknown',1,1,1),('embed-sent-1','index','w','c','ch','m',1,10,5,5,'sent',1,1,1)",
