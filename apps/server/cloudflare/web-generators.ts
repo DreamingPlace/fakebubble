@@ -208,7 +208,7 @@ export function webCloudSpeech(binding: WebGenerationBinding): FakeFish {
       signal,
     );
     if (!result.ok) {
-      if (result.generation) throw new SpeechFailure(result.code, result.generation);
+      if (result.generation) throw new SpeechFailure(result.code, result.generation, result.wav ?? null);
       throw new DomainError(result.code);
     }
     const value = result.value;

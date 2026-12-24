@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer';
-import { isFishModel, type SpeechResult } from '../../packages/contracts/audio.ts';
+import { isFishModel, type FishModel, type SpeechResult, type WavShape } from '../../packages/contracts/audio.ts';
 import { DomainError, ensure } from '../../packages/domain/errors.ts';
+import { wavShape } from './wav.ts';
 
 export type AudioGeneration = Pick<
   SpeechResult,
@@ -52,17 +53,32 @@ export function audioGeneration(value: unknown): AudioGeneration {
 }
 export class SpeechFailure extends DomainError {
   readonly generation: AudioGeneration;
-  constructor(code: string, generation: AudioGeneration) {
+  /** The shape of the refused body, when a body was refused. */
+  readonly wav: WavShape | null;
+  constructor(code: string, generation: AudioGeneration, wav: WavShape | null = null) {
     super(code);
     this.generation = audioGeneration(generation);
+    this.wav = wav;
   }
+}
+/** A complete answer that was refused is a known bill when its metadata is for exactly the request that was sent. */
+export function billedRejection(
+  error: unknown,
+  sent: { model: FishModel; bytes: number; text: string },
+): error is SpeechFailure {
+  return (
+    error instanceof SpeechFailure &&
+    error.generation.model === sent.model &&
+    error.generation.inputUTF8Bytes === sent.bytes &&
+    error.generation.inputCharacters === [...sent.text].length
+  );
 }
 
 /** Complete rejected audio for private QA recording; binary data stays out of serialized errors. */
 export class AudioValidationFailure extends SpeechFailure {
   #audio: Buffer;
   constructor(code: string, audio: Uint8Array, generation: AudioValidationFailure['generation']) {
-    super(code, generation);
+    super(code, generation, wavShape(audio));
     this.#audio = Buffer.from(audio);
   }
   rejectedAudio() {

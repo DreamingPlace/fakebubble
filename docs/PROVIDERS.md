@@ -129,6 +129,32 @@ given, and a cached sample is per model (its clip id and fingerprint include the
 A welcome or footer take made in the workbench is recorded with the model in force when it is made (the character's own, else
 the site switch) and stays as recorded; the published binding follows the character's setting, not the clips. The local
 `scripts/web-provider.ts render-assets` action still renders the clips it fills in as `s2.1-pro`.
+
+## WAV sizes, and a voice call that gives no usable audio (every Fish model)
+
+[Fish's docs](https://docs.fish.audio/developer-guide/compat/capabilities) (checked 2026-12-24): "WAV responses carry a placeholder
+header: trust the byte count, not the header", RIFF size 4294967076 (`0xFFFFFF24`) and `data` size 4294967040 (`0xFFFFFF00`), "on
+buffered responses and streams alike". `finalizeFishWav` (`workers/audio/wav.ts`) runs once the body is complete. It walks the chunks
+to `data`, so other chunks and a longer `fmt ` before it are allowed, and writes the real sizes only over placeholders: RIFF 36 (or
+the size of the header alone) with `data` 0, or a RIFF size larger than the body with a `data` size of 0, `0xFFFFFFFF` or
+`0xFFFFFF00`. Any other wrong size is a truncated body and stays `INCOMPLETE_WAV`. After placeholder sizes everything to the end of the
+body is taken as audio.
+
+A complete answer that is refused (a bad WAV, silence, another sample rate or channel count) is a **known bill**: the call is
+recorded as failed with its full charge and is never sent again.
+
+- **A reply** is published as text, like one whose 429 retries are used up, and the voice points come back (`no_voice`). Its
+  `fallback_reason` is `rate_limited` in both cases: the column's CHECK has no other value for a voice that was called. The attempt's
+  receipt tells them apart.
+- **Admin speech and takes** answer `SPEECH_AUDIO_INVALID`.
+- **`pnpm voice:samples` and `render-assets`** stop with the code and keep the hold.
+
+An UNKNOWN voice call is none of this: it fails the reply, is never sent again and its money stays held.
+
+**What is recorded for a refused WAV** (`wav` in the call's `receipt_json`; the two scripts print it with the error, their ledger holds
+no receipt text): the body length, the RIFF size, the tag and declared size of each chunk (at most 8), and the offset where `RIFF`
+stands again later in the body (`laterRiff`: several WAV pieces joined together). Never audio bytes or text.
+
 # Text providers (Part 21b)
 
 Players choose the model that WRITES their replies: DeepSeek (default), Gemini 3.8 Flash, Grok 4.7. Checked on **2026-10-15** with

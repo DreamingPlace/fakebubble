@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
-import type { PCMInfo } from '../../packages/contracts/audio.ts';
-import { ensure } from '../../packages/domain/errors.ts';
+import type { PCMInfo, WavShape } from '../../packages/contracts/audio.ts';
+import { DomainError, ensure } from '../../packages/domain/errors.ts';
 
 const PCM_GUID = Buffer.from('0100000000001000800000aa00389b71', 'hex');
 /** Strict RIFF/WAVE PCM16 parser, including Apple's WAVE_FORMAT_EXTENSIBLE output. */
@@ -62,31 +62,72 @@ export function inspectPCM(bytes: Uint8Array, maximumMs = 600_000): PCMInfo {
   return { ...data, channels: format.channels, sampleRate: format.sampleRate, frames, durationMs };
 }
 
-/** Call only after Fish's bounded HTTP body reaches EOF; never repairs a finite, truncated WAV. */
+const isWave = (buffer: Buffer) =>
+  buffer.length >= 12 && buffer.toString('latin1', 0, 4) === 'RIFF' && buffer.toString('latin1', 8, 12) === 'WAVE';
+/** The chunk headers in order, by their declared sizes, for as long as a whole header fits in the body. */
+function* chunkHeaders(wave: Buffer) {
+  for (let offset = 12; offset + 8 <= wave.length; ) {
+    const size = wave.readUInt32LE(offset + 4);
+    yield { tag: wave.toString('latin1', offset, offset + 4), size, payload: offset + 8 };
+    offset += 8 + size + (size % 2);
+  }
+}
+
+const SHAPE_CHUNKS_MAX = 8;
+/** Chunks that may follow the audio. A wrong data size lands the walk in the samples, so no other tag is copied from there. */
+const TRAILING_TAGS: ReadonlySet<string> = new Set(['LIST', 'fact', 'JUNK', 'bext', 'cue ', 'smpl', 'id3 ', 'ID3 ']);
+export function wavShape(bytes: Uint8Array): WavShape {
+  const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const chunks: WavShape['chunks'] = [];
+  const later = buffer.indexOf('RIFF', 1, 'latin1');
+  const laterRiff = later < 0 ? null : later;
+  if (!isWave(buffer)) return { bytes: buffer.length, riffSize: null, chunks, laterRiff };
+  let audio = false;
+  for (const { tag, size } of chunkHeaders(buffer)) {
+    if (chunks.length === SHAPE_CHUNKS_MAX || !(audio ? TRAILING_TAGS.has(tag) : /^[ -~]{4}$/.test(tag))) break;
+    chunks.push({ tag, size });
+    audio ||= tag === 'data';
+  }
+  return { bytes: buffer.length, riffSize: buffer.readUInt32LE(4), chunks, laterRiff };
+}
+/** A complete body that is not usable audio, with the shape it had. */
+export class WavRejection extends DomainError {
+  readonly wav: WavShape;
+  constructor(code: string, body: Uint8Array) {
+    super(code);
+    this.wav = wavShape(body);
+  }
+}
+
+/** Data sizes an encoder writes before it knows the length: an empty header, UINT_MAX, and the one Fish documents. */
+const PLACEHOLDER_DATA_SIZES: ReadonlySet<number> = new Set([0, 0xffffffff, 0xffffff00]);
+/** Writes the real sizes over placeholders. Finite sizes are never touched, so a truncated body stays refused. */
+function repairPlaceholderSizes(audio: Buffer): boolean {
+  if (!isWave(audio)) return false;
+  let formatted = false;
+  for (const { tag, size, payload } of chunkHeaders(audio)) {
+    if (tag === 'fmt ') formatted = true;
+    if (tag !== 'data') continue;
+    const riffSize = audio.readUInt32LE(4);
+    // The RIFF size of a header written before any audio: with, or without, the chunks that stand before the data.
+    const emptyHeader = size === 0 && (riffSize === 36 || riffSize === payload - 8);
+    const placeholder = emptyHeader || (PLACEHOLDER_DATA_SIZES.has(size) && riffSize > audio.length);
+    if (!formatted || !placeholder || payload === audio.length) return false;
+    audio.writeUInt32LE(audio.length - 8, 4);
+    audio.writeUInt32LE(audio.length - payload, payload - 4);
+    return true;
+  }
+  return false;
+}
+/** Call only after Fish's bounded HTTP body reaches EOF: the byte count is then the length of the audio. */
 export function finalizeFishWav(bytes: Uint8Array): { audio: Buffer; finalized: boolean } {
   const audio = Buffer.from(bytes);
-  let finalized = false;
-  if (
-    audio.length > 44 &&
-    audio.toString('ascii', 0, 4) === 'RIFF' &&
-    audio.toString('ascii', 8, 16) === 'WAVEfmt ' &&
-    audio.readUInt32LE(16) === 16 &&
-    audio.toString('ascii', 36, 40) === 'data'
-  ) {
-    const riffSize = audio.readUInt32LE(4);
-    const dataSize = audio.readUInt32LE(40);
-    // Empty upstream header, UINT_MAX, or the exact hosted-API streaming pair captured in QA.
-    if (
-      (riffSize === 36 && dataSize === 0) ||
-      (riffSize === 0xffffffff && dataSize === 0xffffffff) ||
-      (riffSize === 0xffffff24 && dataSize === 0xffffff00)
-    ) {
-      audio.writeUInt32LE(audio.length - 8, 4);
-      audio.writeUInt32LE(audio.length - 44, 40);
-      finalized = true;
-    }
+  const finalized = repairPlaceholderSizes(audio);
+  try {
+    inspectPCM(audio, 60_000);
+  } catch (error) {
+    throw error instanceof DomainError ? new WavRejection(error.code, bytes) : error;
   }
-  inspectPCM(audio, 60_000);
   return { audio, finalized };
 }
 

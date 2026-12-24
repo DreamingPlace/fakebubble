@@ -432,7 +432,10 @@ export class WebProviderExecutor {
     return (this.offlineLedger ??= new WebProviderOffline(this.store, this.clock));
   }
 
-  /** Voice gave up (no audio slot in time, or HTTP 429 retries used up): publish the reviewed text as text. */
+  /**
+   * Voice gave up (no audio slot in time, HTTP 429 retries used up, or a billed call without usable audio): publish the reviewed text
+   * as text.
+   */
   private fallback(lease: WebCoordinatorLease, operationId: string, decide: boolean) {
     if (this.falling.has(operationId)) return;
     this.falling.add(operationId);

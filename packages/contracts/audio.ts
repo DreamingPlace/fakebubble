@@ -58,6 +58,15 @@ export interface PCMInfo {
   dataOffset: number;
   dataLength: number;
 }
+/** What a refused WAV body looked like: lengths, offsets and each chunk's tag and declared size. Never audio or text. */
+export interface WavShape {
+  bytes: number;
+  /** Null when the body has no RIFF/WAVE header. */
+  riffSize: number | null;
+  chunks: { tag: string; size: number }[];
+  /** Where 'RIFF' stands again after the start of the body, as it does when several WAV pieces are joined; else null. */
+  laterRiff: number | null;
+}
 export interface SpeechResult {
   jobId: string;
   voice: VoiceIdentity;

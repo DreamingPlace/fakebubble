@@ -394,7 +394,11 @@ export class FishAudio implements SpeechGenerator {
       return result;
     } catch (error) {
       if (error instanceof SpeechFailure && (signal.aborted || timeout.aborted))
-        throw new SpeechFailure(signal.aborted ? 'AUDIO_REQUEST_ABORTED' : 'AUDIO_REQUEST_TIMEOUT', error.generation);
+        throw new SpeechFailure(
+          signal.aborted ? 'AUDIO_REQUEST_ABORTED' : 'AUDIO_REQUEST_TIMEOUT',
+          error.generation,
+          error.wav,
+        );
       if (signal.aborted) throw new DomainError('AUDIO_REQUEST_ABORTED');
       if (timeout.aborted) throw new DomainError('AUDIO_REQUEST_TIMEOUT');
       if (error instanceof DomainError) throw error;
