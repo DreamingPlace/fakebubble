@@ -69,6 +69,8 @@ class Pool {
     });
   }
 }
+/** What calls into generation and budget threw. The object itself keeps only fixed codes, so a test reads the message here. */
+const thrown: string[] = [];
 const contexts = new AsyncLocalStorage<number>();
 let nextContext = 1;
 /** Every invocation entry point of the object runs in its own context, with its own 6 connections. */
@@ -133,6 +135,9 @@ function limited<T extends object>(target: T, connections: Connections, mode: 's
         const free = await connections.acquire();
         try {
           return await (object as any)[property](...args);
+        } catch (error) {
+          if (thrown.length < 20) thrown.push(`${property}: ${error instanceof Error ? error.message : String(error)}`);
+          throw error;
         } finally {
           free();
         }
@@ -206,8 +211,9 @@ export class WebBusinessObject extends Retention {
       const rows = (query: string) => this.storage.sql.exec(query).toArray();
       return Response.json({
         bubbles: rows('SELECT message_id,state,operation_id,refused_code,created_at FROM web_turn_bubbles'),
+        thrown,
         replies: rows(`SELECT o.id,o.principal_id principal,o.status,o.created_at,o.lease_token IS NOT NULL leased,
-          m.text_started_at started_at,p.published_at,e.ended_at,e.code end_code,e.detail,m.fallback_reason,
+          m.text_started_at started_at,p.published_at,e.ended_at,e.code end_code,e.stage end_stage,e.detail,m.fallback_reason,
           m.audio_rate_limit_retries,
           (SELECT count(*) FROM web_publication_items i WHERE i.operation_id=o.id AND i.origin<>'trial_footer') bubbles,
           (SELECT count(*) FROM web_publication_items i WHERE i.operation_id=o.id AND i.origin='narrative') voiced

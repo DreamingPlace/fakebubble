@@ -66,6 +66,7 @@ interface Ledger {
     published_at: number | null;
     ended_at: number | null;
     end_code: string | null;
+    end_stage: string | null;
     detail: string | null;
     fallback_reason: string | null;
     audio_rate_limit_retries: number | null;
@@ -76,6 +77,7 @@ interface Ledger {
   speakers: { turn_id: string; operation_id: string | null }[];
   capacity: { provider: string; stage: string; phase: string; capacity: number; reserved: number }[];
   runningSegments: number;
+  thrown: string[];
   noted: { code: string | null; detail: string | null; note_code: string | null }[];
 }
 
@@ -280,7 +282,9 @@ async function run(t: TestContext, n: number, mixed: boolean) {
     groupSecond: chat('group', true),
     privateFailureRate: allPrivate.filter((r) => !r.answered).length / allPrivate.length,
     expiredBehindOwnReply: results.filter((r) => r.behindOwnReply).length,
-    failedBy: tally(book.replies.filter((r) => r.status !== 'published').map((r) => `${r.end_code} ${r.detail}`)),
+    failedBy: tally(
+      book.replies.filter((r) => r.status !== 'published').map((r) => `${r.end_code} ${r.end_stage} ${r.detail}`),
+    ),
     turnMsBySpeakers: { 1: spread(turnMs[1]!), 2: spread(turnMs[2]!), 3: spread(turnMs[3]!) },
     turnEnds: tally(book.turns.map((turn) => turn.end_code ?? 'open')),
     replies: tally(book.replies.map((r) => r.status)),
@@ -337,7 +341,7 @@ async function run(t: TestContext, n: number, mixed: boolean) {
   assert.ok(report.fish429Retries > 0, why);
   assert.ok(report.replyBubbles['1']! > 0 && report.replyBubbles['2']! > 0, why);
   for (const kind of [report.private, report.privateSecond, report.group, report.groupSecond])
-    assert.equal(kind.unexpectedFailures, 0, why);
+    assert.equal(kind.unexpectedFailures, 0, `${why} thrown by a service call: ${JSON.stringify(book.thrown)}`);
   if (mixed) {
     assert.ok(turnMs[1]!.length && turnMs[2]!.length && turnMs[3]!.length, 'turns of 1, 2 and 3 speakers ran: ' + why);
     // A turn ends early only when its first reply did: no later speaker failed.
