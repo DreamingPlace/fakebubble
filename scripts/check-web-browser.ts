@@ -460,28 +460,41 @@ async function checkGroups(view: any) {
   // With reduced motion the same steps move nothing: neither what still moves when it is looked at, nor what has ended by then. On a
   // slow machine a short fade is over before the look, so each end is noted as it happens.
   await wear('light');
-  await finished(view);
-  await view.evaluate(() => {
-    const ended: { target: Element; ms: number }[] = [];
+  await view.evaluate(async () => {
+    // The noting starts on a page at rest. The browser tells an end in a frame of its own, so one quiet frame could still be followed by
+    // the ends of the theme's cross-fade.
+    for (let quiet = 0; quiet < 2; ) {
+      await new Promise(requestAnimationFrame);
+      const moves = document
+        .getAnimations()
+        .some((move) => move.playState === 'running' && move.effect?.getComputedTiming().iterations !== Infinity);
+      quiet = moves || document.documentElement.classList.contains('theme-fade') ? 0 : quiet + 1;
+    }
+    const ended: { target: Element; name: string; ms: number }[] = [];
     Object.assign(window, { ended });
-    for (const end of ['animationend', 'transitionend'] as const)
-      document.addEventListener(end, (event) => {
-        ended.push({ target: event.target as Element, ms: event.elapsedTime * 1000 });
+    const note = (event: AnimationEvent | TransitionEvent) =>
+      ended.push({
+        target: event.target as Element,
+        name: 'propertyName' in event ? event.propertyName : event.animationName,
+        ms: event.elapsedTime * 1000,
       });
+    document.addEventListener('animationend', note);
+    document.addEventListener('transitionend', note);
   });
   await view.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   const still = async (what: string) =>
     assert.deepEqual(
       await view.evaluate(() => {
-        const { ended } = window as unknown as { ended: { target: Element; ms: number }[] };
+        const { ended } = window as unknown as { ended: { target: Element; name: string; ms: number }[] };
         const running = document.getAnimations().map((move) => ({
           target: (move.effect as KeyframeEffect | null)?.target,
+          name: move instanceof CSSTransition ? move.transitionProperty : (move as CSSAnimation).animationName,
           ms: Number(move.effect?.getComputedTiming().duration),
         }));
-        return [...ended.splice(0), ...running].flatMap(({ target, ms }) =>
+        return [...ended.splice(0), ...running].flatMap(({ target, name, ms }) =>
           // The page's one rule for reduced motion leaves every transition 0.01 ms.
           ms > 1 && target?.closest('.group-side, .group-page, .side-row, .main-area')
-            ? [target.className.toString()]
+            ? [`${target.getAttribute('class')}: ${name}, ${ms} ms`]
             : [],
         );
       }),
