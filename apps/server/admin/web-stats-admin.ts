@@ -583,7 +583,7 @@ export function readSpendRecent(store: Store, now: number, range: SpendRecentRan
       }>(
         `SELECT a.settled_at,a.provider,a.model,a.phase,a.charged_micros,t.user_type FROM web_provider_attempts a
         LEFT JOIN web_operation_user_types t ON t.operation_id=a.operation_id
-        WHERE a.settled_at>=? AND a.settled_at<=? AND a.charged_micros IS NOT NULL`,
+        WHERE a.settled_at>=? AND a.settled_at<=? AND a.charged_micros IS NOT NULL AND a.outcome<>'not_dispatched'`,
         from,
         now,
       )

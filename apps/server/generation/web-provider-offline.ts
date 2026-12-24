@@ -29,6 +29,8 @@ import { noteUnknownCode } from '../admin/web-unknown-calls.ts';
 import { settleUnknownBill, type SHARED_ENTRY_MISSING } from '../budget/web-unknown-bill.ts';
 import { WebDispatchLedger } from '../budget/web-dispatch-ledger.ts';
 import { recordReplyEnd, type ReplyEndCause } from '../budget/web-reply-ends.ts';
+import { clearPendingSettlement } from '../budget/web-cost66b-schema.ts';
+import { isReleasedUnsent, releaseUnsentCall, stageRequeued } from '../budget/web-unsent-calls.ts';
 import { requireWebRuntime, type WebRuntimeStore as WebStore } from '../platform/web-store-contract.ts';
 import { requireCurrentInputSnapshot } from './web-input-snapshot.ts';
 import { checkWebV7SceneAtDispatch, framePinsMatch } from './web-v7-request.ts';
@@ -387,6 +389,8 @@ export class WebProviderOffline {
         input.phase,
         input.ordinal,
       );
+      // A re-queued stage holds its never-sent attempt again, under the same shared reservation: the request must be the same one.
+      const released = prior !== undefined && isReleasedUnsent(prior);
       if (prior) {
         ensure(
           sameScope(prior, input) &&
@@ -399,7 +403,8 @@ export class WebProviderOffline {
             prior.max_units === input.maxUnits,
           'WEB_PROVIDER_ATTEMPT_CONFLICT',
         );
-        return { duplicate: true as const, heldMicros: prior.held_micros };
+        if (!released) return { duplicate: true as const, heldMicros: prior.held_micros };
+        ensure(this.isRequeued(input), 'WEB_PROVIDER_ATTEMPT_CONFLICT');
       }
       // The ONE deliberate exception to "budget is reserved before every provider call": a BYOK text call is paid for by
       // the player's own provider account. It is recorded here (state, dispatch ticket, UNKNOWN rule) under the bookkeeping
@@ -416,7 +421,7 @@ export class WebProviderOffline {
         now,
       );
       ensure(price, 'WEB_PROVIDER_PRICE_REQUIRED');
-      const held = byok ? 1 : price.upper_micros_per_unit * input.maxUnits;
+      const held = released ? prior.held_micros : byok ? 1 : price.upper_micros_per_unit * input.maxUnits;
       ensure(
         positive(held) &&
           this.store.run(
@@ -431,6 +436,19 @@ export class WebProviderOffline {
           ).changes === 1,
         'WEB_PROVIDER_BUDGET_EXHAUSTED',
       );
+      if (released) {
+        this.store.run(
+          `UPDATE web_provider_attempts SET state='not_sent',outcome=NULL,usage_units=NULL,charged_micros=NULL,receipt_json=NULL,
+          settled_at=NULL,stage_version=NULL,lease_epoch=NULL,lease_token=NULL,created_at=?
+          WHERE operation_id=? AND phase=? AND ordinal=?`,
+          now,
+          input.operationId,
+          input.phase,
+          input.ordinal,
+        );
+        clearPendingSettlement(this.store, input);
+        return { duplicate: false as const, heldMicros: held };
+      }
       this.store.run(
         `INSERT INTO web_provider_attempts(operation_id,phase,ordinal,principal_id,player_id,
         world_id,conversation_id,character_id,input_message_id,request_digest,policy_hash,
@@ -649,28 +667,7 @@ export class WebProviderOffline {
             inputMessageId: scope.inputMessageId,
           },
         );
-      ensure(
-        this.store.run(
-          `UPDATE web_provider_attempts SET state='known',outcome='not_dispatched',
-        usage_units=0,charged_micros=0,receipt_json='{}',settled_at=?
-        WHERE operation_id=? AND phase=? AND ordinal=? AND state='not_sent'`,
-          this.now(),
-          key.operationId,
-          key.phase,
-          key.ordinal,
-        ).changes === 1,
-        'WEB_PROVIDER_ATTEMPT_STALE',
-      );
-      ensure(
-        this.store.run(
-          `UPDATE web_provider_spending SET held_micros=held_micros-?
-        WHERE provider=? AND held_micros>=?`,
-          row.held_micros,
-          row.provider,
-          row.held_micros,
-        ).changes === 1,
-        'WEB_PROVIDER_BUDGET_CONFLICT',
-      );
+      releaseUnsentCall(this.store, key, this.now());
     });
   }
   /** A call may have been sent and its result is not known: UNKNOWN stays held, the reply ends now. */
@@ -699,14 +696,9 @@ export class WebProviderOffline {
       )
     );
   }
-  /** This attempt's stage was re-queued after a restart proved its call was never sent (see WebDispatchLedger.recover). */
-  isRequeued(key: Key) {
-    return !!this.store.get(
-      'SELECT 1 FROM web_stage_attempts WHERE operation_id=? AND stage=? AND provider_request_id=?',
-      key.operationId,
-      key.phase === 'speech' ? 'audio' : 'text',
-      `requeue:${key.phase}:${key.ordinal}`,
-    );
+  /** This attempt's stage was re-queued after a restart proved its open calls were never sent (see WebDispatchLedger.recover). */
+  isRequeued(key: Pick<Key, 'operationId' | 'phase'>) {
+    return stageRequeued(this.store, key.operationId, key.phase === 'speech' ? 'audio' : 'text');
   }
   private rebindRewound(claim: WebStageClaim, key: Key) {
     this.store.run(
@@ -1630,7 +1622,8 @@ export class WebProviderOffline {
     );
     if (!row) return null;
     ensure(sameScope(row, scope), 'WEB_PROVIDER_SCOPE_INVALID');
-    return row.state;
+    // A re-queued call that was never sent has no attempt open or answered: it is reserved again like a first one.
+    return isReleasedUnsent(row) ? null : row.state;
   }
   /** Release the text lease only after both immutable, accepted-v7 stages are known. */
   commitReviewed(claim: WebStageClaim, scope: Scope): DialogueCandidate {

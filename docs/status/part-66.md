@@ -165,8 +165,8 @@ page 7). `closeOpenAttempts` now marks such a row UNKNOWN too, with the code `WE
 **What ends them now.** When the ledger refuses an end, the executor calls `WebDispatchLedger.forceEnd` in the same pass: one
 transaction (current coordinator only) that sets the reply `failed` / quota `released` (the player sees the normal failure state),
 marks every open call UNKNOWN (sent) or not-dispatched (never sent), gives back each counter and ticket that is still held and NEVER
-below 0, and returns what did not match as fixed labels (`quota_state`, `ip_window`, `ip_lifetime`, `principal`, `external_ticket`;
-logged once as `web_reply_end_forced`, no id). The UNKNOWN rule is unchanged: the call is never retried and its reservation never
+below 0, and returns what did not match as fixed labels (`quota_state`, `ip_window`, `ip_lifetime`, `principal`, `external_ticket`,
+`provider_hold`; logged once as `web_reply_end_forced`, no id). The UNKNOWN rule is unchanged: the call is never retried and its reservation never
 released; it stays in 未确认的调用 for the owner. The reply is final, so it is never due again. Only if `forceEnd` itself throws
 (something else entirely) does the reply go to the shared refused round, with its reason kept as the executor's `lastError`.
 

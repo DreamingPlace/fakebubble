@@ -38,6 +38,10 @@ Voice is its own call (`runSpeech`), reserved in its own transaction because its
   ended; the stage lease (90 s / 120 s), coordinator lease and the alarm watchdog are unchanged and every RPC has a deadline.
 * Part 43: only an attempt that never crossed the send gate is re-queued (unchanged). Stages generation reports as not started are
   released; an ambiguous RPC failure is NEVER re-queued.
+* A restart between the reservations and the send: the draft and the review are both `known / not_dispatched`, with their local holds
+  and tickets back at once. The next claim holds them again under the same shared reservations (the request must be the same, otherwise
+  nothing is sent). If the reply ends instead, those reservations are settled at zero, once; a failure is repaired at the next start
+  (`apps/server/budget/web-unsent-calls.ts`).
 * Limits (honest): voice is reserved per clip, not up front; `supportsRunText` cannot detect an old generation Worker (deploy generation first).
 
 ## Step 3 — capacity
