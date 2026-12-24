@@ -50,6 +50,7 @@ export class WebCharacterDeletion24gFixture extends WebCharacterDeletionFixture 
               body.voice === 1 ? 1 : 0, // a real operation orders the voice (1); the older seeds keep 0
               now,
             ),
+          web_group_replies: () => this.store.run('INSERT INTO web_group_replies VALUES (?,?,20)', op.id, op.id),
           web_provider_backups: () =>
             this.store.run(
               "INSERT INTO web_provider_backups VALUES (?,'draft',0,'gemini','m-backup','HTTP_429',7,?)",
