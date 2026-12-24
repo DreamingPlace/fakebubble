@@ -171,4 +171,6 @@
 
 @import "./player/restart.css";
 
+@import "./player/groups.css";
+
 @import "./player/reduced-motion.css";

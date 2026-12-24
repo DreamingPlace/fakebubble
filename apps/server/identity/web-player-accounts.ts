@@ -56,6 +56,8 @@ export interface WebPlayerAccountsOptions {
     signupBonus?: boolean;
     /** CHAT_REVIEW_ENABLED (and the 122 tables exist): the one-time banner about anonymous transcript review. */
     chatReview?: boolean;
+    /** Whether group chat is open to this principal (GROUP_CHAT; groups/web-groups.ts). */
+    groupChat?: (principalId: string) => boolean;
   };
   /** The player's own API keys. Null/absent = BYOK is off. */
   byok?: WebByok | null | undefined;
@@ -331,6 +333,8 @@ export class WebPlayerAccounts {
       ...((this.options.graceMs ?? 0) > 0 ? { grace: true as const } : {}),
       ...(f?.signupBonus ? { signupBonus: freeTier(this.store).bonusReplies } : {}),
       ...(f?.chatReview ? { chatReview: true as const } : {}),
+      // Per player: absent wherever the group routes answer like an unknown path, so the page never asks for them there.
+      ...(session && f?.groupChat?.(session.principalId) ? { groupChat: true as const } : {}),
     };
     const base = {
       signupEnabled: this.options.signupEnabled,

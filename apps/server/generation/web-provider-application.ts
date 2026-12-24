@@ -372,6 +372,7 @@ export class WebProviderApplication {
             turnstileSiteKey: players.turnstileSiteKey ?? null,
             signupBonus: freeTier(this.store).on,
             chatReview: chatReviewOn,
+            groupChat: (principalId) => this.groups.open(principalId),
           },
         })
       : null;

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { runningStatusSql } from '../admission/web-operation-status.ts';
 import type { Clock, MessageQuote } from '../../../packages/contracts/index.ts';
+import { GROUP_MEMBERS_MAX } from '../../../packages/contracts/web-groups.ts';
 import { WEB_LIMITS } from '../../../config/web-v1.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { transientRefusal, type WebAdmission } from '../admission/web-admission.ts';
@@ -10,7 +11,7 @@ import { requirePublishedWebCharacter, webCharacterOnline } from '../characters/
 import { WebGroupChain } from '../groups/web-group-chain.ts';
 import { GROUP_TURN, openGroupTurn } from '../groups/web-group-conversation.ts';
 import { followedTurn } from '../groups/web-group-turns-schema.ts';
-import { GROUP_MEMBERS_MAX, type WebGroups } from '../groups/web-groups.ts';
+import type { WebGroups } from '../groups/web-groups.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { TURN_MAX_BUBBLES, TURN_MAX_PENDING, TURN_QUIET_MS, webTurnsInstalled } from './web-turn-schema.ts';
 

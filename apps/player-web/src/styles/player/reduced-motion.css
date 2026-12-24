@@ -27,7 +27,11 @@
   .share-cta,
   .share-sheet,
   .share-pop,
-  .share-scrim {
+  .share-scrim,
+  .group-page,
+  .group-avatar.is-new,
+  .group-pick-go,
+  .group-member {
     animation: none;
   }
 }
