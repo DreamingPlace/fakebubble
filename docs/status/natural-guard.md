@@ -7,7 +7,7 @@ fingerprint returned by its corresponding function.
   `naturalGuardFingerprint()` covers the [lighter guard prompt](../../prompts/v8/natural-guard.md), the eleven allowed
   correction reasons, and the natural variant of the `submit_reply_check` tool definition. The tool in the fingerprint is
   built with relationship auditing and scene context enabled, and empty message and memory lists.
-- `WRITER_NATURAL_LAYOUT_SHA256 = ddf509e798cd95d659f85033903e0b716976e816042da59a31ee7ee8ff4bc00c`.
+- `WRITER_NATURAL_LAYOUT_SHA256 = 7b7d4d0395c0e1221741de9f76498617b591d4bd865dbc97481f4257c39aa8ba`.
   `naturalLayoutFingerprint()` covers the layout identifier (`b1_4layer_v1`), the
   [draft layout note](../../prompts/v8/natural-layout.md), the [cast layout note](../../prompts/v8/natural-cast-layout.md), the
   natural draft's [own rules, addenda, examples head and quote authors](natural-writer.md), and the

@@ -317,7 +317,7 @@ export const naturalLayoutFingerprint = () => [
 export const naturalLayoutHash = () =>
   createHash('sha256').update(JSON.stringify(naturalLayoutFingerprint())).digest('hex');
 /** The pin: the generation Worker refuses a `naturalWriter` request when the draft layout does not hash to exactly this. */
-export const WRITER_NATURAL_LAYOUT_SHA256 = 'ddf509e798cd95d659f85033903e0b716976e816042da59a31ee7ee8ff4bc00c';
+export const WRITER_NATURAL_LAYOUT_SHA256 = '7b7d4d0395c0e1221741de9f76498617b591d4bd865dbc97481f4257c39aa8ba';
 
 const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;

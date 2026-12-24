@@ -29,7 +29,7 @@ test('37a-3 pins: every v8 file and the whole set are pinned, and the new pin is
   const pinned: Record<string, string> = {
     'cast-context.md': '533488c6a6e27c0fba1ecc01317e24f05d7f9ff6f856cbc8d3d45b2fd0daa42f',
     'guard.md': 'cbfc5b4045709751d74759bc560200d720c4c708e1cee759a35022c67021c7cc',
-    'natural-addendum-gemini.md': '0b51e8eae1468aab022758ba84b3dd158b956c43bbec4b38d553f00f6e8fd2cb',
+    'natural-addendum-gemini.md': '2373e9b7c9193d5b01f68fecc688bf4f5ebfd41a2e9b9d4fdb74e8712b7d3847',
     'natural-addendum-grok.md': '2c5cb7e473b2e78637293fa2fcf8b178d3113e3567b2f82f340dc6675efdf44b',
     'natural-cast-layout.md': '41c87e64d6097e9da0ca986987825326dd8cb6eddcb814fe50727b2edd544d18',
     'natural-examples-head.md': '1d2f58fc2487daf413196ac63a41c51cf6950ffe6d0f9dc1892c73d65c1f113b',

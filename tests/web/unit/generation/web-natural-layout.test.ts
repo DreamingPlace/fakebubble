@@ -355,7 +355,7 @@ test('the two layout notes are their own pinned files, built into the natural mo
     castSelectFingerprint(),
   ]);
   assert.equal(naturalLayoutHash(), WRITER_NATURAL_LAYOUT_SHA256);
-  assert.equal(WRITER_NATURAL_LAYOUT_SHA256, 'ddf509e798cd95d659f85033903e0b716976e816042da59a31ee7ee8ff4bc00c');
+  assert.equal(WRITER_NATURAL_LAYOUT_SHA256, '7b7d4d0395c0e1221741de9f76498617b591d4bd865dbc97481f4257c39aa8ba');
   assert.equal(naturalGuardHash(), WRITER_NATURAL_GUARD_SHA256);
   assert.equal(WRITER_NATURAL_GUARD_SHA256, '0c6c769f3538ad78348619251255f6e0d2a8b203b7f761feb40a46e2055e918f');
 });
@@ -807,7 +807,10 @@ test('natural Grok: no line about herself in every reply, and nothing from her l
 
 test('natural Gemini: light wit, no interrogating absolutes, no invented call', () => {
   const addendum = PROMPTS_NATURAL.naturalAddendumGemini;
-  assert.ok(addendum.startsWith(`${PROMPTS_V8.writerAddendumGemini}\n`), 'the lines it had are still there');
+  // The one-question line is kept; the nudge to talk about her own life and news is not, since it kept Gemini at three bubbles.
+  const [head, nudge, question] = PROMPTS_V8.writerAddendumGemini.split('\n');
+  assert.ok(addendum.startsWith(`${head}\n${question}\n`));
+  assert.ok(nudge!.includes('生活和近况') && !addendum.includes('生活和近况'));
   for (const phrase of ['你是不是把哪篇同人看串了', '别挂断', '通着话', '编的', '翻聊天记录给我看证据'])
     assert.ok(addendum.includes(`“${phrase}”`), phrase);
   for (const phrase of ['不可能', '别装', '必须']) assert.ok(addendum.includes(`“${phrase}”`), phrase);
