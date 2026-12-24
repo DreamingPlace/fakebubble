@@ -93,6 +93,10 @@ export function pendingSettlements(store: Pick<BusinessStore, 'get' | 'all'>): K
     return match ? [{ operationId: match[1]!, phase: match[2]!, ordinal: Number(match[3]) }] : [];
   });
 }
+/** Queues a call the triggers leave out: one that was never sent, whose reservation (if one was made) is settled at zero. No-op before the step has run. */
+export function queuePendingSettlement(store: Pick<BusinessStore, 'get' | 'run'>, key: Key) {
+  if (cost66bInstalled(store)) store.run(`INSERT OR IGNORE INTO ${PENDING}(ref) VALUES (?)`, ref(key));
+}
 /** The budget Worker accepted this call's settlement (or it needs none): it leaves the queue. No-op before the step has run. */
 export function clearPendingSettlement(store: Pick<BusinessStore, 'get' | 'run'>, key: Key) {
   if (cost66bInstalled(store)) store.run(`DELETE FROM ${PENDING} WHERE ref=?`, ref(key));

@@ -1,5 +1,6 @@
 import { closeSync, lstatSync, mkdirSync, openSync, realpathSync } from 'node:fs';
 import { clearPendingSettlement } from './web-cost66b-schema.ts';
+import { replyEnded, settleableCalls } from './web-unsent-calls.ts';
 import { recoverEachNow } from './web-recovery-pass.ts';
 import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -281,20 +282,21 @@ export class WebProviderBudget implements WebAttemptBudget {
   }
   settleAttempt(store: Store, key: AttemptKey) {
     const { row, id, fingerprint } = budgetAttempt(store, key);
-    ensure(row.state === 'known' && row.outcome !== 'not_dispatched', 'WEB_SHARED_RECEIPT_INVALID');
-    this.settle(id, fingerprint, row.charged_micros, JSON.parse(row.receipt_json));
+    ensure(
+      row.state === 'known' && (row.outcome !== 'not_dispatched' || replyEnded(store, key.operationId)),
+      'WEB_SHARED_RECEIPT_INVALID',
+    );
+    // A call that was never sent may never have been reserved here either.
+    if (row.outcome !== 'not_dispatched' || this.read(id, fingerprint))
+      this.settle(id, fingerprint, row.charged_micros, JSON.parse(row.receipt_json));
     // The cloud start's queue of unconfirmed bills (filled by a trigger) is kept empty here too.
     clearPendingSettlement(store as never, key);
   }
   /** Repair only local-known → shared-held gaps; never infer a receipt from a timeout. A row that fails never stops the others. */
   recoverKnown(store: Store) {
-    const keys = store.all<AttemptKey>(
-      `SELECT operation_id operationId,phase,ordinal FROM web_provider_attempts
-       WHERE state='known' AND outcome IN ('succeeded','failed') AND provider<>'byok'`,
-    );
     recoverEachNow(
       'live',
-      keys.map((key) => () => {
+      settleableCalls(store).map((key) => () => {
         const { id, fingerprint } = budgetAttempt(store, key);
         if (this.read(id, fingerprint)) this.settleAttempt(store, key);
       }),

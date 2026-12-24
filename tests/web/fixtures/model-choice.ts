@@ -301,7 +301,10 @@ export function modelFixture(
           runWebTextJob({ ...owner, fetcher: recordingFetch, signal: new AbortController().signal }, job),
       } as never)
     : generator;
-  const runner = new WebProviderRunner(store, clock, text as never, fish, budget, undefined);
+  /** Another runner over the same store: what a restart makes, or one with its own shared budget. */
+  const runnerWith = (shared: WebAttemptBudget) =>
+    new WebProviderRunner(store, clock, text as never, fish, shared, undefined);
+  const runner = runnerWith(budget);
   if (options.siteVoiceModel) chooseSiteVoiceModel(store, options.siteVoiceModel);
   const ledger = new WebProviderOffline(store, clock);
   const capacity = new WebDispatchLedger(store as WebStore, clock);
@@ -451,6 +454,7 @@ export function modelFixture(
     generator,
     budget,
     runner,
+    runnerWith,
     ledger,
     queue,
     lease,
