@@ -526,7 +526,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
     ensure(
       draftTemperature === undefined ||
         (v8 && chains.draft.every((ref) => rehearsalTemperatureAllowed(ref.provider, draftTemperature))),
-      'TEXT_REQUEST_INVALID',
+      'INVALID_TEXT_REQUEST',
     );
     const policyHash = this.policyHashFor(frozen);
     if (knownDraft)

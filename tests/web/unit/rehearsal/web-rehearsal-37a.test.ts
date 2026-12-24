@@ -533,7 +533,7 @@ test('temperature column: without one the policy hash is the pinned one; with on
     { ...cellRequest(f, 'deepseek'), draftTemperature: 1.1 },
     { ...cellRequest(f, 'deepseek-v8'), draftTemperature: 1.6 },
   ])
-    await assert.rejects(f.generator.generate(request, signal()), { code: 'TEXT_REQUEST_INVALID' }, runId);
+    await assert.rejects(f.generator.generate(request, signal()), { code: 'INVALID_TEXT_REQUEST' }, runId);
   assert.equal(f.sent.length, sent);
 });
 
