@@ -61,10 +61,42 @@
   font-size: 13px;
   color: var(--ad-muted);
 }
-.account-admin-page.admin-shell [data-panel="characters"] .rh-chiprow {
+.account-admin-page.admin-shell [data-panel="characters"] .rh-chiprow,
+.account-admin-page.admin-shell [data-panel="characters"] .rh-temprow {
   display: flex;
   flex-direction: column;
   gap: var(--ad-sp-2, 8px);
+}
+/* 温度列: the add bar on one line, the added columns as chips under it */
+.account-admin-page.admin-shell [data-panel="characters"] .rh-temprow[hidden] {
+  display: none;
+}
+.account-admin-page.admin-shell [data-panel="characters"] .rh-tempbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--ad-sp-2, 8px);
+}
+/* the button and its reason sit on the line of the two boxes, under their captions */
+.account-admin-page.admin-shell [data-panel="characters"] .rh-tempbar > button {
+  align-self: flex-end;
+}
+.account-admin-page.admin-shell [data-panel="characters"] .rh-tempbar > .rh-meta {
+  line-height: 40px;
+}
+.account-admin-page.admin-shell [data-panel="characters"] .rh-temps:empty {
+  display: none;
+}
+.account-admin-page.admin-shell [data-panel="characters"] .rh-temp {
+  border-color: var(--ad-primary);
+  background: var(--ad-tint);
+  color: var(--ad-tint-ink);
+  animation: ad-fade-in var(--ad-t-open) var(--ad-ease);
+  transition: opacity var(--ad-t-remove) var(--ad-ease);
+}
+.account-admin-page.admin-shell [data-panel="characters"] .rh-temp.is-leaving {
+  opacity: 0;
+  pointer-events: none;
 }
 /* the columns: header cells tick a writer for every model, a model's name ticks its row; a cell is a small square */
 .account-admin-page.admin-shell [data-panel="characters"] .rh-models {

@@ -15,6 +15,7 @@ import { DROP_INVALID_METADATA } from '../generation/accepted-text-protocol.ts';
 import { applyReview, parseDraft } from '../generation/writer-v8.ts';
 import { parseRehearsalColumn } from '../../../packages/contracts/web-rehearsal.ts';
 import { rehearsalDraftRef } from '../generation/web-text-routing.ts';
+import { draftTemperatureHash } from '../generation/text-generation-policy.ts';
 import { isByokProvider } from '../../../packages/contracts/text-route.ts';
 import { logReplyScriptStripped } from '../generation/reply-script.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
@@ -163,7 +164,9 @@ export class WebRehearsalRunner {
     this.nextId = nextId;
   }
   /** The policy hash a request is bound to: the v7 one, or the pinned v8 one for a 新 column. */
-  private policyHashOf(request: Pick<TextGenerationRequest, 'writer' | 'writerProfile' | 'writerMemes'>) {
+  private policyHashOf(
+    request: Pick<TextGenerationRequest, 'writer' | 'writerProfile' | 'writerMemes' | 'draftTemperature'>,
+  ) {
     const hash =
       request.writer === 'v8'
         ? request.writerMemes === true
@@ -173,7 +176,7 @@ export class WebRehearsalRunner {
             : this.generator.writerPolicyHash
         : this.generator.policyHash;
     ensure(hash, 'WEB_WRITER_UNSUPPORTED');
-    return hash;
+    return draftTemperatureHash(hash, request.draftTemperature);
   }
   useJudge(judge: RehearsalJudgeModel) {
     this.judge = judge;

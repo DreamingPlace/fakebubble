@@ -13,6 +13,9 @@ import {
   REHEARSAL_WRITER_LABELS,
   REHEARSAL_MEMES_LABEL,
   REHEARSAL_PROFILE_LABEL,
+  REHEARSAL_COLUMNS_MAX,
+  REHEARSAL_TEMPERATURE_RANGES,
+  rehearsalTemperatureAllowed,
   charLength,
   rehearsalColumnKey,
   rehearsalColumnLabel,
@@ -693,9 +696,104 @@ export function rehearsalView(host: RehearsalHost) {
     naturalBox.input.disabled = !hasProfileColumn();
     naturalBox.input.checked = naturalWriter;
     paintModels();
+    paintTemps();
     send.refresh();
   };
-  setup.append(pickRow, chipsRow, modelBox, settings);
+  // ---- 温度列: a 新 column once more, with a draft temperature of its own ------------------------------------------------------
+  const tempPick = h('select', { attrs: { 'aria-label': '温度列' } });
+  const tempInput = h('input', {
+    attrs: { type: 'number', step: '0.05', inputmode: 'decimal', 'aria-label': '温度', placeholder: '如 1.1' },
+  });
+  const tempAdd = h('button', { class: 'admin-secondary', text: '加一列', attrs: { type: 'button' } });
+  const tempWhy = h('span', { class: 'rh-meta', attrs: { 'data-reason': 'temperature' } });
+  const tempName = h('span', { text: '温度' });
+  hoverValue(tempName, '只改这一列初稿的温度，审核和线上回复不变');
+  const tempChips = h('div', { class: 'rh-chips rh-temps', attrs: { role: 'group', 'aria-label': '温度列' } });
+  const tempBar = h(
+    'div',
+    { class: 'rh-tempbar' },
+    h('label', { class: 'admin-filter rh-field' }, h('span', { text: '温度列' }), tempPick),
+    h('label', { class: 'admin-filter rh-field' }, tempName, tempInput),
+    tempAdd,
+    tempWhy,
+  );
+  const tempRow = h('div', { class: 'rh-temprow' }, tempBar, tempChips);
+  /** The 新 columns that can take a temperature here (a model whose draft has one, set up in this environment). */
+  const tempBases = () =>
+    usable()
+      .filter((m) => REHEARSAL_TEMPERATURE_RANGES[m.id])
+      .flatMap((m) => WRITERS.filter(([writer]) => writer === 'v8').map((w) => columnKey(m.id, w)));
+  /** The column the bar would add, or why it cannot. */
+  const tempChoice = (): { key: string } | { why: string } => {
+    const base = parseRehearsalColumn(tempPick.value);
+    const range = base && REHEARSAL_TEMPERATURE_RANGES[base.model];
+    if (!base || !range) return { why: '' };
+    const text = tempInput.value.trim(),
+      value = Number(text);
+    if (!/^\d(\.\d{1,2})?$/.test(text) || !rehearsalTemperatureAllowed(base.model, value))
+      return { why: `${range.min}–${range.max}` };
+    const key = rehearsalColumnKey(base.model, base.writer, base.profile, base.memes, null, value);
+    if (models.has(key)) return { why: '已经加过' };
+    if (models.size >= REHEARSAL_COLUMNS_MAX) return { why: `最多 ${REHEARSAL_COLUMNS_MAX} 列` };
+    return { key };
+  };
+  const checkTemp = () => {
+    const choice = tempChoice();
+    const range = REHEARSAL_TEMPERATURE_RANGES[parseRehearsalColumn(tempPick.value)?.model ?? 'deepseek'];
+    if (range) {
+      tempInput.min = String(range.min);
+      tempInput.max = String(range.max);
+    }
+    tempAdd.disabled = !('key' in choice);
+    tempWhy.textContent = 'why' in choice ? choice.why : '';
+  };
+  // Chips are kept by key, so only a chip that is new fades in and a removed one fades out in place.
+  const tempShown = new Map<string, HTMLElement>();
+  const tempChip = (key: string) => {
+    const label = rehearsalColumnLabel(key);
+    const chip = h('button', {
+      class: 'rh-chip rh-temp',
+      text: `${label} ×`,
+      attrs: { type: 'button', 'aria-label': `删除 ${label}`, 'data-temp': key },
+    });
+    chip.addEventListener('click', () => {
+      models.delete(key);
+      columnsChanged();
+    });
+    return chip;
+  };
+  function paintTemps() {
+    const bases = tempBases();
+    tempRow.hidden = bases.length === 0;
+    // the column a ticked box already names comes first, so adding a second temperature of it takes one value and one click
+    const chosen = bases.includes(tempPick.value)
+      ? tempPick.value
+      : (bases.find((k) => models.has(k)) ?? bases[0] ?? '');
+    tempPick.replaceChildren(
+      ...bases.map((key) => h('option', { text: rehearsalColumnLabel(key), attrs: { value: key } })),
+    );
+    tempPick.value = chosen;
+    const keys = orderRehearsalColumns([...models]).filter((k) => parseRehearsalColumn(k)?.temperature !== undefined);
+    for (const [key, chip] of tempShown)
+      if (!keys.includes(key)) {
+        tempShown.delete(key);
+        chip.classList.add('is-leaving');
+        setTimer(() => chip.remove(), 200);
+      }
+    for (const key of keys) if (!tempShown.has(key)) tempShown.set(key, tempChip(key));
+    tempChips.append(...keys.map((key) => tempShown.get(key)!));
+    checkTemp();
+  }
+  tempPick.addEventListener('change', checkTemp);
+  tempInput.addEventListener('input', checkTemp);
+  tempAdd.addEventListener('click', () => {
+    const choice = tempChoice();
+    if (!('key' in choice)) return;
+    models.add(choice.key);
+    tempInput.value = '';
+    columnsChanged();
+  });
+  setup.append(pickRow, chipsRow, modelBox, tempRow, settings);
 
   // ---- the estimate ---------------------------------------------------------------------------------------------------------
   function refreshEstimate() {
@@ -1488,7 +1586,11 @@ export function rehearsalView(host: RehearsalHost) {
     const offered = (key: string) => {
       const c = parseRehearsalColumn(key)!;
       const choices = library?.models.find((m) => m.id === c.model)?.choices;
-      return usable.includes(c.model) && (!c.byokModel || !!choices?.some((x) => x.id === c.byokModel));
+      return (
+        usable.includes(c.model) &&
+        (!c.byokModel || !!choices?.some((x) => x.id === c.byokModel)) &&
+        (c.temperature === undefined || rehearsalTemperatureAllowed(c.model, c.temperature))
+      );
     };
     models = new Set([...models].filter(offered));
     if (models.size === 0 && usable[0]) models.add(rehearsalColumnKey(usable[0], 'v7'));

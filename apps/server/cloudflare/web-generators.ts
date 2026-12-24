@@ -18,6 +18,7 @@ import {
   type EmbeddingProvider,
 } from '../generation/embedding-provider.ts';
 import {
+  draftTemperatureHash,
   textPolicyHash,
   textWriterPolicyHash,
   textWriterProfilePolicyHash,
@@ -152,11 +153,14 @@ export class WebCloudTextGenerator {
       const result = await remote.text(
         request,
         request.writer === 'v8'
-          ? request.writerMemes === true
-            ? this.writerMemesPolicyHash
-            : request.writerProfile === true
-              ? this.writerProfilePolicyHash
-              : this.writerPolicyHash
+          ? draftTemperatureHash(
+              request.writerMemes === true
+                ? this.writerMemesPolicyHash
+                : request.writerProfile === true
+                  ? this.writerProfilePolicyHash
+                  : this.writerPolicyHash,
+              request.draftTemperature,
+            )
           : this.policyHash,
         known,
         meterCallbacks(meter, signal),
