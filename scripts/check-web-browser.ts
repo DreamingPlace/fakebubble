@@ -88,16 +88,16 @@ const settle = (page: any, quiet = 300, limit = 15_000): Promise<void> =>
     { quiet, limit },
   );
 
-/** waits for every finite animation on the page (a sheet sliding in, a fade) to finish; endless ones (a breathing card) are not waited for. */
+/**
+ * waits until no finite animation runs on the page (a sheet sliding in, a fade); endless ones (a breathing card) are not waited for. It
+ * asks again in every frame: a browser may cancel a fade and start it anew on the way, and the one it was asked about is then not the last.
+ */
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
 const finished = (page: any): Promise<void> =>
-  page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY)
-        .map((a) => a.finished.catch(() => {})),
-    ).then(() => {}),
+  page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY),
   );
 
 /**
@@ -292,8 +292,9 @@ async function checkGroups(view: any) {
   const wear = async (colorScheme: 'light' | 'dark') => {
     worn = colorScheme;
     await view.emulateMedia({ colorScheme });
-    // The theme's cross-fade: its class is on the page from the moment the theme changes until the fade is over.
+    // The theme's cross-fade: theme.ts puts this class on with the new theme and takes it off when the time for the fade is up.
     await view.locator(`html[data-theme="${colorScheme}"]:not(.theme-fade)`).waitFor({ state: 'attached' });
+    await finished(view);
   };
   // Every text reads at 4.5:1 or more, by day and by night; the disabled ones and the decorations are not text to read.
   const read = async (selectors: string[]) => {
@@ -461,12 +462,6 @@ async function checkGroups(view: any) {
   // With reduced motion the same steps move nothing. The page looks at every frame while reduced motion is on, so a short fade is seen
   // however late this script asks, and what ended before it came on is never counted.
   await wear('light');
-  await view.waitForFunction(
-    () =>
-      !document
-        .getAnimations()
-        .some((move) => move.playState === 'running' && move.effect?.getComputedTiming().iterations !== Infinity),
-  );
   await view.evaluate(() => {
     const moved = new Set<string>();
     Object.assign(window, { moved });
