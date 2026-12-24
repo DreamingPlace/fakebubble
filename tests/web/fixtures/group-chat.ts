@@ -4,8 +4,11 @@ import { join } from 'node:path';
 import type { TestContext } from 'node:test';
 import type { TextGenerationRequest } from '../../../packages/contracts/index.ts';
 import { WebStageQueue } from '../../../apps/server/admission/web-stage-queue.ts';
+import { WebCloudTextGenerator } from '../../../apps/server/cloudflare/web-generators.ts';
+import { runWebTextJob } from '../../../apps/server/generation/web-text-job.ts';
 import { DeepSeekTextGenerator } from '../../../apps/server/generation/deepseek.ts';
 import { WebProviderApplication } from '../../../apps/server/generation/web-provider-application.ts';
+import { WebProviderOffline } from '../../../apps/server/generation/web-provider-offline.ts';
 import { WebProviderRunner } from '../../../apps/server/generation/web-provider-runner.ts';
 import { readWebV7Request } from '../../../apps/server/generation/web-v7-request.ts';
 import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
@@ -91,10 +94,24 @@ export function groupReplies(
     fixes?: (characterId: string) => Fix[];
     /** A character whose writer call is lost: it may or may not have run. */
     lost?: (characterId: string) => boolean;
+    /** A character whose reply could not be voiced: it is published as text. */
+    silent?: (characterId: string) => boolean;
+    /** One call to generation that returns one result, as the deployment's Workers make it; none: stage by stage. */
+    singleCall?: boolean;
+    /** Runs right after each shared reservation, before anything of that stage is sent. */
+    onReserve?: (key: { operationId: string; phase: string; ordinal: number }) => void;
   } = {},
 ) {
   const { store, clock } = f;
   const budget = new MemoryBudget();
+  const hook = options.onReserve;
+  if (hook) {
+    const begin = budget.beginAttempt.bind(budget);
+    budget.beginAttempt = (from, key, resume, requeued) => {
+      begin(from, key, resume, requeued);
+      hook(key);
+    };
+  }
   /** The frozen request of every draft call, in the order the calls were made. */
   const written: TextGenerationRequest[] = [];
   const running = () =>
@@ -107,9 +124,9 @@ export function groupReplies(
     prompt_cache_hit_tokens: 0,
     prompt_cache_miss_tokens: 10,
   };
-  const generator = new DeepSeekTextGenerator({
+  const fakeText = {
     apiKey: 'offline-only',
-    fetch: async (_url, init) => {
+    fetch: (async (_url: unknown, init?: { body?: unknown }) => {
       const request = running(),
         { characterId } = request.scope;
       const body = JSON.parse(String(init?.body)) as {
@@ -146,12 +163,21 @@ export function groupReplies(
         },
         'tool_calls',
       );
-    },
-  });
+    }) as typeof fetch,
+  };
+  const generator = options.singleCall
+    ? new WebCloudTextGenerator({
+        runText: (job: Parameters<typeof runWebTextJob>[1]) =>
+          runWebTextJob(
+            { apiKey: fakeText.apiKey, keys: {}, fetcher: fakeText.fetch, signal: new AbortController().signal },
+            job,
+          ),
+      } as never)
+    : new DeepSeekTextGenerator(fakeText);
   const runner = new WebProviderRunner(
     store,
     clock,
-    generator,
+    generator as never,
     async (request) => ({ audio: syntheticTone(), receipt: { id: 'fake-fish' }, usageUnits: request.billedTextBytes }),
     budget,
   );
@@ -168,6 +194,17 @@ export function groupReplies(
         const claim = queue.claimText(lease, 'text-worker');
         if (!claim) return null;
         await runner.runText(claim, signal());
+        const { character_id: speaker, status: reviewed } = store.get<{ character_id: string; status: string }>(
+          'SELECT character_id,status FROM web_operations WHERE id=?',
+          claim.operationId,
+        )!;
+        if (reviewed === 'text_ready' && options.silent?.(speaker)) {
+          new WebProviderOffline(store, clock).beginVoiceClaimFallback(claim.operationId, {
+            reason: 'voice_claim_refused',
+            code: 'WEB_PROVIDER_VOICE_UNAPPROVED',
+          });
+          await runner.publishTextFallback(lease, claim.operationId);
+        }
         for (
           let audio = queue.claimAudio(lease, 'audio-worker');
           audio;

@@ -7,6 +7,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { ensure } from '../../../packages/domain/errors.ts';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
+import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { ADMIN_IDLE_MS, WebInviteAdmin } from '../invites/web-invite-admin.ts';
 import { normalizeEmail } from '../identity/email-address.ts';
 import { adminPasswords, validateAdminPassword, validateAdminLoginPassword } from './web-admin-password.ts';
@@ -423,7 +424,7 @@ export class WebAccountAdmin extends WebInviteAdmin {
     const canManage = actor.role === 'owner' || hasModelsPermission(JSON.parse(member.permissions_json));
     const view = readAdminView(this.db as BusinessStore & ModelFlags, canManage);
     ensure(view, 'NOT_FOUND');
-    return view;
+    return (this.db as Pick<WebRuntimeStore, 'groupChat'>).groupChat ? { ...view, groupChat: true as const } : view;
   }
   /** The write side: the owner, or an administrator holding models.manage. Session, CSRF and origin as for every admin write. */
   saveModelSettings(cookie: unknown, csrf: unknown, origin: unknown, body: unknown) {

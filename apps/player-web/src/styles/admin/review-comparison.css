@@ -2,7 +2,8 @@
 .account-admin-page.admin-shell .models-review,
 .account-admin-page.admin-shell .models-writer,
 .account-admin-page.admin-shell .models-natural,
-.account-admin-page.admin-shell .models-voicemodel {
+.account-admin-page.admin-shell .models-voicemodel,
+.account-admin-page.admin-shell .models-group {
   margin: 0 0 16px;
   padding: 14px 16px;
 }
@@ -29,6 +30,33 @@
 .account-admin-page.admin-shell .models-writer-note,
 .account-admin-page.admin-shell .models-vm-note,
 .account-admin-page.admin-shell .models-vm-last {
+  margin: 8px 0 0;
+}
+/* 群聊: labelled number fields on one wrapping line; 保存 sits at the right of the heading. */
+.account-admin-page.admin-shell .models-group .admin-secondary {
+  margin-left: auto;
+}
+.account-admin-page.admin-shell .models-group-fields,
+.account-admin-page.admin-shell .models-group-weights,
+.account-admin-page.admin-shell .models-group-field {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.account-admin-page.admin-shell .models-group-fields {
+  gap: 10px 24px;
+  margin-top: 12px;
+}
+.account-admin-page.admin-shell .models-group-weights {
+  gap: 8px 14px;
+}
+.account-admin-page.admin-shell .models-group-sum.is-warn {
+  color: var(--ad-warn);
+}
+.account-admin-page.admin-shell .models-group-note {
   margin: 8px 0 0;
 }
 .account-admin-page.admin-shell .models-review h4 {

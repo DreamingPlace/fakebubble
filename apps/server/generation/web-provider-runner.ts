@@ -37,6 +37,7 @@ import { textRouteFor } from './web-text-routing.ts';
 import { isNotBilled, isRefusedRequest } from './text-wire.ts';
 import type { AnswerDetail } from './web-provider-offline.ts';
 import { isByokOperation } from '../byok/web-byok-schema.ts';
+import { talkedOver } from '../groups/web-group-turns-schema.ts';
 import { requestFallback } from '../admission/web-stage-metrics.ts';
 import type { WebByok } from '../byok/web-byok.ts';
 import { headRoute, textStageLimits } from './text-stage-limits.ts';
@@ -191,6 +192,32 @@ export class WebProviderRunner {
     };
     return { request, row, scope };
   }
+  /** No call of this reply's text was ever sent: no answer kept, none waiting for a retry, none moved down the chain. */
+  private unsentText(operationId: string, scope: Scope) {
+    return (['draft', 'review'] as const).every(
+      (phase) =>
+        this.ledger.attemptState({ operationId, phase, ordinal: -1 }, scope) === null &&
+        this.ledger.attemptGeneration(operationId, phase) === 0,
+    );
+  }
+  /**
+   * The player spoke while the money of a group speaker was being reserved, before anything was sent: each reserved attempt is
+   * settled at zero, in the shared budget too, so nothing stays held for a call that is not made, and the reply ends.
+   */
+  private async skipReserved(claim: WebStageClaim, scope: Scope, phases: readonly Phase[]) {
+    const keys = phases.map((phase) => ({ operationId: claim.operationId, phase, ordinal: -1 }));
+    this.store.transaction(() => {
+      for (const key of keys) {
+        this.ledger.markSentForClaim(claim, key, scope);
+        this.ledger.settleNotBilled(claim, key, scope, 'WEB_STAGE_NOT_RUN');
+      }
+    });
+    for (const key of keys) {
+      await this.budget?.settleAttempt(this.store, key);
+      this.ledger.archiveNotBilled(key, scope, 'WEB_STAGE_NOT_RUN');
+    }
+    this.ledger.cancelUnsent(claim);
+  }
   async runText(claim: WebStageClaim, signal: AbortSignal): Promise<DialogueCandidate | null> {
     if (this.text.runText) return this.runTextOnce(claim, signal);
     return this.runTextCallbacks(claim, signal);
@@ -229,6 +256,13 @@ export class WebProviderRunner {
       return this.ledger.commitReviewed(claim, scope);
     }
     const knownDraft = draftState === 'known' ? this.ledger.readKnownTextStage(draftKey, scope) : null;
+    // A group speaker the player has talked over is not written, unless a call of its text was already sent.
+    const unsent = this.unsentText(claim.operationId, scope);
+    if (unsent && talkedOver(this.store, claim.operationId)) {
+      this.ledger.cancelUnsent(claim);
+      return null;
+    }
+    let skipped = false;
     // Without a route, generation uses its default DeepSeek models.
     const route = textRouteFor(this.store, claim.operationId, this.clock.now(), (phase) =>
       this.ledger.abandonedProviders(claim.operationId, phase),
@@ -286,6 +320,11 @@ export class WebProviderRunner {
             });
             await this.budget?.beginAttempt(this.store, key, this.ledger.isRewound(key), this.ledger.isRequeued(key));
             ensure(!signal.aborted, 'WEB_PROVIDER_ABORTED');
+            if (unsent && stage === 'draft' && talkedOver(this.store, claim.operationId)) {
+              skipped = true;
+              await this.skipReserved(claim, scope, [stage]);
+              throw new DomainError('WEB_GROUP_SPEAKER_SKIPPED');
+            }
             this.ledger.markSentForClaim(claim, key, scope);
             started.add(stage);
             return {
@@ -371,7 +410,7 @@ export class WebProviderRunner {
         await this.text.generateAcceptedReviewFromKnownDraft(request, signal, knownDraft, accept, meter, route);
       else await this.text.generateAcceptedStages(request, signal, accept, meter, route);
     } catch (error) {
-      if (returnedForRetry) return null;
+      if (returnedForRetry || skipped) return null;
       for (const phase of started) {
         const key = { operationId: claim.operationId, phase, ordinal: -1 };
         if (this.ledger.attemptState(key, scope) === 'sent') this.ledger.markUnknown(key, scope);
@@ -442,7 +481,7 @@ export class WebProviderRunner {
       );
       const outcome = await this.textRound({ claim, signal, request, row, scope, policyHash, knownDraft, route });
       if (outcome === 'again') continue;
-      if (outcome === 'retry') return null;
+      if (outcome === 'retry' || outcome === 'skipped') return null;
       return this.commitReviewedForVoice(claim, scope);
     }
     throw new DomainError('WEB_PROVIDER_STAGE_INVALID');
@@ -477,8 +516,14 @@ export class WebProviderRunner {
     policyHash: string;
     knownDraft: ReturnType<WebProviderOffline['readKnownTextStage']> | null;
     route: TextRoute | undefined;
-  }): Promise<'done' | 'again' | 'retry'> {
+  }): Promise<'done' | 'again' | 'retry' | 'skipped'> {
     const { claim, signal, request, row, scope, policyHash, knownDraft, route } = input;
+    // A group speaker the player has talked over is not written, unless a call of its text was already sent.
+    const unsent = this.unsentText(claim.operationId, scope);
+    if (unsent && talkedOver(this.store, claim.operationId)) {
+      this.ledger.cancelUnsent(claim);
+      return 'skipped';
+    }
     // A reply on the player's own key. The key is opened HERE, before anything is reserved, for this one call; a key that
     // was deleted since admission fails the reply now (nothing reserved, nothing sent, no fallback to the owner's models).
     const byokOp = isByokOperation(this.store, claim.operationId);
@@ -538,6 +583,10 @@ export class WebProviderRunner {
         await this.budget?.beginAttempt(this.store, key, this.ledger.isRewound(key), this.ledger.isRequeued(key));
     }
     ensure(!signal.aborted, 'WEB_PROVIDER_ABORTED');
+    if (unsent && talkedOver(this.store, claim.operationId)) {
+      await this.skipReserved(claim, scope, phases);
+      return 'skipped';
+    }
     this.store.transaction(() => {
       for (const phase of phases) this.ledger.markSentForClaim(claim, keyOf(phase), scope);
     });

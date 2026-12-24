@@ -55,6 +55,7 @@ import {
 } from '../groups/web-groups-schema.ts';
 import { installWebGroupSettings, GROUP_SETTINGS_SCHEMA } from '../groups/web-group-settings.ts';
 import { installWebGroupTurns, GROUP_TURNS_SCHEMA } from '../groups/web-group-turns-schema.ts';
+import { installWebGroupReplies, GROUP_REPLIES_SCHEMA } from '../groups/web-group-replies-schema.ts';
 import { installWebShare, SHARE_SCHEMA } from '../share/web-share-schema.ts';
 import { installWebFeedback, FEEDBACK_SCHEMA } from '../turns/web-feedback-schema.ts';
 import { installWebTurns, TURN_SCHEMA } from '../turns/web-turn-schema.ts';
@@ -154,6 +155,7 @@ export const WEB_RUNTIME_STEPS: readonly WebStep[] = [
   plain(installWebGroupEvents, GROUP_EVENTS_SCHEMA),
   plain(installWebGroupSettings, GROUP_SETTINGS_SCHEMA),
   plain(installWebGroupTurns, GROUP_TURNS_SCHEMA),
+  plain(installWebGroupReplies, GROUP_REPLIES_SCHEMA),
   plain(installWebAvatars, AVATAR_SCHEMA),
   plain(installWebBroadcast, BROADCAST_SCHEMA),
   plain(installWebShare, SHARE_SCHEMA),

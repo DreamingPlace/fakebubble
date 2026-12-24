@@ -10,6 +10,12 @@ import {
 } from '../../../../../packages/contracts/model-settings.ts';
 import type { PlayerModelId } from '../../../../../packages/contracts/player-models.ts';
 import {
+  GROUP_MEMBERS_MAX,
+  type GroupSettings,
+  type GroupSettingsView,
+  groupSettingsProblem,
+} from '../../../../../packages/contracts/web-groups.ts';
+import {
   REVIEW_MODELS,
   REVIEW_MODEL_LABELS,
   type ReviewModelId,
@@ -57,6 +63,13 @@ const when = (at: number) => {
 /** One line of the 最近修改 list: no ids, no emails - the administrator's label, the model, the field, before → after. */
 export const changeLine = (change: ModelChangeView, labels: Readonly<Record<PlayerModelId, string>>) =>
   `${when(change.at)} · ${change.admin} · ${change.model ? `${labels[change.model]} ` : ''}${FIELD_LABELS[change.field]}：${valueText(change.field, change.from)} → ${valueText(change.field, change.to)}`;
+
+/** Why a 群聊 save is off, by the field that is wrong. */
+const GROUP_PROBLEMS: Record<keyof GroupSettings, string> = {
+  priceMultiplier: '价格倍数需要是 0.1–10，最多一位小数。',
+  maxSpeakers: `最多发言人数需要是 1–${GROUP_MEMBERS_MAX} 的整数。`,
+  speakerWeights: '各人数权重需要是整数百分比，合计 100。',
+};
 
 type Draft = { models: ModelSetting[]; voicePoints: number };
 const copy = (view: Draft): Draft => ({
@@ -127,6 +140,14 @@ export function modelsView(
     voice?: {
       load: () => Promise<VoiceModelView>;
       save: (input: { requestId: string; voiceModel: 's3-pro' | 'drama-3' }) => Promise<VoiceModelSaveResult>;
+    };
+    /**
+     * 群聊: the price multiplier, the most speakers and the weight of each count. Any administrator reads it; only the owner saves.
+     * Read and drawn only while the models answer says group chat is on. Absent = the page draws no such card.
+     */
+    group?: {
+      load: () => Promise<GroupSettingsView>;
+      save: (input: GroupSettings & { requestId: string }) => Promise<unknown>;
     };
     isOwner?: () => boolean;
     /** 审核对比 (it compares review models, so it is here, not in 预演), a fold under 审核模型. Absent = no such section. */
@@ -614,6 +635,226 @@ export function modelsView(
       voiceSwitch.set(voiceView.current as VoiceId);
   }
 
+  // ---- 群聊 (read by every administrator, saved by the owner) ----------------------------------------------
+  let groupView: GroupSettingsView | null = null;
+  /** The code of a failed read. The owner sees it in the card; with group chat off there is nothing to show. */
+  let groupFault: string | null = null;
+  // Weights are kept for every possible count, so lowering the maximum and raising it again loses nothing typed.
+  let groupDraft: { multiplier: number; maxSpeakers: number; weights: number[] } | null = null;
+  let groupPending: { id: string; signature: string } | null = null;
+  let weightInputs: HTMLInputElement[] = [];
+  const groupHost = h('section', {
+    class: 'models-card models-group',
+    attrs: { 'aria-label': '群聊' },
+    hidden: true,
+  });
+  const groupConfirm = h('div', { class: 'models-confirm' });
+  const groupProblem = h('p', { class: 'admin-hint models-problem', attrs: { role: 'alert' }, hidden: true });
+  const groupNote = h('p', {
+    class: 'admin-hint models-group-note',
+    attrs: { 'data-reason': 'true' },
+    text: '只读：仅主管理员可修改群聊设置。',
+  });
+  const groupPill = h('span', { class: 'models-pill is-on' });
+  const groupSum = h('span', { class: 'models-group-sum' });
+  const groupSave = h('button', {
+    class: 'admin-secondary',
+    text: '保存群聊设置',
+    attrs: { type: 'button', id: 'models-group-save' },
+  });
+  const groupWeights = h('div', {
+    class: 'models-group-weights',
+    attrs: { role: 'group', 'aria-label': '各人数权重' },
+  });
+  const groupNumber = (label: string, min: string, max: string, step: string) =>
+    h('input', {
+      attrs: { type: 'number', inputmode: step === '1' ? 'numeric' : 'decimal', min, max, step, 'aria-label': label },
+    });
+  const multiplierInput = groupNumber('价格倍数', '0.1', '10', '0.1');
+  const speakersInput = groupNumber('最多发言人数', '1', String(GROUP_MEMBERS_MAX), '1');
+  const groupField = (label: string, tip: string, input: HTMLInputElement) =>
+    h('label', { class: 'models-group-field' }, hoverValue(h('span', { text: label }), tip), input);
+  const typed = (input: HTMLInputElement) => (input.value.trim() === '' ? Number.NaN : Number(input.value));
+  const groupSettings = (): GroupSettings => ({
+    priceMultiplier: groupDraft!.multiplier,
+    maxSpeakers: groupDraft!.maxSpeakers,
+    speakerWeights: groupDraft!.weights.slice(0, weightInputs.length),
+  });
+  function groupChanges(): string[] {
+    const v = groupView!,
+      next = groupSettings(),
+      lines: string[] = [];
+    if (v.priceMultiplier !== next.priceMultiplier)
+      lines.push(`价格倍数：×${v.priceMultiplier} → ×${next.priceMultiplier}`);
+    if (v.maxSpeakers !== next.maxSpeakers) lines.push(`最多发言人数：${v.maxSpeakers} → ${next.maxSpeakers}`);
+    const before = v.speakerWeights.join(' / '),
+      after = next.speakerWeights.join(' / ');
+    if (before !== after) lines.push(`各人数权重：${before} → ${after}`);
+    return lines;
+  }
+  function refreshGroup() {
+    const v = groupView!,
+      next = groupSettings();
+    const problem = groupSettingsProblem(next);
+    const dirty = groupChanges().length > 0;
+    groupProblem.hidden = !dirty || !problem;
+    groupProblem.textContent = problem ? GROUP_PROBLEMS[problem] : '';
+    const sum = next.speakerWeights.reduce((total, weight) => total + weight, 0);
+    groupSum.textContent = `合计 ${Number.isFinite(sum) ? sum : '—'}%`;
+    groupSum.className = sum === 100 ? 'models-group-sum' : 'models-group-sum is-warn';
+    markDirty(multiplierInput, next.priceMultiplier !== v.priceMultiplier);
+    markDirty(speakersInput, next.maxSpeakers !== v.maxSpeakers);
+    weightInputs.forEach((input, at) => markDirty(input, next.speakerWeights[at] !== (v.speakerWeights[at] ?? 0)));
+    groupSave.hidden = !v.canChange;
+    groupSave.disabled = !v.canChange || !dirty || !!problem;
+    // The page re-enables controls after every request; a lock is what keeps 保存 off until something changed.
+    groupSave.dataset.locked = String(groupSave.disabled);
+  }
+  /** One weight field per possible count, up to the maximum in the box (the saved one while the box holds no valid number). */
+  function paintWeights() {
+    const max = groupDraft!.maxSpeakers;
+    const count = Number.isSafeInteger(max) && max >= 1 && max <= GROUP_MEMBERS_MAX ? max : groupView!.maxSpeakers;
+    weightInputs = Array.from({ length: count }, (_, at) => {
+      const input = groupNumber(`${at + 1} 人权重`, '0', '100', '1');
+      input.value = String(groupDraft!.weights[at]);
+      input.disabled = !groupView!.canChange;
+      input.dataset.locked = String(input.disabled);
+      input.addEventListener('input', () => {
+        groupDraft!.weights[at] = typed(input);
+        refreshGroup();
+      });
+      return input;
+    });
+    groupWeights.replaceChildren(
+      hoverValue(h('span', { text: '各人数权重' }), '一轮由几个角色回复的概率，合计 100%。'),
+      ...weightInputs.map((input, at) =>
+        h(
+          'label',
+          { class: 'models-group-field' },
+          h('span', { text: `${at + 1} 人` }),
+          input,
+          h('span', { class: 'models-unit', text: '%' }),
+        ),
+      ),
+      groupSum,
+    );
+  }
+  multiplierInput.addEventListener('input', () => {
+    groupDraft!.multiplier = typed(multiplierInput);
+    refreshGroup();
+  });
+  speakersInput.addEventListener('input', () => {
+    groupDraft!.maxSpeakers = typed(speakersInput);
+    paintWeights();
+    refreshGroup();
+  });
+  function paintGroup() {
+    const v = groupView;
+    const owner = deps.isOwner?.() === true;
+    groupHost.hidden = !v && !(owner && groupFault);
+    if (!v) {
+      if (!owner || !groupFault) return;
+      const retry = h('button', { class: 'admin-secondary', text: '重试', attrs: { type: 'button' } });
+      retry.addEventListener('click', () => void deps.run(loadGroup));
+      groupHost.replaceChildren(
+        h(
+          'div',
+          { class: 'models-writer-head' },
+          h('h3', { text: '群聊' }),
+          h('span', { class: 'models-pill', text: '没能读取' }),
+          retry,
+        ),
+        h('p', { class: 'admin-hint models-writer-note', attrs: { role: 'alert' } }, errorLine(groupFault)),
+      );
+      return;
+    }
+    groupPill.textContent = `当前：×${v.priceMultiplier} · 最多 ${v.maxSpeakers} 人`;
+    multiplierInput.value = String(groupDraft!.multiplier);
+    speakersInput.value = String(groupDraft!.maxSpeakers);
+    for (const input of [multiplierInput, speakersInput]) {
+      input.disabled = !v.canChange;
+      input.dataset.locked = String(input.disabled);
+    }
+    groupNote.hidden = v.canChange;
+    paintWeights();
+    groupHost.replaceChildren(
+      h(
+        'div',
+        { class: 'models-writer-head' },
+        v.canChange ? hoverValue(h('h3', { text: '群聊' }), '只影响此后发送的消息。') : h('h3', { text: '群聊' }),
+        groupPill,
+        groupSave,
+      ),
+      h(
+        'div',
+        { class: 'models-group-fields' },
+        groupField('价格倍数', '一轮按这一轮的私聊价格乘以倍数收一次；自带密钥的玩家只收语音部分。', multiplierInput),
+        groupField('最多发言人数', '一轮最多几个角色回复；不超过群里能聊天的人数。', speakersInput),
+        groupWeights,
+      ),
+      groupNote,
+      groupProblem,
+      groupConfirm,
+    );
+    refreshGroup();
+  }
+  async function loadGroup() {
+    if (!deps.group) return;
+    // The models answer says whether group chat is on. While it is off there are no settings, so nothing is asked for.
+    if (!view?.groupChat) {
+      groupView = null;
+      groupFault = null;
+      groupHost.hidden = true;
+      return;
+    }
+    try {
+      const next = await deps.group.load();
+      if (deps.disposed()) return;
+      groupView = next;
+      groupFault = null;
+      groupDraft = {
+        multiplier: next.priceMultiplier,
+        maxSpeakers: next.maxSpeakers,
+        weights: Array.from({ length: GROUP_MEMBERS_MAX }, (_, at) => next.speakerWeights[at] ?? 0),
+      };
+    } catch (error) {
+      if (deps.disposed()) return;
+      groupView = null;
+      groupDraft = null;
+      // NOT_FOUND: group chat was switched off between the two reads.
+      const code = codeOf(error);
+      groupFault = code === 'NOT_FOUND' ? null : code;
+    }
+    paintGroup();
+  }
+  groupSave.addEventListener(
+    'click',
+    () =>
+      void deps.run(async () => {
+        if (!groupView?.canChange || !groupDraft || !deps.group) return;
+        const settings = groupSettings();
+        const lines = groupChanges();
+        if (!lines.length || groupSettingsProblem(settings)) return;
+        const ok = await deps.confirm(
+          {
+            title: '确认保存群聊设置',
+            message: `将保存以下 ${lines.length} 项修改，只影响此后发送的消息：\n${lines.map((line) => `· ${line}`).join('\n')}`,
+            confirmLabel: '确认保存',
+          },
+          groupConfirm,
+        );
+        if (!ok || deps.disposed()) return;
+        // A save whose outcome was never seen is retried under the same request id, so it can never apply twice.
+        const signature = JSON.stringify(settings);
+        if (!groupPending || groupPending.signature !== signature)
+          groupPending = { id: deps.newRequestId(), signature };
+        await deps.group.save({ requestId: groupPending.id, ...settings });
+        groupPending = null;
+        deps.toast('已保存群聊设置');
+        await loadGroup();
+      }),
+  );
+
   root.replaceChildren(
     pageHead('模型与价格', headStatus, saveButton),
     banner,
@@ -626,6 +867,7 @@ export function modelsView(
     naturalHost,
     h('div', { class: 'models-card' }, table),
     voiceHost,
+    groupHost,
   );
 
   const signature = () => JSON.stringify(draft);
@@ -800,6 +1042,7 @@ export function modelsView(
     await loadWriter();
     await loadNatural();
     await loadVoice();
+    await loadGroup();
     if (failure) throw failure;
   }
   saveButton.addEventListener(
@@ -848,6 +1091,11 @@ export function modelsView(
       voiceView = null;
       voicePending = null;
       voiceHost.hidden = true;
+      groupView = null;
+      groupFault = null;
+      groupDraft = null;
+      groupPending = null;
+      groupHost.hidden = true;
       view = null;
       draft = null;
       pending = null;

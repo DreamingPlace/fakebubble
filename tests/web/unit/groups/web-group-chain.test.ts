@@ -149,10 +149,10 @@ test('a turn is paid once: later speakers charge no points, and every provider c
   assert.deepEqual([one.reservations, three.reservations, one.unsettled, three.unsettled], [3, 9, 0, 0]);
 });
 
-test('a group turn counts once toward the daily cap, however many characters speak', async (t) => {
+test('a group turn counts as 2 replies of the daily cap, however many characters speak', async (t) => {
   const f = setup(t);
-  // An unlimited entitlement pays nothing, so the daily cap is what guards it: two replies a day here.
-  Object.assign(f.store, { dailyReplyLimit: 2 });
+  // An unlimited entitlement pays nothing, so the daily cap is what guards it: four replies a day here.
+  Object.assign(f.store, { dailyReplyLimit: 4 });
   f.store.run(
     "INSERT INTO web_entitlements(id,principal_id,source,kind,starts_at,created_at) VALUES ('e',?,'admin','unlimited',?,?)",
     f.player.principalId,
@@ -166,7 +166,7 @@ test('a group turn counts once toward the daily cap, however many characters spe
     return f.view();
   };
   assert.equal((await turn()).state, 'idle');
-  assert.equal((await turn()).state, 'idle', 'the three replies of the first turn counted once');
+  assert.equal((await turn()).state, 'idle', 'the three replies of the first turn counted 2');
   assert.throws(() => f.say('还在吗'), { code: 'WEB_DAILY_LIMIT_REACHED' });
   assert.equal(f.operations().length, 6);
 });
@@ -242,16 +242,26 @@ test('the safety stop: a first reply the guard rewrote for a safety reason ends 
 });
 
 test('the player speaks again: speakers not started are skipped, the reply being written arrives without autoplay', async (t) => {
-  const f = setup(t);
+  // The player says more while the second speaker's writer call is out.
+  let interrupt: (() => void) | undefined;
+  const f = setup(t, {
+    lost: () => {
+      const speak = interrupt;
+      interrupt = undefined;
+      speak?.();
+      return false;
+    },
+  });
   f.say('在吗');
   f.close();
   await f.answer();
-  // The second speaker is admitted; now the player says more.
   const [, second, third] = f.planned().map((speaker) => speaker.character_id);
-  f.say('算了，问别的');
-  assert.equal(f.view().characterId, second);
-  f.close();
-  assert.equal(f.operations().length, 2, 'the new bubble waits for the reply being written');
+  interrupt = () => {
+    f.say('算了，问别的');
+    assert.equal(f.view().characterId, second);
+    f.close();
+    assert.equal(f.operations().length, 2, 'the new bubble waits for the reply being written');
+  };
   await f.answer();
   assert.deepEqual(f.turns()[0], ['ended', 'superseded', 1]);
   assert.deepEqual(
