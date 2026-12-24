@@ -262,7 +262,7 @@ A run on the live version has no draft revision of its own: her voice is the ope
 | Where | Words |
 |---|---|
 | its own card below 语音模型, only while GROUP_CHAT is on | heading **群聊** (hover, owner: 只影响此后发送的消息。) · pill **当前：×2 · 最多 3 人** · button **保存群聊设置** (the quiet style: the page's one solid button stays 保存) |
-| the three fields | **价格倍数** (hover: 一轮按这一轮的私聊价格乘以倍数收一次；自带密钥的玩家只收语音部分。) · **最多发言人数** (hover: 一轮最多几个角色回复；不超过群里能聊天的人数。) · **各人数权重** (hover: 一轮由几个角色回复的概率，合计 100%。) with one field per count, **1 人 … N 人** in %, and **合计 100%** (warn colour when it is not 100) |
+| the three fields | **价格倍数** (hover: 一轮按这一轮的私聊价格乘以倍数收一次；自带密钥的玩家只收语音部分。) · **最多发言人数** (hover: 一轮最多几个角色回复；不超过群里能聊天的人数。) · **各人数权重（%）** (hover: 一轮由几个角色回复的概率，合计 100%。) with one field per count, **1 人 … N 人**, and **合计 100%** (warn colour when it is not 100) |
 | a value that cannot be saved (under the fields, the button off) | 价格倍数需要是 0.1–10，最多一位小数。 · 最多发言人数需要是 1–8 的整数。 · 各人数权重需要是整数百分比，合计 100。 |
 | the confirmation (in place) | title 确认保存群聊设置 · 将保存以下 N 项修改，只影响此后发送的消息： then one line each, e.g. 价格倍数：×2 → ×2.5 · 各人数权重：45 / 40 / 15 → 50 / 35 / 15 · 确认保存 · toast 已保存群聊设置 |
 | an administrator who is not the owner | the fields are disabled, no button, and the reason 只读：仅主管理员可修改群聊设置。 (`data-reason`) |

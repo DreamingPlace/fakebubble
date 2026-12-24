@@ -726,15 +726,13 @@ export function modelsView(
       return input;
     });
     groupWeights.replaceChildren(
-      hoverValue(h('span', { text: '各人数权重' }), '一轮由几个角色回复的概率，合计 100%。'),
+      h(
+        'div',
+        { class: 'models-group-title' },
+        hoverValue(h('span', { text: '各人数权重（%）' }), '一轮由几个角色回复的概率，合计 100%。'),
+      ),
       ...weightInputs.map((input, at) =>
-        h(
-          'label',
-          { class: 'models-group-field' },
-          h('span', { text: `${at + 1} 人` }),
-          input,
-          h('span', { class: 'models-unit', text: '%' }),
-        ),
+        h('label', { class: 'models-group-field' }, h('span', { text: `${at + 1} 人` }), input),
       ),
       groupSum,
     );
