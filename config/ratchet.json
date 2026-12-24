@@ -60,6 +60,15 @@
       "baseline": 31
     },
     {
+      "id": "fixture-raw-retention-writes",
+      "label": "A test fixture writes web_guest_retention around the store, so the retention sweep does not see it: use store.run, endTrial or shiftTrial.",
+      "kind": "sql-outside-store",
+      "include": "^tests/web/fixtures/.*\\.(ts|mjs|js)$",
+      "pattern": "\\b(?:INSERT(?:\\s+OR\\s+[A-Z]+)?\\s+INTO|REPLACE\\s+INTO|UPDATE(?:\\s+OR\\s+[A-Z]+)?|DELETE\\s+FROM)\\s+[\"`\\[]?web_guest_retention\\b",
+      "flags": "i",
+      "baseline": 0
+    },
+    {
       "id": "browser-scripts",
       "label": "A scripts/check-web-*-browser.ts file: extend an existing browser check.",
       "kind": "file-count",
