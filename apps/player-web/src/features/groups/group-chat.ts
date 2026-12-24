@@ -208,8 +208,9 @@ export function createGroupChat(options: {
    * queued; the history a page opens with is just there, and never plays by itself.
    */
   const read = async (live: boolean) => {
-    const page = await api.groupHistory(groupId);
+    // Counted before asking: a bubble sent while the answer is on its way cuts off what it brings.
     const before = spoken;
+    const page = await api.groupHistory(groupId);
     const cut = page.messages.findIndex((message) => message.messageId === latest);
     let previous: ShownMessage | undefined;
     for (const item of unseen(page, shown, happened)) {

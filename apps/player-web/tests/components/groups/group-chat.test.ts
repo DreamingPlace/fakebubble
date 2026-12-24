@@ -35,6 +35,8 @@ function open(t: test.TestContext) {
     status: 'published',
     sent: [] as { text: string; mentions?: readonly string[] | undefined }[],
     stale: 0,
+    /** A history read is answered when this resolves, with what was there when it was asked for. */
+    hold: null as Promise<void> | null,
   };
   let clock = 0;
   const say = (messageId: string, characterId: string | null, more: Partial<WebProviderGroupMessage> = {}) => {
@@ -53,7 +55,11 @@ function open(t: test.TestContext) {
     });
   };
   const api = {
-    groupHistory: async () => structuredClone({ messages: history, events }),
+    groupHistory: async () => {
+      const page = structuredClone({ messages: history, events });
+      await server.hold;
+      return page;
+    },
     groupTurn: async () => (turns.shift() ?? (() => idle))(),
     sendGroupBubble: async (input: { text: string; mentions?: readonly string[] }) => {
       server.sent.push(input);
@@ -191,6 +197,21 @@ test('a new bubble stops the voice, and a reply that was made before it arrives 
   f.turns.push(() => replying('op-late'));
   await f.send('等一下');
   assert.equal(f.log[0], 'stop');
+  assert.ok(!f.log.includes('queue op-late'), 'what the new bubble cut off does not play by itself');
+});
+
+test('a history asked for before a new bubble was sent plays nothing, however late it arrives', async (t) => {
+  const f = open(t);
+  await f.chat.opened();
+  let answer = () => {};
+  f.server.hold = new Promise<void>((done) => (answer = done));
+  f.turns.push(() => (f.say('late', JOJO), replying('op-late')));
+  await f.send('第一句');
+  // The reply's history is still on its way when the next bubble goes out.
+  await f.send('等一下');
+  answer();
+  await f.settle();
+  assert.ok(f.rows().some((row) => row.dataset.messageId === 'late'));
   assert.ok(!f.log.includes('queue op-late'), 'what the new bubble cut off does not play by itself');
 });
 
