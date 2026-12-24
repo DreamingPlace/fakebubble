@@ -344,7 +344,7 @@ test('the two layout notes are their own pinned files, built into the natural mo
   assert.equal(naturalLayoutHash(), WRITER_NATURAL_LAYOUT_SHA256);
   assert.equal(WRITER_NATURAL_LAYOUT_SHA256, '155e8ee0a4c8c9572953e9f7f6cd68f5acd6f9938c31e33ab68bacdbbc0f53c3');
   assert.equal(naturalGuardHash(), WRITER_NATURAL_GUARD_SHA256);
-  assert.equal(WRITER_NATURAL_GUARD_SHA256, '7f3ba268ef4501d9c3e950b93904eb916f0a6a382a16e4600bcc80bf95d2fb2c');
+  assert.equal(WRITER_NATURAL_GUARD_SHA256, '52cf99fce211356acc0effbd2a34576aa9237186ac54f108af0586d12c00a6ce');
 });
 
 test('natural: still two messages; system is the site-wide rules then her own settings, in exactly this order', () => {

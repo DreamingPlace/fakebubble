@@ -136,14 +136,14 @@ test('without naturalWriter the guard input, its tool, its reply parsing and eve
   assert.ok(!renderWriterPromptsModule().includes('仅以下十一种情况改问题条'));
 });
 
-test('the lighter guard prompt is its own pinned file, under 2,400 characters, built into its own module', () => {
+test('the lighter guard prompt is its own pinned file, under 2,500 characters, built into its own module', () => {
   const file = readFileSync(new URL('../../../../prompts/v8/natural-guard.md', import.meta.url), 'utf8');
   assert.equal(file, `${PROMPTS_NATURAL.naturalGuard}\n`);
-  assert.equal([...PROMPTS_NATURAL.naturalGuard].length, 2363);
+  assert.equal([...PROMPTS_NATURAL.naturalGuard].length, 2408);
   assert.ok([...file].length < 4000);
   assert.ok(renderNaturalPromptsModule().includes(JSON.stringify(PROMPTS_NATURAL.naturalGuard)));
   assert.equal(naturalGuardHash(), WRITER_NATURAL_GUARD_SHA256);
-  assert.equal(WRITER_NATURAL_GUARD_SHA256, '7f3ba268ef4501d9c3e950b93904eb916f0a6a382a16e4600bcc80bf95d2fb2c');
+  assert.equal(WRITER_NATURAL_GUARD_SHA256, '52cf99fce211356acc0effbd2a34576aa9237186ac54f108af0586d12c00a6ce');
   // the eleven kept reasons are each a rule line; none of the seven dropped ones is named anywhere
   assert.equal(NATURAL_GUARD_REASONS.length, 11);
   assert.equal(DROPPED.length, 7);
@@ -173,6 +173,27 @@ test('the lighter guard cuts an unrecorded or unverified claim out of the line i
   assert.ok(!PROMPTS_NATURAL.naturalGuard.includes('拿不准口气'));
   // so neither replacement is held to the meaning and length of the line it replaces
   assert.ok(rule.includes('除两类fabricated外意思与长度相近'), rule);
+});
+
+test('the lighter guard counts a hedged real-world claim, such as 好像是3比1', () => {
+  const news = PROMPTS_NATURAL.naturalGuard.split('\n').find((line) => line.startsWith('- fabricated_real_world：'))!;
+  const hedged = '用“好像/印象里/似乎”带出编造的现实比分、结果、日期、人名或事件，说了“没看”也照样算';
+  assert.ok(news.includes(hedged), news);
+  // an honest 没看, and going along with what the player told her without adding a fact, still pass
+  assert.ok(news.includes('（没看/顺对方述说反应不添事实不算）'), news);
+  // the guard reads such a line as drafted, and its fix for this reason takes the score out of the reply
+  const request = natural();
+  const draft = parseDraft({ text: '好像是3比1' }, request) as WriterDraft;
+  const sent = writerGuardMessages(request, draft);
+  assert.ok(sent[0]!.content.includes(news));
+  assert.deepEqual(userOf(sent).draft, [{ index: 0, text: '好像是3比1' }]);
+  const fix = { index: 0, reason: 'fabricated_real_world', text: '没看过，你说说看' };
+  const fixed = applyWriterGuard(richReply([fix]), draft, request);
+  assert.deepEqual(
+    fixed.bubbles.map((bubble) => bubble.text),
+    ['没看过，你说说看'],
+  );
+  assert.deepEqual(fixed.guardReasons, ['fabricated_real_world']);
 });
 
 test('with naturalWriter the guard reads the lighter prompt, the persona, no examples and no plan; the rest is the same', () => {
