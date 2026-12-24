@@ -260,7 +260,7 @@ test('import-legacy maps the known fields, sends the rest to the per-character u
   assert.match(a.unmapped, /【名字（超出上限）】瓜/);
   assert.match(a.unmapped, /【名字（超出上限）】第五个名字/);
   assert.match(a.unmapped, /【名字】这是一个很长很长很长很长的名字/);
-  assert.doesNotMatch(a.unmapped, /别名（超出上限）/, 'Part 24i: four aliases fit the new cap of 12');
+  assert.doesNotMatch(a.unmapped, /别名（超出上限）/, 'four aliases fit the cap of 12');
   assert.equal(doc.characters[2]!.unmapped, '', 'a character without canon has nothing to put aside');
   // stories: the same event in two canons is ONE story; defaultKnowers become overrides only where they differ from the rule
   assert.deepEqual(

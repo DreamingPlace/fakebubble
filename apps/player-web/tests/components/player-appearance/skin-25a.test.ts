@@ -21,7 +21,7 @@ import { PLAYER_MODELS, type ModelChoiceInfo } from '../../../../../packages/con
 import { FakeElement, flush, installFakeDom } from '../fake-dom.ts';
 
 const css = readMainCss().css;
-const skin = css.slice(css.indexOf('/* Part 25a: the Burbur skin'));
+const skin = css.slice(css.indexOf('/* Burbur skin of the player site'));
 const bare = skin.replace(/\/\*[\s\S]*?\*\//g, '');
 /** Splits a selector list at its top-level commas (not the ones inside :is(...)). */
 const selectors = (list: string) => {
@@ -358,7 +358,7 @@ test('the 共创 sheet is painted in the character’s aura through custom prope
 // ---- the stylesheet ---------------------------------------------------------------------------------------------------------
 
 test('the skin block is player-only: it names no admin selector, so mobile-layout keeps passing', () => {
-  assert.ok(skin.length > 2000, 'the Part 25a block exists');
+  assert.ok(skin.length > 2000, 'the Burbur skin block exists');
   assert.doesNotMatch(skin, /\.admin|\.account-admin|#admin-/);
 });
 
