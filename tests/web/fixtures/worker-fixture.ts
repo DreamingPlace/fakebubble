@@ -1,4 +1,6 @@
+import { WorkerEntrypoint } from 'cloudflare:workers';
 import type { WebDurableStore } from '../../../apps/server/cloudflare/web-store.ts';
+import type { WebIsolatedGenerationSession } from '../../../workers/web-cloudflare/generation.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
 
 export type StoreFeatures = {
@@ -158,6 +160,33 @@ export async function routes(
     return Response.json(refusal, { status: 409 });
   }
 }
+
+export type SyntheticSpeechJob = { wire: Parameters<WebIsolatedGenerationSession['speech']>[0]; callTimeoutMs: number };
+
+/**
+ * The service a synthetic generation Worker exports: `open`, and the single-call entries the business object uses for a
+ * reply, each on a new session. A fixture extends it with what it reports or configures.
+ */
+export function syntheticService<Session extends WebIsolatedGenerationSession>(newSession: () => Session) {
+  return class extends WorkerEntrypoint {
+    open() {
+      return newSession();
+    }
+    runText(job: Parameters<WebIsolatedGenerationSession['runText']>[0]) {
+      return newSession().runText(job);
+    }
+    runSpeech(job: SyntheticSpeechJob) {
+      return newSession().speech(job.wire, async () => {}, job.callTimeoutMs);
+    }
+  };
+}
+
+/** A synthetic service is reached over RPC only. */
+export const rpcOnly = {
+  fetch() {
+    return new Response(null, { status: 404 });
+  },
+};
 
 /** Only database probes let a request select another object in the same namespace. */
 export function stateWorker(name: string, options?: { allowObjectQuery: true }) {
