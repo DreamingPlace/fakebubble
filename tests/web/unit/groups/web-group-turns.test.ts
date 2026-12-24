@@ -61,10 +61,10 @@ test('who answers first: the first member the turn @mentions who can answer now,
     JIMI,
     'the first mention of the turn, in the order they were written',
   );
-  assert.ok([WEI, JOJO, JIMI].includes(answers([[]]) as never), 'nobody mentioned: one of the members');
+  assert.equal(answers([[]]), JIMI, 'nobody mentioned: the director picks, here by the fixed seed');
   f.offline(JIMI);
   assert.equal(answers([[JIMI, WEI]]), WEI, 'a mentioned member who is offline is passed over');
-  assert.ok([WEI, JOJO].includes(answers([[JIMI]]) as never), 'only an offline member mentioned: one of the two left');
+  assert.equal(answers([[JIMI]]), WEI, 'only an offline member mentioned: the director picks among the two left');
   // Each first reply failed, so no turn had a second speaker.
   assert.equal(f.store.get<{ n: number }>('SELECT count(*) n FROM web_operations')!.n, 4);
 });
@@ -242,7 +242,6 @@ test('members change between the bubble and the answer: the added one can be pic
   const members = (request: TextGenerationRequest) => request.conversation!.members.map((member) => member.id);
   say('在吗');
   groups.addMember(f.player, pair, JIMI);
-  say('小吉在吗', [JIMI]);
   const added = close();
   assert.equal(added.characterId, JIMI, 'the turn is picked among the members of the moment it closes');
   assert.deepEqual(members(f.freeze(added.operationId!)), [WEI, JOJO, JIMI]);
