@@ -4,7 +4,7 @@
 
 Burbur is a public beta for text and voice conversations with characters. The public player was serving traffic by **2026-11-22**. This repository contains the player, admin console and four Cloudflare Workers: edge, business, budget and generation.
 
-Text generation supports accepted-v7 and writer v8. The owner can select `v7`, `v8`, `v8p` or `v8m`; the v8 prompts live in [prompts/v8](prompts/v8/). A setting's default is not evidence of the writer selected in production.
+Text generation supports accepted-v7 and writer v8. The owner can select `v7`, `v8`, `v8p` or `v8m`; the v8 prompts live in [prompts/v8](prompts/v8/). A group chat's reply is always written by v8 and adds the two notes in [prompts/group](prompts/group/) ([group chat](docs/status/group-chat.md)). A setting's default is not evidence of the writer selected in production.
 
 ## Run locally
 

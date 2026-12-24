@@ -29,6 +29,9 @@ import {
   type WebProviderAccess,
   type WebProviderBootstrap,
   type WebProviderCharacterId,
+  type WebProviderGroupHistory,
+  type WebProviderGroupMessage,
+  type WebProviderHistory,
   type WebProviderMessage,
   type WebProviderOperation,
 } from '../../../packages/contracts/web-provider.ts';
@@ -286,7 +289,8 @@ export class WebProviderApplication {
         : null;
     if (this.byok) this.admission.useByok(this.byok);
     this.publisher = new WebVerticalPublisher(store, clock);
-    this.turns = new WebTurns(store, clock, this.admission);
+    this.groups = new WebGroups(store, clock);
+    this.turns = new WebTurns(store, clock, this.admission, undefined, this.groups);
     this.chatReset = new WebChatReset({
       store,
       clock,
@@ -294,7 +298,6 @@ export class WebProviderApplication {
       admission: this.admission,
     });
     this.feedback = new WebFeedback(store, clock);
-    this.groups = new WebGroups(store, clock);
     const chatReviewOn = store.chatReview === true && chatReviewTablesExist(store);
     this.inviteAdmin = new WebAccountAdmin(store, clock, config.origin, {
       ...(mailer ? { mailer } : {}),
@@ -762,6 +765,19 @@ export class WebProviderApplication {
     });
   }
 
+  /** A group's messages are read through the ordinary conversation routes, by the player who has groups and owns this one. */
+  requireOpenConversation(principal: Principal, conversationId: string) {
+    const conversation = this.store.get<{ kind: string }>(
+      'SELECT kind FROM conversations WHERE world_id=? AND id=?',
+      principal.world_id,
+      conversationId,
+    );
+    // A group nobody has spoken in yet has no conversation.
+    const group = conversation ? conversation.kind === 'group' : this.groups.has(principal, conversationId);
+    if (group) this.groups.requireReadable(principal, conversationId);
+    return group;
+  }
+
   operation(principal: Principal, operationId: string): WebProviderOperation {
     requireWebContent(this.store, this.clock, principal.principalId, principal.world_id, 'read');
     const row = this.store.get<{
@@ -781,6 +797,7 @@ export class WebProviderApplication {
       principal.world_id,
     );
     ensure(row && characterId(row.character_id) && !webCharacterDeleted(this.store, row.character_id), 'NOT_FOUND');
+    this.requireOpenConversation(principal, row.conversation_id);
     const publication = this.store.get<{ receipt_json: string }>(
       'SELECT receipt_json FROM web_publications WHERE operation_id=? AND principal_id=?',
       operationId,
@@ -819,14 +836,17 @@ export class WebProviderApplication {
       revision: number;
       payload_json: string;
     }>(
-      `SELECT e.seq,e.conversation_id,c.private_character_id character_id,e.kind,e.revision,e.payload_json
-        FROM web_local_events e LEFT JOIN conversations c
-          ON c.world_id=e.world_id AND c.id=e.conversation_id AND c.kind='private'
-        WHERE e.principal_id=? AND e.world_id=? AND e.seq>? AND NOT EXISTS
-          (SELECT 1 FROM web_character_deletions d WHERE d.character_id=c.private_character_id) ORDER BY e.seq LIMIT ?`,
+      // The character of a private chat, or the member whose reply a group's event is about.
+      `SELECT * FROM (SELECT e.seq,e.conversation_id,
+          CASE c.kind WHEN 'group' THEN (SELECT o.character_id FROM web_operations o WHERE o.id=e.operation_id)
+            ELSE c.private_character_id END character_id,e.kind,e.revision,e.payload_json
+        FROM web_local_events e LEFT JOIN conversations c ON c.world_id=e.world_id AND c.id=e.conversation_id
+        WHERE e.principal_id=? AND e.world_id=? AND e.seq>? AND (? OR c.kind IS NOT 'group')) v
+        WHERE NOT EXISTS (SELECT 1 FROM web_character_deletions d WHERE d.character_id=v.character_id) ORDER BY v.seq LIMIT ?`,
       principal.principalId,
       principal.world_id,
       after,
+      Number(this.groups.open(principal.principalId)),
       limit + 1,
     );
     const page = rows.slice(0, limit);
@@ -846,16 +866,17 @@ export class WebProviderApplication {
   }
 
   /** The quotes of these bubbles, read only inside the player's own conversation; a quoted message that is gone has `text: null`. */
-  private bubbleQuotes(principal: Principal, conversationId: string, messageIds: string[]) {
-    const out = new Map<string, NonNullable<WebProviderMessage['quote']>>();
+  private bubbleQuotes(principal: Principal, conversationId: string, messageIds: string[], group: boolean) {
+    const out = new Map<string, NonNullable<WebProviderGroupMessage['quote']>>();
     if (!messageIds.length) return out;
     for (const row of this.store.all<{
       message_id: string;
       quote_message_id: string;
       author_kind: 'player' | 'character' | null;
+      author_id: string | null;
       body: string | null;
     }>(
-      `SELECT b.message_id,b.quote_message_id,q.author_kind,q.body FROM web_turn_bubbles b
+      `SELECT b.message_id,b.quote_message_id,q.author_kind,q.author_id,q.body FROM web_turn_bubbles b
       LEFT JOIN messages q ON q.id=b.quote_message_id AND q.world_id=b.world_id AND q.conversation_id=b.conversation_id
       WHERE b.principal_id=? AND b.world_id=? AND b.conversation_id=? AND b.quote_message_id IS NOT NULL
         AND b.message_id IN (${messageIds.map(() => '?').join(',')})`,
@@ -868,30 +889,44 @@ export class WebProviderApplication {
         messageId: row.quote_message_id,
         author: row.author_kind ?? 'player',
         text: row.body === null ? null : [...row.body].slice(0, 120).join(''),
+        ...(group ? { characterId: row.author_kind === 'character' ? row.author_id : null } : {}),
       });
     return out;
   }
 
-  history(principal: Principal, conversationId: string, before: number | null) {
+  /** When a page of the history ends: at the first message of the page after it (`before`), or not at all for the newest page. */
+  private pageEnd(principal: Principal, conversationId: string, before: number | null) {
+    const next = this.store.get<{ created_at: number }>(
+      'SELECT created_at FROM messages WHERE world_id=? AND conversation_id=? AND seq>=? ORDER BY seq LIMIT 1',
+      principal.world_id,
+      conversationId,
+      before ?? Number.MAX_SAFE_INTEGER,
+    );
+    return next?.created_at ?? Number.MAX_SAFE_INTEGER;
+  }
+
+  history(
+    principal: Principal,
+    conversationId: string,
+    before: number | null,
+  ): WebProviderHistory | WebProviderGroupHistory {
     requireWebContent(this.store, this.clock, principal.principalId, principal.world_id, 'read');
-    const conversation = this.store.get<{ private_character_id: string }>(
-      `SELECT private_character_id
-      FROM conversations WHERE world_id=? AND id=? AND kind='private'`,
+    const conversation = this.store.get<{ private_character_id: string | null }>(
+      'SELECT private_character_id FROM conversations WHERE world_id=? AND id=?',
       principal.world_id,
       conversationId,
     );
-    ensure(
-      conversation &&
-        characterId(conversation.private_character_id) &&
-        !webCharacterDeleted(this.store, conversation.private_character_id),
-      'NOT_FOUND',
-    );
+    const group = this.requireOpenConversation(principal, conversationId);
+    const own = conversation?.private_character_id ?? null;
+    ensure(group || (own !== null && characterId(own) && !webCharacterDeleted(this.store, own)), 'NOT_FOUND');
     const rows = this.store.all<{
       seq: number;
       id: string;
       body: string;
       created_at: number;
       operation_id: string;
+      speaker: string | null;
+      mentioned_ids_json: string | null;
       origin: 'input' | 'narrative' | 'trial_footer' | 'text_fallback';
       ordinal: number | null;
       media_id: string | null;
@@ -902,7 +937,7 @@ export class WebProviderApplication {
       price_version: number | null;
     }>(
       `
-      SELECT m.seq,m.id,m.body,m.created_at,o.id operation_id,'input' origin,NULL ordinal,
+      SELECT m.seq,m.id,m.body,m.created_at,o.id operation_id,NULL speaker,m.mentioned_ids_json,'input' origin,NULL ordinal,
           NULL media_id,NULL duration_ms,0 via_backup,NULL chosen_model,NULL actual_model,NULL price_version
         FROM web_operations o JOIN messages m ON m.id=o.input_message_id
         WHERE o.principal_id=? AND o.world_id=? AND o.conversation_id=? AND m.seq<?${
@@ -912,7 +947,7 @@ export class WebProviderApplication {
             : ''
         }
       UNION ALL
-      SELECT m.seq,m.id,m.body,m.created_at,p.operation_id,i.origin,i.ordinal,i.media_id,
+      SELECT m.seq,m.id,m.body,m.created_at,p.operation_id,p.character_id speaker,NULL mentioned_ids_json,i.origin,i.ordinal,i.media_id,
           coalesce(a.duration_ms,f.duration_ms) duration_ms,${
             modelChoiceTablesExist(this.store)
               ? '(SELECT backup FROM web_operation_models b WHERE b.operation_id=p.operation_id)'
@@ -935,8 +970,9 @@ export class WebProviderApplication {
         LEFT JOIN web_provider_media_assets a ON a.media_id=i.media_id AND i.origin='narrative'
         LEFT JOIN web_provider_footer_assets f ON f.media_id=i.media_id AND i.origin='trial_footer'
         WHERE p.principal_id=? AND p.player_id=? AND p.world_id=? AND p.conversation_id=? AND m.seq<?
+          AND NOT EXISTS (SELECT 1 FROM web_character_deletions d WHERE d.character_id=p.character_id)
       UNION ALL
-      SELECT m.seq,m.id,m.body,m.created_at,coalesce(b.operation_id,'') operation_id,'input' origin,NULL ordinal,
+      SELECT m.seq,m.id,m.body,m.created_at,coalesce(b.operation_id,'') operation_id,NULL speaker,m.mentioned_ids_json,'input' origin,NULL ordinal,
           NULL media_id,NULL duration_ms,0 via_backup,NULL chosen_model,NULL actual_model,NULL price_version
         FROM web_turn_bubbles b JOIN messages m ON m.id=b.message_id
         WHERE b.principal_id=? AND b.world_id=? AND b.conversation_id=? AND m.seq<?
@@ -967,6 +1003,8 @@ export class WebProviderApplication {
       body: row.body,
       created_at: row.created_at,
       operation_id: '',
+      speaker: null,
+      mentioned_ids_json: null,
       origin: 'narrative' as const,
       ordinal: row.ordinal,
       media_id: row.media_id,
@@ -986,9 +1024,11 @@ export class WebProviderApplication {
     ).map((reset) => ({
       seq: reset.seq,
       id: `reset-${reset.seq}`,
-      body: this.chatReset.beatText(conversation.private_character_id, reset.beat),
+      body: this.chatReset.beatText(own!, reset.beat),
       created_at: reset.at,
       operation_id: '',
+      speaker: null,
+      mentioned_ids_json: null,
       origin: 'narration' as const,
       ordinal: null,
       media_id: null,
@@ -1003,33 +1043,48 @@ export class WebProviderApplication {
       (a, b) => b.seq - a.seq,
     );
     const page = all.slice(0, 50).reverse();
-    const character = conversation.private_character_id as WebProviderCharacterId;
     // The quote a bubble carries (same conversation; text null = the original is gone) and the player's own rating.
     const pageIds = page.map((row) => row.id);
-    const quotes = this.bubbleQuotes(principal, conversationId, pageIds);
+    const quotes = this.bubbleQuotes(principal, conversationId, pageIds, group);
     const ratings = this.feedback.ratingsOf(principal, pageIds);
-    return {
-      characterId: character,
-      conversationId,
-      messages: page.map((row) => ({
-        ...providerHistoryMessage(
-          {
-            ...row,
-            billed_model:
-              isPlayerModelId(row.chosen_model) && isPlayerModelId(row.actual_model)
-                ? billedModelAt(this.store, row.price_version, row.chosen_model, row.actual_model)
-                : null,
-          },
-          conversationId,
-          character,
-        ),
-        // A broadcast message belongs to no operation; a bubble still waiting for its turn has none yet either.
-        ...(row.broadcast || row.operation_id === '' ? { operationId: null } : {}),
-        ...(quotes.has(row.id) ? { quote: quotes.get(row.id)! } : {}),
-        ...(ratings.has(row.id) ? { rating: ratings.get(row.id)! } : {}),
-      })),
+    const message = (row: (typeof page)[number], character: string) => ({
+      ...providerHistoryMessage(
+        {
+          ...row,
+          billed_model:
+            isPlayerModelId(row.chosen_model) && isPlayerModelId(row.actual_model)
+              ? billedModelAt(this.store, row.price_version, row.chosen_model, row.actual_model)
+              : null,
+        },
+        conversationId,
+        character,
+      ),
+      // A broadcast message belongs to no operation; a bubble still waiting for its turn has none yet either.
+      ...(row.broadcast || row.operation_id === '' ? { operationId: null } : {}),
+      ...(quotes.has(row.id) ? { quote: quotes.get(row.id)! } : {}),
+      ...(ratings.has(row.id) ? { rating: ratings.get(row.id)! } : {}),
+    });
+    const rest = {
       before: page.length ? this.cursor(principal.principalId, page[0]!.seq, conversationId) : null,
       hasMore: all.length > 50,
     };
+    if (group)
+      return {
+        characterId: null,
+        conversationId,
+        messages: page.map((row) => ({
+          ...message(row, ''),
+          characterId: row.speaker,
+          ...(row.mentioned_ids_json ? { mentions: JSON.parse(row.mentioned_ids_json) as string[] } : {}),
+        })),
+        events: this.groups.events(
+          principal,
+          conversationId,
+          rest.hasMore ? page[0]!.created_at : 0,
+          this.pageEnd(principal, conversationId, before),
+        ),
+        ...rest,
+      };
+    return { characterId: own!, conversationId, messages: page.map((row) => message(row, own!)), ...rest };
   }
 }

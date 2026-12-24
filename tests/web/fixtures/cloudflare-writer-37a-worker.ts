@@ -1,5 +1,6 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { WebIsolatedGenerationSession } from '../../../workers/web-cloudflare/generation.ts';
+import { plainEnvelope, writerCheckEnvelope } from '../../text-fixtures.ts';
 
 let calls: { plain: boolean; temperature: unknown }[] = [];
 /** Never deployed: the real generation session with a fake transport. A v8 draft is a plain completion, the guard is a forced tool. */
@@ -10,45 +11,8 @@ class SyntheticWriterSession extends WebIsolatedGenerationSession {
       async (_url, init) => {
         const body = JSON.parse(String(init!.body));
         calls.push({ plain: !body.tools, temperature: body.temperature });
-        const usage = { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 };
-        if (!body.tools)
-          return Response.json({
-            id: 'offline-draft',
-            choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: '好呀' } }],
-            usage,
-          });
-        const properties = body.tools[0].function.parameters.properties;
-        return Response.json({
-          id: 'offline-guard',
-          choices: [
-            {
-              finish_reason: 'tool_calls',
-              message: {
-                role: 'assistant',
-                content: null,
-                tool_calls: [
-                  {
-                    id: 'call',
-                    type: 'function',
-                    function: {
-                      name: 'submit_reply_check',
-                      arguments: JSON.stringify({
-                        fixes: [],
-                        mode: 'casual',
-                        endsSession: false,
-                        topics: [],
-                        factOps: [],
-                        ...(properties.sceneUpdate ? { sceneUpdate: null } : {}),
-                        ...(properties.relationshipEvents ? { relationshipEvents: [] } : {}),
-                      }),
-                    },
-                  },
-                ],
-              },
-            },
-          ],
-          usage,
-        });
+        if (!body.tools) return Response.json(plainEnvelope('好呀'));
+        return Response.json(writerCheckEnvelope(body.tools[0].function.parameters.properties));
       },
     );
   }

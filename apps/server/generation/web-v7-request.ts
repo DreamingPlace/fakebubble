@@ -41,6 +41,7 @@ import { frozenOpening, openingForWriter } from './opening-line.ts';
 import { writerOwnNames } from './writer-own-names.ts';
 import { todayTeammates, writerTeammates } from './writer-roster.ts';
 import { todayContextAt } from './today-context.ts';
+import { groupOf } from '../groups/web-group-conversation.ts';
 import { MAX_RECENT_AIMS } from './writer-plan.ts';
 
 /** Messages (published prior turns + the current input) a request carries; the opening is added only when none was cut. */
@@ -58,6 +59,8 @@ interface MessageRow {
   voice_fallback: number;
   media_id: string | null;
   proactive: number;
+  /** The characters a group bubble mentions; NULL on every other message. */
+  mentioned_ids_json: string | null;
   seq: number;
 }
 interface RequestRow {
@@ -94,6 +97,7 @@ function dto(row: MessageRow): MessageDTO {
     voiceFallback: !!row.voice_fallback,
     mediaId: row.media_id,
     proactive: !!row.proactive,
+    ...(row.mentioned_ids_json ? { mentionedCharacterIds: JSON.parse(row.mentioned_ids_json) as string[] } : {}),
   };
 }
 
@@ -143,7 +147,12 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     conversation_id: string;
     character_id: string;
     input_message_id: string;
-  }>('SELECT * FROM web_operations WHERE id=?', operationId);
+    conversation_kind: 'private' | 'group';
+  }>(
+    `SELECT *,(SELECT kind FROM conversations c WHERE c.world_id=o.world_id AND c.id=o.conversation_id) conversation_kind
+    FROM web_operations o WHERE id=?`,
+    operationId,
+  );
   ensure(operation, 'WEB_OPERATION_NOT_FOUND');
   const input = readInputSnapshot(store, {
     operation_id: operation.id,
@@ -162,16 +171,19 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   // 重新开始: the chat the writer reads starts at the latest reset (its opening line's input is the first message of the window).
   // Nothing from before it is read: no earlier turn, no broadcast, no opening line, no short-term turn.
   const reset = latestChatReset(store, input.world_id, input.conversation_id);
-  const prior = store.all<{ operation_id: string; input_message_id: string; job_id: string }>(
-    `SELECT p.operation_id,p.input_message_id,p.job_id
+  // A private chat's turns are all this character's. In a group she reads what every member answered; what is hers alone (her
+  // memories, her short-term turns, her purposes) stays keyed to her.
+  const group = operation.conversation_kind === 'group' ? groupOf(store, input.world_id, input.conversation_id) : null;
+  const prior = store.all<{ operation_id: string; input_message_id: string; job_id: string; character_id: string }>(
+    `SELECT p.operation_id,p.input_message_id,p.job_id,p.character_id
     FROM web_publications p JOIN messages m ON m.id=p.input_message_id
     WHERE p.principal_id=? AND p.player_id=? AND p.world_id=? AND p.conversation_id=?
-      AND p.character_id=? AND m.seq<? AND m.seq>=? ORDER BY m.seq`,
+      ${group ? '' : 'AND p.character_id=?'} AND m.seq<? AND m.seq>=? ORDER BY m.seq`,
     operation.principal_id,
     input.player_id,
     input.world_id,
     input.conversation_id,
-    input.character_id,
+    ...(group ? [] : [input.character_id]),
     input.input_seq,
     reset?.seq ?? 0,
   );
@@ -371,8 +383,10 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
         { skipTopics: brokenCorrections, onSkip: skip },
       )
     : [];
-  const relationshipState = relationshipUntrusted ? null : relationshipContext(userStore(store), scope, relationship);
-  const scene = sceneUntrusted ? null : sceneState(userStore(store), scope, now);
+  // Closeness and the scene belong to the two of them: a group has neither.
+  const relationshipState =
+    group || relationshipUntrusted ? null : relationshipContext(userStore(store), scope, relationship);
+  const scene = group || sceneUntrusted ? null : sceneState(userStore(store), scope, now);
   const shortTermTurns = priorJobs.size
     ? store
         .all<{ job_id: string; at: number }>(
@@ -402,7 +416,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   // The welcome line of the frozen revision is the character's first line when nothing was cut from the eligible history:
   // every published prior turn and the current input fit the window. Unpublished or failed inputs are not eligible history.
   const opening =
-    !reset && orderedIds.length <= HISTORY_WINDOW
+    !group && !reset && orderedIds.length <= HISTORY_WINDOW
       ? frozenOpening(store, scope.characterId, input.template_version, scope.worldId)
       : undefined;
   const introduction = playerIntroduction(userStore(store), scope);
@@ -410,13 +424,14 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   // The owner's switch is read ONCE, here, and frozen with the request. v7 requests gain no key at all.
   // 新+档案 ('v8p') is the v8 writer plus the profile flag, frozen with the request (the 多轮预演 column's request).
   const choice = readWriter(store);
-  const v8 = choice !== 'v7';
+  // A group is always written on the natural path of 新+档案, whatever the two switches say; 新+档案+梗 keeps its memes there too.
+  const v8 = group !== null || choice !== 'v7';
   // 新+档案+梗. The player's last messages of THIS window (the published prior turns and the input, nothing unproven),
   // latest first, are read for dictionary terms and for the cast selection; both results are frozen in the request.
   const memes = choice === 'v8m';
-  const profile = choice === 'v8p' || memes;
+  const profile = group !== null || choice === 'v8p' || memes;
   // 自然度新版 (新+档案 and 新+档案+梗 only): read once here and frozen with the request; it selects the cast as 新+档案+梗 does.
-  const natural = profile && readNaturalWriter(store);
+  const natural = group !== null || (profile && readNaturalWriter(store));
   const playerTexts =
     memes || natural
       ? selected
@@ -468,6 +483,23 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     ...(profile ? { writerProfile: true as const } : {}),
     ...(memes ? { writerMemes: true as const, ...(memeHits.length ? { memeHits } : {}) } : {}),
     ...(natural ? { naturalWriter: true as const } : {}),
+    ...(group
+      ? {
+          conversation: {
+            kind: 'group' as const,
+            name: group.name,
+            // The player may have removed her after she was picked: this one answer is still a member's.
+            members: [...new Set([...group.memberIds, scope.characterId])].map((id) => ({
+              id,
+              name:
+                id === scope.characterId
+                  ? template.name
+                  : // The name her teammates' cards use; a member who is offline has no card.
+                    (teammates.find((teammate) => teammate.characterId === id)?.card.name ?? templateName(store, id)),
+            })),
+          },
+        }
+      : {}),
     ...(v8 && voiceBinding && resolveVoiceModel(voiceBinding.model, siteVoiceModel(store)) === 'drama-3'
       ? { voiceDirections: true }
       : {}),
@@ -507,7 +539,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     ...(v8
       ? recentAimsKey(
           store,
-          prior.map((row) => row.operation_id),
+          prior.filter((row) => row.character_id === scope.characterId).map((row) => row.operation_id),
         )
       : {}),
     // A bubble that quotes carries it as `replyTo` (same conversation only); every other message is as it was.
@@ -558,13 +590,19 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     pins.promptDigest,
     memoryVersion(userStore(store), scope),
     playerContextKey(userStore(store), scope),
-    relationshipVersion(userStore(store), scope),
+    group ? 0 : relationshipVersion(userStore(store), scope),
     sceneRevision(userStore(store), scope),
     voiceVersion,
     now,
   );
   return requestDigest;
 }
+
+const templateName = (store: WebStore, characterId: string) =>
+  store.get<{ name: string }>(
+    "SELECT json_extract(config_json,'$.name') name FROM character_templates WHERE id=?",
+    characterId,
+  )!.name;
 
 /**
  * The message ids a published turn put in the chat (its narrative and text-fallback lines), in order, keyed by operation id. One read

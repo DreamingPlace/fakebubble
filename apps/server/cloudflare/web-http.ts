@@ -469,15 +469,17 @@ export class WebProviderHTTP {
         'INVALID_REQUEST',
       );
       return Response.json(
-        app.store.transaction(() =>
-          app.feedback.rate(this.write(request), {
+        app.store.transaction(() => {
+          const rater = this.write(request);
+          app.requireOpenConversation(rater, body.conversationId as string);
+          return app.feedback.rate(rater, {
             requestId: body.requestId as string,
             conversationId: body.conversationId as string,
             messageId: body.messageId as string,
             rating: body.rating as 'up' | 'down' | 'none',
             ...(body.target === undefined ? {} : { target: body.target as 'voice' | 'content' }),
-          }),
-        ),
+          });
+        }),
       );
     }
     if (method === 'POST' && path === `${API}/shares`) {
@@ -561,6 +563,7 @@ export class WebProviderHTTP {
         return new Response(Uint8Array.from(broadcast), {
           headers: { 'content-type': 'audio/wav', 'content-length': String(broadcast.length) },
         });
+      app.requireOpenConversation(actor, audio[1]!);
       const row = app.store.get<{ character_id: string }>(
         `SELECT p.character_id FROM web_publication_items i
         JOIN web_publications p ON p.operation_id=i.operation_id WHERE i.message_id=? AND i.media_id=?
@@ -589,12 +592,14 @@ export class WebProviderHTTP {
         headers: { 'content-type': 'audio/wav', 'content-length': String(bytes.length) },
       });
     }
-    const group = await routeWebGroups(app.groups, {
+    const group = await routeWebGroups(app, {
       method,
       path,
       actor,
       write: () => this.write(request),
       body: () => this.body(request),
+      ipHash,
+      wake: () => this.execution.wake(),
     });
     if (group) return Response.json(group.body, { status: group.status });
     ensure(false, 'NOT_FOUND');

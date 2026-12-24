@@ -14,6 +14,7 @@ import { validBirthDate } from '../characters/characters.ts';
 import { dropLoudDirections, stripDirectionMarkup } from '../../../workers/audio/fish.ts';
 import { PROMPTS_V8 } from './writer-prompts.generated.ts';
 import { PROMPTS_NATURAL } from './natural-prompts.generated.ts';
+import { PROMPTS_GROUP } from './group-prompts.generated.ts';
 import { SEED_CHARACTER_PROMPT } from './seed-prompt.ts';
 import { promptTimestamp } from './accepted-text-prompt.ts';
 import {
@@ -152,6 +153,29 @@ const batchBlock = (request: TextGenerationRequest) => (batched(request) ? `\n\n
 export const WRITER_TODAY_NOTE =
   '今天有几件事你本来就知道（todayContext，按你这边的日历：offsetDays是0就是今天，-1是昨天，1是明天）：selfBirthday是你自己的生日，teammateBirthdays是队友的生日，calendarEvents是今天或明天的日子（tier是major的是大节日；tier是fun的只是有趣的小日子，当个随缘的点缀，只有聊天正好说到那儿才提一句，绝不拿来开场）。顺着聊天自然地带出来，一次最多提一件，合适才提，不合适就不提；不要像念清单一样把它们一件件说出来。';
 const todayBlock = (request: TextGenerationRequest) => (request.todayContext ? `\n\n${WRITER_TODAY_NOTE}` : '');
+
+/** A member speaks in at most this many bubbles of a group chat (each one is a voice clip); a private reply keeps its own limits. */
+export const GROUP_MAX_BUBBLES = 2;
+/**
+ * What a group chat adds to a `naturalWriter` request: the writer's note (beside the batch note, so the system message of a
+ * character is the same in her private chat and in a group), the guard's note and the bubble limit. Only a request whose
+ * `conversation` is a group carries any of it. Changing one of them changes this hash on purpose.
+ */
+export const groupChatFingerprint = () => [PROMPTS_GROUP.groupWriter, PROMPTS_GROUP.groupGuard, GROUP_MAX_BUBBLES];
+export const groupChatHash = () => createHash('sha256').update(JSON.stringify(groupChatFingerprint())).digest('hex');
+/** The pin: the generation Worker refuses a group request when the group notes do not hash to exactly this. */
+export const WRITER_GROUP_SHA256 = '02c2e133012f62a59721a2ba0939d841a0bc9bc3b197736d86a2770222dbbe09';
+export const isGroupRequest = (request: Pick<TextGenerationRequest, 'conversation'>) =>
+  request.conversation?.kind === 'group';
+/**
+ * Who wrote a character's line, by name: in a group the lines of several members stand side by side. A private request has no such
+ * key. A line whose author is no longer in the group has no name to give.
+ */
+function authorKey(request: TextGenerationRequest, line: { authorKind: string; authorId?: string }) {
+  if (!isGroupRequest(request) || line.authorKind !== 'character') return {};
+  const member = request.conversation!.members.find(({ id }) => id === line.authorId);
+  return { author: member?.name ?? '已离开的成员' };
+}
 
 const sortedPrompts = () => Object.entries(PROMPTS_V8).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 /** sha256 of every prompts/v8 file (name and text). Pinned below and documented in docs/STATUS.md. */
@@ -313,7 +337,11 @@ function context(request: TextGenerationRequest, forGuard: boolean) {
       episodes: memory.episodes.map(({ sources: _sources, ...episode }) => ({
         ...episode,
         recordedTime: describe(episode.at),
-        excerpts: episode.excerpts.map((excerpt) => ({ ...excerpt, sentTime: describe(excerpt.at) })),
+        excerpts: episode.excerpts.map((excerpt) => ({
+          ...excerpt,
+          ...authorKey(request, excerpt),
+          sentTime: describe(excerpt.at),
+        })),
       })),
     })),
     memoryCorrections: (request.memoryCorrections ?? []).map((item) => ({
@@ -345,13 +373,24 @@ function context(request: TextGenerationRequest, forGuard: boolean) {
           ),
         }
       : {}),
-    messages: request.messages.map(({ id, authorKind, text, createdAt, replyTo }) => ({
+    ...(isGroupRequest(request)
+      ? { group: { name: request.conversation!.name, members: request.conversation!.members.map(({ name }) => name) } }
+      : {}),
+    messages: request.messages.map(({ id, authorKind, authorId, text, createdAt, replyTo, mentionedCharacterIds }) => ({
       id,
       authorKind,
+      ...authorKey(request, { authorKind, authorId }),
       text,
       ...(authorKind === 'player' ? dialogueParts(text) : {}),
       sentTime: describe(createdAt),
-      ...(replyTo ? { replyTo } : {}),
+      ...(isGroupRequest(request) && mentionedCharacterIds?.length
+        ? {
+            mentions: mentionedCharacterIds.map(
+              (authorId) => authorKey(request, { authorKind: 'character', authorId }).author,
+            ),
+          }
+        : {}),
+      ...(replyTo ? { replyTo: { ...replyTo, ...authorKey(request, replyTo) } } : {}),
     })),
     characterTimeZone: request.character.schedule.timeZone,
     characterLocalTime: `${local.date} ${clock(local.minute)}`,
@@ -464,6 +503,8 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
   const memes = request.writerMemes === true ? memesBlock(request.memeHits) : '';
   // 自然度新版 rides on 新+档案 (and 新+档案+梗) only, as the switch does; it has its own layout of the same two messages.
   ensure(request.naturalWriter === undefined || (request.naturalWriter === true && profile), 'WRITER_V8_REQUIRED');
+  // A group request is always one of these: the other layout has no words for a chat with several members.
+  ensure(!isGroupRequest(request) || request.naturalWriter === true, 'WRITER_V8_REQUIRED');
   if (request.naturalWriter === true)
     return naturalDraftMessages(request, provider, { card, canonJson, picked, memes });
   const system =
@@ -545,6 +586,7 @@ function naturalDraftMessages(
     opening,
     chatReset,
     shortTermTurns,
+    group,
     messages,
     characterTimeZone,
     characterLocalTime,
@@ -562,11 +604,13 @@ function naturalDraftMessages(
     ...(opening ? { opening } : {}),
     ...(chatReset ? { chatReset } : {}),
     shortTermTurns,
+    ...(group ? { group } : {}),
     messages,
     ...(view ? { castDynamic: { groups: view.groups, stories: view.stories, memes: view.memes } } : {}),
     ...(profile.picked ? { pickedExamples: profile.picked } : {}),
     ...(profile.memes ? { memes: profile.memes } : {}),
     ...(batched(request) ? { batchNote: WRITER_BATCH_NOTE } : {}),
+    ...(group ? { groupNote: PROMPTS_GROUP.groupWriter } : {}),
     // The words that go with todayContext sit beside the batch note, so a birthday never changes the system message.
     ...(todayContext ? { todayNote: WRITER_TODAY_NOTE } : {}),
     ...(request.recentAims?.length ? { recentAims: request.recentAims } : {}),
@@ -600,6 +644,7 @@ export function writerGuardMessages(request: TextGenerationRequest, draft: Write
     'WRITER_V8_REQUIRED',
   );
   const natural = request.naturalWriter === true;
+  ensure(!isGroupRequest(request) || natural, 'WRITER_V8_REQUIRED');
   const content = JSON.stringify({
     // The lighter guard also reads the persona, so a replacement keeps her voice, and none of the examples.
     character: natural
@@ -621,7 +666,13 @@ export function writerGuardMessages(request: TextGenerationRequest, draft: Write
   });
   ensure(content.length <= 210_000, 'TEXT_CONTEXT_TOO_LARGE');
   return [
-    { role: 'system' as const, content: (natural ? NATURAL_GUARD : GUARD) + (request.cast ? `\n${CAST}` : '') },
+    {
+      role: 'system' as const,
+      content:
+        (natural ? NATURAL_GUARD : GUARD) +
+        (request.cast ? `\n${CAST}` : '') +
+        (isGroupRequest(request) ? `\n\n${PROMPTS_GROUP.groupGuard}` : ''),
+    },
     { role: 'user' as const, content },
   ];
 }
@@ -791,7 +842,11 @@ export function applyWriterGuard(
     lines[fix.index] = { text, markup: null };
     reasons.push(fix.reason as GuardReason);
   }
-  const capped = capLines(lines, bubbleLimits(request.deliveryMode)[value.mode]);
+  const limits = bubbleLimits(request.deliveryMode)[value.mode];
+  const capped = capLines(
+    lines,
+    isGroupRequest(request) ? { ...limits, maxBubbles: Math.min(limits.maxBubbles, GROUP_MAX_BUBBLES) } : limits,
+  );
   ensure(capped.length > 0, 'INVALID_BUBBLES');
   const bubbles = capped.map((line) => bubbleOf(line.text));
   const required = request.requiredMessageIds;

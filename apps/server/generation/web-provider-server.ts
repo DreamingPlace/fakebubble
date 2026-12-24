@@ -735,15 +735,17 @@ export class WebProviderServer {
             ),
           'INVALID_REQUEST',
         );
-        const rated = this.store.transaction(() =>
-          this.application.feedback.rate(this.authorizeWrite(req).principal, {
+        const rated = this.store.transaction(() => {
+          const rater = this.authorizeWrite(req).principal;
+          this.application.requireOpenConversation(rater, body.conversationId as string);
+          return this.application.feedback.rate(rater, {
             requestId: body.requestId as string,
             conversationId: body.conversationId as string,
             messageId: body.messageId as string,
             rating: body.rating as 'up' | 'down' | 'none',
             ...(body.target === undefined ? {} : { target: body.target as 'voice' | 'content' }),
-          }),
-        );
+          });
+        });
         this.json(res, 200, rated);
         return;
       }
@@ -845,6 +847,7 @@ export class WebProviderServer {
           res.end(broadcast);
           return;
         }
+        this.application.requireOpenConversation(principal, audio[1]!);
         const row = this.store.get<{ character_id: string }>(
           `SELECT p.character_id FROM web_publication_items i
           JOIN web_publications p ON p.operation_id=i.operation_id WHERE i.message_id=? AND i.media_id=?
@@ -871,12 +874,15 @@ export class WebProviderServer {
         res.end(bytes);
         return;
       }
-      const group = await routeWebGroups(this.application.groups, {
+      const group = await routeWebGroups(this.application, {
         method: req.method,
         path,
         actor: principal,
         write: () => this.authorizeWrite(req).principal,
         body: () => this.body(req),
+        ipHash: this.ipHash(req),
+        // The timer of this server runs the turns and the sweeps.
+        wake: async () => {},
       });
       if (group) {
         this.json(res, group.status, group.body);

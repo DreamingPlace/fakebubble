@@ -20,23 +20,26 @@ import { clearCharacterOrder } from './web-character-availability.ts';
 import { webCharacterDeleted } from './web-character-deleted.ts';
 import { LATE_TABLES, embeddingTableExists, releaseUnsentEmbedHolds } from '../budget/web-embed-purge.ts';
 import { purgeCocreation } from '../cocreation/web-cocreation-purge.ts';
-import { conversationAudioPending, eraseDeletedConversationAudio } from './web-conversation-deletion.ts';
+import {
+  clearCharacterFromGroups,
+  clearOperations,
+  conversationAudioPending,
+  eraseDeletedConversationAudio,
+  eraseScopeAudio,
+  requireAudioIntents,
+} from './web-conversation-deletion.ts';
 import { WebAvatars, purgeAvatars } from './web-avatar.ts';
 import {
   auditCharacterDeletionScope,
-  operationContent,
   conversationContent,
   worldCharacterContent,
-  operationScope,
   scopeArgs,
   type DeletionScope,
 } from './web-character-deletion-audit.ts';
 import { WebProviderOffline } from '../generation/web-provider-offline.ts';
-import { settleWebLifetimeReservation, webReceiptDigest } from '../admission/web-retention.ts';
-import { checkAudioReference, speechObjectScope } from '../audio/web-provider-media.ts';
+import { settleWebLifetimeReservation } from '../admission/web-retention.ts';
 import { markExternalAttemptsUnknown } from '../budget/web-external-tickets.ts';
 import { recordReplyEnd } from '../budget/web-reply-ends.ts';
-import type { MediaObjectReference } from '../cloudflare/media-objects.ts';
 
 type Actor = { memberId: string; sessionId: string };
 type Deletion = {
@@ -231,12 +234,16 @@ export class WebCharacterDeletion {
           await this.erase(s);
           left--;
         }
+        // The scopes are private chats; what the character said and remembers in groups goes here.
+        const groupsClear = await clearCharacterFromGroups(this.store, this.clock, job.character_id, Math.max(left, 1));
         this.store.run(
-          `UPDATE web_character_deletions SET error_code=NULL,state=CASE WHEN NOT EXISTS
+          `UPDATE web_character_deletions SET error_code=NULL,state=CASE WHEN ? AND NOT EXISTS
           (SELECT 1 FROM web_character_deletion_scopes WHERE deletion_id=? AND audio_cleared_at IS NULL) THEN 'deleted' ELSE state END,
-          completed_at=CASE WHEN NOT EXISTS(SELECT 1 FROM web_character_deletion_scopes WHERE deletion_id=? AND audio_cleared_at IS NULL) THEN ? ELSE NULL END
+          completed_at=CASE WHEN ? AND NOT EXISTS(SELECT 1 FROM web_character_deletion_scopes WHERE deletion_id=? AND audio_cleared_at IS NULL) THEN ? ELSE NULL END
           WHERE id=?`,
+          Number(groupsClear),
           job.id,
+          Number(groupsClear),
           job.id,
           this.now(),
           job.id,
@@ -339,19 +346,7 @@ export class WebCharacterDeletion {
           markExternalAttemptsUnknown(this.store, { operationId: a.operation_id, phase: a.phase, ordinal: a.ordinal });
         }
       }
-      if (this.store.providerAudio)
-        for (const table of ['web_provider_outputs', 'web_provider_media_assets'])
-          ensure(
-            !this.store.get(
-              `SELECT 1 FROM ${table} m
-        WHERE m.operation_id IN (${operationScope}) AND m.audio_ref_json IS NOT NULL AND NOT EXISTS(SELECT 1 FROM cf_web_audio_objects c
-          WHERE c.operation_id=m.operation_id AND c.ordinal=m.ordinal AND c.reference_json=m.audio_ref_json AND c.principal_id=? AND c.world_id=?) LIMIT 1`,
-              ...scopeArgs(s),
-              s.principal_id,
-              s.world_id,
-            ),
-            'CHARACTER_DELETION_AUDIO_INTENT_REQUIRED',
-          );
+      requireAudioIntents(this.store, s);
       for (const table of ['web_local_events', 'web_user_events'])
         this.store.run(
           `DELETE FROM ${table} WHERE principal_id=? AND world_id=? AND conversation_id=?`,
@@ -359,8 +354,7 @@ export class WebCharacterDeletion {
           s.world_id,
           s.conversation_id,
         );
-      for (const table of operationContent)
-        this.store.run(`DELETE FROM ${table} WHERE operation_id IN (${operationScope})`, ...scopeArgs(s));
+      clearOperations(this.store, s, 'deleted-character');
       // memory_facts exists from schema 115 and the embedding tables from 116; an older database has nothing there.
       releaseUnsentEmbedHolds(this.store, s.world_id, s.conversation_id);
       // A submission that arrived between the start and this scope's purge is removed with it.
@@ -377,36 +371,6 @@ export class WebCharacterDeletion {
         s.conversation_id,
       );
       this.store.run('DELETE FROM jobs WHERE world_id=? AND conversation_id=?', s.world_id, s.conversation_id);
-      for (const o of this.store.all<{ id: string; payload_hash: string }>(
-        `SELECT id,payload_hash FROM web_operations WHERE principal_id=? AND world_id=? AND conversation_id=? AND character_id=?`,
-        ...scopeArgs(s),
-      ))
-        this.store.run(
-          'UPDATE web_operations SET input_message_id=NULL,payload_hash=? WHERE id=?',
-          webReceiptDigest(this.store, 'receipt', 'deleted-character\0' + o.payload_hash),
-          o.id,
-        );
-      for (const a of this.store.all<{
-        operation_id: string;
-        stage: string;
-        phase: string;
-        ordinal: number;
-        receipt_json: string | null;
-        usage_json: string | null;
-      }>(
-        `SELECT * FROM web_external_attempts WHERE operation_id IN (${operationScope}) AND dispatch_state='known'`,
-        ...scopeArgs(s),
-      ))
-        this.store.run(
-          `UPDATE web_external_attempts SET receipt_json=NULL,usage_json=NULL,receipt_digest=coalesce(receipt_digest,?),usage_digest=coalesce(usage_digest,?)
-          WHERE operation_id=? AND stage=? AND phase=? AND ordinal=?`,
-          a.receipt_json === null ? null : webReceiptDigest(this.store, 'receipt', a.receipt_json),
-          a.usage_json === null ? null : webReceiptDigest(this.store, 'usage', a.usage_json),
-          a.operation_id,
-          a.stage,
-          a.phase,
-          a.ordinal,
-        );
       // The broadcast messages of this conversation (and the character's own voice clips and takes) go with its messages.
       purgeBroadcastConversation(this.store, s.world_id, s.conversation_id);
       purgeBroadcastCharacter(this.store, s.character_id);
@@ -452,54 +416,15 @@ export class WebCharacterDeletion {
     });
   }
   private async erase(s: DeletionScope) {
-    if (this.store.providerAudio)
-      for (const intent of this.store.all<{ operation_id: string; ordinal: number; reference_json: string }>(
-        `SELECT * FROM cf_web_audio_objects WHERE principal_id=? AND world_id=? AND operation_id IN (${operationScope}) AND erased_at IS NULL`,
+    await eraseScopeAudio(this.store, this.clock, s, () =>
+      this.store.get(
+        `SELECT 1 FROM web_character_deletion_scopes WHERE deletion_id=? AND principal_id=? AND world_id=? AND conversation_id=? AND db_cleared_at IS NOT NULL`,
+        s.deletion_id,
         s.principal_id,
         s.world_id,
-        ...scopeArgs(s),
-      )) {
-        const reference = JSON.parse(intent.reference_json) as MediaObjectReference;
-        const authorize = async () => {
-          ensure(
-            this.store.get(
-              `SELECT 1 FROM web_character_deletion_scopes WHERE deletion_id=? AND principal_id=? AND world_id=? AND conversation_id=? AND db_cleared_at IS NOT NULL`,
-              s.deletion_id,
-              s.principal_id,
-              s.world_id,
-              s.conversation_id,
-            ),
-            'CHARACTER_DELETION_SCOPE_UNSAFE',
-          );
-          const a = this.store.get<{ player_id: string; input_message_id: string }>(
-            `SELECT * FROM web_provider_attempts WHERE operation_id=? AND phase='speech' AND ordinal=?
-          AND principal_id=? AND world_id=? AND conversation_id=? AND character_id=?`,
-            intent.operation_id,
-            intent.ordinal,
-            ...scopeArgs(s),
-          );
-          ensure(a, 'CHARACTER_DELETION_SCOPE_UNSAFE');
-          checkAudioReference(
-            reference,
-            speechObjectScope(this.store, intent.operation_id, intent.ordinal, {
-              principalId: s.principal_id,
-              worldId: s.world_id,
-              conversationId: s.conversation_id,
-              characterId: s.character_id,
-              playerId: a.player_id,
-              inputMessageId: a.input_message_id,
-            }),
-          );
-        };
-        await this.store.providerAudio.erase(reference, authorize);
-        this.store.run(
-          'UPDATE cf_web_audio_objects SET erased_at=? WHERE operation_id=? AND ordinal=? AND reference_json=?',
-          this.now(),
-          intent.operation_id,
-          intent.ordinal,
-          intent.reference_json,
-        );
-      }
+        s.conversation_id,
+      ),
+    );
     this.store.run(
       'UPDATE web_character_deletion_scopes SET audio_cleared_at=? WHERE deletion_id=? AND world_id=? AND conversation_id=? AND db_cleared_at IS NOT NULL',
       this.now(),

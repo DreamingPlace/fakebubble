@@ -25,6 +25,9 @@ export const GENERATED_NATURAL_PROMPTS = new URL(
   '../apps/server/generation/natural-prompts.generated.ts',
   import.meta.url,
 );
+/** what a group chat adds to the v8 prompts (prompts/group/*.md): its own folder and module, so no v8 hash moves with it. */
+const GROUP_DIR = new URL('../prompts/group/', import.meta.url);
+export const GENERATED_GROUP_PROMPTS = new URL('../apps/server/generation/group-prompts.generated.ts', import.meta.url);
 const isCast = (file: string) => file.startsWith('cast-');
 const isClip = (file: string) => file.startsWith('clip-');
 const isSeed = (file: string) => file.startsWith('seed-');
@@ -51,6 +54,9 @@ export function renderWriterPromptsModule(dir: URL = WRITER_DIR): string {
 }
 export function renderNaturalPromptsModule(dir: URL = WRITER_DIR): string {
   return render(dir, isNatural, 'PROMPTS_NATURAL', 'prompts/v8/natural-*.md');
+}
+export function renderGroupPromptsModule(dir: URL = GROUP_DIR): string {
+  return render(dir, () => true, 'PROMPTS_GROUP', 'prompts/group/*.md');
 }
 export function renderCastPromptsModule(dir: URL = PROMPT_DIR): string {
   return render(dir, isCast, 'PROMPTS_CAST');
@@ -82,6 +88,7 @@ if (import.meta.main) {
     [GENERATED_TIDY_PROMPTS, renderTidyPromptsModule()],
     [GENERATED_WRITER_PROMPTS, renderWriterPromptsModule()],
     [GENERATED_NATURAL_PROMPTS, renderNaturalPromptsModule()],
+    [GENERATED_GROUP_PROMPTS, renderGroupPromptsModule()],
   ] as const;
   if (process.argv.includes('--check')) {
     for (const [file, next] of targets) {

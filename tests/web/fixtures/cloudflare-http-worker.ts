@@ -6,6 +6,7 @@ import {
   shiftTrial,
   type PreviewMode,
   type StoreFeatures,
+  addLogin,
 } from './worker-fixture.ts';
 import { installWebRuntimeSteps } from '../../../apps/server/generation/web-runtime-steps.ts';
 import { WebCharacterPreviews } from '../../../apps/server/characters/web-character-preview.ts';
@@ -451,15 +452,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
       // a tier code over real HTTP.
       const { principalId } = (await request.json()) as { principalId: string };
       const now = this.clock.now();
-      this.store.run(
-        'INSERT OR IGNORE INTO web_player_logins(principal_id,email_norm,password_hash,created_at,password_changed_at,last_seen_at) VALUES (?,?,?,?,?,?)',
-        principalId,
-        `${principalId}@example.com`,
-        'x',
-        now,
-        now,
-        now,
-      );
+      addLogin(this.store, { principalId, email: `${principalId}@example.com`, at: now, ifAbsent: true });
       return Response.json({ login: true });
     }
     if (path === '/fixture/entitle') {
@@ -473,15 +466,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
       };
       const now = this.clock.now();
       this.store.transaction(() => {
-        this.store.run(
-          'INSERT OR IGNORE INTO web_player_logins(principal_id,email_norm,password_hash,created_at,password_changed_at,last_seen_at) VALUES (?,?,?,?,?,?)',
-          principalId,
-          `${principalId}@example.com`,
-          'x',
-          now,
-          now,
-          now,
-        );
+        addLogin(this.store, { principalId, email: `${principalId}@example.com`, at: now, ifAbsent: true });
         if (batch === undefined)
           this.store.run(
             "INSERT INTO web_entitlements(id,principal_id,source,kind,starts_at,expires_at,created_at) VALUES (?,?,'admin',?,?,?,?)",
