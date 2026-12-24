@@ -82,6 +82,18 @@ export const textWriterProfilePolicyHash = (options: TextGenerationPolicyOptions
 export const textWriterMemesPolicyHash = (options: TextGenerationPolicyOptions = {}) =>
   writerPolicyHash(JSON.stringify(createTextGenerationPolicy(options)), true, true);
 
+/**
+ * The policy hash of a reply that carries its own draft temperature (a 多轮预演 column) also names the value, so a generation
+ * Worker that does not know the field computes the plain hash and refuses (nothing is sent) instead of sampling at the pinned
+ * value without saying so. Without the field the hash is unchanged.
+ */
+export const draftTemperatureHash = (policyHash: string, temperature: number | undefined) =>
+  temperature === undefined
+    ? policyHash
+    : createHash('sha256')
+        .update(JSON.stringify([policyHash, temperature]))
+        .digest('hex');
+
 export function textRequestParameters(policy: TextGenerationPolicy, stage: 'draft' | 'review', outputToolName: string) {
   const { tool_choice: _toolChoice, ...parameters } = policy.stages[stage];
   return { ...parameters, tool_choice: { type: 'function' as const, function: { name: outputToolName } } };
