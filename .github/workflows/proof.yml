@@ -1,4 +1,4 @@
-name: proof (temporary)
+name: trace (temporary)
 
 # Temporary, removed before the pull request is merged: repeats check-web-browser in CI's own environment.
 on:
@@ -9,65 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  alone:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - run: corepack enable && corepack prepare pnpm@11.19.0 --activate
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24.19.x
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: |
-          npm install --no-save --prefix "$RUNNER_TEMP/playwright" "playwright@1.63.0"
-          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
-          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/playwright/node_modules/playwright" >> "$GITHUB_ENV"
-      - run: pnpm web:player:build
-      - name: Alone, five times
-        run: |
-          passed=0
-          for run in 1 2 3 4 5; do
-            if node scripts/check-web-browser.ts > "run-$run.log" 2>&1; then passed=$((passed + 1)); echo "ALONE run $run: pass"; else echo "ALONE run $run: FAIL"; grep -v '^{"event' "run-$run.log" | head -40; fi
-          done
-          echo "ALONE passed $passed of 5"; [ "$passed" = 5 ]
-
-  main-css:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - run: corepack enable && corepack prepare pnpm@11.19.0 --activate
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24.19.x
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: |
-          npm install --no-save --prefix "$RUNNER_TEMP/playwright" "playwright@1.63.0"
-          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
-          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/playwright/node_modules/playwright" >> "$GITHUB_ENV"
-      - run: git checkout origin/main -- apps/player-web/src/styles/player/card-motion-and-colors.css && grep -c turn-fade apps/player-web/src/styles/player/card-motion-and-colors.css
-      - run: pnpm web:player:build
-      - name: On main's CSS, five times; each must fail and name the fade
-        run: |
-          red=0
-          for run in 1 2 3 4 5; do
-            node scripts/check-web-browser.ts > "run-$run.log" 2>&1 && echo "MAIN CSS run $run: passed" && continue
-            grep -v '^{"event' "run-$run.log" | head -8
-            grep -q "card-shell: turn-fade, 180 ms" "run-$run.log" && red=$((red + 1)) && echo "MAIN CSS run $run: red for the fade"
-          done
-          echo "MAIN CSS red $red of 5"; [ "$red" = 5 ]
-
   trace:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -107,29 +48,5 @@ jobs:
           open(p,'w').write(s)
           PY
           for run in $(seq 1 10); do
-            node scripts/zz-trace.ts > "run-$run.log" 2>&1; echo "=== TRACE run $run exit $?"; grep -v '^{"event' "run-$run.log" | head -60
+            code=0; node scripts/zz-trace.ts > "run-$run.log" 2>&1 || code=$?; echo "=== TRACE run $run exit $code"; grep -v '^{"event' "run-$run.log" | head -60
           done
-
-  full:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        run: [1, 2, 3, 4, 5]
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - run: corepack enable && corepack prepare pnpm@11.19.0 --activate
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24.19.x
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: |
-          npm install --no-save --prefix "$RUNNER_TEMP/playwright" "playwright@1.63.0"
-          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
-          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/playwright/node_modules/playwright" >> "$GITHUB_ENV"
-      - run: pnpm web:player:build
-      - run: pnpm check:web:all --jobs 4 --rerun-alone --no-webkit --no-timing-budget
