@@ -242,7 +242,6 @@
   "tests/web/load/web-do-cost-66.load.test.ts": 236.8,
   "tests/web/load/web-idle-66b.load.test.ts": 46.4,
   "tests/web/load/web-local-c.load.test.ts": 7.4,
-  "tests/web/load/web-mixed-chat.load.test.ts": 93.1,
   "tests/web/load/web-reply-load-54.load.test.ts": 98.4,
   "tests/web/unit/admin-error-sentences-24m.test.ts": 0,
   "tests/web/unit/admin/admin-copy-24b7d-round2.test.ts": 0.1,
