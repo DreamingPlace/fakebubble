@@ -39,7 +39,7 @@ import {
   renewProviderPrices,
 } from '../../../../apps/server/generation/web-provider-configuration.ts';
 import { migrateWebProviderOffline } from '../../../../apps/server/generation/web-provider-migration.ts';
-import { textPolicyHash } from '../../../../apps/server/generation/text-generation-policy.ts';
+import { draftTemperatureHash, textPolicyHash } from '../../../../apps/server/generation/text-generation-policy.ts';
 import { Store } from '../../../../apps/server/platform/store.ts';
 import type { WebRuntimeStore } from '../../../../apps/server/platform/web-store-contract.ts';
 import { normalizeCastDoc } from '../../../../apps/server/cast/cast-validation.ts';
@@ -159,6 +159,9 @@ function fixture(
     plain: boolean;
     guard: boolean;
     temperature: unknown;
+    /** The column that asked, and the request body as it left. */
+    column: string;
+    body: Record<string, unknown>;
   }> = [];
   const behaviour = {
     unknown: null as null | { provider: string; turn: number },
@@ -191,6 +194,8 @@ function fixture(
           plain: !body.tools,
           guard: false,
           temperature: body.temperature,
+          column: row.model_key,
+          body,
         });
         if (behaviour.unknown && behaviour.unknown.provider === 'anthropic')
           throw new Error('offline network interrupted');
@@ -227,6 +232,8 @@ function fixture(
         plain: !body.tools,
         guard: body.tools?.[0].function.name === 'submit_reply_check',
         temperature: body.temperature,
+        column: row.model_key,
+        body,
       });
       const request = JSON.parse(row.request_json);
       if (behaviour.unknown && behaviour.unknown.provider === provider && behaviour.unknown.turn === row.turn)
@@ -349,6 +356,7 @@ function fixture(
     sent,
     judged,
     behaviour,
+    generator,
     runner,
     input,
     start,
@@ -457,6 +465,100 @@ test('37a columns: a run stored before this Part (a model key without a writer) 
     f.store.get<{ models_json: string }>('SELECT models_json FROM web_rehearsal_runs')!.models_json,
     '["deepseek"]',
   );
+});
+
+// ---- a column's own draft temperature ------------------------------------------------------------------------------
+
+const cellRequest = (f: ReturnType<typeof fixture>, key: string) =>
+  JSON.parse(
+    f.store.get<{ request_json: string }>(
+      "SELECT request_json FROM web_rehearsal_units WHERE kind='cell' AND model_key=? AND turn=1",
+      key,
+    )!.request_json,
+  );
+
+test('temperature column: only its draft carries the value; the guard and the column without one send what they always sent', async (t) => {
+  const f = fixture(t);
+  const columns = ['deepseek-v8', 'deepseek-v8~1.1', 'gemini-v8~0.8', 'xai-v8~0.9'];
+  const { runId } = f.start({ models: columns });
+  assert.equal(await drain(f), 4 * 8);
+  assert.deepEqual(
+    f.chars.rehearsalDetail(f.auth, CHARACTER, runId).columns.map((c) => [c.key, c.label]),
+    [
+      ['deepseek-v8', 'DeepSeek·新'],
+      ['deepseek-v8~1.1', 'DeepSeek·新·温度 1.1'],
+      ['gemini-v8~0.8', 'Gemini 3.8 Flash·新·温度 0.8'],
+      ['xai-v8~0.9', 'Grok 4.7·新·温度 0.9'],
+    ],
+  );
+  // The frozen request: without a temperature the key is absent (not null); with one, it is the only difference.
+  const unset = cellRequest(f, 'deepseek-v8');
+  assert.equal('draftTemperature' in unset, false);
+  const { draftTemperature, ...rest } = cellRequest(f, 'deepseek-v8~1.1');
+  assert.equal(draftTemperature, 1.1);
+  assert.deepEqual(rest, JSON.parse(JSON.stringify(unset).replaceAll(`${runId}-deepseek-v8`, `$&~1.1`)));
+  // The wire: each column's drafts at its own value (the pinned one without), and no guard call takes a temperature.
+  const drafts = (column: string) => f.sent.filter((s) => s.column === column && s.plain);
+  assert.deepEqual(
+    columns.map((column) => [...new Set(drafts(column).map((s) => s.temperature))]),
+    [[1.3], [1.1], [0.8], [0.9]],
+  );
+  const guards = f.sent.filter((s) => s.guard);
+  assert.equal(guards.length, 4 * 8);
+  assert.ok(guards.every((s) => !('temperature' in s.body)));
+  // The two DeepSeek drafts of a turn differ in the temperature (and in each column's own user_id), nothing else.
+  const [plain, tempered] = ['deepseek-v8', 'deepseek-v8~1.1'].map((column) => {
+    const { temperature, user_id, ...body } = drafts(column)[0]!.body;
+    assert.ok(user_id);
+    return { temperature, body };
+  });
+  assert.deepEqual([plain!.temperature, tempered!.temperature], [1.3, 1.1]);
+  assert.deepEqual(tempered!.body, plain!.body);
+  assert.equal(f.store.get<{ n: number }>('SELECT sum(reserved) n FROM web_external_budgets')!.n, 0);
+});
+
+test('temperature column: without one the policy hash is the pinned one; with one it is another, and only a v8 request may carry it', async (t) => {
+  const f = fixture(t);
+  const v8 = { writer: 'v8' as const };
+  assert.equal(f.generator.policyHashFor(v8), f.generator.writerPolicyHash);
+  assert.equal(draftTemperatureHash(f.generator.writerPolicyHash, undefined), f.generator.writerPolicyHash);
+  const tempered = f.generator.policyHashFor({ ...v8, draftTemperature: 1.1 });
+  assert.notEqual(tempered, f.generator.writerPolicyHash);
+  assert.notEqual(tempered, f.generator.policyHashFor({ ...v8, draftTemperature: 1.05 }));
+  // A stored request that carries the field on 旧, or outside the range of its provider, is refused before anything is sent.
+  const { runId } = f.start({ models: ['deepseek', 'deepseek-v8'] });
+  await drain(f);
+  const sent = f.sent.length;
+  for (const request of [
+    { ...cellRequest(f, 'deepseek'), draftTemperature: 1.1 },
+    { ...cellRequest(f, 'deepseek-v8'), draftTemperature: 1.6 },
+  ])
+    await assert.rejects(f.generator.generate(request, signal()), { code: 'TEXT_REQUEST_INVALID' }, runId);
+  assert.equal(f.sent.length, sent);
+});
+
+test('temperature column: out of the provider’s range, on 旧, on a test key model or spelled another way, it is refused', (t) => {
+  const f = fixture(t);
+  const estimate = (...models: string[]) => f.chars.rehearsalEstimate(f.auth, CHARACTER, f.input({ models }));
+  for (const key of ['deepseek-v8~0.4', 'deepseek-v8~1.6', 'gemini-v8~1.1', 'xai-v8~1.3'])
+    assert.throws(() => estimate(key), { code: 'REHEARSAL_TEMPERATURE_INVALID' }, key);
+  for (const key of [
+    'deepseek~1.1',
+    'deepseek-v8~1.10',
+    'deepseek-v8~1.125',
+    'deepseek-v8~',
+    'deepseek-v8~-1',
+    'deepseek-v8~NaN',
+    'anthropic@claude-opus-5-5-v8~1',
+  ])
+    assert.throws(() => estimate(key), { code: 'INVALID_REHEARSAL_MODELS' }, key);
+  // The ends of a range are inside it.
+  assert.deepEqual(estimate('deepseek-v8~1.5', 'deepseek-v8~0.5', 'gemini-v8~1').models, [
+    'deepseek-v8~0.5',
+    'deepseek-v8~1.5',
+    'gemini-v8~1',
+  ]);
+  assert.equal(f.sent.length, 0);
 });
 
 // ---- 开场 (a welcome line with its 情境, then 5 follow-ups) --------------------------------------------------------
