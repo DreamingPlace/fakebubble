@@ -120,8 +120,9 @@ In 角色工作台 → 声音 each character has three buttons: 跟随站点, S3
 file: one made with another model stays usable, chosen and publishable (only a changed line or Fish voice needs a new one), and
 switching a model changes nothing already published. A publication that builds a 素材版本 from the chosen takes binds replies to
 the character's setting at that moment, whatever the takes were recorded with: `s3-pro` or `drama-3` when set to one, `s2.1-pro`
-(follows the site) for 跟随站点. A colour-only publication keeps the live binding. A restore makes no new 素材版本: it uses an
-existing one that holds the restored version's clips, and replies take the binding stored with that one, not the current setting.
+(follows the site) for 跟随站点. A colour-only publication keeps the live binding. A restore binds replies the same way, to the
+character's setting at that moment. It makes no new 素材版本: it brings back the clips of an existing one as they are, the newest
+that was current at or before the restored version, and one published later only when no earlier one is whole.
 Voice previews and samples use the model the workbench shows; `pnpm voice:samples` takes the site model unless `--model=` is
 given, and a cached sample is per model (its clip id and fingerprint include the model).
 

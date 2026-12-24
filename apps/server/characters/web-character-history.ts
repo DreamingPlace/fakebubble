@@ -23,11 +23,13 @@ import { withVoiceBindingGuardLifted } from './web-character-material-schema.ts'
 import { identifier, keys, record, validatedTemplate } from './template-validation.ts';
 import { webCharacterDeleted } from './web-character-deleted.ts';
 import { footerRequired } from './web-clip-manifest.ts';
+import { characterVoiceBinding } from '../generation/web-voice-model-setting.ts';
 
 /**
  * 版本历史 and 恢复此版本. Every published version is already an immutable row (web_character_versions: the exact
  * profile_json); who published it and how is in web_admin_audit and web_character_restores. A restore never edits any of it: it
- * publishes the old profile as the NEXT version and makes that version's approved voice bundle current again.
+ * publishes the old profile as the NEXT version and makes that version's approved voice bundle current again, under the
+ * character's current 语音模型.
  */
 type VersionRecord = { version: number; profile_json: string; content_hash: string; created_at: number | null };
 const has = (store: BusinessStore, name: string) =>
@@ -126,7 +128,8 @@ export function restorePlan(
       `SELECT voice_version FROM web_provider_voice_bindings WHERE character_id=? AND source='user_selected' AND approved=1`,
       id,
     );
-  // The newest bundle that was current at or before this version first; a bundle promoted later is a last resort.
+  // The newest bundle that was current at or before this version first (one never promoted was current before every promoted
+  // one); a bundle promoted later is a last resort.
   const promotedAt = (voiceVersion: string) =>
     materials && has(store, 'web_character_material_promotions')
       ? (store.get<{ version: number }>(
@@ -139,7 +142,7 @@ export function restorePlan(
   const ranked = welcome
     .map((w) => ({ w, promoted: promotedAt(w.voice_version) }))
     .sort((a, b) => {
-      const key = (p: number | null) => (p === null ? -1 : p > row.version ? 1_000_000 + p : p);
+      const key = (p: number | null) => (p === null ? 0 : p > row.version ? p - 1_000_000 : p);
       return key(b.promoted) - key(a.promoted) || (a.w.voice_version < b.w.voice_version ? -1 : 1);
     });
   let first: RestoreProblem | null = null;
@@ -366,6 +369,9 @@ export function restoreWebCharacter(
     store.run('UPDATE character_templates SET version=?,config_json=? WHERE id=?', version, config, id);
     store.run('INSERT INTO web_character_versions VALUES (?,?,?,?,?)', id, version, json, hash, now);
     store.run('UPDATE web_character_catalog SET version=? WHERE character_id=?', version, id);
+    // The clips come back as they were recorded. What live replies speak with is the character's setting now (跟随站点 follows
+    // the site), as for a publication, never the model stored with the restored 素材版本.
+    const model = characterVoiceBinding(store, id);
     if (plan.switchBinding) {
       const bundle = store.get<Record<string, unknown>>(
         'SELECT * FROM web_character_voice_history WHERE character_id=? AND voice_version=?',
@@ -381,14 +387,17 @@ export function restoreWebCharacter(
           bundle.voice_revision as number,
           bundle.profile_id as string,
           bundle.reference_id as string,
-          bundle.model as string,
+          model,
           bundle.source as string,
           bundle.approved as number,
           bundle.evidence_json as string | null,
           id,
         ),
       );
-    }
+    } else
+      withVoiceBindingGuardLifted(store, () =>
+        store.run('UPDATE web_provider_voice_bindings SET model=? WHERE character_id=?', model, id),
+      );
     store.run(
       'INSERT INTO web_character_restores VALUES (?,?,?,?,?,?,?,?,?,?)',
       requestId,
