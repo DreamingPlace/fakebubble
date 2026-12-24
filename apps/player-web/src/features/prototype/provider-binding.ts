@@ -232,10 +232,12 @@ export class LiveBinding {
   request() {
     return Promise.resolve(this);
   }
-  /** What the group side of the home page needs from the session. */
+  /** What the group side of the home page needs from the session; nothing where group chat is not open to this player. */
   get groups() {
+    if (!this.account.features?.groupChat) return undefined;
     return {
       api: this.api,
+      registered: this.hasLogin,
       login: () => void this.openAccount('login'),
       fail: (error: unknown) => this.fail(error),
     };

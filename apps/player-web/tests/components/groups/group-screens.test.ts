@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GROUP_MEMBERS_MAX, parseGroupView } from '../../../../../packages/contracts/web-groups.ts';
+import { syntheticProviderBootstrap } from '../../../../../packages/contracts/web-provider.ts';
 import { ProviderApi, ProviderApiError } from '../../../src/services/provider-api.ts';
 import { membersOf, paintGroup, avatar, type Face, type Member } from '../../../src/features/groups/faces.ts';
 import { mountGroupSide } from '../../../src/features/groups/group-side.ts';
@@ -10,6 +11,7 @@ import { seatPoints } from '../../../src/features/groups/seats.ts';
 import { sideSwitch, type Side } from '../../../src/features/groups/side-switch.ts';
 import { PlayerPrefs, parsePrefs, PREFS_KEY } from '../../../src/features/prefs/player-prefs.ts';
 import { askConfirm, askText } from '../../../src/features/prototype/ask-dialog.ts';
+import { LiveBinding } from '../../../src/features/prototype/provider-binding.ts';
 import { FakeElement, flush, installFakeDom } from '../fake-dom.ts';
 
 /** The fake document plus the two browser globals the group screens use: the window's size and the history behind the back button. */
@@ -93,7 +95,37 @@ test('the group calls: one route each, JSON bodies, the group read back, a broke
   await assert.rejects(api.deleteGroup('g'), /PROTOCOL_INVALID/);
 });
 
-test('group chat closed to this player, or no answer at all: the page is not touched', async (t) => {
+test('the account answer says whether group chat is open; the page learns it without asking for a group', async (t) => {
+  dom(t);
+  const account = {
+    signupEnabled: true,
+    signedIn: true,
+    kind: 'guest',
+    hasLogin: true,
+    emailMasked: null,
+    nickname: null,
+  };
+  const open = { groupChat: true };
+  for (const [answer, expected] of [
+    [account, undefined],
+    [{ ...account, features: { signupBonus: 10 } }, undefined],
+    [{ ...account, features: { groupChat: 'all' } }, undefined],
+    [{ signupEnabled: true, signedIn: false }, undefined],
+    [{ ...account, features: open }, true],
+    [{ ...account, hasLogin: false, features: open }, false],
+  ] as const) {
+    const asked: string[] = [];
+    const api = new ProviderApi(async (url) => {
+      asked.push(String(url).replace('/api/web/provider', ''));
+      return Response.json(String(url).endsWith('/account') ? answer : syntheticProviderBootstrap());
+    });
+    const live = await LiveBinding.connect(api);
+    assert.equal(live.groups?.registered, expected, JSON.stringify(answer));
+    assert.deepEqual(asked, ['/bootstrap', '/account']);
+  }
+});
+
+test('a list that does not arrive: the page is not touched', async (t) => {
   const { mount } = dom(t);
   mount.className = 'page-shell';
   const shape = () => JSON.stringify([[...mount.attributes], mount.children.map((child) => fake(child).tagName)]);
@@ -102,7 +134,12 @@ test('group chat closed to this player, or no answer at all: the page is not tou
     await mountGroupSide({
       page: real(mount),
       people: [],
-      live: { api: { groups: () => Promise.reject(error) } as never, login: assert.fail, fail: assert.fail },
+      live: {
+        api: { groups: () => Promise.reject(error) } as never,
+        registered: true,
+        login: assert.fail,
+        fail: assert.fail,
+      },
       say: assert.fail,
       onLeave: assert.fail,
     });

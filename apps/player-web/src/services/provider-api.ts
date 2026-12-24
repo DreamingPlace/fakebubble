@@ -64,6 +64,8 @@ export type AccountFeatures = {
   signupBonus?: number;
   /** Administrators may read chats under an anonymous code while testing: the one-time banner applies. */
   chatReview?: true;
+  /** Group chat is open to this player, or will be once this guest has registered. */
+  groupChat?: true;
 };
 export type AccountTier = {
   kind: 'guest' | 'registered' | 'unlimited' | 'daily_refill' | 'account';
@@ -125,6 +127,7 @@ function parseFeatures(value: unknown): AccountFeatures | undefined {
     ...(raw.legal === true ? { legal: true as const } : {}),
     ...(raw.grace === true ? { grace: true as const } : {}),
     ...(raw.chatReview === true ? { chatReview: true as const } : {}),
+    ...(raw.groupChat === true ? { groupChat: true as const } : {}),
     ...(Number.isSafeInteger(raw.signupBonus) && (raw.signupBonus as number) > 0 && (raw.signupBonus as number) <= 1000
       ? { signupBonus: raw.signupBonus as number }
       : {}),
@@ -444,10 +447,7 @@ export class ProviderApi implements WebProviderActions {
       throw new ProviderApiError(0, 'PROTOCOL_INVALID');
     return { cardIds: value.cardIds as string[] };
   }
-  /**
-   * This player's groups, oldest first. NOT_FOUND = group chat is not open to this player; PLAYER_LOGIN_REQUIRED = it is open to
-   * registered players and this one is a guest.
-   */
+  /** This player's groups, oldest first. Asked only where the account's features have `groupChat`: anywhere else it is NOT_FOUND. */
   async groups(): Promise<GroupView[]> {
     const value = record(await this.request('/groups'));
     if (!Array.isArray(value.groups)) throw new ProviderApiError(0, 'PROTOCOL_INVALID');

@@ -93,8 +93,8 @@ export interface ShellLive {
   updateComposer(characterId: string): void;
   send(characterId: string, text: string, card: HTMLElement, onAccepted?: () => void): Promise<void>;
   attach(shell: Shell): void;
-  /** The group side of the page; it asks the server whether this player has one. */
-  readonly groups?: GroupsLive;
+  /** The group side of the page, for a player who has one. */
+  readonly groups?: GroupsLive | undefined;
 }
 /** What the shell hands back: the session arrived, swap its data in (the cards stay where they are). */
 export interface ShellHandle {

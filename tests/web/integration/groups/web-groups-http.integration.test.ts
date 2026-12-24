@@ -217,7 +217,21 @@ test('with the flag off, or for a player it leaves out, every group path answers
     return JSON.stringify(rest);
   };
   const off = await page();
+  // Whether group chat is open to a player is one field of the account answer, and no trace of it where it is not.
+  const accounts = async () => {
+    const answers = [player.actor, tester.actor, guest].map((actor) => f.request('GET', `${API}/account`, actor));
+    return Promise.all((await Promise.all(answers)).map((answer) => answer.text()));
+  };
+  const opened = (answer: string) => {
+    const { features, ...rest } = JSON.parse(answer);
+    return { ...rest, features: { ...features, groupChat: true } };
+  };
+  const closed = await accounts();
+  for (const answer of closed) assert.ok(!answer.includes('groupChat'), answer);
   await f.flag('testers');
+  const some = await accounts();
+  assert.deepEqual([some[0], some[2]], [closed[0], closed[2]], 'the same bytes for a player and a guest left out');
+  assert.deepEqual(JSON.parse(some[1]!), opened(closed[1]!));
   await invisibleTo(player.actor, 'testers');
   await invisibleTo(guest, 'testers');
   await f.call(GROUPS, tester.actor, body(), 201);
@@ -225,6 +239,10 @@ test('with the flag off, or for a player it leaves out, every group path answers
   await f.flag('all');
   await f.call(GROUPS, player.actor, body(), 201);
   assert.equal(await page(), off);
+  assert.deepEqual(
+    (await accounts()).map((answer) => JSON.parse(answer)),
+    closed.map(opened),
+  );
   // A guest is told to register, and nothing is stored for it.
   assert.equal((await f.call(GROUPS, guest, undefined, 409)).error.code, 'PLAYER_LOGIN_REQUIRED');
   assert.equal((await f.call(GROUPS, guest, body(), 409)).error.code, 'PLAYER_LOGIN_REQUIRED');
@@ -233,6 +251,7 @@ test('with the flag off, or for a player it leaves out, every group path answers
   assert.equal((await f.rows()).groups, 2);
   await f.flag('off');
   await invisibleTo(tester.actor, 'off again');
+  assert.deepEqual(await accounts(), closed);
   assert.equal((await f.rows()).groups, 2, 'turning the flag off hides the groups and keeps them');
 });
 

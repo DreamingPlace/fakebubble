@@ -252,6 +252,16 @@ browser.newContext = async (...args: Parameters<typeof openContext>) => {
 };
 const origin = new URL(config.origin).origin;
 
+/** Every request for groups this page makes from now on. */
+const groupRequests = (view: any) => {
+  const asked: string[] = [];
+  view.on('request', (request: { url(): string; method(): string }) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith('/api/web/provider/groups')) asked.push(`${request.method()} ${pathname}`);
+  });
+  return asked;
+};
+
 /**
  * the group screens, on the page of a registered player: absent while GROUP_CHAT is off or says testers and this player is none;
  * then made, renamed, changed and deleted with real taps against the real routes. It leaves GROUP_CHAT off again.
@@ -261,15 +271,12 @@ async function checkGroups(view: any) {
   // Group chat needs registered players, who exist only with the free tier on; the rest of this script runs without it.
   const { publicFreeTier } = store;
   Object.assign(store, { publicFreeTier: true });
+  const asked = groupRequests(view);
   const load = async () => {
-    const asked = view.waitForResponse((answer: { url(): string }) =>
-      answer.url().endsWith('/api/web/provider/groups'),
-    );
+    asked.length = 0;
     await view.goto(`${origin}/?mode=provider`);
-    const status = (await asked).status();
     await view.waitForLoadState('networkidle');
     await finished(view);
-    return status;
   };
   const picture = async (name: string) => {
     if (shots) await view.screenshot({ path: join(shots, `${name}.png`) });
@@ -296,16 +303,24 @@ async function checkGroups(view: any) {
 
   for (const flag of [undefined, 'testers'] as const) {
     open(flag);
-    assert.equal(await load(), 404, 'closed groups answer like an unknown path');
+    await load();
     assert.equal(await view.locator('.side-switch, .group-side, .group-card, .group-backdrop').count(), 0);
     assert.equal(await view.locator('.page-shell').getAttribute('data-side'), null, `no group screens for ${flag}`);
+    // Not at the start, and not while the private side is used either.
+    await view.locator('.avatar-choice[aria-label^="选择"]').first().click();
+    await view.mouse.click(210, 380);
+    await view.waitForSelector('.page-shell[data-phase="chat"]');
+    await view.waitForLoadState('networkidle');
+    assert.deepEqual(asked, [], `the page asks for no group for ${flag}`);
   }
   store.run(
     `INSERT INTO web_admin_members(id,role,label,email,password_hash,created_at,permissions_json)
     VALUES ('tester','admin','tester',?,'x',0,'[]')`,
     EMAIL,
   );
-  assert.equal(await load(), 200, 'a tester has groups');
+  await load();
+  assert.deepEqual(asked, ['GET /api/web/provider/groups'], 'a tester’s page asks for the list, once');
+  assert.equal(await view.locator('.side-switch').count(), 1);
   store.run("DELETE FROM web_admin_members WHERE id='tester'");
   open('all');
 
@@ -399,7 +414,7 @@ async function checkGroups(view: any) {
     "SELECT * FROM web_character_catalog WHERE character_id='chen-jimi'",
   )!;
   store.run("DELETE FROM web_character_catalog WHERE character_id='chen-jimi'");
-  assert.equal(await load(), 200);
+  await load();
   await tab('群聊').click();
   await finished(view);
   assert.equal(await front.locator('.group-names').innerText(), '瓜瓜、陈吉米');
@@ -748,11 +763,14 @@ try {
     // A guest sees the pill and the empty card; the card asks them to log in, and nothing is made.
     Object.assign(store, { groupChat: 'all' });
     const { phone, view } = await phoneContext('light');
+    const asked = groupRequests(view);
+    await view.reload();
     await view.getByRole('tab', { name: '群聊', exact: true }).click();
     await finished(view);
     await view.locator('.group-card.is-active').click();
     await view.locator('.acct-login').waitFor({ timeout: 5000 });
     assert.equal(await view.locator('.group-page').count(), 0);
+    assert.deepEqual(asked, [], 'a guest has no list to ask for');
     Object.assign(store, { groupChat: undefined });
     await phone.close();
   }

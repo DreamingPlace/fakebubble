@@ -1,7 +1,7 @@
 /**
  * The group side of the home page: the 私聊 / 群聊 pill, the groups as a deck of cards like the private one, and the pages that make
- * a group and change its members. It exists only when the server says so: `GET /groups` answers a list, or PLAYER_LOGIN_REQUIRED for a
- * guest (who sees the empty card; it opens the login). Any other answer leaves the page exactly as it is.
+ * a group and change its members. It is mounted only for a player whose account answer has `features.groupChat`. A guest has no list
+ * to ask for and sees the empty card; it opens the login. A list that does not arrive leaves the page exactly as it is.
  */
 import { GROUPS_PER_PLAYER, GROUP_NAME_MAX, type GroupView } from '../../../../../packages/contracts/web-groups.ts';
 import { ProviderApiError, type ProviderApi } from '../../services/provider-api.ts';
@@ -25,6 +25,8 @@ export interface GroupsLive {
     ProviderApi,
     'groups' | 'createGroup' | 'renameGroup' | 'addGroupMember' | 'removeGroupMember' | 'deleteGroup'
   >;
+  /** False for a guest. */
+  registered: boolean;
   /** Opens the login sheet. */
   login(): void;
   /** Says what went wrong when the group screens have no words of their own for it. */
@@ -48,13 +50,12 @@ export async function mountGroupSide(options: {
   const { page, live, say } = options;
   const { api } = live;
   let groups: GroupView[] = [];
-  let guest = false;
-  try {
-    groups = await api.groups();
-  } catch (error) {
-    if (codeOf(error) !== 'PLAYER_LOGIN_REQUIRED') return;
-    guest = true;
-  }
+  if (live.registered)
+    try {
+      groups = await api.groups();
+    } catch {
+      return;
+    }
   // The page can have been built again while the answer was on its way.
   if (!page.isConnected || page.querySelector('.side-switch')) return;
 
@@ -77,7 +78,7 @@ export async function mountGroupSide(options: {
   const day = h('div', { class: 'aura-set aura-day' });
   const night = h('div', { class: 'aura-set aura-night' });
   backdrop.append(day, night);
-  /** What happened in each group since this page was loaded: the server keeps the events but has no route to read them. */
+  /** What happened in each group since this page was loaded; the lasting ones are the `events` of the group's message history. */
   const events = new Map<string, string[]>();
   const membersIn = (group: GroupView): Member[] => membersOf(group.members, known, prefs);
 
@@ -212,7 +213,7 @@ export async function mountGroupSide(options: {
   };
   /** Another tab, the console or an administrator can have changed the list. */
   const refresh = async () => {
-    if (guest) return;
+    if (!live.registered) return;
     try {
       groups = await api.groups();
     } catch (error) {
@@ -309,7 +310,7 @@ export async function mountGroupSide(options: {
   };
   const tap = (key: string | null) => {
     if (key !== null) showMembers(key);
-    else if (guest) live.login();
+    else if (!live.registered) live.login();
     else create();
   };
   const menuOf = (key: string) => {
