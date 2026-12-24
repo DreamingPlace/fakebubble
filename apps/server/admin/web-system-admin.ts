@@ -64,12 +64,8 @@ import {
 } from './web-points-admin.ts';
 import { readFailedReplies } from './web-failed-replies.ts';
 import { readOverview, readSystemStatus, type WebSystemSources } from './web-system-status.ts';
-import {
-  parseGroupSettings,
-  readGroupSettings,
-  writeGroupSettings,
-  type GroupSettings,
-} from '../groups/web-group-settings.ts';
+import { parseGroupSettings, readGroupSettings, writeGroupSettings } from '../groups/web-group-settings.ts';
+import type { GroupSettings, GroupSettingsView } from '../../../packages/contracts/web-groups.ts';
 import { readNaturalWriter, writeNaturalWriter } from '../generation/web-natural-writer.ts';
 import { readWriter, writeWriter } from '../generation/web-writer-setting.ts';
 import { isWriterChoice } from '../../../packages/contracts/web-writer.ts';
@@ -518,7 +514,7 @@ export class WebSystemAdmin {
   }
 
   /** Group chat's price multiplier and speaker counts: any administrator reads them; `canChange` is the owner. */
-  groupSettingsRead(auth: Auth, input: unknown): GroupSettings & { canChange: boolean } {
+  groupSettingsRead(auth: Auth, input: unknown): GroupSettingsView {
     this.groupChatOn();
     const actor = this.actor(auth, 'any');
     exactly(input ?? {}, []);

@@ -74,6 +74,8 @@ export interface ModelAdminView {
   /** The viewer may save (owner, or holds models.manage). Reading needs no permission. */
   canManage: boolean;
   recent: ModelChangeView[];
+  /** Present only while GROUP_CHAT is on (any value): the page then reads the group settings. */
+  groupChat?: true;
 }
 export interface ModelChangeView {
   at: number;
@@ -157,6 +159,7 @@ export function parseModelAdminView(value: unknown): ModelAdminView | undefined 
   if (
     typeof raw.featureOn !== 'boolean' ||
     typeof raw.canManage !== 'boolean' ||
+    !(raw.groupChat === undefined || raw.groupChat === true) ||
     !isInt(raw.revision, 1, Number.MAX_SAFE_INTEGER) ||
     !isInt(raw.priceVersion, 1, Number.MAX_SAFE_INTEGER) ||
     !isInt(raw.voicePoints, MODEL_LIMITS.voiceMin, MODEL_LIMITS.voiceMax) ||
@@ -221,5 +224,6 @@ export function parseModelAdminView(value: unknown): ModelAdminView | undefined 
     voicePoints: raw.voicePoints,
     canManage: raw.canManage,
     recent,
+    ...(raw.groupChat === true ? { groupChat: true as const } : {}),
   };
 }

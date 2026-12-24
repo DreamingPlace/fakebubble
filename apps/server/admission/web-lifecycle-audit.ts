@@ -126,6 +126,8 @@ const providerShells = new Set([
   // no principal id and no content (the points events themselves are removed with the player, below).
   'web_operation_models',
   'web_provider_backups',
+  // Which replies make up a group turn and its price multiplier (ids and a number), kept like the model row.
+  'web_group_replies',
   // The frozen user type of an operation (an enum next to the operation id, like the model row).
   'web_operation_user_types',
   // The review model frozen at admission (an operation id and an enum, no content)

@@ -435,7 +435,7 @@ test('over the cap, items are dropped in the documented order and the characterâ
   assert.deepEqual(
     Object.keys(last.view.self),
     ['name', 'oneLiner', 'names', 'aliases'],
-    'the name card is never dropped (Part 24l: it is all view.self carries)',
+    'the name card is never dropped (it is all view.self carries)',
   );
   // never the character's own sections, whatever the cap
   const tiny = compileCastViewDetailed(doc, 'c01', 1);

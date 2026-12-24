@@ -1,6 +1,11 @@
 import { BroadcastAdminClient } from './broadcast-admin-api.ts';
 import { isWriterChoice } from '../../../../packages/contracts/web-writer.ts';
 import { isSiteVoiceModel } from '../../../../packages/contracts/audio.ts';
+import {
+  type GroupSettings,
+  type GroupSettingsView,
+  groupSettingsProblem,
+} from '../../../../packages/contracts/web-groups.ts';
 import type { VoiceModelSaveResult, VoiceModelView } from '../../../../packages/contracts/voice-model.ts';
 import type {
   NaturalWriterSaveResult,
@@ -450,6 +455,15 @@ export class AccountAdminApi extends InviteAdminApi {
     if (typeof row.enabled !== 'boolean' || typeof row.duplicate !== 'boolean') throw invalid();
     return { enabled: row.enabled, duplicate: row.duplicate };
   }
+  /** 群聊: any administrator reads the three numbers; only the owner saves (the server checks). NOT_FOUND while GROUP_CHAT is off. */
+  async groupSettings(): Promise<GroupSettingsView> {
+    const row = object(await this.request('/system/group-settings-read', {}));
+    if (typeof row.canChange !== 'boolean') throw invalid();
+    return { ...groupSettings(row), canChange: row.canChange };
+  }
+  async saveGroupSettings(input: GroupSettings & { requestId: string }): Promise<GroupSettings> {
+    return groupSettings(object(await this.request('/system/group-settings-save', { ...input })));
+  }
   /** 语音模型: any administrator reads it; only the owner saves (the server checks). The Fish model every voice that is not set otherwise speaks with. */
   async voiceModelSetting(): Promise<VoiceModelView> {
     return voiceModelView(await this.request('/system/voice-model-read', {}));
@@ -694,6 +708,15 @@ export class AccountAdminApi extends InviteAdminApi {
   }
 }
 
+function groupSettings(row: Record<string, unknown>): GroupSettings {
+  const settings = {
+    priceMultiplier: row.priceMultiplier,
+    maxSpeakers: row.maxSpeakers,
+    speakerWeights: row.speakerWeights,
+  };
+  if (groupSettingsProblem(settings) !== null) throw invalid();
+  return settings as GroupSettings;
+}
 function voiceModelView(value: unknown): VoiceModelView {
   const row = object(value);
   const options = Array.isArray(row.options) ? row.options.map(object) : null;

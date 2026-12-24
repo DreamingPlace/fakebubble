@@ -13,10 +13,13 @@ import { flush, installFakeDom, type FakeElement } from '../fake-dom.ts';
 const css = readMainCss().css;
 /** Everything the console owns: from the first 24b-1 block to the player-only block. */
 const consoleCss = css.slice(
-  css.indexOf('Part 24b-1: the administrator console'),
-  css.indexOf('/* Part 15: player only'),
+  css.indexOf('Administrator console: second design'),
+  css.indexOf('/* Player mobile layout: player only'),
 );
-const block = css.slice(css.indexOf('Part 24b-3: calmer colour'), css.indexOf('/* Part 15: player only'));
+const block = css.slice(
+  css.indexOf('Console page frame: calmer colour'),
+  css.indexOf('/* Player mobile layout: player only'),
+);
 
 const profile = (): CharacterProfile => {
   const p = emptyCharacter();

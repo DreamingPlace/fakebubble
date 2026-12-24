@@ -1,5 +1,5 @@
 /* ======================================================================================================================
-   Part 24b-4: one layout system for every console page (owner's production check).
+   Console layout system: one layout system for every console page (owner's production check).
    - The content uses the whole width beside the sidebar (side padding only, up to --ad-page-max = 1680 px); no page has a width of
      its own. Two-column pages use fixed proportions so both columns fill the row, and the cards of a row share top and bottom lines.
    - Buttons have exactly two heights: standard 36 (forms, page actions) and compact 30 (inside tables, lists, chips and segments);

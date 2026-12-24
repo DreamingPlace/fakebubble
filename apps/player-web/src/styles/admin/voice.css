@@ -1,4 +1,4 @@
-/* Part 24k-1: 生成 on a 成品 slot (声音) and 试听 on a 预演 use the shared paid button; this is its compact form outside the 预演 compose bar. */
+/* 生成 on a 成品 slot (声音) and 试听 on a 预演 use the shared paid button; this is its compact form outside the 预演 compose bar. */
 .account-admin-page.admin-shell .vc-actions {
   display: flex;
   flex-wrap: wrap;
@@ -92,7 +92,7 @@
     transform: scale(1.15);
   }
 }
-/* ---- Part 29 E: the 声音 tab in order: voice line, 准备, then per slot 生成 (primary) with the upload folded under it ---- */
+/* ---- the 声音 tab in order: voice line, 准备, then per slot 生成 (primary) with the upload folded under it ---- */
 .account-admin-page.admin-shell .vc-materials {
   display: grid;
   gap: 12px;
@@ -131,7 +131,7 @@
   animation: adPop calc(220ms * var(--ad-motion)) var(--ad-ease) both;
 }
 /* The doubled class names below out-rank the character editor's `#admin-characters .wb-card :is(input...)` full-width rule. */
-/* ---- Part 30: slots and takes (features/admin/clip-takes-panel.ts). One row per take, every action one of two button sizes. ---- */
+/* ---- slots and takes (features/admin/clip-takes-panel.ts). One row per take, every action one of two button sizes. ---- */
 .account-admin-page.admin-shell .vc-panel {
   display: grid;
   gap: 12px;
@@ -347,7 +347,7 @@
 .account-admin-page.admin-shell .vc-used-name {
   font-weight: 600;
 }
-/* Part 30b: a slot of the 发布 summary that is not approved reads in the warning colour (colour change eases in) */
+/* a slot of the 发布 summary that is not approved reads in the warning colour (colour change eases in) */
 .account-admin-page.admin-shell .vc-used-row .vc-used-name {
   transition: color calc(160ms * var(--ad-motion)) var(--ad-ease);
 }
@@ -387,7 +387,7 @@
   background: rgba(255, 255, 255, 0.16);
 }
 
-/* ---- Part 27: the WAV pickers of 声音 use the console's secondary button; the native input is hidden over it ---- */
+/* ---- the WAV pickers of 声音 use the console's secondary button; the native input is hidden over it ---- */
 .account-admin-page.admin-shell .ad-file {
   position: relative;
   align-self: flex-start;

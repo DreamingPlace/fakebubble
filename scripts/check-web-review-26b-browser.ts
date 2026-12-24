@@ -15,12 +15,14 @@ import { SYNTHETIC_TRIAL_FOOTER } from '../apps/server/conversation/web-vertical
 import { WebAccountAdmin } from '../apps/server/admin/web-account-admin.ts';
 import { WEB_PROVIDER_WELCOME } from '../config/web-v1.ts';
 import { migrateProvider, openProviderStore } from './web-provider.ts';
+import { readGroupSettings } from '../apps/server/groups/web-group-settings.ts';
 import { syntheticSelection } from '../tests/web/fixtures/provider-selection.ts';
 import { acceptedAuditEnvelope, draftEnvelope, toolEnvelope } from '../tests/text-fixtures.ts';
 
 /**
  * Checks in a REAL browser (Chromium) on a real migrated provider-local instance: the review-model switch on 模型与价格 (switch,
- * the one confirmation, the change in 最近修改, a refusal for an administrator without models.manage) and the 审核对比 section of
+ * the one confirmation, the change in 最近修改, a refusal for an administrator without models.manage), its 语音模型 and 群聊
+ * cards (the owner changes them, a reader only sees them) and the 审核对比 section of
  * 预演 (the paid-call confirmation with its cost, the queue, the summary table, a case side by side with its diff, marking, the
  * plain-text export). The provider is an OFFLINE stand-in with scripted, deliberately uneven answers: nothing here says anything
  * about how good either real model is. It exists to drive the real screens, routes, queue and ledger end to end.
@@ -463,6 +465,54 @@ try {
   await page.locator('.models-voicemodel .models-pill', { hasText: '当前：S3 Pro' }).waitFor();
   assert.equal(siteVoice(), 's3-pro');
   await voiceReader.close();
+
+  // =============== 2c. 群聊 on 模型与价格: there only while GROUP_CHAT is on; the owner saves, a reader only sees it ===============
+  const group = page.locator('.models-group');
+  assert.equal(await group.isHidden(), true, 'no group card while group chat is off');
+  Object.assign(store, { groupChat: 'testers' });
+  await page.reload();
+  await group.locator('.models-pill', { hasText: '当前：×2 · 最多 3 人' }).waitFor();
+  const groupField = (label: string) => group.locator(`[aria-label="${label}"]`);
+  const groupSave = page.locator('#models-group-save');
+  assert.equal(await groupSave.isDisabled(), true, 'nothing to save yet');
+  await group.scrollIntoViewIfNeeded();
+  await snap(page, '04e-group', page.locator('main'));
+  await groupField('1 人权重').fill('44');
+  await group.locator('.models-problem', { hasText: '合计 100' }).waitFor();
+  assert.equal(await groupSave.isDisabled(), true, 'weights that do not sum to 100 cannot be saved');
+  await groupField('价格倍数').fill('2.5');
+  await groupField('1 人权重').fill('50');
+  await groupField('2 人权重').fill('35');
+  await groupSave.click();
+  await group.locator('.ic[data-state="open"]').waitFor();
+  assert.match(await group.locator('.ic').innerText(), /价格倍数：×2 → ×2\.5/);
+  assert.deepEqual(readGroupSettings(store).speakerWeights, [45, 40, 15], 'nothing changes before the confirmation');
+  await snap(page, '04f-group-confirm', page.locator('main'));
+  await group.locator('.ic .ic-go').click();
+  await group.locator('.models-pill', { hasText: '当前：×2.5 · 最多 3 人' }).waitFor();
+  assert.deepEqual(readGroupSettings(store), { priceMultiplier: 2.5, maxSpeakers: 3, speakerWeights: [50, 35, 15] });
+  assert.match(await page.locator('body').innerText(), /已保存群聊设置/);
+  await page.reload();
+  await group.locator('.models-pill', { hasText: '当前：×2.5 · 最多 3 人' }).waitFor();
+  assert.equal(await groupField('价格倍数').inputValue(), '2.5');
+  assert.equal(await noOverflow(page), true, 'no sideways scroll with the group card');
+  const groupReader = await pageOf(reader, 'models', '.models-group .models-pill');
+  assert.match(await groupReader.locator('.models-group').innerText(), /只读：仅主管理员可修改群聊设置/);
+  assert.equal(await groupReader.locator('.models-group input').first().isDisabled(), true);
+  assert.equal(await groupReader.locator('#models-group-save').isHidden(), true);
+  await snap(groupReader, '04g-group-read-only', groupReader.locator('main'));
+  expected.push('/system/group-settings-save');
+  const groupRefused = await reader.post('system/group-settings-save', {
+    requestId: randomUUID(),
+    priceMultiplier: 1,
+    maxSpeakers: 1,
+    speakerWeights: [100],
+  });
+  assert.equal(groupRefused.status(), 403);
+  assert.equal((await groupRefused.json()).error.code, 'ADMIN_OWNER_REQUIRED');
+  assert.equal(readGroupSettings(store).priceMultiplier, 2.5, 'the refused save changed nothing');
+  await groupReader.close();
+  Object.assign(store, { groupChat: undefined });
 
   // =============== 3. 审核对比 in 预演 ===============
   // 审核对比 compares the review models, so it is a section of 模型与价格 (under 审核模型), not of a

@@ -148,6 +148,9 @@ export const RETENTION_PLAN: Readonly<Record<string, { fate: RetentionFate; why:
   web_reply_ends: shell('why a reply ended: a fixed code, a stage, a provider name, times and counters; no content'),
   web_attempt_rejections: shell('rejection counters per call'),
   web_operation_models: shell('model chosen and points charged per reply (enums and numbers)'),
+  web_group_replies: shell(
+    'which replies make up a group turn and the price multiplier it was charged at (ids and a number)',
+  ),
   web_provider_backups: shell('which backup model a reply used (enums)'),
   web_operation_user_types: shell('the user type frozen per reply (an enum)'),
   web_operation_review_models: shell('the review model frozen per reply (an enum)'),

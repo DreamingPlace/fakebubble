@@ -18,8 +18,8 @@ The list is saved with the first speaker's operation (`web_group_turns`, `web_gr
 
 [`web-group-chain.ts`](../../apps/server/groups/web-group-chain.ts) admits speaker k+1 only after speaker k has published, with
 speaker k's last published bubble as its input message. Each reads the player's bubbles and every earlier reply of the turn. The
-turn's first reply is the one that is charged; later speakers charge no points and count against no allowance or daily cap, and take
-the first reply's model or key and voice decision. Every provider call still reserves and settles the shared budget.
+turn's first reply is the one that is charged; later speakers take its model or key and voice decision, and its price multiplier.
+Every provider call still reserves and settles the shared budget.
 
 A later speaker's input is a character's line, so it is never read as the player's words: it is not in the player's side of the
 history, it is no evidence for player memory or facts, and the reply gets no semantic recall (the query embedding reads player
@@ -29,11 +29,33 @@ The turn ends early when:
 
 - a speaker's reply is not published (failed, cancelled or unknown; an unknown call is never made again);
 - the guard rewrote the first speaker's reply for `distress`, `hidden_setting`, `other_conversation` or `denied_ai`;
-- the player sends a new bubble to the group: speakers not admitted yet are skipped, and the reply being written still arrives,
-  marked `autoplay: false` in the history;
+- the player sends a new bubble to the group: speakers not admitted yet are skipped, and so is one admitted whose text call was
+  never sent (its operation ends `cancelled` with `GROUP_SPEAKER_SKIPPED`; nothing of it stays reserved). A call already sent is
+  never dropped: that reply still arrives, marked `autoplay: false` in the history;
 - the group can no longer take a turn, or the next speaker is refused for good (a full queue is tried again).
 
 While a turn runs, the player's other batches stay waiting and a direct send or chat reset is refused with `WEB_USER_QUEUE_FULL`.
+
+## What a turn costs
+
+A turn is charged once, on its first reply, however many members answer: the private price of the same turn (text, and voice when
+it has it) times the price multiplier, rounded up to a whole point. The multiplier is frozen when the turn is admitted
+(`web_group_replies`), so a later change never reprices it. A player on their own key pays the multiplier on the voice part only:
+the text is theirs. An invited player on a daily reply cap has one group turn counted as 2 replies, and the count stays when the
+group is deleted.
+
+The first reply is settled only once the turn is over (also before the group or a character is deleted):
+
+- no reply was published: the whole charge is refunded. A first speaker who fails ends the turn;
+- no reply of the turn has voice: the voice part is refunded;
+- every published reply was written by a cheaper backup model: the difference from the dearest of them is refunded;
+- a later speaker who fails ends the turn, and the charge stands.
+
+## The owner's settings
+
+系统 → 模型与价格 has one 群聊 card while GROUP_CHAT is on: the price multiplier (0.1 to 10, in tenths), the most speakers of one
+turn (1 to 8; a turn never has more than the group's members who can chat) and the weight of each count (whole percents summing
+to 100). Every administrator reads it; only the owner saves. Without a saved row: ×2, 3 speakers, 45 / 40 / 15.
 
 ## The writer's notes and their pin
 

@@ -11,11 +11,17 @@ export class MemoryBudget implements WebAttemptBudget {
   private id(key: Key) {
     return `${key.operationId}:${key.phase}:${key.ordinal}`;
   }
-  beginAttempt(_store: unknown, key: Key, resume = false) {
+  beginAttempt(_store: unknown, key: Key, resume = false, requeued = false) {
     const id = this.id(key);
     if (resume) {
       assert.equal(this.entries.get(id)?.settled, false, 'a retry reuses the still-held reservation');
       this.calls.push(`resume:${key.phase}:${key.ordinal}`);
+      return;
+    }
+    // A stage re-queued by a restart keeps the reservation it already holds.
+    if (requeued && this.entries.has(id)) {
+      assert.equal(this.entries.get(id)!.settled, false, 'a re-queued stage reuses a still-held reservation');
+      this.calls.push(`requeued:${key.phase}:${key.ordinal}`);
       return;
     }
     assert.equal(this.entries.has(id), false, 'a reservation is never made twice');
