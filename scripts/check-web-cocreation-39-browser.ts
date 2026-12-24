@@ -283,13 +283,15 @@ try {
       await view.screenshot({ path: join(shots, `cocreation-39-player-${name}.png`) });
     }
   };
-  for (let attempt = 0; attempt < 4; attempt++) {
-    await view.goto(`${f.origin}/?mode=provider`);
-    await view.waitForTimeout(2500);
-    if (await view.locator('.avatar-choice[aria-label^="选择"]:not([inert])').count()) break;
-  }
-  await view.locator('.avatar-choice[aria-label^="选择"]:not([inert])').first().click();
-  await view.waitForTimeout(900);
+  // A first visit lands on a random card. Only this site's three own characters can be chosen (the other twelve have no voice)
+  // and a phone reaches two cards to each side, so from 8 of the 15 cards there is nothing to pick. This visit is a return to 瓜瓜.
+  await view.addInitScript(() =>
+    localStorage.setItem('fakebubble.player-prefs.v1', JSON.stringify({ lastViewed: 'wei-guagua' })),
+  );
+  await view.goto(`${f.origin}/?mode=provider`);
+  // 瓜瓜's card is in front and the session is in (the footer's words come with it): a tap now opens that chat
+  await view.locator('.card-slot.is-active[data-person="character-wei-guagua"]').waitFor();
+  await view.locator('.preview-note.is-filled').waitFor({ state: 'attached' });
   await view.mouse.click(195, 380);
   await view.waitForSelector('.page-shell[data-phase="chat"]');
   await view.waitForTimeout(900);
