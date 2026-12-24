@@ -54,6 +54,7 @@ function replies(t: TestContext, options: { rateLimited?: boolean } = {}) {
   const rpc: WebBudgetRPC = {
     read: async (id, fingerprint) => {
       if (crash === `reuse-${phaseOf(id)}`) await died();
+      log.push(`read:${phaseOf(id)}`);
       return shared.read(id, fingerprint);
     },
     reserve: async (id, provider, fingerprint, micros) => {
@@ -213,7 +214,7 @@ test('a call that was sent when the process died is UNKNOWN: held, never sent ag
   assert.deepEqual(r.log, ['reserve:draft', 'reserve:review'], 'nothing is settled');
 });
 
-test('a reserve that lands after its reply ended is settled at zero by the next start; one that never lands is marked after 10 minutes', async (t) => {
+test('a reserve still on its way when its reply ends: no start reads it for 10 minutes, then one read settles it at zero, or marks it if it never landed', async (t) => {
   for (const lands of [true, false]) {
     const r = replies(t);
     await r.dieAt('before-review');
@@ -225,10 +226,19 @@ test('a reserve that lands after its reply ended is settled at zero by the next 
     if (lands) {
       r.lateReserve();
       assert.ok(r.held().shared > 0);
-    } else r.f.advance(10 * 60_000);
+    }
+    const reads = r.count('read:review');
     await r.restart();
-    assert.deepEqual(r.held(), NOTHING);
-    assert.deepEqual(r.pending(), []);
+    assert.deepEqual([r.count('read:review'), r.pending()], [reads, ['review']], 'a start does not ask again yet');
+    r.f.advance(10 * 60_000);
+    for (let i = 0; i < 2; i++) {
+      await r.restart();
+      assert.deepEqual(r.held(), NOTHING);
+      assert.deepEqual(r.pending(), []);
+    }
+    assert.equal(r.count('settle:review:zero'), lands ? 1 : 0);
+    // Settling reads the entry again before it writes.
+    assert.equal(r.count('read:review') - reads, lands ? 2 : 1);
   }
 });
 
@@ -288,6 +298,7 @@ test('a reply that ended before its never-sent calls were released gives them ba
   await r.restart();
   await r.pass();
   assert.deepEqual([r.held().money, r.attempts()], [0, UNSENT]);
+  r.f.advance(10 * 60_000);
   await r.restart();
   assert.deepEqual(r.held(), NOTHING);
   assert.equal(r.f.calls.length, 0);

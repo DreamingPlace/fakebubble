@@ -319,7 +319,7 @@ export class WebProviderExecutor {
     }
   }
 
-  /** The reply has ended: the shared reservations of the calls it never sent are settled at zero. A failure is repaired at the next start. */
+  /** The reply has ended: the shared reservations of the calls it never sent are settled at zero. A failure is repaired by a later start. */
   private returnUnsent(operationId: string) {
     for (const key of releasedUnsentCalls(this.store, operationId))
       this.track(this.runner.settleReleased([key]), () => {});

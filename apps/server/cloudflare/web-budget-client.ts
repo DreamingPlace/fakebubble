@@ -8,7 +8,7 @@ import {
   type WebAttemptBudget,
 } from '../budget/web-provider-budget-contract.ts';
 import type { CloudBudgetEntry, WebCloudBudget } from './web-budget.ts';
-import { recoverEach, settleOrMarkMissing } from '../budget/web-recovery-pass.ts';
+import { recoverEach, reserveMayLand, settleOrMarkMissing } from '../budget/web-recovery-pass.ts';
 import { sharedSettled } from '../budget/web-cost66-schema.ts';
 import { clearPendingSettlement, markAttemptSettled, pendingSettlements } from '../budget/web-cost66b-schema.ts';
 import { isReleasedUnsent, replyEnded, settleableCalls } from '../budget/web-unsent-calls.ts';
@@ -96,9 +96,13 @@ export class WebCloudBudgetClient implements WebAttemptBudget {
       clearPendingSettlement(store, key);
       return;
     }
+    // The attempt is reserved before it is marked sent, and a re-queued one is reserved long after its row was made.
+    const reservedAt = attempt.sent_at ?? attempt.created_at;
+    // The end of the reply already tried to settle a never-sent call. While its reserve may still land, a missing entry would decide
+    // nothing, and every start would read it again: it is read once that time is over, when one read decides.
+    if (isReleasedUnsent(row) && reserveMayLand(reservedAt, now)) return;
     return settleOrMarkMissing({
-      // The attempt is reserved before it is marked sent, and a re-queued one is reserved long after its row was made.
-      reservedAt: attempt.sent_at ?? attempt.created_at,
+      reservedAt,
       now,
       read: () => this.rpc.read(id, fingerprint),
       settle: () => this.settleAttempt(store, key),
