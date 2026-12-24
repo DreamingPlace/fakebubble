@@ -620,7 +620,7 @@ export class WebDispatchLedger {
       key.ordinal,
     );
     if (!attempt) return;
-    this.failRunningOperation(key.operationId, key.stage, attempt, now);
+    this.endRunningOperation(key.operationId, key.stage, attempt, now);
   }
 
   /**
@@ -633,7 +633,7 @@ export class WebDispatchLedger {
     return this.store.transaction(() => {
       this.schema();
       if (claim.stage !== 'text') return;
-      this.failRunningOperation(
+      this.endRunningOperation(
         claim.operationId,
         'text',
         { stage_version: claim.stageVersion, lease_epoch: claim.epoch, lease_token: claim.token },
@@ -654,7 +654,7 @@ export class WebDispatchLedger {
       this.schema();
       if (claim.stage !== 'text') return;
       markExternalAttemptsUnknown(this.store, { operationId: claim.operationId, stage: 'text' });
-      this.failRunningOperation(
+      this.endRunningOperation(
         claim.operationId,
         'text',
         { stage_version: claim.stageVersion, lease_epoch: claim.epoch, lease_token: claim.token },
@@ -665,7 +665,27 @@ export class WebDispatchLedger {
     });
   }
 
-  private failRunningOperation(
+  /**
+   * A group speaker the player has talked over before its call was sent: its reply is not written. It ends as cancelled, with
+   * nothing held: the caller has settled whatever it had reserved. Only for the current, live text claim.
+   */
+  cancelUnsent(claim: WebStageClaim) {
+    return this.store.transaction(() => {
+      this.schema();
+      if (claim.stage !== 'text') return;
+      this.endRunningOperation(
+        claim.operationId,
+        'text',
+        { stage_version: claim.stageVersion, lease_epoch: claim.epoch, lease_token: claim.token },
+        this.now(),
+        false,
+        { reason: 'skipped' },
+        'cancelled',
+      );
+    });
+  }
+
+  private endRunningOperation(
     operationId: string,
     stage: 'text' | 'audio',
     attempt: {
@@ -682,6 +702,7 @@ export class WebDispatchLedger {
     /** UNKNOWN attempts do not prevent the reply from ending (their money stays held). */
     allowUnconfirmed = false,
     cause: ReplyEndCause = { reason: 'provider_failed' },
+    status: 'failed' | 'cancelled' = 'failed',
   ) {
     const operation = this.store.get<{
       principal_id: string;
@@ -756,12 +777,13 @@ export class WebDispatchLedger {
       return;
     ensure(
       this.store.run(
-        `UPDATE web_operations SET status='failed',quota_state='released',
+        `UPDATE web_operations SET status=?,quota_state='released',
       stage_version=stage_version+1,lease_epoch=NULL,lease_token=NULL,lease_owner=NULL,lease_expires_at=NULL
       WHERE id=? AND principal_id=? AND world_id=? AND conversation_id=? AND character_id=?
         AND input_message_id=? AND ip_window_id IS ? AND status=? AND stage_version=?
         AND lease_epoch=? AND lease_token=? AND lease_owner IS NOT NULL
         AND lease_expires_at>? AND deadline_at>? AND quota_state='reserved'`,
+        status,
         operationId,
         operation.principal_id,
         operation.world_id,

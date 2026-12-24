@@ -336,6 +336,8 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   UNKNOWN_CALL_TOO_RECENT: '这次调用刚刚发生，请 10 分钟后再核对。',
   // ---- how a reply ended (系统状态 · 回复结束, 失败回复诊断) ----
   PLAYER_CANCELLED: '玩家自己取消了这条回复。',
+  GROUP_SPEAKER_SKIPPED: '群聊里玩家又发了新消息，还没发出调用的这条回复跳过了。',
+  GROUP_SETTINGS_INVALID: '群聊设置不符合要求：价格倍数 0.1–10，最多 8 人，各人数权重合计 100。',
   ADMISSION_FINALIZED: '受理后直接收尾，没有进入生成。',
   QUEUE_LANE_BUSY: '玩家还有别的回复占着位置，这条一直排队，超时作废。',
   QUEUE_RATE_LIMIT_BACKOFF: '供应商限流，排队等到超时作废。',

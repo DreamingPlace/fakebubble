@@ -152,6 +152,9 @@ type Port = Pick<
   /** 自然度新版 (实验): any administrator reads it (read-only unless the owner); only the owner saves. */
   naturalWriter?: AccountAdminApi['naturalWriter'];
   saveNaturalWriter?: AccountAdminApi['saveNaturalWriter'];
+  /** 群聊 (any administrator reads it; only the owner saves; no card while GROUP_CHAT is off): the card of 模型与价格. */
+  groupSettings?: AccountAdminApi['groupSettings'];
+  saveGroupSettings?: AccountAdminApi['saveGroupSettings'];
   /** 语音模型 (any administrator reads it; the owner switches it): the card of 模型与价格. */
   voiceModelSetting?: AccountAdminApi['voiceModelSetting'];
   saveVoiceModelSetting?: AccountAdminApi['saveVoiceModelSetting'];
@@ -1299,6 +1302,9 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       : {}),
     ...(port.voiceModelSetting && port.saveVoiceModelSetting
       ? { voice: { load: () => port.voiceModelSetting!(), save: (input) => port.saveVoiceModelSetting!(input) } }
+      : {}),
+    ...(port.groupSettings && port.saveGroupSettings
+      ? { group: { load: () => port.groupSettings!(), save: (input) => port.saveGroupSettings!(input) } }
       : {}),
     isOwner: () => session?.member.role === 'owner',
     run,

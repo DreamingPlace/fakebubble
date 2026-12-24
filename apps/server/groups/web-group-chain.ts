@@ -21,7 +21,7 @@ import type { GroupOwner, WebGroups } from './web-groups.ts';
  * and settles the shared budget like any reply. The turn ends early when
  *   - a reply is not published (failed, cancelled or unknown), whichever speaker it was,
  *   - the guard rewrote the first reply for a safety reason,
- *   - the player spoke again (the reply being written still arrives, without autoplay),
+ *   - the player spoke again: a reply whose call has been sent still arrives, without autoplay; one that was not sent is skipped,
  *   - the group can no longer take a turn, or the next speaker is refused.
  * `advance` is all there is to run after a restart: everything it needs is in the tables.
  */
@@ -157,9 +157,9 @@ export class WebGroupChain {
   }
 
   /**
-   * The player spoke again: speakers not admitted yet are skipped, and the reply being written arrives without autoplay. The turn
-   * ends once that reply is final: here and now when it already is, so the new bubbles are not held back. In the caller's
-   * transaction.
+   * The player spoke again: speakers not admitted yet are skipped, the runner skips an admitted one whose call it has not sent
+   * (`talkedOver`), and a reply already sent arrives without autoplay. The turn ends once the current reply is final: here and now
+   * when it already is, so the new bubbles are not held back. In the caller's transaction.
    */
   supersede(principalId: string, conversationId: string) {
     if (!webGroupTurnsInstalled(this.store)) return;
@@ -270,7 +270,8 @@ export class WebGroupChain {
       return false;
     };
     if (!current) return stop('removed');
-    if (current.status !== 'published') return stop('failed');
+    if (current.status !== 'published')
+      return stop(turn.superseded && current.status === 'cancelled' ? 'superseded' : 'failed');
     if (current.position === 0 && this.safetyRewrite(current.operation_id)) return stop('safety');
     if (turn.superseded) return stop('superseded');
     const owner = { principalId: turn.principal_id, world_id: turn.world_id };

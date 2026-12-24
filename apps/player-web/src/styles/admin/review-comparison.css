@@ -2,7 +2,8 @@
 .account-admin-page.admin-shell .models-review,
 .account-admin-page.admin-shell .models-writer,
 .account-admin-page.admin-shell .models-natural,
-.account-admin-page.admin-shell .models-voicemodel {
+.account-admin-page.admin-shell .models-voicemodel,
+.account-admin-page.admin-shell .models-group {
   margin: 0 0 16px;
   padding: 14px 16px;
 }
@@ -29,6 +30,40 @@
 .account-admin-page.admin-shell .models-writer-note,
 .account-admin-page.admin-shell .models-vm-note,
 .account-admin-page.admin-shell .models-vm-last {
+  margin: 8px 0 0;
+}
+/* 群聊: each number under its label, the two settings on one line and the weights on their own; 保存 sits at the right of the heading. */
+.account-admin-page.admin-shell .models-group .admin-secondary {
+  margin-left: auto;
+}
+.account-admin-page.admin-shell .models-group-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 24px;
+  margin: 12px 0 0;
+}
+.account-admin-page.admin-shell .models-group-weights {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 14px;
+  margin: 12px 0 0;
+}
+.account-admin-page.admin-shell .models-group-title {
+  flex-basis: 100%;
+}
+.account-admin-page.admin-shell .models-group-field {
+  margin: 0;
+}
+/* the sum reads on the line of the inputs (40 high) */
+.account-admin-page.admin-shell .models-group-sum {
+  line-height: 40px;
+}
+.account-admin-page.admin-shell .models-group-sum.is-warn {
+  color: var(--ad-warn);
+}
+.account-admin-page.admin-shell .models-group-note {
   margin: 8px 0 0;
 }
 .account-admin-page.admin-shell .models-review h4 {
