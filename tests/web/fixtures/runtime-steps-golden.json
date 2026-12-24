@@ -416,6 +416,24 @@
         "web_group_members",
         "e6075ec58a3d32bfe0c9dfe6399076b026676f9c896079d4614bc0f981511d5c"
       ],
+      [
+        "index",
+        "web_group_turn_speakers_world",
+        "web_group_turn_speakers",
+        "11bdda2ec76a72cf5ee6cac980ccceddf2af36854a5962ca24a238c377a6bcf5"
+      ],
+      [
+        "index",
+        "web_group_turns_active",
+        "web_group_turns",
+        "b5b5790a42ed6bdb4a7f9b259bfee941a9a5e1205eee752cd678b450edc9178a"
+      ],
+      [
+        "index",
+        "web_group_turns_world",
+        "web_group_turns",
+        "1b5eb963059c328df47abf92509d70c22c8649fb71f3a80f0cd2fdfa0132b37b"
+      ],
       ["index", "web_groups_world", "web_groups", "f4e98572ea54b5fd7e649449b9206afe6aca9dbe96293e8e637c3520dfc12326"],
       [
         "index",
@@ -1634,6 +1652,24 @@
         "web_group_settings_schema",
         "4dc50f6ce341c1af1ea3412e603ec5e26a1980a87095dba1afebbc3de8f3cda1"
       ],
+      [
+        "table",
+        "web_group_turn_speakers",
+        "web_group_turn_speakers",
+        "573f73f74e27db9f08f5b047aa0dec77ad1592292ffef17b572e89877fb6a096"
+      ],
+      [
+        "table",
+        "web_group_turns",
+        "web_group_turns",
+        "3513de2c7a9b0b5303487918f3dc22d47b9d840623d00d4213b8f349f4e9dbe7"
+      ],
+      [
+        "table",
+        "web_group_turns_schema",
+        "web_group_turns_schema",
+        "eaa48a21ab237f3039a276069d24ee5424a658f65b5382103a3fe872d7b2f8ad"
+      ],
       ["table", "web_groups", "web_groups", "c43a33d4c589533ee76158a6115cfbc7bbcfad68f2bd929cfd20521d54f9a760"],
       [
         "table",
@@ -2839,6 +2875,12 @@
       ],
       [
         "trigger",
+        "web_group_turn_speakers_fixed",
+        "web_group_turn_speakers",
+        "e91d059e7900447cf278c36af710cf2343b70a42233cd7c11dcd81956be7e7c8"
+      ],
+      [
+        "trigger",
         "web_input_snapshots_cast_together",
         "web_input_snapshots",
         "f0e63a38ae57a3c16556771dc184d6cf8548564570ae03d87a12f79a1eba49a5"
@@ -3369,6 +3411,9 @@
       ],
       "web_group_settings_schema": [
         { "version": 1, "sha256": "fb004d3a2e3c894bd053974858e4b9d5a283e755e4ba2c01eaa8d274398221f6" }
+      ],
+      "web_group_turns_schema": [
+        { "version": 1, "sha256": "432d2cdfa53a090af55d8562f37e415fa93880826765650fbb4c2d611de73682" }
       ],
       "web_groups_schema": [
         { "version": 1, "sha256": "9c37b5b52fcb0d84e6f3a3a81ea606e5ebeabbaa117745c006424a8ad0da06b0" }
@@ -3860,6 +3905,24 @@
         "web_group_members",
         "e6075ec58a3d32bfe0c9dfe6399076b026676f9c896079d4614bc0f981511d5c"
       ],
+      [
+        "index",
+        "web_group_turn_speakers_world",
+        "web_group_turn_speakers",
+        "11bdda2ec76a72cf5ee6cac980ccceddf2af36854a5962ca24a238c377a6bcf5"
+      ],
+      [
+        "index",
+        "web_group_turns_active",
+        "web_group_turns",
+        "b5b5790a42ed6bdb4a7f9b259bfee941a9a5e1205eee752cd678b450edc9178a"
+      ],
+      [
+        "index",
+        "web_group_turns_world",
+        "web_group_turns",
+        "1b5eb963059c328df47abf92509d70c22c8649fb71f3a80f0cd2fdfa0132b37b"
+      ],
       ["index", "web_groups_world", "web_groups", "f4e98572ea54b5fd7e649449b9206afe6aca9dbe96293e8e637c3520dfc12326"],
       [
         "index",
@@ -5115,6 +5178,24 @@
         "web_group_settings_schema",
         "4dc50f6ce341c1af1ea3412e603ec5e26a1980a87095dba1afebbc3de8f3cda1"
       ],
+      [
+        "table",
+        "web_group_turn_speakers",
+        "web_group_turn_speakers",
+        "573f73f74e27db9f08f5b047aa0dec77ad1592292ffef17b572e89877fb6a096"
+      ],
+      [
+        "table",
+        "web_group_turns",
+        "web_group_turns",
+        "3513de2c7a9b0b5303487918f3dc22d47b9d840623d00d4213b8f349f4e9dbe7"
+      ],
+      [
+        "table",
+        "web_group_turns_schema",
+        "web_group_turns_schema",
+        "eaa48a21ab237f3039a276069d24ee5424a658f65b5382103a3fe872d7b2f8ad"
+      ],
       ["table", "web_groups", "web_groups", "c43a33d4c589533ee76158a6115cfbc7bbcfad68f2bd929cfd20521d54f9a760"],
       [
         "table",
@@ -6332,6 +6413,12 @@
       ],
       [
         "trigger",
+        "web_group_turn_speakers_fixed",
+        "web_group_turn_speakers",
+        "e91d059e7900447cf278c36af710cf2343b70a42233cd7c11dcd81956be7e7c8"
+      ],
+      [
+        "trigger",
         "web_input_snapshots_cast_together",
         "web_input_snapshots",
         "f0e63a38ae57a3c16556771dc184d6cf8548564570ae03d87a12f79a1eba49a5"
@@ -6866,6 +6953,9 @@
       "web_group_settings_schema": [
         { "version": 1, "sha256": "fb004d3a2e3c894bd053974858e4b9d5a283e755e4ba2c01eaa8d274398221f6" }
       ],
+      "web_group_turns_schema": [
+        { "version": 1, "sha256": "432d2cdfa53a090af55d8562f37e415fa93880826765650fbb4c2d611de73682" }
+      ],
       "web_groups_schema": [
         { "version": 1, "sha256": "9c37b5b52fcb0d84e6f3a3a81ea606e5ebeabbaa117745c006424a8ad0da06b0" }
       ],
@@ -7346,6 +7436,24 @@
         "web_group_members_character",
         "web_group_members",
         "e6075ec58a3d32bfe0c9dfe6399076b026676f9c896079d4614bc0f981511d5c"
+      ],
+      [
+        "index",
+        "web_group_turn_speakers_world",
+        "web_group_turn_speakers",
+        "11bdda2ec76a72cf5ee6cac980ccceddf2af36854a5962ca24a238c377a6bcf5"
+      ],
+      [
+        "index",
+        "web_group_turns_active",
+        "web_group_turns",
+        "b5b5790a42ed6bdb4a7f9b259bfee941a9a5e1205eee752cd678b450edc9178a"
+      ],
+      [
+        "index",
+        "web_group_turns_world",
+        "web_group_turns",
+        "1b5eb963059c328df47abf92509d70c22c8649fb71f3a80f0cd2fdfa0132b37b"
       ],
       ["index", "web_groups_world", "web_groups", "f4e98572ea54b5fd7e649449b9206afe6aca9dbe96293e8e637c3520dfc12326"],
       [
@@ -8565,6 +8673,24 @@
         "web_group_settings_schema",
         "4dc50f6ce341c1af1ea3412e603ec5e26a1980a87095dba1afebbc3de8f3cda1"
       ],
+      [
+        "table",
+        "web_group_turn_speakers",
+        "web_group_turn_speakers",
+        "573f73f74e27db9f08f5b047aa0dec77ad1592292ffef17b572e89877fb6a096"
+      ],
+      [
+        "table",
+        "web_group_turns",
+        "web_group_turns",
+        "3513de2c7a9b0b5303487918f3dc22d47b9d840623d00d4213b8f349f4e9dbe7"
+      ],
+      [
+        "table",
+        "web_group_turns_schema",
+        "web_group_turns_schema",
+        "eaa48a21ab237f3039a276069d24ee5424a658f65b5382103a3fe872d7b2f8ad"
+      ],
       ["table", "web_groups", "web_groups", "c43a33d4c589533ee76158a6115cfbc7bbcfad68f2bd929cfd20521d54f9a760"],
       [
         "table",
@@ -9770,6 +9896,12 @@
       ],
       [
         "trigger",
+        "web_group_turn_speakers_fixed",
+        "web_group_turn_speakers",
+        "e91d059e7900447cf278c36af710cf2343b70a42233cd7c11dcd81956be7e7c8"
+      ],
+      [
+        "trigger",
         "web_input_snapshots_cast_together",
         "web_input_snapshots",
         "f0e63a38ae57a3c16556771dc184d6cf8548564570ae03d87a12f79a1eba49a5"
@@ -10300,6 +10432,9 @@
       ],
       "web_group_settings_schema": [
         { "version": 1, "sha256": "fb004d3a2e3c894bd053974858e4b9d5a283e755e4ba2c01eaa8d274398221f6" }
+      ],
+      "web_group_turns_schema": [
+        { "version": 1, "sha256": "432d2cdfa53a090af55d8562f37e415fa93880826765650fbb4c2d611de73682" }
       ],
       "web_groups_schema": [
         { "version": 1, "sha256": "9c37b5b52fcb0d84e6f3a3a81ea606e5ebeabbaa117745c006424a8ad0da06b0" }
@@ -10791,6 +10926,24 @@
         "web_group_members",
         "e6075ec58a3d32bfe0c9dfe6399076b026676f9c896079d4614bc0f981511d5c"
       ],
+      [
+        "index",
+        "web_group_turn_speakers_world",
+        "web_group_turn_speakers",
+        "11bdda2ec76a72cf5ee6cac980ccceddf2af36854a5962ca24a238c377a6bcf5"
+      ],
+      [
+        "index",
+        "web_group_turns_active",
+        "web_group_turns",
+        "b5b5790a42ed6bdb4a7f9b259bfee941a9a5e1205eee752cd678b450edc9178a"
+      ],
+      [
+        "index",
+        "web_group_turns_world",
+        "web_group_turns",
+        "1b5eb963059c328df47abf92509d70c22c8649fb71f3a80f0cd2fdfa0132b37b"
+      ],
       ["index", "web_groups_world", "web_groups", "f4e98572ea54b5fd7e649449b9206afe6aca9dbe96293e8e637c3520dfc12326"],
       [
         "index",
@@ -12046,6 +12199,24 @@
         "web_group_settings_schema",
         "4dc50f6ce341c1af1ea3412e603ec5e26a1980a87095dba1afebbc3de8f3cda1"
       ],
+      [
+        "table",
+        "web_group_turn_speakers",
+        "web_group_turn_speakers",
+        "573f73f74e27db9f08f5b047aa0dec77ad1592292ffef17b572e89877fb6a096"
+      ],
+      [
+        "table",
+        "web_group_turns",
+        "web_group_turns",
+        "3513de2c7a9b0b5303487918f3dc22d47b9d840623d00d4213b8f349f4e9dbe7"
+      ],
+      [
+        "table",
+        "web_group_turns_schema",
+        "web_group_turns_schema",
+        "eaa48a21ab237f3039a276069d24ee5424a658f65b5382103a3fe872d7b2f8ad"
+      ],
       ["table", "web_groups", "web_groups", "c43a33d4c589533ee76158a6115cfbc7bbcfad68f2bd929cfd20521d54f9a760"],
       [
         "table",
@@ -13263,6 +13434,12 @@
       ],
       [
         "trigger",
+        "web_group_turn_speakers_fixed",
+        "web_group_turn_speakers",
+        "e91d059e7900447cf278c36af710cf2343b70a42233cd7c11dcd81956be7e7c8"
+      ],
+      [
+        "trigger",
         "web_input_snapshots_cast_together",
         "web_input_snapshots",
         "f0e63a38ae57a3c16556771dc184d6cf8548564570ae03d87a12f79a1eba49a5"
@@ -13796,6 +13973,9 @@
       ],
       "web_group_settings_schema": [
         { "version": 1, "sha256": "fb004d3a2e3c894bd053974858e4b9d5a283e755e4ba2c01eaa8d274398221f6" }
+      ],
+      "web_group_turns_schema": [
+        { "version": 1, "sha256": "432d2cdfa53a090af55d8562f37e415fa93880826765650fbb4c2d611de73682" }
       ],
       "web_groups_schema": [
         { "version": 1, "sha256": "9c37b5b52fcb0d84e6f3a3a81ea606e5ebeabbaa117745c006424a8ad0da06b0" }

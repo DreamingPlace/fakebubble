@@ -4,6 +4,7 @@ import { ensure } from '../../../packages/domain/errors.ts';
 import type { WebRuntimeStore as WebStore } from '../platform/web-store-contract.ts';
 import { castFreeze } from '../cast/cast-store.ts';
 import { answersInSql } from '../groups/web-group-conversation.ts';
+import { followedTurn } from '../groups/web-group-turns-schema.ts';
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 interface Source {
@@ -37,6 +38,13 @@ export type SnapshotScope = Pick<
   'operation_id' | 'principal_id' | 'world_id' | 'conversation_id' | 'character_id' | 'input_message_id'
 >;
 
+/**
+ * Whose the input message `m` of an operation may be: the player's own, or, for a later speaker of a group turn, the line of the
+ * speaker before it.
+ */
+const inputAuthorSql = (store: WebStore, operationId: string) =>
+  followedTurn(store, operationId) ? "m.author_kind='character'" : "m.author_kind='player' AND m.author_id=p.player_id";
+
 /** Caller holds the first text-claim transaction. This is not a v7 generation request. */
 export function freezeInputSnapshot(store: WebStore, operationId: string, now: number) {
   ensure(
@@ -54,7 +62,7 @@ export function freezeInputSnapshot(store: WebStore, operationId: string, now: n
       JOIN participants cp ON cp.world_id=o.world_id AND cp.conversation_id=o.conversation_id
         AND cp.character_id=o.character_id
       JOIN messages m ON m.id=o.input_message_id AND m.world_id=o.world_id
-        AND m.conversation_id=o.conversation_id AND m.author_kind='player' AND m.author_id=p.player_id
+        AND m.conversation_id=o.conversation_id AND ${inputAuthorSql(store, operationId)}
       JOIN world_characters wc ON wc.world_id=o.world_id AND wc.character_id=o.character_id
       JOIN character_templates t ON t.id=o.character_id
     WHERE o.id=? AND o.status='queued' AND o.quota_state='reserved'`,
@@ -145,8 +153,7 @@ export function requireCurrentInputSnapshot(store: WebStore, scope: SnapshotScop
       JOIN character_templates t ON t.id=?
       JOIN conversations c ON c.world_id=? AND c.id=? AND ${answersInSql('t.id')}
       JOIN world_characters wc ON wc.world_id=? AND wc.character_id=?
-      WHERE m.id=? AND m.world_id=? AND m.conversation_id=? AND m.author_kind='player'
-        AND m.author_id=p.player_id`,
+      WHERE m.id=? AND m.world_id=? AND m.conversation_id=? AND ${inputAuthorSql(store, scope.operation_id)}`,
     scope.principal_id,
     scope.world_id,
     scope.world_id,

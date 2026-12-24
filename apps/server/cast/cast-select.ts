@@ -36,13 +36,14 @@ export const castSelectFingerprint = () => [
   CAST_LIMITS.viewMax,
 ];
 
-const fold = (text: string) => text.normalize('NFKC').toLowerCase();
+/** How names and trigger words are compared with what the player typed. */
+export const castFold = (text: string) => text.normalize('NFKC').toLowerCase();
 const size = (value: unknown) => JSON.stringify(value).length;
 /** Trigger text is free prose (「下雨或有人没带伞时」): it is cut at punctuation and at these common joining characters into words. */
 const SPLIT =
   /[\s，。、；：:;,.!?！？/|·（）()「」『』"'“”‘’…~～-]+|[或和与及时的了在是有没不就都也被把让对给向从到当]/u;
-const words = (text: string) =>
-  [...new Set(text.split(SPLIT).map((part) => fold(part)))].filter(
+export const castTriggerWords = (text: string) =>
+  [...new Set(text.split(SPLIT).map((part) => castFold(part)))].filter(
     (part) => [...part].length >= CAST_TRIGGER_MIN && [...part].length <= 14,
   );
 
@@ -122,12 +123,12 @@ export function pickCastItems(
   messages: readonly string[],
   budget: number = CAST_SELECT_BUDGET,
 ): CastPicked {
-  const text = messages.slice(0, CAST_SELECT_TURNS).map(fold).join('\n');
+  const text = messages.slice(0, CAST_SELECT_TURNS).map(castFold).join('\n');
   const self = full.self.name;
   // Everyone the messages mention, as the display name the view uses for them.
   const mentioned = new Set<string>();
   for (const card of full.others) {
-    const handles = [card.name, ...card.names, ...card.aliases].map(fold).filter((h) => [...h].length >= 2);
+    const handles = [card.name, ...card.names, ...card.aliases].map(castFold).filter((h) => [...h].length >= 2);
     if (handles.some((handle) => text.includes(handle))) mentioned.add(card.name);
   }
   mentioned.delete(self);
@@ -144,13 +145,15 @@ export function pickCastItems(
       at: order,
       cost: size(story),
       summaryCost: size({ ...story, details: undefined }),
-      score: CAST_SCORE_MENTION * hit(story.participants) + (trigger(words(story.title)) ? CAST_SCORE_TRIGGER : 0),
+      score:
+        CAST_SCORE_MENTION * hit(story.participants) +
+        (trigger(castTriggerWords(story.title)) ? CAST_SCORE_TRIGGER : 0),
       lived: story.level === '亲历',
       start: story.period.start,
     }),
   );
   full.groups.forEach((group, g) => {
-    const groupHit = hit(group.members) + (trigger(words(group.name)) ? 1 : 0);
+    const groupHit = hit(group.members) + (trigger(castTriggerWords(group.name)) ? 1 : 0);
     group.stories.forEach((story, at) =>
       items.push({
         kind: 'groupStory',
@@ -159,7 +162,7 @@ export function pickCastItems(
         at,
         cost: size(story),
         summaryCost: size({ ...story, details: undefined }),
-        score: CAST_SCORE_MENTION * groupHit + (trigger(words(story.title)) ? CAST_SCORE_TRIGGER : 0),
+        score: CAST_SCORE_MENTION * groupHit + (trigger(castTriggerWords(story.title)) ? CAST_SCORE_TRIGGER : 0),
         lived: true,
         start: story.period.start,
       }),
@@ -175,7 +178,7 @@ export function pickCastItems(
       summaryCost: size(meme),
       score:
         CAST_SCORE_MENTION * hit(meme.parties) +
-        (trigger([...words(meme.trigger), ...words(meme.key)]) ? CAST_SCORE_TRIGGER : 0),
+        (trigger([...castTriggerWords(meme.trigger), ...castTriggerWords(meme.key)]) ? CAST_SCORE_TRIGGER : 0),
       lived: true,
       start: '',
     }),
@@ -215,7 +218,7 @@ export function pickCastItems(
   // 3. a group header alone, when it is relevant by itself (another member mentioned / its name in the messages) and room is left.
   full.groups.forEach((group, g) => {
     if (headerPaid.has(g)) return;
-    const relevant = hit(group.members) > 0 || trigger(words(group.name));
+    const relevant = hit(group.members) > 0 || trigger(castTriggerWords(group.name));
     if (relevant && headerCost(g) <= room) {
       room -= headerCost(g);
       headerPaid.add(g);

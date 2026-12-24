@@ -1,0 +1,434 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test, { type TestContext } from 'node:test';
+import type { WebProviderGroupHistory } from '../../../../packages/contracts/web-provider.ts';
+import { WebStageQueue } from '../../../../apps/server/admission/web-stage-queue.ts';
+import { WebProviderExecutor } from '../../../../apps/server/generation/web-provider-executor.ts';
+import { writerTeammates } from '../../../../apps/server/generation/writer-roster.ts';
+import { writeGroupSettings } from '../../../../apps/server/groups/web-group-settings.ts';
+import { TURN_MAX_BUBBLES, TURN_QUIET_MS } from '../../../../apps/server/turns/web-turn-schema.ts';
+import { WEB_LIMITS } from '../../../../config/web-v1.ts';
+import { clearCharacterFromGroups } from '../../../../apps/server/characters/web-conversation-deletion.ts';
+import { CAST, groupChatFixture, groupReplies } from '../../fixtures/group-chat.ts';
+
+/** The chain of a group turn, on the real pipeline with fake providers: who speaks, when, what each reads, and what ends it. */
+const [WEI, JOJO, JIMI] = CAST;
+const ipHash = 'a'.repeat(64);
+
+function setup(t: TestContext, options: Parameters<typeof groupReplies>[1] = {}, speakers = 3) {
+  const f = groupChatFixture(t);
+  const { store, clock, application } = f;
+  const player = f.player('a@example.com');
+  const weights = Array.from({ length: speakers }, (_, index) => (index === speakers - 1 ? 100 : 0));
+  const settings = (maxSpeakers: number, speakerWeights: number[]) =>
+    writeGroupSettings(store, clock.now(), 'owner', { priceMultiplier: 2, maxSpeakers, speakerWeights });
+  settings(speakers, weights);
+  const groupId = application.groups.create(player, {
+    requestId: 'group',
+    name: '周末小队',
+    characterIds: [WEI, JOJO, JIMI],
+  }).group.groupId;
+  const pipeline = groupReplies(f, options);
+  const say = (text: string, mentions: string[] = []) =>
+    application.turns.addGroupBubble(player, { requestId: randomUUID(), groupId, text, mentions, ipHash });
+  /** The quiet period passes and the waiting bubbles close. */
+  const close = () => {
+    f.advance(TURN_QUIET_MS);
+    application.turns.pass();
+  };
+  /** One reply through the pipeline, then the pass that moves the turn on. */
+  const answer = async (running = application) => {
+    const operationId = await pipeline.reply();
+    running.turns.pass();
+    return operationId;
+  };
+  const operations = () =>
+    store.all<{ id: string; character_id: string; status: string; input_message_id: string }>(
+      'SELECT id,character_id,status,input_message_id FROM web_operations ORDER BY admission_seq',
+    );
+  const turns = () =>
+    store
+      .all<{ state: string; end_code: string | null; superseded: number }>(
+        'SELECT state,end_code,superseded FROM web_group_turns ORDER BY created_at',
+      )
+      .map((row) => [row.state, row.end_code, row.superseded]);
+  const planned = () =>
+    store.all<{ character_id: string; operation_id: string | null }>(
+      `SELECT s.character_id,s.operation_id FROM web_group_turn_speakers s JOIN web_group_turns t ON t.id=s.turn_id
+      ORDER BY t.created_at,s.position`,
+    );
+  const messages = () =>
+    store.all<{ id: string; author_kind: string; author_id: string; body: string }>(
+      'SELECT id,author_kind,author_id,body FROM messages WHERE conversation_id=? ORDER BY seq',
+      groupId,
+    );
+  const view = () => application.turns.viewGroup(player, groupId);
+  const history = () => application.history(player as never, groupId, null) as WebProviderGroupHistory;
+  return {
+    ...f,
+    player,
+    groupId,
+    pipeline,
+    settings,
+    say,
+    close,
+    answer,
+    operations,
+    turns,
+    planned,
+    messages,
+    view,
+    history,
+  };
+}
+
+test('speaker 2 is admitted only after speaker 1 has published, answers its last bubble and reads every reply before it', async (t) => {
+  const f = setup(t);
+  f.say('大家好');
+  f.say('在吗', [JOJO]);
+  f.close();
+  assert.deepEqual(
+    f.operations().map((op) => op.character_id),
+    [JOJO],
+    'only the first speaker is admitted; the mentioned one goes first',
+  );
+  f.application.turns.pass();
+  assert.equal(f.operations().length, 1, 'nothing more while it is not published');
+  const order = f.planned().map((speaker) => speaker.character_id);
+  assert.deepEqual([...order].sort(), [...CAST].sort());
+
+  await f.answer();
+  assert.equal(f.operations().length, 2);
+  // Between two speakers the page sees the turn going on, with the member who is next.
+  assert.deepEqual([f.view().state, f.view().characterId], ['replying', order[1]]);
+  await f.answer();
+  await f.answer();
+  assert.equal(await f.answer(), null, 'three speakers and no more');
+
+  const said = f.messages();
+  assert.deepEqual(
+    said.map((m) => [m.author_kind, m.author_kind === 'player' ? m.body : m.author_id]),
+    [['player', '大家好'], ['player', '在吗'], ...order.map((id) => ['character', id])],
+  );
+  // Each operation answers the published bubble before it (the first: the player's last one).
+  assert.deepEqual(
+    f.operations().map((op) => [op.character_id, op.status, op.input_message_id]),
+    order.map((id, index) => [id, 'published', said[1 + index]!.id]),
+  );
+  assert.deepEqual(
+    f.pipeline.written.map((request) => request.messages.map((m) => m.text)),
+    order.map((_, index) => ['大家好', '在吗', ...order.slice(0, index).map((id) => `${id}接话`)]),
+    "every speaker reads the player's bubbles and every earlier reply, each once",
+  );
+  assert.deepEqual(f.turns(), [['ended', 'done', 0]]);
+  assert.equal(f.view().state, 'idle');
+});
+
+test('a turn is paid once: later speakers charge no points, and every provider call still reserves and settles budget', async (t) => {
+  const paid = async (speakers: number) => {
+    const f = setup(t, {}, speakers);
+    f.say('在吗');
+    f.close();
+    for (let i = 0; i < speakers; i++) assert.ok(await f.answer());
+    return {
+      balance: f.store.get<{ balance: number }>('SELECT balance FROM web_points_balance')?.balance,
+      events: f.store
+        .all<{ source: string; reason: string | null; delta: number }>(
+          "SELECT source,reason,delta FROM web_points_events WHERE source IN ('spend','refund') ORDER BY id",
+        )
+        .map((row) => [row.source, row.reason, row.delta]),
+      reservations: f.pipeline.budget.entries.size,
+      unsettled: [...f.pipeline.budget.entries.values()].filter((entry) => !entry.settled).length,
+    };
+  };
+  const one = await paid(1),
+    three = await paid(3);
+  assert.deepEqual([three.balance, three.events], [one.balance, one.events]);
+  assert.equal(one.events.length > 0, true, 'the turn costs something');
+  // Writer, guard and speech: three reservations per speaker, all settled.
+  assert.deepEqual([one.reservations, three.reservations, one.unsettled, three.unsettled], [3, 9, 0, 0]);
+});
+
+test('a group turn counts once toward the daily cap, however many characters speak', async (t) => {
+  const f = setup(t);
+  // An unlimited entitlement pays nothing, so the daily cap is what guards it: two replies a day here.
+  Object.assign(f.store, { dailyReplyLimit: 2 });
+  f.store.run(
+    "INSERT INTO web_entitlements(id,principal_id,source,kind,starts_at,created_at) VALUES ('e',?,'admin','unlimited',?,?)",
+    f.player.principalId,
+    f.clock.now(),
+    f.clock.now(),
+  );
+  const turn = async () => {
+    f.say('在吗');
+    f.close();
+    for (let i = 0; i < 3; i++) await f.answer();
+    return f.view();
+  };
+  assert.equal((await turn()).state, 'idle');
+  assert.equal((await turn()).state, 'idle', 'the three replies of the first turn counted once');
+  assert.throws(() => f.say('还在吗'), { code: 'WEB_DAILY_LIMIT_REACHED' });
+  assert.equal(f.operations().length, 6);
+});
+
+test('a member the player names or quotes answers first, and whoever just spoke waits', async (t) => {
+  const f = setup(t, {}, 1);
+  const name = writerTeammates(f.store, '').find((mate) => mate.characterId === JIMI)!.card.name;
+  const picked = () => f.planned().at(-1)!.character_id;
+  f.say(`${name}在吗`);
+  f.close();
+  assert.equal(picked(), JIMI);
+  await f.answer();
+  f.application.turns.addGroupBubble(f.player, {
+    requestId: 'quote',
+    groupId: f.groupId,
+    text: '这句',
+    quoteMessageId: f.messages().at(-1)!.id,
+    ipHash,
+  });
+  f.close();
+  assert.equal(picked(), JIMI, 'quoted: she answers although she just spoke');
+  await f.answer();
+  f.say('嗯');
+  f.close();
+  assert.notEqual(picked(), JIMI, 'nothing points at her: someone else');
+});
+
+test('a restart in the middle of a turn neither repeats a speaker nor loses one, and never picks again', async (t) => {
+  const f = setup(t);
+  f.say('在吗');
+  f.close();
+  const order = f.planned().map((speaker) => speaker.character_id);
+  await f.pipeline.reply();
+  // The first reply is published and nothing has moved the turn yet. The owner's numbers change too.
+  f.settings(1, [100]);
+  const second = f.restart();
+  assert.equal(second.turns.pass(), 0);
+  second.turns.pass();
+  assert.equal(f.operations().length, 2, 'the second speaker, once');
+  // Restarted again while that one only waits in the queue.
+  const third = f.restart();
+  third.turns.pass();
+  assert.equal(f.operations().length, 2);
+  await f.answer(third);
+  await f.answer(third);
+  assert.equal(await f.answer(third), null);
+  assert.deepEqual(
+    f.operations().map((op) => [op.character_id, op.status]),
+    order.map((id) => [id, 'published']),
+  );
+  assert.deepEqual(f.turns(), [['ended', 'done', 0]]);
+});
+
+test('the safety stop: a first reply the guard rewrote for a safety reason ends the turn; nothing else does', async (t) => {
+  const fix = (reason: string) => [{ index: 0, reason, text: '先照顾好自己' }];
+  for (const reason of ['distress', 'hidden_setting', 'other_conversation', 'denied_ai']) {
+    const f = setup(t, { fixes: () => fix(reason) });
+    f.say('在吗');
+    f.close();
+    await f.answer();
+    assert.equal(await f.answer(), null, reason);
+    assert.deepEqual([f.operations().length, f.turns()], [1, [['ended', 'safety', 0]]], reason);
+  }
+  // Another reason is not about safety; and only the first speaker's reply counts.
+  let first: string | undefined;
+  const f = setup(t, {
+    fixes: (characterId) => fix((first ??= characterId) === characterId ? 'confused_own_name' : 'distress'),
+  });
+  f.say('在吗');
+  f.close();
+  for (let i = 0; i < 3; i++) assert.ok(await f.answer());
+  assert.deepEqual(f.turns(), [['ended', 'done', 0]]);
+});
+
+test('the player speaks again: speakers not started are skipped, the reply being written arrives without autoplay', async (t) => {
+  const f = setup(t);
+  f.say('在吗');
+  f.close();
+  await f.answer();
+  // The second speaker is admitted; now the player says more.
+  const [, second, third] = f.planned().map((speaker) => speaker.character_id);
+  f.say('算了，问别的');
+  assert.equal(f.view().characterId, second);
+  f.close();
+  assert.equal(f.operations().length, 2, 'the new bubble waits for the reply being written');
+  await f.answer();
+  assert.deepEqual(f.turns()[0], ['ended', 'superseded', 1]);
+  assert.deepEqual(
+    [f.planned()[2]!.character_id, f.planned()[2]!.operation_id],
+    [third, null],
+    'the third speaker is skipped',
+  );
+  // The reply posted, quietly; the one before it was not quiet.
+  const replies = f.history().messages.filter((message) => message.author === 'character');
+  assert.deepEqual(
+    replies.map((message) => [message.characterId, message.autoplay]),
+    [
+      [f.planned()[0]!.character_id, undefined],
+      [second, false],
+    ],
+  );
+  // The same pass closed the player's new bubble into a turn of its own.
+  assert.equal(f.turns().length, 2);
+});
+
+test('the player speaks between two speakers: nobody else from the old turn is admitted', async (t) => {
+  const f = setup(t);
+  f.say('在吗');
+  f.close();
+  await f.pipeline.reply();
+  f.say('等一下');
+  f.application.turns.pass();
+  assert.deepEqual([f.operations().length, f.turns()], [1, [['ended', 'superseded', 1]]]);
+  assert.equal(f.history().messages.filter((message) => message.autoplay === false).length, 0);
+});
+
+test('a speaker who fails ends the turn there; a lost call is not made again', async (t) => {
+  for (const failing of [0, 1]) {
+    let calls = 0;
+    const f = setup(t, { lost: () => calls++ === failing });
+    f.say('在吗');
+    f.close();
+    for (let i = 0; i < failing; i++) await f.answer();
+    await assert.rejects(f.pipeline.reply(), { code: 'TEXT_NETWORK_ERROR' });
+    // The lease of the lost call runs out and the executor ends the reply, as the alarm would.
+    f.advance(WEB_LIMITS.coordinatorLeaseMs + WEB_LIMITS.textLeaseMs + 1);
+    for (let pass = 0; pass < 2; pass++) {
+      const executor = new WebProviderExecutor(f.store, f.clock, f.pipeline.runner, {
+        hold: () => {},
+        settled: async () => {},
+      });
+      executor.managedPass('test');
+      await executor.close();
+      f.advance(WEB_LIMITS.coordinatorLeaseMs + 1);
+    }
+    f.application.turns.pass();
+    assert.deepEqual(
+      f.operations().map((op) => op.status),
+      [...Array<string>(failing).fill('published'), 'failed'],
+    );
+    assert.deepEqual(f.turns(), [['ended', 'failed', 0]]);
+    assert.equal(calls, failing + 1, 'no call is made twice');
+    assert.equal(await f.pipeline.reply(), null);
+  }
+});
+
+test('a private message waits for the whole group turn, and is answered after it', async (t) => {
+  const f = setup(t);
+  const { turns } = f.application;
+  f.say('先问群里');
+  f.close();
+  const privately = () => turns.view(f.player, WEI).state;
+  turns.addBubble(f.player, { requestId: 'private', characterId: WEI, text: '私下问', ipHash });
+  f.close();
+  assert.equal(privately(), 'collecting', 'the first speaker is replying');
+  await f.pipeline.reply();
+  // Published and not moved on yet: still nothing for the private chat.
+  f.advance(TURN_QUIET_MS);
+  turns.pass();
+  assert.equal(privately(), 'collecting');
+  await f.answer();
+  f.advance(TURN_QUIET_MS);
+  turns.pass();
+  assert.equal(privately(), 'collecting', 'the last speaker is replying');
+  await f.answer();
+  f.advance(TURN_QUIET_MS);
+  turns.pass();
+  assert.equal(privately(), 'replying');
+  assert.equal(f.operations().length, 4);
+  // The order the replies were claimed in: the three of the group, then the private one.
+  assert.equal(f.operations()[3]!.character_id, WEI);
+});
+
+test('a direct send or a chat reset is refused while a group turn runs, and taken once its last reply is out', async (t) => {
+  const f = setup(t, {}, 2);
+  const send = (requestId: string) => () =>
+    f.application.admission.admit({
+      principalId: f.player.principalId,
+      requestId,
+      characterId: WEI,
+      text: '直接发',
+      ipHash,
+    });
+  f.say('在吗');
+  f.close();
+  assert.throws(send('running'), { code: 'WEB_USER_QUEUE_FULL' });
+  await f.pipeline.reply();
+  assert.throws(send('between'), { code: 'WEB_USER_QUEUE_FULL' }, 'a speaker is still to come');
+  f.application.turns.pass();
+  await f.pipeline.reply();
+  // Nothing has ended the turn yet, and nothing is left of it.
+  assert.doesNotThrow(send('after'));
+});
+
+test('a turn waiting to move on is due at once, and not while its reply is being written', async (t) => {
+  const f = setup(t);
+  const { turns } = f.application;
+  f.say('在吗');
+  f.close();
+  assert.equal(turns.nextDue(), null, 'the executor wakes the alarm when the stage ends');
+  const queue = new WebStageQueue(f.store, f.clock, randomUUID);
+  await f.pipeline.reply();
+  assert.equal(turns.nextDue(), f.clock.now());
+  turns.pass();
+  const lease = queue.acquireCoordinator('again');
+  assert.ok(queue.claimText(lease, 'text-worker'), 'the next speaker is claimable');
+});
+
+test('members removed while a turn runs: a removed speaker is passed over, too few members end the turn', async (t) => {
+  const f = setup(t);
+  f.say('在吗');
+  f.close();
+  const [, second, third] = f.planned().map((speaker) => speaker.character_id);
+  f.application.groups.removeMember(f.player, f.groupId, second!);
+  await f.answer();
+  assert.equal(f.operations()[1]!.character_id, third);
+
+  const g = setup(t);
+  g.say('在吗');
+  g.close();
+  // A group keeps two members, so too few is when the others are offline.
+  for (const speaker of g.planned().slice(1))
+    g.store.run('DELETE FROM web_character_catalog WHERE character_id=?', speaker.character_id);
+  await g.answer();
+  assert.deepEqual([g.operations().length, g.turns()], [1, [['ended', 'members', 0]]]);
+});
+
+test('a deleted first speaker leaves the replies made to it, and the group can still be answered', async (t) => {
+  const f = setup(t);
+  f.say('在吗');
+  f.close();
+  for (let i = 0; i < 3; i++) await f.answer();
+  const [first, ...others] = f.planned().map((speaker) => speaker.character_id);
+  assert.equal(await clearCharacterFromGroups(f.store, f.clock, first!, 10), true);
+  assert.deepEqual(
+    f.messages().map((m) => (m.author_kind === 'player' ? m.body : m.author_id)),
+    ['在吗', ...others],
+  );
+  assert.deepEqual(
+    f.planned().map((speaker) => speaker.character_id),
+    others,
+  );
+  assert.equal(f.store.get('PRAGMA foreign_key_check'), undefined);
+  f.say('还在吗');
+  f.close();
+  assert.ok(await f.answer());
+  // The first speaker of the new turn (the next one is already waiting behind it).
+  assert.equal(f.operations()[3]!.status, 'published');
+  assert.deepEqual(
+    f.pipeline.written.at(-1)!.messages.map((m) => m.text),
+    [...others.map((id) => `${id}接话`), '还在吗'],
+  );
+});
+
+test('a batch of five closes into one turn, and the next turn waits for the whole chain', async (t) => {
+  const f = setup(t);
+  for (let i = 0; i < TURN_MAX_BUBBLES; i++) f.say(String(i));
+  assert.equal(f.operations().length, 1);
+  await f.answer();
+  await f.answer();
+  await f.answer();
+  assert.deepEqual(f.turns(), [['ended', 'done', 0]]);
+  // A later speaker's request keeps to the same bubbles, and the last speaker sees all five.
+  assert.equal(f.pipeline.written.at(-1)!.messages.filter((m) => m.authorKind === 'player').length, TURN_MAX_BUBBLES);
+});
