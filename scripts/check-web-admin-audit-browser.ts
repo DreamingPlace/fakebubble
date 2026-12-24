@@ -41,6 +41,7 @@ const f = await startConsoleFixture({
   provider: { draftMs: 300, reviewMs: 300 },
   speech: true,
   chatReview: true,
+  groupChat: 'testers',
 });
 let failure: unknown = null;
 try {

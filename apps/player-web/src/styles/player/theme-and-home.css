@@ -1,5 +1,5 @@
 /* ======================================================================================================================
-   Part 25b: player UI round 2 (design/burbur-v2 Main, Chat, MyInfo, Shared, Motion). Player selectors only; every rule here sits
+   Player UI theme and home (design/burbur-v2 Main, Chat, MyInfo, Shared, Motion). Player selectors only; every rule here sits
    after the skin (home-skin.css) and repaints it: theme tokens and night mode, the phone's stack of cards, the welcome pill, the chat's header,
    avatars, background and guest line, 我的信息 in soft colours, the slide-up of the account sheets, the shared card page.
    Night mode hangs on one attribute, html[data-theme="dark"], set by the page from the system setting or the player's pick.

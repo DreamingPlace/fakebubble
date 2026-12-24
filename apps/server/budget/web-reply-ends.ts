@@ -177,6 +177,7 @@ function queuedWhy(store: Db, operationId: string, now: number): { code: string;
 export type ReplyEndCause =
   | { reason: 'cancel' }
   | { reason: 'reset' }
+  | { reason: 'skipped' }
   | { reason: 'expired'; byQueueWait: boolean }
   | { reason: 'unconfirmed' }
   | { reason: 'recovered_unsent' }
@@ -203,6 +204,14 @@ function classify(store: Db, operationId: string, from: string, now: number, cau
     case 'reset':
       // The player started the chat over: not a failure, and not the player cancelling one reply.
       return { ...base, outcome: 'cancelled' as ReplyOutcome, code: WEB_RESET_END_CODE, stage: stageOfStatus(from) };
+    case 'skipped':
+      // A group speaker whose turn the player talked over before it was written.
+      return {
+        ...base,
+        outcome: 'cancelled' as ReplyOutcome,
+        code: 'GROUP_SPEAKER_SKIPPED',
+        stage: stageOfStatus(from),
+      };
     case 'finalized':
       return { ...base, code: 'ADMISSION_FINALIZED', stage: 'admission' as ReplyStage };
     case 'refused':

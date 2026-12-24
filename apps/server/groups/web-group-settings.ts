@@ -1,16 +1,12 @@
-import { GROUP_MEMBERS_MAX } from '../../../packages/contracts/web-groups.ts';
+import { type GroupSettings, groupSettingsProblem } from '../../../packages/contracts/web-groups.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { applyStep, defineStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * The owner's numbers for group chat: what a turn costs and how many characters answer it. ONE row; no row means the defaults. It
- * holds the numbers, who set them and when: no player data, no content. A digest-checked runtime step (no numbered migration).
- *
- *   priceMultiplier   a group turn costs the private price of the same turn times this. 0.1 to 10 in steps of 0.1, stored in tenths
- *   maxSpeakers       the most characters that answer one turn. A turn never has more speakers than the group has members who can
- *                     chat; that cap depends on the group, so it belongs to whoever picks the speakers
- *   speakerWeights    how likely 1, 2, ... maxSpeakers characters answer, in whole percent: one per count, 100 together
+ * The owner's numbers for group chat (GroupSettings): what a turn costs and how many characters answer it. ONE row; no row means
+ * the defaults. It holds the numbers (the multiplier in tenths), who set them and when: no player data, no content. A
+ * digest-checked runtime step (no numbered migration).
  *
  * MARKER `web_group_settings_schema`, STOP code WEB_GROUP_SETTINGS_SCHEMA_MISMATCH: one of the step's own names exists without the
  * marker, the marker holds another digest, or the stored table is not the statement below. Exactly the step's own names.
@@ -30,34 +26,17 @@ export const GROUP_SETTINGS_SCHEMA = defineStep({
   ],
 });
 
-export interface GroupSettings {
-  priceMultiplier: number;
-  maxSpeakers: number;
-  speakerWeights: number[];
-}
 const DEFAULTS: GroupSettings = { priceMultiplier: 2, maxSpeakers: 3, speakerWeights: [45, 40, 15] };
 
 export function installWebGroupSettings(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>) {
   applyStep(store, GROUP_SETTINGS_SCHEMA, { storedStatements: true });
 }
 
-const whole = (value: unknown, min: number, max: number): value is number =>
-  Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max;
-
 /** The one validation: anything out of range, or weights that do not match the maximum, is GROUP_SETTINGS_INVALID. */
 export function parseGroupSettings(input: Record<keyof GroupSettings, unknown>): GroupSettings {
-  const { priceMultiplier, maxSpeakers, speakerWeights } = input;
-  const tenths = typeof priceMultiplier === 'number' ? Math.round(priceMultiplier * 10) : NaN;
-  ensure(whole(tenths, 1, 100) && tenths / 10 === priceMultiplier, 'GROUP_SETTINGS_INVALID');
-  ensure(whole(maxSpeakers, 1, GROUP_MEMBERS_MAX), 'GROUP_SETTINGS_INVALID');
-  ensure(
-    Array.isArray(speakerWeights) &&
-      speakerWeights.length === maxSpeakers &&
-      speakerWeights.every((weight): weight is number => whole(weight, 0, 100)) &&
-      speakerWeights.reduce((sum, weight) => sum + weight, 0) === 100,
-    'GROUP_SETTINGS_INVALID',
-  );
-  return { priceMultiplier: tenths / 10, maxSpeakers, speakerWeights: [...speakerWeights] };
+  ensure(groupSettingsProblem(input) === null, 'GROUP_SETTINGS_INVALID');
+  const { priceMultiplier, maxSpeakers, speakerWeights } = input as GroupSettings;
+  return { priceMultiplier: Math.round(priceMultiplier * 10) / 10, maxSpeakers, speakerWeights: [...speakerWeights] };
 }
 
 export function readGroupSettings(store: Pick<BusinessStore, 'get'>): GroupSettings {

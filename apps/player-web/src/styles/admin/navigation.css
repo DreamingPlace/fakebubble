@@ -1,5 +1,5 @@
 /* ======================================================================================================================
-   Part 24b-1: the administrator console, second design (design/burbur-v2: AdminNav, Dashboard, Invites, Stats, Usage, System).
+   Administrator console: second design (design/burbur-v2: AdminNav, Dashboard, Invites, Stats, Usage, System).
    Motion durations are multiplied by --ad-motion, which prefers-reduced-motion sets to 0 (one rule at :root, so no console
    selector needs its own media query). Colours and sizes of data travel as custom properties (the CSP has no inline styles).
    ====================================================================================================================== */

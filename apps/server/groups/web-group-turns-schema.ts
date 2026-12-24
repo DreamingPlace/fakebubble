@@ -85,11 +85,17 @@ export const quietOperations = (store: Pick<BusinessStore, 'get' | 'all'>, world
       : [],
   );
 
-/** SQL to leave later speakers out of a count of `web_operations`: a group turn is one reply however many characters speak. */
-export const notAFollowerSql = (store: Pick<BusinessStore, 'get'>) =>
-  webGroupTurnsInstalled(store)
-    ? ` AND NOT EXISTS (SELECT 1 FROM ${SPEAKERS} s WHERE s.operation_id=web_operations.id AND s.position>0)`
-    : '';
+/** Whether the turn may still get a reply. */
+export const groupTurnActive = (store: Pick<BusinessStore, 'get'>, turnId: string) =>
+  webGroupTurnsInstalled(store) && !!store.get(`SELECT 1 FROM ${TURNS} WHERE id=? AND state='active'`, turnId);
+
+/** Whether this reply is a speaker of a group turn the player has since talked over. */
+export const talkedOver = (store: Pick<BusinessStore, 'get'>, operationId: string) =>
+  webGroupTurnsInstalled(store) &&
+  !!store.get(
+    `SELECT 1 FROM ${SPEAKERS} s JOIN ${TURNS} t ON t.id=s.turn_id WHERE s.operation_id=? AND t.superseded=1`,
+    operationId,
+  );
 
 /** Retention: each helper runs INSIDE the caller's transaction. The speakers reference their turn, so they go first. */
 function purge(store: Pick<BusinessStore, 'get' | 'run'>, where: string, ...args: string[]) {
@@ -104,6 +110,15 @@ export const purgeGroupTurnsConversation = (
   worldId: string,
   conversationId: string,
 ) => purge(store, 'world_id=? AND conversation_id=?', worldId, conversationId);
+/** Ends the turns still running in a conversation whose content is about to be removed. Runs inside the caller's transaction. */
+export function endGroupTurns(store: Pick<BusinessStore, 'get' | 'run'>, worldId: string, conversationId: string) {
+  if (!webGroupTurnsInstalled(store)) return;
+  store.run(
+    `UPDATE ${TURNS} SET state='ended',end_code='removed' WHERE world_id=? AND conversation_id=? AND state='active'`,
+    worldId,
+    conversationId,
+  );
+}
 /**
  * A character is deleted: its places in the group's lists go, and a turn still running there ends (it was between two speakers: a
  * conversation with a reply in flight is not touched).
@@ -115,11 +130,7 @@ export function purgeGroupTurnsSpeaker(
   characterId: string,
 ) {
   if (!webGroupTurnsInstalled(store)) return;
-  store.run(
-    `UPDATE ${TURNS} SET state='ended',end_code='removed' WHERE world_id=? AND conversation_id=? AND state='active'`,
-    worldId,
-    conversationId,
-  );
+  endGroupTurns(store, worldId, conversationId);
   store.run(
     `DELETE FROM ${SPEAKERS} WHERE world_id=? AND conversation_id=? AND character_id=?`,
     worldId,

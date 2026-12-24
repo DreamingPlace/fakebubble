@@ -6,6 +6,7 @@ import { installWebCharacterCatalog } from '../../../apps/server/characters/web-
 import { installWebCharacterDeletion } from '../../../apps/server/characters/web-character-deletion-schema.ts';
 import { WebCharacterDeletion } from '../../../apps/server/characters/web-character-deletion.ts';
 import { installWebGroupEvents, installWebGroups } from '../../../apps/server/groups/web-groups-schema.ts';
+import { installWebGroupReplies } from '../../../apps/server/groups/web-group-replies-schema.ts';
 import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 import { routes } from './worker-fixture.ts';
 
@@ -21,6 +22,7 @@ export class WebCharacterDeletionFixture extends WebRetentionFixture {
     installWebCharacterDeletion(this.store);
     installWebGroups(this.store);
     installWebGroupEvents(this.store);
+    installWebGroupReplies(this.store);
     this.deletion = new WebCharacterDeletion(this.store, this.clock);
     let actor = this.store.get<{ memberId: string; sessionId: string }>(
       'SELECT member_id memberId,session_id sessionId FROM web_admin_session_members LIMIT 1',

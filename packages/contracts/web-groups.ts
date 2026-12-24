@@ -7,6 +7,34 @@ export const GROUP_NAME_MAX = 20;
 /** The name of a group the player did not name. */
 export const GROUP_DEFAULT_NAME = '新建群聊';
 
+/** The owner's numbers for group chat (admin console, 系统 → 模型与价格). */
+export interface GroupSettings {
+  /** A group turn costs the private price of the same turn times this: 0.1 to 10 in steps of 0.1. */
+  priceMultiplier: number;
+  /** The most characters that answer one turn. A turn never has more speakers than the group has members who can chat. */
+  maxSpeakers: number;
+  /** How likely 1, 2, ... maxSpeakers characters answer, in whole percent: one per count, 100 together. */
+  speakerWeights: number[];
+}
+export type GroupSettingsView = GroupSettings & { canChange: boolean };
+
+const whole = (value: unknown, min: number, max: number): value is number =>
+  Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max;
+
+/** The field of these settings that is out of range, or null: the server refuses such a save and the console says which. */
+export function groupSettingsProblem(input: Record<keyof GroupSettings, unknown>): keyof GroupSettings | null {
+  const { priceMultiplier, maxSpeakers, speakerWeights } = input;
+  const tenths = typeof priceMultiplier === 'number' ? Math.round(priceMultiplier * 10) : Number.NaN;
+  if (!whole(tenths, 1, 100) || tenths / 10 !== priceMultiplier) return 'priceMultiplier';
+  if (!whole(maxSpeakers, 1, GROUP_MEMBERS_MAX)) return 'maxSpeakers';
+  const weights =
+    Array.isArray(speakerWeights) &&
+    speakerWeights.length === maxSpeakers &&
+    speakerWeights.every((weight) => whole(weight, 0, 100)) &&
+    speakerWeights.reduce((sum: number, weight: number) => sum + weight, 0) === 100;
+  return weights ? null : 'speakerWeights';
+}
+
 export interface GroupMemberView {
   characterId: string;
   /** False while the character is offline: it stays a member. */

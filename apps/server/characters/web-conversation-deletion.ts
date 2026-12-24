@@ -5,6 +5,7 @@ import { purgeTurnsConversation } from '../turns/web-turn-schema.ts';
 import { purgeChatResetsConversation } from '../admission/web-chat-reset-schema.ts';
 import { purgeGroupTurnsConversation, purgeGroupTurnsSpeaker } from '../groups/web-group-turns-schema.ts';
 import { purgeFeedbackConversation } from '../turns/web-feedback-schema.ts';
+import { settleGroupTurns } from '../admission/web-points.ts';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { emptySession } from '../../../packages/domain/schedule.ts';
@@ -259,6 +260,7 @@ export function deleteLiveConversation(store: WebRuntimeStore, clock: Clock, c: 
       'SELECT count(*) n FROM messages WHERE world_id=? AND conversation_id=?',
       ...conversation,
     )!.n;
+    if (group) settleGroupTurns(store, now, c.principalId, c.worldId, c.conversationId);
     throughGate(store, s, () => {
       requireAudioIntents(store, s);
       for (const table of ['web_local_events', 'web_user_events'])
@@ -343,7 +345,7 @@ export async function clearCharacterFromGroups(
     limit + 1,
   );
   let left = groups.length > limit;
-  for (const s of groups.slice(0, limit)) left = !clearGroupSpeaker(store, s) || left;
+  for (const s of groups.slice(0, limit)) left = !clearGroupSpeaker(store, clock, s) || left;
   if (left || !store.providerAudio) return !left;
   for (const s of store.all<DeletionScope>(
     `SELECT DISTINCT '' deletion_id,o.principal_id,o.world_id,o.conversation_id,o.character_id FROM web_operations o
@@ -375,7 +377,7 @@ function detachFollowers(store: WebRuntimeStore, worldId: string, conversationId
   }
 }
 
-function clearGroupSpeaker(store: WebRuntimeStore, s: DeletionScope) {
+function clearGroupSpeaker(store: WebRuntimeStore, clock: Clock, s: DeletionScope) {
   const own = [s.world_id, s.conversation_id, s.character_id] as const;
   const authored = "world_id=? AND conversation_id=? AND author_kind='character' AND author_id=?";
   return store.transaction(() => {
@@ -387,6 +389,7 @@ function clearGroupSpeaker(store: WebRuntimeStore, s: DeletionScope) {
     };
     if (conversationBusy(store, everyone)) return false;
     auditCharacterDeletionScope(store, s, false, true);
+    settleGroupTurns(store, clock.now(), s.principal_id, s.world_id, s.conversation_id);
     throughGate(store, s, () => {
       requireAudioIntents(store, s);
       clearOperations(store, s, 'deleted-character');

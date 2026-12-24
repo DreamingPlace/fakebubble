@@ -124,6 +124,8 @@ export type FixtureOptions = {
   cdpPort?: number;
   speech?: boolean;
   freeTier?: boolean;
+  /** GROUP_CHAT on: 模型与价格 then has the 群聊 card. */
+  groupChat?: 'testers' | 'all';
   /** turns 测试对话 on (CHAT_REVIEW_ENABLED) so the owner's deletion and 已关闭账号 can be looked at. */
   chatReview?: boolean;
   /** the sign-up sheet is open (PLAYER_SIGNUP), with the legal consent line and the 18+ tick, for the before/after screenshots. */
@@ -149,6 +151,7 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
   Object.assign(store, {
     publicFreeTier: options.freeTier !== false,
     ...(options.chatReview ? { chatReview: true } : {}),
+    ...(options.groupChat ? { groupChat: options.groupChat } : {}),
     playerModelChoice: ['deepseek', 'gemini', 'xai'],
   });
   const ledger = new WebProviderOffline(store, clock);

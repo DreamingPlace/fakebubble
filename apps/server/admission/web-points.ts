@@ -28,6 +28,15 @@ import {
   tierModels,
   type ModelFlags,
 } from './web-model-settings.ts';
+import { isByokOperation } from '../byok/web-byok-schema.ts';
+import {
+  groupPoints,
+  groupReply,
+  groupTurnIds,
+  groupTurnVoiced,
+  turnModels,
+} from '../groups/web-group-replies-schema.ts';
+import { endGroupTurns, groupTurnActive } from '../groups/web-group-turns-schema.ts';
 
 /**
  * Player model choice and points (flag PLAYER_MODEL_CHOICE_ENABLED, default off).
@@ -47,6 +56,9 @@ import {
  * Charging is at admission. Nothing here hooks the many places an operation can end: `reconcilePoints` runs whenever the
  * balance is read or charged and settles, once per operation (unique index), every operation of the principal that ended
  * without a reply (full refund) or that was answered by a cheaper backup model / without voice (the difference).
+ *
+ * A group turn is charged once, on its first reply: the private price of the same turn times the owner's multiplier as it was at
+ * admission (`tenths`), however many characters answer. It is settled when the turn has ended, over all its replies.
  */
 type Reader = Pick<BusinessStore, 'get' | 'all'>;
 type Writer = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>;
@@ -357,9 +369,12 @@ function refund(
 /**
  * Settle every finished, unsettled operation of the principal: no reply (failed, cancelled, UNKNOWN) refunds the whole charge;
  * a reply answered by a backup model costs the CHEAPER of the two models' points; a reply that carried no voice (the voice
- * fell back to text) is not charged the voice points. Idempotent.
+ * fell back to text) is not charged the voice points. Idempotent. `only` limits it to these operations.
+ *
+ * For a group turn the same rules read the whole turn: once it has ended, it is answered by the dearest model any published
+ * reply was written with, and it carried voice if any of them did.
  */
-export function reconcilePoints(store: Writer, now: number, principalId: string) {
+export function reconcilePoints(store: Writer, now: number, principalId: string, only?: readonly string[]) {
   const rows = store.all<{
     operation_id: string;
     chosen: string;
@@ -372,8 +387,11 @@ export function reconcilePoints(store: Writer, now: number, principalId: string)
     `SELECT m.operation_id,m.chosen,m.voice,m.points_charged,m.price_version,m.draft_provider,o.status
     FROM web_operation_models m JOIN web_operations o ON o.id=m.operation_id
     WHERE o.principal_id=? AND m.settled=0 AND m.points_charged>0
-      AND o.status IN ('failed','cancelled','unknown','published')`,
+      AND o.status IN ('failed','cancelled','unknown','published')
+      AND (? IS NULL OR m.operation_id IN (SELECT value FROM json_each(?)))`,
     principalId,
+    only ? 1 : null,
+    JSON.stringify(only ?? []),
   );
   for (const row of rows) {
     // The price table the operation was admitted under: a later price change never re-prices a refund.
@@ -381,27 +399,59 @@ export function reconcilePoints(store: Writer, now: number, principalId: string)
     if (row.status !== 'published') {
       refund(store, now, principalId, row.operation_id, 'no_reply', row.points_charged, row.price_version);
     } else {
+      const turn = groupReply(store, row.operation_id);
+      // A later speaker may still answer, and may be the one that carries the voice.
+      if (turn && groupTurnActive(store, turn.turnId)) continue;
+      const price = (points: number) => (turn ? groupPoints(points, turn.tenths) : points);
       const chosen = isPlayerModelId(row.chosen) ? row.chosen : DEFAULT_PLAYER_MODEL;
-      const actual = isPlayerModelId(row.draft_provider) ? row.draft_provider : chosen;
-      refund(
-        store,
-        now,
-        principalId,
-        row.operation_id,
-        'backup_cheaper',
-        Math.max(0, frozen.perReply[chosen] - frozen.perReply[actual]),
-        row.price_version,
-      );
-      if (row.voice === 1) {
-        const voiced = store.get(
-          `SELECT 1 FROM web_publication_items WHERE operation_id=? AND origin='narrative' AND media_id IS NOT NULL LIMIT 1`,
+      const wrote = turn ? turnModels(store, turn.turnId) : [row];
+      const actual = wrote
+        .map((reply) => (isPlayerModelId(reply.draft_provider) ? reply.draft_provider : chosen))
+        .reduce((dearest, model) => (frozen.perReply[model] > frozen.perReply[dearest] ? model : dearest));
+      // A reply on the player's own key was charged for voice alone.
+      const byok = isByokOperation(store, row.operation_id);
+      if (!byok)
+        refund(
+          store,
+          now,
+          principalId,
           row.operation_id,
+          'backup_cheaper',
+          Math.max(0, price(frozen.perReply[chosen] + frozen.voice) - price(frozen.perReply[actual] + frozen.voice)),
+          row.price_version,
         );
-        if (!voiced) refund(store, now, principalId, row.operation_id, 'no_voice', frozen.voice, row.price_version);
+      if (row.voice === 1) {
+        const voiced = turn
+          ? groupTurnVoiced(store, turn.turnId)
+          : !!store.get(
+              `SELECT 1 FROM web_publication_items WHERE operation_id=? AND origin='narrative' AND media_id IS NOT NULL LIMIT 1`,
+              row.operation_id,
+            );
+        const voice = byok
+          ? price(frozen.voice)
+          : price(frozen.perReply[actual] + frozen.voice) - price(frozen.perReply[actual]);
+        if (!voiced) refund(store, now, principalId, row.operation_id, 'no_voice', voice, row.price_version);
       }
     }
     store.run('UPDATE web_operation_models SET settled=1 WHERE operation_id=?', row.operation_id);
   }
+}
+
+/**
+ * Before replies of a group's conversation are cleared (the group, or a character in it, is deleted): its turns end, and what they
+ * give back is worked out while it can still be read which replies carried voice.
+ */
+export function settleGroupTurns(
+  store: Writer,
+  now: number,
+  principalId: string,
+  worldId: string,
+  conversationId: string,
+) {
+  if (!modelChoiceTablesExist(store)) return;
+  endGroupTurns(store, worldId, conversationId);
+  const turns = groupTurnIds(store, worldId, conversationId);
+  if (turns.length) reconcilePoints(store, now, principalId, turns);
 }
 
 export type PointsDecision =
@@ -412,12 +462,19 @@ export type PointsDecision =
  * Can this principal pay for a reply by `model` right now? Reads (after reconciling); a balance below the cheapest reply is
  * the same "free replies used up" answer as today, a balance that only misses the dearer model asks to pick a cheaper one.
  */
-export function quote(store: Writer & Flagged, now: number, principalId: string, model: PlayerModelId): PointsDecision {
+export function quote(
+  store: Writer & Flagged,
+  now: number,
+  principalId: string,
+  model: PlayerModelId,
+  /** The multiplier of a group turn, in tenths; absent for a private reply. */
+  tenths?: number,
+): PointsDecision {
   reconcilePoints(store, now, principalId);
   applyDailyRefill(store, now, principalId);
   const balance = ensureBalance(store, now, principalId);
   if (isUnmetered(store, principalId, now)) return { ok: true, points: 0 };
-  const price = replyPointsNow(store, model);
+  const price = tenths === undefined ? replyPointsNow(store, model) : groupPoints(replyPointsNow(store, model), tenths);
   if (balance >= price) return { ok: true, points: price };
   return {
     ok: false,
@@ -432,11 +489,13 @@ export function chargeAdmission(
   principalId: string,
   operationId: string,
   model: PlayerModelId,
+  tenths?: number,
 ): number {
   // An 'unlimited' policy is never charged (and has no spend event); the operation row still freezes the model.
   // The price is read from the owner's table and its version is stamped on the event and the operation.
   const prices = currentPrices(store);
-  const price = isUnmetered(store, principalId, now) ? 0 : prices.perReply[model] + prices.voice;
+  const own = prices.perReply[model] + prices.voice;
+  const price = isUnmetered(store, principalId, now) ? 0 : tenths === undefined ? own : groupPoints(own, tenths);
   if (price > 0)
     ensure(
       store.run(
@@ -482,6 +541,7 @@ export function chargeByokVoice(
   now: number,
   principalId: string,
   operationId: string,
+  tenths?: number,
 ): boolean {
   if (!hasPoints(store, principalId, now) || isUnmetered(store, principalId, now)) return true;
   reconcilePoints(store, now, principalId);
@@ -489,13 +549,14 @@ export function chargeByokVoice(
   const balance = ensureBalance(store, now, principalId);
   const prices = currentPrices(store);
   if (prices.voice <= 0) return true;
-  if (balance < prices.voice) return false;
+  const price = tenths === undefined ? prices.voice : groupPoints(prices.voice, tenths);
+  if (balance < price) return false;
   store.run(
     'UPDATE web_points_balance SET balance=balance-?,updated_at=? WHERE principal_id=? AND balance>=?',
-    prices.voice,
+    price,
     now,
     principalId,
-    prices.voice,
+    price,
   );
   // The model row goes in BEFORE the spend event (the statistics trigger reads it). It carries only the voice price; the text
   // model of the reply is the player's own, so `chosen` is the house default and never prices anything.
@@ -504,7 +565,7 @@ export function chargeByokVoice(
     VALUES (?,?,1,?,?,?)`,
     operationId,
     DEFAULT_PLAYER_MODEL,
-    prices.voice,
+    price,
     prices.version,
     now,
   );
@@ -513,7 +574,7 @@ export function chargeByokVoice(
     VALUES (?,?,'spend','reply',?,?,?)`,
     principalId,
     operationId,
-    -prices.voice,
+    -price,
     prices.version,
     now,
   );

@@ -267,7 +267,7 @@ test('submit stores answers in order with the card’s own target field; any pri
   assert.deepEqual((detail.answers[0] as { replies: string[] }).replies, ['才没有', '哼']);
   assert.equal(detail.status, 'new');
 
-  assert.equal(f.submit(guest, 'req-g').duplicate, false, 'a guest may submit too (Part 21f)');
+  assert.equal(f.submit(guest, 'req-g').duplicate, false, 'a guest may submit too');
   assert.throws(() => f.submit({ ...ann, csrf: 'wrong' }, 'req-2'), /CSRF_INVALID/);
   assert.throws(() => f.submit({ token: 'token-unknown', csrf: 'csrf-ok' }, 'req-2'), /SESSION_EXPIRED/);
   assert.throws(

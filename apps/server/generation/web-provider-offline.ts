@@ -683,6 +683,11 @@ export class WebProviderOffline {
     this.check();
     this.capacity.failChainExhausted(claim);
   }
+  /** A group speaker talked over before its call was sent: its reply ends now, as cancelled. */
+  cancelUnsent(claim: WebStageClaim) {
+    this.check();
+    this.capacity.cancelUnsent(claim);
+  }
   /** True once a provider answered HTTP 429 for this attempt (stage metrics tables present). */
   supportsRateLimitRetry() {
     return metricsEnabled(this.store);

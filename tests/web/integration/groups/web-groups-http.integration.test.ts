@@ -399,14 +399,14 @@ test("deleting the account leaves no row of its groups and keeps another player'
   assert.equal((await f.list(other)).length, 1);
 });
 
-test("a tester's group turn: the bubbles close into one turn, one member answers it in text and voice, charged as a private reply", async (t) => {
+test("a tester's group turn: the bubbles close into one turn, one member answers it in text and voice, charged twice a private reply", async (t) => {
   const f = await setup(t);
   const { actor } = await f.register('owner@example.com', '10.8.4.1');
   const owner = await f.admin();
   await f.fixture('/fixture/cross/admin-email', { email: 'owner@example.com' });
   await f.flag('testers');
   await f.speakers(owner, [100]);
-  // A private chat first: its price is what the group's reply must cost, and the group must know nothing of it.
+  // A private chat first: twice its price (the default multiplier) is what the group's turn costs, and the group must know nothing of it.
   const own = await f.privately(actor, 'jojo', '这是私聊里的秘密');
   const { groupId } = (await f.call(GROUPS, actor, body(['wei-guagua', 'jojo', 'chen-jimi']), 201)).group as Group;
 
@@ -441,7 +441,7 @@ test("a tester's group turn: the bubbles close into one turn, one member answers
     before = await f.held(own.conversationId);
   assert.deepEqual(
     held.operations.map((o) => [o.characterId, o.status, o.points]),
-    [['jojo', 'published', before.operations[0]!.points]],
+    [['jojo', 'published', before.operations[0]!.points * 2]],
   );
   assert.ok(before.operations[0]!.points > 0);
   // Every call held budget before it was sent and settled it, on the private reply's providers, models and prices.
