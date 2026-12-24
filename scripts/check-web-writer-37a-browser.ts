@@ -15,6 +15,8 @@ import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } fr
  *     新写法 and 已生效 on 新+档案; a reload keeps it; another administrator who is not the owner sees it read-only;
  *   - 多轮预演: each model has its own 旧 / 新; DeepSeek·旧 next to DeepSeek·新 runs, aligned by turn; the 新 column carries no
  *     "answered every message" claim (—), and the live switch plays no part;
+ *   - 温度列: a 新 column once more with its own draft temperature; the range is said beside the button, the added column is a
+ *     chip that the total counts, and a click takes it away;
  *   - no id, email or nickname on the screen; no sideways scroll; no browser error; no relationship wording.
  *
  * usage: node scripts/check-web-writer-37a-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
@@ -262,6 +264,48 @@ try {
     await shot(`rehearsal-columns-${at}`);
     const send = page.locator('[data-pw-send="rehearsal"]');
     await send.waitFor();
+
+    // ---- 温度列: DeepSeek·新 once more at its own draft temperature, then taken away again ----
+    const temp = page.locator('.rh-temprow');
+    const value = temp.locator('input[aria-label="温度"]'),
+      add = temp.getByRole('button', { name: '加一列' }),
+      why = temp.locator('[data-reason="temperature"]');
+    await temp.locator('select').selectOption('deepseek-v8');
+    check(await add.isDisabled(), `${at}: 加一列 is off with no value`);
+    await value.fill('1.6');
+    check(
+      (await add.isDisabled()) && (await why.textContent()) === '0.5–1.5',
+      `${at}: a value out of range says the range (${await why.textContent()})`,
+    );
+    await value.fill('1.1');
+    check((await add.isEnabled()) && (await why.textContent()) === '', `${at}: 1.1 can be added`);
+    // one line: the two fields and the button share a middle
+    const middles = await temp
+      .locator('.rh-tempbar select, .rh-tempbar input, .rh-tempbar button')
+      .evaluateAll((items: HTMLElement[]) =>
+        items.map((item) => Math.round(item.getBoundingClientRect().top + item.getBoundingClientRect().height / 2)),
+      );
+    check(Math.max(...middles) - Math.min(...middles) <= 1, `${at}: the 温度列 controls line up (${middles})`);
+    await add.click();
+    const chip = temp.locator('[data-temp="deepseek-v8~1.1"]');
+    await chip.waitFor();
+    check((await chip.textContent()) === 'DeepSeek·新·温度 1.1 ×', `${at}: the chip names the column`);
+    await page.waitForFunction(
+      () => /48 次调用/.test(document.querySelector('[data-pw-send="rehearsal"]')?.textContent ?? ''),
+      null,
+      { timeout: 15_000 },
+    );
+    await value.fill('1.1');
+    check((await add.isDisabled()) && (await why.textContent()) === '已经加过', `${at}: the same column twice`);
+    await value.fill('');
+    await shot(`rehearsal-temperature-${at}`);
+    await chip.click();
+    await chip.waitFor({ state: 'detached', timeout: 5_000 });
+    await page.waitForFunction(
+      () => /32 次调用/.test(document.querySelector('[data-pw-send="rehearsal"]')?.textContent ?? ''),
+      null,
+      { timeout: 15_000 },
+    );
     const label = (await send.textContent()) as string;
     check(/32 次调用/.test(label) && /\$/.test(label), `${at}: the button names 32 calls and the total (${label})`);
     const runsBefore = await page.locator('.rh-run').count();

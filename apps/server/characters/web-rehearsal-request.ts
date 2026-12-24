@@ -6,7 +6,7 @@ import { promptMessages } from '../generation/accepted-text-prompt.ts';
 import { writerDraftMessages } from '../generation/writer-v8.ts';
 import { MAX_RECENT_AIMS } from '../generation/writer-plan.ts';
 import { openingForWriter } from '../generation/opening-line.ts';
-import { parseRehearsalColumn } from '../../../packages/contracts/web-rehearsal.ts';
+import { parseRehearsalColumn, type RehearsalColumn } from '../../../packages/contracts/web-rehearsal.ts';
 import { MEME_TURNS, readMemeUse, withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
 import { castDigest } from '../cast/cast-store.ts';
 import { CAST_SELECT_TURNS, selectCastView } from '../cast/cast-select.ts';
@@ -88,9 +88,9 @@ export function rehearsalRequest(
   aims: readonly string[] = [],
 ): TextGenerationRequest {
   ensure(turn >= 1 && turn <= players.length && replies.length >= turn - 1, 'REHEARSAL_REQUEST_INVALID');
-  const column = parseRehearsalColumn(model) ?? {
-    model: 'deepseek' as const,
-    writer: 'v7' as const,
+  const column: Omit<RehearsalColumn, 'byokModel'> = parseRehearsalColumn(model) ?? {
+    model: 'deepseek',
+    writer: 'v7',
     profile: false,
     memes: false,
   };
@@ -182,6 +182,8 @@ export function rehearsalRequest(
     ...(column.memes ? { writerMemes: true as const, ...(memeHits.length ? { memeHits } : {}) } : {}),
     // 自然度新版: a choice of the run, never of the live switch; only the profile columns have the path.
     ...(column.profile && frozen.naturalWriter ? { naturalWriter: true as const } : {}),
+    // A column with its own draft temperature, frozen in the run's column key and in this request.
+    ...(column.temperature === undefined ? {} : { draftTemperature: column.temperature }),
     requiredMessageIds: [`p${turn}`],
     mustClose: false,
     evidence: [],

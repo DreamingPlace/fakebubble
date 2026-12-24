@@ -67,8 +67,26 @@ export const REHEARSAL_MEMES_LABEL = '新+档案+梗';
 /** The most columns one rehearsal runs: the owner-paid models' columns plus the model choices of the test keys. */
 export const REHEARSAL_COLUMNS_MAX = 32;
 /**
+ * The draft temperatures a column may ask for, per provider whose 新 draft is sampled with one (the guard sends none, and 旧 sends
+ * none either). Gemini and Grok stop at 1.0, their own default: a higher value is not safe there. Claude and GPT have no range:
+ * their draft sends no temperature, so there is nothing to compare against.
+ */
+export const REHEARSAL_TEMPERATURE_RANGES: Readonly<Partial<Record<RehearsalModelId, { min: number; max: number }>>> =
+  Object.freeze({
+    deepseek: { min: 0.5, max: 1.5 },
+    gemini: { min: 0.5, max: 1 },
+    xai: { min: 0.5, max: 1 },
+  });
+export const rehearsalTemperatureAllowed = (model: RehearsalModelId, temperature: number) => {
+  const range = REHEARSAL_TEMPERATURE_RANGES[model];
+  return !!range && temperature >= range.min && temperature <= range.max;
+};
+
+/**
  * A Claude / GPT column carries the model the owner chose from his test key's list: `<provider>@<model id>` takes the place of the
- * model in the key (`anthropic@claude-opus-5-5-v8`). The owner-paid models keep their plain keys.
+ * model in the key (`anthropic@claude-opus-5-5-v8`). The owner-paid models keep their plain keys. A column with its own draft
+ * temperature ends in `~<value>` (`deepseek-v8~1.1`), so it stands beside the same column without one, whose key and requests are
+ * unchanged.
  */
 export const rehearsalColumnKey = (
   model: RehearsalModelId,
@@ -76,21 +94,40 @@ export const rehearsalColumnKey = (
   profile = false,
   memes = false,
   byokModel: string | null = null,
-) => {
+  temperature?: number,
+): string => {
+  if (temperature !== undefined)
+    return `${rehearsalColumnKey(model, writer, profile, memes, byokModel)}~${temperature}`;
   const suffix = writer === 'v8' ? (memes ? 'v8m' : profile ? 'v8p' : 'v8') : 'v7';
   // A chosen model's id may itself end like a suffix, so its key always names the writer (the plain keys keep their old form).
   if (isByokProvider(model) && byokModel) return `${model}@${byokModel}-${suffix}`;
   return writer === 'v8' ? `${model}-${suffix}` : model;
 };
-export function parseRehearsalColumn(key: unknown): {
+export interface RehearsalColumn {
   model: RehearsalModelId;
   /** The chosen model of a Claude / GPT column; null for the owner-paid models. */
   byokModel: string | null;
   writer: WriterLine;
   profile: boolean;
   memes: boolean;
-} | null {
+  /** The column's own draft temperature; absent = the writer's pinned sampling. */
+  temperature?: number;
+}
+export function parseRehearsalColumn(key: unknown): RehearsalColumn | null {
   if (typeof key !== 'string') return null;
+  const at = key.indexOf('~');
+  if (at >= 0) {
+    // One key per value (`1.1`, never `1.10`), only where the draft takes a temperature. The range is checked when a run is
+    // planned and sent, not here, so a stored run stays readable.
+    const column = parseRehearsalColumn(key.slice(0, at));
+    const text = key.slice(at + 1);
+    return column?.writer === 'v8' &&
+      REHEARSAL_TEMPERATURE_RANGES[column.model] &&
+      /^\d(\.\d{1,2})?$/.test(text) &&
+      String(Number(text)) === text
+      ? { ...column, temperature: Number(text) }
+      : null;
+  }
   if (key.includes('@')) {
     const m = /^([a-z]+)@(.+)-(v7|v8|v8p|v8m)$/.exec(key);
     if (!m || !isByokProvider(m[1]) || !BYOK_MODEL_ID.test(m[2]!)) return null;
@@ -112,28 +149,28 @@ export function parseRehearsalColumn(key: unknown): {
   // A Claude / GPT key without a model is a run stored before the model was chosen: it can be read, never started (byokModel null).
   return isRehearsalModelId(model) ? { model, byokModel: null, writer, profile, memes } : null;
 }
-const WRITER_RANK = (c: { writer: WriterLine; profile: boolean; memes: boolean }) =>
-  c.writer === 'v7' ? 0 : c.memes ? 3 : c.profile ? 2 : 1;
+const WRITER_RANK = (c: RehearsalColumn) => (c.writer === 'v7' ? 0 : c.memes ? 3 : c.profile ? 2 : 1);
 /** Column keys in display order (owner-paid models first, then Claude / GPT by chosen model); anything unparseable is dropped. */
 export function orderRehearsalColumns(keys: readonly string[]): string[] {
   const parsed = keys.flatMap((key) => {
     const column = parseRehearsalColumn(key);
     return column ? [{ key, column }] : [];
   });
-  const rank = (c: NonNullable<ReturnType<typeof parseRehearsalColumn>>) => REHEARSAL_MODEL_IDS.indexOf(c.model);
+  const rank = (c: RehearsalColumn) => REHEARSAL_MODEL_IDS.indexOf(c.model);
   return parsed
     .sort(
       (x, y) =>
         rank(x.column) - rank(y.column) ||
         (x.column.byokModel ?? '').localeCompare(y.column.byokModel ?? '') ||
-        WRITER_RANK(x.column) - WRITER_RANK(y.column),
+        WRITER_RANK(x.column) - WRITER_RANK(y.column) ||
+        (x.column.temperature ?? -1) - (y.column.temperature ?? -1),
     )
     .map((p) => p.key);
 }
 export const rehearsalColumnLabel = (key: string) => {
   const column = parseRehearsalColumn(key);
   return column
-    ? `${REHEARSAL_MODEL_LABELS[column.model]}${column.byokModel ? ` ${column.byokModel}` : ''}·${column.memes ? REHEARSAL_MEMES_LABEL : column.profile ? REHEARSAL_PROFILE_LABEL : REHEARSAL_WRITER_LABELS[column.writer]}`
+    ? `${REHEARSAL_MODEL_LABELS[column.model]}${column.byokModel ? ` ${column.byokModel}` : ''}·${column.memes ? REHEARSAL_MEMES_LABEL : column.profile ? REHEARSAL_PROFILE_LABEL : REHEARSAL_WRITER_LABELS[column.writer]}${column.temperature === undefined ? '' : `·温度 ${column.temperature}`}`
     : key;
 };
 
