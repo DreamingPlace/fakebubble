@@ -1,6 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { WebBudgetGuard } from '../../../apps/server/cloudflare/web-budget-guard.ts';
+import type { WebDurableStore } from '../../../apps/server/cloudflare/web-store.ts';
+import { writeGroupSettings } from '../../../apps/server/groups/web-group-settings.ts';
+import type { GroupSettings } from '../../../packages/contracts/web-groups.ts';
 import { WebBusinessObject as Retention } from './cloudflare-production-retention-worker.ts';
+import { addLogin } from './worker-fixture.ts';
 export { WebOperatorService, default } from './cloudflare-production-retention-worker.ts';
 
 /**
@@ -66,6 +70,8 @@ class Pool {
     });
   }
 }
+/** What calls into generation and budget threw. The object itself keeps only fixed codes, so a test reads the message here. */
+const thrown: string[] = [];
 const contexts = new AsyncLocalStorage<number>();
 let nextContext = 1;
 /** Every invocation entry point of the object runs in its own context, with its own 6 connections. */
@@ -130,6 +136,11 @@ function limited<T extends object>(target: T, connections: Connections, mode: 's
         const free = await connections.acquire();
         try {
           return await (object as any)[property](...args);
+        } catch (error) {
+          // The fake generation service has no `modelKeys`, which only asks which provider keys are set.
+          if (property !== 'modelKeys' && thrown.length < 20)
+            thrown.push(`${property}: ${error instanceof Error ? error.message : String(error)}`);
+          throw error;
         } finally {
           free();
         }
@@ -180,6 +191,46 @@ export class WebBusinessObject extends Retention {
         peak: this.connections?.peak ?? 0,
         hung: this.connections?.hungCount ?? 0,
       });
+    /** Every principal that has no email login gets one: a registered player, without the mail flow. */
+    if (new URL(request.url).pathname === '/__test/register') {
+      const store = (this as unknown as { store: WebDurableStore }).store;
+      const rows = this.storage.sql
+        .exec('SELECT id FROM web_principals WHERE id NOT IN (SELECT principal_id FROM web_player_logins)')
+        .toArray();
+      store.transaction(() => {
+        for (const { id } of rows) addLogin(store, { principalId: id, email: `${id}@fixture.invalid`, at: Date.now() });
+      });
+      return Response.json({ registered: rows.length });
+    }
+    /** The owner's group-chat numbers, as the console stores them. */
+    if (new URL(request.url).pathname === '/__test/group-settings') {
+      const store = (this as unknown as { store: WebDurableStore }).store;
+      const settings = (await request.json()) as GroupSettings;
+      store.transaction(() => writeGroupSettings(store, Date.now(), 'fixture-admin', settings));
+      return Response.json(settings);
+    }
+    /** Where every player bubble and every reply stands, from the object's own records. No text, and no network wait. */
+    if (new URL(request.url).pathname === '/__test/replies') {
+      const rows = (query: string) => this.storage.sql.exec(query).toArray();
+      return Response.json({
+        bubbles: rows('SELECT message_id,state,operation_id,refused_code,created_at FROM web_turn_bubbles'),
+        thrown,
+        replies: rows(`SELECT o.id,o.principal_id principal,o.status,o.created_at,o.lease_token IS NOT NULL leased,
+          m.text_started_at started_at,p.published_at,e.ended_at,e.code end_code,e.stage end_stage,e.detail,m.fallback_reason,
+          m.audio_rate_limit_retries,
+          (SELECT count(*) FROM web_publication_items i WHERE i.operation_id=o.id AND i.origin<>'trial_footer') bubbles,
+          (SELECT count(*) FROM web_publication_items i WHERE i.operation_id=o.id AND i.origin='narrative') voiced
+          FROM web_operations o LEFT JOIN web_operation_metrics m ON m.operation_id=o.id
+          LEFT JOIN web_publications p ON p.operation_id=o.id
+          LEFT JOIN web_reply_ends e ON e.operation_id=o.id AND e.outcome IS NOT NULL`),
+        turns: rows('SELECT id,state,end_code FROM web_group_turns'),
+        speakers: rows('SELECT turn_id,position,operation_id FROM web_group_turn_speakers ORDER BY turn_id,position'),
+        capacity: rows('SELECT provider,stage,phase,capacity,reserved FROM web_external_budgets'),
+        runningSegments: rows("SELECT count(*) n FROM web_provider_voice_segments WHERE state='running'")[0].n,
+        noted: rows(`SELECT code,detail,note_code FROM web_reply_ends UNION ALL
+          SELECT code,NULL,NULL FROM web_reply_hours`),
+      });
+    }
     /** Stored provider limits left by an earlier deployment: each row is created or set to the given capacity. */
     if (new URL(request.url).pathname === '/__test/capacity') {
       const rows = (await request.json()) as { provider: string; stage: string; phase: string; capacity: number }[];

@@ -1,6 +1,13 @@
 import { WebIsolatedGenerationSession } from '../../../workers/web-cloudflare/generation.ts';
 import type { TextGenerationRequest } from '../../../packages/contracts/index.ts';
-import { draftEnvelope, acceptedAuditEnvelope } from '../../text-fixtures.ts';
+import {
+  auditReply,
+  draftEnvelope,
+  draftPresentation,
+  draftWire,
+  acceptedAuditEnvelope,
+  toolEnvelope,
+} from '../../text-fixtures.ts';
 import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
 import { rpcOnly, syntheticService, type SyntheticSpeechJob } from './worker-fixture.ts';
 
@@ -18,6 +25,12 @@ interface Model {
   hangFirst: number;
   hangStage: string;
   providerLimit: number;
+  /** Every Nth speech call is refused with HTTP 429. 0 = never. */
+  speech429Every: number;
+  /** A draft whose required message holds this text is refused as content (HTTP 400). '' = never. */
+  refuseMarker: string;
+  /** Replies hold one or two bubbles, decided by the message they answer. */
+  mixedBubbles: boolean;
 }
 let model: Model = {
   scale: 0.01,
@@ -29,7 +42,21 @@ let model: Model = {
   hangFirst: 0,
   hangStage: 'draft',
   providerLimit: 0,
+  speech429Every: 0,
+  refuseMarker: '',
+  mixedBubbles: false,
 };
+/** The same answer for the draft and the review of one reply, and for a retry of either. */
+const bubblesOf = (request: TextGenerationRequest) =>
+  [...(request.requiredMessageIds[0] ?? request.jobId)].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 2 ? 2 : 1;
+function v7Envelope(request: TextGenerationRequest, stage: string) {
+  if (!model.mixedBubbles) return stage === 'draft' ? draftEnvelope(request) : acceptedAuditEnvelope(request);
+  const draft = draftPresentation(request);
+  if (bubblesOf(request) === 2) draft.bubbles.push({ text: '离线测试的第二条。', expression: 'neutral' });
+  if (stage === 'draft') return toolEnvelope('submit_dialogue_draft', draftWire(request, draft));
+  const { bubbleChecks: _checks, ...audit } = auditReply(request, draft);
+  return toolEnvelope('submit_dialogue_audit', audit);
+}
 const calls: { stage: string; start: number; end: number; outcome: string }[] = [];
 let inFlight = 0,
   maxInFlight = 0,
@@ -53,12 +80,17 @@ const v8Usage = {
   prompt_cache_miss_tokens: 10,
 };
 /** the v8 writer's two calls (as in web-writer-37a.integration.test.ts): a plain draft, then the guard's one tool call. */
-function v8Envelope(body: any, tool: string | undefined) {
+function v8Envelope(body: any, tool: string | undefined, bubbles: number) {
   if (tool === undefined)
     return {
       id: 'offline-v8-draft',
       model: 'deepseek-v4-flash',
-      choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: '[笑着]哈哈，行啊\n今天还不错' } }],
+      choices: [
+        {
+          finish_reason: 'stop',
+          message: { role: 'assistant', content: ['[笑着]哈哈，行啊', '今天还不错'].slice(0, bubbles).join('\n') },
+        },
+      ],
       usage: v8Usage,
     };
   const properties = body.tools[0].function.parameters.properties;
@@ -132,9 +164,22 @@ class SyntheticWebSession extends WebIsolatedGenerationSession {
           }
         };
         try {
-          if (model.providerLimit > 0 && inFlight > model.providerLimit) {
+          if (
+            (model.providerLimit > 0 && inFlight > model.providerLimit) ||
+            (speech && model.speech429Every > 0 && nth % model.speech429Every === 0)
+          ) {
             done('429');
             return new Response('{}', { status: 429 });
+          }
+          if (
+            model.refuseMarker &&
+            stage === 'draft' &&
+            input.request!.messages.some(
+              (m) => input.request!.requiredMessageIds.includes(m.id) && m.text.includes(model.refuseMarker),
+            )
+          ) {
+            done('refused');
+            return new Response('{"error":{"message":"Content Exists Risk"}}', { status: 400 });
           }
           const signal = init!.signal!;
           const wait = (ms: number) =>
@@ -159,11 +204,9 @@ class SyntheticWebSession extends WebIsolatedGenerationSession {
             return new Response(Uint8Array.from(syntheticTone(250)), {
               headers: { 'content-type': 'audio/wav', 'x-request-id': 'offline-speech' },
             });
-          if (tool === undefined || tool === 'submit_reply_check') return Response.json(v8Envelope(body, tool));
-          return Response.json({
-            ...(stage === 'draft' ? draftEnvelope(input.request!) : acceptedAuditEnvelope(input.request!)),
-            id: 'offline-' + stage,
-          });
+          if (tool === undefined || tool === 'submit_reply_check')
+            return Response.json(v8Envelope(body, tool, model.mixedBubbles ? bubblesOf(input.request!) : 2));
+          return Response.json({ ...v7Envelope(input.request!, stage), id: 'offline-' + stage });
         } catch (error) {
           done('aborted');
           throw error;
