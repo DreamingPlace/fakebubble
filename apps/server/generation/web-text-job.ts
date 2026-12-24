@@ -6,9 +6,12 @@ import { BYOK_KEY_SHAPE } from '../../../packages/contracts/byok.ts';
 import { DeepSeekTextGenerator, type ByokCall } from './deepseek.ts';
 import { TextGenerationFailure } from './text-generation-error.ts';
 import {
+  WRITER_GROUP_SHA256,
   WRITER_NATURAL_GUARD_SHA256,
   WRITER_NATURAL_LAYOUT_SHA256,
   WRITER_V8_PROMPT_SHA256,
+  groupChatHash,
+  isGroupRequest,
   naturalGuardHash,
   naturalLayoutHash,
   writerPromptBytesHash,
@@ -97,6 +100,7 @@ export async function runWebTextJob(context: WebTextJobContext, input: WebTextJo
       ensure(naturalGuardHash() === WRITER_NATURAL_GUARD_SHA256, 'WEB_WRITER_PIN_MISMATCH');
       ensure(naturalLayoutHash() === WRITER_NATURAL_LAYOUT_SHA256, 'WEB_WRITER_PIN_MISMATCH');
     }
+    if (isGroupRequest(request)) ensure(groupChatHash() === WRITER_GROUP_SHA256, 'WEB_WRITER_PIN_MISMATCH');
     ensure(text.policyHashFor(request) === job.policyHash, 'WEB_PROVIDER_WIRE_MISMATCH');
     // The route is data from the business object, one model per stage. A longer chain is refused: the second model would
     // need a reservation this call does not have.

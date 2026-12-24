@@ -72,15 +72,14 @@ export class WebFeedback {
         input.requestId,
       );
       if (prior) ensure(prior.request_hash === hash, 'IDEMPOTENCY_CONFLICT');
-      const conversation = this.store.get<{ private_character_id: string }>(
-        `SELECT private_character_id FROM conversations WHERE world_id=? AND id=? AND kind='private'`,
-        actor.world_id,
-        input.conversationId,
-      );
-      ensure(conversation && !webCharacterDeleted(this.store, conversation.private_character_id), 'NOT_FOUND');
-      // The reply must be one the character published to THIS player in THIS conversation.
-      const reply = this.store.get<{ operation_id: string; origin: string; media_id: string | null }>(
-        `SELECT i.operation_id,i.origin,i.media_id FROM web_publication_items i JOIN web_publications p ON p.operation_id=i.operation_id
+      // The reply must be one a character published to THIS player in THIS conversation; in a group the rating is that member's.
+      const reply = this.store.get<{
+        operation_id: string;
+        character_id: string;
+        origin: string;
+        media_id: string | null;
+      }>(
+        `SELECT i.operation_id,p.character_id,i.origin,i.media_id FROM web_publication_items i JOIN web_publications p ON p.operation_id=i.operation_id
         WHERE i.message_id=? AND i.origin IN ('narrative','text_fallback')
           AND p.principal_id=? AND p.player_id=? AND p.world_id=? AND p.conversation_id=?`,
         input.messageId,
@@ -89,7 +88,7 @@ export class WebFeedback {
         actor.world_id,
         input.conversationId,
       );
-      ensure(reply, 'NOT_FOUND');
+      ensure(reply && !webCharacterDeleted(this.store, reply.character_id), 'NOT_FOUND');
       // A voice target needs a voice: a reply delivered as text is rated as content only.
       ensure(
         input.target !== 'voice' || (reply.origin === 'narrative' && reply.media_id !== null),
@@ -140,7 +139,7 @@ export class WebFeedback {
         input.messageId,
         actor.world_id,
         input.conversationId,
-        conversation.private_character_id,
+        reply.character_id,
         reply.operation_id,
         input.rating,
         target,

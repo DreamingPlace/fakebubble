@@ -5,7 +5,13 @@ import { WebChatReset } from '../../../../apps/server/admission/web-chat-reset.t
 import { freezeInputSnapshot } from '../../../../apps/server/generation/web-input-snapshot.ts';
 import { frozenOpening } from '../../../../apps/server/generation/opening-line.ts';
 import { freezeWebV7Request } from '../../../../apps/server/generation/web-v7-request.ts';
+import {
+  installNaturalWriterSetting,
+  writeNaturalWriter,
+} from '../../../../apps/server/generation/web-natural-writer.ts';
 import { installWriterSetting, writeWriter } from '../../../../apps/server/generation/web-writer-setting.ts';
+import { writerDraftMessages, writerGuardMessages } from '../../../../apps/server/generation/writer-v8.ts';
+import type { TextGenerationRequest } from '../../../../packages/contracts/index.ts';
 import type { WebStore } from '../../../../apps/server/platform/store.ts';
 import { characterId } from '../../fixtures/invite-tiers.ts';
 import { longChat } from '../../fixtures/long-chat.ts';
@@ -16,6 +22,7 @@ import { longChat } from '../../fixtures/long-chat.ts';
  */
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
 const TURNS = [1, 95, 200] as const;
+type Writer = 'v7' | 'v8' | 'natural';
 
 /** Every query the store answers while `work` runs (reads and statements alike). */
 function countQueries(store: WebStore, work: () => void) {
@@ -34,18 +41,22 @@ function countQueries(store: WebStore, work: () => void) {
 
 /**
  * `turns` published turns (the last one two bubbles), optionally a broadcast message, optionally a reset after them followed by
- * three more turns; the reply frozen is a two-bubble turn. With the v8 writer, some earlier replies carry a plan (the aims the
+ * three more turns; the reply frozen is a two-bubble turn. `natural`: 新+档案 with 自然度新版 on. With these two writers, some earlier replies carry a plan (the aims the
  * request reads back), some a candidate without one, some no candidate row.
  */
 function freezeChat(
   t: test.TestContext,
-  { turns, broadcast, writer, reset }: { turns: number; broadcast: boolean; writer: 'v7' | 'v8'; reset: boolean },
+  { turns, broadcast, writer, reset }: { turns: number; broadcast: boolean; writer: Writer; reset: boolean },
 ) {
   const chat = longChat(t, { jobs: turns, broadcast });
   const { f, store, a } = chat;
-  if (writer === 'v8') {
+  if (writer !== 'v7') {
     installWriterSetting(store);
-    writeWriter(store, f.clock(), 'owner', 'v8');
+    writeWriter(store, f.clock(), 'owner', writer === 'natural' ? 'v8p' : 'v8');
+    if (writer === 'natural') {
+      installNaturalWriterSetting(store);
+      writeNaturalWriter(store, f.clock(), 'owner', true);
+    }
     store.run('PRAGMA foreign_keys=OFF');
     store
       .all<{ operation_id: string }>('SELECT operation_id FROM web_publications ORDER BY rowid')
@@ -91,6 +102,7 @@ function freezeChat(
   return {
     queries,
     openingReads,
+    request: JSON.parse(row.request_json) as TextGenerationRequest,
     golden: sha(row.request_json),
     protocol: row.protocol_digest,
     prompt: row.prompt_digest,
@@ -100,7 +112,7 @@ function freezeChat(
 /** Statements the frozen request takes (every read, and the one insert of the request), by chat length. */
 const cases: {
   name: string;
-  writer: 'v7' | 'v8';
+  writer: Writer;
   broadcast: boolean;
   reset: boolean;
   goldens: Record<(typeof TURNS)[number], string>;
@@ -166,6 +178,18 @@ const cases: {
     },
     queries: { 1: 61, 95: 61, 200: 61 },
   },
+  {
+    name: 'the natural writer with a broadcast',
+    writer: 'natural',
+    broadcast: true,
+    reset: false,
+    goldens: {
+      1: '851f7eab29c706cb0859307901f91091d54a84df5f3f23fe1dcbf277399bcd63',
+      95: 'e024788ba78f3f6614887dae85ed1beafd78cf9641cfc2fcd19d90e80b7041ba',
+      200: 'db42a3cfa0a1d7e1151bc69e8747be2d7fb8c1b74451aa9278396973217eee05',
+    },
+    queries: { 1: 70, 95: 68, 200: 68 },
+  },
 ];
 
 /** The protocol and prompt digests stored with the frozen request, by writer. */
@@ -177,6 +201,10 @@ const PINS = {
   v8: [
     '3b5c190d0233d0eeb208cb26d593a4f1fd0f15ad16a8a58d384643a4e93d9f03',
     '6cb2cf4724c335db073cf156eeacddfbfcce0fa5622e46e44a2cd6eb6cf1b20f',
+  ],
+  natural: [
+    '3b5c190d0233d0eeb208cb26d593a4f1fd0f15ad16a8a58d384643a4e93d9f03',
+    'bce0512775bf7c0d265103d0b9f0798a22f6ac4eb8e8b01c533aeca03566426a',
   ],
 };
 
@@ -196,3 +224,29 @@ for (const { name, writer, broadcast, reset, goldens, queries } of cases)
     // The opening line is read only while the whole chat fits the history window, and never after a reset.
     assert.equal(seen[1], seen[95] + (reset ? 0 : openingReads), 'the one-turn chat differs by the opening line only');
   });
+
+test('what the model is sent for a natural private reply is the same bytes', (t) => {
+  // The seeded purposes are placeholders, which the writer refuses.
+  const { recentAims: _seeded, ...request } = freezeChat(t, {
+    turns: 95,
+    broadcast: true,
+    writer: 'natural',
+    reset: false,
+  }).request;
+  const draft = {
+    plan: null,
+    bubbles: [{ text: '好呀', expression: 'neutral' as const }],
+    markups: [null],
+    mode: 'casual' as const,
+    endsSession: false,
+  };
+  assert.deepEqual(
+    [writerDraftMessages(request), writerGuardMessages(request, draft as never)].map((sent) =>
+      sha(JSON.stringify(sent)),
+    ),
+    [
+      '29df57aa890069c3920c6572fb2cb7aa712a790a333930455b5990df0877bd98',
+      'b7d77dba1d7cec7f4751ceea80d89e33e57b132161e6094e8156ef277f9f55f0',
+    ],
+  );
+});

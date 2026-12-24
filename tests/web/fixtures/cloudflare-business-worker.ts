@@ -24,7 +24,7 @@ import {
 import { DeepSeekTextGenerator } from '../../../apps/server/generation/deepseek.ts';
 import { readWebV7Request } from '../../../apps/server/generation/web-v7-request.ts';
 import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
-import { draftEnvelope, acceptedAuditEnvelope } from '../../text-fixtures.ts';
+import { draftEnvelope, acceptedAuditEnvelope, plainEnvelope, writerCheckEnvelope } from '../../text-fixtures.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
 import { syntheticSelection } from './provider-selection.ts';
 import { WEB_PROVIDER_WELCOME } from '../../../config/web-v1.ts';
@@ -176,8 +176,26 @@ export class WebBusinessFixture {
                 .digest('hex') === body.user_id,
           )!;
         const { request } = readWebV7Request(this.store, current.id);
-        const tool = body.tools[0].function.name;
         await beforeResult?.('text', init!.signal!);
+        // The v8 writer: a plain draft of three lines, then its check, which remembers the player's last bubble.
+        if (request.writer === 'v8')
+          return Response.json(
+            body.tools
+              ? writerCheckEnvelope(body.tools[0].function.parameters.properties, {
+                  topics: [
+                    {
+                      key: '近况',
+                      memoryId: null,
+                      summary: '玩家说了近况。',
+                      importance: 5,
+                      sourceKind: 'player_statement',
+                      evidenceMessageIds: [request.messages.at(-1)!.id],
+                    },
+                  ],
+                })
+              : plainEnvelope('好呀\n我在呢\n第三条'),
+          );
+        const tool = body.tools[0].function.name;
         return Response.json(
           tool === 'submit_dialogue_draft' ? draftEnvelope(request) : acceptedAuditEnvelope(request),
         );
