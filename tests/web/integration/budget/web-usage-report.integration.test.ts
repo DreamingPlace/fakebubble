@@ -131,11 +131,7 @@ test('every known provider call lands in the aggregate table at LIST price; the 
   );
   assert.equal(readUsageRows([`--receipt=${receipt}`]).length, 3);
   assert.throws(() => readUsageRows(['--receipt=relative/path']), /USAGE_REPORT_ABSOLUTE_PATH_REQUIRED/);
-  assert.equal(
-    TOKEN_LIST_PRICES['gemini:gemini-3.8-flash']!.output,
-    7.5,
-    'the 2027 list price, not the introductory one',
-  );
+  assert.equal(TOKEN_LIST_PRICES['gemini:gemini-3.8-flash']!.output, 7.5, 'the list price, not the introductory one');
 });
 
 // the ledger holds and charges 50 for drama-3; the report's list price is 10 up to and including
