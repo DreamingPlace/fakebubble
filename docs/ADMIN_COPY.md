@@ -245,6 +245,16 @@ Times are UTC. Nothing here publishes; the 草稿 and its history are the review
 
 When it is on, requests for 新+档案 and 新+档案+梗 carry one extra field (`naturalWriter`), and a 新+档案 request also carries only the cast items this reply selects (as 新+档案+梗 always did). The draft keeps its two messages but lays them out for a stable prefix: the system message is the site-wide rules first (with the notes `prompts/v8/natural-layout.md` and `natural-cast-layout.md` and the cast's world), then her own settings from the least to the most often edited (seed note, the cast's name cards and relations, a roster card only for a teammate the cast does not hold, her names, the author canon, the persona, the 核心卡); the user JSON is the context and history, then what this turn decides (the selected cast items, picked examples, memes, batch note, the words that go with today's birthdays and calendar days, recent purposes, `todayContext`, the clock; so a birthday never changes the system message). Its rules, its Gemini and Grok addenda and the head over the picked examples are the natural path's own files, and a quoted bubble names its author (`docs/status/natural-writer.md`). Its own pin is `WRITER_NATURAL_LAYOUT_SHA256`. The second pass is checked by the lighter guard (`prompts/v8/natural-guard.md`, eleven reasons, its own pin `WRITER_NATURAL_GUARD_SHA256`). With the switch off, requests, prompts, writer pins and the protocol digest are byte-identical to before.
 
+## 多轮预演 的 温度列
+| Where | Words |
+|---|---|
+| 多轮预演 setup, one row under the column boxes | **温度列** (a list of the 新 columns that can take one: DeepSeek, Gemini and Grok on 新, 新+档案 or 新+档案+梗, as set up here) · **温度** (hover: 只改这一列初稿的温度，审核和线上回复不变), a number with the placeholder 如 1.1 · **加一列** |
+| beside 加一列, the reason it is off (`data-reason`) | the range the chosen model takes (`0.5–1.5` DeepSeek, `0.5–1` Gemini and Grok) while the value is empty or outside it · 已经加过 · 最多 32 列 |
+| the added columns | a chip per column, **DeepSeek·新·温度 1.1 ×** (a click removes it; its spoken name is 删除 …). The same name heads that column's results, in the tables and in the exports |
+| errors | 「温度超出这个模型可填的范围，请改一下温度列。」 (`REHEARSAL_TEMPERATURE_INVALID`) |
+
+A column without a temperature is sent as before, with no new field. A column with one freezes it in its column key and in each of its requests (`draftTemperature`); only the plain draft is sampled at it, the second pass takes none. Its policy hash names the value, so a generation Worker that does not know the field refuses and sends nothing. Replies to players never carry it. 旧 and the Claude and GPT drafts send no temperature, so they have no such column.
+
 ## 单次预演 的模型 · 多轮预演 的 配音
 | Where | Words |
 |---|---|

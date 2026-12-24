@@ -27,7 +27,12 @@ import {
   writerPolicyHash,
 } from './writer-v8.ts';
 import type { WriterDraft } from './writer-v8.ts';
-import { createTextGenerationPolicy, generationPolicyHash, textRequestParameters } from './text-generation-policy.ts';
+import {
+  createTextGenerationPolicy,
+  draftTemperatureHash,
+  generationPolicyHash,
+  textRequestParameters,
+} from './text-generation-policy.ts';
 import type { TextGenerationPolicy, TextGenerationPolicyOptions } from './text-generation-policy.ts';
 import type {
   ProviderCallObserver,
@@ -59,6 +64,7 @@ import { isByokProvider } from '../../../packages/contracts/text-route.ts';
 import type { ByokProviderId } from '../../../packages/contracts/text-route.ts';
 import { buildByokRequest, normalizeByokResponse, usableByokKey } from './byok-text.ts';
 import { isReviewModelId } from '../../../packages/contracts/review-model.ts';
+import { rehearsalTemperatureAllowed } from '../../../packages/contracts/web-rehearsal.ts';
 
 /**
  * False only for a Claude / GPT call with no ByokCall and no test key (nothing to reserve, and no key to send either).
@@ -274,10 +280,16 @@ export class DeepSeekTextGenerator implements TextGenerator {
     return writerPolicyHash(JSON.stringify(this.#policy), true, true);
   }
   /** The hash a frozen request must carry: v7's policy hash, or the v8 one when the request froze the v8 writer. */
-  policyHashFor(request: Pick<TextGenerationRequest, 'writer' | 'writerProfile' | 'writerMemes'>) {
+  policyHashFor(request: Pick<TextGenerationRequest, 'writer' | 'writerProfile' | 'writerMemes' | 'draftTemperature'>) {
     if (request.writer !== 'v8') return this.policyHash;
-    if (request.writerMemes === true) return this.writerMemesPolicyHash;
-    return request.writerProfile === true ? this.writerProfilePolicyHash : this.writerPolicyHash;
+    return draftTemperatureHash(
+      request.writerMemes === true
+        ? this.writerMemesPolicyHash
+        : request.writerProfile === true
+          ? this.writerProfilePolicyHash
+          : this.writerPolicyHash,
+      request.draftTemperature,
+    );
   }
 
   constructor(
@@ -509,6 +521,13 @@ export class DeepSeekTextGenerator implements TextGenerator {
     const requestDigest = createHash('sha256').update(JSON.stringify(frozen)).digest('hex');
     // A request that froze the v8 writer is read with the v8 pins; every other request is v7, unchanged.
     const v8 = frozen.writer === 'v8';
+    // A column's own draft temperature rides on the v8 plain draft only, inside the range of the provider that writes it.
+    const { draftTemperature } = frozen;
+    ensure(
+      draftTemperature === undefined ||
+        (v8 && chains.draft.every((ref) => rehearsalTemperatureAllowed(ref.provider, draftTemperature))),
+      'INVALID_TEXT_REQUEST',
+    );
     const policyHash = this.policyHashFor(frozen);
     if (knownDraft)
       ensure(
@@ -637,7 +656,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
         const body = byokWire
           ? byokWire.body
           : !outputTool
-            ? // The v8 plain-text draft. No tool, thinking stays disabled, the pinned higher temperature.
+            ? // The v8 plain-text draft. No tool, thinking stays disabled, the pinned higher temperature (or the column's own).
               ref.provider === 'deepseek'
               ? (() => {
                   const { tool_choice: _choice, ...parameters } = this.#policy.stages.draft;
@@ -645,7 +664,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
                     ...parameters,
                     model,
                     max_tokens: WRITER_V8_MAX_TOKENS,
-                    temperature: WRITER_V8_TEMPERATURE.deepseek,
+                    temperature: draftTemperature ?? WRITER_V8_TEMPERATURE.deepseek,
                     messages,
                     user_id: user,
                   });
@@ -657,7 +676,7 @@ export class DeepSeekTextGenerator implements TextGenerator {
                     model,
                     messages,
                     maxTokens: WRITER_V8_MAX_TOKENS,
-                    temperature: WRITER_V8_TEMPERATURE[legacy],
+                    temperature: draftTemperature ?? WRITER_V8_TEMPERATURE[legacy],
                     user: scopeUser([frozen.scope.worldId, frozen.scope.conversationId, frozen.scope.characterId]),
                   });
                 })()
