@@ -893,13 +893,17 @@ export class WebProviderRunner {
         }
         return null;
       }
-      // A complete but rejected provider response is still a known bill: the reply is published as text. Network failures
+      // A complete but rejected provider response is still a known bill. Network failures
       // without bounded usage remain UNKNOWN; neither case permits regeneration.
-      if (billedRejection(error, { model, bytes: maxUnits, text: bubble.text }))
+      let audioRefused = error instanceof WavRejection;
+      if (billedRejection(error, { model, bytes: maxUnits, text: bubble.text })) {
         knownReceipt = { providerReceipt: error.generation, usageUnits: maxUnits };
+        // Complete, but the call was given up before its audio was judged.
+        audioRefused = !['AUDIO_REQUEST_ABORTED', 'AUDIO_REQUEST_TIMEOUT'].includes(error.code);
+      }
       if (knownReceipt && ['sent', 'unknown'].includes(this.ledger.attemptState(key, scope)!)) {
         const wav = error instanceof WavRejection || error instanceof SpeechFailure ? error.wav : null;
-        const asText = this.ledger.failAudioToFallback(claim, key, scope, {
+        const bill = {
           receipt: {
             providerReceipt: knownReceipt.providerReceipt,
             failure: storingAudio
@@ -910,7 +914,10 @@ export class WebProviderRunner {
             ...(wav ? { wav } : {}),
           },
           usageUnits: knownReceipt.usageUnits,
-        });
+        };
+        // Only refused audio is answered with the text. Any other failure after the bill, such as our own storage, fails the reply.
+        const asText = audioRefused && this.ledger.failAudioToFallback(claim, key, scope, bill);
+        if (!audioRefused) this.ledger.confirm(key, scope, { outcome: 'failed', ...bill });
         await this.budget?.settleAttempt(this.store, key);
         if (asText) return null;
       }

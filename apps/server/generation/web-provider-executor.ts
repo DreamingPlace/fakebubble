@@ -433,7 +433,7 @@ export class WebProviderExecutor {
   }
 
   /**
-   * Voice gave up (no audio slot in time, HTTP 429 retries used up, or a billed call without usable audio): publish the reviewed text
+   * Voice gave up (no audio slot in time, HTTP 429 retries used up, or a billed call whose audio was refused): publish the reviewed text
    * as text.
    */
   private fallback(lease: WebCoordinatorLease, operationId: string, decide: boolean) {

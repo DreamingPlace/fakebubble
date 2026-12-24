@@ -149,7 +149,9 @@ recorded as failed with its full charge and is never sent again.
 - **Admin speech and takes** answer `SPEECH_AUDIO_INVALID`.
 - **`pnpm voice:samples` and `render-assets`** stop with the code and keep the hold.
 
-An UNKNOWN voice call is none of this: it fails the reply, is never sent again and its money stays held.
+Nothing else goes to the text this way. A billed call whose audio we could not store (`WEB_AUDIO_STORAGE_FAILED`), or that timed out or
+was aborted before its audio was judged, fails the reply with its bill recorded. An UNKNOWN voice call fails it too, is never sent
+again, and its money stays held.
 
 **What is recorded for a refused WAV** (`wav` in the call's `receipt_json`; the two scripts print it with the error, their ledger holds
 no receipt text): the body length, the RIFF size, the tag and declared size of each chunk (at most 8), and the offset where `RIFF`

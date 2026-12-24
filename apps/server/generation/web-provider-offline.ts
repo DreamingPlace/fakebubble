@@ -1034,7 +1034,7 @@ export class WebProviderOffline {
     });
   }
   /**
-   * A voice call that ran and gave no usable audio: its bill is known and recorded in full, and the reply asks for the text
+   * A voice call that ran and whose audio was refused: its bill is known and recorded in full, and the reply asks for the text
    * publication. Returns false when the claim is no longer this reply's (or its player's content is gone): then only the bill is
    * recorded, and the reply ends the way its state says.
    */

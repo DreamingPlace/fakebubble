@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { WebProviderExecutor } from '../../../../apps/server/generation/web-provider-executor.ts';
-import { fishTransport } from '../../../../apps/server/generation/web-provider-runner.ts';
+import { fishTransport, type FakeFish } from '../../../../apps/server/generation/web-provider-runner.ts';
 import { installReplyEnds } from '../../../../apps/server/budget/web-reply-ends-schema.ts';
 import { chargeAdmission, ensureBalance, reconcilePoints } from '../../../../apps/server/admission/web-points.ts';
 import { currentPrices } from '../../../../apps/server/admission/web-model-settings.ts';
@@ -9,6 +9,7 @@ import { syntheticTone } from '../../../../apps/server/platform/web-local-fake.t
 import type { WebRuntimeStore as WebStore } from '../../../../apps/server/platform/web-store-contract.ts';
 import { WEB_LIMITS } from '../../../../config/web-v1.ts';
 import { FishAudio } from '../../../../workers/audio/fish.ts';
+import { SpeechFailure } from '../../../../workers/audio/validation-error.ts';
 import { acceptedAuditEnvelope, draftEnvelope } from '../../../text-fixtures.ts';
 import { GenerationBudget, modelFixture } from '../../fixtures/model-choice.ts';
 
@@ -19,11 +20,13 @@ import { GenerationBudget, modelFixture } from '../../fixtures/model-choice.ts';
 function reply(
   t: test.TestContext,
   voice: (n: number, f: ReturnType<typeof modelFixture>) => Response,
-  options: { twoBubbles?: boolean; budget?: GenerationBudget; model?: 's3-pro' | 'drama-3' } = {},
+  options: { twoBubbles?: boolean; budget?: GenerationBudget; fish?: FakeFish; model?: 's3-pro' | 'drama-3' } = {},
 ) {
   let sent = 0;
   const model = options.model ?? 's3-pro';
-  const fish = fishTransport(new FishAudio({ apiKey: 'offline-only', model, fetch: async () => voice(++sent, f) }));
+  const fish =
+    options.fish ??
+    fishTransport(new FishAudio({ apiKey: 'offline-only', model, fetch: async () => voice(++sent, f) }));
   const f: ReturnType<typeof modelFixture> = modelFixture(t, {
     chosen: null,
     siteVoiceModel: model,
@@ -213,6 +216,31 @@ test('silence is a refused voice too: published as text', async (t) => {
   assert.equal(s.operation().status, 'published');
   assert.equal(s.speech()[0]!.receipt.failure, 'SILENT_AUDIO_RESPONSE');
   assert.equal(s.sent(), 1);
+});
+
+test('a billed call that was given up before its audio was judged fails the reply as before: no text, the bill recorded', async (t) => {
+  for (const code of ['AUDIO_REQUEST_TIMEOUT', 'AUDIO_REQUEST_ABORTED'])
+    await t.test(code, async (t) => {
+      const s = reply(t, truncated, {
+        fish: async (wire) => {
+          throw new SpeechFailure(code, {
+            provider: 'fish',
+            model: wire.model,
+            elapsedMs: 1,
+            requestId: 'fish-1',
+            inputCharacters: [...wire.speech.text].length,
+            inputUTF8Bytes: wire.billedTextBytes,
+            billedAmount: null,
+          });
+        },
+      });
+      await s.play();
+      assert.deepEqual(s.operation(), { status: 'failed', quota_state: 'released' });
+      assert.deepEqual(s.bubbles(), []);
+      const [call] = s.speech();
+      assert.deepEqual([call!.state, call!.outcome, call!.charged], ['known', 'failed', call!.held]);
+      assert.equal(call!.receipt.failure, code);
+    });
 });
 
 test('an UNKNOWN voice call is not a failed one: no text, no second call, and the money stays held', async (t) => {
