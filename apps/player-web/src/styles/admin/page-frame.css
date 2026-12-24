@@ -1,5 +1,5 @@
 /* ======================================================================================================================
-   Part 24b-3: calmer colour, one page frame, a sidebar that stays, no endless pages (design/burbur-v2: Palette, WorkbenchV3).
+   Console page frame: calmer colour, one page frame, a sidebar that stays, no endless pages (design/burbur-v2: Palette, WorkbenchV3).
    This block is last in the console: the tokens (--ad-*) are defined on the shell above; here the page itself scrolls, the sidebar is
    sticky, every page has the same title row and the same content grid, and the buttons, chips and fields share one height scale
    (32 for what sits in a row, 40 for what stands alone). Motion is multiplied by --ad-motion as before (0 under reduced motion).
