@@ -4,7 +4,7 @@ One table, `apps/server/platform/web-refusal-status.ts`. 409 means "the state mo
 
 Current mappings, grouped by HTTP status. Historical annotations record changes from the old behaviour where documented.
 
-## 400 — the request itself is wrong or incomplete (125)
+## 400 — the request itself is wrong or incomplete (126)
 
 - `ACCOUNT_DELETE_CONFIRM_INVALID`
 - `ADMIN_CODE_INVALID`
@@ -129,6 +129,7 @@ Current mappings, grouped by HTTP status. Historical annotations record changes 
 - `REHEARSAL_MODEL_UNAVAILABLE`
 - `REHEARSAL_NATURAL_NEEDS_PROFILE`
 - `REHEARSAL_REQUEST_INVALID`
+- `REHEARSAL_TEMPERATURE_INVALID`
 - `WORLDBG_DRAFT_TOO_LONG`
 - `WORLDBG_TEXT_INVALID`
 
