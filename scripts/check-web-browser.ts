@@ -89,16 +89,16 @@ const settle = (page: any, quiet = 300, limit = 15_000): Promise<void> =>
     { quiet, limit },
   );
 
-/** waits for every finite animation on the page (a sheet sliding in, a fade) to finish; endless ones (a breathing card) are not waited for. */
+/**
+ * waits until no finite animation runs on the page (a sheet sliding in, a fade); endless ones (a breathing card) are not waited for. It
+ * asks again in every frame: a browser may cancel a fade and start it anew on the way, and the one it was asked about is then not the last.
+ */
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
 const finished = (page: any): Promise<void> =>
-  page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY)
-        .map((a) => a.finished.catch(() => {})),
-    ).then(() => {}),
+  page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY),
   );
 
 /**
@@ -299,7 +299,9 @@ async function checkGroups(view: any) {
   const wear = async (colorScheme: 'light' | 'dark') => {
     worn = colorScheme;
     await view.emulateMedia({ colorScheme });
-    await view.waitForTimeout(700); // the theme's cross-fade
+    // The theme's cross-fade: theme.ts puts this class on with the new theme and takes it off when the time for the fade is up.
+    await view.locator(`html[data-theme="${colorScheme}"]:not(.theme-fade)`).waitFor({ state: 'attached' });
+    await finished(view);
   };
   // Every text reads at 4.5:1 or more, by day and by night; the disabled ones and the decorations are not text to read.
   const read = async (selectors: string[]) => {
@@ -685,19 +687,39 @@ async function checkGroups(view: any) {
     await menu('成员');
   }
 
-  // With reduced motion the same steps move nothing.
+  // With reduced motion the same steps move nothing. The page looks at every frame while reduced motion is on, so a short fade is seen
+  // however late this script asks, and what ended before it came on is never counted.
   await wear('light');
+  await view.evaluate(() => {
+    const moved = new Set<string>();
+    Object.assign(window, { moved });
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const look = () => {
+      if (!reduced.matches) return;
+      for (const move of document.getAnimations()) {
+        const target = (move.effect as KeyframeEffect | null)?.target;
+        const ms = Number(move.effect?.getComputedTiming().duration);
+        // The page's one rule for reduced motion leaves every transition 0.01 ms.
+        if (move.playState !== 'running' || !(ms > 1)) continue;
+        if (!target?.closest('.group-side, .group-page, .side-row, .main-area')) continue;
+        const name = move instanceof CSSTransition ? move.transitionProperty : (move as CSSAnimation).animationName;
+        moved.add(`${target.getAttribute('class')}: ${name}, ${ms} ms`);
+      }
+      requestAnimationFrame(look);
+    };
+    reduced.addEventListener('change', look);
+  });
   await view.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   const still = async (what: string) =>
     assert.deepEqual(
-      await view.evaluate(() =>
-        document.getAnimations().flatMap((move) => {
-          const target = (move.effect as KeyframeEffect | null)?.target;
-          const inside = target?.closest('.group-side, .group-page, .side-row, .main-area');
-          // The page's one rule for reduced motion leaves every transition 0.01 ms.
-          return inside && Number(move.effect!.getComputedTiming().duration) > 1 ? [target!.className.toString()] : [];
-        }),
-      ),
+      await view.evaluate(async () => {
+        // The step just taken shows in the next frame, which has been looked at by the one after it.
+        for (let frame = 0; frame < 2; frame += 1) await new Promise(requestAnimationFrame);
+        const { moved } = window as unknown as { moved: Set<string> };
+        const seen = [...moved];
+        moved.clear();
+        return seen;
+      }),
       [],
       `${what} stands still when motion is reduced`,
     );
@@ -1257,7 +1279,7 @@ try {
     await phone.close();
   }
   {
-    // Reduced motion: no dry jump - the turn is a short slide and fade, with at least one frame between start and end.
+    // Reduced motion: no dry jump - the turn is a short slide, with at least one frame between start and end.
     const { phone, view, touch } = await motionPhone(true);
     await markNext(view);
     await touch('touchStart', 280, 400);
@@ -1278,8 +1300,8 @@ try {
       await view
         .locator('.card-slot.is-active .card-shell')
         .evaluate((el: Element) => getComputedStyle(el).animationName),
-      'turn-fade',
-      'the new front card fades in briefly',
+      'none',
+      'the card slides; what is on it stands still',
     );
     await phone.close();
   }
