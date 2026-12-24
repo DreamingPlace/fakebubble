@@ -33,6 +33,12 @@ export interface ProviderModel {
   hangStage: 'draft' | 'review' | 'speech';
   /** Calls in flight above this get HTTP 429 (a provider concurrency limit). 0 = unlimited. */
   providerLimit: number;
+  /** Every Nth speech call is refused with HTTP 429. 0 = never. */
+  speech429Every?: number;
+  /** A draft whose required message holds this text is refused as content (HTTP 400). '' = never. */
+  refuseMarker?: string;
+  /** Replies hold one or two bubbles, decided by the message they answer. */
+  mixedBubbles?: boolean;
 }
 export const REALISTIC: ProviderModel = {
   scale: 1,
