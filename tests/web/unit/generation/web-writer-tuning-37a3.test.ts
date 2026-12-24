@@ -29,9 +29,13 @@ test('37a-3 pins: every v8 file and the whole set are pinned, and the new pin is
   const pinned: Record<string, string> = {
     'cast-context.md': '533488c6a6e27c0fba1ecc01317e24f05d7f9ff6f856cbc8d3d45b2fd0daa42f',
     'guard.md': 'cbfc5b4045709751d74759bc560200d720c4c708e1cee759a35022c67021c7cc',
+    'natural-addendum-gemini.md': '2373e9b7c9193d5b01f68fecc688bf4f5ebfd41a2e9b9d4fdb74e8712b7d3847',
+    'natural-addendum-grok.md': '2c5cb7e473b2e78637293fa2fcf8b178d3113e3567b2f82f340dc6675efdf44b',
     'natural-cast-layout.md': '41c87e64d6097e9da0ca986987825326dd8cb6eddcb814fe50727b2edd544d18',
+    'natural-examples-head.md': '1d2f58fc2487daf413196ac63a41c51cf6950ffe6d0f9dc1892c73d65c1f113b',
     'natural-guard.md': 'dda40efb858dc165c2a15b7c916350d09b4ebcfb598a10f2e9530caff557a071',
     'natural-layout.md': 'fcd9db95f04cd0efe15fca6f1caee4c0d4adba4ee04f7ecaf6dffbbde3a872f3',
+    'natural-writer.md': 'b7d54d5777691ab1b4f341ab88711cc79fcbd3fa653b5e11634ce7b76c0337fe',
     'writer-addendum-deepseek.md': '4fa7b9f3497637f3c8ef30d48f69c2af551afa5a5a4a5e302fbf0ab4b105f359',
     'writer-addendum-gemini.md': 'd430a20548be34d725518d1e36bd166be1bd9669d3e0bd44db6bf45e50c601ea',
     'writer-addendum-grok.md': 'af2561424f21aafc8568f4d1b6d5800ca0d1c5fcc03b4dc77306627040bdb70f',

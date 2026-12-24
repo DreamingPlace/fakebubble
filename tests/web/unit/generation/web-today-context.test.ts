@@ -358,10 +358,10 @@ const MAIN: Record<string, string> = {
  * ordinary day, which todayContext must not move either.
  */
 const NATURAL_LAYOUT: Record<string, string> = {
-  'draft:natural:undefined': 'a0b0b4dfe11c21cbc8ff65a9b9d5f70bd7bb262d8efe6fccdaf81aa0c593344a',
-  'draft:natural:deepseek': '870263c2682f919e1745068ff1804528353ffbd988fa9835caf69b0d402eeb2c',
-  'draft:natural:gemini': '01a422847c9152579c93c7d96b3cbd16b09146db951290cb1086a206a0bf870f',
-  'draft:natural:xai': 'ed3d24e7cd32d9c9cd048d3b2169f24df524d08c3cb917a9ca1084fed73a2bf8',
+  'draft:natural:undefined': '3052ee8f8d9cdb2bf1d2de555ae573b886a50815a5442fe28555f1759fd93952',
+  'draft:natural:deepseek': '5c58e6bb1d75b95687e9e785c0266d66764b54ec32a496e6a49a057174a50746',
+  'draft:natural:gemini': 'c36d893a2b7e3289c51fb677e9224002b8e57da2c8d40fd30d417240982174e8',
+  'draft:natural:xai': '088a2642b7ee2b771f0a21b327a905a39789e040ef3a719ad3f76d3747715612',
 };
 
 test('an ordinary day: the draft messages (every provider) and both guards are the bytes origin/main built, the natural draft its layout', () => {

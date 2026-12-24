@@ -85,10 +85,29 @@ test('the draft: the same system message as in private, and who is in the group,
   for (const message of rest.messages) {
     delete message.author;
     delete message.mentions;
-    if (message.replyTo) delete message.replyTo.author;
   }
+  // A quoted bubble names its author in both chats (by name in a group, 你 in private).
+  for (const message of [...rest.messages, ...was.messages]) if (message.replyTo) delete message.replyTo.author;
   assert.deepEqual(rest, was);
   assert.ok(!own[1]!.content.includes('group'));
+});
+
+test('the draft names who wrote a quoted bubble: a member by name, her own included, and the player as 对方', () => {
+  const quoted = (author: string | null) => {
+    const request = talk(true);
+    const last = request.messages.at(-1)!;
+    const replyTo = {
+      ...last.replyTo!,
+      authorKind: author === null ? ('player' as const) : ('character' as const),
+      authorId: author ?? 'text-player',
+    };
+    const messages = [...request.messages.slice(0, -1), { ...last, replyTo }];
+    return userOf(writerDraftMessages({ ...request, messages })).messages.at(-1).replyTo.author;
+  };
+  assert.equal(quoted(MATE.id), '队友');
+  assert.equal(quoted(SELF.id), SELF.name);
+  assert.equal(quoted('left'), '已离开的成员');
+  assert.equal(quoted(null), '对方');
 });
 
 test('the guard: the lighter prompt with the group note after it, and the authors in what it reads', () => {
