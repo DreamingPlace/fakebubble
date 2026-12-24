@@ -18,6 +18,8 @@
  *   file-content-count       tracked files in scope whose text matches `pattern`
  *   line-count               lines in scope that match `pattern`
  *   map-entries              entries of the object literal declared as `name` in `file`
+ *   sql-outside-store        SQL literals in scope that match `pattern` and are not the first argument of `store.run(...)`, the one
+ *                            call that counts the write (an SQL text whose table name is filled in at run time cannot be matched)
  *
  * `flags` (optional) are the regular expression flags of `pattern` (`i` for case-insensitive).
  *
@@ -43,7 +45,8 @@ interface Metric {
     | 'file-count'
     | 'file-content-count'
     | 'line-count'
-    | 'map-entries';
+    | 'map-entries'
+    | 'sql-outside-store';
   pattern?: string;
   flags?: string;
   files?: string[];
@@ -202,6 +205,16 @@ function stylesheet(file: string): string {
   return file === mainCssPath ? main.css : (text(file) ?? '');
 }
 
+/** True for the SQL argument of `store.run(...)`, also when the store is held as a property (`this.store.run`). */
+function isStoreRunSql(node: ts.Node): boolean {
+  const call = node.parent;
+  if (!ts.isCallExpression(call) || call.arguments[0] !== node) return false;
+  if (!ts.isPropertyAccessExpression(call.expression) || call.expression.name.text !== 'run') return false;
+  const owner = call.expression.expression;
+  if (ts.isIdentifier(owner)) return owner.text === 'store';
+  return ts.isPropertyAccessExpression(owner) && owner.name.text === 'store';
+}
+
 function measure(metric: Metric): number {
   switch (metric.kind) {
     case 'file-count': {
@@ -257,6 +270,22 @@ function measure(metric: Metric): number {
       if (entries < 0)
         throw new Error(`ratchet: ${metric.id}: no object literal named ${metric.name} in ${metric.file}`);
       return entries;
+    }
+    case 'sql-outside-store': {
+      const pattern = new RegExp(metric.pattern!, metric.flags);
+      let n = 0;
+      const visit = (node: ts.Node) => {
+        const sql = ts.isStringLiteralLike(node)
+          ? node.text
+          : ts.isTemplateExpression(node)
+            ? [node.head, ...node.templateSpans.map((span) => span.literal)].map((part) => part.text).join('?')
+            : null;
+        if (sql !== null && pattern.test(sql) && !isStoreRunSql(node)) n++;
+        ts.forEachChild(node, visit);
+      };
+      for (const path of inScope(metric))
+        visit(ts.createSourceFile(path, text(path) ?? '', ts.ScriptTarget.Latest, true));
+      return n;
     }
   }
 }

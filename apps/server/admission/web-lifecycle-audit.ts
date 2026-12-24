@@ -65,6 +65,9 @@ const handled = new Set([
   'web_chat_resets',
   // The player's groups: the cleaners delete them with the world (purgeGroupsWorld), members first; the generic check proves them gone.
   'web_groups',
+  // Who was picked to speak in each group turn: deleted with the world (purgeGroupTurnsWorld), the speakers first.
+  'web_group_turns',
+  'web_group_turn_speakers',
   // The sealed keys and the key/model frozen per BYOK reply go with the world (purgeByokWorld); byokResidue checks them gone.
   'web_byok_keys',
   'web_byok_operations',

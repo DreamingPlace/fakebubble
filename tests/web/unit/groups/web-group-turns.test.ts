@@ -13,8 +13,8 @@ import { CAST, groupChatFixture } from '../../fixtures/group-chat.ts';
 const [WEI, JOJO, JIMI] = CAST;
 const code = (expected: string) => ({ code: expected });
 
-/** A registered player with a group of three, and the turns with a chosen "random" member: 0 = the first who can answer. */
-function setup(t: TestContext, random = 0) {
+/** A registered player with a group of three, and the turns with a fixed director seed. */
+function setup(t: TestContext) {
   const f = groupChatFixture(t);
   const { store, clock, application } = f;
   const player = f.player('a@example.com');
@@ -23,7 +23,7 @@ function setup(t: TestContext, random = 0) {
     name: '周末小队',
     characterIds: [WEI, JOJO, JIMI],
   }).group.groupId;
-  const turns = new WebTurns(store, clock, application.admission, undefined, application.groups, () => random);
+  const turns = new WebTurns(store, clock, application.admission, undefined, application.groups, () => 'seed');
   const say = (text: string, extra: { requestId?: string; quoteMessageId?: string; mentions?: string[] } = {}) =>
     turns.addGroupBubble(player, { requestId: randomUUID(), groupId, text, ipHash: 'a'.repeat(64), ...extra });
   const close = () => {
@@ -47,8 +47,8 @@ function setup(t: TestContext, random = 0) {
   return { ...f, visitor: f.player, player, groupId, turns, say, close, offline, freeze, end };
 }
 
-test('who answers: the first member the turn @mentions who can answer now, else a random one of those who can', (t) => {
-  const f = setup(t, 0.5);
+test('who answers first: the first member the turn @mentions who can answer now, else one of those who can', (t) => {
+  const f = setup(t);
   const answers = (mentions: string[][]) => {
     for (const ids of mentions) f.say('在吗', ids.length ? { mentions: ids } : {});
     const view = f.close();
@@ -61,11 +61,11 @@ test('who answers: the first member the turn @mentions who can answer now, else 
     JIMI,
     'the first mention of the turn, in the order they were written',
   );
-  assert.equal(answers([[]]), JOJO, 'nobody mentioned: a random member (0.5 of three is the second)');
+  assert.equal(answers([[]]), JIMI, 'nobody mentioned: the director picks, here by the fixed seed');
   f.offline(JIMI);
   assert.equal(answers([[JIMI, WEI]]), WEI, 'a mentioned member who is offline is passed over');
-  assert.equal(answers([[JIMI]]), JOJO, 'only an offline member mentioned: a random one of the two left');
-  // One reply per turn, whoever was mentioned.
+  assert.equal(answers([[JIMI]]), WEI, 'only an offline member mentioned: the director picks among the two left');
+  // Each first reply failed, so no turn had a second speaker.
   assert.equal(f.store.get<{ n: number }>('SELECT count(*) n FROM web_operations')!.n, 4);
 });
 
@@ -206,6 +206,8 @@ test('one reply at a time for a player: the private chat waits for the group, an
   };
   const next = () => {
     f.end(f.store.get<{ id: string }>("SELECT id FROM web_operations WHERE status='text_running'")!.id);
+    // The batch that waited for the whole group turn closes once that turn has ended.
+    turns.pass();
     return claims();
   };
   f.say('先问群里');
@@ -221,8 +223,7 @@ test('one reply at a time for a player: the private chat waits for the group, an
 });
 
 test('members change between the bubble and the answer: the added one can be picked, the removed one cannot', (t) => {
-  // 0.99: the last of those who can answer, so the member just added.
-  const f = setup(t, 0.99);
+  const f = setup(t);
   const { groups } = f.application;
   const pair = groups.create(f.player, { requestId: 'pair', name: undefined, characterIds: [WEI, JOJO] }).group.groupId;
   const say = (text: string, mentions: string[] = []) =>
@@ -246,7 +247,7 @@ test('members change between the bubble and the answer: the added one can be pic
   assert.deepEqual(members(f.freeze(added.operationId!)), [WEI, JOJO, JIMI]);
   f.end(added.operationId!);
 
-  say('小吉呢', [JIMI]);
+  say('小吉呢', [JIMI, JOJO]);
   groups.removeMember(f.player, pair, JIMI);
   const next = close();
   assert.equal(next.characterId, JOJO, 'mentioned, then removed: passed over');

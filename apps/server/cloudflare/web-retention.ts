@@ -1,5 +1,6 @@
 import { purgeBroadcastWorld } from '../broadcast/web-broadcast-schema.ts';
 import { purgeGroupsWorld } from '../groups/web-groups-schema.ts';
+import { purgeGroupTurnsWorld } from '../groups/web-group-turns-schema.ts';
 import { purgeShareWorld } from '../share/web-share-schema.ts';
 import { purgeByokWorld } from '../byok/web-byok.ts';
 import { purgeTurnsWorld } from '../turns/web-turn-schema.ts';
@@ -999,7 +1000,8 @@ export class WebCloudRetention {
       purgeFeedbackWorld(this.store, world);
       // The world's chat resets (which beat, when).
       purgeChatResetsWorld(this.store, world);
-      // The world's groups and their members.
+      // The world's groups, their members and who was picked to speak in each turn.
+      purgeGroupTurnsWorld(this.store, world);
       purgeGroupsWorld(this.store, world);
       this.sub = 'messages';
       this.store.run('DELETE FROM messages WHERE world_id=?', world);

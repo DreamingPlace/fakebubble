@@ -398,6 +398,21 @@ export class WebByok {
     );
     return { provider: pick.provider, model: pick.model };
   }
+  /**
+   * A later speaker of a group turn is written on the key, model and voice decision frozen for the turn's first reply. Nothing is
+   * frozen when that reply was not on a key.
+   */
+  copyForOperation(from: string, to: string) {
+    if (!webByokInstalled(this.store)) return;
+    this.store.run(
+      `INSERT INTO web_byok_operations(operation_id,world_id,conversation_id,key_id,provider,model,check_model,voice_decided,voice_allowed,created_at)
+      SELECT ?,world_id,conversation_id,key_id,provider,model,check_model,voice_decided,voice_allowed,? FROM web_byok_operations
+      WHERE operation_id=?`,
+      to,
+      this.now(),
+      from,
+    );
+  }
   /** Is this reply written on a player's key. */
   isByok(operationId: string) {
     return (

@@ -9,6 +9,7 @@ import { WebTurns } from '../turns/web-turns.ts';
 import { WebChatReset } from '../admission/web-chat-reset.ts';
 import { chatResetInstalled, chatResetsBetween } from '../admission/web-chat-reset-schema.ts';
 import { WebGroups } from '../groups/web-groups.ts';
+import { quietOperations } from '../groups/web-group-turns-schema.ts';
 import { WebFeedback } from '../turns/web-feedback.ts';
 import { WebFeedbackAdmin } from '../turns/web-feedback-admin.ts';
 import { WebByok, type ByokOptions } from '../byok/web-byok.ts';
@@ -940,7 +941,7 @@ export class WebProviderApplication {
       `
       SELECT m.seq,m.id,m.body,m.created_at,o.id operation_id,NULL speaker,m.mentioned_ids_json,'input' origin,NULL ordinal,
           NULL media_id,NULL duration_ms,0 via_backup,NULL chosen_model,NULL actual_model,NULL price_version
-        FROM web_operations o JOIN messages m ON m.id=o.input_message_id
+        FROM web_operations o JOIN messages m ON m.id=o.input_message_id AND m.author_kind='player'
         WHERE o.principal_id=? AND o.world_id=? AND o.conversation_id=? AND m.seq<?${
           chatResetInstalled(this.store)
             ? ` AND NOT EXISTS (SELECT 1 FROM web_chat_resets r
@@ -1069,7 +1070,8 @@ export class WebProviderApplication {
       before: page.length ? this.cursor(principal.principalId, page[0]!.seq, conversationId) : null,
       hasMore: all.length > 50,
     };
-    if (group)
+    if (group) {
+      const quiet = quietOperations(this.store, principal.world_id, conversationId);
       return {
         characterId: null,
         conversationId,
@@ -1077,6 +1079,7 @@ export class WebProviderApplication {
           ...message(row, ''),
           characterId: row.speaker,
           ...(row.mentioned_ids_json ? { mentions: JSON.parse(row.mentioned_ids_json) as string[] } : {}),
+          ...(row.speaker && quiet.has(row.operation_id) ? { autoplay: false as const } : {}),
         })),
         events: this.groups.events(
           principal,
@@ -1086,6 +1089,7 @@ export class WebProviderApplication {
         ),
         ...rest,
       };
+    }
     return { characterId: own!, conversationId, messages: page.map((row) => message(row, own!)), ...rest };
   }
 }

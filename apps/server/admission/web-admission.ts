@@ -26,9 +26,11 @@ import {
   hasPoints,
   offeredModels,
   isInvited,
+  modelChoiceTablesExist,
   quote,
   recordUnmetered,
 } from './web-points.ts';
+import { groupTurnRunning, notAFollowerSql } from '../groups/web-group-turns-schema.ts';
 import { effectiveTier } from './web-model-settings.ts';
 import { freezeReviewModel } from './web-review-model.ts';
 import { ensureRegisteredBonus, type BonusEmailKey } from './web-registered.ts';
@@ -63,6 +65,10 @@ interface OperationRow {
   deadline_at: number;
 }
 type Terminal = 'cancelled' | 'failed';
+const TRANSIENT = new Set(['QUEUE_FULL', 'WEB_USER_QUEUE_FULL', 'WEB_DAILY_LIMIT_REACHED']);
+/** A refusal that passes by itself: whoever is waiting tries again later. */
+export const transientRefusal = (error: unknown) =>
+  error instanceof RetryAfterError || (error instanceof DomainError && TRANSIENT.has(error.code));
 interface AdmitInput {
   principalId: string;
   requestId: string;
@@ -76,6 +82,12 @@ interface AdmitInput {
    * no daily cap, no player key, the default model, not counted as the player chatting), and the budget is reserved as for any reply.
    */
   ownerPays?: true;
+  /**
+   * A later speaker of a group turn, admitted on the line of the speaker before it: the id of the turn's first reply. The turn was
+   * paid for once, by that reply, so this one charges nothing and counts against no allowance or cap, takes that reply's model or
+   * key, and is not counted as the player chatting. The budget is reserved as for any reply.
+   */
+  follows?: string;
   dryRun?: boolean;
 }
 
@@ -214,9 +226,12 @@ export class WebAdmission {
       // charged, so the per-day reply cap stays as its invisible abuse guard. Decided from the EFFECTIVE tier, not the kind.
       // A reply on the player's own key (a signed-up player who chose a model of one of their keys): no text points, no trial reply,
       // no daily cap; the player's own provider account pays for the text. The choice is frozen below.
-      const ownerPays = input.ownerPays === true;
-      const byok = ownerPays ? null : (this.byok?.peek(principal.id, principal.world_id) ?? null);
-      if (!ownerPays && !byok && (holderFree || eff?.kind === 'unlimited')) this.dailyLimit(principal.id);
+      const ownerPays = input.ownerPays === true,
+        follows = input.follows;
+      // Neither the owner's opening line nor a later speaker of a group turn costs the player anything.
+      const unbilled = ownerPays || follows !== undefined;
+      const byok = unbilled ? null : (this.byok?.peek(principal.id, principal.world_id) ?? null);
+      if (!unbilled && !byok && (holderFree || eff?.kind === 'unlimited')) this.dailyLimit(principal.id);
       const tier = freeTier(this.store);
       const trialWindowMs = tier.trialWindowMs;
       // The signup bonus is one more entitlement, decided HERE, before any reservation or provider call.
@@ -225,11 +240,11 @@ export class WebAdmission {
       // never used (its unused trial replies were converted into the opening balance). Everyone else, and every deployment
       // with the flag off, takes the path above unchanged.
       const pointsMode =
-        !ownerPays &&
+        !unbilled &&
         !byok &&
         (holderPoints || (trial && tier.on && hasPoints(this.store, principal.id, this.clock.now())));
       let free: 'trial' | 'extra' | 'bonus' | 'points' =
-        trial && tier.on && !pointsMode && !holderFree && !byok && !ownerPays
+        trial && tier.on && !pointsMode && !holderFree && !byok && !unbilled
           ? this.pickFreeEntitlement(principal, input, retention)
           : 'trial';
       // A registered player whose trial window is over has nothing left on the trial path; it is never told the trial
@@ -240,7 +255,7 @@ export class WebAdmission {
         !pointsMode &&
         !holderFree &&
         !byok &&
-        !ownerPays &&
+        !unbilled &&
         free === 'trial' &&
         isRegistered(this.store, principal.id) &&
         retention !== null &&
@@ -260,13 +275,13 @@ export class WebAdmission {
       // A trial guest may be allowed another model than DeepSeek (or several). The model is frozen into the operation like
       // any other; the reply still costs exactly one trial reply, whatever the model. A DeepSeek-only guest keeps no row at all.
       let guestModel: PlayerModelId | null = null;
-      if (trial && !pointsMode && !bonus && !holderFree && !byok && !ownerPays) {
+      if (trial && !pointsMode && !bonus && !holderFree && !byok && !unbilled) {
         const effective = effectiveModel(this.store, this.clock.now(), principal.id);
         if (effective !== DEFAULT_PLAYER_MODEL || canChooseModel(this.store, principal.id)) guestModel = effective;
       }
       // Both outside-the-counters entitlements are 'entitled' operations with a web_free_operations row: no IP window, no trial counter.
       // A points reply is entitled too, with a points event (and web_operation_models row) instead.
-      const counted = trial && !bonus && !extra && !points && !holderFree && !byok && !ownerPays;
+      const counted = trial && !bonus && !extra && !points && !holderFree && !byok && !unbilled;
       if (counted) {
         ensure(
           principal.trial_character_id === null || principal.trial_character_id === input.characterId,
@@ -286,6 +301,8 @@ export class WebAdmission {
 
       // A dry run stops here, after every read-only decision and before the first write.
       if (input.dryRun) return { dryRun: true as const };
+      // One reply at a time for a player: while a group turn runs, only its own speakers are admitted.
+      ensure(follows !== undefined || !groupTurnRunning(this.store, principal.id), 'WEB_USER_QUEUE_FULL');
       const now = this.clock.now();
       ensure(Number.isSafeInteger(now) && now >= 0, 'INVALID_TIME');
       if (lifecycle) ensure(now <= Number.MAX_SAFE_INTEGER - trialWindowMs, 'INVALID_TIME');
@@ -470,7 +487,9 @@ export class WebAdmission {
           ...operationValues,
         );
       }
-      if (byok) {
+      if (follows !== undefined) {
+        this.takeReplyChoice(follows, operationId, now);
+      } else if (byok) {
         // The key and model are frozen into the reply. The text costs no points; the voice costs the normal voice points, and a
         // player who is short on points gets the reply as text only (no error, no charge). Decided here, frozen with the key.
         const voiceAllowed = chargeByokVoice(this.store, now, principal.id, operationId);
@@ -507,9 +526,9 @@ export class WebAdmission {
       if (guestModel) recordUnmetered(this.store, now, operationId, guestModel);
       // A message was sent (the reply may still fail): the principal counts as a chatter of this UTC day.
       // A reset's opening line is not a message the player sent: it counts as neither.
-      if (!ownerPays) this.stats?.markActive(principal.id, 'chat', now);
+      if (!unbilled) this.stats?.markActive(principal.id, 'chat', now);
       // The same message counts for this character (per day and hour), and the user type of the reply is frozen here.
-      if (!ownerPays) this.stats?.markChat(principal.id, input.characterId, now);
+      if (!unbilled) this.stats?.markChat(principal.id, input.characterId, now);
       this.stats?.freezeUserType(this.store, operationId, principal.id, now);
       // The review model is frozen here too; a later switch only affects messages admitted after it.
       freezeReviewModel(this.store, operationId, now);
@@ -587,6 +606,16 @@ export class WebAdmission {
     return 'trial';
   }
 
+  /** A later speaker of a group turn is written by the first reply's model or key; its points were taken there. */
+  private takeReplyChoice(from: string, operationId: string, now: number) {
+    const chosen = modelChoiceTablesExist(this.store)
+      ? this.store.get<{ chosen: PlayerModelId }>('SELECT chosen FROM web_operation_models WHERE operation_id=?', from)
+          ?.chosen
+      : undefined;
+    if (chosen) recordUnmetered(this.store, now, operationId, chosen);
+    this.byok?.copyForOperation(from, operationId);
+  }
+
   /**
    * Rolling 24h cap on accepted player-initiated operations for an entitled principal. It runs at admission, before any
    * budget reservation or provider call; proactive character messages are not operations and the guest trial has its own cap.
@@ -596,14 +625,16 @@ export class WebAdmission {
     ensure(Number.isSafeInteger(now) && now >= 0, 'INVALID_TIME');
     const limit = webDailyReplyLimit(this.store);
     const since = now - 86_400_000;
+    // A group turn is one reply, however many characters speak in it.
+    const follower = notAFollowerSql(this.store);
     const count = this.store.get<{ count: number }>(
-      `SELECT count(*) count FROM web_operations WHERE principal_id=? AND created_at>? AND quota_state<>'released'`,
+      `SELECT count(*) count FROM web_operations WHERE principal_id=? AND created_at>? AND quota_state<>'released'${follower}`,
       principalId,
       since,
     )!.count;
     if (count < limit) return;
     const edge = this.store.get<{ created_at: number }>(
-      `SELECT created_at FROM web_operations WHERE principal_id=? AND created_at>? AND quota_state<>'released'
+      `SELECT created_at FROM web_operations WHERE principal_id=? AND created_at>? AND quota_state<>'released'${follower}
       ORDER BY created_at,id LIMIT 1 OFFSET ?`,
       principalId,
       since,

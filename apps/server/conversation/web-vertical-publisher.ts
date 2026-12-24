@@ -1,4 +1,4 @@
-import { turnMemberIds } from '../turns/web-turns.ts';
+import { turnMemberIds, turnPlayerIds } from '../turns/web-turns.ts';
 import { webTurnsInstalled } from '../turns/web-turn-schema.ts';
 import { isBroadcastMessage } from '../broadcast/web-broadcast-read.ts';
 import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
@@ -963,7 +963,15 @@ export class WebVerticalPublisher {
       this.store.run('UPDATE jobs SET published_message_id=? WHERE id=?', messageIds[0]!, claim.operationId);
       recordSceneBubble(this.user, scope, claim.operationId, candidate, published, now);
       touchScene(this.user, scope, claim.operationId, now);
-      recordDialogueMemories(this.user, scope, claim.operationId, candidate, published, members, now);
+      recordDialogueMemories(
+        this.user,
+        scope,
+        claim.operationId,
+        candidate,
+        published,
+        turnPlayerIds(this.store, claim.operationId, claim.inputMessageId),
+        now,
+      );
       recordRelationshipEvents(this.user, scope, claim.operationId, candidate, published, now);
       let footerMessageId: string | null = null;
       if (footerRequired && footer) {

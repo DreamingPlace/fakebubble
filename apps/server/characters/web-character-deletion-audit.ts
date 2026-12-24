@@ -119,8 +119,11 @@ export const operationScope = `SELECT id FROM web_operations WHERE principal_id=
   AND ? IN ('${EVERY_CHARACTER}',character_id)`;
 export const scopeArgs = (s: DeletionScope) => [s.principal_id, s.world_id, s.conversation_id, s.character_id] as const;
 
-/** What a deleted member's group keeps: the player's bubbles (their turn rows too) and the other members' lines. */
-const SHARED_IN_GROUP = new Set(['messages', 'dialogue_bubbles', 'outbox', 'web_turn_bubbles']);
+/**
+ * What a deleted member's group keeps: the player's bubbles (their turn rows too), the other members' lines and the group's turns
+ * (the member's own places in their lists are deleted).
+ */
+const SHARED_IN_GROUP = new Set(['messages', 'dialogue_bubbles', 'outbox', 'web_turn_bubbles', 'web_group_turns']);
 
 /**
  * Fail closed for unknown private tables; prove one conversation before touching any content: a character's private chat, a whole
@@ -208,6 +211,9 @@ export function auditCharacterDeletionScope(
       // The turn rows and the ratings of the conversation and the character are purged with it.
       'web_turn_bubbles',
       'web_feedback',
+      // A group's turns and who was picked to speak in them go with the group, or the character's places with the character.
+      'web_group_turns',
+      'web_group_turn_speakers',
       // 重新开始: the reset rows of the conversation and the character are purged with it.
       'web_chat_resets',
       // The key/model

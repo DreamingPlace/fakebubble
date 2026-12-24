@@ -17,9 +17,10 @@ fingerprint returned by its corresponding function.
   group chat request gets these rules too: its [group note](../../prompts/group/group-guard.md) is added after this prompt.
   The guard for a request without `naturalWriter` ([`guard.md`](../../prompts/v8/guard.md)) still asks for an unsure answer
   about an unrecorded past.
-- `WRITER_NATURAL_LAYOUT_SHA256 = 155e8ee0a4c8c9572953e9f7f6cd68f5acd6f9938c31e33ab68bacdbbc0f53c3`.
+- `WRITER_NATURAL_LAYOUT_SHA256 = 7b7d4d0395c0e1221741de9f76498617b591d4bd865dbc97481f4257c39aa8ba`.
   `naturalLayoutFingerprint()` covers the layout identifier (`b1_4layer_v1`), the
-  [draft layout note](../../prompts/v8/natural-layout.md), the [cast layout note](../../prompts/v8/natural-cast-layout.md), and the
+  [draft layout note](../../prompts/v8/natural-layout.md), the [cast layout note](../../prompts/v8/natural-cast-layout.md), the
+  natural draft's [own rules, addenda, examples head and quote authors](natural-writer.md), and the
   [cast-selection fingerprint](../../apps/server/cast/cast-select.ts): trigger splitting, selection budget, always-on count,
   player-message lookback, mention and trigger scores, minimum trigger length, and cast-view limit. It does not hash the cast
   content selected for an individual request.

@@ -150,15 +150,19 @@ export function pickExamples(
   return { situation, examples: Array.from({ length: count }, (_, i) => pool[(start + i) % pool.length]!.example) };
 }
 
-/** The block after the stable prefix ('' when nothing is picked). */
-export function profileExamplesBlock(examples: readonly Example[], name: string): string {
+/** The block after the stable prefix ('' when nothing is picked). The natural draft passes its own head. */
+export function profileExamplesBlock(
+  examples: readonly Example[],
+  name: string,
+  head: string = PROFILE_EXAMPLES_HEAD,
+): string {
   if (!examples.length) return '';
   const body = examples
     .map((example) =>
       [`玩家：${example.player ?? ''}`, ...(example.reply ?? []).map((line) => `${name}：${line}`)].join('\n'),
     )
     .join('\n\n');
-  return `${PROFILE_EXAMPLES_HEAD}\n${body}`;
+  return `${head}\n${body}`;
 }
 
 /** The pin of 新+档案: its words, its limits and its rules. Changing any of them changes this hash on purpose. */

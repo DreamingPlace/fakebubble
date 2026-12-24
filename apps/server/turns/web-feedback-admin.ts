@@ -12,7 +12,7 @@ import {
   reviewCodeFor,
   reviewLabel,
 } from '../review/web-chat-review.ts';
-import { turnMemberIds } from './web-turns.ts';
+import { turnPlayerIds } from './web-turns.ts';
 import { webFeedbackInstalled } from './web-feedback-schema.ts';
 
 /**
@@ -226,7 +226,7 @@ export class WebFeedbackAdmin {
         row.operation_id,
       );
       const lines = input
-        ? turnMemberIds(this.store, row.operation_id, input.input_message_id)
+        ? turnPlayerIds(this.store, row.operation_id, input.input_message_id)
             .map((id) => this.store.get<{ body: string }>('SELECT body FROM messages WHERE id=?', id)?.body)
             .filter((body): body is string => typeof body === 'string')
             .map(clean)
