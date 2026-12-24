@@ -30,6 +30,7 @@ import { clearVoiceProgress, setVoiceProgress } from './voice-progress.ts';
 import { openShareSheet, shareCopy } from '../share/share-sheet.ts';
 import { attachLongPress, MENU_ICONS, openMessageMenu, type MenuSet } from '../chat/message-menu.ts';
 import { quoteBlock, quoteStrip, type QuoteDraft } from '../chat/quote.ts';
+import type { ChatSession, ChatThread, ShownMessage } from '../chat/thread.ts';
 
 export type Shell = {
   say(message: string): void;
@@ -99,12 +100,57 @@ export function crossfadeTitle(title: HTMLElement, previous: string, ms = 180) {
   out.onfinish = () => ghost.remove();
 }
 
+/** A header that says something else for a while: the new words fade in over the old ones. */
+export function swapTitle(title: HTMLElement, next: string) {
+  if (title.textContent === next) return;
+  const previous = title.textContent ?? '';
+  title.textContent = next;
+  crossfadeTitle(title, previous);
+}
+
+/**
+ * Sends one bubble. When no answer says whether it arrived, the SAME request is sent once more: a bubble is idempotent per request
+ * id, so this finds the stored one or stores it once, and never makes a second bubble. Still no answer: `SEND_UNKNOWN`, and
+ * nothing more is sent.
+ */
+export async function deliverBubble<T>(send: () => Promise<T>): Promise<T> {
+  try {
+    return await send();
+  } catch (error) {
+    if (
+      error instanceof ProviderApiError &&
+      error.status >= 400 &&
+      error.status < 500 &&
+      error.status !== 408 &&
+      error.code !== 'PROTOCOL_INVALID'
+    )
+      throw error;
+    try {
+      return await send();
+    } catch {
+      throw new ProviderApiError(0, 'SEND_UNKNOWN');
+    }
+  }
+}
+
+/** Under a bubble of the player: what became of it. */
+export function noteSendState(row: HTMLElement, state: 'not-sent' | 'delivery-unconfirmed', text: string) {
+  row.classList.add(state);
+  const note = document.createElement('span');
+  note.className = 'message-send-state';
+  note.setAttribute('role', 'status');
+  note.textContent = text;
+  row.append(note);
+}
+
 type VoiceEntry = {
-  message: WebProviderMessage;
+  message: ShownMessage;
   characterId: WebProviderCharacterId;
   card: HTMLElement | null;
   button: HTMLElement | null;
   played: boolean;
+  /** Blocked autoplay pulses the button and keeps the queue (a group chat). */
+  pulse?: boolean;
 };
 
 export class LiveBinding {
@@ -116,6 +162,8 @@ export class LiveBinding {
   private readonly voices = new Map<string, VoiceEntry>();
   private readonly replies = new Map<string, VoiceEntry[]>();
   private nowPlaying: VoiceEntry | null = null;
+  /** The play button that waits for a tap because autoplay was blocked. Nothing else starts until then. */
+  private pulsing: HTMLElement | null = null;
   /** Voice messages waiting for the current clip to end, in arrival order. Emptied when the player leaves the chat. */
   private queue: VoiceEntry[] = [];
   /** A clip is being fetched: the queue must not start another one. */
@@ -144,8 +192,8 @@ export class LiveBinding {
   private readonly messageById = new Map<string, WebProviderMessage>();
   /** The player's own 👍 / 👎 on character replies. */
   private readonly ratings = new Map<string, NonNullable<WebProviderMessage['rating']>>();
-  /** The bubble each character's composer is quoting. */
-  private readonly quotes = new Map<WebProviderCharacterId, QuoteDraft>();
+  /** The bubble each chat's composer is quoting, by character or group. */
+  private readonly quotes = new Map<string, QuoteDraft>();
   /** Bubbles are sent one after another, in the order they were typed. */
   private readonly sendChain = new Map<WebProviderCharacterId, Promise<void>>();
   private viewRevision = 0;
@@ -240,6 +288,25 @@ export class LiveBinding {
       registered: this.hasLogin,
       login: () => void this.openAccount('login'),
       fail: (error: unknown) => this.fail(error),
+      chat: this.chatSession(),
+    };
+  }
+  private chatSession(): ChatSession {
+    return {
+      row: (thread, message) => this.row(thread, message),
+      adopt: (thread, row, message) => {
+        this.messageById.set(message.messageId, message);
+        this.attachMenu(thread, row, '.text-bubble');
+      },
+      quote: (key) => this.quotes.get(key) ?? null,
+      clearQuote: (thread) => this.clearQuote(thread),
+      queueReply: (operationId) => this.queueReply(operationId),
+      stopVoice: () => this.stopVoice(),
+      markUnanswered: (card, ids, state, text) => this.markUnanswered(card, ids, state, text),
+      refreshAccess: () => this.refreshAccess(),
+      modelMenu: (name, accent) => this.modelMenu(name, accent),
+      fail: (error) => this.fail(error),
+      wait: (ms) => this.wait(ms),
     };
   }
   catalog() {
@@ -933,6 +1000,8 @@ export class LiveBinding {
   }
 
   private stopAudio() {
+    this.pulsing?.removeAttribute('data-blocked');
+    this.pulsing = null;
     this.clearProgress();
     this.audio?.pause();
     if (this.audioUrl?.startsWith('blob:')) URL.revokeObjectURL(this.audioUrl);
@@ -984,17 +1053,26 @@ export class LiveBinding {
     audio.addEventListener('ended', finish);
     audio.addEventListener('error', finish);
     void audio.play().catch(() => {
-      if (this.audio === audio) {
+      const current = this.audio === audio;
+      if (current) {
         // Blocked autoplay: release the clip; a tap on the bubble resumes the queue from there.
         if (entry) entry.played = false;
         this.stopAudio();
       }
-      this.shell?.say('点一下再播放语音');
+      if (!entry?.pulse) {
+        this.shell?.say('点一下再播放语音');
+        return;
+      }
+      if (!current) return;
+      this.pulsing = entry.button;
+      this.pulsing?.setAttribute('data-blocked', 'true');
     });
   }
 
   private canContinue(entry: VoiceEntry) {
-    return !document.hidden && !!entry.card?.classList.contains('is-chat');
+    // A group's chat keeps its card while its page is closed (`is-away`): nothing of it plays then.
+    const card = entry.card;
+    return !document.hidden && !!card?.classList.contains('is-chat') && !card.classList.contains('is-away');
   }
 
   private get playbackBusy() {
@@ -1003,8 +1081,8 @@ export class LiveBinding {
 
   /** Puts a voice message at the back of the queue; it plays when the current clip ends (at once if nothing plays). */
   private enqueue(entry: VoiceEntry) {
-    if (!entry.message.audio?.mediaId || entry.played || this.queue.includes(entry) || this.nowPlaying === entry)
-      return;
+    if (!entry.message.audio?.mediaId || entry.message.autoplay === false) return;
+    if (entry.played || this.queue.includes(entry) || this.nowPlaying === entry) return;
     this.queue.push(entry);
     entry.button?.setAttribute('data-queued', 'true');
     this.pump();
@@ -1012,7 +1090,7 @@ export class LiveBinding {
 
   /** Starts the next waiting clip when nothing is playing. Leaving the chat or hiding the page drops the queue. */
   private pump() {
-    if (this.playbackBusy) return;
+    if (this.playbackBusy || this.pulsing) return;
     let next: VoiceEntry | undefined;
     while ((next = this.queue.shift())) {
       next.button?.removeAttribute('data-queued');
@@ -1069,7 +1147,9 @@ export class LiveBinding {
     // A tap on purpose wins over whatever plays or waits; the queue then continues from this message: the rest of
     // its own reply first, then what was already waiting.
     const reply = this.replies.get(message.operationId ?? message.messageId) ?? [];
-    const following = reply.slice(reply.indexOf(entry) + 1).filter((item) => !item.played);
+    const following = reply
+      .slice(reply.indexOf(entry) + 1)
+      .filter((item) => !item.played && item.message.autoplay !== false);
     this.clearQueued();
     this.queue = [...new Set([...following, ...this.queue])].filter((item) => item !== entry);
     for (const item of this.queue) item.button?.setAttribute('data-queued', 'true');
@@ -1102,14 +1182,30 @@ export class LiveBinding {
     }
   }
 
-  private row(characterId: WebProviderCharacterId, message: WebProviderMessage, card: HTMLElement) {
+  /** The private chat of one character. */
+  private threadOf(characterId: WebProviderCharacterId, card: HTMLElement): ChatThread {
     const shell = this.shell!;
+    return {
+      key: characterId,
+      card,
+      speaker: () => ({
+        name: shell.name(characterId),
+        mark: shell.mark(characterId),
+        portrait: shell.portrait?.(characterId) ?? null,
+      }),
+      quotedName: () => shell.name(characterId),
+      share: true,
+      pulse: false,
+    };
+  }
+
+  private row(thread: ChatThread, message: ShownMessage) {
     const row = document.createElement('div');
     row.dataset.messageId = message.messageId;
     this.messageById.set(message.messageId, message);
     if (message.rating) this.ratings.set(message.messageId, message.rating);
     const quote = (bubble: HTMLElement) => {
-      if (message.quote) bubble.prepend(quoteBlock({ ...message.quote }, shell.name(characterId)));
+      if (message.quote) bubble.prepend(quoteBlock({ ...message.quote }, thread.quotedName(message)));
     };
     if (message.author === 'narration') {
       // Where the chat was started over: a line of the story, nobody's message (no bubble, no menu, no avatar).
@@ -1127,17 +1223,18 @@ export class LiveBinding {
       bubble.textContent = message.text;
       quote(bubble);
       row.append(bubble);
-      this.attachMenu(characterId, row, '.text-bubble');
+      this.attachMenu(thread, row, '.text-bubble');
       return row;
     }
+    const speaker = thread.speaker(message.characterId);
     if (message.deliveryFallback === 'text') {
       // Voice was busy or unavailable: the reply arrives as an ordinary text bubble. No error, retry or notice.
       row.className = 'message-row incoming';
       const avatar = document.createElement('span');
       avatar.className = 'avatar message-avatar';
       avatar.setAttribute('aria-hidden', 'true');
-      avatar.textContent = shell.mark(characterId);
-      mountPortrait(avatar, shell.portrait?.(characterId) ?? null);
+      avatar.textContent = speaker.mark;
+      mountPortrait(avatar, speaker.portrait);
       const bubble = document.createElement('p');
       bubble.className = 'text-bubble incoming-text';
       bubble.textContent = message.text;
@@ -1149,7 +1246,7 @@ export class LiveBinding {
         row.append(avatar, stack);
       } else row.append(avatar, bubble);
       this.showRating(row, message.messageId, false);
-      this.attachMenu(characterId, row, '.text-bubble');
+      this.attachMenu(thread, row, '.text-bubble');
       return row;
     }
     row.className = 'message-row incoming';
@@ -1161,13 +1258,21 @@ export class LiveBinding {
         }</button>
         <button class="transcript-toggle" type="button" aria-expanded="false">转文字</button>
       </div><p class="transcript" hidden></p></div>`;
-    row.querySelector('.message-avatar')!.textContent = shell.mark(characterId);
-    mountPortrait(row.querySelector<HTMLElement>('.message-avatar')!, shell.portrait?.(characterId) ?? null);
+    row.querySelector('.message-avatar')!.textContent = speaker.mark;
+    mountPortrait(row.querySelector<HTMLElement>('.message-avatar')!, speaker.portrait);
     const playButton = row.querySelector<HTMLButtonElement>('.play-button')!;
-    playButton.setAttribute('aria-label', `播放${shell.name(characterId)}的语音`);
+    playButton.setAttribute('aria-label', `播放${speaker.name}的语音`);
     if (message.audio?.mediaId) {
+      const { characterId } = message;
       playButton.addEventListener('click', () => void this.playMessage(characterId, message));
-      this.register({ message, characterId, card, button: playButton, played: false });
+      this.register({
+        message,
+        characterId,
+        card: thread.card,
+        button: playButton,
+        played: false,
+        pulse: thread.pulse,
+      });
     } else playButton.disabled = true;
     const toggle = row.querySelector<HTMLButtonElement>('.transcript-toggle')!;
     const transcript = row.querySelector<HTMLElement>('.transcript')!;
@@ -1182,7 +1287,7 @@ export class LiveBinding {
     if (message.viaBackup && message.replyOrdinal === 0)
       row.querySelector('.voice-stack')?.append(backupNote(message.viaBackup, this.modelChoice?.metered !== false));
     this.showRating(row, message.messageId, false);
-    this.attachMenu(characterId, row, '.voice-bubble');
+    this.attachMenu(thread, row, '.voice-bubble');
     return row;
   }
 
@@ -1190,16 +1295,14 @@ export class LiveBinding {
    * the one long-press menu. 引用 for any bubble (the welcome clip is not a stored message, so it has none); a character's voice
    * message that has audio also offers 分享为卡片 (sharing lives only here); her replies offer 👍 / 👎.
    */
-  private attachMenu(characterId: WebProviderCharacterId, row: HTMLElement, bubbleSelector: string) {
-    attachLongPress(row, () => this.openMenu(characterId, row, bubbleSelector));
+  private attachMenu(thread: ChatThread, row: HTMLElement, bubbleSelector: string) {
+    attachLongPress(row, () => this.openMenu(thread, row, bubbleSelector));
   }
 
-  private openMenu(characterId: WebProviderCharacterId, row: HTMLElement, bubbleSelector: string) {
+  private openMenu(thread: ChatThread, row: HTMLElement, bubbleSelector: string) {
     const id = row.dataset.messageId;
     const message = id ? this.messageById.get(id) : undefined;
-    const shell = this.shell;
-    if (!id || !message || !shell) return;
-    const card = shell.card(characterId);
+    if (!id || !message || !this.shell) return;
     const items = (): MenuSet => {
       const set: MenuSet = [
         {
@@ -1208,21 +1311,21 @@ export class LiveBinding {
           label: '引用',
           name: '引用',
           run: () =>
-            this.setQuote(characterId, card, {
-              messageId: id,
-              author: message.author === 'player' ? 'player' : 'character',
-              text: message.text,
-            }),
+            this.setQuote(
+              thread,
+              { messageId: id, author: message.author === 'player' ? 'player' : 'character', text: message.text },
+              message.characterId,
+            ),
         },
       ];
       const voice = message.author === 'character' && message.origin === 'narrative' && !!message.audio?.mediaId;
-      if (voice)
+      if (voice && thread.share)
         set.push({
           key: 'share',
           icon: MENU_ICONS.card,
           label: '分享为卡片',
           name: '分享为卡片',
-          run: () => this.openShare(characterId, row, bubbleSelector, message),
+          run: () => this.openShare(message.characterId, row, bubbleSelector, message),
         });
       // her replies: a voice message or a text-fallback reply published by a turn (a broadcast, the footer and the welcome clip are not rated)
       if (message.author === 'character' && message.origin === 'narrative' && message.operationId) {
@@ -1234,7 +1337,7 @@ export class LiveBinding {
             icon: MENU_ICONS.up,
             name: '赞',
             on: current === 'up',
-            run: () => void this.rate(characterId, message, current === 'up' ? 'none' : 'up'),
+            run: () => void this.rate(thread, message, current === 'up' ? 'none' : 'up'),
           },
           {
             key: 'down',
@@ -1243,12 +1346,12 @@ export class LiveBinding {
             on: current === 'down',
             run: () => {
               if (current === 'down') {
-                void this.rate(characterId, message, 'none');
+                void this.rate(thread, message, 'none');
                 return;
               }
               // A voice message asks what is rated down; a reply that came as text is its content.
               if (!message.audio?.mediaId) {
-                void this.rate(characterId, message, 'down', 'content');
+                void this.rate(thread, message, 'down', 'content');
                 return;
               }
               menu.render([
@@ -1259,14 +1362,14 @@ export class LiveBinding {
                   icon: MENU_ICONS.voice,
                   label: '语音',
                   name: '语音',
-                  run: () => void this.rate(characterId, message, 'down', 'voice'),
+                  run: () => void this.rate(thread, message, 'down', 'voice'),
                 },
                 {
                   key: 'content',
                   icon: MENU_ICONS.content,
                   label: '内容',
                   name: '内容',
-                  run: () => void this.rate(characterId, message, 'down', 'content'),
+                  run: () => void this.rate(thread, message, 'down', 'content'),
                 },
               ]);
               return 'stay';
@@ -1323,15 +1426,13 @@ export class LiveBinding {
   }
 
   private async rate(
-    characterId: WebProviderCharacterId,
+    thread: ChatThread,
     message: WebProviderMessage,
     rating: 'up' | 'down' | 'none',
     target?: 'voice' | 'content',
   ) {
     const before = this.ratings.get(message.messageId) ?? null;
-    const row = this.shell
-      ?.card(characterId)
-      .querySelector<HTMLElement>(`[data-message-id="${CSS.escape(message.messageId)}"]`);
+    const row = thread.card.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(message.messageId)}"]`);
     // The mark answers at once; a refused request puts it back.
     if (rating === 'none') this.ratings.delete(message.messageId);
     else this.ratings.set(message.messageId, { value: rating, target: target ?? null });
@@ -1353,20 +1454,21 @@ export class LiveBinding {
   }
 
   /** The composer quotes one bubble (a strip with ✕ above the field); a second 引用 replaces the first. */
-  private setQuote(characterId: WebProviderCharacterId, card: HTMLElement, quote: QuoteDraft) {
-    this.quotes.set(characterId, quote);
-    const composer = card.querySelector<HTMLElement>('.composer');
+  private setQuote(thread: ChatThread, quote: QuoteDraft, speaker: WebProviderCharacterId) {
+    this.quotes.set(thread.key, quote);
+    const composer = thread.card.querySelector<HTMLElement>('.composer');
     if (!composer) return;
     composer.querySelector('.quote-strip')?.remove();
-    const strip = quoteStrip(quote, this.shell!.name(characterId), () => this.clearQuote(characterId, card));
+    const strip = quoteStrip(quote, thread.speaker(speaker).name, () => this.clearQuote(thread));
+    if (quote.author === 'character') thread.paint?.(strip, speaker);
     composer.classList.add('has-quote');
     composer.prepend(strip);
-    card.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true });
+    thread.card.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true });
   }
 
-  private clearQuote(characterId: WebProviderCharacterId, card: HTMLElement) {
-    this.quotes.delete(characterId);
-    const composer = card.querySelector<HTMLElement>('.composer');
+  private clearQuote(thread: ChatThread) {
+    this.quotes.delete(thread.key);
+    const composer = thread.card.querySelector<HTMLElement>('.composer');
     const strip = composer?.querySelector<HTMLElement>('.quote-strip');
     composer?.classList.remove('has-quote');
     if (!strip) return;
@@ -1385,19 +1487,14 @@ export class LiveBinding {
     for (const message of messages) {
       if (this.shown.has(message.messageId)) continue;
       this.shown.add(message.messageId);
-      list.append(this.row(characterId, message, card));
+      list.append(this.row(this.threadOf(characterId, card), message));
     }
     if (follow) body.scrollTop = body.scrollHeight;
   }
 
   private speaking(characterId: WebProviderCharacterId, card: HTMLElement, active: boolean) {
     const title = card.querySelector<HTMLElement>('.chat-head strong');
-    if (!title) return;
-    const next = active ? '正在讲话中' : this.shell!.name(characterId);
-    if (title.textContent === next) return;
-    const previous = title.textContent ?? '';
-    title.textContent = next;
-    crossfadeTitle(title, previous);
+    if (title) swapTitle(title, active ? '正在讲话中' : this.shell!.name(characterId));
   }
 
   private async present(
@@ -1469,8 +1566,7 @@ export class LiveBinding {
     const previous = this.sendChain.get(characterId) ?? Promise.resolve();
     const turn = (async () => {
       await previous;
-      let accepted = false,
-        uncertain = false;
+      let accepted = false;
       try {
         // IP quota can be consumed by another tab/session after this page was opened.
         await this.refreshAccess();
@@ -1496,38 +1592,14 @@ export class LiveBinding {
         list.append(echo);
         const body = card.querySelector<HTMLElement>('.chat-body')!;
         body.scrollTop = body.scrollHeight;
-        let receipt;
-        try {
-          receipt = await this.api.sendBubble({
+        const receipt = await deliverBubble(() =>
+          this.api.sendBubble({
             requestId,
             characterId,
             text,
             ...(quote ? { quoteMessageId: quote.messageId } : {}),
-          });
-        } catch (error) {
-          if (
-            error instanceof ProviderApiError &&
-            error.status >= 400 &&
-            error.status < 500 &&
-            error.status !== 408 &&
-            error.code !== 'PROTOCOL_INVALID'
-          )
-            throw error;
-          // Uncertain receipt: the SAME request id is sent once more. A bubble is idempotent per request id, so this either finds the
-          // stored one (duplicate) or stores it once; it can never make a second bubble. Still no answer: nothing more is sent.
-          uncertain = true;
-          try {
-            receipt = await this.api.sendBubble({
-              requestId,
-              characterId,
-              text,
-              ...(quote ? { quoteMessageId: quote.messageId } : {}),
-            });
-            uncertain = false;
-          } catch {
-            throw new ProviderApiError(0, 'SEND_UNKNOWN');
-          }
-        }
+          }),
+        );
         accepted = true;
         // The echo IS the stored bubble now: a later history read skips it.
         echo.dataset.messageId = receipt.messageId;
@@ -1545,8 +1617,8 @@ export class LiveBinding {
           createdAt: Date.now(),
           audio: null,
         });
-        this.attachMenu(characterId, echo, '.text-bubble');
-        if (quote) this.clearQuote(characterId, card);
+        this.attachMenu(this.threadOf(characterId, card), echo, '.text-bubble');
+        if (quote) this.clearQuote(this.threadOf(characterId, card));
         onAccepted?.();
         const watch = this.watchTurn(characterId, card);
         this.watches.add(watch);
@@ -1557,13 +1629,13 @@ export class LiveBinding {
           return;
         }
         // A definite rejection is not an accepted bubble, nor an uncertain receipt.
+        const uncertain = error instanceof ProviderApiError && error.code === 'SEND_UNKNOWN';
         if (echo.isConnected) {
-          echo.classList.add(accepted || uncertain ? 'delivery-unconfirmed' : 'not-sent');
-          const state = document.createElement('span');
-          state.className = 'message-send-state';
-          state.setAttribute('role', 'status');
-          state.textContent = uncertain ? '发送结果待确认，请勿重复发送' : '未发送 · 草稿已保留';
-          echo.append(state);
+          noteSendState(
+            echo,
+            accepted || uncertain ? 'delivery-unconfirmed' : 'not-sent',
+            uncertain ? '发送结果待确认，请勿重复发送' : '未发送 · 草稿已保留',
+          );
           // Never retain the old "3" after the server has rejected quota/access.
           await this.refreshAccess().catch(() => {});
         }
@@ -1730,12 +1802,7 @@ export class LiveBinding {
       const id = row.dataset.messageId!;
       if (row.classList.contains('not-sent') || row.classList.contains('delivery-unconfirmed')) continue;
       if (ids ? !ids.has(id) : this.messageById.get(id)?.operationId) continue;
-      row.classList.add(state);
-      const note = document.createElement('span');
-      note.className = 'message-send-state';
-      note.setAttribute('role', 'status');
-      note.textContent = text;
-      row.append(note);
+      noteSendState(row, state, text);
     }
   }
 }

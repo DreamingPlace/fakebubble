@@ -31,7 +31,8 @@
   .group-page,
   .group-avatar.is-new,
   .group-pick-go,
-  .group-member {
+  .group-member,
+  .mention-list {
     animation: none;
   }
 }

@@ -28,6 +28,12 @@ export const groupCopy = {
   nameless: '离线成员',
   offlineMember: (name: string) => `${name}，离线`,
   separator: '、',
+  /** In the header of a group's chat while its members' replies are being made. */
+  speaking: '有人正在讲话中',
+  reply: '回复…',
+  send: '发送消息',
+  mention: '@ 群成员',
+  mentionList: '提及成员',
 };
 
 /** What a refused change says. Anything else is the page's ordinary "network" line. */

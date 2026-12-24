@@ -19,6 +19,8 @@ export function openPicker(options: {
   held?: readonly Member[];
   returnTo?: (() => HTMLElement) | undefined;
   submit: (characterIds: string[]) => Promise<boolean>;
+  /** The page has closed because `submit` was done. */
+  done?: () => void;
 }) {
   const { faces, held } = options;
   const kept = held ?? [];
@@ -104,8 +106,10 @@ export function openPicker(options: {
     render();
     const done = await options.submit(picks.map((face) => face.characterId));
     busy = false;
-    if (done) sheet.close();
-    else render();
+    if (done) {
+      sheet.close();
+      options.done?.();
+    } else render();
   });
   render();
   const sheet = openGroupPage({

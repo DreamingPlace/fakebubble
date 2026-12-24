@@ -5,7 +5,7 @@ import { groupCopy } from './copy.ts';
 import { avatar, paintGroup, type Face, type Member } from './faces.ts';
 import { icon, plus, table, freeSeat } from './seats.ts';
 
-const MORE = 'M5.5 12h.01M12 12h.01M18.5 12h.01';
+export const MORE = 'M5.5 12h.01M12 12h.01M18.5 12h.01';
 /** Sizes follow the number of letters and of faces, so a card is full with two members and with eight. */
 const nameSize = (name: string) => {
   const letters = [...name].length;
