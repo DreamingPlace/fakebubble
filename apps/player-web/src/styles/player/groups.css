@@ -1125,3 +1125,187 @@
   width: 18px;
   height: 18px;
 }
+
+/* ---- a group's chat: the private chat's card, filling a page of the group side ---- */
+.page-shell .group-chat .group-panel {
+  padding: 0;
+}
+.page-shell .group-chat .card-slot.is-chat {
+  position: relative;
+  left: auto;
+  top: auto;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  transform: none;
+  will-change: auto;
+  border-radius: inherit;
+  cursor: default;
+}
+.page-shell .group-chat .card-slot.is-chat .card-shell {
+  border-radius: inherit;
+  box-shadow: none;
+}
+@media (max-width: 600px) {
+  /* the visible part of the screen, as the private chat takes it: the field stays above the keyboard */
+  .group-page.group-chat {
+    top: calc(var(--chat-top, 50dvh) - var(--chat-height, 100dvh) / 2);
+    bottom: auto;
+    height: var(--chat-height, 100dvh);
+  }
+  .page-shell .group-chat-card .composer {
+    padding-bottom: 5px;
+  }
+}
+.page-shell .group-chat-card [hidden] {
+  display: none;
+}
+
+/* who said it: a name over the first bubble of a run, one picture beside it */
+.page-shell .group-chat-card .group-speaker {
+  justify-self: start;
+  display: block;
+  margin: 0 0 4px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--bb-sub);
+}
+.page-shell .group-chat-card .text-with-note {
+  justify-items: start;
+  max-width: calc(100% - 47px);
+}
+.page-shell .group-chat-card .message-row.incoming .text-with-note .incoming-text {
+  max-width: 100%;
+}
+.page-shell .group-chat-card .message-row.incoming:has(+ .message-row.is-run) {
+  margin-bottom: 7px;
+}
+.page-shell .group-chat-card .message-row.is-run .message-avatar {
+  visibility: hidden;
+}
+.page-shell .group-chat-card .message-row.is-run .group-speaker {
+  display: none;
+}
+.page-shell .group-chat-card .mention {
+  font-weight: 900;
+}
+
+/* the clips in turn: the one playing is outlined, the ones waiting are pale, a blocked one pulses until it is tapped */
+.group-chat-card .message-row {
+  --say: var(--accent);
+}
+:root[data-theme="dark"] .group-chat-card .message-row {
+  --say: var(--n-accent, var(--accent));
+}
+.page-shell .group-chat-card .message-row:has(.play-button[data-playing="true"]) .voice-bubble {
+  box-shadow: inset 0 0 0 1.5px var(--say);
+}
+.page-shell .group-chat-card .message-row:has(.play-button[data-playing="true"]) .message-avatar {
+  box-shadow:
+    inset 0 0 0 1.5px var(--bb-paper),
+    0 0 0 3px color-mix(in srgb, var(--say) 40%, transparent);
+}
+.page-shell .group-chat-card .message-row:has(.play-button[data-playing="true"]) .group-speaker {
+  color: var(--bb-ink);
+  font-weight: 800;
+}
+.page-shell .group-chat-card .play-button[data-queued="true"] > svg:first-child {
+  background: color-mix(in srgb, var(--say) 18%, var(--bb-paper));
+  color: var(--say);
+}
+.page-shell .group-chat-card .play-button[data-blocked="true"] > svg:first-child {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--say) 35%, transparent);
+  animation: group-blocked 1500ms ease-in-out infinite;
+}
+@keyframes group-blocked {
+  50% {
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--say) 8%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-shell .group-chat-card .play-button[data-blocked="true"] > svg:first-child {
+    animation: none;
+  }
+}
+
+/* before the first message: who is here */
+.group-opening:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 14px;
+  height: 100%;
+}
+.group-opening .group-avatar {
+  --z: 92px;
+}
+
+/* the @ button, and the list of members above the composer */
+.group-at {
+  color: var(--bb-sub);
+}
+.page-shell .group-chat-card .composer textarea {
+  padding-left: 6px;
+}
+.group-chat-card .composer {
+  position: relative;
+}
+.mention-list {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 5;
+  box-sizing: border-box;
+  width: 224px;
+  max-height: 276px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border-radius: 20px;
+  background: var(--s-solid);
+  box-shadow:
+    0 16px 40px rgba(40, 24, 60, 0.2),
+    inset 0 0 0 1px var(--s-card-line);
+  animation: bb-rise 220ms var(--bb-ease) backwards;
+}
+.mention-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--bb-ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+}
+.mention-row.is-marked {
+  background: color-mix(in srgb, var(--bb-ink) 7%, transparent);
+}
+.mention-row:disabled {
+  opacity: 0.45;
+}
+.mention-row .group-avatar {
+  --z: 30px;
+}
+.mention-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mention-done {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.group-chat-card .group-add {
+  margin: 0 12px max(12px, env(safe-area-inset-bottom));
+}

@@ -8,19 +8,17 @@ import { icon } from './seats.ts';
 
 const LEAVE_MS = 240;
 
-/** 成员: who is in the group, 踢出 for each, 添加成员, and under them the lines of what happened in the group (`events`). */
+/** 成员: who is in the group, 踢出 for each, and 添加成员. What happened in the group is told in its chat. */
 export function openMembers(options: {
   mount: HTMLElement;
   behind: HTMLElement;
   members: () => readonly Member[];
-  events: () => readonly string[];
   kick: (member: Member) => Promise<void>;
   add: (behind: HTMLElement) => void;
   returnTo: () => HTMLElement;
 }) {
   const rows = new Map<string, { row: HTMLElement; kick: HTMLButtonElement }>();
   const list = h('ul', { class: 'group-members' });
-  const events = h('div', { class: 'group-events', attrs: { role: 'log' } });
   const add = h('button', { class: 'group-add', attrs: { type: 'button' } });
   add.append(icon('M12 5v14M5 12h14', '', 2.2), groupCopy.add);
   const nameOf = (member: Member) => member.name || groupCopy.nameless;
@@ -72,9 +70,6 @@ export function openMembers(options: {
       rows.get(member.characterId)!.kick.disabled = busy || members.length <= GROUP_MEMBERS_MIN;
     }
     add.disabled = busy || members.length >= GROUP_MEMBERS_MAX;
-    const lines = options.events();
-    for (const line of lines.slice(events.children.length))
-      events.append(h('div', { class: 'narration-row' }, h('p', { class: 'narration', text: line })));
   };
   render();
   const sheet = openGroupPage({
@@ -85,7 +80,7 @@ export function openMembers(options: {
     returnTo: options.returnTo,
     body: [
       h('h2', { class: 'group-page-title', text: groupCopy.members }),
-      h('div', { class: 'group-scroll' }, list, events),
+      h('div', { class: 'group-scroll' }, list),
       add,
     ],
   });

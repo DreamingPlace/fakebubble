@@ -27,6 +27,7 @@ import {
   type WebProviderActions,
   type WebProviderBootstrap,
   type WebProviderCharacterId,
+  type WebProviderGroupHistory,
   type WebProviderHistory,
   type WebProviderOperation,
   type WebProviderBubbleSend,
@@ -466,6 +467,39 @@ export class ProviderApi implements WebProviderActions {
   async removeGroupMember(groupId: string, characterId: string): Promise<GroupView> {
     return this.changeGroup(groupId, 'remove-member', { characterId });
   }
+  /** Stores one bubble of a group, with whom it mentions. One turn answers the whole batch, one member after another. */
+  async sendGroupBubble(input: {
+    requestId: string;
+    groupId: string;
+    text: string;
+    mentions?: readonly string[];
+    quoteMessageId?: string | null;
+  }) {
+    return this.bubbleReceipt(
+      await this.request(`/groups/${encodeURIComponent(input.groupId)}/bubbles`, {
+        method: 'POST',
+        body: JSON.stringify({
+          requestId: input.requestId,
+          text: input.text,
+          ...(input.mentions?.length ? { mentions: input.mentions } : {}),
+          ...(input.quoteMessageId ? { quoteMessageId: input.quoteMessageId } : {}),
+        }),
+      }),
+    );
+  }
+  /** `characterId`: the member who is replying, or about to. */
+  async groupTurn(groupId: string): Promise<WebProviderTurn & { characterId: string | null }> {
+    const value = await this.request(`/groups/${encodeURIComponent(groupId)}/turn`);
+    const speaker = record(value).characterId;
+    return { ...turnOf(value), characterId: typeof speaker === 'string' ? speaker : null };
+  }
+  /** The latest page of a group's messages and of what happened between them. */
+  async groupHistory(groupId: string): Promise<WebProviderGroupHistory> {
+    const page = record(await this.request(`/conversations/${encodeURIComponent(groupId)}/history`));
+    if (page.characterId !== null || !Array.isArray(page.messages) || !Array.isArray(page.events))
+      throw new ProviderApiError(0, 'PROTOCOL_INVALID');
+    return page as unknown as WebProviderGroupHistory;
+  }
   async deleteGroup(groupId: string) {
     const value = record(
       await this.request(`/groups/${encodeURIComponent(groupId)}/delete`, { method: 'POST', body: '{}' }),
@@ -676,7 +710,7 @@ export class ProviderApi implements WebProviderActions {
   }
   /** Stores one bubble. The reply is a turn that answers the whole batch once the player has been quiet (or at five). */
   async sendBubble(input: WebProviderBubbleSend) {
-    const receipt = record(
+    return this.bubbleReceipt(
       await this.request(`/characters/${encodeURIComponent(input.characterId)}/bubbles`, {
         method: 'POST',
         body: JSON.stringify({
@@ -686,6 +720,9 @@ export class ProviderApi implements WebProviderActions {
         }),
       }),
     );
+  }
+  private bubbleReceipt(value: unknown) {
+    const receipt = record(value);
     if (typeof receipt.messageId !== 'string' || typeof receipt.conversationId !== 'string')
       throw new ProviderApiError(0, 'PROTOCOL_INVALID');
     return {

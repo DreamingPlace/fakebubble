@@ -139,6 +139,7 @@ test('a list that does not arrive: the page is not touched', async (t) => {
         registered: true,
         login: assert.fail,
         fail: assert.fail,
+        chat: null as never,
       },
       say: assert.fail,
       onLeave: assert.fail,
@@ -263,21 +264,18 @@ test('adding members: who is in stays, one new pick is enough', (t) => {
   assert.equal(page.querySelectorAll('.group-seat-take').length, 1, 'only the new one can be taken back');
 });
 
-test('成员: 踢出 asks first, writes the line, and stops at two; an offline member is grey and named', async (t) => {
+test('成员: 踢出 asks first and stops at two; an offline member is grey and named; no line of what happened', async (t) => {
   const { document, mount, behind } = dom(t);
   let members = [member(1), member(2), member(3, false)];
-  const lines: string[] = [];
   const kicked: string[] = [];
   openMembers({
     mount: real(mount),
     behind: real(behind),
     returnTo: () => real(behind),
     members: () => members,
-    events: () => lines,
     kick: async (gone) => {
       kicked.push(gone.characterId);
       members = members.filter((entry) => entry.characterId !== gone.characterId);
-      lines.push(`你把${gone.name}踢出了群聊`);
     },
     add: () => assert.fail('nobody asked to add'),
   });
@@ -289,7 +287,6 @@ test('成员: 踢出 asks first, writes the line, and stops at two; an offline m
     [false, false, true],
   );
   assert.equal(page.querySelector('.is-offline')!.getAttribute('aria-label'), '角色3，离线');
-  assert.deepEqual(texts(page, '.narration'), []);
 
   kick(1).click();
   assert.equal(document.body.querySelector('.reset-title')!.textContent, '把角色1踢出群聊？');
@@ -300,7 +297,8 @@ test('成员: 踢出 asks first, writes the line, and stops at two; an offline m
   document.body.querySelector('[data-reset-confirm]')!.click();
   await flush();
   assert.deepEqual(kicked, ['c-1']);
-  assert.deepEqual(texts(page, '.narration'), ['你把角色1踢出了群聊']);
+  assert.deepEqual(texts(page, '.group-member-name'), ['角色1', '角色2', '角色3'], 'the row is leaving');
+  assert.equal(page.querySelector('.narration'), null, "the line is the chat's, not this page's");
   assert.deepEqual([kick(2).disabled, kick(3).disabled], [true, true], 'two is the smallest group');
   assert.equal(document.activeElement, page.querySelector('.group-add'), 'the focus is not lost with the row');
 });
