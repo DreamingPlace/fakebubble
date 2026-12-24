@@ -47,7 +47,7 @@ try {
     profile.template.version += 1;
     await f.post('characters/wei-guagua/save', { expectedRevision: detail.draft?.revision ?? null, profile });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
+    await page.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`, { waitUntil: 'networkidle' });
     await page.reload();
     await page.getByText('预演', { exact: true }).first().click();
     // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
@@ -288,7 +288,7 @@ try {
       });
       const epage: Page = await ectx.newPage();
       watch(epage, engine);
-      await epage.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`);
+      await epage.goto(`${f.origin}/?mode=provider-admin#/characters/wei-guagua`, { waitUntil: 'networkidle' });
       await epage.reload();
       await epage.getByText('预演', { exact: true }).first().click();
       // 多轮预演 picks its script with two menus (测试集 · 题目), not a rail of buttons.
@@ -354,7 +354,7 @@ try {
       if (r.method() === 'POST') posts.push({ url: r.url(), body: r.postData() ?? '' });
     });
     await admin.setViewportSize({ width: 1440, height: 900 });
-    await admin.goto(`${f.origin}/?mode=provider-admin#/cocreation`);
+    await admin.goto(`${f.origin}/?mode=provider-admin#/cocreation`, { waitUntil: 'networkidle' });
     await admin.reload();
     await admin.locator('#admin-cocreation [data-seg="wordings"]').waitFor({ timeout: 20_000 });
     await admin.locator('#admin-cocreation [data-seg="wordings"]').click();
