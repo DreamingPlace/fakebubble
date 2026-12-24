@@ -148,6 +148,8 @@ export interface WebProviderGroupMessage extends Omit<WebProviderMessage, 'chara
   /** `characterId`: whose line is quoted (null = the player's own, or a line that is gone). */
   quote?: NonNullable<WebProviderMessage['quote']> & { characterId?: WebProviderCharacterId | null };
   mentions?: string[];
+  /** Present on a reply that was being written when the player spoke again: the page does not play it by itself. */
+  autoplay?: false;
 }
 /** Something that happened in a group between its messages: the player removed a member. It holds no text: the page words it. */
 export interface WebProviderGroupEvent {

@@ -2,13 +2,14 @@ import { createHash } from 'node:crypto';
 import { runningStatusSql } from '../admission/web-operation-status.ts';
 import type { Clock, MessageQuote } from '../../../packages/contracts/index.ts';
 import { WEB_LIMITS } from '../../../config/web-v1.ts';
-import { DomainError, ensure, RetryAfterError } from '../../../packages/domain/errors.ts';
-import type { WebAdmission } from '../admission/web-admission.ts';
+import { DomainError, ensure } from '../../../packages/domain/errors.ts';
+import { transientRefusal, type WebAdmission } from '../admission/web-admission.ts';
 import { countReplyHour } from '../budget/web-reply-ends.ts';
 import { requireWebContent, webDataLifecycleEnabled } from '../admission/web-retention.ts';
 import { requirePublishedWebCharacter, webCharacterOnline } from '../characters/web-character-catalog.ts';
-import { cryptoUnit } from '../characters/web-welcome-choice.ts';
-import { GROUP_TURN, groupOf, openGroupConversation } from '../groups/web-group-conversation.ts';
+import { WebGroupChain } from '../groups/web-group-chain.ts';
+import { GROUP_TURN, openGroupTurn } from '../groups/web-group-conversation.ts';
+import { followedTurn } from '../groups/web-group-turns-schema.ts';
 import { GROUP_MEMBERS_MAX, type WebGroups } from '../groups/web-groups.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { TURN_MAX_BUBBLES, TURN_MAX_PENDING, TURN_QUIET_MS, webTurnsInstalled } from './web-turn-schema.ts';
@@ -27,8 +28,9 @@ import { TURN_MAX_BUBBLES, TURN_MAX_PENDING, TURN_QUIET_MS, webTurnsInstalled } 
  * budget, UNKNOWN and re-queue rules downstream are untouched.
  *
  * A group's turn is the same turn: the same storage, the same closing, the same admission. What differs is that nobody is named when
- * the bubble is sent (the row's character is GROUP_TURN): ONE member is picked when the turn closes, the first @mentioned one who can
- * answer, else any who can, and the operation carries that character from then on.
+ * the bubble is sent (the row's character is GROUP_TURN): the speakers are picked when the turn closes, the turn's operation is the
+ * first one's, and the others follow one by one (groups/web-group-chain.ts). While such a turn runs, the player's other batches wait
+ * (admission refuses them for now), and a new bubble in that group ends it after the reply being written.
  */
 export interface TurnActor {
   principalId: string;
@@ -36,7 +38,7 @@ export interface TurnActor {
   player_id: string;
 }
 export interface GroupTurnView extends TurnView {
-  /** The member who is replying; null until the turn is closed. */
+  /** The member who is replying, or about to; null until the turn is closed. */
   characterId: string | null;
 }
 export interface TurnView {
@@ -50,8 +52,6 @@ export interface TurnView {
 const REQUEST_ID = /^[A-Za-z0-9_.-]{1,128}$/;
 // Index-driven, the same rows as status NOT IN ('published','cancelled','failed','unknown').
 const BUSY = runningStatusSql();
-/** Transient refusals: the bubbles stay pending and the close is tried again. */
-const TRANSIENT = new Set(['QUEUE_FULL', 'WEB_USER_QUEUE_FULL', 'WEB_DAILY_LIMIT_REACHED']);
 export const TURN_RETRY_MS = 2_000;
 
 /**
@@ -86,6 +86,26 @@ export function turnMemberIds(
   return turnMembersOf(store, [{ operation_id: operationId, input_message_id: inputMessageId }]).get(operationId)!;
 }
 
+/**
+ * The player's bubbles a reply belongs to: its own turn's, and for a later speaker of a group turn the ones the turn's first reply
+ * answered (its own input is the line of the speaker before it).
+ */
+export function turnPlayerIds(
+  store: Pick<WebRuntimeStore, 'all' | 'get'>,
+  operationId: string,
+  inputMessageId: string,
+): string[] {
+  const turn = followedTurn(store, operationId);
+  if (turn === undefined) return turnMemberIds(store, operationId, inputMessageId);
+  return store
+    .all<{ message_id: string }>(
+      `SELECT b.message_id FROM web_turn_bubbles b JOIN messages m ON m.id=b.message_id
+      WHERE b.operation_id=? AND b.state='turn' ORDER BY m.seq`,
+      turn,
+    )
+    .map((row) => row.message_id);
+}
+
 export class WebTurns {
   private readonly store: WebRuntimeStore;
   private readonly clock: Clock;
@@ -93,7 +113,7 @@ export class WebTurns {
   private readonly nextId: () => string;
   /** Absent in a harness without groups: there is no group to send a bubble to. */
   private readonly groups: WebGroups | undefined;
-  private readonly random: () => number;
+  private readonly chain: WebGroupChain | undefined;
   /** Called after a turn is admitted so the executor can start it at once. */
   onAdmitted: (() => void) | null = null;
   constructor(
@@ -102,14 +122,14 @@ export class WebTurns {
     admission: WebAdmission,
     nextId: () => string = () => globalThis.crypto.randomUUID(),
     groups?: WebGroups,
-    random: () => number = cryptoUnit,
+    groupSeed: () => string = () => globalThis.crypto.randomUUID(),
   ) {
     this.store = store;
     this.clock = clock;
     this.admission = admission;
     this.nextId = nextId;
     this.groups = groups;
-    this.random = random;
+    this.chain = groups && new WebGroupChain(store, clock, admission, groups, groupSeed);
   }
 
   /**
@@ -161,7 +181,8 @@ export class WebTurns {
       'INVALID_REQUEST',
     );
     const sent = this.storeBubble(actor, input, [input.groupId, mentions], () => {
-      const { memberIds, availableIds } = this.openGroup(actor, input.groupId);
+      ensure(this.groups, 'NOT_FOUND');
+      const { memberIds, availableIds } = openGroupTurn(this.store, this.groups, actor, input.groupId);
       ensure(
         mentions.every((id) => memberIds.includes(id)),
         'GROUP_MENTION_INVALID',
@@ -174,19 +195,7 @@ export class WebTurns {
         mentions,
       };
     });
-    return { ...sent, turn: this.namingSpeaker(sent.turn) };
-  }
-
-  /**
-   * The gate of a group's turn, passed by every bubble and again when the turn closes: the members, and those who can answer now. Every
-   * member gets its place in the conversation, the one the player added since the last bubble too.
-   */
-  private openGroup(owner: Pick<TurnActor, 'principalId' | 'world_id'>, groupId: string) {
-    ensure(this.groups, 'NOT_FOUND');
-    const availableIds = this.groups.requireTurn(owner, groupId);
-    const { memberIds } = groupOf(this.store, owner.world_id, groupId);
-    openGroupConversation(this.store, owner.world_id, groupId, memberIds);
-    return { memberIds, availableIds };
+    return { ...sent, turn: this.groupView(actor, input.groupId, sent.turn) };
   }
 
   /** `to`: what the request id stands for besides the text and the quote. `open` runs inside the transaction, after the lifecycle gate. */
@@ -304,6 +313,7 @@ export class WebTurns {
         input.ipHash,
         now,
       );
+      if (opened.speaker === GROUP_TURN) this.chain!.supersede(actor.principalId, conversationId);
       // The fifth waiting bubble closes the batch right now (when no reply is running); otherwise the quiet period decides.
       this.closeConversation(actor.principalId, actor.world_id, conversationId, now, true);
       return {
@@ -329,10 +339,13 @@ export class WebTurns {
   viewGroup(actor: TurnActor, groupId: string): GroupTurnView {
     ensure(this.groups, 'NOT_FOUND');
     this.groups.requireReadable(actor, groupId);
-    return this.namingSpeaker(this.viewConversation(actor, groupId));
+    return this.groupView(actor, groupId, this.viewConversation(actor, groupId));
   }
 
-  private namingSpeaker(turn: TurnView): GroupTurnView {
+  private groupView(actor: TurnActor, groupId: string, turn: TurnView): GroupTurnView {
+    // Between two speakers nothing is running, yet the next one is coming.
+    const next = turn.state === 'replying' ? null : this.chain?.next(actor.principalId, groupId);
+    if (next) return { ...turn, state: 'replying', dueAt: null, operationId: null, characterId: next };
     const speaker = this.store.get<{ character_id: string }>(
       'SELECT character_id FROM web_operations WHERE id=?',
       turn.operationId,
@@ -407,8 +420,10 @@ export class WebTurns {
       created_at: number;
       body: string;
       mentioned_ids_json: string | null;
+      quote_message_id: string | null;
     }>(
-      `SELECT b.message_id,b.character_id,b.ip_hash,b.created_at,m.body,m.mentioned_ids_json FROM web_turn_bubbles b JOIN messages m ON m.id=b.message_id
+      `SELECT b.message_id,b.character_id,b.ip_hash,b.created_at,m.body,m.mentioned_ids_json,b.quote_message_id
+      FROM web_turn_bubbles b JOIN messages m ON m.id=b.message_id
       WHERE b.principal_id=? AND b.world_id=? AND b.conversation_id=? AND b.state='pending' ORDER BY m.seq LIMIT ?`,
       principalId,
       worldId,
@@ -442,23 +457,25 @@ export class WebTurns {
     let admitted: { operationId: string };
     try {
       // Guarded: a refusal here must not abort the caller's transaction (the bubbles are already stored).
-      admitted = this.store.transaction(() =>
-        this.admission.admit({
+      admitted = this.store.transaction(() => {
+        const picked =
+          first.character_id === GROUP_TURN
+            ? this.chain!.pick({ principalId, world_id: worldId }, conversationId, pending)
+            : null;
+        const turn = this.admission.admit({
           principalId,
           requestId: `turn.${first.message_id}`,
-          characterId:
-            first.character_id === GROUP_TURN
-              ? this.pickMember({ principalId, world_id: worldId }, conversationId, pending)
-              : first.character_id,
+          characterId: picked ? picked.order[0]! : first.character_id,
           text: last.body,
           ipHash: first.ip_hash,
           anchor: { messageId: last.message_id, conversationId },
-        }),
-      );
+        });
+        if (picked) this.chain!.begin({ operationId: turn.operationId, principalId, worldId, conversationId }, picked);
+        return turn;
+      });
     } catch (error) {
-      const code = error instanceof DomainError ? error.code : 'TURN_NOT_ADMITTED';
-      if (error instanceof RetryAfterError || TRANSIENT.has(code)) return null;
-      return refuse(code);
+      if (transientRefusal(error)) return null;
+      return refuse(error instanceof DomainError ? error.code : 'TURN_NOT_ADMITTED');
     }
     for (const bubble of pending)
       this.store.run(
@@ -470,23 +487,14 @@ export class WebTurns {
     return admitted.operationId;
   }
 
-  /** Who answers a group's turn: the first member it @mentions who can answer now, else one of those who can, at random. */
-  private pickMember(
-    owner: Pick<TurnActor, 'principalId' | 'world_id'>,
-    groupId: string,
-    bubbles: readonly { mentioned_ids_json: string | null }[],
-  ) {
-    const { availableIds } = this.openGroup(owner, groupId);
-    return (
-      bubbles
-        .flatMap(({ mentioned_ids_json: ids }) => (ids ? (JSON.parse(ids) as string[]) : []))
-        .find((id) => availableIds.includes(id)) ?? availableIds[Math.floor(this.random() * availableIds.length)]!
-    );
-  }
-
-  /** Closes every batch whose quiet period is over. Idempotent; the alarm and the timer both call it. */
+  /**
+   * Moves group turns on and closes every batch whose quiet period is over; answers the number of batches closed. Idempotent; the
+   * alarm and the timer both call it.
+   */
   pass(now = this.clock.now()) {
     if (!webTurnsInstalled(this.store)) return 0;
+    // A group turn whose reply is done moves on, or ends, before the batches that wait for it are closed.
+    if (this.chain?.advance()) this.onAdmitted?.();
     const groups = this.store.all<{ principal_id: string; world_id: string; conversation_id: string }>(
       "SELECT DISTINCT principal_id,world_id,conversation_id FROM web_turn_bubbles WHERE state='pending'",
     );
@@ -501,15 +509,17 @@ export class WebTurns {
     return closed;
   }
 
-  /** The next moment `pass` has work: the quiet period of the oldest-due batch (a batch that could not close is retried later). */
+  /**
+   * The next moment `pass` has work: a group turn ready to move on, or the quiet period of the oldest-due batch (a batch that could
+   * not close is retried later).
+   */
   nextDue(now = this.clock.now()): number | null {
     if (!webTurnsInstalled(this.store)) return null;
     const rows = this.store.all<{ n: number; last: number }>(
       `SELECT count(*) n,max(created_at) last FROM web_turn_bubbles WHERE state='pending'
       GROUP BY principal_id,world_id,conversation_id`,
     );
-    if (!rows.length) return null;
-    let next = Infinity;
+    let next = this.chain?.nextDue(now) ?? Infinity;
     for (const row of rows) {
       const due = row.n >= TURN_MAX_BUBBLES ? now : row.last + TURN_QUIET_MS;
       next = Math.min(next, due > now ? due : now + TURN_RETRY_MS);

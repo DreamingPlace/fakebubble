@@ -157,6 +157,14 @@ async function setup(t: test.TestContext) {
     boot,
     register,
     admin,
+    /** How many members answer a turn: the owner's weights per count, saved as the console saves them. */
+    speakers: (owner: Client, speakerWeights: number[]) =>
+      call(`${API}/admin/system/group-settings-save`, owner, {
+        requestId: randomUUID(),
+        priceMultiplier: 2,
+        maxSpeakers: speakerWeights.length,
+        speakerWeights,
+      }),
     flag: (value: 'off' | 'testers' | 'all') => runtime.call('/fixture/cross/group-chat', { value }),
     rows: () => runtime.call<Rows>('/fixture/cross/group-rows'),
     list: async (actor: Client): Promise<Group[]> => (await call(GROUPS, actor)).groups,
@@ -375,9 +383,10 @@ test("deleting the account leaves no row of its groups and keeps another player'
 test("a tester's group turn: the bubbles close into one turn, one member answers it in text and voice, charged as a private reply", async (t) => {
   const f = await setup(t);
   const { actor } = await f.register('owner@example.com', '10.8.4.1');
-  await f.admin();
+  const owner = await f.admin();
   await f.fixture('/fixture/cross/admin-email', { email: 'owner@example.com' });
   await f.flag('testers');
+  await f.speakers(owner, [100]);
   // A private chat first: its price is what the group's reply must cost, and the group must know nothing of it.
   const own = await f.privately(actor, 'jojo', '这是私聊里的秘密');
   const { groupId } = (await f.call(GROUPS, actor, body(['wei-guagua', 'jojo', 'chen-jimi']), 201)).group as Group;
@@ -516,6 +525,7 @@ test('deleting a group, a character and the account take what was said in groups
   const f = await setup(t);
   await f.flag('all');
   const owner = await f.admin();
+  await f.speakers(owner, [100]);
   const { actor } = await f.register('a@example.com', '10.8.6.1');
   const own = await f.privately(actor, 'jojo', '私聊');
   const made = async (name: string) =>
@@ -607,6 +617,84 @@ test('deleting a group, a character and the account take what was said in groups
     [0, 0, 0, 0, 0, [], []],
   );
   assert.deepEqual(await f.rows(), { groups: 0, members: 0, events: 0, foreignKeyViolations: 0 });
+});
+
+test('three members answer one after another on the alarm alone, and a deleted first speaker leaves the replies made to it', async (t) => {
+  const f = await setup(t);
+  await f.flag('all');
+  const owner = await f.admin();
+  await f.speakers(owner, [0, 0, 100]);
+  const { actor } = await f.register('a@example.com', '10.8.7.1');
+  const members = ['wei-guagua', 'jojo', 'chen-jimi'];
+  const { groupId } = (await f.call(GROUPS, actor, body(members), 201)).group as Group;
+  // One bubble and no further request: the turn view stays `replying` until the last of them is done.
+  await f.say(actor, groupId, '大家好', { mentions: ['jojo'] });
+  await f.answered(actor, groupId);
+
+  const [, ...replies] = await f.history(actor, groupId);
+  const order = [...new Set(replies.map((m) => m.characterId!))];
+  assert.equal(order[0], 'jojo', 'the mentioned member speaks first');
+  assert.deepEqual([...order].sort(), [...members].sort());
+  assert.deepEqual(
+    replies.map((m) => [m.characterId, m.audio?.status]),
+    order.flatMap((id) => [
+      [id, 'ready'],
+      [id, 'ready'],
+    ]),
+  );
+  const held = await f.held(groupId);
+  assert.deepEqual(
+    held.operations.map((o) => [o.characterId, o.status, o.points > 0]),
+    order.map((id, index) => [id, 'published', index === 0]),
+    'the turn is paid once',
+  );
+  assert.deepEqual(
+    held.calls.map((c) => c.phase),
+    order.flatMap(() => ['draft', 'review', 'speech', 'speech']),
+  );
+  for (const call of held.calls) assert.ok(call.state === 'known' && call.held > 0 && call.charged <= call.held);
+  assert.deepEqual(
+    held.requests.map((request) => request.messages.length),
+    [1, 3, 5],
+    'each reads every reply before it',
+  );
+
+  // The second speaker answered jojo's line: deleting jojo takes the line and keeps the answer.
+  const base = `${API}/admin/characters/jojo`;
+  const { previewHash } = await f.call(`${base}/delete-preview`, owner, {});
+  await f.call(
+    `${base}/delete-start`,
+    owner,
+    { requestId: randomUUID(), previewHash, acknowledgeDeleteAllChats: true },
+    202,
+  );
+  await until(async () => (await f.call(`${base}/delete-status`, owner, {})).state === 'deleted');
+  assert.deepEqual(
+    (await f.history(actor, groupId)).map((m) => m.characterId),
+    [null, order[1], order[1], order[2], order[2]],
+  );
+  assert.deepEqual(
+    (await f.held(groupId)).operations.map((o) => o.cleared),
+    [1, 1, 0],
+  );
+  assert.equal((await f.rows()).foreignKeyViolations, 0);
+  // The group goes on. The first turn is read without the deleted speaker's lines; its player bubble was that reply's to carry.
+  await f.say(actor, groupId, '还在吗');
+  await f.answered(actor, groupId);
+  const later = await f.held(groupId);
+  assert.equal(later.operations.length, 5);
+  assert.deepEqual(
+    later.requests
+      .at(-2)!
+      .messages.map((m: { authorKind: string; authorId: string }) => (m.authorKind === 'player' ? null : m.authorId)),
+    [order[1], order[1], order[2], order[2], null],
+  );
+  assert.deepEqual(await f.call(`${API}/account/delete`, actor, { password: PASSWORD, confirm: '删除' }), {
+    deleted: true,
+    complete: true,
+  });
+  const empty = await f.held(groupId);
+  assert.deepEqual([empty.messages, empty.publications, empty.requests], [0, 0, []]);
 });
 
 test('the admin settings over HTTP: an unknown path while the flag is off, read and saved once it is on', async (t) => {

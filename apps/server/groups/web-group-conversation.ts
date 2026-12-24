@@ -1,6 +1,7 @@
 import { ensure } from '../../../packages/domain/errors.ts';
 import { emptySession } from '../../../packages/domain/schedule.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
+import type { GroupOwner, WebGroups } from './web-groups.ts';
 
 /**
  * Where a group's messages and memories live: an ordinary `conversations` row of kind 'group' whose id IS the group's id, made with
@@ -11,7 +12,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  * now is `web_group_members`.
  */
 
-/** The character of a turn row of a group: nobody yet, one member is picked when the turn closes (see turns/web-turns.ts). */
+/** The character of a turn row of a group: nobody yet, the speakers are picked when the turn closes (see web-group-chain.ts). */
 export const GROUP_TURN = '';
 
 /**
@@ -43,6 +44,22 @@ export function groupOf(
       )
       .map((row) => row.character_id),
   };
+}
+
+/**
+ * The gate of a group's turn: the members, and those who can answer now. Every member gets its place in the conversation, the one the
+ * player added since the last bubble too. The caller holds the transaction.
+ */
+export function openGroupTurn(
+  store: Pick<BusinessStore, 'get' | 'all' | 'run'>,
+  groups: Pick<WebGroups, 'requireTurn'>,
+  owner: GroupOwner,
+  groupId: string,
+) {
+  const availableIds = groups.requireTurn(owner, groupId);
+  const { memberIds } = groupOf(store, owner.world_id, groupId);
+  openGroupConversation(store, owner.world_id, groupId, memberIds);
+  return { memberIds, availableIds };
 }
 
 /** Makes the group's conversation and gives each of its members a place in it. Idempotent; the caller holds the transaction. */

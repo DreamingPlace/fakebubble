@@ -174,11 +174,22 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   // A private chat's turns are all this character's. In a group she reads what every member answered; what is hers alone (her
   // memories, her short-term turns, her purposes) stays keyed to her.
   const group = operation.conversation_kind === 'group' ? groupOf(store, input.world_id, input.conversation_id) : null;
-  const prior = store.all<{ operation_id: string; input_message_id: string; job_id: string; character_id: string }>(
-    `SELECT p.operation_id,p.input_message_id,p.job_id,p.character_id
-    FROM web_publications p JOIN messages m ON m.id=p.input_message_id
+  // A turn stands where its input message does. In a group a later speaker's input is another member's line, which is gone when
+  // that character was deleted: its turn then stands at its own first line, and before the turn that answered that line.
+  const firstLine = `(SELECT min(l.seq) FROM web_publication_items i JOIN messages l ON l.id=i.message_id
+    WHERE i.operation_id=p.operation_id)`;
+  const at = group ? `coalesce(m.seq,${firstLine})` : 'm.seq';
+  const prior = store.all<{
+    operation_id: string;
+    input_message_id: string;
+    job_id: string;
+    character_id: string;
+    input_author: 'player' | 'character' | null;
+  }>(
+    `SELECT p.operation_id,p.input_message_id,p.job_id,p.character_id,m.author_kind input_author
+    FROM web_publications p ${group ? 'LEFT JOIN' : 'JOIN'} messages m ON m.id=p.input_message_id
     WHERE p.principal_id=? AND p.player_id=? AND p.world_id=? AND p.conversation_id=?
-      ${group ? '' : 'AND p.character_id=?'} AND m.seq<? AND m.seq>=? ORDER BY m.seq`,
+      ${group ? '' : 'AND p.character_id=?'} AND ${at}<? AND ${at}>=? ORDER BY ${at}${group ? `,${firstLine}` : ''}`,
     operation.principal_id,
     input.player_id,
     input.world_id,
@@ -200,19 +211,23 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     store,
     prior.map((row) => row.operation_id),
   );
+  // Each message once: the line a later speaker of a group turn answers is already there as the line of the one before it.
+  const read = new Set<string>();
+  const add = (id: string) => {
+    allowed.add(id);
+    if (read.has(id)) return;
+    read.add(id);
+    orderedIds.push(id);
+  };
   for (const row of prior) {
-    // A prior turn answered every bubble of its batch (a single message answered itself), in the order they were sent.
-    for (const id of [...bubbles.get(row.operation_id)!, ...(lines.get(row.operation_id) ?? [])]) {
-      allowed.add(id);
-      orderedIds.push(id);
-    }
+    // A prior turn answered every bubble of its batch (a single message answered itself), in the order they were sent. A later
+    // speaker of a group turn answered a line, which is read with the reply that said it.
+    if (row.input_author === 'player') bubbles.get(row.operation_id)!.forEach(add);
+    lines.get(row.operation_id)?.forEach(add);
   }
   // This turn's own bubbles, in order; the last one is the input message.
   const members = bubbles.get(operationId)!;
-  for (const id of members) {
-    allowed.add(id);
-    orderedIds.push(id);
-  }
+  members.forEach(add);
   // What the character was broadcast to this player is the character's own earlier message in this conversation, in order.
   const broadcast = broadcastContextMessages(
     store,

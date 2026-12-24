@@ -3,6 +3,7 @@ import { purgeShareConversation } from '../share/web-share-schema.ts';
 import { purgeByokOperations } from '../byok/web-byok.ts';
 import { purgeTurnsConversation } from '../turns/web-turn-schema.ts';
 import { purgeChatResetsConversation } from '../admission/web-chat-reset-schema.ts';
+import { purgeGroupTurnsConversation, purgeGroupTurnsSpeaker } from '../groups/web-group-turns-schema.ts';
 import { purgeFeedbackConversation } from '../turns/web-feedback-schema.ts';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
@@ -280,6 +281,7 @@ export function deleteLiveConversation(store: WebRuntimeStore, clock: Clock, c: 
       purgeByokOperations(store, ...conversation);
       // The turn rows and the ratings of this conversation.
       purgeTurnsConversation(store, ...conversation);
+      purgeGroupTurnsConversation(store, ...conversation);
       purgeFeedbackConversation(store, ...conversation);
       purgeChatResetsConversation(store, ...conversation);
       store.run('DELETE FROM messages WHERE world_id=? AND conversation_id=?', ...conversation);
@@ -355,6 +357,24 @@ export async function clearCharacterFromGroups(
   return true;
 }
 
+/**
+ * In a group, another member's reply may have answered one of this character's lines (a later speaker of a turn). The reply stays;
+ * its operation and snapshot stop naming the line before it goes.
+ */
+function detachFollowers(store: WebRuntimeStore, worldId: string, conversationId: string, characterId: string) {
+  for (const { id } of store.all<{ id: string }>(
+    `SELECT o.id FROM web_operations o JOIN messages m ON m.id=o.input_message_id
+    WHERE o.world_id=? AND o.conversation_id=? AND o.character_id<>? AND m.author_kind='character' AND m.author_id=?`,
+    worldId,
+    conversationId,
+    characterId,
+    characterId,
+  )) {
+    store.run('DELETE FROM web_input_snapshots WHERE operation_id=?', id);
+    store.run('UPDATE web_operations SET input_message_id=NULL WHERE id=?', id);
+  }
+}
+
 function clearGroupSpeaker(store: WebRuntimeStore, s: DeletionScope) {
   const own = [s.world_id, s.conversation_id, s.character_id] as const;
   const authored = "world_id=? AND conversation_id=? AND author_kind='character' AND author_id=?";
@@ -376,6 +396,8 @@ function clearGroupSpeaker(store: WebRuntimeStore, s: DeletionScope) {
         if (store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", table))
           store.run(`DELETE FROM ${table} WHERE operation_id IN (${operationScope})`, ...scopeArgs(s));
       releaseUnsentEmbedHolds(store, ...own);
+      detachFollowers(store, ...own);
+      purgeGroupTurnsSpeaker(store, ...own);
       for (const table of conversationContent)
         if (table !== 'dialogue_bubbles' && table !== 'outbox')
           store.run(`DELETE FROM ${table} WHERE world_id=? AND conversation_id=? AND character_id=?`, ...own);
