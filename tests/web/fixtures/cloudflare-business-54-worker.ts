@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { WebBudgetGuard } from '../../../apps/server/cloudflare/web-budget-guard.ts';
 import type { WebDurableStore } from '../../../apps/server/cloudflare/web-store.ts';
-import { writeGroupSettings, type GroupSettings } from '../../../apps/server/groups/web-group-settings.ts';
+import { writeGroupSettings } from '../../../apps/server/groups/web-group-settings.ts';
+import type { GroupSettings } from '../../../packages/contracts/web-groups.ts';
 import { WebBusinessObject as Retention } from './cloudflare-production-retention-worker.ts';
 import { addLogin } from './worker-fixture.ts';
 export { WebOperatorService, default } from './cloudflare-production-retention-worker.ts';
