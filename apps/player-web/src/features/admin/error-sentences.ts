@@ -242,6 +242,7 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   REHEARSAL_RUN_ACTIVE: '已有一次多轮预演在运行，请等它结束。',
   REHEARSAL_SCRIPTS_FULL: '脚本已满 40 个，请先删除不用的。',
   REHEARSAL_STAGE_INVALID: '多轮预演的阶段结果无效，请核对原任务。',
+  REHEARSAL_TEMPERATURE_INVALID: '温度超出这个模型可填的范围，请改一下温度列。',
   REHEARSAL_STAGE_UNCONFIRMED: '多轮预演某个阶段的结果未确认；不会重发。',
   REHEARSAL_USAGE_INVALID: '多轮预演的用量记录无效，请联系主管理员核对。',
   WEB_PROVIDER_WIRE_MISMATCH: '供应商返回的内容与请求不一致，已停止；不会重发。',

@@ -20,6 +20,7 @@ import {
   checkTurns,
   isRehearsalModels,
   parseRehearsalColumn,
+  rehearsalTemperatureAllowed,
   type RehearsalSet,
   rehearsalColumnLabel,
   type RehearsalCell,
@@ -391,11 +392,14 @@ export class WebRehearsal {
     // Column keys, in display order (each model's 旧 then 新). A rehearsal never reads the live 回复写法 switch.
     const models = orderRehearsalColumns(input.models as string[]);
     const now = this.now();
-    for (const key of models)
+    for (const key of models) {
+      const { model, byokModel, temperature } = parseRehearsalColumn(key)!;
       ensure(
-        modelUsableHere(this.store, parseRehearsalColumn(key)!.model, now, parseRehearsalColumn(key)!.byokModel),
-        'REHEARSAL_MODEL_UNAVAILABLE',
+        temperature === undefined || rehearsalTemperatureAllowed(model, temperature),
+        'REHEARSAL_TEMPERATURE_INVALID',
       );
+      ensure(modelUsableHere(this.store, model, now, byokModel), 'REHEARSAL_MODEL_UNAVAILABLE');
+    }
     ensure(!webCharacterDeleted(this.store, characterId), 'CHARACTER_DELETED');
     const based = onLive
       ? this.live(characterId, input.liveVersion as number)
