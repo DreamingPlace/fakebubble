@@ -1,7 +1,8 @@
 /**
  * what a player chooses about how the site looks - the theme, a frame for their own avatar and a background colour for
  * each chat. No per-player settings store exists on the server (and a migration was out of scope), so these live in this device's
- * localStorage for everyone, guests included. They carry no identity: a character id and a colour, never a nickname or a player id.
+ * localStorage for everyone, guests included. They carry no identity: a character id, its public name and a colour, never a player's
+ * nickname or id.
  * A storage that is off or full leaves the page working for the current visit.
  */
 import { DEFAULT_FRAME, isFrameId, type FrameId } from '../brand/avatar-frame.ts';
@@ -15,7 +16,10 @@ export type PlayerPrefsData = {
   chatBg: Record<string, ChatBackground>;
   /** The character whose card this device last looked at (an id and nothing else). Absent = a first visit. */
   lastViewed?: string;
+  /** The public name and initial of the characters in this player's groups: an offline one is not in the catalog any more. */
+  members?: Record<string, MemberName>;
 };
+export type MemberName = { name: string; mark: string };
 
 export const PREFS_KEY = 'fakebubble.player-prefs.v1';
 /** The soft presets of the chat background: a day tone and a night tone each. The first choice, "default", is the character's own aura. */
@@ -31,6 +35,8 @@ export const CHAT_BACKGROUNDS = [
 
 const CHARACTER_KEY = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const MAX_CHATS = 64;
+/** Six groups of eight. */
+const MAX_MEMBERS = 48;
 
 const fresh = (): PlayerPrefsData => ({ theme: 'system', frame: DEFAULT_FRAME, chatBg: {} });
 
@@ -64,6 +70,15 @@ export function parsePrefs(raw: string | null): PlayerPrefsData {
   // is decided where it is used (an unknown, offline or deleted one simply means position 1).
   if (typeof record.lastViewed === 'string' && CHARACTER_KEY.test(record.lastViewed))
     out.lastViewed = record.lastViewed;
+  if (typeof record.members === 'object' && record.members !== null) {
+    const members: Record<string, MemberName> = {};
+    for (const [key, value] of Object.entries(record.members).slice(0, MAX_MEMBERS)) {
+      const { name, mark } = (value ?? {}) as Record<string, unknown>;
+      if (CHARACTER_KEY.test(key) && typeof name === 'string' && name && typeof mark === 'string')
+        members[key] = { name: [...name].slice(0, 64).join(''), mark: [...mark].slice(0, 2).join('') };
+    }
+    out.members = members;
+  }
   if (typeof record.chatBg === 'object' && record.chatBg !== null) {
     for (const [key, value] of Object.entries(record.chatBg).slice(0, MAX_CHATS)) {
       const bg = backgroundOf(value);
@@ -100,6 +115,16 @@ export class PlayerPrefs {
     if (!CHARACTER_KEY.test(characterId) || this.data.lastViewed === characterId) return;
     this.change(() => {
       this.data.lastViewed = characterId;
+    });
+  }
+  memberName(characterId: string): MemberName | null {
+    return this.data.members?.[characterId] ?? null;
+  }
+  /** Exactly these: a character that left every group is forgotten here too. */
+  setMembers(members: Record<string, MemberName>) {
+    if (JSON.stringify(members) === JSON.stringify(this.data.members ?? {})) return;
+    this.change(() => {
+      this.data.members = members;
     });
   }
   chatBackground(characterId: string): ChatBackground | null {

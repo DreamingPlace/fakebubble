@@ -1,8 +1,8 @@
-import { WorkerEntrypoint } from 'cloudflare:workers';
 import { WebIsolatedGenerationSession } from '../../../workers/web-cloudflare/generation.ts';
 import type { TextGenerationRequest } from '../../../packages/contracts/index.ts';
 import { draftEnvelope, acceptedAuditEnvelope } from '../../text-fixtures.ts';
 import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
+import { rpcOnly, syntheticService, type SyntheticSpeechJob } from './worker-fixture.ts';
 
 /**
  * test generation Worker: the REAL session code (workers/web-cloudflare/generation.ts) over a fake provider network with
@@ -182,18 +182,14 @@ class SyntheticWebSession extends WebIsolatedGenerationSession {
     return super.runText(job);
   }
 }
-export class SyntheticWebGenerationService extends WorkerEntrypoint {
-  open() {
+export class SyntheticWebGenerationService extends syntheticService(() => new SyntheticWebSession()) {
+  override open() {
     opens++;
-    return new SyntheticWebSession();
+    return super.open();
   }
-  /** the reply path, one call and one result. The real session code runs; only the provider network is fake. */
-  runText(job: Parameters<WebIsolatedGenerationSession['runText']>[0]) {
-    return new SyntheticWebSession().runText(job);
-  }
-  runSpeech(job: { wire: Parameters<WebIsolatedGenerationSession['speech']>[0]; callTimeoutMs: number }) {
+  override runSpeech(job: SyntheticSpeechJob) {
     roundTrips++;
-    return new SyntheticWebSession().speech(job.wire, async () => {}, job.callTimeoutMs);
+    return super.runSpeech(job);
   }
   listByok(job: Parameters<WebIsolatedGenerationSession['listByok']>[0]) {
     return new SyntheticWebSession().listByok(job);
@@ -208,8 +204,4 @@ export class SyntheticWebGenerationService extends WorkerEntrypoint {
     return [JSON.stringify({ calls: [...calls], maxInFlight, opens, roundTrips })];
   }
 }
-export default {
-  fetch() {
-    return new Response(null, { status: 404 });
-  },
-};
+export default rpcOnly;

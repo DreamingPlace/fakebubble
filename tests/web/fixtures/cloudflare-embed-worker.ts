@@ -1,6 +1,7 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { WebIsolatedGenerationSession } from '../../../workers/web-cloudflare/generation.ts';
 import { fixtureVector } from '../../../apps/server/generation/embedding-provider.ts';
+import { rpcOnly } from './worker-fixture.ts';
 
 let mode = '',
   calls: string[][] = [];
@@ -44,8 +45,4 @@ export class SyntheticEmbedService extends WorkerEntrypoint {
     return calls.map((texts) => [...texts]);
   }
 }
-export default {
-  fetch() {
-    return new Response(null, { status: 404 });
-  },
-};
+export default rpcOnly;

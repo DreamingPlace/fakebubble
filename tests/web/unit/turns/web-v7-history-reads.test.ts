@@ -246,7 +246,7 @@ test('what the model is sent for a natural private reply is the same bytes', (t)
     ),
     [
       '4978778eeaf9cd2632c108ef606ac447b0ddcec4881be96378dcb12c904edf5d',
-      'b7d77dba1d7cec7f4751ceea80d89e33e57b132161e6094e8156ef277f9f55f0',
+      '3d7e2d4018d58a7485c0837ce72196e106a922618c8db096520ecb96e3d1f147',
     ],
   );
 });

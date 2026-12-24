@@ -100,6 +100,74 @@ const finished = (page: any): Promise<void> =>
     ).then(() => {}),
   );
 
+/**
+ * the lowest contrast of each text against the pixels really painted behind it (a gradient has no one background colour): the texts are
+ * made invisible, the page is photographed, and each one's colour (with the opacity it is shown at) is compared with every pixel that
+ * was behind its letters.
+ */
+const lowestContrast = async (page: any, selectors: string[]): Promise<Record<string, number>> => {
+  const texts = await page.evaluate(
+    (list: string[]) =>
+      list.map((selector) => {
+        const el = [...document.querySelectorAll<HTMLElement>(selector)].find((node) => node.checkVisibility())!;
+        let opacity = 1;
+        for (let n: Element | null = el; n; n = n.parentElement) opacity *= Number(getComputedStyle(n).opacity);
+        const colour = (getComputedStyle(el).color.match(/[\d.]+/g) ?? []).map(Number);
+        const letters = document.createRange();
+        letters.selectNodeContents(el);
+        const { x, y, width, height } = letters.getBoundingClientRect();
+        return { selector, colour, alpha: opacity * (colour[3] ?? 1), box: [x, y, width, height].map(Math.round) };
+      }),
+    selectors,
+  );
+  const show = (visible: boolean) =>
+    page.evaluate(
+      ({ list, visible }: { list: string[]; visible: boolean }) => {
+        for (const el of document.querySelectorAll<HTMLElement>(list.join()))
+          for (const [name, value] of [
+            ['transition', 'none'],
+            ['color', 'transparent'],
+          ] as const)
+            if (visible) el.style.removeProperty(name);
+            else el.style.setProperty(name, value);
+      },
+      { list: selectors, visible },
+    );
+  await show(false);
+  const picture = await page.screenshot({ scale: 'css' });
+  await show(true);
+  return page.evaluate(
+    async ({
+      png,
+      texts,
+    }: {
+      png: string;
+      texts: { selector: string; colour: number[]; alpha: number; box: number[] }[];
+    }) => {
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]));
+      const paint = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+      paint.drawImage(bitmap, 0, 0);
+      const light = (rgb: number[]) => {
+        const [r, g, b] = rgb.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      return Object.fromEntries(
+        texts.map(({ selector, colour, alpha, box }) => {
+          const { data } = paint.getImageData(box[0]!, box[1]!, box[2]!, box[3]!);
+          let lowest = 21;
+          for (let i = 0; i < data.length; i += 4) {
+            const under = [data[i]!, data[i + 1]!, data[i + 2]!];
+            const [a, b] = [light(under), light(under.map((v, k) => colour[k]! * alpha + v * (1 - alpha)))];
+            lowest = Math.min(lowest, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+          }
+          return [selector, Number(lowest.toFixed(2))];
+        }),
+      );
+    },
+    { png: picture.toString('base64'), texts },
+  );
+};
+
 const PASSWORD = 'correct horse battery';
 const EMAIL = 'browser.player@example.com';
 const { parent } = localRuntime();
@@ -183,6 +251,254 @@ browser.newContext = async (...args: Parameters<typeof openContext>) => {
   return made;
 };
 const origin = new URL(config.origin).origin;
+
+/** Every request for groups this page makes from now on. */
+const groupRequests = (view: any) => {
+  const asked: string[] = [];
+  view.on('request', (request: { url(): string; method(): string }) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith('/api/web/provider/groups')) asked.push(`${request.method()} ${pathname}`);
+  });
+  return asked;
+};
+
+/**
+ * the group screens, on the page of a registered player: absent while GROUP_CHAT is off or says testers and this player is none;
+ * then made, renamed, changed and deleted with real taps against the real routes. It leaves GROUP_CHAT off again.
+ */
+async function checkGroups(view: any) {
+  const open = (groupChat?: 'testers' | 'all') => Object.assign(store, { groupChat });
+  // Group chat needs registered players, who exist only with the free tier on; the rest of this script runs without it.
+  const { publicFreeTier } = store;
+  Object.assign(store, { publicFreeTier: true });
+  const asked = groupRequests(view);
+  const load = async () => {
+    asked.length = 0;
+    await view.goto(`${origin}/?mode=provider`);
+    await view.waitForLoadState('networkidle');
+    await finished(view);
+  };
+  const picture = async (name: string) => {
+    if (shots) await view.screenshot({ path: join(shots, `${name}.png`) });
+  };
+  const tab = (name: string) => view.getByRole('tab', { name, exact: true });
+  const choose = (name: string) => view.locator('.group-choice', { hasText: name }).click();
+  const front = view.locator('.group-card.is-active:not(.is-leaving)');
+  const menu = async (item: string) => {
+    await front.locator('.group-more').click();
+    await view.getByRole('menuitem', { name: item }).click();
+  };
+  let worn = '';
+  const wear = async (colorScheme: 'light' | 'dark') => {
+    worn = colorScheme;
+    await view.emulateMedia({ colorScheme });
+    await view.waitForTimeout(700); // the theme's cross-fade
+  };
+  // Every text reads at 4.5:1 or more, by day and by night; the disabled ones and the decorations are not text to read.
+  const read = async (selectors: string[]) => {
+    await finished(view);
+    for (const [selector, ratio] of Object.entries(await lowestContrast(view, selectors)))
+      assert.ok(ratio >= 4.5, `${worn} ${selector}: ${ratio}:1`);
+  };
+
+  for (const flag of [undefined, 'testers'] as const) {
+    open(flag);
+    await load();
+    assert.equal(await view.locator('.side-switch, .group-side, .group-card, .group-backdrop').count(), 0);
+    assert.equal(await view.locator('.page-shell').getAttribute('data-side'), null, `no group screens for ${flag}`);
+    // Not at the start, and not while the private side is used either.
+    await view.locator('.avatar-choice[aria-label^="选择"]').first().click();
+    await view.mouse.click(210, 380);
+    await view.waitForSelector('.page-shell[data-phase="chat"]');
+    await view.waitForLoadState('networkidle');
+    assert.deepEqual(asked, [], `the page asks for no group for ${flag}`);
+  }
+  store.run(
+    `INSERT INTO web_admin_members(id,role,label,email,password_hash,created_at,permissions_json)
+    VALUES ('tester','admin','tester',?,'x',0,'[]')`,
+    EMAIL,
+  );
+  await load();
+  assert.deepEqual(asked, ['GET /api/web/provider/groups'], 'a tester’s page asks for the list, once');
+  assert.equal(await view.locator('.side-switch').count(), 1);
+  store.run("DELETE FROM web_admin_members WHERE id='tester'");
+  open('all');
+
+  // The pill: 私聊 left and on. The empty card has 新建群聊 in its exact centre.
+  assert.deepEqual(await view.getByRole('tab').allInnerTexts(), ['私聊', '群聊']);
+  assert.equal(await tab('私聊').getAttribute('aria-selected'), 'true');
+  await tab('群聊').click();
+  await finished(view);
+  assert.equal(await view.locator('.card-slot.is-active').isVisible(), false, 'the private cards are gone');
+  const card = await front.boundingBox();
+  const word = await front.locator('.group-new-word').evaluate((el: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const box = range.getBoundingClientRect();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  });
+  assert.ok(Math.abs(word.x - card.x - card.width / 2) < 1.5, '新建群聊 is centred sideways');
+  assert.ok(Math.abs(word.y - card.y - card.height / 2) < 1.5, 'and up and down');
+  await picture('group-empty-420');
+
+  // Sliding the pill changes the side both ways.
+  const pill = await view.locator('.side-switch').boundingBox();
+  const slide = async (from: number, to: number) => {
+    await view.mouse.move(pill.x + pill.width * from, pill.y + 22);
+    await view.mouse.down();
+    await view.mouse.move(pill.x + pill.width * to, pill.y + 22, { steps: 6 });
+    await view.mouse.up();
+    await finished(view);
+  };
+  await slide(0.75, 0.2);
+  assert.equal(await tab('私聊').getAttribute('aria-selected'), 'true', 'a slide to the left opens 私聊');
+  assert.equal(await view.locator('.card-slot.is-active').isVisible(), true);
+  await slide(0.25, 0.8);
+  assert.equal(await tab('群聊').getAttribute('aria-selected'), 'true', 'a slide to the right opens 群聊');
+
+  // Making one: 开始群聊 appears with the second member; the group has the default name.
+  await front.click();
+  await view.locator('.group-pick').waitFor();
+  await choose('瓜瓜');
+  assert.equal(await view.getByRole('button', { name: '开始群聊' }).isVisible(), false);
+  await choose('JOJO');
+  await view.getByRole('button', { name: '开始群聊' }).click();
+  await view.locator('.group-pick').waitFor({ state: 'detached' });
+  await finished(view);
+  assert.equal(await front.locator('.group-name').innerText(), '新建群聊');
+  assert.equal(await view.evaluate(() => document.activeElement!.getAttribute('aria-label')), '打开新建群聊');
+  assert.equal(await front.locator('.group-names').innerText(), '瓜瓜、JOJO');
+
+  await menu('重命名');
+  await view.getByRole('textbox', { name: '重命名' }).fill('海边小分队');
+  await view.getByRole('button', { name: '保存' }).click();
+  await front.locator('.group-name', { hasText: '海边小分队' }).waitFor();
+  await view.locator('.reset-dim').waitFor({ state: 'detached' });
+  assert.match(
+    await view.evaluate(() => document.activeElement!.className),
+    /group-more/,
+    'the focus is back on the menu’s button',
+  );
+  assert.equal(
+    await view.locator('.page-shell').evaluate((el: Element) => el.scrollWidth - el.clientWidth),
+    0,
+    'the cards beside the front one never make the page wider',
+  );
+
+  // 成员: a third one in, one kicked out with its line, and two is the smallest group.
+  await menu('成员');
+  assert.equal(await view.getByRole('button', { name: '踢出瓜瓜' }).isDisabled(), true, 'two members stay two');
+  await view.getByRole('button', { name: '添加成员' }).click();
+  await choose('陈吉米');
+  await view.locator('.group-pick-go').click();
+  await view.locator('.group-pick').waitFor({ state: 'detached' });
+  assert.deepEqual(await view.locator('.group-member-name').allInnerTexts(), ['瓜瓜', 'JOJO', '陈吉米']);
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await wear(colorScheme);
+    await read(['.group-kick']);
+  }
+  await view.getByRole('button', { name: '踢出JOJO' }).click();
+  await view.getByRole('alertdialog').getByRole('button', { name: '踢出' }).click();
+  await view.getByText('你把JOJO踢出了群聊', { exact: true }).waitFor();
+  await view.locator('.group-member.is-leaving').waitFor({ state: 'detached' });
+  assert.deepEqual(await view.locator('.group-member-name').allInnerTexts(), ['瓜瓜', '陈吉米']);
+  await finished(view);
+  await picture('group-kicked-420');
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await wear(colorScheme);
+    await read(['.group-events .narration']);
+  }
+
+  // A member that goes offline stays, grey, with its name.
+  const row = store.get<{ character_id: string; version: number; position: number }>(
+    "SELECT * FROM web_character_catalog WHERE character_id='chen-jimi'",
+  )!;
+  store.run("DELETE FROM web_character_catalog WHERE character_id='chen-jimi'");
+  await load();
+  await tab('群聊').click();
+  await finished(view);
+  assert.equal(await front.locator('.group-names').innerText(), '瓜瓜、陈吉米');
+  const gone = front.locator('.group-cluster .group-avatar.is-offline');
+  assert.equal(await gone.count(), 1);
+  assert.equal(await gone.evaluate((el: Element) => getComputedStyle(el).filter), 'grayscale(1)');
+  await front.locator('.group-open').click();
+  await view.getByRole('listitem', { name: '陈吉米，离线' }).waitFor();
+
+  // The rest of the texts, with an offline member among them.
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await wear(colorScheme);
+    await read(['.group-page-title', '.group-member-name', '.is-offline .group-member-name', '.group-add']);
+    await picture(`group-members-${colorScheme}-420`);
+    await view.getByRole('button', { name: '返回' }).click();
+    await view.locator('.group-page').waitFor({ state: 'detached' });
+    await read([
+      '.side-tab.is-on',
+      '.side-tab:not(.is-on)',
+      '.is-active .group-name',
+      '.is-active .group-names',
+      '.is-active .group-brand',
+    ]);
+    await picture(`group-card-${colorScheme}-420`);
+    await menu('重命名');
+    await read(['.reset-title', '.reset-button.is-go', '.reset-button:not(.is-go)']);
+    await view.keyboard.press('Escape');
+    await view.locator('.reset-dim').waitFor({ state: 'detached' });
+    await view.locator('.group-dot').last().click();
+    await read(['.group-card.is-active .group-new-word']);
+    await front.click();
+    await read(['.group-pick-word', '.group-choice-name']);
+    await choose('瓜瓜');
+    await choose('JOJO');
+    await read(['.group-pick-go']);
+    await view.getByRole('button', { name: '返回' }).click();
+    await view.locator('.group-page').waitFor({ state: 'detached' });
+    await view.locator('.group-dot').first().click();
+    await finished(view);
+    await front.locator('.group-open').click();
+  }
+
+  // With reduced motion the same steps move nothing.
+  await wear('light');
+  await view.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  const still = async (what: string) =>
+    assert.deepEqual(
+      await view.evaluate(() =>
+        document.getAnimations().flatMap((move) => {
+          const target = (move.effect as KeyframeEffect | null)?.target;
+          const inside = target?.closest('.group-side, .group-page, .side-row, .main-area');
+          // The page's one rule for reduced motion leaves every transition 0.01 ms.
+          return inside && Number(move.effect!.getComputedTiming().duration) > 1 ? [target!.className.toString()] : [];
+        }),
+      ),
+      [],
+      `${what} stands still when motion is reduced`,
+    );
+  await view.getByRole('button', { name: '返回' }).click();
+  await view.locator('.group-page').waitFor({ state: 'detached' });
+  await tab('私聊').click();
+  await still('the pill');
+  await tab('群聊').click();
+  await still('the group side');
+  await view.locator('.group-dot').last().click();
+  await still('the row of cards');
+  await front.click();
+  await choose('瓜瓜');
+  await still('the table');
+  await view.keyboard.press('Escape');
+  await view.locator('.group-page').waitFor({ state: 'detached' });
+  await view.emulateMedia({ colorScheme: null, reducedMotion: null });
+
+  store.run('INSERT INTO web_character_catalog VALUES (?,?,?)', row.character_id, row.version, row.position);
+  await view.locator('.group-dot').first().click();
+  await finished(view);
+  await menu('删除群聊');
+  await view.getByText('删除「海边小分队」？').waitFor();
+  await view.getByRole('button', { name: '删除', exact: true }).click();
+  await view.locator('.group-card.is-group').waitFor({ state: 'detached' });
+  assert.equal(await front.locator('.group-new-word').innerText(), '新建群聊', 'only the empty card is left');
+  open();
+  Object.assign(store, { publicFreeTier });
+}
 let failure: unknown;
 try {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 420, height: 860 } });
@@ -291,6 +607,7 @@ try {
   await second.getByRole('button', { name: /阿泡/ }).first().waitFor({ timeout: 15_000 });
   const logged = (await other.cookies()).find((cookie: Cookie) => cookie.name === cookieName);
   assert.ok(logged && logged.httpOnly && logged.secure, 'login set a session cookie');
+  await checkGroups(second);
 
   // ---- the player's pages in a phone-sized browser ------------------------------------------------------------------
   // A fresh guest on a 390x844 phone: the stack of cards, the swipe, the welcome pill, the chat's own colour (kept across a reload),
@@ -440,6 +757,21 @@ try {
     assert.ok(Math.abs(note.y + note.height / 2 - middle) < 40, 'the line is in the middle of the chat area');
     assert.ok(Math.abs(note.x + note.width / 2 - 195) < 4, 'and centred sideways');
     if (shots) await view.screenshot({ path: join(shots, 'guest-prompt-390.png') });
+    await phone.close();
+  }
+  {
+    // A guest sees the pill and the empty card; the card asks them to log in, and nothing is made.
+    Object.assign(store, { groupChat: 'all' });
+    const { phone, view } = await phoneContext('light');
+    const asked = groupRequests(view);
+    await view.reload();
+    await view.getByRole('tab', { name: '群聊', exact: true }).click();
+    await finished(view);
+    await view.locator('.group-card.is-active').click();
+    await view.locator('.acct-login').waitFor({ timeout: 5000 });
+    assert.equal(await view.locator('.group-page').count(), 0);
+    assert.deepEqual(asked, [], 'a guest has no list to ask for');
+    Object.assign(store, { groupChat: undefined });
     await phone.close();
   }
   {

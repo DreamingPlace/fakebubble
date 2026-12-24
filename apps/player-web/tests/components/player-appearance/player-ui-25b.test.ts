@@ -101,9 +101,11 @@ test('swiping a phone: a sideways drag turns to the next or the previous card; a
     assert.equal(swipeStep(dx, dy), 0);
   // Fifteen positions wrap: the last card's right neighbour is the first.
   assert.equal(ringOffset(0, 14, 15), 1);
-  const source = readFileSync(new URL('../../../src/features/prototype/preview.ts', import.meta.url), 'utf8');
-  assert.match(source, /const step = swipeStep\(dx, dy/);
-  assert.match(source, /if \(dragged && step\) switchTo\(active \+ step\)/);
+  const source = (file: string) =>
+    readFileSync(new URL(`../../../src/features/prototype/${file}`, import.meta.url), 'utf8');
+  assert.match(source('deck-gestures.ts'), /const step = swipeStep\(dx, dy/);
+  assert.match(source('deck-gestures.ts'), /if \(dragged && step\) on\.step\(step\)/);
+  assert.match(source('preview.ts'), /step: \(by\) => switchTo\(active \+ by\)/);
 });
 
 test('the avatar row is an oval: the chosen avatar lowest, the others rising as they turn away, left and right alike', () => {

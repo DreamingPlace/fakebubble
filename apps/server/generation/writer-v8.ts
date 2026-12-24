@@ -297,7 +297,7 @@ export const naturalGuardFingerprint = () => [
 export const naturalGuardHash = () =>
   createHash('sha256').update(JSON.stringify(naturalGuardFingerprint())).digest('hex');
 /** The pin: the generation Worker refuses a `naturalWriter` request when the lighter guard does not hash to exactly this. */
-export const WRITER_NATURAL_GUARD_SHA256 = '0c6c769f3538ad78348619251255f6e0d2a8b203b7f761feb40a46e2055e918f';
+export const WRITER_NATURAL_GUARD_SHA256 = '52cf99fce211356acc0effbd2a34576aa9237186ac54f108af0586d12c00a6ce';
 
 /**
  * What decides the bytes of a `naturalWriter` draft beyond the pinned v8 files: the layout's name, its two notes, its own rules,

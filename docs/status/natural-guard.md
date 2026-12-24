@@ -3,10 +3,20 @@
 The pins are defined in [`writer-v8.ts`](../../apps/server/generation/writer-v8.ts). Each is the SHA-256 of the JSON-serialized
 fingerprint returned by its corresponding function.
 
-- `WRITER_NATURAL_GUARD_SHA256 = 0c6c769f3538ad78348619251255f6e0d2a8b203b7f761feb40a46e2055e918f`.
+- `WRITER_NATURAL_GUARD_SHA256 = 52cf99fce211356acc0effbd2a34576aa9237186ac54f108af0586d12c00a6ce`.
   `naturalGuardFingerprint()` covers the [lighter guard prompt](../../prompts/v8/natural-guard.md), the eleven allowed
   correction reasons, and the natural variant of the `submit_reply_check` tool definition. The tool in the fingerprint is
   built with relationship auditing and scene context enabled, and empty message and memory lists.
+  An unsure answer about the past (记不清, 没印象) passes only when it carries no specific detail that `messages`, `memories`
+  and `shortTermTurns` do not record: an invented event, object, place or result behind 好像, 印象里 or 似乎 is still
+  `fabricated_shared_past`. In the same way a real-world score, result, date, name or event invented behind one of those words
+  is still `fabricated_real_world`, also after saying 没看. For `fabricated_shared_past` and `fabricated_real_world` the
+  replacement deletes every unrecorded or unverified detail, event and claim, and never keeps one inside an unsure wording
+  (好像, 印象里, 似乎, 记不太清), which would still tell the player the invented thing. What is left of that sentence is a plain
+  in-character 不记得 / 没印象 / 没看过 / 你说说看, so these two replacements are not held to the original meaning and length. A
+  group chat request gets these rules too: its [group note](../../prompts/group/group-guard.md) is added after this prompt.
+  The guard for a request without `naturalWriter` ([`guard.md`](../../prompts/v8/guard.md)) still asks for an unsure answer
+  about an unrecorded past.
 - `WRITER_NATURAL_LAYOUT_SHA256 = 7b7d4d0395c0e1221741de9f76498617b591d4bd865dbc97481f4257c39aa8ba`.
   `naturalLayoutFingerprint()` covers the layout identifier (`b1_4layer_v1`), the
   [draft layout note](../../prompts/v8/natural-layout.md), the [cast layout note](../../prompts/v8/natural-cast-layout.md), the

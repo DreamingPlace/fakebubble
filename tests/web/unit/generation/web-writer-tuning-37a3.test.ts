@@ -33,7 +33,7 @@ test('37a-3 pins: every v8 file and the whole set are pinned, and the new pin is
     'natural-addendum-grok.md': '2c5cb7e473b2e78637293fa2fcf8b178d3113e3567b2f82f340dc6675efdf44b',
     'natural-cast-layout.md': '41c87e64d6097e9da0ca986987825326dd8cb6eddcb814fe50727b2edd544d18',
     'natural-examples-head.md': '1d2f58fc2487daf413196ac63a41c51cf6950ffe6d0f9dc1892c73d65c1f113b',
-    'natural-guard.md': '4654c7fb46f8c01a6c6c916a6846101c6d22f1360345c14f144b3e6bc6eaf418',
+    'natural-guard.md': 'dda40efb858dc165c2a15b7c916350d09b4ebcfb598a10f2e9530caff557a071',
     'natural-layout.md': 'fcd9db95f04cd0efe15fca6f1caee4c0d4adba4ee04f7ecaf6dffbbde3a872f3',
     'natural-writer.md': 'b7d54d5777691ab1b4f341ab88711cc79fcbd3fa653b5e11634ce7b76c0337fe',
     'writer-addendum-deepseek.md': '4fa7b9f3497637f3c8ef30d48f69c2af551afa5a5a4a5e302fbf0ab4b105f359',
