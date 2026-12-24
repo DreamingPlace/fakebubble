@@ -1,10 +1,10 @@
-import { WorkerEntrypoint } from 'cloudflare:workers';
 import { WebIsolatedGenerationSession } from '../../../workers/web-cloudflare/generation.ts';
 import type { TextGenerationRequest, AcceptedV7StageOutput } from '../../../packages/contracts/index.ts';
 import type { WebKnownDraft } from '../../../packages/contracts/web-generation-rpc.ts';
 import type { ProviderMeter } from '../../../packages/contracts/provider-calls.ts';
 import { draftEnvelope, acceptedAuditEnvelope } from '../../text-fixtures.ts';
 import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
+import { rpcOnly, syntheticService } from './worker-fixture.ts';
 
 let mode = '',
   calls: string[] = [];
@@ -73,17 +73,7 @@ class SyntheticWebSession extends WebIsolatedGenerationSession {
   }
 }
 /** Never deployed: configurable fake transport replaces all outbound fetches. */
-export class SyntheticWebGenerationService extends WorkerEntrypoint {
-  open() {
-    return new SyntheticWebSession();
-  }
-  /** the single-call entries the business object uses for a reply, backed by the same synthetic session. */
-  runText(job: Parameters<WebIsolatedGenerationSession['runText']>[0]) {
-    return new SyntheticWebSession().runText(job);
-  }
-  runSpeech(job: { wire: Parameters<WebIsolatedGenerationSession['speech']>[0]; callTimeoutMs: number }) {
-    return new SyntheticWebSession().speech(job.wire, async () => {}, job.callTimeoutMs);
-  }
+export class SyntheticWebGenerationService extends syntheticService(() => new SyntheticWebSession()) {
   runEmbed(job: { wire: Parameters<WebIsolatedGenerationSession['embed']>[0] }) {
     return new SyntheticWebSession().embed(job.wire, async () => {});
   }
@@ -95,8 +85,4 @@ export class SyntheticWebGenerationService extends WorkerEntrypoint {
     return [...calls];
   }
 }
-export default {
-  fetch() {
-    return new Response(null, { status: 404 });
-  },
-};
+export default rpcOnly;

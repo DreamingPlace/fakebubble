@@ -1,6 +1,6 @@
-import { WorkerEntrypoint } from 'cloudflare:workers';
 import { WebIsolatedGenerationSession } from '../../../workers/web-cloudflare/generation.ts';
 import { plainEnvelope, writerCheckEnvelope } from '../../text-fixtures.ts';
+import { rpcOnly, syntheticService } from './worker-fixture.ts';
 
 let calls: { plain: boolean; temperature: unknown }[] = [];
 /** Never deployed: the real generation session with a fake transport. A v8 draft is a plain completion, the guard is a forced tool. */
@@ -17,17 +17,7 @@ class SyntheticWriterSession extends WebIsolatedGenerationSession {
     );
   }
 }
-export class SyntheticWriterService extends WorkerEntrypoint {
-  open() {
-    return new SyntheticWriterSession();
-  }
-  /** the single-call entries the business object uses for a reply, backed by the same synthetic session. */
-  runText(job: Parameters<WebIsolatedGenerationSession['runText']>[0]) {
-    return new SyntheticWriterSession().runText(job);
-  }
-  runSpeech(job: { wire: Parameters<WebIsolatedGenerationSession['speech']>[0]; callTimeoutMs: number }) {
-    return new SyntheticWriterSession().speech(job.wire, async () => {}, job.callTimeoutMs);
-  }
+export class SyntheticWriterService extends syntheticService(() => new SyntheticWriterSession()) {
   reset() {
     calls = [];
   }
@@ -35,8 +25,4 @@ export class SyntheticWriterService extends WorkerEntrypoint {
     return calls.map((call) => ({ ...call }));
   }
 }
-export default {
-  fetch() {
-    return new Response(null, { status: 404 });
-  },
-};
+export default rpcOnly;
