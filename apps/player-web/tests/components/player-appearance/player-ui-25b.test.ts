@@ -32,7 +32,7 @@ import { syntheticProviderBootstrap } from '../../../../../packages/contracts/we
 import { FakeElement, installFakeDom } from '../fake-dom.ts';
 
 const css = readMainCss().css;
-const part = css.slice(css.indexOf('/* ====', css.indexOf('Part 25b: player UI round 2') - 200));
+const part = css.slice(css.indexOf('/* ====', css.indexOf('Player UI theme and home') - 200));
 const bare = part.replace(/\/\*[\s\S]*?\*\//g, '');
 const rule = (selector: string) => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
