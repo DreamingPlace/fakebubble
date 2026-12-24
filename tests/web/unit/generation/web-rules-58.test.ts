@@ -105,6 +105,24 @@ test('58 the plan is stripped: format, malformed output, stray markers, voice', 
   for (const aim of AIMS) assert.ok(PROMPTS_V8.writer.includes(aim), aim);
 });
 
+test('a stage direction in full-width brackets never reaches a bubble or the voice', () => {
+  assert.deepEqual(splitWriterOutput('【轻笑】你呀\n早点睡【小声】'), { reply: '你呀\n早点睡', plan: null });
+  assert.equal(splitWriterOutput(`${PLAN}**【叹气】**我在呢`).reply, '我在呢');
+  assert.equal(splitWriterOutput('【读到】难过\n【目的】被接住：陪着\n【停顿】我在这儿').reply, '我在这儿');
+  // the plan is read as before, and a lone bracket is ordinary text
+  assert.deepEqual(splitWriterOutput(`${PLAN}【笑】好`).plan?.aims, ['心动']);
+  assert.equal(splitWriterOutput('这个【我不懂').reply, '这个【我不懂');
+  for (const delivery of ['text', 'voice'] as const) {
+    const request = v8({ deliveryMode: delivery, ...(delivery === 'voice' ? { voiceDirections: true } : {}) });
+    const draft = parseDraft({ text: `${PLAN}【轻声】我在\n【停顿了一下】\n别怕【抱抱】` }, request) as WriterDraft;
+    assert.deepEqual(
+      draft.bubbles.map((bubble) => bubble.text),
+      ['我在', '别怕'],
+    );
+    assert.ok(!JSON.stringify(draft.markups).includes('【'));
+  }
+});
+
 test('58 bare labels at the start of a line are markers too (plain, bold, mixed); a mid-sentence 目的 is untouched; voice as well', () => {
   const plain = splitWriterOutput(
     '读到：对方在关心我\n目的：被关心，回一句暖的\n回复：谢谢，好久没人这么关心我了\n有你在就不冷',

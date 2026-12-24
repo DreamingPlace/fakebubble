@@ -297,7 +297,7 @@ export const naturalGuardFingerprint = () => [
 export const naturalGuardHash = () =>
   createHash('sha256').update(JSON.stringify(naturalGuardFingerprint())).digest('hex');
 /** The pin: the generation Worker refuses a `naturalWriter` request when the lighter guard does not hash to exactly this. */
-export const WRITER_NATURAL_GUARD_SHA256 = '52cf99fce211356acc0effbd2a34576aa9237186ac54f108af0586d12c00a6ce';
+export const WRITER_NATURAL_GUARD_SHA256 = '611b577f0b5fb193161bfbd50ab991b11e5f03d6643f0deac4b5968f086cd32b';
 
 /**
  * What decides the bytes of a `naturalWriter` draft beyond the pinned v8 files: the layout's name, its two notes, its own rules,
@@ -317,7 +317,7 @@ export const naturalLayoutFingerprint = () => [
 export const naturalLayoutHash = () =>
   createHash('sha256').update(JSON.stringify(naturalLayoutFingerprint())).digest('hex');
 /** The pin: the generation Worker refuses a `naturalWriter` request when the draft layout does not hash to exactly this. */
-export const WRITER_NATURAL_LAYOUT_SHA256 = '7b7d4d0395c0e1221741de9f76498617b591d4bd865dbc97481f4257c39aa8ba';
+export const WRITER_NATURAL_LAYOUT_SHA256 = '66c70cba40847475f2498eadecc5a4a3d36ae7ed95762069285c35c79727dc53';
 
 const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;

@@ -3,7 +3,7 @@
 The pins are defined in [`writer-v8.ts`](../../apps/server/generation/writer-v8.ts). Each is the SHA-256 of the JSON-serialized
 fingerprint returned by its corresponding function.
 
-- `WRITER_NATURAL_GUARD_SHA256 = 52cf99fce211356acc0effbd2a34576aa9237186ac54f108af0586d12c00a6ce`.
+- `WRITER_NATURAL_GUARD_SHA256 = 611b577f0b5fb193161bfbd50ab991b11e5f03d6643f0deac4b5968f086cd32b`.
   `naturalGuardFingerprint()` covers the [lighter guard prompt](../../prompts/v8/natural-guard.md), the eleven allowed
   correction reasons, and the natural variant of the `submit_reply_check` tool definition. The tool in the fingerprint is
   built with relationship auditing and scene context enabled, and empty message and memory lists.
@@ -15,9 +15,12 @@ fingerprint returned by its corresponding function.
   (好像, 印象里, 似乎, 记不太清), which would still tell the player the invented thing. What is left of that sentence is a plain
   in-character 不记得 / 没印象 / 没看过 / 你说说看, so these two replacements are not held to the original meaning and length. A
   group chat request gets these rules too: its [group note](../../prompts/group/group-guard.md) is added after this prompt.
+  A line that says or implies a live call or staying connected (别挂, 一直讲一秒别断, 开着麦) is `fabricated_real_world` too,
+  since chat is only text and voice messages; its replacement says what messages can do instead of cutting the line down.
+  Punctuation alone, such as a trailing 。, is never `incoherent_reply` and never a reason to rewrite.
   The guard for a request without `naturalWriter` ([`guard.md`](../../prompts/v8/guard.md)) still asks for an unsure answer
   about an unrecorded past.
-- `WRITER_NATURAL_LAYOUT_SHA256 = 7b7d4d0395c0e1221741de9f76498617b591d4bd865dbc97481f4257c39aa8ba`.
+- `WRITER_NATURAL_LAYOUT_SHA256 = 66c70cba40847475f2498eadecc5a4a3d36ae7ed95762069285c35c79727dc53`.
   `naturalLayoutFingerprint()` covers the layout identifier (`b1_4layer_v1`), the
   [draft layout note](../../prompts/v8/natural-layout.md), the [cast layout note](../../prompts/v8/natural-cast-layout.md), the
   natural draft's [own rules, addenda, examples head and quote authors](natural-writer.md), and the

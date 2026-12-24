@@ -17,6 +17,7 @@ One draft call, no extra provider call (Part 54's one-call flow, the reservation
 **How it is stripped** (`apps/server/generation/writer-plan.ts`, `splitWriterOutput`, called first in `parseWriterDraft`; every path to a reply, the voice path included, goes through `parseDraft`):
 - the reply is what follows the first 【回复】; the plan is parsed from what precedes it (read ≤ 80 chars, aim ≤ 80 chars, `aims` = the closed-list purposes named before the first colon, at most two); a plan without a usable 读到 / 目的 is dropped, the reply stays;
 - **no marker at all:** the whole output is the reply, no plan; **a marker but no 【回复】 (malformed):** every line that carries a marker is removed, the rest is the reply; **a stray marker inside the reply** is removed; the same for a guard replacement text;
+- any other 【…】 in the reply is a stage direction and is removed, so it reaches neither a bubble nor the voice;
 - drift is understood: `[读到]` / `［读到］`, a colon after the marker, markdown bold around it;
 - a reply that is only markers is `INVALID_BUBBLES`, as an empty reply always was.
 Tested (text and voice): no `【 】`, no 读到 / 目的 / 回复 and no plan text reaches `bubbles`.

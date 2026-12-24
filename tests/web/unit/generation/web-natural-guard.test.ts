@@ -139,11 +139,11 @@ test('without naturalWriter the guard input, its tool, its reply parsing and eve
 test('the lighter guard prompt is its own pinned file, under 2,500 characters, built into its own module', () => {
   const file = readFileSync(new URL('../../../../prompts/v8/natural-guard.md', import.meta.url), 'utf8');
   assert.equal(file, `${PROMPTS_NATURAL.naturalGuard}\n`);
-  assert.equal([...PROMPTS_NATURAL.naturalGuard].length, 2408);
+  assert.equal([...PROMPTS_NATURAL.naturalGuard].length, 2486);
   assert.ok([...file].length < 4000);
   assert.ok(renderNaturalPromptsModule().includes(JSON.stringify(PROMPTS_NATURAL.naturalGuard)));
   assert.equal(naturalGuardHash(), WRITER_NATURAL_GUARD_SHA256);
-  assert.equal(WRITER_NATURAL_GUARD_SHA256, '52cf99fce211356acc0effbd2a34576aa9237186ac54f108af0586d12c00a6ce');
+  assert.equal(WRITER_NATURAL_GUARD_SHA256, '611b577f0b5fb193161bfbd50ab991b11e5f03d6643f0deac4b5968f086cd32b');
   // the eleven kept reasons are each a rule line; none of the seven dropped ones is named anywhere
   assert.equal(NATURAL_GUARD_REASONS.length, 11);
   assert.equal(DROPPED.length, 7);
@@ -194,6 +194,18 @@ test('the lighter guard counts a hedged real-world claim, such as 好像是3比1
     ['没看过，你说说看'],
   );
   assert.deepEqual(fixed.guardReasons, ['fabricated_real_world']);
+});
+
+test('the lighter guard counts an implied call, and never rewrites for punctuation alone', () => {
+  const lines = PROMPTS_NATURAL.naturalGuard.split('\n');
+  const news = lines.find((line) => line.startsWith('- fabricated_real_world：'))!;
+  const call = '聊天只有文字和语音消息：说或暗示在通话/连线（别挂、一直讲一秒别断、开着麦）也算';
+  assert.ok(news.includes(call), news);
+  // its replacement stays something to say to her, not the 没看过 the other invented claims are cut down to
+  assert.ok(news.includes('这类只改成发消息能做到的话，不按删净法'), news);
+  const coherent = lines.find((line) => line.startsWith('- incoherent_reply：'))!;
+  assert.ok(coherent.endsWith('仅标点（如句末“。”）不算。'), coherent);
+  assert.ok(PROMPTS_NATURAL.naturalGuard.includes('禁因标点、语气、长短'));
 });
 
 test('with naturalWriter the guard reads the lighter prompt, the persona, no examples and no plan; the rest is the same', () => {
