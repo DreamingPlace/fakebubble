@@ -79,7 +79,8 @@ patterns from growing; it does not cap the size of the code, and a feature may a
 The metrics: CSS selectors defined by more than one rule, selectors with an id, `!important`; files that carry their own copy of the
 runtime-step engine; paid-call sites outside the budget's own files (`budget.reserve(`, `UPDATE web_provider_spending`; the ledgers that
 make one provider call per request go through `apps/server/budget/web-paid-call.ts`);
-`tests/web/fixtures/cloudflare-*-worker.ts` and `scripts/check-web-*browser.ts` files; lines tagged `Part <number>` in non-Markdown
+`tests/web/fixtures/cloudflare-*-worker.ts` files; raw fixture writes to `web_guest_retention` outside the store
+(metric `fixture-raw-retention-writes`: use `store.run`, `endTrial` or `shiftTrial` instead); `scripts/check-web-*browser.ts` files; lines tagged `Part <number>` in non-Markdown
 files; lines that excuse a line as an exception to a rule (metric `named-exception-lines`); test skips (`skip:`, `.skip(`, `todo:`, the SKIP map of
 `scripts/check-web-all.ts`).
 
