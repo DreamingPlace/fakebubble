@@ -457,19 +457,34 @@ async function checkGroups(view: any) {
     await front.locator('.group-open').click();
   }
 
-  // With reduced motion the same steps move nothing.
+  // With reduced motion the same steps move nothing: neither what still moves when it is looked at, nor what has ended by then. On a
+  // slow machine a short fade is over before the look, so each end is noted as it happens.
   await wear('light');
+  await finished(view);
+  await view.evaluate(() => {
+    const ended: { target: Element; ms: number }[] = [];
+    Object.assign(window, { ended });
+    for (const end of ['animationend', 'transitionend'] as const)
+      document.addEventListener(end, (event) => {
+        ended.push({ target: event.target as Element, ms: event.elapsedTime * 1000 });
+      });
+  });
   await view.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   const still = async (what: string) =>
     assert.deepEqual(
-      await view.evaluate(() =>
-        document.getAnimations().flatMap((move) => {
-          const target = (move.effect as KeyframeEffect | null)?.target;
-          const inside = target?.closest('.group-side, .group-page, .side-row, .main-area');
+      await view.evaluate(() => {
+        const { ended } = window as unknown as { ended: { target: Element; ms: number }[] };
+        const running = document.getAnimations().map((move) => ({
+          target: (move.effect as KeyframeEffect | null)?.target,
+          ms: Number(move.effect?.getComputedTiming().duration),
+        }));
+        return [...ended.splice(0), ...running].flatMap(({ target, ms }) =>
           // The page's one rule for reduced motion leaves every transition 0.01 ms.
-          return inside && Number(move.effect!.getComputedTiming().duration) > 1 ? [target!.className.toString()] : [];
-        }),
-      ),
+          ms > 1 && target?.closest('.group-side, .group-page, .side-row, .main-area')
+            ? [target.className.toString()]
+            : [],
+        );
+      }),
       [],
       `${what} stands still when motion is reduced`,
     );
@@ -1023,7 +1038,7 @@ try {
     await phone.close();
   }
   {
-    // Reduced motion: no dry jump - the turn is a short slide and fade, with at least one frame between start and end.
+    // Reduced motion: no dry jump - the turn is a short slide, with at least one frame between start and end.
     const { phone, view, touch } = await motionPhone(true);
     await markNext(view);
     await touch('touchStart', 280, 400);
@@ -1044,8 +1059,8 @@ try {
       await view
         .locator('.card-slot.is-active .card-shell')
         .evaluate((el: Element) => getComputedStyle(el).animationName),
-      'turn-fade',
-      'the new front card fades in briefly',
+      'none',
+      'the card slides; what is on it stands still',
     );
     await phone.close();
   }
