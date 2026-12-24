@@ -112,11 +112,19 @@ const CAST = PROMPTS_V8.castContext;
 /** The lighter guard prompt of a `naturalWriter` request (prompts/v8/natural-guard.md, its own module: PROMPTS_V8 is unchanged). */
 const NATURAL_GUARD = PROMPTS_NATURAL.naturalGuard;
 /**
- * The two notes of a `naturalWriter` draft that say where things are now that the rules come first: the pinned v8 rules still say
+ * The two notes of a `naturalWriter` draft that say where things are now that the rules come first: the rules still say
  * 「上面这个人」 and 「上面的角色资料」, and these tell the model that this means her own settings below them.
  */
 const NATURAL_LAYOUT = PROMPTS_NATURAL.naturalLayout;
 const NATURAL_CAST_LAYOUT = PROMPTS_NATURAL.naturalCastLayout;
+/**
+ * The natural draft's own copy of writer.md, and its own head over the picked examples. A request without `naturalWriter` keeps
+ * the pinned writer.md and the profile's head.
+ */
+const NATURAL_WRITER = PROMPTS_NATURAL.naturalWriter;
+const NATURAL_EXAMPLES_HEAD = PROMPTS_NATURAL.naturalExamplesHead;
+/** Who wrote a quoted bubble, as the natural draft says it. In a group a character's line carries her name instead of `self`. */
+const NATURAL_QUOTE_AUTHORS = { self: '你', player: '对方' } as const;
 /**
  * The small per-model addendum, one pinned file each (prompts/v8/writer-addendum-*.md), chosen by the model that writes
  * the draft. They are part of the hashed v8 files, so changing one changes the pin. The guard never gets one.
@@ -127,6 +135,12 @@ export const WRITER_ADDENDA = {
   xai: PROMPTS_V8.writerAddendumGrok,
 } as const;
 export type WriterDraftProvider = keyof typeof WRITER_ADDENDA;
+/** The addenda of a `naturalWriter` draft: Gemini and Grok have their own copies, DeepSeek writes with the pinned one. */
+const NATURAL_ADDENDA: Readonly<Record<WriterDraftProvider, string>> = {
+  deepseek: PROMPTS_V8.writerAddendumDeepseek,
+  gemini: PROMPTS_NATURAL.naturalAddendumGemini,
+  xai: PROMPTS_NATURAL.naturalAddendumGrok,
+};
 /**
  * Claude and GPT write the same v8 draft (the same pinned prompt, the same 【读到】【目的】【回复】 plain-text answer) and need NO
  * addendum line: they get none, so the pinned prompt files, and so the v8 pin, are unchanged. If listening shows one is needed, it
@@ -286,19 +300,24 @@ export const naturalGuardHash = () =>
 export const WRITER_NATURAL_GUARD_SHA256 = '0c6c769f3538ad78348619251255f6e0d2a8b203b7f761feb40a46e2055e918f';
 
 /**
- * What decides the bytes of a `naturalWriter` draft beyond the pinned v8 files: the layout's name, its two notes and the rules that
- * select the cast it carries. Changing any of them changes this hash on purpose.
+ * What decides the bytes of a `naturalWriter` draft beyond the pinned v8 files: the layout's name, its two notes, its own rules,
+ * addenda, examples head and quote authors, and the rules that select the cast it carries. Changing any of them changes this hash
+ * on purpose.
  */
 export const naturalLayoutFingerprint = () => [
   'b1_4layer_v1',
   NATURAL_LAYOUT,
   NATURAL_CAST_LAYOUT,
+  NATURAL_WRITER,
+  NATURAL_ADDENDA,
+  NATURAL_EXAMPLES_HEAD,
+  NATURAL_QUOTE_AUTHORS,
   castSelectFingerprint(),
 ];
 export const naturalLayoutHash = () =>
   createHash('sha256').update(JSON.stringify(naturalLayoutFingerprint())).digest('hex');
 /** The pin: the generation Worker refuses a `naturalWriter` request when the draft layout does not hash to exactly this. */
-export const WRITER_NATURAL_LAYOUT_SHA256 = '155e8ee0a4c8c9572953e9f7f6cd68f5acd6f9938c31e33ab68bacdbbc0f53c3';
+export const WRITER_NATURAL_LAYOUT_SHA256 = 'ddf509e798cd95d659f85033903e0b716976e816042da59a31ee7ee8ff4bc00c';
 
 const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
@@ -429,7 +448,8 @@ function profileExamplesFor(request: TextGenerationRequest) {
   while (at >= 0 && turns[at]!.authorKind !== 'player') at--;
   if (at < 0) return '';
   const { examples } = pickExamples(request.character, turns[at]!.text, turns.slice(0, at));
-  return profileExamplesBlock(examples, request.character.name);
+  const head = request.naturalWriter === true ? NATURAL_EXAMPLES_HEAD : undefined;
+  return profileExamplesBlock(examples, request.character.name, head);
 }
 
 /** The writer's call: persona first (system), then the pinned rules, then the context. No tool, no schema. */
@@ -533,8 +553,8 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
 }
 
 /**
- * The `naturalWriter` draft: the same two messages and the same words, laid out so that the longest possible start of them stays the
- * same from one call to the next.
+ * The `naturalWriter` draft: the same two messages, with its own copy of the rules, laid out so that the longest possible start of
+ * them stays the same from one call to the next. A quoted bubble also names its author in words (`author`), not only by kind.
  *
  *   system = the site-wide rules (the same bytes for every character on one model, delivery mode and cast publication), then her own
  *            settings from the least to the most often edited: seed note, the cast's name cards and relations (the roster only for a
@@ -560,8 +580,8 @@ function naturalDraftMessages(
   const view = request.cast ? selectCastView(request.cast.view, players) : null;
   const inCast = new Set(view?.others.map((other) => other.name));
   const siteWide =
-    WRITER +
-    (provider && !isByokProvider(provider) ? `\n${WRITER_ADDENDA[provider]}` : '') +
+    NATURAL_WRITER +
+    (provider && !isByokProvider(provider) ? `\n${NATURAL_ADDENDA[provider]}` : '') +
     (request.deliveryMode === 'voice' && request.voiceDirections ? DIRECTIONS : '') +
     `\n\n${NATURAL_LAYOUT}` +
     (view ? `\n${CAST}\n${NATURAL_CAST_LAYOUT}\n\n共享世界观（world，JSON）：${JSON.stringify(view.world)}` : '');
@@ -605,7 +625,13 @@ function naturalDraftMessages(
     ...(chatReset ? { chatReset } : {}),
     shortTermTurns,
     ...(group ? { group } : {}),
-    messages,
+    messages: messages.map((message) => {
+      const quote = message.replyTo;
+      if (!quote) return message;
+      const author =
+        quote.authorKind === 'player' ? NATURAL_QUOTE_AUTHORS.player : (quote.author ?? NATURAL_QUOTE_AUTHORS.self);
+      return { ...message, replyTo: { ...quote, author } };
+    }),
     ...(view ? { castDynamic: { groups: view.groups, stories: view.stories, memes: view.memes } } : {}),
     ...(profile.picked ? { pickedExamples: profile.picked } : {}),
     ...(profile.memes ? { memes: profile.memes } : {}),

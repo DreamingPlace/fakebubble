@@ -21,12 +21,12 @@ import { PROMPTS_NATURAL } from '../../../../apps/server/generation/natural-prom
 import { SEED_CHARACTER_PROMPT } from '../../../../apps/server/generation/seed-prompt.ts';
 import {
   PROFILE_CARD_HEAD,
+  PROFILE_EXAMPLES_HEAD,
   canonWithoutProfile,
   profileCardBlock,
 } from '../../../../apps/server/generation/writer-profile.ts';
 import { memesBlock } from '../../../../apps/server/generation/writer-memes.ts';
 import {
-  WRITER_ADDENDA,
   WRITER_BATCH_NOTE,
   WRITER_TODAY_NOTE,
   WRITER_NATURAL_GUARD_SHA256,
@@ -34,7 +34,10 @@ import {
   naturalGuardHash,
   naturalLayoutFingerprint,
   naturalLayoutHash,
+  parseDraft,
   writerDraftMessages,
+  writerGuardMessages,
+  type WriterDraft,
 } from '../../../../apps/server/generation/writer-v8.ts';
 import { renderNaturalPromptsModule, renderWriterPromptsModule } from '../../../../scripts/build-prompts.ts';
 import { rehearsalRequest, type RehearsalFrozen } from '../../../../apps/server/characters/web-rehearsal-request.ts';
@@ -316,9 +319,15 @@ const playersOf = (request: TextGenerationRequest) =>
     .map((m) => m.text)
     .reverse()
     .slice(0, CAST_SELECT_TURNS);
+/** The natural draft's addenda: DeepSeek writes with the pinned one. */
+const NATURAL_ADDENDA = {
+  deepseek: PROMPTS_V8.writerAddendumDeepseek,
+  gemini: PROMPTS_NATURAL.naturalAddendumGemini,
+  xai: PROMPTS_NATURAL.naturalAddendumGrok,
+};
 /** The site-wide part (L1) of a request that carries a cast, spelled out from its parts. */
-const siteWide = (world: CastView['world'], provider: keyof typeof WRITER_ADDENDA = 'deepseek') =>
-  `${PROMPTS_V8.writer}\n${WRITER_ADDENDA[provider]}\n\n${PROMPTS_NATURAL.naturalLayout}\n${PROMPTS_V8.castContext}\n` +
+const siteWide = (world: CastView['world'], provider: keyof typeof NATURAL_ADDENDA = 'deepseek') =>
+  `${PROMPTS_NATURAL.naturalWriter}\n${NATURAL_ADDENDA[provider]}\n\n${PROMPTS_NATURAL.naturalLayout}\n${PROMPTS_V8.castContext}\n` +
   `${PROMPTS_NATURAL.naturalCastLayout}\n\n共享世界观（world，JSON）：${JSON.stringify(world)}`;
 const personaAt = (system: string, request: TextGenerationRequest) =>
   system.indexOf(`\n\n你是${request.character.name}。\n${request.character.persona}`);
@@ -339,10 +348,14 @@ test('the two layout notes are their own pinned files, built into the natural mo
     'b1_4layer_v1',
     PROMPTS_NATURAL.naturalLayout,
     PROMPTS_NATURAL.naturalCastLayout,
+    PROMPTS_NATURAL.naturalWriter,
+    NATURAL_ADDENDA,
+    PROMPTS_NATURAL.naturalExamplesHead,
+    { self: '你', player: '对方' },
     castSelectFingerprint(),
   ]);
   assert.equal(naturalLayoutHash(), WRITER_NATURAL_LAYOUT_SHA256);
-  assert.equal(WRITER_NATURAL_LAYOUT_SHA256, '155e8ee0a4c8c9572953e9f7f6cd68f5acd6f9938c31e33ab68bacdbbc0f53c3');
+  assert.equal(WRITER_NATURAL_LAYOUT_SHA256, 'ddf509e798cd95d659f85033903e0b716976e816042da59a31ee7ee8ff4bc00c');
   assert.equal(naturalGuardHash(), WRITER_NATURAL_GUARD_SHA256);
   assert.equal(WRITER_NATURAL_GUARD_SHA256, '0c6c769f3538ad78348619251255f6e0d2a8b203b7f761feb40a46e2055e918f');
 });
@@ -374,11 +387,13 @@ test('natural: still two messages; system is the site-wide rules then her own se
   const voice = draft(natural(2, { deliveryMode: 'voice', voiceDirections: true }), 'gemini').system;
   assert.ok(
     voice.startsWith(
-      `${PROMPTS_V8.writer}\n${PROMPTS_V8.writerAddendumGemini}${PROMPTS_V8.writerDirections}\n\n${PROMPTS_NATURAL.naturalLayout}\n`,
+      `${PROMPTS_NATURAL.naturalWriter}\n${NATURAL_ADDENDA.gemini}${PROMPTS_V8.writerDirections}\n\n${PROMPTS_NATURAL.naturalLayout}\n`,
     ),
   );
   assert.ok(
-    draft(natural(2), 'anthropic').system.startsWith(`${PROMPTS_V8.writer}\n\n${PROMPTS_NATURAL.naturalLayout}\n`),
+    draft(natural(2), 'anthropic').system.startsWith(
+      `${PROMPTS_NATURAL.naturalWriter}\n\n${PROMPTS_NATURAL.naturalLayout}\n`,
+    ),
   );
   // the switch rides on 新+档案 only
   assert.throws(() => writerDraftMessages(natural(3, { writerProfile: undefined }), 'deepseek'), {
@@ -608,7 +623,7 @@ test('natural without a cast: no world and no static cast, the roster stays and 
   const { system, user } = draft(request);
   assert.ok(
     system.startsWith(
-      `${PROMPTS_V8.writer}\n${PROMPTS_V8.writerAddendumDeepseek}\n\n${PROMPTS_NATURAL.naturalLayout}\n\n`,
+      `${PROMPTS_NATURAL.naturalWriter}\n${NATURAL_ADDENDA.deepseek}\n\n${PROMPTS_NATURAL.naturalLayout}\n\n`,
     ),
   );
   assert.ok(!system.includes(PROMPTS_V8.castContext) && !system.includes(PROMPTS_NATURAL.naturalCastLayout));
@@ -756,4 +771,77 @@ test('natural in the rehearsal: a 新+档案 column selects its cast from the po
       assert.deepEqual(rest, off[model]![turn], `${model} turn ${turn + 1}`);
     }
   }
+});
+
+// ---- the natural path's own words ----------------------------------------------------------------------------------------------
+
+test('natural rules are writer.md with two lines changed: one or two bubbles for a simple line, nothing invented', () => {
+  const was = PROMPTS_V8.writer.split('\n'),
+    now = PROMPTS_NATURAL.naturalWriter.split('\n');
+  assert.equal(now.length, was.length, 'a change to writer.md has to be carried into natural-writer.md');
+  const changed = now.filter((line, i) => line !== was[i]);
+  assert.deepEqual(
+    changed.map((line) => line.slice(0, 6)),
+    ['- 短就是短', '- 共同经历'],
+  );
+  assert.ok(changed[0]!.includes('对方只是简单一句，回一到两条就够，三条不是默认'));
+  assert.ok(changed[1]!.includes('没记录的细节、事件、物件、地点一概不编'));
+  assert.ok(changed[1]!.includes('也不裹在“好像/印象里/似乎/记不太清”里说出来'));
+  assert.ok(changed[1]!.includes('干脆地说不记得、没印象，或让对方说说看，可以俏皮'));
+  assert.ok(!PROMPTS_NATURAL.naturalWriter.includes('像拿不准的人那样答'));
+  assert.ok([...PROMPTS_NATURAL.naturalWriter].length < 4000);
+});
+
+test('natural Grok: no line about herself in every reply, and nothing from her last two replies again', () => {
+  const system = draft(natural(2), 'xai').system;
+  assert.ok(system.startsWith(`${PROMPTS_NATURAL.naturalWriter}\n${PROMPTS_NATURAL.naturalAddendumGrok}\n\n`));
+  assert.ok(!system.includes('每次回复里至少有一句是你自己的'));
+  for (const phrase of [
+    '回复结尾不要带问句',
+    '不用每次都交代你此刻在做什么',
+    '你最近两次回复里出现过的物件和动作，这次不再提',
+  ])
+    assert.ok(system.includes(phrase), phrase);
+  assert.ok(writerDraftMessages(seeded(2), 'xai')[0]!.content.includes(PROMPTS_V8.writerAddendumGrok));
+});
+
+test('natural Gemini: light wit, no interrogating absolutes, no invented call', () => {
+  const addendum = PROMPTS_NATURAL.naturalAddendumGemini;
+  assert.ok(addendum.startsWith(`${PROMPTS_V8.writerAddendumGemini}\n`), 'the lines it had are still there');
+  for (const phrase of ['你是不是把哪篇同人看串了', '别挂断', '通着话', '编的', '翻聊天记录给我看证据'])
+    assert.ok(addendum.includes(`“${phrase}”`), phrase);
+  for (const phrase of ['不可能', '别装', '必须']) assert.ok(addendum.includes(`“${phrase}”`), phrase);
+  assert.ok(draft(natural(2), 'gemini').system.includes(addendum));
+  assert.ok(!writerDraftMessages(seeded(2), 'gemini')[0]!.content.includes('同人'));
+});
+
+test('natural: the picked examples are borrowed for rhythm and measure only; the examples themselves are the same', () => {
+  const [head, ...body] = (draft(natural(0)).user.pickedExamples as string).split('\n');
+  assert.equal(head, PROMPTS_NATURAL.naturalExamplesHead);
+  assert.ok(head.includes('只借节奏和分寸') && head.includes('片名、物件和情节一样都不带过来'));
+  assert.ok(body.length > 1);
+  const off = writerDraftMessages(seeded(0), 'deepseek')[0]!.content;
+  assert.ok(off.includes(`${PROFILE_EXAMPLES_HEAD}\n${body.join('\n')}`));
+});
+
+test('natural: a quoted bubble says who wrote it, 你 or 对方; the off path and the guard are as they were', () => {
+  const quoting = (authorKind: 'character' | 'player') => {
+    const replyTo = {
+      id: 'q',
+      authorKind,
+      authorId: authorKind === 'player' ? 'text-player' : 'character',
+      text: '旧话',
+      delivery: 'text',
+    };
+    return natural(5, { messages: [message('question-1', 'player', '就这个', BASE.now, { replyTo })] });
+  };
+  const authorOf = (request: TextGenerationRequest) =>
+    (draft(request).user.messages as { replyTo: { author?: string } }[])[0]!.replyTo.author;
+  assert.equal(authorOf(quoting('character')), '你');
+  assert.equal(authorOf(quoting('player')), '对方');
+  const { naturalWriter: _switch, ...off } = quoting('character');
+  assert.ok(!writerDraftMessages(off as TextGenerationRequest, 'deepseek')[1]!.content.includes('"author"'));
+  const request = quoting('character');
+  const reply = parseDraft({ text: '好' }, request) as WriterDraft;
+  assert.ok(!writerGuardMessages(request, reply)[1]!.content.includes('"author"'));
 });

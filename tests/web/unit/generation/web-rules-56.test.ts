@@ -85,7 +85,7 @@ test('56 the writer says the rules in plain words', () => {
 
 test('56 the v8 rule files stay under 4,000 characters, the file set is the same, and the addenda are untouched', () => {
   const files = readdirSync(V8_DIR).sort();
-  assert.equal(files.length, 10);
+  assert.equal(files.length, 14);
   for (const file of files) {
     const length = [...readFileSync(new URL(file, V8_DIR), 'utf8')].length;
     assert.ok(length < 4000, `${file} is ${length} characters`);
