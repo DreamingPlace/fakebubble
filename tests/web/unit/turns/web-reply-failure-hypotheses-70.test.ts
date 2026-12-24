@@ -13,20 +13,20 @@ import { modelFixture, NOW, type FetchCall } from '../../fixtures/model-choice.t
  * a schema-123 store with a fake clock and the real executor; each states whether it can do that and which end code now names it.
  */
 type Fixture = ReturnType<typeof modelFixture>;
-const MINUTE = 60_000;
 
 /** A fixture whose provider answers every operation with its own frozen request (so a long run of replies can complete). */
 function conversation(
   t: test.TestContext,
   options: { chosen?: 'deepseek' | 'gemini' | 'xai' | null; keys?: { xai?: string; gemini?: string } } = {},
 ) {
-  let current = 'operation';
   const f: Fixture = modelFixture(t, {
     chosen: options.chosen ?? null,
     ...(options.keys ? { keys: options.keys } : {}),
     fetch: (call: FetchCall, _n, first) => {
+      // one reply per player runs: the reply being written is the one in text_running, not always the newest message
+      const running = f.get<{ id: string }>("SELECT id FROM web_operations WHERE status='text_running'")!.id;
       const request =
-        current === 'operation' ? first : readWebV7Request(f.store as unknown as WebStore, current).request;
+        running === 'operation' ? first : readWebV7Request(f.store as unknown as WebStore, running).request;
       return Response.json(
         call.tool === 'submit_dialogue_draft' ? draftEnvelope(request) : acceptedAuditEnvelope(request),
       );
@@ -54,7 +54,6 @@ function conversation(
       f.clock.now() + WEB_LIMITS.operationDeadlineMs,
       id,
     );
-    current = id;
   };
   const rows = () =>
     f
@@ -70,7 +69,7 @@ function conversation(
         LEFT JOIN web_reply_ends e ON e.operation_id=o.id AND e.outcome IS NOT NULL ORDER BY o.created_at,o.id`,
       )
       .map((row) => ({ ...row }));
-  return { f, tick, send, rows, startEpoch: f.clock.now() };
+  return { f, tick, send, rows };
 }
 /** A message every two minutes for `hours` hours; returns what happened to each. */
 async function play(c: ReturnType<typeof conversation>, hours: number, first = 0) {
@@ -80,12 +79,11 @@ async function play(c: ReturnType<typeof conversation>, hours: number, first = 0
   }
   return c.rows().filter((row) => row.id.startsWith('m'));
 }
-const minutesSince = (c: { startEpoch: number }, at: number) => Math.round((at - c.startEpoch) / MINUTE);
 
 // ---- (a) one stuck reply in the player's lane ----------------------------------------------------------------------------------
 
 for (const stuck of ['retryable_failed', 'ready_to_publish', 'text_ready'] as const)
-  test(`(a) a reply stuck as ${stuck} blocks the later ones only until its own deadline (about five minutes), then replies flow for hours`, async (t) => {
+  test(`(a) a reply stuck as ${stuck} holds the later ones back only until its own deadline, then all of them are answered`, async (t) => {
     const c = conversation(t);
     c.f.store.run(
       'UPDATE web_operations SET status=?,stage_version=stage_version+1,created_at=?,deadline_at=? WHERE id=?',
@@ -94,21 +92,20 @@ for (const stuck of ['retryable_failed', 'ready_to_publish', 'text_ready'] as co
       c.f.clock.now() + WEB_LIMITS.operationDeadlineMs,
       'operation',
     );
+    // a reply in any of these states has been claimed for its text before
+    c.f.store.run(
+      'INSERT INTO web_operation_metrics(operation_id,day,text_started_at) VALUES (?,?,?)',
+      'operation',
+      '2027-01-01',
+      c.f.clock.now(),
+    );
     c.f.advance(WEB_LIMITS.coordinatorLeaseMs + 1);
     const rows = await play(c, 3);
-    const failed = rows.filter((row) => row.status !== 'published');
-    assert.ok(
-      failed.length >= 1 && failed.length <= 3,
-      `only the replies sent while it was stuck fail (${failed.length})`,
+    assert.deepEqual(
+      rows.filter((row) => row.status !== 'published'),
+      [],
+      'a reply sent while it was stuck waits for it and is then answered',
     );
-    for (const row of failed) {
-      assert.ok(minutesSince(c, row.created) <= 6, 'every failure was sent in the first six minutes');
-      assert.equal(row.code, 'QUEUE_LANE_BUSY');
-      assert.equal(row.stage, 'queue');
-      assert.equal(row.detail, 'PLAYER');
-    }
-    assert.equal(rows.at(-1)!.status, 'published', 'three hours later replies still flow');
-    assert.equal(rows.filter((row) => row.status === 'published').length, rows.length - failed.length);
     const stuckEnd = c.f.get<{ status: string }>("SELECT status FROM web_operations WHERE id='operation'")!.status;
     assert.equal(stuckEnd, 'failed', 'the stuck reply itself ended at its deadline');
   });

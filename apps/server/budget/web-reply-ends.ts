@@ -5,6 +5,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { failureLabel } from '../generation/text-wire.ts';
 import { WEB_RESET_END_CODE } from '../../../packages/contracts/web-chat-reset.ts';
 import { replyEndsInstalled, type HourKind, type ReplyOutcome, type ReplyStage } from './web-reply-ends-schema.ts';
+import { holdsLaneSql } from '../admission/web-operation-status.ts';
 
 /**
  * Why a reply ended. Every path that ends a reply as failed or cancelled calls `recordReplyEnd` INSIDE the transaction that ends it,
@@ -139,10 +140,9 @@ function queuedWhy(store: Db, operationId: string, now: number): { code: string;
     operationId,
   );
   if (!op) return { code: 'QUEUE_WAIT_EXPIRED', detail: null };
-  const active = "('text_running','text_ready','audio_pending','audio_running','ready_to_publish','retryable_failed')";
   const count = (column: 'principal_id' | 'conversation_id') =>
     store.get<{ n: number }>(
-      `SELECT count(*) n FROM web_operations WHERE ${column}=? AND id<>? AND status IN ${active}`,
+      `SELECT count(*) n FROM web_operations WHERE ${column}=? AND id<>? AND ${holdsLaneSql()}`,
       column === 'principal_id' ? op.principal_id : op.conversation_id,
       operationId,
     )!.n;
@@ -276,8 +276,10 @@ function classify(store: Db, operationId: string, from: string, now: number, cau
       if (note?.note_code && from !== 'text_ready' && from !== 'audio_pending')
         return { ...base, code: 'DISPATCH_REFUSED', stage: note.note_stage ?? 'dispatch', detail: note.note_code };
       if (from === 'queued') {
-        if (!cause.byQueueWait) return { ...base, code: 'DEADLINE_EXPIRED', stage: 'queue' as ReplyStage };
         const why = queuedWhy(store, operationId, now);
+        // The queue wait never runs out behind the player's own reply; only the deadline does, and then the lane is the reason.
+        if (!cause.byQueueWait && why.code !== 'QUEUE_LANE_BUSY')
+          return { ...base, code: 'DEADLINE_EXPIRED', stage: 'queue' as ReplyStage };
         return { ...base, code: why.code, stage: 'queue' as ReplyStage, detail: why.detail };
       }
       if (from === 'text_ready' || from === 'audio_pending')
