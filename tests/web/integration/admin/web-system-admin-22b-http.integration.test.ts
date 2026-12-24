@@ -671,6 +671,8 @@ test('22b nothing in the client calls a removed route, and the console no longer
   await f.fixture('/fixture/players', { signupEnabled: true });
   const owner = client();
   await f.call(`${ADMIN}/login`, owner, { token: (await f.fixture<{ token: string }>('/fixture/grant')).token });
+  // Group chat's two routes exist only while its switch is on.
+  await f.fixture('/fixture/cross/group-chat', { value: 'testers' });
   // Every literal admin path the client's API class sends exists on the server: a POST as the owner is never a 404.
   const api = readFileSync('apps/player-web/src/services/account-admin-api.ts', 'utf8');
   const paths = [...api.matchAll(/this\.request\('([^']+)'/g)]

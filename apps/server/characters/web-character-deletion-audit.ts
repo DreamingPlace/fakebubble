@@ -86,6 +86,7 @@ export const accountLedgerColumns: Readonly<Record<string, readonly string[]>> =
     'backup',
     'created_at',
   ],
+  web_group_replies: ['operation_id', 'turn_id', 'multiplier_tenths'],
   web_provider_backups: [
     'operation_id',
     'phase',

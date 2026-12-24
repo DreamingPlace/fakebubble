@@ -255,6 +255,7 @@ export class WebTurns {
         characterId: opened.admitAs ?? opened.speaker,
         text: input.text,
         ipHash: input.ipHash,
+        ...(opened.speaker === GROUP_TURN ? { group: true as const } : {}),
       });
       if (quote !== null)
         // Scoped to this identity, world and conversation: another conversation's message (or a message that does not exist) is refused.
@@ -470,6 +471,7 @@ export class WebTurns {
           text: last.body,
           ipHash: first.ip_hash,
           anchor: { messageId: last.message_id, conversationId },
+          ...(picked ? { group: true as const } : {}),
         });
         if (picked) this.chain!.begin({ operationId: turn.operationId, principalId, worldId, conversationId }, picked);
         return turn;

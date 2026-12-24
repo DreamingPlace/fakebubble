@@ -1,4 +1,4 @@
-/* Part 25a: the Burbur skin of the player site (design/burbur-v2). Player selectors only. Everything here repaints what exists:
+/* Burbur skin of the player site (design/burbur-v2). Player selectors only. Everything here repaints what exists:
    the 小卡 cards and the aura page, the chat bubbles, 我的信息, the model sheet, login, 消费记录, 共创 and the motion between
    them. One curve everywhere (cubic-bezier(.2,.82,.24,1)); every animation below is switched off by prefers-reduced-motion. */
 :root {

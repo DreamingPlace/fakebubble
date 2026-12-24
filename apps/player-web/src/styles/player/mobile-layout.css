@@ -1,4 +1,4 @@
-/* Part 15: player only. Desktop chrome/orbit and every admin selector stay unchanged. */
+/* Player mobile layout: player only. Desktop chrome/orbit and every admin selector stay unchanged. */
 .page-shell .mobile-account {
   display: none;
 }

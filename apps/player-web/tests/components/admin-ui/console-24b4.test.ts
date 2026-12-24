@@ -13,7 +13,10 @@ import {
 import { ROSTER_COLOURS, rosterColours, setRoster } from '../../../src/features/admin/ui/character-colour.ts';
 
 const css = readMainCss().css;
-const block = css.slice(css.indexOf('Part 24b-4: one layout system'), css.indexOf('/* Part 15: player only'));
+const block = css.slice(
+  css.indexOf('Console layout system: one layout system'),
+  css.indexOf('/* Player mobile layout: player only'),
+);
 const lookup = { exists: () => true, deleted: () => false };
 
 test('24b-4 one layout system: the content is as wide as the window lets it be (up to 1680), buttons have two heights, the tooltip is light', () => {
@@ -32,7 +35,7 @@ test('24b-4 one layout system: the content is as wide as the window lets it be (
     /\.ad-tip,\s*\.account-admin-page\.admin-shell \.permission-tip \{[^}]*background: #fff;[^}]*color: #2b2833;[^}]*box-shadow:/,
   );
   assert.doesNotMatch(
-    css.slice(css.indexOf('Part 24b-1: the administrator console')),
+    css.slice(css.indexOf('Administrator console: second design')),
     /\.permission-tip \{[^}]*background: var\(--ad-text\)/,
   );
   // two-column pages use fixed proportions

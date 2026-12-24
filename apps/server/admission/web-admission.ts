@@ -30,7 +30,9 @@ import {
   quote,
   recordUnmetered,
 } from './web-points.ts';
-import { groupTurnRunning, notAFollowerSql } from '../groups/web-group-turns-schema.ts';
+import { groupTurnRunning } from '../groups/web-group-turns-schema.ts';
+import { dailyRepliesSql, groupReply, recordGroupReply } from '../groups/web-group-replies-schema.ts';
+import { readGroupSettings } from '../groups/web-group-settings.ts';
 import { effectiveTier } from './web-model-settings.ts';
 import { freezeReviewModel } from './web-review-model.ts';
 import { ensureRegisteredBonus, type BonusEmailKey } from './web-registered.ts';
@@ -82,6 +84,11 @@ interface AdmitInput {
    * no daily cap, no player key, the default model, not counted as the player chatting), and the budget is reserved as for any reply.
    */
   ownerPays?: true;
+  /**
+   * The first reply of a group turn: it pays for the whole turn (the private price times the owner's multiplier; on the player's
+   * own key, the multiplier times the voice price) and counts as 2 replies of the daily cap.
+   */
+  group?: true;
   /**
    * A later speaker of a group turn, admitted on the line of the speaker before it: the id of the turn's first reply. The turn was
    * paid for once, by that reply, so this one charges nothing and counts against no allowance or cap, takes that reply's model or
@@ -231,7 +238,11 @@ export class WebAdmission {
       // Neither the owner's opening line nor a later speaker of a group turn costs the player anything.
       const unbilled = ownerPays || follows !== undefined;
       const byok = unbilled ? null : (this.byok?.peek(principal.id, principal.world_id) ?? null);
-      if (!unbilled && !byok && (holderFree || eff?.kind === 'unlimited')) this.dailyLimit(principal.id);
+      // The turn's multiplier is the one in force when it is admitted; its later speakers keep it.
+      const multiplierNow = () => Math.round(readGroupSettings(this.store).priceMultiplier * 10);
+      const tenths = input.group ? multiplierNow() : undefined;
+      if (!unbilled && !byok && (holderFree || eff?.kind === 'unlimited'))
+        this.dailyLimit(principal.id, input.group ? 2 : 1);
       const tier = freeTier(this.store);
       const trialWindowMs = tier.trialWindowMs;
       // The signup bonus is one more entitlement, decided HERE, before any reservation or provider call.
@@ -266,7 +277,7 @@ export class WebAdmission {
       if (pointsMode) {
         chosen = effectiveModel(this.store, this.clock.now(), principal.id);
         free = 'points';
-        const decision = quote(this.store, this.clock.now(), principal.id, chosen);
+        const decision = quote(this.store, this.clock.now(), principal.id, chosen, tenths);
         if (!decision.ok) throw new DomainError(decision.code);
       }
       const bonus = free === 'bonus',
@@ -492,7 +503,7 @@ export class WebAdmission {
       } else if (byok) {
         // The key and model are frozen into the reply. The text costs no points; the voice costs the normal voice points, and a
         // player who is short on points gets the reply as text only (no error, no charge). Decided here, frozen with the key.
-        const voiceAllowed = chargeByokVoice(this.store, now, principal.id, operationId);
+        const voiceAllowed = chargeByokVoice(this.store, now, principal.id, operationId, tenths);
         this.byok!.freezeForOperation(operationId, principal.id, principal.world_id, conversation.id, voiceAllowed);
       } else if (bonus) {
         // The allowance is re-checked in the same transaction as the reservation it guards.
@@ -503,7 +514,7 @@ export class WebAdmission {
           principal.id,
         );
       } else if (points) {
-        chargeAdmission(this.store, now, principal.id, operationId, chosen);
+        chargeAdmission(this.store, now, principal.id, operationId, chosen, tenths);
       } else if (ownerPays) {
         // Nothing is charged and no model is recorded: the reply takes the default model and the owner pays for it.
       } else if (holderFree || isInvited(this.store, principal.id, now)) {
@@ -524,6 +535,12 @@ export class WebAdmission {
         );
       }
       if (guestModel) recordUnmetered(this.store, now, operationId, guestModel);
+      if (tenths !== undefined) recordGroupReply(this.store, operationId, { turnId: operationId, tenths });
+      else if (follows !== undefined)
+        recordGroupReply(this.store, operationId, {
+          turnId: follows,
+          tenths: groupReply(this.store, follows)?.tenths ?? multiplierNow(),
+        });
       // A message was sent (the reply may still fail): the principal counts as a chatter of this UTC day.
       // A reset's opening line is not a message the player sent: it counts as neither.
       if (!unbilled) this.stats?.markActive(principal.id, 'chat', now);
@@ -620,27 +637,27 @@ export class WebAdmission {
    * Rolling 24h cap on accepted player-initiated operations for an entitled principal. It runs at admission, before any
    * budget reservation or provider call; proactive character messages are not operations and the guest trial has its own cap.
    */
-  private dailyLimit(principalId: string) {
+  private dailyLimit(principalId: string, asked: 1 | 2) {
     const now = this.clock.now();
     ensure(Number.isSafeInteger(now) && now >= 0, 'INVALID_TIME');
     const limit = webDailyReplyLimit(this.store);
-    const since = now - 86_400_000;
-    // A group turn is one reply, however many characters speak in it.
-    const follower = notAFollowerSql(this.store);
-    const count = this.store.get<{ count: number }>(
-      `SELECT count(*) count FROM web_operations WHERE principal_id=? AND created_at>? AND quota_state<>'released'${follower}`,
+    // A group turn is 2 replies, however many characters speak in it.
+    const replies = this.store.all<{ created_at: number; counts: number }>(
+      `SELECT created_at,${dailyRepliesSql(this.store)} counts FROM web_operations
+      WHERE principal_id=? AND created_at>? AND quota_state<>'released' ORDER BY created_at,id`,
       principalId,
-      since,
-    )!.count;
-    if (count < limit) return;
-    const edge = this.store.get<{ created_at: number }>(
-      `SELECT created_at FROM web_operations WHERE principal_id=? AND created_at>? AND quota_state<>'released'${follower}
-      ORDER BY created_at,id LIMIT 1 OFFSET ?`,
-      principalId,
-      since,
-      count - limit,
+      now - 86_400_000,
     );
-    throw new RetryAfterError('WEB_DAILY_LIMIT_REACHED', Math.max(1, (edge?.created_at ?? now) + 86_400_000 - now));
+    let count = replies.reduce((sum, reply) => sum + reply.counts, 0);
+    if (count + asked <= limit) return;
+    // There is room again once enough of the oldest replies have left the window.
+    let edge = now;
+    for (const reply of replies) {
+      count -= reply.counts;
+      edge = reply.created_at;
+      if (count + asked <= limit) break;
+    }
+    throw new RetryAfterError('WEB_DAILY_LIMIT_REACHED', Math.max(1, edge + 86_400_000 - now));
   }
 
   /** Only confirmed termination is available until an atomic voice publisher is implemented. */
