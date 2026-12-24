@@ -921,7 +921,12 @@ export class WebProviderRunner {
         await this.budget?.settleAttempt(this.store, key);
         if (asText) return null;
       }
-      if (this.ledger.attemptState(key, scope) === 'sent') this.ledger.markUnknown(key, scope, unknownCode(error));
+      if (this.ledger.attemptState(key, scope) === 'sent') {
+        // UNKNOWN either way. A reply that is still this claim's is answered with its reviewed text.
+        const code = unknownCode(error);
+        if (this.ledger.unknownAudioToFallback(claim, key, scope, code)) return null;
+        this.ledger.markUnknown(key, scope, code);
+      }
       throw error;
     }
     if ((this.store as WebStore).providerAudio) await this.ledger.loadKnownAudio(key, scope, audioCache);
