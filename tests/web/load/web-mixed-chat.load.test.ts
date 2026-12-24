@@ -299,6 +299,8 @@ async function run(t: TestContext, n: number, mixed: boolean) {
     pollsRefused,
     maxProviderCallsInFlight: stats.maxInFlight,
     idleMs,
+    leftRunning: { voiceSegments: book.runningSegments, leasedReplies: book.replies.filter((r) => r.leased).length },
+    thrownByServiceCalls: book.thrown,
   };
   console.log('MIXEDLOAD ' + JSON.stringify(report));
   const why = JSON.stringify(report);
@@ -318,7 +320,7 @@ async function run(t: TestContext, n: number, mixed: boolean) {
     [],
     why,
   );
-  assert.equal(book.runningSegments + book.replies.filter((r) => r.leased).length, 0, why);
+  assert.deepEqual(report.leftRunning, { voiceSegments: 0, leasedReplies: 0 }, why);
   assert.ok(spending.length > 0, why);
   assert.deepEqual(
     spending.filter((row) => row.held_micros !== 0),
@@ -341,7 +343,7 @@ async function run(t: TestContext, n: number, mixed: boolean) {
   assert.ok(report.fish429Retries > 0, why);
   assert.ok(report.replyBubbles['1']! > 0 && report.replyBubbles['2']! > 0, why);
   for (const kind of [report.private, report.privateSecond, report.group, report.groupSecond])
-    assert.equal(kind.unexpectedFailures, 0, `${why} thrown by a service call: ${JSON.stringify(book.thrown)}`);
+    assert.equal(kind.unexpectedFailures, 0, why);
   if (mixed) {
     assert.ok(turnMs[1]!.length && turnMs[2]!.length && turnMs[3]!.length, 'turns of 1, 2 and 3 speakers ran: ' + why);
     // A turn ends early only when its first reply did: no later speaker failed.

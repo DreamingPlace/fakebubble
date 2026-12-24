@@ -136,7 +136,9 @@ function limited<T extends object>(target: T, connections: Connections, mode: 's
         try {
           return await (object as any)[property](...args);
         } catch (error) {
-          if (thrown.length < 20) thrown.push(`${property}: ${error instanceof Error ? error.message : String(error)}`);
+          // The fake generation service has no `modelKeys`, which only asks which provider keys are set.
+          if (property !== 'modelKeys' && thrown.length < 20)
+            thrown.push(`${property}: ${error instanceof Error ? error.message : String(error)}`);
           throw error;
         } finally {
           free();
