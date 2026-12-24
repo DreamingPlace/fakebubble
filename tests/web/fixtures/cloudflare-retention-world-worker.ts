@@ -84,6 +84,11 @@ export class WebRetentionWorldFixture extends WebHTTPFixture {
       speech.fail = input.on === true;
       return Response.json({ speechFail: speech.fail });
     }
+    if (path === '/fixture/world/alarm-retention') {
+      // the queues keep running on the alarm either way.
+      this.alarmRetention = input.on === true;
+      return Response.json({ alarmRetention: this.alarmRetention });
+    }
     if (path === '/fixture/world/sweep') {
       const result = await this.sweeper().sweep(16);
       return Response.json({ ...result, error: this.sweeper().lastError });

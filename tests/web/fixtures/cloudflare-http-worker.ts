@@ -317,9 +317,11 @@ export class WebHTTPFixture extends WebBusinessFixture {
   }
   /** what the production Durable Object's alarm does for retention - sweep first, then the queues. */
   protected retention: WebCloudRetention | undefined;
+  /** Off while a test drives the sweep itself: the alarm would otherwise race it to the same guest. */
+  protected alarmRetention = true;
   private retentionReports: unknown[] = [];
   async alarm() {
-    await this.retention?.sweep();
+    if (this.alarmRetention) await this.retention?.sweep();
     return this.execution.alarm();
   }
   handle(request: Request, peer: string) {
