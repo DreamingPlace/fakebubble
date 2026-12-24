@@ -127,6 +127,8 @@ for (const on of [true, false]) {
       graceMs: 86_400_000,
       turnstile: true,
     });
+    // This test drives the sweep itself and counts what it processed.
+    await f.fixture('/fixture/world/alarm-retention', { on: false });
     await f.fixture('/fixture/cross/choice', { on });
     await f.fixture('/fixture/cross/signup-switch', { on });
     await f.fixture('/fixture/cross/review-switch', { on });
@@ -157,7 +159,7 @@ for (const on of [true, false]) {
       deleted: true,
       complete: true,
     });
-    // A is an expired guest: the alarm sweep purges it.
+    // A is an expired guest: the sweep the alarm would run purges it.
     assert.deepEqual(await f.fixture<Sweep>('/fixture/world/sweep'), { processed: 1, failed: 0, error: null });
     assert.deepEqual(await f.fixture('/fixture/world/reports'), [], 'no failure was reported');
 
@@ -195,6 +197,7 @@ test('the retention health names phase, sub, error class, message shape and fail
     graceMs: 86_400_000,
     turnstile: true,
   });
+  await f.fixture('/fixture/world/alarm-retention', { on: false });
   const email = 'secret.person@example.com';
   const A: Client = { cookie: '', csrf: '', peer: '10.9.1.1' };
   const idA = await f.boot(A);
