@@ -50,7 +50,7 @@ test('migration 124 writes exactly today’s behaviour: all three on, guests Dee
   assert.equal(
     currentPrices(f.store).version,
     2,
-    'version 1 is the table Part 21b shipped (Grok 40); 2 is the defaults',
+    'version 1 is the initial shipped table (Grok 40); 2 is the defaults',
   );
   assert.deepEqual(pricesAt(f.store, 1)!.perReply, { deepseek: 10, gemini: 20, xai: 40 });
   assert.equal(f.store.get<{ n: number }>('SELECT count(*) n FROM web_model_changes')!.n, 0);
