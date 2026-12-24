@@ -455,7 +455,7 @@ test('a swipe cannot select text: deck, cards and avatar row are user-select: no
     bare,
     /\.card-slot \.chat-body,\s*\.card-slot \.chat-body \*,\s*\.card-slot textarea \{[^}]*user-select: text/,
   );
-  const source = readFileSync(new URL('../../../src/features/prototype/preview.ts', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../../../src/features/prototype/deck-gestures.ts', import.meta.url), 'utf8');
   assert.match(source, /dragged = true;\s*\/\/[^\n]*\n\s*window\.getSelection\(\)\?\.removeAllRanges\(\)/);
 });
 

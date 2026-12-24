@@ -57,7 +57,7 @@
       "label": "A tests/web/fixtures/cloudflare-*-worker.ts file: extend an existing fixture.",
       "kind": "file-count",
       "pattern": "^tests/web/fixtures/cloudflare-[^/]*-worker\\.ts$",
-      "baseline": 32
+      "baseline": 31
     },
     {
       "id": "browser-scripts",

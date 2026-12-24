@@ -63,16 +63,16 @@ function fixtureArgs(options: Fixture): WorkerArgs {
       ? 'WebHTTPReviewFixture'
       : 'WebHTTPFixture';
   const generation =
-    preview === 'rehearsal-byok'
-      ? 'tests/web/fixtures/cloudflare-generation-64-worker.ts'
-      : preview === 'rehearsal'
-        ? 'tests/web/fixtures/cloudflare-generation-40-worker.ts'
-        : 'tests/web/fixtures/cloudflare-generation-worker.ts';
+    preview === 'rehearsal' || preview === 'rehearsal-byok'
+      ? 'tests/web/fixtures/cloudflare-rehearsal-generation-worker.ts'
+      : 'tests/web/fixtures/cloudflare-generation-worker.ts';
+  const entrypoint =
+    preview === 'rehearsal-byok' ? 'SyntheticTestKeyGenerationService' : 'SyntheticWebGenerationService';
   return [
     'tests/web/fixtures/cloudflare-http-worker.ts',
     { STATE: state, ...(preview ? { PREVIEW_BUDGET: 'PreviewBudgetFixture' } : {}) },
     ['MEDIA'],
-    preview ? [{ binding: 'GENERATION', entry: generation, entrypoint: 'SyntheticWebGenerationService' }] : [],
+    preview ? [{ binding: 'GENERATION', entry: generation, entrypoint }] : [],
     ['enable_request_signal'],
   ];
 }

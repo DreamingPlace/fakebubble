@@ -1,18 +1,25 @@
-import { WorkerEntrypoint } from 'cloudflare:workers';
 import { WebIsolatedGenerationSession } from '../../../workers/web-cloudflare/generation.ts';
 import type { TextGenerationRequest, AcceptedV7StageOutput } from '../../../packages/contracts/index.ts';
 import type { TextRoute } from '../../../packages/contracts/text-route.ts';
 import type { WebKnownDraft } from '../../../packages/contracts/web-generation-rpc.ts';
 import type { ProviderMeter } from '../../../packages/contracts/provider-calls.ts';
 import { acceptedAuditEnvelope, draftEnvelope, draftWire, toolEnvelope } from '../../text-fixtures.ts';
+import { rpcOnly, syntheticService } from './worker-fixture.ts';
 
-// the REAL generation session (keys for Grok and Gemini, the route passed on) with a fake transport that answers like each
-// provider. Every call is logged as provider:model:shape. Never deployed.
+// The REAL generation session (keys for Grok and Gemini, the route passed on) with a fake transport that answers like each
+// provider. Every call is logged as provider:model:shape. The second service's session also holds the owner's Claude TEST
+// key, which reaches the fake transport in a header only. Never deployed.
 let calls: string[] = [];
+const TEST_KEY = 'sk-ant-OWNER-TEST-KEY-1';
+/** The models the owner's Claude test key lists (the real service asks the provider; the fixture answers from here). */
+const TEST_KEY_MODELS = [
+  { id: 'claude-fast-x', name: 'Claude Fast X' },
+  { id: 'claude-pick-y', name: 'Claude Pick Y' },
+];
 const usage = { prompt_tokens: 1000, completion_tokens: 300, total_tokens: 1300 };
 class Session extends WebIsolatedGenerationSession {
   private readonly input: { request?: TextGenerationRequest };
-  constructor() {
+  constructor(testKey?: string) {
     const input: { request?: TextGenerationRequest } = {};
     super(
       {
@@ -21,9 +28,52 @@ class Session extends WebIsolatedGenerationSession {
         FISH_API_KEY: 'offline-only',
         XAI_API_KEY: 'offline-x',
         GEMINI_API_KEY: 'offline-g',
+        ...(testKey ? { ANTHROPIC_TEST_KEY: testKey } : {}),
       },
       async (url, init) => {
         const body = JSON.parse(String(init!.body));
+        if (testKey && String(url).includes('anthropic.com')) {
+          // The key travels in x-api-key only; the fake answers like the Messages API and logs what it saw.
+          const headers = init!.headers as Record<string, string>;
+          calls.push(
+            `anthropic:${body.model}:${body.tools ? body.tools[0].name : 'plain'}:${headers['x-api-key'] === testKey ? 'key-ok' : 'key-bad'}:${JSON.stringify(body).includes('OWNER-TEST') ? 'LEAK' : 'clean'}`,
+          );
+          const request = input.request!;
+          const u = { input_tokens: 1000, output_tokens: 300 };
+          if (!body.tools)
+            return Response.json({
+              id: 'a1',
+              type: 'message',
+              role: 'assistant',
+              model: body.model,
+              stop_reason: 'end_turn',
+              content: [{ type: 'text', text: '【读到】对方在聊天\n【目的】开心：轻松接话\n【回复】行啊\n晚点再说' }],
+              usage: u,
+            });
+          const name = body.tools[0].name as string;
+          const properties = body.tools[0].input_schema.properties;
+          const answer =
+            name === 'submit_reply_check'
+              ? {
+                  fixes: [],
+                  mode: 'casual',
+                  endsSession: false,
+                  topics: [],
+                  factOps: [],
+                  ...(properties.sceneUpdate ? { sceneUpdate: null } : {}),
+                  ...(properties.relationshipEvents ? { relationshipEvents: [] } : {}),
+                }
+              : draftWire(request);
+          return Response.json({
+            id: 'a2',
+            type: 'message',
+            role: 'assistant',
+            model: body.model,
+            stop_reason: 'tool_use',
+            content: [{ type: 'tool_use', id: 't', name, input: answer }],
+            usage: u,
+          });
+        }
         const provider = String(url).includes('x.ai')
           ? 'xai'
           : String(url).includes('googleapis')
@@ -84,23 +134,18 @@ class Session extends WebIsolatedGenerationSession {
     return super.runText(job);
   }
 }
-export class SyntheticWebGenerationService extends WorkerEntrypoint {
-  open() {
-    return new Session();
+export class SyntheticWebGenerationService extends syntheticService(() => new Session()) {
+  stats() {
+    return [...calls];
   }
-  /** the single-call entries the business object uses for a reply, backed by the same synthetic session. */
-  runText(job: Parameters<WebIsolatedGenerationSession['runText']>[0]) {
-    return new Session().runText(job);
-  }
-  runSpeech(job: { wire: Parameters<WebIsolatedGenerationSession['speech']>[0]; callTimeoutMs: number }) {
-    return new Session().speech(job.wire, async () => {}, job.callTimeoutMs);
+}
+export class SyntheticTestKeyGenerationService extends syntheticService(() => new Session(TEST_KEY)) {
+  /** what the real service reports for the owner's test key. */
+  modelKeys() {
+    return { xai: true, gemini: true, rehearsalTest: { anthropic: TEST_KEY_MODELS } };
   }
   stats() {
     return [...calls];
   }
 }
-export default {
-  fetch() {
-    return new Response(null, { status: 404 });
-  },
-};
+export default rpcOnly;

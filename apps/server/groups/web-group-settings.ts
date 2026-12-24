@@ -1,7 +1,7 @@
+import { GROUP_MEMBERS_MAX } from '../../../packages/contracts/web-groups.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { applyStep, defineStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import { GROUP_MEMBERS_MAX } from './web-groups.ts';
 
 /**
  * The owner's numbers for group chat: what a turn costs and how many characters answer it. ONE row; no row means the defaults. It

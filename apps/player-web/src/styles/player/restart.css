@@ -1,4 +1,4 @@
-/* ---- 重新开始: the confirm step, and the line the chat tells where it was started over ---- */
+/* ---- the page's small dialog (重新开始, and a group's rename, delete and 踢出), and the narration line of a chat or a group ---- */
 .reset-dim {
   position: fixed;
   inset: 0;
@@ -61,7 +61,7 @@
   font-size: 15px;
   font-weight: 600;
 }
-:root[data-theme="dark"] .reset-button {
+:root[data-theme="dark"] .reset-button:not(.is-go) {
   background: rgba(255, 255, 255, 0.1);
 }
 .reset-button.is-danger {
@@ -72,6 +72,34 @@
 :root[data-theme="dark"] .reset-button.is-danger {
   background: #ff9d8d;
   color: #2a0f0a;
+}
+.reset-button.is-go {
+  background: var(--s-out);
+  color: var(--s-out-fg);
+  font-weight: 700;
+}
+.reset-button:disabled {
+  opacity: 0.4;
+}
+.ask-field {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  margin-top: 14px;
+  padding: 0 16px;
+  border: 1.5px solid var(--bb-ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bb-ink);
+  font: inherit;
+  font-size: 16px;
+}
+.ask-field:focus {
+  outline: 0;
+  box-shadow: inset 0 0 0 0.75px var(--bb-ink);
+}
+.ask-field + .reset-actions {
+  margin-top: 14px;
 }
 .reset-button:focus-visible {
   outline: 2px solid var(--bb-ink);

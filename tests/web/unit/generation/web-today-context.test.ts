@@ -351,7 +351,7 @@ const MAIN: Record<string, string> = {
   'draft:rich:gemini': 'be58ffea280e3e791967ab98ced2939df837375277ff6fd9e1e4ad15e4665439',
   'draft:rich:xai': '036b8bc3bd4fe112b55c99cced8a4068f091d390b33f62dbc9f2fc7187962cf1',
   'guard:rich': 'c467aa75f531c6d9659d3caf28b5f6983b2e46e5969a3c170510517274fcbeca',
-  'guard:natural': '81fbd4e5d0fa3a03a7c33e666f166c8c67a6e54c394fdf08ed50bec8f4d9df13',
+  'guard:natural': '8ebe2fffcd5c24bb6ffc0c29ef8ffcbcc3c69e883d0d16f7a85012b30f378b85',
 };
 /**
  * The 自然度新版 draft has its own layout (`naturalDraftMessages`, pinned by WRITER_NATURAL_LAYOUT_SHA256): these are its bytes on an

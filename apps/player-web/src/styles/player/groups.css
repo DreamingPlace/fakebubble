@@ -1,0 +1,1127 @@
+/* ======================================================================================================================
+   Player: the group side of the home page. Nothing here matches anything until features/groups/group-side.ts has put the
+   pill on the page (`data-side` on .page-shell), so a page without group chat is laid out exactly as before.
+   ====================================================================================================================== */
+
+/* ---- the 私聊 / 群聊 pill. In the header on a wide screen; a row of its own under it on anything narrower ---- */
+.side-row {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  flex: none;
+  height: 0;
+  opacity: 0;
+  transition:
+    height 320ms var(--bb-ease),
+    opacity 320ms ease,
+    visibility 0s;
+}
+.side-row.is-in {
+  height: 52px;
+  opacity: 1;
+}
+.page-shell[data-side] {
+  --side-row: 52px;
+}
+@media (min-width: 1200px) {
+  .side-row,
+  .side-row.is-in {
+    position: absolute;
+    top: 15px;
+    left: 50%;
+    height: 44px;
+    transform: translateX(-50%);
+  }
+  .page-shell[data-side] {
+    --side-row: 0px;
+  }
+  /* the middle of the header is the pill's: what is left of the points goes next to the account */
+  .page-shell[data-side] .site-head .head-note {
+    margin-left: auto;
+    margin-right: 18px;
+  }
+}
+/* an open private chat has the page to itself */
+.page-shell:is([data-phase="chat"], [data-phase="expanding"]) .side-row {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    height 320ms var(--bb-ease),
+    opacity 240ms ease,
+    visibility 0s 240ms;
+}
+.side-switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 176px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(20, 20, 20, 0.1);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+:root[data-theme="dark"] .side-switch {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+.side-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 8px);
+  border-radius: 999px;
+  background: var(--s-out);
+  box-shadow: 0 2px 8px rgba(12, 11, 16, 0.18);
+  /* its own width plus the gap in the middle of the pill */
+  transform: translateX(calc(var(--side-at, 0) * (100% + 8px)));
+  transition: transform 320ms var(--bb-ease);
+}
+.side-switch.is-sliding .side-thumb {
+  transition: none;
+}
+.side-tab {
+  position: relative;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bb-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  transition: color 200ms ease;
+}
+.side-tab.is-on {
+  color: var(--s-out-fg);
+}
+.side-tab:focus-visible {
+  outline: 2px solid var(--bb-ink);
+  outline-offset: 2px;
+}
+
+/* ---- the two sides slide past each other ---- */
+/* both decks are wider than the page: without this, whatever brings a card into view (a screen reader) moves the page sideways */
+.page-shell[data-side] .main-area {
+  overflow-x: clip;
+}
+.group-side {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(40px);
+  transition:
+    opacity 240ms ease,
+    transform 360ms var(--bb-ease),
+    visibility 0s 360ms;
+}
+.page-shell[data-side="group"] .group-side {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 240ms ease,
+    transform 360ms var(--bb-ease),
+    visibility 0s;
+}
+.page-shell[data-side] .main-area > .carousel {
+  transition:
+    opacity 240ms ease,
+    transform 360ms var(--bb-ease),
+    visibility 0s;
+}
+.page-shell[data-side="group"] .main-area > :is(.carousel, .avatar-nav) {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-40px);
+  transition:
+    opacity 240ms ease,
+    transform 360ms var(--bb-ease),
+    visibility 0s 360ms;
+}
+@media (min-width: 601px) {
+  .page-shell[data-side="private"] .main-area > .avatar-nav {
+    transition:
+      opacity 240ms ease,
+      transform 360ms var(--bb-ease),
+      visibility 0s;
+  }
+}
+@media (max-width: 600px) {
+  .group-side {
+    justify-content: flex-start;
+  }
+}
+.group-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--bb-paper);
+  opacity: 0;
+  transition: opacity 480ms var(--bb-ease);
+}
+.page-shell[data-side="group"] .group-backdrop {
+  opacity: 1;
+}
+
+/* ---- a group's colours: its first three members', by day and by night (faces.ts sets both) ---- */
+.group-aura.is-group {
+  background:
+    radial-gradient(70% 34% at 6% 14%, color-mix(in srgb, var(--gd-k1) 70%, #faf8f6) 0%, transparent 72%),
+    radial-gradient(74% 34% at 104% 46%, color-mix(in srgb, var(--gd-k2) 70%, #faf8f6) 0%, transparent 72%),
+    radial-gradient(84% 38% at 22% 100%, color-mix(in srgb, var(--gd-k3) 70%, #faf8f6) 0%, transparent 72%),
+    radial-gradient(46% 20% at 84% 16%, color-mix(in srgb, var(--gd-e3) 40%, transparent) 0%, transparent 75%),
+    radial-gradient(46% 22% at 8% 58%, color-mix(in srgb, var(--gd-e2) 26%, transparent) 0%, transparent 75%);
+}
+.aura-night .group-aura.is-group {
+  background:
+    radial-gradient(72% 32% at 6% 12%, color-mix(in srgb, var(--gn-k1) 32%, transparent) 0%, transparent 72%),
+    radial-gradient(74% 34% at 104% 48%, color-mix(in srgb, var(--gn-k2) 30%, transparent) 0%, transparent 72%),
+    radial-gradient(84% 36% at 24% 100%, color-mix(in srgb, var(--gn-k3) 26%, transparent) 0%, transparent 72%);
+}
+/* the new-group card has no colours of its own: the sheets' (also a group none of whose members is online) */
+.group-aura.is-new,
+.group-aura.is-plain,
+.group-list {
+  background:
+    radial-gradient(60% 28% at 12% 10%, #ffd3b8 0%, transparent 70%),
+    radial-gradient(55% 28% at 92% 22%, #c6e4ff 0%, transparent 70%),
+    radial-gradient(70% 30% at 40% 100%, #dcd2ff 0%, transparent 70%), var(--bb-paper);
+}
+.aura-night .group-aura:is(.is-new, .is-plain),
+:root[data-theme="dark"] .group-list {
+  background:
+    radial-gradient(60% 28% at 12% 10%, rgba(255, 106, 61, 0.22) 0%, transparent 70%),
+    radial-gradient(55% 28% at 92% 22%, rgba(47, 107, 255, 0.22) 0%, transparent 70%),
+    radial-gradient(70% 30% at 40% 100%, rgba(139, 92, 255, 0.24) 0%, transparent 70%), var(--bb-paper);
+}
+
+/* ---- the card: a clear sleeve around a painted face, the same size and the same fan as a private card ---- */
+.group-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  box-sizing: border-box;
+  width: var(--card-w);
+  height: calc(100% - 22px);
+  padding: 8px;
+  border-radius: 30px;
+  background: linear-gradient(
+    140deg,
+    rgba(255, 255, 255, 0.3) 0%,
+    rgba(255, 255, 255, 0.1) 45%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 1px 0 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.35),
+    0 0 0 0.5px rgba(60, 40, 90, 0.1);
+  -webkit-backdrop-filter: blur(5px) saturate(1.35);
+  backdrop-filter: blur(5px) saturate(1.35);
+  transform: translate(-50%, -50%) translateX(calc(var(--orbit-x) + var(--drag-x))) translateY(var(--orbit-y))
+    rotate(calc(var(--fan, 0) * 1deg)) scale(var(--orbit-scale));
+  transition:
+    transform 560ms cubic-bezier(0.34, 1.35, 0.5, 1),
+    translate 220ms var(--bb-ease),
+    opacity 220ms ease;
+}
+:root[data-theme="dark"] .group-card {
+  background: linear-gradient(
+    140deg,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(255, 255, 255, 0.04) 45%,
+    rgba(255, 255, 255, 0.09) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 1px 0 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.1),
+    0 0 0 0.5px rgba(255, 255, 255, 0.08);
+}
+/* a blur under every card of the fan is too much for a phone's GPU there; the sleeve keeps its shine */
+:root[data-platform="android"] .group-card {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.carousel.is-dragging .group-card {
+  transition: none;
+}
+.group-card.is-leaving {
+  opacity: 0;
+  translate: 0 24px;
+  pointer-events: none;
+}
+@media (min-width: 601px) {
+  .group-card {
+    height: min(660px, calc(100dvh - 240px - var(--side-row, 0px)));
+    min-height: 380px;
+  }
+}
+@media (hover: hover) and (min-width: 601px) {
+  .group-card:not(.is-active):hover {
+    translate: 0 -12px;
+  }
+}
+.group-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 30px;
+  background: linear-gradient(
+    115deg,
+    transparent 14%,
+    rgba(255, 255, 255, 0.7) 22%,
+    rgba(255, 200, 244, 0.6) 26%,
+    rgba(180, 236, 255, 0.6) 30%,
+    transparent 39%
+  );
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+:root[data-theme="dark"] .group-sheen {
+  mix-blend-mode: screen;
+  opacity: 0.1;
+}
+:root[data-platform="android"] .group-sheen {
+  mix-blend-mode: normal;
+  opacity: 0.12;
+}
+/* one design unit: the faces, the table and the words shrink together on a short screen */
+.group-face {
+  --u: min(1px, 0.176cqh);
+  container-type: size;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 23px;
+  overflow: hidden;
+  background: var(--bb-paper);
+  box-shadow: 0 24px 60px rgba(40, 24, 60, 0.18);
+}
+.group-card.is-group .group-face {
+  background:
+    radial-gradient(110% 52% at 0% 4%, var(--gd-k1) 0%, transparent 74%),
+    radial-gradient(100% 50% at 108% 40%, var(--gd-k2) 0%, transparent 74%),
+    radial-gradient(120% 52% at 20% 106%, var(--gd-k3) 0%, transparent 76%),
+    radial-gradient(70% 34% at 92% 4%, color-mix(in srgb, var(--gd-e3) 55%, transparent) 0%, transparent 76%),
+    radial-gradient(70% 36% at 0% 62%, color-mix(in srgb, var(--gd-e2) 55%, transparent) 0%, transparent 76%),
+    var(--bb-paper);
+}
+:root[data-theme="dark"] .group-card.is-group .group-face {
+  background:
+    radial-gradient(110% 52% at 0% 4%, color-mix(in srgb, var(--gn-k1) 62%, transparent) 0%, transparent 74%),
+    radial-gradient(100% 50% at 108% 40%, color-mix(in srgb, var(--gn-k2) 55%, transparent) 0%, transparent 74%),
+    radial-gradient(120% 52% at 20% 106%, color-mix(in srgb, var(--gn-k3) 50%, transparent) 0%, transparent 76%),
+    radial-gradient(70% 34% at 92% 4%, color-mix(in srgb, var(--gn-e3) 30%, transparent) 0%, transparent 76%),
+    radial-gradient(70% 36% at 0% 62%, color-mix(in srgb, var(--gn-e2) 30%, transparent) 0%, transparent 76%),
+    var(--bb-paper);
+}
+:root[data-theme="dark"] .group-face {
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+:root[data-theme="dark"] .group-card.is-active .group-face {
+  box-shadow:
+    0 0 60px color-mix(in srgb, var(--gn-main, #ff4fb8) 30%, transparent),
+    0 24px 60px rgba(0, 0, 0, 0.5);
+}
+.group-brand {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  font-family: var(--bb-mono);
+  font-size: 11px;
+  line-height: 13px;
+  letter-spacing: 0.06em;
+  color: #3f3f3f;
+}
+:root[data-theme="dark"] .group-brand {
+  color: #d9d5e2;
+}
+.group-open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 23px;
+  background: transparent;
+  color: var(--bb-ink);
+  font: inherit;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.group-open:focus-visible {
+  outline: 3px solid var(--bb-ink);
+  outline-offset: -5px;
+}
+.group-side .carousel:focus-visible .group-card.is-active {
+  outline: 3px solid var(--bb-ink);
+  outline-offset: 3px;
+}
+.group-more {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--bb-ink);
+}
+.group-more svg {
+  width: 24px;
+  height: 24px;
+}
+.group-more[aria-expanded="true"] {
+  background: rgba(20, 20, 20, 0.08);
+}
+:root[data-theme="dark"] .group-more[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.16);
+}
+.group-card .chat-menu {
+  top: 56px;
+  right: 12px;
+  min-width: 148px;
+}
+.group-card:not(.is-active) .group-more {
+  visibility: hidden;
+}
+
+/* ---- avatars ---- */
+.group-avatar {
+  box-sizing: border-box;
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--z);
+  height: var(--z);
+  border: var(--ring, 2px) solid transparent;
+  border-radius: 50%;
+  background:
+    linear-gradient(140deg, var(--gd-f1, #e9e2f2), var(--gd-f2, #f2eee9)) padding-box,
+    conic-gradient(
+      from 200deg,
+      var(--gd-r1, #cfcad6),
+      var(--gd-r2, #dcd6e6),
+      var(--gd-r3, #e9e2f2),
+      var(--gd-r1, #cfcad6)
+    )
+    border-box;
+  box-shadow: inset 0 0 0 1.5px var(--bb-paper);
+  color: #141414;
+  font-size: calc(var(--z) * 0.4);
+  font-weight: 900;
+  line-height: 1;
+}
+:root[data-theme="dark"] .group-avatar {
+  background:
+    linear-gradient(140deg, var(--gn-f1, #3a3644), var(--gn-f2, #2a2732)) padding-box,
+    conic-gradient(
+      from 200deg,
+      var(--gn-r1, #6b6577),
+      var(--gn-r2, #4a4555),
+      var(--gn-r3, #8b8499),
+      var(--gn-r1, #6b6577)
+    )
+    border-box;
+  color: #fff;
+}
+.group-avatar.is-offline {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.group-avatar.is-new {
+  animation: bb-pop 320ms var(--bb-ease) backwards;
+}
+
+/* ---- a group's card: its faces, its name, who is in it ---- */
+.group-cluster {
+  --z: calc(var(--u) * 108);
+  --ring: 2.5px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--u) * 66);
+  height: calc(var(--u) * 250);
+  padding: 0 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  gap: calc(var(--u) * 12);
+}
+.group-cluster[data-crowd="4"] {
+  --z: calc(var(--u) * 96);
+}
+.group-cluster[data-crowd="6"] {
+  --z: calc(var(--u) * 74);
+}
+.group-cluster[data-crowd="8"] {
+  --z: calc(var(--u) * 70);
+}
+.group-words {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: calc(var(--u) * 346);
+  display: grid;
+  gap: calc(var(--u) * 10);
+}
+.group-name {
+  font-size: calc(var(--u) * 24);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.group-name[data-size="l"] {
+  font-size: calc(var(--u) * 44);
+}
+.group-name[data-size="m"] {
+  font-size: calc(var(--u) * 30);
+}
+.group-names {
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--bb-sub);
+  overflow-wrap: anywhere;
+}
+:root[data-theme="dark"] .group-names {
+  color: #cdc8da;
+}
+@media (min-width: 601px) {
+  .group-face {
+    --u: min(1.27px, 0.197cqh);
+  }
+  .group-words {
+    top: calc(var(--u) * 334);
+  }
+  .group-card[data-side="r"] .group-words {
+    text-align: right;
+  }
+}
+
+/* ---- the new-group card and the page it opens: soft stripes, an oval table of eight ---- */
+.group-card.is-new .group-face,
+.group-page.group-pick,
+.group-pick .group-panel {
+  --stripe: rgba(255, 255, 255, 0.62);
+  --wash:
+    radial-gradient(90% 40% at 0% 6%, #ffd9c4 0%, transparent 72%),
+    radial-gradient(80% 38% at 106% 30%, #ffd3ee 0%, transparent 72%),
+    radial-gradient(90% 40% at -6% 66%, #cbe6ff 0%, transparent 72%),
+    radial-gradient(100% 42% at 92% 104%, #d9ceff 0%, transparent 74%), #f6f1f8;
+  background: var(--wash);
+}
+:root[data-theme="dark"] :is(.group-card.is-new .group-face, .group-page.group-pick, .group-pick .group-panel) {
+  --stripe: rgba(255, 255, 255, 0.045);
+  --wash:
+    radial-gradient(90% 40% at 0% 6%, rgba(255, 106, 61, 0.34) 0%, transparent 72%),
+    radial-gradient(80% 38% at 106% 30%, rgba(255, 79, 184, 0.26) 0%, transparent 72%),
+    radial-gradient(90% 40% at -6% 66%, rgba(47, 107, 255, 0.3) 0%, transparent 72%),
+    radial-gradient(100% 42% at 92% 104%, rgba(139, 92, 255, 0.36) 0%, transparent 74%), #15121b;
+}
+.group-card.is-new .group-face::before,
+.group-pick .group-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 var(--stripe-end, 0) 0;
+  -webkit-mask-image: var(--stripe-mask, none);
+  mask-image: var(--stripe-mask, none);
+  background: repeating-linear-gradient(135deg, var(--stripe) 0 12px, transparent 12px 24px);
+  pointer-events: none;
+}
+.group-table {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+.group-table-line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--u) * var(--w));
+  height: calc(var(--u) * var(--h));
+  transform: translate(-50%, -50%);
+  fill: none;
+  stroke: rgba(20, 20, 20, 0.18);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[data-theme="dark"] .group-table-line {
+  stroke: rgba(255, 255, 255, 0.24);
+}
+.group-seat {
+  --z: calc(var(--u) * var(--seat));
+  --ring: 2.5px;
+  position: absolute;
+  left: calc(var(--u) * var(--x));
+  top: calc(var(--u) * var(--y));
+  width: var(--z);
+  height: var(--z);
+  transform: translate(-50%, -50%);
+}
+.group-seat > * {
+  position: absolute;
+  inset: 0;
+}
+.group-seat-free {
+  width: 100%;
+  height: 100%;
+  fill: rgba(255, 255, 255, 0.5);
+  stroke: #8a8292;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+:root[data-theme="dark"] .group-seat-free {
+  fill: rgba(255, 255, 255, 0.07);
+  stroke: #9a94a8;
+}
+.group-seat-next {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--s-out);
+  color: var(--s-out-fg);
+  box-shadow: 0 6px 16px rgba(40, 24, 60, 0.22);
+}
+.group-seat-next .group-plus {
+  width: 54%;
+}
+.group-seat-next.is-quiet {
+  background: transparent;
+  color: var(--bb-ink);
+  box-shadow: none;
+}
+.group-seat-next.is-quiet > * {
+  grid-area: 1 / 1;
+}
+.group-seat-next.is-quiet .group-plus {
+  position: relative;
+  width: 46%;
+}
+.group-seat-guest .group-avatar {
+  --z: calc(var(--u) * 48);
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  opacity: 0;
+  scale: 0.8;
+  transition:
+    opacity 240ms ease,
+    scale 320ms var(--bb-ease);
+}
+.group-card.is-active .group-open:is(:hover, :active) .group-seat-guest .group-avatar {
+  opacity: 0.5;
+  scale: 1;
+}
+.group-new-word {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--u) * 26);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+/* behind the front card only a sliver shows: a small plus and the words upright in it */
+.group-new-side {
+  position: absolute;
+  top: 33%;
+  left: calc(50% + var(--sliver, 0px) - 18px);
+  width: 36px;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  opacity: 0;
+}
+.group-new-side span {
+  width: 1.1em;
+  word-break: break-all;
+}
+.group-new-side i {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--s-out);
+  color: var(--s-out-fg);
+}
+.group-new-side .group-plus {
+  width: 20px;
+}
+.group-card.is-new[data-side="r"] {
+  --sliver: 61px;
+}
+.group-card.is-new[data-side="l"] {
+  --sliver: -61px;
+}
+@media (min-width: 601px) {
+  .group-new-side {
+    font-size: 22px;
+  }
+  .group-card.is-new[data-side="r"] {
+    --sliver: 119px;
+  }
+  .group-card.is-new[data-side="l"] {
+    --sliver: -119px;
+  }
+}
+.group-card.is-new :is(.group-table, .group-new-word, .group-new-side) {
+  transition: opacity 220ms ease;
+}
+.group-card.is-new:not(.is-active) :is(.group-table, .group-new-word) {
+  opacity: 0;
+}
+.group-card.is-new:not(.is-active) .group-new-side {
+  opacity: 1;
+}
+
+/* ---- the row under the cards ---- */
+.avatar-nav.is-single {
+  visibility: hidden;
+}
+.group-mosaic {
+  --m: 58px;
+  --z: calc(var(--m) * 0.44);
+  --ring: 0px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--m);
+  height: var(--m);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 8px rgba(40, 24, 60, 0.12);
+  color: var(--bb-ink);
+  transform: scale(var(--avatar-scale));
+  transition: transform 270ms cubic-bezier(0.77, 0, 0.175, 1);
+}
+.group-mosaic.is-pair {
+  --z: calc(var(--m) * 0.5);
+}
+.group-mosaic.is-new {
+  background: rgba(255, 255, 255, 0.5);
+}
+:root[data-theme="dark"] .group-mosaic {
+  background: rgba(255, 255, 255, 0.12);
+}
+.group-mosaic .group-plus {
+  width: 38%;
+}
+.group-mosaic .group-avatar {
+  position: absolute;
+  left: calc(50% + var(--m) * var(--mx) - var(--z) / 2);
+  top: calc(50% + var(--m) * var(--my) - var(--z) / 2);
+  box-shadow: none;
+}
+/* the ring around the chosen one */
+.group-mosaic::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--bb-ink);
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+.group-dot.selected .group-mosaic::after {
+  opacity: 1;
+}
+.group-dot:focus-visible {
+  outline: 2px solid var(--bb-ink);
+  outline-offset: 6px;
+}
+@media (max-width: 600px) {
+  .group-mosaic {
+    --m: 46px;
+  }
+}
+
+/* ---- the pages: the whole screen on a phone, a panel under the header on a computer ---- */
+.group-page {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  animation: bb-rise 320ms var(--bb-ease) backwards;
+}
+.group-page.is-closing {
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+  transition:
+    opacity 200ms ease,
+    transform 220ms var(--bb-ease);
+}
+.group-panel {
+  --u: min(1px, 0.27vw);
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow: hidden;
+  color: var(--bb-ink);
+}
+.group-back {
+  position: absolute;
+  left: calc(8px + env(safe-area-inset-left));
+  top: calc(12px + env(safe-area-inset-top));
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--bb-ink);
+}
+.group-back svg {
+  width: 22px;
+  height: 22px;
+}
+@media (max-width: 600px) {
+  .page-shell[data-group-page] :is(.site-head, .side-row) {
+    visibility: hidden;
+    transition: visibility 0s 320ms;
+  }
+}
+@media (min-width: 601px) {
+  /* under the header and the pill, which stay in reach */
+  .group-page {
+    z-index: 1;
+  }
+  .page-shell[data-group-page] .group-side {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 240ms ease,
+      visibility 0s 240ms;
+  }
+  .group-panel {
+    --u: 1px;
+    width: 440px;
+    height: min(756px, calc(100dvh - 90px - var(--side-row, 0px)));
+    margin: calc(70px + var(--side-row, 0px)) auto 0;
+    padding: 0;
+    border-radius: 18px;
+    box-shadow: 0 24px 70px rgba(40, 24, 60, 0.16);
+  }
+  .group-list .group-panel {
+    background: rgba(255, 255, 255, 0.36);
+  }
+  :root[data-theme="dark"] .group-panel {
+    box-shadow:
+      0 24px 70px rgba(0, 0, 0, 0.5),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  }
+  :root[data-theme="dark"] .group-list .group-panel {
+    background: rgba(255, 255, 255, 0.02);
+  }
+}
+
+/* ---- making a group, or adding to one ---- */
+/* the stripes fade out where the faces begin */
+.group-pick {
+  --stripe-end: calc(100% - 342px);
+  --stripe-mask: linear-gradient(#000 55%, transparent);
+}
+.group-pick .group-table {
+  position: relative;
+  left: auto;
+  top: auto;
+  flex: none;
+  align-self: center;
+  width: 0;
+  height: calc(var(--u) * 324);
+  margin-top: 8px;
+}
+.group-pick .group-table > :is(.group-table-line, .group-seat) {
+  margin-top: calc(var(--u) * 172);
+}
+@media (min-width: 601px) {
+  .group-pick .group-table {
+    height: 292px;
+    margin-top: 8px;
+  }
+  .group-pick .group-table > :is(.group-table-line, .group-seat) {
+    margin-top: 154px;
+  }
+}
+.group-pick-word,
+.group-pick .group-pick-go {
+  position: absolute;
+  left: -82px;
+  top: calc(var(--u) * 172 - 28px);
+  width: 164px;
+  height: 56px;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 56px;
+  text-align: center;
+}
+.group-pick-go {
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--s-out);
+  color: var(--s-out-fg);
+  font-family: inherit;
+  box-shadow: 0 10px 26px rgba(40, 24, 60, 0.26);
+  animation: bb-pop 320ms var(--bb-ease) backwards;
+}
+.group-pick-go[aria-busy="true"] {
+  opacity: 0.6;
+}
+.group-pick-go:focus-visible,
+.group-back:focus-visible,
+.group-more:focus-visible,
+.group-kick:focus-visible,
+.group-add:focus-visible,
+.group-seat-take:focus-visible {
+  outline: 2px solid var(--bb-ink);
+  outline-offset: 2px;
+}
+@media (min-width: 601px) {
+  .group-pick-word,
+  .group-pick .group-pick-go {
+    top: 126px;
+  }
+}
+.group-seat-take {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font: inherit;
+}
+.group-choices {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: 5px 4px;
+  padding: 0 14px 20px;
+}
+.group-choice {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 7px;
+  padding: 8px 0 5px;
+  border: 0;
+  background: transparent;
+  color: var(--bb-ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 17px;
+  transition: opacity 200ms ease;
+}
+.group-choice:disabled {
+  opacity: 0.38;
+}
+.group-choice:focus-visible {
+  outline: 2px solid var(--bb-ink);
+  outline-offset: -2px;
+  border-radius: 16px;
+}
+.group-choice-face {
+  --z: 62px;
+  --ring: 2.5px;
+  position: relative;
+  border-radius: 50%;
+}
+.group-choice-face::after {
+  content: "";
+  position: absolute;
+  inset: -4.5px;
+  border: 2px solid var(--bb-ink);
+  border-radius: 50%;
+  opacity: 0;
+  scale: 0.9;
+  transition:
+    opacity 160ms ease,
+    scale 240ms var(--bb-ease);
+}
+.group-choice-check {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bb-ink);
+  color: var(--bb-paper);
+  opacity: 0;
+  scale: 0.5;
+  transition:
+    opacity 160ms ease,
+    scale 240ms var(--bb-ease);
+}
+.group-choice-check svg {
+  width: 14px;
+  height: 14px;
+}
+.group-choice[aria-pressed="true"] .group-choice-check,
+.group-choice[aria-pressed="true"] .group-choice-face::after {
+  opacity: 1;
+  scale: 1;
+}
+.group-choice[aria-pressed="true"] .group-choice-name {
+  font-weight: 700;
+}
+.group-choice-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (min-width: 601px) {
+  .group-choices {
+    row-gap: 2px;
+  }
+  .group-choice {
+    gap: 6px;
+  }
+  .group-choice-face {
+    --z: 56px;
+  }
+}
+
+/* ---- the members ---- */
+.group-page-title {
+  flex: none;
+  height: 76px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  line-height: 76px;
+  text-align: center;
+}
+.group-list .group-back {
+  top: calc(16px + env(safe-area-inset-top));
+}
+.group-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px 12px;
+}
+.group-members {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.group-member {
+  --z: 40px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 64px;
+  margin-bottom: 8px;
+  padding: 0 6px 0 14px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 0 0 1px #fff;
+  overflow: hidden;
+  animation: bb-in 280ms var(--bb-ease) backwards;
+}
+:root[data-theme="dark"] .group-member {
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.group-member.is-leaving {
+  height: 0;
+  margin-bottom: 0;
+  opacity: 0;
+  transition:
+    height 240ms var(--bb-ease),
+    margin 240ms var(--bb-ease),
+    opacity 180ms ease;
+}
+.group-member-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 700;
+}
+.group-member.is-offline .group-member-name {
+  opacity: 0.68;
+}
+.group-kick {
+  flex: none;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--s-danger-fg);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+.group-kick:disabled {
+  opacity: 0.4;
+}
+.group-add {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 50px;
+  margin: 8px 20px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: #a9cdfb;
+  color: #0f3c7c;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+:root[data-theme="dark"] .group-add {
+  background: #5aa2ff;
+  color: #07162e;
+}
+.group-add:disabled {
+  opacity: 0.4;
+}
+.group-add svg {
+  width: 18px;
+  height: 18px;
+}
