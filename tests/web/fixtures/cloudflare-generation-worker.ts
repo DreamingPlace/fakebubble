@@ -40,13 +40,16 @@ class SyntheticWebSession extends WebIsolatedGenerationSession {
             signal.addEventListener('abort', abort, { once: true });
             if (signal.aborted) abort();
           });
-        if (speech)
+        if (speech && mode === 'speech-down') return new Response('{}', { status: 500 });
+        if (speech) {
+          const tone = syntheticTone(mode === 'large-audio' ? 60_000 : 250);
           return new Response(
             mode === 'invalid-audio'
               ? new Uint8Array([1, 2, 3])
-              : Uint8Array.from(syntheticTone(mode === 'large-audio' ? 60_000 : 250)),
+              : Uint8Array.from(mode === 'truncated-audio' ? tone.subarray(0, 5_000) : tone),
             { headers: { 'content-type': 'audio/wav', 'x-request-id': 'offline-speech' } },
           );
+        }
         const draft = body.tools[0].function.name === 'submit_dialogue_draft';
         return Response.json({
           ...(draft ? draftEnvelope(input.request!) : acceptedAuditEnvelope(input.request!)),

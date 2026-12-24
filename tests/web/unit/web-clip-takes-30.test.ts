@@ -414,6 +414,33 @@ test('generated takes start with exactly 280 ms of zero samples and the voice at
   assert.equal(more.selected, false);
 });
 
+test('a take whose WAV is refused makes no take: the bill is known, never resent, and the receipt keeps the shape of the body', async (t) => {
+  const { f, id } = await ready(t);
+  f.behaviour.fish = () => syntheticTone(300).subarray(0, 5_000);
+  await assert.rejects(f.gen(id, 'line:line-a'), /SPEECH_AUDIO_INVALID/);
+  assert.equal(f.sent.length, 1);
+  const row = f.raw.get<{ state: string; outcome: string; held: number; charged: number; receipt_json: string }>(
+    'SELECT state,outcome,held_micros held,charged_micros charged,receipt_json FROM web_speech_admin_calls',
+  )!;
+  assert.deepEqual([row.state, row.outcome], ['known', 'failed']);
+  assert.ok(row.held > 0);
+  assert.equal(row.charged, row.held);
+  assert.deepEqual(JSON.parse(row.receipt_json), {
+    providerReceipt: { requestId: 'fake-1' },
+    failure: 'INCOMPLETE_WAV',
+    wav: {
+      bytes: 5_000,
+      riffSize: 36 + 14_400,
+      chunks: [
+        { tag: 'fmt ', size: 16 },
+        { tag: 'data', size: 14_400 },
+      ],
+      laterRiff: null,
+    },
+  });
+  assert.deepEqual((await f.view(id)).slots[0]!.takes, []);
+});
+
 test('audio with no voice is an unusable take WEB_SPEECH_NO_ONSET; the paid call stays settled and is not retried', async (t) => {
   const { f, id } = await ready(t);
   f.behaviour.fish = () => {

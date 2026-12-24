@@ -17,8 +17,8 @@ import type { SoundCue } from '../../../packages/contracts/index.ts';
 import { FishAudio, dropLoudDirections, fishSpeechRequest } from '../../../workers/audio/fish.ts';
 import { webSpeechRequest } from './web-speech-request.ts';
 import { siteVoiceModel } from './web-voice-model-setting.ts';
-import { finalizeFishWav, inspectPCM, pcmLevels } from '../../../workers/audio/wav.ts';
-import { SpeechFailure } from '../../../workers/audio/validation-error.ts';
+import { finalizeFishWav, inspectPCM, pcmLevels, WavRejection } from '../../../workers/audio/wav.ts';
+import { billedRejection, SpeechFailure } from '../../../workers/audio/validation-error.ts';
 import type { DeepSeekTextGenerator } from './deepseek.ts';
 import type { WebSpeechWire } from '../../../packages/contracts/web-generation-rpc.ts';
 import type { BusinessStore as Store } from '../platform/store-contract.ts';
@@ -863,10 +863,8 @@ export class WebProviderRunner {
       knownReceipt = { providerReceipt: result.receipt, usageUnits: result.usageUnits };
       const { audio } = finalizeFishWav(result.audio);
       const info = inspectPCM(audio, 60_000);
-      ensure(
-        info.channels === 1 && info.sampleRate === 24000 && pcmLevels(audio).rms > 0.00001,
-        'WEB_PROVIDER_AUDIO_INVALID',
-      );
+      if (info.channels !== 1 || info.sampleRate !== 24000 || !(pcmLevels(audio).rms > 0.00001))
+        throw new WavRejection('WEB_PROVIDER_AUDIO_INVALID', result.audio);
       storingAudio = true;
       const audioReference = await this.ledger.stageAudio(key, scope, audio);
       storingAudio = false;
@@ -897,16 +895,15 @@ export class WebProviderRunner {
       }
       // A complete but rejected provider response is still a known bill. Network failures
       // without bounded usage remain UNKNOWN; neither case permits regeneration.
-      if (
-        error instanceof SpeechFailure &&
-        error.generation.model === model &&
-        error.generation.inputUTF8Bytes === maxUnits &&
-        error.generation.inputCharacters === [...bubble.text].length
-      )
+      let audioRefused = error instanceof WavRejection;
+      if (billedRejection(error, { model, bytes: maxUnits, text: bubble.text })) {
         knownReceipt = { providerReceipt: error.generation, usageUnits: maxUnits };
+        // Complete, but the call was given up before its audio was judged.
+        audioRefused = !['AUDIO_REQUEST_ABORTED', 'AUDIO_REQUEST_TIMEOUT'].includes(error.code);
+      }
       if (knownReceipt && ['sent', 'unknown'].includes(this.ledger.attemptState(key, scope)!)) {
-        this.ledger.confirm(key, scope, {
-          outcome: 'failed',
+        const wav = error instanceof WavRejection || error instanceof SpeechFailure ? error.wav : null;
+        const bill = {
           receipt: {
             providerReceipt: knownReceipt.providerReceipt,
             failure: storingAudio
@@ -914,10 +911,15 @@ export class WebProviderRunner {
               : error instanceof DomainError
                 ? error.code
                 : 'WEB_PROVIDER_AUDIO_INVALID',
+            ...(wav ? { wav } : {}),
           },
           usageUnits: knownReceipt.usageUnits,
-        });
+        };
+        // Only refused audio is answered with the text. Any other failure after the bill, such as our own storage, fails the reply.
+        const asText = audioRefused && this.ledger.failAudioToFallback(claim, key, scope, bill);
+        if (!audioRefused) this.ledger.confirm(key, scope, { outcome: 'failed', ...bill });
         await this.budget?.settleAttempt(this.store, key);
+        if (asText) return null;
       }
       if (this.ledger.attemptState(key, scope) === 'sent') this.ledger.markUnknown(key, scope, unknownCode(error));
       throw error;

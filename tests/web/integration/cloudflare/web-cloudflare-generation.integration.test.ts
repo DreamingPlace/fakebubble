@@ -25,6 +25,12 @@ type Result = {
   closes: number;
   result?: { bytes: number; usageUnits: number };
   generation?: { provider: string; inputUTF8Bytes: number; requestId: string };
+  wav?: {
+    bytes: number;
+    riffSize: number | null;
+    chunks: { tag: string; size: number }[];
+    laterRiff: number | null;
+  } | null;
 };
 
 test('isolated web generator RPC awaits exact-byte send gates and accepted-stage callbacks; known draft resumes review only', async (t) => {
@@ -76,6 +82,19 @@ test('isolated generation is explicit-live, single transport, wire-bound, cancel
   assert.equal(rejected.generation!.provider, 'fish');
   assert.equal(rejected.generation!.inputUTF8Bytes, voice.result!.usageUnits);
   assert.equal(rejected.generation!.requestId, 'offline-speech');
+  assert.deepEqual(rejected.wav, { bytes: 3, riffSize: null, chunks: [], laterRiff: null });
+  const truncated = await f.call<Result>('/', { mode: 'truncated-audio', speech: true });
+  assert.equal(truncated.code, 'INCOMPLETE_WAV');
+  assert.equal(truncated.calls.length, 1);
+  assert.deepEqual(truncated.wav, {
+    bytes: 5_000,
+    riffSize: 36 + 12_000,
+    chunks: [
+      { tag: 'fmt ', size: 16 },
+      { tag: 'data', size: 12_000 },
+    ],
+    laterRiff: null,
+  });
   const large = await f.call<Result>('/', { mode: 'large-audio', speech: true });
   assert.equal(large.ok, true);
   assert.equal(large.calls.length, 1);

@@ -141,6 +141,40 @@ test('voice samples: an exhausted budget never dispatches; an unknown result is 
   assert.equal(f.budget.summary()[1]!.heldMicros, held, 'the hold is never released');
 });
 
+test('voice samples: a refused WAV keeps its hold, is never resent, and its error says what the body looked like', async (t) => {
+  const f = fixture(t);
+  let calls = 0;
+  const audio = new FishAudio({
+    apiKey: 'offline-only',
+    model: 'drama-3',
+    fetch: async () => {
+      calls++;
+      return new Response(Uint8Array.from(syntheticTone(250).subarray(0, 5_000)), {
+        headers: { 'content-type': 'audio/wav' },
+      });
+    },
+  });
+  const run = () =>
+    renderVoiceSamples(f.store, f.clock, f.budget, audio.generate.bind(audio), { model: 'drama-3', sink: () => {} });
+  await assert.rejects(run(), {
+    code: 'INCOMPLETE_WAV',
+    wav: {
+      bytes: 5_000,
+      riffSize: 36 + 12_000,
+      chunks: [
+        { tag: 'fmt ', size: 16 },
+        { tag: 'data', size: 12_000 },
+      ],
+      laterRiff: null,
+    },
+  });
+  const held = f.budget.summary()[1]!.heldMicros;
+  assert.ok(held > 0);
+  await assert.rejects(run(), /ATTEMPT_UNRESOLVED/);
+  assert.equal(calls, 1);
+  assert.equal(f.budget.summary()[1]!.heldMicros, held, 'the hold is never released');
+});
+
 test('voice samples: a model without a price row is refused before any hold or call', async (t) => {
   const f = fixture(t);
   let calls = 0;

@@ -9,7 +9,7 @@ import type {
   TextGenerationRequest,
   TextGenerationStage,
 } from '../../../packages/contracts/index.ts';
-import { ensure } from '../../../packages/domain/errors.ts';
+import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { WEB_LIMITS } from '../../../config/web-v1.ts';
 import { webConcurrency } from '../../../config/web-concurrency.ts';
 import {
@@ -971,6 +971,54 @@ export class WebProviderOffline {
       ordinal: key.ordinal,
     });
   }
+  /** The voice attempt this live claim has sent. */
+  private requireSentSpeech(claim: WebStageClaim, key: Key, scope: Scope) {
+    ensure(claim.stage === 'audio' && key.phase === 'speech', 'WEB_PROVIDER_CLAIM_STALE');
+    this.liveClaim(claim, scope);
+    const row = this.attempt(key);
+    ensure(
+      row.state === 'sent' &&
+        row.stage_version === claim.stageVersion &&
+        row.lease_epoch === claim.epoch &&
+        row.lease_token === claim.token,
+      'WEB_PROVIDER_CLAIM_STALE',
+    );
+  }
+  /**
+   * The live voice claim gave no audio: the reply waits for its text publication instead. The reason column holds two values, and
+   * `audio_wait` means that no call was made, so a voice that was called and gave nothing is `rate_limited`; its attempt's receipt
+   * says what happened.
+   */
+  private giveUpVoice(claim: WebStageClaim, key: Key) {
+    const now = this.now();
+    ensure(
+      this.store.run(
+        `UPDATE web_operations SET status='audio_pending',stage_version=stage_version+1,audio_wait_started_at=NULL,
+          lease_epoch=NULL,lease_token=NULL,lease_owner=NULL,lease_expires_at=NULL
+          WHERE id=? AND status='audio_running' AND stage_version=? AND lease_epoch=? AND lease_token=?`,
+        key.operationId,
+        claim.stageVersion,
+        claim.epoch,
+        claim.token,
+      ).changes === 1 &&
+        this.store.run(
+          `UPDATE web_provider_voice_segments SET state='pending',
+            claim_stage_version=NULL,claim_epoch=NULL,claim_token=NULL
+            WHERE operation_id=? AND ordinal=? AND state='running' AND claim_stage_version=?`,
+          key.operationId,
+          key.ordinal,
+          claim.stageVersion,
+        ).changes === 1,
+      'WEB_PROVIDER_CLAIM_STALE',
+    );
+    // Segments finished before this one were paid for and are discarded by the text publication: count them.
+    const paid = this.store.get<{ n: number }>(
+      "SELECT count(*) n FROM web_provider_voice_segments WHERE operation_id=? AND state='complete'",
+      key.operationId,
+    )!.n;
+    requestFallback(this.store, key.operationId, 'rate_limited', now, undefined, paid);
+    recordAudioProgress(this.store, key.operationId, now);
+  }
   /** Rate-limit retries are exhausted for a voice segment: settle at zero and ask for the text publication. */
   exhaustAudioToFallback(
     claim: WebStageClaim,
@@ -979,46 +1027,31 @@ export class WebProviderOffline {
     code: 'DEEPSEEK_RATE_LIMITED' | 'FISH_RATE_LIMITED',
   ) {
     this.check();
-    ensure(claim.stage === 'audio' && key.phase === 'speech', 'WEB_PROVIDER_CLAIM_STALE');
     return this.store.transaction(() => {
-      this.liveClaim(claim, scope);
-      const row = this.attempt(key);
-      ensure(
-        row.state === 'sent' &&
-          row.stage_version === claim.stageVersion &&
-          row.lease_epoch === claim.epoch &&
-          row.lease_token === claim.token,
-        'WEB_PROVIDER_CLAIM_STALE',
-      );
-      const now = this.now();
+      this.requireSentSpeech(claim, key, scope);
       this.settleRejectedInTransaction(key, scope, { rateLimited: true, code, exhausted: true });
-      ensure(
-        this.store.run(
-          `UPDATE web_operations SET status='audio_pending',stage_version=stage_version+1,audio_wait_started_at=NULL,
-          lease_epoch=NULL,lease_token=NULL,lease_owner=NULL,lease_expires_at=NULL
-          WHERE id=? AND status='audio_running' AND stage_version=? AND lease_epoch=? AND lease_token=?`,
-          key.operationId,
-          claim.stageVersion,
-          claim.epoch,
-          claim.token,
-        ).changes === 1 &&
-          this.store.run(
-            `UPDATE web_provider_voice_segments SET state='pending',
-            claim_stage_version=NULL,claim_epoch=NULL,claim_token=NULL
-            WHERE operation_id=? AND ordinal=? AND state='running' AND claim_stage_version=?`,
-            key.operationId,
-            key.ordinal,
-            claim.stageVersion,
-          ).changes === 1,
-        'WEB_PROVIDER_CLAIM_STALE',
-      );
-      // Segments finished before this one were paid for and are discarded by the text publication: count them.
-      const paid = this.store.get<{ n: number }>(
-        "SELECT count(*) n FROM web_provider_voice_segments WHERE operation_id=? AND state='complete'",
-        key.operationId,
-      )!.n;
-      requestFallback(this.store, key.operationId, 'rate_limited', now, undefined, paid);
-      recordAudioProgress(this.store, key.operationId, now);
+      this.giveUpVoice(claim, key);
+    });
+  }
+  /**
+   * A voice call that ran and whose audio was refused: its bill is known and recorded in full, and the reply asks for the text
+   * publication. Returns false when the claim is no longer this reply's (or its player's content is gone): then only the bill is
+   * recorded, and the reply ends the way its state says.
+   */
+  failAudioToFallback(claim: WebStageClaim, key: Key, scope: Scope, bill: { receipt: unknown; usageUnits: number }) {
+    this.check();
+    return this.store.transaction(() => {
+      let current = this.supportsRateLimitRetry();
+      try {
+        if (current) this.requireSentSpeech(claim, key, scope);
+      } catch (error) {
+        if (!(error instanceof DomainError)) throw error;
+        current = false;
+      }
+      // First, because confirming a failed call ends the reply that is still running on it.
+      if (current) this.giveUpVoice(claim, key);
+      this.confirm(key, scope, { outcome: 'failed', ...bill });
+      return current;
     });
   }
   /**

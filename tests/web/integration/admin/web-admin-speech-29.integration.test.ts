@@ -87,7 +87,7 @@ test('admin 生成 through the real worker path succeeds, settles once, and a re
 test('a forced Fish failure records its code on the row; UNKNOWN is never resent and keeps its hold', async (t) => {
   const f = runtime(t);
   const { call, base, materialId } = await admin(f);
-  await f.call('/fixture/speech/mode?mode=invalid-audio');
+  await f.call('/fixture/speech/mode?mode=speech-down');
   const estimate = await call(base + '/wei-guagua/speech-estimate', slot(materialId, 'welcome'));
   const request = { requestId: randomUUID(), materialId, kind: 'welcome', acknowledgeMicros: estimate.estimateMicros };
   const failed = await call(base + '/wei-guagua/material-generate', request, 409);
@@ -111,4 +111,43 @@ test('a forced Fish failure records its code on the row; UNKNOWN is never resent
   assert.equal(welcome.state, 'empty');
   assert.equal(welcome.issue.state, 'unknown');
   assert.equal(welcome.issue.code, stats.calls[0].error_code);
+});
+
+test('a complete answer with unusable audio is a known bill: settled once, never resent, and its receipt keeps the shape of the body', async (t) => {
+  const f = runtime(t);
+  const { call, base, materialId } = await admin(f);
+  await f.call('/fixture/speech/mode?mode=truncated-audio');
+  const estimate = await call(base + '/wei-guagua/speech-estimate', slot(materialId, 'welcome'));
+  const request = { requestId: randomUUID(), materialId, kind: 'welcome', acknowledgeMicros: estimate.estimateMicros };
+  const failed = await call(base + '/wei-guagua/material-generate', request, 500);
+  assert.equal(failed.error.code, 'SPEECH_AUDIO_INVALID');
+  // The same request is answered from the ledger.
+  await call(base + '/wei-guagua/material-generate', request, 500);
+  const stats = await f.call<any>('/fixture/speech/stats');
+  assert.deepEqual(stats.fishCalls, ['speech'], 'sent once');
+  assert.equal(stats.calls.length, 1);
+  const { receipt_json, ...row } = stats.calls[0];
+  assert.deepEqual(row, {
+    purpose: 'material-welcome',
+    state: 'known',
+    outcome: 'failed',
+    error_code: 'SPEECH_AUDIO_INVALID',
+    shared_settled: 1,
+    held_micros: estimate.estimateMicros,
+    charged_micros: estimate.estimateMicros,
+  });
+  const receipt = JSON.parse(receipt_json);
+  assert.equal(receipt.failure, 'INCOMPLETE_WAV');
+  assert.equal(receipt.providerReceipt.requestId, 'offline-speech');
+  assert.deepEqual(receipt.wav, {
+    bytes: 5_000,
+    riffSize: 36 + 12_000,
+    chunks: [
+      { tag: 'fmt ', size: 16 },
+      { tag: 'data', size: 12_000 },
+    ],
+    laterRiff: null,
+  });
+  const fish = stats.budget.find((r: any) => r.provider === 'fish');
+  assert.deepEqual([fish.heldMicros, fish.spentMicros], [0, estimate.estimateMicros]);
 });

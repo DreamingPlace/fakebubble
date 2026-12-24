@@ -280,7 +280,8 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
       );
       return { ok: true, value };
     } catch (error) {
-      return { ok: false, code: safeCode(error), generation: error instanceof SpeechFailure ? error.generation : null };
+      const refused = error instanceof SpeechFailure ? error : null;
+      return { ok: false, code: safeCode(error), generation: refused?.generation ?? null, wav: refused?.wav ?? null };
     }
   }
   /**

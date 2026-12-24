@@ -1,11 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { EXPRESSIONS, SOUND_CUES } from '../../../packages/contracts/index.ts';
 import type { Clock, Expression, SoundCue } from '../../../packages/contracts/index.ts';
-import type { FishModel, VoiceIdentity } from '../../../packages/contracts/audio.ts';
+import type { FishModel, VoiceIdentity, WavShape } from '../../../packages/contracts/audio.ts';
 import { characterVoiceChoice, siteVoiceModel } from '../generation/web-voice-model-setting.ts';
 import { DetailedError, DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { fishSpeechRequest } from '../../../workers/audio/fish.ts';
-import { finalizeFishWav, inspectPCM } from '../../../workers/audio/wav.ts';
+import { finalizeFishWav, inspectPCM, WavRejection } from '../../../workers/audio/wav.ts';
+import { billedRejection } from '../../../workers/audio/validation-error.ts';
 import { WebPaidCall, type PaidCallBudget, type PaidCallSpec, type PaidRow } from '../budget/web-paid-call.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
 import type { FakeFish } from '../generation/web-provider-runner.ts';
@@ -38,8 +39,9 @@ export const ADMIN_SPEECH_BUBBLES_MAX = 12;
  *
  * Money, exactly as for a live reply: the Fish price row must be in force (else a located refusal, before anything is held);
  * the local hold and the shared-budget reservation are made before the provider is called; once a call may have been sent a
- * failure or a missing receipt leaves it UNKNOWN: it is never sent again and its reservation is never released; a known bill
- * is settled in the shared budget exactly once, and `recoverBills` finishes that after a restart.
+ * failure or a missing receipt leaves it UNKNOWN: it is never sent again and its reservation is never released; a complete answer
+ * whose audio is refused is a known bill, and its receipt keeps the shape of the refused body; a known bill is settled in the
+ * shared budget exactly once, and `recoverBills` finishes that after a restart.
  */
 /** The ledger's paid-call spec (its log line adds the call's purpose): 系统状态's list of unknown calls reads the same. */
 export const ADMIN_SPEECH_CALLS: Omit<PaidCallSpec<'fish'>, 'logFields'> = {
@@ -306,35 +308,55 @@ export class WebAdminSpeech {
       // The send gate, exactly as a live reply passes one: the provider Worker calls it at the last moment before the
       // request leaves. A missing gate is refused by the transport (WEB_PROVIDER_SEND_GATE_REQUIRED).
       atGate: () => ensure(!webCharacterDeleted(this.store, input.characterId), 'CHARACTER_DELETED'),
-      send: (gate) =>
-        this.fish(
-          {
-            body: prepared.body,
-            wireRequestHash: prepared.requestHash,
-            model: callModel,
-            billedTextBytes: prepared.bytes,
-            speech: request,
-          },
-          new AbortController().signal,
-          gate,
-        ),
+      send: async (gate) => {
+        const refused = (
+          error: { code: string; wav: WavShape | null },
+          providerReceipt: unknown,
+          usageUnits: number,
+        ) => ({
+          audio: null,
+          usageUnits,
+          // An answer without a receipt is not a bill, whatever its audio is.
+          receipt:
+            providerReceipt === undefined
+              ? undefined
+              : { providerReceipt, failure: error.code, ...(error.wav ? { wav: error.wav } : {}) },
+        });
+        let answer: Awaited<ReturnType<FakeFish>>;
+        try {
+          answer = await this.fish(
+            {
+              body: prepared.body,
+              wireRequestHash: prepared.requestHash,
+              model: callModel,
+              billedTextBytes: prepared.bytes,
+              speech: request,
+            },
+            new AbortController().signal,
+            gate,
+          );
+        } catch (error) {
+          if (!billedRejection(error, { model: callModel, bytes: prepared.bytes, text: input.text })) throw error;
+          return refused(error, error.generation, prepared.bytes);
+        }
+        try {
+          return { ...answer, audio: finalizeFishWav(answer.audio).audio };
+        } catch (error) {
+          if (!(error instanceof WavRejection)) throw error;
+          return refused(error, answer.receipt, answer.usageUnits);
+        }
+      },
       // The transport itself refuses an answer that is not for this request, so there is no wire check here.
       bill: (answer) => ({ wire: true, units: answer.usageUnits, receipt: answer.receipt }),
       // Whatever the audio turns out to be, the bill is recorded once and settled once.
-      judge: (answer) => {
-        const audio = finalizeFishWav(answer.audio).audio;
-        let code: string | null = null,
-          durationMs = 0;
-        try {
-          durationMs = Math.round(inspectPCM(audio, 60_000).durationMs);
-          if (!(durationMs > 0) || audio.length > AUDIO_MAX_BYTES) code = 'SPEECH_AUDIO_INVALID';
-        } catch {
-          code = 'SPEECH_AUDIO_INVALID';
-        }
+      judge: ({ audio }) => {
+        const durationMs = audio ? Math.round(inspectPCM(audio, 60_000).durationMs) : 0;
+        if (!audio || !(durationMs > 0) || audio.length > AUDIO_MAX_BYTES)
+          return { code: 'SPEECH_AUDIO_INVALID', columns: () => ({ output_sha256: null }) };
         return {
-          code,
-          land: () => (code ? undefined : this.keepAudio(callId, audio, durationMs)),
-          columns: () => ({ output_sha256: code ? null : createHash('sha256').update(audio).digest('hex') }),
+          code: null,
+          land: () => this.keepAudio(callId, audio, durationMs),
+          columns: () => ({ output_sha256: createHash('sha256').update(audio).digest('hex') }),
         };
       },
     });

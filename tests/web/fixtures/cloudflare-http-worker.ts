@@ -380,7 +380,7 @@ export class WebHTTPFixture extends WebBusinessFixture {
         budget: await this.previewBudget!.summary(),
         fishCalls: await this.generation!.stats(),
         calls: this.store.all(
-          'SELECT purpose,state,outcome,error_code,shared_settled,held_micros,charged_micros FROM web_speech_admin_calls ORDER BY created_at,ordinal',
+          'SELECT purpose,state,outcome,error_code,shared_settled,held_micros,charged_micros,receipt_json FROM web_speech_admin_calls ORDER BY created_at,ordinal',
         ),
         direction: this.store.all(
           'SELECT state,outcome,error_code,shared_settled,held_micros,charged_micros FROM web_clip_direction_calls ORDER BY created_at,rowid',

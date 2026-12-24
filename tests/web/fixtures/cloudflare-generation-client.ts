@@ -115,6 +115,7 @@ export default {
         ok: false,
         code: error instanceof DomainError ? error.code : 'RPC_FAILED',
         generation: error instanceof SpeechFailure ? error.generation : null,
+        wav: error instanceof SpeechFailure ? error.wav : null,
         starts,
         stages: accepted.map((s) => s.stage),
         observations,
