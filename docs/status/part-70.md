@@ -48,7 +48,7 @@ generation healthy. Workers Logs were off, and `web_budget_breaker_open` / `web_
 | # | Path (code) | Ends from | Code | Stage | Detail | Player sees |
 |---|---|---|---|---|---|---|
 | 1 | player cancels (`web-admission` cancel → `terminateInternal` reason `cancel`) | any open | `PLAYER_CANCELLED` (outcome cancelled) | by status | — | cancelled (not a failure; not in the failure rate) |
-| 1b | a group speaker whose call was not sent when the player sent a new message (`web-provider-runner` → `cancelUnsent`); anything it had reserved is settled at zero | text_running | `GROUP_SPEAKER_SKIPPED` (outcome cancelled) | draft | — | cancelled (not a failure) |
+| 1b | a group speaker whose call was not sent when the player sent a new message (`apps/server/generation/web-provider-runner.ts` → `cancelUnsent`, `apps/server/budget/web-reply-ends.ts` `case 'skipped'`, sentence in `apps/player-web/src/features/admin/error-sentences.ts`); anything it had reserved is settled at zero | text_running | `GROUP_SPEAKER_SKIPPED` (outcome cancelled) | draft | — | cancelled (not a failure) |
 | 2 | queue wait (60 s) ran out while queued (`terminateInternal` `expired`, by queue wait) | queued | `QUEUE_LANE_BUSY` (detail `PLAYER` / `CONVERSATION`), `QUEUE_RATE_LIMIT_BACKOFF`, `QUEUE_EMBED_WAIT`, `QUEUE_NO_SLOT`, else `QUEUE_WAIT_EXPIRED` | queue | lane | failed |
 | 3 | whole deadline (5 min) ran out | queued … text_running | `DEADLINE_EXPIRED` | queue / draft / review / dispatch | last call code | failed |
 | 4 | …the same, but a refusal had kept it from starting | queued, text_running | `DISPATCH_REFUSED` | the stage of the refusal | the refusal code | failed |
@@ -67,8 +67,8 @@ generation healthy. Workers Logs were off, and `web_budget_breaker_open` / `web_
 | 14 | character deleted (`web-character-deletion`) | any open | `CHARACTER_DELETED` | end-reconcile | — | failed |
 | 15 | `WebAdmission.finalize()` | open | `ADMISSION_FINALIZED` / cancel | admission | — | **no production caller was found**; recorded for completeness, tested directly |
 
-One path is deliberately **not** a failure record: a turn batch that cannot be admitted marks its bubbles `refused` (with the refusal code),
-creates no reply, and is counted per hour as `batch_refused` / stage `batching`.
+Two paths are deliberately **not** failure records in `web_reply_ends`: (1) a turn batch that cannot be admitted marks its bubbles `refused` (with the refusal code),
+creates no reply, and is counted per hour as `batch_refused` / stage `batching`; (2) a billed Fish voice call whose audio is refused (bad WAV, silence, wrong sample rate or channel count; `workers/audio/wav.ts`, `apps/server/generation/web-provider-runner.ts`, `apps/server/generation/web-provider-offline.ts` `failAudioToFallback` / `giveUpVoice`, details in `docs/PROVIDERS.md`) records a known failed bill and publishes the reviewed text as text (`fallback_reason='rate_limited'`, voice points refunded as `no_voice`), whereas `WEB_AUDIO_STORAGE_FAILED`, `AUDIO_REQUEST_TIMEOUT`, `AUDIO_REQUEST_ABORTED` and UNKNOWN voice calls still fail the reply.
 
 `retryable_failed` is never written by any code; a reply stuck there (or in `ready_to_publish`, `text_ready`) is still ended by its deadline
 (`DEADLINE_EXPIRED`).
