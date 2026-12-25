@@ -1,7 +1,7 @@
 import { DomainError } from '../packages/domain/errors.ts';
 
 /**
- * Part 17 (public readiness). Every switch here defaults OFF: with nothing configured the deployment behaves exactly as
+ * Public-readiness feature switches. Every switch here defaults OFF: with nothing configured the deployment behaves exactly as
  * it did before. Values come from Worker vars; anything present but invalid refuses to start.
  */
 
@@ -36,9 +36,9 @@ export interface WebPublicConfig {
   readonly graceMs: number;
   readonly accountDelete: boolean;
   readonly legalPages: boolean;
-  /** SIGNUP_BONUS_ENABLED: 5-reply guest trial + 10-reply signup bonus + 3 signups per IP per UTC day (Part 17b). */
+  /** SIGNUP_BONUS_ENABLED: 5-reply guest trial + 10-reply signup bonus + 3 signups per IP per UTC day. */
   readonly signupBonus: boolean;
-  /** CHAT_REVIEW_ENABLED: pseudonymous transcript review for the owner + 180-day anonymous archive (Part 19). */
+  /** CHAT_REVIEW_ENABLED: pseudonymous transcript review for the owner + 180-day anonymous archive. */
   readonly chatReview: boolean;
   /** GROUP_CHAT: who has groups. null = off. */
   readonly groupChat: GroupChat | null;

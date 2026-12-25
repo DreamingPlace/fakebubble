@@ -21,8 +21,8 @@ export const COPY_AUDIT_SOURCE = `(() => {
   // sentence about a WAV file needs. Nothing else English is allowed in visible text.
   const ALLOWED = new Set(['DeepSeek','Deepseek','deepseek','Fish','Gemini','Grok','xAI','xai','Claude','Cloudflare','Access','Turnstile','24H','UTC','CSV','JSON','ID','WAV','PCM','PCM16','kHz','MB','Drama','HH','mm','DM','Mono','Pro','Flash','IP','ADMIN','JOJO','PNG','JPEG','WebP','WEBP','ms']);
   // ms: the unit of the 技术指标 latencies (a unit like MB and kHz).
-  // PNG / JPEG / WebP are file formats (like CSV and JSON), named in the 头像 hint (Part 31).
-  // Named, justified: Pro / Flash are model names; IP is an abbreviation Part 29 pins in a browser check; ADMIN is the brand lock-up
+  // PNG / JPEG / WebP are file formats (like CSV and JSON), named in the 头像 hint.
+  // Named, justified: Pro / Flash are model names; IP is an abbreviation pinned by the voice browser check; ADMIN is the brand lock-up
   // next to the wordmark; JOJO is a character code (admin-entered data) in the fixture.
   const root = document.querySelector('.admin-frame') || document.querySelector('.admin-shell');
   const out = { codes: [], english: [], dates: [], prices: [], units: [], terms: [], numbers: [], sentences: [] };
@@ -60,7 +60,7 @@ export const COPY_AUDIT_SOURCE = `(() => {
     if (own && !hasTip(cell)) add('prices', (cell.textContent || '').trim().slice(0, 40), where(cell));
   }
 
-  // ---- sentences (Part 24b-7f) ----
+  // ---- sentences (no explanatory prose on admin pages) ----
   // KEEP: where a sentence is not an explanation. Each group is one reason; nothing else is allowed.
   const KEEP = [
     // a label, a button, a heading, a table value: the words of a control or a value, not prose beside it
