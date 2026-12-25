@@ -46,7 +46,7 @@ type Kind = PointsTarget['kind'];
  * 玩家 → 积分发放. Pick who (everyone registered, one tier, one exact 玩家编号 or one exact email typed in full), an amount of
  * 1–10000 points and an optional note, then 发放: the server answers what it WOULD do and a confirmation shows the number of
  * players and the total points before anything is written. An email is only ever sent, never echoed back: the answer is the
- * 玩家编号, the tier and the balance. 重置全部额度 is the owner's alone.
+ * 玩家编号, the tier and the balance. 按规则批量补点 is the owner's alone.
  */
 export function pointsView(
   root: HTMLElement,
@@ -71,7 +71,7 @@ export function pointsView(
     run: (work: () => Promise<void>) => Promise<void>;
     /** The question opens in place, inside the host it is given (no dialog). */
     confirm: ConfirmInPlace;
-    /** How long 重置全部额度 has to be held (default 1.5 s); tests shorten it. */
+    /** How long 按规则批量补点 has to be held (default 1.5 s); tests shorten it. */
     holdMs?: number;
     toast: (text: string) => void;
     newRequestId: () => string;
@@ -193,10 +193,15 @@ export function pointsView(
     problem.textContent = message ?? '';
     return message ? null : { to: to as PointsTarget, points, note: note_ };
   };
-  const everyone = h('span', { class: 'pt-all', text: '全部注册玩家' });
+  const field = h(
+    'div',
+    { class: 'pt-lb pt-field' },
+    h('span', { text: '对象' }),
+    h('span', { class: 'pt-with' }, tier, number, email),
+  );
   const refreshFields = () => {
     const kind = kinds.find((k) => k.input.checked)?.kind;
-    everyone.hidden = kind !== 'all';
+    field.hidden = kind === 'all';
     tier.hidden = kind !== 'tier';
     number.hidden = kind !== 'player';
     email.hidden = kind !== 'email';
@@ -293,7 +298,7 @@ export function pointsView(
 
   const resetOutcome = h('div', { class: 'system-result', attrs: { role: 'status' } });
   const resetZone = dangerZone({
-    open: '重置全部额度',
+    open: '按规则批量补点',
     openerId: 'points-reset',
     impact: async () => {
       const preview = await deps.resetPreview();
@@ -305,21 +310,22 @@ export function pointsView(
       ];
     },
     note: '只补不扣：不会降低任何人的点数。',
-    typeName: '重置',
-    typeLabel: '输入 重置',
-    confirm: '重置全部额度',
+    typeName: '补点',
+    typeLabel: '输入「补点」',
+    offLabel: '输入「补点」后才能按',
+    confirm: '批量补点',
     ...(deps.holdMs ? { holdMs: deps.holdMs } : {}),
     run: async () => {
       await deps.run(async () => {
         const done = await deps.reset(requestId('reset'));
         pending.delete('reset');
         resetOutcome.replaceChildren(
-          h('strong', { text: '重置结果' }),
+          h('strong', { text: '补点结果' }),
           h('p', {
             text: `${exactCount(done.affected)} 个账号补发了 ${exactCount(done.totalPoints)} 点。${skippedText(done.skipped)}。`,
           }),
         );
-        deps.toast('额度已重置');
+        deps.toast('已批量补点');
         resetZone.close();
       });
     },
@@ -332,8 +338,11 @@ export function pointsView(
       h(
         'div',
         { class: 'pt-head' },
-        // What the reset does is the heading's hover tip; the zone below keeps its own irreversible-action note and confirm
-        hoverValue(h('h3', { text: '重置全部额度' }), '每天补充的人：加 7 天的量，不超过上限。不限量的人不变。'),
+        // What it does is the heading's hover tip; the zone below keeps its own irreversible-action note and confirm
+        hoverValue(
+          h('h3', { text: '按规则批量补点' }),
+          '普通注册玩家补到 100 点；每日补充的玩家加 7 天的量，不超过上限。只补不扣，不限量的玩家不变。',
+        ),
       ),
       resetOutcome,
       resetZone.root,
@@ -440,12 +449,6 @@ export function pointsView(
     'span',
     { class: 'pt-seg', attrs: { role: 'group', 'aria-label': '发给谁' } },
     ...kinds.map((k) => k.node),
-  );
-  const field = h(
-    'div',
-    { class: 'pt-lb pt-field' },
-    h('span', { text: '对象' }),
-    h('span', { class: 'pt-with' }, everyone, tier, number, email),
   );
   const label = (text: string, control: HTMLElement) => h('label', { class: 'pt-lb' }, text, control);
 

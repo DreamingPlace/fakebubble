@@ -171,7 +171,7 @@
   overflow: hidden;
 }
 .account-admin-page.admin-shell .ot-panel[data-settled="true"] > .ot-inner,
-.account-admin-page.admin-shell .dz[data-open="true"] > .dz-panel > .dz-inner {
+.account-admin-page.admin-shell .dz[data-settled="true"] > .dz-panel > .dz-inner {
   overflow: visible;
 }
 .account-admin-page.admin-shell .ot-detail {

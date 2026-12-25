@@ -105,18 +105,8 @@
   display: block;
   width: 100%;
 }
-/* 对象 when it is everyone: the same 40 px box, read-only */
-.account-admin-page.admin-shell .pt-give .pt-bar .pt-field .pt-with > span {
-  display: flex;
-  box-sizing: border-box;
-  align-items: center;
-  height: 40px;
-  padding: 0 12px;
-  border-radius: 10px;
-  background: var(--ad-wash);
-  color: var(--ad-text);
-  font-size: 14px;
-}
+/* 发给谁 already says 全部注册玩家, so 对象 is there only when there is something to choose or type */
+.account-admin-page.admin-shell .pt-give .pt-bar > .pt-field[hidden],
 .account-admin-page.admin-shell .pt-give .pt-bar .pt-field .pt-with > [hidden] {
   display: none;
 }

@@ -198,7 +198,7 @@ Player pages: one line on the terms page (the license notice and its link); noth
 | 测试对话 | 只显示匿名编号（角色名-四位编号）。不显示邮箱、昵称或账号；… 仍以匿名编号保留 180 天。 | tip of the page title (`toolbar` `titleTip`) |
 | 模型与价格 · 审核模型 | 只影响此后发送的消息。 | tip of the heading 审核模型 (the switch's confirm says it too); only the reason a reader cannot switch stays |
 | 模型与价格 · 语音模型 | 只影响此后的语音；已生成的语音不变。 | tip of the heading 语音模型 (the switch's confirm says it too); only the reason a reader cannot switch (只读：仅主管理员可切换语音模型。) stays |
-| 积分发放 · 重置全部额度 | 每天补充的人：加 7 天的量，不超过上限。不限量的人不变。 | tip of the heading 重置全部额度 (its danger zone keeps its note and confirm) |
+| 积分发放 · 按规则批量补点 | 普通注册玩家补到 100 点；每日补充的玩家加 7 天的量，不超过上限。只补不扣，不限量的玩家不变。 | tip of the heading 按规则批量补点 (its danger zone keeps its note and confirm: the field says 输入「补点」; until it is typed the button and its hover tip both say 输入「补点」后才能按, then 按住 1.5 秒批量补点) |
 | 积分发放 · 共创积分 | 玩家写共创留言得到的点数（and the older tip 写给制作组的留言不算） | one tip on the heading 共创积分 |
 | 角色工作台 · 身份与展示 · 头像 | PNG、JPEG 或 WebP，不超过 2 MB。浏览器先居中裁成正方形，再缩到 512 px 上传。 / 资料里的头像文件：… | tip of the 上传头像 button |
 | 系统状态 · 清理与开关 | 网络类失败会自动重试几次；仍失败或数据本身无法清除的列为“无法清除”，不再自动重试。把这张表交给开发，修复后点“重试清除”。（Part 66b） | tip of the heading while a cleanup fails |
@@ -250,7 +250,7 @@ Times are UTC today (the target is rule 7). Nothing here publishes; the 草稿 a
 ## 自然度新版 (实验)
 | Where | Words |
 |---|---|
-| 系统 → 模型与价格, its own card below 回复写法 | heading **自然度新版 (实验)** (hover: 只影响此后发送的消息。) · pill **关闭** / **已生效** / **未生效** · two options **关闭 · 开启** · the rule next to it, a reason and not an explanation: 仅「新+档案」「新+档案+梗」时生效 (`data-reason`). The pill says 已生效 only when the switch is on and 回复写法 is one of those two |
+| 系统 → 模型与价格, its own card below 回复写法 | one switch for the whole natural path, the lighter guard and the new prompt layout together (not only the review): heading **自然度新版 (实验) · 轻审核 + 新提示词布局** (hover: 切换整条自然路径：更轻的审核，加上新的提示词布局。只影响此后发送的消息。; an administrator who cannot switch it reads the first sentence only) · pill **关闭** / **已生效** / **未生效** · two options **关闭 · 开启** · the rule next to it, a reason and not an explanation: 仅「新+档案」「新+档案+梗」时生效 (`data-reason`). The pill says 已生效 only when the switch is on and 回复写法 is one of those two |
 | the confirmation (in place, once, in both directions) | 自然度新版 (实验)：关闭 → 开启。只影响此后发送的消息，已在生成的回复不变。 · 确认开启 / 确认关闭 · toast 已开启自然度新版 / 已关闭自然度新版 |
 | an administrator who is not the owner | the card is shown read-only: both options are disabled and the rule line starts 只读：只有主管理员可以切换 · |
 | 多轮预演, the options row | a third option **自然度新版** (hover: 只对「新+档案」「新+档案+梗」列生效；这一次运行的这些列都用新版。): one option per run, off by default, disabled unless a 新+档案 or 新+档案+梗 column is ticked; a run that used it shows 自然度新版 beside its title. It does not read the live switch |

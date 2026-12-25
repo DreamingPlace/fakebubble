@@ -1,5 +1,6 @@
 import { disclosureButton } from './disclosure.ts';
 import { h } from '../../cocreation/h.ts';
+import { hoverValue } from './hover-value.ts';
 
 /** How long the biggest actions have to be held (Framework3: "按住 1.5 秒"). */
 export const HOLD_MS = 1500;
@@ -24,6 +25,8 @@ export type DangerZoneOptions = {
   /** The opener's id and the typing field's accessible name (default: the field asks for the name). */
   openerId?: string;
   typeLabel?: string;
+  /** What the hold button says while the name is not typed; its hover tip then says the same (default: no tip). */
+  offLabel?: string;
 };
 
 /**
@@ -58,6 +61,8 @@ export function dangerZone(options: DangerZoneOptions) {
     { class: `dz-go${options.typeName ? ' is-hold' : ''}`, attrs: { type: 'button' } },
     ...(options.typeName ? [label, h('i', { attrs: { 'aria-hidden': 'true' } }, labelOn)] : []),
   );
+  // A disabled button gets no pointer events, so the tip is its host's.
+  const goHost = options.offLabel ? hoverValue(h('span', {}, go), options.offLabel, true) : go;
   const zone = h(
     'div',
     { class: 'dz', attrs: { 'data-open': 'false' } },
@@ -81,12 +86,13 @@ export function dangerZone(options: DangerZoneOptions) {
                 typed,
               )
             : null,
-          go,
+          goHost,
         ),
       ),
     ),
   );
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let settling: ReturnType<typeof setTimeout> | null = null;
   let running = false;
   const matches = () => !typed || typed.value.trim() === options.typeName;
   const paint = () => {
@@ -94,11 +100,20 @@ export function dangerZone(options: DangerZoneOptions) {
     opener.disabled = locked && zone.dataset.open !== 'true';
     if (typed) typed.disabled = locked;
     go.disabled = locked || !matches();
-    const text = typed ? (matches() ? `按住 1.5 秒${options.confirm}` : '输入名字后才能按') : options.confirm;
+    const text = typed
+      ? matches()
+        ? `按住 1.5 秒${options.confirm}`
+        : (options.offLabel ?? '输入名字后才能按')
+      : options.confirm;
     if (typed) {
       label.textContent = text;
       labelOn.textContent = text;
     } else go.textContent = text;
+    // Once the name is typed the button works and says so itself: no tip and no extra tab stop.
+    if (options.offLabel) {
+      goHost.classList?.toggle('has-tip', !matches());
+      goHost.setAttribute('tabindex', matches() ? '-1' : '0');
+    }
   };
   const stopHold = () => {
     if (timer) clearTimeout(timer);
@@ -147,6 +162,14 @@ export function dangerZone(options: DangerZoneOptions) {
   const setOpen = async (open: boolean) => {
     zone.dataset.open = String(open);
     opener.setAttribute('aria-expanded', String(open));
+    // The panel clips while it grows, or its body would run out of the card; once open it stops, so a focus ring can reach past its edge.
+    zone.dataset.settled = 'false';
+    if (settling) clearTimeout(settling);
+    settling = open
+      ? setTimeout(() => {
+          zone.dataset.settled = 'true';
+        }, 280)
+      : null;
     if (!open) {
       stopHold();
       if (typed) typed.value = '';
@@ -154,7 +177,7 @@ export function dangerZone(options: DangerZoneOptions) {
       return;
     }
     if (options.impact) {
-      impactHost.replaceChildren(h('span', { class: 'dz-wait', text: '…' }));
+      impactHost.replaceChildren(h('span', { class: 'dz-wait', text: '正在读取影响范围' }));
       try {
         const impact = await options.impact();
         impactHost.replaceChildren(
@@ -176,6 +199,9 @@ export function dangerZone(options: DangerZoneOptions) {
     get isOpen() {
       return zone.dataset.open === 'true';
     },
-    dispose: stopHold,
+    dispose: () => {
+      stopHold();
+      if (settling) clearTimeout(settling);
+    },
   };
 }

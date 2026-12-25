@@ -95,7 +95,8 @@ test('自然度新版: off by default, with the rule beside the switch (in force
   assert.equal(f.card().hidden, false);
   assert.equal(f.button('off').getAttribute('aria-pressed'), 'true');
   assert.equal(f.button('on').getAttribute('aria-pressed'), 'false');
-  assert.match(f.card().textContent, /自然度新版 \(实验\)/);
+  assert.match(f.card().textContent, /自然度新版 \(实验\) · 轻审核 \+ 新提示词布局/);
+  assert.match(f.card().textContent, /切换整条自然路径：更轻的审核，加上新的提示词布局。只影响此后发送的消息。/);
   assert.match(f.card().textContent, /仅「新\+档案」「新\+档案\+梗」时生效/);
   assert.match(f.card().textContent, /关闭/);
 });

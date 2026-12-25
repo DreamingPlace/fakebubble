@@ -947,7 +947,7 @@ test('24b-1 fix: 积分发放 counts the players by itself while the inputs chan
   const labels = all(root, 'button').map((b) => b.textContent);
   assert.ok(!labels.includes('核对'));
   assert.equal(labels.filter((l) => l === '发放').length, 1);
-  assert.ok(labels.includes('重置全部额度'), 'the owner has the reset in its own panel');
+  assert.ok(labels.includes('按规则批量补点'), 'the owner has the batch top-up in its own panel');
   const amount = one(root, '#points-amount') as FakeElement;
   amount.value = '20';
   amount.dispatch('input');

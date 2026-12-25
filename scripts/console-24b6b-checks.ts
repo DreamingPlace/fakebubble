@@ -11,7 +11,8 @@ import { characterProfileHash } from '../apps/server/characters/web-character-ca
  *   4. 关系与故事 → 世界: the name cards and the dashed add boxes are one size;
  *   5. 关系与故事 → 整页版本: the same list, the same words, a restore publishes "恢复自 vN" from the inline confirm;
  *   6. no sideways scroll on any page or state;  7. the navigation (and the workbench rail) never move;
- *   8. 总览's cleanup warning opens 系统状态 on its cleanup section with the failure table in view.
+ *   8. 总览's cleanup warning opens 系统状态 on its cleanup section with the failure table in view;
+ *   9. 积分发放 → 按规则批量补点 at 1280: its words, the pink panel inside its white card on every frame, the typed word and the hold.
  */
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
 type Page = any;
@@ -716,5 +717,95 @@ export async function run24b6bChecks(ctx: Ctx) {
       await noSideways(`邀请与额度 (10-code batch open) ${at}`);
       await shot(`24b6b-invites-open-${width}`);
     } else check(false, `邀请与额度 ${at}: the 10-code batch row was not found`);
+
+    // ---- 9: 积分发放 → 按规则批量补点 (the count is held back, so the panel is also seen while it waits for it) ----
+    if (width === 1280) {
+      const slowCount = async (route: any) => {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        await route.continue();
+      };
+      let resets = 0;
+      const countReset = (r: { method: () => string; url: () => string }) => {
+        if (r.method() === 'POST' && r.url().endsWith('/points/reset')) resets++;
+      };
+      await page.route('**/points/reset-preview', slowCount);
+      page.on('request', countReset);
+      await open('points');
+      const top = page.locator('.system-section', { has: page.locator('#points-reset') });
+      const words = await top.evaluate((el: HTMLElement) => ({
+        heading: el.querySelector('h3')?.firstChild?.textContent,
+        tip: el.querySelector('h3 .ad-tip')?.textContent,
+        opener: el.querySelector('#points-reset')?.textContent,
+      }));
+      check(
+        words.heading === '按规则批量补点' &&
+          words.opener === '按规则批量补点' &&
+          words.tip === '普通注册玩家补到 100 点；每日补充的玩家加 7 天的量，不超过上限。只补不扣，不限量的玩家不变。',
+        `积分发放 ${at}: the batch section says ${JSON.stringify(words)}`,
+      );
+      check(
+        !(await page.locator('.pt-field').isVisible()) &&
+          (await page.locator('.pt-field .pt-with > span').count()) === 0,
+        `积分发放 ${at}: 全部注册玩家 still has a 对象 box beside it`,
+      );
+      // How far the painted part of the pink body is below the card, on every frame from the click until the numbers are in.
+      const below: number = await top.evaluate(async (el: HTMLElement) => {
+        const inner = el.querySelector('.dz-inner') as HTMLElement;
+        const body = el.querySelector('.dz-body') as HTMLElement;
+        let worst = Number.NEGATIVE_INFINITY;
+        (el.querySelector('#points-reset') as HTMLElement).click();
+        for (const start = performance.now(); performance.now() - start < 1500; ) {
+          await new Promise(requestAnimationFrame);
+          const bottom = body.getBoundingClientRect().bottom;
+          const painted =
+            getComputedStyle(inner).overflow === 'visible'
+              ? bottom
+              : Math.min(bottom, inner.getBoundingClientRect().bottom);
+          worst = Math.max(worst, painted - el.getBoundingClientRect().bottom);
+        }
+        return Math.round(worst);
+      });
+      check(below < 0, `积分发放 ${at}: the danger panel runs ${below} px out of the bottom of its card`);
+      check(
+        (await top.locator('.dz-card').count()) === 3,
+        `积分发放 ${at}: accounts, points and cost are not all shown`,
+      );
+      await shot(`24b6b-points-batch-${width}`);
+      const go = top.locator('.dz-go');
+      const goText = () => go.locator('.dz-label').first().innerText();
+      const off = '输入「补点」后才能按';
+      await go.locator('xpath=..').hover();
+      await wait(200);
+      const bubble = top.locator('.ad-tip.is-fixed');
+      check(
+        (await go.isDisabled()) &&
+          (await goText()) === off &&
+          (await bubble.isVisible()) &&
+          (await bubble.innerText()) === off,
+        `积分发放 ${at}: the off button and its tip do not both say ${off} (${await goText()})`,
+      );
+      await shot(`24b6b-points-batch-tip-${width}`);
+      await top.locator('.dz-type').fill('重置');
+      check(await go.isDisabled(), `积分发放 ${at}: another word than 补点 enables the button`);
+      await top.locator('.dz-type').fill('补点');
+      check(
+        (await go.isEnabled()) && (await goText()) === '按住 1.5 秒批量补点',
+        `积分发放 ${at}: 补点 typed, the button says ${await goText()}`,
+      );
+      await go.hover();
+      check(!(await bubble.isVisible()), `积分发放 ${at}: the tip still asks for the word that is typed`);
+      await page.mouse.down();
+      await page.waitForTimeout(500);
+      await page.mouse.up();
+      await page.waitForTimeout(1300);
+      check(resets === 0, `积分发放 ${at}: a press let go early sent ${resets} top-ups`);
+      await page.mouse.down();
+      await page.waitForTimeout(1800);
+      await page.mouse.up();
+      await wait(600);
+      check(resets === 1, `积分发放 ${at}: a full hold sent ${resets} top-ups`);
+      page.off('request', countReset);
+      await page.unroute('**/points/reset-preview', slowCount);
+    }
   }
 }
