@@ -40,14 +40,17 @@
   font-weight: 600;
 }
 /* Until Access has been passed nothing else on the page can work, so nothing else is offered. */
-.account-admin-page[data-access] .admin-content > :not(.admin-access-notice),
+/* The panels' own display rules name the surface and the panel, so this one names the whole path to outrank them. */
+.account-admin-page.admin-shell[data-access][data-surface] > .admin-frame > .admin-content > :not(.admin-access-notice),
 .account-admin-page[data-access] .admin-account,
-.account-admin-page[data-access] .admin-sidebar {
-  display: none !important;
+.account-admin-page.admin-shell[data-access] .admin-sidebar {
+  display: none;
 }
+/* Below 1024 px: this outranks every display rule of the shell's own parts; the [data-mobile-ok] rules weigh the same and
+   come later. */
 @media (max-width: 1023px) {
-  .admin-shell > :not(.admin-narrow-notice) {
-    display: none !important;
+  .invite-admin-page.account-admin-page.admin-shell > :not(.admin-narrow-notice) {
+    display: none;
   }
   .account-admin-page.admin-shell .admin-narrow-notice {
     display: grid;

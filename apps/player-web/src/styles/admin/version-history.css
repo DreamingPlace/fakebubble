@@ -120,9 +120,9 @@
   align-items: center;
   gap: 4px;
 }
-.account-admin-page.admin-shell #admin-characters .wl .wl-weight-wrap .wl-weight {
+.account-admin-page.admin-shell #admin-characters .wl .wl-row .wl-weight-wrap input.wl-weight {
   flex: none;
-  width: 72px !important;
+  width: 72px;
   min-width: 0;
   margin: 0;
 }

@@ -267,7 +267,8 @@
 }
 
 /* ---- unsaved = amber ---- */
-.account-admin-page.admin-shell :is(input, select, textarea)[data-dirty="true"],
+.account-admin-page.admin-shell
+:is(input, select, textarea)[data-dirty="true"]:where(:not(.cs-item[data-invalid="true"] input.cs-item-text)),
 .account-admin-page.admin-shell [data-dirty="true"] > :is(input, select, textarea),
 .account-admin-page.admin-shell .is-dirty {
   border-color: var(--ad-amber) !important;
