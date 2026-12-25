@@ -25,12 +25,17 @@ export const CAST = ['wei-guagua', 'jojo', 'chen-jimi'] as const;
  * The application itself on the shipped schema (131 and every runtime step of a start), with registered players: what a group's
  * tests start from. Points and the model choice are on, as in production.
  */
-export function groupChatFixture(t: TestContext, groupChat: 'testers' | 'all' | undefined = 'all') {
+export function groupChatFixture(
+  t: TestContext,
+  groupChat: 'testers' | 'all' | undefined = 'all',
+  /** The catalog the application is migrated with. */
+  selection = syntheticSelection(),
+) {
   const { parent } = localRuntime();
   mkdirSync(parent, { recursive: true, mode: 0o700 });
   const root = join(parent, `provider-group-${randomUUID().slice(0, 12)}`);
   initProviderInstance(root);
-  migrateProvider(root, syntheticSelection(), NOW);
+  migrateProvider(root, selection, NOW);
   const { store } = openProviderStore(root);
   t.after(() => store.close());
   Object.assign(store, { publicFreeTier: true, playerModelChoice: ['deepseek', 'gemini', 'xai'], groupChat });
