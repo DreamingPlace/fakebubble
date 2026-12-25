@@ -40,7 +40,7 @@ yet (see the top of `docs/ADMIN_LAYOUT.md`).
    - **Today:** most times on screen are UTC and say so (`dateTimeText` in `system-format.ts`, `utcTime` in `broadcast-view.ts`). Two follow the
      browser's own zone, without naming it: `when` in `models-view.ts` and the kept-edits line of `ui/edit-keeper.ts`. The lines of 对话回看
      (`.review-time`) are in the character's own zone (`characterLocalTime` in `apps/server/review/web-chat-review.ts`);
-     the feedback list's (`.fb-meta`) are UTC+8 (`apps/server/turns/web-feedback-admin.ts`). Exported times are mostly
+     the 时间 column of 玩家反馈 is UTC+8 (`apps/server/turns/web-feedback-admin.ts`). Exported times are mostly
      UTC+8, named in the column heading (`utc8Time` in `apps/server/export/web-export-conversations.ts`); 结束时间 in `web-export-calls.ts` is UTC.
    - **Target, redesign phase 1 (PR 1.2):** times on screen are America/Los_Angeles, and the zone is shown once, in the console header, not
      beside each time. Exported times are America/Los_Angeles with the offset written, e.g. `2026-12-24 21:30 -08:00` (`-07:00` in summer time).
