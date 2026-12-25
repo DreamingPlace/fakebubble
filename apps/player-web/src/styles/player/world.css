@@ -188,12 +188,13 @@
   font-weight: 700;
   cursor: pointer;
 }
-:root[data-theme="dark"] .wb-again,
-:root[data-theme="dark"] .wb-tick {
+:root[data-theme="dark"] .wb-again {
   color: #9fd8c6;
   border-color: #9fd8c6;
 }
 :root[data-theme="dark"] .wb-tick {
+  color: #9fd8c6;
+  border-color: #9fd8c6;
   background: rgba(159, 216, 198, 0.14);
 }
 :root[data-theme="dark"] .wb-limit {

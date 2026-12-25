@@ -104,7 +104,7 @@ test('mobile-only chrome keeps actions on row one, count beneath, and smaller ci
   assert.match(mobile, /\.page-shell \.desktop-account \{\s*display: none/);
   assert.match(mobile, /width: 45\.9px;\s*height: 45\.9px/);
   assert.match(mobile, /width: 48px;\s*height: 48px/);
-  assert.match(mobile, /translateY\(calc\(var\(--avatar-y\) \* 0\.3\)\)/);
+  assert.match(mobile, /\.page-shell\[data-phase\] \.avatar-choice \{[^}]*translateY\(var\(--avatar-y\)\)/);
 });
 
 test('single-person chat hides the mobile carousel; only the home/browse surface has the switcher', async () => {
@@ -112,7 +112,7 @@ test('single-person chat hides the mobile carousel; only the home/browse surface
   const css = readMainCss().css.split('/* Player mobile layout: player only')[1]!;
   assert.match(
     css,
-    /\.page-shell\[data-phase="chat"\] \.avatar-nav,[\s\S]*?\.page-shell\[data-phase="collapsing"\] \.avatar-nav \{\s*display: none;/,
+    /\.page-shell\[data-phase="chat"\] \.avatar-nav,\s*\.page-shell\[data-phase="expanding"\] \.avatar-nav,\s*\.page-shell\[data-phase="collapsing"\] \.avatar-nav \{[^}]*visibility: hidden;[^}]*pointer-events: none;/,
   );
   const source = readFileSync(new URL('../../../src/features/prototype/preview.ts', import.meta.url), 'utf8');
   assert.match(source, /nav.inert = chatting;/);

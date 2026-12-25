@@ -21,6 +21,7 @@
     radial-gradient(70% 35% at 10% 15%, var(--aura-1, #ffd3b8) 0%, transparent 70%),
     radial-gradient(80% 40% at 30% 100%, var(--aura-3, #ffb295) 0%, transparent 70%), var(--bb-paper);
   animation: bb-up 420ms var(--bb-ease) both;
+  color: var(--bb-ink);
 }
 .mp-grip {
   align-self: center;
@@ -29,12 +30,12 @@
   border-radius: 999px;
   background: #d8d1c8;
 }
-.mp-sheet .acct-head,
 .mp-sheet .acct-body,
 .mp-sheet .acct-status {
   width: 100%;
 }
 .mp-sheet .acct-head {
+  width: 100%;
   margin: 0;
 }
 .mp-title {
@@ -74,10 +75,10 @@
 .mp-balance[hidden] {
   display: none;
 }
-.mp-body {
-  gap: 8px;
-}
 .mp-card {
+  color: inherit;
+  font: inherit;
+  text-align: left;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -90,10 +91,6 @@
   transition:
     transform 220ms var(--bb-ease),
     box-shadow 220ms ease;
-}
-.mp-card.is-current {
-  border: 0;
-  box-shadow: inset 0 0 0 2px var(--bb-ink);
 }
 .mp-card.is-picked {
   border: 0;
@@ -127,11 +124,10 @@
   flex-direction: column;
   gap: 2px;
 }
-.mp-name {
-  font-size: 16px;
-  font-weight: 900;
-}
 .mp-tag {
+  border-radius: 999px;
+  color: #fff;
+  font-style: normal;
   height: 20px;
   padding: 0 8px;
   display: inline-flex;
@@ -144,20 +140,6 @@
   font-family: var(--bb-mono);
   font-size: 11px;
   color: var(--bb-sub);
-}
-.mp-prices {
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0;
-  flex-wrap: nowrap;
-  font-family: var(--bb-mono);
-  font-size: 12px;
-}
-.mp-prices b {
-  padding: 0;
-  background: transparent;
-  font-size: 12px;
-  font-weight: 400;
 }
 .mp-prices b:first-child {
   font-size: 14px;

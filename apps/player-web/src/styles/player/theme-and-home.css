@@ -4,37 +4,6 @@
    avatars, background and guest line, 我的信息 in soft colours, the slide-up of the account sheets, the shared card page.
    Night mode hangs on one attribute, html[data-theme="dark"], set by the page from the system setting or the player's pick.
    ====================================================================================================================== */
-:root {
-  --s-card: rgba(255, 255, 255, 0.9);
-  --s-card-line: #fff;
-  --s-soft: rgba(255, 255, 255, 0.85);
-  --s-solid: #fff;
-  --s-line: #e4ded7;
-  --s-hair: #f0ece7;
-  --s-pill: rgba(255, 255, 255, 0.72);
-  --s-head: rgba(255, 255, 255, 0.72);
-  --s-head-line: rgba(20, 20, 20, 0.1);
-  --s-out: #141414;
-  --s-out-fg: #fff;
-  --s-input: #fff;
-  --s-tile-fg: #000;
-  --s-tile-line: #eee8e1;
-  --s-muted: #f3efe9;
-  --s-bad-fg: #a33a2a;
-  --s-ok-fg: #294b40;
-  --s-ok-bg: #e4f1e9;
-  --s-bad-bg: #f6dcd6;
-  --s-warn-bg: #ffe4dc;
-  --s-warn-fg: #8a2a0a;
-  --s-state-fg: #35433e;
-  --s-danger-fg: #b23a26;
-  --s-memo-bg: #fff;
-  --s-memo-fg: #29423b;
-  --s-memo-line: #29423b;
-  --s-cc-shuffle-bg: rgba(255, 255, 255, 0.8);
-  --s-cc-shuffle-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141414' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.3-5.7'/%3E%3Cpath d='M20 4v5h-5'/%3E%3C/svg%3E");
-  --s-dim: rgba(12, 11, 16, 0.42);
-}
 :root[data-theme="dark"],
 .card-slot.is-chat[data-tone="dark"] {
   --bb-ink: #f5f3f7;
@@ -91,9 +60,6 @@
   --s-out: #141414;
   --s-out-fg: #fff;
   --s-input: #fff;
-}
-.page-shell {
-  --page-bg: var(--bb-paper);
 }
 html.theme-fade,
 html.theme-fade *,
@@ -172,9 +138,6 @@ html.theme-fade *::after {
 :root[data-theme="dark"] .page-shell .brand {
   color: var(--bb-ink);
 }
-.avatar-choice {
-  top: 22px;
-}
 
 /* ---- home on a phone: the same stack as the desktop - the front card, the neighbours peeking out on both sides ---- */
 @media (max-width: 600px) {
@@ -192,17 +155,6 @@ html.theme-fade *::after {
   .page-shell[data-phase="hover"] .card-slot:not(.is-active):not(.is-hidden-slot) {
     visibility: visible;
     pointer-events: auto;
-  }
-  .page-shell[data-phase] .avatar-choice {
-    transform: translate(-50%, 0) translateX(var(--avatar-x)) translateY(var(--avatar-y));
-  }
-  /* Room for the chosen avatar's ring above the footer note, and for the far ones rising on the oval. */
-  .page-shell[data-phase] .avatar-nav {
-    height: 86px;
-    margin-top: 0;
-  }
-  .page-shell[data-phase] .avatar-choice {
-    top: 20px;
   }
 }
 
@@ -246,9 +198,6 @@ html.theme-fade *::after {
 }
 .face-voice[data-playing="true"] .face-play {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent);
-}
-.face-play {
-  transition: box-shadow 240ms ease;
 }
 :root[data-theme="dark"] .face-voice {
   background: rgba(255, 255, 255, 0.1);

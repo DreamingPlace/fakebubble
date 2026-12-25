@@ -12,6 +12,7 @@
   margin: 0;
   font-size: 16px;
   line-height: 1.6;
+  color: var(--bb-ink);
 }
 .earn-go:disabled {
   opacity: 0.45;
@@ -77,8 +78,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cc-sheet,
-  .cc-card,
   .cc-card.is-written .cc-badge,
   .cc-note-art,
   .cc-thanks,
@@ -86,6 +85,7 @@
     animation: none;
   }
   .cc-card {
+    animation: none;
     transition: none;
   }
 }

@@ -15,11 +15,17 @@
 .cc-rel-me {
   font-weight: 900;
 }
-.cc-rel-slot,
 .cc-rel-mem {
   vertical-align: middle;
+  display: inline-flex;
+  align-items: center;
+  margin: 0 2px;
+  border-radius: 12px;
+  background: #fff;
+  animation: cc-rel-pop 240ms var(--bb-ease) both;
 }
 .cc-rel-slot {
+  vertical-align: middle;
   box-sizing: border-box;
   appearance: none;
   -webkit-appearance: none;
@@ -63,14 +69,6 @@
 }
 .cc-rel-slot.is-open .cc-rel-caret {
   transform: rotate(180deg);
-}
-.cc-rel-mem {
-  display: inline-flex;
-  align-items: center;
-  margin: 0 2px;
-  border-radius: 12px;
-  background: #fff;
-  animation: cc-rel-pop 240ms var(--bb-ease) both;
 }
 .cc-rel-mem .cc-rel-slot {
   margin: 0;

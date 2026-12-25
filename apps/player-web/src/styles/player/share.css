@@ -112,6 +112,7 @@
 .share-page.is-expired .card-slot .card-face {
   filter: grayscale(1) brightness(0.9);
   opacity: 0.6;
+  background: linear-gradient(160deg, #dedbe3, #eeecf1);
 }
 .share-page.is-expired .card-slot .card-face > *:not(.pk-shapes):not(.face-sheen) {
   opacity: 0;
@@ -125,9 +126,9 @@
   transform: translateX(-50%);
 }
 /* the neutral card of an expired link: a plain soft surface (no character, no colours) */
-.share-page .share-blank,
-.share-page.is-expired .card-slot .card-face {
+.share-page .share-blank {
   background: linear-gradient(160deg, #dedbe3, #eeecf1);
+  animation: share-dull 700ms var(--bb-ease) backwards;
 }
 :root[data-theme="dark"] .share-page .share-blank,
 :root[data-theme="dark"] .share-page.is-expired .card-slot .card-face {
@@ -138,9 +139,6 @@
 }
 .share-page.is-expired .share-hint {
   opacity: 0;
-}
-.share-page .share-blank {
-  animation: share-dull 700ms var(--bb-ease) backwards;
 }
 @keyframes share-dull {
   from {
@@ -383,43 +381,15 @@
 @media (prefers-reduced-motion: reduce) {
   .aura,
   .card-face,
-  .page-shell .carousel:not(.is-dragging) .card-slot:not(.orbit-wrap),
   .mi-pillbtn,
   .mp-card,
   .cc-sheet .cc-cta {
     transition: none;
   }
-  .card-slot.is-active:not(.is-chat) .face-sheen,
-  .page-shell .card-slot.is-active:not(.is-chat),
-  .card-slot.is-active .face-name,
-  .page-shell .avatar-choice-mark,
-  .page-shell .message-row,
-  .card-slot.is-chat :is(.chat-head, .chat-body, .composer),
-  .acct-sheet,
-  .acct-sheet:not(.mp-sheet),
-  .mi-sheet,
-  .mi-section,
-  .mi-fill,
-  .invite-dialog[open],
-  .invite-dialog::backdrop,
-  .mp-sheet,
-  .mp-panel,
-  .mp-brain,
-  .mp-brain:hover,
-  .mp-confirm-box:not(:empty),
-  .bl-tables,
-  .bl-row,
-  .cc-sheet,
-  .cc-sheet .cc-editor,
   .cc-rel-slot,
   .cc-rel-mem,
   .cc-rel-list,
-  .share-sticker,
-  .share-cta,
   .share-page .share-blank,
-  .share-sheet,
-  .share-pop,
-  .share-scrim,
   .share-sheen {
     animation: none;
   }
