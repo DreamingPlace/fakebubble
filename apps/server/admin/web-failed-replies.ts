@@ -113,7 +113,7 @@ const ANY_STATUS = [...FINAL_OPERATION_STATUSES, ...OPEN_OPERATION_STATUSES].map
  * reach every other table by its key, so they cost what the day's replies cost, however long the history is. CROSS JOIN keeps that
  * order. A deleted group's turns keep their replies and points; how they ended went with the group, so they count as ended, not as cut.
  */
-function readGroupTurns(store: Reader, now: number): SystemReplyEnds['groups'] {
+function readGroupTurns(store: Reader, now: number): NonNullable<SystemReplyEnds['groups']> | null {
   for (const table of ['web_reply_ends', 'web_group_replies', 'web_group_turns', 'web_operation_models'])
     if (!has(store, table)) return null;
   const midnight = Math.floor(now / DAY_MS) * DAY_MS;
