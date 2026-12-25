@@ -61,6 +61,12 @@ const WEBKIT: Record<string, 'all' | 'part' | 'opt-in'> = {
   'share-45': 'part',
 };
 const WEBKIT_ELSEWHERE = 'WebKit runs in browser-webkit and the Mac gate';
+const WEBKIT_UNAVAILABLE = 'webkit unavailable';
+
+/** With --webkit-only, a check whose log says WebKit was unavailable counts as failed (exit 1), never ok. */
+export function effectiveWebkitExit(exit: number, logText: string, webkitOnly: boolean) {
+  return webkitOnly && exit === 0 && logText.toLowerCase().includes(WEBKIT_UNAVAILABLE) ? 1 : exit;
+}
 
 /**
  * Checks that assert a timing budget. A shared CI machine's timings say nothing about the player's phone, so --no-timing-budget runs
@@ -108,199 +114,218 @@ function discover(files: string[]) {
 }
 const fileOf = (name: string) => (name === 'browser' ? 'check-web-browser.ts' : `check-web-${name}-browser.ts`);
 
-const flags = { jobs: 1, rerunAlone: false, noWebkit: false, webkitOnly: false, noTimingBudget: false };
-const words: string[] = [];
-const argv = process.argv.slice(2).filter((word) => word !== '--');
-for (let index = 0; index < argv.length; index++) {
-  const word = argv[index]!;
-  if (word === '--jobs' || word.startsWith('--jobs=')) {
-    const value = word === '--jobs' ? argv[++index] : word.slice('--jobs='.length);
-    flags.jobs = /^\d+$/.test(value ?? '') ? Number(value) : 0;
-    if (flags.jobs < 1 || flags.jobs > WEB_CHECK_PORTS.length) {
-      console.error(`--jobs takes a whole number from 1 to ${WEB_CHECK_PORTS.length} (one port each)`);
+async function main() {
+  const flags = { jobs: 1, rerunAlone: false, noWebkit: false, webkitOnly: false, noTimingBudget: false };
+  const words: string[] = [];
+  const argv = process.argv.slice(2).filter((word) => word !== '--');
+  for (let index = 0; index < argv.length; index++) {
+    const word = argv[index]!;
+    if (word === '--jobs' || word.startsWith('--jobs=')) {
+      const value = word === '--jobs' ? argv[++index] : word.slice('--jobs='.length);
+      flags.jobs = /^\d+$/.test(value ?? '') ? Number(value) : 0;
+      if (flags.jobs < 1 || flags.jobs > WEB_CHECK_PORTS.length) {
+        console.error(`--jobs takes a whole number from 1 to ${WEB_CHECK_PORTS.length} (one port each)`);
+        process.exit(2);
+      }
+    } else if (word === '--rerun-alone') flags.rerunAlone = true;
+    else if (word === '--no-webkit') flags.noWebkit = true;
+    else if (word === '--webkit-only') flags.webkitOnly = true;
+    else if (word === '--no-timing-budget') flags.noTimingBudget = true;
+    else if (word.startsWith('--')) {
+      console.error(
+        `unknown option ${word}; known: --jobs N, --rerun-alone, --no-webkit, --webkit-only, --no-timing-budget`,
+      );
       process.exit(2);
-    }
-  } else if (word === '--rerun-alone') flags.rerunAlone = true;
-  else if (word === '--no-webkit') flags.noWebkit = true;
-  else if (word === '--webkit-only') flags.webkitOnly = true;
-  else if (word === '--no-timing-budget') flags.noTimingBudget = true;
-  else if (word.startsWith('--')) {
+    } else words.push(word);
+  }
+  if (flags.noWebkit && flags.webkitOnly) {
+    console.error('--no-webkit and --webkit-only cannot be used together');
+    process.exit(2);
+  }
+
+  const files = readdirSync(scripts);
+  const all = discover(files).filter((name) => files.includes(fileOf(name)));
+  const unlisted = all.filter(
+    (name) => !(name in WEBKIT) && /\bwebkit\b/.test(readFileSync(join(scripts, fileOf(name)), 'utf8')),
+  );
+  if (unlisted.length) {
     console.error(
-      `unknown option ${word}; known: --jobs N, --rerun-alone, --no-webkit, --webkit-only, --no-timing-budget`,
+      `${unlisted.join(', ')} name webkit: list each in WEBKIT in scripts/check-web-all.ts with what it needs`,
     );
     process.exit(2);
-  } else words.push(word);
-}
-if (flags.noWebkit && flags.webkitOnly) {
-  console.error('--no-webkit and --webkit-only cannot be used together');
-  process.exit(2);
-}
-
-const files = readdirSync(scripts);
-const all = discover(files).filter((name) => files.includes(fileOf(name)));
-const unlisted = all.filter(
-  (name) => !(name in WEBKIT) && /\bwebkit\b/.test(readFileSync(join(scripts, fileOf(name)), 'utf8')),
-);
-if (unlisted.length) {
-  console.error(
-    `${unlisted.join(', ')} name webkit: list each in WEBKIT in scripts/check-web-all.ts with what it needs`,
-  );
-  process.exit(2);
-}
-const scoped = flags.webkitOnly ? all.filter((name) => WEBKIT[name] === 'all' || WEBKIT[name] === 'part') : all;
-const chosen = words.length ? scoped.filter((name) => words.some((word) => name.includes(word))) : scoped;
-if (!chosen.length) {
-  console.error(`no browser check matches ${words.join(' ')}; known: ${all.join(', ')}`);
-  process.exit(2);
-}
-mkdirSync(out, { recursive: true });
-
-interface Row {
-  name: string;
-  exit: number | 'skipped';
-  seconds: number;
-  note?: string;
-  /** The lone runs of --rerun-alone, in order. */
-  alone?: Array<{ exit: number; seconds: number }>;
-  loadSensitive?: true;
-}
-
-const skipReason = (name: string) =>
-  SKIP[name] ?? (flags.noWebkit && WEBKIT[name] === 'all' ? WEBKIT_ELSEWHERE : undefined);
-
-/** Runs one check to its end; `port` is the slot's WEB_CHECK_PORT (none in a serial run: the default port). */
-function run(name: string, log: string, port?: number) {
-  const started = Date.now();
-  return new Promise<{ exit: number; seconds: number }>((done) => {
-    const stream = createWriteStream(log);
-    const child = spawn(process.execPath, [join(scripts, fileOf(name))], {
-      cwd: root,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: {
-        ...process.env,
-        ...(port === undefined ? {} : { WEB_CHECK_PORT: String(port) }),
-        ...(flags.noTimingBudget ? { CHECK_TIMING_BUDGET: 'off' } : {}),
-      },
-    });
-    child.stdout.pipe(stream, { end: false });
-    child.stderr.pipe(stream, { end: false });
-    let settled = false;
-    const finish = (exit: number) => {
-      if (settled) return;
-      settled = true;
-      stream.end(() => done({ exit, seconds: Math.round((Date.now() - started) / 100) / 10 }));
-    };
-    child.on('error', () => finish(127));
-    child.on('close', (code) => finish(code ?? 1));
-  });
-}
-const tail = (log: string) => readFileSync(log, 'utf8').split('\n').slice(-15).join('\n');
-
-/** Longest first: by the seconds in the last results.json, else SERIAL_SECONDS, else 0; equal ones in name order. */
-function longestFirst(names: string[]) {
-  let last = new Map<string, number>();
-  try {
-    const previous = JSON.parse(readFileSync(join(out, 'results.json'), 'utf8')) as { rows?: Row[] };
-    last = new Map(
-      (previous.rows ?? []).flatMap((row) => (typeof row.exit === 'number' ? [[row.name, row.seconds] as const] : [])),
-    );
-  } catch {
-    // no results.json yet, or an unreadable one: SERIAL_SECONDS alone
   }
-  const seconds = (name: string) => last.get(name) ?? SERIAL_SECONDS[name] ?? 0;
-  return [...names].sort((a, b) => seconds(b) - seconds(a) || a.localeCompare(b));
-}
+  const scoped = flags.webkitOnly ? all.filter((name) => WEBKIT[name] === 'all' || WEBKIT[name] === 'part') : all;
+  const chosen = words.length ? scoped.filter((name) => words.some((word) => name.includes(word))) : scoped;
+  if (!chosen.length) {
+    console.error(`no browser check matches ${words.join(' ')}; known: ${all.join(', ')}`);
+    process.exit(2);
+  }
+  mkdirSync(out, { recursive: true });
 
-const rows = new Map<string, Row>();
-const queue: string[] = [];
-for (const name of chosen) {
-  const reason = skipReason(name);
-  if (reason) {
-    rows.set(name, { name, exit: 'skipped', seconds: 0, note: reason });
-    console.log(`- ${name}: skipped (${reason})`);
-  } else queue.push(name);
-}
-const parallel = flags.jobs > 1;
-const order = parallel ? longestFirst(queue) : queue;
-const noteOf = (name: string) =>
-  [
-    flags.noWebkit && WEBKIT[name] === 'part' ? `ran without WebKit; its WebKit part: ${WEBKIT_ELSEWHERE}` : undefined,
-    flags.noTimingBudget ? TIMING_BUDGET[name] : undefined,
-  ]
-    .filter(Boolean)
-    .join('; ') || undefined;
+  interface Row {
+    name: string;
+    exit: number | 'skipped';
+    seconds: number;
+    note?: string;
+    /** The lone runs of --rerun-alone, in order. */
+    alone?: Array<{ exit: number; seconds: number }>;
+    loadSensitive?: true;
+  }
 
-/** One check of the run, from its `> name` line to its row. */
-async function inRun(name: string, port: number | undefined, ...notes: string[]) {
-  const log = join(out, `${name}.log`);
-  console.log(`> ${name} ...`);
-  const { exit, seconds } = await run(name, log, port);
-  const note = [...notes, noteOf(name)].filter(Boolean).join('; ');
-  rows.set(name, { name, exit, seconds, ...(note ? { note } : {}) });
-  if (parallel) console.log(`${exit === 0 ? 'ok' : `FAILED (exit ${exit})`} ${name} ${seconds.toFixed(1)} s`);
-  if (exit !== 0) console.log(tail(log));
-}
+  const skipReason = (name: string) =>
+    SKIP[name] ?? (flags.noWebkit && WEBKIT[name] === 'all' ? WEBKIT_ELSEWHERE : undefined);
 
-/** With several jobs, the checks whose timing budget is on: one at a time, before the pool starts. */
-const exclusive = parallel && !flags.noTimingBudget ? order.filter((name) => name in TIMING_BUDGET) : [];
-for (const name of exclusive) await inRun(name, WEB_CHECK_PORTS[0], 'ran alone: it asserts a timing budget');
-
-const pool = order.filter((name) => !exclusive.includes(name));
-const free = Array.from({ length: flags.jobs }, (_, slot) => slot);
-const runningAll = new Promise<void>((finished) => {
-  const start = () => {
-    while (free.length && pool.length) {
-      const name = pool.shift()!;
-      const slot = free.shift()!;
-      void inRun(name, parallel ? WEB_CHECK_PORTS[slot] : undefined).then(() => {
-        free.push(slot);
-        free.sort((a, b) => a - b);
-        start();
+  /** Runs one check to its end; `port` is the slot's WEB_CHECK_PORT (none in a serial run: the default port). */
+  function run(name: string, log: string, port?: number) {
+    const started = Date.now();
+    return new Promise<{ exit: number; seconds: number }>((done) => {
+      const stream = createWriteStream(log);
+      const child = spawn(process.execPath, [join(scripts, fileOf(name))], {
+        cwd: root,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: {
+          ...process.env,
+          ...(port === undefined ? {} : { WEB_CHECK_PORT: String(port) }),
+          ...(flags.noTimingBudget ? { CHECK_TIMING_BUDGET: 'off' } : {}),
+        },
       });
-    }
-    if (!pool.length && free.length === flags.jobs) finished();
-  };
-  start();
-});
-await runningAll;
-
-if (flags.rerunAlone) {
-  for (const name of chosen) {
-    const row = rows.get(name)!;
-    if (row.exit === 0 || row.exit === 'skipped') continue;
-    row.alone = [];
-    for (const attempt of [1, 2]) {
-      console.log(`> ${name}: exit ${row.exit} in the run; alone, run ${attempt} of 2 ...`);
-      const log = join(out, `${name}.alone-${attempt}.log`);
-      const lone = await run(name, log);
-      row.alone.push(lone);
-      if (lone.exit !== 0) {
-        console.log(tail(log));
-        break;
-      }
-    }
-    const exits = row.alone.map((lone) => `exit ${lone.exit}`).join(', ');
-    if (row.alone.length === 2 && row.alone.every((lone) => lone.exit === 0)) row.loadSensitive = true;
-    const why = row.loadSensitive ? 'load-sensitive: failed in the run, passed alone twice' : 'red: failed alone';
-    row.note = [why, `(alone: ${exits})`, row.note].filter(Boolean).join(' ');
-    console.log(`${row.loadSensitive ? 'load-sensitive' : 'FAILED'} ${name}: alone ${exits}`);
+      child.stdout.pipe(stream, { end: false });
+      child.stderr.pipe(stream, { end: false });
+      let settled = false;
+      const finish = (code: number) => {
+        if (settled) return;
+        settled = true;
+        stream.end(() => {
+          const logText = flags.webkitOnly ? readFileSync(log, 'utf8') : '';
+          const exit = effectiveWebkitExit(code, logText, flags.webkitOnly);
+          done({ exit, seconds: Math.round((Date.now() - started) / 100) / 10 });
+        });
+      };
+      child.on('error', () => finish(127));
+      child.on('close', (code) => finish(code ?? 1));
+    });
   }
+  const tail = (log: string) => readFileSync(log, 'utf8').split('\n').slice(-15).join('\n');
+
+  /** Longest first: by the seconds in the last results.json, else SERIAL_SECONDS, else 0; equal ones in name order. */
+  function longestFirst(names: string[]) {
+    let last = new Map<string, number>();
+    try {
+      const previous = JSON.parse(readFileSync(join(out, 'results.json'), 'utf8')) as { rows?: Row[] };
+      last = new Map(
+        (previous.rows ?? []).flatMap((row) =>
+          typeof row.exit === 'number' ? [[row.name, row.seconds] as const] : [],
+        ),
+      );
+    } catch {
+      // no results.json yet, or an unreadable one: SERIAL_SECONDS alone
+    }
+    const seconds = (name: string) => last.get(name) ?? SERIAL_SECONDS[name] ?? 0;
+    return [...names].sort((a, b) => seconds(b) - seconds(a) || a.localeCompare(b));
+  }
+
+  const rows = new Map<string, Row>();
+  const queue: string[] = [];
+  for (const name of chosen) {
+    const reason = skipReason(name);
+    if (reason) {
+      rows.set(name, { name, exit: 'skipped', seconds: 0, note: reason });
+      console.log(`- ${name}: skipped (${reason})`);
+    } else queue.push(name);
+  }
+  const parallel = flags.jobs > 1;
+  const order = parallel ? longestFirst(queue) : queue;
+  const noteOf = (name: string) =>
+    [
+      flags.noWebkit && WEBKIT[name] === 'part'
+        ? `ran without WebKit; its WebKit part: ${WEBKIT_ELSEWHERE}`
+        : undefined,
+      flags.noTimingBudget ? TIMING_BUDGET[name] : undefined,
+    ]
+      .filter(Boolean)
+      .join('; ') || undefined;
+
+  /** One check of the run, from its `> name` line to its row. */
+  async function inRun(name: string, port: number | undefined, ...notes: string[]) {
+    const log = join(out, `${name}.log`);
+    console.log(`> ${name} ...`);
+    const { exit, seconds } = await run(name, log, port);
+    const webkitUnavailable =
+      flags.webkitOnly && exit !== 0 && readFileSync(log, 'utf8').toLowerCase().includes(WEBKIT_UNAVAILABLE)
+        ? 'webkit unavailable in log (--webkit-only requires WebKit)'
+        : undefined;
+    const note = [...notes, webkitUnavailable, noteOf(name)].filter(Boolean).join('; ');
+    rows.set(name, { name, exit, seconds, ...(note ? { note } : {}) });
+    if (parallel) console.log(`${exit === 0 ? 'ok' : `FAILED (exit ${exit})`} ${name} ${seconds.toFixed(1)} s`);
+    if (exit !== 0) console.log(tail(log));
+  }
+
+  /** With several jobs, the checks whose timing budget is on: one at a time, before the pool starts. */
+  const exclusive = parallel && !flags.noTimingBudget ? order.filter((name) => name in TIMING_BUDGET) : [];
+  for (const name of exclusive) await inRun(name, WEB_CHECK_PORTS[0], 'ran alone: it asserts a timing budget');
+
+  const pool = order.filter((name) => !exclusive.includes(name));
+  const free = Array.from({ length: flags.jobs }, (_, slot) => slot);
+  const runningAll = new Promise<void>((finished) => {
+    const start = () => {
+      while (free.length && pool.length) {
+        const name = pool.shift()!;
+        const slot = free.shift()!;
+        void inRun(name, parallel ? WEB_CHECK_PORTS[slot] : undefined).then(() => {
+          free.push(slot);
+          free.sort((a, b) => a - b);
+          start();
+        });
+      }
+      if (!pool.length && free.length === flags.jobs) finished();
+    };
+    start();
+  });
+  await runningAll;
+
+  if (flags.rerunAlone) {
+    for (const name of chosen) {
+      const row = rows.get(name)!;
+      if (row.exit === 0 || row.exit === 'skipped') continue;
+      row.alone = [];
+      for (const attempt of [1, 2]) {
+        console.log(`> ${name}: exit ${row.exit} in the run; alone, run ${attempt} of 2 ...`);
+        const log = join(out, `${name}.alone-${attempt}.log`);
+        const lone = await run(name, log);
+        row.alone.push(lone);
+        if (lone.exit !== 0) {
+          console.log(tail(log));
+          break;
+        }
+      }
+      const exits = row.alone.map((lone) => `exit ${lone.exit}`).join(', ');
+      if (row.alone.length === 2 && row.alone.every((lone) => lone.exit === 0)) row.loadSensitive = true;
+      const why = row.loadSensitive ? 'load-sensitive: failed in the run, passed alone twice' : 'red: failed alone';
+      row.note = [why, `(alone: ${exits})`, row.note].filter(Boolean).join(' ');
+      console.log(`${row.loadSensitive ? 'load-sensitive' : 'FAILED'} ${name}: alone ${exits}`);
+    }
+  }
+
+  const table = chosen.map((name) => rows.get(name)!);
+  const width = Math.max(...table.map((row) => row.name.length), 4);
+  const notes = table.some((row) => row.note);
+  const line = (a: string, b: string, c: string, d?: string) =>
+    `${a.padEnd(width)}  ${b.padStart(7)}  ${c.padStart(8)}${d ? `  ${d}` : ''}`;
+  console.log(`\n${line('name', 'exit', 'seconds', notes ? 'note' : undefined)}`);
+  for (const row of table)
+    console.log(line(row.name, String(row.exit), row.exit === 'skipped' ? '-' : row.seconds.toFixed(1), row.note));
+  writeFileSync(
+    join(out, 'results.json'),
+    `${JSON.stringify({ at: new Date().toISOString(), rows: table }, null, 2)}\n`,
+  );
+  const skipped = table.filter((row) => row.exit === 'skipped').length;
+  const loadSensitive = table.filter((row) => row.loadSensitive).length;
+  const failed = table.filter((row) => row.exit !== 0 && row.exit !== 'skipped' && !row.loadSensitive).length;
+  const extra = `${skipped ? `, ${skipped} skipped` : ''}${loadSensitive ? `, ${loadSensitive} load-sensitive` : ''}`;
+  console.log(
+    `\n${table.length - failed - skipped}/${table.length} ok (${failed} failed${extra}); table: work/check-web-all/results.json`,
+  );
+  process.exit(failed ? 1 : 0);
 }
 
-const table = chosen.map((name) => rows.get(name)!);
-const width = Math.max(...table.map((row) => row.name.length), 4);
-const notes = table.some((row) => row.note);
-const line = (a: string, b: string, c: string, d?: string) =>
-  `${a.padEnd(width)}  ${b.padStart(7)}  ${c.padStart(8)}${d ? `  ${d}` : ''}`;
-console.log(`\n${line('name', 'exit', 'seconds', notes ? 'note' : undefined)}`);
-for (const row of table)
-  console.log(line(row.name, String(row.exit), row.exit === 'skipped' ? '-' : row.seconds.toFixed(1), row.note));
-writeFileSync(join(out, 'results.json'), `${JSON.stringify({ at: new Date().toISOString(), rows: table }, null, 2)}\n`);
-const skipped = table.filter((row) => row.exit === 'skipped').length;
-const loadSensitive = table.filter((row) => row.loadSensitive).length;
-const failed = table.filter((row) => row.exit !== 0 && row.exit !== 'skipped' && !row.loadSensitive).length;
-const extra = `${skipped ? `, ${skipped} skipped` : ''}${loadSensitive ? `, ${loadSensitive} load-sensitive` : ''}`;
-console.log(
-  `\n${table.length - failed - skipped}/${table.length} ok (${failed} failed${extra}); table: work/check-web-all/results.json`,
-);
-process.exit(failed ? 1 : 0);
+if (import.meta.main) await main();
