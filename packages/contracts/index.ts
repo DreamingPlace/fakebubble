@@ -150,6 +150,8 @@ export interface DialogueCandidate extends ReplyCandidate {
   bubbleMarkup?: (string | null)[];
   // (v8): the guard's reasons for each bubble it replaced (codes only, no content). Absent on v7; [] when it changed nothing.
   guardReasons?: string[];
+  // (v8, group chat): the guard found the player in real distress. Absent on private replies and when it did not say.
+  distress?: boolean;
   // (v8): the writer's hidden plan, kept for the owner only (the preview run, its export, the rehearsal lines). `read` is what
   // she read behind the player's words, `aim` her purpose with a few words of how, `aims` the closed-list purposes it names. Never
   // published, spoken or shown to a player. Absent on v7 and when the writer wrote no usable plan.

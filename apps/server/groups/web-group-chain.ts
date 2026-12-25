@@ -20,7 +20,7 @@ import type { GroupOwner, WebGroups } from './web-groups.ts';
  * bubble, so it reads the player's bubbles and every earlier reply of the turn. Only the first reply is charged; each one reserves
  * and settles the shared budget like any reply. The turn ends early when
  *   - a reply is not published (failed, cancelled or unknown), whichever speaker it was,
- *   - the guard rewrote the first reply for a safety reason,
+ *   - the guard found the player in distress when it checked the first reply, or rewrote that reply for a safety reason,
  *   - the player spoke again: a reply whose call has been sent still arrives, without autoplay; one that was not sent is skipped,
  *   - the group can no longer take a turn, or the next speaker is refused.
  * `advance` is all there is to run after a restart: everything it needs is in the tables.
@@ -272,7 +272,7 @@ export class WebGroupChain {
     if (!current) return stop('removed');
     if (current.status !== 'published')
       return stop(turn.superseded && current.status === 'cancelled' ? 'superseded' : 'failed');
-    if (current.position === 0 && this.safetyRewrite(current.operation_id)) return stop('safety');
+    if (current.position === 0 && this.safetyStop(current.operation_id)) return stop('safety');
     if (turn.superseded) return stop('superseded');
     const owner = { principalId: turn.principal_id, world_id: turn.world_id };
     let availableIds: string[];
@@ -317,12 +317,13 @@ export class WebGroupChain {
     return true;
   }
 
-  /** Whether the guard rewrote this reply for one of the safety reasons (the reasons it applied are stored with the candidate). */
-  private safetyRewrite(operationId: string) {
+  /** Whether the candidate stored with this reply ends the turn: the guard's distress record, or a reason it applied. */
+  private safetyStop(operationId: string) {
     const schema = this.store.get<{ user_version: number }>('PRAGMA user_version')!.user_version;
     return !!this.store.get(
-      `SELECT 1 FROM ${schema >= 113 ? 'web_provider_candidates' : 'web_v7_candidates'} c,
-      json_each(c.candidate_json,'$.guardReasons') r WHERE c.operation_id=? AND r.value IN (SELECT value FROM json_each(?))`,
+      `SELECT 1 FROM ${schema >= 113 ? 'web_provider_candidates' : 'web_v7_candidates'} c WHERE c.operation_id=?
+      AND (json_extract(c.candidate_json,'$.distress')=1 OR EXISTS(
+        SELECT 1 FROM json_each(c.candidate_json,'$.guardReasons') r WHERE r.value IN (SELECT value FROM json_each(?))))`,
       operationId,
       JSON.stringify(GROUP_SAFETY_REASONS),
     );
