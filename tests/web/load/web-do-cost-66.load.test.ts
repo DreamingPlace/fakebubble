@@ -274,3 +274,58 @@ test('LOAD: 8 concurrent voice + v8 replies with a 100k-row ledger: no hangs, ce
     'every reply reaches a final state',
   );
 });
+
+test('MEASURE: one 系统状态 reload, with 技术指标 off screen and on screen', async (t) => {
+  const { f } = await harness(t);
+  for (let n = 0; n < 4; n++) assert.equal(await reply(f, await f.newPlayer(n), 'voice'), 'published');
+  // Some 3,000 replies over 31 days, one in twenty failed: rows cloned from the real replies, with the days spread by hand.
+  const sql = async (statement: string) =>
+    ((await f.business('/__test/66-sql', { sql: statement })) as { rows: Record<string, number>[] }).rows;
+  for (const query of [
+    'table=web_principals&also=world_id',
+    'table=web_operations&also=principal_id,world_id,input_message_id,conversation_id&set=status=published',
+    'table=web_operation_metrics&also=operation_id',
+    'table=web_provider_attempts&also=operation_id&keep=phase,ordinal',
+    'table=web_external_attempts&also=operation_id&keep=phase,ordinal',
+  ])
+    assert.ok((await f.business(`/__test/66-grow?${query}&copies=750&nofk=1`)).added >= 3_000, query);
+  await sql('PRAGMA foreign_keys=ON');
+  await sql('UPDATE web_operations SET created_at=created_at-(rowid%31)*86400000');
+  await sql("UPDATE web_operation_metrics SET day=date('now','-'||(rowid%31)||' days')");
+  await sql("UPDATE web_operations SET status='failed',stage_version=stage_version+1 WHERE rowid%20=7");
+  const replies = (await sql('SELECT count(*) n FROM web_operations'))[0]!.n!;
+
+  const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+    f.call({
+      action: 'edge',
+      path: `/api/web/provider/admin/${path}`,
+      method: 'POST',
+      headers: { origin: 'https://fixture.invalid', 'content-type': 'application/json', ...headers },
+      body,
+    });
+  const { token } = (await (await f.call({ action: 'grant' })).json()) as { token: string };
+  const login = await post('login', { token });
+  const session = {
+    cookie: login.headers.get('set-cookie')!.split(';')[0]!,
+    'x-csrf-token': ((await login.json()) as { csrf: string }).csrf,
+  };
+  const rowsOf = async (path: string, body: unknown = {}) => {
+    await f.business('/__test/66-reset');
+    await (await post(path, body, session)).text();
+    return ((await f.business('/__test/66-counts')) as BusinessCounts).rowsRead;
+  };
+  const rows = {
+    status: await rowsOf('system/status'),
+    unknownCalls: await rowsOf('system/unknown-calls'),
+    failedReplies: await rowsOf('system/failed-replies'),
+    metrics14: await rowsOf('system/stage-latency', { days: 14 }),
+    metrics31: await rowsOf('system/stage-latency', { days: 31 }),
+  };
+  const offScreen = rows.status + rows.unknownCalls + rows.failedReplies;
+  Object.assign(report, { systemReload: { replies, ...rows, offScreen, onScreen: offScreen + rows.metrics14 } });
+  save();
+  console.log('系统状态 reload', JSON.stringify(report.systemReload));
+  // The status itself costs what its fixed parts cost, never a read of every reply of the month.
+  assert.ok(rows.status < 1_000, `the status read ${rows.status} rows`);
+  assert.ok(rows.metrics31 > replies, 'the seeded month is what 技术指标 reads');
+});

@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { importLongContent } from './console-long-content-24b7b.ts';
 import { COPY_AUDIT_SOURCE } from './admin-copy-audit-24b7d.ts';
+import { showSystemMetrics } from './console-system-mock-24b7g.ts';
 
 /**
  * Offline provider only; nothing reaches a provider. At 1280×800 and 1440×900 on the long-content fixture:
@@ -97,6 +98,7 @@ try {
       await page.reload();
       await page.locator(ready).first().waitFor({ timeout: 20_000 });
       await page.waitForTimeout(1900);
+      if (hash === 'system') await showSystemMetrics(page);
     };
     const openRows = async (name: string) => {
       const rows = page.locator(

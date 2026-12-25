@@ -3,6 +3,7 @@ import { join, relative, resolve } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { importLongContent } from './console-long-content-24b7b.ts';
 import { ADMIN_AUDIT_RULES, type AuditOut } from './admin-audit-rules.ts';
+import { showSystemMetrics } from './console-system-mock-24b7g.ts';
 
 /**
  * The admin console's layout and copy rules (offline provider only; nothing reaches a provider), from
@@ -56,6 +57,7 @@ try {
     await page.reload();
     await page.locator(ready).first().waitFor({ timeout: 20_000 });
     await page.waitForTimeout(1600);
+    if (hash === 'system') await showSystemMetrics(page);
   };
   const openFolds = async () => {
     await page.evaluate(() => {

@@ -11,7 +11,7 @@ import {
   visibleNav,
   type NavAccess,
 } from '../../../src/features/admin/shell/admin-nav.ts';
-import type { SystemStatusView } from '../../../src/services/account-admin-api.ts';
+import type { StageLatencyDay, SystemStatusView } from '../../../src/services/account-admin-api.ts';
 import type {
   FailedRepliesView,
   PointsPreview,
@@ -24,6 +24,22 @@ const NOW = Date.UTC(2026, 9, 22, 12);
 const DAY = 86_400_000;
 const none = { samples: 0, p50Ms: null, p95Ms: null };
 const cache = { calls: 0, hitTokens: 0, missTokens: 0, hitRatio: null };
+const metricsDays: StageLatencyDay[] = [
+  {
+    day: '2026-10-21',
+    operations: 4,
+    textQueueWait: none,
+    audioQueueWait: none,
+    textStage: none,
+    audioStage: none,
+    rateLimitRetries: 0,
+    fallbacks: 0,
+    review: { samples: 0, changed: 0, rate: null },
+    memoryDropped: { topics: 0, facts: 0 },
+    cache: { draft: cache, review: cache },
+    embedding: { calls: 0, texts: 0, failures: 0, unknowns: 0, queryFallbacks: 0, queryTimeouts: 0 },
+  },
+];
 const status = (over: Partial<SystemStatusView> = {}): SystemStatusView => ({
   now: NOW,
   version: { commit: 'abc1234', migrationSteps: 51, schemaVersion: 126, matches: true },
@@ -117,22 +133,6 @@ const status = (over: Partial<SystemStatusView> = {}): SystemStatusView => ({
       },
     ],
   },
-  metrics: [
-    {
-      day: '2026-10-21',
-      operations: 4,
-      textQueueWait: none,
-      audioQueueWait: none,
-      textStage: none,
-      audioStage: none,
-      rateLimitRetries: 0,
-      fallbacks: 0,
-      review: { samples: 0, changed: 0, rate: null },
-      memoryDropped: { topics: 0, facts: 0 },
-      cache: { draft: cache, review: cache },
-      embedding: { calls: 0, texts: 0, failures: 0, unknowns: 0, queryFallbacks: 0, queryTimeouts: 0 },
-    },
-  ],
   security: {
     turnstile: true,
     failuresToday: 3,
@@ -165,6 +165,7 @@ function mountSystem(
       loads++;
       return shown;
     },
+    loadMetrics: async () => metricsDays,
     renewPrices: async (requestId) => {
       calls.push(['renew', requestId]);
       return {
@@ -217,10 +218,10 @@ function mountSystem(
   return { api, node, calls, confirms, loads: () => loads };
 }
 
-test('系统状态 shows version, switches, prices, budget, UNKNOWN, 清理, 安全 and 技术指标 from one call, and no identity', async (t) => {
+test('系统状态 shows version, switches, prices, budget, UNKNOWN, 清理, 安全 and 技术指标, and no identity', async (t) => {
   const f = mountSystem(t, status());
   await f.api.load();
-  assert.equal(f.loads(), 1, 'one server call');
+  assert.equal(f.loads(), 1, 'one status call');
   const text = f.node.textContent;
   for (const wanted of [
     'abc1234',
@@ -828,4 +829,96 @@ test('系统状态: the last 7 days of reply ends and the 失败回复诊断 sho
     text.includes('具体原因的代码在悬停里，可复制。代码：WEB_V7_MEMORY_SOURCE_UNTRUSTED 复制代码'),
     'the refusal that kept a reply from starting is on its row, as hover and 复制代码',
   );
+});
+
+/** An IntersectionObserver a test drives: `show(true)` is the observed section coming on screen. */
+function fakeObserver(t: test.TestContext) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'IntersectionObserver');
+  let report: (entries: { isIntersecting: boolean }[]) => void = () => {};
+  class Observer {
+    constructor(callback: typeof report) {
+      report = callback;
+    }
+    observe() {}
+  }
+  Object.defineProperty(globalThis, 'IntersectionObserver', { configurable: true, value: Observer });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'IntersectionObserver', original);
+    else Reflect.deleteProperty(globalThis, 'IntersectionObserver');
+  });
+  return async (isIntersecting: boolean) => {
+    report([{ isIntersecting }]);
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+}
+
+test('系统状态 技术指标: asked for when it comes on screen, and by a reload only while it stays there', async (t) => {
+  const show = fakeObserver(t);
+  const asked: number[] = [];
+  const f = mountSystem(
+    t,
+    status(),
+    {},
+    {
+      loadMetrics: async (days) => {
+        asked.push(days);
+        return metricsDays;
+      },
+    },
+  );
+  const table = () => f.node.querySelector('.ops-grid') as FakeElement;
+  await show(false);
+  await f.api.load();
+  await f.api.load();
+  assert.deepEqual(asked, [], 'off screen: neither the page nor its reload asks');
+  assert.equal(table().hidden, true, 'and the page does not say there is no data');
+  await show(true);
+  assert.deepEqual(asked, [14]);
+  assert.equal(table().hidden, false);
+  assert.ok(f.node.textContent.includes('2026-10-21'));
+  await f.api.load();
+  assert.deepEqual(asked, [14, 14], 'on screen: a reload asks again');
+  await show(false);
+  await show(true);
+  assert.deepEqual(asked, [14, 14], 'back between two reloads: the rows it has are enough');
+  await show(false);
+  await f.api.load();
+  assert.deepEqual(asked, [14, 14], 'off screen again: the reload leaves it out');
+  await show(true);
+  assert.deepEqual(asked, [14, 14, 14], 'and coming back brings it up to date');
+});
+
+test('系统状态 技术指标: a range asks for its own days without reloading the page, a reload keeps it, and a failed read is tried again', async (t) => {
+  const show = fakeObserver(t);
+  const asked: number[] = [];
+  let fail = true;
+  const f = mountSystem(
+    t,
+    status(),
+    {},
+    {
+      loadMetrics: async (days) => {
+        asked.push(days);
+        if (fail) throw new Error('offline');
+        return metricsDays;
+      },
+    },
+  );
+  await f.api.load();
+  await show(true);
+  assert.deepEqual(asked, [14]);
+  assert.equal((f.node.querySelector('.ops-grid') as FakeElement).hidden, true, 'a failed read shows no empty table');
+  fail = false;
+  await f.api.load();
+  assert.deepEqual(asked, [14, 14]);
+  const loads = f.loads();
+  f.node
+    .querySelectorAll('.system-metrics [aria-label="范围"] button')
+    .find((b) => b.textContent === '31天')!
+    .click();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(asked, [14, 14, 31]);
+  assert.equal(f.loads(), loads, 'the status is not read again');
+  await f.api.load();
+  assert.deepEqual(asked, [14, 14, 31, 31]);
 });

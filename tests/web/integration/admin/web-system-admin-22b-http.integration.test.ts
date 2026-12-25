@@ -258,7 +258,8 @@ for (const combo of COMBOS) {
       ],
     );
     assert.doesNotMatch(status.__text, /@example\.com|principal-|"ip_?hash"/, 'no identity on the status page');
-    assert.ok(Array.isArray(status.metrics));
+    assert.equal('metrics' in status, false, '技术指标 is its own call');
+    assert.ok(Array.isArray((await f.call(`${ADMIN}/system/stage-latency`, owner, { days: 14 })).days));
 
     const grant = (target: unknown, amount: number, requestId = randomUUID(), note = '') =>
       f.call(`${ADMIN}/points/grant`, owner, { requestId, target, amount, note });
@@ -562,6 +563,7 @@ test('22b every new route: no permission → 403, owner-only routes refuse every
     overview: ['overview/read', {}],
     status: ['system/status', {}],
     failedReplies: ['system/failed-replies', {}],
+    metrics: ['system/stage-latency', { days: 14 }],
     renew: ['system/renew-prices', { requestId: id() }],
     topup: ['system/budget-topup', { requestId: id(), provider: 'deepseek', dollars: 1 }],
     preview: ['points/preview', { target, amount: 1 }],
@@ -601,6 +603,12 @@ test('22b every new route: no permission → 403, owner-only routes refuse every
     assert.doesNotMatch(view.__text, /@example\.com|principal-|"ip_?hash"/, 'no identity in the diagnostic');
   }
   await f.refuse(`${ADMIN}/system/failed-replies`, pointsOnly, {}, 403, 'ADMIN_PERMISSION_REQUIRED');
+  // 技术指标 too: per-day numbers, 1 to 31 days, nothing else in the body.
+  for (const actor of [systemOnly, everything, owner])
+    assert.ok(Array.isArray((await f.call(`${ADMIN}/system/stage-latency`, actor, { days: 31 })).days));
+  await f.refuse(`${ADMIN}/system/stage-latency`, pointsOnly, { days: 14 }, 403, 'ADMIN_PERMISSION_REQUIRED');
+  for (const body of [{}, { days: 0 }, { days: 32 }, { days: 14, extra: 1 }])
+    await f.refuse(`${ADMIN}/system/stage-latency`, systemOnly, body, 400, 'INVALID_REQUEST');
   for (const name of ['preview', 'grant'] as const) {
     await f.refuse(`${ADMIN}/${routes[name][0]}`, systemOnly, routes[name][1], 403, 'ADMIN_PERMISSION_REQUIRED');
     assert.equal(needsPermission[name], 'points.grant');
@@ -686,6 +694,7 @@ test('22b nothing in the client calls a removed route, and the console no longer
   for (const path of [
     '/overview/read',
     '/system/status',
+    '/system/stage-latency',
     '/system/renew-prices',
     '/system/budget-topup',
     '/points/preview',
@@ -694,7 +703,7 @@ test('22b nothing in the client calls a removed route, and the console no longer
     '/points/reset',
   ])
     assert.ok(paths.includes(path), `${path} is called by the client`);
-  // The page itself never asks for the old stage-latency numbers: they arrive inside the one 系统状态 call.
+  // The page never asks the old owner-only route: 技术指标 has its own call under 系统状态's permission.
   const files = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
       entry.isDirectory() ? files(`${dir}/${entry.name}`) : [`${dir}/${entry.name}`],

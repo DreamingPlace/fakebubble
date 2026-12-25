@@ -40,14 +40,16 @@ const topUpMessage = (row: SystemBudgetRow, amount: number) =>
   `向 ${PROVIDER_LABELS[row.provider]} 的预算增加 $${amount}。充值后剩余 ${dollars((row.remainingMicros ?? 0) + amount * 1_000_000)}。`;
 
 /**
- * 系统 → 系统状态. One server call (`load`); read-only for the owner and for administrators holding system.read. The two buttons
- * (续期价格, 预算充值) exist for the owner only, and the server refuses everyone else whatever this page shows. Counts, times and
- * prices only: no id, email, nickname or content is ever on this page.
+ * 系统 → 系统状态. One server call (`load`), and one for 技术指标 while that section is on screen; read-only for the owner and for
+ * administrators holding system.read. The two buttons (续期价格, 预算充值) exist for the owner only, and the server refuses
+ * everyone else whatever this page shows. Counts, times and prices only: no id, email, nickname or content is ever on this page.
  */
 export function systemView(
   root: HTMLElement,
   deps: {
     load: () => Promise<SystemStatusView>;
+    /** 技术指标, the newest `days` days. */
+    loadMetrics: (days: number) => Promise<StageLatencyDay[]>;
     renewPrices: (requestId: string) => Promise<RenewPricesResult>;
     topUp: (input: { requestId: string; provider: 'deepseek' | 'fish'; dollars: number }) => Promise<BudgetTopUpResult>;
     /** Owner only: the full foreign-key check now, and 重试清除 of the guests held as 无法清除. */
@@ -101,14 +103,29 @@ export function systemView(
   const metricsHost = h('div', { class: 'system-metrics' });
   const metrics = opsView(metricsHost, {
     title: '技术指标',
-    // The numbers come with the one status call; changing the range or pressing 刷新 asks for that call again.
-    load: async (days) => {
-      await refresh();
-      return (view?.metrics ?? []).slice(0, days);
-    },
+    load: deps.loadMetrics,
     run: (work) => deps.run(work),
     disposed: deps.disposed,
   });
+  // 技术指标 reads every reply of its days, so it is asked for only while the section is on screen: when it comes into view, then with
+  // each reload of the page. Scrolling back to it between two reloads shows the rows it has.
+  // (A browser without the observer counts it as always on screen.)
+  let metricsShown = typeof IntersectionObserver !== 'function';
+  let metricsStale = true;
+  const loadShownMetrics = async () => {
+    if (!metricsShown || !metricsStale) return;
+    metricsStale = false;
+    try {
+      await metrics.load();
+    } catch {
+      metricsStale = true; // asked again at the next reload, or the next time the section comes into view
+    }
+  };
+  if (!metricsShown)
+    new IntersectionObserver((entries) => {
+      metricsShown = entries[entries.length - 1]!.isIntersecting;
+      void loadShownMetrics();
+    }).observe(metricsHost);
   // The overall verdict sits in the header: green, or the same one-line summary 总览 shows.
   const overall = h('p', { class: 'ov-status sys-overall', attrs: { role: 'status' } });
   // 导出. The call records and the failed replies are the owner's; the share-link counts are the page's own.
@@ -635,7 +652,6 @@ export function systemView(
       row('wide', cleanupCard),
       row('wide', section('技术指标', metricsHost)),
     );
-    metrics.show(v.metrics.slice(0, 14) as StageLatencyDay[]);
   }
 
   async function refresh() {
@@ -643,8 +659,10 @@ export function systemView(
     if (deps.disposed()) return;
     view = next;
     paint(next);
+    metricsStale = true;
     if (unknownPanel) await unknownPanel.load().catch(() => {});
     if (failedPanel) await failedPanel.load().catch(() => {});
+    await loadShownMetrics();
   }
   return {
     load: refresh,
@@ -659,6 +677,7 @@ export function systemView(
       sections.replaceChildren();
       result.replaceChildren();
       metrics.clear();
+      metricsStale = true;
       unknownPanel?.clear();
       failedPanel?.clear();
     },

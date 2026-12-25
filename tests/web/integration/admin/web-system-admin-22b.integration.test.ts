@@ -457,7 +457,6 @@ test('status: prices (in force, covered until, within 60 days), budget policy, U
     'flags',
     // the last full foreign-key check (counts and table names only).
     'integrity',
-    'metrics',
     'now',
     'prices',
     // the last seven days of reply ends and Worker events (counts only), null before the step is installed

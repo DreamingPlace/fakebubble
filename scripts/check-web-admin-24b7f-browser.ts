@@ -4,7 +4,7 @@ import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { importLongContent } from './console-long-content-24b7b.ts';
 import { COPY_AUDIT_SOURCE } from './admin-copy-audit-24b7d.ts';
 import { BUTTON_TEXT_SOURCE } from './admin-button-audit-24b7g.ts';
-import { mockSystemRows } from './console-system-mock-24b7g.ts';
+import { mockSystemRows, showSystemMetrics } from './console-system-mock-24b7g.ts';
 
 /**
  * (offline provider only; nothing reaches a provider). Layout and wording of the admin console, measured in a real
@@ -71,6 +71,7 @@ try {
     await page.reload();
     await page.locator(ready).first().waitFor({ timeout: 20_000 });
     await page.waitForTimeout(1900);
+    if (hash === 'system') await showSystemMetrics(page);
   };
 
   for (const size of ['1440x900', '1280x800']) {

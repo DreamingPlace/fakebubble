@@ -107,6 +107,7 @@ type Port = Pick<
   /** 概览, 系统状态 and 积分发放. Optional: a page without `overview` has none of them in the nav. */
   overview?: AccountAdminApi['overview'];
   systemStatus?: AccountAdminApi['systemStatus'];
+  systemMetrics?: AccountAdminApi['systemMetrics'];
   renewPrices?: AccountAdminApi['renewPrices'];
   budgetTopUp?: AccountAdminApi['budgetTopUp'];
   /** 完整性检查 and 重试清除 on 系统状态 (owner only). */
@@ -1198,6 +1199,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
   });
   const system = systemView(q('#admin-system'), {
     load: () => (port.systemStatus ? port.systemStatus() : unavailable()),
+    loadMetrics: (days) => (port.systemMetrics ? port.systemMetrics(days) : unavailable()),
     renewPrices: (requestId) => (port.renewPrices ? port.renewPrices(requestId) : unavailable()),
     topUp: (input) => (port.budgetTopUp ? port.budgetTopUp(input) : unavailable()),
     ...(port.integrityCheck ? { integrityCheck: (requestId: string) => port.integrityCheck!(requestId) } : {}),

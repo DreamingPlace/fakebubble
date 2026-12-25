@@ -392,11 +392,19 @@ export class WebSystemAdmin {
     const now = this.clock.now();
     const byok = this.byokCounts?.() ?? null;
     return readSystemStatus(this.store, now, this.ops, {
-      metrics: this.admin.stageLatencyRows(31).days,
       security: this.security.read(now),
       ...(this.shareStats ? { shares: this.shareStats() } : {}),
       ...(byok ? { byok } : {}),
     });
+  }
+
+  /**
+   * 技术指标: the newest `days` UTC days (1–31), the owner or system.read. Its own call because it reads every reply and model call
+   * of those days, far more than the rest of 系统状态, which reloads every minute. Read-only.
+   */
+  stageLatency(auth: Auth, input: unknown) {
+    this.actor(auth, 'system');
+    return this.admin.stageLatencyRows(exactly(input, ['days']).days);
   }
 
   /**
