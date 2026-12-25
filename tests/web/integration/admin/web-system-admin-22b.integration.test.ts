@@ -459,8 +459,6 @@ test('status: prices (in force, covered until, within 60 days), budget policy, U
     'integrity',
     'now',
     'prices',
-    // the last seven days of reply ends and Worker events (counts only), null before the step is installed
-    'replyEnds',
     'retention',
     'security',
     'unknown',

@@ -96,9 +96,36 @@ const GROUP_ROWS: readonly (readonly [label: string, key: keyof SystemGroupTurns
   ['私聊扣点', 'privatePoints', CHARGED_TIP],
 ];
 
-/** The 7-day block of 系统状态: a count per day, and the most frequent endings with the stage they happened at. */
-export function replyEndsSection(ends: SystemReplyEnds | null | undefined): HTMLElement | null {
-  if (!ends) return null;
+/**
+ * The 7-day block of 系统状态: a count per day, and the most frequent endings with the stage they happened at. Only its heading is there
+ * until the first answer, so it never says there is no record before anyone has asked.
+ */
+export function replyEndsPanel(deps: { load: () => Promise<SystemReplyEnds | null>; disposed: () => boolean }) {
+  const heading = h('h3', {
+    text: '回复结束（最近 7 天）',
+    attrs: { title: '每条没有发布的回复是在哪个阶段、因为什么结束的。只含次数和时间，不含玩家信息和内容。' },
+  });
+  const root = h('section', { class: 'system-section sys-reply-ends' }, heading);
+  root.dataset.section = 'reply-ends';
+  let missing = false;
+  return {
+    element: root,
+    async load() {
+      const ends = await deps.load();
+      if (deps.disposed()) return;
+      missing = ends === null;
+      if (ends) root.replaceChildren(heading, ...replyEndsTables(ends));
+      else root.remove();
+    },
+    /** The server answered that it keeps no record of reply ends: the page then has no such section. */
+    missing: () => missing,
+    clear() {
+      missing = false;
+      root.replaceChildren(heading);
+    },
+  };
+}
+function replyEndsTables(ends: SystemReplyEnds): HTMLElement[] {
   const days = table(
     '最近 7 天每天的回复结束',
     ['日期（UTC）', '失败', '玩家取消', '连发被拒', '预算保护断开', '定时任务无进展'],
@@ -152,20 +179,7 @@ export function replyEndsSection(ends: SystemReplyEnds | null | undefined): HTML
         '',
       )
     : null;
-  const section = h(
-    'section',
-    { class: 'system-section sys-reply-ends' },
-    h('h3', {
-      text: '回复结束（最近 7 天）',
-      attrs: { title: '每条没有发布的回复是在哪个阶段、因为什么结束的。只含次数和时间，不含玩家信息和内容。' },
-    }),
-    days,
-    top,
-    ...(events ? [events] : []),
-    ...(group ? [group] : []),
-  );
-  section.dataset.section = 'reply-ends';
-  return section;
+  return [days, top, ...(events ? [events] : []), ...(group ? [group] : [])];
 }
 
 /** 系统状态 · 重新开始: how often players started a chat over, per UTC day and character; counts only. */
@@ -204,14 +218,21 @@ const conversationRow = (c: FailedConversation) => [
 /**
  * 失败回复诊断: past failed replies, newest first, and per conversation (C1, C2, …) how many failed, whether any reply was
  * published in between and what the ends were. Works on the rows already stored, so replies from before the end record are explained
- * by their calls, queue times and the player's other open replies. Nothing here writes.
+ * by their calls, queue times and the player's other open replies. Nothing here writes. Only the heading is there until the first answer.
  */
 export function failedRepliesPanel(deps: {
   load: () => Promise<FailedRepliesView>;
   run: (work: () => Promise<void>) => Promise<void>;
   disposed: () => boolean;
 }) {
-  const root = h('section', { class: 'system-section sys-failed-replies' });
+  const heading = h('h3', {
+    text: '失败回复诊断',
+    attrs: {
+      title:
+        '最近 30 天里失败和结果未知的回复，按对话（C1、C2…）归类。早于结束记录的回复由已存的调用、排队时间和同一玩家的其它回复推算。不含玩家信息和内容。',
+    },
+  });
+  const root = h('section', { class: 'system-section sys-failed-replies' }, heading);
   const rowsTable = dataTable<FailedReplyRow & { key: string }>({
     caption: '失败的回复',
     rowKey: (row) => row.key,
@@ -312,13 +333,7 @@ export function failedRepliesPanel(deps: {
   function paint(view: FailedRepliesView) {
     rowsTable.setRows(view.rows.map((row, index) => ({ ...row, key: String(index) })));
     root.replaceChildren(
-      h('h3', {
-        text: '失败回复诊断',
-        attrs: {
-          title:
-            '最近 30 天里失败和结果未知的回复，按对话（C1、C2…）归类。早于结束记录的回复由已存的调用、排队时间和同一玩家的其它回复推算。不含玩家信息和内容。',
-        },
-      }),
+      heading,
       table(
         '失败集中的对话',
         [
@@ -351,7 +366,7 @@ export function failedRepliesPanel(deps: {
     load,
     clear() {
       rowsTable.setRows([]);
-      root.replaceChildren();
+      root.replaceChildren(heading);
     },
   };
 }

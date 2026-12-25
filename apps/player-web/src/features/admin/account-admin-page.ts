@@ -115,6 +115,7 @@ type Port = Pick<
   retryHeldPurges?: AccountAdminApi['retryHeldPurges'];
   /** 未确认的调用 on 系统状态. */
   unknownCalls?: AccountAdminApi['unknownCalls'];
+  replyEnds?: AccountAdminApi['replyEnds'];
   failedReplies?: AccountAdminApi['failedReplies'];
   resolveUnknownCall?: AccountAdminApi['resolveUnknownCall'];
   pointsPreview?: AccountAdminApi['pointsPreview'];
@@ -1208,6 +1209,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       port.unknownCalls && port.resolveUnknownCall
         ? { load: () => port.unknownCalls!(), resolve: (input) => port.resolveUnknownCall!(input) }
         : undefined,
+    ...(port.replyEnds ? { replyEnds: () => port.replyEnds!() } : {}),
     ...(port.failedReplies ? { failedReplies: () => port.failedReplies!() } : {}),
     isOwner: () => session?.member.role === 'owner',
     makeExport,

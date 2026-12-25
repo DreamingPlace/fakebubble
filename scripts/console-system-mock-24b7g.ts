@@ -3,11 +3,19 @@
  * of 技术指标, a cleanup failure, three 未确认的调用 (one with a long error code), seven days of 回复结束 with its 群聊 table and
  * a 失败回复诊断 of two conversations. Applied by intercepting the reads; nothing is stored and nothing reaches a provider. `page` is a Playwright page.
  */
-/** 技术指标 asks for its rows when it comes on screen: brings it there, waits for its table, and goes back to the top of the page. */
+/** The sections of 系统状态 that ask for their rows when they come on screen, with what each shows once it has them. */
+const ON_SCREEN_SECTIONS = [
+  ['.sys-reply-ends', '.admin-table-region'],
+  ['.sys-failed-replies', '.admin-table-region'],
+  ['.system-metrics', '.ops-grid'],
+] as const;
+/** Brings each of those sections on screen, waits for its tables, and goes back to the top of the page. */
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
-export async function showSystemMetrics(page: any) {
-  await page.locator('.system-metrics').scrollIntoViewIfNeeded();
-  await page.locator('.system-metrics .ops-grid').waitFor({ timeout: 10_000 });
+export async function showSystemSections(page: any) {
+  for (const [section, table] of ON_SCREEN_SECTIONS) {
+    await page.locator(section).scrollIntoViewIfNeeded();
+    await page.locator(`${section} ${table}`).first().waitFor({ timeout: 10_000 });
+  }
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
@@ -73,30 +81,37 @@ export async function mockSystemRows(page: any) {
         },
       ],
     };
-    body.replyEnds = {
-      days: Array.from({ length: 7 }, (_, i) => ({
-        day: `2026-11-${String(14 + i).padStart(2, '0')}`,
-        failed: 3 + i * 4,
-        cancelled: i,
-        batchRefused: i % 3,
-        breakerOpen: i === 5 ? 2 : 0,
-        alarmNoProgress: i === 6 ? 1 : 0,
-      })),
-      top: [
-        { kind: 'failed', code: 'QUEUE_LANE_BUSY', stage: 'queue', n: 31, avgRunMs: 0 },
-        { kind: 'failed', code: 'DISPATCH_REFUSED', stage: 'dispatch', n: 12, avgRunMs: 61_000 },
-        { kind: 'failed', code: 'PROVIDER_UNCONFIRMED', stage: 'review', n: 4, avgRunMs: 18_400 },
-        { kind: 'cancelled', code: 'PLAYER_CANCELLED', stage: 'draft', n: 3, avgRunMs: 2_100 },
-        { kind: 'batch_refused', code: 'WEB_DAILY_LIMIT_REACHED', stage: 'batching', n: 2, avgRunMs: 0 },
-      ],
-      events: [
-        { kind: 'breaker_open', code: 'WEB_BUDGET_BREAKER_OPEN', n: 2, maxMs: 60_000 },
-        { kind: 'alarm_no_progress', code: 'turns,retention', n: 1, maxMs: 300_000 },
-      ],
-      groups: { today: groups(1), last24h: groups(3) },
-    };
     return route.fulfill({ response, json: body });
   });
+  // biome-ignore lint/suspicious/noExplicitAny: Playwright route
+  await page.route('**/admin/system/reply-ends', (route: any) =>
+    route.fulfill({
+      json: {
+        replyEnds: {
+          days: Array.from({ length: 7 }, (_, i) => ({
+            day: `2026-11-${String(14 + i).padStart(2, '0')}`,
+            failed: 3 + i * 4,
+            cancelled: i,
+            batchRefused: i % 3,
+            breakerOpen: i === 5 ? 2 : 0,
+            alarmNoProgress: i === 6 ? 1 : 0,
+          })),
+          top: [
+            { kind: 'failed', code: 'QUEUE_LANE_BUSY', stage: 'queue', n: 31, avgRunMs: 0 },
+            { kind: 'failed', code: 'DISPATCH_REFUSED', stage: 'dispatch', n: 12, avgRunMs: 61_000 },
+            { kind: 'failed', code: 'PROVIDER_UNCONFIRMED', stage: 'review', n: 4, avgRunMs: 18_400 },
+            { kind: 'cancelled', code: 'PLAYER_CANCELLED', stage: 'draft', n: 3, avgRunMs: 2_100 },
+            { kind: 'batch_refused', code: 'WEB_DAILY_LIMIT_REACHED', stage: 'batching', n: 2, avgRunMs: 0 },
+          ],
+          events: [
+            { kind: 'breaker_open', code: 'WEB_BUDGET_BREAKER_OPEN', n: 2, maxMs: 60_000 },
+            { kind: 'alarm_no_progress', code: 'turns,retention', n: 1, maxMs: 300_000 },
+          ],
+          groups: { today: groups(1), last24h: groups(3) },
+        },
+      },
+    }),
+  );
   // biome-ignore lint/suspicious/noExplicitAny: Playwright route
   await page.route('**/admin/system/stage-latency', (route: any) =>
     route.fulfill({ json: { days: Array.from({ length: 14 }, (_, i) => day(i)) } }),

@@ -259,6 +259,10 @@ for (const combo of COMBOS) {
     );
     assert.doesNotMatch(status.__text, /@example\.com|principal-|"ip_?hash"/, 'no identity on the status page');
     assert.equal('metrics' in status, false, '技术指标 is its own call');
+    assert.equal('replyEnds' in status, false, '回复结束 is its own call');
+    const { replyEnds } = await f.call(`${ADMIN}/system/reply-ends`, owner, {});
+    assert.equal(replyEnds.days.length, 7);
+    assert.ok(replyEnds.groups.today && replyEnds.groups.last24h, 'with the 群聊 table');
     assert.ok(Array.isArray((await f.call(`${ADMIN}/system/stage-latency`, owner, { days: 14 })).days));
 
     const grant = (target: unknown, amount: number, requestId = randomUUID(), note = '') =>
@@ -562,6 +566,7 @@ test('22b every new route: no permission → 403, owner-only routes refuse every
   const routes = {
     overview: ['overview/read', {}],
     status: ['system/status', {}],
+    replyEnds: ['system/reply-ends', {}],
     failedReplies: ['system/failed-replies', {}],
     metrics: ['system/stage-latency', { days: 14 }],
     renew: ['system/renew-prices', { requestId: id() }],
@@ -603,6 +608,14 @@ test('22b every new route: no permission → 403, owner-only routes refuse every
     assert.doesNotMatch(view.__text, /@example\.com|principal-|"ip_?hash"/, 'no identity in the diagnostic');
   }
   await f.refuse(`${ADMIN}/system/failed-replies`, pointsOnly, {}, 403, 'ADMIN_PERMISSION_REQUIRED');
+  // 回复结束 too: counts per day, nothing in the body.
+  for (const actor of [systemOnly, everything, owner]) {
+    const view = await f.call(`${ADMIN}/system/reply-ends`, actor, {});
+    assert.equal(view.replyEnds.days.length, 7);
+    assert.doesNotMatch(view.__text, /@example\.com|principal-|"ip_?hash"/, 'no identity in the counts');
+  }
+  await f.refuse(`${ADMIN}/system/reply-ends`, pointsOnly, {}, 403, 'ADMIN_PERMISSION_REQUIRED');
+  await f.refuse(`${ADMIN}/system/reply-ends`, systemOnly, { days: 7 }, 400, 'INVALID_REQUEST');
   // 技术指标 too: per-day numbers, 1 to 31 days, nothing else in the body.
   for (const actor of [systemOnly, everything, owner])
     assert.ok(Array.isArray((await f.call(`${ADMIN}/system/stage-latency`, actor, { days: 31 })).days));
@@ -695,6 +708,7 @@ test('22b nothing in the client calls a removed route, and the console no longer
     '/overview/read',
     '/system/status',
     '/system/stage-latency',
+    '/system/reply-ends',
     '/system/renew-prices',
     '/system/budget-topup',
     '/points/preview',

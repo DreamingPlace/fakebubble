@@ -20,7 +20,7 @@ import { selectField, textField, type MakeExport } from './export/export-dialog.
 import { modelField, writerField } from './export/export-fields.ts';
 import { CALL_SHEETS } from './export/export-sheets.ts';
 import { unknownCallsPanel } from './unknown-calls-panel.ts';
-import { chatResetsSection, failedRepliesPanel, replyEndsSection } from './reply-failures-panel.ts';
+import { chatResetsSection, failedRepliesPanel, replyEndsPanel } from './reply-failures-panel.ts';
 
 const onOff = (value: boolean) => statusBadge(value ? '开' : '关', value ? 'ok' : 'neutral');
 const KIND_LABELS = { webProvider: '供应商调用', external: '外部调用', embed: '记忆向量化' } as const;
@@ -40,8 +40,8 @@ const topUpMessage = (row: SystemBudgetRow, amount: number) =>
   `向 ${PROVIDER_LABELS[row.provider]} 的预算增加 $${amount}。充值后剩余 ${dollars((row.remainingMicros ?? 0) + amount * 1_000_000)}。`;
 
 /**
- * 系统 → 系统状态. One server call (`load`), and one for 技术指标 while that section is on screen; read-only for the owner and for
- * administrators holding system.read. The two buttons (续期价格, 预算充值) exist for the owner only, and the server refuses
+ * 系统 → 系统状态. One server call (`load`) with 未确认的调用 beside it, and one each for 回复结束, 失败回复诊断 and 技术指标 while that
+ * section is on screen; read-only for the owner and for administrators holding system.read. The two buttons (续期价格, 预算充值) exist for the owner only, and the server refuses
  * everyone else whatever this page shows. Counts, times and prices only: no id, email, nickname or content is ever on this page.
  */
 export function systemView(
@@ -62,6 +62,8 @@ export function systemView(
           resolve: Parameters<typeof unknownCallsPanel>[0]['resolve'];
         }
       | undefined;
+    /** 回复结束 with its 群聊 table (absent where the server has no such page). */
+    replyEnds?: Parameters<typeof replyEndsPanel>[0]['load'] | undefined;
     /** 失败回复诊断 (absent where the server has no such page). */
     failedReplies?: Parameters<typeof failedRepliesPanel>[0]['load'] | undefined;
     isOwner: () => boolean;
@@ -95,6 +97,7 @@ export function systemView(
         disposed: deps.disposed,
       })
     : null;
+  const endsPanel = deps.replyEnds ? replyEndsPanel({ load: deps.replyEnds, disposed: deps.disposed }) : null;
   const failedPanel = deps.failedReplies
     ? failedRepliesPanel({ load: deps.failedReplies, run: deps.run, disposed: deps.disposed })
     : null;
@@ -107,25 +110,38 @@ export function systemView(
     run: (work) => deps.run(work),
     disposed: deps.disposed,
   });
-  // 技术指标 reads every reply of its days, so it is asked for only while the section is on screen: when it comes into view, then with
-  // each reload of the page. Scrolling back to it between two reloads shows the rows it has.
-  // (A browser without the observer counts it as always on screen.)
-  let metricsShown = typeof IntersectionObserver !== 'function';
-  let metricsStale = true;
-  const loadShownMetrics = async () => {
-    if (!metricsShown || !metricsStale) return;
-    metricsStale = false;
-    try {
-      await metrics.load();
-    } catch {
-      metricsStale = true; // asked again at the next reload, or the next time the section comes into view
-    }
+  // These sections read days of replies, so each is asked for only while it is on screen: when it comes into view, then with each
+  // reload of the page. Scrolling back to it between two reloads shows the rows it has.
+  // (A browser without the observer counts them as always on screen.)
+  const whileOnScreen = (host: HTMLElement, load: () => Promise<void>) => {
+    let shown = typeof IntersectionObserver !== 'function';
+    let stale = true;
+    const loadShown = async () => {
+      if (!shown || !stale) return;
+      stale = false;
+      try {
+        await load();
+      } catch {
+        stale = true; // asked again at the next reload, or the next time the section comes into view
+      }
+    };
+    if (!shown)
+      new IntersectionObserver((entries) => {
+        shown = entries[entries.length - 1]!.isIntersecting;
+        void loadShown();
+      }).observe(host);
+    return {
+      loadShown,
+      expire() {
+        stale = true;
+      },
+    };
   };
-  if (!metricsShown)
-    new IntersectionObserver((entries) => {
-      metricsShown = entries[entries.length - 1]!.isIntersecting;
-      void loadShownMetrics();
-    }).observe(metricsHost);
+  const onScreenReads = [
+    ...(endsPanel ? [whileOnScreen(endsPanel.element, endsPanel.load)] : []),
+    ...(failedPanel ? [whileOnScreen(failedPanel.element, failedPanel.load)] : []),
+    whileOnScreen(metricsHost, metrics.load),
+  ];
   // The overall verdict sits in the header: green, or the same one-line summary 总览 shows.
   const overall = h('p', { class: 'ov-status sys-overall', attrs: { role: 'status' } });
   // 导出. The call records and the failed replies are the owner's; the share-link counts are the page's own.
@@ -645,7 +661,7 @@ export function systemView(
       row('top', version, unknown, security),
       row('wide', priceSection(v)),
       ...(unknownPanel ? [row('wide', unknownPanel.element)] : []),
-      ...(replyEndsSection(v.replyEnds) ? [row('wide', replyEndsSection(v.replyEnds)!)] : []),
+      ...(endsPanel && !endsPanel.missing() ? [row('wide', endsPanel.element)] : []),
       ...(chatResetsSection(v.chatResets) ? [row('wide', chatResetsSection(v.chatResets)!)] : []),
       ...(failedPanel ? [row('wide', failedPanel.element)] : []),
       row('wide', budgetSection(v)),
@@ -659,10 +675,9 @@ export function systemView(
     if (deps.disposed()) return;
     view = next;
     paint(next);
-    metricsStale = true;
+    for (const read of onScreenReads) read.expire();
     if (unknownPanel) await unknownPanel.load().catch(() => {});
-    if (failedPanel) await failedPanel.load().catch(() => {});
-    await loadShownMetrics();
+    for (const read of onScreenReads) await read.loadShown();
   }
   return {
     load: refresh,
@@ -677,8 +692,9 @@ export function systemView(
       sections.replaceChildren();
       result.replaceChildren();
       metrics.clear();
-      metricsStale = true;
+      for (const read of onScreenReads) read.expire();
       unknownPanel?.clear();
+      endsPanel?.clear();
       failedPanel?.clear();
     },
   };
