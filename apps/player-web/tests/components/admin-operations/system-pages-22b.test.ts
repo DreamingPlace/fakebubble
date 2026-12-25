@@ -782,11 +782,25 @@ test('系统状态: the last 7 days of reply ends and the 失败回复诊断 sho
       },
     ],
   };
+  const groupTurns = (n: number) => ({
+    turns: 11 * n,
+    oneReply: 4 * n,
+    twoReplies: 3 * n,
+    threeOrMoreReplies: 2 * n,
+    cutSafety: n,
+    cutSuperseded: 5 * n,
+    failed: 6 * n,
+    skipped: 7 * n,
+    unknown: 8 * n,
+    groupPoints: 9 * n,
+    privatePoints: 10 * n,
+  });
   const shown = status({
     replyEnds: {
       days: [{ day: '2026-10-22', failed: 12345, cancelled: 2, batchRefused: 1, breakerOpen: 0, alarmNoProgress: 3 }],
       top: [{ kind: 'failed', code: 'QUEUE_LANE_BUSY', stage: 'queue', n: 7, avgRunMs: 0 }],
       events: [{ kind: 'alarm_no_progress', code: 'retention', n: 3, maxMs: 600_000 }],
+      groups: { today: groupTurns(1), last24h: groupTurns(1000) },
     },
   });
   const f = mountSystem(t, shown, {}, { failedReplies: async () => failed });
@@ -800,6 +814,11 @@ test('系统状态: the last 7 days of reply ends and the 失败回复诊断 sho
     '失败回复诊断',
     'C1',
     '没有记录（早于记录功能）',
+    // the 群聊 table: a label (its hover beside it), today, the last 24 hours
+    '项目今天（UTC）最近 24 小时群聊轮数',
+    '1111,000',
+    '2 条回复的轮33,000',
+    '3 条及以上的轮22,000',
   ])
     assert.ok(text.includes(wanted), `missing: ${wanted}`);
   assert.doesNotMatch(text, /@|principal|玩家编号/, 'no identity');

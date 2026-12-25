@@ -248,6 +248,27 @@ export type SystemReplyEnds = {
     avgRunMs: number;
   }[];
   events: { kind: 'breaker_open' | 'alarm_no_progress'; code: string; n: number; maxMs: number }[];
+  /** Group chat, today (UTC) and the last 24 hours; null where the group tables are not installed, absent on an older Worker. */
+  groups?: { today: SystemGroupTurns; last24h: SystemGroupTurns } | null;
+};
+/** The group turns begun in a window and every reply of them, whenever it ended. Counts only. */
+export type SystemGroupTurns = {
+  turns: number;
+  /** Turns that have ended, by how many of their replies were published (a turn without one is in none of the three). */
+  oneReply: number;
+  twoReplies: number;
+  threeOrMoreReplies: number;
+  /** Turns that stopped with only the first speaker's reply although more were picked: a safety rewrite, or the player spoke again. */
+  cutSafety: number;
+  cutSuperseded: number;
+  failed: number;
+  /** GROUP_SPEAKER_SKIPPED: admitted, then talked over before its call was sent. */
+  skipped: number;
+  /** A provider call may or may not have run. In no other count. */
+  unknown: number;
+  /** Points charged when the turn, or the private reply, was admitted; a later refund is not taken off (as `pointsSpent` of 消耗表). */
+  groupPoints: number;
+  privatePoints: number;
 };
 
 /**

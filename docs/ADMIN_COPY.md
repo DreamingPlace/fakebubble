@@ -279,3 +279,14 @@ A run on the live version has no draft revision of its own: her voice is the ope
 | an administrator who is not the owner | the fields are disabled, no button, and the reason 只读：仅主管理员可修改群聊设置。 (`data-reason`) |
 | a failed read (owner only) | pill 没能读取, the error sentence and 重试 |
 | errors | 「群聊设置不符合要求：价格倍数 0.1–10，最多 8 人，各人数权重合计 100。」 (`GROUP_SETTINGS_INVALID`) · a reply skipped because the player spoke again: 「群聊里玩家又发了新消息，还没发出调用的这条回复跳过了。」 (`GROUP_SPEAKER_SKIPPED`) |
+
+## 群聊 (系统状态 → 回复结束)
+| Where | Words |
+|---|---|
+| the last table of the section, shown whether GROUP_CHAT is on or off (off: the rows are 0) | caption **群聊（今天和最近 24 小时）** · columns 项目 · 今天（UTC） · 最近 24 小时 |
+| **群聊轮数** | hover: 玩家在群里发一次话算一轮，按开始时间计。 |
+| **1 条回复的轮** · **2 条回复的轮** · **3 条及以上的轮** | hover (the first): 已结束的轮里发布出来的回复数；还在进行或一条都没发布的轮不计入。 |
+| **首位后中断：安全** | hover: 第一位的回复因安全原因被改写，后面的人不再接话。 |
+| **首位后中断：玩家又发言** | hover: 第一位回复后玩家又发了消息，后面的人不再接话。 A turn whose picked speakers had all answered was not cut |
+| **群聊回复失败** · **群聊回复跳过** · **群聊回复结果未知** | hover: 不含结果未知的回复。 · 已排队、还没发出调用，玩家又发了消息。 (`GROUP_SPEAKER_SKIPPED`) · 供应商可能执行过，不会重试。 (`PROVIDER_UNCONFIRMED`) |
+| **群聊扣点** · **私聊扣点** | hover (both): 发起时扣的点数，之后退回的不减，和消耗表的「用掉的点数」算法一样。 |
