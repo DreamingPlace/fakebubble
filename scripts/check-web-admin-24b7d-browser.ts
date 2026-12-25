@@ -151,23 +151,25 @@ try {
       }
     }
     systemMode = 'real';
+    // 兑换截止 and 设定生日: no native date input anywhere on the page that holds them.
+    await go('invites');
     // The zone is named once, in the header, in the page's top margin: above the title row, over nothing.
     const zone = await page.evaluate(() => {
       const label = document.querySelector<HTMLElement>('.admin-topbar .admin-zone')!;
       const box = label.getBoundingClientRect();
       const row = [...document.querySelectorAll<HTMLElement>('section[data-panel]:not([hidden]) .page-head > *')];
+      const tops = row.map((n) => n.getBoundingClientRect().top);
       return {
         text: label.checkVisibility() ? label.textContent : '',
         named: (document.querySelector<HTMLElement>('.admin-shell')!.innerText.match(/洛杉矶/g) ?? []).length,
-        clear: box.width > 0 && box.top >= 0 && row.every((n) => n.getBoundingClientRect().top >= box.bottom),
+        clear: box.width > 0 && box.top >= 0 && tops.every((top) => top >= box.bottom),
+        at: `${box.top}-${box.bottom}, title row ${tops.join('/')}, scrolled ${window.scrollY}`,
       };
     });
     check(
       zone.text === '时间：洛杉矶（PST）' && zone.named === 1 && zone.clear,
       `${size}: the header does not name the zone once, clear of the title row (${JSON.stringify(zone)})`,
     );
-    // 兑换截止 and 设定生日: no native date input anywhere on the page that holds them.
-    await go('invites');
     const redeem = page.locator('#tiers-redeem-by');
     check(
       (await redeem.count()) === 1 && (await redeem.getAttribute('type')) === 'text',
