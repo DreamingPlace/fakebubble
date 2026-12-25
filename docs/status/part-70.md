@@ -30,7 +30,7 @@ generation healthy. Workers Logs were off, and `web_budget_breaker_open` / `web_
    conversation export's message sheet gains `结束代码, 结束阶段` on the character line. Blank for replies from before the record.
 3. **Hourly alert** `最近一小时有 n/m 条回复没能生成…` now ends with the top 5 end codes and top 5 stages. The rate itself is unchanged.
 4. **系统状态 → 回复结束（最近 7 天）**: per UTC day, counts of failed / cancelled / refused bursts / breaker opened / alarm no-progress; the
-   most frequent endings with stage and average run time; the Worker events. Read route is the existing `system/status`.
+   most frequent endings with stage and average run time; the Worker events. Read route: `system/reply-ends`.
 5. **系统状态 → 失败回复诊断** (read-only, owner or `system.read`, route `system/failed-replies`): past failed and unknown replies of the
    last 30 days (newest 300), grouped per conversation as C1, C2…, **computed from the rows already stored, so the 61 past failures are explained
    right after deploy**. Per reply: created, deadline, ended (marked as estimated for a reply with no record), last stage reached (queue, started

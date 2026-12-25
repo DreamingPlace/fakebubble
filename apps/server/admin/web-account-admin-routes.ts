@@ -141,6 +141,7 @@ export async function routeWebAccountAdmin(
     if (action === 'system/retention-retry') return { status: 200, body: await system.retentionRetry(actor, req.body) };
     // System readers can inspect unconfirmed calls; only the owner can settle one against the provider bill.
     if (action === 'system/unknown-calls') return { status: 200, body: system.unknownCalls(actor, req.body ?? {}) };
+    if (action === 'system/reply-ends') return { status: 200, body: system.replyEnds(actor, req.body ?? {}) };
     if (action === 'system/failed-replies') return { status: 200, body: system.failedReplies(actor, req.body ?? {}) };
     if (action === 'system/unknown-resolve') return { status: 200, body: await system.unknownResolve(actor, req.body) };
     if (action === 'points/preview')

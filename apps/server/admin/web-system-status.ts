@@ -18,7 +18,6 @@ import type {
   SystemUnknownKind,
   SystemWarnings,
 } from '../../../packages/contracts/web-system.ts';
-import { readReplyEndsWeek } from './web-failed-replies.ts';
 import { characterNames } from './web-stats-admin.ts';
 import { statsTablesExist, statsUtcDay } from '../stats/web-stats.ts';
 
@@ -207,7 +206,7 @@ export function readChatResetsWeek(store: BusinessStore, now: number): SystemCha
   return { rows: rows.map((row) => ({ day: row.day, name: names.get(row.character_id)!, n: row.n })) };
 }
 
-/** 系统状态: one read, counts and times only (技术指标 has its own call). */
+/** 系统状态: one read, counts and times only (回复结束 and 技术指标 have their own calls). */
 export async function readSystemStatus(
   store: BusinessStore,
   now: number,
@@ -249,7 +248,6 @@ export async function readSystemStatus(
     retention: await retentionOf(store, sources, now),
     // The last full foreign-key check (once per deploy, or the owner's), counts and table names only.
     integrity: lastForeignKeyCheck(store),
-    replyEnds: readReplyEndsWeek(store, now),
     chatResets: readChatResetsWeek(store, now),
     security: { turnstile: flags?.turnstile ?? false, ...extras.security },
     ...(extras.shares ? { shares: extras.shares } : {}),

@@ -138,8 +138,6 @@ export type SystemStatusView = {
   retention: SystemRetention;
   /** The last full foreign-key check (deploy or 完整性检查); null before the first. Absent on an older Worker. */
   integrity?: SystemIntegrity;
-  /** The last 7 UTC days of reply ends (codes, stages, counts); null or absent on an older Worker. */
-  replyEnds?: SystemReplyEnds | null;
   /** The last 7 UTC days of 重新开始 per day and character (counts only); null or absent where the counters are not installed. */
   chatResets?: SystemChatResets | null;
   security: SystemSecurity;
@@ -534,6 +532,14 @@ export class AccountAdminApi extends InviteAdminApi {
     const row = object(await this.request('/system/unknown-calls', {}));
     if (!Array.isArray(row.calls) || !Number.isSafeInteger(row.resolved)) throw invalid();
     return row as unknown as UnknownCallsView;
+  }
+  /** 回复结束 (owner or system.read): the last 7 UTC days of reply ends and group chat, counts only; null where nothing is recorded. */
+  async replyEnds(): Promise<SystemReplyEnds | null> {
+    const { replyEnds } = object(await this.request('/system/reply-ends', {}));
+    if (replyEnds === null) return null;
+    const ends = object(replyEnds);
+    if (!Array.isArray(ends.days) || !Array.isArray(ends.top) || !Array.isArray(ends.events)) throw invalid();
+    return ends as unknown as SystemReplyEnds;
   }
   /** 失败回复诊断 (owner or system.read): past failed replies explained from stored rows; conversations are C1, C2, … */
   async failedReplies(): Promise<FailedRepliesView> {

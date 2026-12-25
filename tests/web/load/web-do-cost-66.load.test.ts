@@ -275,7 +275,7 @@ test('LOAD: 8 concurrent voice + v8 replies with a 100k-row ledger: no hangs, ce
   );
 });
 
-test('MEASURE: one 系统状态 reload, with 技术指标 off screen and on screen', async (t) => {
+test('MEASURE: one 系统状态 reload, with 回复结束, 失败回复诊断 and 技术指标 off screen and on screen', async (t) => {
   const { f } = await harness(t);
   for (let n = 0; n < 4; n++) assert.equal(await reply(f, await f.newPlayer(n), 'voice'), 'published');
   // Some 3,000 replies over 31 days, one in twenty failed: rows cloned from the real replies, with the days spread by hand.
@@ -293,6 +293,14 @@ test('MEASURE: one 系统状态 reload, with 技术指标 off screen and on scre
   await sql('UPDATE web_operations SET created_at=created_at-(rowid%31)*86400000');
   await sql("UPDATE web_operation_metrics SET day=date('now','-'||(rowid%31)||' days')");
   await sql("UPDATE web_operations SET status='failed',stage_version=stage_version+1 WHERE rowid%20=7");
+  // What each reply was charged, which 回复结束's 群聊 table adds up for the last 24 hours.
+  await sql(`INSERT OR IGNORE INTO web_operation_models(operation_id,chosen,voice,points_charged,price_version,created_at)
+    SELECT id,'deepseek',1,5,1,created_at FROM web_operations`);
+  // A week of reply ends: four reasons in every hour.
+  await sql(`WITH RECURSIVE h(n) AS (SELECT 0 UNION ALL SELECT n+1 FROM h WHERE n<167)
+    INSERT OR IGNORE INTO web_reply_hours(hour,kind,code,stage,n)
+    SELECT unixepoch('now')/3600-h.n,'failed',c.code,'queue',1
+    FROM h,(SELECT 'QUEUE_LANE_BUSY' code UNION SELECT 'DISPATCH_REFUSED' UNION SELECT 'INTERNAL_ERROR' UNION SELECT 'PROVIDER_UNCONFIRMED') c`);
   const replies = (await sql('SELECT count(*) n FROM web_operations'))[0]!.n!;
 
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
@@ -317,15 +325,19 @@ test('MEASURE: one 系统状态 reload, with 技术指标 off screen and on scre
   const rows = {
     status: await rowsOf('system/status'),
     unknownCalls: await rowsOf('system/unknown-calls'),
+    replyEnds: await rowsOf('system/reply-ends'),
     failedReplies: await rowsOf('system/failed-replies'),
     metrics14: await rowsOf('system/stage-latency', { days: 14 }),
     metrics31: await rowsOf('system/stage-latency', { days: 31 }),
   };
-  const offScreen = rows.status + rows.unknownCalls + rows.failedReplies;
-  Object.assign(report, { systemReload: { replies, ...rows, offScreen, onScreen: offScreen + rows.metrics14 } });
+  const offScreen = rows.status + rows.unknownCalls;
+  const onScreen = offScreen + rows.replyEnds + rows.failedReplies + rows.metrics14;
+  Object.assign(report, { systemReload: { replies, ...rows, offScreen, onScreen } });
   save();
   console.log('系统状态 reload', JSON.stringify(report.systemReload));
   // The status itself costs what its fixed parts cost, never a read of every reply of the month.
   assert.ok(rows.status < 1_000, `the status read ${rows.status} rows`);
+  assert.ok(rows.replyEnds > 600, 'the seeded week is what 回复结束 reads');
+  assert.ok(rows.failedReplies > rows.status, 'the seeded failures are what 失败回复诊断 reads');
   assert.ok(rows.metrics31 > replies, 'the seeded month is what 技术指标 reads');
 });
