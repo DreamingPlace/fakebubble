@@ -714,12 +714,11 @@
   font-weight: 600;
   line-height: 1.5;
 }
-/* A row that breaks a rule is red, even when it is also unsaved (the amber mark would otherwise hide the problem). */
-.account-admin-page.admin-shell .cs-item[data-invalid="true"] input.cs-item-text[data-dirty="true"],
+/* A row that breaks a rule is red, even when it is also unsaved: the amber mark's selector leaves these inputs out. */
 .account-admin-page.admin-shell .cs-item[data-invalid="true"] input.cs-item-text {
-  border-color: var(--ad-danger) !important;
+  border-color: var(--ad-danger);
   border-width: 1.5px;
-  background: var(--ad-danger-soft) !important;
+  background: var(--ad-danger-soft);
 }
 .account-admin-page.admin-shell .cs-item-error[hidden] {
   display: none;

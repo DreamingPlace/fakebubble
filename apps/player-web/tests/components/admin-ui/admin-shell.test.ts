@@ -138,7 +138,7 @@ test('below 1024 px only the notice shows; the admin has no mobile breakpoints',
   const css = readMainCss().css;
   assert.match(
     css,
-    /@media \(max-width: 1023px\) \{\s*\.admin-shell > :not\(\.admin-narrow-notice\) \{\s*display: none !important;/,
+    /@media \(max-width: 1023px\) \{\s*\.invite-admin-page\.account-admin-page\.admin-shell > :not\(\.admin-narrow-notice\) \{\s*display: none;/,
   );
   // Every max-width media block that mentions the console must be that one notice rule.
   const blocks = css.split('@media').slice(1);

@@ -73,17 +73,19 @@
 }
 .models-problem {
   margin: 8px 0 0;
-  color: var(--ad-danger) !important;
+}
+.account-admin-page.admin-shell .admin-content p.models-problem {
+  color: var(--ad-danger);
 }
 .admin-dialog p {
   white-space: pre-line;
 }
 @media (max-width: 1023px) {
   .account-admin-page.admin-shell[data-mobile-ok] > .admin-narrow-notice {
-    display: none !important;
+    display: none;
   }
   .account-admin-page.admin-shell[data-mobile-ok] > .admin-topbar {
-    display: flex !important;
+    display: flex;
     height: auto;
     min-height: 48px;
     padding: 6px 12px;
@@ -91,24 +93,24 @@
     gap: 4px 12px;
   }
   .account-admin-page.admin-shell[data-mobile-ok] > .admin-frame {
-    display: grid !important;
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
   .account-admin-page.admin-shell[data-mobile-ok] .admin-sidebar {
     display: none;
   }
   .account-admin-page.admin-shell[data-mobile-ok] > .admin-statusbar {
-    display: block !important;
+    display: block;
     padding: 6px 12px;
   }
   .account-admin-page.admin-shell[data-mobile-ok] > .admin-backdrop {
-    display: block !important;
+    display: block;
   }
   .account-admin-page.admin-shell[data-mobile-ok] > .admin-dialog {
-    display: block !important;
+    display: block;
   }
   .account-admin-page.admin-shell[data-mobile-ok] > .admin-toasts {
-    display: grid !important;
+    display: grid;
     right: 12px;
     left: auto;
     transform: none;

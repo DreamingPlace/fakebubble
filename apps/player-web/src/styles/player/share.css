@@ -11,10 +11,10 @@
 .page-shell.share-page .carousel .card-slot.is-active {
   pointer-events: auto;
   cursor: default;
-  width: 276px !important;
-  height: min(520px, calc(100dvh - 300px)) !important;
-  min-height: 0 !important;
-  top: 44% !important;
+  width: 276px;
+  height: min(520px, calc(100dvh - 300px));
+  min-height: 0;
+  top: 44%;
 }
 .share-sticker {
   position: absolute;

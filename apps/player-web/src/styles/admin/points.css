@@ -45,10 +45,9 @@
   flex: 1;
   min-width: 0;
 }
-.account-admin-page.admin-shell .pt-small {
-  flex: none !important;
+.account-admin-page.admin-shell .pt-with input.pt-small {
+  flex: none;
   width: 90px;
-  font-family: "DM Mono", ui-monospace, monospace;
 }
 .account-admin-page.admin-shell .pt-seg {
   display: flex;
@@ -123,9 +122,6 @@
   align-items: flex-end;
   flex-wrap: wrap;
   gap: 20px;
-}
-.account-admin-page.admin-shell .pt-cc[hidden] {
-  display: none !important;
 }
 .account-admin-page.admin-shell .pt-head {
   display: flex;

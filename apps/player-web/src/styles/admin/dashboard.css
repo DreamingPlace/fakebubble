@@ -368,8 +368,8 @@
 .account-admin-page.admin-shell .admin-kv dt {
   color: var(--ad-muted);
 }
-.account-admin-page.admin-shell .sys-version {
-  background: var(--ad-tint) !important;
+.account-admin-page.admin-shell .sys-row > .system-section.sys-version {
+  background: var(--ad-tint);
   color: var(--ad-tint-ink);
 }
 .account-admin-page.admin-shell .sys-version .admin-kv dt {

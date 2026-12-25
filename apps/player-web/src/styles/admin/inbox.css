@@ -198,8 +198,10 @@ a.cocreation-badge:focus-visible {
 }
 .cc-adopt-error {
   margin: 0;
-  color: #8f2d1c !important;
   font-weight: 600;
+}
+.account-admin-page.admin-shell .admin-content p.cc-adopt-error {
+  color: #8f2d1c;
 }
 .cc-adopt-error[hidden] {
   display: none;
