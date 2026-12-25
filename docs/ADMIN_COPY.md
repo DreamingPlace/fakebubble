@@ -40,7 +40,7 @@ yet (see the top of `docs/ADMIN_LAYOUT.md`).
    - **Today:** most times on screen are UTC and say so (`dateTimeText` in `system-format.ts`, `utcTime` in `broadcast-view.ts`). Two follow the
      browser's own zone, without naming it: `when` in `models-view.ts` and the kept-edits line of `ui/edit-keeper.ts`. The lines of 对话回看
      (`.review-time`) are in the character's own zone (`characterLocalTime` in `apps/server/review/web-chat-review.ts`);
-     the feedback list's (`.fb-meta`) are UTC+8 (`apps/server/turns/web-feedback-admin.ts`). Exported times are mostly
+     the 时间 column of 玩家反馈 is UTC+8 (`apps/server/turns/web-feedback-admin.ts`). Exported times are mostly
      UTC+8, named in the column heading (`utc8Time` in `apps/server/export/web-export-conversations.ts`); 结束时间 in `web-export-calls.ts` is UTC.
    - **Target, redesign phase 1 (PR 1.2):** times on screen are America/Los_Angeles, and the zone is shown once, in the console header, not
      beside each time. Exported times are America/Los_Angeles with the offset written, e.g. `2026-12-24 21:30 -08:00` (`-07:00` in summer time).
@@ -312,3 +312,11 @@ Source: `apps/player-web/src/features/admin/models-view.ts`, `apps/player-web/sr
 | under 设定生日, a list of up to 5 one-line rows, empty by default | label **公开资料** (hover: 大家都知道的事实，最多 5 条，每条 30 字；不写口头禅和说话方式) · button **＋ 添加一条** (off at 5) |
 | 草稿记录 and 版本历史 | **公开资料**, the lines one under another (— when there are none) |
 | a list the server refuses | the sentence of `INVALID_TEMPLATE` |
+
+## 玩家反馈 (运营)
+| Where | Words |
+|---|---|
+| the page (navigation, title, 导出) | **玩家反馈** (was 语音反馈: a 踩 can be about the words as well as the voice). Title hover: 玩家对角色回复点的赞和踩。踩可以是对语音，也可以是对内容。 |
+| the figures, over 7 天 · 30 天 · 90 天 | 赞 · 踩 · 踩 · 语音 · 踩 · 内容; tables 按角色 · 按回复写法 · 按模型 |
+| the 踩 table | 时间 · 对话 · 踩的是 (语音 / 内容) · 回复 · 语音 (播放 / 播放中) · 已听 (标为已听 / 已听); an open row: 玩家 · 角色 · 读到 · 目的 · 回复写法 · 模型; empty: 没有符合条件的踩。 |
+| the switch above it | 全部 · **未听 N** (hover: 还没听过的全部算在内，不受时间范围影响。): every item not yet 已听, in both views, however old |

@@ -45,7 +45,7 @@ export const EXPORT_KINDS = [
   'broadcast',
   'shares',
   'rehearsal',
-  // 语音反馈 (the 👎 replies; owner only, like the transcripts they quote).
+  // 玩家反馈 (the 👎 replies; owner only, like the transcripts they quote).
   'feedback',
 ] as const;
 export type ExportKind = (typeof EXPORT_KINDS)[number];
@@ -66,7 +66,7 @@ export interface ExportDeps {
   broadcast?: { list(auth: Auth): never } | null;
   shareStats?: (() => { created: number; opened: number; expired: number; active: number }) | null;
   cocreation?: CocreationExportSource | null;
-  /** The 语音反馈 page's own table (owner only). */
+  /** The 玩家反馈 page's own table (owner only). */
   feedback?: { exportSheets(filters: Record<string, unknown>): Sheet[] } | null;
 }
 

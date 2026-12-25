@@ -14,7 +14,7 @@ import { defaultSchedule } from '../../../../packages/domain/defaults.ts';
 import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-schema.ts';
 
 /**
- * the 语音反馈 page's server side. Counts per character / 回复写法 / model over a range; the 👎 list, newest first,
+ * the 玩家反馈 page's server side. Counts per character / 回复写法 / model over a range; the 👎 list, newest first,
  * filterable, in the pseudonymous form of the review transcripts; 「已听」; the voice; the export. Owner only; no id, email or nickname.
  */
 const origin = 'https://fixture.invalid';
@@ -365,13 +365,61 @@ test("the 👎 list: only 👎, newest first, filters, the player's lines of the
   assert.equal(f.feedback.list(f.ownerAuth, { range: 30, characterId: 'jojo' }).items.length, 1);
   assert.equal(f.feedback.list(f.ownerAuth, { range: 30, writer: 'v8' }).items.length, 1);
   assert.equal(f.feedback.list(f.ownerAuth, { range: 30, model: 'gemini' }).items.length, 1);
-  assert.equal(f.feedback.list(f.ownerAuth, { range: 7 }).items.length, 1, 'range');
+  assert.equal(f.feedback.list(f.ownerAuth, { range: 7 }).items.length, 2, 'the 10-day-old item is 未听: it stays');
+  f.feedback.markHeard(f.ownerAuth, { itemId: voice.itemId, heard: true });
+  assert.equal(f.feedback.list(f.ownerAuth, { range: 7 }).items.length, 1, 'once 已听, the range applies to it');
   // nothing in what is returned names a principal, a world, a player, a conversation, an operation or an email
   const text = JSON.stringify(all);
   for (const forbidden of ['principal-', 'world-', 'player-', 'conversation-', 'op-', 'someone@example.com', '阿泡'])
     assert.ok(!text.includes(forbidden), forbidden);
   // paging
   assert.equal(f.feedback.list(f.ownerAuth, { range: 30, before: all.items[0]!.itemId }).items.length, 1);
+});
+
+test('未听 ignores the range: every unheard 👎 is counted and listed, however old; the other figures and the export keep the range', (t) => {
+  const f = fixture(t);
+  const base = { target: 'voice' as const, writer: 'v8', model: 'deepseek', lines: ['在吗'] };
+  f.rated({ ...base, name: 'a', character: 'jojo', rating: 'down', at: T0 - DAY, reply: '新的未听' });
+  f.rated({ ...base, name: 'b', character: 'jojo', rating: 'down', at: T0 - 200 * DAY, reply: '很久以前未听' });
+  f.rated({
+    ...base,
+    name: 'c',
+    character: 'jojo',
+    rating: 'down',
+    at: T0 - 200 * DAY,
+    reply: '很久以前已听',
+    heard: true,
+  });
+  f.rated({ ...base, name: 'd', character: 'guagua', rating: 'down', at: T0 - 100 * DAY, reply: '瓜瓜未听' });
+  f.rated({ ...base, name: 'e', character: 'jojo', rating: 'up', at: T0 - 200 * DAY, reply: '赞不算未听' });
+  const replies = (input: object) => f.feedback.list(f.ownerAuth, input).items.map((i) => i.replyText);
+  for (const range of [7, 30, 90]) {
+    const counts = f.feedback.counts(f.ownerAuth, { range });
+    assert.equal(counts.unheard, 3, `${range} days`);
+    assert.deepEqual(
+      counts.total,
+      { up: 0, down: 1, downVoice: 1, downContent: 0 },
+      'the other figures keep the range',
+    );
+    assert.deepEqual(replies({ range, unheardOnly: true }), ['新的未听', '瓜瓜未听', '很久以前未听']);
+    assert.deepEqual(replies({ range }), ['新的未听', '瓜瓜未听', '很久以前未听'], 'an old 已听 one is out of range');
+  }
+  assert.equal(
+    f.feedback.counts(f.ownerAuth, { range: 7, characterId: 'guagua' }).unheard,
+    1,
+    'the filters still apply',
+  );
+  const [first] = f.feedback.list(f.ownerAuth, { range: 7 }).items;
+  assert.deepEqual(
+    replies({ range: 7, before: first!.itemId }),
+    ['瓜瓜未听', '很久以前未听'],
+    'paging reaches the old ones',
+  );
+  assert.equal(
+    f.feedback.exportSheets({ range: 30 })[0]!.rows.length,
+    1,
+    'the export holds the range it was asked for',
+  );
 });
 
 test('「已听」 is idempotent, undoable, audited by item number only; a switch of the rating clears it', (t) => {

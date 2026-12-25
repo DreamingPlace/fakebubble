@@ -126,7 +126,7 @@ try {
       'invites',
       'points',
       'conversations',
-      // Include 网络梗, 广播 and 语音反馈 in the sweep.
+      // Include 网络梗, 广播 and 玩家反馈 in the sweep.
       'memes',
       'broadcast',
       'feedback',

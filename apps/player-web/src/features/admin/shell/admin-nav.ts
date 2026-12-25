@@ -80,8 +80,8 @@ export const NAV_TREE: readonly NavGroup[] = [
  */
 export const OPTIONAL_NAV: ReadonlyArray<NavItem & { group: string; first?: boolean }> = [
   { group: 'ops', page: 'conversations', label: '测试对话' },
-  // 语音反馈 (the owner only: it shows transcripts); exists where the page was given the client.
-  { group: 'ops', page: 'feedback', label: '语音反馈' },
+  // 玩家反馈 (the owner only: it shows transcripts); exists where the page was given the client.
+  { group: 'ops', page: 'feedback', label: '玩家反馈' },
   // 广播 exists only where the page was given the client (the owner or broadcast.send sees it).
   { group: 'players', page: 'broadcast', label: '广播' },
   // 网络梗 (the dictionary's switches) exists where the page has the cast client; cast.read sees it, cast.edit switches.
@@ -121,7 +121,7 @@ export type NavAccess = {
   system?: boolean;
   /** This page was given the 广播 client. Absent = the page does not exist here. */
   broadcast?: boolean;
-  /** This page was given the 语音反馈 client. Absent = the page does not exist here. */
+  /** This page was given the 玩家反馈 client. Absent = the page does not exist here. */
   feedback?: boolean;
 };
 export const PAGES: readonly AdminPage[] = [...navTree().flatMap((g) => groupPages(g).map((i) => i.page)), 'account'];

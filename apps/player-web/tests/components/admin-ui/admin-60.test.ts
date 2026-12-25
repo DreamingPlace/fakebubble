@@ -174,7 +174,7 @@ const PAGE_LOADS = [
   ['points', '积分发放'],
   ['broadcast', '广播'],
   ['conversations', '测试对话'],
-  ['feedback', '语音反馈'],
+  ['feedback', '玩家反馈'],
   ['costs', '消耗表'],
   ['models', '模型与价格'],
   ['system', '系统状态'],

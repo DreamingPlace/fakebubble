@@ -300,7 +300,7 @@ ADMIN_LAYOUT.md).
   - 网络梗 添加词条 / 编辑: 词 · 分类 · 年份 (or 来源) in one row, 释义 the full width under them, the buttons at the form's right edge.
   - 关系与故事 组合故事: 标题 (4) · 开始 · 结束 (结束 ran past the card before).
   - 导出 (every page): three equal columns, each name on top of its box, the dates spanning two, the buttons on their own row at the right.
-- Lines (§18): a toolbar's filter names sit beside their boxes (测试对话, 语音反馈), so the bar is one 40 px row; 共创收件箱's status
+- Lines (§18): a toolbar's filter names sit beside their boxes (测试对话, 玩家反馈), so the bar is one 40 px row; 共创收件箱's status
   chips are as tall as the search box; 版本 is as tall as 发布; 名片's name chips and 新管理员's presets are 40 px; the danger zone's
   hold button sits on its name box's line; 欢迎内容's handle, number, share and × sit on the words' first line.
 - 系统状态 is back to its layout before phase 10 (运行版本 · 结果未知的调用 · 安全 first, then 价格, 未确认的调用, 预算, 清理与开关,
@@ -318,7 +318,7 @@ ADMIN_LAYOUT.md).
   screen readers read all). The filter bar and
   the table end on the page header's right edge (the search box takes what the filters leave). A sortable header reads like the others.
 - 模型与价格 审核对比: the paid start and 导出摘要 on one line, no box around the start, no gaps for empty parts; the fold has no indent.
-- 语音反馈: a breakdown with no rows is left out (it showed as a header with nothing under it).
+- 玩家反馈: a breakdown with no rows is left out (it showed as a header with nothing under it).
 - The check: `pnpm check:web:all -- admin-audit` gained `rows`, `tablerows` and `fill` (scripts/admin-audit-rules.ts). Exempt: Part 44's
   多轮预演 table (it scrolls inside its card by design) and the draft history tables (草稿记录, owned by the redesign thread, left
   as they are). A sticky bar (保存草稿) is not on the line of what scrolls under it; a grown text box is on its first line; a card in

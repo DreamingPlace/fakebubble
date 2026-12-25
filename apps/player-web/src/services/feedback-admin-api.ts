@@ -1,4 +1,4 @@
-/** 语音反馈: the owner's counts and 👎 list. Same session and routes as every admin page. */
+/** 玩家反馈: the owner's counts and 👎 list. Same session and routes as every admin page. */
 export type FeedbackRange = 7 | 30 | 90;
 export type FeedbackFilter = {
   range: FeedbackRange;
@@ -9,6 +9,8 @@ export type FeedbackFilter = {
 };
 export type FeedbackCounts = {
   total: { up: number; down: number; downVoice: number; downContent: number };
+  /** The 👎 items not yet 已听, of every age (the range does not apply). */
+  unheard: number;
   byCharacter: { characterId: string; label: string; up: number; down: number }[];
   byWriter: { writer: string; label: string; up: number; down: number }[];
   byModel: { model: string; up: number; down: number }[];
@@ -65,6 +67,7 @@ export class FeedbackAdminClient {
         downVoice: count(total.downVoice),
         downContent: count(total.downContent),
       },
+      unheard: count(r.unheard),
       byCharacter: array(r.byCharacter).map((v) => {
         const { up, down, o } = pair(v);
         return { characterId: string(o.characterId), label: string(o.label), up, down };

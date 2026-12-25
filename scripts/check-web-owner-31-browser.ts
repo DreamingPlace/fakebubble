@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { ADMIN_AUDIT_RULES } from './admin-audit-rules.ts';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 
 /**
  * Checks in a REAL browser (Chromium) on the synthetic site of console-fixture-24b6.ts: 首页顺序 (drag by keyboard, saved for the home page),
  * the avatar upload (circle, 保存草稿, 发布 with no 预演, the public picture's headers), 整理预演 (select, one confirm naming the count,
- * the bills stay), 测试对话 deletion and 已关闭账号 (policy, list, delete one) - and what a non-owner does NOT see. At 1440×900 and 1280×800.
+ * the bills stay), 测试对话 deletion and 已关闭账号 (policy, list, delete one), 玩家反馈 (its name, its table, the 未听 items of any age) -
+ * and what a non-owner does NOT see. At 1440×900 and 1280×800.
  *
  * usage: node scripts/check-web-owner-31-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
  */
@@ -404,6 +406,177 @@ try {
     assert.equal(await page.locator('.review-list input[type=checkbox]').count(), 0);
     assert.equal(await page.locator('.closed-panel:visible').count(), 0);
     await page.close();
+  }
+  // =============== 5. 玩家反馈 (owner) ===============
+  {
+    // Six 👎 and one 👍 with their texts: one 未听 and one 已听 are 40 days old, outside the 7-day range.
+    const DAY = 86_400_000;
+    f.store.db.exec('PRAGMA foreign_keys=OFF');
+    f.store.run("INSERT INTO api_players VALUES ('fb-player',?)", T);
+    f.store.run("INSERT INTO worlds VALUES ('fb-world','fb-player','UTC','{}')");
+    f.store.run(
+      "INSERT INTO web_principals(id,player_id,world_id,kind) VALUES ('fb-who','fb-player','fb-world','guest')",
+    );
+    const rate = (
+      n: number,
+      characterId: string,
+      daysAgo: number,
+      body: string,
+      o: { up?: true; heard?: true } = {},
+    ) => {
+      const at = T - daysAgo * DAY;
+      f.store.run("INSERT OR IGNORE INTO world_characters VALUES ('fb-world',?,'new')", characterId);
+      f.store.run(
+        "INSERT OR IGNORE INTO conversations VALUES ('fb-world',?,'private',?)",
+        `fb-${characterId}`,
+        characterId,
+      );
+      const say = (id: string, kind: 'player' | 'character', text: string) =>
+        f.store.run(
+          `INSERT INTO messages(id,world_id,conversation_id,author_kind,author_id,body,created_at,delivery,proactive) VALUES (?,'fb-world',?,?,?,?,?,'text',0)`,
+          id,
+          `fb-${characterId}`,
+          kind,
+          kind === 'player' ? 'fb-world' : characterId,
+          text,
+          at,
+        );
+      say(`fb-said-${n}`, 'player', '今天下班好晚，路上都没人了');
+      say(`fb-reply-${n}`, 'character', body);
+      f.store.run(
+        `INSERT INTO web_operations(id,principal_id,request_id,payload_hash,world_id,conversation_id,character_id,input_message_id,ip_window_id,status,quota_state,created_at,deadline_at,metering_type)
+        VALUES (?,'fb-who',?,?,'fb-world',?,?,?,NULL,'published','used',?,?,'entitled')`,
+        `fb-op-${n}`,
+        `fb-req-${n}`,
+        'p'.repeat(64),
+        `fb-${characterId}`,
+        characterId,
+        `fb-said-${n}`,
+        at,
+        at + 60_000,
+      );
+      f.store.run(
+        `INSERT INTO web_publication_items(operation_id,ordinal,message_id,media_id,origin) VALUES (?,0,?,?,'narrative')`,
+        `fb-op-${n}`,
+        `fb-reply-${n}`,
+        `fb-media-${n}`,
+      );
+      f.store.run(
+        "INSERT INTO web_feedback VALUES ('fb-who',?,'fb-world',?,?,?,?,?,?,?,?,?,?)",
+        `fb-reply-${n}`,
+        `fb-${characterId}`,
+        characterId,
+        `fb-op-${n}`,
+        o.up ? 'up' : 'down',
+        o.up ? null : n % 2 ? 'voice' : 'content',
+        n % 2 ? 'v8' : 'v7',
+        n % 2 ? 'deepseek' : 'gemini',
+        at,
+        at,
+        o.heard ? at : null,
+      );
+    };
+    rate(1, 'jojo', 1, '那你到家先把鞋踢掉，坐一会儿再去洗澡，灯给你留着呢');
+    rate(2, 'chen-jimi', 2, '哦');
+    rate(3, 'wei-guagua', 3, '路上小心点，到家说一声', { heard: true });
+    rate(4, 'jojo', 4, '我也刚忙完，正好陪你走一段');
+    rate(5, 'jojo', 1, '在呢在呢', { up: true });
+    rate(6, 'jojo', 40, '四十天前还没处理的这一条');
+    rate(7, 'jojo', 40, '四十天前已经听过的这一条', { heard: true });
+    f.store.db.exec('PRAGMA foreign_keys=ON');
+
+    const page = await open(f.context, 'feedback', 1280, 800);
+    const panel = page.locator('section[data-panel="feedback"]');
+    const list = panel.locator('.ot[aria-label="踩"]');
+    const rows = list.locator('.ot-item');
+    const pending = panel.locator('[data-seg="unheard"] > span').first();
+    const pick = async (id: string) => {
+      await panel.locator(`[data-seg="${id}"]`).click();
+      await page.waitForTimeout(700);
+    };
+    await rows.first().waitFor({ timeout: 15_000 });
+    assert.equal((await page.locator('.admin-nav [data-page="feedback"]').textContent())?.trim(), '玩家反馈');
+    assert.match((await panel.locator('.page-head h2').textContent()) ?? '', /^玩家反馈/, 'the page title');
+    assert.ok(!((await page.locator('.admin-shell').textContent()) ?? '').includes('语音反馈'), 'the old name is gone');
+
+    // the tables are the console's own, and every header is on screen, on its row's columns
+    assert.equal(await panel.locator('[class^="fb-"], [class*=" fb-"]').count(), 0, 'no class without a rule');
+    const seen = await panel.evaluate((node: HTMLElement) =>
+      [...node.querySelectorAll<HTMLElement>('.ot')].map((table) => {
+        const head = table.querySelector<HTMLElement>('.ot-head')!;
+        const row = table.querySelector<HTMLElement>('.ot-row')!;
+        const left = (n: Element) => Math.round(n.getBoundingClientRect().left);
+        return {
+          name: table.getAttribute('aria-label'),
+          display: getComputedStyle(head).display,
+          headers: [...head.children]
+            .filter((c) => !c.hasAttribute('aria-hidden'))
+            .map((c) => {
+              const r = c.getBoundingClientRect();
+              return { text: c.textContent, on: r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth };
+            }),
+          aligned: [...head.children].every((c, i) => left(c) === left(row.children[i]!)),
+        };
+      }),
+    );
+    assert.deepEqual(
+      seen.map((t: { name: string }) => t.name),
+      ['按角色', '按回复写法', '按模型', '踩'],
+    );
+    assert.deepEqual(
+      seen[3].headers.map((c: { text: string }) => c.text),
+      ['时间', '对话', '踩的是', '回复', '语音', '已听'],
+    );
+    for (const t of seen) {
+      assert.equal(t.display, 'grid', `${t.name}: the shared table's own layout`);
+      assert.ok(t.aligned, `${t.name}: a header stands over its column`);
+      assert.deepEqual(
+        t.headers.filter((c: { on: boolean }) => !c.on),
+        [],
+        `${t.name}: every header is visible at 1280`,
+      );
+    }
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      'the page does not scroll sideways',
+    );
+    await snap(page, 'feedback-1280');
+
+    // 7 天: the figures follow the range; an item still 未听 stays, however old, and a 已听 one of that age does not
+    await pick('7');
+    const figures = await panel.locator('.ov-big').allTextContents();
+    assert.deepEqual(figures, ['1', '4', '2', '2'], '赞 · 踩 · 语音 · 内容 of the 7 days');
+    assert.equal(await rows.count(), 5);
+    assert.equal(
+      await list.locator('.ot-row', { hasText: '四十天前还没处理的这一条' }).count(),
+      1,
+      'the old 未听 item',
+    );
+    assert.equal(await list.locator('.ot-row', { hasText: '四十天前已经听过的这一条' }).count(), 0);
+    assert.equal(await pending.textContent(), '未听 4', 'the count takes every age');
+    await pick('unheard');
+    assert.equal(await rows.count(), 4, '未听 lists what it counts');
+    await snap(page, 'feedback-unheard-7-days-1280');
+    await pick('90');
+    assert.equal(await pending.textContent(), '未听 4', 'and no range changes it');
+
+    // a row opens the whole turn; 标为已听 takes the item off the count
+    const old = rows.filter({ hasText: '四十天前还没处理的这一条' });
+    await old.locator('.ot-row').click();
+    await old.locator('.ot-detail .admin-kv').waitFor();
+    assert.match((await old.locator('.ot-detail').textContent()) ?? '', /今天下班好晚，路上都没人了/);
+    await snap(page, 'feedback-open-row-1280');
+    // the layout rules on the page WITH data and a row open (admin-audit sees this page empty)
+    for (const [rule, found] of Object.entries(await page.evaluate(ADMIN_AUDIT_RULES, {})))
+      assert.deepEqual(found, [], `layout rule ${rule}`);
+    await old.locator('[data-heard]').click();
+    await page.waitForTimeout(700);
+    assert.equal(await pending.textContent(), '未听 3');
+    await page.close();
+
+    const other = await open(helper, 'characters/jojo');
+    assert.equal(await other.locator('.admin-nav [data-page="feedback"]:visible').count(), 0, 'the owner only');
+    await other.close();
   }
   assert.deepEqual(errors, []);
   console.log('part 31 browser: ok');

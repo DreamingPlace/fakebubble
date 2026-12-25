@@ -179,7 +179,7 @@ type Port = Pick<
     Partial<Pick<CocreationWordingsClient, 'setEnabled'>>;
   /** 测试对话 (CHAT_REVIEW_ENABLED; the page only appears when the session says the switch is on). */
   conversations?: Pick<ConversationsAdminClient, 'list' | 'detail' | 'export'>;
-  /** 语音反馈 (the owner only). Optional: a page without it has no 语音反馈 in the nav. */
+  /** 玩家反馈 (the owner only). Optional: a page without it has no 玩家反馈 in the nav. */
   feedback?: AccountAdminApi['feedback'];
   /** The owner's operations. Optional: a page without it draws none of them. */
   owner?: Pick<
