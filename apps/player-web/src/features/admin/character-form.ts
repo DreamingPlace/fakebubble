@@ -7,6 +7,8 @@ import { dateField } from './ui/date-field.ts';
 import { evenWeights, upgradeWelcomes, type WelcomeLine } from '../../../../../packages/contracts/web-welcomes.ts';
 import { newLineId, welcomeList } from './welcome-list.ts';
 import { paletteList, type PaletteEntry } from './palette-list.ts';
+import { sentenceList } from './ui/sentence-list.ts';
+import { PUBLIC_FACTS_MAX, PUBLIC_FACT_MAX_LENGTH } from '../../../../../packages/contracts/public-facts.ts';
 import { avatarField, type AvatarHost } from './owner/avatar-field.ts';
 import { markDirty } from './ui/unsaved.ts';
 import { growBox, shortInput } from './ui/grow-box.ts';
@@ -103,6 +105,8 @@ export function editedCharacter(
     color?: string;
     canon: string;
     voice: null | { profileId: string; version: number; speed: number; referenceId?: string };
+    /** 公开资料, as typed. Blank lines are dropped; none left removes the key. Absent = keep what the base says. */
+    publicFacts?: string[];
     /** 成长中 (seed character). Absent = keep what the base says. */
     seed?: boolean;
     /** The picture; null = none. Absent = keep what the base says. */
@@ -117,6 +121,11 @@ export function editedCharacter(
   // The key is absent, not false, for a finished character: a profile without it hashes exactly as it always did.
   if (values.seed === true) t.seed = true;
   else if (values.seed === false) delete t.seed;
+  if (values.publicFacts !== undefined) {
+    const facts = values.publicFacts.map((line) => line.trim()).filter(Boolean);
+    if (facts.length) t.publicFacts = facts;
+    else delete t.publicFacts;
+  }
   let settings: Record<string, JsonValue>;
   try {
     const parsed: unknown = JSON.parse(values.canon);
@@ -340,6 +349,7 @@ export function changedSections(published: CharacterProfile | null, draft: Chara
           t.id,
           t.name,
           t.birthDate ?? null,
+          t.publicFacts ?? null,
           p.displayName,
           p.publicDescription,
           p.color ?? null,
@@ -420,6 +430,25 @@ export function characterForm(
     const row = el('label');
     row.dataset.kind = 'short';
     row.append(el('span', '设定生日（可选）'), birthDate.root);
+    identity.append(row);
+  }
+  // 公开资料 sits with the birthday: both are what teammates know about her.
+  const publicFacts = sentenceList(base.template.publicFacts ?? [], {
+    label: '公开资料',
+    limit: PUBLIC_FACT_MAX_LENGTH,
+    max: PUBLIC_FACTS_MAX,
+    onChange: () => onChange(),
+  });
+  {
+    const row = el('div'),
+      label = el('span', '公开资料');
+    row.className = 'cn-field';
+    label.className = 'cn-label';
+    hoverValue(
+      label,
+      `队友知道的事实，最多 ${PUBLIC_FACTS_MAX} 条，每条 ${PUBLIC_FACT_MAX_LENGTH} 字；不写口头禅和说话方式`,
+    );
+    row.append(label, publicFacts.node);
     identity.append(row);
   }
   const publicDescription = field(identity, '公开简介', base.presentation.publicDescription, { kind: 'one', max: 500 });
@@ -591,6 +620,7 @@ export function characterForm(
       id: id.value,
       name: name.value,
       birthDate: birthDate.value,
+      publicFacts: publicFacts.read(),
       persona: persona.value,
       displayName: displayName.value,
       publicDescription: publicDescription.value,
@@ -648,6 +678,7 @@ export function characterForm(
       }
       // (after the generic pass above: the lists keep their own limits, e.g. no ninth line, when they are enabled again)
       welcomes.setDisabled(disabled);
+      publicFacts.setDisabled(disabled);
       colours.setDisabled(disabled);
       parts.setDisabled(disabled);
     },

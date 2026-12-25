@@ -154,7 +154,11 @@ test('24b-3 角色工作台: switching sections keeps what was typed, a dot mark
     '版本历史',
   ]);
   const items = railItems(f.rail);
-  const persona = f.root.querySelectorAll('textarea')[1]!;
+  // The 性格 section's own box, wherever it falls among the page's boxes.
+  const section = f.root
+    .querySelectorAll('fieldset')
+    .find((set) => set.querySelector('legend')!.textContent === '性格')!;
+  const persona = section.querySelector('textarea')!;
   items[2]!.click();
   assert.equal(current(f.rail), '性格');
   assert.equal(items[2]!.getAttribute('aria-current'), 'true');

@@ -41,6 +41,7 @@ type ProfileLike = {
     name: string;
     persona: string;
     birthDate?: unknown;
+    publicFacts?: unknown;
     seed?: unknown;
     authorCanon?: unknown;
     voice?: unknown;
@@ -71,6 +72,7 @@ const GROUPS: readonly [string, (p: ProfileLike) => unknown][] = [
       p.template.id,
       p.template.name,
       p.template.birthDate ?? null,
+      p.template.publicFacts ?? null,
       p.presentation.displayName,
       p.presentation.publicDescription,
     ],

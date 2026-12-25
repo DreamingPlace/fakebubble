@@ -292,3 +292,10 @@ Source: `apps/player-web/src/features/admin/models-view.ts`, `apps/player-web/sr
 | **首位后中断：玩家又发言** | hover: 第一位回复后玩家又发了消息，后面的人不再接话。 A turn whose picked speakers had all answered was not cut |
 | **群聊回复失败** · **群聊回复跳过** · **群聊回复结果未知** | hover: 不含结果未知的回复。 · 已排队、还没发出调用，玩家又发了消息。 (`GROUP_SPEAKER_SKIPPED`) · 供应商可能执行过，不会重试。 (`PROVIDER_UNCONFIRMED`) |
 | **群聊扣点** · **私聊扣点** | hover (both): 发起时扣的点数，之后退回的不减，和消耗表的「用掉的点数」算法一样。 |
+
+## 公开资料 (角色工作台 → 身份与展示)
+| Where | Words |
+|---|---|
+| under 设定生日, a list of up to 5 one-line rows, empty by default | label **公开资料** (hover: 队友知道的事实，最多 5 条，每条 30 字；不写口头禅和说话方式) · button **＋ 添加一条** (off at 5) |
+| 草稿记录 and 版本历史 | **公开资料**, the lines one under another (— when there are none) |
+| a list the server refuses | the sentence of `INVALID_TEMPLATE` |

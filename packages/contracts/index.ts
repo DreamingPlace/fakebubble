@@ -32,6 +32,8 @@ export interface CharacterTemplate {
   authorCanon?: { kind: 'author_canon'; settings: Record<string, JsonValue> };
   // a seed ("成长中") character - only `true` is ever stored; absent means a finished character. Frozen with the template.
   seed?: true;
+  // 公开资料 (public-facts.ts): plain facts any teammate may know. They reach teammates' prompts, never her own. Absent when none.
+  publicFacts?: string[];
 }
 // Trusted application context, resolved from credentials by the future HTTP layer.
 export interface PlayerContext {
@@ -237,10 +239,10 @@ export interface TextGenerationRequest {
   chatReset?: { at: number; by: import('./web-chat-reset.ts').WebResetBy; opening?: true };
   /**
    * (v8 only): the compact roster of the OTHER published characters, in the console's catalog order: a name, the aliases
-   * others may use and the cast card's one-liner, and, only when there is one, her birthday as "MM-DD" (never the year). No hidden setting, no relationship.
+   * others may use and the cast card's one-liner, and, only when there is one, her birthday as "MM-DD" (never the year) and her 公开资料. No hidden setting, no relationship.
    * Absent on a v7 request.
    */
-  roster?: { name: string; aliases: string[]; oneLiner: string; birthday?: string }[];
+  roster?: { name: string; aliases: string[]; oneLiner: string; birthday?: string; publicFacts?: string[] }[];
   /**
    * (v8 only): the character's OWN names, each with its kind (自称 / 别名 / 中性称呼 / 黑称 / 饰演过的角色) and her attitude to it
    * (likes / ok / dislikes): the published cast file's aliases merged with the profile settings (the cast file wins on a conflict),

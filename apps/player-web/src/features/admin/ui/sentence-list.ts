@@ -27,7 +27,8 @@ const node = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string,
 
 export function sentenceList(
   initial: readonly string[],
-  options: { label: string; limit?: number; onChange: () => void; addText?: string },
+  /** `limit`: characters in one item; `max`: items in the list (no more can be added). */
+  options: { label: string; limit?: number; max?: number; onChange: () => void; addText?: string },
 ): SentenceList {
   const root = node('div', 'sl');
   const list = node('div', 'sl-rows');
@@ -54,7 +55,7 @@ export function sentenceList(
       r.del.disabled = locked || idle;
       r.del.dataset.idle = String(idle);
     });
-    add.disabled = locked;
+    add.disabled = locked || (options.max !== undefined && rows.length >= options.max);
   };
   const touched = () => {
     paint();
