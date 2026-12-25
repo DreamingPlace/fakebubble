@@ -241,6 +241,24 @@ test('the safety stop: a first reply the guard rewrote for a safety reason ends 
   assert.deepEqual(f.turns(), [['ended', 'done', 0]]);
 });
 
+test('distress: a first reply whose record says the player is in distress ends the turn, rewritten or not', async (t) => {
+  const run = async (options: Parameters<typeof groupReplies>[1], replies: number) => {
+    const f = setup(t, options);
+    f.say('在吗');
+    f.close();
+    for (let i = 0; i < replies; i++) assert.ok(await f.answer());
+    assert.equal(await f.answer(), null);
+    return f.turns();
+  };
+  // The reply is published as written: the player's words alone end the turn.
+  assert.deepEqual(await run({ distress: () => true }, 1), [['ended', 'safety', 0]]);
+  assert.deepEqual(await run({ distress: () => true, singleCall: true }, 1), [['ended', 'safety', 0]]);
+  assert.deepEqual(await run({ distress: () => false }, 3), [['ended', 'done', 0]]);
+  // Only the first speaker's record counts, as with the rewrites.
+  let first: string | undefined;
+  assert.deepEqual(await run({ distress: (id) => (first ??= id) !== id }, 3), [['ended', 'done', 0]]);
+});
+
 test('the player speaks again: speakers not started are skipped, the reply being written arrives without autoplay', async (t) => {
   // The player says more while the second speaker's writer call is out.
   let interrupt: (() => void) | undefined;

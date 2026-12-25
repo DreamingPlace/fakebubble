@@ -92,6 +92,8 @@ export function groupReplies(
   options: {
     /** The guard's answer for this character's draft; none: the draft is published as written. */
     fixes?: (characterId: string) => Fix[];
+    /** The guard's `distress` record for this character's draft; none: the guard's answer has no such key. */
+    distress?: (characterId: string) => boolean;
     /** A character whose writer call is lost: it may or may not have run. */
     lost?: (characterId: string) => boolean;
     /** A character whose reply could not be voiced: it is published as text. */
@@ -147,6 +149,7 @@ export function groupReplies(
       }
       const check = {
         fixes: options.fixes?.(characterId) ?? [],
+        ...(options.distress ? { distress: options.distress(characterId) } : {}),
         mode: 'casual',
         endsSession: false,
         topics: [],

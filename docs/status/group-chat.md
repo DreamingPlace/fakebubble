@@ -28,7 +28,9 @@ input only).
 The turn ends early when:
 
 - a speaker's reply is not published (failed, cancelled or unknown; an unknown call is never made again);
-- the guard rewrote the first speaker's reply for `distress`, `hidden_setting`, `other_conversation` or `denied_ai`;
+- the guard's record of the first speaker's reply says the player is in real distress (`distress`, judged on the player's
+  bubbles, whatever the reply did), or the guard rewrote that reply for `distress`, `hidden_setting`, `other_conversation` or
+  `denied_ai`. An answer without the record ends the turn only for a rewrite;
 - the player sends a new bubble to the group: speakers not admitted yet are skipped, and so is one admitted whose text call was
   never sent (its operation ends `cancelled` with `GROUP_SPEAKER_SKIPPED`; nothing of it stays reserved). A call already sent is
   never dropped: that reply still arrives, marked `autoplay: false` in the history;
@@ -60,13 +62,14 @@ to 100). Every administrator reads it; only the owner saves. Without a saved row
 ## The writer's notes and their pin
 
 A group reply is a `naturalWriter` request with a `conversation` of kind `group`. It uses every prompt and pin of a private
-natural reply (see [natural-guard.md](natural-guard.md)); a group adds two notes and a limit, pinned together in
+natural reply (see [natural-guard.md](natural-guard.md)); a group adds two notes, one guard record and a limit, pinned
+together in
 [`writer-v8.ts`](../../apps/server/generation/writer-v8.ts):
 
-- `WRITER_GROUP_SHA256 = 02c2e133012f62a59721a2ba0939d841a0bc9bc3b197736d86a2770222dbbe09`.
+- `WRITER_GROUP_SHA256 = 758f0f5f114b4c13ed8809377e74a9406ba5c8a63635e2dbed9db835404aef38`.
   `groupChatFingerprint()` covers the [writer's note](../../prompts/group/group-writer.md), the
-  [guard's note](../../prompts/group/group-guard.md) and the number of bubbles one member may answer with (2). The hash is the
-  SHA-256 of the JSON-serialized fingerprint.
+  [guard's note](../../prompts/group/group-guard.md), the `distress` key the guard's tool gains and the number of bubbles one
+  member may answer with (2). The hash is the SHA-256 of the JSON-serialized fingerprint.
 
 The writer's note is a key of the user message, beside the batch note, so a character's system message is the same in her private
 chat and in a group. The guard's note follows the lighter guard's prompt. A private request carries neither, and no other pin
@@ -75,6 +78,9 @@ covers them.
 Both [`workers/web-cloudflare/generation.ts`](../../workers/web-cloudflare/generation.ts) and
 [`apps/server/generation/web-text-job.ts`](../../apps/server/generation/web-text-job.ts) check the pin for a group request before any
 provider call. A mismatch refuses generation with `WEB_WRITER_PIN_MISMATCH`.
+
+Adjacent bubbles of a group reply that say the same thing (the same letters and digits, leaving out punctuation and the closing
+sound; emoji-only lines must be equal) are merged into the first before the limit of 2 is applied.
 
 What a group request holds, and what it leaves out:
 

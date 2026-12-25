@@ -10,6 +10,8 @@ import {
   groupChatHash,
   writerDraftMessages,
   writerGuardMessages,
+  writerGuardTool,
+  parseWriterDraft,
   type WriterDraft,
 } from '../../../../apps/server/generation/writer-v8.ts';
 import { textRequest } from '../../../text-fixtures.ts';
@@ -129,6 +131,51 @@ test('a group reply is at most two bubbles; a private one keeps its own limit', 
   assert.equal(GROUP_MAX_BUBBLES, 2);
   assert.deepEqual(kept(talk(true)), lines.slice(0, 2));
   assert.deepEqual(kept(talk(false)), lines);
+});
+
+const CHECK = { fixes: [], mode: 'casual', endsSession: false, topics: [], factOps: [] };
+
+test('a group guard records distress; a private one does not, and a record without it is still taken', () => {
+  const asked = (request: TextGenerationRequest) => writerGuardTool(request).function.parameters;
+  assert.deepEqual(asked(talk(true)).properties.distress, { type: 'boolean' });
+  assert.ok(asked(talk(true)).required.includes('distress'));
+  assert.equal(asked(talk(false)).properties.distress, undefined);
+  const stored = (request: TextGenerationRequest, record: object) =>
+    applyWriterGuard({ ...CHECK, ...record }, DRAFT(['好呀']), request).distress;
+  assert.equal(stored(talk(true), { distress: true }), true);
+  assert.equal(stored(talk(true), { distress: false }), false);
+  assert.equal(stored(talk(true), {}), undefined);
+  assert.throws(() => stored(talk(true), { distress: 'yes' }), { code: 'INVALID_REVIEW_SCHEMA' });
+  assert.throws(() => stored(talk(false), { distress: true }), { code: 'INVALID_REVIEW_SCHEMA' });
+});
+
+test('a plan line in a group draft never reaches the guard', () => {
+  for (const text of [
+    '【读到】想聊天\n【目的】开心：逗一下\n好呀',
+    '读到：想聊天\n目的：开心\n好呀',
+    '【读到】想聊天\n【目的】开心\n【回复】好呀',
+  ]) {
+    const draft = parseWriterDraft({ text }, talk(true));
+    assert.deepEqual(userOf(writerGuardMessages(talk(true), draft)).draft, [{ index: 0, text: '好呀' }], text);
+  }
+});
+
+test('a group reply merges a repeated bubble before the limit, so no other bubble is dropped for it', () => {
+  const kept = (lines: string[], request = talk(true), fixes: object[] = []) =>
+    applyWriterGuard({ ...CHECK, fixes }, DRAFT(lines), request).bubbles.map((bubble) => bubble.text);
+  for (const again of ['早点睡', '早点睡～', '早点睡哦！', ' 早点睡啦 '])
+    assert.deepEqual(kept(['早点睡', again, '明天见']), ['早点睡', '明天见'], again);
+  assert.deepEqual(kept(['哈哈哈', '哈哈哈！', '明天见']), ['哈哈哈', '明天见']);
+  assert.deepEqual(kept(['🥺', '🥺', '明天见']), ['🥺', '明天见']);
+  // A replacement that repeats its neighbour is merged too.
+  const fix = { index: 1, reason: 'incoherent_reply', text: '早点睡呀' };
+  assert.deepEqual(kept(['早点睡', '早点睡着啦不对', '明天见'], talk(true), [fix]), ['早点睡', '明天见']);
+  // Different words, other sounds, and lines that are not next to each other stay as they are.
+  assert.deepEqual(kept(['第一条', '第二条']), ['第一条', '第二条']);
+  assert.deepEqual(kept(['🥺', '🥰']), ['🥺', '🥰']);
+  assert.deepEqual(kept(['哈哈', '啊啊']), ['哈哈', '啊啊']);
+  assert.deepEqual(kept(['好呀', '明天见', '好呀']), ['好呀', '明天见']);
+  assert.deepEqual(kept(['早点睡', '早点睡'], talk(false)), ['早点睡', '早点睡']);
 });
 
 test('a group request is written on the natural path or not at all', () => {

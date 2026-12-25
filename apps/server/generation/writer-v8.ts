@@ -170,15 +170,22 @@ const todayBlock = (request: TextGenerationRequest) => (request.todayContext ? `
 
 /** A member speaks in at most this many bubbles of a group chat (each one is a voice clip); a private reply keeps its own limits. */
 export const GROUP_MAX_BUBBLES = 2;
+/** The guard's record of a group reply: whether the player is in real distress, whatever the reply did. */
+const distressSchema = { type: 'boolean' };
 /**
  * What a group chat adds to a `naturalWriter` request: the writer's note (beside the batch note, so the system message of a
- * character is the same in her private chat and in a group), the guard's note and the bubble limit. Only a request whose
- * `conversation` is a group carries any of it. Changing one of them changes this hash on purpose.
+ * character is the same in her private chat and in a group), the guard's note, the record the guard adds and the bubble limit.
+ * Only a request whose `conversation` is a group carries any of it. Changing one of them changes this hash on purpose.
  */
-export const groupChatFingerprint = () => [PROMPTS_GROUP.groupWriter, PROMPTS_GROUP.groupGuard, GROUP_MAX_BUBBLES];
+export const groupChatFingerprint = () => [
+  PROMPTS_GROUP.groupWriter,
+  PROMPTS_GROUP.groupGuard,
+  distressSchema,
+  GROUP_MAX_BUBBLES,
+];
 export const groupChatHash = () => createHash('sha256').update(JSON.stringify(groupChatFingerprint())).digest('hex');
 /** The pin: the generation Worker refuses a group request when the group notes do not hash to exactly this. */
-export const WRITER_GROUP_SHA256 = '02c2e133012f62a59721a2ba0939d841a0bc9bc3b197736d86a2770222dbbe09';
+export const WRITER_GROUP_SHA256 = '758f0f5f114b4c13ed8809377e74a9406ba5c8a63635e2dbed9db835404aef38';
 export const isGroupRequest = (request: Pick<TextGenerationRequest, 'conversation'>) =>
   request.conversation?.kind === 'group';
 /**
@@ -231,6 +238,7 @@ export function writerGuardTool(request: TextGenerationRequest) {
     },
     mode: { type: 'string', enum: ['casual', 'conflict_apology'] },
     endsSession: { type: 'boolean' },
+    ...(isGroupRequest(request) ? { distress: distressSchema } : {}),
     ...bookkeeping,
   };
   return {
@@ -769,6 +777,20 @@ export function capLines(
   return out;
 }
 
+/** The sounds a line can end on without saying anything more. */
+const LINE_ENDING = /[啊呀哦喔噢啦呢吧嘛哈呐哟耶欸诶咯喽]+$/u;
+/** What a line says: its letters and digits without the closing sound. A line with no words (emoji) is only itself. */
+function wordsOf(text: string) {
+  const letters = text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '');
+  return letters.replace(LINE_ENDING, '') || letters || text.trim();
+}
+/** Of adjacent lines that say the same thing, only the first. */
+const mergeRepeats = (lines: readonly Line[]) =>
+  lines.filter((line, at) => at === 0 || wordsOf(line.text) !== wordsOf(lines[at - 1]!.text));
+
 const bubbleOf = (text: string): DialogueBubble => ({ text, expression: 'neutral' });
 
 /**
@@ -822,12 +844,17 @@ export function applyWriterGuard(
 ): DialogueCandidate {
   const writerDraft = draft as WriterDraft;
   ensure(isPlain(value), 'INVALID_REVIEW_SCHEMA');
+  const group = isGroupRequest(request);
+  // An answer without the record is taken: the reply then ends a turn only for what the guard rewrote.
+  const recorded = group && value.distress !== undefined;
+  ensure(!recorded || typeof value.distress === 'boolean', 'INVALID_REVIEW_SCHEMA');
   const keys = [
     'fixes',
     'mode',
     'endsSession',
     'topics',
     'factOps',
+    ...(recorded ? ['distress'] : []),
     ...(request.sceneContext ? ['sceneUpdate'] : []),
     ...(request.relationshipContext?.auditEnabled ? ['relationshipEvents'] : []),
   ];
@@ -869,10 +896,10 @@ export function applyWriterGuard(
     reasons.push(fix.reason as GuardReason);
   }
   const limits = bubbleLimits(request.deliveryMode)[value.mode];
-  const capped = capLines(
-    lines,
-    isGroupRequest(request) ? { ...limits, maxBubbles: Math.min(limits.maxBubbles, GROUP_MAX_BUBBLES) } : limits,
-  );
+  // A group's repeats go before the limit, so it never drops another line for one.
+  const capped = group
+    ? capLines(mergeRepeats(lines), { ...limits, maxBubbles: Math.min(limits.maxBubbles, GROUP_MAX_BUBBLES) })
+    : capLines(lines, limits);
   ensure(capped.length > 0, 'INVALID_BUBBLES');
   const bubbles = capped.map((line) => bubbleOf(line.text));
   const required = request.requiredMessageIds;
@@ -902,6 +929,7 @@ export function applyWriterGuard(
   );
   candidate.reviewChanged = reasons.length > 0;
   candidate.guardReasons = reasons;
+  if (recorded) candidate.distress = value.distress as boolean;
   if (writerDraft.plan) candidate.plan = { ...writerDraft.plan };
   // The final bubbles may have lost a foreign-script word or a whole bubble (the same pure step `applyTextReview` ran): the markup
   // follows the bubbles that are left, and a bubble that was changed speaks as plain text, since its markup still holds the words.
