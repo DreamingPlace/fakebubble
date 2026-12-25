@@ -190,14 +190,14 @@ test('22a the list shows tier, N / cap, created, codes, redeemed, revoked and ho
   await f.view.load();
   assert.deepEqual(
     f.node.querySelectorAll('thead th').map((th) => th.textContent),
-    // a leading chevron column, 创建 UTC, and the counts as 兑换 / 撤销; the row's actions moved
+    // a leading chevron column, 创建, and the counts as 兑换 / 撤销; the row's actions moved
     // into the open batch (its codes open directly below it), so there is no 操作 column.
-    ['', '批次', '类型', '创建 UTC', '邀请码', '兑换', '撤销', '持有中'],
+    ['', '批次', '类型', '创建', '邀请码', '兑换', '撤销', '持有中'],
   );
   const row = f.node.querySelectorAll('tbody tr')[0]!;
   assert.match(row.textContent, /春季内测/);
   assert.match(row.textContent, /每天 \+50 点 · 上限 1,000 点/);
-  assert.match(row.textContent, /2026-10-01/);
+  assert.match(row.textContent, /2026-09-30/);
   assert.equal(tierText(batch({ tier: 'unlimited', dailyAmount: null, cap: null })), '不限量');
 });
 
@@ -265,7 +265,7 @@ test('22a codes by serial with the holder’s 玩家编号; every revoke asks fi
   // the serial is the first cell on its own ("1"), the # is the column header.
   assert.match(rows[0]!.textContent, /^1/);
   assert.match(rows[0]!.textContent, /K7M2P9QX/);
-  assert.match(rows[0]!.textContent, /2026-11-01/);
+  assert.match(rows[0]!.textContent, /2026-10-31 17:00/);
   assert.doesNotMatch(f.node.textContent, /@|principal|player-/);
   // the code's button reads 撤销 (it is in that code's row).
   f.find('撤销').click();

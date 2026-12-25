@@ -327,6 +327,15 @@ test('page: the owner sees every item', async (t) => {
   for (const page of ['characters', 'cocreation', 'invites', 'members']) assert.equal(hiddenOf(f, page), false, page);
 });
 
+test('page: the header names the zone of every time once, with the abbreviation of now, while signed in', async (t) => {
+  const f = setup(t, session([], 'owner'));
+  await flush();
+  const zone = f.root.querySelector('#admin-zone');
+  assert.equal(zone.hidden, false);
+  assert.match(zone.textContent, /^时间：洛杉矶（P[SD]T）$/);
+  assert.match(f.root.innerHTML, /<header class="admin-topbar">[\s\S]*id="admin-zone" hidden[\s\S]*<\/header>/);
+});
+
 test('page: after login the first page the administrator may use opens, not always 邀请码', async (t) => {
   for (const [permissions, page] of [
     [['cocreation.read'], 'cocreation'],

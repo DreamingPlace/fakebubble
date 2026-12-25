@@ -495,6 +495,8 @@ try {
       await page.waitForTimeout(700);
     };
     await rows.first().waitFor({ timeout: 15_000 });
+    // rated at 10:00 UTC, which is 02:00 in Los Angeles (and was shown as 18:00, UTC+8)
+    assert.equal(await list.locator('.ot-row').first().locator('.ot-cell').nth(0).textContent(), '2026-11-19 02:00:00');
     assert.equal((await page.locator('.admin-nav [data-page="feedback"]').textContent())?.trim(), '玩家反馈');
     assert.match((await panel.locator('.page-head h2').textContent()) ?? '', /^玩家反馈/, 'the page title');
     assert.ok(!((await page.locator('.admin-shell').textContent()) ?? '').includes('语音反馈'), 'the old name is gone');

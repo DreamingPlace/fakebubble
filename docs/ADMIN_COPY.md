@@ -37,14 +37,20 @@ yet (see the top of `docs/ADMIN_LAYOUT.md`).
    never carries an instruction (that is the field's hover tip, rule 5). Good: 「如 身高」, 「#RRGGBB」, 「搜索」. Check: `pnpm check:web:all -- admin-audit`,
    rule `placeholder`.
 7. **Times.**
-   - **Today:** most times on screen are UTC and say so (`dateTimeText` in `system-format.ts`, `utcTime` in `broadcast-view.ts`). Two follow the
-     browser's own zone, without naming it: `when` in `models-view.ts` and the kept-edits line of `ui/edit-keeper.ts`. The lines of 对话回看
-     (`.review-time`) are in the character's own zone (`characterLocalTime` in `apps/server/review/web-chat-review.ts`);
-     the 时间 column of 玩家反馈 is UTC+8 (`apps/server/turns/web-feedback-admin.ts`). Exported times are mostly
-     UTC+8, named in the column heading (`utc8Time` in `apps/server/export/web-export-conversations.ts`); 结束时间 in `web-export-calls.ts` is UTC.
-   - **Target, redesign phase 1 (PR 1.2):** times on screen are America/Los_Angeles, and the zone is shown once, in the console header, not
-     beside each time. Exported times are America/Los_Angeles with the offset written, e.g. `2026-12-24 21:30 -08:00` (`-07:00` in summer time).
-   - **Budgets and costs counted per UTC day keep the label UTC**, today and after PR 1.2, and are not recomputed into Los Angeles days.
+   - **On screen: America/Los_Angeles**, summer time included, written YYYY-MM-DD HH:mm. The zone is named once, in the console header
+     (`.admin-topbar`): **时间：洛杉矶（PST）**, or PDT in summer; no time carries it. One formatter writes them all, whatever the machine's own
+     zone: `dateText`, `timeText`, `dateTimeText` and `dateTimeSecondsText` in `features/admin/system-format.ts`. The hours of the 总览 and
+     消耗表 charts are times too.
+   - **What is counted per UTC day keeps the label UTC** (budgets, costs, 今天（UTC）, 本月) and is not recomputed into Los Angeles days.
+   - **对话回看 is unchanged.** Its lines and 开始 / 最近 times are in the character's own zone (`characterLocalTime` in
+     `apps/server/review/web-chat-review.ts`), as is the simulated time of 预演; its 消失 and 关闭日期 dates are UTC dates.
+   - **The fields that set a time are still UTC and say so** (广播's send time, 兑换截止), and so does the question before a scheduled
+     broadcast, which repeats what was typed.
+   - **The kept-edits line** (`restoreBar` in `ui/edit-keeper.ts`) is still in the browser's own zone, without naming it.
+   - **Exported times** are mostly UTC+8 today, named in the column heading (`utc8Time` in `apps/server/export/web-export-conversations.ts`);
+     结束时间 in `web-export-calls.ts` is UTC. The export dialog's dates are UTC+8.
+   - **Target (PRs 1.3 and 5.3):** the fields that set a time, the exported times and the export date ranges are America/Los_Angeles too;
+     an exported time has the offset written, e.g. `2026-12-24 21:30 -08:00` (`-07:00` in summer time).
 
 ## The words
 | One thing | Use | Not |
@@ -103,7 +109,7 @@ yet (see the top of `docs/ADMIN_LAYOUT.md`).
 | voice | 生成 (the cost is on the button, a second click pays) · 上传 WAV · 试听 · 清除 |
 | the one irreversible step | 发送 asks in place: 「将由 N 个角色，向 M 位注册玩家各发送一条消息 … 发出后不能撤回。」 Everything else explains itself on hover only. |
 
-Times are UTC today (「UTC」 beside the date and the HH:MM field; the target is rule 7). A scheduled broadcast can be 修改 or 取消 until it starts.
+The send time is set in UTC (「UTC」 beside the date and the HH:MM field); the list shows Los Angeles time (rule 7). A scheduled broadcast can be 修改 or 取消 until it starts.
 With a voice the player gets one voice bubble (its words behind 转文字); without, one text bubble per line.
 
 ## Part 44
@@ -220,10 +226,10 @@ labels, and this part does not reword labels.
 | 整份替换 (irreversible-ish: the explanation is allowed here, `data-irreversible`) | 会被移除 N · 会被覆盖 N (names, never ids) and one reason sentence per case (旧格式文件 / 没有来源草稿 / 草稿 #N 已不在记录里 / 草稿 #N 对不上), then 「将移除 N 项、覆盖 M 项。要回到现在这一稿，可以在草稿记录里恢复。」 |
 | problems | `N 个问题：合并后的草稿过不了，请改文件或换一边` · `N 个问题，必须先改文件` · `N 个问题不影响导入，但发布前要处理` · `N 条提醒`, grouped by the character they are about (the existing located-error style) |
 | after | 已合并 / 已替换 / 没有改动 · 草稿 #N |
-| 关系与故事 → 草稿记录 (a fold) | columns 草稿 · 时间（UTC）· 保存者 · 改动; the line of a row: `改了 N 处：角色 2 · 评分 1 …`, `导入文件 · …`, `恢复到 #N · …`, `起点（这之前的改动没有记录）`; 当前 · 恢复到这一稿 (asks in the row: 「把草稿 #N 的内容保存为草稿 #M（不发布）」, 取消 / 确认恢复); an opened row: 新增 / 改动 / 移除 + `角色 · 瓜瓜` and each changed field before → after |
+| 关系与故事 → 草稿记录 (a fold) | columns 草稿 · 时间 · 保存者 · 改动; the line of a row: `改了 N 处：角色 2 · 评分 1 …`, `导入文件 · …`, `恢复到 #N · …`, `起点（这之前的改动没有记录）`; 当前 · 恢复到这一稿 (asks in the row: 「把草稿 #N 的内容保存为草稿 #M（不发布）」, 取消 / 确认恢复); an opened row: 新增 / 改动 / 移除 + `角色 · 瓜瓜` and each changed field before → after |
 | errors | CAST_CONFLICTS_UNRESOLVED · CAST_RESOLUTION_UNKNOWN · CAST_REVISION_NOT_FOUND have sentences in `error-sentences.ts` |
 
-Times are UTC today (the target is rule 7). Nothing here publishes; the 草稿 and its history are the review and the way back.
+Nothing here publishes; the 草稿 and its history are the review and the way back.
 
 ## 重新开始
 | Where | Words |

@@ -244,12 +244,12 @@ test('characterForm: an invalid colour stops the save before anything is sent', 
   assert.throws(() => form.read(), /主色/);
 });
 
-test('the console writes every time as YYYY-MM-DD HH:mm UTC, whatever the browser locale or zone', async () => {
+test('the console writes every time as YYYY-MM-DD HH:mm in Los Angeles, whatever the browser locale or zone', async () => {
   const { when } = await import('../../../src/features/admin/preview/copy.ts');
   const { dateTimeText } = await import('../../../src/features/admin/system-format.ts');
   const at = Date.UTC(2026, 9, 23, 5, 12);
-  assert.equal(dateTimeText(at), '2026-10-23 05:12 UTC');
-  assert.equal(when(at), '2026-10-23 05:12 UTC');
+  assert.equal(dateTimeText(at), '2026-10-22 22:12');
+  assert.equal(when(at), '2026-10-22 22:12');
 });
 
 function stubAvatarEnvironment(t: test.TestContext, doc: ReturnType<typeof installFakeDom>) {

@@ -291,7 +291,7 @@ export function systemView(
     return section(
       '价格',
       table(
-        ['供应商 / 模型 / 阶段', '价格', '版本', '到期（UTC）', '状态'],
+        ['供应商 / 模型 / 阶段', '价格', '版本', '到期', '状态'],
         v.prices.map((row) => [
           priceLabel(row),
           priceCell(row.upperMicrosPerUnit, row.unit, `版本 v${row.version}`),
@@ -314,7 +314,7 @@ export function systemView(
     result.replaceChildren(
       h('strong', { text: '续期结果' }),
       table(
-        ['供应商 / 模型 / 阶段', '结果', '价格', '版本', '到期（UTC）'],
+        ['供应商 / 模型 / 阶段', '结果', '价格', '版本', '到期'],
         renewal.rows.map((row) => [
           priceLabel(row),
           row.result === 'renewed' ? '已续期' : row.result === 'not-due' ? '未到期' : '已存在',

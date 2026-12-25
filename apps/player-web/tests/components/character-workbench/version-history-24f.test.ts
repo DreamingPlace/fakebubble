@@ -102,14 +102,14 @@ const ask = async (root: unknown, version: number) => {
   await flush();
 };
 
-test('the list shows every version newest first: number, UTC time, role, origin, summary; the live one is marked', async (t) => {
+test('the list shows every version newest first: number, Los Angeles time, role, origin, summary; the live one is marked', async (t) => {
   const f = fixture(t, true);
   await f.view.load('jojo');
   const lines = bodyRows(f.root).map((tr) => tr.textContent);
   assert.equal(lines.length, 3);
   assert.equal(el(f.root).querySelector('.vh-more')!.hidden, true, 'three versions: nothing was cut off');
-  assert.match(lines[0]!, /v3当前2026-10-24 09:30 UTC主管理员恢复自 v1改动：人设/);
-  assert.match(lines[1]!, /v22026-10-23 09:30 UTC管理员仅改主色只改了主色/);
+  assert.match(lines[0]!, /v3当前2026-10-24 02:30主管理员恢复自 v1改动：人设/);
+  assert.match(lines[1]!, /v22026-10-23 02:30管理员仅改主色只改了主色/);
   assert.match(lines[2]!, /v1无记录系统导入发布初始版本/);
   assert.equal(originText({ kind: 'publish' }), '发布');
   assert.ok(!/@/.test(el(f.root).textContent));

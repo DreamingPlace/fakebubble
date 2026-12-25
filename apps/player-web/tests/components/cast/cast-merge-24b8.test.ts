@@ -317,7 +317,7 @@ test('the panel is only for cast.edit; unsaved edits on the page keep the one so
   assert.equal(g.buttons('合并到草稿')[0]!.getAttribute('title'), '先保存草稿，或放弃没保存的修改');
 });
 
-test('草稿记录: a fold; opened it lists the newest 20, newest first, with the mark, the time in UTC and one line; a row opens its readable changes below', async (t) => {
+test('草稿记录: a fold; opened it lists the newest 20, newest first, with the mark, the time in Los Angeles and one line; a row opens its readable changes below', async (t) => {
   const f = page(t);
   await f.view.load();
   assert.equal(f.calls.filter((c) => c.path === 'history').length, 0, 'not read until it is opened');
@@ -330,12 +330,12 @@ test('草稿记录: a fold; opened it lists the newest 20, newest first, with th
   assert.equal(lines.length, 20);
   assert.match(lines[0]!.textContent, /#30/);
   assert.match(lines[0]!.textContent, /当前/);
-  assert.match(lines[0]!.textContent, /2026-10-28 09:30 UTC/);
+  assert.match(lines[0]!.textContent, /2026-10-28 02:30(?! UTC)/);
   assert.match(lines[0]!.textContent, /导入文件 · 改了 3 处/);
   assert.match(lines[0]!.textContent, /主管理员/);
   assert.match(lines[1]!.textContent, /恢复到 #12/);
   assert.match(lines[1]!.textContent, /小鱼/);
-  assert.match(list.textContent, /草稿[\s\S]*时间（UTC）· 保存者[\s\S]*改动/);
+  assert.match(list.textContent, /草稿[\s\S]*时间 · 保存者[\s\S]*改动/);
   lines[0]!.click();
   await flush();
   const detail = list.querySelector('.vh-detail')!;

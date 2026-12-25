@@ -43,6 +43,7 @@ import type { ConfirmInPlace } from './ui/inline-confirm.ts';
 import { fillStatus, pageHead } from './ui/page-head.ts';
 import { priceText } from './ui/price-format.ts';
 import { markDirty, unsavedText } from './ui/unsaved.ts';
+import { dateText, dateTimeText } from './system-format.ts';
 
 const FIELD_LABELS: Record<SettingField, string> = {
   enabled: '总开关',
@@ -55,14 +56,9 @@ const FIELD_LABELS: Record<SettingField, string> = {
 const isSwitch = (field: SettingField) =>
   field === 'enabled' || field === 'allowed_guest' || field === 'allowed_registered' || field === 'allowed_invited';
 const valueText = (field: SettingField, value: number) => (isSwitch(field) ? (value ? '开' : '关') : `${value} 点`);
-const when = (at: number) => {
-  const date = new Date(at);
-  const two = (n: number) => String(n).padStart(2, '0');
-  return `${date.getMonth() + 1}月${date.getDate()}日 ${two(date.getHours())}:${two(date.getMinutes())}`;
-};
 /** One line of the 最近修改 list: no ids, no emails - the administrator's label, the model, the field, before → after. */
 export const changeLine = (change: ModelChangeView, labels: Readonly<Record<PlayerModelId, string>>) =>
-  `${when(change.at)} · ${change.admin} · ${change.model ? `${labels[change.model]} ` : ''}${FIELD_LABELS[change.field]}：${valueText(change.field, change.from)} → ${valueText(change.field, change.to)}`;
+  `${dateTimeText(change.at)} · ${change.admin} · ${change.model ? `${labels[change.model]} ` : ''}${FIELD_LABELS[change.field]}：${valueText(change.field, change.from)} → ${valueText(change.field, change.to)}`;
 
 /** Why a 群聊 save is off, by the field that is wrong. */
 const GROUP_PROBLEMS: Record<keyof GroupSettings, string> = {
@@ -247,7 +243,7 @@ export function modelsView(
     reviewRecent.replaceChildren(
       ...r.recent.map((c) =>
         h('li', {
-          text: `${when(c.at)} · ${c.admin} · 审核模型：${REVIEW_MODEL_LABELS[c.from]} → ${REVIEW_MODEL_LABELS[c.to]}`,
+          text: `${dateTimeText(c.at)} · ${c.admin} · 审核模型：${REVIEW_MODEL_LABELS[c.from]} → ${REVIEW_MODEL_LABELS[c.to]}`,
         }),
       ),
     );
@@ -572,7 +568,7 @@ export function modelsView(
         ? null
         : h('p', {
             class: 'admin-hint models-vm-last',
-            text: `${when(v.changedAt)} · ${v.changedBy ?? ''}`,
+            text: `${dateTimeText(v.changedAt)} · ${v.changedBy ?? ''}`,
             attrs: { 'aria-label': '语音模型最近修改' },
           });
     voiceHost.replaceChildren(
@@ -926,12 +922,12 @@ export function modelsView(
     }
   };
 
-  /** 最近修改 of a row: the UTC day and who; the whole line (before → after) is the hover. */
+  /** 最近修改 of a row: the day and who; the whole line (before → after) is the hover. */
   function lastChange(change: ModelChangeView | undefined): Node {
     if (!change) return h('span', { class: 'models-at', text: '—' });
     const node = h('span', {
       class: 'models-at',
-      text: `${new Date(change.at).toISOString().slice(5, 10)} · ${change.admin}`,
+      text: `${dateText(change.at).slice(5)} · ${change.admin}`,
     });
     return hoverValue(node, changeLine(change, labels()));
   }
