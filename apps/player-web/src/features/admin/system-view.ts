@@ -110,6 +110,13 @@ export function systemView(
     run: (work) => deps.run(work),
     disposed: deps.disposed,
   });
+  // Where a link to a section (`reveal`) left the page, until the next reload. A section above it that gets its rows after the jump
+  // grows and pushes it down, so it is brought back, unless the administrator has scrolled since.
+  let landed: { target: HTMLElement; at: number } | null = null;
+  const land = (target: HTMLElement) => {
+    target.scrollIntoView?.({ block: 'start', behavior: 'auto' });
+    landed = { target, at: globalThis.scrollY };
+  };
   // These sections read days of replies, so each is asked for only while it is on screen: when it comes into view, then with each
   // reload of the page. Scrolling back to it between two reloads shows the rows it has.
   // (A browser without the observer counts them as always on screen.)
@@ -122,9 +129,14 @@ export function systemView(
     const loadShown = () => {
       if (shown && stale) {
         stale = false;
-        reading = load().catch(() => {
-          stale = true; // asked again at the next reload, or the next time the section comes into view
-        });
+        reading = load().then(
+          () => {
+            if (landed && landed.at === globalThis.scrollY) land(landed.target);
+          },
+          () => {
+            stale = true; // asked again at the next reload, or the next time the section comes into view
+          },
+        );
       }
       return reading;
     };
@@ -677,6 +689,7 @@ export function systemView(
     const next = await deps.load();
     if (deps.disposed()) return;
     view = next;
+    landed = null;
     paint(next);
     for (const read of onScreenReads) read.expire();
     if (unknownPanel) await unknownPanel.load().catch(() => {});
@@ -687,10 +700,11 @@ export function systemView(
     /** Scrolls to one section (the 总览 warning's link goes to the cleanup one, whose failure table is then in view). */
     reveal(name: 'cleanup') {
       const target = sections.querySelector?.(`[data-section="${name}"]`) as HTMLElement | null;
-      target?.scrollIntoView?.({ block: 'start', behavior: 'auto' });
+      if (target) land(target);
     },
     clear() {
       view = null;
+      landed = null;
       pending.clear();
       sections.replaceChildren();
       result.replaceChildren();

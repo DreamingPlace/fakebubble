@@ -1052,3 +1052,27 @@ test('系统状态: a reload ends only when a section already asked for on scree
   await loading;
   assert.match(f.node.querySelector('.sys-reply-ends')!.textContent, /没有记录/);
 });
+
+test('系统状态: the section a link revealed keeps its place while sections above it get their rows, until the administrator scrolls', async (t) => {
+  const show = fakeObserver(t);
+  const scrollY = Object.getOwnPropertyDescriptor(globalThis, 'scrollY');
+  const scrolledTo = (value: number) =>
+    Object.defineProperty(globalThis, 'scrollY', { configurable: true, value, writable: true });
+  t.after(() => {
+    if (scrollY) Object.defineProperty(globalThis, 'scrollY', scrollY);
+    else Reflect.deleteProperty(globalThis, 'scrollY');
+  });
+  const f = mountSystem(t, status(), {}, { replyEnds: async () => noEnds, failedReplies: async () => noFailures });
+  await f.api.load();
+  scrolledTo(700);
+  let landings = 0;
+  const cleanup = f.node.querySelector('[data-section="cleanup"]') as unknown as { scrollIntoView: () => void };
+  cleanup.scrollIntoView = () => landings++;
+  f.api.reveal('cleanup');
+  assert.equal(landings, 1);
+  await show(true, 'sys-failed-replies');
+  assert.equal(landings, 2, 'its rows arrived above the revealed section: brought back');
+  scrolledTo(300);
+  await show(true, 'sys-reply-ends');
+  assert.equal(landings, 2, 'the administrator scrolled: the page is left where they put it');
+});
