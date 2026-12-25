@@ -62,6 +62,15 @@ Group chat needs player model choice: while `PLAYER_MODEL_CHOICE_ENABLED` is not
 turn (1 to 8; a turn never has more than the group's members who can chat) and the weight of each count (whole percents summing
 to 100). Every administrator reads it; only the owner saves. Without a saved row: ×2, 3 speakers, 45 / 40 / 15.
 
+## What 系统状态 counts
+
+系统状态 → 回复结束 ends with a 群聊 table for today (UTC) and the last 24 hours
+([`web-failed-replies.ts`](../../apps/server/admin/web-failed-replies.ts)): the turns begun in the window, how many replies each ended
+with, turns cut after the first speaker, replies failed, skipped or unknown, and the points charged for groups and for private
+replies. Counts only. Points are as charged at admission; a later refund is not taken off, as in 消耗表. The two reads start from the
+replies admitted in the window, by index, so their cost follows the day's replies and not the history. When a group is deleted, its
+turns, replies and points still count, but no longer as cut: how they ended is deleted with the group.
+
 ## The writer's notes and their pin
 
 A group reply is a `naturalWriter` request with a `conversation` of kind `group`. It uses every prompt and pin of a private

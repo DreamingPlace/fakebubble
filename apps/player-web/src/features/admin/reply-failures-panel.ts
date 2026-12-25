@@ -4,6 +4,7 @@ import type {
   FailedReplyRow,
   ReplyEndStage,
   SystemChatResets,
+  SystemGroupTurns,
   SystemReplyEnds,
 } from '../../../../../packages/contracts/web-system.ts';
 import { h } from '../cocreation/h.ts';
@@ -14,9 +15,9 @@ import { exactCount, hoverValue } from './ui/hover-value.ts';
 import { statusBadge } from './ui/status-badge.ts';
 
 /**
- * 系统状态 · 回复结束 (the last 7 UTC days of how replies ended) and 失败回复诊断 (past failed replies explained from the stored
- * rows). Both are read-only and hold no id, email, nickname or content: codes, stages, counts and times; a conversation is only a
- * label (C1, C2, …) that means something inside this answer.
+ * 系统状态 · 回复结束 (the last 7 UTC days of how replies ended, and group chat today and in the last 24 hours) and 失败回复诊断 (past
+ * failed replies explained from the stored rows). Both are read-only and hold no id, email, nickname or content: codes, stages, counts
+ * and times; a conversation is only a label (C1, C2, …) that means something inside this answer.
  */
 export const STAGE_WORDS: Readonly<Record<ReplyEndStage, string>> = {
   admission: '受理',
@@ -79,6 +80,22 @@ const table = (caption: string, headers: string[], rows: (Node | string)[][], em
     ),
   );
 
+const CHARGED_TIP = '发起时扣的点数，之后退回的不减，和消耗表的「用掉的点数」算法一样。';
+/** The group-chat rows, in reading order: the label, its count, and the hover where the label alone could be misread. */
+const GROUP_ROWS: readonly (readonly [label: string, key: keyof SystemGroupTurns, tip?: string])[] = [
+  ['群聊轮数', 'turns', '玩家在群里发一次话算一轮，按开始时间计。'],
+  ['1 条回复的轮', 'oneReply', '已结束的轮里发布出来的回复数；还在进行或一条都没发布的轮不计入。'],
+  ['2 条回复的轮', 'twoReplies'],
+  ['3 条及以上的轮', 'threeOrMoreReplies'],
+  ['首位后中断：安全', 'cutSafety', '第一位的回复因安全原因被改写，后面的人不再接话。'],
+  ['首位后中断：玩家又发言', 'cutSuperseded', '第一位回复后玩家又发了消息，后面的人不再接话。'],
+  ['群聊回复失败', 'failed', '不含结果未知的回复。'],
+  ['群聊回复跳过', 'skipped', '已排队、还没发出调用，玩家又发了消息。'],
+  ['群聊回复结果未知', 'unknown', '供应商可能执行过，不会重试。'],
+  ['群聊扣点', 'groupPoints', CHARGED_TIP],
+  ['私聊扣点', 'privatePoints', CHARGED_TIP],
+];
+
 /** The 7-day block of 系统状态: a count per day, and the most frequent endings with the stage they happened at. */
 export function replyEndsSection(ends: SystemReplyEnds | null | undefined): HTMLElement | null {
   if (!ends) return null;
@@ -122,6 +139,19 @@ export function replyEndsSection(ends: SystemReplyEnds | null | undefined): HTML
         '',
       )
     : null;
+  const { groups } = ends;
+  const group = groups
+    ? table(
+        '群聊（今天和最近 24 小时）',
+        ['项目', '今天（UTC）', '最近 24 小时'],
+        GROUP_ROWS.map(([label, key, tip]) => [
+          tip ? hoverValue(h('span', { text: label }), tip) : label,
+          exactCount(groups.today[key]),
+          exactCount(groups.last24h[key]),
+        ]),
+        '',
+      )
+    : null;
   const section = h(
     'section',
     { class: 'system-section sys-reply-ends' },
@@ -132,6 +162,7 @@ export function replyEndsSection(ends: SystemReplyEnds | null | undefined): HTML
     days,
     top,
     ...(events ? [events] : []),
+    ...(group ? [group] : []),
   );
   section.dataset.section = 'reply-ends';
   return section;

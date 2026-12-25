@@ -5,18 +5,20 @@ import type {
   FailedReplyAttempt,
   FailedReplyRow,
   ReplyEndStage,
+  SystemGroupTurns,
   SystemReplyEnds,
 } from '../../../packages/contracts/web-system.ts';
 import { readReplyEnd } from '../export/web-export-conversations.ts';
+import { FINAL_OPERATION_STATUSES, OPEN_OPERATION_STATUSES } from '../admission/web-operation-status.ts';
 import { answerStatus, answerType } from './web-unknown-calls.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
- * 失败回复诊断 and the 7-day reply-end counts of 系统状态. Read-only: nothing here writes, and nothing needs the end record to exist,
- * so replies that failed before the record was added are explained from the rows they left (their attempts, queue times, deadline,
- * model choice, frozen request, publications of the same player). A conversation is labelled C1, C2, … in the order of its first
- * failure inside the window; the label means nothing outside this answer. No id, email, nickname, IP hash or message content is
- * read into the answer: only counts, enums, fixed codes and times.
+ * 失败回复诊断, the 7-day reply-end counts and the group-chat counts of 系统状态. Read-only: nothing here writes, and nothing needs the
+ * end record to exist, so replies that failed before the record was added are explained from the rows they left (their attempts, queue
+ * times, deadline, model choice, frozen request, publications of the same player). A conversation is labelled C1, C2, … in the order of
+ * its first failure inside the window; the label means nothing outside this answer. No id, email, nickname, IP hash or message content
+ * is read into the answer: only counts, enums, fixed codes and times.
  */
 type Reader = Pick<BusinessStore, 'get' | 'all'>;
 const HOUR_MS = 3_600_000;
@@ -100,7 +102,70 @@ export function readReplyEndsWeek(store: Reader, now: number): SystemReplyEnds |
       .slice(0, 12)
       .map(({ run, ...rest }) => ({ ...rest, avgRunMs: Math.round(run / rest.n) })),
     events: [...events.values()].sort((a, b) => b.n - a.n || (a.code < b.code ? -1 : 1)).slice(0, 12),
+    groups: readGroupTurns(store, now),
   };
+}
+
+/** Every status, so a time window is a range of web_operations_waiting (status, created_at, id): there is no index on the time alone. */
+const ANY_STATUS = [...FINAL_OPERATION_STATUSES, ...OPEN_OPERATION_STATUSES].map((status) => `'${status}'`).join(',');
+/**
+ * Group chat beside the private replies, today (UTC) and the last 24 hours. Both reads start from the replies admitted in the window and
+ * reach every other table by its key, so they cost what the day's replies cost, however long the history is. CROSS JOIN keeps that
+ * order. A deleted group's turns keep their replies and points; how they ended went with the group, so they count as ended, not as cut.
+ */
+function readGroupTurns(store: Reader, now: number): NonNullable<SystemReplyEnds['groups']> | null {
+  for (const table of ['web_reply_ends', 'web_group_replies', 'web_group_turns', 'web_operation_models'])
+    if (!has(store, table)) return null;
+  const midnight = Math.floor(now / DAY_MS) * DAY_MS;
+  const window = `o.status IN (${ANY_STATUS}) AND o.created_at>=?`;
+  const rows = [
+    ...store.all<Partial<SystemGroupTurns> & { today: number }>(
+      `SELECT o.created_at>=? today,sum(CASE WHEN g.operation_id IS NULL THEN 0 ELSE m.points_charged END) groupPoints,
+        sum(CASE WHEN g.operation_id IS NULL THEN m.points_charged ELSE 0 END) privatePoints
+      FROM web_operations o CROSS JOIN web_operation_models m ON m.operation_id=o.id
+      LEFT JOIN web_group_replies g ON g.operation_id=o.id
+      WHERE ${window} GROUP BY today`,
+      midnight,
+      now - DAY_MS,
+    ),
+    ...store.all<Partial<SystemGroupTurns> & { today: number }>(
+      `SELECT today,count(*) turns,sum(ended AND published=1) oneReply,sum(ended AND published=2) twoReplies,
+        sum(ended AND published>=3) threeOrMoreReplies,
+        sum(cut AND end_code='safety') cutSafety,sum(cut AND end_code='superseded') cutSuperseded,
+        sum(failed) failed,sum(skipped) skipped,sum(unknown) unknown
+      FROM (SELECT *,published=1 AND end_code IN ('safety','superseded')
+          AND EXISTS (SELECT 1 FROM web_group_turn_speakers s WHERE s.turn_id=id AND s.position>0) cut
+        FROM (SELECT o.id,o.created_at>=? today,t.state IS NOT 'active' ended,coalesce(t.end_code,'') end_code,
+            sum(r.status='published') published,
+            sum(r.status='failed' AND e.code IS NOT 'PROVIDER_UNCONFIRMED') failed,
+            sum(e.code IS 'GROUP_SPEAKER_SKIPPED') skipped,
+            sum(r.status='unknown' OR (r.status='failed' AND e.code IS 'PROVIDER_UNCONFIRMED')) unknown
+          FROM web_operations o CROSS JOIN web_group_replies lead ON lead.operation_id=o.id AND lead.turn_id=o.id
+          CROSS JOIN web_group_replies g ON g.turn_id=o.id
+          CROSS JOIN web_operations r ON r.id=g.operation_id
+          LEFT JOIN web_reply_ends e ON e.operation_id=r.id
+          LEFT JOIN web_group_turns t ON t.id=o.id
+          WHERE ${window} GROUP BY o.id))
+      GROUP BY today`,
+      midnight,
+      now - DAY_MS,
+    ),
+  ];
+  const total = (key: keyof SystemGroupTurns, of: typeof rows) => of.reduce((n, row) => n + (row[key] ?? 0), 0);
+  const counts = (of: typeof rows): SystemGroupTurns => ({
+    turns: total('turns', of),
+    oneReply: total('oneReply', of),
+    twoReplies: total('twoReplies', of),
+    threeOrMoreReplies: total('threeOrMoreReplies', of),
+    cutSafety: total('cutSafety', of),
+    cutSuperseded: total('cutSuperseded', of),
+    failed: total('failed', of),
+    skipped: total('skipped', of),
+    unknown: total('unknown', of),
+    groupPoints: total('groupPoints', of),
+    privatePoints: total('privatePoints', of),
+  });
+  return { today: counts(rows.filter((row) => row.today === 1)), last24h: counts(rows) };
 }
 
 /** A recorded end detail is `CODE`, or `CODE:status:type` when a provider answered (see failureLabel); split back into its three parts. */
