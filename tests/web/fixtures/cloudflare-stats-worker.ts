@@ -7,8 +7,20 @@ import { nextReviewArchiveExpiry } from '../../../apps/server/review/web-chat-re
 import { fixtureClock } from './cloudflare-business-worker.ts';
 import { WebSystemFixture } from './cloudflare-system-worker.ts';
 
+import httpWorker from './cloudflare-http-worker.ts';
+
 export { PreviewBudgetFixture } from './cloudflare-http-worker.ts';
-export { default } from './cloudflare-http-worker.ts';
+
+export default {
+  async fetch(request: Request, env: Parameters<typeof httpWorker.fetch>[1]) {
+    if (new URL(request.url).pathname === '/fixture/stats/clock-pin') {
+      const { at } = (await request.json()) as { at: number };
+      fixtureClock.skewMs = at - Date.now();
+      return Response.json({ now: Date.now() + fixtureClock.skewMs });
+    }
+    return httpWorker.fetch(request, env);
+  },
+};
 
 /**
  * the all-switches real-HTTP fixture with the REAL reply pipeline (queue, runner, ledger, publisher) over a provider

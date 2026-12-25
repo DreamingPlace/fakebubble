@@ -32,9 +32,13 @@ const client = (): Client => ({
 });
 const a = (path: string) => `${API}/account${path}`;
 const last = <T>(values: T[]) => values[values.length - 1]!;
+const HOUR = 3_600_000,
+  HALF_HOUR = 1_800_000;
+/** Most recent UTC half-hour (at or before wall time) so hourly/daily counts stay in one bucket while alarms stay live. */
+const midHour = () => Math.floor((Date.now() - HALF_HOUR) / HOUR) * HOUR + HALF_HOUR;
 
 /** one real-HTTP workerd database with the real reply pipeline (the harness of 22c's HTTP test). */
-function setup(t: test.TestContext) {
+async function setup(t: test.TestContext) {
   const runtime = localRuntime(
     t,
     'tests/web/fixtures/cloudflare-stats-worker.ts',
@@ -43,6 +47,8 @@ function setup(t: test.TestContext) {
     [],
     ['enable_request_signal'],
   );
+  const at = midHour();
+  await runtime.call('/fixture/stats/clock-pin', { at });
   const request = (path: string, actor: Client, body?: unknown, headers: Record<string, string> = {}) =>
     runtime.request(origin + path, {
       headers: {
@@ -105,11 +111,11 @@ function setup(t: test.TestContext) {
     await call(`${ADMIN}/login`, owner, { token: (await runtime.call<{ token: string }>('/fixture/grant')).token });
     return owner;
   };
-  return { ...runtime, request, call, refuse, signUp, reply, admin, seen, fixture: runtime.call };
+  return { ...runtime, at, request, call, refuse, signUp, reply, admin, seen, fixture: runtime.call };
 }
 
 test('22d the real pipeline: chat users per character, user types frozen at admission, spend by type, the two read routes', async (t) => {
-  const f = setup(t);
+  const f = await setup(t);
   await f.fixture('/fixture/assets');
   await f.fixture('/fixture/players', { signupEnabled: true, accountDelete: true });
   await f.fixture('/fixture/system/operator-renew', {});
@@ -336,7 +342,7 @@ test('22d the real pipeline: chat users per character, user types frozen at admi
 });
 
 test('22d the alarm still goes idle: hourly rows, chat markers and their counts never keep it awake', async (t) => {
-  const f = setup(t);
+  const f = await setup(t);
   await f.fixture('/fixture/assets');
   await f.fixture('/fixture/players', { signupEnabled: true, accountDelete: true });
   await f.fixture('/fixture/system/operator-renew', {});
@@ -345,7 +351,7 @@ test('22d the alarm still goes idle: hourly rows, chat markers and their counts 
   const G = client();
   await f.call(`${API}/bootstrap`, G);
   assert.equal(await f.reply(G, 'wei-guagua'), 'published');
-  const day0 = new Date().toISOString().slice(0, 10);
+  const day0 = new Date(f.at).toISOString().slice(0, 10);
   let extras = await f.fixture<Extras>('/fixture/stats/extras', {});
   assert.ok(extras.hourly.length > 0 && extras.chatDays.length === 1 && extras.chatHours.length > 0);
   assert.notEqual(extras.due, null, 'the guest trial is running: a purge is due');

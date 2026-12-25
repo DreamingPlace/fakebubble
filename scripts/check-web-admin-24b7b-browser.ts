@@ -467,6 +467,51 @@ try {
       );
       await shot('r2-other-settings-empty-and-json');
 
+      // 公开资料, beside 设定生日: empty by default, at most five lines of 30, saved with the draft, and gone when the last line goes
+      {
+        const factsOf = async () => {
+          const d = await (await f.post(`characters/${people.xj}/detail`, {})).json();
+          return (d.draft?.profile ?? d.published.profile).template.publicFacts as string[] | undefined;
+        };
+        const block = page.locator('.cn-field:visible', { hasText: '公开资料' });
+        const boxes = block.locator('textarea');
+        const add = block.locator('button.sl-add');
+        const save = async () => {
+          await page.locator('.wb-savebar button', { hasText: '保存草稿' }).click();
+          await wait(1500);
+        };
+        await open(`characters/${people.xj}`);
+        await tab('身份与展示').click();
+        await wait();
+        check(
+          (await boxes.count()) === 1 && (await boxes.first().inputValue()) === '' && (await factsOf()) === undefined,
+          `${w}: 公开资料 is empty by default`,
+        );
+        check((await boxes.first().getAttribute('maxlength')) === '30', `${w}: a 公开资料 line holds 30 characters`);
+        const lines = ['养了一只叫拿铁的猫', '周末爱打羽毛球', '会弹尤克里里', '最喜欢蓝色', `长`.repeat(30)];
+        for (const [i, line] of lines.entries()) {
+          if (i > 0) await add.click();
+          await boxes.nth(i).fill(line);
+        }
+        check((await add.isDisabled()) && (await boxes.count()) === 5, `${w}: 公开资料 stops at five lines`);
+        await shot('public-facts');
+        await save();
+        check(JSON.stringify(await factsOf()) === JSON.stringify(lines), `${w}: the 公开资料 lines were saved`);
+        await open(`characters/${people.xj}`);
+        await tab('身份与展示').click();
+        await wait();
+        check(
+          (await boxes.evaluateAll((n: HTMLTextAreaElement[]) => n.map((x) => x.value))).join() === lines.join(),
+          `${w}: the 公开资料 lines are there after a reload`,
+        );
+        for (let left = lines.length; left > 0; left--) {
+          await block.locator('button.sl-del').first().click();
+          await wait(120);
+        }
+        await save();
+        check((await factsOf()) === undefined, `${w}: with no line left the template has no 公开资料 key`);
+      }
+
       // the rail: headings readable, never under the open character's row
       await open(`characters/${people.lqy}`);
       // a group's label opens with the 64 px rail, so the headings are read with the pointer on it.
