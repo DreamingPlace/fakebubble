@@ -32,7 +32,7 @@ export interface CharacterTemplate {
   authorCanon?: { kind: 'author_canon'; settings: Record<string, JsonValue> };
   // a seed ("成长中") character - only `true` is ever stored; absent means a finished character. Frozen with the template.
   seed?: true;
-  // 公开资料 (public-facts.ts): plain facts any teammate may know. They reach teammates' prompts, never her own. Absent when none.
+  // 公开资料 (public-facts.ts): plain facts everyone knows about this character; their own prompts and teammates' carry them. Absent when none.
   publicFacts?: string[];
 }
 // Trusted application context, resolved from credentials by the future HTTP layer.

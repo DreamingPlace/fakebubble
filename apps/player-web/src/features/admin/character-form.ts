@@ -432,7 +432,7 @@ export function characterForm(
     row.append(el('span', '设定生日（可选）'), birthDate.root);
     identity.append(row);
   }
-  // 公开资料 sits with the birthday: both are what teammates know about her.
+  // 公开资料 sits with the birthday: both are facts others know about her.
   const publicFacts = sentenceList(base.template.publicFacts ?? [], {
     label: '公开资料',
     limit: PUBLIC_FACT_MAX_LENGTH,
@@ -446,7 +446,7 @@ export function characterForm(
     label.className = 'cn-label';
     hoverValue(
       label,
-      `队友知道的事实，最多 ${PUBLIC_FACTS_MAX} 条，每条 ${PUBLIC_FACT_MAX_LENGTH} 字；不写口头禅和说话方式`,
+      `大家都知道的事实，最多 ${PUBLIC_FACTS_MAX} 条，每条 ${PUBLIC_FACT_MAX_LENGTH} 字；不写口头禅和说话方式`,
     );
     row.append(label, publicFacts.node);
     identity.append(row);

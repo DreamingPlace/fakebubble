@@ -296,6 +296,6 @@ Source: `apps/player-web/src/features/admin/models-view.ts`, `apps/player-web/sr
 ## 公开资料 (角色工作台 → 身份与展示)
 | Where | Words |
 |---|---|
-| under 设定生日, a list of up to 5 one-line rows, empty by default | label **公开资料** (hover: 队友知道的事实，最多 5 条，每条 30 字；不写口头禅和说话方式) · button **＋ 添加一条** (off at 5) |
+| under 设定生日, a list of up to 5 one-line rows, empty by default | label **公开资料** (hover: 大家都知道的事实，最多 5 条，每条 30 字；不写口头禅和说话方式) · button **＋ 添加一条** (off at 5) |
 | 草稿记录 and 版本历史 | **公开资料**, the lines one under another (— when there are none) |
 | a list the server refuses | the sentence of `INVALID_TEMPLATE` |

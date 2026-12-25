@@ -7,7 +7,9 @@ import { rebaseProfile } from '../../../../apps/server/characters/web-character-
 import { validatedTemplate } from '../../../../apps/server/characters/template-validation.ts';
 import { writerTeammates } from '../../../../apps/server/generation/writer-roster.ts';
 import {
+  GUARD_OWN_FACTS_NOTE,
   GUARD_PUBLIC_FACTS_NOTE,
+  WRITER_OWN_FACTS_NOTE,
   WRITER_PUBLIC_FACTS_NOTE,
   writerDraftMessages,
   writerGuardMessages,
@@ -140,7 +142,7 @@ async function requests(t: TestContext, facts: Record<string, string[]>) {
   return { written: pipeline.written, names };
 }
 
-test('a teammate’s lines reach her private and group prompts under their owner’s name; her own never do', async (t) => {
+test('lines reach private and group prompts: the speaker’s as their own, a teammate’s under the owner’s name', async (t) => {
   const { written, names } = await requests(t, FACTS);
   assert.equal(written.length, 4, 'one private reply, three group speakers');
   assert.deepEqual(
@@ -163,9 +165,31 @@ test('a teammate’s lines reach her private and group prompts under their owner
       new Map(JSON.parse(guardUser!.content).teammateFacts.map((item: never) => Object.values(item))),
       expected,
     );
-    for (const fact of FACTS[self] ?? []) assert.ok(!everything(request).includes(fact), 'not her own');
+    // The speaker's own lines, in both passes, labelled as their own and never on the roster.
+    const own = FACTS[self];
+    assert.equal(draftSystem!.content.includes(`\n\n${WRITER_OWN_FACTS_NOTE}\n${JSON.stringify(own)}`), !!own);
+    assert.equal(draftSystem!.content.includes(WRITER_OWN_FACTS_NOTE), !!own);
+    assert.deepEqual(JSON.parse(guardUser!.content).selfPublicFacts, own);
+    assert.equal(guardSystem!.content.includes(`\n\n${GUARD_OWN_FACTS_NOTE}\n\n`), !!own);
   }
   assert.ok(written.some((request) => request.scope.characterId === JIMI && request.roster!.length === 2));
+});
+
+test('the speaker’s own lines do not depend on any teammate having some, in every layout', () => {
+  const facts = ['养了一只叫拿铁的猫'];
+  const { roster: _drop, ...plain } = cast(null, false);
+  const { writerProfile: _profile, cast: _cast, ...older } = plain;
+  const natural = { ...plain, naturalWriter: true } as TextGenerationRequest;
+  const conversation = { kind: 'group' as const, name: '群', members: [{ id: plain.character.id, name: '甲' }] };
+  for (const request of [older, plain, natural, { ...natural, conversation }] as TextGenerationRequest[]) {
+    const own = { ...request, character: { ...request.character, publicFacts: facts } };
+    const [draftSystem] = writerDraftMessages(own, 'deepseek');
+    const [guardSystem, guardUser] = writerGuardMessages(own, DRAFT);
+    assert.ok(draftSystem!.content.includes(`\n\n${WRITER_OWN_FACTS_NOTE}\n${JSON.stringify(facts)}`));
+    assert.ok(guardSystem!.content.endsWith(`\n\n${GUARD_OWN_FACTS_NOTE}`));
+    assert.deepEqual(JSON.parse(guardUser!.content).selfPublicFacts, facts);
+    assert.ok(!everything(own).includes('teammateFacts'));
+  }
 });
 
 test('no lines: no key, no note, and the prompts are the ones without the field', async (t) => {
@@ -174,7 +198,15 @@ test('no lines: no key, no note, and the prompts are the ones without the field'
   for (const request of written) {
     assert.ok(!JSON.stringify(request).includes('publicFacts'));
     const text = everything(request);
-    for (const word of ['publicFacts', 'teammateFacts', WRITER_PUBLIC_FACTS_NOTE, GUARD_PUBLIC_FACTS_NOTE])
+    for (const word of [
+      'publicFacts',
+      'selfPublicFacts',
+      'teammateFacts',
+      WRITER_OWN_FACTS_NOTE,
+      GUARD_OWN_FACTS_NOTE,
+      WRITER_PUBLIC_FACTS_NOTE,
+      GUARD_PUBLIC_FACTS_NOTE,
+    ])
       assert.ok(!text.includes(word));
   }
 });
@@ -223,16 +255,22 @@ test('a teammate the cast already holds keeps only their name and lines on the n
   );
 });
 
-test('the request refuses a card whose lines are over the limits', () => {
-  for (const facts of [[], Array(6).fill('猫'), ['猫'.repeat(31)]])
+test('the request refuses lines over the limits, the speaker’s or a teammate’s', () => {
+  for (const facts of [[], Array(6).fill('猫'), ['猫'.repeat(31)]]) {
     assert.throws(() => writerDraftMessages(cast(facts, true), 'deepseek'), { message: 'INVALID_TEXT_REQUEST' });
+    const request = cast(null, true);
+    const own = { ...request, character: { ...request.character, publicFacts: facts } };
+    assert.throws(() => writerDraftMessages(own, 'deepseek'), { message: 'INVALID_TEXT_REQUEST' });
+  }
 });
 
-test('the two notes are pinned, and the hashes are documented', () => {
+test('the four notes are pinned, and the hashes are documented', () => {
   const doc = readFileSync(new URL('../../../../docs/status/public-facts.md', import.meta.url), 'utf8');
   for (const [note, pin] of [
+    [WRITER_OWN_FACTS_NOTE, '1185f04fed894bcadf5811d0105f7f45a76d5c857971dbaf86cfb610dac0be6f'],
+    [GUARD_OWN_FACTS_NOTE, 'e1877374fbe63d61797b00d4800165d39e559b1018e435cc6e8f8e7ebd4a081b'],
     [WRITER_PUBLIC_FACTS_NOTE, '95f525cad3d56473e183c2099db2f2192977fa98b3629103c8c8d8bdbd75a7f6'],
-    [GUARD_PUBLIC_FACTS_NOTE, '658f0e97f81c530511ead47f511031803b38140473fa7a66ce386e76bb0e7b5b'],
+    [GUARD_PUBLIC_FACTS_NOTE, '939a2a1c87d37c84b3409329efcfe1a061304a0a0ed27cf0748e18a5133b1f00'],
   ] as const) {
     assert.equal(createHash('sha256').update(note).digest('hex'), pin);
     assert.ok(doc.includes(pin));

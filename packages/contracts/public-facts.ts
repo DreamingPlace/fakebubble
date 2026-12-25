@@ -1,5 +1,5 @@
 /**
- * 公开资料: a character's short plain facts that any teammate may know. Stored on the template as `publicFacts` and absent
+ * 公开资料: short plain facts everyone knows about a character, themselves and every teammate. Stored on the template as `publicFacts` and absent
  * when there are none, so a template without them serializes, and hashes, exactly as one that never had the field.
  */
 export const PUBLIC_FACTS_MAX = 5;

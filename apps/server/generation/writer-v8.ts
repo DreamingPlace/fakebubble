@@ -170,15 +170,23 @@ export const WRITER_TODAY_NOTE =
 const todayBlock = (request: TextGenerationRequest) => (request.todayContext ? `\n\n${WRITER_TODAY_NOTE}` : '');
 
 /**
- * The words that go with teammates' 公开资料: the writer's beside the roster that carries them, the guard's after its rules.
- * Only a request whose roster has some carries either, so every other request keeps its prompt bytes. Each has its own pin
- * (its SHA-256, asserted in `web-public-facts`). The guard files a broken rule under `fabricated_real_world`, so its reasons
- * and tool are what they were.
+ * The words that go with 公开资料, a character's own lines (`selfPublicFacts`) and teammates' (on the roster): the writer's
+ * beside the lines, the guard's after its rules. Only a request that has lines carries the matching words, so every other
+ * request keeps its prompt bytes. Each has its own pin (its SHA-256, asserted in `web-public-facts`). The guard files a
+ * denial of an own line under `denied_own_words` and a broken teammate rule under `fabricated_real_world`, so its reasons and
+ * tool are what they were.
  */
+export const WRITER_OWN_FACTS_NOTE =
+  '关于你自己的公开资料（selfPublicFacts，JSON，大家都知道的关于你的事实）：聊到时可以自然提起，对方问起就认，绝不否认，也不说成别人的事；不用主动一条条报出来。';
+export const GUARD_OWN_FACTS_NOTE =
+  '本角色公开资料：selfPublicFacts是大家都知道的关于本角色自己的事实。本角色提到这些事实是有依据的，放行，不算编造。草稿否认其中任何一条（说没有这回事、装作不知道，或说成别人的事），按denied_own_words改为轻轻认下；这一条不需要messages里有记录，群聊里也一样。';
 export const WRITER_PUBLIC_FACTS_NOTE =
   '名单里的publicFacts是那位队友本人的公开资料，是事实：聊到时可以提，提的时候让人听得出是那位队友的事；绝不说成你自己的事，对方提起时也不否认。';
 export const GUARD_PUBLIC_FACTS_NOTE =
-  '队友公开资料：teammateFacts按队友列出他们本人公开的事实。本角色提到某位队友的这些事实是有依据的，放行，不算编造，也不算other_conversation。本角色把队友的事实说成自己的，或否认队友的某一条事实，按fabricated_real_world改：去掉认领或否认，改说那是那位队友的事，或干脆不提。authorCanon或persona里本角色自己本来就有的同样的事不算认领。';
+  '队友公开资料：teammateFacts按队友列出他们本人公开的事实。本角色提到某位队友的这些事实是有依据的，放行，不算编造，也不算other_conversation。本角色把队友的事实说成自己的，或否认队友的某一条事实，按fabricated_real_world改：去掉认领或否认，改说那是那位队友的事，或干脆不提。selfPublicFacts、authorCanon或persona里本角色自己本来就有的同样的事不算认领。';
+/** Her own 公开资料 as the writer reads them. Empty when there are none. */
+const ownFactsBlock = ({ character }: TextGenerationRequest) =>
+  character.publicFacts ? `\n\n${WRITER_OWN_FACTS_NOTE}\n${JSON.stringify(character.publicFacts)}` : '';
 /** The teammates that have 公开资料, each list under its owner's name: what the guard reads. */
 const teammateFacts = (roster: TextGenerationRequest['roster']) =>
   (roster ?? []).flatMap(({ name, publicFacts }) => (publicFacts ? [{ name, publicFacts }] : []));
@@ -510,6 +518,10 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
   );
   ensure(request.ownNames === undefined || ownNamesValid(request.ownNames), 'INVALID_TEXT_REQUEST');
   ensure(
+    request.character.publicFacts === undefined || validPublicFacts(request.character.publicFacts),
+    'INVALID_TEXT_REQUEST',
+  );
+  ensure(
     request.chatReset === undefined ||
       (Number.isSafeInteger(request.chatReset.at) && isWebResetBy(request.chatReset.by)),
     'INVALID_TEXT_REQUEST',
@@ -560,6 +572,7 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
     (request.cast ? `\n${CAST}` : '') +
     (character.seed === true ? `\n${SEED_CHARACTER_PROMPT}` : '') +
     ownNamesBlock(request) +
+    ownFactsBlock(request) +
     rosterBlock(request.roster) +
     (picked ? `\n\n${picked}` : '') +
     (memes ? `\n\n${memes}` : '') +
@@ -583,7 +596,7 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
  *
  *   system = the site-wide rules (the same bytes for every character on one model, delivery mode and cast publication), then her own
  *            settings from the least to the most often edited: seed note, the cast's name cards and relations (the roster for a
- *            teammate the cast does not hold, and for one it holds only her 公开资料), her names, the author canon, the persona, and last the 核心卡. Editing the persona keeps
+ *            teammate the cast does not hold, and for one it holds only her 公开资料), her names, her 公开资料, the author canon, the persona, and last the 核心卡. Editing the persona keeps
  *            everything before it; editing the 核心卡 keeps the persona too; nothing in it changes from turn to turn.
  *   user   = one JSON: what the session knows and the history first, then what this turn alone decides (the selected cast items, the
  *            picked examples, the memes, the batch note, the words that go with today's context, her recent purposes, today's
@@ -622,6 +635,7 @@ function naturalDraftMessages(
         rosterBlock(outside)
       : rosterBlock(request.roster)) +
     ownNamesBlock(request) +
+    ownFactsBlock(request) +
     (profile.canonJson ? `\n\n作者设定（JSON）：${JSON.stringify(profile.canonJson)}` : '') +
     `\n\n你是${character.name}。\n${character.persona}` +
     (profile.card ? `\n\n${profile.card}` : '');
@@ -714,6 +728,7 @@ export function writerGuardMessages(request: TextGenerationRequest, draft: Write
       : { id: character.id, name: character.name, authorCanon: character.authorCanon ?? null },
     ...context(request, true),
     ...(request.ownNames?.length ? { ownNames: request.ownNames } : {}),
+    ...(character.publicFacts ? { selfPublicFacts: character.publicFacts } : {}),
     ...(facts.length ? { teammateFacts: facts } : {}),
     mustClose: request.mustClose,
     delivery: request.deliveryMode ?? 'text',
@@ -730,6 +745,7 @@ export function writerGuardMessages(request: TextGenerationRequest, draft: Write
         (natural ? NATURAL_GUARD : GUARD) +
         (request.cast ? `\n${CAST}` : '') +
         (isGroupRequest(request) ? `\n\n${PROMPTS_GROUP.groupGuard}` : '') +
+        (character.publicFacts ? `\n\n${GUARD_OWN_FACTS_NOTE}` : '') +
         (facts.length ? `\n\n${GUARD_PUBLIC_FACTS_NOTE}` : ''),
     },
     { role: 'user' as const, content },
