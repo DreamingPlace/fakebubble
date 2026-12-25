@@ -503,7 +503,7 @@ try {
   await run(false);
   await run(true);
 } finally {
-  if (problems.length) console.error(`Part 30 problems (${problems.length}):\n- ${problems.join('\n- ')}`);
+  if (problems.length) console.error(`clip takes problems (${problems.length}):\n- ${problems.join('\n- ')}`);
   if (errors.length) console.error(`page errors:\n${errors.join('\n')}`);
   if (failure) console.error(failure);
   if (problems.length || errors.length || failure) process.exitCode = 1;

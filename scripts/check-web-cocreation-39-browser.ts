@@ -307,10 +307,7 @@ try {
 
   // A: the 世界背景 screen on the home page shows the background, not this sheet.
   // The side pane of the relation flow shows the draft background.
-  check(
-    (await view.locator('.cc-world').count()) === 0,
-    'player: the sheet no longer carries the world background (Part 65)',
-  );
+  check((await view.locator('.cc-world').count()) === 0, 'player: the sheet no longer carries the world background');
   await pshot('sheet-390');
 
   // C (the first step is the last card of the deck, shown directly; the dice card, the chip row and the menu

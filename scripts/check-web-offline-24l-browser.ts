@@ -378,4 +378,4 @@ if (failure) {
   console.error(failure);
   process.exit(1);
 }
-console.log('Part 24l browser check passed');
+console.log('offline character browser check passed');
