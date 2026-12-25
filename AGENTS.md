@@ -70,7 +70,7 @@ Run the fast gates locally. CI runs the full suite on every PR, so don't run `pn
 6. Money, schema and prompt PRs also need their own proof in the PR: a ledger snapshot before and after (money), the runtime-step goldens (schema), the prompt snapshots and pinned hashes (prompts), and red-before/green-after tests for any behaviour change.
 7. Merge origin/main right before you report. If the only conflicts are in docs, keep both sides. If code conflicts, resolve them only if the resolution is obvious and inside your scope; otherwise stop and report the conflict.
 8. Re-run your local gates after your LAST commit and after merging origin/main.
-9. The full suite runs in CI (`check` and `browser`). Wait for it, report its result on your PR's last commit, and fix it if it goes red. CI has no WebKit: a check it lists as skipped did not run.
+9. The full suite runs in CI (`check`, `browser`, and `browser-webkit`). Wait for it, report its result on your PR's last commit, and fix it if it goes red. `browser-webkit` runs the WebKit checks (`--webkit-only`) on Linux WebKit so no browser check is skipped across CI; timing budgets and macOS WebKit remain on the Mac gate.
 
 ## 9. Git and the PR
 

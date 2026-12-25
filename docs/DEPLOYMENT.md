@@ -58,7 +58,7 @@ GitHub CI 把 Node 测试分成 4 片（`node scripts/run-web-tests.ts --shard i
 
 **DSH 发布门槛。** 第 3 步的浏览器检查使用 `--jobs 6 --rerun-alone`，不筛选检查项。保留 WebKit 和时间预算，不加 `--no-webkit`、`--no-timing-budget`。浏览器并发数与 `WEB_TEST_JOBS` 无关。
 
-**GitHub CI。** 每个 PR 运行 `.github/workflows/browser.yml`：无界面 Chromium，`--jobs 4 --rerun-alone --no-webkit --no-timing-budget`。需要 WebKit 的检查显示为 skipped（WebKit only on the Mac gate），只有一部分用 WebKit 的检查照常运行并在备注里说明 WebKit 部分只在 Mac 上跑；`--no-timing-budget` 让检查带 `CHECK_TIMING_BUDGET=off` 运行：`first-screen-48` 只跳过两条时间预算（首次绘制 ≤ 1 秒、首张卡片 ≤ 1.5 秒），其余照常检查，日志和表的备注里写明预算已关。被跳过的检查不计入 ok。CI 通过不能代替第 3 步。
+**GitHub CI。** 每个 PR 运行 `.github/workflows/browser.yml` 的两个并行任务：`browser` 使用无界面 Chromium 运行 `--jobs 4 --rerun-alone --no-webkit --no-timing-budget`（仅需 WebKit 的检查在该任务里显示为 skipped，只用一部分 WebKit 的检查在该任务里只跑 Chromium 部分）；旁边的 `browser-webkit` 任务在 Linux 上同时安装 Chromium 和 WebKit，运行 `--jobs 4 --rerun-alone --webkit-only --no-timing-budget`，覆盖 `scripts/check-web-all.ts` 的 `WEBKIT` 表里全部 `all` 和 `part` 检查（目前 8 项），使 CI 整体不再跳过任何浏览器检查。`--no-timing-budget` 让检查带 `CHECK_TIMING_BUDGET=off` 运行：`first-screen-48` 只跳过两条时间预算（首次绘制 ≤ 1 秒、首张卡片 ≤ 1.5 秒），其余照常检查，日志和表的备注里写明预算已关。被跳过的检查不计入 ok。Linux WebKit 与 macOS WebKit 存在差异且 CI 关闭了时间预算，CI 通过不能代替第 3 步。
 
 ## 本地工具与生产的区别
 
