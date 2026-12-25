@@ -53,6 +53,7 @@ const SECTION_LABELS: Readonly<Record<string, string>> = Object.freeze({
   name: '角色名',
   displayName: '显示名称',
   publicDescription: '公开简介',
+  publicFacts: '公开资料',
   welcomes: '欢迎语',
   color: '颜色',
   palette: '配色',
