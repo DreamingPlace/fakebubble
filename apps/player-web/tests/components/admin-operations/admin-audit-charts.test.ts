@@ -232,6 +232,12 @@ test('消耗表: the hours read the settled calls; the chart is per hour, 按模
   assert.deepEqual(asked, ['12h']);
   assert.equal(text(one(root, '.cost-chart h3')), '每小时花费');
   assert.equal(all(root, '.cost-chart .xy-hit').length, 12);
+  const hours = all(root, '.cost-chart .xy-hit').map((hit) => hit.getAttribute('aria-label')!);
+  assert.ok(
+    hours.some((line) => line.startsWith('2026-11-20 15:00 · ')),
+    `the hour 23:00 UTC reads as Los Angeles time (${hours.join('|')})`,
+  );
+  assert.ok(!hours.some((line) => line.includes('UTC')));
   const byModel = all(root, '.ot').find((o) => o.getAttribute('aria-label') === '消耗表（按模型合计，最近几小时）')!;
   assert.equal(byModel.hidden, false);
   const cells = all(byModel, '.ot-row')[0]!
@@ -247,6 +253,7 @@ test('消耗表: the hours read the settled calls; the chart is per hour, 按模
   await flush();
   assert.equal(daily.hidden, false);
   assert.equal(byModel.hidden, true);
+  assert.ok(text(daily).includes('日期 UTC'), 'a day is counted in UTC and says so');
 });
 
 test('消耗表: a day before the per-type counters is drawn as 未归类 from what the ledger charged; without a ledger amount it stays a gap', () => {

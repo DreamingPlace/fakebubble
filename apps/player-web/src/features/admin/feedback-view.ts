@@ -8,6 +8,7 @@ import type {
 import { h } from '../cocreation/h.ts';
 import type { MakeExport } from './export/export-dialog.ts';
 import { writerField } from './export/export-fields.ts';
+import { dateTimeSecondsText } from './system-format.ts';
 import { exactCount, hoverValue } from './ui/hover-value.ts';
 import { keyValuePanel } from './ui/key-value-panel.ts';
 import { listState } from './ui/list-state.ts';
@@ -291,7 +292,7 @@ export function feedbackView(
     rowKey: (item) => String(item.itemId),
     emptyText: feedbackCopy.empty,
     columns: [
-      { key: 'time', label: '时间', width: '152px', mono: true, cell: (item) => item.time },
+      { key: 'time', label: '时间', width: '152px', mono: true, cell: (item) => dateTimeSecondsText(item.at) },
       { key: 'label', label: '对话', width: 'minmax(0, 1fr)', cell: (item) => item.label },
       {
         key: 'target',

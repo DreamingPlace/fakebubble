@@ -403,10 +403,10 @@ async function run(freeTier: boolean) {
       const options = await page
         .locator('.wb-tab-panel select option, #admin-characters select option')
         .evaluateAll((nodes: HTMLOptionElement[]) => nodes.map((n) => n.textContent ?? ''));
-      const previewOptions = options.filter((t: string) => /UTC/.test(t));
+      const previewOptions = options.filter((t: string) => /^\d{4}-\d\d-\d\d /.test(t));
       check(previewOptions.length >= 1, `${at}: the 预演 dropdown has no time-labelled option (${options.join('|')})`);
       check(
-        previewOptions.every((t: string) => /^\d{4}-\d\d-\d\d \d\d:\d\d UTC · 已通过$/.test(t)),
+        previewOptions.every((t: string) => /^\d{4}-\d\d-\d\d \d\d:\d\d · 已通过$/.test(t)),
         `${at}: a 预演 option is not 「时间 · 结果」 (${previewOptions.join('|')})`,
       );
       check(!/[0-9a-f]{8}-[0-9a-f]{4}-/.test(options.join(' ')), `${at}: the 预演 dropdown shows an id`);

@@ -8,7 +8,8 @@ import { h } from '../../cocreation/h.ts';
 import { dataTable } from '../ui/data-table.ts';
 import { errorLine } from '../ui/error-line.ts';
 import { hoverValue } from '../ui/hover-value.ts';
-import { categorySelect, codeOf, count, day, requestIds, sourceLabel, type MemesDeps } from './memes-shared.ts';
+import { categorySelect, codeOf, count, requestIds, sourceLabel, type MemesDeps } from './memes-shared.ts';
+import { dateText } from '../system-format.ts';
 
 type Hooks = {
   /** The queue changed (items approved or dismissed): the page reloads its counts and its list. */
@@ -155,7 +156,7 @@ export function queuePanel(deps: MemesDeps, hooks: Hooks) {
         sortable: true,
         sortValue: (item) => item.createdAt,
         render: (item) => {
-          const cell = h('span', { class: 'mm-date', text: day(item.createdAt) });
+          const cell = h('span', { class: 'mm-date', text: dateText(item.createdAt) });
           // The server supplies links and a player count (never a player or a message); they show here when present.
           if (item.playerCount !== null)
             cell.append(h('span', { class: 'mm-muted', text: ` · ${count(item.playerCount)} 人说过` }));

@@ -75,5 +75,4 @@ export function zoneLabel(timeZone: string, at = Date.now()): string {
     return timeZone;
   }
 }
-/** The console's one time format: YYYY-MM-DD HH:mm UTC, whatever the browser's locale. */
 export const when = (ms: number) => dateTimeText(ms);

@@ -79,6 +79,7 @@ import {
 import { isCancelled } from '../../services/invite-admin-api.ts';
 import { clearAllKeptEdits } from './ui/edit-keeper.ts';
 import { keepScroll } from './ui/keep-scroll.ts';
+import { zoneText } from './system-format.ts';
 
 type Port = Pick<
   AccountAdminApi,
@@ -253,6 +254,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     <div class="admin-narrow-notice" role="note">管理后台请在电脑浏览器打开</div>
     <header class="admin-topbar">
       <div class="admin-brand"><h1 tabindex="-1">Burbur 管理</h1></div>
+      <span class="admin-zone" id="admin-zone" hidden></span>
       <div class="admin-account" hidden>
         <button type="button" id="admin-account-toggle" class="admin-account-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="admin-account-menu"></button>
         <div class="admin-menu" id="admin-account-menu" hidden>
@@ -538,6 +540,8 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       toggle.append(disclosureChevron());
     }
     q<HTMLElement>('.admin-account').hidden = !session;
+    q<HTMLElement>('#admin-zone').hidden = !session;
+    q<HTMLElement>('#admin-zone').textContent = zoneText(Date.now());
     if (!session) closeMenu();
     q<HTMLElement>('.admin-nav').hidden = !session;
     // Hidden, never disabled: an item the administrator may not use is simply not there.

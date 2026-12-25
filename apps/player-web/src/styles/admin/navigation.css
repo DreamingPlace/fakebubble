@@ -74,6 +74,15 @@
   font-weight: 900;
   letter-spacing: -0.02em;
 }
+/* the zone every time is in: in the page's top margin, above the title row, at its right edge */
+.account-admin-page.admin-shell .admin-zone {
+  position: absolute;
+  top: 8px;
+  right: 32px;
+  color: var(--ad-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
 .account-admin-page.admin-shell .admin-account {
   position: fixed;
   left: 14px;

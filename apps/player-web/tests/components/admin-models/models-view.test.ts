@@ -138,7 +138,7 @@ test('the table: one row per model with 总开关 / 游客 / 注册玩家 / 受�
   // the separate 最近修改 list became a column of the table; the whole line is its hover value.
   assert.match(
     f.node.querySelectorAll('.models-at')[1]!.textContent,
-    /主管理员 · Gemini 3.8 Flash 每条点数：15 点 → 20 点/,
+    /^10-15 · .*2026-10-15 23:03 · 主管理员 · Gemini 3.8 Flash 每条点数：15 点 → 20 点/,
   );
   assert.equal(f.save().hidden === false && f.save().disabled, true, 'nothing to save yet');
 });
@@ -243,7 +243,7 @@ test('describeChanges / changeLine are plain text with no ids', () => {
   assert.deepEqual(describeChanges(v, draft, labels), []);
   draft.models[2]!.enabled = false;
   assert.deepEqual(describeChanges(v, draft, labels), ['Grok · 总开关：开 → 关']);
-  assert.match(changeLine(v.recent[0]!, labels), /^\d+月\d+日 \d\d:\d\d · 主管理员 · Gemini 每条点数：15 点 → 20 点$/);
+  assert.match(changeLine(v.recent[0]!, labels), /^2026-10-15 23:03 · 主管理员 · Gemini 每条点数：15 点 → 20 点$/);
 });
 
 test('navigation: 系统 → 模型与价格 is visible to every administrator whose page has the client, and only then', () => {

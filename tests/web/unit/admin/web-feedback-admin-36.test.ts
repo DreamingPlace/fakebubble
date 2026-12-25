@@ -350,6 +350,16 @@ test("the 👎 list: only 👎, newest first, filters, the player's lines of the
     'newest first',
   );
   const voice = all.items[1]!;
+  assert.deepEqual(
+    all.items.map((i) => i.at),
+    [T0 - 2 * DAY, T0 - 10 * DAY],
+    'the page gets the instant and writes it in its own zone',
+  );
+  assert.deepEqual(
+    f.feedback.exportSheets({ range: 30 })[0]!.rows.map((row) => row[0]),
+    ['2026-10-10 10:30:00', '2026-10-02 10:30:00'],
+    'the exported 时间（UTC+8） column stays UTC+8',
+  );
   assert.deepEqual(voice.playerLines, ['在吗', '我刚下班', '联系我 〔邮箱〕'], 'the whole turn, in order, scrubbed');
   assert.equal(voice.writerLabel, '新写法');
   assert.equal(voice.hasVoice, true);

@@ -10,7 +10,7 @@ import { statusBadge, type BadgeTone } from '../ui/status-badge.ts';
 /**
  * 草稿记录 of 关系与故事: the newest 20 revisions of the cast DRAFT, newest first, from the immutable history that every
  * save, file import and restore writes. It is the console's shared list (history-list.ts), worded like the workbench's 草稿记录:
- * each row says who wrote it (the administrator's mark: colour and initial; the label is the hover tip), when (UTC) and one line of
+ * each row says who wrote it (the administrator's mark: colour and initial; the label is the hover tip), when and one line of
  * what changed; a row opens its readable difference from the revision before it BELOW the row; 恢复到这一稿 asks in the same row and
  * copies that revision into the draft as a new revision (compare-and-swap, never a publish). Reading needs cast.read.
  */
@@ -46,7 +46,7 @@ export function castDraftHistory(host: CastDraftHistoryHost) {
       shown: 20,
       empty: '还没有保存过的草稿。',
       more: (total, shown) => `只列出最近 ${shown} 次，共 ${total} 次。`,
-      columns: ['草稿', '时间（UTC）· 保存者', '改动'],
+      columns: ['草稿', '时间 · 保存者', '改动'],
     },
     detail: (entry) => openRevision(entry),
     canRestore: () => host.canRestore(),
