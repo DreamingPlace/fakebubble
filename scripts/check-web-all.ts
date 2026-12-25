@@ -12,7 +12,8 @@ import { WEB_CHECK_PORTS } from '../apps/server/platform/web-local-config.ts';
  *   pnpm check:web:all -- part-44 share-45     only the scripts whose name contains one of the words
  *   pnpm check:web:all -- --jobs 4             four at a time
  *   pnpm check:web:all -- --rerun-alone        a check that fails is run again alone, twice
- *   pnpm check:web:all -- --no-webkit          on a machine without WebKit (GitHub CI): see WEBKIT
+ *   pnpm check:web:all -- --no-webkit          on a machine without WebKit (Chromium-only CI job): see WEBKIT
+ *   pnpm check:web:all -- --webkit-only        only the checks in WEBKIT that use WebKit (`all` and `part`)
  *   pnpm check:web:all -- --no-timing-budget   on a machine whose timings say nothing (GitHub CI): see TIMING_BUDGET
  *
  * --jobs N (default 1). A check uses about a third of a core on average (1.5 at its peak) and about 1 GB. Its data root, scheduler
@@ -42,11 +43,11 @@ const out = join(root, 'work', 'check-web-all');
 const SKIP: Record<string, string> = {};
 
 /**
- * Every check that names WebKit (the Mac gate's engine for iOS), and what it needs. `all`: it launches WebKit and fails without it, so
+ * Every check that names WebKit (the engine for iOS), and what it needs. `all`: it launches WebKit and fails without it, so
  * --no-webkit skips it. `part`: it runs its Chromium part when WebKit cannot be launched (its log says so), so --no-webkit runs it and
- * its row says the WebKit part belongs to the Mac gate. `opt-in`: Chromium unless the check's own variable asks for WebKit, which this
- * runner never sets. The runner refuses to start if a script names webkit and is not listed, so a new WebKit check cannot pass as ok
- * on a machine without WebKit.
+ * its row says the WebKit part runs in browser-webkit and the Mac gate. `opt-in`: Chromium unless the check's own variable asks for
+ * WebKit, which this runner never sets. `--webkit-only` runs only the `all` and `part` entries. The runner refuses to start if a script
+ * names webkit and is not listed, so a new WebKit check cannot pass as ok on a machine without WebKit.
  */
 const WEBKIT: Record<string, 'all' | 'part' | 'opt-in'> = {
   'batch-36': 'part',
@@ -59,7 +60,7 @@ const WEBKIT: Record<string, 'all' | 'part' | 'opt-in'> = {
   'points-history': 'part',
   'share-45': 'part',
 };
-const WEBKIT_ON_MAC = 'WebKit only on the Mac gate';
+const WEBKIT_ELSEWHERE = 'WebKit runs in browser-webkit and the Mac gate';
 
 /**
  * Checks that assert a timing budget. A shared CI machine's timings say nothing about the player's phone, so --no-timing-budget runs
@@ -107,7 +108,7 @@ function discover(files: string[]) {
 }
 const fileOf = (name: string) => (name === 'browser' ? 'check-web-browser.ts' : `check-web-${name}-browser.ts`);
 
-const flags = { jobs: 1, rerunAlone: false, noWebkit: false, noTimingBudget: false };
+const flags = { jobs: 1, rerunAlone: false, noWebkit: false, webkitOnly: false, noTimingBudget: false };
 const words: string[] = [];
 const argv = process.argv.slice(2).filter((word) => word !== '--');
 for (let index = 0; index < argv.length; index++) {
@@ -121,11 +122,18 @@ for (let index = 0; index < argv.length; index++) {
     }
   } else if (word === '--rerun-alone') flags.rerunAlone = true;
   else if (word === '--no-webkit') flags.noWebkit = true;
+  else if (word === '--webkit-only') flags.webkitOnly = true;
   else if (word === '--no-timing-budget') flags.noTimingBudget = true;
   else if (word.startsWith('--')) {
-    console.error(`unknown option ${word}; known: --jobs N, --rerun-alone, --no-webkit, --no-timing-budget`);
+    console.error(
+      `unknown option ${word}; known: --jobs N, --rerun-alone, --no-webkit, --webkit-only, --no-timing-budget`,
+    );
     process.exit(2);
   } else words.push(word);
+}
+if (flags.noWebkit && flags.webkitOnly) {
+  console.error('--no-webkit and --webkit-only cannot be used together');
+  process.exit(2);
 }
 
 const files = readdirSync(scripts);
@@ -139,7 +147,8 @@ if (unlisted.length) {
   );
   process.exit(2);
 }
-const chosen = words.length ? all.filter((name) => words.some((word) => name.includes(word))) : all;
+const scoped = flags.webkitOnly ? all.filter((name) => WEBKIT[name] === 'all' || WEBKIT[name] === 'part') : all;
+const chosen = words.length ? scoped.filter((name) => words.some((word) => name.includes(word))) : scoped;
 if (!chosen.length) {
   console.error(`no browser check matches ${words.join(' ')}; known: ${all.join(', ')}`);
   process.exit(2);
@@ -157,7 +166,7 @@ interface Row {
 }
 
 const skipReason = (name: string) =>
-  SKIP[name] ?? (flags.noWebkit && WEBKIT[name] === 'all' ? WEBKIT_ON_MAC : undefined);
+  SKIP[name] ?? (flags.noWebkit && WEBKIT[name] === 'all' ? WEBKIT_ELSEWHERE : undefined);
 
 /** Runs one check to its end; `port` is the slot's WEB_CHECK_PORT (none in a serial run: the default port). */
 function run(name: string, log: string, port?: number) {
@@ -215,7 +224,7 @@ const parallel = flags.jobs > 1;
 const order = parallel ? longestFirst(queue) : queue;
 const noteOf = (name: string) =>
   [
-    flags.noWebkit && WEBKIT[name] === 'part' ? `ran without WebKit; its WebKit part: ${WEBKIT_ON_MAC}` : undefined,
+    flags.noWebkit && WEBKIT[name] === 'part' ? `ran without WebKit; its WebKit part: ${WEBKIT_ELSEWHERE}` : undefined,
     flags.noTimingBudget ? TIMING_BUDGET[name] : undefined,
   ]
     .filter(Boolean)

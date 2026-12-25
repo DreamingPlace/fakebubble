@@ -1,8 +1,9 @@
 name: browser
 
-# The browser checks on every PR, four at a time, in headless Chromium. This is not the release gate: the Mac gate
-# (docs/DEPLOYMENT.md) still runs every check, with WebKit and the timing budget. Here the checks that need WebKit are
-# listed as skipped with their reason, never as ok, and first-screen-48 runs with only its timing assertions off.
+# The browser checks on every PR: `browser` runs headless Chromium four at a time (skipping WebKit-only checks),
+# and `browser-webkit` runs the WebKit checks with Linux WebKit + Chromium beside it so no check is skipped in CI.
+# This is not the release gate: the Mac gate (docs/DEPLOYMENT.md) still runs every check with macOS WebKit and the
+# timing budget (first-screen-48 runs here with only its timing assertions off).
 on:
   pull_request:
 
@@ -55,5 +56,52 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: check-web-all
+          path: work/check-web-all/
+          retention-days: 14
+
+  browser-webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      PLAYWRIGHT_VERSION: 1.63.0
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      # corepack must run before setup-node so `cache: pnpm` can find the pnpm binary.
+      - name: Enable corepack (pnpm 11.19.0 from package.json)
+        run: |
+          corepack enable
+          corepack prepare pnpm@11.19.0 --activate
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24.19.x
+          cache: pnpm
+
+      - name: Ensure openssl is available
+        run: command -v openssl >/dev/null || (sudo apt-get update && sudo apt-get install -y openssl)
+
+      - run: pnpm install --frozen-lockfile
+
+      # Playwright is not a dependency of the repository: the checks find it through PLAYWRIGHT_MODULE.
+      # The WebKit checks also launch Chromium, so install both engines.
+      - name: Playwright, headless Chromium and WebKit
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/playwright" "playwright@$PLAYWRIGHT_VERSION"
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium webkit
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/playwright/node_modules/playwright" >> "$GITHUB_ENV"
+
+      - run: pnpm web:player:build
+
+      - name: WebKit browser checks (4 at a time; a failure is re-run alone twice)
+        run: pnpm check:web:all --jobs 4 --rerun-alone --webkit-only --no-timing-budget
+
+      - name: Keep the WebKit logs and table
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: check-web-all-webkit
           path: work/check-web-all/
           retention-days: 14
