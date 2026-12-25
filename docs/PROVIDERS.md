@@ -150,8 +150,12 @@ recorded as failed with its full charge and is never sent again.
 - **`pnpm voice:samples` and `render-assets`** stop with the code and keep the hold.
 
 Nothing else goes to the text this way. A billed call whose audio we could not store (`WEB_AUDIO_STORAGE_FAILED`), or that timed out or
-was aborted before its audio was judged, fails the reply with its bill recorded. An UNKNOWN voice call fails it too, is never sent
-again, and its money stays held.
+was aborted before its audio was judged, fails the reply with its bill recorded.
+
+An **UNKNOWN voice call** is never sent again, its money stays held and it is listed in 未确认的调用; the reply is published as text all
+the same, and the voice points come back (`no_voice`). This also covers a call still open when the object restarts or its lease runs
+out, while the reply is within its deadline. A reply that can no longer publish (past the deadline, cancelled, content gone) ends as
+before.
 
 **What is recorded for a refused WAV** (`wav` in the call's `receipt_json`; the two scripts print it with the error, their ledger holds
 no receipt text): the body length, the RIFF size, the tag and declared size of each chunk (at most 8), and the offset where `RIFF`

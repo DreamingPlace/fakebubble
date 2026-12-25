@@ -84,16 +84,17 @@ test('alarm recovers known R2 audio after stale lease/restart without another sp
   );
 });
 
-test('uncertain Alarm output is never retried, survives restart, and original deadline releases quota but not provider hold', async (t) => {
+test('uncertain Alarm output is never retried, survives restart, and the reply is published as text with the provider hold kept', async (t) => {
   const f = setup(t);
   await f.call('/assets');
   const guest = await f.call<Guest>('/bootstrap', {});
   await f.call('/alarm-mode', { mode: 'unknown' });
   await f.call('/admit', admission(guest));
-  // an UNKNOWN reply ends as failed at once (quota released) instead of waiting as 'unknown' for its
-  // deadline. Still asserted: the call is never retried (calls unchanged across a restart) and the provider hold is kept.
-  const before = await until(f, (s) => s.operations[0]?.status === 'failed' && s.alarm === null);
-  assert.equal(before.operations[0]!.quota_state, 'released');
+  // An UNKNOWN voice call does not hold the reviewed text back: the reply is published at once. The call is never retried
+  // (calls unchanged across a restart) and the provider hold is kept.
+  const before = await until(f, (s) => s.operations[0]?.status === 'published' && s.alarm === null);
+  assert.equal(before.operations[0]!.quota_state, 'used');
+  assert.equal(before.attempts.find((row) => row.phase === 'speech')!.state, 'unknown');
   assert.ok(before.budgets.find((row) => row.provider === 'fish')!.held_micros > 0);
   await f.restart();
   await f.call('/wake');
@@ -101,7 +102,7 @@ test('uncertain Alarm output is never retried, survives restart, and original de
   const after = await f.call<State>('/alarm-status');
   assert.deepEqual(after.calls, before.calls);
   assert.deepEqual(after.budgets, before.budgets);
-  assert.equal(after.operations[0]!.status, 'failed');
+  assert.equal(after.operations[0]!.status, 'published');
 });
 
 test('a real 32-second provider await renews the 30-second coordinator while preserving the stage lease', async (t) => {
@@ -145,10 +146,10 @@ test('workerd restart during sent speech waits out the old coordinator and never
   const reopened = await f.call<State>('/alarm-status');
   assert.equal(reopened.coordinator.epoch, epoch);
   assert.deepEqual(reopened.calls, sent.calls);
-  // recovery ends the reply as failed (it was 'unknown' until its deadline); the held money and the
-  // never-replayed call are asserted as before.
-  const recovered = await until(f, (s) => s.operations[0]?.status === 'failed', 45_000);
+  // Recovery records the call as UNKNOWN and publishes the text; the call is never replayed and its money stays held.
+  const recovered = await until(f, (s) => s.operations[0]?.status === 'published', 45_000);
   assert.ok(recovered.coordinator.epoch > epoch);
+  assert.equal(recovered.attempts.find((row) => row.phase === 'speech')!.state, 'unknown');
   assert.deepEqual(recovered.calls, sent.calls);
   assert.deepEqual(recovered.budgets, sent.budgets);
 });

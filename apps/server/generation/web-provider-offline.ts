@@ -28,6 +28,7 @@ import type { WebStageClaim } from '../admission/web-stage-queue.ts';
 import { noteUnknownCode } from '../admin/web-unknown-calls.ts';
 import { settleUnknownBill, type SHARED_ENTRY_MISSING } from '../budget/web-unknown-bill.ts';
 import { WebDispatchLedger } from '../budget/web-dispatch-ledger.ts';
+import { markExternalAttemptsUnknown } from '../budget/web-external-tickets.ts';
 import { recordReplyEnd, type ReplyEndCause } from '../budget/web-reply-ends.ts';
 import { clearPendingSettlement } from '../budget/web-cost66b-schema.ts';
 import { isReleasedUnsent, releaseUnsentCall, stageRequeued } from '../budget/web-unsent-calls.ts';
@@ -989,7 +990,7 @@ export class WebProviderOffline {
    * `audio_wait` means that no call was made, so a voice that was called and gave nothing is `rate_limited`; its attempt's receipt
    * says what happened.
    */
-  private giveUpVoice(claim: WebStageClaim, key: Key) {
+  private giveUpVoice(claim: Pick<WebStageClaim, 'operationId' | 'stageVersion' | 'epoch' | 'token'>, key: Key) {
     const now = this.now();
     ensure(
       this.store.run(
@@ -1033,6 +1034,93 @@ export class WebProviderOffline {
       this.giveUpVoice(claim, key);
     });
   }
+  /** True while this claim can still give its sent voice call up for the text publication. */
+  private holdsSentSpeech(claim: WebStageClaim, key: Key, scope: Scope) {
+    if (!this.supportsRateLimitRetry()) return false;
+    try {
+      this.requireSentSpeech(claim, key, scope);
+      return true;
+    } catch (error) {
+      if (!(error instanceof DomainError)) throw error;
+      return false;
+    }
+  }
+  /** UNKNOWN in both ledgers: the money stays held, the call is never sent again, its running place is freed. */
+  private markSpeechUnknown(key: Key, scope: Scope, code?: string) {
+    this.markUnknown(key, scope, code);
+    markExternalAttemptsUnknown(this.store, { operationId: key.operationId, phase: key.phase, ordinal: key.ordinal });
+  }
+  /**
+   * A sent voice call whose result is not known: it is recorded UNKNOWN and the reply asks for the text publication, as its text has
+   * passed review. False, changing nothing, when the claim is no longer this reply's (or its player's content is gone).
+   */
+  unknownAudioToFallback(claim: WebStageClaim, key: Key, scope: Scope, code: string) {
+    this.check();
+    return this.store.transaction(() => {
+      if (!this.holdsSentSpeech(claim, key, scope)) return false;
+      this.markSpeechUnknown(key, scope, code);
+      this.giveUpVoice(claim, key);
+      return true;
+    });
+  }
+  /**
+   * The same for a voice call whose claim is gone before its result arrived (the object restarted, or the lease ran out): the pass
+   * that finds it answers the reply with its text. False, changing nothing, for anything else and for a reply that can no longer
+   * publish (past its deadline, content gone): the ledger's recovery ends those.
+   */
+  recoverUnknownAudio(operationId: string) {
+    this.check();
+    if (!this.supportsRateLimitRetry()) return false;
+    return this.store.transaction(() => {
+      const row = this.store.get<{
+        ordinal: number;
+        stage_version: number;
+        lease_epoch: number;
+        lease_token: string;
+        principal_id: string;
+        player_id: string;
+        world_id: string;
+        conversation_id: string;
+        character_id: string;
+        input_message_id: string;
+      }>(
+        `SELECT s.ordinal,o.stage_version,o.lease_epoch,o.lease_token,a.principal_id,a.player_id,a.world_id,a.conversation_id,
+          a.character_id,a.input_message_id
+        FROM web_operations o
+        JOIN web_provider_voice_segments s ON s.operation_id=o.id AND s.state='running' AND s.claim_stage_version=o.stage_version
+        JOIN web_provider_attempts a ON a.operation_id=o.id AND a.phase='speech' AND a.ordinal=s.ordinal
+        WHERE o.id=? AND o.status='audio_running' AND o.quota_state='reserved' AND o.deadline_at>?
+          AND a.state IN ('sent','unknown')`,
+        operationId,
+        this.now(),
+      );
+      if (!row) return false;
+      try {
+        requireWebContent(this.store, this.clock, row.principal_id, row.world_id);
+      } catch (error) {
+        if (!(error instanceof DomainError)) throw error;
+        return false;
+      }
+      const key = { operationId, phase: 'speech' as const, ordinal: row.ordinal };
+      this.markSpeechUnknown(
+        key,
+        {
+          principalId: row.principal_id,
+          playerId: row.player_id,
+          worldId: row.world_id,
+          conversationId: row.conversation_id,
+          characterId: row.character_id,
+          inputMessageId: row.input_message_id,
+        },
+        'WEB_PROVIDER_STAGE_UNCONFIRMED',
+      );
+      this.giveUpVoice(
+        { operationId, stageVersion: row.stage_version, epoch: row.lease_epoch, token: row.lease_token },
+        key,
+      );
+      return true;
+    });
+  }
   /**
    * A voice call that ran and whose audio was refused: its bill is known and recorded in full, and the reply asks for the text
    * publication. Returns false when the claim is no longer this reply's (or its player's content is gone): then only the bill is
@@ -1041,13 +1129,7 @@ export class WebProviderOffline {
   failAudioToFallback(claim: WebStageClaim, key: Key, scope: Scope, bill: { receipt: unknown; usageUnits: number }) {
     this.check();
     return this.store.transaction(() => {
-      let current = this.supportsRateLimitRetry();
-      try {
-        if (current) this.requireSentSpeech(claim, key, scope);
-      } catch (error) {
-        if (!(error instanceof DomainError)) throw error;
-        current = false;
-      }
+      const current = this.holdsSentSpeech(claim, key, scope);
       // First, because confirming a failed call ends the reply that is still running on it.
       if (current) this.giveUpVoice(claim, key);
       this.confirm(key, scope, { outcome: 'failed', ...bill });

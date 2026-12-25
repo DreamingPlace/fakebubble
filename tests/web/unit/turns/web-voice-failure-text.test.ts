@@ -3,6 +3,7 @@ import test from 'node:test';
 import { WebProviderExecutor } from '../../../../apps/server/generation/web-provider-executor.ts';
 import { fishTransport, type FakeFish } from '../../../../apps/server/generation/web-provider-runner.ts';
 import { installReplyEnds } from '../../../../apps/server/budget/web-reply-ends-schema.ts';
+import { WebProviderOffline } from '../../../../apps/server/generation/web-provider-offline.ts';
 import { chargeAdmission, ensureBalance, reconcilePoints } from '../../../../apps/server/admission/web-points.ts';
 import { currentPrices } from '../../../../apps/server/admission/web-model-settings.ts';
 import { syntheticTone } from '../../../../apps/server/platform/web-local-fake.ts';
@@ -20,12 +21,21 @@ import { GenerationBudget, modelFixture } from '../../fixtures/model-choice.ts';
 function reply(
   t: test.TestContext,
   voice: (n: number, f: ReturnType<typeof modelFixture>) => Response,
-  options: { twoBubbles?: boolean; budget?: GenerationBudget; fish?: FakeFish; model?: 's3-pro' | 'drama-3' } = {},
+  options: {
+    twoBubbles?: boolean;
+    budget?: GenerationBudget;
+    fish?: FakeFish;
+    hang?: true;
+    model?: 's3-pro' | 'drama-3';
+  } = {},
 ) {
   let sent = 0;
+  /** Calls that never answer; they are failed when the test ends. */
+  const unanswered: ((error: Error) => void)[] = [];
+  const never: FakeFish = () => new Promise((_, reject) => unanswered.push(reject));
   const model = options.model ?? 's3-pro';
   const fish =
-    options.fish ??
+    (options.hang ? never : options.fish) ??
     fishTransport(new FishAudio({ apiKey: 'offline-only', model, fetch: async () => voice(++sent, f) }));
   const f: ReturnType<typeof modelFixture> = modelFixture(t, {
     chosen: null,
@@ -46,11 +56,20 @@ function reply(
   installReplyEnds(f.store);
   const budget = options.budget ?? f.budget;
   const runner = options.budget ? f.runnerWith(options.budget) : f.runner;
-  const executor = new WebProviderExecutor(f.store as unknown as WebStore, f.clock, runner, {
-    hold: () => {},
-    settled: async () => {},
+  const executors: WebProviderExecutor[] = [];
+  const start_ = () => {
+    const made = new WebProviderExecutor(f.store as unknown as WebStore, f.clock, runner, {
+      hold: () => {},
+      settled: async () => {},
+    });
+    executors.push(made);
+    return made;
+  };
+  let executor = start_();
+  t.after(async () => {
+    for (const fail of unanswered) fail(new Error('test over'));
+    for (const made of executors) await made.close();
   });
-  t.after(() => executor.close());
   f.advance(WEB_LIMITS.coordinatorLeaseMs + 1);
   const start = f.clock.now();
   f.store.run(
@@ -65,6 +84,12 @@ function reply(
   const before = balance();
   chargeAdmission(f.store, start, 'principal', 'operation', 'deepseek');
   return {
+    /** The object restarts: the old coordinator's lease runs out and a new executor takes over. */
+    restart() {
+      f.advance(WEB_LIMITS.coordinatorLeaseMs + 1);
+      executor = start_();
+      return this;
+    },
     f,
     budget,
     before,
@@ -240,15 +265,23 @@ test('a billed call that was given up before its audio was judged fails the repl
       const [call] = s.speech();
       assert.deepEqual([call!.state, call!.outcome, call!.charged], ['known', 'failed', call!.held]);
       assert.equal(call!.receipt.failure, code);
+      assert.deepEqual(segments(s), ['pending']);
     });
 });
 
-test('an UNKNOWN voice call is not a failed one: no text, no second call, and the money stays held', async (t) => {
-  const s = reply(t, () => new Response('{}', { status: 500 }));
-  await s.play();
-  assert.deepEqual(s.operation(), { status: 'failed', quota_state: 'released' });
-  assert.deepEqual(s.bubbles(), []);
-  assert.equal(s.sent(), 1);
+const segments = (s: ReturnType<typeof reply>) =>
+  s.f
+    .all<{ state: string }>(
+      "SELECT state FROM web_provider_voice_segments WHERE operation_id='operation' ORDER BY ordinal",
+    )
+    .map((row) => row.state);
+/** The text reached the player and the voice call stands UNKNOWN: its money held in both budgets, its place free. */
+function answeredAsTextWithUnknownCall(s: ReturnType<typeof reply>) {
+  assert.deepEqual(s.operation(), { status: 'published', quota_state: 'used' });
+  assert.deepEqual(
+    s.bubbles().map((row) => [row.origin, row.media_id]),
+    [['text_fallback', null]],
+  );
   const [call] = s.speech();
   assert.deepEqual([call!.state, call!.charged], ['unknown', null]);
   assert.deepEqual(s.spending(), { held_micros: call!.held, spent_micros: 0 });
@@ -256,6 +289,83 @@ test('an UNKNOWN voice call is not a failed one: no text, no second call, and th
     [...s.budget.entries.values()].filter((entry) => entry.provider === 'fish'),
     [{ settled: false, charged: null, provider: 'fish' }],
   );
+  assert.equal(
+    s.f.get<{ state: string }>(
+      "SELECT dispatch_state state FROM web_external_attempts WHERE operation_id='operation' AND phase='speech'",
+    )!.state,
+    'unknown',
+  );
+  assert.equal(s.slots(), 0, 'its place is free');
+  assert.deepEqual(segments(s), ['pending']);
+  assert.deepEqual(
+    s.points().filter((row) => row.source === 'refund'),
+    [{ source: 'refund', reason: 'no_voice', delta: s.prices.voice }],
+  );
+}
+
+test('an UNKNOWN voice call (HTTP 500): the reviewed text is published, the call is never sent again and its money stays held', async (t) => {
+  const s = reply(t, () => new Response('{}', { status: 500 }));
+  await s.play();
+  answeredAsTextWithUnknownCall(s);
+  assert.equal(s.sent(), 1);
+});
+
+test('the second bubble is UNKNOWN: the whole reply is text, the first call stays billed and the second held', async (t) => {
+  const s = reply(t, (n) => (n === 1 ? wav(syntheticTone(300)) : new Response('{}', { status: 500 })), {
+    twoBubbles: true,
+  });
+  await s.play();
+  assert.equal(s.operation().status, 'published');
+  assert.deepEqual(
+    s.bubbles().map((row) => row.origin),
+    ['text_fallback', 'text_fallback'],
+  );
+  const calls = s.speech();
+  assert.deepEqual(
+    calls.map((row) => row.state),
+    ['known', 'unknown'],
+  );
+  assert.deepEqual(s.spending(), { held_micros: calls[1]!.held, spent_micros: calls[0]!.held });
+  assert.deepEqual(segments(s), ['complete', 'pending']);
+  assert.equal(s.sent(), 2);
+});
+
+test('the voice service call throws: the same, and the owner can still settle the call from the bill', async (t) => {
+  let calls = 0;
+  const s = reply(t, truncated, {
+    fish: async () => {
+      calls++;
+      throw new Error('Network connection lost.');
+    },
+  });
+  await s.play();
+  answeredAsTextWithUnknownCall(s);
+  assert.equal(calls, 1);
+  new WebProviderOffline(s.f.store, s.f.clock).reconcileUnknown(
+    { operationId: 'operation', phase: 'speech', ordinal: 0 },
+    0,
+  );
+  assert.deepEqual(s.spending(), { held_micros: 0, spent_micros: 0 });
+  assert.equal(s.operation().status, 'published');
+});
+
+test('a voice call still open when the object restarts: UNKNOWN, and the text is published', async (t) => {
+  const s = reply(t, truncated, { hang: true });
+  await s.play(3);
+  assert.deepEqual(segments(s), ['running']);
+  await s.restart().play();
+  answeredAsTextWithUnknownCall(s);
+});
+
+test('an open voice call of a reply past its deadline fails it as before, and no segment stays running', async (t) => {
+  const s = reply(t, truncated, { hang: true });
+  await s.play(3);
+  s.f.advance(WEB_LIMITS.operationDeadlineMs);
+  await s.restart().play();
+  assert.deepEqual(s.operation(), { status: 'failed', quota_state: 'released' });
+  assert.deepEqual(s.bubbles(), []);
+  assert.equal(s.speech()[0]!.state, 'unknown');
+  assert.deepEqual(segments(s), ['pending']);
 });
 
 test('the shared settlement of the failed call is lost: the text is published all the same, and the bill is not sent again', async (t) => {

@@ -494,9 +494,9 @@ test('timeouts, network errors and 5xx are still UNKNOWN and never retried', asy
       });
       await f.readyForAudio();
       const claim = f.queue.claimAudio(f.lease, 'audio-worker')!;
-      await assert.rejects(f.runner.runSpeech(claim, signal()), new RegExp(code));
+      assert.equal(await f.runner.runSpeech(claim, signal()), null);
       assert.equal(f.attempt('speech', 0).state, 'unknown');
-      assert.equal(f.operation().status, 'audio_running', 'the claim is not returned to pending');
+      assert.equal(f.operation().status, 'audio_pending', 'the voice is given up, for the text publication');
       assert.equal(f.row<{ n: number }>('SELECT count(*) n FROM web_attempt_rejections').n, 0);
       await assert.rejects(f.runner.runSpeech(claim, signal()), /WEB_PROVIDER_RECOVERY_UNKNOWN/);
       assert.equal(f.calls.fish, 1, 'never resent');
@@ -505,6 +505,10 @@ test('timeouts, network errors and 5xx are still UNKNOWN and never retried', asy
         f.budget.calls.filter((c) => c.endsWith(':speech:0') || c.includes(':speech:')),
         ['begin:speech:0'],
       );
+      await f.runner.publishTextFallback(f.lease, 'operation');
+      assert.equal(f.operation().status, 'published');
+      assert.equal(f.attempt('speech', 0).state, 'unknown');
+      assert.ok(f.spending('fish').held_micros > 0, 'publishing the text releases nothing');
     });
   }
   const f = stage(t, {
