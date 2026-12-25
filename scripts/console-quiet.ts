@@ -81,3 +81,16 @@ export async function quietWait(page: Page, ms: number): Promise<void> {
     if (Date.now() < floor) await page.waitForTimeout(Math.min(50, floor - Date.now()));
   }
 }
+
+/**
+ * Waits until no finite animation runs on the page, or in the first element `within` matches (a sheet sliding in, a card growing back);
+ * endless ones (a breathing card) are not waited for. It asks again in every frame: a browser may cancel a fade and start it anew on the
+ * way, and the one it was asked about is then not the last.
+ */
+export const finished = (page: Page, within = 'html'): Promise<void> =>
+  page.waitForFunction((selector: string) => {
+    const root = document.querySelector(selector);
+    return root
+      ?.getAnimations({ subtree: true })
+      .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY);
+  }, within);

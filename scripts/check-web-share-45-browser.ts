@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { startConsoleFixture, loadPlaywright } from './console-fixture-24b6.ts';
+import { finished } from './console-quiet.ts';
 import { cspWatch } from './csp-watch.ts';
 import { syntheticTone } from '../apps/server/platform/web-local-fake.ts';
 
@@ -286,11 +287,11 @@ try {
     );
   }
   await wait(1500);
-  // a long clip (8 s) so a voice message is still playing while the share sheet is used
+  // a long clip (30 s) so a voice message is still playing while the share sheet is used: a loaded machine takes over 8 s for that
   const take = await (
     await f.post('broadcast/upload', {
       characterId: 'wei-guagua',
-      base64: Buffer.from(syntheticTone(8000)).toString('base64'),
+      base64: Buffer.from(syntheticTone(30_000)).toString('base64'),
     })
   ).json();
   const options = await (await f.post('broadcast/options', {})).json();
@@ -341,10 +342,15 @@ try {
     await page.reload();
     const card = page.locator('.card-slot.is-active');
     await card.waitFor({ timeout: 20_000 });
-    await wait(1200);
+    await finished(page, '.card-slot.is-active');
     await card.click({ force: true });
     await page.locator('.page-shell[data-phase="chat"]').waitFor({ timeout: 10_000 });
-    await wait(1500);
+    await finished(page, '.card-slot.is-active');
+    await page
+      .locator('.card-slot.is-active .message-row.incoming:not(.welcome-row) .play-button')
+      .first()
+      .waitFor({ timeout: 20_000 })
+      .catch(() => undefined); // (a voice message that never comes is reported below)
     const rows = await page.evaluate(() => ({
       welcomeShare: document.querySelectorAll('.card-slot.is-active .welcome-row .share-btn').length,
       ownShare: document.querySelectorAll('.card-slot.is-active .message-row.outgoing .share-btn').length,
@@ -366,7 +372,7 @@ try {
       .first();
     const mobileView = (await page.viewportSize()).width < 600;
     const bar = page.locator('.card-slot.is-active .message-row.incoming:not(.welcome-row) .play-button').first();
-    // play the voice, then share while it plays: it must keep playing (a clip is 8 s)
+    // play the voice, then share while it plays: it must keep playing
     await bar.click();
     await page.waitForFunction(
       () =>
@@ -400,7 +406,8 @@ try {
       const init = { bubbles: true, cancelable: true, pointerId: 9, pointerType: 'touch', isPrimary: true, button: 0 };
       el.dispatchEvent(new PointerEvent('pointerdown', init));
     });
-    await wait(650);
+    // held until the menu is there: a release before the page's own long-press timer has run is not a long press
+    await page.locator('.msg-menu [data-key="share"]').waitFor({ timeout: 10_000 });
     await voiceBubble.evaluate((el: HTMLElement) => {
       el.dispatchEvent(
         new PointerEvent('pointerup', {
@@ -413,18 +420,38 @@ try {
         }),
       );
     });
-    await page.locator('.msg-menu [data-key="share"]').waitFor({ timeout: 3_000 });
-    // the 1 s budget runs from the tap on 分享为卡片; the 650 ms press is not part of it.
-    const tapped = Date.now();
+    const sheetSelector = mobileView ? '.share-sheet' : '.share-pop';
+    // the 1 s budget runs from the finger landing on 分享为卡片 to the sheet being visible, both read in the page: the press, the menu's
+    // own entrance (which the tap waits out) and the way back to this script are not part of it.
+    await page.evaluate((selector: string) => {
+      let landed: number | null = null;
+      window.addEventListener(
+        'pointerdown',
+        (event) => {
+          if ((event.target as Element).closest('.msg-menu [data-key="share"]')) landed = event.timeStamp;
+        },
+        true,
+      );
+      const observer = new MutationObserver(() => {
+        const sheet = document.querySelector<HTMLElement>(selector);
+        if (landed === null || !sheet?.checkVisibility({ visibilityProperty: true }) || !sheet.offsetHeight) return;
+        (window as any).__sheetOpenedIn = performance.now() - landed;
+        observer.disconnect();
+      });
+      observer.observe(document, { subtree: true, childList: true, attributes: true });
+    }, sheetSelector);
     await tap(page.locator('.msg-menu [data-key="share"]'));
-    const mobile = mobileView;
-    const sheet = page.locator(mobile ? '.share-sheet' : '.share-pop');
+    const sheet = page.locator(sheetSelector);
     await sheet.waitFor({ timeout: 5_000 });
-    check(Date.now() - tapped < 1000, `${name}: the sheet opened within 1 s of the tap (${Date.now() - tapped} ms)`);
+    const openedIn: number | undefined = await page.evaluate(() => (window as any).__sheetOpenedIn);
+    check(
+      openedIn !== undefined && openedIn < 1000,
+      `${name}: the sheet opened within 1 s of the tap (${openedIn} ms)`,
+    );
     check((await sheet.getAttribute('role')) === 'dialog', `${name}: the share UI is a dialog`);
     if (shots) await csp.shootWatched(page, { path: `${shots}/${name}-2-sheet-making.png` });
     await page.locator('.share-link[data-state="ready"]').waitFor({ timeout: 10_000 });
-    await wait(500); // the sheet has slid in
+    await finished(page, sheetSelector); // the sheet has slid in
     check(
       await sheet.evaluate((el: HTMLElement) => {
         const r = el.getBoundingClientRect();
@@ -777,13 +804,7 @@ try {
     offset = DAY + 1_000;
     await open.locator('.face-voice').click({ force: true });
     await open.locator('.share-page.is-expired').waitFor({ timeout: 10_000 });
-    await wait(900);
-    // (WebKit: its fade can still be running under load, so ask for the settled state rather than a fixed time)
-    await open
-      .waitForFunction(() => Number(getComputedStyle(document.querySelector('.face-main')!).opacity) === 0, null, {
-        timeout: 8_000,
-      })
-      .catch(() => undefined);
+    await finished(open, '.share-page'); // the card's words have faded (under load WebKit draws only a few frames a second)
     // (the card's own words fade to nothing in place, so they are asked by what shows, not by what is in the page)
     const inPlace = await open.evaluate(() => ({
       sticker: document.querySelector('.share-sticker')?.textContent,
