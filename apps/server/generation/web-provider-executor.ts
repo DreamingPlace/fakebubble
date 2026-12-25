@@ -434,8 +434,8 @@ export class WebProviderExecutor {
   }
 
   /**
-   * Voice gave up (no audio slot in time, HTTP 429 retries used up, or a billed call whose audio was refused): publish the reviewed text
-   * as text.
+   * Voice gave up (no audio slot in time, HTTP 429 retries used up, a billed call whose audio was refused, or a call whose result is
+   * UNKNOWN): publish the reviewed text as text.
    */
   private fallback(lease: WebCoordinatorLease, operationId: string, decide: boolean) {
     if (this.falling.has(operationId)) return;
@@ -561,7 +561,7 @@ export class WebProviderExecutor {
           } catch {
             this.ledger.recover(lease, this.ledger.fence(row.id));
           }
-        } else this.ledger.recover(lease, this.ledger.fence(row.id));
+        } else if (!this.offline().recoverUnknownAudio(row.id)) this.ledger.recover(lease, this.ledger.fence(row.id));
       } catch (error) {
         this.error(error);
       }

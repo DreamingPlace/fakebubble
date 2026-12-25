@@ -37,6 +37,9 @@ import {
 
 const sha256 = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
 export const SYNTHETIC_TRIAL_FOOTER = '有空一定要来找我呀～';
+/** A call that keeps the reviewed text from being published as text: any not known, other than an UNKNOWN voice call. */
+const TEXT_UNSETTLED = `SELECT 1 FROM web_external_attempts WHERE operation_id=? AND dispatch_state!='known'
+  AND NOT (stage='audio' AND dispatch_state='unknown')`;
 interface Operation {
   id: string;
   principal_id: string;
@@ -300,7 +303,8 @@ export class WebVerticalPublisher {
   }
   /**
    * Claim the reviewed text candidate for publication as text bubbles. Only for an operation whose voice stage
-   * was given up (audio_wait or rate_limited, recorded durably) and that holds no open provider attempt.
+   * was given up (audio_wait or rate_limited, recorded durably) and whose provider attempts are all known, except a voice call
+   * that is UNKNOWN: that one keeps its hold and is never sent again, and does not hold the text back.
    */
   claimTextFallback(coordinator: WebCoordinatorLease, operationId: string, owner: string): WebPublicationClaim {
     ensure(owner.length > 0 && metricsEnabled(this.store), 'WEB_STAGE_OWNER_REQUIRED');
@@ -323,10 +327,7 @@ export class WebVerticalPublisher {
       requireWebContent(this.store, this.clock, op.principal_id, op.world_id);
       ensure(
         this.store.get('SELECT 1 FROM web_provider_candidates WHERE operation_id=?', operationId) &&
-          !this.store.get(
-            `SELECT 1 FROM web_external_attempts WHERE operation_id=? AND dispatch_state!='known'`,
-            operationId,
-          ),
+          !this.store.get(TEXT_UNSETTLED, operationId),
         'WEB_PUBLICATION_NOT_READY',
       );
       const player = this.store.get<{ player_id: string }>(
@@ -796,7 +797,7 @@ export class WebVerticalPublisher {
       ensure(
         !this.store.get(
           fallback
-            ? `SELECT 1 FROM web_external_attempts WHERE operation_id=? AND dispatch_state!='known'`
+            ? TEXT_UNSETTLED
             : `SELECT 1 FROM web_external_attempts WHERE operation_id=?
         AND (dispatch_state!='known' OR outcome!='succeeded')`,
           claim.operationId,

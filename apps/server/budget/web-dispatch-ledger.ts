@@ -796,6 +796,7 @@ export class WebDispatchLedger {
       ).changes === 1,
       'WEB_OPERATION_STALE',
     );
+    this.releaseVoiceSegments(operationId);
     recordReplyEnd(this.store, { operationId, now, from: operation.status, cause });
     if ((operation.metering_type ?? 'trial') === 'trial') {
       ensure(
@@ -1169,6 +1170,7 @@ export class WebDispatchLedger {
         'WEB_OPERATION_STALE',
       );
       this.closeOpenAttempts(current.operationId, now);
+      this.releaseVoiceSegments(current.operationId);
       recordReplyEnd(this.store, {
         operationId: current.operationId,
         now,
@@ -1630,12 +1632,24 @@ export class WebDispatchLedger {
       );
       const drift: string[] = [];
       this.closeOpenAttempts(operationId, now, drift);
+      this.releaseVoiceSegments(operationId);
       recordReplyEnd(this.store, { operationId, now, from: op.status, cause: { reason: 'forced', refusal } });
       if (op.quota_state !== 'reserved') drift.push('quota_state');
       else if ((op.metering_type ?? 'trial') === 'trial')
         drift.push(...releaseTrialReservationTolerant(this.store, op.ip_window_id, op.principal_id));
       return { ended: true as const, drift };
     });
+  }
+
+  /** Nothing speaks an ended reply: no voice segment of it stays 'running'. */
+  private releaseVoiceSegments(operationId: string) {
+    if (!this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_voice_segments'"))
+      return;
+    this.store.run(
+      `UPDATE web_provider_voice_segments SET state='pending',claim_stage_version=NULL,claim_epoch=NULL,claim_token=NULL
+      WHERE operation_id=? AND state='running'`,
+      operationId,
+    );
   }
 
   /**

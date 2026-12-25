@@ -34,6 +34,8 @@ const MARKER =
 const nameOf = (mark: RegExpMatchArray) => mark[1] ?? mark[2];
 const hasMarker = (text: string) => new RegExp(MARKER.source, 'mu').test(text);
 const dropMarkers = (text: string) => text.replace(MARKER, '');
+/** A 【…】 that is no marker is a stage direction: it is neither shown nor read aloud. */
+const dropStageDirections = (text: string) => text.replace(/\**【[^【】\r\n]*】\**/gu, '');
 const clip = (text: string, max: number) => [...text.trim().replace(/\s+/gu, ' ')].slice(0, max).join('');
 
 /**
@@ -75,9 +77,14 @@ function planOf(head: string): WriterPlan | null {
  * Splits the model's raw output. The reply is what follows the first 【回复】. With no marker at all, the whole output is the reply.
  * With a marker but no 【回复】 (malformed), every line that carries a marker is plan text and is removed; the rest is the reply
  * (a plan line with no marker of its own cannot be told from a reply line and is not guessed at). Stray markers inside the reply
- * are removed too.
+ * are removed too, and so is every stage direction in full-width brackets.
  */
 export function splitWriterOutput(raw: string): { reply: string; plan: WriterPlan | null } {
+  const { reply, plan } = splitPlan(raw);
+  return { reply: dropStageDirections(reply), plan };
+}
+
+function splitPlan(raw: string): { reply: string; plan: WriterPlan | null } {
   if (!hasMarker(raw)) return { reply: raw, plan: null };
   const replyMark = [...raw.matchAll(MARKER)].find((mark) => nameOf(mark) === PLAN_REPLY);
   if (replyMark) {

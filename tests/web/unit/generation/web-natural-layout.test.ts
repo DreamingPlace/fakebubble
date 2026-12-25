@@ -355,9 +355,9 @@ test('the two layout notes are their own pinned files, built into the natural mo
     castSelectFingerprint(),
   ]);
   assert.equal(naturalLayoutHash(), WRITER_NATURAL_LAYOUT_SHA256);
-  assert.equal(WRITER_NATURAL_LAYOUT_SHA256, '7b7d4d0395c0e1221741de9f76498617b591d4bd865dbc97481f4257c39aa8ba');
+  assert.equal(WRITER_NATURAL_LAYOUT_SHA256, '66c70cba40847475f2498eadecc5a4a3d36ae7ed95762069285c35c79727dc53');
   assert.equal(naturalGuardHash(), WRITER_NATURAL_GUARD_SHA256);
-  assert.equal(WRITER_NATURAL_GUARD_SHA256, '52cf99fce211356acc0effbd2a34576aa9237186ac54f108af0586d12c00a6ce');
+  assert.equal(WRITER_NATURAL_GUARD_SHA256, '611b577f0b5fb193161bfbd50ab991b11e5f03d6643f0deac4b5968f086cd32b');
 });
 
 test('natural: still two messages; system is the site-wide rules then her own settings, in exactly this order', () => {
@@ -775,14 +775,17 @@ test('natural in the rehearsal: a 新+档案 column selects its cast from the po
 
 // ---- the natural path's own words ----------------------------------------------------------------------------------------------
 
-test('natural rules are writer.md with two lines changed: one or two bubbles for a simple line, nothing invented', () => {
+/** The one rule line the natural draft has and writer.md does not. */
+const NO_CALL = '- 你们是在发文字和语音消息';
+
+test('natural rules are writer.md with three lines changed and one added', () => {
   const was = PROMPTS_V8.writer.split('\n'),
-    now = PROMPTS_NATURAL.naturalWriter.split('\n');
+    now = PROMPTS_NATURAL.naturalWriter.split('\n').filter((line) => !line.startsWith(NO_CALL));
   assert.equal(now.length, was.length, 'a change to writer.md has to be carried into natural-writer.md');
   const changed = now.filter((line, i) => line !== was[i]);
   assert.deepEqual(
     changed.map((line) => line.slice(0, 6)),
-    ['- 短就是短', '- 共同经历'],
+    ['- 短就是短', '- 共同经历', '- 对方认真'],
   );
   assert.ok(changed[0]!.includes('对方只是简单一句，回一到两条就够，三条不是默认'));
   assert.ok(changed[1]!.includes('没记录的细节、事件、物件、地点一概不编'));
@@ -790,6 +793,24 @@ test('natural rules are writer.md with two lines changed: one or two bubbles for
   assert.ok(changed[1]!.includes('干脆地说不记得、没印象，或让对方说说看，可以俏皮'));
   assert.ok(!PROMPTS_NATURAL.naturalWriter.includes('像拿不准的人那样答'));
   assert.ok([...PROMPTS_NATURAL.naturalWriter].length < 4000);
+});
+
+test('natural rules: messages are never a live line, for every provider', () => {
+  const rules = PROMPTS_NATURAL.naturalWriter.split('\n').filter((line) => line.startsWith(NO_CALL));
+  assert.equal(rules.length, 1);
+  for (const phrase of ['不说、也不暗示正在通话或一直连着', '“别挂”', '“一直讲，一秒都不要断”', '“开着麦”', '走夜路'])
+    assert.ok(rules[0]!.includes(phrase), phrase);
+  for (const provider of ['deepseek', 'gemini', 'xai', 'anthropic'] as const)
+    assert.ok(draft(natural(2), provider).system.includes(rules[0]!), provider);
+  assert.ok(!writerDraftMessages(seeded(2), 'deepseek')[0]!.content.includes(NO_CALL));
+});
+
+test('natural rules: a claimed past is not confirmed, and 你是AI吗 has no set answer', () => {
+  const rules = PROMPTS_NATURAL.naturalWriter;
+  assert.ok(rules.includes('对方说得再肯定也不确认（记得、认赌认输、答应兑现或赔礼、接着讲当时怎样，都算确认）'));
+  assert.ok(rules.includes('没有固定说法，不套现成句式'));
+  assert.ok(!rules.includes('嗯，我是AI'));
+  assert.ok(PROMPTS_V8.writer.includes('嗯，我是AI'), 'writer.md is unchanged');
 });
 
 test('natural Grok: no line about herself in every reply, and nothing from her last two replies again', () => {
@@ -805,13 +826,14 @@ test('natural Grok: no line about herself in every reply, and nothing from her l
   assert.ok(writerDraftMessages(seeded(2), 'xai')[0]!.content.includes(PROMPTS_V8.writerAddendumGrok));
 });
 
-test('natural Gemini: light wit, no interrogating absolutes, no invented call', () => {
+test('natural Gemini: light wit, no interrogating absolutes; the rule on calls is in the shared rules', () => {
   const addendum = PROMPTS_NATURAL.naturalAddendumGemini;
   // The one-question line is kept; the nudge to talk about her own life and news is not, since it kept Gemini at three bubbles.
   const [head, nudge, question] = PROMPTS_V8.writerAddendumGemini.split('\n');
   assert.ok(addendum.startsWith(`${head}\n${question}\n`));
   assert.ok(nudge!.includes('生活和近况') && !addendum.includes('生活和近况'));
-  for (const phrase of ['你是不是把哪篇同人看串了', '别挂断', '通着话', '编的', '翻聊天记录给我看证据'])
+  assert.ok(!addendum.includes('通电话'));
+  for (const phrase of ['你是不是把哪篇同人看串了', '编的', '翻聊天记录给我看证据'])
     assert.ok(addendum.includes(`“${phrase}”`), phrase);
   for (const phrase of ['不可能', '别装', '必须']) assert.ok(addendum.includes(`“${phrase}”`), phrase);
   assert.ok(draft(natural(2), 'gemini').system.includes(addendum));
@@ -821,7 +843,8 @@ test('natural Gemini: light wit, no interrogating absolutes, no invented call', 
 test('natural: the picked examples are borrowed for rhythm and measure only; the examples themselves are the same', () => {
   const [head, ...body] = (draft(natural(0)).user.pickedExamples as string).split('\n');
   assert.equal(head, PROMPTS_NATURAL.naturalExamplesHead);
-  assert.ok(head.includes('只借节奏和分寸') && head.includes('片名、物件和情节一样都不带过来'));
+  assert.ok(head.includes('只借节奏和分寸') && head.includes('片名歌名、物件和情节一样都不带过来'));
+  assert.ok(head.includes('里面的句子一句都不原样再说'));
   assert.ok(body.length > 1);
   const off = writerDraftMessages(seeded(0), 'deepseek')[0]!.content;
   assert.ok(off.includes(`${PROFILE_EXAMPLES_HEAD}\n${body.join('\n')}`));
