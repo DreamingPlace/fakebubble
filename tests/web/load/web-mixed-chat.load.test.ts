@@ -14,9 +14,6 @@ import { REALISTIC, topology54, type Player, type Topology54 } from '../fixtures
  * with HTTP 429 and every 10th first message of a kind is refused by the text provider. The same N messages, all private, run next
  * on fresh Workers: private chat must fare about the same in both.
  *
- * One failure is counted and reported but does not fail the test: a SECOND message that waited 60 s (queueWaitMs) behind the same
- * player's own first reply ends as QUEUE_LANE_BUSY. It happens with and without groups, once replies are slow enough.
- *
  * MIXED_LOAD_SCALE multiplies every provider wait and the send window (1 = the real figures); the 4 s quiet period, the 15 s voice
  * wait and the Workers' own time do not scale. MIXED_LOAD_SIZES picks the values of N, for example 50,100,200. The numbers are
  * printed as `MIXEDLOAD {...}`.
@@ -232,7 +229,6 @@ async function run(t: TestContext, n: number, mixed: boolean) {
       sentAt: bubble.created_at,
       turnId: bubble.operation_id,
       answered: reply?.status === 'published',
-      behindOwnReply: message.second && reply?.end_code === 'QUEUE_LANE_BUSY' && reply.detail === 'PLAYER',
       waitMs: reply?.status === 'published' ? reply.published_at! - bubble.created_at : null,
     };
   });
@@ -241,7 +237,7 @@ async function run(t: TestContext, n: number, mixed: boolean) {
     return {
       messages: own.length,
       failureRate: own.length ? own.filter((r) => !r.answered).length / own.length : 0,
-      unexpectedFailures: own.filter((r) => r.answered === r.refused && !r.behindOwnReply).length,
+      unexpectedFailures: own.filter((r) => r.answered === r.refused).length,
       wait: spread(own.flatMap((r) => (r.waitMs === null ? [] : [r.waitMs]))),
     };
   };
@@ -281,7 +277,6 @@ async function run(t: TestContext, n: number, mixed: boolean) {
     group: chat('group', false),
     groupSecond: chat('group', true),
     privateFailureRate: allPrivate.filter((r) => !r.answered).length / allPrivate.length,
-    expiredBehindOwnReply: results.filter((r) => r.behindOwnReply).length,
     failedBy: tally(
       book.replies.filter((r) => r.status !== 'published').map((r) => `${r.end_code} ${r.end_stage} ${r.detail}`),
     ),

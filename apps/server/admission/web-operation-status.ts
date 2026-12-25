@@ -16,6 +16,9 @@ export const OPEN_OPERATION_STATUSES = [
   'unknown',
 ] as const;
 const list = (values: readonly string[]) => values.map((v) => `'${v}'`).join(',');
+/** A reply in one of these holds its player's and its conversation's lane: no other reply of theirs may start. */
+export const holdsLaneSql = (alias = '') =>
+  `${alias}status IN (${list(['text_running', 'text_ready', 'audio_pending', 'audio_running', 'ready_to_publish', 'retryable_failed'])})`;
 /** = `status NOT IN ('published','cancelled','failed')`, index-driven. `alias` prefixes the column (e.g. 'o.'). */
 export const openStatusSql = (alias = '') => `${alias}status IN (${list(OPEN_OPERATION_STATUSES)})`;
 /** = `status NOT IN ('published','cancelled','failed','unknown')`, index-driven. */

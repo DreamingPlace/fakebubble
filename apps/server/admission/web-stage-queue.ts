@@ -1,5 +1,5 @@
 import { webCharacterPreviewsRunning } from '../characters/web-character-preview-schema.ts';
-import { openStatusSql } from './web-operation-status.ts';
+import { holdsLaneSql, openStatusSql } from './web-operation-status.ts';
 import { createHash } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
@@ -21,6 +21,7 @@ import type { SnapshotScope } from '../generation/web-input-snapshot.ts';
 import { audioStartedExpr, metricsEnabled, recordAudioClaim, recordTextClaim } from './web-stage-metrics.ts';
 import type { QueryVector } from '../generation/web-embed-runner.ts';
 import { errorLabel, noteReplyStep } from '../budget/web-reply-ends.ts';
+import { queueWaitEndsSql } from './web-queue-wait.ts';
 
 type Stage = 'text' | 'audio';
 export interface WebCoordinatorLease {
@@ -436,11 +437,9 @@ export class WebStageQueue {
                 : ''
             }
             AND (SELECT count(*) FROM web_operations other WHERE other.principal_id=o.principal_id
-              AND other.id<>o.id AND other.status IN
-              ('text_running','text_ready','audio_pending','audio_running','ready_to_publish','retryable_failed'))<?
+              AND other.id<>o.id AND ${holdsLaneSql('other.')})<?
             AND (SELECT count(*) FROM web_operations other WHERE other.conversation_id=o.conversation_id
-              AND other.id<>o.id AND other.status IN
-              ('text_running','text_ready','audio_pending','audio_running','ready_to_publish','retryable_failed'))<?
+              AND other.id<>o.id AND ${holdsLaneSql('other.')})<?
           ORDER BY CASE WHEN o.principal_id>? THEN 0 ELSE 1 END,o.principal_id,o.admission_seq LIMIT 1`,
         now,
         now,
@@ -566,18 +565,18 @@ export class WebStageQueue {
         const operation = this.store.get<OperationRow>(
           `SELECT o.* FROM web_operations o WHERE ${statuses}
         AND o.quota_state='reserved' AND ${queuedAt} IS NOT NULL
-        AND ${queuedAt}<=? AND ?<min(${queuedAt}+?,o.deadline_at)
+        AND ${queuedAt}<=? AND ?<o.deadline_at AND (?<${queuedAt}+?${stage === 'text' ? ` OR ?<${queueWaitEndsSql(this.store, 'o')}` : ''})
         ${candidate} ${retention.sql} ${stage === 'text' ? backoffGuard : ''}
         AND (SELECT count(*) FROM web_operations other WHERE other.principal_id=o.principal_id
-          AND other.id<>o.id AND other.status IN
-          ('text_running','text_ready','audio_pending','audio_running','ready_to_publish','retryable_failed'))<?
+          AND other.id<>o.id AND ${holdsLaneSql('other.')})<?
         AND (SELECT count(*) FROM web_operations other WHERE other.conversation_id=o.conversation_id
-          AND other.id<>o.id AND other.status IN
-          ('text_running','text_ready','audio_pending','audio_running','ready_to_publish','retryable_failed'))<?
+          AND other.id<>o.id AND ${holdsLaneSql('other.')})<?
         ORDER BY CASE WHEN o.principal_id>? THEN 0 ELSE 1 END,o.principal_id,o.admission_seq LIMIT 1`,
           now,
           now,
+          now,
           WEB_LIMITS.queueWaitMs,
+          ...(stage === 'text' ? [now] : []),
           ...retention.args,
           ...(stage === 'text' ? [now] : []),
           WEB_LIMITS.maxPrincipalActive,

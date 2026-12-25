@@ -21,6 +21,7 @@ import {
   webDataLifecycleEnabled,
   webRegisteredSql,
 } from '../admission/web-retention.ts';
+import { queueWaitOver } from '../admission/web-queue-wait.ts';
 
 /** A stage that provably never crossed the send gate is re-queued at most this many times after a restart. */
 export const WEB_REQUEUE_LIMIT = 2;
@@ -1117,7 +1118,7 @@ export class WebDispatchLedger {
       let byQueueWait = false;
       if (reason === 'expired') {
         const queueExpired =
-          (current.status === 'queued' && now >= current.textQueuedAt + WEB_LIMITS.queueWaitMs) ||
+          (current.status === 'queued' && queueWaitOver(this.store, current.operationId, now)) ||
           (['text_ready', 'audio_pending'].includes(current.status) &&
             ((this.store.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? -1) >= 105
               ? current.audioWaitUsedMs !== null &&

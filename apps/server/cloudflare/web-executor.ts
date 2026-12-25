@@ -14,6 +14,7 @@ import { CloudQueueAlarm, type AlarmDue, type AlarmStorage } from './queue-alarm
 import { webEmbedNextDue } from '../generation/web-embed-ledger.ts';
 import type { WebBroadcast } from '../broadcast/web-broadcast.ts';
 import type { WebTurns } from '../turns/web-turns.ts';
+import { queueWaitEndsSql } from '../admission/web-queue-wait.ts';
 
 /** A deadline for uncertain work is a classification wake, never a permission to resend it. */
 export function webProviderNextDue(store: WebRuntimeStore, now: number, ownsCoordinator = false): number | null {
@@ -77,10 +78,21 @@ export function webProviderNextDueSource(
   const consider = (at: number, source: string, poll = false) => {
     if (at < best.at || (at === best.at && poll && !best.poll)) best = { at, source, ...(poll ? { poll } : {}) };
   };
+  /** When a queued reply's wait runs out. Never, while its player's own reply holds the lane: that reply's end wakes the alarm. */
+  const queuedUntil = (row: { id: string; text_queued_at: number }) => {
+    const earliest = row.text_queued_at + WEB_LIMITS.queueWaitMs;
+    if (earliest > now) return earliest;
+    return (
+      store.get<{ at: number | null }>(
+        `SELECT ${queueWaitEndsSql(store, 'o')} at FROM web_operations o WHERE o.id=?`,
+        row.id,
+      )!.at ?? Infinity
+    );
+  };
   for (const row of operations) {
     const queueDeadline =
       row.status === 'queued'
-        ? row.text_queued_at + WEB_LIMITS.queueWaitMs
+        ? queuedUntil(row)
         : ['text_ready', 'audio_pending'].includes(row.status) &&
             row.audio_wait_started_at !== null &&
             !audioStarted.has(row.id)
