@@ -139,11 +139,11 @@ test('without naturalWriter the guard input, its tool, its reply parsing and eve
 test('the lighter guard prompt is its own pinned file, under 2,500 characters, built into its own module', () => {
   const file = readFileSync(new URL('../../../../prompts/v8/natural-guard.md', import.meta.url), 'utf8');
   assert.equal(file, `${PROMPTS_NATURAL.naturalGuard}\n`);
-  assert.equal([...PROMPTS_NATURAL.naturalGuard].length, 2486);
+  assert.equal([...PROMPTS_NATURAL.naturalGuard].length, 2499);
   assert.ok([...file].length < 4000);
   assert.ok(renderNaturalPromptsModule().includes(JSON.stringify(PROMPTS_NATURAL.naturalGuard)));
   assert.equal(naturalGuardHash(), WRITER_NATURAL_GUARD_SHA256);
-  assert.equal(WRITER_NATURAL_GUARD_SHA256, '611b577f0b5fb193161bfbd50ab991b11e5f03d6643f0deac4b5968f086cd32b');
+  assert.equal(WRITER_NATURAL_GUARD_SHA256, '478cff210b5482bcce3a0f4ead636a24becf1115b40e9ad78dc70468a94e0acd');
   // the eleven kept reasons are each a rule line; none of the seven dropped ones is named anywhere
   assert.equal(NATURAL_GUARD_REASONS.length, 11);
   assert.equal(DROPPED.length, 7);
@@ -206,6 +206,17 @@ test('the lighter guard counts an implied call, and never rewrites for punctuati
   const coherent = lines.find((line) => line.startsWith('- incoherent_reply：'))!;
   assert.ok(coherent.endsWith('仅标点（如句末“。”）不算。'), coherent);
   assert.ok(PROMPTS_NATURAL.naturalGuard.includes('禁因标点、语气、长短'));
+});
+
+test('the lighter guard fires denied_ai on a denial or a dodge only: an honest yes passes in any wording', () => {
+  const lines = PROMPTS_NATURAL.naturalGuard.split('\n');
+  assert.deepEqual(
+    lines.filter((line) => line.startsWith('- denied_ai：')),
+    ['- denied_ai：认真问是否AI却否认回避（玩笑/调情/入戏不算；分不清按认真算）；如实承认即放行，说法不限。'],
+  );
+  // a denial that is flagged is still replaced by a short yes
+  assert.ok(lines.find((line) => line.startsWith('替换：'))!.includes('；denied_ai简短承认再暖接；'));
+  assert.ok(!PROMPTS_V8.guard.includes('如实承认即放行'), 'guard.md is unchanged');
 });
 
 test('with naturalWriter the guard reads the lighter prompt, the persona, no examples and no plan; the rest is the same', () => {
