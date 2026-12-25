@@ -29,14 +29,6 @@
   min-width: 0;
   position: relative;
 }
-.page-shell .chat-head strong {
-  position: static;
-  transform: none;
-  max-width: 100%;
-  font-size: 16px;
-  line-height: 1.1;
-  color: var(--bb-ink);
-}
 .page-shell .chat-head .icon-button {
   color: var(--bb-ink);
 }
@@ -65,8 +57,6 @@
   box-shadow: inset 0 0 0 1.5px var(--bb-paper);
   color: #141414;
   font-weight: 900;
-}
-.page-shell .message-avatar {
   width: 38px;
   height: 38px;
 }
@@ -78,6 +68,7 @@
 /* The player's own avatar sits beside their bubbles: drawn by the stylesheet, so a message row has nothing extra in it. */
 .page-shell .message-row.outgoing {
   gap: 8px;
+  align-items: flex-start;
 }
 .page-shell .message-row.outgoing::after {
   content: "我";
@@ -104,13 +95,11 @@
   color: #141414;
   font-size: 12px;
   font-weight: 900;
+  margin-top: 0;
+  align-self: flex-start;
 }
 
 /* ---- chat: bubbles, header and composer take their colours from the tokens, so night and a dark custom colour both work ---- */
-.page-shell .text-bubble {
-  background: var(--s-out);
-  color: var(--s-out-fg);
-}
 .page-shell .message-row.incoming .incoming-text,
 .page-shell .voice-bubble,
 .page-shell .transcript {
@@ -118,12 +107,8 @@
   box-shadow: inset 0 0 0 1px var(--s-card-line);
   color: var(--bb-ink);
 }
-.page-shell .play-button,
 .page-shell .transcript-toggle {
   color: var(--bb-ink);
-}
-.page-shell .play-button > svg:first-child {
-  color: #fff;
 }
 :root[data-theme="dark"] .page-shell .play-button > svg:first-child,
 .card-slot.is-chat[data-tone="dark"] .play-button > svg:first-child {
@@ -134,29 +119,15 @@
   background: var(--accent);
   color: #fff;
 }
-.page-shell .friend-notice {
-  background: var(--s-solid);
-  color: var(--bb-sub);
-}
-.page-shell[data-phase] .composer {
-  background: var(--s-card);
-  box-shadow: inset 0 0 0 1px var(--s-card-line);
-}
-.page-shell .composer textarea {
-  color: var(--bb-ink);
-}
 .page-shell .composer textarea::placeholder {
   color: var(--bb-sub);
-}
-.page-shell .send-button {
-  background: var(--s-out);
-  color: var(--s-out-fg);
 }
 .page-shell .send-button:disabled {
   opacity: 0.4;
 }
 .page-shell .card-slot.is-chat .chat-body {
   color: var(--bb-ink);
+  transition: padding-top 240ms var(--bb-ease);
 }
 
 /* ---- the chat's own colour: the character's aura by default, or the player's colour (--chat-tint-*), remembered per character ---- */
@@ -198,9 +169,6 @@
   font-weight: 700;
 }
 
-.page-shell .card-slot.is-chat .chat-body {
-  transition: padding-top 240ms var(--bb-ease);
-}
 /* The one-time guide hangs under the header (about 70 px): the chat's first line waits below it. */
 .page-shell .card-slot.is-chat .chat-head.has-guide ~ .chat-body {
   padding-top: 84px;
@@ -209,9 +177,6 @@
 /* 获得点数 in the player theme's colours: a small bottom sheet sized to its content, a soft accent button; night follows the tokens. */
 .earn-sheet .mp-panel {
   gap: 14px;
-}
-.earn-line {
-  color: var(--bb-ink);
 }
 .mi-small.mi-earn {
   background: #a9cdfb;
@@ -229,15 +194,6 @@
 }
 
 /* ---- ⋯ menu in night ---- */
-.chat-menu {
-  background: var(--s-solid);
-}
-.chat-menu-item {
-  color: var(--bb-ink);
-}
-.chat-menu-sub {
-  color: var(--bb-sub);
-}
 :root[data-theme="dark"] .chat-menu-item.is-danger:not(:disabled) {
   color: #ff9d8d;
 }

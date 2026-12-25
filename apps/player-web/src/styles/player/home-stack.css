@@ -102,30 +102,9 @@
 .card-slot.is-active .face-reserve .face-top {
   visibility: visible;
 }
-.page-shell .avatar-choice-mark {
-  animation: bb-drift 6s ease-in-out infinite;
-}
 .page-shell .avatar-choice:nth-child(2n) .avatar-choice-mark {
   animation-delay: -2s;
 }
 .page-shell .avatar-choice:nth-child(3n) .avatar-choice-mark {
   animation-delay: -4s;
-}
-@media (max-width: 600px) {
-  .page-shell .site-head .head-note {
-    text-align: right;
-    justify-self: end;
-    padding: 0;
-  }
-  .page-shell .head-actions {
-    grid-column: 2 / 4;
-    justify-self: end;
-    justify-content: flex-end;
-    margin: 0;
-  }
-  .page-shell .head-account {
-    min-width: 0;
-    padding-right: 0;
-    text-align: right;
-  }
 }

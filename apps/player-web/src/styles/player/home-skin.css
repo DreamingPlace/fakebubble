@@ -8,6 +8,35 @@
   --bb-line: rgba(20, 20, 20, 0.1);
   --bb-ease: cubic-bezier(0.2, 0.82, 0.24, 1);
   --bb-mono: ui-monospace, Menlo, "DM Mono", monospace;
+  --s-card: rgba(255, 255, 255, 0.9);
+  --s-card-line: #fff;
+  --s-soft: rgba(255, 255, 255, 0.85);
+  --s-solid: #fff;
+  --s-line: #e4ded7;
+  --s-hair: #f0ece7;
+  --s-pill: rgba(255, 255, 255, 0.72);
+  --s-head: rgba(255, 255, 255, 0.72);
+  --s-head-line: rgba(20, 20, 20, 0.1);
+  --s-out: #141414;
+  --s-out-fg: #fff;
+  --s-input: #fff;
+  --s-tile-fg: #000;
+  --s-tile-line: #eee8e1;
+  --s-muted: #f3efe9;
+  --s-bad-fg: #a33a2a;
+  --s-ok-fg: #294b40;
+  --s-ok-bg: #e4f1e9;
+  --s-bad-bg: #f6dcd6;
+  --s-warn-bg: #ffe4dc;
+  --s-warn-fg: #8a2a0a;
+  --s-state-fg: #35433e;
+  --s-danger-fg: #b23a26;
+  --s-memo-bg: #fff;
+  --s-memo-fg: #29423b;
+  --s-memo-line: #29423b;
+  --s-cc-shuffle-bg: rgba(255, 255, 255, 0.8);
+  --s-cc-shuffle-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141414' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.3-5.7'/%3E%3Cpath d='M20 4v5h-5'/%3E%3C/svg%3E");
+  --s-dim: rgba(12, 11, 16, 0.42);
 }
 .hand {
   display: block;
@@ -91,10 +120,6 @@
 }
 
 /* ---- home: the aura page, the wordmark, the 小卡 ---- */
-.page-shell {
-  isolation: isolate;
-  color: var(--bb-ink);
-}
 .aura-stack {
   position: fixed;
   inset: 0;
@@ -132,6 +157,8 @@
 }
 .page-shell .preview-note {
   color: var(--bb-sub);
+  /* one line, reserved: the footer's words arrive with the session, and the cards must not move when they do */
+  min-height: 32px;
 }
 .page-shell .card-slot:not(.is-chat) {
   padding: 7px;
@@ -150,9 +177,6 @@
     radial-gradient(70% 35% at 10% 15%, var(--aura-1) 0%, transparent 70%),
     radial-gradient(60% 35% at 95% 55%, var(--aura-2) 0%, transparent 70%),
     radial-gradient(80% 40% at 30% 100%, var(--aura-3) 0%, transparent 70%), var(--bb-paper);
-}
-.card-shell {
-  position: relative;
 }
 .card-slot:not(.is-chat) :is(.chat-head, .chat-body, .composer) {
   visibility: hidden;
@@ -255,6 +279,7 @@
   color: #fff;
   display: grid;
   place-items: center;
+  transition: box-shadow 240ms ease;
 }
 .face-play svg {
   width: 16px;
@@ -299,6 +324,7 @@
   color: var(--bb-ink);
   font-weight: 900;
   box-shadow: 0 3px 8px rgba(40, 24, 60, 0.14);
+  animation: bb-drift 6s ease-in-out infinite;
 }
 .page-shell .avatar-choice.selected .avatar-choice-mark {
   outline: 2px solid var(--bb-ink);

@@ -4,25 +4,29 @@
   display: grid;
   align-content: start;
   padding-top: 8px;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
 }
 .mi-section {
   display: grid;
   gap: 2px;
-}
-.mi-heading {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: #5c6a64;
+  padding: 4px 16px;
+  border-radius: 24px;
+  animation: bb-rise 420ms var(--bb-ease) both;
 }
 .mi-row {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 6px 0;
+  min-height: 52px;
+  border-bottom: 1px solid var(--s-hair);
 }
 .mi-key {
   flex: none;
+  min-width: 72px;
+  font-size: 13px;
+  color: var(--bb-sub);
 }
 .mi-key:empty {
   display: none;
@@ -31,6 +35,8 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 700;
 }
 .mi-small {
   flex: none;
@@ -45,6 +51,7 @@
 .mi-link {
   position: relative;
   padding: 0;
+  border-bottom: 1px solid var(--s-hair);
 }
 .mi-action {
   flex: 1;
@@ -55,6 +62,8 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  min-height: 50px;
+  font-size: 15px;
 }
 .mi-chev {
   color: #8a958f;
@@ -62,19 +71,26 @@
 }
 .mi-foot {
   display: grid;
-}
-.mi-logout {
-  text-decoration: none;
+  margin-top: 0;
 }
 /* 删除我的账号 / 清除本设备的体验数据: kept apart from the everyday buttons above. */
 .mi-danger {
   display: grid;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+  justify-items: center;
 }
 .mi-danger .acct-danger {
   border: 0;
   border-radius: 12px;
   font: inherit;
   cursor: pointer;
+  min-height: 44px;
+  background: transparent;
+  font-size: 13px;
+  text-decoration: underline;
+  color: var(--bb-sub);
 }
 .invite-signup {
   display: flex;
@@ -95,6 +111,8 @@
   color: #fff;
   font: inherit;
   cursor: pointer;
+  border-radius: 999px;
+  background: var(--bb-ink);
 }
 
 /* The one-character rule's line above the composer: light, centered, small, fades in; the only control is the word 注册. */

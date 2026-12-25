@@ -2,16 +2,6 @@
    Design board approved by the owner: bubbles in a row, avatars on the bubble's top line, the one long-press menu, quotes,
    the rated mark. Every transition has motion; reduced motion drops it to a fade.
    ==================================================================================================================== */
-/* both avatars sit on the same line as the top of their bubble */
-.page-shell .message-row,
-.page-shell .message-row.outgoing {
-  align-items: flex-start;
-}
-.page-shell .message-row .message-avatar,
-.page-shell .message-row.outgoing::after {
-  margin-top: 0;
-  align-self: flex-start;
-}
 /* several own bubbles in a row stack close; only the last keeps the full corner */
 .page-shell .message-row.outgoing:has(+ .message-row.outgoing) {
   margin-bottom: 3px;

@@ -18,57 +18,72 @@
 
 /* ---- 我的信息 in soft colours: a tinted points card and soft accent buttons instead of black and white ---- */
 .mi-quota-card {
+  order: -1;
+  display: grid;
+  gap: 12px;
+  padding: 18px;
   background: linear-gradient(160deg, #cfe3ff 0%, #d4f3e6 100%);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85);
 }
 .mi-pill {
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
   background: rgba(47, 123, 234, 0.14);
   color: #1d5ec0;
 }
 .mi-chip {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  font-family: var(--bb-mono);
+  font-size: 13px;
+  font-weight: 500;
   background: rgba(255, 255, 255, 0.7);
   color: var(--bb-ink);
 }
 .mi-daily {
+  font-size: 14px;
   color: #3d5a80;
 }
 .mi-meter {
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
   background: rgba(47, 123, 234, 0.14);
 }
 .mi-pillbtn {
-  border-color: transparent;
+  flex: 1 1 0;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  transition: transform 160ms var(--bb-ease);
   background: rgba(47, 123, 234, 0.12);
   color: #1d4f9a;
 }
 .mi-pillbtn.is-main {
+  border-color: transparent;
   background: #a9cdfb;
   color: #0f3c7c;
 }
 .mi-small.acct-primary {
+  min-height: 32px;
+  font-size: 13px;
   background: #a9cdfb;
   color: #0f3c7c;
   font-weight: 700;
 }
-.mi-small {
-  border-color: transparent;
-  background: rgba(47, 123, 234, 0.1);
-  color: #1d4f9a;
-}
-.mi-section,
-.mi-logout {
+.mi-section {
   background: var(--s-soft);
-}
-.mi-row,
-.mi-link {
-  border-bottom-color: var(--s-hair);
-}
-.mi-key,
-.mi-signup-first,
-.mi-danger .acct-danger {
-  color: var(--bb-sub);
-}
-.mi-logout {
-  color: #a23b52;
 }
 .mi-theme {
   display: grid;
@@ -110,16 +125,7 @@
 }
 
 /* ---- night: sheets, forms, dialogs ---- */
-.acct-sheet,
-.mi-sheet,
-.bl-sheet,
-.mp-panel,
-.cc-sheet,
-.invite-dialog {
-  color: var(--bb-ink);
-}
-:root[data-theme="dark"] .acct-sheet:not(.mp-sheet),
-:root[data-theme="dark"] .mi-sheet {
+:root[data-theme="dark"] .acct-sheet:not(.mp-sheet) {
   background:
     radial-gradient(60% 28% at 12% 10%, rgba(255, 106, 61, 0.22) 0%, transparent 70%),
     radial-gradient(55% 28% at 92% 22%, rgba(47, 107, 255, 0.22) 0%, transparent 70%),
@@ -154,7 +160,6 @@
     ),
     var(--bb-paper);
 }
-:root[data-theme="dark"] .mp-sheet,
 :root[data-theme="dark"] .invite-dialog::backdrop {
   background: var(--s-dim);
 }

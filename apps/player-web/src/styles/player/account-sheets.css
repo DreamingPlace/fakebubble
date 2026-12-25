@@ -1,12 +1,4 @@
 /* ---- sheets: one frame, one motion ---- */
-.acct-sheet,
-.mi-sheet {
-  background:
-    radial-gradient(60% 28% at 12% 10%, #ffd3b8 0%, transparent 70%),
-    radial-gradient(55% 28% at 92% 22%, #c6e4ff 0%, transparent 70%),
-    radial-gradient(70% 30% at 40% 100%, #dcd2ff 0%, transparent 70%), var(--bb-paper);
-  animation: bb-rise 360ms var(--bb-ease) both;
-}
 .mi-sheet {
   background:
     radial-gradient(70% 30% at 10% 12%, #c6e4ff 0%, transparent 70%),
@@ -17,14 +9,6 @@
   background:
     radial-gradient(70% 30% at 10% 10%, #dcd2ff 0%, transparent 70%),
     radial-gradient(60% 30% at 95% 40%, #ffd8ee 0%, transparent 70%), var(--bb-paper);
-}
-.acct-title {
-  font-weight: 900;
-  letter-spacing: -0.01em;
-}
-.acct-close {
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.8);
   color: var(--bb-ink);
 }
 .acct-brand {
@@ -42,42 +26,9 @@
 .so-blank {
   height: 18px;
 }
-.acct-form {
-  grid-template-columns: minmax(0, 1fr);
-  padding: 18px 16px;
-  border-radius: 28px;
-  background: rgba(255, 255, 255, 0.9);
-  gap: 12px;
-}
-.acct-field,
-.acct-input {
-  min-width: 0;
-}
 .acct-label {
   font-size: 13px;
   font-weight: 700;
-}
-.acct-input {
-  min-height: 48px;
-  padding: 0 16px;
-  border: 1px solid #e4ded7;
-  border-radius: 999px;
-}
-.acct-pw {
-  align-items: center;
-  gap: 0;
-  height: 48px;
-  padding-right: 4px;
-  border: 1px solid #e4ded7;
-  border-radius: 999px;
-  background: #fff;
-}
-.acct-pw .acct-input {
-  height: 46px;
-  min-height: 0;
-  border: 0;
-  background: transparent;
-  outline: 0;
 }
 .acct-pw:focus-within {
   outline: 3px solid #24584e;
@@ -87,6 +38,10 @@
   border-color: #c2410c;
 }
 .acct-reveal {
+  color: #294b40;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
   width: 40px;
   min-width: 40px;
   min-height: 40px;
@@ -104,6 +59,11 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23141414' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M4 4l16 16'/%3E%3C/svg%3E");
 }
 .acct-primary {
+  padding: 12px 20px;
+  border: 0;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
   min-height: 50px;
   border-radius: 999px;
   background: var(--bb-ink);
@@ -115,9 +75,6 @@
   font-size: 13px;
   text-decoration: none;
 }
-.acct-links {
-  justify-content: center;
-}
 .acct-login .acct-status:not(:empty) {
   display: flex;
   align-items: center;
@@ -128,10 +85,6 @@
   color: var(--s-warn-fg);
   font-size: 14px;
   font-weight: 700;
-}
-.acct-legal,
-.acct-intro {
-  font-size: 13px;
 }
 
 /* the signed-out first page: wordmark, an empty line, the tabs */
@@ -158,11 +111,6 @@ html:has(.signed-out-page) {
 }
 .so-hand {
   height: 64px;
-}
-.signed-out-page .signed-out-actions {
-  grid-template-columns: 1fr 1fr;
-  gap: 0;
-  align-items: center;
 }
 .signed-out-page .signed-out-actions::before {
   content: "";
@@ -204,9 +152,6 @@ html:has(.signed-out-page) {
   font-size: 14px;
   font-weight: 400;
   text-decoration: underline;
-}
-.signed-out-page .signed-out-notice {
-  padding: 0;
 }
 .signed-out-page .signed-out-notice:not(:empty),
 .signed-out-erased,
