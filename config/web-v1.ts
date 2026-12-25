@@ -2,15 +2,15 @@
 export const WEB_LIMITS = Object.freeze({
   trialReplies: 3,
   /**
-   * Part 17b (flag SIGNUP_BONUS_ENABLED): with the flag on, the guest trial and the per-IP LIFETIME trial quota both use
+   * With SIGNUP_BONUS_ENABLED on, the guest trial and the per-IP LIFETIME trial quota both use
    * publicTrialReplies instead of trialReplies. With the flag off nothing changes (trialReplies stays 3).
    */
   publicTrialReplies: 5,
-  /** Part 17b: lifetime replies a guest gets for signing up with a verified email (once per address, ever). */
+  /** Lifetime replies a guest gets for signing up with a verified email (once per address, ever). */
   signupBonusReplies: 10,
-  /** Part 17b: successful signups one IP may complete per UTC day. */
+  /** Successful signups one IP may complete per UTC day. */
   signupsPerIpPerDay: 3,
-  /** Part 17c (flag SIGNUP_BONUS_ENABLED): the guest trial window, counted from the first reply (2 h with the flag off). */
+  /** Guest trial window with SIGNUP_BONUS_ENABLED on, counted from the first reply (2 h with the flag off). */
   publicTrialWindowMs: 7 * 24 * 60 * 60_000,
   ipWindowMs: 24 * 60 * 60_000,
   maxInputCodePoints: 500,
@@ -40,10 +40,10 @@ export const WEB_HTTP_LIMITS = Object.freeze({
   adminReadsPerIpPerMinute: 300,
   welcomePerIpPerMinute: 60,
   welcomeGlobalPerMinute: 300,
-  /** Part 45: the public share routes (card and voice), per IP and over all visitors. */
+  /** Public share routes (card and voice), per IP and over all visitors. */
   sharePerIpPerMinute: 60,
   shareGlobalPerMinute: 300,
-  /** Part 48: the public catalog read behind the home cards (no session), per IP and over all visitors. A page load is one read. */
+  /** Public catalog read behind the home cards (no session), per IP and over all visitors. A page load is one read. */
   catalogPerIpPerMinute: 60,
   catalogGlobalPerMinute: 1200,
   requestsGlobalPerMinute: 6000,
@@ -70,7 +70,7 @@ export const WEB_IDENTITY_LIMITS = Object.freeze({
 });
 
 /**
- * Part 32 (audit F-08): password hashing runs in a stateless entrypoint (`WebKdfService`, business Worker script, bound to
+ * Audit F-08: password hashing runs in a stateless entrypoint (`WebKdfService`, business Worker script, bound to
  * itself) instead of the business object. The parameters are the stored hashes' parameters; changing one breaks every login.
  * Memory: scrypt's working set is 128 x N x r bytes (16 MiB; the p lanes run one after another and reuse it). The entrypoint
  * isolate's limit is 128 MiB; the hashes it may run at once are bounded so their working sets stay under half of it

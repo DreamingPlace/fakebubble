@@ -82,25 +82,25 @@
       "file": "apps/player-web/src/features/admin/cast/cast-model.ts",
       "names": ["removeCharacter"],
       "part": "67",
-      "reason": "Retired in Part 24b-6 (从阵容移除 left 关系与故事). Part 67 could not delete it: two mixed tests call it (console-24b4 removal test also pins removePerson; web-admin-59 uses it to check that a pair note goes with its character), and a test may not be edited. Delete with those assertions when the tests are next reworked."
+      "reason": "Retired when 从阵容移除 left 关系与故事. Kept because two mixed tests call it (console-24b4 removal test also pins removePerson; web-admin-59 uses it to check that a pair note goes with its character). Delete with those assertions when the tests are next reworked."
     },
     {
       "file": "workers/audio/leading-onset.ts",
       "names": ["SILENCE_MS", "onsetMsOf"],
       "part": "30",
-      "reason": "Part 30: the documented constant and the onset reader, used by the tests and the before/after onset report."
+      "reason": "The documented constant and the onset reader, used by the tests and the before/after onset report."
     },
     {
       "file": "apps/server/memes/web-meme-library.ts",
       "names": ["suggestMeme"],
       "part": "37c-2",
-      "reason": "KEPT for Part 37c-2 (Part 67): the ONE door the automatic sources of 37c-2 (梗雷达, 玩家聊天) use to fill the 待审 queue; only tests call it until 37c-2 lands."
+      "reason": "Kept as the one door the automatic meme sources (梗雷达, 玩家聊天) use to fill the 待审 queue; only tests call it until those sources land."
     },
     {
       "file": "apps/server/admission/web-model-settings.ts",
       "names": ["probeModelKeys"],
       "part": "66b",
-      "reason": "Retired in Part 64 (the business object calls probeModelAvailability). Its own integration test could go, but web-byok-rehearsal-64 pins it together with probeModelAvailability, and admission code belongs to Part 66b (in flight); delete there."
+      "reason": "Retired (the business object calls probeModelAvailability). Its own integration test could go, but web-byok-rehearsal-64 pins it together with probeModelAvailability; delete when those tests are next reworked."
     },
     {
       "file": "packages/contracts/speech-profile.ts",
@@ -112,7 +112,7 @@
       "file": "apps/server/cloudflare/web-executor.ts",
       "names": ["webProviderNextDue"],
       "part": "66",
-      "reason": "Part 66: production reads the same due time with its source name (webProviderNextDueSource); this number-only form is the contract the rate-limit, alarm and requeue tests assert, and it is defined as the source form's time."
+      "reason": "Production reads the same due time with its source name (webProviderNextDueSource); this number-only form is the contract the rate-limit, alarm and requeue tests assert, and it is defined as the source form's time."
     },
     {
       "file": "packages/contracts/player-models.ts",
@@ -124,13 +124,13 @@
       "file": "apps/server/admission/web-lifecycle-audit.ts",
       "names": ["LIFECYCLE_AUDIT_LISTS"],
       "part": "66b",
-      "reason": "Part 66b: the purge audit's own lists, read only by the retention-plan guard test (web-retention-plan-66b) to check the plan against what the audit lets pass."
+      "reason": "The purge audit's own lists, read only by the retention-plan guard test (web-retention-plan-66b) to check the plan against what the audit lets pass."
     },
     {
       "file": "apps/server/admission/web-retention-plan.ts",
       "names": ["RETENTION_IDENTITY_COLUMN", "RETENTION_PLAN"],
       "part": "66b",
-      "reason": "Part 66b: the retention plan is a reviewed declaration (the fate and reason of every player-linked table), enforced by the guard test web-retention-plan-66b against the live schema and the purge audit's lists."
+      "reason": "The retention plan is a reviewed declaration (the fate and reason of every player-linked table), enforced by the guard test web-retention-plan-66b against the live schema and the purge audit's lists."
     },
     {
       "file": "workers/cloudflare/migrations.ts",
@@ -148,17 +148,17 @@
     {
       "file": "scripts/shoot-part-36-board.ts",
       "part": "36",
-      "reason": "Manual screenshot tool for the Part 36 board (before/after images in a PR); not a check."
+      "reason": "Manual screenshot tool for a design board (before/after images in a PR); not a check."
     },
     {
       "file": "scripts/shoot-part-44-names.ts",
       "part": "44",
-      "reason": "Manual screenshot tool for the Part 44 name pages (before/after images in a PR); not a check."
+      "reason": "Manual screenshot tool for the name pages (before/after images in a PR); not a check."
     },
     {
       "file": "scripts/shoot-player-pages-31b.ts",
       "part": "31b",
-      "reason": "Manual screenshot tool for the player pages (before/after images in a PR, Part 31b and later); not a check."
+      "reason": "Manual screenshot tool for the player pages (before/after images in a PR); not a check."
     }
   ]
 }
