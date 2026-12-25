@@ -198,7 +198,7 @@ Player pages: one line on the terms page (the license notice and its link); noth
 | 测试对话 | 只显示匿名编号（角色名-四位编号）。不显示邮箱、昵称或账号；… 仍以匿名编号保留 180 天。 | tip of the page title (`toolbar` `titleTip`) |
 | 模型与价格 · 审核模型 | 只影响此后发送的消息。 | tip of the heading 审核模型 (the switch's confirm says it too); only the reason a reader cannot switch stays |
 | 模型与价格 · 语音模型 | 只影响此后的语音；已生成的语音不变。 | tip of the heading 语音模型 (the switch's confirm says it too); only the reason a reader cannot switch (只读：仅主管理员可切换语音模型。) stays |
-| 积分发放 · 按规则批量补点 | 普通注册玩家补到 100 点；每日补充的玩家加 7 天的量，不超过上限。只补不扣，不限量的玩家不变。 | tip of the heading 按规则批量补点 (its danger zone keeps its note and confirm: the field says 输入「重置」; until it is typed the button and its hover tip both say 输入「重置」后才能按, then 按住 1.5 秒批量补点) |
+| 积分发放 · 按规则批量补点 | 普通注册玩家补到 100 点；每日补充的玩家加 7 天的量，不超过上限。只补不扣，不限量的玩家不变。 | tip of the heading 按规则批量补点 (its danger zone keeps its note and confirm: the field says 输入「补点」; until it is typed the button and its hover tip both say 输入「补点」后才能按, then 按住 1.5 秒批量补点) |
 | 积分发放 · 共创积分 | 玩家写共创留言得到的点数（and the older tip 写给制作组的留言不算） | one tip on the heading 共创积分 |
 | 角色工作台 · 身份与展示 · 头像 | PNG、JPEG 或 WebP，不超过 2 MB。浏览器先居中裁成正方形，再缩到 512 px 上传。 / 资料里的头像文件：… | tip of the 上传头像 button |
 | 系统状态 · 清理与开关 | 网络类失败会自动重试几次；仍失败或数据本身无法清除的列为“无法清除”，不再自动重试。把这张表交给开发，修复后点“重试清除”。（Part 66b） | tip of the heading while a cleanup fails |

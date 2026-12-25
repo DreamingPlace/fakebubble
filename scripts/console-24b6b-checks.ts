@@ -773,7 +773,7 @@ export async function run24b6bChecks(ctx: Ctx) {
       await shot(`24b6b-points-batch-${width}`);
       const go = top.locator('.dz-go');
       const goText = () => go.locator('.dz-label').first().innerText();
-      const off = '输入「重置」后才能按';
+      const off = '输入「补点」后才能按';
       await go.locator('xpath=..').hover();
       await wait(200);
       const bubble = top.locator('.ad-tip.is-fixed');
@@ -785,12 +785,12 @@ export async function run24b6bChecks(ctx: Ctx) {
         `积分发放 ${at}: the off button and its tip do not both say ${off} (${await goText()})`,
       );
       await shot(`24b6b-points-batch-tip-${width}`);
-      await top.locator('.dz-type').fill('补点');
-      check(await go.isDisabled(), `积分发放 ${at}: another word than 重置 enables the button`);
       await top.locator('.dz-type').fill('重置');
+      check(await go.isDisabled(), `积分发放 ${at}: another word than 补点 enables the button`);
+      await top.locator('.dz-type').fill('补点');
       check(
         (await go.isEnabled()) && (await goText()) === '按住 1.5 秒批量补点',
-        `积分发放 ${at}: 重置 typed, the button says ${await goText()}`,
+        `积分发放 ${at}: 补点 typed, the button says ${await goText()}`,
       );
       await go.hover();
       check(!(await bubble.isVisible()), `积分发放 ${at}: the tip still asks for the word that is typed`);

@@ -507,7 +507,7 @@ test('按规则批量补点: owner only; the dialog shows accounts, total points
   const f = mountPoints(t);
   await f.api.load();
   // 按规则批量补点 is a danger zone, not a modal confirm. The opener shows the same impact (accounts, points,
-  // worst-case cost) in place; the action then needs the typed word 重置 and a held press. The server calls are the same two, in order.
+  // worst-case cost) in place; the action then needs the typed word 补点 and a held press. The server calls are the same two, in order.
   (f.node.querySelector('#points-reset') as FakeElement).click();
   await f.tick();
   assert.equal(f.confirms.length, 0, 'no modal');
@@ -518,10 +518,10 @@ test('按规则批量补点: owner only; the dialog shows accounts, total points
   assert.match(f.node.querySelector('.dz-note')!.textContent, /不会降低任何人的点数/);
   const go = f.node.querySelector('.dz-go') as FakeElement;
   assert.equal(go.disabled, true, 'the word is not typed yet');
-  assert.equal(go.querySelector('.dz-label')!.textContent, '输入「重置」后才能按');
-  assert.equal(go.parent!.querySelector('.ad-tip')!.textContent, '输入「重置」后才能按', 'the hover tip says the same');
-  assert.equal((f.node.querySelector('.dz-type') as FakeElement).getAttribute('aria-label'), '输入「重置」');
-  (f.node.querySelector('.dz-type') as FakeElement).type_('重置');
+  assert.equal(go.querySelector('.dz-label')!.textContent, '输入「补点」后才能按');
+  assert.equal(go.parent!.querySelector('.ad-tip')!.textContent, '输入「补点」后才能按', 'the hover tip says the same');
+  assert.equal((f.node.querySelector('.dz-type') as FakeElement).getAttribute('aria-label'), '输入「补点」');
+  (f.node.querySelector('.dz-type') as FakeElement).type_('补点');
   assert.equal(go.disabled, false);
   go.dispatch('pointerdown');
   await new Promise((r) => setTimeout(r, 30));

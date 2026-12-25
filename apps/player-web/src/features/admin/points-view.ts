@@ -310,9 +310,9 @@ export function pointsView(
       ];
     },
     note: '只补不扣：不会降低任何人的点数。',
-    typeName: '重置',
-    typeLabel: '输入「重置」',
-    offLabel: '输入「重置」后才能按',
+    typeName: '补点',
+    typeLabel: '输入「补点」',
+    offLabel: '输入「补点」后才能按',
     confirm: '批量补点',
     ...(deps.holdMs ? { holdMs: deps.holdMs } : {}),
     run: async () => {
