@@ -1028,3 +1028,27 @@ test('系统状态 回复结束: a failed read is tried again, a server without 
   await f.api.load();
   assert.equal(section()!.textContent, '回复结束（最近 7 天）', 'after signing in again: asked afresh, nothing kept');
 });
+
+test('系统状态: a reload ends only when a section already asked for on screen has its rows, so a link to a lower section lands there', async (t) => {
+  const show = fakeObserver(t);
+  let answerStatus = () => {};
+  let answerEnds = () => {};
+  const f = mountSystem(
+    t,
+    status(),
+    {},
+    {
+      load: () => new Promise((resolve) => (answerStatus = () => resolve(status()))),
+      replyEnds: () => new Promise((resolve) => (answerEnds = () => resolve(noEnds))),
+    },
+  );
+  let done = false;
+  const loading = f.api.load().then(() => (done = true));
+  await show(true, 'sys-reply-ends');
+  answerStatus();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(done, false, 'its answer is still on the way');
+  answerEnds();
+  await loading;
+  assert.match(f.node.querySelector('.sys-reply-ends')!.textContent, /没有记录/);
+});

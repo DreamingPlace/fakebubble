@@ -116,14 +116,17 @@ export function systemView(
   const whileOnScreen = (host: HTMLElement, load: () => Promise<void>) => {
     let shown = typeof IntersectionObserver !== 'function';
     let stale = true;
-    const loadShown = async () => {
-      if (!shown || !stale) return;
-      stale = false;
-      try {
-        await load();
-      } catch {
-        stale = true; // asked again at the next reload, or the next time the section comes into view
+    let reading = Promise.resolve();
+    // A read already on its way is waited for: the page's load ends with the sections on screen at their full height, so a link to a
+    // section further down (`reveal`) is not pushed away by an answer that comes after it.
+    const loadShown = () => {
+      if (shown && stale) {
+        stale = false;
+        reading = load().catch(() => {
+          stale = true; // asked again at the next reload, or the next time the section comes into view
+        });
       }
+      return reading;
     };
     if (!shown)
       new IntersectionObserver((entries) => {
