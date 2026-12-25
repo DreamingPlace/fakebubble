@@ -14,7 +14,7 @@ export interface WebConcurrency {
   /** A voice request that cannot get an audio slot within this wait is published as text. */
   readonly audioFallbackWaitMs: number;
   /**
-   * Part 54: the limit of EACH provider call (a text call, a voice call). It is enforced by the generation Worker, below the
+   * The limit of EACH provider call (a text call, a voice call). It is enforced by the generation Worker, below the
    * stage lease (text 90 s, audio 120 s) and below the RPC limit, so generation always returns a structured result. The
    * business object waits for the whole text call at most 2 x textCallTimeoutMs + 10 s, and for a voice call speechCallTimeoutMs + 10 s.
    */

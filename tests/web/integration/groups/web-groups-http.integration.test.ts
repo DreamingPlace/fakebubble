@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { localRuntime } from '../../../cloudflare/runtime.ts';
+import { topology54 } from '../../fixtures/topology-54.ts';
 
 const API = '/api/web/provider',
   GROUPS = `${API}/groups`,
@@ -752,4 +753,40 @@ test('the admin settings over HTTP: an unknown path while the flag is off, read 
   const { requestId: _id, ...numbers } = saved;
   assert.deepEqual(await f.call(`${SYSTEM}/group-settings-save`, owner, saved), { ...numbers, duplicate: false });
   assert.deepEqual(await f.call(`${SYSTEM}/group-settings-read`, owner, {}), { ...numbers, canChange: true });
+});
+
+test('GROUP_CHAT is off while PLAYER_MODEL_CHOICE_ENABLED is not true: the business Worker starts and refuses a group send', async (t) => {
+  const f = await topology54(t, undefined, {
+    SIGNUP_BONUS_ENABLED: 'true',
+    PLAYER_MODEL_CHOICE_ENABLED: 'true',
+    PLAYER_TEXT_MODELS: 'deepseek',
+    GROUP_CHAT: 'all',
+  });
+  await f.install();
+  const player = await f.newPlayer(0);
+  await f.business('/__test/register');
+  const ask = async (path: string, status: number, body?: unknown) => {
+    const headers = {
+      cookie: player.cookie,
+      'cf-connecting-ip': player.ip,
+      ...(body === undefined ? {} : { origin, 'x-csrf-token': player.csrf, 'content-type': 'application/json' }),
+    };
+    const request = {
+      action: 'edge',
+      path: API + path,
+      headers,
+      ...(body === undefined ? {} : { method: 'POST', body }),
+    };
+    return (await (await f.call(request, status)).json()) as any;
+  };
+  const { group } = await ask('/groups', 201, { requestId: randomUUID(), characterIds: ['wei-guagua', 'jojo'] });
+  assert.equal((await ask('/account', 200)).features.groupChat, true);
+  await f.restart({ PLAYER_MODEL_CHOICE_ENABLED: 'false' });
+  const bubble = { requestId: randomUUID(), text: '在吗' };
+  assert.deepEqual(
+    await ask(`/groups/${group.groupId}/bubbles`, 404, bubble),
+    await ask(`/no-such-page/${group.groupId}/bubbles`, 404, bubble),
+  );
+  // What the page shows its switch by is gone too.
+  assert.equal((await ask('/account', 200)).features.groupChat, undefined);
 });

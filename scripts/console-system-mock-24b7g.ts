@@ -1,8 +1,7 @@
 /**
  * the data the offline fixture cannot produce for 系统状态, so its tables can be measured with real rows: fourteen days
- * of 技术指标, a cleanup failure, three 未确认的调用 (one with a long error code), seven days of 回复结束 and a 失败回复诊断 of two
- * conversations. Applied by intercepting the reads; nothing is
- * stored and nothing reaches a provider. `page` is a Playwright page.
+ * of 技术指标, a cleanup failure, three 未确认的调用 (one with a long error code), seven days of 回复结束 with its 群聊 table and
+ * a 失败回复诊断 of two conversations. Applied by intercepting the reads; nothing is stored and nothing reaches a provider. `page` is a Playwright page.
  */
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
 export async function mockSystemRows(page: any) {
@@ -23,6 +22,19 @@ export async function mockSystemRows(page: any) {
       review: { calls: 100, hitTokens: 12000, missTokens: 30000, hitRatio: 0.29 },
     },
     embedding: { calls: 321, texts: 400, failures: 2, unknowns: 1, queryFallbacks: 0, queryTimeouts: 0 },
+  });
+  const groups = (n: number) => ({
+    turns: 412 * n,
+    oneReply: 190 * n,
+    twoReplies: 150 * n,
+    threeOrMoreReplies: 60 * n,
+    cutSafety: 2 * n,
+    cutSuperseded: 31 * n,
+    failed: 9 * n,
+    skipped: 14 * n,
+    unknown: n,
+    groupPoints: 9_888 * n,
+    privatePoints: 41_236 * n,
   });
   // biome-ignore lint/suspicious/noExplicitAny: Playwright route
   await page.route('**/admin/system/status', async (route: any) => {
@@ -75,6 +87,7 @@ export async function mockSystemRows(page: any) {
         { kind: 'breaker_open', code: 'WEB_BUDGET_BREAKER_OPEN', n: 2, maxMs: 60_000 },
         { kind: 'alarm_no_progress', code: 'turns,retention', n: 1, maxMs: 300_000 },
       ],
+      groups: { today: groups(1), last24h: groups(3) },
     };
     return route.fulfill({ response, json: body });
   });

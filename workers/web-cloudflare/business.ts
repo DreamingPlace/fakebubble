@@ -255,7 +255,11 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       chatReview: this.publicConfig.chatReview,
       castContext: env.CAST_CONTEXT_ENABLED === 'true',
       guestOneCharacter: env.GUEST_ONE_CHARACTER_ENABLED === 'true',
-      ...(this.publicConfig.groupChat ? { groupChat: this.publicConfig.groupChat } : {}),
+      // Group chat needs player model choice: without it a member's reply can be a trial reply, and the data audit takes a
+      // trial reply from the one character the trial is locked to.
+      ...(this.publicConfig.groupChat && env.PLAYER_MODEL_CHOICE_ENABLED === 'true'
+        ? { groupChat: this.publicConfig.groupChat }
+        : {}),
       ...(env.PLAYER_MODEL_CHOICE_ENABLED === 'true'
         ? { playerModelChoice: parsePlayerTextModels(env.PLAYER_TEXT_MODELS) }
         : {}),

@@ -143,10 +143,10 @@ body is taken as audio.
 A complete answer that is refused (a bad WAV, silence, another sample rate or channel count) is a **known bill**: the call is
 recorded as failed with its full charge and is never sent again.
 
-- **A reply** is published as text, like one whose 429 retries are used up, and the voice points come back (`no_voice`). Its
+- **A reply** (`apps/server/generation/web-provider-runner.ts`, `apps/server/generation/web-provider-offline.ts` `failAudioToFallback` / `giveUpVoice`, `workers/audio/validation-error.ts` `billedRejection`) is published as text, like one whose 429 retries are used up, and the voice points come back (`no_voice`). Its
   `fallback_reason` is `rate_limited` in both cases: the column's CHECK has no other value for a voice that was called. The attempt's
   receipt tells them apart.
-- **Admin speech and takes** answer `SPEECH_AUDIO_INVALID`.
+- **Admin speech and takes** (`apps/server/characters/web-admin-speech.ts`) answer `SPEECH_AUDIO_INVALID`.
 - **`pnpm voice:samples` and `render-assets`** stop with the code and keep the hold.
 
 Nothing else goes to the text this way. A billed call whose audio we could not store (`WEB_AUDIO_STORAGE_FAILED`), or that timed out or
