@@ -119,6 +119,7 @@ export async function routeWebAccountAdmin(
       body([]);
       return { status: 200, body: await system.status(actor) };
     }
+    if (action === 'system/stage-latency') return { status: 200, body: system.stageLatency(actor, req.body) };
     if (action === 'system/renew-prices') return { status: 200, body: system.renewPrices(actor, req.body) };
     // Writer settings affect live replies, so both handlers check ownership before reading the body.
     if (action === 'system/writer-read') return { status: 200, body: system.writerRead(actor, req.body) };

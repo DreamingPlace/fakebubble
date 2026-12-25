@@ -13,7 +13,8 @@ const percent = (value: number | null) => (value === null ? '—' : `${Math.roun
 
 /**
  * The stage-latency, review-rewrite, cache and embedding counters the server reports per UTC day. Shown in the
- * 技术指标 section of 系统状态; `title` names it there and `show` takes rows already fetched.
+ * 技术指标 section of 系统状态; `title` names it there. The table stays hidden until its first rows arrive, so it never says
+ * there is no data before anyone has asked.
  */
 export function opsView(
   root: HTMLElement,
@@ -117,7 +118,8 @@ export function opsView(
       },
     ],
   });
-  // The range is three buttons; picking one asks again (the server call is the same one 系统状态 makes).
+  table.root.hidden = true;
+  // The range is three buttons; picking one asks again.
   const range = segmented(
     '范围',
     [
@@ -134,8 +136,18 @@ export function opsView(
   // The column names are short so no header breaks mid-word; each cell's hover tip says what its paired numbers are.
   root.replaceChildren(h('div', { class: 'ops-bar' }, range.root), table.root);
   async function load() {
-    const rows = await deps.load(days);
-    if (!deps.disposed()) table.setRows(rows);
+    const asked = days;
+    const rows = await deps.load(asked);
+    // An answer for a range that is no longer the chosen one is dropped: the newer request brings its own rows.
+    if (deps.disposed() || asked !== days) return;
+    table.root.hidden = false;
+    table.setRows(rows);
   }
-  return { load, show: (rows: StageLatencyDay[]) => table.setRows(rows), clear: () => table.setRows([]) };
+  return {
+    load,
+    clear() {
+      table.root.hidden = true;
+      table.setRows([]);
+    },
+  };
 }

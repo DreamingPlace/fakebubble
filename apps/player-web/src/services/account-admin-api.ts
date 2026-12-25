@@ -138,7 +138,6 @@ export type SystemStatusView = {
   retention: SystemRetention;
   /** The last full foreign-key check (deploy or 完整性检查); null before the first. Absent on an older Worker. */
   integrity?: SystemIntegrity;
-  metrics: StageLatencyDay[];
   /** The last 7 UTC days of reply ends (codes, stages, counts); null or absent on an older Worker. */
   replyEnds?: SystemReplyEnds | null;
   /** The last 7 UTC days of 重新开始 per day and character (counts only); null or absent where the counters are not installed. */
@@ -398,9 +397,9 @@ export class AccountAdminApi extends InviteAdminApi {
   async revokeCredential(grantId: string) {
     if (object(await this.request('/members/revoke-credential', { grantId })).revoked !== true) throw invalid();
   }
-  /** Owner-only; the server rejects everyone else. Days are newest first. */
-  async stageLatency(days = 14): Promise<StageLatencyDay[]> {
-    const row = object(await this.request('/metrics/stage-latency', { days }));
+  /** 系统状态 · 技术指标 (owner or system.read). Days are newest first. */
+  async systemMetrics(days: number): Promise<StageLatencyDay[]> {
+    const row = object(await this.request('/system/stage-latency', { days }));
     if (!Array.isArray(row.days)) throw invalid();
     return row.days.map((value) => {
       const day = object(value);
@@ -500,7 +499,7 @@ export class AccountAdminApi extends InviteAdminApi {
   /** 系统状态: the owner or system.read. */
   async systemStatus(): Promise<SystemStatusView> {
     const row = object(await this.request('/system/status', {}));
-    if (!Array.isArray(row.prices) || !Array.isArray(row.metrics) || !Array.isArray(row.unknown)) throw invalid();
+    if (!Array.isArray(row.prices) || !Array.isArray(row.unknown)) throw invalid();
     object(row.version);
     object(row.security);
     object(row.warnings);

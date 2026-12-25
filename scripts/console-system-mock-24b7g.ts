@@ -3,6 +3,13 @@
  * of 技术指标, a cleanup failure, three 未确认的调用 (one with a long error code), seven days of 回复结束 with its 群聊 table and
  * a 失败回复诊断 of two conversations. Applied by intercepting the reads; nothing is stored and nothing reaches a provider. `page` is a Playwright page.
  */
+/** 技术指标 asks for its rows when it comes on screen: brings it there, waits for its table, and goes back to the top of the page. */
+// biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
+export async function showSystemMetrics(page: any) {
+  await page.locator('.system-metrics').scrollIntoViewIfNeeded();
+  await page.locator('.system-metrics .ops-grid').waitFor({ timeout: 10_000 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
 export async function mockSystemRows(page: any) {
   const pct = (s: number, a: number, b: number) => ({ samples: s, p50Ms: s ? a : null, p95Ms: s ? b : null });
@@ -40,7 +47,6 @@ export async function mockSystemRows(page: any) {
   await page.route('**/admin/system/status', async (route: any) => {
     const response = await route.fetch();
     const body = await response.json();
-    body.metrics = Array.from({ length: 14 }, (_, i) => day(i));
     body.retention = {
       failing: 2,
       oldestAgeBucket: '1-7d',
@@ -91,6 +97,10 @@ export async function mockSystemRows(page: any) {
     };
     return route.fulfill({ response, json: body });
   });
+  // biome-ignore lint/suspicious/noExplicitAny: Playwright route
+  await page.route('**/admin/system/stage-latency', (route: any) =>
+    route.fulfill({ json: { days: Array.from({ length: 14 }, (_, i) => day(i)) } }),
+  );
   // biome-ignore lint/suspicious/noExplicitAny: Playwright route
   await page.route('**/admin/system/failed-replies', async (route: any) => {
     const at = Date.UTC(2026, 10, 20, 9, 0);

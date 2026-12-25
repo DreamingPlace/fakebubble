@@ -768,7 +768,6 @@ const status = (over: Partial<SystemStatusView> = {}): SystemStatusView =>
     budget: { available: false, error: 'WEB_SYSTEM_SOURCES_UNAVAILABLE' },
     unknown: [],
     retention: null,
-    metrics: [],
     security: {
       turnstile: false,
       failuresToday: 0,
@@ -786,6 +785,7 @@ function mountSystem(t: test.TestContext, shown: SystemStatusView, owner = true)
   const root = doc.createElement('div') as unknown as HTMLElement;
   const api = systemView(root, {
     load: async () => shown,
+    loadMetrics: async () => [],
     renewPrices: async () => ({ rows: [], duplicate: false }),
     topUp: async (input) => ({
       provider: input.provider,

@@ -16,6 +16,7 @@ import { quietWait } from './console-quiet.ts';
  *     processed; the reason of a two-person note adopted as the pair's 关系注解 and seen in the cast view (story and reason independent).
  *  5  Offline characters: hidden by default on 角色工作台, 共创收件箱 and 关系与故事; shown with 「显示未上线」; their data round-trips.
  *  6  关系与故事: ONE 「版本」 control; no stacked bars above the content.
+ *  7  系统状态: 技术指标 is asked for when it comes on screen, then with the 60 s reload only while it stays there.
  *
  * usage: node scripts/check-web-admin-59-browser.ts [screenshot-dir] [report-json]   (run `pnpm web:player:build` first)
  *        ONLY=scroll,versions limits the sections (how the "before" pictures were taken on main, where the rest does not exist).
@@ -702,6 +703,56 @@ try {
     await page.waitForTimeout(400);
     await shot(page, 'versions-open');
     check((await page.locator('.cs-versions-pop:visible').count()) === 1, '版本: the button opens the version list');
+  }
+
+  // ===================================================================================================================
+  // 7. 技术指标 IS READ ONLY WHILE IT IS ON SCREEN
+  // ===================================================================================================================
+  if (wanted('metrics')) {
+    await page.setViewportSize({ width: 1440, height: 640 });
+    const asked = { status: 0, metrics: 0 };
+    const count = (request: any) => {
+      if (request.url().endsWith('/admin/system/status')) asked.status += 1;
+      if (request.url().endsWith('/admin/system/stage-latency')) asked.metrics += 1;
+    };
+    const take = async () => {
+      await quietWait(page, 1500);
+      const taken = { ...asked };
+      asked.status = asked.metrics = 0;
+      return taken;
+    };
+    const table = page.locator('.system-metrics .ops-grid');
+    const steps: Record<string, { status: number; metrics: number }> = {};
+    await open('system');
+    page.on('request', count);
+    await page.reload();
+    await page.locator('.system-metrics').waitFor({ state: 'attached', timeout: 20_000 });
+    steps.opened = await take();
+    check(!(await table.isVisible()), '技术指标: no table is shown before its rows are asked for');
+    await page.clock.fastForward(60_000);
+    steps.reloadOffScreen = await take();
+    await page.locator('.system-metrics').scrollIntoViewIfNeeded();
+    await table.waitFor({ timeout: 10_000 });
+    steps.scrolledTo = await take();
+    await page.clock.fastForward(60_000);
+    steps.reloadOnScreen = await take();
+    await scrollTo(0);
+    await page.locator('.system-metrics').scrollIntoViewIfNeeded();
+    steps.backBetweenReloads = await take();
+    await scrollTo(0);
+    await page.clock.fastForward(60_000);
+    steps.reloadAfterLeaving = await take();
+    page.off('request', count);
+    report.metrics = steps;
+    const expected = {
+      opened: { status: 1, metrics: 0 },
+      reloadOffScreen: { status: 1, metrics: 0 },
+      scrolledTo: { status: 0, metrics: 1 },
+      reloadOnScreen: { status: 1, metrics: 1 },
+      backBetweenReloads: { status: 0, metrics: 0 },
+      reloadAfterLeaving: { status: 1, metrics: 0 },
+    };
+    check(JSON.stringify(steps) === JSON.stringify(expected), `技术指标: the calls were ${JSON.stringify(steps)}`);
   }
 } catch (error) {
   failure = error;
