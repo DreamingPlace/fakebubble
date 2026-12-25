@@ -55,6 +55,9 @@ The first reply is settled only once the turn is over (also before the group or 
 
 ## The owner's settings
 
+Group chat needs player model choice: while `PLAYER_MODEL_CHOICE_ENABLED` is not `true`, the business Worker treats
+`GROUP_CHAT` as off.
+
 系统 → 模型与价格 has one 群聊 card while GROUP_CHAT is on: the price multiplier (0.1 to 10, in tenths), the most speakers of one
 turn (1 to 8; a turn never has more than the group's members who can chat) and the weight of each count (whole percents summing
 to 100). Every administrator reads it; only the owner saves. Without a saved row: ×2, 3 speakers, 45 / 40 / 15.
