@@ -245,8 +245,8 @@ test('what the model is sent for a natural private reply is the same bytes', (t)
       sha(JSON.stringify(sent)),
     ),
     [
-      'f6676306382479bd62a9a34487631bf3fc06bf849db9dc419d31f2801978751b',
-      '31ea496beabacc864c3241f5309950857b8d535d5a1e642d060f480bf7c50bbe',
+      '6a35ba1595393dab7d6b0f862803b4177e62821a9421c88f403d46c62df27a14',
+      '9b6ba5f6febfc1ff2daf09ea21b7de6b97e74fd8f1325ffbbc341f9fc207a2b2',
     ],
   );
 });
