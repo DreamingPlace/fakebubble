@@ -293,6 +293,9 @@ test('24b-6 danger zone: opens in place with the impact; the big ones need the t
   await flush();
   assert.equal(root.getAttribute('data-open'), 'true');
   assert.match(text(one(root, '.dz-impact')), /12个私人会话/);
+  assert.equal(root.getAttribute('data-settled'), 'false', 'it clips while it grows');
+  assert.equal(all(root, '.ad-tip').length, 0, 'no offLabel, no tip');
+  assert.match(text(one(root, '.dz-go')), /输入名字后才能按/);
   const go = one(root, '.dz-go');
   assert.equal(go.disabled, true, 'the name is not typed');
   one(root, '.dz-type').type_('jojo');
@@ -308,6 +311,10 @@ test('24b-6 danger zone: opens in place with the impact; the big ones need the t
   await new Promise((r) => setTimeout(r, 60));
   await flush();
   assert.equal(ran, 1, 'held for the whole time: it ran once');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(root.getAttribute('data-settled'), 'true', 'once open it stops clipping');
+  one(root, '#dz-test').click();
+  assert.equal(root.getAttribute('data-settled'), 'false', 'and clips again as it closes');
 });
 
 test('24b-6 danger zone: a small one has one confirm button and no typing', async (t) => {

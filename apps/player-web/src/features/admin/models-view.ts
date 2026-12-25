@@ -410,6 +410,8 @@ export function modelsView(
 
   // ---- 自然度新版 (实验) ------------------------------------------------------------------------------------------
   // Any administrator sees it; the switch is the owner's. It is in force only on 新+档案 and 新+档案+梗.
+  const NATURAL_LABEL = '自然度新版 (实验) · 轻审核 + 新提示词布局';
+  const NATURAL_TIP = '切换整条自然路径：更轻的审核，加上新的提示词布局。';
   const NATURAL_RULE = '仅「新+档案」「新+档案+梗」时生效';
   type NaturalSide = 'off' | 'on';
   let naturalView: NaturalWriterView | null = null;
@@ -418,7 +420,7 @@ export function modelsView(
   let naturalPending: { id: string; to: boolean } | null = null;
   const naturalHost = h('section', {
     class: 'models-card models-natural',
-    attrs: { 'aria-label': '自然度新版 (实验)' },
+    attrs: { 'aria-label': NATURAL_LABEL },
     hidden: true,
   });
   const naturalConfirm = h('div', { class: 'models-confirm' });
@@ -436,7 +438,7 @@ export function modelsView(
         h(
           'div',
           { class: 'models-writer-head' },
-          h('h3', { text: '自然度新版 (实验)' }),
+          h('h3', { text: NATURAL_LABEL }),
           h('span', { class: 'models-pill', text: '没能读取' }),
           retry,
         ),
@@ -446,7 +448,7 @@ export function modelsView(
     }
     const inForce = n.enabled && NATURAL_WRITER_WRITERS.includes(n.writer);
     naturalSwitch = segmented<NaturalSide>(
-      '自然度新版 (实验)',
+      NATURAL_LABEL,
       [
         { id: 'off', label: '关闭' },
         { id: 'on', label: '开启' },
@@ -460,12 +462,14 @@ export function modelsView(
       button.disabled = !n.canChange;
       button.dataset.locked = String(!n.canChange);
     }
-    const heading = h('h3', { text: '自然度新版 (实验)' });
     naturalHost.replaceChildren(
       h(
         'div',
         { class: 'models-writer-head' },
-        n.canChange ? hoverValue(heading, '只影响此后发送的消息。') : heading,
+        hoverValue(
+          h('h3', { text: NATURAL_LABEL }),
+          n.canChange ? `${NATURAL_TIP}只影响此后发送的消息。` : NATURAL_TIP,
+        ),
         h('span', {
           class: `models-pill${inForce ? ' is-on' : ''}`,
           text: !n.enabled ? '关闭' : inForce ? '已生效' : '未生效',

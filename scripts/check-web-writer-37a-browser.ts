@@ -11,7 +11,7 @@ import { pickRehearsal, REHEARSAL_READY, rehearsalTopics, hasRehearsalTopic } fr
  * At 1440×900 and 1280×800:
  *   - 系统 → 模型与价格: the owner sees 回复写法 with 旧 pressed; 新 asks one in-place confirmation; the save carries a request id and
  *     the value and nothing else; the pill and the pressed option move; a reload still says 新; 旧 comes back the same way;
- *   - 自然度新版 (实验): off at first with its rule beside it; 开启 asks one in-place confirmation, sends {requestId, enabled}, says 未生效 on
+ *   - 自然度新版 (实验): its heading and hover tip name the whole path (guard and prompt layout); off at first with its rule beside it; 开启 asks one in-place confirmation, sends {requestId, enabled}, says 未生效 on
  *     新写法 and 已生效 on 新+档案; a reload keeps it; another administrator who is not the owner sees it read-only;
  *   - 多轮预演: each model has its own 旧 / 新; DeepSeek·旧 next to DeepSeek·新 runs, aligned by turn; the 新 column carries no
  *     "answered every message" claim (—), and the live switch plays no part;
@@ -123,6 +123,15 @@ try {
     check(
       /仅「新\+档案」「新\+档案\+梗」时生效/.test(await natural.innerText()),
       `${at}: the rule is beside the switch`,
+    );
+    const naturalHead = await natural.locator('h3').evaluate((el: HTMLElement) => ({
+      label: el.firstChild?.textContent,
+      tip: el.querySelector('.ad-tip')?.textContent,
+    }));
+    check(
+      naturalHead.label === '自然度新版 (实验) · 轻审核 + 新提示词布局' &&
+        naturalHead.tip === '切换整条自然路径：更轻的审核，加上新的提示词布局。只影响此后发送的消息。',
+      `${at}: the heading and its tip name the whole natural path (${JSON.stringify(naturalHead)})`,
     );
     await shot(`natural-switch-off-${at}`);
     const naturalSaves = () => bodies.filter((b) => /system\/natural-writer-save/.test(b.url));

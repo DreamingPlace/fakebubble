@@ -410,7 +410,7 @@ try {
       n.map((e) => `${e.firstChild?.textContent}|${e.querySelector('.ad-tip')?.textContent ?? ''}`),
     );
     check(
-      pointsTips.some((x: string) => x.startsWith('重置全部额度|') && x.includes('不超过上限')) &&
+      pointsTips.some((x: string) => x.startsWith('按规则批量补点|') && x.includes('不超过上限')) &&
         pointsTips.some((x: string) => x.startsWith('共创积分|') && x.includes('写给制作组的留言不算')),
       `${at}: 积分发放's sentences are not the headings' tips: ${pointsTips.join(' ; ')}`,
     );
