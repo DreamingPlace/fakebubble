@@ -4,6 +4,10 @@ One layout system for every admin page. Layout and styling only; scoped to `.acc
 (`.vc-materials`, Part 30) is never touched: every generic rule excludes it with `:not(.vc-materials *)`. Tokens live at the top of
 `apps/player-web/src/styles/admin/layout.css`, imported by `styles/main.css`. Run `pnpm check:web:all -- admin-audit` for the layout audit.
 
+**Target rules.** A paragraph marked "**Target, redesign phase N**" is an agreed rule of the admin redesign that the code does not follow
+yet; the text around it says what the code does today. The PR that builds it rewrites the paragraph as plain fact and removes the mark. These phases
+are not the phases of `docs/status/admin-audit.md`.
+
 ## 1. Buttons
 - Two heights: **compact** `--ad-h-compact` (32) for row actions, chips, tabs, segmented controls, table cells; **standard**
   `--ad-h-standard` (40, the height of a field) for everything else.
@@ -13,6 +17,11 @@ One layout system for every admin page. Layout and styling only; scoped to `.acc
   that opens in the flow (§15) or an open fold may hold its own one primary for what it does. A page that saves many sections at once
   has ONE save (a sticky 保存草稿), never a save per section (admin audit: `pnpm check:web:all -- admin-audit`, rule `primary`, counts the solid
   buttons by their colour, so a page that paints its own solid button is counted too).
+- **Where the two editors' 保存草稿 and 发布 are today.** 保存草稿 is in a bar that sticks to the foot of the page (`.wb-savebar` in `character-workbench.ts`,
+  `.cs-savebar` in `cast/cast-view.ts`). 关系与故事 has its solid 发布 (`.cs-publish`) in the title row; 角色工作台 has the solid 预演后发布 there,
+  which leads to 预演, and its solid 确认发布此版本 is on the 发布 tab (`.wb-publish-row`).
+- **Target, redesign phase 2 (PR 2.5).** 保存草稿 and 发布 both sit in the page header, visibly apart. 保存草稿 is a light outline; 发布 sits
+  alone at the right and is the screen's only solid primary button.
 - Own-geometry exemptions: the rail (`.admin-pick*`, `.ad-icon-tool`), the navigation, whole-card hit areas (`.cc-row-open`, `.cn-add-card`),
   the 关系 matrix cells and headings (`.cs-cell`, `.cs-head`) and swatch buttons (`[class*="swatch"]`).
 
@@ -114,14 +123,19 @@ in its section; row-selection checkboxes and filter chips are not switches).
 At 1280 and 1440 no page scrolls sideways and nothing is cut off at the window's edge: a filter bar wraps, and a table that does not fit scrolls
 inside its own card (§10). Check: rule `hscroll` on every page, tab and open state.
 
-## 15. No drawers, no pop-up dialogs (admin audit)
+## 15. No modals, no drawers (admin audit)
 What used to open in a drawer or a centred dialog opens IN the page, under the control that opened it (`ui/inline-panel.ts`): its height and
 opacity animate with `--ad-t-open` (nothing under reduced motion), Escape and 取消 close it, and focus returns to the opener. 导出 is an inline row
 under its page's header (格式 · 表格 · range, 导出, 取消); 网络梗's 添加词条 is an add row above the table and 编辑 edits in the row; 上传导入 is an
 inline section; 加入说话档案 opens under the answer. A confirmation is inline (`ui/inline-confirm.ts`).
-Exemptions: 24m's **leave-with-unsaved** dialog (`ui/leave-dialog.ts`: leaving the page has no place in the page to ask), and 关系与故事's
-**版本** menu (`.cs-versions-pop`, Part 59: a small popover anchored to its button; it never covers the pair panel). Check: rule `dialogs` (none
-open on any page or open state) and section S (no admin source imports a drawer or a confirm dialog, or draws `role: 'dialog'`).
+- **Modals: one exception.** 24m's **leave-with-unsaved** dialog (`ui/leave-dialog.ts`: leaving the page has no place in the page to ask) stays a
+  centred `alertdialog`.
+- **Drawers: none today.** **Target, redesign phase 4 (PR 4.6):** one exception, a non-blocking right drawer of about 460 px in 关系与故事 (the
+  page beside it stays usable).
+- 关系与故事's **版本** menu (`.cs-versions-pop`, Part 59) is neither: a small popover anchored to its button; it never covers the pair panel.
+
+Check: rule `dialogs` (none open on any page or open state) and section S (no admin source imports a drawer or a confirm dialog, or draws
+`role: 'dialog'`).
 
 ## 16. Lists load, fail and are empty in one way (admin audit)
 Every list that reads from the server shows, in this order: a skeleton while it reads; after 8 s 「还在读取…」 with 重试; on failure the error's
