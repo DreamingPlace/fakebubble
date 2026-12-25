@@ -129,7 +129,7 @@ export const TIMING_SCRIPT = `
     };
     new MutationObserver(look).observe(document, { subtree: true, childList: true, attributes: true });
     document.addEventListener('DOMContentLoaded', () => {
-      // what #app holds once the page is parsed: Part 48's static skeleton (the old page: nothing)
+      // what #app holds once the page is parsed: the initial static skeleton (an empty shell would have 0)
       t.parsed = { app: document.getElementById('app')?.children.length ?? 0, at: performance.now() };
       look();
     });
