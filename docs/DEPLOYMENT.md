@@ -21,7 +21,7 @@
 4. 在 staging 部署全部四个 Worker。对玩家入口、管理入口和公开 API 做 smoke 检查，并观察两分钟的 Worker 日志；出现异常或检查未通过，不进生产。
 5. 记录部署前的生产 business 版本。按 **budget → generation → business → smoke → edge** 发布；business 的 smoke 失败时不得继续发布 edge。edge 完成后再次 smoke，并持续观察日志、错误和启动情况。
 
-紧急情况下，只允许将 **business 回滚一次**到本次部署前记录的版本。回滚不是撤销迁移；若仍异常，停止操作并交由 owner 决定，不循环回滚或试跑迁移。
+紧急情况下，只允许将 **business 回滚一次**到本次部署前记录的版本，且**绝不回滚到 Deploy AV 之前的版本**（AV 已安装 `web_groups_schema`、`web_group_events_schema`、`web_group_settings_schema`、`web_group_turns_schema`，见 `apps/server/groups/web-groups-schema.ts`、`web-group-settings.ts`、`web-group-turns-schema.ts`，更旧版本不认识这些表，会因外键拒绝删群/删角/注销并误显示群聊回复）。**回滚前必须先把 `GROUP_CHAT` 设为 `off`** 并等进行中的群聊回复结束（从 AW 回滚到 AV 时同样如此，因 AV 不认识 `web_group_replies_schema`、`apps/server/groups/web-group-replies-schema.ts`，未结算的群聊扣点会按私聊规则结算）。回滚不是撤销迁移；若仍异常，停止操作并交由 owner 决定，不循环回滚或试跑迁移。
 
 ## 生产并发变量
 
@@ -68,11 +68,11 @@ GitHub CI 把 Node 测试分成 4 片（`node scripts/run-web-tests.ts --shard i
 
 ## 发布后核对：结算、完整性与清理
 
-**运行时建表，不增加迁移编号。** business 的这一步只检查自己命名的八个对象：待结算队列 `web_cost66b_pending`、两条触发器、外键检查记录 `web_cost66b_fk_checks`、三个清理索引和版本标记 `web_cost66b_schema`。非 BYOK 调用的成功或失败已知时，触发器在同一条写入语句内将它列入队列，供预算账本确认结算。三个索引分别按世界查回复、按世界或回复查本地事件。缺少标记但对象已存在，或标记摘要、DDL 不符，都会报 `WEB_COST66B_SCHEMA_MISMATCH`；应停查，不改表绕过。该步骤只增加对象，不需要为回滚删表。
+**运行时建表，不增加迁移编号。** business 的这一步只检查自己命名的八个对象：待结算队列 `web_cost66b_pending`、两条触发器、外键检查记录 `web_cost66b_fk_checks`、三个清理索引和版本标记 `web_cost66b_schema`。非 BYOK 调用的成功或失败已知时，触发器在同一条写入语句内将它列入队列，供预算账本确认结算；已预留但确定未发出的调用（`not_dispatched`）在释放时也经 `queuePendingSettlement`（`apps/server/budget/web-cost66b-schema.ts`、`apps/server/budget/web-unsent-calls.ts`）入队，回复结束后按 0 结算。三个索引分别按世界查回复、按世界或回复查本地事件。缺少标记但对象已存在，或标记摘要、DDL 不符，都会报 `WEB_COST66B_SCHEMA_MISMATCH`；应停查，不改表绕过。该步骤只增加对象，不需要为回滚删表。
 
 **版本与完整性。** 打包时写入的 `WEB_BUILD_COMMIT` 优先；没有它时，可用 Wrangler 的 `"version_metadata": { "binding": "CF_VERSION" }` 提供版本。两者都没有时记为 `unversioned`：预算授权每次启动重新核对，不复用上次的摘要检查。SQLite 仍强制外键；完整扫描按代码版本记录一次（包括 `unversioned`），同一版本复用结果。发现违规后，该版本仍以 `WEB_CLOUD_FOREIGN_KEYS_INVALID` 拒绝启动。主管理员在系统状态可手动运行「完整性检查」（`system/integrity-check`，按请求号幂等）；页面显示最近检查的时间、类型、违规行数和表名，审计记录行数。
 
-**回复与占款。** 如果常规结束被账本拒绝（例如计数已为零、额度或名额已归还），当前协调者将回复一次性标为失败，归还仍占用的名额，不把计数减成负数。`web_reply_end_forced` 只记录拒绝码与偏差标签。已发出但结果不明的调用保留占款，不重试。恢复过程也检查已结束回复遗留的 `sent` 调用，将其转为 UNKNOWN，原因为 `WEB_REPLY_ENDED_UNCONFIRMED`；运维应核对未确认账目，而不是重新发起调用。
+**回复与占款。** 如果常规结束被账本拒绝（例如计数已为零、额度或名额已归还），当前协调者将回复一次性标为失败，归还仍占用的名额，不把计数减成负数。`web_reply_end_forced` 只记录拒绝码与偏差标签。已发出但结果不明的调用保留占款，不重试。恢复过程也检查已结束回复遗留的 `sent` 调用，将其转为 UNKNOWN，原因为 `WEB_REPLY_ENDED_UNCONFIRMED`；运维应核对未确认账目，而不是重新发起调用。已预留但确定未发出的调用（`state='not_sent'`）释放为 `known / not_dispatched` 并立即退回本地占款（`apps/server/budget/web-unsent-calls.ts`、`apps/server/budget/web-dispatch-ledger.ts`；`forceEnd` 偏差标签新增 `provider_hold`）：重新排队时复用同一共用预留，回复结束时经 `returnUnsent` 按 0 结算（`apps/server/generation/web-provider-executor.ts`）；启动恢复在预留后 10 分钟内不重复读缺失条目，满 10 分钟后一次确认（`apps/server/cloudflare/web-budget-client.ts`）；旧版遗留的已结束 `not_sent` 行由 `healEndedUnsentCalls` 修复，且 `readSpendRecent`（`apps/server/admin/web-stats-admin.ts`）排除 `outcome='not_dispatched'`。
 
 **访客清理。** 积分、自带密钥、免费回复、连发气泡、评价或已删除对话不应挡住清理。按[清理计划](../apps/server/admission/web-retention-plan.ts)删除对应数据（含密钥）或仅保留计划允许的记录；测试会拦住未登记的玩家关联表。计数漂移或其他世界的外键问题不单独阻断该访客的清理。新版本会让旧版本记下的失败重新进入清理，不必等旧的退避时间；是否成功以实际结果为准。
 
@@ -86,7 +86,7 @@ GitHub CI 把 Node 测试分成 4 片（`node scripts/run-web-tests.ts --shard i
 
 **群聊开关。** business 变量 `GROUP_CHAT` 取 `off`（默认，未设置也算）、`testers` 或 `all`；其他值会以 `WEB_PUBLIC_CONFIG_INVALID_GROUP_CHAT` 拒绝启动。`testers` 指登录邮箱与某个后台管理员绑定邮箱相同的已注册玩家，没有另外的名单；`all` 指全部已注册玩家，所以两者都要求 `SIGNUP_BONUS_ENABLED` 打开。对开关没有放行的人，`/api/web/provider/groups` 的回应与不存在的路径完全相同。目前有群的新建、改名、加人、移出、删除、列表和对话：每人最多 6 个群，每群 2–8 个角色，未起名的群叫「新建群聊」。群没有只读状态：能聊的角色少于 2 个时仍可改名、改成员和删除，只有新的一轮对话会以 `GROUP_CHAT_NEEDS_MEMBERS` 拒绝（每次读取时计算，角色重新上线或加入新角色即恢复）；有角色正在回复时不能删除群（`CONVERSATION_DELETE_BUSY`，与私聊相同）。玩家在群里发的几条消息合成一轮，由一个或几个角色依次用文字和语音回复（规则见 `docs/status/group-chat.md`），整轮只扣一次点：同一轮按私聊的价格（文字加语音）乘以价格倍数，向上取整；自带密钥的玩家只付语音部分乘以倍数；有每日回复上限的受邀玩家，一轮群聊算 2 条；后面的角色不再扣点，但每次模型调用照常预留和结算预算；群里的回复固定走“自然度新版”，不看那个开关，另有自己的提示词摘要 `WRITER_GROUP_SHA256`（见 `docs/status/group-chat.md`）。玩家页有管理界面（「私聊／群聊」切换、群卡片、新建、重命名、成员、删除）和群聊页（@ 成员、引用、点赞点踩、语音依次播放、移出成员的记录行）：点群卡片或「开始群聊」打开群聊页，成员页从菜单进。玩家页从 `GET /account` 的 `features.groupChat` 知道群聊是否对这个人开放：开关没有放行时没有这个字段，回应与没有群聊时逐字节相同，页面也不请求群列表；有这个字段才显示切换，并为已登录的玩家读群列表。`all` 时访客看到切换和新建卡片，点卡片打开登录。群聊设置（价格倍数、每轮最多几个角色、各人数的概率）在后台「系统 → 模型与价格」的「群聊」卡片里（接口 `system/group-settings-read` / `-save`），管理员可读、仅主管理员可改；开关为 `off` 时没有这张卡片，这两个接口也与不存在的路径相同（开关打开时 `models/read` 的回应多一个 `groupChat` 字段，页面据此读设置）。最多几个角色和各人数的概率决定每一轮由几个角色发言；价格倍数决定这一轮扣几点，在这一轮开始时记下，之后改倍数不影响它。关掉开关只是隐藏，不删除已有的群和聊天记录；还在等的那一轮会被拒绝，已经开始的回复照常完成，还没开始的发言者不再开始。
 
-**群聊的扣点记录。** 运行时步骤 `web_group_replies_schema`（停止码 `WEB_GROUP_REPLIES_SCHEMA_MISMATCH`，没有迁移编号）建 `web_group_replies`、索引 `web_group_replies_turn` 和触发器 `web_group_replies_fixed`，无论开关为何都在启动时安装，只认这些确切名字。表里只有回复操作编号、所属一轮的编号和当时的价格倍数（十分位整数）。它是账目记录，与其他账目一样在账号删除后保留空壳。该步骤只增加对象，回滚不需要删表；但旧版本不认识它：回滚时还没结算的群聊扣点按私聊规则结算，没有回复仍全额退，语音和备用模型的退款按私聊价格算，会少于应退的数。回滚前先把 `GROUP_CHAT` 设为 `off`。
+**群聊的扣点记录。** 运行时步骤 `web_group_replies_schema`（`apps/server/groups/web-group-replies-schema.ts`，停止码 `WEB_GROUP_REPLIES_SCHEMA_MISMATCH`，没有迁移编号）建 `web_group_replies`、索引 `web_group_replies_turn` 和触发器 `web_group_replies_fixed`，无论开关为何都在启动时安装，只认这些确切名字。表里只有回复操作编号、所属一轮的编号和当时的价格倍数（十分位整数）。它是账目记录，与其他账目一样在账号删除后保留空壳。该步骤只增加对象，回滚不需要删表；但旧版本不认识它：回滚时还没结算的群聊扣点按私聊规则结算，没有回复仍全额退，语音和备用模型的退款按私聊价格算，会少于应退的数。回滚前先把 `GROUP_CHAT` 设为 `off`。
 
 **群聊的部署顺序。** 先 `generation`，后 `business`；两边都是新版本之后才打开 `GROUP_CHAT`。旧的 `generation` 不认识群请求，会把它当私聊来写。
 
