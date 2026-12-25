@@ -9,7 +9,7 @@ const gap = (from: number | null, now: number) => (from === null ? 0 : Math.max(
 
 /** The metrics tables exist (114_stage_metrics.sql applied); a database without them behaves exactly as before. */
 const known = new WeakMap<object, boolean>();
-export function metricsEnabled(store: Db): boolean {
+export function metricsEnabled(store: Pick<BusinessStore, 'get'>): boolean {
   if (known.get(store)) return true;
   const present = !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_operation_metrics'");
   if (present) known.set(store, true);

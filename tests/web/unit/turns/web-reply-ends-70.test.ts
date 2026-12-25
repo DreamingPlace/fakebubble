@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DomainError } from '../../../../packages/domain/errors.ts';
 import { WebProviderExecutor } from '../../../../apps/server/generation/web-provider-executor.ts';
+import { webProviderNextDueSource } from '../../../../apps/server/cloudflare/web-executor.ts';
 import { WebDispatchLedger } from '../../../../apps/server/budget/web-dispatch-ledger.ts';
 import { installReplyEnds, replyEndsInstalled } from '../../../../apps/server/budget/web-reply-ends-schema.ts';
 import { readFailedReplies, readReplyEndsWeek } from '../../../../apps/server/admin/web-failed-replies.ts';
@@ -102,12 +103,73 @@ test('an exact-name table without the marker stops the step', (t) => {
 
 // ---- queue ends --------------------------------------------------------------------------------------------------------------
 
-test('queue: another reply of the same player holds the lane -> QUEUE_LANE_BUSY (PLAYER) at the queue', async (t) => {
+/** `id` got as far as a text claim, so it really held the player's lane. */
+function started(f: Fixture, id: string) {
+  f.store.run(
+    'INSERT INTO web_operation_metrics(operation_id,day,text_started_at) VALUES (?,?,?)',
+    id,
+    '2027-01-01',
+    f.clock.now(),
+  );
+}
+const cancel = (f: Fixture, id: string) => {
+  const ledger = new WebDispatchLedger(f.store as unknown as WebStore, f.clock);
+  // the lease of an earlier pass has run out by the time the test cancels
+  f.advance(WEB_LIMITS.coordinatorLeaseMs + 1);
+  ledger.terminate(f.queue.acquireCoordinator('test'), ledger.fence(id), 'principal', 'cancelled', 'cancel');
+};
+const noTextSlot = (f: Fixture) =>
+  Object.assign(f.store, { concurrency: { ...WEB_CONCURRENCY_LIBRARY_DEFAULT, maxTextRunning: 0 } });
+
+test("queue: the wait behind the player's own reply is not counted; the queue wait starts when that reply ends", async (t) => {
+  const f = fixture(t);
+  noTextSlot(f);
+  blockLane(f);
+  started(f, 'blocker');
+  f.store.run("UPDATE web_operations SET deadline_at=? WHERE id IN ('operation','blocker')", NOW + 900_000);
+  f.advance(WEB_LIMITS.queueWaitMs * 2);
+  cancel(f, 'blocker');
+  // one more coordinator lease passes before this pass: still inside the queue wait, counted from the cancel
+  f.advance(WEB_LIMITS.queueWaitMs - 2 * WEB_LIMITS.coordinatorLeaseMs);
+  await passes(f, 1);
+  assert.equal(statusOf(f), 'queued', 'less than the queue wait since the lane was freed');
+  await passes(f, 1);
+  assert.deepEqual([statusOf(f), endOf(f)!.code], ['failed', 'QUEUE_NO_SLOT'], 'the other queue limits still apply');
+});
+
+test("queue: a reply that waited longer than the queue wait behind the player's running reply is then answered", async (t) => {
   const f = fixture(t);
   blockLane(f);
+  started(f, 'blocker');
+  f.store.run("UPDATE web_operations SET deadline_at=? WHERE id IN ('operation','blocker')", NOW + 900_000);
+  f.advance(WEB_LIMITS.queueWaitMs * 2);
   await passes(f, 1);
-  assert.equal(statusOf(f), 'queued', 'nothing could claim it');
+  assert.equal(statusOf(f), 'queued', "waiting behind the player's own reply does not age it out");
+  const due = webProviderNextDueSource(f.store as unknown as WebStore, f.clock.now(), true);
+  assert.notEqual(due?.source, 'queue-deadline', 'no wake for a wait that is not running');
+  cancel(f, 'blocker');
+  await passes(f, 3, 1_000);
+  assert.equal(statusOf(f), 'published');
+});
+
+test('queue: a reply of the player that ended without ever starting does not restart the wait', async (t) => {
+  const f = fixture(t);
+  noTextSlot(f);
+  f.addOperation('unstarted', 'first', 'deepseek');
+  f.advance(10_000);
+  cancel(f, 'unstarted');
+  await passes(f, 1);
+  assert.deepEqual([statusOf(f), endOf(f)!.code], ['failed', 'QUEUE_NO_SLOT']);
+});
+
+test('queue: the lane is held for the whole life of a reply -> QUEUE_LANE_BUSY (PLAYER) at its deadline, not before', async (t) => {
+  const f = fixture(t);
+  blockLane(f);
+  f.store.run("UPDATE web_operations SET deadline_at=? WHERE id='blocker'", NOW + 900_000);
   f.advance(WEB_LIMITS.queueWaitMs + 1);
+  await passes(f, 1);
+  assert.equal(statusOf(f), 'queued', "waiting behind the player's own reply does not age it out");
+  f.advance(WEB_LIMITS.operationDeadlineMs);
   await passes(f, 1);
   assert.equal(statusOf(f), 'failed');
   assert.deepEqual(

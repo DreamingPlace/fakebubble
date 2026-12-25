@@ -21,6 +21,7 @@ import {
   webDataLifecycleEnabled,
   webRegisteredSql,
 } from '../admission/web-retention.ts';
+import { queueWaitOver } from '../admission/web-queue-wait.ts';
 
 /** A stage that provably never crossed the send gate is re-queued at most this many times after a restart. */
 export const WEB_REQUEUE_LIMIT = 2;
@@ -795,6 +796,7 @@ export class WebDispatchLedger {
       ).changes === 1,
       'WEB_OPERATION_STALE',
     );
+    this.releaseVoiceSegments(operationId);
     recordReplyEnd(this.store, { operationId, now, from: operation.status, cause });
     if ((operation.metering_type ?? 'trial') === 'trial') {
       ensure(
@@ -1116,7 +1118,7 @@ export class WebDispatchLedger {
       let byQueueWait = false;
       if (reason === 'expired') {
         const queueExpired =
-          (current.status === 'queued' && now >= current.textQueuedAt + WEB_LIMITS.queueWaitMs) ||
+          (current.status === 'queued' && queueWaitOver(this.store, current.operationId, now)) ||
           (['text_ready', 'audio_pending'].includes(current.status) &&
             ((this.store.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? -1) >= 105
               ? current.audioWaitUsedMs !== null &&
@@ -1168,6 +1170,7 @@ export class WebDispatchLedger {
         'WEB_OPERATION_STALE',
       );
       this.closeOpenAttempts(current.operationId, now);
+      this.releaseVoiceSegments(current.operationId);
       recordReplyEnd(this.store, {
         operationId: current.operationId,
         now,
@@ -1629,12 +1632,24 @@ export class WebDispatchLedger {
       );
       const drift: string[] = [];
       this.closeOpenAttempts(operationId, now, drift);
+      this.releaseVoiceSegments(operationId);
       recordReplyEnd(this.store, { operationId, now, from: op.status, cause: { reason: 'forced', refusal } });
       if (op.quota_state !== 'reserved') drift.push('quota_state');
       else if ((op.metering_type ?? 'trial') === 'trial')
         drift.push(...releaseTrialReservationTolerant(this.store, op.ip_window_id, op.principal_id));
       return { ended: true as const, drift };
     });
+  }
+
+  /** Nothing speaks an ended reply: no voice segment of it stays 'running'. */
+  private releaseVoiceSegments(operationId: string) {
+    if (!this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_voice_segments'"))
+      return;
+    this.store.run(
+      `UPDATE web_provider_voice_segments SET state='pending',claim_stage_version=NULL,claim_epoch=NULL,claim_token=NULL
+      WHERE operation_id=? AND state='running'`,
+      operationId,
+    );
   }
 
   /**

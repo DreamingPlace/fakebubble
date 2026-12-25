@@ -18,6 +18,7 @@ import { logWebReply } from './web-reply-telemetry.ts';
 import { healEndedSentCalls, healLegacyUnknownTickets } from '../budget/web-external-tickets.ts';
 import { noteReplyStep, stageOfStageError } from '../budget/web-reply-ends.ts';
 import { healEndedUnsentCalls, releasedUnsentCalls } from '../budget/web-unsent-calls.ts';
+import { queueWaitEndsSql } from '../admission/web-queue-wait.ts';
 
 /** Separate schema113 scheduler. No synthetic output, default budget or footer is installed. */
 export class WebProviderExecutor {
@@ -433,8 +434,8 @@ export class WebProviderExecutor {
   }
 
   /**
-   * Voice gave up (no audio slot in time, HTTP 429 retries used up, or a billed call whose audio was refused): publish the reviewed text
-   * as text.
+   * Voice gave up (no audio slot in time, HTTP 429 retries used up, a billed call whose audio was refused, or a call whose result is
+   * UNKNOWN): publish the reviewed text as text.
    */
   private fallback(lease: WebCoordinatorLease, operationId: string, decide: boolean) {
     if (this.falling.has(operationId)) return;
@@ -560,7 +561,7 @@ export class WebProviderExecutor {
           } catch {
             this.ledger.recover(lease, this.ledger.fence(row.id));
           }
-        } else this.ledger.recover(lease, this.ledger.fence(row.id));
+        } else if (!this.offline().recoverUnknownAudio(row.id)) this.ledger.recover(lease, this.ledger.fence(row.id));
       } catch (error) {
         this.error(error);
       }
@@ -590,12 +591,13 @@ export class WebProviderExecutor {
     for (const row of this.store.all<{ id: string; status: string }>(
       `SELECT id,status FROM web_operations WHERE
       ${openStatusSql()} AND
-      (deadline_at<=? OR status='queued' AND text_queued_at+?<=? OR
+      (deadline_at<=? OR status='queued' AND text_queued_at+?<=? AND ${queueWaitEndsSql(this.store, 'web_operations')}<=? OR
         status IN ('text_ready','audio_pending') AND audio_wait_started_at IS NOT NULL AND
         audio_wait_used_ms+?-audio_wait_started_at>=? AND NOT (${audioStartedExpr(this.store, 'web_operations')}))
       ${this.skipRefused().sql} LIMIT 16`,
       this.clock.now(),
       WEB_LIMITS.queueWaitMs,
+      this.clock.now(),
       this.clock.now(),
       this.clock.now(),
       WEB_LIMITS.queueWaitMs,

@@ -14,6 +14,7 @@ import { syntheticText, syntheticTone } from './web-local-fake.ts';
 import { requireWebContent, webDataLifecycleEnabled } from '../admission/web-retention.ts';
 import { WebRetentionCleaner } from '../admission/web-retention-cleaner.ts';
 import { audioStartedExpr } from '../admission/web-stage-metrics.ts';
+import { queueWaitEndsSql } from '../admission/web-queue-wait.ts';
 
 const digest = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
 
@@ -323,11 +324,12 @@ export class WebLocalExecutor {
     for (const row of this.store.all<{ id: string }>(
       `SELECT id FROM web_operations WHERE
       status NOT IN ('published','cancelled','failed') AND
-      (deadline_at<=? OR status='queued' AND text_queued_at+?<=? OR
+      (deadline_at<=? OR status='queued' AND text_queued_at+?<=? AND ${queueWaitEndsSql(this.store, 'web_operations')}<=? OR
         status IN ('text_ready','audio_pending') AND audio_wait_started_at IS NOT NULL AND
         audio_wait_used_ms+?-audio_wait_started_at>=? AND NOT (${audioStartedExpr(this.store, 'web_operations')})) LIMIT 16`,
       this.clock.now(),
       WEB_LIMITS.queueWaitMs,
+      this.clock.now(),
       this.clock.now(),
       this.clock.now(),
       WEB_LIMITS.queueWaitMs,

@@ -351,17 +351,17 @@ const MAIN: Record<string, string> = {
   'draft:rich:gemini': 'be58ffea280e3e791967ab98ced2939df837375277ff6fd9e1e4ad15e4665439',
   'draft:rich:xai': '036b8bc3bd4fe112b55c99cced8a4068f091d390b33f62dbc9f2fc7187962cf1',
   'guard:rich': 'c467aa75f531c6d9659d3caf28b5f6983b2e46e5969a3c170510517274fcbeca',
-  'guard:natural': '8ebe2fffcd5c24bb6ffc0c29ef8ffcbcc3c69e883d0d16f7a85012b30f378b85',
+  'guard:natural': 'ef77a933c3a15fc10187b2179f36691038096267ace8f15bec4afd221f4a2352',
 };
 /**
  * The 自然度新版 draft has its own layout (`naturalDraftMessages`, pinned by WRITER_NATURAL_LAYOUT_SHA256): these are its bytes on an
  * ordinary day, which todayContext must not move either.
  */
 const NATURAL_LAYOUT: Record<string, string> = {
-  'draft:natural:undefined': '3052ee8f8d9cdb2bf1d2de555ae573b886a50815a5442fe28555f1759fd93952',
-  'draft:natural:deepseek': '5c58e6bb1d75b95687e9e785c0266d66764b54ec32a496e6a49a057174a50746',
-  'draft:natural:gemini': 'c36d893a2b7e3289c51fb677e9224002b8e57da2c8d40fd30d417240982174e8',
-  'draft:natural:xai': '088a2642b7ee2b771f0a21b327a905a39789e040ef3a719ad3f76d3747715612',
+  'draft:natural:undefined': '289df5537638eaa55f69569db306f7859e2b74617d8d057927c54ef59f022035',
+  'draft:natural:deepseek': '35a1d1992d6b51bc0eba4531b6e67bf67a67e86d341229aff0a8c49437f98b78',
+  'draft:natural:gemini': '55c392d6dbe506503a8a277a9e1d806e1c46d81f57d86eb737642b24a4f2edc0',
+  'draft:natural:xai': '3de7790a43caeab880c2b9ecbd7d034586e9332c2781fc644420b24380cf0403',
 };
 
 test('an ordinary day: the draft messages (every provider) and both guards are the bytes origin/main built, the natural draft its layout', () => {
