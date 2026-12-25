@@ -16,8 +16,9 @@ import { turnPlayerIds } from './web-turns.ts';
 import { webFeedbackInstalled } from './web-feedback-schema.ts';
 
 /**
- * 语音反馈 (the owner's page). Counts of 👍 / 👎 per character, per 回复写法 and per model over a range, and the list of the 👎
- * replies, newest first. Each item is in the SAME pseudonymous form as the 测试对话 transcripts: the review page's anonymous code, the
+ * 玩家反馈 (the owner's page). Counts of 👍 / 👎 per character, per 回复写法 and per model over a range, and the list of the 👎
+ * replies, newest first. An item the owner has not marked 已听 is pending: it is listed and counted whatever its age, so the range
+ * never hides work that is still to do. Each item is in the SAME pseudonymous form as the 测试对话 transcripts: the review page's anonymous code, the
  * player's nicknames replaced, every text scrubbed of an email / uuid / long hex; never an id, email, nickname or IP hash. The owner can
  * mark an item 「已听」 and play her voice. Owner only (it shows transcripts); every action checks the session, CSRF and Origin first.
  * Her hidden plan (读到 / 目的) is read from the stored candidate of the reply, the way 测试对话 reads it (nicknames replaced,
@@ -56,6 +57,8 @@ export interface FeedbackItem {
 }
 export interface FeedbackCounts {
   total: { up: number; down: number; downVoice: number; downContent: number };
+  /** The 👎 items not yet 已听, of every age (the range does not apply). */
+  unheard: number;
   byCharacter: { characterId: string; label: string; up: number; down: number }[];
   byWriter: { writer: string; label: string; up: number; down: number }[];
   byModel: { model: string; up: number; down: number }[];
@@ -123,8 +126,9 @@ export class WebFeedbackAdmin {
       this.clock.now(),
     );
   }
-  private where(filters: FeedbackFilters, down: boolean) {
-    const sql: string[] = ['updated_at>=?'];
+  /** `keepUnheard`: an item not yet 已听 is in, however old it is; the range then applies to the 已听 ones only. */
+  private where(filters: FeedbackFilters, down: boolean, keepUnheard = false) {
+    const sql: string[] = [keepUnheard ? '(updated_at>=? OR heard_at IS NULL)' : 'updated_at>=?'];
     const args: (string | number)[] = [this.clock.now() - filters.range * DAY];
     if (down) sql.push("rating='down'");
     if (filters.characterId) sql.push('character_id=?'), args.push(filters.characterId);
@@ -134,12 +138,18 @@ export class WebFeedbackAdmin {
     return { sql: sql.join(' AND '), args };
   }
 
-  /** The counts: 👍 / 👎 per character, per 回复写法 and per model, over the chosen range. */
+  /** The counts: 👍 / 👎 per character, per 回复写法 and per model, over the chosen range; and the 未听 items of every age. */
   counts(auth: Auth, input: unknown): FeedbackCounts {
     this.owner(auth);
     const filters = parseFeedbackFilters(input);
     if (!webFeedbackInstalled(this.store))
-      return { total: { up: 0, down: 0, downVoice: 0, downContent: 0 }, byCharacter: [], byWriter: [], byModel: [] };
+      return {
+        total: { up: 0, down: 0, downVoice: 0, downContent: 0 },
+        unheard: 0,
+        byCharacter: [],
+        byWriter: [],
+        byModel: [],
+      };
     const where = this.where({ ...filters, unheardOnly: false }, false);
     const group = (column: string) =>
       this.store.all<{ key: string; up: number; down: number }>(
@@ -155,7 +165,12 @@ export class WebFeedbackAdmin {
       `SELECT sum(rating='up') up,sum(rating='down') down,sum(target='voice') voice,sum(target='content') content FROM web_feedback WHERE ${where.sql}`,
       ...where.args,
     )!;
+    const pending = this.where({ ...filters, unheardOnly: true }, true, true);
     return {
+      unheard: this.store.get<{ n: number }>(
+        `SELECT count(*) n FROM web_feedback WHERE ${pending.sql}`,
+        ...pending.args,
+      )!.n,
       total: { up: total.up ?? 0, down: total.down ?? 0, downVoice: total.voice ?? 0, downContent: total.content ?? 0 },
       byCharacter: group('character_id').map((row) => ({
         characterId: row.key,
@@ -173,22 +188,21 @@ export class WebFeedbackAdmin {
     };
   }
 
-  /** The 👎 replies, newest first (`before`: the item id to continue after). */
+  /** The 👎 replies, newest first (`before`: the item id to continue after): every 未听 one, and the 已听 ones of the range. */
   list(auth: Auth, input: unknown): { items: FeedbackItem[]; hasMore: boolean } {
     this.owner(auth);
     const filters = parseFeedbackFilters(input);
     const before = (input as { before?: unknown }).before;
     ensure(before === undefined || (Number.isSafeInteger(before) && (before as number) > 0), 'INVALID_REQUEST');
     if (!webFeedbackInstalled(this.store)) return { items: [], hasMore: false };
-    return this.items(filters, before as number | undefined, 50);
+    return this.items(this.where(filters, true, true), before as number | undefined, 50);
   }
 
   private items(
-    filters: FeedbackFilters,
+    where: { sql: string; args: (string | number)[] },
     before: number | undefined,
     limit: number,
   ): { items: FeedbackItem[]; hasMore: boolean } {
-    const where = this.where(filters, true);
     const cursor = before
       ? this.store.get<{ updated_at: number }>('SELECT updated_at FROM web_feedback WHERE rowid=?', before)
       : undefined;
@@ -339,15 +353,15 @@ export class WebFeedbackAdmin {
     return { contentType: 'audio/wav', base64: Buffer.from(bytes).toString('base64') };
   }
 
-  /** The export: the same items under the same filters, with the rating column. Owner only; whitelisted columns. */
+  /** The export: the 👎 items of the range chosen in 导出, under the page's filters, with the rating column. Owner only; whitelisted columns. */
   exportSheets(filters: Record<string, unknown>): Sheet[] {
     const parsed = parseFeedbackFilters({ range: 30, ...filters });
     const { items } = webFeedbackInstalled(this.store)
-      ? this.items(parsed, undefined, 50_000)
+      ? this.items(this.where(parsed, true), undefined, 50_000)
       : { items: [] as FeedbackItem[] };
     return [
       {
-        name: '语音反馈',
+        name: '玩家反馈',
         file: 'feedback',
         header: [
           '时间（UTC+8）',

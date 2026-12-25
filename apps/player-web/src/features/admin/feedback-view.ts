@@ -9,16 +9,22 @@ import { h } from '../cocreation/h.ts';
 import type { MakeExport } from './export/export-dialog.ts';
 import { writerField } from './export/export-fields.ts';
 import { exactCount, hoverValue } from './ui/hover-value.ts';
+import { keyValuePanel } from './ui/key-value-panel.ts';
+import { listState } from './ui/list-state.ts';
+import { openTable, type OpenColumn } from './ui/open-table.ts';
+import { pageHead } from './ui/page-head.ts';
 import { segmented } from './ui/segmented.ts';
-import { errorLine } from './ui/error-line.ts';
+import { statusBadge } from './ui/status-badge.ts';
+import { toolbar } from './ui/toolbar.ts';
 
 /**
- * 语音反馈 (the owner's page): how many 👍 / 👎 each character, each 回复写法 and each model got over a range, and the 👎
+ * 玩家反馈 (the owner's page): how many 👍 / 👎 each character, each 回复写法 and each model got over a range, and the 👎
  * replies, newest first, in the pseudonymous form of 测试对话 (the anonymous code, nicknames replaced). Her voice plays here; an
- * item can be marked 已听. No sentence explains the page: the words are on hover (docs/ADMIN_COPY.md).
+ * item can be marked 已听. The range never hides an item that is still 未听: those are all listed and counted, however old. No
+ * sentence explains the page: the words are on hover (docs/ADMIN_COPY.md).
  */
 export const feedbackCopy = {
-  title: '语音反馈',
+  title: '玩家反馈',
   tip: '玩家对角色回复点的赞和踩。踩可以是对语音，也可以是对内容。',
   ranges: [
     { id: '7', label: '7 天' },
@@ -43,8 +49,9 @@ export const feedbackCopy = {
   playing: '播放中',
   heard: '已听',
   unheard: '标为已听',
+  unheardTip: '还没听过的全部算在内，不受时间范围影响。',
   more: '更多',
-  empty: '这段时间还没有踩。',
+  empty: '没有符合条件的踩。',
   playerSays: '玩家',
   replySays: '角色',
   read: '读到',
@@ -68,7 +75,6 @@ export function feedbackView(
     unheardOnly = false;
   let counts: FeedbackCounts | null = null;
   let items: FeedbackItem[] = [];
-  let hasMore = false;
   let loadId = 0;
   let audio: HTMLAudioElement | null = null;
   let audioUrl: string | null = null;
@@ -87,8 +93,9 @@ export function feedbackView(
     String(range),
     (id) => {
       range = Number(id) as FeedbackRange;
-      void load();
+      void deps.run(load);
     },
+    'm',
   );
   const scopeBar = segmented(
     '听过没有',
@@ -96,39 +103,27 @@ export function feedbackView(
     'all',
     (id) => {
       unheardOnly = id === 'unheard';
-      void loadList(false);
+      void deps.run(() => loadList(false));
     },
   );
-  const select = (label: string, onPick: (value: string) => void) => {
-    const input = h('select', { attrs: { 'aria-label': label } });
-    input.addEventListener('change', () => onPick(input.value));
-    return input;
-  };
-  const characterSelect = select('角色', (value) => {
-    characterId = value;
-    void load();
+  const filters = toolbar({
+    filters: [
+      { kind: 'select', id: 'character', label: '角色', options: [['', feedbackCopy.allCharacters]] },
+      { kind: 'select', id: 'writer', label: '回复写法', options: [['', feedbackCopy.allWriters]] },
+      { kind: 'select', id: 'model', label: '模型', options: [['', feedbackCopy.allModels]] },
+    ],
+    onChange: (values) => {
+      const next = [values.character ?? '', values.writer ?? '', values.model ?? ''] as const;
+      // a pick fires both `input` and `change`: one read is enough
+      if (next[0] === characterId && next[1] === writer && next[2] === model) return;
+      [characterId, writer, model] = next;
+      void deps.run(load);
+    },
   });
-  const writerSelect = select('回复写法', (value) => {
-    writer = value;
-    void load();
-  });
-  const modelSelect = select('模型', (value) => {
-    model = value;
-    void load();
-  });
-  const bar = h(
-    'div',
-    { class: 'admin-bar', attrs: { role: 'toolbar' } },
-    rangeBar.root,
-    scopeBar.root,
-    characterSelect,
-    writerSelect,
-    modelSelect,
-  );
   const exportButton = deps.makeExport?.(() => [
     {
       id: 'feedback',
-      label: '语音反馈',
+      label: '玩家反馈',
       kind: 'feedback',
       range: 'days',
       filters: () => ({
@@ -140,93 +135,89 @@ export function feedbackView(
       tip: '每条踩一行：玩家的话、回复文字、踩的是语音还是内容。',
     },
   ]);
-  if (exportButton) bar.append(h('span', { class: 'admin-bar-spacer' }), exportButton);
-  const head = h('h2', { class: 'admin-page-title', text: feedbackCopy.title, attrs: { title: feedbackCopy.tip } });
-  const summary = h('div', { class: 'fb-summary' });
-  const list = h('div', { class: 'fb-list' });
-  const more = h('button', {
-    class: 'admin-secondary',
-    text: feedbackCopy.more,
-    attrs: { type: 'button' },
-    hidden: true,
-  });
-  more.addEventListener('click', () => void deps.run(() => loadList(true)));
-  const errors = h('div', { class: 'fb-errors' });
-  root.append(head, bar, errors, summary, list, more);
+  const head = pageHead(feedbackCopy.title, rangeBar.root, exportButton);
+  hoverValue(head.children[0] as HTMLElement, feedbackCopy.tip);
+  const state = listState({ retry: () => void deps.run(load), rows: 4 });
 
-  const fill = (
-    select: HTMLSelectElement,
-    all: string,
-    options: readonly (readonly [string, string])[],
-    value: string,
-  ) => {
+  const tile = (label: string, n: number) =>
+    h(
+      'div',
+      { class: 'ov-tile' },
+      h('span', { class: 'ov-tile-label', text: label }),
+      h('span', { class: 'ov-big', text: exactCount(n) }),
+    );
+  const tiles = h('section', { class: 'ov-tiles', attrs: { 'aria-label': '数字' } });
+  type Part = { key: string; name: string; up: number; down: number };
+  const breakdown = (title: string) => {
+    const columns: OpenColumn<Part>[] = [
+      { key: 'name', label: title.replace('按', ''), cell: (r) => r.name },
+      { key: 'up', label: feedbackCopy.up, width: '56px', align: 'end', mono: true, cell: (r) => exactCount(r.up) },
+      {
+        key: 'down',
+        label: feedbackCopy.down,
+        width: '56px',
+        align: 'end',
+        mono: true,
+        cell: (r) => exactCount(r.down),
+      },
+    ];
+    const table = openTable<Part>({
+      label: title,
+      className: 'ov-by',
+      columns,
+      rowKey: (r) => r.key,
+      emptyText: feedbackCopy.empty,
+    });
+    const root = h(
+      'section',
+      { class: 'ov-card', attrs: { 'aria-label': title } },
+      h('h3', { text: title }),
+      table.root,
+    );
+    return {
+      root,
+      setRows: (rows: Part[]) => {
+        table.setRows(rows);
+        // a breakdown with no rows is left out: a header with nothing under it says nothing
+        root.hidden = rows.length === 0;
+      },
+    };
+  };
+  const byCharacter = breakdown(feedbackCopy.byCharacter);
+  const byWriter = breakdown(feedbackCopy.byWriter);
+  const byModel = breakdown(feedbackCopy.byModel);
+  const breakdowns = h('div', { class: 'sys-top' }, byCharacter.root, byWriter.root, byModel.root);
+
+  const fill = (nth: number, all: string, options: readonly (readonly [string, string])[], value: string) => {
+    const select = filters.root.querySelectorAll('select')[nth]!;
     select.replaceChildren(
       h('option', { text: all, attrs: { value: '' } }),
       ...options.map(([v, l]) => h('option', { text: l, attrs: { value: v } })),
     );
     select.value = options.some(([v]) => v === value) ? value : '';
+    return select.value;
   };
-  const num = (n: number) => hoverValue(h('span', { text: n.toLocaleString('en-US') }), exactCount(n));
-  const countsTable = (title: string, rows: { name: string; up: number; down: number }[]) => {
-    const table = h('table', { class: 'admin-table fb-table' });
-    table.append(
-      h('caption', { text: title }),
-      h(
-        'thead',
-        {},
-        h(
-          'tr',
-          {},
-          h('th', { text: '' }),
-          h('th', { class: 'num', text: feedbackCopy.up }),
-          h('th', { class: 'num', text: feedbackCopy.down }),
-        ),
-      ),
-      h(
-        'tbody',
-        {},
-        ...rows.map((r) =>
-          h(
-            'tr',
-            {},
-            h('th', { text: r.name }),
-            h('td', { class: 'num' }, num(r.up)),
-            h('td', { class: 'num' }, num(r.down)),
-          ),
-        ),
-      ),
-    );
-    return table;
+  // the count sits on the switch that lists them; its own node, so the button keeps its hover tip
+  const unheardLabel = h('span', { text: feedbackCopy.scope[1].label });
+  const unheardOption = scopeBar.buttons.get('unheard')!;
+  unheardOption.replaceChildren(unheardLabel);
+  hoverValue(unheardOption, feedbackCopy.unheardTip);
+  const drawUnheard = (n: number) => {
+    unheardLabel.textContent = `${feedbackCopy.scope[1].label} ${exactCount(n)}`;
   };
-  const drawSummary = () => {
-    summary.replaceChildren();
-    if (!counts) return;
-    const t = counts.total;
-    summary.append(
-      h(
-        'p',
-        { class: 'fb-total' },
-        h('span', { text: `${feedbackCopy.up} ` }),
-        num(t.up),
-        h('span', { text: `　${feedbackCopy.down} ` }),
-        num(t.down),
-        h('span', { text: `（${feedbackCopy.voice} ` }),
-        num(t.downVoice),
-        h('span', { text: `　${feedbackCopy.content} ` }),
-        num(t.downContent),
-        h('span', { text: '）' }),
-      ),
-      // A breakdown with no rows is left out (it showed as a header with nothing under it)
-      ...(() => {
-        const parts: [string, { name: string; up: number; down: number }[]][] = [
-          [feedbackCopy.byCharacter, counts.byCharacter.map((r) => ({ name: r.label, up: r.up, down: r.down }))],
-          [feedbackCopy.byWriter, counts.byWriter.map((r) => ({ name: r.label, up: r.up, down: r.down }))],
-          [feedbackCopy.byModel, counts.byModel.map((r) => ({ name: r.model, up: r.up, down: r.down }))],
-        ];
-        const tables = parts.filter(([, rows]) => rows.length).map(([title, rows]) => countsTable(title, rows));
-        return tables.length ? [h('div', { class: 'fb-tables' }, ...tables)] : [];
-      })(),
+  const drawCounts = (view: FeedbackCounts) => {
+    const t = view.total;
+    tiles.replaceChildren(
+      tile(feedbackCopy.up, t.up),
+      tile(feedbackCopy.down, t.down),
+      tile(`${feedbackCopy.down} · ${feedbackCopy.voice}`, t.downVoice),
+      tile(`${feedbackCopy.down} · ${feedbackCopy.content}`, t.downContent),
     );
+    byCharacter.setRows(view.byCharacter.map((r) => ({ key: r.characterId, name: r.label, up: r.up, down: r.down })));
+    byWriter.setRows(view.byWriter.map((r) => ({ key: r.writer, name: r.label, up: r.up, down: r.down })));
+    byModel.setRows(view.byModel.map((r) => ({ key: r.model, name: r.model, up: r.up, down: r.down })));
+    breakdowns.hidden = !view.byCharacter.length;
+    drawUnheard(view.unheard);
   };
 
   const stopAudio = () => {
@@ -236,11 +227,11 @@ export function feedbackView(
     audioUrl = null;
     playingItem = 0;
   };
-  const card = (item: FeedbackItem) => {
+  const heardButton = (item: FeedbackItem) => {
     const heard = h('button', {
-      class: 'admin-secondary fb-heard',
+      class: 'admin-secondary ad-compact',
       text: item.heard ? feedbackCopy.heard : feedbackCopy.unheard,
-      attrs: { type: 'button', 'aria-pressed': String(item.heard) },
+      attrs: { type: 'button', 'aria-pressed': String(item.heard), 'data-heard': '' },
     });
     heard.addEventListener(
       'click',
@@ -251,13 +242,18 @@ export function feedbackView(
           item.heard = next;
           heard.textContent = next ? feedbackCopy.heard : feedbackCopy.unheard;
           heard.setAttribute('aria-pressed', String(next));
-          card.classList.toggle('is-heard', next);
+          if (counts) drawUnheard((counts.unheard += next ? -1 : 1));
         }),
     );
-    const play = item.hasVoice
-      ? h('button', { class: 'admin-secondary fb-play', text: feedbackCopy.play, attrs: { type: 'button' } })
-      : null;
-    play?.addEventListener(
+    return heard;
+  };
+  const playButton = (item: FeedbackItem) => {
+    const play = h('button', {
+      class: 'admin-secondary ad-compact',
+      text: feedbackCopy.play,
+      attrs: { type: 'button', 'data-play': '' },
+    });
+    play.addEventListener(
       'click',
       () =>
         void deps.run(async () => {
@@ -267,7 +263,8 @@ export function feedbackView(
             return;
           }
           stopAudio();
-          for (const other of list.querySelectorAll<HTMLElement>('.fb-play')) other.textContent = feedbackCopy.play;
+          for (const other of table.root.querySelectorAll<HTMLElement>('[data-play]'))
+            other.textContent = feedbackCopy.play;
           const clip = await deps.api.audio(item.itemId);
           audioUrl = URL.createObjectURL(
             new Blob([Uint8Array.from(atob(clip.base64), (c) => c.charCodeAt(0))], { type: clip.contentType }),
@@ -282,38 +279,69 @@ export function feedbackView(
           await audio.play();
         }),
     );
-    const card = h(
-      'article',
-      { class: `fb-item${item.heard ? ' is-heard' : ''}`, attrs: { 'data-item': String(item.itemId) } },
+    return play;
+  };
+  // A row is one line high (docs/ADMIN_LAYOUT.md §18): the reply is cut there and whole in the detail that opens below.
+  const excerpt = (text: string) => {
+    const line = text.replace(/\s+/g, ' ');
+    return line.length > 18 ? `${line.slice(0, 18)}…` : line;
+  };
+  const table = openTable<FeedbackItem>({
+    label: feedbackCopy.down,
+    rowKey: (item) => String(item.itemId),
+    emptyText: feedbackCopy.empty,
+    columns: [
+      { key: 'time', label: '时间', width: '152px', mono: true, cell: (item) => item.time },
+      { key: 'label', label: '对话', width: 'minmax(0, 1fr)', cell: (item) => item.label },
+      {
+        key: 'target',
+        label: '踩的是',
+        width: '64px',
+        cell: (item) => statusBadge(item.target === 'voice' ? feedbackCopy.voice : feedbackCopy.content),
+      },
+      { key: 'reply', label: '回复', width: 'minmax(0, 2.4fr)', cell: (item) => excerpt(item.replyText) },
+      { key: 'voice', label: '语音', width: '72px', cell: (item) => (item.hasVoice ? playButton(item) : '—') },
+      { key: 'heard', label: '已听', width: '100px', align: 'end', cell: (item) => heardButton(item) },
+    ],
+    detail: (item) =>
       h(
-        'header',
-        { class: 'fb-head' },
-        h('strong', { text: item.label }),
-        h('span', { class: 'fb-target', text: item.target === 'voice' ? feedbackCopy.voice : feedbackCopy.content }),
-        h('span', { class: 'fb-meta', text: `${item.time} · ${item.writerLabel} · ${item.model}` }),
-        h('span', { class: 'admin-bar-spacer' }),
-        play,
-        heard,
+        'div',
+        { class: 'ot-detail' },
+        keyValuePanel([
+          ...item.playerLines.map((line) => [feedbackCopy.playerSays, line] as const),
+          [feedbackCopy.replySays, item.replyText],
+          ...(item.plan
+            ? ([
+                [feedbackCopy.read, item.plan.read],
+                [feedbackCopy.aim, item.plan.aim],
+              ] as const)
+            : []),
+          ['回复写法', item.writerLabel],
+          ['模型', item.model],
+        ]),
       ),
-      ...item.playerLines.map((line) =>
-        h('p', { class: 'fb-line fb-player', text: line, attrs: { title: feedbackCopy.playerSays } }),
-      ),
-      h('p', { class: 'fb-line fb-reply', text: item.replyText, attrs: { title: feedbackCopy.replySays } }),
-      ...(item.plan
-        ? [
-            h('p', { class: 'fb-line fb-plan' }, h('b', { text: `${feedbackCopy.read}　` }), item.plan.read),
-            h('p', { class: 'fb-line fb-plan' }, h('b', { text: `${feedbackCopy.aim}　` }), item.plan.aim),
-          ]
-        : []),
-    );
-    return card;
-  };
-  const drawList = () => {
-    list.replaceChildren(
-      ...(items.length ? items.map(card) : [h('p', { class: 'admin-empty', text: feedbackCopy.empty })]),
-    );
-    more.hidden = !hasMore;
-  };
+  });
+  const more = h('button', {
+    class: 'admin-secondary',
+    text: feedbackCopy.more,
+    attrs: { type: 'button' },
+    hidden: true,
+  });
+  more.addEventListener('click', () => void deps.run(() => loadList(true)));
+  const content = h(
+    'div',
+    { class: 'ad-list-content', hidden: true },
+    tiles,
+    breakdowns,
+    h(
+      'section',
+      { class: 'ov-card ad-tip-bounds', attrs: { 'aria-label': feedbackCopy.down } },
+      h('div', { class: 'ovx-bar' }, h('h3', { text: feedbackCopy.down }), scopeBar.root),
+      table.root,
+      more,
+    ),
+  );
+  root.append(head, filters.root, state.node, content);
 
   async function loadList(append: boolean) {
     const mine = ++loadId;
@@ -323,43 +351,45 @@ export function feedbackView(
     });
     if (mine !== loadId || deps.disposed()) return;
     items = append ? [...items, ...page.items] : page.items;
-    hasMore = page.hasMore;
-    drawList();
+    table.setRows(items);
+    more.hidden = !page.hasMore;
   }
   async function load() {
     stopAudio();
-    errors.replaceChildren();
+    state.loading();
+    content.dataset.stale = 'true';
     try {
-      await deps.run(async () => {
-        counts = await deps.api.counts(filter());
-        // the selects offer what the data has, keeping the choice
-        fill(
-          characterSelect,
-          feedbackCopy.allCharacters,
-          counts.byCharacter.map((r) => [r.characterId, r.label] as const),
-          characterId,
-        );
-        fill(
-          writerSelect,
-          feedbackCopy.allWriters,
-          counts.byWriter.map((r) => [r.writer, r.label] as const),
-          writer,
-        );
-        fill(
-          modelSelect,
-          feedbackCopy.allModels,
-          counts.byModel.map((r) => [r.model, r.model] as const),
-          model,
-        );
-        characterId = characterSelect.value;
-        writer = writerSelect.value;
-        model = modelSelect.value;
-        drawSummary();
-        await loadList(false);
-      });
-    } catch (error) {
-      errors.append(errorLine((error as { code?: string }).code ?? (error as Error).message));
+      counts = await deps.api.counts(filter());
+      if (deps.disposed()) return;
+      // the selects offer what the data has, keeping the choice
+      characterId = fill(
+        0,
+        feedbackCopy.allCharacters,
+        counts.byCharacter.map((r) => [r.characterId, r.label] as const),
+        characterId,
+      );
+      writer = fill(
+        1,
+        feedbackCopy.allWriters,
+        counts.byWriter.map((r) => [r.writer, r.label] as const),
+        writer,
+      );
+      model = fill(
+        2,
+        feedbackCopy.allModels,
+        counts.byModel.map((r) => [r.model, r.model] as const),
+        model,
+      );
+      drawCounts(counts);
+      await loadList(false);
+    } catch (caught) {
+      // the page says so with 重试; the console still handles a lost sign-in or connection
+      state.failed(caught);
+      throw caught;
     }
+    state.done(1, '');
+    content.hidden = false;
+    delete content.dataset.stale;
   }
   return { load, clear: () => stopAudio(), root };
 }

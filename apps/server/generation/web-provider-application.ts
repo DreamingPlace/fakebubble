@@ -222,7 +222,7 @@ export class WebProviderApplication {
   readonly chatReset: WebChatReset;
   readonly feedback: WebFeedback;
   readonly groups: WebGroups;
-  /** 语音反馈, the owner's page. */
+  /** 玩家反馈, the owner's page. */
   readonly feedbackAdmin: WebFeedbackAdmin;
   readonly avatars: WebAvatars;
   /** GUEST_GRACE_ENABLED: 0 when off. */

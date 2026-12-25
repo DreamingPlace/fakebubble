@@ -264,7 +264,7 @@ export class AccountAdminApi extends InviteAdminApi {
   /** 题目, the wording pool of the co-creation themes (same routes, same session). */
   readonly cocreationWordings = new CocreationWordingsClient((path, body) => this.request('/cocreation/' + path, body));
   readonly conversations = new ConversationsAdminClient((path, body) => this.request('/conversations/' + path, body));
-  /** 语音反馈 (the owner's counts and 👎 list). */
+  /** 玩家反馈 (the owner's counts and 👎 list). */
   readonly feedback = new FeedbackAdminClient((path, body) => this.request('/feedback/' + path, body));
   /** 导出, one button per page. */
   readonly exports = new ExportAdminClient((path, body) => this.request('/export/' + path, body));

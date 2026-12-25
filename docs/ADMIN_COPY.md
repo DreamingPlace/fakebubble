@@ -299,3 +299,11 @@ Source: `apps/player-web/src/features/admin/models-view.ts`, `apps/player-web/sr
 | under 设定生日, a list of up to 5 one-line rows, empty by default | label **公开资料** (hover: 大家都知道的事实，最多 5 条，每条 30 字；不写口头禅和说话方式) · button **＋ 添加一条** (off at 5) |
 | 草稿记录 and 版本历史 | **公开资料**, the lines one under another (— when there are none) |
 | a list the server refuses | the sentence of `INVALID_TEMPLATE` |
+
+## 玩家反馈 (运营)
+| Where | Words |
+|---|---|
+| the page (navigation, title, 导出) | **玩家反馈** (was 语音反馈: a 踩 can be about the words as well as the voice). Title hover: 玩家对角色回复点的赞和踩。踩可以是对语音，也可以是对内容。 |
+| the figures, over 7 天 · 30 天 · 90 天 | 赞 · 踩 · 踩 · 语音 · 踩 · 内容; tables 按角色 · 按回复写法 · 按模型 |
+| the 踩 table | 时间 · 对话 · 踩的是 (语音 / 内容) · 回复 · 语音 (播放 / 播放中) · 已听 (标为已听 / 已听); an open row: 玩家 · 角色 · 读到 · 目的 · 回复写法 · 模型; empty: 没有符合条件的踩。 |
+| the switch above it | 全部 · **未听 N** (hover: 还没听过的全部算在内，不受时间范围影响。): every item not yet 已听, in both views, however old |

@@ -275,11 +275,11 @@ test('the sidebar item 运营 → 测试对话: hidden without the switch, for t
     // 运营数据 left the nav (its numbers are 系统状态 → 技术指标).
     // 运营 = 玩家统计, 消耗表, 测试对话 - 测试对话 moved from first to last (and 玩家统计 joined 运营).
     // 玩家统计 left the nav (it is part of 总览 now), so 运营 = 消耗表, 测试对话.
-    // 语音反馈 (the owner's page) joins 运营, after 测试对话.
+    // 玩家反馈 (the owner's page) joins 运营, after 测试对话.
     [
       ['costs', '消耗表'],
       ['conversations', '测试对话'],
-      ['feedback', '语音反馈'],
+      ['feedback', '玩家反馈'],
     ],
   );
   // The switch (CHAT_REVIEW_ENABLED) is the first condition.

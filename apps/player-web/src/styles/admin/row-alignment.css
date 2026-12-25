@@ -3,7 +3,7 @@
 .account-admin-page.admin-shell .dz-body > button.dz-go {
   align-self: end;
 }
-/* toolbars (测试对话, 语音反馈): each filter's name sits beside its box, so the title, the filters and 导出 are one 40px row */
+/* toolbars (测试对话, 玩家反馈): each filter's name sits beside its box, so the title, the filters and 导出 are one 40px row */
 .account-admin-page:is(.admin-shell, #ad-layout) .admin-bar[role="toolbar"] {
   align-items: center;
 }
