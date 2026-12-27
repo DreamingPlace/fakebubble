@@ -2,6 +2,7 @@ import './player-build-guard.ts';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadPlaywright, startConsoleFixture } from './console-fixture-24b6.ts';
+import { finished } from './console-quiet.ts';
 import { TEST_NAMES, openNamedHome } from './part-44-names.ts';
 
 /**
@@ -87,7 +88,7 @@ try {
     const before = await page.evaluate(() => [
       ...(window as unknown as { __nameWrites: Map<string, number> }).__nameWrites.values(),
     ]);
-    // 5 s with no input at all: sample every card's --name-size, the name's box and the text's width every 100 ms
+    // 50 samples 100 ms apart (5 s or more) with no input at all: every card's --name-size, the name's box and the text's width
     const samples: string[][] = await page.evaluate(
       () =>
         new Promise<string[][]>((done) => {
@@ -109,11 +110,12 @@ try {
                 text.offsetHeight,
               ].join('|');
             });
-          const timer = setInterval(() => out.push(read()), 100);
-          setTimeout(() => {
+          const timer = setInterval(() => {
+            out.push(read());
+            if (out.length < 50) return;
             clearInterval(timer);
             done(out);
-          }, 5000);
+          }, 100);
         }),
     );
     const after: number[] = await page.evaluate(() => [
@@ -263,6 +265,8 @@ try {
     );
     // open the chat: one entry; the system back closes it and the page stays
     const open = async () => {
+      // the card grows back from the chat: a tap aimed at its name while it moves lands on the voice pill, which opens nothing
+      await finished(page, '.card-slot.is-active');
       if (touch) await page.locator('.card-slot.is-active .face-name').first().tap({ force: true });
       else await page.locator('.card-slot.is-active').first().click({ force: true });
       await page.locator('.page-shell[data-phase="chat"]').waitFor({ timeout: 10_000 });
@@ -283,6 +287,7 @@ try {
     // the in-app close takes its entry off again: three open/close cycles never stack entries
     for (let i = 0; i < 3; i++) {
       await open();
+      await finished(page, '.card-slot.is-active');
       await page
         .locator('.card-slot.is-active .back-button')
         .tap?.({ force: true })
@@ -295,7 +300,8 @@ try {
       await page
         .locator('.page-shell[data-phase="browse"], .page-shell[data-phase="hover"]')
         .waitFor({ timeout: 5_000 });
-      await wait(400);
+      // the close has taken its own entry off (history.go is not immediate)
+      await page.waitForFunction(() => !history.state?.bbLayer);
     }
     const cycles = await facts();
     check(
@@ -305,7 +311,9 @@ try {
     page.removeAllListeners('pageerror'); // (the page it leaves for is about:blank)
     // with nothing open, back is the browser's own: it leaves the page for the entry before it (nothing of ours traps it)
     await page.evaluate(() => history.back()).catch(() => undefined); // (the page goes away under the call)
-    await wait(1200);
+    await page
+      .waitForURL((url: URL) => url.origin !== new URL(origin0).origin, { timeout: 10_000 })
+      .catch(() => undefined); // (a page that stays is reported below)
     check(
       !page.url().startsWith(new URL(origin0).origin),
       `${label}: with nothing open, back leaves the page (no trap): ${page.url()}`,

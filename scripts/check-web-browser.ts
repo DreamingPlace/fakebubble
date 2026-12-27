@@ -15,6 +15,7 @@ import { SYNTHETIC_TRIAL_FOOTER } from '../apps/server/conversation/web-vertical
 import { WEB_PROVIDER_WELCOME } from '../config/web-v1.ts';
 import { cocreationCopy } from '../apps/player-web/src/features/cocreation/cocreation-sheet.ts';
 import { WebProviderBudget } from '../apps/server/budget/web-provider-budget.ts';
+import { finished } from './console-quiet.ts';
 import { migrateProvider, openProviderStore } from './web-provider.ts';
 import { syntheticSelection } from '../tests/web/fixtures/provider-selection.ts';
 import { acceptedAuditEnvelope, draftEnvelope, plainEnvelope, writerCheckEnvelope } from '../tests/text-fixtures.ts';
@@ -87,18 +88,6 @@ const settle = (page: any, quiet = 300, limit = 15_000): Promise<void> =>
         requestAnimationFrame(tick);
       }),
     { quiet, limit },
-  );
-
-/**
- * waits until no finite animation runs on the page (a sheet sliding in, a fade); endless ones (a breathing card) are not waited for. It
- * asks again in every frame: a browser may cancel a fade and start it anew on the way, and the one it was asked about is then not the last.
- */
-// biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
-const finished = (page: any): Promise<void> =>
-  page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY),
   );
 
 /**
