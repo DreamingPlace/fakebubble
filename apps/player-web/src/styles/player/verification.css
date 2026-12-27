@@ -116,12 +116,12 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .vs-scrim,
-  .vs-sheet,
   .vs-retry,
   .vs-root {
     transition: none;
   }
   .vs-sheet {
+    transition: none;
     transform: none;
   }
 }

@@ -283,6 +283,7 @@
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  justify-content: flex-start;
 }
 .acct-sheet[aria-busy="true"] .byok-form {
   opacity: 0.6;
@@ -294,7 +295,4 @@
 }
 .byok-sheet .mp-panel {
   background-color: var(--bb-paper);
-}
-.byok-body .acct-links {
-  justify-content: flex-start;
 }

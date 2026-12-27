@@ -1,7 +1,6 @@
 /* ---- phone: opening a chat. The card grows to fill the screen; the top bar lifts away and the avatar row and the note drop
    away with a fade, where they used to vanish at once; going back reverses it ---- */
 @media (max-width: 600px) {
-  .page-shell .site-head,
   .page-shell .avatar-nav,
   .page-shell .preview-note {
     transition:
@@ -45,6 +44,7 @@
   }
   .page-shell[data-phase="chat"] .card-slot.is-chat,
   .page-shell[data-phase="expanding"] .card-slot.is-chat {
+    transform: translate(-50%, -50%) scale(1);
     position: fixed;
     left: var(--chat-left, 50%);
     top: var(--chat-top, 50%);

@@ -12,14 +12,24 @@
 .invite-dialog {
   border: none;
   width: min(320px, calc(100vw - 32px));
+  border-radius: 28px;
+  padding: 22px 20px 18px;
+  box-shadow: 0 24px 60px rgba(12, 11, 16, 0.3);
+  color: var(--bb-ink);
 }
 .invite-dialog form {
   display: grid;
+  gap: 14px;
 }
 .invite-dialog input {
   min-width: 0;
   font: inherit;
   font-size: 16px;
+  height: 48px;
+  padding: 0 16px;
+  border: 1.5px solid var(--bb-ink);
+  border-radius: 999px;
+  font-family: var(--bb-mono);
 }
 .invite-state {
   margin: 0;
@@ -34,6 +44,8 @@
 .invite-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 8px;
 }
 .invite-actions button {
   min-height: 44px;
@@ -41,9 +53,16 @@
   border-radius: 999px;
   padding: 6px 16px;
   background: #fff;
+  flex: 1 1 0;
+  height: 46px;
+  border: 1px solid #e4ded7;
+  font-size: 15px;
 }
 .invite-actions button[type="submit"] {
   color: #fff;
+  background: var(--bb-ink);
+  border-color: transparent;
+  font-weight: 700;
 }
 .invite-actions button:disabled {
   opacity: 0.55;

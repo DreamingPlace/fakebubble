@@ -462,6 +462,8 @@
 .cc-sheet .cc-prompt {
   opacity: 0;
   transition: opacity 240ms ease;
+  font-weight: 900;
+  letter-spacing: 0;
 }
 .cc-sheet .cc-prompt.is-shown {
   opacity: 1;
@@ -477,7 +479,4 @@
 }
 .cc-sheet .cc-shuffle:not(:disabled):active {
   transform: rotate(180deg);
-}
-.cc-sheet .cc-shuffle {
-  transition: transform 320ms var(--bb-ease);
 }

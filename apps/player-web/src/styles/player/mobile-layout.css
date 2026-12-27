@@ -52,6 +52,10 @@
     grid-row: 1;
     gap: 0;
     min-width: 0;
+    grid-column: 2 / 4;
+    justify-self: end;
+    justify-content: flex-end;
+    margin: 0;
   }
   .page-shell .desktop-account {
     display: none;
@@ -69,6 +73,9 @@
   }
   .page-shell .head-account {
     max-width: 96px;
+    min-width: 0;
+    padding-right: 0;
+    text-align: right;
   }
   .page-shell .site-head > .invite-entry {
     grid-column: 3;
@@ -82,6 +89,9 @@
     margin: 0;
     line-height: 18px;
     overflow-wrap: anywhere;
+    text-align: right;
+    justify-self: end;
+    padding: 0;
   }
   .page-shell .site-head .head-hint {
     grid-column: 1 / -1;
@@ -157,17 +167,16 @@
     transform: none;
     background: transparent;
     box-shadow: none;
-  }
-  .page-shell[data-phase="chat"] .avatar-nav,
-  .page-shell[data-phase="expanding"] .avatar-nav,
-  .page-shell[data-phase="collapsing"] .avatar-nav {
-    display: none;
+    /* room for the chosen avatar's ring above the footer note, and for the far ones rising on the oval */
+    height: 86px;
+    margin-top: 0;
   }
   .page-shell[data-phase] .avatar-choice {
     width: 48px;
     height: 48px;
     min-width: 48px;
-    transform: translate(-50%, 0) translateX(var(--avatar-x)) translateY(calc(var(--avatar-y) * 0.3));
+    transform: translate(-50%, 0) translateX(var(--avatar-x)) translateY(var(--avatar-y));
+    top: 20px;
   }
   .page-shell[data-phase] .avatar-choice-mark {
     /* 54 px → 45.9 px: circles shrink 15%; hit targets remain 48 px. */

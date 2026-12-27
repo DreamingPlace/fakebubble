@@ -9,6 +9,12 @@
   height: 100dvh;
   padding: max(16px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
   overflow-y: auto;
+  background:
+    radial-gradient(60% 28% at 12% 10%, #ffd3b8 0%, transparent 70%),
+    radial-gradient(55% 28% at 92% 22%, #c6e4ff 0%, transparent 70%),
+    radial-gradient(70% 30% at 40% 100%, #dcd2ff 0%, transparent 70%), var(--bb-paper);
+  animation: bb-rise 360ms var(--bb-ease) both;
+  color: var(--bb-ink);
 }
 .acct-head {
   display: flex;
@@ -20,28 +26,39 @@
 }
 .acct-title {
   font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
 }
 .acct-close {
   min-width: 44px;
   min-height: 44px;
   font-size: 24px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--bb-ink);
 }
-.acct-body,
-.acct-status {
+.acct-body {
   width: min(420px, 100%);
   margin: 0 auto;
 }
 .acct-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 18px 16px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.9);
+  gap: 12px;
 }
 .acct-intro {
   margin: 0;
   line-height: 1.6;
   overflow-wrap: anywhere;
+  font-size: 13px;
 }
 .acct-field {
   display: grid;
   gap: 6px;
+  min-width: 0;
 }
 .acct-hint {
   font-size: 12px;
@@ -51,6 +68,11 @@
   background: #fff;
   font: inherit;
   font-size: 16px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid #e4ded7;
+  border-radius: 999px;
+  min-width: 0;
 }
 .acct-input:focus-visible {
   outline: 3px solid #24584e;
@@ -62,13 +84,6 @@
   gap: 8px;
   min-height: 44px;
   font-size: 14px;
-}
-.acct-primary {
-  padding: 12px 20px;
-  border: 0;
-  color: #fff;
-  font: inherit;
-  cursor: pointer;
 }
 .acct-primary:disabled {
   opacity: 0.6;
@@ -89,6 +104,7 @@
 .acct-links {
   display: flex;
   gap: 8px;
+  justify-content: center;
 }
 .acct-notice {
   padding: 10px 12px;
@@ -101,6 +117,8 @@
   margin: 4px 0 0;
 }
 .acct-status {
+  width: min(420px, 100%);
+  margin: 0 auto;
   min-height: 24px;
   margin-top: 12px;
   font-size: 14px;
@@ -117,6 +135,9 @@
 .signed-out-page .signed-out-actions {
   display: grid;
   margin-bottom: 16px;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  align-items: center;
 }
 .signed-out-page .signed-out-secondary {
   background: transparent;
@@ -128,4 +149,5 @@
   margin: 0 0 8px;
   font-size: 14px;
   color: #7a2f2f;
+  padding: 0;
 }

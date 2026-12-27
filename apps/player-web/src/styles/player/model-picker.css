@@ -1,30 +1,34 @@
 /* Model picker (reuses the account sheet frame), the points line, and the backup-model note. */
 .mp-body {
   display: grid;
-}
-.mp-card {
-  color: inherit;
-  font: inherit;
-  text-align: left;
+  gap: 8px;
 }
 .mp-card.is-current {
-  border-color: #294b40;
+  border: 0;
+  box-shadow: inset 0 0 0 2px var(--bb-ink);
 }
 .mp-name {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.mp-tag {
-  border-radius: 999px;
-  color: #fff;
-  font-style: normal;
+  font-size: 16px;
+  font-weight: 900;
 }
 .mp-prices {
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  flex-wrap: nowrap;
+  font-family: var(--bb-mono);
+  font-size: 12px;
 }
 .mp-prices b {
   border-radius: 999px;
+  padding: 0;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 400;
 }
 .text-with-note {
   display: grid;
@@ -99,16 +103,22 @@
 }
 .acct-pw {
   display: flex;
+  align-items: center;
+  gap: 0;
+  height: 48px;
+  padding-right: 4px;
+  border: 1px solid #e4ded7;
+  border-radius: 999px;
+  background: #fff;
 }
 .acct-pw .acct-input {
   flex: 1;
   min-width: 0;
-}
-.acct-reveal {
-  color: #294b40;
-  font: inherit;
-  white-space: nowrap;
-  cursor: pointer;
+  height: 46px;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  outline: 0;
 }
 .acct-reveal:focus-visible {
   outline: 3px solid #24584e;
