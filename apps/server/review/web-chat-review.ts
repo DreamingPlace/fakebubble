@@ -204,7 +204,7 @@ export function characterLocalTime(at: number, timeZone: string) {
 }
 /**
  * The Los Angeles day (YYYY-MM-DD) on which an archived copy goes or an account was closed. The console gets the day, never the instant:
- * both lines come from one closing, 180 days apart, so two instants would join a 玩家编号 to its anonymous transcripts.
+ * both come from one closing, 180 days apart, so two instants would join a 玩家编号 to its anonymous transcripts.
  */
 export const reviewDay = (at: number) => localTime(at, 'America/Los_Angeles').date;
 

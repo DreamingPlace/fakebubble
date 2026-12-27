@@ -95,10 +95,7 @@ export function broadcastView(
       { id: 'later', label: '定时发送' },
     ] as const,
     'now',
-    () => {
-      paintTime();
-      refreshWhy();
-    },
+    () => paintTime(),
   );
   const day = dateField({ id: 'bc-day', label: '发送日期', losAngeles: true });
   const clock = h('input', {
@@ -144,6 +141,7 @@ export function broadcastView(
   const paintTime = () => {
     when.dataset.open = String(timeSeg.value === 'later');
     paint();
+    refreshWhy();
   };
   const reason = (): string => {
     if (!options) return '正在读取…';

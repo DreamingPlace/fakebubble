@@ -159,5 +159,13 @@ test('修改 fills in the Los Angeles time and the zone it was set in, so saving
     await f.send();
     assert.equal(f.updated[0]!.sendAt, at(iso));
     assert.match(f.asked[0]!, new RegExp(`2027-11-07 01:30 ${zone} 发出`));
+    // Giving an edit up takes its time, its choice and its sentence with it.
+    f.button('修改').click();
+    await flush();
+    f.typeTime('2027-03-14', '02:30');
+    assert.match(f.one('.bc-why').textContent, /不存在/);
+    f.button('放弃修改').click();
+    assert.deepEqual([f.one('#bc-day').value, f.one('#bc-time').value, f.pressed()], ['', '', []]);
+    assert.equal(f.one('.bc-why').textContent, '请先选择角色。');
   }
 });
