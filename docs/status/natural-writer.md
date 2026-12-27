@@ -7,7 +7,7 @@ their [own notes and pin](group-chat.md) are separate.
 
 | the natural draft reads | in place of | what differs |
 |---|---|---|
-| [`natural-writer.md`](../../prompts/v8/natural-writer.md) | `writer.md` | A simple line from the player gets one or two bubbles; three is not the default. A shared past that no record holds is not confirmed, however sure the player sounds (no 记得, no paying up on a bet, no apology, no telling how it went), and gets no invented detail, plain or inside 好像 / 印象里 / 似乎 / 记不太清, but a clean 不记得 / 没印象 / 你说说看, which may be playful. Chat is text and voice messages, never a live line: she does not say or imply a call or staying connected (别挂, 一直讲一秒都不要断, 开着麦). Asked seriously whether she is an AI, she says yes in her own words, with no sample sentence to copy. |
+| [`natural-writer.md`](../../prompts/v8/natural-writer.md) | `writer.md` | A simple line from the player gets one or two bubbles; three is not the default. After a three-bubble reply the next is one or two, unless the player asked for more. A shared past that no record holds is not confirmed, however sure the player sounds (no 记得, no paying up on a bet, no apology, no telling how it went), and gets no invented detail, plain or inside 好像 / 印象里 / 似乎 / 记不太清, but a clean 不记得 / 没印象 / 你说说看, which may be playful. Chat is text and voice messages, never a live line: she does not say or imply a call or staying connected (别挂, 一直讲一秒都不要断, 开着麦). Asked seriously whether she is an AI, she says yes in her own words, with no sample sentence to copy. |
 | [`natural-addendum-grok.md`](../../prompts/v8/natural-addendum-grok.md) | `writer-addendum-grok.md` | The line asking for something of her own in every reply is gone: she need not say what she is doing. No prop or action from her last two replies again. |
 | [`natural-addendum-gemini.md`](../../prompts/v8/natural-addendum-gemini.md) | `writer-addendum-gemini.md` | The nudge to talk about her own life and news is gone (it kept Gemini at three bubbles). Light wit; no interrogating absolutes (编的, 翻聊天记录给我看证据, 不可能, 别装, 必须). |
 | [`natural-examples-head.md`](../../prompts/v8/natural-examples-head.md) | `PROFILE_EXAMPLES_HEAD` | The picked examples lend rhythm and measure only; no sentence of theirs is said again, and no film or song title, object or plot beat is carried over. |
@@ -22,8 +22,8 @@ compares the two line by line.
 `naturalLayoutFingerprint()` in [`writer-v8.ts`](../../apps/server/generation/writer-v8.ts) now covers these words too (see
 [natural-guard.md](natural-guard.md) for where it is checked):
 
-- `WRITER_NATURAL_LAYOUT_SHA256`: `7b7d4d0395c0e1221741de9f76498617b591d4bd865dbc97481f4257c39aa8ba` →
-  `66c70cba40847475f2498eadecc5a4a3d36ae7ed95762069285c35c79727dc53`.
+- `WRITER_NATURAL_LAYOUT_SHA256`: `66c70cba40847475f2498eadecc5a4a3d36ae7ed95762069285c35c79727dc53` →
+  `0d04e6c00a74f93c1fb542e2a1fc350d06e69a0b3000426baca80c6bf651017f`.
 
 The [natural guard's pin](natural-guard.md) covers its own words. The v8 prompt, the profile, meme and group pins, and the prompt
 and protocol digests a request freezes, do not depend on either. A stored request is byte-for-byte what it was, so one frozen before a deploy is drafted with the words of the Worker that

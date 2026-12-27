@@ -3,7 +3,7 @@
 The pins are defined in [`writer-v8.ts`](../../apps/server/generation/writer-v8.ts). Each is the SHA-256 of the JSON-serialized
 fingerprint returned by its corresponding function.
 
-- `WRITER_NATURAL_GUARD_SHA256 = 611b577f0b5fb193161bfbd50ab991b11e5f03d6643f0deac4b5968f086cd32b`.
+- `WRITER_NATURAL_GUARD_SHA256 = 478cff210b5482bcce3a0f4ead636a24becf1115b40e9ad78dc70468a94e0acd`.
   `naturalGuardFingerprint()` covers the [lighter guard prompt](../../prompts/v8/natural-guard.md), the eleven allowed
   correction reasons, and the natural variant of the `submit_reply_check` tool definition. The tool in the fingerprint is
   built with relationship auditing and scene context enabled, and empty message and memory lists.
@@ -17,10 +17,12 @@ fingerprint returned by its corresponding function.
   group chat request gets these rules too: its [group note](../../prompts/group/group-guard.md) is added after this prompt.
   A line that says or implies a live call or staying connected (别挂, 一直讲一秒别断, 开着麦) is `fabricated_real_world` too,
   since chat is only text and voice messages; its replacement says what messages can do instead of cutting the line down.
+  `denied_ai` fires only when the draft denies or dodges a serious question about being an AI; an honest yes passes in any
+  wording.
   Punctuation alone, such as a trailing 。, is never `incoherent_reply` and never a reason to rewrite.
   The guard for a request without `naturalWriter` ([`guard.md`](../../prompts/v8/guard.md)) still asks for an unsure answer
   about an unrecorded past.
-- `WRITER_NATURAL_LAYOUT_SHA256 = 66c70cba40847475f2498eadecc5a4a3d36ae7ed95762069285c35c79727dc53`.
+- `WRITER_NATURAL_LAYOUT_SHA256 = 0d04e6c00a74f93c1fb542e2a1fc350d06e69a0b3000426baca80c6bf651017f`.
   `naturalLayoutFingerprint()` covers the layout identifier (`b1_4layer_v1`), the
   [draft layout note](../../prompts/v8/natural-layout.md), the [cast layout note](../../prompts/v8/natural-cast-layout.md), the
   natural draft's [own rules, addenda, examples head and quote authors](natural-writer.md), and the

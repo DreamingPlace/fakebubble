@@ -355,9 +355,9 @@ test('the two layout notes are their own pinned files, built into the natural mo
     castSelectFingerprint(),
   ]);
   assert.equal(naturalLayoutHash(), WRITER_NATURAL_LAYOUT_SHA256);
-  assert.equal(WRITER_NATURAL_LAYOUT_SHA256, '66c70cba40847475f2498eadecc5a4a3d36ae7ed95762069285c35c79727dc53');
+  assert.equal(WRITER_NATURAL_LAYOUT_SHA256, '0d04e6c00a74f93c1fb542e2a1fc350d06e69a0b3000426baca80c6bf651017f');
   assert.equal(naturalGuardHash(), WRITER_NATURAL_GUARD_SHA256);
-  assert.equal(WRITER_NATURAL_GUARD_SHA256, '611b577f0b5fb193161bfbd50ab991b11e5f03d6643f0deac4b5968f086cd32b');
+  assert.equal(WRITER_NATURAL_GUARD_SHA256, '478cff210b5482bcce3a0f4ead636a24becf1115b40e9ad78dc70468a94e0acd');
 });
 
 test('natural: still two messages; system is the site-wide rules then her own settings, in exactly this order', () => {
@@ -793,6 +793,16 @@ test('natural rules are writer.md with three lines changed and one added', () =>
   assert.ok(changed[1]!.includes('干脆地说不记得、没印象，或让对方说说看，可以俏皮'));
   assert.ok(!PROMPTS_NATURAL.naturalWriter.includes('像拿不准的人那样答'));
   assert.ok([...PROMPTS_NATURAL.naturalWriter].length < 4000);
+});
+
+test('natural rules: after a three-bubble reply the next is one or two, unless the player asked for more, for every provider', () => {
+  const cap = '你上一次回了三条，这次就只回一到两条，除非对方要你多说。';
+  const length = PROMPTS_NATURAL.naturalWriter.split('\n').find((line) => line.startsWith('- 短就是短'))!;
+  // it follows the reasons to say more, so it limits them too
+  assert.ok(length.endsWith(`才多说。${cap}每句只说一件事。`), length);
+  for (const provider of ['deepseek', 'gemini', 'xai', 'anthropic'] as const)
+    assert.equal(draft(natural(2), provider).system.split(cap).length, 2, provider);
+  assert.ok(!writerDraftMessages(seeded(2), 'gemini')[0]!.content.includes(cap));
 });
 
 test('natural rules: messages are never a live line, for every provider', () => {
