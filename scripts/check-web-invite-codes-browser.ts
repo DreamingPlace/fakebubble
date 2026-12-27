@@ -299,6 +299,7 @@ try {
 
   // ---- 兑换截止: the day typed in the form is the day in Los Angeles; the code can be redeemed to its last moment there ----
   await ownerPage.locator('#tiers-name').fill('夏季批次');
+  await ownerPage.locator('.tiers-kind').getByText('不限量').click(); // this site has no points, which 每天补充 needs
   await ownerPage.locator('#tiers-redeem-by').fill('2099-07-01');
   await ownerPage.locator('#tiers-create').click();
   await ownerPage.locator('tr.tiers-row', { hasText: '夏季批次' }).waitFor({ timeout: 15_000 });
