@@ -4,7 +4,7 @@ import { mkdirSync, renameSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { quietWait, watchRequests } from './console-quiet.ts';
-import { showSystemMetrics } from './console-system-mock-24b7g.ts';
+import { showSystemSections } from './console-system-mock-24b7g.ts';
 import { decodePng } from './png-pixels.ts';
 import { run24b6bChecks } from './console-24b6b-checks.ts';
 import { run24b6cChecks } from './console-24b6c-checks.ts';
@@ -103,7 +103,7 @@ try {
     await page.reload();
     await page.locator('.admin-content').first().waitFor({ timeout: 20_000 });
     await wait(1400);
-    if (route === 'system') await showSystemMetrics(page);
+    if (route === 'system') await showSystemSections(page);
   };
   const shot = async (name: string) => {
     if (!shots) return;

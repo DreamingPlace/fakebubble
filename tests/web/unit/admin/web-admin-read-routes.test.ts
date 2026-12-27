@@ -69,6 +69,7 @@ test('22b: 概览, 系统状态 and the reset preview are read-only; points/prev
     '/admin/overview/read',
     '/admin/system/status',
     '/admin/system/stage-latency',
+    '/admin/system/reply-ends',
     '/admin/points/reset-preview',
   ])
     assert.equal(isReadOnlyAdminPost(path), true, path);

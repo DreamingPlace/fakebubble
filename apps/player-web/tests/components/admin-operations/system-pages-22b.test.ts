@@ -16,6 +16,7 @@ import type {
   FailedRepliesView,
   PointsPreview,
   PointsResetResult,
+  SystemReplyEnds,
 } from '../../../../../packages/contracts/web-system.ts';
 import type { FakeElement } from '../fake-dom.ts';
 import { installFakeDom } from '../fake-dom.ts';
@@ -799,15 +800,13 @@ test('系统状态: the last 7 days of reply ends and the 失败回复诊断 sho
     groupPoints: 9 * n,
     privatePoints: 10 * n,
   });
-  const shown = status({
-    replyEnds: {
-      days: [{ day: '2026-10-22', failed: 12345, cancelled: 2, batchRefused: 1, breakerOpen: 0, alarmNoProgress: 3 }],
-      top: [{ kind: 'failed', code: 'QUEUE_LANE_BUSY', stage: 'queue', n: 7, avgRunMs: 0 }],
-      events: [{ kind: 'alarm_no_progress', code: 'retention', n: 3, maxMs: 600_000 }],
-      groups: { today: groupTurns(1), last24h: groupTurns(1000) },
-    },
-  });
-  const f = mountSystem(t, shown, {}, { failedReplies: async () => failed });
+  const ends: SystemReplyEnds = {
+    days: [{ day: '2026-10-22', failed: 12345, cancelled: 2, batchRefused: 1, breakerOpen: 0, alarmNoProgress: 3 }],
+    top: [{ kind: 'failed', code: 'QUEUE_LANE_BUSY', stage: 'queue', n: 7, avgRunMs: 0 }],
+    events: [{ kind: 'alarm_no_progress', code: 'retention', n: 3, maxMs: 600_000 }],
+    groups: { today: groupTurns(1), last24h: groupTurns(1000) },
+  };
+  const f = mountSystem(t, status(), {}, { replyEnds: async () => ends, failedReplies: async () => failed });
   await f.api.load();
   const text = f.node.textContent;
   for (const wanted of [
@@ -834,23 +833,29 @@ test('系统状态: the last 7 days of reply ends and the 失败回复诊断 sho
   );
 });
 
-/** An IntersectionObserver a test drives: `show(true)` is the observed section coming on screen. */
+/** An IntersectionObserver a test drives: `show(true)` is 技术指标 coming on screen, `show(true, host)` the section of that class. */
 function fakeObserver(t: test.TestContext) {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'IntersectionObserver');
-  let report: (entries: { isIntersecting: boolean }[]) => void = () => {};
+  type Report = (entries: { isIntersecting: boolean }[]) => void;
+  const observed: { target: FakeElement; report: Report }[] = [];
   class Observer {
-    constructor(callback: typeof report) {
-      report = callback;
+    report: Report;
+    constructor(callback: Report) {
+      this.report = callback;
     }
-    observe() {}
+    observe(target: FakeElement) {
+      observed.push({ target, report: this.report });
+    }
   }
   Object.defineProperty(globalThis, 'IntersectionObserver', { configurable: true, value: Observer });
   t.after(() => {
     if (original) Object.defineProperty(globalThis, 'IntersectionObserver', original);
     else Reflect.deleteProperty(globalThis, 'IntersectionObserver');
   });
-  return async (isIntersecting: boolean) => {
-    report([{ isIntersecting }]);
+  return async (isIntersecting: boolean, host = 'system-metrics') => {
+    const found = observed.filter(({ target }) => target.className.split(' ').includes(host));
+    assert.equal(found.length, 1, `one observer on .${host}`);
+    found[0]!.report([{ isIntersecting }]);
     await new Promise((resolve) => setImmediate(resolve));
   };
 }
@@ -924,4 +929,150 @@ test('系统状态 技术指标: a range asks for its own days without reloading
   assert.equal(f.loads(), loads, 'the status is not read again');
   await f.api.load();
   assert.deepEqual(asked, [14, 14, 31, 31]);
+});
+
+const noEnds: SystemReplyEnds = { days: [], top: [], events: [], groups: null };
+const noFailures: FailedRepliesView = { days: 30, truncated: false, rows: [], conversations: [] };
+
+test('系统状态 回复结束 and 失败回复诊断: each is asked for on its own when it comes on screen, and by a reload only while it stays there', async (t) => {
+  const show = fakeObserver(t);
+  const asked = { ends: 0, failed: 0, metrics: 0, unknown: 0 };
+  const f = mountSystem(
+    t,
+    status(),
+    {},
+    {
+      replyEnds: async () => {
+        asked.ends++;
+        return noEnds;
+      },
+      failedReplies: async () => {
+        asked.failed++;
+        return noFailures;
+      },
+      loadMetrics: async () => {
+        asked.metrics++;
+        return metricsDays;
+      },
+      unknownCalls: {
+        load: async () => {
+          asked.unknown++;
+          return { calls: [], other: { embed: 0 }, resolved: 0 };
+        },
+        resolve: async () => assert.fail(),
+      },
+    },
+  );
+  await f.api.load();
+  await f.api.load();
+  assert.deepEqual(
+    asked,
+    { ends: 0, failed: 0, metrics: 0, unknown: 2 },
+    'off screen: only 未确认的调用 comes with a reload',
+  );
+  for (const [host, title, name] of [
+    ['sys-reply-ends', '回复结束（最近 7 天）', 'ends'],
+    ['sys-failed-replies', '失败回复诊断', 'failed'],
+  ] as const) {
+    const section = () => f.node.querySelector(`.${host}`) as FakeElement;
+    assert.equal(section().querySelector('h3')!.textContent, title, 'the section is on the page by its heading');
+    assert.doesNotMatch(section().textContent, /没有记录|没有失败的回复/, 'and does not say there is no data');
+    const others = { ...asked };
+    await show(true, host);
+    assert.equal(asked[name], 1);
+    assert.match(section().textContent, /没有记录|没有失败的回复/);
+    assert.equal(section().querySelectorAll('h3').length, 1);
+    await f.api.load();
+    assert.equal(asked[name], 2, 'on screen: a reload asks again');
+    await show(false, host);
+    await show(true, host);
+    assert.equal(asked[name], 2, 'back between two reloads: the rows it has are enough');
+    await show(false, host);
+    await f.api.load();
+    assert.equal(asked[name], 2, 'off screen again: the reload leaves it out');
+    assert.deepEqual({ ...asked, unknown: 0 }, { ...others, [name]: 2, unknown: 0 }, 'no other section was asked for');
+  }
+});
+
+test('系统状态 回复结束: a failed read is tried again, a server without the record has no such section, and signing out empties it', async (t) => {
+  const show = fakeObserver(t);
+  const answers: (SystemReplyEnds | Error | null)[] = [new Error('offline'), noEnds, null, noEnds];
+  let asked = 0;
+  const f = mountSystem(
+    t,
+    status(),
+    {},
+    {
+      replyEnds: async () => {
+        const answer = answers[asked++]!;
+        if (answer instanceof Error) throw answer;
+        return answer;
+      },
+    },
+  );
+  const section = () => f.node.querySelector('.sys-reply-ends') as FakeElement | null;
+  await f.api.load();
+  await show(true, 'sys-reply-ends');
+  assert.equal(asked, 1);
+  assert.doesNotMatch(section()!.textContent, /没有记录/, 'a failed read shows no empty table');
+  await f.api.load();
+  assert.equal(asked, 2);
+  assert.match(section()!.textContent, /没有记录/);
+  await f.api.load();
+  assert.equal(asked, 3);
+  assert.equal(section(), null, 'no record is kept there: no section');
+  await show(false, 'sys-reply-ends');
+  await f.api.load();
+  assert.equal(section(), null, 'and a reload does not bring its heading back');
+  f.api.clear();
+  await f.api.load();
+  assert.equal(section()!.textContent, '回复结束（最近 7 天）', 'after signing in again: asked afresh, nothing kept');
+});
+
+test('系统状态: a reload ends only when a section already asked for on screen has its rows, so a link to a lower section lands there', async (t) => {
+  const show = fakeObserver(t);
+  let answerStatus = () => {};
+  let answerEnds = () => {};
+  const f = mountSystem(
+    t,
+    status(),
+    {},
+    {
+      load: () => new Promise((resolve) => (answerStatus = () => resolve(status()))),
+      replyEnds: () => new Promise((resolve) => (answerEnds = () => resolve(noEnds))),
+    },
+  );
+  let done = false;
+  const loading = f.api.load().then(() => (done = true));
+  await show(true, 'sys-reply-ends');
+  answerStatus();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(done, false, 'its answer is still on the way');
+  answerEnds();
+  await loading;
+  assert.match(f.node.querySelector('.sys-reply-ends')!.textContent, /没有记录/);
+});
+
+test('系统状态: the section a link revealed keeps its place while sections above it get their rows, until the administrator scrolls', async (t) => {
+  const show = fakeObserver(t);
+  const scrollY = Object.getOwnPropertyDescriptor(globalThis, 'scrollY');
+  const scrolledTo = (value: number) =>
+    Object.defineProperty(globalThis, 'scrollY', { configurable: true, value, writable: true });
+  t.after(() => {
+    if (scrollY) Object.defineProperty(globalThis, 'scrollY', scrollY);
+    else Reflect.deleteProperty(globalThis, 'scrollY');
+  });
+  const f = mountSystem(t, status(), {}, { replyEnds: async () => noEnds, failedReplies: async () => noFailures });
+  await f.api.load();
+  scrolledTo(700);
+  let landings = 0;
+  const cleanup = f.node.querySelector('[data-section="cleanup"]') as unknown as { scrollIntoView: () => void };
+  cleanup.scrollIntoView = () => landings++;
+  f.api.reveal('cleanup');
+  assert.equal(landings, 1);
+  await show(true, 'sys-failed-replies');
+  assert.equal(landings, 2, 'its rows arrived above the revealed section: brought back');
+  scrolledTo(300);
+  await show(true, 'sys-reply-ends');
+  assert.equal(landings, 2, 'the administrator scrolled: the page is left where they put it');
 });

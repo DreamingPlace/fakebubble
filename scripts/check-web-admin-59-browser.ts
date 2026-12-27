@@ -16,7 +16,7 @@ import { quietWait } from './console-quiet.ts';
  *     processed; the reason of a two-person note adopted as the pair's 关系注解 and seen in the cast view (story and reason independent).
  *  5  Offline characters: hidden by default on 角色工作台, 共创收件箱 and 关系与故事; shown with 「显示未上线」; their data round-trips.
  *  6  关系与故事: ONE 「版本」 control; no stacked bars above the content.
- *  7  系统状态: 技术指标 is asked for when it comes on screen, then with the 60 s reload only while it stays there.
+ *  7  系统状态: 回复结束, 失败回复诊断 and 技术指标 are each asked for when they come on screen, then with the 60 s reload only while they stay there.
  *
  * usage: node scripts/check-web-admin-59-browser.ts [screenshot-dir] [report-json]   (run `pnpm web:player:build` first)
  *        ONLY=scroll,versions limits the sections (how the "before" pictures were taken on main, where the rest does not exist).
@@ -706,53 +706,98 @@ try {
   }
 
   // ===================================================================================================================
-  // 7. 技术指标 IS READ ONLY WHILE IT IS ON SCREEN
+  // 7. 回复结束, 失败回复诊断 AND 技术指标 ARE READ ONLY WHILE THEY ARE ON SCREEN
   // ===================================================================================================================
   if (wanted('metrics')) {
-    await page.setViewportSize({ width: 1440, height: 640 });
-    const asked = { status: 0, metrics: 0 };
+    // Lower than the cards between two of these sections, so that only one of the three is on screen at a time.
+    await page.setViewportSize({ width: 1440, height: 160 });
+    const calls = {
+      status: 'status',
+      unknown: 'unknown-calls',
+      replyEnds: 'reply-ends',
+      failedReplies: 'failed-replies',
+      metrics: 'stage-latency',
+    } as const;
+    type Asked = Record<keyof typeof calls, number>;
+    const none: Asked = { status: 0, unknown: 0, replyEnds: 0, failedReplies: 0, metrics: 0 };
+    let asked = { ...none };
     const count = (request: any) => {
-      if (request.url().endsWith('/admin/system/status')) asked.status += 1;
-      if (request.url().endsWith('/admin/system/stage-latency')) asked.metrics += 1;
+      for (const [name, action] of Object.entries(calls))
+        if (request.url().endsWith(`/admin/system/${action}`)) asked[name as keyof Asked] += 1;
     };
     const take = async () => {
       await quietWait(page, 1500);
-      const taken = { ...asked };
-      asked.status = asked.metrics = 0;
+      const taken = asked;
+      asked = { ...none };
       return taken;
     };
-    const table = page.locator('.system-metrics .ops-grid');
-    const steps: Record<string, { status: number; metrics: number }> = {};
+    const tick = async () => {
+      await page.clock.fastForward(60_000);
+      return take();
+    };
+    // The reload itself: the page's own read and 未确认的调用, whatever is on screen.
+    const reload: Asked = { ...none, status: 1, unknown: 1 };
+    const sections = [
+      { name: 'replyEnds', title: '回复结束', host: '.sys-reply-ends', table: '.admin-table-region' },
+      { name: 'failedReplies', title: '失败回复诊断', host: '.sys-failed-replies', table: '.admin-table-region' },
+      { name: 'metrics', title: '技术指标', host: '.system-metrics', table: '.ops-grid' },
+    ] as const;
+    /** Scrolls until only the section's first 40 px are above the lower edge of the window, so no section below it is on screen. */
+    const enter = (host: string) =>
+      page.evaluate((selector: string) => {
+        const top = document.querySelector(selector)!.getBoundingClientRect().top;
+        window.scrollTo(0, window.scrollY + top - innerHeight + 40);
+      }, host);
+    const same = (steps: Record<string, Asked>, expected: Record<string, Asked>) =>
+      JSON.stringify(steps) === JSON.stringify(expected);
     await open('system');
     page.on('request', count);
     await page.reload();
     await page.locator('.system-metrics').waitFor({ state: 'attached', timeout: 20_000 });
-    steps.opened = await take();
-    check(!(await table.isVisible()), '技术指标: no table is shown before its rows are asked for');
-    await page.clock.fastForward(60_000);
-    steps.reloadOffScreen = await take();
-    await page.locator('.system-metrics').scrollIntoViewIfNeeded();
-    await table.waitFor({ timeout: 10_000 });
-    steps.scrolledTo = await take();
-    await page.clock.fastForward(60_000);
-    steps.reloadOnScreen = await take();
-    await scrollTo(0);
-    await page.locator('.system-metrics').scrollIntoViewIfNeeded();
-    steps.backBetweenReloads = await take();
-    await scrollTo(0);
-    await page.clock.fastForward(60_000);
-    steps.reloadAfterLeaving = await take();
+    const away = { opened: await take(), reloadOffScreen: await tick() };
+    check(
+      same(away, { opened: reload, reloadOffScreen: reload }),
+      `系统状态 with the three sections off screen: the calls were ${JSON.stringify(away)}`,
+    );
+    for (const { title, host, table } of sections)
+      check(
+        !(await page.locator(`${host} ${table}`).first().isVisible()),
+        `${title}: no table is shown before its rows are asked for`,
+      );
+    const read: Record<string, Record<string, Asked>> = { away };
+    for (const { name, title, host, table } of sections) {
+      const steps: Record<string, Asked> = {};
+      await enter(host);
+      const shown = await page
+        .locator(`${host} ${table}`)
+        .first()
+        .waitFor({ timeout: 10_000 })
+        .then(
+          () => true,
+          () => false,
+        );
+      check(shown, `${title}: its table is shown once it is on screen`);
+      steps.scrolledTo = await take();
+      await enter(host);
+      steps.reloadOnScreen = await tick();
+      await scrollTo(0);
+      await enter(host);
+      steps.backBetweenReloads = await take();
+      await scrollTo(0);
+      steps.reloadAfterLeaving = await tick();
+      read[name] = steps;
+      check(
+        same(steps, {
+          scrolledTo: { ...none, [name]: 1 },
+          reloadOnScreen: { ...reload, [name]: 1 },
+          backBetweenReloads: none,
+          reloadAfterLeaving: reload,
+        }),
+        `${title}: the calls were ${JSON.stringify(steps)}`,
+      );
+    }
     page.off('request', count);
-    report.metrics = steps;
-    const expected = {
-      opened: { status: 1, metrics: 0 },
-      reloadOffScreen: { status: 1, metrics: 0 },
-      scrolledTo: { status: 0, metrics: 1 },
-      reloadOnScreen: { status: 1, metrics: 1 },
-      backBetweenReloads: { status: 0, metrics: 0 },
-      reloadAfterLeaving: { status: 1, metrics: 0 },
-    };
-    check(JSON.stringify(steps) === JSON.stringify(expected), `技术指标: the calls were ${JSON.stringify(steps)}`);
+    report.metrics = read;
   }
 } catch (error) {
   failure = error;

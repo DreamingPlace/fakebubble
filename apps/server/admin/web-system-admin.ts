@@ -9,6 +9,7 @@ import {
   type FailedRepliesView,
   type SystemByok,
   type SystemIntegrity,
+  type SystemReplyEnds,
 } from '../../../packages/contracts/web-system.ts';
 import type {
   BudgetTopUpResult,
@@ -62,7 +63,7 @@ import {
   resetAll,
   selectPlayers,
 } from './web-points-admin.ts';
-import { readFailedReplies } from './web-failed-replies.ts';
+import { readFailedReplies, readReplyEndsWeek } from './web-failed-replies.ts';
 import { readOverview, readSystemStatus, type WebSystemSources } from './web-system-status.ts';
 import { parseGroupSettings, readGroupSettings, writeGroupSettings } from '../groups/web-group-settings.ts';
 import type { GroupSettings, GroupSettingsView } from '../../../packages/contracts/web-groups.ts';
@@ -265,6 +266,16 @@ export class WebSystemAdmin {
     this.actor(auth, 'system');
     exactly(input, []);
     return readUnknownCalls(this.store, this.clock.now());
+  }
+  /**
+   * 回复结束: the last 7 UTC days of how replies ended, with group chat today and in the last 24 hours; the owner or system.read. Its own
+   * call because it reads every hour of the week and every reply of the day, and 系统状态 reloads every minute. Read-only, counts only;
+   * null where the record is not installed.
+   */
+  replyEnds(auth: Auth, input: unknown): { replyEnds: SystemReplyEnds | null } {
+    this.actor(auth, 'system');
+    exactly(input, []);
+    return { replyEnds: readReplyEndsWeek(this.store, this.clock.now()) };
   }
   /**
    * 失败回复诊断: past failed replies explained from the rows already stored (read-only; the owner or system.read). Conversations
