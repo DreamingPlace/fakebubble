@@ -55,8 +55,8 @@ const WEBKIT: Record<string, 'all' | 'part' | 'opt-in'> = {
   'csp-watch-62': 'all',
   'part-41': 'part',
   'part-44': 'all',
-  'part-46': 'all',
   'part-65': 'opt-in',
+  'player-31b': 'part',
   'points-history': 'part',
   'share-45': 'part',
 };
@@ -98,6 +98,7 @@ const SERIAL_SECONDS: Record<string, number> = {
   browser: 80,
   'clip-takes-30': 72,
   'part-41': 70,
+  'player-31b': 70,
   'part-40': 62,
 };
 
