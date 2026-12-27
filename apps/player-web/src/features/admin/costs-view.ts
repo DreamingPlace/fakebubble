@@ -13,7 +13,7 @@ import {
   type StatsUserType,
 } from '../../../../../packages/contracts/web-stats.ts';
 import { h } from '../cocreation/h.ts';
-import { dollars, providerName } from './system-format.ts';
+import { bucketAt, dateTimeText, dollars, providerName, timeText } from './system-format.ts';
 import { dollarLabel } from './ui/chart-math.ts';
 import { exactCount, exactMoney, hoverValue } from './ui/hover-value.ts';
 import { openTable, type OpenColumn } from './ui/open-table.ts';
@@ -44,11 +44,16 @@ export const COST_RANGES: ReadonlyArray<{ id: CostRange; label: string }> = [
   ...STATS_RANGES.map((days) => ({ id: days, label: `${days}天` })),
 ];
 const isRecent = (range: CostRange): range is SpendRecentRange => typeof range === 'string';
-/** A bucket on the axis: 'HH:MM' for 5 minutes, 'HH:00' for an hour, 'MM-DD' for a day. */
-const bucketTick = (bucket: string) =>
-  bucket.length > 13 ? bucket.slice(11, 16) : bucket.length > 10 ? `${bucket.slice(11, 13)}:00` : bucket.slice(5);
-const bucketText = (bucket: string) =>
-  bucket.length > 13 ? bucket.replace('T', ' ') : bucket.length > 10 ? `${bucket.replace('T', ' ')}:00` : bucket;
+/** A bucket on the axis: 'HH:MM' for 5 minutes or an hour, 'MM-DD' for a UTC day. */
+const bucketTick = (bucket: string) => {
+  const at = bucketAt(bucket);
+  return at === null ? bucket.slice(5) : timeText(at);
+};
+/** A bucket in its hover: a day says it is a UTC day, an hour is in the console's zone. */
+const bucketText = (bucket: string) => {
+  const at = bucketAt(bucket);
+  return at === null ? `${bucket} UTC` : dateTimeText(at);
+};
 
 /** 消耗表 splits a day's spend by who the reply was for, or by text and voice. There is no 管理员: nothing links one to a player. */
 export type SpendSplit = 'user' | 'kind';
@@ -505,7 +510,7 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
           const total = visible.reduce((a, s) => a + (s.values[i] ?? 0), 0);
           const known = visible.some((s) => s.values[i] != null);
           return [
-            `${bucketText(built.buckets[i]!)} UTC${known ? ` · 合计 ${exactMoney(micros(total))}` : ''}${listDays.has(built.buckets[i]!) ? '（这天没有扣费记录，按列表价）' : ''}`,
+            `${bucketText(built.buckets[i]!)}${known ? ` · 合计 ${exactMoney(micros(total))}` : ''}${listDays.has(built.buckets[i]!) ? '（这天没有扣费记录，按列表价）' : ''}`,
             ...(known
               ? series.map(
                   (s) =>

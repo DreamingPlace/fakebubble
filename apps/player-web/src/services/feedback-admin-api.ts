@@ -17,7 +17,8 @@ export type FeedbackCounts = {
 };
 export type FeedbackItem = {
   itemId: number;
-  time: string;
+  /** When it was rated (or last changed), epoch milliseconds. */
+  at: number;
   characterId: string;
   label: string;
   target: 'voice' | 'content';
@@ -90,7 +91,7 @@ export class FeedbackAdminClient {
         if (o.target !== 'voice' && o.target !== 'content') throw invalid();
         return {
           itemId: count(o.itemId),
-          time: string(o.time),
+          at: count(o.at),
           characterId: string(o.characterId),
           label: string(o.label),
           target: o.target,

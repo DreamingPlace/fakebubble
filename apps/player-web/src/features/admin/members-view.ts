@@ -210,10 +210,10 @@ export function membersView(options: MembersViewOptions) {
       },
       {
         key: 'last',
-        label: '最近登录 UTC',
+        label: '最近登录',
         mono: true,
         width: 'minmax(0, 1.2fr)',
-        cell: (member) => (member.lastSignInAt ? dateTimeText(member.lastSignInAt).replace(' UTC', '') : '—'),
+        cell: (member) => (member.lastSignInAt ? dateTimeText(member.lastSignInAt) : '—'),
         tip: (member) => (member.lastSignInAt ? dateTimeText(member.lastSignInAt) : null),
       },
     ],

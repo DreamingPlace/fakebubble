@@ -142,6 +142,9 @@ test('24b-6 总览: one range in the title row drives the page; the metric and t
     'the hourly chart is asked for',
   );
   assert.equal(all(f.root, '.ovx-line .xy-hit').length, 24, 'one hover target per hour');
+  const hour = all(f.root, '.ovx-line .xy-hit')[9]!.getAttribute('aria-label')!;
+  assert.match(hour, /^01:00 · /, 'the hour 09:00 UTC reads as Los Angeles time');
+  assert.equal(all(f.root, '.ovx-line .xy-x-label')[0]!.textContent, '16:00', 'and so does the axis');
   const before = f.loads.length + f.charts.length;
   press(f.root, '图表类型', '柱状');
   press(f.root, '图表类型', '折线');

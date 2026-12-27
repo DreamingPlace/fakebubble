@@ -42,7 +42,6 @@ export const detailOf = (error: unknown): Record<string, unknown> =>
 export const count = (n: number) => n.toLocaleString('en-US');
 
 export const sourceLabel = (source: MemeSource) => MEME_SOURCE_LABELS[source];
-export const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 /** The categories an entry can be given: the five, and the one it has now when that is a drop reason (an edit may leave it). */
 export const categoryChoices = (current: string | null): string[] =>

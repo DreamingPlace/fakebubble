@@ -78,12 +78,12 @@ function mount(t: test.TestContext, rows: InviteBatchCode[], o: { copyFails?: bo
 }
 const tableRows = (f: ReturnType<typeof mount>) => f.node.querySelectorAll('.tiers-codes-table tbody tr');
 
-test('the detail columns are 序号, 邀请码, 状态, 兑换时间 (UTC), 玩家编号, 额度到期', async (t) => {
+test('the detail columns are 序号, 邀请码, 状态, 兑换时间, 玩家编号, 额度到期', async (t) => {
   const f = mount(t, [row({})]);
   await f.open();
   assert.deepEqual(
     f.node.querySelectorAll('.tiers-codes-table thead th').map((th) => th.textContent),
-    ['序号', '邀请码', '状态', '兑换时间 (UTC)', '玩家编号', '额度到期', '操作'],
+    ['序号', '邀请码', '状态', '兑换时间', '玩家编号', '额度到期', '操作'],
   );
 });
 
@@ -134,7 +134,7 @@ test('a code made before codes were kept reads 旧邀请码无法再次查看, w
   }
 });
 
-test('状态 reads 未使用 / 已兑换 / 已撤销 and the time columns are UTC', async (t) => {
+test('状态 reads 未使用 / 已兑换 / 已撤销 and the time columns are Los Angeles time', async (t) => {
   const f = mount(t, [
     row({ id: 'c1', serial: 1, state: 'unused' }),
     row({
@@ -153,9 +153,9 @@ test('状态 reads 未使用 / 已兑换 / 已撤销 and the time columns are UT
   const text = rows.map((r) => r.textContent);
   assert.match(text[0]!, /未使用/);
   assert.match(text[1]!, /已兑换/);
-  assert.match(text[1]!, /2026-10-02 08:05:09/);
+  assert.match(text[1]!, /2026-10-02 01:05:09/);
   assert.match(text[1]!, /K7M2P9QX/);
-  assert.match(text[1]!, /2026-11-01 08:05:09/);
+  assert.match(text[1]!, /2026-11-01 01:05:09/);
   assert.match(text[2]!, /已撤销/);
   assert.match(text[3]!, /已撤销/);
 });

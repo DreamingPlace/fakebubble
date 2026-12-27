@@ -17,6 +17,7 @@ import { segmented } from './ui/segmented.ts';
 import { statusBadge, type BadgeTone } from './ui/status-badge.ts';
 import { assignColours } from './ui/character-colour.ts';
 import { exactMoney } from './ui/hover-value.ts';
+import { dateTimeText } from './system-format.ts';
 import type { MakeExport } from './export/export-dialog.ts';
 
 type Voice = { kind: 'generated' | 'uploaded'; takeId: string | 'keep'; durationMs: number; text: string | null };
@@ -26,8 +27,8 @@ const STATE: Record<BroadcastRow['state'], { text: string; tone: BadgeTone }> = 
   sent: { text: '已发送', tone: 'ok' },
   cancelled: { text: '已取消', tone: 'neutral' },
 };
-/** "2026-11-20 10:00 UTC": the console shows every time in UTC. */
-export const utcTime = (at: number) => `${new Date(at).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+/** "2026-11-20 10:00 UTC": what the UTC send fields say, so the question before sending repeats the time as it was typed. */
+const utcTime = (at: number) => `${new Date(at).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 const seconds = (ms: number) => `${Math.max(1, Math.round(ms / 1000))}″`;
 
 /**
@@ -454,7 +455,7 @@ export function broadcastView(
     clock.value = iso.slice(11, 16);
     const cancel = h('button', { class: 'bc-link', text: '放弃修改', attrs: { type: 'button' } });
     cancel.addEventListener('click', () => reset());
-    editBar.replaceChildren(h('span', { text: `正在修改 ${utcTime(d.sendAt)} 的定时广播` }), cancel);
+    editBar.replaceChildren(h('span', { text: `正在修改 ${dateTimeText(d.sendAt)} 的定时广播` }), cancel);
     editBar.dataset.open = 'true';
     paintCharacters();
     paintBubbles();
@@ -498,7 +499,7 @@ export function broadcastView(
               const ok = await deps.confirm(
                 {
                   title: '取消广播',
-                  message: `取消 ${utcTime(r.sendAt)} 的定时广播？取消后不会发出。`,
+                  message: `取消 ${dateTimeText(r.sendAt)} 的定时广播？取消后不会发出。`,
                   confirmLabel: '取消广播',
                 },
                 confirmHost,
@@ -518,7 +519,7 @@ export function broadcastView(
         { class: 'bc-row', attrs: { role: 'row', 'data-state': r.state } },
         state,
         who,
-        h('span', { text: utcTime(r.sendAt) }),
+        h('span', { text: dateTimeText(r.sendAt) }),
         h('span', { class: 'bc-num', text: r.state === 'scheduled' ? '—' : exactCount(r.recipients) }),
         acts,
       );

@@ -143,10 +143,33 @@ try {
       systemMode = mode;
       await go('system');
       await measure(`system ${mode}`);
+      if (mode === 'cleanup') {
+        // the last cleanup was at 03:00 UTC on 11-19: the evening before in Los Angeles, with no zone beside it
+        const cleaned = page.locator('#admin-system dt:text-is("清理 · 上次成功") + dd');
+        const text = ((await cleaned.textContent()) ?? '').trim();
+        check(/2026-11-18 19:00$/.test(text), `${size}: 清理 · 上次成功 is not Los Angeles time (${text})`);
+      }
     }
     systemMode = 'real';
     // 兑换截止 and 设定生日: no native date input anywhere on the page that holds them.
     await go('invites');
+    // The zone is named once, in the header, in the page's top margin: above the title row, over nothing.
+    const zone = await page.evaluate(() => {
+      const label = document.querySelector<HTMLElement>('.admin-topbar .admin-zone')!;
+      const box = label.getBoundingClientRect();
+      const row = [...document.querySelectorAll<HTMLElement>('section[data-panel]:not([hidden]) .page-head > *')];
+      const tops = row.map((n) => n.getBoundingClientRect().top);
+      return {
+        text: label.checkVisibility() ? label.textContent : '',
+        named: (document.querySelector<HTMLElement>('.admin-shell')!.innerText.match(/洛杉矶/g) ?? []).length,
+        clear: box.width > 0 && box.top >= 0 && tops.every((top) => top >= box.bottom),
+        at: `${box.top}-${box.bottom}, title row ${tops.join('/')}, scrolled ${window.scrollY}`,
+      };
+    });
+    check(
+      zone.text === '时间：洛杉矶（PST）' && zone.named === 1 && zone.clear,
+      `${size}: the header does not name the zone once, clear of the title row (${JSON.stringify(zone)})`,
+    );
     const redeem = page.locator('#tiers-redeem-by');
     check(
       (await redeem.count()) === 1 && (await redeem.getAttribute('type')) === 'text',

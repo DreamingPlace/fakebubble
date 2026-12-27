@@ -40,7 +40,8 @@ export interface FeedbackFilters {
 }
 export interface FeedbackItem {
   itemId: number;
-  time: string;
+  /** When it was rated (or last changed), epoch milliseconds: the page and the export each write it in their own zone. */
+  at: number;
   characterId: string;
   /** The review page's label: "<character>-<code>". */
   label: string;
@@ -263,7 +264,7 @@ export class WebFeedbackAdmin {
           : null;
       return {
         itemId: row.id,
-        time: utc8Time(row.updated_at),
+        at: row.updated_at,
         characterId: row.character_id,
         label: reviewLabel(
           characterFacts(this.store, row.character_id),
@@ -379,7 +380,7 @@ export class WebFeedbackAdmin {
           '已听',
         ],
         rows: items.map((item) => [
-          item.time,
+          utc8Time(item.at),
           item.label,
           characterFacts(this.store, item.characterId).label,
           '踩',

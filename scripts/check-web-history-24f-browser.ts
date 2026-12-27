@@ -237,7 +237,7 @@ try {
   await rows(page).first().waitFor();
   assert.equal(await rows(page).count(), 4, 'every published version is listed');
   const text = async (row: number) => ((await rows(page).nth(row).innerText()) as string).replace(/\s+/g, ' ');
-  assert.match(await text(0), new RegExp(`v${LIVE} 当前 2026-10-24 09:30 UTC 主管理员 仅改主色 只改了主色`));
+  assert.match(await text(0), new RegExp(`v${LIVE} 当前 2026-10-24 02:30 主管理员 仅改主色 只改了主色`));
   assert.match(await text(1), new RegExp(`v${SEED + 2} .* 主管理员 发布 改动：身份与展示、欢迎词、人设`));
   assert.match(await text(2), new RegExp(`v${SEED + 1} .* 主管理员 发布 改动：欢迎词、人设 .*不可恢复`));
   assert.match(await text(3), new RegExp(`v${SEED} .* 系统导入 发布 初始版本`));

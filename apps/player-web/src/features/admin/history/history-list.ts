@@ -18,7 +18,7 @@ export type HistoryEntry = {
   mark?: { initial: string; colour: string | null; label: string };
   version: number;
   live: boolean;
-  /** Already formatted (UTC), or the words for "no record". */
+  /** Already formatted, or the words for "no record". */
   when: string;
   /** 主管理员 / 管理员 / 系统导入, when the source knows who published it. */
   by: string | null;

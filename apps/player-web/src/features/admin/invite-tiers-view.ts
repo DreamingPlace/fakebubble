@@ -10,6 +10,7 @@ import { markDirty } from './ui/unsaved.ts';
 import { statusBadge } from './ui/status-badge.ts';
 import type { MakeExport } from './export/export-dialog.ts';
 import { INVITE_SHEETS } from './export/export-sheets.ts';
+import { dateText, dateTimeSecondsText, dateTimeText } from './system-format.ts';
 
 /** Limits the server enforces (BATCH_LIMITS in invites/web-invite-tiers.ts); the form only mirrors them. */
 export const TIER_FORM = Object.freeze({
@@ -20,15 +21,6 @@ export const TIER_FORM = Object.freeze({
   defaultAmount: 50,
   defaultCap: 1000,
 });
-
-const two = (n: number) => String(n).padStart(2, '0');
-/** UTC calendar date, 'YYYY-MM-DD' - the same day for every administrator. */
-export const utcDay = (at: number) => new Date(at).toISOString().slice(0, 10);
-/** UTC date and time, 'YYYY-MM-DD HH:MM:SS' - the same text the exported table carries. */
-export const utcDateTime = (at: number) => {
-  const d = new Date(at);
-  return `${utcDay(at)} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}`;
-};
 
 export const tierText = (batch: Pick<InviteBatch, 'tier' | 'dailyAmount' | 'cap'>) =>
   batch.tier === 'unlimited'
@@ -214,7 +206,7 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
       h(
         'tr',
         {},
-        ...['', '批次', '类型', '创建 UTC', '邀请码', '兑换', '撤销', '持有中'].map((label, i) =>
+        ...['', '批次', '类型', '创建', '邀请码', '兑换', '撤销', '持有中'].map((label, i) =>
           h('th', { text: label, attrs: { scope: 'col' }, class: i >= 4 && i !== 5 ? 'is-end' : '' }),
         ),
       ),
@@ -342,7 +334,7 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
               batch.id === freshId ? h('span', { class: 'tiers-new-badge', text: '刚生成' }) : null,
             ),
             cell('类型', tierText(batch), batch.durationDays ? ` · ${batch.durationDays} 天` : ''),
-            cell('创建 UTC', utcDay(batch.createdAt)),
+            cell('创建', dateText(batch.createdAt)),
             cell('邀请码', exactCount(batch.codes)),
             cell('兑换', redeemed),
             cell('撤销', exactCount(batch.revoked)),
@@ -582,7 +574,7 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
             h(
               'tr',
               {},
-              ...['序号', '邀请码', '状态', '兑换时间 (UTC)', '玩家编号', '额度到期', '操作'].map((label) =>
+              ...['序号', '邀请码', '状态', '兑换时间', '玩家编号', '额度到期', '操作'].map((label) =>
                 h('th', { text: label, attrs: { scope: 'col' } }),
               ),
             ),
@@ -608,12 +600,12 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
                   ),
                 ),
                 cell(
-                  '兑换 UTC',
+                  '兑换时间',
                   code.redeemedAt === null
                     ? '—'
                     : hoverValue(
-                        h('span', { text: utcDateTime(code.redeemedAt).slice(0, 16) }),
-                        `${utcDateTime(code.redeemedAt)} UTC`,
+                        h('span', { text: dateTimeText(code.redeemedAt) }),
+                        dateTimeSecondsText(code.redeemedAt),
                       ),
                 ),
                 cell('玩家', code.playerNumber ?? (code.redeemedAt === null ? '—' : '旧邀请')),
@@ -624,8 +616,8 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
                       ? '—'
                       : '长期'
                     : hoverValue(
-                        h('span', { text: utcDateTime(code.expiresAt).slice(0, 16) }),
-                        `${utcDateTime(code.expiresAt)} UTC`,
+                        h('span', { text: dateTimeText(code.expiresAt) }),
+                        dateTimeSecondsText(code.expiresAt),
                       ),
                 ),
                 cell(

@@ -10,7 +10,7 @@ import {
   type StatsRange,
 } from '../../../../../packages/contracts/web-stats.ts';
 import { h } from '../cocreation/h.ts';
-import { dollars } from './system-format.ts';
+import { bucketAt, dollars, timeText } from './system-format.ts';
 import { rmb } from './costs-view.ts';
 import { countLabel } from './ui/chart-math.ts';
 import { exactCount, exactMoney, hoverValue, partsText } from './ui/hover-value.ts';
@@ -62,18 +62,13 @@ const KINDS: ReadonlyArray<{ id: Kind; label: string }> = [
   { id: 'bar', label: '柱状' },
 ];
 
-/**
- * The label of a bucket: 'HH:MM' for 5 minutes ('YYYY-MM-DDTHH:MM'), 'HH:00' for an hour ('YYYY-MM-DDTHH'), 'MM-DD' for a day on
- * the axis, the whole date in tables.
- */
-const bucketLabel = (bucket: string, short: boolean) =>
-  bucket.length > 13
-    ? bucket.slice(11, 16)
-    : bucket.length > 10
-      ? `${bucket.slice(11, 13)}:00`
-      : short
-        ? bucket.slice(5)
-        : bucket;
+/** The label of a bucket: 'HH:MM' for 5 minutes or an hour, 'MM-DD' for a UTC day on the axis, the whole date in tables. */
+const bucketLabel = (bucket: string, short: boolean) => {
+  const at = bucketAt(bucket);
+  return at === null ? (short ? bucket.slice(5) : bucket) : timeText(at);
+};
+/** The first line of a bucket's hover: a day says it is a UTC day, an hour is in the console's zone. */
+const bucketTip = (bucket: string) => `${bucketLabel(bucket, false)}${bucketAt(bucket) === null ? ' UTC' : ''}`;
 
 const sum = (values: readonly (number | null)[]) => values.reduce<number>((a, b) => a + (b ?? 0), 0);
 /** The last value that is known (the newest bucket the counters were running for). */
@@ -834,7 +829,7 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
         valueLabel: countLabel,
         ariaLabel: `${METRICS.find((m) => m.id === metric)!.label}${heading}${kind === 'bar' ? '柱状' : '折线'}`,
         tipLines: (i) => [
-          `${bucketLabel(data.buckets[i]!, false)} UTC`,
+          bucketTip(data.buckets[i]!),
           ...list.map((s) => `${s.name} ${s.values[i] == null ? '—' : exactCount(s.values[i]!)} ${unit}`),
           `合计 ${data.total[i] == null ? '—' : exactCount(data.total[i]!)} ${unit}${metric === 'chat' ? '（同一玩家只算一次）' : ''}`,
         ],
@@ -907,7 +902,7 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
         valueLabel: countLabel,
         ariaLabel: `${METRICS.find((m) => m.id === metric)!.label}${kind === 'bar' ? '柱状' : '折线'}`,
         tipLines: (i) => [
-          `${bucketLabel(data.buckets[i]!, false)} UTC`,
+          bucketTip(data.buckets[i]!),
           ...list.map((s) => `${s.name} ${s.values[i] == null ? '—' : exactCount(s.values[i]!)} ${unit}`),
           ...(failed && failed[i] != null
             ? [`失败 ${exactCount(failed[i]!)} ${unit} · 失败率 ${rateOf(data.a[i] ?? 0, failed[i]!)}`]
