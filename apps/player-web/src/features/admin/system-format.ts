@@ -46,8 +46,40 @@ export const timeText = (at: number) => {
 export const dateTimeText = (at: number | null) => (at === null ? '—' : `${dateText(at)} ${timeText(at)}`);
 /** YYYY-MM-DD HH:mm:ss */
 export const dateTimeSecondsText = (at: number) => `${dateTimeText(at)}:${parts(at).second}`;
-/** The header's one line, with the abbreviation that applies at `now`: PST in winter, PDT in summer. */
-export const zoneText = (now: number) => `时间：洛杉矶（${parts(now).timeZoneName}）`;
+export type LosAngelesZone = 'PDT' | 'PST';
+/** The abbreviation that applies at `at`: PST in winter, PDT in summer. */
+export const zoneName = (at: number) => parts(at).timeZoneName as LosAngelesZone;
+/** YYYY-MM-DD HH:mm PST: for a time that may lie in the other half of the year, or in the hour that repeats. */
+export const dateTimeZoneText = (at: number) => `${dateTimeText(at)} ${zoneName(at)}`;
+/** The header's one line, with the abbreviation that applies at `now`. */
+export const zoneText = (now: number) => `时间：洛杉矶（${zoneName(now)}）`;
+
+const DAY_MS = 86_400_000;
+/** How far the Los Angeles clock is ahead of UTC at `at` (negative). */
+const offsetAt = (at: number) => Date.parse(`${dateTimeSecondsText(at).replace(' ', 'T')}Z`) - at;
+/**
+ * The instants a time typed in Los Angeles means: one on an ordinary day, none in the hour the clocks skip in spring, two (the PDT one
+ * first) in the hour that repeats in autumn. The offsets a day before and a day after differ only around such a change.
+ */
+const instantsOf = (day: string, time: string) => {
+  const wall = Date.parse(`${day}T${time}:00Z`);
+  const found = [wall - DAY_MS, wall + DAY_MS].map((at) => wall - offsetAt(at));
+  return [...new Set(found)].filter((at) => dateTimeText(at) === `${day} ${time}`);
+};
+export type TypedTime = { at: number } | { problem: string; repeated: boolean };
+/**
+ * A typed Los Angeles time (a real YYYY-MM-DD and HH:mm) as the instant to send. A time the clocks skip is refused; one that occurs
+ * twice needs `meant`, the zone the person chose. Never guessed: both come back as the sentence to show.
+ */
+export function typedTime(day: string, time: string, meant: LosAngelesZone | null = null): TypedTime {
+  const found = instantsOf(day, time);
+  if (found.length === 0)
+    return { problem: `${day} ${time} 不存在：这天开始夏令时，02:00 直接跳到 03:00。请换一个时间。`, repeated: false };
+  const at = found.length === 1 ? found[0] : found.find((one) => zoneName(one) === meant);
+  return at === undefined
+    ? { problem: `${day} ${time} 会出现两次：这天结束夏令时。请选 PDT（第一次）还是 PST（第二次）。`, repeated: true }
+    : { at };
+}
 /**
  * The instant a chart bucket starts, for the buckets that are a time: 'YYYY-MM-DDTHH' (an hour) and 'YYYY-MM-DDTHH:MM' (5 minutes), both
  * written in UTC by the server. null for a day ('YYYY-MM-DD'): a day is counted in UTC and stays that UTC date.

@@ -17,7 +17,15 @@ import { segmented } from './ui/segmented.ts';
 import { statusBadge, type BadgeTone } from './ui/status-badge.ts';
 import { assignColours } from './ui/character-colour.ts';
 import { exactMoney } from './ui/hover-value.ts';
-import { dateTimeText } from './system-format.ts';
+import {
+  dateText,
+  dateTimeText,
+  dateTimeZoneText,
+  timeText,
+  typedTime,
+  zoneName,
+  type LosAngelesZone,
+} from './system-format.ts';
 import type { MakeExport } from './export/export-dialog.ts';
 
 type Voice = { kind: 'generated' | 'uploaded'; takeId: string | 'keep'; durationMs: number; text: string | null };
@@ -27,12 +35,10 @@ const STATE: Record<BroadcastRow['state'], { text: string; tone: BadgeTone }> = 
   sent: { text: '已发送', tone: 'ok' },
   cancelled: { text: '已取消', tone: 'neutral' },
 };
-/** "2026-11-20 10:00 UTC": what the UTC send fields say, so the question before sending repeats the time as it was typed. */
-const utcTime = (at: number) => `${new Date(at).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 const seconds = (ms: number) => `${Math.max(1, Math.round(ms / 1000))}″`;
 
 /**
- * 运营 → 广播. A character sends a text (1–3 bubbles) and, if wanted, a voice to every registered player: now or at a time (UTC).
+ * 运营 → 广播. A character sends a text (1–3 bubbles) and, if wanted, a voice to every registered player: now or at a time (Los Angeles).
  * Voice per character is generated in that character's own voice (the cost is confirmed on the button, a take is listened to
  * before sending) or uploaded as a WAV. The one irreversible step, 发送, asks in place and says what it will do; everything else
  * explains itself on hover. A scheduled broadcast can be edited or cancelled until it starts; the list shows counts, never players.
@@ -89,9 +95,12 @@ export function broadcastView(
       { id: 'later', label: '定时发送' },
     ] as const,
     'now',
-    () => paintTime(),
+    () => {
+      paintTime();
+      refreshWhy();
+    },
   );
-  const day = dateField({ id: 'bc-day', label: '发送日期', utc: true });
+  const day = dateField({ id: 'bc-day', label: '发送日期', losAngeles: true });
   const clock = h('input', {
     class: 'bc-clock',
     attrs: {
@@ -99,17 +108,25 @@ export function broadcastView(
       maxlength: '5',
       placeholder: 'HH:MM',
       autocomplete: 'off',
-      'aria-label': '发送时刻（UTC）',
+      'aria-label': '发送时刻',
       'data-w': 'xs',
     },
   });
-  const when = h(
-    'span',
-    { class: 'bc-when', attrs: { 'data-open': 'false' } },
-    day.root,
-    clock,
-    h('span', { class: 'admin-date-utc', text: 'UTC' }),
+  // Shown only for a time in the hour that repeats when summer time ends. Neither is pressed until the person says which one is meant.
+  const which = segmented<LosAngelesZone | ''>(
+    '是哪一次',
+    [
+      { id: 'PDT', label: 'PDT（第一次）' },
+      { id: 'PST', label: 'PST（第二次）' },
+    ],
+    '',
+    () => {
+      paint();
+      refreshWhy();
+    },
   );
+  const twice = h('span', { class: 'bc-twice', attrs: { 'data-open': 'false' } }, which.root);
+  const when = h('span', { class: 'bc-when', attrs: { 'data-open': 'false' } }, day.root, clock, twice);
   const joined = () => bubbles.map((b) => b.trim()).filter(Boolean);
   const validText = () => {
     const parts = joined();
@@ -117,12 +134,12 @@ export function broadcastView(
     const max = options?.limits ?? { bubbleCharacters: 60, totalCharacters: 150 };
     return parts.length >= 1 && parts.every((b) => length(b) <= max.bubbleCharacters) && total <= max.totalCharacters;
   };
-  const sendAt = (): number | null | 'bad' => {
-    if (timeSeg.value === 'now') return null;
+  /** When to send: null is now. A time that is missing, does not exist or is not yet told apart is a sentence. */
+  const sendAt = (meant = which.value): { at: number | null } | { problem: string; repeated: boolean } => {
+    if (timeSeg.value === 'now') return { at: null };
     const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(clock.value.trim());
-    if (!day.value || !m) return 'bad';
-    const at = Date.parse(`${day.value}T${m[1]!.padStart(2, '0')}:${m[2]}:00Z`);
-    return Number.isFinite(at) ? at : 'bad';
+    if (!day.value || !m) return { problem: '请填写发送日期和 HH:MM。', repeated: false };
+    return typedTime(day.value, `${m[1]!.padStart(2, '0')}:${m[2]}`, meant || null);
   };
   const paintTime = () => {
     when.dataset.open = String(timeSeg.value === 'later');
@@ -133,8 +150,9 @@ export function broadcastView(
     if (selected.size === 0) return '请先选择角色。';
     if (!validText())
       return `文字需要 1–${options.limits.bubbles} 条，每条最多 ${options.limits.bubbleCharacters} 字，合计最多 ${options.limits.totalCharacters} 字。`;
-    const at = sendAt();
-    if (at === 'bad') return '请填写发送日期和 HH:MM。';
+    const time = sendAt();
+    if ('problem' in time) return time.problem;
+    const { at } = time;
     if (at !== null && at < now() + 60_000) return '定时需要在一分钟之后。';
     if (options.recipients === 0 && at === null) return '现在还没有注册玩家。';
     return '';
@@ -145,6 +163,8 @@ export function broadcastView(
     counter.dataset.over = String(!!options && total > options.limits.totalCharacters);
     addBubble.hidden = bubbles.length >= (options?.limits.bubbles ?? 3);
     send.textContent = editing ? '保存修改' : timeSeg.value === 'now' ? '发送' : '定时发送';
+    const unasked = sendAt('');
+    twice.dataset.open = String('problem' in unasked && unasked.repeated);
     const why = reason();
     send.disabled = why !== '';
     send.dataset.locked = String(why !== '');
@@ -377,19 +397,18 @@ export function broadcastView(
   }
 
   // ---- send / edit ---------------------------------------------------------------------------------------------------------
-  const draft = (): BroadcastDraft => {
+  const draft = (at: number | null): BroadcastDraft => {
     const ids = options!.characters.map((c) => c.characterId).filter((id) => selected.has(id));
     const map: BroadcastVoices = {};
     for (const id of ids) {
       const v = voices.get(id);
       map[id] = v ? (v.takeId === 'keep' ? 'keep' : v.takeId) : null;
     }
-    const at = sendAt();
     return {
       bubbles: joined(),
       characterIds: ids,
       voices: map,
-      sendAt: at === 'bad' ? null : at,
+      sendAt: at,
       acknowledge: { characters: ids.length, recipients: options!.recipients },
     };
   };
@@ -404,24 +423,25 @@ export function broadcastView(
     editBar.replaceChildren();
     clock.value = '';
     day.value = '';
+    which.set('');
     timeSeg.set('now');
     paintCharacters();
     paintBubbles();
     paintTime();
   };
   const submit = async () => {
-    const why = reason();
-    if (why || !options) return;
-    const d = draft();
+    const time = sendAt();
+    if (reason() || !options || 'problem' in time) return;
+    const d = draft(time.at);
     const later = d.sendAt !== null;
     const target = options.recipients;
     const ok = await deps.confirm(
       {
         title: '确认发送广播',
         message: editing
-          ? `保存对这条定时广播的修改：${d.characterIds.length} 个角色，${utcTime(d.sendAt ?? now())} 发出。`
+          ? `保存对这条定时广播的修改：${d.characterIds.length} 个角色，${dateTimeZoneText(d.sendAt ?? now())} 发出。`
           : later
-            ? `将在 ${utcTime(d.sendAt!)} 由 ${d.characterIds.length} 个角色，向当时的注册玩家各发送一条消息（现在是 ${exactCount(target)} 位）。开始发送前可以修改或取消。`
+            ? `将在 ${dateTimeZoneText(d.sendAt!)} 由 ${d.characterIds.length} 个角色，向当时的注册玩家各发送一条消息（现在是 ${exactCount(target)} 位）。开始发送前可以修改或取消。`
             : `将由 ${d.characterIds.length} 个角色，向 ${exactCount(target)} 位注册玩家各发送一条消息，玩家的聊天里会出现这是角色自己说的话。发出后不能撤回。`,
         confirmLabel: editing ? '保存修改' : later ? '确认定时' : `确认发送给 ${exactCount(target)} 位`,
       },
@@ -450,9 +470,9 @@ export function broadcastView(
       voices.set(c, { kind: v.kind, takeId: 'keep', durationMs: v.durationMs, text: null });
     editing = { id: d.id, revision: d.revision };
     timeSeg.set('later');
-    const iso = new Date(d.sendAt).toISOString();
-    day.value = iso.slice(0, 10);
-    clock.value = iso.slice(11, 16);
+    day.value = dateText(d.sendAt);
+    clock.value = timeText(d.sendAt);
+    which.set(zoneName(d.sendAt));
     const cancel = h('button', { class: 'bc-link', text: '放弃修改', attrs: { type: 'button' } });
     cancel.addEventListener('click', () => reset());
     editBar.replaceChildren(h('span', { text: `正在修改 ${dateTimeText(d.sendAt)} 的定时广播` }), cancel);
@@ -589,7 +609,7 @@ export function broadcastView(
         h('div', { class: 'bc-bubblefoot' }, addBubble, counter),
       ),
       voiceField,
-      label('时间', '时间按 UTC 显示。定时至少在一分钟之后。', h('div', { class: 'bc-time' }, timeSeg.root, when)),
+      label('时间', '按洛杉矶时间填写。定时至少在一分钟之后。', h('div', { class: 'bc-time' }, timeSeg.root, when)),
       problem,
       sendBar,
       confirmHost,
@@ -602,6 +622,8 @@ export function broadcastView(
   const refreshWhy = () => {
     why.textContent = reason();
   };
+  // Another time is another question: the answer to the last one never carries over.
+  for (const node of [clock, day.input]) node.addEventListener('input', () => which.set(''));
   for (const node of [clock, day.input, bubbleBox, characterBox]) {
     node.addEventListener('input', () => {
       paint();

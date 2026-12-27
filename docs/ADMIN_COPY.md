@@ -42,15 +42,19 @@ yet (see the top of `docs/ADMIN_LAYOUT.md`).
      zone: `dateText`, `timeText`, `dateTimeText` and `dateTimeSecondsText` in `features/admin/system-format.ts`. The hours of the 总览 and
      消耗表 charts are times too.
    - **What is counted per UTC day keeps the label UTC** (budgets, costs, 今天（UTC）, 本月) and is not recomputed into Los Angeles days.
-   - **对话回看 is unchanged.** Its lines and 开始 / 最近 times are in the character's own zone (`characterLocalTime` in
-     `apps/server/review/web-chat-review.ts`), as is the simulated time of 预演; its 消失 and 关闭日期 dates are UTC dates.
-   - **The fields that set a time are still UTC and say so** (广播's send time, 兑换截止), and so does the question before a scheduled
-     broadcast, which repeats what was typed.
-   - **The kept-edits line** (`restoreBar` in `ui/edit-keeper.ts`) is still in the browser's own zone, without naming it.
+   - **对话回看** has both kinds. Its lines and 开始 / 最近 times are in the character's own zone (`characterLocalTime` in
+     `apps/server/review/web-chat-review.ts`), as is the simulated time of 预演. Its 消失 date and 关闭日期 are Los Angeles dates and,
+     beside those, say so: （洛杉矶时间）. The server sends these two as days (`reviewDay`), never as instants: the instants would join a
+     玩家编号 to its anonymous transcripts.
+   - **A time is typed in Los Angeles time too** (广播's send time, 兑换截止: to the end of that day) and sent as a UTC instant, through
+     `typedTime` in `system-format.ts`. A time the clocks skip in spring is refused: 「2027-03-14 02:30 不存在：这天开始夏令时，02:00 直接跳到
+     03:00。请换一个时间。」 One that occurs twice in autumn is never guessed: 「2027-11-07 01:30 会出现两次：这天结束夏令时。请选 PDT（第一次）还是
+     PST（第二次）。」, with the two choices beside the field. The question before a scheduled broadcast repeats the time with its zone
+     (`2026-12-28 09:05 PST`), as the day may lie in the other half of the year.
    - **Exported times** are mostly UTC+8 today, named in the column heading (`utc8Time` in `apps/server/export/web-export-conversations.ts`);
      结束时间 in `web-export-calls.ts` is UTC. The export dialog's dates are UTC+8.
-   - **Target (PRs 1.3 and 5.3):** the fields that set a time, the exported times and the export date ranges are America/Los_Angeles too;
-     an exported time has the offset written, e.g. `2026-12-24 21:30 -08:00` (`-07:00` in summer time).
+   - **Target (PR 5.3):** the exported times and the export date ranges are America/Los_Angeles too; an exported time has the offset
+     written, e.g. `2026-12-24 21:30 -08:00` (`-07:00` in summer time).
 
 ## The words
 | One thing | Use | Not |
@@ -109,7 +113,7 @@ yet (see the top of `docs/ADMIN_LAYOUT.md`).
 | voice | 生成 (the cost is on the button, a second click pays) · 上传 WAV · 试听 · 清除 |
 | the one irreversible step | 发送 asks in place: 「将由 N 个角色，向 M 位注册玩家各发送一条消息 … 发出后不能撤回。」 Everything else explains itself on hover only. |
 
-The send time is set in UTC (「UTC」 beside the date and the HH:MM field); the list shows Los Angeles time (rule 7). A scheduled broadcast can be 修改 or 取消 until it starts.
+The send time is typed, asked back and listed in Los Angeles time (rule 7). A scheduled broadcast can be 修改 or 取消 until it starts.
 With a voice the player gets one voice bubble (its words behind 转文字); without, one text bubble per line.
 
 ## Part 44
@@ -177,7 +181,7 @@ Player pages: one line on the terms page (the license notice and its link); noth
 | Where | Words |
 |---|---|
 | the connection line (floats over the page, top right) | **保存没完成，修改都还在，验证或重新登录后会自动再存一次** (a save was interrupted) · 连接中断，修改都还在，验证或重新登录后会自动继续 (a read was) · button **验证 / 重新登录** (opens the console in a popup; the page stays where it is) · Part 60: a page whose load timed out or lost the connection is named: **「共创收件箱」没能加载：连接超时或中断，修改都还在** (the page's name only, never an id) with the button **重试** · a first sign-in request that timed out: 连接超时，请再试一次。 |
-| a kept buffer, at the top of its editor | 这个浏览器里留着 MM-DD HH:MM 没保存的修改（N 处）· **恢复未保存的修改** · 放弃这些修改 |
+| a kept buffer, at the top of its editor | 这个浏览器里留着 YYYY-MM-DD HH:mm 没保存的修改（N 处）· **恢复未保存的修改** · 放弃这些修改 |
 | 共创收件箱, a card in 新 that is partly handled | chip **已处理 x/n** (n = its answers, plus the players' reason of a two-person note) |
 | 共创收件箱, one answer | 复制 · 采纳 · **不采纳** · **标为已处理** · after: 已采用 / 不采纳 / 已复制 / 已处理 + 撤销标记 |
 | 共创收件箱, the whole card | **整条标为已处理** (was 标为已处理): it moves to 已处理 at once, whatever its count. 已处理 is sorted by when it was processed, newest first. |

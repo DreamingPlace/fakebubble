@@ -174,8 +174,15 @@
 .account-admin-page.admin-shell .bc-when[data-open="true"] {
   display: inline-flex;
 }
+.account-admin-page.admin-shell .bc-twice {
+  display: none;
+}
+.account-admin-page.admin-shell .bc-twice[data-open="true"] {
+  display: inline-flex;
+  animation: bc-in calc(240ms * var(--ad-motion)) var(--ad-ease, ease) both;
+}
 .account-admin-page.admin-shell .bc-clock {
-  width: 7ch;
+  width: var(--ad-w-xs);
   padding: 6px 8px;
   border: 1px solid var(--ad-border);
   border-radius: var(--ad-radius);

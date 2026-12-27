@@ -22,6 +22,7 @@ import type {
   StatsCounts,
   StatsRange,
 } from '../../../../../packages/contracts/web-stats.ts';
+import { dateTimeSecondsText } from '../../../src/features/admin/system-format.ts';
 import { flush, installFakeDom, type FakeElement } from '../fake-dom.ts';
 
 // plain Chinese, one date field, readable prices, and the one split of 总览.
@@ -36,11 +37,13 @@ test('24b-7d parseDate accepts exactly a real YYYY-MM-DD, nothing else', () => {
   for (const bad of ['2026-02-30', '2026-13-01', '26-01-01', '2026/01/01', '', '2026-1-1', 'abcd-ef-gh'])
     assert.deepEqual(parseDate(bad), { ok: false }, bad);
 });
-test('24b-7d dayFromToday and monthGrid count in UTC days, Monday first', () => {
+test('24b-7d dayFromToday counts from today in Los Angeles; monthGrid is Monday first', () => {
   const now = Date.UTC(2026, 10, 13, 23, 59);
   assert.equal(dayFromToday(0, now), '2026-11-13');
   assert.equal(dayFromToday(30, now), '2026-12-13');
   assert.equal(dayFromToday(90, now), '2027-02-11');
+  assert.equal(dayFromToday(7, Date.UTC(2026, 10, 14, 7, 59)), '2026-11-20', 'still the 13th in Los Angeles');
+  assert.equal(dayFromToday(7, Date.UTC(2026, 10, 14, 8, 0)), '2026-11-21');
   const weeks = monthGrid(2026, 10); // November 2026 starts on a Sunday
   assert.equal(weeks[0]![6], '2026-11-01');
   assert.ok(weeks.every((week) => week.length === 7));
@@ -49,7 +52,7 @@ test('24b-7d dayFromToday and monthGrid count in UTC days, Monday first', () => 
 
 test('24b-7d the date field validates as you type with the shared sentence, and reads "" until the date is real', (t) => {
   installFakeDom(t);
-  const field = dateField({ id: 'd', label: '日期', utc: true });
+  const field = dateField({ id: 'd', label: '日期', losAngeles: true });
   assert.equal(field.value, '');
   assert.equal(field.invalid, false);
   field.input.value = '2026-0';
@@ -61,7 +64,7 @@ test('24b-7d the date field validates as you type with the shared sentence, and 
   field.input.value = '2026-03-01';
   assert.equal(field.value, '2026-03-01');
   assert.equal(field.invalid, false);
-  assert.match(field.root.textContent, /UTC/);
+  assert.doesNotMatch(field.root.textContent, /UTC/, 'the console header names the zone');
   field.value = '';
   assert.equal(field.input.value, '');
 });
@@ -80,6 +83,16 @@ test('24b-7d the calendar opens below the field as a popover (not a dialog), pic
   (field.input as unknown as FakeElement).click();
   one(field.root, '.admin-date-pop').dispatch('keydown', { key: 'Escape' });
   assert.equal(one(field.root, '.admin-date-pop'), null);
+  // 03:00 UTC on the 14th is the evening of the 13th in Los Angeles.
+  const now = () => Date.UTC(2026, 10, 14, 3);
+  for (const [losAngeles, today] of [
+    [true, '2026-11-13'],
+    [false, '2026-11-14'],
+  ] as const) {
+    const other = dateField({ label: '日期', losAngeles, now });
+    (other.input as unknown as FakeElement).click();
+    assert.equal(one(other.root, '.is-today').getAttribute('data-day'), today);
+  }
   await flush();
 });
 
@@ -144,9 +157,19 @@ test('24b-7d 兑换截止: typing, the calendar and a quick pick send the same b
   const thirty = one(f.root, '#tiers-redeem-by').value;
   assert.equal(thirty, dayFromToday(30));
   await submit(f);
-  assert.equal(f.created[0]!.redeemBy, Date.parse('2099-03-04T23:59:59.999Z'), 'typed = the old native input');
-  assert.equal(f.created[1]!.redeemBy, Date.parse('2099-03-20T23:59:59.999Z'), 'calendar = the same formula');
-  assert.equal(f.created[2]!.redeemBy, Date.parse(`${thirty}T23:59:59.999Z`), 'quick pick = the same formula');
+  assert.equal(
+    f.created[0]!.redeemBy,
+    Date.parse('2099-03-04T23:59:59.999-08:00'),
+    'typed = the end of that day there',
+  );
+  assert.equal(
+    f.created[1]!.redeemBy,
+    Date.parse('2099-03-20T23:59:59.999-07:00'),
+    'calendar = the same, in summer time',
+  );
+  const picked = f.created[2]!.redeemBy!;
+  assert.equal(dateTimeSecondsText(picked), `${thirty} 23:59:59`, 'quick pick = the same');
+  assert.equal(picked % 1000, 999);
   // 不限 clears it: null, as an empty native input did
   all(f.root, '.admin-date-pick')
     .find((b) => b.textContent === '不限')!

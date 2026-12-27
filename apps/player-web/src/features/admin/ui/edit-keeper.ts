@@ -1,3 +1,5 @@
+import { dateTimeText } from '../system-format.ts';
+
 /**
  * the owner's own UNSAVED admin edits, kept in this browser (localStorage) so a reload, a logout, a Cloudflare challenge or
  * a failed save never loses them. One key per page + character + section + draft revision; written while the owner edits, removed
@@ -161,9 +163,6 @@ export function restoreBar(
   const bar = make('div');
   bar.className = 'wb-restore';
   bar.setAttribute('role', 'status');
-  const when = new Date(kept.at);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const stamp = `${pad(when.getMonth() + 1)}-${pad(when.getDate())} ${pad(when.getHours())}:${pad(when.getMinutes())}`;
   const restore = make('button', '恢复未保存的修改') as HTMLButtonElement;
   const discard = make('button', '放弃这些修改') as HTMLButtonElement;
   restore.type = 'button';
@@ -178,7 +177,11 @@ export function restoreBar(
     bar.remove();
     actions.discard();
   });
-  bar.append(make('span', `这个浏览器里留着 ${stamp} 没保存的修改（${kept.changes} 处）`), restore, discard);
+  bar.append(
+    make('span', `这个浏览器里留着 ${dateTimeText(kept.at)} 没保存的修改（${kept.changes} 处）`),
+    restore,
+    discard,
+  );
   return bar;
 }
 

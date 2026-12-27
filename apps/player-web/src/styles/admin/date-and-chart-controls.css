@@ -12,16 +12,6 @@
   align-items: center;
   gap: 4px;
 }
-.account-admin-page.admin-shell .admin-date-utc {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
-  color: var(--ad-muted);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-}
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .admin-date-pick:is(button) {
   min-width: 0;
 }
@@ -80,9 +70,8 @@
   font-size: 13px;
 }
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) input.admin-date-input {
-  width: 140px; /* YYYY-MM-DD and the UTC mark fit; a click opens the calendar */
+  width: 140px; /* YYYY-MM-DD fits; a click opens the calendar */
   min-width: 0;
-  padding-right: 34px;
   font-size: 13px;
 }
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) :is(.admin-date-nav, .admin-date-day):is(button) {

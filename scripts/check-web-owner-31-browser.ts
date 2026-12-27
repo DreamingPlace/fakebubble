@@ -53,14 +53,11 @@ try {
         at + 180 * 86_400_000,
       ),
     );
-  const closed = (code: string, number: string, daysAgo: number) =>
-    f.store.run(
-      'INSERT INTO web_closed_accounts VALUES (?,?,?,?)',
-      code,
-      number,
-      T - daysAgo * 86_400_000,
-      T + (180 - daysAgo) * 86_400_000,
-    );
+  // Closed at 04:00 UTC, which is the evening before in Los Angeles.
+  const closed = (code: string, number: string, daysAgo: number) => {
+    const at = T - daysAgo * 86_400_000 - 6 * 3_600_000;
+    f.store.run('INSERT INTO web_closed_accounts VALUES (?,?,?,?)', code, number, at, at + 180 * 86_400_000);
+  };
   const seed = () => {
     f.store.run('DELETE FROM web_review_archive');
     f.store.run('DELETE FROM web_closed_accounts');
@@ -373,6 +370,8 @@ try {
       cells.some((c: string) => /^[0-9A-Z]{8}$/.test(c)),
       'a 玩家编号',
     );
+    assert.ok(cells.includes('2026-11-14'), `the closing day in Los Angeles: ${cells.join(' / ')}`);
+    assert.match((await panel.locator('thead').textContent()) ?? '', /关闭日期（洛杉矶时间）/);
     assert.ok(!/@|昵称|principal|world/i.test((await panel.textContent()) ?? ''), 'no email, nickname or id');
     await snap(page, `closed-${width}`);
     if (width === 1440) {
