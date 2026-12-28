@@ -11,6 +11,7 @@ import { dateTimeText } from './system-format.ts';
 import { dangerZone } from './ui/danger-zone.ts';
 import { disclosureButton } from './ui/disclosure.ts';
 import { openTable } from './ui/open-table.ts';
+import { nameInitial } from './ui/name-initial.ts';
 import { fillStatus } from './ui/page-head.ts';
 import { unsavedText } from './ui/unsaved.ts';
 
@@ -182,7 +183,7 @@ export function membersView(options: MembersViewOptions) {
         headTip: '改动标记的颜色',
         cell: (member) => {
           const index = result?.members.findIndex((m) => m.id === member.id) ?? 0;
-          const mark = h('b', { class: 'mb-mark', text: [...member.label][0] ?? '·' });
+          const mark = h('b', { class: 'mb-mark', text: nameInitial(member.label) });
           mark.style?.setProperty('--mark', markColour(index));
           return mark;
         },

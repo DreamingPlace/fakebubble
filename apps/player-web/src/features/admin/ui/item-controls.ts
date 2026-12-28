@@ -7,11 +7,13 @@ import { h } from '../../cocreation/h.ts';
  */
 export const HANDLE_HINT = '拖动排序；键盘：Alt+↑ / Alt+↓';
 
-/** `label` names the row for a screen reader: 拖动排序：别名 第 2 项. */
+/**
+ * `label` names the row for a screen reader: 拖动排序：别名 第 2 项. The button holds no text: its dots are drawn by the CSS
+ * (.ad-handle::before), because the character for them is missing from some systems' fonts.
+ */
 export function dragHandle(label: string, className = 'ad-handle') {
   return h('button', {
     class: className,
-    text: '⋮⋮',
     attrs: {
       type: 'button',
       'aria-label': `${label}：拖动排序（键盘：Alt+↑ / Alt+↓）`,

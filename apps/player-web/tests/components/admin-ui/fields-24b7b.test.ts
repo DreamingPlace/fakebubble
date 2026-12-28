@@ -193,6 +193,7 @@ test('24b-7b r2 every row list uses the shared controls: one drag handle and one
     assert.ok(rows.length >= 1, row);
     for (const r of rows) {
       assert.equal(all(r, '.ad-handle').length, 1, `${row}: one handle`);
+      assert.equal(all(r, '.ad-handle')[0]!.textContent, '', `${row}: the handle holds no font character`);
       assert.equal(all(r, '.ad-remove').length, 1, `${row}: one ×`);
       assert.equal((r as FakeElement).getAttribute('data-drag-row'), '', `${row}: draggable`);
     }

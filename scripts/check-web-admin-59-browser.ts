@@ -17,6 +17,8 @@ import { quietWait } from './console-quiet.ts';
  *  5  Offline characters: hidden by default on 角色工作台, 共创收件箱 and 关系与故事; shown with 「显示未上线」; their data round-trips.
  *  6  关系与故事: ONE 「版本」 control; no stacked bars above the content.
  *  7  系统状态: 回复结束, 失败回复诊断 and 技术指标 are each asked for when they come on screen, then with the 60 s reload only while they stay there.
+ *  8  The shell: the drag handle's dots are drawn, not typed; an administrator's mark passes over punctuation and emoji in front of the
+ *     name; 我的账号 offers 进入管理 only while no email is bound.
  *
  * usage: node scripts/check-web-admin-59-browser.ts [screenshot-dir] [report-json]   (run `pnpm web:player:build` first)
  *        ONLY=scroll,versions limits the sections (how the "before" pictures were taken on main, where the rest does not exist).
@@ -798,6 +800,78 @@ try {
     }
     page.off('request', count);
     report.metrics = read;
+  }
+
+  // ===================================================================================================================
+  // 8. THE SHELL: THE DRAG HANDLE, THE MARKS AND 我的账号
+  // ===================================================================================================================
+  if (wanted('shell')) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(`characters/${jojo}`);
+    await page.locator('.wb-tab', { hasText: '欢迎内容' }).first().click();
+    const handle = page.locator('.ad-handle:visible').first();
+    await handle.waitFor({ timeout: 15_000 });
+    const drawn = () =>
+      handle.evaluate((el: HTMLElement) => {
+        const dots = getComputedStyle(el, '::before');
+        return { text: el.textContent, width: dots.width, height: dots.height, image: dots.backgroundImage };
+      });
+    const grip = await drawn();
+    check(grip.text === '', `the drag handle holds no font character (${JSON.stringify(grip.text)})`);
+    check(
+      grip.width === '10px' && grip.height === '15px' && grip.image.startsWith('radial-gradient('),
+      `the drag handle's dots are drawn (${JSON.stringify(grip)})`,
+    );
+    await handle.hover();
+    await page.waitForTimeout(300);
+    check((await drawn()).image.startsWith('radial-gradient('), 'the drag handle keeps its dots under the pointer');
+    await shot(page, 'shell-handle');
+
+    // (these two pages are shorter than the window, so there is no scroll height to wait for)
+    const load = async (route: string) => {
+      await page.goto(`${f.origin}/?mode=provider-admin#/${route}`);
+      await page.reload();
+      await quietWait(page, 800);
+    };
+    const labels = { '（测试）小雨': '测', '@Kay': 'K', '🌸小花': '小' };
+    for (const label of Object.keys(labels)) {
+      const issued = await api('members/issue', {
+        requestId: crypto.randomUUID(),
+        label,
+        memberId: null,
+        permissions: ['stats.read'],
+      });
+      check(issued.status === 200, `管理员与权限: ${label} is added (${issued.status})`);
+    }
+    await load('members');
+    await page.locator('.mb-mark').first().waitFor({ timeout: 15_000 });
+    const marks = await page
+      .locator('#admin-members-table .ot-item')
+      .evaluateAll((rows: Element[]) =>
+        rows.map((row) => [row.querySelector('.mb-name')?.textContent, row.querySelector('.mb-mark')?.textContent]),
+      );
+    for (const [label, initial] of Object.entries(labels))
+      check(
+        marks.some(([name, mark]: string[]) => name?.includes(label) && mark === initial),
+        `管理员与权限: the mark of ${label} is ${initial} (${JSON.stringify(marks)})`,
+      );
+    await shot(page, 'shell-marks');
+
+    const enter = page.locator('#admin-account-continue');
+    await load('account');
+    check(
+      (await enter.isVisible()) && (await enter.textContent()) === '稍后绑定，进入管理',
+      '我的账号: 进入管理 is offered while no email is bound',
+    );
+    await shot(page, 'shell-account-unbound');
+    f.store.run("UPDATE web_admin_members SET email='owner@example.com',password_hash='x' WHERE role='owner'");
+    await load('account');
+    check(
+      (await page.locator('#admin-account-info').textContent()) === '已绑定：owner@example.com' &&
+        !(await enter.isVisible()),
+      '我的账号: 进入管理 is hidden once an email is bound',
+    );
+    await shot(page, 'shell-account-bound');
   }
 } catch (error) {
   failure = error;
