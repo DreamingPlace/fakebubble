@@ -430,8 +430,10 @@ test('我的信息 in its four states keeps its content: 470 点 / 每天 +50 wi
   assert.equal(registered.root.querySelector('.mi-meter'), null);
 });
 
-test('我的信息 is painted in soft colours: a tinted points card and soft accent buttons, no black pills or black buttons', () => {
-  assert.match(rule('.mi-quota-card'), /background: linear-gradient\(160deg, #cfe3ff 0%, #d4f3e6 100%\)/);
+test('我的信息 is painted in soft colours: a soft points card, tinted at night, and soft accent buttons, no black pills or black buttons', () => {
+  // By day the card takes the section's soft background: it sets none of its own.
+  assert.doesNotMatch(rule('.mi-quota-card'), /background/);
+  assert.match(bare, /\.mi-section \{\s*background: var\(--s-soft\);\s*\}/);
   for (const selector of ['.mi-pill', '.mi-pillbtn.is-main', '.mi-small.acct-primary', '.mi-theme-pill.is-on'])
     assert.doesNotMatch(rule(selector), /var\(--bb-ink\)|#141414|#000|background: #fff/, selector);
   assert.match(rule('.mi-pill'), /rgba\(47, 123, 234, 0\.14\)/);

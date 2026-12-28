@@ -73,7 +73,7 @@
       "label": "A scripts/check-web-*-browser.ts file: extend an existing browser check.",
       "kind": "file-count",
       "pattern": "^scripts/check-web-[^/]*browser\\.ts$",
-      "baseline": 48
+      "baseline": 47
     },
     {
       "id": "part-tag-lines",
