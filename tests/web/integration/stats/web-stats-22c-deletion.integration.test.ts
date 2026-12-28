@@ -10,8 +10,8 @@ type Counter = { day: string; metric: string; characterId: string; model: string
 test('22c character deletion: a reply in flight in a deleted character fails once (CHARACTER_DELETED); a finished one is not touched', async (t) => {
   const f = localRuntime(
     t,
-    'tests/web/fixtures/cloudflare-stats-deletion-worker.ts',
-    { STATE: 'WebStatsDeletionFixture' },
+    'tests/web/fixtures/cloudflare-character-deletion-worker.ts',
+    { STATE: 'WebCharacterDeletionFixture' },
     ['MEDIA'],
   );
   await f.call('/assets');

@@ -22,7 +22,12 @@ const ID = 'wei-guagua';
 /** The version every fixture character is live at. */
 const V = 2;
 const setup = (t: test.TestContext) =>
-  localRuntime(t, 'tests/web/fixtures/cloudflare-offline-24l-worker.ts', { STATE: 'WebOffline24lFixture' }, ['MEDIA']);
+  localRuntime(
+    t,
+    'tests/web/fixtures/cloudflare-character-deletion-worker.ts',
+    { STATE: 'WebCharacterDeletionFixture' },
+    ['MEDIA'],
+  );
 type Runtime = ReturnType<typeof setup>;
 const admitBody = (guest: Guest, characterId: string, requestId = randomUUID()) => ({
   token: guest.issuedToken,

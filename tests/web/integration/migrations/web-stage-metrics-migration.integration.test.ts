@@ -139,7 +139,7 @@ test('a populated 113 database upgrades to 114 keeping every web_publication_ite
 });
 
 test('Cloudflare runner: the 113 step is byte-for-byte what main applied; 114 is its own ledger version', async (t) => {
-  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-metrics-worker.ts', { STATE: 'WebMetricsFixture' });
+  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-schema-worker.ts', { STATE: 'WebSchemaFixture' });
   const inline = await f.call<{ hashes: string[]; ledger: number[] }>('/inline?object=hash-inline');
   const r2 = await f.call<{ hashes: string[]; ledger: number[] }>('/r2?object=hash-r2');
   assert.ok(inline.hashes.includes(`113:${MAIN_113.inline}`), 'inline 113 step hash equals main');
@@ -163,7 +163,7 @@ test('Cloudflare runner: the 113 step is byte-for-byte what main applied; 114 is
 });
 
 test('Cloudflare runner: both authorities create 114 after 113; Worker vars are validated', async (t) => {
-  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-metrics-worker.ts', { STATE: 'WebMetricsFixture' });
+  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-schema-worker.ts', { STATE: 'WebSchemaFixture' });
   const inline = await f.call<Record<string, unknown>>('/inline?object=inline');
   assert.equal(inline.metrics, true);
   // user_version is 120 now that the memory-metrics step exists (Extended for migration 120).
@@ -223,7 +223,7 @@ test('Cloudflare runner: both authorities create 114 after 113; Worker vars are 
 });
 
 test('Cloudflare runner: an existing authority at 113 upgrades to 114 through the normal path (inline and R2)', async (t) => {
-  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-metrics-worker.ts', { STATE: 'WebMetricsFixture' });
+  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-schema-worker.ts', { STATE: 'WebSchemaFixture' });
   for (const mode of ['inline', 'r2']) {
     const result = await f.call<{
       before: string[];

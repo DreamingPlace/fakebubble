@@ -37,6 +37,21 @@ call expressions whose callee is an `assert` property access match by file, meth
 server and 4,207 component calls in 412 files. The worker baseline drops from 39 (40 with the temporary raise)
 to 32; removing the switches and describing the shared topology by role removes 16 tagged lines.
 
+## Later merges
+
+Base: `9359b1ea`. The worker entries drop from 31 to 24. Two entries merge only when they start the same Worker with the same
+bindings, flags and start-up steps, or when one only adds to the other. The consumer map below keeps the names of its own base.
+
+| Kept entry | Took in | Why the settings match |
+| --- | --- | --- |
+| `cross-path` | `retention-world`, `system` | One subclass chain over `http` with every player switch on. `system` differs only by the `PREVIEW_BUDGET` binding, and the system operations exist only when it is bound. |
+| `character-deletion` | `character-deletion-24g`, `stats-deletion`, `offline-24l` | Same binding and bucket. The first two add routes only; the third also installs the availability step, which adds its own tables and changes no other object. |
+| `schema` | `metrics` | Both keep only the raw storage, with no bucket, and let a request name its object. |
+| `production-retention` | `production-113` | The same inspector; the schema-113 start is still selected by the `LEGACY_113` variable. |
+
+`conversation-deletion-31` stays separate: its start rewrites the guarded deletion triggers. `runtime-steps` stays separate from
+`schema`: it needs the bucket and loads the whole application (359 modules against 69).
+
 ## Consumer map
 
 Each row names `tests/web/fixtures/cloudflare-<name>-worker.ts` on the base. Config rows merge as shown;

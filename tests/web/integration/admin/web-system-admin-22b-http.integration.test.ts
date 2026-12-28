@@ -34,8 +34,8 @@ const a = (path: string) => `${API}/account${path}`;
 function setup(t: test.TestContext) {
   const runtime = localRuntime(
     t,
-    'tests/web/fixtures/cloudflare-system-worker.ts',
-    { STATE: 'WebSystemFixture', PREVIEW_BUDGET: 'PreviewBudgetFixture' },
+    'tests/web/fixtures/cloudflare-cross-path-worker.ts',
+    { STATE: 'WebCrossPathFixture', PREVIEW_BUDGET: 'PreviewBudgetFixture' },
     ['MEDIA'],
     [],
     ['enable_request_signal'],

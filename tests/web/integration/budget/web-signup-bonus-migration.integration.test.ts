@@ -130,7 +130,7 @@ test('Cloudflare runner: 121 is the same SQL on both authorities, second to last
 });
 
 test('Cloudflare runner: an existing authority at 120 gains 121 untouched (inline and R2)', async (t) => {
-  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-metrics-worker.ts', { STATE: 'WebMetricsFixture' });
+  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-schema-worker.ts', { STATE: 'WebSchemaFixture' });
   for (const mode of ['inline', 'r2']) {
     const result = await f.call<{ before: string[]; after: string[]; version: unknown }>(
       `/upgrade?mode=${mode}&through=120&object=sb-${mode}`,

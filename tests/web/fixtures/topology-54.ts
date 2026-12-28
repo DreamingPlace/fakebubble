@@ -94,11 +94,9 @@ export function productionTopology(config: TopologyOptions) {
   const unlimitedProduction = measurement || (config.kind === 'production' && config.unlimitedProduction);
   const businessEntry = measurement
     ? (config.business ?? 'tests/web/fixtures/cloudflare-business-54-worker.ts')
-    : config.kind === 'upgrade'
-      ? 'tests/web/fixtures/cloudflare-production-113-worker.ts'
-      : config.retentionInspector
-        ? 'tests/web/fixtures/cloudflare-production-retention-worker.ts'
-        : 'workers/web-cloudflare/business.ts';
+    : config.kind === 'upgrade' || config.retentionInspector
+      ? 'tests/web/fixtures/cloudflare-production-retention-worker.ts'
+      : 'workers/web-cloudflare/business.ts';
   const wav = syntheticTone(),
     selected = syntheticSelection();
   const material: WebCloudMaterialPackage = {

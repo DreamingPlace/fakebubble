@@ -147,7 +147,7 @@ test('a populated 114 database upgrades to 115 keeping every memory and metrics 
 });
 
 test('Cloudflare runner: an existing authority at 114 upgrades to 115 through the normal path (inline and R2)', async (t) => {
-  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-metrics-worker.ts', { STATE: 'WebMetricsFixture' });
+  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-schema-worker.ts', { STATE: 'WebSchemaFixture' });
   for (const mode of ['inline', 'r2']) {
     const result = await f.call<{
       before: string[];
