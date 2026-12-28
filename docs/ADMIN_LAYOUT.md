@@ -53,6 +53,10 @@ right and text left.
 They become a short label (`data-short`, shown by CSS) with the full sentence as the label's text and hover tip
 (发布: 已核对差异与预演).
 
+## 6b. A hover tip is always whole
+A bubble (`ui/tooltip.ts`) is never past the window's edges, with or without a card. An anchor in a card or a box that cuts what leaves it is
+inside `.ad-tip-bounds`, and its bubble stays in there (统计表, 网络梗's 词库, 共创收件箱's open note). Check: `pnpm check:web:all -- export-57`.
+
 ## 7. The rail (Part 24b-7f, round 3)
 One column of avatars, **64 px at rest**; it grows to 212 over the page on hover or focus (the page does not move) and everything else opens with it.
 - **A group heading is ONE row:** collapse chevron, label (「当前阵容」) and count, 32 px high (`--ad-h-compact`). At rest the label has no room
@@ -132,7 +136,8 @@ inline section; 加入说话档案 opens under the answer. A confirmation is inl
   centred `alertdialog`.
 - **Drawers: none today.** **Target, redesign phase 4 (PR 4.6):** one exception, a non-blocking right drawer of about 460 px in 关系与故事 (the
   page beside it stays usable).
-- 关系与故事's **版本** menu (`.cs-versions-pop`, Part 59) is neither: a small popover anchored to its button; it never covers the pair panel.
+- 关系与故事's **版本** menu (`.cs-versions-pop`, Part 59) is neither: a small popover anchored to its button; it never covers the pair panel, and it closes when the pointer presses or the focus moves
+  outside it, so no hover tip of the page opens over it.
 
 Check: rule `dialogs` (none open on any page or open state) and section S (no admin source imports a drawer or a confirm dialog, or draws
 `role: 'dialog'`).

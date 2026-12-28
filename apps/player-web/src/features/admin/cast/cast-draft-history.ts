@@ -5,6 +5,7 @@ import { byMark } from '../history/draft-history.ts';
 import { historyList, type HistoryEntry } from '../history/history-list.ts';
 import { diffGrid } from '../history/version-history.ts';
 import { dateTimeText } from '../system-format.ts';
+import { listState } from '../ui/list-state.ts';
 import { statusBadge, type BadgeTone } from '../ui/status-badge.ts';
 
 /**
@@ -13,6 +14,7 @@ import { statusBadge, type BadgeTone } from '../ui/status-badge.ts';
  * each row says who wrote it (the administrator's mark: colour and initial; the label is the hover tip), when and one line of
  * what changed; a row opens its readable difference from the revision before it BELOW the row; 恢复到这一稿 asks in the same row and
  * copies that revision into the draft as a new revision (compare-and-swap, never a publish). Reading needs cast.read.
+ * The list shows only rows that were read: a skeleton stands in for it while it is first read, and the failure note after a failed read.
  */
 export type CastDraftHistoryHost = {
   api: () => Pick<CastAdminClient, 'history' | 'revisionChanges'> | null;
@@ -52,7 +54,9 @@ export function castDraftHistory(host: CastDraftHistoryHost) {
     canRestore: () => host.canRestore(),
     restore: (entry) => restore(entry),
   });
-  const root = h('div', { class: 'cs-history' }, list.root);
+  const state = listState({ retry: () => void load() });
+  list.root.hidden = true;
+  const root = h('div', { class: 'cs-history' }, state.node, list.root);
 
   async function restore(entry: HistoryEntry) {
     try {
@@ -132,10 +136,23 @@ export function castDraftHistory(host: CastDraftHistoryHost) {
     const api = host.api();
     if (!api) return;
     const mine = ++token;
-    const result = await api.history();
-    if (gone() || mine !== token) return;
-    data = result;
+    // Rows already shown stay while they are read again (the page reads them after every change of the draft).
+    if (!data) state.loading();
+    try {
+      const result = await api.history();
+      if (gone() || mine !== token) return;
+      data = result;
+    } catch (error) {
+      if (gone() || mine !== token) return;
+      data = null;
+      list.root.hidden = true;
+      state.failed(error, '草稿记录没有读取成功。');
+      return;
+    }
+    // The table words an empty history itself.
+    state.done(1, '');
     paint();
+    list.root.hidden = false;
   }
   return {
     root,

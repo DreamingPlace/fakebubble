@@ -193,6 +193,8 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     }
   };
   document.addEventListener('pointerdown', closeVersionsOutside, true);
+  // Tabbing out closes it too: the next stop is 怎么看, right under the menu, and its bubble opens over the versions.
+  document.addEventListener('focusin', closeVersionsOutside);
   document.addEventListener('keydown', closeVersionsKey);
   const head = h('span', { class: 'cs-head-right' });
   // ONE save, at the foot of the page and always in view (sticky), as on 角色工作台: the title row keeps the
@@ -318,9 +320,8 @@ export function castView(root: HTMLElement, host: CastViewHost) {
   frame.history.append(record.root);
   frame.history.addEventListener('toggle', () => {
     foldHistory.sync();
-    if (frame.history.open) void readHistory();
+    if (frame.history.open) void record.load();
   });
-  const readHistory = () => record.load().catch(() => record.note('草稿记录没有读取成功。'));
 
   const seesNow = () => {
     const show = !state.pair && !!state.sel;
@@ -715,7 +716,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     paintAll();
     if (fresh) offerRestore();
     void refreshSees();
-    if (frame.history.open) void readHistory();
+    if (frame.history.open) void record.load();
   }
   /** 「恢复未保存的修改」 - a working copy kept in this browser (a reload, a logout, a failed save) is offered once. */
   function offerRestore() {
@@ -764,7 +765,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     adopt(draft.doc, draft.revision);
     paintAll();
     void refreshSees();
-    if (frame.history.open) void readHistory();
+    if (frame.history.open) void record.load();
   }
   async function refreshSees() {
     const api = host.api;
@@ -994,6 +995,7 @@ export function castView(root: HTMLElement, host: CastViewHost) {
       importer.dispose();
       record.dispose();
       document.removeEventListener('pointerdown', closeVersionsOutside, true);
+      document.removeEventListener('focusin', closeVersionsOutside);
       document.removeEventListener('keydown', closeVersionsKey);
       writer.flush();
       writer.stop();
