@@ -55,9 +55,9 @@ const WEBKIT: Record<string, 'all' | 'part' | 'opt-in'> = {
   'csp-watch-62': 'all',
   'part-41': 'part',
   'part-44': 'all',
+  'part-63': 'part',
   'part-65': 'opt-in',
   'player-31b': 'part',
-  'points-history': 'part',
   'share-45': 'part',
 };
 const WEBKIT_ELSEWHERE = 'WebKit runs in browser-webkit and the Mac gate';
@@ -93,6 +93,7 @@ const SERIAL_SECONDS: Record<string, number> = {
   'console-24b6c': 132,
   'part-44': 125,
   'share-45': 117,
+  'cocreation-47': 110,
   'rehearsal-35': 109,
   'console-24b6b': 81,
   browser: 80,
