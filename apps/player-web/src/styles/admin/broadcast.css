@@ -261,6 +261,17 @@
   overflow: hidden;
   white-space: nowrap;
 }
+/* the words sent, one line per bubble, under the names: the whole text, never cut */
+.account-admin-page.admin-shell .bc-words {
+  grid-column: 2 / -1;
+  color: var(--ad-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.account-admin-page.admin-shell .bc-words p {
+  margin: 0;
+}
 .account-admin-page.admin-shell .bc-num,
 .account-admin-page.admin-shell .bc-recipients {
   font-variant-numeric: tabular-nums;

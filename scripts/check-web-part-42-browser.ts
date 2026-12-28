@@ -11,7 +11,7 @@ import { syntheticTone } from '../apps/server/platform/web-local-fake.ts';
  *     click, a take to listen to) and an uploaded WAV, 发送 asks in place with the numbers of characters and recipients;
  *   - a send time is typed in Los Angeles time and stored as its UTC instant; a time the clocks skip is refused, one that occurs twice
  *     asks PDT or PST first;
- *   - the list moves (定时 / 发送中 / 已发送) and carries no player and no text; a scheduled one is edited and cancelled in the page;
+ *   - the list moves (定时 / 发送中 / 已发送) and shows the text and no player; a scheduled one is edited and cancelled in the page;
  *   - a registered player's chat shows the received broadcast like any character message (a voice bubble with 转文字); a guest has none.
  *
  * usage: node scripts/check-web-part-42-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
@@ -166,7 +166,8 @@ try {
       await bar.getByRole('button', { name: /确认发送/ }).click();
       await admin.locator('.bc-row[data-state="sent"]').waitFor({ timeout: 30_000 });
       const listText = (await admin.locator('.bc-list').textContent()) ?? '';
-      check(!/大家好|今晚八点/.test(listText), 'the list carries no message content');
+      const words = await admin.locator('.bc-row[data-state="sent"] .bc-words p').allTextContents();
+      check(words.join('|') === '大家好呀|今晚八点有个小活动', `the history shows the text: ${words.join('|')}`);
       check(!/@|principal|player-/.test(listText), 'the list carries no identity');
       // ---- schedule, edit, cancel
       const stored = () =>

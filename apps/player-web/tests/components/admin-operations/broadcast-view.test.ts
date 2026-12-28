@@ -5,7 +5,7 @@ import type {
   BroadcastAdminClient,
   BroadcastDetail,
   BroadcastDraft,
-  BroadcastRow,
+  BroadcastListRow,
 } from '../../../src/services/broadcast-admin-api.ts';
 import { flush, installFakeDom, type FakeElement } from '../fake-dom.ts';
 
@@ -13,7 +13,7 @@ const at = (iso: string) => Date.parse(iso);
 const NOW = at('2026-12-27T10:00:00Z');
 
 /** 广播 with one character and a list the test gives; what the page sends and asks is recorded. */
-async function mount(t: test.TestContext, rows: BroadcastRow[] = [], detail: Partial<BroadcastDetail> = {}) {
+async function mount(t: test.TestContext, rows: BroadcastListRow[] = [], detail: Partial<BroadcastDetail> = {}) {
   const doc = installFakeDom(t);
   const root = doc.createElement('div') as unknown as HTMLElement;
   const created: BroadcastDraft[] = [];
@@ -82,7 +82,7 @@ async function mount(t: test.TestContext, rows: BroadcastRow[] = [], detail: Par
     pressed: () => ['PDT', 'PST'].filter((zone) => one(`[data-seg="${zone}"]`).getAttribute('aria-pressed') === 'true'),
   };
 }
-const scheduled = (sendAt: number): BroadcastRow => ({
+const scheduled = (sendAt: number): BroadcastListRow => ({
   id: 'b1',
   state: 'scheduled',
   revision: 1,
@@ -91,6 +91,7 @@ const scheduled = (sendAt: number): BroadcastRow => ({
   recipients: 0,
   delivered: 0,
   percent: 0,
+  bubbles: ['明天见'],
 });
 
 test('a scheduled 广播: the time is typed in Los Angeles, the question repeats it with its zone, the instant is UTC', async (t) => {
@@ -168,4 +169,15 @@ test('修改 fills in the Los Angeles time and the zone it was set in, so saving
     assert.deepEqual([f.one('#bc-day').value, f.one('#bc-time').value, f.pressed()], ['', '', []]);
     assert.equal(f.one('.bc-why').textContent, '请先选择角色。');
   }
+});
+
+test('the history shows the words of each 广播, one line per bubble, as plain text', async (t) => {
+  const f = await mount(t, [{ ...scheduled(NOW), state: 'sent', bubbles: ['大家好', '<b>今晚</b>有个小活动'] }]);
+  assert.deepEqual(
+    f
+      .one('.bc-row[data-state="sent"]')
+      .querySelectorAll('.bc-words p')
+      .map((p) => p.textContent),
+    ['大家好', '<b>今晚</b>有个小活动'],
+  );
 });

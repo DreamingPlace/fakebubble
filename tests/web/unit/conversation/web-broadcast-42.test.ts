@@ -411,10 +411,10 @@ test('42 scheduled: nothing before its time, then it starts with no request; edi
     ),
     'BROADCAST_NOT_EDITABLE',
   );
-  // the cancelled one wrote nothing, and it is in the list as cancelled with counts only
+  // the cancelled one wrote nothing, and it is in the list as cancelled; the sent one shows its words
   const listed = f.broadcast.list(f.auth).broadcasts;
   assert.deepEqual(listed.map((b) => b.state).sort(), ['cancelled', 'sent']);
-  assert.ok(!JSON.stringify(listed).includes('改过了'), 'the list carries no message content');
+  assert.deepEqual(listed.find((b) => b.state === 'sent')!.bubbles, ['改过了'], 'the words of the last edit');
   // the same request id with another body conflicts
   assert.equal(
     await code(() => f.broadcast.cancel(f.auth, { requestId: 'cancel-1', id: scheduled.id })),

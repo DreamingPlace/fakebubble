@@ -2,6 +2,7 @@ import type {
   BroadcastAdminClient,
   BroadcastDetail,
   BroadcastDraft,
+  BroadcastListRow,
   BroadcastOptions,
   BroadcastRow,
   BroadcastVoices,
@@ -41,7 +42,7 @@ const seconds = (ms: number) => `${Math.max(1, Math.round(ms / 1000))}″`;
  * 运营 → 广播. A character sends a text (1–3 bubbles) and, if wanted, a voice to every registered player: now or at a time (Los Angeles).
  * Voice per character is generated in that character's own voice (the cost is confirmed on the button, a take is listened to
  * before sending) or uploaded as a WAV. The one irreversible step, 发送, asks in place and says what it will do; everything else
- * explains itself on hover. A scheduled broadcast can be edited or cancelled until it starts; the list shows counts, never players.
+ * explains itself on hover. A scheduled broadcast can be edited or cancelled until it starts; the list shows the words and counts, never players.
  */
 export function broadcastView(
   root: HTMLElement,
@@ -67,7 +68,7 @@ export function broadcastView(
   const estimates = new Map<string, { micros: number } | { reason: string } | 'asking'>();
   const pending = new Map<string, string>();
   let editing: { id: string; revision: number } | null = null;
-  let rows: BroadcastRow[] = [];
+  let rows: BroadcastListRow[] = [];
   let poll: ReturnType<typeof setInterval> | null = null;
   let audio: HTMLAudioElement | null = null;
   let estimateTimer: ReturnType<typeof setTimeout> | null = null;
@@ -540,6 +541,7 @@ export function broadcastView(
         h('span', { text: dateTimeText(r.sendAt) }),
         h('span', { class: 'bc-num', text: r.state === 'scheduled' ? '—' : exactCount(r.recipients) }),
         acts,
+        h('div', { class: 'bc-words' }, ...r.bubbles.map((text) => h('p', { text }))),
       );
     });
     listBox.replaceChildren(

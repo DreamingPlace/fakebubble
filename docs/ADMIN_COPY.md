@@ -109,7 +109,7 @@ yet (see the top of `docs/ADMIN_LAYOUT.md`).
 | Where | Words |
 |---|---|
 | 玩家 → 广播 | 角色 · 文字 · 语音（可选） · 时间 · 发送 / 定时发送 · 保存修改 · 广播记录 |
-| status in the list | 已定时 · 发送中 x% · 已发送 · 已取消 (counts of 玩家, never a player; no message text) |
+| status in the list | 已定时 · 发送中 x% · 已发送 · 已取消 (counts of 玩家, never a player); under the names, the text that was written, one line per bubble. The export has no text |
 | voice | 生成 (the cost is on the button, a second click pays) · 上传 WAV · 试听 · 清除 |
 | the one irreversible step | 发送 asks in place: 「将由 N 个角色，向 M 位注册玩家各发送一条消息 … 发出后不能撤回。」 Everything else explains itself on hover only. |
 
