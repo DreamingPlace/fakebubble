@@ -68,7 +68,7 @@ export function markExternalAttemptsUnknown(store: BusinessStore, selector: Sele
 
 /** UNKNOWN rows written without the marker still hold a ticket: free each once. Cheap (indexed by state); safe to repeat. */
 export function healLegacyUnknownTickets(store: BusinessStore): number {
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_external_attempts'")) return 0;
+  if (!store.has('web_external_attempts', 'table')) return 0;
   const rows = store.all<{
     operation_id: string;
     stage: 'text' | 'audio';
@@ -324,7 +324,7 @@ export function healUnknownTickets<Row>(store: BusinessStore, ledger: TicketLedg
  * read through web_cost66_attempts_state (only calls in flight, a handful) and joined by primary key. Returns how many changed.
  */
 export function healEndedSentCalls(store: BusinessStore, now: number): number {
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_attempts'")) return 0;
+  if (!store.has('web_provider_attempts', 'table')) return 0;
   const rows = store.all<{ operation_id: string; phase: string; ordinal: number }>(
     `SELECT a.operation_id,a.phase,a.ordinal FROM web_provider_attempts a JOIN web_operations o ON o.id=a.operation_id
     WHERE a.state='sent' AND o.status IN ('published','cancelled','failed') LIMIT 100`,

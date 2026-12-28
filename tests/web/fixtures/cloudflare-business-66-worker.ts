@@ -1,4 +1,5 @@
 import type { DurableSQLStorage } from '../../../apps/server/cloudflare/store.ts';
+import type { BusinessStore, SchemaObjectType } from '../../../apps/server/platform/store-contract.ts';
 import { WebBusinessObject as Business54 } from './cloudflare-business-54-worker.ts';
 export { WebOperatorService, default } from './cloudflare-business-54-worker.ts';
 
@@ -148,15 +149,45 @@ export class WebBusinessObject extends Business54 {
     }
     if (url.pathname === '/__test/66b-schema' && request.method === 'POST') {
       // each schema question answered by the store (from its in-memory copy) and by SQLite itself, side by side.
-      const { queries } = (await request.json()) as { queries: { sql: string; params?: string[] }[] };
-      const store = (this as unknown as { store: { all(sql: string, ...params: string[]): unknown[] } }).store;
+      const { queries, exists } = (await request.json()) as {
+        queries: { sql: string; params?: string[] }[];
+        exists: { name: string; type?: SchemaObjectType }[];
+      };
+      const store = (this as unknown as { store: BusinessStore }).store;
       settle();
       const before = counts.rowsRead;
       const memo = queries.map((q) => store.all(q.sql, ...(q.params ?? [])));
+      const has = exists.map((q) => store.has(q.name, q.type));
       settle();
       const memoRows = counts.rowsRead - before;
       const direct = queries.map((q) => this.raw.sql.exec(q.sql, ...(q.params ?? [])).toArray());
-      return Response.json({ memo, direct, memoRows });
+      const present = exists.map(
+        (q) =>
+          this.raw.sql
+            .exec('SELECT 1 FROM sqlite_master WHERE name=? AND type=coalesce(?,type)', q.name, q.type ?? null)
+            .toArray().length > 0,
+      );
+      // The copy follows the store's own DDL: created, renamed, created again and dropped inside a transaction that fails, dropped.
+      const ddl: boolean[] = [];
+      const ask = () => ddl.push(store.has('test66b_a', 'table'), store.has('test66b_b', 'table'));
+      ask();
+      store.run('CREATE TABLE test66b_a(id TEXT) STRICT');
+      ask();
+      store.run('ALTER TABLE test66b_a RENAME TO test66b_b');
+      ask();
+      try {
+        store.transaction(() => {
+          store.run('CREATE TABLE test66b_a(id TEXT) STRICT');
+          store.run('DROP TABLE test66b_b');
+          ask();
+          throw new Error('TEST66B_ROLLBACK');
+        });
+      } catch {
+        ask();
+      }
+      store.run('DROP TABLE test66b_b');
+      ask();
+      return Response.json({ memo, direct, has, present, memoRows, ddl });
     }
     if (url.pathname === '/__test/66-due') return Response.json(await this.due66());
     if (url.pathname === '/__test/66-retention')

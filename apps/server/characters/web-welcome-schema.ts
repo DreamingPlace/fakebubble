@@ -47,5 +47,4 @@ export function installWebWelcomeLines(store: BusinessStore) {
   });
 }
 
-export const webWelcomeLinesInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_welcome_schema'");
+export const webWelcomeLinesInstalled = (store: Pick<BusinessStore, 'has'>) => store.has('web_welcome_schema', 'table');

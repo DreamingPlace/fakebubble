@@ -26,7 +26,7 @@ export interface BroadcastHistoryRow {
 }
 /** The broadcast messages of one conversation older than `before`, newest first (at most 51, like history's own page). */
 export function broadcastHistoryRows(
-  store: Pick<BusinessStore, 'all' | 'get'>,
+  store: Pick<BusinessStore, 'all' | 'get' | 'has'>,
   scope: BroadcastScope,
   before: number | null,
 ): BroadcastHistoryRow[] {
@@ -46,7 +46,7 @@ export function broadcastHistoryRows(
 
 /** The ids (oldest first) and sequence numbers of the broadcast messages the writer may read as the character's own, before an input. */
 export function broadcastContextMessages(
-  store: Pick<BusinessStore, 'all' | 'get'>,
+  store: Pick<BusinessStore, 'all' | 'get' | 'has'>,
   scope: BroadcastScope & { characterId: string },
   beforeSeq: number,
 ): { id: string; seq: number }[] {
@@ -66,7 +66,7 @@ export function broadcastContextMessages(
 
 /** Whether a message is a broadcast message of this player's own conversation (the publisher's source check). */
 export function isBroadcastMessage(
-  store: Pick<BusinessStore, 'get'>,
+  store: Pick<BusinessStore, 'get' | 'has'>,
   scope: BroadcastScope & { characterId: string },
   messageId: string,
 ) {
@@ -85,7 +85,7 @@ export function isBroadcastMessage(
 
 /** The clip of a voice message the player owns, or null when the message is not a broadcast voice message. */
 export function broadcastAudio(
-  store: Pick<BusinessStore, 'get'>,
+  store: Pick<BusinessStore, 'get' | 'has'>,
   scope: BroadcastScope,
   messageId: string,
   mediaId: string,

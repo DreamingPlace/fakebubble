@@ -115,7 +115,10 @@ test('every known provider call lands in the aggregate table at LIST price; the 
   );
 
   const inspect = inspectWebAuthority(
-    { all: <T>(sql: string, ...p: (string | number)[]) => f.store.all<T>(sql, ...p) },
+    {
+      all: <T>(sql: string, ...p: (string | number)[]) => f.store.all<T>(sql, ...p),
+      has: (name, type) => f.store.has(name, type),
+    },
     { active: 'inline', inline: [], r2: [] },
     {},
     [] as never,

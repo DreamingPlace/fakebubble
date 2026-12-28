@@ -663,7 +663,7 @@ function shortTermMessages(store: WebStore, scope: CharacterScope, jobIds: reado
 /** The first purpose of each of her last published replies that carried a plan, oldest first (at most MAX_RECENT_AIMS). */
 function recentAimsKey(store: WebStore, operationIds: readonly string[]) {
   const aims: string[] = [];
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_candidates'")) return {};
+  if (!store.has('web_provider_candidates', 'table')) return {};
   const last = operationIds.slice(-12);
   const candidates = new Map(
     last.length

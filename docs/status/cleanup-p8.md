@@ -65,7 +65,7 @@ the cost was a start stopped on a database that has run for months (`web_turn*` 
 Now:
 
 - `applyStep` guards a fresh install with the step's own names, exactly: every table, index and trigger its DDL creates (read from the DDL
-  by `defineStep`), asked as one `SELECT name,sql FROM sqlite_master WHERE name IN (…)` that the Cloudflare store answers from memory.
+  by `defineStep`), each asked with `store.has`, which the Cloudflare store answers from memory.
   An object of another step with the same prefix is not the step's business; a real leftover of the step's own names still stops the start
   with the step's STOP code.
 - `replaces` names an object the step rebuilds over an existing one (the material step replaces `web_provider_voice_bindings_no_update`):

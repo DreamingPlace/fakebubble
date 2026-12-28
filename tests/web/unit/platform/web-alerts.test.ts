@@ -11,6 +11,8 @@ import {
 } from '../../../../apps/server/cloudflare/web-alerts.ts';
 import { ALERT_DEFAULTS, webPublicFromEnv, type WebAlertConfig } from '../../../../config/web-public.ts';
 import { DomainError } from '../../../../packages/domain/errors.ts';
+import type { SchemaObjectType } from '../../../../apps/server/platform/store-contract.ts';
+import { databaseHas } from '../../../../apps/server/platform/store.ts';
 
 const T0 = Date.parse('2026-10-11T00:30:00.000Z');
 const config: WebAlertConfig = {
@@ -36,6 +38,7 @@ function fixture(overrides: Partial<WebAlertConfig> = {}, budget: AlertBudgetRow
   const store = {
     get: (sql: string, ...args: never[]) => db.prepare(sql).get(...args),
     all: (sql: string, ...args: never[]) => db.prepare(sql).all(...args),
+    has: (name: string, type?: SchemaObjectType) => databaseHas(db, name, type),
   };
   let now = T0;
   const mails: { subject: string; text: string }[] = [];
@@ -184,7 +187,11 @@ test('a throwing evaluator does not stop the others, and its error text is not r
   f.db.exec('DROP TABLE web_operations');
   for (let i = 0; i < 5; i++) await f.alerts.recordError();
   const alerts = new WebAlerts({
-    store: { get: (sql: string, ...a: never[]) => f.db.prepare(sql).get(...a), all: () => [] } as never,
+    store: {
+      get: (sql: string, ...a: never[]) => f.db.prepare(sql).get(...a),
+      all: () => [],
+      has: (name: string, type?: SchemaObjectType) => databaseHas(f.db, name, type),
+    } as never,
     clock: { now: () => f.now() },
     config,
     mail: { send: async (message) => void f.mails.push(message) },
@@ -312,6 +319,7 @@ function heldFixture() {
   const store = {
     get: (sql: string, ...args: never[]) => f.db.prepare(sql).get(...args),
     all: (sql: string, ...args: never[]) => f.db.prepare(sql).all(...args),
+    has: (name: string, type?: SchemaObjectType) => databaseHas(f.db, name, type),
   };
   const alerts = new WebAlerts({
     store: store as never,

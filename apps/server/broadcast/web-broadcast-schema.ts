@@ -72,8 +72,7 @@ export function installWebBroadcast(store: BusinessStore) {
   applyStep(store, BROADCAST_SCHEMA, { present: true });
 }
 
-export const webBroadcastInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_broadcast_schema'");
+export const webBroadcastInstalled = (store: Pick<BusinessStore, 'has'>) => store.has('web_broadcast_schema', 'table');
 
 /**
  * Retention. A broadcast's messages and recipient rows are the player's data: they go with the world (account deletion, a closed
@@ -105,7 +104,7 @@ export function purgeBroadcastCharacter(store: BusinessStore, characterId: strin
   );
 }
 /** Rows still holding a player's message for a world (the audits assert zero after a purge). */
-export function broadcastResidue(store: Pick<BusinessStore, 'get'>, worldId: string) {
+export function broadcastResidue(store: Pick<BusinessStore, 'get' | 'has'>, worldId: string) {
   if (!webBroadcastInstalled(store)) return 0;
   return store.get<{ n: number }>(
     `SELECT (SELECT count(*) FROM web_broadcast_messages WHERE world_id=?)+

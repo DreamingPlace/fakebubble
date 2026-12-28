@@ -60,38 +60,48 @@ import { endGroupTurns, groupTurnActive } from '../groups/web-group-turns-schema
  * A group turn is charged once, on its first reply: the private price of the same turn times the owner's multiplier as it was at
  * admission (`tenths`), however many characters answer. It is settled when the turn has ended, over all its replies.
  */
-type Reader = Pick<BusinessStore, 'get' | 'all'>;
-type Writer = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>;
+type Reader = Pick<BusinessStore, 'get' | 'all' | 'has'>;
+type Writer = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>;
 type Flagged = ModelFlags;
 
-const tableExists = (store: Pick<BusinessStore, 'get'>, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
 /** Tables of 123_model_choice.sql: an older database has no model choice, whatever the flag says. */
-export const modelChoiceTablesExist = (store: Pick<BusinessStore, 'get'>) =>
-  tableExists(store, 'web_points_balance') && tableExists(store, 'web_operation_models');
+export const modelChoiceTablesExist = (store: Pick<BusinessStore, 'has'>) =>
+  store.has('web_points_balance', 'table') && store.has('web_operation_models', 'table');
 
 /**
  * The models offered right now, or null while the feature is off. PLAYER_TEXT_MODELS (and the provider key) is
  * a ceiling and the owner's table decides the rest - a model that is outside the ceiling or switched off is not in this list.
  * DeepSeek stays the internal backup and house reviewer whatever this says (routing never asks the table about it).
  */
-export function offeredModels(store: Pick<BusinessStore, 'get' | 'all'> & Flagged): readonly PlayerModelId[] | null {
+export function offeredModels(
+  store: Pick<BusinessStore, 'get' | 'all' | 'has'> & Flagged,
+): readonly PlayerModelId[] | null {
   return modelChoiceTablesExist(store) ? offeredGlobally(store) : null;
 }
 /**
  * True for a principal with a points account: the feature is on and the player is registered (holds the signup bonus or an email login
  * as a guest or as an invited player whose grant lapsed - see isRegistered). `now` is only needed to see an expired grant.
  */
-export const hasPoints = (store: Pick<BusinessStore, 'get' | 'all'> & Flagged, principalId: string, now?: number) =>
-  offeredModels(store) !== null && isRegisteredTier(store, principalId, now);
+export const hasPoints = (
+  store: Pick<BusinessStore, 'get' | 'all' | 'has'> & Flagged,
+  principalId: string,
+  now?: number,
+) => offeredModels(store) !== null && isRegisteredTier(store, principalId, now);
 /** An entitled player or an account: may choose a model. */
-export const isInvited = (store: Pick<BusinessStore, 'get' | 'all'> & Flagged, principalId: string, now?: number) =>
-  offeredModels(store) !== null && playerTier(store, principalId, now) === 'invited';
+export const isInvited = (
+  store: Pick<BusinessStore, 'get' | 'all' | 'has'> & Flagged,
+  principalId: string,
+  now?: number,
+) => offeredModels(store) !== null && playerTier(store, principalId, now) === 'invited';
 /**
  * May this principal pick a model? Registered and invited players whenever their tier is offered anything; a guest only when
  * the owner allows its tier more than one model (a guest reply costs one trial reply whatever the model).
  */
-export function canChooseModel(store: Pick<BusinessStore, 'get' | 'all'> & Flagged, principalId: string, now?: number) {
+export function canChooseModel(
+  store: Pick<BusinessStore, 'get' | 'all' | 'has'> & Flagged,
+  principalId: string,
+  now?: number,
+) {
   if (offeredModels(store) === null) return false;
   const tier = playerTier(store, principalId, now);
   if (!tier) return false;
@@ -135,7 +145,7 @@ export function grantRoom(store: Reader & Flagged, principalId: string, now: num
 
 /** The cheapest reply (voice included) the principal's tier offers: below it the old "free replies used up" answer applies. */
 export function cheapestReplyPoints(
-  store: Pick<BusinessStore, 'get' | 'all'> & Flagged,
+  store: Pick<BusinessStore, 'get' | 'all' | 'has'> & Flagged,
   principalId: string,
   now?: number,
 ) {
@@ -189,7 +199,7 @@ export function setPlayerModel(store: Writer & Flagged, now: number, principalId
  * bonus reply in the opening balance. Counter replies (trial_used + trial_reserved) and the extra trial replies (derived
  * accounting, web_free_operations) are both subtracted from the trial allowance; floored at 0.
  */
-export function unusedTrial(store: Pick<BusinessStore, 'get'> & Flagged, principalId: string) {
+export function unusedTrial(store: Pick<BusinessStore, 'get' | 'has'> & Flagged, principalId: string) {
   const row = store.get<{ used: number; reserved: number }>(
     'SELECT trial_used used,trial_reserved reserved FROM web_principals WHERE id=?',
     principalId,

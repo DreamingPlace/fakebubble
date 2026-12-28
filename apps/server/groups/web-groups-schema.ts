@@ -56,21 +56,20 @@ export const GROUP_EVENTS_SCHEMA = defineStep({
 });
 
 /** Both steps have run: the events step needs the groups, so its marker answers for the two. */
-export const webGroupsInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='${EVENTS_MARKER}'`);
+export const webGroupsInstalled = (store: Pick<BusinessStore, 'has'>) => store.has(EVENTS_MARKER, 'table');
 
 /** Installs the step when it has not run and checks it either way. Idempotent. */
-export function installWebGroups(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>) {
+export function installWebGroups(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>) {
   applyStep(store, GROUPS_SCHEMA, { storedStatements: true });
 }
 
 /** Installs the events step when it has not run and checks it either way. Idempotent; it references the groups, so it runs after them. */
-export function installWebGroupEvents(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>) {
+export function installWebGroupEvents(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>) {
   applyStep(store, GROUP_EVENTS_SCHEMA, { storedStatements: true });
 }
 
 /** Every group of the world goes with the player (an expired guest, an inactive account, 删除我的账号). */
-export function purgeGroupsWorld(store: Pick<BusinessStore, 'get' | 'run'>, worldId: string) {
+export function purgeGroupsWorld(store: Pick<BusinessStore, 'get' | 'run' | 'has'>, worldId: string) {
   if (!webGroupsInstalled(store)) return;
   for (const table of [EVENTS, MEMBERS])
     store.run(`DELETE FROM ${table} WHERE group_id IN (SELECT id FROM ${GROUPS} WHERE world_id=?)`, worldId);
@@ -81,7 +80,7 @@ export function purgeGroupsWorld(store: Pick<BusinessStore, 'get' | 'run'>, worl
  * A deleted character leaves every group without an event, and the events that name it go too: nothing can say who it was any more.
  * The groups stay.
  */
-export function purgeGroupsCharacter(store: Pick<BusinessStore, 'get' | 'run'>, characterId: string) {
+export function purgeGroupsCharacter(store: Pick<BusinessStore, 'get' | 'run' | 'has'>, characterId: string) {
   if (!webGroupsInstalled(store)) return;
   for (const table of [EVENTS, MEMBERS]) store.run(`DELETE FROM ${table} WHERE character_id=?`, characterId);
 }

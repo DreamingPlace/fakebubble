@@ -35,7 +35,7 @@ test('a welcome line may carry a 情境 note of at most 200 characters, no contr
 });
 
 test('the note is never spoken: the clip manifest (what the audio is keyed to) is the same with and without it', () => {
-  const store = { publicFreeTier: false, get: () => undefined, all: () => [] } as never;
+  const store = { publicFreeTier: false, get: () => undefined, all: () => [], has: () => false } as never;
   const profile = (context?: string) => ({
     presentation: {
       welcomes: [

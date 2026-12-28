@@ -48,23 +48,21 @@ const REQUIRED = [
   'web_guest_retention',
 ];
 
-type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>;
-export const cost66Installed = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='${MARKER}'`);
+type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>;
+export const cost66Installed = (store: Pick<BusinessStore, 'has'>) => store.has(MARKER, 'table');
 
 /** Installs the step when it has not run (on a database that has the four tables) and checks it either way. Idempotent. */
 export function installCost66(store: Store) {
-  for (const table of REQUIRED)
-    if (!store.get(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='${table}'`)) return;
+  for (const table of REQUIRED) if (!store.has(table, 'table')) return;
   applyStep(store, COST66_SCHEMA, { storedStatements: true });
 }
 
 const idHash = (id: string) => createHash('sha256').update(id).digest('hex');
 /** Whether this shared reservation is known to be settled in the budget Worker (false before the step has run). */
-export function sharedSettled(store: Pick<BusinessStore, 'get'>, id: string) {
+export function sharedSettled(store: Pick<BusinessStore, 'get' | 'has'>, id: string) {
   return cost66Installed(store) && !!store.get(`SELECT 1 FROM ${SETTLED} WHERE id_sha256=?`, idHash(id));
 }
 /** Records that the budget Worker accepted the settlement (after its RPC returned). No-op before the step has run. */
-export function markSharedSettled(store: Pick<BusinessStore, 'get' | 'run'>, id: string) {
+export function markSharedSettled(store: Pick<BusinessStore, 'get' | 'run' | 'has'>, id: string) {
   if (cost66Installed(store)) store.run(`INSERT OR IGNORE INTO ${SETTLED}(id_sha256) VALUES (?)`, idHash(id));
 }

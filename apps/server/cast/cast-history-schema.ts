@@ -59,14 +59,14 @@ export const CAST_HISTORY_SCHEMA = defineStep({
   statements,
 });
 
-type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>;
+type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>;
 
 /**
  * Installs the step when it has not run (needs the draft table of migration 129: without it nothing is installed) and checks it
  * either way. Idempotent; safe to call from inside a transaction.
  */
 export function installCastHistory(store: Store) {
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cast_draft'")) return;
+  if (!store.has('web_cast_draft', 'table')) return;
   // The stored DDL is the statement that was digested: a table or trigger changed behind the marker's back is a mismatch too.
   applyStep(store, CAST_HISTORY_SCHEMA, { storedStatements: true });
 }

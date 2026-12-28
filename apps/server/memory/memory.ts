@@ -52,10 +52,7 @@ const activeFact = (store: Store, scope: CharacterScope, factKey: string) =>
     factKey,
   );
 function requireFactsTable(store: Store, scope: CharacterScope) {
-  ensure(
-    store.get(scope, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_facts'"),
-    'WEB_MEMORY_MIGRATION_REQUIRED',
-  );
+  ensure(store.has(scope, 'memory_facts', 'table'), 'WEB_MEMORY_MIGRATION_REQUIRED');
 }
 
 /** Before any write: every fact op cites player messages of this conversation; update/retire need an active fact. */
@@ -395,7 +392,7 @@ export function recallMemories(
  * function of the stored facts so the prompt prefix stays byte-stable until a fact actually changes.
  */
 export function recallPlayerFacts(store: Store, scope: CharacterScope): { factKey: string; statement: string }[] {
-  if (!store.get(scope, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_facts'")) return [];
+  if (!store.has(scope, 'memory_facts', 'table')) return [];
   return store
     .all<{ fact_key: string; statement: string }>(
       scope,

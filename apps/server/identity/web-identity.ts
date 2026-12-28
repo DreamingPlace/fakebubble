@@ -181,7 +181,7 @@ export class WebIdentity {
   /** Schema 118: an email login bound to the principal. Older schemas have none. */
   hasLogin(principalId: string) {
     return (
-      !!this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_player_logins'") &&
+      this.store.has('web_player_logins', 'table') &&
       !!this.store.get('SELECT 1 FROM web_player_logins WHERE principal_id=?', principalId)
     );
   }

@@ -40,8 +40,7 @@ export function installWebFeedback(store: BusinessStore) {
   applyStep(store, FEEDBACK_SCHEMA, { present: true });
 }
 
-export const webFeedbackInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_feedback_schema'");
+export const webFeedbackInstalled = (store: Pick<BusinessStore, 'has'>) => store.has('web_feedback_schema', 'table');
 
 export function purgeFeedbackWorld(store: BusinessStore, worldId: string) {
   if (!webFeedbackInstalled(store)) return;
@@ -59,7 +58,7 @@ export function purgeFeedbackCharacter(store: BusinessStore, characterId: string
   if (!webFeedbackInstalled(store)) return;
   store.run('DELETE FROM web_feedback WHERE character_id=?', characterId);
 }
-export function feedbackResidue(store: Pick<BusinessStore, 'get'>, worldId: string) {
+export function feedbackResidue(store: Pick<BusinessStore, 'get' | 'has'>, worldId: string) {
   if (!webFeedbackInstalled(store)) return 0;
   return store.get<{ n: number }>(
     `SELECT (SELECT count(*) FROM web_feedback WHERE world_id=?)+

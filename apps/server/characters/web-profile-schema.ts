@@ -34,8 +34,7 @@ export const PROFILE_IMPORT_SCHEMA = defineStep({
 export function installProfileImport(store: BusinessStore) {
   applyStep(store, PROFILE_IMPORT_SCHEMA);
 }
-export const profileImportInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE name='web_profile_schema'");
+export const profileImportInstalled = (store: Pick<BusinessStore, 'has'>) => store.has('web_profile_schema');
 
 export interface CodeRow {
   character_id: string;
@@ -44,7 +43,7 @@ export interface CodeRow {
   avatar_file: string | null;
   voice_reference_id: string | null;
 }
-type Read = Pick<BusinessStore, 'get' | 'all'>;
+type Read = Pick<BusinessStore, 'get' | 'all' | 'has'>;
 export const allCodes = (store: Read): CodeRow[] =>
   profileImportInstalled(store)
     ? store.all<CodeRow>('SELECT character_id,code,code_key,avatar_file,voice_reference_id FROM web_profile_codes')

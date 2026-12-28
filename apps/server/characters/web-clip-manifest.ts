@@ -72,7 +72,7 @@ export function effectiveVoice(
   if (bound) {
     const live = latestBinding(store, characterId);
     // Look up the last prepared material as a fallback for bindings without a Fish reference.
-    const prepared = store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", 'web_character_materials')
+    const prepared = store.has('web_character_materials', 'table')
       ? store.get<{ reference_id: string }>(
           `SELECT reference_id FROM web_character_materials WHERE character_id=? AND profile_id=? AND voice_revision=?
           ORDER BY created_at DESC,rowid DESC LIMIT 1`,

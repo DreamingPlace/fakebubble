@@ -1,6 +1,6 @@
 import type { BusinessStore } from '../platform/store-contract.ts';
 
-type Reader = Pick<BusinessStore, 'get' | 'all'>;
+type Reader = Pick<BusinessStore, 'get' | 'all' | 'has'>;
 type ModelRef = { provider: string; model: string } | null;
 
 /**
@@ -43,9 +43,6 @@ const FIXED_CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
 /** A reply-end detail: a code, optionally followed by the provider's HTTP status and error type. */
 const END_DETAIL = /^[A-Z][A-Z0-9_]{0,63}(:[0-9]{3}(:[A-Za-z0-9_.-]{1,64})?)?$/;
 
-const has = (store: Reader, table: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", table);
-
 export function webReplyLine(store: Reader, operationId: string, now?: number): WebReplyLine | null {
   const op = store.get<{ status: string; failure_code?: string | null; created_at?: number }>(
     'SELECT status,failure_code,created_at FROM web_operations WHERE id=?',
@@ -53,7 +50,7 @@ export function webReplyLine(store: Reader, operationId: string, now?: number): 
   );
   if (!op || !['published', 'failed', 'unknown'].includes(op.status)) return null;
   const outcome = op.status as WebReplyLine['outcome'];
-  const model = has(store, 'web_operation_models')
+  const model = store.has('web_operation_models', 'table')
     ? store.get<{
         chosen: string;
         voice: number;
@@ -65,7 +62,7 @@ export function webReplyLine(store: Reader, operationId: string, now?: number): 
         backup: number;
       }>('SELECT * FROM web_operation_models WHERE operation_id=?', operationId)
     : undefined;
-  const abandoned = has(store, 'web_provider_backups')
+  const abandoned = store.has('web_provider_backups', 'table')
     ? store
         .all<{ code: string }>(
           'SELECT code FROM web_provider_backups WHERE operation_id=? ORDER BY phase,generation',
@@ -73,7 +70,7 @@ export function webReplyLine(store: Reader, operationId: string, now?: number): 
         )
         .map((row) => row.code)
     : [];
-  const metrics = has(store, 'web_operation_metrics')
+  const metrics = store.has('web_operation_metrics', 'table')
     ? store.get<{ text_stage_ms: number | null; audio_stage_ms: number | null }>(
         'SELECT text_stage_ms,audio_stage_ms FROM web_operation_metrics WHERE operation_id=?',
         operationId,
@@ -81,7 +78,7 @@ export function webReplyLine(store: Reader, operationId: string, now?: number): 
     : undefined;
   const voiced =
     outcome === 'published' &&
-    has(store, 'web_publication_items') &&
+    store.has('web_publication_items', 'table') &&
     !!store.get(
       "SELECT 1 FROM web_publication_items WHERE operation_id=? AND origin='narrative' AND media_id IS NOT NULL LIMIT 1",
       operationId,
@@ -105,7 +102,7 @@ export function webReplyLine(store: Reader, operationId: string, now?: number): 
     line.failureCode = op.failure_code && FIXED_CODE.test(op.failure_code) ? op.failure_code : null;
     line.ageAtFailureMs =
       now !== undefined && typeof op.created_at === 'number' ? ageAtFailure(Math.max(0, now - op.created_at)) : null;
-    const end = has(store, 'web_reply_ends')
+    const end = store.has('web_reply_ends', 'table')
       ? store.get<{ code: string | null; stage: string | null; detail: string | null }>(
           'SELECT code,stage,detail FROM web_reply_ends WHERE operation_id=? AND outcome IS NOT NULL',
           operationId,

@@ -143,7 +143,7 @@ export class WebCharacterPreviewRunner {
     this.nextId = nextId;
     this.compare = new WebReviewCompareRunner(store, clock, generator, budget, nextId);
     this.rehearsal = new WebRehearsalRunner(store, clock, generator, budget, nextId);
-    this.hasRuns = !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_preview_rejected'");
+    this.hasRuns = store.has('web_preview_rejected', 'table');
     this.tickets = previewLedger(store);
     this.unsettled = new UnsettledBills(this.tickets.table);
   }

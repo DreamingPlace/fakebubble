@@ -57,10 +57,9 @@ export const REVIEW_COMPARE_SCHEMA = defineStep({
 export function installReviewCompare(store: BusinessStore) {
   applyStep(store, REVIEW_COMPARE_SCHEMA);
 }
-export const reviewCompareInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE name='web_review_compare_schema'");
+export const reviewCompareInstalled = (store: Pick<BusinessStore, 'has'>) => store.has('web_review_compare_schema');
 /** Compare cases being generated right now: they share the preview queue's one text slot. */
-export function reviewCompareRunning(store: Pick<BusinessStore, 'get'>) {
+export function reviewCompareRunning(store: Pick<BusinessStore, 'get' | 'has'>) {
   if (!reviewCompareInstalled(store)) return 0;
   return store.get<{ n: number }>("SELECT count(*) n FROM web_review_compare_cases WHERE status='generating'")!.n;
 }

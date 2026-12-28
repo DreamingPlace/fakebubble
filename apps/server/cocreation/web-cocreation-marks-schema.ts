@@ -29,10 +29,10 @@ export const COCREATION_MARKS_SCHEMA = defineStep({
 });
 export const COCREATION_ITEM_HOW = ['rejected', 'copied', 'handled'] as const;
 
-export const marksTableExists = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_marks_schema'");
+export const marksTableExists = (store: Pick<BusinessStore, 'has'>) =>
+  store.has('web_cocreation_marks_schema', 'table');
 
 export function installCocreationMarks(store: BusinessStore) {
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_submissions'")) return;
+  if (!store.has('web_cocreation_submissions', 'table')) return;
   applyStep(store, COCREATION_MARKS_SCHEMA);
 }

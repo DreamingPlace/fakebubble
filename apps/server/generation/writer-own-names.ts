@@ -87,7 +87,7 @@ export const ownNamesFromAliases = (aliases: readonly { text: string; kind: stri
 
 /** The own names of a v8 request: the PUBLISHED cast file's aliases merged with the profile settings. Public data of this character only. */
 export function writerOwnNames(
-  store: Pick<BusinessStore, 'get' | 'all'>,
+  store: Pick<BusinessStore, 'get' | 'all' | 'has'>,
   characterId: string,
   template: { name?: string; authorCanon?: unknown },
 ): OwnName[] {

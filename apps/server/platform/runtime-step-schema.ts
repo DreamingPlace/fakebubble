@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
-import type { SQLInputValue } from './store-contract.ts';
+import type { SchemaObjectType, SQLInputValue } from './store-contract.ts';
 
 /**
  * The one digest-and-verify path of the runtime steps (`runtime-steps.ts` runs them in order; this file is what each of them does).
@@ -12,8 +12,8 @@ import type { SQLInputValue } from './store-contract.ts';
  * `digestOf` when the digest covers more than it creates (a trigger rebuilt in place). The digest inputs of an installed step never
  * change: a changed statement is a new step with its own marker, never an edit.
  *
- * Every schema question below has the exact shape the Cloudflare store answers from its in-memory copy of `sqlite_master`
- * (`WebDurableStore`: EXISTS, SQL_IN); a differently worded question reads every schema row, about forty times at every start.
+ * Whether an object exists is asked with `store.has`, and its stored statement in the exact shape the Cloudflare store answers from its
+ * in-memory copy of `sqlite_master` (`WebDurableStore`: SQL_IN); a differently worded question reads every schema row.
  */
 
 /** What a step needs of a database. The budget object adapts its own storage to this. */
@@ -21,6 +21,7 @@ export interface StepStore {
   get<T>(sql: string, ...params: SQLInputValue[]): T | undefined;
   all<T>(sql: string, ...params: SQLInputValue[]): T[];
   run(sql: string, ...params: SQLInputValue[]): unknown;
+  has(name: string, type?: SchemaObjectType): boolean;
   transaction<T>(work: () => T): T;
 }
 
@@ -65,8 +66,8 @@ export function defineStep(spec: {
 }
 
 /** Whether the step has run: its marker table exists. */
-export const stepInstalled = (store: Pick<StepStore, 'get'>, step: Pick<SchemaStep, 'marker'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", step.marker);
+export const stepInstalled = (store: Pick<StepStore, 'has'>, step: Pick<SchemaStep, 'marker'>) =>
+  store.has(step.marker, 'table');
 
 /** Runs the step's statements, in order. */
 export function runStatements(store: Pick<StepStore, 'run'>, step: SchemaStep) {
@@ -107,13 +108,12 @@ function storedObjects(store: Pick<StepStore, 'all'>, names: readonly string[]) 
 }
 
 /** The names among `names` that exist, as objects of any kind. A step that cannot use `applyStep` guards its fresh install with this. */
-export const existingNames = (store: Pick<StepStore, 'all'>, names: readonly string[]) => [
-  ...storedObjects(store, names).keys(),
-];
+export const existingNames = (store: Pick<StepStore, 'has'>, names: readonly string[]) =>
+  names.filter((name) => store.has(name));
 
 /** Every table, index and trigger the step creates is there. An object of the same prefix that is not the step's is none of its business. */
-export const verifyObjectsPresent = (store: Pick<StepStore, 'all'>, step: SchemaStep) =>
-  ensure(storedObjects(store, step.names).size === step.names.length, step.stop);
+export const verifyObjectsPresent = (store: Pick<StepStore, 'has'>, step: SchemaStep) =>
+  ensure(existingNames(store, step.names).length === step.names.length, step.stop);
 
 /** Every object the step creates is stored as the statement that was digested: a table or trigger changed behind the marker is a mismatch. */
 export function verifyStoredStatements(store: Pick<StepStore, 'all'>, step: SchemaStep) {
@@ -152,7 +152,7 @@ export function applyStep(store: StepStore, step: SchemaStep, hooks: StepHooks =
     if (!stepInstalled(store, step)) {
       if (!hooks.unguarded) {
         const own = step.names.filter((name) => !hooks.replaces?.includes(name));
-        ensure(storedObjects(store, own).size === 0, step.stop);
+        ensure(existingNames(store, own).length === 0, step.stop);
       }
       (hooks.create ?? ((target: StepStore) => runStatements(target, step)))(store);
       if (step.markerDdl !== null) store.run(step.markerDdl);

@@ -28,8 +28,7 @@ export const PREVIEW_DRAFT_MODEL_SCHEMA = defineStep({
 export function installPreviewDraftModels(store: BusinessStore) {
   applyStep(store, PREVIEW_DRAFT_MODEL_SCHEMA);
 }
-const installed = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_preview_draft_models'");
+const installed = (store: Pick<BusinessStore, 'has'>) => store.has('web_preview_draft_models', 'table');
 
 /**
  * A single 预演 drafts with the v7 writer, so its model key is the plain v7 column of a model. Anything else (a 新 writer, a profile
@@ -41,7 +40,7 @@ export function previewDraftColumn(key: unknown) {
   return column;
 }
 /** The model a 预演 was queued with, or null for the default (DeepSeek, as it always was). */
-export function previewDraftModel(store: Pick<BusinessStore, 'get'>, previewId: string): string | null {
+export function previewDraftModel(store: Pick<BusinessStore, 'get' | 'has'>, previewId: string): string | null {
   if (!installed(store)) return null;
   return (
     store.get<{ model_key: string }>('SELECT model_key FROM web_preview_draft_models WHERE preview_id=?', previewId)
@@ -50,7 +49,7 @@ export function previewDraftModel(store: Pick<BusinessStore, 'get'>, previewId: 
 }
 /** Inside the transaction that queues the 预演. */
 export function freezePreviewDraftModel(
-  store: Pick<BusinessStore, 'get' | 'run'>,
+  store: Pick<BusinessStore, 'get' | 'run' | 'has'>,
   previewId: string,
   modelKey: string,
   now: number,

@@ -28,7 +28,7 @@ export const GROUP_SETTINGS_SCHEMA = defineStep({
 
 const DEFAULTS: GroupSettings = { priceMultiplier: 2, maxSpeakers: 3, speakerWeights: [45, 40, 15] };
 
-export function installWebGroupSettings(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>) {
+export function installWebGroupSettings(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>) {
   applyStep(store, GROUP_SETTINGS_SCHEMA, { storedStatements: true });
 }
 

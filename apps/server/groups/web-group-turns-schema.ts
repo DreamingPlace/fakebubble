@@ -42,18 +42,17 @@ export const GROUP_TURNS_SCHEMA = defineStep({
   ],
 });
 
-export function installWebGroupTurns(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>) {
+export function installWebGroupTurns(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>) {
   applyStep(store, GROUP_TURNS_SCHEMA, { storedStatements: true });
 }
 
-export const webGroupTurnsInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='${MARKER}'`);
+export const webGroupTurnsInstalled = (store: Pick<BusinessStore, 'has'>) => store.has(MARKER, 'table');
 
 /**
  * True while a group turn of this player has a speaker to come or a reply running: the player's other replies wait for it. A turn
  * whose last reply is final holds nothing back, even before the next pass ends it.
  */
-export const groupTurnRunning = (store: Pick<BusinessStore, 'get'>, principalId: string) =>
+export const groupTurnRunning = (store: Pick<BusinessStore, 'get' | 'has'>, principalId: string) =>
   webGroupTurnsInstalled(store) &&
   !!store.get(
     `SELECT 1 FROM ${TURNS} t JOIN ${SPEAKERS} s ON s.turn_id=t.id LEFT JOIN web_operations o ON o.id=s.operation_id
@@ -65,14 +64,18 @@ export const groupTurnRunning = (store: Pick<BusinessStore, 'get'>, principalId:
  * For the operation of a later speaker, the turn it follows (the first speaker's operation); undefined for any other. A later
  * speaker's input is the line of the speaker before it, not the player's.
  */
-export const followedTurn = (store: Pick<BusinessStore, 'get'>, operationId: string) =>
+export const followedTurn = (store: Pick<BusinessStore, 'get' | 'has'>, operationId: string) =>
   webGroupTurnsInstalled(store)
     ? store.get<{ turn_id: string }>(`SELECT turn_id FROM ${SPEAKERS} WHERE operation_id=? AND position>0`, operationId)
         ?.turn_id
     : undefined;
 
 /** The replies of a group that arrive without autoplay, by operation. */
-export const quietOperations = (store: Pick<BusinessStore, 'get' | 'all'>, worldId: string, conversationId: string) =>
+export const quietOperations = (
+  store: Pick<BusinessStore, 'get' | 'all' | 'has'>,
+  worldId: string,
+  conversationId: string,
+) =>
   new Set(
     webGroupTurnsInstalled(store)
       ? store
@@ -86,11 +89,11 @@ export const quietOperations = (store: Pick<BusinessStore, 'get' | 'all'>, world
   );
 
 /** Whether the turn may still get a reply. */
-export const groupTurnActive = (store: Pick<BusinessStore, 'get'>, turnId: string) =>
+export const groupTurnActive = (store: Pick<BusinessStore, 'get' | 'has'>, turnId: string) =>
   webGroupTurnsInstalled(store) && !!store.get(`SELECT 1 FROM ${TURNS} WHERE id=? AND state='active'`, turnId);
 
 /** Whether this reply is a speaker of a group turn the player has since talked over. */
-export const talkedOver = (store: Pick<BusinessStore, 'get'>, operationId: string) =>
+export const talkedOver = (store: Pick<BusinessStore, 'get' | 'has'>, operationId: string) =>
   webGroupTurnsInstalled(store) &&
   !!store.get(
     `SELECT 1 FROM ${SPEAKERS} s JOIN ${TURNS} t ON t.id=s.turn_id WHERE s.operation_id=? AND t.superseded=1`,
@@ -98,20 +101,24 @@ export const talkedOver = (store: Pick<BusinessStore, 'get'>, operationId: strin
   );
 
 /** Retention: each helper runs INSIDE the caller's transaction. The speakers reference their turn, so they go first. */
-function purge(store: Pick<BusinessStore, 'get' | 'run'>, where: string, ...args: string[]) {
+function purge(store: Pick<BusinessStore, 'get' | 'run' | 'has'>, where: string, ...args: string[]) {
   if (!webGroupTurnsInstalled(store)) return;
   store.run(`DELETE FROM ${SPEAKERS} WHERE ${where}`, ...args);
   store.run(`DELETE FROM ${TURNS} WHERE ${where}`, ...args);
 }
-export const purgeGroupTurnsWorld = (store: Pick<BusinessStore, 'get' | 'run'>, worldId: string) =>
+export const purgeGroupTurnsWorld = (store: Pick<BusinessStore, 'get' | 'run' | 'has'>, worldId: string) =>
   purge(store, 'world_id=?', worldId);
 export const purgeGroupTurnsConversation = (
-  store: Pick<BusinessStore, 'get' | 'run'>,
+  store: Pick<BusinessStore, 'get' | 'run' | 'has'>,
   worldId: string,
   conversationId: string,
 ) => purge(store, 'world_id=? AND conversation_id=?', worldId, conversationId);
 /** Ends the turns still running in a conversation whose content is about to be removed. Runs inside the caller's transaction. */
-export function endGroupTurns(store: Pick<BusinessStore, 'get' | 'run'>, worldId: string, conversationId: string) {
+export function endGroupTurns(
+  store: Pick<BusinessStore, 'get' | 'run' | 'has'>,
+  worldId: string,
+  conversationId: string,
+) {
   if (!webGroupTurnsInstalled(store)) return;
   store.run(
     `UPDATE ${TURNS} SET state='ended',end_code='removed' WHERE world_id=? AND conversation_id=? AND state='active'`,
@@ -124,7 +131,7 @@ export function endGroupTurns(store: Pick<BusinessStore, 'get' | 'run'>, worldId
  * conversation with a reply in flight is not touched).
  */
 export function purgeGroupTurnsSpeaker(
-  store: Pick<BusinessStore, 'get' | 'run'>,
+  store: Pick<BusinessStore, 'get' | 'run' | 'has'>,
   worldId: string,
   conversationId: string,
   characterId: string,

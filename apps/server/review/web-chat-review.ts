@@ -16,8 +16,8 @@ import { closedChatPolicy, ownerOpsInstalled } from '../admin/web-owner-ops-sche
  * This module only reads player data (and assigns a missing code); nothing in it reaches a prompt or a provider.
  */
 
-type Db = Pick<BusinessStore, 'get' | 'all' | 'run'>;
-type Reader = Pick<BusinessStore, 'get' | 'all'>;
+type Db = Pick<BusinessStore, 'get' | 'all' | 'run' | 'has'>;
+type Reader = Pick<BusinessStore, 'get' | 'all' | 'has'>;
 
 export const REVIEW_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const REVIEW_CODE_LENGTH = 4;
@@ -25,11 +25,9 @@ export const ARCHIVE_TTL_MS = 180 * 24 * 60 * 60_000;
 export const NICKNAME_PLACEHOLDER = '〔昵称〕';
 const ARCHIVE_SWEEP_BATCH = 200;
 
-const tableExists = (store: Pick<BusinessStore, 'get'>, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
 /** The tables of 122_chat_review.sql: an older database has no chat review. */
-export const chatReviewTablesExist = (store: Pick<BusinessStore, 'get'>) =>
-  tableExists(store, 'web_review_codes') && tableExists(store, 'web_review_archive');
+export const chatReviewTablesExist = (store: Pick<BusinessStore, 'has'>) =>
+  store.has('web_review_codes', 'table') && store.has('web_review_archive', 'table');
 
 // ---- codes ----------------------------------------------------------------------------------------------------------
 
@@ -72,7 +70,7 @@ export function reviewCodeFor(store: Db, principalId: string, now: number, draw:
 
 /** Every name the player ever had (all 名片 revisions), longest first. */
 export function nicknamesOfWorld(store: Reader, worldId: string): string[] {
-  if (!tableExists(store, 'player_profile_versions')) return [];
+  if (!store.has('player_profile_versions', 'table')) return [];
   const names = new Set<string>();
   for (const row of store.all<{ profile_json: string }>(
     'SELECT profile_json FROM player_profile_versions WHERE world_id=?',
@@ -154,7 +152,7 @@ export type CharacterFacts = { characterId: string; label: string; timeZone: str
 export function characterFacts(store: Reader, characterId: string): CharacterFacts {
   let label: string | null = null,
     timeZone: string | null = null;
-  if (tableExists(store, 'web_character_catalog')) {
+  if (store.has('web_character_catalog', 'table')) {
     const row = store.get<{ profile_json: string }>(
       `SELECT v.profile_json FROM web_character_catalog c
       JOIN web_character_versions v ON v.character_id=c.character_id AND v.version=c.version WHERE c.character_id=?`,
@@ -219,8 +217,8 @@ export function readTranscript(
 ): TranscriptLine[] {
   const facts = characterFacts(store, characterId);
   const withMetrics = reviewChangedKnown(store);
-  const withPlan = tableExists(store, 'web_provider_candidates') && tableExists(store, 'web_publication_items');
-  const withResets = tableExists(store, 'web_chat_resets');
+  const withPlan = store.has('web_provider_candidates', 'table') && store.has('web_publication_items', 'table');
+  const withResets = store.has('web_chat_resets', 'table');
   const messages = store.all<{
     seq: number;
     id: string;
@@ -387,7 +385,7 @@ export function archivePlayerChats(store: Db, principalId: string, worldId: stri
     }
   }
   // An account that had a 玩家编号 is listed under 已关闭账号 (number, closure time, the archive's code) until its copy is gone.
-  if (lines > 0 && code !== null && ownerOpsInstalled(store) && tableExists(store, 'web_player_numbers')) {
+  if (lines > 0 && code !== null && ownerOpsInstalled(store) && store.has('web_player_numbers', 'table')) {
     const number = store.get<{ number: string }>(
       'SELECT number FROM web_player_numbers WHERE principal_id=?',
       principalId,
@@ -411,14 +409,14 @@ export function archivePlayerChats(store: Db, principalId: string, worldId: stri
  * caller's transaction. Returns the number of archived lines removed. The only deleter besides the 180-day sweep.
  */
 export function deleteArchivedChats(store: Db, reviewCode: string) {
-  if (!tableExists(store, 'web_review_archive')) return 0;
+  if (!store.has('web_review_archive', 'table')) return 0;
   const removed = Number(store.run('DELETE FROM web_review_archive WHERE review_code=?', reviewCode).changes);
   if (ownerOpsInstalled(store)) store.run('DELETE FROM web_closed_accounts WHERE review_code=?', reviewCode);
   return removed;
 }
 /** One archived transcript (a code and a character) removed, and the 已关闭账号 row with it once the code has no lines left. */
 export function deleteArchivedTranscript(store: Db, reviewCode: string, characterId: string) {
-  if (!tableExists(store, 'web_review_archive')) return 0;
+  if (!store.has('web_review_archive', 'table')) return 0;
   const removed = Number(
     store.run('DELETE FROM web_review_archive WHERE review_code=? AND character_id=?', reviewCode, characterId).changes,
   );
@@ -439,7 +437,7 @@ export function closedAccountsHaveIdentityColumn(store: Reader) {
 
 /** Deletes archive rows past expires_at, at most one batch per call. Idempotent; the only thing that deletes archive rows. */
 export function sweepReviewArchive(store: Db, now: number) {
-  if (!tableExists(store, 'web_review_archive')) return 0;
+  if (!store.has('web_review_archive', 'table')) return 0;
   const removed = store.run(
     `DELETE FROM web_review_archive WHERE (label,line_order) IN
     (SELECT label,line_order FROM web_review_archive WHERE expires_at<=? LIMIT ${ARCHIVE_SWEEP_BATCH})`,
@@ -456,27 +454,27 @@ export function sweepReviewArchive(store: Db, now: number) {
 }
 /** When the archive next has something to delete (so the alarm wakes for it), or null. */
 export function nextReviewArchiveExpiry(store: Reader) {
-  if (!tableExists(store, 'web_review_archive')) return null;
+  if (!store.has('web_review_archive', 'table')) return null;
   return store.get<{ due: number | null }>('SELECT min(expires_at) due FROM web_review_archive')?.due ?? null;
 }
 
 // ---- the player's own rows ------------------------------------------------------------------------------------------
 
 /** The live code and the banner mark are player data: they go with the player. */
-export function purgeReviewRows(store: Pick<BusinessStore, 'get' | 'run'>, principalId: string) {
-  if (tableExists(store, 'web_review_codes'))
+export function purgeReviewRows(store: Pick<BusinessStore, 'get' | 'run' | 'has'>, principalId: string) {
+  if (store.has('web_review_codes', 'table'))
     store.run('DELETE FROM web_review_codes WHERE principal_id=?', principalId);
-  if (tableExists(store, 'web_review_notice'))
+  if (store.has('web_review_notice', 'table'))
     store.run('DELETE FROM web_review_notice WHERE principal_id=?', principalId);
 }
 /** True while a live code or banner mark of any of these principals remains: the lifecycle audit fails closed on it. */
-export function reviewRowsRemain(store: Pick<BusinessStore, 'get'>, principalIds: string[]) {
+export function reviewRowsRemain(store: Pick<BusinessStore, 'get' | 'has'>, principalIds: string[]) {
   if (principalIds.length === 0) return false;
   const marks = principalIds.map(() => '?').join(',');
   return (
-    (tableExists(store, 'web_review_codes') &&
+    (store.has('web_review_codes', 'table') &&
       !!store.get(`SELECT 1 FROM web_review_codes WHERE principal_id IN (${marks}) LIMIT 1`, ...principalIds)) ||
-    (tableExists(store, 'web_review_notice') &&
+    (store.has('web_review_notice', 'table') &&
       !!store.get(`SELECT 1 FROM web_review_notice WHERE principal_id IN (${marks}) LIMIT 1`, ...principalIds))
   );
 }
@@ -487,7 +485,7 @@ export function reviewRowsRemain(store: Pick<BusinessStore, 'get'>, principalIds
  * character's. The audit fails closed on it.
  */
 export function archiveHasIdentityColumn(store: Reader) {
-  if (!tableExists(store, 'web_review_archive')) return false;
+  if (!store.has('web_review_archive', 'table')) return false;
   return store
     .all<{ name: string }>('PRAGMA table_info(web_review_archive)')
     .some(

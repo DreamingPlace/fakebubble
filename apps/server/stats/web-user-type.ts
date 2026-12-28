@@ -16,13 +16,11 @@ import { policyKind } from '../admission/web-points.ts';
  * nothing in the schema ties the two (the only thing they could share is an email address, which two separate verifications set
  * and which is not a link the system keeps). A type is not invented from that.
  */
-type Reader = Pick<BusinessStore, 'get' | 'all'>;
-const tableExists = (store: Pick<BusinessStore, 'get'>, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
+type Reader = Pick<BusinessStore, 'get' | 'all' | 'has'>;
 
 export function userTypeOf(store: Reader & ModelFlags, principalId: string, now: number): StatsUserType {
   if (
-    tableExists(store, 'web_entitlements') &&
+    store.has('web_entitlements', 'table') &&
     store.get(
       `SELECT 1 FROM web_entitlements e JOIN web_invite_batches b ON b.id=e.batch_id
       WHERE e.principal_id=? AND e.source='invite' AND b.test=1 LIMIT 1`,
@@ -31,7 +29,7 @@ export function userTypeOf(store: Reader & ModelFlags, principalId: string, now:
   )
     return 'test';
   const tier = effectiveTier(store, principalId, now);
-  if (tier?.unlimited || (tableExists(store, 'web_points_policy') && policyKind(store, principalId) === 'unlimited'))
+  if (tier?.unlimited || (store.has('web_points_policy', 'table') && policyKind(store, principalId) === 'unlimited'))
     return 'unlimited';
   if (tier?.kind === 'daily_refill') return 'daily_refill';
   return tier?.kind === 'registered' ? 'registered' : 'guest';

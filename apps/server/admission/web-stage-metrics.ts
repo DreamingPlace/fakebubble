@@ -1,7 +1,7 @@
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /** Per-operation stage metrics. Written only by the business object; schema 114 (114_stage_metrics.sql). */
-type Db = Pick<BusinessStore, 'get' | 'run'>;
+type Db = Pick<BusinessStore, 'get' | 'run' | 'has'>;
 export type FallbackReason = 'audio_wait' | 'rate_limited';
 
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -9,9 +9,9 @@ const gap = (from: number | null, now: number) => (from === null ? 0 : Math.max(
 
 /** The metrics tables exist (114_stage_metrics.sql applied); a database without them behaves exactly as before. */
 const known = new WeakMap<object, boolean>();
-export function metricsEnabled(store: Pick<BusinessStore, 'get'>): boolean {
+export function metricsEnabled(store: Pick<BusinessStore, 'get' | 'has'>): boolean {
   if (known.get(store)) return true;
-  const present = !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_operation_metrics'");
+  const present = store.has('web_operation_metrics', 'table');
   if (present) known.set(store, true);
   return present;
 }

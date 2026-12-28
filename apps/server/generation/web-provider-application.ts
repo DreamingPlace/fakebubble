@@ -283,9 +283,7 @@ export class WebProviderApplication {
     // BYOK: the tables are a runtime step (the registry installs them under the same conditions); with BYOK_ENABLED off there is no
     // key store.
     this.byok =
-      players.byok?.enabled === true &&
-      metricsEnabled(store) &&
-      store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_spending'")
+      players.byok?.enabled === true && metricsEnabled(store) && store.has('web_provider_spending', 'table')
         ? new WebByok(store, clock, Buffer.from(config.sealKey, 'base64url'), players.byok)
         : null;
     if (this.byok) this.admission.useByok(this.byok);
@@ -354,7 +352,7 @@ export class WebProviderApplication {
       authorize: this.identity.authorizeInviteAction.bind(this.identity),
     });
     this.turnstileSiteKey = players.turnstileSiteKey ?? null;
-    this.playerAccounts = store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_player_logins'")
+    this.playerAccounts = store.has('web_player_logins', 'table')
       ? new WebPlayerAccounts(store, this.identity, {
           origin: config.origin,
           requestKey: Buffer.from(config.requestKey, 'base64url'),

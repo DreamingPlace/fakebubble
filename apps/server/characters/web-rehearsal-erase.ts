@@ -100,10 +100,9 @@ export function installRehearsalErase(store: BusinessStore) {
     },
   });
 }
-export const rehearsalEraseInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE name='web_rehearsal_erase_schema'");
+export const rehearsalEraseInstalled = (store: Pick<BusinessStore, 'has'>) => store.has('web_rehearsal_erase_schema');
 /** SQL that keeps a list free of runs the owner deleted; '' on a database without the marker table. */
-export const rehearsalNotErased = (store: Pick<BusinessStore, 'get'>, alias = 'r') =>
+export const rehearsalNotErased = (store: Pick<BusinessStore, 'get' | 'has'>, alias = 'r') =>
   rehearsalEraseInstalled(store)
     ? ` AND NOT EXISTS(SELECT 1 FROM web_rehearsal_erased x WHERE x.run_id=${alias}.id)`
     : '';

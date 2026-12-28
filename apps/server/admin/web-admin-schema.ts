@@ -40,7 +40,7 @@ export function requireWebAdminMembership(
   sessionId: string,
   permission: InviteAdminPermission | 'invites.revoke',
 ) {
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_admin_schema'")) return;
+  if (!store.has('web_admin_schema')) return;
   const row = store.get<{ role: string; permissions_json: string }>(
     `SELECT m.role,m.permissions_json
     FROM web_admin_session_members s JOIN web_admin_members m ON m.id=s.member_id WHERE s.session_id=?`,

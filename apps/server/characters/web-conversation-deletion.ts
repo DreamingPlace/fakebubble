@@ -64,10 +64,7 @@ export function installWebConversationDeletion(store: WebRuntimeStore) {
   applyStep(store, CONVERSATION_DELETION_SCHEMA, {
     create: (target) => {
       // The character deletion's own step must have run: the guarded triggers are in its form.
-      ensure(
-        target.get("SELECT 1 FROM sqlite_master WHERE name='web_character_deletion_schema'"),
-        CONVERSATION_DELETION_SCHEMA.stop,
-      );
+      ensure(target.has('web_character_deletion_schema'), CONVERSATION_DELETION_SCHEMA.stop);
       runStatements(target, CONVERSATION_DELETION_SCHEMA);
     },
     verified: (target) => {
@@ -396,7 +393,7 @@ function clearGroupSpeaker(store: WebRuntimeStore, clock: Clock, s: DeletionScop
       store.run(`DELETE FROM dialogue_bubbles WHERE job_id IN (${operationScope})`, ...scopeArgs(s));
       store.run(`DELETE FROM outbox WHERE message_id IN (SELECT id FROM messages WHERE ${authored})`, ...own);
       for (const table of ['web_local_events', 'web_user_events', 'web_feedback', 'web_byok_operations'])
-        if (store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", table))
+        if (store.has(table, 'table'))
           store.run(`DELETE FROM ${table} WHERE operation_id IN (${operationScope})`, ...scopeArgs(s));
       releaseUnsentEmbedHolds(store, ...own);
       detachFollowers(store, ...own);
@@ -447,9 +444,9 @@ export async function eraseDeletedConversationAudio(store: WebRuntimeStore, cloc
   }
   return pending.length;
 }
-const conversationDeletionInstalledSafe = (store: Pick<WebRuntimeStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE name='web_conversation_deletion_schema'");
+const conversationDeletionInstalledSafe = (store: Pick<WebRuntimeStore, 'has'>) =>
+  store.has('web_conversation_deletion_schema');
 /** True while an audio erase of a deleted conversation is waiting (so the alarm wakes for it). */
-export const conversationAudioPending = (store: Pick<WebRuntimeStore, 'get'>) =>
+export const conversationAudioPending = (store: Pick<WebRuntimeStore, 'get' | 'has'>) =>
   conversationDeletionInstalledSafe(store) &&
   !!store.get('SELECT 1 FROM web_conversation_deletions WHERE audio_cleared_at IS NULL LIMIT 1');

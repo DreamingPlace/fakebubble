@@ -35,7 +35,7 @@ Top statements of a run, before: `SELECT id FROM web_operations WHERE status NOT
   - The 429-backoff count is driven from the open replies (CROSS JOIN fixes the order).
   - The retention "next due" is split into three index walks, the last two memoized for 5 min.
   - The sweep's candidates are read per index, and the login part drives from the logins (CROSS JOIN).
-  - The schema-existence checks (`SELECT 1 FROM sqlite_master WHERE name=…`, 939 rows each) are answered from a per-object cache that DDL drops. A rolled-back transaction drops it only if it ran DDL.
+  - The schema-existence checks (939 rows each when asked of `sqlite_master`) go through `store.has(name, type?)`, which answers from a per-object copy (`apps/server/cloudflare/schema-copy.ts`) that DDL drops. A rolled-back transaction drops it only if it ran DDL.
 
 **Before / after, the alarm.** Calls per idle minute: business alarm runs went from **60** (a stuck item) to **≤ 0.17** (≤ 10 an hour). Budget RPCs per idle minute: 0 before and after when nothing loops (see §2 for the loop).
 
@@ -241,7 +241,7 @@ alive; the reply's deadline (`TEXT_CALL_TIMEOUT_MS` / `SPEECH_CALL_TIMEOUT_MS` p
   `web_local_events(world_id)` and `web_local_events(operation_id)`, and the audit walks the guest's replies when the table has a
   full operation_id index. Per purge: ~3.2M → a few thousand rows (mostly schema reads).
 - **A start read ~38k schema rows**: ~40 runtime steps each check their own objects in `sqlite_master` (~950 entries, a scan each).
-  The store's in-memory copy (Part 66: `SELECT 1 … name=?`) now also keeps each statement and answers the steps' exact lookup shapes
+  The store's in-memory copy (Part 66: `store.has`) now also keeps each statement and answers the steps' exact lookup shapes
   (by name, by a list of names, by prefix, a family's count); anything else still goes to SQLite. Proven equal to SQLite's answers on
   the real schema (`web-schema-memo-66b.integration.test.ts`). Start: 38k → 1.1k rows (one schema read).
 

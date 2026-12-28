@@ -19,7 +19,7 @@ import type { Cell, Sheet } from './web-export-file.ts';
  * conversation / session / operation, an email, a nickname, an IP hash, an invite code. The candidate's text is NOT read: only the
  * list of guard reason codes inside it (json_extract of `$.guardReasons`, each checked against the fixed list).
  */
-type Reader = Pick<BusinessStore, 'get' | 'all'>;
+type Reader = Pick<BusinessStore, 'get' | 'all' | 'has'>;
 
 export const CONVERSATION_STATUSES = ['published', 'failed', 'unknown'] as const;
 export const CONVERSATION_WRITERS = ['v7', 'v8', 'v8p', 'v8m'] as const;
@@ -180,8 +180,6 @@ export function parseConversationFilters(input: unknown): ConversationFilters {
 }
 
 const word = (table: Record<string, string>, key: string | null) => (key === null ? '' : (table[key] ?? ''));
-const tableExists = (store: Reader, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
 
 const END_CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
 const END_LABEL = /^[A-Za-z0-9_.:,-]{1,128}$/;
@@ -210,7 +208,7 @@ export type ReplyEndRow = {
 };
 /** The recorded end of one reply, or null (no table, no row, or a row whose values fail the fixed shapes). */
 export function readReplyEnd(store: Reader, operationId: string): ReplyEndRow | null {
-  if (!tableExists(store, 'web_reply_ends')) return null;
+  if (!store.has('web_reply_ends', 'table')) return null;
   const row = store.get<{
     outcome: string | null;
     ended_at: number | null;
@@ -289,9 +287,9 @@ const writerOf = (json: { writer?: unknown; writerProfile?: unknown; writerMemes
 
 /** The operations selected by `where` (over `web_operations o`), keyed by operation id and by the message that started them. */
 export function readOperations(store: Reader, where: string, args: (string | number)[]) {
-  const models = tableExists(store, 'web_operation_models'),
-    requests = tableExists(store, 'web_v7_requests'),
-    candidates = tableExists(store, 'web_provider_candidates'),
+  const models = store.has('web_operation_models', 'table'),
+    requests = store.has('web_v7_requests', 'table'),
+    candidates = store.has('web_provider_candidates', 'table'),
     metrics = !!store.get("SELECT 1 FROM pragma_table_info('web_operation_metrics') WHERE name='review_changed'");
   const rows = store.all<{
     id: string;
@@ -362,7 +360,7 @@ export function readOperations(store: Reader, where: string, args: (string | num
 function readLines(store: Reader, worldId: string, characterId: string, names: readonly string[]) {
   const { byOperation, byInput } = readOperations(store, 'o.world_id=? AND o.character_id=?', [worldId, characterId]);
   const publication = new Map<string, { operation: string; voiced: boolean }>();
-  if (tableExists(store, 'web_publication_items'))
+  if (store.has('web_publication_items', 'table'))
     for (const row of store.all<{ message_id: string; operation_id: string; origin: string; media_id: string | null }>(
       `SELECT i.message_id,i.operation_id,i.origin,i.media_id FROM web_publication_items i
       JOIN web_operations o ON o.id=i.operation_id WHERE o.world_id=? AND o.character_id=?`,
@@ -373,7 +371,7 @@ function readLines(store: Reader, worldId: string, characterId: string, names: r
         operation: row.operation_id,
         voiced: row.origin === 'narrative' && row.media_id !== null,
       });
-  const withResets = tableExists(store, 'web_chat_resets');
+  const withResets = store.has('web_chat_resets', 'table');
   const messages = store.all<{
     seq: number;
     id: string;
@@ -466,7 +464,7 @@ type Conversation = { label: string; character: string; lines: Line[] };
 
 /** Every conversation the filters leave something of (live ones, then archived ones), sorted by label. */
 export function conversationsFor(store: BusinessStore, now: number, filters: ConversationFilters): Conversation[] {
-  ensure(tableExists(store, 'web_review_codes') && tableExists(store, 'web_review_archive'), 'NOT_FOUND');
+  ensure(store.has('web_review_codes', 'table') && store.has('web_review_archive', 'table'), 'NOT_FOUND');
   const facts = new Map<string, CharacterFacts>();
   const factsOf = (id: string) => {
     let value = facts.get(id);

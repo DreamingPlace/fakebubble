@@ -26,13 +26,13 @@ export const NATURAL_WRITER_SCHEMA = defineStep({
   ],
 });
 
-export function installNaturalWriterSetting(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>) {
+export function installNaturalWriterSetting(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>) {
   applyStep(store, NATURAL_WRITER_SCHEMA, { storedStatements: true });
 }
 
 /** Whether new replies on 新+档案 or 新+档案+梗 freeze the natural writer: off unless the owner turned it on. A database without the table is off. */
-export function readNaturalWriter(store: Pick<BusinessStore, 'get'>): boolean {
-  if (!store.get(`SELECT 1 FROM sqlite_master WHERE name='${TABLE}'`)) return false;
+export function readNaturalWriter(store: Pick<BusinessStore, 'get' | 'has'>): boolean {
+  if (!store.has(TABLE)) return false;
   return store.get<{ enabled: number }>(`SELECT enabled FROM ${TABLE} WHERE id=1`)?.enabled === 1;
 }
 

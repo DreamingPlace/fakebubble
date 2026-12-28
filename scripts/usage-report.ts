@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { ensure } from '../packages/domain/errors.ts';
 import { formatUsageReport, type UsageRow } from '../apps/server/generation/usage-report.ts';
 import { currentPrices, type PriceTable } from '../apps/server/admission/web-model-settings.ts';
+import { databaseHas } from '../apps/server/platform/store.ts';
 
 /**
  * `pnpm usage:report --receipt=/abs/inspect-receipt` (a staging/production deployment: the receipt file of the operator's
@@ -53,6 +54,7 @@ export function readPointsTable(args: string[]): PriceTable | undefined {
     return currentPrices({
       get: (sql, ...bindings) => db.prepare(sql).get(...(bindings as never[])) as never,
       all: (sql, ...bindings) => db.prepare(sql).all(...(bindings as never[])) as never,
+      has: (name, type) => databaseHas(db, name, type),
     });
   } finally {
     db.close();
