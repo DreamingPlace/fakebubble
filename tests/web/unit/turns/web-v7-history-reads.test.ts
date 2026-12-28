@@ -24,17 +24,18 @@ const sha = (value: string) => createHash('sha256').update(value).digest('hex');
 const TURNS = [1, 95, 200] as const;
 type Writer = 'v7' | 'v8' | 'natural';
 
-/** Every query the store answers while `work` runs (reads and statements alike). */
+/** Every question the store answers while `work` runs (reads, statements and existence checks alike). */
 function countQueries(store: WebStore, work: () => void) {
-  const { all, get, run } = store;
+  const { all, get, run, has } = store;
   let queries = 0;
   store.all = ((...args: Parameters<typeof all>) => (queries++, all.apply(store, args))) as typeof all;
   store.get = ((...args: Parameters<typeof get>) => (queries++, get.apply(store, args))) as typeof get;
   store.run = ((...args: Parameters<typeof run>) => (queries++, run.apply(store, args))) as typeof run;
+  store.has = ((...args: Parameters<typeof has>) => (queries++, has.apply(store, args))) as typeof has;
   try {
     work();
   } finally {
-    Object.assign(store, { all, get, run });
+    Object.assign(store, { all, get, run, has });
   }
   return queries;
 }
