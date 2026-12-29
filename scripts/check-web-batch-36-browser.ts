@@ -297,18 +297,22 @@ try {
       await card.locator('.send-button').click();
     };
     const tap = async (locator: any) => (touch ? locator.tap() : locator.click());
-    /** A long press on a row's bubble: a held mouse on the desktop, held pointer events on the phones (neither engine can hold a finger). */
+    /**
+     * A long press on a row's bubble: a held mouse on the desktop, held pointer events on the phones (neither engine can hold a finger).
+     * Held until the menu is there: a release before the page's own long-press timer has run is not a long press.
+     */
     const longPress = async (row: any, bubbleSelector: string) => {
       await row.scrollIntoViewIfNeeded();
       await wait(200);
       const bubble = row.locator(bubbleSelector).first();
+      const menu = page.locator('.msg-menu');
       const box = await bubble.boundingBox();
       const x = box.x + box.width / 2,
         y = box.y + box.height / 2;
       if (!touch) {
         await page.mouse.move(x, y);
         await page.mouse.down();
-        await wait(650);
+        await menu.waitFor();
         await page.mouse.up();
       } else {
         await bubble.evaluate(
@@ -327,7 +331,7 @@ try {
           },
           { x, y },
         );
-        await wait(650);
+        await menu.waitFor();
         await bubble.evaluate(
           (el: HTMLElement, p: { x: number; y: number }) => {
             el.dispatchEvent(
@@ -346,8 +350,13 @@ try {
           { x, y },
         );
       }
-      await page.locator('.msg-menu').waitFor({ timeout: 3000 });
     };
+    /** Taps the open menu's entry that rates, and waits for the request: the page paints the mark before it sends it. */
+    const rate = (key: 'up' | 'down' | 'content') =>
+      Promise.all([
+        page.waitForRequest((r: any) => r.method() === 'POST' && /\/ratings$/.test(r.url())),
+        tap(page.locator(`.msg-menu [data-key="${key}"]`)),
+      ]);
 
     // ================= three bubbles, one reply =================
     const started = Date.now();
@@ -513,7 +522,7 @@ try {
       `${name}: 👎 on a voice message asks 语音 or 内容 (${choice})`,
     );
     await snap('9-thumbs-down-choice');
-    await tap(page.locator('.msg-menu [data-key="content"]'));
+    await rate('content');
     await voiceRow.locator('.rating-mark[data-rating="down"]').waitFor({ timeout: 3000 });
     check(
       ratingPosts.at(-1)?.rating === 'down' && ratingPosts.at(-1)?.target === 'content',
@@ -535,7 +544,7 @@ try {
       (await page.locator('.msg-menu [data-key="down"]').getAttribute('data-on')) === 'true',
       `${name}: the menu shows the 👎 as on`,
     );
-    await tap(page.locator('.msg-menu [data-key="down"]'));
+    await rate('down');
     await page.waitForFunction(
       (id: string) => !document.querySelector(`[data-message-id="${id}"] .rating-mark`),
       `reply-voice-${name}`,
@@ -544,10 +553,10 @@ try {
     check(ratingPosts.at(-1)?.rating === 'none', `${name}: a second 👎 removes the rating`);
     // a 👍 on the text reply, then a switch to 👎 (content, with no question: it has no voice)
     await longPress(textRow, '.text-bubble');
-    await tap(page.locator('.msg-menu [data-key="up"]'));
+    await rate('up');
     await textRow.locator('.rating-mark[data-rating="up"]').waitFor({ timeout: 3000 });
     await longPress(textRow, '.text-bubble');
-    await tap(page.locator('.msg-menu [data-key="down"]'));
+    await rate('down');
     await textRow.locator('.rating-mark[data-rating="down"]').waitFor({ timeout: 3000 });
     check(
       ratingPosts.at(-1)?.rating === 'down' && ratingPosts.at(-1)?.target === 'content',
