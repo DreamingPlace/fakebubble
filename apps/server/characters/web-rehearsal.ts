@@ -41,16 +41,13 @@ import { REVIEW_MODEL_LABELS, type ReviewModelId } from '../../../packages/contr
 import type { CastView } from '../../../packages/contracts/web-cast.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import { castForPreview, castPoolForPreview } from '../cast/cast-store.ts';
-import { readMemeLibraryState } from '../memes/web-meme-library.ts';
+import { castForPreview } from '../cast/cast-store.ts';
 import { MEME_TURNS } from '../../../packages/contracts/web-memes.ts';
 import { currentReviewModel } from '../admission/web-review-model.ts';
 import { promptMessages } from '../generation/accepted-text-prompt.ts';
 import { listPriceMicros } from '../generation/model-list-prices.ts';
 import { openingFrom } from '../generation/opening-line.ts';
 import { mergeOwnNames, ownNamesFromAliases, ownNamesFromProfile } from '../generation/writer-own-names.ts';
-import { todayTeammates, writerTeammates } from '../generation/writer-roster.ts';
-import { todayContextAt } from '../generation/today-context.ts';
 import { modelUsableHere, rehearsalChoices, rehearsalDraftRef } from '../generation/web-text-routing.ts';
 import { contentHash } from './admin-content-hash.ts';
 import { identifier, keys, record } from './template-validation.ts';
@@ -59,7 +56,7 @@ import { characterProfileHash, upgradedProfile, type StoredWebCharacterProfile }
 import { requirePreviewActor } from './web-character-preview.ts';
 import { webCharacterDeleted } from './web-character-deleted.ts';
 import { cleanPhrases, countReplies, DEFAULT_PHRASES, type AnalysedReply } from './web-rehearsal-analysis.ts';
-import { memeCountsOf, rehearsalRequest, type RehearsalFrozen } from './web-rehearsal-request.ts';
+import { freezeRehearsal, memeCountsOf, rehearsalRequest, type RehearsalFrozen } from './web-rehearsal-request.ts';
 import { rehearsalNotErased } from './web-rehearsal-erase.ts';
 import { builtinSet, builtinSets, itemSpec, memeItems, memeItemsAllowed, memeTurnPlan } from './web-rehearsal-sets.ts';
 
@@ -451,48 +448,31 @@ export class WebRehearsal {
     const line =
       (source.kind === 'set' && source.set === 'opening' ? lines.find((l) => l.context) : undefined) ?? lines[0];
     const opening = openingFrom(line?.text, line?.context);
-    const memesColumn = models.some((key) => parseRehearsalColumn(key)?.memes === true);
     ensure(
       !naturalWriter || models.some((key) => parseRehearsalColumn(key)?.profile === true),
       'REHEARSAL_NATURAL_NEEDS_PROFILE',
     );
-    const hasV8 = models.some((key) => parseRehearsalColumn(key)?.writer === 'v8');
-    const teammates = hasV8 ? writerTeammates(this.store, characterId) : [];
-    // By the character's own calendar at the start of the run; every turn of the run reads the same (absent on an ordinary day).
-    const todayContext = hasV8
-      ? todayContextAt(now, profile.template.schedule.timeZone, profile.template.birthDate, todayTeammates(teammates))
-      : undefined;
     const frozen: RehearsalFrozen = {
-      template: profile.template,
-      ...(opening ? { opening } : {}),
-      ...(hasV8 ? { roster: teammates.map(({ card }) => card) } : {}),
-      ...(todayContext ? { todayContext } : {}),
-      ...(models.some((key) => parseRehearsalColumn(key)?.writer === 'v8') && ownNames.length ? { ownNames } : {}),
-      ...(cast ? { cast } : {}),
-      // What a 新+档案+梗 column needs of the dictionary and the cast, frozen with the run.
-      // The effective library at the start of the run (the keys off, the owner's own entries, his edited meanings).
-      ...(memesColumn
-        ? (({ off, own, meanings }) => ({ memeOff: off, memeOwn: own, memeMeanings: meanings }))(
-            readMemeLibraryState(this.store),
-          )
-        : {}),
-      // The cast items any turn may select: a 新+档案+梗 column and, with 自然度新版, a 新+档案 column select from them.
-      ...((memesColumn || naturalWriter) && cast
-        ? {
-            castPool: castPoolForPreview(this.store, characterId, [
-              ...turns.map((_, at) =>
-                turns
-                  .slice(Math.max(0, at - MEME_TURNS + 1), at + 1)
-                  .map((turn) => turn.text ?? '')
-                  .reverse(),
-              ),
-              // A 梗与故事 run writes its turns later: its own items are always in the pool.
-              ...(items.length ? [items.map((item) => item.label)] : []),
-            ]),
-          }
-        : {}),
-      ...(naturalWriter ? { naturalWriter: true as const } : {}),
-      baseAt: now,
+      ...freezeRehearsal(this.store, {
+        template: profile.template,
+        opening,
+        columns: models.map((key) => parseRehearsalColumn(key)!),
+        naturalWriter,
+        ownNames,
+        cast,
+        castSource: 'draft',
+        windows: [
+          ...turns.map((_, at) =>
+            turns
+              .slice(Math.max(0, at - MEME_TURNS + 1), at + 1)
+              .map((turn) => turn.text ?? '')
+              .reverse(),
+          ),
+          // A 梗与故事 run writes its turns later: its own items are always in the pool.
+          ...(items.length ? [items.map((item) => item.label)] : []),
+        ],
+        baseAt: now,
+      }),
       ...(onLive ? { liveVersion: input.liveVersion as number } : {}),
     };
     return {

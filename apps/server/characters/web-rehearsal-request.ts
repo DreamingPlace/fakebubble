@@ -8,10 +8,13 @@ import { MAX_RECENT_AIMS } from '../generation/writer-plan.ts';
 import { openingForWriter } from '../generation/opening-line.ts';
 import { parseRehearsalColumn, type RehearsalColumn } from '../../../packages/contracts/web-rehearsal.ts';
 import { MEME_TURNS, readMemeUse, withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
-import { castDigest } from '../cast/cast-store.ts';
+import { castDigest, castPoolForPreview } from '../cast/cast-store.ts';
 import { CAST_SELECT_TURNS, selectCastView } from '../cast/cast-select.ts';
 import { matchMemes } from '../memes/meme-match.ts';
-import { matchLibraryOf } from '../memes/web-meme-library.ts';
+import { matchLibraryOf, readMemeLibraryState } from '../memes/web-meme-library.ts';
+import { todayContextAt } from '../generation/today-context.ts';
+import { todayTeammates, writerTeammates } from '../generation/writer-roster.ts';
+import type { BusinessStore } from '../platform/store-contract.ts';
 
 /**
  * The request one model gets for one turn of a script. Every 预演 starts like a NEW player: the relationship the chat
@@ -75,6 +78,68 @@ export function memeCountsOf(frozen: RehearsalFrozen, players: readonly string[]
   return counts;
 }
 
+/**
+ * What the columns of one 预演 read from the store, frozen when it is queued. `windows` are the player messages each turn reads (latest
+ * first); `castSource` is where `cast` came from, and the selecting columns take their pool from the same place.
+ */
+export function freezeRehearsal(
+  store: BusinessStore,
+  input: {
+    template: RehearsalFrozen['template'];
+    opening: RehearsalFrozen['opening'];
+    columns: readonly WritingStyle[];
+    naturalWriter: boolean;
+    ownNames: NonNullable<RehearsalFrozen['ownNames']>;
+    cast: CastRequestContext | undefined;
+    castSource: 'published' | 'draft';
+    windows: readonly (readonly string[])[];
+    baseAt: number;
+  },
+): RehearsalFrozen {
+  const { template, opening, columns, naturalWriter, ownNames, cast, baseAt } = input;
+  const hasV8 = columns.some((column) => column.writer === 'v8');
+  const memesColumn = columns.some((column) => column.memes);
+  const teammates = hasV8 ? writerTeammates(store, template.id) : [];
+  // By the character's own calendar at the start of the run; every turn of the run reads the same (absent on an ordinary day).
+  const todayContext = hasV8
+    ? todayContextAt(baseAt, template.schedule.timeZone, template.birthDate, todayTeammates(teammates))
+    : undefined;
+  return {
+    template,
+    ...(opening ? { opening } : {}),
+    ...(hasV8 ? { roster: teammates.map(({ card }) => card) } : {}),
+    ...(todayContext ? { todayContext } : {}),
+    ...(hasV8 && ownNames.length ? { ownNames } : {}),
+    ...(cast ? { cast } : {}),
+    // What a 新+档案+梗 column needs of the dictionary and the cast, frozen with the run.
+    // The effective library at the start of the run (the keys off, the owner's own entries, his edited meanings).
+    ...(memesColumn
+      ? (({ off, own, meanings }) => ({ memeOff: off, memeOwn: own, memeMeanings: meanings }))(
+          readMemeLibraryState(store),
+        )
+      : {}),
+    // The cast items any turn may select: a 新+档案+梗 column and, with 自然度新版, a 新+档案 column select from them.
+    ...((memesColumn || naturalWriter) && cast
+      ? { castPool: castPoolForPreview(store, template.id, input.windows, input.castSource) }
+      : {}),
+    ...(naturalWriter ? { naturalWriter: true as const } : {}),
+    baseAt,
+  };
+}
+
+/** The writing style of a column: everything of it that shapes the request (the model is the route's business). */
+export type WritingStyle = Pick<RehearsalColumn, 'writer' | 'profile' | 'memes' | 'temperature'>;
+
+/** Whose request it is and when it is answered: what a cell of a run and a 单次预演 do not share. */
+export interface RequestFrame {
+  jobId: string;
+  worldId: string;
+  conversationId: string;
+  /** The author of the player's lines. */
+  playerId: string;
+  now: number;
+}
+
 export const rehearsalJobId = (runId: string, model: string, turn: number) => `${runId}-${model}-${turn}`;
 
 /** `model` is a column key (`deepseek`, `deepseek-v8`); `replies[i]` are the bubbles this column said to turn i + 1. */
@@ -87,16 +152,36 @@ export function rehearsalRequest(
   replies: readonly (readonly string[])[],
   aims: readonly string[] = [],
 ): TextGenerationRequest {
+  return turnRequest(
+    frozen,
+    parseRehearsalColumn(model) ?? { writer: 'v7', profile: false, memes: false },
+    {
+      jobId: rehearsalJobId(runId, model, turn),
+      worldId: `admin-rehearsal-${runId}-${model}`,
+      conversationId: `${runId}-${model}`,
+      playerId: 'admin-rehearsal',
+      now: frozen.baseAt + (turn - 1) * TURN_GAP_MS + 4_000,
+    },
+    turn,
+    players,
+    replies,
+    aims,
+  );
+}
+
+/** The request of one turn in one writing style, for a cell of a run and for a 单次预演 (which is turn 1 of one line). */
+export function turnRequest(
+  frozen: RehearsalFrozen,
+  column: WritingStyle,
+  frame: RequestFrame,
+  turn: number,
+  players: readonly string[],
+  replies: readonly (readonly string[])[],
+  aims: readonly string[] = [],
+): TextGenerationRequest {
   ensure(turn >= 1 && turn <= players.length && replies.length >= turn - 1, 'REHEARSAL_REQUEST_INVALID');
-  const column: Omit<RehearsalColumn, 'byokModel'> = parseRehearsalColumn(model) ?? {
-    model: 'deepseek',
-    writer: 'v7',
-    profile: false,
-    memes: false,
-  };
   const v8 = column.writer === 'v8';
-  const worldId = `admin-rehearsal-${runId}-${model}`;
-  const conversationId = `${runId}-${model}`;
+  const { worldId, conversationId } = frame;
   const characterId = frozen.template.id;
   const all: TextGenerationRequest['messages'] = [];
   for (let i = 1; i <= turn; i++) {
@@ -106,7 +191,7 @@ export function rehearsalRequest(
       worldId,
       conversationId,
       authorKind: 'player',
-      authorId: 'admin-rehearsal',
+      authorId: frame.playerId,
       text: players[i - 1]!,
       createdAt: at,
       delivery: 'text',
@@ -162,9 +247,9 @@ export function rehearsalRequest(
         })()
       : undefined;
   const request: TextGenerationRequest = {
-    jobId: rehearsalJobId(runId, model, turn),
+    jobId: frame.jobId,
     scope: { worldId, conversationId, characterId },
-    now: frozen.baseAt + (turn - 1) * TURN_GAP_MS + 4_000,
+    now: frame.now,
     // The character's own meme settings never reach a prompt (the matched entries carry the level).
     character: structuredClone(withoutMemeUse(frozen.template)),
     ...(slimCast

@@ -6,8 +6,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { contentHash } from './admin-content-hash.ts';
 import { identifier, keys, nonempty, record } from './template-validation.ts';
 import { openingFrom } from '../generation/opening-line.ts';
-import { promptMessages } from '../generation/accepted-text-prompt.ts';
-import { textPolicyHash } from '../generation/text-generation-policy.ts';
+import { textPolicyHash, textPolicyHashFor } from '../generation/text-generation-policy.ts';
 import { instantAtLocalMinute } from '../../../packages/domain/schedule.ts';
 import {
   characterProfileHash,
@@ -16,12 +15,22 @@ import {
   type WebCharacterProfile,
 } from './web-character-catalog.ts';
 import { NEW_PLAYER_RELATIONSHIP } from '../../../packages/contracts/relationships.ts';
+import { withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
+import {
+  mergeOwnNames,
+  ownNamesFromAliases,
+  ownNamesFromProfile,
+  writerOwnNames,
+} from '../generation/writer-own-names.ts';
+import { freezeRehearsal, turnRequest } from './web-rehearsal-request.ts';
+import { inLiveStyle, liveReplyStyle } from './web-publish-style.ts';
 import { freezePreviewReviewModel } from '../admission/web-review-model.ts';
 import { modelUsableHere } from '../generation/web-text-routing.ts';
 import { freezePreviewDraftModel, previewDraftColumn } from './web-preview-draft-model.ts';
 import { castContextEnabled, castForPreview, castTablesExist, latestPublication } from '../cast/cast-store.ts';
 
 export const previewDigest = (value: string) => createHash('sha256').update(value).digest('hex');
+/** The provider policy a generator must run to serve 预演; each request's own hash also names its writing style. */
 export const previewPolicy = textPolicyHash();
 export interface PreviewActor {
   memberId: string;
@@ -85,18 +94,16 @@ export function currentWebPreview(store: BusinessStore, now: number, row: WebPre
       characterProfileHash(JSON.parse(revision.profile_json)) === row.profile_hash,
     'DRAFT_CONFLICT',
   );
-  ensure(
-    previewDigest(row.request_json) === row.request_digest && row.prompt_hash === previewPolicy,
-    'PREVIEW_REQUEST_CHANGED',
-  );
   const request = JSON.parse(row.request_json) as TextGenerationRequest;
   ensure(
-    request.jobId === row.id &&
+    previewDigest(row.request_json) === row.request_digest &&
+      row.prompt_hash === textPolicyHashFor(request) &&
+      request.jobId === row.id &&
       request.scope.worldId === 'admin-preview-' + row.id &&
       request.scope.conversationId === row.id &&
       request.scope.characterId === row.character_id &&
-      contentHash(request.character) ===
-        contentHash((JSON.parse(revision.profile_json) as WebCharacterProfile).template),
+      contentHash(withoutMemeUse(request.character)) ===
+        contentHash(withoutMemeUse((JSON.parse(revision.profile_json) as WebCharacterProfile).template)),
     'PREVIEW_REQUEST_CHANGED',
   );
   return request;
@@ -110,7 +117,7 @@ function previewInput(requestJson: string): string | null {
     return null;
   }
 }
-export function webPreviewDTO(row: WebPreviewJob) {
+export function webPreviewDTO(store: Pick<BusinessStore, 'get'>, row: WebPreviewJob) {
   return {
     previewId: row.id,
     characterId: row.character_id,
@@ -120,8 +127,8 @@ export function webPreviewDTO(row: WebPreviewJob) {
     errorCode: row.error_code,
     input: previewInput(row.request_json),
     createdAt: row.created_at,
-    // Whether publish can accept this 预演 as proof (it takes only DeepSeek evidence); the 发布 list offers just these.
-    publishProof: row.evidence_kind === 'deepseek',
+    // Whether publish can accept this 预演 as proof (DeepSeek evidence in the style players get now); the 发布 list offers just these.
+    publishProof: row.evidence_kind === 'deepseek' && inLiveStyle(store, row.prompt_hash, JSON.parse(row.request_json)),
     result: row.result_json ? JSON.parse(row.result_json) : null,
   };
 }
@@ -160,7 +167,7 @@ interface QueuedInput {
   message: string;
   simulatedMinute: number | null;
   castSource: PreviewCastSource | null;
-  /** The draft model (a 多轮预演 v7 column key) a 单次预演 was asked to use; null = the default, DeepSeek. */
+  /** The draft model (named by its plain 多轮预演 column key) a 单次预演 was asked to use; null = the default, DeepSeek. */
   model: string | null;
   deadlineAt: (now: number) => number;
 }
@@ -223,7 +230,7 @@ export class WebCharacterPreviews {
       );
       if (prior) {
         ensure(prior.request_hash === digest, 'IDEMPOTENCY_CONFLICT');
-        return webPreviewDTO(readWebPreview(this.store, prior.id));
+        return webPreviewDTO(this.store, readWebPreview(this.store, prior.id));
       }
       ensure(
         this.store.get<{
@@ -243,7 +250,7 @@ export class WebCharacterPreviews {
         model,
         deadlineAt: (at) => at + 600_000,
       });
-      return webPreviewDTO(readWebPreview(this.store, id));
+      return webPreviewDTO(this.store, readWebPreview(this.store, id));
     });
   }
   /**
@@ -393,57 +400,48 @@ export class WebCharacterPreviews {
    * that is not in the published cast (or no publication at all) simply gets none, exactly like a live reply. Asked explicitly,
    * the source must exist. A preview never writes a snapshot or anything of a player's.
    */
-  private resolveCast(characterId: string, asked: PreviewCastSource | null) {
-    if (asked !== null) return castForPreview(this.store, characterId, asked);
-    if (!castContextEnabled(this.store) || !castTablesExist(this.store)) return undefined;
+  private castSource(characterId: string, asked: PreviewCastSource | null): PreviewCastSource {
+    if (asked !== null) return asked;
+    if (!castContextEnabled(this.store) || !castTablesExist(this.store)) return 'none';
     const latest = latestPublication(this.store);
-    if (!latest?.doc.characters.some((c) => c.characterId === characterId)) return undefined;
-    return castForPreview(this.store, characterId, 'published');
+    return latest?.doc.characters.some((c) => c.characterId === characterId) ? 'published' : 'none';
   }
   /** Inside the caller's transaction. Returns the new preview id. */
   private enqueue(actor: PreviewActor, characterId: string, now: number, digest: string, q: QueuedInput) {
     const { profile, baseVersion } = this.draftProfile(characterId, q.draftRevision, q.profileHash);
-    const id = this.id(),
-      messageId = this.id();
+    const id = this.id();
     identifier(id);
-    identifier(messageId);
     const scope = { worldId: 'admin-preview-' + id, conversationId: id, characterId };
     const zone = profile.template.schedule.timeZone;
     const at = previewInstant(scope, now, zone, q.simulatedMinute);
-    const cast = this.resolveCast(characterId, q.castSource);
-    const request: TextGenerationRequest = {
-      jobId: id,
-      scope,
-      now: at,
-      character: profile.template,
-      ...(cast ? { cast } : {}),
-      relationship: NEW_PLAYER_RELATIONSHIP,
-      requiredMessageIds: [messageId],
-      mustClose: false,
-      evidence: [],
-      deliveryMode: profile.template.voice ? 'voice' : 'text',
-      // A preview is the start of a chat; it says the draft's welcome line, as a live chat says its published one.
-      // (a character with several welcome lines previews with its first)
-      ...(openingFrom(profile.presentation.welcomes[0]?.text)
-        ? { opening: openingFrom(profile.presentation.welcomes[0]?.text)! }
-        : {}),
-      messages: [
-        {
-          id: messageId,
-          worldId: scope.worldId,
-          conversationId: id,
-          authorKind: 'player',
-          authorId: 'admin-preview',
-          text: q.message,
-          createdAt: at,
-          delivery: 'text',
-          voiceFallback: false,
-          mediaId: null,
-          proactive: false,
-        },
-      ],
-    };
-    promptMessages(request);
+    const source = this.castSource(characterId, q.castSource);
+    const cast = castForPreview(this.store, characterId, source);
+    const style = liveReplyStyle(this.store);
+    const template = profile.template;
+    // The start of a chat in the style players get now, built as the 多轮预演 builds its turns. It says the draft's welcome line, as a
+    // live chat says its published one (a character with several welcome lines previews with its first).
+    const request = turnRequest(
+      freezeRehearsal(this.store, {
+        template,
+        opening: openingFrom(profile.presentation.welcomes[0]?.text, profile.presentation.welcomes[0]?.context),
+        columns: [style],
+        naturalWriter: style.naturalWriter,
+        // Her names come from the published cast file, as in a live reply, unless this 预演 tests the draft of it.
+        ownNames:
+          source === 'draft' && cast
+            ? mergeOwnNames(ownNamesFromProfile(template), ownNamesFromAliases(cast.view.self.aliases))
+            : writerOwnNames(this.store, characterId, template),
+        cast,
+        castSource: source === 'draft' ? 'draft' : 'published',
+        windows: [[q.message]],
+        baseAt: at,
+      }),
+      style,
+      { jobId: id, worldId: scope.worldId, conversationId: id, playerId: 'admin-preview', now: at },
+      1,
+      [q.message],
+      [],
+    );
     const legacyRevision = this.store.get<{ n: number }>(
       'SELECT coalesce(max(revision),0)+1 n FROM character_draft_revisions WHERE character_id=?',
       characterId,
@@ -466,7 +464,7 @@ export class WebCharacterPreviews {
       characterId,
       legacyRevision,
       contentHash(profile.template),
-      previewPolicy,
+      textPolicyHashFor(request),
       q.requestId,
       digest,
       // Publish accepts only a real DeepSeek proof (evidence_kind 'deepseek'): a 预演 on another draft model is for reading.

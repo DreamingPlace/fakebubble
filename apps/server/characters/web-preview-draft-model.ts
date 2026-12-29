@@ -32,8 +32,8 @@ const installed = (store: Pick<BusinessStore, 'get'>) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_preview_draft_models'");
 
 /**
- * A single 预演 drafts with the v7 writer, so its model key is the plain v7 column of a model. Anything else (a 新 writer, a profile
- * or meme column, an unknown key) is not a choice a 单次预演 has.
+ * The key names a model only: a 单次预演 is written in the live 回复写法, whatever its model. So it is the plain column of a model; a key
+ * that names a style (a 新 writer, a profile or meme column) or an unknown key is not a choice a 单次预演 has.
  */
 export function previewDraftColumn(key: unknown) {
   const column = parseRehearsalColumn(key);

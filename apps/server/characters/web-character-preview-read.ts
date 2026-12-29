@@ -1,6 +1,8 @@
 import { notErasedSql } from '../admin/web-owner-ops-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
+import type { TextGenerationRequest } from '../../../packages/contracts/index.ts';
+import { parseDraft } from '../generation/writer-v8.ts';
 import { PREVIEW_NOTE_MAX, PREVIEW_INPUT_MAX, PREVIEW_RUN_MAX } from './web-character-preview.ts';
 import { identifier, keys, nonempty, record } from './template-validation.ts';
 import { randomUUID } from 'node:crypto';
@@ -112,7 +114,7 @@ const planOf = (value: unknown) => {
       }
     : null;
 };
-function finalOf(resultJson: string | null) {
+function finalOf(resultJson: string | null, requestJson: string) {
   if (!resultJson) return null;
   const reply = (JSON.parse(resultJson) as { reply?: Json }).reply;
   if (!reply) return null;
@@ -128,11 +130,15 @@ function finalOf(resultJson: string | null) {
     // The writer's hidden plan, for the owner's run page and export only (null on v7 and when there was none).
     plan: planOf(reply.plan),
     reviewDecisionNormalized: reply.reviewDecisionNormalized === true,
-    coverage: [
-      ...covered.map((messageId) => ({ messageId, status: 'answered' })),
-      ...later.map((messageId) => ({ messageId, status: 'later' })),
-      ...waiting.map((messageId) => ({ messageId, status: 'needs_player' })),
-    ],
+    // The v8 writer does not say what it answered (its record is filled in by code), so nothing is claimed for it.
+    coverage:
+      (JSON.parse(requestJson) as { writer?: string }).writer === 'v8'
+        ? []
+        : [
+            ...covered.map((messageId) => ({ messageId, status: 'answered' })),
+            ...later.map((messageId) => ({ messageId, status: 'later' })),
+            ...waiting.map((messageId) => ({ messageId, status: 'needs_player' })),
+          ],
     topics: Array.isArray(reply.topics) ? reply.topics : [],
     factOps: Array.isArray(reply.factOps) ? reply.factOps : [],
   };
@@ -167,7 +173,7 @@ export function previewRowDTO(store: BusinessStore, row: PreviewRow) {
       heldMicros: held,
     },
     latency: { draftMs: draftCost?.wallMs ?? null, reviewMs: reviewCost?.wallMs ?? null },
-    final: finalOf(row.result_json),
+    final: finalOf(row.result_json, row.request_json),
   };
 }
 const must = <T>(value: T | undefined | null): T => {
@@ -187,8 +193,11 @@ export function previewDetail(store: BusinessStore, characterId: string, preview
     )?.output_json;
     return text ? (JSON.parse(text) as Json) : null;
   };
-  const draftPayload = parse('draft'),
+  const request = JSON.parse(row.request_json) as TextGenerationRequest;
+  const rawDraft = parse('draft'),
     reviewPayload = parse('review');
+  // A v8 draft is stored as the model's plain text; its bubbles are read as the runner read them.
+  const draftPayload = rawDraft && request.writer === 'v8' ? { ...parseDraft(rawDraft, request) } : rawDraft;
   const draftBubbles = draftPayload
     ? bubblesOf(draftPayload.bubbles ?? [draftPayload.utterance, ...((draftPayload.afterthoughts as unknown[]) ?? [])])
     : null;

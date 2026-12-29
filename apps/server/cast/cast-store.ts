@@ -549,13 +549,8 @@ export function castRequestContext(snapshot: {
   };
 }
 
-/** Preview: the same compile as production, from the published cast, the draft, or none. */
-export function castForPreview(
-  store: ReadStore,
-  characterId: string,
-  source: 'none' | 'published' | 'draft',
-): CastRequestContext | undefined {
-  if (source === 'none') return undefined;
+/** The cast document a 预演 reads and its version: the latest publication or the draft. It must have the character. */
+function previewCastDoc(store: ReadStore, characterId: string, source: 'published' | 'draft') {
   ensure(castTablesExist(store), 'CAST_UNAVAILABLE');
   let doc: CastDoc, version: number;
   if (source === 'draft') {
@@ -572,6 +567,17 @@ export function castForPreview(
     doc.characters.some((c) => c.characterId === characterId),
     'CAST_CHARACTER_NOT_IN_CAST',
   );
+  return { doc, version };
+}
+
+/** Preview: the same compile as production, from the published cast, the draft, or none. */
+export function castForPreview(
+  store: ReadStore,
+  characterId: string,
+  source: 'none' | 'published' | 'draft',
+): CastRequestContext | undefined {
+  if (source === 'none') return undefined;
+  const { doc, version } = previewCastDoc(store, characterId, source);
   const json = JSON.stringify(compileCastView(doc, characterId));
   return {
     version,
@@ -582,7 +588,7 @@ export function castForPreview(
 }
 
 /**
- * For 多轮预演 in 新+档案+梗, the items of the character's FULL view that any turn of a run may select from the cast draft:
+ * For a 预演 that selects its cast per turn (新+档案+梗, or 自然度新版), the items of the character's FULL view that any turn may select:
  * the union of what each window of player messages (latest first) selects. A run keeps this pool, and each turn selects its own
  * context from it, so the run is frozen without carrying a whole cast of hundreds of stories.
  */
@@ -590,19 +596,15 @@ export function castPoolForPreview(
   store: ReadStore,
   characterId: string,
   windows: readonly (readonly string[])[],
+  source: 'published' | 'draft',
 ): CastRequestContext {
-  ensure(castTablesExist(store), 'CAST_UNAVAILABLE');
-  const draft = readDraft(store);
-  ensure(
-    draft.doc.characters.some((c) => c.characterId === characterId),
-    'CAST_CHARACTER_NOT_IN_CAST',
-  );
-  const full = compileFullView(draft.doc, characterId);
+  const { doc, version } = previewCastDoc(store, characterId, source);
+  const full = compileFullView(doc, characterId);
   let picked = emptyPicked();
   for (const window of windows) picked = unionPicked(picked, pickCastItems(full, window));
   const json = JSON.stringify(castViewOf(full, picked));
   return {
-    version: draft.revision,
+    version,
     digest: castDigest(json),
     promptHash: castPromptHash(),
     view: JSON.parse(json) as CastView,

@@ -480,7 +480,7 @@ async function run(freeTier: boolean) {
         await wait(1500);
         const reason = page.locator('.wb-reason').first();
         check(
-          (await reason.innerText()) === '只有默认模型（DeepSeek）的预演能作为发布证明。',
+          (await reason.innerText()) === '只有默认模型（DeepSeek）、且写法与线上一致的预演能作为发布证明。',
           `${at}: a draft with only a non-default 预演 does not say that only the default model proves it (${await reason.innerText()})`,
         );
         check(

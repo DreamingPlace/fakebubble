@@ -1506,7 +1506,7 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         ? '只改了主色，不需要预演，可以直接发布。'
         : !previews().length && !pending.has(key)
           ? succeeded().length
-            ? '只有默认模型（DeepSeek）的预演能作为发布证明。'
+            ? '只有默认模型（DeepSeek）、且写法与线上一致的预演能作为发布证明。'
             : '尚无匹配当前草稿的成功预演，不能发布。'
           : '';
     };

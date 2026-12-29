@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { TextGenerationRequest } from '../../../packages/contracts/index.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { DEFAULT_TEXT_MODELS, SUPPORTED_TEXT_MODELS } from '../platform/config.ts';
 import { textPromptHash } from './accepted-text-prompt.ts';
@@ -93,6 +94,20 @@ export const draftTemperatureHash = (policyHash: string, temperature: number | u
     : createHash('sha256')
         .update(JSON.stringify([policyHash, temperature]))
         .digest('hex');
+
+/** The hash a stored request must carry under this build's default policy. It says nothing about 自然度新版 (no pin of its own). */
+export function textPolicyHashFor(
+  request: Pick<TextGenerationRequest, 'writer' | 'writerProfile' | 'writerMemes' | 'draftTemperature'>,
+) {
+  if (request.writer !== 'v8') return textPolicyHash();
+  const hash =
+    request.writerMemes === true
+      ? textWriterMemesPolicyHash()
+      : request.writerProfile === true
+        ? textWriterProfilePolicyHash()
+        : textWriterPolicyHash();
+  return draftTemperatureHash(hash, request.draftTemperature);
+}
 
 export function textRequestParameters(policy: TextGenerationPolicy, stage: 'draft' | 'review', outputToolName: string) {
   const { tool_choice: _toolChoice, ...parameters } = policy.stages[stage];

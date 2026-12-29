@@ -14,7 +14,8 @@ import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { webConcurrency } from '../../../config/web-concurrency.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import type { DeepSeekTextGenerator } from '../generation/deepseek.ts';
-import { applyTextReview, DROP_INVALID_METADATA, parseTextDraft } from '../generation/accepted-text-protocol.ts';
+import { DROP_INVALID_METADATA } from '../generation/accepted-text-protocol.ts';
+import { applyReview, parseDraft } from '../generation/writer-v8.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
 import {
   healUnknownTickets as healTickets,
@@ -526,10 +527,10 @@ export class WebCharacterPreviewRunner {
           'PREVIEW_STAGE_UNCONFIRMED',
         );
         const request = JSON.parse(job.request_json);
-        if (phase === 'draft') parseTextDraft(stage.payload, request);
+        if (phase === 'draft') parseDraft(stage.payload, request);
         else {
           const draft = this.known(id, 'draft');
-          applyTextReview(stage.payload, parseTextDraft(draft.payload, request), request, DROP_INVALID_METADATA);
+          applyReview(stage.payload, parseDraft(draft.payload, request), request, DROP_INVALID_METADATA);
         }
       }
       const ownKey = this.ownKey(id, phase);
@@ -609,12 +610,7 @@ export class WebCharacterPreviewRunner {
         this.attempts(id).every((a) => a.shared_settled === 1),
         'PREVIEW_BILL_UNCONFIRMED',
       );
-      const reply = applyTextReview(
-        review.payload,
-        parseTextDraft(draft.payload, request),
-        request,
-        DROP_INVALID_METADATA,
-      );
+      const reply = applyReview(review.payload, parseDraft(draft.payload, request), request, DROP_INVALID_METADATA);
       const stages = [draft.metadata, review.metadata];
       const usage = stages.reduce(
         (sum, stage) => ({
