@@ -4,6 +4,7 @@ import { legibleColour } from '../ui/character-colour.ts';
 import { statusBadge } from '../ui/status-badge.ts';
 import { dragOrder } from '../ui/drag-order.ts';
 import { disclosureButton } from '../ui/disclosure.ts';
+import { nameInitial } from '../ui/name-initial.ts';
 import { RAIL_ICON_PATHS, iconGlyph } from '../ui/icon-tool.ts';
 import { SIDEBAR_GROUPS, SIDEBAR_GROUP_LABEL, type SidebarGroup } from '../../../services/character-admin-api.ts';
 
@@ -130,7 +131,7 @@ export function rolePicker(
       const unread = options.badges?.()[role.characterId] ?? 0;
       const seed = seeds.get(role.characterId) === true;
       const dot = compact
-        ? h('i', { class: 'admin-pick-dot', text: [...role.displayName][0] ?? '', attrs: { 'aria-hidden': 'true' } })
+        ? h('i', { class: 'admin-pick-dot', text: nameInitial(role.displayName), attrs: { 'aria-hidden': 'true' } })
         : null;
       if (compact) dot?.style?.setProperty('--dot', legibleColour(compact.colour(role.characterId, index)));
       const offline = groupOf(role) === 'offline';

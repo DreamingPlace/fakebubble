@@ -5,12 +5,25 @@ import { WebDurableStore } from '../../../apps/server/cloudflare/web-store.ts';
 import { PrivateMediaObjects } from '../../../apps/server/cloudflare/media-objects.ts';
 import { DomainError } from '../../../packages/domain/errors.ts';
 
+const unavailable = async (): Promise<never> => {
+  throw new Error('UNEXPECTED_MEDIA_IO');
+};
+
+/** Real workerd SQLite: the store contract, and the migration ledger on the inline and the R2 authorities. Each request may name its object. */
 export class WebSchemaFixture {
   private readonly storage: DurableSQLStorage;
   constructor(ctx: { storage: DurableSQLStorage }) {
     this.storage = ctx.storage;
   }
   async fetch(request: Request) {
+    const url = new URL(request.url);
+    if (url.pathname === '/invalid') return this.invalidConcurrency();
+    if (url.pathname === '/upgrade') return this.upgrade(url.searchParams);
+    if (url.pathname === '/inline' || url.pathname === '/r2') return this.openLedger(url.pathname === '/r2');
+    return this.contract(url.pathname);
+  }
+  /** The store contract, rollback, mismatch and persistence; any other path answers the whole schema of a fresh store. */
+  private async contract(path: string) {
     let query = '';
     try {
       const storage: DurableSQLStorage = {
@@ -30,11 +43,7 @@ export class WebSchemaFixture {
           return error instanceof DomainError ? error.code : 'SQL_ERROR';
         }
       };
-      const path = new URL(request.url).pathname;
       if (path === '/r2-without-storage' || path === '/inline-with-storage') {
-        const unavailable = async (): Promise<never> => {
-          throw new Error('UNEXPECTED_MEDIA_IO');
-        };
         const error = errorCode(
           () =>
             new WebDurableStore(
@@ -131,6 +140,143 @@ export class WebSchemaFixture {
     } catch (error) {
       return Response.json({ ok: false, query: query.slice(0, 180), error: String(error) }, { status: 500 });
     }
+  }
+  private names() {
+    return this.storage.sql
+      .exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*' ORDER BY name")
+      .toArray()
+      .map((row) => String(row.name));
+  }
+  /** The Worker-var limits a store refuses to start with. */
+  private invalidConcurrency() {
+    const storage = this.storage;
+    const errors: string[] = [];
+    for (const concurrency of [
+      { maxTextRunning: 0 },
+      { maxTextRunning: 65 },
+      { maxTextRunning: 1.5 },
+      { maxAudioRunning: 0 },
+      { maxAudioRunning: 49 },
+      { audioFallbackWaitMs: 999 },
+    ])
+      try {
+        new WebDurableStore(storage, webMigrations, { ...identity, concurrency: concurrency as never });
+        errors.push('STARTED');
+      } catch (error) {
+        errors.push(error instanceof DomainError ? error.code : 'OTHER');
+      }
+    return Response.json({ errors, tables: this.names() });
+  }
+  private async upgrade(params: URLSearchParams) {
+    const storage = this.storage;
+    // An authority created before a later step existed: the steps up to `through` (default 113) exactly as the
+    // constructor applied them; opening it applies every newer step.
+    const r2Mode = params.get('mode') === 'r2';
+    const through = Number(params.get('through') ?? 113);
+    const list = r2Mode ? webR2Migrations : webMigrations;
+    const sha = async (sql: string) =>
+      [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sql)))]
+        .map((byte) => byte.toString(16).padStart(2, '0'))
+        .join('');
+    storage.sql.exec('CREATE TABLE cf_web_migrations(version INTEGER PRIMARY KEY,sha256 TEXT NOT NULL) STRICT');
+    for (const m of list.filter((step) => step.version <= through)) {
+      storage.sql.exec(m.sql);
+      storage.sql.exec('INSERT INTO cf_web_migrations VALUES (?,?)', m.version, await sha(m.sql));
+    }
+    storage.sql.exec(
+      'INSERT INTO web_instance(singleton,instance_id,recovery_epoch) VALUES (1,?,?)',
+      identity.instanceId,
+      identity.recoveryEpoch,
+    );
+    const ledger = () =>
+      storage.sql
+        .exec('SELECT version,sha256 FROM cf_web_migrations ORDER BY version')
+        .toArray()
+        .map((row) => `${row.version}:${row.sha256}`);
+    const before = ledger();
+    const store = new WebDurableStore(
+      storage,
+      list,
+      r2Mode
+        ? { ...identity, providerAudio: new PrivateMediaObjects({ get: unavailable, put: unavailable }) }
+        : identity,
+    );
+    return Response.json({
+      before,
+      after: ledger(),
+      version: store.get('PRAGMA user_version'),
+      metrics: this.names().includes('web_operation_metrics'),
+      review: {
+        importance: storage.sql
+          .exec('PRAGMA table_info(memory_topics)')
+          .toArray()
+          .some((column) => column.name === 'importance'),
+        facts: this.names().includes('memory_facts'),
+        reviewChanged: storage.sql
+          .exec('PRAGMA table_info(web_operation_metrics)')
+          .toArray()
+          .some((column) => column.name === 'review_changed'),
+      },
+      embeddings: {
+        vectors: this.names().includes('memory_embeddings'),
+        attempts: this.names().includes('web_embed_attempts'),
+        metrics: this.names().includes('web_embed_metrics'),
+      },
+      cocreation: {
+        submissions: this.names().includes('web_cocreation_submissions'),
+        answers: this.names().includes('web_cocreation_answers'),
+      },
+      logins: {
+        logins: this.names().includes('web_player_logins'),
+        challenges: this.names().includes('web_email_challenges'),
+        daily: this.names().includes('web_player_email_daily'),
+        throttle: this.names().includes('web_player_throttle'),
+      },
+      // (schema 119): the preview workbench tables.
+      workbench: this.names().filter((n) => /^web_(preview_(runs|run_items|marks|rejected)|eval_sets?)/.test(n)),
+      discardedColumn: storage.sql
+        .exec('PRAGMA table_info(web_operation_metrics)')
+        .toArray()
+        .some((column) => column.name === 'discarded_audio_segments'),
+    });
+  }
+  /** A fresh authority of either kind: its ledger, hashes and the tables of the later steps. */
+  private openLedger(r2: boolean) {
+    const storage = this.storage;
+    const store = new WebDurableStore(
+      storage,
+      r2 ? webR2Migrations : webMigrations,
+      r2
+        ? {
+            ...identity,
+            providerAudio: new PrivateMediaObjects({ get: unavailable, put: unavailable }),
+            concurrency: { maxTextRunning: 7, maxAudioRunning: 3 } as never,
+          }
+        : identity,
+    );
+    const tables = this.names();
+    return Response.json({
+      version: store.get('PRAGMA user_version'),
+      metrics: tables.includes('web_operation_metrics') && tables.includes('web_attempt_rejections'),
+      mediaIdNotNull: storage.sql
+        .exec('PRAGMA table_info(web_publication_items)')
+        .toArray()
+        .find((column) => column.name === 'media_id')?.notnull,
+      itemTriggers: storage.sql
+        .exec("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='web_publication_items' ORDER BY name")
+        .toArray()
+        .map((row) => String(row.name)),
+      ledger: storage.sql
+        .exec('SELECT version FROM cf_web_migrations ORDER BY version')
+        .toArray()
+        .map((row) => row.version),
+      hashes: storage.sql
+        .exec('SELECT version,sha256 FROM cf_web_migrations ORDER BY version')
+        .toArray()
+        .map((row) => `${row.version}:${row.sha256}`),
+      concurrency: store.concurrency,
+      workbench: tables.filter((n) => /^web_(preview_(runs|run_items|marks|rejected)|eval_sets?)/.test(n)),
+    });
   }
 }
 export default stateWorker('schema', { allowObjectQuery: true });

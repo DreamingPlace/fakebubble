@@ -6,12 +6,14 @@ import { join, resolve } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { startConsoleFixture } from './console-fixture-24b6.ts';
 import { reviewCodeFor } from '../apps/server/review/web-chat-review.ts';
+import { PAGES } from '../apps/player-web/src/features/admin/shell/admin-nav.ts';
 
 /**
  * Checks in a REAL browser (Chromium), on the synthetic site of console-fixture-24b6.ts: the one 导出 button of each page (top right of
  * its title row), the dialog it opens (格式, 内容, 范围, the page's filters), the files the browser saves (a CSV with a BOM, a .xlsx that
  * is a real zip with its sheets) and what a delegated 测试对话 reader does NOT see. 测试对话 carries 50,010 messages so the split into
  * two files of at most 50,000 rows is seen end to end. Every saved file is scanned: no id, email, nickname, IP hash or token.
+ * Last, every hover tip of every page's title row is whole inside a 1280 px window.
  *
  * usage: node scripts/check-web-export-57-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
  */
@@ -412,6 +414,55 @@ try {
       assert.ok(!files[0]!.bytes.toString('utf8').match(/[A-Za-z0-9_-]{20,}/), 'no invite code in the file');
     await snap(page, `export-dialog-${kind}`);
   }
+
+  // =============== the hover tips of every title row at 1280: whole inside the window ===============
+  const tour = await open(f.context, PAGES[0]!, 1280, 800);
+  /**
+   * Points at the right end of each target (where its bubble has the least room) and measures the bubble that shows, against the window
+   * and, unless the bubble is fixed to the window, every box around it that cuts what leaves it.
+   */
+  const tipsInside = async (name: string, targets: Page) => {
+    const count = await targets.count();
+    for (let i = 0; i < count; i++) {
+      const target = targets.nth(i);
+      const size = await target.boundingBox();
+      await target.hover({ position: { x: size.width - 3, y: size.height / 2 } });
+      const tip = await target.evaluate((node: HTMLElement) => {
+        const bubble = node.querySelector<HTMLElement>(':scope > .ad-tip')!;
+        const { left, right, width } = bubble.getBoundingClientRect();
+        let [from, to] = [0, innerWidth];
+        for (
+          let box = node.parentElement;
+          box && getComputedStyle(bubble).position !== 'fixed';
+          box = box.parentElement
+        )
+          if (box !== document.body && getComputedStyle(box).overflowX !== 'visible') {
+            const edge = box.getBoundingClientRect();
+            [from, to] = [Math.max(from, edge.left), Math.min(to, edge.right)];
+          }
+        return { text: bubble.textContent, left, right, width, from, to };
+      });
+      const said = `${name}: ${JSON.stringify(tip)}`;
+      assert.ok(tip.width > 0, `the tip shows on hover, ${said}`);
+      assert.ok(tip.right <= tip.to && tip.left >= tip.from, `the tip is whole inside the window, ${said}`);
+    }
+    return count;
+  };
+  const tips = new Map<string, number>();
+  for (const name of PAGES) {
+    await tour.goto(`${f.origin}/?mode=provider-admin#/${name}`);
+    await tour.reload({ waitUntil: 'networkidle' });
+    const panel = tour.locator(`section[data-panel="${name}"]`);
+    await panel.waitFor({ timeout: 20_000 });
+    tips.set(name, await tipsInside(name, panel.locator('.page-head .has-tip').filter({ visible: true })));
+    // What stands at the right edge below the title row: a dictionary row's tools, the points of the open note.
+    const below = { memes: 'tr[data-row]:first-child .has-tip', cocreation: '.cc-detail .cc-chip-points' }[
+      name as string
+    ];
+    if (below) assert.ok(await tipsInside(`${name} ${below}`, panel.locator(below).filter({ visible: true })), below);
+  }
+  for (const name of ['overview', 'cast', 'cocreation', 'memes', 'models'])
+    assert.ok(tips.get(name)! > 0, `${name}: its title row has a hover tip (${JSON.stringify([...tips])})`);
 
   // the audit rows: one per export, no content
   const audit = f.store.all<{ action: string; target_id: string }>(

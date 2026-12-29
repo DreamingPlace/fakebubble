@@ -37,7 +37,7 @@ Every task gives you "may change only" and "must not touch". Stay inside it. If 
 - Budget is reserved before every provider call. The only exception: text calls on a player's own key (BYOK), as documented in the BYOK code.
 - An UNKNOWN provider call (it may or may not have run) is never retried, and its reservation is never released. Its slot is freed.
 - Every private read is scoped by identity, world and conversation.
-- Logs, errors, exports and admin views never contain ids, emails, nicknames, IP hashes, message content or key material. The only exceptions are the pseudonymous review transcripts and anonymous co-creation codes. Log events carry codes and counts only.
+- Logs, errors, exports and admin views never contain ids, emails, nicknames, IP hashes, message content or key material. The only exceptions are the pseudonymous review transcripts, anonymous co-creation codes and, in 广播 history only, the 广播 text (written by admins, sent to every player), shown to admins who can open 广播. Log events carry codes and counts only.
 - Deletion and retention are never bypassed. A new table holding per-player, per-world, account or conversation data must be added to the retention plan (`apps/server/admission/web-retention-plan.ts`); its guard test fails otherwise.
 - CSRF and Origin checks stay on every route. Requests are immutable and dispatch is idempotent.
 - Pinned prompt and policy hashes change only when the task says so, and the change is documented.

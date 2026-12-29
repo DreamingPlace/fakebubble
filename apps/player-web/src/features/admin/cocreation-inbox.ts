@@ -59,6 +59,7 @@ import { relationsView } from './cocreation-relations-view.ts';
 import { wordingsView } from './cocreation-wordings-view.ts';
 import { worldView } from './cocreation-world-view.ts';
 import { listState } from './ui/list-state.ts';
+import { nameInitial } from './ui/name-initial.ts';
 import type {
   CocreationRelationsClient,
   CocreationWordingsClient,
@@ -243,7 +244,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   const empty = h('p', { class: 'cc-empty', text: '还没有玩家的想法。', hidden: true });
   let loaded = false;
   const state = listState({ retry: () => reload(), rows: 3 });
-  const pane = h('section', { class: 'cc-detail', attrs: { 'aria-live': 'polite' } });
+  const pane = h('section', { class: 'cc-detail ad-tip-bounds', attrs: { 'aria-live': 'polite' } });
   // While the open card's note is being read, the pane shows the shared loading state, not the previous note: that note's buttons
   // would act on it from under another card.
   const paneState = listState({ retry: () => void pump(), rows: 2 });
@@ -797,7 +798,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
           { class: 'message-row incoming' },
           h('span', {
             class: 'avatar message-avatar',
-            text: [...character][0] ?? '',
+            text: nameInitial(character),
             attrs: { 'aria-hidden': 'true' },
           }),
           h('p', { class: 'text-bubble incoming-text', text: reply }),

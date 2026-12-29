@@ -11,8 +11,8 @@ const ledgers = Object.keys(accountLedgerColumns);
 const setup = (t: test.TestContext) =>
   localRuntime(
     t,
-    'tests/web/fixtures/cloudflare-character-deletion-24g-worker.ts',
-    { STATE: 'WebCharacterDeletion24gFixture' },
+    'tests/web/fixtures/cloudflare-character-deletion-worker.ts',
+    { STATE: 'WebCharacterDeletionFixture' },
     ['MEDIA'],
   );
 type Runtime = ReturnType<typeof setup>;

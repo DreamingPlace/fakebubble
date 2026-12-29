@@ -168,7 +168,7 @@ test('22a the form checks what the server checks: name, 1-500 codes, cap not bel
     kind: 'unlimited',
   });
   assert.equal((f.created[0] as { durationDays: number }).durationDays, 7);
-  assert.equal((f.created[0] as { redeemBy: number }).redeemBy, Date.parse('2099-01-01T23:59:59.999Z'));
+  assert.equal((f.created[0] as { redeemBy: number }).redeemBy, Date.parse('2099-01-01T23:59:59.999-08:00'));
 });
 
 test('22a a creation whose outcome was never seen is retried under the SAME request id', async (t) => {

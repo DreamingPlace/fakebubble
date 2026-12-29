@@ -840,6 +840,7 @@ test('shares, broadcasts and 网络梗: counts only, the library with its filter
             recipients: 10,
             delivered: 9,
             percent: 100,
+            bubbles: ['SECRET words of the 广播'],
           },
         ],
         recipients: 10,

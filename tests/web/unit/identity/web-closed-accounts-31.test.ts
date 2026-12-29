@@ -274,8 +274,8 @@ test('default (按保留期): a closed account is listed by 玩家编号 and clo
   const view = f.ops.closedAccounts(f.ownerAuth);
   assert.equal(view.policy, 'retention');
   assert.deepEqual(view.rows, [
-    { playerNumber: '4567EFGH', closedOn: '2026-10-13' },
-    { playerNumber: '0123ABCD', closedOn: '2026-10-12' },
+    { playerNumber: '4567EFGH', closedOn: '2026-10-12' },
+    { playerNumber: '0123ABCD', closedOn: '2026-10-11' },
   ]);
   assert.deepEqual(
     Object.keys(view.rows[0]!).sort(),

@@ -145,7 +145,7 @@ test('测试对话 lists live and 已删除 conversations with the date an archi
     );
   const rows = f.el.querySelectorAll('tbody tr').map((tr) => tr.querySelectorAll('td').map((td) => td.textContent));
   assert.deepEqual(rows[0], ['JOJO-K7M2', '进行中', '4', '2026-10-12 10:30', '2026-10-12 11:05', '1']);
-  assert.equal(rows[1]![1], '已删除 · 2027-04-10 消失');
+  assert.equal(rows[1]![1], '已删除 · 2027-04-10（洛杉矶时间）消失');
   // The screen never asks for, and the table never shows, an email, a nickname or an id.
   const text = f.el.textContent;
   assert.ok(!/@|principal|world|session|operation/.test(text));
@@ -193,7 +193,7 @@ test('an archived transcript says 已删除 with its date; 返回列表 goes bac
   await f.view.load();
   f.el.querySelectorAll('tbody tr')[1]!.click();
   await flush();
-  assert.equal(f.el.querySelector('.review-state')!.textContent, '已删除 · 2027-04-10 消失');
+  assert.equal(f.el.querySelector('.review-state')!.textContent, '已删除 · 2027-04-10（洛杉矶时间）消失');
   const back = f.el.querySelectorAll('button').find((b) => b.textContent === '返回列表')!;
   back.click();
   assert.equal(f.view.current(), null);

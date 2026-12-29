@@ -19,11 +19,16 @@
 }
 .account-admin-page.admin-shell .ad-handle {
   cursor: grab;
-  font-size: 14px;
-  letter-spacing: -2px;
   user-select: none;
   /* a finger on the handle drags the row; it never scrolls the page */
   touch-action: none;
+}
+/* the grip: two columns of three dots, drawn (a font may not have the character) */
+.account-admin-page.admin-shell .ad-handle::before {
+  content: "";
+  width: 10px;
+  height: 15px;
+  background: radial-gradient(circle, currentColor 1.25px, transparent 1.75px) 0 0 / 5px 5px;
 }
 .account-admin-page.admin-shell .ad-handle:active {
   cursor: grabbing;

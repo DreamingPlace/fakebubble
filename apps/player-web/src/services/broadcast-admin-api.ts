@@ -18,6 +18,8 @@ export type BroadcastRow = {
   delivered: number;
   percent: number;
 };
+/** A row of the history: the words an administrator wrote, one per bubble. */
+export type BroadcastListRow = BroadcastRow & { bubbles: string[] };
 export type BroadcastDetail = BroadcastRow & {
   editable: boolean;
   bubbles?: string[];
@@ -58,10 +60,10 @@ export class BroadcastAdminClient {
     if (!Array.isArray(r.characters) || !Number.isSafeInteger(r.recipients)) throw new Error('ADMIN_RESPONSE_INVALID');
     return r as unknown as BroadcastOptions;
   }
-  async list(): Promise<{ broadcasts: BroadcastRow[]; recipients: number }> {
+  async list(): Promise<{ broadcasts: BroadcastListRow[]; recipients: number }> {
     const r = record(await this.send('list', {}));
     if (!Array.isArray(r.broadcasts)) throw new Error('ADMIN_RESPONSE_INVALID');
-    return r as unknown as { broadcasts: BroadcastRow[]; recipients: number };
+    return r as unknown as { broadcasts: BroadcastListRow[]; recipients: number };
   }
   async detail(id: string): Promise<BroadcastDetail> {
     return record(await this.send('detail', { id })) as unknown as BroadcastDetail;

@@ -205,7 +205,7 @@ test('Cloudflare runner: 119 is the same SQL on both authorities, 47 steps, and 
 });
 
 test('Cloudflare runner: a fresh install and an existing authority at 118 both reach 119 (inline and R2)', async (t) => {
-  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-metrics-worker.ts', { STATE: 'WebMetricsFixture' });
+  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-schema-worker.ts', { STATE: 'WebSchemaFixture' });
   const fresh = await f.call<{ version: unknown; hashes: string[]; workbench: string[] }>(
     '/inline?object=wb-fresh-inline',
   );

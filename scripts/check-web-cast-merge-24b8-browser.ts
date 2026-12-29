@@ -338,10 +338,50 @@ try {
 
   // ---- 草稿记录: the import is its own revision; its difference opens below; 恢复到这一稿 asks in the row ----------------------------
   const history = page.locator('.cs-history-card');
-  await history.locator('summary').click();
+  // Its read is held, then answered with a 500, then let through: it never says it is empty before it knows.
+  const EMPTY = /还没有保存过的草稿/;
+  const quietErrors = errors.length;
+  let answer = (_status: 500) => {};
+  const held = new Promise<500>((done) => {
+    answer = done;
+  });
+  await page.route(
+    '**/admin/cast/history',
+    async (route: { fulfill: (response: object) => Promise<void> }) =>
+      route.fulfill({ status: await held, contentType: 'application/json', body: '{"error":"INTERNAL_ERROR"}' }),
+    { times: 1 },
+  );
+  await Promise.all([page.waitForRequest('**/admin/cast/history'), history.locator('summary').click()]);
+  assert.doesNotMatch(await history.innerText(), EMPTY, 'not empty while it is being read');
+  assert.equal(
+    await history.locator('.ad-list-state[data-state="loading"]').isVisible(),
+    true,
+    'it says it is reading',
+  );
+  assert.equal(await history.locator('.ot').isVisible(), false, 'no table before the rows are known');
+  answer(500);
+  const failed = history.locator('.ad-list-state[data-state="failed"]');
+  await failed.waitFor({ timeout: 15_000 });
+  assert.match(await failed.innerText(), /草稿记录没有读取成功。/);
+  assert.equal(
+    (await history.locator('.cs-history').innerText()).trim(),
+    (await failed.innerText()).trim(),
+    'after a failed read there is only the failure note',
+  );
+  assert.ok(
+    errors.splice(quietErrors).every((line) => /\b500\b/.test(line)),
+    'the held read is the only thing that failed',
+  );
+  await failed.locator('button', { hasText: '重试' }).click();
   await history.locator('.ot-row').first().waitFor({ timeout: 15_000 });
   await page.waitForTimeout(500);
   const firstRow = history.locator('.ot-row').first();
+  const badge = /草稿 #(\d+)/.exec(await page.locator('.page-head .head-status').filter({ visible: true }).innerText());
+  assert.equal(
+    /#(\d+)/.exec(await firstRow.innerText())?.[1],
+    badge![1],
+    'the newest row is the draft the badge names',
+  );
   assert.match(await firstRow.innerText(), new RegExp(`#${merged.revision}`));
   assert.match(await firstRow.innerText(), /导入文件 · 改了 \d+ 处/);
   assert.match(await firstRow.innerText(), /当前/);

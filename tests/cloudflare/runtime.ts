@@ -18,7 +18,7 @@ type WorkerArgs = [
 type Fixture =
   | { fixture: 'retention'; chatReview?: boolean }
   | { fixture: 'http'; publicFreeTier?: boolean; chatReview?: boolean; preview?: PreviewMode }
-  /** The console's system pages on the real budget object (see WebSystemFixture), with the generation Worker for `preview`. */
+  /** The console's system pages on the real budget object (see WebCrossPathFixture), with the generation Worker for `preview`. */
   | { fixture: 'system'; preview: 'direction' };
 
 function fixtureBinding(options: Fixture) {
@@ -41,8 +41,8 @@ function fixtureArgs(options: Fixture): WorkerArgs {
     ];
   if (options.fixture === 'system')
     return [
-      'tests/web/fixtures/cloudflare-system-worker.ts',
-      { STATE: 'WebSystemFixture', PREVIEW_BUDGET: 'PreviewBudgetFixture' },
+      'tests/web/fixtures/cloudflare-cross-path-worker.ts',
+      { STATE: 'WebCrossPathFixture', PREVIEW_BUDGET: 'PreviewBudgetFixture' },
       ['MEDIA'],
       [
         {

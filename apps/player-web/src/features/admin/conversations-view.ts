@@ -24,7 +24,7 @@ export const conversationsCopy = {
   hint: '只显示匿名编号（角色名-四位编号）。不显示邮箱、昵称或账号；玩家昵称在文字里一律显示为〔昵称〕。账号或体验数据删除后，聊天文字仍以匿名编号保留 180 天。',
   empty: '还没有可查看的对话。玩家聊过天后会出现在这里。',
   deleted: '已删除',
-  deletedOn: (day: string) => `已删除 · ${day} 消失`,
+  deletedOn: (day: string) => `已删除 · ${day}（洛杉矶时间）消失`,
   live: '进行中',
   back: '返回列表',
   exportOne: '导出此对话 CSV',
@@ -274,7 +274,11 @@ export function conversationsView(
         h(
           'table',
           { class: 'admin-table closed-table', attrs: { 'aria-label': conversationsCopy.closedTitle } },
-          h('thead', {}, h('tr', {}, h('th', { text: '玩家编号' }), h('th', { text: '关闭日期' }), h('th', {}))),
+          h(
+            'thead',
+            {},
+            h('tr', {}, h('th', { text: '玩家编号' }), h('th', { text: '关闭日期（洛杉矶时间）' }), h('th', {})),
+          ),
           h(
             'tbody',
             {},

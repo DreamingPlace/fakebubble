@@ -106,7 +106,6 @@
 .account-admin-page.admin-shell .sl-grip {
   color: var(--ad-muted);
   cursor: grab;
-  line-height: 40px;
   user-select: none;
   touch-action: none;
 }
@@ -184,7 +183,6 @@
 .account-admin-page.admin-shell .cn-card > .ad-remove {
   height: 40px;
 }
-.account-admin-page.admin-shell .wl-grip,
 .account-admin-page.admin-shell .wl-no {
   line-height: 40px;
 }

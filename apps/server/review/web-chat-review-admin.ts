@@ -13,6 +13,7 @@ import {
   nicknamesOfWorld,
   readTranscript,
   reviewCodeFor,
+  reviewDay,
   reviewLabel,
   REVIEW_ALPHABET,
   type CharacterFacts,
@@ -27,14 +28,13 @@ const codeOk = (value: unknown): value is string =>
 export const REVIEW_LIST_PAGE = 50;
 export const REVIEW_DETAIL_PAGE = 100;
 export const REVIEW_EXPORT_LIMIT = 50_000;
-const DAY = 86_400_000;
 
 export type ReviewRow = {
   label: string;
   characterId: string;
   code: string;
   archived: boolean;
-  /** "YYYY-MM-DD" (UTC) on which an archived transcript disappears. */
+  /** "YYYY-MM-DD" (Los Angeles) on which an archived transcript disappears. */
   expiresOn: string | null;
   messages: number;
   failed: number;
@@ -206,7 +206,7 @@ export class WebChatReviewAdmin {
           characterId: row.character_id,
           code: row.review_code,
           archived: true,
-          expiresOn: new Date(Math.floor(row.expires_at / DAY) * DAY).toISOString().slice(0, 10),
+          expiresOn: reviewDay(row.expires_at),
           messages: row.messages,
           failed: row.failed,
           firstAt: row.first_local,
@@ -250,7 +250,7 @@ export class WebChatReviewAdmin {
       ensure(lines.length > 0, 'NOT_FOUND');
       return {
         label: lines[0]!.label,
-        expiresOn: new Date(Math.floor(lines[0]!.expires_at / DAY) * DAY).toISOString().slice(0, 10),
+        expiresOn: reviewDay(lines[0]!.expires_at),
         lines: lines.map(
           (row): ReviewDetailLine => ({
             n: row.line_order + 1,

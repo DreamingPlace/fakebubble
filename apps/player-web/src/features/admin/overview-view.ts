@@ -453,14 +453,15 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
   // 占比: a row's replies over the replies of every row (the 合计 row is 100%).
   const shareOf = (r: SplitRow) =>
     r.whole > 0 ? `${Math.round(((r.published + r.failed + r.unknown) / r.whole) * 1000) / 10}%` : '—';
+  /** What opens under a row: the shared inset block of an opened row, so nothing in it touches the table's edges. */
+  const splitDays = (...nodes: Node[]) => h('div', { class: 'ot-detail ov-split-days' }, ...nodes);
+  const noDays = (text: string) => splitDays(h('p', { class: 'admin-hint', text, attrs: { 'data-empty': 'true' } }));
   /** The per-day values of one row, read from the same chart data the 趋势 draws (published replies per UTC day, names only). */
   const dayDetail =
     (kindOfSplit: 'character' | 'model', chat = false) =>
     async (row: SplitRow) => {
-      if (row.total)
-        return h('p', { class: 'admin-hint', text: '合计没有逐日明细。', attrs: { 'data-empty': 'true' } });
-      if (isShort(span) || !chartOn())
-        return h('p', { class: 'admin-hint', text: '这段时间没有逐日数据。', attrs: { 'data-empty': 'true' } });
+      if (row.total) return noDays('合计没有逐日明细。');
+      if (isShort(span) || !chartOn()) return noDays('这段时间没有逐日数据。');
       const metricName: ChartMetric = chat ? 'chat_users' : 'replies';
       const key = `${metricName}|${rangeId()}`;
       if (!splitViews.has(key)) splitViews.set(key, await deps.chart!.load(metricName, rangeId()));
@@ -468,11 +469,9 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
       const own = (kindOfSplit === 'character' ? view.characters : view.models)?.find(
         (s) => (kindOfSplit === 'model' ? modelLabel(s.name) : s.name) === row.label,
       );
-      if (!own) return h('p', { class: 'admin-hint', text: '这段时间没有逐日数据。', attrs: { 'data-empty': 'true' } });
+      if (!own) return noDays('这段时间没有逐日数据。');
       const lines = view.buckets.map((bucket, i) => ({ bucket, value: own.values[i] ?? null })).reverse();
-      return h(
-        'div',
-        { class: 'ov-split-days' },
+      return splitDays(
         h('p', {
           class: 'admin-hint',
           text: `${row.label} · ${chat ? '每天的聊天人数' : '每天的成功回复'}（UTC，新的在前）`,

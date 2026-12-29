@@ -8,6 +8,7 @@ import { h } from '../../cocreation/h.ts';
 import { markColour } from '../members-view.ts';
 import { dateTimeText } from '../system-format.ts';
 import { hoverValue } from '../ui/hover-value.ts';
+import { nameInitial } from '../ui/name-initial.ts';
 import { historyList, type HistoryEntry } from './history-list.ts';
 import { diffGrid } from './version-history.ts';
 import { readableGroups } from './readable.ts';
@@ -29,7 +30,7 @@ export type DraftHistoryHost = {
 
 /** The administrator's mark as the table shows it; a member who has been removed gets a neutral one. */
 export const byMark = (by: DraftBy) => ({
-  initial: by.initial,
+  initial: by.index === null ? by.initial : nameInitial(by.label),
   colour: by.index === null ? null : markColour(by.index),
   label: by.label,
 });
