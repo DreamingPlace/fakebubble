@@ -14,7 +14,7 @@ import type {
   RunSummary,
 } from '../../../services/preview-admin-api.ts';
 import { hasCharacterPermission } from '../../../../../../packages/contracts/web-admin-permissions.ts';
-import { dataTable } from '../ui/data-table.ts';
+import { openTable } from '../ui/open-table.ts';
 import type { OwnerAdminClient } from '../../../services/owner-admin-api.ts';
 import { previewManage } from '../owner/preview-manage.ts';
 import type { ConfirmInPlace } from '../ui/inline-confirm.ts';
@@ -1427,32 +1427,34 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
           : p.status === 'failed'
             ? errorText(p.errorCode)
             : STAGE_LABEL[stageOf(p)];
-      const table = dataTable<ReturnType<typeof compareRuns>[number]>({
+      const table = openTable<ReturnType<typeof compareRuns>[number]>({
+        layout: 'table',
+        label: '运行对比',
         columns: [
-          { key: 'input', label: '输入', render: (r) => r.input },
-          { key: 'a', label: `A：${sideName(left)}`, render: (r) => (r.a ? resultText(r.a) : '—') },
-          { key: 'b', label: `B：${sideName(right)}`, render: (r) => (r.b ? resultText(r.b) : '—') },
+          { key: 'input', label: '输入', cell: (r) => r.input },
+          { key: 'a', label: `A：${sideName(left)}`, cell: (r) => (r.a ? resultText(r.a) : '—') },
+          { key: 'b', label: `B：${sideName(right)}`, cell: (r) => (r.b ? resultText(r.b) : '—') },
           {
             key: 'status',
             label: '状态 A / B',
-            render: (r) => `${r.a ? STAGE_LABEL[stageOf(r.a)] : '—'} / ${r.b ? STAGE_LABEL[stageOf(r.b)] : '—'}`,
+            cell: (r) => `${r.a ? STAGE_LABEL[stageOf(r.a)] : '—'} / ${r.b ? STAGE_LABEL[stageOf(r.b)] : '—'}`,
           },
           {
             key: 'changed',
             label: '审核改动 A / B',
-            render: (r) =>
+            cell: (r) =>
               `${r.a?.final ? (r.a.final.reviewChanged ? '是' : '否') : '—'} / ${r.b?.final ? (r.b.final.reviewChanged ? '是' : '否') : '—'}`,
           },
           {
             key: 'coverage',
             label: '覆盖 A / B',
-            render: (r) => `${r.a ? coverageText(r.a) : '—'} / ${r.b ? coverageText(r.b) : '—'}`,
+            cell: (r) => `${r.a ? coverageText(r.a) : '—'} / ${r.b ? coverageText(r.b) : '—'}`,
           },
           {
             key: 'cost',
             label: '费用 A / B',
             align: 'end',
-            render: (r) =>
+            cell: (r) =>
               `${r.a ? micros(r.a.cost.chargedMicros) : '—'} / ${r.b ? micros(r.b.cost.chargedMicros) : '—'}`,
           },
         ],

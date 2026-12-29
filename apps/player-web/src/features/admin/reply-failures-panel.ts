@@ -9,7 +9,7 @@ import type {
 } from '../../../../../packages/contracts/web-system.ts';
 import { h } from '../cocreation/h.ts';
 import { ageText, dateTimeText } from './system-format.ts';
-import { dataTable } from './ui/data-table.ts';
+import { openTable } from './ui/open-table.ts';
 import { errorLine, sentenceOf } from './ui/error-line.ts';
 import { exactCount, hoverValue } from './ui/hover-value.ts';
 import { statusBadge } from './ui/status-badge.ts';
@@ -233,41 +233,40 @@ export function failedRepliesPanel(deps: {
     },
   });
   const root = h('section', { class: 'system-section sys-failed-replies' }, heading);
-  const rowsTable = dataTable<FailedReplyRow & { key: string }>({
-    caption: '失败的回复',
+  const rowsTable = openTable<FailedReplyRow & { key: string }>({
+    layout: 'table',
+    label: '失败的回复',
     rowKey: (row) => row.key,
     emptyText: '最近 30 天没有失败的回复。',
     columns: [
-      { key: 'conversation', label: '对话', sortable: true },
+      { key: 'conversation', label: '对话', cell: (r) => r.conversation, sortable: true },
       {
         key: 'createdAt',
         label: '收到时间',
-        render: (r) => clock(r.createdAt),
+        cell: (r) => clock(r.createdAt),
         sortValue: (r) => r.createdAt,
-        sortable: true,
       },
       {
         key: 'status',
         label: '状态',
-        render: (r) => statusBadge(STATUS_WORDS[r.status], r.status === 'failed' ? 'danger' : 'warn'),
+        cell: (r) => statusBadge(STATUS_WORDS[r.status], r.status === 'failed' ? 'danger' : 'warn'),
       },
       {
         key: 'endedAt',
         label: '结束时间',
-        render: (r) => {
+        cell: (r) => {
           const text = h('span', { text: clock(r.endedAt) });
           return r.endedAtKind === 'estimated'
             ? hoverValue(text, '这条回复早于结束记录，时间由已存的数据推算。')
             : text;
         },
         sortValue: (r) => r.endedAt,
-        sortable: true,
       },
-      { key: 'deadlineAt', label: '期限', render: (r) => seconds(r.deadlineAt - r.createdAt) },
+      { key: 'deadlineAt', label: '期限', cell: (r) => seconds(r.deadlineAt - r.createdAt) },
       {
         key: 'endCode',
         label: '结束原因',
-        render: (r) =>
+        cell: (r) =>
           r.endDetail || r.endHttpStatus !== null
             ? h(
                 'span',
@@ -285,21 +284,20 @@ export function failedRepliesPanel(deps: {
               )
             : codeLine(r.endCode),
       },
-      { key: 'endStage', label: '结束阶段', render: (r) => stageWord(r.endStage) },
-      { key: 'lastStage', label: '走到哪一步', render: (r) => LAST_STAGE_WORDS[r.lastStage] },
-      { key: 'quota', label: '额度', render: (r) => QUOTA_WORDS[r.quota] },
+      { key: 'endStage', label: '结束阶段', cell: (r) => stageWord(r.endStage) },
+      { key: 'lastStage', label: '走到哪一步', cell: (r) => LAST_STAGE_WORDS[r.lastStage] },
+      { key: 'quota', label: '额度', cell: (r) => QUOTA_WORDS[r.quota] },
       {
         key: 'open',
         label: '收到时同一玩家其它进行中',
-        render: (r) => `${exactCount(r.openAtAdmission)}（其中还没开始 ${exactCount(r.queuedAtAdmission)}）`,
+        cell: (r) => `${exactCount(r.openAtAdmission)}（其中还没开始 ${exactCount(r.queuedAtAdmission)}）`,
         sortValue: (r) => r.openAtAdmission,
-        sortable: true,
         align: 'end',
       },
       {
         key: 'attempts',
         label: '调用',
-        render: (r) =>
+        cell: (r) =>
           r.attempts.length
             ? r.attempts
                 .map(
@@ -311,22 +309,21 @@ export function failedRepliesPanel(deps: {
                 .join('；')
             : '没有调用',
       },
-      { key: 'chosenModel', label: '玩家选的模型', render: (r) => r.chosenModel ?? '—' },
-      { key: 'writer', label: '回复写法', render: (r) => r.writer ?? '没有冻结' },
-      { key: 'lengthBucket', label: '对话长度（玩家消息）', render: (r) => r.lengthBucket ?? '—' },
+      { key: 'chosenModel', label: '玩家选的模型', cell: (r) => r.chosenModel ?? '—' },
+      { key: 'writer', label: '回复写法', cell: (r) => r.writer ?? '没有冻结' },
+      { key: 'lengthBucket', label: '对话长度（玩家消息）', cell: (r) => r.lengthBucket ?? '—' },
       {
         key: 'sincePreviousMs',
         label: '距上一条失败',
-        render: (r) => (r.sincePreviousMs === null ? '—' : ageText(r.sincePreviousMs)),
+        cell: (r) => (r.sincePreviousMs === null ? '—' : ageText(r.sincePreviousMs)),
         sortValue: (r) => r.sincePreviousMs,
-        sortable: true,
       },
-      { key: 'queueMs', label: '排队', render: (r) => seconds(r.queueMs) },
-      { key: 'runMs', label: '运行', render: (r) => seconds(r.runMs) },
+      { key: 'queueMs', label: '排队', cell: (r) => seconds(r.queueMs) },
+      { key: 'runMs', label: '运行', cell: (r) => seconds(r.runMs) },
       {
         key: 'guardRefused',
         label: '预算守卫拒绝',
-        render: (r) => (r.guardRefused === null ? '—' : r.guardRefused ? '是' : '否'),
+        cell: (r) => (r.guardRefused === null ? '—' : r.guardRefused ? '是' : '否'),
       },
     ],
   });
