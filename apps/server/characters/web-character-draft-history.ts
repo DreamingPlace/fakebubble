@@ -1,3 +1,4 @@
+import { nameInitial } from '../../../packages/contracts/name-initial.ts';
 import { changedGroups, describeChange } from '../../../packages/contracts/web-character-history.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { upgradedProfile, type StoredWebCharacterProfile, type WebCharacterProfile } from './web-character-catalog.ts';
@@ -79,7 +80,7 @@ export function draftHistory(store: BusinessStore, id: string): DraftHistory {
       index = members.findIndex((member) => member.id === memberId);
     if (index < 0) return { index: null, initial: '·', label: REMOVED_ADMIN };
     const label = members[index]!.label;
-    return { index, initial: [...label][0] ?? '·', label };
+    return { index, initial: nameInitial(label), label };
   };
   const walked = rows.slice(0, WALK);
   const profiles = rows.map((row) => parse(row.profile_json));

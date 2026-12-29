@@ -226,6 +226,8 @@ export class WebBusinessObject extends Retention {
         turns: rows('SELECT id,state,end_code FROM web_group_turns'),
         speakers: rows('SELECT turn_id,position,operation_id FROM web_group_turn_speakers ORDER BY turn_id,position'),
         capacity: rows('SELECT provider,stage,phase,capacity,reserved FROM web_external_budgets'),
+        openCalls: rows(`SELECT operation_id,phase,ordinal,provider,state,held_micros FROM web_provider_attempts
+          WHERE state<>'known' ORDER BY operation_id,phase,ordinal`),
         runningSegments: rows("SELECT count(*) n FROM web_provider_voice_segments WHERE state='running'")[0].n,
         noted: rows(`SELECT code,detail,note_code FROM web_reply_ends UNION ALL
           SELECT code,NULL,NULL FROM web_reply_hours`),

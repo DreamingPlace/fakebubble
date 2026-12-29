@@ -373,14 +373,27 @@ try {
     const mobileView = (await page.viewportSize()).width < 600;
     const bar = page.locator('.card-slot.is-active .message-row.incoming:not(.welcome-row) .play-button').first();
     // play the voice, then share while it plays: it must keep playing
-    await bar.click();
+    // A stalled machine can stretch the click past the page's long-press time: the page then opens the menu and does not play, so the
+    // menu is closed and the voice is clicked again. Once the page has asked for the clip, the wait lasts as long as that request.
+    const menu = page.locator('.msg-menu');
+    let clip: Page;
+    for (let clicks = 1; !clip; clicks++) {
+      assert.ok(clicks <= 5, `${name}: every click on the voice became a long press`);
+      const asked = page.waitForRequest(/\/messages\/[^/]+\/audio\/[^/]+$/).catch(() => undefined);
+      const held = menu.waitFor().catch(() => undefined);
+      await bar.click();
+      clip = await Promise.race([asked, held]);
+      if (clip) break;
+      assert.equal(await menu.count(), 1, `${name}: a click on the voice asked for no audio`);
+      await page.keyboard.press('Escape');
+      await menu.waitFor({ state: 'detached' });
+    }
+    await (await clip.response())?.finished();
     await page.waitForFunction(
       () =>
         document
           .querySelector('.card-slot.is-active .message-row.incoming:not(.welcome-row) .play-button')
           ?.getAttribute('data-playing') === 'true',
-      null,
-      { timeout: 10_000 },
     );
     // a real touch on the phones (CDP touchstart, 60 ms, touchend on Chromium; WebKit's own tap), a mouse click on the desktop
     const tap = async (target: Page) => {
