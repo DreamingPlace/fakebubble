@@ -159,8 +159,7 @@ export class WebPlayerAccounts {
       'WEB_PLAYER_CONFIG_INVALID',
     );
     ensure(
-      store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_player_logins'") &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_email_challenges'"),
+      store.has('web_player_logins', 'table') && store.has('web_email_challenges', 'table'),
       'WEB_PLAYER_LOGIN_SCHEMA_REQUIRED',
     );
     this.store = store;
@@ -574,8 +573,7 @@ export class WebPlayerAccounts {
   /** Signups one IP may still complete today, or Infinity while the free tier is off. */
   private signupsLeftToday(ipHash: string, now: number) {
     const tier = freeTier(this.store);
-    if (!tier.on || !this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_signup_ip_daily'"))
-      return Number.POSITIVE_INFINITY;
+    if (!tier.on || !this.store.has('web_signup_ip_daily', 'table')) return Number.POSITIVE_INFINITY;
     const day = new Date(now).toISOString().slice(0, 10);
     const done =
       this.store.get<{ signups: number }>(
@@ -1029,7 +1027,7 @@ export class WebPlayerAccounts {
         'PLAYER_LOGIN_INVALID',
       );
       this.identity.revokeSessions(scope.principalId);
-      if (this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_admin_audit'"))
+      if (this.store.has('web_admin_audit', 'table'))
         this.store.run(
           'INSERT INTO web_admin_audit(actor_id,action,target_id,created_at) VALUES (NULL,?,?,?)',
           login ? 'player-account-deleted' : 'guest-data-cleared',

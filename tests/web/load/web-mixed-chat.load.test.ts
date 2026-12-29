@@ -73,6 +73,15 @@ interface Ledger {
   turns: { id: string; state: string; end_code: string | null }[];
   speakers: { turn_id: string; operation_id: string | null }[];
   capacity: { provider: string; stage: string; phase: string; capacity: number; reserved: number }[];
+  /** Provider calls with no known bill: each row's money is held. */
+  openCalls: {
+    operation_id: string;
+    phase: string;
+    ordinal: number;
+    provider: string;
+    state: string;
+    held_micros: number;
+  }[];
   runningSegments: number;
   thrown: string[];
   noted: { code: string | null; detail: string | null; note_code: string | null }[];
@@ -211,7 +220,7 @@ async function run(t: TestContext, n: number, mixed: boolean) {
   const idleMs = Date.now() - started;
   const polls = await Promise.all(sent.map((s) => s.polls));
   const pollsRefused = polls.reduce((sum, p) => sum + p.refused, 0);
-  // The last reply's slot and money are released right after its publication.
+  // The last reply's slot and money are released right after its publication (an UNKNOWN call's money never is).
   await sleep(2_000);
   book = await ledger(f);
   const connections = await f.business('/__test/connections');
@@ -294,6 +303,7 @@ async function run(t: TestContext, n: number, mixed: boolean) {
     pollsRefused,
     maxProviderCallsInFlight: stats.maxInFlight,
     idleMs,
+    openCalls: tally(book.openCalls.map((c) => `${c.provider} ${c.phase} ${c.state} ${c.held_micros}`)),
     leftRunning: { voiceSegments: book.runningSegments, leasedReplies: book.replies.filter((r) => r.leased).length },
     thrownByServiceCalls: book.thrown,
   };
@@ -309,7 +319,7 @@ async function run(t: TestContext, n: number, mixed: boolean) {
   assert.ok(settled(book), 'every bubble, reply and group turn reached an end: ' + why);
   assert.equal(results.filter((r) => r.turnId === null).length, 0, 'no bubble was refused a turn: ' + why);
   assert.equal(report.replies.unknown, undefined, why);
-  // No slot is left taken when idle, and no money is held.
+  // No slot is left taken when idle, and no money is held but that of UNKNOWN calls, which is never released.
   assert.deepEqual(
     book.capacity.filter((row) => row.reserved !== 0),
     [],
@@ -318,8 +328,17 @@ async function run(t: TestContext, n: number, mixed: boolean) {
   assert.deepEqual(report.leftRunning, { voiceSegments: 0, leasedReplies: 0 }, why);
   assert.ok(spending.length > 0, why);
   assert.deepEqual(
-    spending.filter((row) => row.held_micros !== 0),
+    book.openCalls.filter((call) => call.state !== 'unknown'),
     [],
+    why,
+  );
+  // The ledger keeps one held total per provider: it must be exactly what the provider's UNKNOWN attempt rows hold.
+  assert.deepEqual(
+    spending.map(({ provider, held_micros }) => ({ provider, held_micros })),
+    spending.map(({ provider }) => ({
+      provider,
+      held_micros: book.openCalls.reduce((sum, call) => sum + (call.provider === provider ? call.held_micros : 0), 0),
+    })),
     why,
   );
   assert.equal(capacityUnavailable, 0, why);

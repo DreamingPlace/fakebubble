@@ -32,8 +32,6 @@ import { characterVoiceBinding } from '../generation/web-voice-model-setting.ts'
  * character's current 语音模型.
  */
 type VersionRecord = { version: number; profile_json: string; content_hash: string; created_at: number | null };
-const has = (store: BusinessStore, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
 /** The stored profile exactly as written (an old one still has `welcome`); hashes are checked against this. */
 const parseRaw = (row: VersionRecord) => JSON.parse(row.profile_json) as StoredWebCharacterProfile;
 /** The profile as the rest of the system reads it: upgraded in memory, nothing stored is rewritten. */
@@ -122,8 +120,8 @@ export function restorePlan(
   }
   const welcome = [...clipsByBundle].map(([voice_version, clips]) => ({ voice_version, clips }));
   if (!welcome.length) return bad('CLIP_MISSING');
-  const history = has(store, 'web_character_voice_history'),
-    materials = has(store, 'web_character_materials'),
+  const history = store.has('web_character_voice_history', 'table'),
+    materials = store.has('web_character_materials', 'table'),
     current = store.get<{ voice_version: string }>(
       `SELECT voice_version FROM web_provider_voice_bindings WHERE character_id=? AND source='user_selected' AND approved=1`,
       id,
@@ -131,7 +129,7 @@ export function restorePlan(
   // The newest bundle that was current at or before this version first (one never promoted was current before every promoted
   // one); a bundle promoted later is a last resort.
   const promotedAt = (voiceVersion: string) =>
-    materials && has(store, 'web_character_material_promotions')
+    materials && store.has('web_character_material_promotions', 'table')
       ? (store.get<{ version: number }>(
           `SELECT p.version FROM web_character_material_promotions p JOIN web_character_materials m ON m.id=p.material_id
           WHERE m.character_id=? AND m.voice_version=?`,
@@ -237,7 +235,7 @@ function originOf(version: number, colour: boolean, restores: Map<number, number
 
 const restoreMap = (store: BusinessStore, id: string) =>
   new Map(
-    has(store, 'web_character_restores')
+    store.has('web_character_restores', 'table')
       ? store
           .all<{ version: number; from_version: number }>(
             'SELECT version,from_version FROM web_character_restores WHERE character_id=?',

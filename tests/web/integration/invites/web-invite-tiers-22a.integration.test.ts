@@ -375,7 +375,7 @@ test('22a the operator inspect counts players by effective tier - numbers only',
   f.player('b', { signedUp: true });
   f.player('c');
   const report = inspectWebAuthority(
-    { all: (sql, ...params) => f.store.all(sql, ...params) },
+    { all: (sql, ...params) => f.store.all(sql, ...params), has: (name, type) => f.store.has(name, type) },
     { active: 'inline', inline: [], r2: [] },
     {},
     { available: true, providers: [] },

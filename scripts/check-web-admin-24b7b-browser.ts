@@ -489,10 +489,39 @@ try {
         );
         check((await boxes.first().getAttribute('maxlength')) === '30', `${w}: a 公开资料 line holds 30 characters`);
         const lines = ['养了一只叫拿铁的猫', '周末爱打羽毛球', '会弹尤克里里', '最喜欢蓝色', `长`.repeat(30)];
+        // Typed text is only readable when nothing around it is see-through: the row, and everything it sits in, at opacity 1.
+        const rowShown = async (i: number, line: string) => {
+          const box = await boxes.nth(i).elementHandle();
+          const seen = await page
+            .waitForFunction(
+              ([n, text]: [HTMLTextAreaElement, string]) => {
+                if (n.value !== text || n.getBoundingClientRect().height === 0) return false;
+                for (let e: Element | null = n; e; e = e.parentElement)
+                  if (getComputedStyle(e).opacity !== '1') return false;
+                return true;
+              },
+              [box, line],
+              { timeout: 1500 },
+            )
+            .catch(() => null);
+          return seen !== null;
+        };
         for (const [i, line] of lines.entries()) {
+          // the third line is added under reduced motion, the others with the console's motion
+          const reducedMotion = i === 2 ? 'reduce' : 'no-preference';
+          await page.emulateMedia({ reducedMotion });
           if (i > 0) await add.click();
           await boxes.nth(i).fill(line);
+          const opacity = await block
+            .locator('.sl-row')
+            .nth(i)
+            .evaluate((n: Element) => getComputedStyle(n).opacity);
+          check(
+            await rowShown(i, line),
+            `${w}: 公开资料 line ${i + 1} is not visible after 添加一条 (motion ${reducedMotion}, opacity ${opacity})`,
+          );
         }
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
         check((await add.isDisabled()) && (await boxes.count()) === 5, `${w}: 公开资料 stops at five lines`);
         await shot('public-facts');
         await save();

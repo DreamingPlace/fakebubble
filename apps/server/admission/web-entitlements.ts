@@ -6,7 +6,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  * one function that turns them into a tier is `effectiveTier` in web-model-settings.ts, and the SQL twin of "holds an active
  * entitlement" is `entitlementActiveSql` below (the inspect counts use it; a test asserts both agree).
  */
-type Reader = Pick<BusinessStore, 'get' | 'all'>;
+type Reader = Pick<BusinessStore, 'get' | 'all' | 'has'>;
 export type EntitlementKind = 'unlimited' | 'daily_refill';
 export interface Entitlement {
   id: string;
@@ -22,9 +22,8 @@ export interface Entitlement {
 }
 
 /** Tables of 125_invite_tiers.sql: an older database has no entitlements. */
-export const entitlementTablesExist = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_entitlements'") &&
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_invite_batches'");
+export const entitlementTablesExist = (store: Pick<BusinessStore, 'has'>) =>
+  store.has('web_entitlements', 'table') && store.has('web_invite_batches', 'table');
 
 type Row = {
   id: string;

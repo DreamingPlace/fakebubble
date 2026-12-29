@@ -67,7 +67,7 @@ export function chooseWelcome(
 
 /** The stored line only (never draws): what the memory and the frozen request use. */
 export function storedWelcome(
-  store: Pick<BusinessStore, 'get'>,
+  store: Pick<BusinessStore, 'get' | 'has'>,
   worldId: string,
   characterId: string,
 ): WelcomeChoice | null {
@@ -82,7 +82,7 @@ export function storedWelcome(
 
 /** Retention: a player's choices go with the player (world), a character's with the character (every world). */
 export function purgeWelcomeChoices(
-  store: Pick<BusinessStore, 'get' | 'run'>,
+  store: Pick<BusinessStore, 'get' | 'run' | 'has'>,
   scope: { worldId: string } | { characterId: string },
 ) {
   if (!webWelcomeLinesInstalled(store)) return;
@@ -97,7 +97,7 @@ export type WelcomeClip = { mediaId: string; sha256: string; durationMs: number 
  * player keeps after a later version dropped it: its clip may be in any earlier bundle.
  */
 export function welcomeClipFor(
-  store: Pick<BusinessStore, 'get'>,
+  store: Pick<BusinessStore, 'get' | 'has'>,
   characterId: string,
   line: { lineId: string; text: string },
   kept = false,

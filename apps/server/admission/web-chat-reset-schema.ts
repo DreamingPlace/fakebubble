@@ -32,18 +32,17 @@ export const CHAT_RESET_SCHEMA = defineStep({
   statements,
 });
 
-type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>;
-export const chatResetInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='${MARKER}'`);
+type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>;
+export const chatResetInstalled = (store: Pick<BusinessStore, 'has'>) => store.has(MARKER, 'table');
 
 /** Installs the step when it has not run (on a database that has conversations) and checks it either way. Idempotent. */
 export function installChatReset(store: Store) {
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='conversations'")) return;
+  if (!store.has('conversations', 'table')) return;
   applyStep(store, CHAT_RESET_SCHEMA, { storedStatements: true });
 }
 
 /** The latest reset of a conversation: where its window starts and what it told. Undefined for a chat never reset (or a database without the step). */
-export function latestChatReset(store: Pick<BusinessStore, 'get'>, worldId: string, conversationId: string) {
+export function latestChatReset(store: Pick<BusinessStore, 'get' | 'has'>, worldId: string, conversationId: string) {
   if (!chatResetInstalled(store)) return undefined;
   return store.get<{ seq: number; at: number; beat: number }>(
     `SELECT seq,at,beat FROM ${RESETS} WHERE world_id=? AND conversation_id=? ORDER BY seq DESC LIMIT 1`,
@@ -54,7 +53,7 @@ export function latestChatReset(store: Pick<BusinessStore, 'get'>, worldId: stri
 
 /** The resets of one conversation in one page of the chat (their `seq` is the place of the beat), oldest first. */
 export function chatResetsBetween(
-  store: Pick<BusinessStore, 'get' | 'all'>,
+  store: Pick<BusinessStore, 'get' | 'all' | 'has'>,
   worldId: string,
   conversationId: string,
   before: number,
@@ -70,22 +69,22 @@ export function chatResetsBetween(
 
 /** Everything of one conversation / one character / one world goes with it (conversation deletion, character deletion, the player's purge). */
 export function purgeChatResetsConversation(
-  store: Pick<BusinessStore, 'get' | 'run'>,
+  store: Pick<BusinessStore, 'get' | 'run' | 'has'>,
   worldId: string,
   conversationId: string,
 ) {
   if (!chatResetInstalled(store)) return;
   store.run(`DELETE FROM ${RESETS} WHERE world_id=? AND conversation_id=?`, worldId, conversationId);
 }
-export function purgeChatResetsCharacter(store: Pick<BusinessStore, 'get' | 'run'>, characterId: string) {
+export function purgeChatResetsCharacter(store: Pick<BusinessStore, 'get' | 'run' | 'has'>, characterId: string) {
   if (!chatResetInstalled(store)) return;
   store.run(`DELETE FROM ${RESETS} WHERE character_id=?`, characterId);
 }
-export function purgeChatResetsWorld(store: Pick<BusinessStore, 'get' | 'run'>, worldId: string) {
+export function purgeChatResetsWorld(store: Pick<BusinessStore, 'get' | 'run' | 'has'>, worldId: string) {
   if (!chatResetInstalled(store)) return;
   store.run(`DELETE FROM ${RESETS} WHERE world_id=?`, worldId);
 }
-export function chatResetsResidue(store: Pick<BusinessStore, 'get'>, worldId: string) {
+export function chatResetsResidue(store: Pick<BusinessStore, 'get' | 'has'>, worldId: string) {
   if (!chatResetInstalled(store)) return 0;
   return store.get<{ n: number }>(`SELECT count(*) n FROM ${RESETS} WHERE world_id=?`, worldId)!.n;
 }

@@ -49,8 +49,7 @@ export function installWebTurns(store: BusinessStore) {
   applyStep(store, TURN_SCHEMA, { present: true });
 }
 
-export const webTurnsInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_turn_schema'");
+export const webTurnsInstalled = (store: Pick<BusinessStore, 'has'>) => store.has('web_turn_schema', 'table');
 
 /** Retention, like the shares: each helper runs INSIDE the caller's transaction, before its `DELETE FROM messages`. */
 export function purgeTurnsWorld(store: BusinessStore, worldId: string) {
@@ -65,7 +64,7 @@ export function purgeTurnsCharacter(store: BusinessStore, characterId: string) {
   if (!webTurnsInstalled(store)) return;
   store.run('DELETE FROM web_turn_bubbles WHERE character_id=?', characterId);
 }
-export function turnsResidue(store: Pick<BusinessStore, 'get'>, worldId: string) {
+export function turnsResidue(store: Pick<BusinessStore, 'get' | 'has'>, worldId: string) {
   if (!webTurnsInstalled(store)) return 0;
   return store.get<{ n: number }>('SELECT count(*) n FROM web_turn_bubbles WHERE world_id=?', worldId)!.n;
 }

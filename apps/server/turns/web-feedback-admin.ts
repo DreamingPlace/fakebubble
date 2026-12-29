@@ -250,9 +250,7 @@ export class WebFeedbackAdmin {
         'SELECT media_id FROM web_publication_items WHERE message_id=?',
         row.message_id,
       );
-      const planned = this.store.get(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_candidates'",
-      )
+      const planned = this.store.has('web_provider_candidates', 'table')
         ? this.store.get<{ read: string | null; aim: string | null }>(
             "SELECT json_extract(candidate_json,'$.plan.read') read,json_extract(candidate_json,'$.plan.aim') aim FROM web_provider_candidates WHERE operation_id=?",
             row.operation_id,

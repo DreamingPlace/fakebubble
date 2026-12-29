@@ -2,7 +2,7 @@ import { parseColour } from '../brand/character-colour.ts';
 import { skinFor, type Mode } from '../brand/palette-skin.ts';
 import { shortInput } from './ui/grow-box.ts';
 import { dragOrder } from './ui/drag-order.ts';
-import { dragHandle, liveRegion, movedSentence, removeButton } from './ui/item-controls.ts';
+import { dragHandle, enterRow, liveRegion, movedSentence, removeButton } from './ui/item-controls.ts';
 
 /**
  * the colours of a character as a list: one 主 (the 主色 above, mirrored here) and then 点缀 in order, each a hex and a
@@ -18,8 +18,6 @@ const node = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string,
   return n;
 };
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const later = (work: () => void) =>
-  typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => requestAnimationFrame(work)) : work();
 
 export function previewChip(main: string | null, accents: readonly string[]) {
   const chip = node('div', 'pl-chip');
@@ -182,10 +180,7 @@ export function paletteList(
       row.addEventListener('transitionend', remove, { once: true });
       setTimeout(remove, 260);
     });
-    if (enter) {
-      row.className = 'pl-row is-entering';
-      later(() => (row.className = 'pl-row'));
-    }
+    if (enter) enterRow(row);
     return record;
   };
   for (const entry of (initial ?? []).filter((e) => e.role === 'accent').slice(0, PALETTE_MAX - 1)) {

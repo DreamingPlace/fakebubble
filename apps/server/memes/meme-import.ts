@@ -187,7 +187,10 @@ export function readUpload(upload: MemeUpload): RawRow[] {
 }
 
 /** Every row of an upload with its status against the library as it is now (a read: nothing is written). */
-export function previewUpload(store: Pick<BusinessStore, 'get' | 'all'>, upload: MemeUpload): MemeImportPreview {
+export function previewUpload(
+  store: Pick<BusinessStore, 'get' | 'all' | 'has'>,
+  upload: MemeUpload,
+): MemeImportPreview {
   const raw = readUpload(upload);
   const stateOf = termStates(store);
   const waiting = queuedTerms(store);

@@ -40,8 +40,7 @@ export const UNKNOWN_CALLS_SCHEMA = defineStep({
 export function installWebUnknownCalls(store: BusinessStore) {
   applyStep(store, UNKNOWN_CALLS_SCHEMA);
 }
-export const webUnknownCallsInstalled = (store: BusinessStore) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_unknown_calls_schema'");
+export const webUnknownCallsInstalled = (store: BusinessStore) => store.has('web_unknown_calls_schema', 'table');
 
 /** A short code the owner can read out loud: derived from the call's key by a one-way hash, it identifies nothing outside this database. */
 export const unknownCallRef = (key: { operationId: string; phase: string; ordinal: number }) =>
@@ -102,11 +101,9 @@ export const answerStatus = (value: unknown) =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 100 && value <= 599 ? value : null;
 export const answerType = (value: unknown) =>
   typeof value === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(value) ? value : '';
-const has = (store: BusinessStore, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
 
 export function unknownAttempts(store: BusinessStore): Attempt[] {
-  if (!has(store, 'web_provider_attempts')) return [];
+  if (!store.has('web_provider_attempts', 'table')) return [];
   return store.all<Attempt>(
     `SELECT operation_id,phase,ordinal,provider,model,held_micros,sent_at,
       CASE WHEN receipt_json IS NOT NULL AND json_valid(receipt_json) THEN json_extract(receipt_json,'$.httpStatus') END http_status,
@@ -129,7 +126,7 @@ export function consoleUnknownCalls(store: BusinessStore): ConsoleUnknown[] {
     ...(PAID_CALL_LEDGERS as readonly UnknownLedger<Record<string, unknown>>[]),
   ];
   return ledgers.flatMap((ledger) =>
-    has(store, ledger.table)
+    store.has(ledger.table, 'table')
       ? store
           .all<ConsoleUnknown['row']>(`SELECT * FROM ${ledger.table} WHERE state='unknown' ORDER BY created_at`)
           .filter((row) => ledger.holder(row) !== null)
@@ -183,7 +180,7 @@ export function readUnknownCalls(store: BusinessStore, now: number): UnknownCall
   return {
     calls,
     other: {
-      embed: has(store, 'web_embed_attempts')
+      embed: store.has('web_embed_attempts', 'table')
         ? (store.get<{ n: number }>("SELECT count(*) n FROM web_embed_attempts WHERE state='unknown'")?.n ?? 0)
         : 0,
     },

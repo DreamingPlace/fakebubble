@@ -48,8 +48,7 @@ const triggers = [
 ] as const;
 const tables = [requests, settings, closed, erased];
 const normalize = (sql: string) => sql.replace(/\s+/g, '').replace(/;$/, '');
-const previewsInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_character_preview_schema'");
+const previewsInstalled = (store: Pick<BusinessStore, 'has'>) => store.has('web_character_preview_schema', 'table');
 
 /** The two guard triggers as installWebCharacterPreviews creates them: the only other form this step accepts, and replaces. */
 const originalTriggers: Record<string, string> = {
@@ -92,11 +91,10 @@ export function installWebOwnerOps(store: BusinessStore) {
     },
   });
 }
-export const ownerOpsInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE name='web_owner_ops_schema'");
+export const ownerOpsInstalled = (store: Pick<BusinessStore, 'has'>) => store.has('web_owner_ops_schema');
 
 /** 'retention' (today's behaviour: the chat text stays in the anonymous archive for 180 days) or 'immediate'. */
-export function closedChatPolicy(store: Pick<BusinessStore, 'get'>): 'retention' | 'immediate' {
+export function closedChatPolicy(store: Pick<BusinessStore, 'get' | 'has'>): 'retention' | 'immediate' {
   if (!ownerOpsInstalled(store)) return 'retention';
   return store.get<{ value: string }>("SELECT value FROM web_owner_settings WHERE key='closed_chats'")?.value ===
     'immediate'
@@ -104,7 +102,7 @@ export function closedChatPolicy(store: Pick<BusinessStore, 'get'>): 'retention'
     : 'retention';
 }
 /** SQL that keeps a preview list free of previews the owner deleted; '' on a database without the marker table. */
-export const notErasedSql = (store: Pick<BusinessStore, 'get'>, alias = 'p') =>
-  store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_preview_erased'")
+export const notErasedSql = (store: Pick<BusinessStore, 'has'>, alias = 'p') =>
+  store.has('web_preview_erased', 'table')
     ? ` AND NOT EXISTS(SELECT 1 FROM web_preview_erased x WHERE x.preview_id=${alias}.id)`
     : '';

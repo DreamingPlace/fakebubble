@@ -124,7 +124,7 @@ export class WebFeedback {
         reply.operation_id,
       );
       const writer = writerOfRequest(request ? (JSON.parse(request.request_json) as Record<string, unknown>) : null);
-      const model = this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_operation_models'")
+      const model = this.store.has('web_operation_models', 'table')
         ? (this.store.get<{ model: string | null }>(
             `SELECT coalesce(draft_provider,chosen) model FROM web_operation_models WHERE operation_id=?`,
             reply.operation_id,

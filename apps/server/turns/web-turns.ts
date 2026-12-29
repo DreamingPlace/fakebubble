@@ -61,7 +61,7 @@ export const TURN_RETRY_MS = 2_000;
  * json_each, so neither the chat's length nor SQLite's 100-parameter limit bounds it.
  */
 export function turnMembersOf(
-  store: Pick<WebRuntimeStore, 'all' | 'get'>,
+  store: Pick<WebRuntimeStore, 'all' | 'get' | 'has'>,
   turns: readonly { operation_id: string; input_message_id: string }[],
 ): Map<string, string[]> {
   const bubbles = new Map<string, string[]>();
@@ -80,7 +80,7 @@ export function turnMembersOf(
 
 /** The bubbles one turn answers, in the order they were sent (see `turnMembersOf`). */
 export function turnMemberIds(
-  store: Pick<WebRuntimeStore, 'all' | 'get'>,
+  store: Pick<WebRuntimeStore, 'all' | 'get' | 'has'>,
   operationId: string,
   inputMessageId: string,
 ): string[] {
@@ -92,7 +92,7 @@ export function turnMemberIds(
  * answered (its own input is the line of the speaker before it).
  */
 export function turnPlayerIds(
-  store: Pick<WebRuntimeStore, 'all' | 'get'>,
+  store: Pick<WebRuntimeStore, 'all' | 'get' | 'has'>,
   operationId: string,
   inputMessageId: string,
 ): string[] {
@@ -537,7 +537,7 @@ export class WebTurns {
  * 500 characters so a long message cannot grow the request.
  */
 export function turnQuotes(
-  store: Pick<WebRuntimeStore, 'all' | 'get'>,
+  store: Pick<WebRuntimeStore, 'all' | 'get' | 'has'>,
   worldId: string,
   conversationId: string,
   messageIds: string[],

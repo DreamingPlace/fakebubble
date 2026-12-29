@@ -28,6 +28,17 @@ export function removeButton(label: string, className = 'ad-remove') {
   return h('button', { class: className, text: '×', attrs: { type: 'button', 'aria-label': label, title: '删除' } });
 }
 
+/**
+ * Slides a new row in: `is-entering` is its see-through start, so it must come off again. Two frames later the start has been
+ * painted and the row moves to its normal look (at once under reduced motion, where the CSS transition takes no time).
+ */
+export function enterRow(row: HTMLElement) {
+  row.classList.add('is-entering');
+  const settle = () => row.classList.remove('is-entering');
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(settle));
+  else settle();
+}
+
 /** A visually hidden polite live region; `say` replaces its text (a repeated sentence is announced again). */
 export function liveRegion() {
   const node = h('span', { class: 'sr-only', attrs: { role: 'status', 'aria-live': 'polite' } });

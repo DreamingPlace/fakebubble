@@ -50,9 +50,12 @@ export function installWriterSetting(store: BusinessStore) {
       rows.every((row, at) => row.version === at + 1 && row.sha256 === STEPS[at])
     ) {
       ensure(
-        !store.get(
-          "SELECT 1 FROM sqlite_master WHERE name IN ('web_writer_setting_v1','web_writer_schema_v1','web_writer_setting_prev','web_writer_schema_prev')",
-        ),
+        existingNames(store, [
+          'web_writer_setting_v1',
+          'web_writer_schema_v1',
+          'web_writer_setting_prev',
+          'web_writer_schema_prev',
+        ]).length === 0,
         STOP,
       );
       store.run('ALTER TABLE web_writer_setting RENAME TO web_writer_setting_prev');
@@ -71,8 +74,8 @@ export function installWriterSetting(store: BusinessStore) {
 }
 
 /** The writer new replies freeze: 'v7' (旧) unless the owner chose the new one. A database without the table is always 'v7'. */
-export function readWriter(store: Pick<BusinessStore, 'get'>): WriterChoice {
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_writer_setting'")) return 'v7';
+export function readWriter(store: Pick<BusinessStore, 'get' | 'has'>): WriterChoice {
+  if (!store.has('web_writer_setting')) return 'v7';
   return store.get<{ writer: WriterChoice }>('SELECT writer FROM web_writer_setting WHERE id=1')?.writer ?? 'v7';
 }
 

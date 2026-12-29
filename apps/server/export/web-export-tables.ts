@@ -22,9 +22,7 @@ import type { Cell, Sheet } from './web-export-file.ts';
  * The smaller exports. Each builder lists its columns; none reads a table's identity columns (a player, a principal, a world,
  * an invite code's text or digest, an email). Counts, names, enums, money and times only.
  */
-type Reader = Pick<BusinessStore, 'get' | 'all'>;
-const tableExists = (store: Reader, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
+type Reader = Pick<BusinessStore, 'get' | 'all' | 'has'>;
 const usd = (micros: number | null) => (micros === null ? null : Number((micros / 1_000_000).toFixed(6)));
 const time = (at: number | null) => (at === null ? '' : utc8Time(at));
 
@@ -258,7 +256,7 @@ export function memeSheets(store: Reader, filters: Omit<MemeListInput, 'page'>):
 const TIER_LABEL = { unlimited: '不限额', daily_refill: '每天补充' } as const;
 /** Batches, their codes (ALWAYS masked: the text of a code never leaves in an export) and the allowances. No player number, no id. */
 export function inviteSheets(store: Reader, now: number): Sheet[] {
-  ensure(tableExists(store, 'web_invite_batches'), 'NOT_FOUND');
+  ensure(store.has('web_invite_batches', 'table'), 'NOT_FOUND');
   const batches = store.all<{
     id: string;
     name: string;
@@ -299,7 +297,7 @@ export function inviteSheets(store: Reader, now: number): Sheet[] {
     ORDER BY b.created_at DESC,b.id DESC,serial`,
   );
   const stateLabel = (s: string) => (s === 'unused' ? '未使用' : s === 'redeemed' ? '已兑换' : '已撤销');
-  const allowances = tableExists(store, 'web_entitlements')
+  const allowances = store.has('web_entitlements', 'table')
     ? store.all<{
         source: string;
         batch: string | null;

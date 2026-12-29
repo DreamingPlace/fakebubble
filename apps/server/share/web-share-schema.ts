@@ -52,8 +52,7 @@ export function installWebShare(store: BusinessStore) {
   });
 }
 
-export const webShareInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_share_schema'");
+export const webShareInstalled = (store: Pick<BusinessStore, 'has'>) => store.has('web_share_schema', 'table');
 
 /**
  * Retention. A share is a pointer at the player's own message: it goes with the world (account deletion, a closed account, a guest's
@@ -80,7 +79,7 @@ export function purgeShareCharacter(store: BusinessStore, characterId: string) {
   store.run('DELETE FROM web_share_requests WHERE token_hash NOT IN (SELECT token_hash FROM web_shares)');
 }
 /** Rows still holding a world's links (the audits assert zero after a purge). */
-export function shareResidue(store: Pick<BusinessStore, 'get'>, worldId: string) {
+export function shareResidue(store: Pick<BusinessStore, 'get' | 'has'>, worldId: string) {
   if (!webShareInstalled(store)) return 0;
   return store.get<{ n: number }>(
     `SELECT (SELECT count(*) FROM web_shares WHERE world_id=?)+

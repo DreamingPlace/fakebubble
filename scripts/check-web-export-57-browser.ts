@@ -456,7 +456,7 @@ try {
     await panel.waitFor({ timeout: 20_000 });
     tips.set(name, await tipsInside(name, panel.locator('.page-head .has-tip').filter({ visible: true })));
     // What stands at the right edge below the title row: a dictionary row's tools, the points of the open note.
-    const below = { memes: 'tr[data-row]:first-child .has-tip', cocreation: '.cc-detail .cc-chip-points' }[
+    const below = { memes: 'tr[data-key]:first-child .has-tip', cocreation: '.cc-detail .cc-chip-points' }[
       name as string
     ];
     if (below) assert.ok(await tipsInside(`${name} ${below}`, panel.locator(below).filter({ visible: true })), below);

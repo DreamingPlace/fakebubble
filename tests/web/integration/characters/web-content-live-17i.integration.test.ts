@@ -247,6 +247,7 @@ test('17i web_reply on a failed operation carries the stored failure code (a fix
       get: (sql: string) =>
         sql.includes('FROM web_operations') ? { status: 'failed', failure_code, created_at: T0 } : undefined,
       all: () => [],
+      has: () => false,
     }) as never;
   const line = webReplyLine(reader('TRIAL_EXPIRED'), 'x', T0 + 400_000)!;
   assert.deepEqual([line.outcome, line.failureCode, line.ageAtFailureMs], ['failed', 'TRIAL_EXPIRED', '>5m']);
@@ -262,7 +263,7 @@ test('17i web_reply on a failed operation carries the stored failure code (a fix
 test('17i operator inspect names the running commit and, for each price in force, its upper_micros_per_unit and version', (t) => {
   const f = modelFixture(t, { chosen: 'deepseek', fetch: () => new Response('{}') });
   const view = inspectWebAuthority(
-    { all: (sql, ...params) => f.store.all(sql, ...params) },
+    { all: (sql, ...params) => f.store.all(sql, ...params), has: (name, type) => f.store.has(name, type) },
     { active: 'r2', inline: [], r2: [] },
     {},
     { available: false, error: 'WEB_INSPECT_BUDGET_UNAVAILABLE' },

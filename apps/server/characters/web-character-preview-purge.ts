@@ -19,7 +19,7 @@ export function purgePreviewWorkbench(store: BusinessStore, characterId: string,
     store.run('DELETE FROM web_clip_choices WHERE character_id=?', characterId);
     store.run('DELETE FROM web_clip_takes WHERE character_id=?', characterId);
   }
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_preview_rejected'")) return;
+  if (!store.has('web_preview_rejected', 'table')) return;
   const mine = 'SELECT id FROM admin_previews WHERE character_id=?';
   store.run(`DELETE FROM web_preview_rejected WHERE preview_id IN (${mine})`, characterId);
   store.run(`DELETE FROM web_preview_marks WHERE preview_id IN (${mine})`, characterId);

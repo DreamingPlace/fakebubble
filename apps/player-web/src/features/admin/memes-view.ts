@@ -24,7 +24,7 @@ import { entryDrawer } from './memes/entry-drawer.ts';
 import { importDrawer } from './memes/import-drawer.ts';
 import { categoryOrderLabel, codeOf, count, requestIds, sourceLabel, type MemesDeps } from './memes/memes-shared.ts';
 import { queuePanel } from './memes/queue-panel.ts';
-import { dataTable } from './ui/data-table.ts';
+import { openTable } from './ui/open-table.ts';
 import { errorLine } from './ui/error-line.ts';
 import { hoverValue } from './ui/hover-value.ts';
 import { pageHead, statusLine } from './ui/page-head.ts';
@@ -137,25 +137,24 @@ export function memesView(root: HTMLElement, deps: Deps) {
     return cell;
   };
   const baseColumns = [
-    { key: 'term', label: '词', render: termCell },
+    { key: 'term', label: '词', cell: termCell },
     {
       key: 'meaning',
       label: '释义',
       // Two lines at most, so every row is one height; the whole meaning is on hover and in 编辑
-      render: (row: MemeEntryView) => hoverValue(h('span', { class: 'mm-meaning', text: row.meaning }), row.meaning),
+      cell: (row: MemeEntryView) => hoverValue(h('span', { class: 'mm-meaning', text: row.meaning }), row.meaning),
     },
     {
       key: 'year',
       label: '年份',
-      sortable: true,
       sortValue: (row: MemeEntryView) => row.year,
-      render: (row: MemeEntryView) => (row.year === null ? '—' : String(row.year)),
+      cell: (row: MemeEntryView) => (row.year === null ? '—' : String(row.year)),
     },
     {
       key: 'tags',
       label: '标签',
       // The first two tags on one line and 「+n」 for the rest (all of them on hover; screen readers read them all)
-      render: (row: MemeEntryView) => {
+      cell: (row: MemeEntryView) => {
         const shown = row.tags.slice(0, 2);
         const rest = row.tags.slice(2);
         const cell = h('span', { class: 'mm-tags' }, ...shown.map((t) => h('span', { class: 'mm-tag', text: t })));
@@ -174,12 +173,12 @@ export function memesView(root: HTMLElement, deps: Deps) {
     {
       key: 'category',
       label: '分类',
-      render: (row: MemeEntryView) => h('span', { class: 'mm-category', text: row.category }),
+      cell: (row: MemeEntryView) => h('span', { class: 'mm-category', text: row.category }),
     },
     {
       key: 'source',
       label: '来源',
-      render: (row: MemeEntryView) =>
+      cell: (row: MemeEntryView) =>
         h('span', { class: `mm-source mm-source-${row.source}`, text: sourceLabel(row.source) }),
     },
   ];
@@ -194,14 +193,15 @@ export function memesView(root: HTMLElement, deps: Deps) {
     button.addEventListener('click', () => run(button));
     return button;
   };
-  const libraryTable = dataTable<MemeEntryView>({
+  const libraryTable = openTable<MemeEntryView>({
+    layout: 'table',
     columns: [
       ...baseColumns,
-      { key: 'enabled', label: '开关', render: (row) => switchFor(row) },
+      { key: 'enabled', label: '开关', cell: (row) => switchFor(row) },
       {
         key: 'actions',
         label: '',
-        render: (row) =>
+        cell: (row) =>
           h(
             'span',
             { class: 'mm-row-actions' },
@@ -219,8 +219,8 @@ export function memesView(root: HTMLElement, deps: Deps) {
     ],
     rowKey: (row) => row.key,
     emptyText: '没有符合的词条。',
-    caption: '网络梗',
-    bulkActions: [
+    label: '网络梗',
+    bulk: [
       {
         label: '开启所选',
         run: (rows) =>
@@ -240,13 +240,14 @@ export function memesView(root: HTMLElement, deps: Deps) {
       { label: '删除所选', danger: true, run: (rows) => remove(rows) },
     ],
   });
-  const deletedTable = dataTable<MemeEntryView>({
+  const deletedTable = openTable<MemeEntryView>({
+    layout: 'table',
     columns: [
       ...baseColumns,
       {
         key: 'actions',
         label: '',
-        render: (row) =>
+        cell: (row) =>
           h(
             'span',
             { class: 'mm-row-actions' },
@@ -256,8 +257,8 @@ export function memesView(root: HTMLElement, deps: Deps) {
     ],
     rowKey: (row) => row.key,
     emptyText: '已删除里没有词条。',
-    caption: '已删除',
-    bulkActions: [{ label: '恢复所选', run: (rows) => restore(rows) }],
+    label: '已删除',
+    bulk: [{ label: '恢复所选', run: (rows) => restore(rows) }],
   });
   const prev = h('button', { class: 'admin-secondary', text: '上一页', attrs: { type: 'button' } });
   const next = h('button', { class: 'admin-secondary', text: '下一页', attrs: { type: 'button' } });
@@ -381,8 +382,8 @@ export function memesView(root: HTMLElement, deps: Deps) {
       await run(ids.of(signature));
       ids.done(signature);
       adminConnection.forget(`memes-write:${signature}`);
-      libraryTable.clearSelection();
-      deletedTable.clearSelection();
+      libraryTable.clearTicks();
+      deletedTable.clearTicks();
       await fetchList();
       deps.toast(message);
     } catch (caught) {

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dataTable } from '../../../src/features/admin/ui/data-table.ts';
 import { lazyPanel } from '../../../src/features/admin/memes/memes-shared.ts';
 import { keyValuePanel } from '../../../src/features/admin/ui/key-value-panel.ts';
 import { byMark } from '../../../src/features/admin/history/draft-history.ts';
-import { nameInitial } from '../../../src/features/admin/ui/name-initial.ts';
+import { nameInitial } from '../../../../../packages/contracts/name-initial.ts';
+import { openTable } from '../../../src/features/admin/ui/open-table.ts';
 import { sectionIndex } from '../../../src/features/admin/ui/section-index.ts';
 import { statusBadge } from '../../../src/features/admin/ui/status-badge.ts';
 import { toastHost } from '../../../src/features/admin/ui/toast.ts';
@@ -20,26 +20,27 @@ const rows: Row[] = [
   { id: 'c', name: '乙', count: null },
 ];
 const el = (node: unknown) => node as FakeElement;
-const bodyIds = (table: ReturnType<typeof dataTable<Row>>) =>
+const bodyIds = (table: ReturnType<typeof openTable<Row>>) =>
   el(table.root)
     .querySelectorAll('tbody tr')
-    .map((tr) => tr.getAttribute('data-row'));
+    .map((tr) => tr.getAttribute('data-key'));
 function table(onBulk: (rows: Row[]) => void = () => {}) {
-  return dataTable<Row>({
+  return openTable<Row>({
+    layout: 'table',
+    label: '示例',
     columns: [
-      { key: 'name', label: '名称', sortable: true },
+      { key: 'name', label: '名称', cell: (r) => r.name, sortable: true },
       {
         key: 'count',
         label: '数量',
-        sortable: true,
         align: 'end',
         sortValue: (r) => r.count,
-        render: (r) => String(r.count ?? '—'),
+        cell: (r) => String(r.count ?? '—'),
       },
     ],
     rowKey: (r) => r.id,
     emptyText: '没有数据',
-    bulkActions: [{ label: '处理所选', run: onBulk }],
+    bulk: [{ label: '处理所选', run: onBulk }],
   });
 }
 
@@ -84,17 +85,106 @@ test('data table: selection shows the bulk bar, select-all and clear work, selec
   assert.equal(el(view.root).querySelector('.admin-bulk-count')!.textContent, '已选 3 项');
   view.setRows(rows.slice(0, 2));
   assert.equal(el(view.root).querySelector('.admin-bulk-count')!.textContent, '已选 2 项');
-  view.clearSelection();
+  view.clearTicks();
   assert.equal(bar.hidden, true);
-  assert.deepEqual(view.selected(), []);
+  assert.deepEqual(view.ticked(), []);
+});
+
+test('data table: the header tick is half-ticked while only some rows are, in both layouts', (t) => {
+  installFakeDom(t);
+  for (const layout of ['table', 'grid'] as const) {
+    const view = openTable<Row>({
+      layout,
+      label: '示例',
+      columns: [{ key: 'name', label: '名称', cell: (r) => r.name }],
+      rowKey: (r) => r.id,
+      emptyText: '空',
+      bulk: [{ label: '处理所选', run: () => {} }],
+    });
+    view.setRows(rows);
+    const all = el(view.root).querySelector('input[aria-label="选择全部"]')! as FakeElement & {
+      indeterminate: boolean;
+    };
+    const boxes = el(view.root).querySelectorAll('input[aria-label="选择此行"]');
+    const state = () => [all.checked, all.indeterminate];
+    assert.deepEqual(state(), [false, false], `${layout}: nothing ticked`);
+    for (const [index, want] of [
+      [0, [false, true]],
+      [1, [false, true]],
+      [2, [true, false]],
+    ] as const) {
+      boxes[index]!.checked = true;
+      boxes[index]!.dispatch('change');
+      assert.deepEqual(state(), want, `${layout}: ${index + 1} of 3 ticked`);
+    }
+    all.checked = false;
+    all.dispatch('change');
+    assert.deepEqual([view.ticked(), boxes.map((box) => box.checked)], [[], [false, false, false]], layout);
+  }
+});
+
+test('data table: a row without a detail opens on a double click, or on one click with openOn, and with Enter; never from its tick', (t) => {
+  installFakeDom(t);
+  for (const [openOn, other] of [
+    ['dblclick', 'click'],
+    ['click', 'dblclick'],
+  ] as const) {
+    const opened: string[] = [];
+    const view = openTable<Row>({
+      layout: 'table',
+      label: '示例',
+      columns: [{ key: 'name', label: '名称', cell: (r) => r.name }],
+      rowKey: (r) => r.id,
+      emptyText: '空',
+      bulk: [{ label: '处理所选', run: () => {} }],
+      onRowOpen: (r) => opened.push(r.id),
+      ...(openOn === 'click' ? { openOn } : {}),
+    });
+    view.setRows(rows);
+    const row = el(view.root).querySelectorAll('tbody tr')[1]!;
+    row.dispatch(other);
+    assert.deepEqual(opened, [], `${other} does not open it`);
+    row.dispatch(openOn);
+    assert.deepEqual(opened, ['b'], `${openOn} opens it`);
+    row.querySelector('input')!.dispatch(openOn);
+    assert.deepEqual(opened, ['b'], 'a click on the tick is the tick');
+    assert.equal(row.getAttribute('tabindex'), '0');
+    row.dispatch('keydown', { key: 'Enter' });
+    assert.deepEqual(opened, ['b', 'b'], 'Enter opens it');
+  }
+});
+
+test('data table: sortBy sorts from code, and ticks and the order stay through a refresh', (t) => {
+  installFakeDom(t);
+  const view = table();
+  view.setRows(rows);
+  view.sortBy('name', 'desc');
+  assert.deepEqual(bodyIds(view), ['c', 'b', 'a'], 'by the text of the cell');
+  assert.equal(el(view.root).querySelectorAll('th')[1]!.getAttribute('aria-sort'), 'descending');
+  el(view.root).querySelectorAll('tbody input')[0]!.checked = true;
+  el(view.root).querySelectorAll('tbody input')[0]!.dispatch('change');
+  view.setRows([...rows].reverse());
+  assert.deepEqual(bodyIds(view), ['c', 'b', 'a']);
+  assert.deepEqual(
+    el(view.root)
+      .querySelectorAll('tbody input')
+      .map((box) => box.checked),
+    [true, false, false],
+  );
 });
 
 test('data table without bulk actions has no selection column', (t) => {
   installFakeDom(t);
-  const view = dataTable<Row>({ columns: [{ key: 'name', label: '名称' }], rowKey: (r) => r.id, emptyText: '空' });
+  const view = openTable<Row>({
+    layout: 'table',
+    label: '示例',
+    columns: [{ key: 'name', label: '名称', cell: (r) => r.name }],
+    rowKey: (r) => r.id,
+    emptyText: '空',
+  });
   view.setRows(rows);
   assert.equal(el(view.root).querySelectorAll('input').length, 0);
-  assert.equal(el(view.root).querySelector('.admin-bulk-bar')!.hidden, true);
+  assert.equal(el(view.root).querySelector('.admin-bulk-bar'), null);
 });
 
 test('toolbar reports every filter value after a change and runs its actions', (t) => {
@@ -259,7 +349,7 @@ test('name initial: the first letter, digit or Han character; punctuation, symbo
     ['', '·'],
   ] as const)
     assert.equal(nameInitial(name), initial, name);
-  // the mark in 草稿记录 is the one of 管理员与权限; an administrator who was removed keeps the neutral dot
-  assert.equal(byMark({ index: 1, initial: '（', label: '（运营）阿杰' }).initial, '运');
+  // the mark in 草稿记录 shows the initial the server sent, by the same rule; an administrator who was removed keeps the neutral dot
+  assert.equal(byMark({ index: 1, initial: '运', label: '（运营）阿杰' }).initial, '运');
   assert.equal(byMark({ index: null, initial: '·', label: '已移除的管理员' }).initial, '·');
 });

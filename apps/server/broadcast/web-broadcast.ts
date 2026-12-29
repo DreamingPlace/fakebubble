@@ -175,7 +175,7 @@ export class WebBroadcast {
   private recipientSql(now: number) {
     const schema = this.store.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
     const tier = webTierSql(schema, freeTier(this.store).on, now);
-    const retention = this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_guest_retention'")
+    const retention = this.store.has('web_guest_retention', 'table')
       ? "AND NOT EXISTS (SELECT 1 FROM web_guest_retention r WHERE r.principal_id=p.id AND r.state IN ('purging','purged'))"
       : '';
     return {
@@ -198,8 +198,7 @@ export class WebBroadcast {
   }
   /** The revision whose voice speaks: the draft, else the character's latest revision (a published character always has one). */
   private draftRevision(characterId: string) {
-    if (!this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_character_drafts'"))
-      return undefined;
+    if (!this.store.has('web_character_drafts', 'table')) return undefined;
     return (
       this.store.get<{ revision: number }>(
         'SELECT revision FROM web_character_drafts WHERE character_id=?',

@@ -4,6 +4,7 @@ import type { WebProviderBootstrap } from '../../../../../packages/contracts/web
 import { derivePalette, nightAura } from '../brand/character-colour.ts';
 import { birthdayNo, skinFor, skinSources, type Skin } from '../brand/palette-skin.ts';
 import { CATALOG_MAX } from '../../../../../packages/contracts/web-provider.ts';
+import { nameInitial } from '../../../../../packages/contracts/name-initial.ts';
 
 export type Person = {
   id: string;
@@ -95,7 +96,7 @@ export function providerPeople(view: Pick<WebProviderBootstrap, 'characters' | '
     const character = byId.get(slot.characterId);
     if (!character) throw Error('WEB_PROVIDER_PROTOCOL_INVALID');
     const known = Object.hasOwn(palettes, character.characterId) ? palettes[character.characterId]! : null;
-    const base = known ?? { color: '#CFD7D2', ink: '#344A43', mark: [...character.displayName][0] ?? '' };
+    const base = known ?? { color: '#CFD7D2', ink: '#344A43', mark: nameInitial(character.displayName) };
     // A published main colour wins; without one the built-in palette (or the neutral one) stays exactly as it was.
     const derived = character.mainColor ? derivePalette(character.mainColor) : null;
     const sources = skinSources(character.mainColor, character.palette);

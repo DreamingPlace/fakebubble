@@ -106,6 +106,23 @@ test("草稿记录: newest first, each with the saver's mark and the 24f one-lin
   assert.equal(history.earlier?.template.id, id);
 });
 
+test("草稿记录: a mark's initial passes over punctuation, symbols and emoji in front of the member's label", (t) => {
+  const f = fixture(t);
+  const labels = ['「（小安）」', '@Kay', '🌸小花'];
+  for (const [n, label] of labels.entries()) {
+    const member = f.member(label, ['characters.read:*', 'characters.edit:*']);
+    edit(f, member.auth, (p) => (p.template.persona = `第 ${n} 稿`));
+  }
+  assert.deepEqual(
+    f.service.draftHistory(f.ownerAuth, id).revisions.map((r) => [r.by.label, r.by.initial]),
+    [
+      ['🌸小花', '小'],
+      ['@Kay', 'K'],
+      ['「（小安）」', '小'],
+    ],
+  );
+});
+
 test('草稿记录 returns at most 20, never an id, an email or a session id, and a removed member keeps a mark and 已移除的管理员', (t) => {
   const f = fixture(t);
   const ana = f.member('小安', ['characters.read:*', 'characters.edit:*']);

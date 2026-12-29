@@ -165,7 +165,7 @@ export function publishWebCharacter(
           contentHash(JSON.parse(review.template_json)) === contentHash(template),
         'VALID_PREVIEW_REQUIRED',
       );
-      if (store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_preview_jobs'")) {
+      if (store.has('web_character_preview_jobs')) {
         const proof = store.get<{ revision: number; profile_hash: string }>(
           'SELECT revision,profile_hash FROM web_character_preview_jobs WHERE preview_id=? AND character_id=?',
           previewId,

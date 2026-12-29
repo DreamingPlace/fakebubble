@@ -57,16 +57,13 @@ export interface WebSystemSources {
   } | null>;
 }
 
-const has = (store: BusinessStore, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
-
 /**
  * One row per (provider, model, phase): the numbers and version in force now (the highest version whose window contains now;
  * a group with none shows its latest, expired) and, as `validUntil`, how long the price is COVERED - the end of the group's latest
  * row, which is also what the renewal decides on. A row renewed ahead of time therefore stops being "expiring" at once.
  */
 export function priceRows(store: BusinessStore, now: number): SystemPriceRow[] {
-  if (!has(store, 'web_provider_prices')) return [];
+  if (!store.has('web_provider_prices', 'table')) return [];
   const groups = store.all<{ provider: string; model: string; phase: string; covered: number }>(
     `SELECT provider,model,phase,MAX(valid_until) covered FROM web_provider_prices
     GROUP BY provider,model,phase ORDER BY provider,model,phase`,
@@ -112,7 +109,7 @@ export function unknownKinds(store: BusinessStore, now: number): SystemUnknownKi
     ['embed', 'web_embed_attempts', 'state'],
   ];
   return kinds.map(([kind, table, state]) => {
-    if (!has(store, table)) return { kind, count: 0, oldestAgeMs: null };
+    if (!store.has(table, 'table')) return { kind, count: 0, oldestAgeMs: null };
     const row = store.get<{ n: number; oldest: number | null }>(
       `SELECT count(*) n,min(sent_at) oldest FROM ${table} WHERE ${state}='unknown'`,
     )!;
@@ -130,7 +127,7 @@ const unknownNew = (store: BusinessStore, now: number) =>
   ).reduce(
     (n, [table, state]) =>
       n +
-      (has(store, table)
+      (store.has(table, 'table')
         ? store.get<{ n: number }>(
             `SELECT count(*) n FROM ${table} WHERE ${state}='unknown' AND sent_at>?`,
             now - DAY_MS,
@@ -218,7 +215,7 @@ export async function readSystemStatus(
   },
 ) {
   const flags = sources?.flags() ?? null;
-  const ledger = has(store, 'cf_web_migrations')
+  const ledger = store.has('cf_web_migrations', 'table')
     ? store.all<Digest>('SELECT version,sha256 FROM cf_web_migrations ORDER BY version')
     : [];
   const expected = sources?.migrations();
@@ -283,7 +280,7 @@ export async function readOverview(
       replies: count('published'),
       voiceReplies: voiced,
       failedReplies: count('failed') + count('unknown'),
-      spendMicros: has(store, 'web_provider_usage')
+      spendMicros: store.has('web_provider_usage', 'table')
         ? store.get<{ n: number }>('SELECT COALESCE(SUM(cost_micros),0) n FROM web_provider_usage WHERE day=?', day)!.n
         : null,
     },

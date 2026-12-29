@@ -33,9 +33,9 @@ export interface WriterTeammate {
   birthDate?: unknown;
 }
 
-export function writerTeammates(store: Pick<BusinessStore, 'get' | 'all'>, selfId: string): WriterTeammate[] {
+export function writerTeammates(store: Pick<BusinessStore, 'get' | 'all' | 'has'>, selfId: string): WriterTeammate[] {
   // No durable catalog (an offline store that never installed it): nobody else is published, so there is no roster.
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_catalog'")) return [];
+  if (!store.has('web_character_catalog')) return [];
   const doc = castTablesExist(store) ? latestPublication(store)?.doc : undefined;
   return publishedWebCharacters(store as BusinessStore)
     .filter((entry) => entry.characterId !== selfId)

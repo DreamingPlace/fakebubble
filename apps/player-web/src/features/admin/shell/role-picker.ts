@@ -4,7 +4,7 @@ import { legibleColour } from '../ui/character-colour.ts';
 import { statusBadge } from '../ui/status-badge.ts';
 import { dragOrder } from '../ui/drag-order.ts';
 import { disclosureButton } from '../ui/disclosure.ts';
-import { nameInitial } from '../ui/name-initial.ts';
+import { nameInitial } from '../../../../../../packages/contracts/name-initial.ts';
 import { RAIL_ICON_PATHS, iconGlyph } from '../ui/icon-tool.ts';
 import { SIDEBAR_GROUPS, SIDEBAR_GROUP_LABEL, type SidebarGroup } from '../../../services/character-admin-api.ts';
 

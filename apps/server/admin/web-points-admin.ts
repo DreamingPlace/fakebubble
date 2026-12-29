@@ -81,7 +81,7 @@ type Classified = { id: string; tier: Tier };
 /** Every principal's tier, from the one SQL definition of it (webTierSql); purging or purged players are never touched. */
 function classify(store: Store, now: number, onlyId?: string): Classified[] {
   const sql = webTierSql(125, freeTier(store).on, now);
-  const retention = store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_guest_retention'")
+  const retention = store.has('web_guest_retention', 'table')
     ? "AND NOT EXISTS (SELECT 1 FROM web_guest_retention r WHERE r.principal_id=p.id AND r.state IN ('purging','purged'))"
     : '';
   return store.all<Classified>(
@@ -285,7 +285,7 @@ export function resetAll(store: Store, now: number, adminId: string) {
  * aggregates): the number a worst-case estimate multiplies by. Null while no offered model has a measured cost.
  */
 export function highestMicrosPerPoint(store: Store, now: number): number | null {
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_usage'")) return null;
+  if (!store.has('web_provider_usage', 'table')) return null;
   const since = new Date(now - 29 * 86_400_000).toISOString().slice(0, 10);
   const rows = store.all<UsageRow>('SELECT * FROM web_provider_usage WHERE day>=?', since);
   const offered = offeredGlobally(store) ?? [];

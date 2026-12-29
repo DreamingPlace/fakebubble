@@ -42,8 +42,8 @@ import { isRegistered } from './web-free-tier.ts';
  *
  * The business object is the only writer of these tables. Nothing here holds player data.
  */
-type Reader = Pick<BusinessStore, 'get' | 'all'>;
-type Writer = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>;
+type Reader = Pick<BusinessStore, 'get' | 'all' | 'has'>;
+type Writer = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>;
 export type ModelFlags = {
   playerModelChoice?: readonly PlayerModelId[];
   /**
@@ -59,13 +59,11 @@ export type ModelFlags = {
   publicFreeTier?: boolean;
 };
 
-const tableExists = (store: Pick<BusinessStore, 'get'>, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
 /** Without the tables from 124_model_settings.sql, use the PLAYER_TEXT_MODELS list and constant prices. */
-export const modelSettingsTablesExist = (store: Pick<BusinessStore, 'get'>) =>
-  tableExists(store, 'web_model_settings') &&
-  tableExists(store, 'web_model_voice') &&
-  tableExists(store, 'web_price_versions');
+export const modelSettingsTablesExist = (store: Pick<BusinessStore, 'has'>) =>
+  store.has('web_model_settings', 'table') &&
+  store.has('web_model_voice', 'table') &&
+  store.has('web_price_versions', 'table');
 
 type SettingRow = {
   model: string;
@@ -300,7 +298,7 @@ export function readAdminView(store: Reader & ModelFlags, canManage: boolean): M
   const settings = readSettings(store);
   if (!settings) return null;
   const prices = currentPrices(store);
-  const hasMembers = tableExists(store, 'web_admin_members');
+  const hasMembers = store.has('web_admin_members', 'table');
   const recent = store
     .all<ChangeRow>(
       `SELECT c.created_at,c.admin_id,${hasMembers ? 'm.label' : 'NULL'} label,c.model,c.field,c.old_value,c.new_value

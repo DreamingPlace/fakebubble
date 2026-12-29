@@ -1,6 +1,6 @@
 import type { AvatarInfo } from '../../../services/character-admin-api.ts';
 import { h } from '../../cocreation/h.ts';
-import { nameInitial } from '../ui/name-initial.ts';
+import { nameInitial } from '../../../../../../packages/contracts/name-initial.ts';
 import { bindTip } from '../ui/tooltip.ts';
 
 /** The limits the server enforces (packages/imaging/avatar.ts); the page checks the cheap ones first and says why in one line. */

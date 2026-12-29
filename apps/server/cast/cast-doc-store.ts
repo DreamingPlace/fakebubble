@@ -44,11 +44,10 @@ export function installCastDocs(store: BusinessStore) {
 }
 
 const POINTER = '{"largeDoc":';
-const hasTable = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cast_docs'");
+const hasTable = (store: Pick<BusinessStore, 'has'>) => store.has('web_cast_docs', 'table');
 
 /** What goes into a row's `doc_json`: the document itself when it fits, else a pointer to its own row here. */
-export function packCastDoc(store: Pick<BusinessStore, 'get' | 'run'>, now: number, json: string): string {
+export function packCastDoc(store: Pick<BusinessStore, 'get' | 'run' | 'has'>, now: number, json: string): string {
   if (json.length <= CAST_INLINE_MAX) return json;
   ensure(hasTable(store), 'CAST_DOC_STORE_UNAVAILABLE');
   const key = sha(json);
@@ -57,7 +56,7 @@ export function packCastDoc(store: Pick<BusinessStore, 'get' | 'run'>, now: numb
 }
 
 /** The document's JSON behind a row's `doc_json` (the same text when it is not a pointer). */
-export function unpackCastDoc(store: Pick<BusinessStore, 'get'>, stored: string): string {
+export function unpackCastDoc(store: Pick<BusinessStore, 'get' | 'has'>, stored: string): string {
   if (!stored.startsWith(POINTER)) return stored;
   let pointer: { digest?: unknown; bytes?: unknown };
   try {
@@ -75,14 +74,14 @@ export function unpackCastDoc(store: Pick<BusinessStore, 'get'>, stored: string)
 }
 
 /** Delete the rows no draft and no publication points at (called when the draft is written). */
-export function pruneCastDocs(store: Pick<BusinessStore, 'get' | 'all' | 'run'>) {
+export function pruneCastDocs(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'has'>) {
   if (!hasTable(store)) return;
   const keep = new Set<string>();
   const rows = [
     ...store.all<{ doc_json: string }>('SELECT doc_json FROM web_cast_draft'),
     ...store.all<{ doc_json: string }>(`SELECT doc_json FROM web_cast_publications WHERE doc_json LIKE '${POINTER}%'`),
     // The history of the draft (a runtime step) points at documents too.
-    ...(store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cast_draft_revisions'")
+    ...(store.has('web_cast_draft_revisions', 'table')
       ? store.all<{ doc_json: string }>(
           `SELECT doc_json FROM web_cast_draft_revisions WHERE doc_json LIKE '${POINTER}%'`,
         )

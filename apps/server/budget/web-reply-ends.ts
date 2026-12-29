@@ -16,7 +16,7 @@ import { holdsLaneSql } from '../admission/web-operation-status.ts';
  * (or `none`), times, and whether the budget guard was what refused. Never an id, an email, a nickname, an IP hash or any content: every
  * label is checked against LABEL before it is stored, and the table's own CHECKs say the same.
  */
-type Db = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>;
+type Db = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>;
 const LABEL = /^[A-Za-z0-9_.:,-]{1,128}$/;
 export const safeLabel = (value: unknown): string | null =>
   typeof value === 'string' && LABEL.test(value) ? value : null;
@@ -49,12 +49,9 @@ export function stageOfStatus(status: string): ReplyStage {
   }
 }
 
-const has = (store: Pick<Db, 'get'>, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
-
 /** The last provider call of a reply: its provider, phase, state and (when the receipt carries one) its fixed error code. */
-export function lastCall(store: Pick<Db, 'get'>, operationId: string) {
-  if (!has(store, 'web_external_attempts')) return null;
+export function lastCall(store: Pick<Db, 'get' | 'has'>, operationId: string) {
+  if (!store.has('web_external_attempts', 'table')) return null;
   const row = store.get<{
     provider: string;
     phase: string;
@@ -89,7 +86,7 @@ const wasSent = (call: { dispatch_state: string; outcome: string | null }) =>
  * as one that was marked sent; otherwise it never reached a provider and is `dispatch` (voice for an audio stage).
  */
 export function stageOfStageError(
-  store: Pick<Db, 'get'>,
+  store: Pick<Db, 'get' | 'has'>,
   operationId: string,
   kind: 'text' | 'audio',
   error: unknown,
@@ -161,7 +158,7 @@ function queuedWhy(store: Db, operationId: string, now: number): { code: string;
   )
     return { code: 'QUEUE_RATE_LIMIT_BACKOFF', detail: null };
   if (
-    has(store, 'web_embed_attempts') &&
+    store.has('web_embed_attempts', 'table') &&
     store.get(
       "SELECT 1 FROM web_embed_attempts WHERE operation_id=? AND kind='query' AND state IN ('not_sent','sent')",
       operationId,
@@ -316,7 +313,7 @@ export function recordReplyEnd(
       'SELECT created_at,text_queued_at,audio_queued_at FROM web_operations WHERE id=?',
       operationId,
     );
-    const metrics = has(store, 'web_operation_metrics')
+    const metrics = store.has('web_operation_metrics', 'table')
       ? store.get<{
           text_started_at: number | null;
           audio_started_at: number | null;
@@ -375,7 +372,7 @@ const HOUR_MS = 3_600_000;
 const KEEP_HOURS = 35 * 24;
 /** Adds one event to its UTC hour. No id of any kind. */
 export function countReplyHour(
-  store: Pick<Db, 'get' | 'run'>,
+  store: Pick<Db, 'get' | 'run' | 'has'>,
   now: number,
   kind: HourKind,
   code: string,
@@ -409,7 +406,7 @@ export function countReplyHour(
  * in their UTC hour next to the failure codes: kind, a fixed code, the duration of the cool-down or wait. Their console line is
  * unchanged; any other event is ignored.
  */
-export function recordWorkerEvent(store: Pick<Db, 'get' | 'run'>, now: number, event: Record<string, unknown>) {
+export function recordWorkerEvent(store: Pick<Db, 'get' | 'run' | 'has'>, now: number, event: Record<string, unknown>) {
   if (event.event === 'web_budget_breaker_open')
     countReplyHour(store, now, 'breaker_open', 'WEB_BUDGET_BREAKER_OPEN', 'budget', 0, Number(event.coolDownMs) || 0);
   else if (event.event === 'web_alarm_no_progress')

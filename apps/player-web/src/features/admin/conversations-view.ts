@@ -12,7 +12,7 @@ import type { MakeExport } from './export/export-dialog.ts';
 import { modelField, playersField, statusField, writerField } from './export/export-fields.ts';
 import { CONVERSATION_SHEETS } from './export/export-sheets.ts';
 import type { OwnerAdminClient } from '../../services/owner-admin-api.ts';
-import { dataTable } from './ui/data-table.ts';
+import { openTable } from './ui/open-table.ts';
 import { disclosureDetails } from './ui/disclosure.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
 import { segmented } from './ui/segmented.ts';
@@ -107,43 +107,41 @@ export function conversationsView(
   let closedLoad: (() => Promise<void>) | null = null;
 
   const makeTable = (owned: boolean) =>
-    dataTable<ReviewListRow>({
+    openTable<ReviewListRow>({
+      layout: 'table',
       columns: [
-        { key: 'label', label: '对话', sortable: true },
+        { key: 'label', label: '对话', cell: (r) => r.label, sortable: true },
         {
           key: 'state',
           label: '状态',
-          render: (r) => (r.archived ? conversationsCopy.deletedOn(r.expiresOn ?? '') : conversationsCopy.live),
+          cell: (r) => (r.archived ? conversationsCopy.deletedOn(r.expiresOn ?? '') : conversationsCopy.live),
           sortValue: (r) => (r.archived ? 1 : 0),
-          sortable: true,
         },
         {
           key: 'messages',
           label: '消息数',
           align: 'end',
-          sortable: true,
           sortValue: (r) => r.messages,
-          render: (r) => exactCount(r.messages),
+          cell: (r) => exactCount(r.messages),
         },
-        { key: 'firstAt', label: '开始（角色当地时间）', sortable: true },
-        { key: 'lastAt', label: '最近（角色当地时间）', sortable: true },
+        { key: 'firstAt', label: '开始（角色当地时间）', cell: (r) => r.firstAt, sortable: true },
+        { key: 'lastAt', label: '最近（角色当地时间）', cell: (r) => r.lastAt, sortable: true },
         {
           key: 'failed',
           label: '失败回复',
           align: 'end',
-          sortable: true,
           sortValue: (r) => r.failed,
-          render: (r) => exactCount(r.failed),
+          cell: (r) => exactCount(r.failed),
         },
       ],
       rowKey: (r) => `${r.characterId}:${r.code}:${r.archived ? 'a' : 'l'}`,
       emptyText: conversationsCopy.empty,
-      caption: conversationsCopy.title,
+      label: conversationsCopy.title,
       openOn: 'click',
       onRowOpen: (r) => openTranscript(keyOf(r), 0),
       ...(owned && deps.owner && deps.confirm
         ? {
-            bulkActions: [
+            bulk: [
               {
                 label: conversationsCopy.deleteSelected,
                 danger: true,

@@ -12,8 +12,8 @@ export function migrateWebProviderOffline(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 112 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_v7_requests'") &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_invite_grants'"),
+        store.has('web_v7_requests', 'table') &&
+        store.has('web_invite_grants', 'table'),
       'WEB_PROVIDER_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/113_provider_offline.sql', import.meta.url), 'utf8'));
@@ -32,7 +32,7 @@ export function migrateWebProviderMetrics(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 113 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_attempts'"),
+        store.has('web_provider_attempts', 'table'),
       'WEB_PROVIDER_METRICS_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/114_stage_metrics.sql', import.meta.url), 'utf8'));
@@ -51,7 +51,7 @@ export function migrateWebProviderMemory(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 114 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_operation_metrics'"),
+        store.has('web_operation_metrics', 'table'),
       'WEB_PROVIDER_MEMORY_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/115_memory_importance.sql', import.meta.url), 'utf8'));
@@ -70,7 +70,7 @@ export function migrateWebProviderEmbeddings(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 115 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_facts'"),
+        store.has('memory_facts', 'table'),
       'WEB_PROVIDER_EMBEDDING_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/116_memory_embeddings.sql', import.meta.url), 'utf8'));
@@ -89,7 +89,7 @@ export function migrateWebProviderCocreation(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 116 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_embeddings'"),
+        store.has('memory_embeddings', 'table'),
       'WEB_PROVIDER_COCREATION_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/117_cocreation.sql', import.meta.url), 'utf8'));
@@ -108,7 +108,7 @@ export function migrateWebProviderLogins(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 117 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_submissions'"),
+        store.has('web_cocreation_submissions', 'table'),
       'WEB_PROVIDER_LOGIN_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/118_player_logins.sql', import.meta.url), 'utf8'));
@@ -127,7 +127,7 @@ export function migrateWebProviderPreviewWorkbench(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 118 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_player_logins'"),
+        store.has('web_player_logins', 'table'),
       'WEB_PROVIDER_PREVIEW_WORKBENCH_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/119_preview_workbench.sql', import.meta.url), 'utf8'));
@@ -146,7 +146,7 @@ export function migrateWebProviderMemoryMetrics(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 119 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_preview_runs'"),
+        store.has('web_preview_runs', 'table'),
       'WEB_PROVIDER_MEMORY_METRICS_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/120_memory_metadata_metrics.sql', import.meta.url), 'utf8'));
@@ -165,7 +165,7 @@ export function migrateWebProviderSignupBonus(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 120 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_operation_metrics'"),
+        store.has('web_operation_metrics', 'table'),
       'WEB_PROVIDER_SIGNUP_BONUS_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/121_signup_bonus.sql', import.meta.url), 'utf8'));
@@ -184,7 +184,7 @@ export function migrateWebProviderChatReview(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 121 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_signup_bonus'"),
+        store.has('web_signup_bonus', 'table'),
       'WEB_PROVIDER_CHAT_REVIEW_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/122_chat_review.sql', import.meta.url), 'utf8'));
@@ -203,7 +203,7 @@ export function migrateWebProviderModelChoice(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 122 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_review_codes'"),
+        store.has('web_review_codes', 'table'),
       'WEB_PROVIDER_MODEL_CHOICE_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/123_model_choice.sql', import.meta.url), 'utf8'));
@@ -222,7 +222,7 @@ export function migrateWebProviderModelSettings(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 123 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_operation_models'"),
+        store.has('web_operation_models', 'table'),
       'WEB_PROVIDER_MODEL_SETTINGS_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/124_model_settings.sql', import.meta.url), 'utf8'));
@@ -241,7 +241,7 @@ export function migrateWebProviderInviteTiers(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 124 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_model_settings'"),
+        store.has('web_model_settings', 'table'),
       'WEB_PROVIDER_INVITE_TIERS_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/125_invite_tiers.sql', import.meta.url), 'utf8'));
@@ -260,7 +260,7 @@ export function migrateWebProviderLegacyInvites(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 125 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_entitlements'"),
+        store.has('web_entitlements', 'table'),
       'WEB_PROVIDER_LEGACY_INVITES_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/126_legacy_invites_retired.sql', import.meta.url), 'utf8'));
@@ -279,7 +279,7 @@ export function migrateWebProviderInviteCodes(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 126 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_invite_batches'"),
+        store.has('web_invite_batches', 'table'),
       'WEB_PROVIDER_INVITE_CODES_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/127_invite_codes_viewable.sql', import.meta.url), 'utf8'));
@@ -298,7 +298,7 @@ export function migrateWebProviderStats(store: Store, now = Date.now()) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 127 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_usage'"),
+        store.has('web_provider_usage', 'table'),
       'WEB_PROVIDER_STATS_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/128_stats.sql', import.meta.url), 'utf8'));
@@ -322,7 +322,7 @@ export function migrateWebProviderCast(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 128 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_stats_daily'"),
+        store.has('web_stats_daily', 'table'),
       'WEB_PROVIDER_CAST_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/129_cast.sql', import.meta.url), 'utf8'));
@@ -341,7 +341,7 @@ export function migrateWebProviderStatsExtras(store: Store, now = Date.now()) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 129 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_stats_daily'"),
+        store.has('web_stats_daily', 'table'),
       'WEB_PROVIDER_STATS_EXTRAS_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/130_stats_extras.sql', import.meta.url), 'utf8'));
@@ -365,7 +365,7 @@ export function migrateWebProviderCocreationPoints(store: Store) {
   store.transaction(() => {
     ensure(
       store.get<{ user_version: number }>('PRAGMA user_version')?.user_version === 130 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_stats_hourly'"),
+        store.has('web_stats_hourly', 'table'),
       'WEB_PROVIDER_COCREATION_POINTS_MIGRATION_REQUIRED',
     );
     store.db.exec(readFileSync(new URL('../web-migrations/131_cocreation_points.sql', import.meta.url), 'utf8'));

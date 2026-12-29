@@ -1,16 +1,15 @@
 import type { BusinessStore } from '../platform/store-contract.ts';
-export const cocreationTablesExist = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_submissions'");
+export const cocreationTablesExist = (store: Pick<BusinessStore, 'has'>) =>
+  store.has('web_cocreation_submissions', 'table');
 
 /** The relation tables exist (installed by a runtime step, not a migration). */
-const relationsExist = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_relation_schema'");
+const relationsExist = (store: Pick<BusinessStore, 'has'>) => store.has('web_cocreation_relation_schema', 'table');
 
 /**
  * A purged submission takes its members, ratings and relation row with it (so a purged player's ratings leave the statistics),
  * and the text of its 整理 result goes; the 整理 ledger row itself stays (money is never forgotten) and holds no player content.
  */
-function purgeRelations(store: Pick<BusinessStore, 'run' | 'get'>, condition: string, args: string[]) {
+function purgeRelations(store: Pick<BusinessStore, 'run' | 'get' | 'has'>, condition: string, args: string[]) {
   if (!relationsExist(store)) return;
   const ids = `SELECT id FROM web_cocreation_submissions WHERE ${condition}`;
   store.run(`UPDATE web_cocreation_tidy_calls SET result_json=NULL WHERE submission_id IN (${ids})`, ...args);
@@ -19,12 +18,10 @@ function purgeRelations(store: Pick<BusinessStore, 'run' | 'get'>, condition: st
 }
 
 /** The wording tables exist (installed by a runtime step, not a migration). */
-const wordingsExist = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_wording_schema'");
+const wordingsExist = (store: Pick<BusinessStore, 'has'>) => store.has('web_cocreation_wording_schema', 'table');
 
 /** The world background suggestions table exists (installed by a runtime step, not a migration). */
-const worldbgExists = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_worldbg_schema'");
+const worldbgExists = (store: Pick<BusinessStore, 'has'>) => store.has('web_cocreation_worldbg_schema', 'table');
 
 /** Migration 131's pair column exists. */
 const pairsExist = (store: Pick<BusinessStore, 'get'>) =>
@@ -35,7 +32,7 @@ const pairsExist = (store: Pick<BusinessStore, 'get'>) =>
  * character. Players' ideas are user data: they go with a deleted character and with a purged player.
  */
 export function purgeCocreation(
-  store: Pick<BusinessStore, 'get' | 'run'>,
+  store: Pick<BusinessStore, 'get' | 'run' | 'has'>,
   scope: { characterId?: string; principalId?: string },
 ) {
   if (!cocreationTablesExist(store)) return;
@@ -67,7 +64,7 @@ export function purgeCocreation(
   const condition = where.join(' AND ');
   purgeRelations(store, condition, args);
   // The per-item marks go with their submission.
-  if (store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_marks_schema'"))
+  if (store.has('web_cocreation_marks_schema', 'table'))
     store.run(
       `DELETE FROM web_cocreation_item_marks WHERE submission_id IN (SELECT id FROM web_cocreation_submissions WHERE ${condition})`,
       ...args,
@@ -90,7 +87,7 @@ export function purgeCocreation(
 
 /** True while any submission of the scope remains: the audits fail closed on it. */
 export function cocreationRemains(
-  store: Pick<BusinessStore, 'get'>,
+  store: Pick<BusinessStore, 'get' | 'has'>,
   scope: { characterId?: string; principalIds?: string[] },
 ) {
   if (!cocreationTablesExist(store)) return false;

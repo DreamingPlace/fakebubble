@@ -25,6 +25,7 @@ import { auditWebLifecycleWorld } from '../admission/web-lifecycle-audit.ts';
 import { assertLocalRoot, localRuntime, readLocalConfig, WEB_CHECK_PORTS } from './web-local-config.ts';
 import { loadRecoveryPoint } from './recovery.ts';
 import type { RecoveryPoint } from '../../../packages/contracts/player-api.ts';
+import type { SchemaObjectType } from './store-contract.ts';
 import { registerWebRuntime } from './web-store-contract.ts';
 import { WebPrivateAudioFiles } from '../audio/web-private-audio-files.ts';
 
@@ -345,6 +346,18 @@ function schemaAllowed(db: DatabaseSync, beta: boolean) {
   }
 }
 
+/**
+ * `has` for a Node database, asked of SQLite each time: the handle is shared and the file can be opened twice, so an in-memory copy
+ * (what the Cloudflare stores keep, where every schema row read is billed) could miss a schema change here.
+ */
+export function databaseHas(db: DatabaseSync, name: string, type?: SchemaObjectType): boolean {
+  const row =
+    type === undefined
+      ? db.prepare('SELECT 1 FROM sqlite_master WHERE name=?').get(name)
+      : db.prepare('SELECT 1 FROM sqlite_master WHERE type=? AND name=?').get(type, name);
+  return row !== undefined;
+}
+
 export class Store {
   readonly db: DatabaseSync;
   readonly recoveryPoint: RecoveryPoint | null;
@@ -589,6 +602,9 @@ export class Store {
   }
   all<T>(sql: string, ...params: SQLInputValue[]): T[] {
     return this.db.prepare(sql).all(...params) as T[];
+  }
+  has(name: string, type?: SchemaObjectType): boolean {
+    return databaseHas(this.db, name, type);
   }
   transaction<T>(work: () => T): T {
     const depth = this.#depth++;

@@ -88,10 +88,9 @@ export const REHEARSAL_SCHEMA = defineStep({
 export function installRehearsal(store: BusinessStore) {
   applyStep(store, REHEARSAL_SCHEMA);
 }
-export const rehearsalInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE name='web_rehearsal_schema'");
+export const rehearsalInstalled = (store: Pick<BusinessStore, 'has'>) => store.has('web_rehearsal_schema');
 /** Units being generated right now: they share the preview queue's one text slot. */
-export function rehearsalRunning(store: Pick<BusinessStore, 'get'>) {
+export function rehearsalRunning(store: Pick<BusinessStore, 'get' | 'has'>) {
   if (!rehearsalInstalled(store)) return 0;
   return store.get<{ n: number }>("SELECT count(*) n FROM web_rehearsal_units WHERE status='generating'")!.n;
 }

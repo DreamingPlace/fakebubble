@@ -6,10 +6,10 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  * co-creation inbox, 玩家眼中的关系 and the player's co-creation sheet all read it, so the order never differs between them.
  */
 export function consoleCharacterOrder(
-  store: Pick<BusinessStore, 'all' | 'get'>,
+  store: Pick<BusinessStore, 'all' | 'get' | 'has'>,
   others: Iterable<string> = [],
 ): string[] {
-  const live = store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_character_catalog'")
+  const live = store.has('web_character_catalog', 'table')
     ? store
         .all<{ character_id: string }>('SELECT character_id FROM web_character_catalog ORDER BY position')
         .map((r) => r.character_id)

@@ -194,7 +194,7 @@ export function auditWebLifecycleWorld(
     ensure(
       store.providerAudio &&
         (store.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? -1) >= 113 &&
-        store.get("SELECT 1 FROM sqlite_master WHERE name='cf_web_audio_objects'"),
+        store.has('cf_web_audio_objects'),
       'WEB_RETENTION_SCOPE_UNSAFE',
     );
   const tables = store.all<{ name: string }>(`SELECT name FROM sqlite_master
@@ -263,7 +263,7 @@ export function auditWebLifecycleWorld(
       ),
       'WEB_RETENTION_EXTERNAL_INTENT_UNSAFE',
     );
-  if (phase === 'cleared' && store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_invite_grants'"))
+  if (phase === 'cleared' && store.has('web_invite_grants', 'table'))
     ensureClean(
       !store.get('SELECT 1 FROM web_invite_grants WHERE world_id=? AND revoked_at IS NULL LIMIT 1', worldId),
       'invite_grant_live',

@@ -58,5 +58,4 @@ export function installWebClipTakes(store: BusinessStore) {
   applyStep(store, CLIP_TAKES_SCHEMA);
 }
 
-export const webClipTakesInstalled = (store: BusinessStore) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_clip_takes_schema'");
+export const webClipTakesInstalled = (store: BusinessStore) => store.has('web_clip_takes_schema', 'table');

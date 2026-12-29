@@ -82,6 +82,9 @@ page-by-page rules above them without `!important`. A later correction of a page
 id (`#admin-characters …`).
 
 ## 10. Tables that do not fit (round 3)
+`ui/open-table.ts` is the one table module; a table with parts of its own (邀请与额度, the small ones of 系统状态) is hand-built on `.admin-table`.
+Its grid layout has a detail under the row; its table layout (网络梗, 测试对话, 玩家眼中的关系, 失败的回复, 运行对比) is a `<table>` whose columns
+are as wide as what they hold.
 A table never makes the page wider and its text never overlaps. Each column fits its content (a fixed track where the values are short and
 mono, `ui/open-table.ts` `width`); text wraps or is cut with the full value on hover; numbers are right-aligned and so is their header, text
 is left. A table that still does not fit scrolls INSIDE its own card (`overflow-x: auto`, like Part 44's `.rh-scroll`): 系统状态's 技术指标

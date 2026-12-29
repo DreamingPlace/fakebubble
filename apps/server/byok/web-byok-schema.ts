@@ -111,9 +111,8 @@ export function installWebByok(store: BusinessStore, now: number, textCapacity: 
   });
 }
 
-export const webByokInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_byok_schema'");
+export const webByokInstalled = (store: Pick<BusinessStore, 'has'>) => store.has('web_byok_schema', 'table');
 
 /** Is this reply frozen onto a player's key (the one question the runner and the router ask of the tables). */
-export const isByokOperation = (store: Pick<BusinessStore, 'get'>, operationId: string) =>
+export const isByokOperation = (store: Pick<BusinessStore, 'get' | 'has'>, operationId: string) =>
   webByokInstalled(store) && !!store.get('SELECT 1 FROM web_byok_operations WHERE operation_id=?', operationId);
