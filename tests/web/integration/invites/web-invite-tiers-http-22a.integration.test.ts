@@ -19,8 +19,8 @@ const a = (path: string) => `${API}/account${path}`;
 function setup(t: test.TestContext) {
   const runtime = localRuntime(
     t,
-    'tests/web/fixtures/cloudflare-retention-world-worker.ts',
-    { STATE: 'WebRetentionWorldFixture' },
+    'tests/web/fixtures/cloudflare-cross-path-worker.ts',
+    { STATE: 'WebCrossPathFixture' },
     ['MEDIA'],
     [],
     ['enable_request_signal'],

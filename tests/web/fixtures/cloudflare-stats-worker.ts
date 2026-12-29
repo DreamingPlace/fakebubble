@@ -5,7 +5,7 @@ import { syntheticTone } from '../../../apps/server/platform/web-local-fake.ts';
 import { acceptedAuditEnvelope, draftEnvelope } from '../../text-fixtures.ts';
 import { nextReviewArchiveExpiry } from '../../../apps/server/review/web-chat-review.ts';
 import { fixtureClock } from './cloudflare-business-worker.ts';
-import { WebSystemFixture } from './cloudflare-system-worker.ts';
+import { WebCrossPathFixture } from './cloudflare-cross-path-worker.ts';
 
 import httpWorker from './cloudflare-http-worker.ts';
 
@@ -34,7 +34,7 @@ const provider = { text: 'ok' as 'ok' | 'fail' | 'backup' | 'hold' };
 const held: (() => void)[] = [];
 const DAY = 86_400_000;
 
-export class WebStatsFixture extends WebSystemFixture {
+export class WebStatsFixture extends WebCrossPathFixture {
   protected override createRunner(
     audioMs = 250,
     beforeResult?: (provider: string, signal: AbortSignal) => Promise<void>,

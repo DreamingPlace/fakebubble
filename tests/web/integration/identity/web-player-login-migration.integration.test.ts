@@ -268,7 +268,7 @@ test('Cloudflare runner: 118 is the same SQL on both authorities and its ledger 
 });
 
 test('Cloudflare runner: an existing authority at 117 upgrades to 118 through the normal path (inline and R2)', async (t) => {
-  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-metrics-worker.ts', { STATE: 'WebMetricsFixture' });
+  const f = localRuntime(t, 'tests/web/fixtures/cloudflare-schema-worker.ts', { STATE: 'WebSchemaFixture' });
   for (const mode of ['inline', 'r2']) {
     const result = await f.call<{
       before: string[];

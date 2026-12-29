@@ -9,7 +9,8 @@ import { WebDurableStore } from '../../../apps/server/cloudflare/web-store.ts';
 import { PrivateMediaObjects } from '../../../apps/server/cloudflare/media-objects.ts';
 import { WebCloudRetention } from '../../../apps/server/cloudflare/web-retention.ts';
 import { webR2Migrations } from '../../../workers/web-cloudflare/migrations.ts';
-import { endTrial, markAttemptUnknown } from './worker-fixture.ts';
+import type { WebProviderApplication } from '../../../apps/server/generation/web-provider-application.ts';
+import { endTrial, markAttemptUnknown, holdAgain } from './worker-fixture.ts';
 type Context = {
   id: { toString(): string };
   storage: DurableSQLStorage & AlarmStorage;
@@ -29,11 +30,40 @@ export class WebOperatorService extends ProductionOperator {
   }
 }
 
-/** Only the local test graph exports this inspector; the production class/Alarm are inherited unchanged. */
+const guardedTriggers = [
+  'web_input_snapshots_no_delete',
+  'web_v7_requests_no_delete',
+  'web_v7_candidates_no_delete',
+  'web_publications_no_delete',
+  'web_publication_items_no_delete',
+  'web_local_text_outputs_no_delete',
+  'web_local_audio_outputs_no_delete',
+  'web_provider_outputs_no_delete',
+  'web_provider_candidates_no_delete',
+  'web_provider_media_no_delete',
+];
+/** The steps a database that production left at schema 113 does not have. */
+const newer = new Set(webR2Migrations.filter((m) => m.version > 113).map((m) => m.sql));
+
+/**
+ * Only the local test graph exports this inspector; the production class/Alarm are inherited unchanged.
+ * With LEGACY_113=true the object behaves like the code that ran before migrations 114-116 existed: those steps are not
+ * applied and the ledger stops at 113, so the real application (and its deletion schema) installs on a genuine 113 database.
+ * Without it the production object applies them on the next start.
+ */
 export class WebBusinessObject extends ProductionObject {
   private readonly inspectStorage: Context['storage'];
   private readonly inspectRetention: WebCloudRetention;
-  constructor(ctx: Context, env: WebBusinessEnvironment) {
+  constructor(ctx: Context, env: WebBusinessEnvironment & { LEGACY_113?: string }) {
+    const legacy = env.LEGACY_113 === 'true',
+      sql = ctx.storage.sql,
+      exec = sql.exec.bind(sql);
+    if (legacy)
+      Object.defineProperty(sql, 'exec', {
+        configurable: true,
+        value: (query: string, ...bindings: unknown[]) =>
+          (exec as (q: string, ...b: unknown[]) => unknown)(newer.has(query) ? 'SELECT 1' : query, ...bindings),
+      });
     super(ctx, env);
     this.inspectStorage = ctx.storage;
     const store = new WebDurableStore(ctx.storage, webR2Migrations, {
@@ -43,10 +73,13 @@ export class WebBusinessObject extends ProductionObject {
       providerAudio: new PrivateMediaObjects(env.MEDIA),
     });
     this.inspectRetention = new WebCloudRetention(store, { now: () => Date.now() });
+    if (legacy) exec('DELETE FROM cf_web_migrations WHERE version>113');
   }
   async fetch(request: Request) {
-    const path = new URL(request.url).pathname,
+    const url = new URL(request.url),
+      path = url.pathname,
       sql = this.inspectStorage.sql;
+    const rows = (query: string, ...bindings: (string | number)[]) => sql.exec(query, ...bindings).toArray();
     if (path === '/__test/diagnose') {
       try {
         const row = sql
@@ -132,6 +165,67 @@ export class WebBusinessObject extends ProductionObject {
           .exec('SELECT provider,limit_micros,spent_micros,held_micros FROM web_provider_spending')
           .toArray(),
       });
+    if (path === '/__test/upgrade-state') {
+      const guarded = rows(
+        `SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name IN (${guardedTriggers.map(() => '?').join(',')}) ORDER BY name`,
+        ...guardedTriggers,
+      );
+      return Response.json({
+        version: rows('SELECT max(version) v FROM cf_web_migrations')[0]!.v,
+        triggers: guarded,
+        schema: rows('SELECT type,name,sql FROM sqlite_master ORDER BY type,name'),
+        deletionSchema: rows('SELECT * FROM web_character_deletion_schema'),
+        items: rows('SELECT operation_id,ordinal,origin FROM web_publication_items ORDER BY operation_id,ordinal'),
+        attempts: rows(
+          'SELECT operation_id,phase,ordinal,state,held_micros,charged_micros,settled_at FROM web_provider_attempts ORDER BY operation_id,phase,ordinal',
+        ),
+        spending: rows('SELECT * FROM web_provider_spending ORDER BY provider'),
+      });
+    }
+    if (path === '/__test/seed-unknown-speech') {
+      // The same rows a lost response leaves: the attempt is UNKNOWN and its reservation is held again.
+      const operation = url.searchParams.get('operation')!;
+      const a = rows(
+        "SELECT provider,held_micros,charged_micros FROM web_provider_attempts WHERE operation_id=? AND phase='speech' ORDER BY ordinal LIMIT 1",
+        operation,
+      )[0]!;
+      markAttemptUnknown(
+        sql.exec.bind(sql),
+        "rowid=(SELECT rowid FROM web_provider_attempts WHERE operation_id=? AND phase='speech' ORDER BY ordinal LIMIT 1)",
+        [operation],
+      );
+      holdAgain(sql.exec.bind(sql), {
+        provider: a.provider as string,
+        held: a.held_micros as number,
+        charged: a.charged_micros as number,
+      });
+      return Response.json({ seeded: true });
+    }
+    if (path === '/__test/expire-character') {
+      const now = Date.now();
+      endTrial(
+        (this as unknown as { store: WebDurableStore }).store,
+        { characterId: url.searchParams.get('character')!, only: 'active' },
+        { startedAt: now - 2, expiresAt: now - 1 },
+      );
+      await this.inspectStorage.setAlarm(now + 500);
+      return Response.json({ scheduled: true });
+    }
+    if (path === '/__test/delete-character') {
+      const app = (this as unknown as { application(): WebProviderApplication }).application();
+      const origin = 'https://fixture.invalid',
+        id = url.searchParams.get('character')!;
+      const login = app.inviteAdmin.login(app.inviteAdmin.issueLoginGrant().token, origin);
+      const actor = app.inviteAdmin.authorize(login.cookie, login.csrf, origin);
+      const preview = app.characterDeletion.preview(id);
+      app.characterDeletion.start(actor, id, {
+        requestId: crypto.randomUUID(),
+        previewHash: preview.previewHash,
+        acknowledgeDeleteAllChats: true,
+      });
+      await app.characterDeletion.sweep();
+      return Response.json(app.characterDeletion.status(id));
+    }
     return super.fetch(request);
   }
 }
