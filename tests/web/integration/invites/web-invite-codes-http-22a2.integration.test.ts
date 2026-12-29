@@ -80,7 +80,7 @@ function setup(t: test.TestContext) {
 const csvRows = (csv: string) => {
   assert.equal(csv.charCodeAt(0), 0xfeff, 'the CSV starts with a UTF-8 BOM');
   const lines = csv.slice(1).trimEnd().split('\r\n');
-  assert.equal(lines[0], '序号,邀请码,状态,兑换时间 (UTC),玩家编号,额度到期');
+  assert.equal(lines[0], '序号,邀请码,状态,兑换时间,玩家编号,额度到期');
   return lines.slice(1).map((line) => line.split(','));
 };
 
@@ -180,9 +180,9 @@ test('22a2 old and new together over real HTTP: owner / creating administrator /
         assert.equal(row.state, i === 0 ? 'redeemed' : 'unused');
         assert.equal(table[i]![2], i === 0 ? '已兑换' : '未使用');
         if (i === 0) {
-          assert.match(table[i]![3]!, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
+          assert.match(table[i]![3]!, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d -0[78]:00$/);
           assert.equal(table[i]![4], row.playerNumber);
-          assert.match(table[i]![5]!, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
+          assert.match(table[i]![5]!, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d -0[78]:00$/);
         } else assert.deepEqual(table[i]!.slice(3), ['', '', '']);
       });
       if (viewer === 'B') seenByB.push(JSON.stringify([detail, exported]));

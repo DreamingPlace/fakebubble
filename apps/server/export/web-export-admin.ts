@@ -27,6 +27,7 @@ import {
   shareSheets,
   statsSheets,
 } from './web-export-tables.ts';
+import { exportDay } from './web-export-time.ts';
 
 /**
  * 导出. One entry, `export`, for every page's 「导出」 button. The business object builds the table from the same sources and
@@ -143,7 +144,7 @@ export class WebExportAdmin {
 
   /**
    * One file of an export. `input`: { kind, format, part (from 1), sheet (a CSV's table, from 0), filters }. The filters are the
-   * page's own (a date range in UTC+8 days, a character, ...); anything else is refused.
+   * page's own (a date range in Los Angeles days, a character, ...); anything else is refused.
    */
   export(auth: Auth, input: unknown): RenderedExport {
     ensure(input !== null && typeof input === 'object' && !Array.isArray(input), 'INVALID_REQUEST');
@@ -182,8 +183,7 @@ export class WebExportAdmin {
     const { sheets, base, summary } = this.build(kind, auth, filters, now);
     const clean = scrub(sheets);
     ensure(clean.reduce((n, s) => Math.max(n, s.rows.length), 0) <= EXPORT_TOTAL_LIMIT, 'EXPORT_TOO_LARGE');
-    const day = new Date(now + 8 * 3_600_000).toISOString().slice(0, 10);
-    const file = renderExport(format, `${base}-${day}`, clean, { part, sheet });
+    const file = renderExport(format, `${base}-${exportDay(now)}`, clean, { part, sheet });
     const totalRows = clean[Math.min(sheet, clean.length - 1)]?.rows.length ?? 0;
     this.audit(
       actor.memberId,

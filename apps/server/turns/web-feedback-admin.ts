@@ -2,8 +2,9 @@ import type { Clock } from '../../../packages/contracts/index.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import type { WebAccountAdmin } from '../admin/web-account-admin.ts';
 import { scrubText } from '../export/web-export-admin.ts';
-import { utc8Time, WRITER_LABEL } from '../export/web-export-conversations.ts';
+import { WRITER_LABEL } from '../export/web-export-conversations.ts';
 import type { Sheet } from '../export/web-export-file.ts';
+import { exportTime } from '../export/web-export-time.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import {
   characterFacts,
@@ -365,7 +366,7 @@ export class WebFeedbackAdmin {
         name: '玩家反馈',
         file: 'feedback',
         header: [
-          '时间（UTC+8）',
+          '时间',
           '对话编号',
           '角色',
           '评价',
@@ -380,7 +381,7 @@ export class WebFeedbackAdmin {
           '已听',
         ],
         rows: items.map((item) => [
-          utc8Time(item.at),
+          exportTime(item.at),
           item.label,
           characterFacts(this.store, item.characterId).label,
           '踩',

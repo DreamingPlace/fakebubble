@@ -218,7 +218,7 @@ test('the CSV: UTF-8 BOM, the six columns, the same masking rule, a row per code
   const asOwner = f.tiers.exportBatch(sid.owner, byA.batchId);
   assert.equal(asOwner.csv.startsWith('\uFEFF'), true, 'a BOM so Excel reads the Chinese');
   assert.equal(Buffer.from(asOwner.csv).subarray(0, 3).toString('hex'), 'efbbbf');
-  assert.deepEqual(lines(asOwner.csv)[0], '序号,邀请码,状态,兑换时间 (UTC),玩家编号,额度到期');
+  assert.deepEqual(lines(asOwner.csv)[0], '序号,邀请码,状态,兑换时间,玩家编号,额度到期');
   assert.equal(asOwner.rows, 2);
   assert.deepEqual(
     lines(asOwner.csv)
@@ -260,7 +260,7 @@ test('the CSV: UTF-8 BOM, the six columns, the same masking rule, a row per code
     assert.equal(everything.includes(plain), false, 'no code in the audit');
 });
 
-test('a redeemed and a revoked code read 已兑换 / 已撤销 in the export, with the 玩家编号 and the end of the entitlement in UTC', (t) => {
+test('a redeemed and a revoked code read 已兑换 / 已撤销 in the export, with the 玩家编号 and the end of the entitlement in Los Angeles time', (t) => {
   const { f, sid, byA } = world(t);
   const batch = f.create(f.member(['invites.manage'], 'C'), {
     name: 'C',
@@ -280,9 +280,9 @@ test('a redeemed and a revoked code read 已兑换 / 已撤销 in the export, wi
     .slice(1);
   const redeemed = csv[0]!.split(',');
   assert.deepEqual([redeemed[0], redeemed[1], redeemed[2]], ['1', batch.codes![0]!, '已兑换']);
-  assert.match(redeemed[3]!, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
+  assert.match(redeemed[3]!, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d -0[78]:00$/);
   assert.match(redeemed[4]!, /^[0-9A-HJKMNP-TV-Z]{8}$/);
-  assert.match(redeemed[5]!, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
+  assert.match(redeemed[5]!, /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d -0[78]:00$/);
   assert.equal(csv[1]!.split(',')[2], '已撤销');
   assert.equal(csv[2]!.split(',')[2], '未使用');
   // Ending the entitlement reads 已撤销 too.

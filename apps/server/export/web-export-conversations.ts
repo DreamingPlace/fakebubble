@@ -12,6 +12,7 @@ import {
   type CharacterFacts,
 } from '../review/web-chat-review.ts';
 import type { Cell, Sheet } from './web-export-file.ts';
+import { dayEnd, dayStart, exportTime } from './web-export-time.ts';
 
 /**
  * 测试对话 as a table to study in bulk. One row per message, under the review page's own pseudonymous code and with the same
@@ -24,7 +25,7 @@ type Reader = Pick<BusinessStore, 'get' | 'all'>;
 export const CONVERSATION_STATUSES = ['published', 'failed', 'unknown'] as const;
 export const CONVERSATION_WRITERS = ['v7', 'v8', 'v8p', 'v8m'] as const;
 export type ConversationFilters = {
-  /** UTC+8 calendar days, inclusive. */
+  /** Los Angeles calendar days, inclusive. */
   from: string | null;
   to: string | null;
   characterId: string | null;
@@ -39,7 +40,7 @@ export type ConversationFilters = {
 };
 export const MESSAGES_HEADER = [
   '对话编号',
-  '时间（UTC+8）',
+  '时间',
   '说话人',
   '角色',
   '内容',
@@ -60,14 +61,7 @@ export const MESSAGES_HEADER = [
   '结束代码',
   '结束阶段',
 ] as const;
-export const CONVERSATIONS_HEADER = [
-  '对话编号',
-  '角色',
-  '消息数',
-  '第一条时间（UTC+8）',
-  '最后一条时间（UTC+8）',
-  '失败数',
-] as const;
+export const CONVERSATIONS_HEADER = ['对话编号', '角色', '消息数', '第一条时间', '最后一条时间', '失败数'] as const;
 export const WRITER_LABEL = { v7: '旧写法', v8: '新写法', v8p: '新+档案', v8m: '新+档案+梗' } as const;
 const GUARD_REASONS = new Set([
   'distress',
@@ -92,18 +86,9 @@ const GUARD_REASONS = new Set([
 const FIXED_CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
 const MODEL_NAME = /^[A-Za-z0-9._:/-]{1,80}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const UTC8 = 8 * 3_600_000;
-const two = (n: number) => String(n).padStart(2, '0');
-/** 'YYYY-MM-DD HH:MM:SS' on the UTC+8 wall clock. */
-export const utc8Time = (at: number) => {
-  const d = new Date(at + UTC8);
-  return `${d.toISOString().slice(0, 10)} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}`;
-};
-/** The first millisecond of a UTC+8 day. */
-const dayStart = (day: string) => Date.parse(`${day}T00:00:00Z`) - UTC8;
 
-/** An archived line carries the character's own wall clock ("YYYY-MM-DD HH:MM"); this is that instant in UTC+8. */
-export function localToUtc8(local: string, timeZone: string) {
+/** An archived line carries the character's own wall clock ("YYYY-MM-DD HH:MM"); this is that instant, and the text an export writes for it. */
+export function archivedMoment(local: string, timeZone: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(local);
   if (!match) return { text: local, at: null as number | null };
   const wall = Date.UTC(+match[1]!, +match[2]! - 1, +match[3]!, +match[4]!, +match[5]!);
@@ -127,7 +112,7 @@ export function localToUtc8(local: string, timeZone: string) {
   };
   let at = wall - offsetAt(wall);
   at = wall - offsetAt(at);
-  return { text: utc8Time(at), at };
+  return { text: exportTime(at), at };
 }
 
 export function parseConversationFilters(input: unknown): ConversationFilters {
@@ -415,7 +400,7 @@ function readLines(store: Reader, worldId: string, characterId: string, names: r
     if ('reset' in entry) {
       lines.push({
         at: entry.reset.at,
-        time: utc8Time(entry.reset.at),
+        time: exportTime(entry.reset.at),
         speaker: RESET_SPEAKER,
         text: webResetMarkerText(WEB_RESET_BEATS[entry.reset.beat]!.by),
         delivery: '',
@@ -432,7 +417,7 @@ function readLines(store: Reader, worldId: string, characterId: string, names: r
     const op = operationId ? (byOperation.get(operationId) ?? null) : null;
     lines.push({
       at: m.created_at,
-      time: utc8Time(m.created_at),
+      time: exportTime(m.created_at),
       speaker: m.author_kind === 'player' ? '玩家' : m.proactive === 1 ? '角色（主动）' : '角色',
       text: redactNicknames(m.body, names),
       delivery: made?.voiced ? '语音' : '文字',
@@ -449,7 +434,7 @@ function readLines(store: Reader, worldId: string, characterId: string, names: r
     if (m.author_kind === 'player' && op && op.status !== 'published' && ['failed', 'unknown'].includes(op.status))
       lines.push({
         at: m.created_at,
-        time: utc8Time(m.created_at),
+        time: exportTime(m.created_at),
         speaker: '角色',
         text: '',
         delivery: '',
@@ -474,7 +459,7 @@ export function conversationsFor(store: BusinessStore, now: number, filters: Con
     return value;
   };
   const fromAt = filters.from === null ? null : dayStart(filters.from);
-  const toAt = filters.to === null ? null : dayStart(filters.to) + 86_400_000;
+  const toAt = filters.to === null ? null : dayEnd(filters.to);
   const keep = (line: Line) => {
     if (filters.status !== null && line.status !== FILTER_STATUS[filters.status]) return false;
     if (filters.writer !== null && line.op?.writer !== filters.writer) return false;
@@ -536,7 +521,7 @@ export function conversationsFor(store: BusinessStore, now: number, filters: Con
   for (const row of archive) {
     if (wanted && !wanted.has(row.review_code)) continue;
     const character = factsOf(row.character_id);
-    const moment = localToUtc8(row.at_local, character.timeZone);
+    const moment = archivedMoment(row.at_local, character.timeZone);
     const op: OpInfo | null =
       row.review_changed === 1
         ? {
@@ -586,8 +571,8 @@ export function conversationSheets(conversations: readonly Conversation[]): Shee
   for (const conversation of conversations) {
     let count = 0,
       failed = 0,
-      first: string | null = null,
-      last: string | null = null;
+      first: Line | null = null,
+      last: Line | null = null;
     for (const line of conversation.lines) {
       messages.push([
         conversation.label,
@@ -614,10 +599,10 @@ export function conversationSheets(conversations: readonly Conversation[]): Shee
       ]);
       if (line.placeholder) failed++;
       else count++;
-      if (first === null || line.time < first) first = line.time;
-      if (last === null || line.time > last) last = line.time;
+      if (first === null || (line.at ?? Infinity) < (first.at ?? Infinity)) first = line;
+      if (last === null || (line.at ?? -Infinity) > (last.at ?? -Infinity)) last = line;
     }
-    summary.push([conversation.label, conversation.character, count, first, last, failed]);
+    summary.push([conversation.label, conversation.character, count, first?.time ?? null, last?.time ?? null, failed]);
   }
   return [
     { name: '每条消息', file: 'messages', header: MESSAGES_HEADER, rows: messages },

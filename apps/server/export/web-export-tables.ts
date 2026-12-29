@@ -15,8 +15,8 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { statsExtrasExist, statsTablesExist } from '../stats/web-stats.ts';
 import { MASKED_CODE } from '../invites/web-invite-export.ts';
 import { characterFacts } from '../review/web-chat-review.ts';
-import { utc8Time } from './web-export-conversations.ts';
 import type { Cell, Sheet } from './web-export-file.ts';
+import { exportTime } from './web-export-time.ts';
 
 /**
  * The smaller exports. Each builder lists its columns; none reads a table's identity columns (a player, a principal, a world,
@@ -26,7 +26,7 @@ type Reader = Pick<BusinessStore, 'get' | 'all'>;
 const tableExists = (store: Reader, name: string) =>
   !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
 const usd = (micros: number | null) => (micros === null ? null : Number((micros / 1_000_000).toFixed(6)));
-const time = (at: number | null) => (at === null ? '' : utc8Time(at));
+const time = (at: number | null) => (at === null ? '' : exportTime(at));
 
 // ---- 总览 / 消耗表: per day and per hour --------------------------------------------------------------------------------------
 export function parseStatsRange(value: unknown): StatsRange {
@@ -324,7 +324,7 @@ export function inviteSheets(store: Reader, now: number): Sheet[] {
         '每天补充',
         '上限',
         '有效天数',
-        '创建时间（UTC+8）',
+        '创建时间',
         '邀请码数',
         '已兑换',
         '已撤销',
@@ -346,7 +346,7 @@ export function inviteSheets(store: Reader, now: number): Sheet[] {
     {
       name: '邀请码',
       file: 'codes',
-      header: ['批次', '序号', '邀请码', '状态', '兑换时间（UTC+8）', '额度到期（UTC+8）'],
+      header: ['批次', '序号', '邀请码', '状态', '兑换时间', '额度到期'],
       rows: codes.map((c) => [
         c.batch,
         c.serial,
@@ -359,7 +359,7 @@ export function inviteSheets(store: Reader, now: number): Sheet[] {
     {
       name: '额度',
       file: 'allowances',
-      header: ['来源', '批次', '类型', '每天补充', '上限', '开始（UTC+8）', '到期（UTC+8）', '状态'],
+      header: ['来源', '批次', '类型', '每天补充', '上限', '开始', '到期', '状态'],
       rows: allowances.map((a) => [
         a.source === 'invite' ? '邀请码' : '管理员',
         a.batch ?? '',
@@ -392,17 +392,7 @@ export function broadcastSheets(list: {
   return [
     {
       name: '广播记录',
-      header: [
-        '状态',
-        '创建时间（UTC+8）',
-        '计划发送（UTC+8）',
-        '开始（UTC+8）',
-        '完成（UTC+8）',
-        '角色',
-        '收件人数',
-        '已送达',
-        '进度（%）',
-      ],
+      header: ['状态', '创建时间', '计划发送', '开始', '完成', '角色', '收件人数', '已送达', '进度（%）'],
       rows: list.broadcasts.map((b) => [
         BROADCAST_STATE[b.state] ?? '',
         time(b.createdAt),
@@ -495,7 +485,7 @@ export function rehearsalSheets(runs: readonly { info: RehearsalRunInfo; detail:
     {
       name: '预演轮次',
       file: 'runs',
-      header: ['序号', '时间（UTC+8）', '脚本', '列', '轮数', '带关系与故事', '状态', '预估（美元）', '实际（美元）'],
+      header: ['序号', '时间', '脚本', '列', '轮数', '带关系与故事', '状态', '预估（美元）', '实际（美元）'],
       rows: runRows,
     },
     {
