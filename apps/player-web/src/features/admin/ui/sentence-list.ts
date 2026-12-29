@@ -1,6 +1,6 @@
 import { dragOrder } from './drag-order.ts';
 import { growBox } from './grow-box.ts';
-import { dragHandle, liveRegion, movedSentence, removeButton } from './item-controls.ts';
+import { dragHandle, enterRow, liveRegion, movedSentence, removeButton } from './item-controls.ts';
 import { markDirty } from './unsaved.ts';
 
 /**
@@ -91,7 +91,7 @@ export function sentenceList(
       }
       touched();
     });
-    if (enter) row.classList.add('is-entering');
+    if (enter) enterRow(row);
     return record;
   };
   for (const text of original.length ? original : ['']) {
