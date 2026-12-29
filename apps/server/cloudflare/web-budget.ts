@@ -1,5 +1,6 @@
 import { ensure } from '../../../packages/domain/errors.ts';
 import type { Clock } from '../../../packages/contracts/index.ts';
+import { SchemaCopy } from './schema-copy.ts';
 import type { DurableSQLStorage } from './store.ts';
 import {
   budgetHash,
@@ -62,7 +63,7 @@ export class WebCloudBudget {
     this.clock = clock;
     this.target = { accountId: target.accountId, namespaceId: target.namespaceId, objectId: target.objectId };
     storage.transactionSync(() => {
-      if (!this.row("SELECT 1 FROM sqlite_master WHERE name='cf_web_budget_meta'")) {
+      if (!new SchemaCopy(storage).has('cf_web_budget_meta')) {
         ensure(
           !this.row("SELECT 1 FROM sqlite_master WHERE name NOT GLOB 'sqlite_*'"),
           'WEB_CLOUD_BUDGET_EMPTY_REQUIRED',

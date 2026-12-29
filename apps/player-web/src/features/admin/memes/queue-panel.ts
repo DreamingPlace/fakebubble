@@ -5,7 +5,7 @@ import {
   type MemeQueueView,
 } from '../../../../../../packages/contracts/web-memes.ts';
 import { h } from '../../cocreation/h.ts';
-import { dataTable } from '../ui/data-table.ts';
+import { openTable } from '../ui/open-table.ts';
 import { errorLine } from '../ui/error-line.ts';
 import { hoverValue } from '../ui/hover-value.ts';
 import { categorySelect, codeOf, count, requestIds, sourceLabel, type MemesDeps } from './memes-shared.ts';
@@ -138,24 +138,24 @@ export function queuePanel(deps: MemesDeps, hooks: Hooks) {
       `dismiss:${items.map((item) => item.term).join('|')}`,
     );
 
-  const table = dataTable<MemeQueueItem>({
+  const table = openTable<MemeQueueItem>({
+    layout: 'table',
     columns: [
       {
         key: 'content',
         label: '词与释义',
-        render: (item) => contentCell(item),
+        cell: (item) => contentCell(item),
       },
       {
         key: 'source',
         label: '来源',
-        render: (item) => h('span', { class: 'mm-source', text: sourceLabel(item.source) }),
+        cell: (item) => h('span', { class: 'mm-source', text: sourceLabel(item.source) }),
       },
       {
         key: 'date',
         label: '日期',
-        sortable: true,
         sortValue: (item) => item.createdAt,
-        render: (item) => {
+        cell: (item) => {
           const cell = h('span', { class: 'mm-date', text: dateText(item.createdAt) });
           // The server supplies links and a player count (never a player or a message); they show here when present.
           if (item.playerCount !== null)
@@ -167,7 +167,7 @@ export function queuePanel(deps: MemesDeps, hooks: Hooks) {
       {
         key: 'actions',
         label: '',
-        render: (item) => {
+        cell: (item) => {
           const yes = h('button', { class: 'admin-primary', text: '通过', attrs: { type: 'button' } });
           const no = h('button', { class: 'admin-secondary', text: '不要', attrs: { type: 'button' } });
           yes.disabled = no.disabled = !deps.canEdit();
@@ -181,8 +181,8 @@ export function queuePanel(deps: MemesDeps, hooks: Hooks) {
     ],
     rowKey: (item) => item.term,
     emptyText: '没有待审的词。',
-    caption: '待审',
-    bulkActions: [
+    label: '待审',
+    bulk: [
       { label: '通过所选', run: (rows) => approve(rows) },
       { label: '不要所选', run: (rows) => dismiss(rows) },
     ],
@@ -201,7 +201,7 @@ export function queuePanel(deps: MemesDeps, hooks: Hooks) {
         const live = new Set(got.items.map((item) => item.term));
         for (const key of [...edits.keys()]) if (!live.has(key)) edits.delete(key);
         error.hidden = true;
-        table.clearSelection();
+        table.clearTicks();
         table.setRows(got.items);
         return got;
       } catch (caught) {

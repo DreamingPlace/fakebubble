@@ -185,6 +185,7 @@ test('both reads walk the window by index and reach every other table by key', a
   const plans: string[][] = [];
   const spy = {
     get: f.store.get.bind(f.store),
+    has: f.store.has.bind(f.store),
     all: <T>(sql: string, ...params: never[]) => {
       if (sql.includes('web_group_replies'))
         plans.push(f.store.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...params).map((step) => step.detail));

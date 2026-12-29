@@ -152,7 +152,7 @@ export class WebByok {
   eligible(principalId: string) {
     return (
       this.on &&
-      !!this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_player_logins'") &&
+      this.store.has('web_player_logins', 'table') &&
       !!this.store.get('SELECT 1 FROM web_player_logins WHERE principal_id=?', principalId)
     );
   }
@@ -489,7 +489,7 @@ export class WebByok {
 }
 
 /** Free functions so the retention paths (which hold a store, not the object) can purge without the sealing key. */
-export function purgeByokWorld(store: Pick<BusinessStore, 'get' | 'run'>, worldId: string) {
+export function purgeByokWorld(store: Pick<BusinessStore, 'get' | 'run' | 'has'>, worldId: string) {
   if (!webByokInstalled(store)) return;
   const principals = 'SELECT id FROM web_principals WHERE world_id=?';
   store.run('DELETE FROM web_model_refusals WHERE key_id IN (SELECT id FROM web_byok_keys WHERE world_id=?)', worldId);
@@ -500,7 +500,7 @@ export function purgeByokWorld(store: Pick<BusinessStore, 'get' | 'run'>, worldI
   store.run('DELETE FROM web_byok_keys WHERE world_id=?', worldId);
 }
 export function purgeByokOperations(
-  store: Pick<BusinessStore, 'get' | 'run'>,
+  store: Pick<BusinessStore, 'get' | 'run' | 'has'>,
   worldId: string,
   conversationId: string,
 ) {
@@ -508,7 +508,7 @@ export function purgeByokOperations(
   store.run('DELETE FROM web_byok_operations WHERE world_id=? AND conversation_id=?', worldId, conversationId);
 }
 /** Rows still holding a world's BYOK data (the audits assert zero after a purge). */
-export function byokResidue(store: Pick<BusinessStore, 'get'>, worldId: string) {
+export function byokResidue(store: Pick<BusinessStore, 'get' | 'has'>, worldId: string) {
   if (!webByokInstalled(store)) return 0;
   const principals = 'SELECT id FROM web_principals WHERE world_id=?';
   return store.get<{ n: number }>(

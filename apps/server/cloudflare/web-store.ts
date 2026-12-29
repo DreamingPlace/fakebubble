@@ -1,7 +1,8 @@
 import type { PlayerModelId } from '../../../packages/contracts/player-models.ts';
 import { createHash, createHmac } from 'node:crypto';
 import { ensure } from '../../../packages/domain/errors.ts';
-import type { BusinessStore, SQLInputValue } from '../platform/store-contract.ts';
+import type { BusinessStore, SchemaObjectType, SQLInputValue } from '../platform/store-contract.ts';
+import { SchemaCopy } from './schema-copy.ts';
 import type { DurableSQLStorage, SQLMigration } from './store.ts';
 import { registerWebRuntime, type WebRuntimeStore } from '../platform/web-store-contract.ts';
 import type { PrivateMediaObjects } from './media-objects.ts';
@@ -10,17 +11,8 @@ import { parseWebConcurrency, parseWebDailyReplyLimit, type WebConcurrency } fro
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 /**
- * The table / index / trigger existence checks used by runtime steps and readers. sqlite_master has no index on name,
- * so answering from an in-memory copy of (type, name) avoids a schema scan for each check.
- * The copy is read
- * once and dropped whenever this store runs DDL or a transaction fails (it might have rolled DDL back). This object is the only
- * writer of its schema (one store per object), so the copy can never miss a change made elsewhere.
- */
-const EXISTS =
-  /^SELECT 1 FROM sqlite_master WHERE (?:type='(table|index|trigger|view)' AND )?name=(?:'([A-Za-z0-9_]+)'|\?)$/;
-/**
- * The runtime steps' schema checks ask for statements by name, a list of names, or a prefix. Reuse the same schema
- * copy to avoid scanning every entry on each check.
+ * The runtime steps' schema checks ask for statements by name, a list of names, or a prefix. They are answered from the store's
+ * schema copy, as `has` is, to avoid scanning every entry on each check.
  * Only these exact shapes use the copy; any other query of sqlite_master goes to SQLite.
  */
 const SQL_OF =
@@ -34,7 +26,6 @@ const COUNT_CLAUSE =
 const COUNT = new RegExp(
   `^SELECT count\\(\\*\\) n FROM sqlite_master WHERE (${COUNT_CLAUSE}(?: OR ${COUNT_CLAUSE})*)$`,
 );
-const DDL = /\b(CREATE|DROP|ALTER)\s/i;
 const SCHEDULER_ROW = /^\s*UPDATE\s+web_scheduler_state\b/i;
 const versions = [...Array.from({ length: 24 }, (_, i) => i + 1), ...Array.from({ length: 32 }, (_, i) => 100 + i)];
 
@@ -62,9 +53,8 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
   rehearsalTestModels?: Readonly<Partial<Record<'anthropic' | 'openai', readonly { id: string; name: string }[]>>>;
   private readonly storage: DurableSQLStorage;
   private closed = false;
-  /** Name -> type of every schema object, or null until read (see EXISTS). */
-  private schemaNames: Map<string, { type: string; sql: string | null }> | null = null;
-  /** Whether DDL ran in the current transaction (a rollback then drops the schema cache). */
+  private readonly schema: SchemaCopy;
+  /** Whether DDL ran in the current transaction (a rollback then drops the schema copy). */
   private ddlRan = false;
   private readonly keys: { ipKey: Buffer; requestKey: Buffer } | null;
 
@@ -104,6 +94,7 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
       'WEB_CLOUD_MIGRATIONS_REQUIRED',
     );
     this.storage = storage;
+    this.schema = new SchemaCopy(storage);
     this.concurrency = parseWebConcurrency(identity.concurrency);
     this.dailyReplyLimit = parseWebDailyReplyLimit(identity.dailyReplyLimit);
     this.publicFreeTier = identity.publicFreeTier === true;
@@ -123,7 +114,7 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
       'WEB_CLOUD_KEYS_INVALID',
     );
     this.transaction(() => {
-      if (!this.get("SELECT 1 FROM sqlite_master WHERE name='cf_web_migrations'")) {
+      if (!this.has('cf_web_migrations')) {
         ensure(
           !this.get("SELECT 1 FROM sqlite_master WHERE name NOT GLOB 'sqlite_*' LIMIT 1"),
           'WEB_CLOUD_EMPTY_REQUIRED',
@@ -195,7 +186,7 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
   requireProviderRuntime() {
     ensure(
       (this.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? -1) >= 113 &&
-        !!this.get("SELECT 1 FROM sqlite_master WHERE name='web_provider_attempts'"),
+        this.has('web_provider_attempts'),
       'WEB_PROVIDER_RUNTIME_NOT_AUTHORIZED',
     );
   }
@@ -207,10 +198,7 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
       return this.all<T>('SELECT max(version) AS user_version FROM cf_web_migrations');
     const schema = this.fromSchema<T>(sql, params);
     if (schema) return schema;
-    if (DDL.test(sql)) {
-      this.schemaNames = null;
-      this.ddlRan = true;
-    }
+    if (this.schema.ran(sql)) this.ddlRan = true;
     const bindings = params.map((value) => {
       if (typeof value === 'bigint') {
         ensure(
@@ -242,27 +230,15 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
         ),
       ) as T[];
   }
-  /** The schema questions answered from the in-memory copy (see EXISTS, SQL_OF, SQL_IN, FAMILY); undefined = ask SQLite. */
+  /** The schema questions answered from the in-memory copy (see SQL_OF, SQL_IN, FAMILY, COUNT); undefined = ask SQLite. */
   private fromSchema<T>(sql: string, params: SQLInputValue[]): T[] | undefined {
     if (!sql.includes('sqlite_master')) return undefined;
     const text = sql.replace(/\s+/g, ' ').trim();
     const strings = params.every((value) => typeof value === 'string') ? (params as string[]) : null;
-    const schema = () =>
-      (this.schemaNames ??= new Map(
-        this.storage.sql
-          .exec('SELECT type,name,sql FROM sqlite_master')
-          .toArray()
-          .map((row) => [String(row.name), { type: String(row.type), sql: row.sql === null ? null : String(row.sql) }]),
-      ));
-    const exists = EXISTS.exec(sql);
-    if (exists && (exists[2] === undefined ? params.length === 1 && strings : params.length === 0)) {
-      const entry = schema().get(exists[2] ?? strings![0]!);
-      return (entry !== undefined && (exists[1] === undefined || entry.type === exists[1]) ? [{ 1: 1 }] : []) as T[];
-    }
     const of = SQL_OF.exec(text);
     if (of && strings && params.length === (of[2] ? 1 : 0) + (of[3] === undefined ? 1 : 0)) {
       const type = of[1] ?? (of[2] ? strings[0] : undefined);
-      const entry = schema().get(of[3] ?? strings[strings.length - 1]!);
+      const entry = this.schema.entries().get(of[3] ?? strings[strings.length - 1]!);
       return (entry !== undefined && (type === undefined || entry.type === type) ? [{ sql: entry.sql }] : []) as T[];
     }
     const list = SQL_IN.exec(text);
@@ -272,13 +248,13 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
       let next = 0;
       const names = new Set(items.map((item) => (item === '?' ? strings[next++]! : item.slice(1, -1))));
       return [...names].flatMap((name) => {
-        const entry = schema().get(name);
+        const entry = this.schema.entries().get(name);
         return entry ? [{ name, sql: entry.sql }] : [];
       }) as T[];
     }
     const family = FAMILY.exec(text);
     if (family && params.length === 0)
-      return [...schema().keys()]
+      return [...this.schema.entries().keys()]
         .filter((name) => name.startsWith(family[1]!) && !(family[2] && name.startsWith('sqlite_')))
         .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
         .map((name) => ({ name })) as T[];
@@ -290,11 +266,15 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
         not: m[3],
       }));
       let n = 0;
-      for (const [name, entry] of schema())
+      for (const [name, entry] of this.schema.entries())
         if (clauses.some((c) => entry.type === c.type && name.startsWith(c.prefix) && name !== c.not)) n++;
       return [{ n }] as T[];
     }
     return undefined;
+  }
+  has(name: string, type?: SchemaObjectType): boolean {
+    ensure(!this.closed, 'STORE_CLOSED');
+    return this.schema.has(name, type);
   }
   get<T>(sql: string, ...params: SQLInputValue[]): T | undefined {
     return this.all<T>(sql, ...params)[0];
@@ -329,7 +309,7 @@ export class WebDurableStore implements BusinessStore, WebRuntimeStore {
         this.writes = writes;
         // A rolled-back transaction that ran DDL may have undone it: read the schema again next time. Only then: a
         // refused write (a constraint, a failed check) leaves the schema as it was, and re-reading it costs every schema row.
-        if (this.ddlRan) this.schemaNames = null;
+        if (this.ddlRan) this.schema.drop();
         this.ddlRan ||= ddl;
         throw error;
       }

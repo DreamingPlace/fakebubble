@@ -9,7 +9,7 @@ import { userTypeOf } from './web-user-type.ts';
  * happens, in the same transaction - most by the triggers of that migration, the rest by the calls below. Counts only: nothing
  * written here names a principal, an operation or any content. Every function is a no-op on a database older than 128.
  */
-type Store = Pick<BusinessStore, 'get' | 'all' | 'run'>;
+type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'has'>;
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 const STATS_ACTIVE_LABEL = 'stats-active-v1';
@@ -19,15 +19,13 @@ const addDays = (day: string, days: number) => statsUtcDay(Date.parse(`${day}T00
 /** The UTC hour of `at`, 'YYYY-MM-DDTHH' (sorts like time). */
 export const statsUtcHour = (at: number) => new Date(at).toISOString().slice(0, 13);
 
-const tableExists = (store: Pick<BusinessStore, 'get'>, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
 /** Migration 128's tables exist: an older database counts nothing, whatever the code says. */
-export const statsTablesExist = (store: Pick<BusinessStore, 'get'>) =>
-  tableExists(store, 'web_stats_daily') && tableExists(store, 'web_daily_active');
+export const statsTablesExist = (store: Pick<BusinessStore, 'has'>) =>
+  store.has('web_stats_daily', 'table') && store.has('web_daily_active', 'table');
 
 /** Migration 130's tables exist (chat users per character, hourly counts, user types, spend by user type). */
-export const statsExtrasExist = (store: Pick<BusinessStore, 'get'>) =>
-  statsTablesExist(store) && tableExists(store, 'web_stats_hourly') && tableExists(store, 'web_stats_spend');
+export const statsExtrasExist = (store: Pick<BusinessStore, 'get' | 'has'>) =>
+  statsTablesExist(store) && store.has('web_stats_hourly', 'table') && store.has('web_stats_spend', 'table');
 
 /** One more event of a metric on the UTC day of `at` (the metrics with no model; a character only where the metric has one). */
 export function recordStat(store: Store, metric: string, at: number, count = 1, characterId = '') {
@@ -80,7 +78,7 @@ export class WebStats {
   markActive(principalId: string, scope: 'visit' | 'chat', now: number) {
     if (!statsTablesExist(this.store)) return;
     const registered =
-      tableExists(this.store, 'web_player_logins') &&
+      this.store.has('web_player_logins', 'table') &&
       !!this.store.get('SELECT 1 FROM web_player_logins WHERE principal_id=?', principalId);
     this.store.run(
       `INSERT INTO web_daily_active(day,marker,kind,scope) VALUES (?,?,?,?)
@@ -96,7 +94,7 @@ export class WebStats {
    * (hour) in total, each written once: the first marker of an hour also counts the hour's chat_users row. Counts only.
    */
   markChat(principalId: string, characterId: string, now: number) {
-    if (!statsExtrasExist(this.store) || !tableExists(this.store, 'web_chat_active')) return;
+    if (!statsExtrasExist(this.store) || !this.store.has('web_chat_active', 'table')) return;
     const day = statsUtcDay(now),
       hour = statsUtcHour(now);
     this.store.run(
@@ -136,7 +134,7 @@ export class WebStats {
    * provider call is charged). `flags` is the store that answers the tier question (model-choice flags live on it).
    */
   freezeUserType(
-    flags: Pick<BusinessStore, 'get' | 'all'> & ModelFlags,
+    flags: Pick<BusinessStore, 'get' | 'all' | 'has'> & ModelFlags,
     operationId: string,
     principalId: string,
     now: number,

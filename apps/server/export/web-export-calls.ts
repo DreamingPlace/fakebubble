@@ -17,12 +17,10 @@ import { dayEnd, dayStart, exportTime } from './web-export-time.ts';
  * fields (only `errorCode` / `code` / `httpStatus` / `status` are extracted, and checked against a fixed shape), a key, an id of an
  * operation / player / world / conversation, the text of a message.
  */
-type Reader = Pick<BusinessStore, 'get' | 'all'>;
+type Reader = Pick<BusinessStore, 'get' | 'all' | 'has'>;
 const FIXED_CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
 const NAME = /^[A-Za-z0-9._:/-]{1,80}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const tableExists = (store: Reader, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
 
 export const CALL_STATES = ['not_sent', 'sent', 'unknown', 'known'] as const;
 export type CallFilters = {
@@ -126,7 +124,7 @@ function readCalls(store: Reader, filters: CallFilters) {
   };
   const out: { kind: string; rows: CallRow[] }[] = [];
   const build = (kind: string, table: string, select: string, stateColumn: string, providerColumn: string | null) => {
-    if (!tableExists(store, table)) {
+    if (!store.has(table, 'table')) {
       out.push({ kind, rows: [] });
       return;
     }
@@ -268,7 +266,7 @@ export function failureSheets(
   }
   const { byOperation } = readOperations(store, where.join(' AND '), args);
   const names = new Map<string, string>();
-  const attempts = tableExists(store, 'web_provider_attempts');
+  const attempts = store.has('web_provider_attempts', 'table');
   const rows: Cell[][] = [];
   const ops = [...byOperation.entries()].sort((a, b) => b[1].createdAt - a[1].createdAt);
   for (const [operationId, op] of ops) {

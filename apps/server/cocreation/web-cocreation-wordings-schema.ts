@@ -75,15 +75,11 @@ export const COCREATION_WORDINGS_SCHEMA = defineStep({
   statements: statements,
 });
 
-export const wordingTablesExist = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_wording_schema'");
+export const wordingTablesExist = (store: Pick<BusinessStore, 'has'>) =>
+  store.has('web_cocreation_wording_schema', 'table');
 
 /** Needs the submissions table (schema 117) and the provider prices table; a runtime without either installs nothing. */
 export function installCocreationWordings(store: BusinessStore) {
-  if (
-    !store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_submissions'") ||
-    !store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_prices'")
-  )
-    return;
+  if (!store.has('web_cocreation_submissions', 'table') || !store.has('web_provider_prices', 'table')) return;
   applyStep(store, COCREATION_WORDINGS_SCHEMA);
 }

@@ -19,7 +19,7 @@ import { modelChoiceTablesExist, offeredModels, unusedTrial } from './web-points
  * registered and is never answered TRIAL_EXPIRED: it gets a points account with whatever it has - the unused trial replies
  * converted to points while its trial window is still open, nothing once the window is over.
  */
-type Writer = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'> & {
+type Writer = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'> & {
   publicFreeTier?: boolean;
 };
 /** The keyed digest of a normalized address (the same one a signup writes to web_bonus_emails). */
@@ -37,7 +37,7 @@ export function ensureRegisteredBonus(
   principalId: string,
 ): boolean {
   if (!keyOf || store.publicFreeTier !== true || !signupBonusTablesExist(store)) return false;
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_player_logins'")) return false;
+  if (!store.has('web_player_logins', 'table')) return false;
   // Cheap exits first: this runs on every message and page load.
   if (store.get('SELECT 1 FROM web_signup_bonus WHERE principal_id=?', principalId)) return false;
   const login = store.get<{ email_norm: string }>(

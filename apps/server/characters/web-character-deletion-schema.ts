@@ -36,8 +36,8 @@ export const guardedTriggerSql = (
 ) => `CREATE TRIGGER ${name} BEFORE DELETE ON ${table}
     WHEN NOT (${table.startsWith('web_provider_') && !store.providerAudio ? '0' : oldGate(table.startsWith('web_provider_'))} OR ${deleteGate}${withConversationGate ? ` OR ${conversationGate}` : ''}) BEGIN SELECT RAISE(ABORT,'${error}'); END`;
 export const guardedTables = guarded;
-export const conversationDeletionInstalled = (store: Pick<WebRuntimeStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE name='web_conversation_deletion_schema'");
+export const conversationDeletionInstalled = (store: Pick<WebRuntimeStore, 'has'>) =>
+  store.has('web_conversation_deletion_schema');
 const tables = [
   `CREATE TABLE web_character_deletions(id TEXT PRIMARY KEY,character_id TEXT NOT NULL UNIQUE,
     request_id TEXT NOT NULL UNIQUE,request_hash TEXT NOT NULL,version INTEGER NOT NULL,profile_hash TEXT NOT NULL,

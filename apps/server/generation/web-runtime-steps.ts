@@ -111,10 +111,7 @@ export const WEB_RUNTIME_STEPS: readonly WebStep[] = [
     schema: [BYOK_SCHEMA, MODEL_REFUSAL_SCHEMA],
     run: (store, { now }) => installWebByok(store, now, webConcurrency(store).maxTextRunning),
     // It needs the provider ledger and the stage metrics (schema 114+); with BYOK off nothing is installed.
-    when: (store, { byok }) =>
-      byok &&
-      metricsEnabled(store) &&
-      !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_spending'"),
+    when: (store, { byok }) => byok && metricsEnabled(store) && store.has('web_provider_spending', 'table'),
   },
   plain(installWebTurns, TURN_SCHEMA),
   plain(installWebFeedback, FEEDBACK_SCHEMA),

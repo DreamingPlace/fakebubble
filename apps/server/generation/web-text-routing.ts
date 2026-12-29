@@ -35,7 +35,7 @@ const REF: Record<'draft' | 'review', Record<'deepseek' | 'gemini' | 'xai', Mode
   },
 };
 
-type Reader = Pick<BusinessStore, 'get' | 'all'> & ModelFlags;
+type Reader = Pick<BusinessStore, 'get' | 'all' | 'has'> & ModelFlags;
 
 /**
  * A model can be used when the owner offers it AND its price, spending bound and capacity ticket exist (renew-prices seeds

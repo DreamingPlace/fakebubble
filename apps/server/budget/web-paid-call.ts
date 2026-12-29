@@ -274,7 +274,7 @@ export class WebPaidCall<P extends string> {
 
   /** The table exists (without the runtime step there is nothing to recover or settle). */
   installed() {
-    return !!this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", this.spec.table);
+    return this.store.has(this.spec.table, 'table');
   }
   /** A call still in flight or a known bill not yet settled: the owner's timer keeps coming back for it. */
   pending() {

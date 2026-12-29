@@ -12,6 +12,7 @@ import {
   stepDigest,
   type StepStore,
 } from '../../../../apps/server/platform/runtime-step-schema.ts';
+import { databaseHas } from '../../../../apps/server/platform/store.ts';
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 
@@ -38,6 +39,7 @@ function database() {
     get: <T>(sql: string, ...params: never[]) => (seen.push(sql), db.prepare(sql).get(...params) as T | undefined),
     all: <T>(sql: string, ...params: never[]) => (seen.push(sql), db.prepare(sql).all(...params) as T[]),
     run: (sql: string, ...params: never[]) => (seen.push(sql), db.prepare(sql).run(...params)),
+    has: (name, type) => (seen.push(`has ${type} ${name}`), databaseHas(db, name, type)),
     transaction: <T>(work: () => T) => {
       db.exec('BEGIN');
       try {
@@ -104,7 +106,7 @@ test('an installed step asks the store only the schema questions the Cloudflare 
   seen.length = 0;
   applyStep(store, STEP, { storedStatements: true });
   assert.deepEqual(seen, [
-    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+    'has table web_demo_schema',
     'SELECT * FROM web_demo_schema',
     'SELECT name,sql FROM sqlite_master WHERE name IN (?,?,?,?)',
   ]);

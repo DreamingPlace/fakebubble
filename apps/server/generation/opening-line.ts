@@ -48,14 +48,14 @@ function noteOf(profileJson: string, lineId: string | null, text: string): strin
  * revision's first line.
  */
 export function frozenOpening(
-  store: Pick<BusinessStore, 'get'>,
+  store: Pick<BusinessStore, 'get' | 'has'>,
   characterId: string,
   templateVersion: number,
   worldId?: string,
 ) {
   const mine = worldId ? storedWelcome(store, worldId, characterId) : null;
   if (mine) {
-    const row = store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_versions'")
+    const row = store.has('web_character_versions')
       ? store.get<{ profile_json: string }>(
           'SELECT profile_json FROM web_character_versions WHERE character_id=? AND version=?',
           characterId,
@@ -64,7 +64,7 @@ export function frozenOpening(
       : undefined;
     return openingFrom(mine.text, row ? noteOf(row.profile_json, mine.lineId, mine.text) : undefined);
   }
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_versions'")) {
+  if (!store.has('web_character_versions')) {
     const seed = Object.hasOwn(WEB_PROVIDER_WELCOME, characterId)
       ? WEB_PROVIDER_WELCOME[characterId as keyof typeof WEB_PROVIDER_WELCOME]
       : undefined;

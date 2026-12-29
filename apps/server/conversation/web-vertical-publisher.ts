@@ -140,7 +140,7 @@ export class WebVerticalPublisher {
         (this.schema() >= 113 &&
           (this.store.providerRuntime === true ||
             this.store.get<{ file: string }>('PRAGMA database_list')?.file === '') &&
-          !!this.store.get("SELECT 1 FROM sqlite_master WHERE name='web_provider_attempts'")),
+          this.store.has('web_provider_attempts')),
       'WEB_VERTICAL_MIGRATION_REQUIRED',
     );
     const row = this.store.get<{ epoch: number; coordinator_token: string | null; coordinator_expires_at: number }>(

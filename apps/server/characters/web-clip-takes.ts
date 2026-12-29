@@ -98,7 +98,7 @@ export class WebClipTakes {
    * first: a later approved version's clip becomes the slot's 选用 + approved take.
    */
   private migrate() {
-    if (!this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_character_materials'")) return;
+    if (!this.store.has('web_character_materials', 'table')) return;
     const materials = this.store.all<{
       id: string;
       character_id: string;

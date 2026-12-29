@@ -834,7 +834,7 @@ export class WebProviderOffline {
   }
   /** The model choice and points tables exist (schema 123). */
   private modelChoiceSchema() {
-    return !!this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_backups'");
+    return this.store.has('web_provider_backups', 'table');
   }
   /**
    * First half of "retry once on the next model". The provider proved it did not run the request (429, documented
@@ -1395,8 +1395,7 @@ export class WebProviderOffline {
       const expired =
         webCharacterDeleted(this.store, scope.characterId) ||
         webCloudContentExpired(this.store, this.now(), scope.principalId, scope.worldId);
-      const proofEnabled =
-        cloud || !!this.store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_deletion_schema'");
+      const proofEnabled = cloud || this.store.has('web_character_deletion_schema');
       const proof = proofEnabled
         ? (this.store as WebStore).webReceiptDigest(
             'receipt',

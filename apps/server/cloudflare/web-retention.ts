@@ -219,7 +219,7 @@ const GUEST_DUE_MEMO_MS = 5 * 60_000;
  * guestPurgeDue's candidates as a UNION of index-driven parts (disjoint: purging / active without a login / with a login),
  * each carrying principal_id, world_id and expires_at for the caller's join and order. The bindings are guestPurgeDue's `args`.
  */
-function guestCandidatesSql(store: Pick<WebRuntimeStore, 'get'>, kept: string) {
+function guestCandidatesSql(store: Pick<WebRuntimeStore, 'get' | 'has'>, kept: string) {
   const parts = [
     `SELECT principal_id,world_id,expires_at FROM web_guest_retention r WHERE r.state='purging'`,
     `SELECT principal_id,world_id,expires_at FROM web_guest_retention r WHERE r.state='active' AND r.expires_at<=?${kept}${
@@ -279,10 +279,7 @@ export class WebCloudRetention {
     );
     this.graceMs = graceMs;
     store.requireProviderRuntime();
-    ensure(
-      store.providerAudio && store.get("SELECT 1 FROM sqlite_master WHERE name='cf_web_audio_objects'"),
-      'WEB_CLOUD_MEDIA_MODE_MISMATCH',
-    );
+    ensure(store.providerAudio && store.has('cf_web_audio_objects'), 'WEB_CLOUD_MEDIA_MODE_MISMATCH');
     this.store = store;
     this.clock = clock;
   }

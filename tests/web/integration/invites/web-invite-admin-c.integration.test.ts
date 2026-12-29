@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import type { SchemaObjectType } from '../../../../apps/server/platform/store-contract.ts';
+import { databaseHas } from '../../../../apps/server/platform/store.ts';
 import { test } from 'node:test';
 import { WebInviteAdmin } from '../../../../apps/server/invites/web-invite-admin.ts';
 import { routeWebInvite } from '../../../../apps/server/invites/web-invite-routes.ts';
@@ -42,6 +44,9 @@ class MemoryStore {
   }
   get<T>(sql: string, ...params: SQLInputValue[]): T | undefined {
     return this.db.prepare(sql).get(...params) as T | undefined;
+  }
+  has(name: string, type?: SchemaObjectType) {
+    return databaseHas(this.db, name, type);
   }
   run(sql: string, ...params: SQLInputValue[]) {
     return this.db.prepare(sql).run(...params);

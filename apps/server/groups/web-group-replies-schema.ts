@@ -29,12 +29,11 @@ export const GROUP_REPLIES_SCHEMA = defineStep({
   ],
 });
 
-export function installWebGroupReplies(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>) {
+export function installWebGroupReplies(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>) {
   applyStep(store, GROUP_REPLIES_SCHEMA, { storedStatements: true });
 }
 
-const installed = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='${MARKER}'`);
+const installed = (store: Pick<BusinessStore, 'has'>) => store.has(MARKER, 'table');
 
 export interface GroupReply {
   turnId: string;
@@ -42,7 +41,7 @@ export interface GroupReply {
 }
 
 /** The turn a reply belongs to, or undefined for a private reply. */
-export const groupReply = (store: Pick<BusinessStore, 'get'>, operationId: string): GroupReply | undefined =>
+export const groupReply = (store: Pick<BusinessStore, 'get' | 'has'>, operationId: string): GroupReply | undefined =>
   installed(store)
     ? store.get<GroupReply>(
         `SELECT turn_id turnId,multiplier_tenths tenths FROM ${TABLE} WHERE operation_id=?`,
@@ -72,7 +71,11 @@ export const turnModels = (store: Pick<BusinessStore, 'all'>, turnId: string) =>
   );
 
 /** The first replies of the group turns held in a conversation: the ones a turn is charged on. */
-export const groupTurnIds = (store: Pick<BusinessStore, 'get' | 'all'>, worldId: string, conversationId: string) =>
+export const groupTurnIds = (
+  store: Pick<BusinessStore, 'get' | 'all' | 'has'>,
+  worldId: string,
+  conversationId: string,
+) =>
   installed(store)
     ? store
         .all<{ operation_id: string }>(
@@ -96,7 +99,7 @@ export const groupTurnVoiced = (store: Pick<BusinessStore, 'get'>, turnId: strin
  * SQL for how many replies a row of `web_operations` counts as toward the daily cap: a group turn is 2 however many characters
  * speak in it, counted on its first reply.
  */
-export const dailyRepliesSql = (store: Pick<BusinessStore, 'get'>) =>
+export const dailyRepliesSql = (store: Pick<BusinessStore, 'get' | 'has'>) =>
   installed(store)
     ? `coalesce((SELECT CASE WHEN g.operation_id=g.turn_id THEN 2 ELSE 0 END FROM ${TABLE} g WHERE g.operation_id=web_operations.id),1)`
     : '1';

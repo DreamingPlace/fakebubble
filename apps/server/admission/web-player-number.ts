@@ -10,9 +10,8 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 export const PLAYER_NUMBER_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 export const PLAYER_NUMBER_PATTERN = /^[0-9A-HJKMNP-TV-Z]{8}$/;
 
-type Writer = Pick<BusinessStore, 'get' | 'run'>;
-const tableExists = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_player_numbers'");
+type Writer = Pick<BusinessStore, 'get' | 'run' | 'has'>;
+const tableExists = (store: Pick<BusinessStore, 'has'>) => store.has('web_player_numbers', 'table');
 
 /** 8 uniform characters: 256 is a multiple of 32, so a byte maps without bias. */
 export function newPlayerNumber(random: (size: number) => Buffer = randomBytes) {

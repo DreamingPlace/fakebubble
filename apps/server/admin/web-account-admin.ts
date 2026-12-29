@@ -321,7 +321,7 @@ export class WebAccountAdmin extends WebInviteAdmin {
     // The cache split is already part of each succeeded text stage's stored metadata; only usable when the provider
     // ledger exists and the provider reported both counters (otherwise the call has no data and is not counted).
     const cache = new Map<string, CacheUsage>();
-    if (this.db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_attempts'"))
+    if (this.db.has('web_provider_attempts', 'table'))
       for (const row of this.db.all<{
         day: string;
         phase: 'draft' | 'review';
@@ -349,7 +349,7 @@ export class WebAccountAdmin extends WebInviteAdmin {
     const noCache: CacheUsage = { calls: 0, hitTokens: 0, missTokens: 0, hitRatio: null };
     // Embedding counters per day; a day can have embedding calls (indexing) and no reply at all.
     const embedding = new Map<string, EmbeddingDay>();
-    if (this.db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_embed_metrics'"))
+    if (this.db.has('web_embed_metrics', 'table'))
       for (const row of this.db.all<{
         day: string;
         calls: number;

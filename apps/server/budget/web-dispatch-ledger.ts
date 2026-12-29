@@ -1369,7 +1369,7 @@ export class WebDispatchLedger {
         return null;
       // A 429-rewound attempt keeps its reservation by design (rejectForRetry); it is not this path's to release.
       if (
-        this.store.get(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_attempt_rejections'`) &&
+        this.store.has('web_attempt_rejections', 'table') &&
         this.store.get('SELECT 1 FROM web_attempt_rejections WHERE operation_id=?', fence.operationId)
       )
         return null;
@@ -1643,8 +1643,7 @@ export class WebDispatchLedger {
 
   /** Nothing speaks an ended reply: no voice segment of it stays 'running'. */
   private releaseVoiceSegments(operationId: string) {
-    if (!this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_voice_segments'"))
-      return;
+    if (!this.store.has('web_provider_voice_segments', 'table')) return;
     this.store.run(
       `UPDATE web_provider_voice_segments SET state='pending',claim_stage_version=NULL,claim_epoch=NULL,claim_token=NULL
       WHERE operation_id=? AND state='running'`,
@@ -1660,7 +1659,7 @@ export class WebDispatchLedger {
    * already given back is noted instead of refused.
    */
   private closeOpenAttempts(operationId: string, now: number, drift?: string[]) {
-    if (this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_attempts'")) {
+    if (this.store.has('web_provider_attempts', 'table')) {
       releaseUnsentCalls(this.store, operationId, now, drift);
       for (const row of this.store.all<{ phase: string; ordinal: number }>(
         "SELECT phase,ordinal FROM web_provider_attempts WHERE operation_id=? AND +state='sent'",

@@ -8,14 +8,14 @@ import { ensure } from '../../../packages/domain/errors.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
 /** Migration 131's tables exist. An older database has no memo, no pair stories and no points for notes, whatever else is on. */
-export const cocreationPointsTablesExist = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_points'");
+export const cocreationPointsTablesExist = (store: Pick<BusinessStore, 'has'>) =>
+  store.has('web_cocreation_points', 'table');
 
 type Row = { note_points: number; daily_cap: number; adopt_points: number; revision: number };
 
 /** The three live numbers and the revision they are saved under (the defaults, revision 0, on a database without migration 131). */
 export function readCocreationPoints(
-  store: Pick<BusinessStore, 'get'>,
+  store: Pick<BusinessStore, 'get' | 'has'>,
 ): CocreationPointsSettings & { revision: number } {
   if (!cocreationPointsTablesExist(store)) return { ...COCREATION_POINTS_DEFAULTS, revision: 0 };
   const row = store.get<Row>(
@@ -35,7 +35,7 @@ export function readCocreationPoints(
  * has checked who may; it owns the transaction.
  */
 export function saveCocreationPoints(
-  store: Pick<BusinessStore, 'get' | 'run'>,
+  store: Pick<BusinessStore, 'get' | 'run' | 'has'>,
   now: number,
   adminId: string,
   input: unknown,

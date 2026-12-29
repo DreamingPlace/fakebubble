@@ -52,9 +52,8 @@ export const COST66B_SCHEMA = defineStep({
   statements,
 });
 
-type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>;
-export const cost66bInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='${MARKER}'`);
+type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>;
+export const cost66bInstalled = (store: Pick<BusinessStore, 'has'>) => store.has(MARKER, 'table');
 
 /**
  * Installs the step when it has not run (on a database that has web_provider_attempts) and checks it either way. Idempotent. The
@@ -65,7 +64,7 @@ export function installCost66b(
   settled?: (row: { operation_id: string; phase: string; ordinal: number }) => boolean,
 ) {
   for (const table of ['web_provider_attempts', 'web_operations', 'web_local_events'])
-    if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", table)) return;
+    if (!store.has(table, 'table')) return;
   applyStep(store, COST66B_SCHEMA, {
     storedStatements: true,
     create: (target) => {
@@ -86,7 +85,7 @@ export function installCost66b(
 type Key = { operationId: string; phase: string; ordinal: number };
 const ref = (key: Key) => `${key.operationId}:${key.phase}:${key.ordinal}`;
 /** The calls a start must still settle in the budget Worker (null before the step has run: the caller walks every known call). */
-export function pendingSettlements(store: Pick<BusinessStore, 'get' | 'all'>): Key[] | null {
+export function pendingSettlements(store: Pick<BusinessStore, 'get' | 'all' | 'has'>): Key[] | null {
   if (!cost66bInstalled(store)) return null;
   return store.all<{ ref: string }>(`SELECT ref FROM ${PENDING} ORDER BY ref`).flatMap((row) => {
     const match = /^(.+):(draft|review|speech):(-?\d+)$/.exec(row.ref);
@@ -94,15 +93,15 @@ export function pendingSettlements(store: Pick<BusinessStore, 'get' | 'all'>): K
   });
 }
 /** Queues a call the triggers leave out: one that was never sent, whose reservation (if one was made) is settled at zero. No-op before the step has run. */
-export function queuePendingSettlement(store: Pick<BusinessStore, 'get' | 'run'>, key: Key) {
+export function queuePendingSettlement(store: Pick<BusinessStore, 'get' | 'run' | 'has'>, key: Key) {
   if (cost66bInstalled(store)) store.run(`INSERT OR IGNORE INTO ${PENDING}(ref) VALUES (?)`, ref(key));
 }
 /** The budget Worker accepted this call's settlement (or it needs none): it leaves the queue. No-op before the step has run. */
-export function clearPendingSettlement(store: Pick<BusinessStore, 'get' | 'run'>, key: Key) {
+export function clearPendingSettlement(store: Pick<BusinessStore, 'get' | 'run' | 'has'>, key: Key) {
   if (cost66bInstalled(store)) store.run(`DELETE FROM ${PENDING} WHERE ref=?`, ref(key));
 }
 /** The call needs nothing more from the shared budget (`id` is its reservation's): a later start does not settle it again. */
-export function markAttemptSettled(store: Pick<BusinessStore, 'get' | 'run'>, key: Key, id: string) {
+export function markAttemptSettled(store: Pick<BusinessStore, 'get' | 'run' | 'has'>, key: Key, id: string) {
   markSharedSettled(store, id);
   clearPendingSettlement(store, key);
 }
@@ -151,7 +150,7 @@ export function checkForeignKeys(store: Store, version: string, now: number, kin
   };
 }
 /** The most recent check (deploy or operator) for 系统状态: when, which kind, how many violating rows, in which tables. */
-export function lastForeignKeyCheck(store: Pick<BusinessStore, 'get'>): SystemIntegrity {
+export function lastForeignKeyCheck(store: Pick<BusinessStore, 'get' | 'has'>): SystemIntegrity {
   if (!cost66bInstalled(store)) return null;
   const row = store.get<{
     kind: 'deploy' | 'operator';

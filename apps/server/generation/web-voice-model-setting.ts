@@ -36,16 +36,14 @@ export const VOICE_MODEL_SCHEMA = defineStep({
   statements,
 });
 
-type Reader = Pick<BusinessStore, 'get'>;
-const tableExists = (store: Reader, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
+type Reader = Pick<BusinessStore, 'get' | 'has'>;
 
 export function installVoiceModelSetting(store: BusinessStore) {
   applyStep(store, VOICE_MODEL_SCHEMA, { present: true });
 }
 
 /** Whether the console may change the setting here (false on a database that has not run the step). */
-export const voiceModelSettingExists = (store: Reader) => tableExists(store, 'web_voice_model_setting');
+export const voiceModelSettingExists = (store: Reader) => store.has('web_voice_model_setting', 'table');
 
 /**
  * The model of every voice that is not pinned: the owner's choice, else S3 Pro. Anything unreadable is the default, so the switch can
@@ -59,8 +57,12 @@ export function siteVoiceModel(store: Reader): FishModel {
 }
 
 /** The price row the budget reserves a voice call under at `now`, in micro-USD per UTF-8 byte; null while none is in force. */
-export function speechPriceInForce(store: Pick<BusinessStore, 'get'>, model: FishModel, now: number): number | null {
-  if (!tableExists(store, 'web_provider_prices')) return null;
+export function speechPriceInForce(
+  store: Pick<BusinessStore, 'get' | 'has'>,
+  model: FishModel,
+  now: number,
+): number | null {
+  if (!store.has('web_provider_prices', 'table')) return null;
   return (
     store.get<{ upper_micros_per_unit: number }>(
       `SELECT upper_micros_per_unit FROM web_provider_prices
@@ -73,12 +75,12 @@ export function speechPriceInForce(store: Pick<BusinessStore, 'get'>, model: Fis
   );
 }
 
-export function readVoiceModelView(store: Pick<BusinessStore, 'get'>, now: number): VoiceModelView {
+export function readVoiceModelView(store: Pick<BusinessStore, 'get' | 'has'>, now: number): VoiceModelView {
   const available = voiceModelSettingExists(store);
   const row = available
     ? store.get<{ changed_at: number; label: string | null }>(
-        `SELECT s.changed_at,${tableExists(store, 'web_admin_members') ? 'm.label' : 'NULL'} label FROM web_voice_model_setting s
-        ${tableExists(store, 'web_admin_members') ? 'LEFT JOIN web_admin_members m ON m.id=s.changed_by' : ''} WHERE s.id=1`,
+        `SELECT s.changed_at,${store.has('web_admin_members', 'table') ? 'm.label' : 'NULL'} label FROM web_voice_model_setting s
+        ${store.has('web_admin_members', 'table') ? 'LEFT JOIN web_admin_members m ON m.id=s.changed_by' : ''} WHERE s.id=1`,
       )
     : undefined;
   return {
@@ -118,7 +120,7 @@ export const isCharacterVoiceChoice = (value: unknown): value is CharacterVoiceC
 
 /** The choice made for a character in the workbench; no row (or no table) is 'site'. */
 export function characterVoiceChoice(store: Reader, characterId: string): CharacterVoiceChoice {
-  if (!tableExists(store, 'web_voice_model_characters')) return 'site';
+  if (!store.has('web_voice_model_characters', 'table')) return 'site';
   const row = store.get<{ voice_model: string }>(
     'SELECT voice_model FROM web_voice_model_characters WHERE character_id=?',
     characterId,

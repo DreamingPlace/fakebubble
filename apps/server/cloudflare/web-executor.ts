@@ -181,9 +181,7 @@ export class WebCloudExecutor {
         hold: (task) => ctx.waitUntil(task),
         settled: () => this.alarmQueue.wake(),
       });
-    const deletion = store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_deletion_schema'")
-      ? new WebCharacterDeletion(store, clock)
-      : null;
+    const deletion = store.has('web_character_deletion_schema') ? new WebCharacterDeletion(store, clock) : null;
     this.alarmQueue = new CloudQueueAlarm(
       ctx.storage,
       clock,

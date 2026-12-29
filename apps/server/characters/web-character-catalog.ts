@@ -219,8 +219,8 @@ export function publishedWebCharacters(store: BusinessStore): CatalogEntry[] {
  * Is the character ON the home page? That is exactly: it has a row in web_character_catalog. (Before the durable catalog
  * exists there is nothing to refuse against, as in requirePublishedWebCharacter.)
  */
-export function webCharacterOnline(store: Pick<BusinessStore, 'get'>, characterId: string) {
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_schema'")) return true;
+export function webCharacterOnline(store: Pick<BusinessStore, 'get' | 'has'>, characterId: string) {
+  if (!store.has('web_character_schema')) return true;
   return !!store.get('SELECT 1 FROM web_character_catalog WHERE character_id=?', characterId);
 }
 
@@ -240,7 +240,7 @@ const profileOf = (row: { profile_json: string; content_hash: string; character_
  * deleted: 已下线. Each is read at its current live version, the one 重新上线 puts back.
  */
 export function offlineWebCharacters(store: BusinessStore, only?: string): OfflineEntry[] {
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_schema'")) return [];
+  if (!store.has('web_character_schema')) return [];
   return store
     .all<{ character_id: string; version: number; profile_json: string; content_hash: string; config_json: string }>(
       `SELECT t.id character_id,t.version,v.profile_json,v.content_hash,t.config_json FROM character_templates t
@@ -271,7 +271,7 @@ export function webCharacterAtLive(store: BusinessStore, characterId: string): O
 
 /** No fallback to the seed once the durable catalog exists. Draft IDs are never playable. */
 export function requirePublishedWebCharacter(store: BusinessStore, characterId: string) {
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_schema'")) return;
+  if (!store.has('web_character_schema')) return;
   ensure(
     publishedWebCharacters(store).some((entry) => entry.characterId === characterId) &&
       store.get(
@@ -284,7 +284,7 @@ export function requirePublishedWebCharacter(store: BusinessStore, characterId: 
 
 /** Every published welcome line of the character (the seed's single line while no catalog exists). */
 export function webWelcomeLines(store: BusinessStore, characterId: string): WelcomeLine[] | undefined {
-  if (store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_schema'"))
+  if (store.has('web_character_schema'))
     return publishedWebCharacters(store).find((entry) => entry.characterId === characterId)?.presentation.welcomes;
   return Object.hasOwn(WEB_PROVIDER_WELCOME, characterId)
     ? upgradeProfile({

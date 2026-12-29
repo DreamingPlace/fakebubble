@@ -26,8 +26,8 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  * it conflicts with, and is ordered against, every other save of that page. Idempotent per requestId through
  * `web_model_save_requests`, like those saves.
  */
-type Reader = Pick<BusinessStore, 'get' | 'all'>;
-type Writer = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>;
+type Reader = Pick<BusinessStore, 'get' | 'all' | 'has'>;
+type Writer = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>;
 
 const models = `(${REVIEW_MODELS.map((id) => `'${id}'`).join(',')})`;
 const statements = [
@@ -57,20 +57,18 @@ export const REVIEW_MODEL_SCHEMA = defineStep({
   statements,
 });
 
-const tableExists = (store: Reader, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
 /** The switch's tables are installed (they are not on a store that never started a business object). */
 export const reviewModelTablesExist = (store: Reader) =>
-  tableExists(store, 'web_review_model_setting') &&
-  tableExists(store, 'web_operation_review_models') &&
-  tableExists(store, 'web_preview_review_models');
+  store.has('web_review_model_setting', 'table') &&
+  store.has('web_operation_review_models', 'table') &&
+  store.has('web_preview_review_models', 'table');
 
 /**
  * Idempotent. Needs the operation and admin-preview tables (any real business store has them); a store without them (a
  * minimal fixture) is left alone and every reader answers the default.
  */
 export function installReviewModelSchema(store: Writer, now: number) {
-  if (!tableExists(store, 'web_operations') || !tableExists(store, 'web_instance')) return false;
+  if (!store.has('web_operations', 'table') || !store.has('web_instance', 'table')) return false;
   // No fresh-install guard: the statements are IF NOT EXISTS.
   applyStep(store, REVIEW_MODEL_SCHEMA, {
     unguarded: true,
@@ -88,7 +86,7 @@ export function installReviewModelSchema(store: Writer, now: number) {
 
 /** The live choice. Anything unreadable is the default: the switch can only ever make behaviour differ from today by being set. */
 export function currentReviewModel(store: Reader): ReviewModelId {
-  if (!tableExists(store, 'web_review_model_setting')) return DEFAULT_REVIEW_MODEL;
+  if (!store.has('web_review_model_setting', 'table')) return DEFAULT_REVIEW_MODEL;
   const row = store.get<{ review_model: string }>(
     'SELECT review_model FROM web_review_model_setting WHERE singleton=1',
   );
@@ -96,7 +94,7 @@ export function currentReviewModel(store: Reader): ReviewModelId {
 }
 /** The model an operation was admitted with. An operation admitted before the switch existed has no row: V4 Pro. */
 export function frozenReviewModel(store: Reader, operationId: string): ReviewModelId {
-  if (!tableExists(store, 'web_operation_review_models')) return DEFAULT_REVIEW_MODEL;
+  if (!store.has('web_operation_review_models', 'table')) return DEFAULT_REVIEW_MODEL;
   const row = store.get<{ review_model: string }>(
     'SELECT review_model FROM web_operation_review_models WHERE operation_id=?',
     operationId,
@@ -105,7 +103,7 @@ export function frozenReviewModel(store: Reader, operationId: string): ReviewMod
 }
 /** Inside the admission transaction: freezes the live choice next to the operation. First write wins; a replay changes nothing. */
 export function freezeReviewModel(store: Writer, operationId: string, now: number) {
-  if (!tableExists(store, 'web_operation_review_models')) return;
+  if (!store.has('web_operation_review_models', 'table')) return;
   store.run(
     'INSERT INTO web_operation_review_models(operation_id,review_model,created_at) VALUES (?,?,?) ON CONFLICT DO NOTHING',
     operationId,
@@ -115,7 +113,7 @@ export function freezeReviewModel(store: Writer, operationId: string, now: numbe
 }
 /** Inside the 预演 queueing transaction: which reviewer will produce this proof. */
 export function freezePreviewReviewModel(store: Writer, previewId: string, now: number) {
-  if (!tableExists(store, 'web_preview_review_models')) return;
+  if (!store.has('web_preview_review_models', 'table')) return;
   store.run(
     'INSERT INTO web_preview_review_models(preview_id,review_model,created_at) VALUES (?,?,?) ON CONFLICT DO NOTHING',
     previewId,
@@ -125,7 +123,7 @@ export function freezePreviewReviewModel(store: Writer, previewId: string, now: 
 }
 /** The reviewer a 预演 was frozen with. A 预演 queued before the switch existed was reviewed by V4 Pro. */
 export function previewReviewModel(store: Reader, previewId: string): ReviewModelId {
-  if (!tableExists(store, 'web_preview_review_models')) return DEFAULT_REVIEW_MODEL;
+  if (!store.has('web_preview_review_models', 'table')) return DEFAULT_REVIEW_MODEL;
   const row = store.get<{ review_model: string }>(
     'SELECT review_model FROM web_preview_review_models WHERE preview_id=?',
     previewId,
@@ -144,9 +142,9 @@ export const reviewPriceInForce = (store: Reader, model: ReviewModelId, now: num
   );
 
 export function readReviewModelView(store: Reader, canManage: boolean): ReviewModelView | null {
-  if (!tableExists(store, 'web_model_voice')) return null;
-  const hasMembers = tableExists(store, 'web_admin_members');
-  const recent: ReviewModelChangeView[] = tableExists(store, 'web_review_model_changes')
+  if (!store.has('web_model_voice', 'table')) return null;
+  const hasMembers = store.has('web_admin_members', 'table');
+  const recent: ReviewModelChangeView[] = store.has('web_review_model_changes', 'table')
     ? store
         .all<{ created_at: number; label: string | null; old_model: string; new_model: string }>(
           `SELECT c.created_at,${hasMembers ? 'm.label' : 'NULL'} label,c.old_model,c.new_model
@@ -192,8 +190,8 @@ export function saveReviewModel(
   return store.transaction(() => {
     ensure(
       reviewModelTablesExist(store) &&
-        tableExists(store, 'web_model_voice') &&
-        tableExists(store, 'web_model_save_requests'),
+        store.has('web_model_voice', 'table') &&
+        store.has('web_model_save_requests', 'table'),
       'MODEL_SETTINGS_UNAVAILABLE',
     );
     const prior = store.get<{ request_hash: string; revision: number }>(

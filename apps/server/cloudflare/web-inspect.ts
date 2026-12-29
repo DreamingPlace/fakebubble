@@ -1,4 +1,5 @@
 import { purgeDiagnostics } from '../identity/web-player-purge.ts';
+import type { SchemaObjectType } from '../platform/store-contract.ts';
 import { currentPrices } from '../admission/web-model-settings.ts';
 import { webTierSql } from '../admission/web-retention.ts';
 import { WEB_BUILD_COMMIT } from '../../../config/web-build.ts';
@@ -6,6 +7,7 @@ import { WEB_BUILD_COMMIT } from '../../../config/web-build.ts';
 /** Read-only operator view of the business authority: SELECT statements only, never content or secrets. */
 export interface WebInspectReader {
   all<T>(sql: string, ...params: (string | number)[]): T[];
+  has(name: string, type?: SchemaObjectType): boolean;
 }
 export interface WebMigrationDigest {
   version: number;
@@ -103,17 +105,15 @@ export function inspectWebAuthority(
   /** Whether the free tier is on (the same flag the business object uses), for the tier counts. */
   tierContext: { freeTier: boolean } | null = null,
 ) {
-  const has = (name: string) =>
-    reader.all<{ n: number }>('SELECT 1 AS n FROM sqlite_master WHERE name=?', name).length > 0;
   const unknowns = (table: string, state: string, id: string): WebUnknownAttempts => {
-    if (!has(table)) return { tablePresent: false, count: 0, ids: [], truncated: false };
+    if (!reader.has(table)) return { tablePresent: false, count: 0, ids: [], truncated: false };
     const count = reader.all<{ n: number }>(`SELECT count(*) AS n FROM ${table} WHERE ${state}='unknown'`)[0]!.n;
     const ids = reader
       .all<{ id: string }>(`SELECT ${id} AS id FROM ${table} WHERE ${state}='unknown' ORDER BY 1 LIMIT ${ID_LIMIT}`)
       .map((row) => row.id);
     return { tablePresent: true, count, ids, truncated: count > ids.length };
   };
-  const applied = has('cf_web_migrations')
+  const applied = reader.has('cf_web_migrations')
     ? digestRows(
         reader.all<{ version: number; sha256: string }>(
           'SELECT version,sha256 FROM cf_web_migrations ORDER BY version',
@@ -121,14 +121,14 @@ export function inspectWebAuthority(
       )
     : [];
   const wanted = expected[expected.active];
-  const instance = has('web_instance')
+  const instance = reader.has('web_instance')
     ? reader.all<{ instance_id: string; recovery_epoch: string }>(
         'SELECT instance_id,recovery_epoch FROM web_instance WHERE singleton=1',
       )[0]
     : undefined;
   // Players by effective tier - COUNTS ONLY, from the one SQL definition of the tier (webTierSql).
   const tiers = (() => {
-    if (!tierContext || !has('web_principals') || !has('web_entitlements')) return null;
+    if (!tierContext || !reader.has('web_principals') || !reader.has('web_entitlements')) return null;
     const sql = webTierSql(125, tierContext.freeTier, now);
     const counts: Record<string, number> = {
       guest: 0,
@@ -166,7 +166,7 @@ export function inspectWebAuthority(
       ),
       embed: unknowns('web_embed_attempts', 'state', 'id'),
     },
-    prices: has('web_provider_prices')
+    prices: reader.has('web_provider_prices')
       ? reader
           .all<{ provider: string; model: string; phase: string; latest: number }>(
             'SELECT provider,model,phase,MAX(valid_until) AS latest FROM web_provider_prices GROUP BY provider,model,phase ORDER BY provider,model,phase',
@@ -199,7 +199,7 @@ export function inspectWebAuthority(
     // Numbers only: unfinished purges, the age of the oldest, and logins that outlived their purge (must be 0).
     retention: { ...purgeDiagnostics(reader, now), health: retentionHealth },
     ...(tiers ? { tiers } : {}),
-    ownerAdminExists: has('web_admin_members')
+    ownerAdminExists: reader.has('web_admin_members')
       ? reader.all("SELECT 1 FROM web_admin_members WHERE role='owner' LIMIT 1").length > 0
       : false,
     players: {
@@ -220,8 +220,9 @@ export function inspectWebAuthority(
       points: currentPrices({
         all: (sql, ...params) => reader.all(sql, ...(params as (string | number)[])),
         get: (sql, ...params) => reader.all(sql, ...(params as (string | number)[]))[0] as never,
+        has: (name, type) => reader.has(name, type),
       }),
-      rows: has('web_provider_usage')
+      rows: reader.has('web_provider_usage')
         ? reader.all(
             'SELECT day,provider,model,phase,calls,input_tokens,cached_input_tokens,output_tokens,bytes,cost_micros,replies FROM web_provider_usage ORDER BY day DESC,provider,model,phase LIMIT 2000',
           )

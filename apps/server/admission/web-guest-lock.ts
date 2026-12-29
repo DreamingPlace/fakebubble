@@ -11,7 +11,7 @@ import { effectiveTier } from './web-model-settings.ts';
  * counter, so a guest that chatted with several characters before the flag was switched on keeps all of them, and a guest
  * that has none yet may still pick any. "Clear this device" creates a new guest, which has no messages, so it starts fresh.
  */
-type Reader = Pick<BusinessStore, 'get' | 'all'> & { guestOneCharacter?: boolean; publicFreeTier?: boolean };
+type Reader = Pick<BusinessStore, 'get' | 'all' | 'has'> & { guestOneCharacter?: boolean; publicFreeTier?: boolean };
 
 export const guestLockApplies = (store: Reader, principalId: string, now: number) =>
   store.guestOneCharacter === true &&
@@ -20,7 +20,7 @@ export const guestLockApplies = (store: Reader, principalId: string, now: number
 /** The characters this guest already has a message with (in first-contact order). */
 export function guestCharacterIds(store: Reader, principalId: string): string[] {
   // Only characters that are in the catalog count; one that went offline no longer holds the guest.
-  const onlyCatalog = store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_catalog'")
+  const onlyCatalog = store.has('web_character_catalog')
     ? 'AND c.private_character_id IN (SELECT character_id FROM web_character_catalog)'
     : '';
   return store

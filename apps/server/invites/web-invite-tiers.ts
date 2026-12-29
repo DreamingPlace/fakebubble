@@ -134,10 +134,7 @@ export class WebInviteTiers {
    * whatever SIGNUP_BONUS_ENABLED / PLAYER_MODEL_CHOICE_ENABLED say. Only daily_refill needs points: see `pointsOn`.
    */
   enabled() {
-    return (
-      entitlementTablesExist(this.store) &&
-      !!this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_player_logins'")
-    );
+    return entitlementTablesExist(this.store) && this.store.has('web_player_logins', 'table');
   }
   /** Points exist (PLAYER_MODEL_CHOICE_ENABLED, with its tables). A daily_refill batch can be made or redeemed only then. */
   pointsOn() {
@@ -191,8 +188,7 @@ export class WebInviteTiers {
   }
   /** The administrator member behind a login session, and the role: who may see a batch's plain codes follows the person. */
   private memberOf(sessionId: string) {
-    if (!this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_admin_session_members'"))
-      return undefined;
+    if (!this.store.has('web_admin_session_members', 'table')) return undefined;
     return this.store.get<{ member_id: string; role: string }>(
       `SELECT s.member_id,m.role FROM web_admin_session_members s JOIN web_admin_members m ON m.id=s.member_id WHERE s.session_id=?`,
       sessionId,
@@ -222,7 +218,7 @@ export class WebInviteTiers {
     ensure(member?.role === 'owner', 'ADMIN_OWNER_REQUIRED');
   }
   private audit(sessionId: string, action: string, target: string, now: number) {
-    if (!this.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_admin_audit'")) return;
+    if (!this.store.has('web_admin_audit', 'table')) return;
     const actor =
       this.store.get<{ member_id: string }>(
         'SELECT member_id FROM web_admin_session_members WHERE session_id=?',

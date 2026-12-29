@@ -57,7 +57,7 @@ export function installWebAdminSpeech(store: BusinessStore) {
 
 /** Whether the tables exist (a database that never enabled the admin speech path has none). */
 export function webAdminSpeechInstalled(store: BusinessStore) {
-  return !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_speech_admin_schema'");
+  return store.has('web_speech_admin_schema', 'table');
 }
 
 /**
