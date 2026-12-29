@@ -6,7 +6,7 @@ import {
 } from '../../../../../packages/contracts/web-welcomes.ts';
 import { dragOrder } from './ui/drag-order.ts';
 import { growBox } from './ui/grow-box.ts';
-import { dragHandle, liveRegion, movedSentence, removeButton } from './ui/item-controls.ts';
+import { dragHandle, enterRow, liveRegion, movedSentence, removeButton } from './ui/item-controls.ts';
 
 /**
  * the 欢迎内容 list. One row per line: the words and a whole percent; add (the lines split evenly), delete, reorder
@@ -20,8 +20,6 @@ const node = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string,
   return n;
 };
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const later = (work: () => void) =>
-  typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => requestAnimationFrame(work)) : work();
 export const newLineId = () =>
   `w-${(globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`).replace(/-/g, '').slice(0, 12)}`;
 
@@ -161,10 +159,7 @@ export function welcomeList(initial: readonly WelcomeLine[], onChange: () => voi
       row.addEventListener('transitionend', remove, { once: true });
       setTimeout(remove, 260);
     });
-    if (enter) {
-      row.className = 'wl-row is-entering';
-      later(() => (row.className = 'wl-row'));
-    }
+    if (enter) enterRow(row);
     return record;
   };
 
