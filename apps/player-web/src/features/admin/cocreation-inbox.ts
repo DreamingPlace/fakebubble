@@ -59,7 +59,7 @@ import { relationsView } from './cocreation-relations-view.ts';
 import { wordingsView } from './cocreation-wordings-view.ts';
 import { worldView } from './cocreation-world-view.ts';
 import { listState } from './ui/list-state.ts';
-import { nameInitial } from './ui/name-initial.ts';
+import { nameInitial } from '../../../../../packages/contracts/name-initial.ts';
 import type {
   CocreationRelationsClient,
   CocreationWordingsClient,

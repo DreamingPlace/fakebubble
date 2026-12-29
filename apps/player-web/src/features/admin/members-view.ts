@@ -11,7 +11,7 @@ import { dateTimeText } from './system-format.ts';
 import { dangerZone } from './ui/danger-zone.ts';
 import { disclosureButton } from './ui/disclosure.ts';
 import { openTable } from './ui/open-table.ts';
-import { nameInitial } from './ui/name-initial.ts';
+import { nameInitial } from '../../../../../packages/contracts/name-initial.ts';
 import { fillStatus } from './ui/page-head.ts';
 import { unsavedText } from './ui/unsaved.ts';
 

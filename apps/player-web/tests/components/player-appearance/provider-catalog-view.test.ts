@@ -17,10 +17,21 @@ test('dynamic orbit retains fifteen slots and approved initial palettes without 
   assert.equal(dynamic.length, 15);
   assert.equal(dynamic.filter((person) => person.characterId).length, 4);
   const added = dynamic.find((person) => person.characterId === 'new-character')!;
-  assert.equal(added.mark, '<');
+  assert.equal(added.mark, 'i');
   assert.equal(added.name, '<img onerror="x">');
   assert.equal(escapeCardText(added.name), '&lt;img onerror=&quot;x&quot;&gt;');
   assert.equal(escapeCardText("a&b'"), 'a&amp;b&#39;');
+});
+
+test('the fallback initial passes over punctuation, symbols and emoji in front of the name', () => {
+  const view = syntheticProviderBootstrap();
+  const names = ['「（小雨）」', '@Kay', '🌸小花', '🌸'];
+  view.characters = names.map((displayName, n) => ({ ...view.characters[0]!, characterId: `new-${n}`, displayName }));
+  view.slots = view.characters.map((c) => ({ kind: 'character', characterId: c.characterId }));
+  assert.deepEqual(
+    providerPeople(view).map((person) => person.mark),
+    ['小', 'K', '小', '·'],
+  );
 });
 
 test('empty catalog and full orbit have no seed ghosts or duplicated slots', () => {
