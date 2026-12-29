@@ -380,6 +380,11 @@ for (const n of SIZES)
     const why = JSON.stringify({ mixed, alone });
     assert.ok(mixed.privateFailureRate <= alone.privateFailureRate + 0.02, 'failure rate: ' + why);
     // A player's first message waits behind nothing of their own, so it compares the load others put on private chat.
-    for (const p of ['p50', 'p95'] as const)
-      assert.ok(mixed.private.wait[p]! <= alone.private.wait[p]! * 1.25 + 3_000, `waiting time, ${p}: ${why}`);
+    assert.ok(mixed.private.wait.p50! <= alone.private.wait.p50! * 1.25 + 3_000, `waiting time, p50: ${why}`);
+    const p95Limit = alone.private.wait.p95! * 1.25 + 3_000;
+    const p95Summary = `private p95 wait mixed=${mixed.private.wait.p95}ms vs alone=${alone.private.wait.p95}ms (limit ${Math.round(p95Limit)}ms)`;
+    // CHECK_TIMING_BUDGET=off (GitHub CI: shared runners have noisy tail latency) prints the p95 comparison without asserting it; the Mac gate keeps asserting it.
+    if (process.env.CHECK_TIMING_BUDGET === 'off')
+      console.log(`timing budget OFF (CHECK_TIMING_BUDGET=off): ${p95Summary} not checked`);
+    else assert.ok(mixed.private.wait.p95! <= p95Limit, `waiting time, p95 (${p95Summary}): ${why}`);
   });
