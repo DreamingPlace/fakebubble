@@ -1,5 +1,6 @@
 import type { AvatarInfo } from '../../../services/character-admin-api.ts';
 import { h } from '../../cocreation/h.ts';
+import { nameInitial } from '../ui/name-initial.ts';
 import { bindTip } from '../ui/tooltip.ts';
 
 /** The limits the server enforces (packages/imaging/avatar.ts); the page checks the cheap ones first and says why in one line. */
@@ -111,7 +112,7 @@ export function avatarField(
   );
   const fieldset = h('div', { class: 'av-field' }, row);
   parent.append(fieldset);
-  const initials = () => ((host?.initial() ?? '').trim().slice(0, 1) || '·').toUpperCase();
+  const initials = () => nameInitial(host?.initial() ?? '').toUpperCase();
   const paint = async () => {
     clear.hidden = !value;
     button.textContent = value ? avatarCopy.replace : avatarCopy.choose;

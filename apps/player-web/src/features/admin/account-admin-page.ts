@@ -300,7 +300,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       <form id="admin-bind-finish" hidden><label for="admin-bind-code">邮件验证码（6 位数字）</label><input id="admin-bind-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
         <label for="admin-bind-password">设置密码（8–18 个字符）</label><div class="admin-password-field"><input id="admin-bind-password" type="password" autocomplete="new-password" pattern=".{8,18}" maxlength="36" required><button id="admin-bind-password-toggle" type="button" class="admin-secondary" aria-controls="admin-bind-password" aria-pressed="false">显示密码</button></div>
         <button type="submit">完成邮箱绑定</button></form>
-      <button id="admin-account-continue" class="admin-back" type="button" data-page="home">进入管理</button></section>
+      <button id="admin-account-continue" class="admin-back" type="button" data-page="home">稍后绑定，进入管理</button></section>
     <section data-panel="invites" hidden><p id="admin-no-permissions" hidden>当前账号没有“邀请与额度”权限，请联系主管理员开通。</p><div id="admin-invites"></div></section>
     <section data-panel="characters" hidden><div class="page-head"><h2 id="wb-title">角色工作台</h2><div class="page-head-actions" id="wb-head"></div></div><div id="admin-characters"></div></section>
     <section data-panel="cast" hidden><div id="admin-cast"></div></section>
@@ -558,7 +558,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     }
     if (page === 'cocreation') inbox?.activate();
     else inbox?.deactivate();
-    q<HTMLElement>('#admin-account-continue').textContent = session?.member.email ? '进入管理' : '稍后绑定，进入管理';
+    q<HTMLElement>('#admin-account-continue').hidden = !!session?.member.email;
     q<HTMLElement>('#admin-bind-start').hidden = !!session?.member.email || !!bindId;
     q<HTMLElement>('#admin-bind-finish').hidden = !bindId;
     q<HTMLElement>('#admin-reset-start').hidden = !!resetId;

@@ -498,7 +498,7 @@ test('bound account never offers to bind later, including immediately after bind
   const f = setup(t, { ...active(), emailDeliveryAvailable: true });
   f.mount();
   await flush();
-  assert.equal(f.root.querySelector('#admin-account-continue').textContent, '稍后绑定，进入管理');
+  assert.equal(f.root.querySelector('#admin-account-continue').hidden, false);
   f.root.querySelector('#admin-bind-email').value = 'admin@example.com';
   f.root.querySelector('#admin-bind-start').fire('submit');
   await flush();
@@ -507,7 +507,7 @@ test('bound account never offers to bind later, including immediately after bind
   f.root.querySelector('#admin-bind-finish').fire('submit');
   await flush();
   f.root.querySelector('[data-page="account"]').fire();
-  assert.equal(f.root.querySelector('#admin-account-continue').textContent, '进入管理');
+  assert.equal(f.root.querySelector('#admin-account-continue').hidden, true);
   assert.equal(f.root.querySelector('#admin-account-info').textContent, '已绑定：admin@example.com');
   assert.equal(f.root.querySelector('#admin-bind-start').hidden, true);
 });
@@ -553,7 +553,7 @@ test('six-digit numeric code fields and Unicode-aware new-password limits are pr
   const f = setup(t, active([], 'admin@example.com'));
   f.mount();
   await flush();
-  assert.equal(f.root.querySelector('#admin-account-continue').textContent, '进入管理');
+  assert.equal(f.root.querySelector('#admin-account-continue').hidden, true);
   assert.equal((f.root.innerHTML.match(/pattern="\[0-9\]\{6\}"/g) ?? []).length, 2);
   assert.equal((f.root.innerHTML.match(/pattern=".\{8,18\}"/g) ?? []).length, 2);
   assert.ok(!f.root.innerHTML.includes('15–128'));

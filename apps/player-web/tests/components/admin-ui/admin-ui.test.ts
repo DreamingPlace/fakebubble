@@ -3,6 +3,8 @@ import test from 'node:test';
 import { dataTable } from '../../../src/features/admin/ui/data-table.ts';
 import { lazyPanel } from '../../../src/features/admin/memes/memes-shared.ts';
 import { keyValuePanel } from '../../../src/features/admin/ui/key-value-panel.ts';
+import { byMark } from '../../../src/features/admin/history/draft-history.ts';
+import { nameInitial } from '../../../src/features/admin/ui/name-initial.ts';
 import { sectionIndex } from '../../../src/features/admin/ui/section-index.ts';
 import { statusBadge } from '../../../src/features/admin/ui/status-badge.ts';
 import { toastHost } from '../../../src/features/admin/ui/toast.ts';
@@ -237,4 +239,27 @@ test('role picker lists roles with their state, marks the open one and shows an 
   assert.deepEqual(picked, ['new-one']);
   picker.select('jojo');
   assert.equal(el(host).querySelector('.admin-pick[aria-current="true"]')!.getAttribute('data-character'), 'jojo');
+});
+
+test('name initial: the first letter, digit or Han character; punctuation, symbols and emoji in front are passed over', () => {
+  for (const [name, initial] of [
+    ['小雨', '小'],
+    ['Jojo', 'J'],
+    ['（运营）阿杰', '运'],
+    ['@Kay', 'K'],
+    ['「阿花」', '阿'],
+    ['  · 小林', '小'],
+    ['🌸小花', '小'],
+    ['👩‍💻 Dev', 'D'],
+    ['🇨🇳小红', '小'],
+    ['1️⃣小明', '小'],
+    ['★2号', '2'],
+    ['𠮷野', '𠮷'],
+    ['🌸', '·'],
+    ['', '·'],
+  ] as const)
+    assert.equal(nameInitial(name), initial, name);
+  // the mark in 草稿记录 is the one of 管理员与权限; an administrator who was removed keeps the neutral dot
+  assert.equal(byMark({ index: 1, initial: '（', label: '（运营）阿杰' }).initial, '运');
+  assert.equal(byMark({ index: null, initial: '·', label: '已移除的管理员' }).initial, '·');
 });
