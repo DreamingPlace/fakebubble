@@ -36,6 +36,7 @@ import { memesBlock, writerMemesHash } from './writer-memes.ts';
 import { ownNamesValid } from './writer-own-names.ts';
 import { validRosterBirthday } from './writer-roster.ts';
 import { validPublicFacts } from '../../../packages/contracts/public-facts.ts';
+import { CORE_FIELD_KEYS } from '../../../packages/contracts/speech-profile.ts';
 import { stripReplyScripts } from './reply-script.ts';
 import { isWebResetBy, webResetContextLine } from '../../../packages/contracts/web-chat-reset.ts';
 import { AIMS, MAX_RECENT_AIMS, splitWriterOutput } from './writer-plan.ts';
@@ -696,13 +697,18 @@ function naturalDraftMessages(
   ];
 }
 
+/** The settings the lighter guard does not read: how she talks (the four 核心卡 fields) and the dialogue examples. */
+const GUARD_OMITTED_SETTINGS: readonly string[] = [...Object.values(CORE_FIELD_KEYS), 'dialogueExamples'];
+
 /**
- * The author canon the lighter guard reads: everything except the dialogue examples (tagged or not). They are style samples, and no
- * check on that path is about style; the boundaries, facts and card fields stay for the safety and canon checks.
+ * The author canon the lighter guard reads: everything except the style settings above. No check on that path is about style, and the
+ * writer has already applied them; the boundaries, facts and background stay for the safety and canon checks.
  */
 function canonWithoutExamples(authorCanon: NonNullable<TextGenerationRequest['character']['authorCanon']>) {
-  if (!isPlain(authorCanon.settings) || !Object.hasOwn(authorCanon.settings, 'dialogueExamples')) return authorCanon;
-  const { dialogueExamples: _examples, ...settings } = authorCanon.settings;
+  if (!isPlain(authorCanon.settings)) return authorCanon;
+  const settings = Object.fromEntries(
+    Object.entries(authorCanon.settings).filter(([key]) => !GUARD_OMITTED_SETTINGS.includes(key)),
+  );
   return { ...authorCanon, settings };
 }
 
