@@ -5,6 +5,7 @@ import type {
   CastDraftRevisionKind,
   CastDraftRevisionRow,
 } from '../../../packages/contracts/web-cast.ts';
+import { nameInitial } from '../../../packages/contracts/name-initial.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { changeLine, diffCast } from './cast-import-merge.ts';
 import { listDraftRevisions, readDraftRevision } from './cast-store.ts';
@@ -34,7 +35,7 @@ function marks(store: BusinessStore) {
     const index = members.findIndex((member) => member.id === id);
     if (index < 0) return { index: null, initial: '·', label: REMOVED_ADMIN };
     const label = members[index]!.label;
-    return { index, initial: [...label][0] ?? '·', label };
+    return { index, initial: nameInitial(label), label };
   };
 }
 

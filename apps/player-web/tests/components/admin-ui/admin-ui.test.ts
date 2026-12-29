@@ -4,7 +4,7 @@ import { dataTable } from '../../../src/features/admin/ui/data-table.ts';
 import { lazyPanel } from '../../../src/features/admin/memes/memes-shared.ts';
 import { keyValuePanel } from '../../../src/features/admin/ui/key-value-panel.ts';
 import { byMark } from '../../../src/features/admin/history/draft-history.ts';
-import { nameInitial } from '../../../src/features/admin/ui/name-initial.ts';
+import { nameInitial } from '../../../../../packages/contracts/name-initial.ts';
 import { sectionIndex } from '../../../src/features/admin/ui/section-index.ts';
 import { statusBadge } from '../../../src/features/admin/ui/status-badge.ts';
 import { toastHost } from '../../../src/features/admin/ui/toast.ts';
@@ -259,7 +259,7 @@ test('name initial: the first letter, digit or Han character; punctuation, symbo
     ['', '·'],
   ] as const)
     assert.equal(nameInitial(name), initial, name);
-  // the mark in 草稿记录 is the one of 管理员与权限; an administrator who was removed keeps the neutral dot
-  assert.equal(byMark({ index: 1, initial: '（', label: '（运营）阿杰' }).initial, '运');
+  // the mark in 草稿记录 shows the initial the server sent, by the same rule; an administrator who was removed keeps the neutral dot
+  assert.equal(byMark({ index: 1, initial: '运', label: '（运营）阿杰' }).initial, '运');
   assert.equal(byMark({ index: null, initial: '·', label: '已移除的管理员' }).initial, '·');
 });

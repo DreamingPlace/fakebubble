@@ -696,6 +696,27 @@ test('草稿记录: the newest 20, newest first, with who (a mark), when, and a 
   refused(() => f.cast.history(f.ownerAuth, { limit: 3 }), 'INVALID_REQUEST');
 });
 
+test("草稿记录: a mark's initial passes over punctuation, symbols and emoji in front of the member's label", (t) => {
+  const f = fixture(t);
+  f.save(seedDoc());
+  for (const label of ['「（小鱼）」', '@Kay', '🌸小花']) {
+    const member = f.staff(['cast.read', 'cast.edit'], label);
+    f.tick();
+    f.edit((doc) => void (doc.world.background = label), member);
+  }
+  assert.deepEqual(
+    f.cast
+      .history(f.ownerAuth, {} as { revision?: undefined })
+      .revisions.slice(0, 3)
+      .map((r) => [r.by!.label, r.by!.initial]),
+    [
+      ['🌸小花', '小'],
+      ['@Kay', 'K'],
+      ['「（小鱼）」', '小'],
+    ],
+  );
+});
+
 test('恢复到这一稿 copies a revision into the draft as a new revision (compare-and-swap, idempotent, never publishes)', (t) => {
   const f = seeded(t);
   f.edit((doc) => void (doc.world.background = '第三稿'));
