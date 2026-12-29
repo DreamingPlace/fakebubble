@@ -200,10 +200,29 @@ for (const characterId of ['wei-guagua', 'jojo', 'chen-jimi'] as const) {
 const running = () =>
   store.get<{ id: string }>("SELECT id FROM web_operations WHERE status='text_running' ORDER BY admission_seq LIMIT 1")!
     .id;
+let heldReply: { asked: boolean; released: Promise<void> } | undefined;
+/** Keeps the next reply's model request in flight until `release`: offline it is over sooner than the page looks at the turn again. */
+const holdReply = () => {
+  let letGo = () => {};
+  const held = { asked: false, released: new Promise<void>((resolve) => (letGo = resolve)) };
+  heldReply = held;
+  return {
+    /** The model has been asked: the turn is replying, and stays so until `release`. */
+    inFlight: () => held.asked,
+    release: () => {
+      heldReply = undefined;
+      letGo();
+    },
+  };
+};
 const text = new DeepSeekTextGenerator({
   apiKey: 'offline-only',
   fetch: async (_url, init) => {
     const { request } = readWebV7Request(store, running());
+    if (heldReply) {
+      heldReply.asked = true;
+      await heldReply.released;
+    }
     const tool = JSON.parse(String(init?.body)).tools?.[0].function;
     // A group reply: two plain lines, then the forced check that keeps them.
     if (!tool) return Response.json(plainEnvelope('好呀，我也想去\n那就说定了'));
@@ -471,11 +490,23 @@ async function checkGroups(view: any) {
   await finished(view);
   await chat.getByRole('option', { name: '瓜瓜' }).click();
   await field.pressSequentially('周末去看海吧');
-  await view.keyboard.press('Enter');
-  await mine.locator('.mention').first().waitFor();
-  assert.deepEqual(await mine.locator('.mention').allInnerTexts(), ['@JOJO', '@瓜瓜']);
-  assert.equal(await chat.locator('.group-opening').isVisible(), false);
-  await title.filter({ hasText: '有人正在讲话中' }).waitFor({ timeout: 15_000 });
+  const reply = holdReply();
+  try {
+    await view.keyboard.press('Enter');
+    await mine.locator('.mention').first().waitFor();
+    assert.deepEqual(await mine.locator('.mention').allInnerTexts(), ['@JOJO', '@瓜瓜']);
+    assert.equal(await chat.locator('.group-opening').isVisible(), false);
+    // The wait lasts as long as the page keeps looking at the turn; the quiet period before a reply is about seven looks.
+    for (let looks = 0; !reply.inFlight(); looks++) {
+      assert.ok(looks < 100, 'the group’s turn never started');
+      await view.waitForResponse((response: { url(): string }) =>
+        /\/(turn|operations\/[^/]+)$/.test(new URL(response.url()).pathname),
+      );
+    }
+    await title.filter({ hasText: '有人正在讲话中' }).waitFor();
+  } finally {
+    reply.release();
+  }
   await replies.first().waitFor({ timeout: 30_000 });
   await chat.locator('.play-button[data-playing="true"]').first().waitFor({ timeout: 15_000 });
   await picture('group-chat-speaking-420');
