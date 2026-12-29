@@ -16,7 +16,8 @@ import { REALISTIC, topology54, type Player, type Topology54 } from '../fixtures
  *
  * MIXED_LOAD_SCALE multiplies every provider wait and the send window (1 = the real figures); the 4 s quiet period, the 15 s voice
  * wait and the Workers' own time do not scale. MIXED_LOAD_SIZES picks the values of N, for example 50,100,200. The numbers are
- * printed as `MIXEDLOAD {...}`.
+ * printed as `MIXEDLOAD {...}`. CHECK_TIMING_BUDGET=off (GitHub CI) prints the p95 wait comparison without asserting it; p50 and
+ * every other assertion stay on.
  */
 const SCALE = Number(process.env.MIXED_LOAD_SCALE ?? 0.1);
 const SIZES = (process.env.MIXED_LOAD_SIZES ?? '100').split(',').map(Number);
@@ -380,6 +381,17 @@ for (const n of SIZES)
     const why = JSON.stringify({ mixed, alone });
     assert.ok(mixed.privateFailureRate <= alone.privateFailureRate + 0.02, 'failure rate: ' + why);
     // A player's first message waits behind nothing of their own, so it compares the load others put on private chat.
-    for (const p of ['p50', 'p95'] as const)
-      assert.ok(mixed.private.wait[p]! <= alone.private.wait[p]! * 1.25 + 3_000, `waiting time, ${p}: ${why}`);
+    assert.ok(mixed.private.wait.p50! <= alone.private.wait.p50! * 1.25 + 3_000, `waiting time, p50: ${why}`);
+    const p95Limit = alone.private.wait.p95! * 1.25 + 3_000;
+    // CHECK_TIMING_BUDGET=off (GitHub CI: a shared machine's tail latency is noisy) prints the p95 comparison without asserting; the Mac gate keeps it.
+    if (process.env.CHECK_TIMING_BUDGET === 'off') {
+      const mixedP95 = mixed.private.wait.p95!;
+      const aloneP95 = alone.private.wait.p95!;
+      const ratio = aloneP95 > 0 ? (mixedP95 / aloneP95).toFixed(2) : 'n/a';
+      console.log(
+        `timing budget OFF (CHECK_TIMING_BUDGET=off): waiting time p95 not asserted (mixed ${mixedP95} ms vs private-only ${aloneP95} ms, ${ratio}x, limit ${Math.round(p95Limit)} ms)`,
+      );
+    } else {
+      assert.ok(mixed.private.wait.p95! <= p95Limit, `waiting time, p95: ${why}`);
+    }
   });
