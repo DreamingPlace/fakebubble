@@ -4,12 +4,13 @@ import { PROVIDER_PRICES } from '../generation/web-provider-configuration.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { purgeDiagnostics } from '../identity/web-player-purge.ts';
 import { END_STAGE_LABEL } from '../export/web-export-conversations.ts';
+import { unknownCallRef } from '../admin/web-unknown-calls.ts';
 
 /**
  * Owner alerts (flag ALERTS_ENABLED, default off). The business object's hourly alarm evaluates a handful of
  * conditions and sends at most ONE plain-Chinese mail per alert type per 6 hours, plus one short digest per UTC day.
  *
- * What a mail may contain: counts, percentages and amounts of money. Never a player's message, an email address, an id,
+ * What a mail may contain: counts, percentages, amounts of money and fixed codes. Never a player's message, an email address, an id,
  * a token or an error text. A mail that fails to send is never retried in a loop: its slot is claimed (persisted)
  * BEFORE the send, so the next attempt for the same type is 6 hours later at the earliest and a crashed or failed send
  * cannot repeat inside the window. The hourly gate is claimed the same way, so an alarm that runs 30 s apart does the
@@ -25,6 +26,7 @@ export const ALERT_TYPES = [
   'budget-cap',
   'email-cap',
   'validation-rate',
+  'voice-lost',
   'price-expiry',
   'purge-held',
   'alarm-stuck',
@@ -36,6 +38,9 @@ export const ALERT_COOLDOWN_MS = 6 * HOUR_MS;
 const DAY_MS = 24 * HOUR_MS;
 const PRICE_WARNING_MS = 7 * DAY_MS;
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+/** The voice alert needs this many replies whose voice was due, and more than half of them without one. */
+const VOICE_MIN_REPLIES = 3;
+const FIXED_CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
 const BUCKET_MS = 600_000; // errors are counted in 10-minute buckets; "the last hour" is the last 6 buckets
 
 export interface AlertState {
@@ -111,6 +116,15 @@ export function durableAlertState(storage: {
 const money = (micros: number) => (micros / 1_000_000).toFixed(2);
 const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
+type VoiceReply = {
+  id: string;
+  status: 'published' | 'failed';
+  text_only: number;
+  fallback_reason: string | null;
+  end_code: string | null;
+  end_detail: string | null;
+};
+
 export class WebAlerts {
   private readonly d: WebAlertsDeps;
   constructor(deps: WebAlertsDeps) {
@@ -159,7 +173,7 @@ export class WebAlerts {
     const codes = new Map<string, number>(),
       stages = new Map<string, number>();
     for (const row of rows) {
-      const code = row.code && /^[A-Z][A-Z0-9_]{0,63}$/.test(row.code) ? row.code : '未记录';
+      const code = row.code && FIXED_CODE.test(row.code) ? row.code : '未记录';
       const stage = row.stage && row.stage in END_STAGE_LABEL ? END_STAGE_LABEL[row.stage]! : '未记录';
       codes.set(code, (codes.get(code) ?? 0) + row.n);
       stages.set(stage, (stages.get(stage) ?? 0) + row.n);
@@ -171,6 +185,56 @@ export class WebAlerts {
         .map(([name, n]) => `${name} ${n} 条`)
         .join('、');
     return codes.size ? `\n结束原因（前 5）：${top(codes)}。\n结束阶段（前 5）：${top(stages)}。` : '';
+  }
+  /**
+   * The ended replies, private and group, whose reviewed text went on to its voice since a moment, and those of them that brought none:
+   * published as text only, or failed. A reply still running or cancelled by the player says nothing about the voice, and a reply on a
+   * player's own key that was admitted without voice (short on points) never asked for one: none of them count.
+   */
+  private voiceReplies(since: number) {
+    const ends = this.d.store.has('web_reply_ends', 'table'),
+      byok = this.d.store.has('web_byok_operations', 'table');
+    const rows = this.d.store.all<VoiceReply>(
+      `SELECT o.id,o.status,coalesce(m.fallback_used,0) text_only,m.fallback_reason,
+        ${ends ? 'e.code' : 'NULL'} end_code,${ends ? 'e.detail' : 'NULL'} end_detail
+      FROM web_operations o LEFT JOIN web_operation_metrics m ON m.operation_id=o.id
+      ${ends ? 'LEFT JOIN web_reply_ends e ON e.operation_id=o.id AND e.outcome IS NOT NULL' : ''}
+      WHERE o.status IN ('published','failed') AND o.audio_queued_at>=?
+      ${byok ? 'AND NOT EXISTS (SELECT 1 FROM web_byok_operations b WHERE b.operation_id=o.id AND b.voice_allowed=0)' : ''}`,
+      since,
+    );
+    return { total: rows.length, lost: rows.filter((row) => row.status === 'failed' || row.text_only === 1) };
+  }
+  /**
+   * Why a reply has no voice, as a fixed code. A voice claim that was refused says so in the end record; otherwise it is the voice call
+   * that gave no audio (an UNKNOWN call keeps its code in web_unknown_codes), then the end record, then the wait for a voice slot.
+   */
+  private voiceFailureCode(reply: VoiceReply) {
+    const fixed = (code: string | null | undefined) => (code && FIXED_CODE.test(code) ? code : null);
+    // An end detail is `CODE` or `CODE:status:type`.
+    const end = fixed(reply.end_detail?.split(':')[0]) ?? fixed(reply.end_code);
+    if (end && reply.end_code?.startsWith('AUDIO_CLAIM_')) return end;
+    const call = this.d.store.get<{ ordinal: number; code: string | null }>(
+      `SELECT ordinal,CASE WHEN json_valid(receipt_json) THEN coalesce(json_extract(receipt_json,'$.failure'),
+          json_extract(receipt_json,'$.errorCode'),json_extract(receipt_json,'$.code'),
+          CASE WHEN json_extract(receipt_json,'$.rateLimited') THEN 'FISH_RATE_LIMITED' END) END code
+      FROM web_provider_attempts WHERE operation_id=? AND phase='speech' AND (state='unknown' OR outcome='failed')
+      ORDER BY ordinal DESC LIMIT 1`,
+      reply.id,
+    );
+    const noted =
+      call && !call.code && this.d.store.has('web_unknown_codes', 'table')
+        ? this.d.store.get<{ code: string }>(
+            'SELECT code FROM web_unknown_codes WHERE ref=?',
+            unknownCallRef({ operationId: reply.id, phase: 'speech', ordinal: call.ordinal }),
+          )?.code
+        : null;
+    return (
+      fixed(call?.code) ??
+      fixed(noted) ??
+      end ??
+      (reply.fallback_reason === 'audio_wait' ? 'AUDIO_WAIT_EXPIRED' : '未记录')
+    );
   }
   /** Settled provider spend (micros) since a moment: text/speech attempts plus embeddings. */
   private spendSince(since: number) {
@@ -251,6 +315,7 @@ export class WebAlerts {
       'budget-cap': '预算接近上限',
       'email-cap': '验证邮件已达当日上限',
       'validation-rate': '回复失败率偏高',
+      'voice-lost': '多数回复没有语音',
       'price-expiry': '供应商价格即将到期',
       'purge-held': '有玩家数据无法清除',
       'alarm-stuck': '后台任务没有进展',
@@ -319,6 +384,21 @@ export class WebAlerts {
             text: `最近一小时有 ${failed}/${total} 条回复没能生成（失败率 ${percent}%，阈值 ${c.validationFailPercent}%）。常见原因是模型输出没通过校验或供应商异常。${this.failureBreakdown(since)}`,
           }
         : null;
+    });
+    // A refused voice is published as text, so a dead voice provider raises neither the failure rate nor the error count.
+    await attempt('voice-lost', async () => {
+      const { total, lost } = this.voiceReplies(now - HOUR_MS);
+      if (total < VOICE_MIN_REPLIES || lost.length * 2 <= total) return null;
+      const codes = new Map<string, number>();
+      for (const reply of lost) {
+        const code = this.voiceFailureCode(reply);
+        codes.set(code, (codes.get(code) ?? 0) + 1);
+      }
+      const [code, n] = [...codes].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]!;
+      const failed = lost.filter((reply) => reply.status === 'failed').length;
+      return {
+        text: `最近一小时有 ${lost.length}/${total} 条该有语音的回复没有语音（只发了文字 ${lost.length - failed} 条，生成失败 ${failed} 条）。最常见的失败代码：${code}（${n} 条）。请检查 Fish Audio 的服务状态、余额和密钥。`,
+      };
     });
 
     await attempt('price-expiry', async () => {

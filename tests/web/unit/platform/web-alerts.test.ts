@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import {
   ALERT_COOLDOWN_MS,
   HOUR_MS,
@@ -13,6 +14,13 @@ import { ALERT_DEFAULTS, webPublicFromEnv, type WebAlertConfig } from '../../../
 import { DomainError } from '../../../../packages/domain/errors.ts';
 import type { SchemaObjectType } from '../../../../apps/server/platform/store-contract.ts';
 import { databaseHas } from '../../../../apps/server/platform/store.ts';
+import { installWebByok } from '../../../../apps/server/byok/web-byok-schema.ts';
+import { WebByok } from '../../../../apps/server/byok/web-byok.ts';
+import { writeGroupSettings } from '../../../../apps/server/groups/web-group-settings.ts';
+import { WebStageQueue } from '../../../../apps/server/admission/web-stage-queue.ts';
+import { writeWriter } from '../../../../apps/server/generation/web-writer-setting.ts';
+import { TURN_QUIET_MS } from '../../../../apps/server/turns/web-turn-schema.ts';
+import { CAST, groupChatFixture, groupReplies } from '../../fixtures/group-chat.ts';
 
 const T0 = Date.parse('2026-10-11T00:30:00.000Z');
 const config: WebAlertConfig = {
@@ -28,8 +36,10 @@ const config: WebAlertConfig = {
 function fixture(overrides: Partial<WebAlertConfig> = {}, budget: AlertBudgetRow[] = []) {
   const db = new DatabaseSync(':memory:');
   db.exec(`
-    CREATE TABLE web_operations(id TEXT PRIMARY KEY,status TEXT,created_at INTEGER);
-    CREATE TABLE web_provider_attempts(operation_id TEXT,state TEXT,settled_at INTEGER,charged_micros INTEGER);
+    CREATE TABLE web_operations(id TEXT PRIMARY KEY,status TEXT,created_at INTEGER,audio_queued_at INTEGER);
+    CREATE TABLE web_operation_metrics(operation_id TEXT PRIMARY KEY,fallback_used INTEGER,fallback_reason TEXT);
+    CREATE TABLE web_provider_attempts(operation_id TEXT,state TEXT,settled_at INTEGER,charged_micros INTEGER,
+      phase TEXT,ordinal INTEGER,outcome TEXT,receipt_json TEXT);
     CREATE TABLE web_embed_attempts(id TEXT,state TEXT,settled_at INTEGER,charged_micros INTEGER);
     CREATE TABLE web_external_attempts(operation_id TEXT,dispatch_state TEXT);
     CREATE TABLE web_player_email_daily(day TEXT PRIMARY KEY,sends INTEGER);
@@ -70,14 +80,37 @@ function fixture(overrides: Partial<WebAlertConfig> = {}, budget: AlertBudgetRow
     advance: (ms: number) => void (now += ms),
     now: () => now,
     op: (status: string, ageMs = 1000) =>
-      db.prepare('INSERT INTO web_operations VALUES (?,?,?)').run(`op-${++ops}`, status, now - ageMs),
+      db
+        .prepare('INSERT INTO web_operations(id,status,created_at) VALUES (?,?,?)')
+        .run(`op-${++ops}`, status, now - ageMs),
+    /** A reply whose text went on to its voice `ageMs` ago: voiced, published as text only, or ended with `status`. */
+    voice: (how: 'voiced' | 'text' | 'failed' | 'cancelled' | 'audio_running', code?: string, ageMs = 1000) => {
+      const id = `op-${++ops}`;
+      db.prepare('INSERT INTO web_operations VALUES (?,?,?,?)').run(
+        id,
+        how === 'voiced' || how === 'text' ? 'published' : how,
+        now - ageMs,
+        now - ageMs,
+      );
+      if (how === 'text') db.prepare("INSERT INTO web_operation_metrics VALUES (?,1,'rate_limited')").run(id);
+      if (code)
+        db.prepare(
+          `INSERT INTO web_provider_attempts(operation_id,state,phase,ordinal,outcome,receipt_json)
+          VALUES (?,'known','speech',0,'failed',?)`,
+        ).run(id, JSON.stringify({ failure: code }));
+      return id;
+    },
     spend: (micros: number, ageMs = 1000) =>
-      db.prepare("INSERT INTO web_provider_attempts VALUES ('x','known',?,?)").run(now - ageMs, micros),
+      db
+        .prepare(
+          "INSERT INTO web_provider_attempts(operation_id,state,settled_at,charged_micros) VALUES ('x','known',?,?)",
+        )
+        .run(now - ageMs, micros),
     unknown: (table: 'web_provider_attempts' | 'web_embed_attempts' | 'web_external_attempts') =>
       db.exec(
         table === 'web_external_attempts'
           ? "INSERT INTO web_external_attempts VALUES ('x','unknown')"
-          : `INSERT INTO ${table} VALUES ('x','unknown',NULL,NULL)`,
+          : `INSERT INTO ${table}(state) VALUES ('unknown')`,
       ),
   };
 }
@@ -238,6 +271,173 @@ test('a low sample is not a failure rate, and an unlimited budget never alerts',
   f.op('failed');
   f.op('failed');
   assert.deepEqual(await f.alerts.check(), { ran: true, sent: [] });
+});
+
+test('voice-lost: at least 3 replies reached their voice in the last hour and more than half have none', async () => {
+  const quietHour = { digestHourUtc: 23, validationMinSamples: 100 };
+  const sent = async (fill: (f: ReturnType<typeof fixture>) => void) => {
+    const f = fixture(quietHour);
+    fill(f);
+    return (await f.alerts.check()).sent;
+  };
+  const times = (n: number, run: () => unknown) => Array.from({ length: n }, run);
+  assert.deepEqual(await sent((f) => times(2, () => f.voice('text'))), [], 'two replies are too few');
+  assert.deepEqual(await sent((f) => times(3, () => f.voice('text'))), ['voice-lost']);
+  assert.deepEqual(
+    await sent((f) => {
+      times(2, () => f.voice('text'));
+      times(2, () => f.voice('voiced'));
+    }),
+    [],
+    'exactly half is not more than half',
+  );
+  assert.deepEqual(
+    await sent((f) => {
+      times(2, () => f.voice('text'));
+      times(2, () => f.voice('text', undefined, HOUR_MS + 1));
+      f.voice('voiced');
+      f.voice('voiced');
+    }),
+    [],
+    'older than an hour does not count',
+  );
+  assert.deepEqual(
+    await sent((f) => {
+      times(2, () => f.voice('text'));
+      times(3, () => f.voice('cancelled'));
+      times(3, () => f.voice('audio_running'));
+      times(3, () => f.op('failed'));
+    }),
+    [],
+    'cancelled, still running, or failed before the voice: not counted',
+  );
+});
+
+test('voice-lost: the mail counts both ways to lose the voice and names the top code, once per 6 hours', async () => {
+  const f = fixture({ digestHourUtc: 23, validationMinSamples: 100 });
+  f.voice('voiced');
+  f.voice('text', 'INCOMPLETE_WAV');
+  f.voice('text', 'INCOMPLETE_WAV');
+  f.voice('failed', 'AUDIO_REQUEST_TIMEOUT');
+  f.voice('text', 'someone@example.com said hi');
+  assert.deepEqual((await f.alerts.check()).sent, ['voice-lost']);
+  const mail = f.mails.at(-1)!;
+  quiet(mail);
+  assert.match(mail.subject, /多数回复没有语音/);
+  assert.match(mail.text, /有 4\/5 条.*只发了文字 3 条，生成失败 1 条/);
+  assert.match(mail.text, /最常见的失败代码：INCOMPLETE_WAV（2 条）/);
+  for (let hour = 1; hour < 6; hour++) {
+    f.advance(HOUR_MS);
+    for (let i = 0; i < 3; i++) f.voice('text');
+    assert.deepEqual((await f.alerts.check()).sent, [], `hour ${hour}`);
+  }
+  f.advance(HOUR_MS);
+  for (let i = 0; i < 3; i++) f.voice('text');
+  assert.deepEqual((await f.alerts.check()).sent, ['voice-lost']);
+  assert.match(f.mails.at(-1)!.text, /失败代码：未记录（3 条）/);
+});
+
+/** A registered player on the real pipeline with fake providers, in private and in a group. `silent`: every voice is refused. */
+function pipelineFixture(t: TestContext, silent: boolean) {
+  const f = groupChatFixture(t);
+  const { store, clock, application } = f;
+  const player = f.player('a@example.com');
+  store.run('UPDATE web_points_balance SET balance=10000 WHERE principal_id=?', player.principalId);
+  // The fake writer of the pipeline answers in this style, which every group reply has whatever the setting.
+  writeWriter(store, clock.now(), 'owner', 'v8');
+  const pipeline = groupReplies(f, { singleCall: true, silent: () => silent });
+  const mails: { subject: string; text: string }[] = [];
+  const ipHash = 'a'.repeat(64);
+  let requests = 0;
+  return {
+    ...f,
+    player,
+    pipeline,
+    mails,
+    admit: () =>
+      application.admission.admit({
+        principalId: player.principalId,
+        requestId: `private-${++requests}`,
+        characterId: CAST[0],
+        text: '在吗',
+        ipHash,
+      }),
+    /** One group message, answered by two characters. */
+    async groupTurn() {
+      writeGroupSettings(store, clock.now(), 'owner', {
+        priceMultiplier: 2,
+        maxSpeakers: 3,
+        speakerWeights: [0, 100, 0],
+      });
+      const { groupId } = application.groups.create(player, {
+        requestId: 'group',
+        name: '周末小队',
+        characterIds: [...CAST],
+      }).group;
+      application.turns.addGroupBubble(player, { requestId: 'bubble', groupId, text: '在吗', mentions: [], ipHash });
+      f.advance(TURN_QUIET_MS);
+      application.turns.pass();
+      while (await pipeline.reply()) application.turns.pass();
+    },
+    check: () =>
+      new WebAlerts({
+        store,
+        clock,
+        config: { ...config, digestHourUtc: 23, dailySpendMicros: 1e12, validationMinSamples: 100 },
+        mail: { send: async (message) => void mails.push(message) },
+        state: memoryAlertState(),
+        budget: async () => [],
+        emailDailyCap: null,
+      }).check(),
+  };
+}
+
+test('voice-lost: a private reply and the replies of a group turn count alike', async (t) => {
+  const f = pipelineFixture(t, true);
+  f.admit();
+  await f.pipeline.reply();
+  assert.deepEqual((await f.check()).sent, []);
+  await f.groupTurn();
+  assert.deepEqual((await f.check()).sent, ['voice-lost']);
+  quiet(f.mails[0]!);
+  assert.match(f.mails[0]!.text, /有 3\/3 条.*失败代码：WEB_PROVIDER_VOICE_UNAPPROVED（3 条）/);
+});
+
+test('voice-lost: a reply on a player key that was admitted without voice is not a lost voice', async (t) => {
+  const f = pipelineFixture(t, false);
+  installWebByok(f.store, f.clock.now(), 2);
+  const byok = new WebByok(f.store, f.clock, Buffer.alloc(32, 5), {
+    enabled: true,
+    list: async () => ({ ok: true, models: [{ id: 'grok-9', name: 'Grok 9' }] }),
+  });
+  f.application.admission.useByok(byok);
+  f.pipeline.runner.useByok(byok);
+  const owner = { principalId: f.player.principalId, worldId: f.player.world_id };
+  const saved = await byok.save(owner, {
+    requestId: 'req-00000001',
+    provider: 'xai',
+    key: 'sk-player-0123456789abcdef',
+  });
+  assert.ok(saved.ok);
+  await byok.select(owner, { keyId: saved.key.id, model: 'grok-9' });
+  f.store.run('UPDATE web_points_balance SET balance=0 WHERE principal_id=?', f.player.principalId);
+  const replies = () =>
+    f.store.all<{ status: string; fallback_used: number }>(
+      'SELECT o.status,m.fallback_used FROM web_operations o JOIN web_operation_metrics m ON m.operation_id=o.id',
+    );
+  const queue = new WebStageQueue(f.store, f.clock, randomUUID);
+  for (let i = 0; i < 3; i++) {
+    f.admit();
+    const operationId = await f.pipeline.reply();
+    const lease = queue.acquireCoordinator('publisher');
+    await f.pipeline.runner.publishTextFallback(lease, operationId!);
+    queue.releaseCoordinator(lease);
+  }
+  assert.deepEqual(
+    replies().map((row) => [row.status, row.fallback_used]),
+    Array(3).fill(['published', 1]),
+  );
+  assert.deepEqual((await f.check()).sent, []);
 });
 
 test('the alarm asks to wake an hour after the last pass', async () => {
