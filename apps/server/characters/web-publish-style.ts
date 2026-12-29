@@ -12,7 +12,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 export type ReplyStyle = Pick<RehearsalColumn, 'writer' | 'profile' | 'memes'> & { naturalWriter: boolean };
 
 /** The style a one-to-one reply would freeze now. 自然度新版 has a path only on 新+档案 and 新+档案+梗: elsewhere it changes nothing. */
-export function liveReplyStyle(store: Pick<BusinessStore, 'get'>): ReplyStyle {
+export function liveReplyStyle(store: Pick<BusinessStore, 'get' | 'has'>): ReplyStyle {
   const choice = readWriter(store);
   const memes = choice === 'v8m',
     profile = memes || choice === 'v8p';
@@ -29,7 +29,11 @@ export function liveReplyStyle(store: Pick<BusinessStore, 'get'>): ReplyStyle {
  * hash does not name 自然度新版. 网络梗 is not compared, neither its flag nor what the library matched (`memeHits`): switching it keeps a
  * proof, so 新+档案 and 新+档案+梗 prove each other. The hash is checked against the request's own flags, not the live ones.
  */
-export function inLiveStyle(store: Pick<BusinessStore, 'get'>, promptHash: string, request: TextGenerationRequest) {
+export function inLiveStyle(
+  store: Pick<BusinessStore, 'get' | 'has'>,
+  promptHash: string,
+  request: TextGenerationRequest,
+) {
   const live = liveReplyStyle(store);
   return (
     (request.writer ?? 'v7') === live.writer &&

@@ -117,7 +117,7 @@ function previewInput(requestJson: string): string | null {
     return null;
   }
 }
-export function webPreviewDTO(store: Pick<BusinessStore, 'get'>, row: WebPreviewJob) {
+export function webPreviewDTO(store: Pick<BusinessStore, 'get' | 'has'>, row: WebPreviewJob) {
   return {
     previewId: row.id,
     characterId: row.character_id,
