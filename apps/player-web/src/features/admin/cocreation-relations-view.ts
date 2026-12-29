@@ -7,7 +7,7 @@ import { RELATION_STAR_LABELS } from '../../../../../packages/contracts/cocreati
 import type { CocreationRelationsClient, RelationPairStat } from '../../services/cocreation-admin-api.ts';
 import { h } from '../cocreation/h.ts';
 import { dot } from './cast/cast-ui.ts';
-import { dataTable } from './ui/data-table.ts';
+import { openTable } from './ui/open-table.ts';
 import { exactCount, hoverValue } from './ui/hover-value.ts';
 
 type Deps = {
@@ -40,14 +40,16 @@ const distribution = (pair: RelationPairStat) => {
 export function relationsView(root: HTMLElement, deps: Deps) {
   const people = (id: string) =>
     h('span', { class: 'cr-who' }, dot(deps.colour(id), 8), h('b', { text: deps.nameOf(id) }));
-  const table = dataTable<RelationPairStat>({
+  const table = openTable<RelationPairStat>({
+    layout: 'table',
+    label: '玩家眼中的关系',
     rowKey: (row) => `${row.from}>${row.to}`,
     emptyText: '还没有玩家评过星。',
     columns: [
       {
         key: 'pair',
         label: '谁对谁',
-        render: (row) =>
+        cell: (row) =>
           h(
             'span',
             { class: 'cr-pair' },
@@ -59,26 +61,23 @@ export function relationsView(root: HTMLElement, deps: Deps) {
       {
         key: 'count',
         label: '评分数',
-        sortable: true,
         sortValue: (row) => row.count,
-        render: (row) => exactCount(row.count),
+        cell: (row) => exactCount(row.count),
         align: 'end',
       },
       {
         key: 'average',
         label: '平均',
-        sortable: true,
         sortValue: (row) => row.average,
-        render: (row) => (row.average === null ? '—' : row.average.toFixed(2)),
+        cell: (row) => (row.average === null ? '—' : row.average.toFixed(2)),
         align: 'end',
       },
-      { key: 'dist', label: '分布（0–5 星）', render: (row) => distribution(row) },
+      { key: 'dist', label: '分布（0–5 星）', cell: (row) => distribution(row) },
       {
         key: 'grid',
         label: '现在的设定',
-        sortable: true,
         sortValue: (row) => row.gridValue,
-        render: (row) => (row.gridValue === null ? '未设置' : row.gridValue.toFixed(1)),
+        cell: (row) => (row.gridValue === null ? '未设置' : row.gridValue.toFixed(1)),
         align: 'end',
       },
     ],
