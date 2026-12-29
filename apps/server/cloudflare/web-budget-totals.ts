@@ -1,6 +1,7 @@
 import { ensure } from '../../../packages/domain/errors.ts';
 import { defineStep, applyStep, runStatements, type StepStore } from '../platform/runtime-step-schema.ts';
 import type { SQLInputValue } from '../platform/store-contract.ts';
+import { SchemaCopy } from './schema-copy.ts';
 import type { DurableSQLStorage } from './store.ts';
 
 /**
@@ -78,12 +79,16 @@ export function readBudgetTotals(storage: DurableSQLStorage, provider: string) {
 
 /** What the shared step helper needs of the budget object's storage. It runs inside the object's own start transaction. */
 const stepStore = (storage: DurableSQLStorage): StepStore => {
-  const rows = (query: string, bindings: SQLInputValue[]) =>
-    storage.sql.exec(query, ...(bindings as (string | number)[])).toArray();
+  const schema = new SchemaCopy(storage);
+  const rows = (query: string, bindings: SQLInputValue[]) => {
+    schema.ran(query);
+    return storage.sql.exec(query, ...(bindings as (string | number)[])).toArray();
+  };
   return {
     get: <T>(query: string, ...bindings: SQLInputValue[]) => rows(query, bindings)[0] as T | undefined,
     all: <T>(query: string, ...bindings: SQLInputValue[]) => rows(query, bindings) as T[],
     run: (query: string, ...bindings: SQLInputValue[]) => void rows(query, bindings),
+    has: (name, type) => schema.has(name, type),
     transaction: <T>(work: () => T) => work(),
   };
 };

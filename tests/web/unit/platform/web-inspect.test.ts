@@ -8,6 +8,8 @@ import {
   inspectWebAuthority,
   type WebInspectExpected,
 } from '../../../../apps/server/cloudflare/web-inspect.ts';
+import type { SchemaObjectType } from '../../../../apps/server/platform/store-contract.ts';
+import { databaseHas } from '../../../../apps/server/platform/store.ts';
 import { registerSqlTextLoader } from '../../../../scripts/web-sql-text.ts';
 
 registerSqlTextLoader();
@@ -53,6 +55,7 @@ function authority(options: { owner?: boolean } = {}) {
         assert.match(sql, /^\s*SELECT\b/i, 'inspect may only SELECT');
         return db.prepare(sql).all(...params) as T[];
       },
+      has: (name: string, type?: SchemaObjectType) => databaseHas(db, name, type),
     },
   };
 }
@@ -185,7 +188,10 @@ test('inspect reports the deployed ledger next to the expected steps and matches
   // A database that never had a ledger reports no schema version rather than failing.
   const bare = new DatabaseSync(':memory:');
   const empty = inspectWebAuthority(
-    { all: <T>(sql: string, ...p: (string | number)[]) => bare.prepare(sql).all(...p) as T[] },
+    {
+      all: <T>(sql: string, ...p: (string | number)[]) => bare.prepare(sql).all(...p) as T[],
+      has: (name, type) => databaseHas(bare, name, type),
+    },
     expected,
     {},
     { available: false, error: 'X' },

@@ -1,4 +1,4 @@
-import type { BusinessStore, SQLInputValue } from './store-contract.ts';
+import type { BusinessStore, SchemaObjectType, SQLInputValue } from './store-contract.ts';
 
 /**
  * Principal-scoped context for private reads and writes. `worldId` is the key every user table is reached by
@@ -15,6 +15,7 @@ export interface UserStore {
   run(context: UserContext, sql: string, ...params: SQLInputValue[]): RunResult;
   get<T>(context: UserContext, sql: string, ...params: SQLInputValue[]): T | undefined;
   all<T>(context: UserContext, sql: string, ...params: SQLInputValue[]): T[];
+  has(context: UserContext, name: string, type?: SchemaObjectType): boolean;
   transaction<T>(context: UserContext, work: () => T): T;
 }
 
@@ -24,6 +25,7 @@ export function userStore(store: BusinessStore): UserStore {
     run: (_context, sql, ...params) => store.run(sql, ...params),
     get: <T>(_context: UserContext, sql: string, ...params: SQLInputValue[]) => store.get<T>(sql, ...params),
     all: <T>(_context: UserContext, sql: string, ...params: SQLInputValue[]) => store.all<T>(sql, ...params),
+    has: (_context, name, type) => store.has(name, type),
     transaction: <T>(_context: UserContext, work: () => T) => store.transaction(work),
   };
 }

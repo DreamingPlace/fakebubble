@@ -115,8 +115,7 @@ export function renewProviderPrices(store: WebRuntimeStore, now: number): PriceR
  * initialization (no spending row of the row's provider) it does nothing. Returns the rows it added.
  */
 export function installMissingPrices(store: WebRuntimeStore, now: number): string[] {
-  const has = (name: string) => !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
-  if (!has('web_provider_prices') || !has('web_provider_spending')) return [];
+  if (!store.has('web_provider_prices', 'table') || !store.has('web_provider_spending', 'table')) return [];
   if (!store.get("SELECT 1 FROM web_provider_spending WHERE provider='deepseek'")) return [];
   return store.transaction(() => {
     const added: string[] = [];

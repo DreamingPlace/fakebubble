@@ -22,7 +22,7 @@ export const BILLING_PAGE_SIZE = 50;
 export const BILLING_WINDOW_MS = 90 * 24 * 60 * 60_000;
 const MAX_PAGE = 1000;
 
-type Reader = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'> & {
+type Reader = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'> & {
   playerModelChoice?: readonly PlayerModelId[];
   publicFreeTier?: boolean;
 };

@@ -55,7 +55,7 @@ export function installWebCharacterPreviews(store: BusinessStore) {
  * never for a 多轮预演 or a 审核对比 in flight.
  */
 export function webOwnPreviewsRunning(store: BusinessStore) {
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_preview_jobs'")) return 0;
+  if (!store.has('web_character_preview_jobs')) return 0;
   return store.get<{ n: number }>(`SELECT count(*) n FROM web_character_preview_jobs j
     JOIN admin_previews p ON p.id=j.preview_id WHERE p.status='generating'`)!.n;
 }
@@ -64,7 +64,7 @@ export function webCharacterPreviewsRunning(store: BusinessStore) {
   // A 审核对比 case being generated takes the same one text slot as a preview.
   // So does a 多轮预演 unit being generated.
   const compare = reviewCompareRunning(store) + rehearsalRunning(store);
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_preview_jobs'")) return compare;
+  if (!store.has('web_character_preview_jobs')) return compare;
   return (
     compare +
     store.get<{ n: number }>(`SELECT count(*) n FROM web_character_preview_jobs j

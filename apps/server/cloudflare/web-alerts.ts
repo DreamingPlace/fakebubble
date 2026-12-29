@@ -55,7 +55,7 @@ export interface AlertBudgetRow {
   heldMicros: number;
 }
 export interface WebAlertsDeps {
-  store: Pick<BusinessStore, 'get' | 'all'>;
+  store: Pick<BusinessStore, 'get' | 'all' | 'has'>;
   clock: Clock;
   config: WebAlertConfig;
   mail: AlertMailer;
@@ -141,9 +141,6 @@ export class WebAlerts {
     return this.nextAt;
   }
 
-  private has(table: string) {
-    return !!this.d.store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", table);
-  }
   private count(sql: string, ...args: (string | number)[]) {
     return this.d.store.get<{ n: number }>(sql, ...args)?.n ?? 0;
   }
@@ -153,7 +150,7 @@ export class WebAlerts {
    * 未记录. Codes and stage words only: no id, no text.
    */
   private failureBreakdown(since: number) {
-    if (!this.has('web_reply_ends')) return '';
+    if (!this.d.store.has('web_reply_ends', 'table')) return '';
     const rows = this.d.store.all<{ code: string | null; stage: string | null; n: number }>(
       `SELECT e.code,e.stage,count(*) n FROM web_operations o LEFT JOIN web_reply_ends e ON e.operation_id=o.id AND e.outcome IS NOT NULL
        WHERE o.status='failed' AND o.created_at>=? GROUP BY e.code,e.stage ORDER BY n DESC,e.code,e.stage`,
@@ -178,12 +175,12 @@ export class WebAlerts {
   /** Settled provider spend (micros) since a moment: text/speech attempts plus embeddings. */
   private spendSince(since: number) {
     let total = 0;
-    if (this.has('web_provider_attempts'))
+    if (this.d.store.has('web_provider_attempts', 'table'))
       total += this.count(
         "SELECT COALESCE(SUM(charged_micros),0) n FROM web_provider_attempts WHERE state='known' AND settled_at>=?",
         since,
       );
-    if (this.has('web_embed_attempts'))
+    if (this.d.store.has('web_embed_attempts', 'table'))
       total += this.count(
         "SELECT COALESCE(SUM(charged_micros),0) n FROM web_embed_attempts WHERE state='known' AND settled_at>=?",
         since,
@@ -192,7 +189,7 @@ export class WebAlerts {
   }
   /** The earliest "latest valid_until" over the prices the current code uses; null before any price is stored. */
   private earliestPriceExpiry(): number | null {
-    if (!this.has('web_provider_prices')) return null;
+    if (!this.d.store.has('web_provider_prices', 'table')) return null;
     let earliest: number | null = null;
     for (const price of PROVIDER_PRICES) {
       const row = this.d.store.get<{ latest: number | null }>(
@@ -207,7 +204,7 @@ export class WebAlerts {
   }
   private unknownCounts() {
     const one = (table: string, column: string) =>
-      this.has(table) ? this.count(`SELECT count(*) n FROM ${table} WHERE ${column}='unknown'`) : 0;
+      this.d.store.has(table, 'table') ? this.count(`SELECT count(*) n FROM ${table} WHERE ${column}='unknown'`) : 0;
     const provider = one('web_provider_attempts', 'state'),
       external = one('web_external_attempts', 'dispatch_state'),
       embed = one('web_embed_attempts', 'state');
@@ -299,7 +296,7 @@ export class WebAlerts {
         : null;
     });
     await attempt('email-cap', async () => {
-      if (this.d.emailDailyCap === null || !this.has('web_player_email_daily')) return null;
+      if (this.d.emailDailyCap === null || !this.d.store.has('web_player_email_daily', 'table')) return null;
       const sends = this.count('SELECT COALESCE(SUM(sends),0) n FROM web_player_email_daily WHERE day=?', day);
       return sends >= this.d.emailDailyCap
         ? {
@@ -381,13 +378,15 @@ export class WebAlerts {
             "SELECT count(*) n FROM web_operations WHERE status='failed' AND created_at>=?",
             since,
           );
-          const signups = this.has('web_player_logins')
+          const signups = this.d.store.has('web_player_logins', 'table')
             ? this.count('SELECT count(*) n FROM web_player_logins WHERE created_at>=?', since)
             : 0;
           const unknown = this.unknownCounts().total;
           const errors = await this.errorsLastHour(now);
           const expiry = this.earliestPriceExpiry();
-          const purging = this.has('web_guest_retention') ? purgeDiagnostics(this.d.store, now).purging : 0;
+          const purging = this.d.store.has('web_guest_retention', 'table')
+            ? purgeDiagnostics(this.d.store, now).purging
+            : 0;
           const text = `Burbur 日报（最近 24 小时）\n回复：${replies} 条\n新注册：${signups} 人\n供应商花费：约 ${money(this.spendSince(since))}\n失败回复：${failures} 条\n结果未知的调用（累计）：${unknown} 条\n最近一小时服务端错误：${errors} 次${expiry === null ? '' : `\n最早的价格到期：UTC ${isoDay(expiry)}`}${purging > 0 ? `\n未完成的数据清理：${purging} 个` : ''}`;
           if (await this.deliver('Burbur 日报', text)) sent.push('digest');
         }

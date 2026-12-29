@@ -128,6 +128,7 @@ test('failed and UNKNOWN replies are reported; an unfinished or cancelled one is
     ({
       get: (sql: string) => (sql.includes('FROM web_operations') ? { status } : undefined),
       all: () => [],
+      has: () => false,
     }) as never;
   for (const status of ['failed', 'unknown'] as const) {
     const line = webReplyLine(reader(status), 'x')!;

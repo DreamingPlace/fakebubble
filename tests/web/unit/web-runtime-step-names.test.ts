@@ -44,6 +44,17 @@ test('no server code asks sqlite_master for a family by a name prefix', () => {
   assert.ok(created.some((c) => c.name === 'web_turn_bubbles'));
 });
 
+test('whether a schema object exists is asked with `store.has`, never of sqlite_master', () => {
+  // A SELECT 1 of one name reads every schema row on Cloudflare; `has` answers from the object's own copy.
+  const asked = [...source].flatMap(([file, text]) =>
+    [...text.matchAll(/SELECT 1(?: AS \w+)? FROM sqlite_master\s+WHERE (?:type=\S+ AND )?name(?:=| IN\b)/g)].map(
+      () => file,
+    ),
+  );
+  // Its one Node implementation, in both forms (with and without a type).
+  assert.deepEqual(asked, ['apps/server/platform/store.ts', 'apps/server/platform/store.ts']);
+});
+
 test("history step guards its own names exactly (no GLOB at all: not web_cast_*), and no other step's pattern reaches them", () => {
   const own = [...source].find(([file]) => file.endsWith('cast/cast-history-schema.ts'))!;
   assert.ok(own, 'the scan sees the step');

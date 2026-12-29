@@ -47,11 +47,11 @@ export const COCREATION_WORLDBG_SCHEMA = defineStep({
   statements: statements,
 });
 
-export const worldbgTableExists = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_worldbg_schema'");
+export const worldbgTableExists = (store: Pick<BusinessStore, 'has'>) =>
+  store.has('web_cocreation_worldbg_schema', 'table');
 
 /** Needs the submissions table (schema 117): a runtime without it installs nothing. */
 export function installCocreationWorldbg(store: BusinessStore) {
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cocreation_submissions'")) return;
+  if (!store.has('web_cocreation_submissions', 'table')) return;
   applyStep(store, COCREATION_WORLDBG_SCHEMA);
 }

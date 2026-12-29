@@ -75,12 +75,11 @@ export const REPLY_ENDS_SCHEMA = defineStep({
   statements,
 });
 
-type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>;
-export const replyEndsInstalled = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='${MARKER}'`);
+type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>;
+export const replyEndsInstalled = (store: Pick<BusinessStore, 'has'>) => store.has(MARKER, 'table');
 
 /** Installs the step when it has not run (on a database that has web_operations) and checks it either way. Idempotent. */
 export function installReplyEnds(store: Store) {
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_operations'")) return;
+  if (!store.has('web_operations', 'table')) return;
   applyStep(store, REPLY_ENDS_SCHEMA, { storedStatements: true });
 }

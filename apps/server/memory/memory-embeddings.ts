@@ -50,7 +50,7 @@ export function semanticRelevance(cosineValue: number, tau = RECALL_SEMANTIC.tau
 
 /** memory_embeddings exists from schema 116; an older database has no vectors and recalls lexically only. */
 export function hasEmbeddings(store: Store, scope: CharacterScope) {
-  return !!store.get(scope, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_embeddings'");
+  return store.has(scope, 'memory_embeddings', 'table');
 }
 
 /** True when this scope has at least one ready vector of the model: only then is a query worth embedding. */

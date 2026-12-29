@@ -4,8 +4,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 export const EMBEDDING_TABLES = ['memory_embeddings', 'web_embed_attempts'] as const;
 /** Purge-list tables that older schemas lack: memory_facts (115) and the embedding tables (116). */
 export const LATE_TABLES: ReadonlySet<string> = new Set(['memory_facts', ...EMBEDDING_TABLES]);
-export const embeddingTableExists = (store: Pick<BusinessStore, 'get'>, table: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", table);
+export const embeddingTableExists = (store: Pick<BusinessStore, 'has'>, table: string) => store.has(table, 'table');
 
 /**
  * Called inside a purge transaction before the scope's embedding rows are deleted. A call that never left
@@ -13,7 +12,7 @@ export const embeddingTableExists = (store: Pick<BusinessStore, 'get'>, table: s
  * hold even though its row goes, exactly as an UNKNOWN hold is never released anywhere else.
  */
 export function releaseUnsentEmbedHolds(
-  store: Pick<BusinessStore, 'get' | 'run'>,
+  store: Pick<BusinessStore, 'get' | 'run' | 'has'>,
   worldId: string,
   conversationId?: string,
   /** Only this character's (one member's part of a group). */

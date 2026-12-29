@@ -56,13 +56,12 @@ import {
  * Storage of the cast (tables from 129_cast.sql): the one draft row and the append-only publications. Nothing here
  * reads or writes a player table (chats, memory, relationships, scenes, points, stats): publishing and rolling back are cast-only.
  */
-type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction'>;
-type ReadStore = Pick<BusinessStore, 'get' | 'all'>;
+type Store = Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>;
+type ReadStore = Pick<BusinessStore, 'get' | 'all' | 'has'>;
 
 export const castDigest = (value: string) => createHash('sha256').update(value).digest('hex');
-export const castTablesExist = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cast_draft'") &&
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cast_publications'");
+export const castTablesExist = (store: Pick<BusinessStore, 'has'>) =>
+  store.has('web_cast_draft', 'table') && store.has('web_cast_publications', 'table');
 
 export interface CastDraft {
   revision: number;
@@ -182,7 +181,7 @@ export function listVersions(store: ReadStore) {
 export const characterLookup = (store: ReadStore): CastCharacterLookup => ({
   exists: (id) =>
     !!store.get('SELECT 1 FROM character_templates WHERE id=?', id) ||
-    (!!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_character_drafts'") &&
+    (store.has('web_character_drafts', 'table') &&
       !!store.get('SELECT 1 FROM web_character_drafts WHERE character_id=?', id)),
   deleted: (id) => webCharacterDeleted(store as BusinessStore, id),
 });
@@ -217,8 +216,7 @@ interface WriteMeta {
 /** At least 200 revisions are always kept (the trigger of the history step enforces the floor); the business object prunes what is older than KEEP. */
 export const CAST_HISTORY_KEEP = 300;
 /** Reads answer from here: a database where the history step has not run yet has no history (never an error). */
-const historyTable = (store: Pick<BusinessStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_cast_draft_revisions'");
+const historyTable = (store: Pick<BusinessStore, 'has'>) => store.has('web_cast_draft_revisions', 'table');
 
 function writeDraft(
   store: Store,

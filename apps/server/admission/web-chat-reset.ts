@@ -226,7 +226,7 @@ export class WebChatReset {
       recordReplyEnd(store, { operationId: op.id, now, from: op.status, cause: { reason: 'reset' } });
       cancel(op.id, principalId);
     }
-    if (store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_turn_bubbles'"))
+    if (store.has('web_turn_bubbles', 'table'))
       store.run(
         `UPDATE web_turn_bubbles SET state='refused',refused_code='RESET_BY_PLAYER'
         WHERE principal_id=? AND world_id=? AND conversation_id=? AND state='pending'`,
@@ -239,7 +239,7 @@ export class WebChatReset {
   private forget(worldId: string, conversationId: string) {
     const { store } = this.deps;
     for (const table of [...MEMORY_TABLES, ...STATE_TABLES])
-      if (store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", table))
+      if (store.has(table, 'table'))
         store.run(`DELETE FROM ${table} WHERE world_id=? AND conversation_id=?`, worldId, conversationId);
   }
 }

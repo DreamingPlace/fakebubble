@@ -92,7 +92,7 @@ export const stageRequeued = (store: Pick<Store, 'get'>, operationId: string, st
  * `not_sent` rows are read through web_cost66_attempts_state (only calls about to be sent). Returns how many were released.
  */
 export function healEndedUnsentCalls(store: Store, now: number): number {
-  if (!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_attempts'")) return 0;
+  if (!store.has('web_provider_attempts', 'table')) return 0;
   const rows = store.all<BudgetAttemptKey>(
     `SELECT a.operation_id operationId,a.phase,a.ordinal FROM web_provider_attempts a JOIN web_operations o ON o.id=a.operation_id
     WHERE a.state='not_sent' AND o.${ended} LIMIT 100`,

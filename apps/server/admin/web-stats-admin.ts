@@ -41,11 +41,9 @@ import { statsExtrasExist, statsTablesExist, statsUtcDay, statsUtcHour } from '.
  * 总览's 1小时 (readLastHour, web_operations) and 消耗表's short ranges (readSpendRecent, web_provider_attempts)
  * read the live rows of the last hours, where a purge can take a deleted player's calls out.
  */
-type Store = Pick<BusinessStore, 'get' | 'all'>;
+type Store = Pick<BusinessStore, 'get' | 'all' | 'has'>;
 const DAY_MS = 86_400_000;
 const addDays = (day: string, days: number) => statsUtcDay(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS);
-const has = (store: Store, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
 
 export function parseRange(value: unknown): StatsRange {
   ensure(STATS_RANGES.includes(value as StatsRange), 'INVALID_REQUEST');
@@ -109,7 +107,7 @@ function cohortOf(rows: Map<string, number>, prefix: 'd1' | 'd7'): CohortRetenti
 export const characterNames = (store: Store, ids: string[]) => {
   const names = new Map<string, string>();
   for (const id of ids) {
-    const row = has(store, 'web_character_versions')
+    const row = store.has('web_character_versions', 'table')
       ? store.get<{ name: string | null }>(
           `SELECT json_extract(profile_json,'$.presentation.displayName') name FROM web_character_versions
           WHERE character_id=? ORDER BY version DESC LIMIT 1`,
@@ -211,7 +209,7 @@ export function readCosts(store: Store, now: number, range: StatsRange): CostsVi
     month = today.slice(0, 7),
     monthStart = `${month}-01`;
   const usage = (low: string) =>
-    has(store, 'web_provider_usage')
+    store.has('web_provider_usage', 'table')
       ? store.all<{
           day: string;
           provider: string;
@@ -572,7 +570,7 @@ export function readSpendRecent(store: Store, now: number, range: SpendRecentRan
   const from = Date.parse(minutes ? `${buckets[0]!}:00Z` : `${buckets[0]!}:00:00Z`);
   const cell = new Map<string, number>();
   const models = new Map<string, SpendRecentModel>();
-  const rows = has(store, 'web_provider_attempts')
+  const rows = store.has('web_provider_attempts', 'table')
     ? store.all<{
         settled_at: number;
         provider: string;
@@ -636,7 +634,7 @@ export function readSpendRecent(store: Store, now: number, range: SpendRecentRan
  * Returns the UTC days (inside from..to) such a row takes effect; a database without prices has none.
  */
 function readPriceChanges(store: Store, from: string, to: string): SpendPriceChange[] {
-  if (!has(store, 'web_provider_prices')) return [];
+  if (!store.has('web_provider_prices', 'table')) return [];
   return store
     .all<{ provider: string; model: string; phase: SpendPriceChange['phase']; valid_from: number }>(
       `SELECT p.provider,p.model,p.phase,p.valid_from FROM web_provider_prices p
@@ -664,7 +662,7 @@ export function readOverviewStats(store: Store, now: number): OverviewStats | nu
     store.get<{ n: number }>('SELECT count(*) n FROM web_daily_active WHERE day=? AND scope=?', yesterday, scope)!.n;
   // The snapshot of yesterday exists once the alarm has run on its first tick of today; until then the markers answer.
   const snapshot = metric('active_registered', yesterday) + metric('active_guest', yesterday);
-  const month = has(store, 'web_provider_usage')
+  const month = store.has('web_provider_usage', 'table')
     ? store.get<{ n: number }>(
         'SELECT coalesce(sum(cost_micros),0) n FROM web_provider_usage WHERE day>=? AND day<=?',
         `${today.slice(0, 7)}-01`,

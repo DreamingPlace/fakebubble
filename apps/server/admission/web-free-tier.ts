@@ -57,12 +57,10 @@ export function freeTier(store: { publicFreeTier?: boolean }): FreeTier {
       };
 }
 
-type Reader = Pick<BusinessStore, 'get'>;
+type Reader = Pick<BusinessStore, 'get' | 'has'>;
 type Flagged = Reader & { publicFreeTier?: boolean };
-const tableExists = (store: Reader, name: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", name);
 /** Tables of 121_signup_bonus.sql: an older database has no free tier beyond the counters. */
-export const signupBonusTablesExist = (store: Reader) => tableExists(store, 'web_signup_bonus');
+export const signupBonusTablesExist = (store: Reader) => store.has('web_signup_bonus', 'table');
 
 /** True when the flag is on and this principal was granted the signup bonus (a guest with a verified-email signup). */
 export function hasSignupBonus(store: Flagged, principalId: string) {
@@ -74,7 +72,7 @@ export function hasSignupBonus(store: Flagged, principalId: string) {
 }
 /** An email login (web_player_logins, schema 118) is bound to this principal. */
 const hasLoginRow = (store: Reader, principalId: string) =>
-  tableExists(store, 'web_player_logins') &&
+  store.has('web_player_logins', 'table') &&
   !!store.get('SELECT 1 FROM web_player_logins WHERE principal_id=?', principalId);
 /**
  * A registered player has the free tier enabled and either holds the signup bonus or

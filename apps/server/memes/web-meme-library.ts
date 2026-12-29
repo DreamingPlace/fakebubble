@@ -70,9 +70,8 @@ export function installMemeLibrary(store: BusinessStore) {
   applyStep(store, MEME_LIBRARY_SCHEMA, { present: true });
 }
 
-type Reader = Pick<BusinessStore, 'get' | 'all'>;
-type Writer = Pick<BusinessStore, 'get' | 'all' | 'run'>;
-const has = (store: Reader, table: string) => !!store.get('SELECT 1 FROM sqlite_master WHERE name=?', table);
+type Reader = Pick<BusinessStore, 'get' | 'all' | 'has'>;
+type Writer = Pick<BusinessStore, 'get' | 'all' | 'run' | 'has'>;
 
 // ---- the layers ----------------------------------------------------------------------------------------------------------------
 interface OwnRow {
@@ -92,9 +91,9 @@ interface Layers {
 }
 /** A database without the tables (an older one) has no layers: the library is the shipped dictionary with its defaults. */
 function layers(store: Reader): Layers {
-  const lib = has(store, 'web_memelib_schema');
+  const lib = store.has('web_memelib_schema');
   return {
-    switches: has(store, 'web_meme_switch')
+    switches: store.has('web_meme_switch')
       ? new Map(
           store
             .all<{ entry_key: string; enabled: number }>('SELECT entry_key,enabled FROM web_meme_switch')
@@ -295,9 +294,9 @@ export function libraryCount(store: Reader): number {
   return MEME_ENTRIES.filter((entry) => l.deleted.get(entry.key) !== 'shipped').length + l.own.length;
 }
 const queueCount = (store: Reader) =>
-  has(store, 'web_memelib_queue') ? store.get<{ n: number }>('SELECT COUNT(*) n FROM web_memelib_queue')!.n : 0;
+  store.has('web_memelib_queue') ? store.get<{ n: number }>('SELECT COUNT(*) n FROM web_memelib_queue')!.n : 0;
 export const queuedTerms = (store: Reader): Set<string> =>
-  has(store, 'web_memelib_queue')
+  store.has('web_memelib_queue')
     ? new Set(store.all<{ term: string }>('SELECT term FROM web_memelib_queue').map((row) => fold(row.term)))
     : new Set();
 
@@ -591,7 +590,7 @@ export function suggestMeme(store: Writer, now: number, item: Suggestion): Sugge
 }
 
 export function listQueue(store: Reader): MemeQueueView {
-  if (!has(store, 'web_memelib_queue')) return { items: [], pending: 0 };
+  if (!store.has('web_memelib_queue')) return { items: [], pending: 0 };
   const index = termIndex(layers(store));
   const items = store
     .all<{

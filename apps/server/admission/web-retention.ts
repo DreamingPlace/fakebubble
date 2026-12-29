@@ -46,7 +46,7 @@ export function webDataLifecycleEnabled(store: Store) {
         (schema >= 113 &&
           ((store as WebStore).providerRuntime === true ||
             store.get<{ file: string }>('PRAGMA database_list')?.file === '') &&
-          !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_attempts'"))),
+          store.has('web_provider_attempts', 'table'))),
     'WEB_SCHEMA_UNSUPPORTED',
   );
   return schema === 110 || schema === 111 || schema === 112 || schema >= 113;

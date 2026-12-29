@@ -50,8 +50,7 @@ export function budgetAttempt(store: BusinessStore, key: BudgetAttemptKey) {
   // A text stage retried on the next model is a new attempt under the same key: its shared reservation gets a
   // generation suffix, so the abandoned (zero-settled) one is never reused. Generation 0 is the historical id.
   const generation =
-    key.phase === 'speech' ||
-    !store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_provider_backups'")
+    key.phase === 'speech' || !store.has('web_provider_backups', 'table')
       ? 0
       : (store.get<{ n: number }>(
           'SELECT count(*) n FROM web_provider_backups WHERE operation_id=? AND phase=?',

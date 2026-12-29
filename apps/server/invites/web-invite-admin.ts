@@ -33,8 +33,7 @@ export class WebInviteAdmin {
   ) {
     requireWebRuntime(store, 'invite');
     ensure(
-      store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='admin_sessions'") &&
-        store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='admin_login_grants'"),
+      store.has('admin_sessions', 'table') && store.has('admin_login_grants', 'table'),
       'WEB_INVITE_ADMIN_SCHEMA_REQUIRED',
     );
     this.store = store;

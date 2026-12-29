@@ -20,7 +20,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
  * its first failure inside the window; the label means nothing outside this answer. No id, email, nickname, IP hash or message content
  * is read into the answer: only counts, enums, fixed codes and times.
  */
-type Reader = Pick<BusinessStore, 'get' | 'all'>;
+type Reader = Pick<BusinessStore, 'get' | 'all' | 'has'>;
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 const WINDOW_DAYS = 30;
@@ -38,8 +38,6 @@ const STAGES = new Set<string>([
   'voice',
   'end-reconcile',
 ]);
-const has = (store: Reader, table: string) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", table);
 
 /** UTC day names of the last 7 days, oldest first, today last. */
 function lastDays(now: number): string[] {
@@ -49,7 +47,7 @@ function lastDays(now: number): string[] {
 }
 
 export function readReplyEndsWeek(store: Reader, now: number): SystemReplyEnds | null {
-  if (!has(store, 'web_reply_hours')) return null;
+  if (!store.has('web_reply_hours', 'table')) return null;
   const days = lastDays(now);
   const from = Math.floor(Date.parse(`${days[0]}T00:00:00Z`) / HOUR_MS);
   const rows = store.all<{
@@ -115,7 +113,7 @@ const ANY_STATUS = [...FINAL_OPERATION_STATUSES, ...OPEN_OPERATION_STATUSES].map
  */
 function readGroupTurns(store: Reader, now: number): NonNullable<SystemReplyEnds['groups']> | null {
   for (const table of ['web_reply_ends', 'web_group_replies', 'web_group_turns', 'web_operation_models'])
-    if (!has(store, table)) return null;
+    if (!store.has(table, 'table')) return null;
   const midnight = Math.floor(now / DAY_MS) * DAY_MS;
   const window = `o.status IN (${ANY_STATUS}) AND o.created_at>=?`;
   const rows = [
@@ -206,13 +204,13 @@ type OperationRow = {
 
 export function readFailedReplies(store: Reader, now: number): FailedRepliesView {
   const since = now - WINDOW_DAYS * DAY_MS;
-  const models = has(store, 'web_operation_models'),
-    requests = has(store, 'web_v7_requests'),
-    metrics = has(store, 'web_operation_metrics'),
-    external = has(store, 'web_external_attempts'),
-    publications = has(store, 'web_publications'),
-    ends = has(store, 'web_reply_ends'),
-    messages = has(store, 'messages');
+  const models = store.has('web_operation_models', 'table'),
+    requests = store.has('web_v7_requests', 'table'),
+    metrics = store.has('web_operation_metrics', 'table'),
+    external = store.has('web_external_attempts', 'table'),
+    publications = store.has('web_publications', 'table'),
+    ends = store.has('web_reply_ends', 'table'),
+    messages = store.has('messages', 'table');
   const operations = store
     .all<OperationRow>(
       `SELECT o.id,o.principal_id,o.world_id,o.conversation_id,o.status,o.quota_state,o.created_at,o.deadline_at,o.text_queued_at,

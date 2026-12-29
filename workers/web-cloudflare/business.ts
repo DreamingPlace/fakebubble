@@ -518,7 +518,10 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
       budget = { available: false, error: inspectErrorCode(error) };
     }
     return inspectWebAuthority(
-      { all: (sql, ...params) => this.store.all(sql, ...params) },
+      {
+        all: (sql, ...params) => this.store.all(sql, ...params),
+        has: (name, type) => this.store.has(name, type),
+      },
       { active: 'r2', ...expectedWebMigrations() },
       {
         PUBLIC_ENABLED: this.env.PUBLIC_ENABLED,
@@ -717,7 +720,7 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
         console.error(JSON.stringify({ event: 'web_alert_check_failed', ...safeError(error) }));
       }
     }
-    const deletion = this.store.get("SELECT 1 FROM sqlite_master WHERE name='web_character_deletion_schema'")
+    const deletion = this.store.has('web_character_deletion_schema')
       ? new WebCharacterDeletion(this.store, this.clock)
       : null;
     await deletion?.sweep();

@@ -41,8 +41,7 @@ export const AVATAR_SCHEMA = defineStep({
 export function installWebAvatars(store: WebRuntimeStore) {
   applyStep(store, AVATAR_SCHEMA);
 }
-export const avatarsInstalled = (store: Pick<WebRuntimeStore, 'get'>) =>
-  !!store.get("SELECT 1 FROM sqlite_master WHERE name='web_avatar_schema'");
+export const avatarsInstalled = (store: Pick<WebRuntimeStore, 'has'>) => store.has('web_avatar_schema');
 
 const AVATAR_ID = /^[a-f0-9]{64}$/;
 export const isAvatarId = (value: unknown): value is string => typeof value === 'string' && AVATAR_ID.test(value);
@@ -321,7 +320,7 @@ export class WebAvatars {
 }
 
 /** Retention for a deleted character: local bytes are deleted, R2 objects are marked so the alarm erases them. No picture outlives its character. */
-export function purgeAvatars(store: Pick<WebRuntimeStore, 'get' | 'run'>, characterId: string) {
+export function purgeAvatars(store: Pick<WebRuntimeStore, 'get' | 'run' | 'has'>, characterId: string) {
   if (!avatarsInstalled(store)) return;
   store.run('DELETE FROM web_character_avatars WHERE character_id=? AND in_r2=0', characterId);
   store.run("UPDATE web_character_avatars SET state='erase' WHERE character_id=?", characterId);

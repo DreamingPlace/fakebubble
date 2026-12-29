@@ -43,16 +43,32 @@ test('66b: every schema question the store answers from memory equals SQLite, an
     {
       sql: "SELECT count(*) n FROM sqlite_master WHERE type='table' AND name GLOB 'web_byok_*' AND name<>'web_byok_schema'",
     },
-    { sql: "SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_operations'" },
-    { sql: 'SELECT 1 FROM sqlite_master WHERE name=?', params: ['nothing'] },
   ];
-  const result = (await f.business('/__test/66b-schema', { queries })) as {
+  const exists = [
+    { name: 'web_operations', type: 'table' },
+    { name: 'web_operations', type: 'trigger' },
+    { name: 'web_operations' },
+    { name: 'web_cost66b_operations_world', type: 'index' },
+    { name: 'web_cost66b_known_insert', type: 'trigger' },
+    { name: 'web_cost66b_known_insert', type: 'table' },
+    { name: 'nothing' },
+    { name: 'nothing', type: 'table' },
+  ];
+  const result = (await f.business('/__test/66b-schema', { queries, exists })) as {
     memo: unknown[][];
     direct: unknown[][];
+    has: boolean[];
+    present: boolean[];
+    ddl: boolean[];
     memoRows: number;
   };
   for (const [i, query] of queries.entries())
     assert.deepEqual(sorted(result.memo[i]!), sorted(result.direct[i]!), query.sql);
+  assert.deepEqual(result.has, result.present);
+  assert.deepEqual(result.present, [true, false, true, true, true, false, false, false]);
+  // [a, b] before any DDL, after CREATE a, after RENAME a TO b, inside a transaction that made a and dropped b, after its rollback,
+  // after DROP b.
+  assert.deepEqual(result.ddl, [false, false, true, false, false, true, true, false, false, true, false, false]);
   // Some answers are not empty (the test would be vacuous otherwise).
   assert.ok(result.direct.filter((rows) => rows.length > 0).length >= 12);
   // At most one read of the copy (a few hundred rows... ~1k), not one scan per question.
