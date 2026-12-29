@@ -1,9 +1,9 @@
 import { h } from '../../cocreation/h.ts';
+import { dateText } from '../system-format.ts';
 
 /**
- * the console's one date field. The admin types or picks YYYY-MM-DD; 「UTC」 sits
- * beside it where the value is a UTC date; a small calendar opens below the field (a popover, not a dialog) with keyboard support;
- * it validates as you type with the shared sentence style; quick picks (7 天 / 30 天 / 90 天 / 不限) where they fit.
+ * the console's one date field. The admin types or picks YYYY-MM-DD; a small calendar opens below the field (a popover, not a
+ * dialog) with keyboard support; it validates as you type with the shared sentence style; quick picks (7 天 / 30 天 / 90 天 / 不限) where they fit.
  *
  * The value is the same string the native input gave (YYYY-MM-DD, or '' when empty), so every handler that read it, and
  * everything sent to the server, is byte-identical for the same chosen date. `value` is read from the text each time (a typed or
@@ -26,8 +26,8 @@ export function parseDate(text: string): DateParse {
   return { ok: true, value: text.trim() };
 }
 export const isoDay = (at: number) => new Date(at).toISOString().slice(0, 10);
-/** Today (UTC) plus N days. */
-export const dayFromToday = (days: number, now = Date.now()) => isoDay(Date.UTC(...ymd(isoDay(now))) + days * DAY_MS);
+/** Today in Los Angeles plus N days. */
+export const dayFromToday = (days: number, now = Date.now()) => isoDay(Date.UTC(...ymd(dateText(now))) + days * DAY_MS);
 const ymd = (day: string): [number, number, number] => {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number];
   return [y, m - 1, d];
@@ -64,8 +64,9 @@ export type DateField = {
 export function dateField(options: {
   id?: string;
   label: string;
-  /** The value is a UTC date: 「UTC」 sits beside the field. */
-  utc?: boolean;
+  /** The value is a Los Angeles date: the calendar's today is the day there (otherwise it is the UTC day). */
+  losAngeles?: boolean;
+  /** Counted from today in Los Angeles. */
   quickPicks?: readonly QuickPick[];
   value?: string;
   now?: () => number;
@@ -87,12 +88,8 @@ export function dateField(options: {
   input.value = options.value ?? '';
   const say = h('span', { class: 'admin-date-problem', attrs: { role: 'status' } });
   say.hidden = true;
-  const field = h(
-    'span',
-    { class: 'admin-date-box' },
-    input,
-    options.utc ? h('span', { class: 'admin-date-utc', text: 'UTC' }) : null,
-  );
+  const field = h('span', { class: 'admin-date-box' }, input);
+  const today = () => (options.losAngeles ? dateText(now()) : isoDay(now()));
   const picks = options.quickPicks?.length
     ? h(
         'span',
@@ -103,7 +100,7 @@ export function dateField(options: {
             text: pick.label,
             attrs: {
               type: 'button',
-              title: pick.days === null ? '不设截止日期' : `从今天起 ${pick.days} 天（按 UTC 日期）`,
+              title: pick.days === null ? '不设截止日期' : `从今天起 ${pick.days} 天（按洛杉矶日期）`,
             },
           });
           button.addEventListener('click', () => {
@@ -165,7 +162,7 @@ export function dateField(options: {
   const paintPop = () => {
     if (!pop) return;
     const chosen = parseDate(text());
-    const today = isoDay(now());
+    const todayDay = today();
     const prev = h('button', {
       class: 'admin-date-nav',
       text: '‹',
@@ -189,7 +186,7 @@ export function dateField(options: {
       ...weeks.flat().map((day) => {
         if (day === null) return h('span', { class: 'admin-date-gap' });
         const button = h('button', {
-          class: `admin-date-day${chosen.ok && chosen.value === day ? ' is-chosen' : ''}${day === today ? ' is-today' : ''}`,
+          class: `admin-date-day${chosen.ok && chosen.value === day ? ' is-chosen' : ''}${day === todayDay ? ' is-today' : ''}`,
           text: String(Number(day.slice(8))),
           attrs: {
             type: 'button',
@@ -249,9 +246,9 @@ export function dateField(options: {
   const open = () => {
     if (pop) return;
     const chosen = parseDate(text());
-    const [y, m] = ymd(chosen.ok ? chosen.value : isoDay(now()));
+    const [y, m] = ymd(chosen.ok ? chosen.value : today());
     shown = { year: y, month: m };
-    focusDay = chosen.ok ? chosen.value : isoDay(now());
+    focusDay = chosen.ok ? chosen.value : today();
     pop = h('div', {
       class: 'admin-date-pop',
       attrs: { role: 'group', 'aria-label': `${options.label}：日历（Esc 关闭，方向键移动）` },

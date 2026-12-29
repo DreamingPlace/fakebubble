@@ -427,8 +427,8 @@ test('list: one row per labelled conversation with messages; filters, sort and t
   assert.equal(gone.length, 2);
   assert.deepEqual(
     gone.map((r) => r.expiresOn),
-    ['2027-04-10', '2027-04-10'],
-    '180 days after 2026-10-12',
+    ['2027-04-09', '2027-04-09'],
+    '180 days after the evening of 2026-10-11 in Los Angeles',
   );
   assert.equal(list(f, f.ownerAuth, { scope: 'live' }).total, 1);
   assert.equal(list(f, f.ownerAuth, { scope: 'archived' }).total, 2);

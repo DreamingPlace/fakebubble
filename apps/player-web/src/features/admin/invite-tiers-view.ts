@@ -10,7 +10,7 @@ import { markDirty } from './ui/unsaved.ts';
 import { statusBadge } from './ui/status-badge.ts';
 import type { MakeExport } from './export/export-dialog.ts';
 import { INVITE_SHEETS } from './export/export-sheets.ts';
-import { dateText, dateTimeSecondsText, dateTimeText } from './system-format.ts';
+import { dateText, dateTimeSecondsText, dateTimeText, typedTime } from './system-format.ts';
 
 /** Limits the server enforces (BATCH_LIMITS in invites/web-invite-tiers.ts); the form only mirrors them. */
 export const TIER_FORM = Object.freeze({
@@ -143,7 +143,7 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
   const redeemBy = dateField({
     id: 'tiers-redeem-by',
     label: '兑换截止日期',
-    utc: true,
+    losAngeles: true,
     quickPicks: [
       { label: '7 天', days: 7 },
       { label: '30 天', days: 30 },
@@ -716,7 +716,10 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
     let by: number | null = null;
     if (redeemBy.invalid) return redeemBy.problem;
     if (redeemBy.value) {
-      by = Date.parse(`${redeemBy.value}T23:59:59.999Z`);
+      // To the end of that day in Los Angeles.
+      const lastMinute = typedTime(redeemBy.value, '23:59');
+      if ('problem' in lastMinute) return lastMinute.problem;
+      by = lastMinute.at + 59_999;
       if (!Number.isSafeInteger(by) || by <= Date.now()) return '兑换截止日期需要是今天之后。';
     }
     return {

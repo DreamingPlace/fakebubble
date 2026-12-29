@@ -87,7 +87,8 @@ interface TakeRow {
  * alarm starts it at its time and writes the messages in short batches (a broadcast id and a recipient cursor), so a large send never
  * blocks chat and resumes after a restart without a duplicate. A delivered message is the CHARACTER's own message in the player's
  * conversation with it (history, the audio route and the writer's context read it as such); it costs the player nothing and is not
- * the player's chat. The record keeps counts only: no player identity, no message content in any list or log.
+ * the player's chat. The record keeps counts only: no player identity. Its words, which an administrator wrote, are
+ * shown on the console's 广播 page alone: never in a log, an audit row or an export.
  */
 export class WebBroadcast {
   private readonly store: WebRuntimeStore;
@@ -499,13 +500,13 @@ export class WebBroadcast {
       percent,
     };
   }
-  /** The list: status, characters, time and the count of recipients. Never a player and never the text. */
+  /** The list: status, characters, the words sent, time and the count of recipients. Never a player. */
   list(auth: Auth) {
     this.actor(auth);
     return {
       broadcasts: this.store
         .all<Row>('SELECT * FROM web_broadcasts ORDER BY created_at DESC,id DESC LIMIT ?', BROADCAST_LIMITS.listMax)
-        .map((row) => this.view(row)),
+        .map((row) => ({ ...this.view(row), bubbles: JSON.parse(row.bubbles_json) as string[] })),
       recipients: this.recipientCount(),
     };
   }

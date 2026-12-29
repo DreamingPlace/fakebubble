@@ -5,7 +5,7 @@ export type ReviewListRow = {
   characterId: string;
   code: string;
   archived: boolean;
-  /** "YYYY-MM-DD": the day an archived transcript disappears. */
+  /** "YYYY-MM-DD": the day in Los Angeles an archived transcript disappears. */
   expiresOn: string | null;
   messages: number;
   failed: number;

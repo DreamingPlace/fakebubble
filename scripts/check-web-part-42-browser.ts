@@ -9,7 +9,9 @@ import { syntheticTone } from '../apps/server/platform/web-local-fake.ts';
  * Checks in a REAL browser (the console fixture, its OFFLINE provider and offline Fish):
  *   - 广播 compose: characters in console order, 1–3 bubbles with counters, a generated voice (cost on the button, confirmed by a second
  *     click, a take to listen to) and an uploaded WAV, 发送 asks in place with the numbers of characters and recipients;
- *   - the list moves (定时 / 发送中 / 已发送) and carries no player and no text; a scheduled one is edited and cancelled in the page;
+ *   - a send time is typed in Los Angeles time and stored as its UTC instant; a time the clocks skip is refused, one that occurs twice
+ *     asks PDT or PST first;
+ *   - the list moves (定时 / 发送中 / 已发送) and shows the text and no player; a scheduled one is edited and cancelled in the page;
  *   - a registered player's chat shows the received broadcast like any character message (a voice bubble with 转文字); a guest has none.
  *
  * usage: node scripts/check-web-part-42-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
@@ -164,35 +166,69 @@ try {
       await bar.getByRole('button', { name: /确认发送/ }).click();
       await admin.locator('.bc-row[data-state="sent"]').waitFor({ timeout: 30_000 });
       const listText = (await admin.locator('.bc-list').textContent()) ?? '';
-      check(!/大家好|今晚八点/.test(listText), 'the list carries no message content');
+      const words = await admin.locator('.bc-row[data-state="sent"] .bc-words p').allTextContents();
+      check(words.join('|') === '大家好呀|今晚八点有个小活动', `the history shows the text: ${words.join('|')}`);
       check(!/@|principal|player-/.test(listText), 'the list carries no identity');
       // ---- schedule, edit, cancel
-      const at = new Date(f.clock.now() + 3 * 3_600_000).toISOString();
+      const stored = () =>
+        f.store.get<{ send_at: number }>("SELECT send_at FROM web_broadcasts WHERE state='scheduled'")?.send_at;
+      const why = () => admin.locator('.bc-why').textContent();
+      const ask2 = admin.locator('.bc-confirm .ic[data-state="open"]');
+      const typeTime = async (day: string, time: string) => {
+        await admin.locator('#bc-day').fill(day);
+        await admin.locator('#bc-time').fill(time);
+      };
       await admin.locator('.bc-bubble').first().fill('明天见');
       await admin.locator('.bc-char[data-on="false"]').count();
       await admin.locator('.bc-char').first().click();
       await admin.locator('[data-seg="later"]').click();
-      await admin.locator('#bc-day').fill(at.slice(0, 10));
-      await admin.locator('#bc-time').fill(at.slice(11, 16));
+      await typeTime('2026-11-21', '20:38');
+      const box = await admin
+        .locator('#bc-time')
+        .evaluate((n: HTMLInputElement) => ({ inside: n.clientWidth, value: n.scrollWidth }));
+      check(box.value <= box.inside, `the time box cuts its value: ${JSON.stringify(box)}`);
+      if (shots) await admin.screenshot({ path: `${shots}/admin-time-1440.png`, fullPage: true });
       await admin.locator('#bc-send').click();
-      await admin
-        .locator('.bc-confirm .ic[data-state="open"]')
-        .getByRole('button', { name: /确认定时/ })
-        .click();
-      await admin.locator('.bc-row[data-state="scheduled"]').waitFor({ timeout: 15_000 });
+      await ask2.waitFor({ timeout: 5_000 });
+      const question = (await ask2.textContent()) ?? '';
+      check(question.includes('将在 2026-11-21 20:38 PST 由'), `the question repeats the typed time: ${question}`);
+      await ask2.getByRole('button', { name: /确认定时/ }).click();
+      const scheduledRow = admin.locator('.bc-row[data-state="scheduled"]');
+      await scheduledRow.waitFor({ timeout: 15_000 });
+      check(stored() === Date.parse('2026-11-22T04:38:00Z'), `20:38 PST is stored as its UTC instant: ${stored()}`);
+      check(
+        (await scheduledRow.textContent())?.includes('2026-11-21 20:38'),
+        'the list shows the time as it was typed',
+      );
       await admin.locator('.bc-row[data-state="scheduled"]').getByText('修改').click();
       await admin.locator('.bc-editbar[data-open="true"]').waitFor();
       await admin.locator('.bc-bubble').first().fill('后天见');
+      // the hour the clocks skip on 2027-03-14 does not exist; the hour that repeats on 2027-11-07 is never guessed
+      await typeTime('2027-03-14', '02:30');
+      check(
+        /2027-03-14 02:30 不存在/.test((await why()) ?? '') && (await admin.locator('#bc-send').isDisabled()),
+        `a time that does not exist is refused with the reason: ${await why()}`,
+      );
+      if (shots) await admin.screenshot({ path: `${shots}/admin-gap-1440.png`, fullPage: true });
+      await typeTime('2027-11-07', '01:30');
+      const twice = admin.locator('.bc-twice');
+      check(
+        (await twice.isVisible()) &&
+          (await twice.locator('[aria-pressed="true"]').count()) === 0 &&
+          /会出现两次/.test((await why()) ?? '') &&
+          (await admin.locator('#bc-send').isDisabled()),
+        `a time that occurs twice asks which one is meant: ${await why()}`,
+      );
+      await twice.getByText('PST').click();
+      if (shots) await admin.screenshot({ path: `${shots}/admin-twice-1440.png`, fullPage: true });
       await admin.locator('#bc-send').click();
-      await admin
-        .locator('.bc-confirm .ic[data-state="open"]')
-        .getByRole('button', { name: /保存修改/ })
-        .click();
+      await ask2.getByRole('button', { name: /保存修改/ }).click();
       await admin
         .locator('.bc-editbar[data-open="true"]')
         .waitFor({ state: 'detached', timeout: 1 })
         .catch(() => undefined);
       await wait(600);
+      check(stored() === Date.parse('2027-11-07T09:30:00Z'), `the second 01:30 (PST) is stored: ${stored()}`);
       if (shots) await admin.screenshot({ path: `${shots}/admin-list-1440.png`, fullPage: true });
       await admin.locator('.bc-row[data-state="scheduled"]').getByText('取消').click();
       await admin.locator('.bc-confirm .ic[data-state="open"]').getByRole('button', { name: '取消广播' }).click();

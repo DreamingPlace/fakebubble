@@ -11,6 +11,7 @@ import {
   chatReviewTablesExist,
   deleteArchivedChats,
   deleteArchivedTranscript,
+  reviewDay,
   REVIEW_ALPHABET,
 } from '../review/web-chat-review.ts';
 import { closedChatPolicy, ownerOpsInstalled } from './web-owner-ops-schema.ts';
@@ -24,8 +25,6 @@ const code = (value: unknown): value is string =>
 export const OWNER_BATCH_MAX = 200;
 /** 200 items of about 70 bytes, and the envelope. */
 export const OWNER_BODY_LIMIT = 32_768;
-const DAY = 86_400_000;
-const day = (at: number) => new Date(Math.floor(at / DAY) * DAY).toISOString().slice(0, 10);
 const exact = (value: unknown, names: string[]): Record<string, unknown> => {
   ensure(
     value &&
@@ -315,7 +314,7 @@ export class WebOwnerOps {
         .all<{ player_number: string; closed_at: number }>(
           'SELECT player_number,closed_at FROM web_closed_accounts ORDER BY closed_at DESC,player_number LIMIT 500',
         )
-        .map((r) => ({ playerNumber: r.player_number, closedOn: day(r.closed_at) })),
+        .map((r) => ({ playerNumber: r.player_number, closedOn: reviewDay(r.closed_at) })),
     };
   }
   saveClosedPolicy(auth: Auth, input: unknown) {

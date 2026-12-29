@@ -296,6 +296,20 @@ try {
 
   const aPage = await open(adminA, '管理员A批次');
   for (const code of aBatch.codes) await aPage.getByText(code).waitFor();
+
+  // ---- 兑换截止: the day typed in the form is the day in Los Angeles; the code can be redeemed to its last moment there ----
+  await ownerPage.locator('#tiers-name').fill('夏季批次');
+  await ownerPage.locator('.tiers-kind').getByText('不限量').click(); // this site has no points, which 每天补充 needs
+  await ownerPage.locator('#tiers-redeem-by').fill('2099-07-01');
+  await ownerPage.locator('#tiers-create').click();
+  await ownerPage.locator('tr.tiers-row', { hasText: '夏季批次' }).waitFor({ timeout: 15_000 });
+  assert.deepEqual(
+    store
+      .all<{ redeem_by: number }>('SELECT DISTINCT redeem_by FROM web_invite_codes WHERE redeem_by IS NOT NULL')
+      .map((row) => row.redeem_by),
+    [Date.parse('2099-07-01T23:59:59.999-07:00')],
+    'the end of 2099-07-01 in Los Angeles, stored as its UTC instant',
+  );
   assert.deepEqual(errors, [], 'no uncaught page errors');
   process.stdout.write('invite codes browser check: PASS\n');
 } catch (error) {

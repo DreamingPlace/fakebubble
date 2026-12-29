@@ -191,10 +191,14 @@ test('a scheduled broadcast fires with no other request, reaches registered play
     'a message of another conversation is not found',
   );
 
-  // ---- the list: counts only
+  // ---- the list: the words an administrator wrote and counts, never a player
   const listed = await f.call(`${base}/list`, admin, {});
   assert.equal(listed.broadcasts.length, 2);
-  assert.ok(!JSON.stringify(listed).includes('大家好'), 'no message content in the list');
+  assert.deepEqual(listed.broadcasts.map((b: { bubbles: string[] }) => b.bubbles).sort(), [
+    ['听我说一句'],
+    ['大家好', '今晚有个小活动'],
+  ]);
+  assert.ok(!JSON.stringify(listed).includes(principalA), 'no player in the list');
 
   // ---- purge: deleting an account removes its broadcast messages; the lifecycle audit is clean; the other player keeps them
   assert.deepEqual(await f.call(a('/delete'), A, { password: PASSWORD, confirm: '删除' }), {
