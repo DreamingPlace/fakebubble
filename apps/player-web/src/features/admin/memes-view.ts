@@ -492,7 +492,7 @@ export function memesView(root: HTMLElement, deps: Deps) {
   // ---- the two tabs -------------------------------------------------------------------------------------------------------------
   const libraryPanel = h(
     'div',
-    { class: 'mm-panel', attrs: { 'data-mm-panel': 'library' } },
+    { class: 'mm-panel ad-tip-bounds', attrs: { 'data-mm-panel': 'library' } },
     bar,
     confirmHost,
     error,

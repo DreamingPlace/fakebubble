@@ -85,7 +85,7 @@ export function worldView(root: HTMLElement, deps: Deps) {
   const empty = h('p', { class: 'cc-empty', text: '还没有玩家的建议。' });
   const list = h('ul', { class: 'cc-list', attrs: { 'aria-label': '世界背景列表' } });
   const more = h('button', { class: 'cc-more', text: '加载更多', attrs: { type: 'button' }, hidden: true });
-  const pane = h('section', { class: 'cc-detail', attrs: { 'aria-live': 'polite' } });
+  const pane = h('section', { class: 'cc-detail ad-tip-bounds', attrs: { 'aria-live': 'polite' } });
   pane.hidden = true;
   root.replaceChildren(
     h(

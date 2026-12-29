@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { startConsoleFixture } from './console-fixture-24b6.ts';
+import { NOW, startConsoleFixture } from './console-fixture-24b6.ts';
 import { importLongContent } from './console-long-content-24b7b.ts';
 import { COPY_AUDIT_SOURCE } from './admin-copy-audit-24b7d.ts';
 import { showSystemSections } from './console-system-mock-24b7g.ts';
@@ -14,6 +14,8 @@ import { showSystemSections } from './console-system-mock-24b7g.ts';
  *   B. 总览's one split (全部 / 按角色 / 按模型 × 回复 / 聊天人数 / 活跃 × 折线 / 柱状 / 饼图 × 24H / 7天 / 30天 / 90天): every enabled
  *      combination renders, a disabled one shows its reason, a legend entry hides and shows its series, hover shows every value and
  *      the total, no sideways scroll; the table follows the switch (no switch of its own) and its totals equal the chart's.
+ *   C. what opens or stands beside a table: 总览's opened row is inset from its table's edges, 怎么看's bubble never lies on the open
+ *      版本 menu of 关系与故事, and 消耗表 shows 不适用 for the calls on a player's own key.
  *
  * usage: node scripts/check-web-admin-24b7d-browser.ts [screenshot-dir] [report-json]   (run `pnpm web:player:build` first)
  *        AUDIT_REPORT_ONLY=1 prints the counts and exits 0; COPY_ONLY=1 runs section A only (how the "before" numbers of the PR
@@ -32,6 +34,16 @@ const check = (ok: boolean, message: string) => {
 let failure: unknown = null;
 try {
   await importLongContent(f);
+  // One settled call on a player's own key, as the ledger records it (provider `byok`, charged 0). It stands alone, without its reply.
+  f.store.db.exec('PRAGMA foreign_keys=OFF');
+  f.store.run(
+    `INSERT INTO web_provider_attempts(operation_id,phase,ordinal,principal_id,player_id,world_id,conversation_id,character_id,input_message_id,request_digest,policy_hash,wire_request_hash,voice_version,provider,model,price_id,max_units,held_micros,state,sent_at,settled_at,outcome,usage_units,charged_micros,created_at)
+    VALUES ('op-own-key','draft',-1,'p','p','w','c','jojo','m','a','a','a','v','byok','byok','price',10,1,'known',?,?,'succeeded',0,0,?)`,
+    NOW - 60_000,
+    NOW - 50_000,
+    NOW - 60_000,
+  );
+  f.store.db.exec('PRAGMA foreign_keys=ON');
   const list = await (await f.post('characters/list', {})).json();
   const lqy = list.characters.find((c: { displayName: string }) => c.displayName === '青野').characterId as string;
   const page = await f.context.newPage();
@@ -208,6 +220,56 @@ try {
     await measure('角色工作台 目录');
 
     if (process.env.COPY_ONLY) continue; // section A only (the "before" run on main, where B's switch does not exist)
+    // ---------------- C. opened rows, the 版本 menu, calls on a player's own key ----------------
+    await go('overview');
+    await page.locator('#admin-overview [aria-label="分组"] button', { hasText: /^按角色$/ }).click();
+    const byRole = page.locator('#admin-overview [aria-label="玩家统计（按角色）"]');
+    await byRole.locator('.ot-row').first().click();
+    await byRole.locator('.ot-panel[data-settled="true"]').waitFor({ timeout: 10_000 });
+    const inset = await byRole.evaluate((table: HTMLElement) => {
+      const edge = table.getBoundingClientRect();
+      const parts = [...table.querySelectorAll('.ot-panel[data-state="open"] :is(p, li)')].map((n) =>
+        n.getBoundingClientRect(),
+      );
+      return {
+        parts: parts.length,
+        left: Math.min(...parts.map((p) => p.left)) - edge.left,
+        right: edge.right - Math.max(...parts.map((p) => p.right)),
+      };
+    });
+    check(
+      inset.parts > 1 && inset.left >= 12 && inset.right >= 12,
+      `${size} 总览: an opened row runs into its table's edge (${JSON.stringify(inset)})`,
+    );
+    await go('cast', '.cs-grid');
+    await page.locator('.cs-versions-btn').click();
+    await page.locator('.cs-versions-pop').waitFor({ timeout: 10_000 });
+    await page.locator('.cs-grid-card > .cs-card-head .cs-hint-line').focus();
+    const covered = await page.evaluate(() => {
+      const [menu, tip] = ['.cs-versions-pop', '.cs-grid-card > .cs-card-head .cs-hint-line > .ad-tip'].map((s) =>
+        document.querySelector(s)!.getBoundingClientRect(),
+      ) as [DOMRect, DOMRect];
+      const over =
+        Math.min(menu.right, tip.right) > Math.max(menu.left, tip.left) &&
+        Math.min(menu.bottom, tip.bottom) > Math.max(menu.top, tip.top);
+      return { tip: tip.width > 0, over };
+    });
+    check(
+      covered.tip && !covered.over,
+      `${size} 关系与故事: 怎么看 lies on the 版本 menu (${JSON.stringify(covered)})`,
+    );
+    await go('costs');
+    await page.locator('#admin-costs [aria-label="时间范围"] button', { hasText: /^12小时$/ }).click();
+    const ownKey = page.locator('#admin-costs [aria-label="消耗表（按模型合计，最近几小时）"] .ot-row', {
+      hasText: 'byok',
+    });
+    await ownKey.waitFor({ timeout: 10_000 });
+    const charged = await ownKey
+      .locator('.ot-cell')
+      .last()
+      .evaluate((cell: HTMLElement) => cell.firstChild?.textContent);
+    check(charged === '不适用', `${size} 消耗表: a call on a player's own key costs 「${charged}」, not 不适用`);
+
     // ---------------- B. 总览's one split ----------------
     await go('overview');
     const press = async (group: string, label: string) => {

@@ -245,6 +245,9 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
 
   // The short ranges' 按模型: the settled calls of the window and what they were charged (no list price, no tokens there).
   type RecentRow = SpendRecentModel & { key: string };
+  // A reply on a player's own key is in the ledger under the provider `byok`, always charged 0: its cost is the player's, so no
+  // figure applies (0 would read as a free call).
+  const onPlayerKey = (r: RecentRow) => r.provider === 'byok';
   const recentTotals = openTable<RecentRow>({
     label: '消耗表（按模型合计，最近几小时）',
     className: 'cs-table',
@@ -264,8 +267,8 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
         label: '实际扣费',
         align: 'end',
         mono: true,
-        cell: (r) => dollars(r.chargedMicros),
-        tip: (r) => exactMoney(r.chargedMicros),
+        cell: (r) => (onPlayerKey(r) ? '不适用' : dollars(r.chargedMicros)),
+        tip: (r) => (onPlayerKey(r) ? '用玩家自己的 Key 调用，不从站点扣费' : exactMoney(r.chargedMicros)),
       },
     ],
     emptyText: '这段时间还没有供应商调用记录。',

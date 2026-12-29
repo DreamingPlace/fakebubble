@@ -42,7 +42,7 @@ export function bindTip(
     tip.style?.setProperty('--tip-y', `${Math.round(top - (origin?.top ?? 0))}px`);
   };
   const place = (x: number, y: number) => {
-    // x / y are relative to the anchor; keep the bubble inside the anchor's card on the right.
+    // x / y are relative to the anchor, and so is `left`.
     const box = anchor.getBoundingClientRect?.();
     const card = anchor.closest?.('.ad-tip-bounds, .wb-preview, .admin-member, .cs-card, .system-section, .wb-card') as
       | HTMLElement
@@ -52,13 +52,13 @@ export function bindTip(
     let left = x + GAP_X;
     // an undrawn bubble has no width yet: assume its widest (280, the CSS max) so it never runs out of its card
     const width = tip.offsetWidth || 280;
-    if (box && limit) left = Math.min(left, limit.right - box.left - width - 8);
-    // Never past the window's right edge either, whatever card it is in (a permission tip at 1280 was cut off).
-    const wide = typeof window !== 'undefined' ? window.innerWidth : 0;
-    if (box && wide) left = Math.min(left, wide - box.left - width - 8);
     // Never right of the card's edge: a bubble wider than the room right of its anchor shifts left, back to the card's own left edge at most.
-    const floor = box && limit ? Math.min(0, limit.left - box.left) : 0;
-    tip.style?.setProperty('--tip-x', `${Math.max(floor, Math.round(left))}px`);
+    if (box && limit)
+      left = Math.max(Math.min(left, limit.right - box.left - width - 8), Math.min(0, limit.left - box.left));
+    // The window has the last word, with or without a card: never past its right edge, then never past its left one.
+    const wide = typeof window !== 'undefined' ? window.innerWidth : 0;
+    if (box && wide) left = Math.max(Math.min(left, wide - box.left - width - 8), 8 - box.left);
+    tip.style?.setProperty('--tip-x', `${Math.round(left)}px`);
     tip.style?.setProperty('--tip-y', `${Math.round(y + GAP_Y)}px`);
   };
   anchor.addEventListener('mousemove', (event) => {

@@ -85,6 +85,7 @@ yet (see the top of `docs/ADMIN_LAYOUT.md`).
 | 系统状态 prices | `1.32 µ$ / 令牌`, 列头「微美元 / 单位」 | `$1.32 / 百万令牌`, column 「价格」, exact stored value on hover |
 | 总览 warning | N 个 UNKNOWN 调用 | N 次结果未确认的调用 |
 | 消耗表 | 按用户 | 按玩家类型 |
+| 消耗表, 1–48 小时 · 按模型, a call on a player's own key | $0.00 | 不适用 (hover: 用玩家自己的 Key 调用，不从站点扣费) |
 | 声音 / 预演 | 先填音色 referenceId | 先填音色编号 |
 | 预演 failed row, 对比 | `…（CODE）` | the sentence; code on hover + 复制代码 |
 | 测试对话 failed reply | 回复失败 · CODE | 这条回复没有成功：sentence; code on hover + 复制代码 |
@@ -230,7 +231,7 @@ labels, and this part does not reword labels.
 | 整份替换 (irreversible-ish: the explanation is allowed here, `data-irreversible`) | 会被移除 N · 会被覆盖 N (names, never ids) and one reason sentence per case (旧格式文件 / 没有来源草稿 / 草稿 #N 已不在记录里 / 草稿 #N 对不上), then 「将移除 N 项、覆盖 M 项。要回到现在这一稿，可以在草稿记录里恢复。」 |
 | problems | `N 个问题：合并后的草稿过不了，请改文件或换一边` · `N 个问题，必须先改文件` · `N 个问题不影响导入，但发布前要处理` · `N 条提醒`, grouped by the character they are about (the existing located-error style) |
 | after | 已合并 / 已替换 / 没有改动 · 草稿 #N |
-| 关系与故事 → 草稿记录 (a fold) | columns 草稿 · 时间 · 保存者 · 改动; the line of a row: `改了 N 处：角色 2 · 评分 1 …`, `导入文件 · …`, `恢复到 #N · …`, `起点（这之前的改动没有记录）`; 当前 · 恢复到这一稿 (asks in the row: 「把草稿 #N 的内容保存为草稿 #M（不发布）」, 取消 / 确认恢复); an opened row: 新增 / 改动 / 移除 + `角色 · 瓜瓜` and each changed field before → after |
+| 关系与故事 → 草稿记录 (a fold) | columns 草稿 · 时间 · 保存者 · 改动; the line of a row: `改了 N 处：角色 2 · 评分 1 …`, `导入文件 · …`, `恢复到 #N · …`, `起点（这之前的改动没有记录）`; 当前 · 恢复到这一稿 (asks in the row: 「把草稿 #N 的内容保存为草稿 #M（不发布）」, 取消 / 确认恢复); an opened row: 新增 / 改动 / 移除 + `角色 · 瓜瓜` and each changed field before → after; while it is read a skeleton, after a failed read only 草稿记录没有读取成功。 with 重试 |
 | errors | CAST_CONFLICTS_UNRESOLVED · CAST_RESOLUTION_UNKNOWN · CAST_REVISION_NOT_FOUND have sentences in `error-sentences.ts` |
 
 Nothing here publishes; the 草稿 and its history are the review and the way back.
