@@ -26,14 +26,14 @@ export function liveReplyStyle(store: Pick<BusinessStore, 'get'>): ReplyStyle {
 
 /**
  * Whether a stored 预演 request is in the live style, under this build's prompts. The flags are compared one by one because the policy
- * hash does not name 自然度新版. What the 网络梗 library matched (`memeHits`) is not style: switching entries keeps a proof.
+ * hash does not name 自然度新版. 网络梗 is not compared, neither its flag nor what the library matched (`memeHits`): switching it keeps a
+ * proof, so 新+档案 and 新+档案+梗 prove each other. The hash is checked against the request's own flags, not the live ones.
  */
 export function inLiveStyle(store: Pick<BusinessStore, 'get'>, promptHash: string, request: TextGenerationRequest) {
   const live = liveReplyStyle(store);
   return (
     (request.writer ?? 'v7') === live.writer &&
     (request.writerProfile === true) === live.profile &&
-    (request.writerMemes === true) === live.memes &&
     (request.naturalWriter === true) === live.naturalWriter &&
     promptHash === textPolicyHashFor(request)
   );

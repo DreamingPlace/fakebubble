@@ -984,6 +984,8 @@ const flagsOf = (request: TextGenerationRequest) =>
       .filter((key) => request[key] !== undefined)
       .map((key) => [key, request[key]]),
   );
+/** What a proof is compared on: 网络梗 is left out, so 新+档案 and 新+档案+梗 prove each other. */
+const proofStyle = (setting: Setting) => JSON.stringify({ ...flagsUnder(setting), writerMemes: undefined });
 const label = ({ writer, natural }: Setting) => `${writer} 自然度新版 ${natural ? 'on' : 'off'}`;
 
 /** The fixture with the two style switches, the 网络梗 library and approved clips, so a publish depends on its proof alone. */
@@ -1035,21 +1037,35 @@ function publishable(t: test.TestContext) {
 }
 
 for (const setting of SETTINGS)
-  test(`a 预演 under ${label(setting)} is written in that style and proves a publish only while that style is live`, async (t) => {
+  test(`a 预演 under ${label(setting)} is written in that style and proves a publish only while that style is live, 网络梗 aside`, async (t) => {
     const f = publishable(t);
     f.live(setting);
     const { previewId, request } = await f.preview();
     assert.deepEqual(flagsOf(request), flagsUnder(setting), 'the request freezes the live style');
-    const mine = JSON.stringify(flagsUnder(setting));
     for (const other of SETTINGS) {
       f.live(other);
-      const same = JSON.stringify(flagsUnder(other)) === mine;
+      const same = proofStyle(other) === proofStyle(setting);
       assert.equal(f.offered(previewId), same, `the 发布 list under ${label(other)}`);
       if (!same) assert.throws(() => f.publish(previewId), /VALID_PREVIEW_REQUIRED/, `publish under ${label(other)}`);
     }
     f.live(setting);
     assert.equal(f.publish(previewId).previewId, previewId);
   });
+
+for (const natural of [false, true])
+  for (const [before, after] of [
+    ['v8p', 'v8m'],
+    ['v8m', 'v8p'],
+  ] as const)
+    test(`a proof made under ${label({ writer: before, natural })} still proves after 网络梗 is switched ${after === 'v8m' ? 'on' : 'off'}`, async (t) => {
+      const f = publishable(t);
+      f.live({ writer: before, natural });
+      const { previewId, request } = await f.preview();
+      assert.equal(request.writerMemes === true, before === 'v8m');
+      f.live({ writer: after, natural });
+      assert.equal(f.offered(previewId), true);
+      assert.equal(f.publish(previewId).previewId, previewId);
+    });
 
 test('switching the 网络梗 library alone keeps a proof: the matched entry is frozen, not compared', async (t) => {
   const f = publishable(t);
