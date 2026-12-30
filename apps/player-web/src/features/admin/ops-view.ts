@@ -14,8 +14,8 @@ const percent = (value: number | null) => (value === null ? '—' : `${Math.roun
 
 /**
  * The stage-latency, review-rewrite, cache and embedding counters the server reports per UTC day. Shown in the
- * 技术指标 section of 系统状态; `title` names it there. The table stays hidden until its first rows arrive, so it never says
- * there is no data before anyone has asked.
+ * 技术指标 section of 系统状态; `title` names it there. The table stays hidden until it was read, so it never says
+ * there is no data before the server has answered.
  */
 export function opsView(
   root: HTMLElement,
@@ -144,10 +144,8 @@ export function opsView(
   function load(): Promise<boolean> {
     return list.read(
       () => deps.load(days),
-      (rows) => {
-        table.setRows(rows);
-        return [rows.length, '还没有运营数据。玩家产生回复后，每日统计会显示在这里。'];
-      },
+      // The table says itself, under its column names, that there is nothing yet.
+      (rows) => table.setRows(rows),
     );
   }
   return {
