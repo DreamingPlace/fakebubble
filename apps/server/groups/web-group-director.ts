@@ -29,6 +29,8 @@ export interface DirectorInput {
   members: readonly DirectorMember[];
   /** Whose line the first speaker follows, or null. */
   previous: string | null;
+  /** The turn is a short question right after `previous`'s reply, with no mention, quote or name: it asks whoever spoke last. */
+  followUp: boolean;
   /** How `from` feels about `to`, 0 to 5 stars; undefined = not set, which is not 0. */
   rating: (from: string, to: string) => number | undefined;
 }
@@ -44,10 +46,21 @@ export const DIRECTOR_SCORE = {
   starStep: 6,
   middleStars: 2.5,
   spokeLast: -25,
+  /** Instead of `spokeLast` when the turn is a follow-up to that member. */
+  followUp: 25,
   quiet: 8,
   /** The most a member gets by chance. */
   chance: 10,
 } as const;
+
+/** The longest text, in code points, that still counts as a short question. */
+const SHORT_QUESTION_MAX = 20;
+const QUESTION = /[?？]$|谁|哪|啥|什么|怎么|为什么|吗/u;
+/** Whether the player's text is a short question: it ends with a question mark or holds a question word. */
+export function isShortQuestion(text: string) {
+  const said = text.trim();
+  return [...said].length <= SHORT_QUESTION_MAX && QUESTION.test(said);
+}
 
 /** A number in [0, 1) that the seed and the label decide. */
 const unit = (seed: string, label: string) =>
@@ -72,7 +85,7 @@ function score(input: DirectorInput, member: DirectorMember, previous: string | 
     (member.named ? s.named : 0) +
     (member.onTopic ? s.onTopic : 0) +
     (stars === undefined ? 0 : (stars - s.middleStars) * s.starStep) +
-    (member.spokeLast ? s.spokeLast : 0) +
+    (member.spokeLast ? (input.followUp ? s.followUp : s.spokeLast) : 0) +
     (member.quiet ? s.quiet : 0) +
     unit(input.seed, `member:${member.characterId}`) * s.chance
   );

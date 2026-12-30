@@ -194,6 +194,66 @@ test('a member the player names or quotes answers first, and whoever just spoke 
   assert.notEqual(picked(), JIMI, 'nothing points at her: someone else');
 });
 
+test('a short question right after a reply goes back to its speaker, unless it points at someone else', async (t) => {
+  const f = setup(t, {}, 1);
+  const picked = () => f.planned().at(-1)!.character_id;
+  f.say('在吗', [JIMI]);
+  f.close();
+  await f.answer();
+  f.say('谁不戴啊?');
+  f.close();
+  assert.equal(picked(), JIMI, 'a follow-up');
+  await f.answer();
+  f.say('谁不戴啊?', [JOJO]);
+  f.close();
+  assert.equal(picked(), JOJO, 'a mention');
+  await f.answer();
+  const name = writerTeammates(f.store, '').find((mate) => mate.characterId === WEI)!.card.name;
+  f.say(`${name}戴吗?`);
+  f.close();
+  assert.equal(picked(), WEI, 'a name');
+  await f.answer();
+  f.say('我也不戴');
+  f.close();
+  assert.equal(f.operations().length, 5);
+  assert.notEqual(picked(), WEI, 'a statement');
+});
+
+test('a short question that does not come right after the last reply is no follow-up to it', async (t) => {
+  // Runs while a reply's writer call is out.
+  let during: (() => void) | undefined;
+  const lost = () => {
+    during?.();
+    during = undefined;
+    return false;
+  };
+  const f = setup(t, { lost }, 1);
+  const picked = () => f.planned().at(-1)!.character_id;
+  f.say('在吗', [JIMI]);
+  f.close();
+  during = () => {
+    f.say('谁不戴啊?');
+    f.close();
+  };
+  await f.answer();
+  assert.deepEqual(
+    f.messages().map((message) => message.author_id === JIMI),
+    [false, false, true],
+    'the reply arrives after the question',
+  );
+  assert.equal(f.operations().length, 2);
+  assert.notEqual(picked(), JIMI, 'the question was asked before the reply');
+  // Each new bubble skips a speaker whose call is not sent yet, so the player's own unanswered bubble comes before the question.
+  for (const text of ['我也不戴', '谁不戴啊?']) {
+    f.say(text);
+    await f.answer();
+    f.close();
+  }
+  assert.equal(f.messages().at(-2)!.body, '我也不戴');
+  assert.equal(f.operations().length, 4);
+  assert.notEqual(picked(), JIMI, 'the question follows an unanswered bubble');
+});
+
 test('a restart in the middle of a turn neither repeats a speaker nor loses one, and never picks again', async (t) => {
   const f = setup(t);
   f.say('在吗');

@@ -9,7 +9,7 @@ import { castTablesExist, latestPublication } from '../cast/cast-store.ts';
 import { writerTeammates } from '../generation/writer-roster.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { openGroupTurn } from './web-group-conversation.ts';
-import { directSpeakers } from './web-group-director.ts';
+import { directSpeakers, isShortQuestion } from './web-group-director.ts';
 import { readGroupSettings } from './web-group-settings.ts';
 import { webGroupTurnsInstalled } from './web-group-turns-schema.ts';
 import type { GroupOwner, WebGroups } from './web-groups.ts';
@@ -38,6 +38,7 @@ export interface PickedSpeakers {
   order: string[];
 }
 export interface TurnBubble {
+  message_id: string;
   body: string;
   mentioned_ids_json: string | null;
   quote_message_id: string | null;
@@ -78,16 +79,14 @@ export class WebGroupChain {
     const { availableIds } = openGroupTurn(this.store, this.groups, owner, groupId);
     const seed = this.nextSeed();
     const { maxSpeakers, speakerWeights } = readGroupSettings(this.store);
-    const lines = this.store
-      .all<{ author_id: string }>(
-        `SELECT author_id FROM messages WHERE world_id=? AND conversation_id=? AND author_kind='character'
-        ORDER BY seq DESC LIMIT ?`,
-        owner.world_id,
-        groupId,
-        RECENT_LINES,
-      )
-      .map((line) => line.author_id);
-    const previous = lines[0] ?? null;
+    const lines = this.store.all<{ id: string; author_id: string }>(
+      `SELECT id,author_id FROM messages WHERE world_id=? AND conversation_id=? AND author_kind='character'
+      ORDER BY seq DESC LIMIT ?`,
+      owner.world_id,
+      groupId,
+      RECENT_LINES,
+    );
+    const previous = lines[0]?.author_id ?? null;
     const mentioned = [
       ...new Set(bubbles.flatMap(({ mentioned_ids_json: ids }) => (ids ? (JSON.parse(ids) as string[]) : []))),
     ].filter((id) => availableIds.includes(id));
@@ -106,8 +105,26 @@ export class WebGroupChain {
     const names = new Map(
       writerTeammates(this.store, '').map(({ characterId, card }) => [characterId, [card.name, ...card.aliases]]),
     );
-    const text = castFold(bubbles.map((bubble) => bubble.body).join('\n'));
+    const body = bubbles.map((bubble) => bubble.body).join('\n');
+    const text = castFold(body);
     const said = (words: readonly string[]) => words.some((word) => text.includes(word));
+    const named = (characterId: string) =>
+      said((names.get(characterId) ?? []).map(castFold).filter((name) => [...name].length >= 2));
+    // The line the player was looking at: an unanswered bubble of theirs, or a reply that arrived after they asked, is no follow-up.
+    const before = this.store.get<{ id: string }>(
+      `SELECT id FROM messages WHERE world_id=? AND conversation_id=? AND seq<(SELECT seq FROM messages WHERE id=?)
+      ORDER BY seq DESC LIMIT 1`,
+      owner.world_id,
+      groupId,
+      bubbles[0]!.message_id,
+    );
+    // Any mention, quote or name counts here, also one of a character who cannot answer now.
+    const followUp =
+      !!before &&
+      before.id === lines[0]?.id &&
+      isShortQuestion(body) &&
+      !bubbles.some((bubble) => bubble.mentioned_ids_json || bubble.quote_message_id) &&
+      ![...names.keys()].some(named);
     return {
       seed,
       order: directSpeakers({
@@ -115,15 +132,16 @@ export class WebGroupChain {
         maxSpeakers,
         speakerWeights,
         previous,
+        followUp,
         rating: (from, to) => cast?.ratings[from]?.[to],
         members: availableIds.map((characterId) => ({
           characterId,
           mentioned: mentioned.includes(characterId) ? mentioned.indexOf(characterId) : null,
           quoted: quoted.has(characterId),
-          named: said((names.get(characterId) ?? []).map(castFold).filter((name) => [...name].length >= 2)),
+          named: named(characterId),
           onTopic: said(topicWords(cast, characterId)),
           spokeLast: characterId === previous,
-          quiet: !lines.includes(characterId),
+          quiet: !lines.some((line) => line.author_id === characterId),
         })),
       }),
     };
