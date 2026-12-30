@@ -66,6 +66,9 @@ reads 点数不够了 for both, in a group and in a private chat, and the header
 turn (in a private chat, one more reply). The lines about free messages and the invite code are for guests and for players who are
 not on points.
 
+A group's 当前大脑 and its 切换回复模型 entry (which names only the chosen model) mark Gemini 3.8 Flash with 群聊推荐. It is a label:
+nothing is switched, and a private chat never shows it.
+
 ## The owner's settings
 
 Group chat needs player model choice: while `PLAYER_MODEL_CHOICE_ENABLED` is not `true`, the business Worker treats
