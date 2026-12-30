@@ -9,6 +9,7 @@ export type FakeEvent = {
   target: FakeNode;
   key?: string;
   isComposing?: boolean;
+  keyCode?: number;
   shiftKey?: boolean;
   defaultPrevented: boolean;
   preventDefault(): void;

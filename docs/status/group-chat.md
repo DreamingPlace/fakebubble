@@ -53,6 +53,13 @@ The first reply is settled only once the turn is over (also before the group or 
 - every published reply was written by a cheaper backup model: the difference from the dearest of them is refunded;
 - a later speaker who fails ends the turn, and the charge stands.
 
+The page shows group prices wherever a group's screens show one: the header while the group side is open, 切换回复模型 in the ⋯
+menu, and 当前大脑. `GET /api/web/provider/groups` answers `priceMultiplier` beside the groups for this; the page multiplies the
+private prices of `GET /account` by it with the same rounding, and counts turns (轮) where a private chat counts bubbles (条). It is
+display only: the charge is worked out on the server at admission. A turn the balance cannot pay for is refused with
+`POINTS_INSUFFICIENT`, or `TRIAL_EXHAUSTED` when it cannot pay for a private reply either; in a group the player reads the same
+sentence for both.
+
 ## The owner's settings
 
 Group chat needs player model choice: while `PLAYER_MODEL_CHOICE_ENABLED` is not `true`, the business Worker treats

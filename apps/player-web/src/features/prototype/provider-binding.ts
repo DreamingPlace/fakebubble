@@ -22,7 +22,14 @@ import { accountCopy, openAccountSheet, type AccountSheetMode } from '../account
 import { inviteDialogHtml } from '../account/invite-dialog-html.ts';
 import { infoCopy, openMyInfo, quotaView, tierView, trialQuotaView } from '../account/my-info.ts';
 import { mountReviewBanners } from './review-banner.ts';
-import { backupNote, modelCopy, modelFooterNote, modelMenuItem, openModelPicker } from './model-picker.ts';
+import {
+  backupNote,
+  modelCopy,
+  modelFooterNote,
+  modelMenuItem,
+  openModelPicker,
+  type GroupPrice,
+} from './model-picker.ts';
 import { renderSignedOut, type SignedOutApi } from '../account/signed-out-page.ts';
 import { playerPrefs } from '../prefs/player-prefs.ts';
 import { lookCopy, openLookSheet } from './chat-look.ts';
@@ -288,9 +295,16 @@ export class LiveBinding {
       registered: this.hasLogin,
       login: () => void this.openAccount('login'),
       fail: (error: unknown) => this.fail(error),
+      priced: (group: GroupPrice | undefined) => {
+        if (this.groupPrice?.multiplier === group?.multiplier) return;
+        this.groupPrice = group;
+        this.renderAccess();
+      },
       chat: this.chatSession(),
     };
   }
+  /** Set while the group side is on the screen: the header then counts group turns. */
+  private groupPrice: GroupPrice | undefined;
   private chatSession(): ChatSession {
     return {
       row: (thread, message) => this.row(thread, message),
@@ -304,8 +318,15 @@ export class LiveBinding {
       stopVoice: () => this.stopVoice(),
       markUnanswered: (card, ids, state, text) => this.markUnanswered(card, ids, state, text),
       refreshAccess: () => this.refreshAccess(),
-      modelMenu: (name, accent) => this.modelMenu(name, accent),
-      fail: (error) => this.fail(error),
+      modelMenu: (name, accent, group) => this.modelMenu(name, accent, group),
+      // A group turn costs more than a private reply, so the balance can be too small for it and still pay for a private one. The
+      // server tells the two apart; the player reads what a private chat says when the points are used up.
+      fail: (error) =>
+        this.fail(
+          error instanceof ProviderApiError && error.code === 'POINTS_INSUFFICIENT'
+            ? new ProviderApiError(error.status, 'TRIAL_EXHAUSTED')
+            : error,
+        ),
       wait: (ms) => this.wait(ms),
     };
   }
@@ -507,23 +528,28 @@ export class LiveBinding {
   }
 
   /** The model picker entry of the chat's ⋯ menu, only for a player who can choose a model (PLAYER_MODEL_CHOICE_ENABLED). */
-  private modelMenu(characterName: string, accent: string) {
+  private modelMenu(characterName: string, accent: string, group?: GroupPrice) {
     const info = this.account.signedIn ? this.account.modelChoice : undefined;
     if (!info) return [];
     return [
-      modelMenuItem(info, () =>
-        openModelPicker({
-          info,
-          ...(this.account.signedIn && this.account.byok ? { byok: this.account.byok } : {}),
-          characterName,
-          accent,
-          api: this.api,
-          say: (message) => this.shell?.say(message),
-          onChanged: (next, byok) => {
-            if (this.account.signedIn) this.account = { ...this.account, modelChoice: next, ...(byok ? { byok } : {}) };
-            this.renderAccess();
-          },
-        }),
+      modelMenuItem(
+        info,
+        () =>
+          openModelPicker({
+            info,
+            group,
+            ...(this.account.signedIn && this.account.byok ? { byok: this.account.byok } : {}),
+            characterName,
+            accent,
+            api: this.api,
+            say: (message) => this.shell?.say(message),
+            onChanged: (next, byok) => {
+              if (this.account.signedIn)
+                this.account = { ...this.account, modelChoice: next, ...(byok ? { byok } : {}) };
+              this.renderAccess();
+            },
+          }),
+        group,
       ),
     ];
   }
@@ -558,7 +584,7 @@ export class LiveBinding {
       return access.remainingReplies === 0
         ? '免费消息已用完'
         : info?.metered
-          ? modelFooterNote(info)
+          ? modelFooterNote(info, this.groupPrice)
           : `免费消息剩余 ${access.remainingReplies} 条`;
     return `体验剩余 ${access.remainingReplies} 次`;
   }

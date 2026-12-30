@@ -13,6 +13,7 @@ import { readWebV7Request } from '../apps/server/generation/web-v7-request.ts';
 import { syntheticTone } from '../apps/server/platform/web-local-fake.ts';
 import { SYNTHETIC_TRIAL_FOOTER } from '../apps/server/conversation/web-vertical-publisher.ts';
 import { WEB_PROVIDER_WELCOME } from '../config/web-v1.ts';
+import { accountCopy } from '../apps/player-web/src/features/account/account-sheet.ts';
 import { cocreationCopy } from '../apps/player-web/src/features/cocreation/cocreation-sheet.ts';
 import { WebProviderBudget } from '../apps/server/budget/web-provider-budget.ts';
 import { finished } from './console-quiet.ts';
@@ -27,6 +28,8 @@ import { writeGroupSettings } from '../apps/server/groups/web-group-settings.ts'
  * mailbox; the player is the build in apps/player-web/dist (run `pnpm web:player:build` first).
  *
  * usage: node scripts/check-web-browser.ts [screenshot-dir]
+ * CHECK_BROWSER_ENGINE=webkit runs the account and group steps in WebKit (the engine for iOS) and stops there: the steps after them
+ * drag with real touches, which Playwright can only make in Chromium. The default is every step in Chromium.
  * Playwright is not a dependency of the repository: it is resolved from PLAYWRIGHT_MODULE, the working tree, or the usual global
  * tool directories, and the script exits with a clear message when no Chromium is available.
  */
@@ -251,10 +254,12 @@ const app = new WebProviderServer(store, config, clock, runner, undefined, undef
 });
 await app.listen();
 
-const { chromium } = loadPlaywright();
-const browser = await chromium.launch(
-  process.env.PLAYWRIGHT_CHROMIUM ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM } : {},
-);
+const { chromium, webkit } = loadPlaywright();
+const inWebkit = process.env.CHECK_BROWSER_ENGINE === 'webkit';
+const browser = inWebkit
+  ? await webkit.launch()
+  : await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM } : {});
+console.log(`engine: ${inWebkit ? 'webkit' : 'chromium'}`);
 // a first visit lands on a RANDOM character; this script's steps start from the first card, so every context
 // it opens fixes Math.random to 0 (the first character).
 const openContext = browser.newContext.bind(browser);
@@ -490,6 +495,20 @@ async function checkGroups(view: any) {
   await finished(view);
   await chat.getByRole('option', { name: '瓜瓜' }).click();
   await field.pressSequentially('周末去看海吧');
+  // The Enter that confirms a word of an input method sends nothing. WebKit fires it once the composition is over: only 229 is left.
+  const composed = await field.inputValue();
+  for (const key of [
+    { isComposing: true, keyCode: 229 },
+    { isComposing: false, keyCode: 229 },
+  ])
+    await field.evaluate(
+      (el: HTMLElement, init: object) =>
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init })),
+      key,
+    );
+  await finished(view);
+  assert.equal(await mine.count(), 0, 'Enter while composing sends nothing');
+  assert.equal(await field.inputValue(), composed);
   const reply = holdReply();
   try {
     await view.keyboard.press('Enter');
@@ -593,7 +612,25 @@ async function checkGroups(view: any) {
   await closeChat();
   // After a reload too. The ⋯ menu offers the reply model to a player who can choose one.
   Object.assign(store, { playerModelChoice: ['deepseek', 'gemini', 'xai'] });
+  // The account answer learned whether the free tier is on when the server started, before this part turned it on.
+  const features = app['application'].playerAccounts!['options'].features!;
+  Object.assign(features, { signupBonus: true });
   await load();
+  const player = store.get<{ id: string }>(
+    'SELECT principal_id id FROM web_player_logins WHERE email_norm=?',
+    EMAIL,
+  )!.id;
+  const setBalance = (points: number) =>
+    store.run('UPDATE web_points_balance SET balance=? WHERE principal_id=?', points, player);
+  setBalance(50);
+  await load();
+  // A private reply is 10 points and 2 for its voice; a group turn is twice that.
+  const headNote = view.locator('.head-note');
+  assert.equal(await headNote.textContent(), '剩余 50 点 · 约可聊 4 条');
+  await tab('群聊').click();
+  await headNote.filter({ hasText: '剩余 50 点 · 约可聊 2 轮' }).waitFor({ state: 'attached' });
+  await tab('私聊').click();
+  await headNote.filter({ hasText: '剩余 50 点 · 约可聊 4 条' }).waitFor({ state: 'attached' });
   await tab('群聊').click();
   await finished(view);
   await openChat();
@@ -603,9 +640,49 @@ async function checkGroups(view: any) {
     (await view.getByRole('menuitem').allInnerTexts()).map((text: string) => text.split('\n')[0]),
     ['成员', '切换回复模型', '重命名', '删除群聊'],
   );
+  const modelEntry = view.getByRole('menuitem', { name: '切换回复模型' });
+  assert.match(await modelEntry.innerText(), /DeepSeek · 约 20 点\/轮/);
+  await modelEntry.click();
+  const models = view.locator('.mp-sheet');
+  await models.waitFor();
+  await finished(view);
+  assert.equal(await models.locator('.mp-balance').innerText(), '剩余 50 点 · 约可聊 2 轮');
+  assert.deepEqual(await models.locator('.mp-prices b').allInnerTexts(), [
+    '约 20 点/轮',
+    '语音 +4',
+    '约 40 点/轮',
+    '语音 +4',
+    '约 50 点/轮',
+    '语音 +4',
+  ]);
+  await picture('group-model-sheet-420');
   await view.keyboard.press('Escape');
+  await models.waitFor({ state: 'detached' });
+
+  // Enough for a private reply, not for a group turn: the words of a private chat whose points are used up, and the bubble stays the
+  // player's own, on the right where it was, with their picture, and the draft in the field.
+  const sentEdge = await mine.last().locator('.text-bubble').boundingBox();
+  setBalance(15);
+  await field.fill('再约一次');
+  await field.press('Enter');
+  const unsent = chat.locator('.message-row.outgoing.not-sent');
+  await unsent.locator('.message-send-state').waitFor();
+  await view.locator('.toast.visible', { hasText: accountCopy.freeUsedUp }).waitFor();
+  assert.equal(await unsent.locator('.message-send-state').innerText(), '未发送 · 草稿已保留');
+  assert.equal(await field.inputValue(), '再约一次');
+  await finished(view);
+  await picture('group-chat-no-points-420');
+  const right = (box: { x: number; width: number }) => box.x + box.width;
+  const kept = await unsent.locator('.text-bubble').boundingBox();
+  const note = await unsent.locator('.message-send-state').boundingBox();
+  const place = await unsent.boundingBox();
+  assert.ok(Math.abs(right(kept) - right(sentEdge)) < 1, 'the unsent bubble ends where the sent ones end');
+  assert.ok(note.y >= kept.y + kept.height, 'what became of it is under it');
+  assert.ok(Math.abs(right(note) - right(place)) < 1, 'and on the right');
+  await field.fill('');
   await closeChat();
   Object.assign(store, { playerModelChoice: undefined });
+  Object.assign(features, { signupBonus: false });
 
   // On a computer the chat is where a private one is, under the pill, which still leaves it.
   await view.setViewportSize({ width: 1440, height: 900 });
@@ -776,6 +853,8 @@ async function checkGroups(view: any) {
   Object.assign(store, { publicFreeTier });
 }
 let failure: unknown;
+/** Thrown where a WebKit run ends: the clean-up is the same, and it is not a failure. */
+const webkitDone = new Error('the rest of the steps need Chromium');
 try {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 420, height: 860 } });
   const page = await context.newPage();
@@ -869,6 +948,7 @@ try {
   // 登录 from a second browser context (another device): cookies start empty.
   const other = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 420, height: 860 } });
   const second = await other.newPage();
+  second.on('pageerror', (error: unknown) => errors.push(String(error)));
   await other.addCookies([
     { name: cookieName, value: 'dead-cookie-value', url: origin, httpOnly: true, secure: true, sameSite: 'Lax' },
   ]);
@@ -884,6 +964,11 @@ try {
   const logged = (await other.cookies()).find((cookie: Cookie) => cookie.name === cookieName);
   assert.ok(logged && logged.httpOnly && logged.secure, 'login set a session cookie');
   await checkGroups(second);
+  if (inWebkit) {
+    assert.deepEqual(errors, [], 'no uncaught page errors');
+    process.stdout.write('browser check: PASS (WebKit: account and group steps only)\n');
+    throw webkitDone;
+  }
 
   // ---- the player's pages in a phone-sized browser ------------------------------------------------------------------
   // A fresh guest on a 390x844 phone: the stack of cards, the swipe, the welcome pill, the chat's own colour (kept across a reload),
@@ -1645,7 +1730,7 @@ try {
   assert.deepEqual(errors, [], 'no uncaught page errors');
   process.stdout.write('browser check: PASS\n');
 } catch (error) {
-  failure = error;
+  if (error !== webkitDone) failure = error;
 } finally {
   await browser.close();
   await app.close();
