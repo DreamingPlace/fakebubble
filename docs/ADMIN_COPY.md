@@ -206,7 +206,7 @@ Player pages: one line on the terms page (the license notice and its link); noth
 ## Changes made in 24b-7f (explanations out of the page)
 | Page | Sentence | Now |
 |---|---|---|
-| 测试对话 | 只显示匿名编号（角色名-四位编号）。不显示邮箱、昵称或账号；… 仍以匿名编号保留 180 天。 | tip of the page title (`toolbar` `titleTip`) |
+| 测试对话 | 只显示匿名编号（角色名-四位编号；群聊是群聊-四位编号-群号）。不显示邮箱、昵称或账号；… 仍以匿名编号保留 180 天。 | tip of the page title (`toolbar` `titleTip`) |
 | 模型与价格 · 审核模型 | 只影响此后发送的消息。 | tip of the heading 审核模型 (the switch's confirm says it too); only the reason a reader cannot switch stays |
 | 模型与价格 · 语音模型 | 只影响此后的语音；已生成的语音不变。 | tip of the heading 语音模型 (the switch's confirm says it too); only the reason a reader cannot switch (只读：仅主管理员可切换语音模型。) stays |
 | 积分发放 · 按规则批量补点 | 普通注册玩家补到 100 点；每日补充的玩家加 7 天的量，不超过上限。只补不扣，不限量的玩家不变。 | tip of the heading 按规则批量补点 (its danger zone keeps its note and confirm: the field says 输入「补点」; until it is typed the button and its hover tip both say 输入「补点」后才能按, then 按住 1.5 秒批量补点) |
@@ -305,6 +305,15 @@ Source: `apps/player-web/src/features/admin/models-view.ts`, `apps/player-web/sr
 | an administrator who is not the owner | the fields are disabled, no button, and the reason 只读：仅主管理员可修改群聊设置。 (`data-reason`) |
 | a failed read (owner only) | pill 没能读取, the error sentence and 重试 |
 | errors | 「群聊设置不符合要求：价格倍数 0.1–10，最多 8 人，各人数权重合计 100。」 (`GROUP_SETTINGS_INVALID`) · a reply skipped because the player spoke again: 「群聊里玩家又发了新消息，还没发出调用的这条回复跳过了。」 (`GROUP_SPEAKER_SKIPPED`) |
+
+## 群聊 (运营 → 测试对话)
+Source: `apps/player-web/src/features/admin/conversations-view.ts`, `apps/server/review/web-chat-review.ts`.
+
+| Where | Words |
+|---|---|
+| a group's row and title | **群聊-四位编号-群号**, e.g. 群聊-K7M2-CF5T9QX |
+| who speaks | the character's name (a private chat says 角色) |
+| a system line | **系统** · 玩家把 X 踢出了群聊 |
 
 ## 群聊 (系统状态 → 回复结束)
 | Where | Words |

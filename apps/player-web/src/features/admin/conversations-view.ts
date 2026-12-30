@@ -6,6 +6,7 @@ import type {
   ReviewListRow,
   ReviewScope,
 } from '../../services/conversations-admin-api.ts';
+import { isReviewGroup } from '../../../../../packages/contracts/web-chat-review.ts';
 import { h } from '../cocreation/h.ts';
 import { downloadText } from './preview/export.ts';
 import type { MakeExport } from './export/export-dialog.ts';
@@ -21,7 +22,7 @@ import { errorLine, sentenceOf } from './ui/error-line.ts';
 
 export const conversationsCopy = {
   title: '测试对话',
-  hint: '只显示匿名编号（角色名-四位编号）。不显示邮箱、昵称或账号；玩家昵称在文字里一律显示为〔昵称〕。账号或体验数据删除后，聊天文字仍以匿名编号保留 180 天。',
+  hint: '只显示匿名编号（角色名-四位编号；群聊是群聊-四位编号-群号）。不显示邮箱、昵称或账号；玩家昵称在文字里一律显示为〔昵称〕。账号或体验数据删除后，聊天文字仍以匿名编号保留 180 天。',
   empty: '还没有可查看的对话。玩家聊过天后会出现在这里。',
   deleted: '已删除',
   deletedOn: (day: string) => `已删除 · ${day}（洛杉矶时间）消失`,
@@ -32,7 +33,7 @@ export const conversationsCopy = {
   changed: '审核改动',
   plan: '她的想法（只有你看得到）',
   failedReply: '这条回复没有成功',
-  speaker: { player: '玩家', character: '角色', proactive: '角色（主动）', reset: '重新开始' } as const,
+  speaker: { player: '玩家', character: '角色', proactive: '角色（主动）', reset: '重新开始', system: '系统' } as const,
   prev: '上一页',
   next: '下一页',
   page: (page: number, pages: number, total: number) => `第 ${page} / ${pages} 页 · 共 ${total} 条`,
@@ -394,7 +395,7 @@ export function conversationsView(
       hoverValue(star, '加入说话档案');
       star.addEventListener('click', () =>
         deps.adoptLine!({
-          characterId: characterOf,
+          characterId: line.character?.characterId ?? characterOf,
           player: before && before.speaker === 'player' && before.status !== 'failed' ? before.text : '',
           reply: line.text,
           // The box opens right under this line.
@@ -407,7 +408,13 @@ export function conversationsView(
       'li',
       { class: `review-line is-${line.speaker}${failed ? ' is-failed' : ''}` },
       h('span', { class: 'review-time', text: line.time }),
-      h('span', { class: 'review-speaker', text: conversationsCopy.speaker[line.speaker] }),
+      h('span', {
+        class: 'review-speaker',
+        text:
+          line.speaker === 'character' && line.character
+            ? line.character.label
+            : conversationsCopy.speaker[line.speaker],
+      }),
       failed
         ? errorLine(line.errorCode, {
             class: 'review-text',
@@ -473,7 +480,8 @@ export function conversationsView(
         }),
         h('span', { class: 'admin-bar-spacer' }),
         exportOne,
-        exportAll,
+        // A group is no one character's.
+        ...(isReviewGroup(key.characterId) ? [] : [exportAll]),
         ...(deps.owner && deps.confirm && deps.isOwner?.() === true
           ? [
               (() => {

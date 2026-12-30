@@ -20,7 +20,7 @@ import { isPlayerTypedName } from '../identity/web-player-accounts.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { groupEvents } from './web-group-conversation.ts';
 import { readGroupSettings } from './web-group-settings.ts';
-import { webGroupsInstalled } from './web-groups-schema.ts';
+import { purgeGroupEvents, webGroupsInstalled } from './web-groups-schema.ts';
 
 /**
  * A registered player's groups: create, rename, add and remove members, delete, list. The only writer of the group tables; nothing
@@ -296,7 +296,7 @@ export class WebGroups {
           conversationId: row.id,
           characterId: EVERY_CHARACTER,
         });
-      this.store.run('DELETE FROM web_group_events WHERE group_id=?', row.id);
+      purgeGroupEvents(this.store, row.id);
       this.store.run('DELETE FROM web_group_members WHERE group_id=?', row.id);
       this.store.run('DELETE FROM web_groups WHERE id=?', row.id);
       return { deleted: true };

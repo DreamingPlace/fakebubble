@@ -199,6 +199,61 @@ test('an archived transcript says 已删除 with its date; 返回列表 goes bac
   assert.equal(f.view.current(), null);
 });
 
+test('a group transcript names each speaker and its system lines; ⭐ goes to the speaker; no export of "this character"', async (t) => {
+  const doc = installFakeDom(t);
+  const root = doc.createElement('div') as unknown as HTMLElement;
+  const key = { characterId: 'group:CF5T9QX', code: 'K7M2', archived: false };
+  const who = (characterId: string, label: string) => ({ characterId, label });
+  const line = (n: number, over: object) => ({ ...detail(key).lines[0]!, n, ...over });
+  const lines = [
+    line(1, { text: '大家好' }),
+    line(2, { speaker: 'character', character: who('jojo', 'JOJO'), text: '在' }),
+    line(3, { speaker: 'system', character: who('chen-jimi', '陈吉米'), text: '玩家把陈吉米踢出了群聊' }),
+    line(4, {
+      speaker: 'character',
+      character: who('wei-guagua', '瓜瓜'),
+      text: '',
+      status: 'failed',
+      errorCode: 'PROVIDER_FAILED',
+    }),
+  ];
+  // Through the client, so the reply's shape is checked too.
+  const api = new ConversationsAdminClient(async (path) =>
+    path === 'list'
+      ? {
+          rows: [row({ ...key, label: '群聊-K7M2-CF5T9QX' })],
+          page: 0,
+          pageSize: 50,
+          total: 1,
+          characters: [],
+        }
+      : { ...detail(key), label: '群聊-K7M2-CF5T9QX', lines, total: lines.length },
+  );
+  const adopted: string[] = [];
+  const view = conversationsView(root, {
+    api,
+    run: (work) => work(),
+    runLatest: (work) => void work(),
+    status: () => undefined,
+    disposed: () => false,
+    adoptLine: (input) => adopted.push(`${input.characterId}:${input.reply}`),
+  });
+  await view.load();
+  const el = root as unknown as FakeElement;
+  el.querySelectorAll('tbody tr')[0]!.click();
+  await flush();
+  assert.deepEqual(
+    el.querySelectorAll('.review-line').map((l) => l.querySelector('.review-speaker')!.textContent),
+    ['玩家', 'JOJO', '系统', '瓜瓜'],
+  );
+  const stars = el.querySelectorAll('.review-star');
+  assert.equal(stars.length, 1, 'only a reply that was sent');
+  stars[0]!.click();
+  assert.deepEqual(adopted, ['jojo:在']);
+  const buttons = el.querySelectorAll('button').map((b) => b.textContent);
+  assert.ok(buttons.includes('导出此对话 CSV') && !buttons.includes('导出该角色全部对话 CSV'));
+});
+
 test('list → detail clicks are never dropped: while a load runs, the newest click waits and wins', async (t) => {
   const f = setup(t);
   await f.view.load();
