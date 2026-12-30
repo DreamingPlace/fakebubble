@@ -5,6 +5,10 @@ import type { TextGenerationRequest } from '../../../../packages/contracts/index
 import type { WebProviderGroupHistory } from '../../../../packages/contracts/web-provider.ts';
 import { freezeInputSnapshot } from '../../../../apps/server/generation/web-input-snapshot.ts';
 import { freezeWebV7Request, readWebV7Request } from '../../../../apps/server/generation/web-v7-request.ts';
+import { publishDraft, readDraft, saveDraft } from '../../../../apps/server/cast/cast-store.ts';
+import { writeNaturalWriter } from '../../../../apps/server/generation/web-natural-writer.ts';
+import { writeWriter } from '../../../../apps/server/generation/web-writer-setting.ts';
+import { writerDraftMessages } from '../../../../apps/server/generation/writer-v8.ts';
 import { WebStageQueue } from '../../../../apps/server/admission/web-stage-queue.ts';
 import { TURN_MAX_BUBBLES, TURN_QUIET_MS } from '../../../../apps/server/turns/web-turn-schema.ts';
 import { WebTurns } from '../../../../apps/server/turns/web-turns.ts';
@@ -136,6 +140,82 @@ test('the frozen request: the natural path whatever the switches say, the member
   );
   assert.ok(!JSON.stringify(request).includes('私聊的话') && !JSON.stringify(request).includes(own.conversationId));
   for (const key of ['relationshipContext', 'sceneContext', 'opening']) assert.ok(!(key in request), key);
+});
+
+test('the members of a group count as mentioned for the cast: their shared story loads with nobody named; in private it does not', (t) => {
+  const f = setup(t);
+  const { store, clock } = f;
+  const story = (title: string, start: string, participants: string[]) => ({
+    title,
+    summary: `${title}的经过`,
+    details: '',
+    period: { start, end: '' },
+    participants,
+    boundary: '',
+    overrides: [],
+  });
+  const PAIR = '海边合照';
+  const { revision } = saveDraft(store, clock.now(), readDraft(store).revision, {
+    schema: 2,
+    world: { background: '同一家公司的练习生。' },
+    characters: Object.entries({ [WEI]: '魏瓜瓜', [JOJO]: '乔乔', [JIMI]: '陈几米' }).map(([characterId, name]) => ({
+      characterId,
+      identity: { oneLiner: `${name}，练习生`, names: [{ text: name }], aliases: [], selfConcept: '', prototype: null },
+      profile: '',
+      personality: '',
+      speech: { catchphrases: [], samples: [], avoid: [] },
+      experiences: [],
+      performance: '',
+      hidden: [],
+      unmapped: '',
+    })),
+    people: [],
+    ratings: {},
+    directions: [],
+    groups: [],
+    // The two latest lived stories are in every reply; the older two only when they are relevant.
+    stories: [
+      story(PAIR, '2024-01', [JOJO, JIMI]),
+      story('独自搬家', '2024-02', [JOJO]),
+      story('第一次试镜', '2026-01', [JOJO]),
+      story('拿到新吉他', '2026-02', [JOJO]),
+    ],
+    memes: [],
+  });
+  publishDraft(store, clock.now(), revision);
+  Object.assign(store, { castContext: true });
+  // The private chat selects its cast per reply too.
+  writeWriter(store, clock.now(), 'owner', 'v8p');
+  writeNaturalWriter(store, clock.now(), 'owner', true);
+  const TEXT = '你们俩最近怎么样';
+  const recent = ['第一次试镜', '拿到新吉他'];
+  /** The titles frozen with the request, and those its draft prints. */
+  const titles = (request: TextGenerationRequest) =>
+    [
+      request.cast!.view.stories,
+      JSON.parse(writerDraftMessages(request, 'deepseek')[1]!.content).castDynamic.stories as { title: string }[],
+    ].map((stories) => stories.map(({ title }) => title));
+
+  const { turns } = f.application;
+  turns.addBubble(f.player, { requestId: 'private', characterId: JOJO, text: TEXT, ipHash: 'a'.repeat(64) });
+  f.advance(TURN_QUIET_MS);
+  turns.pass();
+  const own = f.freeze(turns.view(f.player, JOJO).operationId!);
+  f.end(own.jobId);
+  assert.equal(own.naturalWriter, true);
+  assert.deepEqual(titles(own), [recent, recent]);
+
+  f.say(TEXT, { mentions: [JOJO] });
+  const request = f.freeze(f.close().operationId!);
+  assert.equal(request.scope.characterId, JOJO);
+  const shared = [PAIR, ...recent];
+  assert.deepEqual(titles(request), [shared, shared]);
+
+  // Only the current members count: once the other one of the pair has left, nothing makes their story relevant.
+  f.end(request.jobId);
+  f.application.groups.removeMember(f.player, f.groupId, JIMI);
+  f.say(TEXT, { mentions: [JOJO] });
+  assert.deepEqual(titles(f.freeze(f.close().operationId!)), [recent, recent]);
 });
 
 test('a turn waits with its bubbles stored, and is refused when the group cannot answer or the flag leaves the player out', (t) => {

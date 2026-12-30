@@ -43,7 +43,7 @@ import { AIMS, MAX_RECENT_AIMS, splitWriterOutput } from './writer-plan.ts';
 import type { WriterPlan } from './writer-plan.ts';
 import { isByokProvider } from '../../../packages/contracts/text-route.ts';
 import type { ByokProviderId } from '../../../packages/contracts/text-route.ts';
-import { CAST_SELECT_TURNS, castSelectFingerprint, selectCastView } from '../cast/cast-select.ts';
+import { CAST_SELECT_BUDGET, CAST_SELECT_TURNS, castSelectFingerprint, selectCastView } from '../cast/cast-select.ts';
 import { todayContextValid } from './today-context.ts';
 
 /**
@@ -610,13 +610,14 @@ function naturalDraftMessages(
 ) {
   const { character } = request;
   // Selecting again from a view this reply already selected gives the same view, so a frozen request goes out as frozen; a full view
-  // is cut down to what the player's latest messages need.
+  // is cut down to what the player's latest messages (and, in a group, its members) need.
   const players = request.messages
     .filter((message) => message.authorKind === 'player')
     .map((message) => message.text)
     .reverse()
     .slice(0, CAST_SELECT_TURNS);
-  const view = request.cast ? selectCastView(request.cast.view, players) : null;
+  const members = isGroupRequest(request) ? request.conversation!.members.map(({ name }) => name) : [];
+  const view = request.cast ? selectCastView(request.cast.view, players, CAST_SELECT_BUDGET, members) : null;
   const inCast = new Set(view?.others.map((other) => other.name));
   // A teammate the cast already holds keeps on the roster only what the cast does not have: her 公开资料.
   const outside = request.roster?.flatMap((card) => {
