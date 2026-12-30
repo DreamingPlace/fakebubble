@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   directSpeakers,
+  isShortQuestion,
   speakerCount,
   type DirectorInput,
   type DirectorMember,
@@ -24,6 +25,7 @@ const input = (seed: string, extra: Partial<DirectorInput> = {}): DirectorInput 
   speakerWeights: [25, 25, 25, 25],
   members: IDS.map((id) => member(id)),
   previous: null,
+  followUp: false,
   rating: () => undefined,
   ...extra,
 });
@@ -78,6 +80,36 @@ test('who speaks first: a mention, then a quote, then a name or topic; the one w
     ).slice(0, 2),
     ['c', 'b'],
   );
+});
+
+test('a follow-up question goes back to the one who just spoke; a plain statement does not', () => {
+  const first = (text: string) =>
+    new Set(
+      SEEDS.slice(0, 300).map(
+        (seed) =>
+          directSpeakers(
+            input(seed, {
+              members: [member('a', { spokeLast: true }), member('b'), member('c', { quiet: true })],
+              previous: 'a',
+              followUp: isShortQuestion(text),
+            }),
+          )[0],
+      ),
+    );
+  for (const text of [
+    '谁不戴啊?',
+    '谁不戴啊？',
+    '真的？',
+    '哪个',
+    '那是啥',
+    '说什么呢',
+    '怎么了',
+    '为什么呀',
+    '你戴吗 ',
+  ])
+    assert.deepEqual(first(text), new Set(['a']), text);
+  for (const text of ['我也不戴', '哈哈哈', '真的?我不信', `${'我今天'.repeat(7)}怎么办？`])
+    assert.ok(!first(text).has('a'), text);
 });
 
 test('the star rating toward the speaker before counts; a missing one is no rating, not zero stars', () => {

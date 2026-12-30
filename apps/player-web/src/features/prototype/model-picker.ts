@@ -9,6 +9,7 @@ import {
   type ModelChoiceInfo,
   type PlayerModelId,
 } from '../../../../../packages/contracts/player-models.ts';
+import { groupTurnPoints } from '../../../../../packages/contracts/web-groups.ts';
 import type { ByokState } from '../../../../../packages/contracts/byok.ts';
 import { byokCopy } from '../account/byok-sentences.ts';
 import { openByokSheet, type ByokApi } from '../account/byok-sheet.ts';
@@ -20,18 +21,25 @@ export const modelCopy = {
   brain: '脑子',
   /** The entry of the chat's ⋯ menu. */
   menuLabel: '切换回复模型',
-  menuSub: (info: ModelChoiceInfo) =>
-    info.metered
-      ? `${PLAYER_MODELS[info.selected].label} · ${modelCopy.perMessage(pointsOf(info, info.selected))}`
-      : PLAYER_MODELS[info.selected].label,
+  menuSub: (info: ModelChoiceInfo, group?: GroupPrice) => {
+    const { label } = PLAYER_MODELS[info.selected];
+    if (!info.metered) return label;
+    const points = pointsOf(shownPrices(info, group), info.selected);
+    return `${label} · ${group ? modelCopy.perTurn(points) : modelCopy.perMessage(points)}`;
+  },
   perMessage: (points: number) => `约 ${points} 点/条`,
+  /** A group's price is for the whole turn, however many members answer. */
+  perTurn: (points: number) => `约 ${points} 点/轮`,
   /** a row of the sheet: the price without the "约". */
   price: (points: number) => `${points} 点/条`,
   voice: (points: number) => `语音 +${points}`,
   current: '当前',
   balance: (points: number, messages: number) => `剩余 ${points} 点 · 约可聊 ${messages} 条`,
+  balanceTurns: (points: number, turns: number) => `剩余 ${points} 点 · 约可聊 ${turns} 轮`,
   confirm: (label: string, points: number, voicePoints: number) =>
     `之后用 ${label} · ${points} 点/条（语音 +${voicePoints}）。`,
+  confirmTurn: (label: string, points: number, voicePoints: number) =>
+    `之后用 ${label} · ${modelCopy.perTurn(points)}（语音 +${voicePoints}）。`,
   /** Invited players are not charged: no prices. */
   confirmFree: (label: string) => `之后用 ${label}。`,
   confirmButton: '换',
@@ -58,14 +66,40 @@ const MODEL_MARKS: Record<PlayerModelId, string> = {
 const pointsOf = (info: ModelChoiceInfo, id: PlayerModelId) =>
   info.models.find((entry) => entry.id === id)?.points ?? 0;
 
+/** Given where the prices shown are a group's; absent in a private chat. */
+export interface GroupPrice {
+  multiplier: number;
+}
+/**
+ * The prices as the chat on the screen charges them. The server rounds a group turn's whole price (text and voice) up once, so the
+ * voice shown is what it adds to that total.
+ */
+function shownPrices(info: ModelChoiceInfo, group?: GroupPrice): ModelChoiceInfo {
+  if (!group) return info;
+  const models = info.models.map((entry) => {
+    const points = groupTurnPoints(entry.points, group.multiplier);
+    return {
+      ...entry,
+      points,
+      voicePoints: groupTurnPoints(entry.points + entry.voicePoints, group.multiplier) - points,
+    };
+  });
+  const turn = models.find((entry) => entry.id === info.selected)!;
+  const repliesLeft = info.metered ? Math.floor(info.balance / (turn.points + turn.voicePoints)) : info.repliesLeft;
+  return { ...info, models, repliesLeft };
+}
+
 /** The footer line while the picker is on: replaces the old "free replies" count. */
-export const modelFooterNote = (info: ModelChoiceInfo) => modelCopy.balance(info.balance, info.repliesLeft);
+export const modelFooterNote = (info: ModelChoiceInfo, group?: GroupPrice) =>
+  group
+    ? modelCopy.balanceTurns(info.balance, shownPrices(info, group).repliesLeft)
+    : modelCopy.balance(info.balance, info.repliesLeft);
 
 /** The entry of the chat's ⋯ menu. */
-export function modelMenuItem(info: ModelChoiceInfo, open: () => void) {
+export function modelMenuItem(info: ModelChoiceInfo, open: () => void, group?: GroupPrice) {
   return {
     label: modelCopy.menuLabel,
-    sub: modelCopy.menuSub(info),
+    sub: modelCopy.menuSub(info, group),
     onSelect: open,
   };
 }
@@ -87,6 +121,8 @@ export function backupNote(
 
 export interface ModelPickerOptions {
   info: ModelChoiceInfo;
+  /** Opened from a group's chat: its prices are a group turn's. The choice is the same one as in a private chat. */
+  group?: GroupPrice | undefined;
   /** The character whose replies the model writes: kept for callers; the sheet is titled 当前大脑. */
   characterName: string;
   /** The character's accent colour: the picked row is outlined in it. */
@@ -103,7 +139,7 @@ export interface ModelPickerOptions {
 }
 
 export function openModelPicker(options: ModelPickerOptions) {
-  const { api } = options;
+  const { api, group } = options;
   let info = options.info;
   let byok = options.byok;
   const mountPoint = options.mount ?? document.body;
@@ -178,12 +214,12 @@ export function openModelPicker(options: ModelPickerOptions) {
   }
 
   const list = (picked?: PlayerModelId) => {
-    balance.textContent = info.metered ? modelFooterNote(info) : '';
+    balance.textContent = info.metered ? modelFooterNote(info, group) : '';
     balance.hidden = !info.metered;
     status.textContent = '';
     confirmBox.replaceChildren();
     body.replaceChildren(
-      ...info.models.map((entry) => {
+      ...shownPrices(info, group).models.map((entry) => {
         const model = PLAYER_MODELS[entry.id];
         const selected = entry.id === info.selected && !byok?.current;
         const lifted = entry.id === picked;
@@ -217,7 +253,7 @@ export function openModelPicker(options: ModelPickerOptions) {
             ? h(
                 'span',
                 { class: 'mp-prices' },
-                h('b', { text: modelCopy.price(entry.points) }),
+                h('b', { text: group ? modelCopy.perTurn(entry.points) : modelCopy.price(entry.points) }),
                 h('b', { text: modelCopy.voice(entry.voicePoints) }),
               )
             : null,
@@ -285,7 +321,13 @@ export function openModelPicker(options: ModelPickerOptions) {
                   'span',
                   { class: 'mp-prices' },
                   h('b', { class: 'is-free', text: byokCopy.free }),
-                  info.metered && voice !== null ? h('b', { text: byokCopy.voice(voice) }) : null,
+                  info.metered && voice !== null
+                    ? h('b', {
+                        text: group
+                          ? byokCopy.voiceTurn(groupTurnPoints(voice, group.multiplier))
+                          : byokCopy.voice(voice),
+                      })
+                    : null,
                 ),
               ),
             ]
@@ -303,7 +345,7 @@ export function openModelPicker(options: ModelPickerOptions) {
   };
 
   const confirm = (id: PlayerModelId) => {
-    const entry = info.models.find((item) => item.id === id)!;
+    const entry = shownPrices(info, group).models.find((item) => item.id === id)!;
     list(id);
     const sure = h('button', {
       class: 'acct-primary mp-sure',
@@ -338,7 +380,7 @@ export function openModelPicker(options: ModelPickerOptions) {
       h('p', {
         class: 'acct-intro mp-confirm',
         text: info.metered
-          ? modelCopy.confirm(PLAYER_MODELS[id].label, entry.points, entry.voicePoints)
+          ? modelCopy[group ? 'confirmTurn' : 'confirm'](PLAYER_MODELS[id].label, entry.points, entry.voicePoints)
           : modelCopy.confirmFree(PLAYER_MODELS[id].label),
         attrs: { role: 'status' },
       }),

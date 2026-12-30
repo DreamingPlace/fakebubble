@@ -254,6 +254,63 @@ test('a bubble with no answer keeps its draft; one refused for a member who left
   assert.ok(!f.log.some((entry) => entry.startsWith('fail')), 'the page shows 添加成员, not an error');
 });
 
+test('Enter that confirms a word of an input method never sends; the next Enter does', async (t) => {
+  const f = open(t);
+  await f.chat.opened();
+  f.field.value = 'nihao';
+  const enter = async (event: { isComposing?: boolean; keyCode: number }) => {
+    f.field.dispatch('keydown', { key: 'Enter', ...event } as never);
+    await f.settle();
+    return f.server.sent.length;
+  };
+  assert.equal(await enter({ isComposing: true, keyCode: 229 }), 0);
+  assert.equal(await enter({ isComposing: true, keyCode: 13 }), 0);
+  assert.equal(
+    await enter({ isComposing: false, keyCode: 229 }),
+    0,
+    'WebKit: the composition is over, the key is still its own',
+  );
+  assert.equal(f.field.value, 'nihao');
+  assert.equal(await enter({ isComposing: false, keyCode: 13 }), 1);
+  // With the list of members open the same Enter picks nobody.
+  f.field.value = '@';
+  f.field.dispatch('input');
+  await enter({ isComposing: false, keyCode: 229 });
+  assert.equal(f.field.value, '@');
+  await enter({ isComposing: false, keyCode: 13 });
+  assert.equal(f.field.value, '@瓜瓜 ');
+});
+
+test('refused for points: the bubble stays the player’s own, marked 未发送, the draft is kept and nothing is tried again', async (t) => {
+  const f = open(t);
+  await f.chat.opened();
+  f.server.refuse = new ProviderApiError(403, 'POINTS_INSUFFICIENT');
+  await f.send('在吗');
+  const [row] = f.rows();
+  assert.deepEqual(
+    [row!.classList.contains('outgoing'), row!.classList.contains('not-sent'), f.field.value, f.server.sent.length],
+    [true, true, '在吗', 1],
+  );
+  assert.match(row!.querySelector('.message-send-state')!.textContent, /^未发送/);
+  assert.ok(f.log.includes('fail POINTS_INSUFFICIENT'), 'the session is told the server’s code');
+});
+
+test('a batch refused after an earlier turn was answered is told once, and an old refusal not at all', async (t) => {
+  const f = open(t);
+  f.say('old', null, { operationId: 'op-old' });
+  f.say('unsent', null);
+  await f.chat.opened();
+  const beside: Turn = { ...idle, operationId: 'op-old', errorCode: 'POINTS_INSUFFICIENT' };
+  f.turns.push(() => beside);
+  await f.send('在吗');
+  assert.ok(f.log.includes('not-sent unsent,mine-1'));
+  assert.equal(f.log.filter((entry) => entry === 'fail POINTS_INSUFFICIENT').length, 1);
+  f.log.length = 0;
+  f.turns.push(() => ((f.history.at(-1)!.operationId = 'op-new'), beside));
+  await f.send('现在呢');
+  assert.ok(!f.log.some((entry) => /^(fail|not-sent)/.test(entry)), 'the latest bubble was answered');
+});
+
 test('an @name is a mention: the longest name that fits, once each', () => {
   const named = [
     { characterId: 'a', name: '小四' },

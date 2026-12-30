@@ -6,6 +6,7 @@ import { deckGestures } from './deck-gestures.ts';
 import { followChatViewport, stackCardWidth, widthChanged } from './mobile-layout.js';
 import type { LiveBinding, Shell } from './provider-binding.js';
 import { providerPeople, escapeCardText, type Person } from './provider-catalog-view.js';
+import { isSendKey } from '../chat/composer-keys.ts';
 import { wordmarkSvg } from '../brand/wordmark.js';
 import { playerFrame, setFrameProperties } from '../brand/avatar-frame.ts';
 import { playerPrefs } from '../prefs/player-prefs.ts';
@@ -517,7 +518,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
       saveEditor(index);
     });
     reply.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      if (isSendKey(event)) {
         event.preventDefault();
         send.click();
       }

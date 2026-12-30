@@ -6,6 +6,7 @@ import {
   GROUP_MEMBERS_MIN,
   GROUP_NAME_MAX,
   GROUPS_PER_PLAYER,
+  type GroupListView,
   type GroupView,
 } from '../../../packages/contracts/web-groups.ts';
 import type { WebProviderGroupEvent } from '../../../packages/contracts/web-provider.ts';
@@ -18,6 +19,7 @@ import { deleteLiveConversation } from '../characters/web-conversation-deletion.
 import { isPlayerTypedName } from '../identity/web-player-accounts.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { groupEvents } from './web-group-conversation.ts';
+import { readGroupSettings } from './web-group-settings.ts';
 import { webGroupsInstalled } from './web-groups-schema.ts';
 
 /**
@@ -129,7 +131,8 @@ export class WebGroups {
     return groupEvents(this.store, owner.world_id, groupId, since, until);
   }
 
-  list(owner: GroupOwner): { groups: GroupView[] } {
+  /** The groups, with the multiplier a turn in them is priced with now. */
+  list(owner: GroupOwner): GroupListView {
     this.admit(owner, 'read');
     return {
       groups: this.store
@@ -139,6 +142,7 @@ export class WebGroups {
           owner.world_id,
         )
         .map((row) => this.view(row)),
+      priceMultiplier: readGroupSettings(this.store).priceMultiplier,
     };
   }
 

@@ -23,11 +23,14 @@ export type GroupSettingsView = GroupSettings & { canChange: boolean };
 const whole = (value: unknown, min: number, max: number): value is number =>
   Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max;
 
+/** 0.1 to 10 in steps of 0.1. */
+const isPriceMultiplier = (value: unknown): value is number =>
+  typeof value === 'number' && whole(Math.round(value * 10), 1, 100) && Math.round(value * 10) / 10 === value;
+
 /** The field of these settings that is out of range, or null: the server refuses such a save and the console says which. */
 export function groupSettingsProblem(input: Record<keyof GroupSettings, unknown>): keyof GroupSettings | null {
   const { priceMultiplier, maxSpeakers, speakerWeights } = input;
-  const tenths = typeof priceMultiplier === 'number' ? Math.round(priceMultiplier * 10) : Number.NaN;
-  if (!whole(tenths, 1, 100) || tenths / 10 !== priceMultiplier) return 'priceMultiplier';
+  if (!isPriceMultiplier(priceMultiplier)) return 'priceMultiplier';
   if (!whole(maxSpeakers, 1, GROUP_MEMBERS_MAX)) return 'maxSpeakers';
   const weights =
     Array.isArray(speakerWeights) &&
@@ -51,6 +54,16 @@ export interface GroupView {
   canChat: boolean;
 }
 
+/** The answer of the group list: the groups, and what a turn in any of them costs (`GroupSettings.priceMultiplier`). */
+export interface GroupListView {
+  groups: GroupView[];
+  priceMultiplier: number;
+}
+
+/** What the page shows for a group turn whose private price is `points`: times the multiplier, in whole points, rounded up. */
+export const groupTurnPoints = (points: number, priceMultiplier: number) =>
+  Math.ceil((points * Math.round(priceMultiplier * 10)) / 10);
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 /** One group of an answer, or null when it is not one. */
@@ -67,4 +80,12 @@ export function parseGroupView(value: unknown): GroupView | null {
     read.push({ characterId: member.characterId, available: member.available });
   }
   return { groupId, name, createdAt: createdAt as number, members: read, canChat };
+}
+
+/** The answer of the group list, or null when it is not one. */
+export function parseGroupList(value: unknown): GroupListView | null {
+  if (!isRecord(value) || !Array.isArray(value.groups) || !isPriceMultiplier(value.priceMultiplier)) return null;
+  const groups = value.groups.map(parseGroupView);
+  if (!groups.every((group) => group !== null)) return null;
+  return { groups, priceMultiplier: value.priceMultiplier };
 }

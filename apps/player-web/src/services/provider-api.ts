@@ -20,7 +20,12 @@ import {
   isByokReason,
 } from '../../../../packages/contracts/byok.ts';
 import { parseBillingPage, type BillingPage } from '../../../../packages/contracts/player-billing.ts';
-import { parseGroupView, type GroupView } from '../../../../packages/contracts/web-groups.ts';
+import {
+  parseGroupList,
+  parseGroupView,
+  type GroupListView,
+  type GroupView,
+} from '../../../../packages/contracts/web-groups.ts';
 import { COCREATION_THEME_IDS } from '../../../../packages/contracts/cocreation-wordings.ts';
 import {
   parseWebProviderBootstrap,
@@ -449,10 +454,10 @@ export class ProviderApi implements WebProviderActions {
     return { cardIds: value.cardIds as string[] };
   }
   /** This player's groups, oldest first. Asked only where the account's features have `groupChat`: anywhere else it is NOT_FOUND. */
-  async groups(): Promise<GroupView[]> {
-    const value = record(await this.request('/groups'));
-    if (!Array.isArray(value.groups)) throw new ProviderApiError(0, 'PROTOCOL_INVALID');
-    return value.groups.map((group) => this.groupOf({ group }));
+  async groups(): Promise<GroupListView> {
+    const list = parseGroupList(await this.request('/groups'));
+    if (!list) throw new ProviderApiError(0, 'PROTOCOL_INVALID');
+    return list;
   }
   /** Idempotent on requestId, so an uncertain create is repeated as is. The server names a group that comes without a name. */
   async createGroup(input: { requestId: string; characterIds: string[] }): Promise<GroupView> {

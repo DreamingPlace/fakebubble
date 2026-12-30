@@ -1190,6 +1190,15 @@
 .page-shell .group-chat-card .mention {
   font-weight: 900;
 }
+/* a bubble that was not sent keeps its place on the right, with the player's picture beside it; what became of it goes under it */
+.page-shell .group-chat-card .message-row:is(.not-sent, .delivery-unconfirmed) {
+  flex-flow: row wrap;
+}
+.page-shell .group-chat-card .message-send-state {
+  order: 3;
+  flex-basis: 100%;
+  text-align: right;
+}
 
 /* the clips in turn: the one playing is outlined, the ones waiting are pale, a blocked one pulses until it is tapped */
 .group-chat-card .message-row {

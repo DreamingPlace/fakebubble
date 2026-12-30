@@ -517,6 +517,13 @@ test('cast selection at the new limits: 600 stories, 300 inside jokes, 600 group
   const tight = selectCastView(full, texts, 700);
   assert.ok(itemsSize(tight) <= 700 + 200);
   assert.ok(tight.stories.every((s) => s.summary !== ''));
+  // a group's members count as mentioned with nobody named, within the same budget, and selecting again changes nothing
+  const plural = messages('你们俩最近怎么样');
+  const group = ['林小满', '陈阿杰', '周屿'];
+  const together = selectCastView(full, plural, CAST_SELECT_BUDGET, group);
+  assert.ok(together.stories.length > selectCastView(full, plural).stories.length);
+  assert.ok(itemsSize(together) <= CAST_SELECT_BUDGET + 200);
+  assert.deepEqual(selectCastView(together, plural, CAST_SELECT_BUDGET, group), together);
   // the union of picks is the union of views (the pool of a rehearsal)
   const one = pickCastItems(full, messages('聊到火锅的时候'));
   const two = pickCastItems(full, messages('你和周屿最近怎么样'));

@@ -6,6 +6,7 @@ import {
   purgeGroupsCharacter,
   purgeGroupsWorld,
 } from '../../../../apps/server/groups/web-groups-schema.ts';
+import { installWebGroupSettings } from '../../../../apps/server/groups/web-group-settings.ts';
 import { WebGroups } from '../../../../apps/server/groups/web-groups.ts';
 import { webPublicFromEnv } from '../../../../config/web-public.ts';
 import {
@@ -24,6 +25,7 @@ function setup(t: test.TestContext, groupChat: 'testers' | 'all' | undefined = '
   const f = tiersFixture(t);
   installWebGroups(f.store);
   installWebGroupEvents(f.store);
+  installWebGroupSettings(f.store);
   Object.assign(f.store, { groupChat });
   const groups = new WebGroups(f.store as never, { now: () => f.clock() });
   const player = (name: string, signedUp = true) => {

@@ -11,6 +11,7 @@ import type { ChatSession } from '../chat/thread.ts';
 import { askConfirm, askText } from '../prototype/ask-dialog.ts';
 import { deckGestures } from '../prototype/deck-gestures.ts';
 import { stackCardWidth, widthChanged } from '../prototype/mobile-layout.ts';
+import type { GroupPrice } from '../prototype/model-picker.ts';
 import { orbitStyle, ringOffset } from '../prototype/orbit.ts';
 import type { Person } from '../prototype/provider-catalog-view.ts';
 import { groupCopy, groupErrors } from './copy.ts';
@@ -34,6 +35,8 @@ export interface GroupsLive {
   login(): void;
   /** Says what went wrong when the group screens have no words of their own for it. */
   fail(error: unknown): void;
+  /** What a group turn costs, while the group side is on the screen; undefined when it is not. */
+  priced(group: GroupPrice | undefined): void;
   /** The bubbles, the menu and the voice queue a group's chat shares with the private one. */
   chat: ChatSession;
 }
@@ -55,9 +58,16 @@ export async function mountGroupSide(options: {
   const { page, live, say } = options;
   const { api } = live;
   let groups: GroupView[] = [];
+  /** Nobody but a registered player pays for a turn, and theirs comes with the list. */
+  let price: GroupPrice = { multiplier: 1 };
+  const read = async () => {
+    const list = await api.groups();
+    groups = list.groups;
+    price = { multiplier: list.priceMultiplier };
+  };
   if (live.registered)
     try {
-      groups = await api.groups();
+      await read();
     } catch {
       return;
     }
@@ -225,15 +235,17 @@ export async function mountGroupSide(options: {
       return false;
     }
   };
+  const showPrices = () => live.priced(live.registered && page.dataset.side === 'group' ? price : undefined);
   /** Another tab, the console or an administrator can have changed the list. */
   const refresh = async () => {
     if (!live.registered) return;
     try {
-      groups = await api.groups();
+      await read();
     } catch (error) {
       if (codeOf(error) === 'NOT_FOUND') unmount();
       return;
     }
+    showPrices();
     if (page.isConnected) render();
   };
 
@@ -379,7 +391,7 @@ export async function mountGroupSide(options: {
         const group = groups.find((entry) => entry.groupId === key)!;
         const accent = membersIn(group)[0]?.look?.day.main ?? '';
         // The model is the player's own choice, the same as in a private chat.
-        return [members, ...live.chat.modelMenu(group.name, accent), ...rest];
+        return [members, ...live.chat.modelMenu(group.name, accent, price), ...rest];
       },
     });
     chats.set(key, chat);
@@ -445,6 +457,7 @@ export async function mountGroupSide(options: {
   privateDeck.id = 'private-side';
   const pill = sideSwitch({ private: privateDeck.id, group: side.id }, (to) => {
     page.dataset.side = to;
+    showPrices();
     if (to === 'private') {
       closeGroupPages();
       return;
@@ -458,11 +471,13 @@ export async function mountGroupSide(options: {
     for (const chat of chats.values()) chat.destroy();
     window.removeEventListener('resize', relayout);
     delete page.dataset.side;
+    showPrices();
     for (const part of [row, side, backdrop]) part.remove();
   };
   render();
   turnTo(0);
   page.dataset.side = pill.side;
+  showPrices();
   page.querySelector('.aura-stack')!.append(backdrop);
   main.append(side);
   main.before(row);
