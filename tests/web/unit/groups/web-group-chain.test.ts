@@ -19,8 +19,21 @@ import { syntheticSelection } from '../../fixtures/provider-selection.ts';
 const [WEI, JOJO, JIMI] = CAST;
 const ipHash = 'a'.repeat(64);
 
-function setup(t: TestContext, options: Parameters<typeof groupReplies>[1] = {}, speakers = 3) {
-  const f = groupChatFixture(t);
+/** The synthetic catalog with these 公开资料 lines, by character. */
+function withFacts(facts: Record<string, string[]>) {
+  const selection = syntheticSelection();
+  for (const { characterId, template } of selection)
+    if (facts[characterId]) (template as unknown as CharacterTemplate).publicFacts = facts[characterId];
+  return selection;
+}
+
+function setup(
+  t: TestContext,
+  options: Parameters<typeof groupReplies>[1] = {},
+  speakers = 3,
+  facts: Record<string, string[]> = {},
+) {
+  const f = groupChatFixture(t, 'all', withFacts(facts));
   const { store, clock, application } = f;
   const player = f.player('a@example.com');
   const weights = Array.from({ length: speakers }, (_, index) => (index === speakers - 1 ? 100 : 0));
@@ -201,10 +214,7 @@ test('a member the player names or quotes answers first, and whoever just spoke 
 test('a member whose 公开资料 the turn asks about answers first; a turn without such words is drawn as before', (t) => {
   let seed = '';
   const picker = (facts: Record<string, string[]>) => {
-    const selection = syntheticSelection();
-    for (const { characterId, template } of selection)
-      if (facts[characterId]) (template as unknown as CharacterTemplate).publicFacts = facts[characterId];
-    const { store, clock, application, player } = groupChatFixture(t, 'all', selection);
+    const { store, clock, application, player } = groupChatFixture(t, 'all', withFacts(facts));
     writeGroupSettings(store, clock.now(), 'owner', {
       priceMultiplier: 2,
       maxSpeakers: 3,
@@ -259,6 +269,44 @@ test('a short question right after a reply goes back to its speaker, unless it p
   f.close();
   assert.equal(f.operations().length, 5);
   assert.notEqual(picked(), WEI, 'a statement');
+});
+
+test("a short question about another member's 公开资料 is no follow-up; one about the last speaker's own, or a removed member's, is", async (t) => {
+  const f = setup(t, {}, 1, {
+    [JOJO]: ['养了一只叫拿铁的猫', '周末爱打羽毛球'],
+    [JIMI]: ['周末爱打羽毛球'],
+    [WEI]: ['从小学钢琴'],
+  });
+  let seed = '';
+  const chain = new WebGroupChain(f.store, f.clock, f.application.admission, f.application.groups, () => seed);
+  /** Right after `speaker`'s reply: everyone who answers a text first, over many seeds. */
+  const after = async (speaker: string) => {
+    f.say('在吗', [speaker]);
+    f.close();
+    await f.answer();
+    f.say('诶');
+    const { id } = f.messages().at(-1)!;
+    return (body: string) => {
+      const first = new Set<string>();
+      for (let index = 0; index < 40; index++) {
+        seed = `seed-${index}`;
+        const bubble = { message_id: id, body, mentioned_ids_json: null, quote_message_id: null };
+        first.add(chain.pick(f.player, f.groupId, [bubble]).order[0]!);
+      }
+      return [...first];
+    };
+  };
+  const afterJojo = await after(JOJO);
+  assert.deepEqual(afterJojo('你家猫叫什么'), [JOJO], 'her own');
+  f.close();
+  await f.answer();
+  const afterJimi = await after(JIMI);
+  assert.deepEqual(afterJimi('谁不戴啊?'), [JIMI], 'no such word');
+  assert.deepEqual(afterJimi('你家猫叫什么'), [JOJO], "another member's");
+  assert.deepEqual(afterJimi('羽毛球好玩吗'), [JIMI], 'both have it: the one who just spoke');
+  assert.deepEqual(afterJimi('钢琴难吗'), [WEI]);
+  f.application.groups.removeMember(f.player, f.groupId, WEI);
+  assert.deepEqual(afterJimi('钢琴难吗'), [JIMI], 'the one who has it is no longer in the group');
 });
 
 test('a short question that does not come right after the last reply is no follow-up to it', async (t) => {

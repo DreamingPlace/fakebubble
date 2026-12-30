@@ -110,6 +110,7 @@ export class WebGroupChain {
       const card = cards.get(characterId);
       return !!card && said([card.name, ...card.aliases].map(castFold).filter((name) => [...name].length >= 2));
     };
+    const known = (characterId: string) => said(factWords(cards.get(characterId)?.publicFacts));
     // The line the player was looking at: an unanswered bubble of theirs, or a reply that arrived after they asked, is no follow-up.
     const before = this.store.get<{ id: string }>(
       `SELECT id FROM messages WHERE world_id=? AND conversation_id=? AND seq<(SELECT seq FROM messages WHERE id=?)
@@ -118,13 +119,15 @@ export class WebGroupChain {
       groupId,
       bubbles[0]!.message_id,
     );
-    // Any mention, quote or name counts here, also one of a character who cannot answer now.
+    // Any mention, quote or name counts here, also one of a character who cannot answer now. A 公开资料 line counts only when it is
+    // another member's who can answer and not also `previous`'s own: otherwise the question is still for whoever spoke last.
     const followUp =
       !!before &&
       before.id === lines[0]?.id &&
       isShortQuestion(body) &&
       !bubbles.some((bubble) => bubble.mentioned_ids_json || bubble.quote_message_id) &&
-      ![...cards.keys()].some(named);
+      ![...cards.keys()].some(named) &&
+      (known(previous!) || !availableIds.some(known));
     return {
       seed,
       order: directSpeakers({
@@ -139,7 +142,7 @@ export class WebGroupChain {
           mentioned: mentioned.includes(characterId) ? mentioned.indexOf(characterId) : null,
           quoted: quoted.has(characterId),
           named: named(characterId),
-          onTopic: said([...topicWords(cast, characterId), ...factWords(cards.get(characterId)?.publicFacts)]),
+          onTopic: said(topicWords(cast, characterId)) || known(characterId),
           spokeLast: characterId === previous,
           quiet: !lines.some((line) => line.author_id === characterId),
         })),
