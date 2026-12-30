@@ -60,6 +60,8 @@ export const WRITER_V8_PROTOCOL_VERSION = 'plain_draft_guard_v8';
  * for them v8's draft differs from v7 in the prompt, not the sampling. The guard sends none, like v7's review.
  */
 export const WRITER_V8_TEMPERATURE = { deepseek: 1.2, xai: 1.0, gemini: 1.0 } as const;
+/** The same for a group request, where it differs: DeepSeek alone is lower there. Every other model keeps the value above. */
+export const WRITER_V8_GROUP_TEMPERATURE = { deepseek: 1.1 } as const;
 /** Visible-reply limit of the plain draft (the draft limits below hold 1,200 characters at most). */
 export const WRITER_V8_MAX_TOKENS = 2048;
 
@@ -210,7 +212,7 @@ export const groupChatFingerprint = () => [
 ];
 export const groupChatHash = () => createHash('sha256').update(JSON.stringify(groupChatFingerprint())).digest('hex');
 /** The pin: the generation Worker refuses a group request when the group notes do not hash to exactly this. */
-export const WRITER_GROUP_SHA256 = 'cf05c499c9c6c6a24bb139e13580a86a42980432b6d1fd7572bff20fa75562ad';
+export const WRITER_GROUP_SHA256 = 'f81aa6ae1a65837b4a0844a054ca7dac4f5cbb4496d1cbcbb509407f9cf0a25f';
 export const isGroupRequest = (request: Pick<TextGenerationRequest, 'conversation'>) =>
   request.conversation?.kind === 'group';
 /**
@@ -308,6 +310,7 @@ export function writerGuardTool(request: TextGenerationRequest) {
 export const writerProtocolFingerprint = () => [
   WRITER_V8_PROTOCOL_VERSION,
   WRITER_V8_TEMPERATURE,
+  WRITER_V8_GROUP_TEMPERATURE,
   WRITER_V8_MAX_TOKENS,
   BUBBLE_LIMITS,
   VOICE_BUBBLE_LIMITS,

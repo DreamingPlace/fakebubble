@@ -13,13 +13,15 @@ import { readWebV7Request } from '../apps/server/generation/web-v7-request.ts';
 import { syntheticTone } from '../apps/server/platform/web-local-fake.ts';
 import { SYNTHETIC_TRIAL_FOOTER } from '../apps/server/conversation/web-vertical-publisher.ts';
 import { WEB_PROVIDER_WELCOME } from '../config/web-v1.ts';
-import { accountCopy } from '../apps/player-web/src/features/account/account-sheet.ts';
+import { infoCopy } from '../apps/player-web/src/features/account/my-info.ts';
 import { cocreationCopy } from '../apps/player-web/src/features/cocreation/cocreation-sheet.ts';
+import { errorText } from '../apps/player-web/src/features/prototype/provider-binding.ts';
 import { WebProviderBudget } from '../apps/server/budget/web-provider-budget.ts';
 import { finished } from './console-quiet.ts';
 import { migrateProvider, openProviderStore } from './web-provider.ts';
 import { syntheticSelection } from '../tests/web/fixtures/provider-selection.ts';
 import { acceptedAuditEnvelope, draftEnvelope, plainEnvelope, writerCheckEnvelope } from '../tests/text-fixtures.ts';
+import { setPlayerModel } from '../apps/server/admission/web-points.ts';
 import { writeGroupSettings } from '../apps/server/groups/web-group-settings.ts';
 
 /**
@@ -676,7 +678,24 @@ async function checkGroups(view: any) {
   assert.match(await modelEntry.innerText(), /Gemini 3\.8 Flash · 约 40 点\/轮\s*群聊推荐/);
   await finished(view);
   await picture('group-model-menu-420');
+  // On the narrowest phone the name wraps, and 当前 beside it stays whole, on one line inside its pill.
+  await modelEntry.click();
+  await models.waitFor();
+  await view.setViewportSize({ width: 320, height: 640 });
+  await finished(view);
+  const current = await models.locator('[data-model="gemini"] .mp-tag').evaluate((el: Element) => {
+    const text = document.createRange();
+    text.selectNodeContents(el);
+    const [pill, word] = [el.getBoundingClientRect(), text.getBoundingClientRect()];
+    return { lines: text.getClientRects().length, spare: [pill.width - word.width, pill.height - word.height] };
+  });
+  assert.equal(current.lines, 1, '当前 is on one line');
+  assert.ok(Math.min(...current.spare) >= 0, `当前 fits its pill: ${current.spare}`);
+  await picture('group-model-sheet-320');
+  await view.setViewportSize({ width: 420, height: 860 });
+  await finished(view);
   await view.keyboard.press('Escape');
+  await models.waitFor({ state: 'detached' });
   await closeChat();
   // The same choice in a private chat has no label, in the menu or in the sheet.
   await tab('私聊').click();
@@ -702,15 +721,24 @@ async function checkGroups(view: any) {
   await openChat();
   await replies.nth(11).waitFor();
 
-  // Enough for a private reply, not for a group turn: the words of a private chat whose points are used up, and the bubble stays the
-  // player's own, on the right where it was, with their picture, and the draft in the field.
+  // An invited player on points, with enough for a private reply and not for a group turn: the page says the points are short, and the
+  // bubble stays the player's own, on the right where it was, with their picture, and the draft in the field.
+  store.run(
+    `INSERT INTO web_entitlements(id,principal_id,source,kind,daily_amount,total_cap,starts_at,created_at)
+    VALUES ('browser-invited',?,'admin','daily_refill',1,1000,?,?)`,
+    player,
+    clock.now(),
+    clock.now(),
+  );
+  const pointsShort = () => view.locator('.toast.visible', { hasText: errorText.POINTS_INSUFFICIENT }).waitFor();
+  const earn = view.locator('.site-head').getByRole('button', { name: infoCopy.earn });
   const sentEdge = await mine.last().locator('.text-bubble').boundingBox();
   setBalance(15);
   await field.fill('再约一次');
   await field.press('Enter');
   const unsent = chat.locator('.message-row.outgoing.not-sent');
   await unsent.locator('.message-send-state').waitFor();
-  await view.locator('.toast.visible', { hasText: accountCopy.freeUsedUp }).waitFor();
+  await pointsShort();
   assert.equal(await unsent.locator('.message-send-state').innerText(), '未发送 · 草稿已保留');
   assert.equal(await field.inputValue(), '再约一次');
   await finished(view);
@@ -722,8 +750,64 @@ async function checkGroups(view: any) {
   assert.ok(Math.abs(right(kept) - right(sentEdge)) < 1, 'the unsent bubble ends where the sent ones end');
   assert.ok(note.y >= kept.y + kept.height, 'what became of it is under it');
   assert.ok(Math.abs(right(note) - right(place)) < 1, 'and on the right');
-  await field.fill('');
+  // Points again: the same draft is sent, the bubble that was not leaves the chat, and the two members answer.
+  setBalance(100);
+  const earlier = await replies.count();
+  await field.press('Enter');
+  await unsent.waitFor({ state: 'detached' });
+  assert.equal(await mine.filter({ hasText: '再约一次' }).count(), 1);
+  await answered(earlier + 4);
+  await finished(view);
   await closeChat();
+  setBalance(15);
+  await load();
+  assert.equal(await earn.count(), 0, 'a private reply is still paid for');
+  await tab('群聊').click();
+  await headNote.filter({ hasText: '约可聊 0 轮' }).waitFor({ state: 'attached' });
+  await earn.waitFor();
+  await finished(view);
+  await picture('group-no-points-420');
+
+  // The same in a private chat, where not even one reply is paid for any more once the bubble is on its way.
+  await tab('私聊').click();
+  await finished(view);
+  await view.locator('.avatar-choice[aria-label^="选择"]').first().click();
+  await view.mouse.click(210, 380);
+  await view.waitForSelector('.page-shell[data-phase="chat"]');
+  await finished(view);
+  const own = view.locator('.card-slot.is-active');
+  const words = own.locator('.composer textarea');
+  await words.fill('在吗');
+  setPlayerModel(store, clock.now(), player, 'gemini');
+  await words.press('Enter');
+  const left = own.locator('.message-row.not-sent');
+  await left.waitFor();
+  await pointsShort();
+  assert.equal(await words.inputValue(), '在吗');
+  await finished(view);
+  await picture('private-chat-no-points-420');
+  setBalance(100);
+  // The reply takes a while, as a real one does: the page looks at the turn every 600 ms.
+  const answer = holdReply();
+  try {
+    await words.press('Enter');
+    await left.waitFor({ state: 'detached' });
+    assert.equal(await own.locator('.message-row.outgoing', { hasText: '在吗' }).count(), 1);
+    await own.locator('.chat-head strong', { hasText: '正在讲话中' }).waitFor();
+  } finally {
+    answer.release();
+  }
+  await own.locator('.message-row.incoming[data-message-id]').last().waitFor({ timeout: 60_000 });
+  setBalance(5);
+  await load();
+  assert.equal(await headNote.textContent(), '剩余 5 点 · 约可聊 0 条');
+  await picture('private-no-points-420');
+  await earn.click();
+  await view.locator('.earn-sheet').waitFor();
+  await view.keyboard.press('Escape');
+  await view.locator('.earn-sheet').waitFor({ state: 'detached' });
+  await tab('群聊').click();
+  await finished(view);
   Object.assign(store, { playerModelChoice: undefined });
   Object.assign(features, { signupBonus: false });
 

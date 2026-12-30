@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GROUP_MEMBERS_MAX, parseGroupView } from '../../../../../packages/contracts/web-groups.ts';
 import { syntheticProviderBootstrap } from '../../../../../packages/contracts/web-provider.ts';
-import { ProviderApi, ProviderApiError } from '../../../src/services/provider-api.ts';
+import { ProviderApi, ProviderApiError, type AccountTier } from '../../../src/services/provider-api.ts';
 import { membersOf, paintGroup, avatar, type Face, type Member } from '../../../src/features/groups/faces.ts';
 import { mountChatMenu } from '../../../src/features/cocreation/chat-menu.ts';
 import { mountGroupSide } from '../../../src/features/groups/group-side.ts';
@@ -133,9 +133,16 @@ test('the account answer says whether group chat is open; the page learns it wit
   }
 });
 
-/** A registered player on points, with a price list the server sent: DeepSeek 10, Gemini 20, voice 2. */
-async function onPoints(t: test.TestContext, balance: number, selected = 'deepseek') {
+const refill = { kind: 'daily_refill', dailyAmount: 20, cap: 200, expiresAt: null } as const;
+/** An invitation of so many points a day: its holder is on points like any registered player. */
+const invitation = { kind: 'daily_refill', unlimited: false, plan: refill } as const;
+/**
+ * A registered player on points, with a price list the server sent: DeepSeek 10, Gemini 20, voice 2. `refuse` is the server's answer
+ * to the next private bubbles.
+ */
+async function onPoints(t: test.TestContext, balance: number, tier?: AccountTier, selected = 'deepseek') {
   const { document } = dom(t);
+  const server = { refuse: '' };
   const modelChoice = {
     models: [
       { id: 'deepseek', points: 10, voicePoints: 2 },
@@ -146,11 +153,16 @@ async function onPoints(t: test.TestContext, balance: number, selected = 'deepse
     balance,
     repliesLeft: Math.floor(balance / 12),
     version: 2,
+    ...(tier?.plan ? { plan: tier.plan } : {}),
   };
   const bootstrap = syntheticProviderBootstrap();
+  for (const character of bootstrap.characters) character.availability = { state: 'available', personaVersion: 1 };
   const live = await LiveBinding.connect(
-    new ProviderApi(async (url) =>
-      Response.json(
+    new ProviderApi(async (url) => {
+      if (String(url).endsWith('/bubbles')) {
+        return Response.json({ error: { code: server.refuse } }, { status: 403 });
+      }
+      return Response.json(
         String(url).endsWith('/account')
           ? {
               signupEnabled: true,
@@ -161,28 +173,36 @@ async function onPoints(t: test.TestContext, balance: number, selected = 'deepse
               nickname: null,
               features: { groupChat: true, signupBonus: 10 },
               modelChoice,
+              ...(tier ? { tier } : {}),
             }
           : {
               ...bootstrap,
               fixture: false,
               access: { ...bootstrap.access, remainingReplies: modelChoice.repliesLeft, canSend: true },
             },
-      ),
-    ),
+      );
+    }),
   );
   const head = document.createElement('header');
   const note = document.createElement('span');
   note.className = 'head-note';
   head.append(note);
   const said: string[] = [];
+  const card = document.createElement('article');
+  for (const name of ['chat-body', 'sent-messages'])
+    card.append(Object.assign(document.createElement('div'), { className: name }));
   live.attach({
     head: real(head),
-    card: () => real(document.createElement('article')),
+    card: () => real(card),
     name: () => '瓜瓜',
     mark: () => '瓜',
     say: (message) => void said.push(message),
   });
-  return { document, live, note, said };
+  const send = async (text: string) => {
+    await live.send('wei-guagua', text, real(card));
+    await live.settled();
+  };
+  return { document, live, head, note, said, server, send };
 }
 
 test('a group turn’s prices, multiplier 2: the header, the ⋯ menu and 当前大脑 show what the server charges, by 轮', async (t) => {
@@ -206,7 +226,7 @@ test('群聊推荐 is on Gemini in a group, chosen or not, and nowhere in a priv
   for (const selected of ['deepseek', 'gemini'])
     for (const group of [{ multiplier: 2 }, undefined]) {
       const where = `${selected}, ${group ? 'group' : 'private'}`;
-      const { document, live } = await onPoints(t, 100, selected);
+      const { document, live } = await onPoints(t, 100, undefined, selected);
       const menu = () => live.groups!.chat.modelMenu('海边小分队', '', group as never);
       const head = document.createElement('header');
       const more = document.createElement('button');
@@ -224,17 +244,40 @@ test('群聊推荐 is on Gemini in a group, chosen or not, and nowhere in a priv
     }
 });
 
-test('a group turn refused for points says what a private chat says when they are used up; a dead network says so', async (t) => {
-  const { live, said } = await onPoints(t, 15);
-  const { chat } = live.groups!;
-  for (const code of ['TRIAL_EXHAUSTED', 'POINTS_INSUFFICIENT']) chat.fail(new ProviderApiError(403, code));
-  chat.fail(new TypeError('Failed to fetch'));
-  assert.deepEqual(said, [
-    '免费消息已用完，输入邀请码继续',
-    '免费消息已用完，输入邀请码继续',
-    '网络不太稳定，稍后再试试',
-  ]);
-});
+for (const [who, tier] of [
+  ['an invited player on points', invitation],
+  ['a registered player on points', { kind: 'registered', unlimited: false }],
+  ['a player on points whose tier the page was not told', undefined],
+] as const) {
+  test(`${who}, private: too few points says so and offers 获得点数, never the trial or an invite code`, async (t) => {
+    const { document, head, note, said, server, send } = await onPoints(t, 5, tier);
+    assert.equal(note.textContent, '剩余 5 点 · 约可聊 0 条');
+    assert.deepEqual(texts(head, '.head-hint'), ['获得点数']);
+    head.querySelector('.head-hint')!.click();
+    assert.ok(document.body.querySelector('.earn-sheet'));
+    // Below the cheapest reply, and below the chosen model's: the server has a code for each.
+    for (const code of ['TRIAL_EXHAUSTED', 'POINTS_INSUFFICIENT']) {
+      server.refuse = code;
+      await send('在吗');
+    }
+    assert.deepEqual(said, ['点数不够了', '点数不够了']);
+    assert.doesNotMatch(head.textContent, /免费|体验|邀请码/);
+  });
+
+  test(`${who}, group: enough for a private reply but not for a turn says the same`, async (t) => {
+    const { live, head, note, said } = await onPoints(t, 15, tier);
+    assert.deepEqual(texts(head, '.head-hint'), [], 'a private reply is still paid for');
+    live.groups!.priced({ multiplier: 2 });
+    assert.equal(note.textContent, '剩余 15 点 · 约可聊 0 轮');
+    assert.deepEqual(texts(head, '.head-hint'), ['获得点数']);
+    const { chat } = live.groups!;
+    for (const code of ['TRIAL_EXHAUSTED', 'POINTS_INSUFFICIENT']) chat.fail(new ProviderApiError(403, code));
+    chat.fail(new TypeError('Failed to fetch'));
+    assert.deepEqual(said, ['点数不够了', '点数不够了', '网络不太稳定，稍后再试试']);
+    live.groups!.priced(undefined);
+    assert.deepEqual(texts(head, '.head-hint'), [], 'back on the private side');
+  });
+}
 
 test('a list that does not arrive: the page is not touched', async (t) => {
   const { mount } = dom(t);

@@ -93,11 +93,12 @@ function shownPrices(info: ModelChoiceInfo, group?: GroupPrice): ModelChoiceInfo
   return { ...info, models, repliesLeft };
 }
 
+/** How many more replies of the chosen model the balance pays for; in a group, how many turns. */
+export const repliesLeft = (info: ModelChoiceInfo, group?: GroupPrice) => shownPrices(info, group).repliesLeft;
+
 /** The footer line while the picker is on: replaces the old "free replies" count. */
 export const modelFooterNote = (info: ModelChoiceInfo, group?: GroupPrice) =>
-  group
-    ? modelCopy.balanceTurns(info.balance, shownPrices(info, group).repliesLeft)
-    : modelCopy.balance(info.balance, info.repliesLeft);
+  modelCopy[group ? 'balanceTurns' : 'balance'](info.balance, repliesLeft(info, group));
 
 /** The entry of the chat's ⋯ menu. */
 export function modelMenuItem(info: ModelChoiceInfo, open: () => void, group?: GroupPrice) {

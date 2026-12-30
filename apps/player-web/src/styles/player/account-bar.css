@@ -31,6 +31,15 @@
   color: #615044;
   margin-right: 12px;
 }
+/* the next step as a button (获得点数, when the points do not pay for a reply) */
+button.head-hint {
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 .site-head:has(.head-hint) .head-note {
   margin-right: 8px;
 }
@@ -51,6 +60,9 @@
     flex-basis: 100%;
     margin: 0;
     text-align: right;
+  }
+  button.head-hint {
+    min-height: 44px;
   }
   .head-actions {
     gap: 4px;

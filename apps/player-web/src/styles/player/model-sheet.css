@@ -125,6 +125,7 @@
   gap: 2px;
 }
 .mp-tag {
+  flex: none;
   border-radius: 999px;
   color: #fff;
   font-style: normal;

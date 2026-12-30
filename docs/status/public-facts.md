@@ -32,6 +32,13 @@ A teammate's lines:
 
 The v7 writer (旧) reads none of them.
 
+## Who answers in a group
+
+A member's own lines also put that member on topic when a group turn's speakers are drawn ([group chat](group-chat.md)): with
+老家在成都, a turn that says 成都 or 老家. The words are those of 2 or more characters the segmenter finds in a line, without fillers
+such as 一只 or 喜欢, and the one-character animals 猫, 狗, 兔, 鸟, 鱼 and 龟 wherever they stand in it. They work with or without a
+published cast file, and whichever writer is on.
+
 ## Pins
 
 The four notes are pinned by their sha256 in `tests/web/unit/generation/web-public-facts.test.ts`:

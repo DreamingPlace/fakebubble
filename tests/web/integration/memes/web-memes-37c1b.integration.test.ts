@@ -1006,8 +1006,8 @@ test('export: category, source, on/off and deleted columns; uploading the export
 
 test("the pins: 旧, 新, 新+档案 and 新+档案+梗 are exactly main's; this moves none of them", () => {
   // 新 as main pins it; the two combined pins are COMPUTED from the pinned parts (profile and memes words), never copied.
-  const PROTOCOL = '02136850a4fe300b80d87d3feea83e4e14379487b3e55c73dc7848abb5ad0845';
-  const NEW_PROMPT = '168184076df3f8404beeb9a73032972d52a57df60a41ae4e28e4ff9e0d170741';
+  const PROTOCOL = '0ac971113108e354784a6f33419db353f35e3406b10b1065f1ae9e862e98e255';
+  const NEW_PROMPT = 'bc88c48531295d5a0a11a87a558f947597224d10d82401265639a98c79dec9c0';
   const combined = (parts: string[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
   assert.deepEqual(writerPins(), { protocolDigest: PROTOCOL, promptDigest: NEW_PROMPT });
   assert.deepEqual(writerPins(true), {

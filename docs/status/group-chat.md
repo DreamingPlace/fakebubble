@@ -8,7 +8,8 @@ A turn's speakers are drawn once, when the turn closes, by
 - How many: drawn from the group settings (the weight of each count, up to the maximum), never more than the members who can
   answer now.
 - In what order, by score: @mentioned (several keep the order they were written), then quoted, then named or on topic (the words of
-  the cast's stories, inside jokes and groups the member is part of), the cast's star rating toward the speaker before (a missing
+  the cast's stories, inside jokes and groups the member is part of, and of the member's own
+  [公开资料](public-facts.md#who-answers-in-a-group)), the cast's star rating toward the speaker before (a missing
   rating adds and takes nothing; 0 stars counts as 0), a penalty for whoever spoke last in the group, a small boost for members
   with none of its last six lines, and a little chance from a seed stored with the turn. The penalty is a bonus of the same size when
   the turn is a follow-up: a short question (at most 20 characters; it ends with ? or ？, or holds 谁, 哪, 啥, 什么, 怎么, 为什么 or
@@ -59,8 +60,10 @@ The page shows group prices wherever a group's screens show one: the header whil
 menu, and 当前大脑. `GET /api/web/provider/groups` answers `priceMultiplier` beside the groups for this; the page multiplies the
 private prices of `GET /account` by it with the same rounding, and counts turns (轮) where a private chat counts bubbles (条). It is
 display only: the charge is worked out on the server at admission. A turn the balance cannot pay for is refused with
-`POINTS_INSUFFICIENT`, or `TRIAL_EXHAUSTED` when it cannot pay for a private reply either; in a group the player reads the same
-sentence for both.
+`POINTS_INSUFFICIENT`, or `TRIAL_EXHAUSTED` when it cannot pay for a private reply either. A player on points or with an invitation
+reads 点数不够了 for both, in a group and in a private chat, and the header offers 获得点数 while the balance does not pay for one more
+turn (in a private chat, one more reply). The lines about free messages and the invite code are for guests and for players who are
+not on points.
 
 A group's 当前大脑 and its 切换回复模型 entry (which names only the chosen model) mark Gemini 3.8 Flash with 群聊推荐. It is a label:
 nothing is switched, and a private chat never shows it.
@@ -107,7 +110,7 @@ natural reply (see [natural-guard.md](natural-guard.md)); a group adds two notes
 together in
 [`writer-v8.ts`](../../apps/server/generation/writer-v8.ts):
 
-- `WRITER_GROUP_SHA256 = cf05c499c9c6c6a24bb139e13580a86a42980432b6d1fd7572bff20fa75562ad`.
+- `WRITER_GROUP_SHA256 = f81aa6ae1a65837b4a0844a054ca7dac4f5cbb4496d1cbcbb509407f9cf0a25f`.
   `groupChatFingerprint()` covers the [writer's note](../../prompts/group/group-writer.md), the
   [guard's note](../../prompts/group/group-guard.md), the `distress` key the guard's tool gains and the number of bubbles one
   member may answer with (2). The hash is the SHA-256 of the JSON-serialized fingerprint.
@@ -122,6 +125,9 @@ provider call. A mismatch refuses generation with `WEB_WRITER_PIN_MISMATCH`.
 
 Adjacent bubbles of a group reply that say the same thing (the same letters and digits, leaving out punctuation and the closing
 sound; emoji-only lines must be equal) are merged into the first before the limit of 2 is applied.
+
+A group's DeepSeek draft is sampled at 1.1 (`WRITER_V8_GROUP_TEMPERATURE`), a private one at 1.2; the other models have one value for both.
+The group pin does not cover this: the [v8 prompt and protocol digests](part-58.md#pins-since-a-groups-deepseek-draft-temperature-is-11) do.
 
 What a group request holds, and what it leaves out:
 
