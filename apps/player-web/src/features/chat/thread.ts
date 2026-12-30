@@ -4,6 +4,7 @@
  */
 import type { WebProviderCharacterId, WebProviderMessage } from '../../../../../packages/contracts/web-provider.ts';
 import type { ChatMenuItem } from '../cocreation/chat-menu.ts';
+import type { GroupPrice } from '../prototype/model-picker.ts';
 import type { QuoteDraft } from './quote.ts';
 
 /** A message as a chat shows it. A group reply can ask not to be played by itself. */
@@ -44,8 +45,8 @@ export interface ChatSession {
   ): void;
   /** Reads access and balance again; throws when the signed-in identity is no longer this page's. */
   refreshAccess(): Promise<void>;
-  /** The 切换回复模型 entry of a chat's ⋯ menu, for a player who can choose one. */
-  modelMenu(name: string, accent: string): ChatMenuItem[];
+  /** The 切换回复模型 entry of a group's ⋯ menu, with the prices of a group turn, for a player who can choose one. */
+  modelMenu(name: string, accent: string, group: GroupPrice): ChatMenuItem[];
   fail(error: unknown): void;
   wait(ms: number): Promise<void>;
 }

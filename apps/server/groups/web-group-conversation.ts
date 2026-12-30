@@ -1,5 +1,7 @@
+import type { WebProviderGroupEvent } from '../../../packages/contracts/web-provider.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { emptySession } from '../../../packages/domain/schedule.ts';
+import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import type { GroupOwner, WebGroups } from './web-groups.ts';
 
@@ -44,6 +46,30 @@ export function groupOf(
       )
       .map((row) => row.character_id),
   };
+}
+
+/**
+ * What happened in the group from `since` (included) until `until` (excluded), in order: the members the player removed. A
+ * character being deleted is not named any more, although its rows go only when the deletion gets to them.
+ */
+export function groupEvents(
+  store: BusinessStore,
+  worldId: string,
+  groupId: string,
+  since: number,
+  until: number,
+): WebProviderGroupEvent[] {
+  return store
+    .all<WebProviderGroupEvent>(
+      `SELECT e.seq,e.kind,e.character_id characterId,e.created_at createdAt FROM web_group_events e
+      JOIN web_groups g ON g.id=e.group_id AND g.world_id=?
+      WHERE e.group_id=? AND e.created_at>=? AND e.created_at<? ORDER BY e.seq`,
+      worldId,
+      groupId,
+      since,
+      until,
+    )
+    .filter((event) => !webCharacterDeleted(store, event.characterId));
 }
 
 /**

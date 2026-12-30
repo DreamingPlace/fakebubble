@@ -94,6 +94,34 @@ test('the draft: the same system message as in private, and who is in the group,
   assert.ok(!own[1]!.content.includes('group'));
 });
 
+test('what happened in the group is a system line in its place, for the writer and the guard; no other byte moves', () => {
+  const plain = talk(true);
+  const at = (index: number) => plain.now - 60_000 + index * 1_000;
+  const request = { ...plain, messages: plain.messages.map((m, index) => ({ ...m, createdAt: at(index) })) };
+  const groupEvents = [
+    { at: at(3) + 1, text: '你把离队踢出了群聊' },
+    { at: at(4) + 1, text: '你把路人踢出了群聊' },
+  ];
+  for (const written of [
+    (r: TextGenerationRequest) => writerDraftMessages(r),
+    (r: TextGenerationRequest) => writerGuardMessages(r, DRAFT(['好呀'])),
+  ]) {
+    const was = written(request),
+      now = written({ ...request, groupEvents });
+    assert.equal(now[0]!.content, was[0]!.content, 'the system message is the same bytes');
+    const { messages, ...rest } = userOf(now),
+      { messages: before, ...restBefore } = userOf(was);
+    assert.deepEqual(rest, restBefore);
+    const line = (text: string) => ({ authorKind: 'system', actor: 'player', text, sentTime: before[4].sentTime });
+    assert.deepEqual(messages, [
+      ...before.slice(0, 4),
+      line(groupEvents[0]!.text),
+      before[4],
+      line(groupEvents[1]!.text),
+    ]);
+  }
+});
+
 test('the draft names who wrote a quoted bubble: a member by name, her own included, and the player as 对方', () => {
   const quoted = (author: string | null) => {
     const request = talk(true);

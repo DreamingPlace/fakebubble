@@ -10,7 +10,9 @@ A turn's speakers are drawn once, when the turn closes, by
 - In what order, by score: @mentioned (several keep the order they were written), then quoted, then named or on topic (the words of
   the cast's stories, inside jokes and groups the member is part of), the cast's star rating toward the speaker before (a missing
   rating adds and takes nothing; 0 stars counts as 0), a penalty for whoever spoke last in the group, a small boost for members
-  with none of its last six lines, and a little chance from a seed stored with the turn.
+  with none of its last six lines, and a little chance from a seed stored with the turn. The penalty is a bonus of the same size when
+  the turn is a follow-up: a short question (at most 20 characters; it ends with ? or ？, or holds 谁, 哪, 啥, 什么, 怎么, 为什么 or
+  吗) with no @mention, quote or character's name, sent right after that member's line.
 
 The list is saved with the first speaker's operation (`web_group_turns`, `web_group_turn_speakers`) and never drawn again.
 
@@ -52,6 +54,13 @@ The first reply is settled only once the turn is over (also before the group or 
 - no reply of the turn has voice: the voice part is refunded;
 - every published reply was written by a cheaper backup model: the difference from the dearest of them is refunded;
 - a later speaker who fails ends the turn, and the charge stands.
+
+The page shows group prices wherever a group's screens show one: the header while the group side is open, 切换回复模型 in the ⋯
+menu, and 当前大脑. `GET /api/web/provider/groups` answers `priceMultiplier` beside the groups for this; the page multiplies the
+private prices of `GET /account` by it with the same rounding, and counts turns (轮) where a private chat counts bubbles (条). It is
+display only: the charge is worked out on the server at admission. A turn the balance cannot pay for is refused with
+`POINTS_INSUFFICIENT`, or `TRIAL_EXHAUSTED` when it cannot pay for a private reply either; in a group the player reads the same
+sentence for both.
 
 ## The owner's settings
 
@@ -95,7 +104,7 @@ natural reply (see [natural-guard.md](natural-guard.md)); a group adds two notes
 together in
 [`writer-v8.ts`](../../apps/server/generation/writer-v8.ts):
 
-- `WRITER_GROUP_SHA256 = 758f0f5f114b4c13ed8809377e74a9406ba5c8a63635e2dbed9db835404aef38`.
+- `WRITER_GROUP_SHA256 = cf05c499c9c6c6a24bb139e13580a86a42980432b6d1fd7572bff20fa75562ad`.
   `groupChatFingerprint()` covers the [writer's note](../../prompts/group/group-writer.md), the
   [guard's note](../../prompts/group/group-guard.md), the `distress` key the guard's tool gains and the number of bubbles one
   member may answer with (2). The hash is the SHA-256 of the JSON-serialized fingerprint.
@@ -118,6 +127,15 @@ What a group request holds, and what it leaves out:
 - `conversation`: the group's name and its members by id and name, the answering member included when the player removed her after
   she was picked (her answer is finished). In the prompt every character line carries its `author` by name,
   and a player's bubble carries `mentions`.
+- The cast items this reply selects, as in private, except that every member counts as mentioned: what the answering member shares
+  with the others (a story, an inside joke, a group) is a candidate when the player names nobody (「你们俩」). The size limit and
+  the order of picking are the private chat's ([`cast-select.ts`](../../apps/server/cast/cast-select.ts)).
 - The recent messages of the group conversation, every member's replies included; the memories, short-term turns and recent purposes of
   the member who answers, from this group conversation only.
+- `groupEvents`: the members the player removed during the stretch of those messages (at most 24, the newest), read from
+  `web_group_events` when the request is frozen; absent when there are none. In the prompt, the writer's and the guard's, each is a
+  line of `messages` in its place in time: `authorKind: 'system'`, `actor: 'player'` and the words the player's page shows
+  (「你把…踢出了群聊」, with the character's published name). It has no id, so no memory can cite it. The two notes say nothing about
+  such lines. Adding a member and renaming the group are not told: neither is stored (the table's `kind` allows only
+  `member-removed`).
 - No closeness, no scene and no welcome line: those belong to the private chat.

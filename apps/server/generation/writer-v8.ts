@@ -43,7 +43,7 @@ import { AIMS, MAX_RECENT_AIMS, splitWriterOutput } from './writer-plan.ts';
 import type { WriterPlan } from './writer-plan.ts';
 import { isByokProvider } from '../../../packages/contracts/text-route.ts';
 import type { ByokProviderId } from '../../../packages/contracts/text-route.ts';
-import { CAST_SELECT_TURNS, castSelectFingerprint, selectCastView } from '../cast/cast-select.ts';
+import { CAST_SELECT_BUDGET, CAST_SELECT_TURNS, castSelectFingerprint, selectCastView } from '../cast/cast-select.ts';
 import { todayContextValid } from './today-context.ts';
 
 /**
@@ -209,7 +209,7 @@ export const groupChatFingerprint = () => [
 ];
 export const groupChatHash = () => createHash('sha256').update(JSON.stringify(groupChatFingerprint())).digest('hex');
 /** The pin: the generation Worker refuses a group request when the group notes do not hash to exactly this. */
-export const WRITER_GROUP_SHA256 = '758f0f5f114b4c13ed8809377e74a9406ba5c8a63635e2dbed9db835404aef38';
+export const WRITER_GROUP_SHA256 = 'cf05c499c9c6c6a24bb139e13580a86a42980432b6d1fd7572bff20fa75562ad';
 export const isGroupRequest = (request: Pick<TextGenerationRequest, 'conversation'>) =>
   request.conversation?.kind === 'group';
 /**
@@ -220,6 +220,31 @@ function authorKey(request: TextGenerationRequest, line: { authorKind: string; a
   if (!isGroupRequest(request) || line.authorKind !== 'character') return {};
   const member = request.conversation!.members.find(({ id }) => id === line.authorId);
   return { author: member?.name ?? '已离开的成员' };
+}
+
+/**
+ * The history with the group's events in it, each before the first message said after it, as the player's page places them. An event
+ * is a line without an id or an author. Its words are the page's, where 你 is the player, so `actor` says who did it. A request
+ * without events keeps its messages as they are.
+ */
+function withGroupEvents<Line, Time>(
+  request: TextGenerationRequest,
+  describe: (at: number) => Time,
+  line: (message: TextGenerationRequest['messages'][number]) => Line,
+) {
+  const event = ({ at, text }: { at: number; text: string }) => ({
+    authorKind: 'system' as const,
+    actor: 'player' as const,
+    text,
+    sentTime: describe(at),
+  });
+  const events = [...(request.groupEvents ?? [])];
+  const lines: (Line | ReturnType<typeof event>)[] = [];
+  for (const message of request.messages) {
+    while (events.length && events[0]!.at < message.createdAt) lines.push(event(events.shift()!));
+    lines.push(line(message));
+  }
+  return [...lines, ...events.map(event)];
 }
 
 const sortedPrompts = () => Object.entries(PROMPTS_V8).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -427,22 +452,26 @@ function context(request: TextGenerationRequest, forGuard: boolean) {
     ...(isGroupRequest(request)
       ? { group: { name: request.conversation!.name, members: request.conversation!.members.map(({ name }) => name) } }
       : {}),
-    messages: request.messages.map(({ id, authorKind, authorId, text, createdAt, replyTo, mentionedCharacterIds }) => ({
-      id,
-      authorKind,
-      ...authorKey(request, { authorKind, authorId }),
-      text,
-      ...(authorKind === 'player' ? dialogueParts(text) : {}),
-      sentTime: describe(createdAt),
-      ...(isGroupRequest(request) && mentionedCharacterIds?.length
-        ? {
-            mentions: mentionedCharacterIds.map(
-              (authorId) => authorKey(request, { authorKind: 'character', authorId }).author,
-            ),
-          }
-        : {}),
-      ...(replyTo ? { replyTo: { ...replyTo, ...authorKey(request, replyTo) } } : {}),
-    })),
+    messages: withGroupEvents(
+      request,
+      describe,
+      ({ id, authorKind, authorId, text, createdAt, replyTo, mentionedCharacterIds }) => ({
+        id,
+        authorKind,
+        ...authorKey(request, { authorKind, authorId }),
+        text,
+        ...(authorKind === 'player' ? dialogueParts(text) : {}),
+        sentTime: describe(createdAt),
+        ...(isGroupRequest(request) && mentionedCharacterIds?.length
+          ? {
+              mentions: mentionedCharacterIds.map(
+                (authorId) => authorKey(request, { authorKind: 'character', authorId }).author,
+              ),
+            }
+          : {}),
+        ...(replyTo ? { replyTo: { ...replyTo, ...authorKey(request, replyTo) } } : {}),
+      }),
+    ),
     characterTimeZone: request.character.schedule.timeZone,
     characterLocalTime: `${local.date} ${clock(local.minute)}`,
     localWeekday: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][local.day],
@@ -610,13 +639,14 @@ function naturalDraftMessages(
 ) {
   const { character } = request;
   // Selecting again from a view this reply already selected gives the same view, so a frozen request goes out as frozen; a full view
-  // is cut down to what the player's latest messages need.
+  // is cut down to what the player's latest messages (and, in a group, its members) need.
   const players = request.messages
     .filter((message) => message.authorKind === 'player')
     .map((message) => message.text)
     .reverse()
     .slice(0, CAST_SELECT_TURNS);
-  const view = request.cast ? selectCastView(request.cast.view, players) : null;
+  const members = isGroupRequest(request) ? request.conversation!.members.map(({ name }) => name) : [];
+  const view = request.cast ? selectCastView(request.cast.view, players, CAST_SELECT_BUDGET, members) : null;
   const inCast = new Set(view?.others.map((other) => other.name));
   // A teammate the cast already holds keeps on the roster only what the cast does not have: her 公开资料.
   const outside = request.roster?.flatMap((card) => {
@@ -671,7 +701,7 @@ function naturalDraftMessages(
     shortTermTurns,
     ...(group ? { group } : {}),
     messages: messages.map((message) => {
-      const quote = message.replyTo;
+      const quote = 'replyTo' in message ? message.replyTo : undefined;
       if (!quote) return message;
       const author =
         quote.authorKind === 'player' ? NATURAL_QUOTE_AUTHORS.player : (quote.author ?? NATURAL_QUOTE_AUTHORS.self);
