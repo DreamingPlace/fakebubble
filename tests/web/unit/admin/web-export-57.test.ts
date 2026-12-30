@@ -18,13 +18,14 @@ import {
   type Sheet,
 } from '../../../../apps/server/export/web-export-file.ts';
 import { MESSAGES_HEADER, CONVERSATIONS_HEADER } from '../../../../apps/server/export/web-export-conversations.ts';
+import { dayEnd, dayStart, exportDay, exportTime } from '../../../../apps/server/export/web-export-time.ts';
 import { CALLS_HEADER, FAILURES_HEADER } from '../../../../apps/server/export/web-export-calls.ts';
 import { ARCHIVE_TTL_MS, reviewCodeFor } from '../../../../apps/server/review/web-chat-review.ts';
 import { defaultSchedule } from '../../../../packages/domain/defaults.ts';
 import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-schema.ts';
 
 const origin = 'https://fixture.invalid';
-const T0 = Date.UTC(2026, 9, 12, 2, 30); // 10:30 UTC+8
+const T0 = Date.UTC(2026, 9, 12, 2, 30); // 19:30 on the 11th in Los Angeles
 const DAY = 86_400_000;
 
 function schema() {
@@ -465,6 +466,75 @@ test('more than 50,000 rows are split into parts of 50,000: each part is one fil
   );
 });
 
+// ---- times and days -------------------------------------------------------------------------------------------------------
+
+test('an exported time is Los Angeles time with its seconds and the offset of its season', () => {
+  const at = (iso: string) => exportTime(Date.parse(iso));
+  assert.equal(at('2026-12-25T05:30:05Z'), '2026-12-24 21:30:05 -08:00');
+  assert.equal(at('2027-07-01T05:30:05Z'), '2027-06-30 22:30:05 -07:00');
+  assert.equal(at('2026-12-25T08:00:00Z'), '2026-12-25 00:00:00 -08:00', 'midnight is 00, never 24');
+  assert.equal(at('2027-11-07T08:30:00Z'), '2027-11-07 01:30:00 -07:00', 'the hour that repeats in autumn, first');
+  assert.equal(at('2027-11-07T09:30:00Z'), '2027-11-07 01:30:00 -08:00', 'and second');
+  assert.equal(exportDay(Date.parse('2026-12-25T07:59:59Z')), '2026-12-24');
+});
+
+test('a filter day is a Los Angeles day: 24 hours, 23 when summer time starts, 25 when it ends', () => {
+  const iso = (at: number) => new Date(at).toISOString();
+  for (const [day, start, end] of [
+    ['2026-12-24', '2026-12-24T08:00:00.000Z', '2026-12-25T08:00:00.000Z'],
+    ['2026-12-31', '2026-12-31T08:00:00.000Z', '2027-01-01T08:00:00.000Z'],
+    ['2027-07-01', '2027-07-01T07:00:00.000Z', '2027-07-02T07:00:00.000Z'],
+    ['2027-03-14', '2027-03-14T08:00:00.000Z', '2027-03-15T07:00:00.000Z'],
+    ['2027-11-07', '2027-11-07T07:00:00.000Z', '2027-11-08T08:00:00.000Z'],
+  ] as const)
+    assert.deepEqual([iso(dayStart(day)), iso(dayEnd(day))], [start, end], day);
+});
+
+test('conversations, calls and failures: the first and last millisecond of a Los Angeles day are in, the ones beside it are out', (t) => {
+  const f = fixture(t);
+  const a = f.player('a');
+  const [start, end] = [Date.parse('2027-11-07T07:00:00Z'), Date.parse('2027-11-08T08:00:00Z')];
+  for (const at of [start - 1, start, end - 1, end])
+    f.round(a, 'jojo', `t${at}`, [], at, { status: 'failed', code: 'X_Y', draft: 'm', stage: 'draft' });
+  const e = exporter(f);
+  const day = { from: '2027-11-07', to: '2027-11-07' };
+  const edges = ['2027-11-07 00:00:00 -07:00', '2027-11-07 23:59:59 -08:00'];
+  const timesOf = (kind: string, column: number) =>
+    parseCsv(call(e, f.ownerAuth, kind as never, day).content)
+      .slice(1)
+      .map((r) => r[column]!);
+  assert.deepEqual([...new Set(timesOf('conversations', 1))], edges);
+  assert.deepEqual(timesOf('calls', 0), [...edges].reverse());
+  assert.deepEqual(timesOf('failures', 0), [...edges].reverse());
+});
+
+test('in the hour that repeats in autumn, rows stay in the order they happened', (t) => {
+  const f = fixture(t);
+  const a = f.player('a');
+  const [first, second] = [Date.parse('2027-11-07T08:40:00Z'), Date.parse('2027-11-07T09:20:00Z')]; // 01:40 PDT, then 01:20 PST
+  for (const at of [first, second]) {
+    f.round(a, 'jojo', `t${at}`, [], at, { status: 'failed', code: 'X_Y', draft: 'm', stage: 'draft' });
+    f.store.run(
+      `INSERT INTO web_embed_attempts(id,kind,world_id,conversation_id,character_id,model,texts,max_units,price_micros_per_million,held_micros,state,lease_expires_at,created_at,sent_at)
+      VALUES (?,'index','w','c','jojo','embed-3',2,10,5,7,'unknown',?,?,?)`,
+      `emb-${at}`,
+      at,
+      at,
+      at,
+    );
+  }
+  const e = exporter(f);
+  const [early, late] = ['2027-11-07 01:40:00 -07:00', '2027-11-07 01:20:00 -08:00'];
+  const summary = parseCsv(call(e, f.ownerAuth, 'conversations', {}, { sheet: 1 }).content)[1]!;
+  assert.deepEqual([summary[3], summary[4]], [early, late], '第一条时间, 最后一条时间');
+  const unknown = parseCsv(call(e, f.ownerAuth, 'calls', {}, { sheet: 3 }).content).slice(1);
+  assert.deepEqual(
+    unknown.map((r) => r[0]),
+    [late, early],
+    'newest first',
+  );
+});
+
 // ---- conversations --------------------------------------------------------------------------------------------------------
 
 test('conversations: one row per message with the review columns; the second sheet summarises each conversation', (t) => {
@@ -479,7 +549,7 @@ test('conversations: one row per message with the review columns; the second she
   const h = MESSAGES_HEADER;
   const first = body.find((r) => r[col(h, '说话人')] === '角色' && r[col(h, '内容')] === '你好呀')!;
   assert.equal(first[col(h, '对话编号')], `JOJO-${codeA}`);
-  assert.equal(first[col(h, '时间（UTC+8）')], '2026-10-12 10:30:05');
+  assert.equal(first[col(h, '时间')], '2026-10-11 19:30:05 -07:00');
   assert.equal(first[col(h, '角色')], 'JOJO');
   assert.equal(first[col(h, '回复写法')], '新+档案');
   assert.equal(first[col(h, '草稿模型')], 'deepseek-v4-pro');
@@ -515,7 +585,7 @@ test('conversations: one row per message with the review columns; the second she
   const jojo = summary.find((r) => r[0] === `JOJO-${codeA}`)!;
   assert.deepEqual(
     [jojo[1], jojo[2], jojo[3], jojo[4], jojo[5]],
-    ['JOJO', '4', '2026-10-12 10:30:00', '2026-10-12 10:31:00', '1'],
+    ['JOJO', '4', '2026-10-11 19:30:00 -07:00', '2026-10-11 19:31:00 -07:00', '1'],
   );
   assert.match(call(e, f.ownerAuth, 'conversations', {}, { sheet: 1 }).filename, /-summary\.csv$/);
   // the workbook carries both
@@ -530,18 +600,18 @@ test('conversations: one row per message with the review columns; the second she
   assert.match(files.get('xl/workbook.xml')!, /每条消息[\s\S]*按对话汇总/);
 });
 
-test('conversations: every filter narrows the rows (dates in UTC+8 days, character, 回复写法, model, status, players)', (t) => {
+test('conversations: every filter narrows the rows (dates in Los Angeles days, character, 回复写法, model, status, players)', (t) => {
   const f = fixture(t);
   const { codeA, codeB } = seedChats(f);
   const e = exporter(f);
   const rowsOf = (filters: object) => parseCsv(call(e, f.ownerAuth, 'conversations', filters).content).slice(1);
   const h = MESSAGES_HEADER;
   assert.equal(rowsOf({ characterId: 'guagua' }).length, 4);
-  assert.equal(rowsOf({ from: '2026-10-15', to: '2026-10-15' }).length, 4, 'the day three days later');
-  assert.equal(rowsOf({ from: '2026-10-12', to: '2026-10-12' }).length, 5);
-  assert.equal(rowsOf({ to: '2026-10-11' }).length, 0);
-  // 10:30 on the 12th UTC+8 is 02:30 UTC: a range that starts at 2026-10-12 UTC+8 includes it, one that starts the next day does not.
-  assert.equal(rowsOf({ from: '2026-10-13', to: '2026-10-14' }).length, 0);
+  assert.equal(rowsOf({ from: '2026-10-14', to: '2026-10-14' }).length, 4, 'the day three days later');
+  assert.equal(rowsOf({ from: '2026-10-11', to: '2026-10-11' }).length, 5);
+  assert.equal(rowsOf({ to: '2026-10-10' }).length, 0);
+  // 02:30 UTC on the 12th is still the 11th in Los Angeles: a range that starts on the 12th leaves it out.
+  assert.equal(rowsOf({ from: '2026-10-12', to: '2026-10-13' }).length, 0);
   assert.equal(rowsOf({ writer: 'v8p' }).length, 3);
   assert.equal(rowsOf({ writer: 'v7' }).length, 6);
   assert.equal(rowsOf({ writer: 'v8m' }).length, 0);
@@ -566,7 +636,7 @@ test('conversations: every filter narrows the rows (dates in UTC+8 days, charact
     assert.throws(() => rowsOf(bad), /INVALID_REQUEST/, JSON.stringify(bad));
 });
 
-test('conversations: archived transcripts are included under their archive code, with their time moved to UTC+8', (t) => {
+test('conversations: archived transcripts are included under their archive code, with their time moved to Los Angeles', (t) => {
   const f = fixture(t);
   seedChats(f);
   f.store.run(
@@ -580,7 +650,7 @@ test('conversations: archived transcripts are included under their archive code,
   );
   const rows = parseCsv(call(exporter(f), f.ownerAuth, 'conversations', { players: ['ZZZZ'] }).content).slice(1);
   assert.equal(rows.length, 2);
-  assert.equal(rows[0]![1], '2026-09-01 08:00:00', 'jojo lives in Asia/Shanghai: already UTC+8');
+  assert.equal(rows[0]![1], '2026-08-31 17:00:00 -07:00', 'jojo lives in Asia/Shanghai: 08:00 there');
   assert.equal(rows[1]![11], '失败');
   assert.equal(rows[1]![12], 'DEEPSEEK_TIMEOUT');
 });
@@ -674,9 +744,9 @@ test('failures: failed and unknown replies with character, 回复写法, models 
       failed[col(h, '草稿模型')],
       failed[col(h, '失败阶段')],
       failed[col(h, '错误代码')],
-      failed[col(h, '时间（UTC+8）')],
+      failed[col(h, '时间')],
     ],
-    ['JOJO', '旧写法', 'deepseek-v4-pro', '审核', 'DEEPSEEK_TIMEOUT', '2026-10-12 10:31:00'],
+    ['JOJO', '旧写法', 'deepseek-v4-pro', '审核', 'DEEPSEEK_TIMEOUT', '2026-10-11 19:31:00 -07:00'],
   );
   const unknown = rows.find((r) => r[col(h, '状态')] === '结果未知')!;
   assert.equal(unknown[col(h, '失败阶段')], '未到模型调用');
@@ -685,7 +755,7 @@ test('failures: failed and unknown replies with character, 回复写法, models 
   assert.throws(() => call(e, f.member(['stats.read'], 's'), 'failures'), /ADMIN_OWNER_REQUIRED/);
 });
 
-test('failures: the recorded end (code, stage, provider, UTC time, queue and run times, guard) is added; a row from before the record stays blank', (t) => {
+test('failures: the recorded end (code, stage, provider, time, queue and run times, guard) is added; a row from before the record stays blank', (t) => {
   const f = fixture(t);
   seedChats(f);
   installReplyEnds(f.store);
@@ -704,7 +774,7 @@ test('failures: the recorded end (code, stage, provider, UTC time, queue and run
     '结束阶段',
     '细节代码',
     '供应商',
-    '结束时间（UTC）',
+    '结束时间',
     '排队（毫秒）',
     '运行（毫秒）',
     '守卫拒绝',
@@ -713,7 +783,7 @@ test('failures: the recorded end (code, stage, provider, UTC time, queue and run
   assert.equal(failed[col(h, '结束代码')], 'QUEUE_WAIT_EXPIRED');
   assert.equal(failed[col(h, '结束阶段')], '排队');
   assert.equal(failed[col(h, '供应商')], '无');
-  assert.match(failed[col(h, '结束时间（UTC）')]!, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  assert.match(failed[col(h, '结束时间')]!, /^2026-10-16 19:30:00 -07:00$/);
   assert.equal(failed[col(h, '守卫拒绝')], '否');
   const unknown = rows.find((r) => r[col(h, '状态')] === '结果未知')!;
   assert.deepEqual(
@@ -857,10 +927,10 @@ test('shares, broadcasts and 网络梗: counts only, the library with its filter
   const broadcast = call(e, f.ownerAuth, 'broadcast').content;
   assert.deepEqual(parseCsv(broadcast)[1], [
     '已发送',
-    '2026-10-12 10:30:00',
-    '2026-10-12 10:30:00',
-    '2026-10-12 10:30:00',
-    '2026-10-12 10:30:01',
+    '2026-10-11 19:30:00 -07:00',
+    '2026-10-11 19:30:00 -07:00',
+    '2026-10-11 19:30:00 -07:00',
+    '2026-10-11 19:30:01 -07:00',
     'JOJO',
     '10',
     '9',
@@ -1113,7 +1183,7 @@ test('the route: exact body keys, the admin session and CSRF, `allowed` lists wh
   );
   const ok = req('file', f.ownerAuth, { kind: 'failures', format: 'csv', part: 1, sheet: 0, filters: {} })!;
   assert.equal(ok.status, 200);
-  assert.match((ok.body as { filename: string }).filename, /^failures-2026-10-12\.csv$/);
+  assert.match((ok.body as { filename: string }).filename, /^failures-2026-10-11\.csv$/);
   assert.throws(
     () => req('file', f.ownerAuth, { kind: 'failures', format: 'csv', part: 1, sheet: 0 }),
     /INVALID_REQUEST/,

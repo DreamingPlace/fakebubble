@@ -177,6 +177,26 @@ try {
     JSON.stringify({ errorCode: 'DEEPSEEK_TIMEOUT', apiKey: 'sk-SECRET-VALUE', body: 'someone@example.com' }),
   );
 
+  // Calls whose result is unknown: the last second of a summer day in Los Angeles, a winter evening, and the first second of the next day.
+  const unknownAt = ['2026-07-01T06:59:59Z', '2026-12-25T05:30:05Z', '2026-12-25T08:00:00Z'];
+  for (const at of unknownAt.map((text) => Date.parse(text)))
+    db.run(
+      `INSERT INTO web_embed_attempts(id,kind,world_id,conversation_id,character_id,model,texts,max_units,price_micros_per_million,held_micros,state,lease_expires_at,created_at,sent_at)
+      VALUES (?,'index',?,'c','jojo','embed-3',2,10,5,7,'unknown',?,?,?)`,
+      `embed-${at}`,
+      a.worldId,
+      at,
+      at,
+      at,
+    );
+  // Counted per UTC hour and day: 02:00 UTC on the 20th is still the 19th in Los Angeles.
+  db.run(
+    "INSERT INTO web_stats_hourly(hour,metric,character_id,value) VALUES ('2026-11-20T02','chat_users','jojo',4321)",
+  );
+  db.run(
+    "INSERT INTO web_provider_usage(day,provider,model,phase,calls,input_tokens,cached_input_tokens,output_tokens,bytes,cost_micros,replies) VALUES ('2026-11-20','deepseek','utc-day','draft',4322,1,0,1,0,1,1)",
+  );
+
   const watch = (page: Page) => {
     page.on('pageerror', (error: unknown) => errors.push(String(error)));
     page.on('console', (m: { type: () => string; text: () => string }) => {
@@ -289,7 +309,7 @@ try {
   assert.equal(first.length - 1 + (second.length - 1), 50_010 + 7, 'every message of every conversation, once');
   assert.match(
     first[0]!,
-    /^对话编号,时间（UTC\+8）,说话人,角色,内容,方式,回复写法,草稿模型,审核模型,审核改动,改动原因,状态,错误代码,读到,目的,结束代码,结束阶段$/, // the message sheet ends with the reply's end code and stage
+    /^对话编号,时间,说话人,角色,内容,方式,回复写法,草稿模型,审核模型,审核改动,改动原因,状态,错误代码,读到,目的,结束代码,结束阶段$/, // the message sheet ends with the reply's end code and stage
   );
   for (const part of parts) scan(part.name, part.bytes.toString('utf8'));
   // a filtered workbook: the failed replies of the page's own character filter, .xlsx with both sheets
@@ -369,6 +389,16 @@ try {
     );
     const book = entries(files[0]!.bytes);
     assert.match(book.get('xl/workbook.xml')!, /每日统计[\s\S]*每小时[\s\S]*按玩家类型/);
+    assert.match(
+      book.get('xl/worksheets/sheet4.xml')!,
+      /小时（UTC）[\s\S]*>2026-11-20 02:00<(?:(?!<\/row>)[\s\S])*<v>4321<\/v>/,
+      'an hour counted in UTC keeps its UTC day and hour',
+    );
+    assert.match(
+      book.get('xl/worksheets/sheet6.xml')!,
+      /日期（UTC）[\s\S]*>2026-11-20<(?:(?!<\/row>)[\s\S])*>utc-day<(?:(?!<\/row>)[\s\S])*<v>4322<\/v>/,
+      'usage counted per UTC day keeps its UTC day',
+    );
     scan(files[0]!.name, [...book.values()].join('\n'));
   }
 
@@ -386,9 +416,32 @@ try {
   const unknownLines = csvOf(calls[0]!.bytes);
   assert.equal(
     unknownLines[0],
-    '时间（UTC+8）,种类,供应商,模型,阶段,状态,结果,错误代码,HTTP 状态,供应商错误类型,预留金额（美元）,实际扣款（美元）,已过时间（分钟）',
+    '时间,种类,供应商,模型,阶段,状态,结果,错误代码,HTTP 状态,供应商错误类型,预留金额（美元）,实际扣款（美元）,已过时间（分钟）',
+  );
+  assert.deepEqual(
+    unknownLines.slice(1).map((line) => line.split(',')[0]),
+    ['2026-12-25 00:00:00 -08:00', '2026-12-24 21:30:05 -08:00', '2026-06-30 23:59:59 -07:00'],
+    'Los Angeles times, newest first, each with the offset of its season',
   );
   scan(calls[0]!.name, calls[0]!.bytes.toString('utf8'));
+  // 开始 and 结束 on one day: a Los Angeles day, so the call at its next midnight is left out
+  const oneDay = await exportFiles(
+    system,
+    async (dialog) => {
+      await dialog.getByRole('button', { name: 'CSV', exact: true }).click();
+      await dialog.getByRole('button', { name: '结果未知的调用', exact: true }).click();
+      await dialog.getByRole('textbox', { name: '开始日期', exact: true }).fill('2026-12-24');
+      await dialog.getByRole('textbox', { name: '结束日期', exact: true }).fill('2026-12-24');
+    },
+    1,
+  );
+  assert.deepEqual(
+    csvOf(oneDay[0]!.bytes)
+      .slice(1)
+      .map((line) => line.split(',')[0]),
+    ['2026-12-24 21:30:05 -08:00'],
+    'the filters select a Los Angeles day',
+  );
   await snap(system, 'export-dialog-system');
 
   // =============== 网络梗, 邀请与额度, 广播: one button each, files with no player in them ===============

@@ -26,7 +26,7 @@ generation healthy. Workers Logs were off, and `web_budget_breaker_open` / `web_
      trigger payload; writing new codes there would change what a player's client receives. The new codes live in the side table. (Local
      databases keep writing their existing `failure_code` values.)
    - Recording cannot change whether a reply ends: the recorder swallows its own errors.
-2. **Exports**: the failures export gains `结束代码, 结束阶段, 细节代码, 供应商, 结束时间（UTC）, 排队（毫秒）, 运行（毫秒）, 守卫拒绝`; the
+2. **Exports**: the failures export gains `结束代码, 结束阶段, 细节代码, 供应商, 结束时间, 排队（毫秒）, 运行（毫秒）, 守卫拒绝`; the
    conversation export's message sheet gains `结束代码, 结束阶段` on the character line. Blank for replies from before the record.
 3. **Hourly alert** `最近一小时有 n/m 条回复没能生成…` now ends with the top 5 end codes and top 5 stages. The rate itself is unchanged.
 4. **系统状态 → 回复结束（最近 7 天）**: per UTC day, counts of failed / cancelled / refused bursts / breaker opened / alarm no-progress; the
@@ -120,14 +120,14 @@ as before, so it now includes `TRIAL_EXPIRED` and `CHARACTER_DELETED` ends, as i
 Failure export, one row. Before: the row ended at `错误代码`.
 
 ```
-时间（UTC+8）,角色,回复写法,草稿模型,审核模型,失败阶段,状态,错误代码
-2026-12-05 21:14:08,JOJO,新写法,deepseek-v4-pro,deepseek-v4-pro,未到模型调用,失败,
+时间,角色,回复写法,草稿模型,审核模型,失败阶段,状态,错误代码
+2026-12-05 05:14:08 -08:00,JOJO,新写法,deepseek-v4-pro,deepseek-v4-pro,未到模型调用,失败,
 ```
 
 After (same row, eight new columns; blank for a row from before the record):
 
 ```
-…,失败,,QUEUE_LANE_BUSY,排队,PLAYER,无,2026-12-05 13:15:08,60000,0,否
+…,失败,,QUEUE_LANE_BUSY,排队,PLAYER,无,2026-12-05 05:15:08 -08:00,60000,0,否
 ```
 
 Alert email. Before:

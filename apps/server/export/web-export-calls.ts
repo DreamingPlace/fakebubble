@@ -5,11 +5,11 @@ import {
   END_STAGE_LABEL,
   readOperations,
   statusLabel,
-  utc8Time,
   WRITER_LABEL,
   type ConversationFilters,
 } from './web-export-conversations.ts';
 import type { Cell, Sheet } from './web-export-file.ts';
+import { dayEnd, dayStart, exportTime } from './web-export-time.ts';
 
 /**
  * The provider-call ledgers and the failed replies as tables. Columns are chosen one by one: a time, a provider and model
@@ -21,8 +21,6 @@ type Reader = Pick<BusinessStore, 'get' | 'all' | 'has'>;
 const FIXED_CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
 const NAME = /^[A-Za-z0-9._:/-]{1,80}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const UTC8 = 8 * 3_600_000;
-const dayStart = (day: string) => Date.parse(`${day}T00:00:00Z`) - UTC8;
 
 export const CALL_STATES = ['not_sent', 'sent', 'unknown', 'known'] as const;
 export type CallFilters = {
@@ -57,7 +55,7 @@ export function parseCallFilters(input: unknown): CallFilters {
 
 const CALL_FILE: Record<string, string> = { 模型调用: 'provider', 外部调用: 'external', 向量调用: 'embedding' };
 export const CALLS_HEADER = [
-  '时间（UTC+8）',
+  '时间',
   '种类',
   '供应商',
   '模型',
@@ -120,7 +118,7 @@ function readCalls(store: Reader, filters: CallFilters) {
     }
     if (filters.to !== null) {
       where.push(`${column}<?`);
-      args.push(dayStart(filters.to) + 86_400_000);
+      args.push(dayEnd(filters.to));
     }
     return { where, args };
   };
@@ -187,7 +185,7 @@ function readCalls(store: Reader, filters: CallFilters) {
 }
 
 const callCells = (kind: string, row: CallRow, now: number): Cell[] => [
-  utc8Time(row.at),
+  exportTime(row.at),
   kind,
   NAME.test(row.provider) ? row.provider : '',
   row.model && NAME.test(row.model) ? row.model : '',
@@ -212,15 +210,20 @@ export function callSheets(store: Reader, now: number, filters: CallFilters): Sh
     rows: rows.map((row) => callCells(kind, row, now)),
   }));
   const unknown = kinds.flatMap(({ kind, rows }) =>
-    rows.filter((row) => row.state === 'unknown').map((row) => callCells(kind, row, now)),
+    rows.filter((row) => row.state === 'unknown').map((row) => ({ kind, row })),
   );
-  unknown.sort((a, b) => (a[0]! < b[0]! ? 1 : -1));
-  sheets.push({ name: '结果未知的调用', file: 'unknown', header: CALLS_HEADER, rows: unknown });
+  unknown.sort((a, b) => b.row.at - a.row.at);
+  sheets.push({
+    name: '结果未知的调用',
+    file: 'unknown',
+    header: CALLS_HEADER,
+    rows: unknown.map(({ kind, row }) => callCells(kind, row, now)),
+  });
   return sheets;
 }
 
 export const FAILURES_HEADER = [
-  '时间（UTC+8）',
+  '时间',
   '角色',
   '回复写法',
   '草稿模型',
@@ -230,13 +233,13 @@ export const FAILURES_HEADER = [
   '错误代码',
   'HTTP 状态',
   '供应商错误类型',
-  // The recorded end of the reply (see web_reply_ends): what ended it, where, which provider was last involved, when (UTC), how long it
+  // The recorded end of the reply (see web_reply_ends): what ended it, where, which provider was last involved, when, how long it
   // waited and ran, and whether the budget guard refused. Empty for a row that ended before the record existed.
   '结束代码',
   '结束阶段',
   '细节代码',
   '供应商',
-  '结束时间（UTC）',
+  '结束时间',
   '排队（毫秒）',
   '运行（毫秒）',
   '守卫拒绝',
@@ -255,7 +258,7 @@ export function failureSheets(
   }
   if (filters.to !== null) {
     where.push('o.created_at<?');
-    args.push(dayStart(filters.to) + 86_400_000);
+    args.push(dayEnd(filters.to));
   }
   if (filters.characterId !== null) {
     where.push('o.character_id=?');
@@ -283,7 +286,7 @@ export function failureSheets(
       : undefined;
     const stage = failedCall?.phase;
     rows.push([
-      utc8Time(op.createdAt),
+      exportTime(op.createdAt),
       name,
       WRITER_LABEL[op.writer as keyof typeof WRITER_LABEL],
       op.draftModel,
@@ -297,7 +300,7 @@ export function failureSheets(
       word(END_STAGE_LABEL, op.end?.stage ?? null),
       op.end?.detail?.split(':')[0] ?? '',
       op.end ? (op.end.provider === 'none' ? '无' : op.end.provider) : '',
-      op.end ? new Date(op.end.endedAt).toISOString().slice(0, 19).replace('T', ' ') : '',
+      op.end ? exportTime(op.end.endedAt) : '',
       op.end?.queueMs ?? '',
       op.end?.runMs ?? '',
       op.end ? (op.end.guardRefused ? '是' : '否') : '',

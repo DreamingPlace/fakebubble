@@ -2,8 +2,8 @@ import { COCREATION_FIELD_LABELS, cocreationCard } from '../../../packages/contr
 import { hasCocreationPermission } from '../../../packages/contracts/web-admin-permissions.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import type { WebAccountAdmin } from '../admin/web-account-admin.ts';
-import { utc8Time } from '../export/web-export-conversations.ts';
 import type { Cell, Sheet } from '../export/web-export-file.ts';
+import { exportTime } from '../export/web-export-time.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { characterFacts, nicknamesOfWorld, redactNicknames } from '../review/web-chat-review.ts';
 import { cocreationTablesExist } from './web-cocreation-purge.ts';
@@ -21,7 +21,7 @@ const KIND = { character: '角色', memo: '备忘', pair: '关系' } as const;
 const id = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 
 export const COCREATION_HEADER = [
-  '时间（UTC+8）',
+  '时间',
   '玩家代号',
   '类型',
   '角色',
@@ -32,7 +32,7 @@ export const COCREATION_HEADER = [
   '状态',
   '星标',
   '是否采纳',
-  '采纳时间（UTC+8）',
+  '采纳时间',
   '积分（已发放）',
 ] as const;
 
@@ -139,7 +139,7 @@ export function cocreationSheets(
     }
     const card = cocreationCard(row.card_id);
     return [
-      utc8Time(row.created_at),
+      exportTime(row.created_at),
       pseudonym(row.principal_id),
       KIND[row.kind ?? 'character'],
       nameOf(row.character_id),
@@ -150,7 +150,7 @@ export function cocreationSheets(
       STATUS[row.status],
       row.starred === 1 ? '是' : '否',
       row.adopted_at === null ? '否' : '是',
-      row.adopted_at === null ? '' : utc8Time(row.adopted_at),
+      row.adopted_at === null ? '' : exportTime(row.adopted_at),
       row.paid_points,
     ];
   });
@@ -186,7 +186,7 @@ export function cocreationSheets(
       stamped.push({
         t: row.created_at,
         cells: [
-          utc8Time(row.created_at),
+          exportTime(row.created_at),
           pseudonym(row.principal_id),
           '世界背景',
           '',
@@ -197,7 +197,7 @@ export function cocreationSheets(
           STATUS[row.status],
           row.starred === 1 ? '是' : '否',
           row.adopted_at === null ? '否' : '是',
-          row.adopted_at === null ? '' : utc8Time(row.adopted_at),
+          row.adopted_at === null ? '' : exportTime(row.adopted_at),
           row.paid_points,
         ],
       });

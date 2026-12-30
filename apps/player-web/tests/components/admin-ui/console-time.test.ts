@@ -10,8 +10,9 @@ import {
   typedTime,
   zoneText,
 } from '../../../src/features/admin/system-format.ts';
+import { exportButton } from '../../../src/features/admin/export/export-dialog.ts';
 import { restoreBar } from '../../../src/features/admin/ui/edit-keeper.ts';
-import { installFakeDom } from '../fake-dom.ts';
+import { flush, installFakeDom, type FakeElement } from '../fake-dom.ts';
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -124,4 +125,40 @@ test('the kept-edits line writes its time in Los Angeles time', (t) => {
     (bar as unknown as { children: { textContent: string }[] }).children[0]!.textContent,
     '这个浏览器里留着 2026-12-24 21:30 没保存的修改（3 处）',
   );
+});
+
+test('导出: 开始 / 结束 are Los Angeles days (the calendar’s today too), sent as typed, and the row names no zone', async (t) => {
+  const doc = installFakeDom(t);
+  const page = doc.createElement('div');
+  const parent = doc.createElement('div');
+  page.append(parent);
+  const sent: Record<string, unknown>[] = [];
+  const button = exportButton({
+    parent: parent as unknown as HTMLElement,
+    api: {
+      file: async (input: { filters: Record<string, unknown> }) => {
+        sent.push(input.filters);
+        return { filename: 'f.csv', mime: 'text/csv', encoding: 'utf8', content: '', rows: 0, part: 1, parts: 1 };
+      },
+    } as never,
+    choices: () => [{ id: 'calls', label: '调用记录', kind: 'calls', range: 'dates' }],
+    run: (task) => task(),
+    status: () => {},
+    save: () => {},
+    now: () => at('2026-12-25T05:30:05Z'), // the evening of the 24th in Los Angeles
+  }) as unknown as FakeElement;
+  parent.append(button);
+  button.click();
+  const [from, to] = page.querySelectorAll('.admin-date-input') as [FakeElement, FakeElement];
+  for (const input of [from, to]) {
+    input.click();
+    const today = page.querySelector('.is-today')!;
+    assert.equal(today.getAttribute('data-day'), '2026-12-24');
+    today.click();
+  }
+  const range = page.querySelector('.ex-range')!;
+  assert.doesNotMatch(range.textContent, /UTC|北京/, 'the console header names the zone');
+  page.querySelector('.ex-actions .admin-primary')!.click();
+  await flush();
+  assert.deepEqual(sent, [{ from: '2026-12-24', to: '2026-12-24' }]);
 });

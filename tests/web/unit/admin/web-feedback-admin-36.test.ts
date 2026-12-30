@@ -357,8 +357,8 @@ test("the 👎 list: only 👎, newest first, filters, the player's lines of the
   );
   assert.deepEqual(
     f.feedback.exportSheets({ range: 30 })[0]!.rows.map((row) => row[0]),
-    ['2026-10-10 10:30:00', '2026-10-02 10:30:00'],
-    'the exported 时间（UTC+8） column stays UTC+8',
+    ['2026-10-09 19:30:00 -07:00', '2026-10-01 19:30:00 -07:00'],
+    'the exported 时间 column is Los Angeles time with its offset',
   );
   assert.deepEqual(voice.playerLines, ['在吗', '我刚下班', '联系我 〔邮箱〕'], 'the whole turn, in order, scrubbed');
   assert.equal(voice.writerLabel, '新写法');
@@ -577,7 +577,7 @@ test('the export: the same items and filters with the rating columns, owner only
     (file as { content: string }).content,
     (file as { encoding: string }).encoding === 'base64' ? 'base64' : 'utf8',
   ).toString('utf8');
-  assert.ok(text.includes('时间（UTC+8）') && text.includes('评价') && text.includes('踩的是'));
+  assert.ok(text.includes('时间,对话编号') && text.includes('评价') && text.includes('踩的是'));
   assert.ok(
     text.includes('在吗\n来聊聊') || text.includes('在吗\r\n来聊聊') || text.includes('在吗'),
     'the player lines',

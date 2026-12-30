@@ -279,8 +279,7 @@
   align-items: center;
   gap: 8px;
 }
-.account-admin-page.admin-shell .ex-to,
-.account-admin-page.admin-shell .ex-zone {
+.account-admin-page.admin-shell .ex-to {
   color: var(--ad-muted);
   font-size: 12px;
 }

@@ -168,7 +168,7 @@
   align-items: center;
   gap: 8px;
 }
-.account-admin-page.admin-shell .ex-panel .ex-range > :not(.ex-to, .ex-zone) {
+.account-admin-page.admin-shell .ex-panel .ex-range > :not(.ex-to) {
   flex: 1 1 0;
   min-width: 0;
 }

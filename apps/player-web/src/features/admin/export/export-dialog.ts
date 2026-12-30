@@ -9,7 +9,7 @@ import { segmented } from '../ui/segmented.ts';
 /**
  * The one 「导出」 button of a page (top right of its title row) and the row it opens IN the page under that title row
  * (ADMIN_LAYOUT §15: no dialog): 格式 (CSV / Excel), 内容 when the
- * page has more than one table to export, 范围 (a UTC+8 date range or 7 / 30 / 90 天) and the page's own filters. Nothing is
+ * page has more than one table to export, 范围 (a Los Angeles date range or 7 / 30 / 90 天) and the page's own filters. Nothing is
  * explained in text: the words are on hover (docs/ADMIN_COPY.md). The server builds each file; a table over 50,000 rows comes as
  * several files, which this row asks for one after the other and hands to the browser. Nothing is kept anywhere.
  */
@@ -23,7 +23,7 @@ export type ExportChoice = {
   id: string;
   label: string;
   kind: ExportKind;
-  /** 'dates': 开始 / 结束 (UTC+8 days, either may be empty); 'days': 7 / 30 / 90 天 (as 总览 and 消耗表); 'none'. */
+  /** 'dates': 开始 / 结束 (Los Angeles days, either may be empty); 'days': 7 / 30 / 90 天 (as 总览 and 消耗表); 'none'. */
   range: 'dates' | 'days' | 'none';
   /** The page's own state that the export must respect (the filters it is showing). */
   filters?: () => Record<string, unknown>;
@@ -137,8 +137,8 @@ export function exportButton(deps: {
     let format: ExportFormat = 'xlsx';
     let sheet = choice.sheet ?? 0;
     let days: 7 | 30 | 90 = 30;
-    const from = dateField({ label: '开始日期', now: deps.now ?? (() => Date.now()) });
-    const to = dateField({ label: '结束日期', now: deps.now ?? (() => Date.now()) });
+    const from = dateField({ label: '开始日期', losAngeles: true, now: deps.now ?? (() => Date.now()) });
+    const to = dateField({ label: '结束日期', losAngeles: true, now: deps.now ?? (() => Date.now()) });
     let built: Array<{ read: () => Record<string, unknown> }> = [];
 
     const body = h('div', { class: 'ex-body' });
@@ -195,15 +195,8 @@ export function exportButton(deps: {
         rows.push(
           row(
             '范围',
-            h(
-              'span',
-              { class: 'ex-range' },
-              from.root,
-              h('span', { class: 'ex-to', text: '至' }),
-              to.root,
-              h('span', { class: 'ex-zone', text: 'UTC+8' }),
-            ),
-            '按北京时间的日期；不填就是不限。',
+            h('span', { class: 'ex-range' }, from.root, h('span', { class: 'ex-to', text: '至' }), to.root),
+            '按洛杉矶时间的日期；不填就是不限。',
           ),
         );
       if (choice.range === 'days') {
