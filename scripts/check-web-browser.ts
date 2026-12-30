@@ -655,9 +655,52 @@ async function checkGroups(view: any) {
     '约 50 点/轮',
     '语音 +4',
   ]);
+  // 群聊推荐 is on Gemini only, and DeepSeek is still the one in use.
+  const pickTag = view.locator('.mp-group-tag');
+  assert.deepEqual(await pickTag.allInnerTexts(), ['群聊推荐']);
+  assert.equal(await models.locator('[data-model="gemini"] .mp-group-tag').count(), 1);
+  assert.equal(await models.locator('.mp-card.is-current').getAttribute('data-model'), 'deepseek');
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await wear(colorScheme);
+    await read(['.mp-group-tag']);
+  }
   await picture('group-model-sheet-420');
+  const change = async (model: string) => {
+    await models.locator(`[data-model="${model}"]`).click();
+    await models.getByRole('button', { name: '换', exact: true }).click();
+    await models.waitFor({ state: 'detached' });
+  };
+  await change('gemini');
+  // The ⋯ menu names only the chosen model, so the label is there once the player has chosen Gemini.
+  await chat.locator('.chat-more').click();
+  assert.match(await modelEntry.innerText(), /Gemini 3\.8 Flash · 约 40 点\/轮\s*群聊推荐/);
+  await finished(view);
+  await picture('group-model-menu-420');
   await view.keyboard.press('Escape');
-  await models.waitFor({ state: 'detached' });
+  await closeChat();
+  // The same choice in a private chat has no label, in the menu or in the sheet.
+  await tab('私聊').click();
+  await finished(view);
+  await view.locator('.avatar-choice[aria-label^="选择"]').first().click();
+  await view.mouse.click(210, 380);
+  await view.waitForSelector('.page-shell[data-phase="chat"]');
+  await finished(view);
+  const privateChat = view.locator('.card-slot.is-chat');
+  await privateChat.locator('.chat-more').click();
+  assert.match(await modelEntry.innerText(), /Gemini 3\.8 Flash · 约 20 点\/条$/);
+  assert.equal(await pickTag.count(), 0);
+  await modelEntry.click();
+  await models.waitFor();
+  await finished(view);
+  assert.equal(await models.locator('[data-model="gemini"]').count(), 1);
+  assert.equal(await pickTag.count(), 0);
+  await picture('private-model-sheet-420');
+  await change('deepseek');
+  await privateChat.locator('.back-button').click();
+  await tab('群聊').click();
+  await finished(view);
+  await openChat();
+  await replies.nth(11).waitFor();
 
   // Enough for a private reply, not for a group turn: the words of a private chat whose points are used up, and the bubble stays the
   // player's own, on the right where it was, with their picture, and the draft in the field.

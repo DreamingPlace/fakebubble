@@ -4,6 +4,7 @@ import { GROUP_MEMBERS_MAX, parseGroupView } from '../../../../../packages/contr
 import { syntheticProviderBootstrap } from '../../../../../packages/contracts/web-provider.ts';
 import { ProviderApi, ProviderApiError } from '../../../src/services/provider-api.ts';
 import { membersOf, paintGroup, avatar, type Face, type Member } from '../../../src/features/groups/faces.ts';
+import { mountChatMenu } from '../../../src/features/cocreation/chat-menu.ts';
 import { mountGroupSide } from '../../../src/features/groups/group-side.ts';
 import { openMembers } from '../../../src/features/groups/members.ts';
 import { openPicker } from '../../../src/features/groups/picker.ts';
@@ -133,14 +134,14 @@ test('the account answer says whether group chat is open; the page learns it wit
 });
 
 /** A registered player on points, with a price list the server sent: DeepSeek 10, Gemini 20, voice 2. */
-async function onPoints(t: test.TestContext, balance: number) {
+async function onPoints(t: test.TestContext, balance: number, selected = 'deepseek') {
   const { document } = dom(t);
   const modelChoice = {
     models: [
       { id: 'deepseek', points: 10, voicePoints: 2 },
       { id: 'gemini', points: 20, voicePoints: 2 },
     ],
-    selected: 'deepseek',
+    selected,
     metered: true,
     balance,
     repliesLeft: Math.floor(balance / 12),
@@ -199,6 +200,28 @@ test('a group turn’s prices, multiplier 2: the header, the ⋯ menu and 当前
   assert.equal(sheet.querySelector('.mp-confirm')!.textContent, '之后用 Gemini 3.8 Flash · 约 40 点/轮（语音 +4）。');
   live.groups!.priced(undefined);
   assert.equal(note.textContent, '剩余 100 点 · 约可聊 8 条', 'back on the private side');
+});
+
+test('群聊推荐 is on Gemini in a group, chosen or not, and nowhere in a private chat; it switches nothing', async (t) => {
+  for (const selected of ['deepseek', 'gemini'])
+    for (const group of [{ multiplier: 2 }, undefined]) {
+      const where = `${selected}, ${group ? 'group' : 'private'}`;
+      const { document, live } = await onPoints(t, 100, selected);
+      const menu = () => live.groups!.chat.modelMenu('海边小分队', '', group as never);
+      const head = document.createElement('header');
+      const more = document.createElement('button');
+      mountChatMenu(real(more), real(head), menu);
+      more.click();
+      const marked = group && selected === 'gemini';
+      assert.deepEqual(texts(head, '.chat-menu-sub .mp-group-tag'), marked ? ['群聊推荐'] : [], where);
+      head.querySelector('.chat-menu-item')!.click();
+      const sheet = document.body.querySelector('.mp-sheet')!;
+      assert.deepEqual(texts(sheet, '.mp-group-tag'), group ? ['群聊推荐'] : [], where);
+      assert.deepEqual(texts(sheet, '[data-model="gemini"] .mp-group-tag'), group ? ['群聊推荐'] : [], where);
+      assert.equal(sheet.querySelector('.mp-card.is-current')!.getAttribute('data-model'), selected, where);
+      assert.match(menu()[0]!.sub!, selected === 'gemini' ? /^Gemini 3\.8 Flash · / : /^DeepSeek · /, where);
+      sheet.remove();
+    }
 });
 
 test('a group turn refused for points says what a private chat says when they are used up; a dead network says so', async (t) => {

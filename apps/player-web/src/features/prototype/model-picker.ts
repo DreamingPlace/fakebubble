@@ -34,6 +34,7 @@ export const modelCopy = {
   price: (points: number) => `${points} 点/条`,
   voice: (points: number) => `语音 +${points}`,
   current: '当前',
+  groupPick: '群聊推荐',
   balance: (points: number, messages: number) => `剩余 ${points} 点 · 约可聊 ${messages} 条`,
   balanceTurns: (points: number, turns: number) => `剩余 ${points} 点 · 约可聊 ${turns} 轮`,
   confirm: (label: string, points: number, voicePoints: number) =>
@@ -65,6 +66,9 @@ const MODEL_MARKS: Record<PlayerModelId, string> = {
 
 const pointsOf = (info: ModelChoiceInfo, id: PlayerModelId) =>
   info.models.find((entry) => entry.id === id)?.points ?? 0;
+
+/** The model a group's screens recommend. A label only: the group keeps using the model the player chose. */
+const GROUP_PICK: PlayerModelId = 'gemini';
 
 /** Given where the prices shown are a group's; absent in a private chat. */
 export interface GroupPrice {
@@ -100,6 +104,7 @@ export function modelMenuItem(info: ModelChoiceInfo, open: () => void, group?: G
   return {
     label: modelCopy.menuLabel,
     sub: modelCopy.menuSub(info, group),
+    ...(group && info.selected === GROUP_PICK ? { subTag: modelCopy.groupPick } : {}),
     onSelect: open,
   };
 }
@@ -247,7 +252,12 @@ export function openModelPicker(options: ModelPickerOptions) {
               model.label,
               selected ? h('i', { class: 'mp-tag', text: modelCopy.current }) : null,
             ),
-            h('span', { class: 'mp-speed', text: model.speed }),
+            h(
+              'span',
+              { class: 'mp-speed' },
+              model.speed,
+              group && entry.id === GROUP_PICK ? h('i', { class: 'mp-group-tag', text: modelCopy.groupPick }) : null,
+            ),
           ),
           info.metered
             ? h(

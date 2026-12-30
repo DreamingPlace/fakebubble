@@ -62,6 +62,9 @@ display only: the charge is worked out on the server at admission. A turn the ba
 `POINTS_INSUFFICIENT`, or `TRIAL_EXHAUSTED` when it cannot pay for a private reply either; in a group the player reads the same
 sentence for both.
 
+A group's 当前大脑 and its 切换回复模型 entry (which names only the chosen model) mark Gemini 3.8 Flash with 群聊推荐. It is a label:
+nothing is switched, and a private chat never shows it.
+
 ## The owner's settings
 
 Group chat needs player model choice: while `PLAYER_MODEL_CHOICE_ENABLED` is not `true`, the business Worker treats

@@ -4,6 +4,8 @@ export type ChatMenuItem = {
   label: string;
   /** Secondary line; the top-bar account menu has none. */
   sub?: string;
+  /** A small label after the secondary line (a group's recommended model). */
+  subTag?: string;
   /** A short value at the right edge of the row (the clock time a waiting entry opens again). */
   trail?: string;
   /** The destructive entry: danger ink, set apart from the rest by a hairline above it. */
@@ -48,7 +50,14 @@ export function mountChatMenu(button: HTMLElement, host: HTMLElement, items: () 
           attrs: { type: 'button', role: 'menuitem' },
         },
         h('span', { class: 'chat-menu-title', text: item.label }),
-        item.sub ? h('span', { class: 'chat-menu-sub', text: item.sub }) : null,
+        item.sub
+          ? h(
+              'span',
+              { class: 'chat-menu-sub' },
+              item.sub,
+              item.subTag ? h('i', { class: 'mp-group-tag', text: item.subTag }) : null,
+            )
+          : null,
         item.trail ? h('span', { class: 'chat-menu-trail', text: item.trail }) : null,
       );
       if (item.disabled) {
