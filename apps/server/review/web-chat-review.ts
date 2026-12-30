@@ -139,10 +139,10 @@ export type TranscriptLine = {
   /** Character-local time: "YYYY-MM-DD HH:MM". */
   time: string;
   /**
-   * 'reset' is where the player started the chat over (重新开始): a marker, with the beat in its text. 'event' is a group's system
+   * 'reset' is where the player started the chat over (重新开始): a marker, with the beat in its text. 'system' is a group's system
    * line, worded in its text.
    */
-  speaker: 'player' | 'character' | 'proactive' | 'reset' | 'event';
+  speaker: 'player' | 'character' | 'proactive' | 'reset' | 'system';
   /** In a group: whose line it is, or whom the system line is about. Absent for the player's lines and in a private chat. */
   character?: Pick<CharacterFacts, 'characterId' | 'label'>;
   text: string;
@@ -376,7 +376,7 @@ function readConversation(
         part: -1,
         line: {
           time: characterLocalTime(e.created_at, timeZone),
-          speaker: 'event',
+          speaker: 'system',
           character,
           text: `玩家把${character.label}踢出了群聊`,
           status: 'ok',
@@ -437,7 +437,7 @@ export function groupKeyOf(label: string, code: string) {
 /** SQL: an archived line belongs to a private chat. In a group's lines `character_id` is the speaker's, so it is not their key. */
 export const ARCHIVED_PRIVATE_SQL = `label NOT LIKE '${GROUP_LABEL}-'||review_code||'-%'`;
 /** SQL: an archived line is a group's system line: not a message, nor something the character it names has said. */
-export const ARCHIVED_EVENT_SQL = `(speaker='player' AND character_id<>'' AND NOT (${ARCHIVED_PRIVATE_SQL}))`;
+export const ARCHIVED_SYSTEM_SQL = `(speaker='player' AND character_id<>'' AND NOT (${ARCHIVED_PRIVATE_SQL}))`;
 
 /**
  * The mark of a group: the second of its first message, written in the code alphabet. It holds nothing of the group's id and stays
@@ -536,7 +536,7 @@ export function archivePlayerChats(store: Db, principalId: string, worldId: stri
         line.order,
         line.time,
         // The table knows three speakers: a reset is a player line with the marker's text, a group's system line one with a character.
-        line.speaker === 'reset' || line.speaker === 'event' ? 'player' : line.speaker,
+        line.speaker === 'reset' || line.speaker === 'system' ? 'player' : line.speaker,
         line.text,
         line.status,
         line.errorCode,

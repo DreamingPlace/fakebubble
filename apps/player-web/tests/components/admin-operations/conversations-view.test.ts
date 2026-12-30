@@ -208,7 +208,7 @@ test('a group transcript names each speaker and its system lines; ⭐ goes to th
   const lines = [
     line(1, { text: '大家好' }),
     line(2, { speaker: 'character', character: who('jojo', 'JOJO'), text: '在' }),
-    line(3, { speaker: 'event', character: who('chen-jimi', '陈吉米'), text: '玩家把陈吉米踢出了群聊' }),
+    line(3, { speaker: 'system', character: who('chen-jimi', '陈吉米'), text: '玩家把陈吉米踢出了群聊' }),
     line(4, {
       speaker: 'character',
       character: who('wei-guagua', '瓜瓜'),

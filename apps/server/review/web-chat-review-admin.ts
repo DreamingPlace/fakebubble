@@ -7,7 +7,7 @@ import type { WebAccountAdmin } from '../admin/web-account-admin.ts';
 import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
 import { consoleCharacterOrder, sortByConsoleOrder } from '../characters/web-character-order.ts';
 import {
-  ARCHIVED_EVENT_SQL,
+  ARCHIVED_SYSTEM_SQL,
   ARCHIVED_PRIVATE_SQL,
   characterFacts,
   characterLocalTime,
@@ -181,13 +181,13 @@ export class WebChatReviewAdmin {
       }>(
         // One label is one transcript.
         `SELECT label,review_code,max(character_id) character_id,
-        coalesce(sum(status='ok' AND NOT ${ARCHIVED_EVENT_SQL}),0) messages,coalesce(sum(status='failed'),0) failed,
-        min(CASE WHEN NOT ${ARCHIVED_EVENT_SQL} THEN at_local END) first_local,
-        max(CASE WHEN NOT ${ARCHIVED_EVENT_SQL} THEN at_local END) last_local,max(expires_at) expires_at
+        coalesce(sum(status='ok' AND NOT ${ARCHIVED_SYSTEM_SQL}),0) messages,coalesce(sum(status='failed'),0) failed,
+        min(CASE WHEN NOT ${ARCHIVED_SYSTEM_SQL} THEN at_local END) first_local,
+        max(CASE WHEN NOT ${ARCHIVED_SYSTEM_SQL} THEN at_local END) last_local,max(expires_at) expires_at
       FROM web_review_archive ${
         characterId === null
           ? ''
-          : `WHERE label IN (SELECT label FROM web_review_archive WHERE character_id=? AND NOT ${ARCHIVED_EVENT_SQL})`
+          : `WHERE label IN (SELECT label FROM web_review_archive WHERE character_id=? AND NOT ${ARCHIVED_SYSTEM_SQL})`
       }
       GROUP BY label,review_code`,
         ...(characterId === null ? [] : [characterId]),
@@ -320,7 +320,7 @@ export class WebChatReviewAdmin {
                 : group
                   ? row.character_id === ''
                     ? 'player'
-                    : 'event'
+                    : 'system'
                   : webResetMarkerBy(row.text)
                     ? 'reset'
                     : 'player',

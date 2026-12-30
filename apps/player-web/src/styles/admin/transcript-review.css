@@ -54,7 +54,7 @@
   overflow-wrap: anywhere;
 }
 .review-line.is-reset .review-text,
-.review-line.is-event .review-text {
+.review-line.is-system .review-text {
   color: var(--ad-muted);
 }
 .review-changed {

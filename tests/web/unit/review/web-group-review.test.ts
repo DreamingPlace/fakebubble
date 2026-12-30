@@ -129,7 +129,7 @@ test('a group chat appears pseudonymised: the same code, each reply labelled wit
     ['player', null, 'ok', '我是〔昵称〕，以前叫〔昵称〕'],
     ['character', f.name(JOJO), 'ok', `${JOJO}接话`],
     ['character', f.name(WEI), 'ok', `${WEI}接话`],
-    ['event', f.name(JIMI), 'ok', `玩家把${f.name(JIMI)}踢出了群聊`],
+    ['system', f.name(JIMI), 'ok', `玩家把${f.name(JIMI)}踢出了群聊`],
     ['player', null, 'ok', '还在吗'],
     ['character', f.name(WEI), 'failed', ''],
   ]);
@@ -147,7 +147,7 @@ test('a group chat appears pseudonymised: the same code, each reply labelled wit
       .split('\r\n')
       .slice(1)
       .map((line) => line.split(',')[2]),
-    ['player', f.name(JOJO), f.name(WEI), 'event', 'player', f.name(WEI)],
+    ['player', f.name(JOJO), f.name(WEI), 'system', 'player', f.name(WEI)],
   );
   // The 角色 filter keeps its characters, and finds the groups a character has spoken in.
   assert.deepEqual(

@@ -23,7 +23,7 @@ export type ReviewList = {
 export type ReviewLine = {
   n: number;
   time: string;
-  speaker: 'player' | 'character' | 'proactive' | 'reset' | 'event';
+  speaker: 'player' | 'character' | 'proactive' | 'reset' | 'system';
   /** In a group: the character who speaks, or whom the system line is about. */
   character?: { characterId: string; label: string } | null;
   text: string;
@@ -87,7 +87,7 @@ const line = (v: unknown): ReviewLine => {
   const r = object(v);
   const speaker = string(r.speaker),
     status = string(r.status);
-  if (!['player', 'character', 'proactive', 'reset', 'event'].includes(speaker) || !['ok', 'failed'].includes(status))
+  if (!['player', 'character', 'proactive', 'reset', 'system'].includes(speaker) || !['ok', 'failed'].includes(status))
     throw invalid();
   return {
     n: count(r.n),
