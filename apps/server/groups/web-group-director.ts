@@ -29,7 +29,10 @@ export interface DirectorInput {
   members: readonly DirectorMember[];
   /** Whose line the first speaker follows, or null. */
   previous: string | null;
-  /** The turn is a short question right after `previous`'s reply, with no mention, quote or name: it asks whoever spoke last. */
+  /**
+   * The turn is a short question right after `previous`'s reply, with no mention, quote or name, and not about another member's
+   * 公开资料: it asks whoever spoke last.
+   */
   followUp: boolean;
   /** How `from` feels about `to`, 0 to 5 stars; undefined = not set, which is not 0. */
   rating: (from: string, to: string) => number | undefined;
