@@ -16,7 +16,7 @@ import { quoteBlock, type QuoteDraft } from '../chat/quote.ts';
 import { mountChatMenu, type ChatMenuItem } from '../cocreation/chat-menu.ts';
 import { h } from '../cocreation/h.ts';
 import type { PlayerPrefs } from '../prefs/player-prefs.ts';
-import { deliverBubble, noteSendState, swapTitle } from '../prototype/provider-binding.ts';
+import { deliverBubble, noteSendState, swapTitle, unsentRows } from '../prototype/provider-binding.ts';
 import { replyPauseMs } from '../prototype/reply-presentation.ts';
 import { groupCopy, groupErrors } from './copy.ts';
 import { avatar, type Face, type Member } from './faces.ts';
@@ -369,6 +369,7 @@ export function createGroupChat(options: {
       ...(named.length ? { mentions: named } : {}),
       ...(quote ? { quoteMessageId: quote.messageId } : {}),
     };
+    const unsent = unsentRows(list);
     // A new bubble stops what is playing and drops what was waiting.
     spoken += 1;
     session.stopVoice();
@@ -379,6 +380,7 @@ export function createGroupChat(options: {
         append(echo);
         body.scrollTop = body.scrollHeight;
         const receipt = await deliverBubble(() => api.sendGroupBubble(input));
+        for (const row of unsent) row.remove();
         echo.dataset.messageId = receipt.messageId;
         shown.add(receipt.messageId);
         latest = receipt.messageId;

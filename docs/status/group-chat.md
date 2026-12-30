@@ -59,8 +59,10 @@ The page shows group prices wherever a group's screens show one: the header whil
 menu, and 当前大脑. `GET /api/web/provider/groups` answers `priceMultiplier` beside the groups for this; the page multiplies the
 private prices of `GET /account` by it with the same rounding, and counts turns (轮) where a private chat counts bubbles (条). It is
 display only: the charge is worked out on the server at admission. A turn the balance cannot pay for is refused with
-`POINTS_INSUFFICIENT`, or `TRIAL_EXHAUSTED` when it cannot pay for a private reply either; in a group the player reads the same
-sentence for both.
+`POINTS_INSUFFICIENT`, or `TRIAL_EXHAUSTED` when it cannot pay for a private reply either. A player on points or with an invitation
+reads 点数不够了 for both, in a group and in a private chat, and the header offers 获得点数 while the balance does not pay for one more
+turn (in a private chat, one more reply). The lines about free messages and the invite code are for guests and for players who are
+not on points.
 
 ## The owner's settings
 

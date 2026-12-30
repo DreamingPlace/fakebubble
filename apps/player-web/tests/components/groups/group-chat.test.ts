@@ -293,6 +293,15 @@ test('refused for points: the bubble stays the player’s own, marked 未发送,
   );
   assert.match(row!.querySelector('.message-send-state')!.textContent, /^未发送/);
   assert.ok(f.log.includes('fail POINTS_INSUFFICIENT'), 'the session is told the server’s code');
+  await f.send('在吗');
+  assert.equal(f.rows().length, 2);
+  f.server.refuse = null;
+  await f.send('在吗');
+  assert.deepEqual(
+    f.rows().map((sent) => [sent.dataset.messageId, sent.classList.contains('not-sent')]),
+    [['mine-3', false]],
+    'once it is sent, the bubbles that were not leave the chat',
+  );
 });
 
 test('a batch refused after an earlier turn was answered is told once, and an old refusal not at all', async (t) => {
