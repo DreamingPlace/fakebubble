@@ -29,6 +29,7 @@ The [natural guard's pin](natural-guard.md) covers its own words. The v8 prompt,
 and protocol digests a request freezes, do not depend on either. A stored request is byte-for-byte what it was, so one frozen before a deploy is drafted with the words of the Worker that
 runs it.
 
-The draft temperature is not part of this pin. It is one value per model for both paths (`WRITER_V8_TEMPERATURE`; DeepSeek 1.2) and
-is covered by the [v8 prompt and protocol digests](part-58.md#pins-since-the-deepseek-draft-temperature-is-12), so a change to it
+The draft temperature is not part of this pin. It is one value per model for both paths (`WRITER_V8_TEMPERATURE`; DeepSeek 1.2), except that
+a group's DeepSeek draft takes 1.1 (`WRITER_V8_GROUP_TEMPERATURE`). Both are covered by the
+[v8 prompt and protocol digests](part-58.md#pins-since-a-groups-deepseek-draft-temperature-is-11), so a change to either
 moves those, and a request frozen under the old digests is refused.
