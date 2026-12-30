@@ -104,7 +104,7 @@ natural reply (see [natural-guard.md](natural-guard.md)); a group adds two notes
 together in
 [`writer-v8.ts`](../../apps/server/generation/writer-v8.ts):
 
-- `WRITER_GROUP_SHA256 = cf05c499c9c6c6a24bb139e13580a86a42980432b6d1fd7572bff20fa75562ad`.
+- `WRITER_GROUP_SHA256 = f81aa6ae1a65837b4a0844a054ca7dac4f5cbb4496d1cbcbb509407f9cf0a25f`.
   `groupChatFingerprint()` covers the [writer's note](../../prompts/group/group-writer.md), the
   [guard's note](../../prompts/group/group-guard.md), the `distress` key the guard's tool gains and the number of bubbles one
   member may answer with (2). The hash is the SHA-256 of the JSON-serialized fingerprint.
