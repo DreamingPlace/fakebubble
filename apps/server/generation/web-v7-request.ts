@@ -11,6 +11,7 @@ import { DIALOGUE } from '../../../packages/domain/dialogue.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { protocolFingerprint } from './accepted-text-protocol.ts';
 import { resolveVoiceModel, type VoiceModelBinding } from '../../../packages/contracts/audio.ts';
+import { groupKickedLine } from '../../../packages/contracts/web-groups.ts';
 import { NEW_PLAYER_RELATIONSHIP } from '../../../packages/contracts/relationships.ts';
 import { siteVoiceModel } from './web-voice-model-setting.ts';
 import { readNaturalWriter } from './web-natural-writer.ts';
@@ -41,7 +42,7 @@ import { frozenOpening, openingForWriter } from './opening-line.ts';
 import { writerOwnNames } from './writer-own-names.ts';
 import { todayTeammates, writerTeammates } from './writer-roster.ts';
 import { todayContextAt } from './today-context.ts';
-import { groupOf } from '../groups/web-group-conversation.ts';
+import { groupEvents, groupOf } from '../groups/web-group-conversation.ts';
 import { MAX_RECENT_AIMS } from './writer-plan.ts';
 
 /** Messages (published prior turns + the current input) a request carries; the opening is added only when none was cut. */
@@ -353,6 +354,17 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
       selected.every((row) => row && (row.id === input.input_message_id || allowed.has(row.id))),
     'WEB_V7_CONTEXT_SOURCE_INVALID',
   );
+  // The events of the same stretch: from the oldest message carried, or from the start when nothing was cut. A removal made after the
+  // input message is one of them, since the member writes after it. Never more of them than messages.
+  const events = group
+    ? groupEvents(
+        store,
+        scope.worldId,
+        scope.conversationId,
+        orderedIds.length > HISTORY_WINDOW ? selected[0]!.created_at : 0,
+        Number.MAX_SAFE_INTEGER,
+      ).slice(-HISTORY_WINDOW)
+    : [];
   const template = JSON.parse(input.template_json) as TextGenerationRequest['character'];
   ensure(
     template &&
@@ -513,6 +525,14 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
                     (teammates.find((teammate) => teammate.characterId === id)?.card.name ?? templateName(store, id)),
             })),
           },
+        }
+      : {}),
+    ...(events.length
+      ? {
+          groupEvents: events.map((event) => ({
+            at: event.createdAt,
+            text: groupKickedLine(templateName(store, event.characterId)),
+          })),
         }
       : {}),
     ...(v8 && voiceBinding && resolveVoiceModel(voiceBinding.model, siteVoiceModel(store)) === 'drama-3'
