@@ -18,7 +18,7 @@ import { FakeElement, flush, installFakeDom } from '../fake-dom.ts';
 function dom(t: test.TestContext) {
   const document = installFakeDom(t);
   for (const [name, value] of Object.entries({
-    window: { innerWidth: 390, matchMedia: () => ({ matches: true }), setTimeout },
+    window: { innerWidth: 390, matchMedia: () => ({ matches: true }), setTimeout, addEventListener() {} },
     history: { pushState() {}, go() {} },
   })) {
     const before = Object.getOwnPropertyDescriptor(globalThis, name);
@@ -78,8 +78,8 @@ test('the group calls: one route each, JSON bodies, the group read back, a broke
   await api.removeGroupMember('g 1', 'c-3');
   reply = { deleted: true };
   await api.deleteGroup('g 1');
-  reply = { groups: [wire('g 1', ['c-1', 'c-2'])] };
-  assert.equal((await api.groups()).length, 1);
+  reply = { groups: [wire('g 1', ['c-1', 'c-2'])], priceMultiplier: 1.5 };
+  assert.deepEqual(await api.groups(), reply);
   const base = '/api/web/provider/groups';
   assert.deepEqual(calls, [
     ['POST', base, { requestId: 'r', characterIds: ['c-1', 'c-2'] }],
@@ -89,8 +89,15 @@ test('the group calls: one route each, JSON bodies, the group read back, a broke
     ['POST', `${base}/g%201/delete`, {}],
     ['GET', base, null],
   ]);
-  reply = { groups: [{ groupId: 'g' }] };
-  await assert.rejects(api.groups(), /PROTOCOL_INVALID/);
+  for (const broken of [
+    { groups: [{ groupId: 'g' }], priceMultiplier: 2 },
+    { groups: [] },
+    { groups: [], priceMultiplier: 0 },
+    { groups: [], priceMultiplier: 1.25 },
+  ]) {
+    reply = broken;
+    await assert.rejects(api.groups(), /PROTOCOL_INVALID/, JSON.stringify(broken));
+  }
   await assert.rejects(api.renameGroup('g', 'x'), /PROTOCOL_INVALID/);
   await assert.rejects(api.deleteGroup('g'), /PROTOCOL_INVALID/);
 });
@@ -125,6 +132,87 @@ test('the account answer says whether group chat is open; the page learns it wit
   }
 });
 
+/** A registered player on points, with a price list the server sent: DeepSeek 10, Gemini 20, voice 2. */
+async function onPoints(t: test.TestContext, balance: number) {
+  const { document } = dom(t);
+  const modelChoice = {
+    models: [
+      { id: 'deepseek', points: 10, voicePoints: 2 },
+      { id: 'gemini', points: 20, voicePoints: 2 },
+    ],
+    selected: 'deepseek',
+    metered: true,
+    balance,
+    repliesLeft: Math.floor(balance / 12),
+    version: 2,
+  };
+  const bootstrap = syntheticProviderBootstrap();
+  const live = await LiveBinding.connect(
+    new ProviderApi(async (url) =>
+      Response.json(
+        String(url).endsWith('/account')
+          ? {
+              signupEnabled: true,
+              signedIn: true,
+              kind: 'guest',
+              hasLogin: true,
+              emailMasked: null,
+              nickname: null,
+              features: { groupChat: true, signupBonus: 10 },
+              modelChoice,
+            }
+          : {
+              ...bootstrap,
+              fixture: false,
+              access: { ...bootstrap.access, remainingReplies: modelChoice.repliesLeft, canSend: true },
+            },
+      ),
+    ),
+  );
+  const head = document.createElement('header');
+  const note = document.createElement('span');
+  note.className = 'head-note';
+  head.append(note);
+  const said: string[] = [];
+  live.attach({
+    head: real(head),
+    card: () => real(document.createElement('article')),
+    name: () => '瓜瓜',
+    mark: () => '瓜',
+    say: (message) => void said.push(message),
+  });
+  return { document, live, note, said };
+}
+
+test('a group turn’s prices, multiplier 2: the header, the ⋯ menu and 当前大脑 show what the server charges, by 轮', async (t) => {
+  const { document, live, note } = await onPoints(t, 100);
+  assert.equal(note.textContent, '剩余 100 点 · 约可聊 8 条');
+  live.groups!.priced({ multiplier: 2 });
+  assert.equal(note.textContent, '剩余 100 点 · 约可聊 4 轮');
+  const [entry] = live.groups!.chat.modelMenu('海边小分队', '', { multiplier: 2 });
+  assert.deepEqual([entry!.label, entry!.sub], ['切换回复模型', 'DeepSeek · 约 20 点/轮']);
+  entry!.onSelect();
+  const sheet = document.body.querySelector('.mp-sheet')!;
+  assert.equal(sheet.querySelector('.mp-balance')!.textContent, '剩余 100 点 · 约可聊 4 轮');
+  assert.deepEqual(texts(sheet, '.mp-prices b'), ['约 20 点/轮', '语音 +4', '约 40 点/轮', '语音 +4']);
+  sheet.querySelector('[data-model="gemini"]')!.click();
+  assert.equal(sheet.querySelector('.mp-confirm')!.textContent, '之后用 Gemini 3.8 Flash · 约 40 点/轮（语音 +4）。');
+  live.groups!.priced(undefined);
+  assert.equal(note.textContent, '剩余 100 点 · 约可聊 8 条', 'back on the private side');
+});
+
+test('a group turn refused for points says what a private chat says when they are used up; a dead network says so', async (t) => {
+  const { live, said } = await onPoints(t, 15);
+  const { chat } = live.groups!;
+  for (const code of ['TRIAL_EXHAUSTED', 'POINTS_INSUFFICIENT']) chat.fail(new ProviderApiError(403, code));
+  chat.fail(new TypeError('Failed to fetch'));
+  assert.deepEqual(said, [
+    '免费消息已用完，输入邀请码继续',
+    '免费消息已用完，输入邀请码继续',
+    '网络不太稳定，稍后再试试',
+  ]);
+});
+
 test('a list that does not arrive: the page is not touched', async (t) => {
   const { mount } = dom(t);
   mount.className = 'page-shell';
@@ -139,6 +227,7 @@ test('a list that does not arrive: the page is not touched', async (t) => {
         registered: true,
         login: assert.fail,
         fail: assert.fail,
+        priced: () => assert.fail(),
         chat: null as never,
       },
       say: assert.fail,

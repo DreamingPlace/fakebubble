@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
 import type { WebProviderGroupHistory } from '../../../../packages/contracts/web-provider.ts';
+import { groupTurnPoints } from '../../../../packages/contracts/web-groups.ts';
 import { reconcilePoints } from '../../../../apps/server/admission/web-points.ts';
 import { WebStageQueue } from '../../../../apps/server/admission/web-stage-queue.ts';
 import { WebDispatchLedger } from '../../../../apps/server/budget/web-dispatch-ledger.ts';
 import { installWebByok } from '../../../../apps/server/byok/web-byok-schema.ts';
 import { WebByok } from '../../../../apps/server/byok/web-byok.ts';
+import { groupPoints } from '../../../../apps/server/groups/web-group-replies-schema.ts';
 import { writeGroupSettings } from '../../../../apps/server/groups/web-group-settings.ts';
 import { TURN_QUIET_MS } from '../../../../apps/server/turns/web-turn-schema.ts';
 import { WEB_LIMITS } from '../../../../config/web-v1.ts';
@@ -354,6 +356,19 @@ test('a player who cannot pay the group price is refused the bubble, while a pri
   assert.doesNotThrow(() =>
     f.application.turns.addBubble(f.player, { requestId: randomUUID(), characterId: WEI, text: '私下问', ipHash }),
   );
+});
+
+test('the group list carries the multiplier in force, and the price the page makes of it is the one charged', async (t) => {
+  for (let points = 0; points <= 60; points += 1)
+    for (let tenths = 1; tenths <= 100; tenths += 1)
+      assert.equal(groupTurnPoints(points, tenths / 10), groupPoints(points, tenths), `${points} x ${tenths / 10}`);
+  const f = setup(t);
+  const listed = () => f.application.groups.list(f.player).priceMultiplier;
+  assert.equal(listed(), 2);
+  f.settings(1.3);
+  assert.equal(listed(), 1.3);
+  await f.turn();
+  assert.deepEqual(f.ledger().events, [['spend', 'reply', -groupTurnPoints(12, listed())]]);
 });
 
 test('deleting the group before the account is read does not give the voice of its replies back', async (t) => {

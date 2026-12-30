@@ -51,6 +51,7 @@ const SKIP: Record<string, string> = {};
  */
 const WEBKIT: Record<string, 'all' | 'part' | 'opt-in'> = {
   'batch-36': 'part',
+  browser: 'opt-in',
   'cocreation-47': 'part',
   'csp-watch-62': 'all',
   'part-41': 'part',
