@@ -10,7 +10,9 @@ A turn's speakers are drawn once, when the turn closes, by
 - In what order, by score: @mentioned (several keep the order they were written), then quoted, then named or on topic (the words of
   the cast's stories, inside jokes and groups the member is part of), the cast's star rating toward the speaker before (a missing
   rating adds and takes nothing; 0 stars counts as 0), a penalty for whoever spoke last in the group, a small boost for members
-  with none of its last six lines, and a little chance from a seed stored with the turn.
+  with none of its last six lines, and a little chance from a seed stored with the turn. The penalty is a bonus of the same size when
+  the turn is a follow-up: a short question (at most 20 characters; it ends with ? or ？, or holds 谁, 哪, 啥, 什么, 怎么, 为什么 or
+  吗) with no @mention, quote or character's name, sent right after that member's line.
 
 The list is saved with the first speaker's operation (`web_group_turns`, `web_group_turn_speakers`) and never drawn again.
 
@@ -78,7 +80,7 @@ natural reply (see [natural-guard.md](natural-guard.md)); a group adds two notes
 together in
 [`writer-v8.ts`](../../apps/server/generation/writer-v8.ts):
 
-- `WRITER_GROUP_SHA256 = 758f0f5f114b4c13ed8809377e74a9406ba5c8a63635e2dbed9db835404aef38`.
+- `WRITER_GROUP_SHA256 = cf05c499c9c6c6a24bb139e13580a86a42980432b6d1fd7572bff20fa75562ad`.
   `groupChatFingerprint()` covers the [writer's note](../../prompts/group/group-writer.md), the
   [guard's note](../../prompts/group/group-guard.md), the `distress` key the guard's tool gains and the number of bubbles one
   member may answer with (2). The hash is the SHA-256 of the JSON-serialized fingerprint.

@@ -194,6 +194,37 @@ test('a member the player names or quotes answers first, and whoever just spoke 
   assert.notEqual(picked(), JIMI, 'nothing points at her: someone else');
 });
 
+test('a short question right after a reply goes back to its speaker, unless it points elsewhere or the reply is not the last line', async (t) => {
+  const f = setup(t, {}, 1);
+  const picked = () => f.planned().at(-1)!.character_id;
+  f.say('在吗', [JIMI]);
+  f.close();
+  await f.answer();
+  f.say('谁不戴啊?');
+  f.close();
+  assert.equal(picked(), JIMI, 'a follow-up');
+  await f.answer();
+  f.say('谁不戴啊?', [JOJO]);
+  f.close();
+  assert.equal(picked(), JOJO, 'a mention');
+  await f.answer();
+  const name = writerTeammates(f.store, '').find((mate) => mate.characterId === WEI)!.card.name;
+  f.say(`${name}戴吗?`);
+  f.close();
+  assert.equal(picked(), WEI, 'a name');
+  await f.answer();
+  f.say('我也不戴');
+  f.close();
+  const other = picked();
+  assert.notEqual(other, WEI, 'a statement');
+  // The question is asked before the reply being written arrives, so it is not about that reply.
+  f.say('谁不戴啊?');
+  await f.answer();
+  f.close();
+  assert.equal(f.operations().length, 6);
+  assert.notEqual(picked(), other, 'a reply that came after the question');
+});
+
 test('a restart in the middle of a turn neither repeats a speaker nor loses one, and never picks again', async (t) => {
   const f = setup(t);
   f.say('在吗');
