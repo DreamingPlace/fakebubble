@@ -7,10 +7,14 @@ import { purgeAdminSpeechAudio } from '../characters/web-admin-speech-schema.ts'
 import { eraseRehearsalRun, rehearsalRunBusy } from '../characters/web-rehearsal-erase.ts';
 import { deleteLiveConversation, conversationBusy } from '../characters/web-conversation-deletion.ts';
 import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
+import { EVERY_CHARACTER } from '../characters/web-character-deletion-audit.ts';
+import { purgeGroupEvents } from '../groups/web-groups-schema.ts';
 import {
   chatReviewTablesExist,
   deleteArchivedChats,
   deleteArchivedTranscript,
+  groupChats,
+  isGroupKey,
   reviewDay,
   REVIEW_ALPHABET,
 } from '../review/web-chat-review.ts';
@@ -236,7 +240,7 @@ export class WebOwnerOps {
   // ---- C + D. conversations ---------------------------------------------------------------------------------------------------
 
   /**
-   * Deletes 测试对话 (a character-code pair, live or archived) for good. A live conversation with an unfinished operation is skipped
+   * Deletes 测试对话 (a private chat or a group under its code, live or archived) for good. A group itself stays the player's, empty. A live conversation with an unfinished operation is skipped
    * and counted; everything else goes through the shared purge audit (deleteLiveConversation). Money and ledger rows stay.
    */
   deleteConversations(auth: Auth, input: unknown) {
@@ -249,7 +253,7 @@ export class WebOwnerOps {
         !!v &&
         typeof v === 'object' &&
         Object.keys(v).sort().join(',') === 'archived,characterId,code' &&
-        id((v as Record<string, unknown>).characterId) &&
+        (id((v as Record<string, unknown>).characterId) || isGroupKey((v as Record<string, unknown>).characterId)) &&
         code((v as Record<string, unknown>).code) &&
         typeof (v as Record<string, unknown>).archived === 'boolean',
     );
@@ -272,30 +276,34 @@ export class WebOwnerOps {
               owner.principal_id,
             )
           : undefined;
-        const conversation =
+        const group = isGroupKey(item.characterId);
+        const conversationId =
           owner &&
           world &&
           world.state !== 'purging' &&
           world.state !== 'purged' &&
           !webCharacterDeleted(this.store, item.characterId)
-            ? this.store.get<{ id: string }>(
-                `SELECT id FROM conversations WHERE world_id=? AND kind='private' AND private_character_id=?`,
-                world.world_id,
-                item.characterId,
-              )
+            ? group
+              ? groupChats(this.store, world.world_id).find((chat) => chat.key === item.characterId)?.conversation_id
+              : this.store.get<{ id: string }>(
+                  `SELECT id FROM conversations WHERE world_id=? AND kind='private' AND private_character_id=?`,
+                  world.world_id,
+                  item.characterId,
+                )?.id
             : undefined;
-        if (!owner || !world || !conversation) continue;
+        if (!owner || !world || !conversationId) continue;
         const ref = {
           principalId: owner.principal_id,
           worldId: world.world_id,
-          conversationId: conversation.id,
-          characterId: item.characterId,
+          conversationId,
+          characterId: group ? EVERY_CHARACTER : item.characterId,
         };
         if (conversationBusy(this.store, ref)) {
           skipped++;
           continue;
         }
         deleteLiveConversation(this.store, this.clock, ref);
+        if (group) purgeGroupEvents(this.store, conversationId);
         deleted++;
       }
       this.audit(actor.memberId, 'conversations-deleted', deleted);

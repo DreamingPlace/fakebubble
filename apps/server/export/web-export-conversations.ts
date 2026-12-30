@@ -3,6 +3,7 @@ import { ensure } from '../../../packages/domain/errors.ts';
 import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import {
+  ARCHIVED_PRIVATE_SQL,
   characterFacts,
   nicknamesOfWorld,
   redactNicknames,
@@ -15,7 +16,7 @@ import type { Cell, Sheet } from './web-export-file.ts';
 import { dayEnd, dayStart, exportTime } from './web-export-time.ts';
 
 /**
- * 测试对话 as a table to study in bulk. One row per message, under the review page's own pseudonymous code and with the same
+ * 测试对话's private chats as a table to study in bulk (a group is exported from its own page). One row per message, under the review page's own pseudonymous code and with the same
  * nickname replacement; a second sheet per conversation. Never read or returned: an id of any principal / player / world /
  * conversation / session / operation, an email, a nickname, an IP hash, an invite code. The candidate's text is NOT read: only the
  * list of guard reason codes inside it (json_extract of `$.guardReasons`, each checked against the fixed list).
@@ -512,7 +513,7 @@ export function conversationsFor(store: BusinessStore, now: number, filters: Con
           review_changed: number;
         }>(
           `SELECT label,review_code,character_id,line_order,at_local,speaker,text,status,error_code,review_changed
-    FROM web_review_archive ${filters.characterId === null ? '' : 'WHERE character_id=?'} ORDER BY label,review_code,line_order`,
+    FROM web_review_archive WHERE ${ARCHIVED_PRIVATE_SQL} ${filters.characterId === null ? '' : 'AND character_id=?'} ORDER BY label,review_code,line_order`,
           ...(filters.characterId === null ? [] : [filters.characterId]),
         );
   const archived = new Map<string, Conversation>();

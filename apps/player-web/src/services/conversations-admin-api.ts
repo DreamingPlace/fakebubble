@@ -2,6 +2,7 @@
 export type ReviewScope = 'live' | 'archived';
 export type ReviewListRow = {
   label: string;
+  /** The character of a private chat, or a group's key (packages/contracts/web-chat-review.ts). */
   characterId: string;
   code: string;
   archived: boolean;
@@ -22,7 +23,9 @@ export type ReviewList = {
 export type ReviewLine = {
   n: number;
   time: string;
-  speaker: 'player' | 'character' | 'proactive' | 'reset';
+  speaker: 'player' | 'character' | 'proactive' | 'reset' | 'event';
+  /** In a group: the character who speaks, or whom the system line is about. */
+  character?: { characterId: string; label: string } | null;
   text: string;
   status: 'ok' | 'failed';
   errorCode: string | null;
@@ -84,12 +87,16 @@ const line = (v: unknown): ReviewLine => {
   const r = object(v);
   const speaker = string(r.speaker),
     status = string(r.status);
-  if (!['player', 'character', 'proactive', 'reset'].includes(speaker) || !['ok', 'failed'].includes(status))
+  if (!['player', 'character', 'proactive', 'reset', 'event'].includes(speaker) || !['ok', 'failed'].includes(status))
     throw invalid();
   return {
     n: count(r.n),
     time: string(r.time),
     speaker: speaker as ReviewLine['speaker'],
+    character:
+      r.character === null || r.character === undefined
+        ? null
+        : { characterId: string(object(r.character).characterId), label: string(object(r.character).label) },
     text: string(r.text),
     status: status as ReviewLine['status'],
     errorCode: nullable(r.errorCode),

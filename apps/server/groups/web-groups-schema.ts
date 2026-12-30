@@ -68,6 +68,11 @@ export function installWebGroupEvents(store: Pick<BusinessStore, 'get' | 'all' |
   applyStep(store, GROUP_EVENTS_SCHEMA, { storedStatements: true });
 }
 
+/** What happened in one group, gone with everything said in it. */
+export function purgeGroupEvents(store: Pick<BusinessStore, 'run' | 'has'>, groupId: string) {
+  if (webGroupsInstalled(store)) store.run(`DELETE FROM ${EVENTS} WHERE group_id=?`, groupId);
+}
+
 /** Every group of the world goes with the player (an expired guest, an inactive account, 删除我的账号). */
 export function purgeGroupsWorld(store: Pick<BusinessStore, 'get' | 'run' | 'has'>, worldId: string) {
   if (!webGroupsInstalled(store)) return;

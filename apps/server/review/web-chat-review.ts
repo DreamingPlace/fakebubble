@@ -1,8 +1,11 @@
+import { REVIEW_GROUP_PREFIX } from '../../../packages/contracts/web-chat-review.ts';
 import { WEB_RESET_BEATS, webResetMarkerText } from '../../../packages/contracts/web-chat-reset.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { localTime } from '../../../packages/domain/schedule.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { closedChatPolicy, ownerOpsInstalled } from '../admin/web-owner-ops-schema.ts';
+import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
+import { webGroupsInstalled } from '../groups/web-groups-schema.ts';
 
 /**
  * Tester chat review (flag CHAT_REVIEW_ENABLED; tables from 122_chat_review.sql).
@@ -10,6 +13,8 @@ import { closedChatPolicy, ownerOpsInstalled } from '../admin/web-owner-ops-sche
  * The owner reads whole transcripts to tune the characters' tone without being able to tell which account one belongs to:
  *   - a transcript is labelled "<character label>-<code>"; the 4-character code is drawn at random per principal and is the
  *     same across that player's characters (never derived from an id, email, IP or invite);
+ *   - a group chat is one transcript, labelled "群聊-<the same code>-<mark>": each character line names its speaker, and the
+ *     members the player removed are lines of their own. The name the player gave the group is never read;
  *   - the player's nicknames (current and past) are replaced by 〔昵称〕 in everything that leaves this module;
  *   - when a player's chats are removed, the transcript is first copied - in the transaction that starts the purge - into an
  *     archive that holds no identity at all and that the sweep deletes 180 days later.
@@ -133,8 +138,13 @@ export type TranscriptLine = {
   order: number;
   /** Character-local time: "YYYY-MM-DD HH:MM". */
   time: string;
-  /** 'reset' is where the player started the chat over (重新开始): a marker, with the beat in its text. */
-  speaker: 'player' | 'character' | 'proactive' | 'reset';
+  /**
+   * 'reset' is where the player started the chat over (重新开始): a marker, with the beat in its text. 'event' is a group's system
+   * line, worded in its text.
+   */
+  speaker: 'player' | 'character' | 'proactive' | 'reset' | 'event';
+  /** In a group: whose line it is, or whom the system line is about. Absent for the player's lines and in a private chat. */
+  character?: Pick<CharacterFacts, 'characterId' | 'label'>;
   text: string;
   status: 'ok' | 'failed';
   errorCode: string | null;
@@ -220,7 +230,44 @@ export function readTranscript(
   characterId: string,
   names: readonly string[],
 ): TranscriptLine[] {
-  const facts = characterFacts(store, characterId);
+  const conversation = store.get<{ id: string }>(
+    "SELECT id FROM conversations WHERE world_id=? AND kind='private' AND private_character_id=?",
+    worldId,
+    characterId,
+  );
+  if (!conversation) return [];
+  return readConversation(store, worldId, conversation.id, names, characterFacts(store, characterId).timeZone, false);
+}
+
+/** The same for one group: every member's replies, each naming its speaker, and the group's system lines. */
+export const readGroupTranscript = (
+  store: Reader,
+  worldId: string,
+  conversationId: string,
+  names: readonly string[],
+): TranscriptLine[] =>
+  readConversation(store, worldId, conversationId, names, groupTimeZone(store, conversationId), true);
+
+function readConversation(
+  store: Reader,
+  worldId: string,
+  conversationId: string,
+  names: readonly string[],
+  timeZone: string,
+  group: boolean,
+): TranscriptLine[] {
+  const speakers = new Map<string, TranscriptLine['character']>();
+  /** A group line's character; undefined for one being deleted, whose lines are no longer shown. */
+  const speakerOf = (characterId: string) => {
+    if (!speakers.has(characterId))
+      speakers.set(
+        characterId,
+        webCharacterDeleted(store, characterId)
+          ? undefined
+          : { characterId, label: characterFacts(store, characterId).label },
+      );
+    return speakers.get(characterId);
+  };
   const withMetrics = reviewChangedKnown(store);
   const withPlan = store.has('web_provider_candidates', 'table') && store.has('web_publication_items', 'table');
   const withResets = store.has('web_chat_resets', 'table');
@@ -230,12 +277,13 @@ export function readTranscript(
     body: string;
     created_at: number;
     author_kind: 'player' | 'character';
+    author_id: string;
     proactive: number;
     changed: number | null;
     plan_read: string | null;
     plan_aim: string | null;
   }>(
-    `SELECT m.seq,m.id,m.body,m.created_at,m.author_kind,m.proactive,
+    `SELECT m.seq,m.id,m.body,m.created_at,m.author_kind,m.author_id,m.proactive,
       ${
         withMetrics
           ? `(SELECT x.review_changed FROM web_publication_items i
@@ -254,8 +302,7 @@ export function readTranscript(
             JOIN web_provider_candidates c ON c.operation_id=i.operation_id WHERE i.message_id=m.id)`
           : 'NULL'
       } plan_aim
-    FROM messages m JOIN conversations c ON c.world_id=m.world_id AND c.id=m.conversation_id
-    WHERE m.world_id=? AND c.kind='private' AND c.private_character_id=?
+    FROM messages m WHERE m.world_id=? AND m.conversation_id=?
       ${
         withResets
           ? `AND NOT EXISTS (SELECT 1 FROM web_chat_resets r
@@ -263,22 +310,25 @@ export function readTranscript(
           : ''
       } ORDER BY m.seq`,
     worldId,
-    characterId,
+    conversationId,
   );
-  const failed = store.all<{ seq: number; created_at: number; failure_code: string | null }>(
-    `SELECT m.seq,m.created_at,o.failure_code FROM web_operations o JOIN messages m ON m.id=o.input_message_id
-    WHERE o.world_id=? AND o.character_id=? AND o.status='failed' ORDER BY m.seq`,
+  const failed = store.all<{ seq: number; created_at: number; failure_code: string | null; character_id: string }>(
+    `SELECT m.seq,m.created_at,o.failure_code,o.character_id FROM web_operations o JOIN messages m ON m.id=o.input_message_id
+    WHERE o.world_id=? AND o.conversation_id=? AND o.status='failed' ORDER BY m.seq`,
     worldId,
-    characterId,
+    conversationId,
   );
   type Item = { seq: number; part: number; line: Omit<TranscriptLine, 'order'> };
   const items: Item[] = [];
-  for (const m of messages)
+  for (const m of messages) {
+    const character = group && m.author_kind === 'character' ? speakerOf(m.author_id) : undefined;
+    if (group && m.author_kind === 'character' && !character) continue;
     items.push({
       seq: m.seq,
       part: 0,
       line: {
-        time: characterLocalTime(m.created_at, facts.timeZone),
+        ...(character ? { character } : {}),
+        time: characterLocalTime(m.created_at, timeZone),
         speaker: m.author_kind === 'player' ? 'player' : m.proactive === 1 ? 'proactive' : 'character',
         text: redactNicknames(m.body, names),
         status: 'ok',
@@ -293,19 +343,19 @@ export function readTranscript(
             : null,
       },
     });
+  }
   // Where the chat was started over. The hidden input of her opening line is not a line: the marker stands in its place.
   if (withResets)
     for (const r of store.all<{ seq: number; at: number; beat: number }>(
-      `SELECT r.seq,r.at,r.beat FROM web_chat_resets r JOIN conversations c ON c.world_id=r.world_id AND c.id=r.conversation_id
-      WHERE r.world_id=? AND c.kind='private' AND c.private_character_id=?`,
+      'SELECT seq,at,beat FROM web_chat_resets WHERE world_id=? AND conversation_id=?',
       worldId,
-      characterId,
+      conversationId,
     ))
       items.push({
         seq: r.seq,
         part: 0,
         line: {
-          time: characterLocalTime(r.at, facts.timeZone),
+          time: characterLocalTime(r.at, timeZone),
           speaker: 'reset',
           text: webResetMarkerText(WEB_RESET_BEATS[r.beat]!.by),
           status: 'ok',
@@ -313,13 +363,38 @@ export function readTranscript(
           reviewChanged: false,
         },
       });
-  // A failed reply belongs right after the player message it answered.
-  for (const f of failed)
+  // A member the player removed: before the first message said after it, where the player's own page shows it.
+  if (group && webGroupsInstalled(store))
+    for (const e of store.all<{ character_id: string; created_at: number }>(
+      'SELECT character_id,created_at FROM web_group_events WHERE group_id=? ORDER BY seq',
+      conversationId,
+    )) {
+      const character = speakerOf(e.character_id);
+      if (!character) continue;
+      items.push({
+        seq: messages.find((m) => m.created_at > e.created_at)?.seq ?? Number.MAX_SAFE_INTEGER,
+        part: -1,
+        line: {
+          time: characterLocalTime(e.created_at, timeZone),
+          speaker: 'event',
+          character,
+          text: `玩家把${character.label}踢出了群聊`,
+          status: 'ok',
+          errorCode: null,
+          reviewChanged: false,
+        },
+      });
+    }
+  // A failed reply belongs right after the message it answered: the player's, or in a group the speaker's before it.
+  for (const f of failed) {
+    const character = group ? speakerOf(f.character_id) : undefined;
+    if (group && !character) continue;
     items.push({
       seq: f.seq,
       part: 1,
       line: {
-        time: characterLocalTime(f.created_at, facts.timeZone),
+        ...(character ? { character } : {}),
+        time: characterLocalTime(f.created_at, timeZone),
         speaker: 'character',
         text: '',
         status: 'failed',
@@ -327,6 +402,7 @@ export function readTranscript(
         reviewChanged: false,
       },
     });
+  }
   items.sort((a, b) => a.seq - b.seq || a.part - b.part);
   return items.map((item, order) => ({ order, ...item.line }));
 }
@@ -342,6 +418,76 @@ export function charactersWithMessages(store: Reader, worldId: string) {
       worldId,
     )
     .map((row) => row.character_id);
+}
+
+// ---- group chats ----------------------------------------------------------------------------------------------------
+
+const GROUP_LABEL = '群聊';
+const GROUP_MARK_LENGTH = 7;
+const GROUP_KEY = new RegExp(`^${REVIEW_GROUP_PREFIX}[${REVIEW_ALPHABET}]{${GROUP_MARK_LENGTH}}$`);
+export const isGroupKey = (value: unknown): value is string => typeof value === 'string' && GROUP_KEY.test(value);
+/** "群聊-<code>-<mark>". A private label ends with its code, so the two forms never meet. */
+export const groupLabel = (code: string, key: string) =>
+  `${reviewLabel({ label: GROUP_LABEL }, code)}-${key.slice(REVIEW_GROUP_PREFIX.length)}`;
+/** The key of an archived group from its label, or null for a private chat's label. */
+export function groupKeyOf(label: string, code: string) {
+  const start = `${reviewLabel({ label: GROUP_LABEL }, code)}-`;
+  return label.startsWith(start) ? `${REVIEW_GROUP_PREFIX}${label.slice(start.length)}` : null;
+}
+/** SQL: an archived line belongs to a private chat. In a group's lines `character_id` is the speaker's, so it is not their key. */
+export const ARCHIVED_PRIVATE_SQL = `label NOT LIKE '${GROUP_LABEL}-'||review_code||'-%'`;
+/** SQL: an archived line is a group's system line: not a message, nor something the character it names has said. */
+export const ARCHIVED_EVENT_SQL = `(speaker='player' AND character_id<>'' AND NOT (${ARCHIVED_PRIVATE_SQL}))`;
+
+/**
+ * The mark of a group: the second of its first message, written in the code alphabet. It holds nothing of the group's id and stays
+ * the same when the player deletes another group, so a list that is still open never points at the wrong one.
+ */
+function groupMark(second: number) {
+  let mark = '';
+  for (let rest = second; mark.length < GROUP_MARK_LENGTH; rest = Math.floor(rest / REVIEW_ALPHABET.length))
+    mark = REVIEW_ALPHABET[rest % REVIEW_ALPHABET.length]! + mark;
+  return mark;
+}
+
+export type GroupChat = {
+  world_id: string;
+  conversation_id: string;
+  key: string;
+  n: number;
+  first_at: number;
+  last_at: number;
+};
+/** The groups something was said in, of one world or of all, with the key each is reviewed under (unique within its world). */
+export function groupChats(store: Reader, worldId: string | null): GroupChat[] {
+  let world: string | null = null,
+    taken = -1;
+  return store
+    .all<Omit<GroupChat, 'key'>>(
+      `SELECT c.world_id,c.id conversation_id,count(m.seq) n,min(m.created_at) first_at,max(m.created_at) last_at
+      FROM conversations c JOIN messages m ON m.world_id=c.world_id AND m.conversation_id=c.id
+      WHERE c.kind='group' ${worldId === null ? '' : 'AND c.world_id=?'}
+      GROUP BY c.world_id,c.id ORDER BY c.world_id,first_at,c.id`,
+      ...(worldId === null ? [] : [worldId]),
+    )
+    .map((row) => {
+      if (row.world_id !== world) taken = -1;
+      world = row.world_id;
+      // Two groups begun in one second still get two marks: the archive holds one transcript per label.
+      taken = Math.max(Math.floor(row.first_at / 1000), taken + 1);
+      return { ...row, key: `${REVIEW_GROUP_PREFIX}${groupMark(taken)}` };
+    });
+}
+
+/** One clock for the whole group, so its lines read in order: the first member's. */
+export function groupTimeZone(store: Reader, conversationId: string) {
+  const first = webGroupsInstalled(store)
+    ? store.get<{ character_id: string }>(
+        'SELECT character_id FROM web_group_members WHERE group_id=? ORDER BY position LIMIT 1',
+        conversationId,
+      )
+    : undefined;
+  return first ? characterFacts(store, first.character_id).timeZone : 'UTC';
 }
 
 // ---- archive --------------------------------------------------------------------------------------------------------
@@ -362,23 +508,35 @@ export function archivePlayerChats(store: Db, principalId: string, worldId: stri
   }
   const names = nicknamesOfWorld(store, worldId);
   let lines = 0;
-  const characters = charactersWithMessages(store, worldId);
+  const chats = [
+    ...charactersWithMessages(store, worldId).map((characterId) => ({
+      transcript: readTranscript(store, worldId, characterId, names),
+      labelled: (code: string) => reviewLabel(characterFacts(store, characterId), code),
+      characterId,
+    })),
+    ...groupChats(store, worldId).map((chat) => ({
+      transcript: readGroupTranscript(store, worldId, chat.conversation_id, names),
+      labelled: (code: string) => groupLabel(code, chat.key),
+      // Each line names its own character, the player's none.
+      characterId: '',
+    })),
+  ];
   let code: string | null = null;
-  for (const characterId of characters) {
-    const transcript = readTranscript(store, worldId, characterId, names);
+  for (const { transcript, labelled, characterId } of chats) {
     if (transcript.length === 0) continue;
     code ??= reviewCodeFor(store, principalId, now);
-    const label = reviewLabel(characterFacts(store, characterId), code);
+    const label = labelled(code);
     for (const line of transcript) {
       store.run(
         `INSERT INTO web_review_archive(label,review_code,character_id,line_order,at_local,speaker,text,status,error_code,
           review_changed,archived_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
         label,
         code,
-        characterId,
+        line.character?.characterId ?? characterId,
         line.order,
         line.time,
-        line.speaker === 'reset' ? 'player' : line.speaker,
+        // The table knows three speakers: a reset is a player line with the marker's text, a group's system line one with a character.
+        line.speaker === 'reset' || line.speaker === 'event' ? 'player' : line.speaker,
         line.text,
         line.status,
         line.errorCode,
@@ -419,11 +577,22 @@ export function deleteArchivedChats(store: Db, reviewCode: string) {
   if (ownerOpsInstalled(store)) store.run('DELETE FROM web_closed_accounts WHERE review_code=?', reviewCode);
   return removed;
 }
-/** One archived transcript (a code and a character) removed, and the 已关闭账号 row with it once the code has no lines left. */
-export function deleteArchivedTranscript(store: Db, reviewCode: string, characterId: string) {
+/** One archived transcript (a code and a character or a group) removed, and the 已关闭账号 row with it once the code has no lines left. */
+export function deleteArchivedTranscript(store: Db, reviewCode: string, key: string) {
   if (!store.has('web_review_archive', 'table')) return 0;
   const removed = Number(
-    store.run('DELETE FROM web_review_archive WHERE review_code=? AND character_id=?', reviewCode, characterId).changes,
+    (isGroupKey(key)
+      ? store.run(
+          'DELETE FROM web_review_archive WHERE review_code=? AND label=?',
+          reviewCode,
+          groupLabel(reviewCode, key),
+        )
+      : store.run(
+          `DELETE FROM web_review_archive WHERE review_code=? AND character_id=? AND ${ARCHIVED_PRIVATE_SQL}`,
+          reviewCode,
+          key,
+        )
+    ).changes,
   );
   if (
     ownerOpsInstalled(store) &&

@@ -7,10 +7,18 @@ import type { WebAccountAdmin } from '../admin/web-account-admin.ts';
 import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
 import { consoleCharacterOrder, sortByConsoleOrder } from '../characters/web-character-order.ts';
 import {
+  ARCHIVED_EVENT_SQL,
+  ARCHIVED_PRIVATE_SQL,
   characterFacts,
   characterLocalTime,
   chatReviewTablesExist,
+  groupChats,
+  groupKeyOf,
+  groupLabel,
+  groupTimeZone,
+  isGroupKey,
   nicknamesOfWorld,
+  readGroupTranscript,
   readTranscript,
   reviewCodeFor,
   reviewDay,
@@ -31,6 +39,7 @@ export const REVIEW_EXPORT_LIMIT = 50_000;
 
 export type ReviewRow = {
   label: string;
+  /** What names the conversation beside its code: the character of a private chat, or a group's key (`group:` and its mark). */
   characterId: string;
   code: string;
   archived: boolean;
@@ -45,6 +54,8 @@ export type ReviewDetailLine = {
   n: number;
   time: string;
   speaker: TranscriptLine['speaker'];
+  /** In a group: the character who speaks, or whom the system line is about. Null for the player and in a private chat. */
+  character: { characterId: string; label: string } | null;
   text: string;
   status: TranscriptLine['status'];
   errorCode: string | null;
@@ -59,11 +70,12 @@ const cell = (value: string) => {
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 const CSV_HEADER = 'label,time,speaker,text,status,error_code,审核改动,读到,目的';
-const csvLine = (label: string, line: ReviewDetailLine | TranscriptLine) =>
+const csvLine = (label: string, line: ReviewDetailLine) =>
   [
     label,
     line.time,
-    line.speaker,
+    // A group's replies carry the character's name: "character" would not say which one.
+    line.speaker === 'character' && line.character ? line.character.label : line.speaker,
     line.text,
     line.status,
     line.errorCode ?? '',
@@ -106,44 +118,84 @@ export class WebChatReviewAdmin {
     );
   }
 
-  /** The principals that have chats a review can show (not the ones whose purge has begun: their copy is in the archive). */
+  /**
+   * The conversations of the principals a review can show (not the ones whose purge has begun: their copy is in the archive), all of
+   * them or one character's: its private chats and the groups it has spoken in.
+   */
   private liveRows(characterId: string | null) {
-    const rows = this.store.all<{
-      principal_id: string;
-      world_id: string;
-      character_id: string;
-      n: number;
-      first_at: number;
-      last_at: number;
-    }>(
-      `SELECT p.id principal_id,p.world_id,c.private_character_id character_id,count(m.seq) n,
+    const open =
+      "NOT EXISTS (SELECT 1 FROM web_guest_retention r WHERE r.principal_id=p.id AND r.state IN ('purging','purged'))";
+    const privates = this.store
+      .all<{
+        principal_id: string;
+        world_id: string;
+        conversation_id: string;
+        key: string;
+        n: number;
+        first_at: number;
+        last_at: number;
+      }>(
+        `SELECT p.id principal_id,p.world_id,c.id conversation_id,c.private_character_id key,count(m.seq) n,
         min(m.created_at) first_at,max(m.created_at) last_at
       FROM web_principals p JOIN conversations c ON c.world_id=p.world_id AND c.kind='private'
       JOIN messages m ON m.world_id=c.world_id AND m.conversation_id=c.id
-      WHERE NOT EXISTS (SELECT 1 FROM web_guest_retention r WHERE r.principal_id=p.id AND r.state IN ('purging','purged'))
-      ${characterId === null ? '' : 'AND c.private_character_id=?'}
-      GROUP BY p.id,c.private_character_id`,
-      ...(characterId === null ? [] : [characterId]),
+      WHERE ${open} ${characterId === null ? '' : 'AND c.private_character_id=?'}
+      GROUP BY p.id,c.id`,
+        ...(characterId === null ? [] : [characterId]),
+      )
+      .filter((row) => !webCharacterDeleted(this.store, row.key));
+    if (characterId !== null && webCharacterDeleted(this.store, characterId)) return privates;
+    const holders = new Map(
+      this.store
+        .all<{ id: string; world_id: string }>(
+          `SELECT p.id,p.world_id FROM web_principals p WHERE ${open}
+          AND EXISTS (SELECT 1 FROM conversations c WHERE c.world_id=p.world_id AND c.kind='group')`,
+        )
+        .map((row) => [row.world_id, row.id]),
     );
-    return rows.filter((row) => !webCharacterDeleted(this.store, row.character_id));
+    const spokenIn = (worldId: string, conversationId: string) =>
+      characterId === null ||
+      !!this.store.get(
+        `SELECT 1 FROM messages WHERE world_id=? AND conversation_id=? AND author_kind='character' AND author_id=? LIMIT 1`,
+        worldId,
+        conversationId,
+        characterId,
+      );
+    const groups = groupChats(this.store, null).flatMap((chat) => {
+      const principal_id = holders.get(chat.world_id);
+      return principal_id && spokenIn(chat.world_id, chat.conversation_id) ? [{ ...chat, principal_id }] : [];
+    });
+    return [...privates, ...groups];
   }
   private archiveRows(characterId: string | null) {
-    return this.store.all<{
-      label: string;
-      review_code: string;
-      character_id: string;
-      messages: number;
-      failed: number;
-      first_local: string;
-      last_local: string;
-      expires_at: number;
-    }>(
-      `SELECT label,review_code,character_id,coalesce(sum(status='ok'),0) messages,coalesce(sum(status='failed'),0) failed,
-        min(at_local) first_local,max(at_local) last_local,max(expires_at) expires_at
-      FROM web_review_archive ${characterId === null ? '' : 'WHERE character_id=?'}
-      GROUP BY label,review_code,character_id`,
-      ...(characterId === null ? [] : [characterId]),
-    );
+    return this.store
+      .all<{
+        label: string;
+        review_code: string;
+        character_id: string;
+        messages: number;
+        failed: number;
+        first_local: string;
+        last_local: string;
+        expires_at: number;
+      }>(
+        // One label is one transcript.
+        `SELECT label,review_code,max(character_id) character_id,
+        coalesce(sum(status='ok' AND NOT ${ARCHIVED_EVENT_SQL}),0) messages,coalesce(sum(status='failed'),0) failed,
+        min(CASE WHEN NOT ${ARCHIVED_EVENT_SQL} THEN at_local END) first_local,
+        max(CASE WHEN NOT ${ARCHIVED_EVENT_SQL} THEN at_local END) last_local,max(expires_at) expires_at
+      FROM web_review_archive ${
+        characterId === null
+          ? ''
+          : `WHERE label IN (SELECT label FROM web_review_archive WHERE character_id=? AND NOT ${ARCHIVED_EVENT_SQL})`
+      }
+      GROUP BY label,review_code`,
+        ...(characterId === null ? [] : [characterId]),
+      )
+      .map(({ character_id, ...row }) => ({ ...row, key: groupKeyOf(row.label, row.review_code) ?? character_id }));
+  }
+  private liveLabel(key: string, code: string) {
+    return isGroupKey(key) ? groupLabel(code, key) : reviewLabel(characterFacts(this.store, key), code);
   }
 
   /** One row per labelled conversation (live and archived) with at least one message, newest activity first. */
@@ -173,10 +225,10 @@ export class WebChatReviewAdmin {
       return value;
     };
     const failedBy = new Map<string, number>();
-    for (const row of this.store.all<{ world_id: string; character_id: string; n: number }>(
-      "SELECT world_id,character_id,count(*) n FROM web_operations WHERE status='failed' GROUP BY world_id,character_id",
+    for (const row of this.store.all<{ world_id: string; conversation_id: string; n: number }>(
+      "SELECT world_id,conversation_id,count(*) n FROM web_operations WHERE status='failed' GROUP BY world_id,conversation_id",
     ))
-      failedBy.set(`${row.world_id}\0${row.character_id}`, row.n);
+      failedBy.set(`${row.world_id}\0${row.conversation_id}`, row.n);
     const rows: ReviewRow[] = [];
     if (input.scope !== 'archived') {
       // The only write: a code that does not exist yet is drawn the first time its transcript is listed.
@@ -184,17 +236,19 @@ export class WebChatReviewAdmin {
       this.store.transaction(() => {
         for (const row of live) {
           const code = reviewCodeFor(this.store, row.principal_id, this.clock.now());
-          const character = factsOf(row.character_id);
+          const timeZone = isGroupKey(row.key)
+            ? groupTimeZone(this.store, row.conversation_id)
+            : factsOf(row.key).timeZone;
           rows.push({
-            label: reviewLabel(character, code),
-            characterId: row.character_id,
+            label: this.liveLabel(row.key, code),
+            characterId: row.key,
             code,
             archived: false,
             expiresOn: null,
             messages: row.n,
-            failed: failedBy.get(`${row.world_id}\0${row.character_id}`) ?? 0,
-            firstAt: characterLocalTime(row.first_at, character.timeZone),
-            lastAt: characterLocalTime(row.last_at, character.timeZone),
+            failed: failedBy.get(`${row.world_id}\0${row.conversation_id}`) ?? 0,
+            firstAt: characterLocalTime(row.first_at, timeZone),
+            lastAt: characterLocalTime(row.last_at, timeZone),
           });
         }
       });
@@ -203,7 +257,7 @@ export class WebChatReviewAdmin {
       for (const row of this.archiveRows(characterId))
         rows.push({
           label: row.label,
-          characterId: row.character_id,
+          characterId: row.key,
           code: row.review_code,
           archived: true,
           expiresOn: reviewDay(row.expires_at),
@@ -215,7 +269,7 @@ export class WebChatReviewAdmin {
     const shown = rows.filter((row) => row.messages > 0);
     shown.sort((a, b) => (a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : a.label < b.label ? -1 : 1));
     this.audit(actor.memberId, 'chat-review-list', characterId ?? '*');
-    const known = new Set([...shown.map((row) => row.characterId)]);
+    const known = new Set(shown.map((row) => row.characterId).filter((key) => !isGroupKey(key)));
     return {
       rows: shown.slice(page * REVIEW_LIST_PAGE, (page + 1) * REVIEW_LIST_PAGE),
       page,
@@ -230,10 +284,12 @@ export class WebChatReviewAdmin {
   }
 
   /** The lines of one transcript. Live: found by its code; archived: read from the archive. */
-  private transcript(characterId: string, code: string, archived: boolean) {
+  private transcript(key: string, code: string, archived: boolean) {
+    const group = isGroupKey(key);
     if (archived) {
       const lines = this.store.all<{
         label: string;
+        character_id: string;
         line_order: number;
         at_local: string;
         speaker: TranscriptLine['speaker'];
@@ -243,9 +299,10 @@ export class WebChatReviewAdmin {
         review_changed: number;
         expires_at: number;
       }>(
-        'SELECT * FROM web_review_archive WHERE character_id=? AND review_code=? ORDER BY line_order',
-        characterId,
+        `SELECT * FROM web_review_archive WHERE review_code=? AND ${group ? 'label=?' : `character_id=? AND ${ARCHIVED_PRIVATE_SQL}`}
+        ORDER BY line_order`,
         code,
+        group ? groupLabel(code, key) : key,
       );
       ensure(lines.length > 0, 'NOT_FOUND');
       return {
@@ -255,8 +312,22 @@ export class WebChatReviewAdmin {
           (row): ReviewDetailLine => ({
             n: row.line_order + 1,
             time: row.at_local,
-            // an archived marker is a player line with the marker's exact text (the archive has no speaker for it)
-            speaker: row.speaker === 'player' && webResetMarkerBy(row.text) ? 'reset' : row.speaker,
+            // The archive has no speaker for a marker: a reset is a player line with the marker's exact text, a group's system line
+            // a player line that names a character.
+            speaker:
+              row.speaker !== 'player'
+                ? row.speaker
+                : group
+                  ? row.character_id === ''
+                    ? 'player'
+                    : 'event'
+                  : webResetMarkerBy(row.text)
+                    ? 'reset'
+                    : 'player',
+            character:
+              group && row.character_id !== ''
+                ? { characterId: row.character_id, label: characterFacts(this.store, row.character_id).label }
+                : null,
             text: row.text,
             status: row.status,
             errorCode: row.error_code,
@@ -277,19 +348,25 @@ export class WebChatReviewAdmin {
       owner.principal_id,
     );
     ensure(
-      world && world.state !== 'purging' && world.state !== 'purged' && !webCharacterDeleted(this.store, characterId),
+      world && world.state !== 'purging' && world.state !== 'purged' && !webCharacterDeleted(this.store, key),
       'NOT_FOUND',
     );
-    const lines = readTranscript(this.store, world.world_id, characterId, nicknamesOfWorld(this.store, world.world_id));
+    const names = nicknamesOfWorld(this.store, world.world_id);
+    const chat = group ? groupChats(this.store, world.world_id).find((entry) => entry.key === key) : undefined;
+    ensure(!group || chat, 'NOT_FOUND');
+    const lines = chat
+      ? readGroupTranscript(this.store, world.world_id, chat.conversation_id, names)
+      : readTranscript(this.store, world.world_id, key, names);
     ensure(lines.length > 0, 'NOT_FOUND');
     return {
-      label: reviewLabel(characterFacts(this.store, characterId), code),
+      label: this.liveLabel(key, code),
       expiresOn: null as string | null,
       lines: lines.map(
         (line): ReviewDetailLine => ({
           n: line.order + 1,
           time: line.time,
           speaker: line.speaker,
+          character: line.character ?? null,
           text: line.text,
           status: line.status,
           errorCode: line.errorCode,
@@ -302,7 +379,7 @@ export class WebChatReviewAdmin {
 
   detail(auth: Auth, input: { characterId: unknown; code: unknown; archived: unknown; page: unknown }) {
     const actor = this.actor(auth);
-    ensure(identifier(input.characterId) && codeOk(input.code), 'INVALID_REQUEST');
+    ensure((identifier(input.characterId) || isGroupKey(input.characterId)) && codeOk(input.code), 'INVALID_REQUEST');
     ensure(typeof input.archived === 'boolean', 'INVALID_REQUEST');
     ensure(
       Number.isSafeInteger(input.page) && (input.page as number) >= 0 && (input.page as number) < 100_000,
@@ -325,13 +402,13 @@ export class WebChatReviewAdmin {
   }
 
   /**
-   * CSV of one conversation (characterId + code + archived) or of all conversations of one character (code null, archived
-   * null). The CSV carries exactly the columns the screen shows.
+   * CSV of one conversation (characterId + code + archived) or of all conversations of one character, the groups it has spoken in
+   * included (code null, archived null). The CSV carries exactly the columns the screen shows.
    */
   export(auth: Auth, input: { characterId: unknown; code: unknown; archived: unknown }) {
     const actor = this.actor(auth);
-    ensure(identifier(input.characterId), 'INVALID_REQUEST');
     const one = input.code !== null;
+    ensure(identifier(input.characterId) || (one && isGroupKey(input.characterId)), 'INVALID_REQUEST');
     ensure(
       one ? codeOk(input.code) && typeof input.archived === 'boolean' : input.archived === null,
       'INVALID_REQUEST',
@@ -351,11 +428,12 @@ export class WebChatReviewAdmin {
       this.store.transaction(() => {
         for (const row of live) {
           const code = reviewCodeFor(this.store, row.principal_id, this.clock.now());
-          parts.push({ label: reviewLabel(character, code), lines: this.transcript(characterId, code, false).lines });
+          const { label, lines } = this.transcript(row.key, code, false);
+          parts.push({ label, lines });
         }
       });
       for (const row of archived)
-        parts.push({ label: row.label, lines: this.transcript(characterId, row.review_code, true).lines });
+        parts.push({ label: row.label, lines: this.transcript(row.key, row.review_code, true).lines });
       ensure(parts.length > 0, 'NOT_FOUND');
       parts.sort((a, b) => (a.label < b.label ? -1 : 1));
     }

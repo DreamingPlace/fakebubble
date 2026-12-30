@@ -71,6 +71,23 @@ replies. Counts only. Points are as charged at admission; a later refund is not 
 replies admitted in the window, by index, so their cost follows the day's replies and not the history. When a group is deleted, its
 turns, replies and points still count, but no longer as cut: how they ended is deleted with the group.
 
+## What 测试对话 shows
+
+A group is one transcript among the private ones, read by [`web-chat-review.ts`](../../apps/server/review/web-chat-review.ts) under
+the same rules: the same permission, the player's nicknames replaced, the same audit row, and with the player's purge the same anonymous
+copy for 180 days.
+
+- Its label is 群聊, the player's review code (the one their private chats carry) and a mark that tells the player's groups apart. The mark is made from the second
+  of the group's first message, never from an id. The name the player gave the group is not shown.
+- Every reply is labelled with the character who wrote it, a failed one too. The members the player removed are system lines, where the
+  player's page shows them. The lines of a character being deleted are left out.
+- All times are on one clock, the first member's.
+- The 角色 filter and a character's CSV include the groups that character has spoken in. The table export (导出) holds private chats only.
+- The owner's deletion removes what was said and the system lines; the group stays the player's, empty. A group the player deletes is
+  gone here too: only a purge makes a copy.
+- In `web_review_archive` a group's lines carry the speaker's `character_id`, the player's lines an empty one, and a system line is a
+  player line that names a character.
+
 ## The writer's notes and their pin
 
 A group reply is a `naturalWriter` request with a `conversation` of kind `group`. It uses every prompt and pin of a private

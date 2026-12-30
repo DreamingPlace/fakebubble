@@ -404,6 +404,34 @@ try {
     assert.equal(await page.locator('.admin-bulk-bar:visible').count(), 0);
     assert.equal(await page.locator('.review-list input[type=checkbox]').count(), 0);
     assert.equal(await page.locator('.closed-panel:visible').count(), 0);
+    // A closed account's group: one row under the same code, each reply named by its character, the system line in place.
+    const at = T - 2 * 86_400_000;
+    const label = '群聊-K7M2-CF5T9QX';
+    const names = ['', 'jojo', 'wei-guagua', 'chen-jimi'];
+    const said = ['大家好', '在的', '我也在', '玩家把陈吉米踢出了群聊'];
+    archive(label, 'K7M2', '', said, at);
+    for (const [i, id] of names.entries())
+      f.store.run(
+        'UPDATE web_review_archive SET character_id=?,speaker=? WHERE label=? AND line_order=?',
+        id,
+        i === 1 || i === 2 ? 'character' : 'player',
+        label,
+        i,
+      );
+    const shownAs = (id: string) =>
+      okPost(`characters/${id}/detail`, {}).then((d) => d.published.profile.presentation.displayName as string);
+    await page.reload();
+    await page.locator('.review-list .admin-table tbody tr', { hasText: label }).click();
+    await page.locator('.review-detail .review-lines').waitFor({ timeout: 10_000 });
+    assert.deepEqual(await page.locator('.review-detail .review-speaker').allTextContents(), [
+      '玩家',
+      await shownAs('jojo'),
+      await shownAs('wei-guagua'),
+      '系统',
+    ]);
+    assert.deepEqual(await page.locator('.review-detail .review-text').allTextContents(), said);
+    assert.equal(await page.locator('.review-detail button:has-text("导出该角色全部对话 CSV")').count(), 0);
+    await snap(page, 'conversation-group-1440');
     await page.close();
   }
   // =============== 5. 玩家反馈 (owner) ===============

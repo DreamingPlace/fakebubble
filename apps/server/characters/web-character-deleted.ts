@@ -1,6 +1,6 @@
 import type { BusinessStore } from '../platform/store-contract.ts';
 /** Catalog tombstone metadata only; never a role-wide private content query. */
-export function webCharacterDeleted(store: BusinessStore, characterId: string) {
+export function webCharacterDeleted(store: Pick<BusinessStore, 'get' | 'has'>, characterId: string) {
   return (
     store.has('web_character_deletions') &&
     !!store.get('SELECT 1 FROM web_character_deletions WHERE character_id=?', characterId)
