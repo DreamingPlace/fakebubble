@@ -359,7 +359,7 @@ const MAIN: Record<string, string> = {
  */
 const NATURAL_LAYOUT: Record<string, string> = {
   'draft:natural:undefined': '4a269fd5da9f156f59af4eb008a5e6e580e180778d8c28c9743b0ad7867dc56c',
-  'draft:natural:deepseek': 'b3fe9edd0f97ae82ea070e6cea672343f78822a889eea0412ab69c3c2fee9a87',
+  'draft:natural:deepseek': 'afa236d02c3d526874d336854887918d144693d78cb1b6f96eee06b1559e749e',
   'draft:natural:gemini': 'a7f9aa7fd3fd2bcabe50a6a000f8ce104542707d43794d74bfe885a8b4c5cbe7',
   'draft:natural:xai': '7ba1272b17e7b4adcfdf9718576ce8c67b09dc824e3596a5a637ba63ee758995',
 };

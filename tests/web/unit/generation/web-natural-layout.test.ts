@@ -18,6 +18,7 @@ import {
 import { castPromptHash } from '../../../../apps/server/generation/cast-prompt.ts';
 import { PROMPTS_V8 } from '../../../../apps/server/generation/writer-prompts.generated.ts';
 import { PROMPTS_NATURAL } from '../../../../apps/server/generation/natural-prompts.generated.ts';
+import { DeepSeekTextGenerator } from '../../../../apps/server/generation/deepseek.ts';
 import { SEED_CHARACTER_PROMPT } from '../../../../apps/server/generation/seed-prompt.ts';
 import {
   PROFILE_CARD_HEAD,
@@ -319,9 +320,9 @@ const playersOf = (request: TextGenerationRequest) =>
     .map((m) => m.text)
     .reverse()
     .slice(0, CAST_SELECT_TURNS);
-/** The natural draft's addenda: DeepSeek writes with the pinned one. */
+/** The natural draft's addenda: each model has its own copy. */
 const NATURAL_ADDENDA = {
-  deepseek: PROMPTS_V8.writerAddendumDeepseek,
+  deepseek: PROMPTS_NATURAL.naturalAddendumDeepseek,
   gemini: PROMPTS_NATURAL.naturalAddendumGemini,
   xai: PROMPTS_NATURAL.naturalAddendumGrok,
 };
@@ -355,7 +356,7 @@ test('the two layout notes are their own pinned files, built into the natural mo
     castSelectFingerprint(),
   ]);
   assert.equal(naturalLayoutHash(), WRITER_NATURAL_LAYOUT_SHA256);
-  assert.equal(WRITER_NATURAL_LAYOUT_SHA256, '0d04e6c00a74f93c1fb542e2a1fc350d06e69a0b3000426baca80c6bf651017f');
+  assert.equal(WRITER_NATURAL_LAYOUT_SHA256, '2947b788d12f6de19da4103eb65fb621180f7af42303610031439fa0d3b4296f');
   assert.equal(naturalGuardHash(), WRITER_NATURAL_GUARD_SHA256);
   assert.equal(WRITER_NATURAL_GUARD_SHA256, '478cff210b5482bcce3a0f4ead636a24becf1115b40e9ad78dc70468a94e0acd');
 });
@@ -848,6 +849,37 @@ test('natural Gemini: light wit, no interrogating absolutes; the rule on calls i
   for (const phrase of ['不可能', '别装', '必须']) assert.ok(addendum.includes(`“${phrase}”`), phrase);
   assert.ok(draft(natural(2), 'gemini').system.includes(addendum));
   assert.ok(!writerDraftMessages(seeded(2), 'gemini')[0]!.content.includes('同人'));
+});
+
+test('natural DeepSeek: the request it is sent carries its own addendum at temperature 1.2; the other path keeps the pinned one', async () => {
+  const sent: { temperature: number; messages: { role: string; content: string }[] }[] = [];
+  const generator = new DeepSeekTextGenerator({
+    apiKey: 'offline-only',
+    fetch: async (_url, init) => {
+      sent.push(JSON.parse(String(init!.body)));
+      return new Response('{}', { status: 400 });
+    },
+  });
+  const wire = async (request: TextGenerationRequest) => {
+    sent.length = 0;
+    await assert.rejects(generator.generateAcceptedStages(request, AbortSignal.timeout(5000), async () => {}));
+    return sent[0]!;
+  };
+  const addendum = PROMPTS_NATURAL.naturalAddendumDeepseek;
+  // The pinned addendum's line is kept, and one line on tone follows it.
+  assert.ok(addendum.startsWith(`${PROMPTS_V8.writerAddendumDeepseek}\n- 像熟人发消息，`));
+  assert.equal(addendum.split('\n').length, 3);
+  for (const phrase of ['我不评价', '不评判', '说最堵的那句', '要是……可你要是……', '我不往心里去', '属于是'])
+    assert.ok(addendum.includes(`“${phrase}”`), phrase);
+
+  const on = await wire(natural(2));
+  assert.equal(on.temperature, 1.2);
+  assert.ok(on.messages[0]!.content.startsWith(`${PROMPTS_NATURAL.naturalWriter}\n${addendum}\n\n`));
+  const off = await wire(seeded(2));
+  assert.equal(off.temperature, 1.2, 'the sampling is one value for both paths');
+  assert.deepEqual(off.messages, writerDraftMessages(seeded(2), 'deepseek'));
+  assert.ok(off.messages[0]!.content.includes(`${PROMPTS_V8.writer}\n${PROMPTS_V8.writerAddendumDeepseek}\n`));
+  assert.ok(!off.messages[0]!.content.includes('像熟人发消息'));
 });
 
 test('natural: the picked examples are borrowed for rhythm and measure only; the examples themselves are the same', () => {

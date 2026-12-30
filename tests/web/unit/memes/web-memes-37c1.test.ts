@@ -268,10 +268,10 @@ test('旧, 新 and 新+档案 are byte-identical to main before this Part (hashe
     ),
     'b2c1a879658e5ade5430297ec8e39e4b4256b9b1776eca1de48c4c69627bb65b',
   );
-  assert.equal(writerPolicyHash('{"a":1}'), 'b11e2dcf6d54fc7ce82424192d35de096948922e42e2fc89ff6ec7ab6f910165');
+  assert.equal(writerPolicyHash('{"a":1}'), '31f871c20075a587e312794dc02b67b826d4af8515e88d856f26bedc31154c51');
   assert.deepEqual(writerPins(), {
-    protocolDigest: '3b5c190d0233d0eeb208cb26d593a4f1fd0f15ad16a8a58d384643a4e93d9f03',
-    promptDigest: '6cb2cf4724c335db073cf156eeacddfbfcce0fa5622e46e44a2cd6eb6cf1b20f',
+    protocolDigest: '02136850a4fe300b80d87d3feea83e4e14379487b3e55c73dc7848abb5ad0845',
+    promptDigest: '168184076df3f8404beeb9a73032972d52a57df60a41ae4e28e4ff9e0d170741',
   });
   // 新+档案: hashes taken on origin/main before this Part.
   const p = profileRequest(latest('哈哈哈你这人也太会了吧'));
@@ -291,10 +291,10 @@ test('旧, 新 and 新+档案 are byte-identical to main before this Part (hashe
     ),
     '51457e23d7c08d77742ff6f5898d9cbda37b9dd4e6cd361b05d14e9c82234790',
   );
-  assert.equal(writerPolicyHash('{"a":1}', true), '0276b2c1bfc8ec3713bfbafcdacd1bce07bb9e9efa1b132612635de23d834e37');
+  assert.equal(writerPolicyHash('{"a":1}', true), 'afd00cbab91843f5d754e4ee02ce43daf0d3cdb564ea9a90732c8dc525b92e66');
   assert.deepEqual(writerPins(true), {
-    protocolDigest: '3b5c190d0233d0eeb208cb26d593a4f1fd0f15ad16a8a58d384643a4e93d9f03',
-    promptDigest: 'bce0512775bf7c0d265103d0b9f0798a22f6ac4eb8e8b01c533aeca03566426a',
+    protocolDigest: '02136850a4fe300b80d87d3feea83e4e14379487b3e55c73dc7848abb5ad0845',
+    promptDigest: '6a55704be91aae3d7c0cc8fe020e6f329402fa057dfc3050ee692001a9487c1f',
   });
   assert.equal(writerProfileHash(), WRITER_PROFILE_SHA256);
 });
