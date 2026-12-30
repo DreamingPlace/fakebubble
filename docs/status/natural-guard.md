@@ -22,7 +22,7 @@ fingerprint returned by its corresponding function.
   Punctuation alone, such as a trailing 。, is never `incoherent_reply` and never a reason to rewrite.
   The guard for a request without `naturalWriter` ([`guard.md`](../../prompts/v8/guard.md)) still asks for an unsure answer
   about an unrecorded past.
-- `WRITER_NATURAL_LAYOUT_SHA256 = 0d04e6c00a74f93c1fb542e2a1fc350d06e69a0b3000426baca80c6bf651017f`.
+- `WRITER_NATURAL_LAYOUT_SHA256 = 2947b788d12f6de19da4103eb65fb621180f7af42303610031439fa0d3b4296f`.
   `naturalLayoutFingerprint()` covers the layout identifier (`b1_4layer_v1`), the
   [draft layout note](../../prompts/v8/natural-layout.md), the [cast layout note](../../prompts/v8/natural-cast-layout.md), the
   natural draft's [own rules, addenda, examples head and quote authors](natural-writer.md), and the

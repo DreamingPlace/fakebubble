@@ -29,6 +29,7 @@ test('37a-3 pins: every v8 file and the whole set are pinned, and the new pin is
   const pinned: Record<string, string> = {
     'cast-context.md': '533488c6a6e27c0fba1ecc01317e24f05d7f9ff6f856cbc8d3d45b2fd0daa42f',
     'guard.md': 'cbfc5b4045709751d74759bc560200d720c4c708e1cee759a35022c67021c7cc',
+    'natural-addendum-deepseek.md': 'b10780a372830f64160d40a44cc886b5a9217015d3543e577a51d10e47924607',
     'natural-addendum-gemini.md': 'a6f34224045a3a334ac0e1d1442c5825174776c4946d6db232374c0f2e94d43e',
     'natural-addendum-grok.md': '2c5cb7e473b2e78637293fa2fcf8b178d3113e3567b2f82f340dc6675efdf44b',
     'natural-cast-layout.md': '41c87e64d6097e9da0ca986987825326dd8cb6eddcb814fe50727b2edd544d18',
@@ -46,7 +47,7 @@ test('37a-3 pins: every v8 file and the whole set are pinned, and the new pin is
   for (const [file, hash] of Object.entries(pinned)) assert.equal(sha(readFileSync(new URL(file, V8_DIR))), hash, file);
   assert.equal(WRITER_V8_PROMPT_SHA256, '73d6855c6a5edcfa6b89684ec5f2824e888f39413cbb0d70741e93045fd1315d');
   assert.equal(writerPromptBytesHash(), WRITER_V8_PROMPT_SHA256);
-  assert.equal(writerPromptHash(), '6cb2cf4724c335db073cf156eeacddfbfcce0fa5622e46e44a2cd6eb6cf1b20f');
+  assert.equal(writerPromptHash(), '168184076df3f8404beeb9a73032972d52a57df60a41ae4e28e4ff9e0d170741');
   // Pin changes are documented in docs/status/.
   const status =
     readFileSync(new URL('../../../../docs/STATUS.md', import.meta.url), 'utf8') +

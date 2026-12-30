@@ -54,11 +54,12 @@ import { todayContextValid } from './today-context.ts';
 export const WRITER_V8_PROTOCOL_VERSION = 'plain_draft_guard_v8';
 /**
  * Sampling of the plain draft, per provider. v7 sends NO temperature, so each provider's own default applies, and that default is
- * 1.0 (DeepSeek's documented default is 1.0). So 0.9 would be lower, not higher: DeepSeek gets 1.3 (its own recommendation for
- * general conversation); Gemini and Grok stay at 1.0, which is their default too (a higher value is not safe there), so for them
- * v8's draft differs from v7 in the prompt, not the sampling. The guard sends none, like v7's review.
+ * 1.0 (DeepSeek's documented default is 1.0). So 0.9 would be lower, not higher: DeepSeek gets 1.2, for the plain and the
+ * `naturalWriter` draft alike (its own recommendation for general conversation is 1.3, but there real replies came back as word
+ * salad or an empty 「。」 bubble); Gemini and Grok stay at 1.0, which is their default too (a higher value is not safe there), so
+ * for them v8's draft differs from v7 in the prompt, not the sampling. The guard sends none, like v7's review.
  */
-export const WRITER_V8_TEMPERATURE = { deepseek: 1.3, xai: 1.0, gemini: 1.0 } as const;
+export const WRITER_V8_TEMPERATURE = { deepseek: 1.2, xai: 1.0, gemini: 1.0 } as const;
 /** Visible-reply limit of the plain draft (the draft limits below hold 1,200 characters at most). */
 export const WRITER_V8_MAX_TOKENS = 2048;
 
@@ -137,9 +138,9 @@ export const WRITER_ADDENDA = {
   xai: PROMPTS_V8.writerAddendumGrok,
 } as const;
 export type WriterDraftProvider = keyof typeof WRITER_ADDENDA;
-/** The addenda of a `naturalWriter` draft: Gemini and Grok have their own copies, DeepSeek writes with the pinned one. */
+/** The addenda of a `naturalWriter` draft: its own copy for each model (prompts/v8/natural-addendum-*.md). */
 const NATURAL_ADDENDA: Readonly<Record<WriterDraftProvider, string>> = {
-  deepseek: PROMPTS_V8.writerAddendumDeepseek,
+  deepseek: PROMPTS_NATURAL.naturalAddendumDeepseek,
   gemini: PROMPTS_NATURAL.naturalAddendumGemini,
   xai: PROMPTS_NATURAL.naturalAddendumGrok,
 };
@@ -374,7 +375,7 @@ export const naturalLayoutFingerprint = () => [
 export const naturalLayoutHash = () =>
   createHash('sha256').update(JSON.stringify(naturalLayoutFingerprint())).digest('hex');
 /** The pin: the generation Worker refuses a `naturalWriter` request when the draft layout does not hash to exactly this. */
-export const WRITER_NATURAL_LAYOUT_SHA256 = '0d04e6c00a74f93c1fb542e2a1fc350d06e69a0b3000426baca80c6bf651017f';
+export const WRITER_NATURAL_LAYOUT_SHA256 = '2947b788d12f6de19da4103eb65fb621180f7af42303610031439fa0d3b4296f';
 
 const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;

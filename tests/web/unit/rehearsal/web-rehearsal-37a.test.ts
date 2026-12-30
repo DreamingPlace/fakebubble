@@ -405,7 +405,7 @@ test('37a columns: DeepSeek·旧 next to DeepSeek·新 on one run, the live swit
   // 旧 is untouched: tool call drafts; 新 drafts are plain completions at the per-provider temperature, the second pass is the guard on the house reviewer.
   const plain = f.sent.filter((s) => s.plain);
   assert.equal(plain.length, 2 * 8);
-  assert.ok(plain.every((s) => s.temperature === (s.provider === 'deepseek' ? 1.3 : 1)));
+  assert.ok(plain.every((s) => s.temperature === (s.provider === 'deepseek' ? 1.2 : 1)));
   assert.deepEqual([...new Set(plain.map((s) => `${s.provider}:${s.model}`))].sort(), [
     'deepseek:deepseek-flash',
     'gemini:gemini-3.8-flash',
@@ -501,7 +501,7 @@ test('temperature column: only its draft carries the value; the guard and the co
   const drafts = (column: string) => f.sent.filter((s) => s.column === column && s.plain);
   assert.deepEqual(
     columns.map((column) => [...new Set(drafts(column).map((s) => s.temperature))]),
-    [[1.3], [1.1], [0.8], [0.9]],
+    [[1.2], [1.1], [0.8], [0.9]],
   );
   const guards = f.sent.filter((s) => s.guard);
   assert.equal(guards.length, 4 * 8);
@@ -512,7 +512,7 @@ test('temperature column: only its draft carries the value; the guard and the co
     assert.ok(user_id);
     return { temperature, body };
   });
-  assert.deepEqual([plain!.temperature, tempered!.temperature], [1.3, 1.1]);
+  assert.deepEqual([plain!.temperature, tempered!.temperature], [1.2, 1.1]);
   assert.deepEqual(tempered!.body, plain!.body);
   assert.equal(f.store.get<{ n: number }>('SELECT sum(reserved) n FROM web_external_budgets')!.n, 0);
 });

@@ -36,18 +36,18 @@ const GOLDEN: Record<WriterChoice, { request: string; protocol: string; prompt: 
   },
   v8: {
     request: '4b40519451caab1a613c061a1448246224469e0ae5b7cef9e698f50046a8414b',
-    protocol: '3b5c190d0233d0eeb208cb26d593a4f1fd0f15ad16a8a58d384643a4e93d9f03',
-    prompt: '6cb2cf4724c335db073cf156eeacddfbfcce0fa5622e46e44a2cd6eb6cf1b20f',
+    protocol: '02136850a4fe300b80d87d3feea83e4e14379487b3e55c73dc7848abb5ad0845',
+    prompt: '168184076df3f8404beeb9a73032972d52a57df60a41ae4e28e4ff9e0d170741',
   },
   v8p: {
     request: '187dd33e7f03a066ecc928b8a57e899a87d96de493a2f279dc6ee4e1ed92dbdd',
-    protocol: '3b5c190d0233d0eeb208cb26d593a4f1fd0f15ad16a8a58d384643a4e93d9f03',
-    prompt: 'bce0512775bf7c0d265103d0b9f0798a22f6ac4eb8e8b01c533aeca03566426a',
+    protocol: '02136850a4fe300b80d87d3feea83e4e14379487b3e55c73dc7848abb5ad0845',
+    prompt: '6a55704be91aae3d7c0cc8fe020e6f329402fa057dfc3050ee692001a9487c1f',
   },
   v8m: {
     request: '0d66ed85280e9e8f8c3682137db34ad05a347a1b84f5aaf8a644e2597e9776e9',
-    protocol: '3b5c190d0233d0eeb208cb26d593a4f1fd0f15ad16a8a58d384643a4e93d9f03',
-    prompt: '1bc7c985247289ab97482458b4331b94559418fb373f64ecb7f846ddeb75dbea',
+    protocol: '02136850a4fe300b80d87d3feea83e4e14379487b3e55c73dc7848abb5ad0845',
+    prompt: 'd623021624f6bc7eed7d8cc55b7a30284269c9e50eed3f7413ee417b6f5cb067',
   },
 };
 
