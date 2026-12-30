@@ -47,7 +47,7 @@ test('37a-3 pins: every v8 file and the whole set are pinned, and the new pin is
   for (const [file, hash] of Object.entries(pinned)) assert.equal(sha(readFileSync(new URL(file, V8_DIR))), hash, file);
   assert.equal(WRITER_V8_PROMPT_SHA256, '73d6855c6a5edcfa6b89684ec5f2824e888f39413cbb0d70741e93045fd1315d');
   assert.equal(writerPromptBytesHash(), WRITER_V8_PROMPT_SHA256);
-  assert.equal(writerPromptHash(), '168184076df3f8404beeb9a73032972d52a57df60a41ae4e28e4ff9e0d170741');
+  assert.equal(writerPromptHash(), 'bc88c48531295d5a0a11a87a558f947597224d10d82401265639a98c79dec9c0');
   // Pin changes are documented in docs/status/.
   const status =
     readFileSync(new URL('../../../../docs/STATUS.md', import.meta.url), 'utf8') +

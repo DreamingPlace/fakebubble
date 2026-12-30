@@ -17,9 +17,11 @@ import { DROP_INVALID_METADATA, draftTool, reviewTool } from './accepted-text-pr
 import type { TextDraft } from './accepted-text-protocol.ts';
 import { promptMessages, reviewPromptMessages } from './accepted-text-prompt.ts';
 import {
+  WRITER_V8_GROUP_TEMPERATURE,
   WRITER_V8_MAX_TOKENS,
   WRITER_V8_TEMPERATURE,
   applyReview,
+  isGroupRequest,
   parseDraft,
   writerDraftMessages,
   writerGuardMessages,
@@ -664,7 +666,9 @@ export class DeepSeekTextGenerator implements TextGenerator {
                     ...parameters,
                     model,
                     max_tokens: WRITER_V8_MAX_TOKENS,
-                    temperature: draftTemperature ?? WRITER_V8_TEMPERATURE.deepseek,
+                    temperature:
+                      draftTemperature ??
+                      (isGroupRequest(frozen) ? WRITER_V8_GROUP_TEMPERATURE : WRITER_V8_TEMPERATURE).deepseek,
                     messages,
                     user_id: user,
                   });

@@ -120,6 +120,9 @@ provider call. A mismatch refuses generation with `WEB_WRITER_PIN_MISMATCH`.
 Adjacent bubbles of a group reply that say the same thing (the same letters and digits, leaving out punctuation and the closing
 sound; emoji-only lines must be equal) are merged into the first before the limit of 2 is applied.
 
+A group's DeepSeek draft is sampled at 1.1 (`WRITER_V8_GROUP_TEMPERATURE`), a private one at 1.2; the other models have one value for both.
+The group pin does not cover this: the [v8 prompt and protocol digests](part-58.md#pins-since-a-groups-deepseek-draft-temperature-is-11) do.
+
 What a group request holds, and what it leaves out:
 
 - `writer: 'v8'`, `writerProfile: true` and `naturalWriter: true`, whatever 回复写法 and 自然度新版 say. `writerMemes` follows

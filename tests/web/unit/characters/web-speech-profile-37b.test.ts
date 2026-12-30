@@ -419,10 +419,10 @@ test('旧 and 新 are byte-identical to what they were before (hashes taken on m
     ),
     'b2c1a879658e5ade5430297ec8e39e4b4256b9b1776eca1de48c4c69627bb65b',
   );
-  assert.equal(writerPolicyHash('{"a":1}'), '31f871c20075a587e312794dc02b67b826d4af8515e88d856f26bedc31154c51');
+  assert.equal(writerPolicyHash('{"a":1}'), '2ccffb16f9f0e1a5c78fce73b1d1120844acf5281dc3f6775d0bc7c2f08fb7de');
   assert.deepEqual(writerPins(), {
-    protocolDigest: '02136850a4fe300b80d87d3feea83e4e14379487b3e55c73dc7848abb5ad0845',
-    promptDigest: '168184076df3f8404beeb9a73032972d52a57df60a41ae4e28e4ff9e0d170741',
+    protocolDigest: '0ac971113108e354784a6f33419db353f35e3406b10b1065f1ae9e862e98e255',
+    promptDigest: 'bc88c48531295d5a0a11a87a558f947597224d10d82401265639a98c79dec9c0',
   });
 });
 

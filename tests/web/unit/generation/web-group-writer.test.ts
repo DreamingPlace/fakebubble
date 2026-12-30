@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { MessageDTO, TextGenerationRequest } from '../../../../packages/contracts/index.ts';
+import { DeepSeekTextGenerator } from '../../../../apps/server/generation/deepseek.ts';
 import { PROMPTS_GROUP } from '../../../../apps/server/generation/group-prompts.generated.ts';
+import type { ModelRef } from '../../../../apps/server/generation/text-wire.ts';
 import {
   GROUP_MAX_BUBBLES,
   WRITER_GROUP_SHA256,
@@ -92,6 +94,38 @@ test('the draft: the same system message as in private, and who is in the group,
   for (const message of [...rest.messages, ...was.messages]) if (message.replyTo) delete message.replyTo.author;
   assert.deepEqual(rest, was);
   assert.ok(!own[1]!.content.includes('group'));
+});
+
+test('a DeepSeek draft is sampled at 1.1 in a group and at 1.2 in private; Grok and Gemini at 1.0 in both', async () => {
+  const sent: { temperature: number }[] = [];
+  const generator = new DeepSeekTextGenerator({
+    apiKey: 'offline-only',
+    keys: { xai: 'offline-only', gemini: 'offline-only' },
+    fetch: async (_url, init) => {
+      sent.push(JSON.parse(String(init!.body)));
+      return new Response('{}', { status: 400 });
+    },
+  });
+  const temperature = async (request: TextGenerationRequest, draft?: ModelRef) => {
+    sent.length = 0;
+    await assert.rejects(
+      generator.generateAcceptedStages(
+        request,
+        AbortSignal.timeout(5000),
+        async () => {},
+        undefined,
+        draft && { draft: [draft], review: [draft] },
+      ),
+    );
+    return sent[0]!.temperature;
+  };
+  assert.equal(await temperature(talk(true)), 1.1);
+  assert.equal(await temperature(talk(false)), 1.2);
+  for (const ref of [
+    { provider: 'xai', model: 'grok-4.7' },
+    { provider: 'gemini', model: 'gemini-3.8-flash' },
+  ] as const)
+    for (const group of [true, false]) assert.equal(await temperature(talk(group), ref), 1, `${ref.provider} ${group}`);
 });
 
 test('what happened in the group is a system line in its place, for the writer and the guard; no other byte moves', () => {
