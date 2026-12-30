@@ -102,14 +102,14 @@ export class WebGroupChain {
       ),
     );
     const cast = castTablesExist(this.store) ? latestPublication(this.store)?.doc : undefined;
-    const names = new Map(
-      writerTeammates(this.store, '').map(({ characterId, card }) => [characterId, [card.name, ...card.aliases]]),
-    );
+    const cards = new Map(writerTeammates(this.store, '').map(({ characterId, card }) => [characterId, card]));
     const body = bubbles.map((bubble) => bubble.body).join('\n');
     const text = castFold(body);
     const said = (words: readonly string[]) => words.some((word) => text.includes(word));
-    const named = (characterId: string) =>
-      said((names.get(characterId) ?? []).map(castFold).filter((name) => [...name].length >= 2));
+    const named = (characterId: string) => {
+      const card = cards.get(characterId);
+      return !!card && said([card.name, ...card.aliases].map(castFold).filter((name) => [...name].length >= 2));
+    };
     // The line the player was looking at: an unanswered bubble of theirs, or a reply that arrived after they asked, is no follow-up.
     const before = this.store.get<{ id: string }>(
       `SELECT id FROM messages WHERE world_id=? AND conversation_id=? AND seq<(SELECT seq FROM messages WHERE id=?)
@@ -124,7 +124,7 @@ export class WebGroupChain {
       before.id === lines[0]?.id &&
       isShortQuestion(body) &&
       !bubbles.some((bubble) => bubble.mentioned_ids_json || bubble.quote_message_id) &&
-      ![...names.keys()].some(named);
+      ![...cards.keys()].some(named);
     return {
       seed,
       order: directSpeakers({
@@ -139,7 +139,7 @@ export class WebGroupChain {
           mentioned: mentioned.includes(characterId) ? mentioned.indexOf(characterId) : null,
           quoted: quoted.has(characterId),
           named: named(characterId),
-          onTopic: said(topicWords(cast, characterId)),
+          onTopic: said([...topicWords(cast, characterId), ...factWords(cards.get(characterId)?.publicFacts)]),
           spokeLast: characterId === previous,
           quiet: !lines.some((line) => line.author_id === characterId),
         })),
@@ -358,4 +358,27 @@ function topicWords(cast: CastDoc | undefined, characterId: string) {
       .filter((g) => g.members.includes(characterId))
       .flatMap((g) => [g.name, ...g.stories.map((s) => s.title)]),
   ].flatMap(castTriggerWords);
+}
+
+const WORDS = new Intl.Segmenter('zh', { granularity: 'word' });
+/** Words of a 公开资料 line that say nothing about what the line is about: a turn with one of them is about anything. */
+const FILLER_WORDS = new Set(
+  (
+    '一只 一个 一直 一起 两只 两个 养了 喜欢 最喜欢 名字 自己 家里 我家 平时 每天 经常 有时 时候 以前 现在 最近 特别 非常 ' +
+    '有点 比较 没有 不会 不是 可以 因为 所以 但是 还是 都要 的是 什么 怎么'
+  ).split(' '),
+);
+/** A pet is named by one character, too short to be a word here, and still what a question is about (「你家猫叫什么」). */
+const ANIMALS = /[猫狗兔鸟鱼龟]/gu;
+
+/** The words of a character's 公开资料 lines. A line is one phrase (「老家在成都」), so it is cut into its words, unlike a title. */
+function factWords(lines: readonly string[] = []) {
+  return lines
+    .map(castFold)
+    .flatMap((line) => [
+      ...[...WORDS.segment(line)]
+        .filter(({ segment, isWordLike }) => isWordLike && [...segment].length >= 2 && !FILLER_WORDS.has(segment))
+        .map(({ segment }) => segment),
+      ...(line.match(ANIMALS) ?? []),
+    ]);
 }

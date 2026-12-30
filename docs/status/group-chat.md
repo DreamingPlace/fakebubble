@@ -8,7 +8,8 @@ A turn's speakers are drawn once, when the turn closes, by
 - How many: drawn from the group settings (the weight of each count, up to the maximum), never more than the members who can
   answer now.
 - In what order, by score: @mentioned (several keep the order they were written), then quoted, then named or on topic (the words of
-  the cast's stories, inside jokes and groups the member is part of), the cast's star rating toward the speaker before (a missing
+  the cast's stories, inside jokes and groups the member is part of, and of the member's own
+  [公开资料](public-facts.md#who-answers-in-a-group)), the cast's star rating toward the speaker before (a missing
   rating adds and takes nothing; 0 stars counts as 0), a penalty for whoever spoke last in the group, a small boost for members
   with none of its last six lines, and a little chance from a seed stored with the turn. The penalty is a bonus of the same size when
   the turn is a follow-up: a short question (at most 20 characters; it ends with ? or ？, or holds 谁, 哪, 啥, 什么, 怎么, 为什么 or
