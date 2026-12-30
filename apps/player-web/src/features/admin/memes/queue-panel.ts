@@ -203,7 +203,6 @@ export function queuePanel(deps: MemesDeps, hooks: Hooks) {
         error.hidden = true;
         table.clearTicks();
         table.setRows(got.items);
-        return [got.items.length, '没有待审的词。'];
       },
     );
   }

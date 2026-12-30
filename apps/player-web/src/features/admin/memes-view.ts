@@ -373,8 +373,8 @@ export function memesView(root: HTMLElement, deps: Deps) {
         page = got.page;
         error.hidden = true;
         fillSelects();
+        // Each table says its own words when the answer holds no entry.
         paint();
-        return [got.entries.length, state === 'deleted' ? '已删除里没有词条。' : '没有符合的词条。'];
       },
     );
   }
