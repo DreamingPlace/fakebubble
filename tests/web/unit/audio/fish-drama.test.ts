@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   DEFAULT_SITE_VOICE_MODEL,
+  FISH_MODELS,
   PINNED_S21_BINDING,
   SITE_VOICE_MODELS,
   isSiteVoiceModel,
@@ -112,6 +113,55 @@ test('model/player text with brackets or tags is rejected on both models; the cu
         /AUDIO_CONTROL_MARKER_FORBIDDEN/,
         text,
       );
+});
+
+test('a short line ending in ！ is spoken with 。, one ending in ？！ with ？, on every model; the shown text is untouched', () => {
+  const cases = [
+    ['略什么略！', '略什么略。'],
+    ['略什么略!', '略什么略。'],
+    ['略什么略！！!', '略什么略。'],
+    // 15 characters of words: the closing mark is not counted.
+    ['一米八五的宝宝站你面前你敢认吗！', '一米八五的宝宝站你面前你敢认吗。'],
+    ['你敢认吗？！', '你敢认吗？'],
+    ['你敢认吗?!', '你敢认吗?'],
+    ['你敢认吗？！！', '你敢认吗？'],
+    // Only the closing marks change.
+    ['走！快走！', '走！快走。'],
+    ['好！我来了', '好！我来了'],
+    ['你敢认吗？', '你敢认吗？'],
+    // One character of words more than a short line, and a long line.
+    ['一米八五的宝宝站在你面前你敢认吗！', '一米八五的宝宝站在你面前你敢认吗！'],
+    ['一米八五的宝宝站在你面前你敢认吗？！', '一米八五的宝宝站在你面前你敢认吗？！'],
+    [
+      '今天真的好开心，晚上我们一起去吃火锅，再去看一场电影吧！',
+      '今天真的好开心，晚上我们一起去吃火锅，再去看一场电影吧！',
+    ],
+  ] as const;
+  for (const model of FISH_MODELS)
+    for (const [text, spoken] of cases) {
+      const input = request({ text, model });
+      assert.equal(speechPayload(input, model).text, spoken, `${model}: ${text}`);
+      assert.equal(input.text, text);
+      const prepared = fishSpeechRequest(input, model);
+      assert.equal(prepared.bytes, Buffer.byteLength(spoken), 'the billed bytes are those of the text sent');
+    }
+  assert.equal(
+    textOf({ text: '略什么略！', expression: 'playful', deliveryStyle: 'tender_whisper' }, 'drama-3'),
+    '[playful and teasing, smiling as they speak] [tender, warm, gentle whisper] <whisper>略什么略。</whisper>',
+  );
+  assert.equal(textOf({ text: '略什么略！', expression: 'playful' }, 's3-pro'), '[playful, smiling]略什么略。');
+});
+
+test('direction markup is not counted in a short line, and stays in place around the closing marks', () => {
+  const spoken = (text: string, markup: string) => textOf({ text, markup }, 'drama-3');
+  assert.equal(
+    spoken('略什么略！', '[playful and teasing, smiling as they speak]略什么略！'),
+    '[playful and teasing, smiling as they speak]略什么略。',
+  );
+  assert.equal(spoken('略什么略！', '略<whisper>什么略！</whisper>'), '略<whisper>什么略。</whisper>');
+  assert.equal(spoken('你敢认吗？！', '你敢认吗？！[small laugh]'), '你敢认吗？[small laugh]');
+  const long = '一米八五的宝宝站在你面前你敢认吗！';
+  assert.equal(spoken(long, `[轻声]${long}`), `[轻声]${long}`);
 });
 
 test('the request model must match the model it is serialized for', () => {
