@@ -5,6 +5,7 @@ import type { WebProviderGroupHistory } from '../../../../packages/contracts/web
 import { WebStageQueue } from '../../../../apps/server/admission/web-stage-queue.ts';
 import { WebProviderExecutor } from '../../../../apps/server/generation/web-provider-executor.ts';
 import { writerTeammates } from '../../../../apps/server/generation/writer-roster.ts';
+import { writerDraftMessages } from '../../../../apps/server/generation/writer-v8.ts';
 import { writeGroupSettings } from '../../../../apps/server/groups/web-group-settings.ts';
 import { TURN_MAX_BUBBLES, TURN_QUIET_MS } from '../../../../apps/server/turns/web-turn-schema.ts';
 import { WEB_LIMITS } from '../../../../config/web-v1.ts';
@@ -480,6 +481,85 @@ test('members removed while a turn runs: a removed speaker is passed over, too f
     g.store.run('DELETE FROM web_character_catalog WHERE character_id=?', speaker.character_id);
   await g.answer();
   assert.deepEqual([g.operations().length, g.turns()], [1, [['ended', 'members', 0]]]);
+});
+
+test('after a kick the next request tells it in its place, the lines of the removed member stay, and it never speaks again', async (t) => {
+  const f = setup(t);
+  /** The history as the last draft call carried it: who, and what. */
+  const told = () =>
+    (
+      JSON.parse(writerDraftMessages(f.pipeline.written.at(-1)!)[1]!.content).messages as {
+        authorKind: string;
+        text: string;
+      }[]
+    ).map((line) => [line.authorKind, line.text]);
+  const name = (characterId: string) =>
+    f.store.get<{ name: string }>(
+      "SELECT json_extract(config_json,'$.name') name FROM character_templates WHERE id=?",
+      characterId,
+    )!.name;
+  f.say('大家好');
+  f.close();
+  for (let i = 0; i < 3; i++) await f.answer();
+  assert.ok(!('groupEvents' in f.pipeline.written.at(-1)!), 'a group nothing happened in has no such key');
+  const before = told();
+  const [first, second, third] = f.planned().map((speaker) => speaker.character_id) as [string, string, string];
+
+  f.advance(1);
+  f.application.groups.removeMember(f.player, f.groupId, first);
+  f.advance(1);
+  f.say('在吗');
+  f.close();
+  for (let i = 0; i < 2; i++) assert.ok(await f.answer());
+  assert.equal(await f.answer(), null, 'the two who are left answered');
+  const [again, last] = f.planned().slice(3);
+  assert.deepEqual([again!.character_id, last!.character_id].sort(), [second, third].sort());
+  assert.deepEqual(told(), [
+    ...before,
+    ['character', `${third}接话`],
+    ['system', `你把${name(first)}踢出了群聊`],
+    ['player', '在吗'],
+    ['character', `${again!.character_id}接话`],
+  ]);
+  assert.ok(before.some(([, text]) => text === `${first}接话`));
+
+  // Another group of the same player knows nothing of it.
+  const { groupId } = f.application.groups.create(f.player, {
+    requestId: 'other',
+    name: undefined,
+    characterIds: [...CAST],
+  }).group;
+  f.application.turns.addGroupBubble(f.player, { requestId: 'elsewhere', groupId, text: '新群', mentions: [], ipHash });
+  f.close();
+  await f.answer();
+  assert.deepEqual(told(), [['player', '新群']]);
+});
+
+test('a kick older than the oldest message a request carries is left out with the messages of its time', async (t) => {
+  const f = setup(t, {}, 1);
+  const { groups } = f.application;
+  const kick = () => {
+    f.advance(1);
+    groups.removeMember(f.player, f.groupId, JIMI);
+    f.advance(1);
+  };
+  const events = () => (f.pipeline.written.at(-1)!.groupEvents ?? []).map((event) => event.at);
+  kick();
+  const early = f.clock.now() - 1;
+  for (let turn = 0; turn < 5; turn++) {
+    for (let i = 0; i < TURN_MAX_BUBBLES; i++) f.say(`${turn}-${i}`);
+    await f.answer();
+    if (turn === 0) assert.deepEqual(events(), [early], 'nothing was cut: it is told from the start');
+  }
+  assert.ok(f.pipeline.written.at(-1)!.messages.length < f.messages().length - 1, 'the oldest messages were cut');
+  assert.deepEqual(events(), []);
+  groups.addMember(f.player, f.groupId, JIMI);
+  kick();
+  const late = f.clock.now() - 1;
+  f.say('在吗');
+  f.close();
+  await f.answer();
+  assert.deepEqual(events(), [late]);
 });
 
 test('a deleted first speaker leaves the replies made to it, and the group can still be answered', async (t) => {

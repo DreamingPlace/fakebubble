@@ -1,4 +1,4 @@
-import { GROUP_DEFAULT_NAME } from '../../../../../packages/contracts/web-groups.ts';
+import { GROUP_DEFAULT_NAME, groupKickedLine } from '../../../../../packages/contracts/web-groups.ts';
 
 /** Every word of the group screens. Nothing here explains: names, actions and what just happened. */
 export const groupCopy = {
@@ -23,7 +23,7 @@ export const groupCopy = {
   kick: '踢出',
   kickOne: (name: string) => `踢出${name}`,
   kickTitle: (name: string) => `把${name}踢出群聊？`,
-  kicked: (name: string) => `你把${name}踢出了群聊`,
+  kicked: groupKickedLine,
   /** An offline member whose name this device does not know. */
   nameless: '离线成员',
   offlineMember: (name: string) => `${name}，离线`,

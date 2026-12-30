@@ -222,6 +222,31 @@ function authorKey(request: TextGenerationRequest, line: { authorKind: string; a
   return { author: member?.name ?? '已离开的成员' };
 }
 
+/**
+ * The history with the group's events in it, each before the first message said after it, as the player's page places them. An event
+ * is a line without an id or an author. Its words are the page's, where 你 is the player, so `actor` says who did it. A request
+ * without events keeps its messages as they are.
+ */
+function withGroupEvents<Line, Time>(
+  request: TextGenerationRequest,
+  describe: (at: number) => Time,
+  line: (message: TextGenerationRequest['messages'][number]) => Line,
+) {
+  const event = ({ at, text }: { at: number; text: string }) => ({
+    authorKind: 'system' as const,
+    actor: 'player' as const,
+    text,
+    sentTime: describe(at),
+  });
+  const events = [...(request.groupEvents ?? [])];
+  const lines: (Line | ReturnType<typeof event>)[] = [];
+  for (const message of request.messages) {
+    while (events.length && events[0]!.at < message.createdAt) lines.push(event(events.shift()!));
+    lines.push(line(message));
+  }
+  return [...lines, ...events.map(event)];
+}
+
 const sortedPrompts = () => Object.entries(PROMPTS_V8).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 /** sha256 of every prompts/v8 file (name and text). Pinned below and documented in docs/STATUS.md. */
 export const writerPromptBytesHash = () => createHash('sha256').update(JSON.stringify(sortedPrompts())).digest('hex');
@@ -427,22 +452,26 @@ function context(request: TextGenerationRequest, forGuard: boolean) {
     ...(isGroupRequest(request)
       ? { group: { name: request.conversation!.name, members: request.conversation!.members.map(({ name }) => name) } }
       : {}),
-    messages: request.messages.map(({ id, authorKind, authorId, text, createdAt, replyTo, mentionedCharacterIds }) => ({
-      id,
-      authorKind,
-      ...authorKey(request, { authorKind, authorId }),
-      text,
-      ...(authorKind === 'player' ? dialogueParts(text) : {}),
-      sentTime: describe(createdAt),
-      ...(isGroupRequest(request) && mentionedCharacterIds?.length
-        ? {
-            mentions: mentionedCharacterIds.map(
-              (authorId) => authorKey(request, { authorKind: 'character', authorId }).author,
-            ),
-          }
-        : {}),
-      ...(replyTo ? { replyTo: { ...replyTo, ...authorKey(request, replyTo) } } : {}),
-    })),
+    messages: withGroupEvents(
+      request,
+      describe,
+      ({ id, authorKind, authorId, text, createdAt, replyTo, mentionedCharacterIds }) => ({
+        id,
+        authorKind,
+        ...authorKey(request, { authorKind, authorId }),
+        text,
+        ...(authorKind === 'player' ? dialogueParts(text) : {}),
+        sentTime: describe(createdAt),
+        ...(isGroupRequest(request) && mentionedCharacterIds?.length
+          ? {
+              mentions: mentionedCharacterIds.map(
+                (authorId) => authorKey(request, { authorKind: 'character', authorId }).author,
+              ),
+            }
+          : {}),
+        ...(replyTo ? { replyTo: { ...replyTo, ...authorKey(request, replyTo) } } : {}),
+      }),
+    ),
     characterTimeZone: request.character.schedule.timeZone,
     characterLocalTime: `${local.date} ${clock(local.minute)}`,
     localWeekday: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][local.day],
@@ -672,7 +701,7 @@ function naturalDraftMessages(
     shortTermTurns,
     ...(group ? { group } : {}),
     messages: messages.map((message) => {
-      const quote = message.replyTo;
+      const quote = 'replyTo' in message ? message.replyTo : undefined;
       if (!quote) return message;
       const author =
         quote.authorKind === 'player' ? NATURAL_QUOTE_AUTHORS.player : (quote.author ?? NATURAL_QUOTE_AUTHORS.self);
