@@ -447,7 +447,7 @@ export class WebCharacterAdmin {
       WHERE p.character_id=?${notErasedSql(this.store)} ORDER BY p.created_at DESC,p.id DESC LIMIT 20`,
             id,
           )
-          .map((row) => webPreviewDTO(readWebPreview(this.store, row.id)))
+          .map((row) => webPreviewDTO(this.store, readWebPreview(this.store, row.id)))
       : [];
     return {
       characterId: id,
@@ -730,7 +730,7 @@ export class WebCharacterAdmin {
     ensure(this.previews, 'PREVIEW_UNAVAILABLE');
     const row = readWebPreview(this.store, previewId);
     ensure(row.character_id === id, 'NOT_FOUND');
-    return webPreviewDTO(row);
+    return webPreviewDTO(this.store, row);
   }
   /** One request ID identifies the whole batch so retrying it won't create extra runs on the preview queue. */
   startRun(auth: Auth, id: string, input: unknown) {

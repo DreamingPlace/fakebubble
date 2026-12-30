@@ -12,6 +12,8 @@ import { WEB_PROVIDER_CATALOG, WEB_PROVIDER_WELCOME } from '../../../../config/w
 import { defaultSchedule } from '../../../../packages/domain/defaults.ts';
 import { syntheticCharacterReview } from '../../fixtures/character-review.ts';
 import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-schema.ts';
+import { installWriterSetting, writeWriter } from '../../../../apps/server/generation/web-writer-setting.ts';
+import { WRITER_CHOICES } from '../../../../packages/contracts/web-writer.ts';
 
 function fixture(t: test.TestContext) {
   const store = new Store(':memory:');
@@ -267,4 +269,37 @@ test('new draft publication fails closed until approved material intake exists, 
   assert.equal(publishedWebCharacters(f.store).length, 3);
   assert.equal(f.service.detail(f.auth, profile.template.id).published, null);
   assert.equal(f.service.detail(f.auth, profile.template.id).draft!.contentHash, saved.contentHash);
+});
+
+test('every proof written in 旧写法 stops counting on any other 回复写法, and all of them count on 旧写法', async (t) => {
+  const stopped: Record<string, string> = {};
+  for (const writer of WRITER_CHOICES) {
+    const f = fixture(t);
+    installWriterSetting(f.store);
+    writeWriter(f.store, f.now, 'owner', writer);
+    let refused = 0;
+    for (const { characterId } of WEB_PROVIDER_CATALOG) {
+      const { draft, published } = f.service.detail(f.auth, characterId);
+      const profile = structuredClone(draft?.profile ?? published!.profile);
+      if (!draft) profile.template.version++;
+      const saved = draft
+        ? { revision: draft.revision, contentHash: draft.contentHash }
+        : f.service.save(f.auth, characterId, { expectedRevision: null, profile });
+      const input = {
+        requestId: `publish-${characterId}`,
+        draftRevision: saved.revision,
+        profileHash: saved.contentHash,
+        previewId: await syntheticCharacterReview(f.store, f.now, characterId),
+        acknowledgeReview: true,
+      };
+      try {
+        f.service.publish(f.auth, characterId, input);
+      } catch (error) {
+        assert.match(String(error), /VALID_PREVIEW_REQUIRED/);
+        refused++;
+      }
+    }
+    stopped[writer] = `${refused} of ${WEB_PROVIDER_CATALOG.length}`;
+  }
+  assert.deepEqual(stopped, { v7: '0 of 3', v8: '3 of 3', v8p: '3 of 3', v8m: '3 of 3' });
 });

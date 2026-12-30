@@ -22,7 +22,17 @@ import {
 import { WebProviderBudget } from '../../../../apps/server/budget/web-provider-budget.ts';
 import { DeepSeekTextGenerator } from '../../../../apps/server/generation/deepseek.ts';
 import { promptMessages } from '../../../../apps/server/generation/accepted-text-prompt.ts';
-import { acceptedAuditEnvelope, draftEnvelope } from '../../../text-fixtures.ts';
+import { acceptedAuditEnvelope, draftEnvelope, plainEnvelope, writerCheckEnvelope } from '../../../text-fixtures.ts';
+import {
+  installNaturalWriterSetting,
+  writeNaturalWriter,
+} from '../../../../apps/server/generation/web-natural-writer.ts';
+import { installWriterSetting, writeWriter } from '../../../../apps/server/generation/web-writer-setting.ts';
+import { WRITER_CHOICES, type WriterChoice } from '../../../../packages/contracts/web-writer.ts';
+import { installMemeStore } from '../../../../apps/server/memes/web-meme-store.ts';
+import { installMemeLibrary, setMemesEnabled } from '../../../../apps/server/memes/web-meme-library.ts';
+import type { TextGenerationRequest } from '../../../../packages/contracts/index.ts';
+import { writeMemeUse } from '../../../../packages/contracts/web-memes.ts';
 import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-schema.ts';
 import { installRehearsal } from '../../../../apps/server/characters/web-rehearsal-schema.ts';
 import { installRehearsalErase } from '../../../../apps/server/characters/web-rehearsal-erase.ts';
@@ -107,7 +117,8 @@ function fixture(t: test.TestContext) {
   const generator = new DeepSeekTextGenerator({
     apiKey: 'offline-only',
     fetch: async (_url, init) => {
-      const name = JSON.parse(String(init!.body)).tools[0].function.name;
+      const tool = JSON.parse(String(init!.body)).tools?.[0].function;
+      const name: string = tool?.name ?? 'plain';
       calls.push(name);
       // The request is read when the call leaves, so a hook that ends the preview meanwhile still gets its answer.
       const row = store.get<{ request_json: string }>(
@@ -116,7 +127,14 @@ function fixture(t: test.TestContext) {
       await onCall?.();
       if (mode === 'unknown') throw new Error('offline network interrupted');
       const request = JSON.parse(row.request_json);
-      const response = name === 'submit_dialogue_draft' ? draftEnvelope(request) : acceptedAuditEnvelope(request);
+      const response =
+        name === 'plain'
+          ? plainEnvelope('好呀\n我在呢')
+          : name === 'submit_reply_check'
+            ? writerCheckEnvelope(tool.parameters.properties)
+            : name === 'submit_dialogue_draft'
+              ? draftEnvelope(request)
+              : acceptedAuditEnvelope(request);
       return Response.json(mode === 'invalid' ? { ...response, choices: [] } : response);
     },
   });
@@ -940,4 +958,157 @@ test('a known preview bill without a shared entry waits 10 minutes, then is mark
     recover: () => runner.recoverBills(),
     tick: f.tick,
   });
+});
+
+// ---- a 预演 is written, and proves a publish, in the style players get ----------------------------------------------------------
+
+/** What a reply freezes under each setting: the 回复写法, and 自然度新版 only where it has a path. */
+const FLAGS: Record<WriterChoice, Partial<TextGenerationRequest>> = {
+  v7: {},
+  v8: { writer: 'v8' },
+  v8p: { writer: 'v8', writerProfile: true },
+  v8m: { writer: 'v8', writerProfile: true, writerMemes: true },
+};
+type Setting = { writer: WriterChoice; natural: boolean };
+const SETTINGS: Setting[] = WRITER_CHOICES.flatMap((writer) => [
+  { writer, natural: false },
+  { writer, natural: true },
+]);
+const flagsUnder = ({ writer, natural }: Setting) => ({
+  ...FLAGS[writer],
+  ...(natural && (writer === 'v8p' || writer === 'v8m') ? { naturalWriter: true as const } : {}),
+});
+const flagsOf = (request: TextGenerationRequest) =>
+  Object.fromEntries(
+    (['writer', 'writerProfile', 'writerMemes', 'naturalWriter'] as const)
+      .filter((key) => request[key] !== undefined)
+      .map((key) => [key, request[key]]),
+  );
+/** What a proof is compared on: 网络梗 is left out, so 新+档案 and 新+档案+梗 prove each other. */
+const proofStyle = (setting: Setting) => JSON.stringify({ ...flagsUnder(setting), writerMemes: undefined });
+const label = ({ writer, natural }: Setting) => `${writer} 自然度新版 ${natural ? 'on' : 'off'}`;
+
+/** The fixture with the two style switches, the 网络梗 library and approved clips, so a publish depends on its proof alone. */
+function publishable(t: test.TestContext) {
+  const f = fixture(t);
+  installWriterSetting(f.store);
+  installNaturalWriterSetting(f.store);
+  installMemeStore(f.store);
+  installMemeLibrary(f.store);
+  const bundle = f.store.get<{ voice_version: string }>(
+    "SELECT voice_version FROM web_provider_voice_bindings WHERE character_id='wei-guagua'",
+  )!.voice_version;
+  const line = f.profile.presentation.welcomes[0]!;
+  f.store.run(
+    `INSERT INTO web_provider_welcome_assets(character_id,voice_version,text_version,body,media_id,origin,sha256,byte_length,
+    duration_ms,audio_bytes,created_at) VALUES ('wei-guagua',?,?,?,'welcome','operator_approved','a',1,1,x'00',1)`,
+    bundle,
+    line.id,
+    line.text,
+  );
+  f.store.run(
+    `INSERT INTO web_provider_footer_assets(character_id,voice_version,media_id,origin,body,sha256,byte_length,
+    duration_ms,audio_bytes,created_at) VALUES ('wei-guagua',?,'footer','operator_approved','a','a',1,1,x'00',1)`,
+    bundle,
+  );
+  const live = ({ writer, natural }: Setting) => {
+    writeWriter(f.store, f.clock.now(), 'owner', writer);
+    writeNaturalWriter(f.store, f.clock.now(), 'owner', natural);
+  };
+  const preview = async (message = f.input.message) => {
+    const job = f.chars.startPreview(f.auth, 'wei-guagua', { ...f.input, message });
+    const r = f.runner();
+    await r.run(r.claim()!, signal());
+    const row = readWebPreview(f.store, job.previewId);
+    assert.equal(row.status, 'succeeded', String(row.error_code));
+    return { previewId: job.previewId, request: JSON.parse(row.request_json) as TextGenerationRequest };
+  };
+  const offered = (previewId: string) =>
+    f.chars.detail(f.auth, 'wei-guagua').previews.find((p) => p.previewId === previewId)!.publishProof;
+  const publish = (previewId: string) =>
+    f.chars.publish(f.auth, 'wei-guagua', {
+      requestId: 'publish-one',
+      draftRevision: f.input.draftRevision,
+      profileHash: f.input.profileHash,
+      previewId,
+      acknowledgeReview: true,
+    });
+  return { ...f, live, preview, offered, publish };
+}
+
+for (const setting of SETTINGS)
+  test(`a 预演 under ${label(setting)} is written in that style and proves a publish only while that style is live, 网络梗 aside`, async (t) => {
+    const f = publishable(t);
+    f.live(setting);
+    const { previewId, request } = await f.preview();
+    assert.deepEqual(flagsOf(request), flagsUnder(setting), 'the request freezes the live style');
+    for (const other of SETTINGS) {
+      f.live(other);
+      const same = proofStyle(other) === proofStyle(setting);
+      assert.equal(f.offered(previewId), same, `the 发布 list under ${label(other)}`);
+      if (!same) assert.throws(() => f.publish(previewId), /VALID_PREVIEW_REQUIRED/, `publish under ${label(other)}`);
+    }
+    f.live(setting);
+    assert.equal(f.publish(previewId).previewId, previewId);
+  });
+
+for (const natural of [false, true])
+  for (const [before, after] of [
+    ['v8p', 'v8m'],
+    ['v8m', 'v8p'],
+  ] as const)
+    test(`a proof made under ${label({ writer: before, natural })} still proves after 网络梗 is switched ${after === 'v8m' ? 'on' : 'off'}`, async (t) => {
+      const f = publishable(t);
+      f.live({ writer: before, natural });
+      const { previewId, request } = await f.preview();
+      assert.equal(request.writerMemes === true, before === 'v8m');
+      f.live({ writer: after, natural });
+      assert.equal(f.offered(previewId), true);
+      assert.equal(f.publish(previewId).previewId, previewId);
+    });
+
+test('switching the 网络梗 library alone keeps a proof: the matched entry is frozen, not compared', async (t) => {
+  const f = publishable(t);
+  f.live({ writer: 'v8m', natural: true });
+  setMemesEnabled(f.store, f.clock.now(), ['00后整顿职场'], true);
+  const { previewId, request } = await f.preview('今天真的00后整顿职场了');
+  assert.deepEqual(
+    request.memeHits?.map((hit) => hit.term),
+    ['00后整顿职场'],
+  );
+  setMemesEnabled(f.store, f.clock.now(), ['00后整顿职场'], false);
+  assert.equal(f.offered(previewId), true);
+  assert.equal(f.publish(previewId).previewId, previewId);
+});
+
+test('a style switched while a 预演 waits does not reach it: it runs as it was frozen', async (t) => {
+  const f = publishable(t);
+  const migrations = new URL('../../../../apps/server/web-migrations/', import.meta.url);
+  f.store.db.exec(readFileSync(new URL('119_preview_workbench.sql', migrations), 'utf8'));
+  f.live({ writer: 'v8p', natural: true });
+  const job = f.start();
+  f.live({ writer: 'v7', natural: false });
+  const r = f.runner();
+  await r.run(r.claim()!, signal());
+  assert.equal(readWebPreview(f.store, job.previewId).status, 'succeeded');
+  assert.deepEqual(f.calls, ['plain', 'submit_reply_check']);
+  // The run page reads the plain draft as bubbles, and claims nothing about what a 新 reply answered.
+  const detail = f.chars.previewDetail(f.auth, 'wei-guagua', job.previewId);
+  assert.deepEqual(
+    detail.draft?.bubbles?.map((b) => b.text),
+    ['好呀', '我在呢'],
+  );
+  assert.deepEqual(detail.final?.coverage, []);
+});
+
+test("a character's own 网络梗 levels never reach the 预演 request, and its proof still publishes", async (t) => {
+  const f = publishable(t);
+  f.live({ writer: 'v8m', natural: false });
+  const profile = structuredClone(f.profile);
+  profile.template = writeMemeUse(profile.template, { level: 'use', overrides: {} });
+  const saved = f.chars.save(f.auth, 'wei-guagua', { expectedRevision: f.input.draftRevision, profile });
+  Object.assign(f.input, { draftRevision: saved.revision, profileHash: saved.contentHash });
+  const { previewId, request } = await f.preview();
+  assert.ok(!JSON.stringify(request.character).includes('memeLevel'));
+  assert.equal(f.publish(previewId).previewId, previewId);
 });

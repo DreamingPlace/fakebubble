@@ -4,7 +4,6 @@ import { ensure } from '../../../packages/domain/errors.ts';
 import { dialogueCandidate, dialogueWire } from '../../../packages/domain/dialogue.ts';
 import { contentHash } from './admin-content-hash.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import { textPolicyHash } from '../generation/text-generation-policy.ts';
 import {
   characterProfileHash,
   publishedWebCharacters,
@@ -14,6 +13,8 @@ import {
   type WebCharacterProfile,
 } from './web-character-catalog.ts';
 import { identifier, keys, record, validatedTemplate } from './template-validation.ts';
+import { inLiveStyle } from './web-publish-style.ts';
+import { withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
 
 import { approvedCharacterMaterial, promoteCharacterMaterial } from './web-character-materials.ts';
 import { effectiveVoice, footerRequired } from './web-clip-manifest.ts';
@@ -138,7 +139,7 @@ export function publishWebCharacter(
       );
     const review = colourOnly ? null : verifiedReview(draft);
     function verifiedReview(draft: { revision: number; content_hash: string }) {
-      // Reuse only a completed real v7 review of these exact template bytes, not a UI/static preview.
+      // Reuse only a completed real 预演 of these exact template bytes in the style players get now, not a UI/static preview.
       // Publication itself cannot enqueue or regenerate proof.
       const review = store.get<{
         content_hash: string;
@@ -160,7 +161,6 @@ export function publishWebCharacter(
           review.finished_at !== null &&
           review.finished_at <= now &&
           review.error_code === null &&
-          review.prompt_hash === textPolicyHash() &&
           review.content_hash === contentHash(template) &&
           contentHash(JSON.parse(review.template_json)) === contentHash(template),
         'VALID_PREVIEW_REQUIRED',
@@ -190,7 +190,9 @@ export function publishWebCharacter(
           request.scope.characterId === id &&
           request.scope.worldId === 'admin-preview-' + previewId &&
           request.scope.conversationId === previewId &&
-          contentHash(request.character) === contentHash(template) &&
+          // The writers never see the character's meme settings; `content_hash` above covers them.
+          contentHash(withoutMemeUse(request.character)) === contentHash(withoutMemeUse(template)) &&
+          inLiveStyle(store, review.prompt_hash, request) &&
           result.provider === 'deepseek' &&
           result.reply,
         'VALID_PREVIEW_REQUIRED',
