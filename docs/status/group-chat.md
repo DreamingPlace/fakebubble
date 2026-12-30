@@ -101,6 +101,9 @@ What a group request holds, and what it leaves out:
 - `conversation`: the group's name and its members by id and name, the answering member included when the player removed her after
   she was picked (her answer is finished). In the prompt every character line carries its `author` by name,
   and a player's bubble carries `mentions`.
+- The cast items this reply selects, as in private, except that every member counts as mentioned: what the answering member shares
+  with the others (a story, an inside joke, a group) is a candidate when the player names nobody (「你们俩」). The size limit and
+  the order of picking are the private chat's ([`cast-select.ts`](../../apps/server/cast/cast-select.ts)).
 - The recent messages of the group conversation, every member's replies included; the memories, short-term turns and recent purposes of
   the member who answers, from this group conversation only.
 - No closeness, no scene and no welcome line: those belong to the private chat.

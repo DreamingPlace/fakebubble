@@ -32,7 +32,7 @@ import { readInputSnapshot } from './web-input-snapshot.ts';
 import { recallsMemory } from '../admission/web-free-tier.ts';
 import { castDigest, castRequestContext, readPublication } from '../cast/cast-store.ts';
 import { compileFullView } from '../cast/cast-compile.ts';
-import { CAST_SELECT_TURNS, selectCastView } from '../cast/cast-select.ts';
+import { CAST_SELECT_BUDGET, CAST_SELECT_TURNS, selectCastView } from '../cast/cast-select.ts';
 import { readMemeLibrary } from '../memes/web-meme-library.ts';
 import { matchMemes } from '../memes/meme-match.ts';
 import { MEME_TURNS, readMemeUse, withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
@@ -460,6 +460,18 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   const memeHits = effective
     ? matchMemes(playerTexts, effective.off, readMemeUse(template), undefined, effective.library)
     : [];
+  const teammates = v8 ? writerTeammates(store as never, scope.characterId) : [];
+  const groupMembers = group
+    ? // The player may have removed her after she was picked: this one answer is still a member's.
+      [...new Set([...group.memberIds, scope.characterId])].map((id) => ({
+        id,
+        name:
+          id === scope.characterId
+            ? template.name
+            : // The name her teammates' cards use; a member who is offline has no card.
+              (teammates.find((teammate) => teammate.characterId === id)?.card.name ?? templateName(store, id)),
+      }))
+    : [];
   // The cast the snapshot froze stays the cast of this reply (its publication version); 新+档案+梗 and 自然度新版 keep only what this
   // reply needs.
   const cast =
@@ -470,7 +482,12 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
             published.doc.characters.some((c) => c.characterId === scope.characterId),
             'WEB_V7_CAST_INVALID',
           );
-          const view = selectCastView(compileFullView(published.doc, scope.characterId), playerTexts);
+          const view = selectCastView(
+            compileFullView(published.doc, scope.characterId),
+            playerTexts,
+            CAST_SELECT_BUDGET,
+            groupMembers.map(({ name }) => name),
+          );
           return { ...snapshotCast, digest: castDigest(JSON.stringify(view)), view };
         })()
       : snapshotCast;
@@ -484,7 +501,6 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
           scope.characterId,
         )
       : undefined;
-  const teammates = v8 ? writerTeammates(store as never, scope.characterId) : [];
   const todayContext = v8
     ? todayContextAt(now, template.schedule.timeZone, template.birthDate, todayTeammates(teammates))
     : undefined;
@@ -503,15 +519,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
           conversation: {
             kind: 'group' as const,
             name: group.name,
-            // The player may have removed her after she was picked: this one answer is still a member's.
-            members: [...new Set([...group.memberIds, scope.characterId])].map((id) => ({
-              id,
-              name:
-                id === scope.characterId
-                  ? template.name
-                  : // The name her teammates' cards use; a member who is offline has no card.
-                    (teammates.find((teammate) => teammate.characterId === id)?.card.name ?? templateName(store, id)),
-            })),
+            members: groupMembers,
           },
         }
       : {}),
