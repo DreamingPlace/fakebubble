@@ -5,6 +5,7 @@ name: check
 # every test file exactly once, each with a nonempty summary and no failure or cancellation.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
