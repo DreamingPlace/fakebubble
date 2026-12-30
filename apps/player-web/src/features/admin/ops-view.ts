@@ -1,6 +1,7 @@
 import { exactCount } from './ui/hover-value.ts';
 import type { StageLatencyDay } from '../../services/account-admin-api.ts';
 import { h } from '../cocreation/h.ts';
+import { listRead } from './ui/list-read.ts';
 import { openTable, type OpenColumn } from './ui/open-table.ts';
 import { segmented } from './ui/segmented.ts';
 
@@ -118,7 +119,11 @@ export function opsView(
       },
     ],
   });
-  table.root.hidden = true;
+  const list = listRead({
+    content: [table.root],
+    retry: () => void load().catch(() => {}),
+    disposed: deps.disposed,
+  });
   // The range is three buttons; picking one asks again.
   const range = segmented(
     '范围',
@@ -130,23 +135,25 @@ export function opsView(
     String(days),
     (id) => {
       days = Number(id) || 14;
-      void deps.run(() => load());
+      void deps.run(async () => void (await load()));
     },
   );
   // The column names are short so no header breaks mid-word; each cell's hover tip says what its paired numbers are.
-  root.replaceChildren(h('div', { class: 'ops-bar' }, range.root), table.root);
-  async function load() {
-    const asked = days;
-    const rows = await deps.load(asked);
-    // An answer for a range that is no longer the chosen one is dropped: the newer request brings its own rows.
-    if (deps.disposed() || asked !== days) return;
-    table.root.hidden = false;
-    table.setRows(rows);
+  root.replaceChildren(h('div', { class: 'ops-bar' }, range.root), list.node, table.root);
+  /** Resolves to false when nothing was read. (An answer for a range that is no longer the chosen one is dropped.) */
+  function load(): Promise<boolean> {
+    return list.read(
+      () => deps.load(days),
+      (rows) => {
+        table.setRows(rows);
+        return [rows.length, '还没有运营数据。玩家产生回复后，每日统计会显示在这里。'];
+      },
+    );
   }
   return {
     load,
     clear() {
-      table.root.hidden = true;
+      list.clear();
       table.setRows([]);
     },
   };

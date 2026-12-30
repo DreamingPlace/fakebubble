@@ -24,6 +24,7 @@ import { entryDrawer } from './memes/entry-drawer.ts';
 import { importDrawer } from './memes/import-drawer.ts';
 import { categoryOrderLabel, codeOf, count, requestIds, sourceLabel, type MemesDeps } from './memes/memes-shared.ts';
 import { queuePanel } from './memes/queue-panel.ts';
+import { listRead } from './ui/list-read.ts';
 import { openTable } from './ui/open-table.ts';
 import { errorLine } from './ui/error-line.ts';
 import { hoverValue } from './ui/hover-value.ts';
@@ -47,8 +48,6 @@ export function memesView(root: HTMLElement, deps: Deps) {
   let page = 1;
   let tab: 'library' | 'queue' = 'library';
   let timer: ReturnType<typeof setTimeout> | null = null;
-  /** The newest list request: an older answer arriving later never paints over a newer one. */
-  let ticket = 0;
   const ids = requestIds(deps.newRequestId);
 
   const status = statusLine();
@@ -263,12 +262,18 @@ export function memesView(root: HTMLElement, deps: Deps) {
   const prev = h('button', { class: 'admin-secondary', text: '上一页', attrs: { type: 'button' } });
   const next = h('button', { class: 'admin-secondary', text: '下一页', attrs: { type: 'button' } });
   const pageNote = h('span', { class: 'mm-page' });
-  const pager = h('div', { class: 'mm-pager' }, prev, pageNote, next);
+  const pager = h('div', { class: 'mm-pager', hidden: true }, prev, pageNote, next);
+  const tables = h('div', {}, libraryTable.root, deletedTable.root);
+  const list = listRead({
+    content: [tables],
+    retry: () => (deps.runLatest ? deps.runLatest(fetchList) : void refetch()),
+    disposed: deps.disposed,
+  });
 
   const queue = queuePanel(deps, {
     onChanged: async (message) => {
-      await fetchList();
-      await queue.load();
+      await refetch();
+      await reloadQueue();
       deps.toast(message);
     },
   });
@@ -284,7 +289,7 @@ export function memesView(root: HTMLElement, deps: Deps) {
       category = source = null;
       syncControls();
       page = 1;
-      await fetchList();
+      await refetch();
       deps.toast(message);
     },
     onShowExisting: (key, deleted) => {
@@ -298,7 +303,7 @@ export function memesView(root: HTMLElement, deps: Deps) {
   });
   const imports = importDrawer(importHost, deps, {
     onQueued: async (queued) => {
-      await fetchList();
+      await refetch();
       showTab('queue');
       deps.toast(queued > 0 ? `已放入待审 ${count(queued)} 条` : '没有新的行放入待审');
     },
@@ -361,20 +366,21 @@ export function memesView(root: HTMLElement, deps: Deps) {
   };
 
   async function fetchList() {
-    const mine = ++ticket;
-    try {
-      const got = await deps.api.memesList({ query, year, tag, state, page, category, source });
-      if (deps.disposed() || mine !== ticket) return;
-      view = got;
-      page = got.page;
-      error.hidden = true;
-      fillSelects();
-      paint();
-    } catch (caught) {
-      if (deps.disposed() || mine !== ticket) return;
-      showError(caught);
-    }
+    await list.read(
+      () => deps.api.memesList({ query, year, tag, state, page, category, source }),
+      (got) => {
+        view = got;
+        page = got.page;
+        error.hidden = true;
+        fillSelects();
+        paint();
+        return [got.entries.length, state === 'deleted' ? '已删除里没有词条。' : '没有符合的词条。'];
+      },
+    );
   }
+  /** After a write or a filter change: the list says what went wrong itself, and a lost connection has its own line. */
+  const refetch = () => fetchList().catch(() => {});
+  const reloadQueue = () => queue.load().catch(() => {});
   /** Run one owner write under a request id kept until its answer is seen, then reload. */
   async function write(signature: string, run: (id: string) => Promise<unknown>, message: string) {
     if (!deps.canEdit()) return;
@@ -384,7 +390,7 @@ export function memesView(root: HTMLElement, deps: Deps) {
       adminConnection.forget(`memes-write:${signature}`);
       libraryTable.clearTicks();
       deletedTable.clearTicks();
-      await fetchList();
+      await refetch();
       deps.toast(message);
     } catch (caught) {
       if (deps.disposed()) return;
@@ -450,7 +456,7 @@ export function memesView(root: HTMLElement, deps: Deps) {
 
   const refilter = () => {
     page = 1;
-    void fetchList();
+    void refetch();
   };
   search.addEventListener('input', () => {
     query = search.value;
@@ -479,11 +485,11 @@ export function memesView(root: HTMLElement, deps: Deps) {
   });
   prev.addEventListener('click', () => {
     page = Math.max(1, page - 1);
-    void fetchList();
+    void refetch();
   });
   next.addEventListener('click', () => {
     page += 1;
-    void fetchList();
+    void refetch();
   });
   hoverValue(search, '词、释义、分类和标签都会被搜到');
   hoverValue(categorySelect, '只看一个分类');
@@ -498,8 +504,8 @@ export function memesView(root: HTMLElement, deps: Deps) {
     confirmHost,
     error,
     addHost,
-    libraryTable.root,
-    deletedTable.root,
+    list.node,
+    tables,
     pager,
   );
   const queuePane = h('div', { class: 'mm-panel', hidden: true, attrs: { 'data-mm-panel': 'queue' } }, queue.root);
@@ -519,7 +525,7 @@ export function memesView(root: HTMLElement, deps: Deps) {
     libraryPanel.hidden = next !== 'library';
     queuePane.hidden = next !== 'queue';
     for (const pane of [libraryPanel, queuePane]) pane.classList.toggle('mm-panel-in', !pane.hidden);
-    if (next === 'queue') void queue.load();
+    if (next === 'queue') void reloadQueue();
   }
 
   // 导出 respects everything on screen (the whole library, not one page): search, category, source, year, tag, state.
@@ -543,13 +549,15 @@ export function memesView(root: HTMLElement, deps: Deps) {
   deletedTable.root.hidden = true;
   return {
     // (the shell's own `run` already wraps a page load: a nested one would be skipped as busy)
+    opening: list.opening,
     load: async () => {
       await fetchList();
       if (tab === 'queue') await queue.load();
     },
     clear() {
       if (timer) clearTimeout(timer);
-      ticket++;
+      list.clear();
+      pager.hidden = true;
       view = null;
       ids.clear();
       queue.clear();

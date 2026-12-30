@@ -16,6 +16,7 @@ import { systemView } from './system-view.ts';
 import { costsView } from './costs-view.ts';
 import { modelsView } from './models-view.ts';
 import { inlineConfirm } from './ui/inline-confirm.ts';
+import { listRead } from './ui/list-read.ts';
 import { rolePicker } from './shell/role-picker.ts';
 import { wordmarkSvg } from '../brand/wordmark.ts';
 import {
@@ -676,12 +677,14 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
   /** What opening the current page has to load, or null when it only shows what is already there. */
   const loader = (): (() => Promise<void>) | null => {
     const load = pageLoader();
-    return page !== 'characters' && load
-      ? async () => {
-          await readRoster();
-          await load();
-        }
-      : load;
+    if (!load) return null;
+    const { opening } = pageViews[page] ?? {};
+    return async () => {
+      // What the page is about to read says so from the first moment, before the roster has answered.
+      opening?.();
+      if (page !== 'characters') await readRoster();
+      await load();
+    };
   };
   const pageLoader = (): (() => Promise<void>) | null => {
     if (!session) return null;
@@ -690,10 +693,14 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
         await refreshCounts();
         quiet++;
         try {
-          await workbench!.load();
+          if (!(await readEditor(() => workbench!.load()))) return;
           picker.select(routeId);
-          if (routeId) await openRole(routeId);
-          else showPreview(null);
+          if (routeId) {
+            // The directory's own line (pick a role) does not stand while the role is read.
+            editorRead.clear();
+            editorRead.opening();
+            await openRole(routeId);
+          } else showPreview(null);
         } finally {
           quiet--;
         }
@@ -950,7 +957,14 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
   // 预演 is the editor's last section: the workbench mounts this element there.
   const split = document.createElement('div');
   split.className = 'wb';
-  split.append(editorHost);
+  // The roles and the open role are read before the editor can show: where they are is said in its place.
+  const editorRead = listRead({
+    content: [editorHost],
+    retry: () => openLoad(),
+    disposed: () => disposed,
+    rows: 6,
+  });
+  split.append(editorRead.node, editorHost);
   stage.append(roster, split);
   const rosterColourOf = new Map<string, string>();
   let lastRoles: Parameters<typeof picker.show>[0] = [];
@@ -993,14 +1007,21 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       else whenLeaveOk(go);
     },
   });
+  /** A read that fills the editor. With unsaved edits the workbench refuses it, and says why: that is not a failed read. */
+  const readEditor = (ask: () => Promise<void>): Promise<boolean> =>
+    workbench!.canLeave() ? editorRead.read(ask, () => {}) : ask().then(() => true);
   const openRole = async (characterId: string) => {
     quiet++;
+    let read = false;
     try {
-      await workbench!.open(characterId);
+      read = await readEditor(() => workbench!.open(characterId));
     } finally {
       quiet--;
+      // The role that was open before does not stand under the address of one that could not be read.
+      if (!read && routeId === characterId && workbench!.canLeave() && workbench!.shown() !== characterId)
+        editorRead.drop();
     }
-    if (disposed || routeId !== characterId) return;
+    if (!read || disposed || routeId !== characterId) return;
     picker.select(characterId);
     await showPreview(characterId);
   };
@@ -1083,6 +1104,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       picker.select(null);
       routeId = null;
       workbench!.openNew();
+      editorRead.settle(1, '');
     });
   });
   // The one 说话档案 adopt box (⭐ in 多轮预演 and 测试对话, 加入说话档案 in 共创收件箱).
@@ -1176,6 +1198,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     can: (permission) =>
       session?.member.role === 'owner' || (!!session && hasCastPermission(session.member.permissions, permission)),
     run,
+    runLatest,
     status: (text) => {
       if (!disposed) status.textContent = text;
     },
@@ -1191,6 +1214,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     load: () => (port.overview ? port.overview() : unavailable()),
     makeExport,
     run,
+    runLatest,
     disposed: () => disposed,
     chart: port.chart
       ? { load: (metric, range) => port.chart!(metric, range), available: () => canSeePage('costs', access()) }
@@ -1218,6 +1242,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     isOwner: () => session?.member.role === 'owner',
     makeExport,
     run,
+    runLatest,
     confirm: (options, host) => inlineConfirm(host, options),
     toast: (text) => toasts.show(text, 'ok'),
     newRequestId: () => globalThis.crypto.randomUUID(),
@@ -1242,6 +1267,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       : {}),
     isOwner: () => session?.member.role === 'owner',
     run,
+    runLatest,
     confirm: (options, host) => inlineConfirm(host, options),
     toast: (text) => toasts.show(text, 'ok'),
     newRequestId: () => globalThis.crypto.randomUUID(),
@@ -1255,6 +1281,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       session?.member.role === 'owner' || (!!session && hasCastPermission(session.member.permissions, 'cast.edit')),
     newRequestId: () => globalThis.crypto.randomUUID(),
     disposed: () => disposed,
+    runLatest,
     toast: (text) => toasts.show(text, 'ok'),
     // The permanent delete of his own entries asks in place.
     confirm: (options, host) => inlineConfirm(host, options),
@@ -1265,6 +1292,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       (new Proxy({}, { get: () => () => Promise.reject(new Error('ADMIN_BROADCAST_UNAVAILABLE')) }) as never),
     makeExport,
     run,
+    runLatest,
     confirm: (options, host) => inlineConfirm(host, options),
     toast: (text) => toasts.show(text, 'ok'),
     newRequestId: () => globalThis.crypto.randomUUID(),
@@ -1275,6 +1303,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     isOwner: () => session?.member.role === 'owner',
     makeExport,
     run,
+    runLatest,
     confirm: (options, host) => inlineConfirm(host, options),
     toast: (text) => toasts.show(text, 'ok'),
     newRequestId: () => globalThis.crypto.randomUUID(),
@@ -1316,6 +1345,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       : {}),
     isOwner: () => session?.member.role === 'owner',
     run,
+    runLatest,
     confirm: (options, host) => inlineConfirm(host, options),
     toast: (text) => toasts.show(text, 'ok'),
     newRequestId: () => globalThis.crypto.randomUUID(),
@@ -1374,6 +1404,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
       (session?.features?.chatReview === true || !item.startsWith('conversations.')),
     permissionControls,
     run,
+    runLatest,
     busy: () => lockedBy(q<HTMLButtonElement>('#admin-member-issue button[type="submit"]')),
     api: port,
     showSecret,
@@ -1384,7 +1415,23 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
     permissionLimit: ADMIN_PERMISSION_LIMIT,
     totalPermissions: ADMIN_PERMISSION_ITEMS.length,
   });
+  /** The pages that show their list's state from the moment they open (`loader`). */
+  const pageViews: Partial<Record<string, { opening: () => void }>> = {
+    characters: editorRead,
+    cast: castPage,
+    memes,
+    members,
+    invites: tiers,
+    overview,
+    points,
+    broadcast,
+    system,
+    costs,
+    conversations: reviews,
+    models,
+  };
   const clearManagement = () => {
+    editorRead.clear();
     tiers.clear();
     members.clear();
     workbench?.clear();

@@ -12,6 +12,7 @@ import type { MakeExport } from './export/export-dialog.ts';
 import { modelField, playersField, statusField, writerField } from './export/export-fields.ts';
 import { CONVERSATION_SHEETS } from './export/export-sheets.ts';
 import type { OwnerAdminClient } from '../../services/owner-admin-api.ts';
+import { listRead } from './ui/list-read.ts';
 import { openTable } from './ui/open-table.ts';
 import { disclosureDetails } from './ui/disclosure.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
@@ -104,7 +105,7 @@ export function conversationsView(
   let wanted: (ReviewKey & { page: number }) | null = null;
   let open: ReviewKey | null = null;
   let pagerShown = false;
-  let closedLoad: (() => Promise<void>) | null = null;
+  let closed: { load: () => Promise<void>; clear: () => void } | null = null;
 
   const makeTable = (owned: boolean) =>
     openTable<ReviewListRow>({
@@ -204,7 +205,9 @@ export function conversationsView(
   if (exportButton) characterFilter.root.append(h('span', { class: 'admin-bar-spacer' }), exportButton);
   const closedNode = deps.owner ? closedPanel() : null;
   if (closedNode) closedNode.hidden = true;
-  const listArea = h('div', { class: 'review-list' }, characterFilter.root, confirmHost, plainTable.root, closedNode);
+  const tables = h('div', {}, plainTable.root);
+  const list = listRead({ content: [tables], retry: () => deps.runLatest(load), disposed: deps.disposed });
+  const listArea = h('div', { class: 'review-list' }, characterFilter.root, confirmHost, list.node, tables, closedNode);
   const pager = h('div', { class: 'review-pager', hidden: true });
   const detailArea = h('div', { class: 'review-detail', hidden: true });
   root.replaceChildren(listArea, pager, detailArea);
@@ -250,7 +253,8 @@ export function conversationsView(
           const next = await deps.owner!.closedPolicy(policy);
           state.policy = next.policy;
           deps.toast?.(conversationsCopy.closedSaved, 'ok');
-          paintClosed(next);
+          reads.clear();
+          reads.settle(...paintClosed(next));
         }),
     );
     const detailsNode = h('details', { class: 'closed-panel', attrs: { open: '' } });
@@ -260,14 +264,15 @@ export function conversationsView(
       hint,
       body,
     );
-    body.append(rowsHost);
-    const paintClosed = (view: Awaited<ReturnType<NonNullable<typeof deps.owner>['closedRead']>>) => {
+    const reads = listRead({
+      content: [rowsHost],
+      retry: () => void loadClosed().catch(() => {}),
+      disposed: deps.disposed,
+    });
+    body.append(reads.node, rowsHost);
+    const paintClosed = (view: Awaited<ReturnType<NonNullable<typeof deps.owner>['closedRead']>>): [number, string] => {
       state.policy = view.policy;
       pick.set(view.policy);
-      if (view.rows.length === 0) {
-        rowsHost.replaceChildren(h('p', { class: 'admin-empty', text: conversationsCopy.closedEmpty }));
-        return;
-      }
       rowsHost.replaceChildren(
         h(
           'table',
@@ -303,7 +308,6 @@ export function conversationsView(
                     await deps.run(async () => {
                       const result = await deps.owner!.closedDelete(row.playerNumber);
                       deps.toast?.(conversationsCopy.closedDone(result.lines), 'ok');
-                      paintClosed(await deps.owner!.closedRead());
                       await load();
                     });
                   })(),
@@ -313,8 +317,10 @@ export function conversationsView(
           ),
         ),
       );
+      return [view.rows.length, conversationsCopy.closedEmpty];
     };
-    closedLoad = async () => paintClosed(await deps.owner!.closedRead());
+    const loadClosed = async () => void (await reads.read(() => deps.owner!.closedRead(), paintClosed));
+    closed = { load: loadClosed, clear: reads.clear };
     return detailsNode;
   }
   const setCharacters = (characters: { characterId: string; label: string }[]) => {
@@ -326,8 +332,6 @@ export function conversationsView(
     select.value = characters.some((c) => c.characterId === current) ? current : '';
   };
   async function load() {
-    const result = await deps.api.list({ characterId, scope, page: listPage });
-    if (deps.disposed()) return;
     const owned = !!deps.owner && deps.isOwner?.() === true;
     // The export is the owner's (a delegated reader of 测试对话 does not see the button; the server refuses them anyway).
     if (exportButton) exportButton.hidden = !owned;
@@ -339,9 +343,14 @@ export function conversationsView(
     if (ownerTable) ownerTable.root.hidden = !owned;
     if (closedNode) closedNode.hidden = !owned;
     table = owned && ownerTable ? ownerTable : plainTable;
+    await Promise.all([
+      list.read(() => deps.api.list({ characterId, scope, page: listPage }), paintList),
+      owned && closed ? closed.load() : null,
+    ]);
+  }
+  function paintList(result: Awaited<ReturnType<typeof deps.api.list>>): [number, string] {
     setCharacters(result.characters);
     table.setRows(result.rows);
-    if (owned && closedLoad) await closedLoad().catch(() => undefined);
     const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
     pagerShown = pages > 1;
     pager.hidden = !pagerShown;
@@ -356,6 +365,7 @@ export function conversationsView(
         void deps.run(() => load());
       }),
     );
+    return [result.rows.length, conversationsCopy.empty];
   }
   const pagerButton = (text: string, enabled: boolean, onClick: () => void) => {
     const button = h('button', { class: 'admin-secondary', text, attrs: { type: 'button' } });
@@ -508,8 +518,11 @@ export function conversationsView(
     deps.status(conversationsCopy.exported(result.filename, result.lines));
   }
   return {
+    opening: list.opening,
     load,
     clear: () => {
+      list.clear();
+      closed?.clear();
       plainTable.setRows([]);
       ownerTable?.setRows([]);
       wanted = null;

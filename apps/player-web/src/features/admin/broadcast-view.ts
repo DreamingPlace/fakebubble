@@ -12,6 +12,7 @@ import { dateField } from './ui/date-field.ts';
 import { growBox } from './ui/grow-box.ts';
 import { exactCount, hoverValue } from './ui/hover-value.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
+import { listRead } from './ui/list-read.ts';
 import { pageHead } from './ui/page-head.ts';
 import { paidButton } from './ui/paid-button.ts';
 import { segmented } from './ui/segmented.ts';
@@ -51,6 +52,8 @@ export function broadcastView(
     /** The page's 导出 button (the history, counts only; without it there is none). */
     makeExport?: MakeExport;
     run: (work: () => Promise<void>) => Promise<void>;
+    /** Reads a page again as a page-open: a lost connection then names the page. */
+    runLatest?: (work: () => Promise<void>) => void;
     confirm: ConfirmInPlace;
     toast: (text: string) => void;
     newRequestId: () => string;
@@ -61,6 +64,7 @@ export function broadcastView(
 ) {
   const now = deps.now ?? (() => Date.now());
   let options: BroadcastOptions | null = null;
+  let optionsFailed = false;
   let colours = new Map<string, string>();
   const selected = new Set<string>();
   let bubbles = [''];
@@ -145,7 +149,7 @@ export function broadcastView(
     refreshWhy();
   };
   const reason = (): string => {
-    if (!options) return '正在读取…';
+    if (!options) return optionsFailed ? '没有读到，请重试。' : '正在读取…';
     if (selected.size === 0) return '请先选择角色。';
     if (!validText())
       return `文字需要 1–${options.limits.bubbles} 条，每条最多 ${options.limits.bubbleCharacters} 字，合计最多 ${options.limits.totalCharacters} 字。`;
@@ -484,13 +488,12 @@ export function broadcastView(
 
   // ---- the list -------------------------------------------------------------------------------------------------------------
   const listBox = h('div', { class: 'bc-list' });
+  const history = listRead({
+    content: [listBox],
+    retry: () => (deps.runLatest ?? deps.run)(load),
+    disposed: deps.disposed,
+  });
   const paintList = () => {
-    if (!rows.length) {
-      listBox.replaceChildren(
-        h('p', { class: 'admin-hint', text: '还没有发过广播。', attrs: { 'data-empty': 'true' } }),
-      );
-      return;
-    }
     const head = h(
       'div',
       { class: 'bc-row bc-row-head', attrs: { role: 'row' } },
@@ -548,19 +551,24 @@ export function broadcastView(
       h('div', { class: 'bc-table', attrs: { role: 'table', 'aria-label': '广播记录' } }, head, ...body),
     );
   };
-  const refresh = async () => {
-    const got = await deps.api.list();
-    if (deps.disposed()) return;
+  const takeList = (got: Awaited<ReturnType<typeof deps.api.list>>): [number, string] => {
     rows = got.broadcasts;
     if (options) options.recipients = got.recipients;
     paintList();
     paint();
     const live = rows.some((r) => r.state === 'sending' || (r.state === 'scheduled' && r.sendAt <= now() + 5000));
-    if (live && poll === null) poll = setInterval(() => void refresh().catch(() => undefined), deps.pollMs ?? 2000);
+    if (live && poll === null) poll = setInterval(() => void watch().catch(() => undefined), deps.pollMs ?? 2000);
     if (!live && poll !== null) {
       clearInterval(poll);
       poll = null;
     }
+    return [rows.length, '还没有发过广播。'];
+  };
+  const refresh = () => history.read(() => deps.api.list(), takeList);
+  /** The quiet look at a broadcast that is being sent: a failed one says nothing, the next one is two seconds away. */
+  const watch = async () => {
+    const got = await deps.api.list();
+    if (!deps.disposed()) history.settle(...takeList(got));
   };
 
   const recipientsLine = h('span', { class: 'bc-recipients' });
@@ -614,7 +622,7 @@ export function broadcastView(
       sendBar,
       confirmHost,
     ),
-    h('section', { class: 'system-section' }, h('h3', { text: '广播记录' }), listBox),
+    h('section', { class: 'system-section' }, h('h3', { text: '广播记录' }), history.node, listBox),
   );
   const why = whyLine;
   const origPaint = paint;
@@ -636,9 +644,11 @@ export function broadcastView(
   }
   refreshWhy();
 
-  return {
-    load: async () => {
-      options = await deps.api.options();
+  async function load() {
+    optionsFailed = false;
+    refreshWhy();
+    const takeOptions = (next: BroadcastOptions) => {
+      options = next;
       colours = assignColours(
         options.characters.map((c) => ({ characterId: c.characterId, color: c.color, displayName: c.name })),
       );
@@ -648,15 +658,29 @@ export function broadcastView(
       if (!editing) paintBubbles();
       paintTime();
       recipientsLine.textContent = `注册玩家 ${exactCount(options.recipients)} 位`;
-      await refresh();
+    };
+    try {
+      await history.read(async () => {
+        const next = await deps.api.options();
+        if (!deps.disposed()) takeOptions(next);
+        return deps.api.list();
+      }, takeList);
+    } finally {
+      optionsFailed = options === null;
       refreshWhy();
-    },
+    }
+  }
+  return {
+    opening: history.opening,
+    load,
     clear() {
       if (poll !== null) clearInterval(poll);
       poll = null;
       if (estimateTimer !== null) clearTimeout(estimateTimer);
       stop();
       options = null;
+      optionsFailed = false;
+      history.clear();
       rows = [];
       reset();
       listBox.replaceChildren();

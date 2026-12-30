@@ -10,6 +10,7 @@ import { h } from '../cocreation/h.ts';
 import { dot } from './cast/cast-ui.ts';
 import { sentenceOf } from './ui/error-line.ts';
 import { hoverValue } from './ui/hover-value.ts';
+import { listRead } from './ui/list-read.ts';
 import { dollarText } from './ui/price-format.ts';
 import { paidButton } from './ui/paid-button.ts';
 
@@ -21,6 +22,7 @@ type Deps = {
   canManage: () => boolean;
   newId: () => string;
   status: (text: string) => void;
+  disposed?: () => boolean;
 };
 const codeOf = (error: unknown) =>
   error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : '';
@@ -82,7 +84,7 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
       showError(caught);
     } finally {
       busy = false;
-      await reload();
+      await reload().catch(() => {});
     }
   };
   const all = paidButton({
@@ -344,18 +346,29 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
     for (const button of one.values()) button.refresh();
   };
   const body = h('div', { class: 'cw-body' });
-  root.replaceChildren(h('div', { class: 'cw-head' }, all.root), bulkBar, error, body);
+  const list = listRead({
+    content: [body],
+    retry: () => void reload().catch(() => {}),
+    disposed: () => deps.disposed?.() === true,
+  });
+  root.replaceChildren(h('div', { class: 'cw-head' }, all.root), bulkBar, error, list.node, body);
   const status = h('span', { class: 'head-status cw-status' });
 
   const reload = async () => {
-    one.clear();
-    countNodes.clear();
-    pool = await deps.api.list();
-    for (const id of [...picked]) if (!pool.entries.some((e) => e.id === id)) picked.delete(id);
-    body.replaceChildren(...pool.order.map((id, at) => characterBlock(id, at === 0)));
-    refreshCounts();
-    refreshBulk();
-    status.textContent = `${pool.order.length} 个角色 · ${pool.entries.length} 条题目`;
+    const read = await list.read(
+      () => deps.api.list(),
+      (next) => {
+        one.clear();
+        countNodes.clear();
+        pool = next;
+        for (const id of [...picked]) if (!pool.entries.some((e) => e.id === id)) picked.delete(id);
+        body.replaceChildren(...pool.order.map((id, at) => characterBlock(id, at === 0)));
+        refreshCounts();
+        refreshBulk();
+        status.textContent = `${pool.order.length} 个角色 · ${pool.entries.length} 条题目`;
+      },
+    );
+    if (!read) return;
     estimate = null;
     paint();
     try {

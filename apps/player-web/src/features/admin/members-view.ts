@@ -10,6 +10,7 @@ import { grantedNames } from './permission-matrix.ts';
 import { dateTimeText } from './system-format.ts';
 import { dangerZone } from './ui/danger-zone.ts';
 import { disclosureButton } from './ui/disclosure.ts';
+import { listRead } from './ui/list-read.ts';
 import { openTable } from './ui/open-table.ts';
 import { nameInitial } from '../../../../../packages/contracts/name-initial.ts';
 import { fillStatus } from './ui/page-head.ts';
@@ -65,6 +66,8 @@ export type MembersViewOptions = {
     items(): AdminPermissionItem[];
   };
   run: (work: () => Promise<void>) => Promise<void> | void;
+  /** Reads a page again as a page-open: a lost connection then names the page. */
+  runLatest?: (work: () => Promise<void>) => void;
   busy: () => boolean;
   api: Pick<AccountAdminApi, 'members' | 'issueMember' | 'setPermissions' | 'revokeCredential'>;
   showSecret: (label: string, token: string | null) => void;
@@ -234,7 +237,12 @@ export function membersView(options: MembersViewOptions) {
       }
     },
   });
-  options.table.replaceChildren(table.root);
+  const list = listRead({
+    content: [table.root],
+    retry: () => (options.runLatest ?? options.run)(load),
+    disposed: options.disposed,
+  });
+  options.table.replaceChildren(list.node, table.root);
 
   // ---- the open person ----
   const paintDetail = (member: Member) => {
@@ -362,8 +370,9 @@ export function membersView(options: MembersViewOptions) {
   };
 
   const load = async () => {
-    const next = await options.api.members();
-    if (options.disposed()) return;
+    await list.read(() => options.api.members(), take);
+  };
+  const take = (next: MembersResult): [number, string] => {
     result = next;
     const keep = chosen && next.members.some((m) => m.id === chosen) ? chosen : null;
     chosen = keep ?? (next.members.find((m) => m.role !== 'owner') ?? next.members[0])?.id ?? null;
@@ -373,8 +382,10 @@ export function membersView(options: MembersViewOptions) {
     if (adding) chosen = null;
     else if (chosen) table.open(chosen);
     paintHead();
+    return [next.members.length, '还没有管理员。'];
   };
   return {
+    opening: list.opening,
     load,
     issue,
     /** The add bar's lock: an unconfirmed issue stays locked until the page is reopened. */
@@ -387,7 +398,8 @@ export function membersView(options: MembersViewOptions) {
     },
     paintIssue,
     clear() {
-      options.table.replaceChildren();
+      list.clear();
+      table.setRows([]);
       options.list.replaceChildren();
       result = null;
       chosen = null;

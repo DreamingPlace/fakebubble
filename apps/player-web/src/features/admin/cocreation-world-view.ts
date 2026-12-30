@@ -21,6 +21,7 @@ import { h } from '../cocreation/h.ts';
 import { dateTimeText } from './system-format.ts';
 import { disclosureChevron } from './ui/disclosure.ts';
 import { hoverValue } from './ui/hover-value.ts';
+import { listRead } from './ui/list-read.ts';
 
 type Deps = {
   api: Pick<
@@ -82,8 +83,14 @@ export function worldView(root: HTMLElement, deps: Deps) {
       'aria-label': '搜索',
     },
   });
-  const empty = h('p', { class: 'cc-empty', text: '还没有玩家的建议。' });
   const list = h('ul', { class: 'cc-list', attrs: { 'aria-label': '世界背景列表' } });
+  /** What 重试 asks again: the page of the list that was not read. */
+  let asked: InboxCursor | null = null;
+  const reads = listRead({
+    content: [list],
+    retry: () => void load(asked).catch(() => {}),
+    disposed: () => gone || deps.disposed(),
+  });
   const more = h('button', { class: 'cc-more', text: '加载更多', attrs: { type: 'button' }, hidden: true });
   const pane = h('section', { class: 'cc-detail ad-tip-bounds', attrs: { 'aria-live': 'polite' } });
   pane.hidden = true;
@@ -94,7 +101,7 @@ export function worldView(root: HTMLElement, deps: Deps) {
       ...(deps.lead ? [deps.lead] : []),
       h('div', { class: 'cc-chip-row' }, statusChips, starChip, query),
     ),
-    empty,
+    reads.node,
     list,
     more,
   );
@@ -135,8 +142,6 @@ export function worldView(root: HTMLElement, deps: Deps) {
   });
 
   const renderList = () => {
-    empty.hidden = items.length > 0;
-    empty.textContent = filter.query || filter.status || filter.starred ? '没有符合条件的建议。' : '还没有玩家的建议。';
     more.hidden = next === null;
     const nodes: HTMLElement[] = [];
     items.forEach((item, index) => {
@@ -196,14 +201,21 @@ export function worldView(root: HTMLElement, deps: Deps) {
   const announce = () => deps.onCount?.(items.filter((i) => i.status === 'new').length);
 
   const load = async (cursor: InboxCursor | null = null) => {
-    const result = await deps.api.list(filter, cursor);
-    if (gone || deps.disposed()) return;
-    items = cursor ? [...items, ...result.items] : result.items;
-    next = result.next;
-    deps.onCount?.(result.newCount);
-    if (!cursor) active = items.length ? Math.min(Math.max(active, 0), items.length - 1) : -1;
-    renderFilters();
-    renderList();
+    asked = cursor;
+    const read = await reads.read(
+      () => deps.api.list(filter, cursor),
+      (result) => {
+        items = cursor ? [...items, ...result.items] : result.items;
+        next = result.next;
+        deps.onCount?.(result.newCount);
+        if (!cursor) active = items.length ? Math.min(Math.max(active, 0), items.length - 1) : -1;
+        renderFilters();
+        renderList();
+        const filtered = filter.query || filter.status || filter.starred;
+        return [items.length, filtered ? '没有符合条件的建议。' : '还没有玩家的建议。'];
+      },
+    );
+    if (!read) return;
     if (active >= 0) await openDetail(items[active]!.id);
     else {
       detail = null;

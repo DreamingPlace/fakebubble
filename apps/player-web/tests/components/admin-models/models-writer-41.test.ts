@@ -49,7 +49,8 @@ function mount(
     disposed: () => false,
   });
   const card = () => (root as unknown as FakeElement).querySelector('.models-writer') as FakeElement;
-  return { api, card, reads: () => writerReads };
+  const review = () => (root as unknown as FakeElement).querySelector('.models-review') as FakeElement;
+  return { api, card, review, reads: () => writerReads };
 }
 
 test('a failed read shows the error in the owner’s card, as a sentence, not a hidden card', async (t) => {
@@ -84,7 +85,10 @@ test('the review switch failing does not keep the owner from the writer card', a
       throw new Error('review');
     },
   });
-  await assert.rejects(() => f.api.load());
+  await f.api.load();
+  // The review card says itself that it was not read, with 重试.
+  assert.equal(f.review().hidden, false);
+  assert.match(f.review().textContent, /审核模型.*没有读到.*重试/);
   assert.equal(f.card().hidden, false);
   assert.match(f.card().textContent, /当前：旧写法/);
 });

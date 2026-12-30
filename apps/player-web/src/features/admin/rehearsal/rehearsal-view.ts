@@ -38,6 +38,7 @@ import { micros, when } from '../preview/copy.ts';
 import { disclosureButton, disclosureDetails } from '../ui/disclosure.ts';
 import { fitBox, growBox } from '../ui/grow-box.ts';
 import { hoverValue } from '../ui/hover-value.ts';
+import { listRead } from '../ui/list-read.ts';
 import { paidButton } from '../ui/paid-button.ts';
 import type { replyVoice } from './reply-voice.ts';
 import { rollNumber } from '../ui/number-roll.ts';
@@ -90,6 +91,7 @@ export type RehearsalHost = {
 type Pick = { kind: 'set'; set: RehearsalSet } | { kind: 'memes' } | { kind: 'script'; id: string } | { kind: 'new' };
 const POLL_MS = 2500;
 const POLL_MAX_MS = 20_000;
+const NO_RUNS = '还没有运行。';
 const lines = (text: string) =>
   text
     .split(/\r?\n/)
@@ -236,7 +238,21 @@ export function rehearsalView(host: RehearsalHost) {
   const runTitle = h('h4', { class: 'rh-runs-title' }, '运行记录', runCount);
   const runHead = h('div', { class: 'rh-runs-head', attrs: { 'data-export-anchor': '' } }, runTitle);
   const runList = h('div', { class: 'rh-runlist' });
-  const runBox = h('section', { class: 'rh-runbox', attrs: { 'aria-label': '运行记录' } }, runHead, runList);
+  /** The character whose runs are listed. */
+  let listed: string | null = null;
+  const runsRead = listRead({
+    content: [runList],
+    retry: () => void open().catch(() => {}),
+    // An answer that lands after another character was opened is dropped: that one's own read follows.
+    disposed: () => gone() || host.characterId() !== listed,
+  });
+  const runBox = h(
+    'section',
+    { class: 'rh-runbox', attrs: { 'aria-label': '运行记录' } },
+    runHead,
+    runsRead.node,
+    runList,
+  );
   const result = h('div', { class: 'rh-result' });
   const manageHost = host.owner && host.confirm ? h('div', { class: 'pw-manage rh-manage' }) : null;
   main.append(setup, runBox, result);
@@ -267,13 +283,19 @@ export function rehearsalView(host: RehearsalHost) {
         : [];
     });
   const reloadRuns = async () => {
-    current = null;
-    detail = null;
     const id = host.characterId();
-    if (id) runs = await host.api.list(id);
-    current = runs[0]?.runId ?? null;
-    paintResult();
-    await load();
+    if (!id) return;
+    const read = await runsRead.read(
+      () => host.api.list(id),
+      (next) => {
+        runs = next;
+        current = runs[0]?.runId ?? null;
+        detail = null;
+        paintResult();
+        return [runs.length, NO_RUNS];
+      },
+    );
+    if (read) await load();
   };
   const manage =
     manageHost && host.owner && host.confirm
@@ -1346,8 +1368,9 @@ export function rehearsalView(host: RehearsalHost) {
     );
   const paintRuns = () => {
     runCount.textContent = runs.length ? ` ${runs.length}` : '';
+    runsRead.settle(runs.length, NO_RUNS);
     if (!runs.length) {
-      runList.replaceChildren(h('p', { class: 'rh-empty', text: '还没有运行。' }));
+      runList.replaceChildren();
       return syncManage();
     }
     const list = h('div', { class: 'rh-runs', attrs: { role: 'group', 'aria-label': '运行记录' } });
@@ -1567,20 +1590,30 @@ export function rehearsalView(host: RehearsalHost) {
     render();
     refreshEstimate();
   }
-  let openSeq = 0;
   async function open() {
     const id = host.characterId();
     if (!id) return;
-    const myOpen = ++openSeq;
     panel.open();
-    try {
-      [library, items, runs] = await Promise.all([host.api.library(), host.api.items(id), host.api.list(id)]);
-    } catch {
-      if (gone() || myOpen !== openSeq || host.characterId() !== id) return;
-      host.toast('读取失败', 'danger');
-      return;
+    if (listed !== id) {
+      // Another character's runs never stand under this one while its own are read.
+      runs = [];
+      current = null;
+      detail = null;
+      paintResult();
+      runsRead.clear();
+      listed = id;
     }
-    if (gone() || myOpen !== openSeq || host.characterId() !== id) return;
+    const read = await runsRead.read(
+      () => Promise.all([host.api.library(), host.api.items(id), host.api.list(id)]),
+      (answer) => {
+        [library, items, runs] = answer;
+        current = runs[0]?.runId ?? null;
+        detail = null;
+        paintResult();
+        return [runs.length, NO_RUNS];
+      },
+    );
+    if (!read || !library) return;
     host.libraryLoaded?.(library.models);
     const usable = library.models.filter((m) => m.available).map((m) => m.id);
     const offered = (key: string) => {
@@ -1606,15 +1639,12 @@ export function rehearsalView(host: RehearsalHost) {
     if (first) pick = first.pick;
     if (pick.kind === 'memes' && chosenItems.size === 0)
       for (const it of items.items.slice(0, REHEARSAL_ITEMS_MAX)) chosenItems.add(it.key);
-    current = runs[0]?.runId ?? null;
-    detail = null;
     render();
-    paintResult();
     refreshEstimate();
     void load();
   }
   return {
-    open: () => void open(),
+    open: () => void open().catch(() => {}),
     /** The one 整理预演 of the 预演 tab works on these runs too. */
     targets,
     reload: reloadRuns,
