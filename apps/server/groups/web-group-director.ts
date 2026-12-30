@@ -12,7 +12,7 @@ export interface DirectorMember {
   quoted: boolean;
   /** The turn's text calls it by name. */
   named: boolean;
-  /** The turn's text touches a story, meme or group of the cast that it is part of. */
+  /** The turn's text touches a story, meme or group of the cast that it is part of, or its own 公开资料. */
   onTopic: boolean;
   /** It spoke last in the group, before this turn. */
   spokeLast: boolean;

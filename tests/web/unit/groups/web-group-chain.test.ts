@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
+import type { CharacterTemplate } from '../../../../packages/contracts/index.ts';
 import type { WebProviderGroupHistory } from '../../../../packages/contracts/web-provider.ts';
 import { WebStageQueue } from '../../../../apps/server/admission/web-stage-queue.ts';
 import { WebProviderExecutor } from '../../../../apps/server/generation/web-provider-executor.ts';
 import { writerTeammates } from '../../../../apps/server/generation/writer-roster.ts';
 import { writerDraftMessages } from '../../../../apps/server/generation/writer-v8.ts';
+import { WebGroupChain } from '../../../../apps/server/groups/web-group-chain.ts';
 import { writeGroupSettings } from '../../../../apps/server/groups/web-group-settings.ts';
 import { TURN_MAX_BUBBLES, TURN_QUIET_MS } from '../../../../apps/server/turns/web-turn-schema.ts';
 import { WEB_LIMITS } from '../../../../config/web-v1.ts';
 import { clearCharacterFromGroups } from '../../../../apps/server/characters/web-conversation-deletion.ts';
 import { CAST, groupChatFixture, groupReplies } from '../../fixtures/group-chat.ts';
+import { syntheticSelection } from '../../fixtures/provider-selection.ts';
 
 /** The chain of a group turn, on the real pipeline with fake providers: who speaks, when, what each reads, and what ends it. */
 const [WEI, JOJO, JIMI] = CAST;
@@ -193,6 +196,44 @@ test('a member the player names or quotes answers first, and whoever just spoke 
   f.say('嗯');
   f.close();
   assert.notEqual(picked(), JIMI, 'nothing points at her: someone else');
+});
+
+test('a member whose 公开资料 the turn asks about answers first; a turn without such words is drawn as before', (t) => {
+  let seed = '';
+  const picker = (facts: Record<string, string[]>) => {
+    const selection = syntheticSelection();
+    for (const { characterId, template } of selection)
+      if (facts[characterId]) (template as unknown as CharacterTemplate).publicFacts = facts[characterId];
+    const { store, clock, application, player } = groupChatFixture(t, 'all', selection);
+    writeGroupSettings(store, clock.now(), 'owner', {
+      priceMultiplier: 2,
+      maxSpeakers: 3,
+      speakerWeights: [0, 0, 100],
+    });
+    const actor = player('a@example.com');
+    const { groupId } = application.groups.create(actor, {
+      requestId: 'group',
+      name: '小队',
+      characterIds: [...CAST],
+    }).group;
+    const chain = new WebGroupChain(store, clock, application.admission, application.groups, () => seed);
+    return (body: string) =>
+      chain.pick(actor, groupId, [{ message_id: 'new', body, mentioned_ids_json: null, quote_message_id: null }]).order;
+  };
+  const known = picker({ [WEI]: ['老家在成都', '最喜欢蓝色'], [JOJO]: ['养了一只叫拿铁的猫', '周末爱打羽毛球'] });
+  const plain = picker({});
+  const plainFirst = new Set<string>();
+  for (let index = 0; index < 40; index++) {
+    seed = `seed-${index}`;
+    plainFirst.add(plain('你家猫叫什么')[0]!);
+    assert.equal(known('你家猫叫什么')[0], JOJO, 'one character, but an animal');
+    assert.equal(known('有人打羽毛球吗')[0], JOJO, 'a word inside a phrase');
+    assert.equal(known('成都好玩吗')[0], WEI);
+    // 喜欢 and 一只 say nothing about a line, and 打 is one character that is no animal.
+    for (const text of ['大家好', '今天好累', '我好喜欢你们', '画了一只恐龙', '打车回来的'])
+      assert.deepEqual(known(text), plain(text), text);
+  }
+  assert.deepEqual([...plainFirst].sort(), [...CAST].sort(), 'without the lines the seed decides who answers first');
 });
 
 test('a short question right after a reply goes back to its speaker, unless it points at someone else', async (t) => {
