@@ -52,6 +52,8 @@ jobs:
         shard: [1, 2, 3, 4]
     env:
       WEB_TEST_JOBS: 4
+      # Shared CI machines have noisy tail latency; timing-budget assertions stay on for the Mac gate.
+      CHECK_TIMING_BUDGET: 'off'
     steps:
       - uses: actions/checkout@v5
 
