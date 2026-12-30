@@ -13,6 +13,7 @@ import {
   applyWriterGuard,
   naturalGuardHash,
   parseDraft,
+  writerDraftMessages,
   writerGuardMessages,
   writerGuardTool,
   writerPins,
@@ -240,7 +241,6 @@ test('with naturalWriter the guard reads the lighter prompt, the persona, no exa
     authorCanon: {
       kind: 'author_canon',
       settings: {
-        speechStyle: CANON.settings.speechStyle,
         boundaries: CANON.settings.boundaries,
         profileFacts: CANON.settings.profileFacts,
       },
@@ -271,6 +271,42 @@ test('with naturalWriter the guard reads the lighter prompt, the persona, no exa
     () => writerGuardMessages(v8({ naturalWriter: true }), PLAN_DRAFT),
     (error: Error & { code?: string }) => error.code === 'WRITER_V8_REQUIRED',
   );
+});
+
+test('the lighter guard receives none of the four speech-style fields; the writer still does, and boundaries and names stay', () => {
+  const style = {
+    speechStyle: '短句，嘴硬心软。',
+    humorStyle: '冷幽默，爱接梗。',
+    dialogueStyle: '一次一两句。',
+    neverSay: '宝贝晚安么么哒',
+  };
+  const kept = {
+    background: '海边长大，十六岁做练习生。',
+    boundaries: CANON.settings.boundaries,
+    profileFacts: CANON.settings.profileFacts,
+  };
+  const authorCanon = { ...CANON, settings: { ...style, ...kept } };
+  const ownNames = [{ text: '小笨蛋', kind: '黑称', attitude: 'dislikes' }];
+  const request = natural({ character: { ...RICH.character, authorCanon }, ownNames });
+  const [system, sent] = writerGuardMessages(request, PLAIN_DRAFT);
+  const user = JSON.parse(sent!.content) as {
+    character: { persona: string; authorCanon: { settings: Record<string, unknown> } };
+    ownNames: unknown;
+  };
+  for (const [key, text] of Object.entries(style)) {
+    assert.ok(!(key in user.character.authorCanon.settings), key);
+    assert.ok(!sent!.content.includes(text), key);
+  }
+  assert.deepEqual(user.character.authorCanon, { kind: 'author_canon', settings: kept });
+  assert.equal(user.character.persona, RICH.character.persona);
+  assert.deepEqual(user.ownNames, ownNames);
+  assert.equal(system!.content, PROMPTS_NATURAL.naturalGuard);
+  // the request itself is not touched, and the writer reads all four
+  assert.deepEqual(request.character.authorCanon, authorCanon);
+  const written = writerDraftMessages(request, 'deepseek')
+    .map((message) => message.content)
+    .join('\n');
+  for (const [key, text] of Object.entries(style)) assert.ok(written.includes(text), key);
 });
 
 test('with naturalWriter the tool offers the eleven kept reasons; the bookkeeping fields are the same schema', () => {
