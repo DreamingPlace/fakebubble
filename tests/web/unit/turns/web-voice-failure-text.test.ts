@@ -4,6 +4,7 @@ import { WebProviderExecutor } from '../../../../apps/server/generation/web-prov
 import { fishTransport, type FakeFish } from '../../../../apps/server/generation/web-provider-runner.ts';
 import { installReplyEnds } from '../../../../apps/server/budget/web-reply-ends-schema.ts';
 import { WebProviderOffline } from '../../../../apps/server/generation/web-provider-offline.ts';
+import { readWebV7Request } from '../../../../apps/server/generation/web-v7-request.ts';
 import { chargeAdmission, ensureBalance, reconcilePoints } from '../../../../apps/server/admission/web-points.ts';
 import { currentPrices } from '../../../../apps/server/admission/web-model-settings.ts';
 import { syntheticTone } from '../../../../apps/server/platform/web-local-fake.ts';
@@ -13,6 +14,12 @@ import { FishAudio } from '../../../../workers/audio/fish.ts';
 import { SpeechFailure } from '../../../../workers/audio/validation-error.ts';
 import { acceptedAuditEnvelope, draftEnvelope } from '../../../text-fixtures.ts';
 import { GenerationBudget, modelFixture } from '../../fixtures/model-choice.ts';
+import { WebAlerts, memoryAlertState } from '../../../../apps/server/cloudflare/web-alerts.ts';
+import { installWebUnknownCalls } from '../../../../apps/server/admin/web-unknown-calls.ts';
+import { ALERT_DEFAULTS } from '../../../../config/web-public.ts';
+
+/** The replies `alertsAfter` queues beside the first one, each of its own player. */
+const OTHERS = ['second', 'third'];
 
 /**
  * One reply of a player who paid for it, on the real scheduler, with the real Fish adapter; only the HTTP answers are faked. `voice`
@@ -41,7 +48,10 @@ function reply(
     chosen: null,
     siteVoiceModel: model,
     fish,
-    fetch: (call, _n, request) => {
+    fetch: (call, _n, first) => {
+      const body = JSON.stringify(call.body);
+      const other = OTHERS.find((id) => body.includes(`input-${id}`));
+      const request = other ? readWebV7Request(f.store as unknown as WebStore, other).request : first;
       if (call.tool !== 'submit_dialogue_draft') return Response.json(acceptedAuditEnvelope(request));
       const draft = draftEnvelope(request);
       if (options.twoBubbles) {
@@ -405,4 +415,64 @@ test("the player's content is gone when the refused voice arrives: the bill is r
   const [call] = s.speech();
   assert.deepEqual([call!.state, call!.outcome, call!.charged], ['known', 'failed', call!.held]);
   assert.deepEqual(s.spending(), { held_micros: 0, spent_micros: call!.held });
+});
+
+/** Three players get one reply each while every voice call is answered by `voice`; the owner's hourly mails after that. */
+async function alertsAfter(t: test.TestContext, voice: () => Response, options: Parameters<typeof reply>[2] = {}) {
+  const s = reply(t, voice, options);
+  installWebUnknownCalls(s.f.store);
+  for (const id of OTHERS) s.f.addOperation(id, '在吗', 'deepseek', s.f.addPlayer(id));
+  await s.play(60);
+  const statuses = s.f
+    .all<{ status: string }>('SELECT status FROM web_operations ORDER BY id')
+    .map((row) => row.status);
+  const mails: string[] = [];
+  await new WebAlerts({
+    store: s.f.store,
+    clock: s.f.clock,
+    config: { ...ALERT_DEFAULTS, to: 'owner@example.com', digestHourUtc: 23 },
+    mail: { send: async ({ subject, text }) => void (subject.includes('没有语音') && mails.push(text)) },
+    state: memoryAlertState(),
+    budget: async () => [],
+    emailDailyCap: null,
+  }).check();
+  return { statuses, mails };
+}
+
+test('the hourly alert names why the voice is gone, whichever way the call failed', async (t) => {
+  const http = (status: number) => () => new Response('{}', { status });
+  for (const [code, voice] of [
+    ['INCOMPLETE_WAV', truncated],
+    ['FISH_BALANCE_REQUIRED', http(402)],
+    ['FISH_UNAVAILABLE', http(500)],
+    ['FISH_RATE_LIMITED', http(429)],
+  ] as const)
+    await t.test(code, async (t) => {
+      const { statuses, mails } = await alertsAfter(t, voice);
+      assert.deepEqual(statuses, ['published', 'published', 'published']);
+      assert.equal(mails.length, 1);
+      assert.match(mails[0]!, new RegExp(`有 3/3 条.*只发了文字 3 条，生成失败 0 条.*失败代码：${code}（3 条）`));
+    });
+  await t.test('a billed call that was given up fails the replies', async (t) => {
+    const { statuses, mails } = await alertsAfter(t, truncated, {
+      fish: async (wire) => {
+        throw new SpeechFailure('AUDIO_REQUEST_TIMEOUT', {
+          provider: 'fish',
+          model: wire.model,
+          elapsedMs: 1,
+          requestId: 'fish-1',
+          inputCharacters: [...wire.speech.text].length,
+          inputUTF8Bytes: wire.billedTextBytes,
+          billedAmount: null,
+        });
+      },
+    });
+    assert.deepEqual(statuses, ['failed', 'failed', 'failed']);
+    assert.match(mails[0]!, /只发了文字 0 条，生成失败 3 条.*失败代码：AUDIO_REQUEST_TIMEOUT（3 条）/);
+  });
+  await t.test('voices that work: no mail', async (t) => {
+    const { statuses, mails } = await alertsAfter(t, () => wav(syntheticTone(300)));
+    assert.deepEqual(statuses, ['published', 'published', 'published']);
+    assert.deepEqual(mails, []);
+  });
 });
