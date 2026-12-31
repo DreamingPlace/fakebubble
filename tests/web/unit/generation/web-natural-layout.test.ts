@@ -351,12 +351,13 @@ test('the two layout notes are their own pinned files, built into the natural mo
     PROMPTS_NATURAL.naturalCastLayout,
     PROMPTS_NATURAL.naturalWriter,
     NATURAL_ADDENDA,
+    PROMPTS_NATURAL.naturalCardHead,
     PROMPTS_NATURAL.naturalExamplesHead,
     { self: '你', player: '对方' },
     castSelectFingerprint(),
   ]);
   assert.equal(naturalLayoutHash(), WRITER_NATURAL_LAYOUT_SHA256);
-  assert.equal(WRITER_NATURAL_LAYOUT_SHA256, '2947b788d12f6de19da4103eb65fb621180f7af42303610031439fa0d3b4296f');
+  assert.equal(WRITER_NATURAL_LAYOUT_SHA256, '6784888e6ad6a1d0233644be7e53ef1151f839116f704e38cb24b29ace247cfc');
   assert.equal(naturalGuardHash(), WRITER_NATURAL_GUARD_SHA256);
   assert.equal(WRITER_NATURAL_GUARD_SHA256, '478cff210b5482bcce3a0f4ead636a24becf1115b40e9ad78dc70468a94e0acd');
 });
@@ -371,7 +372,7 @@ test('natural: still two messages; system is the site-wide rules then her own se
     );
     const view = selectCastView(request.cast!.view, playersOf(request));
     const canon = canonWithoutProfile(request.character.authorCanon as { settings?: unknown });
-    const card = profileCardBlock(request.character.authorCanon);
+    const card = profileCardBlock(request.character.authorCanon, PROMPTS_NATURAL.naturalCardHead);
     assert.ok(card.length > 0);
     assert.equal(
       messages[0]!.content,
@@ -539,11 +540,11 @@ test('natural: editing the persona keeps everything through the canon; editing t
     const request = natural(i);
     const { system } = draft(request);
     const persona = personaAt(system, request);
-    const cardAt = system.indexOf(`\n\n${PROFILE_CARD_HEAD}`);
+    const cardAt = system.indexOf(`\n\n${PROMPTS_NATURAL.naturalCardHead}`);
     assert.ok(
       persona > system.indexOf('作者设定（JSON）') &&
         cardAt > persona &&
-        system.endsWith(profileCardBlock(request.character.authorCanon)),
+        system.endsWith(profileCardBlock(request.character.authorCanon, PROMPTS_NATURAL.naturalCardHead)),
     );
     const edited = draft({
       ...request,
@@ -776,12 +777,14 @@ test('natural in the rehearsal: a 新+档案 column selects its cast from the po
 
 // ---- the natural path's own words ----------------------------------------------------------------------------------------------
 
-/** The one rule line the natural draft has and writer.md does not. */
+/** The rule lines the natural draft has and writer.md does not. */
 const NO_CALL = '- 你们是在发文字和语音消息';
+const CATCHPHRASE =
+  '- 口头禅和语气词是偶尔的习惯，不是每轮都要有；最近几轮刚用过的口头禅或固定开头，接下来几轮别再用，直接说话。';
 
-test('natural rules are writer.md with three lines changed and one added', () => {
+test('natural rules are writer.md with three lines changed and two added', () => {
   const was = PROMPTS_V8.writer.split('\n'),
-    now = PROMPTS_NATURAL.naturalWriter.split('\n').filter((line) => !line.startsWith(NO_CALL));
+    now = PROMPTS_NATURAL.naturalWriter.split('\n').filter((line) => !line.startsWith(NO_CALL) && line !== CATCHPHRASE);
   assert.equal(now.length, was.length, 'a change to writer.md has to be carried into natural-writer.md');
   const changed = now.filter((line, i) => line !== was[i]);
   assert.deepEqual(
@@ -804,6 +807,21 @@ test('natural rules: after a three-bubble reply the next is one or two, unless t
   for (const provider of ['deepseek', 'gemini', 'xai', 'anthropic'] as const)
     assert.equal(draft(natural(2), provider).system.split(cap).length, 2, provider);
   assert.ok(!writerDraftMessages(seeded(2), 'gemini')[0]!.content.includes(cap));
+});
+
+test('natural rules: a catchphrase is a habit, not a requirement of every line, for every provider', () => {
+  const head = '说话档案（你平时的说话习惯，自然带出来就好，不用每句都贴口头禅）：';
+  assert.equal(PROMPTS_NATURAL.naturalCardHead, head);
+  assert.equal(PROFILE_CARD_HEAD, '说话档案（你自己说话的方式，每一句都要符合）：');
+  for (const provider of ['deepseek', 'gemini', 'xai', 'anthropic'] as const) {
+    const { system } = draft(natural(2), provider);
+    assert.equal(system.split(`\n${CATCHPHRASE}\n`).length, 2, provider);
+    assert.equal(system.split(`\n\n${head}\n- `).length, 2, provider);
+    assert.ok(!system.includes(PROFILE_CARD_HEAD), provider);
+  }
+  const off = writerDraftMessages(seeded(2), 'deepseek')[0]!.content;
+  assert.ok(off.includes(`\n\n${PROFILE_CARD_HEAD}\n- `));
+  assert.ok(!off.includes(head) && !off.includes(CATCHPHRASE));
 });
 
 test('natural rules: messages are never a live line, for every provider', () => {

@@ -86,6 +86,7 @@ test('51 the v8 rule files stay under 4,000 characters, and the file set is the 
     'natural-addendum-deepseek.md',
     'natural-addendum-gemini.md',
     'natural-addendum-grok.md',
+    'natural-card-head.md',
     'natural-cast-layout.md',
     'natural-examples-head.md',
     'natural-guard.md',

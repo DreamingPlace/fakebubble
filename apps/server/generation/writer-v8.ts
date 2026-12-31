@@ -123,10 +123,11 @@ const NATURAL_GUARD = PROMPTS_NATURAL.naturalGuard;
 const NATURAL_LAYOUT = PROMPTS_NATURAL.naturalLayout;
 const NATURAL_CAST_LAYOUT = PROMPTS_NATURAL.naturalCastLayout;
 /**
- * The natural draft's own copy of writer.md, and its own head over the picked examples. A request without `naturalWriter` keeps
- * the pinned writer.md and the profile's head.
+ * The natural draft's own copy of writer.md, and its own heads over the 核心卡 and the picked examples. A request without
+ * `naturalWriter` keeps the pinned writer.md and the profile's heads.
  */
 const NATURAL_WRITER = PROMPTS_NATURAL.naturalWriter;
+const NATURAL_CARD_HEAD = PROMPTS_NATURAL.naturalCardHead;
 const NATURAL_EXAMPLES_HEAD = PROMPTS_NATURAL.naturalExamplesHead;
 /** Who wrote a quoted bubble, as the natural draft says it. In a group a character's line carries her name instead of `self`. */
 const NATURAL_QUOTE_AUTHORS = { self: '你', player: '对方' } as const;
@@ -362,8 +363,8 @@ export const WRITER_NATURAL_GUARD_SHA256 = '478cff210b5482bcce3a0f4ead636a24becf
 
 /**
  * What decides the bytes of a `naturalWriter` draft beyond the pinned v8 files: the layout's name, its two notes, its own rules,
- * addenda, examples head and quote authors, and the rules that select the cast it carries. Changing any of them changes this hash
- * on purpose.
+ * addenda, card and examples heads and quote authors, and the rules that select the cast it carries. Changing any of them changes
+ * this hash on purpose.
  */
 export const naturalLayoutFingerprint = () => [
   'b1_4layer_v1',
@@ -371,6 +372,7 @@ export const naturalLayoutFingerprint = () => [
   NATURAL_CAST_LAYOUT,
   NATURAL_WRITER,
   NATURAL_ADDENDA,
+  NATURAL_CARD_HEAD,
   NATURAL_EXAMPLES_HEAD,
   NATURAL_QUOTE_AUTHORS,
   castSelectFingerprint(),
@@ -378,7 +380,7 @@ export const naturalLayoutFingerprint = () => [
 export const naturalLayoutHash = () =>
   createHash('sha256').update(JSON.stringify(naturalLayoutFingerprint())).digest('hex');
 /** The pin: the generation Worker refuses a `naturalWriter` request when the draft layout does not hash to exactly this. */
-export const WRITER_NATURAL_LAYOUT_SHA256 = '2947b788d12f6de19da4103eb65fb621180f7af42303610031439fa0d3b4296f';
+export const WRITER_NATURAL_LAYOUT_SHA256 = '6784888e6ad6a1d0233644be7e53ef1151f839116f704e38cb24b29ace247cfc';
 
 const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
@@ -580,7 +582,8 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
     'WRITER_V8_REQUIRED',
   );
   const profile = request.writerProfile === true;
-  const card = profile ? profileCardBlock(character.authorCanon) : '';
+  const cardHead = request.naturalWriter === true ? NATURAL_CARD_HEAD : undefined;
+  const card = profile ? profileCardBlock(character.authorCanon, cardHead) : '';
   const canonJson = character.authorCanon
     ? profile
       ? canonWithoutProfile(character.authorCanon)

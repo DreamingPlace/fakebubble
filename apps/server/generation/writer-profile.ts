@@ -36,14 +36,14 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /**
  * The 核心卡 block ('' when the character has no card field with text): one labelled line per field that has text. The text is the
  * character's own settings (speechStyle / dialogueStyle today, humorStyle / neverSay once adopted): until a field is adopted the
- * current settings ARE the card.
+ * current settings ARE the card. The natural draft passes its own head.
  */
-export function profileCardBlock(authorCanon: unknown): string {
+export function profileCardBlock(authorCanon: unknown, head: string = PROFILE_CARD_HEAD): string {
   const settings = isObject(authorCanon) && isObject(authorCanon.settings) ? authorCanon.settings : {};
   const lines = CORE_FIELDS.map((field) => [field, cardText(settings, field).trim()] as const)
     .filter(([, text]) => text !== '')
     .map(([field, text]) => `- ${CORE_FIELD_LABELS[field]}：${text.replaceAll('\n', '；')}`);
-  return lines.length ? `${PROFILE_CARD_HEAD}\n${lines.join('\n')}` : '';
+  return lines.length ? `${head}\n${lines.join('\n')}` : '';
 }
 
 /**
