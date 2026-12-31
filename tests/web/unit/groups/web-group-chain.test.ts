@@ -230,7 +230,10 @@ test('a member whose 公开资料 the turn asks about answers first; a turn with
     return (body: string) =>
       chain.pick(actor, groupId, [{ message_id: 'new', body, mentioned_ids_json: null, quote_message_id: null }]).order;
   };
-  const known = picker({ [WEI]: ['老家在成都', '最喜欢蓝色'], [JOJO]: ['养了一只叫拿铁的猫', '周末爱打羽毛球'] });
+  const known = picker({
+    [WEI]: ['老家在成都', '最喜欢蓝色', '在追庆余年'],
+    [JOJO]: ['养了一只叫拿铁的猫', '周末爱打羽毛球'],
+  });
   const plain = picker({});
   const plainFirst = new Set<string>();
   for (let index = 0; index < 40; index++) {
@@ -239,8 +242,8 @@ test('a member whose 公开资料 the turn asks about answers first; a turn with
     assert.equal(known('你家猫叫什么')[0], JOJO, 'one character, but an animal');
     assert.equal(known('有人打羽毛球吗')[0], JOJO, 'a word inside a phrase');
     assert.equal(known('成都好玩吗')[0], WEI);
-    // 喜欢 and 一只 say nothing about a line, and 打 is one character that is no animal.
-    for (const text of ['大家好', '今天好累', '我好喜欢你们', '画了一只恐龙', '打车回来的'])
+    // 喜欢 and 一只 say nothing about a line, and 打, 铁 and 年 are single characters that are no animal.
+    for (const text of ['大家好', '今天好累', '我好喜欢你们', '画了一只恐龙', '打车回来的', '坐地铁回家', '今年好快'])
       assert.deepEqual(known(text), plain(text), text);
   }
   assert.deepEqual([...plainFirst].sort(), [...CAST].sort(), 'without the lines the seed decides who answers first');
@@ -307,6 +310,35 @@ test("a short question about another member's 公开资料 is no follow-up; one 
   assert.deepEqual(afterJimi('钢琴难吗'), [WEI]);
   f.application.groups.removeMember(f.player, f.groupId, WEI);
   assert.deepEqual(afterJimi('钢琴难吗'), [JIMI], 'the one who has it is no longer in the group');
+});
+
+test('a word the segmenter cuts into single characters still points at the member whose 公开资料 has it', async (t) => {
+  const f = setup(t, {}, 1, {
+    [JOJO]: ['养了一只叫拿铁的猫', '还有一只叫豆豆的狗', '家里的鸟叫球球'],
+    [WEI]: ['在学尤克里里', '准备考研'],
+  });
+  let seed = '';
+  const chain = new WebGroupChain(f.store, f.clock, f.application.admission, f.application.groups, () => seed);
+  f.say('在吗', [JIMI]);
+  f.close();
+  await f.answer();
+  f.say('诶');
+  const { id } = f.messages().at(-1)!;
+  const first = (body: string) => {
+    const picked = new Set<string>();
+    for (let index = 0; index < 40; index++) {
+      seed = `seed-${index}`;
+      const bubble = { message_id: id, body, mentioned_ids_json: null, quote_message_id: null };
+      picked.add(chain.pick(f.player, f.groupId, [bubble]).order[0]!);
+    }
+    return [...picked];
+  };
+  assert.deepEqual(first('豆豆今天乖吗'), [JOJO]);
+  assert.deepEqual(first('你的尤克里里呢'), [WEI]);
+  assert.deepEqual(first('球球今天乖吗'), [JOJO], 'one character twice');
+  assert.deepEqual(first('拿铁今天乖吗'), [JOJO], 'a name between 叫 and 的');
+  assert.deepEqual(first('考研难吗'), [WEI]);
+  assert.deepEqual(first('谁不戴啊?'), [JIMI], 'no such word: still a follow-up');
 });
 
 test('a short question that does not come right after the last reply is no follow-up to it', async (t) => {

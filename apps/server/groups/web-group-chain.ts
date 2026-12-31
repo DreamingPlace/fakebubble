@@ -374,14 +374,33 @@ const FILLER_WORDS = new Set(
 /** A pet is named by one character, too short to be a word here, and still what a question is about (「你家猫叫什么」). */
 const ANIMALS = /[猫狗兔鸟鱼龟]/gu;
 
-/** The words of a character's 公开资料 lines. A line is one phrase (「老家在成都」), so it is cut into its words, unlike a title. */
+/**
+ * One-character words that stand beside a name and are no part of it. Without this stop, 叫/拿/铁/的/猫 would join into one word that
+ * no turn ever says.
+ */
+const NAME_BREAKS = new Set('的了在是有会也都和跟最很我你她他它想叫吃喝看玩追弹打只个');
+
+/**
+ * The words of a character's 公开资料 lines. A line is one phrase (「老家在成都」), so it is cut into its words, unlike a title. The
+ * segmenter cuts a word it does not know into single characters (球/球, 拿/铁), so neighbouring ones are joined again.
+ */
 function factWords(lines: readonly string[] = []) {
-  return lines
-    .map(castFold)
-    .flatMap((line) => [
-      ...[...WORDS.segment(line)]
-        .filter(({ segment, isWordLike }) => isWordLike && [...segment].length >= 2 && !FILLER_WORDS.has(segment))
-        .map(({ segment }) => segment),
+  return lines.map(castFold).flatMap((line) => {
+    const words: string[] = [];
+    let run = '';
+    for (const { segment, isWordLike } of WORDS.segment(line)) {
+      if (isWordLike && [...segment].length === 1 && !NAME_BREAKS.has(segment)) {
+        run += segment;
+        continue;
+      }
+      words.push(run);
+      run = '';
+      if (isWordLike) words.push(segment);
+    }
+    words.push(run);
+    return [
+      ...words.filter((word) => [...word].length >= 2 && !FILLER_WORDS.has(word)),
       ...(line.match(ANIMALS) ?? []),
-    ]);
+    ];
+  });
 }
