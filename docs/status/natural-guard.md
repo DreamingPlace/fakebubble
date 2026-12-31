@@ -22,10 +22,10 @@ fingerprint returned by its corresponding function.
   Punctuation alone, such as a trailing 。, is never `incoherent_reply` and never a reason to rewrite.
   The guard for a request without `naturalWriter` ([`guard.md`](../../prompts/v8/guard.md)) still asks for an unsure answer
   about an unrecorded past.
-- `WRITER_NATURAL_LAYOUT_SHA256 = 2947b788d12f6de19da4103eb65fb621180f7af42303610031439fa0d3b4296f`.
+- `WRITER_NATURAL_LAYOUT_SHA256 = 6784888e6ad6a1d0233644be7e53ef1151f839116f704e38cb24b29ace247cfc`.
   `naturalLayoutFingerprint()` covers the layout identifier (`b1_4layer_v1`), the
   [draft layout note](../../prompts/v8/natural-layout.md), the [cast layout note](../../prompts/v8/natural-cast-layout.md), the
-  natural draft's [own rules, addenda, examples head and quote authors](natural-writer.md), and the
+  natural draft's [own rules, addenda, card and examples heads and quote authors](natural-writer.md), and the
   [cast-selection fingerprint](../../apps/server/cast/cast-select.ts): trigger splitting, selection budget, always-on count,
   player-message lookback, mention and trigger scores, minimum trigger length, and cast-view limit. It does not hash the cast
   content selected for an individual request.
