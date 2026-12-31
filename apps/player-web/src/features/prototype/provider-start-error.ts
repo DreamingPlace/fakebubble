@@ -15,6 +15,14 @@ export function providerStartFailure(error: unknown) {
     };
   if (error instanceof ProviderApiError && ['TURNSTILE_FAILED', 'TURNSTILE_REQUIRED'].includes(error.code))
     return { title: '人机验证没通过', detail: '请再试一次。没有创建任何聊天，也没有发送消息。', action: '重试' };
+  if (error instanceof ProviderApiError && error.code === 'TURNSTILE_LOAD_FAILED')
+    return {
+      title: '人机验证加载不出来',
+      detail: '换个浏览器或网络再试。没有创建任何聊天，也没有发送消息。',
+      action: '重试',
+    };
+  if (error instanceof ProviderApiError && error.code === 'TURNSTILE_EXPIRED')
+    return { title: '验证过期了', detail: '请刷新页面再试。没有创建任何聊天，也没有发送消息。', action: '重试' };
   if (error instanceof ProviderApiError && error.code === 'TURNSTILE_UNAVAILABLE')
     return { title: '验证服务暂时不可用', detail: '请稍后再试。没有创建任何聊天，也没有发送消息。', action: '重试' };
   if (isSignedOutError(error))

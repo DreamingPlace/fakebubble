@@ -101,7 +101,7 @@ export type AccountInfo =
       /** The EFFECTIVE tier from the server (effectiveTier). The page never derives a tier from `kind`. */
       tier?: AccountTier;
     };
-/** The bot check: resolves one fresh Turnstile token for an action, or throws. Installed only on the real page. */
+/** The bot check: resolves one fresh Turnstile token for an action, or throws a TURNSTILE_* error. Only on the real page. */
 export type HumanCheck = (
   siteKey: string,
   action: 'guest' | 'code' | 'login',
@@ -240,10 +240,11 @@ export class ProviderApi implements WebProviderActions {
         // a token the page already started for this very request (a new guest) is used once; otherwise a fresh check runs.
         const early = action === 'guest' ? this.early : null;
         this.early = null;
-        // (a failed early check is NOT repeated here: the player's 重试 starts a fresh one, so a failure shows after ONE time limit)
+        // (a failed early check is NOT repeated here: the player's 重试 starts a fresh one, so a failure is never waited for twice)
         token = early ? await early : await this.human(siteKey, action);
       } catch (failure) {
-        if (failure === error) throw error;
+        // the refusal itself (no site key) or the widget's own reason: each has its own message
+        if (failure instanceof ProviderApiError && failure.code.startsWith('TURNSTILE_')) throw failure;
         throw new ProviderApiError(0, 'TURNSTILE_FAILED');
       }
       return this.send(path, init, csrf, token);

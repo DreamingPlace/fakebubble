@@ -18,8 +18,8 @@ import { PROFILES, TIMING_SCRIPT, realClock, throttle, turnstileRoutes } from '.
  *   3. the skeleton is in the real cards' places (the centre card and both neighbours, to the pixel) at phone and desktop widths;
  *   4. no way to pass Turnstile (its script blocked, then hanging, then loaded but never solving): the cards render and swipe; a tap on a
  *      card opens the verification sheet with one short line and 重试, never a black screen; nothing was written, no principal made, no
- *      provider called; the timeouts hold (script ~10 s, challenge ~15 s); 重试 with Turnstile back passes, and the tapped chat opens by
- *      itself and a message sends;
+ *      provider called; the timeouts hold (script ~10 s, challenge ~15 s, reset once, ~15 s more); 重试 with Turnstile back passes, and
+ *      the tapped chat opens by itself and a message sends;
  *   5. the real Turnstile passes in the background (a HEADED Chromium when a display exists: run it under xvfb-run -a; headless otherwise):
  *      the session is ready with no sheet, a tap opens the chat at once and a message sends; no write before the session;
  *   6. the player's stylesheet has no console styles and the console mode loads them; no font is requested and the console has no font
@@ -452,7 +452,7 @@ try {
     await ctx.close();
   }
 
-  // ---- 4b. the time limits: the script ~10 s, the challenge 15 s ----
+  // ---- 4b. the time limits: the script ~10 s, the challenge 15 s and once more after its reset ----
   {
     const timeLimit = async (label: string, install: (ctx: Any) => Promise<void>, min: number, max: number) => {
       const ctx = await newPhone();
@@ -489,18 +489,18 @@ try {
     await Promise.all([
       // the script never arrives: 10 s
       timeLimit('script-hangs', (ctx) => ctx.route('https://challenges.cloudflare.com/**', () => undefined), 9.5, 16),
-      // the script arrives and the widget never answers: 15 s
+      // the script arrives and the widget never answers: 15 s, one reset, 15 s
       timeLimit(
         'challenge-silent',
         (ctx) =>
           ctx.route('https://challenges.cloudflare.com/**', (route: Any) =>
             route.fulfill({
               contentType: 'text/javascript',
-              body: 'window.turnstile={render(){return "w"},remove(){}};',
+              body: 'window.turnstile={render(){return "w"},reset(){},remove(){}};',
             }),
           ),
-        14.5,
-        22,
+        29.5,
+        37,
       ),
     ]);
   }
