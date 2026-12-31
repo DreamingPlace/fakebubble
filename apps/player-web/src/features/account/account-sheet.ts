@@ -114,6 +114,8 @@ export const accountCopy = {
     ACCOUNT_DELETE_UNAVAILABLE: '当前身份不能这样删除，请联系我们。',
     TURNSTILE_REQUIRED: '人机验证没通过，请再试一次。',
     TURNSTILE_FAILED: '人机验证没通过，请再试一次。',
+    TURNSTILE_LOAD_FAILED: '人机验证加载不出来，换个浏览器或网络再试。',
+    TURNSTILE_EXPIRED: '验证过期了，请刷新页面再试。',
     TURNSTILE_UNAVAILABLE: '验证服务暂时不可用，请稍后再试。',
     ORIGIN_INVALID: '页面状态已变化，请刷新后再试。',
     CSRF_INVALID: '页面状态已变化，请刷新后再试。',
@@ -149,7 +151,9 @@ export function loginError(error: unknown) {
   if (!(error instanceof ProviderApiError)) return accountCopy.loginErrors.NETWORK!;
   if (error.status === 429 || error.code === 'RATE_LIMITED' || error.code === 'PLAYER_RATE_LIMITED')
     return accountCopy.loginErrors.RATE_LIMITED!;
-  if (error.status === 0 || error.code === 'NETWORK') return accountCopy.loginErrors.NETWORK!;
+  // A check that failed in the page has status 0 too, but its own line says what to do.
+  if ((error.status === 0 && !error.code.startsWith('TURNSTILE_')) || error.code === 'NETWORK')
+    return accountCopy.loginErrors.NETWORK!;
   return accountCopy.loginErrors[error.code] ?? accountError(error);
 }
 

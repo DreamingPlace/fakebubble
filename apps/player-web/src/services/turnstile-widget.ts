@@ -1,14 +1,17 @@
-import type { HumanCheck } from './provider-api.ts';
+import { ProviderApiError, type HumanCheck } from './provider-api.ts';
 
 /**
  * The page side of Cloudflare Turnstile (only used when GET /account names a site key). The widget is rendered on demand
  * in "interaction-only" mode: in the normal case it solves itself in the background and the player sees nothing; only if
  * Cloudflare wants a click does a small box appear, centred in the window (desktop and phone). One widget per token, removed right after.
- * Nothing is stored; a failure becomes a rejected promise and the caller shows its short retry line.
+ * Nothing is stored; a failure rejects with the code its message is chosen by: TURNSTILE_LOAD_FAILED (the script or its frame did not load),
+ * TURNSTILE_EXPIRED (it expired or timed out) or TURNSTILE_FAILED (it did not pass).
  *
  * the check runs in the BACKGROUND, right after the first paint, and its box lives in the verification sheet (`host`), which
  * only opens when the player does something that needs a session. Time limits: the script 10 s, the challenge 15 s (from the moment it
- * starts, and again from the moment it asks for a click), then a rejected promise and a retry button. A failure is never silent.
+ * starts, and again from the moment it asks for a click). A challenge that errors, times out or expires is reset ONCE and runs again
+ * with the full time, so one network blip does not fail the check; the second failure rejects the promise. Turnstile's own `retry`
+ * and `refresh-*` options repeat without a limit, so they are off and `reset` is called here. A failure is never silent.
  */
 const TURNSTILE_SCRIPT_MS = 10_000;
 const TURNSTILE_SOLVE_MS = 15_000;
@@ -16,6 +19,7 @@ const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=exp
 export type TurnstilePhase = 'loading' | 'solving' | 'interactive';
 type TurnstileApi = {
   render(container: HTMLElement, options: Record<string, unknown>): string;
+  reset(id: string): void;
   remove(id: string): void;
 };
 declare global {
@@ -32,7 +36,7 @@ function load(doc: Document, timeoutMs: number): Promise<TurnstileApi> {
     const timer = setTimeout(() => {
       loading = null;
       script.remove();
-      reject(new Error('TURNSTILE_LOAD_TIMEOUT'));
+      reject(new ProviderApiError(0, 'TURNSTILE_LOAD_FAILED'));
     }, timeoutMs);
     script.src = SCRIPT;
     script.async = true;
@@ -42,14 +46,14 @@ function load(doc: Document, timeoutMs: number): Promise<TurnstileApi> {
       if (window.turnstile) resolve(window.turnstile);
       else {
         loading = null;
-        reject(new Error('TURNSTILE_LOAD_FAILED'));
+        reject(new ProviderApiError(0, 'TURNSTILE_LOAD_FAILED'));
       }
     };
     script.onerror = () => {
       clearTimeout(timer);
       loading = null;
       script.remove();
-      reject(new Error('TURNSTILE_LOAD_FAILED'));
+      reject(new ProviderApiError(0, 'TURNSTILE_LOAD_FAILED'));
     };
     doc.head.append(script);
   });
@@ -62,6 +66,14 @@ export function warmTurnstile(doc: Document = document, loadMs = TURNSTILE_SCRIP
     /* the real check reports a failure itself, with its retry */
   });
 }
+
+/** Cloudflare's error code: 110600 and 110620 are its own time limits (the challenge, the click), 200500 is its frame not loading. */
+const failureOf = (error: string) =>
+  error === '110600' || error === '110620'
+    ? 'TURNSTILE_EXPIRED'
+    : error === '200500'
+      ? 'TURNSTILE_LOAD_FAILED'
+      : 'TURNSTILE_FAILED';
 
 export function turnstileCheck(
   options: {
@@ -86,12 +98,25 @@ export function turnstileCheck(
     try {
       return await new Promise<string>((resolve, reject) => {
         const solveMs = options.solveMs ?? TURNSTILE_SOLVE_MS;
-        let timer = setTimeout(() => reject(new Error('TURNSTILE_SOLVE_TIMEOUT')), solveMs);
-        const fail = (code: string) => () => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let retried = false;
+        const startTimer = () => {
           clearTimeout(timer);
-          reject(new Error(code));
+          timer = setTimeout(() => fail('TURNSTILE_EXPIRED'), solveMs);
+        };
+        const fail = (code: ReturnType<typeof failureOf>) => {
+          clearTimeout(timer);
+          if (retried || widget === null) {
+            reject(new ProviderApiError(0, code));
+            return;
+          }
+          retried = true;
+          options.onPhase?.('solving');
+          startTimer();
+          api.reset(widget);
         };
         options.onPhase?.('solving');
+        startTimer();
         widget = api.render(box, {
           sitekey: siteKey,
           action,
@@ -99,19 +124,20 @@ export function turnstileCheck(
           execution: 'render',
           appearance: 'interaction-only',
           retry: 'never',
+          'refresh-expired': 'never',
+          'refresh-timeout': 'never',
           callback: (token: string) => {
             clearTimeout(timer);
             resolve(token);
           },
           // The widget now wants a click: the player gets the full time again from the moment it is shown.
           'before-interactive-callback': () => {
-            clearTimeout(timer);
-            timer = setTimeout(() => reject(new Error('TURNSTILE_SOLVE_TIMEOUT')), solveMs);
+            startTimer();
             options.onPhase?.('interactive');
           },
-          'error-callback': fail('TURNSTILE_ERROR'),
-          'expired-callback': fail('TURNSTILE_EXPIRED'),
-          'timeout-callback': fail('TURNSTILE_TIMEOUT'),
+          'error-callback': (error?: unknown) => fail(failureOf(String(error))),
+          'expired-callback': () => fail('TURNSTILE_EXPIRED'),
+          'timeout-callback': () => fail('TURNSTILE_EXPIRED'),
         });
         onRender?.();
       });
