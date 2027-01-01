@@ -1,31 +1,53 @@
 import {
+  ADOPT_DEFAULT_SITUATION,
   ADOPT_ERROR_TEXT,
+  ADOPT_TEXT_MAX,
   type AdoptField,
   type AdoptTarget,
 } from '../../../../../packages/contracts/cocreation-adopt.ts';
 import { COCREATION_LIMITS } from '../../../../../packages/contracts/cocreation-cards.ts';
 import { DAILY_LIFE_KEY, DAY_PART_MAX, type DayPart } from '../../../../../packages/contracts/cocreation-day.ts';
+import { PUBLIC_FACTS_MAX, validPublicFact } from '../../../../../packages/contracts/public-facts.ts';
+import {
+  CORE_FIELDS,
+  CORE_FIELD_KEYS,
+  CORE_FIELD_MAX,
+  EXAMPLES_PER_SITUATION_MAX,
+  SPEECH_PROFILE_ERROR_TEXT,
+  isSpeechSituation,
+} from '../../../../../packages/contracts/speech-profile.ts';
 import { h } from '../cocreation/h.ts';
+import { BOUNDARY_LABELS } from './character-canon.ts';
 import { fitBox, growBox } from './ui/grow-box.ts';
 
 /**
  * the right side of 共创收件箱. It shows the CURRENT draft text of the target field as ONE editable box, and 加入草稿
  * inserts the player's note INTO that text: at the caret (or, when the administrator never clicked in the box, at the end on its own
  * line). The inserted passage is highlighted for a moment and stays ordinary text: it can be moved, cut or rewritten before 保存草稿.
- * A list-shaped field (示例对话, and the lists of short items) is a column of cards; the note goes into the card that holds the caret,
- * else the last card, and never adds a card of its own. Saving builds the field's new value from the boxes (a card nobody touched is
- * re-emitted exactly as it came in) and hands it to the page, which uses the existing compare-and-swap draft save.
+ * A list-shaped field is a column of cards, and so are the named parts of 边界; the note goes into the card that holds the caret, else
+ * the last card. 示例对话 and 公开资料 are lists of whole entries: with no caret the note becomes an entry of its own, because joined to
+ * another one it would be neither. Saving builds the field's new value from the boxes (a card nobody touched is re-emitted exactly as
+ * it came in) and hands it to the page, which uses the existing compare-and-swap draft save.
  */
-type Template = { persona?: string; authorCanon?: { settings?: Record<string, unknown> } } & Record<string, unknown>;
+type Template = {
+  persona?: string;
+  publicFacts?: unknown;
+  authorCanon?: { settings?: Record<string, unknown> };
+} & Record<string, unknown>;
 export type NoteSource = { text: string } | { player: string; replies: string[] };
 type Example = { situation?: string; player?: string; reply?: string[] };
 
-/** text: one box. strings / examples: cards. unsupported: the field holds something this box cannot show (nothing is changed). */
-export type BoxKind = 'text' | 'strings' | 'examples' | 'unsupported';
+/**
+ * text: one box. strings / examples: cards. parts: one labelled card per named part. unsupported: the field holds something this box
+ * cannot show (nothing is changed).
+ */
+export type BoxKind = 'text' | 'strings' | 'examples' | 'parts' | 'unsupported';
 const isStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
 const isObject = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
+const isParts = (value: unknown): value is Record<string, string> =>
+  isObject(value) && Object.values(value).every((text) => typeof text === 'string');
 const isExamples = (value: unknown): value is Example[] =>
   Array.isArray(value) &&
   value.every(
@@ -38,14 +60,14 @@ const isExamples = (value: unknown): value is Example[] =>
   );
 
 const TEXT_ONLY = new Set<AdoptField>(['persona']);
-const LISTS = new Set<AdoptField>(['interests', 'boundaries', 'personalityLayers', 'fictionalPeople']);
+const LISTS = new Set<AdoptField>(['publicFacts', 'interests', 'boundaries', 'personalityLayers', 'fictionalPeople']);
 /** `part` names the one part of 一天的安排 a `dailyLife` box shows. */
 const raw = (template: Template | null, field: AdoptTarget, part?: DayPart): unknown => {
   if (field === 'dailyLife') {
     const record = template?.authorCanon?.settings?.[DAILY_LIFE_KEY];
     return part && isObject(record) ? record[part] : record === undefined ? undefined : record;
   }
-  return field === 'persona' ? template?.persona : template?.authorCanon?.settings?.[field];
+  return field === 'persona' || field === 'publicFacts' ? template?.[field] : template?.authorCanon?.settings?.[field];
 };
 
 export function boxKind(template: Template | null, field: AdoptTarget, part?: DayPart): BoxKind {
@@ -58,8 +80,9 @@ export function boxKind(template: Template | null, field: AdoptTarget, part?: Da
   }
   if (field === 'dialogueExamples') return value === undefined || isExamples(value) ? 'examples' : 'unsupported';
   if (TEXT_ONLY.has(field)) return typeof value === 'string' || value === undefined ? 'text' : 'unsupported';
+  if (field === 'boundaries' && isParts(value)) return 'parts';
   if (LISTS.has(field)) return value === undefined || isStrings(value) ? 'strings' : 'unsupported';
-  // speechStyle, dialogueStyle: one text, or a list of short items.
+  // the four fields of the 核心卡: one text, or a list of short items.
   if (value === undefined || typeof value === 'string') return 'text';
   return isStrings(value) ? 'strings' : 'unsupported';
 }
@@ -86,6 +109,11 @@ export function withField<T extends object>(template: T, field: AdoptTarget, nex
     copy.persona = String(next);
     return copy as unknown as T;
   }
+  if (field === 'publicFacts') {
+    if (next === undefined) delete copy.publicFacts;
+    else copy.publicFacts = next;
+    return copy as unknown as T;
+  }
   // Nothing to write and no canon yet: the template stays exactly as it came in.
   if (next === undefined && !copy.authorCanon) return copy as unknown as T;
   const canon = (copy.authorCanon ??= { kind: 'author_canon', settings: {} } as unknown as NonNullable<
@@ -102,6 +130,14 @@ export const DRAFT_BOX_ERROR = {
   UNSUPPORTED: ADOPT_ERROR_TEXT.ADOPT_FIELD_SHAPE_UNSUPPORTED!,
   DAILY_TOO_LONG: '这一栏太长了，请先精简（早上到深夜每栏最多 300 字，一整天的故事最多 800 字）。',
 } as const;
+
+/** The limit one joined text of this field is over, as the sentence to show; null when it fits. */
+function textOver(field: AdoptTarget, text: string, part?: DayPart): string | null {
+  const length = [...text.trim()].length;
+  if (field === 'dailyLife') return part && length > DAY_PART_MAX[part] ? DRAFT_BOX_ERROR.DAILY_TOO_LONG : null;
+  const core = CORE_FIELDS.some((name) => CORE_FIELD_KEYS[name] === field);
+  return core && length > CORE_FIELD_MAX ? SPEECH_PROFILE_ERROR_TEXT.PROFILE_CARD_TOO_LONG! : null;
+}
 
 const HIGHLIGHT_MS = 1500;
 const MOTION_MS = 200;
@@ -170,6 +206,8 @@ export type DraftBox = {
   /** Inserts the note; false when this field cannot take it. */
   insert(): boolean;
   dirty(): boolean;
+  /** The sentence of the limit the edited text is over right now, or null. The page shows it while typing; `result` refuses it. */
+  over(): string | null;
   /** The field's new value (undefined: the field stays as it is / is absent), or an error text. */
   result(): { ok: true; value: unknown } | { ok: false; error: string };
 };
@@ -202,6 +240,7 @@ export function draftBox(options: {
       root,
       insert: () => false,
       dirty: () => false,
+      over: () => null,
       result: () => ({ ok: false, error: DRAFT_BOX_ERROR.UNSUPPORTED }),
     };
   }
@@ -215,6 +254,8 @@ export function draftBox(options: {
     );
     for (const type of ['focus', 'click', 'keyup', 'select']) text.area.addEventListener(type, () => (touched = true));
     root.append(text.wrap);
+    const was = typeof original === 'string' ? original : '';
+    const over = () => textOver(field, text.area.value, options.part);
     return {
       root,
       insert() {
@@ -222,14 +263,13 @@ export function draftBox(options: {
         text.insert(noteText, touched ? text.caret() : 'end');
         return true;
       },
-      dirty: () => text.area.value !== (typeof original === 'string' ? original : ''),
-      result: () =>
-        field === 'dailyLife' && options.part && [...text.area.value.trim()].length > DAY_PART_MAX[options.part]
-          ? { ok: false, error: DRAFT_BOX_ERROR.DAILY_TOO_LONG }
-          : {
-              ok: true,
-              value: text.area.value === '' && original === undefined ? undefined : text.area.value,
-            },
+      dirty: () => text.area.value !== was,
+      over,
+      result() {
+        const error = over();
+        if (error) return { ok: false, error };
+        return { ok: true, value: text.area.value === '' && original === undefined ? undefined : text.area.value };
+      },
     };
   }
 
@@ -243,29 +283,101 @@ export function draftBox(options: {
       });
   };
 
+  /**
+   * The card a note of its own goes into. It is in the box from the start, hidden, so that the number of controls never changes: the
+   * text kept in this browser is put back control by control, and a card that gets text that way shows itself.
+   */
+  const spare = (card: HTMLElement, controls: readonly HTMLElement[], filled: () => boolean) => {
+    card.hidden = true;
+    card.classList.add('is-new');
+    const show = () => {
+      card.hidden = false;
+    };
+    for (const control of controls) control.addEventListener('input', () => filled() && show());
+    return show;
+  };
+
+  if (kind === 'parts') {
+    const stored = original as Record<string, string>;
+    const names = [...new Set([...Object.keys(stored), ...BOUNDARY_LABELS])];
+    names.forEach((name, index) => {
+      const box = textBox(stored[name] ?? '', name, options.readOnly, onEdit);
+      track(box.area, index);
+      const label = h('label', { class: 'cc-lab' }, h('span', { text: name }), box.wrap);
+      cards.push({ index, boxes: [box], inputs: [], node: h('div', { class: 'cc-draft-card' }, label) });
+    });
+    root.append(...cards.map((card) => card.node));
+    const textAt = (index: number) => cards[index]!.boxes[0]!.area.value;
+    const changed = (name: string, index: number) => textAt(index) !== (stored[name] ?? '');
+    const over = () =>
+      names.some((name, index) => changed(name, index) && [...textAt(index).trim()].length > ADOPT_TEXT_MAX)
+        ? ADOPT_ERROR_TEXT.ADOPT_PART_TOO_LONG!
+        : null;
+    return {
+      root,
+      insert() {
+        if (options.readOnly) return false;
+        const box = cards[lastFocus?.card ?? cards.length - 1]!.boxes[0]!;
+        box.insert(noteText, lastFocus ? box.caret() : 'end');
+        return true;
+      },
+      dirty: () => names.some(changed),
+      over,
+      result() {
+        const error = over();
+        if (error) return { ok: false, error };
+        // An untouched part keeps its place and its text; an emptied one goes away.
+        const next = { ...stored };
+        names.forEach((name, index) => {
+          if (!changed(name, index)) return;
+          if (textAt(index).trim() === '') delete next[name];
+          else next[name] = textAt(index);
+        });
+        return { ok: true, value: Object.keys(next).length ? next : undefined };
+      },
+    };
+  }
+
   if (kind === 'strings') {
+    const facts = field === 'publicFacts';
     const items = (Array.isArray(original) ? original : typeof original === 'string' ? [original] : []) as string[];
     // A character with none still shows one empty card, so there is always a box to write in; an untouched empty card is not saved.
-    const shown = items.length ? items : [''];
+    const shown = facts || !items.length ? [...items, ''] : items;
+    let showSpare = () => {};
     shown.forEach((item, index) => {
       const box = textBox(item, `第 ${index + 1} 条`, options.readOnly, onEdit);
       track(box.area, index);
       const node = h('div', { class: 'cc-draft-card' }, box.wrap);
+      if (items.length && index === items.length)
+        showSpare = spare(node, [box.area], () => box.area.value.trim() !== '');
       cards.push({ index, boxes: [box], inputs: [], node });
     });
     root.append(...cards.map((card) => card.node));
+    const dirty = () => cards.some((card, i) => card.boxes[0]!.area.value !== (items[i] ?? ''));
+    const filled = () => cards.map((card) => card.boxes[0]!.area.value).filter((value) => value.trim() !== '');
+    const over = () => {
+      if (!facts) return textOver(field, filled().join('\n'));
+      if (filled().length > PUBLIC_FACTS_MAX) return ADOPT_ERROR_TEXT.ADOPT_FACTS_FULL!;
+      return filled().every((fact) => validPublicFact(fact.trim())) ? null : ADOPT_ERROR_TEXT.ADOPT_FACT_INVALID!;
+    };
     return {
       root,
       insert() {
         if (options.readOnly) return false;
         const card = lastFocus ? cards[lastFocus.card]! : cards[cards.length - 1]!;
+        if (!lastFocus) showSpare();
         const box = card.boxes[0]!;
         const useCaret = touched && lastFocus?.card === card.index;
         box.insert(noteText, useCaret ? box.caret() : 'end');
         return true;
       },
-      dirty: () => cards.some((card, i) => card.boxes[0]!.area.value !== (items[i] ?? '')),
+      dirty,
+      over,
       result() {
+        const error = over();
+        if (error) return { ok: false, error };
+        // 公开资料 is stored trimmed, and never as an empty list.
+        if (facts) return { ok: true, value: filled().length ? filled().map((fact) => fact.trim()) : undefined };
         const next: string[] = [];
         cards.forEach((card, i) => {
           const value = card.boxes[0]!.area.value;
@@ -284,7 +396,8 @@ export function draftBox(options: {
 
   // examples
   const items = (Array.isArray(original) ? original : []) as Example[];
-  const shown: Example[] = items.length ? items : [{ player: '', reply: [] }];
+  const shown: Example[] = [...items, { situation: '', player: '', reply: [] }];
+  let showSpare = () => {};
   type Row = {
     situation: HTMLInputElement | null;
     player: HTMLInputElement;
@@ -295,7 +408,7 @@ export function draftBox(options: {
   shown.forEach((example, index) => {
     const edit = () => onEdit();
     let situation: HTMLInputElement | null = null;
-    if (example.situation !== undefined || !items.length) {
+    if (example.situation !== undefined) {
       situation = h('input', {
         attrs: { type: 'text', 'aria-label': '情境', maxlength: '100', 'data-was': example.situation ?? '' },
       });
@@ -333,6 +446,10 @@ export function draftBox(options: {
       lab('玩家说', player),
       lab(`${options.character}回复`, reply.wrap),
     );
+    if (items.length && index === items.length)
+      showSpare = spare(node, [situation!, player, reply.area], () =>
+        [situation!, player, reply.area].some((control) => control.value.trim() !== ''),
+      );
     cards.push({ index, boxes: [reply], inputs: [...(situation ? [situation] : []), player], node });
   });
   root.append(...cards.map((card) => card.node));
@@ -359,17 +476,39 @@ export function draftBox(options: {
       row.reply.area.value !== (was?.reply ?? []).join('\n')
     );
   };
+  const linesOf = (row: Row) => row.reply.area.value.split('\n').filter((line) => line.trim() !== '');
+  const situationOf = (row: Row, i: number) =>
+    (row.situation ? row.situation.value : (items[i]?.situation ?? '')).trim();
+  const isBlank = (row: Row) =>
+    !row.player.value.trim() && !linesOf(row).length && !(row.situation?.value ?? '').trim();
+  const over = () => {
+    const edited = rows.filter(rowChanged);
+    const tooLong = edited.some(
+      (row) =>
+        [...row.player.value.trim()].length > COCREATION_LIMITS.dialoguePlayer ||
+        linesOf(row).length > COCREATION_LIMITS.dialogueReplies ||
+        linesOf(row).some((line) => [...line.trim()].length > COCREATION_LIMITS.dialogueReply),
+    );
+    if (tooLong) return SPEECH_PROFILE_ERROR_TEXT.PROFILE_EXAMPLE_INVALID!;
+    // Only a situation this edit adds to can be over: a stored group that is already too large is not this note's doing.
+    const situations = rows.map(situationOf);
+    const added = situations.filter((name, i) => isSpeechSituation(name) && name !== (items[i]?.situation ?? ''));
+    return added.some((name) => situations.filter((other) => other === name).length > EXAMPLES_PER_SITUATION_MAX)
+      ? SPEECH_PROFILE_ERROR_TEXT.PROFILE_SITUATION_FULL!
+      : null;
+  };
   return {
     root,
     insert() {
       if (options.readOnly) return false;
+      if (!lastFocus) showSpare();
       const index = lastFocus ? lastFocus.card : rows.length - 1;
       const row = rows[index]!;
       const here = lastFocus && lastFocus.card === index && touched ? lastFocus.control : null;
       const player = 'text' in source ? source.text : source.player;
       const replies = 'text' in source ? source.text : source.replies.join('\n');
       if (row.situation && row.situation.value.trim() === '') {
-        row.situation.value = '日常聊天';
+        row.situation.value = ADOPT_DEFAULT_SITUATION;
       }
       if (here === row.player) putInInput(row.player, player, true);
       else if (here === row.reply.area) row.reply.insert(replies, row.reply.caret());
@@ -382,8 +521,11 @@ export function draftBox(options: {
       }
       return true;
     },
-    dirty: () => rows.some((row, i) => rowChanged(row, i)),
+    dirty: () => rows.some(rowChanged),
+    over,
     result() {
+      const error = over();
+      if (error) return { ok: false, error };
       const next: Example[] = [];
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i]!;
@@ -391,18 +533,14 @@ export function draftBox(options: {
           next.push(items[i]!);
           continue;
         }
-        const lines = row.reply.area.value.split('\n').filter((line) => line.trim() !== '');
-        const empty = !row.player.value.trim() && !lines.length && !(row.situation?.value ?? '').trim();
-        if (empty && i >= items.length) continue;
+        const lines = linesOf(row);
+        if (isBlank(row) && i >= items.length) continue;
         const situation = (row.situation?.value ?? '').trim();
         const playerText = row.player.value.trim();
         const valid =
           (row.situation === null || (situation !== '' && [...situation].length <= 100)) &&
           playerText !== '' &&
-          [...playerText].length <= COCREATION_LIMITS.dialoguePlayer &&
-          lines.length >= 1 &&
-          lines.length <= 2 &&
-          lines.every((line) => [...line.trim()].length <= COCREATION_LIMITS.dialogueReply);
+          lines.length >= 1;
         if (!valid) return { ok: false, error: DRAFT_BOX_ERROR.EXAMPLE_INVALID };
         next.push({
           ...(row.situation ? { situation } : {}),

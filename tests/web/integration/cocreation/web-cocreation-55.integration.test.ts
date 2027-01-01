@@ -367,6 +367,20 @@ test('55: the 说话风格 card holds 300 characters: a full one refuses the nex
   assert.equal(s.characters.detail(s.f.owner, 'jojo').draft!.revision, 1);
 });
 
+test('a free answer can be adopted into 幽默方式, 绝不会说的话 and 公开资料; a fact that is too long is refused by name', (t) => {
+  const s = setup(t);
+  const note = (text: string) => s.card(s.player(), 'jojo', [{ cardId: 'free', text }]).submissionId;
+  const into = (text: string, field: string) => adopt(s, [{ id: note(text), ordinal: 0, destination: { field } }])[0]!;
+  assert.equal(into('先怼再递台阶', 'humorStyle').ok, true);
+  assert.equal(into('不说客服腔', 'neverSay').ok, true);
+  assert.equal(into('会弹尤克里里', 'publicFacts').ok, true);
+  const { template } = s.characters.detail(s.f.owner, 'jojo').draft!.profile;
+  const settings = template.authorCanon!.settings as Record<string, unknown>;
+  assert.deepEqual([settings.humorStyle, settings.neverSay], ['先怼再递台阶', '不说客服腔']);
+  assert.deepEqual(template.publicFacts, ['会弹尤克里里']);
+  assert.equal(into('长'.repeat(31), 'publicFacts').code, 'ADOPT_FACT_INVALID');
+});
+
 test('55: a save against a draft or a published version that moved on is merged; only the same field asks, by name', (t) => {
   const s = setup(t);
   const id = 'jojo';
