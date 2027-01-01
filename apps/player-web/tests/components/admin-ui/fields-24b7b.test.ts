@@ -6,6 +6,7 @@ import { disclosureDetails } from '../../../src/features/admin/ui/disclosure.ts'
 import { growBox } from '../../../src/features/admin/ui/grow-box.ts';
 import { openTable } from '../../../src/features/admin/ui/open-table.ts';
 import { sentenceList } from '../../../src/features/admin/ui/sentence-list.ts';
+import { recentNewsList } from '../../../src/features/admin/recent-news-list.ts';
 import { emptyCharacter } from '../../../src/features/admin/character-form.ts';
 import { installFakeDom, type FakeElement } from '../fake-dom.ts';
 
@@ -53,30 +54,48 @@ test('24b-7b a sentence list: one row per item, an empty list shows one empty ro
   assert.ok(edits >= 3);
 });
 
-test('a dated sentence list: each row has a date, and a half-filled row asks for the other half', (t) => {
+test('近期动态: a row is a date, its words and what stays; a half-filled one asks for the rest', (t) => {
   installFakeDom(t);
-  const list = sentenceList([{ date: '2027-01-10', text: '录完了新歌。' }], {
-    label: '近期动态',
-    max: 2,
-    dated: true,
-    onChange: () => {},
-  });
-  assert.equal(list.changed(), false);
+  let edits = 0;
+  const stored = {
+    date: '2027-01-10',
+    text: '剪了头发',
+    lasting: { field: 'publicFacts' as const, text: '短发', replaces: '长发' },
+  };
+  const list = recentNewsList([stored], () => edits++);
+  assert.deepEqual(list.read(), [stored]);
   const add = all(list.node, 'button.sl-add')[0]!;
   add.click();
-  assert.equal(add.disabled, true, 'no row past the limit');
-  assert.deepEqual(list.items(), [{ date: '2027-01-10', text: '录完了新歌。' }], 'the new empty row is not an item');
-  const date = all(list.node, 'input.admin-date-input')[1]!;
-  const box = all(list.node, '.sl-row textarea')[1]!;
-  box.type_('开始排练');
-  const needed = () => [date, box].map((control) => (control as unknown as HTMLInputElement).required);
-  assert.deepEqual(needed(), [true, false]);
+  assert.deepEqual(list.read(), [stored], 'the new empty row is not an item');
+  const row = all(list.node, '.sl-row')[1]!;
+  const date = all(row, 'input.admin-date-input')[0]!;
+  const [text, line] = all(row, 'textarea') as [FakeElement, FakeElement];
+  const field = all(row, 'select')[0]!;
+  const replaces = all(row, '.rn-part input')[0]!;
+  const parts = all(row, '.rn-part').slice(1);
+  const needed = () => [date, text, line].map((control) => (control as unknown as HTMLInputElement).required);
+  assert.deepEqual(needed(), [false, false, false]);
+  text.type_('开始排练');
+  assert.deepEqual(needed(), [true, true, false]);
   date.type_('2027-01-12');
-  assert.deepEqual(needed(), [true, true]);
-  assert.deepEqual(list.items()[1], { date: '2027-01-12', text: '开始排练' });
-  assert.equal(list.changed(), true);
+  assert.deepEqual(list.read()[1], { date: '2027-01-12', text: '开始排练' }, 'nothing stays unless a field is chosen');
+  assert.ok(parts.every((part) => part.hidden));
+  field.value = 'speechHabit';
+  field.dispatch('change');
+  assert.ok(parts.every((part) => !part.hidden));
+  assert.deepEqual(needed(), [true, true, true]);
+  line.type_(' 爱说收到 ');
+  assert.deepEqual(list.read()[1]!.lasting, { field: 'speechHabit', text: '爱说收到' });
+  replaces.type_('爱说好的 ');
+  assert.equal(list.read()[1]!.lasting!.replaces, '爱说好的 ', 'the old words exactly as typed');
+  field.value = '';
+  field.dispatch('change');
+  assert.equal('lasting' in list.read()[1]!, false);
+  for (let rows = 2; rows < 8; rows++) add.click();
+  assert.equal(add.disabled, true, 'no ninth row');
+  assert.ok(edits > 5);
   list.setDisabled(true);
-  assert.equal(date.disabled, true);
+  assert.ok([date, text, field, replaces, line].every((control) => control.disabled));
 });
 
 test('24b-7b 说话风格 of 40–80 characters is a row each (never a chip); empty 对话风格 and 对话样例 show one empty row to type into', (t) => {

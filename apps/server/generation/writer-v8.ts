@@ -36,7 +36,7 @@ import { memesBlock, writerMemesHash } from './writer-memes.ts';
 import { ownNamesValid } from './writer-own-names.ts';
 import { validRosterBirthday } from './writer-roster.ts';
 import { validPublicFacts } from '../../../packages/contracts/public-facts.ts';
-import { validRecentNews } from '../../../packages/contracts/recent-news.ts';
+import { validSentNews } from '../../../packages/contracts/recent-news.ts';
 import { CORE_FIELD_KEYS } from '../../../packages/contracts/speech-profile.ts';
 import { stripReplyScripts } from './reply-script.ts';
 import { isWebResetBy, webResetContextLine } from '../../../packages/contracts/web-chat-reset.ts';
@@ -199,9 +199,12 @@ const teammateFacts = (roster: TextGenerationRequest['roster']) =>
 
 /**
  * The head over her own 近期动态, the last block of a natural draft's system message (after the 核心卡). Only a request with recent items
- * has the block, so every other request keeps its prompt bytes. It has its own pin (its SHA-256, asserted in `web-recent-news`).
+ * has the block, so every other request keeps its prompt bytes. The guard reads the same items (`selfRecentNews`) with its own words, or it
+ * would take a true mention for an invention. Each has its own pin (its SHA-256, asserted in `web-recent-news`).
  */
 export const WRITER_RECENT_NEWS_NOTE = '最近发生的事（有日期，自然提起就好，不用每次都说）：';
+export const GUARD_RECENT_NEWS_NOTE =
+  '本角色近期动态：selfRecentNews是本角色自己最近真实发生的事（date是哪一天）。本角色提到这些事是有依据的，放行，不算编造，不按fabricated_real_world或fabricated_shared_past改；这些事里没有写的比分、结果等细节仍按原规则检查。';
 const recentNewsBlock = ({ recentNews }: TextGenerationRequest) =>
   recentNews
     ? `\n\n${WRITER_RECENT_NEWS_NOTE}${recentNews.map(({ date, text }) => `\n- ${date} ${text}`).join('')}`
@@ -569,7 +572,7 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
     'INVALID_TEXT_REQUEST',
   );
   ensure(
-    request.recentNews === undefined || (request.naturalWriter === true && validRecentNews(request.recentNews)),
+    request.recentNews === undefined || (request.naturalWriter === true && validSentNews(request.recentNews)),
     'INVALID_TEXT_REQUEST',
   );
   ensure(
@@ -789,6 +792,7 @@ export function writerGuardMessages(request: TextGenerationRequest, draft: Write
     ...context(request, true),
     ...(request.ownNames?.length ? { ownNames: request.ownNames } : {}),
     ...(character.publicFacts ? { selfPublicFacts: character.publicFacts } : {}),
+    ...(request.recentNews ? { selfRecentNews: request.recentNews } : {}),
     ...(facts.length ? { teammateFacts: facts } : {}),
     mustClose: request.mustClose,
     delivery: request.deliveryMode ?? 'text',
@@ -806,6 +810,7 @@ export function writerGuardMessages(request: TextGenerationRequest, draft: Write
         (request.cast ? `\n${CAST}` : '') +
         (isGroupRequest(request) ? `\n\n${PROMPTS_GROUP.groupGuard}` : '') +
         (character.publicFacts ? `\n\n${GUARD_OWN_FACTS_NOTE}` : '') +
+        (request.recentNews ? `\n\n${GUARD_RECENT_NEWS_NOTE}` : '') +
         (facts.length ? `\n\n${GUARD_PUBLIC_FACTS_NOTE}` : ''),
     },
     { role: 'user' as const, content },

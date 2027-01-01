@@ -36,13 +36,13 @@ import { compileFullView } from '../cast/cast-compile.ts';
 import { CAST_SELECT_BUDGET, CAST_SELECT_TURNS, selectCastView } from '../cast/cast-select.ts';
 import { readMemeLibrary } from '../memes/web-meme-library.ts';
 import { matchMemes } from '../memes/meme-match.ts';
-import { MEME_TURNS, readMemeUse, withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
-import { withoutRecentNews } from '../../../packages/contracts/recent-news.ts';
+import { MEME_TURNS, readMemeUse } from '../../../packages/contracts/web-memes.ts';
 import { castPromptHash } from './cast-prompt.ts';
 import { frozenOpening, openingForWriter } from './opening-line.ts';
 import { writerOwnNames } from './writer-own-names.ts';
 import { todayTeammates, writerTeammates } from './writer-roster.ts';
-import { recentNewsAt, todayContextAt } from './today-context.ts';
+import { todayContextAt } from './today-context.ts';
+import { recentNewsAt, requestCharacter, settledAt } from './recent-news.ts';
 import { groupEvents, groupOf } from '../groups/web-group-conversation.ts';
 import { MAX_RECENT_AIMS } from './writer-plan.ts';
 
@@ -366,16 +366,18 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
         Number.MAX_SAFE_INTEGER,
       ).slice(-HISTORY_WINDOW)
     : [];
-  const template = JSON.parse(input.template_json) as TextGenerationRequest['character'];
+  const frozen = JSON.parse(input.template_json) as TextGenerationRequest['character'];
   ensure(
-    template &&
-      template.id === scope.characterId &&
-      template.version === input.template_version &&
-      template.fictional === true &&
-      typeof template.persona === 'string' &&
-      template.schedule !== undefined,
+    frozen &&
+      frozen.id === scope.characterId &&
+      frozen.version === input.template_version &&
+      frozen.fictional === true &&
+      typeof frozen.persona === 'string' &&
+      frozen.schedule !== undefined,
     'WEB_V7_TEMPLATE_INVALID',
   );
+  // The card as it reads now, for everything below: a 近期动态 that is over has left its lasting line in its field.
+  const template = settledAt(frozen, now);
   const snapshotCast = castRequestContext(input);
   const relationship = store.get<{ relationship: TextGenerationRequest['relationship'] }>(
     'SELECT relationship FROM world_characters WHERE world_id=? AND character_id=?',
@@ -473,7 +475,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   const memeHits = effective
     ? matchMemes(playerTexts, effective.off, readMemeUse(template), undefined, effective.library)
     : [];
-  const teammates = v8 ? writerTeammates(store as never, scope.characterId) : [];
+  const teammates = v8 ? writerTeammates(store as never, scope.characterId, now) : [];
   const groupMembers = group
     ? // The player may have removed her after she was picked: this one answer is still a member's.
       [...new Set([...group.memberIds, scope.characterId])].map((id) => ({
@@ -517,7 +519,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   const todayContext = v8
     ? todayContextAt(now, template.schedule.timeZone, template.birthDate, todayTeammates(teammates))
     : undefined;
-  const recentNews = natural ? recentNewsAt(now, template.schedule.timeZone, template.recentNews) : undefined;
+  const recentNews = natural ? recentNewsAt(template, now) : undefined;
   // The quotes of this window's bubbles (same conversation only), as `replyTo`; a request without quotes gains no key.
   const quotes = turnQuotes(store, scope.worldId, scope.conversationId, ids);
   const request: TextGenerationRequest = {
@@ -556,8 +558,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     ...(facts.length ? { playerFacts: facts } : {}),
     deliveryMode: 'voice',
     requiredMessageIds: members,
-    // The character's own meme settings never reach a prompt; the matched entries carry the level. Of her 近期动态 only `recentNews` does.
-    character: withoutRecentNews(withoutMemeUse(template)),
+    character: requestCharacter(template, now),
     // Only a snapshot that froze a cast view carries `cast`. The key is absent (not null) otherwise, so the serialized
     // request and its digest are what they were before.
     ...(cast ? { cast } : {}),
