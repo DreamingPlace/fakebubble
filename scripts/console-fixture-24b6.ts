@@ -419,13 +419,12 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
       clock,
       {
         model: 'deepseek-flash',
-        async completePlain(input) {
+        async completePlain() {
           await sleep(300);
-          const { name } = JSON.parse(input.user) as { name: string };
           const wordings = Object.fromEntries(
             COCREATION_POOL_THEMES.map((theme) => [
               theme.id,
-              Array.from({ length: 8 }, (_, n) => `{name}的${theme.label}之${n + 1}（为${name}生成）`),
+              Array.from({ length: 8 }, (_, n) => `{name}的第${n + 1}个问题（${theme.id}）`),
             ]),
           );
           return {

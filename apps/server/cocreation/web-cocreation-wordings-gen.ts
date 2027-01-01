@@ -9,6 +9,7 @@ import {
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { WebPaidCall, type PaidCallSpec, type PaidRow, type PaidVerdict } from '../budget/web-paid-call.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
+import { castFold } from '../cast/cast-select.ts';
 import { contentHash } from '../characters/admin-content-hash.ts';
 import type { ClipDirectionBudget, ClipDirectionModel } from '../characters/web-clip-direction.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
@@ -23,7 +24,8 @@ import { COCREATION_WORDINGS_PROMPT } from './web-cocreation-wordings-prompt.ts'
  */
 export const WORDINGS_OUTPUT_TOKENS = 2400;
 export const WORDINGS_USER_MAX = 3800;
-export type WordingsInput = { name: string; personality: string; existing: string[] };
+/** `names` is everything the character is called. It is never sent: it masks the texts that are, and it checks the answer. */
+export type WordingsInput = { names: string[]; persona: string; publicFacts: string[]; existing: string[] };
 export type WordingDrafts = Record<CocreationPoolThemeId, string[]>;
 type Actor = { memberId: string; sessionId: string };
 interface Row extends PaidRow {
@@ -33,13 +35,33 @@ interface Row extends PaidRow {
 const natural = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n) >= 0;
 const clip = (value: string, max: number) => [...value].slice(0, max).join('');
 
-/** The exact model-facing user message; the existing wordings are trimmed (deterministically) so it never exceeds WORDINGS_USER_MAX. */
+/** Every name of the character in a text becomes {name}; the longest name first, so a nickname inside a full name leaves no remainder. */
+function maskNames(text: string, names: readonly string[]): string {
+  const known = names.filter((name) => name.trim() !== '').sort((a, b) => b.length - a.length);
+  if (known.length === 0) return text;
+  const any = known.map((name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|');
+  return text.replace(new RegExp(any, 'giu'), '{name}');
+}
+
+/** 他 / 她 standing for one person. 吉他, 其他 and 他们 / 她们 are other words; 尤其他 is 尤其 + 他. */
+const BARE_PRONOUN = /(?<!吉|(?<!尤)其)[他她](?!们)/u;
+/** Whether a wording calls the character anything but {name}. */
+function namesCharacter(wording: string, names: readonly string[]): boolean {
+  const rest = castFold(wording.replaceAll('{name}', ' '));
+  return BARE_PRONOUN.test(rest) || names.some((name) => name.trim() !== '' && rest.includes(castFold(name)));
+}
+
+/**
+ * The exact model-facing user message, without any name of the character. The persona and the 公开资料 travel together as the
+ * "personality" the system prompt describes. The existing wordings are trimmed (deterministically) so it never exceeds WORDINGS_USER_MAX.
+ */
 export function wordingsUserMessage(input: WordingsInput): string {
-  let existing = input.existing.slice(0, 30).map((line) => clip(line, 40));
+  const masked = (text: string, max: number) => clip(maskNames(text, input.names), max);
+  const personality = [masked(input.persona, 300), ...input.publicFacts.map((fact) => masked(fact, 60))].join('\n');
+  let existing = input.existing.slice(0, 30).map((line) => masked(line, 40));
   const build = () =>
     JSON.stringify({
-      name: clip(input.name, 20),
-      personality: clip(input.personality, 300),
+      personality,
       themes: COCREATION_POOL_THEMES.map(({ id, label }) => ({ id, label })),
       existing,
     });
@@ -51,8 +73,8 @@ export function wordingsUserMessage(input: WordingsInput): string {
   return message;
 }
 
-/** The reply must be exactly {"wordings":{<each theme id>:[...]}}; wordings that do not pass are dropped, a theme left with fewer than six refuses the whole answer. */
-export function parseWordings(text: string): WordingDrafts | null {
+/** The reply must be exactly {"wordings":{<each theme id>:[...]}}; wordings that do not pass, or that call the character by a name or by 他 / 她, are dropped; a theme left with fewer than six refuses the whole answer. */
+export function parseWordings(text: string, names: readonly string[]): WordingDrafts | null {
   try {
     const value = JSON.parse(text.trim()) as unknown;
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -77,7 +99,7 @@ export function parseWordings(text: string): WordingDrafts | null {
       for (const item of list) {
         if (typeof item !== 'string') continue;
         const wording = item.trim();
-        if (!cocreationWordingOk(wording) || seen.has(wording)) continue;
+        if (!cocreationWordingOk(wording) || seen.has(wording) || namesCharacter(wording, names)) continue;
         seen.add(wording);
         kept.push(wording);
       }
@@ -247,7 +269,7 @@ export class WebCocreationWordingGen {
       }),
       // The bill is recorded whatever the text turns out to be; the drafts land in the same transaction.
       judge: (answer): PaidVerdict<number> => {
-        const parsed = parseWordings(answer.text);
+        const parsed = parseWordings(answer.text, input.content.names);
         return {
           code: parsed ? null : 'COCREATION_WORDINGS_INVALID',
           land: () => (parsed ? input.land(parsed) : 0),

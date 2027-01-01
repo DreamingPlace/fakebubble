@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { installWebAdminActions } from '../../../../apps/server/admin/web-admin-actions.ts';
 import { routeWebAccountAdmin } from '../../../../apps/server/admin/web-account-admin-routes.ts';
-import { readDraft, saveDraft } from '../../../../apps/server/cast/cast-store.ts';
+import { publishDraft, readDraft, saveDraft } from '../../../../apps/server/cast/cast-store.ts';
 import { WebCocreationRelations } from '../../../../apps/server/cocreation/web-cocreation-relations.ts';
 import { routeWebCocreation } from '../../../../apps/server/cocreation/web-cocreation-routes.ts';
 import { purgeCocreation } from '../../../../apps/server/cocreation/web-cocreation-purge.ts';
@@ -27,6 +27,7 @@ import {
   clipPromptHash,
   CLIP_DIRECTION_PROMPT_SHA256,
 } from '../../../../apps/server/characters/clip-direction-prompt.ts';
+import { characterProfileHash } from '../../../../apps/server/characters/web-character-catalog.ts';
 import { PROMPTS_V7 } from '../../../../apps/server/generation/prompts.generated.ts';
 import {
   COCREATION_POOL_THEMES,
@@ -34,7 +35,7 @@ import {
 } from '../../../../packages/contracts/cocreation-wordings.ts';
 import { DomainError } from '../../../../packages/domain/errors.ts';
 import { T0, DAY, origin, tiersFixture } from '../../fixtures/invite-tiers.ts';
-import { sampleCastRaw, sampleId } from '../../fixtures/cast-sample.ts';
+import { SAMPLE_NAMES, sampleCastRaw, sampleId } from '../../fixtures/cast-sample.ts';
 import { installCocreationMarks } from '../../../../apps/server/cocreation/web-cocreation-marks-schema.ts';
 import { installCocreationRelations } from '../../../../apps/server/cocreation/web-cocreation-relations-schema.ts';
 
@@ -55,11 +56,34 @@ function setup(t: test.TestContext) {
   const f = tiersFixture(t, { stats: true, extras: true, cocreation: true });
   f.setNow(midnight + 3_600_000);
   f.store.db.exec(
-    'CREATE TABLE web_character_catalog(character_id TEXT PRIMARY KEY, version INTEGER, position INTEGER) STRICT',
+    `CREATE TABLE web_character_catalog(character_id TEXT PRIMARY KEY, version INTEGER, position INTEGER) STRICT;
+    CREATE TABLE web_character_versions(character_id TEXT, version INTEGER, profile_json TEXT, content_hash TEXT) STRICT`,
   );
   // console order is REVERSED: the last id comes first
   ids.forEach((id, index) => {
-    f.store.run('INSERT INTO character_templates(id,version,config_json) VALUES (?,1,?)', id, '{}');
+    const name = SAMPLE_NAMES[index]!;
+    const template = {
+      id,
+      name,
+      version: 1,
+      persona: `${name}慢热，朋友叫他${name.slice(-1)}${name.slice(-1)}。`,
+      publicFacts: [`${name}会弹吉他`, '养了一只猫'],
+    };
+    const profile = {
+      template,
+      presentation: {
+        displayName: `${name}儿`,
+        publicDescription: '',
+        welcome: { text: '来啦？', version: 'welcome-v1' },
+      },
+    } as never;
+    f.store.run('INSERT INTO character_templates(id,version,config_json) VALUES (?,1,?)', id, JSON.stringify(template));
+    f.store.run(
+      'INSERT INTO web_character_versions VALUES (?,1,?,?)',
+      id,
+      JSON.stringify(profile),
+      characterProfileHash(profile),
+    );
     f.store.run('INSERT INTO web_character_catalog VALUES (?,1,?)', id, ids.length - 1 - index);
   });
   const tokens = new Map<string, string>();
@@ -146,8 +170,9 @@ test('39b prompt: the new prompt is pinned (own hash) and the other pinned hashe
   assert.equal(clipPromptHash(), CLIP_DIRECTION_PROMPT_SHA256);
   assert.ok(!(Object.values(PROMPTS_V7) as string[]).includes(COCREATION_WORDINGS_PROMPT));
   const big = wordingsUserMessage({
-    name: '名'.repeat(50),
-    personality: '格'.repeat(900),
+    names: ['名'.repeat(50)],
+    persona: '格'.repeat(900),
+    publicFacts: Array.from({ length: 5 }, () => '实'.repeat(30)),
     existing: Array.from({ length: 80 }, () => '题'.repeat(60)),
   });
   assert.ok(big.length <= WORDINGS_USER_MAX);
@@ -157,15 +182,15 @@ test('39b parse: exactly the themes with a pool, six to ten wordings; bad ones a
   const full = Object.fromEntries(
     COCREATION_POOL_THEME_IDS.map((id) => [id, Array.from({ length: 12 }, (_, n) => `{name}问${id}${n}`)]),
   );
-  const ok = parseWordings(JSON.stringify({ wordings: full }))!;
+  const ok = parseWordings(JSON.stringify({ wordings: full }), [])!;
   assert.equal(ok['theme-know'].length, 10, 'at most ten');
   const short = { ...full, 'theme-know': ['a', 'b', 'c'] };
-  assert.equal(parseWordings(JSON.stringify({ wordings: short })), null);
+  assert.equal(parseWordings(JSON.stringify({ wordings: short }), []), null);
   const dirty = {
     ...full,
     'theme-know': [...full['theme-know']!.slice(0, 8), '', '带\n换行', full['theme-know']![0]!],
   };
-  assert.equal(parseWordings(JSON.stringify({ wordings: dirty }))!['theme-know'].length, 8);
+  assert.equal(parseWordings(JSON.stringify({ wordings: dirty }), [])!['theme-know'].length, 8);
   for (const bad of [
     'x',
     '[]',
@@ -173,7 +198,37 @@ test('39b parse: exactly the themes with a pool, six to ten wordings; bad ones a
     JSON.stringify({ wordings: full, x: 1 }),
     JSON.stringify({ wordings: { ...full, extra: [] } }),
   ])
-    assert.equal(parseWordings(bad), null, bad);
+    assert.equal(parseWordings(bad, []), null, bad);
+});
+
+test('wordings parse: one that names the character or says 他 / 她 for the character is rejected; {name} and words that only contain 他 pass', () => {
+  const names = ['林小满', '小满儿', '满满', 'Mandy'];
+  const good = Array.from({ length: 6 }, (_, n) => `{name}的第${n}个问题`);
+  const know = (extra: string[]) =>
+    parseWordings(
+      JSON.stringify({
+        wordings: Object.fromEntries(
+          COCREATION_POOL_THEME_IDS.map((id) => [id, id === 'theme-know' ? [...extra, ...good] : good]),
+        ),
+      }),
+      names,
+    )!['theme-know'];
+  for (const bad of [
+    '林小满是什么样的人？',
+    '小满儿最近在忙什么？',
+    '你会叫{name}满满吗？',
+    'mandy有哪些小习惯？',
+    '他平时是个怎样的人？',
+    '你觉得她像什么动物？',
+    '{name}难过时，谁能哄好他？',
+    '你尤其他哪一点？',
+  ])
+    assert.deepEqual(know([bad]), good, bad);
+  const passing = ['{name}会弹吉他吗？', '{name}和其他人有什么不同？', '{name}会怎么介绍朋友们，他们又怎么说？'];
+  assert.deepEqual(know(passing), [...passing, ...good]);
+  // a theme left with fewer than six refuses the answer
+  const named = Object.fromEntries(COCREATION_POOL_THEME_IDS.map((id) => [id, [...good.slice(1), '林小满呢？']]));
+  assert.equal(parseWordings(JSON.stringify({ wordings: named }), names), null);
 });
 
 test('39b pool CRUD: permissions, CSRF, idempotency, limits', async (t) => {
@@ -404,12 +459,13 @@ function genSetup(t: test.TestContext) {
     `INSERT INTO web_instance(singleton,instance_id) SELECT 1,'inst-1' WHERE NOT EXISTS (SELECT 1 FROM web_instance)`,
   );
   const events: string[] = [];
+  const sent: string[] = [];
   const drafts = (n = 8) =>
     JSON.stringify({
       wordings: Object.fromEntries(
         COCREATION_POOL_THEMES.map((theme) => [
           theme.id,
-          Array.from({ length: n }, (_, i) => `{name}的${theme.label}${i}`),
+          Array.from({ length: n }, (_, i) => `{name}的问题${theme.id}${i}`),
         ]),
       ),
     });
@@ -432,8 +488,9 @@ function genSetup(t: test.TestContext) {
   };
   const model = {
     model: 'deepseek-flash',
-    async completePlain(input: { system: string }) {
+    async completePlain(input: { system: string; user: string }) {
       events.push('send');
+      sent.push(input.user);
       assert.equal(input.system, COCREATION_WORDINGS_PROMPT);
       return reply();
     },
@@ -454,7 +511,7 @@ function genSetup(t: test.TestContext) {
         body: { ok: boolean; totalMicros: number; items: unknown[] };
       }
     ).body;
-  return { s, events, gen, estimate, setReply: (next: typeof reply) => (reply = next) };
+  return { s, events, sent, gen, estimate, setReply: (next: typeof reply) => (reply = next) };
 }
 
 test('39b 生成: estimate first; the budget is reserved BEFORE the call; drafts land switched OFF; a replay never sends again', async (t) => {
@@ -521,13 +578,62 @@ test('39b 生成: estimate first; the budget is reserved BEFORE the call; drafts
     ],
     [id.text],
   );
-  // a generation names the character and uses its cast personality (the model sees it)
-  assert.match(wordingsUserMessage({ name: '瓜瓜', personality: 'x', existing: [] }), /瓜瓜/);
   // permission: a reader cannot generate (checked above too); the owner/manager can
   await assert.rejects(
     async () => s.admin('wordings/generate', { characterId: c, requestId: 'g9', acknowledgeMicros: 1e9 }, s.reader),
     /ADMIN_PERMISSION_REQUIRED/,
   );
+});
+
+test('生成 reads the published persona and 公开资料, and the request carries no name of the character', async (t) => {
+  const { s, sent, estimate, setReply } = genSetup(t);
+  const c = ids[0]!,
+    name = SAMPLE_NAMES[0]!,
+    last = name.slice(-1);
+  // the sample cast also holds characters the catalog of this test does not
+  for (let i = ids.length; i < SAMPLE_NAMES.length; i++)
+    s.f.store.run('INSERT INTO character_templates(id,version,config_json) VALUES (?,1,?)', sampleId(i), '{}');
+  publishDraft(s.f.store as never, s.f.clock(), readDraft(s.f.store as never).revision);
+  await add(s, c, 'theme-know', `${name}儿小时候什么样？`, 'named');
+  const generate = async (requestId: string) =>
+    (
+      (await s.admin('wordings/generate', {
+        characterId: c,
+        requestId,
+        acknowledgeMicros: (await estimate()).totalMicros,
+      })) as { body: { added: number } }
+    ).body.added;
+  assert.equal(await generate('n1'), 32);
+  const request = JSON.parse(sent[0]!) as { personality: string; existing: string[] };
+  assert.deepEqual(Object.keys(request), ['personality', 'themes', 'existing']);
+  assert.equal(request.personality, '{name}慢热，朋友叫他{name}。\n{name}会弹吉他\n养了一只猫');
+  assert.deepEqual(request.existing, ['{name}小时候什么样？']);
+  for (const called of [name, `${name}儿`, `小${last}`, `${last}${last}`, `${name.slice(0, 1)}同学`])
+    assert.ok(!sent[0]!.includes(called), called);
+  // the stored entry keeps the text it was written with
+  const entries = ((await s.admin('wordings/list', {})) as { body: { entries: { text: string }[] } }).body.entries;
+  assert.ok(entries.some((entry) => entry.text === `${name}儿小时候什么样？`));
+  // an answer that uses the cast's alias, the display name or 他 adds only what is left
+  setReply(async () => ({
+    text: JSON.stringify({
+      wordings: Object.fromEntries(
+        COCREATION_POOL_THEME_IDS.map((id) => [
+          id,
+          [
+            ...Array.from({ length: 6 }, (_, i) => `{name}的新问题${id}${i}`),
+            `${last}${last}呢？`,
+            `${name}儿呢？`,
+            '他呢？',
+          ],
+        ]),
+      ),
+    }),
+    inputTokens: 300,
+    outputTokens: 700,
+    model: 'deepseek-flash',
+    receipt: { id: 'fake' },
+  }));
+  assert.equal(await generate('n2'), 30);
 });
 
 test('39b 生成: an UNKNOWN call is never retried and its hold is never released; an unreadable answer is billed and adds nothing', async (t) => {
