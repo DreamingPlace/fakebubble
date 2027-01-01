@@ -9,6 +9,10 @@ them), a list of `{ date, text }`. The key is absent when there are no items, so
 there is no table and no migration. It is edited in 角色工作台 → 身份与展示, under [公开资料](public-facts.md), with the ordinary
 draft save (the character's edit permission), and reaches players' chats when the draft is published, as every template change does.
 
+A 共创 note of the theme 「他的近况」 is adopted into it by default, as one more item dated the day of adoption (`withRecentNews` in
+`packages/contracts/cocreation-adopt.ts`, see [part-55](part-55.md)). A full list or a note over 60 characters is refused by name;
+nothing stored is dropped to make room.
+
 ## What the models read
 
 A request never carries the stored list. When it is built (`recentNewsAt` in `today-context.ts`), the items dated today or one of
