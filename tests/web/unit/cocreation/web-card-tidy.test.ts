@@ -5,6 +5,7 @@ import { BOUNDARY_FIELDS, PROFILE_LIMITS } from '../../../../apps/server/charact
 import { validatedTemplate } from '../../../../apps/server/characters/template-validation.ts';
 import { cardTidyUserMessage } from '../../../../apps/server/cocreation/web-card-tidy.ts';
 import {
+  applyCardChanges,
   cardCanon,
   cardPlaces,
   parseCardAnswer,
@@ -485,4 +486,42 @@ test('近期动态: a correction names the stored item, and no change takes away
     [LOST],
     'nor one that ends before it',
   );
+});
+
+test('reviewed changes are written whatever order they are listed in: one that waits for another is tried after it', () => {
+  // The item replaces words that the other change brings; the list has 近期动态 first.
+  const brings = [
+    change('neverSay', '从不说累'),
+    news('哭了一场', { lasting: { field: 'neverSay', text: '偶尔说累', replaces: '从不说累' } }),
+  ];
+  const added = review(template(), ...brings);
+  assert.deepEqual([added.leftOut, added.changes.map((entry) => entry.field)], [[], ['recentNews', 'neverSay']]);
+  const written = applyCardChanges(template(), added.changes, check);
+  assert.deepEqual(written.refused, []);
+  assert.equal(written.template.recentNews!.length, 1);
+
+  // The corrected item lets go of the words the other change replaces; the list has them the other way round too.
+  const old = {
+    date: TODAY,
+    text: '搬到四楼',
+    lasting: { field: 'publicFacts', text: '住在四楼', replaces: '住在三楼' },
+  };
+  const from = template({}, { publicFacts: ['住在三楼'], recentNews: [old] } as Partial<CharacterTemplate>);
+  const { changes } = review(
+    from,
+    news('搬到校外', { replaces: '1' }),
+    change('publicFacts', '住校外', { replaces: '住在三楼' }),
+  );
+  for (const order of [changes, changes.toReversed()]) {
+    const { template: next, refused } = applyCardChanges(from, order, check);
+    assert.deepEqual(
+      [refused, next.publicFacts, next.recentNews],
+      [[], ['住校外'], [{ date: TODAY, text: '搬到校外' }]],
+    );
+  }
+  // Two that want the same words: the first has them, the second is named.
+  const twice = [changes[1]!, { ...changes[1]!, text: '住城里' } as (typeof changes)[number]];
+  assert.deepEqual(applyCardChanges(template({}, { publicFacts: ['住在三楼'] }), twice, check).refused, [
+    { at: 1, reason: MISSING },
+  ]);
 });

@@ -50,7 +50,7 @@ export const requestIdOk = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_.-]{1,128}$/.test(value);
 type CharacterDrafts = Pick<
   WebCharacterAdmin,
-  'adoptIntoDraft' | 'editableProfile' | 'authorizeEdit' | 'requireOwnLasting'
+  'adoptIntoDraft' | 'editableProfile' | 'authorizeEdit' | 'requireOwnLasting' | 'otherTemplates'
 >;
 const PAGE = 30;
 const BULK_LIMIT = 100;
@@ -980,17 +980,18 @@ export class WebCocreation {
   unadopt(auth: Auth, id: unknown, ordinal: unknown) {
     const actor = this.actor(auth, 'cocreation.manage');
     ensure(Number.isSafeInteger(ordinal) && (ordinal as number) >= 0 && (ordinal as number) <= 11, 'INVALID_REQUEST');
-    return this.store.transaction(() => {
-      const row = this.row(id);
-      const cleared = this.store.run(
-        'UPDATE web_cocreation_answers SET adopted_at=NULL,adopted_by=NULL WHERE submission_id=? AND ordinal=? AND adopted_at IS NOT NULL',
-        row.id,
-        ordinal as number,
-      );
-      ensure(cleared.changes === 1, 'NOT_FOUND');
-      this.audit(actor.memberId, `cocreation-unadopted:${ordinal as number}`, row.id);
-      return { id: row.id, ordinal: ordinal as number };
-    });
+    return this.store.transaction(() => this.takeBack(actor.memberId, id, ordinal as number));
+  }
+  protected takeBack(actorId: string, id: unknown, ordinal: number) {
+    const row = this.row(id);
+    const cleared = this.store.run(
+      'UPDATE web_cocreation_answers SET adopted_at=NULL,adopted_by=NULL WHERE submission_id=? AND ordinal=? AND adopted_at IS NOT NULL',
+      row.id,
+      ordinal,
+    );
+    ensure(cleared.changes === 1, 'NOT_FOUND');
+    this.audit(actorId, `cocreation-unadopted:${ordinal}`, row.id);
+    return { id: row.id, ordinal };
   }
 
   /**

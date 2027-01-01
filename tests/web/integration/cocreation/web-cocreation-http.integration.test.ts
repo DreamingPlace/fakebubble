@@ -205,6 +205,17 @@ test('co-creation over real HTTP: open to every session, idempotent, limited per
   );
   await f.call(`${API}/admin/cocreation/list`, owner, { ...filters, query: '哎呀妈呀' });
   await f.call(`${API}/admin/cocreation/list`, owner, { ...filters, status: 'done' }, 400);
+  // 整理台: its tables are there, and what is typed on it may be as long as a profile, where other inbox actions keep the small body.
+  const desk = `${API}/admin/cocreation/card/desk`,
+    named = { id: 'no-such-desk', revision: 1 };
+  assert.deepEqual(await f.call(`${desk}/list`, owner, {}), { desks: [] });
+  const items = [{ id: 1, edit: { text: '字'.repeat(20_000) }, checked: true, takenBack: false }];
+  assert.equal((await f.call(`${desk}/save`, owner, { ...named, items }, 404)).error.code, 'NOT_FOUND');
+  const write = { ...named, items, expectedRevision: null, acceptSimilar: false };
+  assert.equal((await f.call(`${desk}/write`, owner, write, 404)).error.code, 'NOT_FOUND');
+  await f.call(`${desk}/drop`, owner, { ...named, items }, 413);
+  await f.call(`${desk}/list`, reader, {}, 403);
   // Players have no way in.
   await f.call(`${API}/admin/cocreation/list`, invited, filters, 401);
+  await f.call(`${desk}/list`, invited, {}, 401);
 });

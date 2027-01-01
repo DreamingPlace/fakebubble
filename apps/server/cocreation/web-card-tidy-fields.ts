@@ -62,11 +62,8 @@ type Place = { field: CardField; part: string; replaces: string; notes: number[]
 type TextProposal = Place & { text: string };
 type ExampleProposal = Place & { player: string; reply: string[] };
 /** One item of 近期动态 as the model writes it: a lasting line names its field as the model reads it ('' replaces nothing). */
-type NewsProposal = Place & {
-  date: string;
-  text: string;
-  lasting: { field: string; text: string; replaces: string } | null;
-};
+type NewsWords = { date: string; text: string; lasting: { field: string; text: string; replaces: string } | null };
+type NewsProposal = Place & NewsWords;
 type Proposal = TextProposal | ExampleProposal | NewsProposal;
 type LeftOut = { note: number; detail: string; reason: string };
 export type CardAnswer = { changes: Proposal[]; leftOut: LeftOut[] };
@@ -97,6 +94,11 @@ const TOO_LONG = '放进去会超过这一栏的上限。';
 /** The name the model reads a lasting line's field by (and back). */
 const lastingName = (field: LastingField) => (field === 'publicFacts' ? field : CORE_FIELD_KEYS[field]);
 const lastingField = (name: string) => LASTING_FIELDS.find((field) => lastingName(field) === name);
+const newsWords = ({ date, text, lasting }: RecentNewsItem): NewsWords => ({
+  date,
+  text,
+  lasting: lasting ? { field: lastingName(lasting.field), text: lasting.text, replaces: lasting.replaces ?? '' } : null,
+});
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -146,14 +148,7 @@ export function cardPlaces(template: CharacterTemplate) {
     {
       field: 'recentNews' as const,
       part: '',
-      items: news.map(({ date, text, lasting }, index) => ({
-        n: index + 1,
-        date,
-        text,
-        lasting: lasting
-          ? { field: lastingName(lasting.field), text: lasting.text, replaces: lasting.replaces ?? '' }
-          : null,
-      })),
+      items: news.map((item, index) => ({ n: index + 1, ...newsWords(item) })),
       room: room(RECENT_NEWS_MAX, news.length),
     },
     ...CORE_FIELDS.filter((field) => cardEditable(settings, field)).map((field) => {
@@ -202,6 +197,8 @@ const plain = (value: unknown, max: number): value is string =>
   value === value.trim() &&
   len(value) <= max &&
   !/[\u0000-\u0009\u000b-\u001f\u007f]/u.test(value);
+/** One text of a proposal, from the model or typed by an administrator. The field's own limit is checked when it is tried. */
+export const cardTextOk = (value: unknown): value is string => plain(value, PROFILE_LIMITS.persona);
 const keysAre = (value: Record<string, unknown>, keys: string) => Object.keys(value).sort().join(',') === keys;
 const DETAIL_MAX = 400;
 const REASON_MAX = 200;
@@ -220,7 +217,7 @@ export function parseCardAnswer(reply: string, notes: number): CardAnswer | null
     keysAre(raw, 'field,replaces,text') &&
     lastingField(String(raw.field)) !== undefined &&
     typeof raw.replaces === 'string' &&
-    plain(raw.text, PROFILE_LIMITS.persona);
+    cardTextOk(raw.text);
   const proposal = (raw: unknown): raw is Proposal => {
     if (!isObject(raw)) return false;
     const example = raw.field === 'dialogueExamples';
@@ -242,11 +239,8 @@ export function parseCardAnswer(reply: string, notes: number): CardAnswer | null
       raw.notes.every(noteOk) &&
       new Set(raw.notes).size === raw.notes.length &&
       (example
-        ? plain(raw.player, PROFILE_LIMITS.persona) &&
-          Array.isArray(raw.reply) &&
-          raw.reply.length > 0 &&
-          raw.reply.every((line) => plain(line, PROFILE_LIMITS.persona))
-        : plain(raw.text, PROFILE_LIMITS.persona)) &&
+        ? cardTextOk(raw.player) && Array.isArray(raw.reply) && raw.reply.length > 0 && raw.reply.every(cardTextOk)
+        : cardTextOk(raw.text)) &&
       (!news || (typeof raw.date === 'string' && (raw.lasting === null || lasting(raw.lasting))))
     );
   };
@@ -351,7 +345,7 @@ const replacing = (template: CharacterTemplate) => {
 const LOST = '这样改之后，已有的近期动态过期时就找不到要替换的原文了。';
 
 /** The item as the draft stores it, or why it cannot be one. */
-function newsItem({ date, text, lasting }: NewsProposal): RecentNewsItem {
+function newsItem({ date, text, lasting }: NewsWords): RecentNewsItem {
   if (text.length > RECENT_NEWS_MAX_LENGTH || text.includes('\n'))
     return fail(`近期动态每条只写一行，最多 ${RECENT_NEWS_MAX_LENGTH} 字。`);
   if (!validRecentNews([{ date, text }])) return fail('近期动态的日期不对。');
@@ -423,6 +417,16 @@ function reasonOf(error: unknown): string {
 
 /** What a proposal is checked against besides the template: the character's own day, and the save's comparison with the other characters. */
 export type CardCheck = { today: string; requireOwnLasting: (template: CharacterTemplate) => void };
+/** The template with one proposal in it, when the draft save would take it and no stored 近期动态 loses the words it will replace. */
+function tried(current: CharacterTemplate, change: Proposal, check: CardCheck): CharacterTemplate {
+  const next = validatedTemplate(applied(current, change, check.today));
+  const after = replacing(next);
+  // The item a correction takes out is not one that loses its words.
+  const corrected = isNews(change) ? newsAt(current, change) : -1;
+  if (replacing(current).some((found, index) => found && index !== corrected && !after[index])) fail(LOST);
+  if (isNews(change)) check.requireOwnLasting(next);
+  return next;
+}
 /**
  * The answer as the administrator gets it. Each change is tried in turn on a copy of the template; one that does not fit is listed as
  * left out for every note it came from, and a note the model did not mention at all is listed too, so no note disappears.
@@ -440,12 +444,7 @@ export function reviewCard(
     const { field, part, replaces, notes: from } = change;
     const place = { field, part, notes: from };
     try {
-      const next = validatedTemplate(applied(current, change, check.today));
-      const after = replacing(next);
-      // The item a correction takes out is not one that loses its words.
-      const corrected = isNews(change) ? newsAt(current, change) : -1;
-      if (replacing(current).some((found, index) => found && index !== corrected && !after[index])) fail(LOST);
-      if (isNews(change)) check.requireOwnLasting(next);
+      const next = tried(current, change, check);
       if (isExample(change)) {
         const { player, reply } = change;
         const old = replaces === '' ? undefined : exampleAt(current, change)?.example;
@@ -462,7 +461,7 @@ export function reviewCard(
         );
       } else if (isNews(change)) {
         const item = newsItem(change);
-        const old = current.recentNews?.[corrected];
+        const old = current.recentNews?.[newsAt(current, change)];
         changes.push(
           old ? { ...place, kind: 'replace', replaces: old, item } : { ...place, kind: 'append', replaces: null, item },
         );
@@ -483,4 +482,74 @@ export function reviewCard(
     changes: changes.sort((a, b) => CARD_FIELDS.indexOf(a.field) - CARD_FIELDS.indexOf(b.field)),
     leftOut: leftOut.sort((a, b) => a.note - b.note),
   };
+}
+
+// ---- writing reviewed proposals -----------------------------------------------------------------------------------------
+
+/** A reviewed change as the proposal it came from. An example or item it replaces is found by its words: its number may have moved since. */
+function proposalOf(template: CharacterTemplate, change: CardChange): Proposal {
+  const { field, part, notes } = change;
+  const place = { field, part, notes };
+  /** The number of the one stored entry that reads as `old` does; '' when nothing is replaced. */
+  const numberOf = (old: unknown, stored: { n: number; words: unknown }[]) => {
+    if (old === null) return '';
+    const found = stored.filter(({ words }) => JSON.stringify(words) === JSON.stringify(old));
+    return found.length === 1 ? `${found[0]!.n}` : fail(MISSING);
+  };
+  if ('item' in change) {
+    const stored = (template.recentNews ?? []).map((item, index) => ({ n: index + 1, words: newsWords(item) }));
+    const old = change.replaces && newsWords(change.replaces);
+    return { ...place, ...newsWords(change.item), replaces: numberOf(old, stored) };
+  }
+  if (!('player' in change)) return { ...place, replaces: change.replaces ?? '', text: change.text };
+  const stored = readBank(template).map(({ index, situation, example }) => ({
+    n: index + 1,
+    words: { situation, player: example.player ?? '', reply: example.reply ?? [] },
+  }));
+  return { ...place, player: change.player, reply: change.reply, replaces: numberOf(change.replaces, stored) };
+}
+
+/**
+ * Puts reviewed changes into a template, each under the same checks as when it was proposed. One that does not fit changes nothing and is
+ * named by its place in `changes`, with the reason. The list is by field, not in the order the changes were reviewed, and one may wait
+ * for another (a 近期动态 replaces words that a new line brings, or a corrected one lets go of them): what did not fit is tried again
+ * for as long as something else did.
+ */
+export function applyCardChanges(template: CharacterTemplate, changes: readonly CardChange[], check: CardCheck) {
+  let current = validatedTemplate(template);
+  let waiting = changes.map((_, at) => at);
+  for (;;) {
+    const refused: { at: number; reason: string }[] = [];
+    for (const at of waiting)
+      try {
+        current = tried(current, proposalOf(current, changes[at]!), check);
+      } catch (error) {
+        refused.push({ at, reason: reasonOf(error) });
+      }
+    if (refused.length === 0 || refused.length === waiting.length) return { template: current, refused };
+    waiting = refused.map(({ at }) => at);
+  }
+}
+
+/** A 近期动态 an administrator typed: the item as the draft stores it, why it cannot be one, or null when it has not that shape. */
+export function typedNews(raw: unknown): { item: RecentNewsItem } | { reason: string } | null {
+  const shaped = (value: unknown, needed: string, optional: string): value is Record<string, unknown> =>
+    isObject(value) && [needed, `${needed},${optional}`].some((keys) => keysAre(value, keys.split(',').sort().join()));
+  const text = (...values: unknown[]) => values.every((value) => typeof value === 'string');
+  if (!shaped(raw, 'date,text', 'lasting') || !text(raw.date, raw.text)) return null;
+  const { lasting } = raw;
+  if (
+    lasting !== undefined &&
+    !(
+      shaped(lasting, 'field,text', 'replaces') &&
+      (LASTING_FIELDS as readonly unknown[]).includes(lasting.field) &&
+      text(lasting.text, lasting.replaces ?? '')
+    )
+  )
+    return null;
+  try {
+    return { item: newsItem(newsWords(raw as unknown as RecentNewsItem)) };
+  } catch (error) {
+    return { reason: reasonOf(error) };
+  }
 }

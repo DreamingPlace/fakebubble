@@ -208,7 +208,7 @@ function harness(t: test.TestContext, script: Script) {
     settled: 0,
     settleCalls: 0,
     providerCalls: 0,
-    /** Drafts the wordings ledger was asked to write into the pool. */
+    /** Times a ledger that stores its answer elsewhere (the wording pool, the 整理台) was asked to. */
     lands: 0,
     sends: [] as string[],
     release: [] as Array<() => void>,
@@ -398,6 +398,7 @@ function rig(name: Ledger, h: Harness): Rig {
               .template as unknown as CharacterTemplate,
             requireOwnLasting: () => {},
             notes: [{ id: 'submission-1', ordinal: 0, at: T0, question: '早上做什么？', text: '宿舍夜谈' }],
+            land: () => void h.state.lands++,
           });
           return changes.map((change) => `${change.kind}:${change.field}`).join();
         },
@@ -481,9 +482,9 @@ function observe(name: Ledger, h: Harness, result: string, logs: Record<string, 
   assert.equal(own.held_micros, heldSum, 'the local hold is exactly the attempts that still hold');
   assert.equal(own.spent_micros, chargedSum, 'the local spending is exactly the known bills');
   assert.deepEqual([other.held_micros, other.spent_micros], [0, 0], 'the other provider is never touched');
-  if (name === 'cocreation-wordings') {
+  if (name === 'cocreation-wordings' || name === 'card-tidy') {
     const answered = rows.filter((row) => row.state === 'known' && row.outcome === 'succeeded').length;
-    assert.equal(h.state.lands, answered, 'drafts land only together with a known bill');
+    assert.equal(h.state.lands, answered, 'an answer lands only together with a known bill');
   }
   return {
     result,

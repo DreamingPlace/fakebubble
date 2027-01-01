@@ -231,7 +231,8 @@ const textsIn = (value: unknown): string[] =>
 
 /**
  * What an adoption compares with the other characters (`checkIndependence`): the 说话档案 lines and the text of every other field an
- * answer can be adopted into. Those are prose, so they are compared sentence by sentence: one copied sentence of a long paragraph counts.
+ * answer can be adopted into, and the 经历 cards (`background`): no answer goes there, but one may repeat another character's. Those are
+ * prose, so they are compared sentence by sentence: one copied sentence of a long paragraph counts.
  */
 export function adoptionLines(template: unknown): { text: string }[] {
   const { persona, publicFacts, recentNews } = (template ?? {}) as {
@@ -243,6 +244,7 @@ export function adoptionLines(template: unknown): { text: string }[] {
   const prose = [
     persona,
     publicFacts,
+    settings.background,
     // the text only: two characters with an item of the same day are not alike
     validRecentNews(recentNews) ? recentNews.map((item) => item.text) : [],
     settings.interests,
