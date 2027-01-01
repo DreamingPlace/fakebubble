@@ -21,7 +21,6 @@ import {
   type AdoptTarget,
 } from '../../../../../packages/contracts/cocreation-adopt.ts';
 import { SPEECH_PROFILE_ERROR_TEXT } from '../../../../../packages/contracts/speech-profile.ts';
-import { localTime } from '../../../../../packages/domain/schedule.ts';
 import { RELATION_ADOPT_ERROR_TEXT } from '../../../../../packages/contracts/cocreation-relations.ts';
 import {
   DAILY_LIFE_LABEL,
@@ -74,6 +73,10 @@ import type {
   RelationDetail,
 } from '../../services/cocreation-admin-api.ts';
 import { openTable } from './ui/open-table.ts';
+
+/** Today as YYYY-MM-DD on the character's own calendar. */
+const todayIn = (timeZone: string) =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now());
 
 type Deps = {
   api: Pick<CocreationAdminClient, 'list' | 'detail' | 'setStatus' | 'star' | 'note' | 'adopt'> &
@@ -1013,7 +1016,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
           template: target.template,
           field,
           ...(dayPartOf(answer.cardId) ? { part: dayPartOf(answer.cardId)! } : {}),
-          today: localTime(Date.now(), target.base.template.schedule.timeZone).date,
+          today: todayIn(target.base.template.schedule.timeZone),
           source,
           character: nameOf(current.characterId),
           readOnly: !deps.canManage() || (deps.canEditCharacter ? !deps.canEditCharacter(current.characterId) : false),
