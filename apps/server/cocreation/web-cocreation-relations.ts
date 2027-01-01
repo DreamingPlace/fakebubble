@@ -823,8 +823,8 @@ export class WebCocreationRelations extends WebCocreation {
       );
       const others = characterDrafts.otherTemplates(row.character_id);
       const { level } = checkIndependence(profile.template, template, others, adoptionLines);
-      ensure(level !== 'block', 'ADOPT_TOO_SIMILAR');
-      ensure(level === 'ok' || item.acceptSimilar, 'ADOPT_SIMILAR');
+      if (level === 'block') throw new CocreationAdoptError('ADOPT_TOO_SIMILAR');
+      if (level === 'warn' && !item.acceptSimilar) throw new CocreationAdoptError('ADOPT_SIMILAR');
       return { ...profile, template };
     });
     this.adopt(actor.memberId, row.id, item.ordinal);
