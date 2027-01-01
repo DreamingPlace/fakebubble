@@ -349,7 +349,7 @@ test('a 「他会怎么回」 note is adopted into 说话样本; a note of the r
   assert.match(String((settings as { speechStyle: unknown }).speechStyle), /又来了/);
 });
 
-test('a 「他的近况」 note is adopted into 近期动态 under the day of the character, a second one joins it, and one over 60 characters is refused', (t) => {
+test('a 「他的近况」 note is adopted into 近期动态 under the day of the character, a second one joins it, and one over 50 characters is refused', (t) => {
   const s = setup(t);
   const note = (text: string) =>
     s.card(s.player(), 'jojo', [{ cardId: 'theme-recent', text, wording: '他最近在忙什么' }]).submissionId;
@@ -366,11 +366,18 @@ test('a 「他的近况」 note is adopted into 近期动态 under the day of th
     { date: day, text: '刚学会做红烧肉' },
     { date: next, text: '在准备考试' },
   ]);
-  assert.equal(adopt(s, [{ id: note('长'.repeat(61)), ordinal: 0 }])[0]!.code, 'ADOPT_NEWS_INVALID');
+  assert.equal(adopt(s, [{ id: note('长'.repeat(51)), ordinal: 0 }])[0]!.code, 'ADOPT_NEWS_INVALID');
   const persona = note('其实在练舞');
   assert.equal(adopt(s, [{ id: persona, ordinal: 0, destination: { field: 'persona' } }])[0]!.ok, true);
   assert.match(stored().persona, /其实在练舞/, 'the administrator can still pick another field');
   assert.equal(stored().recentNews!.length, 2);
+  // once the stored items are over, the next adoption keeps only what still counts
+  s.f.setNow(s.f.clock() + 9 * DAY);
+  assert.equal(adopt(s, [{ id: note('刚搬了新家'), ordinal: 0 }])[0]!.ok, true);
+  assert.deepEqual(
+    stored().recentNews!.map((item) => item.text),
+    ['刚搬了新家'],
+  );
 });
 
 test('55: an answer already adopted answers duplicate and pays nothing again; a failure is named per item and the rest go on', (t) => {

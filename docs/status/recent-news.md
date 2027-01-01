@@ -11,6 +11,10 @@ that field. The key is absent when there are no items, so such a template serial
 migration. It is edited in 角色工作台 → 身份与展示, under [公开资料](public-facts.md), with the ordinary draft save (the character's
 edit permission), and reaches players' chats when the draft is published, as every template change does.
 
+A 共创 note of the theme 「他的近况」 is adopted into it by default, as one more item dated the day of adoption and without a lasting
+line (`withRecentNews` in `packages/contracts/cocreation-adopt.ts`, see [part-55](part-55.md)). A full list or a note over 50
+characters is refused by name; an item that still counts is never dropped to make room.
+
 ## When an item is over
 
 An item counts on its day and the 8 days after it, by the character's own calendar (`schedule.timeZone`): dated 28 November, it is
@@ -34,10 +38,6 @@ limits only.
 
 A 预演 proves a publish only while its card is the card as it reads at the publish: once an item ends, a 预演 from before is no proof
 and a new one of the same draft is needed. 资料改动 shows each item with what its lasting line will do, so it is approved there.
-
-A 共创 note of the theme 「他的近况」 is adopted into it by default, as one more item dated the day of adoption (`withRecentNews` in
-`packages/contracts/cocreation-adopt.ts`, see [part-55](part-55.md)). A full list or a note over 60 characters is refused by name;
-nothing stored is dropped to make room.
 
 ## What the models read
 

@@ -614,10 +614,10 @@ test('a 「他的近况」 note opens on 近期动态: the box holds the new ite
   await saveDraft(f);
   assert.deepEqual(savedNews(f), [old, { date: today, text: '刚学会做红烧肉' }]);
 
-  const long = setup(t, withNews([old], '长'.repeat(61)));
+  const long = setup(t, withNews([old], '长'.repeat(51)));
   await long.inbox.load();
   await add(long, 0);
-  assert.match(long.q('.cc-adopt-error')!.textContent, /最多 60 字/);
+  assert.match(long.q('.cc-adopt-error')!.textContent, /最多 50 字/);
   await saveDraft(long);
   assert.equal(callsOf(long, 'save').length, 0);
   box(long).type_('在准备考试');
@@ -632,14 +632,14 @@ test('a 「他的近况」 note opens on 近期动态: the box holds the new ite
   await saveDraft(full);
   assert.equal(callsOf(full, 'save').length, 0);
 
-  // An emptied box never takes the stored items away.
+  // An emptied box has nothing to add: nothing is saved and the note is not marked as adopted.
   const emptied = setup(t, withNews([old]));
   await emptied.inbox.load();
   await add(emptied, 0);
   box(emptied).type_('');
   await saveDraft(emptied);
-  for (const call of callsOf(emptied, 'save'))
-    assert.deepEqual((call.args[2] as CharacterProfile).template.recentNews, [old]);
+  assert.equal(emptied.q('.cc-adopt-error')!.hidden, false);
+  assert.deepEqual([callsOf(emptied, 'save').length, callsOf(emptied, 'adopt').length], [0, 0]);
 });
 
 test('a 核心卡 field that the note would take over 300 characters says so in the box, and nothing is saved until it fits', async (t) => {

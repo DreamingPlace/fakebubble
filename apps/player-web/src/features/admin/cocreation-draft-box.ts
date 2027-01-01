@@ -292,8 +292,8 @@ export function draftBox(options: {
         if (error) return { ok: false, error };
         if (field === 'recentNews') {
           const added = news();
-          // an emptied box adds nothing: the stored items go back as they were
-          return { ok: true, value: added && 'value' in added ? added.value : template?.recentNews };
+          if (added && 'value' in added) return { ok: true, value: added.value };
+          return { ok: false, error: added?.error ?? ADOPT_ERROR_TEXT.ADOPT_TEXT_REQUIRED! };
         }
         return { ok: true, value: text.area.value === '' && original === undefined ? undefined : text.area.value };
       },

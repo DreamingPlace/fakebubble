@@ -140,8 +140,8 @@ export const ADOPT_ERROR_TEXT: Record<string, string> = {
 };
 
 /**
- * 近期动态 with one more item, dated `today` (a day of the character's own calendar). Nothing stored is dropped to make room, not even an
- * item that is too old to be sent: throws ADOPT_TEXT_REQUIRED, ADOPT_NEWS_INVALID or ADOPT_NEWS_FULL.
+ * 近期动态 with one more item, dated `today` (a day of the character's own calendar). `stored` is the list as the
+ * template reads that day, so items that are over are already out of it; nothing else is dropped to make room: throws ADOPT_TEXT_REQUIRED, ADOPT_NEWS_INVALID or ADOPT_NEWS_FULL.
  */
 export function withRecentNews(stored: unknown, text: string, today: string) {
   const item = { date: today, text: text.trim() };

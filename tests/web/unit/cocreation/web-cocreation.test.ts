@@ -1103,7 +1103,7 @@ test('adoption writes 幽默方式 and 绝不会说的话 as 核心卡 fields an
   for (const field of ADOPT_FIELDS) assert.ok(ADOPT_FIELD_LABELS[field], `${field} has a label`);
 });
 
-test('a 「他的近况」 note goes into 近期动态 by default, dated the day it is adopted; 60 characters, one line, eight items', () => {
+test('a 「他的近况」 note goes into 近期动态 by default, dated the day it is adopted; 50 characters, one line, eight items', () => {
   const note = (text: string) => ({ kind: 'text', text, cardId: 'theme-recent', targetField: 'free' }) as const;
   assert.deepEqual(defaultDestination(note('x')), { field: 'recentNews' });
   assert.deepEqual(defaultDestination({ ...note('x'), cardId: 'free' }), { field: 'persona' });
@@ -1115,12 +1115,12 @@ test('a 「他的近况」 note goes into 近期动态 by default, dated the day
   assert.deepEqual(once, { persona: 'p', recentNews: [{ date: '2026-12-01', text: '刚学会做红烧肉' }] });
   assert.deepEqual(empty, { persona: 'p' }, 'the input is never changed');
   let full: Loose = once;
-  assert.throws(() => adopt(once, '长'.repeat(61)), /ADOPT_NEWS_INVALID/);
+  assert.throws(() => adopt(once, '长'.repeat(51)), /ADOPT_NEWS_INVALID/);
   assert.throws(() => adopt(once, '两\n行'), /ADOPT_NEWS_INVALID/);
   assert.throws(() => adopt(once, ' '), /ADOPT_TEXT_REQUIRED/);
-  for (let n = 2; n <= 8; n++) full = adopt(full, n === 8 ? '长'.repeat(60) : `第${n}条`);
+  for (let n = 2; n <= 8; n++) full = adopt(full, n === 8 ? '长'.repeat(50) : `第${n}条`);
   assert.equal(full.recentNews!.length, 8);
-  assert.deepEqual(full.recentNews![0], once.recentNews![0], 'an old item is kept, never dropped for a new one');
+  assert.deepEqual(full.recentNews![0], once.recentNews![0], 'a stored item is never dropped for a new one');
   assert.throws(() => adopt(full, '第九条'), /ADOPT_NEWS_FULL/);
   assert.throws(() => adopt({ persona: 'p', recentNews: '旧' as never }, '新'), /ADOPT_FIELD_SHAPE_UNSUPPORTED/);
   for (const code of ['ADOPT_NEWS_INVALID', 'ADOPT_NEWS_FULL']) assert.ok(ADOPT_ERROR_TEXT[code], code);
