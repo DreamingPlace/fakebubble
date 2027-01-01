@@ -15,11 +15,13 @@ import {
   ADOPT_ERROR_TEXT,
   ADOPT_FIELDS,
   ADOPT_FIELD_LABELS,
+  RECENT_NEWS_CARD,
   adoptionLines,
-  type AdoptField,
+  defaultDestination,
   type AdoptTarget,
 } from '../../../../../packages/contracts/cocreation-adopt.ts';
 import { SPEECH_PROFILE_ERROR_TEXT } from '../../../../../packages/contracts/speech-profile.ts';
+import { localTime } from '../../../../../packages/domain/schedule.ts';
 import { RELATION_ADOPT_ERROR_TEXT } from '../../../../../packages/contracts/cocreation-relations.ts';
 import {
   DAILY_LIFE_LABEL,
@@ -910,10 +912,13 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     // A free-form note can go to any field: the picker is a compact select above the box, only then.
     if (picked.targetField === 'free' && !dayPart) {
       const pick = h('select', { attrs: { 'aria-label': '加入到哪个字段' } });
-      for (const value of ADOPT_FIELDS) pick.append(h('option', { text: ADOPT_FIELD_LABELS[value], attrs: { value } }));
+      const fields: AdoptTarget[] =
+        picked.cardId === RECENT_NEWS_CARD ? ['recentNews', ...ADOPT_FIELDS] : [...ADOPT_FIELDS];
+      for (const value of fields as (keyof typeof ADOPT_FIELD_LABELS)[])
+        pick.append(h('option', { text: ADOPT_FIELD_LABELS[value], attrs: { value } }));
       pick.value = field;
       pick.addEventListener('change', () => {
-        chosen.set(choiceKey, pick.value as AdoptField);
+        chosen.set(choiceKey, pick.value as AdoptTarget);
         // Another field is another box: the note is not in it yet, so 加入草稿 is available again. The boxes this note had are
         // dropped (their unsaved text with them), so the note can never end up in the draft twice.
         inserted.delete(choiceKey);
@@ -993,7 +998,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     keep?: ReturnType<typeof panelKeeper>;
   };
   const boxes = new Map<string, BoxEntry>();
-  const chosen = new Map<string, AdoptField>();
+  const chosen = new Map<string, AdoptTarget>();
   const boxKey = (id: string, ordinal: number, field: AdoptTarget) => `${id}:${ordinal}:${field}`;
   function boxFor(current: InboxDetail, answer: InboxAnswer, field: AdoptTarget): BoxEntry {
     const key = boxKey(current.id, answer.ordinal, field);
@@ -1008,6 +1013,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
           template: target.template,
           field,
           ...(dayPartOf(answer.cardId) ? { part: dayPartOf(answer.cardId)! } : {}),
+          today: localTime(Date.now(), target.base.template.schedule.timeZone).date,
           source,
           character: nameOf(current.characterId),
           readOnly: !deps.canManage() || (deps.canEditCharacter ? !deps.canEditCharacter(current.characterId) : false),
@@ -1059,9 +1065,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   /** Notes whose text was put into a box and not saved yet: their 加入草稿 stays locked (the draft would carry them twice). */
   const inserted = new Set<string>();
   const fieldOf = (current: InboxDetail, answer: InboxAnswer): AdoptTarget =>
-    (dayPartOf(answer.cardId) ? ('dailyLife' as const) : undefined) ??
-    chosen.get(`${current.id}:${answer.ordinal}`) ??
-    (answer.targetField === 'free' ? 'persona' : (answer.targetField as AdoptField));
+    chosen.get(`${current.id}:${answer.ordinal}`) ?? defaultDestination(answer).field;
 
   const showAdoptError = (message: string) => {
     adoptError = message;

@@ -13,6 +13,7 @@ import type {
 import type { CharacterDetail, CharacterProfile } from '../../../src/services/character-admin-api.ts';
 import { validatedTemplate } from '../../../../server/characters/template-validation.ts';
 import { defaultSchedule } from '../../../../../packages/domain/defaults.ts';
+import { localTime } from '../../../../../packages/domain/schedule.ts';
 import { FakeElement, flush, installFakeDom } from '../fake-dom.ts';
 
 const NAME = '瓜瓜';
@@ -584,6 +585,61 @@ test('公开资料 takes the free note as a fact of its own, on the template its
     '五五',
     '其实很怕黑',
   ]);
+});
+
+test('a 「他的近况」 note opens on 近期动态: the box holds the new item only, saving adds it to the stored ones, and its limits are said in the box', async (t) => {
+  const old = { date: '2026-12-01', text: '刚搬了新家' };
+  const withNews = (recentNews: { date: string; text: string }[], text = '刚学会做红烧肉') => {
+    const own = profile(3);
+    own.template.recentNews = recentNews;
+    return {
+      published: { version: 3, profile: own },
+      items: [item('s1')],
+      details: {
+        s1: detail('s1', {
+          answers: [{ ordinal: 0, cardId: 'theme-recent', targetField: 'free', kind: 'text', text, adoptedAt: null }],
+        }),
+      },
+    };
+  };
+  const savedNews = (f: ReturnType<typeof setup>) =>
+    (callsOf(f, 'save')[0]!.args[2] as CharacterProfile).template.recentNews;
+  const today = localTime(Date.now(), defaultSchedule().timeZone).date;
+
+  const f = setup(t, withNews([old]));
+  await f.inbox.load();
+  await add(f, 0);
+  assert.equal(f.q('.cc-target-label')!.textContent, '瓜瓜 · 近期动态');
+  assert.equal(box(f).value, '刚学会做红烧肉', 'a stored item is not in the box');
+  await saveDraft(f);
+  assert.deepEqual(savedNews(f), [old, { date: today, text: '刚学会做红烧肉' }]);
+
+  const long = setup(t, withNews([old], '长'.repeat(61)));
+  await long.inbox.load();
+  await add(long, 0);
+  assert.match(long.q('.cc-adopt-error')!.textContent, /最多 60 字/);
+  await saveDraft(long);
+  assert.equal(callsOf(long, 'save').length, 0);
+  box(long).type_('在准备考试');
+  assert.equal(long.q('.cc-adopt-error')!.hidden, true);
+  await saveDraft(long);
+  assert.deepEqual(savedNews(long), [old, { date: today, text: '在准备考试' }]);
+
+  const full = setup(t, withNews(Array.from({ length: 8 }, () => old)));
+  await full.inbox.load();
+  await add(full, 0);
+  assert.match(full.q('.cc-adopt-error')!.textContent, /最多 8 条/);
+  await saveDraft(full);
+  assert.equal(callsOf(full, 'save').length, 0);
+
+  // An emptied box never takes the stored items away.
+  const emptied = setup(t, withNews([old]));
+  await emptied.inbox.load();
+  await add(emptied, 0);
+  box(emptied).type_('');
+  await saveDraft(emptied);
+  for (const call of callsOf(emptied, 'save'))
+    assert.deepEqual((call.args[2] as CharacterProfile).template.recentNews, [old]);
 });
 
 test('a 核心卡 field that the note would take over 300 characters says so in the box, and nothing is saved until it fits', async (t) => {

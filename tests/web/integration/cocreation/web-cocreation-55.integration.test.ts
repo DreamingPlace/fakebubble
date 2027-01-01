@@ -11,6 +11,7 @@ import {
 import { WebCocreationRelations } from '../../../../apps/server/cocreation/web-cocreation-relations.ts';
 import { DetailedError, DomainError } from '../../../../packages/domain/errors.ts';
 import { defaultSchedule } from '../../../../packages/domain/defaults.ts';
+import { localTime } from '../../../../packages/domain/schedule.ts';
 import { cocreationTheme } from '../../../../packages/contracts/cocreation-wordings.ts';
 import { DAY, T0, origin, tiersFixture } from '../../fixtures/invite-tiers.ts';
 import { sampleCastRaw } from '../../fixtures/cast-sample.ts';
@@ -346,6 +347,30 @@ test('a 「他会怎么回」 note is adopted into 说话样本; a note of the r
     { situation: '日常闲聊', player: '你说今天好累', reply: ['那就别动，我来'] },
   ]);
   assert.match(String((settings as { speechStyle: unknown }).speechStyle), /又来了/);
+});
+
+test('a 「他的近况」 note is adopted into 近期动态 under the day of the character, a second one joins it, and one over 60 characters is refused', (t) => {
+  const s = setup(t);
+  const note = (text: string) =>
+    s.card(s.player(), 'jojo', [{ cardId: 'theme-recent', text, wording: '他最近在忙什么' }]).submissionId;
+  const first = note('刚学会做红烧肉');
+  assert.equal(adopt(s, [{ id: first, ordinal: 0 }])[0]!.ok, true);
+  const stored = () => s.characters.detail(s.f.owner, 'jojo').draft!.profile.template;
+  const day = localTime(s.f.clock(), stored().schedule.timeZone).date;
+  assert.deepEqual(stored().recentNews, [{ date: day, text: '刚学会做红烧肉' }]);
+  s.f.setNow(s.f.clock() + DAY);
+  assert.equal(adopt(s, [{ id: note('在准备考试'), ordinal: 0 }])[0]!.ok, true);
+  const next = localTime(s.f.clock(), stored().schedule.timeZone).date;
+  assert.notEqual(next, day);
+  assert.deepEqual(stored().recentNews, [
+    { date: day, text: '刚学会做红烧肉' },
+    { date: next, text: '在准备考试' },
+  ]);
+  assert.equal(adopt(s, [{ id: note('长'.repeat(61)), ordinal: 0 }])[0]!.code, 'ADOPT_NEWS_INVALID');
+  const persona = note('其实在练舞');
+  assert.equal(adopt(s, [{ id: persona, ordinal: 0, destination: { field: 'persona' } }])[0]!.ok, true);
+  assert.match(stored().persona, /其实在练舞/, 'the administrator can still pick another field');
+  assert.equal(stored().recentNews!.length, 2);
 });
 
 test('55: an answer already adopted answers duplicate and pays nothing again; a failure is named per item and the rest go on', (t) => {

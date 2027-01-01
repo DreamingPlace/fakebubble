@@ -20,7 +20,9 @@ import {
 import {
   ADOPT_FIELDS,
   ADOPT_FIELD_LABELS,
+  ADOPT_ERROR_TEXT,
   adoptAnswerIntoTemplate,
+  defaultDestination,
   adoptIntoTemplate,
   adoptionLines,
   type AdoptDraft,
@@ -1081,7 +1083,7 @@ test('adoption writes 幽默方式 and 绝不会说的话 as 核心卡 fields an
   const answer = (text: string) => ({ kind: 'text', text, cardId: 'free', targetField: 'free' }) as const;
   type Loose = { persona: string; publicFacts?: string[]; authorCanon?: { settings: Record<string, unknown> } };
   const adopt = (template: Loose, field: 'humorStyle' | 'neverSay' | 'publicFacts', text: string) =>
-    adoptAnswerIntoTemplate(template, answer(text), { field }, '瓜瓜');
+    adoptAnswerIntoTemplate(template, answer(text), { field }, '瓜瓜', '2027-01-01');
   const empty: Loose = { persona: 'p' };
   for (const field of ['humorStyle', 'neverSay'] as const) {
     const once = adopt(empty, field, '第一句');
@@ -1101,6 +1103,29 @@ test('adoption writes 幽默方式 and 绝不会说的话 as 核心卡 fields an
   for (const field of ADOPT_FIELDS) assert.ok(ADOPT_FIELD_LABELS[field], `${field} has a label`);
 });
 
+test('a 「他的近况」 note goes into 近期动态 by default, dated the day it is adopted; 60 characters, one line, eight items', () => {
+  const note = (text: string) => ({ kind: 'text', text, cardId: 'theme-recent', targetField: 'free' }) as const;
+  assert.deepEqual(defaultDestination(note('x')), { field: 'recentNews' });
+  assert.deepEqual(defaultDestination({ ...note('x'), cardId: 'free' }), { field: 'persona' });
+  type Loose = { persona: string; recentNews?: { date: string; text: string }[] };
+  const adopt = (template: Loose, text: string, today = '2027-01-02') =>
+    adoptAnswerIntoTemplate(template, note(text), defaultDestination(note(text)), '瓜瓜', today);
+  const empty: Loose = { persona: 'p' };
+  const once = adopt(empty, ' 刚学会做红烧肉 ', '2026-12-01');
+  assert.deepEqual(once, { persona: 'p', recentNews: [{ date: '2026-12-01', text: '刚学会做红烧肉' }] });
+  assert.deepEqual(empty, { persona: 'p' }, 'the input is never changed');
+  let full: Loose = once;
+  assert.throws(() => adopt(once, '长'.repeat(61)), /ADOPT_NEWS_INVALID/);
+  assert.throws(() => adopt(once, '两\n行'), /ADOPT_NEWS_INVALID/);
+  assert.throws(() => adopt(once, ' '), /ADOPT_TEXT_REQUIRED/);
+  for (let n = 2; n <= 8; n++) full = adopt(full, n === 8 ? '长'.repeat(60) : `第${n}条`);
+  assert.equal(full.recentNews!.length, 8);
+  assert.deepEqual(full.recentNews![0], once.recentNews![0], 'an old item is kept, never dropped for a new one');
+  assert.throws(() => adopt(full, '第九条'), /ADOPT_NEWS_FULL/);
+  assert.throws(() => adopt({ persona: 'p', recentNews: '旧' as never }, '新'), /ADOPT_FIELD_SHAPE_UNSUPPORTED/);
+  for (const code of ['ADOPT_NEWS_INVALID', 'ADOPT_NEWS_FULL']) assert.ok(ADOPT_ERROR_TEXT[code], code);
+});
+
 test('the lines an adoption compares cover every field it can write, sentence by sentence; the 说话档案 check is unchanged', () => {
   const LINE = '其实很怕黑';
   const template = (settings: Record<string, unknown>, rest: Record<string, unknown> = {}) => ({
@@ -1110,6 +1135,7 @@ test('the lines an adoption compares cover every field it can write, sentence by
   const holders: Record<string, object> = {
     persona: template({}, { persona: `爱笑。${LINE}！话很多` }),
     publicFacts: template({}, { publicFacts: [LINE] }),
+    recentNews: template({}, { recentNews: [{ date: '2027-01-01', text: LINE }] }),
     dialogueExamples: template({ dialogueExamples: [{ player: 'x', reply: [LINE] }] }),
     boundaries: template({ boundaries: { 知道但不会说出口的事: LINE } }),
     dailyLife: template({ dailyLife: { morning: LINE } }),
@@ -1118,7 +1144,11 @@ test('the lines an adoption compares cover every field it can write, sentence by
     holders[field] = template({ [field]: LINE });
   for (const field of ['interests', 'personalityLayers', 'fictionalPeople'])
     holders[field] = template({ [field]: [LINE] });
-  assert.deepEqual(Object.keys(holders).sort(), [...ADOPT_FIELDS, 'dailyLife'].sort(), 'every field is covered');
+  assert.deepEqual(
+    Object.keys(holders).sort(),
+    [...ADOPT_FIELDS, 'dailyLife', 'recentNews'].sort(),
+    'every field is covered',
+  );
   for (const [field, holder] of Object.entries(holders)) {
     const others = [{ characterId: 'b', template: holder }];
     assert.equal(checkIndependence(template({}), holder, others, adoptionLines).level, 'block', field);

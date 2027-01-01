@@ -2,6 +2,8 @@ import {
   ADOPT_DEFAULT_SITUATION,
   ADOPT_ERROR_TEXT,
   ADOPT_TEXT_MAX,
+  CocreationAdoptError,
+  withRecentNews,
   type AdoptField,
   type AdoptTarget,
 } from '../../../../../packages/contracts/cocreation-adopt.ts';
@@ -27,11 +29,13 @@ import { fitBox, growBox } from './ui/grow-box.ts';
  * A list-shaped field is a column of cards, and so are the named parts of 边界; the note goes into the card that holds the caret, else
  * the last card. 示例对话 and 公开资料 are lists of whole entries: with no caret the note becomes an entry of its own, because joined to
  * another one it would be neither. Saving builds the field's new value from the boxes (a card nobody touched is re-emitted exactly as
- * it came in) and hands it to the page, which uses the existing compare-and-swap draft save.
+ * it came in) and hands it to the page, which uses the existing compare-and-swap draft save. 近期动态 is one box for the NEW item, dated
+ * `today`; the stored items are edited in the 角色工作台.
  */
 type Template = {
   persona?: string;
   publicFacts?: unknown;
+  recentNews?: unknown;
   authorCanon?: { settings?: Record<string, unknown> };
 } & Record<string, unknown>;
 export type NoteSource = { text: string } | { player: string; replies: string[] };
@@ -67,10 +71,13 @@ const raw = (template: Template | null, field: AdoptTarget, part?: DayPart): unk
     const record = template?.authorCanon?.settings?.[DAILY_LIFE_KEY];
     return part && isObject(record) ? record[part] : record === undefined ? undefined : record;
   }
+  if (field === 'recentNews') return undefined;
   return field === 'persona' || field === 'publicFacts' ? template?.[field] : template?.authorCanon?.settings?.[field];
 };
 
 export function boxKind(template: Template | null, field: AdoptTarget, part?: DayPart): BoxKind {
+  // the box holds the new item only, so what is stored never decides its shape
+  if (field === 'recentNews') return 'text';
   const value = raw(template, field, part);
   // 一天的安排: one text box per part; a stored value that is not a record of texts is left alone.
   if (field === 'dailyLife') {
@@ -109,9 +116,9 @@ export function withField<T extends object>(template: T, field: AdoptTarget, nex
     copy.persona = String(next);
     return copy as unknown as T;
   }
-  if (field === 'publicFacts') {
-    if (next === undefined) delete copy.publicFacts;
-    else copy.publicFacts = next;
+  if (field === 'publicFacts' || field === 'recentNews') {
+    if (next === undefined) delete copy[field];
+    else copy[field] = next;
     return copy as unknown as T;
   }
   // Nothing to write and no canon yet: the template stays exactly as it came in.
@@ -217,6 +224,8 @@ export function draftBox(options: {
   field: AdoptTarget;
   /** With field 'dailyLife': the part of 一天的安排 this box holds. */
   part?: DayPart;
+  /** With field 'recentNews': the day the new item gets (YYYY-MM-DD, the character's own calendar). */
+  today?: string;
   source: NoteSource;
   character: string;
   readOnly: boolean;
@@ -248,14 +257,27 @@ export function draftBox(options: {
   if (kind === 'text') {
     const text = textBox(
       typeof original === 'string' ? original : '',
-      '草稿里这个字段的现有内容',
+      field === 'recentNews' ? '新的一条近期动态' : '草稿里这个字段的现有内容',
       options.readOnly,
       onEdit,
     );
     for (const type of ['focus', 'click', 'keyup', 'select']) text.area.addEventListener(type, () => (touched = true));
     root.append(text.wrap);
     const was = typeof original === 'string' ? original : '';
-    const over = () => textOver(field, text.area.value, options.part);
+    /** 近期动态 with the typed item added to what is stored, or the sentence of why it does not fit; undefined while the box is empty. */
+    const news = (): { value: unknown } | { error: string } | undefined => {
+      if (field !== 'recentNews' || text.area.value.trim() === '') return undefined;
+      try {
+        return { value: withRecentNews(template?.recentNews, text.area.value, options.today!) };
+      } catch (error) {
+        if (!(error instanceof CocreationAdoptError)) throw error;
+        return { error: ADOPT_ERROR_TEXT[error.code]! };
+      }
+    };
+    const over = () => {
+      const added = news();
+      return added && 'error' in added ? added.error : textOver(field, text.area.value, options.part);
+    };
     return {
       root,
       insert() {
@@ -268,6 +290,11 @@ export function draftBox(options: {
       result() {
         const error = over();
         if (error) return { ok: false, error };
+        if (field === 'recentNews') {
+          const added = news();
+          // an emptied box adds nothing: the stored items go back as they were
+          return { ok: true, value: added && 'value' in added ? added.value : template?.recentNews };
+        }
         return { ok: true, value: text.area.value === '' && original === undefined ? undefined : text.area.value };
       },
     };

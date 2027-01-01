@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
+import { localTime } from '../../../packages/domain/schedule.ts';
 import { COCREATION_POOL_THEMES, COCREATION_POOL_THEME_IDS } from '../../../packages/contracts/cocreation-wordings.ts';
 import {
   COCREATION_LIMITS,
@@ -87,7 +88,10 @@ function destinationOf(value: unknown): AdoptDestination | null {
   ensure(typeof value === 'object' && !Array.isArray(value), 'INVALID_REQUEST');
   const raw = value as { field?: unknown; situation?: unknown; part?: unknown };
   for (const key of Object.keys(raw)) ensure(['field', 'situation', 'part'].includes(key), 'INVALID_REQUEST');
-  ensure(raw.field === 'dailyLife' || (ADOPT_FIELDS as readonly unknown[]).includes(raw.field), 'INVALID_REQUEST');
+  ensure(
+    raw.field === 'dailyLife' || raw.field === 'recentNews' || (ADOPT_FIELDS as readonly unknown[]).includes(raw.field),
+    'INVALID_REQUEST',
+  );
   ensure(raw.situation === undefined || typeof raw.situation === 'string', 'INVALID_REQUEST');
   ensure(raw.part === undefined || (DAY_PARTS as readonly unknown[]).includes(raw.part), 'INVALID_REQUEST');
   return {
@@ -780,7 +784,13 @@ export class WebCocreationRelations extends WebCocreation {
     const destination = item.destination ?? defaultDestination(adoptable);
     const written = this.characterDrafts.adoptIntoDraft(auth, row.character_id, (profile) => ({
       ...profile,
-      template: adoptAnswerIntoTemplate(profile.template, adoptable, destination, profile.presentation.displayName),
+      template: adoptAnswerIntoTemplate(
+        profile.template,
+        adoptable,
+        destination,
+        profile.presentation.displayName,
+        localTime(this.clock.now(), profile.template.schedule.timeZone).date,
+      ),
     }));
     this.adopt(actor.memberId, row.id, item.ordinal);
     return {
