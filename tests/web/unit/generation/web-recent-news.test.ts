@@ -3,13 +3,14 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test, { type TestContext } from 'node:test';
 import { editedCharacter, emptyCharacter } from '../../../../apps/player-web/src/features/admin/character-form.ts';
-import { templateFields } from '../../../../apps/player-web/src/features/admin/history/readable.ts';
+import { tabGroups, templateFields } from '../../../../apps/player-web/src/features/admin/history/readable.ts';
 import { validatedTemplate } from '../../../../apps/server/characters/template-validation.ts';
 import { turnRequest } from '../../../../apps/server/characters/web-rehearsal-request.ts';
-import { recentNewsAt } from '../../../../apps/server/generation/today-context.ts';
+import { recentNewsAt, settledAt } from '../../../../apps/server/generation/recent-news.ts';
 import { writeNaturalWriter } from '../../../../apps/server/generation/web-natural-writer.ts';
 import { writeWriter } from '../../../../apps/server/generation/web-writer-setting.ts';
 import {
+  GUARD_RECENT_NEWS_NOTE,
   WRITER_RECENT_NEWS_NOTE,
   writerDraftMessages,
   writerGuardMessages,
@@ -18,7 +19,13 @@ import {
 import { writeGroupSettings } from '../../../../apps/server/groups/web-group-settings.ts';
 import { TURN_QUIET_MS } from '../../../../apps/server/turns/web-turn-schema.ts';
 import type { CharacterTemplate } from '../../../../packages/contracts/index.ts';
-import { validRecentNews, type RecentNewsItem } from '../../../../packages/contracts/recent-news.ts';
+import {
+  settledNews,
+  validRecentNews,
+  type LastingLine,
+  type RecentNewsItem,
+} from '../../../../packages/contracts/recent-news.ts';
+import { settingsOf } from '../../../../packages/contracts/speech-profile.ts';
 import { changedGroups } from '../../../../packages/contracts/web-character-history.ts';
 import { localTime } from '../../../../packages/domain/schedule.ts';
 import { CAST, groupChatFixture, groupReplies } from '../../fixtures/group-chat.ts';
@@ -30,16 +37,23 @@ const template = () => structuredClone(syntheticSelection()[0]!.template) as unk
 const daysAgo = (now: number, days: number, timeZone = template().schedule.timeZone) =>
   new Date(Date.parse(`${localTime(now, timeZone).date}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
 const NOW = Date.parse('2027-01-15T12:00:00Z');
+const DRAFT = {
+  bubbles: [{ text: '好呀', expression: 'neutral' }],
+  markups: [null],
+  plan: null,
+  mode: 'casual',
+  endsSession: false,
+} as unknown as WriterDraft;
 
-test('limits: 1 to 8 items, a real date and one line of at most 60, and an empty list is never stored', () => {
+test('limits: 1 to 8 items, a real date and one line of at most 50, and an empty list is never stored', () => {
   const date = '2027-01-10';
-  const item = { date, text: '长'.repeat(60) };
+  const item = { date, text: '长'.repeat(50) };
   assert.ok(validRecentNews([item]));
   assert.ok(validRecentNews(Array(8).fill(item)));
   const bad = [
     [],
     Array(9).fill(item),
-    [{ date, text: '长'.repeat(61) }],
+    [{ date, text: '长'.repeat(51) }],
     [{ date, text: '' }],
     [{ date, text: ' 录歌' }],
     [{ date, text: '录歌\n跳舞' }],
@@ -48,6 +62,12 @@ test('limits: 1 to 8 items, a real date and one line of at most 60, and an empty
     [{ date: '', text: '录歌' }],
     [{ text: '录歌' }],
     [{ date, text: '录歌', by: 'x' }],
+    [{ ...item, lasting: null }],
+    [{ ...item, lasting: { field: 'publicFacts', text: '' } }],
+    [{ ...item, lasting: { field: 'publicFacts', text: '两行\n话' } }],
+    [{ ...item, lasting: { field: 'publicFacts', text: '录过歌', replaces: '' } }],
+    [{ ...item, lasting: { field: 'persona', text: '录过歌' } }],
+    [{ ...item, lasting: { field: 'publicFacts', text: '录过歌', by: 'x' } }],
     ['录歌'],
     '录歌',
     null,
@@ -60,20 +80,110 @@ test('limits: 1 to 8 items, a real date and one line of at most 60, and an empty
   assert.equal('recentNews' in validatedTemplate(template()), false);
 });
 
-test('an item is sent on its day and the 6 days after it, by the character’s own calendar', () => {
+/** A template with this 近期动态, and with `publicFacts` and a 说话习惯 to write into. */
+const withNews = (recentNews: RecentNewsItem[], facts?: string[], speechStyle?: string | string[]) => {
+  const own = template();
+  own.recentNews = recentNews;
+  if (facts) own.publicFacts = facts;
+  if (speechStyle !== undefined) own.authorCanon = { kind: 'author_canon', settings: { speechStyle } };
+  return own;
+};
+const on = (timeZone: string, recentNews: RecentNewsItem[]) => {
+  const own = withNews(recentNews);
+  return { ...own, schedule: { ...own.schedule, timeZone } };
+};
+
+test('an item is sent on its day and the 8 days after it, by the character’s own calendar', () => {
   const at = (days: number) => ({ date: daysAgo(NOW, days, 'Asia/Shanghai'), text: `${days}天前` });
-  const stored = [7, 6, 0, -1, 30].map(at);
-  assert.deepEqual(recentNewsAt(NOW, 'Asia/Shanghai', stored), [at(6), at(0)]);
-  assert.equal(recentNewsAt(NOW, 'Asia/Shanghai', [at(7)]), undefined);
-  assert.equal(recentNewsAt(NOW, 'Asia/Shanghai', undefined), undefined);
-  // 2027-01-15T17:00Z is already the 16th in Shanghai and still the 15th in Los Angeles.
-  const late = Date.parse('2027-01-15T17:00:00Z');
-  const item = { date: '2027-01-09', text: '录歌' };
-  assert.equal(recentNewsAt(late, 'Asia/Shanghai', [item]), undefined);
-  assert.deepEqual(recentNewsAt(late, 'America/Los_Angeles', [item]), [item]);
+  assert.deepEqual(recentNewsAt(on('Asia/Shanghai', [9, 8, 0, -1, 30].map(at)), NOW), [at(8), at(0)]);
+  assert.equal(recentNewsAt(on('Asia/Shanghai', [at(9)]), NOW), undefined);
+  assert.equal(recentNewsAt(template(), NOW), undefined);
+  // Dated 28 November: sent up to 6 December, not from the 7th. 16:00Z is midnight in Shanghai.
+  const item = { date: '2026-11-28', text: '录歌', lasting: { field: 'publicFacts', text: '录过歌' } as const };
+  const sixth = Date.parse('2026-12-06T15:59:59Z');
+  const own = on('Asia/Shanghai', [item]);
+  assert.deepEqual(recentNewsAt(own, sixth), [{ date: item.date, text: item.text }], 'without its lasting line');
+  assert.equal(settledAt(own, sixth), own, 'day 8: the card is untouched');
+  assert.equal(recentNewsAt(own, sixth + 1_000), undefined);
+  assert.deepEqual(settledAt(own, sixth + 1_000).publicFacts, ['录过歌'], 'day 9: the line is in its field');
+  const west = on('America/Los_Angeles', [item]);
+  assert.equal(recentNewsAt(west, sixth + 1_000)?.length, 1, 'still the 6th there');
+  assert.equal(settledAt(west, sixth + 1_000), west);
 });
 
-test('the editor: a row without text is dropped, none left means no key, and the history names the change', () => {
+test('once over, the lasting line takes the place of the old words that are there exactly once, else it is added', () => {
+  const settle = (lasting: LastingLine | undefined, facts?: string[], speechStyle?: string | string[]) => {
+    const own = withNews(
+      [{ date: '2027-01-01', text: '剪了头发', ...(lasting ? { lasting } : {}) }],
+      facts,
+      speechStyle,
+    );
+    const before = structuredClone(own);
+    const next = settledNews(own, '2027-01-10');
+    assert.deepEqual(own, before, 'the stored template is never changed');
+    assert.equal('recentNews' in next, false, 'the item is gone');
+    return next;
+  };
+  const fact = (text: string, replaces?: string): LastingLine => ({
+    field: 'publicFacts',
+    text,
+    ...(replaces === undefined ? {} : { replaces }),
+  });
+  assert.deepEqual(settle(fact('短发', '长发'), ['留长发', '会弹琴']).publicFacts, ['留短发', '会弹琴']);
+  assert.deepEqual(settle(fact('短发', '长发'), ['会弹琴']).publicFacts, ['会弹琴', '短发'], 'the old words are gone');
+  assert.deepEqual(settle(fact('短发', '长发'), ['长发', '爱长发']).publicFacts, ['长发', '爱长发', '短发'], 'twice');
+  assert.deepEqual(settle(fact('短发', '哈哈'), ['哈哈哈']).publicFacts, ['哈哈哈', '短发'], 'twice, overlapping');
+  assert.deepEqual(settle(fact('短发', '长发')).publicFacts, ['短发'], 'a field that was empty');
+  assert.deepEqual(settle(fact('短发'), ['会弹琴']).publicFacts, ['会弹琴', '短发'], 'no old words');
+  assert.deepEqual(settle(undefined, ['留长发']).publicFacts, ['留长发'], 'nothing stays');
+  const habit = (text: string, replaces?: string): LastingLine => ({ ...fact(text, replaces), field: 'speechHabit' });
+  const style = (one: CharacterTemplate) => settingsOf(one).speechStyle;
+  assert.equal(style(settle(habit('爱说收到', '爱说好的'), undefined, '短句。爱说好的。')), '短句。爱说收到。');
+  assert.equal(style(settle(habit('爱说收到', '爱说好的'), undefined, '短句。')), '短句。\n爱说收到');
+  assert.deepEqual(style(settle(habit('爱说收到'), undefined, ['短句。'])), ['短句。', '爱说收到']);
+  assert.equal(style(settle(habit('爱说$&', '好的'), undefined, '好的')), '爱说$&', 'the words go in as they are');
+
+  // Two items: each leaves on its own day, the earlier first.
+  const two = withNews(
+    [
+      { date: '2027-01-03', text: '又染了', lasting: fact('红短发', '短发') },
+      { date: '2027-01-01', text: '剪了头发', lasting: fact('短发', '长发') },
+    ],
+    ['留长发'],
+  );
+  const first = settledNews(two, '2027-01-10');
+  assert.deepEqual([first.publicFacts, first.recentNews], [['留短发'], [two.recentNews![0]]]);
+  assert.deepEqual(settledNews(two, '2027-01-12').publicFacts, ['留红短发']);
+  assert.deepEqual(settledNews(first, '2027-01-12'), settledNews(two, '2027-01-12'), 'saved in between or not');
+});
+
+test('a lasting line that will not fit its field is refused when the item is saved', () => {
+  const item = (lasting: LastingLine, date = '2027-01-01') => ({ date, text: '录歌', lasting });
+  const five = ['一一', '二二', '三三', '四四', '五五'];
+  const refused = (own: CharacterTemplate) =>
+    assert.throws(() => validatedTemplate(own), { message: 'RECENT_NEWS_FIELD_FULL' });
+  refused(withNews([item({ field: 'publicFacts', text: '录过歌' })], five));
+  refused(withNews([item({ field: 'publicFacts', text: '录过歌', replaces: '没有' })], five));
+  validatedTemplate(withNews([item({ field: 'publicFacts', text: '录过歌', replaces: '五五' })], five));
+  refused(withNews([item({ field: 'publicFacts', text: '长'.repeat(31) })]));
+  refused(withNews([item({ field: 'publicFacts', text: '长'.repeat(30), replaces: '甲' })], ['甲乙']));
+  validatedTemplate(withNews([item({ field: 'publicFacts', text: '长'.repeat(30) })]));
+  // The new line counts its line break.
+  refused(withNews([item({ field: 'speechHabit', text: '长'.repeat(100) })], undefined, '短'.repeat(200)));
+  validatedTemplate(withNews([item({ field: 'speechHabit', text: '长'.repeat(99) })], undefined, '短'.repeat(200)));
+  // All of them together, and also in between.
+  refused(
+    withNews(
+      [
+        item({ field: 'publicFacts', text: '甲' }),
+        item({ field: 'publicFacts', text: '乙', replaces: '甲' }, '2027-01-02'),
+      ],
+      five,
+    ),
+  );
+});
+
+test('the editor: none left means no key, and 资料改动 shows each item with what its lasting line will do', () => {
   const base = emptyCharacter();
   const values = {
     id: 'role',
@@ -86,15 +196,36 @@ test('the editor: a row without text is dropped, none left means no key, and the
     canon: '{}',
     voice: null,
   };
-  const none = editedCharacter(base, { ...values, recentNews: [{ date: '2027-01-10', text: ' ' }] });
+  const none = editedCharacter(base, { ...values, recentNews: [] });
   assert.equal('recentNews' in none.template, false);
-  const one = editedCharacter(base, { ...values, recentNews: [{ date: '2027-01-10', text: ' 录完了新歌。 ' }] });
-  assert.deepEqual(one.template.recentNews, [{ date: '2027-01-10', text: '录完了新歌。' }]);
+  const one = editedCharacter(base, { ...values, recentNews: [{ date: '2027-01-10', text: '录完了新歌。' }] });
   assert.deepEqual(editedCharacter(one, values).template.recentNews, one.template.recentNews, 'no opinion keeps them');
   assert.equal('recentNews' in editedCharacter(one, { ...values, recentNews: [] }).template, false);
   assert.deepEqual(changedGroups(none, one), ['身份与展示']);
   const shown = (profile: typeof one) => templateFields(profile).find(([label]) => label === '近期动态')![1];
-  assert.deepEqual([shown(none), shown(one)], ['—', '• 2027-01-10 录完了新歌。']);
+  assert.deepEqual([shown(none), shown(one)], ['—', '• 2027-01-10 录完了新歌。（过期后不留）']);
+  const lasting = (text: string, replaces?: string) => ({
+    field: 'publicFacts' as const,
+    text,
+    ...(replaces ? { replaces } : {}),
+  });
+  const all = editedCharacter(base, {
+    ...values,
+    publicFacts: ['留长发'],
+    recentNews: [
+      { date: '2027-01-10', text: '剪了头发', lasting: lasting('短发', '长发') },
+      { date: '2027-01-11', text: '录歌', lasting: lasting('录过歌') },
+      { date: '2027-01-12', text: '搬家', lasting: lasting('住上海', '住北京') },
+    ],
+  });
+  const lines = [
+    '• 2027-01-10 剪了头发（过期后公开资料：「长发」换成「短发」）',
+    '• 2027-01-11 录歌（过期后公开资料：另加「录过歌」）',
+    '• 2027-01-12 搬家（过期后公开资料：找不到唯一的原文「住北京」，另加「住上海」）',
+  ].join('\n');
+  assert.equal(shown(all), lines);
+  const [, before, after] = tabGroups(none, all).find(([name]) => name === '身份与展示')!;
+  assert.ok(!before!.includes('过期后') && after.includes('「长发」换成「短发」'), 'and in 资料改动');
 });
 
 /** One 预演 turn of a template on the natural path, or in another style. */
@@ -110,7 +241,7 @@ function rehearsed(own: CharacterTemplate, style: 'natural' | 'v8p' | 'v7') {
 }
 
 test('none, all expired, or another path: the request is byte for byte the one without the field', () => {
-  const old = { date: daysAgo(NOW, 7), text: '过期的事' };
+  const old = { date: daysAgo(NOW, 9), text: '过期的事' };
   const fresh = { date: daysAgo(NOW, 0), text: '今天的事' };
   for (const style of ['natural', 'v8p', 'v7'] as const) {
     const plain = JSON.stringify(rehearsed(template(), style));
@@ -131,13 +262,41 @@ test('none, all expired, or another path: the request is byte for byte the one w
 test('the writer refuses a list over the limits, and one off the natural path', () => {
   const item = { date: '2027-01-15', text: '录歌' };
   const natural = rehearsed(template(), 'natural');
-  for (const recentNews of [[], Array(9).fill(item), [{ ...item, text: '长'.repeat(61) }]])
+  for (const recentNews of [[], Array(9).fill(item), [{ ...item, text: '长'.repeat(51) }]])
     assert.throws(() => writerDraftMessages({ ...natural, recentNews }, 'deepseek'), {
       message: 'INVALID_TEXT_REQUEST',
     });
   assert.throws(() => writerDraftMessages({ ...rehearsed(template(), 'v8p'), recentNews: [item] }, 'deepseek'), {
     message: 'INVALID_TEXT_REQUEST',
   });
+});
+
+test('after the 8 days every path reads the lasting line in its field, as if it had been written there', () => {
+  const lasting = { field: 'speechHabit', text: '爱说收到', replaces: '爱说好的' } as const;
+  const own = (days: number) =>
+    withNews([{ date: daysAgo(NOW, days), text: '改了口头禅', lasting }], undefined, '短句。爱说好的。');
+  const written = (speechStyle: string) => {
+    const { recentNews: _none, ...rest } = withNews([], undefined, speechStyle);
+    return rest as CharacterTemplate;
+  };
+  for (const style of ['natural', 'v8p', 'v7'] as const)
+    assert.equal(
+      JSON.stringify(rehearsed(own(9), style)),
+      JSON.stringify(rehearsed(written('短句。爱说收到。'), style)),
+    );
+  const before = rehearsed(own(8), 'natural');
+  assert.deepEqual(before.character, rehearsed(written('短句。爱说好的。'), 'natural').character);
+  assert.doesNotMatch(JSON.stringify(before), /爱说收到/, 'not a word of it until then');
+});
+
+test('the guard gets the same items with their own words, and nothing else of it moves', () => {
+  const fresh = { date: daysAgo(NOW, 8), text: '录完了新歌' };
+  const plain = writerGuardMessages(rehearsed(template(), 'natural'), DRAFT);
+  const told = writerGuardMessages(rehearsed(withNews([fresh]), 'natural'), DRAFT);
+  assert.equal(told[0]!.content, `${plain[0]!.content}\n\n${GUARD_RECENT_NEWS_NOTE}`);
+  const { selfRecentNews, ...rest } = JSON.parse(told[1]!.content);
+  assert.deepEqual(selfRecentNews, [fresh]);
+  assert.deepEqual(rest, JSON.parse(plain[1]!.content));
 });
 
 /** A private reply of WEI and a group turn of all three members, on the real request builder with 自然度新版 on. */
@@ -183,7 +342,7 @@ async function requests(t: TestContext, news: (now: number) => Record<string, Re
 test('private and group both carry the speaker’s own recent items, and never a teammate’s or an expired one', async (t) => {
   const written = await requests(t, (now) => ({
     [WEI]: [
-      { date: daysAgo(now, 7), text: '韦的旧事' },
+      { date: daysAgo(now, 9), text: '韦的旧事' },
       { date: daysAgo(now, 1), text: '韦的新歌录完了' },
     ],
     [JOJO]: [{ date: daysAgo(now, 2), text: '乔的比赛赢了' }],
@@ -198,17 +357,13 @@ test('private and group both carry the speaker’s own recent items, and never a
     const [system] = writerDraftMessages(request, 'deepseek');
     assert.equal(system!.content.includes(WRITER_RECENT_NEWS_NOTE), !!own);
     if (own) assert.ok(system!.content.endsWith(own));
-    const draft = {
-      bubbles: [{ text: '好呀', expression: 'neutral' }],
-      markups: [null],
-      plan: null,
-      mode: 'casual',
-      endsSession: false,
-    } as unknown as WriterDraft;
+    const [guard, input] = writerGuardMessages(request, DRAFT);
+    assert.equal(guard!.content.includes(GUARD_RECENT_NEWS_NOTE), !!own);
+    assert.deepEqual(JSON.parse(input!.content).selfRecentNews, request.recentNews);
     const everything = JSON.stringify([
       request,
       writerDraftMessages(request, 'deepseek'),
-      writerGuardMessages(request, draft),
+      writerGuardMessages(request, DRAFT),
     ]);
     for (const text of ['韦的旧事', ...Object.values(texts).filter((other) => other !== own)])
       assert.ok(!everything.includes(text), text);
@@ -217,16 +372,36 @@ test('private and group both carry the speaker’s own recent items, and never a
 });
 
 test('only expired items: no private or group request has a trace of them', async (t) => {
-  const written = await requests(t, (now) => ({ [WEI]: [{ date: daysAgo(now, 7), text: '韦的旧事' }] }));
+  const written = await requests(t, (now) => ({ [WEI]: [{ date: daysAgo(now, 9), text: '韦的旧事' }] }));
   for (const request of written) {
     assert.doesNotMatch(JSON.stringify(request), /recentNews|韦的旧事/);
     assert.ok(!writerDraftMessages(request, 'deepseek')[0]!.content.includes(WRITER_RECENT_NEWS_NOTE));
   }
 });
 
-test('the head is pinned, and the hash is documented', () => {
-  const pin = '68a897dc3f83be2c81ac7cd1bb210628a4379055fc77d30f73f5ef7bbd706bff';
-  assert.equal(createHash('sha256').update(WRITER_RECENT_NEWS_NOTE).digest('hex'), pin);
+test('a teammate’s lasting line reaches the group in her 公开资料 once her item is over, and not before', async (t) => {
+  const lasting = { field: 'publicFacts', text: '拿过冠军' } as const;
+  for (const [days, seen] of [
+    [8, false],
+    [9, true],
+  ] as const) {
+    const written = await requests(t, (now) => ({
+      [JOJO]: [{ date: daysAgo(now, days), text: '乔的比赛赢了', lasting }],
+    }));
+    for (const request of written.filter((one) => one.scope.characterId !== JOJO))
+      assert.equal(JSON.stringify(request.roster).includes(lasting.text), seen, `day ${days}`);
+    const own = written.find((one) => one.scope.characterId === JOJO)!;
+    assert.deepEqual(own.character.publicFacts, seen ? [lasting.text] : undefined);
+  }
+});
+
+test('the writer’s head and the guard’s words are pinned, and the hashes are documented', () => {
   const doc = readFileSync(new URL('../../../../docs/status/recent-news.md', import.meta.url), 'utf8');
-  assert.ok(doc.includes(pin));
+  for (const [text, pin] of [
+    [WRITER_RECENT_NEWS_NOTE, '68a897dc3f83be2c81ac7cd1bb210628a4379055fc77d30f73f5ef7bbd706bff'],
+    [GUARD_RECENT_NEWS_NOTE, '3939f8f39106ccca01ffcceeb7abe89d510a568d298c14f84c1c8818eee73ae3'],
+  ] as const) {
+    assert.equal(createHash('sha256').update(text).digest('hex'), pin);
+    assert.ok(doc.includes(pin));
+  }
 });

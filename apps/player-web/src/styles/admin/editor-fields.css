@@ -98,6 +98,24 @@
 .account-admin-page.admin-shell .sl-row.is-dated {
   --sl-date: 140px; /* the width of the date field */
 }
+/* ---- 近期动态: what stays once the item is over, on its own line under the date and the words ---- */
+.account-admin-page.admin-shell .rn-lasting {
+  grid-column: 2 / 4;
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+.account-admin-page.admin-shell .rn-part {
+  display: grid;
+  gap: var(--ad-sp-1, 4px);
+  min-width: 0;
+  color: var(--ad-muted);
+  font-size: 12px;
+}
+.account-admin-page.admin-shell .rn-part[hidden] {
+  display: none;
+}
 .account-admin-page.admin-shell .sl-row.is-entering {
   opacity: 0;
   transform: translateY(-6px);

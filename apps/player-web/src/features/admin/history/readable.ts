@@ -1,6 +1,7 @@
 import type { CharacterProfile } from '../../../services/character-admin-api.ts';
 import { upgradeWelcomes } from '../../../../../../packages/contracts/web-welcomes.ts';
 import { DAY_PART_LABELS } from '../../../../../../packages/contracts/cocreation-day.ts';
+import { LASTING_FIELD_LABELS, lastingOutcomes } from '../../../../../../packages/contracts/recent-news.ts';
 import { MEME_LEVEL_LABELS } from '../../../../../../packages/contracts/web-memes.ts';
 
 /** A value of the profile as plain words: text as it is, lists as lines, groups as "名：值" lines. Never JSON. */
@@ -24,9 +25,22 @@ export function plain(value: unknown, depth = 0, words: Readonly<Record<string, 
 }
 
 export type Field = readonly [label: string, value: string];
-/** 近期动态, one line per item: its date, then its text. */
-const recentNewsText = (items: CharacterProfile['template']['recentNews']) =>
-  plain(items?.map(({ date, text }) => `${date} ${text}`));
+/** 近期动态, one line per item: its date, its text, and what its lasting line will do to its field. */
+const recentNewsText = (template: CharacterProfile['template']) => {
+  const outcomes = lastingOutcomes(template);
+  return plain(
+    template.recentNews?.map((item) => {
+      const { date, text, lasting } = item;
+      if (!lasting) return `${date} ${text}（过期后不留）`;
+      const field = LASTING_FIELD_LABELS[lasting.field];
+      const does =
+        outcomes.get(item) === 'replaced'
+          ? `「${lasting.replaces}」换成「${lasting.text}」`
+          : `${lasting.replaces === undefined ? '' : `找不到唯一的原文「${lasting.replaces}」，`}另加「${lasting.text}」`;
+      return `${date} ${text}（过期后${field}：${does}）`;
+    }),
+  );
+};
 /** 网页展示 as labelled fields. */
 export const presentationFields = (profile: CharacterProfile): Field[] => {
   const p = profile.presentation;
@@ -70,7 +84,7 @@ export const templateFields = (profile: CharacterProfile): Field[] => {
     ['人设名称', t.name],
     ['设定生日', plain(t.birthDate)],
     ['公开资料', plain(t.publicFacts)],
-    ['近期动态', recentNewsText(t.recentNews)],
+    ['近期动态', recentNewsText(t)],
     ['成长中角色', plain(t.seed === true)],
     ['声音', t.voice ? `${t.voice.profileId} · 版本 ${t.voice.version} · 语速 ${t.voice.speed}` : '—'],
     ['作息', `${t.schedule?.timeZone ?? '—'} · 每周 ${days.reduce((n, d) => n + d.length, 0)} 个时段`],
@@ -169,7 +183,7 @@ export const tabGroups = (
           ['网页展示名', p.displayName],
           ['设定生日', plain(t.birthDate)],
           ['公开资料', plain(t.publicFacts)],
-          ['近期动态', recentNewsText(t.recentNews)],
+          ['近期动态', recentNewsText(t)],
           ['公开简介', presentation.get('公开简介') ?? '—'],
           ['成长中', plain(t.seed === true)],
           ['主色', presentation.get('主色') ?? '—'],

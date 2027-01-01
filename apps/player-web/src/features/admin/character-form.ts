@@ -8,8 +8,10 @@ import { evenWeights, upgradeWelcomes, type WelcomeLine } from '../../../../../p
 import { newLineId, welcomeList } from './welcome-list.ts';
 import { paletteList, type PaletteEntry } from './palette-list.ts';
 import { sentenceList } from './ui/sentence-list.ts';
+import { recentNewsList } from './recent-news-list.ts';
 import { PUBLIC_FACTS_MAX, PUBLIC_FACT_MAX_LENGTH } from '../../../../../packages/contracts/public-facts.ts';
 import {
+  RECENT_NEWS_DAYS,
   RECENT_NEWS_MAX,
   RECENT_NEWS_MAX_LENGTH,
   type RecentNewsItem,
@@ -112,7 +114,7 @@ export function editedCharacter(
     voice: null | { profileId: string; version: number; speed: number; referenceId?: string };
     /** 公开资料, as typed. Blank lines are dropped; none left removes the key. Absent = keep what the base says. */
     publicFacts?: string[];
-    /** 近期动态, as typed. An item with no text is dropped; none left removes the key. Absent = keep what the base says. */
+    /** 近期动态. None left removes the key. Absent = keep what the base says. */
     recentNews?: RecentNewsItem[];
     /** 成长中 (seed character). Absent = keep what the base says. */
     seed?: boolean;
@@ -134,8 +136,7 @@ export function editedCharacter(
     else delete t.publicFacts;
   }
   if (values.recentNews !== undefined) {
-    const news = values.recentNews.map(({ date, text }) => ({ date, text: text.trim() })).filter(({ text }) => text);
-    if (news.length) t.recentNews = news;
+    if (values.recentNews.length) t.recentNews = values.recentNews;
     else delete t.recentNews;
   }
   let settings: Record<string, JsonValue>;
@@ -464,13 +465,7 @@ export function characterForm(
     row.append(label, publicFacts.node);
     identity.append(row);
   }
-  const recentNews = sentenceList(base.template.recentNews ?? [], {
-    label: '近期动态',
-    limit: RECENT_NEWS_MAX_LENGTH,
-    max: RECENT_NEWS_MAX,
-    dated: true,
-    onChange: () => onChange(),
-  });
+  const recentNews = recentNewsList(base.template.recentNews ?? [], () => onChange());
   {
     const row = el('div'),
       label = el('span', '近期动态');
@@ -478,7 +473,7 @@ export function characterForm(
     label.className = 'cn-label';
     hoverValue(
       label,
-      `最近发生的事，最多 ${RECENT_NEWS_MAX} 条，每条 ${RECENT_NEWS_MAX_LENGTH} 字；从当天起 7 天内角色会知道，之后留在这里但不再提供`,
+      `最近发生的事，最多 ${RECENT_NEWS_MAX} 条，每条 ${RECENT_NEWS_MAX_LENGTH} 字；当天和之后 ${RECENT_NEWS_DAYS} 天内角色会知道；过期后这条去掉，留下的话写进所选的栏目（原文只出现一次就换掉，否则另加一行）`,
     );
     row.append(label, recentNews.node);
     identity.append(row);
@@ -653,7 +648,7 @@ export function characterForm(
       name: name.value,
       birthDate: birthDate.value,
       publicFacts: publicFacts.read(),
-      recentNews: recentNews.items(),
+      recentNews: recentNews.read(),
       persona: persona.value,
       displayName: displayName.value,
       publicDescription: publicDescription.value,

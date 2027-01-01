@@ -3,7 +3,7 @@ import type { AutonomyPolicy } from './autonomy.ts';
 import type { VoiceBinding } from './media.ts';
 import type { PlayerIntroductionContext } from './profile.ts';
 import type { ProviderDeclaration, ProviderMeter } from './provider-calls.ts';
-import type { RecentNewsItem } from './recent-news.ts';
+import type { RecentNewsItem, SentNewsItem } from './recent-news.ts';
 export type { AutonomyPolicy } from './autonomy.ts';
 export type RelationshipPreset = 'new' | 'friend' | 'close_friend' | 'lover';
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -268,10 +268,10 @@ export interface TextGenerationRequest {
    */
   todayContext?: TodayContext;
   /**
-   * (natural path only): the character's OWN 近期动态 of the last 7 days by her own calendar, picked when the request is built. Absent when
-   * none is that recent, so such a request is what it was.
+   * (natural path only): the character's OWN 近期动态 that count by her own calendar when the request is built, without their lasting lines.
+   * Absent when none does, so such a request is what it was.
    */
-  recentNews?: RecentNewsItem[];
+  recentNews?: SentNewsItem[];
   messages: MessageDTO[];
   mustClose: boolean;
   // Untrusted source/memory records, never interpolated as developer instructions.

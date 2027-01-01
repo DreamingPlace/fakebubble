@@ -138,7 +138,9 @@ async function requests(t: TestContext, facts: Record<string, string[]>) {
   application.turns.addGroupBubble(player, { requestId: randomUUID(), groupId, text: '大家好', mentions: [], ipHash });
   close();
   for (let speaker = 0; speaker < 3; speaker++) await reply();
-  const names = new Map(writerTeammates(store, '').map(({ characterId, card }) => [characterId, card.name]));
+  const names = new Map(
+    writerTeammates(store, '', clock.now()).map(({ characterId, card }) => [characterId, card.name]),
+  );
   return { written: pipeline.written, names };
 }
 

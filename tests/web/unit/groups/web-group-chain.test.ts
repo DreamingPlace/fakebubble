@@ -190,7 +190,7 @@ test('a group turn counts as 2 replies of the daily cap, however many characters
 
 test('a member the player names or quotes answers first, and whoever just spoke waits', async (t) => {
   const f = setup(t, {}, 1);
-  const name = writerTeammates(f.store, '').find((mate) => mate.characterId === JIMI)!.card.name;
+  const name = writerTeammates(f.store, '', f.clock.now()).find((mate) => mate.characterId === JIMI)!.card.name;
   const picked = () => f.planned().at(-1)!.character_id;
   f.say(`${name}在吗`);
   f.close();
@@ -263,7 +263,7 @@ test('a short question right after a reply goes back to its speaker, unless it p
   f.close();
   assert.equal(picked(), JOJO, 'a mention');
   await f.answer();
-  const name = writerTeammates(f.store, '').find((mate) => mate.characterId === WEI)!.card.name;
+  const name = writerTeammates(f.store, '', f.clock.now()).find((mate) => mate.characterId === WEI)!.card.name;
   f.say(`${name}戴吗?`);
   f.close();
   assert.equal(picked(), WEI, 'a name');

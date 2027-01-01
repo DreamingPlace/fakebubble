@@ -7,7 +7,7 @@ import { validBirthDate } from './characters.ts';
 import { dailyLifeValid } from '../../../packages/contracts/cocreation-day.ts';
 import { MEME_OVERRIDES_MAX, isMemeLevel } from '../../../packages/contracts/web-memes.ts';
 import { validPublicFacts } from '../../../packages/contracts/public-facts.ts';
-import { validRecentNews } from '../../../packages/contracts/recent-news.ts';
+import { lastingFits, validRecentNews } from '../../../packages/contracts/recent-news.ts';
 
 export function record(value: unknown): asserts value is Record<string, unknown> {
   ensure(value !== null && typeof value === 'object' && !Array.isArray(value), 'INVALID_ADMIN_REQUEST');
@@ -184,5 +184,7 @@ export function validatedTemplate(value: unknown): CharacterTemplate {
       }
     }
   }
+  // A lasting line of 近期动态 that would not fit its field on the day it goes there is refused now.
+  ensure(lastingFits(template), 'RECENT_NEWS_FIELD_FULL');
   return structuredClone(template);
 }

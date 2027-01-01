@@ -102,7 +102,9 @@ export class WebGroupChain {
       ),
     );
     const cast = castTablesExist(this.store) ? latestPublication(this.store)?.doc : undefined;
-    const cards = new Map(writerTeammates(this.store, '').map(({ characterId, card }) => [characterId, card]));
+    const cards = new Map(
+      writerTeammates(this.store, '', this.clock.now()).map(({ characterId, card }) => [characterId, card]),
+    );
     const body = bubbles.map((bubble) => bubble.body).join('\n');
     const text = castFold(body);
     const said = (words: readonly string[]) => words.some((word) => text.includes(word));
