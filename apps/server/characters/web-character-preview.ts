@@ -16,6 +16,7 @@ import {
 } from './web-character-catalog.ts';
 import { NEW_PLAYER_RELATIONSHIP } from '../../../packages/contracts/relationships.ts';
 import { withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
+import { withoutRecentNews } from '../../../packages/contracts/recent-news.ts';
 import {
   mergeOwnNames,
   ownNamesFromAliases,
@@ -103,7 +104,9 @@ export function currentWebPreview(store: BusinessStore, now: number, row: WebPre
       request.scope.conversationId === row.id &&
       request.scope.characterId === row.character_id &&
       contentHash(withoutMemeUse(request.character)) ===
-        contentHash(withoutMemeUse((JSON.parse(revision.profile_json) as WebCharacterProfile).template)),
+        contentHash(
+          withoutRecentNews(withoutMemeUse((JSON.parse(revision.profile_json) as WebCharacterProfile).template)),
+        ),
     'PREVIEW_REQUEST_CHANGED',
   );
   return request;

@@ -8,11 +8,12 @@ import { MAX_RECENT_AIMS } from '../generation/writer-plan.ts';
 import { openingForWriter } from '../generation/opening-line.ts';
 import { parseRehearsalColumn, type RehearsalColumn } from '../../../packages/contracts/web-rehearsal.ts';
 import { MEME_TURNS, readMemeUse, withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
+import { withoutRecentNews } from '../../../packages/contracts/recent-news.ts';
 import { castDigest, castPoolForPreview } from '../cast/cast-store.ts';
 import { CAST_SELECT_TURNS, selectCastView } from '../cast/cast-select.ts';
 import { matchMemes } from '../memes/meme-match.ts';
 import { matchLibraryOf, readMemeLibraryState } from '../memes/web-meme-library.ts';
-import { todayContextAt } from '../generation/today-context.ts';
+import { recentNewsAt, todayContextAt } from '../generation/today-context.ts';
 import { todayTeammates, writerTeammates } from '../generation/writer-roster.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 
@@ -246,12 +247,16 @@ export function turnRequest(
           return { ...structuredClone(source), digest: castDigest(JSON.stringify(view)), view };
         })()
       : undefined;
+  const natural = column.profile && frozen.naturalWriter === true;
+  const recentNews = natural
+    ? recentNewsAt(frame.now, frozen.template.schedule.timeZone, frozen.template.recentNews)
+    : undefined;
   const request: TextGenerationRequest = {
     jobId: frame.jobId,
     scope: { worldId, conversationId, characterId },
     now: frame.now,
     // The character's own meme settings never reach a prompt (the matched entries carry the level).
-    character: structuredClone(withoutMemeUse(frozen.template)),
+    character: structuredClone(withoutRecentNews(withoutMemeUse(frozen.template))),
     ...(slimCast
       ? selectedCast
         ? { cast: selectedCast }
@@ -266,7 +271,7 @@ export function turnRequest(
     // 新+档案+梗 adds the matched meanings (frozen in the request; none matched = nothing is printed).
     ...(column.memes ? { writerMemes: true as const, ...(memeHits.length ? { memeHits } : {}) } : {}),
     // 自然度新版: a choice of the run, never of the live switch; only the profile columns have the path.
-    ...(column.profile && frozen.naturalWriter ? { naturalWriter: true as const } : {}),
+    ...(natural ? { naturalWriter: true as const } : {}),
     // A column with its own draft temperature, frozen in the run's column key and in this request.
     ...(column.temperature === undefined ? {} : { draftTemperature: column.temperature }),
     requiredMessageIds: [`p${turn}`],
@@ -279,6 +284,7 @@ export function turnRequest(
       : {}),
     ...(v8 && frozen.roster ? { roster: structuredClone(frozen.roster) } : {}),
     ...(v8 && frozen.todayContext ? { todayContext: structuredClone(frozen.todayContext) } : {}),
+    ...(recentNews ? { recentNews: structuredClone(recentNews) } : {}),
     ...(v8 && frozen.ownNames?.length ? { ownNames: structuredClone(frozen.ownNames) } : {}),
     // Her last few purposes in this run (a 新 column only; none = no key).
     ...(v8 && aims.length ? { recentAims: aims.slice(-MAX_RECENT_AIMS) } : {}),

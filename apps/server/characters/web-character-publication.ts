@@ -15,6 +15,7 @@ import {
 import { identifier, keys, record, validatedTemplate } from './template-validation.ts';
 import { inLiveStyle } from './web-publish-style.ts';
 import { withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
+import { withoutRecentNews } from '../../../packages/contracts/recent-news.ts';
 
 import { approvedCharacterMaterial, promoteCharacterMaterial } from './web-character-materials.ts';
 import { effectiveVoice, footerRequired } from './web-clip-manifest.ts';
@@ -190,8 +191,8 @@ export function publishWebCharacter(
           request.scope.characterId === id &&
           request.scope.worldId === 'admin-preview-' + previewId &&
           request.scope.conversationId === previewId &&
-          // The writers never see the character's meme settings; `content_hash` above covers them.
-          contentHash(withoutMemeUse(request.character)) === contentHash(withoutMemeUse(template)) &&
+          // A request carries neither the character's meme settings nor the stored 近期动态; `content_hash` above covers them.
+          contentHash(withoutMemeUse(request.character)) === contentHash(withoutRecentNews(withoutMemeUse(template))) &&
           inLiveStyle(store, review.prompt_hash, request) &&
           result.provider === 'deepseek' &&
           result.reply,

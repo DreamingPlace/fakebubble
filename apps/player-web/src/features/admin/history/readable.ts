@@ -24,6 +24,9 @@ export function plain(value: unknown, depth = 0, words: Readonly<Record<string, 
 }
 
 export type Field = readonly [label: string, value: string];
+/** 近期动态, one line per item: its date, then its text. */
+const recentNewsText = (items: CharacterProfile['template']['recentNews']) =>
+  plain(items?.map(({ date, text }) => `${date} ${text}`));
 /** 网页展示 as labelled fields. */
 export const presentationFields = (profile: CharacterProfile): Field[] => {
   const p = profile.presentation;
@@ -67,6 +70,7 @@ export const templateFields = (profile: CharacterProfile): Field[] => {
     ['人设名称', t.name],
     ['设定生日', plain(t.birthDate)],
     ['公开资料', plain(t.publicFacts)],
+    ['近期动态', recentNewsText(t.recentNews)],
     ['成长中角色', plain(t.seed === true)],
     ['声音', t.voice ? `${t.voice.profileId} · 版本 ${t.voice.version} · 语速 ${t.voice.speed}` : '—'],
     ['作息', `${t.schedule?.timeZone ?? '—'} · 每周 ${days.reduce((n, d) => n + d.length, 0)} 个时段`],
@@ -165,6 +169,7 @@ export const tabGroups = (
           ['网页展示名', p.displayName],
           ['设定生日', plain(t.birthDate)],
           ['公开资料', plain(t.publicFacts)],
+          ['近期动态', recentNewsText(t.recentNews)],
           ['公开简介', presentation.get('公开简介') ?? '—'],
           ['成长中', plain(t.seed === true)],
           ['主色', presentation.get('主色') ?? '—'],

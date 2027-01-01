@@ -9,6 +9,11 @@ import { newLineId, welcomeList } from './welcome-list.ts';
 import { paletteList, type PaletteEntry } from './palette-list.ts';
 import { sentenceList } from './ui/sentence-list.ts';
 import { PUBLIC_FACTS_MAX, PUBLIC_FACT_MAX_LENGTH } from '../../../../../packages/contracts/public-facts.ts';
+import {
+  RECENT_NEWS_MAX,
+  RECENT_NEWS_MAX_LENGTH,
+  type RecentNewsItem,
+} from '../../../../../packages/contracts/recent-news.ts';
 import { avatarField, type AvatarHost } from './owner/avatar-field.ts';
 import { markDirty } from './ui/unsaved.ts';
 import { growBox, shortInput } from './ui/grow-box.ts';
@@ -107,6 +112,8 @@ export function editedCharacter(
     voice: null | { profileId: string; version: number; speed: number; referenceId?: string };
     /** 公开资料, as typed. Blank lines are dropped; none left removes the key. Absent = keep what the base says. */
     publicFacts?: string[];
+    /** 近期动态, as typed. An item with no text is dropped; none left removes the key. Absent = keep what the base says. */
+    recentNews?: RecentNewsItem[];
     /** 成长中 (seed character). Absent = keep what the base says. */
     seed?: boolean;
     /** The picture; null = none. Absent = keep what the base says. */
@@ -125,6 +132,11 @@ export function editedCharacter(
     const facts = values.publicFacts.map((line) => line.trim()).filter(Boolean);
     if (facts.length) t.publicFacts = facts;
     else delete t.publicFacts;
+  }
+  if (values.recentNews !== undefined) {
+    const news = values.recentNews.map(({ date, text }) => ({ date, text: text.trim() })).filter(({ text }) => text);
+    if (news.length) t.recentNews = news;
+    else delete t.recentNews;
   }
   let settings: Record<string, JsonValue>;
   try {
@@ -350,6 +362,7 @@ export function changedSections(published: CharacterProfile | null, draft: Chara
           t.name,
           t.birthDate ?? null,
           t.publicFacts ?? null,
+          t.recentNews ?? null,
           p.displayName,
           p.publicDescription,
           p.color ?? null,
@@ -449,6 +462,25 @@ export function characterForm(
       `大家都知道的事实，最多 ${PUBLIC_FACTS_MAX} 条，每条 ${PUBLIC_FACT_MAX_LENGTH} 字；不写口头禅和说话方式`,
     );
     row.append(label, publicFacts.node);
+    identity.append(row);
+  }
+  const recentNews = sentenceList(base.template.recentNews ?? [], {
+    label: '近期动态',
+    limit: RECENT_NEWS_MAX_LENGTH,
+    max: RECENT_NEWS_MAX,
+    dated: true,
+    onChange: () => onChange(),
+  });
+  {
+    const row = el('div'),
+      label = el('span', '近期动态');
+    row.className = 'cn-field';
+    label.className = 'cn-label';
+    hoverValue(
+      label,
+      `最近发生的事，最多 ${RECENT_NEWS_MAX} 条，每条 ${RECENT_NEWS_MAX_LENGTH} 字；从当天起 7 天内角色会知道，之后留在这里但不再提供`,
+    );
+    row.append(label, recentNews.node);
     identity.append(row);
   }
   const publicDescription = field(identity, '公开简介', base.presentation.publicDescription, { kind: 'one', max: 500 });
@@ -621,6 +653,7 @@ export function characterForm(
       name: name.value,
       birthDate: birthDate.value,
       publicFacts: publicFacts.read(),
+      recentNews: recentNews.items(),
       persona: persona.value,
       displayName: displayName.value,
       publicDescription: publicDescription.value,
@@ -679,6 +712,7 @@ export function characterForm(
       // (after the generic pass above: the lists keep their own limits, e.g. no ninth line, when they are enabled again)
       welcomes.setDisabled(disabled);
       publicFacts.setDisabled(disabled);
+      recentNews.setDisabled(disabled);
       colours.setDisabled(disabled);
       parts.setDisabled(disabled);
     },

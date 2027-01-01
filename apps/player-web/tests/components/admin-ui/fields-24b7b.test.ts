@@ -53,6 +53,32 @@ test('24b-7b a sentence list: one row per item, an empty list shows one empty ro
   assert.ok(edits >= 3);
 });
 
+test('a dated sentence list: each row has a date, and a half-filled row asks for the other half', (t) => {
+  installFakeDom(t);
+  const list = sentenceList([{ date: '2027-01-10', text: '录完了新歌。' }], {
+    label: '近期动态',
+    max: 2,
+    dated: true,
+    onChange: () => {},
+  });
+  assert.equal(list.changed(), false);
+  const add = all(list.node, 'button.sl-add')[0]!;
+  add.click();
+  assert.equal(add.disabled, true, 'no row past the limit');
+  assert.deepEqual(list.items(), [{ date: '2027-01-10', text: '录完了新歌。' }], 'the new empty row is not an item');
+  const date = all(list.node, 'input.admin-date-input')[1]!;
+  const box = all(list.node, '.sl-row textarea')[1]!;
+  box.type_('开始排练');
+  const needed = () => [date, box].map((control) => (control as unknown as HTMLInputElement).required);
+  assert.deepEqual(needed(), [true, false]);
+  date.type_('2027-01-12');
+  assert.deepEqual(needed(), [true, true]);
+  assert.deepEqual(list.items()[1], { date: '2027-01-12', text: '开始排练' });
+  assert.equal(list.changed(), true);
+  list.setDisabled(true);
+  assert.equal(date.disabled, true);
+});
+
 test('24b-7b 说话风格 of 40–80 characters is a row each (never a chip); empty 对话风格 and 对话样例 show one empty row to type into', (t) => {
   installFakeDom(t);
   const long = '开心时怎么说：「哎，这个可以。」然后悄悄多说两句，尾音往上扬，不会一下子说完。'.repeat(1);

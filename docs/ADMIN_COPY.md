@@ -330,11 +330,12 @@ Source: `apps/player-web/src/features/admin/conversations-view.ts`, `apps/server
 | **群聊回复失败** · **群聊回复跳过** · **群聊回复结果未知** | hover: 不含结果未知的回复。 · 已排队、还没发出调用，玩家又发了消息。 (`GROUP_SPEAKER_SKIPPED`) · 供应商可能执行过，不会重试。 (`PROVIDER_UNCONFIRMED`) |
 | **群聊扣点** · **私聊扣点** | hover (both): 发起时扣的点数，之后退回的不减，和消耗表的「用掉的点数」算法一样。 |
 
-## 公开资料 (角色工作台 → 身份与展示)
+## 公开资料 and 近期动态 (角色工作台 → 身份与展示)
 | Where | Words |
 |---|---|
 | under 设定生日, a list of up to 5 one-line rows, empty by default | label **公开资料** (hover: 大家都知道的事实，最多 5 条，每条 30 字；不写口头禅和说话方式) · button **＋ 添加一条** (off at 5) |
-| 草稿记录 and 版本历史 | **公开资料**, the lines one under another (— when there are none) |
+| under 公开资料, a list of up to 8 rows, each a date (YYYY-MM-DD, with the calendar) and one line, empty by default | label **近期动态** (hover: 最近发生的事，最多 8 条，每条 60 字；从当天起 7 天内角色会知道，之后留在这里但不再提供) · button **＋ 添加一条** (off at 8) · a row with only its date or only its text cannot be saved |
+| 草稿记录 and 版本历史 | **公开资料** and **近期动态**, the lines one under another (— when there are none) |
 | a list the server refuses | the sentence of `INVALID_TEMPLATE` |
 
 ## 玩家反馈 (运营)
