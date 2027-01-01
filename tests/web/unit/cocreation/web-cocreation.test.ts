@@ -17,7 +17,15 @@ import {
   COCREATION_LIMITS,
   validateCocreationAnswers,
 } from '../../../../packages/contracts/cocreation-cards.ts';
-import { adoptIntoTemplate, type AdoptDraft } from '../../../../packages/contracts/cocreation-adopt.ts';
+import {
+  ADOPT_FIELDS,
+  ADOPT_FIELD_LABELS,
+  adoptAnswerIntoTemplate,
+  adoptIntoTemplate,
+  adoptionLines,
+  type AdoptDraft,
+} from '../../../../packages/contracts/cocreation-adopt.ts';
+import { checkIndependence } from '../../../../packages/contracts/speech-profile.ts';
 import type { CharacterTemplate } from '../../../../packages/contracts/index.ts';
 import { installCocreationMarks } from '../../../../apps/server/cocreation/web-cocreation-marks-schema.ts';
 import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-schema.ts';
@@ -1062,4 +1070,57 @@ test('the co-creation service makes no provider call, reserves no budget and nev
       .replace(/^\s*\/\/.*$/gm, '');
     assert.ok(!/fetch\(|provider|spending|budget|dailyReply|DAILY_REPLY|web_operations|web_stage/i.test(source), file);
   }
+});
+
+test('adoption writes 幽默方式 and 绝不会说的话 as 核心卡 fields and 公开资料 on the template, each within its own limit', () => {
+  const answer = (text: string) => ({ kind: 'text', text, cardId: 'free', targetField: 'free' }) as const;
+  type Loose = { persona: string; publicFacts?: string[]; authorCanon?: { settings: Record<string, unknown> } };
+  const adopt = (template: Loose, field: 'humorStyle' | 'neverSay' | 'publicFacts', text: string) =>
+    adoptAnswerIntoTemplate(template, answer(text), { field }, '瓜瓜');
+  const empty: Loose = { persona: 'p' };
+  for (const field of ['humorStyle', 'neverSay'] as const) {
+    const once = adopt(empty, field, '第一句');
+    assert.equal(once.authorCanon!.settings[field], '第一句');
+    assert.equal(adopt(once, field, '第二句').authorCanon!.settings[field], '第一句\n第二句');
+    assert.throws(() => adopt(once, field, '长'.repeat(297)), /PROFILE_CARD_TOO_LONG/);
+  }
+  let facts = adopt(empty, 'publicFacts', ' 会弹尤克里里 ');
+  assert.deepEqual(facts, { persona: 'p', publicFacts: ['会弹尤克里里'] });
+  assert.deepEqual(empty, { persona: 'p' }, 'the input is never changed');
+  assert.throws(() => adopt(facts, 'publicFacts', '长'.repeat(31)), /ADOPT_FACT_INVALID/);
+  assert.throws(() => adopt(facts, 'publicFacts', '两\n行'), /ADOPT_FACT_INVALID/);
+  assert.throws(() => adopt(facts, 'publicFacts', ' '), /ADOPT_TEXT_REQUIRED/);
+  for (const fact of ['二', '三', '四', '长'.repeat(30)]) facts = adopt(facts, 'publicFacts', fact);
+  assert.equal(facts.publicFacts!.length, 5);
+  assert.throws(() => adopt(facts, 'publicFacts', '六'), /ADOPT_FACTS_FULL/);
+  for (const field of ADOPT_FIELDS) assert.ok(ADOPT_FIELD_LABELS[field], `${field} has a label`);
+});
+
+test('the lines an adoption compares cover every field it can write, sentence by sentence; the 说话档案 check is unchanged', () => {
+  const LINE = '其实很怕黑';
+  const template = (settings: Record<string, unknown>, rest: Record<string, unknown> = {}) => ({
+    ...rest,
+    authorCanon: { kind: 'author_canon', settings },
+  });
+  const holders: Record<string, object> = {
+    persona: template({}, { persona: `爱笑。${LINE}！话很多` }),
+    publicFacts: template({}, { publicFacts: [LINE] }),
+    dialogueExamples: template({ dialogueExamples: [{ player: 'x', reply: [LINE] }] }),
+    boundaries: template({ boundaries: { 知道但不会说出口的事: LINE } }),
+    dailyLife: template({ dailyLife: { morning: LINE } }),
+  };
+  for (const field of ['speechStyle', 'humorStyle', 'neverSay', 'dialogueStyle'])
+    holders[field] = template({ [field]: LINE });
+  for (const field of ['interests', 'personalityLayers', 'fictionalPeople'])
+    holders[field] = template({ [field]: [LINE] });
+  assert.deepEqual(Object.keys(holders).sort(), [...ADOPT_FIELDS, 'dailyLife'].sort(), 'every field is covered');
+  for (const [field, holder] of Object.entries(holders)) {
+    const others = [{ characterId: 'b', template: holder }];
+    assert.equal(checkIndependence(template({}), holder, others, adoptionLines).level, 'block', field);
+    assert.equal(checkIndependence(holder, holder, others, adoptionLines).level, 'ok', `${field}: nothing new`);
+  }
+  // Without `adoptionLines` only the 说话档案 is read, as its own page does.
+  const personas = [{ characterId: 'b', template: holders.persona }];
+  assert.equal(checkIndependence(template({}), holders.persona, personas).level, 'ok');
+  assert.deepEqual(adoptionLines(null), []);
 });

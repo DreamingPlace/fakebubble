@@ -260,6 +260,10 @@
   border-radius: 14px;
   background: #fbfaf8;
 }
+/* the card of a note that is an entry of its own (示例对话, 公开资料) appears when the note goes in */
+.cc-draft-card.is-new {
+  animation: ad-fade-in var(--ad-t-open) var(--ad-ease);
+}
 .account-admin-page.admin-shell #admin-cocreation .cc-draft-card .cc-area-wrap,
 .account-admin-page.admin-shell #admin-cocreation .cc-draft-card input {
   background: #fff;

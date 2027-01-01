@@ -413,7 +413,7 @@ function rig(name: Ledger, h: Harness): Rig {
               characterId: CHARACTER,
               requestId,
               acknowledgeMicros: 3_000_000,
-              content: { name: '甲', personality: '安静', existing: [] },
+              content: { names: ['甲'], persona: '安静', publicFacts: [], existing: [] },
               land: () => {
                 h.state.lands++;
                 return 35;

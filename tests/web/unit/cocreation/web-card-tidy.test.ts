@@ -304,9 +304,9 @@ test('the left-out list keeps the model’s reasons, adds what did not fit, and 
     leftOut.map(({ note, reason }) => [note, reason]),
     [
       [1, '只是玩家的愿望'],
-      [2, '公开资料每条最多 30 字，只能一行。'],
+      [2, '公开资料每条只写一行，最多 30 字，请先精简。'],
       [3, '模型没有说明怎么处理这条。'],
-      [4, '公开资料每条最多 30 字，只能一行。'],
+      [4, '公开资料每条只写一行，最多 30 字，请先精简。'],
     ],
   );
   assert.equal(leftOut[2]!.detail, '三', 'an unmentioned note is listed in its own words');

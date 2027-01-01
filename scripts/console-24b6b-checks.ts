@@ -591,7 +591,12 @@ export async function run24b6bChecks(ctx: Ctx) {
       // move it: cut the passage and put it at the end, then save
       const moved = text + answerText;
       await noteArea.fill(moved);
+      // The text is compared with every other character before it is sent, so the save's own answer is what to wait for.
+      const sent = page.waitForResponse((r: { url: () => string }) => r.url().endsWith('/characters/jojo/save'), {
+        timeout: 15_000,
+      });
       await page.locator('.cc-adopt-save').click();
+      await sent;
       await wait(1200);
       const draft = (await (await f.post('characters/jojo/detail', {})).json()).draft;
       const persona: string = draft.profile.template.persona;

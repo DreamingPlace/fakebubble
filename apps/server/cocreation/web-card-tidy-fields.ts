@@ -6,12 +6,7 @@ import {
   adoptIntoTemplate,
 } from '../../../packages/contracts/cocreation-adopt.ts';
 import { DAILY_LIFE_KEY, DAY_PARTS, DAY_PART_MAX, type DayPart } from '../../../packages/contracts/cocreation-day.ts';
-import {
-  PUBLIC_FACTS_MAX,
-  PUBLIC_FACT_MAX_LENGTH,
-  validPublicFact,
-  validPublicFacts,
-} from '../../../packages/contracts/public-facts.ts';
+import { PUBLIC_FACTS_MAX, validPublicFact } from '../../../packages/contracts/public-facts.ts';
 import {
   CORE_FIELDS,
   CORE_FIELD_KEYS,
@@ -256,11 +251,11 @@ function applyText(template: CharacterTemplate, { field, part, replaces, text }:
       ? adoptIntoTemplate(template, { field, text })
       : { ...template, persona: swap(template.persona, replaces, text) };
   if (field === 'publicFacts') {
+    if (replaces === '') return adoptIntoTemplate(template, { field, text });
     const facts = template.publicFacts ?? [];
-    if (!validPublicFact(text)) fail(`公开资料每条最多 ${PUBLIC_FACT_MAX_LENGTH} 字，只能一行。`);
-    if (replaces !== '' && !facts.includes(replaces)) fail(MISSING);
-    const publicFacts = replaces === '' ? [...facts, text] : facts.map((fact) => (fact === replaces ? text : fact));
-    return validPublicFacts(publicFacts) ? { ...template, publicFacts } : fail(`公开资料最多 ${PUBLIC_FACTS_MAX} 条。`);
+    if (!facts.includes(replaces)) fail(MISSING);
+    if (!validPublicFact(text)) throw new CocreationAdoptError('ADOPT_FACT_INVALID');
+    return { ...template, publicFacts: facts.map((fact) => (fact === replaces ? text : fact)) };
   }
   if (field === 'background') {
     const { background = [] } = settings;

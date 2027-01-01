@@ -34,6 +34,7 @@ import { canonicalCastJson } from '../cast/cast-validation.ts';
 import { consoleCharacterOrder, sortByConsoleOrder } from '../characters/web-character-order.ts';
 import { publishedWebCharacters } from '../characters/web-character-catalog.ts';
 import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
+import { ROLE_KIND, writerOwnNames } from '../generation/writer-own-names.ts';
 import type { WebIdentity } from '../identity/web-identity.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { cocreationTablesExist } from './web-cocreation-purge.ts';
@@ -1054,12 +1055,21 @@ export class WebCocreationRelations extends WebCocreation {
     return live.filter((id) => wanted.has(id));
   }
   private generationContent(characterId: string) {
-    const draft = castTablesExist(this.store) ? readDraft(this.store).doc : null;
-    const cast = draft?.characters.find((c) => c.characterId === characterId);
-    const [name] = this.castNames([characterId], draft ?? ({ characters: [] } as unknown as CastDoc));
+    const live = publishedWebCharacters(this.store).find((entry) => entry.characterId === characterId);
+    ensure(live, 'NOT_FOUND');
+    const { template, presentation } = live;
+    const cast = castTablesExist(this.store) ? latestPublication(this.store)?.doc : undefined;
+    const card = cast?.characters.find((c) => c.characterId === characterId);
+    const aliases = [
+      ...(card?.identity.names ?? []),
+      // A role the character has played is someone else's name.
+      ...writerOwnNames(this.store, characterId, template).filter((own) => own.kind !== ROLE_KIND),
+    ].map((own) => own.text);
     return {
-      name: name ?? characterId,
-      personality: cast?.personality ?? '',
+      // A one-character alias (我, 哥) is an ordinary word inside most sentences, so it says nothing about who is meant.
+      names: [template.name, presentation.displayName, ...aliases.filter((text) => [...text].length > 1)],
+      persona: template.persona,
+      publicFacts: template.publicFacts ?? [],
       existing: this.pool.forCharacter(characterId).map((e) => e.text),
     };
   }
