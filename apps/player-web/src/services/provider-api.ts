@@ -20,7 +20,12 @@ import {
   isByokReason,
 } from '../../../../packages/contracts/byok.ts';
 import { parseBillingPage, type BillingPage } from '../../../../packages/contracts/player-billing.ts';
-import { parseGroupView, type GroupView } from '../../../../packages/contracts/web-groups.ts';
+import {
+  parseGroupList,
+  parseGroupView,
+  type GroupListView,
+  type GroupView,
+} from '../../../../packages/contracts/web-groups.ts';
 import { COCREATION_THEME_IDS } from '../../../../packages/contracts/cocreation-wordings.ts';
 import {
   parseWebProviderBootstrap,
@@ -96,7 +101,7 @@ export type AccountInfo =
       /** The EFFECTIVE tier from the server (effectiveTier). The page never derives a tier from `kind`. */
       tier?: AccountTier;
     };
-/** The bot check: resolves one fresh Turnstile token for an action, or throws. Installed only on the real page. */
+/** The bot check: resolves one fresh Turnstile token for an action, or throws a TURNSTILE_* error. Only on the real page. */
 export type HumanCheck = (
   siteKey: string,
   action: 'guest' | 'code' | 'login',
@@ -235,10 +240,11 @@ export class ProviderApi implements WebProviderActions {
         // a token the page already started for this very request (a new guest) is used once; otherwise a fresh check runs.
         const early = action === 'guest' ? this.early : null;
         this.early = null;
-        // (a failed early check is NOT repeated here: the player's 重试 starts a fresh one, so a failure shows after ONE time limit)
+        // (a failed early check is NOT repeated here: the player's 重试 starts a fresh one, so a failure is never waited for twice)
         token = early ? await early : await this.human(siteKey, action);
       } catch (failure) {
-        if (failure === error) throw error;
+        // the refusal itself (no site key) or the widget's own reason: each has its own message
+        if (failure instanceof ProviderApiError && failure.code.startsWith('TURNSTILE_')) throw failure;
         throw new ProviderApiError(0, 'TURNSTILE_FAILED');
       }
       return this.send(path, init, csrf, token);
@@ -449,10 +455,10 @@ export class ProviderApi implements WebProviderActions {
     return { cardIds: value.cardIds as string[] };
   }
   /** This player's groups, oldest first. Asked only where the account's features have `groupChat`: anywhere else it is NOT_FOUND. */
-  async groups(): Promise<GroupView[]> {
-    const value = record(await this.request('/groups'));
-    if (!Array.isArray(value.groups)) throw new ProviderApiError(0, 'PROTOCOL_INVALID');
-    return value.groups.map((group) => this.groupOf({ group }));
+  async groups(): Promise<GroupListView> {
+    const list = parseGroupList(await this.request('/groups'));
+    if (!list) throw new ProviderApiError(0, 'PROTOCOL_INVALID');
+    return list;
   }
   /** Idempotent on requestId, so an uncertain create is repeated as is. The server names a group that comes without a name. */
   async createGroup(input: { requestId: string; characterIds: string[] }): Promise<GroupView> {

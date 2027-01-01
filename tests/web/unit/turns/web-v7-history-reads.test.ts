@@ -200,12 +200,12 @@ const PINS = {
     'c5f8018e564754d8f1fd968388fd1b6c164d231e94dc5add9df67460292ab7fa',
   ],
   v8: [
-    '3b5c190d0233d0eeb208cb26d593a4f1fd0f15ad16a8a58d384643a4e93d9f03',
-    '6cb2cf4724c335db073cf156eeacddfbfcce0fa5622e46e44a2cd6eb6cf1b20f',
+    '0ac971113108e354784a6f33419db353f35e3406b10b1065f1ae9e862e98e255',
+    'bc88c48531295d5a0a11a87a558f947597224d10d82401265639a98c79dec9c0',
   ],
   natural: [
-    '3b5c190d0233d0eeb208cb26d593a4f1fd0f15ad16a8a58d384643a4e93d9f03',
-    'bce0512775bf7c0d265103d0b9f0798a22f6ac4eb8e8b01c533aeca03566426a',
+    '0ac971113108e354784a6f33419db353f35e3406b10b1065f1ae9e862e98e255',
+    '6b3b1031fb62bf9c80ce46e620c833fa70b459e1d905ea9f2a18ced8aa4ee9ff',
   ],
 };
 
@@ -246,7 +246,7 @@ test('what the model is sent for a natural private reply is the same bytes', (t)
       sha(JSON.stringify(sent)),
     ),
     [
-      '6a35ba1595393dab7d6b0f862803b4177e62821a9421c88f403d46c62df27a14',
+      '947765f6ce81deb50476318c01df3102796bbaaf3f3dd55e3369437dbc873d5c',
       '9b6ba5f6febfc1ff2daf09ea21b7de6b97e74fd8f1325ffbbc341f9fc207a2b2',
     ],
   );

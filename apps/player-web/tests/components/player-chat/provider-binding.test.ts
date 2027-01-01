@@ -360,6 +360,33 @@ test('quota race after preflight refreshes the header and explicitly labels a re
   assert.match(f.list.children[0]!.querySelector('.message-send-state')!.textContent, /未发送/);
 });
 
+test('once a bubble is sent, the ones that were not leave the chat; one the server stored and then refused stays', async (t) => {
+  const f = await fixture(t);
+  const { submit } = f.handlers;
+  const marks = () =>
+    f.list.children
+      .filter((row) => row.classList.contains('outgoing'))
+      .map((row) => [row.dataset.messageId ?? null, row.classList.contains('not-sent')]);
+  await f.send();
+  f.list.children[0]!.classList.add('not-sent');
+  f.handlers.submit = async () => {
+    throw new ProviderApiError(403, 'POINTS_INSUFFICIENT');
+  };
+  await f.send();
+  await f.send();
+  assert.deepEqual(marks(), [
+    ['bubble-1', true],
+    [null, true],
+    [null, true],
+  ]);
+  f.handlers.submit = submit;
+  await f.send();
+  assert.deepEqual(marks(), [
+    ['bubble-1', true],
+    ['bubble-4', false],
+  ]);
+});
+
 test('failed quota refresh cannot leave the stale three-reply claim visible', async (t) => {
   const f = await fixture(t);
   f.handlers.submit = async () => {

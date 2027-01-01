@@ -11,11 +11,12 @@ import type {
 } from '../../../../../packages/contracts/web-provider.ts';
 import { ProviderApiError, type ProviderApi } from '../../services/provider-api.ts';
 import type { ChatSession, ChatThread, ShownMessage } from '../chat/thread.ts';
+import { isSendKey } from '../chat/composer-keys.ts';
 import { quoteBlock, type QuoteDraft } from '../chat/quote.ts';
 import { mountChatMenu, type ChatMenuItem } from '../cocreation/chat-menu.ts';
 import { h } from '../cocreation/h.ts';
 import type { PlayerPrefs } from '../prefs/player-prefs.ts';
-import { deliverBubble, noteSendState, swapTitle } from '../prototype/provider-binding.ts';
+import { deliverBubble, noteSendState, swapTitle, unsentRows } from '../prototype/provider-binding.ts';
 import { replyPauseMs } from '../prototype/reply-presentation.ts';
 import { groupCopy, groupErrors } from './copy.ts';
 import { avatar, type Face, type Member } from './faces.ts';
@@ -257,6 +258,13 @@ export function createGroupChat(options: {
     speaking = on;
     setTitle();
   };
+  /** The server took these bubbles and then refused their turn: they were not sent after all, and the page says why. */
+  const refused = async (messages: readonly WebProviderGroupMessage[], code: string | null) => {
+    const unanswered = messages.filter((message) => message.author === 'player' && !message.operationId);
+    session.markUnanswered(card, new Set(unanswered.map((message) => message.messageId)), 'not-sent', '未发送');
+    await session.refreshAccess().catch(() => {});
+    session.fail(new ProviderApiError(403, code ?? 'ACCESS_UNAVAILABLE'));
+  };
   /** `expecting`: a bubble was just sent, so there is something to read even if the turn is already over. */
   const follow = async (expecting: boolean) => {
     if (following || gone) return;
@@ -273,19 +281,21 @@ export function createGroupChat(options: {
         if (turn.state === 'refused') {
           // An old refusal is not told again each time the chat is opened.
           if (!unread) return;
-          const { messages } = await catchUp(false);
-          const unanswered = messages.filter((message) => message.author === 'player' && !message.operationId);
-          session.markUnanswered(card, new Set(unanswered.map((message) => message.messageId)), 'not-sent', '未发送');
-          await session.refreshAccess().catch(() => {});
-          session.fail(new ProviderApiError(403, turn.errorCode ?? 'ACCESS_UNAVAILABLE'));
+          await refused((await catchUp(false)).messages, turn.errorCode);
           return;
         }
         if (turn.state === 'idle') {
           setSpeaking(false);
-          if (unread) await catchUp(true);
+          const page = unread ? await catchUp(true) : null;
           unread = false;
           // A bubble sent since this look has a turn of its own.
-          if (at === stored && !sending) return;
+          if (at === stored && !sending) {
+            // Once a turn of the group was answered, a refusal comes as `idle` with its code, and stays there: it is news only while
+            // the latest bubble has no turn.
+            const last = page?.messages.find((message) => message.messageId === latest);
+            if (page && turn.errorCode && last && !last.operationId) await refused(page.messages, turn.errorCode);
+            return;
+          }
           await session.wait(600);
           continue;
         }
@@ -359,6 +369,7 @@ export function createGroupChat(options: {
       ...(named.length ? { mentions: named } : {}),
       ...(quote ? { quoteMessageId: quote.messageId } : {}),
     };
+    const unsent = unsentRows(list);
     // A new bubble stops what is playing and drops what was waiting.
     spoken += 1;
     session.stopVoice();
@@ -369,6 +380,7 @@ export function createGroupChat(options: {
         append(echo);
         body.scrollTop = body.scrollHeight;
         const receipt = await deliverBubble(() => api.sendGroupBubble(input));
+        for (const row of unsent) row.remove();
         echo.dataset.messageId = receipt.messageId;
         shown.add(receipt.messageId);
         latest = receipt.messageId;
@@ -412,7 +424,7 @@ export function createGroupChat(options: {
   field.addEventListener('input', ready);
   field.addEventListener('keydown', (event) => {
     if (mentions.key(event)) return;
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    if (isSendKey(event)) {
       event.preventDefault();
       submit();
     }

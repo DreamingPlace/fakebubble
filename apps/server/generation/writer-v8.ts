@@ -43,7 +43,7 @@ import { AIMS, MAX_RECENT_AIMS, splitWriterOutput } from './writer-plan.ts';
 import type { WriterPlan } from './writer-plan.ts';
 import { isByokProvider } from '../../../packages/contracts/text-route.ts';
 import type { ByokProviderId } from '../../../packages/contracts/text-route.ts';
-import { CAST_SELECT_TURNS, castSelectFingerprint, selectCastView } from '../cast/cast-select.ts';
+import { CAST_SELECT_BUDGET, CAST_SELECT_TURNS, castSelectFingerprint, selectCastView } from '../cast/cast-select.ts';
 import { todayContextValid } from './today-context.ts';
 
 /**
@@ -54,11 +54,14 @@ import { todayContextValid } from './today-context.ts';
 export const WRITER_V8_PROTOCOL_VERSION = 'plain_draft_guard_v8';
 /**
  * Sampling of the plain draft, per provider. v7 sends NO temperature, so each provider's own default applies, and that default is
- * 1.0 (DeepSeek's documented default is 1.0). So 0.9 would be lower, not higher: DeepSeek gets 1.3 (its own recommendation for
- * general conversation); Gemini and Grok stay at 1.0, which is their default too (a higher value is not safe there), so for them
- * v8's draft differs from v7 in the prompt, not the sampling. The guard sends none, like v7's review.
+ * 1.0 (DeepSeek's documented default is 1.0). So 0.9 would be lower, not higher: DeepSeek gets 1.2, for the plain and the
+ * `naturalWriter` draft alike (its own recommendation for general conversation is 1.3, but there real replies came back as word
+ * salad or an empty 「。」 bubble); Gemini and Grok stay at 1.0, which is their default too (a higher value is not safe there), so
+ * for them v8's draft differs from v7 in the prompt, not the sampling. The guard sends none, like v7's review.
  */
-export const WRITER_V8_TEMPERATURE = { deepseek: 1.3, xai: 1.0, gemini: 1.0 } as const;
+export const WRITER_V8_TEMPERATURE = { deepseek: 1.2, xai: 1.0, gemini: 1.0 } as const;
+/** The same for a group request, where it differs: DeepSeek alone is lower there. Every other model keeps the value above. */
+export const WRITER_V8_GROUP_TEMPERATURE = { deepseek: 1.1 } as const;
 /** Visible-reply limit of the plain draft (the draft limits below hold 1,200 characters at most). */
 export const WRITER_V8_MAX_TOKENS = 2048;
 
@@ -120,10 +123,11 @@ const NATURAL_GUARD = PROMPTS_NATURAL.naturalGuard;
 const NATURAL_LAYOUT = PROMPTS_NATURAL.naturalLayout;
 const NATURAL_CAST_LAYOUT = PROMPTS_NATURAL.naturalCastLayout;
 /**
- * The natural draft's own copy of writer.md, and its own head over the picked examples. A request without `naturalWriter` keeps
- * the pinned writer.md and the profile's head.
+ * The natural draft's own copy of writer.md, and its own heads over the 核心卡 and the picked examples. A request without
+ * `naturalWriter` keeps the pinned writer.md and the profile's heads.
  */
 const NATURAL_WRITER = PROMPTS_NATURAL.naturalWriter;
+const NATURAL_CARD_HEAD = PROMPTS_NATURAL.naturalCardHead;
 const NATURAL_EXAMPLES_HEAD = PROMPTS_NATURAL.naturalExamplesHead;
 /** Who wrote a quoted bubble, as the natural draft says it. In a group a character's line carries her name instead of `self`. */
 const NATURAL_QUOTE_AUTHORS = { self: '你', player: '对方' } as const;
@@ -137,9 +141,9 @@ export const WRITER_ADDENDA = {
   xai: PROMPTS_V8.writerAddendumGrok,
 } as const;
 export type WriterDraftProvider = keyof typeof WRITER_ADDENDA;
-/** The addenda of a `naturalWriter` draft: Gemini and Grok have their own copies, DeepSeek writes with the pinned one. */
+/** The addenda of a `naturalWriter` draft: its own copy for each model (prompts/v8/natural-addendum-*.md). */
 const NATURAL_ADDENDA: Readonly<Record<WriterDraftProvider, string>> = {
-  deepseek: PROMPTS_V8.writerAddendumDeepseek,
+  deepseek: PROMPTS_NATURAL.naturalAddendumDeepseek,
   gemini: PROMPTS_NATURAL.naturalAddendumGemini,
   xai: PROMPTS_NATURAL.naturalAddendumGrok,
 };
@@ -209,7 +213,7 @@ export const groupChatFingerprint = () => [
 ];
 export const groupChatHash = () => createHash('sha256').update(JSON.stringify(groupChatFingerprint())).digest('hex');
 /** The pin: the generation Worker refuses a group request when the group notes do not hash to exactly this. */
-export const WRITER_GROUP_SHA256 = '758f0f5f114b4c13ed8809377e74a9406ba5c8a63635e2dbed9db835404aef38';
+export const WRITER_GROUP_SHA256 = '290b901bad3ce547c740565360c2553668c80150caaa5dfa6eab6296f34c8150';
 export const isGroupRequest = (request: Pick<TextGenerationRequest, 'conversation'>) =>
   request.conversation?.kind === 'group';
 /**
@@ -220,6 +224,31 @@ function authorKey(request: TextGenerationRequest, line: { authorKind: string; a
   if (!isGroupRequest(request) || line.authorKind !== 'character') return {};
   const member = request.conversation!.members.find(({ id }) => id === line.authorId);
   return { author: member?.name ?? '已离开的成员' };
+}
+
+/**
+ * The history with the group's events in it, each before the first message said after it, as the player's page places them. An event
+ * is a line without an id or an author. Its words are the page's, where 你 is the player, so `actor` says who did it. A request
+ * without events keeps its messages as they are.
+ */
+function withGroupEvents<Line, Time>(
+  request: TextGenerationRequest,
+  describe: (at: number) => Time,
+  line: (message: TextGenerationRequest['messages'][number]) => Line,
+) {
+  const event = ({ at, text }: { at: number; text: string }) => ({
+    authorKind: 'system' as const,
+    actor: 'player' as const,
+    text,
+    sentTime: describe(at),
+  });
+  const events = [...(request.groupEvents ?? [])];
+  const lines: (Line | ReturnType<typeof event>)[] = [];
+  for (const message of request.messages) {
+    while (events.length && events[0]!.at < message.createdAt) lines.push(event(events.shift()!));
+    lines.push(line(message));
+  }
+  return [...lines, ...events.map(event)];
 }
 
 const sortedPrompts = () => Object.entries(PROMPTS_V8).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -282,6 +311,7 @@ export function writerGuardTool(request: TextGenerationRequest) {
 export const writerProtocolFingerprint = () => [
   WRITER_V8_PROTOCOL_VERSION,
   WRITER_V8_TEMPERATURE,
+  WRITER_V8_GROUP_TEMPERATURE,
   WRITER_V8_MAX_TOKENS,
   BUBBLE_LIMITS,
   VOICE_BUBBLE_LIMITS,
@@ -333,8 +363,8 @@ export const WRITER_NATURAL_GUARD_SHA256 = '478cff210b5482bcce3a0f4ead636a24becf
 
 /**
  * What decides the bytes of a `naturalWriter` draft beyond the pinned v8 files: the layout's name, its two notes, its own rules,
- * addenda, examples head and quote authors, and the rules that select the cast it carries. Changing any of them changes this hash
- * on purpose.
+ * addenda, card and examples heads and quote authors, and the rules that select the cast it carries. Changing any of them changes
+ * this hash on purpose.
  */
 export const naturalLayoutFingerprint = () => [
   'b1_4layer_v1',
@@ -342,6 +372,7 @@ export const naturalLayoutFingerprint = () => [
   NATURAL_CAST_LAYOUT,
   NATURAL_WRITER,
   NATURAL_ADDENDA,
+  NATURAL_CARD_HEAD,
   NATURAL_EXAMPLES_HEAD,
   NATURAL_QUOTE_AUTHORS,
   castSelectFingerprint(),
@@ -349,7 +380,7 @@ export const naturalLayoutFingerprint = () => [
 export const naturalLayoutHash = () =>
   createHash('sha256').update(JSON.stringify(naturalLayoutFingerprint())).digest('hex');
 /** The pin: the generation Worker refuses a `naturalWriter` request when the draft layout does not hash to exactly this. */
-export const WRITER_NATURAL_LAYOUT_SHA256 = '0d04e6c00a74f93c1fb542e2a1fc350d06e69a0b3000426baca80c6bf651017f';
+export const WRITER_NATURAL_LAYOUT_SHA256 = '6784888e6ad6a1d0233644be7e53ef1151f839116f704e38cb24b29ace247cfc';
 
 const clock = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
@@ -427,22 +458,26 @@ function context(request: TextGenerationRequest, forGuard: boolean) {
     ...(isGroupRequest(request)
       ? { group: { name: request.conversation!.name, members: request.conversation!.members.map(({ name }) => name) } }
       : {}),
-    messages: request.messages.map(({ id, authorKind, authorId, text, createdAt, replyTo, mentionedCharacterIds }) => ({
-      id,
-      authorKind,
-      ...authorKey(request, { authorKind, authorId }),
-      text,
-      ...(authorKind === 'player' ? dialogueParts(text) : {}),
-      sentTime: describe(createdAt),
-      ...(isGroupRequest(request) && mentionedCharacterIds?.length
-        ? {
-            mentions: mentionedCharacterIds.map(
-              (authorId) => authorKey(request, { authorKind: 'character', authorId }).author,
-            ),
-          }
-        : {}),
-      ...(replyTo ? { replyTo: { ...replyTo, ...authorKey(request, replyTo) } } : {}),
-    })),
+    messages: withGroupEvents(
+      request,
+      describe,
+      ({ id, authorKind, authorId, text, createdAt, replyTo, mentionedCharacterIds }) => ({
+        id,
+        authorKind,
+        ...authorKey(request, { authorKind, authorId }),
+        text,
+        ...(authorKind === 'player' ? dialogueParts(text) : {}),
+        sentTime: describe(createdAt),
+        ...(isGroupRequest(request) && mentionedCharacterIds?.length
+          ? {
+              mentions: mentionedCharacterIds.map(
+                (authorId) => authorKey(request, { authorKind: 'character', authorId }).author,
+              ),
+            }
+          : {}),
+        ...(replyTo ? { replyTo: { ...replyTo, ...authorKey(request, replyTo) } } : {}),
+      }),
+    ),
     characterTimeZone: request.character.schedule.timeZone,
     characterLocalTime: `${local.date} ${clock(local.minute)}`,
     localWeekday: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][local.day],
@@ -547,7 +582,8 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
     'WRITER_V8_REQUIRED',
   );
   const profile = request.writerProfile === true;
-  const card = profile ? profileCardBlock(character.authorCanon) : '';
+  const cardHead = request.naturalWriter === true ? NATURAL_CARD_HEAD : undefined;
+  const card = profile ? profileCardBlock(character.authorCanon, cardHead) : '';
   const canonJson = character.authorCanon
     ? profile
       ? canonWithoutProfile(character.authorCanon)
@@ -610,13 +646,14 @@ function naturalDraftMessages(
 ) {
   const { character } = request;
   // Selecting again from a view this reply already selected gives the same view, so a frozen request goes out as frozen; a full view
-  // is cut down to what the player's latest messages need.
+  // is cut down to what the player's latest messages (and, in a group, its members) need.
   const players = request.messages
     .filter((message) => message.authorKind === 'player')
     .map((message) => message.text)
     .reverse()
     .slice(0, CAST_SELECT_TURNS);
-  const view = request.cast ? selectCastView(request.cast.view, players) : null;
+  const members = isGroupRequest(request) ? request.conversation!.members.map(({ name }) => name) : [];
+  const view = request.cast ? selectCastView(request.cast.view, players, CAST_SELECT_BUDGET, members) : null;
   const inCast = new Set(view?.others.map((other) => other.name));
   // A teammate the cast already holds keeps on the roster only what the cast does not have: her 公开资料.
   const outside = request.roster?.flatMap((card) => {
@@ -671,7 +708,7 @@ function naturalDraftMessages(
     shortTermTurns,
     ...(group ? { group } : {}),
     messages: messages.map((message) => {
-      const quote = message.replyTo;
+      const quote = 'replyTo' in message ? message.replyTo : undefined;
       if (!quote) return message;
       const author =
         quote.authorKind === 'player' ? NATURAL_QUOTE_AUTHORS.player : (quote.author ?? NATURAL_QUOTE_AUTHORS.self);

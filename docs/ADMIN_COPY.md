@@ -121,6 +121,7 @@ With a voice the player gets one voice bubble (its words behind 转文字); with
 | Where | Words |
 |---|---|
 | 共创收件箱 → 题目 | 全选 · 已选 N 条 · 上线 · 下线 (online status only; the wording text is never touched). Bulk 上线 / 下线 can be undone, so there is no explanation line: hover tips only. A wording that did not switch is named: 「N 条没有上线：「…」」 / 「N 条没有下线：「…」」. |
+| 共创收件箱 → 题目, the owner only | **批量导入** opens in the page: 角色 (内容里写的角色, or one character) · 文件 · 导入后 (未启用 / 已启用) · 粘贴 JSON 或文字 (the two forms are its hover tip) · 预览 · 导入 N 条. The preview has 可以导入 / 不能导入 per character and lists each refused wording with one reason: 找不到这个角色 · 不是选中的角色 · 没有这个主题 · 超过 80 个字或有特殊字符 · 没有 {name} · 写了名字或他 / 她 · 已经有这一条 · 这个主题已满 60 条. In a character: **全部下线**, and the danger zone **清空题目** (type the name, then 按住 1.5 秒清空题目; note 「删除后不能恢复。已写的纸条不受影响。」). |
 | 多轮预演 result tables | 对话 and 统计 scroll sideways inside the result panel; the 玩家 column (the row labels in 统计) stays on the left. No new words. |
 
 ## Part 37b — 说话档案
@@ -143,6 +144,9 @@ Everything here goes into the 草稿; **正式版本** changes only with 发布.
 | 共创收件箱 → 加入草稿 on a part | target 「{名字} · 一天的安排 · 早上」; one box with that part of the 草稿 (the note goes on its own line); 保存草稿; nothing reaches players until 发布 |
 | 角色工作台 → 说话档案 | new block 一天的安排: 早上 · 中午 · 下午 · 晚上 · 深夜 · 一整天的故事, counters x / 300 (x / 800), button 保存一天的安排 |
 | errors | 「这一栏太长了，请先精简（早上到深夜每栏最多 300 字，一整天的故事最多 800 字）。」 (`PROFILE_DAILY_TOO_LONG`) · 「一天的安排现有的结构无法自动改写。…」 (`PROFILE_DAILY_SHAPE_UNSUPPORTED`) · 「一天的安排只能写早上、中午、下午、晚上、深夜和一整天的故事，每一栏不能超过字数上限。」 (`INVALID_DAILY_LIFE`) |
+| 共创收件箱 → 改写后加入草稿, the field of a free note | 人设 · 性格底色, 说话风格 · 口头禅, **幽默方式**, **绝不会说的话**, 对话方式, 对话示例, **公开资料**, 兴趣话题, 雷点 · 边界, 性格层次, 身边的人. 对话示例 and 公开资料: the note is an entry of its own. 边界 with named parts: one box per part, labelled with the part's name |
+| the same box, over a limit (said as it happens, and 保存草稿 refuses) | 核心卡 fields and 对话示例: the 说话档案 refusals · 「公开资料每条只写一行，最多 30 字，请先精简。」 (`ADOPT_FACT_INVALID`) · 「公开资料最多 5 条，请先删掉一条。」 (`ADOPT_FACTS_FULL`) · 「边界的每一项最多 2000 字，请先精简。」 (`ADOPT_PART_TOO_LONG`) |
+| the same box, too close to another character | every field is compared, not only the 说话档案 ones: 「这句话和别的角色太像了，不能保存。」 · 「和别的角色有点接近：… 再点一次保存草稿才会存。」 |
 | 共创收件箱 → 世界背景 | chips 全部角色 · 世界背景 n; filters 全部 · 新 · 已处理 · 已归档 · 只看星标; search 「搜索玩家写的内容或备注」; a card: 世界背景 · 玩家#xxxx · time · state. Buttons: 复制 · 采纳 · 采用 +N · + 加入草稿 · 不采纳 · 标为已处理 · 撤销标记 · 取消采用; the draft box 「世界背景 · 草稿」 with 撤回 · 保存草稿 (nothing reaches players until 发布). No explanation lines. |
 | 关系与故事 → 他看到的 | when the view is over the cap: 「放不下，已舍去：梗 n · 听说的故事 n · 组合故事 n · 亲历的故事 n · 称呼与相处 n」 (only the parts that were left out; nothing when the view fits) |
 
@@ -206,7 +210,7 @@ Player pages: one line on the terms page (the license notice and its link); noth
 ## Changes made in 24b-7f (explanations out of the page)
 | Page | Sentence | Now |
 |---|---|---|
-| 测试对话 | 只显示匿名编号（角色名-四位编号）。不显示邮箱、昵称或账号；… 仍以匿名编号保留 180 天。 | tip of the page title (`toolbar` `titleTip`) |
+| 测试对话 | 只显示匿名编号（角色名-四位编号；群聊是群聊-四位编号-群号）。不显示邮箱、昵称或账号；… 仍以匿名编号保留 180 天。 | tip of the page title (`toolbar` `titleTip`) |
 | 模型与价格 · 审核模型 | 只影响此后发送的消息。 | tip of the heading 审核模型 (the switch's confirm says it too); only the reason a reader cannot switch stays |
 | 模型与价格 · 语音模型 | 只影响此后的语音；已生成的语音不变。 | tip of the heading 语音模型 (the switch's confirm says it too); only the reason a reader cannot switch (只读：仅主管理员可切换语音模型。) stays |
 | 积分发放 · 按规则批量补点 | 普通注册玩家补到 100 点；每日补充的玩家加 7 天的量，不超过上限。只补不扣，不限量的玩家不变。 | tip of the heading 按规则批量补点 (its danger zone keeps its note and confirm: the field says 输入「补点」; until it is typed the button and its hover tip both say 输入「补点」后才能按, then 按住 1.5 秒批量补点) |
@@ -268,7 +272,7 @@ Nothing here publishes; the 草稿 and its history are the review and the way ba
 | the action log (stored row, no new words) | action `natural-writer-set`, target `off>on` / `on>off`; no player data |
 | errors | 「这个站点的自然度新版设置表与程序不一致，请联系主管理员。」 (`WEB_NATURAL_WRITER_SCHEMA_MISMATCH`) · 「自然度新版只对「新+档案」「新+档案+梗」列生效，请先选这两种列。」 (`REHEARSAL_NATURAL_NEEDS_PROFILE`) |
 
-When it is on, requests for 新+档案 and 新+档案+梗 carry one extra field (`naturalWriter`), and a 新+档案 request also carries only the cast items this reply selects (as 新+档案+梗 always did). The draft keeps its two messages but lays them out for a stable prefix: the system message is the site-wide rules first (with the notes `prompts/v8/natural-layout.md` and `natural-cast-layout.md` and the cast's world), then her own settings from the least to the most often edited (seed note, the cast's name cards and relations, a roster card only for a teammate the cast does not hold, her names, the author canon, the persona, the 核心卡); the user JSON is the context and history, then what this turn decides (the selected cast items, picked examples, memes, batch note, the words that go with today's birthdays and calendar days, recent purposes, `todayContext`, the clock; so a birthday never changes the system message). Its rules, its Gemini and Grok addenda and the head over the picked examples are the natural path's own files, and a quoted bubble names its author (`docs/status/natural-writer.md`). Its own pin is `WRITER_NATURAL_LAYOUT_SHA256`. The second pass is checked by the lighter guard (`prompts/v8/natural-guard.md`, eleven reasons, its own pin `WRITER_NATURAL_GUARD_SHA256`). With the switch off, requests, prompts, writer pins and the protocol digest are byte-identical to before.
+When it is on, requests for 新+档案 and 新+档案+梗 carry one extra field (`naturalWriter`), and a 新+档案 request also carries only the cast items this reply selects (as 新+档案+梗 always did). The draft keeps its two messages but lays them out for a stable prefix: the system message is the site-wide rules first (with the notes `prompts/v8/natural-layout.md` and `natural-cast-layout.md` and the cast's world), then her own settings from the least to the most often edited (seed note, the cast's name cards and relations, a roster card only for a teammate the cast does not hold, her names, the author canon, the persona, the 核心卡); the user JSON is the context and history, then what this turn decides (the selected cast items, picked examples, memes, batch note, the words that go with today's birthdays and calendar days, recent purposes, `todayContext`, the clock; so a birthday never changes the system message). Its rules, its Gemini and Grok addenda and the heads over the 核心卡 and the picked examples are the natural path's own files, and a quoted bubble names its author (`docs/status/natural-writer.md`). Its own pin is `WRITER_NATURAL_LAYOUT_SHA256`. The second pass is checked by the lighter guard (`prompts/v8/natural-guard.md`, eleven reasons, its own pin `WRITER_NATURAL_GUARD_SHA256`). With the switch off, requests, prompts, writer pins and the protocol digest are byte-identical to before.
 
 ## 多轮预演 的 温度列
 | Where | Words |
@@ -305,6 +309,15 @@ Source: `apps/player-web/src/features/admin/models-view.ts`, `apps/player-web/sr
 | an administrator who is not the owner | the fields are disabled, no button, and the reason 只读：仅主管理员可修改群聊设置。 (`data-reason`) |
 | a failed read (owner only) | pill 没能读取, the error sentence and 重试 |
 | errors | 「群聊设置不符合要求：价格倍数 0.1–10，最多 8 人，各人数权重合计 100。」 (`GROUP_SETTINGS_INVALID`) · a reply skipped because the player spoke again: 「群聊里玩家又发了新消息，还没发出调用的这条回复跳过了。」 (`GROUP_SPEAKER_SKIPPED`) |
+
+## 群聊 (运营 → 测试对话)
+Source: `apps/player-web/src/features/admin/conversations-view.ts`, `apps/server/review/web-chat-review.ts`.
+
+| Where | Words |
+|---|---|
+| a group's row and title | **群聊-四位编号-群号**, e.g. 群聊-K7M2-CF5T9QX |
+| who speaks | the character's name (a private chat says 角色) |
+| a system line | **系统** · 玩家把 X 踢出了群聊 |
 
 ## 群聊 (系统状态 → 回复结束)
 | Where | Words |

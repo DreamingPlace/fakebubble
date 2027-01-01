@@ -268,10 +268,10 @@ test('旧, 新 and 新+档案 are byte-identical to main before this Part (hashe
     ),
     'b2c1a879658e5ade5430297ec8e39e4b4256b9b1776eca1de48c4c69627bb65b',
   );
-  assert.equal(writerPolicyHash('{"a":1}'), 'b11e2dcf6d54fc7ce82424192d35de096948922e42e2fc89ff6ec7ab6f910165');
+  assert.equal(writerPolicyHash('{"a":1}'), '2ccffb16f9f0e1a5c78fce73b1d1120844acf5281dc3f6775d0bc7c2f08fb7de');
   assert.deepEqual(writerPins(), {
-    protocolDigest: '3b5c190d0233d0eeb208cb26d593a4f1fd0f15ad16a8a58d384643a4e93d9f03',
-    promptDigest: '6cb2cf4724c335db073cf156eeacddfbfcce0fa5622e46e44a2cd6eb6cf1b20f',
+    protocolDigest: '0ac971113108e354784a6f33419db353f35e3406b10b1065f1ae9e862e98e255',
+    promptDigest: 'bc88c48531295d5a0a11a87a558f947597224d10d82401265639a98c79dec9c0',
   });
   // 新+档案: hashes taken on origin/main before this Part.
   const p = profileRequest(latest('哈哈哈你这人也太会了吧'));
@@ -291,10 +291,10 @@ test('旧, 新 and 新+档案 are byte-identical to main before this Part (hashe
     ),
     '51457e23d7c08d77742ff6f5898d9cbda37b9dd4e6cd361b05d14e9c82234790',
   );
-  assert.equal(writerPolicyHash('{"a":1}', true), '0276b2c1bfc8ec3713bfbafcdacd1bce07bb9e9efa1b132612635de23d834e37');
+  assert.equal(writerPolicyHash('{"a":1}', true), 'f19426861658b8fc4d9e81c7f06e07055ff8f0472602779b9ca93d440e55c2f9');
   assert.deepEqual(writerPins(true), {
-    protocolDigest: '3b5c190d0233d0eeb208cb26d593a4f1fd0f15ad16a8a58d384643a4e93d9f03',
-    promptDigest: 'bce0512775bf7c0d265103d0b9f0798a22f6ac4eb8e8b01c533aeca03566426a',
+    protocolDigest: '0ac971113108e354784a6f33419db353f35e3406b10b1065f1ae9e862e98e255',
+    promptDigest: '6b3b1031fb62bf9c80ce46e620c833fa70b459e1d905ea9f2a18ced8aa4ee9ff',
   });
   assert.equal(writerProfileHash(), WRITER_PROFILE_SHA256);
 });
@@ -517,6 +517,13 @@ test('cast selection at the new limits: 600 stories, 300 inside jokes, 600 group
   const tight = selectCastView(full, texts, 700);
   assert.ok(itemsSize(tight) <= 700 + 200);
   assert.ok(tight.stories.every((s) => s.summary !== ''));
+  // a group's members count as mentioned with nobody named, within the same budget, and selecting again changes nothing
+  const plural = messages('你们俩最近怎么样');
+  const group = ['林小满', '陈阿杰', '周屿'];
+  const together = selectCastView(full, plural, CAST_SELECT_BUDGET, group);
+  assert.ok(together.stories.length > selectCastView(full, plural).stories.length);
+  assert.ok(itemsSize(together) <= CAST_SELECT_BUDGET + 200);
+  assert.deepEqual(selectCastView(together, plural, CAST_SELECT_BUDGET, group), together);
   // the union of picks is the union of views (the pool of a rehearsal)
   const one = pickCastItems(full, messages('聊到火锅的时候'));
   const two = pickCastItems(full, messages('你和周屿最近怎么样'));

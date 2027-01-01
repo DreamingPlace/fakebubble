@@ -1,22 +1,39 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
+import type { CharacterTemplate } from '../../../../packages/contracts/index.ts';
 import type { WebProviderGroupHistory } from '../../../../packages/contracts/web-provider.ts';
 import { WebStageQueue } from '../../../../apps/server/admission/web-stage-queue.ts';
 import { WebProviderExecutor } from '../../../../apps/server/generation/web-provider-executor.ts';
 import { writerTeammates } from '../../../../apps/server/generation/writer-roster.ts';
+import { writerDraftMessages } from '../../../../apps/server/generation/writer-v8.ts';
+import { WebGroupChain } from '../../../../apps/server/groups/web-group-chain.ts';
 import { writeGroupSettings } from '../../../../apps/server/groups/web-group-settings.ts';
 import { TURN_MAX_BUBBLES, TURN_QUIET_MS } from '../../../../apps/server/turns/web-turn-schema.ts';
 import { WEB_LIMITS } from '../../../../config/web-v1.ts';
 import { clearCharacterFromGroups } from '../../../../apps/server/characters/web-conversation-deletion.ts';
 import { CAST, groupChatFixture, groupReplies } from '../../fixtures/group-chat.ts';
+import { syntheticSelection } from '../../fixtures/provider-selection.ts';
 
 /** The chain of a group turn, on the real pipeline with fake providers: who speaks, when, what each reads, and what ends it. */
 const [WEI, JOJO, JIMI] = CAST;
 const ipHash = 'a'.repeat(64);
 
-function setup(t: TestContext, options: Parameters<typeof groupReplies>[1] = {}, speakers = 3) {
-  const f = groupChatFixture(t);
+/** The synthetic catalog with these 公开资料 lines, by character. */
+function withFacts(facts: Record<string, string[]>) {
+  const selection = syntheticSelection();
+  for (const { characterId, template } of selection)
+    if (facts[characterId]) (template as unknown as CharacterTemplate).publicFacts = facts[characterId];
+  return selection;
+}
+
+function setup(
+  t: TestContext,
+  options: Parameters<typeof groupReplies>[1] = {},
+  speakers = 3,
+  facts: Record<string, string[]> = {},
+) {
+  const f = groupChatFixture(t, 'all', withFacts(facts));
   const { store, clock, application } = f;
   const player = f.player('a@example.com');
   const weights = Array.from({ length: speakers }, (_, index) => (index === speakers - 1 ? 100 : 0));
@@ -192,6 +209,171 @@ test('a member the player names or quotes answers first, and whoever just spoke 
   f.say('嗯');
   f.close();
   assert.notEqual(picked(), JIMI, 'nothing points at her: someone else');
+});
+
+test('a member whose 公开资料 the turn asks about answers first; a turn without such words is drawn as before', (t) => {
+  let seed = '';
+  const picker = (facts: Record<string, string[]>) => {
+    const { store, clock, application, player } = groupChatFixture(t, 'all', withFacts(facts));
+    writeGroupSettings(store, clock.now(), 'owner', {
+      priceMultiplier: 2,
+      maxSpeakers: 3,
+      speakerWeights: [0, 0, 100],
+    });
+    const actor = player('a@example.com');
+    const { groupId } = application.groups.create(actor, {
+      requestId: 'group',
+      name: '小队',
+      characterIds: [...CAST],
+    }).group;
+    const chain = new WebGroupChain(store, clock, application.admission, application.groups, () => seed);
+    return (body: string) =>
+      chain.pick(actor, groupId, [{ message_id: 'new', body, mentioned_ids_json: null, quote_message_id: null }]).order;
+  };
+  const known = picker({
+    [WEI]: ['老家在成都', '最喜欢蓝色', '在追庆余年'],
+    [JOJO]: ['养了一只叫拿铁的猫', '周末爱打羽毛球'],
+  });
+  const plain = picker({});
+  const plainFirst = new Set<string>();
+  for (let index = 0; index < 40; index++) {
+    seed = `seed-${index}`;
+    plainFirst.add(plain('你家猫叫什么')[0]!);
+    assert.equal(known('你家猫叫什么')[0], JOJO, 'one character, but an animal');
+    assert.equal(known('有人打羽毛球吗')[0], JOJO, 'a word inside a phrase');
+    assert.equal(known('成都好玩吗')[0], WEI);
+    // 喜欢 and 一只 say nothing about a line, and 打, 铁 and 年 are single characters that are no animal.
+    for (const text of ['大家好', '今天好累', '我好喜欢你们', '画了一只恐龙', '打车回来的', '坐地铁回家', '今年好快'])
+      assert.deepEqual(known(text), plain(text), text);
+  }
+  assert.deepEqual([...plainFirst].sort(), [...CAST].sort(), 'without the lines the seed decides who answers first');
+});
+
+test('a short question right after a reply goes back to its speaker, unless it points at someone else', async (t) => {
+  const f = setup(t, {}, 1);
+  const picked = () => f.planned().at(-1)!.character_id;
+  f.say('在吗', [JIMI]);
+  f.close();
+  await f.answer();
+  f.say('谁不戴啊?');
+  f.close();
+  assert.equal(picked(), JIMI, 'a follow-up');
+  await f.answer();
+  f.say('谁不戴啊?', [JOJO]);
+  f.close();
+  assert.equal(picked(), JOJO, 'a mention');
+  await f.answer();
+  const name = writerTeammates(f.store, '').find((mate) => mate.characterId === WEI)!.card.name;
+  f.say(`${name}戴吗?`);
+  f.close();
+  assert.equal(picked(), WEI, 'a name');
+  await f.answer();
+  f.say('我也不戴');
+  f.close();
+  assert.equal(f.operations().length, 5);
+  assert.notEqual(picked(), WEI, 'a statement');
+});
+
+test("a short question about another member's 公开资料 is no follow-up; one about the last speaker's own, or a removed member's, is", async (t) => {
+  const f = setup(t, {}, 1, {
+    [JOJO]: ['养了一只叫拿铁的猫', '周末爱打羽毛球'],
+    [JIMI]: ['周末爱打羽毛球'],
+    [WEI]: ['从小学钢琴'],
+  });
+  let seed = '';
+  const chain = new WebGroupChain(f.store, f.clock, f.application.admission, f.application.groups, () => seed);
+  /** Right after `speaker`'s reply: everyone who answers a text first, over many seeds. */
+  const after = async (speaker: string) => {
+    f.say('在吗', [speaker]);
+    f.close();
+    await f.answer();
+    f.say('诶');
+    const { id } = f.messages().at(-1)!;
+    return (body: string) => {
+      const first = new Set<string>();
+      for (let index = 0; index < 40; index++) {
+        seed = `seed-${index}`;
+        const bubble = { message_id: id, body, mentioned_ids_json: null, quote_message_id: null };
+        first.add(chain.pick(f.player, f.groupId, [bubble]).order[0]!);
+      }
+      return [...first];
+    };
+  };
+  const afterJojo = await after(JOJO);
+  assert.deepEqual(afterJojo('你家猫叫什么'), [JOJO], 'her own');
+  f.close();
+  await f.answer();
+  const afterJimi = await after(JIMI);
+  assert.deepEqual(afterJimi('谁不戴啊?'), [JIMI], 'no such word');
+  assert.deepEqual(afterJimi('你家猫叫什么'), [JOJO], "another member's");
+  assert.deepEqual(afterJimi('羽毛球好玩吗'), [JIMI], 'both have it: the one who just spoke');
+  assert.deepEqual(afterJimi('钢琴难吗'), [WEI]);
+  f.application.groups.removeMember(f.player, f.groupId, WEI);
+  assert.deepEqual(afterJimi('钢琴难吗'), [JIMI], 'the one who has it is no longer in the group');
+});
+
+test('a word the segmenter cuts into single characters still points at the member whose 公开资料 has it', async (t) => {
+  const f = setup(t, {}, 1, {
+    [JOJO]: ['养了一只叫拿铁的猫', '还有一只叫豆豆的狗', '家里的鸟叫球球'],
+    [WEI]: ['在学尤克里里', '准备考研'],
+  });
+  let seed = '';
+  const chain = new WebGroupChain(f.store, f.clock, f.application.admission, f.application.groups, () => seed);
+  f.say('在吗', [JIMI]);
+  f.close();
+  await f.answer();
+  f.say('诶');
+  const { id } = f.messages().at(-1)!;
+  const first = (body: string) => {
+    const picked = new Set<string>();
+    for (let index = 0; index < 40; index++) {
+      seed = `seed-${index}`;
+      const bubble = { message_id: id, body, mentioned_ids_json: null, quote_message_id: null };
+      picked.add(chain.pick(f.player, f.groupId, [bubble]).order[0]!);
+    }
+    return [...picked];
+  };
+  assert.deepEqual(first('豆豆今天乖吗'), [JOJO]);
+  assert.deepEqual(first('你的尤克里里呢'), [WEI]);
+  assert.deepEqual(first('球球今天乖吗'), [JOJO], 'one character twice');
+  assert.deepEqual(first('拿铁今天乖吗'), [JOJO], 'a name between 叫 and 的');
+  assert.deepEqual(first('考研难吗'), [WEI]);
+  assert.deepEqual(first('谁不戴啊?'), [JIMI], 'no such word: still a follow-up');
+});
+
+test('a short question that does not come right after the last reply is no follow-up to it', async (t) => {
+  // Runs while a reply's writer call is out.
+  let during: (() => void) | undefined;
+  const lost = () => {
+    during?.();
+    during = undefined;
+    return false;
+  };
+  const f = setup(t, { lost }, 1);
+  const picked = () => f.planned().at(-1)!.character_id;
+  f.say('在吗', [JIMI]);
+  f.close();
+  during = () => {
+    f.say('谁不戴啊?');
+    f.close();
+  };
+  await f.answer();
+  assert.deepEqual(
+    f.messages().map((message) => message.author_id === JIMI),
+    [false, false, true],
+    'the reply arrives after the question',
+  );
+  assert.equal(f.operations().length, 2);
+  assert.notEqual(picked(), JIMI, 'the question was asked before the reply');
+  // Each new bubble skips a speaker whose call is not sent yet, so the player's own unanswered bubble comes before the question.
+  for (const text of ['我也不戴', '谁不戴啊?']) {
+    f.say(text);
+    await f.answer();
+    f.close();
+  }
+  assert.equal(f.messages().at(-2)!.body, '我也不戴');
+  assert.equal(f.operations().length, 4);
+  assert.notEqual(picked(), JIMI, 'the question follows an unanswered bubble');
 });
 
 test('a restart in the middle of a turn neither repeats a speaker nor loses one, and never picks again', async (t) => {
@@ -420,6 +602,85 @@ test('members removed while a turn runs: a removed speaker is passed over, too f
     g.store.run('DELETE FROM web_character_catalog WHERE character_id=?', speaker.character_id);
   await g.answer();
   assert.deepEqual([g.operations().length, g.turns()], [1, [['ended', 'members', 0]]]);
+});
+
+test('after a kick the next request tells it in its place, the lines of the removed member stay, and it never speaks again', async (t) => {
+  const f = setup(t);
+  /** The history as the last draft call carried it: who, and what. */
+  const told = () =>
+    (
+      JSON.parse(writerDraftMessages(f.pipeline.written.at(-1)!)[1]!.content).messages as {
+        authorKind: string;
+        text: string;
+      }[]
+    ).map((line) => [line.authorKind, line.text]);
+  const name = (characterId: string) =>
+    f.store.get<{ name: string }>(
+      "SELECT json_extract(config_json,'$.name') name FROM character_templates WHERE id=?",
+      characterId,
+    )!.name;
+  f.say('大家好');
+  f.close();
+  for (let i = 0; i < 3; i++) await f.answer();
+  assert.ok(!('groupEvents' in f.pipeline.written.at(-1)!), 'a group nothing happened in has no such key');
+  const before = told();
+  const [first, second, third] = f.planned().map((speaker) => speaker.character_id) as [string, string, string];
+
+  f.advance(1);
+  f.application.groups.removeMember(f.player, f.groupId, first);
+  f.advance(1);
+  f.say('在吗');
+  f.close();
+  for (let i = 0; i < 2; i++) assert.ok(await f.answer());
+  assert.equal(await f.answer(), null, 'the two who are left answered');
+  const [again, last] = f.planned().slice(3);
+  assert.deepEqual([again!.character_id, last!.character_id].sort(), [second, third].sort());
+  assert.deepEqual(told(), [
+    ...before,
+    ['character', `${third}接话`],
+    ['system', `你把${name(first)}踢出了群聊`],
+    ['player', '在吗'],
+    ['character', `${again!.character_id}接话`],
+  ]);
+  assert.ok(before.some(([, text]) => text === `${first}接话`));
+
+  // Another group of the same player knows nothing of it.
+  const { groupId } = f.application.groups.create(f.player, {
+    requestId: 'other',
+    name: undefined,
+    characterIds: [...CAST],
+  }).group;
+  f.application.turns.addGroupBubble(f.player, { requestId: 'elsewhere', groupId, text: '新群', mentions: [], ipHash });
+  f.close();
+  await f.answer();
+  assert.deepEqual(told(), [['player', '新群']]);
+});
+
+test('a kick older than the oldest message a request carries is left out with the messages of its time', async (t) => {
+  const f = setup(t, {}, 1);
+  const { groups } = f.application;
+  const kick = () => {
+    f.advance(1);
+    groups.removeMember(f.player, f.groupId, JIMI);
+    f.advance(1);
+  };
+  const events = () => (f.pipeline.written.at(-1)!.groupEvents ?? []).map((event) => event.at);
+  kick();
+  const early = f.clock.now() - 1;
+  for (let turn = 0; turn < 5; turn++) {
+    for (let i = 0; i < TURN_MAX_BUBBLES; i++) f.say(`${turn}-${i}`);
+    await f.answer();
+    if (turn === 0) assert.deepEqual(events(), [early], 'nothing was cut: it is told from the start');
+  }
+  assert.ok(f.pipeline.written.at(-1)!.messages.length < f.messages().length - 1, 'the oldest messages were cut');
+  assert.deepEqual(events(), []);
+  groups.addMember(f.player, f.groupId, JIMI);
+  kick();
+  const late = f.clock.now() - 1;
+  f.say('在吗');
+  f.close();
+  await f.answer();
+  assert.deepEqual(events(), [late]);
 });
 
 test('a deleted first speaker leaves the replies made to it, and the group can still be answered', async (t) => {

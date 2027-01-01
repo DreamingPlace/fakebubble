@@ -115,17 +115,17 @@ test('without naturalWriter the guard input, its tool, its reply parsing and eve
     'b110b0a7004e4efb7a0a26a41e6da1baf296c74624bd5dd5e2499230b6d856f2',
   );
   assert.equal(sha(GUARD_REASONS), 'f9d6117d77763d7f22a7df19177b5d7187d5a602a6660b92d7ed2f3074935f90');
-  assert.equal(sha(writerProtocolFingerprint()), '3b5c190d0233d0eeb208cb26d593a4f1fd0f15ad16a8a58d384643a4e93d9f03');
+  assert.equal(sha(writerProtocolFingerprint()), '0ac971113108e354784a6f33419db353f35e3406b10b1065f1ae9e862e98e255');
   assert.equal(writerPromptBytesHash(), '73d6855c6a5edcfa6b89684ec5f2824e888f39413cbb0d70741e93045fd1315d');
   assert.equal(WRITER_V8_PROMPT_SHA256, '73d6855c6a5edcfa6b89684ec5f2824e888f39413cbb0d70741e93045fd1315d');
-  assert.equal(writerPromptHash(), '6cb2cf4724c335db073cf156eeacddfbfcce0fa5622e46e44a2cd6eb6cf1b20f');
+  assert.equal(writerPromptHash(), 'bc88c48531295d5a0a11a87a558f947597224d10d82401265639a98c79dec9c0');
   assert.equal(
     sha([writerPins(), writerPins(true), writerPins(true, true)]),
-    '77a6e1a34fbff30c1ea0e92b69534201abd8e065f65a693170bb11f149840006',
+    '15a7ba1305621ab2b27c21603457f1fc682cc6661fdbf822dd4b03d7339f2449',
   );
   assert.equal(
     sha([writerPolicyHash('{}'), writerPolicyHash('{}', true), writerPolicyHash('{}', true, true)]),
-    '507e5eab017e42a12e6c4d1165aef7536a8214e54a3214061ac336ed32ae59e1',
+    '1b3b5da1a6a5cd4df6183871269cad69a28437ef60727eff0dbeb859d8f20400',
   );
   assert.equal(writerProfileHash(), WRITER_PROFILE_SHA256);
   assert.equal(WRITER_PROFILE_SHA256, '87839f8f65481e8b24451d0220a3176292ee2226192dd8e8402fb67ec0e8adbf');

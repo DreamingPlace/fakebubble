@@ -9,7 +9,7 @@ import { castTablesExist, latestPublication } from '../cast/cast-store.ts';
 import { writerTeammates } from '../generation/writer-roster.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { openGroupTurn } from './web-group-conversation.ts';
-import { directSpeakers } from './web-group-director.ts';
+import { directSpeakers, isShortQuestion } from './web-group-director.ts';
 import { readGroupSettings } from './web-group-settings.ts';
 import { webGroupTurnsInstalled } from './web-group-turns-schema.ts';
 import type { GroupOwner, WebGroups } from './web-groups.ts';
@@ -38,6 +38,7 @@ export interface PickedSpeakers {
   order: string[];
 }
 export interface TurnBubble {
+  message_id: string;
   body: string;
   mentioned_ids_json: string | null;
   quote_message_id: string | null;
@@ -78,16 +79,14 @@ export class WebGroupChain {
     const { availableIds } = openGroupTurn(this.store, this.groups, owner, groupId);
     const seed = this.nextSeed();
     const { maxSpeakers, speakerWeights } = readGroupSettings(this.store);
-    const lines = this.store
-      .all<{ author_id: string }>(
-        `SELECT author_id FROM messages WHERE world_id=? AND conversation_id=? AND author_kind='character'
-        ORDER BY seq DESC LIMIT ?`,
-        owner.world_id,
-        groupId,
-        RECENT_LINES,
-      )
-      .map((line) => line.author_id);
-    const previous = lines[0] ?? null;
+    const lines = this.store.all<{ id: string; author_id: string }>(
+      `SELECT id,author_id FROM messages WHERE world_id=? AND conversation_id=? AND author_kind='character'
+      ORDER BY seq DESC LIMIT ?`,
+      owner.world_id,
+      groupId,
+      RECENT_LINES,
+    );
+    const previous = lines[0]?.author_id ?? null;
     const mentioned = [
       ...new Set(bubbles.flatMap(({ mentioned_ids_json: ids }) => (ids ? (JSON.parse(ids) as string[]) : []))),
     ].filter((id) => availableIds.includes(id));
@@ -103,11 +102,32 @@ export class WebGroupChain {
       ),
     );
     const cast = castTablesExist(this.store) ? latestPublication(this.store)?.doc : undefined;
-    const names = new Map(
-      writerTeammates(this.store, '').map(({ characterId, card }) => [characterId, [card.name, ...card.aliases]]),
-    );
-    const text = castFold(bubbles.map((bubble) => bubble.body).join('\n'));
+    const cards = new Map(writerTeammates(this.store, '').map(({ characterId, card }) => [characterId, card]));
+    const body = bubbles.map((bubble) => bubble.body).join('\n');
+    const text = castFold(body);
     const said = (words: readonly string[]) => words.some((word) => text.includes(word));
+    const named = (characterId: string) => {
+      const card = cards.get(characterId);
+      return !!card && said([card.name, ...card.aliases].map(castFold).filter((name) => [...name].length >= 2));
+    };
+    const known = (characterId: string) => said(factWords(cards.get(characterId)?.publicFacts));
+    // The line the player was looking at: an unanswered bubble of theirs, or a reply that arrived after they asked, is no follow-up.
+    const before = this.store.get<{ id: string }>(
+      `SELECT id FROM messages WHERE world_id=? AND conversation_id=? AND seq<(SELECT seq FROM messages WHERE id=?)
+      ORDER BY seq DESC LIMIT 1`,
+      owner.world_id,
+      groupId,
+      bubbles[0]!.message_id,
+    );
+    // Any mention, quote or name counts here, also one of a character who cannot answer now. A 公开资料 line counts only when it is
+    // another member's who can answer and not also `previous`'s own: otherwise the question is still for whoever spoke last.
+    const followUp =
+      !!before &&
+      before.id === lines[0]?.id &&
+      isShortQuestion(body) &&
+      !bubbles.some((bubble) => bubble.mentioned_ids_json || bubble.quote_message_id) &&
+      ![...cards.keys()].some(named) &&
+      (known(previous!) || !availableIds.some(known));
     return {
       seed,
       order: directSpeakers({
@@ -115,15 +135,16 @@ export class WebGroupChain {
         maxSpeakers,
         speakerWeights,
         previous,
+        followUp,
         rating: (from, to) => cast?.ratings[from]?.[to],
         members: availableIds.map((characterId) => ({
           characterId,
           mentioned: mentioned.includes(characterId) ? mentioned.indexOf(characterId) : null,
           quoted: quoted.has(characterId),
-          named: said((names.get(characterId) ?? []).map(castFold).filter((name) => [...name].length >= 2)),
-          onTopic: said(topicWords(cast, characterId)),
+          named: named(characterId),
+          onTopic: said(topicWords(cast, characterId)) || known(characterId),
           spokeLast: characterId === previous,
-          quiet: !lines.includes(characterId),
+          quiet: !lines.some((line) => line.author_id === characterId),
         })),
       }),
     };
@@ -340,4 +361,46 @@ function topicWords(cast: CastDoc | undefined, characterId: string) {
       .filter((g) => g.members.includes(characterId))
       .flatMap((g) => [g.name, ...g.stories.map((s) => s.title)]),
   ].flatMap(castTriggerWords);
+}
+
+const WORDS = new Intl.Segmenter('zh', { granularity: 'word' });
+/** Words of a 公开资料 line that say nothing about what the line is about: a turn with one of them is about anything. */
+const FILLER_WORDS = new Set(
+  (
+    '一只 一个 一直 一起 两只 两个 养了 喜欢 最喜欢 名字 自己 家里 我家 平时 每天 经常 有时 时候 以前 现在 最近 特别 非常 ' +
+    '有点 比较 没有 不会 不是 可以 因为 所以 但是 还是 都要 的是 什么 怎么'
+  ).split(' '),
+);
+/** A pet is named by one character, too short to be a word here, and still what a question is about (「你家猫叫什么」). */
+const ANIMALS = /[猫狗兔鸟鱼龟]/gu;
+
+/**
+ * One-character words that stand beside a name and are no part of it. Without this stop, 叫/拿/铁/的/猫 would join into one word that
+ * no turn ever says.
+ */
+const NAME_BREAKS = new Set('的了在是有会也都和跟最很我你她他它想叫吃喝看玩追弹打只个');
+
+/**
+ * The words of a character's 公开资料 lines. A line is one phrase (「老家在成都」), so it is cut into its words, unlike a title. The
+ * segmenter cuts a word it does not know into single characters (球/球, 拿/铁), so neighbouring ones are joined again.
+ */
+function factWords(lines: readonly string[] = []) {
+  return lines.map(castFold).flatMap((line) => {
+    const words: string[] = [];
+    let run = '';
+    for (const { segment, isWordLike } of WORDS.segment(line)) {
+      if (isWordLike && [...segment].length === 1 && !NAME_BREAKS.has(segment)) {
+        run += segment;
+        continue;
+      }
+      words.push(run);
+      run = '';
+      if (isWordLike) words.push(segment);
+    }
+    words.push(run);
+    return [
+      ...words.filter((word) => [...word].length >= 2 && !FILLER_WORDS.has(word)),
+      ...(line.match(ANIMALS) ?? []),
+    ];
+  });
 }

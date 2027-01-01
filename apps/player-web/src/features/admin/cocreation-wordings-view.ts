@@ -2,12 +2,15 @@
  * 题目, the wording pool of the co-creation themes (共创收件箱 → 「题目」). For every live character, in the console's order, and
  * each of the five themes: its wordings, each editable, switched on or off, deleted, plus an add box. 「生成」 (one character) and
  * 「全部生成」 draft 6–10 wordings per theme with one budgeted text call per character; the estimate is on the button and the second click
- * confirms (the paid button). Drafts arrive SWITCHED OFF: a wording reaches players only when it is switched on.
+ * confirms (the paid button). Drafts arrive SWITCHED OFF: a wording reaches players only when it is switched on. The owner also has
+ * 批量导入 for the whole pool, and 全部下线 and 清空题目 for one character.
  */
 import { COCREATION_WORDING_LIMITS } from '../../../../../packages/contracts/cocreation-wordings.ts';
 import type { CocreationWordingsClient, WordingEntry, WordingPool } from '../../services/cocreation-admin-api.ts';
 import { h } from '../cocreation/h.ts';
-import { dot } from './cast/cast-ui.ts';
+import { dot, lock } from './cast/cast-ui.ts';
+import { wordingsImport } from './cocreation-wordings-import.ts';
+import { dangerZone } from './ui/danger-zone.ts';
 import { sentenceOf } from './ui/error-line.ts';
 import { hoverValue } from './ui/hover-value.ts';
 import { listRead } from './ui/list-read.ts';
@@ -16,10 +19,12 @@ import { paidButton } from './ui/paid-button.ts';
 
 type Deps = {
   api: Pick<CocreationWordingsClient, 'list' | 'add' | 'edit' | 'toggle' | 'remove' | 'estimate' | 'generate'> &
-    Partial<Pick<CocreationWordingsClient, 'setEnabled'>>;
+    Partial<Pick<CocreationWordingsClient, 'setEnabled' | 'clear' | 'importPreview' | 'importAll'>>;
   nameOf: (id: string) => string;
   colour: (id: string) => string;
   canManage: () => boolean;
+  /** The owner: 批量导入, 全部下线 and 清空题目 are not shown to anyone else. Default: not the owner. */
+  isOwner?: () => boolean;
   newId: () => string;
   status: (text: string) => void;
   disposed?: () => boolean;
@@ -84,7 +89,7 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
       showError(caught);
     } finally {
       busy = false;
-      await reload().catch(() => {});
+      await reread();
     }
   };
   const all = paidButton({
@@ -198,11 +203,6 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
     bulkOn,
     bulkOff,
   );
-  // the page repaints every control from its `data-locked` (account-admin-page.ts), so a control that is off says so there too
-  const lock = (control: HTMLButtonElement | HTMLInputElement, off: boolean) => {
-    control.disabled = off;
-    control.dataset.locked = String(off);
-  };
   lock(bulkOn, true);
   lock(bulkOff, true);
   const refreshBulk = () => {
@@ -236,18 +236,18 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
     refreshCounts();
     refreshBulk();
   };
-  const bulk = (enabled: boolean) => {
-    if (busy || picked.size === 0) return;
-    const ids = [...picked];
+  const switchMany = (ids: string[], enabled: boolean) => {
+    if (busy || ids.length === 0) return;
     busy = true;
     refreshBulk();
+    refreshCounts();
     void guard(async () => {
       const done = await deps.api.setEnabled!(ids, enabled);
       const word = enabled ? '上线' : '下线';
       // Never a silent half-success: whatever did not switch is named (its text), and stays ticked so it can be tried again.
       const textOf = (id: string) => pool.entries.find((e) => e.id === id)?.text ?? '（已不存在）';
       for (const entry of pool.entries) if (done.switched.includes(entry.id)) entry.enabled = enabled;
-      picked.clear();
+      for (const id of ids) picked.delete(id);
       for (const f of done.failed) picked.add(f.id);
       if (done.failed.length > 0) {
         error.textContent = `${done.failed.length} 条没有${word}：${done.failed.map((f) => `「${textOf(f.id)}」`).join('')}`;
@@ -260,17 +260,66 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
     }).finally(() => {
       busy = false;
       refreshBulk();
+      refreshCounts();
     });
   };
-  bulkOn.addEventListener('click', () => bulk(true));
-  bulkOff.addEventListener('click', () => bulk(false));
+  bulkOn.addEventListener('click', () => switchMany([...picked], true));
+  bulkOff.addEventListener('click', () => switchMany([...picked], false));
 
   const countNodes = new Map<string, HTMLElement>();
   const refreshCounts = () => {
     for (const [id, node] of countNodes) {
       const mine = pool.entries.filter((e) => e.characterId === id);
-      node.textContent = `${mine.length} 条 · 启用 ${mine.filter((e) => e.enabled).length}`;
+      const online = mine.filter((e) => e.enabled).length;
+      node.textContent = `${mine.length} 条 · 启用 ${online}`;
+      const tools = ownerTools.get(id);
+      if (!tools) continue;
+      lock(tools.allOff, busy || online === 0);
+      tools.zone.root.hidden = mine.length === 0;
+      tools.zone.paint();
     }
+  };
+
+  // ---- the owner's 全部下线 and 清空题目 of one character ----
+  const ownerTools = new Map<string, { allOff: HTMLButtonElement; zone: ReturnType<typeof dangerZone> }>();
+  const ownerToolsOf = (characterId: string) => {
+    const name = deps.nameOf(characterId);
+    const mine = () => pool.entries.filter((e) => e.characterId === characterId);
+    const allOff = h('button', { class: 'cw-bulk cw-all-off', text: '全部下线', attrs: { type: 'button' } });
+    allOff.addEventListener('click', () =>
+      switchMany(
+        mine()
+          .filter((e) => e.enabled)
+          .map((e) => e.id),
+        false,
+      ),
+    );
+    // What the numbers of the open zone counted is exactly what goes: a wording added meanwhile stays.
+    let seen: string[] = [];
+    const zone = dangerZone({
+      open: '清空题目',
+      typeName: name,
+      typeLabel: `输入 ${name} 确认`,
+      impact: () => {
+        const now = mine();
+        seen = now.map((e) => e.id);
+        return [
+          { n: String(now.length), label: '条题目会删除' },
+          { n: String(now.filter((e) => e.enabled).length), label: '条正在使用' },
+        ];
+      },
+      note: '删除后不能恢复。已写的纸条不受影响。',
+      confirm: '清空题目',
+      busy: () => busy,
+      run: () =>
+        guard(async () => {
+          const { cleared } = await deps.api.clear!(characterId, seen);
+          deps.status(`${name}的 ${cleared} 条题目已删除。`);
+          await reread();
+        }),
+    });
+    ownerTools.set(characterId, { allOff, zone });
+    return { allOff, zone };
   };
 
   const themeBlock = (characterId: string, theme: { id: string; label: string }) => {
@@ -319,7 +368,7 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
   };
 
   const one = new Map<string, ReturnType<typeof paidButton>>();
-  const characterBlock = (characterId: string, openFirst: boolean) => {
+  const characterBlock = (characterId: string, open: boolean) => {
     const count = h('span', { class: 'cw-count is-mono' });
     countNodes.set(characterId, count);
     const button = paidButton({
@@ -330,14 +379,16 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
       onConfirm: () => void generateFor([characterId]),
     });
     one.set(characterId, button);
+    const owner = deps.isOwner?.() ? ownerToolsOf(characterId) : null;
     const details = h(
       'details',
       { class: 'cw-character', attrs: { 'data-character': characterId } },
       h('summary', {}, dot(deps.colour(characterId), 8), h('b', { text: deps.nameOf(characterId) }), count),
-      h('div', { class: 'cw-tools' }, button.root),
+      h('div', { class: 'cw-tools' }, button.root, owner?.allOff),
       ...pool.themes.map((theme) => themeBlock(characterId, theme)),
+      owner?.zone.root,
     );
-    if (openFirst) details.open = true;
+    if (open) details.open = true;
     return details;
   };
 
@@ -346,23 +397,58 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
     for (const button of one.values()) button.refresh();
   };
   const body = h('div', { class: 'cw-body' });
+  const importOpener = h('button', {
+    class: 'admin-secondary cw-import-open',
+    text: '批量导入',
+    attrs: { type: 'button' },
+    hidden: true,
+  });
+  const importPanel = wordingsImport(importOpener, {
+    api: {
+      importPreview: (characterId, text) => deps.api.importPreview!(characterId, text),
+      importAll: (input) => deps.api.importAll!(input),
+    },
+    nameOf: deps.nameOf,
+    newId: deps.newId,
+    order: () => pool.order,
+    onImported: async (added) => {
+      deps.status(`导入了 ${added} 条题目。`);
+      await guard(reread);
+    },
+  });
   const list = listRead({
     content: [body],
-    retry: () => void reload().catch(() => {}),
+    retry: () => void reread(),
     disposed: () => deps.disposed?.() === true,
   });
-  root.replaceChildren(h('div', { class: 'cw-head' }, all.root), bulkBar, error, list.node, body);
+  root.replaceChildren(
+    h('div', { class: 'cw-head' }, all.root, importOpener),
+    importPanel.node,
+    bulkBar,
+    error,
+    list.node,
+    body,
+  );
   const status = h('span', { class: 'head-status cw-status' });
 
   const reload = async () => {
     const read = await list.read(
       () => deps.api.list(),
       (next) => {
+        const open = new Set(
+          [...body.querySelectorAll<HTMLDetailsElement>('.cw-character')]
+            .filter((fold) => fold.open)
+            .map((fold) => fold.dataset.character),
+        );
+        const first = body.querySelector('.cw-character') === null;
         one.clear();
         countNodes.clear();
+        for (const tools of ownerTools.values()) tools.zone.dispose();
+        ownerTools.clear();
         pool = next;
+        importOpener.hidden = !deps.isOwner?.();
         for (const id of [...picked]) if (!pool.entries.some((e) => e.id === id)) picked.delete(id);
-        body.replaceChildren(...pool.order.map((id, at) => characterBlock(id, at === 0)));
+        body.replaceChildren(...pool.order.map((id, at) => characterBlock(id, first ? at === 0 : open.has(id))));
         refreshCounts();
         refreshBulk();
         status.textContent = `${pool.order.length} 个角色 · ${pool.entries.length} 条题目`;
@@ -378,6 +464,8 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
     }
     paint();
   };
+  /** After a write, and 重试: the list says itself when it was not read, so the write that went through is never called failed. */
+  const reread = () => reload().catch(() => {});
   return {
     status,
     async load() {

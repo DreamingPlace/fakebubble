@@ -18,8 +18,6 @@ export const signedOutCopy = {
   failed: '网络不太稳定，稍后再试试。',
   /** Shown when the guest's trial AND its 7-day grace period are over (flag GUEST_GRACE_ENABLED). */
   expired: '之前的体验聊天已过期',
-  humanFailed: '人机验证没通过，请再试一次。',
-  humanDown: '验证服务暂时不可用，请稍后再试。',
   terms: '用户协议',
   privacy: '隐私政策',
 } as const;
@@ -136,12 +134,9 @@ export function renderSignedOut(
       notice.textContent =
         error instanceof ProviderApiError && error.status === 429
           ? accountCopy.wait(error.retryAfterMs ?? 60_000)
-          : error instanceof ProviderApiError &&
-              (error.code === 'TURNSTILE_FAILED' || error.code === 'TURNSTILE_REQUIRED')
-            ? signedOutCopy.humanFailed
-            : error instanceof ProviderApiError && error.code === 'TURNSTILE_UNAVAILABLE'
-              ? signedOutCopy.humanDown
-              : signedOutCopy.failed;
+          : error instanceof ProviderApiError && error.code.startsWith('TURNSTILE_')
+            ? accountCopy.errors[error.code]!
+            : signedOutCopy.failed;
     } finally {
       busy = false;
     }

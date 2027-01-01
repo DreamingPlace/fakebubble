@@ -179,7 +179,7 @@ type Port = Pick<
     CocreationWordingsClient,
     'list' | 'add' | 'edit' | 'toggle' | 'remove' | 'estimate' | 'generate'
   > &
-    Partial<Pick<CocreationWordingsClient, 'setEnabled'>>;
+    Partial<Pick<CocreationWordingsClient, 'setEnabled' | 'clear' | 'importPreview' | 'importAll'>>;
   /** 测试对话 (CHAT_REVIEW_ENABLED; the page only appears when the session says the switch is on). */
   conversations?: Pick<ConversationsAdminClient, 'list' | 'detail' | 'export'>;
   /** 玩家反馈 (the owner only). Optional: a page without it has no 玩家反馈 in the nav. */
@@ -1155,6 +1155,7 @@ export function startAccountAdminPage(root: HTMLElement, port: Port): () => void
         leaveMs: 220,
         characters: port.characters,
         canManage: () => canCocreation('cocreation.manage'),
+        isOwner: () => session?.member.role === 'owner',
         makeExport,
         canEditCharacter,
         adoptProfile: (input) => void profileBox.open(input),

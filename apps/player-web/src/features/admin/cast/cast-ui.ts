@@ -143,12 +143,16 @@ export function picker(
   );
 }
 
-/** Disabled-by-state buttons keep their lock through the page's own re-enabling (it honours data-locked). */
-export function lock(button: HTMLButtonElement, locked: boolean, why?: string) {
-  button.dataset.locked = String(locked);
-  button.disabled = locked;
-  if (locked && why) button.setAttribute('title', why);
-  else button.removeAttribute('title');
+/** Disabled-by-state controls keep their lock through the page's own re-enabling (it honours data-locked). */
+export function lock(
+  control: HTMLButtonElement | HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement,
+  locked: boolean,
+  why?: string,
+) {
+  control.dataset.locked = String(locked);
+  control.disabled = locked;
+  if (locked && why) control.setAttribute('title', why);
+  else control.removeAttribute('title');
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

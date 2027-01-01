@@ -5,7 +5,8 @@ import { CAST_LIMITS, type CastView } from '../../../packages/contracts/web-cast
  * all, so it SELECTS, deterministically and without a model call, from everything the character knows (compileFullView):
  *
  *   relevant = the item's parties / participants include someone the player's recent messages mention (by name or alias), OR a
- *              trigger word of the item (an inside joke's key and trigger, a story's title) appears in them;
+ *              trigger word of the item (an inside joke's key and trigger, a story's title) appears in them; in a group chat every
+ *              member counts as mentioned, since the player speaks to them together (「你们俩」) without naming anyone;
  *   always-on = the character's two most recent lived stories (by period start; an undated one counts as the oldest);
  *   a group (its name, members, background) is kept when one of its stories was selected, another member is mentioned or its name
  *   appears in the messages.
@@ -115,21 +116,26 @@ export const selectCastView = (
   full: CastView,
   messages: readonly string[],
   budget: number = CAST_SELECT_BUDGET,
-): CastView => castViewOf(full, pickCastItems(full, messages, budget));
+  groupMembers: readonly string[] = [],
+): CastView => castViewOf(full, pickCastItems(full, messages, budget, groupMembers));
 
 export function pickCastItems(
   full: CastView,
   /** The player's messages, latest first (more than CAST_SELECT_TURNS are ignored). */
   messages: readonly string[],
   budget: number = CAST_SELECT_BUDGET,
+  /** The names of a group chat's current members, who all count as mentioned; none in a private chat. */
+  groupMembers: readonly string[] = [],
 ): CastPicked {
   const text = messages.slice(0, CAST_SELECT_TURNS).map(castFold).join('\n');
   const self = full.self.name;
-  // Everyone the messages mention, as the display name the view uses for them.
+  const members = new Set(groupMembers.map(castFold));
+  // Everyone the messages mention and every group member, as the display name the view uses for them.
   const mentioned = new Set<string>();
   for (const card of full.others) {
     const handles = [card.name, ...card.names, ...card.aliases].map(castFold).filter((h) => [...h].length >= 2);
-    if (handles.some((handle) => text.includes(handle))) mentioned.add(card.name);
+    const member = [card.name, ...card.names].some((name) => members.has(castFold(name)));
+    if (member || handles.some((handle) => text.includes(handle))) mentioned.add(card.name);
   }
   mentioned.delete(self);
   const hit = (parties: readonly string[]) => parties.filter((party) => mentioned.has(party)).length;

@@ -11,6 +11,7 @@ import { DIALOGUE } from '../../../packages/domain/dialogue.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { protocolFingerprint } from './accepted-text-protocol.ts';
 import { resolveVoiceModel, type VoiceModelBinding } from '../../../packages/contracts/audio.ts';
+import { groupKickedLine } from '../../../packages/contracts/web-groups.ts';
 import { NEW_PLAYER_RELATIONSHIP } from '../../../packages/contracts/relationships.ts';
 import { siteVoiceModel } from './web-voice-model-setting.ts';
 import { readNaturalWriter } from './web-natural-writer.ts';
@@ -32,7 +33,7 @@ import { readInputSnapshot } from './web-input-snapshot.ts';
 import { recallsMemory } from '../admission/web-free-tier.ts';
 import { castDigest, castRequestContext, readPublication } from '../cast/cast-store.ts';
 import { compileFullView } from '../cast/cast-compile.ts';
-import { CAST_SELECT_TURNS, selectCastView } from '../cast/cast-select.ts';
+import { CAST_SELECT_BUDGET, CAST_SELECT_TURNS, selectCastView } from '../cast/cast-select.ts';
 import { readMemeLibrary } from '../memes/web-meme-library.ts';
 import { matchMemes } from '../memes/meme-match.ts';
 import { MEME_TURNS, readMemeUse, withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
@@ -41,7 +42,7 @@ import { frozenOpening, openingForWriter } from './opening-line.ts';
 import { writerOwnNames } from './writer-own-names.ts';
 import { todayTeammates, writerTeammates } from './writer-roster.ts';
 import { todayContextAt } from './today-context.ts';
-import { groupOf } from '../groups/web-group-conversation.ts';
+import { groupEvents, groupOf } from '../groups/web-group-conversation.ts';
 import { MAX_RECENT_AIMS } from './writer-plan.ts';
 
 /** Messages (published prior turns + the current input) a request carries; the opening is added only when none was cut. */
@@ -353,6 +354,17 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
       selected.every((row) => row && (row.id === input.input_message_id || allowed.has(row.id))),
     'WEB_V7_CONTEXT_SOURCE_INVALID',
   );
+  // The events of the same stretch: from the oldest message carried, or from the start when nothing was cut. A removal made after the
+  // input message is one of them, since the member writes after it. Never more of them than messages.
+  const events = group
+    ? groupEvents(
+        store,
+        scope.worldId,
+        scope.conversationId,
+        orderedIds.length > HISTORY_WINDOW ? selected[0]!.created_at : 0,
+        Number.MAX_SAFE_INTEGER,
+      ).slice(-HISTORY_WINDOW)
+    : [];
   const template = JSON.parse(input.template_json) as TextGenerationRequest['character'];
   ensure(
     template &&
@@ -460,6 +472,18 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   const memeHits = effective
     ? matchMemes(playerTexts, effective.off, readMemeUse(template), undefined, effective.library)
     : [];
+  const teammates = v8 ? writerTeammates(store as never, scope.characterId) : [];
+  const groupMembers = group
+    ? // The player may have removed her after she was picked: this one answer is still a member's.
+      [...new Set([...group.memberIds, scope.characterId])].map((id) => ({
+        id,
+        name:
+          id === scope.characterId
+            ? template.name
+            : // The name her teammates' cards use; a member who is offline has no card.
+              (teammates.find((teammate) => teammate.characterId === id)?.card.name ?? templateName(store, id)),
+      }))
+    : [];
   // The cast the snapshot froze stays the cast of this reply (its publication version); 新+档案+梗 and 自然度新版 keep only what this
   // reply needs.
   const cast =
@@ -470,7 +494,12 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
             published.doc.characters.some((c) => c.characterId === scope.characterId),
             'WEB_V7_CAST_INVALID',
           );
-          const view = selectCastView(compileFullView(published.doc, scope.characterId), playerTexts);
+          const view = selectCastView(
+            compileFullView(published.doc, scope.characterId),
+            playerTexts,
+            CAST_SELECT_BUDGET,
+            groupMembers.map(({ name }) => name),
+          );
           return { ...snapshotCast, digest: castDigest(JSON.stringify(view)), view };
         })()
       : snapshotCast;
@@ -484,7 +513,6 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
           scope.characterId,
         )
       : undefined;
-  const teammates = v8 ? writerTeammates(store as never, scope.characterId) : [];
   const todayContext = v8
     ? todayContextAt(now, template.schedule.timeZone, template.birthDate, todayTeammates(teammates))
     : undefined;
@@ -503,16 +531,16 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
           conversation: {
             kind: 'group' as const,
             name: group.name,
-            // The player may have removed her after she was picked: this one answer is still a member's.
-            members: [...new Set([...group.memberIds, scope.characterId])].map((id) => ({
-              id,
-              name:
-                id === scope.characterId
-                  ? template.name
-                  : // The name her teammates' cards use; a member who is offline has no card.
-                    (teammates.find((teammate) => teammate.characterId === id)?.card.name ?? templateName(store, id)),
-            })),
+            members: groupMembers,
           },
+        }
+      : {}),
+    ...(events.length
+      ? {
+          groupEvents: events.map((event) => ({
+            at: event.createdAt,
+            text: groupKickedLine(templateName(store, event.characterId)),
+          })),
         }
       : {}),
     ...(v8 && voiceBinding && resolveVoiceModel(voiceBinding.model, siteVoiceModel(store)) === 'drama-3'

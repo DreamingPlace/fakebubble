@@ -36,6 +36,12 @@ placed before the words it applies to, in English or any other language, e.g.
 `[barely holding it together, forcing a smile] I'm fine. Really. Go on without me.` The server builds every direction
 (`dramaExpressions` / `dramaDeliveryCues` in `workers/audio/fish.ts`); the draft model never writes one.
 
+### Closing exclamation marks (every Fish model)
+
+Fish over-projects a short line that ends in 「！」. When the words of a line (closing marks not counted) are 15 characters or
+fewer, `speechPayload` sends a closing 「！」/「!」, or several, as 「。」, and 「？！」 as 「？」. Longer lines and the text shown to the
+player are unchanged. The bytes reserved and billed are those of the text sent.
+
 ### Sound tags
 
 Sounds and pauses go in brackets where they should occur. The docs give two examples and **no complete list**:

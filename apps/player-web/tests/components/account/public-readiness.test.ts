@@ -462,6 +462,7 @@ function chat(
   }
   const header = doc.createElement('header');
   header.append(Object.assign(doc.createElement('span'), { className: 'head-note' }));
+  const said: string[] = [];
   return {
     doc,
     calls,
@@ -475,10 +476,11 @@ function chat(
         card: (id) => cards.get(id)! as unknown as HTMLElement,
         name: () => '瓜瓜',
         mark: () => '瓜',
-        say: () => {},
+        say: (message) => said.push(message),
       });
       return live;
     },
+    said,
     menu() {
       const card = cards.get('wei-guagua')!;
       card.querySelector('.chat-more')!.click();
@@ -699,6 +701,38 @@ test('free replies: a signed-up player sees how many are left; used up says to e
   const offSpent = chat(t, login, { canSend: false, remaining: 0 });
   await offSpent.attach();
   assert.equal(offSpent.header.querySelector('.head-hint')!.textContent, '输入邀请码继续');
+});
+
+test('free replies used up, by who is asking: a guest and a player who is not on points keep the free-trial lines', async (t) => {
+  const features = { signupBonus: 10, groupChat: true } as const;
+  for (const [account, hint] of [
+    [{ signupEnabled: true, signedIn: false, features }, accountCopy.signupForBonus(10)],
+    [{ ...login, features }, accountCopy.freeUsedUp],
+  ] as const) {
+    const f = chat(t, account, { canSend: false, remaining: 0 });
+    (await f.attach()).groups!.fail(new ProviderApiError(403, 'TRIAL_EXHAUSTED'));
+    assert.equal(f.header.querySelector('.head-hint')!.textContent, hint);
+    assert.deepEqual(f.said, [hint]);
+  }
+});
+
+test('an invited player who is not on points: the invitation, and no line that asks for a code', async (t) => {
+  for (const [tier, note] of [
+    [{ kind: 'unlimited', unlimited: true }, '不限量'],
+    [
+      {
+        kind: 'daily_refill',
+        unlimited: false,
+        plan: { kind: 'daily_refill', dailyAmount: 20, cap: 200, expiresAt: null },
+      },
+      '邀请 · 每天 +20 点',
+    ],
+  ] as const) {
+    const f = chat(t, { ...login, features: { signupBonus: 10 }, tier }, { canSend: true, remaining: 0 });
+    await f.attach();
+    assert.equal(f.header.querySelector('.head-note')!.textContent, note);
+    assert.equal(f.header.querySelector('.head-hint'), null);
+  }
 });
 
 test('free replies used up: the two agreed lines, by who is asking', () => {

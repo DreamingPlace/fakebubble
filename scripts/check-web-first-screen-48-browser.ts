@@ -4,7 +4,15 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { loadPlaywright, startConsoleFixture } from './console-fixture-24b6.ts';
 import { decodePng } from './png-pixels.ts';
-import { PROFILES, TIMING_SCRIPT, realClock, throttle, turnstileRoutes } from './first-screen-48-support.ts';
+import {
+  CLICK_SITE_KEY,
+  PROFILES,
+  TEST_SITE_KEY,
+  TIMING_SCRIPT,
+  realClock,
+  throttle,
+  turnstileRoutes,
+} from './first-screen-48-support.ts';
 
 /**
  * Checks in REAL browsers: the first screen without a session (the console fixture: the REAL local server and the built player; its
@@ -18,8 +26,8 @@ import { PROFILES, TIMING_SCRIPT, realClock, throttle, turnstileRoutes } from '.
  *   3. the skeleton is in the real cards' places (the centre card and both neighbours, to the pixel) at phone and desktop widths;
  *   4. no way to pass Turnstile (its script blocked, then hanging, then loaded but never solving): the cards render and swipe; a tap on a
  *      card opens the verification sheet with one short line and 重试, never a black screen; nothing was written, no principal made, no
- *      provider called; the timeouts hold (script ~10 s, challenge ~15 s); 重试 with Turnstile back passes, and the tapped chat opens by
- *      itself and a message sends;
+ *      provider called; the timeouts hold (script ~10 s, challenge ~15 s, reset once, ~15 s more); 重试 with Turnstile back passes, and
+ *      the tapped chat opens by itself and a message sends;
  *   5. the real Turnstile passes in the background (a HEADED Chromium when a display exists: run it under xvfb-run -a; headless otherwise):
  *      the session is ready with no sheet, a tap opens the chat at once and a message sends; no write before the session;
  *   6. the player's stylesheet has no console styles and the console mode loads them; no font is requested and the console has no font
@@ -28,7 +36,11 @@ import { PROFILES, TIMING_SCRIPT, realClock, throttle, turnstileRoutes } from '.
  *      back 1.5 s): the bootstrap request leaves before the held catalog answer arrives; the session becomes ready with no user action
  *      (no sheet, one refusal and one pass, no /account read to learn the key, no write); the first tap opens the chat with no sheet
  *      and a message sends, after the session; the document carries the preload / preconnect hint for Cloudflare's script and the page
- *      asks for the script at once.
+ *      asks for the script at once;
+ *   8. a check that asks for a click (Cloudflare's test key that always does), on Chromium and WebKit: from the account sheet's sign-up
+ *      发送验证码, its 忘记密码 发送验证码 and its 登录, and from a new guest's own check, the box is in the window, on top of the open sheet
+ *      and takes the click, and then the request goes out with its token; closing the sheet ends the check. With the always-pass key the
+ *      same three show nothing.
  *
  * usage: node scripts/check-web-first-screen-48-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
  */
@@ -48,9 +60,13 @@ const EXPECTED = [
   /Failed to load resource/,
   // Cloudflare's own challenge frame (third party, not ours) logs this when it starts a sandboxed about:blank document
   /Blocked script execution in 'about:blank'/,
+  // Cloudflare's script writes to its own frame before WebKit has loaded that frame's address
+  /^Unable to post message to https:\/\/challenges\.cloudflare\.com\. Recipient has origin/,
+  // Playwright's WebKit screenshot puts a style into the page, which the page's CSP refuses; only a run that takes screenshots sees it
+  ...(shots ? [/^Refused to apply a stylesheet because its hash/] : []),
 ];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const f = await startConsoleFixture({ provider: { draftMs: 300, reviewMs: 300 }, speech: true });
+const f = await startConsoleFixture({ provider: { draftMs: 300, reviewMs: 300 }, speech: true, signup: true });
 const pw = loadPlaywright();
 const phone = { ...pw.devices['Pixel 7'], viewport: { width: 412, height: 915 }, ignoreHTTPSErrors: true };
 /** A phone context that lands on 瓜瓜 (a chat card): the fixture's random landing could be a character that is not open yet. */
@@ -452,7 +468,7 @@ try {
     await ctx.close();
   }
 
-  // ---- 4b. the time limits: the script ~10 s, the challenge 15 s ----
+  // ---- 4b. the time limits: the script ~10 s, the challenge 15 s and once more after its reset ----
   {
     const timeLimit = async (label: string, install: (ctx: Any) => Promise<void>, min: number, max: number) => {
       const ctx = await newPhone();
@@ -489,18 +505,18 @@ try {
     await Promise.all([
       // the script never arrives: 10 s
       timeLimit('script-hangs', (ctx) => ctx.route('https://challenges.cloudflare.com/**', () => undefined), 9.5, 16),
-      // the script arrives and the widget never answers: 15 s
+      // the script arrives and the widget never answers: 15 s, one reset, 15 s
       timeLimit(
         'challenge-silent',
         (ctx) =>
           ctx.route('https://challenges.cloudflare.com/**', (route: Any) =>
             route.fulfill({
               contentType: 'text/javascript',
-              body: 'window.turnstile={render(){return "w"},remove(){}};',
+              body: 'window.turnstile={render(){return "w"},reset(){},remove(){}};',
             }),
           ),
-        14.5,
-        22,
+        29.5,
+        37,
       ),
     ]);
   }
@@ -702,6 +718,227 @@ try {
     await shot(page, `chat-catalog-held-${catalogHeldMs}-phone`);
     console.log(JSON.stringify({ throttle: 'fast4g', catalogHeldMs, ...at }));
     await ctx.close();
+  }
+
+  // ---- 8. a check that asks for a click ----
+  {
+    // At an emulated pixel density above 1 Chromium draws Cloudflare's frame at the wrong size, and of several pages in one Chromium
+    // only one passes its clicks on to that frame. So the density is 1 here and every case has a browser of its own.
+    const engines: [string, Any, Any][] = [['chromium', pw.chromium, { ...phone, deviceScaleFactor: 1 }]];
+    try {
+      await (await pw.webkit.launch()).close();
+      engines.push(['webkit', pw.webkit, { ...pw.devices['iPhone 15'], ignoreHTTPSErrors: true }]);
+    } catch (error) {
+      console.log(`webkit unavailable on this machine, only Chromium is run here: ${String(error).split('\n')[0]}`);
+    }
+    const open = async (engine: string, type: Any, device: Any, options: { siteKey: string }) => {
+      const browser = await type.launch();
+      const ctx = await browser.newContext(device);
+      if (engine === 'chromium') await realClock(ctx);
+      return { browser, ctx, stats: await turnstileRoutes(ctx, f.origin, options), page: await ctx.newPage() };
+    };
+    /** Taps Cloudflare's checkbox the way a finger does: at a point of the window, so anything lying over the box takes the tap instead. */
+    const tapBox = async (page: Any, label: string) => {
+      const opened = await page
+        .waitForFunction(
+          () => {
+            const r = document.querySelector('.vs-widget-box')?.getBoundingClientRect();
+            return (
+              r && r.height >= 60 && document.querySelector('.vs-root')?.getAttribute('data-state') === 'interactive'
+            );
+          },
+          null,
+          { timeout: 20_000 },
+        )
+        .then(
+          () => true,
+          () => false,
+        );
+      // the sheet has eased in (a busy machine takes longer than the 260 ms); one that never opens is caught by the reading below
+      await page
+        .waitForFunction(
+          () => {
+            const style = getComputedStyle(document.querySelector('.vs-sheet')!);
+            return style.opacity === '1' && style.transform === 'none';
+          },
+          null,
+          { timeout: 5000 },
+        )
+        .catch(() => undefined);
+      const seen = await page.evaluate(() => {
+        const box = document.querySelector('.vs-widget-box');
+        if (!box) return null;
+        const r = box.getBoundingClientRect();
+        const sheet = document.querySelector('.vs-sheet')!.getBoundingClientRect();
+        const points = [
+          [r.left + 30, r.top + r.height / 2],
+          [r.left + r.width / 2, r.top + r.height / 2],
+          [r.right - 10, r.bottom - 10],
+        ] as const;
+        return {
+          x: points[0][0],
+          y: points[0][1],
+          inWindow: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+          onTop: points.every(([x, y]) => box.contains(document.elementFromPoint(x, y))),
+          centred:
+            Math.abs(sheet.left + sheet.right - innerWidth) <= 2 &&
+            Math.abs(sheet.top + sheet.bottom - innerHeight) <= 2,
+          opacity: getComputedStyle(document.querySelector('.vs-sheet')!).opacity,
+          line: document.querySelector('.vs-line')!.textContent,
+        };
+      });
+      const shown = opened && !!seen && seen.inWindow && seen.onTop && seen.opacity === '1';
+      check(
+        shown,
+        `${label}: the box that asks for a click is visible and on top (${JSON.stringify({ opened, seen })})`,
+      );
+      check(seen?.centred, `${label}: the sheet is in the middle of the window`);
+      check(seen?.line === '请完成安全验证', `${label}: the sheet says what it waits for (${seen?.line})`);
+      await shot(page, label.replaceAll(' ', '-'));
+      if (shown) await page.mouse.click(seen.x, seen.y);
+      return shown;
+    };
+    const sheetOpen = (page: Any) => page.locator('.vs-root[data-open="true"]').count();
+    const openAccount = async (page: Any, name: '登录' | '注册') => {
+      await page.locator('.mobile-account').click();
+      if (name === '注册') await page.getByRole('button', { name: '没有账号？注册' }).click();
+    };
+    const email = (page: Any, label: string) =>
+      page.locator('.acct-sheet input[type="email"]').fill(`${label.replaceAll(' ', '-')}@example.com`);
+    /** Each way the account sheet starts a check, up to its tap, and what the sheet shows once the request is answered. */
+    const flows: [string, string, RegExp, (page: Any, label: string) => Promise<void>][] = [
+      [
+        'signup',
+        '/account/request-code',
+        /验证码已发送/,
+        async (page, label) => {
+          await openAccount(page, '注册');
+          await email(page, label);
+          if (await page.locator('.acct-adult input').count()) await page.locator('.acct-adult input').check();
+          await page.getByRole('button', { name: '发送验证码' }).click();
+        },
+      ],
+      [
+        'reset from login',
+        '/account/request-code',
+        /验证码已发送/,
+        async (page, label) => {
+          await openAccount(page, '登录');
+          await page.getByRole('button', { name: '忘记密码' }).click();
+          await email(page, label);
+          await page.getByRole('button', { name: '发送验证码' }).click();
+        },
+      ],
+      [
+        'login',
+        '/account/login',
+        /这个邮箱还没有注册/,
+        async (page, label) => {
+          await openAccount(page, '登录');
+          await email(page, label);
+          await page.locator('.acct-sheet input[name="password"]').fill('not-a-real-password');
+          await page.locator('.acct-sheet button[type="submit"]').click();
+        },
+      ],
+    ];
+    const answered = (page: Any, line: RegExp) =>
+      page
+        .locator('.acct-status', { hasText: line })
+        .waitFor({ timeout: 20_000 })
+        .then(
+          () => true,
+          () => false,
+        );
+    // (the landing card is random here, so the first card of the page may be one that is out of sight)
+    const sessionReady = (page: Any) =>
+      page.waitForSelector('.card-slot[data-ready="true"]', { state: 'attached', timeout: 30_000 });
+    /** A page whose guest already exists (made with the always-pass key), so the only check left is the account sheet's own. */
+    const guestPage = async (engine: [string, Any, Any], label: string, siteKey: string) => {
+      const options = { siteKey: TEST_SITE_KEY };
+      const opened = await open(...engine, options);
+      const { page } = opened;
+      watch(page, label);
+      await page.goto(`${f.origin}/`);
+      await sessionReady(page);
+      options.siteKey = siteKey;
+      await page.goto(`${f.origin}/`);
+      await sessionReady(page);
+      return opened;
+    };
+    const cases = engines.flatMap((engine) => [
+      ...flows.flatMap(([name, call, line, start]) =>
+        [CLICK_SITE_KEY, TEST_SITE_KEY].map((siteKey) => async () => {
+          const click = siteKey === CLICK_SITE_KEY;
+          const label = `${engine[0]} ${name} ${click ? 'click' : 'no click'}`;
+          const { browser, page, stats } = await guestPage(engine, label, siteKey);
+          // remembers whether the sheet opens at any moment from here on
+          await page.evaluate(() =>
+            new MutationObserver(() => {
+              if (document.querySelector('.vs-root[data-open="true"]')) (window as Any).__sheetSeen = true;
+            }).observe(document.body, { subtree: true, attributes: true }),
+          );
+          await start(page, label);
+          if (!click || (await tapBox(page, label))) {
+            check(await answered(page, line), `${label}: the request was answered (${line})`);
+            check(
+              stats.accountTokens.length === 1 && stats.accountTokens[0] === call,
+              `${label}: ${call} went out once, with a token (${stats.accountTokens})`,
+            );
+            check(!(await sheetOpen(page)), `${label}: the verification sheet is gone afterwards`);
+            const seen = await page.evaluate(() => !!(window as Any).__sheetSeen);
+            check(seen === click, `${label}: the verification sheet ${click ? 'showed' : 'never showed'}`);
+          }
+          await browser.close();
+        }),
+      ),
+      // the player closes the sheet instead: the check ends, and the account sheet under it can be used again
+      async () => {
+        const label = `${engine[0]} signup cancelled`;
+        const { browser, page, stats } = await guestPage(engine, label, CLICK_SITE_KEY);
+        await flows[0]![3](page, label);
+        const closed = await page
+          .locator('.vs-root[data-state="interactive"][data-open="true"] .vs-close')
+          .click({ timeout: 20_000 })
+          .then(
+            () => true,
+            () => false,
+          );
+        check(
+          closed && (await answered(page, /人机验证没通过，请再试一次。/)),
+          `${label}: closing the sheet ends the check`,
+        );
+        check(
+          closed &&
+            !(await sheetOpen(page)) &&
+            (await page.getByRole('button', { name: '发送验证码' }).isEnabled()) &&
+            stats.accountTokens.length === 0,
+          `${label}: the sheet is closed, 发送验证码 works again and nothing was sent`,
+        );
+        await browser.close();
+      },
+      // a new guest's own check, before the player has done anything
+      async () => {
+        const label = `${engine[0]} new guest click`;
+        const { browser, page, stats } = await open(...engine, { siteKey: CLICK_SITE_KEY });
+        watch(page, label);
+        await page.goto(`${f.origin}/`);
+        if (await tapBox(page, label)) {
+          const ready = await sessionReady(page).then(
+            () => true,
+            () => false,
+          );
+          check(ready && stats.withToken === 1, `${label}: the session came, with the click's token`);
+          check(!(await sheetOpen(page)), `${label}: the verification sheet is gone afterwards`);
+        }
+        await browser.close();
+      },
+    ]);
+    // four at a time
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        for (let next = cases.shift(); next; next = cases.shift()) await next();
+      }),
+    );
   }
   check(consoleErrors.length === 0, `no console errors: ${consoleErrors.join(' | ')}`);
 } finally {

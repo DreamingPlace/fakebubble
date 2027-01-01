@@ -26,12 +26,14 @@ import { SpeechProfileError } from '../../../packages/contracts/speech-profile.t
 import { DAY_PARTS } from '../../../packages/contracts/cocreation-day.ts';
 import { ADOPT_FIELDS } from '../../../packages/contracts/cocreation-adopt.ts';
 import type { WebAccountAdmin } from '../admin/web-account-admin.ts';
+import { once, requestHash } from '../admin/web-admin-actions.ts';
 import { takeIpDaily } from '../admission/web-ip-daily.ts';
 import { castTablesExist, latestPublication, readDraft, saveDraft } from '../cast/cast-store.ts';
 import { canonicalCastJson } from '../cast/cast-validation.ts';
 import { consoleCharacterOrder, sortByConsoleOrder } from '../characters/web-character-order.ts';
 import { publishedWebCharacters } from '../characters/web-character-catalog.ts';
 import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
+import { ROLE_KIND, writerOwnNames } from '../generation/writer-own-names.ts';
 import type { WebIdentity } from '../identity/web-identity.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import { cocreationTablesExist } from './web-cocreation-purge.ts';
@@ -40,6 +42,7 @@ import { relationTablesExist } from './web-cocreation-relations-schema.ts';
 import type { TidyResult, WebCocreationTidy } from './web-cocreation-tidy.ts';
 import { wordingTablesExist } from './web-cocreation-wordings-schema.ts';
 import { WordingPool } from './web-cocreation-wordings.ts';
+import { planWordingImport } from './web-cocreation-wordings-import.ts';
 import type { WebCocreationWordingGen } from './web-cocreation-wordings-gen.ts';
 import {
   WebCocreation,
@@ -948,6 +951,59 @@ export class WebCocreationRelations extends WebCocreation {
       return gone;
     });
   }
+  /** 批量导入 and 清空题目 change many wordings at once: the owner only. */
+  private wordingOwner(auth: Auth) {
+    const actor = this.wordingActor(auth, 'cocreation.manage');
+    ensure(actor.role === 'owner', 'ADMIN_OWNER_REQUIRED');
+    return actor;
+  }
+  /** 清空题目: deletes the named wordings of one character (those on the owner's screen). Repeating it deletes nothing more. */
+  wordingClear(auth: Auth, input: { characterId: unknown; ids: unknown }) {
+    const actor = this.wordingOwner(auth);
+    return this.store.transaction(() => {
+      const done = this.pool.clear(input.characterId, input.ids);
+      if (done.cleared > 0) this.audit(actor.memberId, 'cocreation-wording-clear', input.characterId as string);
+      return done;
+    });
+  }
+  private wordingImportPlan(input: { characterId: unknown; text: unknown }) {
+    const live = this.generationTargets(null);
+    ensure(input.characterId === null || live.includes(input.characterId as string), 'NOT_FOUND');
+    return planWordingImport(
+      input.text,
+      input.characterId as string | null,
+      live.map((characterId) => ({
+        characterId,
+        names: this.generationContent(characterId).names,
+        existing: this.pool.forCharacter(characterId),
+      })),
+    );
+  }
+  /** What 批量导入 would add, per character, and every wording it would not take with the reason. Writes nothing. */
+  wordingImportPreview(auth: Auth, input: { characterId: unknown; text: unknown }) {
+    this.wordingOwner(auth);
+    return this.wordingImportPlan(input).preview;
+  }
+  /** 批量导入: adds every wording the preview calls ready, all on or all off, in one transaction. Once per request id. */
+  wordingImport(auth: Auth, input: { characterId: unknown; text: unknown; enabled: unknown; requestId: unknown }) {
+    const actor = this.wordingOwner(auth);
+    ensure(typeof input.enabled === 'boolean', 'INVALID_REQUEST');
+    const enabled = input.enabled,
+      hash = requestHash([input.characterId, input.text, enabled]);
+    return once(
+      this.store,
+      this.clock.now(),
+      { requestId: input.requestId, action: 'wordings-import', hash, adminId: actor.memberId },
+      () => {
+        const { ready, preview } = this.wordingImportPlan(input);
+        ensure(ready.length > 0, 'COCREATION_WORDINGS_IMPORT_EMPTY');
+        this.pool.landImport(ready, enabled);
+        for (const line of preview.characters)
+          if (line.ready > 0) this.audit(actor.memberId, 'cocreation-wording-import', line.characterId);
+        return { added: ready.length };
+      },
+    );
+  }
   /** What a 生成 would hold: one line per character (console order) and the total, or why not. cocreation.manage. */
   wordingEstimate(auth: Auth, input: { characterIds: unknown }) {
     this.wordingActor(auth, 'cocreation.manage');
@@ -980,12 +1036,21 @@ export class WebCocreationRelations extends WebCocreation {
     return live.filter((id) => wanted.has(id));
   }
   private generationContent(characterId: string) {
-    const draft = castTablesExist(this.store) ? readDraft(this.store).doc : null;
-    const cast = draft?.characters.find((c) => c.characterId === characterId);
-    const [name] = this.castNames([characterId], draft ?? ({ characters: [] } as unknown as CastDoc));
+    const live = publishedWebCharacters(this.store).find((entry) => entry.characterId === characterId);
+    ensure(live, 'NOT_FOUND');
+    const { template, presentation } = live;
+    const cast = castTablesExist(this.store) ? latestPublication(this.store)?.doc : undefined;
+    const card = cast?.characters.find((c) => c.characterId === characterId);
+    const aliases = [
+      ...(card?.identity.names ?? []),
+      // A role the character has played is someone else's name.
+      ...writerOwnNames(this.store, characterId, template).filter((own) => own.kind !== ROLE_KIND),
+    ].map((own) => own.text);
     return {
-      name: name ?? characterId,
-      personality: cast?.personality ?? '',
+      // A one-character alias (我, 哥) is an ordinary word inside most sentences, so it says nothing about who is meant.
+      names: [template.name, presentation.displayName, ...aliases.filter((text) => [...text].length > 1)],
+      persona: template.persona,
+      publicFacts: template.publicFacts ?? [],
       existing: this.pool.forCharacter(characterId).map((e) => e.text),
     };
   }

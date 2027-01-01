@@ -72,6 +72,38 @@ A reply that contradicts its own plan is flagged under `no_emotional_value`.
 
 Files: `writer.md` `a7f0f55d…4224425` → `dd7aaf7413a80b6aa1d4e903a29a34efd487f0585c5a5f26253628ab291dea6d`; `guard.md` `399f9c19…eaaeca` → `cbfc5b4045709751d74759bc560200d720c4c708e1cee759a35022c67021c7cc`; the other five (cast-context, directions, the three addenda) are byte-identical. `WRITER_PROFILE_SHA256` and `WRITER_MEMES_SHA256` do not move. The generation Worker refuses a v8 request whose bundled files do not hash to the pin, so **deploy generation before business**. The 37a-3 addenda are untouched and still appended per model (asserted). A frozen v8 request carries `recentAims` only when she has earlier replies with a plan.
 
+### Pins since the DeepSeek draft temperature is 1.2
+`WRITER_V8_TEMPERATURE.deepseek` went from 1.3 to 1.2. The sampling is part of the protocol fingerprint, so every digest below moved, for the
+natural path and for the other one; no v8 prompt file did. `WRITER_V8_PROMPT_SHA256` and the profile, meme, natural-guard and group pins are
+the same. A v8 request frozen under the old digests no longer matches (`framePinsMatch`), and a generation Worker and a business Worker on
+different sides of the change refuse each other's policy hash (`WEB_PROVIDER_WIRE_MISMATCH`, before anything is sent).
+
+| pin | was | now |
+|---|---|---|
+| `writerPromptHash()` (新 prompt_digest) | `6cb2cf4724c335db073cf156eeacddfbfcce0fa5622e46e44a2cd6eb6cf1b20f` | `168184076df3f8404beeb9a73032972d52a57df60a41ae4e28e4ff9e0d170741` |
+| `writerPins(true).promptDigest` (新+档案) | `bce0512775bf7c0d265103d0b9f0798a22f6ac4eb8e8b01c533aeca03566426a` | `6a55704be91aae3d7c0cc8fe020e6f329402fa057dfc3050ee692001a9487c1f` |
+| `writerPins(true, true).promptDigest` (新+档案+梗) | `1bc7c985247289ab97482458b4331b94559418fb373f64ecb7f846ddeb75dbea` | `d623021624f6bc7eed7d8cc55b7a30284269c9e50eed3f7413ee417b6f5cb067` |
+| `writerPins().protocolDigest` | `3b5c190d0233d0eeb208cb26d593a4f1fd0f15ad16a8a58d384643a4e93d9f03` | `02136850a4fe300b80d87d3feea83e4e14379487b3e55c73dc7848abb5ad0845` |
+| `writerPolicyHash('{"a":1}')` | `b11e2dcf6d54fc7ce82424192d35de096948922e42e2fc89ff6ec7ab6f910165` | `31f871c20075a587e312794dc02b67b826d4af8515e88d856f26bedc31154c51` |
+| `…, true` | `0276b2c1bfc8ec3713bfbafcdacd1bce07bb9e9efa1b132612635de23d834e37` | `afd00cbab91843f5d754e4ee02ce43daf0d3cdb564ea9a90732c8dc525b92e66` |
+| `…, true, true` | `2097994b854e6986503a196e260967ce007df0e1e00e6f87cceba38cfc0ed6b9` | `bd81233cb3d652f7e56d19bcefea31a0701a4c248a17def9e0c29a8f5400081b` |
+
+### Pins since a group's DeepSeek draft temperature is 1.1
+`WRITER_V8_GROUP_TEMPERATURE` (DeepSeek 1.1) is used for a group request only; a private one stays at 1.2, and Gemini and Grok at 1.0 in
+both. It joined the protocol fingerprint, which has no group part of its own, so the digests below moved for private and group requests
+alike. `WRITER_V8_PROMPT_SHA256` and the profile, meme, natural-guard, natural-layout and group pins are the same. What the section
+above says of a request frozen under the old digests, and of two Workers on different sides of the change, holds here too.
+
+| pin | was | now |
+|---|---|---|
+| `writerPromptHash()` (新 prompt_digest) | `168184076df3f8404beeb9a73032972d52a57df60a41ae4e28e4ff9e0d170741` | `bc88c48531295d5a0a11a87a558f947597224d10d82401265639a98c79dec9c0` |
+| `writerPins(true).promptDigest` (新+档案) | `6a55704be91aae3d7c0cc8fe020e6f329402fa057dfc3050ee692001a9487c1f` | `6b3b1031fb62bf9c80ce46e620c833fa70b459e1d905ea9f2a18ced8aa4ee9ff` |
+| `writerPins(true, true).promptDigest` (新+档案+梗) | `d623021624f6bc7eed7d8cc55b7a30284269c9e50eed3f7413ee417b6f5cb067` | `59bb214c18ca3d784fdd0e0011b1b31c2a4851aa96bc36d39b373d00465a9045` |
+| `writerPins().protocolDigest` | `02136850a4fe300b80d87d3feea83e4e14379487b3e55c73dc7848abb5ad0845` | `0ac971113108e354784a6f33419db353f35e3406b10b1065f1ae9e862e98e255` |
+| `writerPolicyHash('{"a":1}')` | `31f871c20075a587e312794dc02b67b826d4af8515e88d856f26bedc31154c51` | `2ccffb16f9f0e1a5c78fce73b1d1120844acf5281dc3f6775d0bc7c2f08fb7de` |
+| `…, true` | `afd00cbab91843f5d754e4ee02ce43daf0d3cdb564ea9a90732c8dc525b92e66` | `f19426861658b8fc4d9e81c7f06e07055ff8f0472602779b9ca93d440e55c2f9` |
+| `…, true, true` | `bd81233cb3d652f7e56d19bcefea31a0701a4c248a17def9e0c29a8f5400081b` | `1dc35cd3c244e0defe05f98a04560c0b06cd6c254bcc337af5ed454df32cabd4` |
+
 ## Tests
 New `tests/web/unit/generation/web-rules-58.test.ts` (15): rule texts; sizes < 4,000 and 旧 hashes; the split (format, no marker, malformed, drift, stray marker, unusable plan); no marker or plan text in the published bubbles (text and voice, a guard replacement too); the plan stored on the candidate and absent on a plan-less reply; the guard text, schema (18) and one `applyReview` case per new reason; the guard message carries `plan`; `recentAims` (writer message, validation, the rehearsal request); the 行-family count (openers only) and the aim distribution; the set 「v8 规则 58」; the preview export's two columns. Added to existing tests: `web-chat-review` (a transcript line carries the plan, nickname replaced), `web-export-57` (the two columns, a player line empty).
 Expectations changed on purpose (old tests that pinned what this Part changes): the prompt hashes and digests in `web-writer-v8-37a`, `web-writer-tuning-37a3`, `web-rules-56`, `web-rules-51`, `web-memes-37c1`, `web-speech-profile-37b`; `GUARD_REASONS.length` 14 → 18 and 「十四种」 → 「十八种」 in the same files; the set labels / count in `web-rehearsal-35`; the page CSV header of `web-chat-review` (`…,审核改动,读到,目的`).

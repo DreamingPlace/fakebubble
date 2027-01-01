@@ -1,5 +1,4 @@
 import { ProviderApi, ProviderApiError } from '../../services/provider-api.ts';
-import type { TurnstilePhase } from '../../services/turnstile-widget.ts';
 import { isSignedOutError } from './provider-start-error.ts';
 import { LiveBinding } from './provider-binding.ts';
 
@@ -13,10 +12,9 @@ import { LiveBinding } from './provider-binding.ts';
  * shown (the verification sheet) with a retry, never swallowed.
  *
  *   idle -> connecting -> ready
- *                 \-> interactive (the widget wants a click) -> ready
  *                 \-> failed (retry) -> connecting ...
  */
-export type GateState = 'idle' | 'connecting' | 'interactive' | 'failed' | 'ready';
+export type GateState = 'idle' | 'connecting' | 'failed' | 'ready';
 /** Hard failures (an expired guest, a signed-out player, a refused session) replace the page as they always did. */
 export const isRetryable = (error: unknown) =>
   !isSignedOutError(error) &&
@@ -51,11 +49,6 @@ export class SessionGate {
   }
   get live() {
     return this.binding;
-  }
-  /** The Turnstile widget reports its phase: a click is wanted. */
-  phase(phase: TurnstilePhase) {
-    if (this.current === 'connecting' && phase === 'interactive') this.set('interactive');
-    else if (this.current === 'interactive' && phase !== 'interactive') this.set('connecting');
   }
   onChange(listener: () => void) {
     this.listeners.add(listener);

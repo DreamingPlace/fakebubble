@@ -125,6 +125,7 @@
   gap: 2px;
 }
 .mp-tag {
+  flex: none;
   border-radius: 999px;
   color: #fff;
   font-style: normal;
@@ -135,6 +136,21 @@
   background: var(--bb-ink);
   font-size: 11px;
   font-weight: 700;
+}
+/* 群聊推荐: on the model's row in a group's 当前大脑 and after its name in the group's ⋯ menu. The same tint in both themes. */
+.mp-group-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin-left: 8px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: linear-gradient(140deg, #ffd3b8, #ffebc9);
+  color: #141414;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
 }
 .mp-speed {
   font-family: var(--bb-mono);

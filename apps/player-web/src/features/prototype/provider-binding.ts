@@ -22,7 +22,15 @@ import { accountCopy, openAccountSheet, type AccountSheetMode } from '../account
 import { inviteDialogHtml } from '../account/invite-dialog-html.ts';
 import { infoCopy, openMyInfo, quotaView, tierView, trialQuotaView } from '../account/my-info.ts';
 import { mountReviewBanners } from './review-banner.ts';
-import { backupNote, modelCopy, modelFooterNote, modelMenuItem, openModelPicker } from './model-picker.ts';
+import {
+  backupNote,
+  modelCopy,
+  modelFooterNote,
+  modelMenuItem,
+  openModelPicker,
+  repliesLeft,
+  type GroupPrice,
+} from './model-picker.ts';
 import { renderSignedOut, type SignedOutApi } from '../account/signed-out-page.ts';
 import { playerPrefs } from '../prefs/player-prefs.ts';
 import { lookCopy, openLookSheet } from './chat-look.ts';
@@ -55,6 +63,7 @@ export const errorText: Record<string, string> = {
   GUEST_CHARACTER_LOCKED: '注册就能解锁全部小四四～',
   TRIAL_CHARACTER_LOCKED: '体验期间只能和第一个聊天的人物继续聊哦',
   TRIAL_EXHAUSTED: '体验次数已用完（同一网络累计），输入邀请码可以继续聊',
+  POINTS_INSUFFICIENT: '点数不够了',
   TRIAL_EXPIRED: '体验时间已结束，输入邀请码可以继续聊',
   QUEUE_FULL: '现在聊天的人有点多，稍后再试试',
   WEB_DAILY_LIMIT_REACHED: '今天聊得够多啦，明天再来找我吧～',
@@ -142,6 +151,13 @@ export function noteSendState(row: HTMLElement, state: 'not-sent' | 'delivery-un
   note.textContent = text;
   row.append(note);
 }
+
+/**
+ * The bubbles in the chat that were never sent: their text is only in the draft, so they leave once the player has sent it again. A
+ * bubble the server stored before it refused the turn has a message id, stays in the history, and is not one of them.
+ */
+export const unsentRows = (list: HTMLElement) =>
+  [...list.querySelectorAll<HTMLElement>('.message-row.not-sent')].filter((row) => !row.dataset.messageId);
 
 type VoiceEntry = {
   message: ShownMessage;
@@ -288,9 +304,16 @@ export class LiveBinding {
       registered: this.hasLogin,
       login: () => void this.openAccount('login'),
       fail: (error: unknown) => this.fail(error),
+      priced: (group: GroupPrice | undefined) => {
+        if (this.groupPrice?.multiplier === group?.multiplier) return;
+        this.groupPrice = group;
+        this.renderAccess();
+      },
       chat: this.chatSession(),
     };
   }
+  /** Set while the group side is on the screen: the header then counts group turns. */
+  private groupPrice: GroupPrice | undefined;
   private chatSession(): ChatSession {
     return {
       row: (thread, message) => this.row(thread, message),
@@ -304,7 +327,7 @@ export class LiveBinding {
       stopVoice: () => this.stopVoice(),
       markUnanswered: (card, ids, state, text) => this.markUnanswered(card, ids, state, text),
       refreshAccess: () => this.refreshAccess(),
-      modelMenu: (name, accent) => this.modelMenu(name, accent),
+      modelMenu: (name, accent, group) => this.modelMenu(name, accent, group),
       fail: (error) => this.fail(error),
       wait: (ms) => this.wait(ms),
     };
@@ -469,6 +492,14 @@ export class LiveBinding {
     return this.account.signedIn ? this.account.modelChoice : undefined;
   }
 
+  /** Pays for replies in points, invited or not. An unlimited invitation is never charged. */
+  private get onPoints() {
+    return this.modelChoice?.metered === true && !this.tier?.unlimited;
+  }
+  private get invited() {
+    return this.tier?.kind === 'unlimited' || this.tier?.kind === 'daily_refill';
+  }
+
   /** Chats the current guest has: a login switches to another principal and never merges them. */
   private guestHasChats() {
     return this.view.access.kind === 'guest' && this.view.conversations.some((entry) => entry.lastMessageId !== null);
@@ -507,23 +538,28 @@ export class LiveBinding {
   }
 
   /** The model picker entry of the chat's ⋯ menu, only for a player who can choose a model (PLAYER_MODEL_CHOICE_ENABLED). */
-  private modelMenu(characterName: string, accent: string) {
+  private modelMenu(characterName: string, accent: string, group?: GroupPrice) {
     const info = this.account.signedIn ? this.account.modelChoice : undefined;
     if (!info) return [];
     return [
-      modelMenuItem(info, () =>
-        openModelPicker({
-          info,
-          ...(this.account.signedIn && this.account.byok ? { byok: this.account.byok } : {}),
-          characterName,
-          accent,
-          api: this.api,
-          say: (message) => this.shell?.say(message),
-          onChanged: (next, byok) => {
-            if (this.account.signedIn) this.account = { ...this.account, modelChoice: next, ...(byok ? { byok } : {}) };
-            this.renderAccess();
-          },
-        }),
+      modelMenuItem(
+        info,
+        () =>
+          openModelPicker({
+            info,
+            group,
+            ...(this.account.signedIn && this.account.byok ? { byok: this.account.byok } : {}),
+            characterName,
+            accent,
+            api: this.api,
+            say: (message) => this.shell?.say(message),
+            onChanged: (next, byok) => {
+              if (this.account.signedIn)
+                this.account = { ...this.account, modelChoice: next, ...(byok ? { byok } : {}) };
+              this.renderAccess();
+            },
+          }),
+        group,
       ),
     ];
   }
@@ -554,12 +590,11 @@ export class LiveBinding {
     if (!this.accessKnown) return '额度暂无法确认';
     if (!(access.remainingReplies === 0 || access.canSend)) return '体验已结束';
     if (this.hasLogin && held?.unlimited) return infoCopy.unlimited;
+    if (info && this.onPoints) return modelFooterNote(info, this.groupPrice);
+    // An invitation while points are switched off: nothing is counted, so there is no figure to show.
+    if (held && this.invited) return held.label;
     if (this.hasLogin && this.bonusOffer)
-      return access.remainingReplies === 0
-        ? '免费消息已用完'
-        : info?.metered
-          ? modelFooterNote(info)
-          : `免费消息剩余 ${access.remainingReplies} 条`;
+      return access.remainingReplies === 0 ? '免费消息已用完' : `免费消息剩余 ${access.remainingReplies} 条`;
     return `体验剩余 ${access.remainingReplies} 次`;
   }
 
@@ -628,9 +663,7 @@ export class LiveBinding {
         // The key screen, for a signed-up player while BYOK is on.
         ...(account?.byok && mode === 'player' ? { byok: () => this.openByok() } : {}),
         // Only a player on points earns them (not a guest, not an unlimited player).
-        ...(account && this.modelChoice?.metered === true && !this.tier?.unlimited
-          ? { earn: () => this.openEarn() }
-          : {}),
+        ...(account && this.onPoints ? { earn: () => this.openEarn() } : {}),
         // The invite box is a modal step of its own: 我的信息 closes behind it (reopen it to see the new figures).
         enterCode: () => {
           this.info?.close();
@@ -692,7 +725,18 @@ export class LiveBinding {
     // A guest past its trial but inside the 7-day grace period: signing up saves the chats and brings them back.
     if (this.grace && this.accessKnown && !this.invitation.locked) {
       // (no sentence here: 注册 stays in the top bar)
-    } else if (this.accessKnown && !this.invitation.locked && access.remainingReplies === 0) {
+    } else if (this.accessKnown && !this.invitation.locked && this.modelChoice && this.onPoints) {
+      // The balance line says how much is left. When that does not pay for one more reply (in a group: one more turn), the next
+      // step is to earn points; the trial and the invite code have nothing to do with it.
+      if (repliesLeft(this.modelChoice, this.groupPrice) === 0) {
+        const earn = document.createElement('button');
+        earn.type = 'button';
+        earn.className = 'head-hint';
+        earn.textContent = infoCopy.earn;
+        earn.addEventListener('click', () => this.openEarn());
+        shell.head.append(earn);
+      }
+    } else if (this.accessKnown && !this.invitation.locked && !this.invited && access.remainingReplies === 0) {
       // Trial used up: one short line says what to do next (a signed-up guest already has an account to keep chats in).
       const hint = document.createElement('span');
       hint.className = 'head-hint';
@@ -982,7 +1026,9 @@ export class LiveBinding {
   }
 
   private fail(error: unknown) {
-    const code = error instanceof ProviderApiError ? error.code : 'NETWORK';
+    let code = error instanceof ProviderApiError ? error.code : 'NETWORK';
+    // The server says TRIAL_EXHAUSTED for a balance below its cheapest reply too. Such a player has no trial: the points ran out.
+    if (code === 'TRIAL_EXHAUSTED' && (this.onPoints || this.invited)) code = 'POINTS_INSUFFICIENT';
     // With the signup bonus on, a used-up trial says what to do next: sign up for the bonus, or (signed up) enter an invite.
     if (code === 'TRIAL_EXHAUSTED' && this.bonusOffer) {
       this.shell?.say(this.hasLogin ? accountCopy.freeUsedUp : accountCopy.signupForBonus(this.bonusOffer));
@@ -1554,6 +1600,7 @@ export class LiveBinding {
     }
     const revision = this.viewRevision;
     const list = card.querySelector<HTMLElement>('.sent-messages')!;
+    const unsent = unsentRows(list);
     const echo = document.createElement('div');
     echo.className = 'message-row outgoing';
     const bubble = document.createElement('p');
@@ -1601,6 +1648,7 @@ export class LiveBinding {
           }),
         );
         accepted = true;
+        for (const row of unsent) row.remove();
         // The echo IS the stored bubble now: a later history read skips it.
         echo.dataset.messageId = receipt.messageId;
         this.shown.add(receipt.messageId);

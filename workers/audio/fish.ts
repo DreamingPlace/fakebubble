@@ -94,6 +94,18 @@ export function stripDirectionMarkup(markup: string): string | null {
     .replace(/<\/whisper>/gu, '');
   return /[[\]<>]/u.test(plain) ? null : plain;
 }
+/**
+ * Fish over-projects a short line that ends in an exclamation mark and the character's voice breaks, so such a line is spoken
+ * with a full stop, or with its question mark alone when it ends in ？！. Only the speech input changes, never the shown text.
+ * A line is short by its words: the closing marks are not counted. Direction markup after the marks stays where it is.
+ */
+const SHORT_LINE_CHARACTERS = 15;
+const CLOSING_EXCLAMATION = /([？?]?)[！!]+((?:\s|\[[^[\]<>\n]{1,80}\]|<\/?whisper>)*)$/u;
+function calmShortLine(spoken: string, text: string): string {
+  const words = text.trim().replace(/[？?！!]+$/u, '');
+  if ([...words].length > SHORT_LINE_CHARACTERS) return spoken;
+  return spoken.replace(CLOSING_EXCLAMATION, (_marks, question: string, after: string) => (question || '。') + after);
+}
 function id(value: unknown): asserts value is string {
   ensure(typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value), 'INVALID_VOICE_ID');
 }
@@ -116,7 +128,7 @@ export function speechPayload(request: SpeechRequest, model: FishModel = request
         stripDirectionMarkup(request.markup) === request.text),
     'AUDIO_CONTROL_MARKER_FORBIDDEN',
   );
-  const spokenText = request.markup ?? request.text;
+  const spokenText = calmShortLine(request.markup ?? request.text, request.text);
   ensure(Object.hasOwn(expressions, request.expression), 'INVALID_AUDIO_EXPRESSION');
   ensure(Number.isFinite(request.speed) && request.speed >= 0.5 && request.speed <= 2, 'INVALID_SPEECH_SPEED');
   ensure(

@@ -6,6 +6,7 @@ import {
   GROUP_MEMBERS_MIN,
   GROUP_NAME_MAX,
   GROUPS_PER_PLAYER,
+  type GroupListView,
   type GroupView,
 } from '../../../packages/contracts/web-groups.ts';
 import type { WebProviderGroupEvent } from '../../../packages/contracts/web-provider.ts';
@@ -13,12 +14,13 @@ import { ensure } from '../../../packages/domain/errors.ts';
 import { isRegistered } from '../admission/web-free-tier.ts';
 import { requireWebContent } from '../admission/web-retention.ts';
 import { requirePublishedWebCharacter, webCharacterOnline } from '../characters/web-character-catalog.ts';
-import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
 import { EVERY_CHARACTER } from '../characters/web-character-deletion-audit.ts';
 import { deleteLiveConversation } from '../characters/web-conversation-deletion.ts';
 import { isPlayerTypedName } from '../identity/web-player-accounts.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
-import { webGroupsInstalled } from './web-groups-schema.ts';
+import { groupEvents } from './web-group-conversation.ts';
+import { readGroupSettings } from './web-group-settings.ts';
+import { purgeGroupEvents, webGroupsInstalled } from './web-groups-schema.ts';
 
 /**
  * A registered player's groups: create, rename, add and remove members, delete, list. The only writer of the group tables; nothing
@@ -123,24 +125,14 @@ export class WebGroups {
     this.owned(owner, groupId);
   }
 
-  /**
-   * What happened in the group from `since` (included) until `until` (excluded), in order: the members the player removed. A
-   * character being deleted is not named any more, although its rows go only when the deletion gets to them.
-   */
+  /** The group's events from `since` (included) until `until` (excluded), for the player's page. */
   events(owner: GroupOwner, groupId: string, since: number, until: number): WebProviderGroupEvent[] {
     this.requireReadable(owner, groupId);
-    return this.store
-      .all<WebProviderGroupEvent>(
-        `SELECT seq,kind,character_id characterId,created_at createdAt FROM web_group_events
-        WHERE group_id=? AND created_at>=? AND created_at<? ORDER BY seq`,
-        groupId,
-        since,
-        until,
-      )
-      .filter((event) => !webCharacterDeleted(this.store, event.characterId));
+    return groupEvents(this.store, owner.world_id, groupId, since, until);
   }
 
-  list(owner: GroupOwner): { groups: GroupView[] } {
+  /** The groups, with the multiplier a turn in them is priced with now. */
+  list(owner: GroupOwner): GroupListView {
     this.admit(owner, 'read');
     return {
       groups: this.store
@@ -150,6 +142,7 @@ export class WebGroups {
           owner.world_id,
         )
         .map((row) => this.view(row)),
+      priceMultiplier: readGroupSettings(this.store).priceMultiplier,
     };
   }
 
@@ -303,7 +296,7 @@ export class WebGroups {
           conversationId: row.id,
           characterId: EVERY_CHARACTER,
         });
-      this.store.run('DELETE FROM web_group_events WHERE group_id=?', row.id);
+      purgeGroupEvents(this.store, row.id);
       this.store.run('DELETE FROM web_group_members WHERE group_id=?', row.id);
       this.store.run('DELETE FROM web_groups WHERE id=?', row.id);
       return { deleted: true };

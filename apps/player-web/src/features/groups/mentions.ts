@@ -2,6 +2,7 @@
  * The @ of a group bubble: which members a text names, and the list above the composer while a name is being typed. A mention is
  * the name in the text after an @; the server is told the ids.
  */
+import { isImeKey } from '../chat/composer-keys.ts';
 import { h } from '../cocreation/h.ts';
 import { groupCopy } from './copy.ts';
 import { avatar, type Member } from './faces.ts';
@@ -159,7 +160,7 @@ export function mountMentionPicker(options: {
     close,
     /** True when the list took the key. */
     key(event: KeyboardEvent) {
-      if (!list || event.isComposing) return false;
+      if (!list || isImeKey(event)) return false;
       if (event.key === 'ArrowDown') move(1);
       else if (event.key === 'ArrowUp') move(-1);
       else if (event.key === 'Enter' || event.key === 'Tab') pick(rows[marked]!.member);

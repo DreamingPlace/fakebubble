@@ -6,7 +6,7 @@ import { WebCocreationWorldbg } from './web-cocreation-worldbg.ts';
 
 /** The player's one write: POST /api/web/local/cocreation/submit (transport cookie, CSRF header and Origin as for any player write). */
 export const COCREATION_SUBMIT_PATH = '/api/web/local/cocreation/submit';
-/** An answer set can carry 12 cards of up to 300 (one of 1000) code points: more than the 8 KiB default body. */
+/** An answer set can carry 12 cards of up to 300 (one of 1000) code points, and a console request 300 wording ids: more than the 8 KiB default body. */
 export const COCREATION_BODY_LIMIT = 32_768;
 
 /** POST /cocreation/today { characterId }: has this player used today's entry for the character? (a read, as a POST for CSRF) */

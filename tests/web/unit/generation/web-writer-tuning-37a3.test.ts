@@ -29,13 +29,15 @@ test('37a-3 pins: every v8 file and the whole set are pinned, and the new pin is
   const pinned: Record<string, string> = {
     'cast-context.md': '533488c6a6e27c0fba1ecc01317e24f05d7f9ff6f856cbc8d3d45b2fd0daa42f',
     'guard.md': 'cbfc5b4045709751d74759bc560200d720c4c708e1cee759a35022c67021c7cc',
+    'natural-addendum-deepseek.md': 'b10780a372830f64160d40a44cc886b5a9217015d3543e577a51d10e47924607',
     'natural-addendum-gemini.md': 'a6f34224045a3a334ac0e1d1442c5825174776c4946d6db232374c0f2e94d43e',
     'natural-addendum-grok.md': '2c5cb7e473b2e78637293fa2fcf8b178d3113e3567b2f82f340dc6675efdf44b',
+    'natural-card-head.md': 'dae5520819bfa1906e0bf9789fc0dcdd23d3280aca331ed61e9cdc5004d40083',
     'natural-cast-layout.md': '41c87e64d6097e9da0ca986987825326dd8cb6eddcb814fe50727b2edd544d18',
     'natural-examples-head.md': 'a532129c37ae602537cc8373c2a0f1932ff8d49bea45298eb3f4fb8e6b6a47f5',
     'natural-guard.md': 'acf90b0d0baa2f30255f920a5b7fd7c3b41c95df8d90665b529dc894d204bdaa',
     'natural-layout.md': 'fcd9db95f04cd0efe15fca6f1caee4c0d4adba4ee04f7ecaf6dffbbde3a872f3',
-    'natural-writer.md': 'e270a33fdb9ed2f034932ddcd0c089c083c1deb6ff2769aaf2f1418eef905903',
+    'natural-writer.md': 'd435aa962ba5d7c178ac7019c5d1c6cd21f2b062fc68aed6797798e7a061c87f',
     'writer-addendum-deepseek.md': '4fa7b9f3497637f3c8ef30d48f69c2af551afa5a5a4a5e302fbf0ab4b105f359',
     'writer-addendum-gemini.md': 'd430a20548be34d725518d1e36bd166be1bd9669d3e0bd44db6bf45e50c601ea',
     'writer-addendum-grok.md': 'af2561424f21aafc8568f4d1b6d5800ca0d1c5fcc03b4dc77306627040bdb70f',
@@ -46,7 +48,7 @@ test('37a-3 pins: every v8 file and the whole set are pinned, and the new pin is
   for (const [file, hash] of Object.entries(pinned)) assert.equal(sha(readFileSync(new URL(file, V8_DIR))), hash, file);
   assert.equal(WRITER_V8_PROMPT_SHA256, '73d6855c6a5edcfa6b89684ec5f2824e888f39413cbb0d70741e93045fd1315d');
   assert.equal(writerPromptBytesHash(), WRITER_V8_PROMPT_SHA256);
-  assert.equal(writerPromptHash(), '6cb2cf4724c335db073cf156eeacddfbfcce0fa5622e46e44a2cd6eb6cf1b20f');
+  assert.equal(writerPromptHash(), 'bc88c48531295d5a0a11a87a558f947597224d10d82401265639a98c79dec9c0');
   // Pin changes are documented in docs/status/.
   const status =
     readFileSync(new URL('../../../../docs/STATUS.md', import.meta.url), 'utf8') +

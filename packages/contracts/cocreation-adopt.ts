@@ -1,26 +1,46 @@
-import type { CocreationTargetField } from './cocreation-cards.ts';
-import { dayPartOf, type DayPart } from './cocreation-day.ts';
-import { addSample, writeCoreCard, writeDailyPart } from './speech-profile.ts';
+import { COCREATION_FIELD_LABELS, type CocreationTargetField } from './cocreation-cards.ts';
+import { DAILY_LIFE_KEY, dayPartOf, type DayPart } from './cocreation-day.ts';
+import { PUBLIC_FACTS_MAX, PUBLIC_FACT_MAX_LENGTH, validPublicFact } from './public-facts.ts';
+import {
+  CORE_FIELD_LABELS,
+  addSample,
+  profileLines,
+  settingsOf,
+  writeCoreCard,
+  writeDailyPart,
+} from './speech-profile.ts';
 
 /**
  * Turns one player idea an administrator chose into a change of a character draft's template. Pure: the caller
  * saves the result through the existing draft save API (compare-and-swap on the revision) and nothing is published.
- * `persona` is a paragraph appended to the persona text; everything else lives in `authorCanon.settings`.
+ * `persona` is a paragraph appended to the persona text and `publicFacts` a list on the template itself; everything else lives in
+ * `authorCanon.settings`. No card is routed to 幽默方式, 绝不会说的话 or 公开资料: an administrator picks them for a free note.
  */
-export type AdoptField = Exclude<CocreationTargetField, 'free'>;
+export type AdoptField = Exclude<CocreationTargetField, 'free'> | 'humorStyle' | 'neverSay' | 'publicFacts';
 export const ADOPT_FIELDS: readonly AdoptField[] = [
   'persona',
   'speechStyle',
+  'humorStyle',
+  'neverSay',
   'dialogueStyle',
   'dialogueExamples',
+  'publicFacts',
   'interests',
   'boundaries',
   'personalityLayers',
   'fictionalPeople',
 ];
+export const ADOPT_FIELD_LABELS: Readonly<Record<AdoptField, string>> = Object.freeze({
+  ...COCREATION_FIELD_LABELS,
+  humorStyle: CORE_FIELD_LABELS.humor,
+  neverSay: CORE_FIELD_LABELS.neverSay,
+  publicFacts: '公开资料',
+});
+/** Code points of one text adopted into a list field, and of one named part of 边界 (the profile importer's own cap). */
+export const ADOPT_TEXT_MAX = 2000;
 
 export type AdoptDraft =
-  | { field: Exclude<AdoptField, 'dialogueExamples'>; text: string }
+  | { field: Exclude<AdoptField, 'dialogueExamples' | 'humorStyle' | 'neverSay'>; text: string }
   | { field: 'dialogueExamples'; situation: string; player: string; reply: string[] };
 
 /** a part of 「一天」 is adopted into 一天的安排 (`authorCanon.settings.dailyLife`), not into one of the fields above. */
@@ -51,14 +71,24 @@ const nonBlank = (value: unknown, max: number) =>
 
 /**
  * Returns a modified copy of `template`. Errors are codes the editor shows next to the field:
- * ADOPT_TEXT_REQUIRED, ADOPT_EXAMPLE_INVALID, ADOPT_FIELD_SHAPE_UNSUPPORTED (the field exists but is neither text
- * nor a list, so there is no safe place to append).
+ * ADOPT_TEXT_REQUIRED, ADOPT_EXAMPLE_INVALID, ADOPT_FACT_INVALID, ADOPT_FACTS_FULL, ADOPT_FIELD_SHAPE_UNSUPPORTED (the
+ * field exists but is neither text nor a list, so there is no safe place to append).
  */
 export function adoptIntoTemplate<T extends object>(template: T, draft: AdoptDraft): T {
   const next = structuredClone(template) as unknown as Template;
   if (draft.field === 'persona') {
     if (!nonBlank(draft.text, 5000)) fail('ADOPT_TEXT_REQUIRED');
     next.persona = `${next.persona.trimEnd()}\n\n${draft.text.trim()}`;
+    return next as unknown as T;
+  }
+  if (draft.field === 'publicFacts') {
+    const fact = draft.text.trim();
+    if (fact === '') fail('ADOPT_TEXT_REQUIRED');
+    if (!validPublicFact(fact)) fail('ADOPT_FACT_INVALID');
+    const facts = next.publicFacts ?? [];
+    if (!Array.isArray(facts)) return fail('ADOPT_FIELD_SHAPE_UNSUPPORTED');
+    if (facts.length >= PUBLIC_FACTS_MAX) fail('ADOPT_FACTS_FULL');
+    next.publicFacts = [...facts, fact];
     return next as unknown as T;
   }
   const canon = (next.authorCanon ??= { kind: 'author_canon', settings: {} });
@@ -83,7 +113,7 @@ export function adoptIntoTemplate<T extends object>(template: T, draft: AdoptDra
     else fail('ADOPT_FIELD_SHAPE_UNSUPPORTED');
     return next as unknown as T;
   }
-  if (!nonBlank(draft.text, 2000)) fail('ADOPT_TEXT_REQUIRED');
+  if (!nonBlank(draft.text, ADOPT_TEXT_MAX)) fail('ADOPT_TEXT_REQUIRED');
   const text = draft.text.trim();
   if (current === undefined) settings[draft.field] = TEXT_FIELDS.has(draft.field) ? text : [text];
   else if (typeof current === 'string') settings[draft.field] = `${current.trimEnd()}\n${text}`;
@@ -96,6 +126,9 @@ export const ADOPT_ERROR_TEXT: Record<string, string> = {
   ADOPT_NO_DRAFT: '这个角色还没有可编辑的版本，请先在角色工作台中创建草稿。',
   ADOPT_TEXT_REQUIRED: '请先写下要加入的内容。',
   ADOPT_EXAMPLE_INVALID: '对话示例需要情境、玩家的话，以及一到两句角色的回复，且每句不超过限制长度。',
+  ADOPT_FACT_INVALID: `公开资料每条只写一行，最多 ${PUBLIC_FACT_MAX_LENGTH} 字，请先精简。`,
+  ADOPT_FACTS_FULL: `公开资料最多 ${PUBLIC_FACTS_MAX} 条，请先删掉一条。`,
+  ADOPT_PART_TOO_LONG: `边界的每一项最多 ${ADOPT_TEXT_MAX} 字，请先精简。`,
   ADOPT_FIELD_SHAPE_UNSUPPORTED:
     '这个字段现有的结构既不是文字也不是列表，无法自动追加。请改选其他字段，或在角色工作台手动编辑。',
 };
@@ -150,6 +183,43 @@ export function adoptAnswerIntoTemplate<T extends object>(
     });
   }
   if (field === 'speechStyle') return writeCoreCard(template, 'speechHabit', plain, 'append');
+  if (field === 'humorStyle') return writeCoreCard(template, 'humor', plain, 'append');
+  if (field === 'neverSay') return writeCoreCard(template, 'neverSay', plain, 'append');
   if (field === 'dialogueStyle') return writeCoreCard(template, 'length', plain, 'append');
   return adoptIntoTemplate(template, { field, text: plain });
+}
+
+// ---- independence ---------------------------------------------------------------------------------------------------------
+
+/** Every text inside a stored value, whatever its shape. */
+const textsIn = (value: unknown): string[] =>
+  typeof value === 'string'
+    ? [value]
+    : value !== null && typeof value === 'object'
+      ? Object.values(value).flatMap(textsIn)
+      : [];
+
+/**
+ * What an adoption compares with the other characters (`checkIndependence`): the 说话档案 lines and the text of every other field an
+ * answer can be adopted into. Those are prose, so they are compared sentence by sentence: one copied sentence of a long paragraph counts.
+ */
+export function adoptionLines(template: unknown): { text: string }[] {
+  const { persona, publicFacts } = (template ?? {}) as { persona?: unknown; publicFacts?: unknown };
+  const settings = settingsOf(template);
+  const prose = [
+    persona,
+    publicFacts,
+    settings.interests,
+    settings.boundaries,
+    settings.personalityLayers,
+    settings.fictionalPeople,
+    settings[DAILY_LIFE_KEY],
+  ];
+  return [
+    ...profileLines(template),
+    ...textsIn(prose)
+      .flatMap((text) => text.split(/[\n。！？!?；;]+/u))
+      .map((text) => ({ text: text.trim() }))
+      .filter(({ text }) => text !== ''),
+  ];
 }
