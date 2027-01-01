@@ -1001,7 +1001,9 @@ try {
     '角色工作台 rail: the red dot stays after the last new note was handled',
   );
   // The inbox checks below read this note as a new one.
-  f.store.run("UPDATE web_cocreation_submissions SET status='new',processed_at=NULL WHERE id='note-1'");
+  f.store.run(
+    "UPDATE web_cocreation_submissions SET status='new',processed_at=NULL,processed_by=NULL WHERE id='note-1'",
+  );
 
   // 4. The danger zone: a full-width row, the impact side by side, the name field and the hold button, no label cut.
   for (const [width, height] of SIZES) {
