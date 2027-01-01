@@ -85,6 +85,8 @@ export function recentNewsList(initial: readonly RecentNewsItem[], onChange: () 
       for (const part of r.parts) part.hidden = !stays;
       r.line.required = stays;
       r.line.maxLength = r.field.value === 'publicFacts' ? PUBLIC_FACT_MAX_LENGTH : CORE_FIELD_MAX;
+      // An added line names its entry of 个人资料.
+      r.line.placeholder = r.field.value === 'profileFacts' ? '如 宠物：养了一只猫' : '';
       const idle = rows.length === 1 && !started;
       r.del.disabled = locked || idle;
       r.del.dataset.idle = String(idle);

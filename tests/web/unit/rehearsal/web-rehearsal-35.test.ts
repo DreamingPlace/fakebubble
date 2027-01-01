@@ -10,6 +10,7 @@ import { WebAccountAdmin } from '../../../../apps/server/admin/web-account-admin
 import { WebProviderBudget } from '../../../../apps/server/budget/web-provider-budget.ts';
 import { TICKET_FREED } from '../../../../apps/server/budget/web-external-tickets.ts';
 import { NOT_RESERVED } from '../../../../apps/server/budget/web-paid-call.ts';
+import { localTime } from '../../../../packages/domain/schedule.ts';
 import { DomainError } from '../../../../packages/domain/errors.ts';
 import { assertSettlesLikeLive, assertSettlesOnlyAtZero, consoleSystem } from '../../fixtures/console-unknown.ts';
 import { WebCharacterAdmin } from '../../../../apps/server/characters/web-character-admin.ts';
@@ -371,6 +372,30 @@ test('counts: answers, unasked advice, trailing question, length, customer-servi
     0,
     'an echo of the player is not a repeat',
   );
+});
+
+test('a run calls her by the names of the card as it reads now: a 近期动态 that is over has added its role', async (t) => {
+  const f = fixture(t);
+  const { profile, revision } = f.chars.detail(f.auth, CHARACTER).draft!;
+  const today = Date.parse(localTime(f.clock.now(), profile.template.schedule.timeZone).date);
+  const date = new Date(today - 8 * 86_400_000).toISOString().slice(0, 10);
+  const lasting = { field: 'profileFacts', text: '饰演过的角色：白雪' } as const;
+  profile.template.recentNews = [{ date, text: '新戏杀青', lasting }];
+  const saved = f.chars.save(f.auth, CHARACTER, { expectedRevision: revision, profile });
+  const draft = { draftRevision: saved.revision, profileHash: saved.contentHash, models: ['deepseek-v8'] };
+  const names = async () => {
+    const { runId } = f.start(draft);
+    const row = f.store.get<{ frozen_json: string }>('SELECT frozen_json FROM web_rehearsal_runs WHERE id=?', runId)!;
+    await drain(f);
+    return ((JSON.parse(row.frozen_json) as { ownNames?: { text: string }[] }).ownNames ?? []).map(({ text }) => text);
+  };
+  assert.ok(!(await names()).includes('白雪'), 'day 8');
+  f.tick(86_400_000);
+  // A session does not last a day: the owner signs in again.
+  const { id } = f.store.get<{ id: string }>("SELECT id FROM web_admin_members WHERE role='owner'")!;
+  const { cookie, csrf } = f.admin.login(f.admin.issueRecoveryGrant(id).token, f.auth.origin);
+  Object.assign(f.auth, { cookie, csrf });
+  assert.ok((await names()).includes('白雪'), 'day 9');
 });
 
 test('every request starts like a new player: the new-player relationship, no relationship context, no memory, an isolated scope', (t) => {

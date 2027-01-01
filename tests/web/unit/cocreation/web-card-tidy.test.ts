@@ -181,7 +181,7 @@ test('an answer that is not exactly the asked shape is refused whole', () => {
     answer([{ ...good, field: 'recentNews' }]),
     answer([{ ...good, lasting: null }]),
     answer([news('搬家', { lasting: {} })]),
-    answer([news('搬家', { lasting: { field: 'persona', text: '住校', replaces: '' } })]),
+    answer([news('搬家', { lasting: { field: 'background', text: '住校', replaces: '' } })]),
     answer([news('搬家', { lasting: { field: 'publicFacts', text: '住校' } })]),
     answer([example('调侃', '在吗', [])]),
     answer([good], [{ ...entry, note: 0 }]),

@@ -39,7 +39,7 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   INVALID_CHARACTER_ALIASES: '身份别名需包含人设名称，最多 35 个，并明确为虚构角色。',
   INVALID_CANON_EVENTS: '设定事件需明确作者设定、虚构世界及本角色知情范围。',
   RECENT_NEWS_FIELD_FULL:
-    '近期动态过期后留下的话放不进它的栏目：核心卡每栏最多 300 字，公开资料最多 5 条、每条 30 字。请改短或换一栏。',
+    '近期动态留下的话放不进栏目。上限（字）：人设 20000，核心卡 300，个人资料每项 2000，公开资料 5×30。',
   RECENT_NEWS_TOO_CLOSE: '近期动态过期后留下的话和别的角色太像了，不能保存。请换一种说法。',
   INVALID_DAILY_LIFE: '一天的安排只能写早上、中午、下午、晚上、深夜和一整天的故事，每一栏不能超过字数上限。',
   PROFILE_CODE_TAKEN: '这个角色代码已被别的角色使用（大小写不分）。',

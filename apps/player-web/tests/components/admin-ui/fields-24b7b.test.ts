@@ -87,6 +87,13 @@ test('近期动态: a row is a date, its words and what stays; a half-filled one
   assert.deepEqual(list.read()[1]!.lasting, { field: 'speechHabit', text: '爱说收到' });
   replaces.type_('爱说好的 ');
   assert.equal(list.read()[1]!.lasting!.replaces, '爱说好的 ', 'the old words exactly as typed');
+  const hint = () => (line as unknown as HTMLTextAreaElement).placeholder;
+  assert.equal(hint(), '');
+  pick('个人资料').click();
+  assert.equal(list.read()[1]!.lasting!.field, 'profileFacts');
+  assert.equal(hint(), '如 宠物：养了一只猫', 'an added line names its entry');
+  pick('基础人设').click();
+  assert.deepEqual([list.read()[1]!.lasting!.field, hint()], ['persona', '']);
   pick('不留').click();
   assert.equal('lasting' in list.read()[1]!, false);
   for (let rows = 2; rows < 8; rows++) add.click();

@@ -37,6 +37,10 @@ export const CORE_FIELD_KEYS: Readonly<Record<CoreField, 'speechStyle' | 'humorS
   });
 /** Code points one 核心卡 field may hold (what a save or an adoption may leave it at). */
 export const CORE_FIELD_MAX = 300;
+/** UTF-16 units of the persona, of one 个人资料 entry (`profileFacts`), and of all the settings together as JSON. */
+export const PERSONA_MAX = 20_000;
+export const PROFILE_FACT_MAX = 2_000;
+export const SETTINGS_MAX = 48_000;
 /** Examples of ONE situation of ONE character. */
 export const EXAMPLES_PER_SITUATION_MAX = 6;
 /** Limits of one example (the same as 24b-6 / 39: a player line and one or two reply lines). */
@@ -286,6 +290,20 @@ export function profileLines(template: unknown): { kind: 'card' | 'sample'; text
       if (line.trim() !== '') out.push({ kind: 'sample', text: line.trim() });
   return out;
 }
+
+/** Every text inside a stored value, whatever its shape. */
+const textsIn = (value: unknown): string[] =>
+  typeof value === 'string'
+    ? [value]
+    : value !== null && typeof value === 'object'
+      ? Object.values(value).flatMap(textsIn)
+      : [];
+/** The sentences of a value that is prose: one copied sentence of a long paragraph counts. */
+export const proseLines = (value: unknown): { text: string }[] =>
+  textsIn(value)
+    .flatMap((text) => text.split(/[\n。！？!?；;]+/u))
+    .map((text) => ({ text: text.trim() }))
+    .filter(({ text }) => text !== '');
 
 export type IndependenceHit = { characterId: string; text: string; own: string; score: number };
 export type IndependenceResult = { level: 'ok' | 'warn' | 'block'; hits: IndependenceHit[] };

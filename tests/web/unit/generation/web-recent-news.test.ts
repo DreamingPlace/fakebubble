@@ -18,14 +18,19 @@ import {
 } from '../../../../apps/server/generation/writer-v8.ts';
 import { writeGroupSettings } from '../../../../apps/server/groups/web-group-settings.ts';
 import { TURN_QUIET_MS } from '../../../../apps/server/turns/web-turn-schema.ts';
-import type { CharacterTemplate } from '../../../../packages/contracts/index.ts';
+import type { CharacterTemplate, JsonValue } from '../../../../packages/contracts/index.ts';
 import {
   settledNews,
   validRecentNews,
   type LastingLine,
   type RecentNewsItem,
 } from '../../../../packages/contracts/recent-news.ts';
-import { settingsOf } from '../../../../packages/contracts/speech-profile.ts';
+import {
+  PERSONA_MAX,
+  PROFILE_FACT_MAX,
+  SETTINGS_MAX,
+  settingsOf,
+} from '../../../../packages/contracts/speech-profile.ts';
 import { changedGroups } from '../../../../packages/contracts/web-character-history.ts';
 import { localTime } from '../../../../packages/domain/schedule.ts';
 import { CAST, groupChatFixture, groupReplies } from '../../fixtures/group-chat.ts';
@@ -66,7 +71,7 @@ test('limits: 1 to 8 items, a real date and one line of at most 50, and an empty
     [{ ...item, lasting: { field: 'publicFacts', text: '' } }],
     [{ ...item, lasting: { field: 'publicFacts', text: '两行\n话' } }],
     [{ ...item, lasting: { field: 'publicFacts', text: '录过歌', replaces: '' } }],
-    [{ ...item, lasting: { field: 'persona', text: '录过歌' } }],
+    [{ ...item, lasting: { field: 'background', text: '录过歌' } }],
     [{ ...item, lasting: { field: 'publicFacts', text: '录过歌', by: 'x' } }],
     ['录歌'],
     '录歌',
@@ -171,6 +176,26 @@ test('a lasting line that will not fit its field is refused when the item is sav
   // The new line counts its line break.
   refused(withNews([item({ field: 'speechHabit', text: '长'.repeat(100) })], undefined, '短'.repeat(200)));
   validatedTemplate(withNews([item({ field: 'speechHabit', text: '长'.repeat(99) })], undefined, '短'.repeat(200)));
+  const persona = (text: string, replaces: string) => {
+    const own = withNews([item({ field: 'persona', text, replaces })]);
+    own.persona = `旧事${'长'.repeat(PERSONA_MAX - 2)}`;
+    return own;
+  };
+  refused(persona('三个字', '旧事'));
+  validatedTemplate(persona('两字', '旧事'));
+  const facts = (text: string, replaces: string, more: Record<string, string> = {}) => {
+    const own = withNews([item({ field: 'profileFacts', text, replaces })]);
+    const profileFacts = { 宠物: `旧事${'长'.repeat(PROFILE_FACT_MAX - 2)}`, ...more };
+    own.authorCanon = { kind: 'author_canon', settings: { profileFacts } };
+    return own;
+  };
+  refused(facts('三个字', '旧事'));
+  validatedTemplate(facts('两字', '旧事'));
+  // Each entry is within its limit, and all the settings together are not.
+  const many = Object.fromEntries(Array.from({ length: 22 }, (_, i) => [`${i}`, '长'.repeat(PROFILE_FACT_MAX)]));
+  const spare = SETTINGS_MAX - JSON.stringify(facts('两字', '旧事', { ...many, 空: '' }).authorCanon!.settings).length;
+  validatedTemplate(facts('两字', '旧事', { ...many, 空: '长'.repeat(spare) }));
+  refused(facts('空：多', '没有', { ...many, 空: '长'.repeat(spare) }));
   // All of them together, and also in between.
   refused(
     withNews(
@@ -181,6 +206,37 @@ test('a lasting line that will not fit its field is refused when the item is sav
       five,
     ),
   );
+});
+
+test('基础人设 and 个人资料: on day 9 the stale fact is replaced, or the line is added to the entry it names', () => {
+  const item = (field: 'persona' | 'profileFacts', text: string, replaces?: string) =>
+    ({ date: '2027-01-01', text: '小狗去世了', lasting: { field, text, ...(replaces ? { replaces } : {}) } }) as const;
+  const gone = '养过一只狗，12 月去世了';
+  const own = withNews([item('persona', gone, '养了一只狗')]);
+  own.persona = '温和，慢热。\n养了一只狗。';
+  assert.equal(settledNews(own, '2027-01-09'), own, 'day 8: the card is untouched');
+  const day9 = settledNews(own, '2027-01-10');
+  assert.deepEqual([day9.persona, 'recentNews' in day9], [`温和，慢热。\n${gone}。`, false]);
+  const twice = { ...own, persona: '养了一只狗。养了一只狗。' };
+  assert.equal(settledNews(twice, '2027-01-10').persona, `${twice.persona}\n${gone}`, 'there twice: added');
+
+  const facts = (profileFacts: JsonValue | undefined, text: string, replaces?: string) => {
+    const one = withNews([item('profileFacts', text, replaces)]);
+    one.authorCanon = {
+      kind: 'author_canon',
+      settings: { neverSay: '随便', ...(profileFacts === undefined ? {} : { profileFacts }) },
+    };
+    const next = settledNews(validatedTemplate(one), '2027-01-10');
+    assert.equal(settingsOf(next).neverSay, '随便');
+    return settingsOf(next).profileFacts;
+  };
+  const stored = { 身高: '180cm', 宠物: '一只狗' };
+  assert.deepEqual(facts(stored, '养过狗', '一只狗'), { 身高: '180cm', 宠物: '养过狗' });
+  assert.deepEqual(facts(stored, `宠物：${gone}`), { 身高: '180cm', 宠物: `一只狗\n${gone}` }, 'an entry it has');
+  assert.deepEqual(facts(stored, '现在所在地：上海'), { ...stored, 现在所在地: '上海' }, 'a new entry');
+  assert.deepEqual(facts(stored, gone, '一只猫'), { ...stored, 其他: gone }, 'no name: 其他');
+  assert.deepEqual(facts(undefined, '宠物：一只猫'), { 宠物: '一只猫' }, 'no 个人资料 yet');
+  assert.throws(() => facts(['不是名称和内容'], '宠物：一只猫'), { message: 'RECENT_NEWS_FIELD_FULL' });
 });
 
 test('the editor: none left means no key, and 资料改动 shows each item with what its lasting line will do', () => {
@@ -204,8 +260,8 @@ test('the editor: none left means no key, and 资料改动 shows each item with 
   assert.deepEqual(changedGroups(none, one), ['身份与展示']);
   const shown = (profile: typeof one) => templateFields(profile).find(([label]) => label === '近期动态')![1];
   assert.deepEqual([shown(none), shown(one)], ['—', '• 2027-01-10 录完了新歌。（过期后不留）']);
-  const lasting = (text: string, replaces?: string) => ({
-    field: 'publicFacts' as const,
+  const lasting = (text: string, replaces?: string, field: LastingLine['field'] = 'publicFacts') => ({
+    field,
     text,
     ...(replaces ? { replaces } : {}),
   });
@@ -216,12 +272,16 @@ test('the editor: none left means no key, and 资料改动 shows each item with 
       { date: '2027-01-10', text: '剪了头发', lasting: lasting('短发', '长发') },
       { date: '2027-01-11', text: '录歌', lasting: lasting('录过歌') },
       { date: '2027-01-12', text: '搬家', lasting: lasting('住上海', '住北京') },
+      { date: '2027-01-13', text: '想通了', lasting: lasting('新人设', '人设', 'persona') },
+      { date: '2027-01-14', text: '小狗去世了', lasting: lasting('养过狗', '养了狗', 'profileFacts') },
     ],
   });
   const lines = [
     '• 2027-01-10 剪了头发（过期后公开资料：「长发」换成「短发」）',
     '• 2027-01-11 录歌（过期后公开资料：另加「录过歌」）',
     '• 2027-01-12 搬家（过期后公开资料：找不到唯一的原文「住北京」，另加「住上海」）',
+    '• 2027-01-13 想通了（过期后基础人设：「人设」换成「新人设」）',
+    '• 2027-01-14 小狗去世了（过期后个人资料：找不到唯一的原文「养了狗」，另加「其他：养过狗」）',
   ].join('\n');
   assert.equal(shown(all), lines);
   const [, before, after] = tabGroups(none, all).find(([name]) => name === '身份与展示')!;

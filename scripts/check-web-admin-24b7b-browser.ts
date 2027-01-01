@@ -580,6 +580,8 @@ try {
           date: `2099-01-0${i + 1}`,
           text: i === 7 ? '长'.repeat(50) : `第${i + 1}件事，说完了。`,
           ...(i === 0 ? { lasting: { field: 'publicFacts', text: '住在海边', replaces: '住在山里' } } : {}),
+          ...(i === 1 ? { lasting: { field: 'persona', text: '养过一只狗' } } : {}),
+          ...(i === 2 ? { lasting: { field: 'profileFacts', text: '宠物：养过一只狗' } } : {}),
         }));
         for (const [i, item] of items.entries()) {
           if (i > 0) await add.click();
@@ -595,6 +597,20 @@ try {
           `${w}: a 公开资料 line holds 30`,
         );
         await part('留下的话').locator('textarea').fill('住在海边');
+        for (const [i, name] of [
+          [1, '基础人设'],
+          [2, '个人资料'],
+        ] as const) {
+          const row = block.locator('.sl-row').nth(i);
+          await row.locator('.rn-part button', { hasText: name }).click();
+          await row.locator('.rn-part', { hasText: '留下的话' }).locator('textarea').fill(items[i]!.lasting!.text);
+        }
+        const picker = await block.locator('.rn-lasting').first().locator('.seg').boundingBox();
+        const host = await block.locator('.rn-lasting').first().boundingBox();
+        check(
+          !!picker && !!host && picker.x + picker.width <= host.x + host.width + 1,
+          `${w}: the field picker fits its row`,
+        );
         check((await add.isDisabled()) && (await boxes.count()) === 8, `${w}: 近期动态 stops at eight lines`);
         const [date, box, del] = [
           await dates.first().boundingBox(),
@@ -631,6 +647,16 @@ try {
             (await shown(boxes)) === items.map((item) => item.text).join(),
           `${w}: the 近期动态 lines are there after a reload`,
         );
+        await tab('资料改动').click();
+        await wait(900);
+        const diff = (await page.locator('.wb-card-body').innerText()) as string;
+        check(
+          diff.includes('过期后基础人设：另加「养过一只狗」') &&
+            diff.includes('过期后个人资料：另加「宠物：养过一只狗」'),
+          `${w}: 资料改动 says what each lasting line will do`,
+        );
+        await tab('身份与展示').click();
+        await wait();
         for (let left = items.length; left > 0; left--) {
           await block.locator('button.sl-del').first().click();
           await wait(120);
