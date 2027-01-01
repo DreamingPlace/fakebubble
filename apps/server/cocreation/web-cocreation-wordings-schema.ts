@@ -1,6 +1,5 @@
 import { defineStep, applyStep } from '../platform/runtime-step-schema.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import { COCREATION_THEME_IDS } from '../../../packages/contracts/cocreation-wordings.ts';
 
 /**
  * The tables of the co-creation WORDING POOL. NO numbered migration (expected-migrations is untouched): installed idempotently at
@@ -11,7 +10,8 @@ import { COCREATION_THEME_IDS } from '../../../packages/contracts/cocreation-wor
  * - web_cocreation_answer_wordings: the exact wording a player was shown for each theme answer (goes with the submission when it is purged).
  * - web_cocreation_wording_calls: the ledger of the optional 生成 text call (reserve, intent, sent, unknown, known), as for 整理.
  */
-const themes = COCREATION_THEME_IDS.map((id) => `'${id}'`).join(',');
+/** The ids the installed table accepts. They are part of its digest, so they do not follow the themes the sheet offers. */
+const themes = `'theme-know','theme-experience','theme-habit','theme-catchphrase','theme-recent'`;
 const statements = [
   `CREATE TABLE web_cocreation_wordings(
     id TEXT PRIMARY KEY,

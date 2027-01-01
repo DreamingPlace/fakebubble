@@ -24,7 +24,7 @@ import { webSpeechRequest } from '../../../../apps/server/generation/web-speech-
 import type { FakeFish } from '../../../../apps/server/generation/web-provider-runner.ts';
 import { syntheticTone } from '../../../../apps/server/platform/web-local-fake.ts';
 import type { CharacterTemplate } from '../../../../packages/contracts/index.ts';
-import { COCREATION_THEMES } from '../../../../packages/contracts/cocreation-wordings.ts';
+import { COCREATION_POOL_THEMES } from '../../../../packages/contracts/cocreation-wordings.ts';
 import { DomainError } from '../../../../packages/domain/errors.ts';
 import { fishSpeechRequest } from '../../../../workers/audio/fish.ts';
 import { T0, tiersFixture } from '../../fixtures/invite-tiers.ts';
@@ -301,7 +301,7 @@ interface Rig {
 
 const THEME_ANSWER = JSON.stringify({
   wordings: Object.fromEntries(
-    COCREATION_THEMES.map((theme) => [theme.id, ['一', '二', '三', '四', '五', '六', '七']]),
+    COCREATION_POOL_THEMES.map((theme) => [theme.id, ['一', '二', '三', '四', '五', '六', '七']]),
   ),
 });
 const TIDY_ANSWER = JSON.stringify({ story: '整理后的故事', flags: ['像是玩家自己的经历'] });
