@@ -914,6 +914,7 @@ export class WebCocreationRelations extends WebCocreation {
       name,
       revision,
       template: profile.template,
+      requireOwnLasting: (template) => characterDrafts.requireOwnLasting(characterId, { template }),
       notes: (notes as unknown[]).map((raw) => {
         ensure(raw !== null && typeof raw === 'object' && !Array.isArray(raw), 'INVALID_REQUEST');
         const { id, ordinal, ...rest } = raw as { id?: unknown; ordinal?: unknown };
@@ -923,12 +924,16 @@ export class WebCocreationRelations extends WebCocreation {
         seen.add(`${row.id}:${ordinal}`);
         // A memo is about no character, and a relation note belongs to the cast, not to one card.
         ensure((row.kind ?? 'character') === 'character' && row.character_id === characterId, 'CARD_TIDY_NOTE_INVALID');
-        return this.cardNote(row.id, ordinal as number, name);
+        return this.cardNote(row, ordinal as number, name);
       }),
     });
   }
   /** One answer with the question the player was shown. */
-  private cardNote(id: string, ordinal: number, name: string): CardNote {
+  private cardNote(
+    { id, created_at: at }: { id: string; created_at: number },
+    ordinal: number,
+    name: string,
+  ): CardNote {
     const answer = this.store.get<AnswerRow>(
       'SELECT * FROM web_cocreation_answers WHERE submission_id=? AND ordinal=?',
       id,
@@ -945,7 +950,7 @@ export class WebCocreationRelations extends WebCocreation {
     const card = cocreationCard(answer.card_id);
     const question = shown ?? (card ? cocreationPrompt(card, name) : '');
     const value = answerValue(answer);
-    return { id, ordinal, question, ...(typeof value === 'string' ? { text: value } : value) };
+    return { id, ordinal, at, question, ...(typeof value === 'string' ? { text: value } : value) };
   }
 
   // ---- The wording pool ---------------------------------------------------------------------------------------

@@ -326,7 +326,7 @@ export class WebCharacterAdmin {
     };
   }
   /** Refuses a lasting line of 近期动态 that would read (almost) the same as a line of another character's card once it is in its field. */
-  private requireOwnLasting(id: string, next: WebCharacterProfile) {
+  requireOwnLasting(id: string, next: Pick<WebCharacterProfile, 'template'>) {
     const draft = this.draft(id);
     const before = (draft ? this.draftDTO(draft).profile : this.live(id))?.template ?? null;
     const others = () => {

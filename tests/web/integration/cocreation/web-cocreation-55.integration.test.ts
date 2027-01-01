@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { localTime } from '../../../../packages/domain/schedule.ts';
 import { installWebAdminActions } from '../../../../apps/server/admin/web-admin-actions.ts';
 import { routeWebAccountAdmin } from '../../../../apps/server/admin/web-account-admin-routes.ts';
 import { readDraft, saveDraft } from '../../../../apps/server/cast/cast-store.ts';
@@ -839,6 +840,76 @@ test('AI 整理入卡: an UNKNOWN call keeps its hold and is never sent again; a
       ['known', 'failed', 'CARD_TIDY_INVALID', null],
     ],
   );
+});
+
+test('AI 整理入卡: a review that fails shows nothing, and the bill is still recorded and settled', async (t) => {
+  const s = cardTidySetup(t);
+  const note = { id: s.ids(s.card(s.player(), 'jojo', [{ cardId: 'quirk', text: '搬家了' }])), ordinal: 0 };
+  const { timeZone } = s.characters.detail(s.f.owner, 'jojo').published!.profile.template.schedule;
+  const date = localTime(s.f.clock(), timeZone).date;
+  s.answer([{ field: 'recentNews', part: '', replaces: '', date, text: '搬家了', lasting: null, notes: [1] }]);
+  t.mock.method(s.characters, 'requireOwnLasting', () => {
+    throw new TypeError('unreadable draft');
+  });
+  await assert.rejects(s.post({ characterId: 'jojo', requestId: 'c1', notes: [note] }), /CARD_TIDY_INVALID/);
+  assert.deepEqual(s.events, ['reserve', 'send', 'settle']);
+  assert.deepEqual(s.money(), { held_micros: 0, spent_micros: 750 });
+  assert.partialDeepStrictEqual(s.ledger(), [{ state: 'known', outcome: 'failed', error_code: 'CARD_TIDY_INVALID' }]);
+});
+
+test('AI 整理入卡: a proposed 近期动态 is one the draft save takes, and one the save would refuse is left out', async (t) => {
+  const s = cardTidySetup(t);
+  const note = { id: s.ids(s.card(s.player(), 'jojo', [{ cardId: 'quirk', text: '他搬到五楼了' }])), ordinal: 0 };
+  const next = (id: string, more: object) => {
+    const { template, presentation } = s.characters.detail(s.f.owner, id).published!.profile;
+    return { presentation, template: { ...template, version: template.version + 1, ...more } };
+  };
+  const save = (id: string, expectedRevision: number | null, profile: unknown) =>
+    s.characters.save(s.f.owner, id, { expectedRevision, profile } as never) as { revision: number; profile: any };
+  const mine = next('jojo', { publicFacts: ['住在三楼'] });
+  const draft = save('jojo', null, mine);
+  const theirs = next('chen-jimi', {}) as { template: any };
+  const line = '每次出门之前一定要把窗户关三遍';
+  const canon = theirs.template.authorCanon ?? { kind: 'author_canon' };
+  theirs.template.authorCanon = { ...canon, settings: { ...canon.settings, humorStyle: line } };
+  save('chen-jimi', null, theirs);
+
+  const today = localTime(s.f.clock(), mine.template.schedule.timeZone).date;
+  const item = (text: string, lasting: object) => ({
+    field: 'recentNews',
+    part: '',
+    replaces: '',
+    date: today,
+    text,
+    lasting,
+    notes: [1],
+  });
+  s.answer([
+    item('搬到了五楼', { field: 'publicFacts', text: '住在五楼', replaces: '住在三楼' }),
+    item('换了新窗户', { field: 'humorStyle', text: line, replaces: '' }),
+  ]);
+  const { body } = (await s.post({ characterId: 'jojo', requestId: 'c1', notes: [note] })) as { body: any };
+  const moved = {
+    date: today,
+    text: '搬到了五楼',
+    lasting: { field: 'publicFacts', text: '住在五楼', replaces: '住在三楼' },
+  };
+  assert.deepEqual(body.changes, [
+    { field: 'recentNews', part: '', notes: [1], kind: 'append', replaces: null, item: moved },
+  ]);
+  assert.deepEqual(body.leftOut, [
+    { note: 1, detail: `${today} 换了新窗户\n${line}`, reason: '近期动态过期后留下的话和别的角色太像了。' },
+  ]);
+  const message = JSON.parse(s.sent[0]!);
+  assert.deepEqual([message.today, message.notes[0].date], [today, today]);
+
+  const withNews = (...recentNews: object[]) => ({ ...mine, template: { ...mine.template, recentNews } });
+  const refused = { date: today, text: '换了新窗户', lasting: { field: 'humor', text: line } };
+  assert.equal(
+    code(() => save('jojo', draft.revision, withNews(moved, refused))),
+    'RECENT_NEWS_TOO_CLOSE',
+  );
+  assert.deepEqual(save('jojo', draft.revision, withNews(moved)).profile.template.recentNews, [moved]);
 });
 
 test('AI 整理入卡: a note purged while the call runs leaves no text behind, and the bill is still settled', async (t) => {

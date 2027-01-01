@@ -396,7 +396,8 @@ function rig(name: Ledger, h: Harness): Rig {
             revision: 1,
             template: syntheticSelection().find((item) => item.characterId === CHARACTER)!
               .template as unknown as CharacterTemplate,
-            notes: [{ id: 'submission-1', ordinal: 0, question: '早上做什么？', text: '宿舍夜谈' }],
+            requireOwnLasting: () => {},
+            notes: [{ id: 'submission-1', ordinal: 0, at: T0, question: '早上做什么？', text: '宿舍夜谈' }],
           });
           return changes.map((change) => `${change.kind}:${change.field}`).join();
         },

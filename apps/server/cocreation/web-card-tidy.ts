@@ -1,13 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import type { CharacterTemplate, Clock } from '../../../packages/contracts/index.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
+import { localTime } from '../../../packages/domain/schedule.ts';
 import { WebPaidCall, type PaidCallSpec, type PaidRow, type PaidVerdict } from '../budget/web-paid-call.ts';
 import { budgetHash } from '../budget/web-provider-budget-contract.ts';
 import { contentHash } from '../characters/admin-content-hash.ts';
 import { validatedTemplate } from '../characters/template-validation.ts';
 import type { ClipDirectionBudget, ClipDirectionModel } from '../characters/web-clip-direction.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import { cardCanon, cardPlaces, parseCardAnswer, reviewCard, type CardReview } from './web-card-tidy-fields.ts';
+import {
+  cardCanon,
+  cardPlaces,
+  parseCardAnswer,
+  reviewCard,
+  type CardCheck,
+  type CardReview,
+} from './web-card-tidy-fields.ts';
 import { CARD_TIDY_OUTPUT_TOKENS, CARD_TIDY_PROMPT, CARD_TIDY_USER_MAX } from './web-card-tidy-prompt.ts';
 
 /**
@@ -17,7 +25,8 @@ import { CARD_TIDY_OUTPUT_TOKENS, CARD_TIDY_PROMPT, CARD_TIDY_USER_MAX } from '.
  * hold and the shared-budget reservation are made BEFORE the provider is called; an UNKNOWN call is never sent again and its hold is
  * never released; a known bill is settled once. Idempotent per request id.
  */
-export type CardNote = { id: string; ordinal: number; question: string } & (
+/** `at` is when the player sent it: a note says 昨天 about the day before that. */
+export type CardNote = { id: string; ordinal: number; at: number; question: string } & (
   | { text: string }
   | { player: string; replies: string[] }
 );
@@ -29,6 +38,8 @@ export type CardTidyInput = {
   revision: number | null;
   template: CharacterTemplate;
   notes: CardNote[];
+  /** The draft save's own refusal of a lasting line of 近期动态 that reads like another character's. */
+  requireOwnLasting: CardCheck['requireOwnLasting'];
 };
 /** The review, with each note named by its number in `notes` (1 is the first). */
 export type CardTidyResult = CardReview & {
@@ -42,12 +53,18 @@ interface Row extends PaidRow {
 const natural = (n: unknown): n is number => Number.isSafeInteger(n) && Number(n) >= 0;
 
 /** The exact model-facing user message. It carries no submission id and nothing about who wrote a note. */
-export function cardTidyUserMessage(input: Pick<CardTidyInput, 'name' | 'template' | 'notes'>): string {
+export function cardTidyUserMessage(input: Pick<CardTidyInput, 'name' | 'template' | 'notes'>, now: number): string {
+  const day = (at: number) => localTime(at, input.template.schedule.timeZone).date;
   return JSON.stringify({
     character: input.name,
+    today: day(now),
     fields: cardPlaces(input.template),
     canon: cardCanon(input.template),
-    notes: input.notes.map(({ id: _id, ordinal: _ordinal, ...note }, index) => ({ n: index + 1, ...note })),
+    notes: input.notes.map(({ id: _id, ordinal: _ordinal, at, ...note }, index) => ({
+      n: index + 1,
+      date: day(at),
+      ...note,
+    })),
   });
 }
 const noteText = (note: CardNote) => ('text' in note ? note.text : [note.player, ...note.replies].join('\n'));
@@ -120,7 +137,8 @@ export class WebCardTidy {
     if (prior) return this.replay(prior, requestHash);
     // A profile a save would refuse as it stands cannot take a change: said before anything is paid for.
     const template = validatedTemplate(input.template);
-    const user = cardTidyUserMessage({ ...input, template });
+    const now = this.now();
+    const user = cardTidyUserMessage({ ...input, template }, now);
     ensure(user.length <= CARD_TIDY_USER_MAX, 'CARD_TIDY_TOO_LARGE');
     const price = this.price();
     if (!price) throw new DomainError('WEB_PROVIDER_PRICE_REQUIRED');
@@ -144,6 +162,10 @@ export class WebCardTidy {
         held,
       ]),
       sources = JSON.stringify([...new Set(notes.map((note) => note.id))]);
+    const check = {
+      today: localTime(now, template.schedule.timeZone).date,
+      requireOwnLasting: input.requireOwnLasting,
+    };
     this.paid.assertCapacity();
     // 1. The local hold and the intent row are one transaction.
     this.paid.hold(
@@ -199,10 +221,16 @@ export class WebCardTidy {
           'SELECT 1 FROM json_each(?) WHERE value NOT IN (SELECT id FROM web_cocreation_submissions) LIMIT 1',
           sources,
         );
-        const result =
-          parsed && !purged
-            ? { revision: input.revision, notes, ...reviewCard(template, parsed, input.notes.map(noteText)) }
-            : null;
+        const review = () => {
+          try {
+            return parsed && !purged ? reviewCard(template, parsed, input.notes.map(noteText), check) : null;
+          } catch {
+            // The call has been paid for: a review that fails shows nothing, and never keeps the bill from being recorded.
+            return null;
+          }
+        };
+        const reviewed = review();
+        const result = reviewed && { revision: input.revision, notes, ...reviewed };
         return {
           code: result ? null : purged ? 'NOT_FOUND' : 'CARD_TIDY_INVALID',
           land: () => result,

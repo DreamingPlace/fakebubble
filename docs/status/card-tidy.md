@@ -15,7 +15,8 @@ The answer:
 
 - `revision`: the draft revision it was made for, `null` when the character has no draft and the live profile was read.
 - `notes`: the notes in the order they were sent. Elsewhere in the answer a note is its number in this list, from 1.
-- `changes`: `{ field, part, notes, kind, replaces, text }`, or `player` and `reply` instead of `text` for `dialogueExamples`.
+- `changes`: `{ field, part, notes, kind, replaces, text }`, or `player` and `reply` instead of `text` for `dialogueExamples`, or
+  `item` for `recentNews`: the item exactly as the draft stores it, `{ date, text, lasting? }` ([近期动态](recent-news.md)).
   `kind` is `append` (`replaces` is `null`) or `replace`: it contradicts what is there, and `replaces` is the text it takes out.
 - `leftOut`: `{ note, detail, reason }`.
 
@@ -24,7 +25,7 @@ The answer:
 | `field` | `part` | Limit of the whole field after the change |
 |---|---|---|
 | `persona` | | 20,000, and 5,000 for one addition |
-| `background` (近期动态: the 经历 card 近况) | `近况` | 2,000 |
+| `recentNews` (近期动态) | | 8 items of 50 characters; a lasting line keeps the limit of its own field |
 | `speechStyle`, `humorStyle`, `neverSay`, `dialogueStyle` | | 300 each |
 | `dialogueExamples` | the situation | 6 per situation; the player's line and each of one or two replies 120 |
 | `boundaries` | one of the template's 边界 labels, or none when the draft keeps them as one text or list | 2,000 |
@@ -35,13 +36,20 @@ The answer:
 does not fit, or whose `replaces` is not in the field exactly once, is never cut or turned into an addition: it moves to `leftOut`
 with the reason. A note the model mentions nowhere is listed there too.
 
+A proposed 近期动态 has a date, its text and the line that stays once it is over, with the field it goes to and the exact words it
+replaces, or nothing. The model is told the character's own today and the day each note was written. An item goes to `leftOut` when
+its day is more than 8 days past, when the words its lasting line replaces are not in that field exactly once (in `publicFacts`, as a
+whole line), when that line would not fit, or when the draft save would refuse it as too close to another character's. So does any
+change that takes away the words an item already in the list will replace. An item already there is corrected by its number, as a
+`replace`.
+
 The model names the words it contradicts and the server sets `kind` from that. A contradiction the model does not notice arrives as an
 `append`: the server cannot tell, so the administrator's reading stays the check. A note that contradicts a fact outside these fields
-(birth date, 个人资料, 成长背景 …) goes to `leftOut`.
+(birth date, 个人资料, the 经历 cards, 近况 included …) goes to `leftOut`.
 
 ## The call
 
-- Prompt: `prompts/v7/tidy-card-task.md`, sha256 `6100714dd15a7cf42a90d13c045598487858342d4b6a1cd8b428538ce78d8c3c`, pinned in
+- Prompt: `prompts/v7/tidy-card-task.md`, sha256 `e0043563860ffd3a7e68391a3d90a0589055cc85acf33e374c397de06c4eee07`, pinned in
   `web-card-tidy-prompt.ts` and `tests/web/unit/cocreation/web-card-tidy.test.ts`. The generation Worker runs it only with that hash.
 - Draft text model (DeepSeek), at most 50,000 characters in (`CARD_TIDY_TOO_LARGE`, refused before anything is reserved) and 4,000
   tokens out. The message carries no submission id and nothing about who wrote a note.
