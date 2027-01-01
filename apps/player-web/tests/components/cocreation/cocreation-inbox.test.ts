@@ -637,6 +637,8 @@ test('a 「他的近况」 note opens on 近期动态: the box holds the new ite
   await emptied.inbox.load();
   await add(emptied, 0);
   box(emptied).type_('');
+  assert.equal(emptied.q('.cc-adopt-save')!.disabled, true);
+  box(emptied).type_('  ');
   await saveDraft(emptied);
   assert.equal(emptied.q('.cc-adopt-error')!.hidden, false);
   assert.deepEqual([callsOf(emptied, 'save').length, callsOf(emptied, 'adopt').length], [0, 0]);
