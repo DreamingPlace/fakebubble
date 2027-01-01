@@ -63,6 +63,8 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   // Distinguish invalid wording input from a pool or estimate that cannot accept this request in its current state.
   COCREATION_WORDING_INVALID: 400,
   COCREATION_WORDINGS_INVALID: 400,
+  COCREATION_WORDINGS_IMPORT_EMPTY: 400,
+  COCREATION_WORDINGS_IMPORT_UNREADABLE: 400,
   COCREATION_WORDINGS_FULL: 409,
   COCREATION_WORDINGS_BUSY: 409,
   COCREATION_WORDINGS_UNKNOWN: 409,
