@@ -46,7 +46,7 @@ function maskNames(text: string, names: readonly string[]): string {
 /** 他 / 她 standing for one person. 吉他, 其他 and 他们 / 她们 are other words; 尤其他 is 尤其 + 他. */
 const BARE_PRONOUN = /(?<!吉|(?<!尤)其)[他她](?!们)/u;
 /** Whether a wording calls the character anything but {name}. */
-function namesCharacter(wording: string, names: readonly string[]): boolean {
+export function namesCharacter(wording: string, names: readonly string[]): boolean {
   const rest = castFold(wording.replaceAll('{name}', ' '));
   return BARE_PRONOUN.test(rest) || names.some((name) => name.trim() !== '' && rest.includes(castFold(name)));
 }

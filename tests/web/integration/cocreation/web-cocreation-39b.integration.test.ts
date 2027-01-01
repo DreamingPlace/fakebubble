@@ -700,3 +700,173 @@ test('39b 生成: 全部生成 is one call per character, in console order; the 
     /COCREATION_WORDINGS_UNAVAILABLE/,
   );
 });
+
+type Preview = {
+  characters: { characterId: string; ready: number; refused: number }[];
+  problems: { characterId: string | null; character: string; theme: string; text: string; reason: string }[];
+};
+const importTools = (s: S) => {
+  const owner = s.f.owner;
+  return {
+    preview: async (text: unknown, characterId: unknown = null, who: { cookie: unknown; csrf: unknown } = owner) =>
+      ((await s.admin('wordings/import-preview', { characterId, text }, who)) as { body: Preview }).body,
+    send: async (input: Record<string, unknown>, who: { cookie: unknown; csrf: unknown } = owner) =>
+      (
+        (await s.admin(
+          'wordings/import',
+          { characterId: null, enabled: false, requestId: '00000000-0000-4000-8000-000000000001', ...input },
+          who,
+        )) as {
+          body: { added: number; duplicate: boolean };
+        }
+      ).body,
+    clear: async (characterId: string, list: string[], who: { cookie: unknown; csrf: unknown } = owner) =>
+      ((await s.admin('wordings/clear', { characterId, ids: list }, who)) as { body: { cleared: number } }).body,
+    entries: async () =>
+      (
+        (await s.admin('wordings/list', {})) as {
+          body: {
+            entries: {
+              id: string;
+              characterId: string;
+              themeId: string;
+              text: string;
+              enabled: boolean;
+              source: string;
+            }[];
+          };
+        }
+      ).body.entries,
+  };
+};
+
+test('批量导入: JSON for every character; the preview counts per character in console order and writes nothing, the import lands exactly that', async (t) => {
+  const s = setup(t),
+    tools = importTools(s);
+  // by name, by display name and by id; a theme by its label or its id
+  const text = JSON.stringify(
+    Object.fromEntries(
+      ids.map((id, at) => [
+        [SAMPLE_NAMES[at]!, `${SAMPLE_NAMES[at]}儿`, id][at % 3]!,
+        { 认识这个人: [`{name}的问题甲${at}`, `{name}的问题乙${at}`], 'theme-habit': [`{name}的习惯${at}`] },
+      ]),
+    ),
+  );
+  const view = await tools.preview(text);
+  assert.deepEqual(
+    view.characters,
+    [...ids].reverse().map((characterId) => ({ characterId, ready: 3, refused: 0 })),
+  );
+  assert.deepEqual(view.problems, []);
+  assert.deepEqual(await tools.entries(), [], 'a preview writes nothing');
+  assert.deepEqual(await tools.send({ text }), { added: 15, duplicate: false });
+  const landed = await tools.entries();
+  assert.equal(landed.length, 15);
+  assert.ok(landed.every((entry) => !entry.enabled && entry.source === 'manual'));
+  // the same request again adds nothing; the same id with other content is refused
+  assert.deepEqual(await tools.send({ text }), { added: 15, duplicate: true });
+  assert.equal(await code(() => tools.send({ text, enabled: true })), 'IDEMPOTENCY_CONFLICT');
+  assert.equal((await tools.entries()).length, 15);
+  // the record and the audit hold counts and ids of characters, never a wording
+  const kept = JSON.stringify([
+    s.f.store.all("SELECT * FROM web_admin_actions WHERE action='wordings-import'"),
+    s.f.store.all("SELECT * FROM web_admin_audit WHERE action='cocreation-wording-import'"),
+  ]);
+  assert.ok(!kept.includes('问题'));
+  assert.equal(
+    s.f.store.get<{ n: number }>("SELECT count(*) n FROM web_admin_audit WHERE action='cocreation-wording-import'")!.n,
+    ids.length,
+  );
+});
+
+test('批量导入: text for one character lands switched on; each refused wording has its reason and the rest still import', async (t) => {
+  const s = setup(t),
+    tools = importTools(s);
+  const c = ids[0]!,
+    name = SAMPLE_NAMES[0]!;
+  await add(s, c, 'theme-know', '{name}已有的问题', 'have');
+  const text = [
+    '\uFEFF{name}没有写主题',
+    '# 认识这个人',
+    '- {name}会弹吉他吗？',
+    '2. {name}和其他人有什么不同？',
+    '{name}会弹吉他吗？',
+    '{name}已有的问题',
+    '你眼中的角色是什么样的人？',
+    `{name}喜欢别人叫${name}儿吗？`,
+    '{name}难过时，谁能哄好他？',
+    `{name}${'长'.repeat(80)}`,
+    '## 他的爱好',
+    '{name}喜欢什么？',
+    `# ${SAMPLE_NAMES[1]}`,
+    '## 他的近况',
+    '{name}最近在忙什么呢？',
+  ].join('\r\n');
+  const view = await tools.preview(text, c);
+  assert.deepEqual(view.characters, [
+    { characterId: ids[1], ready: 0, refused: 1 },
+    { characterId: c, ready: 2, refused: 7 },
+  ]);
+  assert.deepEqual(
+    view.problems.map((row) => row.reason),
+    ['THEME', 'DUPLICATE', 'DUPLICATE', 'NO_NAME', 'CALLED', 'CALLED', 'TEXT', 'CHARACTER', 'OTHER_CHARACTER'],
+  );
+  assert.equal((await tools.send({ text, characterId: c, enabled: true })).added, 2);
+  const landed = (await tools.entries()).filter((entry) => entry.text !== '{name}已有的问题');
+  assert.deepEqual(
+    landed.map((entry) => [entry.characterId, entry.themeId, entry.text, entry.enabled]),
+    [
+      [c, 'theme-know', '{name}会弹吉他吗？', true],
+      [c, 'theme-know', '{name}和其他人有什么不同？', true],
+    ],
+  );
+  // without a picked character, wordings no heading claims have no character
+  assert.deepEqual(
+    (await tools.preview('# 认识这个人\n{name}是谁？')).problems.map((row) => row.reason),
+    ['CHARACTER'],
+  );
+  // a theme holds 60: what does not fit is refused, not dropped
+  const many = JSON.stringify({ 他的习惯: Array.from({ length: 62 }, (_, i) => `{name}的习惯${i}`) });
+  const full = await tools.preview(many, c);
+  assert.deepEqual(full.characters, [{ characterId: c, ready: 60, refused: 2 }]);
+  assert.deepEqual([...new Set(full.problems.map((row) => row.reason))], ['FULL']);
+});
+
+test('批量导入: content that cannot be read or holds nothing to add is refused whole; only the owner imports or clears', async (t) => {
+  const s = setup(t),
+    tools = importTools(s);
+  for (const bad of ['{"认识这个人":["{name}？"', '[]', '{"认识这个人":[1]}', '{"谁":{"认识这个人":"{name}？"}}'])
+    assert.equal(await code(() => tools.preview(bad, ids[0])), 'COCREATION_WORDINGS_IMPORT_UNREADABLE', bad);
+  for (const empty of ['', '{}', '# 认识这个人'])
+    assert.equal(await code(() => tools.preview(empty, ids[0])), 'COCREATION_WORDINGS_IMPORT_EMPTY', empty);
+  assert.equal(
+    await code(() => tools.send({ text: '# 认识这个人\n没有名字', characterId: ids[0] })),
+    'COCREATION_WORDINGS_IMPORT_EMPTY',
+  );
+  assert.equal(await code(() => tools.preview('x', 'nobody')), 'NOT_FOUND');
+  assert.equal(await code(() => tools.preview(7)), 'INVALID_REQUEST');
+  const good = { text: '# 认识这个人\n{name}是谁？', characterId: ids[0] };
+  assert.equal(await code(() => tools.preview(good.text, ids[0], s.manager)), 'ADMIN_OWNER_REQUIRED');
+  assert.equal(await code(() => tools.send(good, s.manager)), 'ADMIN_OWNER_REQUIRED');
+  assert.equal(await code(() => tools.clear(ids[0]!, ['x'], s.manager)), 'ADMIN_OWNER_REQUIRED');
+  assert.equal(await code(() => tools.send(good, { ...s.f.owner, csrf: 'wrong' })), 'ADMIN_CSRF_REQUIRED');
+  assert.deepEqual(await tools.entries(), []);
+});
+
+test('清空题目: deletes the named wordings of that character only, and repeating it deletes nothing more', async (t) => {
+  const s = setup(t),
+    tools = importTools(s);
+  const [a, b] = [ids[0]!, ids[1]!];
+  const first = await add(s, a, 'theme-know', '{name}一', 'c1');
+  const second = await add(s, a, 'theme-habit', '{name}二', 'c2', false);
+  const other = await add(s, b, 'theme-know', '{name}三', 'c3');
+  const later = await add(s, a, 'theme-know', '{name}后来加的', 'c4');
+  assert.deepEqual(await tools.clear(a, [first.id, second.id, other.id]), { cleared: 2 });
+  assert.deepEqual((await tools.entries()).map((entry) => entry.id).sort(), [other.id, later.id].sort());
+  assert.deepEqual(await tools.clear(a, [first.id, second.id]), { cleared: 0 });
+  assert.equal(
+    s.f.store.get<{ n: number }>("SELECT count(*) n FROM web_admin_audit WHERE action='cocreation-wording-clear'")!.n,
+    1,
+  );
+  assert.equal(await code(() => tools.clear(a, [])), 'INVALID_REQUEST');
+});
