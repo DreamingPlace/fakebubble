@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { canonEditors } from '../../../src/features/admin/character-canon.ts';
-import { boxKind, draftBox, withField } from '../../../src/features/admin/cocreation-draft-box.ts';
+import { boxKind, draftBox, withField, type NoteSource } from '../../../src/features/admin/cocreation-draft-box.ts';
 import { historyList, HISTORY_SHOWN, type HistoryEntry } from '../../../src/features/admin/history/history-list.ts';
 import { parseRoute } from '../../../src/features/admin/shell/admin-router.ts';
 import { overviewView, warningLine } from '../../../src/features/admin/overview-view.ts';
@@ -55,6 +55,12 @@ test('24b-6b the draft box: each field shows the shape it has, and one it cannot
   assert.equal(boxKind(tpl, 'persona'), 'text');
   assert.equal(boxKind(tpl, 'interests'), 'strings');
   assert.equal(boxKind(tpl, 'boundaries'), 'strings', 'absent: one empty card');
+  const bounded = (boundaries: unknown) => ({ authorCanon: { settings: { boundaries } } });
+  assert.equal(boxKind(bounded({ 不可改变的核心设定: 'x' }), 'boundaries'), 'parts');
+  assert.equal(boxKind(bounded({ 禁忌: ['x'] }), 'boundaries'), 'unsupported', 'a part that is not a text');
+  assert.equal(boxKind(tpl, 'humorStyle'), 'text');
+  assert.equal(boxKind({ authorCanon: { settings: { neverSay: ['a'] } } }, 'neverSay'), 'strings');
+  assert.equal(boxKind({ publicFacts: ['a'] }, 'publicFacts'), 'strings');
   assert.equal(boxKind(tpl, 'speechStyle'), 'unsupported');
   assert.equal(boxKind(tpl, 'dialogueStyle'), 'text');
   assert.equal(boxKind(tpl, 'dialogueExamples'), 'examples');
@@ -96,6 +102,113 @@ test('24b-6b the draft box: inserting mid-text leaves the text before and after 
   const trailing = make('甲\n');
   trailing.insert();
   assert.equal(area(trailing).value, '甲\n新来的话', 'no second blank line');
+});
+
+test('the draft box: each field says which limit the text is over, and only while it is', (t) => {
+  installFakeDom(t);
+  const make = (
+    template: Record<string, unknown>,
+    field: Parameters<typeof draftBox>[0]['field'],
+    source: NoteSource,
+  ) => draftBox({ template, field, source, character: '瓜瓜', readOnly: false, onEdit: () => {} });
+  const areas = (box: { root: unknown }) => all(box.root, 'textarea');
+  const settings = (value: Record<string, unknown>) => ({ authorCanon: { settings: value } });
+  const refused = (box: ReturnType<typeof make>, pattern: RegExp) => {
+    assert.match(box.over() ?? '', pattern);
+    const result = box.result();
+    assert.ok(!result.ok && pattern.test(result.error));
+  };
+
+  // 核心卡: exactly 300 fits (the line break counts), one more does not; a list counts as its joined lines
+  const card = make(settings({ humorStyle: '长'.repeat(295) }), 'humorStyle', { text: '一二三四' });
+  card.insert();
+  assert.equal(card.over(), null);
+  areas(card)[0]!.type_(`${areas(card)[0]!.value}五`);
+  refused(card, /最多 300 字/);
+  const list = make(settings({ neverSay: ['长'.repeat(150), '长'.repeat(149)] }), 'neverSay', { text: '哦' });
+  assert.equal(list.over(), null);
+  list.insert();
+  refused(list, /最多 300 字/);
+
+  // 公开资料: 30 characters fit, 31 do not
+  const fact = make({ publicFacts: ['一'] }, 'publicFacts', { text: '长'.repeat(30) });
+  fact.insert();
+  assert.deepEqual(fact.result(), { ok: true, value: ['一', '长'.repeat(30)] });
+  areas(fact)[1]!.type_('长'.repeat(31));
+  refused(fact, /最多 30 字/);
+
+  // 对话示例: a note that is too long for a reply line, and a seventh example of one situation
+  const long = make({}, 'dialogueExamples', { text: '长'.repeat(121) });
+  long.insert();
+  refused(long, /每句不超过 120 字/);
+  const six = Array.from({ length: 6 }, (_, i) => ({ situation: '日常闲聊', player: `p${i}`, reply: [`r${i}`] }));
+  const seventh = make(settings({ dialogueExamples: six }), 'dialogueExamples', { player: '在吗', replies: ['在'] });
+  seventh.insert();
+  refused(seventh, /已有 6 条样本/);
+  all(seventh.root, 'input').at(-2)!.type_('安慰');
+  assert.equal(seventh.over(), null, 'another situation has room');
+  const result = seventh.result();
+  assert.deepEqual(result.ok && (result.value as unknown[]).at(-1), {
+    situation: '安慰',
+    player: '在吗',
+    reply: ['在'],
+  });
+
+  // 边界: one part
+  const part = make(settings({ boundaries: { 不可改变的核心设定: 'x' } }), 'boundaries', { text: '长'.repeat(2001) });
+  part.insert();
+  refused(part, /最多 2000 字/);
+});
+
+test('the draft box: the named parts of 边界 - the caret picks the part, an emptied part goes away, an untouched box changes nothing', (t) => {
+  installFakeDom(t);
+  const boundaries = { 禁忌: '甲乙', 不可改变的核心设定: '丙' };
+  const make = () =>
+    draftBox({
+      template: { authorCanon: { settings: { boundaries } } },
+      field: 'boundaries',
+      source: { text: '新' },
+      character: '瓜瓜',
+      readOnly: false,
+      onEdit: () => {},
+    });
+  const box = make();
+  const areas = all(box.root, 'textarea');
+  assert.equal(areas.length, 5, 'the part it came with, and the four fixed ones');
+  assert.equal(box.dirty(), false);
+  assert.deepEqual(box.result(), { ok: true, value: boundaries });
+  areas[0]!.selectionStart = areas[0]!.selectionEnd = 1;
+  areas[0]!.dispatch('click');
+  box.insert();
+  areas[1]!.type_('');
+  assert.deepEqual(box.result(), { ok: true, value: { 禁忌: '甲新乙' } });
+  assert.deepEqual(boundaries, { 禁忌: '甲乙', 不可改变的核心设定: '丙' }, 'the input is not changed');
+});
+
+test('the draft box: the card for a note of its own is in the box but hidden, and shows itself when kept text is put back into it', (t) => {
+  installFakeDom(t);
+  for (const field of ['publicFacts', 'dialogueExamples'] as const) {
+    const box = draftBox({
+      template: {
+        publicFacts: ['一'],
+        authorCanon: { settings: { dialogueExamples: [{ situation: 'A', player: 'p', reply: ['r'] }] } },
+      },
+      field,
+      source: { text: '新' },
+      character: '瓜瓜',
+      readOnly: false,
+      onEdit: () => {},
+    });
+    const cards = all(box.root, '.cc-draft-card');
+    assert.deepEqual(
+      cards.map((card) => card.hidden),
+      [false, true],
+      field,
+    );
+    assert.equal(box.dirty(), false);
+    all(box.root, 'textarea')[1]!.type_('留下的话');
+    assert.equal(cards[1]!.hidden, false, field);
+  }
 });
 
 // ---- 版本历史 / 整页版本: the shared list ----------------------------------------------------------------------------------

@@ -10,7 +10,8 @@ import { quietWait, watchRequests } from './console-quiet.ts';
  * 共创收件箱 opens on 新; every answer has 采纳; adopting writes into the character's 草稿 on the SERVER at its current revision (no
  * revision is sent), the card leaves 新 with a short motion and the next one opens; adopting several in a row, then 采纳所选 for the
  * rest (three characters and relation notes, a publish in between) gives no conflict and every answer is in a 草稿; a full 说话风格
- * card names its refusal; a save against a published version that moved on (the old 「草稿的版本号接不上当前正式版本」) is merged;
+ * card names its refusal; 改写后加入草稿 puts a free note into 公开资料 as a fact of its own, says in the box when it is over the
+ * limit and saves it once it fits; the named parts of 边界 are boxes of their own; a save against a published version that moved on (the old 「草稿的版本号接不上当前正式版本」) is merged;
  * no id, email or nickname on screen, no raw code, no sideways scroll, no browser error.
  *
  * usage: node scripts/check-web-adopt-55-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
@@ -319,6 +320,66 @@ try {
       // leave the list as it was for the second width
       f.store.run("DELETE FROM web_cocreation_answers WHERE submission_id IN ('n-long-1','n-long-2')");
       f.store.run("DELETE FROM web_cocreation_submissions WHERE id IN ('n-long-1','n-long-2')");
+
+      // 8. 改写后加入草稿 into 公开资料 (a list with its own limits) and into one named part of 边界
+      const own = await json('characters/jojo/detail', {});
+      const bounded = structuredClone(own.draft.profile);
+      bounded.template.publicFacts = ['会弹尤克里里'];
+      bounded.template.authorCanon.settings.boundaries = { 不可改变的核心设定: '是虚构角色' };
+      await json('characters/jojo/save', { expectedRevision: own.draft.revision, profile: bounded });
+      submission('n-free-1', 'jojo', [{ card: 'theme-recent', field: 'free', value: '周末总去海边捡贝壳'.repeat(4) }]);
+      submission('n-free-2', 'jojo', [
+        { card: 'cannot-stand', field: 'boundaries', value: '从不拿朋友的伤心事开玩笑' },
+      ]);
+      const openOnly = async (text: string) => {
+        await page.reload();
+        await page.locator('.cc-filter-chip', { hasText: '新' }).first().click();
+        await page.locator('.cc-row', { hasText: text }).locator('.cc-row-open').waitFor({ timeout: 15_000 });
+        if ((await page.locator('.cc-detail .cc-answer', { hasText: text }).count()) === 0)
+          await page.locator('.cc-row', { hasText: text }).locator('.cc-row-open').click();
+        await page.locator('.cc-detail .cc-answer', { hasText: text }).waitFor({ timeout: 10_000 });
+        await wait(500);
+      };
+      const cardsShown = () => page.locator('.cc-draft-card:visible').count();
+      const insert = async () => {
+        if (!(await page.locator('.cc-adopt-open').first().isVisible())) await page.locator('.cc-more').first().click();
+        await page.locator('.cc-adopt-open:not([disabled])').first().click();
+        await wait(400);
+      };
+      await openOnly('周末总去海边捡贝壳');
+      await page.locator('.cc-target select').selectOption('publicFacts');
+      await wait(400);
+      check((await cardsShown()) === 1, `${at}: 公开资料 shows the one stored fact before the note goes in`);
+      await insert();
+      check((await cardsShown()) === 2, `${at}: the note is a fact of its own`);
+      const over: string = await page.locator('.cc-adopt-error').innerText();
+      check(/最多 30 字/.test(over), `${at}: a fact over the limit is named in the box (${over})`);
+      await shot('fact-over');
+      await page.locator('.cc-draft-card:visible textarea').last().fill('周末总去海边捡贝壳');
+      check(!(await page.locator('.cc-adopt-error').isVisible()), `${at}: the sentence goes away once it fits`);
+      await page.locator('.cc-adopt-save:not([disabled])').click();
+      await page.locator('.cc-row', { hasText: '周末总去海边捡贝壳' }).waitFor({ state: 'detached', timeout: 10_000 });
+      await openOnly('从不拿朋友的伤心事开玩笑');
+      check((await cardsShown()) === 4, `${at}: 边界 shows its four named parts`);
+      await insert();
+      await shot('boundary-parts');
+      await page.locator('.cc-adopt-save:not([disabled])').click();
+      await page
+        .locator('.cc-row', { hasText: '从不拿朋友的伤心事开玩笑' })
+        .waitFor({ state: 'detached', timeout: 10_000 });
+      const { template } = (await draftOf('jojo')).profile;
+      check(
+        JSON.stringify(template.publicFacts) === JSON.stringify(['会弹尤克里里', '周末总去海边捡贝壳']),
+        `${at}: the fact is in the draft (${JSON.stringify(template.publicFacts)})`,
+      );
+      check(
+        JSON.stringify(template.authorCanon.settings.boundaries) ===
+          JSON.stringify({
+            不可改变的核心设定: '是虚构角色',
+            不符合角色的行为·表达: '从不拿朋友的伤心事开玩笑',
+          }),
+        `${at}: the boundary note is in its part, the other part as it was`,
+      );
     } else {
       // the second width: the same page, no sideways scroll, nothing cut off
       await page.locator('.cc-filter-chip', { hasText: '已处理' }).click();
@@ -329,7 +390,7 @@ try {
 
     // hygiene
     const body: string = await page.locator('body').innerText();
-    check(!/n-(rel|memo|long)|n-wei|n-jojo|n-chen|@/.test(body), `${at}: no id, email or nickname on the page`);
+    check(!/n-(rel|memo|long|free)|n-wei|n-jojo|n-chen|@/.test(body), `${at}: no id, email or nickname on the page`);
     check(!/现行|服务器草稿|修订/.test(body), `${at}: no forbidden wording`);
     check(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
@@ -344,7 +405,6 @@ try {
       ),
       `${at}: 采纳 buttons are a normal tap size`,
     );
-    void draftOf;
   }
 } finally {
   await f.close();

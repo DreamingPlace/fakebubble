@@ -74,12 +74,13 @@ export function othersReader(api: Pick<Api, 'list' | 'detail'>, now: () => numbe
 }
 export type OthersReader = ReturnType<typeof othersReader>;
 
-/** The lines `next` adds to `previous`, against every other character. Rejects (OTHERS_UNREADABLE) when the others cannot be read. */
+/** The lines (`linesOf`) `next` adds to `previous`, against every other character. Rejects (OTHERS_UNREADABLE) when the others cannot be read. */
 export async function independence(
   others: OthersReader,
   characterId: string,
   previous: unknown,
   next: unknown,
+  linesOf?: Parameters<typeof checkIndependence>[3],
 ): Promise<IndependenceResult> {
   let rows: Awaited<ReturnType<OthersReader['read']>>;
   try {
@@ -87,7 +88,7 @@ export async function independence(
   } catch {
     throw new Error('PROFILE_OTHERS_UNREADABLE');
   }
-  return checkIndependence(previous, next, rows);
+  return checkIndependence(previous, next, rows, linesOf);
 }
 
 /** The sentences of a result: who it is close to (by display name) and the line. At most three are shown. */
