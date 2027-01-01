@@ -1174,6 +1174,26 @@ const okAll = (entries: { id: string; ordinal: number }[]) => ({
 });
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+test('采纳 confirms a close answer only on the second click', async (t) => {
+  const f = setup(t, {
+    opensOnNew: true,
+    adoptAnswers: (entries) => ({
+      results: entries.map((entry) => ({ ...entry, ok: false, code: 'ADOPT_SIMILAR' })),
+      adopted: 0,
+    }),
+  });
+  await f.inbox.load();
+  for (let i = 0; i < 2; i++) {
+    f.answer(1).querySelector('.cc-adopt-now')!.click();
+    await flush();
+    assert.match(f.q('.cc-adopt-report')!.textContent, /再点一次采纳/);
+  }
+  assert.deepEqual(
+    callsOf(f, 'adoptAnswers').map((call) => call.args),
+    [[[{ id: 's1', ordinal: 1 }]], [[{ id: 's1', ordinal: 1, acceptSimilar: true }]]],
+  );
+});
+
 test('55 the list opens on 新; every answer has 采纳; it sends no revision and the card leaves 新 and the next one opens', async (t) => {
   const f = setup(t, { opensOnNew: true, adoptAnswers: okAll });
   await f.inbox.load();

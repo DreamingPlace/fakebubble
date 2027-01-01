@@ -728,8 +728,10 @@ export class WebCocreationRelations extends WebCocreation {
     const seen = new Set<string>();
     const parsed = (items as unknown[]).map((raw) => {
       ensure(raw !== null && typeof raw === 'object' && !Array.isArray(raw), 'INVALID_REQUEST');
-      const item = raw as { id?: unknown; ordinal?: unknown; destination?: unknown };
-      for (const key of Object.keys(item)) ensure(['id', 'ordinal', 'destination'].includes(key), 'INVALID_REQUEST');
+      const item = raw as { id?: unknown; ordinal?: unknown; destination?: unknown; acceptSimilar?: unknown };
+      for (const key of Object.keys(item))
+        ensure(['id', 'ordinal', 'destination', 'acceptSimilar'].includes(key), 'INVALID_REQUEST');
+      ensure(item.acceptSimilar === undefined || typeof item.acceptSimilar === 'boolean', 'INVALID_REQUEST');
       ensure(identifier(item.id), 'INVALID_REQUEST');
       ensure(
         Number.isSafeInteger(item.ordinal) && (item.ordinal as number) >= 0 && (item.ordinal as number) <= 11,
@@ -741,6 +743,7 @@ export class WebCocreationRelations extends WebCocreation {
         id: item.id as string,
         ordinal: item.ordinal as number,
         destination: destinationOf(item.destination),
+        acceptSimilar: item.acceptSimilar === true,
       };
     });
     const results = parsed.map((item) => {
@@ -768,7 +771,7 @@ export class WebCocreationRelations extends WebCocreation {
   private adoptOneAnswer(
     auth: Auth,
     actor: { memberId: string; role: string },
-    item: { id: string; ordinal: number; destination: AdoptDestination | null },
+    item: { id: string; ordinal: number; destination: AdoptDestination | null; acceptSimilar: boolean },
   ) {
     const row = this.row(item.id);
     const answer = this.store.get<AnswerRow>(
@@ -796,7 +799,8 @@ export class WebCocreationRelations extends WebCocreation {
         target: 'cast' as const,
       };
     }
-    ensure(this.characterDrafts, 'COCREATION_UNAVAILABLE');
+    const { characterDrafts } = this;
+    ensure(characterDrafts, 'COCREATION_UNAVAILABLE');
     const value = JSON.parse(answer.text_json) as string | { player: string; replies: string[] };
     const adoptable: AdoptAnswer =
       typeof value === 'string'
@@ -809,16 +813,20 @@ export class WebCocreationRelations extends WebCocreation {
             targetField: answer.target_field,
           };
     const destination = item.destination ?? defaultDestination(adoptable);
-    const written = this.characterDrafts.adoptIntoDraft(auth, row.character_id, (profile) => ({
-      ...profile,
-      template: adoptAnswerIntoTemplate(
+    const written = characterDrafts.adoptIntoDraft(auth, row.character_id, (profile) => {
+      const template = adoptAnswerIntoTemplate(
         profile.template,
         adoptable,
         destination,
         profile.presentation.displayName,
         localTime(this.clock.now(), profile.template.schedule.timeZone).date,
-      ),
-    }));
+      );
+      const others = characterDrafts.otherTemplates(row.character_id);
+      const { level } = checkIndependence(profile.template, template, others, adoptionLines);
+      if (level === 'block') throw new CocreationAdoptError('ADOPT_TOO_SIMILAR');
+      if (level === 'warn' && !item.acceptSimilar) throw new CocreationAdoptError('ADOPT_SIMILAR');
+      return { ...profile, template };
+    });
     this.adopt(actor.memberId, row.id, item.ordinal);
     return {
       id: row.id,

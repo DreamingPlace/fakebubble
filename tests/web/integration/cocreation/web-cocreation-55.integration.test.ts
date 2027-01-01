@@ -384,6 +384,38 @@ test('a 「他的近况」 note is adopted into 近期动态 under the day of th
   );
 });
 
+test('采纳 refuses copies even with confirmation and pays only after a close answer is confirmed', (t) => {
+  const s = setup(t);
+  const live = s.characters.detail(s.f.owner, 'chen-jimi').published!.profile;
+  s.characters.save(s.f.owner, 'chen-jimi', {
+    expectedRevision: null,
+    profile: {
+      ...live,
+      template: {
+        ...live.template,
+        version: live.template.version + 1,
+        authorCanon: { kind: 'author_canon', settings: { neverSay: '哎呀妈呀你可真行啊老铁' } },
+      },
+    },
+  } as never);
+  const who = s.player();
+  const copy = s.card(who, 'jojo', [{ cardId: 'free', text: '哎呀妈呀，你可真行啊，老铁！' }]).submissionId;
+  const close = s.card(s.player(), 'jojo', [{ cardId: 'free', text: '哎呀妈呀你可真行，我服了老铁' }]).submissionId;
+  const before = s.points(who);
+  const item = { id: copy, ordinal: 0, acceptSimilar: true };
+  const near = { id: close, ordinal: 0, destination: { field: 'neverSay' } };
+  assert.deepEqual(
+    adopt(s, [item, near]).map((r) => r.code),
+    ['ADOPT_TOO_SIMILAR', 'ADOPT_SIMILAR'],
+  );
+  assert.equal(s.points(who), before);
+  assert.equal(s.characters.detail(s.f.owner, 'jojo').draft, null);
+  const confirmed = { ...near, acceptSimilar: true };
+  assert.equal(adopt(s, [confirmed])[0]!.ok, true);
+  assert.equal(adopt(s, [confirmed])[0]!.duplicate, true);
+  assert.equal(adopt(s, [item])[0]!.code, 'ADOPT_TOO_SIMILAR');
+});
+
 test('55: an answer already adopted answers duplicate and pays nothing again; a failure is named per item and the rest go on', (t) => {
   const s = setup(t);
   const ann = s.player();
