@@ -92,7 +92,8 @@ const SHAPE = '这一栏现有的结构无法自动改写。';
 const TOO_LONG = '放进去会超过这一栏的上限。';
 
 /** The name the model reads a lasting line's field by (and back). */
-const lastingName = (field: LastingField) => (field === 'publicFacts' ? field : CORE_FIELD_KEYS[field]);
+const lastingName = (field: LastingField) =>
+  field === 'persona' || field === 'profileFacts' || field === 'publicFacts' ? field : CORE_FIELD_KEYS[field];
 const lastingField = (name: string) => LASTING_FIELDS.find((field) => lastingName(field) === name);
 const newsWords = ({ date, text, lasting }: RecentNewsItem): NewsWords => ({
   date,

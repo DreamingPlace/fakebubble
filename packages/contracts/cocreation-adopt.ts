@@ -6,6 +6,7 @@ import {
   CORE_FIELD_LABELS,
   addSample,
   profileLines,
+  proseLines,
   settingsOf,
   writeCoreCard,
   writeDailyPart,
@@ -235,18 +236,10 @@ export function adoptAnswerIntoTemplate<T extends object>(
 
 // ---- independence ---------------------------------------------------------------------------------------------------------
 
-/** Every text inside a stored value, whatever its shape. */
-const textsIn = (value: unknown): string[] =>
-  typeof value === 'string'
-    ? [value]
-    : value !== null && typeof value === 'object'
-      ? Object.values(value).flatMap(textsIn)
-      : [];
-
 /**
  * What an adoption compares with the other characters (`checkIndependence`): the 说话档案 lines and the text of every other field an
  * answer can be adopted into, and the 经历 cards (`background`): no answer goes there, but one may repeat another character's. Those are
- * prose, so they are compared sentence by sentence: one copied sentence of a long paragraph counts.
+ * prose, so they are compared sentence by sentence (`proseLines`).
  */
 export function adoptionLines(template: unknown): { text: string }[] {
   const { persona, publicFacts, recentNews } = (template ?? {}) as {
@@ -267,11 +260,5 @@ export function adoptionLines(template: unknown): { text: string }[] {
     settings.fictionalPeople,
     settings[DAILY_LIFE_KEY],
   ];
-  return [
-    ...profileLines(template),
-    ...textsIn(prose)
-      .flatMap((text) => text.split(/[\n。！？!?；;]+/u))
-      .map((text) => ({ text: text.trim() }))
-      .filter(({ text }) => text !== ''),
-  ];
+  return [...profileLines(template), ...proseLines(prose)];
 }

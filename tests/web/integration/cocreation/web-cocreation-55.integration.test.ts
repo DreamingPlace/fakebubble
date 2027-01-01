@@ -1484,7 +1484,7 @@ test('整理台: a 近期动态 is kept whole, edited as an item, and written as
   for (const [items, code] of [
     [typed({ ...moved, text: ' ' }), 'CARD_DESK_TEXT_INVALID'],
     [typed({ ...moved, lasting: { ...moved.lasting, text: '' } }), 'CARD_DESK_TEXT_INVALID'],
-    [typed({ ...moved, lasting: { ...moved.lasting, field: 'persona' } }), 'INVALID_REQUEST'],
+    [typed({ ...moved, lasting: { ...moved.lasting, field: 'background' } }), 'INVALID_REQUEST'],
     [typed({ ...moved, lasting: null }), 'INVALID_REQUEST'],
     [typed({ ...moved, more: 1 }), 'INVALID_REQUEST'],
     [typed(null), 'INVALID_REQUEST'],

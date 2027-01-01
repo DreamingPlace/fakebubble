@@ -7,6 +7,7 @@ import { localTime } from '../../../packages/domain/schedule.ts';
 type Template = {
   schedule: WeeklySchedule;
   recentNews?: unknown;
+  persona?: unknown;
   publicFacts?: unknown;
   authorCanon?: unknown;
 };

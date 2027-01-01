@@ -16,7 +16,7 @@ import {
 } from './web-character-catalog.ts';
 import { NEW_PLAYER_RELATIONSHIP } from '../../../packages/contracts/relationships.ts';
 import { withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
-import { requestCharacter } from '../generation/recent-news.ts';
+import { requestCharacter, settledAt } from '../generation/recent-news.ts';
 import {
   mergeOwnNames,
   ownNamesFromAliases,
@@ -437,6 +437,7 @@ export class WebCharacterPreviews {
     const cast = castForPreview(this.store, characterId, source);
     const style = liveReplyStyle(this.store);
     const template = profile.template;
+    const settled = settledAt(template, at);
     // The start of a chat in the style players get now, built as the 多轮预演 builds its turns. It says the draft's welcome line, as a
     // live chat says its published one (a character with several welcome lines previews with its first).
     const request = turnRequest(
@@ -448,8 +449,8 @@ export class WebCharacterPreviews {
         // Her names come from the published cast file, as in a live reply, unless this 预演 tests the draft of it.
         ownNames:
           source === 'draft' && cast
-            ? mergeOwnNames(ownNamesFromProfile(template), ownNamesFromAliases(cast.view.self.aliases))
-            : writerOwnNames(this.store, characterId, template),
+            ? mergeOwnNames(ownNamesFromProfile(settled), ownNamesFromAliases(cast.view.self.aliases))
+            : writerOwnNames(this.store, characterId, settled),
         cast,
         castSource: source === 'draft' ? 'draft' : 'published',
         windows: [[q.message]],

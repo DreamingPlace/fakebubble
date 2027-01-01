@@ -1,7 +1,7 @@
 import type { CharacterProfile } from '../../../services/character-admin-api.ts';
 import { upgradeWelcomes } from '../../../../../../packages/contracts/web-welcomes.ts';
 import { DAY_PART_LABELS } from '../../../../../../packages/contracts/cocreation-day.ts';
-import { LASTING_FIELD_LABELS, lastingOutcomes } from '../../../../../../packages/contracts/recent-news.ts';
+import { LASTING_FIELD_LABELS, factEntry, lastingOutcomes } from '../../../../../../packages/contracts/recent-news.ts';
 import { MEME_LEVEL_LABELS } from '../../../../../../packages/contracts/web-memes.ts';
 
 /** A value of the profile as plain words: text as it is, lists as lines, groups as "名：值" lines. Never JSON. */
@@ -33,10 +33,11 @@ const recentNewsText = (template: CharacterProfile['template']) => {
       const { date, text, lasting } = item;
       if (!lasting) return `${date} ${text}（过期后不留）`;
       const field = LASTING_FIELD_LABELS[lasting.field];
+      const added = lasting.field === 'profileFacts' ? factEntry(lasting.text).join('：') : lasting.text;
       const does =
         outcomes.get(item) === 'replaced'
           ? `「${lasting.replaces}」换成「${lasting.text}」`
-          : `${lasting.replaces === undefined ? '' : `找不到唯一的原文「${lasting.replaces}」，`}另加「${lasting.text}」`;
+          : `${lasting.replaces === undefined ? '' : `找不到唯一的原文「${lasting.replaces}」，`}另加「${added}」`;
       return `${date} ${text}（过期后${field}：${does}）`;
     }),
   );

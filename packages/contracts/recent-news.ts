@@ -4,10 +4,14 @@ import {
   CORE_FIELD_LABELS,
   CORE_FIELD_MAX,
   INDEPENDENCE_BLOCK,
+  PERSONA_MAX,
+  PROFILE_FACT_MAX,
+  SETTINGS_MAX,
   cardEditable,
   cardText,
   checkIndependence,
   profileLines,
+  proseLines,
   settingsOf,
   type CoreField,
   type IndependenceResult,
@@ -21,14 +25,17 @@ import { validPublicFacts } from './public-facts.ts';
  * in its field instead: a request built then reads it there, and the next save of the draft writes it there and drops the item.
  * The stored list never goes into a request, which carries only the date and text of the items that count when it is built.
  */
-export const LASTING_FIELDS = [...CORE_FIELDS, 'publicFacts'] as const;
+export const LASTING_FIELDS = ['persona', ...CORE_FIELDS, 'profileFacts', 'publicFacts'] as const;
 export type LastingField = (typeof LASTING_FIELDS)[number];
 export const LASTING_FIELD_LABELS: Readonly<Record<LastingField, string>> = Object.freeze({
+  persona: '基础人设',
   ...CORE_FIELD_LABELS,
+  profileFacts: '个人资料',
   publicFacts: '公开资料',
 });
 export interface LastingLine {
   field: LastingField;
+  /** One added to `profileFacts` names its entry (`factEntry`). */
   text: string;
   /** The exact words of the field that `text` takes the place of. Absent, or not there exactly once by then: `text` is added as a line. */
   replaces?: string;
@@ -97,7 +104,7 @@ export function currentNews(stored: unknown, today: string): SentNewsItem[] | un
   return sent.length ? sent : undefined;
 }
 
-type NewsTemplate = { recentNews?: unknown; publicFacts?: unknown; authorCanon?: unknown };
+type NewsTemplate = { recentNews?: unknown; persona?: unknown; publicFacts?: unknown; authorCanon?: unknown };
 
 type Stored = string | string[] | undefined;
 /** The one entry of a field that holds the old words, when they are in the whole field exactly once. */
@@ -117,18 +124,50 @@ function withLine(stored: Stored, { text, replaces }: LastingLine): string | str
   if (Array.isArray(stored)) return [...stored, text];
   return stored?.trim() ? `${stored.trimEnd()}\n${text}` : text;
 }
-const storedField = (template: NewsTemplate, field: LastingField) =>
-  (field === 'publicFacts' ? template.publicFacts : settingsOf(template)[CORE_FIELD_KEYS[field]]) as Stored;
-/** The template with one lasting line in its field. A 核心卡 field of a shape nobody can write (see `cardEditable`) is left alone. */
+/** 个人资料, name → text; null when it is stored in a shape its editor does not write. */
+const factsOf = (template: NewsTemplate): Record<string, string> | null => {
+  const facts = settingsOf(template).profileFacts ?? {};
+  return plain(facts) && Object.values(facts).every((text) => typeof text === 'string')
+    ? (facts as Record<string, string>)
+    : null;
+};
+/** The entry of 个人资料 a line is added to, and its words: 「名称：内容」, or 其他 for a line that names none. */
+export function factEntry(line: string): [name: string, text: string] {
+  const [, name = '其他', text = line] = /^([^：]{1,24})：(.+)$/u.exec(line) ?? [];
+  return [name.trim(), text.trim()];
+}
+/** 个人资料 with the lasting line in it: in place of the old words of one entry, else added to the entry it names, a new one if need be. */
+function withFact(facts: Record<string, string>, lasting: LastingLine): Record<string, string> {
+  const texts = Object.values(facts);
+  if (holder(texts, lasting.replaces) !== null) {
+    const next = withLine(texts, lasting);
+    return Object.fromEntries(Object.keys(facts).map((name, at) => [name, next[at]!]));
+  }
+  const [name, text] = factEntry(lasting.text);
+  const stored = Object.hasOwn(facts, name) ? facts[name] : undefined;
+  return { ...facts, [name]: withLine(stored, { field: lasting.field, text }) as string };
+}
+const storedField = (template: NewsTemplate, field: LastingField): Stored => {
+  if (field === 'persona' || field === 'publicFacts') return template[field] as Stored;
+  if (field === 'profileFacts') return Object.values(factsOf(template) ?? {});
+  return settingsOf(template)[CORE_FIELD_KEYS[field]] as Stored;
+};
+/** The template with one lasting line in its field. A setting of a shape its editor cannot write is left alone. */
 function putLasting<T extends NewsTemplate>(template: T, lasting: LastingLine): T {
-  if (lasting.field === 'publicFacts')
-    return { ...template, publicFacts: withLine(storedField(template, 'publicFacts') ?? [], lasting) };
+  const { field } = lasting;
+  const stored = storedField(template, field);
+  if (field === 'persona') return { ...template, persona: withLine(stored, lasting) };
+  if (field === 'publicFacts') return { ...template, publicFacts: withLine(stored ?? [], lasting) };
   const settings = settingsOf(template);
-  if (!cardEditable(settings, lasting.field)) return template;
-  const key = CORE_FIELD_KEYS[lasting.field];
-  const canon = plain(template.authorCanon) ? template.authorCanon : { kind: 'author_canon' };
-  const next = { ...settings, [key]: withLine(storedField(template, lasting.field), lasting) };
-  return { ...template, authorCanon: { ...canon, settings: next } };
+  const put = (key: string, value: unknown) => {
+    const canon = plain(template.authorCanon) ? template.authorCanon : { kind: 'author_canon' };
+    return { ...template, authorCanon: { ...canon, settings: { ...settings, [key]: value } } };
+  };
+  if (field === 'profileFacts') {
+    const facts = factsOf(template);
+    return facts ? put(field, withFact(facts, lasting)) : template;
+  }
+  return cardEditable(settings, field) ? put(CORE_FIELD_KEYS[field], withLine(stored, lasting)) : template;
 }
 
 /** By date, and in the stored order within a day: the order in which items end. */
@@ -169,17 +208,31 @@ function lastingSteps<T extends NewsTemplate>(
 export const lastingOutcomes = (template: NewsTemplate) =>
   new Map(lastingSteps(template).map(({ item, replaced }) => [item, replaced ? 'replaced' : 'added'] as const));
 const fits = (template: NewsTemplate, field: LastingField) => {
+  if (field === 'persona') return typeof template.persona === 'string' && template.persona.length <= PERSONA_MAX;
   if (field === 'publicFacts') return validPublicFacts(template.publicFacts);
   const settings = settingsOf(template);
+  if (field === 'profileFacts') {
+    const facts = factsOf(template);
+    return (
+      facts !== null &&
+      Object.values(facts).every((text) => text.length <= PROFILE_FACT_MAX) &&
+      JSON.stringify(settings).length <= SETTINGS_MAX
+    );
+  }
   return cardEditable(settings, field) && [...cardText(settings, field as CoreField)].length <= CORE_FIELD_MAX;
 };
 /** Whether every field a lasting line goes into is within its limit from then on. */
 export const lastingFits = (template: NewsTemplate) =>
   lastingSteps(template).every((step) => fits(step.template, step.field));
 
+/** What the lines of a 基础人设 or 个人资料 step are compared with: the 说话档案 and the sentences of those two fields. */
+const cardLines = (template: unknown): { text: string }[] => [
+  ...profileLines(template),
+  ...proseLines([(template as NewsTemplate).persona, settingsOf(template).profileFacts]),
+];
 /**
- * `checkIndependence` for the lasting lines of `template`: each 核心卡 line as it will read then, against every other character's lines, now
- * and after their own lasting lines. What the card reads today, and what `before` (the draft already saved) would read, was checked when it
+ * `checkIndependence` for the lasting lines of `template`: each field as it will read then, against every other character's lines, now and
+ * after their own lasting lines. What the card reads today, and what `before` (the draft already saved) would read, was checked when it
  * was written. 公开资料 are no part of that check: two characters may share a fact.
  */
 export function lastingIndependence(
@@ -188,22 +241,22 @@ export function lastingIndependence(
   others: () => readonly { characterId: string; template: unknown }[],
 ): IndependenceResult {
   const withSteps = (one: NewsTemplate) => [one, ...lastingSteps(one).map((step) => step.template)];
-  const known = new Set(
-    [template, ...(before ? withSteps(before) : [])].flatMap((one) => profileLines(one).map(({ text }) => text)),
-  );
-  const steps = lastingSteps(template).filter((step) =>
-    profileLines(step.template).some(({ text }) => !known.has(text)),
-  );
-  if (!steps.length) return { level: 'ok', hits: [] };
-  const theirs = others().flatMap(({ characterId, template: other }) =>
-    withSteps(other as NewsTemplate).map((one) => ({ characterId, template: one })),
-  );
+  const read = [template, ...(before ? withSteps(before) : [])];
+  let theirs: { characterId: string; template: NewsTemplate }[] | undefined;
   const seen = new Set<string>();
-  const hits = steps
-    .flatMap((step) => checkIndependence(template, step.template, theirs).hits)
+  const hits = lastingSteps(template)
+    .flatMap((step) => {
+      const linesOf = step.field === 'persona' || step.field === 'profileFacts' ? cardLines : profileLines;
+      const known = new Set(read.flatMap((one) => linesOf(one).map(({ text }) => text)));
+      if (linesOf(step.template).every(({ text }) => known.has(text))) return [];
+      theirs ??= others().flatMap(({ characterId, template: other }) =>
+        withSteps(other as NewsTemplate).map((one) => ({ characterId, template: one })),
+      );
+      return checkIndependence(template, step.template, theirs, linesOf).hits.filter((hit) => !known.has(hit.own));
+    })
     .filter((hit) => {
       const key = JSON.stringify([hit.characterId, hit.own, hit.text]);
-      if (known.has(hit.own) || seen.has(key)) return false;
+      if (seen.has(key)) return false;
       seen.add(key);
       return true;
     })

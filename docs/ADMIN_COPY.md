@@ -335,9 +335,9 @@ Source: `apps/player-web/src/features/admin/conversations-view.ts`, `apps/server
 | Where | Words |
 |---|---|
 | under 设定生日, a list of up to 5 one-line rows, empty by default | label **公开资料** (hover: 大家都知道的事实，最多 5 条，每条 30 字；不写口头禅和说话方式) · button **＋ 添加一条** (off at 5) |
-| under 公开资料, a list of up to 8 rows, each a date (YYYY-MM-DD, with the calendar) and one line of 50, and under them what stays once it is over; empty by default | label **近期动态** (hover: 最近发生的事，最多 8 条，每条 50 字；当天和之后 8 天内角色会知道；过期后这条去掉，留下的话写进所选的栏目（原文只出现一次就换掉，否则另加一行）) · **过期后写进** (不留 · 说话习惯 · 幽默方式 · 绝不会说的话 · 回复长短 · 公开资料) · with a field chosen **换掉原文** and **留下的话** · button **＋ 添加一条** (off at 8) · a row with a part missing cannot be saved |
-| 近期动态 in 资料改动, 草稿记录 and 版本历史, after the date and the line | （过期后不留） · （过期后公开资料：「旧」换成「新」） · （过期后公开资料：另加「新」） · （过期后公开资料：找不到唯一的原文「旧」，另加「新」） |
-| a lasting line the server refuses | 「近期动态过期后留下的话放不进它的栏目：核心卡每栏最多 300 字，公开资料最多 5 条、每条 30 字。请改短或换一栏。」 (`RECENT_NEWS_FIELD_FULL`) · 「近期动态过期后留下的话和别的角色太像了，不能保存。请换一种说法。」 (`RECENT_NEWS_TOO_CLOSE`) |
+| under 公开资料, a list of up to 8 rows, each a date (YYYY-MM-DD, with the calendar) and one line of 50, and under them what stays once it is over; empty by default | label **近期动态** (hover: 最近发生的事，最多 8 条，每条 50 字；当天和之后 8 天内角色会知道；过期后这条去掉，留下的话写进所选的栏目（原文只出现一次就换掉，否则另加一行）) · **过期后写进** (不留 · 基础人设 · 说话习惯 · 幽默方式 · 绝不会说的话 · 回复长短 · 个人资料 · 公开资料) · with a field chosen **换掉原文** and **留下的话** (placeholder under 个人资料: 如 宠物：养了一只猫) · button **＋ 添加一条** (off at 8) · a row with a part missing cannot be saved |
+| 近期动态 in 资料改动, 草稿记录 and 版本历史, after the date and the line | （过期后不留） · （过期后公开资料：「旧」换成「新」） · （过期后公开资料：另加「新」） · （过期后公开资料：找不到唯一的原文「旧」，另加「新」）; the field is named as in the picker, and a line added to 个人资料 is shown with its entry: 另加「宠物：新」, or 另加「其他：新」 when it names none |
+| a lasting line the server refuses | 「近期动态留下的话放不进栏目。上限（字）：人设 20000，核心卡 300，个人资料每项 2000，公开资料 5×30。」 (`RECENT_NEWS_FIELD_FULL`) · 「近期动态过期后留下的话和别的角色太像了，不能保存。请换一种说法。」 (`RECENT_NEWS_TOO_CLOSE`) |
 | 草稿记录 and 版本历史 | **公开资料** and **近期动态**, the lines one under another (— when there are none) |
 | a list the server refuses | the sentence of `INVALID_TEMPLATE` |
 
