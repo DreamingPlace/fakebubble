@@ -16,7 +16,7 @@ type Group = {
   members: { characterId: string; available: boolean }[];
   canChat: boolean;
 };
-type Rows = { groups: number; members: number; events: number; foreignKeyViolations: number };
+type Rows = { groups: number; members: number; events: number; renames: number; foreignKeyViolations: number };
 type Message = {
   messageId: string;
   characterId: string | null;
@@ -316,12 +316,12 @@ test('create, rename, delete and list over HTTP: CSRF and Origin on every write,
   assert.equal(await members('add-member', 'nobody', 404), 'NOT_FOUND');
   assert.deepEqual(await members('remove-member', 'jojo'), ['wei-guagua', 'chen-jimi']);
   assert.equal(await members('remove-member', 'jojo', 404), 'NOT_FOUND');
-  assert.deepEqual(await f.rows(), { groups: 1, members: 2, events: 1, foreignKeyViolations: 0 });
+  assert.deepEqual(await f.rows(), { groups: 1, members: 2, events: 1, renames: 1, foreignKeyViolations: 0 });
   const { name: _none, ...unnamed } = body();
   assert.equal((await f.call(GROUPS, actor, unnamed, 201)).group.name, '新建群聊');
   assert.deepEqual(await f.call(`${at}/delete`, actor, {}), { deleted: true });
   await f.call(`${at}/delete`, actor, {}, 404);
-  assert.deepEqual(await f.rows(), { groups: 1, members: 2, events: 0, foreignKeyViolations: 0 });
+  assert.deepEqual(await f.rows(), { groups: 1, members: 2, events: 0, renames: 0, foreignKeyViolations: 0 });
 });
 
 test('below two available characters a group keeps everything but new turns: offline and back, then deleted; the group never blocks the deletion', async (t) => {
@@ -366,12 +366,12 @@ test('below two available characters a group keeps everything but new turns: off
     ['三个', [true, true], true],
   ]);
   await until(async () => (await f.call(`${base}/delete-status`, owner, {})).state === 'deleted');
-  assert.deepEqual(await f.rows(), { groups: 2, members: 3, events: 0, foreignKeyViolations: 0 });
+  assert.deepEqual(await f.rows(), { groups: 2, members: 3, events: 0, renames: 2, foreignKeyViolations: 0 });
   // The group that lost her can take another character, and can be deleted.
   const joined = await f.call(`${GROUPS}/${pair.groupId}/add-member`, actor, { characterId: 'chen-jimi' });
   assert.equal(joined.group.canChat, true);
   await f.call(`${GROUPS}/${pair.groupId}/delete`, actor, {});
-  assert.deepEqual(await f.rows(), { groups: 1, members: 2, events: 0, foreignKeyViolations: 0 });
+  assert.deepEqual(await f.rows(), { groups: 1, members: 2, events: 0, renames: 0, foreignKeyViolations: 0 });
 });
 
 test("deleting the account leaves no row of its groups and keeps another player's", async (t) => {
@@ -383,19 +383,20 @@ test("deleting the account leaves no row of its groups and keeps another player'
   const removeOne = async (who: Client) => {
     const { group } = await f.call(GROUPS, who, { ...three, requestId: randomUUID() }, 201);
     await f.call(`${GROUPS}/${group.groupId}/remove-member`, who, { characterId: 'jojo' });
+    await f.call(`${GROUPS}/${group.groupId}/rename`, who, { name: '改名' });
   };
   await removeOne(actor);
   for (let i = 0; i < 5; i++) await f.call(GROUPS, actor, body(), 201);
   assert.equal((await f.call(GROUPS, actor, body(), 409)).error.code, 'GROUP_LIMIT_REACHED');
   await removeOne(other);
-  assert.deepEqual(await f.rows(), { groups: 7, members: 14, events: 2, foreignKeyViolations: 0 });
+  assert.deepEqual(await f.rows(), { groups: 7, members: 14, events: 2, renames: 2, foreignKeyViolations: 0 });
   // With the flag off again: the deletion does not depend on it.
   await f.flag('off');
   assert.deepEqual(await f.call(`${API}/account/delete`, actor, { password: PASSWORD, confirm: '删除' }), {
     deleted: true,
     complete: true,
   });
-  assert.deepEqual(await f.rows(), { groups: 1, members: 2, events: 1, foreignKeyViolations: 0 });
+  assert.deepEqual(await f.rows(), { groups: 1, members: 2, events: 1, renames: 1, foreignKeyViolations: 0 });
   await f.flag('all');
   assert.equal((await f.list(other)).length, 1);
 });
@@ -636,7 +637,7 @@ test('deleting a group, a character and the account take what was said in groups
     [empty.messages, empty.bubbles, empty.publications, empty.events, empty.voices, empty.memories, empty.requests],
     [0, 0, 0, 0, 0, [], []],
   );
-  assert.deepEqual(await f.rows(), { groups: 0, members: 0, events: 0, foreignKeyViolations: 0 });
+  assert.deepEqual(await f.rows(), { groups: 0, members: 0, events: 0, renames: 0, foreignKeyViolations: 0 });
 });
 
 test('three members answer one after another on the alarm alone, and a deleted first speaker leaves the replies made to it', async (t) => {

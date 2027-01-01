@@ -142,10 +142,10 @@ What a group request holds, and what it leaves out:
   the order of picking are the private chat's ([`cast-select.ts`](../../apps/server/cast/cast-select.ts)).
 - The recent messages of the group conversation, every member's replies included; the memories, short-term turns and recent purposes of
   the member who answers, from this group conversation only.
-- `groupEvents`: the members the player removed during the stretch of those messages (at most 24, the newest), read from
-  `web_group_events` when the request is frozen; absent when there are none. In the prompt, the writer's and the guard's, each is a
-  line of `messages` in its place in time: `authorKind: 'system'`, `actor: 'player'` and the words the player's page shows
-  (「你把…踢出了群聊」, with the character's published name). It has no id, so no memory can cite it. The two notes say nothing about
-  such lines. Adding a member and renaming the group are not told: neither is stored (the table's `kind` allows only
-  `member-removed`).
+- `groupEvents`: the members the player removed and the names the player gave the group during the stretch of those messages (at
+  most 24 together, the newest), in the order they happened, read from `web_group_events` and `web_group_renames` when the request
+  is frozen; absent when there are none. In the prompt, the writer's and the guard's, each is a line of `messages` in its place in
+  time: `authorKind: 'system'`, `actor: 'player'` and 「你把…踢出了群聊」 (with the character's published name, the words the player's page
+  shows) or 「你把群名改成了…」 (the page does not show renames). It has no id, so no memory can cite it. The two notes say nothing about
+  such lines. Adding a member is not told: it is not stored.
 - No closeness, no scene and no welcome line: those belong to the private chat.

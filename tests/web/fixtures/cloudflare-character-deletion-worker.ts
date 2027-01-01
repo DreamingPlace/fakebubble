@@ -9,7 +9,11 @@ import {
 } from '../../../apps/server/characters/web-character-catalog.ts';
 import { installWebCharacterDeletion } from '../../../apps/server/characters/web-character-deletion-schema.ts';
 import { WebCharacterDeletion } from '../../../apps/server/characters/web-character-deletion.ts';
-import { installWebGroupEvents, installWebGroups } from '../../../apps/server/groups/web-groups-schema.ts';
+import {
+  installWebGroupEvents,
+  installWebGroupRenames,
+  installWebGroups,
+} from '../../../apps/server/groups/web-groups-schema.ts';
 import { installWebGroupReplies } from '../../../apps/server/groups/web-group-replies-schema.ts';
 import { installWebAdminSchema } from '../../../apps/server/admin/web-admin-schema.ts';
 import { playerBilling } from '../../../apps/server/admission/web-billing.ts';
@@ -35,6 +39,7 @@ export class WebCharacterDeletionFixture extends WebRetentionFixture {
     installWebCharacterDeletion(this.store);
     installWebGroups(this.store);
     installWebGroupEvents(this.store);
+    installWebGroupRenames(this.store);
     installWebGroupReplies(this.store);
     this.deletion = new WebCharacterDeletion(this.store, this.clock);
     let actor = this.store.get<{ memberId: string; sessionId: string }>(

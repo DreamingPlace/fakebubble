@@ -125,10 +125,12 @@ export class WebGroups {
     this.owned(owner, groupId);
   }
 
-  /** The group's events from `since` (included) until `until` (excluded), for the player's page. */
+  /** The removals from `since` (included) until `until` (excluded), for the player's page. It does not show renames. */
   events(owner: GroupOwner, groupId: string, since: number, until: number): WebProviderGroupEvent[] {
     this.requireReadable(owner, groupId);
-    return groupEvents(this.store, owner.world_id, groupId, since, until);
+    return groupEvents(this.store, owner.world_id, groupId, since, until).filter(
+      (event) => event.kind === 'member-removed',
+    );
   }
 
   /** The groups, with the multiplier a turn in them is priced with now. */
@@ -219,12 +221,32 @@ export class WebGroups {
     });
   }
 
+  /** The place of the next event in the group's one sequence, whichever of the two tables it goes to. */
+  private nextEventSeq(groupId: string) {
+    return this.store.get<{ seq: number }>(
+      `SELECT coalesce(max(seq),0)+1 seq FROM (SELECT seq FROM web_group_events WHERE group_id=?
+      UNION ALL SELECT seq FROM web_group_renames WHERE group_id=?)`,
+      groupId,
+      groupId,
+    )!.seq;
+  }
+
+  /** The new name and its one event are stored together; saving the name the group already has is no event. */
   rename(owner: GroupOwner, groupId: string, value: unknown): { group: GroupView } {
     return this.store.transaction(() => {
       this.admit(owner, 'live');
       const name = this.name(value);
       const row = this.owned(owner, groupId);
       this.store.run('UPDATE web_groups SET name=? WHERE id=?', name, row.id);
+      if (name !== row.name)
+        this.store.run(
+          'INSERT INTO web_group_renames(group_id,seq,old_name,new_name,created_at) VALUES (?,?,?,?,?)',
+          row.id,
+          this.nextEventSeq(row.id),
+          row.name,
+          name,
+          this.clock.now(),
+        );
       this.touch(row.id);
       return { group: this.view({ ...row, name }) };
     });
@@ -260,12 +282,11 @@ export class WebGroups {
         members.filter((id) => id !== characterId),
       );
       this.store.run(
-        `INSERT INTO web_group_events(group_id,seq,kind,character_id,created_at)
-        SELECT ?,coalesce(max(seq),0)+1,'member-removed',?,? FROM web_group_events WHERE group_id=?`,
+        "INSERT INTO web_group_events(group_id,seq,kind,character_id,created_at) VALUES (?,?,'member-removed',?,?)",
         row.id,
+        this.nextEventSeq(row.id),
         characterId,
         this.clock.now(),
-        row.id,
       );
       this.touch(row.id);
       return { group: this.view(row) };

@@ -1679,6 +1679,18 @@
       ],
       [
         "table",
+        "web_group_renames",
+        "web_group_renames",
+        "48b60f13c93dd71e5d067fac4fa44bd145d18549b39a4fa85e5030a12c033706"
+      ],
+      [
+        "table",
+        "web_group_renames_schema",
+        "web_group_renames_schema",
+        "abd8bc4620ca090421d7547d62822b3488582da48136384ac37c64bf75e9d4b0"
+      ],
+      [
+        "table",
         "web_group_replies",
         "web_group_replies",
         "f017ed3c562d1710b39610143a0964c58e83d877978f91fa4e189ca04e633466"
@@ -3493,6 +3505,9 @@
       ],
       "web_group_events_schema": [
         { "version": 1, "sha256": "a9ffafa79e3355c54c63384f1492df282a43b2f0bffd5e02780d483b6ff8e836" }
+      ],
+      "web_group_renames_schema": [
+        { "version": 1, "sha256": "48b60f13c93dd71e5d067fac4fa44bd145d18549b39a4fa85e5030a12c033706" }
       ],
       "web_group_replies_schema": [
         { "version": 1, "sha256": "2de37dfc5dec18945835165970fc33dfc93170b49b38219289772ced87146f8e" }
@@ -5293,6 +5308,18 @@
       ],
       [
         "table",
+        "web_group_renames",
+        "web_group_renames",
+        "48b60f13c93dd71e5d067fac4fa44bd145d18549b39a4fa85e5030a12c033706"
+      ],
+      [
+        "table",
+        "web_group_renames_schema",
+        "web_group_renames_schema",
+        "abd8bc4620ca090421d7547d62822b3488582da48136384ac37c64bf75e9d4b0"
+      ],
+      [
+        "table",
         "web_group_replies",
         "web_group_replies",
         "f017ed3c562d1710b39610143a0964c58e83d877978f91fa4e189ca04e633466"
@@ -7123,6 +7150,9 @@
       "web_group_events_schema": [
         { "version": 1, "sha256": "a9ffafa79e3355c54c63384f1492df282a43b2f0bffd5e02780d483b6ff8e836" }
       ],
+      "web_group_renames_schema": [
+        { "version": 1, "sha256": "48b60f13c93dd71e5d067fac4fa44bd145d18549b39a4fa85e5030a12c033706" }
+      ],
       "web_group_replies_schema": [
         { "version": 1, "sha256": "2de37dfc5dec18945835165970fc33dfc93170b49b38219289772ced87146f8e" }
       ],
@@ -8873,6 +8903,18 @@
         "web_group_members",
         "web_group_members",
         "66a143ae926d7263d58b494cc05f50925a4b1bea1cd56ee50b582051e06b3ee5"
+      ],
+      [
+        "table",
+        "web_group_renames",
+        "web_group_renames",
+        "48b60f13c93dd71e5d067fac4fa44bd145d18549b39a4fa85e5030a12c033706"
+      ],
+      [
+        "table",
+        "web_group_renames_schema",
+        "web_group_renames_schema",
+        "abd8bc4620ca090421d7547d62822b3488582da48136384ac37c64bf75e9d4b0"
       ],
       [
         "table",
@@ -10690,6 +10732,9 @@
       ],
       "web_group_events_schema": [
         { "version": 1, "sha256": "a9ffafa79e3355c54c63384f1492df282a43b2f0bffd5e02780d483b6ff8e836" }
+      ],
+      "web_group_renames_schema": [
+        { "version": 1, "sha256": "48b60f13c93dd71e5d067fac4fa44bd145d18549b39a4fa85e5030a12c033706" }
       ],
       "web_group_replies_schema": [
         { "version": 1, "sha256": "2de37dfc5dec18945835165970fc33dfc93170b49b38219289772ced87146f8e" }
@@ -12490,6 +12535,18 @@
       ],
       [
         "table",
+        "web_group_renames",
+        "web_group_renames",
+        "48b60f13c93dd71e5d067fac4fa44bd145d18549b39a4fa85e5030a12c033706"
+      ],
+      [
+        "table",
+        "web_group_renames_schema",
+        "web_group_renames_schema",
+        "abd8bc4620ca090421d7547d62822b3488582da48136384ac37c64bf75e9d4b0"
+      ],
+      [
+        "table",
         "web_group_replies",
         "web_group_replies",
         "f017ed3c562d1710b39610143a0964c58e83d877978f91fa4e189ca04e633466"
@@ -14319,6 +14376,9 @@
       ],
       "web_group_events_schema": [
         { "version": 1, "sha256": "a9ffafa79e3355c54c63384f1492df282a43b2f0bffd5e02780d483b6ff8e836" }
+      ],
+      "web_group_renames_schema": [
+        { "version": 1, "sha256": "48b60f13c93dd71e5d067fac4fa44bd145d18549b39a4fa85e5030a12c033706" }
       ],
       "web_group_replies_schema": [
         { "version": 1, "sha256": "2de37dfc5dec18945835165970fc33dfc93170b49b38219289772ced87146f8e" }

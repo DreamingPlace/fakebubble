@@ -11,7 +11,7 @@ import { DIALOGUE } from '../../../packages/domain/dialogue.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { protocolFingerprint } from './accepted-text-protocol.ts';
 import { resolveVoiceModel, type VoiceModelBinding } from '../../../packages/contracts/audio.ts';
-import { groupKickedLine } from '../../../packages/contracts/web-groups.ts';
+import { groupKickedLine, groupRenamedLine } from '../../../packages/contracts/web-groups.ts';
 import { NEW_PLAYER_RELATIONSHIP } from '../../../packages/contracts/relationships.ts';
 import { siteVoiceModel } from './web-voice-model-setting.ts';
 import { readNaturalWriter } from './web-natural-writer.ts';
@@ -355,8 +355,8 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
       selected.every((row) => row && (row.id === input.input_message_id || allowed.has(row.id))),
     'WEB_V7_CONTEXT_SOURCE_INVALID',
   );
-  // The events of the same stretch: from the oldest message carried, or from the start when nothing was cut. A removal made after the
-  // input message is one of them, since the member writes after it. Never more of them than messages.
+  // The events of the same stretch: from the oldest message carried, or from the start when nothing was cut. One made after the
+  // input message is among them, since the member writes after it. Never more of them than messages.
   const events = group
     ? groupEvents(
         store,
@@ -543,7 +543,10 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
       ? {
           groupEvents: events.map((event) => ({
             at: event.createdAt,
-            text: groupKickedLine(templateName(store, event.characterId)),
+            text:
+              event.kind === 'renamed'
+                ? groupRenamedLine(event.newName)
+                : groupKickedLine(templateName(store, event.characterId)),
           })),
         }
       : {}),

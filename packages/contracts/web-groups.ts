@@ -8,6 +8,8 @@ export const GROUP_NAME_MAX = 20;
 export const GROUP_DEFAULT_NAME = '新建群聊';
 /** The line of a removal: the page shows it and the members' requests carry it, in the same words. */
 export const groupKickedLine = (name: string) => `你把${name}踢出了群聊`;
+/** The line of a rename, which the members' requests carry. */
+export const groupRenamedLine = (name: string) => `你把群名改成了${name}`;
 
 /** The owner's numbers for group chat (admin console, 系统 → 模型与价格). */
 export interface GroupSettings {

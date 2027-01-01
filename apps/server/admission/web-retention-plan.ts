@@ -87,6 +87,7 @@ export const RETENTION_PLAN: Readonly<Record<string, { fate: RetentionFate; why:
   web_group_events: purged(
     'which character the player removed from those groups, by group: purgeGroupsWorld (before the groups)',
   ),
+  web_group_renames: purged('the old and new names of those groups, by group: purgeGroupsWorld (before the groups)'),
   web_group_turns: purged('one row per group turn (a seed and how it ended), by world: purgeGroupTurnsWorld'),
   web_group_turn_speakers: purged('who was picked to speak in each turn, by world: purgeGroupTurnsWorld'),
   // ---- Broadcasts received and share links ----
