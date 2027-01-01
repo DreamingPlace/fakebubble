@@ -18,6 +18,7 @@ import { dangerZone } from './ui/danger-zone.ts';
 import { growBox } from './ui/grow-box.ts';
 import { exactCount, hoverValue } from './ui/hover-value.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
+import { listRead } from './ui/list-read.ts';
 import { pageHead } from './ui/page-head.ts';
 import { markDirty } from './ui/unsaved.ts';
 
@@ -69,6 +70,8 @@ export function pointsView(
     };
     isOwner: () => boolean;
     run: (work: () => Promise<void>) => Promise<void>;
+    /** Reads a page again as a page-open: a lost connection then names the page. */
+    runLatest?: (work: () => Promise<void>) => void;
     /** The question opens in place, inside the host it is given (no dialog). */
     confirm: ConfirmInPlace;
     /** How long 按规则批量补点 has to be held (default 1.5 s); tests shorten it. */
@@ -437,9 +440,16 @@ export function pointsView(
         deps.toast('共创点数已保存');
       }),
   );
+  const ccRead = listRead({
+    content: [...ccFields.map((field) => field.node), ccSave],
+    retry: () => (deps.runLatest ?? deps.run)(load),
+    disposed: deps.disposed,
+    rows: 1,
+  });
   ccBox.replaceChildren(
     // The sub-line is the heading's hover tip (the heading sits in the row of its own fields, no wrapper)
     hoverValue(h('h3', { text: '共创积分' }), '玩家写共创留言得到的点数。写给制作组的留言不算。'),
+    ccRead.node,
     ...ccFields.map((field) => field.node),
     ccProblem,
     ccSave,
@@ -476,20 +486,36 @@ export function pointsView(
   );
   amount.setAttribute('placeholder', '1–10000');
   paintReset();
+  const opening = () => {
+    if (!deps.cocreation) return;
+    ccBox.hidden = false;
+    ccRead.opening();
+  };
+  /** The page needs nothing from the server to open; only the owner's section depends on the role. */
+  async function load() {
+    paintReset();
+    const { cocreation } = deps;
+    if (!cocreation) return;
+    ccBox.hidden = false;
+    await ccRead.read(
+      () =>
+        cocreation.read().catch((caught) => {
+          // Without its tables (or without the permission) the form is simply not there.
+          if (['COCREATION_UNAVAILABLE', 'ADMIN_PERMISSION_REQUIRED'].includes(caught?.code)) return null;
+          throw caught;
+        }),
+      (settings) => {
+        if (settings) ccFill(settings);
+        else ccBox.hidden = true;
+      },
+    );
+  }
   return {
-    /** The page needs nothing from the server to open; only the owner's section depends on the role. */
-    load: async () => {
-      paintReset();
-      if (!deps.cocreation) return;
-      try {
-        ccFill(await deps.cocreation.read());
-        ccBox.hidden = false;
-      } catch {
-        /* Without migration 131 (or without the permission) the form is simply not there. */
-        ccBox.hidden = true;
-      }
-    },
+    opening,
+    load,
     clear() {
+      ccRead.clear();
+      ccBox.hidden = true;
       pending.clear();
       email.value = '';
       number.value = '';

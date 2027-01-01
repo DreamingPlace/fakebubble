@@ -5,6 +5,7 @@ import {
   type MemeQueueView,
 } from '../../../../../../packages/contracts/web-memes.ts';
 import { h } from '../../cocreation/h.ts';
+import { listRead } from '../ui/list-read.ts';
 import { openTable } from '../ui/open-table.ts';
 import { errorLine } from '../ui/error-line.ts';
 import { hoverValue } from '../ui/hover-value.ts';
@@ -29,7 +30,6 @@ export function queuePanel(deps: MemesDeps, hooks: Hooks) {
   const edits = new Map<string, Edit>();
   const ids = requestIds(deps.newRequestId);
   let busy = false;
-  let ticket = 0;
 
   const error = h('p', { class: 'mm-error', attrs: { role: 'alert' }, hidden: true });
   const editOf = (item: MemeQueueItem): Edit => {
@@ -187,35 +187,36 @@ export function queuePanel(deps: MemesDeps, hooks: Hooks) {
       { label: '不要所选', run: (rows) => dismiss(rows) },
     ],
   });
-  const root = h('div', { class: 'mm-queue' }, error, table.root);
-
-  return {
-    root,
-    pending: () => view.pending,
-    async load() {
-      const mine = ++ticket;
-      try {
-        const got = await deps.api.memesQueue();
-        if (deps.disposed() || mine !== ticket) return null;
+  const list = listRead({
+    content: [table.root],
+    retry: () => void load().catch(() => {}),
+    disposed: deps.disposed,
+  });
+  const root = h('div', { class: 'mm-queue' }, error, list.node, table.root);
+  async function load() {
+    await list.read(
+      () => deps.api.memesQueue(),
+      (got) => {
         view = got;
         const live = new Set(got.items.map((item) => item.term));
         for (const key of [...edits.keys()]) if (!live.has(key)) edits.delete(key);
         error.hidden = true;
         table.clearTicks();
         table.setRows(got.items);
-        return got;
-      } catch (caught) {
-        if (deps.disposed() || mine !== ticket) return null;
-        error.replaceChildren(errorLine(codeOf(caught)));
-        error.hidden = false;
-        return null;
-      }
-    },
+      },
+    );
+  }
+
+  return {
+    root,
+    pending: () => view.pending,
+    load,
     clear() {
-      ticket++;
+      list.clear();
       edits.clear();
       ids.clear();
       view = { items: [], pending: 0 };
+      table.setRows([]);
     },
   };
 }

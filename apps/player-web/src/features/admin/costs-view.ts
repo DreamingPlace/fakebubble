@@ -429,7 +429,7 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
   const since = statusLine('UTC');
   // A failed read says so with 重试, never 「还没有…记录」; numbers already shown stay, greyed (ui/list-state.ts).
   const state = listState({ retry: () => void deps.run(() => load()), rows: 4 });
-  const content = h('div', { class: 'ad-list-content' });
+  const content = h('div', { class: 'ad-list-content', hidden: true });
   root.replaceChildren(pageHead('消耗表', since, rangeSwitch.root, exportButton), state.node, content);
   const dailyCard = h(
     'section',
@@ -651,6 +651,10 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
     paintChart(true);
   }
   return {
+    /** The page opens: the skeleton stands before the first read starts, and no table says it is empty. */
+    opening() {
+      if (costs === null) state.loading();
+    },
     load,
     /** The chart's current choices, for tests. */
     get chartState() {
@@ -663,6 +667,8 @@ export function costsView(root: HTMLElement, deps: CostsDeps) {
       recentTotals.setRows([]);
       spend = null;
       costs = null;
+      content.hidden = true;
+      state.done(1, '');
       chartCard.hidden = true;
       chips.replaceChildren();
     },

@@ -8,6 +8,7 @@ import { h } from '../../cocreation/h.ts';
 import { markColour } from '../members-view.ts';
 import { dateTimeText } from '../system-format.ts';
 import { hoverValue } from '../ui/hover-value.ts';
+import { listRead } from '../ui/list-read.ts';
 import { historyList, type HistoryEntry } from './history-list.ts';
 import { diffGrid } from './version-history.ts';
 import { readableGroups } from './readable.ts';
@@ -36,7 +37,7 @@ export const byMark = (by: DraftBy) => ({
 
 export function draftHistory(host: DraftHistoryHost) {
   let disposed = false,
-    token = 0,
+    characterId = '',
     data: DraftHistory | null = null;
   const gone = () => disposed || host.disposed();
   const groupsHost = h('div', {
@@ -61,8 +62,12 @@ export function draftHistory(host: DraftHistoryHost) {
     canRestore: () => host.canRestore(),
     restore: (entry) => restore(entry),
   });
-  const root = h('div', { class: 'dh' }, list.root);
-  list.root.hidden = true;
+  const reads = listRead({
+    content: [list.root],
+    retry: () => void load(characterId).catch(() => {}),
+    disposed: gone,
+  });
+  const root = h('div', { class: 'dh' }, reads.node, list.root);
 
   async function restore(entry: HistoryEntry) {
     const row = data?.revisions.find((r) => r.revision === entry.version);
@@ -122,14 +127,17 @@ export function draftHistory(host: DraftHistoryHost) {
       })),
       data.draftRevision,
     );
-    list.root.hidden = false;
   }
   async function load(id: string) {
-    const mine = ++token;
-    const result = await host.api.draftHistory(id);
-    if (gone() || mine !== token) return;
-    data = result;
-    paint();
+    characterId = id;
+    await reads.read(
+      () => host.api.draftHistory(id),
+      (result) => {
+        data = result;
+        paint();
+        return [result.revisions.length, '还没有保存过的草稿。'];
+      },
+    );
   }
   return {
     /** The strip of group marks (placed above the comparison) and the list (below it). */

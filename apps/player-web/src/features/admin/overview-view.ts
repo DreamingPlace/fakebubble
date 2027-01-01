@@ -16,6 +16,7 @@ import { countLabel } from './ui/chart-math.ts';
 import { exactCount, exactMoney, hoverValue, partsText } from './ui/hover-value.ts';
 import { rollNumber } from './ui/number-roll.ts';
 import { buildSplit, figureOf, OTHER_ID, SPLITS, type Split, type SplitData } from './overview-split.ts';
+import { listRead } from './ui/list-read.ts';
 import { openTable, type OpenColumn } from './ui/open-table.ts';
 import type { MakeExport } from './export/export-dialog.ts';
 import { STATS_SHEETS } from './export/export-sheets.ts';
@@ -92,6 +93,8 @@ const modelLabel = (model: string) => (model === '' ? '未选择模型' : model)
 export type OverviewDeps = {
   load: () => Promise<OverviewView>;
   run: (work: () => Promise<void>) => Promise<void>;
+  /** Reads a page again as a page-open: a lost connection then names the page. */
+  runLatest?: (work: () => Promise<void>) => void;
   disposed: () => boolean;
   /** The page's 导出 button (without it there is none). */
   makeExport?: MakeExport | undefined;
@@ -144,6 +147,8 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
       span = /h$/.test(id) ? (id as Short) : (Number(id) as StatsRange);
       if (isShort(span) && metric === 'active') setMetric('replies');
       paintMetricTabs();
+      // The numbers on screen are still the older range's until the new ones are read.
+      content.dataset.stale = 'true';
       void deps.run(loadRange);
     },
     'm',
@@ -179,11 +184,7 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
         return;
       }
       paintTableMode();
-      void deps.run(async () => {
-        await ensureSplitView();
-        if (deps.disposed()) return;
-        paintTrend(true);
-      });
+      void deps.run(showSplit);
     },
     'm',
   );
@@ -206,12 +207,7 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
       resetHidden();
       paintSplitTabs();
       paintTableMode();
-      void deps.run(async () => {
-        await ensureSplitView();
-        if (deps.disposed()) return;
-        paintTrend(true);
-        paintSplits();
-      });
+      void deps.run(showSplit);
     },
     'm',
   );
@@ -219,6 +215,13 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
   const chart = xyChart();
   const chartBox = h('div', { class: 'ovx-pane ovx-line' }, chart.root);
   const trendEmpty = h('p', { class: 'ovx-empty', text: '还没有数据。', hidden: true });
+  // A split has its own read. While it runs, or when it failed, the chart on screen is an older choice's: it stays, greyed.
+  const plot = h('div', { class: 'ovx-plot' }, legend, chartBox, trendEmpty);
+  const trendRead = listRead({
+    content: [plot],
+    retry: () => void showSplit().catch(() => {}),
+    disposed: deps.disposed,
+  });
   const trend = h(
     'section',
     { class: 'ovx-trend', attrs: { 'aria-label': '趋势' } },
@@ -228,9 +231,8 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
       h('div', { class: 'ovx-switches' }, metricSwitch.root, splitSwitch.root),
       h('div', { class: 'ovx-tools' }, kindSwitch.root),
     ),
-    legend,
-    chartBox,
-    trendEmpty,
+    trendRead.node,
+    plot,
   );
 
   // ---- 按天 ----
@@ -551,7 +553,14 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
   }
   paintTableMode();
 
-  root.replaceChildren(head, tiles, trend, daysCard);
+  const content = h('div', { class: 'ad-list-content' }, tiles, trend, daysCard);
+  const list = listRead({
+    content: [content],
+    retry: () => (deps.runLatest ?? deps.run)(load),
+    disposed: deps.disposed,
+    rows: 6,
+  });
+  root.replaceChildren(head, list.node, content);
 
   function setMetric(next: Metric) {
     metric = next;
@@ -752,23 +761,32 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
         ? hourly.chat
         : hourly.replies
       : (splitViews.get(`${chartMetric()}|${rangeId()}`) ?? null);
-  async function ensureSplitView() {
-    if (split === 'all' || isShort(span) || !chartOn()) return;
-    const key = `${chartMetric()}|${rangeId()}`;
-    if (!splitViews.has(key)) splitViews.set(key, await deps.chart!.load(chartMetric(), rangeId()));
+  /** The read the split needs beside the range's own numbers (null when it needs none). */
+  const splitReadKey = () => (split === 'all' || isShort(span) || !chartOn() ? null : `${chartMetric()}|${rangeId()}`);
+  /** Draws the chosen split, after its read when it was not read yet. */
+  async function showSplit() {
+    const key = splitReadKey();
+    if (key && !splitViews.has(key)) {
+      plot.dataset.stale = 'true';
+      const read = await trendRead.read(
+        () => deps.chart!.load(chartMetric(), rangeId()),
+        (view) => void splitViews.set(key, view),
+      );
+      if (!read) return;
+    }
+    paintTrend(true);
+    paintSplits();
   }
   function paintSplit(replay: boolean) {
     const kindOfSplit = split as Exclude<Split, 'all'>;
     const view = splitView();
     const data: SplitData | null = view ? buildSplit(view, kindOfSplit) : null;
     const known = !!data && data.series.some((s) => s.values.some((v) => v !== null));
-    trendEmpty.textContent = !view
-      ? '正在读取…'
-      : !data
-        ? `这段时间没有${kindOfSplit === 'model' ? '按模型' : '按角色'}的数据。`
-        : metric === 'chat' && !known && kindOfSplit === 'character'
-          ? '这段时间没有按角色的聊天人数记录（下面的统计表是回复数）。'
-          : '还没有数据。';
+    trendEmpty.textContent = !data
+      ? `这段时间没有${kindOfSplit === 'model' ? '按模型' : '按角色'}的数据。`
+      : metric === 'chat' && !known && kindOfSplit === 'character'
+        ? '这段时间没有按角色的聊天人数记录（下面的统计表是回复数）。'
+        : '还没有数据。';
     trendEmpty.hidden = known;
     chartBox.hidden = !known;
     if (!data || !known) {
@@ -837,6 +855,11 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
     );
   }
   function paintTrend(replay = false) {
+    // Not read yet: the read that is on its way paints it.
+    if (split !== 'all' && !splitView()) return;
+    trendRead.clear();
+    trendRead.settle(1, '');
+    delete plot.dataset.stale;
     if (split !== 'all') {
       paintSplit(replay);
       return;
@@ -997,41 +1020,54 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
   const statsRange = (): StatsRange => (isShort(span) ? 7 : span);
   const chartOn = () => !!deps.chart && deps.chart.available?.() !== false;
   const statsOn = () => !!deps.stats && deps.stats.available?.() !== false;
-  async function loadRange() {
-    const [next, replies, chat, who] = await Promise.all([
+  async function readRange() {
+    paintSplitTabs();
+    const splitKey = splitReadKey();
+    const [next, replies, chat, who, splitRead] = await Promise.all([
       statsOn() ? deps.stats!.load(statsRange()) : Promise.resolve(null),
       isShort(span) && chartOn() ? deps.chart!.load('replies', span) : Promise.resolve(null),
       isShort(span) && chartOn() ? deps.chart!.load('chat_users', span) : Promise.resolve(null),
       chartOn() ? deps.chart!.load('chat_users', '14d').catch(() => null) : Promise.resolve(null),
+      splitKey ? deps.chart!.load(chartMetric(), rangeId()) : Promise.resolve(null),
     ]);
-    if (deps.disposed()) return;
-    stats = next;
-    hourly = { replies, chat };
-    people = who;
+    return { next, hourly: { replies, chat }, who, splitKey, splitRead };
+  }
+  function takeRange(read: Awaited<ReturnType<typeof readRange>>) {
+    stats = read.next;
+    hourly = read.hourly;
+    people = read.who;
     splitViews.clear();
-    paintSplitTabs();
-    await ensureSplitView();
-    if (deps.disposed()) return;
+    if (read.splitKey && read.splitRead) splitViews.set(read.splitKey, read.splitRead);
+    delete content.dataset.stale;
     paintAll(true);
   }
+  /** The split was changed while the range was being read: what it needs is read now. */
+  const catchUpSplit = () => (split !== 'all' && !splitView() ? showSplit() : undefined);
+  async function loadRange() {
+    if (await list.read(readRange, takeRange)) await catchUpSplit();
+  }
   async function load() {
-    const view = await deps.load();
-    if (deps.disposed()) return;
-    overview = view;
-    trend.hidden = !statsOn() && !chartOn();
-    tiles.dataset.full = String(!!view.stats);
-    daysCard.hidden = !statsOn();
-    if (exportButton) exportButton.hidden = !statsOn();
-    if (!statsOn()) {
-      stats = null;
-      paintAll();
-      if (chartOn()) await loadRange();
-      return;
-    }
-    await loadRange();
+    const read = await list.read(
+      async () => {
+        const view = await deps.load();
+        return { view, range: statsOn() || chartOn() ? await readRange() : null };
+      },
+      ({ view, range }) => {
+        overview = view;
+        trend.hidden = !statsOn() && !chartOn();
+        tiles.dataset.full = String(!!view.stats);
+        daysCard.hidden = !statsOn();
+        if (exportButton) exportButton.hidden = !statsOn();
+        if (range) return takeRange(range);
+        stats = null;
+        paintAll();
+      },
+    );
+    if (read) await catchUpSplit();
   }
   paintMetricTabs();
   return {
+    opening: list.opening,
     load,
     /** The chart's current choices, for tests. */
     get chartState() {
@@ -1045,6 +1081,7 @@ export function overviewView(root: HTMLElement, deps: OverviewDeps) {
       byCharacter.setRows([]);
       byCharacterChat.setRows([]);
       byModel.setRows([]);
+      list.clear();
       overview = null;
       stats = null;
       hourly = { replies: null, chat: null };
