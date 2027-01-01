@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../../../../apps/server/platform/store.ts';
 import { migrateWebProviderOffline } from '../../../../apps/server/generation/web-provider-migration.ts';
+import { localTime } from '../../../../packages/domain/schedule.ts';
 import type { WebRuntimeStore } from '../../../../apps/server/platform/web-store-contract.ts';
 import { configureWebProvider } from '../../../../apps/server/generation/web-provider-configuration.ts';
 import { syntheticSelection } from '../../fixtures/provider-selection.ts';
@@ -1110,5 +1111,21 @@ test("a character's own 网络梗 levels never reach the 预演 request, and its
   Object.assign(f.input, { draftRevision: saved.revision, profileHash: saved.contentHash });
   const { previewId, request } = await f.preview();
   assert.ok(!JSON.stringify(request.character).includes('memeLevel'));
+  assert.equal(f.publish(previewId).previewId, previewId);
+});
+
+test('a 预演 of a draft with 近期动态 carries only the recent items, and its proof still publishes', async (t) => {
+  const f = publishable(t);
+  f.live({ writer: 'v8p', natural: true });
+  const profile = structuredClone(f.profile);
+  const today = localTime(f.clock.now(), profile.template.schedule.timeZone).date;
+  const old = { date: '2020-01-01', text: '很久以前的事' };
+  profile.template.recentNews = [old, { date: today, text: '今天的事' }];
+  const saved = f.chars.save(f.auth, 'wei-guagua', { expectedRevision: f.input.draftRevision, profile });
+  Object.assign(f.input, { draftRevision: saved.revision, profileHash: saved.contentHash });
+  const { previewId, request } = await f.preview();
+  assert.ok(!JSON.stringify(request).includes(old.text));
+  assert.equal('recentNews' in request.character, false);
+  assert.deepEqual(request.recentNews, [{ date: today, text: '今天的事' }]);
   assert.equal(f.publish(previewId).previewId, previewId);
 });

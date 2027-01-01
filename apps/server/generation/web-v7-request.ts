@@ -37,11 +37,12 @@ import { CAST_SELECT_BUDGET, CAST_SELECT_TURNS, selectCastView } from '../cast/c
 import { readMemeLibrary } from '../memes/web-meme-library.ts';
 import { matchMemes } from '../memes/meme-match.ts';
 import { MEME_TURNS, readMemeUse, withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
+import { withoutRecentNews } from '../../../packages/contracts/recent-news.ts';
 import { castPromptHash } from './cast-prompt.ts';
 import { frozenOpening, openingForWriter } from './opening-line.ts';
 import { writerOwnNames } from './writer-own-names.ts';
 import { todayTeammates, writerTeammates } from './writer-roster.ts';
-import { todayContextAt } from './today-context.ts';
+import { recentNewsAt, todayContextAt } from './today-context.ts';
 import { groupEvents, groupOf } from '../groups/web-group-conversation.ts';
 import { MAX_RECENT_AIMS } from './writer-plan.ts';
 
@@ -516,6 +517,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
   const todayContext = v8
     ? todayContextAt(now, template.schedule.timeZone, template.birthDate, todayTeammates(teammates))
     : undefined;
+  const recentNews = natural ? recentNewsAt(now, template.schedule.timeZone, template.recentNews) : undefined;
   // The quotes of this window's bubbles (same conversation only), as `replyTo`; a request without quotes gains no key.
   const quotes = turnQuotes(store, scope.worldId, scope.conversationId, ids);
   const request: TextGenerationRequest = {
@@ -554,8 +556,8 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     ...(facts.length ? { playerFacts: facts } : {}),
     deliveryMode: 'voice',
     requiredMessageIds: members,
-    // The character's own meme settings never reach a prompt; the matched entries carry the level.
-    character: withoutMemeUse(template),
+    // The character's own meme settings never reach a prompt; the matched entries carry the level. Of her 近期动态 only `recentNews` does.
+    character: withoutRecentNews(withoutMemeUse(template)),
     // Only a snapshot that froze a cast view carries `cast`. The key is absent (not null) otherwise, so the serialized
     // request and its digest are what they were before.
     ...(cast ? { cast } : {}),
@@ -575,6 +577,7 @@ export function freezeWebV7Request(store: WebStore, operationId: string, now: nu
     ...(v8 ? { roster: teammates.map(({ card }) => card) } : {}),
     // Her birthday, a teammate's and the festivals of today and tomorrow by her own calendar; absent on an ordinary day.
     ...(todayContext ? { todayContext } : {}),
+    ...(recentNews ? { recentNews } : {}),
     // Her own names with kind and attitude (published cast file + profile settings), whatever CAST_CONTEXT_ENABLED says.
     ...(v8 ? ownNamesKey(writerOwnNames(store as never, scope.characterId, template)) : {}),
     // Her last few purposes in this conversation, read from the stored candidates of her earlier published replies (the

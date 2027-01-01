@@ -36,6 +36,7 @@ import { memesBlock, writerMemesHash } from './writer-memes.ts';
 import { ownNamesValid } from './writer-own-names.ts';
 import { validRosterBirthday } from './writer-roster.ts';
 import { validPublicFacts } from '../../../packages/contracts/public-facts.ts';
+import { validRecentNews } from '../../../packages/contracts/recent-news.ts';
 import { CORE_FIELD_KEYS } from '../../../packages/contracts/speech-profile.ts';
 import { stripReplyScripts } from './reply-script.ts';
 import { isWebResetBy, webResetContextLine } from '../../../packages/contracts/web-chat-reset.ts';
@@ -195,6 +196,16 @@ const ownFactsBlock = ({ character }: TextGenerationRequest) =>
 /** The teammates that have 公开资料, each list under its owner's name: what the guard reads. */
 const teammateFacts = (roster: TextGenerationRequest['roster']) =>
   (roster ?? []).flatMap(({ name, publicFacts }) => (publicFacts ? [{ name, publicFacts }] : []));
+
+/**
+ * The head over her own 近期动态, the last block of a natural draft's system message (after the 核心卡). Only a request with recent items
+ * has the block, so every other request keeps its prompt bytes. It has its own pin (its SHA-256, asserted in `web-recent-news`).
+ */
+export const WRITER_RECENT_NEWS_NOTE = '最近发生的事（有日期，自然提起就好，不用每次都说）：';
+const recentNewsBlock = ({ recentNews }: TextGenerationRequest) =>
+  recentNews
+    ? `\n\n${WRITER_RECENT_NEWS_NOTE}${recentNews.map(({ date, text }) => `\n- ${date} ${text}`).join('')}`
+    : '';
 
 /** A member speaks in at most this many bubbles of a group chat (each one is a voice clip); a private reply keeps its own limits. */
 export const GROUP_MAX_BUBBLES = 2;
@@ -558,6 +569,10 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
     'INVALID_TEXT_REQUEST',
   );
   ensure(
+    request.recentNews === undefined || (request.naturalWriter === true && validRecentNews(request.recentNews)),
+    'INVALID_TEXT_REQUEST',
+  );
+  ensure(
     request.chatReset === undefined ||
       (Number.isSafeInteger(request.chatReset.at) && isWebResetBy(request.chatReset.by)),
     'INVALID_TEXT_REQUEST',
@@ -633,8 +648,9 @@ export function writerDraftMessages(request: TextGenerationRequest, provider?: W
  *
  *   system = the site-wide rules (the same bytes for every character on one model, delivery mode and cast publication), then her own
  *            settings from the least to the most often edited: seed note, the cast's name cards and relations (the roster for a
- *            teammate the cast does not hold, and for one it holds only her 公开资料), her names, her 公开资料, the author canon, the persona, and last the 核心卡. Editing the persona keeps
- *            everything before it; editing the 核心卡 keeps the persona too; nothing in it changes from turn to turn.
+ *            teammate the cast does not hold, and for one it holds only her 公开资料), her names, her 公开资料, the author canon, the persona, the 核心卡, and last her 近期动态. Editing the persona keeps
+ *            everything before it; editing the 核心卡 keeps the persona too; nothing in it changes from turn to turn, and only the
+ *            近期动态 change from day to day.
  *   user   = one JSON: what the session knows and the history first, then what this turn alone decides (the selected cast items, the
  *            picked examples, the memes, the batch note, the words that go with today's context, her recent purposes, today's
  *            context and the clock).
@@ -676,7 +692,8 @@ function naturalDraftMessages(
     ownFactsBlock(request) +
     (profile.canonJson ? `\n\n作者设定（JSON）：${JSON.stringify(profile.canonJson)}` : '') +
     `\n\n你是${character.name}。\n${character.persona}` +
-    (profile.card ? `\n\n${profile.card}` : '');
+    (profile.card ? `\n\n${profile.card}` : '') +
+    recentNewsBlock(request);
   const {
     age,
     relationshipContext,

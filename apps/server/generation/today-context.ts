@@ -1,4 +1,5 @@
 import type { TodayContext } from '../../../packages/contracts/index.ts';
+import { validRecentNews, type RecentNewsItem } from '../../../packages/contracts/recent-news.ts';
 import { localTime } from '../../../packages/domain/schedule.ts';
 import { validBirthDate } from '../characters/characters.ts';
 import { CALENDAR_NAME_MAX, CALENDAR_TIERS, parseCalendarDays, type CalendarDay } from './calendar-days.ts';
@@ -7,7 +8,7 @@ import calendarData from './calendar-days.json' with { type: 'json' };
 /**
  * What is true today by the character's own calendar: her birthday, a teammate's, and the calendar days of today and tomorrow (calendar-days.json). Pure:
  * the caller reads the character's time zone and the teammates' birth dates once, when the request is frozen. Only the month and day
- * of a birth date are ever compared, and no year, age or birth date leaves this module.
+ * of a birth date are ever compared, and no year, age or birth date leaves this module. Her recent 近期动态 are picked here too.
  */
 
 /** The days of calendar-days.json (data only; see calendar-days.ts). Checked once, when this module loads. */
@@ -94,6 +95,20 @@ const sameKeys = (value: Record<string, unknown>, keys: string[]) =>
   Object.keys(value).sort().join(',') === keys.join(',');
 const named = (max: number) => (value: unknown) =>
   typeof value === 'string' && value.length > 0 && [...value].length <= max;
+
+/** An item of 近期动态 is sent on its own day and the 6 days after it. */
+const RECENT_NEWS_DAYS = 7;
+/**
+ * The stored 近期动态 that are recent at `now` by the character's calendar, in the stored order; undefined when none is. An item dated in
+ * the future waits for its day.
+ */
+export function recentNewsAt(now: number, timeZone: string, stored: unknown): RecentNewsItem[] | undefined {
+  if (!validRecentNews(stored)) return undefined;
+  const today = localTime(now, timeZone).date;
+  const oldest = shiftDate(today, 1 - RECENT_NEWS_DAYS);
+  const recent = stored.filter(({ date }) => date >= oldest && date <= today);
+  return recent.length ? recent : undefined;
+}
 
 /** A frozen `todayContext` is only read when it has exactly the shape this module writes (and is never empty). */
 export function todayContextValid(value: unknown): value is TodayContext {

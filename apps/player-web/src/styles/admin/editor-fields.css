@@ -95,6 +95,9 @@
     opacity var(--ad-t-slide) var(--ad-ease),
     transform var(--ad-t-slide) var(--ad-ease);
 }
+.account-admin-page.admin-shell .sl-row.is-dated {
+  --sl-date: 140px; /* the width of the date field */
+}
 .account-admin-page.admin-shell .sl-row.is-entering {
   opacity: 0;
   transform: translateY(-6px);
