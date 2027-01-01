@@ -274,6 +274,77 @@ test('a short question right after a reply goes back to its speaker, unless it p
   assert.notEqual(picked(), WEI, 'a statement');
 });
 
+test('a follow-up to a turn of several speakers goes to the one it asks, not always to the last', async (t) => {
+  const lines: Record<string, string> = { [JIMI]: '我不戴帽子', [JOJO]: '刚吃完火锅' };
+  const f = setup(
+    t,
+    { fixes: (characterId) => [{ index: 0, reason: 'incoherent_reply', text: lines[characterId] ?? '嗯嗯' }] },
+    2,
+    { [JOJO]: ['从小学钢琴'], [WEI]: ['从小学钢琴', '周末爱打羽毛球'] },
+  );
+  let seed = '';
+  const chain = new WebGroupChain(f.store, f.clock, f.application.admission, f.application.groups, () => seed);
+  const first = (body: string, id: string) => {
+    const picked = new Set<string>();
+    for (let index = 0; index < 40; index++) {
+      seed = `seed-${index}`;
+      const bubble = { message_id: id, body, mentioned_ids_json: null, quote_message_id: null };
+      picked.add(chain.pick(f.player, f.groupId, [bubble]).order[0]!);
+    }
+    return [...picked];
+  };
+  f.say('在吗', [JIMI, JOJO]);
+  f.close();
+  await f.answer();
+  await f.answer();
+  f.say('诶');
+  const { id } = f.messages().at(-1)!;
+  assert.deepEqual(
+    f.messages().map((message) => message.body),
+    ['在吗', lines[JIMI], lines[JOJO], '诶'],
+  );
+  assert.deepEqual(first('谁不戴啊?', id), [JIMI], 'the first speaker said it');
+  assert.deepEqual(first('哪家火锅?', id), [JOJO], 'the last speaker said it');
+  assert.deepEqual(first('为什么呀', id), [JOJO], 'both were mentioned: the last');
+  f.close();
+  await f.answer();
+  await f.answer();
+  // Only one of the two was asked.
+  f.say('在吗', [JIMI]);
+  f.close();
+  await f.answer();
+  await f.answer();
+  f.say('诶');
+  const last = f.messages().slice(-3);
+  assert.equal(last[0]!.author_id, JIMI);
+  assert.notEqual(last[1]!.author_id, JIMI);
+  const other = last[1]!.author_id;
+  assert.deepEqual(first('为什么呀', last[2]!.id), [JIMI], 'the one mentioned');
+  assert.deepEqual(first('钢琴难吗', last[2]!.id), [other], 'the 公开资料 are of the other one who replied');
+});
+
+test('a question asked while the second reply is still being written follows the first one', async (t) => {
+  // Runs while a reply's writer call is out.
+  let during: (() => void) | undefined;
+  const lost = () => {
+    during?.();
+    during = undefined;
+    return false;
+  };
+  const f = setup(t, { lost }, 2);
+  f.say('在吗', [JIMI, JOJO]);
+  f.close();
+  await f.answer();
+  during = () => f.say('为什么呀');
+  await f.answer();
+  assert.deepEqual(
+    f.messages().map((message) => message.author_id),
+    [f.messages()[0]!.author_id, JIMI, f.messages()[0]!.author_id, JOJO],
+  );
+  f.close();
+  assert.equal(f.planned().at(-2)!.character_id, JIMI);
+});
+
 test("a short question about another member's 公开资料 is no follow-up; one about the last speaker's own, or a removed member's, is", async (t) => {
   const f = setup(t, {}, 1, {
     [JOJO]: ['养了一只叫拿铁的猫', '周末爱打羽毛球'],
@@ -315,7 +386,7 @@ test("a short question about another member's 公开资料 is no follow-up; one 
 test('a word the segmenter cuts into single characters still points at the member whose 公开资料 has it', async (t) => {
   const f = setup(t, {}, 1, {
     [JOJO]: ['养了一只叫拿铁的猫', '还有一只叫豆豆的狗', '家里的鸟叫球球'],
-    [WEI]: ['在学尤克里里', '准备考研'],
+    [WEI]: ['在学尤克里里', '准备考研', '打算考雅思'],
   });
   let seed = '';
   const chain = new WebGroupChain(f.store, f.clock, f.application.admission, f.application.groups, () => seed);
@@ -338,6 +409,8 @@ test('a word the segmenter cuts into single characters still points at the membe
   assert.deepEqual(first('球球今天乖吗'), [JOJO], 'one character twice');
   assert.deepEqual(first('拿铁今天乖吗'), [JOJO], 'a name between 叫 and 的');
   assert.deepEqual(first('考研难吗'), [WEI]);
+  assert.deepEqual(first('雅思难吗'), [WEI], 'the word after a one-character verb');
+  assert.deepEqual(first('考雅思难吗'), [WEI], 'and with it');
   assert.deepEqual(first('谁不戴啊?'), [JIMI], 'no such word: still a follow-up');
 });
 

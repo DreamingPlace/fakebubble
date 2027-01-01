@@ -9,7 +9,7 @@ import { castTablesExist, latestPublication } from '../cast/cast-store.ts';
 import { writerTeammates } from '../generation/writer-roster.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
 import { openGroupTurn } from './web-group-conversation.ts';
-import { directSpeakers, isShortQuestion } from './web-group-director.ts';
+import { directSpeakers, followedSpeaker, isShortQuestion, WORDS } from './web-group-director.ts';
 import { readGroupSettings } from './web-group-settings.ts';
 import { webGroupTurnsInstalled } from './web-group-turns-schema.ts';
 import type { GroupOwner, WebGroups } from './web-groups.ts';
@@ -30,6 +30,8 @@ import type { GroupOwner, WebGroups } from './web-groups.ts';
 export const GROUP_SAFETY_REASONS = ['distress', 'hidden_setting', 'other_conversation', 'denied_ai'] as const;
 /** A member with none of the group's last lines counts as quiet. */
 const RECENT_LINES = 6;
+/** Enough messages to hold the turn before a question: at most 5 bubbles of the player and 2 of each of 8 speakers. */
+const TURN_LINES = 21;
 /** A next speaker refused for now (a full queue) is tried again after this. */
 const RETRY_MS = 2_000;
 
@@ -79,8 +81,8 @@ export class WebGroupChain {
     const { availableIds } = openGroupTurn(this.store, this.groups, owner, groupId);
     const seed = this.nextSeed();
     const { maxSpeakers, speakerWeights } = readGroupSettings(this.store);
-    const lines = this.store.all<{ id: string; author_id: string }>(
-      `SELECT id,author_id FROM messages WHERE world_id=? AND conversation_id=? AND author_kind='character'
+    const lines = this.store.all<{ author_id: string }>(
+      `SELECT author_id FROM messages WHERE world_id=? AND conversation_id=? AND author_kind='character'
       ORDER BY seq DESC LIMIT ?`,
       owner.world_id,
       groupId,
@@ -113,23 +115,40 @@ export class WebGroupChain {
       return !!card && said([card.name, ...card.aliases].map(castFold).filter((name) => [...name].length >= 2));
     };
     const known = (characterId: string) => said(factWords(cards.get(characterId)?.publicFacts));
-    // The line the player was looking at: an unanswered bubble of theirs, or a reply that arrived after they asked, is no follow-up.
-    const before = this.store.get<{ id: string }>(
-      `SELECT id FROM messages WHERE world_id=? AND conversation_id=? AND seq<(SELECT seq FROM messages WHERE id=?)
-      ORDER BY seq DESC LIMIT 1`,
+    // What the player was looking at, newest first: the replies directly before the question, and the bubbles those answered. An
+    // unanswered bubble of theirs in between leaves no replies, and one that arrived after they asked is not among them.
+    const before = this.store.all<{ kind: string; author_id: string; body: string; mentioned_ids_json: string | null }>(
+      `SELECT author_kind kind,author_id,body,mentioned_ids_json FROM messages
+      WHERE world_id=? AND conversation_id=? AND seq<(SELECT seq FROM messages WHERE id=?) ORDER BY seq DESC LIMIT ?`,
       owner.world_id,
       groupId,
       bubbles[0]!.message_id,
+      TURN_LINES,
     );
-    // Any mention, quote or name counts here, also one of a character who cannot answer now. A 公开资料 line counts only when it is
-    // another member's who can answer and not also `previous`'s own: otherwise the question is still for whoever spoke last.
+    const until = (rows: typeof before, kind: string) => {
+      const end = rows.findIndex((row) => row.kind === kind);
+      return end < 0 ? rows : rows.slice(0, end);
+    };
+    const replies = until(before, 'player');
+    // When the question touches 公开资料, it asks a member who has such a line: one of them who replied, or nobody who did.
+    const knowing = availableIds.filter(known);
+    const asked = followedSpeaker(
+      text,
+      replies
+        .filter((row) => (knowing.length ? knowing : availableIds).includes(row.author_id))
+        .map((row) => ({ characterId: row.author_id, text: castFold(row.body) }))
+        .reverse(),
+      until(before.slice(replies.length), 'character').flatMap(({ mentioned_ids_json: ids }) =>
+        ids ? (JSON.parse(ids) as string[]) : [],
+      ),
+    );
+    // Any mention, quote or name counts here, also one of a character who cannot answer now.
     const followUp =
-      !!before &&
-      before.id === lines[0]?.id &&
       isShortQuestion(body) &&
       !bubbles.some((bubble) => bubble.mentioned_ids_json || bubble.quote_message_id) &&
-      ![...cards.keys()].some(named) &&
-      (known(previous!) || !availableIds.some(known));
+      ![...cards.keys()].some(named)
+        ? asked
+        : null;
     return {
       seed,
       order: directSpeakers({
@@ -365,7 +384,6 @@ function topicWords(cast: CastDoc | undefined, characterId: string) {
   ].flatMap(castTriggerWords);
 }
 
-const WORDS = new Intl.Segmenter('zh', { granularity: 'word' });
 /** Words of a 公开资料 line that say nothing about what the line is about: a turn with one of them is about anything. */
 const FILLER_WORDS = new Set(
   (
@@ -382,6 +400,9 @@ const ANIMALS = /[猫狗兔鸟鱼龟]/gu;
  */
 const NAME_BREAKS = new Set('的了在是有会也都和跟最很我你她他它想叫吃喝看玩追弹打只个');
 
+/** One-character verbs that join the word after them when the segmenter does not know it (考/雅/思): that word counts on its own too. */
+const LEADING_VERBS = new Set('考学练去做写画唱跳听读教买养爱骑开拍刷逛烤煮种');
+
 /**
  * The words of a character's 公开资料 lines. A line is one phrase (「老家在成都」), so it is cut into its words, unlike a title. The
  * segmenter cuts a word it does not know into single characters (球/球, 拿/铁), so neighbouring ones are joined again.
@@ -390,16 +411,20 @@ function factWords(lines: readonly string[] = []) {
   return lines.map(castFold).flatMap((line) => {
     const words: string[] = [];
     let run = '';
+    const endRun = () => {
+      words.push(run);
+      if (LEADING_VERBS.has(run.charAt(0))) words.push(run.slice(1));
+      run = '';
+    };
     for (const { segment, isWordLike } of WORDS.segment(line)) {
       if (isWordLike && [...segment].length === 1 && !NAME_BREAKS.has(segment)) {
         run += segment;
         continue;
       }
-      words.push(run);
-      run = '';
+      endRun();
       if (isWordLike) words.push(segment);
     }
-    words.push(run);
+    endRun();
     return [
       ...words.filter((word) => [...word].length >= 2 && !FILLER_WORDS.has(word)),
       ...(line.match(ANIMALS) ?? []),

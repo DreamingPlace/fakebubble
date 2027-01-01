@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   directSpeakers,
+  followedSpeaker,
   isShortQuestion,
   speakerCount,
   type DirectorInput,
@@ -25,7 +26,7 @@ const input = (seed: string, extra: Partial<DirectorInput> = {}): DirectorInput 
   speakerWeights: [25, 25, 25, 25],
   members: IDS.map((id) => member(id)),
   previous: null,
-  followUp: false,
+  followUp: null,
   rating: () => undefined,
   ...extra,
 });
@@ -91,7 +92,7 @@ test('a follow-up question goes back to the one who just spoke; a plain statemen
             input(seed, {
               members: [member('a', { spokeLast: true }), member('b'), member('c', { quiet: true })],
               previous: 'a',
-              followUp: isShortQuestion(text),
+              followUp: isShortQuestion(text) ? 'a' : null,
             }),
           )[0],
       ),
@@ -110,6 +111,41 @@ test('a follow-up question goes back to the one who just spoke; a plain statemen
     assert.deepEqual(first(text), new Set(['a']), text);
   for (const text of ['我也不戴', '哈哈哈', '真的?我不信', `${'我今天'.repeat(7)}怎么办？`])
     assert.ok(!first(text).has('a'), text);
+});
+
+test('a follow-up to a member who did not speak last goes to that member, and the last speaker still waits', () => {
+  const first = (followUp: string | null) =>
+    new Set(
+      SEEDS.slice(0, 300).map(
+        (seed) =>
+          directSpeakers(
+            input(seed, {
+              members: [member('a'), member('b', { spokeLast: true }), member('c', { quiet: true })],
+              previous: 'b',
+              followUp,
+            }),
+          )[0],
+      ),
+    );
+  assert.deepEqual(first('a'), new Set(['a']));
+  assert.ok(!first(null).has('b'));
+});
+
+test('of several who replied, a question asks the one whose line it picks up, else the one mentioned, else the last', () => {
+  const lines = [
+    { characterId: 'a', text: '我不戴帽子' },
+    { characterId: 'a', text: '热' },
+    { characterId: 'b', text: '我刚吃完火锅' },
+  ];
+  assert.equal(followedSpeaker('谁不戴啊?', lines, []), 'a', 'a word of its line');
+  assert.equal(followedSpeaker('哪家火锅?', lines, ['a']), 'b', 'the line outweighs the mention');
+  assert.equal(followedSpeaker('为什么呀', lines, ['a']), 'a', 'no word of any line: the one mentioned');
+  assert.equal(followedSpeaker('帽子配火锅?', lines, ['a']), 'a', 'words of both lines tell nothing');
+  assert.equal(followedSpeaker('为什么呀', lines, []), 'b');
+  assert.equal(followedSpeaker('为什么呀', lines, ['a', 'b']), 'b', 'both mentioned');
+  assert.equal(followedSpeaker('为什么呀', lines, ['c']), 'b', 'the one mentioned did not reply');
+  assert.equal(followedSpeaker('你刚说啥', lines, []), 'b', '你, 刚 and 说 stand in any line');
+  assert.equal(followedSpeaker('为什么呀', [], ['a']), null);
 });
 
 test('the star rating toward the speaker before counts; a missing one is no rating, not zero stars', () => {
