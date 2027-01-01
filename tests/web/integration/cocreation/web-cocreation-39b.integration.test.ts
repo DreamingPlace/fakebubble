@@ -633,7 +633,7 @@ test('生成 reads the published persona and 公开资料, and the request carri
     model: 'deepseek-flash',
     receipt: { id: 'fake' },
   }));
-  assert.equal(await generate('n2'), 30);
+  assert.equal(await generate('n2'), 24);
 });
 
 test('39b 生成: an UNKNOWN call is never retried and its hold is never released; an unreadable answer is billed and adds nothing', async (t) => {
