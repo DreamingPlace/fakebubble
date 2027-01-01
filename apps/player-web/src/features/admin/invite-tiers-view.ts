@@ -3,6 +3,7 @@ import { h } from '../cocreation/h.ts';
 import { dangerZone } from './ui/danger-zone.ts';
 import { exactCount, hoverValue } from './ui/hover-value.ts';
 import { dateField } from './ui/date-field.ts';
+import { listRead } from './ui/list-read.ts';
 import { chevron } from './ui/open-table.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
 import { fillStatus, pageHead } from './ui/page-head.ts';
@@ -73,6 +74,8 @@ export interface InviteTiersDeps {
   /** Editing N and cap is the owner's alone. */
   isOwner: () => boolean;
   run: (work: () => Promise<void>) => Promise<void>;
+  /** Reads a page again as a page-open: a lost connection then names the page. */
+  runLatest?: (work: () => Promise<void>) => void;
   /** Every question opens in place, inside the host it is given (no dialog). */
   confirm: ConfirmInPlace;
   toast: (text: string) => void;
@@ -213,11 +216,11 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
     ),
     body,
   );
-  const empty = h('p', {
-    class: 'admin-hint',
-    text: '还没有邀请批次。',
-    attrs: { 'data-empty': 'true' },
-    hidden: true,
+  const region = h('div', { class: 'admin-table-region' }, h('div', { class: 'admin-table-wrap' }, table));
+  const list = listRead({
+    content: [region],
+    retry: () => (deps.runLatest ?? deps.run)(load),
+    disposed: deps.disposed,
   });
   // The open batch's codes: one element that moves under whichever row is open (a row of the same table, full width).
   const detail = h('section', { class: 'tiers-detail', hidden: true });
@@ -238,12 +241,7 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
       ]),
     ),
     form,
-    h(
-      'div',
-      { class: 'tiers-list' },
-      empty,
-      h('div', { class: 'admin-table-region' }, h('div', { class: 'admin-table-wrap' }, table)),
-    ),
+    h('div', { class: 'tiers-list' }, list.node, region),
   );
 
   /** Copy to the clipboard and say so; a refusal (no permission, no secure context) is told, never silent. */
@@ -366,8 +364,6 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
       }
     }
     body.replaceChildren(...rows);
-    empty.hidden = batches.length > 0;
-    table.hidden = batches.length === 0;
     const holders = batches.reduce((n, b) => n + b.holders, 0);
     const unused = batches.reduce((n, b) => n + unusedOf(b), 0);
     fillStatus(
@@ -641,16 +637,6 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
     );
   }
 
-  async function refreshOpen() {
-    if (!open) return;
-    const batch = batches.find((entry) => entry.id === open!.batch.id);
-    if (!batch) {
-      open = null;
-      paintDetail();
-      return;
-    }
-    await show(batch);
-  }
   async function revokeCode(code: InviteBatchCode) {
     const ok = await deps.confirm(
       { title: '撤销邀请码', message: `撤销 #${code.serial}：这个邀请码不能再被兑换。`, confirmLabel: '确认撤销' },
@@ -676,12 +662,27 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
     await load();
   }
   async function load() {
-    if (!port.inviteBatches) throw new Error('ADMIN_INVITES_UNAVAILABLE');
-    const next = await port.inviteBatches();
-    if (deps.disposed()) return;
-    batches = next;
-    paintList();
-    await refreshOpen();
+    await list.read(
+      async () => {
+        if (!port.inviteBatches) throw new Error('ADMIN_INVITES_UNAVAILABLE');
+        const next = await port.inviteBatches();
+        // The open batch's codes are read with the list, so both are of one moment.
+        const shown = next.find((entry) => entry.id === open?.batch.id);
+        return { next, shown, codes: shown ? await port.inviteBatchDetail!(shown.id) : [] };
+      },
+      ({ next, shown, codes }) => {
+        batches = next;
+        if (open && shown?.id === open.batch.id) {
+          open = { batch: shown, codes, fresh: open.fresh };
+          paintDetail();
+        } else if (open && !next.some((entry) => entry.id === open!.batch.id)) {
+          open = null;
+          paintDetail();
+        }
+        paintList();
+        return [next.length, '还没有邀请批次。'];
+      },
+    );
   }
 
   // ---- creating ---------------------------------------------------------------------------------------------------------
@@ -767,12 +768,14 @@ export function inviteTiersView(root: HTMLElement, deps: InviteTiersDeps) {
   });
 
   return {
+    opening: list.opening,
     load,
     /** The codes shown once are wiped (logout, a new session, leaving the page). */
     clearSecrets: () => {
       if (open) open.fresh = null;
     },
     clear() {
+      list.clear();
       batches = [];
       open = null;
       createPending = null;

@@ -588,7 +588,7 @@ try {
         }
         const part = (name: string) => block.locator('.sl-row').first().locator('.rn-part', { hasText: name });
         check(!(await part('留下的话').isVisible()), `${w}: nothing stays of a 近期动态 line unless a field is chosen`);
-        await part('过期后写进').locator('select').selectOption('publicFacts');
+        await part('过期后写进').locator('button', { hasText: '公开资料' }).click();
         await part('换掉原文').locator('input').fill('住在山里');
         check(
           (await part('留下的话').locator('textarea').getAttribute('maxlength')) === '30',
@@ -610,11 +610,11 @@ try {
           !!date && !!box && !!stays && stays.y >= box.y + box.height && Math.abs(stays.x - date.x) <= 1,
           `${w}: what stays sits under the date and the words`,
         );
-        const row = await Promise.all(['过期后写进', '换掉原文', '留下的话'].map((name) => part(name).boundingBox()));
+        const row = await Promise.all(['换掉原文', '留下的话'].map((name) => part(name).boundingBox()));
         check(
           row.every((one, i) => !!one && one.width > 150 && (i === 0 || one.x >= row[i - 1]!.x + row[i - 1]!.width)) &&
             new Set(row.map((one) => Math.round(one!.y))).size === 1,
-          `${w}: its field, the old words and the line are side by side`,
+          `${w}: the old words and the line are side by side`,
         );
         await block.evaluate((n: HTMLElement) => n.querySelector('.sl-row')!.scrollIntoView({ block: 'center' }));
         await wait(400);

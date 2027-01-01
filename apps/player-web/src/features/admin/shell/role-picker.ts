@@ -46,6 +46,8 @@ export function rolePicker(
 ) {
   let selected: string | null = null;
   let roles: readonly PickerRole[] = [];
+  /** The list was read: only then can the pane say that there is no role. */
+  let known = false;
   const seeds = new Map<string, boolean>();
   const drops: (() => void)[] = [];
   /**
@@ -87,7 +89,7 @@ export function rolePicker(
     const all = roles;
     const hidden = all.filter((role) => groupOf(role) !== 'live' && role.characterId !== selected);
     const roles_ = showOffline ? all : all.filter((role) => !hidden.includes(role));
-    if (!all.length) host.append(h('p', { class: 'admin-empty', text: options.emptyText }));
+    if (known && !all.length) host.append(h('p', { class: 'admin-empty', text: options.emptyText }));
     const offlineCount = all.filter((role) => groupOf(role) !== 'live').length;
     // One block per non-empty group, each with a small heading and its count. The order inside a group is this admin's.
     const lists = new Map<SidebarGroup, HTMLElement>();
@@ -277,6 +279,7 @@ export function rolePicker(
   return {
     show(next: readonly PickerRole[]) {
       roles = next;
+      known = true;
       paint();
     },
     select(characterId: string | null) {
@@ -297,6 +300,7 @@ export function rolePicker(
     clear() {
       for (const stop of drops.splice(0)) stop();
       roles = [];
+      known = false;
       selected = null;
       host.replaceChildren();
     },
