@@ -13,8 +13,11 @@ A turn's speakers are drawn once, when the turn closes, by
   rating adds and takes nothing; 0 stars counts as 0), a penalty for whoever spoke last in the group, a small boost for members
   with none of its last six lines, and a little chance from a seed stored with the turn. The penalty is a bonus of the same size when
   the turn is a follow-up: a short question (at most 20 characters; it ends with ? or ？, or holds 谁, 哪, 啥, 什么, 怎么, 为什么 or
-  吗) with no @mention, quote or character's name, sent right after that member's line. It is no follow-up either when it touches the
-  公开资料 of another member who can answer and not that member's own.
+  吗) with no @mention, quote or character's name, sent right after the replies of a turn. When several members replied, the bonus
+  goes to the one the question asks: the only one with a word of the question in a line (谁不戴啊 after 我不戴), else the only one the
+  player had @mentioned, else whoever spoke last; if that is not the last speaker, the last one keeps the penalty. A reply that arrives
+  after the question is not counted. When the question touches the 公开资料 of members who can answer, only those of them who replied
+  count, and it is no follow-up when none did.
 
 The list is saved with the first speaker's operation (`web_group_turns`, `web_group_turn_speakers`) and never drawn again.
 
@@ -111,7 +114,7 @@ natural reply (see [natural-guard.md](natural-guard.md)); a group adds two notes
 together in
 [`writer-v8.ts`](../../apps/server/generation/writer-v8.ts):
 
-- `WRITER_GROUP_SHA256 = 290b901bad3ce547c740565360c2553668c80150caaa5dfa6eab6296f34c8150`.
+- `WRITER_GROUP_SHA256 = 8682843d60b5a81a697b561d3793a48934bbb7e284367601a3c1d42fdb0ac33d`.
   `groupChatFingerprint()` covers the [writer's note](../../prompts/group/group-writer.md), the
   [guard's note](../../prompts/group/group-guard.md), the `distress` key the guard's tool gains and the number of bubbles one
   member may answer with (2). The hash is the SHA-256 of the JSON-serialized fingerprint.

@@ -37,9 +37,10 @@ The v7 writer (旧) reads none of them.
 A member's own lines also put that member on topic when a group turn's speakers are drawn ([group chat](group-chat.md)): with
 老家在成都, a turn that says 成都 or 老家. The words are those of 2 or more characters the segmenter finds in a line, without fillers
 such as 一只 or 喜欢; the neighbouring single characters it cuts an unknown word into, joined again (球/球 → 球球), where a
-one-character word such as 叫, 的 or 在 ends the join (叫/拿/铁/的/猫 → 拿铁); and the one-character animals 猫, 狗, 兔, 鸟, 鱼 and 龟
+one-character word such as 叫, 的 or 在 ends the join (叫/拿/铁/的/猫 → 拿铁), and after a leading one-character verb
+such as 考 or 学 the rest counts on its own too (考/雅/思 → 考雅思 and 雅思); and the one-character animals 猫, 狗, 兔, 鸟, 鱼 and 龟
 wherever they stand in it. They work with or without a published cast file, and whichever writer is on. A short question
-right after someone's reply goes to the member whose lines it touches, unless the one who just spoke has such a line too.
+right after a turn's replies goes to the member whose lines it touches, unless one of those who replied has such a line too.
 
 ## Pins
 

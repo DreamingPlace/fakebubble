@@ -227,7 +227,7 @@ export const groupChatFingerprint = () => [
 ];
 export const groupChatHash = () => createHash('sha256').update(JSON.stringify(groupChatFingerprint())).digest('hex');
 /** The pin: the generation Worker refuses a group request when the group notes do not hash to exactly this. */
-export const WRITER_GROUP_SHA256 = '290b901bad3ce547c740565360c2553668c80150caaa5dfa6eab6296f34c8150';
+export const WRITER_GROUP_SHA256 = '8682843d60b5a81a697b561d3793a48934bbb7e284367601a3c1d42fdb0ac33d';
 export const isGroupRequest = (request: Pick<TextGenerationRequest, 'conversation'>) =>
   request.conversation?.kind === 'group';
 /**
