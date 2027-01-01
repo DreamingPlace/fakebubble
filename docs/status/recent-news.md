@@ -9,7 +9,9 @@ that stays once the item is over (or nothing).
 `lasting: { field, text, replaces? }`. `field` is `persona` (基础人设), one of the four 核心卡 fields,
 `profileFacts` (个人资料) or `publicFacts`; `replaces` is the exact old words of that field. The key is absent when there are no items, so such a template serializes and hashes as before; there is no table and no
 migration. It is edited in 角色工作台 → 身份与展示, under [公开资料](public-facts.md), with the ordinary draft save (the character's
-edit permission), and reaches players' chats when the draft is published, as every template change does.
+edit permission), and reaches players' chats when the draft is published, as every template change does. A lasting line is typed there with
+the field it goes to; `replaces` cannot be typed: 整理台 ([AI 整理入卡](card-tidy.md)) writes it, and it stays as long as the line goes to
+the field its old words are in.
 
 ## When an item is over
 

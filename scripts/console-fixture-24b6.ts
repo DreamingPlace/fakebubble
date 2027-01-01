@@ -8,6 +8,7 @@ import { WebProviderOffline } from '../apps/server/generation/web-provider-offli
 import { DomainError } from '../packages/domain/errors.ts';
 import { WebClipDirection } from '../apps/server/characters/web-clip-direction.ts';
 import { WebCocreationTidy } from '../apps/server/cocreation/web-cocreation-tidy.ts';
+import { WebCardTidy } from '../apps/server/cocreation/web-card-tidy.ts';
 import { WebCocreationWordingGen } from '../apps/server/cocreation/web-cocreation-wordings-gen.ts';
 import { COCREATION_POOL_THEMES } from '../packages/contracts/cocreation-wordings.ts';
 import { WebAdminSpeech } from '../apps/server/characters/web-admin-speech.ts';
@@ -406,6 +407,64 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
             outputTokens: 40,
             model: 'deepseek-flash',
             receipt: { id: 'fake-tidy' },
+          };
+        },
+      },
+      { reserve() {}, settle() {}, read: () => ({}) },
+    ),
+  );
+  // AI 整理入卡 on the synthetic site: a stand-in text model that answers every run alike: a contradiction of the first words of 说话风格,
+  // additions of each kind, and the last note left out. A note with 「失败」 in it is a provider failure (an UNKNOWN call), one with
+  // 「不合格」 an answer that cannot be read.
+  previews.useCardTidy(
+    new WebCardTidy(
+      store,
+      clock,
+      {
+        model: 'deepseek-flash',
+        async completePlain(input) {
+          await sleep(600);
+          if (input.user.includes('失败')) throw new DomainError('WEB_PROVIDER_WIRE_MISMATCH');
+          const { fields, notes, today } = JSON.parse(input.user) as {
+            fields: { field: string; text?: string }[];
+            notes: unknown[];
+            today: string;
+          };
+          const speech = fields.find((place) => place.field === 'speechStyle')?.text ?? '';
+          const first = speech.split(/[。；，\n]/)[0]!;
+          const change = (field: string, part: string, text: string, replaces = '') => ({
+            field,
+            part,
+            notes: [1],
+            replaces,
+            text,
+          });
+          const changes = [
+            change('dailyLife', 'evening', '晚上会给阳台的花浇水。'),
+            first && speech.split(first).length === 2
+              ? change('speechStyle', '', `很少${first}`, first)
+              : change('speechStyle', '', '着急时会说“等等等等”。'),
+            {
+              field: 'dialogueExamples',
+              part: '日常闲聊',
+              notes: [1],
+              replaces: '',
+              player: '今天忙吗',
+              reply: ['忙完了，在浇花。'],
+            },
+            {
+              ...change('recentNews', '', '剪了短发'),
+              date: today,
+              lasting: { field: 'publicFacts', text: '短头发', replaces: '' },
+            },
+          ];
+          const leftOut = [{ note: notes.length, detail: '喜欢的颜色每天都不一样', reason: '没有合适的栏目。' }];
+          return {
+            text: input.user.includes('不合格') ? '好的' : JSON.stringify({ changes, leftOut }),
+            inputTokens: 900,
+            outputTokens: 300,
+            model: 'deepseek-flash',
+            receipt: { id: 'fake-card-tidy' },
           };
         },
       },

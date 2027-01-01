@@ -1,7 +1,7 @@
 /**
  * 共创收件箱: administrators read the ideas players leave for the official characters, pick what is useful, and add
- * it to the character's draft with the existing draft save. Nothing here publishes anything, calls a provider or
- * reviews text; every player string is rendered with textContent only.
+ * it to the character's draft with the existing draft save, or has the ticked ones sorted by AI 整理入卡 (one paid call) and checks
+ * the result in 整理台. Nothing here publishes anything; every player string is rendered with textContent only.
  */
 import { dateTimeText } from './system-format.ts';
 import {
@@ -28,6 +28,7 @@ import {
   DAY_PROMPT,
   dayPartOf,
 } from '../../../../../packages/contracts/cocreation-day.ts';
+import { cocreationDesk } from './cocreation-desk.ts';
 import { draftBox, withField, type DraftBox as Mounted } from './cocreation-draft-box.ts';
 import {
   OTHERS_UNREADABLE_TEXT,
@@ -58,6 +59,7 @@ import { rosterColours } from './ui/character-colour.ts';
 import { consoleOrder } from './ui/console-order.ts';
 import { panelKeeper, plainEl } from './ui/edit-keeper.ts';
 import { adminConnection, INTERRUPTED_LINE, isInterrupted } from '../../services/admin-connection.ts';
+import { paidButton } from './ui/paid-button.ts';
 import { segmented } from './ui/segmented.ts';
 import { relationPanel } from './cocreation-relation-panel.ts';
 import { relationsView } from './cocreation-relations-view.ts';
@@ -118,7 +120,12 @@ type Deps = {
   adoptPoints?: () => Promise<number | null>;
   /** Relation notes (two to eight characters): the panel in the detail and the view 玩家眼中的关系. Absent = neither exists. */
   relations?: Pick<CocreationRelationsClient, 'detail' | 'stats' | 'adopt' | 'reject' | 'exclude' | 'tidy'> &
-    Partial<Pick<CocreationRelationsClient, 'adoptReason'>>;
+    Partial<
+      Pick<
+        CocreationRelationsClient,
+        'adoptReason' | 'cardTidy' | 'cardDesks' | 'cardDeskSave' | 'cardDeskWrite' | 'cardDeskDrop'
+      >
+    >;
   /** 题目, the wording pool of the themes (a third view of this page). Absent = no such view. */
   wordings?: Pick<CocreationWordingsClient, 'list' | 'add' | 'edit' | 'toggle' | 'remove' | 'estimate' | 'generate'> &
     Partial<Pick<CocreationWordingsClient, 'setEnabled' | 'clear' | 'importPreview' | 'importAll'>>;
@@ -136,6 +143,8 @@ type Deps = {
 };
 
 type Template = { persona?: string; authorCanon?: { settings?: Record<string, unknown> } } & Record<string, unknown>;
+/** The answers one run of AI 整理入卡 takes. */
+const CARD_TIDY_MAX = 20;
 const STATUS_LABEL: Record<InboxStatus, string> = { new: '新', processed: '已处理', archived: '已归档' };
 const when = (ms: number) => dateTimeText(ms);
 const isField = (node: unknown) => {
@@ -180,6 +189,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   const visible = (item: InboxItem) => showOffline || !involved(item).some((id) => offlineIds.has(id));
 
   const nameOf = (id: string) => names[id] ?? id;
+  const newId = () => deps.newId?.() ?? globalThis.crypto.randomUUID();
   /** The dot of a character: the same colour as in 角色工作台 and 关系与故事. */
   const colourOf = () => rosterColours(Object.keys(names));
 
@@ -208,15 +218,13 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
       'aria-label': '搜索',
     },
   });
-  // The bulk bar: shown while rows are ticked, every action written out.
-  // Bulk select lives in the title row (Inbox3): while cards are ticked it replaces the counts.
+  // The bulk bar takes the place of the filter line while cards are ticked: how many on the left, what to do with them on the right.
   const bulkCount = h('b', { class: 'cc-bulk-count' });
-  const adoptSelected = h('button', { class: 'cc-adopt-selected', attrs: { type: 'button' }, hidden: true });
+  const adoptSelected = h('button', { class: 'cc-adopt-selected', text: '采纳所选', attrs: { type: 'button' } });
   const selectAll = h('button', {
     class: 'cc-select-all',
     text: '全选',
     attrs: { type: 'button', 'aria-label': '选择列表里的全部想法' },
-    hidden: true,
   });
   /** What could not be adopted, named per item (never silent); stays until closed. */
   const reportList = h('ul', { class: 'cc-report-list' });
@@ -228,27 +236,43 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     reportList,
     reportClose,
   );
-  const processSelected = h('button', { class: 'cc-process-selected', attrs: { type: 'button' } });
-  const archiveSelected = h('button', {
-    text: '归档所选',
-    attrs: { type: 'button' },
-    class: 'cc-archive-selected',
-    hidden: true,
-  });
-  const clearSelected = h('button', { class: 'cc-clear-selected', text: '取消选择', attrs: { type: 'button' } });
-  // 全选 is a bulk action, so it is in this bar, which shows once a card is ticked (not in the filter row).
+  const processSelected = h('button', { class: 'cc-process-selected', text: '已处理', attrs: { type: 'button' } });
+  const archiveSelected = h('button', { class: 'cc-archive-selected', text: '归档所选', attrs: { type: 'button' } });
+  /** The ticked cards that AI 整理入卡 can read: the notes about a character. */
+  const sortable = () =>
+    items.filter((item) => selected.has(item.id) && (item.kind === undefined || item.kind === 'character'));
+  const openAnswers = () => sortable().reduce((sum, item) => sum + item.answerCount - item.adoptedCount, 0);
+  const tidy = deps.relations?.cardTidy
+    ? paidButton({
+        name: 'card-tidy',
+        label: () => 'AI 整理入卡 · 1 次付费调用',
+        confirmLabel: () => '确认付费 · 1 次',
+        reasonAsTip: true,
+        reason: () => {
+          const picked = sortable();
+          if (picked.length < selected.size) return '留言条、关系与故事不能整理入卡';
+          if (new Set(picked.map((item) => item.characterId)).size > 1) return '只能选同一个角色的投稿';
+          if (openAnswers() > CARD_TIDY_MAX) return `一次最多 ${CARD_TIDY_MAX} 条`;
+          if (openAnswers() === 0) return '选中的都已经采用了';
+          return picked[0] && desk?.running(picked[0].characterId) ? '这个角色正在整理' : '';
+        },
+        onConfirm: () => void tidyTicked(),
+      })
+    : null;
+  tidy?.button.classList.add('admin-primary');
   const bulk = h(
     'div',
     { class: 'cc-bulk', attrs: { role: 'group', 'aria-label': '批量处理' }, hidden: true },
     bulkCount,
-    ...(deps.api.adoptAnswers ? [selectAll] : []),
-    ...(deps.api.adoptAnswers ? [adoptSelected] : []),
-    processSelected,
+    selectAll,
+    h('span', { class: 'cc-spacer' }),
     archiveSelected,
-    clearSelected,
+    processSelected,
+    ...(deps.api.adoptAnswers ? [adoptSelected] : []),
+    tidy?.root,
   );
   const counts = h('span', { class: 'head-status cc-counts' });
-  // Cards in a fixed grid, three to a row; the detail of the open card is a full-width row under ITS row.
+  // Cards in a fixed grid, three to a row (two in a narrow window); the detail of the open card is a full-width row under ITS row.
   const list = h('ul', { class: 'cc-list', attrs: { 'aria-label': '共创列表' } });
   // The empty sentence shows only after a read that returned nothing; while reading, a skeleton (then 「还在读取…」
   // with 重试 after 8 s); after a failed read, its sentence with 重试 (ui/list-state.ts).
@@ -263,6 +287,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   let paneFailed: string | null = null;
   // 已处理 is a table of single items, newest handled first (a row opens in place); the cards are for what waits.
   const handledHost = h('div', { class: 'cc-handled', hidden: true });
+  const filterRow = h('div', { class: 'cc-chip-row cc-filter-row' }, statusChips, starChip, query);
   const listColumn = h(
     'div',
     { class: 'cc-list-column' },
@@ -271,7 +296,8 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     h(
       'div',
       { class: 'cc-toolbar' },
-      h('div', { class: 'cc-chip-row cc-filter-row' }, statusChips, starChip, query),
+      filterRow,
+      bulk,
       h('div', { class: 'cc-chip-row cc-who-row' }, characterChips, offlineChip),
     ),
     report,
@@ -284,7 +310,8 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   // 玩家眼中的关系 is a second view of this page (only when the page has the relation client).
   const viewHost = h('div', { class: 'cr-view', hidden: true });
   const wordingsHost = h('div', { class: 'cw-view', hidden: true });
-  let showing: 'inbox' | 'relations' | 'wordings' | 'world' = 'inbox';
+  const deskHost = h('div', { class: 'cc-desk', hidden: true });
+  let showing: 'inbox' | 'desk' | 'relations' | 'wordings' | 'world' = 'inbox';
   // 世界背景, a kind of the inbox with its own table: the chip beside the characters opens its list in place of the cards.
   const worldHost = h('div', { class: 'cw-world cc-world-view', hidden: true });
   let worldNew = 0;
@@ -313,7 +340,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     showing = on ? 'world' : 'inbox';
     layout.hidden = on;
     worldHost.hidden = !on;
-    counts.hidden = on || !bulk.hidden;
+    counts.hidden = on;
     if (on) {
       renderWorldChips();
       void deps.run(async () => {
@@ -343,29 +370,68 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
         colour: (id) => colourOf()(id),
         canManage: deps.canManage,
         ...(deps.isOwner ? { isOwner: deps.isOwner } : {}),
-        newId: () => deps.newId?.() ?? globalThis.crypto.randomUUID(),
+        newId,
         status: deps.status,
         disposed: deps.disposed,
       })
     : null;
+  const { relations: port } = deps;
+  const desk =
+    port?.cardTidy && port.cardDesks && port.cardDeskSave && port.cardDeskWrite && port.cardDeskDrop
+      ? cocreationDesk(deskHost, {
+          api: {
+            cardTidy: (input) => port.cardTidy!(input),
+            cardDesks: () => port.cardDesks!(),
+            cardDeskSave: (input) => port.cardDeskSave!(input),
+            cardDeskWrite: (input) => port.cardDeskWrite!(input),
+            cardDeskDrop: (input) => port.cardDeskDrop!(input),
+          },
+          characters: deps.characters,
+          nameOf: (id) => nameOf(id),
+          colour: (id) => colourOf()(id),
+          newId,
+          status: deps.status,
+          disposed: () => gone || deps.disposed(),
+          onCount: (n) => {
+            switcher!.buttons.get('desk')!.textContent = n ? `整理台 ${n}` : '整理台';
+          },
+          onSettled: (characterId, notes) => {
+            drafts.delete(characterId);
+            deps.others?.forget();
+            // The server says where each note stands now; the ones in the list are read again.
+            const ids = new Set(notes.map((note) => note.id));
+            void (async () => {
+              for (const id of ids) if (items.some((item) => item.id === id)) await resync(id);
+              changed();
+            })();
+          },
+        })
+      : null;
+  const showView = (id: 'inbox' | 'desk' | 'relations' | 'wordings') => {
+    showing = id;
+    worldHost.hidden = true;
+    layout.hidden = id !== 'inbox';
+    deskHost.hidden = id !== 'desk';
+    viewHost.hidden = id !== 'relations';
+    wordingsHost.hidden = id !== 'wordings';
+    counts.hidden = id !== 'inbox';
+    viewStatus.hidden = id === 'inbox' || id === 'desk';
+    desk?.setVisible(id === 'desk');
+  };
   const switcher =
     relations || wordings
       ? segmented(
           '视图',
           [
             { id: 'inbox' as const, label: '投稿' },
+            ...(desk ? [{ id: 'desk' as const, label: '整理台' }] : []),
             ...(relations ? [{ id: 'relations' as const, label: '玩家眼中的关系' }] : []),
             ...(wordings ? [{ id: 'wordings' as const, label: '题目' }] : []),
           ],
           'inbox',
           (id) => {
-            showing = id;
-            worldHost.hidden = true;
-            layout.hidden = id !== 'inbox';
-            viewHost.hidden = id !== 'relations';
-            wordingsHost.hidden = id !== 'wordings';
-            counts.hidden = id !== 'inbox' || !bulk.hidden;
-            viewStatus.hidden = id === 'inbox';
+            showView(id);
+            if (id === 'desk') void desk!.load();
             if (id === 'relations' && relations)
               void deps.run(async () => {
                 await relations.load();
@@ -396,9 +462,10 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     },
   ]);
   root.replaceChildren(
-    pageHead('共创收件箱', switcher?.root, viewStatus, counts, bulk, exportButton),
+    pageHead('共创收件箱', switcher?.root, viewStatus, counts, exportButton),
     layout,
     ...(world ? [worldHost] : []),
+    ...(desk ? [deskHost] : []),
     ...(relations ? [viewHost] : []),
     ...(wordings ? [wordingsHost] : []),
   );
@@ -448,28 +515,38 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     offlineChip.hidden = offlineIds.size === 0;
     offlineChip.setAttribute('aria-pressed', String(showOffline));
   };
-  const ROW = 3;
+  // Three cards to a row, two in a narrower window. The list carries the number, so the grid and the place of the open detail agree.
+  const wide = globalThis.matchMedia?.('(min-width: 1280px)');
+  const perRow = () => (wide && !wide.matches ? 2 : 3);
+  let payFor = '';
   const renderList = () => {
+    const ROW = perRow();
+    list.dataset.perRow = String(ROW);
     empty.hidden = items.length > 0 || !loaded;
     empty.textContent =
       filter.query || filter.status || filter.starred || filter.characterId
         ? '没有符合条件的想法。'
         : '还没有玩家的想法。';
     const manage = deps.canManage();
-    archiveSelected.hidden = !manage || selected.size === 0;
-    adoptSelected.hidden = archiveSelected.hidden || !deps.api.adoptAnswers;
-    selectAll.hidden = !manage || !deps.api.adoptAnswers || items.length === 0 || selected.size === 0;
     selectAll.textContent = items.length > 0 && items.every((item) => selected.has(item.id)) ? '取消全选' : '全选';
-    adoptSelected.textContent = `采纳所选（${selected.size}）`;
-    bulk.hidden = archiveSelected.hidden || showing !== 'inbox';
-    counts.hidden = !bulk.hidden || showing !== 'inbox' || handledMode();
+    bulkCount.textContent = `已选 ${selected.size} 条`;
+    bulk.hidden = !manage || selected.size === 0 || handledMode();
+    filterRow.hidden = !bulk.hidden;
+    if (tidy) {
+      // Without the right to edit a ticked character there is nothing to sort its notes into.
+      tidy.root.hidden = !sortable().every((item) => deps.canEditCharacter?.(item.characterId) ?? true);
+      // The second press pays for the cards that were ticked at the first.
+      const ticked = [...selected].sort().join();
+      if (ticked !== payFor) tidy.disarm();
+      else tidy.refresh();
+      payFor = ticked;
+    }
+    if (switcher && desk) switcher.buttons.get('desk')!.hidden = !manage;
+    counts.hidden = showing !== 'inbox' || handledMode();
     list.hidden = handledMode();
     handledHost.hidden = !handledMode();
     starChip.hidden = handledMode();
     if (handledMode()) empty.hidden = true;
-    archiveSelected.textContent = `归档所选（${selected.size}）`;
-    processSelected.textContent = `整条标为已处理（${selected.size}）`;
-    bulkCount.textContent = `已选 ${selected.size} 条`;
     fillStatus(
       counts,
       h('span', {}, '新 ', h('b', { class: 'is-mono', text: String(items.filter((i) => i.status === 'new').length) })),
@@ -598,6 +675,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     } catch {
       /* A reader without character access sees ids instead of names. */
     }
+    if (desk && !cursor && deps.canManage()) void desk.load();
     if (handledMode()) {
       await loadHandled(false);
       return;
@@ -1550,7 +1628,6 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
 
   // ---- a relation note (two to eight characters) ---------------------------------------------------------------------
   const relationCache = new Map<string, RelationDetail>();
-  const newId = () => deps.newId?.() ?? globalThis.crypto.randomUUID();
   const relationBody = (current: InboxDetail): HTMLElement => {
     const host = h('div', { class: 'cr-host' }, h('p', { class: 'cc-target-empty', text: '…' }));
     const show = (found: RelationDetail) => {
@@ -1803,6 +1880,30 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
         showReport('没有采纳成功', [characterAdminError(caught) ?? '没有采纳成功，请稍后重试。']);
       }
     });
+  /** AI 整理入卡 over every answer of the ticked cards that is not 已采用 yet; the result is waited for in 整理台. */
+  async function tidyTicked() {
+    const picked = sortable();
+    const characterId = picked[0]?.characterId;
+    if (!desk || characterId === undefined) return;
+    await deps.run(async () => {
+      const notes: { id: string; ordinal: number }[] = [];
+      for (const item of picked) {
+        const ordinals =
+          item.adoptedCount === 0
+            ? Array.from({ length: item.answerCount }, (_, ordinal) => ordinal)
+            : (await deps.api.detail(item.id)).answers.flatMap((answer) =>
+                answer.adoptedAt === null ? [answer.ordinal] : [],
+              );
+        notes.push(...ordinals.map((ordinal) => ({ id: item.id, ordinal })));
+      }
+      if (gone || deps.disposed()) return;
+      selected.clear();
+      renderList();
+      switcher!.set('desk');
+      showView('desk');
+      void desk.tidy(characterId, notes);
+    });
+  }
   adoptSelected.addEventListener('click', () => void adoptTicked());
   selectAll.addEventListener('click', () => {
     if (items.every((item) => selected.has(item.id))) selected.clear();
@@ -2044,10 +2145,6 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   processSelected.addEventListener('click', () => {
     if (selected.size) void setStatus([...selected], 'processed');
   });
-  clearSelected.addEventListener('click', () => {
-    selected.clear();
-    renderList();
-  });
 
   const onKey = (event: Event) => {
     const e = event as KeyboardEvent;
@@ -2070,6 +2167,8 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     }
   };
   globalThis.window?.addEventListener?.('scroll', onWindowScroll, { passive: true });
+  const onWidth = () => renderList();
+  wide?.addEventListener?.('change', onWidth);
   // Held on to, so disposing still works after the page (or a test) has replaced the global document.
   const doc = document;
   doc.addEventListener('keydown', onKey);
@@ -2105,6 +2204,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
       gone = true;
       doc.removeEventListener('keydown', onKey);
       globalThis.window?.removeEventListener?.('scroll', onWindowScroll);
+      wide?.removeEventListener?.('change', onWidth);
     },
     /** Current selection, for tests and the page's busy state. */
     snapshot: () => ({ items, active, detail }),

@@ -6,6 +6,7 @@ import {
   WORDING_IMPORT_PROBLEMS,
   type WordingImportPreview,
 } from '../../../../packages/contracts/cocreation-wordings.ts';
+import { validRecentNews, type RecentNewsItem } from '../../../../packages/contracts/recent-news.ts';
 
 export type InboxStatus = 'new' | 'processed' | 'archived';
 /** How an item was handled without being adopted. */
@@ -375,6 +376,90 @@ const stars = (v: unknown) => {
   return v as number;
 };
 
+// ---- 整理台, the open result of AI 整理入卡 ----------------------------------------------------------------------------
+type DeskExample = { player: string; reply: string[] };
+/** What was typed in place of a proposal, in the shape of that proposal; `null` is the proposal as the model wrote it. */
+export type DeskEdit = { text: string } | DeskExample | { item: RecentNewsItem } | null;
+/** One proposed change: `append` adds to the field, `replace` contradicts it and stands in the place of `replaces`. */
+export type DeskChange = {
+  id: number;
+  field: string;
+  /** The situation of an example, the named part of 边界, the part of a day; '' for a field without parts. */
+  part: string;
+  kind: 'append' | 'replace';
+  edit: DeskEdit;
+  checked: boolean;
+  takenBack: boolean;
+} & (
+  | { text: string; replaces: string | null }
+  | (DeskExample & { replaces: DeskExample | null })
+  | { item: RecentNewsItem; replaces: RecentNewsItem | null }
+);
+export type CardDesk = {
+  id: string;
+  characterId: string;
+  revision: number;
+  notes: { id: string; ordinal: number }[];
+  changes: DeskChange[];
+  /** What the model did not use, or what did not fit, each with its reason. */
+  leftOut: { detail: string; reason: string }[];
+};
+export type DeskDecision = Pick<DeskChange, 'id' | 'edit' | 'checked' | 'takenBack'>;
+const deskExample = (v: unknown): DeskExample => {
+  const r = object(v);
+  return { player: string(r.player), reply: rows(r.reply).map(string) };
+};
+const deskNews = (v: unknown): RecentNewsItem => {
+  if (!validRecentNews([v])) throw invalid();
+  return v as RecentNewsItem;
+};
+const deskChange = (v: unknown): DeskChange => {
+  const r = object(v);
+  const { kind } = r;
+  if (kind !== 'append' && kind !== 'replace') throw invalid();
+  const own = {
+    id: count(r.id),
+    field: string(r.field),
+    part: string(r.part),
+    kind,
+    checked: flag(r.checked),
+    takenBack: flag(r.takenBack),
+  } as const;
+  const replaced = <T>(read: (value: unknown) => T) => (kind === 'replace' ? read(r.replaces) : null);
+  const typed = <T>(read: (value: unknown) => T) => (r.edit === null ? null : read(r.edit));
+  if ('player' in r) return { ...own, ...deskExample(r), replaces: replaced(deskExample), edit: typed(deskExample) };
+  if ('item' in r)
+    return {
+      ...own,
+      item: deskNews(r.item),
+      replaces: replaced(deskNews),
+      edit: typed((edit) => ({ item: deskNews(object(edit).item) })),
+    };
+  return {
+    ...own,
+    text: string(r.text),
+    replaces: replaced(string),
+    edit: typed((edit) => ({ text: string(object(edit).text) })),
+  };
+};
+const cardDesk = (v: unknown): CardDesk => {
+  const r = object(v);
+  return {
+    id: string(r.id),
+    characterId: string(r.characterId),
+    revision: count(r.revision),
+    notes: rows(r.notes).map((note) => {
+      const e = object(note);
+      return { id: string(e.id), ordinal: count(e.ordinal) };
+    }),
+    changes: rows(r.changes).map(deskChange),
+    leftOut: rows(r.leftOut).map((left) => {
+      const e = object(left);
+      return { detail: string(e.detail), reason: string(e.reason) };
+    }),
+  };
+};
+
 export class CocreationRelationsClient {
   private readonly request: (path: string, body: Record<string, unknown>) => Promise<unknown>;
   constructor(request: (path: string, body: Record<string, unknown>) => Promise<unknown>) {
@@ -462,6 +547,30 @@ export class CocreationRelationsClient {
   async tidy(id: string, requestId: string): Promise<TidyResult> {
     const r = object(await this.request('relation/tidy', { id, requestId }));
     return { story: string(r.story), flags: rows(r.flags).map(string) };
+  }
+  /** AI 整理入卡: one budgeted call. Its proposals go on the character's 整理台; nothing is written into the draft. */
+  async cardTidy(input: { characterId: string; notes: { id: string; ordinal: number }[]; requestId: string }) {
+    object(await this.request('card/tidy', input));
+  }
+  /** The open 整理台 of every character this administrator may edit. */
+  async cardDesks(): Promise<CardDesk[]> {
+    return rows(object(await this.request('card/desk/list', {})).desks).map(cardDesk);
+  }
+  async cardDeskSave(input: { id: string; revision: number; items: DeskDecision[] }): Promise<CardDesk> {
+    return cardDesk(await this.request('card/desk/save', input));
+  }
+  /** Every kept proposal into the draft as one revision; the desk closes. Never publishes. */
+  async cardDeskWrite(input: {
+    id: string;
+    revision: number;
+    items: DeskDecision[];
+    expectedRevision: number | null;
+    acceptSimilar: boolean;
+  }) {
+    return { revision: count(object(await this.request('card/desk/write', input)).revision) };
+  }
+  async cardDeskDrop(input: { id: string; revision: number }) {
+    object(await this.request('card/desk/drop', input));
   }
 }
 

@@ -229,7 +229,8 @@
 .account-admin-page.admin-shell #admin-cocreation .cc-area {
   position: relative;
   display: block;
-  min-height: var(--ta-min);
+  /* --cc-min: a box for one line, and every box of 整理台, starts at one line */
+  min-height: var(--cc-min, var(--ta-min));
   max-height: var(--ta-max);
   overflow-y: auto;
   background: transparent;
@@ -239,6 +240,9 @@
 }
 .account-admin-page.admin-shell #admin-cocreation .cc-area:focus {
   border-color: var(--ad-primary);
+}
+.account-admin-page.admin-shell :is(.cc-area[data-grow="one"], .cc-desk .cc-area) {
+  --cc-min: var(--fld-h);
 }
 /* the inserted passage: lit for a moment (the select motion, 200 ms; no motion at all with reduced motion) */
 .account-admin-page.admin-shell #admin-cocreation .cc-mirror mark.cc-hit {

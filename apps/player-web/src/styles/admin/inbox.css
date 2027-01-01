@@ -45,7 +45,6 @@ a.cocreation-badge:focus-visible {
   overflow: auto;
   align-content: start;
 }
-#admin-cocreation > .cc-bulk,
 #admin-cocreation > .cc-empty,
 #admin-cocreation > .cc-more {
   grid-column: 1;
@@ -70,10 +69,6 @@ a.cocreation-badge:focus-visible {
   display: flex;
   align-items: center;
   min-height: 44px;
-}
-.cc-bulk {
-  display: flex;
-  gap: 8px;
 }
 .cc-list {
   list-style: none;

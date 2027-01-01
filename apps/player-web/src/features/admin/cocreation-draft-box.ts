@@ -20,7 +20,7 @@ import {
 } from '../../../../../packages/contracts/speech-profile.ts';
 import { h } from '../cocreation/h.ts';
 import { BOUNDARY_LABELS } from './character-canon.ts';
-import { fitBox, growBox } from './ui/grow-box.ts';
+import { fitBox, growBox, type GrowKind } from './ui/grow-box.ts';
 
 /**
  * the right side of 共创收件箱. It shows the CURRENT draft text of the target field as ONE editable box, and 加入草稿
@@ -139,7 +139,7 @@ export const DRAFT_BOX_ERROR = {
 } as const;
 
 /** The limit one joined text of this field is over, as the sentence to show; null when it fits. */
-function textOver(field: AdoptTarget, text: string, part?: DayPart): string | null {
+export function textOver(field: AdoptTarget, text: string, part?: DayPart): string | null {
   const length = [...text.trim()].length;
   if (field === 'dailyLife') return part && length > DAY_PART_MAX[part] ? DRAFT_BOX_ERROR.DAILY_TOO_LONG : null;
   const core = CORE_FIELDS.some((name) => CORE_FIELD_KEYS[name] === field);
@@ -148,12 +148,17 @@ function textOver(field: AdoptTarget, text: string, part?: DayPart): string | nu
 
 const HIGHLIGHT_MS = 1500;
 const MOTION_MS = 200;
+/** What stays visible above a coloured piece a box is scrolled to. */
+const MARK_TOP = 12;
 
-/** A multi-line box that shows where the inserted passage is (a mirror under the text) and grows with its content. */
-function textBox(value: string, label: string, readOnly: boolean, onEdit: () => void) {
+/** A piece of a box's text, and the class of the colour under it. */
+export type MarkedText = { text: string; mark?: string };
+
+/** A box that shows where a passage is (a mirror under the text) and grows with its content. */
+export function textBox(value: string, label: string, readOnly: boolean, onEdit: () => void, kind: GrowKind = 'para') {
   const mirror = h('div', { class: 'cc-mirror', attrs: { 'aria-hidden': 'true' } });
   // The shared growing box (10 lines, then it scrolls inside); the mirror under it follows its height.
-  const area = growBox(h('textarea', { class: 'cc-area', attrs: { 'aria-label': label, 'data-was': value } }), 'para');
+  const area = growBox(h('textarea', { class: 'cc-area', attrs: { 'aria-label': label, 'data-was': value } }), kind);
   area.value = value;
   if (readOnly) area.setAttribute('readonly', '');
   const wrap = h('div', { class: 'cc-area-wrap' }, mirror, area);
@@ -175,6 +180,22 @@ function textBox(value: string, label: string, readOnly: boolean, onEdit: () => 
   const api = {
     wrap,
     area,
+    /** Colours pieces of the text until the next edit; together the pieces are the whole text. */
+    paint(pieces: readonly MarkedText[]) {
+      clearMark();
+      // The mirror's last line has the height of the box's: a text that ends in a line break needs something after it.
+      mirror.replaceChildren(
+        ...pieces.map(({ text, mark }) => (mark ? h('mark', { class: mark, text }) : text)),
+        '\u200b',
+      );
+      mirror.scrollTop = area.scrollTop;
+    },
+    /** Scrolls the box to its first coloured piece. */
+    toMark() {
+      const first = mirror.querySelector<HTMLElement>('mark');
+      if (!first) return;
+      area.scrollTop = Math.max(0, first.offsetTop - MARK_TOP);
+    },
     /** Puts `note` into the text at `at` (the caret) and lights it for a moment. */
     insert(note: string, at: number | 'end') {
       const current = area.value;
