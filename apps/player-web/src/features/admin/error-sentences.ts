@@ -38,6 +38,9 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   INVALID_CANON_VALUE: '结构化设定包含无效值，请核对 JSON 层级和字段。',
   INVALID_CHARACTER_ALIASES: '身份别名需包含人设名称，最多 35 个，并明确为虚构角色。',
   INVALID_CANON_EVENTS: '设定事件需明确作者设定、虚构世界及本角色知情范围。',
+  RECENT_NEWS_FIELD_FULL:
+    '近期动态过期后留下的话放不进它的栏目：核心卡每栏最多 300 字，公开资料最多 5 条、每条 30 字。请改短或换一栏。',
+  RECENT_NEWS_TOO_CLOSE: '近期动态过期后留下的话和别的角色太像了，不能保存。请换一种说法。',
   INVALID_DAILY_LIFE: '一天的安排只能写早上、中午、下午、晚上、深夜和一整天的故事，每一栏不能超过字数上限。',
   PROFILE_CODE_TAKEN: '这个角色代码已被别的角色使用（大小写不分）。',
   INVALID_PROFILE_CODE: '角色代码须是 2–12 位的字母、数字、_ 或 -。',

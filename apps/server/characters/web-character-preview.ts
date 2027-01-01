@@ -16,6 +16,7 @@ import {
 } from './web-character-catalog.ts';
 import { NEW_PLAYER_RELATIONSHIP } from '../../../packages/contracts/relationships.ts';
 import { withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
+import { requestCharacter } from '../generation/recent-news.ts';
 import {
   mergeOwnNames,
   ownNamesFromAliases,
@@ -102,11 +103,29 @@ export function currentWebPreview(store: BusinessStore, now: number, row: WebPre
       request.scope.worldId === 'admin-preview-' + row.id &&
       request.scope.conversationId === row.id &&
       request.scope.characterId === row.character_id &&
-      contentHash(withoutMemeUse(request.character)) ===
-        contentHash(withoutMemeUse((JSON.parse(revision.profile_json) as WebCharacterProfile).template)),
+      // As the card read when the request was built: an item of 近期动态 may end while the 预演 waits.
+      readsCard(request, (JSON.parse(revision.profile_json) as WebCharacterProfile).template, request.now),
     'PREVIEW_REQUEST_CHANGED',
   );
   return request;
+}
+/** Whether the character of a stored 预演 request is this template's card as it reads at `at`. */
+export const readsCard = (request: TextGenerationRequest, template: WebCharacterProfile['template'], at: number) =>
+  contentHash(withoutMemeUse(request.character)) === contentHash(requestCharacter(template, at));
+/** Whether publish can accept this 预演 as proof now: DeepSeek evidence, in the style players get now, of the card as it reads now. */
+function provesNow(store: Pick<BusinessStore, 'get' | 'has'>, now: number, row: WebPreviewJob) {
+  if (row.evidence_kind !== 'deepseek') return false;
+  const request = JSON.parse(row.request_json) as TextGenerationRequest;
+  const revision = store.get<{ profile_json: string }>(
+    'SELECT profile_json FROM web_character_revisions WHERE character_id=? AND revision=?',
+    row.character_id,
+    row.revision,
+  );
+  return (
+    !!revision &&
+    inLiveStyle(store, row.prompt_hash, request) &&
+    readsCard(request, (JSON.parse(revision.profile_json) as WebCharacterProfile).template, now)
+  );
 }
 /** The admin's own synthetic input, read back from the immutable stored request; admin-only routes. */
 function previewInput(requestJson: string): string | null {
@@ -117,7 +136,7 @@ function previewInput(requestJson: string): string | null {
     return null;
   }
 }
-export function webPreviewDTO(store: Pick<BusinessStore, 'get' | 'has'>, row: WebPreviewJob) {
+export function webPreviewDTO(store: Pick<BusinessStore, 'get' | 'has'>, now: number, row: WebPreviewJob) {
   return {
     previewId: row.id,
     characterId: row.character_id,
@@ -127,8 +146,8 @@ export function webPreviewDTO(store: Pick<BusinessStore, 'get' | 'has'>, row: We
     errorCode: row.error_code,
     input: previewInput(row.request_json),
     createdAt: row.created_at,
-    // Whether publish can accept this 预演 as proof (DeepSeek evidence in the style players get now); the 发布 list offers just these.
-    publishProof: row.evidence_kind === 'deepseek' && inLiveStyle(store, row.prompt_hash, JSON.parse(row.request_json)),
+    // The 发布 list offers just these.
+    publishProof: provesNow(store, now, row),
     result: row.result_json ? JSON.parse(row.result_json) : null,
   };
 }
@@ -230,7 +249,7 @@ export class WebCharacterPreviews {
       );
       if (prior) {
         ensure(prior.request_hash === digest, 'IDEMPOTENCY_CONFLICT');
-        return webPreviewDTO(this.store, readWebPreview(this.store, prior.id));
+        return webPreviewDTO(this.store, now, readWebPreview(this.store, prior.id));
       }
       ensure(
         this.store.get<{
@@ -250,7 +269,7 @@ export class WebCharacterPreviews {
         model,
         deadlineAt: (at) => at + 600_000,
       });
-      return webPreviewDTO(this.store, readWebPreview(this.store, id));
+      return webPreviewDTO(this.store, now, readWebPreview(this.store, id));
     });
   }
   /**

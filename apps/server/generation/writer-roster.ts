@@ -5,6 +5,7 @@ import { castTablesExist, latestPublication } from '../cast/cast-store.ts';
 import { validBirthDate } from '../characters/characters.ts';
 import { publishedWebCharacters } from '../characters/web-character-catalog.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
+import { settledAt } from './recent-news.ts';
 
 /**
  * The v8 writer's teammates. Every other character on the home page, in the console's catalog order (the same
@@ -33,7 +34,12 @@ export interface WriterTeammate {
   birthDate?: unknown;
 }
 
-export function writerTeammates(store: Pick<BusinessStore, 'get' | 'all' | 'has'>, selfId: string): WriterTeammate[] {
+/** `now`: a teammate's 公开资料 are read as they stand then (a 近期动态 that is over may have left its line there). */
+export function writerTeammates(
+  store: Pick<BusinessStore, 'get' | 'all' | 'has'>,
+  selfId: string,
+  now: number,
+): WriterTeammate[] {
   // No durable catalog (an offline store that never installed it): nobody else is published, so there is no roster.
   if (!store.has('web_character_catalog')) return [];
   const doc = castTablesExist(store) ? latestPublication(store)?.doc : undefined;
@@ -43,7 +49,7 @@ export function writerTeammates(store: Pick<BusinessStore, 'get' | 'all' | 'has'
       const card = doc?.characters.find((c) => c.characterId === entry.characterId);
       const birthDate = entry.template.birthDate;
       const birthday = rosterBirthday(birthDate);
-      const facts = entry.template.publicFacts;
+      const facts = settledAt(entry.template, now).publicFacts;
       const known = {
         ...(birthday ? { birthday } : {}),
         ...(validPublicFacts(facts) ? { publicFacts: facts } : {}),
