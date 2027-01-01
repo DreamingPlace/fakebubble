@@ -48,6 +48,7 @@ import {
   type MemeListInput,
   type MemeQueueView,
 } from '../../../packages/contracts/web-memes.ts';
+import { settledAt } from '../generation/recent-news.ts';
 import { publishedWebCharacters } from '../characters/web-character-catalog.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import type { WebCharacterAdmin } from '../characters/web-character-admin.ts';
@@ -287,7 +288,8 @@ export class WebCastAdmin {
                 characterId: entry.characterId,
                 displayName: entry.presentation.displayName,
                 publicDescription: entry.presentation.publicDescription,
-                template: entry.template,
+                // As the card reads today: a 近期动态 that is over has left its line in its field.
+                template: settledAt(entry.template, now),
               })),
             );
             report = built.report;

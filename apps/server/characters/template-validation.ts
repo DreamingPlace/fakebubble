@@ -7,6 +7,7 @@ import { validBirthDate } from './characters.ts';
 import { dailyLifeValid } from '../../../packages/contracts/cocreation-day.ts';
 import { MEME_OVERRIDES_MAX, isMemeLevel } from '../../../packages/contracts/web-memes.ts';
 import { validPublicFacts } from '../../../packages/contracts/public-facts.ts';
+import { lastingFits, validRecentNews } from '../../../packages/contracts/recent-news.ts';
 
 export function record(value: unknown): asserts value is Record<string, unknown> {
   ensure(value !== null && typeof value === 'object' && !Array.isArray(value), 'INVALID_ADMIN_REQUEST');
@@ -55,11 +56,13 @@ export function validatedTemplate(value: unknown): CharacterTemplate {
     'authorCanon',
     'seed',
     'publicFacts',
+    'recentNews',
   ]);
   identifier(value.id);
   // Only `true` is stored: an absent key is a finished character, so existing templates (and their hashes) are unchanged.
   ensure(value.seed === undefined || value.seed === true, 'INVALID_TEMPLATE');
   ensure(value.publicFacts === undefined || validPublicFacts(value.publicFacts), 'INVALID_TEMPLATE');
+  ensure(value.recentNews === undefined || validRecentNews(value.recentNews), 'INVALID_TEMPLATE');
   nonempty(value.name, 100);
   nonempty(value.persona, 20_000);
   ensure(
@@ -181,5 +184,7 @@ export function validatedTemplate(value: unknown): CharacterTemplate {
       }
     }
   }
+  // A lasting line of 近期动态 that would not fit its field on the day it goes there is refused now.
+  ensure(lastingFits(template), 'RECENT_NEWS_FIELD_FULL');
   return structuredClone(template);
 }

@@ -14,7 +14,8 @@ import {
 } from './web-character-catalog.ts';
 import { identifier, keys, record, validatedTemplate } from './template-validation.ts';
 import { inLiveStyle } from './web-publish-style.ts';
-import { withoutMemeUse } from '../../../packages/contracts/web-memes.ts';
+import { readsCard } from './web-character-preview.ts';
+import { settledAt } from '../generation/recent-news.ts';
 
 import { approvedCharacterMaterial, promoteCharacterMaterial } from './web-character-materials.ts';
 import { effectiveVoice, footerRequired } from './web-clip-manifest.ts';
@@ -134,7 +135,9 @@ export function publishWebCharacter(
             JSON.stringify(profile.presentation.palette ?? null) !==
               JSON.stringify(live.presentation.palette ?? null) ||
             (profile.presentation.avatar?.id ?? null) !== (live.presentation.avatar?.id ?? null)) &&
-          contentHash(withoutColour(profile)) === contentHash(withoutColour(live)),
+          // A save drops the 近期动态 that are over, so both are compared as they read now.
+          contentHash(withoutColour({ ...profile, template: settledAt(profile.template, now) })) ===
+            contentHash(withoutColour({ ...live, template: settledAt(live.template, now) })),
         'VALID_PREVIEW_REQUIRED',
       );
     const review = colourOnly ? null : verifiedReview(draft);
@@ -190,8 +193,9 @@ export function publishWebCharacter(
           request.scope.characterId === id &&
           request.scope.worldId === 'admin-preview-' + previewId &&
           request.scope.conversationId === previewId &&
-          // The writers never see the character's meme settings; `content_hash` above covers them.
-          contentHash(withoutMemeUse(request.character)) === contentHash(withoutMemeUse(template)) &&
+          // The card as it reads now: a 预演 from before an item of 近期动态 ended is of another card. What a request leaves out
+          // (the meme settings, the stored 近期动态) is covered by `content_hash` above.
+          readsCard(request, template, now) &&
           inLiveStyle(store, review.prompt_hash, request) &&
           result.provider === 'deepseek' &&
           result.reply,

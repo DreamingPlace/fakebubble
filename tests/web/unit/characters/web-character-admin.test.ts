@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Store } from '../../../../apps/server/platform/store.ts';
+import { localTime } from '../../../../packages/domain/schedule.ts';
 import { defaultSchedule } from '../../../../packages/domain/defaults.ts';
 import { WebAccountAdmin } from '../../../../apps/server/admin/web-account-admin.ts';
 import { WebCharacterAdmin } from '../../../../apps/server/characters/web-character-admin.ts';
@@ -15,6 +16,7 @@ import { WEB_PROVIDER_CATALOG } from '../../../../config/web-v1.ts';
 import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-schema.ts';
 
 function fixture(t: test.TestContext) {
+  let now = 1_800_000_000_000;
   const store = new Store(':memory:');
   t.after(() => store.close());
   // Isolated SQL unit fixture; native workerd coverage uses the complete schema113 below.
@@ -33,7 +35,7 @@ function fixture(t: test.TestContext) {
     store.run('INSERT INTO character_templates VALUES (?,1,?)', item.characterId, JSON.stringify(template));
     store.run("INSERT INTO web_provider_voice_bindings VALUES (?,1,'user_selected')", item.characterId);
   }
-  const clock = { now: () => 1_800_000_000_000 },
+  const clock = { now: () => now },
     origin = 'https://fixture.invalid';
   installWebAdminSchema(store);
   const accounts = new WebAccountAdmin(store, clock, origin);
@@ -47,7 +49,14 @@ function fixture(t: test.TestContext) {
     profile.template.version++;
     return profile;
   };
-  return { store, accounts, service, auth, draft, clock, origin };
+  /** Time passes, and the owner signs in again: a session does not last a day. */
+  const tick = (ms: number) => {
+    now += ms;
+    const { id } = store.get<{ id: string }>("SELECT id FROM web_admin_members WHERE role='owner'")!;
+    const again = accounts.login(accounts.issueRecoveryGrant(id).token, origin);
+    Object.assign(auth, { cookie: again.cookie, csrf: again.csrf });
+  };
+  return { store, accounts, service, auth, draft, clock, origin, tick };
 }
 
 test('approved seed import is additive, byte-preserving, idempotent and detects schema or publication drift', (t) => {
@@ -233,4 +242,73 @@ test('four-category credentials preallocate only their web capabilities; removal
   f.accounts.setPermissions(f.auth.cookie, f.auth.csrf, f.origin, member.member.id, []);
   assert.deepEqual(f.service.list(auth).characters, []);
   assert.equal(f.accounts.session(member.cookie).member.id, member.member.id);
+});
+
+const DAY = 86_400_000;
+/** The calendar date `days` after the fixture's today. */
+const dayOf = (f: ReturnType<typeof fixture>, days: number) =>
+  new Date(Date.parse(localTime(f.clock.now(), f.draft().template.schedule.timeZone).date) + days * DAY)
+    .toISOString()
+    .slice(0, 10);
+
+test('近期动态: once over, the editor shows its lasting line in its field and the next save stores that without the item', (t) => {
+  const f = fixture(t),
+    id = 'wei-guagua',
+    profile = f.draft();
+  const over = {
+    date: dayOf(f, 0),
+    text: '剪了头发',
+    lasting: { field: 'publicFacts' as const, text: '短发', replaces: '长发' },
+  };
+  const later = { date: dayOf(f, 5), text: '录歌' };
+  profile.template.publicFacts = ['留长发'];
+  profile.template.recentNews = [over, later];
+  const first = f.service.save(f.auth, id, { expectedRevision: null, profile });
+  assert.deepEqual(first.profile.template.recentNews, [over, later]);
+  f.tick(8 * DAY);
+  const shown = () => f.service.detail(f.auth, id).draft!;
+  assert.deepEqual(shown().profile.template.recentNews, [over, later], 'day 8: still there');
+  assert.deepEqual(f.service.save(f.auth, id, { expectedRevision: 1, profile }).revision, 1, 'nothing to save');
+  f.tick(DAY);
+  const day9 = shown();
+  assert.deepEqual([day9.revision, day9.contentHash], [1, first.contentHash], 'the stored revision is what it was');
+  assert.deepEqual([day9.profile.template.publicFacts, day9.profile.template.recentNews], [['留短发'], [later]]);
+  const stored = () =>
+    JSON.parse(
+      f.store.get<{ profile_json: string }>(
+        'SELECT profile_json FROM web_character_revisions WHERE character_id=? ORDER BY revision DESC LIMIT 1',
+        id,
+      )!.profile_json,
+    ).template;
+  // A page opened before the item ended sends it back: the save drops it all the same.
+  const stale = structuredClone(profile);
+  stale.template.persona += ' 已修改';
+  assert.equal(f.service.save(f.auth, id, { expectedRevision: 1, profile: stale }).revision, 2);
+  assert.deepEqual([stored().publicFacts, stored().recentNews], [['留短发'], [later]]);
+  assert.match(stored().persona, /已修改$/);
+  const last = f.service.adoptIntoDraft(f.auth, id, (own) => {
+    own.template.persona += ' 采纳';
+    return own;
+  });
+  assert.deepEqual([last.revision, stored().publicFacts], [3, ['留短发']], 'its line is written once');
+});
+
+test('近期动态: a lasting line that reads like another character’s line is refused when its item is saved', (t) => {
+  const f = fixture(t);
+  const line = '吵架的时候总是先笑一下再说话';
+  const theirs = f.draft('jojo');
+  theirs.template.authorCanon = { kind: 'author_canon', settings: { speechStyle: line } };
+  f.service.save(f.auth, 'jojo', { expectedRevision: null, profile: theirs });
+  const save = (field: 'speechHabit' | 'publicFacts', text: string, replaces?: string) => {
+    const profile = f.draft();
+    profile.template.authorCanon = { kind: 'author_canon', settings: { speechStyle: '总是先哭一下再说话' } };
+    const lasting = { field, text, ...(replaces ? { replaces } : {}) };
+    profile.template.recentNews = [{ date: dayOf(f, 0), text: '改了口头禅', lasting }];
+    return f.service.save(f.auth, 'wei-guagua', { expectedRevision: null, profile });
+  };
+  assert.throws(() => save('speechHabit', line), /RECENT_NEWS_TOO_CLOSE/);
+  // The field as it will be is what counts, not the line alone.
+  assert.throws(() => save('speechHabit', '吵架的时候总是先笑', '总是先哭'), /RECENT_NEWS_TOO_CLOSE/);
+  assert.equal(f.service.detail(f.auth, 'wei-guagua').draft, null);
+  assert.equal(save('speechHabit', '见到猫就要蹲下来打招呼').revision, 1);
 });

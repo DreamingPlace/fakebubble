@@ -33,6 +33,7 @@ import { canonicalCastJson } from '../cast/cast-validation.ts';
 import { consoleCharacterOrder, sortByConsoleOrder } from '../characters/web-character-order.ts';
 import { publishedWebCharacters } from '../characters/web-character-catalog.ts';
 import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
+import { settledAt } from '../generation/recent-news.ts';
 import { ROLE_KIND, writerOwnNames } from '../generation/writer-own-names.ts';
 import type { WebIdentity } from '../identity/web-identity.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
@@ -1038,7 +1039,8 @@ export class WebCocreationRelations extends WebCocreation {
   private generationContent(characterId: string) {
     const live = publishedWebCharacters(this.store).find((entry) => entry.characterId === characterId);
     ensure(live, 'NOT_FOUND');
-    const { template, presentation } = live;
+    const { presentation } = live;
+    const template = settledAt(live.template, this.clock.now());
     const cast = castTablesExist(this.store) ? latestPublication(this.store)?.doc : undefined;
     const card = cast?.characters.find((c) => c.characterId === characterId);
     const aliases = [
