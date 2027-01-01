@@ -216,6 +216,15 @@
   margin-top: var(--ad-sp-4);
 }
 /* 批量导入 (the owner's): the panel under its button */
+.account-admin-page.admin-shell .cw-import-error {
+  padding: 10px 14px;
+  border-radius: var(--ad-radius);
+  background: var(--ad-danger-soft);
+  color: var(--ad-danger);
+}
+.account-admin-page.admin-shell .cw-import-error[hidden] {
+  display: none;
+}
 .account-admin-page.admin-shell .cw-import {
   margin: 0;
 }

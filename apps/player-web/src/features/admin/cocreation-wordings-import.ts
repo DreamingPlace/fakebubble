@@ -44,7 +44,7 @@ export function wordingsImport(opener: HTMLButtonElement, deps: Deps) {
   const paste = growBox(h('textarea', { attrs: { 'aria-label': '粘贴 JSON 或文字' } }), 'para', { multiline: true });
   const check = h('button', { class: 'admin-secondary', text: '预览', attrs: { type: 'button' } });
   const go = h('button', { class: 'admin-primary', text: '导入', attrs: { type: 'button' } });
-  const error = h('div', { class: 'cw-error', attrs: { role: 'alert' }, hidden: true });
+  const error = h('div', { class: 'cw-import-error', attrs: { role: 'alert' }, hidden: true });
   const result = h('div', { class: 'cw-import-result', hidden: true });
   let enabled = false;
   let busy = false;
