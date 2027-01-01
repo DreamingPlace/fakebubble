@@ -754,7 +754,17 @@ try {
           () => true,
           () => false,
         );
-      await page.waitForTimeout(600); // the sheet has eased in
+      // the sheet has eased in (a busy machine takes longer than the 260 ms); one that never opens is caught by the reading below
+      await page
+        .waitForFunction(
+          () => {
+            const style = getComputedStyle(document.querySelector('.vs-sheet')!);
+            return style.opacity === '1' && style.transform === 'none';
+          },
+          null,
+          { timeout: 5000 },
+        )
+        .catch(() => undefined);
       const seen = await page.evaluate(() => {
         const box = document.querySelector('.vs-widget-box');
         if (!box) return null;
