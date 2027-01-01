@@ -44,6 +44,7 @@ import { WebAccountAdmin } from '../apps/server/admin/web-account-admin.ts';
 import { FishAudio } from '../workers/audio/fish.ts';
 import { randomUUID } from 'node:crypto';
 import { WebClipDirection } from '../apps/server/characters/web-clip-direction.ts';
+import { WebCardTidy } from '../apps/server/cocreation/web-card-tidy.ts';
 import { WebCocreationTidy } from '../apps/server/cocreation/web-cocreation-tidy.ts';
 import { WebCocreationWordingGen } from '../apps/server/cocreation/web-cocreation-wordings-gen.ts';
 import { WebAdminSpeech } from '../apps/server/characters/web-admin-speech.ts';
@@ -573,6 +574,8 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
         previews.useDirection(new WebClipDirection(store, clock, live.text, budget));
         // 整理 in the co-creation inbox, same text model and budget.
         previews.useTidy(new WebCocreationTidy(store, clock, live.text, budget));
+        // AI 整理入卡, same text model and budget.
+        previews.useCardTidy(new WebCardTidy(store, clock, live.text, budget));
         // 生成 of the co-creation wording pool, same text model and budget.
         previews.useWordingGen(new WebCocreationWordingGen(store, clock, live.text, budget));
         return previews;

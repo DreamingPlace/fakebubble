@@ -48,6 +48,10 @@ export const identifier = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 export const requestIdOk = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_.-]{1,128}$/.test(value);
+type CharacterDrafts = Pick<
+  WebCharacterAdmin,
+  'adoptIntoDraft' | 'editableProfile' | 'authorizeEdit' | 'requireOwnLasting'
+>;
 const PAGE = 30;
 const BULK_LIMIT = 100;
 
@@ -74,7 +78,7 @@ export type AnswerRow = {
   adopt_paid?: number;
   paid_points?: number;
 };
-const answerValue = (row: Pick<AnswerRow, 'kind' | 'text_json'>) =>
+export const answerValue = (row: Pick<AnswerRow, 'kind' | 'text_json'>) =>
   JSON.parse(row.text_json) as string | { player: string; replies: string[] };
 const firstLine = (row: Pick<AnswerRow, 'kind' | 'text_json'>) => {
   const value = answerValue(row);
@@ -95,9 +99,9 @@ export class WebCocreation {
   protected readonly admin: WebAccountAdmin;
   private readonly key: Buffer;
   protected readonly id: () => string;
-  /** Where an adopted answer is written into a character's draft (set by the application; none in a bare test). */
-  protected characterDrafts: Pick<WebCharacterAdmin, 'adoptIntoDraft'> | null = null;
-  enableCharacterDrafts(admin: Pick<WebCharacterAdmin, 'adoptIntoDraft'>) {
+  /** Where an adopted answer is written into a character's draft, and where AI 整理入卡 reads that draft (set by the application; none in a bare test). */
+  protected characterDrafts: CharacterDrafts | null = null;
+  enableCharacterDrafts(admin: CharacterDrafts) {
     this.characterDrafts = admin;
   }
   constructor(

@@ -73,6 +73,9 @@ type Template = { persona: string; authorCanon?: { kind: 'author_canon'; setting
 const nonBlank = (value: unknown, max: number) =>
   typeof value === 'string' && value.trim().length > 0 && [...value].length <= max;
 
+/** Longest text one adoption can add to the persona. */
+export const ADOPT_PERSONA_MAX = 5000;
+
 /**
  * Returns a modified copy of `template`. Errors are codes the editor shows next to the field:
  * ADOPT_TEXT_REQUIRED, ADOPT_EXAMPLE_INVALID, ADOPT_FACT_INVALID, ADOPT_FACTS_FULL, ADOPT_FIELD_SHAPE_UNSUPPORTED (the
@@ -81,7 +84,7 @@ const nonBlank = (value: unknown, max: number) =>
 export function adoptIntoTemplate<T extends object>(template: T, draft: AdoptDraft): T {
   const next = structuredClone(template) as unknown as Template;
   if (draft.field === 'persona') {
-    if (!nonBlank(draft.text, 5000)) fail('ADOPT_TEXT_REQUIRED');
+    if (!nonBlank(draft.text, ADOPT_PERSONA_MAX)) fail('ADOPT_TEXT_REQUIRED');
     next.persona = `${next.persona.trimEnd()}\n\n${draft.text.trim()}`;
     return next as unknown as T;
   }

@@ -17,6 +17,16 @@ function purgeRelations(store: Pick<BusinessStore, 'run' | 'get' | 'has'>, condi
     store.run(`DELETE FROM ${table} WHERE submission_id IN (${ids})`, ...args);
 }
 
+/** The proposals AI 整理入卡 made from a purged submission (alone or with others) go; the ledger row stays, as for 整理. */
+function purgeCardTidy(store: Pick<BusinessStore, 'run' | 'has'>, condition: string, args: string[]) {
+  if (!store.has('web_card_tidy_schema', 'table')) return;
+  store.run(
+    `UPDATE web_card_tidy_calls SET result_json=NULL WHERE result_json IS NOT NULL AND EXISTS (
+      SELECT 1 FROM json_each(sources_json) WHERE value IN (SELECT id FROM web_cocreation_submissions WHERE ${condition}))`,
+    ...args,
+  );
+}
+
 /** The wording tables exist (installed by a runtime step, not a migration). */
 const wordingsExist = (store: Pick<BusinessStore, 'has'>) => store.has('web_cocreation_wording_schema', 'table');
 
@@ -62,6 +72,8 @@ export function purgeCocreation(
   if (scope.principalId !== undefined && scope.characterId === undefined && worldbgExists(store))
     store.run('DELETE FROM web_cocreation_worldbg_items WHERE principal_id=?', scope.principalId);
   const condition = where.join(' AND ');
+  // Before the relation rows go: the condition may read the members table.
+  purgeCardTidy(store, condition, args);
   purgeRelations(store, condition, args);
   // The per-item marks go with their submission.
   if (store.has('web_cocreation_marks_schema', 'table'))

@@ -8,6 +8,9 @@ import {
   characterProfileHash,
   installWebCharacterCatalog,
 } from '../../../../apps/server/characters/web-character-catalog.ts';
+import { WebCardTidy } from '../../../../apps/server/cocreation/web-card-tidy.ts';
+import { CARD_TIDY_PROMPT } from '../../../../apps/server/cocreation/web-card-tidy-prompt.ts';
+import { installCardTidy } from '../../../../apps/server/cocreation/web-card-tidy-schema.ts';
 import { WebCocreationRelations } from '../../../../apps/server/cocreation/web-cocreation-relations.ts';
 import { DetailedError, DomainError } from '../../../../packages/domain/errors.ts';
 import { defaultSchedule } from '../../../../packages/domain/defaults.ts';
@@ -718,4 +721,321 @@ test('59: the reason can be marked 不采纳 / 已处理 on its own, and a reade
   assert.equal(s.f.store.all('SELECT 1 FROM web_cocreation_item_marks WHERE submission_id=?', id).length, 1);
   purgeCocreation(s.f.store as never, { characterId: 'jojo' });
   assert.equal(s.f.store.all('SELECT 1 FROM web_cocreation_item_marks').length, 0);
+});
+
+// ---- AI 整理入卡 ------------------------------------------------------------------------------------------------------------
+
+/** The same characters and notes, with the paid call built over a fake model and a fake shared budget that record the order. */
+function cardTidySetup(t: test.TestContext) {
+  const s = setup(t);
+  installCardTidy(s.f.store);
+  s.f.store.run("INSERT INTO web_provider_spending VALUES ('deepseek','USD',3000000,0,0)");
+  s.f.store.run(
+    `INSERT INTO web_provider_prices(id,provider,model,phase,currency,unit,upper_micros_per_unit,valid_from,valid_until,version) VALUES ('price-1','deepseek','deepseek-flash','draft','USD','token',3,0,${midnight + 7_200_000},1)`,
+  );
+  const events: string[] = [];
+  const sent: string[] = [];
+  let reply: () => string | Promise<string> = () => JSON.stringify({ changes: [], leftOut: [] });
+  let calls = 0;
+  const tidy = new WebCardTidy(
+    s.f.store as never,
+    { now: () => s.f.clock() },
+    {
+      model: 'deepseek-flash',
+      async completePlain(input: { system: string; user: string }) {
+        events.push('send');
+        sent.push(input.user);
+        assert.equal(input.system, CARD_TIDY_PROMPT);
+        const text = await reply();
+        return { text, inputTokens: 200, outputTokens: 50, model: 'deepseek-flash', receipt: { id: 'fake' } };
+      },
+    } as never,
+    { reserve: () => void events.push('reserve'), settle: () => void events.push('settle') } as never,
+    () => `card-${++calls}`,
+  );
+  s.co.enableCardTidy(tidy);
+  const post = (body: unknown, who: { cookie: string; csrf: string } = s.adopter, from = origin) =>
+    routeWebAccountAdmin(
+      s.f.accounts,
+      {
+        method: 'POST',
+        path: '/api/web/local/admin/cocreation/card/tidy',
+        body,
+        adminCookie: who.cookie,
+        csrf: who.csrf,
+        origin: from,
+      } as never,
+      undefined,
+      s.co,
+    );
+  const money = () => ({
+    ...s.f.store.get<{ held_micros: number; spent_micros: number }>(
+      "SELECT held_micros,spent_micros FROM web_provider_spending WHERE provider='deepseek'",
+    )!,
+  });
+  const ledger = () =>
+    s.f.store
+      .all<Record<string, unknown>>(
+        'SELECT state,outcome,error_code,shared_settled,charged_micros,result_json FROM web_card_tidy_calls ORDER BY rowid',
+      )
+      .map((row) => ({ ...row }));
+  const answer = (changes: unknown[], leftOut: unknown[] = []) => {
+    reply = () => JSON.stringify({ changes, leftOut });
+  };
+  return { ...s, events, sent, post, money, ledger, answer, setReply: (next: typeof reply) => (reply = next) };
+}
+
+test('AI 整理入卡: the preview names every change and every left-out detail, and nothing is written', async (t) => {
+  const s = cardTidySetup(t);
+  const ann = s.player();
+  const note = s.ids(
+    s.card(ann, 'jojo', [
+      { cardId: 'day-morning', text: '早上先泡茶' },
+      { cardId: 'quirk', text: '其实他是住在五楼' },
+    ]),
+  );
+  const talk = s.ids(s.card(s.player(), 'jojo', [{ cardId: 'dialogue', player: '难过', replies: ['别哭'] }]));
+  const live = s.characters.detail(s.f.owner, 'jojo').published!.profile;
+  const draft = s.characters.save(s.f.owner, 'jojo', {
+    expectedRevision: null,
+    profile: { ...live, template: { ...live.template, version: live.template.version + 1, publicFacts: ['住在三楼'] } },
+  } as never) as { revision: number };
+  s.answer(
+    [
+      { field: 'publicFacts', part: '', replaces: '住在三楼', text: '住在五楼', notes: [2] },
+      { field: 'dailyLife', part: 'morning', replaces: '', text: '先泡茶', notes: [1] },
+      { field: 'publicFacts', part: '', replaces: '', text: '字'.repeat(31), notes: [1] },
+    ],
+    [{ note: 2, detail: '其实', reason: '口气词' }],
+  );
+  const stored = () =>
+    JSON.stringify([
+      s.characters.detail(s.f.owner, 'jojo'),
+      s.f.store.all('SELECT * FROM web_cocreation_submissions'),
+      s.f.store.all('SELECT * FROM web_cocreation_answers'),
+      s.points(ann),
+      readDraft(s.f.store as never).revision,
+    ]);
+  const before = stored();
+  const notes = [
+    { id: note, ordinal: 0 },
+    { id: note, ordinal: 1 },
+    { id: talk, ordinal: 0 },
+  ];
+  const { status, body } = (await s.post({ characterId: 'jojo', requestId: 'c1', notes })) as {
+    status: number;
+    body: any;
+  };
+  assert.equal(status, 200);
+  assert.deepEqual(body, {
+    revision: draft.revision,
+    notes,
+    changes: [
+      { field: 'dailyLife', part: 'morning', notes: [1], kind: 'append', replaces: null, text: '先泡茶' },
+      { field: 'publicFacts', part: '', notes: [2], kind: 'replace', replaces: '住在三楼', text: '住在五楼' },
+    ],
+    leftOut: [
+      { note: 1, detail: '字'.repeat(31), reason: '公开资料每条只写一行，最多 30 字，请先精简。' },
+      { note: 2, detail: '其实', reason: '口气词' },
+      { note: 3, detail: '难过\n别哭', reason: '模型没有说明怎么处理这条。' },
+    ],
+  });
+  assert.equal(stored(), before, 'no draft, mark or point moved');
+  const message = JSON.parse(s.sent[0]!);
+  assert.deepEqual(
+    message.notes.map((entry: { text?: string; player?: string }) => entry.text ?? entry.player),
+    ['早上先泡茶', '其实他是住在五楼', '难过'],
+  );
+  assert.deepEqual(
+    message.fields.find((place: { field: string }) => place.field === 'publicFacts').lines,
+    ['住在三楼'],
+    'it reads the draft, not the live version',
+  );
+  for (const secret of [note, talk, ann.principalId])
+    assert.ok(!s.sent[0]!.includes(secret), 'no id reaches the model');
+});
+
+test('AI 整理入卡: reserved before the send, settled once, a replay never sends again', async (t) => {
+  const s = cardTidySetup(t);
+  const ann = s.player();
+  const note = { id: s.ids(s.card(ann, 'jojo', [{ cardId: 'quirk', text: '怕黑' }])), ordinal: 0 };
+  s.answer([{ field: 'persona', part: '', replaces: '', text: '怕黑。', notes: [1] }]);
+  const request = { characterId: 'jojo', requestId: 'c1', notes: [note] };
+  const first = (await s.post(request)) as { body: unknown };
+  assert.deepEqual(s.events, ['reserve', 'send', 'settle']);
+  assert.deepEqual(s.money(), { held_micros: 0, spent_micros: 250 * 3 });
+  assert.deepEqual(((await s.post(request)) as { body: unknown }).body, first.body);
+  assert.deepEqual(s.events, ['reserve', 'send', 'settle'], 'a replay is the stored answer');
+  const other = { ...note, id: s.ids(s.card(s.player(), 'jojo', [{ cardId: 'quirk', text: '怕高' }])) };
+  await assert.rejects(s.post({ ...request, notes: [other] }), (error: unknown) => error instanceof DomainError);
+  assert.equal(s.events.length, 3, 'the same request id for other notes sends nothing');
+
+  // The text made from a note goes with the note; the money row stays.
+  purgeCocreation(s.f.store as never, { principalId: ann.principalId });
+  assert.deepEqual(s.ledger(), [
+    {
+      state: 'known',
+      outcome: 'succeeded',
+      error_code: null,
+      shared_settled: 1,
+      charged_micros: 750,
+      result_json: null,
+    },
+  ]);
+});
+
+test('AI 整理入卡: an UNKNOWN call keeps its hold and is never sent again; an unreadable answer is billed and shows nothing', async (t) => {
+  const s = cardTidySetup(t);
+  const note = { id: s.ids(s.card(s.player(), 'jojo', [{ cardId: 'quirk', text: '怕黑' }])), ordinal: 0 };
+  const ask = (requestId: string) => s.post({ characterId: 'jojo', requestId, notes: [note] });
+  s.setReply(() => Promise.reject(new Error('network')));
+  await assert.rejects(ask('u1'), /CARD_TIDY_UNKNOWN/);
+  const unknown = s.money();
+  assert.ok(unknown.held_micros > 0 && unknown.spent_micros === 0);
+  await assert.rejects(ask('u1'), /CARD_TIDY_UNKNOWN/);
+  assert.deepEqual(s.events, ['reserve', 'send'], 'never resent, never settled');
+  assert.deepEqual(s.money(), unknown, 'never released');
+
+  s.setReply(() => '不是 JSON');
+  await assert.rejects(ask('g1'), /CARD_TIDY_INVALID/);
+  await assert.rejects(ask('g1'), /CARD_TIDY_INVALID/);
+  assert.deepEqual(s.money(), { held_micros: unknown.held_micros, spent_micros: 750 });
+  assert.equal(s.events.filter((event) => event === 'send').length, 2);
+  assert.deepEqual(
+    s.ledger().map((row) => [row.state, row.outcome, row.error_code, row.result_json]),
+    [
+      ['unknown', null, 'CARD_TIDY_PROVIDER_FAILED', null],
+      ['known', 'failed', 'CARD_TIDY_INVALID', null],
+    ],
+  );
+});
+
+test('AI 整理入卡: a review that fails shows nothing, and the bill is still recorded and settled', async (t) => {
+  const s = cardTidySetup(t);
+  const note = { id: s.ids(s.card(s.player(), 'jojo', [{ cardId: 'quirk', text: '搬家了' }])), ordinal: 0 };
+  const { timeZone } = s.characters.detail(s.f.owner, 'jojo').published!.profile.template.schedule;
+  const date = localTime(s.f.clock(), timeZone).date;
+  s.answer([{ field: 'recentNews', part: '', replaces: '', date, text: '搬家了', lasting: null, notes: [1] }]);
+  t.mock.method(s.characters, 'requireOwnLasting', () => {
+    throw new TypeError('unreadable draft');
+  });
+  await assert.rejects(s.post({ characterId: 'jojo', requestId: 'c1', notes: [note] }), /CARD_TIDY_INVALID/);
+  assert.deepEqual(s.events, ['reserve', 'send', 'settle']);
+  assert.deepEqual(s.money(), { held_micros: 0, spent_micros: 750 });
+  assert.partialDeepStrictEqual(s.ledger(), [{ state: 'known', outcome: 'failed', error_code: 'CARD_TIDY_INVALID' }]);
+});
+
+test('AI 整理入卡: a proposed 近期动态 is one the draft save takes, and one the save would refuse is left out', async (t) => {
+  const s = cardTidySetup(t);
+  const note = { id: s.ids(s.card(s.player(), 'jojo', [{ cardId: 'quirk', text: '他搬到五楼了' }])), ordinal: 0 };
+  const next = (id: string, more: object) => {
+    const { template, presentation } = s.characters.detail(s.f.owner, id).published!.profile;
+    return { presentation, template: { ...template, version: template.version + 1, ...more } };
+  };
+  const save = (id: string, expectedRevision: number | null, profile: unknown) =>
+    s.characters.save(s.f.owner, id, { expectedRevision, profile } as never) as { revision: number; profile: any };
+  const mine = next('jojo', { publicFacts: ['住在三楼'] });
+  const draft = save('jojo', null, mine);
+  const theirs = next('chen-jimi', {}) as { template: any };
+  const line = '每次出门之前一定要把窗户关三遍';
+  const canon = theirs.template.authorCanon ?? { kind: 'author_canon' };
+  theirs.template.authorCanon = { ...canon, settings: { ...canon.settings, humorStyle: line } };
+  save('chen-jimi', null, theirs);
+
+  const today = localTime(s.f.clock(), mine.template.schedule.timeZone).date;
+  const item = (text: string, lasting: object) => ({
+    field: 'recentNews',
+    part: '',
+    replaces: '',
+    date: today,
+    text,
+    lasting,
+    notes: [1],
+  });
+  s.answer([
+    item('搬到了五楼', { field: 'publicFacts', text: '住在五楼', replaces: '住在三楼' }),
+    item('换了新窗户', { field: 'humorStyle', text: line, replaces: '' }),
+  ]);
+  const { body } = (await s.post({ characterId: 'jojo', requestId: 'c1', notes: [note] })) as { body: any };
+  const moved = {
+    date: today,
+    text: '搬到了五楼',
+    lasting: { field: 'publicFacts', text: '住在五楼', replaces: '住在三楼' },
+  };
+  assert.deepEqual(body.changes, [
+    { field: 'recentNews', part: '', notes: [1], kind: 'append', replaces: null, item: moved },
+  ]);
+  assert.deepEqual(body.leftOut, [
+    { note: 1, detail: `${today} 换了新窗户\n${line}`, reason: '近期动态过期后留下的话和别的角色太像了。' },
+  ]);
+  const message = JSON.parse(s.sent[0]!);
+  assert.deepEqual([message.today, message.notes[0].date], [today, today]);
+
+  const withNews = (...recentNews: object[]) => ({ ...mine, template: { ...mine.template, recentNews } });
+  const refused = { date: today, text: '换了新窗户', lasting: { field: 'humor', text: line } };
+  assert.equal(
+    code(() => save('jojo', draft.revision, withNews(moved, refused))),
+    'RECENT_NEWS_TOO_CLOSE',
+  );
+  assert.deepEqual(save('jojo', draft.revision, withNews(moved)).profile.template.recentNews, [moved]);
+});
+
+test('AI 整理入卡: a note purged while the call runs leaves no text behind, and the bill is still settled', async (t) => {
+  const s = cardTidySetup(t);
+  const ann = s.player();
+  const note = { id: s.ids(s.card(ann, 'jojo', [{ cardId: 'quirk', text: '怕黑' }])), ordinal: 0 };
+  s.setReply(() => {
+    purgeCocreation(s.f.store as never, { principalId: ann.principalId });
+    return JSON.stringify({
+      changes: [{ field: 'persona', part: '', replaces: '', text: '怕黑。', notes: [1] }],
+      leftOut: [],
+    });
+  });
+  await assert.rejects(s.post({ characterId: 'jojo', requestId: 'c1', notes: [note] }), /NOT_FOUND/);
+  assert.deepEqual(s.money(), { held_micros: 0, spent_micros: 750 });
+  assert.equal(s.ledger()[0]!.result_json, null);
+});
+
+test('AI 整理入卡: who may ask, and which notes it takes; a refusal reserves and sends nothing', async (t) => {
+  const s = cardTidySetup(t);
+  const quirk = (characterId: string) => ({
+    id: s.ids(s.card(s.player(), characterId, [{ cardId: 'quirk', text: '怕黑' }])),
+    ordinal: 0,
+  });
+  const note = quirk('jojo');
+  const pair = { id: s.ids(s.story(s.player(), ['wei-guagua', 'jojo'], '她们是邻居')), ordinal: 0 };
+  const ask = (notes: unknown, more: object = {}) => ({ characterId: 'jojo', requestId: 'c1', notes, ...more });
+  const reader = s.f.member(['cocreation.read', 'characters.read:*'], 'Reader');
+  const noCard = s.f.member(['cocreation.manage', 'cocreation.read', 'characters.edit:chen-jimi'], 'Other');
+  for (const who of [reader, noCard]) await assert.rejects(s.post(ask([note]), who), /ADMIN_PERMISSION_REQUIRED/);
+  await assert.rejects(s.post(ask([note]), { ...s.adopter, csrf: 'wrong' }));
+  await assert.rejects(s.post(ask([note]), s.adopter, 'https://evil.invalid'));
+  for (const [body, code] of [
+    [ask([quirk('chen-jimi')]), 'CARD_TIDY_NOTE_INVALID'],
+    [ask([pair]), 'CARD_TIDY_NOTE_INVALID'],
+    [ask([]), 'INVALID_REQUEST'],
+    [ask([note, note]), 'INVALID_REQUEST'],
+    [ask(Array.from({ length: 21 }, () => note)), 'INVALID_REQUEST'],
+    [ask([{ ...note, text: 'x' }]), 'INVALID_REQUEST'],
+    [ask([{ ...note, ordinal: 9 }]), 'NOT_FOUND'],
+    [ask([{ id: 'nobody', ordinal: 0 }]), 'NOT_FOUND'],
+  ] as const)
+    await assert.rejects(s.post(body), new RegExp(code));
+  assert.deepEqual(s.events, []);
+  assert.deepEqual(s.money(), { held_micros: 0, spent_micros: 0 });
+  assert.deepEqual(s.ledger(), []);
+
+  // Without a price in force nothing is reserved either.
+  s.f.setNow(midnight + 3 * 3_600_000);
+  await assert.rejects(s.post(ask([note])), /WEB_PROVIDER_PRICE_REQUIRED/);
+  assert.deepEqual(s.events, []);
+});
+
+test('AI 整理入卡: a ledger table with other contents stops the start', (t) => {
+  const s = setup(t);
+  s.f.store.run('CREATE TABLE web_card_tidy_calls(id TEXT PRIMARY KEY) STRICT');
+  assert.equal(
+    code(() => installCardTidy(s.f.store)),
+    'WEB_CARD_TIDY_SCHEMA_MISMATCH',
+  );
 });

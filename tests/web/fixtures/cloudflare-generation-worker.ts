@@ -25,7 +25,8 @@ class SyntheticWebSession extends WebIsolatedGenerationSession {
         if (!speech && !body.tools) {
           calls.push('direction');
           if (mode === 'direction-down') return new Response('{}', { status: 500 });
-          const line = (JSON.parse(body.messages[1].content) as { line: string }).line;
+          // another pinned prompt's message has no line: its answer is the markup alone.
+          const { line = '' } = JSON.parse(body.messages[1].content) as { line?: string };
           return Response.json({
             id: 'offline-direction',
             choices: [{ message: { content: `[lazy, drawn out]${line.slice(0, 1)}[small laugh]${line.slice(1)}` } }],

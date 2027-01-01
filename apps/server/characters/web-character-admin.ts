@@ -326,7 +326,7 @@ export class WebCharacterAdmin {
     };
   }
   /** Refuses a lasting line of 近期动态 that would read (almost) the same as a line of another character's card once it is in its field. */
-  private requireOwnLasting(id: string, next: WebCharacterProfile) {
+  requireOwnLasting(id: string, next: Pick<WebCharacterProfile, 'template'>) {
     const draft = this.draft(id);
     const before = (draft ? this.draftDTO(draft).profile : this.live(id))?.template ?? null;
     const others = () => {
@@ -669,6 +669,17 @@ export class WebCharacterAdmin {
       const revision = this.writeRevision(actor, id, state.base, next, digest, now);
       return { revision, baseVersion: state.base };
     });
+  }
+  /** The profile an adoption would start from (the draft, or the live version when there is none), for who may edit it. Writes nothing. */
+  editableProfile(auth: Auth, id: string): { revision: number | null; profile: WebCharacterProfile } {
+    this.require(auth, 'edit', id);
+    ensure(!webCharacterDeleted(this.store, id), 'CHARACTER_DELETED');
+    const current = this.draft(id);
+    ensure(current || this.live(id), 'ADOPT_NO_DRAFT');
+    return { revision: current?.revision ?? null, profile: this.stateNow(id).profile };
+  }
+  authorizeEdit(auth: Auth, id: string) {
+    return this.require(auth, 'edit', id);
   }
   /** The rows of one saved draft revision (and the audit line): shared by save() and the cast file import. */
   private writeRevision(

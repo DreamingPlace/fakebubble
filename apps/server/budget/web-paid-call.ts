@@ -11,7 +11,7 @@ import {
 import { PAID_CALL_RECONCILED, reconciledByOwner, type UnknownSource } from './web-unknown-bill.ts';
 
 /**
- * The one paid-call path of the ledgers that make a single provider call per request (按反馈重录, admin speech, 整理, 生成): the
+ * The one paid-call path of the ledgers that make a single provider call per request (按反馈重录, admin speech, 整理, AI 整理入卡, 生成): the
  * ledger decides what a request is, what it may hold and what the answer means; this object does the money, in the one order.
  *
  *   1. `hold`      the local hold and the intent row are one transaction;

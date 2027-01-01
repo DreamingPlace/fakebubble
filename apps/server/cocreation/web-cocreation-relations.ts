@@ -5,7 +5,9 @@ import { COCREATION_POOL_THEMES, COCREATION_POOL_THEME_IDS } from '../../../pack
 import {
   COCREATION_LIMITS,
   COCREATION_PAIR_CARD,
+  cocreationCard,
   cocreationNoteOk,
+  cocreationPrompt,
 } from '../../../packages/contracts/cocreation-cards.ts';
 import {
   RELATION_MAX_MEMBERS,
@@ -41,6 +43,7 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { cocreationTablesExist } from './web-cocreation-purge.ts';
 import { cocreationPointsTablesExist, pairScope } from './web-cocreation-points.ts';
 import { relationTablesExist } from './web-cocreation-relations-schema.ts';
+import type { CardNote, CardTidyResult, WebCardTidy } from './web-card-tidy.ts';
 import type { TidyResult, WebCocreationTidy } from './web-cocreation-tidy.ts';
 import { wordingTablesExist } from './web-cocreation-wordings-schema.ts';
 import { WordingPool } from './web-cocreation-wordings.ts';
@@ -48,6 +51,7 @@ import { planWordingImport } from './web-cocreation-wordings-import.ts';
 import type { WebCocreationWordingGen } from './web-cocreation-wordings-gen.ts';
 import {
   WebCocreation,
+  answerValue,
   identifier,
   requestIdOk,
   type AnswerRow,
@@ -86,6 +90,8 @@ export type RelationMatch =
  * counted here, never written into the cast's ratings grid. Nothing here publishes; the administrator publishes the cast as before.
  */
 const BULK_ADOPT_LIMIT = 100;
+/** Notes of one AI 整理入卡: what one answer of the model can still account for. */
+const CARD_TIDY_NOTES_MAX = 20;
 /** The destination an administrator picked for one answer, or null (the default of its card). Anything else is refused. */
 function destinationOf(value: unknown): AdoptDestination | null {
   if (value === undefined || value === null) return null;
@@ -107,6 +113,7 @@ function destinationOf(value: unknown): AdoptDestination | null {
 
 export class WebCocreationRelations extends WebCocreation {
   private tidyService: WebCocreationTidy | null = null;
+  private cardTidyService: WebCardTidy | null = null;
   private wordingGen: WebCocreationWordingGen | null = null;
   private readonly pool: WordingPool;
   constructor(
@@ -126,6 +133,9 @@ export class WebCocreationRelations extends WebCocreation {
   }
   enableWordingGen(gen: WebCocreationWordingGen) {
     this.wordingGen = gen;
+  }
+  enableCardTidy(tidy: WebCardTidy) {
+    this.cardTidyService = tidy;
   }
   enableTidy(tidy: WebCocreationTidy) {
     this.tidyService = tidy;
@@ -882,6 +892,75 @@ export class WebCocreationRelations extends WebCocreation {
       return { memberId: current.memberId, sessionId: current.sessionId };
     };
     return tidy.tidy(authorize, { submissionId: row.id, requestId: input.requestId as string, content });
+  }
+
+  /**
+   * AI 整理入卡 (the administrator clicks it): the ticked notes of ONE character as proposed changes of its draft. One budgeted call; see
+   * web-card-tidy.ts. It reads the draft and the notes and returns proposals: nothing is written, marked or paid. Needs
+   * cocreation.manage and the right to edit the character.
+   */
+  async cardTidy(
+    auth: Auth,
+    input: { characterId: unknown; notes: unknown; requestId: unknown },
+  ): Promise<CardTidyResult> {
+    this.actor(auth, 'cocreation.manage');
+    const { characterId, requestId, notes } = input;
+    ensure(identifier(characterId) && requestIdOk(requestId), 'INVALID_REQUEST');
+    ensure(Array.isArray(notes) && notes.length >= 1 && notes.length <= CARD_TIDY_NOTES_MAX, 'INVALID_REQUEST');
+    const { cardTidyService, characterDrafts } = this;
+    ensure(cardTidyService !== null && cardTidyService.installed() && characterDrafts, 'CARD_TIDY_UNAVAILABLE');
+    const authorize = () => {
+      const { memberId } = this.actor(auth, 'cocreation.manage');
+      const { sessionId } = characterDrafts.authorizeEdit(auth, characterId);
+      return { memberId, sessionId };
+    };
+    authorize();
+    const { revision, profile } = characterDrafts.editableProfile(auth, characterId);
+    const name = profile.presentation.displayName;
+    const seen = new Set<string>();
+    return cardTidyService.tidy(authorize, {
+      characterId,
+      requestId,
+      name,
+      revision,
+      template: profile.template,
+      requireOwnLasting: (template) => characterDrafts.requireOwnLasting(characterId, { template }),
+      notes: (notes as unknown[]).map((raw) => {
+        ensure(raw !== null && typeof raw === 'object' && !Array.isArray(raw), 'INVALID_REQUEST');
+        const { id, ordinal, ...rest } = raw as { id?: unknown; ordinal?: unknown };
+        ensure(Object.keys(rest).length === 0 && Number.isSafeInteger(ordinal), 'INVALID_REQUEST');
+        const row = this.row(id);
+        ensure(!seen.has(`${row.id}:${ordinal}`), 'INVALID_REQUEST');
+        seen.add(`${row.id}:${ordinal}`);
+        // A memo is about no character, and a relation note belongs to the cast, not to one card.
+        ensure((row.kind ?? 'character') === 'character' && row.character_id === characterId, 'CARD_TIDY_NOTE_INVALID');
+        return this.cardNote(row, ordinal as number, name);
+      }),
+    });
+  }
+  /** One answer with the question the player was shown. */
+  private cardNote(
+    { id, created_at: at }: { id: string; created_at: number },
+    ordinal: number,
+    name: string,
+  ): CardNote {
+    const answer = this.store.get<AnswerRow>(
+      'SELECT * FROM web_cocreation_answers WHERE submission_id=? AND ordinal=?',
+      id,
+      ordinal,
+    );
+    ensure(answer, 'NOT_FOUND');
+    const shown = wordingTablesExist(this.store)
+      ? this.store.get<{ wording: string }>(
+          'SELECT wording FROM web_cocreation_answer_wordings WHERE submission_id=? AND ordinal=?',
+          id,
+          ordinal,
+        )?.wording
+      : undefined;
+    const card = cocreationCard(answer.card_id);
+    const question = shown ?? (card ? cocreationPrompt(card, name) : '');
+    const value = answerValue(answer);
+    return { id, ordinal, at, question, ...(typeof value === 'string' ? { text: value } : value) };
   }
 
   // ---- The wording pool ---------------------------------------------------------------------------------------

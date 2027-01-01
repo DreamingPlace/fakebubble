@@ -6,6 +6,7 @@ import { WebCharacterPreviewRunner } from '../../apps/server/characters/web-char
 import { WebAdminSpeech } from '../../apps/server/characters/web-admin-speech.ts';
 import { WebClipDirection } from '../../apps/server/characters/web-clip-direction.ts';
 import { WebCocreationWordingGen } from '../../apps/server/cocreation/web-cocreation-wordings-gen.ts';
+import { WebCardTidy } from '../../apps/server/cocreation/web-card-tidy.ts';
 import { WebCocreationTidy } from '../../apps/server/cocreation/web-cocreation-tidy.ts';
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import { createHash } from 'node:crypto';
@@ -29,6 +30,7 @@ import {
   WebCloudTextGenerator,
   webCloudEmbeddings,
   webCloudDirection,
+  webCloudCardTidy,
   webCloudTidy,
   webCloudWordings,
   webCloudJudge,
@@ -602,6 +604,15 @@ export class WebBusinessObject extends DurableObject<WebBusinessEnvironment> {
         const tidy = new WebCocreationTidy(this.store, this.clock, webCloudTidy(this.env.GENERATION), this.budgetGuard);
         previews.useTidy(tidy);
         app.cocreation.enableTidy(tidy);
+        // AI 整理入卡: the same Worker route and shared budget, its own pinned prompt.
+        const cardTidy = new WebCardTidy(
+          this.store,
+          this.clock,
+          webCloudCardTidy(this.env.GENERATION),
+          this.budgetGuard,
+        );
+        previews.useCardTidy(cardTidy);
+        app.cocreation.enableCardTidy(cardTidy);
         // 生成 of the wording pool: the same Worker route and shared budget, its own pinned prompt.
         const wordingGen = new WebCocreationWordingGen(
           this.store,
