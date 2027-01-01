@@ -102,7 +102,7 @@
 .account-admin-page.admin-shell .rn-lasting {
   grid-column: 2 / 4;
   display: grid;
-  grid-template-columns: 140px minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: 176px minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
   gap: 8px;
 }

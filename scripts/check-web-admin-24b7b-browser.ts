@@ -473,7 +473,7 @@ try {
           const d = await (await f.post(`characters/${people.xj}/detail`, {})).json();
           return (d.draft?.profile ?? d.published.profile).template.publicFacts as string[] | undefined;
         };
-        const block = page.locator('.cn-field:visible', { hasText: '公开资料' });
+        const block = page.locator('.cn-field:visible', { has: page.locator('.cn-label', { hasText: '公开资料' }) });
         const boxes = block.locator('textarea');
         const add = block.locator('button.sl-add');
         const save = async () => {
@@ -549,7 +549,7 @@ try {
             | { date: string; text: string; lasting?: { field: string; text: string; replaces?: string } }[]
             | undefined;
         };
-        const block = page.locator('.cn-field:visible', { hasText: '近期动态' });
+        const block = page.locator('.cn-field:visible', { has: page.locator('.cn-label', { hasText: '近期动态' }) });
         const boxes = block.locator('.sl-row > textarea');
         const dates = block.locator('input.admin-date-input');
         const add = block.locator('button.sl-add');
@@ -565,7 +565,9 @@ try {
           `${w}: 近期动态 is empty by default`,
         );
         const [facts, news] = [
-          await page.locator('.cn-field:visible', { hasText: '公开资料' }).boundingBox(),
+          await page
+            .locator('.cn-field:visible', { has: page.locator('.cn-label', { hasText: '公开资料' }) })
+            .boundingBox(),
           await block.boundingBox(),
         ];
         check(!!facts && !!news && news.y >= facts.y + facts.height, `${w}: 近期动态 sits under 公开资料`);
@@ -608,6 +610,13 @@ try {
           !!date && !!box && !!stays && stays.y >= box.y + box.height && Math.abs(stays.x - date.x) <= 1,
           `${w}: what stays sits under the date and the words`,
         );
+        const row = await Promise.all(['过期后写进', '换掉原文', '留下的话'].map((name) => part(name).boundingBox()));
+        check(
+          row.every((one, i) => !!one && one.width > 150 && (i === 0 || one.x >= row[i - 1]!.x + row[i - 1]!.width)) &&
+            new Set(row.map((one) => Math.round(one!.y))).size === 1,
+          `${w}: its field, the old words and the line are side by side`,
+        );
+        await block.evaluate((n: HTMLElement) => n.querySelector('.sl-row')!.scrollIntoView({ block: 'center' }));
         await wait(400);
         await shot('recent-news');
         await save();

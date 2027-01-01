@@ -123,13 +123,13 @@ export function recentNewsList(initial: readonly RecentNewsItem[], onChange: () 
     const line = growBox(h('textarea'), 'one');
     line.value = item?.lasting?.text ?? '';
     const parts = [
-      h('label', { class: 'rn-part' }, h('span', { text: '换掉原文' }), replaces),
-      h('label', { class: 'rn-part' }, h('span', { text: '留下的话' }), line),
+      h('div', { class: 'rn-part' }, h('span', { text: '换掉原文' }), replaces),
+      h('div', { class: 'rn-part' }, h('span', { text: '留下的话' }), line),
     ];
     const lasting = h(
       'div',
       { class: 'rn-lasting' },
-      h('label', { class: 'rn-part' }, h('span', { text: '过期后写进' }), field),
+      h('div', { class: 'rn-part' }, h('span', { text: '过期后写进' }), field),
       ...parts,
     );
     const del = removeButton(`删除${LABEL}`, 'ad-remove sl-del');
