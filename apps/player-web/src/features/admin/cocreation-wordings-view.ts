@@ -414,13 +414,7 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
       await guard(reload);
     },
   });
-  root.replaceChildren(
-    h('div', { class: 'cw-head' }, all.root, importOpener),
-    importPanel.node,
-    bulkBar,
-    error,
-    body,
-  );
+  root.replaceChildren(h('div', { class: 'cw-head' }, all.root, importOpener), importPanel.node, bulkBar, error, body);
   const status = h('span', { class: 'head-status cw-status' });
 
   const reload = async () => {
@@ -430,7 +424,7 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
         .filter((fold) => fold.open)
         .map((fold) => fold.dataset.character),
     );
-    const first = body.childElementCount === 0;
+    const first = body.querySelector('.cw-character') === null;
     one.clear();
     countNodes.clear();
     for (const tools of ownerTools.values()) tools.zone.dispose();

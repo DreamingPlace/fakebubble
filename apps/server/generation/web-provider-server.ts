@@ -571,20 +571,20 @@ export class WebProviderServer {
                 : path === `${API}/admin/broadcast/upload`
                   ? BROADCAST_UPLOAD_BODY_LIMIT
                   : /\/admin\/cocreation\/wordings\/import(?:-preview)?$/.test(path)
-                  ? WORDINGS_IMPORT_BODY_LIMIT
-                  : /\/admin\/(?:cast\/(?:save|import-preview|merge-preview|import-file|memes-import-preview|memes-import)|profile-import\/(?:preview|apply))$/.test(
-                        path,
-                      )
-                    ? CAST_BODY_LIMIT
-                    : bulkWrite
-                      ? 786_432
-                      : characterWrite
-                        ? PROFILE_BODY_LIMIT
-                        : path.startsWith(`${API}/admin/owner/`)
-                          ? OWNER_BODY_LIMIT
-                          : path.startsWith(`${API}/cocreation/`) || path.startsWith(`${API}/admin/cocreation/`)
-                            ? COCREATION_BODY_LIMIT
-                            : 8192,
+                    ? WORDINGS_IMPORT_BODY_LIMIT
+                    : /\/admin\/(?:cast\/(?:save|import-preview|merge-preview|import-file|memes-import-preview|memes-import)|profile-import\/(?:preview|apply))$/.test(
+                          path,
+                        )
+                      ? CAST_BODY_LIMIT
+                      : bulkWrite
+                        ? 786_432
+                        : characterWrite
+                          ? PROFILE_BODY_LIMIT
+                          : path.startsWith(`${API}/admin/owner/`)
+                            ? OWNER_BODY_LIMIT
+                            : path.startsWith(`${API}/cocreation/`) || path.startsWith(`${API}/admin/cocreation/`)
+                              ? COCREATION_BODY_LIMIT
+                              : 8192,
           ),
         };
         const result =

@@ -211,41 +211,45 @@
   gap: 12px;
   flex-wrap: wrap;
 }
+/* 清空题目 stands apart from the last theme's add row */
+.account-admin-page.admin-shell .cw-character > .dz {
+  margin-top: var(--ad-sp-4);
+}
 /* 批量导入 (the owner's): the panel under its button */
-.account-admin-page.admin-shell #admin-cocreation .cw-import {
+.account-admin-page.admin-shell .cw-import {
   margin: 0;
 }
-.account-admin-page.admin-shell #admin-cocreation .cw-import > .ad-inline-body {
+.account-admin-page.admin-shell .cw-import > .ad-inline-body {
   display: grid;
   gap: var(--ad-sp-4);
 }
-.account-admin-page.admin-shell #admin-cocreation .cw-import-row {
+.account-admin-page.admin-shell .cw-import-row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--ad-sp-3) var(--ad-sp-4);
 }
-.account-admin-page.admin-shell #admin-cocreation .cw-import-field {
+.account-admin-page.admin-shell .cw-import-field {
   display: grid;
   gap: var(--ad-sp-1);
   justify-items: start;
 }
-.account-admin-page.admin-shell #admin-cocreation .cw-import-result {
+.account-admin-page.admin-shell .cw-import-result {
   display: grid;
   gap: var(--ad-sp-4);
   animation: admin-rise-in var(--ad-t-open) var(--ad-ease) both;
 }
-.account-admin-page.admin-shell #admin-cocreation .cw-import-result[hidden] {
+.account-admin-page.admin-shell .cw-import-result[hidden] {
   display: none;
 }
-.account-admin-page.admin-shell #admin-cocreation .cw-import-counts {
+.account-admin-page.admin-shell .cw-import-counts {
   width: auto;
   justify-self: start;
 }
-.account-admin-page.admin-shell #admin-cocreation .cw-import-counts :is(th, td):not(:first-child) {
+.account-admin-page.admin-shell .cw-import-counts :is(th, td):not(:first-child) {
   text-align: right;
 }
-.account-admin-page.admin-shell #admin-cocreation .cw-import-problems td {
+.account-admin-page.admin-shell .cw-import-problems td {
   overflow-wrap: anywhere;
 }
 /* 全选 and the bulk 上线 / 下线 */

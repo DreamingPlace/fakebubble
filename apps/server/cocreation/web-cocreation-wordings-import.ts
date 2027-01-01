@@ -8,7 +8,7 @@ import {
 } from '../../../packages/contracts/cocreation-wordings.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { castFold } from '../cast/cast-select.ts';
-import { callsCharacter } from './web-cocreation-wordings-gen.ts';
+import { namesCharacter } from './web-cocreation-wordings-gen.ts';
 
 /**
  * 批量导入 of 「题目」: what was pasted or uploaded, read into wordings and checked. Two forms:
@@ -20,7 +20,11 @@ import { callsCharacter } from './web-cocreation-wordings-gen.ts';
 export const WORDINGS_IMPORT_BODY_LIMIT = 1_500_000;
 type Row = { character: string | null; theme: string | null; text: string };
 /** A character a wording can be for: `names` is everything it is called (the same names the generator's answer is checked with). */
-export type ImportTarget = { characterId: string; names: readonly string[]; existing: { themeId: string; text: string }[] };
+export type ImportTarget = {
+  characterId: string;
+  names: readonly string[];
+  existing: { themeId: string; text: string }[];
+};
 export type ImportPlan = {
   ready: { characterId: string; themeId: CocreationThemeId; text: string }[];
   preview: WordingImportPreview;
@@ -76,7 +80,11 @@ function textRows(source: string): Row[] {
 }
 
 /** `chosen` is the character picked on the page (null: the content says whose each wording is). Plain reading: nothing is written. */
-export function planWordingImport(source: unknown, chosen: string | null, targets: readonly ImportTarget[]): ImportPlan {
+export function planWordingImport(
+  source: unknown,
+  chosen: string | null,
+  targets: readonly ImportTarget[],
+): ImportPlan {
   ensure(typeof source === 'string', 'INVALID_REQUEST');
   const text = source.replace(/^\uFEFF/u, '').trim();
   // A wording may itself start with {name}, so a brace alone does not make it JSON.
@@ -107,7 +115,7 @@ export function planWordingImport(source: unknown, chosen: string | null, target
       if (!theme) return 'THEME';
       if (!cocreationWordingOk(row.text)) return 'TEXT';
       if (!row.text.includes('{name}')) return 'NO_NAME';
-      if (callsCharacter(row.text, target.names)) return 'CALLED';
+      if (namesCharacter(row.text, target.names)) return 'CALLED';
       const pool = poolOf(target, theme.id);
       if (pool.has(row.text)) return 'DUPLICATE';
       return pool.size >= COCREATION_WORDING_LIMITS.perTheme ? 'FULL' : null;

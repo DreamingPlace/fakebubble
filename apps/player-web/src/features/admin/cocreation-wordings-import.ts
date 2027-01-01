@@ -1,4 +1,7 @@
-import type { WordingImportPreview, WordingImportProblem } from '../../../../../packages/contracts/cocreation-wordings.ts';
+import type {
+  WordingImportPreview,
+  WordingImportProblem,
+} from '../../../../../packages/contracts/cocreation-wordings.ts';
 import type { CocreationWordingsClient } from '../../services/cocreation-admin-api.ts';
 import { h } from '../cocreation/h.ts';
 import { lock } from './cast/cast-ui.ts';
@@ -124,8 +127,7 @@ export function wordingsImport(opener: HTMLButtonElement, deps: Deps) {
   const chosen = () => target.value || null;
   check.addEventListener(
     'click',
-    () =>
-      void send(async () => paintPreview(await deps.api.importPreview(chosen(), paste.value))),
+    () => void send(async () => paintPreview(await deps.api.importPreview(chosen(), paste.value))),
   );
   go.addEventListener('click', () => {
     if (ready === 0) return;
@@ -164,19 +166,8 @@ export function wordingsImport(opener: HTMLButtonElement, deps: Deps) {
   const field = (label: string, control: HTMLElement) =>
     h('div', { class: 'cw-import-field' }, h('span', { text: label }), control);
   panel.body.append(
-    h(
-      'div',
-      { class: 'cw-import-row' },
-      field('角色', target),
-      field('文件', file),
-      field('导入后', switchOn.root),
-    ),
-    h(
-      'div',
-      { class: 'cw-import-field' },
-      hoverValue(h('span', { text: '粘贴 JSON 或文字' }), FORMAT_TIP),
-      paste,
-    ),
+    h('div', { class: 'cw-import-row' }, field('角色', target), field('文件', file), field('导入后', switchOn.root)),
+    h('div', { class: 'cw-import-field' }, hoverValue(h('span', { text: '粘贴 JSON 或文字' }), FORMAT_TIP), paste),
     h('div', { class: 'cw-import-row' }, check, go),
     error,
     result,

@@ -2,7 +2,10 @@ import {
   COCREATION_TARGET_FIELDS,
   type CocreationTargetField,
 } from '../../../../packages/contracts/cocreation-cards.ts';
-import { WORDING_IMPORT_PROBLEMS, type WordingImportPreview } from '../../../../packages/contracts/cocreation-wordings.ts';
+import {
+  WORDING_IMPORT_PROBLEMS,
+  type WordingImportPreview,
+} from '../../../../packages/contracts/cocreation-wordings.ts';
 
 export type InboxStatus = 'new' | 'processed' | 'archived';
 /** How an item was handled without being adopted. */
