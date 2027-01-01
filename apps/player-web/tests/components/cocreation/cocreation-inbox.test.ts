@@ -96,6 +96,8 @@ type Options = {
   handled?: HandledEntry[];
   /** The page's shared 说话档案 adopt box. */
   adoptProfile?: (input: { characterId: string; reply: string; onSaved?: (revision: number) => unknown }) => void;
+  /** Another character (小北) for the independence check. */
+  other?: { persona?: string; publicFacts?: string[]; settings?: Record<string, unknown> };
 };
 function setup(t: test.TestContext, options: Options = {}) {
   const doc = installFakeDom(t);
@@ -195,6 +197,19 @@ function setup(t: test.TestContext, options: Options = {}) {
     ...(options.cast ? { castRevision: async () => 5 } : {}),
     ...(options.leaveMs !== undefined ? { leaveMs: options.leaveMs } : {}),
     ...(options.adoptProfile ? { adoptProfile: options.adoptProfile } : {}),
+    ...(options.other
+      ? {
+          others: {
+            forget: () => {},
+            read: async () => {
+              const { settings = {}, ...rest } = options.other!;
+              return [
+                { characterId: 'xiao-bei', template: { ...rest, authorCanon: { kind: 'author_canon', settings } } },
+              ];
+            },
+          },
+        }
+      : {}),
     run: async (work) => {
       try {
         await work();
@@ -330,7 +345,7 @@ test('加入草稿 puts the note into the field the right side shows (one box, n
   assert.equal(box(f).value, '哎呀妈呀', 'the note is in the speechStyle text (which was empty)');
   assert.equal(f.q('.cc-target-label')!.textContent, '瓜瓜 · 说话风格 · 口头禅');
   assert.equal(f.answer(1).querySelector('.cc-adopt-open')!.disabled, true, 'the note cannot go in twice');
-  // A free answer picks its field: the destinations are the eight fields, never the free bucket, and it starts at the persona.
+  // A free answer picks its field: every field an answer can be adopted into, never the free bucket; it starts at the persona.
   f.answer(3).querySelector('.cc-adopt-open')!.click();
   await flush();
   await flush();
@@ -341,8 +356,11 @@ test('加入草稿 puts the note into the field the right side shows (one box, n
     [
       'persona',
       'speechStyle',
+      'humorStyle',
+      'neverSay',
       'dialogueStyle',
       'dialogueExamples',
+      'publicFacts',
       'interests',
       'boundaries',
       'personalityLayers',
@@ -356,7 +374,7 @@ test('加入草稿 puts the note into the field the right side shows (one box, n
   const card = f.q('.cc-draft-card.is-example')!;
   assert.deepEqual(
     card.querySelectorAll('input').map((i) => i.value),
-    ['日常聊天', '你今天好厉害'],
+    ['日常闲聊', '你今天好厉害'],
   );
   assert.equal(card.querySelector('textarea')!.value, '才没有\n哼');
   assert.equal(f.all('.cc-draft-card').length, 1, 'no card was added');
@@ -467,7 +485,7 @@ test('a dialogue answer becomes a structured example {situation, player, reply[]
   assert.equal(callsOf(f, 'adopt').length, 1);
 });
 
-test('a list field keeps its cards: the note goes into the card with the caret, else the last card, and no card is added', async (t) => {
+test('a list field keeps its cards: the note goes into the card with the caret, else the last card; an example is a card of its own', async (t) => {
   const listed = profile(3);
   (listed.template as { authorCanon?: unknown }).authorCanon = {
     kind: 'author_canon',
@@ -499,7 +517,7 @@ test('a list field keeps its cards: the note goes into the card with the caret, 
     'into the card that held the caret, at the caret',
   );
   assert.equal(f.all('.cc-draft-card').length, 2, 'no card was added');
-  // 示例对话: with no click anywhere the note goes into the LAST card (its reply), at the end on its own line.
+  // 示例对话: with no click anywhere the note is an example of its own; joined to another one it would have too many reply lines.
   const g = setup(t, { published: { version: 3, profile: listed } });
   await g.inbox.load();
   await add(g, 1);
@@ -507,11 +525,166 @@ test('a list field keeps its cards: the note goes into the card with the caret, 
   g2.querySelector('.cc-adopt-open')!.click();
   await flush();
   await flush();
-  assert.equal(g.all('.cc-draft-card.is-example').length, 2);
-  const replies = g.all('.cc-draft-card.is-example textarea').map((a) => a.value);
-  assert.equal(replies[0], 'r1');
-  assert.equal(replies[1], 'r2\n才没有\n哼');
-  assert.equal(g.all('.cc-draft-card.is-example').length, 2, 'never a third card');
+  const examples = g.all('.cc-draft-card.is-example').filter((card) => !card.hidden);
+  assert.deepEqual(
+    examples.map((card) => card.querySelector('textarea')!.value),
+    ['r1', 'r2', '才没有\n哼'],
+  );
+  await saveDraft(g);
+  const saved = callsOf(g, 'save')[0]!.args[2] as CharacterProfile;
+  assert.deepEqual((saved.template.authorCanon!.settings as { dialogueExamples: unknown }).dialogueExamples, [
+    { situation: 'A', player: 'p1', reply: ['r1'] },
+    { situation: 'B', player: 'p2', reply: ['r2'] },
+    { situation: '日常闲聊', player: '你今天好厉害', reply: ['才没有', '哼'] },
+  ]);
+});
+
+/** The free note (answer 3) put into `field` through the picker. */
+const addTo = async (f: ReturnType<typeof setup>, field: string) => {
+  f.answer(3).querySelector('.cc-adopt-open')!.click();
+  await flush();
+  await flush();
+  const pick = f.q('.cc-target select')!;
+  pick.value = field;
+  pick.dispatch('change');
+  await flush();
+  await flush();
+  await add(f, 3);
+};
+
+test('公开资料 takes the free note as a fact of its own, on the template itself, and a sixth one says so in the box until one is cleared', async (t) => {
+  const withFacts = (publicFacts: string[]) => {
+    const own = profile(3);
+    own.template.publicFacts = publicFacts;
+    return { published: { version: 3, profile: own } };
+  };
+  const f = setup(t, withFacts(['会弹尤克里里']));
+  await f.inbox.load();
+  await addTo(f, 'publicFacts');
+  assert.equal(f.q('.cc-target-label')!.textContent, '瓜瓜 · 公开资料');
+  await saveDraft(f);
+  const saved = callsOf(f, 'save')[0]!.args[2] as CharacterProfile;
+  assert.deepEqual(saved.template.publicFacts, ['会弹尤克里里', '其实很怕黑']);
+  assert.equal(callsOf(f, 'adopt').length, 1);
+
+  const full = setup(t, withFacts(['一一', '二二', '三三', '四四', '五五']));
+  await full.inbox.load();
+  await addTo(full, 'publicFacts');
+  assert.equal(full.q('.cc-adopt-error')!.hidden, false, 'said before anything is saved');
+  assert.match(full.q('.cc-adopt-error')!.textContent, /最多 5 条/);
+  await saveDraft(full);
+  assert.equal(callsOf(full, 'save').length, 0);
+  full.all('.cc-draft-card textarea')[1]!.type_('');
+  assert.equal(full.q('.cc-adopt-error')!.hidden, true, 'it fits now');
+  await saveDraft(full);
+  assert.deepEqual((callsOf(full, 'save')[0]!.args[2] as CharacterProfile).template.publicFacts, [
+    '一一',
+    '三三',
+    '四四',
+    '五五',
+    '其实很怕黑',
+  ]);
+});
+
+test('a 核心卡 field that the note would take over 300 characters says so in the box, and nothing is saved until it fits', async (t) => {
+  for (const field of ['speechStyle', 'humorStyle', 'neverSay', 'dialogueStyle']) {
+    const own = profile(3);
+    own.template.authorCanon = { kind: 'author_canon', settings: { [field]: '长'.repeat(298) } } as never;
+    const f = setup(t, { published: { version: 3, profile: own } });
+    await f.inbox.load();
+    await addTo(f, field);
+    assert.match(f.q('.cc-adopt-error')!.textContent, /最多 300 字/, field);
+    await saveDraft(f);
+    assert.equal(callsOf(f, 'save').length, 0, field);
+    box(f).type_('其实很怕黑');
+    assert.equal(f.q('.cc-adopt-error')!.hidden, true, field);
+    await saveDraft(f);
+    const saved = callsOf(f, 'save')[0]!.args[2] as CharacterProfile;
+    assert.equal((saved.template.authorCanon!.settings as Record<string, unknown>)[field], '其实很怕黑');
+    f.inbox.dispose();
+  }
+});
+
+test('the named parts of 边界 are edited one by one: the note goes into one part and the others are saved as they were', async (t) => {
+  const own = profile(3);
+  own.template.authorCanon = {
+    kind: 'author_canon',
+    settings: { boundaries: { 不可改变的核心设定: '是AI角色', 知道但不会说出口的事: '想家' } },
+  } as never;
+  const f = setup(t, { published: { version: 3, profile: own } });
+  await f.inbox.load();
+  await add(f, 2);
+  const cards = f.all('.cc-draft-card');
+  assert.equal(cards.length, 4, 'the two stored parts and the two that are still empty');
+  const secret = f.all('.cc-draft-card textarea')[1]!;
+  secret.type_('想家，怕黑');
+  await saveDraft(f);
+  const saved = callsOf(f, 'save')[0]!.args[2] as CharacterProfile;
+  assert.deepEqual((saved.template.authorCanon!.settings as { boundaries: unknown }).boundaries, {
+    不可改变的核心设定: '是AI角色',
+    知道但不会说出口的事: '想家，怕黑',
+    不符合角色的行为·表达: '<b>吵闹</b>',
+  });
+});
+
+test('every field is checked against the other characters before it is saved: the same sentence is refused, a close one asks once', async (t) => {
+  const LINE = '其实很怕黑';
+  const cases: [string, NonNullable<Options['other']>][] = [
+    ['persona', { persona: `爱笑。${LINE}！话很多` }],
+    ['publicFacts', { publicFacts: [LINE] }],
+    ...['speechStyle', 'humorStyle', 'neverSay', 'dialogueStyle'].map(
+      (field) => [field, { settings: { [field]: LINE } }] as [string, NonNullable<Options['other']>],
+    ),
+    ['interests', { settings: { interests: [LINE] } }],
+    ['boundaries', { settings: { boundaries: { 知道但不会说出口的事: LINE } } }],
+    ['personalityLayers', { settings: { personalityLayers: [{ title: '内里', text: LINE }] } }],
+    ['fictionalPeople', { settings: { fictionalPeople: [LINE] } }],
+  ];
+  for (const [field, other] of cases) {
+    const f = setup(t, { other });
+    await f.inbox.load();
+    await addTo(f, field);
+    await saveDraft(f);
+    await flush();
+    assert.match(f.q('.cc-adopt-error')!.textContent, /太像了，不能保存/, field);
+    assert.equal(callsOf(f, 'save').length + callsOf(f, 'adopt').length, 0, field);
+    f.inbox.dispose();
+  }
+  // 对话示例: the reply lines
+  const g = setup(t, { other: { settings: { dialogueExamples: [{ player: 'x', reply: ['才没有这回事呢'] }] } } });
+  await g.inbox.load();
+  await add(g, 0);
+  box(g).type_('才没有这回事呢');
+  await saveDraft(g);
+  await flush();
+  assert.match(g.q('.cc-adopt-error')!.textContent, /太像了，不能保存/);
+  assert.equal(callsOf(g, 'save').length, 0);
+  // a part of 一天的安排
+  const day = detail('s1', {
+    answers: [{ ordinal: 0, cardId: 'day-morning', targetField: 'free', kind: 'text', text: LINE, adoptedAt: null }],
+  });
+  const d = setup(t, {
+    items: [item('s1')],
+    details: { s1: day },
+    other: { settings: { dailyLife: { morning: LINE } } },
+  });
+  await d.inbox.load();
+  await add(d, 0);
+  await saveDraft(d);
+  await flush();
+  assert.match(d.q('.cc-adopt-error')!.textContent, /太像了，不能保存/);
+  assert.equal(callsOf(d, 'save').length, 0);
+  // close, not the same: asked once, saved on the second press
+  const near = setup(t, { other: { persona: '其实很怕黑夜' } });
+  await near.inbox.load();
+  await add(near, 3);
+  await saveDraft(near);
+  await flush();
+  assert.match(near.q('.cc-adopt-error')!.textContent, /有点接近.*再点一次/);
+  assert.equal(callsOf(near, 'save').length, 0);
+  await saveDraft(near);
+  await flush();
+  assert.equal(callsOf(near, 'save').length, 1);
 });
 
 test('a text answer can be added to a list field, and to every other field the editor offers', async (t) => {
@@ -519,7 +692,10 @@ test('a text answer can be added to a list field, and to every other field the e
   for (const field of [
     'persona',
     'speechStyle',
+    'humorStyle',
+    'neverSay',
     'dialogueStyle',
+    'publicFacts',
     'interests',
     'boundaries',
     'personalityLayers',
@@ -537,6 +713,7 @@ test('a text answer can be added to a list field, and to every other field the e
     await saveDraft(f);
     const saved = callsOf(f, 'save')[0]!.args[2] as CharacterProfile;
     if (field === 'persona') assert.match(saved.template.persona, /\n其实很怕黑$/, field);
+    else if (field === 'publicFacts') assert.deepEqual(saved.template.publicFacts, ['其实很怕黑']);
     else {
       const value = (saved.template.authorCanon!.settings as Record<string, unknown>)[field];
       assert.ok(value === '其实很怕黑' || (Array.isArray(value) && value[0] === '其实很怕黑'), field);

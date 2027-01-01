@@ -291,21 +291,22 @@ export type IndependenceHit = { characterId: string; text: string; own: string; 
 export type IndependenceResult = { level: 'ok' | 'warn' | 'block'; hits: IndependenceHit[] };
 /**
  * The lines of `next` that `previous` did not already have, against every OTHER character's lines. Same character is never compared.
- * Deterministic: only the normalised text and the thresholds above.
+ * Deterministic: only the normalised text and the thresholds above. `linesOf` says which lines of a template are compared.
  */
 export function checkIndependence(
   previous: unknown,
   next: unknown,
   others: readonly { characterId: string; template: unknown }[],
+  linesOf: (template: unknown) => readonly { text: string }[] = profileLines,
 ): IndependenceResult {
-  const before = new Set(profileLines(previous).map((line) => normalizeLine(line.text)));
-  const fresh = profileLines(next).filter((line) => {
+  const before = new Set(linesOf(previous).map((line) => normalizeLine(line.text)));
+  const fresh = linesOf(next).filter((line) => {
     const key = normalizeLine(line.text);
     return [...key].length >= INDEPENDENCE_MIN_CHARS && !before.has(key);
   });
   const hits: IndependenceHit[] = [];
   for (const other of others) {
-    const theirs = profileLines(other.template).filter(
+    const theirs = linesOf(other.template).filter(
       (line) => [...normalizeLine(line.text)].length >= INDEPENDENCE_MIN_CHARS,
     );
     for (const mine of fresh) {
