@@ -1187,6 +1187,25 @@
       ["table", "web_broadcasts", "web_broadcasts", "1533a166b8dae328cdba857f1595fea5e91211ab3c712e258f90d0503140049e"],
       [
         "table",
+        "web_card_desk_items",
+        "web_card_desk_items",
+        "2aabaa74797890b28d8705c940ee016a56fcba1859ba00520a8d1c52c6f62656"
+      ],
+      [
+        "table",
+        "web_card_desk_notes",
+        "web_card_desk_notes",
+        "d3daff67d94275357a0d1b5ac7ad29bc62ec7e4528115bfcce3770c75d3ec9d6"
+      ],
+      [
+        "table",
+        "web_card_desk_schema",
+        "web_card_desk_schema",
+        "9222a6918966029c5345d9a304d02ee8f82af594a9ff835508906817e86ac844"
+      ],
+      ["table", "web_card_desks", "web_card_desks", "56ca2a12e92dbec31d668058bd1fa3373026d0388f08eafa0da57b24f8d8cb03"],
+      [
+        "table",
         "web_card_tidy_calls",
         "web_card_tidy_calls",
         "c75f08de79e651ce08ff64ab99d3b26fa5ef1f06ed560312f677a4b67047e6d3"
@@ -2557,6 +2576,12 @@
       ],
       [
         "trigger",
+        "web_card_desk_items_proposal",
+        "web_card_desk_items",
+        "dfb25c6498ee7205646887ed5c83f0ede0e0afd65f17ded819690c9df770573d"
+      ],
+      [
+        "trigger",
         "web_card_tidy_calls_identity",
         "web_card_tidy_calls",
         "11a1f49ab61e643eed46a635f76be4a3f43accaa5884209880524aa28dd224af"
@@ -3409,6 +3434,9 @@
       ],
       "web_broadcast_schema": [
         { "version": 1, "sha256": "1508f562a67aef6bb6a0106f814529316213ec03fd31e3dfa1b8f6c3bcb3c6df" }
+      ],
+      "web_card_desk_schema": [
+        { "version": 1, "sha256": "04662913c7fcb12061073ca45eb86e4c2d7b0316d4ef7a0ad8f830930787e483" }
       ],
       "web_card_tidy_schema": [
         { "version": 1, "sha256": "8dcd76113abd12ea1fa2401e408b744c360a8a9a4a76ba0549af95dc724e9ee3" }
@@ -4773,6 +4801,25 @@
       ],
       [
         "table",
+        "web_card_desk_items",
+        "web_card_desk_items",
+        "2aabaa74797890b28d8705c940ee016a56fcba1859ba00520a8d1c52c6f62656"
+      ],
+      [
+        "table",
+        "web_card_desk_notes",
+        "web_card_desk_notes",
+        "d3daff67d94275357a0d1b5ac7ad29bc62ec7e4528115bfcce3770c75d3ec9d6"
+      ],
+      [
+        "table",
+        "web_card_desk_schema",
+        "web_card_desk_schema",
+        "9222a6918966029c5345d9a304d02ee8f82af594a9ff835508906817e86ac844"
+      ],
+      ["table", "web_card_desks", "web_card_desks", "56ca2a12e92dbec31d668058bd1fa3373026d0388f08eafa0da57b24f8d8cb03"],
+      [
+        "table",
         "web_card_tidy_calls",
         "web_card_tidy_calls",
         "c75f08de79e651ce08ff64ab99d3b26fa5ef1f06ed560312f677a4b67047e6d3"
@@ -6155,6 +6202,12 @@
       ],
       [
         "trigger",
+        "web_card_desk_items_proposal",
+        "web_card_desk_items",
+        "dfb25c6498ee7205646887ed5c83f0ede0e0afd65f17ded819690c9df770573d"
+      ],
+      [
+        "trigger",
         "web_card_tidy_calls_identity",
         "web_card_tidy_calls",
         "11a1f49ab61e643eed46a635f76be4a3f43accaa5884209880524aa28dd224af"
@@ -7010,6 +7063,9 @@
       ],
       "web_byok_schema": [
         { "version": 1, "sha256": "b5b81cc51f3a1c1494e6beece5f8b1806706632529a5ff006bd96ee346414a19" }
+      ],
+      "web_card_desk_schema": [
+        { "version": 1, "sha256": "04662913c7fcb12061073ca45eb86e4c2d7b0316d4ef7a0ad8f830930787e483" }
       ],
       "web_card_tidy_schema": [
         { "version": 1, "sha256": "8dcd76113abd12ea1fa2401e408b744c360a8a9a4a76ba0549af95dc724e9ee3" }
@@ -8326,6 +8382,25 @@
         "55390bc34c212c51abe5911331df9daf9891d292c5faea2d1f4e68d2045e465e"
       ],
       ["table", "web_broadcasts", "web_broadcasts", "1533a166b8dae328cdba857f1595fea5e91211ab3c712e258f90d0503140049e"],
+      [
+        "table",
+        "web_card_desk_items",
+        "web_card_desk_items",
+        "2aabaa74797890b28d8705c940ee016a56fcba1859ba00520a8d1c52c6f62656"
+      ],
+      [
+        "table",
+        "web_card_desk_notes",
+        "web_card_desk_notes",
+        "d3daff67d94275357a0d1b5ac7ad29bc62ec7e4528115bfcce3770c75d3ec9d6"
+      ],
+      [
+        "table",
+        "web_card_desk_schema",
+        "web_card_desk_schema",
+        "9222a6918966029c5345d9a304d02ee8f82af594a9ff835508906817e86ac844"
+      ],
+      ["table", "web_card_desks", "web_card_desks", "56ca2a12e92dbec31d668058bd1fa3373026d0388f08eafa0da57b24f8d8cb03"],
       [
         "table",
         "web_card_tidy_calls",
@@ -9698,6 +9773,12 @@
       ],
       [
         "trigger",
+        "web_card_desk_items_proposal",
+        "web_card_desk_items",
+        "dfb25c6498ee7205646887ed5c83f0ede0e0afd65f17ded819690c9df770573d"
+      ],
+      [
+        "trigger",
         "web_card_tidy_calls_identity",
         "web_card_tidy_calls",
         "11a1f49ab61e643eed46a635f76be4a3f43accaa5884209880524aa28dd224af"
@@ -10550,6 +10631,9 @@
       ],
       "web_broadcast_schema": [
         { "version": 1, "sha256": "1508f562a67aef6bb6a0106f814529316213ec03fd31e3dfa1b8f6c3bcb3c6df" }
+      ],
+      "web_card_desk_schema": [
+        { "version": 1, "sha256": "04662913c7fcb12061073ca45eb86e4c2d7b0316d4ef7a0ad8f830930787e483" }
       ],
       "web_card_tidy_schema": [
         { "version": 1, "sha256": "8dcd76113abd12ea1fa2401e408b744c360a8a9a4a76ba0549af95dc724e9ee3" }
@@ -11914,6 +11998,25 @@
       ],
       [
         "table",
+        "web_card_desk_items",
+        "web_card_desk_items",
+        "2aabaa74797890b28d8705c940ee016a56fcba1859ba00520a8d1c52c6f62656"
+      ],
+      [
+        "table",
+        "web_card_desk_notes",
+        "web_card_desk_notes",
+        "d3daff67d94275357a0d1b5ac7ad29bc62ec7e4528115bfcce3770c75d3ec9d6"
+      ],
+      [
+        "table",
+        "web_card_desk_schema",
+        "web_card_desk_schema",
+        "9222a6918966029c5345d9a304d02ee8f82af594a9ff835508906817e86ac844"
+      ],
+      ["table", "web_card_desks", "web_card_desks", "56ca2a12e92dbec31d668058bd1fa3373026d0388f08eafa0da57b24f8d8cb03"],
+      [
+        "table",
         "web_card_tidy_calls",
         "web_card_tidy_calls",
         "c75f08de79e651ce08ff64ab99d3b26fa5ef1f06ed560312f677a4b67047e6d3"
@@ -13296,6 +13399,12 @@
       ],
       [
         "trigger",
+        "web_card_desk_items_proposal",
+        "web_card_desk_items",
+        "dfb25c6498ee7205646887ed5c83f0ede0e0afd65f17ded819690c9df770573d"
+      ],
+      [
+        "trigger",
         "web_card_tidy_calls_identity",
         "web_card_tidy_calls",
         "11a1f49ab61e643eed46a635f76be4a3f43accaa5884209880524aa28dd224af"
@@ -14151,6 +14260,9 @@
       ],
       "web_byok_schema": [
         { "version": 1, "sha256": "b5b81cc51f3a1c1494e6beece5f8b1806706632529a5ff006bd96ee346414a19" }
+      ],
+      "web_card_desk_schema": [
+        { "version": 1, "sha256": "04662913c7fcb12061073ca45eb86e4c2d7b0316d4ef7a0ad8f830930787e483" }
       ],
       "web_card_tidy_schema": [
         { "version": 1, "sha256": "8dcd76113abd12ea1fa2401e408b744c360a8a9a4a76ba0549af95dc724e9ee3" }

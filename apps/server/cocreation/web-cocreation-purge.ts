@@ -27,6 +27,38 @@ function purgeCardTidy(store: Pick<BusinessStore, 'run' | 'has'>, condition: str
   );
 }
 
+/**
+ * The 整理台 of a deleted character goes whole. A purged submission takes its notes and every proposal and left-out detail made from it
+ * (alone or with others) with what was typed there; the rest of the desk stays, at a new revision. A desk with no note left is gone.
+ */
+function purgeCardDesks(
+  store: Pick<BusinessStore, 'run' | 'has'>,
+  condition: string,
+  args: string[],
+  characterId: string | undefined,
+) {
+  if (!store.has('web_card_desk_schema', 'table')) return;
+  const noteGone = `submission_id IN (SELECT id FROM web_cocreation_submissions WHERE ${condition})`;
+  store.run(
+    `UPDATE web_card_desks SET revision=revision+1 WHERE id IN (SELECT desk_id FROM web_card_desk_notes WHERE ${noteGone})`,
+    ...args,
+  );
+  store.run(
+    `DELETE FROM web_card_desk_items WHERE EXISTS (
+      SELECT 1 FROM web_card_desk_notes WHERE desk_id=web_card_desk_items.desk_id
+      AND n IN (SELECT value FROM json_each(web_card_desk_items.notes_json)) AND ${noteGone})`,
+    ...args,
+  );
+  store.run(`DELETE FROM web_card_desk_notes WHERE ${noteGone}`, ...args);
+  if (characterId !== undefined)
+    for (const table of ['web_card_desk_items', 'web_card_desk_notes'])
+      store.run(
+        `DELETE FROM ${table} WHERE desk_id IN (SELECT id FROM web_card_desks WHERE character_id=?)`,
+        characterId,
+      );
+  store.run('DELETE FROM web_card_desks WHERE id NOT IN (SELECT desk_id FROM web_card_desk_notes)');
+}
+
 /** The wording tables exist (installed by a runtime step, not a migration). */
 const wordingsExist = (store: Pick<BusinessStore, 'has'>) => store.has('web_cocreation_wording_schema', 'table');
 
@@ -74,6 +106,7 @@ export function purgeCocreation(
   const condition = where.join(' AND ');
   // Before the relation rows go: the condition may read the members table.
   purgeCardTidy(store, condition, args);
+  purgeCardDesks(store, condition, args, scope.principalId === undefined ? scope.characterId : undefined);
   purgeRelations(store, condition, args);
   // The per-item marks go with their submission.
   if (store.has('web_cocreation_marks_schema', 'table'))
@@ -103,6 +136,12 @@ export function cocreationRemains(
   scope: { characterId?: string; principalIds?: string[] },
 ) {
   if (!cocreationTablesExist(store)) return false;
+  if (
+    scope.characterId !== undefined &&
+    store.has('web_card_desk_schema', 'table') &&
+    store.get('SELECT 1 FROM web_card_desks WHERE character_id=?', scope.characterId)
+  )
+    return true;
   if (scope.characterId !== undefined)
     return !!store.get(
       pairsExist(store)

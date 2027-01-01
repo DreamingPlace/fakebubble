@@ -198,15 +198,8 @@ export class WebCharacterAdmin {
   private profileImport: WebProfileImport | null = null;
   enableProfileImport() {
     this.profileImport = new WebProfileImport(this.store, this.clock, {
-      characters: () => {
-        const ids = new Set([
-          ...publishedWebCharacters(this.store).map((row) => row.characterId),
-          ...offlineWebCharacters(this.store).map((row) => row.characterId),
-          ...this.store
-            .all<{ character_id: string }>('SELECT character_id FROM web_character_drafts')
-            .map((r) => r.character_id),
-        ]);
-        return [...ids].sort().map((id) => {
+      characters: () =>
+        this.characterIds().map((id) => {
           const draft = this.draft(id),
             live = this.live(id);
           return {
@@ -215,8 +208,7 @@ export class WebCharacterAdmin {
             draftRevision: draft?.revision ?? null,
             liveVersion: live?.version ?? null,
           };
-        });
-      },
+        }),
       base: (id) => {
         const draft = this.draft(id),
           live = this.live(id);
@@ -605,16 +597,19 @@ export class WebCharacterAdmin {
   /**
    * Adopt co-creation into the current draft inside one transaction, without relying on a caller's cached revision.
    * Start from the live profile if there is no draft and validate as for a normal save. Return the new revision; never publish.
+   * `expectedRevision` (null: no draft) is for a change that was read on a screen: a draft that is not at it is refused, never rebased.
    */
   adoptIntoDraft(
     auth: Auth,
     id: string,
     change: (profile: WebCharacterProfile) => WebCharacterProfile,
+    expectedRevision?: number | null,
   ): { revision: number; baseVersion: number | null } {
     const actor = this.require(auth, 'edit', id);
     return this.store.transaction(() => {
       ensure(!webCharacterDeleted(this.store, id), 'CHARACTER_DELETED');
       const current = this.draft(id);
+      ensure(expectedRevision === undefined || (current?.revision ?? null) === expectedRevision, 'DRAFT_CONFLICT');
       ensure(current || this.live(id), 'ADOPT_NO_DRAFT');
       const state = this.stateNow(id);
       const changed = change(structuredClone(state.profile));
@@ -646,6 +641,30 @@ export class WebCharacterAdmin {
   }
   authorizeEdit(auth: Auth, id: string) {
     return this.require(auth, 'edit', id);
+  }
+  /** Every character that has a live version (online or not) or a draft. */
+  private characterIds() {
+    return [
+      ...new Set([
+        ...publishedWebCharacters(this.store).map((row) => row.characterId),
+        ...offlineWebCharacters(this.store).map((row) => row.characterId),
+        ...this.store
+          .all<{ character_id: string }>('SELECT character_id FROM web_character_drafts')
+          .map((row) => row.character_id),
+      ]),
+    ].sort();
+  }
+  /**
+   * Every other character as the console has it: its draft, or its live version. For a comparison inside the server only: they may be
+   * characters this administrator cannot read, so nothing of them is ever answered.
+   */
+  otherTemplates(id: string) {
+    return this.characterIds()
+      .filter((other) => other !== id && !webCharacterDeleted(this.store, other))
+      .map((characterId) => {
+        const draft = this.draft(characterId);
+        return { characterId, template: (draft ? draftDTO(draft).profile : this.live(characterId)!).template };
+      });
   }
   /** The rows of one saved draft revision (and the audit line): shared by save() and the cast file import. */
   private writeRevision(

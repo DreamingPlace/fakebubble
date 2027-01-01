@@ -1,8 +1,9 @@
 # AI 整理入卡: co-creation notes sorted into one character's profile
 
 One budgeted model call reads one character's profile and the co-creation notes an administrator ticked, and answers with a proposed
-change per field and a list of what it left out or shortened, each with a reason. It returns a preview only: the draft, the notes'
-marks and the players' points are untouched. The server action exists; there is no button, preview panel or save yet.
+change per field and a list of what it left out or shortened, each with a reason. The run itself leaves the draft, the notes' marks and
+the players' points untouched: its proposals go on the character's 整理台, where an administrator checks, edits, saves, writes or drops
+them. The server side exists; there is no button or screen yet.
 
 ## The action
 
@@ -39,6 +40,35 @@ The model names the words it contradicts and the server sets `kind` from that. A
 `append`: the server cannot tell, so the administrator's reading stays the check. A note that contradicts a fact outside these fields
 (birth date, 个人资料, 成长背景 …) goes to `leftOut`.
 
+## 整理台
+
+One open desk per character (`web-card-desk.ts`). A run stores its proposals there in the transaction that records its bill, so a replay
+adds nothing; a second run for the same character adds to the open desk, and a note that is already on it keeps its number.
+
+Every action is a `POST …/admin/cocreation/card/desk/…` and needs what `card/tidy` needs. It names the desk's `id` and the `revision` it
+was read at; a desk that changed since is refused (`CARD_DESK_CONFLICT`), a closed one is `NOT_FOUND`. Each is one transaction: all of it
+or nothing.
+
+| Action | Body | What it does |
+|---|---|---|
+| `list` | `{}` | the open desks of the characters this administrator may edit: `id`, `characterId`, `revision`, `openedAt`, `notes` (`n`, `id`, `ordinal`), `changes` (as above, with `id`, `edit`, `checked`, `takenBack`) and `leftOut`. A note is named by its `n` |
+| `save` (保存) | `id`, `revision`, `items` | stores the edits and marks; every note a kept proposal uses is 已采用 and paid through the adoption of the inbox. Answers the desk |
+| `write` (写进角色草稿) | the same, `expectedRevision`, `acceptSimilar` | saves as above, writes every kept proposal into the draft as one revision, closes the desk. Answers `characterId` and the draft's `revision` |
+| `drop` (放弃) | `id`, `revision` | takes the marks back as 取消采用 does and closes the desk |
+
+- `items` are the decisions to store, `{ id, edit, checked, takenBack }`; a proposal that is not sent keeps what is stored. `edit` is `null`
+  (the model's text), `{ text }`, or `{ player, reply }` for a 说话样本.
+- While any replacement on the desk is neither `checked` (已核对) nor `takenBack`, `save` and `write` are refused (`CARD_DESK_UNCHECKED`,
+  `detail.items` lists their ids), whether or not the request named it. Any proposal can be taken back, an addition too.
+- A note is paid once, by the rule of every adoption: not again after a second save, a drop, or on a later desk. A note whose proposals are
+  all taken back loses the mark this desk set. A mark that another path set stays.
+- `expectedRevision` is the draft's revision on the screen, `null` when the character has no draft. A draft at any other revision is refused
+  (`DRAFT_CONFLICT`); unlike a save in 角色工作台 it is never rebased.
+- The proposals are tried in order with the checks of a run. Those that do not fit are named with the reason (`CARD_DESK_FIELD_INVALID`,
+  `detail.items`: `id`, `reason`), for instance when two runs replaced the same words.
+- `checkIndependence` compares the new lines with every other character, readable by this administrator or not: nearly the same line is
+  refused (`CARD_DESK_TOO_SIMILAR`), a close one needs `acceptSimilar: true` (`CARD_DESK_SIMILAR`). Neither says whose line it is.
+
 ## The call
 
 - Prompt: `prompts/v7/tidy-card-task.md`, sha256 `6100714dd15a7cf42a90d13c045598487858342d4b6a1cd8b428538ce78d8c3c`, pinned in
@@ -53,3 +83,7 @@ The model names the words it contradicts and the server sets `kind` from that. A
 
 `web_card_tidy_calls`, a runtime step (`web-card-tidy-schema.ts`, STOP `WEB_CARD_TIDY_SCHEMA_MISMATCH`), no migration. When any note's
 submission is purged, `result_json` is set NULL and the money row stays; a note purged while the call runs leaves no result.
+
+`web_card_desks`, `web_card_desk_notes` and `web_card_desk_items`, a second runtime step (`web-card-desk-schema.ts`, STOP
+`WEB_CARD_DESK_SCHEMA_MISMATCH`). They hold open desks only: closing one deletes its rows. When a submission is purged, its notes go, and
+every proposal and left-out detail made from it (alone or with others) with what was typed there; a deleted character takes its whole desk.

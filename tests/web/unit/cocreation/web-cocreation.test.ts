@@ -1108,12 +1108,17 @@ test('the lines an adoption compares cover every field it can write, sentence by
     dialogueExamples: template({ dialogueExamples: [{ player: 'x', reply: [LINE] }] }),
     boundaries: template({ boundaries: { 知道但不会说出口的事: LINE } }),
     dailyLife: template({ dailyLife: { morning: LINE } }),
+    background: template({ background: [{ title: '近况', text: LINE }] }),
   };
   for (const field of ['speechStyle', 'humorStyle', 'neverSay', 'dialogueStyle'])
     holders[field] = template({ [field]: LINE });
   for (const field of ['interests', 'personalityLayers', 'fictionalPeople'])
     holders[field] = template({ [field]: [LINE] });
-  assert.deepEqual(Object.keys(holders).sort(), [...ADOPT_FIELDS, 'dailyLife'].sort(), 'every field is covered');
+  assert.deepEqual(
+    Object.keys(holders).sort(),
+    [...ADOPT_FIELDS, 'dailyLife', 'background'].sort(),
+    'every field is covered',
+  );
   for (const [field, holder] of Object.entries(holders)) {
     const others = [{ characterId: 'b', template: holder }];
     assert.equal(checkIndependence(template({}), holder, others, adoptionLines).level, 'block', field);

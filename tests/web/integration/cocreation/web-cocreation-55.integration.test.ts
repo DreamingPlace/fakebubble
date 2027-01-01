@@ -10,6 +10,7 @@ import {
 } from '../../../../apps/server/characters/web-character-catalog.ts';
 import { WebCardTidy } from '../../../../apps/server/cocreation/web-card-tidy.ts';
 import { CARD_TIDY_PROMPT } from '../../../../apps/server/cocreation/web-card-tidy-prompt.ts';
+import { CARD_DESK_SCHEMA, installCardDesk } from '../../../../apps/server/cocreation/web-card-desk-schema.ts';
 import { installCardTidy } from '../../../../apps/server/cocreation/web-card-tidy-schema.ts';
 import { WebCocreationRelations } from '../../../../apps/server/cocreation/web-cocreation-relations.ts';
 import { DetailedError, DomainError } from '../../../../packages/domain/errors.ts';
@@ -18,7 +19,7 @@ import { COCREATION_THEMES } from '../../../../packages/contracts/cocreation-wor
 import { DAY, T0, origin, tiersFixture } from '../../fixtures/invite-tiers.ts';
 import { sampleCastRaw } from '../../fixtures/cast-sample.ts';
 import { compileCastViewDetailed } from '../../../../apps/server/cast/cast-compile.ts';
-import { purgeCocreation } from '../../../../apps/server/cocreation/web-cocreation-purge.ts';
+import { cocreationRemains, purgeCocreation } from '../../../../apps/server/cocreation/web-cocreation-purge.ts';
 import { CAST_LIMITS } from '../../../../packages/contracts/web-cast.ts';
 import { installCocreationMarks } from '../../../../apps/server/cocreation/web-cocreation-marks-schema.ts';
 import { installCocreationRelations } from '../../../../apps/server/cocreation/web-cocreation-relations-schema.ts';
@@ -660,6 +661,7 @@ test('59: the reason can be marked 不采纳 / 已处理 on its own, and a reade
 function cardTidySetup(t: test.TestContext) {
   const s = setup(t);
   installCardTidy(s.f.store);
+  installCardDesk(s.f.store);
   s.f.store.run("INSERT INTO web_provider_spending VALUES ('deepseek','USD',3000000,0,0)");
   s.f.store.run(
     `INSERT INTO web_provider_prices(id,provider,model,phase,currency,unit,upper_micros_per_unit,valid_from,valid_until,version) VALUES ('price-1','deepseek','deepseek-flash','draft','USD','token',3,0,${midnight + 7_200_000},1)`,
@@ -685,12 +687,17 @@ function cardTidySetup(t: test.TestContext) {
     () => `card-${++calls}`,
   );
   s.co.enableCardTidy(tidy);
-  const post = (body: unknown, who: { cookie: string; csrf: string } = s.adopter, from = origin) =>
+  const post = (
+    body: unknown,
+    who: { cookie: string; csrf: string } = s.adopter,
+    from = origin,
+    action: 'tidy' | `desk/${'list' | 'save' | 'write' | 'drop'}` = 'tidy',
+  ) =>
     routeWebAccountAdmin(
       s.f.accounts,
       {
         method: 'POST',
-        path: '/api/web/local/admin/cocreation/card/tidy',
+        path: `/api/web/local/admin/cocreation/card/${action}`,
         body,
         adminCookie: who.cookie,
         csrf: who.csrf,
@@ -898,5 +905,457 @@ test('AI 整理入卡: a ledger table with other contents stops the start', (t) 
   assert.equal(
     code(() => installCardTidy(s.f.store)),
     'WEB_CARD_TIDY_SCHEMA_MISMATCH',
+  );
+});
+
+// ---- 整理台 ---------------------------------------------------------------------------------------------------------------
+
+type Desk = {
+  id: string;
+  characterId: string;
+  revision: number;
+  notes: { n: number; id: string; ordinal: number }[];
+  changes: {
+    id: number;
+    kind: string;
+    notes: number[];
+    text?: string;
+    edit: unknown;
+    checked: boolean;
+    takenBack: boolean;
+  }[];
+  leftOut: { note: number; detail: string; reason: string }[];
+};
+const ticked = { edit: null, checked: true, takenBack: false };
+const back = { edit: null, checked: false, takenBack: true };
+const detailOf = (error: unknown) => (error instanceof DetailedError ? error.detail : undefined);
+
+/** A draft whose 公开资料 the model may contradict, and the desk's routes. Every run goes through the real action. */
+function deskSetup(t: test.TestContext) {
+  const s = cardTidySetup(t);
+  const live = s.characters.detail(s.f.owner, 'jojo').published!.profile;
+  const save = (publicFacts: string[], expectedRevision: number | null) =>
+    (
+      s.characters.save(s.f.owner, 'jojo', {
+        expectedRevision,
+        profile: { ...live, template: { ...live.template, version: live.template.version + 1, publicFacts } },
+      } as never) as { revision: number }
+    ).revision;
+  const revision = save(['住在三楼'], null);
+  let runs = 0;
+  const run = async (notes: { id: string; ordinal: number }[], changes: unknown[], leftOut: unknown[] = []) => {
+    s.answer(changes, leftOut);
+    await s.post({ characterId: 'jojo', requestId: `run-${++runs}`, notes });
+  };
+  const act = async (action: 'list' | 'save' | 'write' | 'drop', body: unknown, who = s.adopter) =>
+    ((await s.post(body, who, origin, `desk/${action}`)) as { body: any }).body;
+  const desks = async (who = s.adopter): Promise<Desk[]> => (await act('list', {}, who)).desks;
+  const open = async () => {
+    const [desk, ...more] = await desks();
+    assert.ok(desk && more.length === 0, 'one open desk');
+    return desk;
+  };
+  const note = (who = s.player(), text = '怕黑') => ({
+    who,
+    id: s.ids(s.card(who, 'jojo', [{ cardId: 'quirk', text }])),
+    ordinal: 0,
+  });
+  const ref = ({ id, ordinal }: { id: string; ordinal: number }) => ({ id, ordinal });
+  const adopted = (...notes: { id: string }[]) =>
+    notes.map(
+      ({ id }) =>
+        s.f.store.get<{ adopted_at: number | null }>(
+          'SELECT adopted_at FROM web_cocreation_answers WHERE submission_id=? AND ordinal=0',
+          id,
+        )!.adopted_at !== null,
+    );
+  const paid = (...notes: { who: { principalId: string } }[]) =>
+    notes.map(
+      ({ who }) =>
+        s.f.store.get<{ n: number }>(
+          "SELECT count(*) n FROM web_points_events WHERE principal_id=? AND source='cocreation_adopted'",
+          who.principalId,
+        )!.n,
+    );
+  const draft = () => s.characters.detail(s.f.owner, 'jojo').draft!;
+  /** Everything an action may change: the desk, the draft, the answers, the submissions and the points. */
+  const all = () =>
+    JSON.stringify(
+      [
+        ...['web_card_desks', 'web_card_desk_notes', 'web_card_desk_items', 'web_character_revisions'],
+        ...['web_character_drafts', 'web_cocreation_answers', 'web_cocreation_submissions', 'web_points_events'],
+        ...['web_points_balance', 'web_admin_audit'],
+      ].map((table) => s.f.store.all(`SELECT * FROM ${table}`)),
+    );
+  const refused = async (work: () => Promise<unknown>, code: string) => {
+    const before = all();
+    let caught: unknown;
+    await assert.rejects(work, (error: unknown) => {
+      caught = error;
+      return error instanceof DomainError && error.code === code;
+    });
+    assert.equal(all(), before, `${code} changes nothing`);
+    return detailOf(caught);
+  };
+  return { ...s, save, revision, run, act, desks, open, note, ref, adopted, paid, draft, refused };
+}
+const replaceFloor = (notes: number[], text = '住在五楼') => ({
+  field: 'publicFacts',
+  part: '',
+  replaces: '住在三楼',
+  text,
+  notes,
+});
+const addPersona = (notes: number[], text: string) => ({ field: 'persona', part: '', replaces: '', text, notes });
+
+test('整理台: one per character; a second run adds to it, a replay does not, and each admin reads the characters they edit', async (t) => {
+  const s = deskSetup(t);
+  const [a, b, c] = [s.note(), s.note(), s.note()];
+  await s.run([s.ref(a), s.ref(b)], [replaceFloor([1])], [{ note: 2, detail: '口头禅', reason: '口气词' }]);
+  const first = await s.open();
+  assert.deepEqual(
+    [first.characterId, first.revision, first.notes, first.leftOut],
+    [
+      'jojo',
+      1,
+      [
+        { n: 1, id: a.id, ordinal: 0 },
+        { n: 2, id: b.id, ordinal: 0 },
+      ],
+      [{ note: 2, detail: '口头禅', reason: '口气词' }],
+    ],
+  );
+  assert.deepEqual(first.changes, [
+    {
+      id: 1,
+      field: 'publicFacts',
+      part: '',
+      kind: 'replace',
+      replaces: '住在三楼',
+      text: '住在五楼',
+      notes: [1],
+      edit: null,
+      checked: false,
+      takenBack: false,
+    },
+  ] as never);
+  assert.deepEqual([...s.adopted(a, b), ...s.paid(a, b)], [false, false, 0, 0], 'a run marks and pays nobody');
+
+  // b again (it keeps its number) and c, a new note.
+  await s.run([s.ref(c), s.ref(b)], [addPersona([1, 2], '怕黑。')]);
+  const second = await s.open();
+  assert.deepEqual([second.id, second.revision, second.notes.length], [first.id, 2, 3]);
+  assert.deepEqual(
+    second.changes.map((change) => [change.id, change.kind, change.notes]),
+    [
+      [1, 'replace', [1]],
+      [3, 'append', [3, 2]],
+    ],
+  );
+  assert.deepEqual(second.leftOut, first.leftOut);
+
+  await s.post({ characterId: 'jojo', requestId: 'run-2', notes: [s.ref(c), s.ref(b)] });
+  assert.deepEqual(await s.open(), second, 'a replayed request id adds nothing');
+
+  const other = s.f.member(['cocreation.manage', 'cocreation.read', 'characters.edit:chen-jimi'], 'Other');
+  const reader = s.f.member(['cocreation.read', 'characters.edit:*', 'characters.read:*'], 'Reader');
+  assert.deepEqual(await s.desks(other as never), []);
+  await s.refused(() => s.desks(reader as never), 'ADMIN_PERMISSION_REQUIRED');
+  const at = { id: second.id, revision: 2 };
+  const everything = { ...at, items: [{ id: 1, ...ticked }], expectedRevision: s.revision, acceptSimilar: false };
+  for (const who of [other, reader] as never[]) {
+    await s.refused(() => s.act('save', { ...at, items: [] }, who), 'ADMIN_PERMISSION_REQUIRED');
+    await s.refused(() => s.act('write', everything, who), 'ADMIN_PERMISSION_REQUIRED');
+    await s.refused(() => s.act('drop', at, who), 'ADMIN_PERMISSION_REQUIRED');
+  }
+});
+
+test('整理台 保存: edits and ticks are kept, used notes are 已采用 and paid once; an unchecked replacement is refused whole', async (t) => {
+  const s = deskSetup(t);
+  const [a, b, c] = [s.note(), s.note(), s.note()];
+  await s.run([s.ref(a), s.ref(b), s.ref(c)], [replaceFloor([1]), addPersona([2], '怕黑。')]);
+  const desk = await s.open();
+  const at = { id: desk.id, revision: desk.revision };
+  const [persona, floor] = [
+    desk.changes.find((x) => x.kind === 'append')!.id,
+    desk.changes.find((x) => x.kind === 'replace')!.id,
+  ];
+  const write = { expectedRevision: s.revision, acceptSimilar: false };
+  const typed = { id: persona, edit: { text: ' 怕黑，也怕打雷。 ' }, checked: false, takenBack: false };
+  for (const items of [[], [typed], [{ id: floor, ...ticked, checked: false }]]) {
+    assert.deepEqual(await s.refused(() => s.act('save', { ...at, items }), 'CARD_DESK_UNCHECKED'), { items: [floor] });
+    await s.refused(() => s.act('write', { ...at, items, ...write }), 'CARD_DESK_UNCHECKED');
+  }
+  const saved: Desk = await s.act('save', { ...at, items: [typed, { id: floor, ...ticked }] });
+  assert.deepEqual(await s.open(), saved);
+  assert.equal(saved.revision, 2);
+  assert.deepEqual(
+    saved.changes.map((x) => [x.id, x.edit, x.checked, x.takenBack]),
+    [
+      [persona, { text: '怕黑，也怕打雷。' }, false, false],
+      [floor, null, true, false],
+    ],
+  );
+  assert.deepEqual([...s.adopted(a, b, c), ...s.paid(a, b, c)], [true, true, false, 1, 1, 0], 'c is used by nothing');
+  assert.equal(s.draft().revision, s.revision, '保存 leaves the draft alone');
+
+  // A screen that has not seen the save cannot act; the stored ticks count for the next one.
+  await s.refused(() => s.act('save', { ...at, items: [] }), 'CARD_DESK_CONFLICT');
+  await s.refused(() => s.act('drop', at), 'CARD_DESK_CONFLICT');
+  await s.act('save', { id: desk.id, revision: 2, items: [] });
+  assert.deepEqual(s.paid(a, b), [1, 1]);
+
+  // Taken back later: its note is no longer used, so the mark goes; used again, it is marked again and not paid again.
+  await s.act('save', { id: desk.id, revision: 3, items: [{ id: floor, ...back }] });
+  assert.deepEqual([...s.adopted(a, b), ...s.paid(a, b)], [false, true, 1, 1]);
+  await s.act('save', { id: desk.id, revision: 4, items: [{ id: floor, ...ticked }] });
+  assert.deepEqual([...s.adopted(a, b), ...s.paid(a, b)], [true, true, 1, 1]);
+
+  const now = { id: desk.id, revision: 5 };
+  for (const [items, code] of [
+    [[{ id: persona, edit: { text: '  ' }, checked: false, takenBack: false }], 'CARD_DESK_TEXT_INVALID'],
+    [
+      [{ id: persona, edit: { text: '字'.repeat(20_001) }, checked: false, takenBack: false }],
+      'CARD_DESK_TEXT_INVALID',
+    ],
+    [[{ id: persona, edit: { player: '在吗', reply: ['在'] }, checked: false, takenBack: false }], 'INVALID_REQUEST'],
+    [[{ id: 99, ...ticked }], 'INVALID_REQUEST'],
+    [[{ id: desk.changes.length + 1, ...ticked }], 'INVALID_REQUEST'],
+    [
+      [
+        { id: floor, ...ticked },
+        { id: floor, ...back },
+      ],
+      'INVALID_REQUEST',
+    ],
+    [[{ id: floor, checked: true }], 'INVALID_REQUEST'],
+    ['x', 'INVALID_REQUEST'],
+  ] as const)
+    await s.refused(() => s.act('save', { ...now, items }), code);
+});
+
+test('整理台 写进角色草稿: every kept change in one revision, the desk closed, notes 已采用 and paid once', async (t) => {
+  const s = deskSetup(t);
+  const [a, b, c] = [s.note(), s.note(), s.note()];
+  await s.run(
+    [s.ref(a), s.ref(b), s.ref(c)],
+    [
+      replaceFloor([1]),
+      { field: 'dialogueExamples', part: '安慰', replaces: '', player: '难过', reply: ['别哭'], notes: [2] },
+      { field: 'dailyLife', part: 'morning', replaces: '', text: '先泡茶', notes: [2] },
+      addPersona([3], '怕黑。'),
+    ],
+  );
+  const desk = await s.open();
+  const id = (field: string) =>
+    (desk.changes as unknown as { id: number; field: string }[]).find((x) => x.field === field)!.id;
+  // Saved first, then a second run, then written: three chances to pay.
+  await s.act('save', { id: desk.id, revision: 1, items: [{ id: id('publicFacts'), ...ticked }] });
+  const d = s.note();
+  await s.run([s.ref(d), s.ref(a)], [{ field: 'neverSay', part: '', replaces: '', text: '随便', notes: [1, 2] }]);
+  const persona = s.draft().profile.template.persona;
+  const written = await s.act('write', {
+    id: desk.id,
+    revision: 3,
+    items: [
+      {
+        id: id('dialogueExamples'),
+        edit: { player: '好难过', reply: ['过来', '抱抱'] },
+        checked: false,
+        takenBack: false,
+      },
+      { id: id('persona'), ...back },
+    ],
+    expectedRevision: s.revision,
+    acceptSimilar: false,
+  });
+  assert.deepEqual(written, { characterId: 'jojo', revision: s.revision + 1 });
+  const { revision, profile } = s.draft();
+  const settings = profile.template.authorCanon!.settings;
+  assert.equal(revision, s.revision + 1, 'one new revision');
+  assert.deepEqual(
+    [
+      profile.template.publicFacts,
+      settings.dialogueExamples,
+      settings.dailyLife,
+      settings.neverSay,
+      profile.template.persona,
+    ],
+    [
+      ['住在五楼'],
+      [{ situation: '安慰', player: '好难过', reply: ['过来', '抱抱'] }],
+      { morning: '先泡茶' },
+      '随便',
+      persona,
+    ],
+  );
+  assert.deepEqual(await s.desks(), [], 'the desk is closed');
+  for (const table of CARD_DESK_SCHEMA.names.filter((name) => /^web_card_desk(s|_notes|_items)$/.test(name)))
+    assert.deepEqual(s.f.store.all(`SELECT * FROM ${table}`), [], `${table} keeps no text`);
+  // c was paid at the 保存 and taken back at the write: the mark goes, the point stays.
+  assert.deepEqual([...s.adopted(a, b, c, d), ...s.paid(a, b, c, d)], [true, true, false, true, 1, 1, 1, 1]);
+  await s.refused(() => s.act('drop', { id: desk.id, revision: 4 }), 'NOT_FOUND');
+  // A later desk with the same note pays nothing more.
+  await s.run([s.ref(a)], [addPersona([1], '爱喝茶。')]);
+  const next = await s.open();
+  assert.notEqual(next.id, desk.id);
+  await s.act('save', { id: next.id, revision: 1, items: [] });
+  await s.act('drop', { id: next.id, revision: 2 });
+  assert.deepEqual(
+    [...s.adopted(a), ...s.paid(a)],
+    [true, 1],
+    'adopted by the earlier desk: this one takes nothing back',
+  );
+});
+
+test('整理台 写进角色草稿: a draft that moved, a field over its limit or a copied line writes, pays and closes nothing', async (t) => {
+  const s = deskSetup(t);
+  const a = s.note();
+  await s.run([s.ref(a)], [replaceFloor([1]), { field: 'neverSay', part: '', replaces: '', text: '随便', notes: [1] }]);
+  const desk = await s.open();
+  const id = (kind: string) => desk.changes.find((change) => change.kind === kind)!.id;
+  const typed = (text: string) => ({ id: id('append'), edit: { text }, checked: false, takenBack: false });
+  const write = (items: unknown[], more: object = {}) =>
+    s.act('write', {
+      id: desk.id,
+      revision: 1,
+      items: [{ id: id('replace'), ...ticked }, ...items],
+      expectedRevision: s.draft().revision,
+      acceptSimilar: false,
+      ...more,
+    });
+  await s.refused(() => write([typed('随便')], { expectedRevision: null }), 'DRAFT_CONFLICT');
+  await s.refused(() => write([], { expectedRevision: 0 }), 'INVALID_DRAFT_REVISION');
+  await s.refused(() => write([], { acceptSimilar: 1 }), 'INVALID_REQUEST');
+  await s.refused(
+    () =>
+      s.act('write', {
+        id: desk.id,
+        revision: 1,
+        items: [id('replace'), id('append')].map((n) => ({ id: n, ...back })),
+        expectedRevision: s.revision,
+        acceptSimilar: false,
+      }),
+    'CARD_DESK_EMPTY',
+  );
+
+  // Somebody else saved the draft: nothing is rebased, even though another field changed.
+  const moved = s.save(['住在三楼', '爱喝茶'], s.revision);
+  await s.refused(() => write([], { expectedRevision: s.revision }), 'DRAFT_CONFLICT');
+  assert.equal(s.draft().revision, moved);
+
+  assert.deepEqual(await s.refused(() => write([typed('字'.repeat(301))]), 'CARD_DESK_FIELD_INVALID'), {
+    items: [{ id: id('append'), reason: '这一栏最多 300 字，请先精简现有内容。' }],
+  });
+  s.save(['住在二楼'], moved);
+  assert.deepEqual(await s.refused(() => write([]), 'CARD_DESK_FIELD_INVALID'), {
+    items: [{ id: id('replace'), reason: '要替换的原文在现有内容里找不到，或不止一处。' }],
+  });
+  s.save(['住在三楼'], s.draft().revision);
+
+  // Another character already says it: refused when it is the same line, and only with a yes when it is close.
+  const live = s.characters.detail(s.f.owner, 'chen-jimi').published!.profile;
+  s.characters.save(s.f.owner, 'chen-jimi', {
+    expectedRevision: null,
+    profile: {
+      ...live,
+      template: {
+        ...live.template,
+        version: live.template.version + 1,
+        authorCanon: { kind: 'author_canon', settings: { neverSay: '哎呀妈呀你可真行啊老铁' } },
+      },
+    },
+  } as never);
+  for (const acceptSimilar of [false, true])
+    await s.refused(() => write([typed('哎呀妈呀，你可真行啊，老铁！')], { acceptSimilar }), 'CARD_DESK_TOO_SIMILAR');
+  const close = [typed('哎呀妈呀你可真行，我服了老铁')];
+  await s.refused(() => write(close), 'CARD_DESK_SIMILAR');
+  assert.deepEqual([...s.adopted(a), ...s.paid(a)], [false, 0]);
+  await write(close, { acceptSimilar: true });
+  assert.equal(s.draft().profile.template.authorCanon!.settings.neverSay, '哎呀妈呀你可真行，我服了老铁');
+  assert.deepEqual([...s.adopted(a), ...s.paid(a)], [true, 1]);
+});
+
+test('整理台 放弃: only the marks it set go back, points stay, and the same note is never paid twice', async (t) => {
+  const s = deskSetup(t);
+  const [a, b, c] = [s.note(), s.note(), s.note()];
+  // b was adopted into the draft by hand before, c is un-adopted and adopted again by hand after the desk marked it.
+  adopt(s, [{ ...s.ref(b), destination: { field: 'persona' } }]);
+  const draft = s.draft().revision;
+  await s.run([s.ref(a), s.ref(b), s.ref(c)], [addPersona([1, 2, 3], '怕黑。')]);
+  const desk = await s.open();
+  await s.act('save', { id: desk.id, revision: 1, items: [] });
+  s.co.unadopt(s.adopter, c.id, 0);
+  s.f.setNow(s.f.clock() + 1);
+  s.co.markAdopted(s.adopter, c.id, 0);
+  const points = [a, b, c].map((note) => s.points(note.who));
+  assert.deepEqual(s.paid(a, b, c), [1, 1, 1]);
+
+  assert.deepEqual(await s.act('drop', { id: desk.id, revision: 2 }), { characterId: 'jojo' });
+  assert.deepEqual(await s.desks(), []);
+  assert.deepEqual(s.adopted(a, b, c), [false, true, true]);
+  assert.deepEqual(
+    [a, b, c].map((note) => s.points(note.who)),
+    points,
+    'nothing paid is taken back',
+  );
+  assert.equal(s.draft().revision, draft, 'the draft is untouched');
+
+  await s.run([s.ref(a)], [addPersona([1], '怕黑。')]);
+  const again = await s.open();
+  await s.act('save', { id: again.id, revision: 1, items: [] });
+  assert.deepEqual([...s.adopted(a), ...s.paid(a)], [true, 1]);
+
+  // A desk nobody saved marks nothing and takes nothing back.
+  const d = s.note();
+  await s.act('drop', { id: again.id, revision: 2 });
+  await s.run([s.ref(d)], [addPersona([1], '怕黑。')]);
+  await s.act('drop', { id: (await s.open()).id, revision: 1 });
+  assert.deepEqual([...s.adopted(a, d), ...s.paid(a, d)], [false, false, 1, 0]);
+});
+
+test('整理台: a purged submission takes its proposals, left-out details and edits; a deleted character takes the whole desk', async (t) => {
+  const s = deskSetup(t);
+  const [a, b] = [s.note(), s.note()];
+  await s.run(
+    [s.ref(a), s.ref(b)],
+    [addPersona([1], '只有甲。'), addPersona([2], '只有乙。'), addPersona([1, 2], '甲和乙。')],
+    [1, 2].map((note) => ({ note, detail: `细节${note}`, reason: '口气词' })),
+  );
+  const desk = await s.open();
+  await s.act('save', {
+    id: desk.id,
+    revision: 1,
+    items: [{ id: 1, edit: { text: '甲的改写。' }, checked: false, takenBack: false }],
+  });
+  purgeCocreation(s.f.store as never, { principalId: a.who.principalId });
+  const left = await s.open();
+  assert.deepEqual(
+    [left.revision, left.notes, left.changes.map((change) => change.text), left.leftOut],
+    [3, [{ n: 2, id: b.id, ordinal: 0 }], ['只有乙。'], [{ note: 2, detail: '细节2', reason: '口气词' }]],
+  );
+  assert.doesNotMatch(JSON.stringify(s.f.store.all('SELECT * FROM web_card_desk_items')), /甲/);
+  // A purge of someone with no note here changes nothing; the last note gone closes the desk.
+  purgeCocreation(s.f.store as never, { principalId: s.note().who.principalId });
+  assert.deepEqual(await s.open(), left);
+  purgeCocreation(s.f.store as never, { principalId: b.who.principalId });
+  assert.deepEqual(await s.desks(), []);
+
+  const c = s.note();
+  await s.run([s.ref(c)], [addPersona([1], '怕黑。')]);
+  purgeCocreation(s.f.store as never, { characterId: 'chen-jimi' });
+  assert.equal((await s.open()).changes.length, 1);
+  assert.equal(cocreationRemains(s.f.store as never, { characterId: 'jojo' }), true);
+  purgeCocreation(s.f.store as never, { characterId: 'jojo' });
+  assert.deepEqual(await s.desks(), []);
+  assert.equal(cocreationRemains(s.f.store as never, { characterId: 'jojo' }), false);
+});
+
+test('整理台: a table with other contents stops the start', (t) => {
+  const s = setup(t);
+  s.f.store.run('CREATE TABLE web_card_desk_notes(id TEXT PRIMARY KEY) STRICT');
+  assert.equal(
+    code(() => installCardDesk(s.f.store)),
+    'WEB_CARD_DESK_SCHEMA_MISMATCH',
   );
 });

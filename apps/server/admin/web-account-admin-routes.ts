@@ -310,13 +310,29 @@ export async function routeWebAccountAdmin(
     if (action === 'relation/tidy')
       return { status: 200, body: await relations.tidy(actor, body(['id', 'requestId']) as never) };
     // Theme wording pools and AI 整理入卡 use the same co-creation service as relation notes.
-    if (action.startsWith('wordings/') || action === 'card/tidy')
+    if (action.startsWith('wordings/') || action.startsWith('card/'))
       ensure(cocreation instanceof WebCocreationRelations, 'NOT_FOUND');
     if (action === 'card/tidy')
       return {
         status: 200,
         body: await relations.cardTidy(actor, body(['characterId', 'notes', 'requestId']) as never),
       };
+    if (action === 'card/desk/list') {
+      body([]);
+      return { status: 200, body: relations.cardDesks(actor) };
+    }
+    if (action === 'card/desk/save')
+      return { status: 200, body: relations.cardDeskSave(actor, body(['id', 'revision', 'items']) as never) };
+    if (action === 'card/desk/write')
+      return {
+        status: 200,
+        body: relations.cardDeskWrite(
+          actor,
+          body(['id', 'revision', 'items', 'expectedRevision', 'acceptSimilar']) as never,
+        ),
+      };
+    if (action === 'card/desk/drop')
+      return { status: 200, body: relations.cardDeskDrop(actor, body(['id', 'revision']) as never) };
     if (action === 'wordings/list') {
       body([]);
       return { status: 200, body: relations.wordingList(actor) };

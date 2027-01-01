@@ -177,6 +177,8 @@ const plain = (value: unknown, max: number): value is string =>
   value === value.trim() &&
   len(value) <= max &&
   !/[\u0000-\u0009\u000b-\u001f\u007f]/u.test(value);
+/** One text of a proposal, from the model or typed by an administrator. The field's own limit is checked when it is tried. */
+export const cardTextOk = (value: unknown): value is string => plain(value, PROFILE_LIMITS.persona);
 const keysAre = (value: Record<string, unknown>, keys: string) => Object.keys(value).sort().join(',') === keys;
 const DETAIL_MAX = 400;
 const REASON_MAX = 200;
@@ -203,11 +205,8 @@ export function parseCardAnswer(reply: string, notes: number): CardAnswer | null
       raw.notes.every(noteOk) &&
       new Set(raw.notes).size === raw.notes.length &&
       (example
-        ? plain(raw.player, PROFILE_LIMITS.persona) &&
-          Array.isArray(raw.reply) &&
-          raw.reply.length > 0 &&
-          raw.reply.every((line) => plain(line, PROFILE_LIMITS.persona))
-        : plain(raw.text, PROFILE_LIMITS.persona))
+        ? cardTextOk(raw.player) && Array.isArray(raw.reply) && raw.reply.length > 0 && raw.reply.every(cardTextOk)
+        : cardTextOk(raw.text))
     );
   };
   const leftOut = (raw: unknown): raw is LeftOut =>
@@ -315,6 +314,8 @@ function applyExample(template: CharacterTemplate, change: ExampleProposal): Cha
 }
 
 const isExample = (change: Proposal): change is ExampleProposal => change.field === 'dialogueExamples';
+const applyProposal = (template: CharacterTemplate, change: Proposal) =>
+  validatedTemplate(isExample(change) ? applyExample(template, change) : applyText(template, change));
 
 /** Why a proposal was refused, or the error itself when it is not about the proposal. */
 function reasonOf(error: unknown): string {
@@ -340,7 +341,7 @@ export function reviewCard(template: CharacterTemplate, answer: CardAnswer, note
     const { field, part, replaces, notes: from } = change;
     try {
       const old = isExample(change) && replaces !== '' ? exampleAt(current, change)?.example : undefined;
-      current = validatedTemplate(isExample(change) ? applyExample(current, change) : applyText(current, change));
+      current = applyProposal(current, change);
       const place = { field, part, notes: from };
       if (isExample(change)) {
         const { player, reply } = change;
@@ -371,4 +372,35 @@ export function reviewCard(template: CharacterTemplate, answer: CardAnswer, note
     changes: changes.sort((a, b) => CARD_FIELDS.indexOf(a.field) - CARD_FIELDS.indexOf(b.field)),
     leftOut: leftOut.sort((a, b) => a.note - b.note),
   };
+}
+
+/** A reviewed change as the proposal it came from. An example it replaces is found by its words: its number may have moved since. */
+function proposalOf(template: CharacterTemplate, change: CardChange): Proposal {
+  const { field, part, notes } = change;
+  if (!('player' in change)) return { field, part, notes, replaces: change.replaces ?? '', text: change.text };
+  const { player, reply, replaces: old } = change;
+  if (old === null) return { field, part, notes, replaces: '', player, reply };
+  const words = JSON.stringify([old.player, old.reply]);
+  const found = readBank(template).filter(
+    (entry) =>
+      entry.situation === part && JSON.stringify([entry.example.player ?? '', entry.example.reply ?? []]) === words,
+  );
+  return { field, part, notes, replaces: found.length === 1 ? `${found[0]!.index + 1}` : fail(MISSING), player, reply };
+}
+
+/**
+ * Puts reviewed changes into a template, in order, each under the same limits as when it was proposed. One that does not fit changes
+ * nothing and is named by its place in `changes`, with the reason.
+ */
+export function applyCardChanges(template: CharacterTemplate, changes: readonly CardChange[]) {
+  let current = validatedTemplate(template);
+  const refused: { at: number; reason: string }[] = [];
+  changes.forEach((change, at) => {
+    try {
+      current = applyProposal(current, proposalOf(current, change));
+    } catch (error) {
+      refused.push({ at, reason: reasonOf(error) });
+    }
+  });
+  return { template: current, refused };
 }

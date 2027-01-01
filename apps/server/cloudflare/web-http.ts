@@ -276,7 +276,7 @@ export class WebProviderHTTP {
           avatarUpload[1]!,
         );
       const characterWrite =
-        /^\/api\/web\/provider\/admin\/(characters\/[A-Za-z0-9_-]{1,128}\/(save|review-start|run-start)|eval-sets\/save|cast\/(?:save|import-preview|merge-preview|import-file)|profile-import\/(?:preview|apply)|characters\/[A-Za-z0-9_-]{1,128}\/(?:code-save|checklist-dismiss))$/.test(
+        /^\/api\/web\/provider\/admin\/(characters\/[A-Za-z0-9_-]{1,128}\/(save|review-start|run-start)|eval-sets\/save|cast\/(?:save|import-preview|merge-preview|import-file)|profile-import\/(?:preview|apply)|characters\/[A-Za-z0-9_-]{1,128}\/(?:code-save|checklist-dismiss)|cocreation\/card\/desk\/(?:save|write))$/.test(
           path,
         );
       // A run (up to 50 inputs of 4000 characters) and an eval set are larger than a profile save.

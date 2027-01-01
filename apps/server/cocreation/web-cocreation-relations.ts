@@ -15,16 +15,17 @@ import {
   RELATION_TEXT_MAX,
 } from '../../../packages/contracts/cocreation-relations.ts';
 import { CAST_LIMITS, castDocTooLarge, type CastDoc, type CastGroup } from '../../../packages/contracts/web-cast.ts';
-import { hasCastPermission } from '../../../packages/contracts/web-admin-permissions.ts';
+import { hasCastPermission, hasCharacterPermission } from '../../../packages/contracts/web-admin-permissions.ts';
 import { DetailedError, DomainError, RetryAfterError, ensure } from '../../../packages/domain/errors.ts';
 import {
   CocreationAdoptError,
   adoptAnswerIntoTemplate,
+  adoptionLines,
   defaultDestination,
   type AdoptAnswer,
   type AdoptDestination,
 } from '../../../packages/contracts/cocreation-adopt.ts';
-import { SpeechProfileError } from '../../../packages/contracts/speech-profile.ts';
+import { SpeechProfileError, checkIndependence } from '../../../packages/contracts/speech-profile.ts';
 import { DAY_PARTS } from '../../../packages/contracts/cocreation-day.ts';
 import { ADOPT_FIELDS } from '../../../packages/contracts/cocreation-adopt.ts';
 import type { WebAccountAdmin } from '../admin/web-account-admin.ts';
@@ -40,6 +41,8 @@ import type { BusinessStore } from '../platform/store-contract.ts';
 import { cocreationTablesExist } from './web-cocreation-purge.ts';
 import { cocreationPointsTablesExist, pairScope } from './web-cocreation-points.ts';
 import { relationTablesExist } from './web-cocreation-relations-schema.ts';
+import { WebCardDesk } from './web-card-desk.ts';
+import { applyCardChanges } from './web-card-tidy-fields.ts';
 import type { CardNote, CardTidyResult, WebCardTidy } from './web-card-tidy.ts';
 import type { TidyResult, WebCocreationTidy } from './web-cocreation-tidy.ts';
 import { wordingTablesExist } from './web-cocreation-wordings-schema.ts';
@@ -109,6 +112,7 @@ export class WebCocreationRelations extends WebCocreation {
   private cardTidyService: WebCardTidy | null = null;
   private wordingGen: WebCocreationWordingGen | null = null;
   private readonly pool: WordingPool;
+  private readonly desk: WebCardDesk;
   constructor(
     store: BusinessStore,
     clock: Clock,
@@ -122,6 +126,15 @@ export class WebCocreationRelations extends WebCocreation {
       store,
       () => this.clock.now(),
       () => this.id(),
+    );
+    this.desk = new WebCardDesk(
+      store,
+      clock,
+      {
+        adopt: (actorId, id, ordinal) => void this.adopt(actorId, id, ordinal),
+        takeBack: (actorId, id, ordinal) => void this.takeBack(actorId, id, ordinal),
+      },
+      nextId,
     );
   }
   enableWordingGen(gen: WebCocreationWordingGen) {
@@ -883,8 +896,8 @@ export class WebCocreationRelations extends WebCocreation {
 
   /**
    * AI 整理入卡 (the administrator clicks it): the ticked notes of ONE character as proposed changes of its draft. One budgeted call; see
-   * web-card-tidy.ts. It reads the draft and the notes and returns proposals: nothing is written, marked or paid. Needs
-   * cocreation.manage and the right to edit the character.
+   * web-card-tidy.ts. It reads the draft and the notes, and the proposals go on the character's 整理台: the draft, the notes' marks and the
+   * points stay as they are. Needs cocreation.manage and the right to edit the character.
    */
   async cardTidy(
     auth: Auth,
@@ -895,7 +908,10 @@ export class WebCocreationRelations extends WebCocreation {
     ensure(identifier(characterId) && requestIdOk(requestId), 'INVALID_REQUEST');
     ensure(Array.isArray(notes) && notes.length >= 1 && notes.length <= CARD_TIDY_NOTES_MAX, 'INVALID_REQUEST');
     const { cardTidyService, characterDrafts } = this;
-    ensure(cardTidyService !== null && cardTidyService.installed() && characterDrafts, 'CARD_TIDY_UNAVAILABLE');
+    ensure(
+      cardTidyService !== null && cardTidyService.installed() && this.desk.installed() && characterDrafts,
+      'CARD_TIDY_UNAVAILABLE',
+    );
     const authorize = () => {
       const { memberId } = this.actor(auth, 'cocreation.manage');
       const { sessionId } = characterDrafts.authorizeEdit(auth, characterId);
@@ -922,6 +938,88 @@ export class WebCocreationRelations extends WebCocreation {
         ensure((row.kind ?? 'character') === 'character' && row.character_id === characterId, 'CARD_TIDY_NOTE_INVALID');
         return this.cardNote(row.id, ordinal as number, name);
       }),
+      land: (result) => this.desk.add(characterId, result),
+    });
+  }
+
+  // ---- 整理台: what AI 整理入卡 proposed, until it is written into the draft or dropped ------------------------------------------
+
+  /** The open desks of the characters this administrator may edit. cocreation.manage. */
+  cardDesks(auth: Auth) {
+    const { role } = this.actor(auth, 'cocreation.manage');
+    ensure(this.desk.installed(), 'COCREATION_UNAVAILABLE');
+    const { permissions } = this.admin.session(auth.cookie).member;
+    return { desks: this.desk.list((id) => role === 'owner' || hasCharacterPermission(permissions, 'edit', id)) };
+  }
+  /** The desk an action names, for who may act on it, at the revision their screen shows. Runs in the action's transaction. */
+  private openDesk(auth: Auth, input: { id: unknown; revision: unknown }) {
+    const { memberId } = this.actor(auth, 'cocreation.manage');
+    const { characterDrafts } = this;
+    ensure(this.desk.installed() && characterDrafts, 'COCREATION_UNAVAILABLE');
+    ensure(identifier(input.id) && Number.isSafeInteger(input.revision), 'INVALID_REQUEST');
+    const desk = this.desk.row(input.id);
+    characterDrafts.authorizeEdit(auth, desk.character_id);
+    ensure(desk.revision === input.revision, 'CARD_DESK_CONFLICT');
+    return { desk, memberId, characterDrafts };
+  }
+  /** 保存: the typed edits and marks, and the used notes 已采用 and paid, all or nothing. */
+  cardDeskSave(auth: Auth, input: { id: unknown; revision: unknown; items: unknown }) {
+    return this.store.transaction(() => {
+      const { desk, memberId } = this.openDesk(auth, input);
+      this.desk.settle(desk, input.items, memberId);
+      this.audit(memberId, 'cocreation-desk-saved', desk.character_id);
+      return this.desk.read(desk.id);
+    });
+  }
+  /**
+   * 写进角色草稿: saves as 保存 does, writes every kept proposal into the draft at the revision the administrator read, and closes the desk, all
+   * or nothing. Each field keeps its limit (CARD_DESK_FIELD_INVALID names the proposals that do not fit and why). A line that is nearly
+   * another character's is refused; one that is close needs `acceptSimilar`. Never publishes.
+   */
+  cardDeskWrite(
+    auth: Auth,
+    input: { id: unknown; revision: unknown; items: unknown; expectedRevision: unknown; acceptSimilar: unknown },
+  ) {
+    const { expectedRevision, acceptSimilar } = input;
+    ensure(typeof acceptSimilar === 'boolean', 'INVALID_REQUEST');
+    ensure(
+      expectedRevision === null || (Number.isSafeInteger(expectedRevision) && Number(expectedRevision) > 0),
+      'INVALID_DRAFT_REVISION',
+    );
+    return this.store.transaction(() => {
+      const { desk, memberId, characterDrafts } = this.openDesk(auth, input);
+      const characterId = desk.character_id;
+      const changes = this.desk.settle(desk, input.items, memberId);
+      ensure(changes.length > 0, 'CARD_DESK_EMPTY');
+      const { revision } = characterDrafts.adoptIntoDraft(
+        auth,
+        characterId,
+        (profile) => {
+          const { template, refused } = applyCardChanges(profile.template, changes);
+          if (refused.length > 0)
+            throw new DetailedError('CARD_DESK_FIELD_INVALID', {
+              items: refused.map(({ at, reason }) => ({ id: changes[at]!.id, reason })),
+            });
+          const others = characterDrafts.otherTemplates(characterId);
+          const { level } = checkIndependence(profile.template, template, others, adoptionLines);
+          ensure(level !== 'block', 'CARD_DESK_TOO_SIMILAR');
+          ensure(level === 'ok' || acceptSimilar, 'CARD_DESK_SIMILAR');
+          return { ...profile, template };
+        },
+        expectedRevision as number | null,
+      );
+      this.desk.close(desk.id);
+      this.audit(memberId, `cocreation-desk-written:${revision}`, characterId);
+      return { characterId, revision };
+    });
+  }
+  /** 放弃: the desk closes; the notes it marked go back as with 取消采用, and nothing paid is taken back. */
+  cardDeskDrop(auth: Auth, input: { id: unknown; revision: unknown }) {
+    return this.store.transaction(() => {
+      const { desk, memberId } = this.openDesk(auth, input);
+      this.desk.drop(desk, memberId);
+      this.audit(memberId, 'cocreation-desk-dropped', desk.character_id);
+      return { characterId: desk.character_id };
     });
   }
   /** One answer with the question the player was shown. */

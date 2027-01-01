@@ -12,8 +12,8 @@ import { CARD_TIDY_OUTPUT_TOKENS, CARD_TIDY_PROMPT, CARD_TIDY_USER_MAX } from '.
 
 /**
  * AI 整理入卡: ONE budgeted call on the draft text model that sorts the ticked notes about one character into proposed changes of its
- * profile, plus the list of what was left out or shortened and why. It only returns the proposals: nothing is written to the draft,
- * no note is marked and nobody is paid. Money exactly as for 整理 and every other provider call: the price must be in force, the local
+ * profile, plus the list of what was left out or shortened and why. The proposals go on the character's 整理台 (`land`): nothing is
+ * written to the draft, no note is marked and nobody is paid. Money exactly as for 整理 and every other provider call: the price must be in force, the local
  * hold and the shared-budget reservation are made BEFORE the provider is called; an UNKNOWN call is never sent again and its hold is
  * never released; a known bill is settled once. Idempotent per request id.
  */
@@ -29,6 +29,8 @@ export type CardTidyInput = {
   revision: number | null;
   template: CharacterTemplate;
   notes: CardNote[];
+  /** Keeps the proposals, in the transaction that records the bill: they are stored once, and never without it. */
+  land: (result: CardTidyResult) => void;
 };
 /** The review, with each note named by its number in `notes` (1 is the first). */
 export type CardTidyResult = CardReview & {
@@ -205,7 +207,10 @@ export class WebCardTidy {
             : null;
         return {
           code: result ? null : purged ? 'NOT_FOUND' : 'CARD_TIDY_INVALID',
-          land: () => result,
+          land: () => {
+            if (result) input.land(result);
+            return result;
+          },
           columns: () => ({ result_json: result ? JSON.stringify(result) : null }),
         };
       },
