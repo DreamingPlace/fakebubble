@@ -436,13 +436,15 @@ try {
           });
           return {
             count: shown.length,
-            top: Math.round(box.top),
+            // where it is on the page: a click may scroll it
+            top: Math.round(box.top + window.scrollY),
             height: box.height,
             oneLine: Math.max(...middles) - Math.min(...middles) < 4,
             inside: parts.every((node) => node.getBoundingClientRect().right <= box.right + 1),
           };
         });
       const filters = await lineBox();
+      check(filters.oneLine && filters.inside, `${at}: the filter line is one line (${JSON.stringify(filters)})`);
       await card('阳台的花').locator('.cc-check').click();
       await card('另一个角色').locator('.cc-check').click();
       await wait(300);

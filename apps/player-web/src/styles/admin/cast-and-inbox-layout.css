@@ -86,7 +86,12 @@
 
 /* ---- 共创收件箱 (rule I: cards for waiting items, a table for 已处理, the bulk bar) ---- */
 /* filters: status · ★ · search on one row; 全部角色, each character and 显示未上线 (last) flow on the next */
-.account-admin-page.admin-shell [data-panel="cocreation"] .cc-filter-row,
+.account-admin-page.admin-shell [data-panel="cocreation"] .cc-filter-row {
+  /* always one line, which the bulk bar takes the place of: the search gives way in a narrow window */
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .account-admin-page.admin-shell [data-panel="cocreation"] .cc-who-row {
   display: flex;
   flex-wrap: wrap;

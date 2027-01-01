@@ -114,6 +114,7 @@ type Row = {
   row: HTMLElement;
   handle: HTMLElement;
   fields: ReturnType<typeof newsFields>;
+  last: HTMLElement;
   del: HTMLButtonElement;
 };
 
@@ -140,7 +141,10 @@ export function recentNewsList(initial: readonly RecentNewsItem[], onChange: () 
   const paint = () => {
     rows.forEach((r, i) => {
       const nth = `${LABEL} 第 ${i + 1} 条`;
-      const { date, text, lasting } = r.fields;
+      const { date, text, lasting, under } = r.fields;
+      // In the page only while there is a line to place: a row without one has no field to choose.
+      if (under.hidden) under.remove();
+      else if (!under.isConnected) r.last.append(under);
       date.input.setAttribute('aria-label', `${nth}的日期`);
       text.area.setAttribute('aria-label', nth);
       lasting.area.setAttribute('aria-label', `${nth}过期后留下的话`);
@@ -164,18 +168,13 @@ export function recentNewsList(initial: readonly RecentNewsItem[], onChange: () 
     const id = ++seq;
     const handle = dragHandle(LABEL, 'ad-handle sl-grip');
     const fields = newsFields(item, () => touched());
-    const { date, text, lasting, field, under } = fields;
+    const { date, text, lasting, field } = fields;
     const del = removeButton(`删除${LABEL}`, 'ad-remove sl-del');
-    const row = h(
-      'div',
-      { class: 'sl-row is-dated', attrs: { role: 'listitem' } },
-      date.root,
-      text.wrap,
-      h('div', { class: 'rn-last' }, h('div', { class: 'rn-line' }, lasting.wrap, handle, del), under),
-    );
+    const last = h('div', { class: 'rn-last' }, h('div', { class: 'rn-line' }, lasting.wrap, handle, del));
+    const row = h('div', { class: 'sl-row is-dated', attrs: { role: 'listitem' } }, date.root, text.wrap, last);
     row.dataset.dragRow = '';
     row.dataset.id = String(id);
-    const record: Row = { id, row, handle, fields, del };
+    const record: Row = { id, row, handle, fields, last, del };
     for (const control of [date.input, text.area, lasting.area]) {
       const was = control.value;
       control.setAttribute('data-was', was);
