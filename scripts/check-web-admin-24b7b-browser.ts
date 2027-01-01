@@ -580,6 +580,8 @@ try {
           date: `2099-01-0${i + 1}`,
           text: i === 7 ? '长'.repeat(50) : `第${i + 1}件事，说完了。`,
           ...(i === 0 ? { lasting: { field: 'publicFacts', text: '住在海边' } } : {}),
+          ...(i === 1 ? { lasting: { field: 'persona', text: '养过一只狗' } } : {}),
+          ...(i === 2 ? { lasting: { field: 'profileFacts', text: '宠物：养过一只狗' } } : {}),
         }));
         for (const [i, item] of items.entries()) {
           if (i > 0) await add.click();
@@ -600,6 +602,20 @@ try {
         await under.locator('select').selectOption('speechHabit');
         check((await line.getAttribute('maxlength')) === '50', `${w}: a line of any other field holds 50`);
         await under.locator('select').selectOption('publicFacts');
+        for (const [i, field] of [
+          [1, 'persona'],
+          [2, 'profileFacts'],
+        ] as const) {
+          const row = block.locator('.sl-row').nth(i);
+          await row.locator('.rn-last textarea').fill(items[i]!.lasting!.text);
+          await row.locator('.rn-under select').selectOption(field);
+        }
+        const picker = await under.locator('select').boundingBox();
+        const host = await last.boundingBox();
+        check(
+          !!picker && !!host && picker.x + picker.width <= host.x + host.width + 1,
+          `${w}: the field choice fits its column`,
+        );
         check((await add.isDisabled()) && (await boxes.count()) === 8, `${w}: 近期动态 stops at eight lines`);
         const boxOf = (selector: string) => block.locator(selector).first().boundingBox();
         const [date, box, stays, grip, del, whole] = [
@@ -670,6 +686,16 @@ try {
           await save();
           check((await newsOf())?.[0]?.lasting?.replaces === '住在山里', `${w}: and a save keeps them`);
         }
+        await tab('资料改动').click();
+        await wait(900);
+        const diff = (await page.locator('.wb-card-body').innerText()) as string;
+        check(
+          diff.includes('过期后基础人设：另加「养过一只狗」') &&
+            diff.includes('过期后个人资料：另加「宠物：养过一只狗」'),
+          `${w}: 资料改动 says what each lasting line will do`,
+        );
+        await tab('身份与展示').click();
+        await wait();
         for (let left = items.length; left > 0; left--) {
           await block.locator('button.sl-del').first().click();
           await wait(120);

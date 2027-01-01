@@ -985,6 +985,15 @@ test('adopt → draft: each target field lands in the right place and passes the
     '短句',
     '爱用叠词',
   ]);
+  const named = base();
+  const part = '不符合角色的行为·表达';
+  named.authorCanon = {
+    kind: 'author_canon',
+    settings: { boundaries: { 不可改变的核心设定: '虚构角色', [part]: '不撒谎' } },
+  } as never;
+  const appended = adoptIntoTemplate(named, text('boundaries', '不开恶意玩笑'));
+  assert.deepEqual(settings(appended).boundaries, { 不可改变的核心设定: '虚构角色', [part]: '不撒谎\n不开恶意玩笑' });
+  assert.throws(() => adoptIntoTemplate(named, text('boundaries', '字'.repeat(1997))), /ADOPT_PART_TOO_LONG/);
   assert.throws(() => adoptIntoTemplate(withShapes, text('boundaries', '吵闹')), /ADOPT_FIELD_SHAPE_UNSUPPORTED/);
 
   // dialogueExamples: a structured example with an editable situation

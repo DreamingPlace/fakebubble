@@ -733,6 +733,18 @@ async function checkGroups(view: any) {
   const pointsShort = () => view.locator('.toast.visible', { hasText: errorText.POINTS_INSUFFICIENT }).waitFor();
   const earn = view.locator('.site-head').getByRole('button', { name: infoCopy.earn });
   const sentEdge = await mine.last().locator('.text-bubble').boundingBox();
+  const right = (box: { x: number; width: number }) => box.x + box.width;
+  /** A bubble that was not sent ends where a sent one (`sent`) ends, beside the player's picture, and its note is under it. */
+  const keptOnTheRight = (kept: Awaited<ReturnType<typeof placeOf>>, sent: typeof sentEdge) => {
+    assert.ok(Math.abs(right(kept.bubble) - right(sent)) < 1, 'the unsent bubble ends where the sent ones end');
+    assert.ok(kept.note.y >= kept.bubble.y + kept.bubble.height, 'what became of it is under it');
+    assert.ok(Math.abs(right(kept.note) - right(kept.row)) < 1, 'and on the right');
+  };
+  const placeOf = async (row: typeof chat) => ({
+    row: await row.boundingBox(),
+    bubble: await row.locator('.text-bubble').boundingBox(),
+    note: await row.locator('.message-send-state').boundingBox(),
+  });
   setBalance(15);
   await field.fill('再约一次');
   await field.press('Enter');
@@ -743,13 +755,7 @@ async function checkGroups(view: any) {
   assert.equal(await field.inputValue(), '再约一次');
   await finished(view);
   await picture('group-chat-no-points-420');
-  const right = (box: { x: number; width: number }) => box.x + box.width;
-  const kept = await unsent.locator('.text-bubble').boundingBox();
-  const note = await unsent.locator('.message-send-state').boundingBox();
-  const place = await unsent.boundingBox();
-  assert.ok(Math.abs(right(kept) - right(sentEdge)) < 1, 'the unsent bubble ends where the sent ones end');
-  assert.ok(note.y >= kept.y + kept.height, 'what became of it is under it');
-  assert.ok(Math.abs(right(note) - right(place)) < 1, 'and on the right');
+  keptOnTheRight(await placeOf(unsent), sentEdge);
   // Points again: the same draft is sent, the bubble that was not leaves the chat, and the two members answer.
   setBalance(100);
   const earlier = await replies.count();
@@ -786,13 +792,17 @@ async function checkGroups(view: any) {
   assert.equal(await words.inputValue(), '在吗');
   await finished(view);
   await picture('private-chat-no-points-420');
+  const leftPlace = await placeOf(left);
   setBalance(100);
   // The reply takes a while, as a real one does: the page looks at the turn every 600 ms.
   const answer = holdReply();
   try {
     await words.press('Enter');
     await left.waitFor({ state: 'detached' });
-    assert.equal(await own.locator('.message-row.outgoing', { hasText: '在吗' }).count(), 1);
+    const resent = own.locator('.message-row.outgoing', { hasText: '在吗' });
+    assert.equal(await resent.count(), 1);
+    await finished(view);
+    keptOnTheRight(leftPlace, await resent.locator('.text-bubble').boundingBox());
     await own.locator('.chat-head strong', { hasText: '正在讲话中' }).waitFor();
   } finally {
     answer.release();

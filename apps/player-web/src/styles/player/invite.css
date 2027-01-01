@@ -73,14 +73,14 @@
   margin-left: 4px;
   opacity: 0.72;
 }
-.message-row.not-sent,
-.message-row.delivery-unconfirmed {
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
+/* a bubble that was not sent keeps its place on the right, with the player's picture beside it; what became of it goes under it */
+.message-row:is(.not-sent, .delivery-unconfirmed) {
+  flex-flow: row wrap;
 }
 .message-send-state {
-  max-width: 100%;
+  order: 3;
+  flex-basis: 100%;
+  text-align: right;
   color: #615044;
   font-size: 12px;
   line-height: 1.5;

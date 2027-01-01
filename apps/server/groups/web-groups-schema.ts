@@ -38,9 +38,10 @@ export const GROUPS_SCHEMA = defineStep({
 });
 
 /**
- * What happened in a group besides messages, in a step of its own (an installed step's DDL never changes). Today the one kind is the
- * player removing a member. The row names the character and holds no text: the page words it. Reached only through its group, so it
- * is deleted before it. MARKER `web_group_events_schema`, STOP code WEB_GROUP_EVENTS_SCHEMA_MISMATCH, exact names as above.
+ * The members the player removed, in a step of its own (an installed step's DDL never changes). `seq` orders everything that
+ * happened in the group: the renames below count in the same sequence. The row names the character and holds no text: the page
+ * words it. Reached only through its group, so it is deleted before it. MARKER `web_group_events_schema`,
+ * STOP code WEB_GROUP_EVENTS_SCHEMA_MISMATCH, exact names as above.
  */
 const EVENTS = 'web_group_events';
 const EVENTS_MARKER = 'web_group_events_schema';
@@ -55,8 +56,27 @@ export const GROUP_EVENTS_SCHEMA = defineStep({
   ],
 });
 
-/** Both steps have run: the events step needs the groups, so its marker answers for the two. */
-export const webGroupsInstalled = (store: Pick<BusinessStore, 'has'>) => store.has(EVENTS_MARKER, 'table');
+/**
+ * The times the player renamed a group. A table of its own, because the `kind` the events table allows is part of an installed
+ * step's DDL. Both names are text the player typed, so a row goes with its group, which the foreign key enforces. `seq` continues
+ * the group's one sequence with the removals. MARKER `web_group_renames_schema`, STOP code WEB_GROUP_RENAMES_SCHEMA_MISMATCH,
+ * exactly the step's own two names.
+ */
+const RENAMES = 'web_group_renames';
+const RENAMES_MARKER = 'web_group_renames_schema';
+export const GROUP_RENAMES_SCHEMA = defineStep({
+  marker: RENAMES_MARKER,
+  markerDdl: `CREATE TABLE ${RENAMES_MARKER}(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT`,
+  stop: 'WEB_GROUP_RENAMES_SCHEMA_MISMATCH',
+  statements: [
+    `CREATE TABLE ${RENAMES}(group_id TEXT NOT NULL REFERENCES ${GROUPS}(id),seq INTEGER NOT NULL CHECK(seq>=1),
+    old_name TEXT NOT NULL,new_name TEXT NOT NULL,
+    created_at INTEGER NOT NULL CHECK(created_at>=0),PRIMARY KEY(group_id,seq)) STRICT`,
+  ],
+});
+
+/** The three steps have run: each needs the one before it, so the last marker answers for all. */
+export const webGroupsInstalled = (store: Pick<BusinessStore, 'has'>) => store.has(RENAMES_MARKER, 'table');
 
 /** Installs the step when it has not run and checks it either way. Idempotent. */
 export function installWebGroups(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>) {
@@ -68,22 +88,28 @@ export function installWebGroupEvents(store: Pick<BusinessStore, 'get' | 'all' |
   applyStep(store, GROUP_EVENTS_SCHEMA, { storedStatements: true });
 }
 
+/** Installs the renames step when it has not run and checks it either way. Idempotent; it runs after the events step. */
+export function installWebGroupRenames(store: Pick<BusinessStore, 'get' | 'all' | 'run' | 'transaction' | 'has'>) {
+  applyStep(store, GROUP_RENAMES_SCHEMA, { storedStatements: true });
+}
+
 /** What happened in one group, gone with everything said in it. */
 export function purgeGroupEvents(store: Pick<BusinessStore, 'run' | 'has'>, groupId: string) {
-  if (webGroupsInstalled(store)) store.run(`DELETE FROM ${EVENTS} WHERE group_id=?`, groupId);
+  if (!webGroupsInstalled(store)) return;
+  for (const table of [EVENTS, RENAMES]) store.run(`DELETE FROM ${table} WHERE group_id=?`, groupId);
 }
 
 /** Every group of the world goes with the player (an expired guest, an inactive account, 删除我的账号). */
 export function purgeGroupsWorld(store: Pick<BusinessStore, 'get' | 'run' | 'has'>, worldId: string) {
   if (!webGroupsInstalled(store)) return;
-  for (const table of [EVENTS, MEMBERS])
+  for (const table of [EVENTS, RENAMES, MEMBERS])
     store.run(`DELETE FROM ${table} WHERE group_id IN (SELECT id FROM ${GROUPS} WHERE world_id=?)`, worldId);
   store.run(`DELETE FROM ${GROUPS} WHERE world_id=?`, worldId);
 }
 
 /**
  * A deleted character leaves every group without an event, and the events that name it go too: nothing can say who it was any more.
- * The groups stay.
+ * The groups stay, and so do their renames, which name no character.
  */
 export function purgeGroupsCharacter(store: Pick<BusinessStore, 'get' | 'run' | 'has'>, characterId: string) {
   if (!webGroupsInstalled(store)) return;

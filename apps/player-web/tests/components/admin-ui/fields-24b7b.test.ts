@@ -94,6 +94,15 @@ test('近期动态: a row is a date, its words and what stays; a half-filled one
   choose('speechHabit');
   assert.equal((line as unknown as HTMLTextAreaElement).maxLength, 50);
   assert.deepEqual(list.read()[1]!.lasting, { field: 'speechHabit', text: '爱说收到' });
+  choose('profileFacts');
+  assert.equal(list.read()[1]!.lasting!.field, 'profileFacts');
+  assert.equal((line as unknown as HTMLTextAreaElement).maxLength, 50);
+  choose('persona');
+  assert.equal(list.read()[1]!.lasting!.field, 'persona');
+  assert.deepEqual(
+    all(choice(), 'option').map((option) => option.textContent),
+    ['基础人设', '说话习惯', '幽默方式', '绝不会说的话', '回复长短', '个人资料', '公开资料'],
+  );
   line.type_('');
   assert.equal('lasting' in list.read()[1]!, false);
   assert.equal(choice(), undefined);

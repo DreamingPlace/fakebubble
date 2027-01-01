@@ -47,6 +47,7 @@ import { currentReviewModel } from '../admission/web-review-model.ts';
 import { promptMessages } from '../generation/accepted-text-prompt.ts';
 import { listPriceMicros } from '../generation/model-list-prices.ts';
 import { openingFrom } from '../generation/opening-line.ts';
+import { settledAt } from '../generation/recent-news.ts';
 import { mergeOwnNames, ownNamesFromAliases, ownNamesFromProfile } from '../generation/writer-own-names.ts';
 import { modelUsableHere, rehearsalChoices, rehearsalDraftRef } from '../generation/web-text-routing.ts';
 import { contentHash } from './admin-content-hash.ts';
@@ -405,7 +406,8 @@ export class WebRehearsal {
           hash: input.profileHash as string,
         };
     const profile = based.profile;
-    const ownNames = this.ownNamesOf(characterId, profile.template);
+    // As in a live reply: from the card as it reads now.
+    const ownNames = this.ownNamesOf(characterId, settledAt(profile.template, now));
     const withCast = input.withCast as boolean;
     ensure(source.kind !== 'memes' || withCast, 'REHEARSAL_MEMES_NEED_CAST');
     const cast = withCast ? this.castOf(characterId) : undefined;

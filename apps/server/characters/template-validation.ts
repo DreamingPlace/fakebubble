@@ -7,6 +7,7 @@ import { validBirthDate } from './characters.ts';
 import { dailyLifeValid } from '../../../packages/contracts/cocreation-day.ts';
 import { MEME_OVERRIDES_MAX, isMemeLevel } from '../../../packages/contracts/web-memes.ts';
 import { validPublicFacts } from '../../../packages/contracts/public-facts.ts';
+import { PERSONA_MAX, SETTINGS_MAX } from '../../../packages/contracts/speech-profile.ts';
 import { lastingFits, validRecentNews } from '../../../packages/contracts/recent-news.ts';
 
 export function record(value: unknown): asserts value is Record<string, unknown> {
@@ -64,7 +65,7 @@ export function validatedTemplate(value: unknown): CharacterTemplate {
   ensure(value.publicFacts === undefined || validPublicFacts(value.publicFacts), 'INVALID_TEMPLATE');
   ensure(value.recentNews === undefined || validRecentNews(value.recentNews), 'INVALID_TEMPLATE');
   nonempty(value.name, 100);
-  nonempty(value.persona, 20_000);
+  nonempty(value.persona, PERSONA_MAX);
   ensure(
     value.fictional === true && Number.isSafeInteger(value.version) && Number(value.version) > 0,
     'INVALID_TEMPLATE',
@@ -135,7 +136,7 @@ export function validatedTemplate(value: unknown): CharacterTemplate {
         'INVALID_TEMPLATE',
       );
     }
-    ensure(JSON.stringify(value.authorCanon.settings).length <= 48_000, 'CHARACTER_CONTEXT_TOO_LARGE');
+    ensure(JSON.stringify(value.authorCanon.settings).length <= SETTINGS_MAX, 'CHARACTER_CONTEXT_TOO_LARGE');
     ensure(
       value.authorCanon.settings.dailyLife === undefined || dailyLifeValid(value.authorCanon.settings.dailyLife),
       'INVALID_DAILY_LIFE',

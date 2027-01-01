@@ -6,6 +6,7 @@ import {
   CORE_FIELD_LABELS,
   addSample,
   profileLines,
+  proseLines,
   settingsOf,
   writeCoreCard,
   writeDailyPart,
@@ -125,11 +126,25 @@ export function adoptIntoTemplate<T extends object>(template: T, draft: AdoptDra
   if (current === undefined) settings[draft.field] = TEXT_FIELDS.has(draft.field) ? text : [text];
   else if (typeof current === 'string') settings[draft.field] = `${current.trimEnd()}\n${text}`;
   else if (Array.isArray(current)) current.push(text);
-  else fail('ADOPT_FIELD_SHAPE_UNSUPPORTED');
+  else if (
+    draft.field === 'boundaries' &&
+    current !== null &&
+    typeof current === 'object' &&
+    Object.values(current).every((value) => typeof value === 'string')
+  ) {
+    // Without a caret the draft box appends to the last standard card.
+    const part = '不符合角色的行为·表达';
+    const before = (current as Record<string, string>)[part] ?? '';
+    const joined = before && !before.endsWith('\n') ? before + '\n' + text : before + text;
+    if ([...joined.trim()].length > ADOPT_TEXT_MAX) fail('ADOPT_PART_TOO_LONG');
+    settings.boundaries = { ...current, [part]: joined };
+  } else fail('ADOPT_FIELD_SHAPE_UNSUPPORTED');
   return next as unknown as T;
 }
 
 export const ADOPT_ERROR_TEXT: Record<string, string> = {
+  ADOPT_TOO_SIMILAR: '这句话和别的角色太像了，不能采纳。',
+  ADOPT_SIMILAR: '和别的角色有点接近，确认后再点一次采纳。',
   ADOPT_NO_DRAFT: '这个角色还没有可编辑的版本，请先在角色工作台中创建草稿。',
   ADOPT_TEXT_REQUIRED: '请先写下要加入的内容。',
   ADOPT_EXAMPLE_INVALID: '对话示例需要情境、玩家的话，以及一到两句角色的回复，且每句不超过限制长度。',
@@ -221,18 +236,10 @@ export function adoptAnswerIntoTemplate<T extends object>(
 
 // ---- independence ---------------------------------------------------------------------------------------------------------
 
-/** Every text inside a stored value, whatever its shape. */
-const textsIn = (value: unknown): string[] =>
-  typeof value === 'string'
-    ? [value]
-    : value !== null && typeof value === 'object'
-      ? Object.values(value).flatMap(textsIn)
-      : [];
-
 /**
  * What an adoption compares with the other characters (`checkIndependence`): the 说话档案 lines and the text of every other field an
  * answer can be adopted into, and the 经历 cards (`background`): no answer goes there, but one may repeat another character's. Those are
- * prose, so they are compared sentence by sentence: one copied sentence of a long paragraph counts.
+ * prose, so they are compared sentence by sentence (`proseLines`).
  */
 export function adoptionLines(template: unknown): { text: string }[] {
   const { persona, publicFacts, recentNews } = (template ?? {}) as {
@@ -253,11 +260,5 @@ export function adoptionLines(template: unknown): { text: string }[] {
     settings.fictionalPeople,
     settings[DAILY_LIFE_KEY],
   ];
-  return [
-    ...profileLines(template),
-    ...textsIn(prose)
-      .flatMap((text) => text.split(/[\n。！？!?；;]+/u))
-      .map((text) => ({ text: text.trim() }))
-      .filter(({ text }) => text !== ''),
-  ];
+  return [...profileLines(template), ...proseLines(prose)];
 }

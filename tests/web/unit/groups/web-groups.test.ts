@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  GROUP_RENAMES_SCHEMA,
   installWebGroupEvents,
+  installWebGroupRenames,
   installWebGroups,
   purgeGroupsCharacter,
   purgeGroupsWorld,
@@ -25,6 +27,7 @@ function setup(t: test.TestContext, groupChat: 'testers' | 'all' | undefined = '
   const f = tiersFixture(t);
   installWebGroups(f.store);
   installWebGroupEvents(f.store);
+  installWebGroupRenames(f.store);
   installWebGroupSettings(f.store);
   Object.assign(f.store, { groupChat });
   const groups = new WebGroups(f.store as never, { now: () => f.clock() });
@@ -35,7 +38,7 @@ function setup(t: test.TestContext, groupChat: 'testers' | 'all' | undefined = '
   let request = 0;
   const create = (owner: ReturnType<typeof player>, over: Record<string, unknown> = {}) =>
     groups.create(owner, { requestId: `request-${++request}`, name: '周末小队', characterIds: cast(2), ...over });
-  const rows = (table: 'web_groups' | 'web_group_members' | 'web_group_events') =>
+  const rows = (table: 'web_groups' | 'web_group_members' | 'web_group_events' | 'web_group_renames') =>
     f.store.get<{ n: number }>(`SELECT count(*) n FROM ${table}`)!.n;
   const events = (groupId: string) =>
     f.store
@@ -44,7 +47,14 @@ function setup(t: test.TestContext, groupChat: 'testers' | 'all' | undefined = '
         groupId,
       )
       .map((row) => ({ ...row }));
-  return { ...f, groups, player, create, rows, events };
+  const renames = (groupId: string) =>
+    f.store
+      .all<{ seq: number; old_name: string; new_name: string; created_at: number }>(
+        'SELECT seq,old_name,new_name,created_at FROM web_group_renames WHERE group_id=? ORDER BY seq',
+        groupId,
+      )
+      .map((row) => ({ ...row }));
+  return { ...f, groups, player, create, rows, events, renames };
 }
 
 test('GROUP_CHAT is off unless it says testers or all, and refuses to start on anything else', () => {
@@ -192,13 +202,12 @@ test('a member is added last and removed from anywhere; a group stays at 2 to 8 
   assert.deepEqual([rows('web_group_members'), rows('web_group_events')], [8, 2]);
 });
 
-test('removing a member stores one event with no text; adding, renaming and a refused removal store none', (t) => {
+test('removing a member stores one event with no text; adding, renaming and a refused removal store no removal', (t) => {
   const { clock, create, events, groups, player } = setup(t);
   const owner = player('a'),
     other = player('b');
   const { groupId } = create(owner, { characterIds: cast(4) }).group;
   groups.addMember(owner, groupId, 'character-5');
-  groups.rename(owner, groupId, '新名字');
   assert.throws(() => groups.removeMember(other, groupId, 'character-0'), code('NOT_FOUND'));
   assert.throws(() => groups.addMember(other, groupId, 'character-6'), code('NOT_FOUND'));
   assert.deepEqual(events(groupId), []);
@@ -209,6 +218,52 @@ test('removing a member stores one event with no text; adding, renaming and a re
     { seq: 1, kind: 'member-removed', character_id: 'character-2', created_at: clock() },
     { seq: 2, kind: 'member-removed', character_id: 'character-0', created_at: clock() },
   ]);
+});
+
+test('a rename stores the old and the new name in one sequence with the removals; the same name and a refused one store none', (t) => {
+  const { clock, create, events, groups, player, renames } = setup(t);
+  const owner = player('a'),
+    other = player('b');
+  const { groupId } = create(owner, { name: '周末小队', characterIds: cast(4) }).group;
+  groups.rename(owner, groupId, ' 周末小队 ');
+  assert.throws(() => groups.rename(owner, groupId, ''), code('GROUP_NAME_INVALID'));
+  assert.throws(() => groups.rename(other, groupId, '抢'), code('NOT_FOUND'));
+  assert.deepEqual(renames(groupId), []);
+  groups.rename(owner, groupId, '一');
+  groups.removeMember(owner, groupId, 'character-0');
+  groups.rename(owner, groupId, '二');
+  assert.deepEqual(renames(groupId), [
+    { seq: 1, old_name: '周末小队', new_name: '一', created_at: clock() },
+    { seq: 3, old_name: '一', new_name: '二', created_at: clock() },
+  ]);
+  const removal = { seq: 2, kind: 'member-removed', created_at: clock() };
+  assert.deepEqual(events(groupId), [{ ...removal, character_id: 'character-0' }]);
+  // The player's page is given the removals only.
+  assert.deepEqual(
+    groups.events(owner, groupId, 0, Number.MAX_SAFE_INTEGER).map((event) => [event.seq, event.kind]),
+    [[2, 'member-removed']],
+  );
+});
+
+test('the renames step stops on a leftover of its own names only, a changed table and a changed digest', (t) => {
+  const { store } = setup(t);
+  const stop = code('WEB_GROUP_RENAMES_SCHEMA_MISMATCH');
+  const [ddl] = GROUP_RENAMES_SCHEMA.statements;
+  const clear = () => {
+    for (const name of GROUP_RENAMES_SCHEMA.names) store.run(`DROP TABLE IF EXISTS ${name}`);
+  };
+  assert.deepEqual(GROUP_RENAMES_SCHEMA.names, ['web_group_renames', 'web_group_renames_schema']);
+  installWebGroupRenames(store);
+  store.run(`UPDATE web_group_renames_schema SET sha256='${'0'.repeat(64)}'`);
+  assert.throws(() => installWebGroupRenames(store), stop, 'another digest');
+  clear();
+  store.run(ddl!);
+  assert.throws(() => installWebGroupRenames(store), stop, 'the table without its marker');
+  clear();
+  store.run('CREATE TABLE web_group_renames_of_another_step(x INTEGER)');
+  installWebGroupRenames(store);
+  store.run('ALTER TABLE web_group_renames ADD COLUMN extra TEXT');
+  assert.throws(() => installWebGroupRenames(store), stop, 'a changed table');
 });
 
 test('a new turn needs two members who can chat; everything else works below that, and a new member opens it again', (t) => {
@@ -246,26 +301,30 @@ test('a new turn needs two members who can chat; everything else works below tha
 });
 
 test("events leave with their group, their player and their character; another player's stay", (t) => {
-  const { create, events, groups, player, rows, store } = setup(t);
+  const { create, events, groups, player, renames, rows, store } = setup(t);
   const a = player('a'),
     b = player('b');
   const make = (owner: typeof a) => {
     const { groupId } = create(owner, { characterIds: cast(4) }).group;
     groups.removeMember(owner, groupId, 'character-0');
     groups.removeMember(owner, groupId, 'character-1');
+    groups.rename(owner, groupId, '改名');
     return groupId;
   };
   const [first, second] = [make(a), make(a)],
     kept = make(b);
   groups.delete(a, first);
   assert.deepEqual([events(first).length, rows('web_group_events')], [0, 4]);
+  assert.deepEqual([renames(first).length, rows('web_group_renames')], [0, 2]);
   purgeGroupsWorld(store, a.world_id);
   assert.deepEqual([events(second).length, rows('web_group_events'), rows('web_groups')], [0, 2, 1]);
+  assert.deepEqual([renames(second).length, rows('web_group_renames')], [0, 1]);
   purgeGroupsCharacter(store, 'character-0');
   assert.deepEqual(
     events(kept).map((event) => event.character_id),
     ['character-1'],
     'a character deleted by the admin adds no event',
   );
+  assert.equal(renames(kept).length, 1, 'a rename names no character, so it stays with its group');
   assert.deepEqual(store.all('PRAGMA foreign_key_check'), []);
 });

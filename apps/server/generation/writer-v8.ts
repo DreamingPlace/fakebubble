@@ -242,7 +242,7 @@ function authorKey(request: TextGenerationRequest, line: { authorKind: string; a
 
 /**
  * The history with the group's events in it, each before the first message said after it, as the player's page places them. An event
- * is a line without an id or an author. Its words are the page's, where 你 is the player, so `actor` says who did it. A request
+ * is a line without an id or an author. In its words 你 is the player, as on that page, so `actor` says who did it. A request
  * without events keeps its messages as they are.
  */
 function withGroupEvents<Line, Time>(

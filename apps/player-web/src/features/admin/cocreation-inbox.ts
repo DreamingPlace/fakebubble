@@ -37,6 +37,8 @@ import {
   type OthersReader,
 } from './speech-profile/profile-draft.ts';
 import type {
+  AdoptItem,
+  AdoptResult,
   InboxAnswer,
   InboxCursor,
   InboxDetail,
@@ -1763,11 +1765,22 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
       ? `${found.pseudonym} · ${whoOf(found)}${found.answerCount > 1 ? ` · 第 ${item.ordinal + 1} 条` : ''}`
       : '这一条';
   };
-  /** Sends the answers (in requests of at most 100) and settles what the server said, item by item. */
-  async function adoptAnswers(entries: { id: string; ordinal: number; destination?: { field: string } }[]) {
-    const results: import('../../services/cocreation-admin-api.ts').AdoptResult[] = [];
-    for (let at = 0; at < entries.length; at += 100)
-      results.push(...(await deps.api.adoptAnswers!(entries.slice(at, at + 100))).results);
+  const warned = new Set<string>();
+  const warningKey = ({ id, ordinal, destination }: AdoptItem) => JSON.stringify([id, ordinal, destination]);
+  /** A second click confirms only the same answer going to the same destination. */
+  async function adoptAnswers(entries: AdoptItem[]) {
+    const results: AdoptResult[] = [];
+    for (let at = 0; at < entries.length; at += 100) {
+      const batch = entries.slice(at, at + 100);
+      const sent = batch.map((item) => (warned.delete(warningKey(item)) ? { ...item, acceptSimilar: true } : item));
+      const reply = await deps.api.adoptAnswers!(sent);
+      for (const result of reply.results) {
+        if (result.code !== 'ADOPT_SIMILAR') continue;
+        const entry = batch.find(({ id, ordinal }) => id === result.id && ordinal === result.ordinal);
+        if (entry) warned.add(warningKey(entry));
+      }
+      results.push(...reply.results);
+    }
     const stamp = Date.now();
     const settled = new Set<string>();
     for (const id of new Set(results.map((result) => result.id))) {

@@ -6,6 +6,7 @@
  *   readProfile    - the meaning of each field (lists, colours, dates, limits), plus the checklist of what cannot be imported yet.
  */
 import { castItemProblem, CAST_ITEM_CODE, CAST_LIMITS } from '../../../packages/contracts/web-cast.ts';
+import { PERSONA_MAX, PROFILE_FACT_MAX, SETTINGS_MAX } from '../../../packages/contracts/speech-profile.ts';
 import { validBirthDate } from './characters.ts';
 
 export interface ProfileProblem {
@@ -33,14 +34,14 @@ export const PROFILE_LIMITS = Object.freeze({
   /** A welcome line is at most 200 characters, and a character has 1-8 of them. */
   welcome: 200,
   welcomeLines: 8,
-  text: 2_000,
+  text: PROFILE_FACT_MAX,
   listItem: 100,
   listItems: 30,
   /** One 主 and up to 4 点缀 are stored (the player uses the 主 and the first 2). */
   paletteItems: 5,
   colourName: 24,
-  persona: 20_000,
-  canon: 48_000,
+  persona: PERSONA_MAX,
+  canon: SETTINGS_MAX,
   height: 40,
   avatarFile: 128,
 });

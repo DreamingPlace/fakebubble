@@ -303,6 +303,7 @@ export class CocreationAdminClient {
 
 /** Where an answer goes (absent = the default of its card). */
 export type AdoptItem = {
+  acceptSimilar?: boolean;
   id: string;
   ordinal: number;
   destination?: { field: string; situation?: string; part?: string };

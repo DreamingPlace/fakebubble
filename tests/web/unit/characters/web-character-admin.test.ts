@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Store } from '../../../../apps/server/platform/store.ts';
+import type { LastingLine } from '../../../../packages/contracts/recent-news.ts';
 import { localTime } from '../../../../packages/domain/schedule.ts';
 import { defaultSchedule } from '../../../../packages/domain/defaults.ts';
 import { WebAccountAdmin } from '../../../../apps/server/admin/web-account-admin.ts';
@@ -311,4 +312,24 @@ test('近期动态: a lasting line that reads like another character’s line is
   assert.throws(() => save('speechHabit', '吵架的时候总是先笑', '总是先哭'), /RECENT_NEWS_TOO_CLOSE/);
   assert.equal(f.service.detail(f.auth, 'wei-guagua').draft, null);
   assert.equal(save('speechHabit', '见到猫就要蹲下来打招呼').revision, 1);
+});
+
+test('近期动态: a 基础人设 or 个人资料 lasting line is compared sentence by sentence with the other characters', (t) => {
+  const f = fixture(t);
+  const line = '小时候养过一只叫豆豆的狗';
+  const theirs = f.draft('jojo');
+  theirs.template.persona = `慢热。${line}。怕黑。`;
+  theirs.template.authorCanon = { kind: 'author_canon', settings: { profileFacts: { 宠物: '阳台上有三只乌龟' } } };
+  f.service.save(f.auth, 'jojo', { expectedRevision: null, profile: theirs });
+  const save = (field: LastingLine['field'], text: string, replaces?: string) => {
+    const profile = f.draft();
+    profile.template.persona = '爱笑。小时候养过一只叫豆豆的猫。';
+    const lasting = { field, text, ...(replaces ? { replaces } : {}) };
+    profile.template.recentNews = [{ date: dayOf(f, 0), text: '说起了以前', lasting }];
+    return f.service.save(f.auth, 'wei-guagua', { expectedRevision: null, profile });
+  };
+  assert.throws(() => save('persona', '狗', '猫'), /RECENT_NEWS_TOO_CLOSE/);
+  assert.throws(() => save('profileFacts', `宠物：${line}`), /RECENT_NEWS_TOO_CLOSE/);
+  assert.throws(() => save('persona', '阳台上有三只乌龟'), /RECENT_NEWS_TOO_CLOSE/);
+  assert.equal(save('persona', '现在只养花', '小时候养过一只叫豆豆的猫').revision, 1);
 });
