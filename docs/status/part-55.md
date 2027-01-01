@@ -20,7 +20,7 @@ Branch `part-55`; screenshots on `review/part-55`. No migration 132: expected-mi
    character once per open note). Before, the server could only refuse; now it merges (below).
 
 ## The new adopt flow
-- **`cocreation/adopt-answers`** (`WebCocreationRelations.adoptAnswers`, route key `items`, 1–100 items `{id, ordinal, destination?}`).
+- **`cocreation/adopt-answers`** (`WebCocreationRelations.adoptAnswers`, route key `items`, 1–100 items `{id, ordinal, destination?, acceptSimilar?}`).
   Each item is its OWN transaction inside the business object: merge the answer into its destination, mark it adopted, move the
   submission to 已处理, pay the author. The client sends **no revision**.
   - character answers → the character's 草稿 (`WebCharacterAdmin.adoptIntoDraft`: reads the draft's CURRENT revision in the
@@ -32,6 +32,7 @@ Branch `part-55`; screenshots on `review/part-55`. No migration 132: expected-mi
     a group of the same members is joined, else a new group with the suggested name).
   - **Points:** the existing `adopt()` — +20 (the 积分发放 setting, `adoptPoints`), once per answer, the six parts of a 一天 once.
   - **Idempotent per answer:** an answer already adopted answers `duplicate: true` and pays nothing again.
+  - Before a character write, 采纳 compares all adoption destinations with other characters just like the draft box. A copy is refused; a close answer needs a second click for that answer and destination. Named 边界 append to 不符合角色的行为·表达 (2,000 characters including existing text), preserving the other parts.
   - **Failures are named per item** (`code`, plus `fields` for a field both sides changed); the others still go through. The page turns
     each into a sentence (`docs/ADMIN_COPY.md`, Part 55); never a raw code.
   - Permissions: `cocreation.manage` and, per item, `characters.edit` for that character (the character admin's own check) or
