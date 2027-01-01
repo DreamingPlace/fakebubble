@@ -1,5 +1,6 @@
 import type { LiveBinding } from './provider-binding.ts';
 import type { SessionGate } from './session-gate.ts';
+import type { TurnstilePhase } from '../../services/turnstile-widget.ts';
 
 /** The sheet's one line per state. No paragraph, no explanation: the player page says nothing else about verification. */
 export const verifyCopy = {
@@ -15,17 +16,20 @@ export const verifyCopy = {
 const SHOW_AFTER_MS = 350;
 
 export interface VerifySheet {
-  /** Where the Turnstile widget's box goes (it lives in the sheet; the sheet shows it only while the player is waiting). */
+  /** Where the Turnstile widget's box goes (it stays in the sheet: moving it would reload Cloudflare's frame). */
   widgetHost: HTMLElement;
+  /** Every Turnstile check reports here (a guest's, a code's, a login's): one that asks for a click opens the sheet until it is done. */
+  onPhase(phase: TurnstilePhase, cancel: () => void): void;
   /** An action that needs a session calls this: resolves with the session, shows the sheet while it is not ready yet. */
   request(): Promise<LiveBinding>;
 }
 
 /**
  * the small sheet that appears at the moment the player first does something that needs a session while the background
- * check is still running or has failed. It holds the Turnstile widget (a click is asked for only when Cloudflare wants one), one short
- * line, and 重试 after a failure. When the session arrives it closes by itself and the tapped action continues; closing it by hand
- * (× / the dim background / Escape) drops the waiting action.
+ * check is still running or has failed, and whenever a Turnstile check asks for a click, over any other sheet (sign-up and login run
+ * their check from the account sheet). It holds the Turnstile widget, one short line, and 重试 after a failure. When the session arrives
+ * or the click is accepted it closes by itself and the tapped action continues; closing it by hand (× / the dim background / Escape)
+ * drops the waiting action and ends the check that asked.
  */
 export function mountVerifySheet(gate: SessionGate, doc: Document = document): VerifySheet {
   const root = doc.createElement('div');
@@ -43,6 +47,8 @@ export function mountVerifySheet(gate: SessionGate, doc: Document = document): V
   const retry = root.querySelector<HTMLButtonElement>('.vs-retry')!;
   const widgetHost = root.querySelector<HTMLElement>('.vs-widget')!;
   let wanted = false;
+  /** The checks that have asked for a click and are not done yet, by their `cancel`, and whether each waits for the click now. */
+  const asking = new Map<() => void, boolean>();
   let timer = 0;
   let returnFocus: Element | null = null;
   const setOpen = (open: boolean) => {
@@ -52,7 +58,7 @@ export function mountVerifySheet(gate: SessionGate, doc: Document = document): V
     sheet.inert = !open;
     if (open) {
       returnFocus = doc.activeElement;
-      queueMicrotask(() => (gate.state === 'failed' ? retry : sheet).focus({ preventScroll: true }));
+      queueMicrotask(() => (root.dataset.state === 'failed' ? retry : sheet).focus({ preventScroll: true }));
     } else if (returnFocus instanceof HTMLElement && returnFocus.isConnected) {
       returnFocus.focus({ preventScroll: true });
       returnFocus = null;
@@ -60,7 +66,7 @@ export function mountVerifySheet(gate: SessionGate, doc: Document = document): V
   };
   const render = () => {
     clearTimeout(timer);
-    const state = gate.state;
+    const state = [...asking.values()].includes(true) ? 'interactive' : asking.size ? 'connecting' : gate.state;
     const failed = state === 'failed';
     root.dataset.state = state;
     line.textContent = failed
@@ -69,18 +75,25 @@ export function mountVerifySheet(gate: SessionGate, doc: Document = document): V
         ? verifyCopy.interactive
         : verifyCopy.connecting;
     retry.hidden = !failed;
+    if (asking.size) {
+      setOpen(true);
+      return;
+    }
     if (!wanted || state === 'ready' || state === 'idle') {
       wanted = wanted && state !== 'ready';
       setOpen(false);
       return;
     }
-    // A failure or a wanted click shows the sheet at once; a check that is just running gets a moment to finish unseen.
-    if (failed || state === 'interactive') setOpen(true);
+    // A failure shows the sheet at once; a check that is just running gets a moment to finish unseen.
+    if (failed) setOpen(true);
     else timer = window.setTimeout(() => setOpen(wanted && gate.state !== 'ready'), SHOW_AFTER_MS);
   };
   const dismiss = () => {
     wanted = false;
     gate.cancel();
+    const checks = [...asking.keys()];
+    asking.clear();
+    for (const cancel of checks) cancel();
     render();
   };
   gate.onChange(render);
@@ -94,6 +107,13 @@ export function mountVerifySheet(gate: SessionGate, doc: Document = document): V
   render();
   return {
     widgetHost,
+    onPhase(phase, cancel) {
+      if (phase === 'done') asking.delete(cancel);
+      // A check that never asked stays unseen; one that did keeps the sheet while it finishes, or runs again after its reset.
+      else if (phase === 'interactive' || asking.has(cancel)) asking.set(cancel, phase === 'interactive');
+      else return;
+      render();
+    },
     request() {
       const session = gate.require();
       if (gate.state !== 'ready') {

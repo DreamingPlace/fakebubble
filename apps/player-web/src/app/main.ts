@@ -52,10 +52,11 @@ if (shared) {
   // One API object for the whole page: its CSRF token follows bootstrap, login and the signed-out first page.
   const api = new ProviderApi();
   // The cards come first (from the public catalog); the session (bootstrap, and Turnstile when the server asks for it) is made
-  // in the background right after, and the verification sheet shows only when the player does something that needs it.
+  // in the background right after. The verification sheet shows when the player does something that needs the session, or when any
+  // Turnstile check (this one, a code's, a login's) asks for a click.
   const gate = new SessionGate(api);
   const sheet = mountVerifySheet(gate);
-  api.setHumanCheck(turnstileCheck({ host: sheet.widgetHost, onPhase: (phase) => gate.phase(phase) }));
+  api.setHumanCheck(turnstileCheck({ host: sheet.widgetHost, onPhase: sheet.onPhase }));
   api.setHumanWarmup(() => warmTurnstile());
   bootPlayer({ root, api, gate, sheet });
 }

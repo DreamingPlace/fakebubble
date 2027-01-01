@@ -54,6 +54,7 @@ const WEBKIT: Record<string, 'all' | 'part' | 'opt-in'> = {
   browser: 'opt-in',
   'cocreation-47': 'part',
   'csp-watch-62': 'all',
+  'first-screen-48': 'part',
   'part-41': 'part',
   'part-44': 'all',
   'part-63': 'part',

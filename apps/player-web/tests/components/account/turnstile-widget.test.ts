@@ -8,8 +8,8 @@ import { providerStartFailure } from '../../../src/features/prototype/provider-s
 import { type FakeElement, flush, installFakeDom } from '../fake-dom.ts';
 
 type Widget = Record<string, (value?: string) => void>;
-/** What one challenge (a render or a reset) does; 'silent' never answers. */
-type Outcome = 'pass' | 'silent' | 'expired' | 'timeout' | { error: string };
+/** What one challenge (a render or a reset) does; 'silent' never answers, 'click' asks for a click and waits. */
+type Outcome = 'pass' | 'silent' | 'click' | 'expired' | 'timeout' | { error: string };
 const NOT_PASSED = '人机验证没通过，请再试一次。';
 const NOT_LOADED = '人机验证加载不出来，换个浏览器或网络再试。';
 const EXPIRED = '验证过期了，请刷新页面再试。';
@@ -27,6 +27,7 @@ function turnstile(t: test.TestContext, outcomes: Outcome[]) {
       if (outcome === 'pass') widget.callback!(`token-${++issued}`);
       else if (outcome === 'expired') widget['expired-callback']!();
       else if (outcome === 'timeout') widget['timeout-callback']!();
+      else if (outcome === 'click') widget['before-interactive-callback']!();
       else if (outcome !== 'silent') widget['error-callback']!(outcome.error);
     });
   };
@@ -48,7 +49,7 @@ function turnstile(t: test.TestContext, outcomes: Outcome[]) {
   };
   Object.defineProperty(globalThis, 'window', { configurable: true, value: { turnstile: api } });
   t.after(() => Reflect.deleteProperty(globalThis, 'window'));
-  return { doc, calls, options };
+  return { doc, calls, options, widget: () => widget };
 }
 
 /** A server that, like TurnstileGate, accepts a token once; `refuse` tokens never pass. */
@@ -118,6 +119,51 @@ for (const [name, outcomes, line, failure] of [
     assert.deepEqual(calls, ['render', 'reset w1', 'remove w1']);
     assert.deepEqual(sent, []);
   });
+
+/** A check that asks for a click, left alone for five times the solve limit; `phases` is what the page is told, in order. */
+async function waitingForClick(t: test.TestContext, outcomes: Outcome[]) {
+  const page = turnstile(t, outcomes);
+  const phases: string[] = [];
+  let cancel = () => {};
+  let ended = false;
+  const check = turnstileCheck({
+    solveMs: 20,
+    onPhase: (phase, stop) => {
+      phases.push(phase);
+      cancel = stop;
+    },
+  })('0x4AAAAAAA', 'code').finally(() => (ended = true));
+  check.catch(() => undefined);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(ended, false, 'the solve limit does not run while the widget waits for a click');
+  assert.deepEqual([page.calls, phases], [['render'], ['solving', 'interactive']]);
+  return { ...page, check, phases, cancel: () => cancel() };
+}
+
+test('a wanted click has no time limit; after the click the check passes', async (t) => {
+  const { widget, check, phases, calls } = await waitingForClick(t, ['click']);
+  widget()['after-interactive-callback']!();
+  widget().callback!('token-click');
+  assert.equal(await check, 'token-click');
+  assert.deepEqual(phases, ['solving', 'interactive', 'solving', 'done']);
+  assert.deepEqual(calls, ['render', 'remove w1']);
+});
+
+test('the solve limit runs again once the click is made: silence after it is reset once, then fails', async (t) => {
+  const { widget, check, phases, calls } = await waitingForClick(t, ['click', 'silent']);
+  widget()['after-interactive-callback']!();
+  await assert.rejects(check, (e: ProviderApiError) => e.code === 'TURNSTILE_EXPIRED');
+  assert.deepEqual(phases, ['solving', 'interactive', 'solving', 'solving', 'done']);
+  assert.deepEqual(calls, ['render', 'reset w1', 'remove w1']);
+});
+
+test('cancelling a check that waits for a click ends it as not passed, with no reset', async (t) => {
+  const { cancel, check, phases, calls } = await waitingForClick(t, ['click']);
+  cancel();
+  await assert.rejects(check, (e: ProviderApiError) => e.code === 'TURNSTILE_FAILED');
+  assert.equal(phases.at(-1), 'done');
+  assert.deepEqual(calls, ['render', 'remove w1']);
+});
 
 test('the script does not load: the check says so, and nothing is rendered', async (t) => {
   const { calls } = turnstile(t, []);
