@@ -759,6 +759,7 @@ try {
         const box = document.querySelector('.vs-widget-box');
         if (!box) return null;
         const r = box.getBoundingClientRect();
+        const sheet = document.querySelector('.vs-sheet')!.getBoundingClientRect();
         const points = [
           [r.left + 30, r.top + r.height / 2],
           [r.left + r.width / 2, r.top + r.height / 2],
@@ -769,6 +770,9 @@ try {
           y: points[0][1],
           inWindow: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
           onTop: points.every(([x, y]) => box.contains(document.elementFromPoint(x, y))),
+          centred:
+            Math.abs(sheet.left + sheet.right - innerWidth) <= 2 &&
+            Math.abs(sheet.top + sheet.bottom - innerHeight) <= 2,
           opacity: getComputedStyle(document.querySelector('.vs-sheet')!).opacity,
           line: document.querySelector('.vs-line')!.textContent,
         };
@@ -778,6 +782,7 @@ try {
         shown,
         `${label}: the box that asks for a click is visible and on top (${JSON.stringify({ opened, seen })})`,
       );
+      check(seen?.centred, `${label}: the sheet is in the middle of the window`);
       check(seen?.line === '请完成安全验证', `${label}: the sheet says what it waits for (${seen?.line})`);
       await shot(page, label.replaceAll(' ', '-'));
       if (shown) await page.mouse.click(seen.x, seen.y);
