@@ -321,7 +321,7 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   CARD_TIDY_UNKNOWN: '这次整理入卡的结果未确认，不会重发，预算保持预留。',
   CARD_TIDY_INVALID: '模型的回答不合格，已计费，没有可用的建议。',
   CARD_TIDY_BILL_UNCONFIRMED: '这次整理入卡的账单未确认，请联系主管理员核对。',
-  CARD_TIDY_TOO_LARGE: '角色资料和选中的投稿合起来太长，请少选几条。',
+  CARD_TIDY_TOO_LARGE: '角色工作台里的内容和选中的投稿合起来太长，请少选几条。',
   CARD_TIDY_NOTE_INVALID: '选中的投稿里有不属于这个角色的内容。',
   WEB_CARD_TIDY_SCHEMA_MISMATCH: '这个站点的整理入卡表与程序不一致，请联系主管理员。',
   COCREATION_WORDING_INVALID: '这条题目无效。',
