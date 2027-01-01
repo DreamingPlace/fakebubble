@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { wordingsView } from '../../../src/features/admin/cocreation-wordings-view.ts';
 import type { WordingEntry, WordingPool } from '../../../src/services/cocreation-admin-api.ts';
-import { COCREATION_THEMES } from '../../../../../packages/contracts/cocreation-wordings.ts';
+import { COCREATION_POOL_THEMES } from '../../../../../packages/contracts/cocreation-wordings.ts';
 import { type FakeElement, flush, installFakeDom } from '../fake-dom.ts';
 
-const themes = COCREATION_THEMES.map(({ id, label }) => ({ id, label }));
+const themes = COCREATION_POOL_THEMES.map(({ id, label }) => ({ id, label }));
 const NAMES: Record<string, string> = { b: '乙', a: '甲' };
 
 function setup(t: test.TestContext, over: { manage?: boolean; estimate?: unknown; owner?: boolean } = {}) {
@@ -100,7 +100,7 @@ function setup(t: test.TestContext, over: { manage?: boolean; estimate?: unknown
   return { root, view, calls };
 }
 
-test('题目: characters in the console order, five themes each, every wording editable with its switch; the first character is open', async (t) => {
+test('题目: characters in the console order, the four themes with a pool each, every wording editable with its switch; the first character is open', async (t) => {
   const s = setup(t);
   await s.view.load();
   await flush();
@@ -110,10 +110,10 @@ test('题目: characters in the console order, five themes each, every wording e
     ['b', 'a'],
     'console order, not the alphabet',
   );
-  assert.equal(characters[0]!.querySelectorAll('.cw-theme').length, 5);
+  assert.equal(characters[0]!.querySelectorAll('.cw-theme').length, 4);
   assert.deepEqual(
     characters[0]!.querySelectorAll('.cw-theme h4').map((h) => h.textContent),
-    ['认识这个人', '他的经历', '他的习惯', '他的口头禅', '他的近况'],
+    ['认识这个人', '他的经历', '他的习惯', '他的近况'],
   );
   assert.equal(characters[0]!.querySelector('.cw-count')!.textContent, '2 条 · 启用 1');
   assert.equal(characters[0]!.querySelectorAll('.cw-row').length, 2);

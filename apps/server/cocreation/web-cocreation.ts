@@ -50,7 +50,7 @@ export const requestIdOk = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_.-]{1,128}$/.test(value);
 type CharacterDrafts = Pick<
   WebCharacterAdmin,
-  'adoptIntoDraft' | 'editableProfile' | 'authorizeEdit' | 'otherTemplates'
+  'adoptIntoDraft' | 'editableProfile' | 'authorizeEdit' | 'requireOwnLasting' | 'otherTemplates'
 >;
 const PAGE = 30;
 const BULK_LIMIT = 100;

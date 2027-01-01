@@ -3,6 +3,7 @@ import { h } from '../cocreation/h.ts';
 import { ageText, providerName } from './system-format.ts';
 import { disclosureButton } from './ui/disclosure.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
+import { listRead } from './ui/list-read.ts';
 
 const stageLabel = { draft: '文字初稿', review: '文字审核', speech: '语音', judge: '评判', text: '文字' } as const;
 /** A console call names where it was made before its stage; a player's reply shows the stage alone. */
@@ -48,7 +49,6 @@ export function unknownCallsPanel(deps: {
   newRequestId: () => string;
   disposed: () => boolean;
 }) {
-  const root = h('section', { class: 'system-section sys-unknown-calls' });
   const result = h('div', { class: 'system-result', attrs: { role: 'status' } });
   // An action whose outcome was never seen is retried under the same request id, so it can never apply twice.
   const pending = new Map<string, string>();
@@ -64,7 +64,16 @@ export function unknownCallsPanel(deps: {
         '调用可能已经发出，但没有收到明确结果。预留的额度一直保留，不会重发也不会自动释放。请对照供应商账单逐条核对。',
     },
   });
-  async function paint(view: UnknownCallsView) {
+  const tableHost = h('div', {});
+  /** What stands under the table whether or not there are calls: the embedding ones, how many are settled. */
+  const notes = h('div', {});
+  const list = listRead({
+    content: [tableHost],
+    retry: () => void load().catch(() => {}),
+    disposed: deps.disposed,
+  });
+  const root = h('section', { class: 'system-section sys-unknown-calls' }, head, list.node, tableHost, notes, result);
+  function paint(view: UnknownCallsView): [number, string] {
     const rows = view.calls.map((call) => {
       const amount = h('input', {
         attrs: {
@@ -184,11 +193,8 @@ export function unknownCallsPanel(deps: {
     );
     // The table scrolls inside its own card (never the page), like the other tables of 系统状态
     const region = h('div', { class: 'admin-table-region' }, h('div', { class: 'admin-table-wrap' }, table));
-    root.replaceChildren(
-      head,
-      view.calls.length
-        ? region
-        : h('p', { class: 'admin-hint', text: '没有未确认的调用。', attrs: { 'data-empty': 'true' } }),
+    tableHost.replaceChildren(region);
+    notes.replaceChildren(
       ...(view.other.embed > 0
         ? [
             h('p', {
@@ -199,20 +205,19 @@ export function unknownCallsPanel(deps: {
           ]
         : []),
       h('p', { class: 'admin-hint', text: `已核对 ${view.resolved} 条。`, attrs: { 'data-reason': 'true' } }),
-      result,
     );
+    return [view.calls.length, '没有未确认的调用。'];
   }
   async function load() {
-    const view = await deps.load();
-    if (deps.disposed()) return;
-    await paint(view);
+    await list.read(deps.load, paint);
   }
   return {
     element: root,
     load,
     clear() {
       pending.clear();
-      root.replaceChildren();
+      list.clear();
+      for (const node of [tableHost, notes, result]) node.replaceChildren();
     },
   };
 }

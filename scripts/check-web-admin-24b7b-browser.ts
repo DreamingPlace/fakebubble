@@ -473,7 +473,7 @@ try {
           const d = await (await f.post(`characters/${people.xj}/detail`, {})).json();
           return (d.draft?.profile ?? d.published.profile).template.publicFacts as string[] | undefined;
         };
-        const block = page.locator('.cn-field:visible', { hasText: '公开资料' });
+        const block = page.locator('.cn-field:visible', { has: page.locator('.cn-label', { hasText: '公开资料' }) });
         const boxes = block.locator('textarea');
         const add = block.locator('button.sl-add');
         const save = async () => {
@@ -539,6 +539,104 @@ try {
         }
         await save();
         check((await factsOf()) === undefined, `${w}: with no line left the template has no 公开资料 key`);
+      }
+
+      // 近期动态, under 公开资料: at most eight dated lines of 50, each with what stays; half a row is not saved; gone with the last line
+      {
+        const newsOf = async () => {
+          const d = await (await f.post(`characters/${people.xj}/detail`, {})).json();
+          return (d.draft?.profile ?? d.published.profile).template.recentNews as
+            | { date: string; text: string; lasting?: { field: string; text: string; replaces?: string } }[]
+            | undefined;
+        };
+        const block = page.locator('.cn-field:visible', { has: page.locator('.cn-label', { hasText: '近期动态' }) });
+        const boxes = block.locator('.sl-row > textarea');
+        const dates = block.locator('input.admin-date-input');
+        const add = block.locator('button.sl-add');
+        const save = async () => {
+          await page.locator('.wb-savebar button', { hasText: '保存草稿' }).click();
+          await wait(1500);
+        };
+        await open(`characters/${people.xj}`);
+        await tab('身份与展示').click();
+        await wait();
+        check(
+          (await boxes.count()) === 1 && (await boxes.first().inputValue()) === '' && (await newsOf()) === undefined,
+          `${w}: 近期动态 is empty by default`,
+        );
+        const [facts, news] = [
+          await page
+            .locator('.cn-field:visible', { has: page.locator('.cn-label', { hasText: '公开资料' }) })
+            .boundingBox(),
+          await block.boundingBox(),
+        ];
+        check(!!facts && !!news && news.y >= facts.y + facts.height, `${w}: 近期动态 sits under 公开资料`);
+        check((await boxes.first().getAttribute('maxlength')) === '50', `${w}: a 近期动态 line holds 50 characters`);
+        await boxes.first().fill('录完了新歌。');
+        await save();
+        check((await newsOf()) === undefined, `${w}: a 近期动态 line without its date is not saved`);
+        const items = Array.from({ length: 8 }, (_, i) => ({
+          // All still to come, so none ends while the check runs.
+          date: `2099-01-0${i + 1}`,
+          text: i === 7 ? '长'.repeat(50) : `第${i + 1}件事，说完了。`,
+          ...(i === 0 ? { lasting: { field: 'publicFacts', text: '住在海边', replaces: '住在山里' } } : {}),
+        }));
+        for (const [i, item] of items.entries()) {
+          if (i > 0) await add.click();
+          await dates.nth(i).fill(item.date);
+          await boxes.nth(i).fill(item.text);
+        }
+        const part = (name: string) => block.locator('.sl-row').first().locator('.rn-part', { hasText: name });
+        check(!(await part('留下的话').isVisible()), `${w}: nothing stays of a 近期动态 line unless a field is chosen`);
+        await part('过期后写进').locator('button', { hasText: '公开资料' }).click();
+        await part('换掉原文').locator('input').fill('住在山里');
+        check(
+          (await part('留下的话').locator('textarea').getAttribute('maxlength')) === '30',
+          `${w}: a 公开资料 line holds 30`,
+        );
+        await part('留下的话').locator('textarea').fill('住在海边');
+        check((await add.isDisabled()) && (await boxes.count()) === 8, `${w}: 近期动态 stops at eight lines`);
+        const [date, box, del] = [
+          await dates.first().boundingBox(),
+          await boxes.first().boundingBox(),
+          await block.locator('button.sl-del').first().boundingBox(),
+        ];
+        check(
+          !!date && !!box && !!del && date.x + date.width <= box.x && box.x + box.width <= del.x && box.width > 200,
+          `${w}: a 近期动态 row is its date, its text and its × side by side`,
+        );
+        const stays = await block.locator('.rn-lasting').first().boundingBox();
+        check(
+          !!date && !!box && !!stays && stays.y >= box.y + box.height && Math.abs(stays.x - date.x) <= 1,
+          `${w}: what stays sits under the date and the words`,
+        );
+        const row = await Promise.all(['换掉原文', '留下的话'].map((name) => part(name).boundingBox()));
+        check(
+          row.every((one, i) => !!one && one.width > 150 && (i === 0 || one.x >= row[i - 1]!.x + row[i - 1]!.width)) &&
+            new Set(row.map((one) => Math.round(one!.y))).size === 1,
+          `${w}: the old words and the line are side by side`,
+        );
+        await block.evaluate((n: HTMLElement) => n.querySelector('.sl-row')!.scrollIntoView({ block: 'center' }));
+        await wait(400);
+        await shot('recent-news');
+        await save();
+        check(JSON.stringify(await newsOf()) === JSON.stringify(items), `${w}: the 近期动态 lines were saved`);
+        await open(`characters/${people.xj}`);
+        await tab('身份与展示').click();
+        await wait();
+        const shown = async (rows: typeof dates | typeof boxes) =>
+          rows.evaluateAll((n: (HTMLInputElement | HTMLTextAreaElement)[]) => n.map((x) => x.value).join());
+        check(
+          (await shown(dates)) === items.map((item) => item.date).join() &&
+            (await shown(boxes)) === items.map((item) => item.text).join(),
+          `${w}: the 近期动态 lines are there after a reload`,
+        );
+        for (let left = items.length; left > 0; left--) {
+          await block.locator('button.sl-del').first().click();
+          await wait(120);
+        }
+        await save();
+        check((await newsOf()) === undefined, `${w}: with no line left the template has no 近期动态 key`);
       }
 
       // the rail: headings readable, never under the open character's row

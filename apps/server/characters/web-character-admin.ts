@@ -14,6 +14,8 @@ import { DetailedError, DomainError, ensure } from '../../../packages/domain/err
 import { upgradeWelcomes, welcomeProblems, welcomeTextProblem } from '../../../packages/contracts/web-welcomes.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
 import type { WebAccountAdmin } from '../admin/web-account-admin.ts';
+import { lastingIndependence } from '../../../packages/contracts/recent-news.ts';
+import { settledAt } from '../generation/recent-news.ts';
 import { identifier, keys, nonempty, record, validatedTemplate } from './template-validation.ts';
 import {
   characterProfileHash,
@@ -72,15 +74,6 @@ type DraftRow = {
   content_hash: string;
   created_at: number;
 };
-const draftDTO = (row: DraftRow) => ({
-  characterId: row.character_id,
-  revision: row.revision,
-  baseVersion: row.base_version,
-  // Old drafts upgrade in memory; contentHash stays the hash of the stored bytes.
-  profile: upgradedProfile(JSON.parse(row.profile_json) as StoredWebCharacterProfile),
-  contentHash: row.content_hash,
-  savedAt: row.created_at,
-});
 
 /**
  * Normalize the single `welcome {text, version}` input to weight 100 so the same checks apply to all profiles.
@@ -204,7 +197,7 @@ export class WebCharacterAdmin {
             live = this.live(id);
           return {
             id,
-            name: draft ? draftDTO(draft).profile.template.name : live!.template.name,
+            name: draft ? this.draftDTO(draft).profile.template.name : live!.template.name,
             draftRevision: draft?.revision ?? null,
             liveVersion: live?.version ?? null,
           };
@@ -212,7 +205,7 @@ export class WebCharacterAdmin {
       base: (id) => {
         const draft = this.draft(id),
           live = this.live(id);
-        if (draft) return draftDTO(draft).profile;
+        if (draft) return this.draftDTO(draft).profile;
         if (!live) return null;
         const profile = structuredClone({ template: live.template, presentation: live.presentation });
         profile.template.version = live.version + 1;
@@ -306,7 +299,30 @@ export class WebCharacterAdmin {
   }
   /** The character at its current live version: on the home page or, once 下线, not (its live version stays). */
   private live(id: string) {
-    return webCharacterAtLive(this.store, id);
+    const live = webCharacterAtLive(this.store, id);
+    return live && { ...live, template: settledAt(live.template, this.clock.now()) };
+  }
+  /** A profile as it reads today: a 近期动态 that is over is gone and its lasting line is in its field. */
+  private settled(profile: WebCharacterProfile): WebCharacterProfile {
+    return { ...profile, template: settledAt(profile.template, this.clock.now()) };
+  }
+  private draftDTO(row: DraftRow) {
+    return {
+      characterId: row.character_id,
+      revision: row.revision,
+      baseVersion: row.base_version,
+      // Old drafts upgrade, and 近期动态 that are over settle, in memory; contentHash stays the hash of the stored bytes.
+      profile: this.settled(upgradedProfile(JSON.parse(row.profile_json) as StoredWebCharacterProfile)),
+      contentHash: row.content_hash,
+      savedAt: row.created_at,
+    };
+  }
+  /** Refuses a lasting line of 近期动态 that would read (almost) the same as a line of another character's card once it is in its field. */
+  requireOwnLasting(id: string, next: Pick<WebCharacterProfile, 'template'>) {
+    const draft = this.draft(id);
+    const before = (draft ? this.draftDTO(draft).profile : this.live(id))?.template ?? null;
+    const { level } = lastingIndependence(next.template, before, () => this.otherTemplates(id));
+    ensure(level !== 'block', 'RECENT_NEWS_TOO_CLOSE');
   }
   /** Where a character stands, from the catalog and the versions (never from the cast). null = nothing to show (deleted or unknown). */
   private groupOf(id: string, inCatalog: ReadonlySet<string>, offline: ReadonlySet<string>): SidebarGroup {
@@ -381,10 +397,10 @@ export class WebCharacterAdmin {
         const current = live.find((row) => row.characterId === id) ?? offline.find((row) => row.characterId === id),
           draft = this.draft(id);
         // Let the console show the draft color without publishing it; reject malformed stored colors on read.
-        const colour = (draft ? draftDTO(draft).profile.presentation.color : current?.presentation.color) ?? null;
+        const colour = (draft ? this.draftDTO(draft).profile.presentation.color : current?.presentation.color) ?? null;
         return {
           characterId: id,
-          displayName: current?.presentation.displayName ?? draftDTO(draft!).profile.presentation.displayName,
+          displayName: current?.presentation.displayName ?? this.draftDTO(draft!).profile.presentation.displayName,
           publishedVersion: current?.version ?? null,
           draftRevision: draft?.revision ?? null,
           color: typeof colour === 'string' && /^#[0-9A-F]{6}$/.test(colour) ? colour : null,
@@ -439,7 +455,7 @@ export class WebCharacterAdmin {
       WHERE p.character_id=?${notErasedSql(this.store)} ORDER BY p.created_at DESC,p.id DESC LIMIT 20`,
             id,
           )
-          .map((row) => webPreviewDTO(this.store, readWebPreview(this.store, row.id)))
+          .map((row) => webPreviewDTO(this.store, this.clock.now(), readWebPreview(this.store, row.id)))
       : [];
     return {
       characterId: id,
@@ -470,12 +486,12 @@ export class WebCharacterAdmin {
         : null,
       // Keep home-page visibility separate from publication: an offline character can still have a published version.
       online: !!publishedWebCharacters(this.store).some((row) => row.characterId === id),
-      draft: draft ? draftDTO(draft) : null,
+      draft: draft ? this.draftDTO(draft) : null,
       // Show the draft picture next to the upload, falling back to the published picture if there is no draft.
       avatar: {
         available: !!this.avatars,
         current: (() => {
-          const named = (draft ? draftDTO(draft).profile : current)?.presentation.avatar?.id;
+          const named = (draft ? this.draftDTO(draft).profile : current)?.presentation.avatar?.id;
           return named && this.avatars ? this.avatars.info(id, named) : null;
         })(),
       },
@@ -494,11 +510,12 @@ export class WebCharacterAdmin {
         (Number.isSafeInteger(input.expectedRevision) && Number(input.expectedRevision) > 0),
       'INVALID_DRAFT_REVISION',
     );
-    const next = profile(input.profile);
-    ensure(next.template.id === id, 'CHARACTER_ID_MISMATCH');
-    const digest = characterProfileHash(next);
+    const sent = profile(input.profile);
+    ensure(sent.template.id === id, 'CHARACTER_ID_MISMATCH');
     return this.store.transaction(() => {
       this.require(auth, 'edit', id);
+      const next = this.settled(sent);
+      const digest = characterProfileHash(next);
       ensure(!webCharacterDeleted(this.store, id), 'CHARACTER_DELETED');
       // Validate ownership of the uploaded picture before letting the draft refer to it.
       if (next.presentation.avatar) ensure(this.avatars?.exists(id, next.presentation.avatar.id), 'AVATAR_NOT_FOUND');
@@ -511,7 +528,7 @@ export class WebCharacterAdmin {
         current?.content_hash === digest &&
         (current.revision === input.expectedRevision || current.revision === Number(input.expectedRevision) + 1)
       )
-        return draftDTO(current);
+        return this.draftDTO(current);
       // Rebase stale edits field by field so unrelated adoptions, publishing and restores are not overwritten.
       // Refuse and name only the fields changed on both sides.
       const state = current || live ? this.stateNow(id) : { profile: next, base: null as number | null };
@@ -538,6 +555,9 @@ export class WebCharacterAdmin {
         if (toWrite.presentation.avatar)
           ensure(this.avatars?.exists(id, toWrite.presentation.avatar.id), 'AVATAR_NOT_FOUND');
       }
+      // As sent, so a line is checked also when its item ended while the page was open.
+      this.requireOwnLasting(id, sent);
+      if (!clean) this.requireOwnLasting(id, toWrite);
       const writeDigest = clean ? digest : characterProfileHash(toWrite);
       if (!current)
         ensure(
@@ -547,7 +567,7 @@ export class WebCharacterAdmin {
       const now = this.clock.now();
       ensure(Number.isSafeInteger(now) && now >= 0, 'INVALID_TIME');
       this.writeRevision(actor, id, base, toWrite, writeDigest, now);
-      return draftDTO(this.draft(id)!);
+      return this.draftDTO(this.draft(id)!);
     });
   }
   /** The profile of a published version, or null when it cannot be read. */
@@ -555,7 +575,7 @@ export class WebCharacterAdmin {
     try {
       const raw = characterVersion(this.store, id, version).profile as StoredWebCharacterProfile;
       const found = upgradedProfile(raw);
-      return { template: found.template, presentation: found.presentation };
+      return this.settled({ template: found.template, presentation: found.presentation });
     } catch {
       return null;
     }
@@ -569,7 +589,7 @@ export class WebCharacterAdmin {
     );
     if (!row) return null;
     const found = upgradedProfile(JSON.parse(row.profile_json) as StoredWebCharacterProfile);
-    return { template: found.template, presentation: found.presentation };
+    return this.settled({ template: found.template, presentation: found.presentation });
   }
   /**
    * Rebase a saved draft onto the live version so the next revision uses the current publication as its base.
@@ -586,7 +606,7 @@ export class WebCharacterAdmin {
       ensure(liveProfile, 'NOT_FOUND');
       return { profile: structuredClone(liveProfile), base };
     }
-    const mine = draftDTO(current).profile;
+    const mine = this.draftDTO(current).profile;
     const own = { template: mine.template, presentation: mine.presentation } as WebCharacterProfile;
     if (current.base_version === base || !liveProfile) return { profile: own, base };
     const started = current.base_version === null ? null : this.publishedProfileAt(id, current.base_version);
@@ -616,6 +636,7 @@ export class WebCharacterAdmin {
       (changed.template as { version: number }).version = (state.base ?? 0) + 1;
       const next = profile(changed);
       ensure(next.template.id === id, 'CHARACTER_ID_MISMATCH');
+      this.requireOwnLasting(id, next);
       if (next.presentation.avatar) ensure(this.avatars?.exists(id, next.presentation.avatar.id), 'AVATAR_NOT_FOUND');
       const digest = characterProfileHash(next);
       if (current?.content_hash === digest && current.base_version === state.base)
@@ -663,7 +684,7 @@ export class WebCharacterAdmin {
       .filter((other) => other !== id && !webCharacterDeleted(this.store, other))
       .map((characterId) => {
         const draft = this.draft(characterId);
-        return { characterId, template: (draft ? draftDTO(draft).profile : this.live(characterId)!).template };
+        return { characterId, template: (draft ? this.draftDTO(draft).profile : this.live(characterId)!).template };
       });
   }
   /** The rows of one saved draft revision (and the audit line): shared by save() and the cast file import. */
@@ -734,7 +755,7 @@ export class WebCharacterAdmin {
     const draft = this.draft(id);
     ensure(draft && draft.revision === revision, 'DRAFT_CONFLICT');
     const current = this.live(id),
-      next = draftDTO(draft);
+      next = this.draftDTO(draft);
     const previous = current ? { template: current.template, presentation: current.presentation } : null;
     const fields = ['template', 'presentation'] as const;
     return {
@@ -760,7 +781,7 @@ export class WebCharacterAdmin {
     ensure(this.previews, 'PREVIEW_UNAVAILABLE');
     const row = readWebPreview(this.store, previewId);
     ensure(row.character_id === id, 'NOT_FOUND');
-    return webPreviewDTO(this.store, row);
+    return webPreviewDTO(this.store, this.clock.now(), row);
   }
   /** One request ID identifies the whole batch so retrying it won't create extra runs on the preview queue. */
   startRun(auth: Auth, id: string, input: unknown) {

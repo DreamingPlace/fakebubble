@@ -22,7 +22,11 @@ import {
   COCREATION_TARGET_FIELDS,
   type CocreationAnswer,
 } from '../../../../../packages/contracts/cocreation-cards.ts';
-import { COCREATION_THEMES, COCREATION_THEME_IDS } from '../../../../../packages/contracts/cocreation-wordings.ts';
+import {
+  COCREATION_POOL_THEME_IDS,
+  COCREATION_THEMES,
+  COCREATION_THEME_IDS,
+} from '../../../../../packages/contracts/cocreation-wordings.ts';
 import {
   parseWebProviderBootstrap,
   syntheticProviderBootstrap,
@@ -94,7 +98,7 @@ const PLAIN = [
   '你眼中的瓜瓜是什么样的人？',
   '瓜瓜经历过哪些事？',
   '瓜瓜有哪些小习惯？',
-  '瓜瓜常挂在嘴边的话',
+  '瓜瓜会怎么回？',
   '瓜瓜最近在忙什么？',
 ];
 const promptOf = (f: { card: (id: string) => FakeElement | null }, id: string) =>
@@ -106,7 +110,7 @@ test('the deck is the five themes in order, each with its plain default question
   assert.deepEqual(f.ids(), [...COCREATION_THEME_IDS, 'day']);
   assert.deepEqual(
     COCREATION_THEMES.map((theme) => theme.label),
-    ['认识这个人', '他的经历', '他的习惯', '他的口头禅', '他的近况'],
+    ['认识这个人', '他的经历', '他的习惯', '他会怎么回', '他的近况'],
   );
   assert.deepEqual(
     COCREATION_THEME_IDS.map((id) => promptOf(f, id)),
@@ -141,7 +145,6 @@ test('each theme shows ONE question picked at random from the character’s ENAB
     'theme-know': ['{name}给你的第一印象？', '{name}是个怎样的人？', '说说{name}的性格'],
     'theme-experience': [],
     'theme-habit': ['{name}睡前会做什么？'],
-    'theme-catchphrase': [],
     'theme-recent': [],
   };
   const asked: string[] = [];
@@ -160,7 +163,7 @@ test('each theme shows ONE question picked at random from the character’s ENAB
   assert.ok(['瓜瓜给你的第一印象？', '瓜瓜是个怎样的人？', '说说瓜瓜的性格'].includes(promptOf(f, 'theme-know')));
   assert.equal(promptOf(f, 'theme-habit'), '瓜瓜睡前会做什么？', 'a pool of one shows that one');
   assert.equal(promptOf(f, 'theme-experience'), PLAIN[1], 'an empty pool falls back to the plain default');
-  assert.equal(promptOf(f, 'theme-catchphrase'), PLAIN[3]);
+  assert.equal(promptOf(f, 'theme-reply'), PLAIN[3]);
   assert.equal(promptOf(f, 'theme-recent'), PLAIN[4]);
   // ↻ visits every wording of a pool in time, and never anything outside it.
   const seen = new Set<string>();
@@ -206,6 +209,58 @@ test('a theme answer carries its theme and the exact question that was shown', a
     { cardId: 'theme-know', text: '很会逗人', wording: '瓜瓜给你的第一印象？' },
     { cardId: 'theme-recent', text: '在练鼓', wording: '瓜瓜最近在忙什么？' },
   ]);
+});
+
+const replyBox = (f: { card: (id: string) => FakeElement | null }, name: 'situation' | 'line') =>
+  f.card('theme-reply')!.querySelector(`textarea[data-part="${name}"]`)!;
+
+test('「他会怎么回」 is a situation and one line: handed over as one dialogue, without a wording', async (t) => {
+  const f = setup(t);
+  await flush();
+  const card = f.card('theme-reply')!;
+  card.querySelector('.cc-face')!.click();
+  assert.deepEqual(
+    card.querySelectorAll('.cc-day-label').map((label) => label.textContent.replace('✓', '')),
+    ['情境', '瓜瓜回'],
+  );
+  for (const [name, label] of [
+    ['situation', '情境'],
+    ['line', '瓜瓜回'],
+  ] as const) {
+    assert.equal(replyBox(f, name).getAttribute('maxlength'), '120');
+    assert.equal(replyBox(f, name).getAttribute('aria-label'), label, 'each box keeps its own label');
+  }
+  replyBox(f, 'situation').type_(' 你说今天好累 ');
+  assert.equal(f.progress(), '0 / 6', 'half a dialogue is not written');
+  assert.equal(f.send().disabled, true);
+  replyBox(f, 'line').type_('那就别动，我来');
+  assert.equal(f.progress(), '1 / 6');
+  f.send().click();
+  await flush();
+  assert.deepEqual(f.calls[0]!.answers, [
+    { cardId: 'theme-reply', player: '你说今天好累', replies: ['那就别动，我来'] },
+  ]);
+});
+
+test('「他会怎么回」 half written: the hand-over opens the card instead of dropping the half; clearing it lets the rest go', async (t) => {
+  const f = setup(t);
+  await flush();
+  f.write('theme-know', '嘴硬心软');
+  f.card('theme-reply')!.querySelector('.cc-face')!.click();
+  replyBox(f, 'line').type_('哼');
+  f.card('theme-reply')!.querySelector('.cc-done')!.click();
+  f.send().click();
+  await flush();
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.card('theme-reply')!.querySelector('.cc-editor')!.hidden, false);
+  assert.equal(replyBox(f, 'line').value, '哼');
+  f.card('theme-reply')!.querySelector('.cc-skip')!.click();
+  f.send().click();
+  await flush();
+  assert.deepEqual(
+    f.calls[0]!.answers.map((answer) => answer.cardId),
+    ['theme-know'],
+  );
 });
 
 test('tapping a card opens an inline editor with a character counter; writing marks it 已写 and counts it', (t) => {
@@ -494,19 +549,19 @@ test('the sheet disables the cards already answered today and keeps the rest ope
       submitCocreation: async () => ({ submissionId: 's', answered: 1, duplicate: false }),
       cocreationToday: async (characterId: string) => {
         asked.push(characterId);
-        return { cardIds: ['theme-catchphrase', 'theme-recent'] };
+        return { cardIds: ['theme-reply', 'theme-recent'] };
       },
     },
   });
   await flush();
   assert.equal(asked.length, 1);
-  const spent = ['theme-catchphrase', 'theme-recent'].map((id) => f.card(id)!);
+  const spent = ['theme-reply', 'theme-recent'].map((id) => f.card(id)!);
   for (const card of spent) {
     assert.equal(card.querySelector('.cc-face')!.disabled, true);
     assert.equal(card.querySelector('.cc-cta')!.textContent, '今天已回答，明天再来');
     assert.ok(card.classList.contains('is-used'));
   }
-  const open = firstTextCards(f.ids()).filter((id) => id !== 'theme-catchphrase' && id !== 'theme-recent');
+  const open = firstTextCards(f.ids()).filter((id) => id !== 'theme-reply' && id !== 'theme-recent');
   assert.ok(open.length >= 1, 'other cards are still on the deck');
   assert.equal(f.card(open[0]!)!.querySelector('.cc-face')!.disabled, false);
   assert.equal(f.card(open[0]!)!.querySelector('.cc-cta')!.textContent, '写下来');
@@ -581,10 +636,10 @@ test('ProviderApi.submitCocreation posts the exact body to the provider route wi
   );
 });
 
-test('ProviderApi.cocreationWordings posts the character and parses all five themes strictly', async () => {
+test('ProviderApi.cocreationWordings posts the character and parses every theme with a pool strictly', async () => {
   const seen: { url: string; body: string }[] = [];
   const themes = Object.fromEntries(
-    COCREATION_THEME_IDS.map((id) => [id, id === 'theme-know' ? ['{name}怎么样'] : []]),
+    COCREATION_POOL_THEME_IDS.map((id) => [id, id === 'theme-know' ? ['{name}怎么样'] : []]),
   );
   const api = new ProviderApi(async (url, init) => {
     seen.push({ url: String(url), body: String(init?.body) });
@@ -624,7 +679,6 @@ test('a theme shows exactly ONE of its online wordings, and a new pick is made e
     'theme-know': ['{name}一', '{name}二', '{name}三', '{name}四'],
     'theme-experience': [],
     'theme-habit': ['{name}甲', '{name}乙'],
-    'theme-catchphrase': [],
     'theme-recent': [],
   };
   const f = openWith(t, themes, seeded(11));
@@ -655,7 +709,6 @@ test('a note already written keeps its wording after the wording goes offline, a
     'theme-know': ['{name}原来的问题'],
     'theme-experience': [],
     'theme-habit': ['{name}另一个'],
-    'theme-catchphrase': [],
     'theme-recent': [],
   };
   const doc = installFakeDom(t);
@@ -696,11 +749,7 @@ test('a note already written keeps its wording after the wording goes offline, a
 });
 
 test('a wording that went offline is not in the pool the sheet gets, so it is never shown; the theme falls back to its default', async (t) => {
-  const f = openWith(
-    t,
-    { 'theme-know': [], 'theme-experience': [], 'theme-habit': [], 'theme-catchphrase': [], 'theme-recent': [] },
-    seeded(3),
-  );
+  const f = openWith(t, { 'theme-know': [], 'theme-experience': [], 'theme-habit': [], 'theme-recent': [] }, seeded(3));
   for (let i = 0; i < 5; i++) {
     const sheet = f.open();
     await flush();

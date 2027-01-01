@@ -1,7 +1,8 @@
 import type { Clock } from '../../../packages/contracts/index.ts';
 import { DetailedError, ensure } from '../../../packages/domain/errors.ts';
+import type { RecentNewsItem } from '../../../packages/contracts/recent-news.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import { cardTextOk, type CardChange } from './web-card-tidy-fields.ts';
+import { cardTextOk, typedNews, type CardChange } from './web-card-tidy-fields.ts';
 import type { CardTidyResult } from './web-card-tidy.ts';
 
 /**
@@ -35,19 +36,34 @@ const keysAre = (value: Record<string, unknown>, keys: string) => Object.keys(va
 
 const proposalOf = ({ n, kind, notes_json, proposal_json }: ItemRow) =>
   ({ id: n, ...JSON.parse(proposal_json), kind, notes: JSON.parse(notes_json) }) as DeskChange;
-const editOf = ({ edit_json }: ItemRow) =>
-  edit_json === null ? null : (JSON.parse(edit_json) as { text: string } | { player: string; reply: string[] });
+type Edit = { text: string } | { player: string; reply: string[] } | { item: RecentNewsItem };
+const editOf = ({ edit_json }: ItemRow) => (edit_json === null ? null : (JSON.parse(edit_json) as Edit));
 
 /** What was typed in place of a proposal, in the shape of that proposal; `null` is the proposal as the model wrote it. */
-function typedText(value: unknown, example: boolean) {
+function typedEdit(value: unknown, change: DeskChange): Edit | null {
   if (value === null) return null;
-  ensure(isObject(value) && keysAre(value, example ? 'player,reply' : 'text'), 'INVALID_REQUEST');
+  const keys = 'player' in change ? 'player,reply' : 'item' in change ? 'item' : 'text';
+  ensure(isObject(value) && keysAre(value, keys), 'INVALID_REQUEST');
   const line = (raw: unknown) => {
     const text = typeof raw === 'string' ? raw.trim() : raw;
     ensure(cardTextOk(text), 'CARD_DESK_TEXT_INVALID');
     return text;
   };
-  if (!example) return { text: line(value.text) };
+  if ('item' in change) {
+    const { item } = value;
+    ensure(isObject(item), 'INVALID_REQUEST');
+    const { lasting } = item;
+    const typed = typedNews({
+      ...item,
+      text: line(item.text),
+      ...(isObject(lasting) ? { lasting: { ...lasting, text: line(lasting.text) } } : {}),
+    });
+    ensure(typed, 'INVALID_REQUEST');
+    if ('reason' in typed)
+      throw new DetailedError('CARD_DESK_FIELD_INVALID', { items: [{ id: change.id, reason: typed.reason }] });
+    return typed;
+  }
+  if (!('player' in change)) return { text: line(value.text) };
   ensure(Array.isArray(value.reply) && value.reply.length >= 1 && value.reply.length <= 2, 'CARD_DESK_TEXT_INVALID');
   return { player: line(value.player), reply: value.reply.map(line) };
 }
@@ -168,7 +184,7 @@ export class WebCardDesk {
       const item = proposals.get(id as number);
       ensure(item && typeof checked === 'boolean' && typeof takenBack === 'boolean', 'INVALID_REQUEST');
       proposals.delete(item.n);
-      const typed = typedText(edit, 'player' in proposalOf(item));
+      const typed = typedEdit(edit, proposalOf(item));
       this.store.run(
         'UPDATE web_card_desk_items SET edit_json=?,checked=?,taken_back=? WHERE desk_id=? AND n=?',
         typed && JSON.stringify(typed),

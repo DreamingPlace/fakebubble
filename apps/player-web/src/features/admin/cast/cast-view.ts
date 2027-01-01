@@ -29,6 +29,7 @@ import { groupsPanel, storyPanel, worldPanel, type StoryState } from './cast-sto
 import { lock, svgNode, type CastCtx, type Region } from './cast-ui.ts';
 import { disclosureChevron } from '../ui/disclosure.ts';
 import { hoverValue } from '../ui/hover-value.ts';
+import { listRead } from '../ui/list-read.ts';
 import { fillStatus, pageHead } from '../ui/page-head.ts';
 import { unsavedText } from '../ui/unsaved.ts';
 import { rosterColours } from '../ui/character-colour.ts';
@@ -38,6 +39,8 @@ export type CastViewHost = {
   api: CastAdminClient | null;
   can: (permission: CastAdminPermission) => boolean;
   run: (work: () => Promise<void>) => Promise<void>;
+  /** Reads a page again as a page-open: a lost connection then names the page. */
+  runLatest?: (work: () => Promise<void>) => void;
   status: (text: string) => void;
   /** The question opens in place, inside the host it is given (no dialog). */
   confirm: ConfirmInPlace;
@@ -135,15 +138,15 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     versions: h('section', { class: 'cs-versions', attrs: { 'aria-label': '整页版本' } }),
     confirm: h('div', { class: 'cs-confirm' }),
     notice: h('div', { class: 'cs-notices' }),
-    start: h('section', { class: 'cs-card cs-start' }),
+    start: h('section', { class: 'cs-card cs-start', hidden: true }),
     importer: h('div', { class: 'cs-importer' }),
     grid: h('section', { class: 'cs-card cs-grid-card' }),
     pair: h('section', { class: 'cs-card cs-side-card cs-pair', hidden: true }),
     sees: h('section', { class: 'cs-card cs-side-card cs-sees', hidden: true }),
     character: h('section', { class: 'cs-card cs-character cs-open', hidden: true }),
     stories: h('section', { class: 'cs-card cs-story-card cs-open', hidden: true }),
-    groups: h('section', { class: 'cs-card cs-groups-card' }),
-    world: h('section', { class: 'cs-card cs-world-card' }),
+    groups: h('section', { class: 'cs-card cs-groups-card', hidden: true }),
+    world: h('section', { class: 'cs-card cs-world-card', hidden: true }),
     // 草稿记录, a fold at the foot of the page (read when it is opened, and again after every change while open).
     history: h('details', { class: 'cs-card cs-history-card', attrs: { 'aria-label': '草稿记录' } }),
   };
@@ -212,6 +215,13 @@ export function castView(root: HTMLElement, host: CastViewHost) {
       return defs;
     })(),
   );
+  const main = h('div', { class: 'cs-main' }, frame.grid, side);
+  const list = listRead({
+    content: [main],
+    retry: () => (host.runLatest ?? host.run)(load),
+    disposed: gone,
+    rows: 6,
+  });
   const page = h(
     'div',
     { class: 'cs' },
@@ -219,9 +229,10 @@ export function castView(root: HTMLElement, host: CastViewHost) {
     title,
     frame.confirm,
     frame.notice,
+    list.node,
     frame.start,
     frame.importer,
-    h('div', { class: 'cs-main' }, frame.grid, side),
+    main,
     frame.character,
     frame.stories,
     frame.groups,
@@ -704,19 +715,22 @@ export function castView(root: HTMLElement, host: CastViewHost) {
   }
   async function load() {
     if (!host.api) return;
-    const [{ draft, versions, validation }] = await Promise.all([readAll(), readRoster()]);
-    if (gone()) return;
-    state.versions = versions.versions;
-    state.latest = versions.latest;
-    state.publishIssues = validation.validation.errors;
-    state.warnings = validation.validation.warnings.length;
-    const fresh = !state.doc || !state.dirty;
-    if (fresh) adopt(draft.doc, draft.revision);
-    else if (draft.revision !== state.revision) rebaseOnto(draft.revision, draft.doc);
-    paintAll();
-    if (fresh) offerRestore();
-    void refreshSees();
-    if (frame.history.open) void record.load();
+    await list.read(
+      () => Promise.all([readAll(), readRoster()]),
+      ([{ draft, versions, validation }]) => {
+        state.versions = versions.versions;
+        state.latest = versions.latest;
+        state.publishIssues = validation.validation.errors;
+        state.warnings = validation.validation.warnings.length;
+        const fresh = !state.doc || !state.dirty;
+        if (fresh) adopt(draft.doc, draft.revision);
+        else if (draft.revision !== state.revision) rebaseOnto(draft.revision, draft.doc);
+        paintAll();
+        if (fresh) offerRestore();
+        void refreshSees();
+        if (frame.history.open) void record.load();
+      },
+    );
   }
   /** 「恢复未保存的修改」 - a working copy kept in this browser (a reload, a logout, a failed save) is offered once. */
   function offerRestore() {
@@ -979,8 +993,11 @@ export function castView(root: HTMLElement, host: CastViewHost) {
   }
 
   return {
+    opening: list.opening,
     load,
     clear() {
+      list.clear();
+      for (const node of [frame.start, frame.groups, frame.world]) node.hidden = true;
       state.doc = null;
       state.dirty = false;
       state.conflict = null;

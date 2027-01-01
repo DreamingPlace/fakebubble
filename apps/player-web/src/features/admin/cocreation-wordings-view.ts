@@ -1,6 +1,6 @@
 /**
  * 题目, the wording pool of the co-creation themes (共创收件箱 → 「题目」). For every live character, in the console's order, and
- * each of the five themes: its wordings, each editable, switched on or off, deleted, plus an add box. 「生成」 (one character) and
+ * each of the themes with a pool: its wordings, each editable, switched on or off, deleted, plus an add box. 「生成」 (one character) and
  * 「全部生成」 draft 6–10 wordings per theme with one budgeted text call per character; the estimate is on the button and the second click
  * confirms (the paid button). Drafts arrive SWITCHED OFF: a wording reaches players only when it is switched on. The owner also has
  * 批量导入 for the whole pool, and 全部下线 and 清空题目 for one character.
@@ -13,6 +13,7 @@ import { wordingsImport } from './cocreation-wordings-import.ts';
 import { dangerZone } from './ui/danger-zone.ts';
 import { sentenceOf } from './ui/error-line.ts';
 import { hoverValue } from './ui/hover-value.ts';
+import { listRead } from './ui/list-read.ts';
 import { dollarText } from './ui/price-format.ts';
 import { paidButton } from './ui/paid-button.ts';
 
@@ -26,6 +27,7 @@ type Deps = {
   isOwner?: () => boolean;
   newId: () => string;
   status: (text: string) => void;
+  disposed?: () => boolean;
 };
 const codeOf = (error: unknown) =>
   error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : '';
@@ -87,7 +89,7 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
       showError(caught);
     } finally {
       busy = false;
-      await reload();
+      await reread();
     }
   };
   const all = paidButton({
@@ -313,7 +315,7 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
         guard(async () => {
           const { cleared } = await deps.api.clear!(characterId, seen);
           deps.status(`${name}的 ${cleared} 条题目已删除。`);
-          await reload();
+          await reread();
         }),
     });
     ownerTools.set(characterId, { allOff, zone });
@@ -411,31 +413,48 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
     order: () => pool.order,
     onImported: async (added) => {
       deps.status(`导入了 ${added} 条题目。`);
-      await guard(reload);
+      await guard(reread);
     },
   });
-  root.replaceChildren(h('div', { class: 'cw-head' }, all.root, importOpener), importPanel.node, bulkBar, error, body);
+  const list = listRead({
+    content: [body],
+    retry: () => void reread(),
+    disposed: () => deps.disposed?.() === true,
+  });
+  root.replaceChildren(
+    h('div', { class: 'cw-head' }, all.root, importOpener),
+    importPanel.node,
+    bulkBar,
+    error,
+    list.node,
+    body,
+  );
   const status = h('span', { class: 'head-status cw-status' });
 
   const reload = async () => {
-    const next = await deps.api.list();
-    const open = new Set(
-      [...body.querySelectorAll<HTMLDetailsElement>('.cw-character')]
-        .filter((fold) => fold.open)
-        .map((fold) => fold.dataset.character),
+    const read = await list.read(
+      () => deps.api.list(),
+      (next) => {
+        const open = new Set(
+          [...body.querySelectorAll<HTMLDetailsElement>('.cw-character')]
+            .filter((fold) => fold.open)
+            .map((fold) => fold.dataset.character),
+        );
+        const first = body.querySelector('.cw-character') === null;
+        one.clear();
+        countNodes.clear();
+        for (const tools of ownerTools.values()) tools.zone.dispose();
+        ownerTools.clear();
+        pool = next;
+        importOpener.hidden = !deps.isOwner?.();
+        for (const id of [...picked]) if (!pool.entries.some((e) => e.id === id)) picked.delete(id);
+        body.replaceChildren(...pool.order.map((id, at) => characterBlock(id, first ? at === 0 : open.has(id))));
+        refreshCounts();
+        refreshBulk();
+        status.textContent = `${pool.order.length} 个角色 · ${pool.entries.length} 条题目`;
+      },
     );
-    const first = body.querySelector('.cw-character') === null;
-    one.clear();
-    countNodes.clear();
-    for (const tools of ownerTools.values()) tools.zone.dispose();
-    ownerTools.clear();
-    pool = next;
-    importOpener.hidden = !deps.isOwner?.();
-    for (const id of [...picked]) if (!pool.entries.some((e) => e.id === id)) picked.delete(id);
-    body.replaceChildren(...pool.order.map((id, at) => characterBlock(id, first ? at === 0 : open.has(id))));
-    refreshCounts();
-    refreshBulk();
-    status.textContent = `${pool.order.length} 个角色 · ${pool.entries.length} 条题目`;
+    if (!read) return;
     estimate = null;
     paint();
     try {
@@ -445,6 +464,8 @@ export function wordingsView(root: HTMLElement, deps: Deps) {
     }
     paint();
   };
+  /** After a write, and 重试: the list says itself when it was not read, so the write that went through is never called failed. */
+  const reread = () => reload().catch(() => {});
   return {
     status,
     async load() {

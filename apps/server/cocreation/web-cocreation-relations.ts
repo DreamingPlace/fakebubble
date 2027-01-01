@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
-import { COCREATION_THEMES, COCREATION_THEME_IDS } from '../../../packages/contracts/cocreation-wordings.ts';
+import { localTime } from '../../../packages/domain/schedule.ts';
+import { COCREATION_POOL_THEMES, COCREATION_POOL_THEME_IDS } from '../../../packages/contracts/cocreation-wordings.ts';
 import {
   COCREATION_LIMITS,
   COCREATION_PAIR_CARD,
@@ -36,6 +37,7 @@ import { canonicalCastJson } from '../cast/cast-validation.ts';
 import { consoleCharacterOrder, sortByConsoleOrder } from '../characters/web-character-order.ts';
 import { publishedWebCharacters } from '../characters/web-character-catalog.ts';
 import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
+import { settledAt } from '../generation/recent-news.ts';
 import { ROLE_KIND, writerOwnNames } from '../generation/writer-own-names.ts';
 import type { WebIdentity } from '../identity/web-identity.ts';
 import type { BusinessStore } from '../platform/store-contract.ts';
@@ -99,7 +101,10 @@ function destinationOf(value: unknown): AdoptDestination | null {
   ensure(typeof value === 'object' && !Array.isArray(value), 'INVALID_REQUEST');
   const raw = value as { field?: unknown; situation?: unknown; part?: unknown };
   for (const key of Object.keys(raw)) ensure(['field', 'situation', 'part'].includes(key), 'INVALID_REQUEST');
-  ensure(raw.field === 'dailyLife' || (ADOPT_FIELDS as readonly unknown[]).includes(raw.field), 'INVALID_REQUEST');
+  ensure(
+    raw.field === 'dailyLife' || raw.field === 'recentNews' || (ADOPT_FIELDS as readonly unknown[]).includes(raw.field),
+    'INVALID_REQUEST',
+  );
   ensure(raw.situation === undefined || typeof raw.situation === 'string', 'INVALID_REQUEST');
   ensure(raw.part === undefined || (DAY_PARTS as readonly unknown[]).includes(raw.part), 'INVALID_REQUEST');
   return {
@@ -806,7 +811,13 @@ export class WebCocreationRelations extends WebCocreation {
     const destination = item.destination ?? defaultDestination(adoptable);
     const written = this.characterDrafts.adoptIntoDraft(auth, row.character_id, (profile) => ({
       ...profile,
-      template: adoptAnswerIntoTemplate(profile.template, adoptable, destination, profile.presentation.displayName),
+      template: adoptAnswerIntoTemplate(
+        profile.template,
+        adoptable,
+        destination,
+        profile.presentation.displayName,
+        localTime(this.clock.now(), profile.template.schedule.timeZone).date,
+      ),
     }));
     this.adopt(actor.memberId, row.id, item.ordinal);
     return {
@@ -929,6 +940,7 @@ export class WebCocreationRelations extends WebCocreation {
       name,
       revision,
       template: profile.template,
+      requireOwnLasting: (template) => characterDrafts.requireOwnLasting(characterId, { template }),
       notes: (notes as unknown[]).map((raw) => {
         ensure(raw !== null && typeof raw === 'object' && !Array.isArray(raw), 'INVALID_REQUEST');
         const { id, ordinal, ...rest } = raw as { id?: unknown; ordinal?: unknown };
@@ -938,7 +950,7 @@ export class WebCocreationRelations extends WebCocreation {
         seen.add(`${row.id}:${ordinal}`);
         // A memo is about no character, and a relation note belongs to the cast, not to one card.
         ensure((row.kind ?? 'character') === 'character' && row.character_id === characterId, 'CARD_TIDY_NOTE_INVALID');
-        return this.cardNote(row.id, ordinal as number, name);
+        return this.cardNote(row, ordinal as number, name);
       }),
       land: (result) => this.desk.add(characterId, result),
     });
@@ -997,7 +1009,10 @@ export class WebCocreationRelations extends WebCocreation {
         auth,
         characterId,
         (profile) => {
-          const { template, refused } = applyCardChanges(profile.template, changes);
+          const { template, refused } = applyCardChanges(profile.template, changes, {
+            today: localTime(this.clock.now(), profile.template.schedule.timeZone).date,
+            requireOwnLasting: (next) => characterDrafts.requireOwnLasting(characterId, { template: next }),
+          });
           if (refused.length > 0)
             throw new DetailedError('CARD_DESK_FIELD_INVALID', {
               items: refused.map(({ at, reason }) => ({ id: changes[at]!.id, reason })),
@@ -1025,7 +1040,11 @@ export class WebCocreationRelations extends WebCocreation {
     });
   }
   /** One answer with the question the player was shown. */
-  private cardNote(id: string, ordinal: number, name: string): CardNote {
+  private cardNote(
+    { id, created_at: at }: { id: string; created_at: number },
+    ordinal: number,
+    name: string,
+  ): CardNote {
     const answer = this.store.get<AnswerRow>(
       'SELECT * FROM web_cocreation_answers WHERE submission_id=? AND ordinal=?',
       id,
@@ -1042,7 +1061,7 @@ export class WebCocreationRelations extends WebCocreation {
     const card = cocreationCard(answer.card_id);
     const question = shown ?? (card ? cocreationPrompt(card, name) : '');
     const value = answerValue(answer);
-    return { id, ordinal, question, ...(typeof value === 'string' ? { text: value } : value) };
+    return { id, ordinal, at, question, ...(typeof value === 'string' ? { text: value } : value) };
   }
 
   // ---- The wording pool ---------------------------------------------------------------------------------------
@@ -1065,7 +1084,7 @@ export class WebCocreationRelations extends WebCocreation {
     );
     const themes = this.wordingsAvailable()
       ? this.pool.enabled(characterId)
-      : Object.fromEntries(COCREATION_THEME_IDS.map((id) => [id, [] as string[]]));
+      : Object.fromEntries(COCREATION_POOL_THEME_IDS.map((id) => [id, [] as string[]]));
     return { themes };
   }
   private wordingActor(auth: Auth, permission: 'cocreation.read' | 'cocreation.manage') {
@@ -1076,7 +1095,7 @@ export class WebCocreationRelations extends WebCocreation {
   /** 「题目」: every wording of every live character, characters in console order. cocreation.read. */
   wordingList(auth: Auth) {
     this.wordingActor(auth, 'cocreation.read');
-    return { themes: COCREATION_THEMES.map(({ id, label }) => ({ id, label })), ...this.pool.all() };
+    return { themes: COCREATION_POOL_THEMES.map(({ id, label }) => ({ id, label })), ...this.pool.all() };
   }
   wordingAdd(
     auth: Auth,
@@ -1210,7 +1229,8 @@ export class WebCocreationRelations extends WebCocreation {
   private generationContent(characterId: string) {
     const live = publishedWebCharacters(this.store).find((entry) => entry.characterId === characterId);
     ensure(live, 'NOT_FOUND');
-    const { template, presentation } = live;
+    const { presentation } = live;
+    const template = settledAt(live.template, this.clock.now());
     const cast = castTablesExist(this.store) ? latestPublication(this.store)?.doc : undefined;
     const card = cast?.characters.find((c) => c.characterId === characterId);
     const aliases = [

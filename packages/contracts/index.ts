@@ -3,6 +3,7 @@ import type { AutonomyPolicy } from './autonomy.ts';
 import type { VoiceBinding } from './media.ts';
 import type { PlayerIntroductionContext } from './profile.ts';
 import type { ProviderDeclaration, ProviderMeter } from './provider-calls.ts';
+import type { RecentNewsItem, SentNewsItem } from './recent-news.ts';
 export type { AutonomyPolicy } from './autonomy.ts';
 export type RelationshipPreset = 'new' | 'friend' | 'close_friend' | 'lover';
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -34,6 +35,8 @@ export interface CharacterTemplate {
   seed?: true;
   // 公开资料 (public-facts.ts): plain facts everyone knows about this character; their own prompts and teammates' carry them. Absent when none.
   publicFacts?: string[];
+  // 近期动态 (recent-news.ts): dated lines about what happened to them lately. Stored here only; a request never carries the stored list. Absent when none.
+  recentNews?: RecentNewsItem[];
 }
 // Trusted application context, resolved from credentials by the future HTTP layer.
 export interface PlayerContext {
@@ -264,6 +267,11 @@ export interface TextGenerationRequest {
    * report, so such a request is what it was.
    */
   todayContext?: TodayContext;
+  /**
+   * (natural path only): the character's OWN 近期动态 that count by her own calendar when the request is built, without their lasting lines.
+   * Absent when none does, so such a request is what it was.
+   */
+  recentNews?: SentNewsItem[];
   messages: MessageDTO[];
   mustClose: boolean;
   // Untrusted source/memory records, never interpolated as developer instructions.

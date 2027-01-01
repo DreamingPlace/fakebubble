@@ -9,7 +9,7 @@ import { DomainError } from '../packages/domain/errors.ts';
 import { WebClipDirection } from '../apps/server/characters/web-clip-direction.ts';
 import { WebCocreationTidy } from '../apps/server/cocreation/web-cocreation-tidy.ts';
 import { WebCocreationWordingGen } from '../apps/server/cocreation/web-cocreation-wordings-gen.ts';
-import { COCREATION_THEMES } from '../packages/contracts/cocreation-wordings.ts';
+import { COCREATION_POOL_THEMES } from '../packages/contracts/cocreation-wordings.ts';
 import { WebAdminSpeech } from '../apps/server/characters/web-admin-speech.ts';
 import { WebCharacterPreviewRunner } from '../apps/server/characters/web-character-preview-runner.ts';
 import { WebProviderRunner } from '../apps/server/generation/web-provider-runner.ts';
@@ -422,7 +422,7 @@ export async function startConsoleFixture(options: FixtureOptions = {}) {
         async completePlain() {
           await sleep(300);
           const wordings = Object.fromEntries(
-            COCREATION_THEMES.map((theme) => [
+            COCREATION_POOL_THEMES.map((theme) => [
               theme.id,
               Array.from({ length: 8 }, (_, n) => `{name}的第${n + 1}个问题（${theme.id}）`),
             ]),

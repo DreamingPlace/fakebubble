@@ -147,8 +147,11 @@ Check: rule `dialogs` (none open on any page or open state) and section S (no ad
 
 ## 16. Lists load, fail and are empty in one way (admin audit)
 Every list that reads from the server shows, in this order: a skeleton while it reads; after 8 s 「还在读取…」 with 重试; on failure the error's
-sentence with 重试; the empty state ONLY after a successful read that returned nothing (`ui/list-state.ts`). A list never says 「暂无」 while it
-is still reading or after a failed read.
+sentence with 复制代码 and 重试; the empty state ONLY after a successful read that returned nothing (`ui/list-state.ts`). A list never says 「暂无」
+while it is still reading or after a failed read. The state stands where the rows would be; the title row, filters and forms stay. A refresh
+that fails keeps the rows it had. A failed read shows no toast; a lost connection also has its own line, which names the page. A page or a list
+that hides its content until it is read uses `ui/list-read.ts` (one list state, its content and its reads; the newest read wins).
+`pnpm check:web:all -- part-60` opens every such page with its reads stalled, failed and answered.
 
 ## 17. Motion
 Everything that appears, disappears or moves animates (a fold, an inline panel, a handled item leaving its card, a row added or removed, a tab's

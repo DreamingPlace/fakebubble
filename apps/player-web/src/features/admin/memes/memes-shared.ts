@@ -30,6 +30,8 @@ export type MemesDeps = {
   newRequestId: () => string;
   disposed: () => boolean;
   toast: (text: string) => void;
+  /** Reads a page again as a page-open: a lost connection then names the page. */
+  runLatest?: (work: () => Promise<void>) => void;
   /** An answer bar that opens in place (ui/inline-confirm.ts); `host` is where it grows. */
   confirm: (options: { title: string; message: string; confirmLabel?: string }, host: HTMLElement) => Promise<boolean>;
 };

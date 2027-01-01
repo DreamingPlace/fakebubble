@@ -5,6 +5,7 @@ import { BOUNDARY_FIELDS, PROFILE_LIMITS } from '../../../../apps/server/charact
 import { validatedTemplate } from '../../../../apps/server/characters/template-validation.ts';
 import { cardTidyUserMessage } from '../../../../apps/server/cocreation/web-card-tidy.ts';
 import {
+  applyCardChanges,
   cardCanon,
   cardPlaces,
   parseCardAnswer,
@@ -20,6 +21,13 @@ import { ADOPT_PERSONA_MAX } from '../../../../packages/contracts/cocreation-ado
 import type { CharacterTemplate } from '../../../../packages/contracts/index.ts';
 import { DAY_PARTS, DAY_PART_MAX } from '../../../../packages/contracts/cocreation-day.ts';
 import { PUBLIC_FACTS_MAX, PUBLIC_FACT_MAX_LENGTH } from '../../../../packages/contracts/public-facts.ts';
+import {
+  RECENT_NEWS_DAYS,
+  RECENT_NEWS_MAX,
+  RECENT_NEWS_MAX_LENGTH,
+  settledNews,
+} from '../../../../packages/contracts/recent-news.ts';
+import { DomainError } from '../../../../packages/domain/errors.ts';
 import {
   CORE_FIELD_MAX,
   EXAMPLE_PLAYER_MAX,
@@ -40,8 +48,14 @@ const change = (field: Change['field'], text: string, more: Partial<Change> = {}
   ({ field, part: '', replaces: '', text, notes: [1], ...more }) as Change;
 const example = (part: string, player: string, reply: string[], replaces = '') =>
   ({ field: 'dialogueExamples', part, replaces, player, reply, notes: [1] }) as Change;
+const TODAY = '2027-01-15';
+const check = { today: TODAY, requireOwnLasting: () => {} };
+/** One item of 近期动态, dated today unless it says otherwise. */
+const news = (text: string, more: Record<string, unknown> = {}) =>
+  ({ field: 'recentNews', part: '', replaces: '', date: TODAY, text, lasting: null, notes: [1], ...more }) as Change;
 /** One proposal tried alone: what became of it. */
-const review = (from: CharacterTemplate, ...changes: Change[]) => reviewCard(from, { changes, leftOut: [] }, ['笔记']);
+const review = (from: CharacterTemplate, ...changes: Change[]) =>
+  reviewCard(from, { changes, leftOut: [] }, ['笔记'], check);
 const fits = (from: CharacterTemplate, one: Change) => {
   const { changes, leftOut } = review(from, one);
   assert.equal(changes.length + leftOut.length, 1, 'a proposal is either offered or listed as left out');
@@ -51,10 +65,12 @@ const TOO_LONG = '放进去会超过这一栏的上限。';
 
 test('the prompt is pinned, and the limits it names are the ones a save enforces', () => {
   assert.equal(cardTidyHash(), CARD_TIDY_PROMPT_SHA256);
-  assert.equal(CARD_TIDY_PROMPT_SHA256, '6100714dd15a7cf42a90d13c045598487858342d4b6a1cd8b428538ce78d8c3c');
+  assert.equal(CARD_TIDY_PROMPT_SHA256, 'e0043563860ffd3a7e68391a3d90a0589055cc85acf33e374c397de06c4eee07');
   for (const limit of [
     `A line of publicFacts has at most ${PUBLIC_FACT_MAX_LENGTH} characters`,
     `"player" has at most ${EXAMPLE_PLAYER_MAX} characters`,
+    `and "text" has at most ${RECENT_NEWS_MAX_LENGTH} characters`,
+    `the ${RECENT_NEWS_DAYS} days after it`,
     `one or two lines of at most ${EXAMPLE_REPLY_MAX} characters each`,
   ])
     assert.ok(CARD_TIDY_PROMPT.includes(limit), limit);
@@ -75,7 +91,7 @@ test('the prompt carries the rules: no player’s point of view, no joke as a ca
     assert.ok(CARD_TIDY_PROMPT.includes(rule), rule);
 });
 
-test('the model reads the draft, its public facts, its 近况 and the notes by number, never which submission they are', () => {
+test('the model reads the draft, its public facts, its 近期动态 and the notes by number and day, never which submission they are', () => {
   const from = template(
     {
       background: [
@@ -86,21 +102,44 @@ test('the model reads the draft, its public facts, its 近况 and the notes by n
       profileFacts: { 身高: '180' },
       memeLevel: 'know',
     },
-    { publicFacts: ['是校队队长'] },
-  );
-  const message = JSON.parse(
-    cardTidyUserMessage({
-      name: '甲',
-      template: from,
-      notes: [
-        { id: 'submission-x', ordinal: 3, question: '问题', text: '回答' },
-        { id: 'submission-y', ordinal: 0, question: '对话', player: '在吗', replies: ['在'] },
+    {
+      publicFacts: ['是校队队长'],
+      recentNews: [
+        { date: '2027-01-12', text: '搬了宿舍', lasting: { field: 'speechHabit', text: '句子长', replaces: '句子短' } },
       ],
-    }),
+    },
+  );
+  const at = Date.parse('2027-01-14T20:00:00Z');
+  const message = JSON.parse(
+    cardTidyUserMessage(
+      {
+        name: '甲',
+        template: from,
+        notes: [
+          { id: 'submission-x', ordinal: 3, at, question: '问题', text: '回答' },
+          { id: 'submission-y', ordinal: 0, at: at - 86_400_000, question: '对话', player: '在吗', replies: ['在'] },
+        ],
+      },
+      at,
+    ),
   );
   const place = (field: string, part = '') =>
     message.fields.find((entry: { field: string; part: string }) => entry.field === field && entry.part === part);
-  assert.equal(place('background', '近况').text, '在准备比赛');
+  assert.equal(message.today, '2027-01-15', 'the day it is where the character lives');
+  assert.equal(place('background'), undefined, 'the 经历 cards are facts to read, 近况 too');
+  assert.deepEqual(place('recentNews'), {
+    field: 'recentNews',
+    part: '',
+    items: [
+      {
+        n: 1,
+        date: '2027-01-12',
+        text: '搬了宿舍',
+        lasting: { field: 'speechStyle', text: '句子长', replaces: '句子短' },
+      },
+    ],
+    room: RECENT_NEWS_MAX - 1,
+  });
   assert.equal(place('speechStyle').text, '句子短');
   assert.equal(place('speechStyle').room, CORE_FIELD_MAX - 4);
   assert.deepEqual(place('publicFacts').lines, ['是校队队长']);
@@ -108,11 +147,14 @@ test('the model reads the draft, its public facts, its 近况 and the notes by n
   assert.deepEqual(message.canon, {
     birthDate: '2012-05-17',
     profileFacts: { 身高: '180' },
-    background: [{ title: '成长背景', text: '在海边长大' }],
+    background: [
+      { title: '成长背景', text: '在海边长大' },
+      { title: '近况', text: '在准备比赛' },
+    ],
   });
   assert.deepEqual(message.notes, [
-    { n: 1, question: '问题', text: '回答' },
-    { n: 2, question: '对话', player: '在吗', replies: ['在'] },
+    { n: 1, date: '2027-01-15', question: '问题', text: '回答' },
+    { n: 2, date: '2027-01-14', question: '对话', player: '在吗', replies: ['在'] },
   ]);
   assert.ok(!JSON.stringify(message).includes('submission-'));
 });
@@ -135,6 +177,12 @@ test('an answer that is not exactly the asked shape is refused whole', () => {
     answer([{ ...good, text: 'a\u0007' }]),
     answer([{ ...good, kind: 'append' }]),
     answer([{ ...good, field: 'dialogueExamples' }]),
+    answer([{ ...good, field: 'background' }]),
+    answer([{ ...good, field: 'recentNews' }]),
+    answer([{ ...good, lasting: null }]),
+    answer([news('搬家', { lasting: {} })]),
+    answer([news('搬家', { lasting: { field: 'persona', text: '住校', replaces: '' } })]),
+    answer([news('搬家', { lasting: { field: 'publicFacts', text: '住校' } })]),
     answer([example('调侃', '在吗', [])]),
     answer([good], [{ ...entry, note: 0 }]),
     answer([good], [{ ...entry, reason: '' }]),
@@ -151,7 +199,6 @@ test('every field’s limit: text that just fits is offered, one character more 
     ['persona', '', template({}, { persona: now }), ADOPT_PERSONA_MAX],
     // An addition to the persona starts a new paragraph: two line breaks.
     ['persona', '', template({}, { persona: of(PROFILE_LIMITS.persona - 10) }), 8],
-    ['background', '近况', template({ background: [{ title: '近况', text: now }] }), room(PROFILE_LIMITS.text)],
     ...(['speechStyle', 'humorStyle', 'neverSay', 'dialogueStyle'] as const).map(
       (field): [Change['field'], string, CharacterTemplate, number] => [
         field,
@@ -182,8 +229,7 @@ test('every field’s limit: text that just fits is offered, one character more 
     const over = review(from, change(field, of(most + 1), { part }));
     assert.deepEqual(over.changes, [], `${label} over`);
     assert.equal(over.leftOut[0]!.detail, of(most + 1), 'never cut');
-    if (field === 'persona' || field === 'background' || field === 'boundaries')
-      assert.equal(over.leftOut[0]!.reason, TOO_LONG, label);
+    if (field === 'persona' || field === 'boundaries') assert.equal(over.leftOut[0]!.reason, TOO_LONG, label);
     else assert.match(over.leftOut[0]!.reason, /最多/, label);
   }
 });
@@ -215,7 +261,6 @@ test('several proposals for one place share its limit, and dialogue examples and
 test('a contradiction is a replacement that names the words it takes out, never an addition', () => {
   const from = template(
     {
-      background: [{ title: '近况', text: '在准备比赛。' }],
       speechStyle: '句子短。从不用表情。',
       boundaries: { [BOUNDARY_FIELDS[0]!]: '不喝酒。' },
       dailyLife: { morning: '六点起床。' },
@@ -228,7 +273,6 @@ test('a contradiction is a replacement that names the words it takes out, never 
   );
   const swaps = [
     change('persona', '外热内热', { replaces: '外冷内热' }),
-    change('background', '比赛结束了', { part: '近况', replaces: '在准备比赛' }),
     change('speechStyle', '很爱用表情', { replaces: '从不用表情' }),
     change('boundaries', '滴酒不沾', { part: BOUNDARY_FIELDS[0]!, replaces: '不喝酒' }),
     change('dailyLife', '十点才起', { part: 'morning', replaces: '六点起床' }),
@@ -298,7 +342,7 @@ test('the left-out list keeps the model’s reasons, adds what did not fit, and 
     ],
     leftOut: [{ note: 1, detail: '想和他一起喝茶', reason: '只是玩家的愿望' }],
   };
-  const { changes, leftOut } = reviewCard(template(), answer, ['一', '二', '三', '四']);
+  const { changes, leftOut } = reviewCard(template(), answer, ['一', '二', '三', '四'], check);
   assert.equal(changes.length, 1);
   assert.deepEqual(
     leftOut.map(({ note, reason }) => [note, reason]),
@@ -321,4 +365,163 @@ test('reviewing proposals never changes the profile they are for', () => {
   review(from, change('speechStyle', '尾音长'), example('调侃', '嗨', ['哦'], '1'), change('persona', '怕黑'));
   assert.deepEqual(from, before);
   assert.deepEqual(cardCanon(template({ pets: '猫', memeLevel: 'know' })), { birthDate: '2012-05-17', pets: '猫' });
+});
+
+// ---- 近期动态 -----------------------------------------------------------------------------------------------------------------
+
+const MISSING = '要替换的原文在现有内容里找不到，或不止一处。';
+const why = (from: CharacterTemplate, ...changes: Change[]) =>
+  review(from, ...changes).leftOut.map(({ reason }) => reason);
+
+test('近期动态: a dated item with its lasting line comes back exactly as the draft stores it', () => {
+  const from = template({ speechStyle: '句子短。从不用表情。' }, { publicFacts: ['住在三楼'] });
+  const moved = news('搬到了五楼', { lasting: { field: 'publicFacts', text: '住在五楼', replaces: '住在三楼' } });
+  const smiles = news('学会了发表情', {
+    date: '2027-01-10',
+    lasting: { field: 'speechStyle', text: '爱用表情', replaces: '从不用表情' },
+  });
+  const plays = news('在排练新歌', { lasting: { field: 'humorStyle', text: '爱拿新歌开玩笑', replaces: '' } });
+  const { changes, leftOut } = review(from, moved, smiles, plays, news('感冒了'));
+  assert.deepEqual(leftOut, []);
+  const items = changes.map((entry) => 'item' in entry && entry.item);
+  assert.deepEqual(items, [
+    { date: TODAY, text: '搬到了五楼', lasting: { field: 'publicFacts', text: '住在五楼', replaces: '住在三楼' } },
+    {
+      date: '2027-01-10',
+      text: '学会了发表情',
+      lasting: { field: 'speechHabit', text: '爱用表情', replaces: '从不用表情' },
+    },
+    { date: TODAY, text: '在排练新歌', lasting: { field: 'humor', text: '爱拿新歌开玩笑' } },
+    { date: TODAY, text: '感冒了' },
+  ]);
+  assert.ok(changes.every((entry) => entry.kind === 'append' && entry.replaces === null && entry.part === ''));
+  // Stored as returned, the lines do what the proposal said once the items are over.
+  const over = settledNews(validatedTemplate({ ...from, recentNews: items }), '2027-01-24');
+  assert.deepEqual(over.publicFacts, ['住在五楼']);
+  assert.partialDeepStrictEqual(over.authorCanon, {
+    settings: { speechStyle: '句子短。爱用表情。', humorStyle: '爱拿新歌开玩笑' },
+  });
+  assert.equal(over.recentNews, undefined);
+});
+
+test('近期动态: 50 characters an item, 8 items, a real day that still counts', () => {
+  const at = (text: string, date = TODAY) => why(template(), news(text, { date }));
+  assert.deepEqual(at('字'.repeat(RECENT_NEWS_MAX_LENGTH)), []);
+  const long = review(template(), news('字'.repeat(RECENT_NEWS_MAX_LENGTH + 1)));
+  assert.deepEqual(long.changes, []);
+  assert.deepEqual(long.leftOut, [
+    { note: 1, detail: `${TODAY} ${'字'.repeat(51)}`, reason: '近期动态每条只写一行，最多 50 字。' },
+  ]);
+  assert.deepEqual(at('一\n二'), ['近期动态每条只写一行，最多 50 字。']);
+  for (const wrong of ['昨天', '2027-02-30', '']) assert.deepEqual(at('搬家', wrong), ['近期动态的日期不对。']);
+  assert.deepEqual(at('搬家', '2027-01-07'), [], 'day 8 still counts');
+  assert.deepEqual(at('搬家', '2027-01-06'), ['这一天已经过去超过 8 天，不算近期动态了。']);
+  assert.deepEqual(at('要比赛', '2027-01-20'), [], 'one to come waits for its day');
+
+  const stored = Array.from({ length: RECENT_NEWS_MAX - 1 }, (_, index) => ({ date: TODAY, text: `动态${index}` }));
+  const from = template({}, { recentNews: stored });
+  assert.deepEqual(why(from, news('第八条'), news('第九条')), ['近期动态最多 8 条。']);
+  assert.deepEqual(why(from, news('动态3')), ['和现有内容一样。']);
+});
+
+test('近期动态: a lasting line that contradicts must find its words once; it is never offered as an addition', () => {
+  const from = template({ speechStyle: '短句，很短' }, { publicFacts: ['住在三楼'] });
+  const ends = (lasting: object) => why(from, news('搬家', { lasting }));
+  assert.deepEqual(ends({ field: 'publicFacts', text: '住在五楼', replaces: '住在四楼' }), [MISSING]);
+  assert.deepEqual(ends({ field: 'publicFacts', text: '五楼', replaces: '三楼' }), [MISSING], 'a fact goes as a whole');
+  assert.deepEqual(ends({ field: 'speechStyle', text: '长', replaces: '短' }), [MISSING], 'there twice');
+  assert.deepEqual(ends({ field: 'humorStyle', text: '冷笑话', replaces: '谐音梗' }), [MISSING], 'an empty field');
+});
+
+test('近期动态: a lasting line is held to the limit of its field, and to the save’s comparison with other characters', () => {
+  const full = template(
+    { speechStyle: '字'.repeat(CORE_FIELD_MAX - 3) },
+    { publicFacts: Array.from({ length: PUBLIC_FACTS_MAX }, (_, index) => `资料${index}`) },
+  );
+  const ends = (field: string, text: string, replaces = '') =>
+    why(full, news('搬家', { lasting: { field, text, replaces } }));
+  const TOO_MUCH = '近期动态过期后留下的话放不进它的栏目。';
+  assert.deepEqual(ends('speechStyle', '两字'), []);
+  assert.deepEqual(ends('speechStyle', '三个字'), [TOO_MUCH]);
+  assert.deepEqual(ends('publicFacts', '第六条'), [TOO_MUCH]);
+  assert.deepEqual(ends('publicFacts', '换一条', '资料2'), []);
+  assert.deepEqual(ends('publicFacts', '字'.repeat(PUBLIC_FACT_MAX_LENGTH + 1), '资料2'), [TOO_MUCH]);
+
+  const answer = {
+    changes: [news('搬家', { lasting: { field: 'neverSay', text: '随便', replaces: '' } })],
+    leftOut: [],
+  };
+  const { changes, leftOut } = reviewCard(template(), answer, ['笔记'], {
+    today: TODAY,
+    requireOwnLasting: () => {
+      throw new DomainError('RECENT_NEWS_TOO_CLOSE');
+    },
+  });
+  assert.deepEqual([changes, leftOut.map(({ reason }) => reason)], [[], ['近期动态过期后留下的话和别的角色太像了。']]);
+});
+
+test('近期动态: a correction names the stored item, and no change takes away the words a stored item will replace', () => {
+  const old = {
+    date: '2027-01-12',
+    text: '搬到四楼',
+    lasting: { field: 'publicFacts', text: '住在四楼', replaces: '住在三楼' },
+  };
+  const from = template({}, { publicFacts: ['住在三楼'], recentNews: [old] } as Partial<CharacterTemplate>);
+  const right = news('搬到五楼', {
+    date: '2027-01-12',
+    replaces: '1',
+    lasting: { field: 'publicFacts', text: '住在五楼', replaces: '住在三楼' },
+  });
+  const { changes, leftOut } = review(from, right);
+  assert.deepEqual(leftOut, []);
+  assert.partialDeepStrictEqual(changes[0], { kind: 'replace', replaces: old, item: { text: '搬到五楼' } });
+  assert.deepEqual(why(from, { ...right, replaces: '2' } as Change), [MISSING]);
+  const LOST = '这样改之后，已有的近期动态过期时就找不到要替换的原文了。';
+  assert.deepEqual(why(from, change('publicFacts', '住校外', { replaces: '住在三楼' })), [LOST]);
+  assert.deepEqual(
+    why(
+      from,
+      news('又搬家', { date: '2027-01-11', lasting: { field: 'publicFacts', text: '住校外', replaces: '住在三楼' } }),
+    ),
+    [LOST],
+    'nor one that ends before it',
+  );
+});
+
+test('reviewed changes are written whatever order they are listed in: one that waits for another is tried after it', () => {
+  // The item replaces words that the other change brings; the list has 近期动态 first.
+  const brings = [
+    change('neverSay', '从不说累'),
+    news('哭了一场', { lasting: { field: 'neverSay', text: '偶尔说累', replaces: '从不说累' } }),
+  ];
+  const added = review(template(), ...brings);
+  assert.deepEqual([added.leftOut, added.changes.map((entry) => entry.field)], [[], ['recentNews', 'neverSay']]);
+  const written = applyCardChanges(template(), added.changes, check);
+  assert.deepEqual(written.refused, []);
+  assert.equal(written.template.recentNews!.length, 1);
+
+  // The corrected item lets go of the words the other change replaces; the list has them the other way round too.
+  const old = {
+    date: TODAY,
+    text: '搬到四楼',
+    lasting: { field: 'publicFacts', text: '住在四楼', replaces: '住在三楼' },
+  };
+  const from = template({}, { publicFacts: ['住在三楼'], recentNews: [old] } as Partial<CharacterTemplate>);
+  const { changes } = review(
+    from,
+    news('搬到校外', { replaces: '1' }),
+    change('publicFacts', '住校外', { replaces: '住在三楼' }),
+  );
+  for (const order of [changes, changes.toReversed()]) {
+    const { template: next, refused } = applyCardChanges(from, order, check);
+    assert.deepEqual(
+      [refused, next.publicFacts, next.recentNews],
+      [[], ['住校外'], [{ date: TODAY, text: '搬到校外' }]],
+    );
+  }
+  // Two that want the same words: the first has them, the second is named.
+  const twice = [changes[1]!, { ...changes[1]!, text: '住城里' } as (typeof changes)[number]];
+  assert.deepEqual(applyCardChanges(template({}, { publicFacts: ['住在三楼'] }), twice, check).refused, [
+    { at: 1, reason: MISSING },
+  ]);
 });

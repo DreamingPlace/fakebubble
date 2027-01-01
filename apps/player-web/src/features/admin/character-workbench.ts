@@ -1223,9 +1223,8 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
         });
       },
     });
-    const read = () =>
-      record.load(role).catch((error) => host.status(characterAdminError(error) ?? '草稿记录没有读取成功。'));
-    void read();
+    // The list says itself when it was not read; a lost connection has its own line.
+    void record.load(role).catch(() => {});
     return record;
   }
   function profileDiff(parent: HTMLElement, snapshot: CharacterDetail) {
@@ -1659,8 +1658,8 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
       },
     });
     historyViews.push(panel);
-    const read = () =>
-      panel.load(target).catch((error) => host.status(characterAdminError(error) ?? '版本历史没有读取成功。'));
+    // The list says itself when it was not read; a lost connection has its own line.
+    const read = () => panel.load(target).catch(() => {});
     if (embedded) void read();
     else {
       button(section, '读取版本历史', () => dirty || !can('read'), read, true);
@@ -1775,6 +1774,8 @@ export function characterWorkbench(root: HTMLElement, host: Host) {
     openNew,
     syncPreviews,
     canLeave: () => !dirty,
+    /** The role in the editor (null: the directory, '' a new role). */
+    shown: () => id,
     /**
      * Asks before leaving when the editor holds unsaved changes. 保存 saves, then leaves (a failed save stays, with its message);
      * 不保存 drops the local changes (nothing is written) and leaves; 取消 stays. Nothing is ever saved without the click.

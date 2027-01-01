@@ -459,7 +459,7 @@ try {
         );
       check(
         JSON.stringify(cards.map((c) => c.id)) ===
-          JSON.stringify(['theme-know', 'theme-experience', 'theme-habit', 'theme-catchphrase', 'theme-recent']),
+          JSON.stringify(['theme-know', 'theme-experience', 'theme-habit', 'theme-reply', 'theme-recent']),
         `player open ${i}: one card per theme (${cards.map((c) => c.id)})`,
       );
       for (const c of cards) check(c.prompts.length === 1, `player open ${i}: exactly one wording on ${c.id}`);

@@ -347,6 +347,8 @@ try {
         await wait(400);
       };
       await openOnly('周末总去海边捡贝壳');
+      const opened = await page.locator('.cc-target select').inputValue();
+      check(opened === 'recentNews', `${at}: a 「他的近况」 note opens on 近期动态 (${opened})`);
       await page.locator('.cc-target select').selectOption('publicFacts');
       await wait(400);
       check((await cardsShown()) === 1, `${at}: 公开资料 shows the one stored fact before the note goes in`);

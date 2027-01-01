@@ -15,7 +15,8 @@ import { installCardTidy } from '../../../../apps/server/cocreation/web-card-tid
 import { WebCocreationRelations } from '../../../../apps/server/cocreation/web-cocreation-relations.ts';
 import { DetailedError, DomainError } from '../../../../packages/domain/errors.ts';
 import { defaultSchedule } from '../../../../packages/domain/defaults.ts';
-import { COCREATION_THEMES } from '../../../../packages/contracts/cocreation-wordings.ts';
+import { localTime } from '../../../../packages/domain/schedule.ts';
+import { cocreationTheme } from '../../../../packages/contracts/cocreation-wordings.ts';
 import { DAY, T0, origin, tiersFixture } from '../../fixtures/invite-tiers.ts';
 import { sampleCastRaw } from '../../fixtures/cast-sample.ts';
 import { compileCastViewDetailed } from '../../../../apps/server/cast/cast-compile.ts';
@@ -187,7 +188,7 @@ const profileText = (s: Setup, id: string) => {
 /** 20 answers: eight character answers of different cards (themes, 一天, dialogue) spread over three characters, and twelve more. */
 function twenty(s: Setup) {
   const items: { item: Item; text: string; author: { principalId: string } }[] = [];
-  const theme = COCREATION_THEMES.find((x) => x.id === 'theme-catchphrase')!;
+  const theme = cocreationTheme('theme-catchphrase')!;
   let k = 0;
   const push = (
     who: { token: string; principalId: string },
@@ -313,6 +314,74 @@ test('55: adopt 20 in one bulk action (three characters and relations) after a p
   const groups = readDraft(s.f.store as never).doc.groups;
   assert.equal(groups.length, 2);
   assert.equal(s.f.store.get<{ n: number }>('SELECT count(*) n FROM web_cast_publications')!.n, 0);
+});
+
+test('a 「他会怎么回」 note is adopted into 说话样本; a note of the retired 「他的口头禅」 keeps its theme and goes into 说话风格', (t) => {
+  const s = setup(t);
+  const reply = s.card(s.player(), 'jojo', [
+    { cardId: 'theme-reply', player: '你说今天好累', replies: ['那就别动，我来'] },
+  ]);
+  const old = s.card(s.player(), 'jojo', [
+    { cardId: 'theme-catchphrase', text: '又来了', wording: 'JOJO常挂在嘴边的话' },
+  ]);
+  assert.deepEqual(
+    s.f.store
+      .all(
+        'SELECT card_id,target_field,kind FROM web_cocreation_answers WHERE submission_id IN (?,?) ORDER BY card_id',
+        reply.submissionId,
+        old.submissionId,
+      )
+      .map((row) => ({ ...(row as object) })),
+    [
+      { card_id: 'theme-catchphrase', target_field: 'speechStyle', kind: 'text' },
+      { card_id: 'theme-reply', target_field: 'dialogueExamples', kind: 'dialogue' },
+    ],
+  );
+  assert.equal(cocreationTheme('theme-catchphrase')!.label, '他的口头禅');
+  const before = s.characters.detail(s.f.owner, 'jojo').published!.profile.template.authorCanon?.settings ?? {};
+  const results = adopt(s, [
+    { id: reply.submissionId, ordinal: 0 },
+    { id: old.submissionId, ordinal: 0 },
+  ]);
+  assert.ok(results.every((r) => r.ok));
+  const { settings } = s.characters.detail(s.f.owner, 'jojo').draft!.profile.template.authorCanon!;
+  const samples = (settings as { dialogueExamples: unknown[] }).dialogueExamples;
+  assert.deepEqual(samples, [
+    ...((before as { dialogueExamples?: unknown[] }).dialogueExamples ?? []),
+    { situation: '日常闲聊', player: '你说今天好累', reply: ['那就别动，我来'] },
+  ]);
+  assert.match(String((settings as { speechStyle: unknown }).speechStyle), /又来了/);
+});
+
+test('a 「他的近况」 note is adopted into 近期动态 under the day of the character, a second one joins it, and one over 50 characters is refused', (t) => {
+  const s = setup(t);
+  const note = (text: string) =>
+    s.card(s.player(), 'jojo', [{ cardId: 'theme-recent', text, wording: '他最近在忙什么' }]).submissionId;
+  const first = note('刚学会做红烧肉');
+  assert.equal(adopt(s, [{ id: first, ordinal: 0 }])[0]!.ok, true);
+  const stored = () => s.characters.detail(s.f.owner, 'jojo').draft!.profile.template;
+  const day = localTime(s.f.clock(), stored().schedule.timeZone).date;
+  assert.deepEqual(stored().recentNews, [{ date: day, text: '刚学会做红烧肉' }]);
+  s.f.setNow(s.f.clock() + DAY);
+  assert.equal(adopt(s, [{ id: note('在准备考试'), ordinal: 0 }])[0]!.ok, true);
+  const next = localTime(s.f.clock(), stored().schedule.timeZone).date;
+  assert.notEqual(next, day);
+  assert.deepEqual(stored().recentNews, [
+    { date: day, text: '刚学会做红烧肉' },
+    { date: next, text: '在准备考试' },
+  ]);
+  assert.equal(adopt(s, [{ id: note('长'.repeat(51)), ordinal: 0 }])[0]!.code, 'ADOPT_NEWS_INVALID');
+  const persona = note('其实在练舞');
+  assert.equal(adopt(s, [{ id: persona, ordinal: 0, destination: { field: 'persona' } }])[0]!.ok, true);
+  assert.match(stored().persona, /其实在练舞/, 'the administrator can still pick another field');
+  assert.equal(stored().recentNews!.length, 2);
+  // once the stored items are over, the next adoption keeps only what still counts
+  s.f.setNow(s.f.clock() + 9 * DAY);
+  assert.equal(adopt(s, [{ id: note('刚搬了新家'), ordinal: 0 }])[0]!.ok, true);
+  assert.deepEqual(
+    stored().recentNews!.map((item) => item.text),
+    ['刚搬了新家'],
+  );
 });
 
 test('55: an answer already adopted answers duplicate and pays nothing again; a failure is named per item and the rest go on', (t) => {
@@ -848,6 +917,76 @@ test('AI 整理入卡: an UNKNOWN call keeps its hold and is never sent again; a
   );
 });
 
+test('AI 整理入卡: a review that fails shows nothing, and the bill is still recorded and settled', async (t) => {
+  const s = cardTidySetup(t);
+  const note = { id: s.ids(s.card(s.player(), 'jojo', [{ cardId: 'quirk', text: '搬家了' }])), ordinal: 0 };
+  const { timeZone } = s.characters.detail(s.f.owner, 'jojo').published!.profile.template.schedule;
+  const date = localTime(s.f.clock(), timeZone).date;
+  s.answer([{ field: 'recentNews', part: '', replaces: '', date, text: '搬家了', lasting: null, notes: [1] }]);
+  t.mock.method(s.characters, 'requireOwnLasting', () => {
+    throw new TypeError('unreadable draft');
+  });
+  await assert.rejects(s.post({ characterId: 'jojo', requestId: 'c1', notes: [note] }), /CARD_TIDY_INVALID/);
+  assert.deepEqual(s.events, ['reserve', 'send', 'settle']);
+  assert.deepEqual(s.money(), { held_micros: 0, spent_micros: 750 });
+  assert.partialDeepStrictEqual(s.ledger(), [{ state: 'known', outcome: 'failed', error_code: 'CARD_TIDY_INVALID' }]);
+});
+
+test('AI 整理入卡: a proposed 近期动态 is one the draft save takes, and one the save would refuse is left out', async (t) => {
+  const s = cardTidySetup(t);
+  const note = { id: s.ids(s.card(s.player(), 'jojo', [{ cardId: 'quirk', text: '他搬到五楼了' }])), ordinal: 0 };
+  const next = (id: string, more: object) => {
+    const { template, presentation } = s.characters.detail(s.f.owner, id).published!.profile;
+    return { presentation, template: { ...template, version: template.version + 1, ...more } };
+  };
+  const save = (id: string, expectedRevision: number | null, profile: unknown) =>
+    s.characters.save(s.f.owner, id, { expectedRevision, profile } as never) as { revision: number; profile: any };
+  const mine = next('jojo', { publicFacts: ['住在三楼'] });
+  const draft = save('jojo', null, mine);
+  const theirs = next('chen-jimi', {}) as { template: any };
+  const line = '每次出门之前一定要把窗户关三遍';
+  const canon = theirs.template.authorCanon ?? { kind: 'author_canon' };
+  theirs.template.authorCanon = { ...canon, settings: { ...canon.settings, humorStyle: line } };
+  save('chen-jimi', null, theirs);
+
+  const today = localTime(s.f.clock(), mine.template.schedule.timeZone).date;
+  const item = (text: string, lasting: object) => ({
+    field: 'recentNews',
+    part: '',
+    replaces: '',
+    date: today,
+    text,
+    lasting,
+    notes: [1],
+  });
+  s.answer([
+    item('搬到了五楼', { field: 'publicFacts', text: '住在五楼', replaces: '住在三楼' }),
+    item('换了新窗户', { field: 'humorStyle', text: line, replaces: '' }),
+  ]);
+  const { body } = (await s.post({ characterId: 'jojo', requestId: 'c1', notes: [note] })) as { body: any };
+  const moved = {
+    date: today,
+    text: '搬到了五楼',
+    lasting: { field: 'publicFacts', text: '住在五楼', replaces: '住在三楼' },
+  };
+  assert.deepEqual(body.changes, [
+    { field: 'recentNews', part: '', notes: [1], kind: 'append', replaces: null, item: moved },
+  ]);
+  assert.deepEqual(body.leftOut, [
+    { note: 1, detail: `${today} 换了新窗户\n${line}`, reason: '近期动态过期后留下的话和别的角色太像了。' },
+  ]);
+  const message = JSON.parse(s.sent[0]!);
+  assert.deepEqual([message.today, message.notes[0].date], [today, today]);
+
+  const withNews = (...recentNews: object[]) => ({ ...mine, template: { ...mine.template, recentNews } });
+  const refused = { date: today, text: '换了新窗户', lasting: { field: 'humor', text: line } };
+  assert.equal(
+    code(() => save('jojo', draft.revision, withNews(moved, refused))),
+    'RECENT_NEWS_TOO_CLOSE',
+  );
+  assert.deepEqual(save('jojo', draft.revision, withNews(moved)).profile.template.recentNews, [moved]);
+});
+
 test('AI 整理入卡: a note purged while the call runs leaves no text behind, and the bill is still settled', async (t) => {
   const s = cardTidySetup(t);
   const ann = s.player();
@@ -1273,6 +1412,134 @@ test('整理台 写进角色草稿: a draft that moved, a field over its limit o
   assert.deepEqual([...s.adopted(a), ...s.paid(a)], [false, 0]);
   await write(close, { acceptSimilar: true });
   assert.equal(s.draft().profile.template.authorCanon!.settings.neverSay, '哎呀妈呀你可真行，我服了老铁');
+  assert.deepEqual([...s.adopted(a), ...s.paid(a)], [true, 1]);
+});
+
+test('整理台: a 近期动态 is kept whole, edited as an item, and written as the draft stores it; the note is paid once', async (t) => {
+  const s = deskSetup(t);
+  const [a, b] = [s.note(), s.note()];
+  const date = localTime(s.f.clock(), s.draft().profile.template.schedule.timeZone).date;
+  const news = (text: string, notes: number[], lasting: object | null) => ({
+    ...{ field: 'recentNews', part: '', replaces: '' },
+    ...{ date, text, lasting, notes },
+  });
+  await s.run(
+    [s.ref(a), s.ref(b)],
+    [
+      news('搬到了五楼', [1], { field: 'publicFacts', text: '住在五楼', replaces: '住在三楼' }),
+      news('在准备比赛', [2], null),
+    ],
+  );
+  const desk = await s.open();
+  const moved = { date, text: '搬到了五楼', lasting: { field: 'publicFacts', text: '住在五楼', replaces: '住在三楼' } };
+  assert.partialDeepStrictEqual(desk.changes, [
+    { id: 1, field: 'recentNews', kind: 'append', replaces: null, notes: [1], item: moved, edit: null },
+    { id: 2, field: 'recentNews', kind: 'append', replaces: null, notes: [2], item: { date, text: '在准备比赛' } },
+  ] as never);
+
+  const at = { id: desk.id, revision: 1 };
+  const typed = (item: unknown) => [{ id: 1, edit: { item }, checked: false, takenBack: false }];
+  const long = '近期动态每条只写一行，最多 50 字。';
+  for (const [item, reason] of [
+    [{ ...moved, text: '字'.repeat(51) }, long],
+    [{ ...moved, text: '一\n二' }, long],
+    [{ ...moved, date: '2027-02-30' }, '近期动态的日期不对。'],
+    [{ ...moved, lasting: { ...moved.lasting, text: '字'.repeat(301) } }, '近期动态过期后留下的话放不进它的栏目。'],
+  ] as const)
+    assert.deepEqual(await s.refused(() => s.act('save', { ...at, items: typed(item) }), 'CARD_DESK_FIELD_INVALID'), {
+      items: [{ id: 1, reason }],
+    });
+  for (const [items, code] of [
+    [typed({ ...moved, text: ' ' }), 'CARD_DESK_TEXT_INVALID'],
+    [typed({ ...moved, lasting: { ...moved.lasting, text: '' } }), 'CARD_DESK_TEXT_INVALID'],
+    [typed({ ...moved, lasting: { ...moved.lasting, field: 'persona' } }), 'INVALID_REQUEST'],
+    [typed({ ...moved, lasting: null }), 'INVALID_REQUEST'],
+    [typed({ ...moved, more: 1 }), 'INVALID_REQUEST'],
+    [typed(null), 'INVALID_REQUEST'],
+    [[{ id: 1, edit: { text: '搬家了' }, checked: false, takenBack: false }], 'INVALID_REQUEST'],
+  ] as const)
+    await s.refused(() => s.act('save', { ...at, items }), code);
+
+  const next = { ...moved, text: '字'.repeat(50), lasting: { ...moved.lasting, text: '住在六楼' } };
+  const saved: Desk = await s.act('save', { ...at, items: typed({ ...next, text: ` ${next.text} ` }) });
+  assert.deepEqual(saved.changes[0]!.edit, { item: next });
+  assert.deepEqual([...s.adopted(a, b), ...s.paid(a, b)], [true, true, 1, 1]);
+
+  const write = (more: object = {}) =>
+    s.act('write', {
+      ...{ id: desk.id, revision: 2, items: [], expectedRevision: s.draft().revision, acceptSimilar: false },
+      ...more,
+    });
+  // The words its lasting line replaces went from the draft since: the item is named, and the other one is not written alone.
+  s.save(['住在二楼'], s.revision);
+  assert.deepEqual(await s.refused(() => write(), 'CARD_DESK_FIELD_INVALID'), {
+    items: [{ id: 1, reason: '要替换的原文在现有内容里找不到，或不止一处。' }],
+  });
+  s.save(['住在三楼'], s.draft().revision);
+  await write();
+  const { template } = s.draft().profile;
+  assert.deepEqual(template.recentNews, [next, { date, text: '在准备比赛' }]);
+  assert.deepEqual(template.publicFacts, ['住在三楼'], 'the lasting line waits for the item to be over');
+  assert.deepEqual([...s.adopted(a, b), ...s.paid(a, b)], [true, true, 1, 1]);
+});
+
+test('整理台: a corrected 近期动态 needs 已核对; one past its 8 days, or too close to another character, is not written', async (t) => {
+  const s = deskSetup(t);
+  const a = s.note();
+  const { timeZone } = s.draft().profile.template.schedule;
+  const day = (ago: number) => localTime(s.f.clock() - ago * DAY, timeZone).date;
+  const old = { date: day(1), text: '搬到四楼' };
+  const withTemplate = (id: string, more: object) => {
+    const detail = s.characters.detail(s.f.owner, id);
+    const { template, presentation } = (detail.draft ?? detail.published!).profile;
+    const version = detail.published!.version + 1;
+    s.characters.save(s.f.owner, id, {
+      expectedRevision: detail.draft?.revision ?? null,
+      profile: { presentation, template: { ...template, version, ...more } },
+    } as never);
+  };
+  withTemplate('jojo', { recentNews: [old] });
+  const line = '每次出门之前一定要把窗户关三遍';
+  const news = (text: string, more: object) => ({
+    ...{ field: 'recentNews', part: '', replaces: '', date: day(0), text, lasting: null, notes: [1] },
+    ...more,
+  });
+  await s.run(
+    [s.ref(a)],
+    [
+      news('搬到五楼', { date: day(1), replaces: '1' }),
+      news('得了奖', { date: day(8) }),
+      news('换了新窗户', { lasting: { field: 'humorStyle', text: line, replaces: '' } }),
+    ],
+  );
+  const desk = await s.open();
+  const [fixed, , window] = desk.changes;
+  assert.partialDeepStrictEqual(fixed, { kind: 'replace', replaces: old, item: { date: day(1), text: '搬到五楼' } });
+  const write = (items: unknown[]) =>
+    s.act('write', {
+      ...{ id: desk.id, revision: 1, items, expectedRevision: s.draft().revision, acceptSimilar: true },
+    });
+  assert.deepEqual(await s.refused(() => write([]), 'CARD_DESK_UNCHECKED'), { items: [1] });
+
+  // Another character took the line, and a day went by, after the run.
+  const { authorCanon } = s.characters.detail(s.f.owner, 'chen-jimi').published!.profile.template;
+  withTemplate('chen-jimi', {
+    authorCanon: { kind: 'author_canon', settings: { ...authorCanon?.settings, humorStyle: line } },
+  });
+  s.f.setNow(s.f.clock() + DAY);
+  assert.deepEqual(await s.refused(() => write([{ id: 1, ...ticked }]), 'CARD_DESK_FIELD_INVALID'), {
+    items: [
+      { id: 2, reason: '这一天已经过去超过 8 天，不算近期动态了。' },
+      { id: window!.id, reason: '近期动态过期后留下的话和别的角色太像了。' },
+    ],
+  });
+  assert.deepEqual([...s.adopted(a), ...s.paid(a)], [false, 0]);
+  await write([
+    { id: 1, ...ticked },
+    { id: 2, ...back },
+    { id: 3, ...back },
+  ]);
+  assert.deepEqual(s.draft().profile.template.recentNews, [{ date: day(2), text: '搬到五楼' }]);
   assert.deepEqual([...s.adopted(a), ...s.paid(a)], [true, 1]);
 });
 

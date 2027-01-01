@@ -1,4 +1,4 @@
-import { COCREATION_THEMES, COCREATION_SHOWN_MAX } from './cocreation-wordings.ts';
+import { COCREATION_RETIRED_THEMES, COCREATION_THEMES, COCREATION_SHOWN_MAX } from './cocreation-wordings.ts';
 import { DAY_PARTS, DAY_PART_LABELS, DAY_PART_MAX, DAY_PROMPT, dayCardId, type DayPart } from './cocreation-day.ts';
 
 /**
@@ -26,7 +26,7 @@ export type CocreationCard = {
   prompt: string;
   targetField: CocreationTargetField;
   kind: CocreationKind;
-  /** one of the five themes. A theme answer also carries the exact wording that was shown (`wording`). */
+  /** a theme (offered or retired). Its text answer also carries the exact wording that was shown (`wording`); a dialogue has one reply. */
   theme?: true;
   /** one part of the fixed 「一天」 card; answered like a text card, capped by its own part limit. */
   day?: DayPart;
@@ -52,11 +52,11 @@ export const COCREATION_CARDS: readonly CocreationCard[] = Object.freeze([
   { id: 'dialogue', prompt: '来一段对话', targetField: 'dialogueExamples', kind: 'dialogue' },
 ] satisfies CocreationCard[]);
 
-const THEME_CARDS: readonly CocreationCard[] = COCREATION_THEMES.map((theme) => ({
+const THEME_CARDS: readonly CocreationCard[] = [...COCREATION_THEMES, ...COCREATION_RETIRED_THEMES].map((theme) => ({
   id: theme.id,
   prompt: theme.fallback,
   targetField: theme.targetField,
-  kind: 'text' as const,
+  kind: theme.kind,
   theme: true as const,
 }));
 /** the six parts of the fixed 「一天」 card. Each is its own text answer (existing kind), routed to 「一天的安排」 by `day`. */
@@ -148,7 +148,7 @@ export function validateCocreationAnswers(value: unknown): CocreationValidation 
         !cocreationTextOk(entry.player, COCREATION_LIMITS.dialoguePlayer) ||
         !Array.isArray(replies) ||
         replies.length < 1 ||
-        replies.length > COCREATION_LIMITS.dialogueReplies ||
+        replies.length > (card.theme ? 1 : COCREATION_LIMITS.dialogueReplies) ||
         !replies.every((reply) => cocreationTextOk(reply, COCREATION_LIMITS.dialogueReply))
       )
         return bad('COCREATION_TEXT_INVALID');

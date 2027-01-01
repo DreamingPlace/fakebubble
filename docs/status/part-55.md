@@ -26,7 +26,7 @@ Branch `part-55`; screenshots on `review/part-55`. No migration 132: expected-mi
   - character answers → the character's 草稿 (`WebCharacterAdmin.adoptIntoDraft`: reads the draft's CURRENT revision in the
     transaction; no draft yet → started from the live version, one version ahead; never publishes). The destination is the card's
     own unless the admin picked one: a part of 一天 → 一天的安排; a dialogue → 说话样本 under 日常闲聊; 说话风格 / 对话方式 → the 核心卡
-    (300 characters); free notes and the 「他的近况」 theme → 人设; the other fields as before (`adoptIntoTemplate`). Contract:
+    (300 characters); free notes → 人设; the 「他的近况」 theme → [近期动态](recent-news.md) (`withRecentNews`), one item dated the day it is adopted, at most 50 characters, with no lasting line: 过期后写进 stays 不留 until it is filled in the 角色工作台; the other fields as before (`adoptIntoTemplate`). Contract:
     `packages/contracts/cocreation-adopt.ts` (`defaultDestination`, `adoptAnswerIntoTemplate`).
   - relation answers → the 关系与故事 草稿 (`adoptRelationCore`, the same code as the panel's 采纳, at the cast draft's current revision;
     a group of the same members is joined, else a new group with the suggested name).

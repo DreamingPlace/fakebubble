@@ -8,7 +8,7 @@ import { PROMPTS_TIDY } from '../generation/tidy-prompts.generated.ts';
  */
 export const CARD_TIDY_PROMPT = PROMPTS_TIDY.tidyCardTask;
 /** sha256 of prompts/v7/tidy-card-task.md (the file, with its newline). */
-export const CARD_TIDY_PROMPT_SHA256 = '6100714dd15a7cf42a90d13c045598487858342d4b6a1cd8b428538ce78d8c3c';
+export const CARD_TIDY_PROMPT_SHA256 = 'e0043563860ffd3a7e68391a3d90a0589055cc85acf33e374c397de06c4eee07';
 export const cardTidyHash = (prompt: string = CARD_TIDY_PROMPT) =>
   createHash('sha256').update(`${prompt}\n`).digest('hex');
 

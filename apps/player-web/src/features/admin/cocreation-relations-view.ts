@@ -7,6 +7,7 @@ import { RELATION_STAR_LABELS } from '../../../../../packages/contracts/cocreati
 import type { CocreationRelationsClient, RelationPairStat } from '../../services/cocreation-admin-api.ts';
 import { h } from '../cocreation/h.ts';
 import { dot } from './cast/cast-ui.ts';
+import { listRead } from './ui/list-read.ts';
 import { openTable } from './ui/open-table.ts';
 import { exactCount, hoverValue } from './ui/hover-value.ts';
 
@@ -14,6 +15,7 @@ type Deps = {
   api: Pick<CocreationRelationsClient, 'stats'>;
   nameOf: (id: string) => string;
   colour: (id: string) => string;
+  disposed: () => boolean;
 };
 
 /** Six small bars, 0 to 5; each is a hover target with its exact count. */
@@ -83,13 +85,21 @@ export function relationsView(root: HTMLElement, deps: Deps) {
     ],
   });
   const status = h('span', { class: 'head-status cr-view-status' });
-  root.replaceChildren(table.root);
-  return {
-    status,
-    async load() {
-      const stats = await deps.api.stats();
-      table.setRows(stats.pairs);
-      status.textContent = `${stats.pairs.length} 个方向 · 已不计入 ${stats.excludedSubmissions} 条投稿`;
-    },
-  };
+  const list = listRead({
+    content: [table.root],
+    retry: () => void load().catch(() => {}),
+    disposed: deps.disposed,
+  });
+  root.replaceChildren(list.node, table.root);
+  async function load() {
+    await list.read(
+      () => deps.api.stats(),
+      (stats) => {
+        table.setRows(stats.pairs);
+        status.textContent = `${stats.pairs.length} 个方向 · 已不计入 ${stats.excludedSubmissions} 条投稿`;
+        return [stats.pairs.length, '还没有玩家评过星。'];
+      },
+    );
+  }
+  return { status, load };
 }

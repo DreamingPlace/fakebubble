@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../../../../apps/server/platform/store.ts';
 import { migrateWebProviderOffline } from '../../../../apps/server/generation/web-provider-migration.ts';
+import { localTime } from '../../../../packages/domain/schedule.ts';
 import type { WebRuntimeStore } from '../../../../apps/server/platform/web-store-contract.ts';
 import { configureWebProvider } from '../../../../apps/server/generation/web-provider-configuration.ts';
 import { syntheticSelection } from '../../fixtures/provider-selection.ts';
@@ -1111,4 +1112,48 @@ test("a character's own 网络梗 levels never reach the 预演 request, and its
   const { previewId, request } = await f.preview();
   assert.ok(!JSON.stringify(request.character).includes('memeLevel'));
   assert.equal(f.publish(previewId).previewId, previewId);
+});
+
+test('a 预演 of a draft with 近期动态 carries only the recent items, and its proof still publishes', async (t) => {
+  const f = publishable(t);
+  f.live({ writer: 'v8p', natural: true });
+  const profile = structuredClone(f.profile);
+  const today = localTime(f.clock.now(), profile.template.schedule.timeZone).date;
+  const old = { date: '2020-01-01', text: '很久以前的事' };
+  profile.template.recentNews = [old, { date: today, text: '今天的事' }];
+  const saved = f.chars.save(f.auth, 'wei-guagua', { expectedRevision: f.input.draftRevision, profile });
+  Object.assign(f.input, { draftRevision: saved.revision, profileHash: saved.contentHash });
+  const { previewId, request } = await f.preview();
+  assert.ok(!JSON.stringify(request).includes(old.text));
+  assert.equal('recentNews' in request.character, false);
+  assert.deepEqual(request.recentNews, [{ date: today, text: '今天的事' }]);
+  assert.equal(f.publish(previewId).previewId, previewId);
+});
+
+test('once an item of 近期动态 ends, a 预演 from before is no proof of the card any more, and a new one of the same draft is', async (t) => {
+  const f = publishable(t);
+  f.live({ writer: 'v8p', natural: true });
+  const profile = structuredClone(f.profile);
+  const today = Date.parse(localTime(f.clock.now(), profile.template.schedule.timeZone).date);
+  const eighth = new Date(today - 8 * 86_400_000).toISOString().slice(0, 10);
+  profile.template.recentNews = [
+    { date: eighth, text: '录完了新歌', lasting: { field: 'publicFacts', text: '录过歌' } },
+  ];
+  const saved = f.chars.save(f.auth, 'wei-guagua', { expectedRevision: f.input.draftRevision, profile });
+  Object.assign(f.input, { draftRevision: saved.revision, profileHash: saved.contentHash });
+  const before = await f.preview();
+  assert.equal(before.request.recentNews?.length, 1);
+  assert.equal(f.offered(before.previewId), true);
+  f.tick(86_400_000);
+  // A session does not last a day: the owner signs in again.
+  const { id } = f.store.get<{ id: string }>("SELECT id FROM web_admin_members WHERE role='owner'")!;
+  const { cookie, csrf } = f.admin.login(f.admin.issueRecoveryGrant(id).token, f.auth.origin);
+  Object.assign(f.auth, { cookie, csrf });
+  assert.equal(f.offered(before.previewId), false);
+  assert.throws(() => f.publish(before.previewId), /VALID_PREVIEW_REQUIRED/);
+  f.input.requestId = 'preview-again';
+  const after = await f.preview('再来一次');
+  assert.deepEqual([after.request.character.publicFacts, after.request.recentNews], [['录过歌'], undefined]);
+  assert.equal(f.offered(after.previewId), true);
+  assert.equal(f.publish(after.previewId).previewId, after.previewId);
 });

@@ -671,7 +671,7 @@ test('37a-2 roster: the other published characters in catalog order, cards only 
     'SELECT character_id FROM web_character_catalog ORDER BY position',
   );
   assert.ok(catalog.length >= 3, 'the fixture publishes several characters');
-  const roster = writerTeammates(f.store, CHARACTER).map(({ card }) => card);
+  const roster = writerTeammates(f.store, CHARACTER, 1_800_000_000_000).map(({ card }) => card);
   assert.deepEqual(
     roster.length,
     catalog.length - 1,
@@ -706,7 +706,7 @@ const cardOf = (index: number) => sampleCastRaw().characters[index]!.identity.na
 
 test('roster: the birthday as MM-DD (a leap day too); nothing else of the published cast card travels', (t) => {
   const f = publishedRoster(t, { 'chen-jimi': '2000-02-29', jojo: '2001-02-29' });
-  const roster = writerTeammates(f.store, CHARACTER).map(({ card }) => card);
+  const roster = writerTeammates(f.store, CHARACTER, 1_800_000_000_000).map(({ card }) => card);
   const chen = roster.find((card) => card.name === cardOf(1))!;
   const jojo = roster.find((card) => card.name === cardOf(2))!;
   assert.equal(roster.length, 2);
@@ -725,7 +725,7 @@ test('roster: a template without a birth date has no birthday key, with or witho
     const f = published
       ? publishedRoster(t, { 'chen-jimi': null })
       : fixture(t, { cast: false, birthDates: { 'chen-jimi': null } });
-    const roster = writerTeammates(f.store, CHARACTER).map(({ card }) => card);
+    const roster = writerTeammates(f.store, CHARACTER, 1_800_000_000_000).map(({ card }) => card);
     const chen = roster.find(
       (card) =>
         card.name ===

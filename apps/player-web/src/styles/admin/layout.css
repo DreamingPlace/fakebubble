@@ -311,7 +311,8 @@ button:not(
   margin-block: 0;
 }
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .sl-row {
-  grid-template-columns: var(--ad-h-compact) minmax(0, 1fr) var(--ad-h-compact);
+  /* --sl-date: the date column of a dated row (editor-fields.css); any other row has none */
+  grid-template-columns: var(--ad-h-compact) var(--sl-date,) minmax(0, 1fr) var(--ad-h-compact);
 }
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) #admin-characters .wb-card .cn-card {
   grid-template-columns: var(--ad-h-compact) minmax(0, 1fr) var(--ad-h-compact);

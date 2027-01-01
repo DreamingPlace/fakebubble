@@ -26,7 +26,7 @@ import {
   type GroupListView,
   type GroupView,
 } from '../../../../packages/contracts/web-groups.ts';
-import { COCREATION_THEME_IDS } from '../../../../packages/contracts/cocreation-wordings.ts';
+import { COCREATION_POOL_THEME_IDS } from '../../../../packages/contracts/cocreation-wordings.ts';
 import {
   parseWebProviderBootstrap,
   type WebProviderActions,
@@ -387,7 +387,7 @@ export class ProviderApi implements WebProviderActions {
     );
     const themes = record(value.themes);
     const out: Record<string, string[]> = {};
-    for (const id of COCREATION_THEME_IDS) {
+    for (const id of COCREATION_POOL_THEME_IDS) {
       const list = themes[id];
       if (!Array.isArray(list) || !list.every((entry) => typeof entry === 'string'))
         throw new ProviderApiError(0, 'PROTOCOL_INVALID');

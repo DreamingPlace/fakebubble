@@ -14,6 +14,13 @@
   padding: 8px 0;
   animation: ad-fade-in var(--ad-t-open) var(--ad-ease);
 }
+/* inside a card: the price table's card has no padding of its own, and 共创积分 is a grid of narrow columns */
+.account-admin-page.admin-shell .models-card > .ad-list-state {
+  padding: 16px 20px;
+}
+.account-admin-page.admin-shell .pt-cc > .ad-list-state {
+  grid-column: 1 / -1;
+}
 .account-admin-page.admin-shell .ad-skeleton {
   display: grid;
   gap: 10px;
@@ -122,13 +129,19 @@
   font-weight: 600;
   letter-spacing: 0;
 }
-.account-admin-page.admin-shell .ad-list-content[data-stale="true"] {
+.account-admin-page.admin-shell :is(.ad-list-content, .ovx-plot)[data-stale="true"] {
   opacity: 0.45;
   transition: opacity var(--ad-t-slide) var(--ad-ease);
 }
 .account-admin-page.admin-shell .ad-list-content {
   display: grid;
   gap: var(--ad-sp-5, 24px);
+}
+/* 总览's trend: the legend over its chart, one block that shows or waits as a whole */
+.account-admin-page.admin-shell .ovx-plot {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 /* ---- the navigation list ends above the account footer (it never scrolls under it); the list scrolls inside itself if it must ---- */

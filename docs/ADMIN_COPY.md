@@ -121,7 +121,7 @@ With a voice the player gets one voice bubble (its words behind 转文字); with
 | Where | Words |
 |---|---|
 | 共创收件箱 → 题目 | 全选 · 已选 N 条 · 上线 · 下线 (online status only; the wording text is never touched). Bulk 上线 / 下线 can be undone, so there is no explanation line: hover tips only. A wording that did not switch is named: 「N 条没有上线：「…」」 / 「N 条没有下线：「…」」. |
-| 共创收件箱 → 题目, the owner only | **批量导入** opens in the page: 角色 (内容里写的角色, or one character) · 文件 · 导入后 (未启用 / 已启用) · 粘贴 JSON 或文字 (the two forms are its hover tip) · 预览 · 导入 N 条. The preview has 可以导入 / 不能导入 per character and lists each refused wording with one reason: 找不到这个角色 · 不是选中的角色 · 没有这个主题 · 超过 80 个字或有特殊字符 · 没有 {name} · 写了名字或他 / 她 · 已经有这一条 · 这个主题已满 60 条. In a character: **全部下线**, and the danger zone **清空题目** (type the name, then 按住 1.5 秒清空题目; note 「删除后不能恢复。已写的纸条不受影响。」). |
+| 共创收件箱 → 题目, the owner only | **批量导入** opens in the page: 角色 (内容里写的角色, or one character) · 文件 · 导入后 (未启用 / 已启用) · 粘贴 JSON 或文字 (the two forms are its hover tip) · 预览 · 导入 N 条. The preview has 可以导入 / 不能导入 per character and lists each refused wording with one reason: 找不到这个角色 · 不是选中的角色 · 没有这个主题 (also 他会怎么回 and the old 他的口头禅: they have no 题目) · 超过 80 个字或有特殊字符 · 没有 {name} · 写了名字或他 / 她 · 已经有这一条 · 这个主题已满 60 条. In a character: **全部下线**, and the danger zone **清空题目** (type the name, then 按住 1.5 秒清空题目; note 「删除后不能恢复。已写的纸条不受影响。」). |
 | 多轮预演 result tables | 对话 and 统计 scroll sideways inside the result panel; the 玩家 column (the row labels in 统计) stays on the left. No new words. |
 
 ## Part 37b — 说话档案
@@ -146,6 +146,7 @@ Everything here goes into the 草稿; **正式版本** changes only with 发布.
 | errors | 「这一栏太长了，请先精简（早上到深夜每栏最多 300 字，一整天的故事最多 800 字）。」 (`PROFILE_DAILY_TOO_LONG`) · 「一天的安排现有的结构无法自动改写。…」 (`PROFILE_DAILY_SHAPE_UNSUPPORTED`) · 「一天的安排只能写早上、中午、下午、晚上、深夜和一整天的故事，每一栏不能超过字数上限。」 (`INVALID_DAILY_LIFE`) |
 | 共创收件箱 → 改写后加入草稿, the field of a free note | 人设 · 性格底色, 说话风格 · 口头禅, **幽默方式**, **绝不会说的话**, 对话方式, 对话示例, **公开资料**, 兴趣话题, 雷点 · 边界, 性格层次, 身边的人. 对话示例 and 公开资料: the note is an entry of its own. 边界 with named parts: one box per part, labelled with the part's name |
 | the same box, over a limit (said as it happens, and 保存草稿 refuses) | 核心卡 fields and 对话示例: the 说话档案 refusals · 「公开资料每条只写一行，最多 30 字，请先精简。」 (`ADOPT_FACT_INVALID`) · 「公开资料最多 5 条，请先删掉一条。」 (`ADOPT_FACTS_FULL`) · 「边界的每一项最多 2000 字，请先精简。」 (`ADOPT_PART_TOO_LONG`) |
+| the same box for a 「他的近况」 note | target 「{名字} · **近期动态**」, first in the field select; one box for the NEW item, dated today on the character's calendar; the stored items stay as they are. 过期后写进 is 不留 until it is filled in the 角色工作台. 「近期动态每条只写一行，最多 50 字，请先精简。」 (`ADOPT_NEWS_INVALID`) · 「近期动态最多 8 条，请先在角色工作台删掉一条。」 (`ADOPT_NEWS_FULL`) |
 | the same box, too close to another character | every field is compared, not only the 说话档案 ones: 「这句话和别的角色太像了，不能保存。」 · 「和别的角色有点接近：… 再点一次保存草稿才会存。」 |
 | 共创收件箱 → 世界背景 | chips 全部角色 · 世界背景 n; filters 全部 · 新 · 已处理 · 已归档 · 只看星标; search 「搜索玩家写的内容或备注」; a card: 世界背景 · 玩家#xxxx · time · state. Buttons: 复制 · 采纳 · 采用 +N · + 加入草稿 · 不采纳 · 标为已处理 · 撤销标记 · 取消采用; the draft box 「世界背景 · 草稿」 with 撤回 · 保存草稿 (nothing reaches players until 发布). No explanation lines. |
 | 关系与故事 → 他看到的 | when the view is over the cap: 「放不下，已舍去：梗 n · 听说的故事 n · 组合故事 n · 亲历的故事 n · 称呼与相处 n」 (only the parts that were left out; nothing when the view fits) |
@@ -330,11 +331,14 @@ Source: `apps/player-web/src/features/admin/conversations-view.ts`, `apps/server
 | **群聊回复失败** · **群聊回复跳过** · **群聊回复结果未知** | hover: 不含结果未知的回复。 · 已排队、还没发出调用，玩家又发了消息。 (`GROUP_SPEAKER_SKIPPED`) · 供应商可能执行过，不会重试。 (`PROVIDER_UNCONFIRMED`) |
 | **群聊扣点** · **私聊扣点** | hover (both): 发起时扣的点数，之后退回的不减，和消耗表的「用掉的点数」算法一样。 |
 
-## 公开资料 (角色工作台 → 身份与展示)
+## 公开资料 and 近期动态 (角色工作台 → 身份与展示)
 | Where | Words |
 |---|---|
 | under 设定生日, a list of up to 5 one-line rows, empty by default | label **公开资料** (hover: 大家都知道的事实，最多 5 条，每条 30 字；不写口头禅和说话方式) · button **＋ 添加一条** (off at 5) |
-| 草稿记录 and 版本历史 | **公开资料**, the lines one under another (— when there are none) |
+| under 公开资料, a list of up to 8 rows, each a date (YYYY-MM-DD, with the calendar) and one line of 50, and under them what stays once it is over; empty by default | label **近期动态** (hover: 最近发生的事，最多 8 条，每条 50 字；当天和之后 8 天内角色会知道；过期后这条去掉，留下的话写进所选的栏目（原文只出现一次就换掉，否则另加一行）) · **过期后写进** (不留 · 说话习惯 · 幽默方式 · 绝不会说的话 · 回复长短 · 公开资料) · with a field chosen **换掉原文** and **留下的话** · button **＋ 添加一条** (off at 8) · a row with a part missing cannot be saved |
+| 近期动态 in 资料改动, 草稿记录 and 版本历史, after the date and the line | （过期后不留） · （过期后公开资料：「旧」换成「新」） · （过期后公开资料：另加「新」） · （过期后公开资料：找不到唯一的原文「旧」，另加「新」） |
+| a lasting line the server refuses | 「近期动态过期后留下的话放不进它的栏目：核心卡每栏最多 300 字，公开资料最多 5 条、每条 30 字。请改短或换一栏。」 (`RECENT_NEWS_FIELD_FULL`) · 「近期动态过期后留下的话和别的角色太像了，不能保存。请换一种说法。」 (`RECENT_NEWS_TOO_CLOSE`) |
+| 草稿记录 and 版本历史 | **公开资料** and **近期动态**, the lines one under another (— when there are none) |
 | a list the server refuses | the sentence of `INVALID_TEMPLATE` |
 
 ## 玩家反馈 (运营)
