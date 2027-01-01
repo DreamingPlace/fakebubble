@@ -119,7 +119,7 @@ export class WordingPool {
   }
   private insert(row: {
     characterId: string;
-    themeId: CocreationThemeId;
+    themeId: CocreationPoolThemeId;
     text: string;
     enabled: boolean;
     source: 'manual' | 'generated';

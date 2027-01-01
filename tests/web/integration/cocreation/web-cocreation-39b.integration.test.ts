@@ -856,6 +856,40 @@ test('批量导入: text for one character lands switched on; each refused wordi
   assert.deepEqual([...new Set(full.problems.map((row) => row.reason))], ['FULL']);
 });
 
+test('批量导入: a theme without a pool (他会怎么回, the retired 他的口头禅) is refused as a theme, and what follows it still imports', async (t) => {
+  const s = setup(t),
+    tools = importTools(s);
+  const c = ids[0]!;
+  const text = [
+    `# ${SAMPLE_NAMES[0]}`,
+    '## 他的口头禅',
+    '{name}常说什么？',
+    '## 他会怎么回',
+    '{name}会回什么？',
+    '## 他的近况',
+    '{name}最近在忙什么呢？',
+  ].join('\n');
+  const json = JSON.stringify({
+    [c]: { 'theme-catchphrase': ['{name}常说什么？'], 'theme-reply': ['{name}会回什么？'], 他的近况: ['{name}在忙？'] },
+  });
+  for (const content of [text, json]) {
+    const view = await tools.preview(content);
+    assert.deepEqual(view.characters, [{ characterId: c, ready: 1, refused: 2 }]);
+    assert.deepEqual(
+      view.problems.map((row) => [row.characterId, row.reason]),
+      [
+        [c, 'THEME'],
+        [c, 'THEME'],
+      ],
+    );
+  }
+  assert.deepEqual(await tools.send({ text }), { added: 1, duplicate: false });
+  assert.deepEqual(
+    (await tools.entries()).map((entry) => [entry.characterId, entry.themeId]),
+    [[c, 'theme-recent']],
+  );
+});
+
 test('批量导入: content that cannot be read or holds nothing to add is refused whole; only the owner imports or clears', async (t) => {
   const s = setup(t),
     tools = importTools(s);
