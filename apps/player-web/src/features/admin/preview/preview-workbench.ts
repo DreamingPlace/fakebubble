@@ -21,6 +21,7 @@ import type { ConfirmInPlace } from '../ui/inline-confirm.ts';
 import { exactCount, hoverValue } from '../ui/hover-value.ts';
 import { copyCodeButton, errorLine, sentenceOf } from '../ui/error-line.ts';
 import { keyValuePanel } from '../ui/key-value-panel.ts';
+import { listRead } from '../ui/list-read.ts';
 import { paidButton } from '../ui/paid-button.ts';
 import { statusBadge, type BadgeTone } from '../ui/status-badge.ts';
 import { compareRuns } from './compare.ts';
@@ -238,7 +239,15 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     class: 'pw-feed',
     attrs: { role: 'region', 'aria-label': '预演结果', 'aria-live': 'polite' },
   });
-  const empty = h('p', { class: 'pw-empty', text: '还没有预演。' });
+  const empty = h('p', { class: 'pw-empty', text: '还没有预演。', hidden: true });
+  // The results themselves stay in the feed: one that was just sent shows there while the older ones are read.
+  const feedRead = listRead({
+    content: [],
+    retry: () => {
+      if (id) void openCharacter(id).catch(() => {});
+    },
+    disposed: () => gone(),
+  });
   // 审核对比 compares the review models, not this character, so it lives on 模型与价格 (reviewCompareSection).
   // 多轮预演 opens its own wide panel (a script on up to three models, side by side).
   const rehearsalApi = host.api.rehearsal;
@@ -314,6 +323,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     composeHost,
     compareHost,
     ...(rehearsalHalf ? [] : [manageHost]),
+    feedRead.node,
     feed,
     empty,
   );
@@ -1291,7 +1301,7 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
       else if (!entry.el.parentElement || entry.el.parentElement === feed) lineEntries.delete(key);
     reconcile(feed, nodes);
     manage?.sync();
-    empty.hidden = nodes.length > 0;
+    empty.hidden = nodes.length > 0 || !feedRead.hasRows;
     if (wantOpen && runEntries.has(wantOpen) && !pending.length) {
       const entry = runEntries.get(wantOpen)!;
       wantOpen = null;
@@ -1646,30 +1656,39 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
     reset();
     settingsOpen = false;
     paintSettings();
-    const [d, list, setList] = await Promise.all([
-      host.characters.detail(characterId),
-      host.api.list(characterId),
-      host.api.evalSets().catch(() => [] as EvalSet[]),
-    ]);
+    feedRead.clear();
+    empty.hidden = true;
+    const read = await feedRead.read(
+      () =>
+        Promise.all([
+          host.characters.detail(characterId),
+          host.api.list(characterId),
+          host.api.evalSets().catch(() => [] as EvalSet[]),
+        ]),
+      ([d, list, setList]) => {
+        const saved = savedWhileOpening(characterId);
+        if (readSeq === detailSeq) detail = d;
+        else if (!detail && saved) {
+          detail = { ...d, draft: saved };
+          pendingSaved = null;
+        }
+        runs = list.runs;
+        singles = list.singles;
+        sets = setList;
+        for (const row of singles) known.set(row.previewId, signature(row));
+        if (runs[0]) wantOpen = runs[0].runId;
+        paintSetPicker();
+      },
+    );
     if (gone() || token !== view) return;
-    const saved = savedWhileOpening(characterId);
-    if (readSeq === detailSeq) detail = d;
-    else if (!detail && saved) {
-      detail = { ...d, draft: saved };
-      pendingSaved = null;
+    if (read) {
+      // The newest run opens at once; its lines come with it.
+      if (runs[0]) await ensureRun(runs[0].runId, false).catch(() => undefined);
+      if (gone() || token !== view) return;
+      syncFeed();
+      paintAll();
+      if (isActive()) poller.kick();
     }
-    runs = list.runs;
-    singles = list.singles;
-    sets = setList;
-    for (const row of singles) known.set(row.previewId, signature(row));
-    if (runs[0]) wantOpen = runs[0].runId;
-    paintSetPicker();
-    // The newest run opens at once; its lines come with it.
-    if (runs[0]) await ensureRun(runs[0].runId, false).catch(() => undefined);
-    if (gone() || token !== view) return;
-    syncFeed();
-    paintAll();
-    if (isActive()) poller.kick();
     // the second half reads this character's scripts and runs (the drawer reads them when it is opened)
     if (rehearsalHalf) rehearsal?.open();
   }
@@ -1747,7 +1766,8 @@ export function previewWorkbench(root: HTMLElement, host: PreviewWorkbenchHost) 
       id = null;
       detail = null;
       reset();
-      empty.hidden = false;
+      feedRead.clear();
+      empty.hidden = true;
     },
     dispose() {
       disposed = true;

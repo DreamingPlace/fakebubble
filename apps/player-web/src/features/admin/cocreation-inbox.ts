@@ -327,7 +327,12 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   };
   const viewStatus = h('span', { class: 'head-status', hidden: true });
   const relations = deps.relations
-    ? relationsView(viewHost, { api: deps.relations, nameOf: (id) => nameOf(id), colour: (id) => colourOf()(id) })
+    ? relationsView(viewHost, {
+        api: deps.relations,
+        nameOf: (id) => nameOf(id),
+        colour: (id) => colourOf()(id),
+        disposed: deps.disposed,
+      })
     : null;
   const wordings = deps.wordings
     ? wordingsView(wordingsHost, {
@@ -338,6 +343,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
         ...(deps.isOwner ? { isOwner: deps.isOwner } : {}),
         newId: () => deps.newId?.() ?? globalThis.crypto.randomUUID(),
         status: deps.status,
+        disposed: deps.disposed,
       })
     : null;
   const switcher =

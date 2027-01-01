@@ -10,6 +10,7 @@ import { h } from '../../cocreation/h.ts';
 import { dateTimeText } from '../system-format.ts';
 import { historyList, type HistoryEntry } from './history-list.ts';
 import { keyValuePanel } from '../ui/key-value-panel.ts';
+import { listRead } from '../ui/list-read.ts';
 import { diffSideBySide, type Piece } from '../preview/diff.ts';
 import { presentationFields, readableGroups, templateFields } from './readable.ts';
 
@@ -64,16 +65,18 @@ export function versionHistory(root: HTMLElement, host: HistoryHost) {
   // One restore request is fixed once it has been asked for: after an uncertain answer the same id is sent again (same answer).
   const attempts = new Map<string, string>();
   const gone = () => disposed || host.disposed();
-  const intro = h('p', { class: 'vh-note' });
   const list = historyList({
     label: '版本历史',
     detail: (entry) => openVersion(entry),
     canRestore: () => host.isOwner(),
     restore: (entry) => host.run(() => restore(entry)),
   });
-  intro.textContent = '读取版本历史…';
-  list.root.hidden = true;
-  const box = h('div', { class: 'vh-wrap' }, intro, list.root);
+  const reads = listRead({
+    content: [list.root],
+    retry: () => void load(characterId).catch(() => {}),
+    disposed: gone,
+  });
+  const box = h('div', { class: 'vh-wrap' }, reads.node, list.root);
   root.append(box);
 
   const entryOf = (row: VersionRow): HistoryEntry => ({
@@ -103,7 +106,8 @@ export function versionHistory(root: HTMLElement, host: HistoryHost) {
       list.closeAll();
       host.status(`已恢复：v${result.restoredFrom} 的内容已发布为新版本 v${result.version}，玩家下一条消息起生效。`);
       await host.onRestored(characterId, result.version);
-      if (!gone()) await load(characterId);
+      // The restore is done: a list that cannot be read again says so itself, never that the restore failed.
+      if (!gone()) await load(characterId).catch(() => {});
     } catch (error) {
       // A definite refusal ends this attempt; anything else keeps the id so that the same click asks the same question.
       if (errorCode(error) in RESTORE_ERRORS) attempts.delete(key);
@@ -173,14 +177,16 @@ export function versionHistory(root: HTMLElement, host: HistoryHost) {
   }
 
   async function load(id: string) {
-    const mine = ++token;
+    token++;
     characterId = id;
-    const result = await host.api.history(id);
-    if (gone() || mine !== token) return;
-    history = result;
-    intro.hidden = true;
-    list.setEntries(result.versions.map(entryOf), result.live);
-    list.root.hidden = false;
+    await reads.read(
+      () => host.api.history(id),
+      (result) => {
+        history = result;
+        list.setEntries(result.versions.map(entryOf), result.live);
+        return [result.versions.length, '还没有已发布的版本。'];
+      },
+    );
   }
 
   return {
