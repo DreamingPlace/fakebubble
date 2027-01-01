@@ -14,6 +14,8 @@ import { cocreationTheme } from '../../../../../packages/contracts/cocreation-wo
 import {
   ADOPT_ERROR_TEXT,
   ADOPT_FIELDS,
+  ADOPT_FIELD_LABELS,
+  adoptionLines,
   type AdoptField,
   type AdoptTarget,
 } from '../../../../../packages/contracts/cocreation-adopt.ts';
@@ -95,6 +97,8 @@ type Deps = {
   }) => void;
   /** cocreation.manage (or the owner): status, star, note and adopting. Reading needs only cocreation.read. */
   canManage: () => boolean;
+  /** The signed-in administrator is the owner (the owner-only tools of 题目). Default: not the owner. */
+  isOwner?: () => boolean;
   /** characters.edit for this role (or the owner): without it 加入草稿 is not shown at all. Default: shown. */
   canEditCharacter?: (characterId: string) => boolean;
   run: (work: () => Promise<void>) => Promise<void>;
@@ -110,7 +114,7 @@ type Deps = {
     Partial<Pick<CocreationRelationsClient, 'adoptReason'>>;
   /** 题目, the wording pool of the themes (a third view of this page). Absent = no such view. */
   wordings?: Pick<CocreationWordingsClient, 'list' | 'add' | 'edit' | 'toggle' | 'remove' | 'estimate' | 'generate'> &
-    Partial<Pick<CocreationWordingsClient, 'setEnabled'>>;
+    Partial<Pick<CocreationWordingsClient, 'setEnabled' | 'clear' | 'importPreview' | 'importAll'>>;
   /** Players' suggestions for the world background, a kind of this inbox (a chip beside the characters). Absent = no such kind. */
   worldbg?: Pick<
     CocreationWorldbgClient,
@@ -326,6 +330,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
         nameOf: (id) => nameOf(id),
         colour: (id) => colourOf()(id),
         canManage: deps.canManage,
+        ...(deps.isOwner ? { isOwner: deps.isOwner } : {}),
         newId: () => deps.newId?.() ?? globalThis.crypto.randomUUID(),
         status: deps.status,
       })
@@ -872,7 +877,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     const dayPart = dayPartOf(picked.cardId);
     const label = h('b', {
       class: 'cc-target-label',
-      text: `${character} · ${field === 'dailyLife' ? `${DAILY_LIFE_LABEL} · ${DAY_PART_LABELS[dayPart!]}` : COCREATION_FIELD_LABELS[field]}`,
+      text: `${character} · ${field === 'dailyLife' ? `${DAILY_LIFE_LABEL} · ${DAY_PART_LABELS[dayPart!]}` : ADOPT_FIELD_LABELS[field]}`,
     });
     const points = h('span', { class: 'cc-chip cc-chip-points', hidden: true });
     if (deps.adoptPoints) {
@@ -908,8 +913,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     // A free-form note can go to any field: the picker is a compact select above the box, only then.
     if (picked.targetField === 'free' && !dayPart) {
       const pick = h('select', { attrs: { 'aria-label': '加入到哪个字段' } });
-      for (const value of ADOPT_FIELDS)
-        pick.append(h('option', { text: COCREATION_FIELD_LABELS[value], attrs: { value } }));
+      for (const value of ADOPT_FIELDS) pick.append(h('option', { text: ADOPT_FIELD_LABELS[value], attrs: { value } }));
       pick.value = field;
       pick.addEventListener('change', () => {
         chosen.set(choiceKey, pick.value as AdoptField);
@@ -935,6 +939,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     lock(cancel, true);
     lock(save, true);
     const entry = boxFor(current, picked, field);
+    let overShown: string | null = null;
     void entry.ready.then((box) => {
       if (gone || deps.disposed()) return;
       if (!box) {
@@ -948,6 +953,11 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
         const off = !mayEdit || !box.dirty();
         lock(cancel, off);
         lock(save, off);
+        // A text over its field's limit says so as it happens, and stops saying it once it fits.
+        const over = box.dirty() ? box.over() : null;
+        if (over) showAdoptError(over);
+        else if (overShown !== null && adoptError === overShown) showAdoptError('');
+        overShown = over;
       };
       entry.onEdit = sync;
       sync();
@@ -1097,8 +1107,6 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     }
   }
 
-  /** The fields that make up the 说话档案 (the independence check applies to them). */
-  const PROFILE_FIELDS = new Set<AdoptField>(['speechStyle', 'dialogueStyle', 'dialogueExamples']);
   let closeWarned = '';
   /** 保存草稿: the field's new value goes through the existing draft save (compare-and-swap on the revision the box was read at). */
   async function saveField(current: InboxDetail, answer: InboxAnswer, field: AdoptTarget) {
@@ -1132,10 +1140,16 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
         if (target.revision === null && target.publishedVersion !== null)
           (profile.template as { version: number }).version = target.publishedVersion + 1;
         profile.template = withField(profile.template, field, result.value, dayPartOf(answer.cardId) ?? undefined);
-        if (deps.others && field !== 'dailyLife' && PROFILE_FIELDS.has(field)) {
+        if (deps.others) {
           let verdict;
           try {
-            verdict = await independence(deps.others, current.characterId, target.base.template, profile.template);
+            verdict = await independence(
+              deps.others,
+              current.characterId,
+              target.base.template,
+              profile.template,
+              adoptionLines,
+            );
           } catch {
             fail(OTHERS_UNREADABLE_TEXT);
             return;
