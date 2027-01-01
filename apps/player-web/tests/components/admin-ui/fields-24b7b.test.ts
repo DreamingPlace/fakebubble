@@ -70,30 +70,50 @@ test('近期动态: a row is a date, its words and what stays; a half-filled one
   const row = all(list.node, '.sl-row')[1]!;
   const date = all(row, 'input.admin-date-input')[0]!;
   const [text, line] = all(row, 'textarea') as [FakeElement, FakeElement];
-  const pick = (name: string) => all(row, '.seg-button').find((button) => button.textContent === name)!;
-  const replaces = all(row, '.rn-part input')[0]!;
-  const parts = all(row, '.rn-part').slice(1);
-  const needed = () => [date, text, line].map((control) => (control as unknown as HTMLInputElement).required);
+  const field = all(row, 'select')[0]! as unknown as FakeElement & HTMLSelectElement;
+  const under = all(row, '.rn-under')[0]!;
+  const choose = (value: string) => {
+    field.value = value;
+    field.dispatch('change');
+  };
+  const needed = () => [date, text, line].map((control) => (control as unknown as HTMLInputElement).required === true);
   assert.deepEqual(needed(), [false, false, false]);
   text.type_('开始排练');
   assert.deepEqual(needed(), [true, true, false]);
   date.type_('2027-01-12');
-  assert.deepEqual(list.read()[1], { date: '2027-01-12', text: '开始排练' }, 'nothing stays unless a field is chosen');
-  assert.ok(parts.every((part) => part.hidden));
-  pick('说话习惯').click();
-  assert.ok(parts.every((part) => !part.hidden));
-  assert.deepEqual(needed(), [true, true, true]);
+  assert.deepEqual(
+    list.read()[1],
+    { date: '2027-01-12', text: '开始排练' },
+    'nothing stays while the last box is empty',
+  );
+  assert.equal(under.hidden, true);
   line.type_(' 爱说收到 ');
+  assert.equal(under.hidden, false);
+  assert.deepEqual(needed(), [true, true, false]);
+  assert.deepEqual(list.read()[1]!.lasting, { field: 'publicFacts', text: '爱说收到' });
+  assert.equal((line as unknown as HTMLTextAreaElement).maxLength, 30);
+  choose('speechHabit');
+  assert.equal((line as unknown as HTMLTextAreaElement).maxLength, 50);
   assert.deepEqual(list.read()[1]!.lasting, { field: 'speechHabit', text: '爱说收到' });
-  replaces.type_('爱说好的 ');
-  assert.equal(list.read()[1]!.lasting!.replaces, '爱说好的 ', 'the old words exactly as typed');
-  pick('不留').click();
+  line.type_('');
   assert.equal('lasting' in list.read()[1]!, false);
+  // the old words of the stored line are shown, and go only with the field they stand in
+  const first = all(list.node, '.sl-row')[0]!;
+  const old = all(first, '.rn-replaces')[0]!;
+  assert.equal(old.textContent, '替换「长发」');
+  const into = all(first, 'select')[0]! as unknown as FakeElement & HTMLSelectElement;
+  into.value = 'neverSay';
+  into.dispatch('change');
+  assert.equal(old.hidden, true);
+  assert.deepEqual(list.read()[0]!.lasting, { field: 'neverSay', text: '短发' });
+  into.value = 'publicFacts';
+  into.dispatch('change');
+  assert.deepEqual(list.read()[0], stored);
   for (let rows = 2; rows < 8; rows++) add.click();
   assert.equal(add.disabled, true, 'no ninth row');
   assert.ok(edits > 5);
   list.setDisabled(true);
-  assert.ok([date, text, pick('公开资料'), replaces, line].every((control) => control.disabled));
+  assert.ok([date, text, field, line].every((control) => control.disabled));
 });
 
 test('24b-7b 说话风格 of 40–80 characters is a row each (never a chip); empty 对话风格 and 对话样例 show one empty row to type into', (t) => {

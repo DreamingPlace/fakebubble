@@ -473,7 +473,7 @@ export function characterForm(
     label.className = 'cn-label';
     hoverValue(
       label,
-      `最近发生的事，最多 ${RECENT_NEWS_MAX} 条，每条 ${RECENT_NEWS_MAX_LENGTH} 字；当天和之后 ${RECENT_NEWS_DAYS} 天内角色会知道；过期后这条去掉，留下的话写进所选的栏目（原文只出现一次就换掉，否则另加一行）`,
+      `最近发生的事，最多 ${RECENT_NEWS_MAX} 条，每条 ${RECENT_NEWS_MAX_LENGTH} 字；当天和之后 ${RECENT_NEWS_DAYS} 天内角色会知道；${RECENT_NEWS_DAYS} 天后这条去掉，写了留下的话就写进所选的栏目（要替换的原文只出现一次就换掉，否则另加一行）`,
     );
     row.append(label, recentNews.node);
     identity.append(row);

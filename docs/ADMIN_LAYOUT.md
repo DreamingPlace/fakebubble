@@ -37,7 +37,8 @@ Field and button on one row, same height, one baseline (预演: 运行备注, se
 A bar that fits one row at 1440 stays one row (it may wrap cleanly at 1280). Numbers are `xs` (`--ad-w-xs` 104, room for 5 digits and the
 spin buttons); a note in a bar is an `m` box; the action follows the last field it belongs to at one field gap (8 px) and is never alone
 on a row or at the far edge. Covered: 邀请与额度's new-batch form, 积分发放 (send bar, 共创积分), 管理员与权限's note + presets, the page
-header bars (总览, 消耗表, 模型与价格, 系统状态) and 共创收件箱's status/star/search line. The 共创 role-chip list is data-driven (one chip per
+header bars (总览, 消耗表, 模型与价格, 系统状态) and 共创收件箱's status/star/search line; while notes are ticked the bulk bar stands in its place, at the same
+height (40) and on one line down to the narrowest window (1024). The 共创 role-chip list is data-driven (one chip per
 role) and wraps by design: a named exemption. The audit also checks that a placeholder fits its box.
 
 ## 4. Vertical rhythm (tokens)

@@ -466,38 +466,48 @@
   font-size: 11px;
   font-weight: 400;
 }
+/* the bulk bar stands where the filter line was, at the same height, on one line in the narrowest window */
 .account-admin-page.admin-shell .cc-bulk {
   display: flex;
   align-items: center;
   gap: 8px;
+  height: var(--ad-h-standard);
   font-size: 13px;
+  white-space: nowrap;
+  animation: ad-fade-in var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell .cc-bulk .pw-sendbar {
+  flex-wrap: nowrap;
+}
+/* nothing stands in the way of the paid button: no bubble */
+.account-admin-page.admin-shell .cc-bulk .ad-tip:empty {
+  display: none;
+}
+.account-admin-page.admin-shell :is(.cc-bulk, .cc-desk) button.pw-send[data-state="confirm"] {
+  border-color: var(--ad-amber);
+  background: var(--ad-amber-soft);
+  color: var(--ad-amber-ink);
 }
 .account-admin-page.admin-shell .cc-bulk[hidden],
 .account-admin-page.admin-shell .cc-counts[hidden] {
   display: none;
 }
 
-/* ---- 采纳 (one, all of a card, or every ticked card) and the cards that leave 新 ---- */
-.account-admin-page.admin-shell #admin-cocreation button:is(.cc-adopt-now, .cc-adopt-all, .cc-adopt-selected) {
+/* ---- 采纳 (one answer, or all of a card) and the cards that leave 新 ---- */
+.account-admin-page.admin-shell #admin-cocreation button:is(.cc-adopt-now, .cc-adopt-all) {
   border-color: var(--ad-primary);
   background: var(--ad-primary);
   color: #fff;
   font-weight: 700;
 }
-.account-admin-page.admin-shell
-  #admin-cocreation
-  button:is(.cc-adopt-now, .cc-adopt-all, .cc-adopt-selected):hover:not(:disabled) {
+.account-admin-page.admin-shell #admin-cocreation button:is(.cc-adopt-now, .cc-adopt-all):hover:not(:disabled) {
   background: var(--ad-primary-hover);
   border-color: var(--ad-primary-hover);
 }
-.account-admin-page.admin-shell #admin-cocreation button:is(.cc-adopt-now, .cc-adopt-all, .cc-adopt-selected):disabled {
+.account-admin-page.admin-shell #admin-cocreation button:is(.cc-adopt-now, .cc-adopt-all):disabled {
   border-color: var(--ad-border);
   background: var(--ad-bg);
   color: var(--ad-muted);
-}
-.account-admin-page.admin-shell #admin-cocreation button.cc-select-all[hidden],
-.account-admin-page.admin-shell #admin-cocreation button.cc-adopt-selected[hidden] {
-  display: none;
 }
 /* a processed card leaves the list: it fades and shrinks for a moment (no motion at all for prefers-reduced-motion) */
 .account-admin-page.admin-shell #admin-cocreation .cc-row.is-leaving {
@@ -536,4 +546,198 @@
 .account-admin-page.admin-shell #admin-cocreation button::after {
   content: none;
   display: none;
+}
+
+/* ---- 整理台: a line with the characters and the three actions, then one row per field ---- */
+.account-admin-page.admin-shell .cc-desk,
+.account-admin-page.admin-shell .cc-desk-sheet-in {
+  display: grid;
+  gap: var(--ad-sp-4);
+  min-width: 0;
+}
+.account-admin-page.admin-shell .cc-desk > :empty {
+  display: none;
+}
+.account-admin-page.admin-shell .cc-desk-sheet {
+  animation: ad-fade-in var(--ad-t-open) var(--ad-ease);
+}
+.account-admin-page.admin-shell .cc-desk-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ad-sp-3);
+  height: var(--ad-h-standard);
+}
+/* many open characters scroll sideways in their own line, so the actions never leave theirs */
+.account-admin-page.admin-shell .cc-desk-chips {
+  display: flex;
+  flex: 1 1 0;
+  gap: var(--ad-sp-2);
+  min-width: 0;
+  overflow-x: auto;
+}
+.account-admin-page.admin-shell .cc-desk-chips > button {
+  flex: none;
+}
+.account-admin-page.admin-shell .cc-desk-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ad-sp-2);
+  white-space: nowrap;
+}
+.account-admin-page.admin-shell .cc-desk-waiting {
+  color: var(--ad-warn);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell :is(.cc-desk-said, .cc-desk-failed, .cc-desk-why) {
+  color: var(--ad-danger);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cc-desk-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ad-sp-3);
+}
+.account-admin-page.admin-shell :is(.cc-desk-table, .cc-desk-left) {
+  box-sizing: border-box;
+  padding: 0 var(--ad-sp-4);
+  border: 1px solid var(--ad-hairline);
+  border-radius: 16px;
+  background: #fff;
+}
+.account-admin-page.admin-shell .cc-desk-row {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr) 56px;
+  align-items: start;
+  gap: var(--ad-sp-4);
+  padding: var(--ad-sp-4) 0;
+}
+.account-admin-page.admin-shell .cc-desk-row + .cc-desk-row {
+  border-top: 1px solid var(--ad-hairline);
+}
+.account-admin-page.admin-shell .cc-desk-row.is-head {
+  padding: 10px 0;
+  color: var(--ad-muted);
+  font-size: 12px;
+}
+.account-admin-page.admin-shell .cc-desk-field {
+  display: grid;
+  gap: var(--ad-sp-2);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell .cc-desk-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--ad-sp-3) var(--ad-sp-4);
+}
+.account-admin-page.admin-shell .cc-desk-text {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell .cc-desk-text.is-empty {
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .cc-clash {
+  border-radius: 4px;
+  background: var(--ad-amber-soft);
+  box-shadow: inset 0 -2px 0 var(--ad-amber);
+}
+.account-admin-page.admin-shell .cc-mirror mark {
+  color: transparent;
+}
+.account-admin-page.admin-shell .cc-desk-text mark {
+  color: inherit;
+}
+.account-admin-page.admin-shell .cc-desk-clash {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ad-sp-3);
+  min-height: var(--ad-h-compact);
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--ad-warn-soft);
+  color: var(--ad-warn);
+  font-size: 13px;
+  transition:
+    background var(--ad-t-slide) var(--ad-ease),
+    color var(--ad-t-slide) var(--ad-ease);
+}
+.account-admin-page.admin-shell .cc-desk-clash[data-state="checked"] {
+  background: var(--ad-wash);
+  color: var(--ad-muted);
+}
+.account-admin-page.admin-shell .cc-desk-clash label {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  cursor: pointer;
+}
+.account-admin-page.admin-shell .cc-desk-why {
+  grid-column: 2;
+  margin: 0;
+}
+.account-admin-page.admin-shell button.cc-desk-back {
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cc-desk-example {
+  display: grid;
+  gap: var(--ad-sp-2);
+}
+/* the day and what happened on one line, 8 天后 and what stays on the next */
+.account-admin-page.admin-shell .cc-desk-news {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ad-sp-2);
+}
+.account-admin-page.admin-shell .cc-desk-news > .admin-date {
+  flex: 0 0 128px;
+  width: 128px;
+  min-width: 0;
+}
+.account-admin-page.admin-shell .cc-desk-news > .cc-area-wrap {
+  flex: 1 1 calc(100% - 140px);
+  min-width: 0;
+}
+.account-admin-page.admin-shell .cc-desk-news > .rn-last {
+  flex: 1 1 0;
+}
+.account-admin-page.admin-shell .cc-desk-later {
+  padding: 10px 0;
+  color: var(--ad-muted);
+  font-size: 13px;
+}
+.account-admin-page.admin-shell .cc-desk-left {
+  padding-block: var(--ad-sp-4);
+}
+.account-admin-page.admin-shell .cc-desk-left h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.account-admin-page.admin-shell .cc-desk-unused {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ad-sp-4);
+  padding-top: var(--ad-sp-3);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.account-admin-page.admin-shell .cc-desk-unused p {
+  margin: 0;
+}
+.account-admin-page.admin-shell .cc-desk-unused p + p {
+  color: var(--ad-muted);
 }

@@ -2,8 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cocreationInbox } from '../../../src/features/admin/cocreation-inbox.ts';
+import { retype, spansOf } from '../../../src/features/admin/cocreation-desk.ts';
 import { characterWorkbench } from '../../../src/features/admin/character-workbench.ts';
 import type {
+  CardDesk,
+  DeskChange,
+  DeskDecision,
   HandledEntry,
   InboxDetail,
   InboxFilter,
@@ -97,6 +101,14 @@ type Options = {
   handled?: HandledEntry[];
   /** The page's shared 说话档案 adopt box. */
   adoptProfile?: (input: { characterId: string; reply: string; onSaved?: (revision: number) => unknown }) => void;
+  /** AI 整理入卡 and 整理台: what each route answers (a thrown error is its refusal). */
+  relations?: {
+    desks?: CardDesk[];
+    tidy?: () => CardDesk;
+    save?: () => void;
+    write?: () => { revision: number };
+  };
+  editable?: (characterId: string) => boolean;
   /** Another character (小北) for the independence check. */
   other?: { persona?: string; publicFacts?: string[]; settings?: Record<string, unknown> };
 };
@@ -190,11 +202,41 @@ function setup(t: test.TestContext, options: Options = {}) {
     },
   };
   const root = doc.createElement('div');
+  const given = options.relations;
+  let desks = structuredClone(given?.desks ?? []);
+  const relations = {
+    cardTidy: async (input: unknown) => {
+      log('cardTidy', structuredClone(input));
+      desks = [given!.tidy!(), ...desks];
+    },
+    cardDesks: async () => structuredClone(desks),
+    cardDeskSave: async (input: { items: DeskDecision[] }) => {
+      log('cardDeskSave', structuredClone(input));
+      given?.save?.();
+      const was = desks[0]!;
+      const changes = was.changes.map((change, i) => ({ ...change, ...input.items[i]! })) as DeskChange[];
+      desks = [{ ...was, revision: was.revision + 1, changes }];
+      return structuredClone(desks[0]!);
+    },
+    cardDeskWrite: async (input: unknown) => {
+      log('cardDeskWrite', structuredClone(input));
+      const written = given?.write?.() ?? { revision: 8 };
+      desks = desks.slice(1);
+      return written;
+    },
+    cardDeskDrop: async (input: unknown) => {
+      log('cardDeskDrop', input);
+      desks = desks.slice(1);
+    },
+  };
+  let request = 0;
   const copied: string[] = [];
   const inbox = cocreationInbox(root as unknown as HTMLElement, {
     api,
     characters: characters as never,
     canManage: () => options.manage !== false,
+    ...(given ? { relations: relations as never, newId: () => `request-${++request}` } : {}),
+    ...(options.editable ? { canEditCharacter: options.editable } : {}),
     ...(options.cast ? { castRevision: async () => 5 } : {}),
     ...(options.leaveMs !== undefined ? { leaveMs: options.leaveMs } : {}),
     ...(options.adoptProfile ? { adoptProfile: options.adoptProfile } : {}),
@@ -899,8 +941,8 @@ test('keyboard: j and k move through the list and open each submission; e archiv
 test('someone who may only read cannot change anything: manage controls are off and shortcuts do nothing', async (t) => {
   const f = setup(t, { manage: false });
   await f.inbox.load();
-  // the bulk bar is just the 归档所选 button, shown only while rows are ticked and the viewer may manage.
-  assert.equal(f.q('.cc-archive-selected')!.hidden, true);
+  // the bulk bar is shown only while rows are ticked and the viewer may manage.
+  assert.equal(f.q('.cc-bulk')!.hidden, true);
   assert.ok(f.all('.cc-row input').every((box) => box.hidden));
   assert.equal(f.q('.cc-star')!.disabled, true);
   assert.equal(f.q('.cc-set-archived')!.disabled, true);
@@ -918,17 +960,16 @@ test('someone who may only read cannot change anything: manage controls are off 
   assert.equal(f.inbox.snapshot().active, 1, 'moving around is still fine');
 });
 
-// no 全选本页 button and no status dropdown any more: rows are ticked one by one, 归档所选 appears only while
-// something is ticked, and the status filter is a chip.
+// 归档所选 is in the bulk bar, which is there only while something is ticked; the status filter is a chip.
 test('bulk archive: select rows, archive them in one request; a status filter drops them from view', async (t) => {
   const f = setup(t);
   await f.inbox.load();
-  assert.equal(f.q('.cc-archive-selected')!.hidden, true);
+  assert.equal(f.q('.cc-bulk')!.hidden, true);
   f.all('.cc-row input')[0]!.checked = true;
   f.all('.cc-row input')[0]!.dispatch('change');
   f.all('.cc-row input')[2]!.checked = true;
   f.all('.cc-row input')[2]!.dispatch('change');
-  assert.equal(f.q('.cc-archive-selected')!.textContent, '归档所选（2）');
+  assert.equal(f.q('.cc-archive-selected')!.textContent, '归档所选');
   f.q('.cc-archive-selected')!.click();
   await flush();
   assert.deepEqual(
@@ -937,7 +978,7 @@ test('bulk archive: select rows, archive them in one request; a status filter dr
   );
   assert.match(f.all('.cc-row')[0]!.textContent, /已归档/);
   assert.match(f.all('.cc-row')[1]!.textContent, /新/);
-  assert.equal(f.q('.cc-archive-selected')!.hidden, true, 'nothing is ticked after the archive');
+  assert.equal(f.q('.cc-bulk')!.hidden, true, 'nothing is ticked after the archive');
 
   // With the “新” filter on, archived rows leave the list and the next one opens.
   const g = setup(t);
@@ -1066,31 +1107,36 @@ test('the character workbench shows an unread badge per character, and none for 
 });
 
 // the bulk bar names its actions, the rows start with the character's colour dot and full name, no button is icon-only.
-test('24b-4 several rows ticked show a bulk bar with labelled actions; 标为已处理 sends one request; 取消选择 clears', async (t) => {
+test('several rows ticked put the bulk bar in the place of the filter line; 已处理 sends one request; 取消全选 clears', async (t) => {
   const f = setup(t);
   await f.inbox.load();
   assert.equal(f.q('.cc-bulk')!.hidden, true);
+  assert.equal(f.q('.cc-filter-row')!.hidden, false);
   for (const i of [0, 2]) {
     f.all('.cc-row input')[i]!.checked = true;
     f.all('.cc-row input')[i]!.dispatch('change');
   }
   assert.equal(f.q('.cc-bulk')!.hidden, false);
+  assert.equal(f.q('.cc-filter-row')!.hidden, true);
   assert.equal(f.q('.cc-bulk-count')!.textContent, '已选 2 条');
   assert.deepEqual(
     f
       .q('.cc-bulk')!
       .querySelectorAll('button')
       .map((b) => b.textContent),
-    // the whole-note action is worded 整条标为已处理 (the per-item one is 标为已处理).
-    ['整条标为已处理（2）', '归档所选（2）', '取消选择'],
+    ['全选', '归档所选', '已处理'],
   );
   f.q('.cc-process-selected')!.click();
   await flush();
   assert.deepEqual(callsOf(f, 'setStatus')[0]!.args, [['s1', 's3'], 'processed']);
   f.all('.cc-row input')[1]!.checked = true;
   f.all('.cc-row input')[1]!.dispatch('change');
-  f.q('.cc-clear-selected')!.click();
+  f.q('.cc-select-all')!.click();
+  assert.equal(f.q('.cc-bulk-count')!.textContent, '已选 3 条');
+  assert.equal(f.q('.cc-select-all')!.textContent, '取消全选');
+  f.q('.cc-select-all')!.click();
   assert.equal(f.q('.cc-bulk')!.hidden, true);
+  assert.equal(f.q('.cc-filter-row')!.hidden, false);
 });
 
 test('24b-4 every row starts with the character colour dot and the full name; no button of the inbox is icon-only', async (t) => {
@@ -1258,7 +1304,7 @@ test('55 采纳所选: every ticked card in one action; a memo is named, a faile
   await f.inbox.load();
   f.q('.cc-select-all')!.click();
   assert.equal(f.q('.cc-bulk-count')!.textContent, '已选 3 条');
-  assert.equal(f.q('.cc-adopt-selected')!.textContent, '采纳所选（3）');
+  assert.equal(f.q('.cc-adopt-selected')!.textContent, '采纳所选');
   f.q('.cc-adopt-selected')!.click();
   await flush();
   await flush();
@@ -1319,7 +1365,7 @@ test('55 without adoptAnswers (an older server) there is no 采纳 and nothing e
   await f.inbox.load();
   assert.equal(f.q('.cc-adopt-now'), null);
   assert.equal(f.q('.cc-adopt-all'), null);
-  assert.equal(f.q('.cc-select-all'), null);
+  assert.equal(f.q('.cc-adopt-selected'), null);
 });
 
 test('while the picked card is read, its pane shows the loading state, never the previous card with its buttons', async (t) => {
@@ -1388,4 +1434,431 @@ test('已处理: an opened row offers 加入说话档案 for an answer not adopt
   await flush();
   const adopted = f.all('.cc-handled-detail .cc-adopt-profile').at(-1) as unknown as HTMLButtonElement;
   assert.equal(adopted.disabled, true, 'an adopted answer cannot go in twice');
+});
+
+// ---- AI 整理入卡 and 整理台 ------------------------------------------------------------------------------------------------
+const tick = (f: ReturnType<typeof setup>, ...ids: string[]) => {
+  for (const id of ids) {
+    const box = f.q(`.cc-row[data-id="${id}"]`)!.querySelector('input')!;
+    box.checked = !box.checked;
+    box.dispatch('change');
+  }
+};
+const payButton = (f: ReturnType<typeof setup>) => f.q('.cc-bulk .pw-send')!;
+const openDecision = { edit: null, checked: false, takenBack: false };
+const clashing: DeskChange = {
+  ...openDecision,
+  id: 1,
+  field: 'speechStyle',
+  part: '',
+  kind: 'replace',
+  text: '很少说没事',
+  replaces: '常说没事',
+};
+const adding: DeskChange = {
+  ...openDecision,
+  id: 0,
+  field: 'interests',
+  part: '',
+  kind: 'append',
+  text: '喜欢浇花',
+  replaces: null,
+};
+const deskWith = (changes: DeskChange[] = [adding, clashing], over: Partial<CardDesk> = {}): CardDesk => ({
+  id: 'desk-1',
+  characterId: 'wei-guagua',
+  revision: 1,
+  notes: [{ id: 's1', ordinal: 0 }],
+  changes,
+  leftOut: [],
+  ...over,
+});
+/** The draft the desk is shown beside. */
+const draftWith = (settings: Record<string, unknown>, template: Record<string, unknown> = {}) => {
+  const saved = profile(4);
+  Object.assign(saved.template, { authorCanon: { kind: 'author_canon', settings }, ...template });
+  return { revision: 7, baseVersion: 3, profile: saved, contentHash: 'h', savedAt: 1 } as CharacterDetail['draft'];
+};
+const settled = async () => {
+  for (let i = 0; i < 4; i++) await flush();
+};
+const openDesk = async (t: test.TestContext, options: Options) => {
+  const f = setup(t, { draft: draftWith({ speechStyle: '常说没事。爱笑。', interests: '爱画画' }), ...options });
+  await f.inbox.load();
+  await settled();
+  f.all('.seg-button')
+    .find((b) => b.textContent.startsWith('整理台'))!
+    .click();
+  await settled();
+  return f;
+};
+const fieldRow = (f: ReturnType<typeof setup>, field: string) => f.q(`.cc-desk-row[data-field="${field}"]`)!;
+const afterBox = (f: ReturnType<typeof setup>, field: string) =>
+  fieldRow(f, field).querySelectorAll('textarea').at(-1)!;
+const marksOf = (host: FakeElement) =>
+  host.querySelectorAll('mark').map((mark) => [mark.getAttribute('class'), mark.textContent]);
+const decisions = (f: ReturnType<typeof setup>, name: string, at = -1) =>
+  (callsOf(f, name).at(at)!.args[0] as { items: DeskDecision[] }).items;
+const refusal = (code: string, detail?: unknown) =>
+  Object.assign(new Error(code), { code, ...(detail ? { detail } : {}) });
+
+test('AI 整理入卡 is grey with its reason unless the ticked notes are of one character and at most twenty answers', async (t) => {
+  const f = setup(t, {
+    relations: {},
+    items: [
+      item('a', { answerCount: 12 }),
+      item('b', { answerCount: 9 }),
+      item('c', { characterId: 'jojo' }),
+      item('memo', { kind: 'memo' }),
+      item('done', { answerCount: 2, adoptedCount: 2 }),
+    ],
+  });
+  await f.inbox.load();
+  const reason = () => f.q('.cc-bulk .ad-tip')!.textContent;
+  tick(f, 'a');
+  assert.equal(payButton(f).textContent, 'AI 整理入卡 · 1 次付费调用');
+  assert.equal(payButton(f).disabled, false);
+  assert.equal(reason(), '');
+  tick(f, 'c');
+  assert.equal(payButton(f).disabled, true);
+  assert.equal(reason(), '只能选同一个角色的投稿');
+  tick(f, 'c', 'memo');
+  assert.equal(reason(), '留言条、关系与故事不能整理入卡');
+  tick(f, 'memo', 'b');
+  assert.equal(reason(), '一次最多 20 条');
+  tick(f, 'a', 'b', 'done');
+  assert.equal(payButton(f).disabled, true);
+  assert.equal(reason(), '选中的都已经采用了');
+});
+
+test('AI 整理入卡 is not offered without the right to edit the character', async (t) => {
+  const f = setup(t, { relations: {}, editable: () => false });
+  await f.inbox.load();
+  tick(f, 's1');
+  assert.equal(f.q('.cc-bulk')!.hidden, false);
+  assert.equal(f.q('.cc-bulk .pw-sendbar')!.hidden, true);
+});
+
+test('ticking another card takes the first press back; the second press sends the open answers once and opens 整理台', async (t) => {
+  const answers = detail('s1').answers.map((a) => (a.ordinal === 1 ? { ...a, adoptedAt: 5 } : a));
+  const f = setup(t, {
+    relations: { tidy: () => deskWith() },
+    items: [item('s1', { answerCount: 4, adoptedCount: 1 }), item('s2', { answerCount: 1 })],
+    details: { s1: detail('s1', { answers }), s2: detail('s2') },
+  });
+  await f.inbox.load();
+  tick(f, 's1');
+  payButton(f).click();
+  assert.equal(payButton(f).textContent, '确认付费 · 1 次');
+  tick(f, 's2');
+  assert.equal(payButton(f).textContent, 'AI 整理入卡 · 1 次付费调用');
+  payButton(f).click();
+  assert.equal(callsOf(f, 'cardTidy').length, 0);
+  payButton(f).click();
+  await settled();
+  assert.deepEqual(
+    callsOf(f, 'cardTidy').map((call) => call.args[0]),
+    [
+      {
+        characterId: 'wei-guagua',
+        requestId: 'request-1',
+        notes: [
+          { id: 's1', ordinal: 0 },
+          { id: 's1', ordinal: 2 },
+          { id: 's1', ordinal: 3 },
+          { id: 's2', ordinal: 0 },
+        ],
+      },
+    ],
+  );
+  assert.equal(f.q('.cc-desk')!.hidden, false);
+  assert.equal(f.q('.cc-layout')!.hidden, true);
+  assert.ok(f.all('.seg-button').some((b) => b.textContent === '整理台 1'));
+  assert.equal(f.q('.cc-desk-chips')!.textContent, '瓜瓜 1');
+});
+
+test('整理台 without a desk says so; nobody without the manage right sees the tab', async (t) => {
+  const f = await openDesk(t, { relations: {} });
+  assert.match(f.q('.cc-desk')!.textContent, /没有待整理的内容/);
+  assert.equal(f.q('.cc-desk-head')!.hidden, true);
+  const g = setup(t, { relations: {}, manage: false });
+  await g.inbox.load();
+  assert.equal(g.all('.seg-button').find((b) => b.textContent === '整理台')!.hidden, true);
+});
+
+test('整理台 shows contradictions first, marks what is new and what clashes, and waits for 已核对', async (t) => {
+  const f = await openDesk(t, {
+    relations: { desks: [deskWith(undefined, { leftOut: [{ detail: '喜欢蓝色', reason: '没有合适的栏目。' }] })] },
+  });
+  assert.deepEqual(
+    f.all('.cc-desk-row').flatMap((row) => row.getAttribute('data-field') ?? []),
+    ['speechStyle', 'interests'],
+  );
+  assert.equal(afterBox(f, 'speechStyle').value, '很少说没事。爱笑。');
+  assert.equal(afterBox(f, 'interests').value, '爱画画\n喜欢浇花');
+  assert.deepEqual(marksOf(fieldRow(f, 'interests')), [['pd-add', '喜欢浇花']]);
+  assert.deepEqual(marksOf(fieldRow(f, 'speechStyle')), [
+    ['cc-clash', '常'],
+    ['cc-clash', '很少'],
+  ]);
+  const [save, write] = [f.q('.cc-desk-save')!, f.q('.cc-desk-write')!];
+  assert.equal(f.q('.cc-desk-waiting')!.textContent, '1 处矛盾没核对');
+  assert.deepEqual([save.disabled, write.disabled, f.q('.cc-desk-drop')!.disabled], [true, true, false]);
+  const box = fieldRow(f, 'speechStyle').querySelector('input')!;
+  box.checked = true;
+  box.dispatch('change');
+  assert.deepEqual([save.disabled, write.disabled], [false, false]);
+  assert.equal(f.q('.cc-desk-waiting')!.hidden, true);
+  afterBox(f, 'speechStyle').type_('不爱说没事。爱笑。');
+  assert.equal(box.checked, false, 'an edit clears the tick');
+  assert.deepEqual([save.disabled, write.disabled], [true, true]);
+  const left = f.q('.cc-desk-left')!;
+  assert.match(left.textContent, /没有用上 1喜欢蓝色没有合适的栏目。/);
+  assert.equal(left.querySelectorAll('button').length, 0);
+});
+
+test('撤回 puts the field back to 现在 and closes its contradiction; 放回 brings the proposal back unticked', async (t) => {
+  const f = await openDesk(t, { relations: { desks: [deskWith()] } });
+  const back = () => fieldRow(f, 'speechStyle').querySelector('.cc-desk-back')!;
+  back().click();
+  assert.equal(afterBox(f, 'speechStyle').value, '常说没事。爱笑。');
+  assert.deepEqual(marksOf(fieldRow(f, 'speechStyle')), []);
+  assert.equal(f.q('.cc-desk-save')!.disabled, false);
+  assert.equal(back().textContent, '放回');
+  f.q('.cc-desk-save')!.click();
+  await settled();
+  assert.deepEqual(decisions(f, 'cardDeskSave'), [
+    { id: 0, ...openDecision },
+    { id: 1, ...openDecision, takenBack: true },
+  ]);
+  back().click();
+  assert.equal(afterBox(f, 'speechStyle').value, '很少说没事。爱笑。');
+  assert.equal(f.q('.cc-desk-save')!.disabled, true);
+});
+
+test('only the marked words can be rewritten: what is typed is saved, and 保存 stays on 整理台', async (t) => {
+  const f = await openDesk(t, { relations: { desks: [deskWith([adding])] } });
+  const why = () => fieldRow(f, 'interests').querySelector('.cc-desk-why')!;
+  afterBox(f, 'interests').type_('爱跳舞\n喜欢浇花');
+  assert.match(why().textContent, /别的内容请到角色工作台改/);
+  assert.equal(f.q('.cc-desk-write')!.disabled, true);
+  afterBox(f, 'interests').type_('爱画画\n喜欢浇花和种菜');
+  assert.equal(why().hidden, true);
+  assert.deepEqual(marksOf(fieldRow(f, 'interests')), [['pd-add', '喜欢浇花和种菜']]);
+  f.q('.cc-desk-save')!.click();
+  await settled();
+  assert.deepEqual(callsOf(f, 'cardDeskSave')[0]!.args[0], {
+    id: 'desk-1',
+    revision: 1,
+    items: [{ id: 0, edit: { text: '喜欢浇花和种菜' }, checked: false, takenBack: false }],
+  });
+  assert.equal(callsOf(f, 'cardDeskWrite').length, 0);
+  assert.equal(callsOf(f, 'save').length, 0, 'the draft is not touched');
+  assert.equal(f.q('.cc-desk')!.hidden, false);
+  assert.match(f.statuses.at(-1)!, /已保存/);
+  f.q('.cc-desk-save')!.click();
+  await settled();
+  assert.equal((callsOf(f, 'cardDeskSave')[1]!.args[0] as CardDesk).revision, 2, 'the next one goes on from it');
+});
+
+test('a field over its limit says so under its box and turns both buttons off', async (t) => {
+  const f = await openDesk(t, {
+    relations: {
+      desks: [deskWith([{ ...adding, field: 'speechStyle' }])],
+      save: () => {
+        throw refusal('CARD_DESK_FIELD_INVALID', { items: [{ id: 0, reason: '服务器说这里不行。' }] });
+      },
+    },
+  });
+  const why = () => fieldRow(f, 'speechStyle').querySelector('.cc-desk-why')!;
+  const off = () => [f.q('.cc-desk-save')!.disabled, f.q('.cc-desk-write')!.disabled];
+  afterBox(f, 'speechStyle').type_(`常说没事。爱笑。\n${'长'.repeat(300)}`);
+  assert.match(why().textContent, /最多 300 字/);
+  assert.deepEqual(off(), [true, true]);
+  afterBox(f, 'speechStyle').type_('常说没事。爱笑。\n短句');
+  assert.equal(why().hidden, true);
+  assert.deepEqual(off(), [false, false]);
+  f.q('.cc-desk-save')!.click();
+  await settled();
+  assert.equal(why().textContent, '服务器说这里不行。', 'a refusal of the server stands in the same place');
+  assert.match(afterBox(f, 'speechStyle').value, /短句/);
+});
+
+test('写进角色草稿 sends the decisions once against the shown draft, and the desk goes', async (t) => {
+  const f = await openDesk(t, { relations: { desks: [deskWith([adding])] } });
+  f.q('.cc-desk-write')!.click();
+  f.q('.cc-desk-write')!.click();
+  await settled();
+  assert.deepEqual(
+    callsOf(f, 'cardDeskWrite').map((call) => call.args[0]),
+    [{ id: 'desk-1', revision: 1, items: [{ id: 0, ...openDecision }], expectedRevision: 7, acceptSimilar: false }],
+  );
+  assert.equal(f.q('.cc-desk-table'), null);
+  assert.equal(f.q('.cc-desk-head')!.hidden, true);
+  const go = f.q('.cc-go')!;
+  assert.equal(go.textContent, '去角色工作台发布 →');
+  assert.equal(go.getAttribute('href'), '#/characters/wei-guagua');
+});
+
+test('lines close to another character ask twice; any edit in between asks again', async (t) => {
+  let refuse = true;
+  const f = await openDesk(t, {
+    relations: {
+      desks: [deskWith([adding])],
+      write: () => {
+        if (refuse) throw refusal('CARD_DESK_SIMILAR');
+        return { revision: 8 };
+      },
+    },
+  });
+  const accepted = () =>
+    callsOf(f, 'cardDeskWrite').map((call) => (call.args[0] as { acceptSimilar: boolean }).acceptSimilar);
+  const press = async () => {
+    f.q('.cc-desk-write')!.click();
+    await settled();
+  };
+  await press();
+  assert.match(f.q('.cc-desk-said')!.textContent, /再点一次/);
+  afterBox(f, 'interests').type_('爱画画\n喜欢浇水');
+  await press();
+  refuse = false;
+  await press();
+  assert.deepEqual(accepted(), [false, false, true]);
+});
+
+test('a draft that changed meanwhile is named and the typed text stays', async (t) => {
+  const f = await openDesk(t, {
+    relations: {
+      desks: [deskWith([adding])],
+      write: () => {
+        throw refusal('DRAFT_CONFLICT');
+      },
+    },
+  });
+  afterBox(f, 'interests').type_('爱画画\n喜欢浇水');
+  f.q('.cc-desk-write')!.click();
+  await settled();
+  assert.notEqual(f.q('.cc-desk-said')!.textContent, '');
+  assert.doesNotMatch(f.q('.cc-desk-said .ad-error-text')?.textContent ?? '', /DRAFT_CONFLICT/);
+  assert.equal(afterBox(f, 'interests').value, '爱画画\n喜欢浇水');
+});
+
+test('a failed run can be paid for again with a new request; an unknown one is never sent again', async (t) => {
+  let code = 'CARD_TIDY_PROVIDER_FAILED';
+  const f = setup(t, {
+    relations: {
+      tidy: () => {
+        throw refusal(code);
+      },
+    },
+  });
+  await f.inbox.load();
+  tick(f, 's1');
+  payButton(f).click();
+  payButton(f).click();
+  await settled();
+  const again = f.q('.cc-desk-failed .pw-send')!;
+  assert.equal(again.textContent, '重试 · 1 次付费调用');
+  again.click();
+  assert.equal(callsOf(f, 'cardTidy').length, 1, 'it asks for the payment again');
+  code = 'CARD_TIDY_UNKNOWN';
+  again.click();
+  await settled();
+  assert.deepEqual(
+    callsOf(f, 'cardTidy').map((call) => (call.args[0] as { requestId: string }).requestId),
+    ['request-1', 'request-2'],
+  );
+  assert.ok(f.q('.cc-desk-failed'));
+  assert.equal(f.q('.cc-desk-failed .pw-send'), null);
+  assert.equal(callsOf(f, 'cardTidy').length, 2);
+});
+
+test('近期动态, a fact and an example have boxes of their own beside what the list holds now', async (t) => {
+  const news: DeskChange = {
+    ...openDecision,
+    id: 0,
+    field: 'recentNews',
+    part: '',
+    kind: 'append',
+    item: { date: '2026-11-20', text: '剪了短发', lasting: { field: 'publicFacts', text: '短头发' } },
+    replaces: null,
+  };
+  const fact: DeskChange = {
+    ...openDecision,
+    id: 1,
+    field: 'publicFacts',
+    part: '',
+    kind: 'replace',
+    text: '会吉他',
+    replaces: '会钢琴',
+  };
+  const example: DeskChange = {
+    ...openDecision,
+    id: 2,
+    field: 'dialogueExamples',
+    part: '日常闲聊',
+    kind: 'append',
+    player: '忙吗',
+    reply: ['不忙'],
+    replaces: null,
+  };
+  const f = await openDesk(t, {
+    draft: draftWith({}, { publicFacts: ['会钢琴', '住海边'] }),
+    relations: { desks: [deskWith([news, fact, example])] },
+  });
+  const row = fieldRow(f, 'recentNews');
+  const [text, lasting] = row.querySelectorAll('textarea');
+  assert.match(row.textContent, /还没有.*8 天后/);
+  assert.deepEqual([text!.value, lasting!.value], ['剪了短发', '短头发']);
+  assert.match(fieldRow(f, 'publicFacts').textContent, /住海边/);
+  assert.deepEqual(marksOf(fieldRow(f, 'publicFacts')), [
+    ['cc-clash', '钢琴'],
+    ['cc-clash', '吉他'],
+  ]);
+  lasting!.type_('');
+  afterBox(f, 'dialogueExamples').type_('不忙呀');
+  const box = fieldRow(f, 'publicFacts').querySelector('input')!;
+  box.checked = true;
+  box.dispatch('change');
+  f.q('.cc-desk-save')!.click();
+  await settled();
+  assert.deepEqual(
+    decisions(f, 'cardDeskSave').map(({ edit, checked }) => [edit, checked]),
+    [
+      [{ item: { date: '2026-11-20', text: '剪了短发' } }, false],
+      [null, true],
+      [{ player: '忙吗', reply: ['不忙呀'] }, false],
+    ],
+  );
+});
+
+test('放弃 asks in place, then drops the desk and writes nothing', async (t) => {
+  const f = await openDesk(t, { relations: { desks: [deskWith()] } });
+  f.q('.cc-desk-drop')!.click();
+  await settled();
+  assert.equal(callsOf(f, 'cardDeskDrop').length, 0);
+  f.q('.cc-desk-ask')!
+    .querySelectorAll('button')
+    .find((b) => b.textContent === '放弃')!
+    .click();
+  await settled();
+  assert.deepEqual(callsOf(f, 'cardDeskDrop')[0]!.args, [{ id: 'desk-1', revision: 1 }]);
+  assert.equal(callsOf(f, 'cardDeskWrite').length, 0);
+  assert.match(f.q('.cc-desk')!.textContent, /没有待整理的内容/);
+});
+
+test('the pieces of a field: an addition at the end, a replacement in place, and an edit that leaves the kept words alone', () => {
+  const { spans, loose } = spansOf('常说没事。爱笑。', [clashing, adding] as never, '\n');
+  assert.deepEqual(loose, []);
+  assert.equal(spans.map((span) => span.text).join(''), '很少说没事。爱笑。\n喜欢浇花');
+  const both = retype(spans, '不说没事。爱笑。\n喜欢种菜')!;
+  assert.deepEqual(
+    both.filter((span) => span.id !== null),
+    [
+      { id: 1, text: '不说没事' },
+      { id: 0, text: '喜欢种菜' },
+    ],
+  );
+  assert.equal(retype(spans, '很少说没事。爱哭。\n喜欢浇花'), null);
+  assert.equal(spansOf('没有那句话', [clashing] as never, '\n').loose.length, 1);
 });

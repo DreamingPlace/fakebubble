@@ -3,7 +3,8 @@
 One budgeted model call reads one character's profile and the co-creation notes an administrator ticked, and answers with a proposed
 change per field and a list of what it left out or shortened, each with a reason. The run itself leaves the draft, the notes' marks and
 the players' points untouched: its proposals go on the character's 整理台, where an administrator checks, edits, saves, writes or drops
-them. The server side exists; there is no button or screen yet.
+them. The button is in 共创收件箱 → 投稿 while notes are ticked, the 整理台 is the tab beside it
+(`apps/player-web/src/features/admin/cocreation-desk.ts`).
 
 ## The action
 
@@ -80,6 +81,14 @@ or nothing.
 - `checkIndependence` compares the new lines with every other character, readable by this administrator or not: nearly the same line is
   refused (`CARD_DESK_TOO_SIMILAR`), a close one needs `acceptSimilar: true` (`CARD_DESK_SIMILAR`). Neither says whose line it is. A
   lasting line of a 近期动态 keeps the rule of the draft save instead ([近期动态](recent-news.md)): only nearly the same line is refused.
+
+### The screen
+
+One row per field, contradictions first: what the draft says now, and beside it the whole field as it would read. Only the proposed words
+can be rewritten there; any other change turns 保存 and 写进角色草稿 off until it is put back, because an `edit` holds a proposal's own
+words and nothing else. The field's draft and the desk are read when the tab opens; what is typed stays in the browser until 保存. Both
+buttons wait for every contradiction to be 已核对 or 撤回, and an edit of the field clears its 已核对. `leftOut` is listed with its reasons
+and cannot be put back from here: there is no action for it. A run that ends in `CARD_TIDY_UNKNOWN` has no 重试.
 
 ## The call
 

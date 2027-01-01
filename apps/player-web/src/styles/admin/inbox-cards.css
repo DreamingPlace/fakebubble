@@ -1,4 +1,4 @@
-/* ---- 共创收件箱 (Inbox3): fixed cards, three to a row; the detail opens under its row ---- */
+/* ---- 共创收件箱: fixed cards, three to a row (two below 1280); the detail opens under its row ---- */
 .account-admin-page.admin-shell #admin-cocreation .cc-layout {
   display: flex;
   flex-direction: column;
@@ -62,6 +62,9 @@
   list-style: none;
   max-height: none;
   overflow: visible;
+}
+.account-admin-page.admin-shell #admin-cocreation .cc-list[data-per-row="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .account-admin-page.admin-shell #admin-cocreation .cc-row {
   position: relative;
@@ -199,11 +202,11 @@
   background: transparent;
   color: #b07a00;
 }
-.account-admin-page.admin-shell #admin-cocreation .cc-chip-draft {
+.account-admin-page.admin-shell #admin-cocreation :is(.cc-chip-draft, .cc-chip-clash) {
   background: var(--ad-warn-soft);
   color: var(--ad-warn);
 }
-.account-admin-page.admin-shell #admin-cocreation .cc-chip-points {
+.account-admin-page.admin-shell #admin-cocreation :is(.cc-chip-points, .cc-chip-added) {
   background: var(--ad-ok-soft);
   color: var(--ad-ok);
 }

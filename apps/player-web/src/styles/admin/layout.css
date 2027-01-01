@@ -85,7 +85,7 @@ button:not(
 /* the 关系 matrix's cells and headings (.cs-cell, .cs-head, and the .cs-star-hit overlays of a rating) are the grid itself: they keep their own geometry (named exemption) */
 /* controls inside a segmented bar and the tabs: compact inside a 40 high track */
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) button.seg-button:not(.vc-materials *),
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) button.wb-tab:not(.vc-materials *) {
+.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) button:is(.wb-tab, .cc-desk-back):not(.vc-materials *) {
   box-sizing: border-box;
   height: var(--ad-h-compact);
   min-height: var(--ad-h-compact);
@@ -95,6 +95,11 @@ button:not(
   box-sizing: border-box;
   min-height: var(--ad-h-standard);
   align-items: center;
+}
+/* 撤回 fills the last column of 整理台 */
+.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) button.cc-desk-back {
+  width: 56px;
+  padding-inline: 0;
 }
 /* an icon-only button is a square of its own height; a compact one a 32 square */
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) button.ad-handle:not(.vc-materials *),
@@ -310,9 +315,8 @@ button:not(
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .wl-weight-wrap {
   margin-block: 0;
 }
-.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .sl-row {
-  /* --sl-date: the date column of a dated row (editor-fields.css); any other row has none */
-  grid-template-columns: var(--ad-h-compact) var(--sl-date,) minmax(0, 1fr) var(--ad-h-compact);
+.account-admin-page.admin-shell:is(.admin-shell, #ad-layout) .sl-row:not(.is-dated) {
+  grid-template-columns: var(--ad-h-compact) minmax(0, 1fr) var(--ad-h-compact);
 }
 .account-admin-page.admin-shell:is(.admin-shell, #ad-layout) #admin-characters .wb-card .cn-card {
   grid-template-columns: var(--ad-h-compact) minmax(0, 1fr) var(--ad-h-compact);

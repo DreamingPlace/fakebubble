@@ -579,42 +579,63 @@ try {
           // All still to come, so none ends while the check runs.
           date: `2099-01-0${i + 1}`,
           text: i === 7 ? '长'.repeat(50) : `第${i + 1}件事，说完了。`,
-          ...(i === 0 ? { lasting: { field: 'publicFacts', text: '住在海边', replaces: '住在山里' } } : {}),
+          ...(i === 0 ? { lasting: { field: 'publicFacts', text: '住在海边' } } : {}),
         }));
         for (const [i, item] of items.entries()) {
           if (i > 0) await add.click();
           await dates.nth(i).fill(item.date);
           await boxes.nth(i).fill(item.text);
         }
-        const part = (name: string) => block.locator('.sl-row').first().locator('.rn-part', { hasText: name });
-        check(!(await part('留下的话').isVisible()), `${w}: nothing stays of a 近期动态 line unless a field is chosen`);
-        await part('过期后写进').locator('button', { hasText: '公开资料' }).click();
-        await part('换掉原文').locator('input').fill('住在山里');
+        const last = block.locator('.rn-last').first();
+        const line = last.locator('textarea');
+        const under = last.locator('.rn-under');
+        check((await line.getAttribute('placeholder')) === '不留', `${w}: an empty last box reads 不留`);
+        check(!(await under.isVisible()), `${w}: nothing stays of a 近期动态 line while its last box is empty`);
+        await line.fill('住在海边');
         check(
-          (await part('留下的话').locator('textarea').getAttribute('maxlength')) === '30',
-          `${w}: a 公开资料 line holds 30`,
+          (await under.isVisible()) && (await under.locator('select').inputValue()) === 'publicFacts',
+          `${w}: a line that stays asks where it goes, 公开资料 first`,
         );
-        await part('留下的话').locator('textarea').fill('住在海边');
+        check((await line.getAttribute('maxlength')) === '30', `${w}: a 公开资料 line holds 30`);
+        await under.locator('select').selectOption('speechHabit');
+        check((await line.getAttribute('maxlength')) === '50', `${w}: a line of any other field holds 50`);
+        await under.locator('select').selectOption('publicFacts');
         check((await add.isDisabled()) && (await boxes.count()) === 8, `${w}: 近期动态 stops at eight lines`);
-        const [date, box, del] = [
+        const boxOf = (selector: string) => block.locator(selector).first().boundingBox();
+        const [date, box, stays, grip, del, whole] = [
           await dates.first().boundingBox(),
           await boxes.first().boundingBox(),
-          await block.locator('button.sl-del').first().boundingBox(),
+          await line.boundingBox(),
+          await boxOf('.sl-row .sl-grip'),
+          await boxOf('.sl-row .sl-del'),
+          await boxOf('.sl-row'),
         ];
         check(
-          !!date && !!box && !!del && date.x + date.width <= box.x && box.x + box.width <= del.x && box.width > 200,
-          `${w}: a 近期动态 row is its date, its text and its × side by side`,
+          !!date && !!box && !!stays && Math.round(date.width) === 128 && Math.abs(box.width - stays.width) <= 1,
+          `${w}: a 近期动态 row is a date of 128 and two equal boxes (${date?.width}, ${box?.width}, ${stays?.width})`,
         );
-        const stays = await block.locator('.rn-lasting').first().boundingBox();
         check(
-          !!date && !!box && !!stays && stays.y >= box.y + box.height && Math.abs(stays.x - date.x) <= 1,
-          `${w}: what stays sits under the date and the words`,
+          Math.round(box!.x - date!.x - date!.width) === 8 &&
+            Math.round(stays!.x - box!.x - box!.width) === 8 &&
+            Math.abs(whole!.x + whole!.width - stays!.x - stays!.width) <= 1,
+          `${w}: the three stand 8 apart over the full width`,
         );
-        const row = await Promise.all(['换掉原文', '留下的话'].map((name) => part(name).boundingBox()));
+        check(new Set([date!.y, box!.y, stays!.y].map(Math.round)).size === 1, `${w}: the three boxes are on one line`);
         check(
-          row.every((one, i) => !!one && one.width > 150 && (i === 0 || one.x >= row[i - 1]!.x + row[i - 1]!.width)) &&
-            new Set(row.map((one) => Math.round(one!.y))).size === 1,
-          `${w}: the old words and the line are side by side`,
+          grip!.x >= stays!.x && grip!.x + grip!.width <= del!.x && del!.x + del!.width <= stays!.x + stays!.width,
+          `${w}: the handle and the × stand inside the last box`,
+        );
+        const heads = await block
+          .locator('.rn-head > span')
+          .evaluateAll((n: HTMLElement[]) => n.map((x) => [x.textContent, Math.round(x.getBoundingClientRect().x)]));
+        check(
+          JSON.stringify(heads) ===
+            JSON.stringify([
+              ['日期', Math.round(date!.x)],
+              ['发生了什么', Math.round(box!.x)],
+              ['8 天后写进永久设定', Math.round(stays!.x)],
+            ]),
+          `${w}: each column has its name above it (${JSON.stringify(heads)})`,
         );
         await block.evaluate((n: HTMLElement) => n.querySelector('.sl-row')!.scrollIntoView({ block: 'center' }));
         await wait(400);
@@ -631,6 +652,24 @@ try {
             (await shown(boxes)) === items.map((item) => item.text).join(),
           `${w}: the 近期动态 lines are there after a reload`,
         );
+        check((await line.inputValue()) === '住在海边', `${w}: and so is the line that stays`);
+        // the old words a line takes the place of come from 整理台: shown under it, kept by a save, never typed here
+        {
+          const d = await (await f.post(`characters/${people.xj}/detail`, {})).json();
+          const profile = structuredClone(d.draft.profile);
+          profile.template.recentNews[0].lasting.replaces = '住在山里';
+          await f.post(`characters/${people.xj}/save`, { expectedRevision: d.draft.revision, profile });
+          await page.reload();
+          await tab('身份与展示').click();
+          await wait();
+          check(
+            (await under.locator('.rn-replaces').textContent()) === '替换「住在山里」',
+            `${w}: a line that replaces old words says which`,
+          );
+          await boxes.nth(1).fill('改了第二件事。');
+          await save();
+          check((await newsOf())?.[0]?.lasting?.replaces === '住在山里', `${w}: and a save keeps them`);
+        }
         for (let left = items.length; left > 0; left--) {
           await block.locator('button.sl-del').first().click();
           await wait(120);

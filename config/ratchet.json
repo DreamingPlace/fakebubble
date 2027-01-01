@@ -15,7 +15,7 @@
       "kind": "css-selector-match",
       "files": ["apps/player-web/src/styles/main.css", "workers/apex-site/public/style.css"],
       "pattern": "#[A-Za-z_-][\\w-]*",
-      "baseline": 756
+      "baseline": 755
     },
     {
       "id": "css-important",
