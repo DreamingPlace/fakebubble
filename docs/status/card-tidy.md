@@ -7,8 +7,8 @@ marks and the players' points are untouched. The server action exists; there is 
 ## The action
 
 `POST …/admin/cocreation/card/tidy` with `{ characterId, notes: [{ id, ordinal }], requestId }` (`web-cocreation-relations.ts`,
-`cardTidy`). It needs 管理共创 (`cocreation.manage`) and the edit permission of that character, with the admin routes' CSRF and Origin
-checks. 1 to 20 notes, each one answer of a submission about that character; a 留言 and a relation note are refused
+`cardTidy`). It needs 共创收件箱 处理 (`cocreation.manage`) and the edit permission of that character, with the admin routes' CSRF and Origin
+checks. 1 to 20 notes, each one answer of a submission about that character; a 留言条 and a relation note are refused
 (`CARD_TIDY_NOTE_INVALID`).
 
 The answer:
@@ -37,7 +37,7 @@ with the reason. A note the model mentions nowhere is listed there too.
 
 The model names the words it contradicts and the server sets `kind` from that. A contradiction the model does not notice arrives as an
 `append`: the server cannot tell, so the administrator's reading stays the check. A note that contradicts a fact outside these fields
-(birth date, 基本事实, 成长背景 …) goes to `leftOut`.
+(birth date, 个人资料, 成长背景 …) goes to `leftOut`.
 
 ## The call
 
