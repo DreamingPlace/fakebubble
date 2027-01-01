@@ -237,6 +237,11 @@ test('answers are validated against the card list: unknown, duplicate, empty, ov
   assert.equal(bad(dialogue({ replies: ['字'.repeat(121)] })), 'COCREATION_TEXT_INVALID');
   assert.equal(ok(dialogue({ player: '字'.repeat(120), replies: ['字'.repeat(120)] })).ok, true);
   assert.equal(bad([{ cardId: 'dialogue', text: 'x' }]), 'INVALID_REQUEST', 'a dialogue card has no plain text');
+  const reply = (over: Record<string, unknown>) => dialogue({ cardId: 'theme-reply', ...over });
+  assert.equal(ok(reply({})).ok, true);
+  assert.equal(bad(reply({ replies: ['一', '二'] })), 'COCREATION_TEXT_INVALID', '「他会怎么回」 is one line');
+  assert.equal(bad(reply({ player: ' ' })), 'COCREATION_TEXT_INVALID', 'and needs its situation');
+  assert.equal(bad(reply({ wording: '瓜瓜会怎么回？' })), 'INVALID_REQUEST');
   const twelve = COCREATION_CARDS.slice(0, 12).map((card) =>
     card.kind === 'dialogue' ? { cardId: card.id, player: 'a', replies: ['b'] } : { cardId: card.id, text: 'a' },
   );

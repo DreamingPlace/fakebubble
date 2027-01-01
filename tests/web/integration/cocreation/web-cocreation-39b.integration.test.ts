@@ -28,7 +28,10 @@ import {
   CLIP_DIRECTION_PROMPT_SHA256,
 } from '../../../../apps/server/characters/clip-direction-prompt.ts';
 import { PROMPTS_V7 } from '../../../../apps/server/generation/prompts.generated.ts';
-import { COCREATION_THEMES, COCREATION_THEME_IDS } from '../../../../packages/contracts/cocreation-wordings.ts';
+import {
+  COCREATION_POOL_THEMES,
+  COCREATION_POOL_THEME_IDS,
+} from '../../../../packages/contracts/cocreation-wordings.ts';
 import { DomainError } from '../../../../packages/domain/errors.ts';
 import { T0, DAY, origin, tiersFixture } from '../../fixtures/invite-tiers.ts';
 import { sampleCastRaw, sampleId } from '../../fixtures/cast-sample.ts';
@@ -150,9 +153,9 @@ test('39b prompt: the new prompt is pinned (own hash) and the other pinned hashe
   assert.ok(big.length <= WORDINGS_USER_MAX);
 });
 
-test('39b parse: exactly five themes of six to ten wordings; bad ones are dropped, a short theme refuses the answer', () => {
+test('39b parse: exactly the themes with a pool, six to ten wordings; bad ones are dropped, a short theme refuses the answer', () => {
   const full = Object.fromEntries(
-    COCREATION_THEME_IDS.map((id) => [id, Array.from({ length: 12 }, (_, n) => `{name}问${id}${n}`)]),
+    COCREATION_POOL_THEME_IDS.map((id) => [id, Array.from({ length: 12 }, (_, n) => `{name}问${id}${n}`)]),
   );
   const ok = parseWordings(JSON.stringify({ wordings: full }))!;
   assert.equal(ok['theme-know'].length, 10, 'at most ten');
@@ -275,7 +278,7 @@ test('39b player: the sheet gets the ENABLED wordings only, text only, per chara
   const got = (s.asPlayer('wordings', { characterId: a }, ann)!.body as { themes: Record<string, string[]> }).themes;
   assert.deepEqual(got['theme-know']!.sort(), ['甲一{name}', '甲二{name}']);
   assert.deepEqual(got['theme-habit'], [], 'an empty pool: the sheet shows its plain default');
-  assert.deepEqual(Object.keys(got), [...COCREATION_THEME_IDS]);
+  assert.deepEqual(Object.keys(got), [...COCREATION_POOL_THEME_IDS]);
   const { pickWording, cocreationTheme } = await import('../../../../packages/contracts/cocreation-wordings.ts');
   const seen = new Set<string>();
   for (let i = 0; i < 20; i++)
@@ -298,6 +301,27 @@ test('39b player: the sheet gets the ENABLED wordings only, text only, per chara
   assert.equal(await code(() => s.asPlayer('wordings', { characterId: a, x: 1 }, ann)), 'INVALID_REQUEST');
   assert.equal(await code(() => s.asPlayer('wordings', { characterId: 'gone' }, ann)), 'NOT_FOUND');
   assert.equal(await code(() => s.asPlayer('wordings', { characterId: a }, ann, { method: 'GET' })), 'NOT_FOUND');
+});
+
+test('a theme without a pool takes no wording, and the stored wordings of a retired theme are neither offered nor deleted', async (t) => {
+  const s = setup(t);
+  const c = ids[0]!;
+  for (const themeId of ['theme-reply', 'theme-catchphrase'])
+    assert.equal(await code(() => add(s, c, themeId, '{name}？', `no-${themeId}`)), 'INVALID_REQUEST', themeId);
+  s.f.store.run(
+    `INSERT INTO web_cocreation_wordings(id,character_id,theme_id,text,enabled,source,created_at,updated_at)
+    VALUES ('old',?,'theme-catchphrase','{name}总说的那句',1,'manual',1,1)`,
+    c,
+  );
+  const listed = (await s.admin('wordings/list', {})) as { body: { themes: { id: string }[]; entries: unknown[] } };
+  assert.deepEqual(
+    listed.body.themes.map((theme) => theme.id),
+    [...COCREATION_POOL_THEME_IDS],
+  );
+  assert.deepEqual(listed.body.entries, []);
+  const got = s.asPlayer('wordings', { characterId: c }, s.player('ann'))!.body as { themes: Record<string, string[]> };
+  assert.ok(!JSON.stringify(got).includes('总说的那句'));
+  assert.equal(s.f.store.get<{ n: number }>('SELECT count(*) n FROM web_cocreation_wordings')!.n, 1);
 });
 
 test('39b submit: a theme answer carries the wording shown; the inbox shows theme and wording; an old card still works; both go with a purge', async (t) => {
@@ -383,7 +407,10 @@ function genSetup(t: test.TestContext) {
   const drafts = (n = 8) =>
     JSON.stringify({
       wordings: Object.fromEntries(
-        COCREATION_THEMES.map((theme) => [theme.id, Array.from({ length: n }, (_, i) => `{name}的${theme.label}${i}`)]),
+        COCREATION_POOL_THEMES.map((theme) => [
+          theme.id,
+          Array.from({ length: n }, (_, i) => `{name}的${theme.label}${i}`),
+        ]),
       ),
     });
   let reply: () => Promise<{
@@ -452,14 +479,14 @@ test('39b 生成: estimate first; the budget is reserved BEFORE the call; drafts
     requestId: 'g1',
     acknowledgeMicros: est.totalMicros,
   }))!.body as { added: number };
-  assert.equal(done.added, 40);
+  assert.equal(done.added, 32);
   assert.deepEqual(events.slice(0, 2), ['reserve:true', 'send'], 'reserve first');
   const pool = (
     (await s.admin('wordings/list', {})) as {
       body: { entries: { enabled: boolean; source: string; themeId: string }[] };
     }
   ).body.entries;
-  assert.equal(pool.length, 40);
+  assert.equal(pool.length, 32);
   assert.ok(
     pool.every((e) => !e.enabled && e.source === 'generated'),
     'nothing reaches players until switched on',
@@ -479,7 +506,7 @@ test('39b 生成: estimate first; the budget is reserved BEFORE the call; drafts
   assert.equal(events.filter((e) => e === 'send').length, 1, 'idempotent replay');
   assert.equal(
     ((await s.admin('wordings/list', {})) as { body: { entries: unknown[] } }).body.entries.length,
-    40,
+    32,
     'a replay adds nothing',
   );
   // switch one on: now (and only now) the player gets it
@@ -579,7 +606,7 @@ test('39b 生成: 全部生成 is one call per character, in console order; the 
   assert.equal(events.filter((e) => e === 'send').length, ids.length);
   assert.equal(
     ((await s.admin('wordings/list', {})) as { body: { entries: unknown[] } }).body.entries.length,
-    ids.length * 40,
+    ids.length * 32,
   );
   const none = setup(t);
   assert.equal(

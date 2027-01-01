@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import {
-  COCREATION_THEMES,
+  COCREATION_POOL_THEMES,
   COCREATION_WORDING_LIMITS,
   cocreationWordingOk,
-  type CocreationThemeId,
+  type CocreationPoolThemeId,
 } from '../../../packages/contracts/cocreation-wordings.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { WebPaidCall, type PaidCallSpec, type PaidRow, type PaidVerdict } from '../budget/web-paid-call.ts';
@@ -24,7 +24,7 @@ import { COCREATION_WORDINGS_PROMPT } from './web-cocreation-wordings-prompt.ts'
 export const WORDINGS_OUTPUT_TOKENS = 2400;
 export const WORDINGS_USER_MAX = 3800;
 export type WordingsInput = { name: string; personality: string; existing: string[] };
-export type WordingDrafts = Record<CocreationThemeId, string[]>;
+export type WordingDrafts = Record<CocreationPoolThemeId, string[]>;
 type Actor = { memberId: string; sessionId: string };
 interface Row extends PaidRow {
   character_id: string;
@@ -40,7 +40,7 @@ export function wordingsUserMessage(input: WordingsInput): string {
     JSON.stringify({
       name: clip(input.name, 20),
       personality: clip(input.personality, 300),
-      themes: COCREATION_THEMES.map(({ id, label }) => ({ id, label })),
+      themes: COCREATION_POOL_THEMES.map(({ id, label }) => ({ id, label })),
       existing,
     });
   let message = build();
@@ -63,13 +63,13 @@ export function parseWordings(text: string): WordingDrafts | null {
     const record = wordings as Record<string, unknown>;
     if (
       Object.keys(record).sort().join(',') !==
-      COCREATION_THEMES.map((t) => t.id)
+      COCREATION_POOL_THEMES.map((t) => t.id)
         .sort()
         .join(',')
     )
       return null;
     const out = {} as WordingDrafts;
-    for (const theme of COCREATION_THEMES) {
+    for (const theme of COCREATION_POOL_THEMES) {
       const list = record[theme.id];
       if (!Array.isArray(list)) return null;
       const seen = new Set<string>();

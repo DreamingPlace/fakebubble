@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
-import { COCREATION_THEMES, COCREATION_THEME_IDS } from '../../../packages/contracts/cocreation-wordings.ts';
+import { COCREATION_POOL_THEMES, COCREATION_POOL_THEME_IDS } from '../../../packages/contracts/cocreation-wordings.ts';
 import {
   COCREATION_LIMITS,
   COCREATION_PAIR_CARD,
@@ -890,7 +890,7 @@ export class WebCocreationRelations extends WebCocreation {
     );
     const themes = this.wordingsAvailable()
       ? this.pool.enabled(characterId)
-      : Object.fromEntries(COCREATION_THEME_IDS.map((id) => [id, [] as string[]]));
+      : Object.fromEntries(COCREATION_POOL_THEME_IDS.map((id) => [id, [] as string[]]));
     return { themes };
   }
   private wordingActor(auth: Auth, permission: 'cocreation.read' | 'cocreation.manage') {
@@ -901,7 +901,7 @@ export class WebCocreationRelations extends WebCocreation {
   /** 「题目」: every wording of every live character, characters in console order. cocreation.read. */
   wordingList(auth: Auth) {
     this.wordingActor(auth, 'cocreation.read');
-    return { themes: COCREATION_THEMES.map(({ id, label }) => ({ id, label })), ...this.pool.all() };
+    return { themes: COCREATION_POOL_THEMES.map(({ id, label }) => ({ id, label })), ...this.pool.all() };
   }
   wordingAdd(
     auth: Auth,

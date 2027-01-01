@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import {
-  COCREATION_THEME_IDS,
+  COCREATION_POOL_THEME_IDS,
   COCREATION_WORDING_LIMITS,
   cocreationWordingOk,
-  isThemeId,
-  type CocreationThemeId,
+  isPoolThemeId,
+  type CocreationPoolThemeId,
 } from '../../../packages/contracts/cocreation-wordings.ts';
 import { ensure } from '../../../packages/domain/errors.ts';
 import { consoleCharacterOrder } from '../characters/web-character-order.ts';
@@ -15,7 +15,7 @@ import type { WordingDrafts } from './web-cocreation-wordings-gen.ts';
 export type WordingEntry = {
   id: string;
   characterId: string;
-  themeId: CocreationThemeId;
+  themeId: CocreationPoolThemeId;
   text: string;
   enabled: boolean;
   source: 'manual' | 'generated';
@@ -23,7 +23,7 @@ export type WordingEntry = {
 interface Row {
   id: string;
   character_id: string;
-  theme_id: CocreationThemeId;
+  theme_id: CocreationPoolThemeId;
   text: string;
   enabled: number;
   source: 'manual' | 'generated';
@@ -38,7 +38,7 @@ const entry = (row: Row): WordingEntry => ({
   enabled: row.enabled === 1,
   source: row.source,
 });
-/** Wordings one bulk request may name (a character has at most 5 themes × 60 wordings). */
+/** Wordings one bulk request may name (a character has at most 4 themes × 60 wordings). */
 export const WORDING_BULK_MAX = 300;
 const sha = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const identifierOk = (value: unknown): value is string =>
@@ -66,31 +66,32 @@ export class WordingPool {
     );
   }
   /** The enabled wordings of one character per theme, for the player's sheet: text only, no ids and no switched-off entry. */
-  enabled(characterId: string): Record<CocreationThemeId, string[]> {
-    const out = Object.fromEntries(COCREATION_THEME_IDS.map((id) => [id, [] as string[]])) as Record<
-      CocreationThemeId,
+  enabled(characterId: string): Record<CocreationPoolThemeId, string[]> {
+    const out = Object.fromEntries(COCREATION_POOL_THEME_IDS.map((id) => [id, [] as string[]])) as Record<
+      CocreationPoolThemeId,
       string[]
     >;
-    for (const row of this.store.all<{ theme_id: CocreationThemeId; text: string }>(
+    for (const row of this.store.all<{ theme_id: CocreationPoolThemeId; text: string }>(
       'SELECT theme_id,text FROM web_cocreation_wordings WHERE character_id=? AND enabled=1 ORDER BY created_at,id',
       characterId,
     ))
       out[row.theme_id]?.push(row.text);
     return out;
   }
-  /** Every entry of every live character (the console's 「题目」), with the characters in console order. */
+  /** Every entry of every live character (the console's 「题目」), with the characters in console order; wordings of a retired theme stay stored. */
   all() {
     const order = consoleCharacterOrder(this.store).filter((id) => this.characterOk(id));
     const rank = new Map(order.map((id, at) => [id, at] as const));
     const entries = this.store
       .all<Row>('SELECT * FROM web_cocreation_wordings ORDER BY created_at,id')
-      .filter((row) => rank.has(row.character_id))
+      .filter((row) => rank.has(row.character_id) && isPoolThemeId(row.theme_id))
       .map(entry);
     return { order, entries };
   }
   forCharacter(characterId: string) {
     return this.store
       .all<Row>('SELECT * FROM web_cocreation_wordings WHERE character_id=? ORDER BY created_at,id', characterId)
+      .filter((row) => isPoolThemeId(row.theme_id))
       .map(entry);
   }
   private count(characterId: string, themeId: string) {
@@ -112,12 +113,12 @@ export class WordingPool {
   add(input: { characterId: unknown; themeId: unknown; text: unknown; enabled: unknown; requestId: unknown }) {
     ensure(
       identifierOk(input.requestId) &&
-        isThemeId(input.themeId) &&
+        isPoolThemeId(input.themeId) &&
         cocreationWordingOk(input.text) &&
         typeof input.enabled === 'boolean',
       'INVALID_REQUEST',
     );
-    const themeId = input.themeId as CocreationThemeId,
+    const themeId = input.themeId as CocreationPoolThemeId,
       text = input.text as string,
       enabled = input.enabled as boolean,
       requestId = input.requestId as string;
@@ -221,7 +222,7 @@ export class WordingPool {
   landDrafts(characterId: string, requestId: string, drafts: WordingDrafts) {
     const now = this.now();
     let added = 0;
-    for (const themeId of COCREATION_THEME_IDS) {
+    for (const themeId of COCREATION_POOL_THEME_IDS) {
       const have = new Set(
         this.store
           .all<{ text: string }>(

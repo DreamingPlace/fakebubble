@@ -1,7 +1,8 @@
 /**
  * 共创 sheet: five theme cards for one official character, then the fixed card 「{name}的一天都会干什么？」 (six optional parts), then
- * the relationship card (the first step of that flow, shown directly). Each theme shows ONE question picked at
+ * the relationship card (the first step of that flow, shown directly). Each text theme shows ONE question picked at
  * random from the character's enabled wording pool (the plain default of the theme when the pool is empty), when the sheet opens and on ↻.
+ * 「他会怎么回」 has a fixed question and two boxes, a situation and the character's line; it is handed over only with both.
  * The player writes what they like, skips the rest, and hands everything written so far over in one go; the note records the theme and the
  * exact question shown. Nothing is reviewed or answered; the only feedback is a thank-you. Drafts live in memory only (never
  * localStorage), so they survive closing the sheet but not a page reload.
@@ -107,6 +108,9 @@ export const cocreationCopy = {
   skip: '跳过',
   clear: '清除这张',
   close: '关闭',
+  /** The two boxes of 「他会怎么回」. */
+  replySituation: '情境',
+  replyLine: (name: string) => `${name}回`,
   errors: {
     COCREATION_DAILY_LIMIT: '有的问题今天已经回答过了，明天再来吧',
     COCREATION_IP_LIMIT: '今天的共创次数用完了，明天再来吧',
@@ -157,11 +161,19 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
   const used = new Set<string>();
   // The fixed card 「一天」 has the id 'day' on the deck; its six parts are kept as the ordinary drafts `day-<part>`.
   const DAY = 'day';
-  const partWritten = (part: DayPart) => (draft.text.get(dayCardId(part)) ?? '').trim() !== '';
+  const filled = (key: string) => (draft.text.get(key) ?? '').trim() !== '';
+  const partWritten = (part: DayPart) => filled(dayCardId(part));
+  /** 「他会怎么回」 keeps its two boxes as the drafts below; its one answer is a dialogue, complete only with both. */
+  const REPLY = 'theme-reply';
+  const REPLY_SITUATION = `${REPLY}:situation`;
+  const REPLY_LINE = `${REPLY}:line`;
   const isWritten = (id: string) =>
-    id === DAY
-      ? !used.has(DAY) && DAY_PARTS.some(partWritten)
-      : !used.has(id) && (draft.text.get(id) ?? '').trim() !== '';
+    !used.has(id) &&
+    (id === DAY
+      ? DAY_PARTS.some(partWritten)
+      : id === REPLY
+        ? filled(REPLY_SITUATION) && filled(REPLY_LINE)
+        : filled(id));
   /** The answers' card ids in the order they were first written (a part of 一天 is one answer of its own). */
   const writtenIds = () => [
     ...draft.order.filter((id) => dayPartOf(id) === null && isWritten(id)),
@@ -326,7 +338,8 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     const question = questionOf(id);
     if (ref.prompt.textContent !== question) {
       ref.prompt.textContent = question;
-      if (id !== DAY) ref.area.setAttribute('aria-label', question);
+      // A box of a card with several keeps its own label.
+      if (ref.theme?.kind === 'text') ref.area.setAttribute('aria-label', question);
     }
     ref.prompt.className = `cc-prompt${question === '' ? '' : ' is-shown'}`;
   };
@@ -400,8 +413,9 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     });
     return { theme, root, open: face, prompt, editor, area, skip, cta };
   };
-  /** The fixed 「一天」 card. Six optional parts, each its own box; at least one must be written to hand the card in. */
-  const buildDayCard = (): CardRefs => {
+  type Part = { key: string; name: string; label: string; max: number; rows: number };
+  /** A card of several labelled boxes: the six optional parts of 「一天」, and the two of 「他会怎么回」. */
+  const buildPartsCard = (cardId: string, theme: CocreationTheme | null, parts: readonly Part[]): CardRefs => {
     const badge = h('span', { class: 'cc-badge', text: cocreationCopy.written });
     const cta = h('span', { class: 'cc-cta', text: cocreationCopy.write });
     const prompt = h('span', { class: 'cc-prompt' });
@@ -415,18 +429,16 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     const editor = h('div', { class: 'cc-editor cc-day-editor', hidden: true });
     const done = h('button', { class: 'cc-done', text: cocreationCopy.done, attrs: { type: 'button' } });
     const skip = h('button', { class: 'cc-skip', text: cocreationCopy.skip, attrs: { type: 'button' } });
-    const rows = DAY_PARTS.map((part, at) => {
-      const id = dayCardId(part);
-      const max = DAY_PART_MAX[part];
+    const rows = parts.map(({ key: id, name: part, label, max, rows: lines }, at) => {
       const mark = h('i', { class: 'cc-day-ok', text: '✓', attrs: { 'aria-hidden': 'true' } });
       const area = h('textarea', {
         class: 'cc-area',
         attrs: {
-          rows: part === 'whole' ? '4' : '2',
+          rows: String(lines),
           maxlength: String(max),
           placeholder: '写在这里…',
-          'aria-label': DAY_PART_LABELS[part],
-          enterkeyhint: at === DAY_PARTS.length - 1 ? 'done' : 'next',
+          'aria-label': label,
+          enterkeyhint: at === parts.length - 1 ? 'done' : 'next',
           'data-part': part,
         },
       });
@@ -442,19 +454,20 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
         if (next !== area.value) area.value = next;
         count.textContent = counter(next, max);
         draft.text.set(id, next);
-        if (next.trim() !== '' && !draft.order.includes(id)) draft.order.push(id);
+        noteWritten(theme ? cardId : id);
         paintMark();
         refresh();
       });
       return {
-        part,
+        id,
+        max,
         area,
         count,
         paintMark,
         node: h(
           'label',
           { class: 'cc-day-part', attrs: { 'data-part': part } },
-          h('span', { class: 'cc-day-label' }, DAY_PART_LABELS[part], mark),
+          h('span', { class: 'cc-day-label' }, label, mark),
           area,
           h('span', { class: 'cc-meta' }, count),
         ),
@@ -468,24 +481,53 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
         event.preventDefault();
         const next = rows[at + 1];
         if (next) next.area.focus?.();
-        else toggle(DAY, false);
+        else toggle(cardId, false);
       }),
     );
     editor.append(...rows.map((row) => row.node), h('div', { class: 'cc-actions' }, skip, done));
-    const root = h('article', { class: 'cc-card cc-day', attrs: { role: 'listitem', 'data-card': DAY } }, face, editor);
-    face.addEventListener('click', () => toggle(DAY));
-    done.addEventListener('click', () => toggle(DAY, false));
+    const root = h('article', { class: 'cc-card', attrs: { role: 'listitem', 'data-card': cardId } }, face, editor);
+    face.addEventListener('click', () => toggle(cardId));
+    done.addEventListener('click', () => toggle(cardId, false));
     skip.addEventListener('click', () => {
       for (const row of rows) {
-        draft.text.delete(dayCardId(row.part));
+        draft.text.delete(row.id);
         row.area.value = '';
-        row.count.textContent = counter('', DAY_PART_MAX[row.part]);
+        row.count.textContent = counter('', row.max);
         row.paintMark();
       }
-      toggle(DAY, false);
+      toggle(cardId, false);
     });
-    return { theme: null, root, open: face, prompt, editor, area: rows[0]!.area, skip, cta };
+    return { theme, root, open: face, prompt, editor, area: rows[0]!.area, skip, cta };
   };
+  const buildDayCard = () =>
+    buildPartsCard(
+      DAY,
+      null,
+      DAY_PARTS.map((part) => ({
+        key: dayCardId(part),
+        name: part,
+        label: DAY_PART_LABELS[part],
+        max: DAY_PART_MAX[part],
+        rows: part === 'whole' ? 4 : 2,
+      })),
+    );
+  const buildReplyCard = (theme: CocreationTheme) =>
+    buildPartsCard(REPLY, theme, [
+      {
+        key: REPLY_SITUATION,
+        name: 'situation',
+        label: cocreationCopy.replySituation,
+        max: COCREATION_LIMITS.dialoguePlayer,
+        rows: 2,
+      },
+      {
+        key: REPLY_LINE,
+        name: 'line',
+        label: cocreationCopy.replyLine(name),
+        max: COCREATION_LIMITS.dialogueReply,
+        rows: 2,
+      },
+    ]);
   const noteWritten = (id: string) => {
     if (isWritten(id) && !draft.order.includes(id)) draft.order.push(id);
   };
@@ -545,7 +587,7 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     refs.clear();
     const ids = deckIds();
     const cards = COCREATION_THEMES.map((theme) => {
-      const ref = buildCard(theme);
+      const ref = theme.id === REPLY ? buildReplyCard(theme) : buildCard(theme);
       refs.set(theme.id, ref);
       return ref.root;
     });
@@ -573,11 +615,21 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
   });
 
   const answers = (): CocreationAnswer[] =>
-    writtenIds().map((id) =>
-      dayPartOf(id)
-        ? { cardId: id, text: (draft.text.get(id) ?? '').trim() }
-        : { cardId: id, text: (draft.text.get(id) ?? '').trim(), wording: questionOf(id) },
-    );
+    writtenIds().map((id) => {
+      const textOf = (key: string) => (draft.text.get(key) ?? '').trim();
+      if (dayPartOf(id)) return { cardId: id, text: textOf(id) };
+      if (id === REPLY) return { cardId: id, player: textOf(REPLY_SITUATION), replies: [textOf(REPLY_LINE)] };
+      return { cardId: id, text: textOf(id), wording: questionOf(id) };
+    });
+  /** The empty box of a half-written 「他会怎么回」, or null. Handing over spends the draft, so a half is never left behind unseen. */
+  const missingReplyBox = () => {
+    if (used.has(REPLY) || filled(REPLY_SITUATION) === filled(REPLY_LINE)) return null;
+    return refs
+      .get(REPLY)!
+      .root.querySelector<HTMLTextAreaElement>(
+        `textarea[data-part="${filled(REPLY_SITUATION) ? 'line' : 'situation'}"]`,
+      );
+  };
   const show = (message: string) => {
     notice.textContent = message;
     notice.hidden = message === '';
@@ -587,6 +639,12 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     if (busy || closed) return;
     const payload = answers();
     if (payload.length === 0 || allUsed()) return;
+    const missing = missingReplyBox();
+    if (missing) {
+      toggle(REPLY, true);
+      missing.focus?.();
+      return;
+    }
     const checked = validateCocreationAnswers(payload);
     if (!checked.ok) {
       show(cocreationCopy.errors[checked.code] ?? cocreationCopy.errors.unknown!);

@@ -11,7 +11,7 @@ import {
 import { WebCocreationRelations } from '../../../../apps/server/cocreation/web-cocreation-relations.ts';
 import { DetailedError, DomainError } from '../../../../packages/domain/errors.ts';
 import { defaultSchedule } from '../../../../packages/domain/defaults.ts';
-import { COCREATION_THEMES } from '../../../../packages/contracts/cocreation-wordings.ts';
+import { cocreationTheme } from '../../../../packages/contracts/cocreation-wordings.ts';
 import { DAY, T0, origin, tiersFixture } from '../../fixtures/invite-tiers.ts';
 import { sampleCastRaw } from '../../fixtures/cast-sample.ts';
 import { compileCastViewDetailed } from '../../../../apps/server/cast/cast-compile.ts';
@@ -183,7 +183,7 @@ const profileText = (s: Setup, id: string) => {
 /** 20 answers: eight character answers of different cards (themes, 一天, dialogue) spread over three characters, and twelve more. */
 function twenty(s: Setup) {
   const items: { item: Item; text: string; author: { principalId: string } }[] = [];
-  const theme = COCREATION_THEMES.find((x) => x.id === 'theme-catchphrase')!;
+  const theme = cocreationTheme('theme-catchphrase')!;
   let k = 0;
   const push = (
     who: { token: string; principalId: string },
@@ -309,6 +309,43 @@ test('55: adopt 20 in one bulk action (three characters and relations) after a p
   const groups = readDraft(s.f.store as never).doc.groups;
   assert.equal(groups.length, 2);
   assert.equal(s.f.store.get<{ n: number }>('SELECT count(*) n FROM web_cast_publications')!.n, 0);
+});
+
+test('a 「他会怎么回」 note is adopted into 说话样本; a note of the retired 「他的口头禅」 keeps its theme and goes into 说话风格', (t) => {
+  const s = setup(t);
+  const reply = s.card(s.player(), 'jojo', [
+    { cardId: 'theme-reply', player: '你说今天好累', replies: ['那就别动，我来'] },
+  ]);
+  const old = s.card(s.player(), 'jojo', [
+    { cardId: 'theme-catchphrase', text: '又来了', wording: 'JOJO常挂在嘴边的话' },
+  ]);
+  assert.deepEqual(
+    s.f.store
+      .all(
+        'SELECT card_id,target_field,kind FROM web_cocreation_answers WHERE submission_id IN (?,?) ORDER BY card_id',
+        reply.submissionId,
+        old.submissionId,
+      )
+      .map((row) => ({ ...(row as object) })),
+    [
+      { card_id: 'theme-catchphrase', target_field: 'speechStyle', kind: 'text' },
+      { card_id: 'theme-reply', target_field: 'dialogueExamples', kind: 'dialogue' },
+    ],
+  );
+  assert.equal(cocreationTheme('theme-catchphrase')!.label, '他的口头禅');
+  const before = s.characters.detail(s.f.owner, 'jojo').published!.profile.template.authorCanon?.settings ?? {};
+  const results = adopt(s, [
+    { id: reply.submissionId, ordinal: 0 },
+    { id: old.submissionId, ordinal: 0 },
+  ]);
+  assert.ok(results.every((r) => r.ok));
+  const { settings } = s.characters.detail(s.f.owner, 'jojo').draft!.profile.template.authorCanon!;
+  const samples = (settings as { dialogueExamples: unknown[] }).dialogueExamples;
+  assert.deepEqual(samples, [
+    ...((before as { dialogueExamples?: unknown[] }).dialogueExamples ?? []),
+    { situation: '日常闲聊', player: '你说今天好累', reply: ['那就别动，我来'] },
+  ]);
+  assert.match(String((settings as { speechStyle: unknown }).speechStyle), /又来了/);
 });
 
 test('55: an answer already adopted answers duplicate and pays nothing again; a failure is named per item and the rest go on', (t) => {

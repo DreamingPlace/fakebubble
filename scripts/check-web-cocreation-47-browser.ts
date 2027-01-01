@@ -40,6 +40,7 @@ const f = await startConsoleFixture({});
 const pw = loadPlaywright();
 const ANDROID_UA =
   'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
+const REPLY_TEXT = { situation: '你说今天好累，什么都不想做', line: '那就别动，我来' };
 const DAY_TEXT = { morning: '一睁眼先去喂猫，再慢慢煮咖啡', whole: '休息日就窝在阳台晒太阳' };
 
 type Run = { name: string; browser: unknown; device: Record<string, unknown>; touch: boolean };
@@ -208,7 +209,7 @@ async function everyStep() {
       .evaluateAll((els: Element[]) => els.map((e) => e.getAttribute('data-card')));
     check(
       JSON.stringify(titles) ===
-        JSON.stringify(['theme-know', 'theme-experience', 'theme-habit', 'theme-catchphrase', 'theme-recent']),
+        JSON.stringify(['theme-know', 'theme-experience', 'theme-habit', 'theme-reply', 'theme-recent']),
       `${tag}: five themes in order (${titles})`,
     );
     check(
@@ -224,7 +225,7 @@ async function everyStep() {
     );
     check((await prompt('theme-habit')) === '瓜瓜睡前一定会做什么？', `${tag}: a pool of one shows that wording`);
     check((await prompt('theme-experience')) === '瓜瓜经历过哪些事？', `${tag}: an empty pool shows the plain default`);
-    check((await prompt('theme-catchphrase')) === '瓜瓜常挂在嘴边的话', `${tag}: plain default 口头禅`);
+    check((await prompt('theme-reply')) === '瓜瓜会怎么回？', `${tag}: the fixed question of 他会怎么回`);
     check((await prompt('theme-recent')) === '瓜瓜最近在忙什么？', `${tag}: plain default 近况`);
     for (const old of ['生气时', '怎么安慰人', '被夸时', '小秘密', '怪癖', '随便写点什么'])
       check(!(await page.locator('.cc-sheet').innerText()).includes(old), `${tag}: the old card “${old}” is gone`);
@@ -248,6 +249,38 @@ async function everyStep() {
     await press('.cc-shuffle');
     await wait(400);
     check((await prompt('theme-know')) === swapped, `${tag}: a written theme keeps its question over ↻`);
+    // 「他会怎么回」: two labelled boxes inside the card, and it counts only with both
+    await press('[data-card="theme-reply"] .cc-face');
+    const reply = page.locator('[data-card="theme-reply"]');
+    await reply.locator('textarea').first().waitFor({ state: 'visible', timeout: 4000 });
+    await wait(450);
+    const replyLabels = (await reply.locator('.cc-day-label').allInnerTexts()).map((l: string) =>
+      l.replace(/[✓\s]/g, ''),
+    );
+    check(
+      JSON.stringify(replyLabels) === JSON.stringify(['情境', '瓜瓜回']),
+      `${tag}: 他会怎么回 boxes (${replyLabels})`,
+    );
+    check(
+      await reply.evaluate((card: Element) => {
+        const host = card.getBoundingClientRect();
+        return [...card.querySelectorAll('textarea, .cc-actions button')].every((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.left >= host.left - 1 && r.right <= host.right + 1;
+        });
+      }),
+      `${tag}: every control of 他会怎么回 stays inside the card`,
+    );
+    await shot('1b-reply-open');
+    await reply.locator('textarea[data-part="situation"]').fill(REPLY_TEXT.situation);
+    check(
+      (await page.locator('.cc-progress').innerText()).trim() === '1 / 6',
+      `${tag}: a situation alone does not count`,
+    );
+    await reply.locator('textarea[data-part="line"]').fill(REPLY_TEXT.line);
+    check((await page.locator('.cc-progress').innerText()).trim() === '2 / 6', `${tag}: with both boxes it counts`);
+    await shot('1c-reply-written');
+    await reply.locator('.cc-done').click();
     if (touch) {
       // hand the theme note over (the inbox below shows its theme and the exact question), then open a new sheet
       const handed: unknown[] = [];
@@ -258,11 +291,14 @@ async function everyStep() {
       await press('.cc-send');
       await page.locator('.cc-thanks:not([hidden])').waitFor({ timeout: 5000 });
       await shot('2b-thanks');
-      const answers = (handed[0] as { answers: { cardId: string; text: string; wording: string }[] } | undefined)
-        ?.answers;
+      const answers = (handed[0] as { answers: unknown[] } | undefined)?.answers;
       check(
-        !!answers && answers.length === 1 && answers[0]!.cardId === 'theme-know' && answers[0]!.wording === swapped,
-        `${tag}: the note records the theme and the exact question shown (${JSON.stringify(answers)})`,
+        JSON.stringify(answers) ===
+          JSON.stringify([
+            { cardId: 'theme-know', text: '很会逗人，嘴硬心软', wording: swapped },
+            { cardId: 'theme-reply', player: REPLY_TEXT.situation, replies: [REPLY_TEXT.line] },
+          ]),
+        `${tag}: the notes record the theme and the exact question shown, a reply as a dialogue (${JSON.stringify(answers)})`,
       );
       await page.locator('.cc-sheet').waitFor({ state: 'detached', timeout: 8000 });
       await wait(500);
@@ -595,7 +631,7 @@ async function wordingPool() {
   );
   if (shots) await admin.screenshot({ path: join(shots, 'cocreation-47-pool-wordings-1440.png'), fullPage: true });
   // add, edit, switch, delete
-  const theme = guagua.locator('[data-theme="theme-catchphrase"]');
+  const theme = guagua.locator('[data-theme="theme-recent"]');
   await theme.locator('.cw-new').fill('{name}总爱说的那句');
   await theme.locator('.cw-add').click();
   await theme.locator('.cw-row').first().waitFor({ timeout: 4000 });
@@ -628,7 +664,7 @@ async function wordingPool() {
   await guagua.locator('[data-source="generated"]').first().waitFor({ timeout: 10_000 });
   await quietWait(admin, 600);
   const generated = await guagua.locator('[data-source="generated"]').count();
-  check(generated === 40, `admin: 8 drafts for each of the five themes (${generated})`);
+  check(generated === 32, `admin: 8 drafts for each of the four themes with a pool (${generated})`);
   check(
     (await guagua.locator('[data-source="generated"][data-enabled="true"]').count()) === 0,
     'admin: the drafts land switched OFF',
@@ -795,7 +831,7 @@ try {
             'theme-know',
             'theme-experience',
             'theme-habit',
-            'theme-catchphrase',
+            'theme-reply',
             'theme-recent',
             'day',
             'relation',
