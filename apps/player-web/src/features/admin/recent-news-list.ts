@@ -13,6 +13,7 @@ import { dateField, type DateField } from './ui/date-field.ts';
 import { dragOrder } from './ui/drag-order.ts';
 import { growBox } from './ui/grow-box.ts';
 import { dragHandle, enterRow, liveRegion, movedSentence, removeButton } from './ui/item-controls.ts';
+import { segmented } from './ui/segmented.ts';
 import { markDirty } from './ui/unsaved.ts';
 
 /**
@@ -32,7 +33,7 @@ type Row = {
   handle: HTMLElement;
   date: DateField;
   text: HTMLTextAreaElement;
-  field: HTMLSelectElement;
+  field: { value: LastingField | '' };
   replaces: HTMLInputElement;
   line: HTMLTextAreaElement;
   /** The two parts that only an item with a lasting line has. */
@@ -60,7 +61,7 @@ export function recentNewsList(initial: readonly RecentNewsItem[], onChange: () 
     ...(r.field.value
       ? {
           lasting: {
-            field: r.field.value as LastingField,
+            field: r.field.value,
             text: r.line.value.trim(),
             ...(r.replaces.value.trim() ? { replaces: r.replaces.value } : {}),
           },
@@ -72,7 +73,6 @@ export function recentNewsList(initial: readonly RecentNewsItem[], onChange: () 
       const nth = `${LABEL} 第 ${i + 1} 条`;
       r.date.input.setAttribute('aria-label', `${nth}的日期`);
       r.text.setAttribute('aria-label', nth);
-      r.field.setAttribute('aria-label', `${nth}过期后写进`);
       r.replaces.setAttribute('aria-label', `${nth}过期后换掉的原文`);
       r.line.setAttribute('aria-label', `${nth}过期后留下的话`);
       r.handle.setAttribute('aria-label', `${LABEL}第 ${i + 1} 条：拖动排序（键盘：Alt+↑ / Alt+↓）`);
@@ -105,18 +105,12 @@ export function recentNewsList(initial: readonly RecentNewsItem[], onChange: () 
     const text = growBox(h('textarea'), 'one');
     text.value = item?.text ?? '';
     text.maxLength = RECENT_NEWS_MAX_LENGTH;
-    const field = h(
-      'select',
-      {},
-      h('option', { attrs: { value: '' }, text: '不留' }),
-      ...LASTING_FIELDS.map((name) =>
-        h('option', {
-          attrs: { value: name },
-          text: LASTING_FIELD_LABELS[name],
-        }),
-      ),
+    const field = segmented<LastingField | ''>(
+      `${LABEL}过期后写进`,
+      [{ id: '', label: '不留' }, ...LASTING_FIELDS.map((id) => ({ id, label: LASTING_FIELD_LABELS[id] }))],
+      item?.lasting?.field ?? '',
+      () => touched(),
     );
-    field.value = item?.lasting?.field ?? '';
     const replaces = h('input', { attrs: { type: 'text' } });
     replaces.value = item?.lasting?.replaces ?? '';
     replaces.maxLength = CORE_FIELD_MAX;
@@ -129,7 +123,7 @@ export function recentNewsList(initial: readonly RecentNewsItem[], onChange: () 
     const lasting = h(
       'div',
       { class: 'rn-lasting' },
-      h('div', { class: 'rn-part' }, h('span', { text: '过期后写进' }), field),
+      h('div', { class: 'rn-part' }, h('span', { text: '过期后写进' }), field.root),
       ...parts,
     );
     const del = removeButton(`删除${LABEL}`, 'ad-remove sl-del');
@@ -156,10 +150,10 @@ export function recentNewsList(initial: readonly RecentNewsItem[], onChange: () 
       parts,
       del,
     };
-    for (const control of [date.input, text, field, replaces, line]) {
+    for (const control of [date.input, text, replaces, line]) {
       const was = control.value;
       control.setAttribute('data-was', was);
-      control.addEventListener(control === field ? 'change' : 'input', () => {
+      control.addEventListener('input', () => {
         markDirty(control, control.value !== was);
         touched();
       });
@@ -203,9 +197,9 @@ export function recentNewsList(initial: readonly RecentNewsItem[], onChange: () 
     read: () => rows.filter((r) => !blank(r)).map(itemOf),
     setDisabled: (disabled) => {
       locked = disabled;
-      for (const c of root.querySelectorAll<
-        HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | HTMLButtonElement
-      >('input,textarea,select,button')) {
+      for (const c of root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement>(
+        'input,textarea,button',
+      )) {
         c.dataset.locked = String(disabled);
         c.disabled = disabled;
       }
