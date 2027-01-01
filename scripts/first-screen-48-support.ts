@@ -4,13 +4,17 @@
  * edge would:
  *   - GET /bootstrap with no token and no cookie -> 403 TURNSTILE_REQUIRED (the page then loads the real Turnstile script and solves it
  *     with Cloudflare's published TEST site key, which always passes);
+ *   - POST /account/request-code and /account/login with no token -> the same 403;
  *   - GET /account names that site key in its features (that is how the page learns it).
- * Nothing here is a secret: 1x00000000000000000000AA is Cloudflare's documented always-pass test key.
+ * Nothing here is a secret: both keys are Cloudflare's documented test keys.
  */
 // biome-ignore lint/suspicious/noExplicitAny: untyped optional tool
 type Any = any;
 import { playerCsp, playerLink } from '../apps/server/cloudflare/web-assets.ts';
+/** Always passes, with nothing to see. */
 export const TEST_SITE_KEY = '1x00000000000000000000AA';
+/** Always asks for a click, and passes after it. */
+export const CLICK_SITE_KEY = '3x00000000000000000000FF';
 
 /** Chrome DevTools-style profiles. "Fast 4G" is the acceptance profile (with a 4x CPU slowdown); "Slow 4G" is the harsher one. */
 export const PROFILES = {
@@ -50,6 +54,8 @@ export interface TurnstileStats {
   refused: number;
   /** bootstrap calls that carried a token */
   withToken: number;
+  /** code requests and logins that carried a token, in order */
+  accountTokens: string[];
   /** every request that was not a GET, in order, with the number of bootstraps that had passed by then */
   writes: { call: string; sessionsBefore: number }[];
 }
@@ -57,9 +63,15 @@ export interface TurnstileStats {
 export async function turnstileRoutes(
   context: Any,
   origin: string,
+  /** Read at every request: a caller that changes `siteKey` changes it for the next page load. */
   options: { siteKey?: string; catalogKey?: boolean } = {},
 ) {
-  const stats: TurnstileStats = { refused: 0, withToken: 0, writes: [] };
+  const stats: TurnstileStats = { refused: 0, withToken: 0, accountTokens: [], writes: [] };
+  const refusal = {
+    status: 403,
+    contentType: 'application/json',
+    body: JSON.stringify({ error: { code: 'TURNSTILE_REQUIRED', requestId: null, retryAfterMs: null } }),
+  };
   let sessions = 0;
   const base = '/api/web/provider';
   // The page's CSP names Cloudflare's hosts only when the edge runs with TURNSTILE_ENABLED; the local server has no such switch, so the
@@ -84,14 +96,16 @@ export async function turnstileRoutes(
       const token = request.headers()['x-turnstile-token'];
       if (!token && (await context.cookies(origin)).length === 0) {
         stats.refused++;
-        return route.fulfill({
-          status: 403,
-          contentType: 'application/json',
-          body: JSON.stringify({ error: { code: 'TURNSTILE_REQUIRED', requestId: null, retryAfterMs: null } }),
-        });
+        return route.fulfill(refusal);
       }
       if (token) stats.withToken++;
       sessions++;
+      return route.continue();
+    }
+    if (path === '/account/request-code' || path === '/account/login') {
+      const token = request.headers()['x-turnstile-token'];
+      if (!token) return route.fulfill(refusal);
+      stats.accountTokens.push(path);
       return route.continue();
     }
     // the real edge puts the PUBLIC site key into the catalog answer; the local server has no key, so the route adds it.

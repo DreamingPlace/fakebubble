@@ -154,7 +154,7 @@ test('the gate: starts once, ready resolves every waiting action, a failure wait
   assert.equal(await gate.require(), gate.live);
 });
 
-test('the gate: a closed sheet drops the waiting actions; a click-wanting widget is a state of its own', async () => {
+test('the gate: a closed sheet drops the waiting actions', async () => {
   let finish: (() => void) | undefined;
   const gate = new SessionGate(
     new ProviderApi(),
@@ -165,10 +165,6 @@ test('the gate: a closed sheet drops the waiting actions; a click-wanting widget
     () => 'ran',
     (error: Error) => error.message,
   );
-  gate.phase('interactive');
-  assert.equal(gate.state, 'interactive');
-  gate.phase('solving');
-  assert.equal(gate.state, 'connecting');
   gate.cancel();
   assert.equal(await waiting, 'SESSION_WAIT_CANCELLED');
   finish?.();

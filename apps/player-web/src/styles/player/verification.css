@@ -65,7 +65,8 @@
 }
 .vs-widget {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   min-height: 0;
 }
 .vs-retry {
