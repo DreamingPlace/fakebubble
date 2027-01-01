@@ -965,6 +965,44 @@ try {
     `角色工作台: the status line reads "${title.line}" (the role goes there)`,
   );
 
+  // The red dot of new notes: a link to 共创收件箱 on that character's new notes; it goes with the last of them (JOJO has one).
+  const redDot = page.locator('.admin-pick-row:has([data-character="jojo"]) a.admin-pick-st');
+  const redCount = page.locator('.admin-pick-row:has([data-character="jojo"]) .cocreation-badge');
+  check((await redDot.count()) === 1, '角色工作台 rail: JOJO is open and its red dot is gone');
+  for (const mark of [redDot, redCount])
+    check(
+      (await mark.getAttribute('title')) === '1 条新投稿 · 去共创收件箱处理',
+      `角色工作台 rail: the red dot's tip is "${await mark.getAttribute('title')}"`,
+    );
+  await shot('rail-red-dot');
+  await redDot.hover();
+  await wait(500);
+  await shot('rail-red-dot-hover');
+  await redDot.click();
+  await page.locator('.cc-row').first().waitFor({ timeout: 10_000 });
+  const arrived = await page.evaluate(() => ({
+    hash: location.hash,
+    pressed: [...document.querySelectorAll('#admin-cocreation .cc-layout .cc-filter-chip[aria-pressed="true"]')].map(
+      (n) => (n.textContent ?? '').replace(/ \d+$/, ''),
+    ),
+  }));
+  check(
+    arrived.hash === '#/cocreation/jojo' && arrived.pressed.join() === '新,JOJO',
+    `角色工作台 rail: the red dot opened ${arrived.hash} with ${arrived.pressed.join()} pressed`,
+  );
+  await shot('rail-red-dot-inbox');
+  await page.getByRole('button', { name: '整条标为已处理' }).click();
+  await page.waitForFunction(() => !document.querySelector('.cc-row'), null, { timeout: 10_000 });
+  await page.locator('.admin-nav [data-page="characters"]').click();
+  await page.locator('.wb-roster .admin-pick').first().waitFor({ timeout: 10_000 });
+  await wait(900);
+  check(
+    (await redDot.count()) === 0 && (await redCount.count()) === 0,
+    '角色工作台 rail: the red dot stays after the last new note was handled',
+  );
+  // The inbox checks below read this note as a new one.
+  f.store.run("UPDATE web_cocreation_submissions SET status='new',processed_at=NULL WHERE id='note-1'");
+
   // 4. The danger zone: a full-width row, the impact side by side, the name field and the hold button, no label cut.
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });

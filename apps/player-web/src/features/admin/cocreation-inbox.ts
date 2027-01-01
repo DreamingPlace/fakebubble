@@ -186,7 +186,10 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   let offlineIds = new Set<string>();
   let showOffline = false;
   const involved = (item: InboxItem) => [item.characterId, item.partnerId ?? '', ...(item.memberIds ?? [])];
-  const visible = (item: InboxItem) => showOffline || !involved(item).some((id) => offlineIds.has(id));
+  /** `ids` starts with the character a note belongs to: picking that character shows all of its notes, whoever else is in them. */
+  const shownWith = (ids: string[]) =>
+    showOffline || ids[0] === filter.characterId || !ids.some((id) => offlineIds.has(id));
+  const visible = (item: InboxItem) => shownWith(involved(item));
 
   const nameOf = (id: string) => names[id] ?? id;
   const newId = () => deps.newId?.() ?? globalThis.crypto.randomUUID();
@@ -1928,7 +1931,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
   const handledShown = (row: HandledEntry) => {
     const ids = row.characterId ? [row.characterId, row.partnerId ?? ''] : [];
     if (filter.characterId !== null && !ids.includes(filter.characterId)) return false;
-    if (!showOffline && ids.some((id) => offlineIds.has(id))) return false;
+    if (!shownWith(ids)) return false;
     const q = filter.query.trim();
     return !q || row.firstLine.includes(q) || row.pseudonym.includes(q);
   };
@@ -2182,9 +2185,12 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
     deactivate: () => {
       activated = false;
     },
-    /** Filters the list to one character (the badge link); the next load() applies it. */
-    showCharacter: (characterId: string | null) => {
-      filter = { ...filter, characterId };
+    /** Opens 投稿 on one character's new notes (the red dot's link); the next load() applies it. */
+    showCharacter: (characterId: string) => {
+      filter = { characterId, status: 'new', starred: false, query: '' };
+      query.value = '';
+      switcher?.set('inbox');
+      showView('inbox');
     },
     /** Which status the list opens on (default 新; null = 全部); the next load() applies it. */
     showStatus: (status: InboxStatus | null) => {
