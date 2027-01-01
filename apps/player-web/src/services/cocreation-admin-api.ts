@@ -2,6 +2,7 @@ import {
   COCREATION_TARGET_FIELDS,
   type CocreationTargetField,
 } from '../../../../packages/contracts/cocreation-cards.ts';
+import { WORDING_IMPORT_PROBLEMS, type WordingImportPreview } from '../../../../packages/contracts/cocreation-wordings.ts';
 
 export type InboxStatus = 'new' | 'processed' | 'archived';
 /** How an item was handled without being adopted. */
@@ -538,6 +539,36 @@ export class CocreationWordingsClient {
   }
   async remove(id: string) {
     object(await this.request('wordings/delete', { id }));
+  }
+  /** 清空题目: deletes the named wordings of one character (the owner only). */
+  async clear(characterId: string, ids: string[]) {
+    return { cleared: count(object(await this.request('wordings/clear', { characterId, ids })).cleared) };
+  }
+  /** What 批量导入 would add and what it cannot take, with reasons (the owner only). `characterId: null` = the content names them. */
+  async importPreview(characterId: string | null, text: string): Promise<WordingImportPreview> {
+    const r = object(await this.request('wordings/import-preview', { characterId, text }));
+    return {
+      characters: rows(r.characters).map((x) => {
+        const e = object(x);
+        return { characterId: string(e.characterId), ready: count(e.ready), refused: count(e.refused) };
+      }),
+      problems: rows(r.problems).map((x) => {
+        const e = object(x);
+        const reason = WORDING_IMPORT_PROBLEMS.find((code) => code === e.reason);
+        if (!reason) throw invalid();
+        return {
+          characterId: e.characterId === null ? null : string(e.characterId),
+          character: string(e.character),
+          theme: string(e.theme),
+          text: string(e.text),
+          reason,
+        };
+      }),
+    };
+  }
+  /** 批量导入: adds what the preview called ready, once per request id (the owner only). */
+  async importAll(input: { characterId: string | null; text: string; enabled: boolean; requestId: string }) {
+    return { added: count(object(await this.request('wordings/import', input)).added) };
   }
   /** What 生成 would hold: one line per character (console order) and the total; `characterIds: null` = every live character. */
   async estimate(characterIds: string[] | null): Promise<WordingEstimate> {

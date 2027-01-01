@@ -26,6 +26,7 @@ import { routeWebFeedbackAdmin } from '../turns/web-feedback-routes.ts';
 import { routeWebAccountAdmin } from '../admin/web-account-admin-routes.ts';
 import { routeWebPlayerAccounts } from '../identity/web-player-routes.ts';
 import { COCREATION_BODY_LIMIT, routeWebCocreation } from '../cocreation/web-cocreation-routes.ts';
+import { WORDINGS_IMPORT_BODY_LIMIT } from '../cocreation/web-cocreation-wordings-import.ts';
 import { OWNER_BODY_LIMIT } from '../admin/web-owner-ops.ts';
 import { BROADCAST_UPLOAD_BODY_LIMIT, broadcastAudio } from '../broadcast/web-broadcast-read.ts';
 import { SHARE_PAGE } from '../share/web-share-path.ts';
@@ -542,7 +543,7 @@ export class WebProviderServer {
             avatarUpload[1]!,
           );
         const characterWrite =
-          /^\/api\/web\/provider\/admin\/(characters\/[A-Za-z0-9_-]{1,128}\/(save|review-start|run-start)|eval-sets\/save|cast\/(?:save|import-preview|merge-preview|import-file|memes-import-preview|memes-import)|profile-import\/(?:preview|apply)|characters\/[A-Za-z0-9_-]{1,128}\/(?:code-save|checklist-dismiss))$/.test(
+          /^\/api\/web\/provider\/admin\/(characters\/[A-Za-z0-9_-]{1,128}\/(save|review-start|run-start)|eval-sets\/save|cast\/(?:save|import-preview|merge-preview|import-file|memes-import-preview|memes-import)|profile-import\/(?:preview|apply)|characters\/[A-Za-z0-9_-]{1,128}\/(?:code-save|checklist-dismiss)|cocreation\/wordings\/import(?:-preview)?)$/.test(
             path,
           );
         // A run (up to 50 inputs of 4000 characters) and an eval set are larger than a profile save.
@@ -569,6 +570,8 @@ export class WebProviderServer {
                 ? 8_001_024
                 : path === `${API}/admin/broadcast/upload`
                   ? BROADCAST_UPLOAD_BODY_LIMIT
+                  : /\/admin\/cocreation\/wordings\/import(?:-preview)?$/.test(path)
+                  ? WORDINGS_IMPORT_BODY_LIMIT
                   : /\/admin\/(?:cast\/(?:save|import-preview|merge-preview|import-file|memes-import-preview|memes-import)|profile-import\/(?:preview|apply))$/.test(
                         path,
                       )
@@ -579,7 +582,7 @@ export class WebProviderServer {
                         ? PROFILE_BODY_LIMIT
                         : path.startsWith(`${API}/admin/owner/`)
                           ? OWNER_BODY_LIMIT
-                          : path.startsWith(`${API}/cocreation/`)
+                          : path.startsWith(`${API}/cocreation/`) || path.startsWith(`${API}/admin/cocreation/`)
                             ? COCREATION_BODY_LIMIT
                             : 8192,
           ),

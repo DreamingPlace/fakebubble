@@ -100,6 +100,8 @@ export function dangerZone(options: DangerZoneOptions) {
     opener.disabled = locked && zone.dataset.open !== 'true';
     if (typed) typed.disabled = locked;
     go.disabled = locked || !matches();
+    // The page re-enables its controls after each request; this keeps the button off until the name is typed.
+    go.dataset.locked = String(!matches());
     const text = typed
       ? matches()
         ? `按住 1.5 秒${options.confirm}`

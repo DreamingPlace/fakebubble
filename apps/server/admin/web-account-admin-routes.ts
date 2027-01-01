@@ -328,6 +328,15 @@ export async function routeWebAccountAdmin(
       return { status: 200, body: relations.wordingSetEnabled(actor, body(['ids', 'enabled']) as never) };
     if (action === 'wordings/delete')
       return { status: 200, body: relations.wordingDelete(actor, body(['id']) as never) };
+    if (action === 'wordings/clear')
+      return { status: 200, body: relations.wordingClear(actor, body(['characterId', 'ids']) as never) };
+    if (action === 'wordings/import-preview')
+      return { status: 200, body: relations.wordingImportPreview(actor, body(['characterId', 'text']) as never) };
+    if (action === 'wordings/import')
+      return {
+        status: 200,
+        body: relations.wordingImport(actor, body(['characterId', 'text', 'enabled', 'requestId']) as never),
+      };
     if (action === 'wordings/estimate')
       return { status: 200, body: relations.wordingEstimate(actor, body(['characterIds']) as never) };
     if (action === 'wordings/generate')
