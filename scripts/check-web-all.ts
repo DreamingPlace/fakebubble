@@ -27,7 +27,9 @@ import { WEB_CHECK_PORTS } from '../apps/server/platform/web-local-config.ts';
  * (work/check-web-all/<name>.alone-<n>.log). It counts as passed, marked load-sensitive, only if both lone runs pass; if either fails it
  * stays red. The table's note column names every check that was re-run, why, and the lone exits.
  *
- * Run `pnpm web:player:build` first. Per-script output goes to work/check-web-all/<name>.log (the last lines are printed for a failure);
+ * Run `pnpm web:player:build` first. Each check has a limit of 3 × its SERIAL_SECONDS value (or 10 minutes where it has none); a check
+ * past it is killed (exit 124), counted as failed with its last output shown, and goes through --rerun-alone like any other failure.
+ * Per-script output goes to work/check-web-all/<name>.log (the last lines are printed for a failure);
  * the table (name, exit code, seconds and a note where there is one) is printed and written to work/check-web-all/results.json.
  * Exit code 0 only if nothing failed; a skipped check is never counted as ok.
  */
@@ -77,7 +79,8 @@ export function effectiveWebkitExit(exit: number, logText: string, webkitOnly: b
  * budget measures the page and not the load of the other checks.
  */
 const TIMING_BUDGET: Record<string, string> = {
-  'first-screen-48': 'timing budget (first paint 1 s, first card 1.5 s) off: only on the Mac gate',
+  'first-screen-48':
+    'timing budget (first paint 1 s, first card 1.5 s, bootstrap start < 1 s) off: only on the Mac gate',
 };
 
 /**
@@ -104,6 +107,81 @@ const SERIAL_SECONDS: Record<string, number> = {
   'part-40': 70,
   'player-31b': 70,
 };
+
+const DEFAULT_CHECK_LIMIT_SECONDS = 600;
+export const TIMEOUT_EXIT_CODE = 124;
+
+/** Maximum seconds for one check: 3 × its SERIAL_SECONDS value, or 10 minutes where it has none. */
+export function checkLimitSeconds(name: string, serialSeconds: Record<string, number> = SERIAL_SECONDS) {
+  const estimate = serialSeconds[name];
+  return estimate !== undefined && estimate > 0 ? estimate * 3 : DEFAULT_CHECK_LIMIT_SECONDS;
+}
+
+/** Runs one command with a hard time limit, killing the whole process group (SIGTERM, then SIGKILL) when exceeded. */
+export function runWithLimit(
+  command: string,
+  args: string[],
+  options: {
+    cwd: string;
+    env: NodeJS.ProcessEnv;
+    log: string;
+    limitMs: number;
+    killGraceMs?: number;
+    webkitOnly?: boolean;
+  },
+) {
+  const started = Date.now();
+  const killGraceMs = options.killGraceMs ?? 5000;
+  const webkitOnly = options.webkitOnly ?? false;
+  return new Promise<{ exit: number; seconds: number; timedOut: boolean }>((done) => {
+    const stream = createWriteStream(options.log);
+    const child = spawn(command, args, {
+      cwd: options.cwd,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: options.env,
+      detached: true,
+    });
+    child.stdout.pipe(stream, { end: false });
+    child.stderr.pipe(stream, { end: false });
+    let settled = false;
+    let timedOut = false;
+    let killTimer: ReturnType<typeof setTimeout> | undefined;
+    const sendSignal = (signal: NodeJS.Signals) => {
+      if (!child.pid) return;
+      try {
+        process.kill(-child.pid, signal);
+      } catch {
+        try {
+          child.kill(signal);
+        } catch {
+          // already exited
+        }
+      }
+    };
+    const timer = setTimeout(() => {
+      if (settled) return;
+      timedOut = true;
+      sendSignal('SIGTERM');
+      killTimer = setTimeout(() => {
+        if (!settled) sendSignal('SIGKILL');
+      }, killGraceMs);
+    }, options.limitMs);
+    const finish = (code: number) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (killTimer) clearTimeout(killTimer);
+      stream.end(() => {
+        const rawExit = timedOut ? TIMEOUT_EXIT_CODE : code;
+        const logText = webkitOnly ? readFileSync(options.log, 'utf8') : '';
+        const exit = effectiveWebkitExit(rawExit, logText, webkitOnly);
+        done({ exit, seconds: Math.round((Date.now() - started) / 100) / 10, timedOut });
+      });
+    };
+    child.on('error', () => finish(127));
+    child.on('close', (code) => finish(code ?? 1));
+  });
+}
 
 /** `check-web-<name>-browser.ts`, plus the two scripts whose package.json names are `check:web:browser` and `check:web:history`. */
 function discover(files: string[]) {
@@ -172,41 +250,25 @@ async function main() {
     seconds: number;
     note?: string;
     /** The lone runs of --rerun-alone, in order. */
-    alone?: Array<{ exit: number; seconds: number }>;
+    alone?: Array<{ exit: number; seconds: number; timedOut?: boolean }>;
     loadSensitive?: true;
   }
 
   const skipReason = (name: string) =>
     SKIP[name] ?? (flags.noWebkit && WEBKIT[name] === 'all' ? WEBKIT_ELSEWHERE : undefined);
 
-  /** Runs one check to its end; `port` is the slot's WEB_CHECK_PORT (none in a serial run: the default port). */
+  /** Runs one check to its end or its time limit; `port` is the slot's WEB_CHECK_PORT (none in a serial run: the default port). */
   function run(name: string, log: string, port?: number) {
-    const started = Date.now();
-    return new Promise<{ exit: number; seconds: number }>((done) => {
-      const stream = createWriteStream(log);
-      const child = spawn(process.execPath, [join(scripts, fileOf(name))], {
-        cwd: root,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        env: {
-          ...process.env,
-          ...(port === undefined ? {} : { WEB_CHECK_PORT: String(port) }),
-          ...(flags.noTimingBudget ? { CHECK_TIMING_BUDGET: 'off' } : {}),
-        },
-      });
-      child.stdout.pipe(stream, { end: false });
-      child.stderr.pipe(stream, { end: false });
-      let settled = false;
-      const finish = (code: number) => {
-        if (settled) return;
-        settled = true;
-        stream.end(() => {
-          const logText = flags.webkitOnly ? readFileSync(log, 'utf8') : '';
-          const exit = effectiveWebkitExit(code, logText, flags.webkitOnly);
-          done({ exit, seconds: Math.round((Date.now() - started) / 100) / 10 });
-        });
-      };
-      child.on('error', () => finish(127));
-      child.on('close', (code) => finish(code ?? 1));
+    return runWithLimit(process.execPath, [join(scripts, fileOf(name))], {
+      cwd: root,
+      log,
+      limitMs: checkLimitSeconds(name) * 1000,
+      webkitOnly: flags.webkitOnly,
+      env: {
+        ...process.env,
+        ...(port === undefined ? {} : { WEB_CHECK_PORT: String(port) }),
+        ...(flags.noTimingBudget ? { CHECK_TIMING_BUDGET: 'off' } : {}),
+      },
     });
   }
   const tail = (log: string) => readFileSync(log, 'utf8').split('\n').slice(-15).join('\n');
@@ -253,14 +315,18 @@ async function main() {
   async function inRun(name: string, port: number | undefined, ...notes: string[]) {
     const log = join(out, `${name}.log`);
     console.log(`> ${name} ...`);
-    const { exit, seconds } = await run(name, log, port);
+    const { exit, seconds, timedOut } = await run(name, log, port);
+    const timeoutNote = timedOut ? `timed out after ${checkLimitSeconds(name)} s` : undefined;
     const webkitUnavailable =
       flags.webkitOnly && exit !== 0 && readFileSync(log, 'utf8').toLowerCase().includes(WEBKIT_UNAVAILABLE)
         ? 'webkit unavailable in log (--webkit-only requires WebKit)'
         : undefined;
-    const note = [...notes, webkitUnavailable, noteOf(name)].filter(Boolean).join('; ');
+    const note = [...notes, timeoutNote, webkitUnavailable, noteOf(name)].filter(Boolean).join('; ');
     rows.set(name, { name, exit, seconds, ...(note ? { note } : {}) });
-    if (parallel) console.log(`${exit === 0 ? 'ok' : `FAILED (exit ${exit})`} ${name} ${seconds.toFixed(1)} s`);
+    if (parallel || timedOut)
+      console.log(
+        `${exit === 0 ? 'ok' : timedOut ? `FAILED (timed out after ${checkLimitSeconds(name)} s, exit ${exit})` : `FAILED (exit ${exit})`} ${name} ${seconds.toFixed(1)} s`,
+      );
     if (exit !== 0) console.log(tail(log));
   }
 
@@ -296,13 +362,19 @@ async function main() {
         console.log(`> ${name}: exit ${row.exit} in the run; alone, run ${attempt} of 2 ...`);
         const log = join(out, `${name}.alone-${attempt}.log`);
         const lone = await run(name, log);
-        row.alone.push(lone);
+        row.alone.push({ exit: lone.exit, seconds: lone.seconds, ...(lone.timedOut ? { timedOut: true } : {}) });
         if (lone.exit !== 0) {
+          if (lone.timedOut)
+            console.log(
+              `FAILED (timed out after ${checkLimitSeconds(name)} s, exit ${lone.exit}) ${name} alone #${attempt}`,
+            );
           console.log(tail(log));
           break;
         }
       }
-      const exits = row.alone.map((lone) => `exit ${lone.exit}`).join(', ');
+      const exits = row.alone
+        .map((lone) => (lone.timedOut ? `exit ${lone.exit} (timed out)` : `exit ${lone.exit}`))
+        .join(', ');
       if (row.alone.length === 2 && row.alone.every((lone) => lone.exit === 0)) row.loadSensitive = true;
       const why = row.loadSensitive ? 'load-sensitive: failed in the run, passed alone twice' : 'red: failed alone';
       row.note = [why, `(alone: ${exits})`, row.note].filter(Boolean).join(' ');
