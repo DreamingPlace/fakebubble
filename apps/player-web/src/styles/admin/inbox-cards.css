@@ -21,6 +21,8 @@
 .account-admin-page.admin-shell #admin-cocreation .cc-toolbar {
   display: flex;
   flex-direction: column;
+  /* a column that may wrap measures a row at its text's width, and keeps the height of the two lines it took there */
+  flex-wrap: nowrap;
   gap: 10px;
   padding: 0;
   border: 0;
