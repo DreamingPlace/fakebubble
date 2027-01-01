@@ -121,6 +121,7 @@ With a voice the player gets one voice bubble (its words behind 转文字); with
 | Where | Words |
 |---|---|
 | 共创收件箱 → 题目 | 全选 · 已选 N 条 · 上线 · 下线 (online status only; the wording text is never touched). Bulk 上线 / 下线 can be undone, so there is no explanation line: hover tips only. A wording that did not switch is named: 「N 条没有上线：「…」」 / 「N 条没有下线：「…」」. |
+| 共创收件箱 → 题目, the owner only | **批量导入** opens in the page: 角色 (内容里写的角色, or one character) · 文件 · 导入后 (未启用 / 已启用) · 粘贴 JSON 或文字 (the two forms are its hover tip) · 预览 · 导入 N 条. The preview has 可以导入 / 不能导入 per character and lists each refused wording with one reason: 找不到这个角色 · 不是选中的角色 · 没有这个主题 · 超过 80 个字或有特殊字符 · 没有 {name} · 写了名字或他 / 她 · 已经有这一条 · 这个主题已满 60 条. In a character: **全部下线**, and the danger zone **清空题目** (type the name, then 按住 1.5 秒清空题目; note 「删除后不能恢复。已写的纸条不受影响。」). |
 | 多轮预演 result tables | 对话 and 统计 scroll sideways inside the result panel; the 玩家 column (the row labels in 统计) stays on the left. No new words. |
 
 ## Part 37b — 说话档案
