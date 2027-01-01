@@ -13,6 +13,7 @@ import { exactCount, hoverValue } from './ui/hover-value.ts';
 import { copyCodeButton, sentenceOf } from './ui/error-line.ts';
 import { priceCell } from './ui/price-format.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
+import { listRead } from './ui/list-read.ts';
 import { keyValuePanel } from './ui/key-value-panel.ts';
 import { statusBadge } from './ui/status-badge.ts';
 import { pageHead } from './ui/page-head.ts';
@@ -70,6 +71,8 @@ export function systemView(
     /** The page's 导出 button (without it there is none). */
     makeExport?: MakeExport;
     run: (work: () => Promise<void>) => Promise<void>;
+    /** Reads a page again as a page-open: a lost connection then names the page. */
+    runLatest?: (work: () => Promise<void>) => void;
     /** 续期 and 预算充值 confirm in place, inside the host they are given (no dialog). */
     confirm: ConfirmInPlace;
     toast: (text: string) => void;
@@ -102,6 +105,12 @@ export function systemView(
     ? failedRepliesPanel({ load: deps.failedReplies, run: deps.run, disposed: deps.disposed })
     : null;
   const sections = h('div', { class: 'system-sections' });
+  const list = listRead({
+    content: [sections],
+    retry: () => (deps.runLatest ?? deps.run)(refresh),
+    disposed: deps.disposed,
+    rows: 6,
+  });
   const result = h('div', { class: 'system-result', attrs: { role: 'status' } });
   const metricsHost = h('div', { class: 'system-metrics' });
   const metrics = opsView(metricsHost, {
@@ -120,7 +129,7 @@ export function systemView(
   // These sections read days of replies, so each is asked for only while it is on screen: when it comes into view, then with each
   // reload of the page. Scrolling back to it between two reloads shows the rows it has.
   // (A browser without the observer counts them as always on screen.)
-  const whileOnScreen = (host: HTMLElement, load: () => Promise<void>) => {
+  const whileOnScreen = (host: HTMLElement, load: () => Promise<boolean>) => {
     let shown = typeof IntersectionObserver !== 'function';
     let stale = true;
     let reading = Promise.resolve();
@@ -130,11 +139,12 @@ export function systemView(
       if (shown && stale) {
         stale = false;
         reading = load().then(
-          () => {
+          (read) => {
+            stale ||= !read; // asked again at the next reload, or the next time the section comes into view
             if (landed && landed.at === globalThis.scrollY) land(landed.target);
           },
           () => {
-            stale = true; // asked again at the next reload, or the next time the section comes into view
+            stale = true;
           },
         );
       }
@@ -201,7 +211,7 @@ export function systemView(
       : []),
     { id: 'shares', label: '分享链接', kind: 'shares', range: 'none' },
   ]);
-  root.replaceChildren(pageHead('系统状态', overall, exportButton), sections, result);
+  root.replaceChildren(pageHead('系统状态', overall, exportButton), list.node, sections, result);
   /** Sections laid out in a row: `top` is the three-up row with the version card, `pair` two side by side, `wide` one full row. */
   const row = (kind: 'top' | 'pair' | 'wide', ...children: (Node | null)[]) =>
     h('div', { class: `sys-row sys-${kind}` }, ...children);
@@ -686,16 +696,18 @@ export function systemView(
   }
 
   async function refresh() {
-    const next = await deps.load();
-    if (deps.disposed()) return;
-    view = next;
-    landed = null;
-    paint(next);
+    const read = await list.read(deps.load, (next) => {
+      view = next;
+      landed = null;
+      paint(next);
+    });
+    if (!read) return;
     for (const read of onScreenReads) read.expire();
     if (unknownPanel) await unknownPanel.load().catch(() => {});
     for (const read of onScreenReads) await read.loadShown();
   }
   return {
+    opening: list.opening,
     load: refresh,
     /** Scrolls to one section (the 总览 warning's link goes to the cleanup one, whose failure table is then in view). */
     reveal(name: 'cleanup') {
@@ -706,6 +718,7 @@ export function systemView(
       view = null;
       landed = null;
       pending.clear();
+      list.clear();
       sections.replaceChildren();
       result.replaceChildren();
       metrics.clear();

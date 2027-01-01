@@ -40,6 +40,7 @@ import { statusBadge } from './ui/status-badge.ts';
 import { hoverValue } from './ui/hover-value.ts';
 import { errorLine } from './ui/error-line.ts';
 import type { ConfirmInPlace } from './ui/inline-confirm.ts';
+import { listRead } from './ui/list-read.ts';
 import { fillStatus, pageHead } from './ui/page-head.ts';
 import { priceText } from './ui/price-format.ts';
 import { markDirty, unsavedText } from './ui/unsaved.ts';
@@ -149,6 +150,8 @@ export function modelsView(
     /** 审核对比 (it compares review models, so it is here, not in 预演), a fold under 审核模型. Absent = no such section. */
     compare?: HTMLElement;
     run: (work: () => Promise<void>) => Promise<void>;
+    /** Reads a page again as a page-open: a lost connection then names the page. */
+    runLatest?: (work: () => Promise<void>) => void;
     /** 保存 opens the list of changes in place (no dialog); 确认保存 is its confirm button. */
     confirm: ConfirmInPlace;
     toast: (text: string) => void;
@@ -265,6 +268,25 @@ export function modelsView(
       reviewRecent,
     );
   }
+  const reviewRead = listRead({
+    content: [],
+    retry: () => void loadReview().catch(() => {}),
+    disposed: deps.disposed,
+    rows: 1,
+  });
+  async function loadReview() {
+    const { review } = deps;
+    if (!review) return;
+    if (reviewView) reviewHost.append(reviewRead.node);
+    else reviewHost.replaceChildren(h('h3', { text: '审核模型' }), reviewRead.node);
+    reviewHost.hidden = false;
+    await reviewRead.read(review.load, (next) => {
+      reviewView = next;
+      // One revision for the whole page: the switch and the table quote the same one.
+      if (view) view.revision = next.revision;
+      paintReview();
+    });
+  }
   async function chooseReview(to: ReviewModelId) {
     const r = reviewView;
     if (!r || !r.canManage || !deps.review || to === r.current) return;
@@ -286,12 +308,8 @@ export function modelsView(
       await deps.review!.save({ requestId: reviewPending.id, expectedRevision: r.revision, reviewModel: to });
       reviewPending = null;
       deps.toast('已切换审核模型');
-      const next = await deps.review!.load();
-      if (deps.disposed()) return;
-      reviewView = next;
       // The switch bumped the page's revision; the table's own unsaved edits stay, and quote the new revision.
-      if (view) view.revision = next.revision;
-      paintReview();
+      await loadReview();
     });
     if (reviewView && reviewSwitch && reviewSwitch.value !== reviewView.current) reviewSwitch.set(reviewView.current);
   }
@@ -853,6 +871,12 @@ export function modelsView(
       }),
   );
 
+  const list = listRead({
+    content: [table],
+    retry: () => (deps.runLatest ?? deps.run)(load),
+    disposed: deps.disposed,
+    rows: 6,
+  });
   root.replaceChildren(
     pageHead('模型与价格', headStatus, saveButton),
     banner,
@@ -863,7 +887,7 @@ export function modelsView(
     ...(deps.compare ? [deps.compare] : []),
     writerHost,
     naturalHost,
-    h('div', { class: 'models-card' }, table),
+    h('div', { class: 'models-card' }, list.node, table),
     voiceHost,
     groupHost,
   );
@@ -1017,31 +1041,24 @@ export function modelsView(
   });
 
   async function load() {
-    // The writer card is read whatever happens to the price table or the review switch: a failure of either is reported after.
-    let failure: unknown = null;
+    // The writer card is read whatever happens to the price table or the review switch: a lost connection is thrown on after.
+    let lost: unknown = null;
     try {
-      const next = await deps.load();
-      if (deps.disposed()) return;
-      view = next;
-      draft = copy(next);
-      pending = null;
-      paint();
-      if (deps.review) {
-        const review = await deps.review.load();
-        if (deps.disposed()) return;
-        reviewView = review;
-        // One revision for the whole page: the switch and the table quote the same one.
-        if (view) view.revision = review.revision;
-        paintReview();
-      }
+      const read = await list.read(deps.load, (next) => {
+        view = next;
+        draft = copy(next);
+        pending = null;
+        paint();
+      });
+      if (read) await loadReview();
     } catch (error) {
-      failure = error;
+      lost = error;
     }
     await loadWriter();
     await loadNatural();
     await loadVoice();
     await loadGroup();
-    if (failure) throw failure;
+    if (lost) throw lost;
   }
   saveButton.addEventListener(
     'click',
@@ -1073,8 +1090,11 @@ export function modelsView(
       }),
   );
   return {
+    opening: list.opening,
     load,
     clear() {
+      list.clear();
+      reviewRead.clear();
       reviewView = null;
       reviewPending = null;
       reviewHost.hidden = true;

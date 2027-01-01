@@ -9,6 +9,7 @@ import type {
 } from '../../../../../packages/contracts/web-system.ts';
 import { h } from '../cocreation/h.ts';
 import { ageText, dateTimeText } from './system-format.ts';
+import { listRead } from './ui/list-read.ts';
 import { openTable } from './ui/open-table.ts';
 import { errorLine, sentenceOf } from './ui/error-line.ts';
 import { exactCount, hoverValue } from './ui/hover-value.ts';
@@ -97,31 +98,34 @@ const GROUP_ROWS: readonly (readonly [label: string, key: keyof SystemGroupTurns
 ];
 
 /**
- * The 7-day block of 系统状态: a count per day, and the most frequent endings with the stage they happened at. Only its heading is there
- * until the first answer, so it never says there is no record before anyone has asked.
+ * The 7-day block of 系统状态: a count per day, and the most frequent endings with the stage they happened at.
  */
 export function replyEndsPanel(deps: { load: () => Promise<SystemReplyEnds | null>; disposed: () => boolean }) {
   const heading = h('h3', {
     text: '回复结束（最近 7 天）',
     attrs: { title: '每条没有发布的回复是在哪个阶段、因为什么结束的。只含次数和时间，不含玩家信息和内容。' },
   });
-  const root = h('section', { class: 'system-section sys-reply-ends' }, heading);
+  const body = h('div', {});
+  const list = listRead({ content: [body], retry: () => void load().catch(() => {}), disposed: deps.disposed });
+  const root = h('section', { class: 'system-section sys-reply-ends' }, heading, list.node, body);
   root.dataset.section = 'reply-ends';
   let missing = false;
+  /** Resolves to false when nothing was read. */
+  const load = () =>
+    list.read(deps.load, (ends) => {
+      missing = ends === null;
+      if (ends) body.replaceChildren(...replyEndsTables(ends));
+      else root.remove();
+    });
   return {
     element: root,
-    async load() {
-      const ends = await deps.load();
-      if (deps.disposed()) return;
-      missing = ends === null;
-      if (ends) root.replaceChildren(heading, ...replyEndsTables(ends));
-      else root.remove();
-    },
+    load,
     /** The server answered that it keeps no record of reply ends: the page then has no such section. */
     missing: () => missing,
     clear() {
       missing = false;
-      root.replaceChildren(heading);
+      list.clear();
+      body.replaceChildren();
     },
   };
 }
@@ -218,7 +222,7 @@ const conversationRow = (c: FailedConversation) => [
 /**
  * 失败回复诊断: past failed replies, newest first, and per conversation (C1, C2, …) how many failed, whether any reply was
  * published in between and what the ends were. Works on the rows already stored, so replies from before the end record are explained
- * by their calls, queue times and the player's other open replies. Nothing here writes. Only the heading is there until the first answer.
+ * by their calls, queue times and the player's other open replies. Nothing here writes.
  */
 export function failedRepliesPanel(deps: {
   load: () => Promise<FailedRepliesView>;
@@ -232,7 +236,9 @@ export function failedRepliesPanel(deps: {
         '最近 30 天里失败和结果未知的回复，按对话（C1、C2…）归类。早于结束记录的回复由已存的调用、排队时间和同一玩家的其它回复推算。不含玩家信息和内容。',
     },
   });
-  const root = h('section', { class: 'system-section sys-failed-replies' }, heading);
+  const body = h('div', {});
+  const list = listRead({ content: [body], retry: () => void load().catch(() => {}), disposed: deps.disposed });
+  const root = h('section', { class: 'system-section sys-failed-replies' }, heading, list.node, body);
   const rowsTable = openTable<FailedReplyRow & { key: string }>({
     layout: 'table',
     label: '失败的回复',
@@ -327,10 +333,10 @@ export function failedRepliesPanel(deps: {
       },
     ],
   });
+  /** Each of the two tables says itself that there is nothing in it. */
   function paint(view: FailedRepliesView) {
     rowsTable.setRows(view.rows.map((row, index) => ({ ...row, key: String(index) })));
-    root.replaceChildren(
-      heading,
+    body.replaceChildren(
       table(
         '失败集中的对话',
         [
@@ -353,17 +359,15 @@ export function failedRepliesPanel(deps: {
         : []),
     );
   }
-  async function load() {
-    const view = await deps.load();
-    if (deps.disposed()) return;
-    paint(view);
-  }
+  /** Resolves to false when nothing was read. */
+  const load = () => list.read(deps.load, paint);
   return {
     element: root,
     load,
     clear() {
+      list.clear();
       rowsTable.setRows([]);
-      root.replaceChildren(heading);
+      body.replaceChildren();
     },
   };
 }
