@@ -92,6 +92,31 @@ export const cocreationWordingOk = (value: unknown): value is string =>
   [...value].length <= COCREATION_WORDING_LIMITS.text &&
   !/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value);
 
+/** Why a wording of 批量导入 is not taken: one reason per wording, the first that holds. */
+export const WORDING_IMPORT_PROBLEMS = [
+  'CHARACTER',
+  'OTHER_CHARACTER',
+  'THEME',
+  'TEXT',
+  'NO_NAME',
+  'CALLED',
+  'DUPLICATE',
+  'FULL',
+] as const;
+export type WordingImportProblem = (typeof WORDING_IMPORT_PROBLEMS)[number];
+export type WordingImportPreview = {
+  /** Characters the content has wordings for, in the console's order. */
+  characters: { characterId: string; ready: number; refused: number }[];
+  /** `character` and `theme` are what the content says; `characterId` is null when no live character is meant. */
+  problems: {
+    characterId: string | null;
+    character: string;
+    theme: string;
+    text: string;
+    reason: WordingImportProblem;
+  }[];
+};
+
 export const renderWording = (template: string, name: string) => template.replaceAll('{name}', name);
 
 /**

@@ -9,7 +9,7 @@ import { type FakeElement, flush, installFakeDom } from '../fake-dom.ts';
 const themes = COCREATION_POOL_THEMES.map(({ id, label }) => ({ id, label }));
 const NAMES: Record<string, string> = { b: '乙', a: '甲' };
 
-function setup(t: test.TestContext, over: { manage?: boolean; estimate?: unknown } = {}) {
+function setup(t: test.TestContext, over: { manage?: boolean; estimate?: unknown; owner?: boolean } = {}) {
   const doc = installFakeDom(t);
   const root = doc.createElement('div') as unknown as FakeElement;
   doc.body.append(root as never);
@@ -66,10 +66,34 @@ function setup(t: test.TestContext, over: { manage?: boolean; estimate?: unknown
         calls.push(`generate:${input.characterId}:${input.acknowledgeMicros}`);
         return { added: 40 };
       },
+      setEnabled: async (ids, enabled) => {
+        calls.push(`set:${ids}:${enabled}`);
+        return { enabled, switched: ids, unchanged: [], failed: [] };
+      },
+      clear: async (id, ids) => {
+        calls.push(`clear:${id}:${ids}`);
+        pool.entries = pool.entries.filter((e) => !ids.includes(e.id));
+        return { cleared: ids.length };
+      },
+      importPreview: async (id, text) => {
+        calls.push(`preview:${id}:${text}`);
+        return {
+          characters: [
+            { characterId: 'b', ready: 3, refused: 0 },
+            { characterId: 'a', ready: 2, refused: 1 },
+          ],
+          problems: [{ characterId: 'a', character: '甲', theme: '他的习惯', text: '他呢？', reason: 'NO_NAME' }],
+        };
+      },
+      importAll: async (input) => {
+        calls.push(`import:${input.characterId}:${input.text}:${input.enabled}:${input.requestId !== ''}`);
+        return { added: 5 };
+      },
     },
     nameOf: (id) => NAMES[id] ?? id,
     colour: () => '#888',
     canManage: () => over.manage ?? true,
+    isOwner: () => over.owner ?? false,
     newId: () => `req-${++ids}`,
     status: () => {},
   });
@@ -161,4 +185,86 @@ test('题目: without the manage permission nothing can be changed or paid for; 
   await flush();
   assert.equal(none.root.querySelector('[data-pw-send="wordings-all"]')!.disabled, true);
   assert.match(none.root.querySelector('[data-pw-reason="wordings-all"]')!.textContent, /没有生效的模型价格/);
+});
+
+test('批量导入: nothing imports before a preview; the preview counts per character; a changed text asks for a new one', async (t) => {
+  const s = setup(t, { owner: true });
+  await s.view.load();
+  await flush();
+  const opener = s.root.querySelector('.cw-import-open')!;
+  const panel = s.root.querySelector('.cw-import')!;
+  assert.equal(opener.hidden, false);
+  assert.equal(panel.hidden, true);
+  opener.click();
+  assert.equal(panel.hidden, false);
+  const [check, go] = ['.admin-secondary', '.admin-primary'].map((name) => panel.querySelector(name)!);
+  assert.equal(check!.disabled, true, 'nothing to preview');
+  panel.querySelector('textarea')!.type_('内容');
+  assert.equal(check!.disabled, false);
+  assert.equal(go!.disabled, true);
+  check!.click();
+  await flush();
+  const counts = () =>
+    panel
+      .querySelectorAll('.cw-import-counts tbody tr')
+      .map((row) => row.querySelectorAll('td').map((c) => c.textContent));
+  assert.deepEqual(counts(), [
+    ['乙', '3', '0'],
+    ['甲', '2', '1'],
+  ]);
+  assert.deepEqual(
+    panel.querySelectorAll('.cw-import-problems tbody td').map((c) => c.textContent),
+    ['甲', '他的习惯', '他呢？', '没有 {name}'],
+  );
+  assert.equal(go!.textContent, '导入 5 条');
+  panel.querySelector('textarea')!.type_('改过的内容');
+  assert.equal(go!.disabled, true, 'the preview was of another text');
+  check!.click();
+  await flush();
+  panel.querySelector('[data-seg="on"]')!.click();
+  go!.click();
+  await flush();
+  assert.deepEqual(s.calls, ['preview:null:内容', 'preview:null:改过的内容', 'import:null:改过的内容:true:true']);
+});
+
+test('题目: the owner switches one character off and clears it behind the typed name and the hold; nobody else sees these', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const settle = async () => {
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+  };
+  const other = setup(t);
+  void other.view.load();
+  await settle();
+  assert.equal(other.root.querySelector('.cw-import-open')!.hidden, true);
+  assert.equal(other.root.querySelector('.cw-all-off'), null);
+  assert.equal(other.root.querySelector('.dz'), null);
+  const s = setup(t, { owner: true });
+  void s.view.load();
+  await settle();
+  const block = () => s.root.querySelector('[data-character="b"]')!;
+  const allOff = block().querySelector('.cw-all-off')!;
+  allOff.click();
+  await settle();
+  assert.deepEqual(s.calls, ['set:w1:false'], 'only the ones that are on');
+  assert.equal(block().querySelector('.cw-count')!.textContent, '2 条 · 启用 0');
+  assert.equal(allOff.disabled, true);
+  assert.equal(s.root.querySelector('[data-character="a"] .dz')!.hidden, true, 'nothing to clear');
+  block().querySelector('.dz-open')!.click();
+  await settle();
+  const go = block().querySelector('.dz-go')!;
+  assert.equal(go.disabled, true);
+  assert.equal(go.dataset.locked, 'true', 'the page may not switch it back on');
+  block().querySelector('.dz-type')!.type_('乙');
+  assert.equal(go.disabled, false);
+  go.dispatch('pointerdown');
+  t.mock.timers.tick(1000);
+  go.dispatch('pointerup');
+  t.mock.timers.tick(1000);
+  await settle();
+  assert.equal(s.calls.length, 1, 'let go early: nothing happens');
+  go.dispatch('pointerdown');
+  t.mock.timers.tick(1500);
+  await settle();
+  assert.equal(s.calls[1], 'clear:b:w1,w2');
+  assert.equal(block().querySelector('.cw-count')!.textContent, '0 条 · 启用 0');
 });

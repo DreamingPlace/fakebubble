@@ -102,6 +102,8 @@ type Deps = {
   }) => void;
   /** cocreation.manage (or the owner): status, star, note and adopting. Reading needs only cocreation.read. */
   canManage: () => boolean;
+  /** The signed-in administrator is the owner (the owner-only tools of 题目). Default: not the owner. */
+  isOwner?: () => boolean;
   /** characters.edit for this role (or the owner): without it 加入草稿 is not shown at all. Default: shown. */
   canEditCharacter?: (characterId: string) => boolean;
   run: (work: () => Promise<void>) => Promise<void>;
@@ -117,7 +119,7 @@ type Deps = {
     Partial<Pick<CocreationRelationsClient, 'adoptReason'>>;
   /** 题目, the wording pool of the themes (a third view of this page). Absent = no such view. */
   wordings?: Pick<CocreationWordingsClient, 'list' | 'add' | 'edit' | 'toggle' | 'remove' | 'estimate' | 'generate'> &
-    Partial<Pick<CocreationWordingsClient, 'setEnabled'>>;
+    Partial<Pick<CocreationWordingsClient, 'setEnabled' | 'clear' | 'importPreview' | 'importAll'>>;
   /** Players' suggestions for the world background, a kind of this inbox (a chip beside the characters). Absent = no such kind. */
   worldbg?: Pick<
     CocreationWorldbgClient,
@@ -333,6 +335,7 @@ export function cocreationInbox(root: HTMLElement, deps: Deps) {
         nameOf: (id) => nameOf(id),
         colour: (id) => colourOf()(id),
         canManage: deps.canManage,
+        ...(deps.isOwner ? { isOwner: deps.isOwner } : {}),
         newId: () => deps.newId?.() ?? globalThis.crypto.randomUUID(),
         status: deps.status,
       })

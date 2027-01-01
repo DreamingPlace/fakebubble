@@ -318,6 +318,8 @@ export const ERROR_SENTENCES: Readonly<Record<string, string>> = {
   COCREATION_TIDY_BILL_UNCONFIRMED: '这次整理的账单未确认，请联系主管理员核对。',
   COCREATION_WORDING_INVALID: '这条题目无效。',
   COCREATION_WORDINGS_INVALID: '模型的回答不合格，已计费，没有加入题目。可以再生成一次。',
+  COCREATION_WORDINGS_IMPORT_EMPTY: '没有可以导入的题目。',
+  COCREATION_WORDINGS_IMPORT_UNREADABLE: '这段 JSON 读不出来，请检查括号、引号和层级。',
   COCREATION_WORDINGS_FULL: '这个主题的题目已经满了，先删掉一些。',
   COCREATION_WORDINGS_BUSY: '生成正在进行，请稍后。',
   COCREATION_WORDINGS_UNKNOWN: '这次生成的结果未确认，不会重发，预算保持预留。',

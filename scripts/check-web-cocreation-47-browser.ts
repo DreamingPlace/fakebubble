@@ -698,7 +698,101 @@ async function wordingPool() {
   await quietWait(admin, 500);
   const after = await asPlayer('wei-guagua');
   check(after.themes['theme-experience']!.length === 1, 'admin: a wording switched on reaches players');
+  await importAndClear(admin, asPlayer);
   await admin.close();
+}
+
+/** 题目, the owner's tools: 批量导入 from a file (previewed per character), then 全部下线 and 清空题目 of one character. */
+async function importAndClear(
+  admin: Page,
+  asPlayer: (characterId: string) => Promise<{ themes: Record<string, string[]> }>,
+) {
+  const block = (id: string) => admin.locator(`.cw-character[data-character="${id}"]`);
+  const rowsOf = (id: string) => block(id).locator('.cw-row').count();
+  const before = { guagua: await rowsOf('wei-guagua'), jojo: await rowsOf('jojo') };
+  const opener = admin.locator('.cw-import-open');
+  await opener.click();
+  const panel = admin.locator('.cw-import');
+  await panel.locator('textarea').waitFor({ timeout: 4000 });
+  check((await opener.getAttribute('aria-expanded')) === 'true', 'import: the panel opens in the page');
+  const [check1, go] = [panel.locator('.admin-secondary'), panel.locator('.admin-primary')];
+  check((await check1.isDisabled()) && (await go.isDisabled()), 'import: nothing to preview or import yet');
+  const content = JSON.stringify({
+    'wei-guagua': { 他的近况: ['{name}这周在忙什么？', '她这周在忙什么？'] },
+    jojo: { 他的近况: ['{name}这周去了哪里？', '{name}最近在听什么歌？'] },
+    没有这个人: { 他的近况: ['{name}是谁？'] },
+  });
+  await panel
+    .locator('input[type="file"]')
+    .setInputFiles({ name: 'wordings.json', mimeType: 'application/json', buffer: Buffer.from(content) });
+  await admin.waitForFunction(
+    () => (document.querySelector('.cw-import textarea') as HTMLTextAreaElement | null)?.value.startsWith('{') === true,
+  );
+  await check1.click();
+  await panel.locator('.cw-import-counts').waitFor({ timeout: 8000 });
+  await quietWait(admin, 400);
+  const counts: string[] = await panel.locator('.cw-import-counts tbody tr').allInnerTexts();
+  check(
+    counts.length === 2 && counts.some((row) => /\t2\t0$/.test(row)) && counts.some((row) => /\t1\t1$/.test(row)),
+    `import: the preview counts per character (${JSON.stringify(counts)})`,
+  );
+  const reasons: string[] = await panel.locator('.cw-import-problems tbody td:last-child').allInnerTexts();
+  check(
+    JSON.stringify(reasons.sort()) === JSON.stringify(['找不到这个角色', '没有 {name}'].sort()),
+    `import: every refused wording has its reason (${reasons})`,
+  );
+  const overflow = await admin.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  check(overflow <= 0, `import: no sideways scroll (${overflow})`);
+  await opener.scrollIntoViewIfNeeded();
+  if (shots) await admin.screenshot({ path: join(shots, 'cocreation-47-pool-import-1440.png') });
+  await panel.locator('[data-seg="on"]').click();
+  check((await go.innerText()) === '导入 3 条', `import: the button says how many (${await go.innerText()})`);
+  await go.click();
+  await panel.waitFor({ state: 'hidden', timeout: 8000 });
+  await quietWait(admin, 600);
+  check(
+    (await rowsOf('jojo')) === before.jojo + 2 && (await rowsOf('wei-guagua')) === before.guagua + 1,
+    'import: the wordings are in the pool',
+  );
+  check((await asPlayer('jojo')).themes['theme-recent']!.length === 2, 'import: switched on, they reach players');
+
+  const guagua = block('wei-guagua');
+  check((await guagua.getAttribute('open')) !== null, 'import: the character that was open stays open');
+  await guagua.locator('.cw-all-off').click();
+  await admin.waitForFunction(
+    () =>
+      document.querySelectorAll('.cw-character[data-character="wei-guagua"] .cw-row[data-enabled="true"]').length === 0,
+    null,
+    { timeout: 8000 },
+  );
+  check(
+    Object.values((await asPlayer('wei-guagua')).themes).every((list) => list.length === 0),
+    'clear: 全部下线 takes every wording of the character from players',
+  );
+  check((await asPlayer('jojo')).themes['theme-recent']!.length === 2, 'clear: the other characters keep theirs');
+  const zone = guagua.locator('.dz');
+  await zone.locator('.dz-open').click();
+  await zone.locator('.dz-card').first().waitFor({ timeout: 4000 });
+  const hold = zone.locator('.dz-go');
+  check(await hold.isDisabled(), 'clear: off until the name is typed');
+  const name = ((await zone.locator('.dz-field > span').innerText()).match(/^输入 (.+) 确认$/) ?? [])[1] ?? '';
+  await zone.locator('.dz-type').fill(name);
+  await quietWait(admin, 400);
+  await hold.scrollIntoViewIfNeeded();
+  if (shots) await admin.screenshot({ path: join(shots, 'cocreation-47-pool-clear-1440.png') });
+  await hold.click();
+  await quietWait(admin, 300);
+  check((await rowsOf('wei-guagua')) > 0, 'clear: a click is not a hold');
+  await hold.hover();
+  await admin.mouse.down();
+  await admin.waitForFunction(
+    () => document.querySelectorAll('.cw-character[data-character="wei-guagua"] .cw-row').length === 0,
+    null,
+    { timeout: 8000 },
+  );
+  await admin.mouse.up();
+  check((await rowsOf('jojo')) === before.jojo + 2, 'clear: only that character');
+  check(!(await guagua.locator('.dz').isVisible()), 'clear: nothing left to clear');
 }
 
 async function shot2(page: Page, dir: string | null, name: string, width: number) {
