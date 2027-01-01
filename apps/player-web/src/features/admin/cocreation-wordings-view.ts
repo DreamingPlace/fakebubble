@@ -1,6 +1,6 @@
 /**
  * 题目, the wording pool of the co-creation themes (共创收件箱 → 「题目」). For every live character, in the console's order, and
- * each of the five themes: its wordings, each editable, switched on or off, deleted, plus an add box. 「生成」 (one character) and
+ * each of the themes with a pool: its wordings, each editable, switched on or off, deleted, plus an add box. 「生成」 (one character) and
  * 「全部生成」 draft 6–10 wordings per theme with one budgeted text call per character; the estimate is on the button and the second click
  * confirms (the paid button). Drafts arrive SWITCHED OFF: a wording reaches players only when it is switched on. The owner also has
  * 批量导入 for the whole pool, and 全部下线 and 清空题目 for one character.

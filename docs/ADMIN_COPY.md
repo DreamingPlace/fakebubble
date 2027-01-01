@@ -121,7 +121,7 @@ With a voice the player gets one voice bubble (its words behind 转文字); with
 | Where | Words |
 |---|---|
 | 共创收件箱 → 题目 | 全选 · 已选 N 条 · 上线 · 下线 (online status only; the wording text is never touched). Bulk 上线 / 下线 can be undone, so there is no explanation line: hover tips only. A wording that did not switch is named: 「N 条没有上线：「…」」 / 「N 条没有下线：「…」」. |
-| 共创收件箱 → 题目, the owner only | **批量导入** opens in the page: 角色 (内容里写的角色, or one character) · 文件 · 导入后 (未启用 / 已启用) · 粘贴 JSON 或文字 (the two forms are its hover tip) · 预览 · 导入 N 条. The preview has 可以导入 / 不能导入 per character and lists each refused wording with one reason: 找不到这个角色 · 不是选中的角色 · 没有这个主题 · 超过 80 个字或有特殊字符 · 没有 {name} · 写了名字或他 / 她 · 已经有这一条 · 这个主题已满 60 条. In a character: **全部下线**, and the danger zone **清空题目** (type the name, then 按住 1.5 秒清空题目; note 「删除后不能恢复。已写的纸条不受影响。」). |
+| 共创收件箱 → 题目, the owner only | **批量导入** opens in the page: 角色 (内容里写的角色, or one character) · 文件 · 导入后 (未启用 / 已启用) · 粘贴 JSON 或文字 (the two forms are its hover tip) · 预览 · 导入 N 条. The preview has 可以导入 / 不能导入 per character and lists each refused wording with one reason: 找不到这个角色 · 不是选中的角色 · 没有这个主题 (also 他会怎么回 and the old 他的口头禅: they have no 题目) · 超过 80 个字或有特殊字符 · 没有 {name} · 写了名字或他 / 她 · 已经有这一条 · 这个主题已满 60 条. In a character: **全部下线**, and the danger zone **清空题目** (type the name, then 按住 1.5 秒清空题目; note 「删除后不能恢复。已写的纸条不受影响。」). |
 | 多轮预演 result tables | 对话 and 统计 scroll sideways inside the result panel; the 玩家 column (the row labels in 统计) stays on the left. No new words. |
 
 ## Part 37b — 说话档案
@@ -146,6 +146,7 @@ Everything here goes into the 草稿; **正式版本** changes only with 发布.
 | errors | 「这一栏太长了，请先精简（早上到深夜每栏最多 300 字，一整天的故事最多 800 字）。」 (`PROFILE_DAILY_TOO_LONG`) · 「一天的安排现有的结构无法自动改写。…」 (`PROFILE_DAILY_SHAPE_UNSUPPORTED`) · 「一天的安排只能写早上、中午、下午、晚上、深夜和一整天的故事，每一栏不能超过字数上限。」 (`INVALID_DAILY_LIFE`) |
 | 共创收件箱 → 改写后加入草稿, the field of a free note | 人设 · 性格底色, 说话风格 · 口头禅, **幽默方式**, **绝不会说的话**, 对话方式, 对话示例, **公开资料**, 兴趣话题, 雷点 · 边界, 性格层次, 身边的人. 对话示例 and 公开资料: the note is an entry of its own. 边界 with named parts: one box per part, labelled with the part's name |
 | the same box, over a limit (said as it happens, and 保存草稿 refuses) | 核心卡 fields and 对话示例: the 说话档案 refusals · 「公开资料每条只写一行，最多 30 字，请先精简。」 (`ADOPT_FACT_INVALID`) · 「公开资料最多 5 条，请先删掉一条。」 (`ADOPT_FACTS_FULL`) · 「边界的每一项最多 2000 字，请先精简。」 (`ADOPT_PART_TOO_LONG`) |
+| the same box for a 「他的近况」 note | target 「{名字} · **近期动态**」, first in the field select; one box for the NEW item, dated today on the character's calendar; the stored items stay as they are. 过期后写进 is 不留 until it is filled in the 角色工作台. 「近期动态每条只写一行，最多 50 字，请先精简。」 (`ADOPT_NEWS_INVALID`) · 「近期动态最多 8 条，请先在角色工作台删掉一条。」 (`ADOPT_NEWS_FULL`) |
 | the same box, too close to another character | every field is compared, not only the 说话档案 ones: 「这句话和别的角色太像了，不能保存。」 · 「和别的角色有点接近：… 再点一次保存草稿才会存。」 |
 | 共创收件箱 → 世界背景 | chips 全部角色 · 世界背景 n; filters 全部 · 新 · 已处理 · 已归档 · 只看星标; search 「搜索玩家写的内容或备注」; a card: 世界背景 · 玩家#xxxx · time · state. Buttons: 复制 · 采纳 · 采用 +N · + 加入草稿 · 不采纳 · 标为已处理 · 撤销标记 · 取消采用; the draft box 「世界背景 · 草稿」 with 撤回 · 保存草稿 (nothing reaches players until 发布). No explanation lines. |
 | 关系与故事 → 他看到的 | when the view is over the cap: 「放不下，已舍去：梗 n · 听说的故事 n · 组合故事 n · 亲历的故事 n · 称呼与相处 n」 (only the parts that were left out; nothing when the view fits) |

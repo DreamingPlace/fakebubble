@@ -1,8 +1,10 @@
 import {
+  COCREATION_POOL_THEMES,
+  COCREATION_RETIRED_THEMES,
   COCREATION_THEMES,
   COCREATION_WORDING_LIMITS,
   cocreationWordingOk,
-  type CocreationThemeId,
+  type CocreationPoolThemeId,
   type WordingImportPreview,
   type WordingImportProblem,
 } from '../../../packages/contracts/cocreation-wordings.ts';
@@ -26,11 +28,15 @@ export type ImportTarget = {
   existing: { themeId: string; text: string }[];
 };
 export type ImportPlan = {
-  ready: { characterId: string; themeId: CocreationThemeId; text: string }[];
+  ready: { characterId: string; themeId: CocreationPoolThemeId; text: string }[];
   preview: WordingImportPreview;
 };
 
-const themeOf = (label: string) => COCREATION_THEMES.find((theme) => theme.id === label || theme.label === label);
+const called = (label: string) => (theme: { id: string; label: string }) => theme.id === label || theme.label === label;
+/** A theme wordings can be imported for: one with a pool. */
+const themeOf = (label: string) => COCREATION_POOL_THEMES.find(called(label));
+/** Any theme, with a pool or not: such a heading is never a character, so the themes after it stay with theirs. */
+const isThemeHeading = (label: string) => [...COCREATION_THEMES, ...COCREATION_RETIRED_THEMES].some(called(label));
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -68,7 +74,7 @@ function textRows(source: string): Row[] {
     const heading = /^#+\s*(.*)$/u.exec(line);
     if (heading) {
       const label = heading[1]!.trim();
-      if (themeOf(label)) theme = label;
+      if (isThemeHeading(label)) theme = label;
       else {
         character = label;
         theme = null;

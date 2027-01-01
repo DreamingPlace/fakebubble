@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../packages/contracts/index.ts';
 import {
-  COCREATION_THEMES,
+  COCREATION_POOL_THEMES,
   COCREATION_WORDING_LIMITS,
   cocreationWordingOk,
-  type CocreationThemeId,
+  type CocreationPoolThemeId,
 } from '../../../packages/contracts/cocreation-wordings.ts';
 import { DomainError, ensure } from '../../../packages/domain/errors.ts';
 import { WebPaidCall, type PaidCallSpec, type PaidRow, type PaidVerdict } from '../budget/web-paid-call.ts';
@@ -26,7 +26,7 @@ export const WORDINGS_OUTPUT_TOKENS = 2400;
 export const WORDINGS_USER_MAX = 3800;
 /** `names` is everything the character is called. It is never sent: it masks the texts that are, and it checks the answer. */
 export type WordingsInput = { names: string[]; persona: string; publicFacts: string[]; existing: string[] };
-export type WordingDrafts = Record<CocreationThemeId, string[]>;
+export type WordingDrafts = Record<CocreationPoolThemeId, string[]>;
 type Actor = { memberId: string; sessionId: string };
 interface Row extends PaidRow {
   character_id: string;
@@ -62,7 +62,7 @@ export function wordingsUserMessage(input: WordingsInput): string {
   const build = () =>
     JSON.stringify({
       personality,
-      themes: COCREATION_THEMES.map(({ id, label }) => ({ id, label })),
+      themes: COCREATION_POOL_THEMES.map(({ id, label }) => ({ id, label })),
       existing,
     });
   let message = build();
@@ -85,13 +85,13 @@ export function parseWordings(text: string, names: readonly string[]): WordingDr
     const record = wordings as Record<string, unknown>;
     if (
       Object.keys(record).sort().join(',') !==
-      COCREATION_THEMES.map((t) => t.id)
+      COCREATION_POOL_THEMES.map((t) => t.id)
         .sort()
         .join(',')
     )
       return null;
     const out = {} as WordingDrafts;
-    for (const theme of COCREATION_THEMES) {
+    for (const theme of COCREATION_POOL_THEMES) {
       const list = record[theme.id];
       if (!Array.isArray(list)) return null;
       const seen = new Set<string>();
