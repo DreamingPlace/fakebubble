@@ -37,6 +37,7 @@ import { WebReviewCompareRunner, type CompareClaim } from './web-review-compare-
 import { WebRehearsalRunner, type RehearsalClaim, type RehearsalJudgeModel } from './web-rehearsal-runner.ts';
 import type { WebAdminSpeech } from './web-admin-speech.ts';
 import type { WebClipDirection } from './web-clip-direction.ts';
+import type { WebCardTidy } from '../cocreation/web-card-tidy.ts';
 import type { WebCocreationTidy } from '../cocreation/web-cocreation-tidy.ts';
 import type { WebCocreationWordingGen } from '../cocreation/web-cocreation-wordings-gen.ts';
 import { previewReviewModel } from '../admission/web-review-model.ts';
@@ -113,6 +114,11 @@ export class WebCharacterPreviewRunner {
   tidy: WebCocreationTidy | null = null;
   useTidy(tidy: WebCocreationTidy) {
     this.tidy = tidy;
+  }
+  /** The AI 整理入卡 call shares the same recovery (never resent; known bills settle). */
+  cardTidy: WebCardTidy | null = null;
+  useCardTidy(tidy: WebCardTidy) {
+    this.cardTidy = tidy;
   }
   /** The 生成 call of the co-creation 「题目」 shares the same recovery (never resent; known bills settle). */
   wordingGen: WebCocreationWordingGen | null = null;
@@ -360,6 +366,7 @@ export class WebCharacterPreviewRunner {
       this.speech?.nextDue() ?? Infinity,
       this.direction?.pending() ? this.clock.now() + 10_000 : Infinity,
       this.tidy?.pending() ? this.clock.now() + 10_000 : Infinity,
+      this.cardTidy?.pending() ? this.clock.now() + 10_000 : Infinity,
       this.wordingGen?.pending() ? this.clock.now() + 10_000 : Infinity,
     );
     return Number.isFinite(at) ? at : null;
@@ -386,6 +393,7 @@ export class WebCharacterPreviewRunner {
       () => this.speech?.recoverBills(),
       () => this.direction?.recoverBills(),
       () => this.tidy?.recoverBills(),
+      () => this.cardTidy?.recoverBills(),
       () => this.wordingGen?.recoverBills(),
     ]) {
       const tally = await pass();

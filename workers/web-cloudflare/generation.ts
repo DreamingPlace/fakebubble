@@ -50,6 +50,13 @@ import {
   clipPromptHash,
 } from '../../apps/server/characters/clip-direction-prompt.ts';
 import {
+  CARD_TIDY_OUTPUT_TOKENS,
+  CARD_TIDY_PROMPT,
+  CARD_TIDY_PROMPT_SHA256,
+  CARD_TIDY_USER_MAX,
+  cardTidyHash,
+} from '../../apps/server/cocreation/web-card-tidy-prompt.ts';
+import {
   COCREATION_TIDY_PROMPT,
   COCREATION_TIDY_PROMPT_SHA256,
   cocreationTidyHash,
@@ -90,6 +97,38 @@ const byokOptions = (env: WebGenerationEnvironment) => ({
     openai: usableByokKey(env.OPENAI_TEST_KEY),
   },
 });
+/** What `complete` runs: each prompt by its exact text and hash, with the most it may be sent and asked for. */
+const PINNED_COMPLETIONS = [
+  {
+    prompt: CLIP_DIRECTION_PROMPT,
+    sha256: CLIP_DIRECTION_PROMPT_SHA256,
+    hash: clipPromptHash,
+    userMax: 4000,
+    tokensMax: 1000,
+  },
+  {
+    prompt: COCREATION_TIDY_PROMPT,
+    sha256: COCREATION_TIDY_PROMPT_SHA256,
+    hash: cocreationTidyHash,
+    userMax: 4000,
+    tokensMax: 1000,
+  },
+  {
+    prompt: COCREATION_WORDINGS_PROMPT,
+    sha256: COCREATION_WORDINGS_PROMPT_SHA256,
+    hash: cocreationWordingsHash,
+    userMax: 4000,
+    tokensMax: 3000,
+  },
+  // AI 整理入卡 reads a whole profile.
+  {
+    prompt: CARD_TIDY_PROMPT,
+    sha256: CARD_TIDY_PROMPT_SHA256,
+    hash: cardTidyHash,
+    userMax: CARD_TIDY_USER_MAX,
+    tokensMax: CARD_TIDY_OUTPUT_TOKENS,
+  },
+] as const;
 // Workers rejects redirect:'error' before dispatch. Manual mode preserves the
 // adapters' fail-closed non-2xx checks without forwarding credentials elsewhere.
 const providerFetch: typeof fetch = (input, init) => fetch(input, { ...init, redirect: 'manual' });
@@ -285,35 +324,26 @@ export class WebIsolatedGenerationSession extends RpcTarget implements WebGenera
     }
   }
   /**
-   * one plain completion on the draft model, for the clip-direction rewrite and the co-creation 整理 ONLY. The system prompt must be the pinned
-   * text (compared byte for byte AND by hash); any other prompt is refused before anything is sent, so this route cannot be used
+   * one plain completion on the draft model, for the prompts of PINNED_COMPLETIONS ONLY. The system prompt must be a pinned text
+   * (compared byte for byte AND by hash); any other prompt is refused before anything is sent, so this route cannot be used
    * to run arbitrary text through the DeepSeek key. The business object has reserved the budget and passes the send gate.
    */
   async complete(wire: WebCompleteWire, authorize: () => Promise<void>): Promise<WebCompleteRPCResult> {
     try {
       this.begin();
       wire = structuredClone(wire);
-      // two pinned prompts only - the clip direction and the co-creation 整理 (each by its exact text AND hash).
-      const pinned =
-        (wire.system === CLIP_DIRECTION_PROMPT &&
-          wire.systemSha256 === CLIP_DIRECTION_PROMPT_SHA256 &&
-          clipPromptHash(wire.system) === CLIP_DIRECTION_PROMPT_SHA256) ||
-        (wire.system === COCREATION_TIDY_PROMPT &&
-          wire.systemSha256 === COCREATION_TIDY_PROMPT_SHA256 &&
-          cocreationTidyHash(wire.system) === COCREATION_TIDY_PROMPT_SHA256);
-      // the wording pool's 生成 is the third pinned prompt; its answer is longer, so it alone may ask for more output.
-      const wordings =
-        wire.system === COCREATION_WORDINGS_PROMPT &&
-        wire.systemSha256 === COCREATION_WORDINGS_PROMPT_SHA256 &&
-        cocreationWordingsHash(wire.system) === COCREATION_WORDINGS_PROMPT_SHA256;
+      const pinned = PINNED_COMPLETIONS.find(
+        ({ prompt, sha256, hash }) =>
+          wire.system === prompt && wire.systemSha256 === sha256 && hash(wire.system) === sha256,
+      );
       ensure(
-        (pinned || wordings) &&
+        pinned &&
           typeof wire.user === 'string' &&
           wire.user.length > 0 &&
-          wire.user.length <= 4000 &&
+          wire.user.length <= pinned.userMax &&
           Number.isSafeInteger(wire.maxTokens) &&
           wire.maxTokens > 0 &&
-          wire.maxTokens <= (wordings ? 3000 : 1000),
+          wire.maxTokens <= pinned.tokensMax,
         'WEB_PROVIDER_WIRE_MISMATCH',
       );
       const text = new DeepSeekTextGenerator({

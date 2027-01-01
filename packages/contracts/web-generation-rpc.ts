@@ -27,8 +27,8 @@ export type WebEmbedRPCResult =
   /** `known`: the provider rejected the call before running it (or the gate refused it): nothing was billed. */
   | { ok: false; code: string; known: boolean };
 /**
- * ONE plain-text completion on the draft model for 按反馈重录. The Worker accepts only the pinned clip-direction system
- * prompt (it checks the text and `systemSha256`); the business object has already reserved the budget.
+ * ONE plain-text completion on the draft model, for 按反馈重录, 整理, AI 整理入卡 and 生成. The Worker accepts only their pinned system
+ * prompts (it checks the text and `systemSha256`); the business object has already reserved the budget.
  */
 export interface WebCompleteWire {
   system: string;
@@ -64,7 +64,7 @@ export interface WebGenerationSession {
   ): Promise<TextRPCResult>;
   speech(wire: WebSpeechWire, authorize: () => Promise<void>): Promise<SpeechRPCResult>;
   embed(wire: WebEmbedWire, authorize: () => Promise<void>): Promise<WebEmbedRPCResult>;
-  /** the clip-direction rewrite (absent on an older generation Worker: 按反馈重录 then stays off). */
+  /** the pinned plain completions (absent on an older generation Worker: those actions then stay off). */
   complete?(wire: WebCompleteWire, authorize: () => Promise<void>): Promise<WebCompleteRPCResult>;
   /** the 多轮预演 judge (absent on an older generation Worker: a run that needs a judge then fails before anything is sent). */
   judge?(wire: WebJudgeWire, authorize: () => Promise<void>): Promise<WebJudgeRPCResult>;

@@ -9,6 +9,8 @@ import { installWebAdminSpeech } from '../../../../apps/server/characters/web-ad
 import { installWebCharacterCatalog } from '../../../../apps/server/characters/web-character-catalog.ts';
 import { WebClipDirection } from '../../../../apps/server/characters/web-clip-direction.ts';
 import { installWebClipTakes } from '../../../../apps/server/characters/web-clip-takes-schema.ts';
+import { WebCardTidy } from '../../../../apps/server/cocreation/web-card-tidy.ts';
+import { installCardTidy } from '../../../../apps/server/cocreation/web-card-tidy-schema.ts';
 import { WebCocreationTidy } from '../../../../apps/server/cocreation/web-cocreation-tidy.ts';
 import { WebCocreationWordingGen } from '../../../../apps/server/cocreation/web-cocreation-wordings-gen.ts';
 import { installCocreationMarks } from '../../../../apps/server/cocreation/web-cocreation-marks-schema.ts';
@@ -21,6 +23,7 @@ import { DEFAULT_TEXT_MODELS } from '../../../../apps/server/platform/config.ts'
 import { webSpeechRequest } from '../../../../apps/server/generation/web-speech-request.ts';
 import type { FakeFish } from '../../../../apps/server/generation/web-provider-runner.ts';
 import { syntheticTone } from '../../../../apps/server/platform/web-local-fake.ts';
+import type { CharacterTemplate } from '../../../../packages/contracts/index.ts';
 import { COCREATION_THEMES } from '../../../../packages/contracts/cocreation-wordings.ts';
 import { DomainError } from '../../../../packages/domain/errors.ts';
 import { fishSpeechRequest } from '../../../../workers/audio/fish.ts';
@@ -37,14 +40,14 @@ import {
 import { syntheticSelection } from '../../fixtures/provider-selection.ts';
 
 /**
- * The transition table of the single-call paid ledgers (按反馈重录, admin speech, 整理, 生成): for each injected failure, the attempt
+ * The transition table of the single-call paid ledgers (按反馈重录, admin speech, 整理, AI 整理入卡, 生成): for each injected failure, the attempt
  * rows, the spending rows, the local hold, the shared-budget calls, the provider calls, the log lines and the error code that come
  * out, and what a second request or a restart does to them. Every ledger runs every case; the expectations below are what the
  * code does, so a change of the paid-call path that moves any cell of the table fails here.
  */
 
-type Ledger = 'clip-direction' | 'admin-speech' | 'cocreation-tidy' | 'cocreation-wordings';
-const LEDGERS: Ledger[] = ['clip-direction', 'admin-speech', 'cocreation-tidy', 'cocreation-wordings'];
+type Ledger = 'clip-direction' | 'admin-speech' | 'cocreation-tidy' | 'card-tidy' | 'cocreation-wordings';
+const LEDGERS: Ledger[] = ['clip-direction', 'admin-speech', 'cocreation-tidy', 'card-tidy', 'cocreation-wordings'];
 
 /** The strings that belong to one ledger: its table, its provider and the codes it answers with. */
 const NAMES: Record<
@@ -94,6 +97,17 @@ const NAMES: Record<
     invalid: 'COCREATION_TIDY_INVALID',
     log: 'cocreation_tidy_unknown',
   },
+  'card-tidy': {
+    table: 'web_card_tidy_calls',
+    provider: 'deepseek',
+    unknown: 'CARD_TIDY_UNKNOWN',
+    providerFailed: 'CARD_TIDY_PROVIDER_FAILED',
+    restarted: 'CARD_TIDY_RESTARTED',
+    inProgress: 'CARD_TIDY_BUSY',
+    busy: 'CARD_TIDY_BUSY',
+    invalid: 'CARD_TIDY_INVALID',
+    log: 'card_tidy_unknown',
+  },
   'cocreation-wordings': {
     table: 'web_cocreation_wording_calls',
     provider: 'deepseek',
@@ -137,6 +151,9 @@ function harness(t: test.TestContext, script: Script) {
   const f = tiersFixture(t, { stats: true, extras: true, cocreation: true });
   f.setNow(T0);
   const store = f.store;
+  const author = f.player('note-author', { signedUp: true }).principalId;
+  // The catalog below holds the approved characters only, so the fixture's own one leaves the player's world first.
+  store.run('DELETE FROM world_characters');
   // The real provider configuration: the approved catalog, the price rows and the spending rows, exactly as a deployment has them.
   store.run('DELETE FROM character_templates WHERE id=?', 'fixture-character');
   Object.assign(store, {
@@ -162,6 +179,16 @@ function harness(t: test.TestContext, script: Script) {
   installCocreationMarks(store);
   installCocreationRelations(store);
   installCocreationWordings(store);
+  installCardTidy(store);
+  // AI 整理入卡 keeps an answer only while the note it was made from exists.
+  store.run(
+    `INSERT INTO web_cocreation_submissions(id,character_id,principal_id,request_id,request_hash,created_at)
+    VALUES ('submission-1',?,?,'note-1',?,?)`,
+    CHARACTER,
+    author,
+    'a'.repeat(64),
+    T0,
+  );
   const sessionId = f.sessionIdOf(f.owner);
   const memberId = store.get<{ member_id: string }>(
     'SELECT member_id FROM web_admin_session_members WHERE session_id=?',
@@ -278,6 +305,10 @@ const THEME_ANSWER = JSON.stringify({
   ),
 });
 const TIDY_ANSWER = JSON.stringify({ story: '整理后的故事', flags: ['像是玩家自己的经历'] });
+const CARD_ANSWER = JSON.stringify({
+  changes: [{ field: 'dailyLife', part: 'morning', replaces: '', text: '早上先泡茶', notes: [1] }],
+  leftOut: [],
+});
 const CLIP_TEXT = '你好呀';
 const CLIP_ANSWER = '[lazy]你好呀';
 
@@ -350,6 +381,25 @@ function rig(name: Ledger, h: Harness): Rig {
               content: { members: ['甲', '乙'], text: '宿舍夜谈', reason: '一起', world: '世界', canon: [] },
             })
           ).story,
+        recover: () => ledger.recoverBills(),
+        restart: make,
+      };
+    }
+    if (name === 'card-tidy') {
+      const ledger = new WebCardTidy(h.store, h.clock, h.textModel(CARD_ANSWER), h.budget, h.nextId);
+      return {
+        run: async (requestId) => {
+          const { changes } = await ledger.tidy(h.authorize, {
+            characterId: CHARACTER,
+            requestId,
+            name: '甲',
+            revision: 1,
+            template: syntheticSelection().find((item) => item.characterId === CHARACTER)!
+              .template as unknown as CharacterTemplate,
+            notes: [{ id: 'submission-1', ordinal: 0, question: '早上做什么？', text: '宿舍夜谈' }],
+          });
+          return changes.map((change) => `${change.kind}:${change.field}`).join();
+        },
         recover: () => ledger.recoverBills(),
         restart: make,
       };
@@ -494,6 +544,7 @@ const ANSWER: Record<Ledger, string> = {
   'clip-direction': '[lazy]你好呀',
   'admin-speech': 'true',
   'cocreation-tidy': '整理后的故事',
+  'card-tidy': 'append:dailyLife',
   'cocreation-wordings': '35',
 };
 const KNOWN_ROW = (settled: 0 | 1): Row => ({
@@ -999,12 +1050,13 @@ for (const c of cases)
 /** Where the owner's list says each ledger's call was made, and at which stage. */
 const LISTED: Record<
   Ledger,
-  { source: 'clip' | 'speech' | 'tidy' | 'wordings'; stage: 'text' | 'speech'; model?: string }
+  { source: 'clip' | 'speech' | 'tidy' | 'card' | 'wordings'; stage: 'text' | 'speech'; model?: string }
 > = {
   'clip-direction': { source: 'clip', stage: 'text' },
   'admin-speech': { source: 'speech', stage: 'speech' },
   // A co-creation call: the list shows no model.
   'cocreation-tidy': { source: 'tidy', stage: 'text', model: '' },
+  'card-tidy': { source: 'card', stage: 'text', model: '' },
   'cocreation-wordings': { source: 'wordings', stage: 'text', model: '' },
 };
 /** What a player wrote, or which submission it was: never in the owner's list. */

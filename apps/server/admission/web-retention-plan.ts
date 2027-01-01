@@ -113,6 +113,9 @@ export const RETENTION_PLAN: Readonly<Record<string, { fate: RetentionFate; why:
   web_cocreation_tidy_calls: shell(
     'the paid 整理 call ledger row (money is never forgotten); its result text is set NULL by purgeCocreation',
   ),
+  web_card_tidy_calls: shell(
+    'the paid AI 整理入卡 call ledger row (money is never forgotten): submission ids and staff ids; its result text is set NULL by purgeCocreation',
+  ),
   web_cocreation_adoptions: shell(
     "the owner's adoption receipt: a submission id, a cast group and the staff member; no player content",
   ),

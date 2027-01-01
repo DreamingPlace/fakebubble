@@ -80,6 +80,7 @@ type Ledger = {
     | 'web_speech_admin_calls'
     | 'web_clip_direction_calls'
     | 'web_cocreation_tidy_calls'
+    | 'web_card_tidy_calls'
     | 'web_cocreation_wording_calls';
   /** Fixed SQL selecting the one UNKNOWN row under test. */
   where: string;
@@ -133,7 +134,7 @@ export async function assertSettlesLikeLive(
   system: ReturnType<typeof consoleSystem>,
   ledger: Ledger,
   expected: {
-    source: 'preview' | 'compare' | 'rehearsal' | 'speech' | 'clip' | 'tidy' | 'wordings';
+    source: 'preview' | 'compare' | 'rehearsal' | 'speech' | 'clip' | 'tidy' | 'card' | 'wordings';
     provider: string;
     stage: 'draft' | 'review' | 'judge' | 'speech' | 'text';
     cause: string;

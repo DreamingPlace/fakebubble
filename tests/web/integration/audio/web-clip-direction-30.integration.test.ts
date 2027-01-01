@@ -4,6 +4,12 @@ import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { CLIP_DIRECTION_PROMPT, clipPromptHash } from '../../../../apps/server/characters/clip-direction-prompt.ts';
+import {
+  CARD_TIDY_OUTPUT_TOKENS,
+  CARD_TIDY_PROMPT,
+  CARD_TIDY_PROMPT_SHA256,
+  CARD_TIDY_USER_MAX,
+} from '../../../../apps/server/cocreation/web-card-tidy-prompt.ts';
 import { localRuntime } from '../../../cloudflare/runtime.ts';
 
 /**
@@ -199,4 +205,32 @@ test('the generation Worker runs only the pinned clip-direction prompt', async (
   });
   assert.equal(ok.ok, true, JSON.stringify(ok));
   assert.deepEqual(await f.call<string[]>('/fixture/direction/sent'), ['direction']);
+});
+
+test('the generation Worker runs the AI 整理入卡 prompt within its own bounds, and the other prompts keep theirs', async (t) => {
+  const f = runtime(t);
+  const post = (wire: unknown) => f.call<any>('/fixture/direction/complete', wire);
+  const refused = { ok: false, code: 'WEB_PROVIDER_WIRE_MISMATCH' };
+  const card = { system: CARD_TIDY_PROMPT, systemSha256: CARD_TIDY_PROMPT_SHA256 };
+  const clip = { system: CLIP_DIRECTION_PROMPT, systemSha256: clipPromptHash(CLIP_DIRECTION_PROMPT) };
+  const message = (length: number) => JSON.stringify({ notes: '字'.repeat(length - '{"notes":""}'.length) });
+  for (const wire of [
+    { ...card, user: message(CARD_TIDY_USER_MAX + 1), maxTokens: 10 },
+    { ...card, user: message(20), maxTokens: CARD_TIDY_OUTPUT_TOKENS + 1 },
+    { ...card, system: CLIP_DIRECTION_PROMPT, user: message(20), maxTokens: 10 },
+    { ...clip, user: message(4001), maxTokens: 10 },
+    { ...clip, user: message(20), maxTokens: 1001 },
+  ])
+    assert.deepEqual(await post(wire), refused);
+  assert.deepEqual(await f.call<string[]>('/fixture/direction/sent'), [], 'nothing was sent for a refused wire');
+  const ok = await post({ ...card, user: message(CARD_TIDY_USER_MAX), maxTokens: CARD_TIDY_OUTPUT_TOKENS });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal((await f.call<string[]>('/fixture/direction/sent')).length, 1);
+});
+
+test('business.ts builds AI 整理入卡 the production way', () => {
+  const source = readFileSync(new URL('../../../../workers/web-cloudflare/business.ts', import.meta.url), 'utf8');
+  assert.match(source, /new WebCardTidy\([\s\S]*webCloudCardTidy\(this\.env\.GENERATION\)[\s\S]*this\.env\.BUDGET/);
+  assert.match(source, /previews\.useCardTidy\(/);
+  assert.match(source, /enableCardTidy\(/);
 });

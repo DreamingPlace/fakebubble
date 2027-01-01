@@ -186,9 +186,9 @@ export interface UnknownCallRow {
   code: string;
   /**
    * Where the call was made: a player's reply; the console's 单次预演 / 审核对比 / 多轮预演; 朗读 (配音 / 试听); 按反馈重录; or a
-   * co-creation call (整理, 题目 生成), whose row shows no model.
+   * co-creation call (整理, AI 整理入卡, 题目 生成), whose row shows no model.
    */
-  source: 'live' | 'preview' | 'compare' | 'rehearsal' | 'speech' | 'clip' | 'tidy' | 'wordings';
+  source: 'live' | 'preview' | 'compare' | 'rehearsal' | 'speech' | 'clip' | 'tidy' | 'card' | 'wordings';
   provider: string;
   model: string;
   stage: 'draft' | 'review' | 'speech' | 'judge' | 'text';

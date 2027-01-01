@@ -38,6 +38,7 @@ import { installProfileImport, PROFILE_IMPORT_SCHEMA } from '../characters/web-p
 import { installRehearsalErase, REHEARSAL_ERASE_SCHEMA } from '../characters/web-rehearsal-erase.ts';
 import { installRehearsal, REHEARSAL_SCHEMA } from '../characters/web-rehearsal-schema.ts';
 import { installReviewCompare, REVIEW_COMPARE_SCHEMA } from '../characters/web-review-compare-schema.ts';
+import { installCardTidy, CARD_TIDY_SCHEMA } from '../cocreation/web-card-tidy-schema.ts';
 import { installCocreationMarks, COCREATION_MARKS_SCHEMA } from '../cocreation/web-cocreation-marks-schema.ts';
 import {
   installCocreationRelations,
@@ -163,6 +164,7 @@ export const WEB_RUNTIME_STEPS: readonly WebStep[] = [
   plain(installCocreationRelations, COCREATION_RELATIONS_SCHEMA),
   plain(installCocreationWordings, COCREATION_WORDINGS_SCHEMA),
   plain(installCocreationWorldbg, COCREATION_WORLDBG_SCHEMA),
+  plain(installCardTidy, CARD_TIDY_SCHEMA),
   withPreviews(installWebCharacterPreviews, CHARACTER_PREVIEW_SCHEMA),
   withPreviews(installPreviewDraftModels, PREVIEW_DRAFT_MODEL_SCHEMA),
   plain(installWebOwnerOps, OWNER_OPS_SCHEMA),

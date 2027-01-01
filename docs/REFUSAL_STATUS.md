@@ -4,7 +4,7 @@ One table, `apps/server/platform/web-refusal-status.ts`. 409 means "the state mo
 
 Current mappings, grouped by HTTP status. Historical annotations record changes from the old behaviour where documented.
 
-## 400 — the request itself is wrong or incomplete (126)
+## 400 — the request itself is wrong or incomplete (129)
 
 - `ACCOUNT_DELETE_CONFIRM_INVALID`
 - `ADMIN_CODE_INVALID`
@@ -13,6 +13,9 @@ Current mappings, grouped by HTTP status. Historical annotations record changes 
 - `AGE_CONFIRMATION_REQUIRED`
 - `AUTHOR_CANON_REQUIRED` (was 409)
 - `BODY_TIMEOUT` (was 409)
+- `CARD_TIDY_INVALID`
+- `CARD_TIDY_NOTE_INVALID`
+- `CARD_TIDY_TOO_LARGE`
 - `CAST_CHARACTER_NOT_IN_CAST` (was 409)
 - `CAST_DRAFT_NOT_EMPTY` (was 409)
 - `CAST_FILE_INVALID` (was 409)
@@ -176,11 +179,13 @@ Current mappings, grouped by HTTP status. Historical annotations record changes 
 - `QUOTE_UNAVAILABLE`
 - `UNKNOWN_CALL_NOT_FOUND`
 
-## 409 — STATE MOVED (the only use of 409) (127)
+## 409 — STATE MOVED (the only use of 409) (129)
 
 - `ADMIN_EMAIL_ALREADY_BOUND`
 - `ADMIN_MEMBER_LIMIT`
 - `ADMIN_PERMISSIONS_CONFLICT`
+- `CARD_TIDY_BUSY`
+- `CARD_TIDY_UNKNOWN`
 - `CAST_NOT_PUBLISHED`
 - `CAST_PUBLISH_BLOCKED`
 - `CAST_REVISION_CONFLICT`
@@ -419,7 +424,7 @@ Current mappings, grouped by HTTP status. Historical annotations record changes 
 - `REHEARSAL_USAGE_INVALID`
 - `TEXT_NETWORK_ERROR`
 
-## 503 — a service or feature is not available (49)
+## 503 — a service or feature is not available (52)
 
 - `ADMIN_EMAIL_UNAVAILABLE`
 - `ADMIN_EMAIL_UNAVAILABLE_FOR_BINDING` (was 409)
@@ -429,6 +434,8 @@ Current mappings, grouped by HTTP status. Historical annotations record changes 
 - `BETA_SEPARATE_INSTANCE_REQUIRED` (was 409)
 - `BUDGET_UNAVAILABLE` (was 409)
 - `BUDGET_UNLIMITED` (was 409)
+- `CARD_TIDY_BILL_UNCONFIRMED`
+- `CARD_TIDY_UNAVAILABLE`
 - `CAST_UNAVAILABLE` (was 409)
 - `COCREATION_POINTS_UNAVAILABLE` (was 409)
 - `COCREATION_UNAVAILABLE` (was 409)
@@ -453,6 +460,7 @@ Current mappings, grouped by HTTP status. Historical annotations record changes 
 - `SYSTEM_UNAVAILABLE` (was 409)
 - `TURNSTILE_UNAVAILABLE`
 - `UNAPPROVED_DEEPSEEK_ENDPOINT` (was 409)
+- `WEB_CARD_TIDY_SCHEMA_MISMATCH`
 - `WEB_RESET_UNAVAILABLE`
 - `AVATAR_UNAVAILABLE`
 - `CAST_DOC_STORE_UNAVAILABLE`

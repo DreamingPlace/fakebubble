@@ -636,6 +636,17 @@ export class WebCharacterAdmin {
       return { revision, baseVersion: state.base };
     });
   }
+  /** The profile an adoption would start from (the draft, or the live version when there is none), for who may edit it. Writes nothing. */
+  editableProfile(auth: Auth, id: string): { revision: number | null; profile: WebCharacterProfile } {
+    this.require(auth, 'edit', id);
+    ensure(!webCharacterDeleted(this.store, id), 'CHARACTER_DELETED');
+    const current = this.draft(id);
+    ensure(current || this.live(id), 'ADOPT_NO_DRAFT');
+    return { revision: current?.revision ?? null, profile: this.stateNow(id).profile };
+  }
+  authorizeEdit(auth: Auth, id: string) {
+    return this.require(auth, 'edit', id);
+  }
   /** The rows of one saved draft revision (and the audit line): shared by save() and the cast file import. */
   private writeRevision(
     actor: { memberId: string; sessionId: string },

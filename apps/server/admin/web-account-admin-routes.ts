@@ -309,8 +309,14 @@ export async function routeWebAccountAdmin(
       return { status: 200, body: relations.adoptReason(actor, body(['id', 'requestId', 'text']) as never) };
     if (action === 'relation/tidy')
       return { status: 200, body: await relations.tidy(actor, body(['id', 'requestId']) as never) };
-    // Theme wording pools use the same co-creation service as relation notes.
-    if (action.startsWith('wordings/')) ensure(cocreation instanceof WebCocreationRelations, 'NOT_FOUND');
+    // Theme wording pools and AI 整理入卡 use the same co-creation service as relation notes.
+    if (action.startsWith('wordings/') || action === 'card/tidy')
+      ensure(cocreation instanceof WebCocreationRelations, 'NOT_FOUND');
+    if (action === 'card/tidy')
+      return {
+        status: 200,
+        body: await relations.cardTidy(actor, body(['characterId', 'notes', 'requestId']) as never),
+      };
     if (action === 'wordings/list') {
       body([]);
       return { status: 200, body: relations.wordingList(actor) };

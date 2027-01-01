@@ -1,0 +1,379 @@
+import type { CharacterTemplate } from '../../../packages/contracts/index.ts';
+import {
+  ADOPT_ERROR_TEXT,
+  ADOPT_PERSONA_MAX,
+  CocreationAdoptError,
+  adoptIntoTemplate,
+} from '../../../packages/contracts/cocreation-adopt.ts';
+import { DAILY_LIFE_KEY, DAY_PARTS, DAY_PART_MAX, type DayPart } from '../../../packages/contracts/cocreation-day.ts';
+import {
+  PUBLIC_FACTS_MAX,
+  PUBLIC_FACT_MAX_LENGTH,
+  validPublicFact,
+  validPublicFacts,
+} from '../../../packages/contracts/public-facts.ts';
+import {
+  CORE_FIELDS,
+  CORE_FIELD_KEYS,
+  CORE_FIELD_MAX,
+  EXAMPLES_PER_SITUATION_MAX,
+  SPEECH_PROFILE_ERROR_TEXT,
+  SPEECH_SITUATIONS,
+  SpeechProfileError,
+  UNCATEGORIZED,
+  addSample,
+  bankCounts,
+  cardEditable,
+  cardText,
+  deleteSample,
+  readBank,
+  readDailyLife,
+  settingsOf,
+  writeCoreCard,
+  writeDailyPart,
+} from '../../../packages/contracts/speech-profile.ts';
+import { DomainError } from '../../../packages/domain/errors.ts';
+import { BACKGROUND_FIELDS, BOUNDARY_FIELDS, PROFILE_LIMITS } from '../characters/profile-template.ts';
+import { validatedTemplate } from '../characters/template-validation.ts';
+
+/**
+ * What AI 整理入卡 may propose for a character, and how a proposal is checked. Pure: it reads a template and answers text; nothing is
+ * stored. Every proposal is tried on a copy of the template with the same writers and the same validation a draft save uses, so a
+ * field's limit is the one the save enforces. A proposal that does not fit is never cut: it moves to the left-out list with the reason.
+ */
+/** 近期动态 is the 经历 card of this title. */
+const RECENT_TITLE = BACKGROUND_FIELDS[2];
+const CARD_FIELDS = [
+  'persona',
+  'background',
+  ...CORE_FIELDS.map((field) => CORE_FIELD_KEYS[field]),
+  'dialogueExamples',
+  'boundaries',
+  DAILY_LIFE_KEY,
+  'publicFacts',
+] as const;
+type CardField = (typeof CARD_FIELDS)[number];
+
+type Place = { field: CardField; part: string; replaces: string; notes: number[] };
+type TextProposal = Place & { text: string };
+type ExampleProposal = Place & { player: string; reply: string[] };
+type Proposal = TextProposal | ExampleProposal;
+type LeftOut = { note: number; detail: string; reason: string };
+export type CardAnswer = { changes: Proposal[]; leftOut: LeftOut[] };
+
+type Example = { situation: string; player: string; reply: string[] };
+/** `append` adds to what is there; `replace` contradicts it and would stand in its place (`replaces` is what it takes out). */
+export type CardChange = { field: CardField; part: string; notes: number[] } & (
+  | { kind: 'append'; replaces: null; text: string }
+  | { kind: 'replace'; replaces: string; text: string }
+  | { kind: 'append'; replaces: null; player: string; reply: string[] }
+  | { kind: 'replace'; replaces: Example; player: string; reply: string[] }
+);
+export type CardReview = { changes: CardChange[]; leftOut: LeftOut[] };
+
+/** Why a proposal does not fit, as the sentence the administrator reads in the left-out list. */
+class CardFieldError extends Error {}
+const fail = (reason: string): never => {
+  throw new CardFieldError(reason);
+};
+const MISSING = '要替换的原文在现有内容里找不到，或不止一处。';
+const SAME = '和现有内容一样。';
+const SHAPE = '这一栏现有的结构无法自动改写。';
+const TOO_LONG = '放进去会超过这一栏的上限。';
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+const len = (text: string) => [...text].length;
+
+// ---- what the model reads -----------------------------------------------------------------------------------------------
+
+const recentCard = (background: unknown) =>
+  Array.isArray(background)
+    ? background.find(
+        (item): item is { title: string; text: string } =>
+          isObject(item) && item.title === RECENT_TITLE && typeof item.text === 'string',
+      )
+    : undefined;
+/** 边界 is one text or list (an early adoption), or a text per part (the profile template). */
+const boundaryParts = (value: unknown): Record<string, string> | null => {
+  if (value !== undefined && !isObject(value)) return null;
+  const stored = value ?? {};
+  if (!Object.values(stored).every((text) => typeof text === 'string')) return null;
+  return { ...Object.fromEntries(BOUNDARY_FIELDS.map((part) => [part, ''])), ...(stored as Record<string, string>) };
+};
+const boundaryLines = (value: unknown): string[] | null =>
+  typeof value === 'string'
+    ? [value]
+    : Array.isArray(value) && value.every((line) => typeof line === 'string')
+      ? value
+      : null;
+
+/** Every place a change may be proposed for, with what is there now and how much can still be added. */
+export function cardPlaces(template: CharacterTemplate) {
+  const settings = settingsOf(template);
+  const room = (max: number, used: number) => Math.max(0, max - used);
+  const text = (field: CardField, part: string, now: string, max: number, used: number) => ({
+    field,
+    part,
+    text: now,
+    // A line break joins an addition to what is there.
+    room: room(max, used === 0 ? 0 : used + 1),
+  });
+  const recent = recentCard(settings.background)?.text ?? '';
+  const parts = boundaryParts(settings.boundaries);
+  const lines = boundaryLines(settings.boundaries);
+  const daily = readDailyLife(template).parts;
+  const counts = bankCounts(template);
+  const facts = template.publicFacts ?? [];
+  return [
+    {
+      field: 'persona' as const,
+      part: '',
+      text: template.persona,
+      // An addition is a new paragraph (two line breaks).
+      room: Math.min(ADOPT_PERSONA_MAX, room(PROFILE_LIMITS.persona, template.persona.length + 2)),
+    },
+    text('background', RECENT_TITLE, recent, PROFILE_LIMITS.text, recent.length),
+    ...CORE_FIELDS.filter((field) => cardEditable(settings, field)).map((field) => {
+      const now = cardText(settings, field);
+      return text(CORE_FIELD_KEYS[field], '', now, CORE_FIELD_MAX, len(now));
+    }),
+    ...SPEECH_SITUATIONS.map((part) => ({
+      field: 'dialogueExamples' as const,
+      part,
+      examples: readBank(template)
+        .filter((entry) => entry.situation === part)
+        .map((entry) => ({ n: entry.index + 1, player: entry.example.player, reply: entry.example.reply })),
+      room: room(EXAMPLES_PER_SITUATION_MAX, counts[part]),
+    })),
+    ...(parts
+      ? Object.entries(parts).map(([part, now]) => text('boundaries', part, now, PROFILE_LIMITS.text, now.length))
+      : lines
+        ? [{ field: 'boundaries' as const, part: '', lines, room: PROFILE_LIMITS.text }]
+        : []),
+    ...DAY_PARTS.map((part) => text(DAILY_LIFE_KEY, part, daily[part], DAY_PART_MAX[part], len(daily[part]))),
+    { field: 'publicFacts' as const, part: '', lines: facts, room: room(PUBLIC_FACTS_MAX, facts.length) },
+  ];
+}
+
+/** The settled facts a note may contradict but no proposal can change: every setting that is not one of the places above. */
+export function cardCanon(template: CharacterTemplate): Record<string, unknown> {
+  const { background, ...settings } = settingsOf(template);
+  const offered = new Set<string>(cardPlaces(template).map((place) => place.field));
+  const loose = readBank(template)
+    .filter((entry) => entry.situation === UNCATEGORIZED)
+    .map((entry) => entry.example);
+  const past = Array.isArray(background) ? background.filter((item) => item !== recentCard(background)) : background;
+  return {
+    ...(template.birthDate === undefined ? {} : { birthDate: template.birthDate }),
+    // The meme settings are switches, not facts.
+    ...Object.fromEntries(Object.entries(settings).filter(([key]) => !offered.has(key) && !/^meme/.test(key))),
+    ...(loose.length === 0 ? {} : { otherExamples: loose }),
+    ...(past === undefined || (Array.isArray(past) && past.length === 0) ? {} : { background: past }),
+  };
+}
+
+// ---- the model's answer -------------------------------------------------------------------------------------------------
+
+/** Plain text: not blank, no surrounding space, no control character but the line break. */
+const plain = (value: unknown, max: number): value is string =>
+  typeof value === 'string' &&
+  value !== '' &&
+  value === value.trim() &&
+  len(value) <= max &&
+  !/[\u0000-\u0009\u000b-\u001f\u007f]/u.test(value);
+const keysAre = (value: Record<string, unknown>, keys: string) => Object.keys(value).sort().join(',') === keys;
+const DETAIL_MAX = 400;
+const REASON_MAX = 200;
+
+/** The reply must be exactly {"changes","leftOut"} in the shape the prompt gives; anything else refuses the whole answer. */
+export function parseCardAnswer(reply: string, notes: number): CardAnswer | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(reply.trim());
+  } catch {
+    return null;
+  }
+  const noteOk = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 1 && (n as number) <= notes;
+  const proposal = (raw: unknown): raw is Proposal => {
+    if (!isObject(raw)) return false;
+    const example = raw.field === 'dialogueExamples';
+    return (
+      keysAre(raw, example ? 'field,notes,part,player,replaces,reply' : 'field,notes,part,replaces,text') &&
+      (CARD_FIELDS as readonly unknown[]).includes(raw.field) &&
+      typeof raw.part === 'string' &&
+      typeof raw.replaces === 'string' &&
+      Array.isArray(raw.notes) &&
+      raw.notes.length > 0 &&
+      raw.notes.every(noteOk) &&
+      new Set(raw.notes).size === raw.notes.length &&
+      (example
+        ? plain(raw.player, PROFILE_LIMITS.persona) &&
+          Array.isArray(raw.reply) &&
+          raw.reply.length > 0 &&
+          raw.reply.every((line) => plain(line, PROFILE_LIMITS.persona))
+        : plain(raw.text, PROFILE_LIMITS.persona))
+    );
+  };
+  const leftOut = (raw: unknown): raw is LeftOut =>
+    isObject(raw) &&
+    keysAre(raw, 'detail,note,reason') &&
+    noteOk(raw.note) &&
+    plain(raw.detail, DETAIL_MAX) &&
+    plain(raw.reason, REASON_MAX);
+  return isObject(value) &&
+    keysAre(value, 'changes,leftOut') &&
+    Array.isArray(value.changes) &&
+    value.changes.every(proposal) &&
+    Array.isArray(value.leftOut) &&
+    value.leftOut.every(leftOut)
+    ? { changes: value.changes, leftOut: value.leftOut }
+    : null;
+}
+
+// ---- trying a proposal on the template -----------------------------------------------------------------------------------
+
+/** `current` with the one place that reads `old` changed to `next`; a text that is not there, or is there twice, is refused. */
+const swap = (current: string, old: string, next: string) => {
+  const pieces = current.split(old);
+  return pieces.length === 2 ? pieces.join(next) : fail(MISSING);
+};
+const join = (current: string, text: string) => (current.trimEnd() === '' ? text : `${current.trimEnd()}\n${text}`);
+const within = (text: string, max: number) => (text.length <= max ? text : fail(TOO_LONG));
+
+/** A copy of the template with one setting changed. */
+function withSetting(template: CharacterTemplate, key: string, value: unknown): CharacterTemplate {
+  const settings = { ...settingsOf(template), [key]: value };
+  return { ...template, authorCanon: { kind: 'author_canon', settings } } as CharacterTemplate;
+}
+
+function applyText(template: CharacterTemplate, { field, part, replaces, text }: TextProposal): CharacterTemplate {
+  if (text === replaces) fail(SAME);
+  const settings = settingsOf(template);
+  const next = (current: string) => (replaces === '' ? join(current, text) : swap(current, replaces, text));
+  if (field === 'persona')
+    return replaces === ''
+      ? adoptIntoTemplate(template, { field, text })
+      : { ...template, persona: swap(template.persona, replaces, text) };
+  if (field === 'publicFacts') {
+    const facts = template.publicFacts ?? [];
+    if (!validPublicFact(text)) fail(`公开资料每条最多 ${PUBLIC_FACT_MAX_LENGTH} 字，只能一行。`);
+    if (replaces !== '' && !facts.includes(replaces)) fail(MISSING);
+    const publicFacts = replaces === '' ? [...facts, text] : facts.map((fact) => (fact === replaces ? text : fact));
+    return validPublicFacts(publicFacts) ? { ...template, publicFacts } : fail(`公开资料最多 ${PUBLIC_FACTS_MAX} 条。`);
+  }
+  if (field === 'background') {
+    const { background = [] } = settings;
+    if (part !== RECENT_TITLE || !Array.isArray(background)) return fail(SHAPE);
+    const card = recentCard(background);
+    const changed = { title: RECENT_TITLE, text: within(next(card?.text ?? ''), PROFILE_LIMITS.text) };
+    return withSetting(
+      template,
+      field,
+      card ? background.map((item) => (item === card ? changed : item)) : [...background, changed],
+    );
+  }
+  if (field === 'boundaries') {
+    const parts = boundaryParts(settings.boundaries);
+    if (parts) {
+      if (!Object.hasOwn(parts, part)) return fail(SHAPE);
+      const changed = { ...parts, [part]: within(next(parts[part]!), PROFILE_LIMITS.text) };
+      return withSetting(template, field, Object.fromEntries(Object.entries(changed).filter(([, now]) => now !== '')));
+    }
+    if (part !== '') return fail(SHAPE);
+    if (replaces === '') return adoptIntoTemplate(template, { field, text });
+    if (typeof settings.boundaries === 'string') return withSetting(template, field, next(settings.boundaries));
+    const lines = boundaryLines(settings.boundaries) ?? fail(SHAPE);
+    if (lines.filter((line) => line.includes(replaces)).length !== 1) return fail(MISSING);
+    return withSetting(
+      template,
+      field,
+      lines.map((line) => (line.includes(replaces) ? next(line) : line)),
+    );
+  }
+  if (field === DAILY_LIFE_KEY) {
+    if (!(DAY_PARTS as readonly string[]).includes(part)) return fail(SHAPE);
+    const day = part as DayPart;
+    return replaces === ''
+      ? writeDailyPart(template, day, text, 'append')
+      : writeDailyPart(template, day, next(readDailyLife(template).parts[day]), 'replace');
+  }
+  const core = CORE_FIELDS.find((candidate) => CORE_FIELD_KEYS[candidate] === field) ?? fail(SHAPE);
+  return replaces === ''
+    ? writeCoreCard(template, core, text, 'append')
+    : writeCoreCard(template, core, next(cardText(settings, core)), 'replace');
+}
+
+/** The stored example a replacement names by its number, in the situation the change is for. */
+const exampleAt = (template: CharacterTemplate, { part, replaces }: Place) =>
+  readBank(template).find((entry) => `${entry.index + 1}` === replaces && entry.situation === part);
+
+function applyExample(template: CharacterTemplate, change: ExampleProposal): CharacterTemplate {
+  const example = { situation: change.part, player: change.player, reply: change.reply };
+  if (change.replaces === '') return addSample(template, example);
+  const old = exampleAt(template, change) ?? fail(MISSING);
+  const next = addSample(deleteSample(template, old.index), example);
+  // The entry keeps its place, so the numbers of the others still name them.
+  const list = settingsOf(next).dialogueExamples as unknown[];
+  list.splice(old.index, 0, list.pop());
+  return next;
+}
+
+const isExample = (change: Proposal): change is ExampleProposal => change.field === 'dialogueExamples';
+
+/** Why a proposal was refused, or the error itself when it is not about the proposal. */
+function reasonOf(error: unknown): string {
+  if (error instanceof CardFieldError) return error.message;
+  if (error instanceof SpeechProfileError) return SPEECH_PROFILE_ERROR_TEXT[error.code] ?? SHAPE;
+  // The text is never blank here, so a text the adoption refuses is too long.
+  if (error instanceof CocreationAdoptError)
+    return error.code === 'ADOPT_TEXT_REQUIRED' ? TOO_LONG : (ADOPT_ERROR_TEXT[error.code] ?? SHAPE);
+  // The whole template no longer passes the draft's validation: the field or the settings together are too long.
+  if (error instanceof DomainError) return TOO_LONG;
+  throw error;
+}
+
+/**
+ * The answer as the administrator gets it. Each change is tried in turn on a copy of the template; one that does not fit is listed as
+ * left out for every note it came from, and a note the model did not mention at all is listed too, so no note disappears.
+ */
+export function reviewCard(template: CharacterTemplate, answer: CardAnswer, notes: readonly string[]): CardReview {
+  let current = template;
+  const changes: CardChange[] = [];
+  const leftOut = [...answer.leftOut];
+  for (const change of answer.changes) {
+    const { field, part, replaces, notes: from } = change;
+    try {
+      const old = isExample(change) && replaces !== '' ? exampleAt(current, change)?.example : undefined;
+      current = validatedTemplate(isExample(change) ? applyExample(current, change) : applyText(current, change));
+      const place = { field, part, notes: from };
+      if (isExample(change)) {
+        const { player, reply } = change;
+        changes.push(
+          old
+            ? {
+                ...place,
+                kind: 'replace',
+                replaces: { situation: part, player: old.player ?? '', reply: old.reply ?? [] },
+                player,
+                reply,
+              }
+            : { ...place, kind: 'append', replaces: null, player, reply },
+        );
+      } else if (replaces === '') changes.push({ ...place, kind: 'append', replaces: null, text: change.text });
+      else changes.push({ ...place, kind: 'replace', replaces, text: change.text });
+    } catch (error) {
+      const reason = reasonOf(error);
+      const detail = isExample(change) ? [change.player, ...change.reply].join('\n') : change.text;
+      leftOut.push(...from.map((note) => ({ note, detail, reason })));
+    }
+  }
+  const mentioned = new Set([...changes.flatMap((change) => change.notes), ...leftOut.map((entry) => entry.note)]);
+  notes.forEach((detail, index) => {
+    if (!mentioned.has(index + 1)) leftOut.push({ note: index + 1, detail, reason: '模型没有说明怎么处理这条。' });
+  });
+  return {
+    changes: changes.sort((a, b) => CARD_FIELDS.indexOf(a.field) - CARD_FIELDS.indexOf(b.field)),
+    leftOut: leftOut.sort((a, b) => a.note - b.note),
+  };
+}

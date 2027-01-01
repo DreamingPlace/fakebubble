@@ -77,7 +77,7 @@ export function settleUnknownBill(
 }
 
 /** Where a console call was made: the owner's list names it before the stage. */
-export type UnknownSource = 'preview' | 'compare' | 'rehearsal' | 'speech' | 'clip' | 'tidy' | 'wordings';
+export type UnknownSource = 'preview' | 'compare' | 'rehearsal' | 'speech' | 'clip' | 'tidy' | 'card' | 'wordings';
 /** The stage the owner's list shows for a console call. */
 export type UnknownStage = 'draft' | 'review' | 'judge' | 'speech' | 'text';
 

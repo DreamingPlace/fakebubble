@@ -28,7 +28,8 @@ import { TextGenerationFailure } from '../generation/text-generation-error.ts';
 import { SpeechFailure } from '../../../workers/audio/validation-error.ts';
 import type { FakeFish } from '../generation/web-provider-runner.ts';
 import { DEFAULT_TEXT_MODELS } from '../platform/config.ts';
-import { clipPromptHash } from '../characters/clip-direction-prompt.ts';
+import { CLIP_DIRECTION_PROMPT, clipPromptHash } from '../characters/clip-direction-prompt.ts';
+import { cardTidyHash, CARD_TIDY_PROMPT } from '../cocreation/web-card-tidy-prompt.ts';
 import { cocreationTidyHash, COCREATION_TIDY_PROMPT } from '../cocreation/web-cocreation-tidy-prompt.ts';
 import { cocreationWordingsHash, COCREATION_WORDINGS_PROMPT } from '../cocreation/web-cocreation-wordings-prompt.ts';
 import type { ClipDirectionModel } from '../characters/web-clip-direction.ts';
@@ -263,23 +264,21 @@ export function webCloudEmbeddings(binding: WebGenerationBinding): EmbeddingProv
 }
 
 /**
- * 按反馈重录's text call through the isolated generation Worker (the only provider caller). The model is the draft model
- * that Worker's DeepSeek generator uses (no model option, so DEFAULT_TEXT_MODELS.draft); the business object prices the hold for it
- * and refuses an answer from any other model. An older Worker without `complete` fails the call (nothing is sent).
+ * ONE plain completion with a pinned prompt through the isolated generation Worker (the only provider caller). The model is the draft
+ * model that Worker's DeepSeek generator uses (no model option, so DEFAULT_TEXT_MODELS.draft); the business object prices the hold for
+ * it and refuses an answer from any other model. Anything but a pinned prompt (text and hash) is refused by the Worker before anything
+ * is sent. An older Worker without `complete`, or without the prompt, fails the call (nothing is sent).
  */
-export function webCloudDirection(binding: WebGenerationBinding): ClipDirectionModel {
-  return {
+const pinnedCompletion =
+  (prompt: string, hash: (prompt: string) => string) =>
+  (binding: WebGenerationBinding): ClipDirectionModel => ({
     model: DEFAULT_TEXT_MODELS.draft,
     completePlain: (input, signal, authorize) =>
       session(binding, signal, async (remote) => {
         ensure(remote.complete, 'WEB_GENERATION_ROUTE_MISSING');
+        ensure(input.system === prompt, 'WEB_PROVIDER_WIRE_MISMATCH');
         const result = await remote.complete(
-          {
-            system: input.system,
-            systemSha256: clipPromptHash(input.system),
-            user: input.user,
-            maxTokens: input.maxTokens,
-          },
+          { system: input.system, systemSha256: hash(input.system), user: input.user, maxTokens: input.maxTokens },
           () =>
             callback(async () => {
               ensure(!signal.aborted, 'WEB_PROVIDER_ABORTED');
@@ -289,68 +288,15 @@ export function webCloudDirection(binding: WebGenerationBinding): ClipDirectionM
         if (!result.ok) throw new DomainError(result.code);
         return result.value;
       }),
-  };
-}
-
-/**
- * 整理's text call, the same plain-completion route as 按反馈重录 with its own pinned prompt (text and hash). Anything but the
- * pinned co-creation prompt is refused by the generation Worker before anything is sent.
- */
-export function webCloudTidy(binding: WebGenerationBinding): ClipDirectionModel {
-  return {
-    model: DEFAULT_TEXT_MODELS.draft,
-    completePlain: (input, signal, authorize) =>
-      session(binding, signal, async (remote) => {
-        ensure(remote.complete, 'WEB_GENERATION_ROUTE_MISSING');
-        ensure(input.system === COCREATION_TIDY_PROMPT, 'WEB_PROVIDER_WIRE_MISMATCH');
-        const result = await remote.complete(
-          {
-            system: input.system,
-            systemSha256: cocreationTidyHash(input.system),
-            user: input.user,
-            maxTokens: input.maxTokens,
-          },
-          () =>
-            callback(async () => {
-              ensure(!signal.aborted, 'WEB_PROVIDER_ABORTED');
-              await authorize?.();
-            }),
-        );
-        if (!result.ok) throw new DomainError(result.code);
-        return result.value;
-      }),
-  };
-}
-
-/**
- * 生成's text call (the wording pool), the same plain-completion route with its own pinned prompt (text and hash). Anything but
- * the pinned prompt is refused by the generation Worker before anything is sent.
- */
-export function webCloudWordings(binding: WebGenerationBinding): ClipDirectionModel {
-  return {
-    model: DEFAULT_TEXT_MODELS.draft,
-    completePlain: (input, signal, authorize) =>
-      session(binding, signal, async (remote) => {
-        ensure(remote.complete, 'WEB_GENERATION_ROUTE_MISSING');
-        ensure(input.system === COCREATION_WORDINGS_PROMPT, 'WEB_PROVIDER_WIRE_MISMATCH');
-        const result = await remote.complete(
-          {
-            system: input.system,
-            systemSha256: cocreationWordingsHash(input.system),
-            user: input.user,
-            maxTokens: input.maxTokens,
-          },
-          () =>
-            callback(async () => {
-              ensure(!signal.aborted, 'WEB_PROVIDER_ABORTED');
-              await authorize?.();
-            }),
-        );
-        if (!result.ok) throw new DomainError(result.code);
-        return result.value;
-      }),
-  };
-}
+  });
+/** 按反馈重录's text call. */
+export const webCloudDirection = pinnedCompletion(CLIP_DIRECTION_PROMPT, clipPromptHash);
+/** 整理's text call. */
+export const webCloudTidy = pinnedCompletion(COCREATION_TIDY_PROMPT, cocreationTidyHash);
+/** AI 整理入卡's text call. */
+export const webCloudCardTidy = pinnedCompletion(CARD_TIDY_PROMPT, cardTidyHash);
+/** 生成's text call (the wording pool). */
+export const webCloudWordings = pinnedCompletion(COCREATION_WORDINGS_PROMPT, cocreationWordingsHash);
 
 /**
  * The 多轮预演 judge through the isolated generation Worker. The model is named by the caller (a house reviewer) and the

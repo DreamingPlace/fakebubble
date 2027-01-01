@@ -14,6 +14,7 @@ const sourceLabel = {
   speech: '配音 / 试听',
   clip: '改写这句',
   tidy: '共创整理',
+  card: 'AI 整理入卡',
   wordings: '题目生成',
 } as const;
 const stageText = (call: { source: keyof typeof sourceLabel; stage: keyof typeof stageLabel }) =>
