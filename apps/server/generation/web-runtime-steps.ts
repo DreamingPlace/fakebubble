@@ -51,8 +51,10 @@ import { installMemeLibrary, MEME_LIBRARY_SCHEMA } from '../memes/web-meme-libra
 import { installMemeStore, MEME_STORE_SCHEMA } from '../memes/web-meme-store.ts';
 import {
   installWebGroupEvents,
+  installWebGroupRenames,
   installWebGroups,
   GROUP_EVENTS_SCHEMA,
+  GROUP_RENAMES_SCHEMA,
   GROUPS_SCHEMA,
 } from '../groups/web-groups-schema.ts';
 import { installWebGroupSettings, GROUP_SETTINGS_SCHEMA } from '../groups/web-group-settings.ts';
@@ -152,6 +154,7 @@ export const WEB_RUNTIME_STEPS: readonly WebStep[] = [
   plain(installChatReset, CHAT_RESET_SCHEMA),
   plain(installWebGroups, GROUPS_SCHEMA),
   plain(installWebGroupEvents, GROUP_EVENTS_SCHEMA),
+  plain(installWebGroupRenames, GROUP_RENAMES_SCHEMA),
   plain(installWebGroupSettings, GROUP_SETTINGS_SCHEMA),
   plain(installWebGroupTurns, GROUP_TURNS_SCHEMA),
   plain(installWebGroupReplies, GROUP_REPLIES_SCHEMA),

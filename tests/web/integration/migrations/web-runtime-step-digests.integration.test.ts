@@ -43,6 +43,7 @@ const PINNED: Record<string, readonly string[]> = {
   web_chat_reset_schema: ['e20f7253334031de3695bb08a7c633627a0d88b3ea70800a73a0d9a78814a217'],
   web_groups_schema: ['9c37b5b52fcb0d84e6f3a3a81ea606e5ebeabbaa117745c006424a8ad0da06b0'],
   web_group_events_schema: ['a9ffafa79e3355c54c63384f1492df282a43b2f0bffd5e02780d483b6ff8e836'],
+  web_group_renames_schema: ['48b60f13c93dd71e5d067fac4fa44bd145d18549b39a4fa85e5030a12c033706'],
   web_group_settings_schema: ['fb004d3a2e3c894bd053974858e4b9d5a283e755e4ba2c01eaa8d274398221f6'],
   web_group_turns_schema: ['432d2cdfa53a090af55d8562f37e415fa93880826765650fbb4c2d611de73682'],
   web_group_replies_schema: ['2de37dfc5dec18945835165970fc33dfc93170b49b38219289772ced87146f8e'],

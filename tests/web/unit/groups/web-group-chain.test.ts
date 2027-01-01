@@ -656,6 +656,41 @@ test('after a kick the next request tells it in its place, the lines of the remo
   assert.deepEqual(told(), [['player', '新群']]);
 });
 
+test('renames and kicks reach the next request in the order they happened, each in its place', async (t) => {
+  const f = setup(t, {}, 1);
+  const { groups } = f.application;
+  f.say('大家好');
+  f.close();
+  await f.answer();
+  f.advance(1);
+  groups.rename(f.player, f.groupId, '一');
+  // In the same millisecond the group's own sequence keeps the order.
+  groups.removeMember(f.player, f.groupId, JIMI);
+  groups.rename(f.player, f.groupId, '二');
+  f.advance(1);
+  f.say('在吗');
+  f.close();
+  await f.answer();
+  const request = f.pipeline.written.at(-1)!;
+  assert.equal(request.conversation!.name, '二');
+  const kicked = f.store.get<{ name: string }>(
+    "SELECT json_extract(config_json,'$.name') name FROM character_templates WHERE id=?",
+    JIMI,
+  )!.name;
+  const lines = JSON.parse(writerDraftMessages(request)[1]!.content).messages as { authorKind: string; text: string }[];
+  const at = lines.findIndex((line) => line.authorKind === 'system');
+  assert.deepEqual(
+    lines.slice(at).map((line) => [line.authorKind, line.text]),
+    [
+      ['system', '你把群名改成了一'],
+      ['system', `你把${kicked}踢出了群聊`],
+      ['system', '你把群名改成了二'],
+      ['player', '在吗'],
+    ],
+  );
+  assert.equal(lines[at - 1]!.authorKind, 'character', 'after everything said before them');
+});
+
 test('a kick older than the oldest message a request carries is left out with the messages of its time', async (t) => {
   const f = setup(t, {}, 1);
   const { groups } = f.application;

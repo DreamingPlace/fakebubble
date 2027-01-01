@@ -48,9 +48,18 @@ export function groupOf(
   };
 }
 
+/** The player renamed the group. Only the members' requests carry it: the player's page does not show it. */
+interface GroupRename {
+  seq: number;
+  kind: 'renamed';
+  oldName: string;
+  newName: string;
+  createdAt: number;
+}
+
 /**
- * What happened in the group from `since` (included) until `until` (excluded), in order: the members the player removed. A
- * character being deleted is not named any more, although its rows go only when the deletion gets to them.
+ * What happened in the group from `since` (included) until `until` (excluded), in order: the members the player removed and the
+ * names the player gave it. A character being deleted is not named any more, although its rows go only when the deletion gets to them.
  */
 export function groupEvents(
   store: BusinessStore,
@@ -58,8 +67,8 @@ export function groupEvents(
   groupId: string,
   since: number,
   until: number,
-): WebProviderGroupEvent[] {
-  return store
+): (WebProviderGroupEvent | GroupRename)[] {
+  const removals = store
     .all<WebProviderGroupEvent>(
       `SELECT e.seq,e.kind,e.character_id characterId,e.created_at createdAt FROM web_group_events e
       JOIN web_groups g ON g.id=e.group_id AND g.world_id=?
@@ -70,6 +79,16 @@ export function groupEvents(
       until,
     )
     .filter((event) => !webCharacterDeleted(store, event.characterId));
+  const renames = store.all<GroupRename>(
+    `SELECT r.seq,'renamed' kind,r.old_name oldName,r.new_name newName,r.created_at createdAt FROM web_group_renames r
+    JOIN web_groups g ON g.id=r.group_id AND g.world_id=?
+    WHERE r.group_id=? AND r.created_at>=? AND r.created_at<?`,
+    worldId,
+    groupId,
+    since,
+    until,
+  );
+  return [...removals, ...renames].sort((a, b) => a.seq - b.seq);
 }
 
 /**

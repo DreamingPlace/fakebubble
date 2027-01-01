@@ -232,8 +232,8 @@ export interface TextGenerationRequest {
     name: string;
     members: { id: string; name: string }[];
   };
-  // (group only): what the player did to the group during the stretch of `messages`, oldest first, in the words the player's page
-  // shows. Not a message: nobody said it and nothing can cite it. Absent - never null, never empty - when nothing happened.
+  // (group only): what the player did to the group during the stretch of `messages`, oldest first, each in the words of
+  // web-groups.ts. Not a message: nobody said it and nothing can cite it. Absent - never null, never empty - when nothing happened.
   groupEvents?: { at: number; text: string }[];
   // the character's welcome line, from the published revision the template was frozen from, said as the character's
   // first line when the history reaches the start of a normal chat. Absent - never null - otherwise.
