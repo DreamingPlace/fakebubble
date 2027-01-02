@@ -169,6 +169,12 @@ type VoiceEntry = {
   pulse?: boolean;
 };
 
+/**
+ * How long each read that starts a session may take: a server that takes one and never answers would leave the page on 正在验证… for
+ * ever. Only the start has it: the same reads later in a chat wait as long as the browser does.
+ */
+const SESSION_START_LIMIT_MS = 15_000;
+
 export class LiveBinding {
   private view: WebProviderBootstrap;
   private readonly api: ProviderApi;
@@ -244,20 +250,20 @@ export class LiveBinding {
     api = new ProviderApi(),
     wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
   ) {
-    const binding = new LiveBinding(api, await api.bootstrap(), wait);
-    await binding.loadAccount(true);
+    const binding = new LiveBinding(api, await api.bootstrap(SESSION_START_LIMIT_MS), wait);
+    await binding.loadAccount(SESSION_START_LIMIT_MS);
     return binding;
   }
   /**
-   * Best effort: the chat works without it, the account entries just stay as they are. Only at the start of a session an answer that
-   * never came is a failure: the server is not answering, and the sheet's 重试 is better than a signed-up player shown as a guest.
+   * Best effort: the chat works without it, the account entries just stay as they are. With a limit (the start of a session) an
+   * answer that never came is a failure: the sheet's 重试 is better than a signed-up player shown as a guest.
    */
-  private async loadAccount(starting = false) {
+  private async loadAccount(limitMs?: number) {
     if (typeof this.api.account !== 'function') return;
     try {
-      this.account = await this.api.account();
+      this.account = await this.api.account(limitMs);
     } catch (error) {
-      if (starting && error instanceof ProviderApiError && error.code === READ_TIMED_OUT) throw error;
+      if (error instanceof ProviderApiError && error.code === READ_TIMED_OUT) throw error;
     }
   }
   private get hasLogin() {

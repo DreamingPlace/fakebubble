@@ -99,20 +99,30 @@ const silent = (signal: AbortSignal | null | undefined, body = false) => {
   return body ? Promise.resolve({ ok: true, status: 200, json: () => ended } as unknown as Response) : ended;
 };
 const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
+/** Every time limit the page asks for, in order: how long it is, and a way to let it run out. */
+const limits = (t: test.TestContext) => {
+  const asked: { ms: number; runOut: () => void }[] = [];
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+    const control = new AbortController();
+    asked.push({ ms, runOut: () => control.abort(new DOMException('', 'TimeoutError')) });
+    return control.signal;
+  });
+  return asked;
+};
 
-test('the reads a session starts with give up after 15 s without an answer; the failure is one the sheet offers 重试 for', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+test('a read with a limit gives up when no answer came in time; the failure is one the sheet offers 重试 for', async (t) => {
+  const asked = limits(t);
   const refused = () => Response.json({ error: { code: 'TURNSTILE_REQUIRED' } }, { status: 403 });
   const cases: [string, (api: ProviderApi) => Promise<unknown>, (init: RequestInit) => Promise<Response>][] = [
-    ['bootstrap', (api) => api.bootstrap(), (init) => silent(init.signal)],
-    ['bootstrap, the body never comes', (api) => api.bootstrap(), (init) => silent(init.signal, true)],
+    ['bootstrap', (api) => api.bootstrap(15_000), (init) => silent(init.signal)],
+    ['bootstrap, the body never comes', (api) => api.bootstrap(15_000), (init) => silent(init.signal, true)],
     [
       'bootstrap with token',
-      (api) => api.bootstrap(),
+      (api) => api.bootstrap(15_000),
       async (init) => ((init.headers as Record<string, string>)['X-Turnstile-Token'] ? silent(init.signal) : refused()),
     ],
-    ['account', (api) => api.account(), (init) => silent(init.signal)],
-    ['account, the body never comes', (api) => api.account(), (init) => silent(init.signal, true)],
+    ['account', (api) => api.account(15_000), (init) => silent(init.signal)],
+    ['account, the body never comes', (api) => api.account(15_000), (init) => silent(init.signal, true)],
   ];
   for (const [name, read, answer] of cases) {
     const api = new ProviderApi((_url, init) => answer(init!));
@@ -121,10 +131,9 @@ test('the reads a session starts with give up after 15 s without an answer; the 
     const failures: unknown[] = [];
     void read(api).catch((error: unknown) => failures.push(error));
     await settled();
-    t.mock.timers.tick(14_999);
-    await settled();
-    assert.equal(failures.length, 0, `${name}: still waiting just before 15 s`);
-    t.mock.timers.tick(1);
+    assert.equal(failures.length, 0, `${name}: still waiting`);
+    assert.equal(asked.at(-1)?.ms, 15_000, name);
+    asked.at(-1)!.runOut();
     await settled();
     const [failure] = failures;
     assert.ok(failure instanceof ProviderApiError, name);
@@ -133,22 +142,21 @@ test('the reads a session starts with give up after 15 s without an answer; the 
   }
 });
 
-test('no other request gets a time limit, and an answer in time ends the limit', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const signals = new Map<string, AbortSignal | null | undefined>();
+test('a read whose caller gives no limit has none, and neither has any other request', async (t) => {
+  const asked = limits(t);
+  const signals: [string, AbortSignal | null | undefined][] = [];
   const api = new ProviderApi(async (url, init) => {
     const path = String(url).replace('/api/web/provider', '');
-    signals.set(path, init?.signal);
+    signals.push([path, init?.signal]);
     return Response.json(path === '/bootstrap' ? syntheticProviderBootstrap() : {});
   });
   await api.bootstrap();
-  t.mock.timers.tick(60_000);
-  assert.equal(signals.get('/bootstrap')?.aborted, false, 'the limit ended with the answer');
+  await api.account().catch(() => {});
   await api.history({ characterId: 'jojo', conversationId: 'c', before: null }).catch(() => {});
   await api.operation('op').catch(() => {});
   await api.submit({ requestId: 'r', characterId: 'jojo', text: '你好', delivery: 'voice' }).catch(() => {});
   await api.logout().catch(() => {});
-  signals.delete('/bootstrap');
-  assert.equal(signals.size, 4);
+  assert.equal(signals.length, 6);
   for (const [path, signal] of signals) assert.equal(signal, undefined, path);
+  assert.equal(asked.length, 0);
 });

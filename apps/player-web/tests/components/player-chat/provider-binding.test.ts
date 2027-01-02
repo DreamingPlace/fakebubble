@@ -1179,11 +1179,16 @@ test('initial attachment loads only the selected conversation; selecting another
   assert.equal(reads, 2, 'first selection loads history, revisiting does not refetch');
 });
 
-test('the session does not start without an /account answer that never came; an /account that failed still leaves the defaults', async () => {
+test('the two reads that start a session have 15 s each; /account out of time fails the start, /account failed leaves the defaults', async () => {
+  const given: unknown[] = [];
   const connect = (failure: Error) =>
     LiveBinding.connect({
-      bootstrap: async () => view(3),
-      account: async () => {
+      bootstrap: async (limitMs?: number) => {
+        given.push(limitMs);
+        return view(3);
+      },
+      account: async (limitMs?: number) => {
+        given.push(limitMs);
         throw failure;
       },
     } as unknown as ProviderApi);
@@ -1191,6 +1196,7 @@ test('the session does not start without an /account answer that never came; an 
     connect(new ProviderApiError(0, 'READ_TIMED_OUT')),
     (error: unknown) => error instanceof ProviderApiError && error.code === 'READ_TIMED_OUT',
   );
+  assert.deepEqual(given, [15_000, 15_000]);
   for (const failure of [new ProviderApiError(503, 'INTERNAL_ERROR'), new TypeError('Failed to fetch')])
     assert.equal((await connect(failure)).ready, true);
 });

@@ -56,13 +56,7 @@ export class ProviderApiError extends Error {
   }
 }
 
-/**
- * The reads a session starts with. A server that takes one and never answers would leave the page on 正在验证… for ever, so each has a
- * limit, its body included. The other calls of `send` have none: a write that was cut off may still have happened.
- */
-const SESSION_READS = ['/bootstrap', '/account'];
-const SESSION_READ_LIMIT_MS = 15_000;
-/** The code of a session read that reached its limit (status 0: no answer came, so it can be tried again). */
+/** The code of a read that reached the time limit its caller gave it (status 0: no answer came, so it can be tried again). */
 export const READ_TIMED_OUT = 'READ_TIMED_OUT';
 
 /** What the page knows about the player's account (GET /account). Signed-out pages only learn whether signup is open. */
@@ -235,16 +229,16 @@ export class ProviderApi implements WebProviderActions {
    * With Turnstile on, the server answers a new guest, a code request and a login without a token with
    * TURNSTILE_REQUIRED. The page then gets a token (no click in the normal case) and repeats the SAME request once.
    */
-  private async request(path: string, init: RequestInit = {}, csrf = this.csrf): Promise<unknown> {
+  private async request(path: string, init: RequestInit = {}, csrf = this.csrf, limitMs?: number): Promise<unknown> {
     try {
-      return await this.send(path, init, csrf);
+      return await this.send(path, init, csrf, limitMs);
     } catch (error) {
       const action = humanAction(path);
       if (!(error instanceof ProviderApiError) || error.code !== 'TURNSTILE_REQUIRED' || !action || !this.human)
         throw error;
       let token: string;
       try {
-        const siteKey = (this.siteKey ??= (await this.account()).features?.turnstileSiteKey ?? null);
+        const siteKey = (this.siteKey ??= (await this.account(limitMs)).features?.turnstileSiteKey ?? null);
         if (!siteKey) throw error;
         // a token the page already started for this very request (a new guest) is used once; otherwise a fresh check runs.
         const early = action === 'guest' ? this.early : null;
@@ -256,18 +250,24 @@ export class ProviderApi implements WebProviderActions {
         if (failure instanceof ProviderApiError && failure.code.startsWith('TURNSTILE_')) throw failure;
         throw new ProviderApiError(0, 'TURNSTILE_FAILED');
       }
-      return this.send(path, init, csrf, token);
+      return this.send(path, init, csrf, limitMs, token);
     }
   }
-  private async send(path: string, init: RequestInit, csrf: string, humanToken?: string): Promise<unknown> {
-    const limit = SESSION_READS.includes(path) ? new AbortController() : null;
-    const timer = limit && setTimeout(() => limit.abort(), SESSION_READ_LIMIT_MS);
+  /** With `limitMs`, an answer (its body included) that has not come by then ends as READ_TIMED_OUT. Without it the request waits. */
+  private async send(
+    path: string,
+    init: RequestInit,
+    csrf: string,
+    limitMs?: number,
+    humanToken?: string,
+  ): Promise<unknown> {
+    const limit = limitMs ? AbortSignal.timeout(limitMs) : null;
     let response: Response;
     let payload: unknown = null;
     try {
       response = await this.fetcher(`/api/web/provider${path}`, {
         ...init,
-        ...(limit ? { signal: limit.signal } : {}),
+        ...(limit ? { signal: limit } : {}),
         credentials: 'same-origin',
         cache: 'no-store',
         headers: {
@@ -281,10 +281,8 @@ export class ProviderApi implements WebProviderActions {
         throw new ProviderApiError(response.status, 'PROTOCOL_INVALID');
       }
     } catch (error) {
-      if (limit?.signal.aborted) throw new ProviderApiError(0, READ_TIMED_OUT);
+      if (limit?.aborted) throw new ProviderApiError(0, READ_TIMED_OUT);
       throw error;
-    } finally {
-      if (timer) clearTimeout(timer);
     }
     if (!response.ok) {
       const failure = record(payload).error as Record<string, unknown> | undefined;
@@ -318,8 +316,9 @@ export class ProviderApi implements WebProviderActions {
       clearTimeout(timer);
     }
   }
-  async bootstrap(): Promise<WebProviderBootstrap> {
-    const view = parseWebProviderBootstrap(await this.request('/bootstrap'));
+  /** `limitMs` holds for each read it takes: the first try, the site key's and the one with the token (never for the human check). */
+  async bootstrap(limitMs?: number): Promise<WebProviderBootstrap> {
+    const view = parseWebProviderBootstrap(await this.request('/bootstrap', {}, this.csrf, limitMs));
     this.csrf = view.csrf;
     try {
       globalThis.localStorage?.setItem(SESSION_SEEN, '1');
@@ -677,8 +676,8 @@ export class ProviderApi implements WebProviderActions {
   async abandonSession() {
     await this.request('/account/signed-out', { method: 'POST', body: '{}' });
   }
-  async account(): Promise<AccountInfo> {
-    const value = record(await this.request('/account'));
+  async account(limitMs?: number): Promise<AccountInfo> {
+    const value = record(await this.request('/account', {}, this.csrf, limitMs));
     if (typeof value.signupEnabled !== 'boolean' || typeof value.signedIn !== 'boolean')
       throw new ProviderApiError(0, 'PROTOCOL_INVALID');
     const features = parseFeatures(value.features);
