@@ -646,15 +646,17 @@ export class WebHTTPFixture extends WebBusinessFixture {
         messages: n('SELECT count(*) n FROM web_broadcast_messages'),
         recipients: n('SELECT count(*) n FROM web_broadcast_recipients'),
         clips: n('SELECT count(*) n FROM web_broadcast_characters WHERE audio IS NOT NULL'),
-        images: this.store
-          .all('SELECT state FROM web_broadcast_images ORDER BY created_at,image_id')
-          .map((r) => (r as { state: string }).state),
-        imageKeys: (await this.media.list({ prefix: 'private/v1/broadcast-media/' })).objects.map(
-          (object) => object.key,
-        ),
         now: this.clock.now(),
       });
     }
+    if (path === '/fixture/broadcast/images')
+      return Response.json({
+        states: this.store
+          .all<{ state: string }>('SELECT state FROM web_broadcast_images ORDER BY created_at,image_id')
+          .map((row) => row.state),
+        links: this.store.get<{ n: number }>('SELECT count(*) n FROM web_broadcast_image_messages')!.n,
+        keys: (await this.media.list({ prefix: 'private/v1/broadcast-media/' })).objects.map((object) => object.key),
+      });
     if (path === '/fixture/broadcast/world') {
       const { principalId } = (await request.json()) as { principalId: string };
       const world = this.store.get<{ world_id: string }>(
@@ -665,7 +667,6 @@ export class WebHTTPFixture extends WebBusinessFixture {
       return Response.json({
         messages: n('SELECT count(*) n FROM messages WHERE world_id=?', world),
         links: n('SELECT count(*) n FROM web_broadcast_messages WHERE world_id=?', world),
-        imageLinks: n('SELECT count(*) n FROM web_broadcast_image_messages WHERE world_id=?', world),
         recipients: n('SELECT count(*) n FROM web_broadcast_recipients WHERE principal_id=?', principalId),
       });
     }

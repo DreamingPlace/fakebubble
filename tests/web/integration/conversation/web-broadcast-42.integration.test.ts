@@ -209,7 +209,6 @@ test('a scheduled broadcast fires with no other request, reaches registered play
   assert.deepEqual(await f.fixture('/fixture/broadcast/world', { principalId: principalA }), {
     messages: 0,
     links: 0,
-    imageLinks: 0,
     recipients: 0,
   });
   assert.deepEqual(await f.fixture('/fixture/audit-world', { principalId: principalA }), {
@@ -257,7 +256,10 @@ test('a broadcast image over HTTP and R2: uploaded, delivered, read only by the 
     acknowledge: { characters: 1, recipients: 2 },
   });
   const sent = await f.until((s) => s.broadcasts[0]?.state === 'sent', 60);
-  assert.deepEqual([sent.messages, sent.images, sent.imageKeys.length], [4, ['attached'], 1], 'one object for both');
+  assert.equal(sent.messages, 4);
+  const images = () => f.fixture<{ states: string[]; links: number; keys: string[] }>('/fixture/broadcast/images');
+  const held = await images();
+  assert.deepEqual([held.states, held.links, held.keys.length], [['attached'], 2, 1], 'one object for both');
 
   const pathOf = async (actor: Client) => {
     const seen = await f.history(actor);
@@ -290,16 +292,16 @@ test('a broadcast image over HTTP and R2: uploaded, delivered, read only by the 
   assert.deepEqual(await f.fixture('/fixture/broadcast/world', { principalId: principalA }), {
     messages: 0,
     links: 0,
-    imageLinks: 0,
     recipients: 0,
   });
   assert.deepEqual(await f.fixture('/fixture/audit-world', { principalId: principalA }), {
     clean: true,
     loginsRemain: false,
   });
+  assert.equal((await images()).links, 1, "the first player's reference is gone");
   assert.equal((await f.request(pathB, B)).status, 200);
   assert.deepEqual(await leave(B), { deleted: true, complete: true });
   await f.fixture('/fixture/run-alarm');
-  const end = await f.until((s) => s.images[0] === 'erased', 60);
-  assert.deepEqual(end.imageKeys, [], 'the object is gone from the bucket');
+  for (let i = 0; i < 100 && (await images()).states[0] !== 'erased'; i++) await sleep(100);
+  assert.deepEqual(await images(), { states: ['erased'], links: 0, keys: [] }, 'the object is gone from the bucket');
 });
