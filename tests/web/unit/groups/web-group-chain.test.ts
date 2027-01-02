@@ -6,6 +6,7 @@ import type { WebProviderGroupHistory } from '../../../../packages/contracts/web
 import { WebStageQueue } from '../../../../apps/server/admission/web-stage-queue.ts';
 import { WebProviderExecutor } from '../../../../apps/server/generation/web-provider-executor.ts';
 import { writerTeammates } from '../../../../apps/server/generation/writer-roster.ts';
+import { writeWriter } from '../../../../apps/server/generation/web-writer-setting.ts';
 import { writerDraftMessages } from '../../../../apps/server/generation/writer-v8.ts';
 import { WebGroupChain } from '../../../../apps/server/groups/web-group-chain.ts';
 import { writeGroupSettings } from '../../../../apps/server/groups/web-group-settings.ts';
@@ -828,4 +829,63 @@ test('a batch of five closes into one turn, and the next turn waits for the whol
   assert.deepEqual(f.turns(), [['ended', 'done', 0]]);
   // A later speaker's request keeps to the same bubbles, and the last speaker sees all five.
   assert.equal(f.pipeline.written.at(-1)!.messages.filter((m) => m.authorKind === 'player').length, TURN_MAX_BUBBLES);
+});
+
+test('a turn with no words is answered like any other: a mention is followed, and without one somebody speaks', async (t) => {
+  const f = setup(t, {}, 1);
+  f.say('😂', [JIMI]);
+  f.close();
+  assert.equal(f.planned().at(-1)!.character_id, JIMI, 'the one mentioned');
+  await f.answer();
+  f.say('❤️');
+  f.say('🥺🥺');
+  f.close();
+  assert.equal(f.operations().length, 2, 'two bubbles of emoji, one turn');
+  await f.answer();
+  assert.deepEqual(
+    f.operations().map((op) => op.status),
+    ['published', 'published'],
+  );
+  assert.deepEqual(
+    f.messages().flatMap((m) => (m.author_kind === 'player' ? [m.body] : [])),
+    ['😂', '❤️', '🥺🥺'],
+  );
+  assert.deepEqual(
+    f.pipeline.written
+      .at(-1)!
+      .messages.slice(-2)
+      .map((m) => m.text),
+    ['❤️', '🥺🥺'],
+    'the writer reads them',
+  );
+});
+
+test('a reply of nothing but emoji is published as text: no voice is reserved or asked for, and none counts as lost', async (t) => {
+  const phases: string[] = [];
+  const f = setup(t, { line: () => '🥺', onReserve: ({ phase }) => void phases.push(phase) }, 1);
+  const reply = async () => {
+    f.close();
+    const id = await f.pipeline.reply();
+    // It waits for no voice: the executor's next pass publishes it.
+    const queue = new WebStageQueue(f.store, f.clock, randomUUID);
+    const lease = queue.acquireCoordinator('publisher');
+    await f.pipeline.runner.publishTextFallback(lease, id!);
+    queue.releaseCoordinator(lease);
+    f.application.turns.pass();
+    const { status, audio_queued_at } = f.store.get<{ status: string; audio_queued_at: number | null }>(
+      'SELECT status,audio_queued_at FROM web_operations WHERE id=?',
+      id,
+    )!;
+    const last = f.store.get<{ delivery: string; body: string }>(
+      "SELECT delivery,body FROM messages WHERE author_kind='character' ORDER BY seq DESC LIMIT 1",
+    )!;
+    return { status, ...last, audio_queued_at };
+  };
+  const asText = { status: 'published', delivery: 'text', body: '🥺', audio_queued_at: null };
+  f.say('😂');
+  assert.deepEqual(await reply(), asText, 'in a group');
+  writeWriter(f.store, f.clock.now(), 'owner', 'v8');
+  f.application.turns.addBubble(f.player, { requestId: 'private', characterId: WEI, text: '😂', ipHash });
+  assert.deepEqual(await reply(), asText, 'in private');
+  assert.deepEqual([...new Set(phases)].sort(), ['draft', 'review']);
 });

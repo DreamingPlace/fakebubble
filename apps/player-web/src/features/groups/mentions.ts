@@ -49,6 +49,8 @@ export function mountMentionPicker(options: {
   members: () => readonly Member[];
   /** The field's text was changed by the picker. */
   changed: () => void;
+  /** The list is about to take the place above the composer. */
+  opened: () => void;
 }) {
   const { composer, field, button, members } = options;
   let list: HTMLElement | null = null;
@@ -104,6 +106,7 @@ export function mountMentionPicker(options: {
     if (!found) return close();
     at = found.at;
     if (!list) {
+      options.opened();
       list = h('div', { class: 'mention-list', attrs: { role: 'listbox', 'aria-label': groupCopy.mentionList } });
       composer.append(list);
       button.setAttribute('aria-expanded', 'true');

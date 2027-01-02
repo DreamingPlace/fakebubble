@@ -42,6 +42,12 @@ Fish over-projects a short line that ends in 「！」. When the words of a line
 fewer, `speechPayload` sends a closing 「！」/「!」, or several, as 「。」, and 「？！」 as 「？」. Longer lines and the text shown to the
 player are unchanged. The bytes reserved and billed are those of the text sent.
 
+### Emoji (every Fish model)
+
+`speechPayload` leaves emoji out of the text and of its direction markup (`packages/contracts/emoji.ts`), so Fish is never sent one;
+the text shown to the player keeps them. In a voice reply a line of emoji alone joins the line beside it (`joinUnspoken` in
+`writer-v8.ts`). A reply with a bubble that has no words is published as text: no Fish call and no voice reservation.
+
 ### Sound tags
 
 Sounds and pauses go in brackets where they should occur. The docs give two examples and **no complete list**:

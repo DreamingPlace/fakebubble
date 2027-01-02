@@ -329,3 +329,50 @@ test('an @name is a mention: the longest name that fits, once each', () => {
   assert.deepEqual(mentionsIn('@小四 和 @小四四', named), ['a', 'b']);
   assert.deepEqual(mentionsIn('邮箱 a@b.com，小四四', named), []);
 });
+
+test('the emoji button: a pick goes in at the cursor, several in a row, and a message of emoji alone is sent', async (t) => {
+  const f = open(t);
+  await f.chat.opened();
+  const button = f.card.querySelector('.emoji-button')!;
+  const panel = () => f.card.querySelector('.emoji-panel');
+  const pick = (emoji: string) =>
+    panel()!
+      .querySelectorAll('.emoji-pick')
+      .find((el) => el.textContent === emoji)!
+      .click();
+  button.click();
+  assert.equal(button.getAttribute('aria-expanded'), 'true');
+  f.field.value = '早安呀';
+  f.field.selectionStart = f.field.selectionEnd = 2;
+  pick('😂');
+  pick('❤️');
+  assert.equal(f.field.value, '早安😂❤️呀');
+  // The list of members and the panel take the same place: one closes the other.
+  f.field.value = '@';
+  f.field.selectionStart = f.field.selectionEnd = 1;
+  f.field.dispatch('input');
+  assert.ok(f.card.querySelector('.mention-list'));
+  assert.equal(panel(), null);
+  button.click();
+  assert.equal(f.card.querySelector('.mention-list'), null);
+  // Escape closes the panel and is not seen by anything above the field.
+  const seen: string[] = [];
+  f.card.addEventListener('keydown', () => seen.push('keydown'));
+  f.field.dispatch('keydown', { key: 'Escape' });
+  assert.equal(panel(), null);
+  assert.deepEqual(seen, []);
+  assert.equal(button.getAttribute('aria-expanded'), 'false');
+  button.click();
+  f.field.value = '';
+  f.field.selectionStart = f.field.selectionEnd = 0;
+  pick('🥺');
+  const send = f.card.querySelector('.send-button')!;
+  assert.equal(send.disabled, false, 'emoji alone can be sent');
+  send.click();
+  await f.settle();
+  assert.deepEqual(
+    f.server.sent.map((input) => input.text),
+    ['🥺'],
+  );
+  assert.equal(panel(), null, 'sending closes the panel');
+});

@@ -1249,9 +1249,6 @@
 .page-shell .group-chat-card .composer textarea {
   padding-left: 6px;
 }
-.group-chat-card .composer {
-  position: relative;
-}
 .mention-list {
   position: absolute;
   left: 0;

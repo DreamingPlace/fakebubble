@@ -32,7 +32,8 @@
   .group-avatar.is-new,
   .group-pick-go,
   .group-member,
-  .mention-list {
+  .mention-list,
+  .emoji-panel {
     animation: none;
   }
 }

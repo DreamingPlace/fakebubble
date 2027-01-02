@@ -189,7 +189,8 @@ export class WebAlerts {
   /**
    * The ended replies, private and group, whose reviewed text went on to its voice since a moment, and those of them that brought none:
    * published as text only, or failed. A reply still running or cancelled by the player says nothing about the voice, and a reply on a
-   * player's own key that was admitted without voice (short on points) never asked for one: none of them count.
+   * player's own key that was admitted without voice (short on points) never asked for one: none of them count. A reply of emoji alone
+   * has nothing to say and no `audio_queued_at`.
    */
   private voiceReplies(since: number) {
     const ends = this.d.store.has('web_reply_ends', 'table'),

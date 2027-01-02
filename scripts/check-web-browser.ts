@@ -511,6 +511,25 @@ async function checkGroups(view: any) {
   await finished(view);
   assert.equal(await mine.count(), 0, 'Enter while composing sends nothing');
   assert.equal(await field.inputValue(), composed);
+  // The emoji panel takes the place of the member list, and a pick goes in at the cursor.
+  const typed = await field.inputValue();
+  const emojiPanel = chat.locator('.emoji-panel');
+  await chat.locator('.emoji-button').click();
+  await finished(view);
+  assert.equal(await emojiPanel.locator('.emoji-pick').count(), 84);
+  const [inside, around] = [await emojiPanel.boundingBox(), await chat.boundingBox()];
+  assert.ok(inside.x >= around.x && inside.x + inside.width <= around.x + around.width, 'the panel is inside the chat');
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await wear(colorScheme);
+    await picture(`group-chat-emoji-${colorScheme}-420`);
+  }
+  await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length - 1, el.value.length - 1));
+  await emojiPanel.getByRole('button', { name: '😂', exact: true }).click();
+  await emojiPanel.getByRole('button', { name: '❤️', exact: true }).click();
+  assert.equal(await field.inputValue(), `${typed.slice(0, -1)}😂❤️${typed.slice(-1)}`);
+  await view.keyboard.press('Escape');
+  assert.equal(await emojiPanel.count(), 0, 'Escape closes the panel only');
+  assert.equal(await view.locator('.group-page').count(), 1);
   const reply = holdReply();
   try {
     await view.keyboard.press('Enter');
@@ -597,9 +616,15 @@ async function checkGroups(view: any) {
   await pulsing.click();
   await chat.locator('.play-button[data-playing="true"]').waitFor();
   assert.equal(await chat.locator('.play-button[data-blocked="true"]').count(), 0);
-  // A new message stops what is playing and drops what was waiting.
-  await field.fill('先这样');
-  await field.press('Enter');
+  // A new message stops what is playing and drops what was waiting. This one is a single emoji: it is sent, shown as large as words
+  // are, and answered.
+  await chat.locator('.emoji-button').click();
+  await chat.locator('.emoji-panel').getByRole('button', { name: '🥺', exact: true }).click();
+  await chat.locator('.send-button').click();
+  assert.equal(await chat.locator('.emoji-panel').count(), 0, 'sending closes the panel');
+  await mine.last().locator('.text-bubble', { hasText: '🥺' }).waitFor();
+  const letters = (row: any) => row.locator('.text-bubble').evaluate((el: Element) => getComputedStyle(el).fontSize);
+  assert.equal(await letters(mine.last()), await letters(mine.first()), 'an emoji is the size of the text');
   assert.equal(await chat.locator('.play-button[data-playing="true"], [data-queued="true"]').count(), 0);
   assert.equal((await clips()).now, 0);
   await answered(12);

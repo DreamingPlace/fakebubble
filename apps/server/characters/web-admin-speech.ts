@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { EXPRESSIONS, SOUND_CUES } from '../../../packages/contracts/index.ts';
 import type { Clock, Expression, SoundCue } from '../../../packages/contracts/index.ts';
+import { spokenText } from '../../../packages/contracts/emoji.ts';
 import type { FishModel, VoiceIdentity, WavShape } from '../../../packages/contracts/audio.ts';
 import { characterVoiceChoice, siteVoiceModel } from '../generation/web-voice-model-setting.ts';
 import { DetailedError, DomainError, ensure } from '../../../packages/domain/errors.ts';
@@ -144,7 +145,7 @@ export class WebAdminSpeech {
   private speech(call: Call, voice: VoiceIdentity, jobId: string, model: FishModel) {
     ensure(
       typeof call.text === 'string' &&
-        call.text.trim() &&
+        spokenText(call.text).trim() &&
         [...call.text].length <= ADMIN_SPEECH_TEXT_MAX &&
         // The wire format reserves brackets and angle marks for direction text; the builder refuses them too.
         !/[[\]<>]/u.test(call.text),

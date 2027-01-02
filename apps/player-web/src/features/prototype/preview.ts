@@ -7,6 +7,7 @@ import { followChatViewport, stackCardWidth, widthChanged } from './mobile-layou
 import type { LiveBinding, Shell } from './provider-binding.js';
 import { providerPeople, escapeCardText, type Person } from './provider-catalog-view.js';
 import { isSendKey } from '../chat/composer-keys.ts';
+import { EMOJI_LABEL, emojiIcon, mountEmojiPicker } from '../chat/emoji-picker.ts';
 import { wordmarkSvg } from '../brand/wordmark.js';
 import { playerFrame, setFrameProperties } from '../brand/avatar-frame.ts';
 import { playerPrefs } from '../prefs/player-prefs.ts';
@@ -69,6 +70,7 @@ function createCard(person: Person) {
       <div class="composer" ${configured ? '' : 'hidden'}>
         <label class="sr-only" for="reply-${person.id}">回复${name}</label>
         <textarea id="reply-${person.id}" rows="1" enterkeyhint="send" placeholder="回复…" aria-label="回复${name}"></textarea>
+        <button class="emoji-button icon-button" type="button" aria-label="${EMOJI_LABEL}" aria-expanded="false">${emojiIcon}</button>
         <button class="send-button icon-button" type="button" aria-label="发送消息" disabled>${icon('send')}</button>
       </div>
       ${cardFace(person, configured)}
@@ -160,6 +162,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
   const nav = page.querySelector<HTMLElement>('.avatar-nav')!;
   const toast = page.querySelector<HTMLElement>('.toast')!;
   const cards = people.map((person) => createCard(person));
+  const emojiPickers: ReturnType<typeof mountEmojiPicker>[] = [];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   for (const card of cards) deck.append(card);
   // What this player chose - a background for each chat, a frame for their own avatar - is applied from the start.
@@ -410,6 +413,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
     clearTimeout(settleTimer);
     settleTimer = 0;
     live.stopVoice();
+    emojiPickers[active]!.close();
     const card = cards[active]!;
     saveEditor(active);
     const wasFocused = document.activeElement === card.querySelector('textarea');
@@ -458,6 +462,12 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
   cards.forEach((card, index) => {
     const reply = card.querySelector<HTMLTextAreaElement>('textarea')!;
     const send = card.querySelector<HTMLButtonElement>('.send-button')!;
+    const emoji = mountEmojiPicker({
+      composer: card.querySelector<HTMLElement>('.composer')!,
+      field: reply,
+      button: card.querySelector<HTMLButtonElement>('.emoji-button')!,
+    });
+    emojiPickers.push(emoji);
     const transcriptButton = card.querySelector<HTMLButtonElement>('.transcript-toggle');
     const transcript = card.querySelector<HTMLElement>('.transcript');
     card.addEventListener(
@@ -518,6 +528,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
       saveEditor(index);
     });
     reply.addEventListener('keydown', (event) => {
+      if (emoji.key(event)) return;
       if (isSendKey(event)) {
         event.preventDefault();
         send.click();
@@ -530,6 +541,7 @@ function startShell(root: HTMLElement, people: Person[], live: ShellLive): Shell
       if (!value) return;
       const characterId = people[index]!.characterId;
       if (!characterId) return;
+      emoji.close();
       void live.send(characterId, value, card, () => {
         // Clear only the acknowledged draft, never newer typing during the request.
         if (reply.value === draft) {

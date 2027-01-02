@@ -297,6 +297,7 @@ svg:where(:not(.hand)) {
   max-width: calc(100% - 47px);
 }
 .composer {
+  position: relative;
   flex: none;
   min-height: 72px;
   background: #f8f9f7;

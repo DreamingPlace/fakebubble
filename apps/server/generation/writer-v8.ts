@@ -35,6 +35,7 @@ import {
 import { memesBlock, writerMemesHash } from './writer-memes.ts';
 import { ownNamesValid } from './writer-own-names.ts';
 import { validRosterBirthday } from './writer-roster.ts';
+import { spokenText } from '../../../packages/contracts/emoji.ts';
 import { validPublicFacts } from '../../../packages/contracts/public-facts.ts';
 import { validSentNews } from '../../../packages/contracts/recent-news.ts';
 import { CORE_FIELD_KEYS } from '../../../packages/contracts/speech-profile.ts';
@@ -897,6 +898,28 @@ function wordsOf(text: string) {
 const mergeRepeats = (lines: readonly Line[]) =>
   lines.filter((line, at) => at === 0 || wordsOf(line.text) !== wordsOf(lines[at - 1]!.text));
 
+/**
+ * In a voice reply every line is one clip, and a line of emoji has nothing to say: it joins the line before it (the first ones join
+ * the line after them), so the shown text keeps it. A reply of nothing but emoji stays as it is and is sent as text.
+ */
+function joinUnspoken(lines: readonly Line[]): Line[] {
+  if (!lines.some((line) => spokenText(line.text))) return [...lines];
+  const out: Line[] = [];
+  let lead = '';
+  for (const line of lines) {
+    const last = out.at(-1);
+    if (spokenText(line.text))
+      out.push({ text: lead + line.text, markup: line.markup === null ? null : lead + line.markup });
+    else if (last)
+      out[out.length - 1] = {
+        text: last.text + line.text,
+        markup: last.markup === null ? null : last.markup + line.text,
+      };
+    lead = last || spokenText(line.text) ? '' : lead + line.text;
+  }
+  return out;
+}
+
 const bubbleOf = (text: string): DialogueBubble => ({ text, expression: 'neutral' });
 
 /**
@@ -1003,9 +1026,11 @@ export function applyWriterGuard(
   }
   const limits = bubbleLimits(request.deliveryMode)[value.mode];
   // A group's repeats go before the limit, so it never drops another line for one.
-  const capped = group
-    ? capLines(mergeRepeats(lines), { ...limits, maxBubbles: Math.min(limits.maxBubbles, GROUP_MAX_BUBBLES) })
-    : capLines(lines, limits);
+  const said = group ? mergeRepeats(lines) : lines;
+  const capped = capLines(
+    voice ? joinUnspoken(said) : said,
+    group ? { ...limits, maxBubbles: Math.min(limits.maxBubbles, GROUP_MAX_BUBBLES) } : limits,
+  );
   ensure(capped.length > 0, 'INVALID_BUBBLES');
   const bubbles = capped.map((line) => bubbleOf(line.text));
   const required = request.requiredMessageIds;

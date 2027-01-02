@@ -245,3 +245,12 @@ test('a group request is written on the natural path or not at all', () => {
   assert.throws(() => writerDraftMessages(plain), { code: 'WRITER_V8_REQUIRED' });
   assert.throws(() => writerGuardMessages(plain, DRAFT(['好呀'])), { code: 'WRITER_V8_REQUIRED' });
 });
+
+test('in a voice reply a line of emoji joins the line beside it; a text reply and one of nothing but emoji keep theirs', () => {
+  const kept = (lines: string[], deliveryMode: 'voice' | 'text', group = true) =>
+    applyWriterGuard(CHECK, DRAFT(lines), { ...talk(group), deliveryMode }).bubbles.map((bubble) => bubble.text);
+  assert.deepEqual(kept(['早点睡', '🥺', '明天见'], 'voice'), ['早点睡🥺', '明天见'], 'no line is lost to the limit');
+  assert.deepEqual(kept(['😂', '你好笨', '🤣', '😜'], 'voice', false), ['😂你好笨🤣😜']);
+  assert.deepEqual(kept(['🥺', '❤️'], 'voice'), ['🥺', '❤️']);
+  assert.deepEqual(kept(['早点睡', '🥺'], 'text'), ['早点睡', '🥺']);
+});
