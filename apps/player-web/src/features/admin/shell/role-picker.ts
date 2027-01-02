@@ -18,10 +18,11 @@ export type PickerRole = {
 };
 /** What the small dot on a rail circle means (the same words the expanded rail uses). */
 const RAIL_TONE_TIP: Record<string, string> = {
-  cc: '有新的共创想法（数字是条数）',
   off: '没有上线：未发布或已下线',
   draft: '有未发布的草稿',
 };
+/** The red dot and its count: what waits, and where it is handled. */
+const inboxTip = (unread: number) => `${unread} 条新投稿 · 去共创收件箱处理`;
 const groupOf = (role: PickerRole): SidebarGroup => role.group ?? (role.publishedVersion === null ? 'draft' : 'live');
 /** The list pane of a list | detail page: one button per role, the open one marked, with an empty state. */
 export function rolePicker(
@@ -181,7 +182,8 @@ export function rolePicker(
         },
         dot,
         // Every mark on the rail says what it means on hover (a plain title: it also runs on the small test DOM).
-        compact && tone
+        // The red dot of new notes is a link of its own, beside this button.
+        compact && tone && tone !== 'cc'
           ? h('i', {
               class: 'admin-pick-st',
               attrs: { 'data-tone': tone, 'aria-hidden': 'true', title: RAIL_TONE_TIP[tone] ?? '' },
@@ -206,23 +208,36 @@ export function rolePicker(
         out(role, compact ? h('div', { class: 'admin-pick-row' }, row) : row);
         return;
       }
-      // New 共创 ideas: the number badge is a visible link (its address names the filtered inbox), opened in place on click.
-      const badge = h('a', {
-        class: 'cocreation-badge',
-        text: compact ? String(unread) : `${unread} 条新共创`,
-        attrs: {
-          href: formatRoute({ page: 'cocreation', id: role.characterId }),
-          title: `${unread} 条新共创：共创收件箱里有新的玩家想法，点击查看`,
-          ...(compact ? { 'aria-label': `${unread} 条新共创` } : {}),
-        },
-      });
-      badge.addEventListener('click', (event) => {
-        if (!options.openInbox) return;
-        event.preventDefault();
-        event.stopPropagation();
-        options.openInbox(role.characterId);
-      });
-      out(role, h('div', { class: 'admin-pick-row' }, row, badge));
+      // New 共创 notes are handled in 共创收件箱, so their marks are links there (the address names the filtered inbox), opened in
+      // place on click. Both go when the character has none left in 新; opening the character leaves them.
+      const inboxLink = (className: string, text: string, attrs: Record<string, string>) => {
+        const link = h('a', {
+          class: className,
+          text,
+          attrs: {
+            href: formatRoute({ page: 'cocreation', id: role.characterId }),
+            title: inboxTip(unread),
+            ...attrs,
+          },
+        });
+        link.addEventListener('click', (event) => {
+          if (!options.openInbox) return;
+          event.preventDefault();
+          event.stopPropagation();
+          options.openInbox(role.characterId);
+        });
+        return link;
+      };
+      const badge = inboxLink(
+        'cocreation-badge',
+        compact ? String(unread) : `${unread} 条新共创`,
+        compact ? { 'aria-label': inboxTip(unread) } : {},
+      );
+      // The dot on the avatar is the same link for the pointer; the keyboard and a screen reader have the count.
+      const redDot = compact
+        ? inboxLink('admin-pick-st', '', { 'data-tone': 'cc', tabindex: '-1', 'aria-hidden': 'true' })
+        : null;
+      out(role, h('div', { class: 'admin-pick-row' }, row, redDot, badge));
     });
     if (offlineCount > 0) {
       // At the foot of the list; on the narrow rail it reads 「未上线」, in the expanded one 「显示未上线」.
@@ -257,7 +272,7 @@ export function rolePicker(
           dragOrder(list, {
             rows: () => Array.from(list.children) as HTMLElement[],
             idOf: (row) => row.querySelector('[data-character]')?.getAttribute('data-character') ?? '',
-            ignore: '.cocreation-badge',
+            ignore: '.cocreation-badge, a.admin-pick-st',
             onOrder: (ids) => {
               const before = roles;
               const first = roles.findIndex((role) => groupOf(role) === group);

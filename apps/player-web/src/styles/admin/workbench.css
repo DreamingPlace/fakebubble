@@ -83,6 +83,12 @@
 .account-admin-page.admin-shell #admin-characters .admin-pick-st[data-tone="cc"] {
   background: #c2410c;
 }
+/* the red dot is a link: its target is 20 px, the dot stays 12 */
+.account-admin-page.admin-shell .wb-roles a.admin-pick-st::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
 .account-admin-page.admin-shell #admin-characters .admin-pick-st[data-tone="draft"] {
   background: var(--ad-amber);
 }
