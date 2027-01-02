@@ -28,6 +28,7 @@ import { routeWebPlayerAccounts } from '../identity/web-player-routes.ts';
 import { COCREATION_BODY_LIMIT, routeWebCocreation } from '../cocreation/web-cocreation-routes.ts';
 import { WORDINGS_IMPORT_BODY_LIMIT } from '../cocreation/web-cocreation-wordings-import.ts';
 import { OWNER_BODY_LIMIT } from '../admin/web-owner-ops.ts';
+import { BROADCAST_IMAGE_BODY_LIMIT } from '../broadcast/web-broadcast-image.ts';
 import { BROADCAST_UPLOAD_BODY_LIMIT, broadcastAudio } from '../broadcast/web-broadcast-read.ts';
 import { SHARE_PAGE } from '../share/web-share-path.ts';
 import { AVATAR_BODY_LIMIT, avatarHeaders } from '../characters/web-avatar.ts';
@@ -571,21 +572,23 @@ export class WebProviderServer {
                 ? 8_001_024
                 : path === `${API}/admin/broadcast/upload`
                   ? BROADCAST_UPLOAD_BODY_LIMIT
-                  : /\/admin\/cocreation\/wordings\/import(?:-preview)?$/.test(path)
-                    ? WORDINGS_IMPORT_BODY_LIMIT
-                    : /\/admin\/(?:cast\/(?:save|import-preview|merge-preview|import-file|memes-import-preview|memes-import)|profile-import\/(?:preview|apply))$/.test(
-                          path,
-                        )
-                      ? CAST_BODY_LIMIT
-                      : bulkWrite
-                        ? 786_432
-                        : characterWrite
-                          ? PROFILE_BODY_LIMIT
-                          : path.startsWith(`${API}/admin/owner/`)
-                            ? OWNER_BODY_LIMIT
-                            : path.startsWith(`${API}/cocreation/`) || path.startsWith(`${API}/admin/cocreation/`)
-                              ? COCREATION_BODY_LIMIT
-                              : 8192,
+                  : path === `${API}/admin/broadcast/image-upload`
+                    ? BROADCAST_IMAGE_BODY_LIMIT
+                    : /\/admin\/cocreation\/wordings\/import(?:-preview)?$/.test(path)
+                      ? WORDINGS_IMPORT_BODY_LIMIT
+                      : /\/admin\/(?:cast\/(?:save|import-preview|merge-preview|import-file|memes-import-preview|memes-import)|profile-import\/(?:preview|apply))$/.test(
+                            path,
+                          )
+                        ? CAST_BODY_LIMIT
+                        : bulkWrite
+                          ? 786_432
+                          : characterWrite
+                            ? PROFILE_BODY_LIMIT
+                            : path.startsWith(`${API}/admin/owner/`)
+                              ? OWNER_BODY_LIMIT
+                              : path.startsWith(`${API}/cocreation/`) || path.startsWith(`${API}/admin/cocreation/`)
+                                ? COCREATION_BODY_LIMIT
+                                : 8192,
           ),
         };
         const result =

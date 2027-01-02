@@ -4,6 +4,7 @@ import { ensure } from '../../../packages/domain/errors.ts';
 import { maximumScreenshotBytes } from '../audio/feedback-png.ts';
 import { maximumAudioBytes } from '../audio/audio-validation.ts';
 import { AVATAR_MAX_BYTES } from '../../../packages/imaging/avatar.ts';
+import { BROADCAST_IMAGE_MAX_BYTES } from '../../../packages/imaging/broadcast-image.ts';
 
 interface ObjectInfo {
   size: number;
@@ -24,20 +25,24 @@ export interface MediaObjectScope {
   instanceId: string;
   ownerId: string;
   mediaId: string;
-  kind: 'screenshot' | 'speech' | 'audition' | 'avatar';
+  kind: 'screenshot' | 'speech' | 'audition' | 'avatar' | 'broadcast-media';
 }
 export interface MediaObjectReference extends MediaObjectScope {
   byteLength: number;
   sha256: string;
 }
 const digest = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
-const limit = (kind: MediaObjectScope['kind']) =>
-  kind === 'avatar' ? AVATAR_MAX_BYTES : kind === 'screenshot' ? maximumScreenshotBytes : maximumAudioBytes;
-const mime = (kind: MediaObjectScope['kind']) =>
-  kind === 'screenshot' || kind === 'avatar' ? 'image/png' : 'audio/wav';
+/** What each kind of object is and how large it may be. The kind is also its key prefix (`private/v1/<kind>/`). */
+const KINDS: Readonly<Record<MediaObjectScope['kind'], { limit: number; mime: string }>> = {
+  screenshot: { limit: maximumScreenshotBytes, mime: 'image/png' },
+  avatar: { limit: AVATAR_MAX_BYTES, mime: 'image/png' },
+  'broadcast-media': { limit: BROADCAST_IMAGE_MAX_BYTES, mime: 'image/webp' },
+  speech: { limit: maximumAudioBytes, mime: 'audio/wav' },
+  audition: { limit: maximumAudioBytes, mime: 'audio/wav' },
+};
 function key(scope: MediaObjectScope) {
   ensure(
-    ['screenshot', 'speech', 'audition', 'avatar'].includes(scope.kind) &&
+    Object.hasOwn(KINDS, scope.kind) &&
       [scope.instanceId, scope.ownerId, scope.mediaId].every(
         (v) => typeof v === 'string' && v.length > 0 && v.length <= 256,
       ),
@@ -50,13 +55,13 @@ function validate(reference: MediaObjectReference) {
   ensure(
     Number.isSafeInteger(reference.byteLength) &&
       reference.byteLength > 0 &&
-      reference.byteLength <= limit(reference.kind) &&
+      reference.byteLength <= KINDS[reference.kind].limit &&
       /^[a-f0-9]{64}$/.test(reference.sha256),
     'INVALID_MEDIA_REFERENCE',
   );
 }
 
-/** Internal storage only: caller validates PNG/WAV and derives scope from authoritative business state.
+/** Internal storage only: caller validates PNG/WebP/WAV and derives scope from authoritative business state.
  * The mandatory guard must check current identity, ownership and recovery epoch, not just a bearer token.
  * Staging is NOT publication: caller rechecks its lease/guard and commits the reference in SQL afterwards.
  * Failed commits may leave private orphans; never delete them here or expose a public object URL.
@@ -73,7 +78,7 @@ export class PrivateMediaObjects {
   ): Promise<MediaObjectReference> {
     key(scope);
     ensure(
-      value instanceof Uint8Array && value.byteLength > 0 && value.byteLength <= limit(scope.kind),
+      value instanceof Uint8Array && value.byteLength > 0 && value.byteLength <= KINDS[scope.kind].limit,
       'MEDIA_SIZE_LIMIT',
     );
     // Own the snapshot across awaits; a mutable caller buffer must not change an in-flight upload.
@@ -83,7 +88,7 @@ export class PrivateMediaObjects {
     const written = await this.#bucket.put(key(reference), bytes, {
       onlyIf: new Headers({ 'If-None-Match': '*' }),
       sha256: reference.sha256,
-      httpMetadata: { contentType: mime(reference.kind), cacheControl: 'no-store' },
+      httpMetadata: { contentType: KINDS[reference.kind].mime, cacheControl: 'no-store' },
     });
     if (written === null) await this.read(reference, authorize);
     await authorize();
@@ -135,7 +140,7 @@ export class PrivateMediaObjects {
     ensure(object, 'MEDIA_FILE_UNAVAILABLE');
     if (
       object.size !== reference.byteLength ||
-      object.httpMetadata.contentType !== mime(reference.kind) ||
+      object.httpMetadata.contentType !== KINDS[reference.kind].mime ||
       object.httpMetadata.cacheControl !== 'no-store'
     ) {
       await object.body.cancel();

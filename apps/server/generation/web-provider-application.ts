@@ -1014,6 +1014,9 @@ export class WebProviderApplication {
       actual_model: null,
       price_version: null,
       broadcast: true,
+      image: row.image_id
+        ? { imageId: row.image_id, caption: row.caption!, width: row.width!, height: row.height! }
+        : null,
     }));
     // 重新开始: the narration line of a reset stands where the reset happened (right before its hidden opening input).
     const beats = chatResetsBetween(
@@ -1038,8 +1041,9 @@ export class WebProviderApplication {
       actual_model: null,
       price_version: null,
       broadcast: true,
+      image: null,
     }));
-    const all = [...rows.map((row) => ({ ...row, broadcast: false })), ...broadcast, ...beats].sort(
+    const all = [...rows.map((row) => ({ ...row, broadcast: false, image: null })), ...broadcast, ...beats].sort(
       (a, b) => b.seq - a.seq,
     );
     const page = all.slice(0, 50).reverse();
@@ -1061,6 +1065,7 @@ export class WebProviderApplication {
       ),
       // A broadcast message belongs to no operation; a bubble still waiting for its turn has none yet either.
       ...(row.broadcast || row.operation_id === '' ? { operationId: null } : {}),
+      ...(row.image ? { image: row.image } : {}),
       ...(quotes.has(row.id) ? { quote: quotes.get(row.id)! } : {}),
       ...(ratings.has(row.id) ? { rating: ratings.get(row.id)! } : {}),
     });

@@ -125,6 +125,15 @@ export default {
           response.headers.delete('set-cookie');
           assetCache = 'public, max-age=31536000, immutable';
         }
+        // the image of a 广播 is one player's own message: only that player's browser may keep it, and for a day, so a copy does not
+        // long outlive a deleted message. The address names one message and one image, so it never means another picture.
+        const received =
+          request.method === 'GET' &&
+          /^\/api\/web\/provider\/conversations\/[A-Za-z0-9_-]{1,128}\/messages\/[A-Za-z0-9_-]{1,128}\/image\/[A-Za-z0-9_-]{1,128}$/.test(
+            url.pathname,
+          );
+        if (received && response.status === 200 && response.headers.get('content-type') === 'image/webp')
+          assetCache = 'private, max-age=86400, immutable';
       } else {
         ensure(!url.pathname.startsWith('/api'), 'NOT_FOUND');
         ensure(request.method === 'GET' || request.method === 'HEAD', 'NOT_FOUND');
@@ -189,7 +198,7 @@ export default {
     // Subrequest responses may carry immutable headers; preserve stream/cookies without buffering.
     response = new Response(response.body, response);
     for (const [key, value] of Object.entries(headers)) response.headers.set(key, value);
-    // Only the verified static branch may override no-store; never trust an API cache header.
+    // Only a path and type verified above may override no-store; never trust an API cache header.
     if (assetCache && response.status === 200) response.headers.set('cache-control', assetCache);
     return response;
   },

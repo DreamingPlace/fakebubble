@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { BusinessStore } from '../platform/store-contract.ts';
-import { webBroadcastInstalled } from './web-broadcast-schema.ts';
+import { broadcastImagesInstalled, webBroadcastInstalled } from './web-broadcast-schema.ts';
 
 /**
  * How a delivered broadcast shows to the rest of the system. A broadcast message is the CHARACTER's own message in the
@@ -23,6 +23,11 @@ export interface BroadcastHistoryRow {
   ordinal: number;
   media_id: string | null;
   duration_ms: number | null;
+  /** The image this message shows; its body is then the image's line, which the writer reads. */
+  image_id: string | null;
+  caption: string | null;
+  width: number | null;
+  height: number | null;
 }
 /** The broadcast messages of one conversation older than `before`, newest first (at most 51, like history's own page). */
 export function broadcastHistoryRows(
@@ -31,10 +36,18 @@ export function broadcastHistoryRows(
   before: number | null,
 ): BroadcastHistoryRow[] {
   if (!webBroadcastInstalled(store)) return [];
+  const images = broadcastImagesInstalled(store);
   return store.all<BroadcastHistoryRow>(
-    `SELECT m.seq,m.id,m.body,m.created_at,b.ordinal,m.media_id,c.duration_ms
+    `SELECT m.seq,m.id,m.body,m.created_at,b.ordinal,m.media_id,c.duration_ms,
+      ${images ? 'i.image_id,i.caption,i.width,i.height' : 'NULL image_id,NULL caption,NULL width,NULL height'}
     FROM web_broadcast_messages b JOIN messages m ON m.id=b.message_id
     LEFT JOIN web_broadcast_characters c ON c.broadcast_id=b.broadcast_id AND c.character_id=b.character_id AND b.kind='voice'
+    ${
+      images
+        ? `LEFT JOIN web_broadcast_image_messages l ON l.message_id=b.message_id
+    LEFT JOIN web_broadcast_images i ON i.image_id=l.image_id`
+        : ''
+    }
     WHERE b.principal_id=? AND b.world_id=? AND b.conversation_id=? AND m.world_id=b.world_id AND m.conversation_id=b.conversation_id
       AND m.seq<? ORDER BY m.seq DESC LIMIT 51`,
     scope.principalId,

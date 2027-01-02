@@ -125,6 +125,8 @@ export interface WebProviderMessage {
   };
   /** the message this player's bubble quotes (same conversation). `text: null` means the original is gone. */
   quote?: { messageId: string; author: 'player' | 'character'; text: string | null };
+  /** the image this message shows, read at `…/conversations/{id}/messages/{id}/image/{imageId}`; `text` is then its caption in brackets. */
+  image?: { imageId: string; caption: string; width: number; height: number };
   /** the player's own 👍 / 👎 on this reply (a 👎 also says what: the voice or the content). */
   rating?: { value: 'up' | 'down'; target: 'voice' | 'content' | null };
   audio: {

@@ -8,7 +8,12 @@ import { installWebAdminSchema, ADMIN_SCHEMA } from '../admin/web-admin-schema.t
 import { installWebAdminActions } from '../admin/web-admin-actions.ts';
 import { installWebOwnerOps, OWNER_OPS_SCHEMA } from '../admin/web-owner-ops-schema.ts';
 import { installWebUnknownCalls, UNKNOWN_CALLS_SCHEMA } from '../admin/web-unknown-calls.ts';
-import { installWebBroadcast, BROADCAST_SCHEMA } from '../broadcast/web-broadcast-schema.ts';
+import {
+  installWebBroadcast,
+  installWebBroadcastImages,
+  BROADCAST_IMAGE_SCHEMA,
+  BROADCAST_SCHEMA,
+} from '../broadcast/web-broadcast-schema.ts';
 import { installCost66, sharedSettled, COST66_SCHEMA } from '../budget/web-cost66-schema.ts';
 import { installCost66b, COST66B_SCHEMA } from '../budget/web-cost66b-schema.ts';
 import { installReplyEnds, REPLY_ENDS_SCHEMA } from '../budget/web-reply-ends-schema.ts';
@@ -160,6 +165,7 @@ export const WEB_RUNTIME_STEPS: readonly WebStep[] = [
   plain(installWebGroupReplies, GROUP_REPLIES_SCHEMA),
   plain(installWebAvatars, AVATAR_SCHEMA),
   plain(installWebBroadcast, BROADCAST_SCHEMA),
+  plain(installWebBroadcastImages, BROADCAST_IMAGE_SCHEMA),
   plain(installWebShare, SHARE_SCHEMA),
   plain(installWebClipTakes, CLIP_TAKES_SCHEMA),
   plain(installProfileImport, PROFILE_IMPORT_SCHEMA),

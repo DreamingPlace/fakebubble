@@ -200,6 +200,18 @@ test('hashed assets alone are immutable: manifest pin, tamper failures and API r
   const api = await f.call('/api/web/provider/bootstrap', { headers: { 'cf-connecting-ip': '192.0.2.1' } });
   assert.equal(api.status, 200);
   assert.equal(api.headers.get('cache-control'), 'no-store');
+  // a received 广播 image: kept by that player's browser alone, and only for this exact path, type and a 200
+  const image = '/api/web/provider/conversations/c-1/messages/m-1/image/i-1';
+  const answer = async (path: string, type: string, status = 200) => {
+    f.env.BUSINESS.get = () => ({
+      fetch: async () => new Response('bytes', { status, headers: { 'content-type': type } }),
+    });
+    return (await f.call(path, { headers: { 'cf-connecting-ip': '192.0.2.1' } })).headers.get('cache-control');
+  };
+  assert.equal(await answer(image, 'image/webp'), 'private, max-age=86400, immutable');
+  assert.equal(await answer(image, 'application/json', 404), 'no-store');
+  assert.equal(await answer(image, 'application/json'), 'no-store');
+  assert.equal(await answer(image.replace('/image/', '/audio/'), 'image/webp'), 'no-store');
   f.files[path] += 'tamper';
   const corrupt = await f.call('/' + path);
   assert.equal(corrupt.status, 503);

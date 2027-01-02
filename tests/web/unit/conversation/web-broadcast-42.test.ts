@@ -21,7 +21,9 @@ import { syntheticTone } from '../../../../apps/server/platform/web-local-fake.t
 import type { FakeFish } from '../../../../apps/server/generation/web-provider-runner.ts';
 import { WebBroadcast, BROADCAST_LIMITS } from '../../../../apps/server/broadcast/web-broadcast.ts';
 import {
+  BROADCAST_IMAGE_SCHEMA,
   installWebBroadcast,
+  installWebBroadcastImages,
   broadcastResidue,
   purgeBroadcastCharacter,
   purgeBroadcastConversation,
@@ -32,6 +34,8 @@ import {
   broadcastContextMessages,
   broadcastHistoryRows,
 } from '../../../../apps/server/broadcast/web-broadcast-read.ts';
+import { PrivateMediaObjects, type PrivateBucket } from '../../../../apps/server/cloudflare/media-objects.ts';
+import { STILL_WEBP, webpSized } from '../../fixtures/webp.ts';
 import { freezeInputSnapshot } from '../../../../apps/server/generation/web-input-snapshot.ts';
 import { freezeWebV7Request, readWebV7Request } from '../../../../apps/server/generation/web-v7-request.ts';
 import { installWriterSetting, writeWriter } from '../../../../apps/server/generation/web-writer-setting.ts';
@@ -42,6 +46,34 @@ import { installWebAdminSchema } from '../../../../apps/server/admin/web-admin-s
 import { installWebAdminSpeech } from '../../../../apps/server/characters/web-admin-speech-schema.ts';
 
 const ORIGIN = 'https://fixture.invalid';
+/** The private bucket in memory: what it holds, by key, and a switch that makes its deletes fail. */
+function memoryBucket() {
+  const objects = new Map<string, { bytes: Uint8Array; httpMetadata: { contentType: string; cacheControl: string } }>();
+  const state = { objects, deletesFail: false };
+  const bucket: PrivateBucket = {
+    put: async (key, bytes, { httpMetadata }) => {
+      if (objects.has(key)) return null;
+      objects.set(key, { bytes: Uint8Array.from(bytes), httpMetadata });
+      return { size: bytes.length, httpMetadata };
+    },
+    get: async (key) => {
+      const held = objects.get(key);
+      if (!held) return null;
+      const response = new Response(Uint8Array.from(held.bytes));
+      return {
+        size: held.bytes.length,
+        httpMetadata: held.httpMetadata,
+        body: response.body!,
+        arrayBuffer: () => response.arrayBuffer(),
+      };
+    },
+    delete: async (key) => {
+      if (state.deletesFail) throw new Error('offline bucket');
+      objects.delete(key);
+    },
+  };
+  return { ...state, state, bucket };
+}
 type Mode = 'normal' | 'throw';
 
 /** Schema 113 as the speech tests build it (real catalog, three live characters, a real shared budget and a fake Fish). */
@@ -62,8 +94,10 @@ function fixture(
   raw.run("INSERT INTO web_instance(singleton,instance_id) VALUES (1,'broadcast-instance')");
   migrateWebProviderOffline(raw);
   raw.db.exec(readFileSync(new URL('119_preview_workbench.sql', folder), 'utf8'));
+  const media = memoryBucket();
   const store = Object.assign(raw, {
     instanceId: 'broadcast-instance',
+    providerAudio: new PrivateMediaObjects(media.bucket),
     webReceiptDigest: (kind: string, json: string) =>
       createHash('sha256')
         .update(kind + ':fixture:' + json)
@@ -138,6 +172,7 @@ function fixture(
   const speech = new WebAdminSpeech(raw, clock, fish, authority);
   chars.enableSpeech(speech);
   installWebBroadcast(raw);
+  installWebBroadcastImages(raw);
   const make = () => new WebBroadcast(store, clock, accounts, () => chars.speechPath, { batch: options.batch ?? 50 });
   const broadcast = make();
   let n = 0;
@@ -196,8 +231,22 @@ function fixture(
     patch?.(tone);
     return tone.toString('base64');
   };
+  const conversationOf = (worldId: string) =>
+    raw.get<{ id: string }>(
+      "SELECT id FROM conversations WHERE world_id=? AND private_character_id='wei-guagua'",
+      worldId,
+    )!.id;
   return {
     store: raw,
+    media: media.state,
+    conversationOf,
+    /** Uploads the small picture and answers its id. */
+    image: async (caption = '海边的晚霞') =>
+      (await broadcast.uploadImage(auth, { base64: STILL_WEBP.toString('base64'), caption })).imageId,
+    images: () =>
+      raw
+        .all<{ state: string; caption: string }>('SELECT state,caption FROM web_broadcast_images ORDER BY created_at')
+        .map((row) => ({ ...row })),
     chars,
     accounts,
     auth,
@@ -1030,4 +1079,283 @@ test('45 a broadcast voice message can be shared; its text bubble and another pl
   f.store.transaction(() => purgeShareConversation(f.store, a.worldId, conversationId));
   assert.equal(shares.open(made.token), null);
   assert.equal(await shares.audio(made.token), null);
+});
+
+test('image schema: a step of its own, digest-checked; a leftover table of its own stops the start, one of another step does not', (t) => {
+  const f = fixture(t);
+  installWebBroadcastImages(f.store);
+  f.store.all('DROP TRIGGER web_broadcast_images_fixed');
+  assert.throws(() => installWebBroadcastImages(f.store), /WEB_BROADCAST_IMAGE_SCHEMA_MISMATCH/);
+  for (const name of BROADCAST_IMAGE_SCHEMA.names) {
+    const leftover = new Store(':memory:');
+    t.after(() => leftover.close());
+    leftover.db.exec(`CREATE TABLE ${name}(x INTEGER)`);
+    assert.throws(() => installWebBroadcastImages(leftover as never), /WEB_BROADCAST_IMAGE_SCHEMA_MISMATCH/, name);
+  }
+  const bare = new Store(':memory:');
+  t.after(() => bare.close());
+  bare.db.exec('CREATE TABLE web_broadcast_image_stray(x INTEGER)');
+  installWebBroadcastImages(bare as never);
+  assert.ok(bare.get("SELECT 1 FROM sqlite_master WHERE name='web_broadcast_image_stray'"));
+});
+
+test('image upload: WebP only, 1.5 MB, 2,048 px, a caption of 1 to 40 characters, and the 广播 permission; a refusal stores nothing', async (t) => {
+  const f = fixture(t);
+  const up = (base64: unknown, caption: unknown = '晚霞', auth = f.auth) =>
+    code(() => f.broadcast.uploadImage(auth, { base64, caption }));
+  const webp = STILL_WEBP.toString('base64');
+  for (const caption of [undefined, null, '', '   ', '长'.repeat(41), '两\n行', '\u0000'])
+    assert.equal(
+      await code(() => f.broadcast.uploadImage(f.auth, { base64: webp, caption })),
+      'BROADCAST_CAPTION_INVALID',
+      JSON.stringify(caption),
+    );
+  assert.equal(await code(() => f.broadcast.uploadImage(f.auth, { base64: webp })), 'INVALID_REQUEST');
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, ...new Uint8Array(40)]);
+  assert.equal(await up(png.toString('base64')), 'BROADCAST_IMAGE_INVALID', 'another format, whatever it is called');
+  assert.equal(await up('%%%'), 'BROADCAST_IMAGE_INVALID');
+  assert.equal(await up(''), 'BROADCAST_IMAGE_INVALID');
+  assert.equal(await up(webpSized(2049, 10).toString('base64')), 'BROADCAST_IMAGE_DIMENSIONS');
+  assert.equal(await up(webpSized(10, 2049).toString('base64')), 'BROADCAST_IMAGE_DIMENSIONS');
+  const max = BROADCAST_LIMITS.imageBytes;
+  assert.equal(await up(webpSized(10, 10, max + 2).toString('base64')), 'BROADCAST_IMAGE_TOO_LARGE');
+  assert.equal(await up('A'.repeat(3_000_000)), 'BROADCAST_IMAGE_TOO_LARGE');
+  const staff = (permissions: string[], requestId: string) => {
+    const grant = f.accounts.issueMember(f.auth.cookie, f.auth.csrf, ORIGIN, {
+      requestId,
+      label: requestId,
+      memberId: null,
+      permissions: permissions as never,
+    });
+    const login = f.accounts.login(grant.token, ORIGIN);
+    return { cookie: login.cookie, csrf: login.csrf, origin: ORIGIN };
+  };
+  assert.equal(await up(webp, '晚霞', staff(['characters.read:*'], 'reader')), 'ADMIN_PERMISSION_REQUIRED');
+  assert.equal(await up(webp, '晚霞', { ...f.auth, csrf: 'x'.repeat(64) }), 'ADMIN_CSRF_REQUIRED');
+  assert.deepEqual([f.images().length, f.media.objects.size], [0, 0], 'nothing was stored');
+  // exactly at each limit, and a member who may send
+  assert.equal(await up(webpSized(2048, 2048, max).toString('base64'), '长'.repeat(40)), 'ok');
+  assert.equal(await up(webp, '👩‍🚀', staff(['broadcast.send'], 'sender')), 'ok');
+  assert.ok([...f.media.objects.keys()].every((key) => /^private\/v1\/broadcast-media\/[a-f0-9]{64}$/.test(key)));
+  // a server without a private bucket keeps no image at all: never a row with its bytes
+  Object.assign(f.store, { providerAudio: undefined });
+  assert.equal(await up(webp), 'BROADCAST_IMAGE_UNAVAILABLE');
+});
+
+test('image: one object per broadcast; only a player who received it can read it, through its own message', async (t) => {
+  const f = fixture(t);
+  const a = f.player('a'),
+    b = f.player('b'),
+    guest = f.player('g', 'guest');
+  const imageId = await f.image();
+  const sent = f.broadcast.create(
+    f.auth,
+    f.body({ characterIds: ['jojo', 'wei-guagua'], image: imageId, acknowledge: { characters: 2, recipients: 2 } }),
+  );
+  assert.deepEqual(sent.image, { imageId, caption: '海边的晚霞', width: 3, height: 2 });
+  await f.broadcast.pass();
+  await f.broadcast.pass();
+  assert.equal(f.media.objects.size, 1, 'two players and two characters share one object');
+  const late = f.player('late');
+  const conversation = f.conversationOf(a.worldId);
+  const rows = broadcastHistoryRows(
+    f.store,
+    { principalId: a.principalId, worldId: a.worldId, conversationId: conversation },
+    null,
+  ).reverse();
+  assert.deepEqual(
+    rows.map((row) => [row.ordinal, row.body, row.image_id, row.caption, row.media_id]),
+    [
+      [0, '大家好', null, null, null],
+      [1, '今天有个小消息', null, null, null],
+      [2, '[图片：海边的晚霞]', imageId, '海边的晚霞', null],
+    ],
+  );
+  const message = rows[2]!.id;
+  const read = (
+    who: { principalId: string; worldId: string },
+    messageId = message,
+    id = imageId,
+    conversationId = conversation,
+    still = () => {},
+  ) =>
+    f.broadcast.images.readForPlayer(
+      { principalId: who.principalId, worldId: who.worldId, conversationId },
+      messageId,
+      id,
+      still,
+    );
+  assert.deepEqual(await read(a), STILL_WEBP);
+  for (const other of [b, guest, late]) assert.equal(await code(() => read(other)), 'NOT_FOUND', other.principalId);
+  assert.equal(await code(() => read({ principalId: late.principalId, worldId: a.worldId })), 'NOT_FOUND');
+  assert.equal(await code(() => read(a, rows[0]!.id)), 'NOT_FOUND', 'a message of the broadcast without the image');
+  assert.equal(await code(() => read(a, message, 'another-image')), 'NOT_FOUND');
+  assert.equal(await code(() => read(a, message, imageId, f.conversationOf(b.worldId))), 'NOT_FOUND');
+  // a session that ends, or a chat that is deleted, while the object is read: nothing is answered
+  let checks = 0;
+  const ends = () => {
+    if (++checks > 1) throw Object.assign(new Error('ended'), { code: 'SESSION_EXPIRED' });
+  };
+  assert.equal(await code(() => read(a, message, imageId, conversation, ends)), 'SESSION_EXPIRED');
+  const gone = () => purgeBroadcastConversation(f.store, a.worldId, conversation);
+  assert.equal(await code(() => read(a, message, imageId, conversation, gone)), 'NOT_FOUND');
+  // the record: the caption and counts, never a player
+  const listed = JSON.stringify(f.broadcast.list(f.auth));
+  assert.ok(listed.includes('海边的晚霞'));
+  for (const p of [a, b]) assert.ok(!listed.includes(p.principalId) && !listed.includes(p.worldId));
+  // a used image cannot go out again
+  assert.equal(
+    await code(() =>
+      f.broadcast.create(f.auth, f.body({ image: imageId, acknowledge: { characters: 1, recipients: 3 } })),
+    ),
+    'BROADCAST_IMAGE_STALE',
+  );
+  assert.equal(
+    await code(() => f.broadcast.create(f.auth, f.body({ image: { url: 'https://example.com/a.webp' } }))),
+    'INVALID_REQUEST',
+    'never an address',
+  );
+});
+
+test("image: the writer (v7 and v8) reads it as the character's own line with the caption, after the words", async (t) => {
+  for (const writer of ['v7', 'v8'] as const) {
+    const f = fixture(t);
+    installWriterSetting(f.store as never);
+    if (writer === 'v8') writeWriter(f.store as never, f.now(), 'owner', 'v8');
+    const a = f.player(`i-${writer}`);
+    f.broadcast.create(f.auth, f.body({ bubbles: ['看这个'], image: await f.image() }));
+    await f.broadcast.pass();
+    f.tick(60_000);
+    const { request } = freezeAnswer(f, a, 'wei-guagua');
+    assert.deepEqual(
+      request.messages.map((m) => [m.authorKind, m.text]),
+      [
+        ['character', '看这个'],
+        ['character', '[图片：海边的晚霞]'],
+        ['player', '收到啦，谢谢'],
+      ],
+      writer,
+    );
+  }
+});
+
+test('image: a voice broadcast carries it after its one voice message', async (t) => {
+  const f = fixture(t);
+  const a = f.player('a');
+  const take = f.broadcast.upload(f.auth, { characterId: 'wei-guagua', base64: f.wav() });
+  f.broadcast.create(f.auth, f.body({ voices: { 'wei-guagua': take.takeId }, image: await f.image() }));
+  await f.broadcast.pass();
+  assert.deepEqual(
+    f.messagesOf(a.worldId, 'wei-guagua').map((row) => [row.body, !!row.media_id]),
+    [
+      ['大家好\n今天有个小消息', true],
+      ['[图片：海边的晚霞]', false],
+    ],
+  );
+});
+
+test('image deletion: a cancel, a replacement and a removal delete the object; an edit that says nothing keeps it; a failed delete is tried again', async (t) => {
+  const f = fixture(t);
+  f.player('a');
+  const sendAt = f.now() + 3 * 86_400_000;
+  const first = await f.image('第一张');
+  const made = f.broadcast.create(f.auth, f.body({ sendAt, image: first }));
+  let revision = 1;
+  const edit = (over: Record<string, unknown>) =>
+    f.broadcast.update(f.auth, { ...f.body({ sendAt }), id: made.id, expectedRevision: revision++, ...over });
+  assert.equal(edit({}).image?.imageId, first, 'kept');
+  assert.equal(edit({ image: first }).image?.imageId, first);
+  await f.broadcast.pass();
+  assert.equal(f.media.objects.size, 1);
+  const second = await f.image('第二张');
+  assert.equal(edit({ image: second }).image?.caption, '第二张');
+  assert.equal(f.broadcast.nextDue(f.now()), f.now(), 'the executor is told to delete the first one');
+  await f.broadcast.pass();
+  assert.deepEqual(f.images(), [{ state: 'attached', caption: '第二张' }]);
+  assert.equal(f.media.objects.size, 1);
+  assert.equal(edit({ image: null }).image, null);
+  await f.broadcast.pass();
+  assert.deepEqual([f.images().length, f.media.objects.size], [0, 0]);
+  edit({ image: await f.image('第三张') });
+  f.broadcast.cancel(f.auth, { requestId: 'cancel-image', id: made.id });
+  f.media.deletesFail = true;
+  const logged = t.mock.method(console, 'error', () => {});
+  await f.broadcast.pass();
+  assert.deepEqual(
+    logged.mock.calls.map((call) => call.arguments[0]),
+    ['{"event":"web_broadcast_image_sweep_failed","code":"ERROR"}'],
+  );
+  assert.equal(f.media.objects.size, 1, 'still there, and still known');
+  assert.equal(f.broadcast.nextDue(f.now()), f.now() + 300_000);
+  f.media.deletesFail = false;
+  f.tick(300_000);
+  await f.broadcast.pass();
+  assert.equal(f.media.objects.size, 0);
+  assert.equal(f.broadcast.detail(f.auth, { id: made.id }).image?.caption, '第三张', 'the record keeps the caption');
+  assert.equal(f.broadcast.nextDue(f.now()), null, 'nothing is left to do');
+});
+
+test('image sweep: an upload nobody used goes after a day; a sent image goes with the last message that refers to it', async (t) => {
+  const f = fixture(t);
+  const a = f.player('a'),
+    b = f.player('b');
+  await f.image('没用上');
+  assert.equal(f.broadcast.nextDue(f.now()), f.now() + 86_400_000);
+  f.broadcast.create(f.auth, f.body({ image: await f.image('发出去'), acknowledge: { characters: 1, recipients: 2 } }));
+  await f.broadcast.pass();
+  await f.broadcast.pass();
+  assert.equal(f.media.objects.size, 2);
+  f.tick(86_400_000);
+  await f.broadcast.pass();
+  assert.deepEqual(
+    f.images(),
+    [{ state: 'attached', caption: '发出去' }],
+    'the unused one is gone, the sent one stays',
+  );
+  assert.equal(f.media.objects.size, 1);
+  f.store.transaction(() => purgeBroadcastWorld(f.store, a.worldId));
+  await f.broadcast.pass();
+  assert.equal(f.media.objects.size, 1, 'the other player still has it');
+  f.store.transaction(() => purgeBroadcastCharacter(f.store, 'wei-guagua'));
+  assert.equal(f.store.get<{ n: number }>('SELECT count(*) n FROM web_broadcast_image_messages')!.n, 0);
+  assert.equal(f.broadcast.nextDue(f.now()), f.now());
+  await f.broadcast.pass();
+  assert.equal(f.media.objects.size, 0);
+  assert.deepEqual(f.images(), [{ state: 'erased', caption: '发出去' }]);
+  assert.ok(f.store.get('SELECT 1 FROM web_principals WHERE world_id=?', b.worldId));
+  // an upload whose write never finished has a row too, so its object cannot be lost
+  f.store.run(
+    `INSERT INTO web_broadcast_images SELECT 'unfinished',member_id,NULL,caption,width,height,byte_length,sha256,'uploading',?,?
+    FROM web_broadcast_images`,
+    f.now(),
+    f.now(),
+  );
+  await f.broadcast.pass();
+  assert.equal(f.images().length, 1);
+});
+
+test('image route: the permission comes before the body', async (t) => {
+  const f = fixture(t);
+  const route = (body: unknown, csrf = f.auth.csrf) =>
+    routeWebAccountAdmin(
+      f.accounts,
+      {
+        method: 'POST',
+        path: '/api/web/local/admin/broadcast/image-upload',
+        adminCookie: f.auth.cookie,
+        csrf,
+        origin: ORIGIN,
+        body,
+      } as never,
+      undefined,
+      undefined,
+      null,
+      null,
+      null,
+      null,
+      f.broadcast,
+    );
+  assert.equal(await code(() => route(null, 'y'.repeat(64))), 'ADMIN_CSRF_REQUIRED');
+  const made = (await route({ base64: STILL_WEBP.toString('base64'), caption: ' 晚霞 ' }))!.body as object;
+  assert.deepEqual({ ...made, imageId: '' }, { imageId: '', caption: '晚霞', width: 3, height: 2 });
 });

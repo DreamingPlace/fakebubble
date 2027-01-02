@@ -22,6 +22,7 @@ import { routeWebPlayerAccounts } from '../identity/web-player-routes.ts';
 import { COCREATION_BODY_LIMIT, routeWebCocreation } from '../cocreation/web-cocreation-routes.ts';
 import { WORDINGS_IMPORT_BODY_LIMIT } from '../cocreation/web-cocreation-wordings-import.ts';
 import { OWNER_BODY_LIMIT } from '../admin/web-owner-ops.ts';
+import { BROADCAST_IMAGE_BODY_LIMIT } from '../broadcast/web-broadcast-image.ts';
 import { BROADCAST_UPLOAD_BODY_LIMIT, broadcastAudio } from '../broadcast/web-broadcast-read.ts';
 import { AVATAR_BODY_LIMIT, avatarHeaders } from '../characters/web-avatar.ts';
 import { routeWebBilling } from '../admission/web-billing-routes.ts';
@@ -304,21 +305,23 @@ export class WebProviderHTTP {
               ? 8_001_024
               : path === `${API}/admin/broadcast/upload`
                 ? BROADCAST_UPLOAD_BODY_LIMIT
-                : /\/admin\/cocreation\/wordings\/import(?:-preview)?$/.test(path)
-                  ? WORDINGS_IMPORT_BODY_LIMIT
-                  : /\/admin\/(?:cast\/(?:save|import-preview|merge-preview|import-file)|profile-import\/(?:preview|apply))$/.test(
-                        path,
-                      )
-                    ? CAST_BODY_LIMIT
-                    : bulkWrite
-                      ? 786_432
-                      : characterWrite
-                        ? PROFILE_BODY_LIMIT
-                        : path.startsWith(`${API}/admin/owner/`)
-                          ? OWNER_BODY_LIMIT
-                          : path.startsWith(`${API}/cocreation/`) || path.startsWith(`${API}/admin/cocreation/`)
-                            ? COCREATION_BODY_LIMIT
-                            : 8192,
+                : path === `${API}/admin/broadcast/image-upload`
+                  ? BROADCAST_IMAGE_BODY_LIMIT
+                  : /\/admin\/cocreation\/wordings\/import(?:-preview)?$/.test(path)
+                    ? WORDINGS_IMPORT_BODY_LIMIT
+                    : /\/admin\/(?:cast\/(?:save|import-preview|merge-preview|import-file)|profile-import\/(?:preview|apply))$/.test(
+                          path,
+                        )
+                      ? CAST_BODY_LIMIT
+                      : bulkWrite
+                        ? 786_432
+                        : characterWrite
+                          ? PROFILE_BODY_LIMIT
+                          : path.startsWith(`${API}/admin/owner/`)
+                            ? OWNER_BODY_LIMIT
+                            : path.startsWith(`${API}/cocreation/`) || path.startsWith(`${API}/admin/cocreation/`)
+                              ? COCREATION_BODY_LIMIT
+                              : 8192,
         ),
       };
       const result =
@@ -593,6 +596,28 @@ export class WebProviderHTTP {
       ensure(current.principalId === actor.principalId && current.world_id === actor.world_id, 'SESSION_EXPIRED');
       return new Response(Uint8Array.from(bytes), {
         headers: { 'content-type': 'audio/wav', 'content-length': String(bytes.length) },
+      });
+    }
+    // A broadcast's image, read only by the player whose own message carries it.
+    const picture = path.match(
+      new RegExp(
+        `^${API}/conversations/([A-Za-z0-9_-]{1,128})/messages/([A-Za-z0-9_-]{1,128})/image/([A-Za-z0-9_-]{1,128})$`,
+      ),
+    );
+    if (method === 'GET' && picture) {
+      const bytes = await app.broadcast.images.readForPlayer(
+        { principalId: actor.principalId, worldId: actor.world_id, conversationId: picture[1]! },
+        picture[2]!,
+        picture[3]!,
+        () => {
+          const current = app.identity.authenticate(token);
+          ensure(current.principalId === actor.principalId && current.world_id === actor.world_id, 'SESSION_EXPIRED');
+          requireWebContent(app.store, app.clock, actor.principalId, actor.world_id, 'read');
+        },
+      );
+      // The edge lets the player's own browser keep it (it checks this path and type itself).
+      return new Response(Uint8Array.from(bytes), {
+        headers: { 'content-type': 'image/webp', 'content-length': String(bytes.length) },
       });
     }
     const group = await routeWebGroups(app, {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { localRuntime } from '../../../cloudflare/runtime.ts';
+import { STILL_WEBP } from '../../fixtures/webp.ts';
 import { syntheticTone } from '../../../../apps/server/platform/web-local-fake.ts';
 
 /**
@@ -208,6 +209,7 @@ test('a scheduled broadcast fires with no other request, reaches registered play
   assert.deepEqual(await f.fixture('/fixture/broadcast/world', { principalId: principalA }), {
     messages: 0,
     links: 0,
+    imageLinks: 0,
     recipients: 0,
   });
   assert.deepEqual(await f.fixture('/fixture/audit-world', { principalId: principalA }), {
@@ -215,4 +217,89 @@ test('a scheduled broadcast fires with no other request, reaches registered play
     loginsRemain: false,
   });
   assert.equal((await f.history(B)).messages.length, 3, "B's messages are untouched");
+});
+
+test('a broadcast image over HTTP and R2: uploaded, delivered, read only by the players who received it, deleted with the last message that shows it', async (t) => {
+  const f = setup(t);
+  await f.fixture('/fixture/assets');
+  await f.fixture('/fixture/players', { signupEnabled: true, accountDelete: true, legalPages: true, turnstile: true });
+  const A = client('10.4.3.1'),
+    B = client('10.4.3.2'),
+    G = client('10.4.3.3');
+  const principalA = (await f.boot(A)).access.principalId as string;
+  await f.boot(B);
+  await f.boot(G);
+  await f.signUp(A, 'a.image@example.com');
+  await f.signUp(B, 'b.image@example.com');
+  const admin = await f.owner();
+  const base = `${API}/admin/broadcast`;
+  const upload = (body: unknown, status = 200) => f.call(`${base}/image-upload`, admin, body, status);
+  const base64 = STILL_WEBP.toString('base64');
+  assert.equal(
+    (await upload({ base64: Buffer.from('GIF89a').toString('base64'), caption: '晚霞' }, 400)).error.code,
+    'BROADCAST_IMAGE_INVALID',
+  );
+  assert.equal((await upload({ base64, caption: '' }, 400)).error.code, 'BROADCAST_CAPTION_INVALID');
+  // as large as the base64 of 1.5 MB, so the transport lets the route itself refuse it; anything larger stops at the transport
+  assert.equal(
+    (await upload({ base64: 'A'.repeat(2_097_152), caption: '晚霞' }, 400)).error.code,
+    'BROADCAST_IMAGE_INVALID',
+  );
+  assert.equal((await upload({ base64: 'A'.repeat(2_200_000), caption: '晚霞' }, 413)).error.code, 'PAYLOAD_TOO_LARGE');
+  const { imageId } = await upload({ base64, caption: '海边的晚霞' });
+  await f.call(`${base}/send`, admin, {
+    requestId: 'image-send-1',
+    bubbles: ['看这个'],
+    characterIds: ['wei-guagua'],
+    voices: {},
+    image: imageId,
+    sendAt: null,
+    acknowledge: { characters: 1, recipients: 2 },
+  });
+  const sent = await f.until((s) => s.broadcasts[0]?.state === 'sent', 60);
+  assert.deepEqual([sent.messages, sent.images, sent.imageKeys.length], [4, ['attached'], 1], 'one object for both');
+
+  const pathOf = async (actor: Client) => {
+    const seen = await f.history(actor);
+    const message = seen.messages.find((m) => m.image);
+    assert.equal(message.text, '[图片：海边的晚霞]');
+    assert.equal(message.audio, null);
+    assert.deepEqual(message.image, { imageId, caption: '海边的晚霞', width: 3, height: 2 });
+    return `${API}/conversations/${seen.conversationId}/messages/${message.messageId}/image/${imageId}`;
+  };
+  const pathA = await pathOf(A),
+    pathB = await pathOf(B);
+  for (const [path, actor] of [
+    [pathA, A],
+    [pathB, B],
+  ] as const) {
+    const got = await f.request(path, actor);
+    assert.equal(got.status, 200);
+    assert.equal(got.headers.get('content-type'), 'image/webp');
+    assert.equal(got.headers.get('x-content-type-options'), 'nosniff');
+    assert.deepEqual(Buffer.from(await got.arrayBuffer()), STILL_WEBP);
+  }
+  assert.equal((await f.request(pathA, B)).status, 404, "another player's message");
+  assert.equal((await f.request(pathA, G)).status, 404, 'a guest did not receive it');
+  assert.equal((await f.request(pathA, client('10.4.3.4'))).status, 401, 'no session');
+  assert.equal((await f.request(pathA, admin)).status, 401, 'an administrator is not a player');
+
+  // ---- the purge: the first account leaves the object to the other player, the second takes it away
+  const leave = (actor: Client) => f.call(a('/delete'), actor, { password: PASSWORD, confirm: '删除' });
+  assert.deepEqual(await leave(A), { deleted: true, complete: true });
+  assert.deepEqual(await f.fixture('/fixture/broadcast/world', { principalId: principalA }), {
+    messages: 0,
+    links: 0,
+    imageLinks: 0,
+    recipients: 0,
+  });
+  assert.deepEqual(await f.fixture('/fixture/audit-world', { principalId: principalA }), {
+    clean: true,
+    loginsRemain: false,
+  });
+  assert.equal((await f.request(pathB, B)).status, 200);
+  assert.deepEqual(await leave(B), { deleted: true, complete: true });
+  await f.fixture('/fixture/run-alarm');
+  const end = await f.until((s) => s.images[0] === 'erased', 60);
+  assert.deepEqual(end.imageKeys, [], 'the object is gone from the bucket');
 });

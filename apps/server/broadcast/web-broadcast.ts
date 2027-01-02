@@ -14,6 +14,8 @@ import { consoleCharacterOrder, sortByConsoleOrder } from '../characters/web-cha
 import { webCharacterDeleted } from '../characters/web-character-deleted.ts';
 import type { WebAdminSpeech } from '../characters/web-admin-speech.ts';
 import type { WebRuntimeStore } from '../platform/web-store-contract.ts';
+import { BROADCAST_IMAGE_MAX_BYTES, BROADCAST_IMAGE_MAX_SIDE } from '../../../packages/imaging/broadcast-image.ts';
+import { BROADCAST_CAPTION_CHARACTERS, broadcastImageLine, WebBroadcastImages } from './web-broadcast-image.ts';
 import { webBroadcastInstalled } from './web-broadcast-schema.ts';
 import { emptySession } from '../../../packages/domain/schedule.ts';
 
@@ -31,6 +33,9 @@ const exact = (value: unknown, names: string[]): Record<string, unknown> => {
   );
   return value as Record<string, unknown>;
 };
+/** The same, for a body that may leave `image` out: a send then has none, and an edit keeps the one it has. */
+const exactWithImage = (value: unknown, names: string[]) =>
+  exact(value, value && typeof value === 'object' && Object.hasOwn(value, 'image') ? [...names, 'image'] : names);
 
 /** What the page and the checks need to know about the limits. */
 export const BROADCAST_LIMITS = Object.freeze({
@@ -40,6 +45,9 @@ export const BROADCAST_LIMITS = Object.freeze({
   /** A clip is one database row (a Durable Object row holds at most 2 MB), like the admin speech audio. */
   audioBytes: 1_900_000,
   uploadBase64: 2_700_000,
+  imageBytes: BROADCAST_IMAGE_MAX_BYTES,
+  imageSide: BROADCAST_IMAGE_MAX_SIDE,
+  captionCharacters: BROADCAST_CAPTION_CHARACTERS,
   characters: 64,
   /** The farthest a broadcast can be scheduled. */
   scheduleDays: 366,
@@ -81,7 +89,7 @@ interface TakeRow {
 }
 
 /**
- * 广播 - a character sends a text and/or voice message to every REGISTERED player.
+ * 广播 - a character sends a text and/or voice message, and at most one image, to every REGISTERED player.
  *
  * The business object is the only writer. The console routes only record a broadcast (a request-id-idempotent row); the executor's
  * alarm starts it at its time and writes the messages in short batches (a broadcast id and a recipient cursor), so a large send never
@@ -97,6 +105,8 @@ export class WebBroadcast {
   private readonly speechPath: () => WebAdminSpeech | null;
   private readonly nextId: () => string;
   private readonly batch: number;
+  /** The image a broadcast carries: its upload, its R2 object and the read of the player who received it. */
+  readonly images: WebBroadcastImages;
   constructor(
     store: WebRuntimeStore,
     clock: Clock,
@@ -109,6 +119,7 @@ export class WebBroadcast {
     this.admin = admin;
     this.speechPath = speechPath;
     this.nextId = options.nextId ?? randomUUID;
+    this.images = new WebBroadcastImages(store, clock, this.nextId);
     this.batch = options.batch ?? BROADCAST_BATCH;
     ensure(Number.isSafeInteger(this.batch) && this.batch >= 1 && this.batch <= 1000, 'INVALID_REQUEST');
   }
@@ -464,6 +475,15 @@ export class WebBroadcast {
     return { base64: Buffer.from(row.audio).toString('base64'), durationMs: row.duration_ms };
   }
 
+  /** 图片: one still WebP with its caption, kept until a broadcast takes it (or for a day). */
+  async uploadImage(auth: Auth, input: unknown) {
+    const actor = this.actor(auth);
+    const body = exact(input, ['base64', 'caption']);
+    return this.images.upload(actor.memberId, { base64: body.base64, caption: body.caption }, () => {
+      this.actor(auth);
+    });
+  }
+
   // ---- the record ------------------------------------------------------------------------------------------------------------
   private row(id: unknown) {
     ensure(isId(id), 'INVALID_REQUEST');
@@ -497,6 +517,7 @@ export class WebBroadcast {
       recipients: row.recipients,
       delivered: row.delivered,
       percent,
+      image: this.images.of(row.id),
     };
   }
   /** The list: status, characters, the words sent, time and the count of recipients. Never a player. */
@@ -600,6 +621,11 @@ export class WebBroadcast {
     );
     return !!row && sha((JSON.parse(row.bubbles_json) as string[]).join('')) === joinedSha;
   }
+  /** The image a send or an edit names: an uploaded one, or none. */
+  private imageOf(value: unknown) {
+    ensure(value === null || isId(value), 'INVALID_REQUEST');
+    return value;
+  }
   private voicesOf(value: unknown) {
     ensure(value && typeof value === 'object' && !Array.isArray(value), 'BROADCAST_VOICE_INVALID');
     return value as Record<string, unknown>;
@@ -608,7 +634,7 @@ export class WebBroadcast {
   /** 发送 (now or at a time): records the broadcast. The executor starts it at its time. */
   create(auth: Auth, input: unknown) {
     const actor = this.actor(auth);
-    const body = exact(input, ['requestId', 'bubbles', 'characterIds', 'voices', 'sendAt', 'acknowledge']);
+    const body = exactWithImage(input, ['requestId', 'bubbles', 'characterIds', 'voices', 'sendAt', 'acknowledge']);
     const done = this.once(
       'create',
       actor.memberId,
@@ -632,6 +658,7 @@ export class WebBroadcast {
           now,
         );
         this.writeCharacters(id, ids, texts, this.voicesOf(body.voices), new Map());
+        this.images.set(id, this.imageOf(body.image ?? null));
         this.audit(actor.memberId, body.sendAt === null ? 'broadcast-send' : 'broadcast-schedule', ids.length);
         return { id };
       },
@@ -646,7 +673,7 @@ export class WebBroadcast {
   /** Edit a scheduled broadcast (words, characters, voices, time) until it starts. Compare-and-swap on its revision. */
   update(auth: Auth, input: unknown) {
     const actor = this.actor(auth);
-    const body = exact(input, [
+    const body = exactWithImage(input, [
       'requestId',
       'id',
       'expectedRevision',
@@ -682,6 +709,7 @@ export class WebBroadcast {
           keep.set(kept.character_id, kept as never);
         // The old words decide whether a kept generated voice still reads them.
         this.writeCharacters(row.id, ids, texts, this.voicesOf(body.voices), keep);
+        if (body.image !== undefined) this.images.set(row.id, this.imageOf(body.image));
         ensure(
           this.store.run(
             `UPDATE web_broadcasts SET bubbles_json=?,character_ids_json=?,send_at=?,revision=revision+1
@@ -727,6 +755,7 @@ export class WebBroadcast {
           "UPDATE web_broadcast_characters SET voice='none',audio=NULL,sha256=NULL,byte_length=NULL,duration_ms=NULL WHERE broadcast_id=?",
           row.id,
         );
+        this.images.drop(row.id);
         this.audit(actor.memberId, 'broadcast-cancel', 1);
         return { id: row.id };
       },
@@ -736,14 +765,15 @@ export class WebBroadcast {
   }
 
   // ---- the executor ----------------------------------------------------------------------------------------------------------
-  /** When the executor must next wake: now while something is sending, else the earliest scheduled time. */
+  /** When the executor must next wake: now while something is sending, else the earliest scheduled time or image to delete. */
   nextDue(now = this.now()): number | null {
     if (!webBroadcastInstalled(this.store)) return null;
     if (this.store.get("SELECT 1 FROM web_broadcasts WHERE state='sending' LIMIT 1")) return now;
     const next = this.store.get<{ at: number | null }>(
       "SELECT min(send_at) at FROM web_broadcasts WHERE state='scheduled'",
     )?.at;
-    return next === null || next === undefined ? null : Math.max(now, next);
+    const due = Math.min(next ?? Infinity, this.images.nextDue(now) ?? Infinity);
+    return Number.isFinite(due) ? Math.max(now, due) : null;
   }
 
   /** Start every broadcast whose time has come: freeze its recipients (so a later registration never receives it). */
@@ -804,6 +834,7 @@ export class WebBroadcast {
         )
         .filter((c) => live.has(c.character_id));
       const texts = JSON.parse(row.bubbles_json) as string[];
+      const image = this.images.of(row.id);
       const batch = this.store.all<{ ordinal: number; principal_id: string }>(
         `SELECT ordinal,principal_id FROM web_broadcast_recipients WHERE broadcast_id=? AND ordinal>? ORDER BY ordinal LIMIT ?`,
         row.id,
@@ -819,7 +850,8 @@ export class WebBroadcast {
         );
         if (!principal || !this.isRecipient(recipient.principal_id, now)) continue;
         for (const character of chars)
-          if (this.deliver(row.id, character, texts, principal.world_id, recipient.principal_id, now)) delivered++;
+          if (this.deliver(row.id, character, texts, image, principal.world_id, recipient.principal_id, now))
+            delivered++;
       }
       const cursor = batch.at(-1)?.ordinal ?? row.cursor;
       const more = !!this.store.get(
@@ -843,6 +875,7 @@ export class WebBroadcast {
     broadcastId: string,
     character: { character_id: string; voice: 'none' | 'generated' | 'uploaded'; duration_ms: number | null },
     texts: string[],
+    image: { imageId: string; caption: string } | null,
     worldId: string,
     principalId: string,
     now: number,
@@ -885,10 +918,12 @@ export class WebBroadcast {
       );
     }
     // With a voice the broadcast is ONE voice bubble (its words are the transcript); without, one text message per bubble.
-    const rows =
+    const rows: { body: string; kind: 'text' | 'voice'; imageId?: string }[] =
       character.voice === 'none'
-        ? texts.map((body) => ({ body, kind: 'text' as const }))
-        : [{ body: texts.join('\n'), kind: 'voice' as const }];
+        ? texts.map((body) => ({ body, kind: 'text' }))
+        : [{ body: texts.join('\n'), kind: 'voice' }];
+    // The image is a message of its own, after the words; its body is the line the writer reads in its place.
+    if (image) rows.push({ body: broadcastImageLine(image.caption), kind: 'text', imageId: image.imageId });
     rows.forEach((item, ordinal) => {
       const messageId = this.nextId();
       this.store.run(
@@ -916,6 +951,7 @@ export class WebBroadcast {
         ordinal,
         item.kind,
       );
+      if (item.imageId) this.images.link(messageId, item.imageId, worldId, conversation!.id);
     });
     return true;
   }
@@ -940,7 +976,10 @@ export class WebBroadcast {
       worked = true;
       await yieldNow();
     }
-    if (!worked) this.sweepTakes();
+    if (!worked) {
+      this.sweepTakes();
+      await this.images.sweep();
+    }
     return worked;
   }
 }
