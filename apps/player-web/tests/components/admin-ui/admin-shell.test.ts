@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readMainCss } from '../../../../../scripts/player-css.ts';
 import test from 'node:test';
-import { startAccountAdminPage, environmentLabel } from '../../../src/features/admin/account-admin-page.ts';
+import { startAccountAdminPage } from '../../../src/features/admin/account-admin-page.ts';
+import { environmentLabel } from '../../../src/features/admin/shell/page-markup.ts';
 import {
   canSeePage,
   firstAllowedPage,
@@ -419,7 +420,7 @@ test('page: the sidebar has no collapse control', async (t) => {
   assert.equal(f.root.querySelector('main').attributes.get('data-nav'), undefined);
   assert.equal(f.root.querySelector('#admin-nav-collapse').dataset.page, undefined);
   assert.ok(
-    !readFileSync(new URL('../../../src/features/admin/account-admin-page.ts', import.meta.url), 'utf8').includes(
+    !readFileSync(new URL('../../../src/features/admin/shell/page-markup.ts', import.meta.url), 'utf8').includes(
       '收起导航',
     ),
   );

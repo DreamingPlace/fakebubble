@@ -31,13 +31,14 @@ test('legal pages, apex footer, console title and README use Burbur and no longe
     );
   assert.ok(read('workers/apex-site/public/index.html').includes('<p>Burbur · AI 角色聊天</p>'));
   assert.ok(
-    read('apps/player-web/src/features/admin/account-admin-page.ts').includes('<h1 tabindex="-1">Burbur 管理</h1>'),
+    read('apps/player-web/src/features/admin/shell/page-markup.ts').includes('<h1 tabindex="-1">Burbur 管理</h1>'),
   );
   for (const path of [
     'apps/player-web/src/legal/privacy.html',
     'apps/player-web/src/legal/terms.html',
     'workers/apex-site/public/index.html',
     'apps/player-web/src/features/admin/account-admin-page.ts',
+    'apps/player-web/src/features/admin/shell/page-markup.ts',
     'apps/server/cloudflare/web-admin-mail.ts',
     'README.md',
   ])

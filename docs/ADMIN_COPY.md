@@ -23,7 +23,7 @@ yet (see the top of `docs/ADMIN_LAYOUT.md`).
    - **not useful** → removed.
    The console is desktop only, so an explanation can rely on hover: it goes in a hover tip (the `?` tips) rather than inline text. Today
    the tip opens from the control or label itself; no separate `?` mark is drawn. (模型与价格 and the Access notice still open on a narrow
-   window today: `data-mobile-ok` in `account-admin-page.ts`.)
+   window today: `data-mobile-ok` in `shell/page-paint.ts`.)
    Labels, button text, error messages, empty states and the confirms of irreversible actions are never reworded by this rule.
    **The check:** the `sentences` rule of the copy audit (`scripts/admin-copy-audit-24b7d.ts`, run by `check:web:admin-24b7d` on every page,
    open row and workbench tab, and by `check:web:admin-24b7f`) fails on any visible sentence (a 。；，！？ in 8+ Chinese characters) or
