@@ -169,6 +169,12 @@ type VoiceEntry = {
   pulse?: boolean;
 };
 
+/**
+ * How long each read that starts a session may take to answer: without a limit one lost answer leaves the page on 正在验证… for ever.
+ * The same reads later in a chat have none.
+ */
+const SESSION_READ_MS = 15_000;
+
 export class LiveBinding {
   private view: WebProviderBootstrap;
   private readonly api: ProviderApi;
@@ -244,15 +250,15 @@ export class LiveBinding {
     api = new ProviderApi(),
     wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
   ) {
-    const binding = new LiveBinding(api, await api.bootstrap(), wait);
-    await binding.loadAccount();
+    const binding = new LiveBinding(api, await api.bootstrap(SESSION_READ_MS), wait);
+    await binding.loadAccount(SESSION_READ_MS);
     return binding;
   }
   /** Best effort: the chat works without it, the account entries just stay at their guest defaults. */
-  private async loadAccount() {
+  private async loadAccount(limitMs?: number) {
     if (typeof this.api.account !== 'function') return;
     try {
-      this.account = await this.api.account();
+      this.account = await this.api.account(limitMs);
     } catch {
       /* keep the defaults */
     }

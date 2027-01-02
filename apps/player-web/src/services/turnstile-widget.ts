@@ -31,33 +31,39 @@ declare global {
 }
 
 let loading: Promise<TurnstileApi> | null = null;
+/** Loads Cloudflare's script, always from its exact address. A load that fails is repeated once, at once, within the same time limit. */
 function load(doc: Document, timeoutMs: number): Promise<TurnstileApi> {
   if (window.turnstile) return Promise.resolve(window.turnstile);
   loading ??= new Promise<TurnstileApi>((resolve, reject) => {
-    const script = doc.createElement('script');
-    const timer = setTimeout(() => {
-      loading = null;
-      script.remove();
-      reject(new ProviderApiError(0, 'TURNSTILE_LOAD_FAILED'));
-    }, timeoutMs);
-    script.src = SCRIPT;
-    script.async = true;
-    script.defer = true;
-    script.onload = () => {
-      clearTimeout(timer);
-      if (window.turnstile) resolve(window.turnstile);
-      else {
-        loading = null;
-        reject(new ProviderApiError(0, 'TURNSTILE_LOAD_FAILED'));
-      }
-    };
-    script.onerror = () => {
+    let script: HTMLScriptElement;
+    let repeated = false;
+    const fail = () => {
       clearTimeout(timer);
       loading = null;
+      script.onload = script.onerror = null;
       script.remove();
       reject(new ProviderApiError(0, 'TURNSTILE_LOAD_FAILED'));
     };
-    doc.head.append(script);
+    const request = () => {
+      script = doc.createElement('script');
+      script.src = SCRIPT;
+      script.async = true;
+      script.defer = true;
+      script.onload = () => {
+        if (!window.turnstile) return fail();
+        clearTimeout(timer);
+        resolve(window.turnstile);
+      };
+      script.onerror = () => {
+        if (repeated) return fail();
+        repeated = true;
+        script.remove();
+        request();
+      };
+      doc.head.append(script);
+    };
+    const timer = setTimeout(fail, timeoutMs);
+    request();
   });
   return loading;
 }
@@ -89,8 +95,9 @@ export function turnstileCheck(
   } = {},
 ): HumanCheck {
   const doc = options.doc ?? document;
-  return async (siteKey, action, onRender) => {
+  return async (siteKey, action, onRender, signal) => {
     const api = await load(doc, options.loadMs ?? TURNSTILE_SCRIPT_MS);
+    if (signal?.aborted) throw new ProviderApiError(0, 'TURNSTILE_FAILED');
     const box = doc.createElement('div');
     box.className = options.host ? 'vs-widget-box' : 'human-check';
     box.setAttribute('aria-live', 'polite');
@@ -117,6 +124,7 @@ export function turnstileCheck(
           api.reset(widget);
         };
         cancel = () => reject(new ProviderApiError(0, 'TURNSTILE_FAILED'));
+        signal?.addEventListener('abort', cancel);
         options.onPhase?.('solving', cancel);
         startTimer();
         widget = api.render(box, {

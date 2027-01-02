@@ -107,6 +107,8 @@ export type HumanCheck = (
   action: 'guest' | 'code' | 'login',
   /** Called the moment the widget has been rendered (its challenge frame starts). */
   onRender?: () => void,
+  /** Ends the check and takes its widget away: nobody wants its token any more. */
+  signal?: AbortSignal,
 ) => Promise<string>;
 const humanAction = (path: string) =>
   path === '/bootstrap'
@@ -183,7 +185,10 @@ export class ProviderApi implements WebProviderActions {
   private human: HumanCheck | null = null;
   private siteKey: string | null = null;
   private warm: (() => void) | null = null;
-  private early: Promise<string> | null = null;
+  /** The check that was started before the server asked for it. */
+  private early: { token: Promise<string>; stop: AbortController } | null = null;
+  /** An early check is of use to the page's first bootstrap only; once that one has its own check, or is over, none is started. */
+  private earlyWanted = true;
   constructor(fetcher: typeof fetch = (input, init) => fetch(input, init)) {
     this.fetcher = fetcher;
   }
@@ -202,13 +207,14 @@ export class ProviderApi implements WebProviderActions {
     if (!/^[0-9A-Za-z_-]{1,64}$/.test(siteKey)) return Promise.resolve();
     this.siteKey ??= siteKey;
     this.warm?.();
-    if (!this.human || this.early || this.sessionSeen()) return Promise.resolve();
+    if (!this.human || this.early || !this.earlyWanted || this.sessionSeen()) return Promise.resolve();
     const human = this.human;
     // Resolves when the widget has been rendered (or the check already failed), so the page can let it start before heavy drawing.
     return new Promise<void>((started) => {
-      const early = human(siteKey, 'guest', started);
-      this.early = early;
-      early.catch(() => started()); // a failure is reported when (and only if) the token is needed
+      const stop = new AbortController();
+      const token = human(siteKey, 'guest', started, stop.signal);
+      this.early = { token, stop };
+      token.catch(() => started()); // a failure is reported when (and only if) the token is needed
     });
   }
   /** What the page installs to start loading Cloudflare's script early (the widget module's own loader). */
@@ -225,32 +231,53 @@ export class ProviderApi implements WebProviderActions {
   /**
    * With Turnstile on, the server answers a new guest, a code request and a login without a token with
    * TURNSTILE_REQUIRED. The page then gets a token (no click in the normal case) and repeats the SAME request once.
+   * `limitMs` holds for each of its requests (the site key's too), never for the check.
    */
-  private async request(path: string, init: RequestInit = {}, csrf = this.csrf): Promise<unknown> {
+  private async request(path: string, init: RequestInit = {}, csrf = this.csrf, limitMs?: number): Promise<unknown> {
     try {
-      return await this.send(path, init, csrf);
+      return await this.send(path, init, csrf, limitMs);
     } catch (error) {
       const action = humanAction(path);
       if (!(error instanceof ProviderApiError) || error.code !== 'TURNSTILE_REQUIRED' || !action || !this.human)
         throw error;
+      // (a failure of this read is the connection's, not the check's)
+      const siteKey = (this.siteKey ??= (await this.account(limitMs)).features?.turnstileSiteKey ?? null);
+      if (!siteKey) throw error;
       let token: string;
       try {
-        const siteKey = (this.siteKey ??= (await this.account()).features?.turnstileSiteKey ?? null);
-        if (!siteKey) throw error;
         // a token the page already started for this very request (a new guest) is used once; otherwise a fresh check runs.
         const early = action === 'guest' ? this.early : null;
-        this.early = null;
+        if (action === 'guest') this.earlyWanted = false;
         // (a failed early check is NOT repeated here: the player's 重试 starts a fresh one, so a failure is never waited for twice)
-        token = early ? await early : await this.human(siteKey, action);
+        token = early ? await early.token : await this.human(siteKey, action);
       } catch (failure) {
-        // the refusal itself (no site key) or the widget's own reason: each has its own message
+        // the widget's own reason has its own message
         if (failure instanceof ProviderApiError && failure.code.startsWith('TURNSTILE_')) throw failure;
         throw new ProviderApiError(0, 'TURNSTILE_FAILED');
       }
-      return this.send(path, init, csrf, token);
+      return this.send(path, init, csrf, limitMs, token);
     }
   }
-  private async send(path: string, init: RequestInit, csrf: string, humanToken?: string): Promise<unknown> {
+  /** With `limitMs`, an answer that has not come by then, its body included, is given up as REQUEST_TIMEOUT. */
+  private async send(
+    path: string,
+    init: RequestInit,
+    csrf: string,
+    limitMs?: number,
+    humanToken?: string,
+  ): Promise<unknown> {
+    if (limitMs === undefined) return this.exchange(path, init, csrf, humanToken);
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), limitMs);
+    try {
+      return await this.exchange(path, { ...init, signal: stop.signal }, csrf, humanToken);
+    } catch (error) {
+      throw stop.signal.aborted ? new ProviderApiError(0, 'REQUEST_TIMEOUT') : error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  private async exchange(path: string, init: RequestInit, csrf: string, humanToken?: string): Promise<unknown> {
     const response = await this.fetcher(`/api/web/provider${path}`, {
       ...init,
       credentials: 'same-origin',
@@ -298,8 +325,16 @@ export class ProviderApi implements WebProviderActions {
       clearTimeout(timer);
     }
   }
-  async bootstrap(): Promise<WebProviderBootstrap> {
-    const view = parseWebProviderBootstrap(await this.request('/bootstrap'));
+  async bootstrap(limitMs?: number): Promise<WebProviderBootstrap> {
+    let view: WebProviderBootstrap;
+    try {
+      view = parseWebProviderBootstrap(await this.request('/bootstrap', {}, this.csrf, limitMs));
+    } finally {
+      // Its token is spent or not needed: the next attempt (重试) makes a widget and a token of its own.
+      this.earlyWanted = false;
+      this.early?.stop.abort();
+      this.early = null;
+    }
     this.csrf = view.csrf;
     try {
       globalThis.localStorage?.setItem(SESSION_SEEN, '1');
@@ -657,8 +692,8 @@ export class ProviderApi implements WebProviderActions {
   async abandonSession() {
     await this.request('/account/signed-out', { method: 'POST', body: '{}' });
   }
-  async account(): Promise<AccountInfo> {
-    const value = record(await this.request('/account'));
+  async account(limitMs?: number): Promise<AccountInfo> {
+    const value = record(await this.request('/account', {}, this.csrf, limitMs));
     if (typeof value.signupEnabled !== 'boolean' || typeof value.signedIn !== 'boolean')
       throw new ProviderApiError(0, 'PROTOCOL_INVALID');
     const features = parseFeatures(value.features);

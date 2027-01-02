@@ -29,12 +29,11 @@ export function playerCsp(turnstile: boolean) {
 }
 /**
  * With Turnstile on, the player document tells the browser (a response header, so the manifest-verified bytes stay as they are)
- * to start fetching Cloudflare's script and open its connection at once, instead of when the page's own script has run. Without
- * Turnstile no header is sent (the CSP would refuse the host anyway). The URL is the one the page's loader uses, so the fetch is reused.
+ * to open the connection to Cloudflare at once, instead of when the page's own script has run. Without Turnstile no header is sent
+ * (the CSP would refuse the host anyway). Cloudflare's script itself is never preloaded: when a preload fails, WebKit answers every
+ * later <script> of that address with the stored failure, even after a reload, and the player can never pass the check.
  */
-export const TURNSTILE_SCRIPT_URL = `${TURNSTILE_ORIGIN}/turnstile/v0/api.js?render=explicit`;
-export const playerLink = (turnstile: boolean) =>
-  turnstile ? `<${TURNSTILE_SCRIPT_URL}>; rel=preload; as=script, <${TURNSTILE_ORIGIN}>; rel=preconnect` : null;
+export const playerLink = (turnstile: boolean) => (turnstile ? `<${TURNSTILE_ORIGIN}>; rel=preconnect` : null);
 /** The two legal pages. They exist in every build but are served only while LEGAL_PAGES_ENABLED is on. */
 export const LEGAL_PAGE_PATHS = ['privacy.html', 'terms.html'] as const;
 export interface CloudWebAssetsOptions {

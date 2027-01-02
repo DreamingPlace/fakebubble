@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DeferredLive, publicPeople } from '../../../src/features/prototype/deferred-live.ts';
 import { providerPeople } from '../../../src/features/prototype/provider-catalog-view.ts';
-import { SessionGate, isRetryable } from '../../../src/features/prototype/session-gate.ts';
+import { SessionGate, isCheckFailure, isRetryable } from '../../../src/features/prototype/session-gate.ts';
 import { ProviderApi, ProviderApiError } from '../../../src/services/provider-api.ts';
 import { parseWebPublicCatalog, type WebPublicCatalog } from '../../../../../packages/contracts/web-public-catalog.ts';
 import { syntheticProviderBootstrap } from '../../../../../packages/contracts/web-provider.ts';
@@ -192,6 +192,49 @@ test('the gate: signed-out and expired-guest failures are not retry cases (the p
   gate.start();
   await tick();
   assert.equal((hard as ProviderApiError).code, 'SESSION_EXPIRED');
+});
+
+test('the gate: while a rate limit holds 重试 does nothing; it is offered again when the limit is over', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+  };
+  for (const [retryAfterMs, holds] of [
+    [5000, 5000],
+    [null, 60_000],
+  ] as const) {
+    let attempts = 0;
+    const gate = new SessionGate(new ProviderApi(), async () => {
+      if (++attempts === 1) throw new ProviderApiError(429, 'RATE_LIMITED', retryAfterMs);
+      return connected();
+    });
+    gate.start();
+    await settle();
+    let told = 0;
+    gate.onChange(() => told++);
+    t.mock.timers.tick(holds - 1);
+    gate.retry();
+    assert.deepEqual([gate.state, gate.canRetry, attempts, told], ['failed', false, 1, 0]);
+    t.mock.timers.tick(1);
+    assert.deepEqual([gate.canRetry, attempts, told], [true, 1, 1], 'the sheet is told, nothing is sent by itself');
+    gate.retry();
+    await settle();
+    assert.deepEqual([gate.state, attempts], ['ready', 2]);
+  }
+});
+
+test('only the check itself counts as a failed check; the network, the server and a rate limit are the connection', () => {
+  for (const [error, check] of [
+    [new ProviderApiError(0, 'TURNSTILE_LOAD_FAILED'), true],
+    [new ProviderApiError(0, 'TURNSTILE_EXPIRED'), true],
+    [new ProviderApiError(403, 'TURNSTILE_FAILED'), true],
+    [new ProviderApiError(503, 'TURNSTILE_UNAVAILABLE'), false],
+    [new ProviderApiError(429, 'RATE_LIMITED'), false],
+    [new ProviderApiError(503, 'SERVICE_UNAVAILABLE'), false],
+    [new ProviderApiError(0, 'REQUEST_TIMEOUT'), false],
+    [new TypeError('Failed to fetch'), false],
+  ] as const)
+    assert.equal(isCheckFailure(error), check, String((error as { code?: string }).code ?? error));
 });
 
 test('before a session: nothing that needs one reaches the server; after it, the tapped action runs once, by itself', async () => {

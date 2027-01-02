@@ -24,13 +24,9 @@ test('the public catalog may carry the public site key, strictly', () => {
   assert.throws(() => parseWebPublicCatalog({ ...base, turnstileSecret: 'nope' }), /WEB_PUBLIC_CATALOG_INVALID/);
 });
 
-test("the document hints Cloudflare's script and connection only when Turnstile is on, and the CSP allows exactly that host", () => {
+test("the document hints Cloudflare's connection, never its script, and only when Turnstile is on, and the CSP allows exactly that host", () => {
   assert.equal(playerLink(false), null);
-  const link = playerLink(true)!;
-  assert.match(
-    link,
-    /^<https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js\?render=explicit>; rel=preload; as=script, <https:\/\/challenges\.cloudflare\.com>; rel=preconnect$/,
-  );
+  assert.equal(playerLink(true), '<https://challenges.cloudflare.com>; rel=preconnect');
   assert.match(playerCsp(true), /script-src 'self' https:\/\/challenges\.cloudflare\.com/);
   assert.doesNotMatch(playerCsp(false), /cloudflare/);
 });
@@ -85,4 +81,39 @@ test('an early check that fails is reported as TURNSTILE_FAILED only when its to
   // the player's 重试: a fresh check (the early one is spent)
   await assert.rejects(api.bootstrap(), (e: unknown) => e instanceof ProviderApiError && e.code === 'TURNSTILE_FAILED');
   assert.equal(n, 2);
+});
+
+test('the next attempt never gets a token from before it: a failed bootstrap ends its early check, and a late catalog starts none', async () => {
+  const sent: (string | undefined)[] = [];
+  let down = true;
+  const api = new ProviderApi(async (input, init) => {
+    if (String(input).endsWith('/account'))
+      return Response.json({ signupEnabled: true, signedIn: false, features: { turnstileSiteKey: '1x0' } });
+    if (down) return Response.json({ error: { code: 'SERVICE_UNAVAILABLE' } }, { status: 503 });
+    const token = (init?.headers as Record<string, string>)['X-Turnstile-Token'];
+    sent.push(token);
+    return token ? Response.json(syntheticProviderBootstrap()) : refuse();
+  });
+  const signals: (AbortSignal | undefined)[] = [];
+  api.setHumanCheck(async (_key, _action, onRender, signal) => {
+    onRender?.();
+    return `token${signals.push(signal)}`;
+  });
+  await api.primeHuman('1x0');
+  await assert.rejects(api.bootstrap(), (e: ProviderApiError) => e.code === 'SERVICE_UNAVAILABLE');
+  assert.equal(signals[0]?.aborted, true, 'the early check is ended with the attempt it was for');
+  await api.primeHuman('1x0');
+  assert.equal(signals.length, 1, 'the catalog came after the attempt was over: no check is left lying around');
+  down = false;
+  await api.bootstrap();
+  assert.deepEqual(sent, [undefined, 'token2']);
+});
+
+test('a site key that cannot be read is a failure of the connection, not of the check', async () => {
+  const api = new ProviderApi(async (input) => {
+    if (String(input).endsWith('/account')) throw new TypeError('Failed to fetch');
+    return refuse();
+  });
+  api.setHumanCheck(async () => 'token');
+  await assert.rejects(api.bootstrap(), TypeError);
 });

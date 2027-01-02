@@ -6,6 +6,8 @@ import { loadPlaywright, startConsoleFixture } from './console-fixture-24b6.ts';
 import { decodePng } from './png-pixels.ts';
 import {
   CLICK_SITE_KEY,
+  type Fault,
+  NUMBERED_TURNSTILE,
   PROFILES,
   TEST_SITE_KEY,
   TIMING_SCRIPT,
@@ -35,12 +37,17 @@ import {
  *   7. verification starts at page load (phone, "Fast 4G" + 4x CPU, contexts of its own; the catalog answered at once, then held
  *      back 1.5 s): the bootstrap request leaves before the held catalog answer arrives; the session becomes ready with no user action
  *      (no sheet, one refusal and one pass, no /account read to learn the key, no write); the first tap opens the chat with no sheet
- *      and a message sends, after the session; the document carries the preload / preconnect hint for Cloudflare's script and the page
- *      asks for the script at once;
+ *      and a message sends, after the session; the document hints the connection to Cloudflare and never preloads its script (WebKit keeps
+ *      a failed preload for ever), and the page asks for the script as soon as it knows the site key;
  *   8. a check that asks for a click (Cloudflare's test key that always does), on Chromium and WebKit: from the account sheet's sign-up
  *      发送验证码, its 忘记密码 发送验证码 and its 登录, and from a new guest's own check, the box is in the window, on top of the open sheet
- *      and takes the click, and then the request goes out with its token; closing the sheet ends the check. With the always-pass key the
- *      same three show nothing.
+ *      and takes the click, and then the request goes out with its token; × and Escape end the check, a tap on the dim
+ *      background does not. With the always-pass key the same three show nothing.
+ *   9. the session fails once, then 重试, on Chromium (phone) and WebKit (iPad): Cloudflare's script does not load (重试, and a reload,
+ *      must ask the network again, for the exact address); the server refuses the token; a rate limit; a 503; a bootstrap that never
+ *      answers. The sheet names the right one of its two causes, a silent request ends after 15 s, 重试 makes a new widget and sends that
+ *      widget's token, it cannot be used while a rate limit holds, and the tapped chat then opens by itself. What needs no 重试: a script
+ *      that fails once, and an /account read that never answers once the session exists.
  *
  * usage: node scripts/check-web-first-screen-48-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
  */
@@ -70,9 +77,10 @@ const f = await startConsoleFixture({ provider: { draftMs: 300, reviewMs: 300 },
 const pw = loadPlaywright();
 const phone = { ...pw.devices['Pixel 7'], viewport: { width: 412, height: 915 }, ignoreHTTPSErrors: true };
 /** A phone context that lands on 瓜瓜 (a chat card): the fixture's random landing could be a character that is not open yet. */
-const newPhone = async (browser: Any = f.browser) => {
-  const ctx = await browser.newContext(phone);
-  await realClock(ctx); // (the real Turnstile compares the clock; see realClock)
+const newPhone = async (browser: Any = f.browser, device: Any = phone) => {
+  const ctx = await browser.newContext(device);
+  // (the real Turnstile compares the clock; see realClock. Only Chromium's contexts start at the fixture's date.)
+  if (browser.browserType().name() === 'chromium') await realClock(ctx);
   await ctx.addInitScript(() =>
     localStorage.setItem('fakebubble.player-prefs.v1', JSON.stringify({ lastViewed: 'wei-guagua' })),
   );
@@ -654,14 +662,16 @@ try {
       if (url.includes('challenges.cloudflare.com/turnstile/v0/api.js')) mark('turnstileScript');
     });
     page.on('response', (r: Any) => {
-      if ((r.url() as string).endsWith('/provider/catalog')) mark('catalogAnswer');
+      const url = r.url() as string;
+      if (url.endsWith('/provider/catalog')) mark('catalogAnswer');
+      // both name the site key
+      if (/\/provider\/(catalog|account)$/.test(url)) mark('siteKeyAnswer');
     });
     const response = await page.goto(`${f.origin}/`, { waitUntil: 'commit' });
     const link = (await response.headerValue('link')) ?? '';
     check(
-      /challenges\.cloudflare\.com\/turnstile\/v0\/api\.js\?render=explicit>; rel=preload; as=script/.test(link) &&
-        /<https:\/\/challenges\.cloudflare\.com>; rel=preconnect/.test(link),
-      `the document hints Cloudflare's script and connection (Link: ${link})`,
+      link === '<https://challenges.cloudflare.com>; rel=preconnect',
+      `the document hints the connection to Cloudflare and does not preload its script (Link: ${link})`,
     );
     await page.waitForSelector('.card-slot[data-ready="true"]', { timeout: 60_000 });
     at.ready = Date.now() - t0;
@@ -685,9 +695,11 @@ try {
         at.bootstrapRequest! < 1000,
         `the bootstrap starts at page load, not after the catalog (${at.bootstrapRequest} ms)`,
       );
+    // (the page runs from its first bootstrap request on; the catalog, which names the key, may have been answered before that)
+    const canAsk = Math.max(at.siteKeyAnswer!, at.bootstrapRequest!);
     check(
-      at.turnstileScript !== undefined && at.turnstileScript < 500,
-      `Cloudflare's script is requested at once (${at.turnstileScript} ms)`,
+      at.turnstileScript !== undefined && at.turnstileScript - canAsk < 500,
+      `Cloudflare's script is requested as soon as the page runs and knows the site key (${canAsk} ms, script ${at.turnstileScript} ms)`,
     );
     // ready with no user action
     check(
@@ -726,17 +738,18 @@ try {
     await ctx.close();
   }
 
+  // At an emulated pixel density above 1 Chromium draws Cloudflare's frame at the wrong size, and of several pages in one Chromium
+  // only one passes its clicks on to that frame. So where a click is needed the density is 1 and every case has a browser of its own.
+  const engines: [string, Any, Any][] = [['chromium', pw.chromium, { ...phone, deviceScaleFactor: 1 }]];
+  try {
+    await (await pw.webkit.launch()).close();
+    engines.push(['webkit', pw.webkit, { ...pw.devices['iPhone 15'], ignoreHTTPSErrors: true }]);
+  } catch (error) {
+    console.log(`webkit unavailable on this machine, only Chromium is run here: ${String(error).split('\n')[0]}`);
+  }
+
   // ---- 8. a check that asks for a click ----
   {
-    // At an emulated pixel density above 1 Chromium draws Cloudflare's frame at the wrong size, and of several pages in one Chromium
-    // only one passes its clicks on to that frame. So the density is 1 here and every case has a browser of its own.
-    const engines: [string, Any, Any][] = [['chromium', pw.chromium, { ...phone, deviceScaleFactor: 1 }]];
-    try {
-      await (await pw.webkit.launch()).close();
-      engines.push(['webkit', pw.webkit, { ...pw.devices['iPhone 15'], ignoreHTTPSErrors: true }]);
-    } catch (error) {
-      console.log(`webkit unavailable on this machine, only Chromium is run here: ${String(error).split('\n')[0]}`);
-    }
     const open = async (engine: string, type: Any, device: Any, options: { siteKey: string }) => {
       const browser = await type.launch();
       const ctx = await browser.newContext(device);
@@ -811,6 +824,26 @@ try {
       return shown;
     };
     const sheetOpen = (page: Any) => page.locator('.vs-root[data-open="true"]').count();
+    /** A tap beside the sheet that asks for a click: the check goes on, and the very same box still waits. */
+    const strayTap = async (page: Any, label: string) => {
+      await page
+        .locator('.vs-root[data-state="interactive"][data-open="true"]')
+        .waitFor({ timeout: 20_000 })
+        .catch(() => undefined); // (tapBox reports a sheet that never opened)
+      const on = await page.evaluate(() => {
+        (window as Any).__box = document.querySelector('.vs-widget-box');
+        return document.elementFromPoint(12, 12)?.className;
+      });
+      await page.mouse.click(12, 12);
+      await wait(400);
+      const same = await page.evaluate(
+        () => !!(window as Any).__box && (window as Any).__box === document.querySelector('.vs-widget-box'),
+      );
+      check(
+        on === 'vs-scrim' && same && (await sheetOpen(page)),
+        `${label}: a tap on the dim background does not cancel the check (tapped ${on}, box still there ${same})`,
+      );
+    };
     const openAccount = async (page: Any, name: '登录' | '注册') => {
       await page.locator('.mobile-account').click();
       if (name === '注册') await page.getByRole('button', { name: '没有账号？注册' }).click();
@@ -908,24 +941,31 @@ try {
         const label = `${engine[0]} signup cancelled`;
         const { browser, page, stats } = await guestPage(engine, label, CLICK_SITE_KEY);
         await flows[0]![3](page, label);
-        const closed = await page
-          .locator('.vs-root[data-state="interactive"][data-open="true"] .vs-close')
-          .click({ timeout: 20_000 })
-          .then(
-            () => true,
-            () => false,
+        for (const [name, close] of [
+          ['×', (sheet: Any) => sheet.locator('.vs-close').click({ timeout: 5000 })],
+          ['Escape', () => page.keyboard.press('Escape')],
+        ] as const) {
+          if (name !== '×') await page.getByRole('button', { name: '发送验证码' }).click();
+          const sheet = page.locator('.vs-root[data-state="interactive"][data-open="true"]');
+          const closed = await sheet
+            .waitFor({ timeout: 20_000 })
+            .then(() => close(sheet))
+            .then(
+              () => true,
+              () => false,
+            );
+          check(
+            closed && (await answered(page, /人机验证没通过，请再试一次。/)),
+            `${label}: closing the sheet with ${name} ends the check`,
           );
-        check(
-          closed && (await answered(page, /人机验证没通过，请再试一次。/)),
-          `${label}: closing the sheet ends the check`,
-        );
-        check(
-          closed &&
-            !(await sheetOpen(page)) &&
-            (await page.getByRole('button', { name: '发送验证码' }).isEnabled()) &&
-            stats.accountTokens.length === 0,
-          `${label}: the sheet is closed, 发送验证码 works again and nothing was sent`,
-        );
+          check(
+            closed &&
+              !(await sheetOpen(page)) &&
+              (await page.getByRole('button', { name: '发送验证码' }).isEnabled()) &&
+              stats.accountTokens.length === 0,
+            `${label}: after ${name} the sheet is closed, 发送验证码 works again and nothing was sent`,
+          );
+        }
         await browser.close();
       },
       // a new guest's own check, before the player has done anything
@@ -934,6 +974,7 @@ try {
         const { browser, page, stats } = await open(...engine, { siteKey: CLICK_SITE_KEY });
         watch(page, label);
         await page.goto(`${f.origin}/`);
+        await strayTap(page, label);
         if (await tapBox(page, label)) {
           const ready = await sessionReady(page).then(
             () => true,
@@ -951,6 +992,237 @@ try {
         for (let next = cases.shift(); next; next = cases.shift()) await next();
       }),
     );
+  }
+
+  // ---- 9. the session fails once, then 重试 ----
+  {
+    const CHECK = '验证没有完成';
+    const CONNECTION = '连接没有成功';
+    const LIMIT_MS = 8000;
+    /** How long a step may take on a loaded machine, where WebKit draws a frame a second; the page's own limits are checked by themselves. */
+    const PATIENCE_MS = 30_000;
+    // One address may make 32 guests a day, and the sections above have used most of them: this one starts on a new day.
+    f.store.run('DELETE FROM web_local_guest_budget');
+    type Failure = {
+      name: string;
+      /** What the sheet says. Without it the player gets in with no failure shown and no 重试. */
+      line?: typeof CHECK | typeof CONNECTION;
+      /** What the first attempt meets; every later request is answered normally. */
+      fault?: (path: string, token: string | undefined, session: boolean) => Fault | undefined;
+      /** Cloudflare's script fails to load until 重试, and is then the real one (elsewhere the numbered one stands in for it), or once. */
+      blocked?: true | 'once';
+      /** The player reloads the page instead of tapping 重试, and gets in with nothing shown. */
+      reload?: true;
+      /** The catalog does not name the site key, so the page asks /account for it. */
+      keyFromAccount?: true;
+      /** The catalog answers only once the check has started without it. */
+      lateCatalog?: true;
+      limited?: true;
+    };
+    const failures: Failure[] = [
+      { name: 'script not loaded', line: CHECK, blocked: true },
+      { name: 'script not loaded, then a reload', line: CHECK, blocked: true, reload: true },
+      { name: 'script not loaded once', blocked: 'once' },
+      {
+        name: 'token refused',
+        line: CHECK,
+        fault: (_path, token) => (token ? { status: 403, code: 'TURNSTILE_FAILED' } : undefined),
+      },
+      {
+        name: 'token refused, catalog late',
+        line: CHECK,
+        lateCatalog: true,
+        fault: (_path, token) => (token ? { status: 403, code: 'TURNSTILE_FAILED' } : undefined),
+      },
+      {
+        name: 'check service down',
+        line: CONNECTION,
+        fault: (_path, token) => (token ? { status: 503, code: 'TURNSTILE_UNAVAILABLE' } : undefined),
+      },
+      {
+        name: 'rate limit',
+        line: CONNECTION,
+        limited: true,
+        fault: (path) =>
+          path === '/bootstrap' ? { status: 429, code: 'RATE_LIMITED', retryAfterMs: LIMIT_MS } : undefined,
+      },
+      {
+        name: 'server error',
+        line: CONNECTION,
+        fault: (path) => (path === '/bootstrap' ? { status: 503, code: 'SERVICE_UNAVAILABLE' } : undefined),
+      },
+      {
+        name: 'silent bootstrap',
+        line: CONNECTION,
+        fault: (path, token) => (path === '/bootstrap' && !token ? 'silent' : undefined),
+      },
+      {
+        name: 'silent bootstrap with a token',
+        line: CONNECTION,
+        fault: (_path, token) => (token ? 'silent' : undefined),
+      },
+      {
+        name: 'silent account before the session',
+        line: CONNECTION,
+        keyFromAccount: true,
+        fault: (path) => (path === '/account' ? 'silent' : undefined),
+      },
+      {
+        name: 'silent account after the session',
+        // (a refusal that beats the catalog makes the page read the site key from /account first: that read is answered)
+        fault: (path, _token, session) => (path === '/account' && session ? 'silent' : undefined),
+      },
+    ];
+    const table: string[] = [];
+    const failThenRetry = async (engine: string, browser: Any, failure: Failure) => {
+      const label = `${engine} ${failure.name}`;
+      const ctx = await newPhone(
+        browser,
+        engine === 'webkit' ? { ...pw.devices['iPad Pro 11'], ignoreHTTPSErrors: true } : phone,
+      );
+      let failing = true;
+      let faultAt = 0;
+      const stats = await turnstileRoutes(ctx, f.origin, {
+        catalogKey: !failure.keyFromAccount,
+        fault: (path, token) => {
+          const fault = failing ? failure.fault?.(path, token, stats.withToken > 0) : undefined;
+          if (fault) faultAt ||= Date.now();
+          return fault;
+        },
+      });
+      const scripts: string[] = [];
+      await ctx.route('https://challenges.cloudflare.com/**', (route: Any) =>
+        failure.blocked === true || (failure.blocked && scripts.length === 1)
+          ? route.abort()
+          : route.fulfill({ contentType: 'text/javascript', body: NUMBERED_TURNSTILE }),
+      );
+      if (failure.lateCatalog)
+        await ctx.route(`${f.origin}/api/web/provider/catalog`, async (route: Any) => {
+          while (!stats.asked.some((call) => call.path === '/account')) await wait(20);
+          await wait(300);
+          await route.fallback();
+        });
+      const page = await ctx.newPage();
+      watch(page, label);
+      page.on('request', (request: Any) => {
+        if (/\/turnstile\/v0\/api\.js/.test(request.url())) scripts.push(request.url());
+      });
+      /** Cloudflare serves its script from one exact address, and asks that no other is used. */
+      const checkAddress = () =>
+        check(
+          scripts.length > 0 &&
+            scripts.every((url) => url === 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'),
+          `${label}: the script is only ever asked for at its exact address (${scripts})`,
+        );
+      const chatOpens = () =>
+        page
+          .locator('.page-shell[data-phase="chat"]')
+          .waitFor({ timeout: PATIENCE_MS })
+          .then(
+            () => true,
+            () => false,
+          );
+      const state = () => page.evaluate(() => document.querySelector('.vs-root')?.getAttribute('data-state'));
+      const waitFor = (wanted: string, timeout: number): Promise<boolean> =>
+        page
+          .waitForFunction(
+            (s: string) => document.querySelector('.vs-root')?.getAttribute('data-state') === s,
+            wanted,
+            { timeout },
+          )
+          .then(
+            () => true,
+            () => false,
+          );
+      const made = () => page.evaluate(() => (window as Any).turnstile?.made ?? 0) as Promise<number>;
+      await page.goto(`${f.origin}/`);
+      await page.waitForSelector('.card-slot.is-active .face-name-text', { timeout: 20_000 });
+      await tapCard(page);
+      if (!failure.line) {
+        const chat = chatOpens();
+        const entered = await Promise.race([
+          chat,
+          waitFor('failed', PATIENCE_MS).then((shown) => (shown ? false : chat)),
+        ]);
+        const took = faultAt ? Date.now() - faultAt : 0;
+        check(
+          entered,
+          `${label}: the tapped chat opens by itself, with no failure shown (${await state()}, ${took} ms)`,
+        );
+        if (failure.blocked) check(scripts.length === 2, `${label}: the script is asked for once more (${scripts})`);
+        checkAddress();
+        table.push(`${label}: ${entered ? 'gets in' : 'does not get in'} without 重试, after ${took} ms`);
+        await ctx.close();
+        return;
+      }
+      const shown = await waitFor('failed', PATIENCE_MS);
+      const took = faultAt ? Date.now() - faultAt : 0;
+      check(shown, `${label}: the failure is shown (the sheet says ${await state()} after ${took} ms)`);
+      if (!shown) {
+        table.push(`${label}: no failure shown, no 重试`);
+        await ctx.close();
+        return;
+      }
+      if (failure.name.startsWith('silent'))
+        check(took >= 14_500 && took <= 18_000, `${label}: the silent request ends after 15 s (${took} ms)`);
+      const line = await page.locator('.vs-line').textContent();
+      check(line === failure.line, `${label}: the sheet says ${failure.line} (${line})`);
+      failing = false;
+      if (failure.blocked) await ctx.unroute('https://challenges.cloudflare.com/**');
+      const retry = page.locator('.vs-retry');
+      if (failure.limited) {
+        // the limit still holds: whatever the player taps, nothing goes out until it is over
+        const asked = stats.asked.length;
+        await page.evaluate(() => document.querySelector<HTMLElement>('.vs-retry')!.click());
+        await wait(700);
+        check(stats.asked.length === asked, `${label}: nothing is sent while the limit holds`);
+        check(!(await retry.isVisible()), `${label}: 重试 is not offered while the limit holds`);
+      }
+      const before = await made();
+      const sent = stats.guestTokens.length;
+      if (failure.reload) {
+        await page.reload();
+        await page.waitForSelector('.card-slot.is-active .face-name-text', { timeout: 20_000 });
+        await tapCard(page);
+      }
+      const offered =
+        failure.reload ||
+        ((await state()) === 'failed' &&
+          (await retry.click({ timeout: PATIENCE_MS }).then(
+            () => true,
+            () => false,
+          )));
+      check(offered, `${label}: 重试 is offered`);
+      if (failure.limited)
+        check(Date.now() - faultAt >= LIMIT_MS, `${label}: 重试 comes back only once the limit is over`);
+      const entered = await chatOpens();
+      check(entered, `${label}: the next attempt gets in and the tapped chat opens by itself`);
+      check(!(await page.locator('.vs-root[data-open="true"]').count()), `${label}: the sheet is gone afterwards`);
+      const tokens = stats.guestTokens;
+      if (!failure.blocked) {
+        check(new Set(tokens).size === tokens.length, `${label}: no token is sent twice (${tokens})`);
+        check(
+          tokens.length === sent + 1 && tokens.at(-1) === `token-${before + 1}` && (await made()) === before + 1,
+          `${label}: 重试 makes one new widget and sends its token (${before} made before it, sent ${tokens})`,
+        );
+      }
+      checkAddress();
+      table.push(
+        `${label}: "${line}" after ${took} ms; ${failure.reload ? 'a reload' : '重试'} ${entered ? 'gets in' : 'does not get in'} (${tokens})`,
+      );
+      await ctx.close();
+    };
+    const browsers = await Promise.all(engines.map(async ([name, type]) => [name, await type.launch()] as const));
+    const runs = failures.flatMap((failure) => browsers.map(([name, browser]) => [name, browser, failure] as const));
+    // the slow ones (15 s of silence) first, six at a time
+    runs.sort((a, b) => Number(b[2].name.startsWith('silent')) - Number(a[2].name.startsWith('silent')));
+    await Promise.all(
+      Array.from({ length: 6 }, async () => {
+        for (let next = runs.shift(); next; next = runs.shift()) await failThenRetry(...next);
+      }),
+    );
+    for (const [, browser] of browsers) await browser.close();
+    console.log(table.sort().join('\n'));
   }
   check(consoleErrors.length === 0, `no console errors: ${consoleErrors.join(' | ')}`);
 } finally {

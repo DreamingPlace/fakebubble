@@ -1,5 +1,5 @@
 import type { LiveBinding } from './provider-binding.ts';
-import type { SessionGate } from './session-gate.ts';
+import { isCheckFailure, type SessionGate } from './session-gate.ts';
 import type { TurnstilePhase } from '../../services/turnstile-widget.ts';
 
 /** The sheet's one line per state. No paragraph, no explanation: the player page says nothing else about verification. */
@@ -28,8 +28,9 @@ export interface VerifySheet {
  * the small sheet that appears at the moment the player first does something that needs a session while the background
  * check is still running or has failed, and whenever a Turnstile check asks for a click, over any other sheet (sign-up and login run
  * their check from the account sheet). It holds the Turnstile widget, one short line, and 重试 after a failure. When the session arrives
- * or the click is accepted it closes by itself and the tapped action continues; closing it by hand (× / the dim background / Escape)
- * drops the waiting action and ends the check that asked.
+ * or the click is accepted it closes by itself and the tapped action continues; closing it by hand (× / Escape / the dim background)
+ * drops the waiting action and ends the check that asked. A sheet that asks for a click may have opened by itself under the player's
+ * finger, so then the dim background does not close it.
  */
 export function mountVerifySheet(gate: SessionGate, doc: Document = document): VerifySheet {
   const root = doc.createElement('div');
@@ -58,7 +59,7 @@ export function mountVerifySheet(gate: SessionGate, doc: Document = document): V
     sheet.inert = !open;
     if (open) {
       returnFocus = doc.activeElement;
-      queueMicrotask(() => (root.dataset.state === 'failed' ? retry : sheet).focus({ preventScroll: true }));
+      queueMicrotask(() => (retry.hidden ? sheet : retry).focus({ preventScroll: true }));
     } else if (returnFocus instanceof HTMLElement && returnFocus.isConnected) {
       returnFocus.focus({ preventScroll: true });
       returnFocus = null;
@@ -70,11 +71,14 @@ export function mountVerifySheet(gate: SessionGate, doc: Document = document): V
     const failed = state === 'failed';
     root.dataset.state = state;
     line.textContent = failed
-      ? verifyCopy.failed
+      ? isCheckFailure(gate.error)
+        ? verifyCopy.failed
+        : verifyCopy.unreachable
       : state === 'interactive'
         ? verifyCopy.interactive
         : verifyCopy.connecting;
-    retry.hidden = !failed;
+    // While a rate limit holds there is no 重试; it comes back by itself when the limit is over.
+    retry.hidden = !failed || !gate.canRetry;
     if (asking.size) {
       setOpen(true);
       return;
@@ -99,7 +103,9 @@ export function mountVerifySheet(gate: SessionGate, doc: Document = document): V
   gate.onChange(render);
   retry.addEventListener('click', () => gate.retry());
   root.querySelector('.vs-close')!.addEventListener('click', dismiss);
-  root.querySelector('.vs-scrim')!.addEventListener('click', dismiss);
+  root.querySelector('.vs-scrim')!.addEventListener('click', () => {
+    if (!asking.size) dismiss();
+  });
   doc.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && root.dataset.open === 'true') dismiss();
   });

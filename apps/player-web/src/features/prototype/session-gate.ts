@@ -19,16 +19,22 @@ export type GateState = 'idle' | 'connecting' | 'failed' | 'ready';
 export const isRetryable = (error: unknown) =>
   !isSignedOutError(error) &&
   (error instanceof ProviderApiError
-    ? error.code.startsWith('TURNSTILE_') ||
-      error.status === 0 ||
-      error.status >= 500 ||
-      error.status === 429 ||
-      error.code === 'RATE_LIMITED'
+    ? error.code.startsWith('TURNSTILE_') || error.status === 0 || error.status >= 500 || isRateLimit(error)
     : true);
+
+const isRateLimit = (error: unknown) =>
+  error instanceof ProviderApiError && (error.status === 429 || error.code === 'RATE_LIMITED');
+/** How long a rate limit holds when its refusal does not say. */
+const RATE_LIMIT_MS = 60_000;
+/** The check itself did not pass or did not load. (TURNSTILE_UNAVAILABLE is our server not reaching Cloudflare: a server failure.) */
+export const isCheckFailure = (error: unknown) =>
+  error instanceof ProviderApiError && error.code.startsWith('TURNSTILE_') && error.code !== 'TURNSTILE_UNAVAILABLE';
 
 export class SessionGate {
   private current: GateState = 'idle';
   private failure: unknown = null;
+  /** A rate limit refused the last attempt and still holds: another one now would only be refused again. */
+  private limited = false;
   private binding: LiveBinding | null = null;
   private attempt: Promise<void> | null = null;
   private readonly listeners = new Set<() => void>();
@@ -47,6 +53,9 @@ export class SessionGate {
   get error() {
     return this.failure;
   }
+  get canRetry() {
+    return this.current === 'failed' && !this.limited;
+  }
   get live() {
     return this.binding;
   }
@@ -60,6 +69,9 @@ export class SessionGate {
   private set(state: GateState) {
     if (this.current === state) return;
     this.current = state;
+    this.notify();
+  }
+  private notify() {
     for (const listener of [...this.listeners]) listener();
   }
   /** Starts (or restarts after a failure) the one background attempt. Idempotent while one is running or the session is ready. */
@@ -79,6 +91,16 @@ export class SessionGate {
       .catch((error: unknown) => {
         this.attempt = null;
         this.failure = error;
+        if (isRateLimit(error)) {
+          this.limited = true;
+          setTimeout(
+            () => {
+              this.limited = false;
+              this.notify();
+            },
+            (error as ProviderApiError).retryAfterMs ?? RATE_LIMIT_MS,
+          );
+        }
         if (isRetryable(error)) this.set('failed');
         else {
           this.set('failed');
@@ -87,7 +109,7 @@ export class SessionGate {
       });
   }
   retry() {
-    if (this.current === 'failed') this.start();
+    if (this.canRetry) this.start();
   }
   /** Resolves with the session once there is one. Pending actions continue by themselves when it arrives; `cancel()` drops them. */
   require(): Promise<LiveBinding> {

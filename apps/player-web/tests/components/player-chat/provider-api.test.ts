@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ProviderApi, ProviderApiError } from '../../../src/services/provider-api.ts';
+import { LiveBinding } from '../../../src/features/prototype/provider-binding.ts';
 import { syntheticProviderBootstrap } from '../../../../../packages/contracts/web-provider.ts';
 import type { WebProviderOperation } from '../../../../../packages/contracts/web-provider.ts';
 
@@ -89,4 +90,47 @@ test('a redemption answer must be exactly an entitlement and a duplicate flag; a
       (error: unknown) => error instanceof ProviderApiError && error.code === 'PROTOCOL_INVALID',
     );
   }
+});
+
+test('with a limit, a bootstrap or an /account read that never answers ends there; without one it waits', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let signal: AbortSignal | null | undefined;
+  const api = new ProviderApi((_url, init) => {
+    signal = init?.signal;
+    return new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(signal!.reason)));
+  });
+  for (const read of [() => api.bootstrap(15_000), () => api.account(15_000)]) {
+    let failure: unknown;
+    const done = read().catch((error: unknown) => (failure = error));
+    t.mock.timers.tick(14_999);
+    await Promise.resolve();
+    assert.equal(signal?.aborted, false);
+    t.mock.timers.tick(1);
+    await done;
+    assert.ok(failure instanceof ProviderApiError);
+    assert.deepEqual([failure.status, failure.code], [0, 'REQUEST_TIMEOUT']);
+  }
+  void api.bootstrap();
+  assert.equal(signal, undefined);
+});
+
+test('connecting: both reads have 15 s; an /account read that fails or never answers leaves the guest defaults, a bootstrap that never answers fails the attempt', async () => {
+  const limits: (number | undefined)[] = [];
+  const silent = new ProviderApiError(0, 'REQUEST_TIMEOUT');
+  const connect = (account: ProviderApiError, bootstrap?: ProviderApiError) =>
+    LiveBinding.connect({
+      bootstrap: async (limitMs?: number) => {
+        limits.push(limitMs);
+        if (bootstrap) throw bootstrap;
+        return syntheticProviderBootstrap();
+      },
+      account: async (limitMs?: number) => {
+        limits.push(limitMs);
+        throw account;
+      },
+    } as unknown as ProviderApi);
+  assert.ok(await connect(new ProviderApiError(503, 'SERVICE_UNAVAILABLE')));
+  assert.ok(await connect(silent));
+  assert.deepEqual(limits, [15_000, 15_000, 15_000, 15_000]);
+  await assert.rejects(connect(silent, silent), (e: unknown) => e === silent);
 });
