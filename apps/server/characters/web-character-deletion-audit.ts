@@ -207,6 +207,7 @@ export function auditCharacterDeletionScope(
       'web_user_events',
       // The broadcast messages are purged with the conversation (purgeBroadcastConversation) and audited by the generic check.
       'web_broadcast_messages',
+      'web_broadcast_image_messages',
       // The share links of the conversation and the character are purged with it (purgeShareConversation / purgeShareCharacter).
       'web_shares',
       // The turn rows and the ratings of the conversation and the character are purged with it.

@@ -97,6 +97,7 @@ export class WebBusinessFixture {
             }
             return result;
           },
+          delete: (key) => this.bucket!.delete!(key),
           get: async (key) => {
             const result = await this.bucket!.get(key);
             if (this.fault?.mode === 'expire-on-get') {

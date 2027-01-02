@@ -4,7 +4,7 @@ One table, `apps/server/platform/web-refusal-status.ts`. 409 means "the state mo
 
 Current mappings, grouped by HTTP status. Historical annotations record changes from the old behaviour where documented.
 
-## 400 — the request itself is wrong or incomplete (139)
+## 400 — the request itself is wrong or incomplete (142)
 
 - `ACCOUNT_DELETE_CONFIRM_INVALID`
 - `ADMIN_CODE_INVALID`
@@ -94,7 +94,10 @@ Current mappings, grouped by HTTP status. Historical annotations record changes 
 - `SPEECH_TEXT_INVALID` (was 409)
 - `SPEECH_VOICE_REQUIRED` (was 409)
 - `WELCOMES_INVALID` (was 409)
+- `BROADCAST_CAPTION_INVALID`
 - `BROADCAST_CHARACTERS_INVALID`
+- `BROADCAST_IMAGE_DIMENSIONS`
+- `BROADCAST_IMAGE_INVALID`
 - `BROADCAST_TEXT_INVALID`
 - `BROADCAST_TIME_INVALID`
 - `BROADCAST_VOICE_INVALID`
@@ -189,7 +192,7 @@ Current mappings, grouped by HTTP status. Historical annotations record changes 
 - `QUOTE_UNAVAILABLE`
 - `UNKNOWN_CALL_NOT_FOUND`
 
-## 409 — STATE MOVED (the only use of 409) (130)
+## 409 — STATE MOVED (the only use of 409) (131)
 
 - `ADMIN_EMAIL_ALREADY_BOUND`
 - `ADMIN_MEMBER_LIMIT`
@@ -272,6 +275,7 @@ Current mappings, grouped by HTTP status. Historical annotations record changes 
 - `ADOPT_MEMO`
 - `ADOPT_NO_DRAFT`
 - `BROADCAST_COUNT_CHANGED`
+- `BROADCAST_IMAGE_STALE`
 - `BROADCAST_NOT_CANCELLABLE`
 - `BROADCAST_NOT_EDITABLE`
 - `BROADCAST_STALE`
@@ -326,10 +330,11 @@ Current mappings, grouped by HTTP status. Historical annotations record changes 
 
 - `TRIAL_EXPIRED`
 
-## 413 — body too large (2)
+## 413 — body too large (3)
 
 - `PAYLOAD_TOO_LARGE` (was 409)
 - `AVATAR_TOO_LARGE` (Part 31)
+- `BROADCAST_IMAGE_TOO_LARGE`
 
 ## 429 — too many requests (13)
 
@@ -435,7 +440,7 @@ Current mappings, grouped by HTTP status. Historical annotations record changes 
 - `REHEARSAL_USAGE_INVALID`
 - `TEXT_NETWORK_ERROR`
 
-## 503 — a service or feature is not available (53)
+## 503 — a service or feature is not available (55)
 
 - `ADMIN_EMAIL_UNAVAILABLE`
 - `ADMIN_EMAIL_UNAVAILABLE_FOR_BINDING` (was 409)
@@ -480,6 +485,8 @@ Current mappings, grouped by HTTP status. Historical annotations record changes 
 - `COCREATION_TIDY_UNAVAILABLE`
 - `COCREATION_WORDINGS_BILL_UNCONFIRMED`
 - `COCREATION_WORDINGS_UNAVAILABLE`
+- `BROADCAST_IMAGE_UNAVAILABLE`
+- `WEB_BROADCAST_IMAGE_SCHEMA_MISMATCH`
 - `WEB_BROADCAST_SCHEMA_MISMATCH`
 - `WEB_CAST_DOC_SCHEMA_MISMATCH`
 - `WEB_COCREATION_RELATIONS_SCHEMA_MISMATCH`

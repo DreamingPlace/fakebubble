@@ -279,6 +279,13 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   BROADCAST_TIME_INVALID: 400,
   BROADCAST_VOICE_INVALID: 400,
   INVALID_BROADCAST_AUDIO: 400,
+  BROADCAST_CAPTION_INVALID: 400,
+  BROADCAST_IMAGE_INVALID: 400,
+  BROADCAST_IMAGE_DIMENSIONS: 400,
+  // The upload a send names is gone (a day passed), unfinished or already taken: upload it again.
+  BROADCAST_IMAGE_STALE: 409,
+  BROADCAST_IMAGE_UNAVAILABLE: 503,
+  WEB_BROADCAST_IMAGE_SCHEMA_MISMATCH: 503,
   BROADCAST_VOICE_STALE: 409,
   BROADCAST_COUNT_CHANGED: 409,
   BROADCAST_STALE: 409,
@@ -346,6 +353,7 @@ export const REFUSAL_STATUS: Readonly<Record<string, number>> = Object.freeze({
   // 413: the request body is larger than the route accepts
   PAYLOAD_TOO_LARGE: 413,
   AVATAR_TOO_LARGE: 413,
+  BROADCAST_IMAGE_TOO_LARGE: 413,
   // 429: too many requests: wait and try again
   CHARACTER_DELETION_BUSY: 429,
   COCREATION_DAILY_LIMIT: 429,

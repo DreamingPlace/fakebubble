@@ -51,6 +51,7 @@ const principalShells = new Set(['web_sessions', 'web_accounts', 'web_free_opera
 const handled = new Set([
   // A broadcast's messages and recipient rows are the player's own; the cleaners delete them with the world.
   'web_broadcast_messages',
+  'web_broadcast_image_messages',
   'web_broadcast_recipients',
   // A share link and its request row are the player's own; the cleaners delete them with the world.
   'web_shares',

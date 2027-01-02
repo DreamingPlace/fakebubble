@@ -72,6 +72,43 @@ export function installWebBroadcast(store: BusinessStore) {
   applyStep(store, BROADCAST_SCHEMA, { present: true });
 }
 
+/**
+ * The image a broadcast may carry. A step of its own (the tables above are installed and never change), STOP code
+ * WEB_BROADCAST_IMAGE_SCHEMA_MISMATCH.
+ *
+ *  - web_broadcast_images: one row per uploaded image: the caption, the size and the digest of its R2 object, which broadcast carries it
+ *    and where its object is in its life (`WebBroadcastImages`). Never the bytes, never a player.
+ *  - web_broadcast_image_messages: which delivered message shows which image. Player data: removed with the conversation, the world and
+ *    the character, like the broadcast message it belongs to.
+ */
+const imageStatements = [
+  `CREATE TABLE web_broadcast_images(image_id TEXT PRIMARY KEY,member_id TEXT NOT NULL REFERENCES web_admin_members(id),
+    broadcast_id TEXT UNIQUE REFERENCES web_broadcasts(id),caption TEXT NOT NULL CHECK(length(caption) BETWEEN 1 AND 40),
+    width INTEGER NOT NULL CHECK(width BETWEEN 1 AND 2048),height INTEGER NOT NULL CHECK(height BETWEEN 1 AND 2048),
+    byte_length INTEGER NOT NULL CHECK(byte_length BETWEEN 1 AND 1572864),sha256 TEXT NOT NULL CHECK(length(sha256)=64),
+    state TEXT NOT NULL CHECK(state IN ('uploading','staged','attached','erasing','erased')),
+    created_at INTEGER NOT NULL,sweep_at INTEGER NOT NULL,
+    CHECK(state='erasing' OR (state IN ('attached','erased'))=(broadcast_id IS NOT NULL))) STRICT`,
+  `CREATE TRIGGER web_broadcast_images_fixed BEFORE UPDATE OF image_id,member_id,caption,width,height,byte_length,sha256,created_at
+    ON web_broadcast_images BEGIN SELECT RAISE(ABORT,'WEB_BROADCAST_IMMUTABLE'); END`,
+  `CREATE TABLE web_broadcast_image_messages(message_id TEXT PRIMARY KEY,
+    image_id TEXT NOT NULL REFERENCES web_broadcast_images(image_id),world_id TEXT NOT NULL,conversation_id TEXT NOT NULL) STRICT`,
+  `CREATE INDEX web_broadcast_image_messages_image ON web_broadcast_image_messages(image_id)`,
+  `CREATE INDEX web_broadcast_image_messages_scope ON web_broadcast_image_messages(world_id,conversation_id)`,
+];
+export const BROADCAST_IMAGE_SCHEMA = defineStep({
+  marker: 'web_broadcast_image_schema',
+  markerDdl:
+    'CREATE TABLE web_broadcast_image_schema(version INTEGER PRIMARY KEY CHECK(version=1),sha256 TEXT NOT NULL) STRICT',
+  stop: 'WEB_BROADCAST_IMAGE_SCHEMA_MISMATCH',
+  statements: imageStatements,
+});
+export function installWebBroadcastImages(store: BusinessStore) {
+  applyStep(store, BROADCAST_IMAGE_SCHEMA, { present: true });
+}
+export const broadcastImagesInstalled = (store: Pick<BusinessStore, 'has'>) =>
+  store.has('web_broadcast_image_schema', 'table');
+
 export const webBroadcastInstalled = (store: Pick<BusinessStore, 'has'>) => store.has('web_broadcast_schema', 'table');
 
 /**
@@ -82,6 +119,7 @@ export const webBroadcastInstalled = (store: Pick<BusinessStore, 'has'>) => stor
  */
 export function purgeBroadcastWorld(store: BusinessStore, worldId: string) {
   if (!webBroadcastInstalled(store)) return;
+  if (broadcastImagesInstalled(store)) store.run('DELETE FROM web_broadcast_image_messages WHERE world_id=?', worldId);
   store.run('DELETE FROM web_broadcast_messages WHERE world_id=?', worldId);
   store.run(
     'DELETE FROM web_broadcast_recipients WHERE principal_id IN (SELECT id FROM web_principals WHERE world_id=?)',
@@ -90,11 +128,23 @@ export function purgeBroadcastWorld(store: BusinessStore, worldId: string) {
 }
 export function purgeBroadcastConversation(store: BusinessStore, worldId: string, conversationId: string) {
   if (!webBroadcastInstalled(store)) return;
+  if (broadcastImagesInstalled(store))
+    store.run(
+      'DELETE FROM web_broadcast_image_messages WHERE world_id=? AND conversation_id=?',
+      worldId,
+      conversationId,
+    );
   store.run('DELETE FROM web_broadcast_messages WHERE world_id=? AND conversation_id=?', worldId, conversationId);
 }
 /** A character's deletion: its voice clips and takes go too (the delivered messages go with each conversation's purge). */
 export function purgeBroadcastCharacter(store: BusinessStore, characterId: string) {
   if (!webBroadcastInstalled(store)) return;
+  if (broadcastImagesInstalled(store))
+    store.run(
+      `DELETE FROM web_broadcast_image_messages
+      WHERE message_id IN (SELECT message_id FROM web_broadcast_messages WHERE character_id=?)`,
+      characterId,
+    );
   store.run('DELETE FROM web_broadcast_messages WHERE character_id=?', characterId);
   store.run('DELETE FROM web_broadcast_takes WHERE character_id=?', characterId);
   store.run(

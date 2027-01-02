@@ -78,6 +78,7 @@ export async function routeWebAccountAdmin(
     if (action === 'estimate') return { status: 200, body: broadcast.estimate(actor, req.body) };
     if (action === 'speak') return { status: 200, body: await broadcast.speak(actor, req.body) };
     if (action === 'upload') return { status: 200, body: broadcast.upload(actor, req.body) };
+    if (action === 'image-upload') return { status: 200, body: await broadcast.uploadImage(actor, req.body) };
     if (action === 'take-audio') return { status: 200, body: broadcast.takeAudio(actor, req.body) };
     if (action === 'send') return { status: 200, queuesWork: true, body: broadcast.create(actor, req.body) };
     if (action === 'update') return { status: 200, queuesWork: true, body: broadcast.update(actor, req.body) };

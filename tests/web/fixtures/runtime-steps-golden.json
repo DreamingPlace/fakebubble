@@ -172,6 +172,18 @@
       ],
       [
         "index",
+        "web_broadcast_image_messages_image",
+        "web_broadcast_image_messages",
+        "f20266c43e4340f9217cbd28918aa5b3bd4b740e5d8663c81c8972004730f24e"
+      ],
+      [
+        "index",
+        "web_broadcast_image_messages_scope",
+        "web_broadcast_image_messages",
+        "0b91f857b8c733aa944a26357ba631bb1bfa4b453abd08eb43a5cdd63a966259"
+      ],
+      [
+        "index",
         "web_broadcast_messages_character",
         "web_broadcast_messages",
         "62ff83810301a55f55f9da2b3674d1bc035625b7933b234d54103188d6116505"
@@ -1153,6 +1165,24 @@
         "web_broadcast_characters",
         "web_broadcast_characters",
         "23bc5418b62351ea7f52b9b88e993622827bbc406b681433ae6eaf54625f6cae"
+      ],
+      [
+        "table",
+        "web_broadcast_image_messages",
+        "web_broadcast_image_messages",
+        "8e3f637c89d1730be07288e36d24323f7913708262a0ece288d89d7009974e4b"
+      ],
+      [
+        "table",
+        "web_broadcast_image_schema",
+        "web_broadcast_image_schema",
+        "ba5b358417061f658e0c8ac01645e25cab981a32cb791632ab562d03d7193ff3"
+      ],
+      [
+        "table",
+        "web_broadcast_images",
+        "web_broadcast_images",
+        "66ab8f7caa9070127aa27935266e85b5c90be59cab8cd2e0b89a9f7a6c9b7ba5"
       ],
       [
         "table",
@@ -2564,6 +2594,12 @@
       ],
       [
         "trigger",
+        "web_broadcast_images_fixed",
+        "web_broadcast_images",
+        "e0d05c31313effe5e0f6d84b5e1c33bc7046746c8ad6d87a89c89183ad4d8376"
+      ],
+      [
+        "trigger",
         "web_broadcast_messages_fixed",
         "web_broadcast_messages",
         "bc3df5395d85c6c352ff9d027edf06a7d190bcb3552a84a32aee6680eb6e39db"
@@ -3444,6 +3480,9 @@
       "web_avatar_schema": [
         { "version": 1, "sha256": "c8ea29c3622751d2332cdaf540b3fe35074ebad68127bde37187d69ea0ea5935" }
       ],
+      "web_broadcast_image_schema": [
+        { "version": 1, "sha256": "d2555b9fd38b0dfcae0519ee1d17f7575ccbc963f2e704396c829fc3fd8c3d2c" }
+      ],
       "web_broadcast_schema": [
         { "version": 1, "sha256": "1508f562a67aef6bb6a0106f814529316213ec03fd31e3dfa1b8f6c3bcb3c6df" }
       ],
@@ -3749,6 +3788,18 @@
         "web_admin_one_owner",
         "web_admin_members",
         "02817975012aa41a3114d4f6196d8fbe405beb00a7e69ec62d1bb661d219c402"
+      ],
+      [
+        "index",
+        "web_broadcast_image_messages_image",
+        "web_broadcast_image_messages",
+        "f20266c43e4340f9217cbd28918aa5b3bd4b740e5d8663c81c8972004730f24e"
+      ],
+      [
+        "index",
+        "web_broadcast_image_messages_scope",
+        "web_broadcast_image_messages",
+        "0b91f857b8c733aa944a26357ba631bb1bfa4b453abd08eb43a5cdd63a966259"
       ],
       [
         "index",
@@ -4745,6 +4796,24 @@
         "web_broadcast_characters",
         "web_broadcast_characters",
         "23bc5418b62351ea7f52b9b88e993622827bbc406b681433ae6eaf54625f6cae"
+      ],
+      [
+        "table",
+        "web_broadcast_image_messages",
+        "web_broadcast_image_messages",
+        "8e3f637c89d1730be07288e36d24323f7913708262a0ece288d89d7009974e4b"
+      ],
+      [
+        "table",
+        "web_broadcast_image_schema",
+        "web_broadcast_image_schema",
+        "ba5b358417061f658e0c8ac01645e25cab981a32cb791632ab562d03d7193ff3"
+      ],
+      [
+        "table",
+        "web_broadcast_images",
+        "web_broadcast_images",
+        "66ab8f7caa9070127aa27935266e85b5c90be59cab8cd2e0b89a9f7a6c9b7ba5"
       ],
       [
         "table",
@@ -6205,6 +6274,12 @@
       ],
       [
         "trigger",
+        "web_broadcast_images_fixed",
+        "web_broadcast_images",
+        "e0d05c31313effe5e0f6d84b5e1c33bc7046746c8ad6d87a89c89183ad4d8376"
+      ],
+      [
+        "trigger",
         "web_broadcast_messages_fixed",
         "web_broadcast_messages",
         "bc3df5395d85c6c352ff9d027edf06a7d190bcb3552a84a32aee6680eb6e39db"
@@ -7084,6 +7159,9 @@
       ],
       "web_avatar_schema": [
         { "version": 1, "sha256": "c8ea29c3622751d2332cdaf540b3fe35074ebad68127bde37187d69ea0ea5935" }
+      ],
+      "web_broadcast_image_schema": [
+        { "version": 1, "sha256": "d2555b9fd38b0dfcae0519ee1d17f7575ccbc963f2e704396c829fc3fd8c3d2c" }
       ],
       "web_broadcast_schema": [
         { "version": 1, "sha256": "1508f562a67aef6bb6a0106f814529316213ec03fd31e3dfa1b8f6c3bcb3c6df" }
@@ -7399,6 +7477,18 @@
       ],
       [
         "index",
+        "web_broadcast_image_messages_image",
+        "web_broadcast_image_messages",
+        "f20266c43e4340f9217cbd28918aa5b3bd4b740e5d8663c81c8972004730f24e"
+      ],
+      [
+        "index",
+        "web_broadcast_image_messages_scope",
+        "web_broadcast_image_messages",
+        "0b91f857b8c733aa944a26357ba631bb1bfa4b453abd08eb43a5cdd63a966259"
+      ],
+      [
+        "index",
         "web_broadcast_messages_character",
         "web_broadcast_messages",
         "62ff83810301a55f55f9da2b3674d1bc035625b7933b234d54103188d6116505"
@@ -8380,6 +8470,24 @@
         "web_broadcast_characters",
         "web_broadcast_characters",
         "23bc5418b62351ea7f52b9b88e993622827bbc406b681433ae6eaf54625f6cae"
+      ],
+      [
+        "table",
+        "web_broadcast_image_messages",
+        "web_broadcast_image_messages",
+        "8e3f637c89d1730be07288e36d24323f7913708262a0ece288d89d7009974e4b"
+      ],
+      [
+        "table",
+        "web_broadcast_image_schema",
+        "web_broadcast_image_schema",
+        "ba5b358417061f658e0c8ac01645e25cab981a32cb791632ab562d03d7193ff3"
+      ],
+      [
+        "table",
+        "web_broadcast_images",
+        "web_broadcast_images",
+        "66ab8f7caa9070127aa27935266e85b5c90be59cab8cd2e0b89a9f7a6c9b7ba5"
       ],
       [
         "table",
@@ -9791,6 +9899,12 @@
       ],
       [
         "trigger",
+        "web_broadcast_images_fixed",
+        "web_broadcast_images",
+        "e0d05c31313effe5e0f6d84b5e1c33bc7046746c8ad6d87a89c89183ad4d8376"
+      ],
+      [
+        "trigger",
         "web_broadcast_messages_fixed",
         "web_broadcast_messages",
         "bc3df5395d85c6c352ff9d027edf06a7d190bcb3552a84a32aee6680eb6e39db"
@@ -10671,6 +10785,9 @@
       "web_avatar_schema": [
         { "version": 1, "sha256": "c8ea29c3622751d2332cdaf540b3fe35074ebad68127bde37187d69ea0ea5935" }
       ],
+      "web_broadcast_image_schema": [
+        { "version": 1, "sha256": "d2555b9fd38b0dfcae0519ee1d17f7575ccbc963f2e704396c829fc3fd8c3d2c" }
+      ],
       "web_broadcast_schema": [
         { "version": 1, "sha256": "1508f562a67aef6bb6a0106f814529316213ec03fd31e3dfa1b8f6c3bcb3c6df" }
       ],
@@ -10976,6 +11093,18 @@
         "web_admin_one_owner",
         "web_admin_members",
         "02817975012aa41a3114d4f6196d8fbe405beb00a7e69ec62d1bb661d219c402"
+      ],
+      [
+        "index",
+        "web_broadcast_image_messages_image",
+        "web_broadcast_image_messages",
+        "f20266c43e4340f9217cbd28918aa5b3bd4b740e5d8663c81c8972004730f24e"
+      ],
+      [
+        "index",
+        "web_broadcast_image_messages_scope",
+        "web_broadcast_image_messages",
+        "0b91f857b8c733aa944a26357ba631bb1bfa4b453abd08eb43a5cdd63a966259"
       ],
       [
         "index",
@@ -11972,6 +12101,24 @@
         "web_broadcast_characters",
         "web_broadcast_characters",
         "23bc5418b62351ea7f52b9b88e993622827bbc406b681433ae6eaf54625f6cae"
+      ],
+      [
+        "table",
+        "web_broadcast_image_messages",
+        "web_broadcast_image_messages",
+        "8e3f637c89d1730be07288e36d24323f7913708262a0ece288d89d7009974e4b"
+      ],
+      [
+        "table",
+        "web_broadcast_image_schema",
+        "web_broadcast_image_schema",
+        "ba5b358417061f658e0c8ac01645e25cab981a32cb791632ab562d03d7193ff3"
+      ],
+      [
+        "table",
+        "web_broadcast_images",
+        "web_broadcast_images",
+        "66ab8f7caa9070127aa27935266e85b5c90be59cab8cd2e0b89a9f7a6c9b7ba5"
       ],
       [
         "table",
@@ -13432,6 +13579,12 @@
       ],
       [
         "trigger",
+        "web_broadcast_images_fixed",
+        "web_broadcast_images",
+        "e0d05c31313effe5e0f6d84b5e1c33bc7046746c8ad6d87a89c89183ad4d8376"
+      ],
+      [
+        "trigger",
         "web_broadcast_messages_fixed",
         "web_broadcast_messages",
         "bc3df5395d85c6c352ff9d027edf06a7d190bcb3552a84a32aee6680eb6e39db"
@@ -14311,6 +14464,9 @@
       ],
       "web_avatar_schema": [
         { "version": 1, "sha256": "c8ea29c3622751d2332cdaf540b3fe35074ebad68127bde37187d69ea0ea5935" }
+      ],
+      "web_broadcast_image_schema": [
+        { "version": 1, "sha256": "d2555b9fd38b0dfcae0519ee1d17f7575ccbc963f2e704396c829fc3fd8c3d2c" }
       ],
       "web_broadcast_schema": [
         { "version": 1, "sha256": "1508f562a67aef6bb6a0106f814529316213ec03fd31e3dfa1b8f6c3bcb3c6df" }
