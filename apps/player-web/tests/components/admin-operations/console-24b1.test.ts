@@ -875,7 +875,9 @@ test('24b-1 fix: the pages have no 刷新 button and no explanatory lines under 
 });
 
 test('24b-1 fix: the sources of the page are the pages themselves - no status bar, no collapse control in the shell', () => {
-  const page = readFileSync(new URL('../../../src/features/admin/account-admin-page.ts', import.meta.url), 'utf8');
+  const page = ['account-admin-page.ts', 'shell/page-markup.ts']
+    .map((file) => readFileSync(new URL(`../../../src/features/admin/${file}`, import.meta.url), 'utf8'))
+    .join('\n');
   for (const gone of ['刷新权限列表', '收起导航', 'admin-nav-collapse', '正在检查登录状态'])
     assert.ok(!page.includes(gone), gone);
   assert.match(
