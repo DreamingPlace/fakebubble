@@ -310,7 +310,7 @@ try {
   check((await view.locator('.cc-world').count()) === 0, 'player: the sheet no longer carries the world background');
   await pshot('sheet-390');
 
-  // C (the first step is the last card of the deck, shown directly; the dice card, the chip row and the menu
+  // C (the first step is the first card of the deck, shown directly; the dice card, the chip row and the menu
   // beside ＋ are gone): the sentence names the main character and one partner, the ＋ list holds the others in the console order.
   await view.locator('[data-card="relation"]').scrollIntoViewIfNeeded();
   await view.locator('.cc-rel-sentence').waitFor();

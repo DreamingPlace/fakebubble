@@ -1,7 +1,8 @@
 /**
- * 共创 sheet: five theme cards for one official character, then the fixed card 「{name}的一天都会干什么？」 (six optional parts), then
- * the relationship card (the first step of that flow, shown directly). Each text theme shows ONE question picked at
- * random from the character's enabled wording pool (the plain default of the theme when the pool is empty), when the sheet opens and on ↻.
+ * 共创 sheet: a ring of cards about one official character. First the relationship card (the first step of that flow, shown directly),
+ * then five theme cards, then the fixed card 「{name}的一天都会干什么？」 (six optional parts); after the last comes the first again. The
+ * ring turns with the chat cards' own gestures and arithmetic. Each text theme shows ONE question picked at random from the
+ * character's enabled wording pool (the plain default of the theme when the pool is empty), when the sheet opens and on ↻.
  * 「他会怎么回」 has a fixed question and two boxes, a situation and the character's line; it is handed over only with both.
  * The player writes what they like, skips the rest, and hands everything written so far over in one go; the note records the theme and the
  * exact question shown. Nothing is reviewed or answered; the only feedback is a thank-you. Drafts live in memory only (never
@@ -27,6 +28,8 @@ import {
   dayPartOf,
   type DayPart,
 } from '../../../../../packages/contracts/cocreation-day.ts';
+import { deckGestures } from '../prototype/deck-gestures.ts';
+import { ringOffset } from '../prototype/orbit.ts';
 import { h, length } from './h.ts';
 import { relationFlow, resetRelationDraft, type RelationSend } from './relation-flow.ts';
 
@@ -183,6 +186,9 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
   /** The deck counts 一天 as ONE card, however many parts are written. */
   const writtenCount = () => COCREATION_THEMES.filter((theme) => isWritten(theme.id)).length + (isWritten(DAY) ? 1 : 0);
   const deckIds = () => [...COCREATION_THEMES.map((theme) => theme.id as string), DAY];
+  const RELATION = 'relation';
+  /** Every card of the ring, in order: the relationship card leads when there is one. */
+  const ringIds = () => (flow?.available ? [RELATION, ...deckIds()] : deckIds());
 
   // ---- the questions: one enabled wording per theme, picked at random -------------------------------------------------
   let wordings: Record<string, string[]> = {};
@@ -223,9 +229,9 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
   });
   const deck = h('div', {
     class: 'cc-deck',
-    attrs: { role: 'list', tabindex: '0', 'aria-label': '灵感卡片，可左右滑动' },
+    attrs: { role: 'group', tabindex: '0', 'aria-label': '灵感卡片，可左右滑动' },
   });
-  const dots = h('div', { class: 'cc-dots', attrs: { 'aria-hidden': 'true' } });
+  const dots = h('nav', { class: 'cc-dots', attrs: { 'aria-label': '选择卡片' } });
   const notice = h('p', { class: 'cc-notice', attrs: { role: 'status', 'aria-live': 'polite' }, hidden: true });
   // Shown when every card of this character has been answered today.
   const usedBanner = h('p', {
@@ -351,6 +357,7 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     shuffleButton.disabled = busy;
     memoRefresh();
     for (const id of refs.keys()) refreshRefs(id);
+    Array.from(dots.children).forEach((dot) => dot.setAttribute('aria-label', labelOf(dot.getAttribute('data-dot')!)));
   };
 
   const buildCard = (theme: CocreationTheme): CardRefs => {
@@ -359,7 +366,7 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     const prompt = h('span', { class: 'cc-prompt' });
     const face = h(
       'button',
-      { class: 'cc-face', attrs: { type: 'button', 'aria-expanded': 'false' } },
+      { class: 'cc-face', attrs: { type: 'button', 'aria-expanded': 'false', 'data-deck-tap': '' } },
       prompt,
       badge,
       cta,
@@ -393,7 +400,7 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     });
     editor.append(area, h('div', { class: 'cc-meta' }, count), h('div', { class: 'cc-actions' }, skip, done));
 
-    const root = h('article', { class: 'cc-card', attrs: { role: 'listitem', 'data-card': theme.id } }, face, editor);
+    const root = h('article', { class: 'cc-card', attrs: { 'data-card': theme.id } }, face, editor);
     face.addEventListener('click', () => toggle(theme.id));
     done.addEventListener('click', () => toggle(theme.id, false));
     skip.addEventListener('click', () => {
@@ -421,7 +428,7 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     const prompt = h('span', { class: 'cc-prompt' });
     const face = h(
       'button',
-      { class: 'cc-face', attrs: { type: 'button', 'aria-expanded': 'false' } },
+      { class: 'cc-face', attrs: { type: 'button', 'aria-expanded': 'false', 'data-deck-tap': '' } },
       prompt,
       badge,
       cta,
@@ -485,7 +492,7 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
       }),
     );
     editor.append(...rows.map((row) => row.node), h('div', { class: 'cc-actions' }, skip, done));
-    const root = h('article', { class: 'cc-card', attrs: { role: 'listitem', 'data-card': cardId } }, face, editor);
+    const root = h('article', { class: 'cc-card', attrs: { 'data-card': cardId } }, face, editor);
     face.addEventListener('click', () => toggle(cardId));
     done.addEventListener('click', () => toggle(cardId, false));
     skip.addEventListener('click', () => {
@@ -528,6 +535,86 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
         rows: 2,
       },
     ]);
+  // ---- the ring ---------------------------------------------------------------------------------------------------
+  let front = 0;
+  const places = new WeakMap<Element, number>();
+  /** What a card's dot is called: its question, or the theme until the question is here. */
+  const labelOf = (id: string) =>
+    id === RELATION ? flow!.question() : questionOf(id) || COCREATION_THEMES.find((theme) => theme.id === id)!.label;
+  /** Puts every card at its place around the one in front. Only that one can be used and is read out; a card exists once. */
+  const layout = () => {
+    const cards = Array.from(deck.children) as HTMLElement[];
+    const wrapped = cards.filter((card, index) => {
+      const at = ringOffset(index, front, cards.length);
+      const before = places.get(card);
+      places.set(card, at);
+      // A card that comes round to the other end is put there at once: it must not fly across the others.
+      const wraps = before !== undefined && Math.abs(before - at) > cards.length / 2;
+      if (wraps) card.style.setProperty('transition', 'none');
+      card.style.setProperty('--at', String(at));
+      card.dataset.place = at === 0 ? 'front' : Math.abs(at) > 2 ? 'far' : 'near';
+      card.setAttribute('aria-hidden', String(at !== 0));
+      // The card itself stays pressable: a press on one at the side turns to it.
+      for (const part of Array.from(card.children) as HTMLElement[]) part.inert = at !== 0;
+      return wraps;
+    });
+    void deck.offsetWidth;
+    for (const card of wrapped) card.style.setProperty('transition', '');
+    (Array.from(dots.children) as HTMLButtonElement[]).forEach((dot, index) => {
+      dot.tabIndex = index === front ? 0 : -1;
+      dot.setAttribute('aria-current', String(index === front));
+      dot.children[0]!.className = index === front ? 'on' : '';
+    });
+  };
+  const turnTo = (index: number) => {
+    const count = ringIds().length;
+    front = ((index % count) + count) % count;
+    layout();
+  };
+  const gestures = deckGestures(deck, deck, {
+    locked: () => false,
+    drag: () => {},
+    step: (by) => turnTo(front + by),
+    rest: () => {},
+  });
+  /** The card in front takes the keyboard: its editor opens; the relationship card, always open, gives its first control. */
+  const openFront = () => {
+    const id = ringIds()[front]!;
+    if (id === RELATION) flow!.entry.querySelector('button')?.focus({ preventScroll: true });
+    else if (!used.has(id)) toggle(id, true);
+  };
+  /** The click that ends a swipe is not a tap. A tap on a card at the side turns to it, and on a wide screen also opens it. */
+  const turnOnTap = (id: string, card: HTMLElement) =>
+    card.addEventListener(
+      'click',
+      (event) => {
+        const index = ringIds().indexOf(id);
+        if (!gestures.dragged && index === front) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (gestures.dragged) return;
+        turnTo(index);
+        if (window.innerWidth > 600) openFront();
+      },
+      true,
+    );
+  if (flow) turnOnTap(RELATION, flow.entry);
+  const arrows = (event: KeyboardEvent) => {
+    const by = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!by) return false;
+    event.preventDefault();
+    turnTo(front + by);
+    return true;
+  };
+  deck.addEventListener('keydown', (event) => {
+    if (event.target !== deck || arrows(event) || event.key !== 'Enter') return;
+    event.preventDefault();
+    openFront();
+  });
+  dots.addEventListener('keydown', (event) => {
+    if (arrows(event)) (dots.children[front] as HTMLElement).focus();
+  });
+
   const noteWritten = (id: string) => {
     if (isWritten(id) && !draft.order.includes(id)) draft.order.push(id);
   };
@@ -537,13 +624,8 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     openId = open ? id : openId === id ? null : openId;
     refresh();
     if (open) {
-      const ref = refs.get(id);
-      (ref?.root as unknown as { scrollIntoView?: (o: unknown) => void })?.scrollIntoView?.({
-        inline: 'center',
-        block: 'nearest',
-        behavior: 'smooth',
-      });
-      ref?.area.focus?.();
+      turnTo(ringIds().indexOf(id));
+      refs.get(id)?.area.focus?.();
     } else refs.get(id)?.open.focus?.();
   }
 
@@ -585,7 +667,6 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
 
   const renderDeck = () => {
     refs.clear();
-    const ids = deckIds();
     const cards = COCREATION_THEMES.map((theme) => {
       const ref = theme.id === REPLY ? buildReplyCard(theme) : buildCard(theme);
       refs.set(theme.id, ref);
@@ -593,13 +674,16 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     });
     const day = buildDayCard();
     refs.set(DAY, day);
-    // The deck: five themes, 一天, and (last) the first step of the relationship flow.
-    deck.replaceChildren(...cards, day.root, ...(flow?.available ? [flow.entry] : []));
-    const dotIds = flow?.available ? [...ids, 'relation'] : ids;
-    dots.replaceChildren(
-      ...dotIds.map((id) => h('i', { class: id === dotIds[0] ? 'on' : '', attrs: { 'data-dot': id } })),
-    );
+    for (const [id, { root }] of refs) turnOnTap(id, root);
+    deck.replaceChildren(...(flow?.available ? [flow.entry] : []), ...cards, day.root);
+    if (dots.children.length === 0)
+      ringIds().forEach((id, index) => {
+        const dot = h('button', { class: 'cc-dot', attrs: { type: 'button', 'data-dot': id } }, h('i'));
+        dot.addEventListener('click', () => turnTo(index));
+        dots.append(dot);
+      });
     refresh();
+    layout();
   };
 
   // ↻: another question for every theme not written yet; a quiet crossfade of the questions (none under reduced motion).
@@ -610,7 +694,8 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     pickAll();
     void (deck as unknown as { offsetWidth: number }).offsetWidth;
     deck.classList.add('is-swapping');
-    (deck as unknown as { scrollTo?: (o: unknown) => void }).scrollTo?.({ left: 0, behavior: 'smooth' });
+    // To the first question: the relationship card before it has none to change.
+    turnTo(ringIds().indexOf(COCREATION_THEMES[0]!.id));
     deck.focus?.();
   });
 
@@ -756,6 +841,8 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
     }
     const target = lastArea ?? (openId ? (refs.get(openId)?.area ?? null) : null);
     if (!target) return;
+    const card = [...refs].find(([, ref]) => ref.root.contains(target));
+    if (card) turnTo(ringIds().indexOf(card[0]));
     const max = Number(target.getAttribute('maxlength') ?? '0') || Infinity;
     const from = target.selectionStart ?? target.value.length;
     const to = target.selectionEnd ?? from;
@@ -768,15 +855,6 @@ export function openCocreationSheet(options: CocreationSheetOptions) {
   });
   document.addEventListener?.('keydown', onKey);
   document.documentElement?.classList?.add('cc-open');
-
-  // The dots follow the card nearest the middle of the deck while swiping.
-  deck.addEventListener('scroll', () => {
-    const el = deck as unknown as { scrollLeft: number; clientWidth: number; scrollWidth: number };
-    const ids = flow?.available ? [...deckIds(), 'relation'] : deckIds();
-    if (!el.clientWidth || ids.length === 0) return;
-    const index = Math.round((el.scrollLeft / Math.max(1, el.scrollWidth - el.clientWidth)) * (ids.length - 1));
-    Array.from(dots.children).forEach((dot, i) => (dot.className = i === index ? 'on' : ''));
-  });
 
   function loadUsed() {
     void api.cocreationToday?.(characterId).then(

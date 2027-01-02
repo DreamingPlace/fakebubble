@@ -8,7 +8,9 @@ import { quietWait, watchRequests } from './console-quiet.ts';
  * Checks in a REAL browser, on the synthetic site of console-fixture-24b6.ts (nothing leaves the machine).
  *
  *   PLAYER  Android (412×915 @3.5, real touch taps), iOS WebKit (when this machine has it) and desktop 1440 (mouse), each in day and night:
- *           the deck order (five themes, 「一天」, the relation card last); the 一天 card (six parts, needs one, hands over one text answer
+ *           the deck order (the relation card first, five themes, 「一天」); the ring: a swipe past the last card reaches the first and
+ *           back, each card is in the accessibility tree once and only the front one is read, the dots, the arrows and a tap at the side
+ *           turn it, and under reduced motion a turn is the chat cards' short slide; the 一天 card (six parts, needs one, hands over one text answer
  *           per written part, none with a wording); the relation card shown directly (no separate dice card, no chip row, no explanation line,
  *           no 🎲 at the start of any text); the partner picked by tapping the name and by 🎲; ＋ adds to the sentence, ✕ removes; two people →
  *           ratings, three → the group story.
@@ -16,7 +18,7 @@ import { quietWait, watchRequests } from './console-quiet.ts';
  *           untouched); 说话档案 shows and edits 一天的安排 (a part over its cap cannot be saved).
  *   STEPS   (Chromium, on the same server) the sheet opened from 瓜瓜 at 390 (touch) and 1440 (mouse): five themes in order, each showing
  *           ONE enabled wording of the character's pool (a plain default where the pool is empty), ↻ picks again, a written theme records
- *           the question it answered; then the relation card, whose first step is the last card of the deck: the selected pair is read
+ *           the question it answered; then the relation card, whose first step is the first card of the deck: the selected pair is read
  *           from its sentence, the ratings are 瓜瓜 对 X and X 对 瓜瓜, ＋ adds members, 瓜瓜 can never be removed. The pair flow (rate,
  *           reason, story, send) and the group flow (story, send) are clicked through completely at 390 and 1440, and EVERY step asserts
  *           its layout: no vertical text, the stars and every control inside the card, the card as wide as the board, the fonts of the
@@ -71,6 +73,148 @@ const runs: Run[] = [
     device: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
   },
 ];
+
+/** Brings a card to the front with its dot: only the front card can be used. */
+async function toFront(page: Page, id: string): Promise<void> {
+  await page.locator(`.cc-dots [data-dot="${id}"]`).click();
+  await page.locator(`.cc-card[data-card="${id}"][data-place="front"]`).waitFor({ timeout: 3000 });
+}
+
+/** The deck as a ring, the way this device turns it: a finger, or the mouse, its wheel and the keyboard. Ends on the first card. */
+async function ring(page: Page, run: Run, tag: string, order: string[]): Promise<void> {
+  const front = (): Promise<string> => page.locator('.cc-card[data-place="front"]').getAttribute('data-card');
+  const { width } = page.viewportSize() as { width: number };
+  /** The turn is over: no card is moving any more. */
+  const settled = () =>
+    page
+      .locator('.cc-deck')
+      .evaluate((deck: Element) =>
+        Promise.allSettled(deck.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+      );
+  /** One swipe over the front card; by = 1 pulls the next card in from the right. */
+  const swipe = async (by: number) => {
+    const card = await page.locator('.cc-card[data-place="front"]').boundingBox();
+    // the lower edge of a card is clear of the relation card's own buttons
+    const y = card.y + card.height - 14;
+    const from = width / 2 + by * 60;
+    const to = width / 2 - by * 90;
+    const path = Array.from({ length: 8 }, (_, i) => from + ((to - from) * (i + 1)) / 8);
+    if (!run.touch) {
+      await page.mouse.move(from, y);
+      await page.mouse.down();
+      for (const x of path) await page.mouse.move(x, y);
+      await page.mouse.up();
+    } else if (run.name === 'ios') {
+      // WebKit has no way to send a real touch move: the pointer events of one, on what is under the finger
+      await page.evaluate(
+        ([xs, yy]: [number[], number]) => {
+          const target = document.elementFromPoint(xs[0]!, yy)!;
+          xs.forEach((clientX, i) => {
+            for (const type of i === 0
+              ? ['pointerdown']
+              : i === xs.length - 1
+                ? ['pointermove', 'pointerup']
+                : ['pointermove'])
+              target.dispatchEvent(
+                new PointerEvent(type, {
+                  pointerId: 7,
+                  pointerType: 'touch',
+                  isPrimary: true,
+                  clientX,
+                  clientY: yy,
+                  bubbles: true,
+                }),
+              );
+          });
+        },
+        [[from, ...path], y],
+      );
+    } else {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y }] });
+      for (const x of path) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+    }
+    await settled();
+  };
+  const at = async (id: string, how: string) => {
+    const now = await front();
+    check(now === id, `${tag}: ${how} reaches ${id} (${now})`);
+    const cards = page.locator('.cc-deck').getByRole('article');
+    const read: string[] = await cards.evaluateAll((els: Element[]) => els.map((e) => e.getAttribute('data-card')));
+    check(read.join() === id, `${tag}: ${how}: the accessibility tree has the front card, once (${read})`);
+    const box = await page.locator('.cc-card[data-place="front"]').boundingBox();
+    check(Math.abs(box.x + box.width / 2 - width / 2) < 2, `${tag}: ${how}: ${id} stands in the middle`);
+    check((await page.locator('.cc-editor:not([hidden])').count()) === 0, `${tag}: ${how}: a swipe is not a tap`);
+  };
+  const last = order.at(-1)!;
+  await at(order[0]!, 'opening the sheet');
+  for (const id of [...order.slice(1), order[0]!]) {
+    await swipe(1);
+    await at(id, 'a swipe forward');
+  }
+  for (const id of [last, order.at(-2)!]) {
+    await swipe(-1);
+    await at(id, 'a swipe back');
+  }
+  const ids: string[] = await page
+    .locator('.cc-card')
+    .evaluateAll((els: Element[]) => els.map((e) => e.getAttribute('data-card')));
+  check(ids.join() === order.join(), `${tag}: turning adds no copy of a card (${ids})`);
+  check(
+    (await page.locator('.cc-dots').getByRole('button').count()) === order.length &&
+      (await page.locator('.cc-dots').getByRole('button', { name: '瓜瓜的一天都会干什么？' }).count()) === 1,
+    `${tag}: every card has a dot with its question as the name`,
+  );
+
+  // a press on the card that shows at the side: a phone turns to it, a mouse's room also opens it
+  const y = await page.locator('.cc-deck').evaluate((el: Element) => {
+    const r = el.getBoundingClientRect();
+    return r.top + r.height / 2;
+  });
+  if (run.touch) await page.touchscreen.tap(width - 8, y);
+  else await page.mouse.click(width / 2 + 300, y);
+  await settled();
+  check((await front()) === last, `${tag}: a press at the side turns to that card (${await front()})`);
+  check(
+    (await page.locator('.cc-editor:not([hidden])').count()) === (run.touch ? 0 : 1),
+    `${tag}: a press at the side ${run.touch ? 'only turns' : 'also opens the card'}`,
+  );
+  if (!run.touch) {
+    await page.locator(`[data-card="${last}"] .cc-face`).click();
+    await page.mouse.move(width / 2, y);
+    await page.mouse.wheel(120, 0);
+    await settled();
+    check((await front()) === order[0], `${tag}: a sideways wheel goes over the end (${await front()})`);
+    await page.locator('.cc-deck').focus();
+    await page.keyboard.press('ArrowLeft');
+    await settled();
+    await at(last, '←');
+    await page.keyboard.press('ArrowRight');
+    await settled();
+    await at(order[0]!, '→');
+  }
+
+  // reduced motion: the same short slide as the chat cards, and it still goes round
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const slides = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el: Element) => {
+        const { transitionProperty, transitionDuration, transitionTimingFunction, animationName } =
+          getComputedStyle(el);
+        return JSON.stringify([transitionProperty, transitionDuration, transitionTimingFunction, animationName]);
+      });
+  const [chat, mine] = [await slides('.page-shell .card-slot:not(.is-chat)'), await slides('.cc-card')];
+  check(chat === mine && mine.includes('0.18s'), `${tag}: reduced motion as the chat cards (${mine}, theirs ${chat})`);
+  await toFront(page, last);
+  await settled();
+  await swipe(1);
+  await at(order[0]!, 'a swipe forward under reduced motion');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+}
 
 type LayoutReport = { issues: string[]; card: { width: number; left: number; right: number } | null };
 /** The layout of the relationship screen as it is right now, measured in the page. */
@@ -216,11 +360,12 @@ async function everyStep() {
       (await page.locator('.cc-deck .cc-card').count()) === 7,
       `${tag}: five themes, 一天 and the relationship card`,
     );
-    const prompt = (id: string) => page.locator(`[data-card="${id}"] .cc-prompt`).innerText();
+    // (the cards furthest from the front are not painted, so their text is read from the DOM)
+    const prompt = (id: string): Promise<string> => page.locator(`[data-card="${id}"] .cc-prompt`).textContent();
     const know = await prompt('theme-know');
     check(enabledKnow.includes(know), `${tag}: the first theme shows an ENABLED wording, got “${know}”`);
     check(
-      !(await page.locator('.cc-deck').innerText()).includes('这一条是关着的'),
+      !(await page.locator('.cc-deck').textContent()).includes('这一条是关着的'),
       `${tag}: a switched-off wording is never shown`,
     );
     check((await prompt('theme-habit')) === '瓜瓜睡前一定会做什么？', `${tag}: a pool of one shows that wording`);
@@ -228,7 +373,7 @@ async function everyStep() {
     check((await prompt('theme-reply')) === '瓜瓜会怎么回？', `${tag}: the fixed question of 他会怎么回`);
     check((await prompt('theme-recent')) === '瓜瓜最近在忙什么？', `${tag}: plain default 近况`);
     for (const old of ['生气时', '怎么安慰人', '被夸时', '小秘密', '怪癖', '随便写点什么'])
-      check(!(await page.locator('.cc-sheet').innerText()).includes(old), `${tag}: the old card “${old}” is gone`);
+      check(!(await page.locator('.cc-sheet').textContent()).includes(old), `${tag}: the old card “${old}” is gone`);
     await shot('1-deck');
     // ↻ shows the other wording of a pool
     await setRandom(0.99);
@@ -240,6 +385,7 @@ async function everyStep() {
       `${tag}: ↻ picked another wording (“${know}” → “${swapped}”)`,
     );
     // a written theme keeps the question it answers, and travels with it
+    await toFront(page, 'theme-know');
     await press('[data-card="theme-know"] .cc-face');
     await page.locator('[data-card="theme-know"] textarea').fill('很会逗人，嘴硬心软');
     await page.locator('[data-card="theme-know"] .cc-done').click();
@@ -250,6 +396,7 @@ async function everyStep() {
     await wait(400);
     check((await prompt('theme-know')) === swapped, `${tag}: a written theme keeps its question over ↻`);
     // 「他会怎么回」: two labelled boxes inside the card, and it counts only with both
+    await toFront(page, 'theme-reply');
     await press('[data-card="theme-reply"] .cc-face');
     const reply = page.locator('[data-card="theme-reply"]');
     await reply.locator('textarea').first().waitFor({ state: 'visible', timeout: 4000 });
@@ -309,7 +456,7 @@ async function everyStep() {
     }
 
     // ---- the relationship card: 瓜瓜 + one OTHER character ----
-    await page.locator('[data-card="relation"]').scrollIntoViewIfNeeded();
+    await toFront(page, 'relation');
     await setRandom(0);
     await page.locator('.cc-rel-sentence').waitFor({ timeout: 5000 });
     await wait(500);
@@ -443,7 +590,7 @@ async function everyStep() {
     await page.locator('.chat-menu-item', { hasText: '一起共创' }).click();
     await page.locator('.cc-sheet').waitFor();
     await wait(600);
-    await page.locator('[data-card="relation"]').scrollIntoViewIfNeeded();
+    await toFront(page, 'relation');
     await setRandom(0);
     await press('.cc-rel-plus');
     await press('.cc-rel-list .cc-rel-option:not(.is-taken):not(.is-mine) >> nth=0');
@@ -498,7 +645,7 @@ async function everyStep() {
           await page.locator('.chat-menu-item', { hasText: '一起共创' }).click();
           await page.locator('.cc-sheet').waitFor();
         }
-        await page.locator('[data-card="relation"]').scrollIntoViewIfNeeded();
+        await toFront(page, 'relation');
         await wait(400);
         // the draft of the card is kept while the page is open (the old dice reset it): back to a pair before the ratings
         while ((await page.locator('.cc-rel-x').count()) > 0) await page.locator('.cc-rel-x').first().click();
@@ -541,7 +688,7 @@ async function everyStep() {
         await page.locator('.cc-sheet').waitFor();
       }
       await wait(500);
-      await page.locator('[data-card="relation"]').scrollIntoViewIfNeeded();
+      await toFront(page, 'relation');
       while ((await page.locator('.cc-rel-x').count()) > 0) await page.locator('.cc-rel-x').first().click();
       await press('.cc-rel-card-next');
       await page.locator('.cc-rel[data-step="rate"]').waitFor({ timeout: 3000 });
@@ -922,16 +1069,17 @@ try {
       check(
         JSON.stringify(order) ===
           JSON.stringify([
+            'relation',
             'theme-know',
             'theme-experience',
             'theme-habit',
             'theme-reply',
             'theme-recent',
             'day',
-            'relation',
           ]),
-        `${tag}: five themes, 一天, then the relation card last (${order})`,
+        `${tag}: the relation card first, five themes, then 一天 (${order})`,
       );
+      if (scheme === 'light') await ring(page, run, tag, order);
       check(
         (await page.locator('.cc-rel-dice').count()) === 1 &&
           !(await page.locator('.cc-rel-entry button', { hasText: '掷' }).count()),
@@ -963,6 +1111,7 @@ try {
       }
 
       // ---- the 一天 card ----
+      await toFront(page, 'day');
       await press('[data-card="day"] .cc-face');
       await page.locator('[data-card="day"] .cc-day-editor:not([hidden])').waitFor({ timeout: 4000 });
       await wait(450);
@@ -1023,11 +1172,11 @@ try {
 
       // ---- the relation card, shown directly ----
       await setRandom(0);
-      await page.locator('[data-card="relation"]').scrollIntoViewIfNeeded();
+      await toFront(page, 'relation');
       await wait(500);
       check(
         await page.locator('.cc-rel-sentence').isVisible(),
-        `${tag}: the sentence is on the last card, no tap needed`,
+        `${tag}: the sentence is on the card itself, no tap needed`,
       );
       const firstSentence = await sentence();
       check(
