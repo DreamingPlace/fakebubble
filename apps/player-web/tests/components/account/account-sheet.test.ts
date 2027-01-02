@@ -505,6 +505,76 @@ test('以访客继续 forgets the dead cookie and uses the first-visit bootstrap
   assert.equal(failing.reloads(), 0);
 });
 
+/** The first page over the real transport: a request whose path is in `silent` never answers; the clock moves only with `tick`. */
+function signedOutOverTransport(t: test.TestContext, silent: Set<string>) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const asked: string[] = [];
+  const answers: Record<string, unknown> = {
+    '/account': { signupEnabled: true, signedIn: false },
+    '/account/signed-out': {},
+    '/bootstrap': syntheticProviderBootstrap(),
+  };
+  const api = new ProviderApi((url, init) => {
+    const path = String(url).replace('/api/web/provider', '');
+    asked.push(path);
+    if (!silent.has(path)) return Promise.resolve(Response.json(answers[path]));
+    return new Promise((_resolve, reject) =>
+      init?.signal?.addEventListener('abort', () => reject(init.signal!.reason as Error)),
+    );
+  });
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+  };
+  const tick = async (ms: number) => {
+    t.mock.timers.tick(ms);
+    await settle();
+  };
+  const page = signedOut(t, {
+    account: (limitMs) => api.account(limitMs),
+    bootstrap: (limitMs) => api.bootstrap(limitMs),
+    abandonSession: () => api.abandonSession(),
+  });
+  return { ...page, asked, settle, tick };
+}
+
+test('以访客继续 and 注册: a bootstrap that never answers ends after 15 s with the failure line, and the same button then works', async (t) => {
+  for (const label of ['以访客继续', '注册']) {
+    await t.test(label, async (t) => {
+      const silent = new Set(['/bootstrap']);
+      const s = signedOutOverTransport(t, silent);
+      const notice = s.root.querySelector('.signed-out-notice')!;
+      await s.page.ready;
+      s.button(label).click();
+      await s.settle();
+      await s.tick(14_999);
+      assert.equal(notice.textContent, '');
+      await s.tick(1);
+      assert.equal(notice.textContent, signedOutCopy.failed);
+      assert.equal(s.reloads(), 0);
+      assert.equal(s.doc.body.querySelector('.acct-sheet'), null);
+      assert.equal(s.asked.filter((path) => path === '/bootstrap').length, 1, 'nothing is repeated by itself');
+
+      silent.clear();
+      s.button(label).click();
+      await s.settle();
+      assert.equal(notice.textContent, '');
+      assert.equal(s.asked.filter((path) => path === '/bootstrap').length, 2);
+      if (label === '注册')
+        assert.equal(s.doc.body.querySelector('.acct-sheet')!.querySelector('.acct-title')!.textContent, '注册');
+      else assert.equal(s.reloads(), 1);
+    });
+  }
+});
+
+test('登录 on the first page: an /account read that never answers holds the sheet back for 15 s at most', async (t) => {
+  const s = signedOutOverTransport(t, new Set(['/account']));
+  s.button('登录').click();
+  await s.tick(14_999);
+  assert.equal(s.doc.body.querySelector('.acct-sheet'), null);
+  await s.tick(1);
+  assert.equal(s.doc.body.querySelector('.acct-sheet')?.querySelector('.acct-title')?.textContent, '登录');
+});
+
 test('a dead cookie at startup renders the signed-out page for SESSION_EXPIRED and rotated cookies, but not for network or guest-expiry errors', async (t) => {
   for (const code of ['SESSION_EXPIRED', 'SESSION_ROTATED_RECOVERABLE']) {
     const doc = installFakeDom(t);
