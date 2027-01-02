@@ -12,6 +12,7 @@ import type {
 import { ProviderApiError, type ProviderApi } from '../../services/provider-api.ts';
 import type { ChatSession, ChatThread, ShownMessage } from '../chat/thread.ts';
 import { isSendKey } from '../chat/composer-keys.ts';
+import { EMOJI_LABEL, EMOJI_ICON, mountEmojiPicker } from '../chat/emoji-picker.ts';
 import { quoteBlock, type QuoteDraft } from '../chat/quote.ts';
 import { mountChatMenu, type ChatMenuItem } from '../cocreation/chat-menu.ts';
 import { h } from '../cocreation/h.ts';
@@ -88,13 +89,18 @@ export function createGroupChat(options: {
   const field = h('textarea', {
     attrs: { rows: '1', enterkeyhint: 'send', placeholder: groupCopy.reply, 'aria-label': groupCopy.reply },
   });
+  const smile = h('button', {
+    class: 'emoji-button icon-button',
+    attrs: { type: 'button', 'aria-label': EMOJI_LABEL, 'aria-expanded': 'false' },
+  });
+  smile.append(icon(EMOJI_ICON));
   const send = h('button', {
     class: 'send-button icon-button',
     attrs: { type: 'button', 'aria-label': groupCopy.send },
   });
   send.append(icon(SEND));
   send.disabled = true;
-  const composer = h('div', { class: 'composer' }, at, field, send);
+  const composer = h('div', { class: 'composer' }, at, field, smile, send);
   const add = h('button', { class: 'group-add', attrs: { type: 'button' }, hidden: true });
   add.append(icon('M12 5v14M5 12h14', '', 2.2), groupCopy.add);
   const card = h(
@@ -339,7 +345,15 @@ export function createGroupChat(options: {
   const ready = () => {
     send.disabled = !field.value.trim() || !options.group()?.canChat;
   };
-  const mentions = mountMentionPicker({ composer, field, button: at, members: options.members, changed: ready });
+  const emoji = mountEmojiPicker({ composer, field, button: smile, opened: () => mentions.close() });
+  const mentions = mountMentionPicker({
+    composer,
+    field,
+    button: at,
+    members: options.members,
+    changed: ready,
+    opened: emoji.close,
+  });
   let queue: Promise<void> = Promise.resolve();
   /** One bubble. They go in the order they were typed; the composer is never blocked by a reply. */
   const submit = () => {
@@ -347,6 +361,7 @@ export function createGroupChat(options: {
     const text = draft.trim();
     if (!text || !options.group()?.canChat) return;
     mentions.close();
+    emoji.close();
     const quote: QuoteDraft | null = session.quote(groupId);
     const named = mentionsIn(
       text,
@@ -423,7 +438,7 @@ export function createGroupChat(options: {
   };
   field.addEventListener('input', ready);
   field.addEventListener('keydown', (event) => {
-    if (mentions.key(event)) return;
+    if (mentions.key(event) || emoji.key(event)) return;
     if (isSendKey(event)) {
       event.preventDefault();
       submit();
@@ -445,7 +460,10 @@ export function createGroupChat(options: {
     body.setAttribute('aria-label', `${group.name}的消息`);
     composer.hidden = !group.canChat;
     add.hidden = group.canChat;
-    if (!group.canChat) mentions.close();
+    if (!group.canChat) {
+      mentions.close();
+      emoji.close();
+    }
     ready();
     const looks = members.flatMap((member) => (member.look ? [member.look] : []));
     if (looks.length)
@@ -480,6 +498,7 @@ export function createGroupChat(options: {
       open = false;
       card.classList.add('is-away');
       mentions.close();
+      emoji.close();
       session.stopVoice();
     },
     /** Something happened in the group (a member was taken out): its line arrives with the history. */

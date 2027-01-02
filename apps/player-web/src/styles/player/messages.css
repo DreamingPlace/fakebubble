@@ -274,3 +274,50 @@
     transform: scale(1);
   }
 }
+/* the emoji above a composer: groups apart by a hairline, no words */
+.emoji-button {
+  color: var(--bb-sub);
+}
+.emoji-button[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--bb-ink) 7%, transparent);
+}
+.emoji-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 5;
+  box-sizing: border-box;
+  width: min(376px, 100%);
+  /* with a phone's keyboard open the chat is short: the panel stays under its header */
+  max-height: min(276px, calc(var(--chat-height, 100dvh) - 150px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 8px;
+  border-radius: 20px;
+  background: var(--s-solid);
+  box-shadow:
+    0 16px 40px rgba(40, 24, 60, 0.2),
+    inset 0 0 0 1px var(--s-card-line);
+  animation: bb-rise 220ms var(--bb-ease) backwards;
+}
+.emoji-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  padding: 4px 0;
+}
+.emoji-group + .emoji-group {
+  border-top: 1px solid var(--bb-line);
+}
+.emoji-pick {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font-size: 26px;
+  line-height: 1;
+}
+.emoji-pick:hover,
+.emoji-pick:focus-visible {
+  background: color-mix(in srgb, var(--bb-ink) 7%, transparent);
+}

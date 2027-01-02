@@ -15,6 +15,7 @@ import { finalizeFishWav, inspectPCM, pcmLevels } from './wav.ts';
 import { AudioValidationFailure, SpeechFailure } from './validation-error.ts';
 import type { SoundCue } from '../../packages/contracts/index.ts';
 import { isFishModel } from '../../packages/contracts/audio.ts';
+import { dropEmoji, spokenText } from '../../packages/contracts/emoji.ts';
 import type { ProviderMeter } from '../../packages/contracts/provider-calls.ts';
 import { meteredSpeech } from './metering.ts';
 
@@ -106,6 +107,11 @@ function calmShortLine(spoken: string, text: string): string {
   if ([...words].length > SHORT_LINE_CHARACTERS) return spoken;
   return spoken.replace(CLOSING_EXCLAMATION, (_marks, question: string, after: string) => (question || '。') + after);
 }
+/** The markup without its emoji, and without a direction or a whisper pair that held nothing else. */
+const markupWithoutEmoji = (markup: string) =>
+  dropEmoji(markup)
+    .replace(/\[\s*\] ?/gu, '')
+    .replace(/<whisper>\s*<\/whisper>/gu, '');
 function id(value: unknown): asserts value is string {
   ensure(typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value), 'INVALID_VOICE_ID');
 }
@@ -120,6 +126,9 @@ export function speechPayload(request: SpeechRequest, model: FishModel = request
     typeof request.text === 'string' && request.text.trim() && [...request.text].length <= 700,
     'INVALID_SPEECH_TEXT',
   );
+  // Fish would read an emoji aloud by its name.
+  const words = spokenText(request.text);
+  ensure(words, 'INVALID_SPEECH_TEXT');
   ensure(!/[\[\]<>]/u.test(request.text), 'AUDIO_CONTROL_MARKER_FORBIDDEN');
   ensure(
     request.markup === undefined ||
@@ -128,7 +137,7 @@ export function speechPayload(request: SpeechRequest, model: FishModel = request
         stripDirectionMarkup(request.markup) === request.text),
     'AUDIO_CONTROL_MARKER_FORBIDDEN',
   );
-  const spokenText = calmShortLine(request.markup ?? request.text, request.text);
+  const spokenLine = calmShortLine(request.markup === undefined ? words : markupWithoutEmoji(request.markup), words);
   ensure(Object.hasOwn(expressions, request.expression), 'INVALID_AUDIO_EXPRESSION');
   ensure(Number.isFinite(request.speed) && request.speed >= 0.5 && request.speed <= 2, 'INVALID_SPEECH_SPEED');
   ensure(
@@ -144,14 +153,14 @@ export function speechPayload(request: SpeechRequest, model: FishModel = request
   ensure(Object.hasOwn(deliveryCues, style), 'INVALID_SPEECH_STYLE');
   ensure(request.soundCue === undefined || Object.hasOwn(dramaSoundTags, request.soundCue), 'INVALID_SOUND_CUE');
   const drama = model === 'drama-3';
-  let text = `${expressions[request.expression]}${deliveryCues[style]}${spokenText}`;
+  let text = `${expressions[request.expression]}${deliveryCues[style]}${spokenLine}`;
   if (drama) {
     const directions = [
       dramaExpressions[request.expression],
       dramaDeliveryCues[style],
       request.soundCue ? dramaSoundTags[request.soundCue] : '',
     ].filter(Boolean);
-    const spoken = style === 'tender_whisper' ? `<whisper>${spokenText}</whisper>` : spokenText;
+    const spoken = style === 'tender_whisper' ? `<whisper>${spokenLine}</whisper>` : spokenLine;
     text = [...directions, spoken].join(' ');
   }
   return {

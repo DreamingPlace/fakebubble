@@ -383,7 +383,8 @@ test('C S3-003: scene drift blocks before reserve/send; actual Fish wire bills c
     });
     // The live adapter re-prepares from `speech`; it must serialize to the exact same wire.
     assert.equal(fishSpeechRequest(speech, 's3-pro').body, expected.body);
-    assert.equal(expected.bytes, Buffer.byteLength(`[soft tone]${f.candidate.bubbles[0]!.text}`, 'utf8'));
+    // The emoji of the bubble is not sent, so it is not billed.
+    assert.equal(expected.bytes, Buffer.byteLength('[soft tone]C 首段你好。', 'utf8'));
     assert.ok(expected.bytes > Buffer.byteLength(f.candidate.bubbles[0]!.text, 'utf8'));
     return { audio: syntheticTone(), receipt: { synthetic: true }, usageUnits: expected.bytes };
   });
@@ -410,7 +411,7 @@ test('C S3-003: scene drift blocks before reserve/send; actual Fish wire bills c
   assert.equal(
     f.store.get<{ usage_units: number }>(`SELECT usage_units FROM web_provider_attempts
     WHERE operation_id='c-operation' AND phase='speech' AND ordinal=0`)?.usage_units,
-    Buffer.byteLength(`[soft tone]${f.candidate.bubbles[0]!.text}`, 'utf8'),
+    Buffer.byteLength('[soft tone]C 首段你好。', 'utf8'),
   );
 });
 

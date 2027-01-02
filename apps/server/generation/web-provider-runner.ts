@@ -14,6 +14,7 @@ import {
   type VoiceModelBinding,
 } from '../../../packages/contracts/audio.ts';
 import type { SoundCue } from '../../../packages/contracts/index.ts';
+import { spokenText } from '../../../packages/contracts/emoji.ts';
 import { FishAudio, dropLoudDirections, fishSpeechRequest } from '../../../workers/audio/fish.ts';
 import { webSpeechRequest } from './web-speech-request.ts';
 import { siteVoiceModel } from './web-voice-model-setting.ts';
@@ -253,7 +254,7 @@ export class WebProviderRunner {
     if (reviewState === 'known') {
       this.ledger.readKnownTextStage(draftKey, scope);
       this.ledger.readKnownTextStage(reviewKey, scope);
-      return this.ledger.commitReviewed(claim, scope);
+      return this.commitReviewedForVoice(claim, scope);
     }
     const knownDraft = draftState === 'known' ? this.ledger.readKnownTextStage(draftKey, scope) : null;
     // A group speaker the player has talked over is not written, unless a call of its text was already sent.
@@ -426,7 +427,7 @@ export class WebProviderRunner {
       }
       throw error;
     }
-    return this.ledger.commitReviewed(claim, scope);
+    return this.commitReviewedForVoice(claim, scope);
   }
 
   /**
@@ -488,19 +489,24 @@ export class WebProviderRunner {
   }
 
   /**
-   * The reviewed text is committed and, in the SAME transaction, a BYOK reply that was admitted without voice (the player was short
-   * on voice points) is published as text only: the existing voice-to-text path, no audio call, no voice reservation. Every other
-   * reply is committed exactly as before.
+   * The reviewed text is committed and, in the SAME transaction, a reply that has no voice is published as text only: the existing
+   * voice-to-text path, no audio call, no voice reservation. That is a BYOK reply admitted without voice (the player was short on
+   * voice points), and a reply with a bubble of nothing but emoji, which has no words to speak.
    */
   private commitReviewedForVoice(claim: WebStageClaim, scope: Scope) {
-    if (!this.byok || !isByokOperation(this.store, claim.operationId)) return this.ledger.commitReviewed(claim, scope);
     return this.store.transaction(() => {
       const candidate = this.ledger.commitReviewed(claim, scope);
-      if (!this.byok!.voiceAllowed(claim.operationId)) {
+      const wordless = candidate.bubbles.some((bubble) => !spokenText(bubble.text));
+      const unpaid =
+        !!this.byok && isByokOperation(this.store, claim.operationId) && !this.byok.voiceAllowed(claim.operationId);
+      if (wordless || unpaid) {
         // The same durable decision as a given-up voice stage (reason audio_wait, no audio started, nothing reserved): no wait clock runs.
         requestFallback(this.store, claim.operationId, 'audio_wait', this.clock.now(), 0);
+        // A wordless reply was never queued for a voice, so the voice alerts do not count it as one that was lost.
         this.store.run(
-          "UPDATE web_operations SET audio_wait_started_at=NULL,stage_version=stage_version+1 WHERE id=? AND status='text_ready'",
+          `UPDATE web_operations SET audio_wait_started_at=NULL,stage_version=stage_version+1,
+            audio_queued_at=CASE WHEN ? THEN NULL ELSE audio_queued_at END WHERE id=? AND status='text_ready'`,
+          wordless ? 1 : 0,
           claim.operationId,
         );
       }

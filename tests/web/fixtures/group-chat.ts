@@ -99,6 +99,8 @@ export function groupReplies(
     fixes?: (characterId: string) => Fix[];
     /** The guard's `distress` record for this character's draft; none: the guard's answer has no such key. */
     distress?: (characterId: string) => boolean;
+    /** This character's draft; none: one line naming them. */
+    line?: (characterId: string) => string;
     /** A character whose writer call is lost: it may or may not have run. */
     lost?: (characterId: string) => boolean;
     /** A character whose reply could not be voiced: it is published as text. */
@@ -150,7 +152,7 @@ export function groupReplies(
       if (!tool) {
         written.push(request);
         if (options.lost?.(characterId)) throw new Error('connection lost');
-        return answer({ content: `${characterId}接话` }, 'stop');
+        return answer({ content: options.line?.(characterId) ?? `${characterId}接话` }, 'stop');
       }
       const check = {
         fixes: options.fixes?.(characterId) ?? [],

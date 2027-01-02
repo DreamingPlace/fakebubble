@@ -324,3 +324,23 @@ test('draft: soundCue is optional ("none" = absent), whitelisted, and never part
     /AUDIO_CONTROL_MARKER_FORBIDDEN/,
   );
 });
+
+test('Fish is never sent an emoji, in the words or in the direction markup; the shown text keeps it', () => {
+  for (const model of FISH_MODELS) {
+    const input = request({ text: '晚安🌙，做个好梦😴❤️', model });
+    assert.equal(speechPayload(input, model).text, '晚安，做个好梦', model);
+    assert.equal(input.text, '晚安🌙，做个好梦😴❤️');
+    assert.equal(fishSpeechRequest(input, model).bytes, Buffer.byteLength('晚安，做个好梦'));
+    // A short line is measured and calmed by the words that are spoken.
+    assert.equal(textOf({ text: '略什么略！😜' }, model), '略什么略。', model);
+  }
+  const spoken = (text: string, markup: string) => textOf({ text, markup }, 'drama-3');
+  assert.equal(spoken('别告诉别人🤫', '[轻声]<whisper>别告诉别人🤫</whisper>'), '[轻声]<whisper>别告诉别人</whisper>');
+  assert.equal(spoken('晚安🌙', '晚安<whisper>🌙</whisper>'), '晚安', 'a whisper of nothing is not sent');
+});
+
+test('a line with no words is refused before Fish is asked', () => {
+  for (const model of FISH_MODELS)
+    for (const text of ['😂', '🥺🥺…'])
+      assert.throws(() => speechPayload(request({ text, model }), model), { code: 'INVALID_SPEECH_TEXT' });
+});

@@ -129,6 +129,10 @@ provider call. A mismatch refuses generation with `WEB_WRITER_PIN_MISMATCH`.
 
 Adjacent bubbles of a group reply that say the same thing (the same letters and digits, leaving out punctuation and the closing
 sound; emoji-only lines must be equal) are merged into the first before the limit of 2 is applied.
+In a voice reply, a line of emoji alone then joins the line before it (or the first line with words), also before the limit.
+
+A turn of nothing but emoji is answered like any other. It names nobody and asks nothing, so mentions, quotes, ratings, who spoke last
+and the seed decide who speaks.
 
 A group's DeepSeek draft is sampled at 1.1 (`WRITER_V8_GROUP_TEMPERATURE`), a private one at 1.2; the other models have one value for both.
 The group pin does not cover this: the [v8 prompt and protocol digests](part-58.md#pins-since-a-groups-deepseek-draft-temperature-is-11) do.

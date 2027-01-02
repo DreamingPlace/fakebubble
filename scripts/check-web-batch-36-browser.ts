@@ -511,6 +511,45 @@ try {
     );
     await wait(1200); // the smooth scroll has ended
 
+    // ================= 表情: a pick goes in at the cursor; an emoji alone is sent, as large as text =================
+    const picker = card.locator('.emoji-panel');
+    const pick = (emoji: string) => tap(picker.getByRole('button', { name: emoji, exact: true }));
+    const reply = card.locator('textarea');
+    await reply.fill('早安呀');
+    await reply.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(2, 2));
+    await tap(card.locator('.emoji-button'));
+    await picker.waitFor({ timeout: 3000 });
+    await snap('8b-emoji');
+    await pick('😂');
+    await pick('❤️');
+    check(
+      (await reply.inputValue()) === '早安😂❤️呀',
+      `${name}: emoji go in at the cursor (${await reply.inputValue()})`,
+    );
+    const fits = await picker.evaluate((el: HTMLElement) => {
+      const box = el.getBoundingClientRect();
+      const frame = el.closest('.card-slot')!.getBoundingClientRect();
+      return box.left >= frame.left && box.right <= frame.right && el.scrollWidth <= el.clientWidth;
+    });
+    check(fits, `${name}: the emoji panel fits the chat`);
+    await reply.press('Escape');
+    check((await picker.count()) === 0, `${name}: Escape closes the panel`);
+    check((await page.locator('.page-shell[data-phase="chat"]').count()) === 1, `${name}: and not the chat`);
+    await reply.fill('');
+    await tap(card.locator('.emoji-button'));
+    await pick('🥺');
+    const posted = page.waitForRequest((r: { postData(): string | null }) => r.postData()?.includes('"text":"🥺"'));
+    await tap(card.locator('.send-button'));
+    await posted;
+    const alone = card.locator('.message-row.outgoing .text-bubble', { hasText: '🥺' }).last();
+    await alone.waitFor({ timeout: 5000 });
+    check(bubblePosts.at(-1)?.text === '🥺', `${name}: an emoji alone is sent (${bubblePosts.at(-1)?.text})`);
+    check((await picker.count()) === 0, `${name}: sending closes the panel`);
+    const sizes = await card
+      .locator('.message-row.outgoing .text-bubble')
+      .evaluateAll((els: HTMLElement[]) => [...new Set(els.map((el) => getComputedStyle(el).fontSize))]);
+    check(sizes.length === 1, `${name}: an emoji is the size of the text (${sizes})`);
+
     // ================= 👎 asks what; the mark sits outside the bubble; 👎 again removes it =================
     await longPress(voiceRow, '.voice-bubble');
     await tap(page.locator('.msg-menu [data-key="down"]'));

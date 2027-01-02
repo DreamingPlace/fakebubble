@@ -324,3 +324,17 @@ test('a batch the admission refuses is counted once as batch_refused at batching
   );
   assert.equal(f.operations().length, 0, 'no operation, so no failed reply');
 });
+
+test('a bubble of nothing but emoji is stored as sent and answered', (t) => {
+  const f = fixture(t);
+  const actor = f.guest('a');
+  const sent = ['😂', ' ❤️ ', '👨‍👩‍👧🇨🇳👍🏽'];
+  const ids = sent.map((text) => f.bubble(actor, text).messageId);
+  assert.deepEqual(
+    f.store.all<{ body: string }>('SELECT body FROM messages ORDER BY seq').map((row) => row.body.trim()),
+    sent.map((text) => text.trim()),
+  );
+  f.advance(TURN_QUIET_MS);
+  assert.equal(f.turns.pass(), 1);
+  assert.equal(f.operations()[0]!.input_message_id, ids[2]);
+});

@@ -82,6 +82,11 @@ export class FakeElement extends FakeNode {
   /** The caret of a text control (加入草稿 inserts at it); null until a test sets it. */
   selectionStart: number | null = null;
   selectionEnd: number | null = null;
+  /** Puts text in place of a range and leaves the caret after it, as the browser does for the mode 'end'. */
+  setRangeText(text: string, start: number, end: number) {
+    this.value = this.value.slice(0, start) + text + this.value.slice(end);
+    this.selectionStart = this.selectionEnd = start + text.length;
+  }
   checked = false;
   scrollTop = 0;
   scrollLeft = 0;
