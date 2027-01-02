@@ -86,3 +86,38 @@ test('an early check that fails is reported as TURNSTILE_FAILED only when its to
   await assert.rejects(api.bootstrap(), (e: unknown) => e instanceof ProviderApiError && e.code === 'TURNSTILE_FAILED');
   assert.equal(n, 2);
 });
+
+test('the next attempt never gets a token from before it: a failed bootstrap ends its early check, and a late catalog starts none', async () => {
+  const sent: (string | undefined)[] = [];
+  let down = true;
+  const api = new ProviderApi(async (input, init) => {
+    if (String(input).endsWith('/account'))
+      return Response.json({ signupEnabled: true, signedIn: false, features: { turnstileSiteKey: '1x0' } });
+    if (down) return Response.json({ error: { code: 'SERVICE_UNAVAILABLE' } }, { status: 503 });
+    const token = (init?.headers as Record<string, string>)['X-Turnstile-Token'];
+    sent.push(token);
+    return token ? Response.json(syntheticProviderBootstrap()) : refuse();
+  });
+  const signals: (AbortSignal | undefined)[] = [];
+  api.setHumanCheck(async (_key, _action, onRender, signal) => {
+    onRender?.();
+    return `token${signals.push(signal)}`;
+  });
+  await api.primeHuman('1x0');
+  await assert.rejects(api.bootstrap(), (e: ProviderApiError) => e.code === 'SERVICE_UNAVAILABLE');
+  assert.equal(signals[0]?.aborted, true, 'the early check is ended with the attempt it was for');
+  await api.primeHuman('1x0');
+  assert.equal(signals.length, 1, 'the catalog came after the attempt was over: no check is left lying around');
+  down = false;
+  await api.bootstrap();
+  assert.deepEqual(sent, [undefined, 'token2']);
+});
+
+test('a site key that cannot be read is a failure of the connection, not of the check', async () => {
+  const api = new ProviderApi(async (input) => {
+    if (String(input).endsWith('/account')) throw new TypeError('Failed to fetch');
+    return refuse();
+  });
+  api.setHumanCheck(async () => 'token');
+  await assert.rejects(api.bootstrap(), TypeError);
+});

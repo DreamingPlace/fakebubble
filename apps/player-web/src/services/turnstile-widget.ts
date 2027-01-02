@@ -31,33 +31,46 @@ declare global {
 }
 
 let loading: Promise<TurnstileApi> | null = null;
+/**
+ * How often the script has failed on this page. The document preloads the script (a Link header), and when that fetch fails WebKit gives
+ * the failure to every later <script> of the same address without asking the network again, even after a reload. So only the first try
+ * uses the preloaded address; each one after a failure has an address of its own, and the first failure is followed by one at once.
+ */
+let failures = 0;
 function load(doc: Document, timeoutMs: number): Promise<TurnstileApi> {
   if (window.turnstile) return Promise.resolve(window.turnstile);
   loading ??= new Promise<TurnstileApi>((resolve, reject) => {
-    const script = doc.createElement('script');
-    const timer = setTimeout(() => {
-      loading = null;
-      script.remove();
-      reject(new ProviderApiError(0, 'TURNSTILE_LOAD_FAILED'));
-    }, timeoutMs);
-    script.src = SCRIPT;
-    script.async = true;
-    script.defer = true;
-    script.onload = () => {
-      clearTimeout(timer);
-      if (window.turnstile) resolve(window.turnstile);
-      else {
-        loading = null;
-        reject(new ProviderApiError(0, 'TURNSTILE_LOAD_FAILED'));
-      }
-    };
-    script.onerror = () => {
+    let script: HTMLScriptElement;
+    const fail = () => {
       clearTimeout(timer);
       loading = null;
+      failures++;
+      script.onload = script.onerror = null;
       script.remove();
       reject(new ProviderApiError(0, 'TURNSTILE_LOAD_FAILED'));
     };
-    doc.head.append(script);
+    const request = () => {
+      const preloaded = failures === 0;
+      script = doc.createElement('script');
+      script.src = preloaded ? SCRIPT : `${SCRIPT}&retry=${failures}`;
+      script.async = true;
+      script.defer = true;
+      script.onload = () => {
+        if (!window.turnstile) return fail();
+        clearTimeout(timer);
+        resolve(window.turnstile);
+      };
+      script.onerror = () => {
+        if (!preloaded) return fail();
+        failures++;
+        script.remove();
+        request();
+      };
+      doc.head.append(script);
+    };
+    // (one limit for both tries)
+    const timer = setTimeout(fail, timeoutMs);
+    request();
   });
   return loading;
 }
@@ -89,8 +102,9 @@ export function turnstileCheck(
   } = {},
 ): HumanCheck {
   const doc = options.doc ?? document;
-  return async (siteKey, action, onRender) => {
+  return async (siteKey, action, onRender, signal) => {
     const api = await load(doc, options.loadMs ?? TURNSTILE_SCRIPT_MS);
+    if (signal?.aborted) throw new ProviderApiError(0, 'TURNSTILE_FAILED');
     const box = doc.createElement('div');
     box.className = options.host ? 'vs-widget-box' : 'human-check';
     box.setAttribute('aria-live', 'polite');
@@ -117,6 +131,7 @@ export function turnstileCheck(
           api.reset(widget);
         };
         cancel = () => reject(new ProviderApiError(0, 'TURNSTILE_FAILED'));
+        signal?.addEventListener('abort', cancel);
         options.onPhase?.('solving', cancel);
         startTimer();
         widget = api.render(box, {

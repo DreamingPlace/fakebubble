@@ -1,5 +1,5 @@
 import type { LiveBinding } from './provider-binding.ts';
-import type { SessionGate } from './session-gate.ts';
+import { isCheckFailure, type SessionGate } from './session-gate.ts';
 import type { TurnstilePhase } from '../../services/turnstile-widget.ts';
 
 /** The sheet's one line per state. No paragraph, no explanation: the player page says nothing else about verification. */
@@ -58,7 +58,7 @@ export function mountVerifySheet(gate: SessionGate, doc: Document = document): V
     sheet.inert = !open;
     if (open) {
       returnFocus = doc.activeElement;
-      queueMicrotask(() => (root.dataset.state === 'failed' ? retry : sheet).focus({ preventScroll: true }));
+      queueMicrotask(() => (retry.hidden ? sheet : retry).focus({ preventScroll: true }));
     } else if (returnFocus instanceof HTMLElement && returnFocus.isConnected) {
       returnFocus.focus({ preventScroll: true });
       returnFocus = null;
@@ -70,11 +70,14 @@ export function mountVerifySheet(gate: SessionGate, doc: Document = document): V
     const failed = state === 'failed';
     root.dataset.state = state;
     line.textContent = failed
-      ? verifyCopy.failed
+      ? isCheckFailure(gate.error)
+        ? verifyCopy.failed
+        : verifyCopy.unreachable
       : state === 'interactive'
         ? verifyCopy.interactive
         : verifyCopy.connecting;
-    retry.hidden = !failed;
+    // While a rate limit holds there is no 重试; it comes back by itself when the limit is over.
+    retry.hidden = !failed || !gate.canRetry;
     if (asking.size) {
       setOpen(true);
       return;

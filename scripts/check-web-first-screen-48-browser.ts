@@ -6,6 +6,8 @@ import { loadPlaywright, startConsoleFixture } from './console-fixture-24b6.ts';
 import { decodePng } from './png-pixels.ts';
 import {
   CLICK_SITE_KEY,
+  type Fault,
+  NUMBERED_TURNSTILE,
   PROFILES,
   TEST_SITE_KEY,
   TIMING_SCRIPT,
@@ -41,6 +43,11 @@ import {
  *      发送验证码, its 忘记密码 发送验证码 and its 登录, and from a new guest's own check, the box is in the window, on top of the open sheet
  *      and takes the click, and then the request goes out with its token; closing the sheet ends the check. With the always-pass key the
  *      same three show nothing.
+ *   9. the session fails once, then 重试, on Chromium (phone) and WebKit (iPad): Cloudflare's script does not load (重试, and a reload,
+ *      must ask the network again: WebKit keeps the failure of a preloaded address); the server refuses the
+ *      token; a rate limit; a 503; a bootstrap or an /account read that never answers. The sheet names the right one of its two causes,
+ *      a silent request ends after 15 s, 重试 makes a new widget and sends that widget's token, it cannot be used while a rate limit
+ *      holds, and the tapped chat then opens by itself.
  *
  * usage: node scripts/check-web-first-screen-48-browser.ts [screenshot-dir]   (run `pnpm web:player:build` first)
  */
@@ -70,9 +77,10 @@ const f = await startConsoleFixture({ provider: { draftMs: 300, reviewMs: 300 },
 const pw = loadPlaywright();
 const phone = { ...pw.devices['Pixel 7'], viewport: { width: 412, height: 915 }, ignoreHTTPSErrors: true };
 /** A phone context that lands on 瓜瓜 (a chat card): the fixture's random landing could be a character that is not open yet. */
-const newPhone = async (browser: Any = f.browser) => {
-  const ctx = await browser.newContext(phone);
-  await realClock(ctx); // (the real Turnstile compares the clock; see realClock)
+const newPhone = async (browser: Any = f.browser, device: Any = phone) => {
+  const ctx = await browser.newContext(device);
+  // (the real Turnstile compares the clock; see realClock. Only Chromium's contexts start at the fixture's date.)
+  if (browser.browserType().name() === 'chromium') await realClock(ctx);
   await ctx.addInitScript(() =>
     localStorage.setItem('fakebubble.player-prefs.v1', JSON.stringify({ lastViewed: 'wei-guagua' })),
   );
@@ -726,17 +734,18 @@ try {
     await ctx.close();
   }
 
+  // At an emulated pixel density above 1 Chromium draws Cloudflare's frame at the wrong size, and of several pages in one Chromium
+  // only one passes its clicks on to that frame. So where a click is needed the density is 1 and every case has a browser of its own.
+  const engines: [string, Any, Any][] = [['chromium', pw.chromium, { ...phone, deviceScaleFactor: 1 }]];
+  try {
+    await (await pw.webkit.launch()).close();
+    engines.push(['webkit', pw.webkit, { ...pw.devices['iPhone 15'], ignoreHTTPSErrors: true }]);
+  } catch (error) {
+    console.log(`webkit unavailable on this machine, only Chromium is run here: ${String(error).split('\n')[0]}`);
+  }
+
   // ---- 8. a check that asks for a click ----
   {
-    // At an emulated pixel density above 1 Chromium draws Cloudflare's frame at the wrong size, and of several pages in one Chromium
-    // only one passes its clicks on to that frame. So the density is 1 here and every case has a browser of its own.
-    const engines: [string, Any, Any][] = [['chromium', pw.chromium, { ...phone, deviceScaleFactor: 1 }]];
-    try {
-      await (await pw.webkit.launch()).close();
-      engines.push(['webkit', pw.webkit, { ...pw.devices['iPhone 15'], ignoreHTTPSErrors: true }]);
-    } catch (error) {
-      console.log(`webkit unavailable on this machine, only Chromium is run here: ${String(error).split('\n')[0]}`);
-    }
     const open = async (engine: string, type: Any, device: Any, options: { siteKey: string }) => {
       const browser = await type.launch();
       const ctx = await browser.newContext(device);
@@ -951,6 +960,200 @@ try {
         for (let next = cases.shift(); next; next = cases.shift()) await next();
       }),
     );
+  }
+
+  // ---- 9. the session fails once, then 重试 ----
+  {
+    const CHECK = '验证没有完成';
+    const CONNECTION = '连接没有成功';
+    const LIMIT_MS = 4000;
+    type Failure = {
+      name: string;
+      line: typeof CHECK | typeof CONNECTION;
+      /** What the first attempt meets; every later request is answered normally. */
+      fault?: (path: string, token: string | undefined) => Fault | undefined;
+      /** Cloudflare's script fails to load until 重试, and is then the real one (elsewhere the numbered one stands in for it). */
+      blocked?: true;
+      /** The player reloads the page instead of tapping 重试, and gets in with nothing shown. */
+      reload?: true;
+      /** The catalog does not name the site key, so the page asks /account for it. */
+      keyFromAccount?: true;
+      /** The catalog answers only once the check has started without it. */
+      lateCatalog?: true;
+      limited?: true;
+    };
+    const failures: Failure[] = [
+      { name: 'script not loaded', line: CHECK, blocked: true },
+      { name: 'script not loaded, then a reload', line: CHECK, blocked: true, reload: true },
+      {
+        name: 'token refused',
+        line: CHECK,
+        fault: (_path, token) => (token ? { status: 403, code: 'TURNSTILE_FAILED' } : undefined),
+      },
+      {
+        name: 'token refused, catalog late',
+        line: CHECK,
+        lateCatalog: true,
+        fault: (_path, token) => (token ? { status: 403, code: 'TURNSTILE_FAILED' } : undefined),
+      },
+      {
+        name: 'check service down',
+        line: CONNECTION,
+        fault: (_path, token) => (token ? { status: 503, code: 'TURNSTILE_UNAVAILABLE' } : undefined),
+      },
+      {
+        name: 'rate limit',
+        line: CONNECTION,
+        limited: true,
+        fault: (path) =>
+          path === '/bootstrap' ? { status: 429, code: 'RATE_LIMITED', retryAfterMs: LIMIT_MS } : undefined,
+      },
+      {
+        name: 'server error',
+        line: CONNECTION,
+        fault: (path) => (path === '/bootstrap' ? { status: 503, code: 'SERVICE_UNAVAILABLE' } : undefined),
+      },
+      {
+        name: 'silent bootstrap',
+        line: CONNECTION,
+        fault: (path, token) => (path === '/bootstrap' && !token ? 'silent' : undefined),
+      },
+      {
+        name: 'silent bootstrap with a token',
+        line: CONNECTION,
+        fault: (_path, token) => (token ? 'silent' : undefined),
+      },
+      {
+        name: 'silent account before the session',
+        line: CONNECTION,
+        keyFromAccount: true,
+        fault: (path) => (path === '/account' ? 'silent' : undefined),
+      },
+      {
+        name: 'silent account after the session',
+        line: CONNECTION,
+        fault: (path) => (path === '/account' ? 'silent' : undefined),
+      },
+    ];
+    const table: string[] = [];
+    const failThenRetry = async (engine: string, browser: Any, failure: Failure) => {
+      const label = `${engine} ${failure.name}`;
+      const ctx = await newPhone(
+        browser,
+        engine === 'webkit' ? { ...pw.devices['iPad Pro 11'], ignoreHTTPSErrors: true } : phone,
+      );
+      let failing = true;
+      let faultAt = 0;
+      const stats = await turnstileRoutes(ctx, f.origin, {
+        catalogKey: !failure.keyFromAccount,
+        fault: (path, token) => {
+          const fault = failing ? failure.fault?.(path, token) : undefined;
+          if (fault) faultAt ||= Date.now();
+          return fault;
+        },
+      });
+      await ctx.route('https://challenges.cloudflare.com/**', (route: Any) =>
+        failure.blocked ? route.abort() : route.fulfill({ contentType: 'text/javascript', body: NUMBERED_TURNSTILE }),
+      );
+      if (failure.lateCatalog)
+        await ctx.route(`${f.origin}/api/web/provider/catalog`, async (route: Any) => {
+          while (!stats.asked.some((call) => call.path === '/account')) await wait(20);
+          await wait(300);
+          await route.fallback();
+        });
+      const page = await ctx.newPage();
+      watch(page, label);
+      const state = () => page.evaluate(() => document.querySelector('.vs-root')?.getAttribute('data-state'));
+      const waitFor = (wanted: string, timeout: number) =>
+        page
+          .waitForFunction(
+            (s: string) => document.querySelector('.vs-root')?.getAttribute('data-state') === s,
+            wanted,
+            { timeout },
+          )
+          .then(
+            () => true,
+            () => false,
+          );
+      const made = () => page.evaluate(() => (window as Any).turnstile?.made ?? 0) as Promise<number>;
+      await page.goto(`${f.origin}/`);
+      await page.waitForSelector('.card-slot.is-active .face-name-text', { timeout: 20_000 });
+      await tapCard(page);
+      const shown = await waitFor('failed', 20_000);
+      const took = faultAt ? Date.now() - faultAt : 0;
+      check(shown, `${label}: the failure is shown (the sheet says ${await state()} after ${took} ms)`);
+      if (!shown) {
+        table.push(`${label}: no failure shown, no 重试`);
+        await ctx.close();
+        return;
+      }
+      if (failure.name.startsWith('silent'))
+        check(took >= 14_500 && took <= 18_000, `${label}: the silent request ends after 15 s (${took} ms)`);
+      const line = await page.locator('.vs-line').textContent();
+      check(line === failure.line, `${label}: the sheet says ${failure.line} (${line})`);
+      failing = false;
+      if (failure.blocked) await ctx.unroute('https://challenges.cloudflare.com/**');
+      const retry = page.locator('.vs-retry');
+      if (failure.limited) {
+        // the limit still holds: whatever the player taps, nothing goes out until it is over
+        const asked = stats.asked.length;
+        await page.evaluate(() => document.querySelector<HTMLElement>('.vs-retry')!.click());
+        await wait(700);
+        check(stats.asked.length === asked, `${label}: nothing is sent while the limit holds`);
+        check(!(await retry.isVisible()), `${label}: 重试 is not offered while the limit holds`);
+      }
+      const before = await made();
+      const sent = stats.guestTokens.length;
+      if (failure.reload) {
+        await page.reload();
+        await page.waitForSelector('.card-slot.is-active .face-name-text', { timeout: 20_000 });
+        await tapCard(page);
+      }
+      const offered =
+        failure.reload ||
+        ((await state()) === 'failed' &&
+          (await retry.click({ timeout: LIMIT_MS + 2000 }).then(
+            () => true,
+            () => false,
+          )));
+      check(offered, `${label}: 重试 is offered`);
+      if (failure.limited)
+        check(Date.now() - faultAt >= LIMIT_MS, `${label}: 重试 comes back only once the limit is over`);
+      const entered = await page
+        .locator('.page-shell[data-phase="chat"]')
+        .waitFor({ timeout: 20_000 })
+        .then(
+          () => true,
+          () => false,
+        );
+      check(entered, `${label}: the next attempt gets in and the tapped chat opens by itself`);
+      check(!(await page.locator('.vs-root[data-open="true"]').count()), `${label}: the sheet is gone afterwards`);
+      const tokens = stats.guestTokens;
+      if (!failure.blocked) {
+        check(new Set(tokens).size === tokens.length, `${label}: no token is sent twice (${tokens})`);
+        // (a session that was already made needs no check any more)
+        if (failure.name !== 'silent account after the session')
+          check(
+            tokens.length === sent + 1 && tokens.at(-1) === `token-${before + 1}` && (await made()) === before + 1,
+            `${label}: 重试 makes one new widget and sends its token (${before} made before it, sent ${tokens})`,
+          );
+      }
+      table.push(
+        `${label}: "${line}" after ${took} ms; ${failure.reload ? 'a reload' : '重试'} ${entered ? 'gets in' : 'does not get in'} (${tokens})`,
+      );
+      await ctx.close();
+    };
+    const browsers = await Promise.all(engines.map(async ([name, type]) => [name, await type.launch()] as const));
+    const runs = failures.flatMap((failure) => browsers.map(([name, browser]) => [name, browser, failure] as const));
+    // the slow ones (15 s of silence) first, six at a time
+    runs.sort((a, b) => Number(b[2].name.startsWith('silent')) - Number(a[2].name.startsWith('silent')));
+    await Promise.all(
+      Array.from({ length: 6 }, async () => {
+        for (let next = runs.shift(); next; next = runs.shift()) await failThenRetry(...next);
+      }),
+    );
+    for (const [, browser] of browsers) await browser.close();
+    console.log(table.sort().join('\n'));
   }
   check(consoleErrors.length === 0, `no console errors: ${consoleErrors.join(' | ')}`);
 } finally {

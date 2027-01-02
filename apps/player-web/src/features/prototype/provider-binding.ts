@@ -245,16 +245,20 @@ export class LiveBinding {
     wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
   ) {
     const binding = new LiveBinding(api, await api.bootstrap(), wait);
-    await binding.loadAccount();
+    await binding.loadAccount(true);
     return binding;
   }
-  /** Best effort: the chat works without it, the account entries just stay at their guest defaults. */
-  private async loadAccount() {
+  /**
+   * Best effort: the chat works without it, the account entries just stay at their guest defaults. Only a page that is connecting and
+   * gets no answer at all fails, so the player is offered 重试 instead of a page that does not know who they are.
+   */
+  private async loadAccount(connecting = false) {
     if (typeof this.api.account !== 'function') return;
     try {
       this.account = await this.api.account();
-    } catch {
-      /* keep the defaults */
+    } catch (error) {
+      if (connecting && error instanceof ProviderApiError && error.code === 'REQUEST_TIMEOUT') throw error;
+      /* otherwise keep the defaults */
     }
   }
   private get hasLogin() {

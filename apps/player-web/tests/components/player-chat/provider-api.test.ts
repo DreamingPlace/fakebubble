@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ProviderApi, ProviderApiError } from '../../../src/services/provider-api.ts';
+import { LiveBinding } from '../../../src/features/prototype/provider-binding.ts';
 import { syntheticProviderBootstrap } from '../../../../../packages/contracts/web-provider.ts';
 import type { WebProviderOperation } from '../../../../../packages/contracts/web-provider.ts';
 
@@ -89,4 +90,36 @@ test('a redemption answer must be exactly an entitlement and a duplicate flag; a
       (error: unknown) => error instanceof ProviderApiError && error.code === 'PROTOCOL_INVALID',
     );
   }
+});
+
+test('a bootstrap or an /account read that never answers ends after 15 s; no other request has a limit', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let signal: AbortSignal | null | undefined;
+  const api = new ProviderApi((_url, init) => {
+    signal = init?.signal;
+    return new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(signal!.reason)));
+  });
+  for (const read of [() => api.bootstrap(), () => api.account()]) {
+    let failure: unknown;
+    const done = read().catch((error: unknown) => (failure = error));
+    t.mock.timers.tick(14_999);
+    await Promise.resolve();
+    assert.equal(signal?.aborted, false);
+    t.mock.timers.tick(1);
+    await done;
+    assert.ok(failure instanceof ProviderApiError);
+    assert.deepEqual([failure.status, failure.code], [0, 'REQUEST_TIMEOUT']);
+  }
+  void api.submitMemo({ requestId: 'r', text: '你好' });
+  assert.equal(signal, undefined, 'a write may have happened: giving up on it would invite a second one');
+});
+
+test('connecting: an /account read that fails leaves the guest defaults, one that never answers fails the attempt', async () => {
+  const connect = (account: () => Promise<never>) =>
+    LiveBinding.connect({ bootstrap: async () => syntheticProviderBootstrap(), account } as unknown as ProviderApi);
+  assert.ok(await connect(() => Promise.reject(new ProviderApiError(503, 'SERVICE_UNAVAILABLE'))));
+  await assert.rejects(
+    connect(() => Promise.reject(new ProviderApiError(0, 'REQUEST_TIMEOUT'))),
+    (e: ProviderApiError) => e.code === 'REQUEST_TIMEOUT',
+  );
 });

@@ -165,18 +165,54 @@ test('cancelling a check that waits for a click ends it as not passed, with no r
   assert.deepEqual(calls, ['render', 'remove w1']);
 });
 
-test('the script does not load: the check says so, and nothing is rendered', async (t) => {
-  const { calls } = turnstile(t, []);
+test('the script does not load: the check says so, nothing is rendered, and the failed address is never used again', async (t) => {
+  const { doc: page, calls } = turnstile(t, ['pass']);
+  const loaded = window.turnstile;
   Object.defineProperty(globalThis, 'window', { configurable: true, value: {} });
-  const doc = { createElement: () => ({ remove() {} }), head: { append: (s: { onerror(): void }) => s.onerror() } };
+  type Script = { src: string; onload(): void; onerror(): void };
+  const asked: string[] = [];
+  let answer = (script: Script) => script.onerror();
+  const doc = {
+    createElement: (tag: string) => (tag === 'script' ? { remove() {} } : page.createElement(tag)),
+    body: page.body,
+    head: {
+      append: (script: Script) => {
+        asked.push(script.src.split('api.js')[1]!);
+        queueMicrotask(() => answer(script));
+      },
+    },
+  } as unknown as Document;
   const { api, sent } = server();
-  api.setHumanCheck(turnstileCheck({ doc: doc as unknown as Document }));
-  await assert.rejects(api.requestEmailCode(code), (e: ProviderApiError) => e.code === 'TURNSTILE_LOAD_FAILED');
+  const loadFailed = (e: ProviderApiError) => e.code === 'TURNSTILE_LOAD_FAILED';
+  api.setHumanCheck(turnstileCheck({ doc }));
+  await assert.rejects(api.requestEmailCode(code), loadFailed);
+  // the preloaded address, then at once one the browser cannot answer from that failed preload
+  assert.deepEqual(asked, ['?render=explicit', '?render=explicit&retry=1']);
   // and a script that hangs until the limit
-  doc.head.append = () => {};
-  api.setHumanCheck(turnstileCheck({ doc: doc as unknown as Document, loadMs: 5 }));
-  await assert.rejects(api.requestEmailCode(code), (e: ProviderApiError) => e.code === 'TURNSTILE_LOAD_FAILED');
+  answer = () => {};
+  api.setHumanCheck(turnstileCheck({ doc, loadMs: 5 }));
+  await assert.rejects(api.requestEmailCode(code), loadFailed);
   assert.deepEqual([calls, sent], [[], []]);
+  // the network is back: the next try asks it again, and passes
+  answer = (script) => {
+    window.turnstile = loaded!;
+    script.onload();
+  };
+  await api.requestEmailCode(code);
+  assert.deepEqual(asked.slice(2), ['?render=explicit&retry=2', '?render=explicit&retry=3']);
+  assert.deepEqual([calls, sent], [['render', 'remove w1'], ['token-1']]);
+});
+
+test('a check nobody waits for any more ends and takes its widget away', async (t) => {
+  const { calls } = turnstile(t, ['click']);
+  const stop = new AbortController();
+  const check = turnstileCheck()('0x4AAAAAAA', 'guest', undefined, stop.signal);
+  await flush();
+  stop.abort();
+  await assert.rejects(check, (e: ProviderApiError) => e.code === 'TURNSTILE_FAILED');
+  assert.deepEqual(calls, ['render', 'remove w1']);
+  await assert.rejects(turnstileCheck()('0x4AAAAAAA', 'guest', undefined, stop.signal));
+  assert.deepEqual(calls, ['render', 'remove w1'], 'one that was ended before its script came renders nothing');
 });
 
 test('a used token is never sent twice: after a refusal, and for the next request, a new one is made', async (t) => {

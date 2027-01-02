@@ -54,19 +54,53 @@ export interface TurnstileStats {
   refused: number;
   /** bootstrap calls that carried a token */
   withToken: number;
+  /** the tokens of those calls, in order */
+  guestTokens: string[];
+  /** when each bootstrap and /account read arrived (ms, this machine's clock) */
+  asked: { path: string; at: number }[];
   /** code requests and logins that carried a token, in order */
   accountTokens: string[];
   /** every request that was not a GET, in order, with the number of bootstraps that had passed by then */
   writes: { call: string; sessionsBefore: number }[];
 }
 
+/**
+ * A Turnstile that passes at once and numbers its tokens (`token-1` is the first widget's), for the checks that ask which widget a token
+ * came from: Cloudflare's test key gives every widget the same one. `window.turnstile.made` is the number of widgets so far.
+ */
+export const NUMBERED_TURNSTILE = `window.turnstile = {
+  made: 0,
+  render(box, options) {
+    const token = 'token-' + ++this.made;
+    setTimeout(() => options.callback(token), 30);
+    return token;
+  },
+  reset() {},
+  remove() {},
+};`;
+
+/** What goes wrong with one request: a refusal, or no answer at all. */
+export type Fault = 'silent' | { status: number; code: string; retryAfterMs?: number };
+
 export async function turnstileRoutes(
   context: Any,
   origin: string,
   /** Read at every request: a caller that changes `siteKey` changes it for the next page load. */
-  options: { siteKey?: string; catalogKey?: boolean } = {},
+  options: {
+    siteKey?: string;
+    catalogKey?: boolean;
+    /** Asked before a bootstrap or an /account read is answered; nothing = the normal answer. */
+    fault?: (path: string, token: string | undefined) => Fault | undefined;
+  } = {},
 ) {
-  const stats: TurnstileStats = { refused: 0, withToken: 0, accountTokens: [], writes: [] };
+  const stats: TurnstileStats = {
+    refused: 0,
+    withToken: 0,
+    guestTokens: [],
+    asked: [],
+    accountTokens: [],
+    writes: [],
+  };
   const refusal = {
     status: 403,
     contentType: 'application/json',
@@ -92,6 +126,21 @@ export async function turnstileRoutes(
     const path = new URL(request.url()).pathname.slice(base.length);
     if (request.method() !== 'GET' && request.method() !== 'HEAD')
       stats.writes.push({ call: `${request.method()} ${path}`, sessionsBefore: sessions });
+    if (path === '/bootstrap' || path === '/account') {
+      const token = request.headers()['x-turnstile-token'];
+      stats.asked.push({ path, at: Date.now() });
+      if (token) stats.guestTokens.push(token);
+      const fault = options.fault?.(path, token);
+      if (fault === 'silent') return;
+      if (fault)
+        return route.fulfill({
+          status: fault.status,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: { code: fault.code, requestId: null, retryAfterMs: fault.retryAfterMs ?? null },
+          }),
+        });
+    }
     if (path === '/bootstrap') {
       const token = request.headers()['x-turnstile-token'];
       if (!token && (await context.cookies(origin)).length === 0) {
