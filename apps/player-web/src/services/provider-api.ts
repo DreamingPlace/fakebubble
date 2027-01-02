@@ -177,9 +177,6 @@ const turnOf = (value: unknown): WebProviderTurn => {
 
 /** a boolean hint (no id, no content) that a session was made on this device, so a returning visitor starts no early challenge. */
 const SESSION_SEEN = 'fakebubble.session-seen.v1';
-/** The two reads a session is made of, and how long each may take to answer. Without a limit one lost answer holds the page for ever. */
-const SESSION_READS = ['/bootstrap', '/account'];
-const SESSION_READ_MS = 15_000;
 
 /** Same-origin, cookie-authenticated provider-local transport; CSRF stays in memory only. */
 export class ProviderApi implements WebProviderActions {
@@ -234,16 +231,17 @@ export class ProviderApi implements WebProviderActions {
   /**
    * With Turnstile on, the server answers a new guest, a code request and a login without a token with
    * TURNSTILE_REQUIRED. The page then gets a token (no click in the normal case) and repeats the SAME request once.
+   * `limitMs` holds for each of its requests (the site key's too), never for the check.
    */
-  private async request(path: string, init: RequestInit = {}, csrf = this.csrf): Promise<unknown> {
+  private async request(path: string, init: RequestInit = {}, csrf = this.csrf, limitMs?: number): Promise<unknown> {
     try {
-      return await this.send(path, init, csrf);
+      return await this.send(path, init, csrf, limitMs);
     } catch (error) {
       const action = humanAction(path);
       if (!(error instanceof ProviderApiError) || error.code !== 'TURNSTILE_REQUIRED' || !action || !this.human)
         throw error;
       // (a failure of this read is the connection's, not the check's)
-      const siteKey = (this.siteKey ??= (await this.account()).features?.turnstileSiteKey ?? null);
+      const siteKey = (this.siteKey ??= (await this.account(limitMs)).features?.turnstileSiteKey ?? null);
       if (!siteKey) throw error;
       let token: string;
       try {
@@ -257,13 +255,20 @@ export class ProviderApi implements WebProviderActions {
         if (failure instanceof ProviderApiError && failure.code.startsWith('TURNSTILE_')) throw failure;
         throw new ProviderApiError(0, 'TURNSTILE_FAILED');
       }
-      return this.send(path, init, csrf, token);
+      return this.send(path, init, csrf, limitMs, token);
     }
   }
-  private async send(path: string, init: RequestInit, csrf: string, humanToken?: string): Promise<unknown> {
-    if (!SESSION_READS.includes(path)) return this.exchange(path, init, csrf, humanToken);
+  /** With `limitMs`, an answer that has not come by then, its body included, is given up as REQUEST_TIMEOUT. */
+  private async send(
+    path: string,
+    init: RequestInit,
+    csrf: string,
+    limitMs?: number,
+    humanToken?: string,
+  ): Promise<unknown> {
+    if (limitMs === undefined) return this.exchange(path, init, csrf, humanToken);
     const stop = new AbortController();
-    const timer = setTimeout(() => stop.abort(), SESSION_READ_MS);
+    const timer = setTimeout(() => stop.abort(), limitMs);
     try {
       return await this.exchange(path, { ...init, signal: stop.signal }, csrf, humanToken);
     } catch (error) {
@@ -320,10 +325,10 @@ export class ProviderApi implements WebProviderActions {
       clearTimeout(timer);
     }
   }
-  async bootstrap(): Promise<WebProviderBootstrap> {
+  async bootstrap(limitMs?: number): Promise<WebProviderBootstrap> {
     let view: WebProviderBootstrap;
     try {
-      view = parseWebProviderBootstrap(await this.request('/bootstrap'));
+      view = parseWebProviderBootstrap(await this.request('/bootstrap', {}, this.csrf, limitMs));
     } finally {
       // Its token is spent or not needed: the next attempt (重试) makes a widget and a token of its own.
       this.earlyWanted = false;
@@ -687,8 +692,8 @@ export class ProviderApi implements WebProviderActions {
   async abandonSession() {
     await this.request('/account/signed-out', { method: 'POST', body: '{}' });
   }
-  async account(): Promise<AccountInfo> {
-    const value = record(await this.request('/account'));
+  async account(limitMs?: number): Promise<AccountInfo> {
+    const value = record(await this.request('/account', {}, this.csrf, limitMs));
     if (typeof value.signupEnabled !== 'boolean' || typeof value.signedIn !== 'boolean')
       throw new ProviderApiError(0, 'PROTOCOL_INVALID');
     const features = parseFeatures(value.features);
