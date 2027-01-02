@@ -801,7 +801,13 @@ try {
       check(seen?.centred, `${label}: the sheet is in the middle of the window`);
       check(seen?.line === '请完成安全验证', `${label}: the sheet says what it waits for (${seen?.line})`);
       await shot(page, label.replaceAll(' ', '-'));
-      if (shown) await page.mouse.click(seen.x, seen.y);
+      // The accepted click takes Cloudflare's frame away. When Chromium drops the frame before it has answered the mouse release, that
+      // answer never comes and the click (which has no time limit) waits for ever, so the box going away also ends the wait.
+      if (shown)
+        await Promise.race([
+          page.mouse.click(seen.x, seen.y),
+          page.waitForFunction(() => !document.querySelector('.vs-widget-box'), null, { timeout: 20_000 }),
+        ]);
       return shown;
     };
     const sheetOpen = (page: Any) => page.locator('.vs-root[data-open="true"]').count();
