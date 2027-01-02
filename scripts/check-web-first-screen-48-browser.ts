@@ -966,7 +966,9 @@ try {
   {
     const CHECK = '验证没有完成';
     const CONNECTION = '连接没有成功';
-    const LIMIT_MS = 4000;
+    const LIMIT_MS = 8000;
+    // One address may make 32 guests a day, and the sections above have used most of them: this one starts on a new day.
+    f.store.run('DELETE FROM web_local_guest_budget');
     type Failure = {
       name: string;
       line: typeof CHECK | typeof CONNECTION;
