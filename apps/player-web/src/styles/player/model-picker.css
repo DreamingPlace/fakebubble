@@ -94,8 +94,10 @@
   opacity: 0.62;
   box-shadow: none;
 }
+/* A disabled button swallows the pointer in some browsers: a swipe over a spent card must still turn the deck. */
 .cc-card.is-used .cc-face {
   cursor: default;
+  pointer-events: none;
 }
 .cc-card.is-used .cc-cta {
   background: #ece8dd;

@@ -27,7 +27,8 @@ button:disabled {
 }
 button:focus-visible,
 textarea:focus-visible,
-.carousel:focus-visible {
+.carousel:focus-visible,
+.cc-deck:focus-visible {
   outline: 3px solid #24584e;
   outline-offset: 3px;
 }

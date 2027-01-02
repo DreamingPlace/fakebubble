@@ -20,7 +20,8 @@
 /* Under reduced motion a card turn is a short slide (180 ms ease-out), never a dry jump: no spring, no breathing. What is on the card
    stands still: an animation of its own would also run when nothing turns, as the page loads or a chat closes. */
 @media (prefers-reduced-motion: reduce) {
-  .page-shell .carousel:not(.is-dragging) .card-slot:not(.orbit-wrap) {
+  .page-shell .carousel:not(.is-dragging) .card-slot:not(.orbit-wrap),
+  .cc-deck:not(.is-dragging) .cc-card {
     transition:
       transform 180ms ease-out,
       opacity 180ms ease-out;

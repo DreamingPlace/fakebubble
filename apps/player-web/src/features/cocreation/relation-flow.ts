@@ -1,5 +1,5 @@
 /**
- * co-creation about the shared world, opened FROM one character (A, the anchor). The LAST card of the deck IS
+ * co-creation about the shared world, opened FROM one character (A, the anchor). The FIRST card of the deck IS
  * the first step, shown directly: 「A和[X]之间有什么故事？」. A is fixed text and can never be changed; X (a random OTHER character when the
  * deck is built; the order of the catalog plays no part) is a tappable slot that opens the list of every other character, and 🎲 right
  * beside it picks another at random. ＋ below adds more people INTO the sentence (「A、B和C之间…」), each removable while two remain, up to
@@ -143,7 +143,7 @@ export function relationFlow(options: RelationFlowOptions) {
     pair() && draft.stars.has(key(options.anchor, partner())) && draft.stars.has(key(partner(), options.anchor));
   const reasonOk = () => draft.reason.trim() !== '' && length(draft.reason) <= RELATION_REASON_MAX;
 
-  // ---- the last card of the deck: the first step, shown directly ----------------------------------------------------
+  // ---- the first card of the deck: the first step, shown directly ----------------------------------------------------
   const sentence = h('p', { class: 'cc-prompt is-shown cc-rel-sentence' });
   const pickList = h('ul', {
     class: 'cc-rel-list',
@@ -162,7 +162,7 @@ export function relationFlow(options: RelationFlowOptions) {
   });
   const entry = h(
     'article',
-    { class: 'cc-card cc-rel-entry', attrs: { role: 'listitem', 'data-card': 'relation' } },
+    { class: 'cc-card cc-rel-entry', attrs: { 'data-card': 'relation' } },
     h(
       'div',
       { class: 'cc-face cc-rel-entry-face' },
@@ -629,8 +629,13 @@ export function relationFlow(options: RelationFlowOptions) {
   renderAll(true);
 
   return {
-    /** The dice card for the end of the deck. */
+    /** The card that opens the deck. */
     entry,
+    /** The card's sentence in plain words (what it is called where only its name is shown). */
+    question: () => {
+      const names = [options.anchor, ...others()].map(nameOf);
+      return `${names.slice(0, -1).join('、')}和${names.at(-1)}${relationCopy.sentenceEnd}`;
+    },
     /** The screen the sheet shows instead of the deck while a relation is being written. */
     screen,
     isOpen: () => open,

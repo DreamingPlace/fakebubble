@@ -1656,6 +1656,8 @@ try {
       // single-field card is the one this check writes into, so the send enables with one text.
       // the deck is five fixed themes (a spent one is disabled), so take the first card that is still open.
       const card = view.locator('.cc-card[data-card^="theme-"]:not(.is-used)').first();
+      // Only the card in front can be pressed: its dot brings it there.
+      await view.locator(`.cc-dots [data-dot="${await card.getAttribute('data-card')}"]`).click();
       await card.locator('.cc-face').click();
       await sendWhenReady(view, card.locator('.cc-editor textarea:visible').first(), '爱吃甜的，笑起来像猫');
       await view.locator('.cc-thanks:not([hidden])').waitFor({ timeout: 10_000 });

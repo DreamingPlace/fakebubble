@@ -1,4 +1,4 @@
-// the fixed card 「{name}的一天都会干什么？」 in the sheet: always in the deck, right after the five themes and before the relation card;
+// the ring of cards: the relation card first, the five themes, then the fixed card 「{name}的一天都会干什么？」, and the first again. That card has
 // six optional parts; at least one written to hand it in; the answers are one text answer per written part; spent for the day once handed over.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -50,17 +50,17 @@ function setup(t: test.TestContext, over: Partial<CocreationApi> = {}, relation 
   };
 }
 
-test('the deck: five themes, then 「一天」, then the relation card (the last one)', async (t) => {
+test('the deck: the relation card first, then five themes, then 「一天」', async (t) => {
   const s = setup(t);
   await flush();
   const order = s
     .root()
     .querySelectorAll('.cc-deck .cc-card')
     .map((card) => card.getAttribute('data-card'));
-  assert.deepEqual(order, [...COCREATION_THEME_IDS, 'day', 'relation']);
+  assert.deepEqual(order, ['relation', ...COCREATION_THEME_IDS, 'day']);
   assert.equal(s.day().querySelector('.cc-prompt')!.textContent, '瓜瓜的一天都会干什么？');
   assert.equal(s.root().querySelectorAll('.cc-dots i').length, 7);
-  // without the relation flow the deck ends with 一天
+  // without the relation flow the deck starts with the themes
   const plain = setup(t, {}, false);
   await flush();
   assert.deepEqual(
@@ -70,6 +70,108 @@ test('the deck: five themes, then 「一天」, then the relation card (the last
       .map((card) => card.getAttribute('data-card')),
     [...COCREATION_THEME_IDS, 'day'],
   );
+});
+
+/** The ring as a screen reader and a keyboard meet it. */
+function ring(s: ReturnType<typeof setup>) {
+  const deck = s.root().querySelector('.cc-deck')!;
+  const cards = () => deck.querySelectorAll('.cc-card');
+  const dots = () => s.root().querySelectorAll('.cc-dots button');
+  const id = (card: FakeElement) => card.getAttribute('data-card');
+  return {
+    deck,
+    cards,
+    dots,
+    ids: () => cards().map(id),
+    /** The cards that are not hidden from the accessibility tree. */
+    exposed: () =>
+      cards()
+        .filter((card) => card.getAttribute('aria-hidden') !== 'true')
+        .map(id),
+    /** The cards whose controls can be reached. */
+    usable: () =>
+      cards()
+        .filter((card) => card.children.every((part) => (part as unknown as HTMLElement).inert === false))
+        .map(id),
+    place: (name: string) => Number(deck.querySelector(`[data-card="${name}"]`)!.style.getPropertyValue('--at')),
+    selected: () =>
+      dots()
+        .filter((dot) => dot.getAttribute('aria-current') === 'true')
+        .map((dot) => dot.getAttribute('data-dot')),
+    key: (key: string, on = deck) => on.dispatch('keydown', { key } as never),
+  };
+}
+
+test('the deck is a ring: past the last card comes the first, before the first comes the last, and each card is there once', async (t) => {
+  const s = setup(t);
+  await flush();
+  const r = ring(s);
+  const order = ['relation', ...COCREATION_THEME_IDS, 'day'];
+  const at = (id: string, when: string) => {
+    assert.deepEqual(r.exposed(), [id], `${when}: only the card in front is in the accessibility tree`);
+    assert.deepEqual(r.usable(), [id], `${when}: only its controls can be reached`);
+    assert.deepEqual(r.selected(), [id], `${when}: its dot is the current one`);
+    assert.deepEqual(r.ids(), order, `${when}: no card is repeated`);
+  };
+  at('relation', 'on opening');
+  assert.equal(r.place('day'), -1, 'the last card is the left neighbour of the first');
+  assert.equal(r.place('theme-know'), 1);
+  for (const id of [...order.slice(1), 'relation', 'theme-know']) {
+    assert.equal(r.key('ArrowRight').defaultPrevented, true);
+    at(id, `→ to ${id}`);
+  }
+  for (const id of ['relation', ...order.slice(1).reverse(), 'relation']) {
+    r.key('ArrowLeft');
+    at(id, `← to ${id}`);
+  }
+});
+
+test('the dots name the cards by their questions, follow a new partner and a new question, and turn the deck', async (t) => {
+  const s = setup(t);
+  await flush();
+  const r = ring(s);
+  const label = (at: number) => r.dots()[at]!.getAttribute('aria-label');
+  assert.equal(label(0), '瓜瓜和乙之间有什么故事？');
+  assert.equal(label(1), '你眼中的瓜瓜是什么样的人？');
+  assert.equal(label(6), '瓜瓜的一天都会干什么？');
+  s.root().querySelector('.cc-rel-dice')!.click();
+  assert.equal(label(0), '瓜瓜和丙之间有什么故事？');
+  s.root().querySelector('.cc-rel-plus')!.click();
+  s.root().querySelector('.cc-rel-option[data-option="c1"]')!.click();
+  assert.equal(label(0), '瓜瓜、乙和丙之间有什么故事？');
+  r.dots()[6]!.click();
+  assert.deepEqual(r.exposed(), ['day']);
+  // one dot is in the tab order, and the arrows take the focus along, over the end too
+  r.key('ArrowRight', r.dots()[6]!);
+  assert.deepEqual(r.exposed(), ['relation']);
+  assert.equal(document.activeElement as unknown, r.dots()[0]);
+  assert.deepEqual(
+    r.dots().map((dot) => (dot as unknown as HTMLElement).tabIndex),
+    [0, -1, -1, -1, -1, -1, -1],
+  );
+});
+
+test('Enter opens the card in front; an arrow typed in its text box moves the caret, not the deck', async (t) => {
+  const s = setup(t);
+  await flush();
+  const r = ring(s);
+  r.key('Enter');
+  assert.equal(document.activeElement as unknown, s.root().querySelector('.cc-rel-slot'), 'the relation card is open');
+  r.key('ArrowLeft');
+  r.key('Enter');
+  assert.equal(s.day().querySelector('.cc-editor')!.hidden, false);
+  assert.equal(document.activeElement as unknown, s.part('morning'));
+  assert.equal(r.key('ArrowRight', s.part('morning')).defaultPrevented, false);
+  assert.deepEqual(r.exposed(), ['day']);
+});
+
+test('↻ turns to the first question: the relation card in front of it has none to change', async (t) => {
+  const s = setup(t);
+  await flush();
+  const r = ring(s);
+  r.key('ArrowLeft');
+  s.root().querySelector('.cc-shuffle')!.click();
+  assert.deepEqual(r.exposed(), ['theme-know']);
 });
 
 test('six parts, none required alone: at least one must be written to hand the card in', async (t) => {

@@ -3,7 +3,8 @@
   opacity: var(--orbit-opacity);
 }
 .card-slot.orbit-wrap,
-.carousel.is-dragging .card-slot {
+.carousel.is-dragging .card-slot,
+.cc-deck.is-dragging .cc-card {
   transition: none;
 }
 .friend-notice {
