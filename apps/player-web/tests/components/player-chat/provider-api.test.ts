@@ -114,17 +114,23 @@ test('with a limit, a bootstrap or an /account read that never answers ends ther
   assert.equal(signal, undefined);
 });
 
-test('connecting: both reads have 15 s; an /account read that fails leaves the guest defaults, one that never answers fails the attempt', async () => {
+test('connecting: both reads have 15 s; an /account read that fails or never answers leaves the guest defaults, a bootstrap that never answers fails the attempt', async () => {
   const limits: (number | undefined)[] = [];
-  const connect = (account: () => Promise<never>) =>
+  const silent = new ProviderApiError(0, 'REQUEST_TIMEOUT');
+  const connect = (account: ProviderApiError, bootstrap?: ProviderApiError) =>
     LiveBinding.connect({
-      bootstrap: async (limitMs?: number) => (limits.push(limitMs), syntheticProviderBootstrap()),
-      account: (limitMs?: number) => (limits.push(limitMs), account()),
+      bootstrap: async (limitMs?: number) => {
+        limits.push(limitMs);
+        if (bootstrap) throw bootstrap;
+        return syntheticProviderBootstrap();
+      },
+      account: async (limitMs?: number) => {
+        limits.push(limitMs);
+        throw account;
+      },
     } as unknown as ProviderApi);
-  assert.ok(await connect(() => Promise.reject(new ProviderApiError(503, 'SERVICE_UNAVAILABLE'))));
-  await assert.rejects(
-    connect(() => Promise.reject(new ProviderApiError(0, 'REQUEST_TIMEOUT'))),
-    (e: ProviderApiError) => e.code === 'REQUEST_TIMEOUT',
-  );
+  assert.ok(await connect(new ProviderApiError(503, 'SERVICE_UNAVAILABLE')));
+  assert.ok(await connect(silent));
   assert.deepEqual(limits, [15_000, 15_000, 15_000, 15_000]);
+  await assert.rejects(connect(silent, silent), (e: unknown) => e === silent);
 });

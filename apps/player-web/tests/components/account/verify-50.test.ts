@@ -24,13 +24,9 @@ test('the public catalog may carry the public site key, strictly', () => {
   assert.throws(() => parseWebPublicCatalog({ ...base, turnstileSecret: 'nope' }), /WEB_PUBLIC_CATALOG_INVALID/);
 });
 
-test("the document hints Cloudflare's script and connection only when Turnstile is on, and the CSP allows exactly that host", () => {
+test("the document hints Cloudflare's connection, never its script, and only when Turnstile is on, and the CSP allows exactly that host", () => {
   assert.equal(playerLink(false), null);
-  const link = playerLink(true)!;
-  assert.match(
-    link,
-    /^<https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js\?render=explicit>; rel=preload; as=script, <https:\/\/challenges\.cloudflare\.com>; rel=preconnect$/,
-  );
+  assert.equal(playerLink(true), '<https://challenges.cloudflare.com>; rel=preconnect');
   assert.match(playerCsp(true), /script-src 'self' https:\/\/challenges\.cloudflare\.com/);
   assert.doesNotMatch(playerCsp(false), /cloudflare/);
 });

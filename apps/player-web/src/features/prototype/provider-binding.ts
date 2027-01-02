@@ -254,17 +254,13 @@ export class LiveBinding {
     await binding.loadAccount(SESSION_READ_MS);
     return binding;
   }
-  /**
-   * Best effort: the chat works without it, the account entries just stay at their guest defaults. Only with a limit (a page that is
-   * connecting) no answer at all is a failure, so the player is offered 重试 instead of a page that does not know who they are.
-   */
+  /** Best effort: the chat works without it, the account entries just stay at their guest defaults. */
   private async loadAccount(limitMs?: number) {
     if (typeof this.api.account !== 'function') return;
     try {
       this.account = await this.api.account(limitMs);
-    } catch (error) {
-      if (error instanceof ProviderApiError && error.code === 'REQUEST_TIMEOUT') throw error;
-      /* otherwise keep the defaults */
+    } catch {
+      /* keep the defaults */
     }
   }
   private get hasLogin() {

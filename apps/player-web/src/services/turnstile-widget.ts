@@ -31,28 +31,22 @@ declare global {
 }
 
 let loading: Promise<TurnstileApi> | null = null;
-/**
- * How often the script has failed on this page. The document preloads the script (a Link header), and when that fetch fails WebKit gives
- * the failure to every later <script> of the same address without asking the network again, even after a reload. So only the first try
- * uses the preloaded address; each one after a failure has an address of its own, and the first failure is followed by one at once.
- */
-let failures = 0;
+/** Loads Cloudflare's script, always from its exact address. A load that fails is repeated once, at once, within the same time limit. */
 function load(doc: Document, timeoutMs: number): Promise<TurnstileApi> {
   if (window.turnstile) return Promise.resolve(window.turnstile);
   loading ??= new Promise<TurnstileApi>((resolve, reject) => {
     let script: HTMLScriptElement;
+    let repeated = false;
     const fail = () => {
       clearTimeout(timer);
       loading = null;
-      failures++;
       script.onload = script.onerror = null;
       script.remove();
       reject(new ProviderApiError(0, 'TURNSTILE_LOAD_FAILED'));
     };
     const request = () => {
-      const preloaded = failures === 0;
       script = doc.createElement('script');
-      script.src = preloaded ? SCRIPT : `${SCRIPT}&retry=${failures}`;
+      script.src = SCRIPT;
       script.async = true;
       script.defer = true;
       script.onload = () => {
@@ -61,14 +55,13 @@ function load(doc: Document, timeoutMs: number): Promise<TurnstileApi> {
         resolve(window.turnstile);
       };
       script.onerror = () => {
-        if (!preloaded) return fail();
-        failures++;
+        if (repeated) return fail();
+        repeated = true;
         script.remove();
         request();
       };
       doc.head.append(script);
     };
-    // (one limit for both tries)
     const timer = setTimeout(fail, timeoutMs);
     request();
   });

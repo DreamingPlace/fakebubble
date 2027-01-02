@@ -165,7 +165,7 @@ test('cancelling a check that waits for a click ends it as not passed, with no r
   assert.deepEqual(calls, ['render', 'remove w1']);
 });
 
-test('the script does not load: the check says so, nothing is rendered, and the failed address is never used again', async (t) => {
+test('the script does not load: the check says so, nothing is rendered, and every try uses the exact address', async (t) => {
   const { doc: page, calls } = turnstile(t, ['pass']);
   const loaded = window.turnstile;
   Object.defineProperty(globalThis, 'window', { configurable: true, value: {} });
@@ -177,7 +177,7 @@ test('the script does not load: the check says so, nothing is rendered, and the 
     body: page.body,
     head: {
       append: (script: Script) => {
-        asked.push(script.src.split('api.js')[1]!);
+        asked.push(script.src);
         queueMicrotask(() => answer(script));
       },
     },
@@ -186,20 +186,23 @@ test('the script does not load: the check says so, nothing is rendered, and the 
   const loadFailed = (e: ProviderApiError) => e.code === 'TURNSTILE_LOAD_FAILED';
   api.setHumanCheck(turnstileCheck({ doc }));
   await assert.rejects(api.requestEmailCode(code), loadFailed);
-  // the preloaded address, then at once one the browser cannot answer from that failed preload
-  assert.deepEqual(asked, ['?render=explicit', '?render=explicit&retry=1']);
+  const exact = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  assert.deepEqual(asked, [exact, exact], 'a failed load is repeated once, at once');
   // and a script that hangs until the limit
   answer = () => {};
   api.setHumanCheck(turnstileCheck({ doc, loadMs: 5 }));
   await assert.rejects(api.requestEmailCode(code), loadFailed);
   assert.deepEqual([calls, sent], [[], []]);
-  // the network is back: the next try asks it again, and passes
+  // the next try fails once more, and its repeat passes
   answer = (script) => {
-    window.turnstile = loaded!;
-    script.onload();
+    answer = (repeat) => {
+      window.turnstile = loaded!;
+      repeat.onload();
+    };
+    script.onerror();
   };
   await api.requestEmailCode(code);
-  assert.deepEqual(asked.slice(2), ['?render=explicit&retry=2', '?render=explicit&retry=3']);
+  assert.deepEqual(asked.slice(2), [exact, exact, exact], 'the one that hung, then the failed one and its repeat');
   assert.deepEqual([calls, sent], [['render', 'remove w1'], ['token-1']]);
 });
 
