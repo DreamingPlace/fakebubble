@@ -15,6 +15,7 @@ class ElementStub extends EventTarget {
   type = '';
   className = '';
   dataset: Record<string, string> = {};
+  style = { setProperty() {} };
   children: ElementStub[] = [];
   attributes = new Map<string, string>();
   focus() {}
@@ -64,7 +65,7 @@ class RootStub extends ElementStub {
     return [...this.nodes].filter(([key]) => key.includes('button') || key.startsWith('#')).map(([, value]) => value);
   }
 }
-const descendants = (node: ElementStub): ElementStub[] => [node, ...node.children.flatMap(descendants)];
+const descendants = (node: ElementStub): ElementStub[] => [node, ...(node.children ?? []).flatMap(descendants)];
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const session = (permissions: AdminPermission[], role: 'owner' | 'admin' = 'admin'): AccountAdminSession => ({
   csrf: 'a'.repeat(64),
@@ -73,7 +74,16 @@ const session = (permissions: AdminPermission[], role: 'owner' | 'admin' = 'admi
   member: { id: 'admin-1', role, label: '合成管理员', email: 'a@example.com', createdAt: 1, permissions },
 });
 
-function setup(t: test.TestContext, state: AccountAdminSession, withInbox = true) {
+/** `notes`: the ids of 瓜瓜's new notes (what the counts and the list answer); without them the counts are fixed and the list is empty. */
+function setup(t: test.TestContext, state: AccountAdminSession, withInbox = true, notes?: Set<string>) {
+  const note = (id: string) => ({
+    id,
+    characterId: 'wei-guagua',
+    createdAt: 1,
+    pseudonym: '玩家#a1b2',
+    status: 'new' as 'new' | 'processed',
+    starred: false,
+  });
   const root = new RootStub();
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window'),
     originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
@@ -111,16 +121,34 @@ function setup(t: test.TestContext, state: AccountAdminSession, withInbox = true
           cocreation: {
             counts: async () => {
               calls.push('counts');
-              return { 'wei-guagua': 2 };
+              if (!notes) return { 'wei-guagua': 2 };
+              return notes.size ? { 'wei-guagua': notes.size } : {};
             },
             list: async (filter?: { characterId?: string | null }) => {
               calls.push(filter?.characterId ? `list:${filter.characterId}` : 'list');
-              return { items: [], next: null };
+              const items = [...(notes ?? [])].map((id) => ({
+                ...note(id),
+                answerCount: 1,
+                adoptedCount: 0,
+                firstLine: '合成想法',
+                hasNote: false,
+              }));
+              return { items, next: null };
             },
-            detail: async () => {
-              throw new Error('unused');
+            detail: async (id: string) => ({
+              ...note(id),
+              batch: null,
+              adminNote: null,
+              processedAt: null,
+              answers: [
+                { ordinal: 0, cardId: 'free', targetField: 'free', kind: 'text', text: '合成想法', adoptedAt: null },
+              ],
+            }),
+            setStatus: async (ids: string[], status: 'new' | 'processed' | 'archived') => {
+              calls.push(`setStatus:${ids.join()}:${status}`);
+              for (const id of ids) notes?.delete(id);
+              return { updated: ids.length, status };
             },
-            setStatus: async () => ({ updated: 0, status: 'new' as const }),
             star: async () => {},
             note: async () => null,
             adopt: async () => ({ ordinal: 0, status: 'processed' as const }),
@@ -195,10 +223,9 @@ test('the character list asks for the unread counts first and shows the badge', 
     (n) => n.className === 'cocreation-badge',
   );
   assert.equal(badge.length, 1, 'only 瓜瓜 has unread ideas');
-  // the badge's visible text is now "N 条新共创" and it is a link, no longer a bare number.
   // in the rail the badge is the number alone (the words are its label and title).
   assert.equal(badge[0]!.textContent, '2');
-  assert.equal(badge[0]!.attributes.get('aria-label'), '2 条新共创');
+  assert.equal(badge[0]!.attributes.get('aria-label'), '2 条新投稿 · 去共创收件箱处理');
 });
 
 test('a member without the permission never asks for counts and sees no badge', async (t) => {
@@ -224,9 +251,9 @@ test('the badge on a card is a link that opens the 共创收件箱 filtered to t
   const [badge] = descendants(f.root.querySelector('#admin-characters')).filter(
     (n) => n.className === 'cocreation-badge',
   );
-  // the rail shows the number as the mark; "条新共创" is its label and title.
+  // the rail shows the number as the mark; the words are its label and title.
   assert.equal(badge!.textContent, '2', 'visible text, not only a tooltip');
-  assert.equal(badge!.attributes.get('aria-label'), '2 条新共创');
+  assert.equal(badge!.attributes.get('aria-label'), '2 条新投稿 · 去共创收件箱处理');
   assert.equal(badge!.attributes.get('href'), '#/cocreation/wei-guagua');
   let prevented = false;
   badge!.addEventListener('click', (event) => {
@@ -242,4 +269,59 @@ test('the badge on a card is a link that opens the 共创收件箱 filtered to t
     ['list:wei-guagua'],
     'the inbox opened filtered to 瓜瓜; no character detail was requested',
   );
+});
+
+/** The marks of new notes in the rail: the red dot on the avatar and its count. */
+const redMarks = (f: ReturnType<typeof setup>) =>
+  descendants(f.root.querySelector('#admin-characters')).filter(
+    (n) => n.className === 'cocreation-badge' || n.attributes.get('data-tone') === 'cc',
+  );
+const settle = async () => {
+  for (let i = 0; i < 6; i++) await flush();
+};
+
+test('the red dot on the avatar is the same link as its count: the tip says where, the click opens the inbox on that character', async (t) => {
+  const f = setup(t, session(['cocreation.read', 'category.characters']));
+  await f.mount();
+  f.root.querySelector('[data-page="characters"]').fire();
+  await settle();
+  const marks = redMarks(f);
+  assert.deepEqual(
+    marks.map((n) => n.className),
+    ['admin-pick-st', 'cocreation-badge'],
+  );
+  for (const mark of marks) {
+    assert.equal(mark.attributes.get('title'), '2 条新投稿 · 去共创收件箱处理');
+    assert.equal(mark.attributes.get('href'), '#/cocreation/wei-guagua');
+  }
+  f.calls.length = 0;
+  marks[0]!.fire();
+  await settle();
+  assert.equal(f.root.querySelector('main').attributes.get('data-surface'), 'cocreation');
+  assert.deepEqual(f.calls, ['list:wei-guagua']);
+});
+
+test('the red dot stays when the character is opened and goes when its last new note is handled', async (t) => {
+  const notes = new Set(['n1']);
+  const f = setup(t, session(['cocreation.manage', 'category.characters']), true, notes);
+  await f.mount();
+  const rail = async () => {
+    f.root.querySelector('[data-page="characters"]').fire();
+    await settle();
+  };
+  await rail();
+  descendants(f.root.querySelector('#admin-characters'))
+    .find((n) => n.className === 'admin-pick' && n.attributes.get('data-character') === 'wei-guagua')!
+    .fire();
+  await settle();
+  assert.equal(redMarks(f).length, 2, 'opening the character clears nothing');
+  redMarks(f)[0]!.fire();
+  await settle();
+  descendants(f.root.querySelector('#admin-cocreation'))
+    .find((n) => n.textContent === '整条标为已处理')!
+    .fire();
+  await settle();
+  assert.ok(f.calls.includes('setStatus:n1:processed'));
+  await rail();
+  assert.equal(redMarks(f).length, 0, 'no note left in 新: no dot');
 });

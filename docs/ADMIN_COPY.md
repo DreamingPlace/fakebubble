@@ -196,7 +196,8 @@ Player pages: one line on the terms page (the license notice and its link); noth
 | 共创收件箱, the whole card | **整条标为已处理** (was 标为已处理): it moves to 已处理 at once, whatever its count. 已处理 is sorted by when it was processed, newest first. |
 | a two-person relation note | 理由 (the players' words, read only) · 关系注解 (the box, the owner may edit) · **采纳为关系注解** · 不采纳 · 标为已处理 · 撤销标记; badge 已采纳为关系注解. 采纳 (the story) and the reason never change each other. |
 | 关系与故事, a pair | 关系注解 (a box under the two directions; it goes into both characters' 名片) |
-| offline characters | **显示未上线** (角色工作台 rail: 未上线 on the narrow rail; 共创收件箱 filter chip; 关系与故事 title row). Off by default. |
+| 角色工作台 rail, the red dot and its count (new notes about that character) | a link, hover **N 条新投稿 · 去共创收件箱处理**: it opens 共创收件箱 → 投稿 on that character, 新. Opening the character leaves it; it goes when that character has none left in 新. |
+| offline characters | **显示未上线** (角色工作台 rail: 未上线 on the narrow rail; 共创收件箱 filter chip, where a picked character's own notes show either way; 关系与故事 title row). Off by default. |
 | 关系与故事, versions | one button **版本** in the title row; it opens a panel over the page (draft number, version list with 恢复此版本, 从旧资料导入, 导出文件). Nothing about versions sits above the content. |
 ## Part 37c-1b — 网络梗: 词库 and 待审
 | Where | Words |

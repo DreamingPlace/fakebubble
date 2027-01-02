@@ -109,6 +109,13 @@ type Options = {
     write?: () => { revision: number };
   };
   editable?: (characterId: string) => boolean;
+  /** The characters the console lists (default: 瓜瓜, live). */
+  roster?: {
+    characterId: string;
+    displayName: string;
+    publishedVersion: number | null;
+    draftRevision: number | null;
+  }[];
   /** Another character (小北) for the independence check. */
   other?: { persona?: string; publicFacts?: string[]; settings?: Record<string, unknown> };
 };
@@ -176,7 +183,9 @@ function setup(t: test.TestContext, options: Options = {}) {
   const published = options.published === undefined ? { version: 3, profile: profile(3) } : options.published;
   const characters = {
     list: async () => ({
-      characters: [{ characterId: 'wei-guagua', displayName: NAME, publishedVersion: 3, draftRevision: null }],
+      characters: options.roster ?? [
+        { characterId: 'wei-guagua', displayName: NAME, publishedVersion: 3, draftRevision: null },
+      ],
       deletions: [],
     }),
     detail: async (): Promise<CharacterDetail> => ({
@@ -1068,6 +1077,51 @@ test('filters go to the server (character, status, star, text) and the next page
   assert.equal(g.filters.at(-1)!.before, null, 'a new filter starts from the top');
   chip('全部').click();
   await flush();
+});
+
+test('the red dot opens 投稿 on that character’s new notes, whatever view and filters were left behind', async (t) => {
+  const f = setup(t, { relations: {} });
+  await f.inbox.load();
+  f.all('.cc-filter-chip')
+    .find((n) => n.textContent === '★ 只看星标')!
+    .click();
+  f.q('#cc-filter-query')!.type_('哎呀');
+  f.q('#cc-filter-query')!.dispatch('change');
+  await flush();
+  f.q('[data-seg="desk"]')!.click();
+  assert.equal(f.q('.cc-layout')!.hidden, true);
+  f.inbox.showCharacter('wei-guagua');
+  await f.inbox.load();
+  assert.deepEqual(f.filters.at(-1)!.filter, {
+    characterId: 'wei-guagua',
+    status: 'new',
+    starred: false,
+    query: '',
+  });
+  assert.equal(f.q('#cc-filter-query')!.value, '');
+  assert.equal(f.q('.cc-layout')!.hidden, false);
+  assert.equal(f.q('[data-seg="inbox"]')!.getAttribute('aria-pressed'), 'true');
+});
+
+test('a picked character shows every note of its own, also when it or its partner is not live; 全部角色 still hides them', async (t) => {
+  const row = (characterId: string, publishedVersion: number | null) => ({
+    characterId,
+    displayName: characterId,
+    publishedVersion,
+    draftRevision: null,
+  });
+  const f = setup(t, {
+    roster: [row('wei-guagua', 3), row('not-live', null)],
+    items: [item('pair', { kind: 'pair', partnerId: 'not-live' }), item('own', { characterId: 'not-live' })],
+  });
+  await f.inbox.load();
+  assert.deepEqual(rowIds(f), []);
+  f.inbox.showCharacter('wei-guagua');
+  await f.inbox.load();
+  assert.deepEqual(rowIds(f), ['pair']);
+  f.inbox.showCharacter('not-live');
+  await f.inbox.load();
+  assert.deepEqual(rowIds(f), ['own']);
 });
 
 test('the character workbench shows an unread badge per character, and none for zero', async (t) => {
