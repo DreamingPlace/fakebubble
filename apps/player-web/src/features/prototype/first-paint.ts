@@ -47,7 +47,7 @@ export function bootPlayer(boot: PlayerBoot) {
     async (catalog) => {
       if (catalog.turnstileSiteKey) {
         // The invisible challenge starts BEFORE the cards' own drawing work, which on a slow phone holds the main thread for hundreds
-        // of milliseconds (it waits for the widget to be rendered, at most a moment: Cloudflare's script is preloaded).
+        // of milliseconds (it waits for the widget to be rendered, but only a moment: Cloudflare's script may still be loading).
         await Promise.race([
           boot.api.primeHuman(catalog.turnstileSiteKey),
           new Promise<void>((resolve) => setTimeout(resolve, 120)),

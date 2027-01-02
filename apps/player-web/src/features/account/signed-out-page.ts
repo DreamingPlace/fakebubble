@@ -22,6 +22,12 @@ export const signedOutCopy = {
   privacy: '隐私政策',
 } as const;
 
+/**
+ * How long this page waits for /account and for a new guest's bootstrap: without a limit one lost answer leaves its buttons dead for
+ * ever. The same 15 s as the reads that start a session (SESSION_READ_MS in provider-binding.ts).
+ */
+const READ_LIMIT_MS = 15_000;
+
 export type SignedOutApi = AccountApi & Pick<ProviderApi, 'account' | 'bootstrap'>;
 
 export function renderSignedOut(
@@ -82,8 +88,8 @@ export function renderSignedOut(
     legalLinks,
   );
   root.replaceChildren(panel);
-  // Whether signup is open decides what 注册 / 忘记密码 say; a failed read keeps it closed and login still works.
-  const known = api.account().then(
+  // Whether signup is open decides what 注册 / 忘记密码 say; a read that fails or never answers keeps it closed and login still works.
+  const known = api.account(READ_LIMIT_MS).then(
     (info: AccountInfo) => {
       signupEnabled = info.signupEnabled;
       legal = info.features?.legal === true;
@@ -122,7 +128,7 @@ export function renderSignedOut(
   // A new guest exists only through the same bootstrap a cookieless first visit uses.
   const newGuest = async () => {
     await api.abandonSession();
-    await api.bootstrap();
+    await api.bootstrap(READ_LIMIT_MS);
   };
   const guard = async (work: () => Promise<void>) => {
     if (busy) return;
